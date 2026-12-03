@@ -17,7 +17,7 @@ import type { UsenetProvider } from '../types.js';
 import type { HealthCheckResult, HealthCheckOptions } from './types.js';
 import { downloadAndParseNzb, CircuitChangedError } from './nzbParser.js';
 import { extractFilename, isVideoFile, isCompressedArchive, getVideoContainerType, getContainerFromArchiveFiles } from './fileClassifier.js';
-import { findFirstArchivePart, selectMultiPartSamples, collectAllArchiveSegments, archiveSetCount } from './archiveGrouper.js';
+import { findFirstArchivePart, selectMultiPartSamples, collectAllArchiveSegments, archiveSetCount, lastArticlesOfParts } from './archiveGrouper.js';
 import { NntpConnectionPool } from './nntpConnection.js';
 import { noteFirstArticle } from '../archive/unscramble.js';
 import { checkArticlesMultiProvider } from './articleChecker.js';
@@ -329,13 +329,15 @@ async function checkNzb(
     // For multi-part archives, spread samples across different parts for better coverage
     // For single video files or single archives, sample within the single file
     let samplesToCheck: string[];
+    // A multi-part archive samples the first articles of up to 7 parts, whatever `sampleCount` says (#599)
     const multiPartSamples = fileType === 'archive'
-      ? selectMultiPartSamples(archiveFiles, options.sampleCount)
+      ? selectMultiPartSamples(archiveFiles, 7)
       : [];
 
     if (multiPartSamples.length > 0) {
-      samplesToCheck = multiPartSamples;
-      log(`Multi-part: sampling across ${samplesToCheck.length} parts`);
+      // and every part's last article, which AltMount reads to size the part (#599)
+      samplesToCheck = [...new Set([...multiPartSamples, ...lastArticlesOfParts(archiveFiles)])];
+      log(`Multi-part: sampling across ${multiPartSamples.length} parts, and every part's last article (${samplesToCheck.length} in all)`);
     } else {
       // Single-file sampling: spread across segments within the file
       // 3 samples: first, middle, last — faster

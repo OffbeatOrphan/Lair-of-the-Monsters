@@ -38,16 +38,19 @@ let n = 0;
 /**
  * Cache an NZB with these files and start a fake news server for it.
  * `served` false leaves every article missing; `missing` names files whose
- * articles are missing. Returns the NZB URL, the news provider and the server
+ * articles are missing; `gone` names single articles missing, each a file name
+ * and its segment number (from 1). Returns the NZB URL, the news provider and the server
  * state (`reads`: ids whose bodies were read; `stats`: ids sampled with STAT).
  */
-export async function nzbWithNews(files: F[], { served = true, password, missing = [] }: { served?: boolean; password?: string; missing?: string[] } = {}) {
+export async function nzbWithNews(files: F[], { served = true, password, missing = [], gone = [] }: { served?: boolean; password?: string; missing?: string[]; gone?: Array<[string, number]> } = {}) {
   const tag = `t${++n}`;
   const articles = new Map<string, Buffer>();
   if (served) {
     for (const f of files) {
       if (missing.includes(f.name)) continue;
-      chunks(f).forEach((c, i) => articles.set(`${tag}-${f.name}-${i + 1}@fake`, c));
+      chunks(f).forEach((c, i) => {
+        if (!gone.some(([name, seg]) => name === f.name && seg === i + 1)) articles.set(`${tag}-${f.name}-${i + 1}@fake`, c);
+      });
     }
   }
   const news = await startFakeNntp({ articles });
