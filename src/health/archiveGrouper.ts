@@ -70,14 +70,14 @@ export function archiveSetCount(archiveFiles: NzbFile[]): number {
 }
 
 /**
- * The last article of every part of the largest multi-part group (#599). AltMount sizes each part of a split archive
- * by its last article and drops a part it cannot size, so the archive cannot be opened whole (Monty Python's 353-part
- * 7z, 2026-12-03). Empty when there is no group of two or more parts.
+ * The last article of every part of the multi-part set `checked` is a part of: the set the Health check reads (#599).
+ * AltMount sizes each part of a split archive by its last article and drops a part it cannot size, so the archive
+ * cannot be opened whole (Monty Python's 353-part 7z, 2026-12-03). Empty when `checked` is in no set of two or more
+ * parts. Another set of the NZB (a pack's other episode) is not asked about: it is not what the check passes.
  */
-export function lastArticlesOfParts(archiveFiles: NzbFile[]): string[] {
-  const parts = groupArchiveParts(archiveFiles)[0];
-  if (!parts || parts.length <= 1) return [];
-  return parts.flatMap(p => p.segments.length
+export function lastArticlesOfSet(archiveFiles: NzbFile[], checked: NzbFile): string[] {
+  const set = groupArchiveParts(archiveFiles).find(parts => parts.includes(checked)) ?? [];
+  return set.flatMap(p => p.segments.length
     ? [p.segments.reduce((a, b) => (b.number > a.number ? b : a)).messageId]
     : []);
 }

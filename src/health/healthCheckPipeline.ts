@@ -17,7 +17,7 @@ import type { UsenetProvider } from '../types.js';
 import type { HealthCheckResult, HealthCheckOptions } from './types.js';
 import { downloadAndParseNzb, CircuitChangedError } from './nzbParser.js';
 import { extractFilename, isVideoFile, isCompressedArchive, getVideoContainerType, getContainerFromArchiveFiles } from './fileClassifier.js';
-import { findFirstArchivePart, selectMultiPartSamples, collectAllArchiveSegments, archiveSetCount, lastArticlesOfParts } from './archiveGrouper.js';
+import { findFirstArchivePart, selectMultiPartSamples, collectAllArchiveSegments, archiveSetCount, lastArticlesOfSet } from './archiveGrouper.js';
 import { NntpConnectionPool } from './nntpConnection.js';
 import { noteFirstArticle } from '../archive/unscramble.js';
 import { checkArticlesMultiProvider } from './articleChecker.js';
@@ -35,6 +35,9 @@ function wantedVideoIndex(names: string[], episodePattern?: string): number {
   const pattern = new RegExp(episodePattern, 'i');
   return names.findIndex(n => pattern.test(n));
 }
+
+/** A multi-part archive samples the first articles of up to this many parts, whatever `sampleCount` says (#599). */
+const MULTI_PART_FIRST_ARTICLES = 7;
 
 /**
  * Perform health check on an NZB using multiple providers.
@@ -329,14 +332,13 @@ async function checkNzb(
     // For multi-part archives, spread samples across different parts for better coverage
     // For single video files or single archives, sample within the single file
     let samplesToCheck: string[];
-    // A multi-part archive samples the first articles of up to 7 parts, whatever `sampleCount` says (#599)
     const multiPartSamples = fileType === 'archive'
-      ? selectMultiPartSamples(archiveFiles, 7)
+      ? selectMultiPartSamples(archiveFiles, MULTI_PART_FIRST_ARTICLES)
       : [];
 
     if (multiPartSamples.length > 0) {
       // and every part's last article, which AltMount reads to size the part (#599)
-      samplesToCheck = [...new Set([...multiPartSamples, ...lastArticlesOfParts(archiveFiles)])];
+      samplesToCheck = [...new Set([...multiPartSamples, ...lastArticlesOfSet(archiveFiles, fileToCheck)])];
       log(`Multi-part: sampling across ${multiPartSamples.length} parts, and every part's last article (${samplesToCheck.length} in all)`);
     } else {
       // Single-file sampling: spread across segments within the file

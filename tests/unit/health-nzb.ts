@@ -38,18 +38,21 @@ let n = 0;
 /**
  * Cache an NZB with these files and start a fake news server for it.
  * `served` false leaves every article missing; `missing` names files whose
- * articles are missing; `gone` names single articles missing, each a file name
- * and its segment number (from 1). Returns the NZB URL, the news provider and the server
+ * articles are missing; `missingArticles` names single articles missing, each
+ * by its file name and segment number (from 1). Returns the NZB URL, the news provider and the server
  * state (`reads`: ids whose bodies were read; `stats`: ids sampled with STAT).
  */
-export async function nzbWithNews(files: F[], { served = true, password, missing = [], gone = [] }: { served?: boolean; password?: string; missing?: string[]; gone?: Array<[string, number]> } = {}) {
+/** One article of a file, by the file's name and the article's segment number (from 1). */
+export type MissingArticle = { file: string; segment: number };
+
+export async function nzbWithNews(files: F[], { served = true, password, missing = [], missingArticles = [] }: { served?: boolean; password?: string; missing?: string[]; missingArticles?: MissingArticle[] } = {}) {
   const tag = `t${++n}`;
   const articles = new Map<string, Buffer>();
   if (served) {
     for (const f of files) {
       if (missing.includes(f.name)) continue;
       chunks(f).forEach((c, i) => {
-        if (!gone.some(([name, seg]) => name === f.name && seg === i + 1)) articles.set(`${tag}-${f.name}-${i + 1}@fake`, c);
+        if (!missingArticles.some(a => a.file === f.name && a.segment === i + 1)) articles.set(`${tag}-${f.name}-${i + 1}@fake`, c);
       });
     }
   }
