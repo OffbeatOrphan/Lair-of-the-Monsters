@@ -158,6 +158,20 @@ SIDE_QUEST_NODES = [
 ]
 
 
+def milestone_node(number, *labels, set_at=()):
+    """A Milestone's map as board_asks' query gives it: its labels, and each time it was made the current one."""
+    return {'number': number, 'labels': {'nodes': [{'name': n} for n in labels]}, 'timelineItems': {'nodes': [
+        {'createdAt': at, 'label': {'name': 'milestone:current'}} for at in set_at]}}
+
+
+def under(*numbers):
+    """A ticket's `parent` in that answer: the tickets above it, the nearest first."""
+    return {'number': numbers[0], 'parent': under(*numbers[1:])} if numbers else None
+
+
+MILESTONE_NODES = [milestone_node(800, 'wayfinder:map', 'milestone:current', set_at=['2026-12-01T09:00:00Z'])]
+
+
 def pr_node(p):
     """A PR as the tracker's GraphQL answer gives it (board_asks.read_prs reads it back)."""
     return {'number': p['number'], 'title': p['title'], 'body': p['purpose'], 'isDraft': p['draft'], 'headRefName': p['head'],
@@ -169,7 +183,8 @@ def pr_node(p):
 # ------------------------------------------------------------------ the tracker's answer, each part's alias
 
 GRAPHQL = {'data': {'asks': {'pullRequests': {'nodes': [pr_node(p) for p in PRS]},
-                             'chores': {'nodes': CHORE_NODES}, 'sideQuests': {'nodes': SIDE_QUEST_NODES}},
+                             'chores': {'nodes': CHORE_NODES}, 'sideQuests': {'nodes': SIDE_QUEST_NODES},
+                             'milestones': {'nodes': MILESTONE_NODES}},
                     'quest': {'issues': {'nodes': [MAP_NODE]}},
                     'rateLimit': {'cost': 1, 'remaining': 4999}}}
 

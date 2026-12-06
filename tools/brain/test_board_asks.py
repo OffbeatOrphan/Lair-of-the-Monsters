@@ -8,6 +8,7 @@ import unittest
 
 import board_asks as ba
 import board_samples as s
+from test_board_who import Board, open_node
 from test_statusboard import text_of
 
 
@@ -85,6 +86,41 @@ class SideQuestsAndChores(unittest.TestCase):
         self.assertIn('No chore right now.', text_of(ba.section(s.snapshot(chores=[]))))
 
 
+class OffTheRoad(unittest.TestCase):
+    """The Side quests box holds only work off the Road (#653): the board's parts run on one tracker answer."""
+
+    MAPS = [*s.MILESTONE_NODES, s.milestone_node(700, 'spec', 'milestone:paused')]
+
+    def box(self, *above, closes=(574,), title='The updater', subs=(), open_issues=(), maps=MAPS):
+        pr = s.pr_node(dict(s.PRS[0], number=586, title=title, head='updater', closes=[
+            {'number': n, 'title': 'x', 'parent': s.under(*above)} for n in closes]))
+        return Board(list(subs), open_issues, prs=[pr], maps=maps).box('side')
+
+    def test_a_broken_pr_of_the_road_or_of_a_paused_milestone_is_left_out_and_one_off_both_is_in(self):
+        for above, shown in (((800,), False), ((530, 800), False), ((700,), False), ((530, 531, 700), False),
+                             ((183,), True), ((530, 646, 183), True), ((), True)):
+            with self.subTest(above):
+                self.assertEqual('Say: fix PR #586' in self.box(*above), shown)
+
+    def test_one_ticket_of_several_on_the_road_is_enough(self):
+        node = s.pr_node(dict(s.PRS[0], closes=[{'number': 1, 'title': 'x', 'parent': None}, {'number': 2, 'title': 'x', 'parent': s.under(800)}]))
+        self.assertNotIn('#831', Board([], prs=[node], maps=self.MAPS).box('side'))
+
+    def test_a_step_drawn_on_the_road_that_is_on_no_map(self):
+        step = s.issue_node(821, 'Lamp colours', blocked_by=[s.issue_node(574, 'The lamp file')])
+        self.assertNotIn('#586', self.box(183, subs=[step]))  # #574 holds #821, so it is drawn on the Road
+        self.assertNotIn('#586', self.box(574, 183, closes=[575], subs=[step]))  # a ticket under it
+
+    def test_a_pr_that_closes_nothing_goes_by_the_tickets_its_title_names(self):
+        tickets = [open_node(603, 800), open_node(604, 183)]
+        self.assertNotIn('#586', self.box(closes=(), title='Node 24 (#603)', open_issues=tickets))
+        self.assertIn('#586', self.box(closes=(), title='Node 24 (#604)', open_issues=tickets))
+
+    def test_the_tickets_above_are_asked_for(self):
+        self.assertIn('closingIssuesReferences(first:20){nodes{number title parent{number parent{number', ba.graphql('o/r'))
+        self.assertIn('milestones: issues(labels:["milestone:current","milestone:paused","milestone:finished"]', ba.graphql('o/r').replace(', ', ','))
+
+
 class Tracker(unittest.TestCase):
     def test_chores_with_the_last_say_line_of_their_body(self):
         self.assertEqual(ba.read_chores(s.GRAPHQL['data']['asks']), s.CHORES)
@@ -101,14 +137,14 @@ class Tracker(unittest.TestCase):
         prs = [ok, dict(ok, number=1, ci='FAILURE'), dict(ok, number=2, ci='ERROR', base='lamps'),
                dict(ok, number=3, mergeable='CONFLICTING', base='lamps'), dict(ok, number=4, mergeable='CONFLICTING', ci='FAILURE'),
                dict(ok, number=5, mergeable='UNKNOWN', ci='PENDING'), dict(ok, number=6, ci=None)]
-        got = ba.read_side_quests({'sideQuests': {'nodes': []}}, prs)
+        got = ba.read_side_quests(dict(s.GRAPHQL['data']['asks'], sideQuests={'nodes': []}), prs)
         self.assertEqual([(q['number'], q['why'], q['say']) for q in got], [
             (1, 'its checks failed', 'fix PR #1'), (2, 'its checks failed', 'fix PR #2'),
             (3, 'it conflicts with lamps', 'fix PR #3'), (4, 'it conflicts with main and its checks failed', 'fix PR #4')])
 
     def test_a_side_quest_issue_with_no_say_line_says_kf(self):
         node = s.issue_answer(852, 'Sort the wicks', 'Free work.')
-        got = ba.read_side_quests({'sideQuests': {'nodes': [node]}}, [])
+        got = ba.read_side_quests(dict(s.GRAPHQL['data']['asks'], sideQuests={'nodes': [node]}), [])
         self.assertEqual(got[0]['say'], '/kf #852')
 
     def test_the_open_prs_from_the_answer(self):

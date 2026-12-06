@@ -15,6 +15,7 @@ import board_quest
 import board_quest_page as bqp
 import board_snapshot as bs
 import board_who
+import kf_state
 from board_words import e, purpose, say
 
 ISSUES = 'nodes{number title url body state}'
@@ -22,8 +23,13 @@ CHORES = f'chores: issues(labels:["chore"],states:OPEN,first:30,orderBy:{{field:
 SIDE_QUESTS = ('sideQuests: issues(labels:["side-quest"],first:30,orderBy:{field:UPDATED_AT,direction:DESC})'
                f'{{{ISSUES}}}')
 SAY = re.compile(r'Say:\s*`([^`]+)`')
+# the tickets above one, six deep (a chain of single parents costs GitHub nothing; a nested list would)
+ABOVE = 'parent{number ' * 6 + '}' * 6
+# every Milestone's map; its label events say when it was made the current one
+MILESTONES = (f'milestones: issues(labels:{json.dumps(list(kf_state.MILESTONE_LABELS))},first:50,orderBy:{{field:CREATED_AT,'
+              'direction:DESC}){nodes{number labels(first:20){nodes{name}}}}')
 PRS = ('pullRequests(states:OPEN,first:30,orderBy:{field:UPDATED_AT,direction:DESC}){nodes{number title body isDraft '
-       'headRefName baseRefName mergeable updatedAt url closingIssuesReferences(first:5){nodes{number title}} '
+       'headRefName baseRefName mergeable updatedAt url closingIssuesReferences(first:20){nodes{number title ' + ABOVE + '}} '
        'commits(last:1){nodes{commit{statusCheckRollup{state} checkSuites(first:10){nodes{checkRuns(first:50,'
        'filterBy:{checkType:ALL}){nodes{name status conclusion startedAt}}}}}}}}}')
 
@@ -31,8 +37,7 @@ PRS = ('pullRequests(states:OPEN,first:30,orderBy:{field:UPDATED_AT,direction:DE
 def graphql(repo):
     """This part's fields of the tracker's one GraphQL query (statusboard.tracker_query), under its alias `asks`."""
     owner, name = repo.split('/')
-    return f'asks: repository(owner:{json.dumps(owner)},name:{json.dumps(name)}){{{PRS} {CHORES} {SIDE_QUESTS}}}'
-
+    return f'asks: repository(owner:{json.dumps(owner)},name:{json.dumps(name)}){{{PRS} {CHORES} {SIDE_QUESTS} {MILESTONES}}}'
 
 
 FAILED = {'FAILURE', 'TIMED_OUT', 'STARTUP_FAILURE', 'CANCELLED', 'ACTION_REQUIRED'}
@@ -97,11 +102,35 @@ def _stuck(pr):
     return ' and '.join(why)
 
 
-def read_side_quests(repository, prs, leads=(), agents=(), issues=None):
+def on_a_milestone(repository, issues, quest):
+    """Whether a ticket is the Road's or a paused Milestone's: is_on(number). It is when it is, or is under, such a map or
+    a step the main quest draws (a step's blocker is drawn and may be on no map)."""
+    maps = {m['number'] for m in repository['milestones']['nodes']
+            if {x['name'] for x in m['labels']['nodes']} & {kf_state.CURRENT, kf_state.PAUSED}}
+    steps = {st['number'] for p in (quest or {}).get('paths') or [] for st in bs.steps(p['items']) if st['number']}
+    parent = {n: (i.get('parent') or {}).get('number') for n, i in (issues or {}).items()}
+    for t in (c for p in repository['pullRequests']['nodes'] for c in p['closingIssuesReferences']['nodes']):
+        while t and t.get('parent'):
+            parent[t['number']] = t['parent']['number']
+            t = t['parent']
+
+    def is_on(number):
+        seen = set()
+        while number and number not in seen:
+            if number in maps | steps:
+                return True
+            seen.add(number)
+            number = parent.get(number)
+        return False
+    return is_on
+
+
+def read_side_quests(repository, prs, leads=(), agents=(), issues=None, quest=None):
     """Side quests (#501, Part 1): the stuck open PRs, then the open `side-quest` issues, then the closed ones (they
     stay, gold). Until the sort in #493 labels some, there are no side-quest issues. What someone is on (board_who.on), or
     GitHub (a failed check running again), has nothing to say."""
     issues = issues or {}
+    is_on = on_a_milestone(repository, issues, quest)
 
     def on(own, branch=None):
         own = set(own)
@@ -112,7 +141,8 @@ def read_side_quests(repository, prs, leads=(), agents=(), issues=None):
     stuck = []
     for p in prs:
         why = _stuck(p)
-        if why:
+        tickets = [c['number'] for c in p['closes']] or [int(n) for n in re.findall(r'#(\d+)', p['title'])]
+        if why and not any(is_on(n) for n in tickets):
             who = on([c['number'] for c in p['closes']], p['head'])
             busy = who or p['rerun'] and p['mergeable'] != 'CONFLICTING'
             stuck.append({'kind': 'pr', 'number': p['number'], 'title': p['title'], 'url': p['url'], 'why': why, 'on': who,
@@ -138,7 +168,8 @@ def gather(ctx):
         p['mergeable'] = known.get(p['number'], 'UNKNOWN') if p['mergeable'] == 'UNKNOWN' else p['mergeable']
     ctx.kept['mergeable'] = {p['number']: p['mergeable'] for p in prs}
     side = read_side_quests(answer, prs, board_quest.read_before(ctx, board_now, 'leads'),
-                            board_quest.read_before(ctx, board_agents, 'agents'), board_who.open_issues(ctx.tracker)[0])
+                            board_quest.read_before(ctx, board_agents, 'agents'), board_who.open_issues(ctx.tracker)[0],
+                            board_quest.read_before(ctx, board_quest, 'quest'))
     return {'prs': prs, 'side_quests': side, 'chores': read_chores(answer)}
 
 
