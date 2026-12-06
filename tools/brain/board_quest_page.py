@@ -247,8 +247,10 @@ def section(snap):
                      f'<ul class="tpath">{_items(p["items"], waiters, path_of, p["n"])}</ul></div>' for p in q['paths'])
     n = max(1, min(len(q['paths']), 4))  # up to four paths a row; more wrap
     return (head + f'<div class="qname"><a href="{e(m["url"])}" target="_blank" rel="noopener">{e(m["title"])}</a></div>'
-            + board_now.objective_html(snap) + f'<div class="paths" style="--n:{n}">{columns}</div>'
-            + f'<div class="converge" style="--n:{n}">{"<i></i>" * n}</div><!--converge-->'
+            + board_now.objective_html(snap) + (
+                f'<div class="paths" style="--n:{n}">{columns}</div>'
+                f'<div class="converge" style="--n:{n}">{"<i></i>" * n}</div><!--converge-->' if q['paths'] else
+                f'<p class="quiet">{say(board_quest.PLANNED_SAY)}</p>')
             + f'<div class="reward" tabindex="0">{CHEST}<div><b>{e(m["title"])}</b><div class="muted">Every path ends here.</div>'
             f'</div>{_reward_tip(m)}</div>'
             '<!--reward-->' + tail)

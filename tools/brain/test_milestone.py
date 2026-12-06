@@ -191,6 +191,9 @@ class Start(Milestones):
             raise milestone.GhError('HTTP 502')
         self.gh = down
         self.assertEqual(self.run_it('start', 'Better search'), (1, '', 'milestone.py: HTTP 502\n'))
+        self.gh = lambda args: '<html>Service unavailable</html>'
+        code, out, err = self.run_it('list')
+        self.assertEqual((code, out, len(err.splitlines())), (1, '', 1))
 
 
 class GoBack(Milestones):

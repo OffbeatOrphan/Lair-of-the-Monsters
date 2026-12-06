@@ -210,7 +210,7 @@ def main(argv=None, run_gh=gh, list_agents=board_agents.herdr_agents, notes=kf_s
             tracker.make_labels()
             said = go_to(tracker, m or tracker.make_map(a.name), list_agents, notes)
         print('\n'.join(listing(tracker) + said))
-    except (GhError, Refused) as ex:
+    except (GhError, Refused, ValueError) as ex:  # ValueError: gh printed no JSON
         print(f'milestone.py: {ex}', file=sys.stderr)
         return 1
     return 0
