@@ -1,6 +1,6 @@
 """One question to the owner, and on their go one quick check, for every change that waits for one (#667, spec #664).
 
-    python3 -I tools/brain/batchcheck.py ask [--without PR] [--with PR] [--say PR=WORDS] [--title tt123[:S01E02]] [--cause WORDS]
+    python3 -I tools/brain/batchcheck.py ask [--without PR] [--with PR] [--say PR=WORDS] [--title PR=tt123[:S01E02]] [--cause WORDS]
     python3 -I tools/brain/batchcheck.py check <batch> --owner-said "<the owner's words>"
 
 `ask` works out the waiting changes afresh (prwatch.waiting), merges those that are ready with GitHub's main into a
@@ -11,7 +11,8 @@ Nothing is asked when a batch that failed would be played again with every chang
 `check` takes the batch the owner answered, the newest one asked. If any of its changes was pushed to, closed, merged or
 cleared since, it needs a new question and a new go; a change that came after the question waits for the next. Then the
 copy's own brainrun.py plays it, in a checkout of its own that is removed after, with the go open (batchgo.py): one stop of
-the everyday KaijuFlow for the quick check and, after a pass, one for each title a change fixes (a Drill-down).
+the everyday KaijuFlow for the quick check and, after a pass, one for each title a change fixes (a Drill-down). That play is the fix's
+proof (rules.md, "A fix is proved by a drill-down"); the title is not played again after the merge.
 
 The copy is a commit on no branch, made without a checkout and never pushed; refs/kf-batch/<commit> keeps it, since
 needscheck.py reads from it which changes a passed check held. Nothing here says what is cleared: needscheck.py does.
@@ -40,7 +41,7 @@ from board_words import purpose  # noqa: E402
 REFS = 'refs/kf-batch/'
 TOOL = 'python3 -I tools/brain/batchcheck.py'
 DRILL = re.compile(r'brainrun\.py drill (--title tt\d+(?: --(?:episode S\d+E\d+|entry [\w-]+|full)\b)*)')
-TITLE = re.compile(r'(tt\d+)(?::(S\d+E\d+))?')
+TITLE = re.compile(r'(\d+)=(tt\d+)(?::(S\d+E\d+))?')
 
 
 class Refused(Exception):
@@ -160,7 +161,7 @@ def question(batch, left):
 
 def ask(a, run_gh, git, runs_root, batches, clock):
     ready, later = prwatch.waiting(run_gh, runs_root, git.repo)
-    unknown = [n for n in [*a.without, *a.with_, *a.say] if n not in [c['pr'] for c in ready + later]]
+    unknown = [n for n in [*a.without, *a.with_, *a.say, *(n for n, _ in a.title)] if n not in [c['pr'] for c in ready + later]]
     if unknown:
         raise Refused(f'PR #{unknown[0]} is not waiting for a quick check ({TOOL} ask without it, or see prwatch.py --waiting).')
     at = clock()
@@ -170,8 +171,13 @@ def ask(a, run_gh, git, runs_root, batches, clock):
     if not inside:
         print('\n'.join(['No change is ready for a quick check, so there is nothing to ask.', *[f'- {named(c)}: {why}' for c, why in left]]))
         return 0
-    titles = [t for c in inside for t in c['titles']] + [{'argv': t, 'words': ' '.join(t[1::2])} for t in a.title]
-    titles = [t for i, t in enumerate(titles) if t['argv'] not in [x['argv'] for x in titles[:i]]]
+    titles = []
+    for c in inside:
+        for t in c['titles'] + [{'argv': argv, 'words': f"{' '.join(argv[1::2])} (PR #{n})"} for n, argv in a.title if n == c['pr']]:
+            same = next((x for x in titles if x['argv'] == t['argv']), None)
+            if not same:
+                titles.append(same := dict(t, fixes=[]))
+            same['fixes'].append({'pr': c['pr'], 'sha': c['sha']})
     batch = {'id': copy[:7], 'commit': copy, 'asked': at, 'changes': inside, 'titles': titles, 'cause': a.cause, 'go': None, 'used': False}
     failed = next((b for b in all_batches(batches) if b.get('result') == 4 and pairs(b) <= pairs(batch)), None)
     if failed and not a.cause:
@@ -205,6 +211,16 @@ def run_check(argv, cwd, env):
             signal.signal(s, h)
 
 
+def title_line(title, folder):
+    """What a title's play that passed proves, and what is left to do."""
+    marks = ((brainrun.br.read_json(os.path.join(folder, 'diagnosis.json')) or {}).get('drill') or {}).get('marks') or []
+    if any(m.get('would') == 'reopened' or m.get('unwatched') for m in marks):
+        return f"The title of a fix played, but that proves nothing (why: {folder}/report.md): {title['words']}"
+    prs = ' and '.join(f"PR #{f['pr']}" for f in title['fixes'])
+    return f"The title of a fix played, and is not played again: {title['words']}." + (
+        f' Once {prs} is in main with no new commit, in a new worktree of main: python3 -I tools/brain/diagnosis.py record {folder}' if marks else '')
+
+
 def check(a, run_gh, git, runs_root, batches, play, clock):
     batch = newest(batches)
     if not batch or batch['id'] != a.batch:
@@ -226,7 +242,7 @@ def check(a, run_gh, git, runs_root, batches, play, clock):
     def save(**more):
         batchgo.write({**batchgo.read(batch['commit'], batches), **more}, batches)
     git.run('worktree', 'add', '-q', '--detach', where, batch['commit'])
-    modules, failed = os.path.join(where, 'node_modules'), []
+    modules, failed, good = os.path.join(where, 'node_modules'), [], []
     try:
         if os.path.isdir(os.path.join(git.repo, 'node_modules')):  # Diagnosis runs KaijuFlow's own code (kaijuflow_code.py)
             os.symlink(os.path.join(git.repo, 'node_modules'), modules)
@@ -240,8 +256,7 @@ def check(a, run_gh, git, runs_root, batches, play, clock):
                     failed.append((t, failed[-1][1], 'it was not played'))
                     continue
                 got, its = run('drill', *t['argv'])
-                if got:
-                    failed.append((t, got, its))
+                (failed if got else good).append((t, got, its))
     finally:
         save(go=None)
         if os.path.islink(modules):
@@ -255,8 +270,10 @@ def check(a, run_gh, git, runs_root, batches, play, clock):
             print('Passed. These can go in now, once prwatch.py says GREEN:', *[f'- {named(c)}' for c in cleared], sep='\n')
         if waits:
             print('These still wait, since the check showed nothing of them:', *[f'- {named(c)}' for c in waits], sep='\n')
+        for t, _, its in good:
+            print(title_line(t, its))
         for t, _, its in failed:
-            print(f"The title of a fix did not pass: {t['words']}, {t['argv'][1]}. Look at it before that change goes in: {its or 'the lines above'}")
+            print(f"The title of a fix did not pass, so it proves nothing: {t['words']}, {t['argv'][1]}. Look at it before that change goes in: {its or 'the lines above'}")
         return failed[0][1] if failed else 0
     if code == 4:
         print(f'Failed: none of these changes can go in until the cause is known ({folder}/report.md).')
@@ -277,7 +294,7 @@ def parse(argv):
     q.add_argument('--without', type=int, action='append', default=[], metavar='PR', help='leave this change out (the suspect after a fail)')
     q.add_argument('--with', dest='with_', type=int, action='append', default=[], metavar='PR', help='take this draft in')
     q.add_argument('--say', action='append', default=[], metavar='PR=WORDS', help='what a change does, in plainer words than its PR')
-    q.add_argument('--title', action='append', default=[], metavar='tt123[:S01E02]', help='a title a change fixes, when its ticket names no drill-down')
+    q.add_argument('--title', action='append', default=[], metavar='PR=tt123[:S01E02]', help='a title that change fixes, when its ticket names no drill-down')
     q.add_argument('--cause', help='why the same changes failed together before, once it is known')
     c = sub.add_parser('check', help="on the owner's go: play the batch")
     c.add_argument('batch', help='the batch the owner said go to')
@@ -289,9 +306,9 @@ def parse(argv):
         return a
     try:
         a.say = {int(n): w for n, w in (s.split('=', 1) for s in a.say)}
-        a.title = [['--title', m[1], *(['--episode', m[2]] if m[2] else [])] for m in map(TITLE.fullmatch, a.title)]
+        a.title = [(int(m[1]), ['--title', m[2], *(['--episode', m[3]] if m[3] else [])]) for m in map(TITLE.fullmatch, a.title)]
     except (ValueError, TypeError):
-        ap.error('--say takes PR=WORDS, and --title an IMDb id: tt123 or tt123:S01E02')
+        ap.error('--say takes PR=WORDS, and --title a PR and an IMDb id: 12=tt123 or 12=tt123:S01E02')
     return a
 
 

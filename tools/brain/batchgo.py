@@ -1,13 +1,22 @@
 """The owner's go for one batch of waiting changes (#667). batchcheck.py writes each batch it asks about to
 `~/kaijuflow-notes/batches/<the copy's commit>.json` and opens its go only while it runs the check; brainrun.py asks here
 (`use`) right before it stops the everyday KaijuFlow, so a check of a batch's copy never stops it on any other word.
+
+A check played from a batch's copy keeps what it played in its folder (`batch.json`, `played`). A fix's title played there is
+the fix's proof (rules.md, "A fix is proved by a drill-down"), once the fix is in main as it was played (`went_in`).
 """
 import json
 import os
+import subprocess
 
 import kf_state
 
 BATCHES = os.path.join(kf_state.NOTES, 'batches')
+PLAYED = 'batch.json'  # in the check's folder
+
+
+class NotYet(Exception):
+    """A batch's play cannot be recorded as a proof yet: its fix is not in main, or nobody could tell."""
 
 
 def path(commit, where=BATCHES):
@@ -42,4 +51,51 @@ def use(commit, where=BATCHES):
     except (OSError, ValueError, KeyError, TypeError, AttributeError) as e:
         return (f"The batch file {path(commit, where)} cannot be used ({type(e).__name__}), so nothing shows the owner's go to stop the "
                 'everyday KaijuFlow: ask again with batchcheck.py ask.')
+    return None
+
+
+def played(commit, title=None, where=BATCHES):
+    """What a check of the code at `commit` keeps as batch.json; None when it is no batch's copy. `fixes`: the changes (PR and
+    commit) that fix `title`, the Drill-down's (IMDb id, episode or None); none when the batch cannot be read."""
+    try:
+        batch = read(commit, where)
+        if batch is None:
+            return None
+        plays = [t for t in batch.get('titles') or [] if title and (t['argv'][1], _episode(t['argv'])) == (title[0], (title[1] or '').upper())]
+        return {'batch': batch['id'], 'commit': commit, 'changes': [{'pr': c['pr'], 'sha': c['sha']} for c in batch['changes']],
+                'fixes': [f for i, f in enumerate(x for t in plays for x in t['fixes']) if f not in [x for t in plays for x in t['fixes']][:i]]}
+    except (OSError, ValueError, KeyError, TypeError, AttributeError, IndexError):
+        return {'batch': None, 'commit': commit, 'changes': [], 'fixes': []}
+
+
+def _episode(argv):
+    return argv[argv.index('--episode') + 1].upper() if '--episode' in argv else ''
+
+
+def went_in(fixes, repo=kf_state.REPO_DIR):
+    """None when each change of `fixes` is in main at the very commit that was played; why not when that can no longer be;
+    NotYet while it still can, or when GitHub or git gave no answer."""
+    def run(*argv):
+        try:
+            return subprocess.run(argv, cwd=repo, capture_output=True, text=True, timeout=120)
+        except (OSError, subprocess.TimeoutExpired) as e:
+            raise NotYet(f'{argv[0]} gave no answer ({e})') from e
+    later = None
+    for f in fixes:
+        r = run('gh', 'pr', 'view', str(f['pr']), '--json', 'state,headRefOid')
+        if r.returncode:
+            raise NotYet(f"GitHub could not be asked about PR #{f['pr']} ({r.stderr.strip()[:200]})")
+        pr = json.loads(r.stdout)
+        if pr['headRefOid'] != f['sha']:
+            return f"PR #{f['pr']} changed after this play"
+        if pr['state'] == 'CLOSED':
+            return f"PR #{f['pr']} was closed and never went in"
+        if pr['state'] != 'MERGED':
+            later = later or f"PR #{f['pr']} is not merged yet"
+        elif run('git', 'fetch', '-q', '--no-tags', 'origin', 'refs/heads/main').returncode:
+            raise NotYet('main could not be fetched')
+        elif run('git', 'merge-base', '--is-ancestor', f['sha'], 'FETCH_HEAD').returncode:
+            later = later or f"PR #{f['pr']} is not in main yet"
+    if later:
+        raise NotYet(later)
     return None

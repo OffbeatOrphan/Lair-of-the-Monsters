@@ -398,8 +398,42 @@ class TitleTest(Case):
         self.assertEqual(self.ask('--without', 1)['titles'], [])
 
     def test_the_lead_can_name_a_title(self):
-        batch = self.ask('--without', 1, '--title', 'tt0111161', '--title', 'tt0903747:S02E03')
+        batch = self.ask('--without', 1, '--title', '2=tt0111161', '--title', '2=tt0903747:S02E03', '--title', '1=tt0000001')
         self.assertEqual([t['argv'] for t in batch['titles']], [['--title', 'tt0111161'], ['--title', 'tt0903747', '--episode', 'S02E03']])
+        self.assertEqual([t['fixes'] for t in batch['titles']], [[{'pr': 2, 'sha': self.hub.prs[2]['headRefOid']}]] * 2)
+
+    def test_a_title_two_changes_fix_is_played_once_for_both(self):
+        self.change(3, closes=[45])
+        [title] = self.ask()['titles']
+        self.assertEqual([f['pr'] for f in title['fixes']], [1, 3])
+
+    def marked(self, **mark):
+        """The batch played, its title's Drill-down marking the Casebook so."""
+        real = self.play
+
+        def play(argv, cwd, env):
+            code, folder = real(argv, cwd, env)
+            if 'drill' in argv:
+                with open(os.path.join(folder, 'diagnosis.json'), 'w') as f:
+                    json.dump({'drill': {'marks': [mark]}}, f)
+            return code, folder
+        self.play = play
+        self.assertEqual(self.go(self.ask()), 0, self.out)
+        return self.out
+
+    def test_a_title_that_played_is_proved_and_the_log_says_how_to_record_it(self):
+        out = self.marked(entry='x', result='proved fixed', would=None)
+        self.assertIn('not played again', out)
+        self.assertRegex(out, r'PR #1 .*in main')
+        self.assertRegex(out, r'diagnosis\.py record \S+drill-down')
+
+    def test_a_title_that_played_with_a_failure_on_the_way_proves_nothing(self):
+        for mark in ({'result': 'not marked', 'would': 'reopened'}, {'result': 'not marked', 'would': 'proved fixed', 'unwatched': True}):
+            with self.subTest(mark=mark):
+                self.setUp()
+                out = self.marked(entry='x', **mark)
+                self.assertIn('proves nothing', out)
+                self.assertNotIn('not played again', out)
 
     def test_after_a_fail_no_title_is_played(self):
         self.result = lambda argv, cwd: 'fail'
@@ -426,6 +460,8 @@ class TitleTest(Case):
         self.assertEqual(self.go(self.ask()), 4)
         self.assertIn('The Witcher starts with a sample', self.out)
         self.assertIn('did not pass', self.out)
+        self.assertIn('proves nothing', self.out)
+        self.assertNotIn('diagnosis.py record', self.out)
 
 
 class RunTest(unittest.TestCase):
