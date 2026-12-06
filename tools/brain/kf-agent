@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# kf-agent <name> [--workspace LABEL] [--tab LABEL] [--cwd DIR] --job JOB [--model M] [--effort E] [--ticket N] [--report PATH] [--watch REPORT [--hours H]] "<prompt>"
+# kf-agent <name> [--workspace LABEL] [--tab LABEL] [--cwd DIR] --job JOB [--slim] [--model M] [--effort E] [--ticket N] [--report PATH] [--watch REPORT [--hours H]] "<prompt>"
 #
 # ~/.local/bin/kf-agent is a link to this file in the main checkout (tools/brain/kf-agent).
 # Start one Claude Code agent in its own herdr pane and return once its first turn has started (retro of #394, item 6:
@@ -12,6 +12,9 @@
 #   --job JOB      what it is for, which sets its effort: build, fix, review, audit or talk (a grilling, the Wayfinder, a
 #                  spec) run on high, read (reading and gathering) and other on medium (owner, 2026-12-06, the effort
 #                  audit). Needed unless --effort is given, so no agent starts on high, or a reviewer on medium, by accident
+#   --slim         start a builder (--job build or fix) without what it never uses (#671): four tools (Bash, Read, Edit,
+#                  Write), no MCP servers, and worker-system.md in place of Claude Code's own system prompt: about 7k tokens
+#                  at its start, not 31k. The guard, CLAUDE.md and the memory index still load; a skill is read as a file
 #   --model M      claude's --model (default: opus);  --effort E  claude's --effort, over the job's
 #   --ticket N     the ticket it works on;  --report PATH  the report its brief gives it (default: --watch's REPORT,
 #                  else the prompt's "Report: <path>.md" and "ticket #n"). Recorded with its name in
@@ -25,9 +28,11 @@
 set -uo pipefail
 die() { echo "kf-agent: $*" >&2; exit 1; }
 name="${1:-}"; shift || true
-[ -n "$name" ] && [[ "$name" != -* ]] || die 'usage: kf-agent <name> [--workspace LABEL] [--tab LABEL] [--cwd DIR] --job JOB [--model M] [--effort E] [--ticket N] [--report PATH] [--watch REPORT [--hours H]] "<prompt>"'
-workspace=""; tab=agents; cwd="$PWD"; model=opus; effort=""; job=""; watch=""; hours=8; prompt=""; ticket=""; report=""
+[ -n "$name" ] && [[ "$name" != -* ]] || die 'usage: kf-agent <name> [--workspace LABEL] [--tab LABEL] [--cwd DIR] --job JOB [--slim] [--model M] [--effort E] [--ticket N] [--report PATH] [--watch REPORT [--hours H]] "<prompt>"'
+workspace=""; tab=agents; cwd="$PWD"; model=opus; effort=""; job=""; watch=""; hours=8; prompt=""; ticket=""; report=""; slim=()
+here=$(dirname "$(readlink -f "$0")")
 while [ $# -gt 0 ]; do case "$1" in
+  --slim) slim=(--tools Bash,Read,Edit,Write --strict-mcp-config --system-prompt-file "$here/worker-system.md"); shift;;
   --job) job="$2"; shift 2;; --workspace) workspace="$2"; shift 2;; --tab) tab="$2"; shift 2;; --cwd) cwd="$2"; shift 2;; --model) model="$2"; shift 2;; --effort) effort="$2"; shift 2;;
   --watch) watch="$2"; shift 2;; --hours) hours="$2"; shift 2;; --ticket) ticket="$2"; shift 2;; --report) report="$2"; shift 2;;
   -*) die "unknown option $1";; *) [ -z "$prompt" ] || die "one prompt only (quote it)"; prompt="$1"; shift;; esac; done
@@ -37,6 +42,8 @@ case "$job" in
   read|other) effort="${effort:-medium}";;
   *) [ -z "$job" ] && [ -n "$effort" ] || die "say what it is for: --job build|fix|review|audit|talk (Opus high) or read|other (Opus medium); nothing started";;
 esac
+[ ${#slim[@]} -eq 0 ] || [[ "$job" == build || "$job" == fix ]] \
+  || die "--slim is for --job build or fix: every other agent starts with all its tools; nothing started"
 [ -n "$workspace" ] || [ "${HERDR_ENV:-}" = 1 ] || die "not inside herdr (HERDR_ENV unset): name the workspace with --workspace LABEL"
 [ -d "$cwd" ] || die "no directory $cwd"
 cwd=$(cd "$cwd" && pwd -P)
@@ -69,11 +76,10 @@ else
     || die "herdr pane split failed"
 fi
 fail() { herdr pane close "$pane" >/dev/null 2>&1; die "$*"; }
-herdr agent start "$name" --kind claude --pane "$pane" -- --model "$model" --effort "$effort" --dangerously-skip-permissions \
+herdr agent start "$name" --kind claude --pane "$pane" -- --model "$model" --effort "$effort" --dangerously-skip-permissions "${slim[@]}" \
   >/dev/null 2>&1 || { herdr pane read "$pane" 2>/dev/null | grep -qi 'trust' \
     && fail "claude stopped at the folder-trust question in $cwd: start agents in a folder Claude trusts (a KaijuFlow worktree under ~/code)"; \
     fail "claude did not start in pane $pane"; }
-here=$(dirname "$(readlink -f "$0")")
 printf '%s' "$prompt" | python3 -I "$here/kf_agent_record.py" "$name" --cwd "$cwd" ${ticket:+--ticket "$ticket"} \
   ${report:+--report "$report"} ${watch:+--watch "$watch"} \
   || echo "kf-agent: could not write $name's record; the status board will show it without its progress" >&2

@@ -113,6 +113,36 @@ class KfAgentRecord(unittest.TestCase):
             start = [c for c in map(json.loads, f) if c[:2] == ['agent', 'start']][-1]
         return start[start.index('--model') + 1:start.index('--effort') + 2]
 
+    def claude_args(self, *argv, job):
+        """What claude itself was started with: everything after herdr's `--`."""
+        done = self.kf_agent('look-812', '--cwd', self.wt, *argv, 'Look.', job=('--job', job))
+        self.assertEqual(done.returncode, 0, done.stderr)
+        with open(os.path.join(self.home, 'herdr.log')) as f:
+            start = [c for c in map(json.loads, f) if c[:2] == ['agent', 'start']][-1]
+        return start[start.index('--') + 1:]
+
+    def test_slim_starts_a_builder_with_four_tools_no_mcp_and_its_own_prompt(self):
+        for job in 'build', 'fix':
+            with self.subTest(job):
+                self.assertEqual(self.claude_args('--slim', job=job), [
+                    '--model', 'opus', '--effort', 'high', '--dangerously-skip-permissions',
+                    '--tools', 'Bash,Read,Edit,Write', '--strict-mcp-config',
+                    '--system-prompt-file', os.path.join(HERE, 'worker-system.md')])
+        self.assertTrue(os.path.isfile(os.path.join(HERE, 'worker-system.md')))
+
+    def test_without_slim_every_job_starts_full(self):
+        for job in 'build', 'fix', 'review', 'audit', 'talk', 'read', 'other':
+            with self.subTest(job):
+                self.assertEqual(self.claude_args(job=job)[4:], ['--dangerously-skip-permissions'])
+
+    def test_slim_is_refused_for_any_other_job(self):
+        for job in ('--job', 'review'), ('--job', 'audit'), ('--job', 'talk'), ('--job', 'other'), ('--effort', 'high'):
+            with self.subTest(job):
+                done = self.kf_agent('look-812', '--cwd', self.wt, '--slim', 'Look.', job=job)
+                self.assertEqual(done.returncode, 1)
+                self.assertIn('--slim is for --job build or fix', done.stderr)
+                self.assertFalse(os.path.exists(os.path.join(self.home, 'herdr.log')))
+
     def test_no_job_or_an_unknown_one_starts_nothing_and_names_the_jobs(self):
         for job in (), ('--job', 'paint'):
             with self.subTest(job):
