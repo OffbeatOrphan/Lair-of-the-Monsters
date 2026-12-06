@@ -260,7 +260,7 @@ const failureScenarios = [
     // gets the failure video, but the Source is NOT dead and nothing reached the
     // Backend; once the indexer answers again the same Source plays.
     id: 'indexer-unavailable-not-dead',
-    async run({ kaijuflow, backend }) {
+    async run({ kaijuflow, backend, playsEnded }) {
       const media = mediaFor('ratelimited');
       const title = 'KaijuFlow.Parity.RateLimited.2026.1080p.WEB-DL.H264';
       const nzb = backend.addMovie('ratelimited', title, media);
@@ -272,6 +272,7 @@ const failureScenarios = [
           backend.setIndexerDown(0);
         }
         assert.equal(backend.submitsFor('ratelimited'), 0, `nothing should reach the Backend without an NZB (indexer ${status})`);
+        await playsEnded(); // a click before that joins this play's Walk, which skips the indexer that refused (#604)
       }
       const r = await play(streamUrl(kaijuflow, nzb, title));
       assert.equal(r.status, 200, 'the Source should play once the indexer answers again');
@@ -348,13 +349,13 @@ const failureScenarios = [
 scenarios.push(...failureScenarios);
 
 /** Run every scenario against one fake Backend. Returns per-scenario results. */
-export async function runParity({ kaijuflow, backend, news }) {
+export async function runParity({ kaijuflow, backend, news, playsEnded }) {
   const results = [];
   for (const s of scenarios) {
     if (s.needs && typeof backend[s.needs] !== 'function') { results.push({ id: s.id, status: 'pass', skipped: `Backend has no ${s.needs}` }); continue; }
     const before = backend.requests.length;
     try {
-      await s.run({ kaijuflow, backend, news });
+      await s.run({ kaijuflow, backend, news, playsEnded });
       results.push({ id: s.id, status: 'pass' });
     } catch (e) {
       results.push({ id: s.id, status: 'fail', error: String(e), requests: backend.requests.slice(before).slice(-15) });

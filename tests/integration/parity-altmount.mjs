@@ -26,9 +26,13 @@ try {
   const { handleStream } = await load('play/streamHandler');
   const { createPlayStreamRoutes } = await load('routes/play');
   const app = express();
+  // A play ends on KaijuFlow's side when its answer closes, a moment after the player has its last byte (#604).
+  let open = 0, wake = () => {};
+  app.use((req, res, next) => { open++; res.once('close', () => { open--; wake(); }); next(); });
+  const playsEnded = async () => { while (open) await new Promise(r => { wake = r; }); };
   app.use('/stremio/:manifestKey/play', createPlayStreamRoutes({ config, handleStream }));
   const kaijuflow = await listen(app);
-  const results = await runParity({ kaijuflow, backend, news });
+  const results = await runParity({ kaijuflow, backend, news, playsEnded });
   Object.assign(report, { status: results.every(r => r.status === 'pass') ? 'pass' : 'fail', results });
 } catch (e) { Object.assign(report, { status: 'fail', error: String(e?.stack || e) }); }
 fs.writeFileSync(output, JSON.stringify(report, null, 2));
