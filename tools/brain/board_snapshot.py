@@ -50,7 +50,7 @@ never the newest lead session, whose now-file is `now`):
     'asking' (blocked) from herdr; an agent with a report is else judged by kf_wait_agent.py (#607, #620): 'finished',
     'missing', 'stopped', 'quiet', 'working' between turns, 'checking' until judged; one without is 'idle'; another live
     lead is 'leading'); why (the first reason of that answer in plain words, or ''); branch (its worktree's, or None); report (its report
-    path, from its record, or None); progress ({'updated': ISO, 'last': str}, from `<report>-progress.md`, or None); cwd
+    path: the last it was asked for, or None); progress ({'updated': ISO, 'last': str}, the newest `<report>-progress.md` of those it was asked for, or None); cwd
 
 SideQuest (#510; an issue's also `claimed`, bool): kind ('pr' or 'issue'); number; title; url; why (a stuck PR's reason, or ''); on ("Being worked on:
     lead-7.", "Claimed, waiting." or ''; board_who.py); say (the words to say to start it, '' when someone is on it); done (bool: a closed `side-quest` issue stays, gold)

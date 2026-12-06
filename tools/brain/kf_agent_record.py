@@ -49,7 +49,7 @@ def says(text):
 def from_prompt(prompt, watch=None):
     """The ticket and report path a brief names: {'ticket': int or None, 'report': path or None}."""
     ticket = re.search(r'\bticket:?\s+#(\d+)', prompt, re.IGNORECASE)
-    report = re.search(r'\bReport:\s*(\S+?\.md)\b', prompt)
+    report = re.search(r'\bReport:\s*`?(\S+?\.md)\b', prompt)
     path = watch or (report.group(1) if report else None)
     return {'ticket': int(ticket.group(1)) if ticket else None, 'report': os.path.expanduser(path) if path else None}
 

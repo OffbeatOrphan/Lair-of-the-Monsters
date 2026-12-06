@@ -112,14 +112,15 @@ class Gatherer:
     gather(ctx) reads this object: `tracker` (the last GraphQL answer, None before the first), `read_at` (when it
     was read), `clock`, `list_agents`,
     `list_worktrees` (the KaijuFlow repo's checkouts and their branches), `check_agent` (board_agents.Checker; None: no
-    agent is called finished), `notes`, `runs`, `proc`, `test_dir`, `read` (a feed of its own,
+    agent is called finished), `transcripts` (Claude Code's), `notes`, `runs`, `proc`, `test_dir`, `read` (a feed of its own,
     kept and said, board_checks) and `kept` (a dict a part may keep its own last facts in)."""
 
     def __init__(self, run_gh=gh, clock=time.time, list_agents=None, notes=NOTES, runs=RUNS, proc='/proc',
-                 test_dir=DEFAULT_TEST_DIR, parts=PARTS, list_worktrees=None, fixes=None, start_agent=None, check_agent=None):
+                 test_dir=DEFAULT_TEST_DIR, parts=PARTS, list_worktrees=None, fixes=None, start_agent=None, check_agent=None,
+                 transcripts=board_agents.TRANSCRIPTS):
         self.run_gh, self.clock, self.list_agents = run_gh, clock, list_agents or board_agents.herdr_agents
         self.list_worktrees = list_worktrees or board_agents.worktrees
-        self.check_agent = check_agent
+        self.check_agent, self.transcripts = check_agent, transcripts
         self.notes, self.runs, self.proc, self.test_dir, self.parts = notes, runs, proc, test_dir, parts
         self.repo, self.tracker, self.tried_at, self.read_at = None, None, None, None
         self.kept, self.last = {}, {}
