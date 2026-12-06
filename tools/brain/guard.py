@@ -31,7 +31,8 @@ Known limits (a guardrail against slips, not a sandbox): paths built at run time
 folder's name, symlinks inside the repo), `pushd`/subshell `cd`s, another program's own working folder (`git -C`,
 `docker exec -w /config`), a command run by another wrapper (`xargs git push`, `ssh host '...'`, `eval '...'`), and a push
 or `gh` call inside shell grammar that is not cut (`( git push -f )`, `{ ...; }`, `then ...`, `do ...`, after a single `&`,
-in `<( )`, in a `case` inside `$( )`), in a heredoc or out of one.
+in `<( )`, in a `case` inside `$( )`), in a heredoc or out of one; and the rest of a heredoc's own line when a `\\` carries it
+on to the next line (`cat <<'EOF' \\`, then `| bash`), which is read as the body.
 Also refused: a force push (`git push --force`, `-f`, `--force-with-lease`, a `+branch` refspec; retro of #323), and CI read by
 commit (`gh api .../actions/runs?head_sha=...`, `gh run list --commit`) with `prwatch.py` named, which reads the PR's
 check runs (retro of #394); `gh run view <id> --log` and a plain `gh run list` stay allowed. The `gh` calls it refused
@@ -471,10 +472,18 @@ MARKED_HEREDOC = re.compile(HEREDOC.pattern + MARK.pattern)
 
 
 def _heredoc_end(lines, i, tabs, marker):
-    """The index of the line that ends the heredoc whose body starts at line `i` (`tabs`: `<<-`), or len(lines)."""
-    while i < len(lines) and (lines[i].lstrip('\t') if tabs else lines[i]) != marker:
-        i += 1
-    return i
+    """(the line that ends the heredoc whose body starts at line `i`, the next line to read); the first is len(lines) when
+    none does. `tabs`: `<<-`. With no line that is the marker alone, one that starts `EOF)` ends it, as bash has it inside
+    `$( )`, and is read on from the `)`: the marker is taken off it in `lines`, spaces in its place."""
+    ends = [line.lstrip('\t') if tabs else line for line in lines[i:]]
+    if marker in ends:
+        end = i + ends.index(marker)
+        return end, end + 1
+    for end, line in enumerate(ends, i):
+        if line.startswith(marker + ')'):
+            lines[end] = lines[end].replace(marker, ' ' * len(marker), 1)
+            return end, end
+    return len(lines), len(lines)
 
 
 def _without_heredoc_bodies(text):
@@ -484,9 +493,9 @@ def _without_heredoc_bodies(text):
         markers = HEREDOC.findall(lines[i])
         i += 1
         for tabs, _, marker in markers:
-            end = _heredoc_end(lines, i, tabs, marker)
+            end, after = _heredoc_end(lines, i, tabs, marker)
             lines[i:end] = [' ' * len(line) for line in lines[i:end]]
-            i = end + 1
+            i = after
     return '\n'.join(lines)
 
 
@@ -532,13 +541,13 @@ def _split_heredocs(lines, substitutions):
         i += 1
         for segment in _segments(line):
             for m in MARKED_HEREDOC.finditer(segment):
-                end = _heredoc_end(lines, i, m.group(1), m.group(3))
+                end, after = _heredoc_end(lines, i, m.group(1), m.group(3))
                 body = lines[i:end]
                 if not m.group(2):  # also when it may be no heredoc: `<<EOF` runs to the end of the command without one
                     substitutions[int(m.group(4))] = _substitutions('\n'.join(body))
                 if end == len(lines) or _in_quotes(segment[:m.start()]):
                     continue
-                i = end + 1
+                i = after
                 kind = _heredoc_kind(MARK.sub('', line), MARK.sub('', segment))
                 if kind == 'judge':
                     inner, inner_scripts = _split_heredocs(body, substitutions)

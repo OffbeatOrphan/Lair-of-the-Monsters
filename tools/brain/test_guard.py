@@ -253,6 +253,14 @@ class HeredocTest(GuardCase):
                           ('git tag v0.1.0 && cat <<EOF\n$(git push)\nEOF', 2)):
             self.assertEqual(self.hook(cmd)[0], code, cmd)
 
+    def test_an_end_marker_with_the_closing_paren_on_its_line_ends_the_heredoc(self):
+        """`EOF)"`: bash ends a heredoc inside `$( )` there too."""
+        for cmd, code in (('gh pr create --body "$(cat <<\'EOF\'\nit\'s plain: $(git push --force origin b)\nEOF)"', 0),
+                          ('gh pr create --body "$(cat <<EOF\nit\'s run: $(git push --force origin b)\nEOF)"', 2),
+                          ('gh pr create --body "$(cat <<\'EOF\'\nit\'s plain\nEOF)" && git push --force origin b', 2),
+                          ('gh pr create --body "$(cat <<\'EOF\'\nit\'s plain\nEOF)"\ngit push --force origin b', 2)):
+            self.assertEqual(self.hook(cmd)[0], code, cmd)
+
     def test_a_heredoc_only_mentioned_in_a_message_hides_nothing_after_it(self):
         """`<<EOF` in quotes opens no heredoc, and one whose end never comes may be no heredoc: the lines after are judged."""
         for cmd in ('git commit -m "judge a bare <<EOF"\ngit push --force origin b',
