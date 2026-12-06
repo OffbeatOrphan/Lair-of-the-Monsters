@@ -24,7 +24,7 @@ gh is GitHub's own build (2.106.0 since 2026-12-02, apt source `cli.github.com/p
   - **Critical:** `gh issue comment <n> --body "Critical: it breaks \"<line>\". Proof: <what proves it>"`, then `gh issue edit <n> --parent <the Milestone's map>` and its blocked-by links. Was that line ticked? `milestone.py untick "<line>"`. Tell the owner in one line, and carry on: they are told, not asked.
   - **Not Critical:** label it `side-quest` when it is small and clashes with nothing on the Road; else it stays for later. When it breaks the everyday KaijuFlow (titles won't play, settings lost, a password leaks), also tell the owner once and put it under #646, first in line: `gh issue edit <n> --parent 646`, then `gh api --method PATCH repos/{owner}/{repo}/issues/646/sub_issues/priority -F sub_issue_id=<its database id> -F before_id=<the first one's>` (database ids: **Blocking**, below).
   - **No Done list yet, or a finished Milestone:** nothing is Critical; the next sort takes it.
-- **The Done list and the Road, once approved,** change only on the owner's word, through `/milestone`.
+- **A change to an approved Done list or Road:** [Only the owner sets the Milestone](../../tools/brain/docs/rules.md#only-the-owner-sets-the-milestone).
 
 Infer the repo from `git remote -v`; `gh` does this automatically when run inside a clone.
 

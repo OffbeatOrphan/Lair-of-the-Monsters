@@ -121,6 +121,7 @@ class OffTheRoad(unittest.TestCase):
 
     def test_the_tickets_above_are_asked_for(self):
         self.assertIn('closingIssuesReferences(first:20){nodes{number title parent{number parent{number', ba.graphql('o/r'))
+        self.assertIn('blockedBy(first:20){nodes{number title state parent{number parent{number', ba.graphql('o/r'))
         self.assertIn('milestones: issues(labels:["milestone:current","milestone:paused","milestone:finished"]', ba.graphql('o/r').replace(', ', ','))
 
 
@@ -149,10 +150,29 @@ class SideQuests(unittest.TestCase):
         node = s.issue_answer(852, 'Wicks', '', blocked_by=[(812, 'The token bucket (spec #800)', 'OPEN'), (813, 'Retry', 'OPEN')])
         self.assertEqual(self.rows(self.board(node)), [('held', '#852 Wicks Waits on #812 The token bucket; #813 Retry.')])
 
-    SAVED = 'Tidy the names.\r\n\r\nSaved: on branch `side-850`, the tests are left.\r\n\r\nMore words.'
+    def test_a_step_of_a_paused_or_finished_milestone_holds_nothing(self):  # #647 review: it may never close
+        paused, finished = s.milestone_node(700, 'milestone:paused'), s.milestone_node(600, 'milestone:finished')
+        over = s.milestone_node(800, 'milestone:current', 'milestone:finished')
+        free, held = ('free', '#852 Wicks Say: /side-quest #852'), ('held', '#852 Wicks Waits on #812 The token bucket.')
+        for above, maps, row in (((700,), [paused, *s.MILESTONE_NODES], free), ((530, 600), [finished, *s.MILESTONE_NODES], free),
+                                 ((800,), [over], free), ((530, 800), [paused, *s.MILESTONE_NODES], held), ((646, 183), [paused], held)):
+            with self.subTest(above):
+                node = s.issue_answer(852, 'Wicks', '', blocked_by=[(812, 'The token bucket', 'OPEN', *above)])
+                self.assertEqual(self.rows(self.board(node, maps=maps)), [row])
+
+    def test_of_two_only_the_current_milestones_step_is_waited_on(self):
+        node = s.issue_answer(852, 'Wicks', '', blocked_by=[(701, 'Paused', 'OPEN', 700), (812, 'The token bucket', 'OPEN', 800)])
+        self.assertEqual(self.rows(self.board(node, maps=OffTheRoad.MAPS)), [('held', '#852 Wicks Waits on #812 The token bucket.')])
+
+    def test_a_paused_ones_ticket_drawn_on_the_road_still_holds(self):
+        step = s.issue_node(821, 'Lamp colours', blocked_by=[s.issue_node(574, 'The lamp file')])
+        node = s.issue_answer(852, 'Wicks', '', blocked_by=[(574, 'The lamp file', 'OPEN', 700)])
+        self.assertEqual(self.rows(Board([step], side=[node], maps=OffTheRoad.MAPS)), [('held', '#852 Wicks Waits on #574 The lamp file.')])
+
+    SAVED = 'Tidy the names.\r\n\r\nSaved: branch side-850, the `tests` are left.\r\n\r\nMore words.'
 
     def test_a_saved_one_says_where_it_stands_and_the_words_that_pick_it_up(self):
-        saved = '#850 Names Saved: on branch side-850, the tests are left. Pick it up: /side-quest #850'
+        saved = '#850 Names Saved: branch side-850, the tests are left. Pick it up: /side-quest #850'
         node = s.issue_answer(850, 'Names', self.SAVED)
         self.assertEqual(self.rows(self.board(node)), [('free', saved)])
         # the session that saved it is still open, idle or its now-file still on it: the claim is given up, so it is saved
@@ -160,7 +180,7 @@ class SideQuests(unittest.TestCase):
 
     def test_a_saved_one_that_waits_says_the_words_for_after(self):
         node = s.issue_answer(850, 'Names', self.SAVED, blocked_by=[(812, 'The token bucket', 'OPEN')])
-        self.assertEqual(self.rows(self.board(node)), [('held', '#850 Names Saved: on branch side-850, the tests are left. Waits on '
+        self.assertEqual(self.rows(self.board(node)), [('held', '#850 Names Saved: branch side-850, the tests are left. Waits on '
                                                         '#812 The token bucket. Then pick it up: /side-quest #850')])
 
     def test_picked_up_again_it_is_in_hand_though_its_text_still_says_saved(self):

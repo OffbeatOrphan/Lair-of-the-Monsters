@@ -14,8 +14,9 @@ Only the owner sets or changes the Milestone (rules.md, "Only the owner sets the
 A Milestone is an issue, its map (label `spec`), with its steps as sub-issues and one of these labels: `milestone:current`
 (one open map), `milestone:paused`, `milestone:finished` (kf_state.py), the last with a line `Finished: 2026-12-06` in its text.
 
-A switch is one request to GitHub, so a run cut short leaves the old Milestone current or the new one, never two or none. Run
-again, it carries on where it stopped; with nothing left to do it writes nothing. A paused Milestone keeps its tickets, and
+A switch is one request to GitHub, so a run cut short leaves the old Milestone current or the new one, never none. Should GitHub
+do only part of a request, two can be current (the board then shows the lower number): the command looks again and says what is
+current. Run again, it carries on where it stopped; with nothing left to do it writes nothing. A paused Milestone keeps its tickets, and
 their claims: whoever is on one finishes it. Going back to it frees its open tickets to start (no assignee), but for those a
 live session is on, or on the spec above or a ticket below: those are named. `start` with a paused one's name goes back to it.
 The Done list is the map's "Done list" section: checkbox lines, a met one ticked with a `Proof:` line under it (ticked by hand
@@ -26,6 +27,7 @@ Exits 0; 1 when GitHub cannot be asked or the tracker says no; 2 for wrong words
 """
 import argparse
 import datetime
+import difflib
 import json
 import os
 import re
@@ -38,7 +40,7 @@ import board_who  # noqa: E402
 import frontier  # noqa: E402
 import kf_agent_record  # noqa: E402
 import kf_state  # noqa: E402
-from board_quest import FINISHED_ON, done_list, finished_question, milestone_name  # noqa: E402
+from board_quest import DONE_HEAD, FINISHED_ON, done_list, done_matches, finished_question, milestone_name  # noqa: E402
 from board_words import CENTRAL  # noqa: E402
 from kf_state import CURRENT, FINISHED, PAUSED  # noqa: E402
 from statusboard import GhError, gh  # noqa: E402
@@ -90,7 +92,7 @@ class Tracker:
     """The Milestones' maps as GitHub has them, newest first, and the writes."""
 
     def __init__(self, run_gh):
-        self.run_gh = run_gh
+        self.run_gh, self.wrote = run_gh, False  # wrote: a write was sent, whatever came back
         self.read()
 
     def read(self):
@@ -101,6 +103,7 @@ class Tracker:
                       'body': m['body'] or '', 'labels': {x['name'] for x in m['labels']['nodes']}} for m in repo['issues']['nodes']]
 
     def _post(self, what, *fields):
+        self.wrote = True
         return json.loads(self.run_gh(['api', '--method', 'POST', f'repos/{{owner}}/{{repo}}/{what}',
                                        *(x for f in fields for x in ('-f', f))]))
 
@@ -109,6 +112,7 @@ class Tracker:
         said = ' '.join(f'm{i}:{name}(input:{{{",".join(f"{k}:{json.dumps(v, ensure_ascii=False)}" for k, v in given.items())}}}){{clientMutationId}}'
                         for i, (name, given) in enumerate(fields))
         if fields:
+            self.wrote = True
             self.run_gh(['api', 'graphql', '-f', f'query=mutation{{{said}}}'])
 
     def make_labels(self):
@@ -194,14 +198,40 @@ def current(tracker, words):
     return m
 
 
+def newline(body):
+    """How the map's text ends its lines (a text typed on GitHub: \\r\\n)."""
+    return '\r\n' if '\r\n' in body else '\n'
+
+
 def with_done_list(body, lines):
-    """The map's text with this Done list in it: in place of the one it has, else at its end."""
-    said = '## Done list\n\n' + ''.join(f"- [{'x' if d['met'] else ' '}] {d['line']}\n" + (f"  Proof: {d['proof']}\n" if d['met'] else '')
-                                        for d in lines)
-    had = re.search(r'^##\s+Done list\s*$.*?(?=^##\s|\Z)', body, re.M | re.S)
-    if had:
-        return body[:had.start()] + said + ('\n' + body[had.end():] if body[had.end():] else '')
-    return (body.rstrip() + '\n\n' if body.strip() else '') + said
+    """The map's text with these lines as its Done list. Only checkbox lines and their proofs change: a line that stays keeps
+    its place, and every other character of the text is kept. With no such section, it goes at the end."""
+    nl = newline(body)
+    said = [f"- [{'x' if d['met'] else ' '}] {d['line']}" + (f"{nl}  Proof: {d['proof']}" if d['met'] else '') for d in lines]
+    had, head = done_matches(body), DONE_HEAD.search(body)
+    if not head:
+        gap = 2 - min(2, len(re.search(r'(?:\r?\n)*\Z', body)[0].replace('\r', ''))) if body.strip() else 0
+        return body + nl * gap + f'## Done list{nl}{nl}' + nl.join(said) + nl
+    if not had:
+        rest = body[head.end():]
+        return body[:head.end()] + nl * 2 + nl.join(said) + ('' if re.match(r'\r?\n[ \t]*\r?\n', rest) else nl) + rest
+    new, edits = [d['line'] for d in lines], []  # edits: (from, to, the text there now)
+    old = [d['line'] for d in done_list(body)]
+    for _, i, i2, j, j2 in difflib.SequenceMatcher(None, [x.casefold() for x in old], [x.casefold() for x in new], False).get_opcodes():
+        both = min(i2 - i, j2 - j)
+        edits += [(had[i + k].start(), had[i + k].end(), said[j + k]) for k in range(both) if old[i + k] != new[j + k]]
+        for m in had[i + both:i2]:
+            edits.append((m.start(), m.end() + len(re.compile(r'(?:\r?\n)?').match(body, m.end())[0]), ''))
+        if j + both < j2:
+            more = said[j + both:j2]
+            if i + both:  # after the line before it and the notes under that one
+                at = re.compile(r'(?:\r?\n[ \t]+\S[^\r\n]*)*').match(body, had[i + both - 1].end()).end()
+                edits.append((at, at, ''.join(nl + x for x in more)))
+            else:
+                edits.append((had[0].start(), had[0].start(), ''.join(x + nl for x in more)))
+    for start, end, text in sorted(edits, reverse=True):
+        body = body[:start] + text + body[end:]
+    return body
 
 
 def write_done_list(tracker, name, lines):
@@ -215,16 +245,16 @@ def write_done_list(tracker, name, lines):
 
 def mark(tracker, line, proof):
     """Mark a line of the current Milestone's Done list met, its proof under it (one already met keeps the proof it has), or
-    with no proof not met."""
+    with no proof not met. Nothing else of the map's text changes."""
     for m in (m for m in tracker.maps if CURRENT in m['labels']):
-        lines = done_list(m['body'])
-        found = next((d for d in lines if d['line'].casefold() == line.casefold()), None)
-        if found:
+        body = m['body']
+        d, at = next(((d, at) for d, at in zip(done_list(body), done_matches(body)) if d['line'].casefold() == line.casefold()), (None, None))
+        if d:
             if not proof:
                 current(tracker, str(m['number']))  # a finished one stays as it is
-            if found['met'] != bool(proof):
-                found.update(proof=proof, met=bool(proof))
-                tracker.write_body(m, with_done_list(m['body'], lines))
+            if not (proof and d['met']):
+                said = f"{at['box']}{'x' if proof else ' '}] {at['line']}" + (f'{newline(body)}  Proof: {proof}' if proof else '')
+                tracker.write_body(m, body[:at.start()] + said + body[at.end():])
             return
     raise Refused(f'the current Milestone\'s Done list has no line "{line}" (`list` shows it)')
 
@@ -281,6 +311,17 @@ def listing(tracker):
         ln for m in tracker.maps if CURRENT in m['labels'] for ln in done_words(m)]
 
 
+def half_done(tracker):
+    """What to say after a write GitHub answered with an error: what is current, looked at again."""
+    said = 'GitHub may have done only part of it'
+    try:
+        tracker.read()
+    except (GhError, ValueError):
+        return f'{said}, and what is current cannot be read. Run it again.'
+    now = ' and '.join(f"#{m['number']} {m['name']}" for m in tracker.maps if CURRENT in m['labels'])
+    return f"{said}. Current now: {now or 'none'}. Run it again."
+
+
 def go_to(tracker, m, list_agents, notes):
     """Switch to a Milestone. A paused one's tickets are freed first: cut short between the two, it is still paused and the
     next run carries on; once it is current its claims are never touched. Returns what to say of the claims."""
@@ -320,7 +361,7 @@ def parser():
 
 
 def main(argv=None, run_gh=gh, list_agents=board_agents.herdr_agents, notes=kf_state.NOTES, today=None):
-    a = parser().parse_args(argv)
+    a, tracker = parser().parse_args(argv), None
     try:
         tracker = Tracker(run_gh)
         said = []
@@ -336,7 +377,8 @@ def main(argv=None, run_gh=gh, list_agents=board_agents.herdr_agents, notes=kf_s
             said = go_to(tracker, m or tracker.make_map(a.name), list_agents, notes)
         print('\n'.join(listing(tracker) + said))
     except (GhError, Refused, ValueError) as ex:  # ValueError: gh printed no JSON
-        print(f'milestone.py: {ex}', file=sys.stderr)
+        half = tracker and tracker.wrote and not isinstance(ex, Refused)
+        print(f'milestone.py: {ex}' + (f'. {half_done(tracker)}' if half else ''), file=sys.stderr)
         return 1
     return 0
 

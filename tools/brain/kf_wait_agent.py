@@ -181,8 +181,10 @@ def results(sha):
 
 
 def merged(cwd, branch, commit):
-    """Where on GitHub, outside its own branch, a commit is: 'main', 'branch' (a spec's integration branch), or None (nowhere,
-    or GitHub did not answer). A merge made on GitHub is fetched, moving no branch here."""
+    """Where on GitHub, outside its own branch, a commit is merged: 'main', 'branch' (a spec's integration branch), or None
+    (nowhere, or GitHub did not answer). A merge made on GitHub is fetched, moving no branch here. An integration branch takes
+    work in by a merge commit (rules.md, "Merging into an integration branch"); a branch started from the commit has it in its
+    own line of first parents, and is no merge."""
     ok, said = git(cwd, 'ls-remote', '--heads', 'origin')
     heads = {ref.removeprefix('refs/heads/'): sha for sha, ref in (line.split() for line in said.splitlines())} if ok else {}
     have = git(cwd, 'rev-list', '--no-walk', '--ignore-missing', *heads.values())[1].split() if heads else []
@@ -191,10 +193,17 @@ def merged(cwd, branch, commit):
                                     'origin', *new)[0]:
         return None
     main = heads.get('main')
+    if main and git(cwd, 'rev-list', '--count', commit, '--not', main) == (True, '0'):
+        return 'main'
     others = [sha for name, sha in heads.items() if name != branch]
-    for where, tips in (('main', [main] if main else []), ('branch', others)):
-        if tips and git(cwd, 'rev-list', '--count', commit, '--not', *tips) == (True, '0'):
-            return where
+    ok, said = git(cwd, 'rev-list', '--parents', '--ancestry-path', *others, f'^{commit}') if others else (False, '')
+    after = {sha: first for sha, first, *_ in (line.split() for line in said.splitlines())} if ok else {}  # what holds the commit
+    for at in others:
+        start = at
+        while at in after:
+            at = after[at]
+        if at not in (start, commit):
+            return 'branch'
     return None
 
 

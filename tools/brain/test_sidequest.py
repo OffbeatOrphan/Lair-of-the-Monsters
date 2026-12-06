@@ -33,7 +33,7 @@ class Tracker:
     an empty list as no assignee. `cut`: the run ends right after the next write."""
 
     def __init__(self):
-        self.issues, self.writes, self.cut, self.down = {}, 0, False, False
+        self.issues, self.writes, self.cut, self.down, self.maps = {}, 0, False, False, s.MILESTONE_NODES
 
     def add(self, number, title, body='', labels=('side-quest',), **more):
         self.issues[number] = {'title': title, 'body': body, 'labels': list(labels), 'state': 'OPEN', 'assignees': [], **more}
@@ -59,6 +59,7 @@ class Tracker:
     def board(self):
         """The board's own read: the sample tracker with these side quests in it."""
         answer = copy.deepcopy(s.GRAPHQL)
+        answer['data']['asks']['milestones']['nodes'] = self.maps
         answer['data']['asks']['sideQuests']['nodes'] = [
             s.issue_answer(n, i['title'], i['body'], assignees=i['assignees'], blocked_by=i.get('blocked_by', ()), above=i.get('above', ()))
             for n, i in self.issues.items() if 'side-quest' in i['labels'] and i['state'] == 'OPEN']
@@ -155,6 +156,34 @@ class Save(SideQuests):
         self.run_it('save', '850', self.LEFT)
         self.assertEqual(re.findall('Saved:.*', self.gh.issues[850]['body']), ['Saved: branch side-850, the tests are left'])
         self.assertEqual((self.run_it('save', '850', self.LEFT)[0], self.gh.writes), (0, 2))
+
+    OWN = 'Saved: the word shows beside the switch.\n\nPicked up: the lamp, by hand.\n\nSaved: branch side-85, an example.'
+
+    def test_the_tickets_own_words_are_not_the_tools(self):
+        self.gh.issues[850].update(body=self.OWN, assignees=[])
+        self.assertIn('#850 Tidy the lamp names Say: /side-quest #850', self.box())  # not saved yet
+        self.assertEqual(self.run_it('take', '850')[:2], (0, '#850 Tidy the lamp names is yours.\n'))
+        self.assertEqual(self.gh.issues[850]['body'], self.OWN)
+        self.run_it('save', '850', self.LEFT)
+        self.assertEqual(self.gh.issues[850]['body'], self.OWN + '\n\nSaved: branch side-850, the tests are left')
+        self.assertIn('Saved: branch side-850, the tests are left. Pick it up', self.box())
+
+    def test_one_saved_from_a_branch_with_words_is_the_tools_too(self):
+        self.git('switch', '-q', '-c', 'side-850-lamps')
+        self.run_it('save', '850', self.LEFT)
+        self.assertIn('Saved: branch side-850-lamps, the tests are left. Pick it up', self.box())
+        self.assertIn('It stands at: branch side-850-lamps, the tests are left', self.run_it('take', '850')[1])
+
+    def test_an_edit_made_to_the_ticket_during_the_push_is_kept(self):
+        real = sidequest.git
+
+        def slow(cwd, *args):
+            if args[0] == 'push':
+                self.gh.issues[850]['body'] = 'Tidy them all.'
+            return real(cwd, *args)
+        with mock.patch.object(sidequest, 'git', slow):
+            self.assertEqual(self.run_it('save', '850', self.LEFT)[0], 0)
+        self.assertEqual(self.gh.issues[850]['body'], 'Tidy them all.\n\nSaved: branch side-850, the tests are left')
 
     def test_cut_short_after_the_ticket_is_written_the_next_run_ends_it(self):
         self.lead('lead-9', 850)
@@ -266,6 +295,31 @@ class Take(SideQuests):
         self.refused('Waits on #851 First')
         self.gh.issues[850]['body'] = ''
         self.refused('Waits on #851 First')
+
+    def test_on_the_owners_word_one_that_waits_is_taken_anyway(self):  # #647 review: the step may never close
+        self.gh.issues[850]['blocked_by'] = [(812, 'The token bucket', 'OPEN', 800)]
+        self.refused('Waits on #812 The token bucket. Start it only on the owner\'s word: take 850 --anyway')
+        code, out, _ = self.run_it('take', '850', '--anyway')
+        self.assertEqual((code, self.gh.issues[850]['assignees']), (0, [ME]))
+        self.assertIn('branch side-850, the tests are left', out)
+        self.lead('lead-9', 850)
+        self.assertIn('#850 Tidy the lamp names Being worked on: lead-9.', self.box())
+
+    def test_anyway_takes_none_another_session_is_on_and_none_of_the_road(self):
+        self.gh.issues[850].update(assignees=[ME], blocked_by=[(812, 'The token bucket', 'OPEN', 800)])
+        self.gh.add(853, 'A step', above=[800])
+        self.live.append('lead-7')
+        self.lead('lead-7', 850)
+        for number, said in (('850', 'Being worked on: lead-7'), ('853', 'not in the Side quests box')):
+            held = copy.deepcopy(self.gh.issues)
+            code, _, err = self.run_it('take', number, '--anyway')
+            self.assertEqual((code, self.gh.issues), (1, held))
+            self.assertIn(said, err)
+
+    def test_one_behind_a_paused_milestones_step_is_taken(self):
+        self.gh.maps = [*s.MILESTONE_NODES, s.milestone_node(700, 'milestone:paused')]
+        self.gh.issues[850]['blocked_by'] = [(701, 'A paused step', 'OPEN', 700)]
+        self.assertEqual(self.run_it('take', '850')[0], 0)
 
     def test_a_ticket_of_the_road_or_one_not_in_the_box_is_refused(self):
         self.gh.add(853, 'A step', above=[800])

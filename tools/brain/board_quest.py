@@ -213,13 +213,26 @@ def pieces(body):
     return out
 
 
+DONE_HEAD = re.compile(r'^##[ \t]+Done list[ \t]*(?=\r?$)', re.M | re.I)  # its section ends at the next `# ` or `## `
+_MORE = r'\r?\n[ \t]+(?![-*+][ \t]|\d+[.)][ \t]%s)\S[^\r\n]*'  # a line that goes on; a bullet of its own (a note) does not
+DONE_LINE = re.compile(rf'^(?P<box>[-*] \[)(?P<tick>[ xX])\] (?P<line>[^\r\n]*(?:{_MORE % "|Proof:"})*)'
+                       rf'(?P<proof>\r?\n[ \t]+Proof:[^\r\n]*(?:{_MORE % ""})*)?', re.M)
+
+
+def done_matches(body):
+    """The checkbox lines of a map's "Done list" section, each with its proof: DONE_LINE's matches in the whole text."""
+    head = DONE_HEAD.search(body or '')
+    end = head and re.compile(r'^##?[ \t]', re.M).search(body, head.end())
+    return list(DONE_LINE.finditer(body, head.end(), end.start() if end else len(body))) if head else []
+
+
 def done_list(body):
     """A Milestone's Done list, the checkbox lines of its map's "Done list" section (milestone.py writes them):
     [{'line', 'proof', 'met'}]. A line is met when it is ticked and its proof stands under it: a tick alone is not."""
     out = []
-    for tick, text in re.findall(r'^[-*] \[([ xX])\] (.*(?:\n[ \t]+\S.*)*)', section_of(body, 'Done list').replace('\r', ''), re.M):
-        line, proof = (' '.join(x.split()) for x in (*re.split(r'\n[ \t]+Proof:', text, maxsplit=1), '')[:2])
-        out.append({'line': line, 'proof': proof, 'met': tick != ' ' and bool(proof)})
+    for m in done_matches(body):
+        proof = ' '.join((m['proof'] or '').split()).removeprefix('Proof:').strip()
+        out.append({'line': ' '.join(m['line'].split()), 'proof': proof, 'met': m['tick'] != ' ' and bool(proof)})
     return out
 
 
@@ -295,7 +308,7 @@ def read_quest(maps, extra=None, now=None, agents=(), leads=None, issues=None):
         return {'milestone': None, 'paths': [], 'objective': None, 'tickets': named_tickets(issues, leads, agents)}
     m = sorted(maps, key=lambda x: x['number'])[0]
     name = milestone_name(m['title'])
-    on_map = f"On {'the ' + name[4:] if name.startswith('The ') else 'the ' + name}'s map (#{m['number']})"
+    on_map = f"On {in_words(name)}'s map (#{m['number']})"
     finished = finished_on(m)  # then what is left of it is the next sort's: nobody's to start (#652)
     nodes, links = {}, set()
     for sub in m['subIssues']['nodes']:
@@ -401,7 +414,10 @@ def read_quest(maps, extra=None, now=None, agents=(), leads=None, issues=None):
     # first being worked on, the owner's first, else the first claimed (the box is never empty while work exists, #501 story 7)
     pick = None if finished is not None else (owner or labelled(free, AGENT_LABELS) or free or labelled(working, OWNER_LABELS) or working or claims
             or [None])[0]
-    if pick is not None and not any(n.get('ticket') for n in leads) and pick in owner:
+    def step_of(n):
+        """The step a ticket is, or is under (the nearest); None off the Road."""
+        return n if n in nodes else min((k for k in nodes if n in below[k]), key=lambda k: len(below[k]), default=None)
+    if pick in owner and not any(step_of(n.get('ticket')) for n in leads):  # a lead off the Road does not move it on
         steps[pick]['state'] = bs.NEEDS_YOU
 
     def owner_starts():
@@ -438,9 +454,6 @@ def read_quest(maps, extra=None, now=None, agents=(), leads=None, issues=None):
             else:
                 out.append(steps[it['key']])
         return out
-    def step_of(n):
-        """The step a ticket is, or is under (the nearest); None off the Road."""
-        return n if n in nodes else min((k for k in nodes if n in below[k]), key=lambda k: len(below[k]), default=None)
     first = next((st for n in leads for st in [step_of(n.get('ticket'))] if st), pick)
     return {'milestone': {'number': m['number'], 'title': name, 'url': m['url'], 'done': done_list(m.get('body')), 'finished': finished},
             'paths': [{'n': i, 'items': build(p)} for i, p in enumerate(paths(keys, links, done, first), 1)],

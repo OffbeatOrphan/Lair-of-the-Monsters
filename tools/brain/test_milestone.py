@@ -344,8 +344,54 @@ class DoneList(Milestones):
     def test_a_list_in_the_middle_of_a_text_typed_on_github_is_changed_in_its_place(self):
         self.gh.issues[484]['body'] = 'Top “quoted” \\ {x}\r\n\r\n## Done list\r\n\r\n- [ ] It plays\r\n\r\n## Out of scope\r\n\r\n- Candles.\r\n'
         self.run_it('tick', 'it  plays', '--proof', 'your word, 6 December')
-        self.assertEqual(self.gh.issues[484]['body'], 'Top “quoted” \\ {x}\r\n\r\n## Done list\n\n- [x] It plays\n  Proof: your word, 6 December\n'
-                                                      '\n## Out of scope\r\n\r\n- Candles.\r\n')
+        self.assertEqual(self.gh.issues[484]['body'], 'Top “quoted” \\ {x}\r\n\r\n## Done list\r\n\r\n- [x] It plays\r\n  Proof: your word, 6 December\r\n'
+                                                      '\r\n## Out of scope\r\n\r\n- Candles.\r\n')
+
+    # text someone wrote around the lines, in every place the review lost it from (#647)
+    AROUND = ('Top.\n\n## Done List \n\nThe owner approved these.\n\n* [ ] It plays\n  on the TV\n  - not the phone\n    yet\n- [ ] It lists\n\n'
+              '- a plain bullet\n\nA note below.\n\n### Why these\n\nBecause.\n\n# Later\n\n- [ ] not a line of it\n\n  \n')
+
+    def test_a_tick_and_an_untick_change_only_that_line_and_its_proof(self):
+        self.gh.issues[484]['body'] = self.AROUND
+        self.assertEqual(self.run_it('tick', 'It plays on the TV', '--proof', 'one')[0], 0)
+        self.assertEqual(self.gh.issues[484]['body'], self.AROUND.replace('* [ ] It plays\n  on the TV\n', '* [x] It plays\n  on the TV\n  Proof: one\n'))
+        self.assertIn('Done when (1 of 2):', self.run_it('list')[1])
+        self.assertEqual(self.run_it('untick', 'It plays on the TV')[0], 0)
+        self.assertEqual(self.gh.issues[484]['body'], self.AROUND)
+
+    def test_a_changed_list_leaves_the_text_around_its_lines(self):
+        self.gh.issues[484]['body'] = self.AROUND
+        self.run_it('tick', 'It lists', '--proof', 'one')
+        self.assertEqual(self.run_it('done-list', 'the Beta', 'It starts', 'It plays on the TV', 'It sings', 'It lists', 'It ends')[0], 0)
+        added = self.AROUND.replace('* [ ] It plays', '- [ ] It starts\n* [ ] It plays').replace(
+            '- [ ] It lists\n', '- [ ] It sings\n- [x] It lists\n  Proof: one\n- [ ] It ends\n')
+        self.assertEqual(self.gh.issues[484]['body'], added)
+        self.assertEqual(self.run_it('done-list', 'the Beta', 'It lists', 'It hums')[0], 0)
+        body = self.gh.issues[484]['body']
+        self.assertIn('Done when (1 of 2):\n  [x] It lists (proof: one)\n  [ ] It hums\n', self.run_it('list')[1])
+        self.assertEqual(re.sub(r'(?m)^[-*] \[[ x]\] It .*\n(  on the TV\n|  Proof: .*\n)*', '', body),
+                         re.sub(r'(?m)^[-*] \[[ x]\] It .*\n(  on the TV\n)*', '', self.AROUND))
+
+    def test_a_list_is_written_under_a_heading_that_has_only_words(self):
+        self.gh.issues[484]['body'] = 'Top.\n\n## Done list\nTo be written.\n\n## Out of scope\n'
+        self.run_it('done-list', 'the Beta', 'It plays')
+        self.assertEqual(self.gh.issues[484]['body'], 'Top.\n\n## Done list\n\n- [ ] It plays\n\nTo be written.\n\n## Out of scope\n')
+        self.gh.issues[484]['body'] = '## Done list\r\n\r\nTo be written.'
+        self.run_it('done-list', 'the Beta', 'It plays')
+        self.assertEqual(self.gh.issues[484]['body'], '## Done list\r\n\r\n- [ ] It plays\r\n\r\nTo be written.')
+
+    def test_a_new_list_keeps_the_maps_last_characters(self):
+        for body, between in (('Top.  ', '\n\n'), ('Top.\r\n', '\r\n'), ('Top.\n\n\n', ''), ('', '')):
+            with self.subTest(body):
+                self.gh.issues[484]['body'] = body
+                self.run_it('done-list', 'the Beta', 'It plays')
+                nl = '\r\n' if '\r' in body else '\n'
+                self.assertEqual(self.gh.issues[484]['body'], f'{body}{between}## Done list{nl}{nl}- [ ] It plays{nl}')
+
+    def test_a_line_ticked_by_hand_with_no_proof_can_be_unticked(self):
+        self.gh.issues[484]['body'] = '## Done list\n\n- [x] It plays'
+        self.run_it('untick', 'It plays')
+        self.assertEqual(self.gh.issues[484]['body'], '## Done list\n\n- [ ] It plays')
 
     def test_a_line_is_ticked_only_with_its_proof(self):
         self.run_it('done-list', 'the Beta', 'It plays', 'It lists')
@@ -577,14 +623,29 @@ class CutShort(Milestones):
                 self.assertEqual(self.gh.holds(), whole)
         self.assertEqual((self.gh.issues[484]['state'], self.gh.issues[484]['labels']), ('CLOSED', {FINISHED}))
 
+    def test_github_gone_at_a_write_says_it_could_not_look_again(self):
+        def gone(args, held=self.gh):
+            if '--method' in args or any(a.startswith('query=mutation') for a in args):
+                gone.down = True
+            if getattr(gone, 'down', False):
+                raise milestone.GhError('HTTP 502')
+            return held(args)
+        self.gh = gone
+        self.assertEqual(self.run_it('start', 'Better search'), (1, '', 'milestone.py: HTTP 502. GitHub may have done only part of it, and '
+                                                                        'what is current cannot be read. Run it again.\n'))
+
     def test_github_doing_half_a_switch_is_put_right_by_the_next_run(self):
         for half in range(4):
             with self.subTest(half):
-                self.gh.issues[484]['labels'] = {CURRENT}
+                self.gh.issues[484].update(labels={CURRENT}, title='Map: Beta')
                 self.gh.issues.pop(647, None)
                 self.gh.half = half
-                self.assertEqual(self.run_it('start', 'Better search')[0], 1)
+                code, _, err = self.run_it('start', 'Better search')
                 self.assertNotEqual(self.gh.holding(CURRENT), [])  # never none
+                now = {0: '#484 Beta', 1: '#647 Better search and #484 Beta', 2: '#647 Better search and #484 Beta',
+                       3: '#647 Better search and #484 Beta'}[half]
+                self.assertEqual((code, err), (1, 'milestone.py: gh: Something went wrong while executing your query. GitHub may have '
+                                                  f'done only part of it. Current now: {now}. Run it again.\n'))
                 self.assertEqual(self.run_it('start', 'Better search')[0], 0)
                 self.assertEqual((self.gh.holding(CURRENT), self.gh.holding(PAUSED)), ([647], [484]))
 

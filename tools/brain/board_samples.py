@@ -148,10 +148,10 @@ def under(*numbers):
 
 def issue_answer(number, title, body, state='OPEN', blocked_by=(), assignees=(), above=(), closed_at=None, reason=None):
     """A `chore` or `side-quest` issue as the tracker's GraphQL answer gives it (board_asks reads it back); `blocked_by`
-    (number, title, state) each, `above` the tickets above it."""
+    (number, title, state, then the tickets above it) each, `above` the tickets above it."""
     return {'number': number, 'title': title, 'url': url(number), 'body': body, 'state': state, 'parent': under(*above),
             'assignees': {'nodes': [{'login': a} for a in assignees]}, 'closedAt': closed_at, 'stateReason': reason,
-            'blockedBy': {'nodes': [{'number': n, 'title': t, 'state': st} for n, t, st in blocked_by]}}
+            'blockedBy': {'nodes': [{'number': n, 'title': t, 'state': st, 'parent': under(*up)} for n, t, st, *up in blocked_by]}}
 
 
 CHORE_NODES = [

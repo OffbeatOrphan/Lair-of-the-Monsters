@@ -191,6 +191,8 @@ class ReadTheMap(unittest.TestCase):
     def test_how_it_got_here_is_one_short_sentence(self):
         # review-all-1 fix 2: finished prerequisites by number only; no "It holds ..." (the tooltip's "Waiting on it" says it)
         self.assertEqual(find(self.quest, 820)['story'], "On the Lantern release's map (#800).")
+        plain = bq.read_quest([dict(s.MAP_NODE, title='Map: the Road to Better search')], s.MAP_EXTRA)
+        self.assertEqual(find(plain, 820)['story'], "On Better search's map (#800).")
         self.assertEqual(find(self.quest, 870)['story'], '')  # off the map, holding #821: nothing more to say
         self.assertEqual(bq.after([3, 1, 2]), 'after #1, #2 and #3')  # ascending (review-all-2)
 

@@ -6,7 +6,7 @@ Snapshot facts: `side_quests`, `chores` and `prs` (board_snapshot.py); Waits on 
 `now`, the objective (board_now.objective) and `feeds` (a fix only the owner can make, #511). The tracker gives
 the open PRs (a stuck one off the Road is a side quest), the `side-quest` issues (done ones stay, gold, until the next
 Milestone is set) and the open `chore` issues, each ending "Say: `<words>`". A saved side quest's ticket has no assignee
-and a line `Saved: <where it stands>` in its text; picking it up assigns it again (#653).
+and a line `Saved: branch side-<n>, <what is left>` in its text (stands); picking it up assigns it again (#653).
 """
 import json
 import re
@@ -23,12 +23,11 @@ from board_words import NEXT_SAY, e, in_words, purpose, say
 ISSUES = 'nodes{number title url body state}'
 CHORES = f'chores: issues(labels:["chore"],states:OPEN,first:30,orderBy:{{field:CREATED_AT,direction:ASC}}){{{ISSUES}}}'
 SAY = re.compile(r'Say:\s*`([^`]+)`')
-SAVED = re.compile(r'^Saved:(.+)$', re.M)  # where a saved side quest stands, a line of its ticket's text (/side-quest writes it)
 # the tickets above one, six deep (a chain of single parents costs GitHub nothing; a nested list would)
 ABOVE = 'parent{number ' * 6 + '}' * 6
 # the open and the done side quests apart, so done ones never push open ones out
 SIDE_QUESTS = ('sideQuests: issues(labels:["side-quest"],states:OPEN,first:100,orderBy:{field:CREATED_AT,direction:ASC}){nodes{number '
-               'title url body assignees(first:1){nodes{login}} blockedBy(first:20){nodes{number title state}} ' + ABOVE + '}} '
+               'title url body assignees(first:1){nodes{login}} blockedBy(first:20){nodes{number title state ' + ABOVE + '}} ' + ABOVE + '}} '
                'doneSideQuests: issues(labels:["side-quest"],states:CLOSED,first:100,orderBy:{field:UPDATED_AT,direction:DESC})'
                '{nodes{number title url closedAt stateReason ' + ABOVE + '}}')
 # every Milestone's map; its label events say when it was made the current one
@@ -36,9 +35,15 @@ MILESTONES = (f'milestones: issues(labels:{json.dumps(list(kf_state.MILESTONE_LA
               'direction:DESC}){nodes{number labels(first:20){nodes{name}} timelineItems(itemTypes:[LABELED_EVENT],last:20)'
               '{nodes{... on LabeledEvent{createdAt label{name}}}}}}')
 PRS = ('pullRequests(states:OPEN,first:30,orderBy:{field:UPDATED_AT,direction:DESC}){nodes{number title body isDraft '
-       'headRefName baseRefName mergeable updatedAt url closingIssuesReferences(first:20){nodes{number title ' + ABOVE + '}} '
+       'headRefName headRefOid baseRefName mergeable updatedAt url closingIssuesReferences(first:20){nodes{number title ' + ABOVE + '}} '
        'commits(last:1){nodes{commit{statusCheckRollup{state} checkSuites(first:10){nodes{checkRuns(first:50,'
        'filterBy:{checkType:ALL}){nodes{name status conclusion startedAt}}}}}}}}}')
+
+
+def stands(number):
+    """Finds where a side quest stands, the line sidequest.py keeps in its ticket's text: ('Saved' or, once it is claimed again,
+    'Picked up'; the branch and what is left). Any other line starting so is the ticket's own words."""
+    return re.compile(rf'^(Saved|Picked up): (branch side-{number}(?:-\S+)?, .*)$', re.M)
 
 
 def graphql(repo):
@@ -103,27 +108,35 @@ def _stuck(pr):
     return ' and '.join(why)
 
 
-def on_a_milestone(repository, issues, road):
-    """Whether a ticket is the Road's, a paused Milestone's or left over from a finished one (the next sort's, #652): is_on(number). It is when it is, or is under, such a map or
-    a step the main quest draws (a step's blocker is drawn and may be on no map)."""
-    maps = {m['number'] for m in repository['milestones']['nodes']}
+def milestones_of(repository, issues, road):
+    """(is_on, holds), each asked of a ticket's number. is_on: the ticket is the Road's, a paused Milestone's or left over from
+    a finished one (the next sort's, #652): it is, or is under, such a map or a step the main quest draws (a step's blocker is
+    drawn and may be on no map). holds: waiting on it makes sense; a paused or finished Milestone's step may never close."""
+    maps = {m['number']: {x['name'] for x in m['labels']['nodes']} for m in repository['milestones']['nodes']}
     steps = {st['number'] for p in (road or {}).get('paths') or [] for st in bs.steps(p['items']) if st['number']}
+    over = ((road or {}).get('milestone') or {}).get('finished') is not None
     parent = {n: (i.get('parent') or {}).get('number') for n, i in (issues or {}).items()}
     closing = [c for p in repository['pullRequests']['nodes'] for c in p['closingIssuesReferences']['nodes']]
-    for t in closing + repository['sideQuests']['nodes'] + repository['doneSideQuests']['nodes']:
+    blockers = [b for i in repository['sideQuests']['nodes'] for b in i['blockedBy']['nodes']]
+    for t in closing + blockers + repository['sideQuests']['nodes'] + repository['doneSideQuests']['nodes']:
         while t and t.get('parent'):
             parent[t['number']] = t['parent']['number']
             t = t['parent']
 
-    def is_on(number):
+    def found(number):
+        """The nearest such step or map at or above a ticket, or None."""
         seen = set()
         while number and number not in seen:
-            if number in maps | steps:
-                return True
+            if number in maps or number in steps:
+                return number
             seen.add(number)
             number = parent.get(number)
-        return False
-    return is_on
+        return None
+
+    def holds(number):
+        at = found(number)
+        return at is None or (not over if at in steps else kf_state.CURRENT in maps[at] and kf_state.FINISHED not in maps[at])
+    return lambda number: found(number) is not None, holds
 
 
 def read_done(repository):
@@ -154,9 +167,10 @@ def in_order(quests, waits):
 def read_side_quests(repository, prs, leads=(), agents=(), issues=None, road=None):
     """Side quests, only what is off the Road and off a paused Milestone (#653; `road` the Quest): the stuck open PRs, then
     the open `side-quest` issues in the order to start them, then the done ones (read_done). What someone is on
-    (board_who.on), GitHub is (a failed check running again), or waits on another, has nothing to say."""
+    (board_who.on), GitHub is (a failed check running again), or waits on another, has nothing to say. A step of a paused or
+    finished Milestone is not waited on."""
     issues = issues or {}
-    is_on = on_a_milestone(repository, issues, road)
+    is_on, holds = milestones_of(repository, issues, road)
 
     def on(own, branch=None):
         """Who is on it, in words ('' for no one), and the agents that left it."""
@@ -184,10 +198,11 @@ def read_side_quests(repository, prs, leads=(), agents=(), issues=None, road=Non
         if is_on(n):
             continue
         quests.append(q)
-        blockers = [b for b in i['blockedBy']['nodes'] if b['state'] != 'CLOSED']
+        blockers = [b for b in i['blockedBy']['nodes'] if b['state'] != 'CLOSED' and holds(b['number'])]
         waits[n] = {b['number'] for b in blockers}
         waiting = 'Waits on ' + '; '.join(f"#{b['number']} {board_quest.clean(b['title'])}" for b in blockers) + '.' if blockers else ''
-        words, claimed, saved = f'/side-quest #{n}', bool(i['assignees']['nodes']), SAVED.findall(i['body'] or '')
+        words, claimed, saved = f'/side-quest #{n}', bool(i['assignees']['nodes']), [
+            where for word, where in stands(n).findall(i['body'] or '') if word == 'Saved']
         busy, left = on([n])
         idle = next((a for a in left if a['status'] == 'idle'), None)
         if saved and not claimed:  # saving gives up the claim, while the session that did it may still be open
@@ -210,10 +225,11 @@ def gather(ctx):
         return {}  # not read yet: keep what the snapshot has
     answer = ctx.tracker['asks']
     prs = read_prs(answer)
-    known = ctx.kept.get('mergeable', {})  # GitHub says UNKNOWN while it works out a PR's conflicts, as after each merge
+    # GitHub says UNKNOWN while it works out a PR's conflicts, as after each merge: what was known of the same commit stands
+    known, head = ctx.kept.get('mergeable', {}), {p['number']: p.get('headRefOid') for p in answer['pullRequests']['nodes']}
     for p in prs:
-        p['mergeable'] = known.get(p['number'], 'UNKNOWN') if p['mergeable'] == 'UNKNOWN' else p['mergeable']
-    ctx.kept['mergeable'] = {p['number']: p['mergeable'] for p in prs}
+        p['mergeable'] = known.get((p['number'], head[p['number']]), 'UNKNOWN') if p['mergeable'] == 'UNKNOWN' else p['mergeable']
+    ctx.kept['mergeable'] = {(p['number'], head[p['number']]): p['mergeable'] for p in prs}
     side = read_side_quests(answer, prs, board_quest.read_before(ctx, board_now, 'leads'),
                             board_quest.read_before(ctx, board_agents, 'agents'), board_who.open_issues(ctx.tracker)[0],
                             board_quest.read_before(ctx, board_quest, 'quest'))
