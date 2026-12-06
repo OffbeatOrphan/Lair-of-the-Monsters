@@ -10,9 +10,14 @@ on:
 permissions:
   contents: read
 
+# A new push to a PR stops the run of the commit before; runs on main always finish.
+concurrency:
+  group: small-tests-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
 jobs:
   build-and-unit-test:
-    name: Build and unit tests (Node 24)
+    name: Small tests
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
