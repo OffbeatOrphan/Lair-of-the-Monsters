@@ -213,13 +213,26 @@ def pieces(body):
     return out
 
 
+DONE_HEAD = re.compile(r'^##[ \t]+Done list[ \t]*(?=\r?$)', re.M | re.I)  # its section ends at the next `# ` or `## `
+_MORE = r'\r?\n[ \t]+(?![-*+][ \t]|\d+[.)][ \t]%s)\S[^\r\n]*'  # a line that goes on; a bullet of its own (a note) does not
+DONE_LINE = re.compile(rf'^(?P<box>[-*] \[)(?P<tick>[ xX])\] (?P<line>[^\r\n]*(?:{_MORE % "|Proof:"})*)'
+                       rf'(?P<proof>\r?\n[ \t]+Proof:[^\r\n]*(?:{_MORE % ""})*)?', re.M)
+
+
+def done_matches(body):
+    """The checkbox lines of a map's "Done list" section, each with its proof: DONE_LINE's matches in the whole text."""
+    head = DONE_HEAD.search(body or '')
+    end = head and re.compile(r'^##?[ \t]', re.M).search(body, head.end())
+    return list(DONE_LINE.finditer(body, head.end(), end.start() if end else len(body))) if head else []
+
+
 def done_list(body):
     """A Milestone's Done list, the checkbox lines of its map's "Done list" section (milestone.py writes them):
     [{'line', 'proof', 'met'}]. A line is met when it is ticked and its proof stands under it: a tick alone is not."""
     out = []
-    for tick, text in re.findall(r'^[-*] \[([ xX])\] (.*(?:\n[ \t]+\S.*)*)', section_of(body, 'Done list').replace('\r', ''), re.M):
-        line, proof = (' '.join(x.split()) for x in (*re.split(r'\n[ \t]+Proof:', text, maxsplit=1), '')[:2])
-        out.append({'line': line, 'proof': proof, 'met': tick != ' ' and bool(proof)})
+    for m in done_matches(body):
+        proof = ' '.join((m['proof'] or '').split()).removeprefix('Proof:').strip()
+        out.append({'line': ' '.join(m['line'].split()), 'proof': proof, 'met': m['tick'] != ' ' and bool(proof)})
     return out
 
 

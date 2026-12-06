@@ -26,6 +26,7 @@ Exits 0; 1 when GitHub cannot be asked or the tracker says no; 2 for wrong words
 """
 import argparse
 import datetime
+import difflib
 import json
 import os
 import re
@@ -38,7 +39,7 @@ import board_who  # noqa: E402
 import frontier  # noqa: E402
 import kf_agent_record  # noqa: E402
 import kf_state  # noqa: E402
-from board_quest import FINISHED_ON, done_list, finished_question, milestone_name  # noqa: E402
+from board_quest import DONE_HEAD, FINISHED_ON, done_list, done_matches, finished_question, milestone_name  # noqa: E402
 from board_words import CENTRAL  # noqa: E402
 from kf_state import CURRENT, FINISHED, PAUSED  # noqa: E402
 from statusboard import GhError, gh  # noqa: E402
@@ -194,14 +195,40 @@ def current(tracker, words):
     return m
 
 
+def newline(body):
+    """How the map's text ends its lines (a text typed on GitHub: \\r\\n)."""
+    return '\r\n' if '\r\n' in body else '\n'
+
+
 def with_done_list(body, lines):
-    """The map's text with this Done list in it: in place of the one it has, else at its end."""
-    said = '## Done list\n\n' + ''.join(f"- [{'x' if d['met'] else ' '}] {d['line']}\n" + (f"  Proof: {d['proof']}\n" if d['met'] else '')
-                                        for d in lines)
-    had = re.search(r'^##\s+Done list\s*$.*?(?=^##\s|\Z)', body, re.M | re.S)
-    if had:
-        return body[:had.start()] + said + ('\n' + body[had.end():] if body[had.end():] else '')
-    return (body.rstrip() + '\n\n' if body.strip() else '') + said
+    """The map's text with these lines as its Done list. Only checkbox lines and their proofs change: a line that stays keeps
+    its place, and every other character of the text is kept. With no such section, it goes at the end."""
+    nl = newline(body)
+    said = [f"- [{'x' if d['met'] else ' '}] {d['line']}" + (f"{nl}  Proof: {d['proof']}" if d['met'] else '') for d in lines]
+    had, head = done_matches(body), DONE_HEAD.search(body)
+    if not head:
+        gap = 2 - min(2, len(re.search(r'(?:\r?\n)*\Z', body)[0].replace('\r', ''))) if body.strip() else 0
+        return body + nl * gap + f'## Done list{nl}{nl}' + nl.join(said) + nl
+    if not had:
+        rest = body[head.end():]
+        return body[:head.end()] + nl * 2 + nl.join(said) + ('' if re.match(r'\r?\n[ \t]*\r?\n', rest) else nl) + rest
+    new, edits = [d['line'] for d in lines], []  # edits: (from, to, the text there now)
+    old = [d['line'] for d in done_list(body)]
+    for _, i, i2, j, j2 in difflib.SequenceMatcher(None, [x.casefold() for x in old], [x.casefold() for x in new], False).get_opcodes():
+        both = min(i2 - i, j2 - j)
+        edits += [(had[i + k].start(), had[i + k].end(), said[j + k]) for k in range(both) if old[i + k] != new[j + k]]
+        for m in had[i + both:i2]:
+            edits.append((m.start(), m.end() + len(re.compile(r'(?:\r?\n)?').match(body, m.end())[0]), ''))
+        if j + both < j2:
+            more = said[j + both:j2]
+            if i + both:  # after the line before it and the notes under that one
+                at = re.compile(r'(?:\r?\n[ \t]+\S[^\r\n]*)*').match(body, had[i + both - 1].end()).end()
+                edits.append((at, at, ''.join(nl + x for x in more)))
+            else:
+                edits.append((had[0].start(), had[0].start(), ''.join(x + nl for x in more)))
+    for start, end, text in sorted(edits, reverse=True):
+        body = body[:start] + text + body[end:]
+    return body
 
 
 def write_done_list(tracker, name, lines):
@@ -215,16 +242,16 @@ def write_done_list(tracker, name, lines):
 
 def mark(tracker, line, proof):
     """Mark a line of the current Milestone's Done list met, its proof under it (one already met keeps the proof it has), or
-    with no proof not met."""
+    with no proof not met. Nothing else of the map's text changes."""
     for m in (m for m in tracker.maps if CURRENT in m['labels']):
-        lines = done_list(m['body'])
-        found = next((d for d in lines if d['line'].casefold() == line.casefold()), None)
-        if found:
+        body = m['body']
+        d, at = next(((d, at) for d, at in zip(done_list(body), done_matches(body)) if d['line'].casefold() == line.casefold()), (None, None))
+        if d:
             if not proof:
                 current(tracker, str(m['number']))  # a finished one stays as it is
-            if found['met'] != bool(proof):
-                found.update(proof=proof, met=bool(proof))
-                tracker.write_body(m, with_done_list(m['body'], lines))
+            if not (proof and d['met']):
+                said = f"{at['box']}{'x' if proof else ' '}] {at['line']}" + (f'{newline(body)}  Proof: {proof}' if proof else '')
+                tracker.write_body(m, body[:at.start()] + said + body[at.end():])
             return
     raise Refused(f'the current Milestone\'s Done list has no line "{line}" (`list` shows it)')
 
