@@ -65,6 +65,7 @@ PLAIN = re.compile(r'npm run (check|test)(:[\w-]+)?( +-- +[\w-]+( +[\w-]+)*)?'  
 RUNS_A_TEST = re.compile(r'\bnpm (run (test|check)|test\b)|\brun-ci\.sh|--test\b|\bunittest\b|\bpytest\b')
 ASKS_COMMIT = re.compile(r'\bDONE +\S+ +`?<')  # how a brief asks the report to end: `DONE <branch> <sha>`,
 ASKS_NONE = re.compile(r'[`"\']DONE +[^\s`"\']+[`"\']')  # or `DONE review-spec`
+ENDS_NONE = re.compile(r'(?:last line is|[Ee]nd with) ' + ASKS_NONE.pattern)
 
 def read(path):
     try:
@@ -280,6 +281,8 @@ def asked(prompts):
             text += '\n' + read(path) if brief or i == 0 else ''
             own += '\n' + read(path) if brief else ''  # another file may quote another agent's DONE line
     commit = True if ASKS_COMMIT.search(text) else False if ASKS_NONE.search(own) else None
+    if prompts and ENDS_NONE.search(prompts[0]) and not ASKS_COMMIT.search(prompts[0]):
+        commit = False  # a reviewer's prompt may name the builder's brief
     return re.findall(r'^\s*(?:[-*]|\d+\.)\s+`##+ ([^`<]+)`', text, re.M), commit
 
 

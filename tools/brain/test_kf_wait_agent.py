@@ -610,6 +610,14 @@ class Review(Case):
         self.assertEqual(self.wait(), MISSING, self.out)
         self.assertIn('does not say how to end', self.out)
 
+    def test_a_reviewers_own_prompt_wins_over_the_builders_brief_it_names(self):  # rev656b-spec, 2026-12-06
+        brief = self.write(f'{self.notes}/fix-812/brief-2.md', 'Build it. Last line `DONE <branch> <sha>`.')
+        self.say('All good.\nDONE review-spec\n')
+        self.talk((200, 'claude', 'Done.'), prompt=f'Review it; the spec is {brief}. Report: {self.report}. Its last line is `DONE review-spec`.')
+        self.assertEqual(self.wait(), FINISHED, self.out)
+        self.talk((200, 'claude', 'Done.'), prompt=f'Follow {brief}; the review said `DONE review-spec`. Report: {self.report}.')
+        self.assertEqual(self.wait(), MISSING, self.out)
+
     def test_a_bare_done_is_a_claim(self):
         self.say(self.WHOLE + 'DONE\n')
         self.assertEqual(self.wait(), FINISHED, self.out)
