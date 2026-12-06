@@ -7,7 +7,7 @@
 `look` prints the status board's facts, read afresh: the Road's open steps and what each needs, who is at work, the open PRs,
 the running check, the allowance and the side quests. What can be taken is what the status board's Side quests box offers, read afresh: off the Road and off a paused Milestone,
 waiting on nothing open, with no other live session on it. `take` assigns it and says where a saved one stands, kept on the
-ticket as `Picked up: ...` in place of `Saved: ...`, so a session cut short loses nothing.
+ticket as `Picked up: branch ...` in place of `Saved: branch ...`, so a session cut short loses nothing.
 
 `save` pushes the branch (`side-<n>`, or `side-<n>-<words>`; everything committed), then writes the line
 `Saved: branch side-<n>, <what is left>` in the ticket's text and takes off the assignee, in one request, then drops the
@@ -24,6 +24,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # python3 -I leaves it off sys.path
 import board_agents  # noqa: E402
+import board_asks  # noqa: E402
 import board_now  # noqa: E402
 import board_snapshot as bs  # noqa: E402
 import board_who  # noqa: E402
@@ -33,7 +34,6 @@ import kf_state  # noqa: E402
 from statusboard import Gatherer, GhError, gh  # noqa: E402
 
 LABEL = 'side-quest'
-STANDS = re.compile(r'\s*^(Saved|Picked up):(.*)$', re.M)  # where it stands (board_asks.SAVED reads a saved one's)
 CLAIMS = ('GitHub', 'herdr', 'the now-file', 'the milestone', 'the PRs')  # the board's feeds that say who is on what
 ISSUE = ('query($owner:String!,$name:String!,$number:Int!){viewer{login} repository(owner:$owner,name:$name){issue(number:$number){'
          'state body labels(first:50){nodes{name}} assignees(first:10){nodes{login}}}}}')
@@ -100,9 +100,10 @@ def drop_now(number, notes):
 
 
 def save(number, left, run_gh, notes, cwd):
-    quest = read(number, run_gh)
+    read(number, run_gh)  # refused before anything is pushed
     branch = push(number, cwd)
-    text = STANDS.sub('', quest['body']).rstrip()
+    quest = read(number, run_gh)  # again: a push can take minutes, and the ticket may be edited meanwhile
+    text = re.sub(r'\s*' + board_asks.stands(number).pattern, '', quest['body'], flags=re.M).rstrip()
     write(number, quest, f'{text}\n\nSaved: branch {branch}, {left}'.lstrip(), [], run_gh)
     drop_now(number, notes)
     return f'Saved #{number}: branch {branch} is pushed and the claim is given up. Pick it up: /side-quest #{number}'
@@ -165,8 +166,9 @@ def take(number, snap, run_gh, notes, session):
     if q['state'] in (bs.HELD, bs.WORKING) and not mine:
         raise Refused(f"#{number} {q['title']}: {q['on']}")
     quest = read(number, run_gh)
-    write(number, quest, re.sub(r'^Saved:', 'Picked up:', quest['body'], flags=re.M), quest['assignees'] or [quest['me']], run_gh)
-    stands = STANDS.findall(quest['body'])
+    where = board_asks.stands(number)
+    write(number, quest, where.sub(r'Picked up: \2', quest['body']), quest['assignees'] or [quest['me']], run_gh)
+    stands = where.findall(quest['body'])
     return f"#{number} {q['title']} is yours." + (f' It stands at: {stands[-1][1].strip()}' if stands else '')
 
 

@@ -149,10 +149,10 @@ class SideQuests(unittest.TestCase):
         node = s.issue_answer(852, 'Wicks', '', blocked_by=[(812, 'The token bucket (spec #800)', 'OPEN'), (813, 'Retry', 'OPEN')])
         self.assertEqual(self.rows(self.board(node)), [('held', '#852 Wicks Waits on #812 The token bucket; #813 Retry.')])
 
-    SAVED = 'Tidy the names.\r\n\r\nSaved: on branch `side-850`, the tests are left.\r\n\r\nMore words.'
+    SAVED = 'Tidy the names.\r\n\r\nSaved: branch side-850, the `tests` are left.\r\n\r\nMore words.'
 
     def test_a_saved_one_says_where_it_stands_and_the_words_that_pick_it_up(self):
-        saved = '#850 Names Saved: on branch side-850, the tests are left. Pick it up: /side-quest #850'
+        saved = '#850 Names Saved: branch side-850, the tests are left. Pick it up: /side-quest #850'
         node = s.issue_answer(850, 'Names', self.SAVED)
         self.assertEqual(self.rows(self.board(node)), [('free', saved)])
         # the session that saved it is still open, idle or its now-file still on it: the claim is given up, so it is saved
@@ -160,7 +160,7 @@ class SideQuests(unittest.TestCase):
 
     def test_a_saved_one_that_waits_says_the_words_for_after(self):
         node = s.issue_answer(850, 'Names', self.SAVED, blocked_by=[(812, 'The token bucket', 'OPEN')])
-        self.assertEqual(self.rows(self.board(node)), [('held', '#850 Names Saved: on branch side-850, the tests are left. Waits on '
+        self.assertEqual(self.rows(self.board(node)), [('held', '#850 Names Saved: branch side-850, the tests are left. Waits on '
                                                         '#812 The token bucket. Then pick it up: /side-quest #850')])
 
     def test_picked_up_again_it_is_in_hand_though_its_text_still_says_saved(self):

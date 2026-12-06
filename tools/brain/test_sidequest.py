@@ -156,6 +156,34 @@ class Save(SideQuests):
         self.assertEqual(re.findall('Saved:.*', self.gh.issues[850]['body']), ['Saved: branch side-850, the tests are left'])
         self.assertEqual((self.run_it('save', '850', self.LEFT)[0], self.gh.writes), (0, 2))
 
+    OWN = 'Saved: the word shows beside the switch.\n\nPicked up: the lamp, by hand.\n\nSaved: branch side-85, an example.'
+
+    def test_the_tickets_own_words_are_not_the_tools(self):
+        self.gh.issues[850].update(body=self.OWN, assignees=[])
+        self.assertIn('#850 Tidy the lamp names Say: /side-quest #850', self.box())  # not saved yet
+        self.assertEqual(self.run_it('take', '850')[:2], (0, '#850 Tidy the lamp names is yours.\n'))
+        self.assertEqual(self.gh.issues[850]['body'], self.OWN)
+        self.run_it('save', '850', self.LEFT)
+        self.assertEqual(self.gh.issues[850]['body'], self.OWN + '\n\nSaved: branch side-850, the tests are left')
+        self.assertIn('Saved: branch side-850, the tests are left. Pick it up', self.box())
+
+    def test_one_saved_from_a_branch_with_words_is_the_tools_too(self):
+        self.git('switch', '-q', '-c', 'side-850-lamps')
+        self.run_it('save', '850', self.LEFT)
+        self.assertIn('Saved: branch side-850-lamps, the tests are left. Pick it up', self.box())
+        self.assertIn('It stands at: branch side-850-lamps, the tests are left', self.run_it('take', '850')[1])
+
+    def test_an_edit_made_to_the_ticket_during_the_push_is_kept(self):
+        real = sidequest.git
+
+        def slow(cwd, *args):
+            if args[0] == 'push':
+                self.gh.issues[850]['body'] = 'Tidy them all.'
+            return real(cwd, *args)
+        with mock.patch.object(sidequest, 'git', slow):
+            self.assertEqual(self.run_it('save', '850', self.LEFT)[0], 0)
+        self.assertEqual(self.gh.issues[850]['body'], 'Tidy them all.\n\nSaved: branch side-850, the tests are left')
+
     def test_cut_short_after_the_ticket_is_written_the_next_run_ends_it(self):
         self.lead('lead-9', 850)
         self.gh.cut = True

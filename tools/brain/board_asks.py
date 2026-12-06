@@ -6,7 +6,7 @@ Snapshot facts: `side_quests`, `chores` and `prs` (board_snapshot.py); Waits on 
 `now`, the objective (board_now.objective) and `feeds` (a fix only the owner can make, #511). The tracker gives
 the open PRs (a stuck one off the Road is a side quest), the `side-quest` issues (done ones stay, gold, until the next
 Milestone is set) and the open `chore` issues, each ending "Say: `<words>`". A saved side quest's ticket has no assignee
-and a line `Saved: <where it stands>` in its text; picking it up assigns it again (#653).
+and a line `Saved: branch side-<n>, <what is left>` in its text (stands); picking it up assigns it again (#653).
 """
 import json
 import re
@@ -23,7 +23,6 @@ from board_words import NEXT_SAY, e, in_words, purpose, say
 ISSUES = 'nodes{number title url body state}'
 CHORES = f'chores: issues(labels:["chore"],states:OPEN,first:30,orderBy:{{field:CREATED_AT,direction:ASC}}){{{ISSUES}}}'
 SAY = re.compile(r'Say:\s*`([^`]+)`')
-SAVED = re.compile(r'^Saved:(.+)$', re.M)  # where a saved side quest stands, a line of its ticket's text (/side-quest writes it)
 # the tickets above one, six deep (a chain of single parents costs GitHub nothing; a nested list would)
 ABOVE = 'parent{number ' * 6 + '}' * 6
 # the open and the done side quests apart, so done ones never push open ones out
@@ -39,6 +38,12 @@ PRS = ('pullRequests(states:OPEN,first:30,orderBy:{field:UPDATED_AT,direction:DE
        'headRefName baseRefName mergeable updatedAt url closingIssuesReferences(first:20){nodes{number title ' + ABOVE + '}} '
        'commits(last:1){nodes{commit{statusCheckRollup{state} checkSuites(first:10){nodes{checkRuns(first:50,'
        'filterBy:{checkType:ALL}){nodes{name status conclusion startedAt}}}}}}}}}')
+
+
+def stands(number):
+    """Finds where a side quest stands, the line sidequest.py keeps in its ticket's text: ('Saved' or, once it is claimed again,
+    'Picked up'; the branch and what is left). Any other line starting so is the ticket's own words."""
+    return re.compile(rf'^(Saved|Picked up): (branch side-{number}(?:-\S+)?, .*)$', re.M)
 
 
 def graphql(repo):
@@ -187,7 +192,8 @@ def read_side_quests(repository, prs, leads=(), agents=(), issues=None, road=Non
         blockers = [b for b in i['blockedBy']['nodes'] if b['state'] != 'CLOSED']
         waits[n] = {b['number'] for b in blockers}
         waiting = 'Waits on ' + '; '.join(f"#{b['number']} {board_quest.clean(b['title'])}" for b in blockers) + '.' if blockers else ''
-        words, claimed, saved = f'/side-quest #{n}', bool(i['assignees']['nodes']), SAVED.findall(i['body'] or '')
+        words, claimed, saved = f'/side-quest #{n}', bool(i['assignees']['nodes']), [
+            where for word, where in stands(n).findall(i['body'] or '') if word == 'Saved']
         busy, left = on([n])
         idle = next((a for a in left if a['status'] == 'idle'), None)
         if saved and not claimed:  # saving gives up the claim, while the session that did it may still be open
