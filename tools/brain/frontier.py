@@ -1,24 +1,41 @@
-"""The frontier: the tickets that can start now, read from the tracker.
+"""The frontier: the tickets that can start now, and the loose ends no list shows, read from the tracker (#126, #619).
 
     python3 -I tools/brain/frontier.py [parent]
 
-Prints the open sub-issues of the parent (default #183, the map) that have no open blocker and no assignee,
-in the parent's sub-issue order, one line each: number, all its labels (e.g. `[bug, ready-for-agent]`), title; a
+Prints the open sub-issues with no open blocker and no assignee of the current Milestone (the map the owner labelled
+`milestone:current`, read and never moved), then of #183 and #646 (the work off the Road); with a parent, that parent's alone. In
+the parent's sub-issue order, one line each: number, all its labels (e.g. `[bug, ready-for-agent]`), title; a
 `ready-for-human` ticket gets one more line (run in this session by the runbook, the owner's go per live step, never a
 parallel build). Issues labelled `spec` are maps, not tickets: left out, and one warning on stderr names any open one that
 carries a triage label.
 When none qualifies it prints one line saying so. An open sub-issue whose body repeats its blockers (a "Blocked by"
-heading or line) gets a warning on stderr: the tracker's blocked-by links are the only source. Exits 0; 1 when gh fails or prints something that is not JSON;
+heading or line) gets a warning on stderr: the tracker's blocked-by links are the only source. So does a parent near
+GitHub's limit of 100 sub-issues.
+Without a parent it also warns on stderr about loose ends: open tickets no map leads to (no parent, or a closed one; not
+`idea`, `chore`, `side-quest` or `wontfix`), and paused Case logs (caselog.py) no open ticket names.
+Exits 0; 1 when gh fails or prints something that is not JSON;
 2 when the parent is not an issue number. Every failure is one line on stderr.
 The repo is the clone's own: gh fills `{owner}/{repo}` from the current directory's git remote.
 The frontier query is in docs/agents/issue-tracker.md; `issue_dependencies_summary.blocked_by` counts open blockers only.
 """
 import json
+import os
 import re
 import subprocess
 import sys
+import time
 
-DEFAULT_PARENT = 183  # the map (spec #183 since 2026-11-20; #159 before, #58 before that)
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # python3 -I leaves it off sys.path
+import caselog  # noqa: E402
+import kf_state  # noqa: E402
+
+DEFAULT_PARENT, LOOSE = kf_state.OFF_ROAD, kf_state.LOOSE
+NO_MILESTONE = f'No Milestone is set (only the owner sets one). Off the Road (#{DEFAULT_PARENT}):'
+NEAR_FULL = 95  # of the 100 sub-issues GitHub takes
+ELSEWHERE = {'idea', 'chore', 'side-quest', 'wontfix'}  # on no map on purpose: ideas, the board's own lists, not done
+OPEN_ISSUES = ('query($owner:String!,$name:String!){repository(owner:$owner,name:$name){issues(states:OPEN,first:100%s){'
+               'pageInfo{hasNextPage endCursor} nodes{number title body labels(first:20){nodes{name}} '
+               'comments(last:100){nodes{body}} parent{number state parent{number state parent{number state}}}}}}}')
 # One page is the whole list: GitHub allows at most 100 sub-issues per parent.
 BLOCKED_BY_IN_BODY = re.compile(r'^\s*(#+\s*Blocked by\s*$|Blocked by\s*:)', re.IGNORECASE | re.MULTILINE)
 TRIAGE_LABELS = ('needs-triage', 'needs-info', 'ready-for-agent', 'ready-for-human', 'wontfix')
@@ -55,30 +72,98 @@ def repeats_blockers(issue):
     return issue['state'] == 'open' and bool(BLOCKED_BY_IN_BODY.search(issue.get('body') or ''))
 
 
-def main(argv, run_gh=gh):
+def sub_issues(parent, run_gh):
+    return json.loads(run_gh(['api', f'repos/{{owner}}/{{repo}}/issues/{parent}/sub_issues?per_page=100']))
+
+
+def milestone(run_gh):
+    """The current Milestone's map (the lowest, as the status board takes it), or None."""
+    maps = json.loads(run_gh(['api', 'repos/{owner}/{repo}/issues?labels=milestone:current&state=open&per_page=100']))
+    return min(maps, key=lambda m: m['number'], default=None)
+
+
+def open_issues(run_gh):
+    """Every open issue with its body, comments and parents."""
+    found, after = [], ''
+    while True:
+        page = json.loads(run_gh(['api', 'graphql', '-F', 'owner={owner}', '-F', 'name={repo}', '-f',
+                                  'query=' + OPEN_ISSUES % after]))['data']['repository']['issues']
+        found += page['nodes']
+        if not page['pageInfo']['hasNextPage']:
+            return found
+        after = f',after:"{page["pageInfo"]["endCursor"]}"'
+
+
+def labels_of(issue):
+    return {lb['name'] for lb in issue['labels']['nodes']}
+
+
+def no_map(issue, maps):
+    """Why no map leads to an open issue ('' or the closed parent it was left under); None when one does, or when a
+    parent above it is the one to name."""
+    if issue['number'] in maps or labels_of(issue) & ELSEWHERE:
+        return None
+    up = issue['parent']
+    while up:
+        if up['state'] == 'CLOSED':
+            return f" (under #{up['number']}, which is closed)"
+        up = up.get('parent')
+    return None if issue['parent'] else ''
+
+
+def paused_cases(cases, issues):
+    """The Case logs not written up that nobody works on (paused, or left a day) and no open ticket holds: a ticket
+    holds one when the log names it or it names the log (its id, or the 8 hex the id ends on). An `idea` holds none."""
+    issues = [i for i in issues if 'idea' not in labels_of(i)]
+    refs = {f"#{i['number']}" for i in issues}
+    text = '\n'.join(t or '' for i in issues for t in (i['title'], i['body'], *(c['body'] for c in i['comments']['nodes'])))
+    out, yesterday = [], kf_state.iso(time.time() - 86400)
+    for cid, log in caselog.logs(cases).items():
+        last = (log['attempts'] or [{}])[-1]
+        held = cid.rsplit('-', 1)[-1] in text or any('#' + t['ref'].rstrip('/').rsplit('/', 1)[-1].lstrip('#') in refs
+                                                     for t in log['tickets'])
+        if caselog.written_up(log) or held or last.get('by') != 'agent' and last.get('t', '') > yesterday:
+            continue
+        then = (last.get('next') or {}).get('do')
+        out.append(f"{cid} (" + (f'next: {then}' if then else 'concluded, not written up' if log['conclusions'] else
+                                 'no next step written') + ')')
+    return out
+
+
+def warn_loose(maps, run_gh, cases):
+    """The loose ends, on stderr: what no list shows (#619)."""
+    def warn(head, lines):
+        if lines:
+            print('\n  '.join([f'Warning: {head}:', *lines]), file=sys.stderr)
     try:
-        parent = int(argv[0]) if argv else DEFAULT_PARENT
-    except ValueError:
-        print(f'Usage: frontier.py [parent]: the parent is an issue number, not {argv[0]!r}.', file=sys.stderr)
-        return 2
+        issues = open_issues(run_gh)
+    except (GhError, ValueError, KeyError, TypeError) as e:
+        print(f'Cannot look for loose ends: {e}', file=sys.stderr)
+        return
+    warn(f"open tickets no map leads to, so no list shows them (put each under {', '.join(f'#{m}' for m in maps[:-1])} or #{maps[-1]})",
+         [f"#{i['number']} {i['title']}{why}" for i in issues for why in [no_map(i, maps)] if why is not None])
     try:
-        issues = json.loads(run_gh(['api', f'repos/{{owner}}/{{repo}}/issues/{parent}/sub_issues?per_page=100']))
-    except GhError as e:
-        print(f'Cannot read the sub-issues of #{parent}: {e}', file=sys.stderr)
-        return 1
-    except json.JSONDecodeError as e:
-        print(f'Cannot read the sub-issues of #{parent}: gh did not print JSON ({e}).', file=sys.stderr)
-        return 1
+        warn('paused Case logs no open ticket holds (file one, or finish the case; `diagnosis.py case show <id>`)', paused_cases(cases, issues))
+    except (OSError, ValueError, KeyError, TypeError, caselog.Refused) as e:
+        print(f'Cannot look for paused Case logs: {e!r}', file=sys.stderr)
+
+
+def show(parent, issues):
+    """One parent's tickets that can start, and the warnings about its sub-issues."""
     ready = [i for i in issues if can_start(i) and not is_spec(i)]
     for i in ready:
         names = [lb['name'] for lb in i['labels']]
         print(f"#{i['number']} [{', '.join(names)}] {i['title']}")
         if 'ready-for-human' in names:
             print(HUMAN_LINE)
+    specs = [i for i in issues if i['state'] == 'open' and is_spec(i)]
     if not ready:
-        print(f'Nothing can start: #{parent} has no open sub-issue without a blocker or an assignee.')
-    labelled = [i['number'] for i in issues if i['state'] == 'open' and is_spec(i)
-                and any(lb['name'] in TRIAGE_LABELS for lb in i['labels'])]
+        print(f'Nothing can start: #{parent} has no open sub-issue without a blocker or an assignee.'
+              + (f" Its open specs: {', '.join('#%d' % i['number'] for i in specs)}." if specs else ''))
+    if len(issues) >= NEAR_FULL:
+        print(f'Warning: #{parent} has {len(issues)} sub-issues and GitHub takes 100 at most: put new tickets under another map '
+              '(docs/agents/issue-tracker.md).', file=sys.stderr)
+    labelled = [i['number'] for i in specs if any(lb['name'] in TRIAGE_LABELS for lb in i['labels'])]
     if labelled:
         print(f"Warning: spec issues {', '.join('#%d' % n for n in labelled)} carry a triage label "
               '(docs/agents/triage-labels.md); a spec is a map, not a ticket: remove the label.', file=sys.stderr)
@@ -86,6 +171,37 @@ def main(argv, run_gh=gh):
         if repeats_blockers(i):
             print(f'Warning: #{i["number"]}\'s body has a "Blocked by" section. The tracker\'s blocked-by links are the '
                   'only source (docs/agents/issue-tracker.md); remove the section.', file=sys.stderr)
+
+
+def main(argv, run_gh=gh, cases=caselog.CASES):
+    try:
+        given = int(argv[0]) if argv else None
+    except ValueError:
+        print(f'Usage: frontier.py [parent]: the parent is an issue number, not {argv[0]!r}.', file=sys.stderr)
+        return 2
+    what = 'the current Milestone'
+    try:
+        road = None if given else milestone(run_gh)
+        parents = [given] if given else [*([road['number']] if road else []), DEFAULT_PARENT, LOOSE]
+        found = []
+        for parent in dict.fromkeys(parents):
+            what = f'the sub-issues of #{parent}'
+            found.append((parent, sub_issues(parent, run_gh)))
+    except GhError as e:
+        print(f'Cannot read {what}: {e}', file=sys.stderr)
+        return 1
+    except json.JSONDecodeError as e:
+        print(f'Cannot read {what}: gh did not print JSON ({e}).', file=sys.stderr)
+        return 1
+    for parent, issues in found:
+        if parent == LOOSE and not given and len(issues) < NEAR_FULL and not any(can_start(i) for i in issues):
+            continue  # nothing to list and nothing to warn about
+        if not given:
+            print(f"On the Road to the Milestone (#{parent} {road['title']}):" if road and parent == road['number'] else
+                  NO_MILESTONE if not road and parent == DEFAULT_PARENT else f'Off the Road (#{parent}):')
+        show(parent, issues)
+    if not given:
+        warn_loose([parent for parent, _ in found], run_gh, cases)
     return 0
 
 

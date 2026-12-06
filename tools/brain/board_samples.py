@@ -68,7 +68,9 @@ QUEST = {'milestone': MILESTONE, 'paths': [PATH_1, PATH_2],
 FOUR_PATHS = dict(QUEST, paths=[PATH_1, PATH_2,
                                 {'n': 3, 'items': [step(830, 'A stuck merge of the wicks', bs.STUCK,
                                                         what_to_do='Say: `fix PR #831`')]},
-                                {'n': 4, 'items': [step(840, 'Old lamp notes', bs.DONE, closed_at='2026-11-20T10:00:00Z')]}])
+                                {'n': 4, 'items': [step(840, 'Old lamp notes', bs.DONE, closed_at='2026-11-20T10:00:00Z'),
+                                                   dict(step(841, 'New lamp notes', bs.CLAIMED, what_to_do='Waits on #812 The token bucket.'),
+                                                        since='2026-12-02T17:09:00Z')]}])
 NO_MILESTONE = {'milestone': None, 'paths': [], 'objective': None}
 
 
@@ -106,12 +108,12 @@ AGENTS = [
     {'name': 'build-812', 'ticket': 812, 'doing': 'Building #812: the token bucket', 'status': 'working',
      'report': '/notes/build-800/report-812.md', 'progress': {'updated': '2026-12-03T02:12:00Z',
                                                              'last': 'Slice 2 of 4: the refill test passes'},
-     'cwd': '/code/wt-812'},
+     'cwd': '/code/wt-812', 'branch': 'bucket-812', 'why': ''},
     {'name': 'review-831', 'ticket': 831, 'doing': 'Reviewing PR #831 a second time', 'status': 'asking',
-     'report': None, 'progress': None, 'cwd': '/code/wt-831'},
+     'report': None, 'progress': None, 'cwd': '/code/wt-831', 'branch': None, 'why': ''},
     {'name': 'build-801', 'ticket': 801, 'doing': 'Building #801: a cache for the lookups', 'status': 'finished',
      'report': '/notes/build-800/report-801.md', 'progress': {'updated': '2026-12-01T14:50:00Z', 'last': 'DONE board-801 abc1234'},
-     'cwd': '/code/wt-801'},
+     'cwd': '/code/wt-801', 'branch': 'board-801', 'why': ''},
 ]
 
 
@@ -119,18 +121,18 @@ AGENTS = [
 
 PRS = [
     {'number': 831, 'title': 'Wicks: merge the two lists', 'draft': False, 'head': 'wicks-830', 'base': 'main',
-     'mergeable': 'CONFLICTING', 'ci': 'FAILURE', 'updated': '2026-12-02T22:00:00Z', 'purpose': 'One list of wicks.',
+     'mergeable': 'CONFLICTING', 'ci': 'FAILURE', 'rerun': False, 'updated': '2026-12-02T22:00:00Z', 'purpose': 'One list of wicks.',
      'closes': [{'number': 830, 'title': 'A stuck merge of the wicks'}], 'url': f'https://github.com/{REPO}/pull/831'},
     {'number': 832, 'title': 'Lamp colours', 'draft': True, 'head': 'colours-821', 'base': 'main', 'mergeable': 'MERGEABLE',
-     'ci': 'PENDING', 'updated': '2026-12-03T01:00:00Z', 'purpose': '', 'closes': [],
+     'ci': 'PENDING', 'rerun': False, 'updated': '2026-12-03T01:00:00Z', 'purpose': '', 'closes': [],
      'url': f'https://github.com/{REPO}/pull/832'},
 ]
 SIDE_QUESTS = [
     {'kind': 'pr', 'number': 831, 'title': 'Wicks: merge the two lists', 'url': PRS[0]['url'],
-     'why': 'it conflicts with main and its checks failed', 'say': 'fix PR #831', 'done': False},
+     'why': 'it conflicts with main and its checks failed', 'on': '', 'say': 'fix PR #831', 'done': False},
     {'kind': 'issue', 'number': 850, 'title': 'Tidy the lamp test names', 'url': url(850), 'why': '',
-     'say': 'start side quest #850', 'done': False},
-    {'kind': 'issue', 'number': 851, 'title': 'Spell the wick sizes one way', 'url': url(851), 'why': '', 'say': '',
+     'on': '', 'claimed': False, 'say': 'start side quest #850', 'done': False},
+    {'kind': 'issue', 'number': 851, 'title': 'Spell the wick sizes one way', 'url': url(851), 'why': '', 'on': '', 'claimed': False, 'say': '',
      'done': True},
 ]
 CHORES = [

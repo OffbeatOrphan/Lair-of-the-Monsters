@@ -1,7 +1,7 @@
 """kf-agent's record (#501, #509): when `kf-agent` starts an agent it writes one small JSON file in the notes (never in
 the KaijuFlow repo), `~/kaijuflow-notes/agents/<name>.json`, naming the agent, its ticket and the report path its brief
 gave it. The status board's Agent activity (board_agents.py) reads the agent's progress (`<report>-progress.md`, beside
-the report) and its DONE (the report's last line) from that path, never by guessing from the agent's name.
+the report) from that path, never by guessing from the agent's name, and asks kf_wait_agent.py whether it has finished.
 
     kf_agent_record.py <name> --cwd DIR [--ticket N] [--report PATH] [--watch PATH] < prompt
 
@@ -39,7 +39,7 @@ def write(notes, record):
 def says(text):
     """What a report says of itself at its end: ('DONE', name or None, commit or None) from its last non-empty line
     alone; ('BLOCKED', the line, None), where the question's choices may follow a `BLOCKED:` line; or None. The one
-    reader of it, for the status board and kf-wait-agent."""
+    reader of it, for kf-wait-agent (which the status board asks)."""
     text = text.strip()
     done = DONE.match((text.splitlines() or [''])[-1].strip())
     blocked = re.search(r'^(BLOCKED:.*)(\n(?!#).*)*\Z|^(BLOCKED .*)\Z', text, re.M)

@@ -207,7 +207,7 @@ class GatherTheWholeBoard(unittest.TestCase):
         self.herdr_fails = 0  # herdr's next answers that fail
         self.started = []  # the fixing agents started (#511)
         self.gather = sb.Gatherer(run_gh=self.gh, clock=lambda: self.clock[0], list_agents=self.herdr,
-                                  list_worktrees=lambda: [wt],
+                                  list_worktrees=lambda: {wt: 'review-1'},
                                   test_dir=os.path.join(d, 'td'), notes=d, runs=os.path.join(d, 'runs'),
                                   proc=os.path.join(d, 'proc'), fixes=os.path.join(d, 'state', 'fixes.json'),
                                   start_agent=lambda p: self.started.append(p) or 'started it')

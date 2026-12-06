@@ -9,6 +9,9 @@ import os
 import re
 
 NOTES = os.path.expanduser('~/kaijuflow-notes')
+# the maps of the work off the Road: #183 (since 2026-11-20; #159 before, #58 before that), and #646 for the loose tickets it
+# has no room for (GitHub takes 100 sub-issues an issue). A spec's own tickets (#425's) are no map's: they are built as one.
+OFF_ROAD, LOOSE = 183, 646
 REPO_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))  # this checkout
 
 

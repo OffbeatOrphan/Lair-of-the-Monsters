@@ -1,10 +1,12 @@
 """Fixing (#288, spec #279): what a cause Diagnosis proved in a check does next.
 
 A proved KaijuFlow cause with no fix under way (its entry `open` or `reopened`) becomes a fix ticket under the map
-(#183), `ready-for-agent`, with the cause, its proof (every Clue of its recipe, on this failure's own evidence) and the
+of loose tickets (#646), `ready-for-agent`, with the cause, its proof (every Clue of its recipe, on this failure's own evidence) and the
 Drill-down command that proves the fix; it is built and reviewed the usual way and merged on green. The ticket's text is
 always written into the check's folder (`fix-tickets/<entry id>.md`); it is filed unless the check is a dry run, and
-never twice: an open ticket whose title names the entry is named instead. A cause that is AltMount's, an indexer's,
+never twice: an open ticket whose title names the entry is named instead, and when an open ticket's text or a comment
+names the entry, its Case log or the release (a bug filed by hand before its entry: #549 was a copy of #461), nothing is
+filed and the report asks the lead whether it is the same (#619). A cause that is AltMount's, an indexer's,
 Usenet's or the test machine's gets its entry and its workaround (the entry's `fix`), no ticket. A failure that proves
 a `proved fixed` entry is a comeback: it gets its ticket (a KaijuFlow cause) and `diagnosis.py record` reopens the
 entry. The check itself leaves the Casebook alone (the repository stays clean for the next check's preflight);
@@ -20,8 +22,9 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # python3 -I lea
 import brainreport as br  # noqa: E402
 import casebook  # noqa: E402
 import evidence  # noqa: E402
+import kf_state  # noqa: E402
 
-MAP = 183  # the map every ticket is a sub-issue of (docs/agents/issue-tracker.md)
+MAPS = kf_state.LOOSE, kf_state.OFF_ROAD  # the map a ticket goes under, and the next when it is full (GitHub takes 100)
 LABEL = 'ready-for-agent'
 DIR = 'fix-tickets'  # in the check's folder
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -95,11 +98,11 @@ def ticket_text(row, sections, check):
     owner = OWNER_DECIDES.get(row['entry'])
     if owner:
         title = owner.format(labels=labels) + ' ' + marker(row['entry'])
-        parent = (f"#{MAP} (the map). Filed by Diagnosis (spec #279) after the check `{check}`: a proved cause whose fix "
+        parent = (f"#{MAPS[0]} (the map). Filed by Diagnosis (spec #279) after the check `{check}`: a proved cause whose fix "
                   f"is the owner's decision, `{HUMAN}`: nothing in KaijuFlow changes until the owner says yes here.")
     else:
         title = ('Fix, a comeback: ' if row['comeback'] else 'Fix: ') + row['title'].rstrip('.') + ' ' + marker(row['entry'])
-        parent = (f"#{MAP} (the map). Filed by Diagnosis (spec #279) after the check `{check}`: a proved KaijuFlow cause, "
+        parent = (f"#{MAPS[0]} (the map). Filed by Diagnosis (spec #279) after the check `{check}`: a proved KaijuFlow cause, "
                   f"`{LABEL}`. Build it and review it the usual way; it merges on green.")
     lines = ['## Parent', parent, '',
              '## The cause', '', row['title'], '', sections['Cause'], '',
@@ -130,8 +133,16 @@ def ticket_text(row, sections, check):
     return title, '\n'.join(lines) + '\n', LABEL
 
 
-def file_ticket(title, body, mark, tracker, label=LABEL):
-    """What happened to one ticket: `filed` (its number), `already` (an open ticket names the entry), `error`."""
+def twin_names(row, sections):
+    """What a ticket filed by hand for the same cause would name: the entry, the Case log it was written up from, the
+    releases it was proved on."""
+    logs = re.findall(r'[Ww]ritten up from Case log `([^`]+)`', '\n'.join(sections.values()))
+    return list(dict.fromkeys([row['entry'], *logs, *(p['release'] for p in row['proved_in'] if p['release'])]))
+
+
+def file_ticket(title, body, mark, tracker, label=LABEL, names=()):
+    """What happened to one ticket: `filed` (its number), `already` (an open ticket's title names the entry), `twin`
+    (an open ticket naming one of `names`, so nothing was filed: `ref` and the `name`), `error`."""
     out = {'filed': None, 'dry_run': tracker is None}
     if tracker is None:
         return out
@@ -139,6 +150,9 @@ def file_ticket(title, body, mark, tracker, label=LABEL):
         have = tracker.find(mark)
         if have:
             return dict(out, filed=have, already=True)
+        twin = tracker.twin(names)
+        if twin:
+            return dict(out, twin={'ref': twin[0], 'name': twin[1]})
         ref, problem = tracker.file(title, body) if label == LABEL else tracker.file(title, body, label)
         out['filed'] = ref
         if problem:
@@ -150,8 +164,8 @@ def file_ticket(title, body, mark, tracker, label=LABEL):
 
 def after_check(run_dir, plays, book=casebook.FOLDER, tracker=None):
     """The fixes of one diagnosed check: the rows of `plan`, each `ticket` row with its text written into
-    `<run folder>/fix-tickets/` and `ticket` (`title`, `file`, `filed`, `dry_run`, and `already` or `error`); filed
-    through `tracker` (`find(text)` and `file(title, body)`), or not at all when it is None (a dry run)."""
+    `<run folder>/fix-tickets/` and `ticket` (`title`, `file`, `filed`, `dry_run`, and `already`, `twin` or
+    `error`); filed through `tracker` (`find(text)`, `twin(names)` and `file(title, body)`), or not at all when it is None (a dry run)."""
     rows, sections = plan(plays, book)
     check = os.path.basename(os.path.normpath(run_dir))
     for row in rows:
@@ -162,7 +176,8 @@ def after_check(run_dir, plays, book=casebook.FOLDER, tracker=None):
         os.makedirs(os.path.join(run_dir, DIR), exist_ok=True)
         with open(os.path.join(run_dir, rel), 'w') as f:
             f.write(f'# {title}\n\n{body}')
-        row['ticket'] = dict(title=title, file=rel, **file_ticket(title, body, marker(row['entry']), tracker, label))
+        row['ticket'] = dict(title=title, file=rel, **file_ticket(title, body, marker(row['entry']), tracker, label,
+                                                                       twin_names(row, sections[row['entry']])))
     return rows
 
 
@@ -181,6 +196,9 @@ def report_lines(fixes):
                 said += f"fix ticket {t['filed']} is open already (`{t['file']}`)"
             elif t['filed']:
                 said += f"fix ticket {t['filed']} filed (`{t['file']}`)" + (f"; {t['error']}" if t.get('error') else '')
+            elif t.get('twin'):
+                said += (f"not filed: {t['twin']['ref']} may be the same (it names `{t['twin']['name']}`). If it is, end its "
+                         f"title with `{marker(f['entry'])}`; if not, file `{t['file']}`")
             elif t['dry_run']:
                 said += f"fix ticket text written, not filed (a dry run): `{t['file']}`"
             else:
@@ -307,6 +325,19 @@ class GitHub:
                                     '--json', 'number,title', '--limit', '100') or '[]')
         return next((f"#{i['number']}" for i in found if text in i['title']), None)
 
+    def twin(self, names):
+        """The first open ticket (`#123`) whose title, text or comments hold one of `names` whole, with that name; None
+        when none does. An `idea` is not worked on, so it is no twin."""
+        found = json.loads(self._gh('issue', 'list', '--state', 'open', '--limit', '1000', '--json',
+                                    'number,title,body,comments,labels') or '[]')
+        for name in names:
+            whole = re.compile(rf'(?<![\w-]){re.escape(name)}(?![\w-])')
+            for i in found:
+                if 'idea' not in [lb['name'] for lb in i['labels']] and any(
+                        whole.search(t or '') for t in (i['title'], i['body'], *(c['body'] for c in i['comments']))):
+                    return f"#{i['number']}", name
+        return None
+
     def file(self, title, body, label=LABEL):
         """Files one ticket, `ready-for-agent` unless `label` says otherwise, and puts it under the map: (`#123`, None),
         or (`#123`, the problem) when it was filed but not put under the map."""
@@ -314,7 +345,16 @@ class GitHub:
         n = int(url.rstrip('/').rsplit('/', 1)[1])
         try:
             db = self._gh('api', f'repos/{{owner}}/{{repo}}/issues/{n}', '--jq', '.id').strip()
-            self._gh('api', '--method', 'POST', f'repos/{{owner}}/{{repo}}/issues/{MAP}/sub_issues', '-F', f'sub_issue_id={db}')
-        except Exception as e:  # noqa: BLE001  (filed: say it is not under the map yet)
-            return f'#{n}', br.scrub_text(f'filed, but not put under the map #{MAP}: {e}')
-        return f'#{n}', None
+        except Exception as e:  # noqa: BLE001  (filed: say it is under no map yet)
+            return f'#{n}', self._no_map(e)
+        for m in MAPS:
+            try:
+                self._gh('api', '--method', 'POST', f'repos/{{owner}}/{{repo}}/issues/{m}/sub_issues', '-F', f'sub_issue_id={db}')
+                return f'#{n}', None
+            except Exception as e:  # noqa: BLE001  (full, or GitHub away: the next one)
+                problem = self._no_map(e)
+        return f'#{n}', problem
+
+    @staticmethod
+    def _no_map(e):
+        return br.scrub_text(f"filed, but not put under a map ({', '.join(f'#{m}' for m in MAPS)}): {e}")
