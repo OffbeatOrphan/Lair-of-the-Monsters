@@ -269,5 +269,72 @@ class FilesTest(Case):
             self.assertNotIn('GREEN', self.out)
 
 
+class WaitingTest(Case):
+    """`prwatch.py --waiting`, and `prwatch.waiting()` for the batch (#667)."""
+
+    def waiting(self):
+        return prwatch.waiting(run_gh=self.hub, runs_root=self.runs, repo=self.repo)
+
+    def test_lists_every_waiting_change_and_apart_those_whose_tests_have_not_passed(self):
+        sha = {n: self.branch(f'b{n}', f'src/play/{n}.ts') for n in range(1, 8)}
+        for n in sha:
+            self.hub.pr(n, sha[n], f'src/play/{n}.ts')
+        self.hub.prs[2].update(isDraft=True, mergeable='UNKNOWN')  # GitHub works it out; the batch's own merge will tell
+        self.hub.prs[3].update(statusCheckRollup=RUNNING)
+        self.hub.prs[4].update(statusCheckRollup=FAILED)
+        self.hub.prs[5].update(mergeable='CONFLICTING')
+        self.hub.prs[6].update(statusCheckRollup=[])
+        self.check(sha[7])
+        self.hub.pr(8, self.branch('b8', 'docs/a.md'), 'docs/a.md')
+        ready, later = self.waiting()
+        self.assertEqual(ready, [
+            {'pr': 1, 'title': 'Change 1', 'sha': sha[1], 'branch': 'b1', 'base': 'main', 'draft': False, 'why': 'it changes src/play/1.ts', 'not_yet': None},
+            {'pr': 2, 'title': 'Change 2', 'sha': sha[2], 'branch': 'b2', 'base': 'main', 'draft': True, 'why': 'it changes src/play/2.ts', 'not_yet': None}])
+        self.assertEqual([(c['pr'], c['not_yet']) for c in later], [
+            (3, 'its tests are still running'), (4, 'its tests failed: Small tests'), (5, 'it clashes with main'),
+            (6, 'its tests are still running')])
+        code, _ = self.watch('--waiting')
+        self.assertEqual((code, self.out.splitlines()[:5]), (0, [
+            'Needs a quick check first (2):',
+            f'  PR #1 at {sha[1][:7]}: Change 1 (it changes src/play/1.ts)',
+            f'  PR #2 at {sha[2][:7]} (draft): Change 2 (it changes src/play/2.ts)',
+            'Needs one too, but not ready for it (4):',
+            f'  PR #3 at {sha[3][:7]}: Change 3 (its tests are still running)']))
+
+    def test_the_list_is_worked_out_fresh_each_time(self):
+        sha = self.branch('b1', 'src/play/1.ts')
+        self.hub.pr(1, sha, 'src/play/1.ts')
+        self.assertEqual([c['pr'] for c in self.waiting()[0]], [1])
+        self.check(sha)
+        self.assertEqual(self.watch('--waiting'), (0, 'No change needs a quick check.'))
+        self.hub.pr(1, self.commit('src/play/1.ts', 'two'), 'src/play/1.ts')
+        self.assertEqual([c['pr'] for c in self.waiting()[0]], [1])
+
+    def test_a_rerun_test_github_leaves_out_has_not_passed(self):  # #590
+        self.hub.pr(1, self.branch('b1', 'src/play/1.ts'), 'src/play/1.ts', checks=[dict(PASSED[0], name='another')])
+        self.assertEqual([(c['pr'], c['not_yet']) for c in self.waiting()[1]], [(1, 'its tests are still running')])
+
+    def test_more_prs_than_gh_lists_by_itself(self):
+        sha = self.branch('b1', 'src/play/1.ts')
+        for n in range(1, 41):
+            self.hub.pr(n, sha, 'src/play/1.ts')
+        self.assertEqual(len(self.waiting()[0]), 40)
+
+    def test_a_list_that_cannot_be_read_whole_is_an_error_not_a_shorter_list(self):
+        self.hub.pr(1, self.branch('b1', 'src/play/1.ts'), 'src/play/1.ts')
+        self.hub.files_error = prwatch.GhError('HTTP 502')
+        self.assertEqual(self.watch('--waiting'), (2, 'Cannot tell which changes need a quick check: HTTP 502'))
+
+    def test_a_push_during_the_look_lists_the_new_commit(self):
+        self.hub.pr(1, self.branch('b1', 'src/play/1.ts'), 'src/play/1.ts')
+        new = self.commit('src/play/1.ts', 'two')
+
+        def push():
+            self.hub.after_files = None
+            self.hub.pr(1, new, 'src/play/1.ts')
+        self.hub.after_files = push
+        self.assertEqual([c['sha'] for c in self.waiting()[0]], [new])
+
+
 if __name__ == '__main__':
     unittest.main()
