@@ -9,9 +9,7 @@ match:
   - rules: 2
     sign: nothing to play | indexer_page ok | every Source KaijuFlow looked at failed its check (<n> of <n>)
 confirm:
-  - clue: pack-lacks-episode
-    answer: yes
-  - clue: check-passed-episode-not-in-pack
+  - clue: indexer-answer-names-episode
     answer: no
 fix: "workaround: none; nothing to play is the right outcome when no indexer holds the episode, and #346's pack check blocks the namesake's packs as it should"
 seen:
@@ -46,7 +44,7 @@ Neither indexer holds Doctors (2000) S01E35, and every ID search found nothing. 
 
 ## How it was proved
 
-The confirming test is a recipe of Clues: pack-lacks-episode answers yes, check-passed-episode-not-in-pack answers no. It passed on 2026-12-03T184203Z-full-check (check), 2026-12-03T194940Z-drill-down (repeat). Proved: it was repeated at will (2026-12-03T194940Z-drill-down, run on the owner's word with the everyday KaijuFlow stopped).
+Suspected only: no confirming test runs. Doctors S01E35 was looked into by hand: no item in the play's 17 kept indexer answers names the episode (Ruled out, below), and the Drill-down 2026-12-03T194940Z-drill-down ended the same way. The Clue it will need reads those answers: does one name the episode. It is not built yet. The first recipe (pack-lacks-episode yes, check-passed-episode-not-in-pack no) was taken out: it reads only the Sources KaijuFlow tried, so a search that missed the episode would have passed it too.
 Written up from Case log `nothing-to-play-indexer-page-7dacef7b` (the notes repo, `diagnosis/cases/nothing-to-play-indexer-page-7dacef7b/`).
 
 ## Ruled out
@@ -63,3 +61,4 @@ An indexer's cause gets a workaround, no ticket. There is none to give: the inde
 
 - 2026-12-03: written up from Case log `nothing-to-play-indexer-page-7dacef7b` (probable) by the diagnosing agent (#287).
 - 2026-12-03: proved by the Drill-down 2026-12-03T194940Z-drill-down, added to the Case log with `case repeat`.
+- 2026-12-06: its confirming recipe taken out on the owner's yes (the Beta retro, #595), so a look-alike is suspected, never found.

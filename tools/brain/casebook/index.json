@@ -360,11 +360,7 @@
       ],
       "confirm": [
         {
-          "clue": "pack-lacks-episode",
-          "answer": "yes"
-        },
-        {
-          "clue": "check-passed-episode-not-in-pack",
+          "clue": "indexer-answer-names-episode",
           "answer": "no"
         }
       ],

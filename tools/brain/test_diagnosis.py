@@ -263,7 +263,6 @@ RECIPE_CAPTURES = [
     ('provider-slow-fast-fail-stats', IMPORT_STALL, CLOSER_NTB, READ_ERROR, HHWEB),  # HHWEB's import was refused, not slow
     ('misnamed-rar-parts-name-order', IRON_GIANT, POF, READ_ERROR, HHWEB),
     ('check-passed-pack-lacking-episode', STAR_WARS_ONE_FILE, IVY, WIRE_S0407, CTRLHD),  # The Wire's is the SSEE cause
-    ('episode-not-on-indexers-namesake-packs', DOCTORS, None, WIRE_S0407, CTRLHD),  # The Wire's pack holds its episode
     ('damaged-rar-post-set-excluded', LION_KING, LION_4K4U, IRON_GIANT, POF),  # PoF's articles are all there
     ('damaged-7z-post-part-dropped', MONTY, MONTY_7Z, IRON_GIANT, POF),
     ('yearless-maybe-film-judged-strictly', BATTLE_DRILL, None, FALLON, None),  # Fallon's is an episode, kept as sure
@@ -361,10 +360,11 @@ class Dec03CasesTest(unittest.TestCase):
                                ('21-the-tonight-show-s03e41', 'played-maybe-is-the-film'): 'no',
                                ('21-the-tonight-show-s03e41', 'right-by-search-name'): 'yes'})
 
-    def test_doctors_is_found_as_the_episode_no_indexer_holds(self):
+    def test_every_pack_blocked_does_not_prove_that_no_indexer_holds_the_episode(self):
+        # the Clues read the Sources KaijuFlow tried, not what the indexers hold: a missed search looks the same (#595, D5)
         [f] = diagnosis.diagnose(DOCTORS)['failures']
-        self.assertIn('episode-not-on-indexers-namesake-packs', {t['id'] for t in f['leads']})
-        self.assertEqual((f['verdict'], f['cause']), ('found', 'episode-not-on-indexers-namesake-packs'))
+        [lead] = [t for t in f['leads'] if t['id'] == 'episode-not-on-indexers-namesake-packs']
+        self.assertEqual((lead['result'], f['verdict'], f['proved_by']), ('no confirming test', 'suspected', []))
 
     def test_the_short_name_that_mends_fallon_is_named(self):
         got = clues.run('right-by-search-name', *failure_of(FALLON, None))
