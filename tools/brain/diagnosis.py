@@ -773,9 +773,13 @@ def main(argv):
         for line in fixing.report_lines(fixes) or ['No proved cause: nothing to fix.']:
             print(line)
         return 0
+    use = __doc__.strip().split('\n\n')[1]
+    if '-h' in argv[1:] or '--help' in argv[1:]:
+        print(use)
+        return 0
     if len(argv) < 2 or argv[1] not in ('diagnose', 'record', 'refingerprint') or \
             len(argv) > 3 or (argv[1] != 'refingerprint' and len(argv) != 3):
-        print(__doc__.strip().split('\n\n')[1], file=sys.stderr)
+        print(use, file=sys.stderr)
         return 2
     if argv[1] == 'refingerprint':
         root = argv[2] if len(argv) == 3 else os.path.expanduser('~/kaijuflow-notes/brain-runs')
