@@ -328,10 +328,10 @@ A build merges each ticket's branch into its integration branch (one draft PR to
 
 ### Close when done
 
-A ticket is closed in the session its work is done, with a done comment, and a parent whose last sub-issue closes is closed in the same session with a summary.
+A ticket is closed in the session its work is done, with a done comment, and a parent whose last sub-issue closes is closed in the same session with a summary, except a Milestone's map, which only the owner's yes to "is it finished?" finishes and no session closes by hand.
 
-- **Why:** written in issue-tracker.md without its incident; an open ticket whose work is done stays on the frontier (`frontier.py`).
-- **Enforced by:** by hand (a PR's closing keywords).
+- **Why:** "Yes, it can tell it's finished, but it should ask me, I guess, to confirm. Uh typing that milestone finished could be confusing because it might not know which one finished, right?" (owner, 2026-12-06, the grilling of #647: the rule as it was let a session close a Milestone with its last ticket, without the owner's yes). Before: written in issue-tracker.md without its incident; an open ticket whose work is done stays on the frontier (`frontier.py`).
+- **Enforced by:** by hand (a PR's closing keywords); `milestone.py finish` refuses a Milestone whose Done list is not met, and the next switch closes its map (`test_milestone.py`).
 
 ### Only the owner sets the Milestone
 
