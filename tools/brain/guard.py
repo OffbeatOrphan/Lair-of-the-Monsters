@@ -132,52 +132,53 @@ def _names_test_folder(segment, command):
     return False
 
 
+def _scan(text, i, closer, segments):
+    """Scan `text` from `i` to the end of the substitution `closer` (`)` or a backtick) ends, or of the text (None), adding
+    its commands to `segments` (see `_segments`): (the index after the closer, whether the closer was found)."""
+    current, quote, depth, closed = [], None, 0, False
+    while i < len(text):
+        c = text[i]
+        if c == '\\' and quote != "'":
+            current.append(text[i:i + 2])
+            i += 2
+            continue
+        if quote == "'":
+            quote = None if c == "'" else quote
+        elif c == '`' and closer == '`':
+            closed = True
+        elif text.startswith('$(', i) or c == '`':
+            i = _scan(text, i + (2 if c == '$' else 1), ')' if c == '$' else '`', segments)[0]
+            continue
+        elif quote == '"':
+            quote = None if c == '"' else quote
+        elif c in '\'"':
+            quote = c
+        elif c == '(':
+            depth += 1
+        elif c == ')' and closer == ')' and not depth:
+            closed = True
+        elif c == ')':
+            depth = max(depth - 1, 0)
+        elif c in ';|\n' or text.startswith('&&', i):
+            segments.append(''.join(current))
+            current = []
+            i += 2 if text.startswith(('&&', '||'), i) else 1
+            continue
+        i += 1
+        if closed:
+            break
+        current.append(c)
+    segments.append(''.join(current))
+    return i, closed
+
+
 def _segments(text):
     """The commands in `text`: cut at `;`, `&&`, `||`, `|` and newlines outside quotes. A `$( )` or backtick substitution
     runs (also inside double quotes), so it is a command of its own, left out of the one around it
     (`git push "$(git remote)" --tags` is `git remote` and `git push "" --tags`). Text in single quotes, in double quotes
     or escaped with `\\` is not cut: `git commit -m "x; git push origin v0.1.0"` is one command."""
     segments = []
-
-    def scan(i, closer):
-        """Scan from `i` to the end of the substitution `closer` ends (or of the text); return the index after it."""
-        current, quote, depth = [], None, 0
-        while i < len(text):
-            c = text[i]
-            if c == '\\' and quote != "'":
-                current.append(text[i:i + 2])
-                i += 2
-                continue
-            if quote == "'":
-                quote = None if c == "'" else quote
-            elif c == '`' and closer == '`':
-                i += 1
-                break
-            elif text.startswith('$(', i) or c == '`':
-                i = scan(i + (2 if c == '$' else 1), ')' if c == '$' else '`')
-                continue
-            elif quote == '"':
-                quote = None if c == '"' else quote
-            elif c in '\'"':
-                quote = c
-            elif c == '(':
-                depth += 1
-            elif c == ')' and closer == ')' and not depth:
-                i += 1
-                break
-            elif c == ')':
-                depth = max(depth - 1, 0)
-            elif c in ';|\n' or text.startswith('&&', i):
-                segments.append(''.join(current))
-                current = []
-                i += 2 if text.startswith(('&&', '||'), i) else 1
-                continue
-            current.append(c)
-            i += 1
-        segments.append(''.join(current))
-        return i
-
-    scan(0, None)
+    _scan(text, 0, None, segments)
     return [s.strip() for s in segments if s.strip()]
 
 
@@ -456,23 +457,82 @@ def _heredoc_kind(line, segment):
     return 'judge'
 
 
-def _split_heredocs(lines):
-    """(the lines judged as commands, the script bodies): a stored or printed heredoc body is left out (retro of #394)."""
+MARK = re.compile('\0(\\d+)\0')  # put after a heredoc's marker on its line: the number of its body's substitutions
+MARKED_HEREDOC = re.compile(HEREDOC.pattern + MARK.pattern)
+
+
+def _heredoc_end(lines, i, tabs, marker):
+    """The index of the line that ends the heredoc whose body starts at line `i` (`tabs`: `<<-`), or len(lines)."""
+    while i < len(lines) and (lines[i].lstrip('\t') if tabs else lines[i]) != marker:
+        i += 1
+    return i
+
+
+def _without_heredoc_bodies(text):
+    """`text` with the bodies of the heredocs in it blanked, its length kept: a quote or `)` in one ends nothing."""
+    lines, i = text.split('\n'), 0
+    while i < len(lines):
+        markers = HEREDOC.findall(lines[i])
+        i += 1
+        for tabs, _, marker in markers:
+            end = _heredoc_end(lines, i, tabs, marker)
+            lines[i:end] = [' ' * len(line) for line in lines[i:end]]
+            i = end + 1
+    return '\n'.join(lines)
+
+
+def _substitutions(body):
+    """The commands in the `$( )` and backticks of a bare heredoc's body (`<<EOF`), which the shell runs before anything
+    reads the text (#615). Quotes mean nothing in a body; a `\\` before the `$` or the backtick keeps it as text. One that
+    seems not to end is judged to the end of the body, and what comes after its start is looked through as well."""
+    commands, i = [], 0
+    while i < len(body):
+        if body[i] == '\\':
+            i += 2
+            continue
+        opener = '$(' if body.startswith('$(', i) else '`' if body[i] == '`' else ''
+        i += len(opener) or 1
+        if opener:
+            rest = body[i:]
+            end, closed = _scan(_without_heredoc_bodies(rest), 0, ')' if opener == '$(' else '`', [])
+            command = rest[:end - 1] if closed else rest
+            commands.append(command if opener == '$(' else re.sub(r'\\([$`\\])', r'\1', command))
+            i += end if closed else 0
+    return commands
+
+
+def _in_quotes(before):
+    """Whether what follows `before`, the start of a segment, is inside quotes."""
+    quote = None
+    for m in re.finditer(r'\\.|[\'"]', before, re.S):
+        if quote is None and m.group() in '\'"':
+            quote = m.group()
+        elif m.group() == quote or (quote == "'" and m.group() == "\\'"):  # a `\` in single quotes escapes nothing
+            quote = None
+    return quote is not None
+
+
+def _split_heredocs(lines, substitutions):
+    """(the lines judged as commands, the script bodies): a stored or printed heredoc body is left out (retro of #394). What
+    the shell runs inside a bare heredoc's body, whatever reads it, goes in `substitutions` under the number its MARK holds.
+    A `<<EOF` in quotes, or one whose end never comes, hides nothing: the lines after it are judged like any other (#615)."""
     judged, scripts, i = [], [], 0
     while i < len(lines):
-        line = lines[i]
+        line = HEREDOC.sub(lambda m: f'{m.group(0)}\0{substitutions.append([]) or len(substitutions) - 1}\0', lines[i])
         judged.append(line)
         i += 1
         for segment in _segments(line):
-            for m in HEREDOC.finditer(segment):
-                body = []
-                while i < len(lines) and (lines[i].lstrip('\t') if m.group(1) else lines[i]) != m.group(3):
-                    body.append(lines[i])
-                    i += 1
-                i += 1  # the delimiter
-                kind = _heredoc_kind(line, segment)
+            for m in MARKED_HEREDOC.finditer(segment):
+                end = _heredoc_end(lines, i, m.group(1), m.group(3))
+                body = lines[i:end]
+                if not m.group(2):  # also when it may be no heredoc: `<<EOF` runs to the end of the command without one
+                    substitutions[int(m.group(4))] = _substitutions('\n'.join(body))
+                if end == len(lines) or _in_quotes(segment[:m.start()]):
+                    continue
+                i = end + 1
+                kind = _heredoc_kind(MARK.sub('', line), MARK.sub('', segment))
                 if kind == 'judge':
-                    inner, inner_scripts = _split_heredocs(body)
+                    inner, inner_scripts = _split_heredocs(body, substitutions)
                     judged += inner
                     scripts += inner_scripts
                 elif kind == 'script':
@@ -480,12 +540,19 @@ def _split_heredocs(lines):
     return judged, scripts
 
 
-def check_command(command, cwd):
-    judged, scripts = _split_heredocs(command.split('\n'))
+def check_command(command, cwd, tagged=False):
+    """The sentence that refuses this command line run from `cwd`, or None. `tagged`: a Version tag was made before it on
+    the line, so a push in it publishes the tag."""
+    substitutions = []
+    judged, scripts = _split_heredocs(command.replace('\0', '').split('\n'), substitutions)
     if any(_names_test_folder(script, '') for script in scripts):
         return REFUSE_SECRET
-    tagged = False  # a Version tag made earlier on the line: a push after it publishes it
     for segment in _segments('\n'.join(judged)):
+        for run in (run for number in MARK.findall(segment) for run in substitutions[int(number)]):
+            refused = check_command(run, cwd, tagged)
+            if refused:
+                return refused
+        segment = MARK.sub('', segment)
         words = _command(_words(segment))
         inner = _shell_command(words)
         refused = check_command(inner, cwd) if inner is not None else None

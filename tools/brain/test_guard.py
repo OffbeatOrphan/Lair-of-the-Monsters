@@ -214,6 +214,57 @@ class HeredocTest(GuardCase):
                     "cat > brief.md <<'EOF'\nx\nEOF\ncat ~/kaijuflow-test/provider.json"):
             self.assertIn('read-settings', self.hook(cmd)[1], cmd)
 
+    # What reads a bare heredoc does not matter: the shell runs the `$( )` and backticks of its body first (#615).
+    READERS = ('gh issue comment 1 --body-file - <<EOF\n{}\nEOF', 'git commit -F - <<EOF\n{}\nEOF', 'cat <<EOF\n{}\nEOF',
+               'cat > brief.md <<EOF\n{}\nEOF', 'tee brief.md <<-EOF\n\t{}\n\tEOF', 'python3 - <<EOF\n{}\nEOF',
+               'bash <<EOF\n{}\nEOF', 'python3 -I tools/brain/frontier.py <<EOF\n{}\nEOF',
+               'gh pr create --body "$(cat <<EOF\n{}\nEOF\n)"')
+
+    def test_a_command_the_shell_runs_inside_a_bare_heredoc_is_judged(self):
+        for command, says in (('git push --force origin b', 'A force push'), ('git push --tags', 'Only the owner publishes'),
+                              ('gh release create v0.1.0', 'Only the owner publishes'),
+                              ('cat ~/kaijuflow-test/provider.json', 'read-settings'),
+                              ('< ~/kaijuflow-test/limits.json', 'read-settings')):
+            for text in (f'$({command})', f'`{command}`', f"Plain words, it's '$({command})'", f'"`{command}`"',
+                         f'${{X:-$({command})}}', f'$(date) and $(\n{command}\n) after', f'\\\\$({command})',
+                         f'`echo \\`{command}\\``', f'$(echo "$({command})")', f"$(cat <<'X'\nit's a) list\nX\n{command})"):
+                for reader in self.READERS:
+                    cmd = reader.format(text)
+                    code, err = self.hook(cmd)
+                    self.assertEqual(code, 2, cmd)
+                    self.assertIn(says, err, cmd)
+
+    def test_the_same_text_passes_when_the_shell_does_not_run_it(self):
+        """A quoted marker (`<<'EOF'`, `<<"EOF"`) keeps the body plain text, and so does a `\\` before the `$` or backtick."""
+        for command in ('git push --force origin b', 'gh release create v0.1.0', 'cat ~/kaijuflow-test/provider.json'):
+            for marker, body in (("'EOF'", f'$({command}) and `{command}`'), ('"EOF"', f'$({command}) and `{command}`'),
+                                 ('EOF', f'\\$({command}) and \\`{command}\\`'), ('EOF', f'$(date): {command}'),
+                                 ('EOF', f"`date`, it's so\n{command}"), ('EOF', f"$(cat <<'X'\nit's a) list: {command}\nX\n)")):
+                for reader in ('gh issue comment 1 --body-file - <<{}\n{}\nEOF', 'git commit -F - <<{}\n{}\nEOF',
+                               'cat > brief.md <<{}\n{}\nEOF', 'gh pr create --body "$(cat <<{}\n{}\nEOF\n)"'):
+                    cmd = reader.format(marker, body)
+                    self.assertEqual(self.hook(cmd), (0, ''), cmd)
+
+    def test_a_heredocs_command_is_judged_where_it_runs(self):
+        """From the folder the line is in at the heredoc, and after a Version tag made before it."""
+        for cmd, code in (('cd ~/kaijuflow-test/store && cat <<EOF\n$(cat ../provider.json)\nEOF', 2),
+                          ('cd ~/kaijuflow-test/store; cat <<EOF && cd /tmp\n$(cat ../provider.json)\nEOF', 2),
+                          ('cat <<EOF && cd ~/kaijuflow-test/store\n$(cat ../provider.json)\nEOF', 0),
+                          ('git tag v0.1.0 && cat <<EOF\n$(git push)\nEOF', 2)):
+            self.assertEqual(self.hook(cmd)[0], code, cmd)
+
+    def test_a_heredoc_only_mentioned_in_a_message_hides_nothing_after_it(self):
+        """`<<EOF` in quotes opens no heredoc, and one whose end never comes may be no heredoc: the lines after are judged."""
+        for cmd in ('git commit -m "judge a bare <<EOF"\ngit push --force origin b',
+                    "git commit -m 'judge a bare <<EOF'\ngit push --force origin b\ncat <<EOF\nx\nEOF",
+                    'gh issue comment 1 --body "with <<\'EOF\'\n$(git push --force origin b)\nEOF"',
+                    'gh issue comment 1 --body text # not <<EOF\ngit push --force origin b',
+                    'cat <<E"O"F\nx\nEOF\ngit push --force origin b'):
+            self.assertIn('A force push', self.hook(cmd)[1], cmd)
+        for cmd in ('git commit -m "judge a bare <<EOF\ngit push --force origin b is refused"',
+                    'git commit -m "judge a bare <<EOF"\ngit push origin b'):
+            self.assertEqual(self.hook(cmd), (0, ''), cmd)
+
 
 class FailedNzbTest(GuardCase):
     """The one narrow exception (#280): AltMount's failed NZBs, the files a failed import leaves in its test copy's
