@@ -8,7 +8,8 @@
 
 import type { ArchiveInfo } from '../archive/index.js';
 import type { NzbFile } from './types.js';
-import { extractFilename, VIDEO_EXTENSIONS } from './fileClassifier.js';
+import { extractFilename, RANDOM_STEM } from './fileClassifier.js';
+import { archiveVideos } from './altmountPassRule.js';
 
 /**
  * Group archive files into multi-part sets by recognizing naming patterns.
@@ -65,17 +66,21 @@ function archivePartOf(filename: string): { set: string; order: number } | null 
   return null;
 }
 
-/** A set beside the main one that holds no episode, by the end of its name: `name.subs.rar`, `name-proof.rar` (#617). */
+/** The end of a side set's name, beside the main one and with no episode in it: `name.subs.rar`, `name-proof.rar` (#617). */
 const SIDE_SET = /[ ._-](?:subs?|vobsubs?|subtitles?|proof|sample)(?:\.(?:7z|zip))?$/;
+/** The most of the other sets' bytes the side sets may have together. A release's own name can end in Multi-Subs too. */
+const SIDE_PART = 1 / 20;
 /** A random file name, as `isCompressedArchive` takes one for an archive's. */
-const RANDOM_NAME = /^[a-z0-9]{16,}(?:\.(?:7z|zip))?$/;
+const RANDOM_NAME = new RegExp(`^${RANDOM_STEM}(?:\\.(?:7z|zip))?$`);
+
+const bytesOf = (files: NzbFile[]) => files.reduce((sum, f) => sum + f.segments.reduce((s, seg) => s + seg.bytes, 0), 0);
 
 interface ArchiveSet { files: NzbFile[]; /** files with a random name each: their names can't tell one set from several */ random?: boolean }
 
 /**
  * The archive sets the NZB's archive files make (#617): a split set is one, each single archive one, and all files with a
  * random name of their own together one (Parasite's 96 parts; their par2 files can be among them). Subtitle, proof and
- * sample sets beside another set are left out.
+ * sample sets, told by their names, are left out when together they are small beside the rest.
  */
 function archiveSets(archiveFiles: NzbFile[]): ArchiveSet[] {
   const named = new Map<string, NzbFile[]>();
@@ -85,34 +90,32 @@ function archiveSets(archiveFiles: NzbFile[]): ArchiveSet[] {
     named.set(set, [...(named.get(set) ?? []), file]);
   }
   const main = [...named].filter(([name]) => !SIDE_SET.test(name));
-  const sets = main.length > 0 ? main : [...named];
+  const side = [...named].filter(s => !main.some(m => m[0] === s[0]));
+  const size = (sets: [string, NzbFile[]][]) => bytesOf(sets.flatMap(([, files]) => files));
+  const sets = size(side) < size(main) * SIDE_PART ? main : [...named];
   const lone = sets.filter(([name, files]) => files.length === 1 && RANDOM_NAME.test(name));
   if (lone.length < 2) return sets.map(([, files]) => ({ files }));
   return [...sets.filter(s => !lone.includes(s)).map(([, files]) => ({ files })), { files: lone.flatMap(([, files]) => files), random: true }];
 }
 
-/** How many archive sets the NZB's archive files make (`archiveSets`). */
-export function archiveSetCount(archiveFiles: NzbFile[]): number {
-  return archiveSets(archiveFiles).length;
-}
-
 /**
  * True when the file list read from `checked`'s archive is the whole release's, so what it lacks the release lacks
- * (#461 review, #617). Never with several sets. A 7z lists every file of its set. A RAR part's header names only the
- * file or files that part begins with (64 KB are read), and random names don't say which files are one set: there the
- * list is whole only when the sizes leave no room for another episode, half the smallest listed video's size.
+ * (#461 review, #617). Never with several sets, nor when `checked` is a side set's. A 7z lists every file of its set. A
+ * RAR part's header names only the file or files that part begins with (64 KB are read), and random names don't say
+ * which files are one set: there the list is whole only when the sizes leave no room for another episode, half the
+ * smallest listed video's size.
  */
 export function listsWholeRelease(info: ArchiveInfo | null, checked: NzbFile, archiveFiles: NzbFile[]): boolean {
   const sets = archiveSets(archiveFiles);
   if (!info || sets.length !== 1) return false;
   const [set] = sets;
+  if (!set.files.includes(checked)) return false;
   if (info.format === '7z' && !set.random) return true;
-  const bytes = (files: NzbFile[]) => files.reduce((sum, f) => sum + f.segments.reduce((s, seg) => s + seg.bytes, 0), 0);
-  const videos = info.files.filter(f => VIDEO_EXTENSIONS.some(ext => f.name.toLowerCase().endsWith(ext)));
+  const videos = archiveVideos(info);
   // The 7z parser gives no sizes: the one archive's own bytes, shared evenly by its videos.
-  const listed = info.format === '7z' ? bytes([checked]) : info.files.reduce((sum, f) => sum + f.size, 0);
+  const listed = info.format === '7z' ? bytesOf([checked]) : info.files.reduce((sum, f) => sum + f.size, 0);
   const smallest = info.format === '7z' ? listed / videos.length : Math.min(...videos.map(f => f.size));
-  return bytes(set.files) - listed < smallest / 2;
+  return bytesOf(set.files) - listed < smallest / 2;
 }
 
 /**

@@ -972,8 +972,8 @@ def check_passed_episode_not_in_pack(evidence, failure):
         return NO, facts + [f'{ssee} names {_ep(season, episode)} with no E: the SSEE cause, AltMount\'s']
     [lacks] = kaijuflow_code.call(PASS_RULE, 'whyReleaseLacksEpisode', [[videos, season, episode]])
     if lacks and lacks['by'] == 'pack-of-other-episodes':
-        return NO, facts + [f"{_files(len(videos))}: {lacks['reason']}; a pack of other episodes, which the pass rule "
-                            'refuses since #346, not a release it let through']
+        return NO, facts + [f"{_files(len(videos))}: {lacks['reason']}; a pack of other episodes, #346's cause: the "
+                            "pass rule refuses it when it can read the pack's whole list (not a RAR pack's, #617)"]
     return YES, facts + [f"none of the {br.plural(len(videos), 'video')} AltMount listed is read by its "
                          f"matcher as {_ep(season, episode)}: {', '.join(videos)}"]
 

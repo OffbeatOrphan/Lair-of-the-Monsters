@@ -91,6 +91,10 @@ export function getContainerFromArchiveFiles(files: { name: string }[]): string 
   return undefined;
 }
 
+/** A random (lower-cased) file name's stem, hex or alphanumeric. */
+export const RANDOM_STEM = '[a-z0-9]{16,}';
+const RANDOM_ARCHIVE = new RegExp(`^${RANDOM_STEM}(?:\\.\\d+)?$`);
+
 /**
  * Check if a file is a compressed archive
  * Excludes .par2 parity files, .nfo info files, and .sfv checksum files
@@ -137,13 +141,8 @@ export function isCompressedArchive(subject: string): boolean {
     return true;
   }
 
-  // Obfuscated hash filenames with numeric extensions (hex or alphanumeric)
-  if (/^[a-z0-9]{16,}\.\d+$/.test(filename)) {
-    return true;
-  }
-
-  // Fully obfuscated hash filenames with no extension (hex or alphanumeric)
-  if (/^[a-z0-9]{16,}$/.test(filename)) {
+  // Obfuscated hash filenames with a numeric extension or none
+  if (RANDOM_ARCHIVE.test(filename)) {
     return true;
   }
 
