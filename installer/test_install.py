@@ -8,6 +8,7 @@ throwaway home; only the change of owner is recorded rather than made, since the
 """
 import configparser
 import contextlib
+import hashlib
 import io
 import json
 import os
@@ -63,6 +64,7 @@ class FakeLaptop(kaijuflow.Laptop):
         # working_dir, image), networks as (name, project), and the image references Docker holds. Compose up adds the
         # folder's; others are the user's own, which nothing of KaijuFlow may touch.
         self.containers, self.networks, self.images = [], [], set()
+        self.image_rm_fails = None  # Docker's words when it removes no image, for a reason of its own
         self.network_in_use = None  # a container of the user's own on KaijuFlow's network: Docker keeps the network
 
     # --- who runs it
@@ -188,6 +190,10 @@ class FakeLaptop(kaijuflow.Laptop):
         if argv[:2] == ['docker', 'info']:
             return (0, 'Server Version: 28.0.0', '') if self.daemon else (
                 1, '', 'Cannot connect to the Docker daemon at unix:///var/run/docker.sock. Is the docker daemon running?')
+        if argv[:2] == ['docker', 'ps'] and any(a.startswith('ancestor=') for a in argv):
+            assert '-a' in argv and argv[argv.index('--format') + 1] == '{{.Names}}', argv  # stopped ones count too
+            ref = next(r for r in self.images if f'ancestor={image_id(r)}' in argv)
+            return 0, ''.join(f"{c['name']}\n" for c in self.containers if stored(c['image']) == ref), ''
         if argv[:2] == ['docker', 'ps'] and '--filter' in argv:
             return self.docker_ps(argv)
         if argv[:2] == ['docker', 'ps']:
@@ -206,7 +212,7 @@ class FakeLaptop(kaijuflow.Laptop):
             return 0, '', ''
         if argv[:3] == ['docker', 'image', 'inspect']:
             ref = argv[-1]
-            return (0, 'sha256:' + 'f' * 64 + '\n', '') if stored(ref) in self.images else (
+            return (0, image_id(stored(ref)) + '\n', '') if stored(ref) in self.images else (
                 1, '', f'Error: No such image: {ref}\n')
         if argv[:3] == ['docker', 'image', 'rm']:
             return self.docker_image_rm(argv[3])
@@ -265,6 +271,8 @@ class FakeLaptop(kaijuflow.Laptop):
     def docker_image_rm(self, ref):
         if stored(ref) not in self.images:
             return 1, '', f'Error response from daemon: No such image: {ref}\n'
+        if self.image_rm_fails:
+            return 1, '', self.image_rm_fails + '\n'
         users = [c['name'] for c in self.containers if stored(c['image']) == stored(ref)]
         if users:
             return 1, '', (f'Error response from daemon: conflict: unable to remove repository reference "{ref}" (must '
@@ -282,6 +290,11 @@ def stored(ref):
     if at and ':' in name.rsplit('/', 1)[-1]:
         name = name.rsplit(':', 1)[0]
     return name + at + digest
+
+
+def image_id(ref):
+    """The stand-in Docker's number for an image it holds."""
+    return 'sha256:' + hashlib.sha256(ref.encode()).hexdigest()
 
 
 def label(argv):
@@ -773,17 +786,29 @@ class Remove(DockerWorld):
         self.assertIn("Can't connect to the Docker daemon", out)
         self.assertIn('sudo systemctl start docker', out)
 
-    def test_an_image_another_container_uses_is_kept_and_said(self):
+    def test_an_image_another_container_uses_is_kept_and_said_and_the_line_ends_well(self):
+        """#594: the development copy (kaijuflow-dev) runs the same pinned AltMount; so may a container of the user's."""
+        for name, project, state in (('kaijuflow-dev-altmount-1', 'kaijuflow-dev', 'exited'), ('mine-1', 'mine', 'running')):
+            with self.subTest(name=name):
+                self.installed()
+                theirs = dict(name=name, project=project, state=state, working_dir='/srv/x', image=ALTMOUNT_IMAGE)
+                self.laptop.containers.append(theirs)
+                code, out = self.remove()
+                self.assertEqual(code, 0, out)
+                self.assertIn(f'Kept the image {ALTMOUNT_IMAGE}: another container uses it ({name})', out)
+                self.assertIn('KaijuFlow is removed.', out)
+                self.assertIn(theirs, self.laptop.containers)
+                self.assertIn(('kaijuflow-dev_default', 'kaijuflow-dev'), self.laptop.networks)
+                self.assertEqual(self.laptop.images - self.others[2], {ALTMOUNT_KEPT})  # KaijuFlow's own is gone
+                self.laptop.containers.remove(theirs)
+
+    def test_an_image_docker_keeps_for_another_reason_is_said_with_dockers_words_and_the_line_fails(self):
         self.installed()
-        self.laptop.containers.append(dict(name='mine-1', project='mine', state='running', working_dir='/srv/mine',
-                                           image=ALTMOUNT_IMAGE))
+        self.laptop.image_rm_fails = 'Error response from daemon: conflict: image has dependent child images'
         code, out = self.remove()
         self.assertEqual(code, 1, out)
-        self.assertIn(ALTMOUNT_KEPT, self.laptop.images)
-        self.assertNotIn(KF_IMAGE, self.laptop.images)
-        self.assertIn(f'Kept the image {ALTMOUNT_IMAGE}', out)
-        self.assertIn('container mine-1 is using its referenced image', out)
-        self.assertIn('mine-1', [c['name'] for c in self.laptop.containers])
+        self.assertIn(f'Kept the image {ALTMOUNT_IMAGE}: Error response from daemon: conflict: image has dependent', out)
+        self.assertIn('KaijuFlow is partly removed', out)
 
     def test_a_network_another_container_is_on_is_kept_and_said_and_the_line_fails(self):
         self.installed()

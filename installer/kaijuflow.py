@@ -612,7 +612,8 @@ def docker_remove(laptop, rm, names, what, was):
 
 def remove_images(laptop, folder):
     """Removes the images the folder's compose file names by fingerprint, never forced: an image another container uses
-    is kept, and returned with Docker's words."""
+    (the development copy runs the same AltMount) is kept and said (#594); one Docker keeps for another reason is
+    returned with Docker's words."""
     try:
         with open(os.path.join(folder, COMPOSE_FILE)) as f:
             refs = re.findall(r'^\s+image:\s*["\']?(\S+?@sha256:[0-9a-f]{64})', f.read(), re.M)
@@ -621,12 +622,17 @@ def remove_images(laptop, folder):
         return []
     left = []
     for ref in refs:
-        if laptop.run(['docker', 'image', 'inspect', '--format', '{{.Id}}', ref])[0] != 0:
+        gone, image, _ = laptop.run(['docker', 'image', 'inspect', '--format', '{{.Id}}', ref])
+        if gone != 0:
             print(f'The image {ref} was already gone')
             continue
         code, _, errors = laptop.run(['docker', 'image', 'rm', ref])
         if code == 0:
             print(f'Removed the image {ref}')
+            continue
+        users = laptop.run(['docker', 'ps', '-a', '--filter', f'ancestor={image.strip()}', '--format', '{{.Names}}'])[1]
+        if users.strip():
+            print(f"Kept the image {ref}: another container uses it ({', '.join(users.split())})")
         else:
             left.append(f'Kept the image {ref}: {errors.strip()}')
     return left
