@@ -62,7 +62,9 @@ class Tracker:
         i = self.issues[n]
 
         def up(p):
-            return None if p is None else {'number': p, 'state': self.issues[p]['state'], 'parent': up(self.issues[p]['parent'])}
+            return None if p is None else {'number': p, 'state': self.issues[p]['state'], 'parent': up(self.issues[p]['parent']),
+                                           'title': self.issues[p]['title'],
+                                           'labels': {'nodes': [{'name': x} for x in sorted(self.issues[p]['labels'])]}}
         return {'id': f'I{n}', 'number': n, 'title': i['title'], 'state': i['state'], 'body': i['body'],
                 'labels': {'nodes': [{'name': x} for x in sorted(i['labels'])]}, 'comments': {'nodes': []},
                 'assignees': {'nodes': [{'id': f'U_{a}', 'login': a} for a in sorted(i['assignees'])]}, 'parent': up(i['parent'])}
@@ -478,6 +480,26 @@ class SessionStart(Milestones):
         offered, out, err = self.start_list()
         self.assertEqual((offered, err), ([573, 576], ''))
         self.assertNotIn('Better search', out + err)
+
+
+    def test_a_finished_ones_leftovers_wait_for_the_next_sort_and_are_neither_offered_nor_loose(self):
+        self.gh.issues[484]['body'] = Finish.MET
+        self.gh.add(573, 'The proof', ['ready-for-agent'], 484).add(574, 'The Updater', ['spec'], 484)
+        self.gh.add(575, 'Its helper', ['ready-for-agent'], 574).add(572, 'Done', [], 484, state='CLOSED')
+        self.gh.add(571, 'Under a done one', [], 572).add(570, 'A lamp', ['side-quest'], 484).add(590, 'Really loose')
+        self.run_it('finish', 'the Beta')
+        for archived in (False, True):
+            with self.subTest(archived=archived):
+                if archived:
+                    self.run_it('start', 'Better search')
+                offered, out, err = self.start_list()
+                said = 'Left over from the Beta, which is finished, and waiting for the next sort (start or move none of them):\n'
+                self.assertIn(said + '  #571 Under a done one\n  #573 The proof\n  #574 The Updater\n', out)
+                self.assertEqual(offered, [])
+                self.assertNotIn('#575', out)  # it comes with its spec
+                self.assertIn('Its open specs: #646.', out)  # the finished map is none to build
+                self.assertEqual(re.findall(r'#(\d+) ', err.split('lead', 1)[1].split(':', 1)[1]), ['590'])
+                self.assertEqual('The Beta is finished' in out, not archived)
 
 
 class CutShort(Milestones):
