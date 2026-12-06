@@ -16,6 +16,7 @@ from unittest import mock
 
 import board_samples as s
 import kf_now
+import kf_state
 import sidequest
 import statusboard as sb
 from test_statusboard import section, text_of
@@ -132,6 +133,34 @@ class SideQuests(unittest.TestCase):
 
     def box(self, name='side'):
         return text_of(section(sb.page(self.gather()), name))
+
+
+class TheBoardReadsAgain(SideQuests):
+    """Each command has the board read GitHub again at once, as milestone.py does (#656: "My sidequest didn't update")."""
+    COMMANDS = (('take', '850'), ('save', '850', 'the tests are left'), ('look',))
+
+    def asked(self):
+        return kf_state.board_asked(self.notes)
+
+    def test_after_each_command_also_one_cut_short(self):
+        for argv in self.COMMANDS:
+            with self.subTest(argv):
+                self.assertEqual(self.run_it(*argv)[0], 0)
+                self.assertTrue(self.asked())
+                os.remove(kf_state.path_of(os.path.join(self.notes, 'board'), 'read-again'))
+        self.gh.cut = True
+        with self.assertRaises(Cut):
+            self.run_it('take', '850')
+        self.assertTrue(self.asked())
+
+    def test_a_board_that_cannot_be_told_fails_no_command(self):
+        with open(os.path.join(self.notes, 'board'), 'w'):  # a file where the folder goes
+            pass
+        for argv in self.COMMANDS:
+            with self.subTest(argv):
+                code, out, err = self.run_it(*argv)
+                self.assertEqual((code, bool(out)), (0, True))
+                self.assertIn('the board shows it within 2 minutes', err)
 
 
 class Save(SideQuests):

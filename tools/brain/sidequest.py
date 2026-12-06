@@ -1,6 +1,6 @@
 """A side quest's writes in the tracker (#647, #655), for the skill /side-quest (tools/brain/skills/side-quest/SKILL.md).
 
-    python3 -I tools/brain/sidequest.py look                         # what a clash with the Road is judged from; writes nothing
+    python3 -I tools/brain/sidequest.py look                         # what a clash with the Road is judged from; changes no ticket
     python3 -I tools/brain/sidequest.py take <n> [--anyway]          # claim it, to start it or pick it up again
     python3 -I tools/brain/sidequest.py save <n> "<what is left>"    # in its worktree: push it, give up the claim
 
@@ -13,7 +13,8 @@ ticket as `Picked up: branch ...` in place of `Saved: branch ...`, so a session 
 `save` pushes the branch (`side-<n>`, or `side-<n>-<words>`; everything committed), then writes the line
 `Saved: branch side-<n>, <what is left>` in the ticket's text and takes off the assignee, in one request, then drops the
 ticket from the now-files; the status board's Side quests box then shows the words that pick it up (board_asks.py). Run
-again, it carries on where it stopped. Exits 0; 1 when it refuses or GitHub cannot be asked, with no ticket changed; 2 for
+again, it carries on where it stopped. Each command, `look` too, has the status board read GitHub again at once (#656): run
+`look` after a label or a link put on with `gh`. Exits 0; 1 when it refuses or GitHub cannot be asked, with no ticket changed; 2 for
 wrong words on the command line.
 """
 import argparse
@@ -185,7 +186,7 @@ def words(text):
 def parser():
     ap = argparse.ArgumentParser(prog='sidequest.py', description=__doc__.splitlines()[0])
     sub = ap.add_subparsers(dest='do', required=True)
-    sub.add_parser('look', help='what a clash with the Road is judged from; writes nothing')
+    sub.add_parser('look', help='what a clash with the Road is judged from; changes no ticket')
     tk = sub.add_parser('take', help='claim it, to start it or pick it up again')
     tk.add_argument('number', type=kf_state.ticket)
     tk.add_argument('--anyway', action='store_true', help='one that waits on another too: only once the owner said to start it')
@@ -203,6 +204,11 @@ def main(argv=None, run_gh=gh, gather=board, notes=kf_state.NOTES, cwd=None, ses
     except (GhError, Refused, ValueError) as ex:  # ValueError: gh printed no JSON
         print(f'sidequest.py: {ex}', file=sys.stderr)
         return 1
+    finally:  # after the last write, also when the run is cut short
+        try:
+            kf_state.ask_board(notes)
+        except OSError as ex:
+            print(f'sidequest.py: the board shows it within 2 minutes, not at once ({ex})', file=sys.stderr)
     return 0
 
 
