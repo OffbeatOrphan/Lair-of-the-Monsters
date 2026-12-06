@@ -35,12 +35,16 @@ FAKE_HERDR = textwrap.dedent('''\
     elif os.environ.get('FAKE_HERDR_DOWN'):
         sys.exit(1)
     elif args[:2] == ['workspace', 'list']:
-        made = os.path.exists(os.environ['FAKE_HERDR_LOG'] + '.agents') or not os.environ.get('FAKE_HERDR_NO_AGENTS')
+        with open(os.environ['FAKE_HERDR_LOG']) as f:
+            gone = os.environ.get('FAKE_HERDR_SPACE_GOES') and '"tab", "create"' in f.read()
+        made = not gone and os.path.exists(os.environ['FAKE_HERDR_LOG'] + '.agents') or not (gone or os.environ.get('FAKE_HERDR_NO_AGENTS'))
         say({'workspaces': [{'workspace_id': 'w9', 'label': 'KaijuFlow', 'focused': True}]
              + ([{'workspace_id': 'w1', 'label': 'agents'}] if made else [])})
     elif args[:2] == ['workspace', 'create']:
         open(os.environ['FAKE_HERDR_LOG'] + '.agents', 'w').close()
         say({'workspace': {'workspace_id': 'w1'}, 'tab': {'tab_id': 't4'}, 'root_pane': {'pane_id': 'p4', 'tab_id': 't4'}})
+    elif args[:2] == ['tab', 'create'] and os.environ.get('FAKE_HERDR_SPACE_GOES'):
+        sys.exit(1)  # its last pane closed since `workspace list`
     elif args[:2] == ['tab', 'create']:
         say({'tab': {'tab_id': 't3'}, 'root_pane': {'pane_id': 'p3', 'tab_id': 't3'}})
     elif args[:2] in (['tab', 'rename'], ['agent', 'start'], ['agent', 'prompt']):
@@ -70,8 +74,8 @@ class KfAgentRecord(unittest.TestCase):
         self.dir.cleanup()
 
     def kf_agent(self, *argv, job=('--job', 'build'), **more):
-        env = dict(os.environ, HOME=self.home, HERDR_ENV='1', PATH=f'{self.bin}:{os.environ["PATH"]}',
-                   FAKE_HERDR_LOG=os.path.join(self.home, 'herdr.log'), **more)
+        env = {**os.environ, 'HOME': self.home, 'HERDR_ENV': '1', 'PATH': f'{self.bin}:{os.environ["PATH"]}',
+               'XDG_RUNTIME_DIR': self.home, 'FAKE_HERDR_LOG': os.path.join(self.home, 'herdr.log'), **more}
         return subprocess.run([os.path.join(HERE, 'kf-agent'), argv[0], *job, *argv[1:]], env=env, capture_output=True, text=True,
                               timeout=60)
 
@@ -151,6 +155,16 @@ class KfAgentRecord(unittest.TestCase):
         for made in space, tab:
             self.assertIn('--no-focus', made)  # the owner stays where they are
         self.assertFalse([c for c in self.herdr_calls() if c[:2] == ['pane', 'split']])
+
+    def test_without_its_lock_an_agent_still_starts(self):
+        # the lock only spares a second agents space; it may never stop a helper (review of PR #694)
+        done = self.kf_agent('build-1', '--cwd', self.wt, 'Look.', XDG_RUNTIME_DIR=os.path.join(self.home, 'nowhere'))
+        self.assertEqual(done.returncode, 0, done.stderr)
+
+    def test_an_agents_space_that_closes_meanwhile_is_made_again(self):
+        done = self.kf_agent('build-1', '--cwd', self.wt, 'Look.', FAKE_HERDR_SPACE_GOES='1')
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual([c[0] for c in self.herdr_calls() if c[1] == 'create'], ['tab', 'workspace'])
 
     def test_two_started_at_once_make_one_agents_space(self):
         with concurrent.futures.ThreadPoolExecutor() as pool:

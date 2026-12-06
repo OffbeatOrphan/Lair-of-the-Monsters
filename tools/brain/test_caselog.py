@@ -1117,6 +1117,16 @@ class LauncherTest(unittest.TestCase):
         self.assertEqual(space[space.index('--env') + 1], 'KF_AGENT=diag-1124')
         self.assertEqual(herdr.calls[2], ['herdr', 'tab', 'rename', 'w5:t12', 'diag-1124'])
 
+    def test_a_tab_that_keeps_its_old_name_does_not_stop_the_agent(self):
+        herdr = FakeHerdr(spaces=SPACES.replace('"agents"', '"other"'))
+
+        def run(cmd, **kw):
+            if cmd[1:3] == ['tab', 'rename']:
+                return mock.Mock(returncode=1, stdout='', stderr='no such tab')
+            return herdr(cmd, **kw)
+        said = caselog.start_agent('/n/cases', ['x'], '/n/runs/check', run=run, env={'HERDR_ENV': '1'}, name='diag-1124')
+        self.assertEqual(said, 'herdr agent diag-1124 in pane w5:p12')
+
     def test_outside_herdr_it_runs_claude_detached_with_its_output_beside_the_case_logs(self):
         cases = tempdir(self)
         started = []

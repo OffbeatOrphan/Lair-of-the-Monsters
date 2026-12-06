@@ -50,16 +50,18 @@ if grep -qs '"name": "kaijuflow"' "$cwd/package.json" && [ -f "$cwd/ui/package-l
 fi
 py() { python3 -I -c "import json,sys; d=json.load(sys.stdin); $1"; }
 
-exec 9>"${XDG_RUNTIME_DIR:-/tmp}/kf-agent-space.lock" && flock -w 30 9 || die "another kf-agent holds the lock on making a workspace"  # two at once make one
-ws=$(herdr workspace list | py "print(next((w['workspace_id'] for w in d['result']['workspaces'] if w['label']=='$workspace'), ''))" 2>/dev/null) \
-  || die "herdr workspace list failed"
+# two started at once make one workspace; without the lock they go on, at worst with a spare one
+{ exec 9>"${XDG_RUNTIME_DIR:-/tmp}/kf-agent-space.lock" && flock -w 10 9; } 2>/dev/null
 new=(--cwd "$cwd" --env "KF_AGENT=$name" --no-focus)
-if [ -n "$ws" ]; then
-  made=$(herdr tab create --workspace "$ws" --label "$name" "${new[@]}") || die "herdr tab create failed"
-else
-  made=$(herdr workspace create --label "$workspace" "${new[@]}") || die "herdr workspace create failed"
-fi
-exec 9>&-
+for _ in 1 2; do  # looked at again once: a workspace goes away with its last pane
+  ws=$(herdr workspace list | py "print(next((w['workspace_id'] for w in d['result']['workspaces'] if w['label']=='$workspace'), ''))" 2>/dev/null) \
+    || die "herdr workspace list failed"
+  if [ -n "$ws" ]; then made=$(herdr tab create --workspace "$ws" --label "$name" "${new[@]}") && break
+  else made=$(herdr workspace create --label "$workspace" "${new[@]}") && break; fi
+  made=""
+done
+{ exec 9>&-; } 2>/dev/null
+[ -n "$made" ] || die "herdr made no tab in workspace $workspace"
 read -r pane tab_id < <(echo "$made" | py "print(d['result']['root_pane']['pane_id'], d['result']['tab']['tab_id'])") || die "herdr named no new pane"
 [ -n "$ws" ] || herdr tab rename "$tab_id" "$name" >/dev/null 2>&1  # a new workspace's first tab is called 1
 fail() { herdr pane close "$pane" >/dev/null 2>&1; die "$*"; }

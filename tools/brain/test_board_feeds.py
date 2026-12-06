@@ -172,7 +172,7 @@ class Keeping(unittest.TestCase):
 
     def test_a_starter_that_fails_is_recorded_and_not_retried_that_day(self):
         def broken(problem):
-            raise OSError('kf-agent: not inside herdr (HERDR_ENV unset)')
+            raise OSError('kf-agent: herdr workspace list failed')
         keep = bf.Keeper(clock=lambda: self.now[0], state=self.state, start_agent=broken)
         src = Fake()
         src.fail = KeyError('nodes')
@@ -183,7 +183,7 @@ class Keeping(unittest.TestCase):
                 pass
             self.now[0] += 300
         got = keep.fact()['the PRs']['agent']
-        self.assertEqual((got['said'], got['started']), ('OSError: kf-agent: not inside herdr (HERDR_ENV unset)', False))
+        self.assertEqual((got['said'], got['started']), ('OSError: kf-agent: herdr workspace list failed', False))
         with open(self.state) as f:
             self.assertEqual(len(json.load(f)), 1)
 
@@ -219,7 +219,7 @@ class FromTheService(unittest.TestCase):
         self.notes = os.path.join(self.home, 'kaijuflow-notes')
         self.log = os.path.join(self.home, 'herdr.log')
         self.env = {k: v for k, v in os.environ.items() if not k.startswith('HERDR_')}
-        self.env.update(HOME=self.home, PATH=f'{bin_}:{os.environ["PATH"]}', FAKE_HERDR_LOG=self.log)
+        self.env.update(HOME=self.home, XDG_RUNTIME_DIR=self.home, PATH=f'{bin_}:{os.environ["PATH"]}', FAKE_HERDR_LOG=self.log)
 
     def tearDown(self):
         self.dir.cleanup()

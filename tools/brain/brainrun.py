@@ -479,7 +479,7 @@ class RealIO:
         return nntp.Usenet(login=nntp.provider(test_dir=self.cfg['test_dir']))
 
     def start_diagnosing_agent(self, cases, ids, run_dir):
-        """The diagnosing agent on the check's open Case logs (#287): a herdr agent in the agents tab, else claude -p."""
+        """The diagnosing agent on the check's open Case logs (#287): a herdr agent in the agents workspace, else claude -p."""
         return caselog.start_agent(cases, ids, run_dir)
 
     def tracker(self):
