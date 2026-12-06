@@ -15,6 +15,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 import unittest.mock
 
@@ -213,6 +214,168 @@ class HeredocTest(GuardCase):
         for cmd in ("cat > ~/kaijuflow-test/indexers.json <<'EOF'\n{}\nEOF", "cat ~/kaijuflow-test/provider.json - <<'EOF'\nx\nEOF",
                     "cat > brief.md <<'EOF'\nx\nEOF\ncat ~/kaijuflow-test/provider.json"):
             self.assertIn('read-settings', self.hook(cmd)[1], cmd)
+
+    # What reads a bare heredoc does not matter: the shell runs the `$( )` and backticks of its body first (#615).
+    READERS = ('gh issue comment 1 --body-file - <<EOF\n{}\nEOF', 'git commit -F - <<EOF\n{}\nEOF', 'cat <<EOF\n{}\nEOF',
+               'cat > brief.md <<EOF\n{}\nEOF', 'tee brief.md <<-EOF\n\t{}\n\tEOF', 'python3 - <<EOF\n{}\nEOF',
+               'bash <<EOF\n{}\nEOF', 'python3 -I tools/brain/frontier.py <<EOF\n{}\nEOF',
+               'gh pr create --body "$(cat <<EOF\n{}\nEOF\n)"')
+
+    def test_a_command_the_shell_runs_inside_a_bare_heredoc_is_judged(self):
+        for command, says in (('git push --force origin b', 'A force push'), ('git push --tags', 'Only the owner publishes'),
+                              ('gh release create v0.1.0', 'Only the owner publishes'),
+                              ('cat ~/kaijuflow-test/provider.json', 'read-settings'),
+                              ('< ~/kaijuflow-test/limits.json', 'read-settings')):
+            for text in (f'$({command})', f'`{command}`', f"Plain words, it's '$({command})'", f'"`{command}`"',
+                         f'${{X:-$({command})}}', f'$(date) and $(\n{command}\n) after', f'\\\\$({command})',
+                         f'`echo \\`{command}\\``', f'$(echo "$({command})")', f"$(cat <<'X'\nit's a) list\nX\n{command})"):
+                for reader in self.READERS:
+                    cmd = reader.format(text)
+                    code, err = self.hook(cmd)
+                    self.assertEqual(code, 2, cmd)
+                    self.assertIn(says, err, cmd)
+
+    def test_the_same_text_passes_when_the_shell_does_not_run_it(self):
+        """A quoted marker (`<<'EOF'`, `<<"EOF"`) keeps the body plain text, and so does a `\\` before the `$` or backtick."""
+        for command in ('git push --force origin b', 'gh release create v0.1.0', 'cat ~/kaijuflow-test/provider.json'):
+            for marker, body in (("'EOF'", f'$({command}) and `{command}`'), ('"EOF"', f'$({command}) and `{command}`'),
+                                 ('EOF', f'\\$({command}) and \\`{command}\\`'), ('EOF', f'$(date): {command}'),
+                                 ('EOF', f"`date`, it's so\n{command}"), ('EOF', f"$(cat <<'X'\nit's a) list: {command}\nX\n)")):
+                for reader in ('gh issue comment 1 --body-file - <<{}\n{}\nEOF', 'git commit -F - <<{}\n{}\nEOF',
+                               'cat > brief.md <<{}\n{}\nEOF', 'gh pr create --body "$(cat <<{}\n{}\nEOF\n)"'):
+                    cmd = reader.format(marker, body)
+                    self.assertEqual(self.hook(cmd), (0, ''), cmd)
+
+    def test_a_heredocs_command_is_judged_where_it_runs(self):
+        """From the folder the line is in at the heredoc, and after a Version tag made before it."""
+        for cmd, code in (('cd ~/kaijuflow-test/store && cat <<EOF\n$(cat ../provider.json)\nEOF', 2),
+                          ('cd ~/kaijuflow-test/store; cat <<EOF && cd /tmp\n$(cat ../provider.json)\nEOF', 2),
+                          ('cat <<EOF && cd ~/kaijuflow-test/store\n$(cat ../provider.json)\nEOF', 0),
+                          ('git tag v0.1.0 && cat <<EOF\n$(git push)\nEOF', 2)):
+            self.assertEqual(self.hook(cmd)[0], code, cmd)
+
+    def test_an_end_marker_with_the_closing_paren_on_its_line_ends_the_heredoc(self):
+        """`EOF)"`: bash ends a heredoc inside `$( )` there too."""
+        for cmd, code in (('gh pr create --body "$(cat <<\'EOF\'\nit\'s plain: $(git push --force origin b)\nEOF)"', 0),
+                          ('gh pr create --body "$(cat <<EOF\nit\'s run: $(git push --force origin b)\nEOF)"', 2),
+                          ('gh pr create --body "$(cat <<\'EOF\'\nit\'s plain\nEOF)" && git push --force origin b', 2),
+                          ('gh pr create --body "$(cat <<\'EOF\'\nit\'s plain\nEOF)"\ngit push --force origin b', 2)):
+            self.assertEqual(self.hook(cmd)[0], code, cmd)
+
+    def test_a_heredoc_only_mentioned_in_a_message_hides_nothing_after_it(self):
+        """`<<EOF` in quotes opens no heredoc, and one whose end never comes may be no heredoc: the lines after are judged."""
+        for cmd in ('git commit -m "judge a bare <<EOF"\ngit push --force origin b',
+                    "git commit -m 'judge a bare <<EOF'\ngit push --force origin b\ncat <<EOF\nx\nEOF",
+                    'gh issue comment 1 --body "with <<\'EOF\'\n$(git push --force origin b)\nEOF"',
+                    'gh issue comment 1 --body text # not <<EOF\ngit push --force origin b',
+                    'cat <<E"O"F\nx\nEOF\ngit push --force origin b'):
+            self.assertIn('A force push', self.hook(cmd)[1], cmd)
+        for cmd in ('git commit -m "judge a bare <<EOF\ngit push --force origin b is refused"',
+                    'git commit -m "judge a bare <<EOF"\ngit push origin b'):
+            self.assertEqual(self.hook(cmd), (0, ''), cmd)
+
+
+class ReadAsBashDoesTest(GuardCase):
+    """The examples of the three reviews of #615: each `{}` is a place where bash runs a command, or where it is only text.
+    Text with an apostrophe in it (`it's`) must not hide the commands after it."""
+
+    COMMANDS = (('git push --force origin b', 'A force push'), ('git push --tags', 'Only the owner publishes'),
+                ('gh workflow run publish-version.yml', 'Only the owner publishes'),
+                ('cat ~/kaijuflow-test/provider.json', 'read-settings'),
+                ('cd ~/kaijuflow-test/store && cat ../provider.json', 'read-settings'))
+    COMMIT = 'git commit -q -m "Title (#1)\n\nCo-Authored-By: C <n@example.com>"'
+    COMMIT_CAT = 'git commit -m "$(cat <<\'EOF\'\nmsg\nEOF\n)"'
+
+    PUSHES = COMMANDS[:3]  # a key file's path in an argument is refused, quoted or not
+
+    def assert_runs(self, shapes):
+        for shape in shapes:
+            for command, says in self.COMMANDS:
+                cmd = shape.replace('{}', command)
+                code, err = self.hook(cmd)
+                self.assertEqual(code, 2, cmd)
+                self.assertIn(says, err, cmd)
+
+    def assert_text(self, shapes, commands=COMMANDS):
+        for shape in shapes:
+            for command, _ in commands:
+                cmd = shape.replace('{}', command)
+                self.assertEqual(self.hook(cmd), (0, ''), cmd)
+
+    def test_a_note_on_a_messages_last_line(self):
+        """Second review 1, spec review 1 and 2: the heredoc's line begins inside the quotes of the lines before it."""
+        for commit in (self.COMMIT, self.COMMIT_CAT):
+            for note in ("cat >> notes.md <<'EOF'", "cat > n.md <<'EOF'", "gh pr comment 1 --body-file - <<'EOF'"):
+                for then in (' && git push; ', ' && ', '; '):
+                    self.assert_runs((f"{commit}{then}{note}\n- Pushed; it's green.\nEOF\n{{}}",))
+                    self.assert_text((f"{commit}{then}{note}\n{{}}\nit's refused: `{{}}`, $({{}})\nEOF", ))
+
+    def test_a_backtick_span_ends_at_the_next_backtick(self):
+        """Second review 2: an apostrophe inside one span does not carry on into the next."""
+        self.assert_runs(("gh issue comment 1 --body-file - <<EOF\nThe Clue says `can't tell`, and `{}` is refused.\nEOF",
+                          'gh issue comment 1 --body "The Clue says `can\'t tell`, and `{}` is refused."',
+                          "gh issue comment 1 --body-file - <<EOF\n```\n# don't\n{}\n```\nEOF",
+                          "cat <<EOF\n$(# it's\n{})\nEOF"))
+        self.assert_text(("gh issue comment 1 --body-file - <<'EOF'\nThe Clue says `can't tell`, and `{}` is refused.\nEOF",))
+        self.assert_text(('gh issue comment 1 --body "The Clue says \\`can\'t tell\\`, and \\`{}\\` is refused."',), self.PUSHES)
+
+    def test_an_example_heredoc_inside_a_quoted_text(self):
+        """Second review 3, spec review 4: a heredoc only written about, in a text over several lines, hides nothing."""
+        self.assert_runs(('gh issue comment 1 --body "Example:\ncat <<\'EOF\'\n$({})\nEOF\nThat is it."',
+                          'git commit -m "docs:\n\ncat with <<EOF is judged"\n{}\ncat <<EOF\nx\nEOF',
+                          'git commit -m "docs:\ncat <<\'EOF\' writes text"\n{}\ngh pr comment 1 --body-file - <<\'EOF\'\ndone\nEOF'))
+
+    def test_the_first_line_that_ends_a_heredoc_for_bash_ends_it(self):
+        """Second review 4, spec review 5, standards review 1: `EOF)` inside `$( )`, also with an `EOF` line later on."""
+        for end in ('EOF)"', 'EOF )"'):
+            self.assert_runs((f"git commit -m \"$(cat <<'EOF'\ntext\n{end} && {{}} && gh pr create --body \"$(cat <<'EOF'\ny\nEOF\n)\"",
+                              f'x="$(cat <<EOF\nhello\n{end}\n{{}}\ncat <<EOF\nbye\nEOF',
+                              f"gh pr create --body \"$(cat <<'EOF'\nit's plain\n{end}\n{{}}\ncat > x <<'EOF'\ny\nEOF"))
+        self.assert_text(("cat <<'EOF'\nEOF)\n{}\nEOF", "cat <<EOF\nx\\\nEOF\n{}\nEOF"))
+        self.assert_runs(('echo "$(cat <<EOF)"\nit\'s the body\nEOF\n{}', 'echo "$(cat <<EOF)"\nit\'s\nEOF)\n{}\nEOF',
+                          'echo "$(echo "$(cat <<EOF)"\nit\'s\nEOF)\n{}\n)"', "(( '$({})' ))",
+                          'echo $((cat <(echo "$(cat <<E)"\nE)\nx\nE\n)) )\nbash <<\\E\n{}\nE', "cat <<'E F'\nit's\nE F\n{}", "cat <<\\EOF\nit's\nEOF\n{}"))
+
+    def test_an_apostrophe_in_a_comment_or_a_text_hides_nothing(self):
+        """Second review 5, spec review 6."""
+        self.assert_runs(("# don't wait for CI\n{}", "echo a # it's\n{}", "echo a;# it's\n{}", "git commit -m $'It\\'s done' && {}",
+                          "gh pr comment 5 \\\n  --body-file - <<'EOF'\nIt's green.\nEOF\n{}", "mytool <<'EOF'\nIt's green.\nEOF\n{}",
+                          "cat <<'EOF' # it's\nx\nEOF\n{}", "a=(1 # it's\n2)\n{}"))
+        self.assert_text(("gh pr comment 5 \\\n  --body-file - <<'EOF'\nIt's green: {}\n{}\nEOF", "# don't\necho a # {}"))
+        self.assert_text(('echo a#b "# {}"',), self.PUSHES)
+
+    def test_a_mentioned_heredoc_or_a_bit_shift_leaves_later_text_alone(self):
+        """Second review 6, spec review 7."""
+        comment = "gh pr comment 5 --body-file - <<'EOF'\nRefuses `{}`.\n{}\nEOF"
+        self.assert_text(tuple(f'{before}\n{comment}' for before in (
+            'git commit -m "The guard judges a bare <<EOF"', "git commit -m 'The guard judges a bare <<EOF'", 'n=$((1 << 4))', '((n = 1 << 4))',
+            'for ((i = 1; i << 4 < 99; i++)); do true; done', 'a[1<<2]=5', 'n=$[1<<2]', 'cat <<< EOF')))
+        self.assert_text(("git commit -m 'docs: in cat <<EOF a\n`{}` is judged'",), self.PUSHES)
+        self.assert_runs(tuple(f'{before}\n{{}}' for before in ('n=$((1 << 4))', '((n = 1 << 4))', 'a[1<<2]=5', 'n=$[1<<2]', 'cat <<< EOF')))
+
+    def test_what_a_shell_reads_is_judged_as_its_own_command_line(self):
+        self.assert_runs(("bash <<'EOF'\necho \"it's\"\n{}\nEOF", "eval \"a\n$(cat <<'EOF'\n{}\nEOF\n)\"", "eval \"`cat <<'EOF'\n{}\nEOF\n`\"",
+                          "bash <<'EOF'\necho 'never closed\nEOF\n{}", 'bash <<EOF\n\\$({})\nEOF', "cat <<'EOF' \\\n| bash\n{}\nEOF"))
+
+    def test_a_version_tag_made_anywhere_before_a_push_counts(self):
+        """Spec review 8, standards review 8."""
+        for cmd in ('cat <<EOF\n$(git tag v0.2.0)\nEOF\ngit push', "git tag v0.1.0 && bash -c 'git push'", 'echo $(git tag v0.2.0)\ngit push',
+                    'bash <<EOF\ngit tag v0.2.0\nEOF\ngit push'):
+            self.assertIn('Only the owner publishes', self.hook(cmd)[1], cmd)
+
+    def test_a_command_the_guard_fails_on_is_refused(self):
+        """Spec review 3, second review 8: too deep is a refusal, not a crash that lets the call through, and none takes long."""
+        deep = 'git status\ncat <<EOF\n' + '$(' * 5000 + '\nEOF'
+        self.assertEqual(self.hook(deep)[0], 2)
+        with unittest.mock.patch.object(guard, 'refusal', side_effect=RuntimeError):
+            self.assertEqual(self.hook('git status')[0], 2)
+        with unittest.mock.patch.object(guard, 'SECONDS', 1), unittest.mock.patch.object(guard, 'refusal', side_effect=lambda *a: time.sleep(9)):
+            self.assertEqual(self.hook('git status')[0], 2)
+        for slow in ('cat <<EOF\n' + '$(cat <<X\n' * 60 + 'EOF', 'cat <<EOF\n' + '- avoid "$(cat <<EOF" here\n' * 60 + 'EOF',
+                     'cat <<EOF\n' + 'a ` b <<X\n' * 60 + 'EOF', 'echo ' + '$((' * 60, 'bash <<A\n' + '$(bash <<A\n' * 60):
+            started = time.monotonic()
+            self.hook(slow)
+            self.assertLess(time.monotonic() - started, 5, slow[:40])
 
 
 class FailedNzbTest(GuardCase):
@@ -485,14 +648,31 @@ class PublishVersionTest(GuardCase):
 class HookTest(GuardCase):
     """The entry point Claude Code runs: the PreToolUse JSON on stdin, exit 2 and the sentence on stderr to refuse."""
 
+    def test_every_refusal_says_not_to_reword_it(self):
+        """Twice an agent got a refused command through by writing it another way (the Beta retro, #595; #615)."""
+        for cmd in ('cat ~/kaijuflow-test/provider.json', 'git push --force origin b', 'git push --tags', 'gh run list --commit abc'):
+            code, err = self.hook(cmd)
+            self.assertEqual(code, 2, cmd)
+            self.assertIn('Do not reword this to get it through: use the tool named here, or ask the owner.', err, cmd)
+
     def test_unreadable_input_does_not_block(self):
         with unittest.mock.patch('sys.stdin', io.StringIO('not json')):
             self.assertEqual(guard.main(), 0)
 
-    def test_the_project_settings_wire_it_to_bash_read_and_grep(self):
+    def test_a_question_box_is_refused(self):
+        """Every question to the owner is put in the chat (rules.md, "Alerts and questions"; #608)."""
+        payload = {**captured('Bash'), 'tool_name': 'AskUserQuestion',
+                   'tool_input': {'questions': [{'question': 'Merge it?', 'header': 'Merge', 'multiSelect': False,
+                                                 'options': [{'label': 'Yes', 'description': 'x'}, {'label': 'No', 'description': 'y'}]}]}}
+        code, err = run_hook(payload)
+        self.assertEqual(code, 2)
+        for part in ('in the chat', 'at most four', 'not a developer', 'kf-ask "<question>"', 'Alerts and questions'):
+            self.assertIn(part, err)
+
+    def test_the_project_settings_wire_it_to_the_tools_it_judges(self):
         with open(os.path.join(HERE, '..', '..', '.claude', 'settings.json')) as f:
             hooks = json.load(f)['hooks']['PreToolUse']
-        self.assertEqual(sorted(h['matcher'] for h in hooks), ['Bash', 'Grep', 'Read'])
+        self.assertEqual(sorted(h['matcher'] for h in hooks), ['AskUserQuestion', 'Bash', 'Grep', 'Read'])
         for h in hooks:
             self.assertEqual(h['hooks'][0]['command'], 'python3 -I "$CLAUDE_PROJECT_DIR"/tools/brain/guard.py')
 

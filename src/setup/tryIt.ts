@@ -113,7 +113,11 @@ async function showing(): Promise<TryResult> {
   const hunt = getSessionHunt(play.sessionKey);
   const source = hunt?.source ?? list.find(c => c.title === video.sourceTitle) ?? { title: video.sourceTitle ?? '', indexerName: undefined };
   const recorded = showingPlayed(source, video.videoPath, press, play);
-  const at = list.findIndex(c => c.title === source.title);
+  // Its place by its link, not its name: two uploads of one release name are two Sources (#617). A Release's Source can
+  // be another indexer's copy (#300). A hunt that did not say its Source is found by name.
+  const at = hunt
+    ? list.findIndex(c => c.nzbUrl === hunt.source.nzbUrl || c.sources?.some(s => s.nzbUrl === hunt.source.nzbUrl))
+    : list.findIndex(c => c.title === source.title);
   const place = at >= 0 ? at + 1 : undefined;
   const skipped = hunt?.skipped ?? 0;
   const seconds = recorded?.seconds ?? Math.round((Date.now() - startedAt) / 100) / 10;

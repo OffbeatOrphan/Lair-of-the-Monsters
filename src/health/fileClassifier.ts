@@ -26,6 +26,12 @@ export function extractFilename(subject: string): string {
   if (bracketMatch) {
     return bracketMatch[1];
   }
+  // A RAR set's part past .r99 (.s00, .s01 ...), only where nothing else names the file, [name.s00]-[6/13] - "" (#617):
+  // a bracket can also hold the release's season ([Show.S01]).
+  const sNN = subject.match(/\[([^\]]+\.s\d{2})\]\s*-\s*\[\d+\/\d+\]\s*-\s*""/i);
+  if (sNN) {
+    return sNN[1];
+  }
 
   // No quotes or brackets - clean up the subject line
   // Remove leading brackets like [01/47] and trailing segment info like (1/96)
@@ -85,6 +91,10 @@ export function getContainerFromArchiveFiles(files: { name: string }[]): string 
   return undefined;
 }
 
+/** A random (lower-cased) file name's stem, hex or alphanumeric. */
+export const RANDOM_STEM = '[a-z0-9]{16,}';
+const RANDOM_ARCHIVE = new RegExp(`^${RANDOM_STEM}(?:\\.\\d+)?$`);
+
 /**
  * Check if a file is a compressed archive
  * Excludes .par2 parity files, .nfo info files, and .sfv checksum files
@@ -131,13 +141,8 @@ export function isCompressedArchive(subject: string): boolean {
     return true;
   }
 
-  // Obfuscated hash filenames with numeric extensions (hex or alphanumeric)
-  if (/^[a-z0-9]{16,}\.\d+$/.test(filename)) {
-    return true;
-  }
-
-  // Fully obfuscated hash filenames with no extension (hex or alphanumeric)
-  if (/^[a-z0-9]{16,}$/.test(filename)) {
+  // Obfuscated hash filenames with a numeric extension or none
+  if (RANDOM_ARCHIVE.test(filename)) {
     return true;
   }
 

@@ -176,8 +176,8 @@ function isExtra(path: string): boolean {
 export type LackedBy = 'pack-of-other-episodes' | 'file-of-other-episodes' | 'extras';
 
 /**
- * Why the asked episode is not in this release (`names`: its video files, loose in the NZB or inside its one archive
- * set), and which rule says so, or null: AltMount would import it and its matcher find no file for the episode.
+ * Why the asked episode is not in this release (`names`: its video files, loose in the NZB or inside its
+ * archive when the list read is the whole release's, `listsWholeRelease`), and which rule says so, or null: AltMount would import it and its matcher find no file for the episode.
  * Refused only on clear evidence (#346, owner's decision of 2026-11-30; tightened by #461, "Tighten both", 2026-12-02):
  * - its files, even a single one, name episodes of the asked season in a form AltMount reads (SxxEyy, NxNN) and none
  *   is the asked one: the 2026 Soul Mate's BLOOM pack, S01E01 to S01E08, for the 2005 telenovela's S01E71; iVy's
@@ -203,7 +203,12 @@ export function whyReleaseLacksEpisode(names: string[], season: number, episode:
     : { reason: `${lacks}: its files name ${span}`, by: 'pack-of-other-episodes' };
 }
 
-/** The video files inside an archive (paths as the archive lists them), for `whyReleaseLacksEpisode`. */
+/** The video files inside an archive, as its header lists them. */
+export function archiveVideos(info: ArchiveInfo | null): ArchiveInfo['files'] {
+  return (info?.files ?? []).filter(f => VIDEO_EXTENSIONS.some(ext => f.name.toLowerCase().endsWith(ext)));
+}
+
+/** Their paths, for `whyReleaseLacksEpisode`. */
 export function archiveVideoNames(info: ArchiveInfo | null): string[] {
-  return (info?.files ?? []).map(f => f.name).filter(n => VIDEO_EXTENSIONS.some(ext => n.toLowerCase().endsWith(ext)));
+  return archiveVideos(info).map(f => f.name);
 }

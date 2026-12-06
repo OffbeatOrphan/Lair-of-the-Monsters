@@ -37,7 +37,7 @@ Read every shot against each line; write what fails in the ticket's report.
 
 | Item | Pass when |
 |---|---|
-| Colour | Only role tokens (`ui/src/app/tokens.css`); the build's colour check passes. One accent (orange); every state also said in words, never by colour alone. |
+| Colour | Only role tokens (`ui/src/app/tokens.css`); the build's colour check passes. One accent (cyan); every state also said in words, never by colour alone. |
 | Contrast | Text 4.5:1, large text and control borders 3:1, in light and dark (axe in the shots' summary is clean). |
 | Focus | A 2px ring, at least 3:1, on every control the keyboard reaches; Escape closes what's open and focus goes back to what opened it. |
 | Targets | Buttons 32px tall, rows at least 40px, text links 24px. |
