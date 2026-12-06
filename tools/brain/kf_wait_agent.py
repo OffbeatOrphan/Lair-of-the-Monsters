@@ -7,7 +7,8 @@
 
 The first line is what a lead may tell the owner. The report's path, summary and last line follow (#668): a report opens
 with a summary of at most SUMMARY_LINES lines, above its first "##" heading or under "## Summary". One without it is cut,
-and said to be. The report defaults to the agent's kf-agent record.
+and said to be. What it has for the owner (for_owner) is printed whole, never cut: the lead tells them, and kf-close-panes
+(#674) sees in the lead's transcript that it was given. The report defaults to the agent's kf-agent record.
 
     exit 0  FINISHED AND CHECKED                      and what there was nothing to check
     exit 3  SAYS FINISHED, BUT SOMETHING IS MISSING   and what; a report left without its DONE line too
@@ -318,6 +319,26 @@ def in_short(text):
     return cut(body), last, True
 
 
+def for_owner(text):
+    """What a report has for the owner: each part under a heading that says "for the owner" and each paragraph that starts
+    with a bold one; '' when there is none, or it says "nothing"."""
+    says = kf_agent_record.says(text)
+    rows = (text[:text.rfind(says[1] if says[0] == 'BLOCKED' else 'DONE')] if says else text).splitlines()
+    parts, level, fence = [], None, False
+    for row in rows:
+        fence ^= row.lstrip().startswith('```')
+        head = None if fence else re.match(r'(#+) +(.*)', row)
+        if head and (not level or len(head[1]) <= level):
+            level = len(head[1]) if re.search(r'\bfor the owner\b', head[2], re.I) else None
+            parts += [[]] if level else []
+        elif level:
+            parts[-1].append(row)
+    bold = re.findall(r'^[-* ]*\*\*For the owner\b.*(?:\n(?!\s*$|#).+)*', re.sub(r'^```.*?^```', '', '\n'.join(rows), flags=re.M | re.S), re.M | re.I)
+    parts = ['\n'.join(p).strip() for p in parts]
+    parts += [b for b in bold if not any(b in p for p in parts)]
+    return '\n\n'.join(p for p in parts if not re.fullmatch(r'(\W*\**for the owner\W*)?\W*((nothing|none|n/a)\b[^.,;:?!\n]{0,40})?\W*', p, re.I))
+
+
 # --- the answer
 
 def look(name, report, parts, review, since, known):
@@ -390,7 +411,9 @@ def show(name, answer, reasons, report=None, full=False):
         summary, last, is_cut = in_short(text)
         print(f'\n--- {report} ({len(text.splitlines())} lines; '
               + ('NO SHORT SUMMARY at its top, so it is cut here)' if is_cut else 'its summary and last line)'))
-        print('\n\n'.join(filter(None, [summary, '[cut]' if is_cut else '', last])))
+        owner = for_owner(text)
+        print('\n\n'.join(filter(None, [summary, '[cut]' if is_cut else '', owner and owner not in summary and
+                                        f'FOR THE OWNER, tell them:\n{owner}', last])))
     return answer
 
 

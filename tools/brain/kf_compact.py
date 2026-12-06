@@ -200,13 +200,13 @@ def take_out(s, text):
 # --- what it refuses for
 
 def messages(path):
-    """[(time, text)] of what was typed to the session, kf-compact's own messages left out."""
+    """[(time, text)] of what was typed to the session, kf-compact's and kf-close-panes' own messages left out."""
     found = []
     for line in kf_wait_agent.read(path).split('\n'):
         try:
             entry = json.loads(line)
             text = kf_wait_agent.typed(entry)
-            if text and not text.startswith(OURS):
+            if text and not text.startswith((OURS, 'kf-close-panes: ')):
                 found.append((datetime.datetime.fromisoformat(entry['timestamp'].replace('Z', '+00:00')).timestamp(), text))
         except (ValueError, KeyError, AttributeError):
             continue

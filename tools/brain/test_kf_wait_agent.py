@@ -707,5 +707,32 @@ class Quiet(Case):
         self.assertIn('STILL WORKING', self.out)
 
 
+class ForTheOwner(Case):
+    """What a report has for the owner reaches its lead whole, however short the rest is cut (#674)."""
+
+    def shown(self, report):
+        self.talk((60, 'claude', 'Done.'), prompt='Review it. End with `DONE review-spec`.')
+        self.say(report + '\n\nDONE review-spec\n')
+        self.assertEqual(self.wait('fix-812', self.report, '--now'), FINISHED, self.out)
+        return self.out
+
+    def test_its_part_is_printed_whole(self):
+        part = '\n'.join(f'- Question {i}: teal or blue?' for i in range(40))
+        out = self.shown(f'All good.\n\n## Findings\nlong story\n\n## For the owner\nTwo kinds.\n\n### Lamps\n{part}\n```\n# a comment\n```\nend of it\n\n## Log\nmore')
+        self.assertIn(f'Two kinds.\n\n### Lamps\n{part}\n```\n# a comment\n```\nend of it', out)
+        self.assertNotIn('long story', out)
+        self.assertNotIn('more', out.split('end of it')[1])
+        self.assertEqual(out.count('DONE review-spec'), 1)
+
+    def test_printed_once_when_the_summary_has_it(self):
+        self.assertEqual(self.shown('All good.\n\n**For the owner:** the lamp is teal now.').count('the lamp is teal now'), 1)
+
+    def test_nothing_for_the_owner(self):
+        for words in ('Nothing.', '- None', 'Nothing to choose.', '(nothing)', ''):
+            with self.subTest(words):
+                self.assertNotIn('FOR THE OWNER', self.shown(f'All good.\n\n## Log\n{"x " * 2000}\n\n## For the owner\n{words}'))
+        self.assertIn('FOR THE OWNER', self.shown(f'All good.\n\n## Log\n{"x " * 2000}\n\n## For the owner\nNothing to choose, but your sign-in ends Tuesday.'))
+
+
 if __name__ == '__main__':
     unittest.main()
