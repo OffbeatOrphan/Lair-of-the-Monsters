@@ -607,7 +607,7 @@ class FullCheckRunTest(unittest.TestCase):
         self.assertIn('### Check miss: Film.1.2020.1080p.WEB', report)
         self.assertIn('and its video then froze 60 s into the watch: no bytes in 10 s', report)
         fail_ticket = report[report.index(f'### Full check fail: {frozen[2]}'):].split('\n### ')[0]
-        self.assertIn('A fail is no video, the wrong title or episode, or video that froze while watched', fail_ticket)
+        self.assertIn('A fail is no video, the wrong title or episode, a video too short to be the title, or video that froze while watched', fail_ticket)
         self.assertIn(f'`python3 -I tools/brain/brainrun.py drill --title {frozen[1]} --full`', fail_ticket)
         miss_ticket = report[report.index('### Check miss: Film.1.2020.1080p.WEB'):].split('\n### ')[0]
         self.assertIn(f'`python3 -I tools/brain/brainrun.py drill --title {frozen[1]} --full`', miss_ticket)

@@ -82,11 +82,14 @@ def _reason(ev, release, step):
     return best[1] if best else ''
 
 
+TOO_SHORT = 'too short for the title'  # how the why of a play whose video cannot be the title starts (quickcheck.too_short)
+
+
 def failures(ev):
     """The failures of one play: one per Source that failed for it (AltMount refused it, or it failed after its check),
     in the order they failed, and one for the play itself when no Source failed (nothing to play, a fail before any
-    Source, a slow play) or when the wrong title played (story 71: its refused Sources are their own failures, check
-    misses or Regenerations, as video came). Each: release, kind, step (the failing step line or None), where, reason."""
+    Source, a slow play) or when the wrong title played, or a video too short to be the title (#611; story 71: its
+    refused Sources are their own failures, check misses or Regenerations, as video came). Each: release, kind, step (the failing step line or None), where, reason."""
     o = ev.meta.get('outcome') or {}
     if not ev.meta.get('kept_because'):
         return []  # a play that went fine (a Drill-down keeps its folder too, #272) has no failure
@@ -96,17 +99,18 @@ def failures(ev):
         play_kind = 'nothing to play'
     else:
         play_kind = None
+    wrong_video = play_kind == 'wrong title' or (play_kind == 'fail' and (o.get('why') or '').startswith(TOO_SHORT))
     out = []
     for f in ev.meta.get('failed_sources') or []:
         if f.get('failed') not in ('play', 'import'):
             continue  # a Source its Play-time check stopped is the check working, not a failure
         release = f['release']
         step = _failing_step(ev, release)
-        kind = play_kind if play_kind in ('fail', 'nothing to play') else \
+        kind = play_kind if play_kind in ('fail', 'nothing to play') and not wrong_video else \
             ('check miss' if _checked(ev, release) else 'regeneration')
         out.append({'release': release, 'kind': kind, 'step': step, 'where': _line(step) if step else 'none',
                     'reason': _reason(ev, release, step)})
-    if out and play_kind != 'wrong title':
+    if out and not wrong_video:
         return out
     steps = [s for s in ev.steps if br.step_name(s) not in LIST_OWN + EVENTS + SEARCH_LINES]  # the last step line
     step = steps[-1] if steps else None

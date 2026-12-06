@@ -1170,6 +1170,9 @@ class CheckWorld:
     def title_facts(self, title):  # TMDB's facts of a title, its soup's (#426): none in this world
         return None
 
+    def title_runtime(self, title):  # TMDB's length of a title (#611): not known in this world
+        return None
+
     def search_flow_version(self, commit):
         return None
 
@@ -1283,6 +1286,95 @@ class SearchedNamesTest(unittest.TestCase):
     def test_a_name_kept_for_proof_only_was_not_searched_by(self):
         o = self.judged(lambda text: text.replace('"ask": "short"', '"ask": "proof"').replace('"ask":"short"', '"ask":"proof"'))
         self.assertEqual(o['outcome'], 'fail')
+
+
+class VideoWorld(CheckWorld):
+    """A check whose presses bring a black 190 s film, read as RealIO reads a press; `runtimes` {title id: TMDB's
+    minutes, or the error it raises}."""
+
+    def __init__(self, runtimes=None, **kw):
+        super().__init__(**kw)
+        self.runtimes = runtimes or {}
+
+    def check_visit(self, kind, vid, pause_s, step=None):
+        got = super().check_visit(kind, vid, pause_s, step)
+        with open(os.path.join(HERE, 'fixtures', '2026-12-06-video-lengths', 'film.mkv'), 'rb') as f:
+            data = f.read()
+
+        def get(url, rng=None, timeout=330, limit=70000):
+            if url.endswith('.json'):
+                return 200, {}, json.dumps({'streams': [BEST]}).encode(), {'ready': 2.0, 'total': 2.0}
+            return 206, {'Content-Range': f'bytes {rng}/{len(data)}'}, data, {'ready': 3.0, 'first_byte': 3.0}
+        with mock.patch.object(common, 'get', get), mock.patch.object(brainrun, 'list_base', lambda cfg: 'http://kf'):
+            got['play'] = brainrun.RealIO({}).check_visit(kind, vid, 0)['play']
+        return got
+
+    def title_runtime(self, title):
+        got = self.runtimes.get(title[1])
+        if isinstance(got, Exception):
+            raise got
+        return got
+
+
+class WrongLengthTest(unittest.TestCase):
+    """#611: a video far too short to be the title is a fail, and a right video never is."""
+
+    def outcomes(self, world):
+        cfg = check_cfg(self)
+        code, out = run_check(cfg, world)
+        folder = os.path.join(cfg['runs_root'], '2026-11-25T100000Z-quick-check')
+        return code, json.loads(read(folder, 'raw.json'))['outcomes'], read(folder, 'report.md')
+
+    def test_a_film_played_as_its_three_minute_sample_fails_the_check_in_plain_words(self):
+        code, got, report = self.outcomes(VideoWorld(runtimes={'tt0000001': 109}))
+        self.assertEqual(code, brainrun.EXIT_FAILS)
+        self.assertEqual([o['outcome'] for o in got], ['fail'] + ['played'] * 4)
+        self.assertIn('- First Film: too short for the title: the video played runs 3.2 min, the title 109 min (', report)
+
+    def test_a_title_tmdb_gives_no_length_for_is_not_failed_for_it(self):
+        code, got, _ = self.outcomes(VideoWorld(runtimes={'tt0000001': None, 'tt0000002': 0,
+                                                          'tt0000003': pool.TmdbError('TMDB did not answer')}))
+        self.assertEqual((code, [o['outcome'] for o in got]), (0, ['played'] * 5))
+
+    def test_a_video_a_tenth_as_long_as_the_title_is_not_failed(self):
+        # one 3-minute cartoon of a half-hour episode TMDB counts as one
+        code, got, _ = self.outcomes(VideoWorld(runtimes={'tt0000004:1:2': 30, 'tt0000001': 31}))
+        self.assertEqual((code, [o['outcome'] for o in got]), (0, ['played'] * 5))
+
+    def sample(self, **change):
+        return {**json.loads(read(HERE, 'fixtures', '2026-12-02-unabomber-sample', 'visit.json')), **change}
+
+    def test_with_no_length_read_a_video_far_smaller_than_its_source_fails(self):
+        o = qc.judge(self.sample())
+        self.assertEqual((o['outcome'], o['why']), (
+            'fail', "too short for the title: the video played is 0.32 GB of its Source's 25.66 GB, about 1.2 min of the "
+                    "title's 101 min (Unabomber.2026.2160p.MULTI.WEB-DL.SDR.H265-AOC)"))
+        self.assertEqual(qc.judge(self.sample(runtime_min=None))['outcome'], 'played')
+        self.assertEqual(qc.judge(self.sample(found={}))['outcome'], 'played')  # the Source's size not known
+
+    def test_an_episode_out_of_a_pack_is_not_judged_by_the_packs_size(self):
+        # Beauty and the Beast S01E02 (2026-12-03T061151Z-full-check): 0.75 GB of a pack of four seasons
+        title = ['series', 'tt0092319:1:2', 'Beauty and the Beast S01E02', 'remake', '1987-10-02']
+
+        def play(release):
+            return qc.judge(self.sample(title=title, runtime_min=47, found={'NinjaCentral': [[release, 50_000_000_000]]},
+                                        play={'plays': True, 'first_byte_s': 1.0, 'size': 750_000_000},
+                                        steps=[{'step': 'played', 'source': 'NinjaCentral', 'title': release}]))['outcome']
+        self.assertEqual(play('Beauty.and.the.Beast.S01-S04.German.AC3D.DL.1080p.WebHD.x265-'), 'played')
+        self.assertEqual(play('Beauty.and.the.Beast.S01E01-E22.1080p.WEB'), 'played')
+        self.assertEqual(play('Beauty.and.the.Beast.S01E02.1080p.WEB'), 'fail')  # one episode's own release
+
+    def test_the_titles_length_is_tmdbs_for_the_film_or_the_episode_itself(self):
+        answers = {'/find/tt1?external_source=imdb_id': (200, {'movie_results': [{'id': 7}], 'tv_results': []}),
+                   '/movie/7': (200, {'runtime': 109}),
+                   '/find/tt2?external_source=imdb_id': (200, {'movie_results': [], 'tv_results': [{'id': 8}]}),
+                   '/tv/8/season/3/episode/4': (200, {'runtime': 22})}
+
+        def get(path):
+            return answers.get(path, (404, None))
+        self.assertEqual(qc.tmdb_runtime(get, ['movie', 'tt1', 'A', 'popular-film', '2026-01-01']), 109)
+        self.assertEqual(qc.tmdb_runtime(get, ['series', 'tt2:3:4', 'B S03E04', 'popular-episode', '2026-01-01']), 22)
+        self.assertIsNone(qc.tmdb_runtime(get, ['series', 'tt2:3:5', 'B S03E05', 'popular-episode', '2026-01-01']))
 
 
 class QuickCheckRunTest(unittest.TestCase):

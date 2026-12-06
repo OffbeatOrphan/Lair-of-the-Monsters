@@ -346,6 +346,56 @@ def tmdb_names(get, title):
     return out
 
 
+# --------------------------------------------------------------------------- the title's length (#611)
+
+# A video that runs under this part of the title's length cannot be the title (a sample, a trailer): the owner's number.
+# Careful on purpose: TMDB can count a half hour of three cartoons as one episode, posted one cartoon to a file.
+TOO_SHORT_PART = 10
+
+
+def tmdb_runtime(get, title):
+    """The minutes TMDB gives a film, or the episode itself (a show's usual length says nothing of one episode); None
+    when it gives none. `get(path)` -> (status, JSON), as pool.tmdb_getter gives it."""
+    imdb, *episode = title[1].split(':')
+    what = 'movie' if title[0] == 'movie' else 'tv'
+    _, found = get(f'/find/{imdb}?external_source=imdb_id')
+    hits = (found or {}).get(f'{what}_results') or []
+    if not hits:
+        return None
+    status, data = get(f"/{what}/{hits[0]['id']}" + (f'/season/{episode[0]}/episode/{episode[1]}' if episode else ''))
+    return (data or {}).get('runtime') or None if status == 200 else None
+
+
+def _source_size(visit, played):
+    """The size of the Source played, as the indexer it played from lists it (the visit's `found`; the smallest when it
+    lists several of the name); None when not known, or when the release may hold more than the title: an episode's that
+    does not name one episode alone (a pack, whose size says nothing of one file)."""
+    if visit['title'][0] != 'movie' and len(_markers(words(played['title']))[0]) != 1:
+        return None
+    return min((r[1] for i, found in (visit.get('found') or {}).items() if played.get('source') in (None, i)
+                for r in found if isinstance(r, list) and r[1] and release_key(r[0]) == release_key(played['title'])), default=None)
+
+
+def too_short(visit, played):
+    """Why the video played cannot be the title, in plain words, or None: it runs under a TOO_SHORT_PART of the title's
+    length (the visit's `runtime_min`, TMDB's). Its length is what its first bytes say (the press's `length_s`), else
+    about the part its size is of its Source's. None when the title's length, or the video's, is not known."""
+    minutes, play = visit.get('runtime_min'), visit.get('play') or {}
+    if not minutes:
+        return None
+    if play.get('length_s'):
+        runs = play['length_s'] / 60
+        text = f'runs {runs:.1f} min, the title {minutes} min'
+    else:
+        size, source = play.get('size'), _source_size(visit, played)
+        if not size or not source:
+            return None
+        runs = minutes * size / source
+        text = (f"is {size / 1e9:.2f} GB of its Source's {source / 1e9:.2f} GB, about {runs:.1f} min of the title's "
+                f'{minutes} min')
+    return f"{diagnosis.TOO_SHORT}: the video played {text} ({played['title']})" if runs * TOO_SHORT_PART < minutes else None
+
+
 # --------------------------------------------------------------------------- one visit
 
 def visit_steps(steps, vid, since):
@@ -426,7 +476,8 @@ def judge(visit, names=lambda: (), indexers=()):
 
     `visit` is what the check saw: 'title' (the draw's five fields), 'list_status', 'list_s', 'sources' (Sources in the
     list, the Best entry left out), 'best' (whether the list had the Best entry), 'play' (common.play_stream's result for
-    the press of Best, or None), 'steps' (visit_steps), 'asked_names' (the other names KaijuFlow searched it by, #611).
+    the press of Best, or None), 'steps' (visit_steps), 'asked_names' (the other names KaijuFlow searched it by, #611),
+    'runtime_min' (the title's length, TMDB's, #611: too_short).
     `names()` gives TMDB's other names of the title, asked for only when the release played carries neither the label's
     name nor one KaijuFlow searched by; None when TMDB could not be read (the fail then says so).
     `indexers` are the check's switched-on indexers (slugs): a list is judged on what it held when one of them was down
@@ -494,6 +545,9 @@ def judge(visit, names=lambda: (), indexers=()):
             ok = True
         if not ok:
             return end(FAIL, f"the wrong title played: {played['title']} ({why})")
+        short = too_short(visit, played)
+        if short:
+            return end(FAIL, short)
         out['slow'] = play['first_byte_s'] > SLOW_PLAY_S  # a slow play is the right video, late
         watched = play.get('watch')  # a full check's watch (fullcheck.watch): video that froze is a fail
         if watched:
@@ -853,7 +907,7 @@ def ticket_texts(check, outcomes):
                         f"{where}: pressing Best on **{o['label']}** (`{tid}`, {kind}) failed: {o['why']}.\n\n"
                         f"Release played: {o['release'] or 'none'}. Sources in the list: {o['sources']}; checked: "
                         f"{checked_text(o)}.\n\n"
-                        'A fail is no video, the wrong title or episode, or video that froze while watched '
+                        'A fail is no video, the wrong title or episode, a video too short to be the title, or video that froze while watched '
                         '(tools/brain/docs/rules.md, "What is a fail"). ' + proven))
         for m in o['check_misses']:
             if m.get('froze'):  # a full check's watch: the Source played, then froze

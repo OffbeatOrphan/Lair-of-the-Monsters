@@ -78,6 +78,7 @@ import searches  # noqa: E402
 import searchrecord  # noqa: E402
 import testbed  # noqa: E402
 import versionfile  # noqa: E402
+import videolength  # noqa: E402
 from common import DEFAULT_TEST_DIR  # noqa: E402
 
 DEFAULT_RUNS_ROOT = os.path.expanduser('~/kaijuflow-notes/brain-runs')
@@ -372,7 +373,7 @@ class RealIO:
         fullcheck.watched_press). `step(name)` is told the Browse pause, the press and the watch as each starts (#496)."""
         got = common.get(f'{list_base(self.cfg)}/stream/{kind}/{vid}.json', timeout=180, limit=0)
         return check_visit_answer(got, lambda s: fullcheck.watched_press(
-            common.play_stream(s, timeout=quickcheck.PLAY_TIMEOUT_S), s, kind, watch,
+            common.play_stream(s, timeout=quickcheck.PLAY_TIMEOUT_S, measure=videolength.seconds), s, kind, watch,
             started=lambda: step(VISIT_STEPS['watch'])), browse_pause_s, self.sleep, step)
 
     def browse(self, kind, vid):
@@ -409,6 +410,9 @@ class RealIO:
 
     def title_names(self, title):
         return quickcheck.tmdb_names(pool.tmdb_getter(self.cfg['test_dir']), title)
+
+    def title_runtime(self, title):
+        return quickcheck.tmdb_runtime(pool.tmdb_getter(self.cfg['test_dir']), title)
 
     def title_facts(self, title):
         """What TMDB says of a title that its soup is read from (searchrecord.tmdb_facts, #426)."""
@@ -1998,6 +2002,11 @@ def play_check(cfg, io, kind, steps):
                     v = collect_check_visit(cfg, io, title, logbuf, check['plays'], secrets,
                                             after=check['visits'][-1]['t_end'] if check['visits'] else None, watch=watch,
                                             pool=altmount, step=step)
+                    if (v['play'] or {}).get('plays'):  # the title's length, to tell a sample from it (quickcheck.too_short)
+                        try:
+                            v['runtime_min'] = io.title_runtime(title)
+                        except Exception:  # noqa: BLE001  (TMDB down: the length is not known, the check goes on)
+                            v['runtime_min'] = None
                     if role:
                         v['role'] = role
                     check['visits'].append(v)

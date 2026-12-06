@@ -183,6 +183,17 @@ class RegenerationTest(unittest.TestCase):
                 self.assertTrue(f['fingerprint'].startswith('regeneration | '), f['fingerprint'])
 
 
+class TooShortTest(unittest.TestCase):
+    def test_a_video_too_short_to_be_the_title_is_a_failure_of_its_own_beside_its_refused_sources(self):
+        def fingerprints(video, title):
+            folder = variant(self, TWO_REFUSALS, {'outcome': 'fail', 'why': f'too short for the title: the video played runs '
+                                                  f'{video} min, the title {title} min'}, failed_sources=True)
+            return [(f['release'], f['kind'], f['fingerprint']) for f in diagnosis.diagnose(folder)['failures']]
+        fs = fingerprints('3.2', 109)  # #611
+        self.assertEqual([f[:2] for f in fs], [(HHWEB, 'check miss'), (SIC, 'check miss'), (None, 'fail')])
+        self.assertEqual(fs[-1], fingerprints('0.5', 45)[-1])  # one cause, one fingerprint, whatever the lengths
+
+
 class WrongTitleTest(unittest.TestCase):
     def test_a_wrong_title_play_with_refused_sources_is_a_failure_of_its_own_beside_theirs(self):
         why = 'the wrong title played: The Witcher S01E02 instead of S01E01'
