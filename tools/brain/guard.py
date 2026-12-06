@@ -37,7 +37,8 @@ another program's own working folder (`git -C`, `docker exec -w /config`), a com
 with `bash` after the text, `done | bash`, a file written and then run).
 Also refused: a force push (`git push --force`, `-f`, `--force-with-lease`, a `+branch` refspec; retro of #323), and CI read by
 commit (`gh api .../actions/runs?head_sha=...`, `gh run list --commit`) with `prwatch.py` named, which reads the PR's
-check runs (retro of #394); `gh run view <id> --log` and a plain `gh run list` stay allowed. The `gh` calls it refused
+check runs (retro of #394), and `gh pr checks`, which ends in an error while a check runs (#683);
+`gh run view <id> --log` and a plain `gh run list` stay allowed. The `gh` calls it refused
 on gh 2.46 all work on gh 2.106.0 (2026-12-02, retro of #394), so it no longer refuses them.
 Also refused, naming the rule "Only the owner publishes a Version" (ADR 0018, #525; agents push with the owner's GitHub
 account, so GitHub does not stop them): a push of a Version tag (`v0.1.0`, `refs/tags/v*`, `tag v*`, deleting one too) or
@@ -224,6 +225,26 @@ def _ci_by_commit(words):
         return any(w in ('--commit', '-c') or w.startswith(('--commit=', '-c=')) for w in words[3:])
     return (words[1:2] == ['api'] and any(re.search(r'/actions/runs/?(?:\?|$)', w) for w in words[2:])
             and any(re.search(r'(?:^|[?&])head_sha=', w) for w in words[2:]))
+
+
+REFUSE_PR_CHECKS = ('`gh pr checks` ends in an error (exit 8) while a check still runs, which reads as a failure (owner, 2026-12-06, '
+                    '#683). One look at a PR\'s tests: `python3 -I tools/brain/prwatch.py <n> --now [--sha <commit>]`; to wait for them, the same '
+                    'without `--now`, in the background.')
+
+
+def _pr_checks(words):
+    """`gh pr checks`, with `-R o/r` or `--repo o/r` anywhere before `checks`; its help page is allowed."""
+    if words[:1] != ['gh'] or {'--help', '-h'} & set(words):
+        return False
+    rest, command = words[1:], []
+    while rest and len(command) < 2:
+        if rest[0] in ('-R', '--repo'):
+            rest = rest[2:]
+            continue
+        if not rest[0].startswith('-'):
+            command.append(rest[0])
+        rest = rest[1:]
+    return command == ['pr', 'checks']
 
 
 REFUSE_FORCE_PUSH = ('A force push rewrites a branch the lead may already have fetched (retro of #323); bring the branch up to date '
@@ -480,6 +501,8 @@ class _Judge:
         self.tagged = self.tagged or _makes_version_tag(words)
         if _ci_by_commit(words):
             return REFUSE_CI_BY_COMMIT
+        if _pr_checks(words):
+            return REFUSE_PR_CHECKS
         if BRAIN_TOOL.match(segment):
             return None
         if (_names_test_folder(segment, words[0] if words else '') or _reaches_test_folder(words, cwd)
