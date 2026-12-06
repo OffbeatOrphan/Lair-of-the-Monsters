@@ -5,8 +5,10 @@ the server. Each part has its own tests (test_board_*.py).
     python3 -I -m unittest discover -s tools/brain -p 'test_statusboard.py'
 """
 import colorsys
+import contextlib
 import copy
 import html
+import io
 import json
 import os
 import re
@@ -25,6 +27,8 @@ import board_samples as s
 import board_snapshot as bs
 import board_feeds
 import kf_agent_record
+import kf_state
+import milestone
 import statusboard as sb
 
 
@@ -279,6 +283,26 @@ class GatherTheWholeBoard(unittest.TestCase):
         self.assertIn(said, text_of(section(page, 'quest')))
         self.assertIn(said, text_of(section(page, 'side')))
         self.assertEqual(self.started, [])  # GitHub's own trouble: waited out, no agent
+
+    def test_a_milestone_command_makes_the_board_read_github_again_at_once(self):
+        # #656 (the owner: "there is no path"): milestone.py itself run, then the board's next reads, 10 s apart
+        def asked(after):
+            self.clock[0] += after
+            before = len(self.gh.queries)
+            self.gather()
+            return len(self.gh.queries) > before
+
+        def no_maps(args):
+            return json.dumps({'data': {'repository': {'l0': None, 'l1': None, 'l2': None, 'issues': {'nodes': []}}}})
+        self.gather()
+        self.assertFalse(asked(10))
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(milestone.main(['list'], run_gh=no_maps, notes=self.gather.notes), 0)
+        wrote = self.clock[0] + 5
+        os.utime(kf_state.path_of(os.path.join(self.gather.notes, 'board'), 'read-again'), (wrote, wrote))
+        # read at once, and again until a read began 20 s after it: GitHub's answer can lag behind a write
+        self.assertEqual([asked(10) for _ in range(5)], [True, True, True, False, False])
+        self.assertTrue(asked(sb.TRACKER_EVERY))
 
     def test_a_pr_whose_conflicts_github_does_not_know_yet_keeps_what_the_board_last_knew(self):
         # #653 (the audit's PR #586 came and went): after a merge to main GitHub says UNKNOWN until it has worked it out
