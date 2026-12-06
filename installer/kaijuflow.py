@@ -36,6 +36,7 @@ RELEASES = f'{PAGES}/download'
 # The Version's compose file: its name on the Release (made by the publishing script, #559) and in the folder.
 COMPOSE_FILE = 'docker-compose.yml'
 FOLDER = 'kaijuflow'  # in the home folder of the user behind sudo (ADR 0016)
+SETTINGS = ('config', 'altmount')  # its settings folders: KaijuFlow's and AltMount's
 
 
 class Owner(typing.NamedTuple):
@@ -198,19 +199,20 @@ def install(laptop, tag):
     not_running_already(laptop, folder)
     compose = download_compose(laptop, tag)
     kept = way_back = None
-    if any(os.path.isdir(os.path.join(folder, d)) for d in ('config', 'altmount')):  # a put-back (#570)
+    if any(os.path.isdir(os.path.join(folder, d)) for d in SETTINGS):  # a put-back (#570)
         print(f'Putting KaijuFlow back with the settings kept in {folder}')
         kept = kept_port(folder)
-        way_back = copy_settings(laptop, owner)
+        way_back = copy_settings(laptop, owner, tag)
     port = pick_port(laptop, kept)
     try:
         make_folder(laptop, owner, compose, port)
         sleep_note = desktop_sleep(laptop, owner)  # written before the helper starts writing the same file
         set_up_helper(laptop, folder, port)
         start(laptop, folder, port)
-    except Stop as stop:
-        raise Stop(f'{stop}\n\n{way_back}' if way_back else str(stop)) from stop
-    add_icon(laptop, owner, port)
+        add_icon(laptop, owner, port)
+    except (Stop, OSError) as e:  # an OSError: a full disk, a file that cannot be changed
+        why = str(e) if isinstance(e, Stop) else f'The install could not go on:\n  {e}'
+        raise Stop(f'{why}\n\n{way_back}' if way_back else why) from e
     tv_note = None if kept in (None, port) else (
         "The TV's link to KaijuFlow changed with the port: add KaijuFlow on the TV again, with the link KaijuFlow's\n"
         'Install page shows.')
@@ -261,8 +263,8 @@ def not_running_already(laptop, folder):
     if running:
         where = next((c[2] for c in running if c[2]), folder)
         raise Stop(f'KaijuFlow is already installed and running, in {where}. Nothing was changed.\n'
-                   'To install it again, first remove it with the second line on its Release page, which keeps your\n'
-                   'settings, then copy this line again.')
+                   'To install it again, first remove it with the second line on the Release page you copied this one from,\n'
+                   'which keeps your settings, then copy this line again.')
 
 
 # --- 2. The Version's compose file, from the Version's own Release (the tag is in the line).
@@ -282,7 +284,7 @@ def download_compose(laptop, tag):
 # left its files root's (#593).
 def make_folder(laptop, owner, compose, port):
     print(f'Making {owner.folder}')
-    for settings in ('config', 'altmount'):
+    for settings in SETTINGS:
         with users_folder(laptop, owner, FOLDER, settings) as folder:
             hand_over(laptop, owner, folder)
     write(laptop, owner, (FOLDER, COMPOSE_FILE), compose)
@@ -292,7 +294,7 @@ def make_folder(laptop, owner, compose, port):
 
 
 # Everything the program changes in the user's home folder, it changes as root in folders the user, and KaijuFlow's and
-# AltMount's containers (config/, altmount/; KaijuFlow's as root), can write. So it opens each folder down from the home
+# AltMount's containers (config/, altmount/; 0.1.0's KaijuFlow as root), can write. So it opens each folder down from the home
 # folder without following a link, and swaps each file in whole: a link planted there is replaced, never written through.
 class folder_fd:
     """An open descriptor of <top>/<names...>, opened without following a link at any of the names. With `make`
@@ -361,41 +363,66 @@ def write(laptop, owner, names, data):
 # --- The settings copied first (#616), when the install goes over a kept folder: AltMount's database only moves forward,
 # so a newer Version's AltMount leaves one the old AltMount cannot use (ADR 0017). A copy is a dated folder in
 # ~/kaijuflow/copies named with the Version it holds, the user's and readable by the user only: config, altmount, the
-# compose file, the folder's own values and the way back in plain words. The install removes no copy.
+# compose file, the folder's own values and the way back in plain words. The install removes no whole copy.
 COPIES = 'copies'
 WAY_BACK_FILE = 'HOW-TO-GO-BACK.txt'
+COPY_NAME = re.compile(r'(\d{4}-\d\d-\d\d)-\d{6}-(unknown|\d+\.\d+\.\d+(?:-test\.\d+)?)')
 
 
-def copy_settings(laptop, owner):
-    """Copies the kept folder's settings and returns the way back; a copy that cannot be made whole stops the install."""
-    for settings in ('config', 'altmount'):
-        with users_folder(laptop, owner, FOLDER, settings):
-            pass
+def copy_settings(laptop, owner, tag):
+    """Copies the kept folder's settings before Version `tag` goes over them, and returns the way back to show; a copy
+    that cannot be made whole stops the install."""
     print('Copying your settings first')
-    with users_folder(laptop, owner, FOLDER) as folder, users_folder(laptop, owner, FOLDER, COPIES) as copies:
-        os.fchmod(copies, 0o700)
-        version = kept_version(folder)
-        name = time.strftime('%Y-%m-%d-%H%M%S', time.gmtime(laptop.wall_clock())) + f"-{version or 'unknown'}"
-        place = os.path.join(owner.folder, COPIES, name)
-        way_back = way_back_words(owner.folder, name, version)
-        part = f'.{name}.part'  # root's alone until it is whole
-        try:
-            os.mkdir(part, 0o700, dir_fd=copies)
-            with folder_fd(f'/proc/self/fd/{copies}', (part,)) as copy:
-                for settings in ('config', 'altmount'):
-                    copy_entry(laptop, owner, folder, copy, settings)
-                for file in (COMPOSE_FILE, '.env'):
-                    if os.access(file, os.F_OK, dir_fd=folder, follow_symlinks=False):
-                        copy_entry(laptop, owner, folder, copy, file)
-                swap_in(laptop, copy, WAY_BACK_FILE, (way_back + '\n').encode(), owner.uid, owner.gid, 0o600)
-                laptop.chown(copy, owner.uid, owner.gid)
-            os.rename(part, name, src_dir_fd=copies, dst_dir_fd=copies)
-        except (OSError, Stop) as e:
-            shutil.rmtree(f'/proc/self/fd/{copies}/{part}', ignore_errors=True)
-            raise Stop(f'Could not copy your settings to {place}:\n  {e}\n'
-                       'Nothing was changed: KaijuFlow is not installed over settings it could not copy.') from e
-    print(f'Copied your settings to {place}')
-    return way_back
+    place = os.path.join(owner.folder, COPIES)
+    try:
+        for settings in SETTINGS:
+            with users_folder(laptop, owner, FOLDER, settings):
+                pass
+        with users_folder(laptop, owner, FOLDER) as folder, users_folder(laptop, owner, FOLDER, COPIES) as copies:
+            os.fchmod(copies, 0o700)
+            for left in os.listdir(copies):  # half a copy, left by a power cut
+                if left.startswith('.') and left.endswith('.part') and COPY_NAME.fullmatch(left[1:-len('.part')]):
+                    shutil.rmtree(f'/proc/self/fd/{copies}/{left}', ignore_errors=True)
+            version = kept_version(folder)
+            name = time.strftime('%Y-%m-%d-%H%M%S', time.gmtime(laptop.wall_clock())) + f"-{version or 'unknown'}"
+            part = f'.{name}.part'  # root's alone until it is whole
+            try:
+                os.mkdir(part, 0o700, dir_fd=copies)
+                with folder_fd(f'/proc/self/fd/{copies}', (part,)) as copy:
+                    for settings in SETTINGS:
+                        copy_entry(laptop, owner, folder, copy, settings)
+                    for file in (COMPOSE_FILE, '.env'):
+                        if os.access(file, os.F_OK, dir_fd=folder, follow_symlinks=False):
+                            copy_entry(laptop, owner, folder, copy, file)
+                    way_back = (way_back_words(owner.folder, name) + '\n').encode()
+                    swap_in(laptop, copy, WAY_BACK_FILE, way_back, owner.uid, owner.gid, 0o600)
+                    laptop.chown(copy, owner.uid, owner.gid)
+                os.rename(part, name, src_dir_fd=copies, dst_dir_fd=copies)
+            except BaseException:  # Ctrl-C too
+                shutil.rmtree(f'/proc/self/fd/{copies}/{part}', ignore_errors=True)
+                raise
+            names = sorted(n for n in os.listdir(copies) if COPY_NAME.fullmatch(n))
+    except (OSError, Stop) as e:
+        raise Stop(f'Could not copy your settings to {place}:\n  {e}\n'
+                   'Nothing was changed: KaijuFlow is not installed over settings it could not copy.') from e
+    print(f'Copied your settings to {os.path.join(place, name)}')
+    words = way_back_words(owner.folder, copy_to_go_back_to(names, name, tag[1:]))
+    return words if len(names) == 1 else f'{words}\nOther copies, each with its own {WAY_BACK_FILE}, are in {place}'
+
+
+def copy_to_go_back_to(names, new, installing):
+    """The copy the way back leads to: the new one; but when the Version being installed was already in the folder (its
+    install tried again, or removed and put back), the last copy of an older Version, if there is one."""
+    def version(name):
+        return COPY_NAME.fullmatch(name).group(2)
+
+    def number(version):
+        base, _, test = version.partition('-test.')
+        return [int(n) for n in base.split('.')], int(test) if test else float('inf')  # a Test Version comes before it
+    if version(new) != installing:
+        return new
+    older = [n for n in names if version(n) != 'unknown' and number(version(n)) < number(installing)]
+    return older[-1] if older else new
 
 
 def copy_entry(laptop, owner, source, copy, name):
@@ -473,16 +500,19 @@ def kept_version(folder):
     return found and found.group(1).decode()
 
 
-def way_back_words(folder, name, version):
-    """The way back to the copy `name`, also in INSTALLATION.md; test_install.py does its steps as written."""
-    copy = shlex.quote(f'{COPIES}/{name}')
-    old = f'KaijuFlow {version}' if version else 'the KaijuFlow you had'
-    page = f'{PAGES}/tag/v{version}' if version else PAGES
-    return (f'To go back to {old}, with the settings copied before this install:\n'
+def way_back_words(folder, name):
+    """The way back to the copy `name`, also in INSTALLATION.md; test_install.py does its steps as written. Its line puts
+    the old compose file back too, so the folder says the Version its settings are of."""
+    day, version = COPY_NAME.fullmatch(name).groups()
+    known = version != 'unknown'
+    old = f'KaijuFlow {version}' if known else 'the KaijuFlow you had'
+    page = f'{PAGES}/tag/v{version}' if known else PAGES
+    copy = f'{COPIES}/{name}'
+    back = ' '.join(f'{copy}/{n}' for n in (*SETTINGS, *([COMPOSE_FILE] if known else [])))
+    return (f'To go back to {old}, with the settings copied on {day}:\n'
             '  1. Copy the removal line on the Release page of the KaijuFlow you have now.\n'
             '  2. Copy this line. It sets the newer settings aside, in a folder named left-..., and puts the copy back:\n'
-            f'       cd {shlex.quote(folder)} && mv config altmount "$(mktemp -d left-XXXXXX)" && '
-            f'cp -a {copy}/config {copy}/altmount .\n'
+            f'       cd {shlex.quote(folder)} && mv {" ".join(SETTINGS)} "$(mktemp -d left-XXXXXX)" && cp -a {back} .\n'
             f'  3. Copy the install line on the Release page of {old}:\n       {page}')
 
 

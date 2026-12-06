@@ -18,6 +18,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 import kaijuflow
 
@@ -874,6 +875,7 @@ class SecondInstall(DockerWorld):
         code, out = self.install()
         self.assertEqual(code, 1)
         self.assertIn(f'KaijuFlow is already installed and running, in {self.folder}', out)
+        self.assertIn('the second line on the Release page you copied this one from', out)  # 0.1.0's own lacks #594's fix
         self.assertEqual((tree(self.home), tree(self.laptop.root), self.laptop.containers, self.laptop.networks,
                           self.laptop.images), before)
         self.assertEqual(self.laptop.asked, [])  # not even the Release asked
@@ -1023,6 +1025,80 @@ class SettingsCopiedFirst(DockerWorld):
         with open(os.path.join(self.copy(), 'HOW-TO-GO-BACK.txt')) as f:
             self.assertIn(f.read().strip(), out[out.index('KaijuFlow did not start'):])
 
+    def way_back(self, out):
+        """The way back the install shows: (the Version it names, its line, its Release page)."""
+        self.assertEqual(out.count('To go back to KaijuFlow '), 1, out)
+        way = out[out.index('To go back to KaijuFlow '):]
+        return (re.match(r'To go back to KaijuFlow (\S+),', way).group(1), re.search(r'^ +(cd .+)$', way, re.M).group(1),
+                re.search(r'releases/tag/(\S+)', way).group(1))
+
+    def test_the_same_version_tried_again_still_shows_the_way_back_to_the_older_version(self):
+        """The folder's compose file is the newer Version's by then, and so is the second copy."""
+        self.used_and_removed()
+        self.laptop.up_fails = 'toomanyrequests: the image could not be downloaded'
+        code, out = self.install_tag(self.NEXT)
+        self.assertEqual(code, 1, out)
+        first, = os.listdir(self.copies)
+        self.assertEqual(self.remove()[0], 0)
+        self.laptop.up_fails = None
+        for _ in range(2):  # tried again; then removed and installed again
+            self.laptop.clock += 60
+            code, out = self.install_tag(self.NEXT)
+            self.assertEqual(code, 0, out)
+            version, line, page = self.way_back(out)
+            self.assertEqual((version, page), ('0.1.0', 'v0.1.0'))
+            self.assertIn(f'copies/{first}/altmount', line)
+            self.assertIn(f'Other copies, each with its own HOW-TO-GO-BACK.txt, are in {self.copies}', out)
+            self.assertEqual(self.remove()[0], 0)
+
+    def test_after_going_back_the_next_copy_is_named_with_the_old_version_and_never_leads_to_the_newer_one(self):
+        self.used_and_removed()
+        for _ in range(2):  # the second try leaves a copy of the newer Version too
+            code, out = self.install_tag(self.NEXT)
+            self.assertEqual(code, 0, out)
+            self.assertEqual(self.remove()[0], 0)
+            self.laptop.clock += 60
+        subprocess.run(['sh', '-c', self.way_back(out)[1]], check=True, cwd='/', capture_output=True)
+        code, out = self.install_tag(TAG)
+        self.assertEqual(code, 0, out)
+        self.assertEqual([c.rsplit('-', 1)[1] for c in sorted(os.listdir(self.copies))], ['0.1.0', '0.1.1', '0.1.0'])
+        self.assertEqual(self.way_back(out)[0], '0.1.0')
+
+    def test_an_error_after_the_copy_is_said_in_plain_words_with_the_way_back(self):
+        """The copy filled the disk, so the compose file cannot be written."""
+        self.used_and_removed()
+        with mock.patch.object(kaijuflow, 'write', side_effect=OSError(28, 'No space left on device')):
+            code, out = self.install_tag(self.NEXT)
+        self.assertEqual(code, 1, out)
+        self.assertIn('No space left on device', out)
+        self.assertEqual(self.way_back(out)[0], '0.1.0')
+
+    def test_a_copies_folder_that_cannot_be_made_or_is_a_link_stops_the_install_with_nothing_changed(self):
+        kept = self.used_and_removed()
+        self.laptop.ran.clear()
+        with mock.patch.object(os, 'fchmod', side_effect=OSError(30, 'Read-only file system')):
+            code, out = self.install_tag(self.NEXT)
+        self.assertEqual(code, 1, out)
+        self.assertIn('Could not copy your settings', out)
+        self.assertIn('Nothing was changed', out)
+        self.assert_changed_nothing(kept)
+        os.rmdir(self.copies)
+        os.symlink(self.laptop.root, self.copies)
+        code, out = self.install_tag(self.NEXT)
+        self.assertEqual(code, 1, out)
+        self.assertIn(f'{self.copies} is a link', out)
+        self.assertIn('Nothing was changed', out)
+
+    def test_a_copy_cut_off_leaves_nothing_and_one_a_power_cut_left_goes_at_the_next_install(self):
+        self.used_and_removed()
+        with mock.patch.object(shutil, 'copyfileobj', side_effect=KeyboardInterrupt), self.assertRaises(KeyboardInterrupt):
+            self.install_tag(self.NEXT)  # Ctrl-C
+        self.assertEqual(os.listdir(self.copies), [])
+        os.makedirs(os.path.join(self.copies, '.2026-12-06-120000-0.1.0.part', 'config'))
+        os.makedirs(os.path.join(self.copies, '.mine.part'))  # not the install's
+        self.assertEqual(self.install_tag(self.NEXT)[0], 0)
+        self.assertEqual([n for n in os.listdir(self.copies) if n.startswith('.')], ['.mine.part'])
+
     def test_a_copy_that_fails_stops_the_install_with_nothing_changed_and_no_half_copy(self):
         kept = self.used_and_removed()
         self.laptop.ran.clear()
@@ -1080,8 +1156,8 @@ class SettingsCopiedFirst(DockerWorld):
 
 
 class LinksInTheFolder(DockerWorld):
-    """The program runs as root, and KaijuFlow's and AltMount's containers can write config/ and altmount/ (KaijuFlow's
-    as root): a link planted in the folder never makes the install write, or give the user, a file outside it (story 37,
+    """The program runs as root, and KaijuFlow's and AltMount's containers can write config/ and altmount/ (0.1.0's
+    KaijuFlow as root): a link planted in the folder never makes the install write, or give the user, a file outside it (story 37,
     "a flaw in KaijuFlow cannot become control of my laptop")."""
 
     def setUp(self):
@@ -1172,6 +1248,31 @@ class LinksInTheFolder(DockerWorld):
         self.assertNotIn('kaijuflow/config/stats.json', self.laptop.owners)
         self.assertEqual(os.stat(self.target).st_mode, before)
         self.assertFalse([a for a in self.laptop.ran if 'up' in a], 'compose was started')
+
+    def test_a_second_name_planted_after_the_copy_is_not_given_to_the_user_either(self):
+        self.installed()
+        self.assertEqual(self.remove()[0], 0)
+        ports = self.laptop.listening_ports
+
+        def plant():  # the port is picked between the copy and the hand-over
+            os.link(self.target, os.path.join(self.folder, 'config', 'stats.json'))
+            return ports()
+        self.laptop.listening_ports = plant
+        before = os.stat(self.target).st_mode
+        self.laptop.owners.clear()
+        code, out = self.install()
+        self.assertEqual(code, 1, out)
+        self.assertIn('stats.json is also a file somewhere else on this laptop', out)
+        self.assertNotIn('kaijuflow/config/stats.json', self.laptop.owners)
+        self.assertEqual(os.stat(self.target).st_mode, before)
+
+    def test_the_users_own_file_with_a_second_name_is_no_reason_to_stop(self):
+        self.laptop.user = lambda name: (os.getuid(), os.getgid(), self.home)  # whose files the test's really are
+        self.installed()
+        self.assertEqual(self.remove()[0], 0)
+        os.link(os.path.join(self.folder, 'config', 'settings.json'), os.path.join(self.home, 'my-settings.json'))
+        code, out = self.install()
+        self.assertEqual(code, 0, out)
 
     def test_a_link_at_the_icon_is_never_written_through(self):
         icons = os.path.join(self.home, '.local', 'share', 'icons')
