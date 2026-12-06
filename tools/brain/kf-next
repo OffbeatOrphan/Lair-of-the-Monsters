@@ -7,7 +7,8 @@
 #
 # 1. Refuses unless inside herdr, the repo has no uncommitted changes and the handoff note (the index
 #    ~/kaijuflow-notes/NEXT_SESSION.md and the lead files in ~/kaijuflow-notes/leads/, split 2026-12-03) is committed and
-#    pushed to kaijuflow-notes' origin/main.
+#    pushed to kaijuflow-notes' origin/main, the index and the task's own lead file at most 4,000 characters each
+#    (notesize.py says what to trim; #669).
 # 2. Splits a pane beside the calling one in the repo, starts `claude --dangerously-skip-permissions` there and sends
 #    `KaijuFlow task: <task>`, pointing at the handoff note; presses Enter itself if herdr says the prompt stalled; checks the new session is working.
 # 3. Prints the new pane, then closes the calling pane 20 s later (detached), so this session can say so first.
@@ -16,14 +17,17 @@
 #    (owner, 2026-11-24: "you say you cant type things for me sometimes but find a way"; "you have power to do anything you need").
 #    `--model M` / `--effort E` start the new session's claude with that model and effort. Default: Opus medium, and Opus
 #    high for a grilling, the Wayfinder, to-spec or implement, which builds in the session itself (owner, 2026-12-06: the effort audit, context-1206/effort.md).
-# On any failure the calling pane stays open, nothing is closed, and it exits non-zero with one line saying why.
+#    The new lead has no web page tools (`enableArtifact: false`, about 8k tokens; #669): a helper started with kf-agent has
+#    them and publishes for it. Only here: worktrees read the main checkout's settings.local.json, and off in any file wins.
+# On any failure the calling pane stays open, nothing is closed, and it exits non-zero saying why.
+# ~/.local/bin/kf-next is a link to this file in the main checkout (tools/brain/kf-next).
 set -uo pipefail
 REPO="$HOME/code/KaijuFlow"
 NOTES="$HOME/kaijuflow-notes"
 NOTE=NEXT_SESSION.md
 stay=0; raw=0; cargs=()
 while :; do case "${1:-}" in --stay) stay=1; shift;; --raw) raw=1; shift;; --model|--effort) [ -n "${2:-}" ] || { echo "kf-next: $1 needs a value; nothing started" >&2; exit 1; }; cargs+=("$1" "$2"); shift 2;;
-  -h|--help) sed -n '2,18p' "$0" | sed 's/^# \{0,1\}//'; exit 0;;
+  -h|--help) sed -n '2,/^set /{/^#/p}' "$0" | sed 's/^# \{0,1\}//'; exit 0;;
   -*) echo "kf-next: unknown option $1 (a task never starts with -); nothing started" >&2; exit 1;;
   *) break;; esac; done
 task="${1:-}"
@@ -42,28 +46,15 @@ git -C "$NOTES" cat-file -e "origin/main:$NOTE" 2>/dev/null && git -C "$NOTES" d
   && [ -z "$(git -C "$NOTES" ls-files --others --exclude-standard -- "$LEADS")" ] \
   && git -C "$NOTES" diff --quiet origin/main -- "$NOTE" "$LEADS" \
   || die "the handoff note ($NOTES/$NOTE and $NOTES/$LEADS/) is not committed and pushed to origin/main: push it first"
-for f in "$NOTES/$NOTE" "$NOTES/$LEADS"/*.md; do
-  [ -f "$f" ] || continue
-  lines=$(wc -l < "$f")
-  [ "$lines" -le 60 ] || echo "kf-next: warning: ${f#"$NOTES"/} is $lines lines (over 60): prune it with /kf-prune-note (going over is fine if every line is live)" >&2
-done
-# A fresh lead reads the index and its own lead file: together they aim at 8,000 characters (~2k tokens; owner's "ok",
-# 2026-12-03, context-1203/context-base-report.md Part 2). Characters, not lines: 45 lines was 5.2k tokens.
-chars() { LC_ALL=C.UTF-8 wc -m < "$1"; }
-index=$(chars "$NOTES/$NOTE"); leadfiles=0
-for f in "$NOTES/$LEADS"/*.md; do
-  [ -f "$f" ] || continue
-  leadfiles=1; both=$((index + $(chars "$f")))
-  [ "$both" -le 8000 ] || echo "kf-next: warning: $NOTE + ${f#"$NOTES"/} is $both characters (over 8,000, what a fresh lead reads): prune with /kf-prune-note" >&2
-done
-[ "$leadfiles" = 1 ] || [ "$index" -le 8000 ] || echo "kf-next: warning: $NOTE is $index characters (over 8,000): prune it with /kf-prune-note" >&2
+python3 -I "$(dirname "$(readlink -f "$0")")/notesize.py" "$task" \
+  || die "nothing started: trim the note with /kf-prune-note (finished work goes, git keeps it; a lead's state goes to its own file), push it, then run kf-next again"
 
 name="kf-$(date +%m%d-%H%M%S)"
 json() { python3 -I -c "import json,sys; d=json.load(sys.stdin); print($1)"; }
 pane=$(herdr pane split --current --direction right --cwd "$REPO" --no-focus | json "d['result']['pane']['pane_id']") \
   || die "herdr pane split failed"
 fail() { herdr pane close "$pane" >/dev/null 2>&1; die "$*"; }
-herdr agent start "$name" --kind claude --pane "$pane" -- "${cargs[@]}" --dangerously-skip-permissions >/dev/null 2>&1 \
+herdr agent start "$name" --kind claude --pane "$pane" -- "${cargs[@]}" --settings '{"enableArtifact":false}' --dangerously-skip-permissions >/dev/null 2>&1 \
   || fail "claude did not start in pane $pane"
 # herdr's answer says whether the turn started: a result (activity seen, then settled: a short task already done) or
 # "timeout" (activity seen, still working) both mean it did; "agent_prompt_stalled" means the text sits in the input box.

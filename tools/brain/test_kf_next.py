@@ -1,0 +1,144 @@
+"""Tests for `kf-next`, the handoff to a fresh session (#669): a handoff note over its limit stops it with the fix named,
+and the new lead starts without the web page tools. The real command runs against a made-up herdr and a temporary HOME
+with a real checkout and real notes, each with its own origin. No herdr, no network.
+
+    python3 -I -m unittest discover -s tools/brain -p 'test_kf_next.py'
+"""
+import json
+import os
+import shutil
+import subprocess
+import tempfile
+import unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+# Seen on the real herdr, 2026-12-06: `pane split` answers with its pane, `agent prompt --wait` with a result once the
+# turn started; what follows `--` in `agent start` reaches claude as it is (JSON too: a trial session had no page tools).
+HERDR = '''#!/usr/bin/env python3
+import json, os, sys
+with open(os.environ['HOME'] + '/herdr.log', 'a') as f:
+    f.write(json.dumps(sys.argv[1:]) + '\\n')
+print(json.dumps({'result': {'pane': {'pane_id': 'p2'}}}))
+'''
+INDEX = '''# Handoff
+
+## Goal
+The lamp works.
+
+## Next command (one line per open lead)
+- **#812, the token bucket** (after #900): `/mattpocock-skills:implement-spec #812 (resume from the handoff note)`: `leads/812.md`.
+- **#830, the owner tries the lamps**: `work on #830`: `leads/820.md`.
+
+## Done
+- nothing yet
+'''
+
+
+class KfNext(unittest.TestCase):
+    def setUp(self):
+        self.home = tempfile.mkdtemp(prefix='kf-next-home-')
+        self.addCleanup(shutil.rmtree, self.home, True)
+        self.env = dict(os.environ, HOME=self.home, PATH=f'{self.home}/bin:{os.environ["PATH"]}', HERDR_ENV='1', HERDR_PANE_ID='p1',
+                        GIT_CONFIG_GLOBAL='/dev/null', **{f'GIT_{who}_{what}': 'test@example.invalid'
+                                                          for who in ('AUTHOR', 'COMMITTER') for what in ('NAME', 'EMAIL')})
+        os.chmod(self.write('bin/herdr', HERDR), 0o755)
+        for folder in ('code/KaijuFlow', 'kaijuflow-notes'):
+            origin = f'{self.home}/origins/{folder}'
+            subprocess.run(['git', 'init', '-q', '--bare', '-b', 'main', origin], check=True)
+            subprocess.run(['git', 'clone', '-q', origin, f'{self.home}/{folder}'], check=True, capture_output=True)
+        self.note()
+
+    def write(self, rel, text):
+        path = os.path.join(self.home, rel)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, 'w', encoding='utf-8') as f:
+            f.write(text)
+        return path
+
+    def note(self, index=INDEX, **leads):
+        """The handoff note, committed and pushed; leads by number: lead_812='...'."""
+        self.write('kaijuflow-notes/NEXT_SESSION.md', index)
+        for name, text in {'lead_812': '# Lead #812\n', 'lead_820': '# Lead #820\n', **leads}.items():
+            self.write(f'kaijuflow-notes/leads/{name[5:]}.md', text)
+        for args in (['add', '-A'], ['commit', '-q', '--allow-empty', '-m', 'note'], ['push', '-q', 'origin', 'HEAD:main']):
+            subprocess.run(['git', '-C', f'{self.home}/kaijuflow-notes', *args], env=self.env, check=True, capture_output=True)
+
+    def run_it(self, *argv):
+        return subprocess.run([os.path.join(HERE, 'kf-next'), '--stay', *argv], env=self.env, capture_output=True, text=True, timeout=60)
+
+    def calls(self):
+        try:
+            with open(f'{self.home}/herdr.log') as f:
+                return [json.loads(line) for line in f]
+        except FileNotFoundError:
+            return []
+
+    def refused(self, *argv):
+        done = self.run_it(*argv)
+        self.assertEqual(done.returncode, 1, done.stdout)
+        self.assertEqual(self.calls(), [])  # no pane, no session
+        return done.stderr
+
+    def starts(self, *argv):
+        done = self.run_it(*argv)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        return done.stderr
+
+    def test_an_index_over_its_limit_stops_it_and_names_what_to_trim_then_passes_once_trimmed(self):
+        self.note(INDEX + '- an old lamp, long lit\n' * 200)
+        said = self.refused('work on #830')
+        size = len(INDEX) + 24 * 200
+        self.assertIn(f'NEXT_SESSION.md is {size:,} characters, over its limit of 4,000: cut {size - 4000:,}', said)
+        self.assertIn('Biggest parts: Done (4,8', said)
+        self.assertIn('/kf-prune-note', said)
+        self.note()
+        self.assertEqual(self.starts('work on #830'), '')
+
+    def test_exactly_at_the_limit_passes_and_characters_are_counted_not_bytes(self):
+        self.note(INDEX + 'é' * (4000 - len(INDEX)), lead_820='é' * 4000)
+        self.assertEqual(self.starts('work on #830'), '')
+
+    def test_the_tasks_own_lead_file_over_its_limit_stops_it(self):
+        self.note(lead_820='# Lead\n' + 'x' * 4000)
+        for task in (['work on #830'],  # its line in the index names leads/820.md
+                     ['#820 again'], ['carry on (leads/820.md)'], ['--raw', '/x #830 (resume from the handoff note)']):
+            with self.subTest(task):
+                self.assertIn('leads/820.md is 4,007 characters, over its limit of 4,000: cut 7', self.refused(*task))
+
+    def test_another_leads_file_only_warns_since_no_session_may_trim_it(self):
+        self.note(lead_820='x' * 4001)
+        for task in ('/mattpocock-skills:implement-spec #812 (resume from the handoff note)', 'work on #900', 'the lamps (leads/812.md)'):
+            with self.subTest(task):
+                self.assertIn("warning: leads/820.md is 4,001 characters", self.starts(task))
+
+    def test_a_task_that_names_no_lead_is_held_to_every_file_and_told_how_to_name_its_own(self):
+        self.note(lead_820='x' * 4001)
+        said = self.refused('carry on with the lamps')
+        self.assertIn('leads/820.md is 4,001 characters', said)
+        self.assertIn('name your own in the task', said)
+
+    def test_the_new_lead_starts_without_the_web_page_tools(self):
+        self.starts('work on #830')
+        start = next(c for c in self.calls() if c[:2] == ['agent', 'start'])
+        claude = start[start.index('--') + 1:]
+        self.assertEqual(json.loads(claude[claude.index('--settings') + 1]), {'enableArtifact': False})
+
+    def test_the_new_lead_is_sent_to_its_lead_file_not_to_the_index_its_page_gave_it(self):
+        self.starts('work on #830')
+        line = next(c for c in self.calls() if c[:2] == ['agent', 'prompt'])[3]
+        self.assertTrue(line.startswith('KaijuFlow task: work on #830. '), line)
+        self.assertIn('read only your own lead file', line)
+        self.assertIn('no start page: ~/kaijuflow-notes/NEXT_SESSION.md first', line)
+
+    def test_a_note_not_pushed_still_stops_it(self):
+        self.write('kaijuflow-notes/leads/820.md', 'changed')
+        self.assertIn('not committed and pushed', self.refused('work on #830'))
+
+    def test_help_prints_the_whole_head_comment(self):
+        done = self.run_it('--help')
+        self.assertIn('On any failure the calling pane stays open', done.stdout)
+        self.assertNotIn('set -uo pipefail', done.stdout)
+
+
+if __name__ == '__main__':
+    unittest.main()
