@@ -127,16 +127,16 @@ try {
   });
 
   // #616: one cut connection, or a provider still counting the old AltMount's connections, must not undo a good update.
-  await step('a login cut off, then refused with 502, is tried again until the provider logs in', async () => {
+  await step('a login cut off, then refused for too many connections (502, 481 or 482), is tried again until the provider logs in', async () => {
     await stopServer();
     const before = news.state.logins;
-    news.answerLogins(null, '502 Too many connections');
+    news.answerLogins(null, '502 Too many connections', '481 Exceeded maximum number of connections');
     await startServer(builtIn);
-    await until('the file to say the provider logged in', () => startupCheck()?.provider === 'logged in', 20_000);
-    assert.equal(news.state.logins - before, 3, 'the third login was the good one');
+    await until('the file to say the provider logged in', () => startupCheck()?.provider === 'logged in', 25_000);
+    assert.equal(news.state.logins - before, 4, 'the fourth login was the good one');
     assert.equal(startupCheck().altmount, 'reached', JSON.stringify(startupCheck()));
     await new Promise(r => setTimeout(r, 5000));
-    assert.equal(news.state.logins - before, 3, 'once logged in, it is not tried again');
+    assert.equal(news.state.logins - before, 4, 'once logged in, it is not tried again');
   });
 
   await step('a password the provider rejects is written as "failed", AltMount reached, and not tried again', async () => {
