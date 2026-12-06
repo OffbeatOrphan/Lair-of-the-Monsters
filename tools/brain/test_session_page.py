@@ -160,6 +160,33 @@ class WhatItSaysTest(PageCase):
         self.assertIn('`grill me on owner-todo.md`.', page)
         self.assertIn('Thing 11', page)
 
+    def leads(self, *lines):
+        self.write('kaijuflow-notes/NEXT_SESSION.md', '## Next command\n' + ''.join(f'- {x}\n' for x in lines))
+        page = self.page()
+        self.assertLess(len(page), 3000)
+        return page
+
+    def test_a_next_command_is_never_cut_in_the_middle(self):
+        command = '`/mattpocock-skills:implement-spec #%d (resume from the handoff note, then the second wave)`'
+        page = self.leads(*(f'**#{n}, `/lamps` and the rest** ({"the owner said go; " * 12}building): {command % n}: `leads/{n}.md`.'
+                            for n in range(900, 909)))
+        for n in range(900, 909):
+            self.assertIn(command % n, page)
+            self.assertIn(f'`leads/{n}.md`', page)
+        self.assertNotIn('left out', page)
+
+    def test_a_line_there_is_no_room_for_is_left_out_whole_and_counted(self):
+        command = '`work on #%d ' + 'and the next lamp ' * 20 + 'to its end`'
+        page = self.leads(*(f'**#{n}**: {command % n}: `leads/{n}.md`.' for n in range(900, 912)),
+                          f'**Reminder**: `grill me on {"lamps " * 600}`.', '**#950**: say go, in plain words: `leads/950.md`.')
+        listed = [n for n in range(900, 912) if f'#{n}' in page]
+        self.assertTrue(listed)
+        for n in listed:
+            self.assertIn(command % n, page)
+        self.assertIn(f'- {12 - len(listed)} left out whole, no room: read ~/kaijuflow-notes/NEXT_SESSION.md', page)
+        self.assertIn('- 1 left out whole, no room', page.split('Waits on the owner')[1])
+        self.assertIn('- #950: say go, in plain words: `leads/950.md`.', page)
+
 
 class NeverInTheWayTest(PageCase):
     def test_offline_it_says_so_and_still_gives_the_note(self):

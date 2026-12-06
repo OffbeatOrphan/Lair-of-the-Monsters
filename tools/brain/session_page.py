@@ -32,8 +32,9 @@ MILESTONE = ['gh', 'api', 'repos/{owner}/{repo}/issues?labels=milestone:current&
 HEAD = ('Where KaijuFlow stands, for this lead session (docs/agents/resume.md says what to do with it). Read only the lead '
         'file of your own task. Start nothing from this page without the owner or a plan that gives the go.')
 LEAD_FILE = re.compile(r'leads/[\w.-]+\.md')
-# how long one line may be: (one of the index's, one of owner-todo.md's), the first pair that fits
-WIDTHS = ((500, 300), (500, 160), (500, 90), (300, 90), (180, 90), (120, 60))
+CODE = re.compile(r'(`[^`]*`|leads/[\w.-]+\.md)')
+# how long may be (a piece of prose in one of the index's lines, one of owner-todo.md's lines): the first pair that fits
+WIDTHS = ((500, 300), (500, 160), (500, 90), (120, 90), (60, 90), (30, 60))
 
 
 def run(args, cwd, seconds):
@@ -73,11 +74,17 @@ def plain(text):
 
 
 def clip(text, width):
-    """`text` in at most about `width` characters; a lead's file stays on its line."""
-    if len(text) <= width:
+    """`text` in at most about `width` characters."""
+    return text if len(text) <= width else text[:width].rsplit(' ', 1)[0] + ' …'
+
+
+def shorten(text, width):
+    """One of the index's lines with each piece of its prose in at most about `width` characters. What is in backticks (the
+    command to type) and the lead's file are never cut; a line whose command is not in backticks stays as it is."""
+    pieces = CODE.split(text)  # prose, code, prose, code ... prose
+    if text.count('`') % 2 or all(LEAD_FILE.fullmatch(c.strip('`')) for c in pieces[1::2]):
         return text
-    files = LEAD_FILE.findall(text)
-    return text[:width].rsplit(' ', 1)[0] + ' …' + (f' `{files[-1]}`' if files else '')
+    return ''.join(x if i % 2 or len(x) <= width else clip(x, width) + ' ' for i, x in enumerate(pieces)).strip()
 
 
 def todo(text):
@@ -118,24 +125,35 @@ def checkout(repo, fetched):
 
 
 def fit(milestone_says, goal, checkout_says, leads, waits, todos):
-    """The page, its lines cut until it is under LIMIT; then the last of owner-todo.md are counted, not listed."""
-    def page(wide, narrow, shown):
-        listed = [clip(x, wide) for x in waits] + [clip(x, narrow) for x in todos[:shown]]
+    """The page, its lines shortened until it is under LIMIT; then the last of owner-todo.md are counted, not listed, and
+    then the longest of the index's lines are left out, whole, and counted."""
+    def page(wide, narrow, shown, leads_in, waits_in):
+        def lines(every, kept, note):
+            gone = len(every) - len(kept)
+            return [f'- {shorten(x, wide)}' for x in kept] + ([f'- {gone} left out whole, no room: {note}'] if gone else [])
         more = len(todos) - shown
+        waiting = lines(waits, waits_in, 'read ~/kaijuflow-notes/NEXT_SESSION.md and the status board') + [
+            f'- {clip(x, narrow)}' for x in todos[:shown]] + ([f'- {more} more in ~/kaijuflow-notes/owner-todo.md'] if more else [])
         return '\n'.join([
             HEAD, '', f'Milestone: {clip(milestone_says, 120)}', f'Goal: {clip(goal, 160)}', f'Checkout: {checkout_says}', '',
-            "Open leads, each with its Next command (the handoff note's index):", *[f'- {clip(x, wide)}' for x in leads or ['none']], '',
-            'Waits on the owner (remind them in your first report):', *[f'- {x}' for x in listed or ['nothing written down']],
-            *([f'- {more} more in ~/kaijuflow-notes/owner-todo.md'] if more else [])])
-    for widths in WIDTHS:
-        text = page(*widths, len(todos))
-        if len(text) <= LIMIT:
-            return text
-    for shown in range(len(todos) - 1, -1, -1):
-        text = page(*WIDTHS[-1], shown)
-        if len(text) <= LIMIT:
-            return text
-    return text[:LIMIT] + ' … (cut: prune the note)'
+            "Open leads, each with its Next command (the handoff note's index):",
+            *(lines(leads, leads_in, 'read ~/kaijuflow-notes/NEXT_SESSION.md') or ['- none']), '',
+            'Waits on the owner (remind them in your first report):', *(waiting or ['- nothing written down'])])
+
+    def without_longest(kept):
+        longest = max(range(len(kept)), key=lambda i: len(shorten(kept[i], WIDTHS[-1][0])))
+        return kept[:longest] + kept[longest + 1:]
+
+    def pages():
+        for widths in WIDTHS:
+            yield page(*widths, len(todos), leads, waits)
+        for shown in range(len(todos) - 1, -1, -1):
+            yield page(*WIDTHS[-1], shown, leads, waits)
+        leads_in, waits_in = leads, waits
+        while leads_in or waits_in:  # a lead's line goes last
+            leads_in, waits_in = (leads_in, without_longest(waits_in)) if waits_in else (without_longest(leads_in), waits_in)
+            yield page(*WIDTHS[-1], 0, leads_in, waits_in)
+    return next(text for text in pages() if len(text) <= LIMIT)
 
 
 def build(repo):

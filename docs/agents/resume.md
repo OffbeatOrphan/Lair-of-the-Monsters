@@ -3,7 +3,7 @@
 A lead session started in `~/code/KaijuFlow` has been handed one short page (the hook `tools/brain/session_page.py`): the Milestone, the open leads, what waits on the owner, the checkout. This is what is left to do after it. Without the page, read the handoff note's index, `~/kaijuflow-notes/NEXT_SESSION.md`.
 
 1. **Behind main:** on `main` with no uncommitted change, `git pull --ff-only`. On any other branch, or with changes, leave it and say so. Offline or diverged: say so and carry on.
-2. **With a task:** read the handoff note: the index and only its own lead file, `~/kaijuflow-notes/leads/<ticket>.md` (with none there, its ticket). Then start, the first step `kf-now "<doing>" --ticket <n>`, which claims the ticket too (assigned to you when nobody holds it). Read more only when the task needs it.
+2. **With a task:** `git -C ~/kaijuflow-notes pull --ff-only` (when it fails, say so and carry on), then read the handoff note: the index and only its own lead file, `~/kaijuflow-notes/leads/<ticket>.md` (with none there, its ticket). Then start, the first step `kf-now "<doing>" --ticket <n>`, which claims the ticket too (assigned to you when nobody holds it). Read more only when the task needs it.
 3. **Without a task:** report and stop. A few lines: where work stands, what waits on the owner, and last, in a code block to copy, what to type next: the open leads' "Next command" as written, or a ticket in plain words, such as `work on #493`.
 4. **The owner asks what is next:** only then `python3 -I tools/brain/frontier.py`, the tickets that can start now (`ready-for-agent`: an agent can build it; `ready-for-human`: needs the owner). Pass on its warnings; when it fails, say so and show `gh issue list`.
 5. **Before a check or a Drill-down:** `python3 -I tools/brain/unreported.py`, the checks dated after the handoff note's last commit. Read the first line of `report.md` of each one the note does not name, and tell the owner its verdict.
@@ -24,7 +24,7 @@ Each `kf-now "<doing>"` says the whole state (what it leaves out is empty). `--s
 
 ## Fresh session
 
-A session carries on with the next job until its context passes about 100k tokens, then hands off to a fresh one at the next **stopping point**, with nothing for the owner to type (rules.md, "Fresh sessions at stopping points"). The written records (handoff note, ticket comments, check folders) carry everything the next step needs.
+When a session hands off to a fresh one: rules.md, [Fresh sessions at stopping points](../../tools/brain/docs/rules.md#fresh-sessions-at-stopping-points). The written records (handoff note, ticket comments, check folders) carry everything the next step needs.
 
 **Stopping points:**
 - a real-use check is reported and backed up, and its fails are tickets;
