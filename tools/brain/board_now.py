@@ -6,12 +6,14 @@ session in `<notes>/now/`) whose session herdr still lists. With none, the objec
 quest's `objective`); the box does not say whether a session leads (review-owner-2-1).
 """
 import datetime
+import glob
 import json
 import os
 
 import board_snapshot as bs
 import board_who
 import kf_now
+import kf_state
 from board_words import NEXT_SAY, e, in_words, say
 
 FIELDS = ('session', 'at', 'doing', 'ticket', 'next', 'waits_on', 'story', 'how', 'paused')
@@ -47,6 +49,13 @@ def read_leads(notes, live):
     return sorted(found, key=lambda n: n['at'], reverse=True), errors
 
 
+def read_left(notes):
+    """What closed helpers left for the owner and they have not read yet, oldest first (kf-close-panes, #674)."""
+    folder = os.path.join(notes, 'for-owner')
+    found = [kf_state.read(folder, os.path.basename(p)[:-len('.json')]) for p in glob.glob(os.path.join(glob.escape(folder), '*.json'))]
+    return sorted((x for x in found if x and not x['read']), key=lambda x: x['at'])
+
+
 def gather(ctx):
     """The lead's now-file. When herdr cannot be read, which sessions are live is not known: the last lead stays, and
     herdr's failure is said once, by Agent activity (board_agents)."""
@@ -57,7 +66,7 @@ def gather(ctx):
     else:
         leads, errors = read_leads(ctx.notes, live)
         ctx.kept['leads'] = leads
-    return {'now': leads[0] if leads else None, 'leads': leads, 'errors': errors}
+    return {'now': leads[0] if leads else None, 'leads': leads, 'left': read_left(ctx.notes), 'errors': errors}
 
 
 def leads_of(snap):

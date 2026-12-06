@@ -26,7 +26,7 @@ Each `kf-now "<doing>"` says the whole state (what it leaves out is empty). `--s
 
 A lead re-sends all it has read at every step, so a helper does the reading (the owner, 2026-12-06, #664).
 
-- **A helper's report** opens with a summary of at most 15 lines. `kf-wait-agent` prints that summary, the last line and the path; a report without one is cut, and the output says so. Read it there once, and open the file (or `--full`) only for a part you must act on yourself. An agent that repairs or builds on from a report gets its path, not a copy.
+- **A helper's report** opens with a summary of at most 15 lines. `kf-wait-agent` prints that summary, its "For the owner" whole, the last line and the path; **tell the owner what is for them in the same turn**, in full: the helper's pane then closes by itself (`kf-close-panes`), and nobody reads it there; a report without one is cut, and the output says so. Read it there once, and open the file (or `--full`) only for a part you must act on yourself. An agent that repairs or builds on from a report gets its path, not a copy.
 - **Past 60k tokens** the hook `tools/brain/ctx_nudge.py` tells you once, mid-turn: stop reading files, logs and long tickets, and send a helper (`kf-agent <name> --job read`).
 - **Before a grilling**, one helper gathers the facts on one page: `docs/agents/facts-brief.md`.
 

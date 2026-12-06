@@ -169,6 +169,11 @@ def claude_of(agent):
     return found[0]['argv'][1:]
 
 
+def red_line(pane):
+    """The question `kf-ask` shows on a pane, or None."""
+    return (pane.get('tokens') or {}).get('ask')
+
+
 def pane_free(agent):
     """Raises Open unless the pane still holds the same idle session, the owner is not in it and
     its input line is seen to be empty. Returns its red line (`kf-ask`), or None."""
@@ -187,7 +192,7 @@ def pane_free(agent):
         raise (TooSmall if small else Open)('its input line cannot be seen (a menu is open, or the pane is too small)')
     if rows != ['']:
         raise Open('something is typed in the input line')
-    return (pane.get('tokens') or {}).get('ask')
+    return red_line(pane)
 
 
 def make_room(agent):
@@ -322,7 +327,7 @@ def check(agent, github, agents, dry):
     try:
         red = pane_free(agent)
     except TooSmall:
-        small, red = True, (agent.get('tokens') or {}).get('ask')
+        small, red = True, red_line(kf_compact.pane_of({'pane': agent['pane_id']}))
     sid, report = agent['agent_session']['value'], report_of(agent, record)
     if not report:
         raise Open('it has no report')
@@ -381,7 +386,7 @@ def main(argv=None):
         if not agent or not record:
             print(f'kf-close-panes: no helper {a.for_owner} is open', file=sys.stderr)
             return 1
-        red = (kf_compact.pane_of({'pane': agent['pane_id']}).get('tokens') or {}).get('ask')
+        red = red_line(kf_compact.pane_of({'pane': agent['pane_id']}))
         print(words_for_owner(agent['agent_session']['value'], report_of(agent, record), red) or 'nothing')
         return 0
     asking = []
@@ -401,7 +406,10 @@ def main(argv=None):
         except Exception as ex:  # noqa: BLE001  (an unforeseen answer of herdr's, git's or a transcript's closes nothing)
             print(f'{name}: stays open: cannot tell: {ex!r}')
     if asking:
-        subprocess.run([ALERT, f"A finished helper left you a question on the status board: {', '.join(asking)}."], timeout=30, check=False)
+        try:
+            subprocess.run([ALERT, f"A finished helper left you a question on the status board: {', '.join(asking)}."], timeout=30, check=True)
+        except (OSError, subprocess.SubprocessError) as ex:
+            print(f'kf-close-panes: no voice alert: {ex}', file=sys.stderr)  # the question is on the board
     return 0
 
 

@@ -8,6 +8,7 @@ One snapshot is a dict:
     repo         'owner/name'
     now          NowFile or None              the lead session's now-file (#505); None: no live session leads
     leads        [NowFile]                    every live lead's now-file, newest first (`now` is the first; #620)
+    left         [Left]                       what closed helpers left for the owner, not read yet (#674)
     quest        Quest or None                the main quest (#506); None: the tracker not read yet
     agents       [Agent]                      KaijuFlow's agents (#509)
     side_quests  [SideQuest]                  free work off the Road (#510)
@@ -25,6 +26,9 @@ NowFile (written by `kf-now`, one per session, #505):
     next         what comes next                        waits_on  'owner', 'agent', an int (a ticket) or None
     story        "How you got here", one sentence       how       "What to do": the words or command to type
     paused       what the owner paused, or None ("paused by you: say go to carry on")
+
+Left (written by `kf-close-panes` when a helper's lead is gone, #674): name; ticket (int or None); at (ISO); text (its words,
+    whole); read (None until the owner has read it)
 
 Quest (the map labelled `milestone:current`, #506):
     milestone    {'number', 'title', 'url', 'done', 'finished'} or None (None: the owner has set no milestone); `done` its
@@ -99,7 +103,7 @@ def all_met(snap):
 
 def empty(taken='', repo=''):
     """A snapshot with no facts yet: what each part shows before its feed is read."""
-    return {'taken': taken, 'repo': repo, 'now': None, 'leads': [], 'quest': None, 'agents': [], 'side_quests': [], 'chores': [],
+    return {'taken': taken, 'repo': repo, 'now': None, 'leads': [], 'left': [], 'quest': None, 'agents': [], 'side_quests': [], 'chores': [],
             'prs': [], 'check': None, 'allowance': None, 'feeds': {}, 'errors': []}
 
 

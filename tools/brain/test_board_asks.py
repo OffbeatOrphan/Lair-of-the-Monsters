@@ -4,11 +4,15 @@ Side quests, When you have a minute; and the open PRs read from the tracker's an
     python3 -I -m unittest discover -s tools/brain -p 'test_board_asks.py'
 """
 import re
+import tempfile
+import types
 import unittest
 
 import board_asks as ba
+import board_now
 import board_quest_page as bqp
 import board_samples as s
+import kf_state
 from test_board_who import Board, agent, open_node
 from test_statusboard import text_of
 
@@ -39,6 +43,29 @@ class WaitsOnYou(unittest.TestCase):
     def test_no_strip_when_nothing_waits(self):
         snap = s.snapshot(agents=[], quest=s.NO_MILESTONE)
         self.assertEqual(ba.waits(snap), [])
+        self.assertEqual(ba.strip_html(snap), '')
+
+
+class LeftForTheOwner(unittest.TestCase):
+    """What a closed helper left for the owner, its lead gone (kf-close-panes, #674)."""
+    LEFT = {'name': 'fix-812', 'ticket': 812, 'at': s.NOW['at'], 'text': 'The lamp is teal.\n\n- Keep it <teal>, or blue?', 'read': None}
+
+    def test_the_board_reads_it_from_the_notes_until_it_is_read(self):
+        with tempfile.TemporaryDirectory() as notes:
+            self.assertEqual(board_now.read_left(notes), [])
+            kf_state.write(f'{notes}/for-owner', 'fix-812-a', self.LEFT)
+            kf_state.write(f'{notes}/for-owner', 'fix-813-b', dict(self.LEFT, name='fix-813', read=s.NOW['at']))
+            with open(f'{notes}/for-owner/odd.json', 'w') as f:
+                f.write('[half')
+            got = board_now.gather(types.SimpleNamespace(notes=notes, kept={}, list_agents=lambda: {'result': {'agents': []}}))
+            self.assertEqual(got['left'], [self.LEFT])
+
+    def test_it_is_shown_whole_with_what_to_say_and_stops_no_work(self):
+        snap = s.snapshot(now=None, quest=s.NO_MILESTONE, agents=[], left=[self.LEFT])
+        html = ba.waits_html(snap)
+        self.assertIn('The lamp is teal.\n\n- Keep it &lt;teal&gt;, or blue?', html)
+        self.assertEqual(' '.join(text_of(html).split()), 'Waits on you From fix-812 (#812), a helper that has finished The lamp is teal. '
+                         '- Keep it <teal>, or blue? Once read, say in any session, with your answer if it asks something: kf-close-panes --read fix-812')
         self.assertEqual(ba.strip_html(snap), '')
 
 

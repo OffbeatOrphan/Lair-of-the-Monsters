@@ -2,7 +2,7 @@
 (`~/kaijuflow-notes/<folder>/<name>.json`), written whole so a reader never sees half of one, and kept out of the
 notes' git. `kf-now`'s now-files (kf_now.py, folder `now`) and `kf-agent`'s records (kf_agent_record.py, folder
 `agents`) are kept here; the status board reads both. So is milestone.py's word to the board to read GitHub again (folder
-`board`, #656). Also the paths the board's parts share."""
+`board`, #656), and what a closed helper left for the owner (kf_close_panes.py, folder `for-owner`, #674). Also the paths the board's parts share."""
 import argparse
 import datetime
 import json
