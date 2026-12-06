@@ -11,7 +11,6 @@ import unittest
 
 import brainrun
 import checkkinds
-import needscheck
 import prwatch
 
 PASSED = [{'__typename': 'CheckRun', 'name': 'Small tests', 'status': 'COMPLETED', 'conclusion': 'SUCCESS'}]
