@@ -118,18 +118,18 @@
 2026-12-01T04:29:00.527261271Z [KF-STEP] {"step":"fallback_group","ms":4,"ok":true,"t":"2026-12-01T04:29:00.527Z","ref":"tt51165610","candidates":14,"groups":5,"dev":true}
 2026-12-01T04:29:00.527277246Z 🔄 Created fallback group 47e9d317-a02 with 14 candidates
 2026-12-01T04:29:00.573502114Z [KF-STEP] {"step":"list_build","ms":52,"ok":true,"t":"2026-12-01T04:29:00.573Z","ref":"tt51165610","streams":15,"dev":true}
-2026-12-01T04:29:00.574277929Z 👑 Ultimate-Fallback [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:movie:tt51165610::] Head start: checking Best's Sources before a press
-2026-12-01T04:29:00.575541873Z 👑 Ultimate-Fallback [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:movie:tt51165610::] Starting — 14 candidate(s), pool size 3, sure first then list order, wait times: priority (movies=30s, tv=15s, pack=30s)
+2026-12-01T04:29:00.574277929Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:movie:tt51165610::] Head start: checking Best's Sources before a press
+2026-12-01T04:29:00.575541873Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:movie:tt51165610::] Starting — 14 candidate(s), pool size 3, sure first then list order, wait times: priority (movies=30s, tv=15s, pack=30s)
 2026-12-01T04:29:00.575990816Z [KF-STEP] {"step":"head_start","ms":2,"ok":true,"t":"2026-12-01T04:29:00.575Z","ref":"tt51165610","dev":true}
-2026-12-01T04:29:00.578616717Z 👑 Ultimate-Fallback [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:movie:tt51165610::] [grab #1]   📥 Downloading NZB from indexer: http://host.docker.internal:1340/drunkenslug/nzb/aHR0cHM6Ly9kcnVua2Vuc2x1Zy5jb20...
-2026-12-01T04:29:00.579004245Z 👑 Ultimate-Fallback [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:movie:tt51165610::] [grab #2]   📥 Downloading NZB from indexer: http://host.docker.internal:1340/drunkenslug/nzb/aHR0cHM6Ly9kcnVua2Vuc2x1Zy5jb20...
-2026-12-01T04:29:00.579081257Z 👑 Ultimate-Fallback [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:movie:tt51165610::] [grab #3]   📥 Downloading NZB from indexer: http://host.docker.internal:1340/drunkenslug/nzb/aHR0cHM6Ly9kcnVua2Vuc2x1Zy5jb20...
+2026-12-01T04:29:00.578616717Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:movie:tt51165610::] [grab #1]   📥 Downloading NZB from indexer: http://host.docker.internal:1340/drunkenslug/nzb/aHR0cHM6Ly9kcnVua2Vuc2x1Zy5jb20...
+2026-12-01T04:29:00.579004245Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:movie:tt51165610::] [grab #2]   📥 Downloading NZB from indexer: http://host.docker.internal:1340/drunkenslug/nzb/aHR0cHM6Ly9kcnVua2Vuc2x1Zy5jb20...
+2026-12-01T04:29:00.579081257Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:movie:tt51165610::] [grab #3]   📥 Downloading NZB from indexer: http://host.docker.internal:1340/drunkenslug/nzb/aHR0cHM6Ly9kcnVua2Vuc2x1Zy5jb20...
 2026-12-01T04:29:00.588323317Z [KF-STEP] {"step":"list","ms":3744,"ok":true,"t":"2026-12-01T04:29:00.588Z","ref":"tt51165610","cache":"miss","streams":15,"cpu_ms":596,"gc_ms":7,"gc_n":7,"loop_max_ms":152,"loop_p99_ms":1,"elu":0.11,"heap_mb":143,"dev":true}
-2026-12-01T04:29:01.776500772Z 👑 Ultimate-Fallback [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:movie:tt51165610::] [grab #2]   ✅ NZB downloaded (2401717 bytes)
+2026-12-01T04:29:01.776500772Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:movie:tt51165610::] [grab #2]   ✅ NZB downloaded (2401717 bytes)
 2026-12-01T04:29:02.056494424Z   [[Shridhuu] Battle Through] 10 files (1 video, 0 archive) [MKV]
 2026-12-01T04:29:02.056527792Z   [[Shridhuu] Battle Through] Checking video: [Shridhuu] Battle Through the Heavens Movie - Battle of the Two Emperors [2160p HEVC + DDP2.0, AAC2.0, AAC2.0 HiFi].mkv
 2026-12-01T04:29:02.056532136Z   [[Shridhuu] Battle Through] Checking 3 segments across 1 provider(s)
-2026-12-01T04:29:02.091219966Z 👑 Ultimate-Fallback [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:movie:tt51165610::] [grab #1]   ✅ NZB downloaded (1947710 bytes)
+2026-12-01T04:29:02.091219966Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:movie:tt51165610::] [grab #1]   ✅ NZB downloaded (1947710 bytes)
 2026-12-01T04:29:02.349921517Z   [[Shridhuu] Battle Through] 1 files (1 video, 0 archive) [MKV]
 2026-12-01T04:29:02.349955053Z   [[Shridhuu] Battle Through] Checking video: [Shridhuu] Battle Through the Heavens Movie - Battle of the Two Emperors [2160p HEVC + DDP2.0, AAC2.0, AAC2.0 HiFi].mkv
 2026-12-01T04:29:02.349962654Z   [[Shridhuu] Battle Through] Checking 3 segments across 1 provider(s)
@@ -139,13 +139,13 @@
 2026-12-01T04:29:02.654787598Z   [[Shridhuu] Battle Through] Result: 3/3 found (Newshosting (3/3))
 2026-12-01T04:29:02.654823406Z   [[Shridhuu] Battle Through] → Verified
 2026-12-01T04:29:02.654849244Z [KF-STEP] {"step":"play_check","source":"DrunkenSlug","ms":562,"ok":true,"t":"2026-12-01T04:29:02.654Z","ref":"tt51165610","title":"[Shridhuu] Battle Through the Heavens Movie - Battle of the Two Emperors [2160p HEVC + DDP2.0, AAC2.0, AAC2.0 HiFi]","status":"verified","video":"[Shridhuu] Battle Through the Heavens Movie - Battle of the Two Emperors [2160p HEVC + DDP2.0, AAC2.0, AAC2.0 HiFi].mkv","dev":true}
-2026-12-01T04:29:02.655027494Z 👑 Ultimate-Fallback [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:movie:tt51165610::] 🚀 Submitting #1 [Shridhuu] Battle Through the Heavens Movie - Battle of the Two Emperors [2160p HEVC + DDP2.0, AAC2.0, AAC2.0 HiFi] [DrunkenSlug] to the Backend
-2026-12-01T04:29:02.655277968Z 👑 Ultimate-Fallback [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:movie:tt51165610::] [prepare #1] 🆕 Starting new stream preparation: [Shridhuu] Battle Through the Heavens Movie - Battle of the Two Emperors [2160p HEVC + DDP2.0, AAC2.0, AAC2.0 HiFi]
-2026-12-01T04:29:02.655828388Z 👑 Ultimate-Fallback [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:movie:tt51165610::] [prepare #1]   💾 Using cached NZB from health check (1947710 bytes)
+2026-12-01T04:29:02.655027494Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:movie:tt51165610::] 🚀 Submitting #1 [Shridhuu] Battle Through the Heavens Movie - Battle of the Two Emperors [2160p HEVC + DDP2.0, AAC2.0, AAC2.0 HiFi] [DrunkenSlug] to the Backend
+2026-12-01T04:29:02.655277968Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:movie:tt51165610::] [prepare #1] 🆕 Starting new stream preparation: [Shridhuu] Battle Through the Heavens Movie - Battle of the Two Emperors [2160p HEVC + DDP2.0, AAC2.0, AAC2.0 HiFi]
+2026-12-01T04:29:02.655828388Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:movie:tt51165610::] [prepare #1]   💾 Using cached NZB from health check (1947710 bytes)
 2026-12-01T04:29:02.656540701Z [KF-STEP] {"step":"nzb_fetch","source":"DrunkenSlug","ms":1,"ok":true,"t":"2026-12-01T04:29:02.656Z","ref":"tt51165610","title":"[Shridhuu] Battle Through the Heavens Movie - Battle of the Two Emperors [2160p HEVC + DDP2.0, AAC2.0, AAC2.0 HiFi]","dev":true}
 2026-12-01T04:29:02.657973814Z [KF-STEP] {"step":"unscramble","source":"DrunkenSlug","ms":1,"ok":true,"t":"2026-12-01T04:29:02.657Z","ref":"tt51165610","title":"[Shridhuu] Battle Through the Heavens Movie - Battle of the Two Emperors [2160p HEVC + DDP2.0, AAC2.0, AAC2.0 HiFi]","wait_ms":0,"result":"not-scrambled","parts":0,"dev":true}
-2026-12-01T04:29:02.660913713Z 👑 Ultimate-Fallback [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:movie:tt51165610::] [prepare #1]   📤 Sending Source to AltMount (waits up to 30s)
-2026-12-01T04:29:03.032448546Z 👑 Ultimate-Fallback [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:movie:tt51165610::] [grab #3]   ✅ NZB downloaded (715657 bytes)
+2026-12-01T04:29:02.660913713Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:movie:tt51165610::] [prepare #1]   📤 Sending Source to AltMount (waits up to 30s)
+2026-12-01T04:29:03.032448546Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:movie:tt51165610::] [grab #3]   ✅ NZB downloaded (715657 bytes)
 2026-12-01T04:29:03.080717295Z   [[Shridhuu] Battle Through] 1 files (1 video, 0 archive) [MKV]
 2026-12-01T04:29:03.080748162Z   [[Shridhuu] Battle Through] Checking video: [Shridhuu] Battle Through the Heavens Movie - Battle of the Two Emperors [1080p HEVC HBR + DDP2.0, AAC2.0].mkv
 2026-12-01T04:29:03.080753225Z   [[Shridhuu] Battle Through] Checking 3 segments across 1 provider(s)
@@ -153,19 +153,19 @@
 2026-12-01T04:29:03.111737780Z   [[Shridhuu] Battle Through] → Verified
 2026-12-01T04:29:03.111740440Z [KF-STEP] {"step":"play_check","source":"DrunkenSlug","ms":80,"ok":true,"t":"2026-12-01T04:29:03.111Z","ref":"tt51165610","title":"[Shridhuu] Battle Through the Heavens Movie - Battle of the Two Emperors [1080p HEVC HBR + DDP2.0, AAC2.0]","status":"verified","video":"[Shridhuu] Battle Through the Heavens Movie - Battle of the Two Emperors [1080p HEVC HBR + DDP2.0, AAC2.0].mkv","dev":true}
 2026-12-01T04:29:03.695370711Z [KF-STEP] {"step":"import_wait","source":"DrunkenSlug","ms":1035,"ok":true,"t":"2026-12-01T04:29:03.695Z","ref":"tt51165610","title":"[Shridhuu] Battle Through the Heavens Movie - Battle of the Two Emperors [2160p HEVC + DDP2.0, AAC2.0, AAC2.0 HiFi]","includes_upload":true,"job":"1","dev":true}
-2026-12-01T04:29:03.695397499Z 👑 Ultimate-Fallback [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:movie:tt51165610::] [prepare #1]   ✅ AltMount prepared the Source (streamable)
+2026-12-01T04:29:03.695397499Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:movie:tt51165610::] [prepare #1]   ✅ AltMount prepared the Source (streamable)
 2026-12-01T04:29:03.708494677Z [KF-STEP] {"step":"first_byte","source":"DrunkenSlug","ms":13,"ok":true,"t":"2026-12-01T04:29:03.708Z","ref":"tt51165610","title":"[Shridhuu] Battle Through the Heavens Movie - Battle of the Two Emperors [2160p HEVC + DDP2.0, AAC2.0, AAC2.0 HiFi]","job":"1","dev":true}
-2026-12-01T04:29:03.709518555Z 👑 Ultimate-Fallback [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:movie:tt51165610::] [prepare #1] ✅ Stream ready: [Shridhuu] Battle Through the Heavens Movie - Battle of the Two Emperors [2160p HEVC + DDP2.0, AAC2.0, AAC2.0 HiFi]
-2026-12-01T04:29:03.709815544Z 👑 Ultimate-Fallback [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:movie:tt51165610::] ✅ Resolved in 3.1s — [Shridhuu] Battle Through the Heavens Movie - Battle of the Two Emperors [2160p HEVC + DDP2.0, AAC2.0, AAC2.0 HiFi] [DrunkenSlug]
-2026-12-01T04:29:03.710374005Z 👑 Ultimate-Fallback [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:movie:tt51165610::] ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
-2026-12-01T04:29:03.710445541Z 👑 Ultimate-Fallback [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:movie:tt51165610::]   3 checked · 3 healthy · 0 dead · 0 skipped · 3 grabbed · 3.1s
-2026-12-01T04:29:03.710464837Z 👑 Ultimate-Fallback [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:movie:tt51165610::]   ⚙️  pool: 3 · list order · only the Source played is prepared · at most 30 grabs
-2026-12-01T04:29:03.710468619Z 👑 Ultimate-Fallback [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:movie:tt51165610::] ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
-2026-12-01T04:29:03.710537487Z 👑 Ultimate-Fallback [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:movie:tt51165610::]   #1 [MKV · 13.2 GB] [Shridhuu] Battle Through the Heavens Movie - Battle of the  [DrunkenSlug] → primary
-2026-12-01T04:29:03.710541944Z 👑 Ultimate-Fallback [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:movie:tt51165610::]   #2 [MKV] [Shridhuu] Battle Through the Heavens Movie - Battle of the  [DrunkenSlug] → standby
-2026-12-01T04:29:03.710567041Z 👑 Ultimate-Fallback [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:movie:tt51165610::]   #3 [MKV] [Shridhuu] Battle Through the Heavens Movie - Battle of the  [DrunkenSlug] → standby
-2026-12-01T04:29:05.579782279Z 🎟️ /stream hit: kind=UF filename=ultimate-fallback q=[t] ua=Python-urllib/3.14
+2026-12-01T04:29:03.709518555Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:movie:tt51165610::] [prepare #1] ✅ Stream ready: [Shridhuu] Battle Through the Heavens Movie - Battle of the Two Emperors [2160p HEVC + DDP2.0, AAC2.0, AAC2.0 HiFi]
+2026-12-01T04:29:03.709815544Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:movie:tt51165610::] ✅ Resolved in 3.1s — [Shridhuu] Battle Through the Heavens Movie - Battle of the Two Emperors [2160p HEVC + DDP2.0, AAC2.0, AAC2.0 HiFi] [DrunkenSlug]
+2026-12-01T04:29:03.710374005Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:movie:tt51165610::] ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+2026-12-01T04:29:03.710445541Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:movie:tt51165610::]   3 checked · 3 healthy · 0 dead · 0 skipped · 3 grabbed · 3.1s
+2026-12-01T04:29:03.710464837Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:movie:tt51165610::]   ⚙️  pool: 3 · list order · only the Source played is prepared · at most 30 grabs
+2026-12-01T04:29:03.710468619Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:movie:tt51165610::] ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+2026-12-01T04:29:03.710537487Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:movie:tt51165610::]   #1 [MKV · 13.2 GB] [Shridhuu] Battle Through the Heavens Movie - Battle of the  [DrunkenSlug] → primary
+2026-12-01T04:29:03.710541944Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:movie:tt51165610::]   #2 [MKV] [Shridhuu] Battle Through the Heavens Movie - Battle of the  [DrunkenSlug] → standby
+2026-12-01T04:29:03.710567041Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:movie:tt51165610::]   #3 [MKV] [Shridhuu] Battle Through the Heavens Movie - Battle of the  [DrunkenSlug] → standby
+2026-12-01T04:29:05.579782279Z 🎟️ /stream hit: kind=UF filename=play-entry q=[t] ua=Python-urllib/3.14
 2026-12-01T04:29:05.580883801Z 🔄 Fallback group loaded: 14 candidates
-2026-12-01T04:29:05.584818547Z 👑 Lobby: serving Ultimate-Fallback result for c309076c-9dcd-4ba3-bd6d-cae75b6148bc:movie:tt51165610::
+2026-12-01T04:29:05.584818547Z ▶️ Lobby: serving Play entry result for c309076c-9dcd-4ba3-bd6d-cae75b6148bc:movie:tt51165610::
 2026-12-01T04:29:05.585021180Z [KF-STEP] {"step":"played","source":"DrunkenSlug","ms":0,"ok":true,"t":"2026-12-01T04:29:05.584Z","title":"[Shridhuu] Battle Through the Heavens Movie - Battle of the Two Emperors [2160p HEVC + DDP2.0, AAC2.0, AAC2.0 HiFi]","flow":"maybe","video":"[Shridhuu] Battle Through the Heavens Movie - Battle of the Two Emperors [2160p HEVC + DDP2.0, AAC2.0, AAC2.0 HiFi].mkv","dev":true}
 2026-12-01T04:29:05.585230236Z   📡 Dual-Stage Proxy 302 streaming: /complete/kaijuflow/[Shridhuu] Battle Through the Heavens Movie - Battle of the Two Emperors [2160p HEVC + DDP2.0, AAC2.0, AAC2.0 HiFi]/[Shridhuu] Battle Through the Heavens Movie - Battle of the Two Emperors [2160p HEVC + DDP2.0, AAC2.0, AAC2.0 HiFi].mkv (13.2 GB)
