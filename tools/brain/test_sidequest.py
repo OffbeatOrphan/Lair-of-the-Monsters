@@ -12,6 +12,7 @@ import re
 import subprocess
 import tempfile
 import unittest
+from unittest import mock
 
 import board_samples as s
 import kf_now
@@ -276,6 +277,54 @@ class Take(SideQuests):
         self.refused('herdr')
         self.live, self.gh.down = [], True
         self.refused('GitHub')
+
+
+class Look(SideQuests):
+    """What a clash with the Road is judged from (story 34), in one read."""
+
+    def look(self, **facts):
+        with mock.patch.object(self, 'gather', lambda: s.snapshot(**facts)):
+            code, out, err = self.run_it('look')
+        self.assertEqual((code, err, self.gh.writes), (0, '', 0))
+        return out
+
+    def test_the_road_its_open_steps_and_what_each_needs(self):
+        self.gh.add(851, 'Second', blocked_by=[(850, 'Tidy the lamp names', 'OPEN')])
+        out = self.run_it('look')[1]
+        self.assertIn('The Road to The Lantern release (#800), open steps:\n', out)
+        self.assertRegex(out, r'#820 Which lamps the release needs \[[a-z ]+\].*\(a grilling\)')  # an open decision
+        self.assertIn('The lamp fixes the release needs [not a ticket yet] Waits on #820', out)
+        self.assertNotIn('#801', out)  # done
+        self.assertIn('#851 Second [held back] Waits on #850 Tidy the lamp names.', out)
+
+    def test_who_is_at_work_and_the_open_prs_with_their_branches(self):
+        out = self.look()
+        self.assertIn('lead-7 on #812: Building the token bucket', out)
+        for a in s.AGENTS:
+            self.assertEqual(f"{a['name']} on " in out, a['status'] in ('working', 'asking', 'checking', 'leading'), a)
+        for p in s.PRS:
+            self.assertIn(f"#{p['number']} {p['title']} ({p['head']} into {p['base']})", out)
+
+    def test_a_running_check_and_the_allowance(self):
+        out = self.look()
+        self.assertIn('A check is running.', out)
+        for r in s.ALLOWANCE['rows']:
+            self.assertIn(f"{r['name']}: {r['search']['left']} of {r['search']['limit']} searches left, "
+                          f"{r['download']['left']} of {r['download']['limit']} downloads left", out)
+        self.assertIn('No check is running.', self.look(check=None))
+        self.assertIn('not known: no key file', self.look(allowance=dict(s.ALLOWANCE, problem='no key file', rows=[])))
+        self.assertIn('not known', self.look(allowance=None))
+        unknown = dict(s.ALLOWANCE, everyday={'running': True, 'why': 'its log is gone', 'search': None, 'download': None})
+        self.assertIn("The everyday KaijuFlow's use is not counted", self.look(allowance=unknown))
+
+    def test_no_milestone_is_said(self):
+        self.assertIn('No Milestone is set.', self.look(quest=s.NO_MILESTONE))
+
+    def test_what_could_not_be_read_is_said_first_and_is_never_an_empty_road(self):
+        self.gh.down = True
+        out = self.run_it('look')[1]
+        self.assertTrue(out.startswith('Could not be read, so a clash there cannot be ruled out: GitHub (HTTP 502)'), out)
+        self.assertIn('The Road is not known.', out)
 
 
 if __name__ == '__main__':

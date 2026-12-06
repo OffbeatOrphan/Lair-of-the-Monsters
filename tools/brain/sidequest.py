@@ -1,9 +1,11 @@
 """A side quest's writes in the tracker (#647, #655), for the skill /side-quest (tools/brain/skills/side-quest/SKILL.md).
 
+    python3 -I tools/brain/sidequest.py look                         # what a clash with the Road is judged from; writes nothing
     python3 -I tools/brain/sidequest.py take <n>                     # claim it, to start it or pick it up again
     python3 -I tools/brain/sidequest.py save <n> "<what is left>"    # in its worktree: push it, give up the claim
 
-What can be taken is what the status board's Side quests box offers, read afresh: off the Road and off a paused Milestone,
+`look` prints the status board's facts, read afresh: the Road's open steps and what each needs, who is at work, the open PRs,
+the running check, the allowance and the side quests. What can be taken is what the status board's Side quests box offers, read afresh: off the Road and off a paused Milestone,
 waiting on nothing open, with no other live session on it. `take` assigns it and says where a saved one stands, kept on the
 ticket as `Picked up: ...` in place of `Saved: ...`, so a session cut short loses nothing.
 
@@ -22,7 +24,9 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # python3 -I leaves it off sys.path
 import board_agents  # noqa: E402
+import board_now  # noqa: E402
 import board_snapshot as bs  # noqa: E402
+import board_who  # noqa: E402
 import everydayuse  # noqa: E402
 import kf_now  # noqa: E402
 import kf_state  # noqa: E402
@@ -109,6 +113,46 @@ def board():
     return Gatherer(check_agent=board_agents.Checker(wait=True), docker=everydayuse.docker)()
 
 
+def look(snap):
+    """The facts a clash with the Road is judged from, as text."""
+    quest, check, allow = snap['quest'], snap['check'] or {}, snap['allowance']
+    unread = [f"{f['name']} ({f['error']})" for f in snap['feeds'].values() if not f['ok']]
+    out = ['Could not be read, so a clash there cannot be ruled out: ' + '; '.join(unread)] if unread else []
+    out += snap['errors']
+
+    def part(head, lines, none):
+        out.extend([head, *(f'  {ln}' for ln in lines)] if lines else [none])
+
+    def line(x, *said):
+        return ' '.join([f"#{x['number']}" if x['number'] else '-', x['title'], f"[{bs.STATES[x['state']]}]", *(w for w in said if w)])
+    if quest and quest['milestone']:
+        m = quest['milestone']
+        part(f"The Road to {m['title']} (#{m['number']}), open steps:", [
+            line(st, 'Waits on ' + ', '.join(f"#{w['number']}" for w in st['waits_on']) + '.' if st['waits_on'] else '', st['what_to_do'])
+            for p in quest['paths'] for st in bs.steps(p['items']) if st['state'] != bs.DONE], f"The Road to {m['title']} has no open step.")
+    else:
+        out.append('No Milestone is set.' if quest else 'The Road is not known.')
+
+    def on(ticket):
+        return f'#{ticket}' if ticket else 'no ticket'
+    leads = board_now.leads_of(snap)
+    part('At work:', [f"{n['session']} on {on(n['ticket'])}: {n['doing']}" for n in leads] + [
+        f"{a['name']} on {on(a['ticket'])}: {a['doing']}" + (f" (branch {a['branch']})" if a['branch'] else '')
+        for a in snap['agents'] if a['status'] in board_who.ACTIVE and a['name'] not in [n['session'] for n in leads]], 'No session is at work.')
+    part('Open PRs:', [f"#{p['number']} {p['title']} ({p['head']} into {p['base']})" for p in snap['prs']], 'No PR is open.')
+    out.append('A check is running.' if check.get('state') in ('starting', 'running') else 'No check is running.')
+    if not allow or allow['problem']:
+        out.append('The allowance is not known' + (f": {allow['problem']}" if allow else '.'))
+    else:
+        part('The allowance:', [f"{r['name']}: {r['search']['left']} of {r['search']['limit']} searches left, {r['download']['left']} of "
+                                f"{r['download']['limit']} downloads left" for r in allow['rows']], 'No switched-on indexer has limits.')
+        if allow['everyday']['why']:
+            out.append(f"The everyday KaijuFlow's use is not counted: {allow['everyday']['why']}.")
+    part('Side quests:', [line(q, f"Saved: {q['saved']}" if q.get('saved') else '', q['why'], q['on']) for q in snap['side_quests']],
+         'There is no side quest yet.')
+    return '\n'.join(out)
+
+
 def take(number, snap, run_gh, notes, session):
     unread = [f"{f['name']} ({f['error']})" for f in snap['feeds'].values() if not f['ok'] and f['name'] in CLAIMS]
     if unread:
@@ -136,6 +180,7 @@ def words(text):
 def parser():
     ap = argparse.ArgumentParser(prog='sidequest.py', description=__doc__.splitlines()[0])
     sub = ap.add_subparsers(dest='do', required=True)
+    sub.add_parser('look', help='what a clash with the Road is judged from; writes nothing')
     sub.add_parser('take', help='claim it, to start it or pick it up again').add_argument('number', type=kf_state.ticket)
     sv = sub.add_parser('save', help='push it and give it up, with where it stands on its ticket')
     sv.add_argument('number', type=kf_state.ticket)
@@ -147,7 +192,7 @@ def main(argv=None, run_gh=gh, gather=board, notes=kf_state.NOTES, cwd=None, ses
     a = parser().parse_args(argv)
     try:
         print(save(a.number, a.left, run_gh, notes, cwd or os.getcwd()) if a.do == 'save' else
-              take(a.number, gather(), run_gh, notes, session))
+              look(gather()) if a.do == 'look' else take(a.number, gather(), run_gh, notes, session))
     except (GhError, Refused, ValueError) as ex:  # ValueError: gh printed no JSON
         print(f'sidequest.py: {ex}', file=sys.stderr)
         return 1
