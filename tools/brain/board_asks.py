@@ -4,8 +4,9 @@ open PRs read from the tracker.
 
 Snapshot facts: `side_quests`, `chores` and `prs` (board_snapshot.py); Waits on you is worked out from `agents`,
 `now`, the objective (board_now.objective) and `feeds` (a fix only the owner can make, #511). The tracker gives
-the open PRs (the stuck ones are side quests), the `side-quest` issues (closed ones stay, gold) and the open `chore`
-issues, each ending "Say: `<words>`".
+the open PRs (a stuck one off the Road is a side quest), the `side-quest` issues (done ones stay, gold, until the next
+Milestone is set) and the open `chore` issues, each ending "Say: `<words>`". A saved side quest's ticket has no assignee
+and a line `Saved: <where it stands>` in its text; picking it up assigns it again (#653).
 """
 import json
 import re
@@ -16,15 +17,26 @@ import board_quest
 import board_quest_page as bqp
 import board_snapshot as bs
 import board_who
+import kf_state
 from board_words import NEXT_SAY, e, purpose, say
 
 ISSUES = 'nodes{number title url body state}'
 CHORES = f'chores: issues(labels:["chore"],states:OPEN,first:30,orderBy:{{field:CREATED_AT,direction:ASC}}){{{ISSUES}}}'
-SIDE_QUESTS = ('sideQuests: issues(labels:["side-quest"],first:30,orderBy:{field:UPDATED_AT,direction:DESC})'
-               f'{{{ISSUES}}}')
 SAY = re.compile(r'Say:\s*`([^`]+)`')
+SAVED = re.compile(r'^Saved:(.+)$', re.M)  # where a saved side quest stands, a line of its ticket's text (/side-quest writes it)
+# the tickets above one, six deep (a chain of single parents costs GitHub nothing; a nested list would)
+ABOVE = 'parent{number ' * 6 + '}' * 6
+# the open and the done side quests apart, so done ones never push open ones out
+SIDE_QUESTS = ('sideQuests: issues(labels:["side-quest"],states:OPEN,first:100,orderBy:{field:CREATED_AT,direction:ASC}){nodes{number '
+               'title url body assignees(first:1){nodes{login}} blockedBy(first:20){nodes{number title state}} ' + ABOVE + '}} '
+               'doneSideQuests: issues(labels:["side-quest"],states:CLOSED,first:100,orderBy:{field:UPDATED_AT,direction:DESC})'
+               '{nodes{number title url closedAt stateReason ' + ABOVE + '}}')
+# every Milestone's map; its label events say when it was made the current one
+MILESTONES = (f'milestones: issues(labels:{json.dumps(list(kf_state.MILESTONE_LABELS))},first:50,orderBy:{{field:CREATED_AT,'
+              'direction:DESC}){nodes{number labels(first:20){nodes{name}} timelineItems(itemTypes:[LABELED_EVENT],last:20)'
+              '{nodes{... on LabeledEvent{createdAt label{name}}}}}}')
 PRS = ('pullRequests(states:OPEN,first:30,orderBy:{field:UPDATED_AT,direction:DESC}){nodes{number title body isDraft '
-       'headRefName baseRefName mergeable updatedAt url closingIssuesReferences(first:5){nodes{number title}} '
+       'headRefName baseRefName mergeable updatedAt url closingIssuesReferences(first:20){nodes{number title ' + ABOVE + '}} '
        'commits(last:1){nodes{commit{statusCheckRollup{state} checkSuites(first:10){nodes{checkRuns(first:50,'
        'filterBy:{checkType:ALL}){nodes{name status conclusion startedAt}}}}}}}}}')
 
@@ -32,8 +44,7 @@ PRS = ('pullRequests(states:OPEN,first:30,orderBy:{field:UPDATED_AT,direction:DE
 def graphql(repo):
     """This part's fields of the tracker's one GraphQL query (statusboard.tracker_query), under its alias `asks`."""
     owner, name = repo.split('/')
-    return f'asks: repository(owner:{json.dumps(owner)},name:{json.dumps(name)}){{{PRS} {CHORES} {SIDE_QUESTS}}}'
-
+    return f'asks: repository(owner:{json.dumps(owner)},name:{json.dumps(name)}){{{PRS} {CHORES} {SIDE_QUESTS} {MILESTONES}}}'
 
 
 FAILED = {'FAILURE', 'TIMED_OUT', 'STARTUP_FAILURE', 'CANCELLED', 'ACTION_REQUIRED'}
@@ -67,16 +78,7 @@ def read_prs(repository):
     return prs
 
 
-# until the sort in #493 labels issues `side-quest` (#501, story 37; Part 2 lifts it)
-SORT_493 = "More once the sort in #493 marks them. Ask 'any good side quests?'"
-ASK = "Ask 'any good side quests?'"  # once #493 is done (owner-2)
-SORT = 493
-
-
-def _sort_done(snap):
-    """Whether the sort (#493) shows done on the main quest."""
-    quest = snap.get('quest') or {}
-    return any(st['number'] == SORT and st['state'] == bs.DONE for p in quest.get('paths') or [] for st in bs.steps(p['items']))
+IDEAS = 'Type `/side-quest`, then ask for ideas or say what you want.'  # with no side quest to start
 
 
 def _say(body):
@@ -101,35 +103,107 @@ def _stuck(pr):
     return ' and '.join(why)
 
 
-def read_side_quests(repository, prs, leads=(), agents=(), issues=None):
-    """Side quests (#501, Part 1): the stuck open PRs, then the open `side-quest` issues, then the closed ones (they
-    stay, gold). Until the sort in #493 labels some, there are no side-quest issues. What someone is on (board_who.on), or
-    GitHub (a failed check running again), has nothing to say."""
+def on_a_milestone(repository, issues, road):
+    """Whether a ticket is the Road's or a paused Milestone's: is_on(number). It is when it is, or is under, such a map or
+    a step the main quest draws (a step's blocker is drawn and may be on no map)."""
+    maps = {m['number'] for m in repository['milestones']['nodes']
+            if {x['name'] for x in m['labels']['nodes']} & {kf_state.CURRENT, kf_state.PAUSED}}
+    steps = {st['number'] for p in (road or {}).get('paths') or [] for st in bs.steps(p['items']) if st['number']}
+    parent = {n: (i.get('parent') or {}).get('number') for n, i in (issues or {}).items()}
+    closing = [c for p in repository['pullRequests']['nodes'] for c in p['closingIssuesReferences']['nodes']]
+    for t in closing + repository['sideQuests']['nodes'] + repository['doneSideQuests']['nodes']:
+        while t and t.get('parent'):
+            parent[t['number']] = t['parent']['number']
+            t = t['parent']
+
+    def is_on(number):
+        seen = set()
+        while number and number not in seen:
+            if number in maps | steps:
+                return True
+            seen.add(number)
+            number = parent.get(number)
+        return False
+    return is_on
+
+
+def read_done(repository):
+    """The side quests done since a Milestone was last set, the newest first (they stay, gold, until the next is set); a
+    dropped one is not done."""
+    set_at = max((ev['createdAt'] for m in repository['milestones']['nodes'] for ev in m['timelineItems']['nodes']
+                  if ev['label']['name'] == kf_state.CURRENT), default='')
+    return sorted((i for i in repository['doneSideQuests']['nodes'] if i['closedAt'] >= set_at
+                   and i['stateReason'] not in ('NOT_PLANNED', 'DUPLICATE')), key=lambda i: i['closedAt'], reverse=True)
+
+
+def in_order(quests, waits):
+    """The side quests in the order to start them: each after the ones it waits on (`waits` {n: the numbers}), a chain
+    together; a loop of links as it comes."""
+    out = []
+
+    def add(q):
+        if q not in out and all(x in out for x in quests if x['number'] in waits[q['number']]):
+            out.append(q)
+            for x in quests:
+                if q['number'] in waits[x['number']]:
+                    add(x)
+    for q in quests:
+        add(q)
+    return out + [q for q in quests if q not in out]
+
+
+def read_side_quests(repository, prs, leads=(), agents=(), issues=None, road=None):
+    """Side quests, only what is off the Road and off a paused Milestone (#653; `road` the Quest): the stuck open PRs, then
+    the open `side-quest` issues in the order to start them, then the done ones (read_done). What someone is on
+    (board_who.on), GitHub is (a failed check running again), or waits on another, has nothing to say."""
     issues = issues or {}
+    is_on = on_a_milestone(repository, issues, road)
 
     def on(own, branch=None):
+        """Who is on it, in words ('' for no one), and the agents that left it."""
         own = set(own)
         near = (t for n in own for t in board_who.under(n, issues) + board_who.above(n, issues))
         who = board_who.on(own.union(near), leads, agents, branch)
         said = board_who.names(who['leads'], who['agents'], own)
-        return f'Being worked on: {said}.' if said else ''
+        return f'Being worked on: {said}.' if said else '', who['left']
     stuck = []
     for p in prs:
         why = _stuck(p)
-        if why:
-            who = on([c['number'] for c in p['closes']], p['head'])
+        tickets = [c['number'] for c in p['closes']] or [int(n) for n in re.findall(r'#(\d+)', p['title'])]
+        if why and not any(is_on(n) for n in tickets):
+            who = on([c['number'] for c in p['closes']], p['head'])[0]
             busy = who or p['rerun'] and p['mergeable'] != 'CONFLICTING'
             stuck.append({'kind': 'pr', 'number': p['number'], 'title': p['title'], 'url': p['url'], 'why': why, 'on': who,
-                          'say': '' if busy else f"fix PR #{p['number']}", 'done': False})
-    quests = []
+                          'state': bs.WORKING if busy else bs.FREE, 'say': '' if busy else f"fix PR #{p['number']}"})
+
+    def quest_of(i):
+        return {'kind': 'issue', 'number': i['number'], 'title': i['title'], 'url': i['url'], 'why': '', 'on': '', 'saved': '',
+                'state': bs.DONE, 'say': ''}
+    quests, waits = [], {}
     for i in repository['sideQuests']['nodes']:
-        n, done = i['number'], i['state'] == 'CLOSED'
-        busy = '' if done else on([n])
-        claimed = not busy and not done and board_who.claimed([n], issues)
-        who = 'Claimed, waiting.' if claimed else busy
-        quests.append({'kind': 'issue', 'number': n, 'title': i['title'], 'url': i['url'], 'why': '', 'on': who, 'claimed': claimed,
-                       'say': '' if done or who else _say(i['body']) or f'/kf #{n}', 'done': done})
-    return stuck + [q for q in quests if not q['done']] + [q for q in quests if q['done']]
+        n, q = i['number'], quest_of(i)
+        if is_on(n):
+            continue
+        quests.append(q)
+        blockers = [b for b in i['blockedBy']['nodes'] if b['state'] != 'CLOSED']
+        waits[n] = {b['number'] for b in blockers}
+        waiting = 'Waits on ' + '; '.join(f"#{b['number']} {board_quest.clean(b['title'])}" for b in blockers) + '.' if blockers else ''
+        words, claimed, saved = f'/side-quest #{n}', bool(i['assignees']['nodes']), SAVED.findall(i['body'] or '')
+        busy, left = on([n])
+        idle = next((a for a in left if a['status'] == 'idle'), None)
+        if saved and not claimed:  # saving gives up the claim, while the session that did it may still be open
+            q.update(state=bs.HELD if waiting else bs.FREE, saved=' '.join(saved[-1].replace('`', '').split()).rstrip('.') + '.', on=waiting, say=words)
+        elif busy:
+            q.update(state=bs.WORKING, on=busy)
+        elif waiting:
+            q.update(state=bs.HELD, on=waiting)
+        elif claimed and idle:
+            q.update(state=bs.CLAIMED, on='Claimed, waiting. ' + board_who.left_words(idle, n, '/side-quest'))
+        elif claimed:
+            q.update(state=bs.CLAIMED, on='Claimed, but no session is on it now.', say=words)
+        else:
+            q.update(state=bs.FREE, say=words)
+    return stuck + in_order(quests, waits) + [quest_of(i) for i in read_done(repository) if not is_on(i['number'])]
 
 
 def gather(ctx):
@@ -137,8 +211,13 @@ def gather(ctx):
         return {}  # not read yet: keep what the snapshot has
     answer = ctx.tracker['asks']
     prs = read_prs(answer)
+    known = ctx.kept.get('mergeable', {})  # GitHub says UNKNOWN while it works out a PR's conflicts, as after each merge
+    for p in prs:
+        p['mergeable'] = known.get(p['number'], 'UNKNOWN') if p['mergeable'] == 'UNKNOWN' else p['mergeable']
+    ctx.kept['mergeable'] = {p['number']: p['mergeable'] for p in prs}
     side = read_side_quests(answer, prs, board_quest.read_before(ctx, board_now, 'leads'),
-                            board_quest.read_before(ctx, board_agents, 'agents'), board_who.open_issues(ctx.tracker)[0])
+                            board_quest.read_before(ctx, board_agents, 'agents'), board_who.open_issues(ctx.tracker)[0],
+                            board_quest.read_before(ctx, board_quest, 'quest'))
     return {'prs': prs, 'side_quests': side, 'chores': read_chores(answer)}
 
 
@@ -203,14 +282,13 @@ def _side_html(snap):
             head = f'<b>{link}Fix PR #{q["number"]}</a></b>: {e(q["why"])}' + (", so it can't merge." if q['say'] else '.')
         else:
             head = f'{link}#{q["number"]} {e(q["title"])}</a>'
-        say_it = ('An agent does it. ' if q['kind'] == 'pr' else '') + f'Say: <code>{e(q["say"])}</code>'
-        icon = (bs.DONE if q['done'] else bs.FREE if q['say'] else bs.CLAIMED if q.get('claimed') else bs.WORKING)
-        rows.append(f'<li class="q"{" data-done" if q["done"] else ""}>'
-                    f'{bqp.icon(icon)}<div>{head}'
-                    + (f' <span class="say">{say_it}</span>' if q['say'] and not q['done'] else
-                       f' <span class="say">{e(q["on"])}</span>' if q['on'] else '') + '</div></li>')
-    if not any(q['kind'] == 'issue' for q in snap.get('side_quests') or []):
-        rows.append(f'<li class="muted later">{e(ASK if _sort_done(snap) else SORT_493)}</li>')
+        how = ('An agent does it. Say' if q['kind'] == 'pr' else 'Say' if not q.get('saved') else
+               'Then pick it up' if q['state'] == bs.HELD else 'Pick it up')
+        words = ' '.join(w for w in (f"Saved: {q['saved']}" if q.get('saved') else '', q['on'], f"{how}: `{q['say']}`" if q['say'] else '') if w)
+        rows.append(f'<li class="q"{" data-done" if q["state"] == bs.DONE else ""}>{bqp.icon(q["state"])}<div>{head}'
+                    + (f' <span class="say">{say(words)}</span>' if words else '') + '</div></li>')
+    if not any(q['kind'] == 'issue' and q['say'] for q in snap.get('side_quests') or []):
+        rows.append(f'<li class="muted later">{say(IDEAS)}</li>')
     return (f'<section id="side" class="box"><div class="kicker">Side quests</div><ul class="compact">{"".join(rows)}</ul>'
             '</section><!--side-->')
 

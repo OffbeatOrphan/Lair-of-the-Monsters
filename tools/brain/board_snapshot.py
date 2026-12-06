@@ -56,8 +56,10 @@ never the newest lead session, whose now-file is `now`):
     lead is 'leading'); why (the first reason of that answer in plain words, or ''); branch (its worktree's, or None); report (its report
     path: the last it was asked for, or None); progress ({'updated': ISO, 'last': str}, the newest `<report>-progress.md` of those it was asked for, or None); cwd
 
-SideQuest (#510; an issue's also `claimed`, bool): kind ('pr' or 'issue'); number; title; url; why (a stuck PR's reason, or ''); on ("Being worked on:
-    lead-7.", "Claimed, waiting." or ''; board_who.py); say (the words to say to start it, '' when someone is on it); done (bool: a closed `side-quest` issue stays, gold)
+SideQuest (#510, #653; off the Road and off a paused Milestone): kind ('pr' or 'issue'); number; title; url; why (a stuck
+    PR's reason, or ''); state (FREE, HELD: it waits on another, WORKING, CLAIMED: no session is on it, or DONE: since the
+    Milestone was set); on (who is on it or what it waits on, in words, or ''; board_who.py); say (the words that start it or
+    pick it up, or ''); an issue's also saved (where a saved one stands, or '')
 
 Chore (#510, a `chore` issue): number; title; url; say (the body's "Say: `<words>`", with its number)
 
