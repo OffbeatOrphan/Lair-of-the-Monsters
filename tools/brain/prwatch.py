@@ -30,6 +30,7 @@ import json
 import subprocess
 import sys
 import time
+from urllib.parse import quote
 
 FIELDS = 'baseRefName,headRefName,headRefOid,isDraft,mergeable,state,statusCheckRollup'
 PASSED = ('SUCCESS', 'NEUTRAL', 'SKIPPED')
@@ -87,9 +88,27 @@ def name(check):
     return check.get('name') or check.get('context') or '?'
 
 
+def expected_checks(base, run_gh):
+    """The checks `base`'s lock (GitHub branch protection) asks for before a merge; none when the branch has no lock.
+    Any other failure is raised: a bare "Not Found" means the lock could not be read, not that there is none."""
+    try:
+        lock = json.loads(run_gh(['api', f"repos/{{owner}}/{{repo}}/branches/{quote(base, safe='')}/protection/required_status_checks"]))
+    except GhError as e:
+        if 'Branch not protected' in str(e) or 'Branch not found' in str(e):
+            return []
+        raise
+    return lock['contexts']
+
+
+def left_out(checks, expected):
+    """The expected checks GitHub does not list: it leaves one out for a moment while its job is rerun (#590)."""
+    listed = {name(c) for c in checks}
+    return [n for n in expected if n not in listed]
+
+
 def verdict(answer):
     """('red', [failed names], n still running) as soon as any check failed, even while others run; else ('running',
-    n running, n checks) while any check runs or none has started; else ('green',)."""
+    n running, n checks) while any check runs or none has started; else ('green',): all the checks in the answer passed."""
     checks = answer.get('statusCheckRollup') or []
     if not checks:
         return 'running', 0, 0
@@ -99,6 +118,12 @@ def verdict(answer):
     if failed:
         return 'red', failed, running
     return ('running', running, len(got)) if running else ('green',)
+
+
+def all_passed(pr, answer, sha, draft):
+    """The last line and the exit code for a PR whose every expected check passed and that clashes with nothing. The one
+    place that says GREEN: a reason such a PR is not ready yet is said here instead, with its own exit code (#666)."""
+    return f'PR #{pr} GREEN at {sha}{draft}', 0
 
 
 def main(argv, run_gh=gh, sleep=time.sleep, clock=time.monotonic, run_git=git):
@@ -122,6 +147,7 @@ def main(argv, run_gh=gh, sleep=time.sleep, clock=time.monotonic, run_git=git):
         return 2
     want = want.lower() if want else None
     start, head, first, arrived, said_wait = clock(), None, True, False, False
+    locks = {}  # each base branch's expected checks, asked for once
     while True:
         try:
             answer = json.loads(run_gh(['pr', 'view', str(pr), '--json', FIELDS]))
@@ -152,20 +178,33 @@ def main(argv, run_gh=gh, sleep=time.sleep, clock=time.monotonic, run_git=git):
             base = answer.get('baseRefName') or 'its base'
             print(f'PR #{pr} CONFLICT at {sha}{draft}: it clashes with {base}; merge {base} into the branch, fix the clash and push', flush=True)
             return 4
-        v = verdict(answer)
+        v, missing = verdict(answer), []
+        checks = answer.get('statusCheckRollup') or []
+        if v[0] != 'red' and checks:
+            base = answer.get('baseRefName') or 'main'
+            try:
+                if base not in locks:
+                    locks[base] = expected_checks(base, run_gh)
+            except (GhError, ValueError, KeyError, TypeError) as e:
+                print(f"PR #{pr}: cannot read which checks {base}'s lock expects: {e}", flush=True)
+                return 2
+            missing = left_out(checks, locks[base])
+            checks = checks + [{'name': f'{n} (not listed by GitHub yet)', 'status': 'EXPECTED'} for n in missing]
+            v = verdict(dict(answer, statusCheckRollup=checks))
         if head is not None and sha != head:
             print(f'PR #{pr}: new push, now at {sha}; waiting for its checks again', flush=True)
             start = clock()
         head = sha
         if v[0] == 'green':
-            print(f'PR #{pr} GREEN at {sha}{draft}', flush=True)
-            return 0
+            line, code = all_passed(pr, answer, sha, draft)
+            print(line, flush=True)
+            return code
         if v[0] == 'red':
             still = f" ({v[2]} check{'s' if v[2] != 1 else ''} still running)" if v[2] else ''
             print(f"PR #{pr} RED at {sha}{draft}: {', '.join(v[1])}{still}", flush=True)
             return 1
         if now:
-            waiting = ', '.join(name(c) for c in answer.get('statusCheckRollup') or [] if outcome(c) == 'running')
+            waiting = ', '.join(name(c) for c in checks if outcome(c) == 'running')
             print(f'PR #{pr} STILL RUNNING at {sha}{draft}: '
                   + (f'{v[2] - v[1]} of {v[2]} checks passed, none failed; waiting for {waiting}' if v[2] else 'no check has started yet'),
                   flush=True)
@@ -175,7 +214,8 @@ def main(argv, run_gh=gh, sleep=time.sleep, clock=time.monotonic, run_git=git):
                   else f'PR #{pr}: watching at {sha}{draft}, no check has started yet', flush=True)
             first = False
         if clock() - start >= opts['--timeout']:
-            print(f"PR #{pr} TIMEOUT at {sha}{draft}: {v[1]} of {v[2]} checks still running after {opts['--timeout']:.0f} s", flush=True)
+            print(f"PR #{pr} TIMEOUT at {sha}{draft}: {v[1]} of {v[2]} checks still running after {opts['--timeout']:.0f} s"
+                  + (f"; not listed by GitHub: {', '.join(missing)}" if missing else ''), flush=True)
             return 3
         sleep(opts['--interval'])
 

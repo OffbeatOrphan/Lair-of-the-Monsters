@@ -29,12 +29,18 @@ RED = with_checks(GREEN, **{'discovery-stream': {'conclusion': 'FAILURE'}})
 
 
 class FakeGh:
-    """Answers `gh pr view` with the next answer in turn (the last one repeats); an Exception in the list is raised."""
+    """Answers `gh pr view` with the next answer in turn (the last one repeats); an Exception in the list is raised.
+    `gh api .../required_status_checks` (main's lock) answers `lock`: by default PR #230's three checks."""
 
-    def __init__(self, *answers):
-        self.answers, self.calls = list(answers), []
+    def __init__(self, *answers, lock=tuple(c['name'] for c in GREEN['statusCheckRollup'])):
+        self.answers, self.calls, self.lock, self.lock_calls = list(answers), [], lock, []
 
     def __call__(self, args):
+        if args[0] == 'api':
+            self.lock_calls.append(args)
+            if isinstance(self.lock, Exception):
+                raise self.lock
+            return json.dumps({'strict': False, 'contexts': list(self.lock)})
         self.calls.append(args)
         a = self.answers.pop(0) if len(self.answers) > 1 else self.answers[0]
         if isinstance(a, Exception):
@@ -126,6 +132,38 @@ class PrWatchTest(unittest.TestCase):
     def test_a_clash_that_comes_while_watching_ends_the_watch(self):
         code, lines = run(['230'], FakeGh(RUNNING, dict(RUNNING, mergeable='CONFLICTING')))
         self.assertEqual((code, len(lines)), (4, 2), lines)
+
+    # #590: on 2026-12-03 PR #584's failed discovery-stream was rerun; GitHub left it out of the rollup for a moment, and
+    # prwatch said GREEN on the two checks it still listed.
+    LEFT_OUT = dict(GREEN, statusCheckRollup=[c for c in GREEN['statusCheckRollup'] if c['name'] != 'discovery-stream'])
+
+    def test_a_rerun_check_left_out_of_the_rollup_is_waited_for(self):
+        fake = FakeGh(self.LEFT_OUT, self.LEFT_OUT, with_checks(GREEN, **{'discovery-stream': {'status': 'IN_PROGRESS', 'conclusion': ''}}), GREEN)
+        self.assertEqual(run(['230'], fake), (0, ['PR #230: watching 3 checks at b025f27, 1 still running', 'PR #230 GREEN at b025f27']))
+        self.assertEqual(len(fake.calls), 4)
+        self.assertEqual(fake.lock_calls, [['api', 'repos/{owner}/{repo}/branches/main/protection/required_status_checks']])  # once
+
+    def test_a_check_left_out_is_named_by_now_and_by_the_timeout(self):
+        self.assertEqual(run(['230', '--now'], FakeGh(self.LEFT_OUT)), (0, [
+            'PR #230 STILL RUNNING at b025f27: 2 of 3 checks passed, none failed; waiting for discovery-stream (not listed by GitHub yet)']))
+        code, lines = run(['230', '--timeout', '30'], FakeGh(self.LEFT_OUT))
+        self.assertEqual((code, lines[-1]), (3, 'PR #230 TIMEOUT at b025f27: 1 of 3 checks still running after 30 s; '
+                                                'not listed by GitHub: discovery-stream'))
+
+    def test_a_failed_check_is_red_while_another_is_left_out(self):
+        red = with_checks(self.LEFT_OUT, **{'a4-isolated': {'conclusion': 'FAILURE'}})
+        for lock in (('a4-isolated', 'discovery-stream'), prwatch.GhError('HTTP 502')):
+            code, lines = run(['230'], FakeGh(red, lock=lock))
+            self.assertEqual((code, lines), (1, ['PR #230 RED at b025f27: a4-isolated']))
+
+    def test_a_base_without_a_lock_is_judged_on_the_checks_listed(self):
+        for said in ('gh: Branch not protected (HTTP 404)', 'gh: Branch not found (HTTP 404)'):  # both seen from gh 2.106, 2026-12-06
+            self.assertEqual(run(['230'], FakeGh(GREEN, lock=prwatch.GhError(said))), (0, ['PR #230 GREEN at b025f27']))
+
+    def test_a_lock_that_cannot_be_read_is_never_green(self):
+        code, lines = run(['230'], FakeGh(GREEN, lock=prwatch.GhError('gh: Bad gateway (HTTP 502)')))
+        self.assertEqual(code, 2)
+        self.assertIn('HTTP 502', lines[0])
 
     def test_a_draft_is_named_so(self):
         draft = dict(GREEN, isDraft=True)
