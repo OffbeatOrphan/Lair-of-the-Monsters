@@ -11,12 +11,12 @@ import tempfile
 import textwrap
 import time
 import unittest
+import uuid
 
 import kf_agent_record
 import kf_state
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-SID = '00000607-aaaa-bbbb-cccc-000000000607'
 HERDR = '''#!/usr/bin/env python3
 import os, sys
 state = os.path.join(os.environ['HOME'], 'herdr.json')
@@ -39,6 +39,7 @@ class Case(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.home = os.path.realpath(tmp.name)
+        self.sid = str(uuid.uuid4())  # its own: the tool looks for it in every process here, another worktree's tests too
         self.env = dict(os.environ, HOME=self.home, PATH=f'{self.home}/bin:{os.environ["PATH"]}', KF_WAIT_POLL='0.1',
                         GIT_CONFIG_GLOBAL='/dev/null', **{f'GIT_{who}_{what}': 'test@example.invalid'
                                                           for who in ('AUTHOR', 'COMMITTER') for what in ('NAME', 'EMAIL')})
@@ -64,7 +65,7 @@ class Case(unittest.TestCase):
             os.remove(f'{self.home}/herdr.json')
         else:
             self.write('herdr.json', json.dumps({'result': {'agent': {
-                'name': 'fix-812', 'agent_status': status, 'cwd': self.wt, 'agent_session': {'value': SID}}}}))
+                'name': 'fix-812', 'agent_status': status, 'cwd': self.wt, 'agent_session': {'value': self.sid}}}}))
 
     def talk(self, *entries, prompt='Fix it. End with `DONE <branch> <sha>`.', started=7200):
         """The agent's transcript: its first prompt `started` s ago, then (seconds ago, who, text) entries."""
@@ -78,7 +79,7 @@ class Case(unittest.TestCase):
                           'message': {'content': text if who == 'user' else [{'type': 'text', 'text': text}]},
                           **({'isApiErrorMessage': True, 'error': 'server_error'} if who == 'error' else {})})
         lines.append({'type': 'atis-latch', 'atis': ''})  # Claude Code ends a transcript with lines that are no talk
-        self.write(f'.claude/projects/-wt/{SID}.jsonl', ''.join(json.dumps(x) + '\n' for x in lines))
+        self.write(f'.claude/projects/-wt/{self.sid}.jsonl', ''.join(json.dumps(x) + '\n' for x in lines))
         kf_agent_record.write(self.notes, {'name': 'fix-812', 'ticket': 812, 'report': self.report, 'cwd': self.wt,
                                            'started': kf_state.iso(time.time() - started)})
 
@@ -96,7 +97,7 @@ class Case(unittest.TestCase):
                               text=True).stdout.strip()
 
     def background(self, *argv):
-        p = subprocess.Popen(argv, env=dict(self.env, CLAUDE_CODE_SESSION_ID=SID), start_new_session=True,
+        p = subprocess.Popen(argv, env=dict(self.env, CLAUDE_CODE_SESSION_ID=self.sid), start_new_session=True,
                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         self.addCleanup(p.wait)
         self.addCleanup(os.killpg, p.pid, 9)
@@ -416,6 +417,17 @@ class Builder(Case):
         os.remove(f'{self.wt}/new.ts')
         self.git('commit', '-q', '--allow-empty', '-m', 'one more, not pushed')
         self.assertEqual(self.board(), ('missing', 'some of its work is not committed'))
+
+    def test_another_run_of_these_tests_is_not_this_agents(self):  # 2026-12-06: two worktrees' `npm run check` at once
+        other = Case()
+        other.setUp()
+        self.addCleanup(other.doCleanups)
+        other.background('bash', f'{HERE}/kf-suite-lock', 'sleep 30')
+        self.lantern()
+        self.green()
+        self.done()
+        self.merge()
+        self.assertEqual(self.board(), ('finished', ''))
 
     def test_a_worktree_gone_before_the_merge_cannot_be_checked(self):
         self.lantern()
