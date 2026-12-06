@@ -53,9 +53,9 @@ PATH_1 = {'n': 1, 'items': [
     ]),
 ]}
 PATH_2 = {'n': 2, 'items': [
-    step(820, 'Which lamps the release needs', bs.NEEDS_YOU, what_to_do='Type in a new session: `/kf #820` (a grilling)',
+    step(820, 'Which lamps the release needs', bs.NEEDS_YOU, what_to_do='Type in a new session: `work on #820` (a grilling)',
          story='Opened from the map.', purpose='The lamps are sorted into must and later.'),
-    step(821, 'Lamp colours read from the file', bs.FREE, what_to_do='Type in a new session: `/kf #821`',
+    step(821, 'Lamp colours read from the file', bs.FREE, what_to_do='Type in a new session: `work on #821`',
          purpose='Each lamp keeps its colour.'),
     barrier(820, 'Which lamps the release needs', items=[
         step(None, 'The lamp fixes the release needs', bs.NOT_A_TICKET, what_to_do='The map gets a ticket for it.',
@@ -64,7 +64,7 @@ PATH_2 = {'n': 2, 'items': [
 ]}
 QUEST = {'milestone': MILESTONE, 'paths': [PATH_1, PATH_2],
          'objective': step(820, 'Which lamps the release needs', bs.NEEDS_YOU,
-                           what_to_do='Type in a new session: `/kf #820` (a grilling)', story='Opened from the map.')}
+                           what_to_do='Type in a new session: `work on #820` (a grilling)', story='Opened from the map.')}
 FOUR_PATHS = dict(QUEST, paths=[PATH_1, PATH_2,
                                 {'n': 3, 'items': [step(830, 'A stuck merge of the wicks', bs.STUCK,
                                                         what_to_do='Say: `fix PR #831`')]},

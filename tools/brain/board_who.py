@@ -91,5 +91,5 @@ def names(leads, agents, own):
 def left_words(a, number):
     """What became of an agent no longer at work on a ticket (for an idle one, what to do)."""
     if a['status'] == 'idle':
-        return f"Say `go` in the `{a['name']}` session, or type `/kf #{number}` in a new one."
+        return f"Say `go` in the `{a['name']}` session, or type `work on #{number}` in a new one."
     return f"{a['name']} {AGENT_STATUS[a['status']]}" + (f": {a['why'].rstrip('.')}." if a.get('why') else '.')
