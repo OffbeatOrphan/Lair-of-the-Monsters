@@ -3,11 +3,12 @@
 agent has finished is kf_wait_agent.py's answer (#607), never the word DONE in its report (#620).
 
 Only agents whose folder is the KaijuFlow repo, one of its worktrees or the notes show; the newest lead session does not (its
-now-file is the objective), any other live lead shows with what its now-file says. An agent's progress is read from the report path its record names (the
-progress file `<report>-progress.md` beside it), never matched by the agent's name.
+now-file is the objective), any other live lead shows with what its now-file says. An agent's progress is read beside the report its record names
+(`<report>-progress.md`) and those its later prompts ask for (repairs, #651), the newest; never matched by the agent's name.
 
 Snapshot fact: `agents`, a list of Agent (board_snapshot.py).
 """
+import datetime
 import glob
 import json
 import os
@@ -38,6 +39,7 @@ PLAIN = (  # the tool's reasons in plain words, the first that fits (`kf-wait-ag
     (r'its report', 'its report is not finished'),
     (r'still', 'something it started still runs'))
 CHECK_EVERY = 120  # seconds before an answer other than "finished" is asked again with nothing changed
+START = 120  # seconds after its kf-agent record in which an agent gets its first prompt
 TRANSCRIPTS = os.path.expanduser('~/.claude/projects')
 
 
@@ -124,6 +126,11 @@ def is_kaijuflow(cwd, dirs):
     return bool(cwd) and any(cwd == d or cwd.startswith(d.rstrip(os.sep) + os.sep) for d in dirs if d)
 
 
+def epoch(stamp):
+    """An ISO time as an epoch."""
+    return datetime.datetime.fromisoformat(stamp.replace('Z', '+00:00')).timestamp()
+
+
 def _lines(path):
     try:
         with open(path, errors='replace') as f:
@@ -142,15 +149,55 @@ def read_progress(report):
     return {'updated': iso(os.path.getmtime(path)), 'last': first_sentence(last)}
 
 
+class Asked:
+    """The reports an agent's later prompts ask for ("Report: <path>.md"), read from its transcript: an agent sent back for
+    repairs writes to another report than its kf-agent record names (#651). A transcript grows to many MB and the board
+    reads every 10 s, so only what was added since the last look is read."""
+
+    def __init__(self):
+        self.seen = {}  # transcript: (bytes read, [(time of the prompt, report)])
+
+    def __call__(self, a, record, transcripts):
+        """Oldest first; the prompt it started with is left out, its report is the record's."""
+        sid, out = (a.get('agent_session') or {}).get('value'), []
+        for path in glob.glob(f'{transcripts}/*/{sid}.jsonl') if sid else []:
+            at, found = self.seen.get(path, (0, []))
+            with open(path, 'rb') as f:
+                if os.fstat(f.fileno()).st_size < at:
+                    at, found = 0, []
+                f.seek(at)
+                new = f.read()
+            new = new[:new.rfind(b'\n') + 1]  # a line half written is read next time
+            found = found + [x for line in new.splitlines() if b'Report:' in line for x in self._report(line)]
+            self.seen[path] = at + len(new), found
+            out += found
+        start = epoch(record['started']) + START
+        return [report for at, report in out if at > start]
+
+    @staticmethod
+    def _report(line):
+        try:
+            entry = json.loads(line)
+            report = kf_agent_record.from_prompt(kf_wait_agent.typed(entry) or '')['report']
+            return [(epoch(entry['timestamp']), report)] if report and os.path.isabs(report) else []
+        except (ValueError, KeyError):
+            return []
+
+
+asked = Asked()
+
+
 def branch_of(cwd, trees):
     """The branch of the checkout a folder is in, or None."""
     return trees[max((d for d in trees if is_kaijuflow(cwd, [d])), key=len)] if is_kaijuflow(cwd, trees) else None
 
 
-def agent(a, record, branch=None, check=None):
-    """One herdr agent and its record (or None) as an Agent; `check` is the Checker."""
+def agent(a, record, branch=None, check=None, later=()):
+    """One herdr agent and its record (or None) as an Agent; `check` is the Checker, `later` the reports asked of it since
+    its start (Asked): the last is the one it is judged by, and the newest progress file of them all is shown."""
     doing = a.get('terminal_title_stripped') or ''
-    report = (record or {}).get('report')
+    reports = [r for r in ((record or {}).get('report'), *later) if r]
+    report = reports[-1] if reports else None
     ticket = (record or {}).get('ticket')  # from its kf-agent record only, never its title (#501 stories 43, 47)
     status, why = HERDR_STATUS.get(a.get('agent_status') or '', 'idle'), ''
     if status == 'idle' and report:
@@ -158,7 +205,8 @@ def agent(a, record, branch=None, check=None):
         status = CHECKED[answer[0]] if answer else 'checking'
         why = plain_reason(answer) if status in ('missing', 'stopped', 'quiet') else ''
     return {'name': a.get('name') or '', 'ticket': ticket, 'doing': doing, 'status': status, 'report': report,
-            'progress': read_progress(report) if report else None, 'cwd': a.get('cwd') or '',
+            'progress': max(filter(None, map(read_progress, reports)), key=lambda p: p['updated'], default=None),
+            'cwd': a.get('cwd') or '',
             'branch': branch, 'why': why}
 
 
@@ -170,11 +218,14 @@ def gather(ctx):
     leads = {n['session']: n for n in (got[0].get('leads') if got else None) or ()}
     out = []
     for a in (ctx.list_agents().get('result') or {}).get('agents', []):
-        if not is_kaijuflow(a.get('cwd') or '', dirs) or (lead and a.get('name') == lead):
-            continue
         now = leads.get(a.get('name'))
         record = kf_agent_record.read(ctx.notes, a['name']) if a.get('name') and not now else None
-        row = agent(a, record, branch_of(a.get('cwd') or '', trees), ctx.check_agent)
+        # a worktree removed after its merge is no checkout any more: its agent stays, known by its record (#651)
+        tidied = record and not os.path.isdir(record['cwd'])
+        if not (tidied or is_kaijuflow(a.get('cwd') or '', dirs)) or (lead and a.get('name') == lead):
+            continue
+        row = agent(a, record, branch_of(a.get('cwd') or '', trees), ctx.check_agent,
+                    asked(a, record, ctx.transcripts) if record else ())
         if now:  # another lead: its ticket is its now-file's, which board_who reads
             row.update(doing=now['doing'], said=now['at'], status='leading' if row['status'] == 'idle' else row['status'])
         out.append(row)

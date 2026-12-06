@@ -16,13 +16,15 @@ What an agent says of itself is its report's last line (kf_agent_record.says), a
 agent's last prompt.
 - DONE <branch> <sha>: the commit is the branch's newest on GitHub, its worktree is clean, and `npm run check` and
   `npm run test:a4` passed on that very commit, with no other test left red. The runs are kf-suite-lock's record
-  (suite-runs.log); one counts as a pass only when the test is alone on its line (PLAIN).
+  (suite-runs.log); one counts as a pass only when the test is alone on its line (PLAIN). Once it is merged on GitHub (into
+  main or a spec's integration branch) its branch and worktree may be gone, and in main its tests are GitHub's (#651).
 - DONE <name>: enough only when its brief asks for no commit, or with --review.
 - Any report: no placeholder, and every part its brief lists as a line "- `## Part`" or the lead names with --part.
 Its brief is its prompts since the last one with a "Report:" (else all), each with the first .md file it names and any
 other called *brief* or *prompt*. That no commit is asked for is believed only from a prompt or a file so called.
 """
 import argparse
+import functools
 import glob
 import json
 import os
@@ -178,34 +180,61 @@ def results(sha):
     return got
 
 
+def merged(cwd, branch, commit):
+    """Where on GitHub, outside its own branch, a commit is: 'main', 'branch' (a spec's integration branch), or None (nowhere,
+    or GitHub did not answer). A merge made on GitHub is fetched, moving no branch here."""
+    ok, said = git(cwd, 'ls-remote', '--heads', 'origin')
+    heads = {ref.removeprefix('refs/heads/'): sha for sha, ref in (line.split() for line in said.splitlines())} if ok else {}
+    have = git(cwd, 'rev-list', '--no-walk', '--ignore-missing', *heads.values())[1].split() if heads else []
+    new = [f'refs/heads/{name}' for name, sha in heads.items() if sha not in have]
+    if not heads or new and not git(cwd, 'fetch', '-q', '--no-tags', '--no-write-fetch-head', '--no-auto-maintenance', '--refmap=',
+                                    'origin', *new)[0]:
+        return None
+    main = heads.get('main')
+    others = [sha for name, sha in heads.items() if name != branch]
+    for where, tips in (('main', [main] if main else []), ('branch', others)):
+        if tips and git(cwd, 'rev-list', '--count', commit, '--not', *tips) == (True, '0'):
+            return where
+    return None
+
+
 def work_missing(cwd, branch, sha):
-    """What keeps the commit `sha` of `branch` from being finished work: a list of lines, empty when nothing does."""
-    if not os.path.isdir(cwd):
-        return [f'{cwd} is gone, so its work could not be checked']
+    """(what keeps the commit `sha` of `branch` from being finished work: a list of lines, empty when nothing does; whether
+    it counts only because it is merged). Merged work needs its branch and worktree no more (#651), and main's lock has
+    tested what is in main."""
+    gone = not os.path.isdir(cwd)
+    if gone:
+        cwd, folder = kf_state.REPO_DIR, cwd
     ok, full = git(cwd, 'rev-parse', '--verify', '--quiet', f'{sha}^{{commit}}')
+    where = functools.cache(lambda commit: merged(cwd, branch, commit))  # asks GitHub: only when something is missing
+    if gone and not (ok and where(full)):
+        return [f'{folder} is gone, so its work could not be checked'], False
     if not ok:
-        return [f'there is no commit {sha} in {cwd}']
+        return [f'there is no commit {sha} in {cwd}'], False
     short, out = full[:7], []
     ok, said = git(cwd, 'ls-remote', 'origin', f'refs/heads/{branch}')
     if not ok:
         out.append(f'could not ask GitHub where {branch} is ({said.splitlines()[0] if said else "no answer"})')
     elif not said:
-        out.append(f'{branch} is not on GitHub')
-    elif said.split()[0] != full:
+        if not where(full):
+            out.append(f'{branch} is not on GitHub')
+    elif said.split()[0] != full and not (where(full) and where(said.split()[0])):
         out.append(f"GitHub's {branch} is at {said[:7]}, not {short}")
 
     trees = [t.splitlines() for t in git(cwd, 'worktree', 'list', '--porcelain')[1].split('\n\n')]
-    tree = next((t for t in trees if f'branch refs/heads/{branch}' in t), None)
+    tree = next((t for t in trees if f'branch refs/heads/{branch}' in t and os.path.isdir(t[0][len('worktree '):])), None)
     if not tree:
-        out.append(f'no worktree has {branch} checked out, so uncommitted work cannot be ruled out')
+        if not where(full):
+            out.append(f'no worktree has {branch} checked out, so uncommitted work cannot be ruled out')
     else:
-        where = tree[0][len('worktree '):]
-        if f'HEAD {full}' not in tree:
-            out.append(f'{where} is at another commit than {short}')
-        ok, changed = git(where, '--no-optional-locks', 'status', '--porcelain')
+        place = tree[0][len('worktree '):]
+        head = next((line[len('HEAD '):] for line in tree if line.startswith('HEAD ')), '')
+        if head != full and not (where(full) and where(head)):
+            out.append(f'{place} is at another commit than {short}')
+        ok, changed = git(place, '--no-optional-locks', 'status', '--porcelain')
         files = [line[3:] for line in changed.splitlines()]
         if not ok:
-            out.append(f'could not read {where}: {changed}')
+            out.append(f'could not read {place}: {changed}')
         elif files:
             out.append('not committed: ' + ', '.join(files[:3]) + (f' and {len(files) - 3} more' if files[3:] else ''))
 
@@ -213,14 +242,15 @@ def work_missing(cwd, branch, sha):
     try:
         scripts = json.loads(package).get('scripts', {}) if ok else {}
     except ValueError:
-        return [*out, f'package.json cannot be read at {short}, so its tests are unknown']
+        return [*out, f'package.json cannot be read at {short}, so its tests are unknown'], False
     got = results(full)
     say = {None: 'no recorded run of npm run {} on {}', 'dirty': 'npm run {} ran only with uncommitted changes on {}',
            'unclear': 'cannot tell whether npm run {} passed on {}: run it again alone on its line',
            'failed': 'npm run {} failed on {} and has not passed since'}
     others = sorted(t for t in got if t not in REQUIRED and got[t] in ('failed', 'unclear'))
-    return out + [say[got.get(t)].format(t, short) for t in [t for t in REQUIRED if t in scripts] + others
-                  if got.get(t) != 'passed']
+    tests = [say[got.get(t)].format(t, short) for t in [t for t in REQUIRED if t in scripts] + others if got.get(t) != 'passed']
+    out += tests if tests and where(full) != 'main' else []
+    return out, not out and where.cache_info().currsize > 0  # it was asked: something would have been missing
 
 
 # --- the report
@@ -276,8 +306,10 @@ def look(name, report, parts, review, since, known):
         if not talk['prompted']:
             out.append('no transcript of it is at hand (its pane is gone?), so I cannot tell whether its report answers its '
                        'last prompt')
+        is_merged = False
         if says[2]:
-            out += work_missing(cwd, *says[1:])
+            missing, is_merged = work_missing(cwd, *says[1:])
+            out += missing
         elif commit and not review:
             out.append('its DONE line names no commit, so none of its work could be checked')
         elif commit is None and not review and talk['prompted']:
@@ -285,7 +317,8 @@ def look(name, report, parts, review, since, known):
                        'had none)')
         if out:
             return MISSING, out + left
-        return FINISHED, [f'{says[1]} {says[2][:7]} is on GitHub, nothing is left uncommitted, and its tests passed on it'
+        return FINISHED, [f'{says[1]} {says[2][:7]} is merged' if is_merged else
+                          f'{says[1]} {says[2][:7]} is on GitHub, nothing is left uncommitted, and its tests passed on it'
                           if says[2] else 'its report is whole, with no commit to check',
                           *([] if parts + listed else ['its brief lists no parts, so only its last line and placeholders '
                                                        'were checked in the report']), *left]
@@ -320,7 +353,7 @@ def check():
     if not ok:
         return show('this worktree', MISSING, ['no branch is checked out here'])
     sha = git('.', 'rev-parse', 'HEAD')[1]
-    out = work_missing('.', branch, sha)
+    out, _ = work_missing('.', branch, sha)
     if out:
         return show(branch, MISSING, out)
     print(f'DONE {branch} {sha}')

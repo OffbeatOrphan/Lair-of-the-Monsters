@@ -73,7 +73,7 @@ class PageFromSnapshot(unittest.TestCase):
                      '#851 Spell the wick sizes one way'):
             self.assertIn(said, side)
         chores = text_of(section(self.page, 'chores'))
-        self.assertIn('Delete the merged branches Say in any session: delete the 37 merged branches', chores)
+        self.assertIn('Delete the merged branches Say in any session: delete the 37 merged branches (#860)', chores)
         checks = text_of(section(self.page, 'checks'))
         for said in ('Full check', '2 of 20 titles done', 'Film 3', 'lampindexer', "Quick check ✕ Can't start now A check is running.",
                      'lampindexer 127 searches, up to 100 downloads 673 searches, 0 downloads', '102 searches short'):
@@ -256,8 +256,8 @@ class GatherTheWholeBoard(unittest.TestCase):
         self.assertEqual(snap['chores'], s.CHORES)
         self.assertIn("Fix PR #831 : it conflicts with main and its checks failed, so it can't merge. An agent does it. Say: fix PR #831 #850 Tidy the lamp test "
                       'names Say: /side-quest #850 #851 Spell the wick sizes one way', text_of(section(page, 'side')))
-        self.assertIn('Delete the merged branches Say in any session: delete the 37 merged branches Answer the lamp shop '
-                      'check-in Say in any session: the lamp shop check-in is fine', text_of(section(page, 'chores')))
+        self.assertIn('Delete the merged branches Say in any session: delete the 37 merged branches (#860) Answer the lamp shop '
+                      'check-in Say in any session: the lamp shop check-in is fine (#861)', text_of(section(page, 'chores')))
 
     def test_gh_is_asked_once_every_two_minutes_and_a_failure_keeps_the_last_facts(self):
         first = self.gather()
