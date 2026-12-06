@@ -1,0 +1,213 @@
+"""Tests for sidequest.py (#655): a side quest is looked at, taken and saved against a fake gh that holds the tickets, with
+real git repositories in a temporary folder. Each test looks at what the tickets hold after, or at what the board shows of them.
+
+    python3 -I -m unittest discover -s tools/brain -p 'test_sidequest.py'
+"""
+import contextlib
+import copy
+import io
+import json
+import os
+import re
+import subprocess
+import tempfile
+import unittest
+
+import board_samples as s
+import kf_now
+import sidequest
+import statusboard as sb
+from test_statusboard import section, text_of
+
+ME = 'ReyesPascal'
+
+
+class Cut(BaseException):
+    """The run ends here: a closed terminal, a usage limit, the power."""
+
+
+class Tracker:
+    """A fake gh holding the side quests. Copied from the real gh 2.106.0, 2026-12-06: `-f 'assignees[]'` with no value is
+    sent as an empty list, beside `body` in the same request (seen on a loopback server); GitHub's "Update an issue" takes
+    an empty list as no assignee. `cut`: the run ends right after the next write."""
+
+    def __init__(self):
+        self.issues, self.writes, self.cut, self.down = {}, 0, False, False
+
+    def add(self, number, title, body='', labels=('side-quest',), **more):
+        self.issues[number] = {'title': title, 'body': body, 'labels': list(labels), 'state': 'OPEN', 'assignees': [], **more}
+
+    def __call__(self, args):
+        if self.down:
+            raise sb.GhError('HTTP 502')
+        if args[:2] == ['repo', 'view']:
+            return json.dumps({'owner': {'login': 'o'}, 'name': 'r'})
+        if '--method' in args:
+            return self.patch(args)
+        assert args[:2] == ['api', 'graphql'], args
+        query = next(a for a in args if a.startswith('query='))
+        if 'i880: ' in query:  # the ticket a map piece waits on (board_quest)
+            return json.dumps({'data': {'i880': {'issue': s.MAP_EXTRA[880]}}})
+        if 'sideQuests' in query:
+            return json.dumps(self.board())
+        i = self.issues.get(int(next(a for a in args if a.startswith('number='))[len('number='):]))
+        return json.dumps({'data': {'viewer': {'login': ME}, 'repository': {'issue': i and {
+            'state': i['state'], 'body': i['body'], 'labels': {'nodes': [{'name': x} for x in i['labels']]},
+            'assignees': {'nodes': [{'login': a} for a in i['assignees']]}}}}})
+
+    def board(self):
+        """The board's own read: the sample tracker with these side quests in it."""
+        answer = copy.deepcopy(s.GRAPHQL)
+        answer['data']['asks']['sideQuests']['nodes'] = [
+            s.issue_answer(n, i['title'], i['body'], assignees=i['assignees'], blocked_by=i.get('blocked_by', ()), above=i.get('above', ()))
+            for n, i in self.issues.items() if 'side-quest' in i['labels'] and i['state'] == 'OPEN']
+        return answer
+
+    def patch(self, args):
+        assert args[args.index('--method') + 1] == 'PATCH', args
+        issue = self.issues[int(re.search(r'issues/(\d+)$', args[3])[1])]
+        fields = [a.partition('=')[::2] for flag, a in zip(args, args[1:]) if flag == '-f']
+        self.writes += 1
+        for key, value in fields:
+            if key == 'body':
+                issue['body'] = value
+        if any(k == 'assignees[]' for k, _ in fields):
+            issue['assignees'] = [v for k, v in fields if k == 'assignees[]' and v]
+        if self.cut:
+            raise Cut
+        return '{}'
+
+
+class SideQuests(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.notes, self.tree = os.path.join(tmp.name, 'notes'), os.path.join(tmp.name, 'tree')
+        os.makedirs(os.path.join(self.notes, 'runs'))
+        os.makedirs(os.path.join(self.notes, 'proc'))
+        self.origin = os.path.join(tmp.name, 'origin.git')
+        self.git('init', '-q', '--bare', self.origin, cwd=tmp.name)
+        self.git('init', '-q', '-b', 'side-850', self.tree, cwd=tmp.name)
+        self.git('remote', 'add', 'origin', self.origin)
+        self.commit('lamps.txt')
+        self.gh, self.live, self.session = Tracker(), ['lead-9'], 'lead-9'
+        self.gh.add(850, 'Tidy the lamp names', 'Tidy them.\r\n\r\nMore words.', assignees=[ME])
+
+    def git(self, *args, cwd=None):
+        return subprocess.run(['git', '-c', 'user.name=t', '-c', 'user.email=t@t', *args], cwd=cwd or self.tree, check=True,
+                              capture_output=True, text=True).stdout.strip()
+
+    def commit(self, name):
+        with open(os.path.join(self.tree, name), 'w') as f:
+            f.write('x\n')
+        self.git('add', name)
+        self.git('commit', '-q', '-m', name)
+
+    def pushed(self, branch='side-850'):
+        """The commit of a branch at origin, or ''."""
+        return self.git('ls-remote', self.origin, f'refs/heads/{branch}').partition('\t')[0]
+
+    def lead(self, session, ticket):
+        kf_now.write(self.notes, session, {'session': session, 'at': '2026-12-03T02:10:00Z', 'ticket': ticket, 'doing': 'Work',
+                                           'next': '', 'how': '', 'story': '', 'waits_on': None, 'paused': None})
+
+    def herdr(self):
+        if isinstance(self.live, Exception):
+            raise self.live
+        return {'result': {'agents': [{'name': n, 'agent_status': 'working', 'cwd': self.tree} for n in self.live]}}
+
+    def gather(self):
+        return sb.Gatherer(run_gh=self.gh, clock=lambda: 1796264040.0, list_agents=self.herdr, list_worktrees=lambda: {self.tree: 'side-850'},
+                           test_dir=os.path.join(self.notes, 'td'), notes=self.notes, runs=os.path.join(self.notes, 'runs'),
+                           proc=os.path.join(self.notes, 'proc'))()
+
+    def run_it(self, *argv):
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = sidequest.main(list(argv), run_gh=self.gh, gather=self.gather, notes=self.notes, cwd=self.tree, session=lambda: self.session)
+        return code, out.getvalue(), err.getvalue()
+
+    def box(self, name='side'):
+        return text_of(section(sb.page(self.gather()), name))
+
+
+class Save(SideQuests):
+    LEFT = 'the tests are left'
+
+    def test_its_work_is_pushed_its_claim_given_up_and_the_board_says_how_to_pick_it_up(self):
+        self.lead('lead-9', 850)
+        self.assertEqual(self.run_it('save', '850', self.LEFT)[0], 0)
+        self.assertEqual(self.pushed(), self.git('rev-parse', 'HEAD'))
+        self.assertEqual(self.gh.issues[850]['assignees'], [])
+        self.assertTrue(self.gh.issues[850]['body'].startswith('Tidy them.\r\n\r\nMore words.'))
+        self.assertIn('Saved: branch side-850, the tests are left. Pick it up: /side-quest #850', self.box())
+        self.assertNotIn('Tidy the lamp names', self.box('quest'))  # not in Also going on
+
+    def test_another_sessions_now_file_stays(self):
+        self.lead('lead-9', 850)
+        self.lead('lead-7', 812)
+        self.run_it('save', '850', self.LEFT)
+        self.assertEqual((kf_now.read(self.notes, 'lead-9'), kf_now.read(self.notes, 'lead-7')['ticket']), (None, 812))
+
+    def test_saved_again_the_newest_words_stand_alone_and_the_same_words_write_nothing(self):
+        self.run_it('save', '850', 'the first half is left')
+        self.run_it('save', '850', self.LEFT)
+        self.assertEqual(re.findall('Saved:.*', self.gh.issues[850]['body']), ['Saved: branch side-850, the tests are left'])
+        self.assertEqual((self.run_it('save', '850', self.LEFT)[0], self.gh.writes), (0, 2))
+
+    def test_cut_short_after_the_ticket_is_written_the_next_run_ends_it(self):
+        self.lead('lead-9', 850)
+        self.gh.cut = True
+        with self.assertRaises(Cut):
+            self.run_it('save', '850', self.LEFT)
+        self.assertIn('Pick it up: /side-quest #850', self.box())
+        self.gh.cut = False
+        self.run_it('save', '850', self.LEFT)
+        self.assertIsNone(kf_now.read(self.notes, 'lead-9'))
+
+    def refused(self, said, *argv):
+        self.lead('lead-9', 850)
+        held = copy.deepcopy(self.gh.issues)
+        code, _, err = self.run_it(*(argv or ('save', '850', self.LEFT)))
+        self.assertEqual((code, self.gh.issues, len(err.splitlines())), (1, held, 1))
+        self.assertIn(said, err)
+        self.assertEqual(kf_now.read(self.notes, 'lead-9')['ticket'], 850)
+
+    def test_work_not_committed_is_refused(self):
+        with open(os.path.join(self.tree, 'new.txt'), 'w') as f:
+            f.write('x\n')
+        self.refused('commit it first')
+        self.assertEqual(self.pushed(), '')
+
+    def test_another_works_branch_is_never_pushed(self):
+        for branch in ('main', 'side-85', 'side-8501', 'b647-655'):
+            with self.subTest(branch):
+                self.git('switch', '-q', '-C', branch)
+                self.refused("run it in #850's worktree")
+                self.assertEqual(self.pushed(branch), '')
+        self.git('switch', '-q', '--detach')
+        self.refused("run it in #850's worktree")
+
+    def test_a_push_that_fails_gives_up_no_claim(self):
+        self.git('remote', 'set-url', 'origin', self.origin + '-gone')
+        self.refused('could not push side-850')
+
+    def test_a_ticket_the_box_would_not_show_is_refused(self):
+        self.gh.add(851, 'A step', labels=['ready-for-agent'])
+        self.gh.add(852, 'Done', state='CLOSED')
+        for n, said in ((851, '#851 is not labelled side-quest'), (852, '#852 is closed'), (853, 'there is no ticket #853')):
+            with self.subTest(n):
+                self.git('switch', '-q', '-C', f'side-{n}')
+                self.refused(said, 'save', str(n), self.LEFT)
+
+    def test_github_down_is_one_line_and_exit_1(self):
+        self.gh.down = True
+        self.refused('HTTP 502')
+
+    def test_saying_nothing_of_what_is_left_is_refused(self):
+        with self.assertRaises(SystemExit):
+            self.run_it('save', '850', ' ')
+
+
+if __name__ == '__main__':
+    unittest.main()
