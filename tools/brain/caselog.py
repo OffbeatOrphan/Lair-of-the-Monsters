@@ -1027,7 +1027,8 @@ def _json(r):
 def start_agent(cases, ids, run_dir, run=subprocess.run, popen=subprocess.Popen, env=None, name=None, cwd=REPO):
     """Starts the diagnosing agent and returns where it runs. Inside herdr (HERDR_ENV=1): a claude agent in a new pane
     of the workspace's `agents` tab (made when missing), prompted with the routine; outside it, `claude -p` detached,
-    its output in <cases>/<name>.log."""
+    its output in <cases>/<name>.log. Either way it has KF_AGENT=<name>, as kf-agent's agents do: it is no lead, so the
+    lead's hooks (session_page.py, ctx_nudge.py) leave it alone."""
     env = os.environ if env is None else env
     name = name or 'diag-' + datetime.datetime.now().strftime('%m%d-%H%M%S')
     text = prompt(cases, ids, run_dir)
@@ -1047,7 +1048,7 @@ def start_agent(cases, ids, run_dir, run=subprocess.run, popen=subprocess.Popen,
         pane = next((p['pane_id'] for p in herdr('pane', 'list').get('panes') or [] if p.get('tab_id') == tab), None)
         if pane is None:
             raise OSError('herdr has no pane in the agents tab')
-        new = herdr('pane', 'split', pane, '--direction', 'down', '--cwd', cwd)['pane']['pane_id']
+        new = herdr('pane', 'split', pane, '--direction', 'down', '--cwd', cwd, '--env', f'KF_AGENT={name}')['pane']['pane_id']
         herdr('agent', 'start', name, '--kind', 'claude', '--pane', new, '--', '--dangerously-skip-permissions')
         herdr('agent', 'prompt', name, text)  # no --wait: that waits out the agent's whole turn
 
@@ -1065,7 +1066,7 @@ def start_agent(cases, ids, run_dir, run=subprocess.run, popen=subprocess.Popen,
     out = os.path.join(cases, name + '.log')
     with open(out, 'w') as f:
         p = popen(['claude', '-p', text, '--dangerously-skip-permissions'], cwd=cwd, stdout=f, stderr=subprocess.STDOUT,
-                  stdin=subprocess.DEVNULL, start_new_session=True)
+                  env={**env, 'KF_AGENT': name}, stdin=subprocess.DEVNULL, start_new_session=True)
     return f'claude -p (pid {p.pid}), its output in {out}'
 
 

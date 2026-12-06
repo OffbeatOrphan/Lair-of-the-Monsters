@@ -117,8 +117,8 @@ class Steps(unittest.TestCase):
 
     def test_a_step_to_do_says_its_state_and_what_to_do(self):
         self.assertEqual(step_words(self.html, 821), '#821 Lamp colours read from the file free to start ▸ Type in a new '
-                                                     'session: /kf #821')
-        self.assertIn('<code>/kf #821</code>', self.html)
+                                                     'session: work on #821')
+        self.assertIn('<code>work on #821</code>', self.html)
 
     def test_a_piece_is_its_name_and_one_short_line(self):
         self.assertEqual(step_words(self.html, 'none'), 'The lamp fixes the release needs not a ticket yet')

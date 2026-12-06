@@ -57,11 +57,11 @@ class PageFromSnapshot(unittest.TestCase):
         for said in ('Main quest', 'The Lantern release', 'Path 1', 'Path 2', 'The token bucket', 'Retry on a busy answer',
                      'Barrier · lifts when #812 The token bucket is done',
                      'Barrier lifted · #801 A cache for the lookups is done', 'The lamp fixes the release needs',
-                     'Then: an agent does it.', '/kf #821',
+                     'Then: an agent does it.', 'work on #821',
                      'Building the token bucket',  # the now-file's objective
                      'The cache layer merged this morning, so the token bucket could start.'):
             self.assertIn(said, quest)
-        self.assertIn('<code>/kf #821</code>', section(self.page, 'quest'))
+        self.assertIn('<code>work on #821</code>', section(self.page, 'quest'))
         agents = text_of(section(self.page, 'agents'))
         for said in ('build-812', 'Building #812: the token bucket', 'working', 'review-831', 'asking you', 'build-801',
                      'finished', 'Slice 2 of 4: the refill test passes'):
@@ -84,7 +84,7 @@ class PageFromSnapshot(unittest.TestCase):
         self.assertNotIn('#820', waits)  # a lead session is on #812: the objective is #812, which needs nobody's go
         no_lead = text_of(section(sb.page(s.snapshot(now=None)), 'waits'))
         self.assertIn('#820 Which lamps the release needs', no_lead)  # no lead: the paths' objective, which needs the owner
-        self.assertIn('/kf #820', no_lead)
+        self.assertIn('work on #820', no_lead)
         strip = re.search(r'<div class="strip"[^>]*>(.*?)</div><!--strip-->', self.page, re.S)
         self.assertIsNotNone(strip)
         self.assertLess(self.page.index('class="strip"'), self.page.index('id="quest"'))  # at the very top

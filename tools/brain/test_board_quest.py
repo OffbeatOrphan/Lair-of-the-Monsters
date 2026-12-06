@@ -151,7 +151,7 @@ class ReadTheMap(unittest.TestCase):
     def test_with_no_lead_the_objective_is_the_first_step_that_needs_the_owner(self):
         o = self.quest['objective']
         self.assertEqual((o['number'], o['state'], o['what_to_do']),
-                         (820, bs.NEEDS_YOU, 'Type in a new session: `/kf #820` (a grilling)'))
+                         (820, bs.NEEDS_YOU, 'Type in a new session: `work on #820` (a grilling)'))
 
     def test_with_no_owner_step_the_objective_is_the_first_an_agent_can_do(self):
         node = dict(s.MAP_NODE, body='', subIssues={'nodes': s.MAP_NODE['subIssues']['nodes'][:3]})
@@ -205,9 +205,9 @@ class ReadTheMap(unittest.TestCase):
         # the step's own words: the page says "Then:" for a held one (#512 review: no prefix added here and parsed there)
         self.assertEqual(find(q, 813)['what_to_do'], 'An agent does it.')
         self.assertEqual(find(q, 821)['what_to_do'], 'Say `go` in the lamp session once the file is in.')
-        self.assertEqual(find(q, 870)['what_to_do'], 'Type in a new session: `/kf #870`')
+        self.assertEqual(find(q, 870)['what_to_do'], 'Type in a new session: `work on #870`')
         self.assertEqual(find(q, 'The lamp fixes the release needs')['what_to_do'],
-                         'Type in a new session: `/kf #800` to make it a ticket.')
+                         'Type in a new session: `work on #800` to make it a ticket.')
         for p in q['paths']:
             for st in bs.steps(p['items']):
                 if st['state'] != bs.DONE:
@@ -316,7 +316,7 @@ class Gather(unittest.TestCase):
         self.ctx.tracker = {'quest': {'issues': {'nodes': [claimed]}}}
         page = sb.page(s.snapshot(quest=bq.gather(self.ctx)['quest']))
         self.assertEqual(step_words(page, 812), '#812 The token bucket claimed, waiting ▸ No session is on it now. Type in '
-                                                'a new session: /kf #812')
+                                                'a new session: work on #812')
         self.assertIn('<li class="step claimed" data-state="claimed" data-number="812"', page)
 
     def test_not_read_yet_keeps_what_the_snapshot_has(self):

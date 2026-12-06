@@ -180,7 +180,7 @@ class NowFiles(unittest.TestCase):
         self.kf_now('A step of a session now gone')
         quest = s.snapshot(now=self.snap()['now'])
         self.assertNotIn('No session is leading', text_of(sb.page(quest)))  # review-owner-2-1: bookkeeping, not the owner's
-        self.assertIn('/kf #820', text_of(bn.objective_html(quest)))  # the paths' objective
+        self.assertIn('work on #820', text_of(bn.objective_html(quest)))  # the paths' objective
 
     def test_a_bad_ticket_or_wait_is_refused(self):
         with contextlib.redirect_stderr(io.StringIO()):
@@ -236,9 +236,9 @@ class Objective(unittest.TestCase):
 
     def test_with_no_lead_the_paths_objective(self):
         o = bn.objective(s.snapshot(now=None))
-        self.assertEqual((o['number'], o['needs_owner'], o['how']), (820, True, 'Type in a new session: `/kf #820` (a grilling)'))
+        self.assertEqual((o['number'], o['needs_owner'], o['how']), (820, True, 'Type in a new session: `work on #820` (a grilling)'))
         html = bn.objective_html(s.snapshot(now=None))
-        self.assertIn('<code>/kf #820</code>', html)
+        self.assertIn('<code>work on #820</code>', html)
         self.assertNotIn('No session is leading', text_of(html))  # review-owner-2-1
 
     def test_with_no_lead_the_box_says_the_steps_state_and_what_comes_next(self):
@@ -254,7 +254,7 @@ class Objective(unittest.TestCase):
         self.assertEqual(o['number'], 820)
         box = text_of(bn.objective_html(s.snapshot(now=now)))
         self.assertIn('Current objective #820 Which lamps the release needs', box)
-        self.assertIn('How you got here: Opened from the map. What to do: Type in a new session: /kf #820 (a grilling)', box)
+        self.assertIn('How you got here: Opened from the map. What to do: Type in a new session: work on #820 (a grilling)', box)
         self.assertNotIn('No session is leading', box)  # a session leads; it is just not on a step
 
     def test_a_step_needing_the_owner_waits_on_them_while_the_lead_is_on_no_ticket(self):
