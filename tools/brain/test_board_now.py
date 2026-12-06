@@ -367,10 +367,10 @@ class OnAndOffTheRoad(unittest.TestCase):
         self.assertEqual(self.also([dict(lead('l', 77), doing='Closing up', how='')]), 'Also going on Closing up (#77) Nothing to type.')
 
     def test_a_lead_that_waits_on_the_owner_or_is_paused_says_so(self):
-        self.assertIn('Merging. Say go in this session.',
-                      self.also([dict(lead('l', 595), doing='Merging', waits_on='owner', how='Say `go` in this session.')]))
-        self.assertIn('<code>go</code>', self.page)
-        self.assertIn('see Waits on you.', self.also([dict(lead('l', 595), doing='Merging', waits_on='owner', how='')]))
+        box = self.also([dict(lead('l', 595), doing='Merging', waits_on='owner', how='Say `go` in this session.')])
+        self.assertIn('Merging. It waits on you: see Waits on you.', box)  # the words to type are said once, there
+        self.assertNotIn('Say go', box)
+        self.assertIn('Say go in this session.', text_of(section(self.page, 'waits')))
         self.assertIn('Paused by you: the merge. Say go to carry on.', self.also([dict(lead('l', 595), paused='the merge')]))
 
     def test_agents_off_the_road_are_one_piece_of_work_a_spec(self):

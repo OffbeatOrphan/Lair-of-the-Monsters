@@ -215,7 +215,7 @@ def _also_html(snap, work):
     name = title + (f' (#{n})' if n else '')
     url = _title(snap, n)[1] if n else ''
     if now:
-        how = now['how'] or ('It waits on you: see Waits on you.' if now.get('waits_on') == 'owner' else 'Nothing to type.')
+        how = 'It waits on you: see Waits on you.' if now.get('waits_on') == 'owner' else now['how'] or 'Nothing to type.'
         sub = (f"{doing.rstrip('.')}. " if ticket else '') + how
     else:
         count = len(work['agents'])
