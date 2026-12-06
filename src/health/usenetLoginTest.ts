@@ -14,7 +14,11 @@ export interface UsenetLogin {
   /** "Verify TLS certificates" as the form has it; the saved setting when left out. */
   verifyTlsCertificates?: boolean;
 }
-export interface LoginResult { ok: boolean; message: string }
+export interface LoginResult {
+  ok: boolean; message: string;
+  /** The server rejected the username or password (481, 482), or wants one and has none: the same login fails again. */
+  rejected?: boolean;
+}
 
 const TIMEOUT_MS = 10_000;
 
@@ -67,7 +71,7 @@ export function testUsenetLogin(s: UsenetLogin): Promise<LoginResult> {
         } else if (stage === 'read') {
           const answer = noLoginAnswer(line);
           if (answer === 'reads') return finish({ ok: true, message: 'Connected (the server asked for no login)' });
-          return finish({ ok: false, message: answer === 'needs-login'
+          return finish({ ok: false, rejected: answer === 'needs-login', message: answer === 'needs-login'
             ? 'This server needs a login: enter the username and password from your provider\'s welcome email.'
             : `The server refused to serve without a login ("${line.trim()}"). Enter the username and password from your provider's welcome email.` });
         } else if (code === '281') {
@@ -76,7 +80,7 @@ export function testUsenetLogin(s: UsenetLogin): Promise<LoginResult> {
           stage = 'pass';
           socket.write(`AUTHINFO PASS ${s.password}\r\n`);
         } else if (code === '481' || code === '482') {
-          return finish({ ok: false, message: stage === 'pass'
+          return finish({ ok: false, rejected: true, message: stage === 'pass'
             ? 'Login failed: the server rejected the password. Check the username and password.'
             : 'Login failed: the server rejected the username.' });
         } else if (code === '502') {
