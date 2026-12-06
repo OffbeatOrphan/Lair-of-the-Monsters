@@ -82,7 +82,7 @@ class PrWatchTest(unittest.TestCase):
                 (RUNNING, no_git, 'PR #230 STILL RUNNING at b025f27: 2 of 3 checks passed, none failed; waiting for a4-isolated'),
                 (dict(GREEN, statusCheckRollup=[]), no_git, 'PR #230 STILL RUNNING at b025f27: no check has started yet'),
                 (GREEN, git_on('retro-218-fixes-229', 'c0ffee1' + '0' * 33),
-                 'PR #230 STILL RUNNING: head still at b025f27, c0ffee1 has not arrived yet'),
+                 'PR #230 NOT JUDGED: GitHub has b025f27, not c0ffee1'),
                 (GREEN, no_git, 'PR #230 GREEN at b025f27')):
             slept = []
             code, lines = run(['230', '--now'], FakeGh(answer), slept, git)

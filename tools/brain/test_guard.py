@@ -478,8 +478,8 @@ class CiStateTest(GuardCase):
                     'gh -R o/r pr checks 5', 'gh pr -R o/r checks 5', 'gh pr --repo=o/r checks 5', 'GH_REPO=o/r gh pr checks 5'):
             code, err = self.hook(cmd)
             self.assertEqual(code, 2, cmd)
-            self.assertIn('python3 -I tools/brain/prwatch.py <n> --now', err, cmd)
-        for cmd in ('gh pr view 5', 'gh pr list', 'git commit -m "no gh pr checks"', 'python3 -I tools/brain/prwatch.py 662 --now',
+            self.assertIn('python3 -I tools/brain/prwatch.py <n> --now [--sha <commit>]', err, cmd)
+        for cmd in ('gh pr view 5', 'gh pr list', 'gh pr checks --help', 'gh pr checks -h', 'git commit -m "no gh pr checks"', 'python3 -I tools/brain/prwatch.py 662 --now',
                     'gh issue comment 5 --body "gh pr checks exits 8"', 'gh pr comment 5 --body checks'):
             self.assertEqual(self.hook(cmd), (0, ''), cmd)
 

@@ -12,7 +12,8 @@ commit), then polls every --interval seconds (default 5) and exits on the first 
     PR #230 TIMEOUT at b025f27: ...       exit 3: still running after --timeout seconds (default 1800)
 
 `--now` says GREEN or RED as above, or "PR #230 STILL RUNNING at b025f27: 2 of 3 checks passed, none failed; waiting for
-a4-isolated" with exit 0: Claude Code shows any other exit as an error, as it did `gh pr checks`'s 8 (#683).
+a4-isolated" with exit 0: Claude Code shows any other exit as an error, as it did `gh pr checks`'s 8 (#683). When
+GitHub's head is not the commit asked about, it says NOT JUDGED and names both (exit 0).
 
 It judges only the commit it was told to wait for (#392): GitHub can take seconds to move a PR's head after a push, and
 a watch started at once used to say GREEN for the commit before. `--sha COMMIT` (7 or more hex digits) names that
@@ -135,7 +136,7 @@ def main(argv, run_gh=gh, sleep=time.sleep, clock=time.monotonic, run_git=git):
                 want = local_head(answer.get('headRefName'), run_git)
             if want and not full.startswith(want):
                 if now:
-                    print(f'PR #{pr} STILL RUNNING: head still at {sha}, {want[:7]} has not arrived yet', flush=True)
+                    print(f'PR #{pr} NOT JUDGED: GitHub has {sha}, not {want[:7]} (not pushed, just pushed, or this checkout is behind)', flush=True)
                     return 0
                 if not said_wait:
                     print(f'PR #{pr}: head still at {sha}, waiting for {want[:7]} to arrive', flush=True)
