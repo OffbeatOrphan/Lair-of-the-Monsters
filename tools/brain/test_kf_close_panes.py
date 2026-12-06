@@ -199,6 +199,142 @@ class Builder(Case):
         self.git('push', '-q', 'origin', ':fix-812', cwd=self.lantern)
         self.closes()
 
+    def test_the_owner_has_30_minutes_to_read_what_it_said_after_the_merge(self):
+        self.say(f'Built it.\n\nDONE fix-812 {self.sha}\n', ago=10 * MIN)
+        self.stays('closes in 20 min')
+        self.say(f'Built it.\n\nDONE fix-812 {self.sha}\n')
+        self.talk((5, 'assistant', 'One more thing.'))
+        self.stays('closes in 25 min')
+
+
+class StaysOpen(Case):
+    """What must never be closed."""
+
+    def test_at_work_at_a_question_or_unknown(self):
+        for status in ('working', 'blocked', 'unknown', None):
+            with self.subTest(status):
+                self.panes[0]['agent_status'] = status
+                self.stays('herdr says it is')
+
+    def test_a_command_it_started_still_runs(self):
+        p = subprocess.Popen(['sleep', '61'], env=dict(self.env, CLAUDE_CODE_SESSION_ID=SID))
+        self.addCleanup(p.wait)
+        self.addCleanup(p.kill)
+        self.stays('still running: sleep 61')
+
+    def test_a_prompt_after_its_report(self):
+        self.talk((60, 'user', 'And the other lamp?'), (59, 'assistant', 'Looking.'))
+        self.stays('older than its last prompt')
+
+    def test_sent_back_for_repairs_with_another_report(self):
+        self.talk((60, 'user', f'Repair it. Report: {self.notes}/fix-812/fix.md. End with `DONE <branch> <sha>`.'), (59, 'assistant', 'On it.'))
+        self.stays('fix.md')
+        self.write(f'{self.notes}/fix-812/fix.md', f'DONE fix-812 {self.sha}\n', ago=58 * MIN)
+        self.closes()
+
+    def test_no_report_or_one_that_says_blocked(self):
+        self.say('BLOCKED: teal or blue?\n')
+        self.stays('teal or blue?')
+        os.remove(self.report)
+        self.stays('no finished report')
+        self.record(report=None)
+        self.stays('no report')
+
+    def test_work_not_committed(self):
+        self.write(f'{self.wt}/new.ts', 'x')
+        self.stays('not committed')
+
+    def test_work_not_committed_on_another_branch(self):  # its own branch is merged and gone
+        self.git('switch', '-q', '-c', 'next-813')
+        self.git('branch', '-D', 'fix-812')
+        self.write(f'{self.wt}/new.ts', 'x')
+        self.stays('not committed')
+
+    def test_a_commit_not_pushed(self):
+        self.commit(push=False)
+        self.stays('another commit')
+
+    def test_a_commit_not_pushed_on_another_branch(self):
+        self.git('switch', '-q', '-c', 'next-813')
+        self.commit(push=False)
+        self.stays('not pushed')
+
+    def test_a_commit_not_pushed_on_its_branch_that_is_checked_out_nowhere(self):
+        self.commit(push=False)
+        self.git('switch', '-q', '--detach', self.sha)
+        self.stays('newer work')
+
+    def test_a_newer_commit_only_in_an_integration_branch(self):
+        self.commit()
+        self.merge(into='lamps-800')
+        self.stays('newer work')
+        self.git('worktree', 'remove', self.wt, cwd=self.lantern)
+        self.git('branch', '-D', 'fix-812', cwd=self.lantern)
+        self.stays('newer work')  # GitHub's copy of the branch has it
+
+    def test_github_does_not_answer(self):
+        self.git('remote', 'set-url', 'origin', f'{self.home}/gone.git')
+        self.stays('GitHub')
+
+    def test_text_in_its_input_line(self):
+        for typed in ('wait, one m', '[Image #1]'):
+            with self.subTest(typed):
+                self.panes[0]['screens'] = [screen(typed)]
+                self.stays('typed in the input line')
+
+    def test_text_typed_between_the_two_looks(self):
+        self.panes[0]['screens'] = [screen(), screen('w')]
+        self.stays('typed in the input line')
+
+    def test_an_input_line_that_cannot_be_seen(self):
+        for shown in ('DONE', f'{RULE}\r\n Trust this folder?\r\n{RULE}', f'─── ↑ 3 more {RULE}\r\n❯\xa0\r\n{RULE}'):
+            with self.subTest(shown):
+                self.panes[0]['screens'] = [shown]
+                self.stays('cannot be seen')
+        self.panes[0].update(screens=[screen()], scroll={'offset_from_bottom': 4})
+        self.stays('cannot be seen')
+
+    def test_the_pane_the_owner_is_in(self):
+        self.panes[0]['focused'] = True
+        self.stays('the owner is in it')
+
+    def test_a_question_to_the_owner(self):
+        self.panes[0]['tokens'] = {'ask': '❓ teal or blue?'}
+        self.stays('a question to the owner')
+        self.panes[0]['tokens'] = {}
+        self.talk((80, 'assistant', 'Which one?\n- teal\n- blue'))
+        self.stays('asks something')
+
+    def test_a_lead_or_the_owners_own_pane(self):
+        self.panes[0]['name'] = None
+        self.stays('not a helper')
+        self.panes[0]['name'] = 'kf-1206-162052'  # kf-next's: no kf-agent record
+        self.stays('not a helper')
+
+    def test_a_session_under_a_helpers_name_that_kf_agent_did_not_start(self):
+        self.panes = []
+        self.pane('fix-812', SID, self.wt, kf_agent=False)
+        self.stays('not a helper')
+
+    def test_a_helper_that_leads(self):
+        kf_state.write(f'{self.notes}/now', 'fix-812', {'session': 'fix-812', 'doing': 'x'})
+        self.stays('not a helper')
+
+    def test_another_session_in_the_pane_by_now(self):
+        self.panes[0]['agent_session'] = {'value': None}
+        self.stays('cannot tell')
+
+    def test_something_unforeseen_leaves_it_open_and_the_next_one_is_looked_at(self):
+        self.pane('odd-813', SID, self.wt)
+        self.panes.reverse()
+        self.write(f'{self.notes}/agents/odd-813.json', '["odd"]')
+        self.closes()
+        self.assertIn('odd-813: stays open: cannot tell', self.out)
+
+    def test_dry_closes_nothing(self):
+        self.assertEqual(self.run_it('--dry'), [])
+        self.assertIn('fix-812: would close', self.out)
+
 
 if __name__ == '__main__':
     unittest.main()
