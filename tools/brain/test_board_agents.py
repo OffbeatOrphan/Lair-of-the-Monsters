@@ -278,8 +278,25 @@ class ActivityFromRecords(unittest.TestCase):
                 self.assertEqual(got['status'], status)
                 html = ba.section({'agents': [got], 'taken': '2026-12-03T02:14:00Z'})
                 self.assertIn(f'>{words}</td>', html)
-                if status in ('missing', 'stopped', 'quiet'):
-                    self.assertIn(answer[1][0], html)
+
+    def test_the_tools_reasons_are_said_in_plain_words(self):
+        for answer, reason, words in (
+                (kw.MISSING, 'board-801 is not on GitHub', 'its work is not all on GitHub'),
+                (kw.MISSING, "GitHub's board-801 is at 1234567, not abc1234", 'its work is not all on GitHub'),
+                (kw.MISSING, 'not committed: a.py, b.py and 3 more', 'some of its work is not committed'),
+                (kw.MISSING, 'no recorded run of npm run check on 9ba6120', 'its tests have not passed on its last commit'),
+                (kw.MISSING, 'its brief does not say how to end, so I cannot tell whether it had work to commit (--review: it had '
+                             'none)', 'the board cannot tell if all its work is done'),
+                (kw.MISSING, 'its report does not end with a DONE line (`DONE <name>`)', 'its report is not finished'),
+                (kw.STOPPED, 'BLOCKED: which of the two?', 'it has a question for the lead'),
+                (kw.STOPPED, 'API Error: Connection lost. (83 min ago)', 'an error or a usage limit'),
+                (kw.STOPPED, "cannot tell: OSError('x')", 'the board cannot tell if all its work is done'),
+                (kw.QUIET, 'last sign of life 65 min ago', 'last sign of life 65 min ago')):
+            self.answer = (answer, [reason])
+            got = {a['name']: a for a in self.gather()}['build-801']
+            self.assertEqual(got['why'], words, reason)
+            self.assertIn(words, ba.section({'agents': [got], 'taken': '2026-12-03T02:14:00Z'}))
+        self.assertRegex(' '.join(ba.CSS.split()), r'table\.agents td:first-child\{white-space:nowrap')  # a name stays whole
 
     def test_an_agent_herdr_sees_working_or_asking_is_not_asked_about(self):
         asked = []
@@ -298,6 +315,7 @@ class ActivityFromRecords(unittest.TestCase):
         self.assertEqual((got['lead-8']['status'], got['lead-8']['ticket']), ('leading', None))  # board_who reads its now-file
         html = ba.section({'agents': [got['lead-8']], 'taken': '2026-12-03T02:14:00Z'})
         self.assertIn('Merging the cache<span class="hint">Said 1 h ago</span>', html)
+        self.assertIn('<td class="st-working">leads</td>', html)
 
     def test_a_ticket_comes_from_the_record_never_from_the_terminal_title(self):
         # #512 review, Spec 9 (stories 43, 47): an idle session titled "#274" is not working on #274
@@ -421,6 +439,14 @@ class CheckerTest(unittest.TestCase):
         answer, why = self.checker(wait=True)(self.AGENT, self.report)
         self.assertEqual(answer, kw.STOPPED)
         self.assertIn('cannot tell', why[0])
+
+    def test_it_runs_the_real_look(self):
+        from unittest import mock
+        self.write('Read it.\n\nDONE review-x', 1)
+        with mock.patch.object(kw, 'herdr_agent', lambda name: {'agent_status': 'done', 'cwd': self.dir.name}):
+            answer, why = ba.Checker(transcripts=self.dir.name, wait=True)(dict(self.AGENT, agent_session=None), self.report)
+        self.assertEqual(answer, kw.MISSING)
+        self.assertIn('no transcript of it is at hand', why[0])  # the tool's own words, not a wrong call's "cannot tell"
 
     def test_the_boards_service_asks_the_real_tool(self):
         import statusboard as sb

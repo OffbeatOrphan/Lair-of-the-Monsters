@@ -38,8 +38,8 @@ class FakeGh:
     """Answers `gh api` for the sub-issues of the parents it knows, the maps labelled `milestone:current` and the open
     issues (two a page), and refuses anything else, as gh does (a 404 for another issue)."""
 
-    def __init__(self, issues, parent=frontier.DEFAULT_PARENT, milestone=None, road=(), open_issues=()):
-        self.subs = {parent: issues}  # a list of entries, or the raw text gh printed
+    def __init__(self, issues, parent=frontier.DEFAULT_PARENT, milestone=None, road=(), open_issues=(), loose=()):
+        self.subs = {frontier.LOOSE: list(loose), parent: issues}  # a list of entries, or the raw text gh printed
         self.maps = [] if milestone is None else [sub_issue(milestone, title='Map: the Road to the Beta', labels=['spec'])]
         self.open = open_issues  # an iterable, or the error gh fails with
         if milestone is not None:
@@ -160,6 +160,19 @@ class MilestoneTest(unittest.TestCase):
             'On the Road to the Milestone (#484 Map: the Road to the Beta):', '#573 [ready-for-agent] Ticket 573',
             'Off the Road (#183):', '#590 [ready-for-agent] Ticket 590']))
 
+    def test_the_loose_tickets_map_is_listed_and_a_real_specs_tickets_are_not(self):
+        # #646 holds what #183 has no room for; #425's tickets are built as one
+        gh = FakeGh([sub_issue(425, labels=['spec']), sub_issue(646, labels=['spec'])], loose=[sub_issue(633)])
+        gh.subs[425] = [sub_issue(454)]
+        self.assertEqual(run([], gh)[1].splitlines()[-2:], ['Off the Road (#646):', '#633 [ready-for-agent] Ticket 633'])
+
+    def test_a_map_near_githubs_limit_is_said(self):
+        full = [sub_issue(n, state='closed') for n in range(1000, 1095)]
+        _, _, err = run_with_stderr([], FakeGh(full))
+        self.assertEqual(err, 'Warning: #183 has 95 sub-issues and GitHub takes 100 at most: put new tickets under another map '
+                              '(docs/agents/issue-tracker.md).\n')
+        self.assertEqual(run_with_stderr([], FakeGh(full[1:]))[2], '')
+
     def test_a_road_with_only_a_spec_left_names_the_spec(self):
         road = [sub_issue(574, labels=['spec'], assignees=['ReyesPascal']), sub_issue(565, labels=['spec'], state='closed')]
         code, out = run([], FakeGh([sub_issue(590)], milestone=484, road=road))
@@ -186,7 +199,7 @@ class LooseEndsTest(unittest.TestCase):
     def test_an_open_ticket_under_no_map_is_named(self):
         err = self.err([open_issue(183), open_issue(484, (183, 'OPEN')), open_issue(590, (183, 'OPEN')), open_issue(548)])
         self.assertEqual(err.splitlines(), [
-            'Warning: open tickets no map leads to, so no list shows them (put each under #484 or #183):',
+            'Warning: open tickets no map leads to, so no list shows them (put each under #484, #183 or #646):',
             '  #548 Ticket 548'])
 
     def test_a_ticket_left_under_a_closed_spec_is_named_with_it(self):

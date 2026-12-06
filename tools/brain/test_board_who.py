@@ -4,6 +4,8 @@ the parts that ask it (board_quest, board_asks) and the page they draw.
     python3 -I -m unittest discover -s tools/brain -p 'test_board_who.py'
 """
 import copy
+import json
+import os
 import re
 import types
 import unittest
@@ -127,13 +129,13 @@ class Claimed(unittest.TestCase):
         self.assertIn('▸ Waits on #801 A cache.', step_words(b.page, 812))
 
     def test_an_agent_that_stopped_is_named_with_why(self):
-        b = self.claimed(agents=[agent('build-812', 812, 'stopped', why='API Error: connection lost (83 min ago)')])
+        b = self.claimed(agents=[agent('build-812', 812, 'stopped', why='an error or a usage limit')])
         self.assertEqual(b.step(812)['state'], bs.CLAIMED)
-        self.assertIn('build-812 stopped: API Error: connection lost (83 min ago).', step_words(b.page, 812))
+        self.assertIn('▸ build-812 stopped: an error or a usage limit. Type in a new session: /kf #812', step_words(b.page, 812))
 
     def test_an_agent_that_only_says_finished_is_not_believed(self):
-        b = self.claimed(agents=[agent('build-812', 812, 'missing', why='build-812 is not on GitHub')])
-        self.assertIn('build-812 says finished, but something is missing: build-812 is not on GitHub.', step_words(b.page, 812))
+        b = self.claimed(agents=[agent('build-812', 812, 'missing', why='its work is not all on GitHub')])
+        self.assertIn('build-812 says finished, but something is missing: its work is not all on GitHub. Type in a new session: /kf #812', step_words(b.page, 812))
 
     def test_a_worked_on_step_beats_a_claim(self):
         self.assertEqual(self.claimed(agents=[agent('build-812', 812)]).step(812)['state'], bs.WORKING)
@@ -168,10 +170,32 @@ class StuckPrs(unittest.TestCase):
                           self.side(agents=agents))
 
     def checks(self, *runs, ci='FAILURE', mergeable='MERGEABLE'):
+        """One check suite with these attempts, as GitHub lists them (fixtures/2026-12-03-rerun-check)."""
         node = self.pr(mergeable=mergeable)
-        node['commits']['nodes'][0]['commit']['statusCheckRollup'] = {'state': ci, 'contexts': {'nodes': [
-            {'name': n, 'status': st, 'conclusion': c, 'startedAt': f'2026-12-03T15:0{i}:00Z'} for i, (n, st, c) in enumerate(runs)]}}
+        node['commits']['nodes'][0]['commit'] = {'statusCheckRollup': {'state': ci}, 'checkSuites': {'nodes': [{'checkRuns': {'nodes': [
+            {'name': n, 'status': st, 'conclusion': c, 'startedAt': f'2026-12-03T15:0{i}:00Z'} for i, (n, st, c) in enumerate(runs)]}}]}}
         return Board([SPEC], prs=[node]).box('side')
+
+    def test_the_real_answer_of_a_rerun(self):
+        with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'fixtures', '2026-12-03-rerun-check', 'commit.json')) as f:
+            commit = json.load(f)
+        node = self.pr(mergeable='MERGEABLE')
+        node['commits']['nodes'][0]['commit'] = commit
+        self.assertNotIn('#586', Board([SPEC], prs=[node]).box('side'))  # run again and passed
+        newest = commit['checkSuites']['nodes'][2]['checkRuns']['nodes'][0]
+        for status, started in (('IN_PROGRESS', newest['startedAt']), ('QUEUED', None)):  # as it was while it ran
+            newest.update(status=status, conclusion=None, startedAt=started)
+            commit['statusCheckRollup']['state'] = 'PENDING'
+            self.assertIn('Fix PR #586 : its checks are running again.', Board([SPEC], prs=[node]).box('side'))
+        self.assertIn('checkRuns(first:50,filterBy:{checkType:ALL})', ba.graphql('o/r'))
+
+    def test_the_same_check_of_another_workflow_run_is_no_rerun(self):
+        node = self.pr(mergeable='MERGEABLE')
+        runs = [{'name': 'A4 test', 'status': 'COMPLETED', 'conclusion': 'FAILURE', 'startedAt': '1'},
+                {'name': 'A4 test', 'status': 'IN_PROGRESS', 'conclusion': None, 'startedAt': '2'}]
+        node['commits']['nodes'][0]['commit'] = {'statusCheckRollup': {'state': 'FAILURE'}, 'checkSuites': {
+            'nodes': [{'checkRuns': {'nodes': [r]}} for r in runs]}}
+        self.assertIn('its checks failed', Board([SPEC], prs=[node]).box('side'))
 
     def test_a_failed_check_running_again_is_said_and_is_not_failed(self):
         for ci in ('FAILURE', 'PENDING'):
@@ -179,6 +203,21 @@ class StuckPrs(unittest.TestCase):
             self.assertIn('Fix PR #586 : its checks are running again.', box)
             self.assertNotIn('its checks failed', box)
             self.assertNotIn('Say: fix PR', box)
+
+    def test_whoever_is_on_the_spec_is_on_its_tickets_pr(self):
+        node = s.pr_node(dict(s.PRS[0], number=90, closes=[{'number': 575, 'title': 'x'}]))
+        for above, on in ((574, True), (800, False), (183, False)):  # a lead on the whole map is on no PR of its own
+            b = Board([SPEC], [open_node(575, above), open_node(800, labels=['milestone:current'])], leads=[lead('lead-7', above)], prs=[node])
+            self.assertEqual('Being worked on: lead-7.' in b.box('side'), on, above)
+
+    def test_a_lead_in_the_prs_worktree_is_named_once(self):
+        row = agent('old', None, 'leading', branch='updater-574')
+        for status in ('leading', 'working'):
+            self.assertIn('Being worked on: old.', self.side(leads=[lead('old', 574)], agents=[dict(row, status=status)]))
+
+    def test_a_branch_called_a_plain_word_is_not_found_in_prose(self):
+        node = s.pr_node(dict(s.PRS[0], number=90, head='docs', closes=[]))
+        self.assertIn('Say: fix PR #90', Board([SPEC], leads=[lead('l', None, doing='Writing the docs')], prs=[node]).box('side'))
 
     def test_one_failed_check_not_rerun_is_still_failed(self):
         box = self.checks(('A4 test', 'COMPLETED', 'FAILURE'), ('A4 test', 'QUEUED', None), ('Small tests', 'COMPLETED', 'FAILURE'))
@@ -227,6 +266,30 @@ class OnlyTheOwnerStarts(unittest.TestCase):
                 open_node(583, 574, ['ready-for-human'], blocked_by=[(582, 'Proof', 'OPEN')])]
         b = Board([self.STEPS[1]], subs, leads=[lead('lead-7', 574)])
         self.assertEqual(b.box('waits'), 'Waits on you #582 Proof on the blank machine Type in a new session: /kf #582')
+
+    def test_an_agent_that_left_does_not_hide_it(self):
+        # the review of #620: one idle, stopped or wrongly "missing" agent emptied the box
+        spec = s.issue_node(574, 'The updater', labels=['spec'], assignees=['x'])
+        subs = [open_node(575, 574), open_node(582, 574, ['ready-for-human'], title='Proof')]
+        for status, say in (('stopped', '/mattpocock-skills:implement-spec #574'), ('missing', '/mattpocock-skills:implement-spec #574'),
+                            ('quiet', '/mattpocock-skills:implement-spec #574'), ('idle', 'Say go in the b574 session')):
+            with self.subTest(status):
+                box = Board([spec], subs, leads=[lead('l', 9)], agents=[agent('b574', 575, status), agent('p', 582, status)]).box('waits')
+                self.assertIn('#574 The updater', box)
+                self.assertIn(say, box)
+                self.assertIn('#582 Proof', box)
+
+    def test_a_ticket_under_two_steps_is_listed_once(self):
+        steps = [s.issue_node(574, 'The updater', labels=['spec']), s.issue_node(580, 'Inside it', labels=['spec'])]
+        b = Board(steps, [open_node(580, 574), open_node(582, 580, ['ready-for-human'], title='Proof')], leads=[lead('l', 9)])
+        self.assertEqual(b.box('waits').count('#582 Proof'), 1)
+
+    def test_it_stops_no_work_so_the_box_is_not_magenta(self):
+        # the owner's box means "work is stopped until the owner acts" (grill-status-board.md, Q3)
+        b = Board(self.STEPS, leads=[lead('lead-7', 461)])
+        self.assertIn('<section id="waits" class="box">', b.page)
+        b = Board(self.STEPS, leads=[lead('lead-7', 461, waits_on='owner')])
+        self.assertIn('<section id="waits" class="box you">', b.page)
 
     def test_with_no_lead_the_objective_is_said_once(self):
         b = Board(self.STEPS[:1])

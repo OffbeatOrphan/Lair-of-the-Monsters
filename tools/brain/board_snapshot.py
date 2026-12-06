@@ -45,14 +45,14 @@ Barrier: kind 'barrier'; holder {'number', 'title'} (the step whose being done l
         closed_at (ISO or None: when the holder closed, for the one-time animation within 24 hours); items [Item]
 
 Agent (#509; `kf-agent`'s record joined with herdr; only agents in the KaijuFlow repo, its worktrees or the notes,
-never the lead session):
+never the newest lead session, whose now-file is `now`):
     name; ticket (int or None: from its kf-agent record only, never its title); doing (what it is doing); status (one of AGENT_STATUS: 'working' and
     'asking' (blocked) from herdr; an agent with a report is else judged by kf_wait_agent.py (#607, #620): 'finished',
     'missing', 'stopped', 'quiet', 'working' between turns, 'checking' until judged; one without is 'idle'; another live
-    lead is 'leading'); why (the first reason of that answer, or ''); branch (its worktree's, or None); report (its report
+    lead is 'leading'); why (the first reason of that answer in plain words, or ''); branch (its worktree's, or None); report (its report
     path, from its record, or None); progress ({'updated': ISO, 'last': str}, from `<report>-progress.md`, or None); cwd
 
-SideQuest (#510): kind ('pr' or 'issue'); number; title; url; why (a stuck PR's reason, or ''); on ("Being worked on:
+SideQuest (#510; an issue's also `claimed`, bool): kind ('pr' or 'issue'); number; title; url; why (a stuck PR's reason, or ''); on ("Being worked on:
     lead-7.", "Claimed, waiting." or ''; board_who.py); say (the words to say to start it, '' when someone is on it); done (bool: a closed `side-quest` issue stays, gold)
 
 Chore (#510, a `chore` issue): number; title; url; say (the body's "Say: `<words>`")

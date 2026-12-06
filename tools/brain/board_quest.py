@@ -301,11 +301,14 @@ def read_quest(maps, extra=None, now=None, agents=(), leads=None, issues=None):
 
     def claimed_words(key, own, waits):
         """What a claimed step waits on: the agent that left it, a blocker, or a session."""
-        if who[key]['left']:
-            return ' '.join(board_who.left_words(a, key) for a in who[key]['left'])
+        to_type = f'Type in a new session: `/kf #{key}`' if own == 'An agent does it.' else own
+        left = who[key]['left']
+        if left:
+            idle = any(a['status'] == 'idle' for a in left)  # its words say what to do
+            return ' '.join([*(board_who.left_words(a, key) for a in left), *([] if idle or waits else [to_type])])
         if waits:
             return 'Waits on ' + '; '.join(f"#{w['number']} {w['title']}" for w in waits) + '.'
-        return 'No session is on it now. ' + (f'Type in a new session: `/kf #{key}`' if own == 'An agent does it.' else own)
+        return 'No session is on it now. ' + to_type
 
     def make(key):
         st = state(key)
@@ -352,23 +355,28 @@ def read_quest(maps, extra=None, now=None, agents=(), leads=None, issues=None):
         steps[pick]['state'] = bs.NEEDS_YOU
 
     def owner_starts():
-        """What only the owner can start, nothing open holds and nobody is on, in path order."""
-        out = []
+        """What only the owner can start, nothing open holds and nobody works on, in path order. An agent that left it
+        (stopped, quiet, something missing) starts nothing; a session idle on it is where the owner says go."""
+        out = {}
+
+        def add(n, title, say, left):
+            idle = next((a for a in left if a['status'] == 'idle'), None)
+            out.setdefault(n, {'what': f'#{n} {title}', 'say': board_who.left_words(idle, n) if idle else say})
         for k in order:
             st = steps[k]
             if isinstance(k, str):
                 if not st['waits_on']:
-                    out.append({'what': st['title'], 'say': st['what_to_do']})
+                    out[k] = {'what': st['title'], 'say': st['what_to_do']}
                 continue
-            if st['state'] in (bs.FREE, bs.NEEDS_YOU, bs.CLAIMED) and not st['waits_on'] and not who[k]['left'] and (
+            if st['state'] in (bs.FREE, bs.NEEDS_YOU, bs.CLAIMED) and not st['waits_on'] and (
                     _labels(nodes[k]) & (OWNER_LABELS | {'spec'})):
-                out.append({'what': f"#{k} {st['title']}", 'say': _what_to_do(nodes[k], below[k], k in claimed)})
+                add(k, st['title'], _what_to_do(nodes[k], below[k], k in claimed), who[k]['left'])
             for n in below[k] if st['state'] not in (bs.DONE, bs.HELD) else ():
-                t = issues[n]
-                if n not in nodes and _labels(t) & OWNER_LABELS and not any(board_who.on({n}, leads, agents).values()) and (
+                t, on = issues[n], board_who.on({n}, leads, agents)
+                if n not in nodes and _labels(t) & OWNER_LABELS and not (on['leads'] or on['agents']) and (
                         not any(b['state'] != 'CLOSED' for b in t['blockedBy']['nodes'])):
-                    out.append({'what': f"#{n} {clean(t['title'])}", 'say': _what_to_do(t)})
-        return out
+                    add(n, clean(t['title']), _what_to_do(t), on['left'])
+        return list(out.values())
 
     def build(items):
         out = []

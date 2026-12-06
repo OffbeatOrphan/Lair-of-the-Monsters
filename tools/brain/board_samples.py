@@ -131,8 +131,8 @@ SIDE_QUESTS = [
     {'kind': 'pr', 'number': 831, 'title': 'Wicks: merge the two lists', 'url': PRS[0]['url'],
      'why': 'it conflicts with main and its checks failed', 'on': '', 'say': 'fix PR #831', 'done': False},
     {'kind': 'issue', 'number': 850, 'title': 'Tidy the lamp test names', 'url': url(850), 'why': '',
-     'on': '', 'say': 'start side quest #850', 'done': False},
-    {'kind': 'issue', 'number': 851, 'title': 'Spell the wick sizes one way', 'url': url(851), 'why': '', 'on': '', 'say': '',
+     'on': '', 'claimed': False, 'say': 'start side quest #850', 'done': False},
+    {'kind': 'issue', 'number': 851, 'title': 'Spell the wick sizes one way', 'url': url(851), 'why': '', 'on': '', 'claimed': False, 'say': '',
      'done': True},
 ]
 CHORES = [

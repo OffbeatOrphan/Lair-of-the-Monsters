@@ -27,8 +27,24 @@ from board_words import ago, e, first_sentence, iso, plain
 HERDR_STATUS = {'working': 'working', 'blocked': 'asking'}  # any other: with a report, what Checker says; else idle
 CHECKED = {kf_wait_agent.FINISHED: 'finished', kf_wait_agent.WORKING: 'working', kf_wait_agent.MISSING: 'missing',
            kf_wait_agent.STOPPED: 'stopped', kf_wait_agent.QUIET: 'quiet'}
+CANNOT_TELL = 'the board cannot tell if all its work is done'
+PLAIN = (  # the tool's reasons in plain words, the first that fits (`kf-wait-agent <name> --now` says them whole)
+    (r'last sign of life', None),
+    (r'^BLOCKED', 'it has a question for the lead'),
+    (r'cannot|could not', CANNOT_TELL),
+    (r"not on GitHub|^GitHub's|there is no commit|names no commit", 'its work is not all on GitHub'),
+    (r'^not committed|at another commit', 'some of its work is not committed'),
+    (r'npm run', 'its tests have not passed on its last commit'),
+    (r'its report', 'its report is not finished'),
+    (r'still', 'something it started still runs'))
 CHECK_EVERY = 120  # seconds before an answer other than "finished" is asked again with nothing changed
 TRANSCRIPTS = os.path.expanduser('~/.claude/projects')
+
+
+def plain_reason(answer):
+    """Why an agent is not simply working or finished, short and without the tool's own talk."""
+    words = next((w or answer[1][0] for p, w in PLAIN if re.search(p, answer[1][0])), None)
+    return words or ('an error or a usage limit' if answer[0] == kf_wait_agent.STOPPED else CANNOT_TELL)
 
 
 class Checker:
@@ -140,7 +156,7 @@ def agent(a, record, branch=None, check=None):
     if status == 'idle' and report:
         answer = check(a, report) if check else None
         status = CHECKED[answer[0]] if answer else 'checking'
-        why = answer[1][0] if status in ('missing', 'stopped', 'quiet') else ''
+        why = plain_reason(answer) if status in ('missing', 'stopped', 'quiet') else ''
     return {'name': a.get('name') or '', 'ticket': ticket, 'doing': doing, 'status': status, 'report': report,
             'progress': read_progress(report) if report else None, 'cwd': a.get('cwd') or '',
             'branch': branch, 'why': why}
@@ -167,7 +183,7 @@ def gather(ctx):
 
 # the prototype's table colours (page.html's .st-working, .st-you, .st-done) and each status's icon
 ST = {'working': ('st-working', bs.WORKING), 'asking': ('st-you', bs.NEEDS_YOU), 'finished': ('st-done', bs.DONE),
-      'idle': ('st-idle', bs.NOT_A_TICKET), 'leading': ('st-idle', bs.WORKING), 'checking': ('st-idle', bs.CLAIMED),
+      'idle': ('st-idle', bs.NOT_A_TICKET), 'leading': ('st-working', bs.WORKING), 'checking': ('st-idle', bs.CLAIMED),
       'missing': ('st-bad', bs.STUCK), 'stopped': ('st-bad', bs.STUCK), 'quiet': ('st-bad', bs.STUCK)}
 
 
@@ -179,7 +195,7 @@ def shown(a):
 
 
 CSS = '''
-table.agents td{vertical-align:middle}.st-working{color:var(--blue);font-weight:700}.st-you{color:var(--you);font-weight:700}
+table.agents td{vertical-align:middle}table.agents td:first-child{white-space:nowrap}.st-working{color:var(--blue);font-weight:700}.st-you{color:var(--you);font-weight:700}
 .st-done{color:var(--gold);font-weight:700}.st-idle{color:var(--muted)}.st-bad{color:var(--red);font-weight:700}
 .seat.sm{position:static;display:inline-grid;width:24px;height:24px;vertical-align:middle;margin-right:8px;place-items:center}
 .seat.sm .ic{width:20px;height:20px}

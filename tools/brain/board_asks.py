@@ -24,8 +24,8 @@ SIDE_QUESTS = ('sideQuests: issues(labels:["side-quest"],first:30,orderBy:{field
 SAY = re.compile(r'Say:\s*`([^`]+)`')
 PRS = ('pullRequests(states:OPEN,first:30,orderBy:{field:UPDATED_AT,direction:DESC}){nodes{number title body isDraft '
        'headRefName baseRefName mergeable updatedAt url closingIssuesReferences(first:5){nodes{number title}} '
-       'commits(last:1){nodes{commit{statusCheckRollup{state contexts(last:100){nodes{... on CheckRun{name status '
-       'conclusion startedAt}}}}}}}}}')
+       'commits(last:1){nodes{commit{statusCheckRollup{state} checkSuites(first:10){nodes{checkRuns(first:50,'
+       'filterBy:{checkType:ALL}){nodes{name status conclusion startedAt}}}}}}}}}')
 
 
 def graphql(repo):
@@ -38,15 +38,17 @@ def graphql(repo):
 FAILED = {'FAILURE', 'TIMED_OUT', 'STARTUP_FAILURE', 'CANCELLED', 'ACTION_REQUIRED'}
 
 
-def rerunning(rollup):
-    """Whether every check of a PR that failed is running again (#588)."""
-    last, failed = {}, set()
-    runs = [c for c in ((rollup or {}).get('contexts') or {}).get('nodes', []) if c.get('name')]
-    for c in sorted(runs, key=lambda c: c.get('startedAt') or '9'):  # a queued one has not started: the newest
-        if c['conclusion'] in FAILED:
-            failed.add(c['name'])
-        last[c['name']] = c
-    open_ = [last[n] for n in failed if last[n]['status'] != 'COMPLETED' or last[n]['conclusion'] in FAILED]
+def rerunning(commit):
+    """Whether every check of a PR's last commit that failed is running again (#588). A check suite lists every attempt of
+    its checks; the rollup only the newest, so a rerun cannot be told there (fixtures/2026-12-03-rerun-check)."""
+    open_ = []
+    for suite in (commit.get('checkSuites') or {}).get('nodes', []):
+        last, failed = {}, set()
+        for c in sorted(suite['checkRuns']['nodes'], key=lambda c: c.get('startedAt') or '9'):  # a queued one: the newest
+            if c['conclusion'] in FAILED:
+                failed.add(c['name'])
+            last[c['name']] = c
+        open_ += [last[n] for n in failed if last[n]['status'] != 'COMPLETED' or last[n]['conclusion'] in FAILED]
     return bool(open_) and all(c['status'] != 'COMPLETED' for c in open_)
 
 
@@ -58,7 +60,7 @@ def read_prs(repository):
         rollup = commits[0]['commit']['statusCheckRollup'] if commits else None
         prs.append({'number': p['number'], 'title': p['title'], 'draft': p['isDraft'], 'head': p['headRefName'],
                     'base': p['baseRefName'], 'mergeable': p['mergeable'], 'ci': rollup['state'] if rollup else None,
-                    'rerun': rerunning(rollup),
+                    'rerun': rerunning(commits[0]['commit']) if commits else False,
                     'updated': p['updatedAt'], 'purpose': purpose(p.get('body')), 'url': p['url'],
                     'closes': [{'number': c['number'], 'title': c['title']} for c in p['closingIssuesReferences']['nodes']]})
     return prs
@@ -103,7 +105,8 @@ def read_side_quests(repository, prs, leads=(), agents=(), issues=None):
 
     def on(own, branch=None):
         own = set(own)
-        who = board_who.on(own.union(*(board_who.under(n, issues) for n in own)), leads, agents, branch)
+        near = (t for n in own for t in board_who.under(n, issues) + board_who.above(n, issues))
+        who = board_who.on(own.union(near), leads, agents, branch)
         said = board_who.names(who['leads'], who['agents'], own)
         return f'Being worked on: {said}.' if said else ''
     stuck = []
@@ -117,8 +120,10 @@ def read_side_quests(repository, prs, leads=(), agents=(), issues=None):
     quests = []
     for i in repository['sideQuests']['nodes']:
         n, done = i['number'], i['state'] == 'CLOSED'
-        who = '' if done else on([n]) or ('Claimed, waiting.' if board_who.claimed([n], issues) else '')
-        quests.append({'kind': 'issue', 'number': n, 'title': i['title'], 'url': i['url'], 'why': '', 'on': who,
+        busy = '' if done else on([n])
+        claimed = not busy and not done and board_who.claimed([n], issues)
+        who = 'Claimed, waiting.' if claimed else busy
+        quests.append({'kind': 'issue', 'number': n, 'title': i['title'], 'url': i['url'], 'why': '', 'on': who, 'claimed': claimed,
                        'say': '' if done or who else _say(i['body']) or f'/kf #{n}', 'done': done})
     return stuck + [q for q in quests if not q['done']] + [q for q in quests if q['done']]
 
@@ -167,11 +172,11 @@ def strip_html(snap):
 
 
 def _waits_html(snap):
-    w = waits(snap)  # then what only the owner can start: it stops no work, so it is not in the strip (#620)
-    w += [x for x in (snap.get('quest') or {}).get('owner_starts') or [] if x['what'] not in [i['what'] for i in w]]
+    stopped = waits(snap)  # then what only the owner can start: it stops no work, so no strip and no magenta (#620)
+    w = stopped + [x for x in (snap.get('quest') or {}).get('owner_starts') or [] if x['what'] not in [i['what'] for i in stopped]]
     items = ''.join(f'<li><b>{e(i["what"])}</b><span class="say">{say(i["say"])}</span></li>' for i in w)
     body = f'<ul class="compact">{items}</ul>' if items else '<div class="muted">Nothing right now.</div>'
-    return (f'<section id="waits" class="box{" you" if w else ""}"><div class="kicker">Waits on you</div>{body}</section>'
+    return (f'<section id="waits" class="box{" you" if stopped else ""}"><div class="kicker">Waits on you</div>{body}</section>'
             '<!--waits-->')
 
 
@@ -184,7 +189,7 @@ def _side_html(snap):
         else:
             head = f'{link}#{q["number"]} {e(q["title"])}</a>'
         say_it = ('An agent does it. ' if q['kind'] == 'pr' else '') + f'Say: <code>{e(q["say"])}</code>'
-        icon = (bs.DONE if q['done'] else bs.FREE if q['say'] else bs.CLAIMED if q['on'].startswith('Claimed') else bs.WORKING)
+        icon = (bs.DONE if q['done'] else bs.FREE if q['say'] else bs.CLAIMED if q.get('claimed') else bs.WORKING)
         rows.append(f'<li class="q"{" data-done" if q["done"] else ""}>'
                     f'{bqp.icon(icon)}<div>{head}'
                     + (f' <span class="say">{say_it}</span>' if q['say'] and not q['done'] else

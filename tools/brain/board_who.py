@@ -13,9 +13,10 @@ over 100 of GitHub's 5,000 points an hour each time, and the board reads 30 time
 import json
 import re
 
+import kf_state
 from board_snapshot import AGENT_STATUS
 
-ACTIVE = {'working', 'asking', 'checking'}  # `checking`: idle, and its report not judged yet
+ACTIVE = {'working', 'asking', 'checking', 'leading'}  # `checking`: idle, and its report not judged yet
 MORE = 'More than 100 tickets are open: the board knows who is on the newest 100 only.'
 
 
@@ -45,6 +46,17 @@ def under(number, issues):
     return sorted(found)
 
 
+def above(number, issues):
+    """The tickets a ticket is part of, up to a map: whoever builds the spec is on its tickets, a lead on a map is not."""
+    found, up = [], (issues.get(number) or {}).get('parent')
+    while up and up['number'] not in (kf_state.OFF_ROAD, kf_state.LOOSE, *found) and not (
+            {x['name'] for x in (issues.get(up['number']) or {'labels': {'nodes': []}})['labels']['nodes']}
+            & {'wayfinder:map', 'milestone:current'}):
+        found.append(up['number'])
+        up = (issues.get(up['number']) or {}).get('parent')
+    return found
+
+
 def claimed(numbers, issues):
     """Whether one of the open tickets is assigned (rules.md, "Ticket first, order in the tracker")."""
     return any((issues[n].get('assignees') or {}).get('nodes') for n in numbers if n in issues)
@@ -59,10 +71,12 @@ def since(number, issues):
 def on(numbers, leads=(), agents=(), branch=None):
     """Who is on the tickets `numbers` (and a PR's `branch`): {'leads': the live leads, 'agents': the agents at work,
     'left': the agents that were on it and are neither at work nor finished (stopped, quiet, something missing, idle)}."""
-    named = re.compile(rf'(?<![\w/.-]){re.escape(branch)}(?![\w/-])') if branch else None
+    # a branch called a plain word (`docs`) would be found in prose
+    named = re.compile(rf'(?<![\w/.-]){re.escape(branch)}(?![\w/-])') if branch and re.search(r'[\d/_-]', branch) else None
     theirs = [a for a in agents or () if a.get('ticket') in numbers or branch and a.get('branch') == branch]
-    return {'leads': [n for n in leads or () if n.get('ticket') in numbers
-                      or named and named.search(f"{n.get('doing')} {n.get('next')}")],
+    lead = [n for n in leads or () if n.get('ticket') in numbers or named and named.search(f"{n.get('doing')} {n.get('next')}")]
+    theirs = [a for a in theirs if a['name'] not in [n['session'] for n in lead]]  # a lead has a row of its own too
+    return {'leads': lead,
             'agents': [a for a in theirs if a['status'] in ACTIVE],
             'left': [a for a in theirs if a['status'] not in ACTIVE and a['status'] != 'finished']}
 
@@ -75,7 +89,7 @@ def names(leads, agents, own):
 
 
 def left_words(a, number):
-    """What became of an agent no longer at work on a ticket, and what to do."""
+    """What became of an agent no longer at work on a ticket (for an idle one, what to do)."""
     if a['status'] == 'idle':
         return f"Say `go` in the `{a['name']}` session, or type `/kf #{number}` in a new one."
     return f"{a['name']} {AGENT_STATUS[a['status']]}" + (f": {a['why'].rstrip('.')}." if a.get('why') else '.')

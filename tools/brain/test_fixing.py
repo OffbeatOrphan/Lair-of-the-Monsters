@@ -113,7 +113,7 @@ class ProvedKaijuFlowCauseTest(unittest.TestCase):
         self.assertEqual(t['title'], 'Fix: Unscramble could not read a Scrambled RAR set, so the scrambled original went up '
                                      'and AltMount refused it (Casebook unscramble-read-error)')
         text = read(run_dir, t['file'])
-        self.assertTrue(text.startswith(f"# {t['title']}\n\n## Parent\n#183"), text[:200])
+        self.assertTrue(text.startswith(f"# {t['title']}\n\n## Parent\n#646"), text[:200])
         self.assertIn('`ready-for-agent`', text)
         # the cause, from the entry
         self.assertIn('Unscramble could not read a Scrambled RAR set', text)
@@ -399,17 +399,27 @@ class GitHubTrackerTest(unittest.TestCase):
                             (['api', 'repos/{owner}/{repo}/issues/312'], '3712345678\n'),
                             (['api', '--method', 'POST'], '{}')])
         self.assertEqual(t.file('Fix: x (Casebook y)', 'body'), ('#312', None))
+        self.assertEqual(len(calls), 3)
         create = calls[0]
         self.assertEqual(create[create.index('--label') + 1], 'ready-for-agent')
         self.assertEqual(create[create.index('--title') + 1], 'Fix: x (Casebook y)')
-        self.assertEqual(calls[2], ['gh', 'api', '--method', 'POST', 'repos/{owner}/{repo}/issues/183/sub_issues',
+        self.assertEqual(calls[2], ['gh', 'api', '--method', 'POST', 'repos/{owner}/{repo}/issues/646/sub_issues',
                                     '-F', 'sub_issue_id=3712345678'])
 
     def test_a_ticket_filed_but_not_put_under_the_map_says_so(self):
         t, _ = self.gh([(['issue', 'create'], 'https://github.com/ReyesPascal/KaijuFlow/issues/312\n')])
         ref, problem = t.file('Fix: x (Casebook y)', 'body')
         self.assertEqual(ref, '#312')
-        self.assertIn('not put under the map #183', problem)
+        self.assertIn('not put under a map (#646, #183)', problem)
+
+    def test_a_full_map_is_passed_over_for_the_next(self):
+        # GitHub takes 100 sub-issues at most: #183 had them on 2026-12-06, so a filed ticket was left under no map
+        t, calls = self.gh([(['issue', 'create'], 'https://github.com/ReyesPascal/KaijuFlow/issues/312\n'),
+                            (['api', 'repos/{owner}/{repo}/issues/312'], '3712345678\n'),
+                            (['api', '--method', 'POST', 'repos/{owner}/{repo}/issues/646/sub_issues'],
+                             ('', 1, 'Parent cannot have more than 100 sub-issues')),
+                            (['api', '--method', 'POST', 'repos/{owner}/{repo}/issues/183/sub_issues'], '{}')])
+        self.assertEqual(t.file('Fix: x (Casebook y)', 'body'), ('#312', None))
 
     def test_it_finds_an_open_ticket_by_its_title(self):
         t, calls = self.gh([(['issue', 'list'], json.dumps([{'number': 7, 'title': 'Fix: a (Casebook other-y)'},
