@@ -43,11 +43,19 @@ The first Version the owner installs from GitHub with the Installer and uses eve
 _Avoid_: release candidate, v1, "beta" for a test image
 
 **Milestone**:
-The destination the owner has picked for now, such as the Beta: one at a time, and the next is picked once it is reached.
+A destination the owner picks for KaijuFlow, such as the Beta. One is current at a time; the owner can switch at any moment, which pauses an unfinished one. It is finished when its Done list is met and the owner confirms it, even with tickets left over.
 _Avoid_: goal, target, release (a Release is one upload of a title)
 
+**Done list**:
+What must be true for a Milestone to be finished, each line something that can be checked; only the owner changes it once approved.
+_Avoid_: bar (a Version has a bar), definition of done, acceptance criteria (a ticket has those)
+
+**Critical**:
+Said of a problem that is proved to stop a line of the current Milestone's Done list from being met. Only a Critical problem joins the Road after the owner has approved it.
+_Avoid_: "critical" for a matter of taste, or for a fault that breaks no line of the Done list
+
 **Road**:
-The work, in build order, that takes KaijuFlow from today to the current Milestone: drawn by the Wayfinder map, shown first on the status board (from #484).
+The work, in build order, that takes KaijuFlow from today to the current Milestone: drawn by its map, shown first on the status board (from #484).
 _Avoid_: roadmap, plan, backlog
 
 **Path**:
@@ -59,7 +67,7 @@ The point on a Path where the steps after it wait for one step to be done; it li
 _Avoid_: gate, frontier
 
 **Side quest**:
-A ticket that is not on the Road, is free to start, and conflicts with nothing on the Road, picked up while the Road waits at a Barrier.
+A ticket that is not on the Road, is free to start, and conflicts with nothing on the Road, picked up when the owner asks for one. It stops and is saved when it gets in the Road's way.
 _Avoid_: side work, side project, filler
 
 **Main quest**:
