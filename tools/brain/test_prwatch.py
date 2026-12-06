@@ -30,12 +30,17 @@ RED = with_checks(GREEN, **{'discovery-stream': {'conclusion': 'FAILURE'}})
 
 class FakeGh:
     """Answers `gh pr view` with the next answer in turn (the last one repeats); an Exception in the list is raised.
-    `gh api .../required_status_checks` (main's lock) answers `lock`: by default PR #230's three checks."""
+    `gh api .../required_status_checks` (main's lock) answers `lock`: by default PR #230's three checks. The PR changes
+    docs only, so it needs no quick check (#666; test_needscheck.py has those that do)."""
 
     def __init__(self, *answers, lock=tuple(c['name'] for c in GREEN['statusCheckRollup'])):
         self.answers, self.calls, self.lock, self.lock_calls = list(answers), [], lock, []
 
     def __call__(self, args):
+        if args[0] == 'api' and '/files' in args[-1]:
+            return json.dumps([[{'filename': 'docs/a.md'}]])
+        if args[-1] == 'headRefOid,changedFiles':
+            return json.dumps({'headRefOid': self.head, 'changedFiles': 1})
         if args[0] == 'api':
             self.lock_calls.append(args)
             if isinstance(self.lock, Exception):
@@ -45,6 +50,7 @@ class FakeGh:
         a = self.answers.pop(0) if len(self.answers) > 1 else self.answers[0]
         if isinstance(a, Exception):
             raise a
+        self.head = a['headRefOid'] if isinstance(a, dict) else None
         return a if isinstance(a, str) else json.dumps(a)
 
 
