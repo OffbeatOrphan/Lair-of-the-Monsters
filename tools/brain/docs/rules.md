@@ -421,12 +421,12 @@ A grilling's answers file (`grill-*.md`) is kept in the notes repo (`~/kaijuflow
 - **Why:** "Yes" (owner, 2026-12-02, item 5 of the retro of #394: four grilling files at the repo root rode on `title-lookup-369` to one merge from main, and fix-up 3 moved them to the notes repo).
 - **Enforced by:** `grillcheck.py` (`test_grill_check.py`, in `npm run check:brain`; #480).
 
-### Finished agents' panes close at the handoff
+### Finished agents' panes close 30 minutes after the merge
 
-A finished agent's pane, its report saved, stays open until the session hands off, and the handoff closes the finished agents' panes.
+A finished agent's pane, its report saved, closes 30 minutes after its work is merged.
 
-- **Why:** "it was okay that they closed, because sometimes I don't ever know whether if a pane can be closed or not, and I always have to ask, and it has to figure it out. But it was closing so fast that I didn't have a chance to read it" and "yeah, I guess we can go with A for now. I can always change that in the future." (owner, 2026-12-02, the retro of #394).
-- **Enforced by:** no tool; by hand.
+- **Why:** "yes to all srule" (owner, 2026-12-06, asked whether a helper's window should close 30 minutes after its work is merged; #663). Before, at the handoff: "it was okay that they closed, because sometimes I don't ever know whether if a pane can be closed or not, and I always have to ask, and it has to figure it out. But it was closing so fast that I didn't have a chance to read it" and "yeah, I guess we can go with A for now. I can always change that in the future." (owner, 2026-12-02, the retro of #394).
+- **Enforced by:** by hand until a tool does it (its own ticket).
 
 ### The Wayfinder runs on Opus high
 
