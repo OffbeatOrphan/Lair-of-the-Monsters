@@ -5,7 +5,6 @@ and progress files. Sample files only: no herdr, no network.
     python3 -I -m unittest discover -s tools/brain -p 'test_board_agents.py'
 """
 import concurrent.futures
-import concurrent.futures
 import json
 import os
 import stat
