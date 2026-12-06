@@ -356,6 +356,13 @@ Nothing shows the test folder's key files or a test copy's config, settings are 
 - **Why:** the key files hold the indexer keys and the provider login.
 - **Enforced by:** `tools/brain/guard.py`, run by `.claude/settings.json` on Bash, Read and Grep (`failed_nzb`; `test_guard.py`).
 
+### After the guard refuses
+
+After the guard refuses a command, an agent uses the tool the refusal names or asks the owner, saying in plain words what it wants to do and what it recommends, and never reaches the same thing another way.
+
+- **Why:** "how do I know if if which tool it should use? I'm not a developer", then, told that the agent finds the safe way or asks in plain words: "Yeah, there's nine your suggestion" (owner, 2026-12-06; first suggested in #615).
+- **Enforced by:** no tool; by hand.
+
 ### Secrets stay out of both repos
 
 Keys and logins live only in `~/kaijuflow-test` and the owner's password manager, never in the KaijuFlow or notes repo, `expected-settings.json` or a tool's output.
