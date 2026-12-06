@@ -1,51 +1,64 @@
-"""The lead's hook: past 60k tokens, tell it once to stop reading; past 120k, nudge it to hand off at the next stopping point.
+"""The lead's hook: past 60k tokens, tell it once to stop reading; past 100k, have it compact or hand off (#673).
 
-A long KaijuFlow lead re-sends its whole history every turn (context-1203/context-base-report.md, Part 2). No hook can
-clear or restart an open session, and automatic compaction is off (the owner's choice, #618), so this one asks the lead:
+A long KaijuFlow lead re-sends its whole history every turn (context-1203/context-base-report.md, Part 2). Claude Code's own
+compacting is off (the owner's choice, #618: it hit a diagnosing agent mid-work), so a lead does it with `kf-compact`, its
+notes saved first, or hands a finished job on with `kf-next`. One set of numbers:
 
-- **Stop:** past FIRST tokens it blocks the stop once per STEP tokens, with a reason that sends the lead to
-  docs/agents/resume.md "Fresh session". Watchers running in the background do not hold it back: a lead nearly always has
-  one (#618: the 0.1.0 lead got its first nudge at 229k). An open question to the owner does: while the pane shows one
-  (`kf-ask`), the nudge waits until it is cleared.
-- **UserPromptSubmit:** past FIRST, each message of the owner's reaches the lead with one line beside it, so an answer
-  that ends a "Never at" brings the reminder again. It costs no turn and the owner does not see it.
-- **PostToolUse:** past READING tokens the lead is told, in the middle of its turn and once per session, to stop reading
+- **PostToolUse, past READING (60k):** the lead is told, in the middle of its turn and once per session, to stop reading
   and send a helper (#668; the owner, 2026-12-06: "everything yes"). When no tool call comes first, the owner's next
   message brings it. A subagent's tool call (`agent_id`) is not the lead's.
+- **Stop, past PAUSE (100k):** it blocks the stop once: at a good pause compact (the same job goes on) or hand off (the
+  job is finished). What a good pause is, the lead judges.
+- **Stop, past NOW (150k):** no good pause needed: it blocks every safe stop until the session is smaller (once only for
+  a session with no lead file, which cannot compact).
+- **Stop, past PAUSE with a question to the owner open:** no block; kf_compact.py waits, and after 50 minutes without an
+  answer has the session save the question, compact and ask it again.
+- **UserPromptSubmit, past PAUSE:** each message of the owner's reaches the lead with one line beside it. It costs no turn
+  and the owner does not see it.
 
-It never overrides "Never at". All are registered in the main checkout's .claude/settings.local.json only (owner's "ok",
-2026-12-03). Only a lead is nudged: the session's cwd is exactly ~/code/KaijuFlow (builder worktrees read that file too)
-and `kf-agent` did not start it (it sets KF_AGENT in its agents' panes). Never when stop_hook_active is true (its own
-block just ran), and any error lets the session go on.
-State: ~/.cache/kf-ctx-nudge/<session_id>, the last step it nudged at (-1 below FIRST, so a compaction re-arms it), and
-<session_id>.reading, there once the 60k line was given.
+A stop is blocked only at a safe moment (kf_compact.at_stop): no live check, merge, open question, text in the input line
+or compact on its way. When it cannot tell, it does nothing, and the next stop is looked at afresh. Background watchers do
+not hold it back: a lead nearly always has one (#618).
+Registered in the main checkout's .claude/settings.local.json only (owner's "ok", 2026-12-03). Only a lead: the session's
+cwd is exactly ~/code/KaijuFlow (builder worktrees read that file too) and `kf-agent` did not start it (it sets KF_AGENT
+in its agents' panes). Never a block when stop_hook_active is true (its own block just ran), and any error lets the
+session go on.
+State: ~/.cache/kf-ctx-nudge/<session_id>, the last of the two it asked at (-1 none, 0 PAUSE, 1 NOW; a compact re-arms
+it), and <session_id>.reading, there once the 60k line was given.
 
     echo '<hook payload>' | python3 -I tools/brain/ctx_nudge.py
 """
 import json
 import os
 import re
-import subprocess
 import sys
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # python3 -I leaves it off sys.path
+
 READING = 60_000
-FIRST = 120_000
-STEP = 40_000
+PAUSE = 100_000
+NOW = 150_000
 STOP_READING = ("Context is {k}k tokens. Stop reading files, logs and long tickets yourself: from here on send a helper "
                 "(`kf-agent <name> --job read ...`, its report opening with a summary of at most 15 lines) and read only "
                 "the summary `kf-wait-agent` prints. Carry on with your task: this is no reason to hand off, and it needs "
                 "no reply.")
-REASON = ("Context is {k}k tokens. If this is a stopping point in docs/agents/resume.md \"Fresh session\", hand off now "
-          "(lead file and Next command line, push the note, kf-next). If it is not, carry on and hand off at the next "
-          "one. This nudge never overrides \"Never at\": with a question to the owner open, do not hand off; put the "
-          "question again in one line, so it is the last thing they see.")
-AFTER_OWNER = ("Context is {k}k tokens. First do what this message asks. Then, if that brings you to a stopping point in "
-               "docs/agents/resume.md \"Fresh session\" and nothing in \"Never at\" holds, hand off (kf-next). This "
-               "note needs no reply.")
+HOW = ("the same job goes on: compact (docs/agents/resume.md \"Compacting a lead\": save your lead file, "
+       "`kf-compact {ticket}`, end your turn). The job is finished and a plan already gives the go for the next: hand off "
+       "(\"Fresh session\", `kf-next`). Finished and the next step needs the owner: put it to them with `kf-ask`. ")
+QUESTION = ("Never with a question to the owner open: put it again in one line as the last thing they see, with `kf-ask` "
+            "beside it, and this waits.")
+AT_PAUSE = "Context is {k}k tokens. Is this a good pause (a step done, nothing half finished)? Then " + HOW + (
+    "Not a good pause: carry on, and do it at the next one. ") + QUESTION
+AT_ONCE = ("Context is {k}k tokens, and this is the first safe moment: no good pause is needed any more. Do it now: " + HOW
+           + "No lead file, or it refuses: say so in one line and carry on. " + QUESTION)
+AFTER_OWNER = ("Context is {k}k tokens. First do what this message asks. Then, {when}, compact with `kf-compact` (the same "
+               "job goes on) or hand off with `kf-next` (it is finished, and a plan gives the go), unless docs/agents/resume.md "
+               "\"Never at\" holds. This note needs no reply.")
 
 
 def context_size(transcript_path):
-    """The context of the session's last reply: input + cache read + cache creation tokens (0 if none can be read)."""
+    """The context of the session's last reply: input + cache read + cache creation tokens (0 if none can be read, or
+    none since a compact)."""
     tokens = 0
     try:
         with open(transcript_path) as f:
@@ -54,6 +67,8 @@ def context_size(transcript_path):
                     entry = json.loads(line)
                 except ValueError:
                     continue
+                if entry.get('subtype') == 'compact_boundary':
+                    tokens = 0  # the file goes on after a compact; its next reply says how big the session is now
                 if entry.get('type') != 'assistant' or entry.get('isSidechain'):
                     continue
                 u = (entry.get('message') or {}).get('usage') or {}
@@ -66,24 +81,14 @@ def context_size(transcript_path):
 
 
 def step_of(tokens):
-    """-1 below FIRST, then 0, 1, 2 ... per STEP above it."""
-    return -1 if tokens < FIRST else (tokens - FIRST) // STEP
+    """-1 below PAUSE, 0 from there, 1 from NOW."""
+    return (tokens >= PAUSE) + (tokens >= NOW) - 1
 
 
 def is_lead(payload):
     """A session in the main checkout that kf-agent did not start."""
     return (not os.environ.get('KF_AGENT')
             and payload.get('cwd') == os.path.join(os.path.expanduser('~'), 'code', 'KaijuFlow'))
-
-
-def question_open():
-    """Whether the session's pane shows a question to the owner (`kf-ask`); False when herdr cannot say."""
-    try:
-        out = subprocess.run([os.environ.get('HERDR_BIN_PATH') or 'herdr', 'pane', 'get', os.environ['HERDR_PANE_ID']],
-                             capture_output=True, text=True, timeout=3).stdout
-        return bool((json.loads(out)['result']['pane'].get('tokens') or {}).get('ask'))
-    except (KeyError, OSError, ValueError, subprocess.SubprocessError):
-        return False
 
 
 def state_file(payload):
@@ -111,14 +116,18 @@ def stop_reading(payload):
 
 def after_owner(payload):
     """The line the lead gets beside the owner's message, or None."""
+    if str(payload.get('prompt')).startswith('kf-compact: '):  # kf-compact's own message (kf_compact.OURS)
+        return None
     tokens = context_size(payload.get('transcript_path') or '')
-    return stop_reading(payload) if step_of(tokens) < 0 else AFTER_OWNER.format(k=tokens // 1000)
+    step = step_of(tokens)
+    when = 'at the first safe moment' if step else 'at the next good pause'
+    return stop_reading(payload) if step < 0 else AFTER_OWNER.format(k=tokens // 1000, when=when)
 
 
 def reason(payload):
     """The block reason for this stop, or None to let the session stop. Updates the session's state file."""
     state = state_file(payload)
-    if payload.get('stop_hook_active') or not state:
+    if not state:
         return None
     tokens = context_size(payload.get('transcript_path') or '')
     step = step_of(tokens)
@@ -127,11 +136,15 @@ def reason(payload):
             last = int(f.read().strip())
     except (OSError, ValueError):
         last = -1
-    if step == last or (step > last and question_open()):  # nothing written: the nudge still comes
-        return None
-    with open(state, 'w') as f:
-        f.write(str(step))
-    return REASON.format(k=tokens // 1000) if step > last else None
+    if step >= 0:
+        import kf_compact  # here: the hook runs after every tool call, and only a big lead's stop needs it
+        moment = kf_compact.at_stop(payload['session_id'], payload['transcript_path'])
+        if not moment or payload.get('stop_hook_active') or (step <= last and not (step == 1 and moment['ticket'])):
+            return None  # nothing written: the ask still comes
+    if step != last:
+        with open(state, 'w') as f:
+            f.write(str(step))
+    return None if step < 0 else (AT_ONCE if step else AT_PAUSE).format(k=tokens // 1000, ticket=moment['ticket'] or '<ticket>')
 
 
 def answer(payload):

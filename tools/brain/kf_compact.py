@@ -20,6 +20,7 @@ Exit 0: on its way, end your turn. Any other exit: nothing was done, and one lin
 19 something could not be read, so it cannot tell, 20 a compact of this session is already on its way.
 """
 import argparse
+import contextlib
 import datetime
 import fcntl
 import glob
@@ -68,6 +69,8 @@ def herdr(*args):
         done = subprocess.run([os.environ.get('HERDR_BIN_PATH') or 'herdr', *args], capture_output=True, text=True, timeout=20)
     except (OSError, subprocess.SubprocessError) as e:
         raise Refused('unknown', f'herdr did not answer ({type(e).__name__})') from e
+    if '"pane_not_found"' in done.stdout + done.stderr:
+        raise Refused('session', 'the pane is gone')
     if done.returncode or done.stdout.startswith('{"error"'):
         raise Refused('unknown', f'herdr {args[0]} {args[1]} failed: {(done.stderr or done.stdout).strip()[:120]}')
     return done.stdout
@@ -277,12 +280,18 @@ def no_question(s):
         raise Refused('question', 'this session waits on the owner (kf-now)')
 
 
-def check(s):
+def safe(s):
+    """Refuses unless this is a safe moment for a compact or a handoff."""
     status(s)
-    notes_saved(s)
     nothing_live(s)
     no_question(s)
     line_free(s)
+
+
+def check(s):
+    status(s)
+    notes_saved(s)
+    safe(s)
 
 
 # --- the copy
@@ -437,33 +446,74 @@ def launch(folder, lock):
                          stdout=log, stderr=log, start_new_session=True, pass_fds=(lock,), cwd='/')
 
 
-def start(ticket, notes):
-    if os.environ.get('KF_AGENT'):
-        raise Refused('helper', 'this is a helper (kf-agent started it): only a lead is compacted')
-    pane, session = os.environ.get('HERDR_PANE_ID'), os.environ.get('CLAUDE_CODE_SESSION_ID')
-    if not pane or not session:
-        raise Refused('session', 'run it inside a Claude Code session in herdr')
-    found = glob.glob(os.path.expanduser(f'~/.claude/projects/*/{glob.escape(session)}.jsonl'))
-    s = {'ticket': ticket, 'notes': notes, 'pane': pane, 'session': session, 'state': 'waiting'}
-    status(s)
-    if len(found) != 1:
-        raise Refused('unknown', "this session's conversation cannot be found")
-    s.update(transcript=found[0], name=kf_now.herdr_session())
-    private(KEEP)
-    home = private(os.path.join(KEEP, session))
-    lock = os.open(os.path.join(home, 'lock'), os.O_RDWR | os.O_CREAT, 0o600)
+@contextlib.contextmanager
+def locked(home, name):
+    """Hold the lock file `name` in a session's folder; refuses when another process holds it."""
+    lock = os.open(os.path.join(home, name), os.O_RDWR | os.O_CREAT, 0o600)
     try:
         try:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except OSError as e:
             raise Refused('already', 'a compact of this session is already on its way') from e
+        yield lock
+    finally:
+        os.close(lock)
+
+
+def home_of(s):
+    private(KEEP)
+    return private(os.path.join(KEEP, re.sub(r'[^\w-]', '', s['session'])))
+
+
+def this_session(notes, session=None, transcript=None):
+    """The session this runs in: its pane, its conversation, its kf-now name. A hook knows the last two from its payload."""
+    pane, session = os.environ.get('HERDR_PANE_ID'), session or os.environ.get('CLAUDE_CODE_SESSION_ID')
+    if not pane or not session:
+        raise Refused('session', 'run it inside a Claude Code session in herdr')
+    s = {'notes': notes, 'pane': pane, 'session': session}
+    status(s)
+    found = [transcript] if transcript else glob.glob(os.path.expanduser(f'~/.claude/projects/*/{glob.escape(session)}.jsonl'))
+    if len(found) != 1:
+        raise Refused('unknown', "this session's conversation cannot be found")
+    return {**s, 'transcript': found[0], 'name': kf_now.herdr_session()}
+
+
+def start(ticket, notes):
+    if os.environ.get('KF_AGENT'):
+        raise Refused('helper', 'this is a helper (kf-agent started it): only a lead is compacted')
+    s = {**this_session(notes), 'ticket': ticket, 'state': 'waiting'}
+    home = home_of(s)
+    with locked(home, 'lock') as lock:
         check(s)
         s['folder'] = private(os.path.join(home, datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H%M%S.%fZ')))
         note_state(s['folder'], **s)
         launch(s['folder'], lock)
-    finally:
-        os.close(lock)
     return s['folder']
+
+
+# --- what the Stop hook asks (ctx_nudge.py, #673)
+
+def launch_waiter(s):
+    """Leave the wait for the owner behind."""
+
+
+def at_stop(session, transcript):
+    """A big lead is ending its turn. None: leave it alone (not a safe moment, or it cannot tell). Else {'ticket': its own,
+    None without a lead file}. Waiting on the owner, it leaves the 50-minute wait behind."""
+    try:
+        s = this_session(kf_state.NOTES, session, transcript)
+        with locked(home_of(s), 'lock'):
+            pass  # no compact of it is on its way
+        try:
+            no_question(s)
+        except Refused:
+            launch_waiter(s)
+            return None
+        safe(s)
+    except Refused:
+        return None
+    ticket = (kf_now.read(s['notes'], s['name']) or {}).get('ticket')
+    return {'ticket': ticket if os.path.exists(os.path.join(s['notes'], 'leads', f'{ticket}.md')) else None}
 
 
 def main(argv=None):
