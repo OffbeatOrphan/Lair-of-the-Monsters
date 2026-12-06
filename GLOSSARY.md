@@ -74,7 +74,7 @@ _Avoid_: side work, side project, filler
 The Road as the status board draws it: the current Milestone, its Paths and Barriers, and the current objective.
 
 **Current objective**:
-The one step the status board puts first: the lead session's ticket, else the first step that needs the owner, else the first an agent can do.
+The one step of the Road the status board puts first: the one a lead session is on, else the first that needs the owner, else the first an agent can do. Work off the Road is never the current objective; it is "also going on".
 
 **Step**:
 One ticket, or one piece of the map not a ticket yet, on a Path.
