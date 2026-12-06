@@ -1,24 +1,4 @@
 #!/usr/bin/env bash
-# kf-wait-agent <agent> <report-file> [max-hours]   Wait until a herdr agent has finished its work, then print its report.
-#
-# Done is the report's line `DONE ...` or `BLOCKED: ...` (rules.md, "A builder's DONE is pushed and checked"), not the
-# agent going idle and not the file merely existing: an agent goes idle while its tests still run in a background shell
-# (three times in build-1130, retro 2026-11-30), and fix323-ui wrote its report with placeholders before its last test
-# run (retro of #323). Run it in a background Bash right after prompting the agent; it exits 0 with the report on stdout,
-# or 1 with one line saying why it stopped.
-set -uo pipefail
-name="${1:-}"; report="${2:-}"; hours="${3:-4}"
-[ -n "$name" ] && [ -n "$report" ] || { echo "usage: kf-wait-agent <agent> <report-file> [max-hours]" >&2; exit 2; }
-deadline=$(( $(date +%s) + hours * 3600 ))
-finished() { [ -s "$report" ] && grep -qE '^(DONE|BLOCKED)([ :]|$)' "$report"; }
-finished || herdr agent wait "$name" --until working --timeout 120000 >/dev/null 2>&1
-while ! finished; do
-  [ "$(date +%s)" -lt "$deadline" ] || { echo "kf-wait-agent: no DONE line in $report after ${hours} h; agent $name left running" >&2; exit 1; }
-  herdr agent get "$name" >/dev/null 2>&1 || { echo "kf-wait-agent: agent $name is gone and wrote no DONE line in $report" >&2; exit 1; }
-  # Idle with no report: its background shell may still be running; wait for it to work again, or poll the file.
-  herdr agent wait "$name" --timeout 600000 >/dev/null 2>&1
-  finished && break
-  herdr agent wait "$name" --until working --timeout 600000 >/dev/null 2>&1
-done
-sleep 2  # let the agent finish writing the file
-cat "$report"
+# kf-wait-agent: wait until an agent has finished, stopped or gone quiet, from facts (tools/brain/kf_wait_agent.py has the usage).
+# ~/.local/bin/kf-wait-agent is a link to this file in the main checkout.
+exec python3 -I "$(dirname "$(readlink -f "$0")")/kf_wait_agent.py" "$@"
