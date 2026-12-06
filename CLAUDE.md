@@ -4,7 +4,7 @@
 
 ### Where things stand
 
-A lead session is handed one short page at its start; what to do after it: `docs/agents/resume.md` (handoff note: the index `~/kaijuflow-notes/NEXT_SESSION.md` plus your lead's `leads/<ticket>.md`). Before any real-use check: runbook `tools/brain/RUNBOOK.md`.
+A lead session is handed one short page at its start; what to do after it: `docs/agents/resume.md` (handoff note: your lead's `~/kaijuflow-notes/leads/<ticket>.md`; the page is its index, `NEXT_SESSION.md`, in short). Before any real-use check: runbook `tools/brain/RUNBOOK.md`.
 
 ### Issue tracker
 

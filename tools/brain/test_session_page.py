@@ -105,6 +105,9 @@ class WhatItSaysTest(PageCase):
         self.assertIn('Milestone: #800 Map: the Road to the lamp', page)
         self.assertIn('The lamp works (owner, 2026-12-01).', page)
 
+    def test_it_says_the_index_need_not_be_read_too(self):
+        self.assertIn('This page is the handoff note\'s index in short: do not read NEXT_SESSION.md as well', self.page())
+
     def test_whether_the_milestone_is_finished_or_still_has_no_done_list(self):
         for labels, body, said in (
                 (['milestone:current', 'milestone:finished'], '## Done list\n\n- [x] Lit\n  Proof: seen\n',
