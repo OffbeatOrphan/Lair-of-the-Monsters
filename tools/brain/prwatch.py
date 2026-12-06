@@ -33,10 +33,14 @@ watch never looks like "still running". It reads `gh pr view <pr> --json` (FIELD
 `gh api .../branches/<base>/protection/required_status_checks`.
 """
 import json
+import os
 import subprocess
 import sys
 import time
 from urllib.parse import quote
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # python3 -I leaves it off sys.path
+import needscheck  # noqa: E402
 
 FIELDS = 'baseRefName,headRefName,headRefOid,isDraft,mergeable,state,statusCheckRollup'
 PASSED = ('SUCCESS', 'NEUTRAL', 'SKIPPED')
@@ -126,13 +130,17 @@ def verdict(answer):
     return ('running', running, len(got)) if running else ('green',)
 
 
-def all_passed(pr, answer, sha, draft):
+def all_passed(pr, answer, sha, draft, run_gh, runs_root, repo):
     """The last line and the exit code for a PR whose every expected check passed and that clashes with nothing. The one
     place that says GREEN: a reason such a PR is not ready yet is said here instead, with its own exit code (#666)."""
+    why = needscheck.needs(pr, answer['headRefOid'], run_gh, runs_root, repo)
+    if why:
+        return f'PR #{pr} needs a quick check first at {sha}{draft}: its tests passed, but no passed quick check held this commit ({why})', 5
     return f'PR #{pr} GREEN at {sha}{draft}', 0
 
 
-def main(argv, run_gh=gh, sleep=time.sleep, clock=time.monotonic, run_git=git):
+def main(argv, run_gh=gh, sleep=time.sleep, clock=time.monotonic, run_git=git, runs_root=needscheck.RUNS,
+         repo=needscheck.REPO):
     args = [a for a in argv if a != '--now']
     now = len(args) < len(argv)
     opts = {'--interval': 5.0, '--timeout': 1800.0, '--sha': None}
@@ -217,7 +225,11 @@ def main(argv, run_gh=gh, sleep=time.sleep, clock=time.monotonic, run_git=git):
             sleep(opts['--interval'])
             continue
         if v[0] == 'green':
-            line, code = all_passed(pr, answer, sha, draft)
+            try:
+                line, code = all_passed(pr, answer, sha, draft, run_gh, runs_root, repo)
+            except (GhError, ValueError, KeyError, TypeError) as e:
+                print(f'PR #{pr}: its tests passed, but cannot read which files it changes: {e}', flush=True)
+                return 2
             print(line, flush=True)
             return code
         if v[0] == 'red':
