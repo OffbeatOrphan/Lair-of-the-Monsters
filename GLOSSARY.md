@@ -19,7 +19,7 @@ One numbered KaijuFlow, checked against the bar the owner sets for it alone and 
 _Avoid_: release (a Release is one upload of a title), build, drop
 
 **Test Version**:
-A Version marked as a test (a GitHub pre-release), published only to prove the Installer and the Updater on a blank test machine, and never offered by the Updater to an everyday KaijuFlow (from #492).
+A Version numbered as a test (`0.1.0-test.1`) and published as a GitHub pre-release, only to prove the Installer and the Updater on a blank test machine, and never offered by the Updater to an everyday KaijuFlow (from #492).
 _Avoid_: beta (that is the first real Version), preview, nightly
 
 **Dev switch**:
