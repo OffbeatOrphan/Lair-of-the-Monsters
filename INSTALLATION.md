@@ -9,4 +9,16 @@ The line checks Docker and stops with plain words when Docker or Compose is miss
 
 To remove KaijuFlow, copy the removal line from the same Release page. It removes KaijuFlow's containers, its two images, the icon and the helper, and keeps `~/kaijuflow` with your settings, so the install line run again puts KaijuFlow back as it was.
 
+## To a newer Version by hand, and back
+
+0.1.0 has no Updater, so going from it to the next Version is done by hand: copy the removal line on 0.1.0's Release page, then the install line on the newer Version's.
+
+An install over a kept `~/kaijuflow` first copies your settings and AltMount's database to a dated folder in `~/kaijuflow/copies`, named with the Version they come from, and says where. A copy that can't be made stops the install, with nothing changed. The copies hold your passwords, so only you can open them; the install never deletes one.
+
+To go back, follow the copy's `HOW-TO-GO-BACK.txt` (the install shows the same words at its end):
+
+1. Copy the removal line on the Release page of the Version you have now.
+2. Copy the line in `HOW-TO-GO-BACK.txt`. It sets the newer settings aside in a folder named `left-...` and puts the copied ones back. The old AltMount can't use a database a newer one has changed, so don't skip it.
+3. Copy the install line on the old Version's Release page.
+
 The full guide is #522. The old install guide and upstream's auto-installers are archived in [docs/upstream/install/](docs/upstream/install/README.md).

@@ -310,12 +310,12 @@ class Enough(Exception):
 
 
 def snapshot(folder):
-    """The folder as compose finds it: every file's text, every folder as None."""
+    """The folder as compose finds it: every file's text, every folder as None (a pipe is left out)."""
     found = {}
     for root, dirs, files in os.walk(folder):
         for d in dirs:
             found[os.path.relpath(os.path.join(root, d), folder) + '/'] = None
-        for name in files:
+        for name in (n for n in files if os.path.isfile(os.path.join(root, n))):
             with open(os.path.join(root, name)) as f:
                 found[os.path.relpath(os.path.join(root, name), folder)] = f.read()
     return found
@@ -1044,6 +1044,34 @@ class SettingsCopiedFirst(DockerWorld):
             self.assertEqual(self.remove()[0], 0)
             self.laptop.clock += 60
 
+    def test_files_0_1_0_left_roots_are_given_to_the_user_and_readable_by_the_user_only_before_it_starts(self):
+        """#593: 0.1.0's KaijuFlow ran as root; the next one runs as the user, and must be able to write its settings."""
+        kept = self.used_and_removed()
+        at_up = {}
+        compose_up = self.laptop.compose_up
+
+        def up(folder):
+            for path in kept:
+                if path.startswith(('config', 'altmount')):
+                    path = path.rstrip('/')
+                    at_up[path] = (self.laptop.owners.get(f'kaijuflow/{path}'),
+                                   os.stat(os.path.join(folder, path)).st_mode & 0o077)
+            compose_up(folder)
+        self.laptop.compose_up = up
+        self.laptop.owners.clear()
+        code, out = self.install_tag(self.NEXT)
+        self.assertEqual(code, 0, out)
+        self.assertIn('altmount/metadata/film/a.meta', at_up)
+        facts = at_up.pop('config/helper.json')  # the laptop's facts, no secret: the helper writes it anew
+        self.assertEqual(facts[0], (UID, GID))
+        self.assertEqual(at_up, {p: ((UID, GID), 0) for p in at_up})
+
+    def test_a_first_installs_settings_folders_are_open_to_the_user_only(self):
+        code, out = self.install()
+        self.assertEqual(code, 0, out)
+        for name in ('config', 'altmount'):  # whatever mode AltMount gives the files it writes inside
+            self.assertEqual(os.stat(os.path.join(self.folder, name)).st_mode & 0o777, 0o700, name)
+
     def test_a_first_install_copies_nothing(self):
         code, out = self.install()
         self.assertEqual(code, 0, out)
@@ -1108,6 +1136,41 @@ class LinksInTheFolder(DockerWorld):
         self.assertIn(f"{os.path.join(self.folder, 'config')} is a link", out)
         self.assertEqual(os.listdir(elsewhere), [])
         self.assertNotIn('/etc/cron.d', self.laptop.owners)
+        self.assertFalse([a for a in self.laptop.ran if 'up' in a], 'compose was started')
+
+    def test_a_put_back_neither_copies_nor_gives_away_what_a_link_in_the_settings_points_at(self):
+        self.installed()
+        self.assertEqual(self.remove()[0], 0)
+        os.chmod(self.target, 0o644)
+        self.plant('config/stats.json')
+        os.symlink(os.path.dirname(self.target), os.path.join(self.folder, 'altmount', 'metadata'))
+        os.mkfifo(os.path.join(self.folder, 'config', 'pipe'))  # never waited on
+        self.laptop.owners.clear()
+        code, out = self.install()
+        self.assertEqual(code, 0, out)
+        self.assertFalse([p for p in self.laptop.owners if p.startswith('/etc/shadow') or p == '/etc'])
+        self.assertEqual(os.stat(self.target).st_mode & 0o777, 0o644)
+        name, = os.listdir(os.path.join(self.folder, 'copies'))
+        copy = os.path.join(self.folder, 'copies', name)
+        self.assertEqual(os.readlink(os.path.join(copy, 'config', 'stats.json')), self.target)  # a link, not its contents
+        self.assertTrue(os.path.islink(os.path.join(copy, 'altmount', 'metadata')))
+
+    def test_a_file_not_the_users_with_a_second_name_elsewhere_stops_the_put_back_before_anything_changes(self):
+        """A hard link: giving it to the user, or copying it for the user, would give away the file it also is."""
+        self.installed()
+        self.assertEqual(self.remove()[0], 0)
+        planted = os.path.join(self.folder, 'config', 'stats.json')
+        os.link(self.target, planted)
+        before = os.stat(self.target).st_mode
+        self.laptop.owners.clear(), self.laptop.ran.clear()
+        code, out = self.install()
+        self.assertEqual(code, 1, out)
+        self.assertIn('stats.json is also a file somewhere else on this laptop', out)
+        self.assertIn('Nothing was changed', out)
+        self.assertEqual(os.listdir(os.path.join(self.folder, 'copies')), [])
+        self.assertNotIn('/etc/shadow', self.laptop.owners)
+        self.assertNotIn('kaijuflow/config/stats.json', self.laptop.owners)
+        self.assertEqual(os.stat(self.target).st_mode, before)
         self.assertFalse([a for a in self.laptop.ran if 'up' in a], 'compose was started')
 
     def test_a_link_at_the_icon_is_never_written_through(self):

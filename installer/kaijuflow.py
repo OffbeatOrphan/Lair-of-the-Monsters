@@ -277,12 +277,14 @@ def download_compose(laptop, tag):
 
 
 # --- 3. The folder: the compose file untouched, the folder's own values the compose file reads, empty settings folders,
-# all belonging to the user behind sudo.
+# all belonging to the user behind sudo. The settings folders are open to that user only (they hold the provider's
+# password and the indexers' keys), and what a kept one holds is given to the user: 0.1.0's KaijuFlow ran as root, and
+# left its files root's (#593).
 def make_folder(laptop, owner, compose, port):
     print(f'Making {owner.folder}')
     for settings in ('config', 'altmount'):
-        with users_folder(laptop, owner, FOLDER, settings):
-            pass
+        with users_folder(laptop, owner, FOLDER, settings) as folder:
+            hand_over(laptop, owner, folder)
     write(laptop, owner, (FOLDER, COMPOSE_FILE), compose)
     write(laptop, owner, (FOLDER, '.env'), (
         "# KaijuFlow's own values for this folder, read by docker-compose.yml (written by the install line).\n"
@@ -411,9 +413,36 @@ def copy_entry(laptop, owner, source, copy, name):
     elif stat.S_ISREG(kind):
         with open_entry(source, name) as old, \
                 open_entry(copy, name, os.O_WRONLY | os.O_CREAT | os.O_EXCL) as new:
+            users_alone(owner, old, name)
             with open(old, 'rb', closefd=False) as data, open(new, 'wb', closefd=False) as f:
                 shutil.copyfileobj(data, f, 1 << 20)
             like(laptop, owner, old, new)
+
+
+def hand_over(laptop, owner, folder):
+    """Gives the open settings folder and everything in it to the user, readable by the user only. Links are left as they
+    are, never followed."""
+    for name in os.listdir(folder):
+        kind = os.stat(name, dir_fd=folder, follow_symlinks=False).st_mode
+        if stat.S_ISDIR(kind):
+            with open_entry(folder, name, os.O_DIRECTORY) as inner:
+                hand_over(laptop, owner, inner)
+        elif stat.S_ISREG(kind):
+            with open_entry(folder, name) as file:
+                users_alone(owner, file, name)
+                os.fchmod(file, os.fstat(file).st_mode & 0o700)
+                laptop.chown(file, owner.uid, owner.gid)
+    os.fchmod(folder, 0o700)
+    laptop.chown(folder, owner.uid, owner.gid)
+
+
+def users_alone(owner, file, name):
+    """Stops at an open file that is not the user's and has a second name (a hard link), which may be a file of the
+    laptop's own: giving it, or a copy of it, to the user would give that file away."""
+    st = os.fstat(file)
+    if st.st_nlink > 1 and st.st_uid != owner.uid:
+        raise Stop(f'{name} is also a file somewhere else on this laptop (a hard link) and is not yours: move it away,\n'
+                   'then copy the line again.')
 
 
 @contextlib.contextmanager
