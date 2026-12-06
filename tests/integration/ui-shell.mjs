@@ -2,7 +2,7 @@
 // the built UI with its fakes on loopback (ui-world/world.mjs), and headless Chromium, as the viewer, loads every page
 // address directly, follows links and Back, and on every page checks: zero axe violations in light and dark, every
 // control reached by Tab with a visible focus ring, no horizontal overflow and one content x per width at 1280, 1366,
-// 1440, 1920 and 390 wide. Also: light and dark follow the system with K's token values, the manifest and play routes
+// 1440, 1920 and 390 wide. Also: light and dark follow the system with the spec's token values, the manifest and play routes
 // answer as before, and the old app's address /old/ answers the new app's "No page here" (#341).
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -24,15 +24,17 @@ const PAGES = [
 const SETUP = [['/setup/login', 'Create login'], ['/setup/connect', 'Connect'], ['/setup/try', 'Try it and install']];
 const EVERY = [...PAGES, ...SETUP];
 const WIDTHS = [1280, 1366, 1440, 1920, 390];
-// Spec #323 "Tokens" (prototype K's values).
+// Spec #323 "Tokens", the cyan values (#396).
 const TOKENS = {
-  light: { '--bg': '#f7f9f8', '--surface': '#fbfdfc', '--raised': '#eef1f0', '--text': '#1a211e', '--text-muted': '#5f6563',
-    '--border': '#d7dad9', '--border-strong': '#868e8b', '--accent': '#f76b15', '--accent-soft': '#ffefd6', '--accent-text': '#b84300',
-    '--on-accent': '#1a211e', '--ok': '#1a7a5e', '--warn': '#8f5300', '--danger': '#c62a2f', '--focus': '#b84300',
+  light: { '--bg': '#f9f9fb', '--surface': '#fcfcfd', '--raised': '#f0f0f3', '--sunken': '#e8e8ec', '--text': '#1c2024',
+    '--text-muted': '#60646c', '--border': '#d9d9e0', '--border-strong': '#8b8d98', '--accent': '#00a2c7', '--accent-soft': '#def7f9',
+    '--accent-text': '#0d7490', '--on-accent': '#1c2024', '--ok': '#1f7a3a', '--ok-soft': '#e8f5ec', '--warn': '#7c6500',
+    '--warn-soft': '#fbf5d6', '--danger': '#c4234d', '--danger-soft': '#fdebef', '--focus': '#0d7490',
     '--radius': '10px', '--radius-sm': '6px' },
-  dark: { '--bg': '#101211', '--surface': '#171918', '--raised': '#202221', '--text': '#eceeed', '--text-muted': '#adb5b2',
-    '--border': '#2e3130', '--border-strong': '#6f7a76', '--accent': '#f76b15', '--accent-text': '#ff9a52', '--ok': '#3fd4a3',
-    '--warn': '#f5c443', '--danger': '#ff9592', '--focus': '#ff9a52' },
+  dark: { '--bg': '#0c0e11', '--surface': '#141619', '--raised': '#1d2024', '--sunken': '#24272b', '--text': '#edeef0',
+    '--text-muted': '#b0b4ba', '--border': '#2a2e33', '--border-strong': '#6b717b', '--accent': '#00a2c7', '--accent-soft': '#082c36',
+    '--accent-text': '#4ccce6', '--on-accent': '#0c0e11', '--ok': '#6fd38a', '--ok-soft': '#1c2723', '--warn': '#f2dd5c',
+    '--warn-soft': '#28281f', '--danger': '#ff8fa3', '--danger-soft': '#292125', '--focus': '#4ccce6' },
 };
 
 const check = async (id, fn) => {
@@ -122,7 +124,7 @@ try {
     await ctx.close();
   });
 
-  await check('light and dark follow the system, with K\'s token values', async () => {
+  await check('light and dark follow the system, with the spec\'s token values', async () => {
     for (const scheme of ['light', 'dark']) {
       const { ctx, page } = await open(1440, scheme);
       await page.goto(base + '/status');
