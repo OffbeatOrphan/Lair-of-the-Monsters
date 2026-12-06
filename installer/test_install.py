@@ -14,6 +14,7 @@ import json
 import os
 import re
 import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -478,6 +479,7 @@ class ComposeReadsTheFolder(Install):
         self.assertIn('ports: ["1338:1337"]', service(text, 'kaijuflow'))
         self.assertIn(f'PUID: "{UID}"', service(text, 'altmount'))
         self.assertIn(f'PGID: "{GID}"', service(text, 'altmount'))
+        self.assertIn(f'\n    user: "{UID}:{GID}"\n', service(text, 'kaijuflow'))  # its files are the user's too (#593)
 
     def test_the_development_compose_file_with_no_such_values_starts_as_before(self):
         with open(os.path.join(REPO, 'docker-compose.yml')) as f:
@@ -485,6 +487,34 @@ class ComposeReadsTheFolder(Install):
         self.assertIn('ports: ["1337:1337"]', service(text, 'kaijuflow'))
         self.assertIn('PUID: "1000"', service(text, 'altmount'))
         self.assertIn('PGID: "1000"', service(text, 'altmount'))
+        self.assertIn('\n    user: "0:0"\n', service(text, 'kaijuflow'))  # root, as its image starts: its config is root's
+
+
+class TheImagesStart(unittest.TestCase):
+    """scripts/docker-entrypoint.sh, the image's first step, run on a throwaway settings folder (#593, #616): as the
+    folder's user what KaijuFlow writes is readable by that user only; as root (the development and test copies, whose
+    files the brain tools read) it is as before."""
+
+    def start(self, uid):
+        """(the mode of the config.json it makes, the mode of a file KaijuFlow then writes)"""
+        app = tempfile.mkdtemp(prefix='kf-app-')
+        self.addCleanup(shutil.rmtree, app)
+        os.makedirs(os.path.join(app, 'config'))
+        os.makedirs(os.path.join(app, 'bin'))
+        with open(os.path.join(app, 'bin', 'id'), 'w') as f:
+            f.write(f'#!/bin/sh\n[ "$*" = -u ] && echo {uid}\n')
+        os.chmod(os.path.join(app, 'bin', 'id'), 0o755)
+        with open(os.path.join(REPO, 'scripts', 'docker-entrypoint.sh')) as f:
+            script = f.read().replace('/app/', app + '/')
+        subprocess.run(['sh', '-c', 'umask 022; . "$0"', '/dev/stdin', 'touch', f'{app}/config/users.json'], check=True,
+                       input=script, text=True, capture_output=True, env={'PATH': f'{app}/bin:/usr/bin:/bin'})
+        return tuple(os.stat(os.path.join(app, 'config', n)).st_mode & 0o777 for n in ('config.json', 'users.json'))
+
+    def test_as_the_folders_user_its_files_are_readable_by_that_user_only(self):
+        self.assertEqual(self.start(UID), (0o600, 0o600))
+
+    def test_as_root_its_files_are_as_before(self):
+        self.assertEqual(self.start(0), (0o644, 0o644))
 
 
 class Start(Install):
