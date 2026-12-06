@@ -11,6 +11,7 @@ import re
 import subprocess
 import tempfile
 import unittest
+from unittest import mock
 
 import board_asks as ba
 import board_now as bn
@@ -149,21 +150,39 @@ class NowFiles(unittest.TestCase):
         self.listing = {'result': {'agents': [s.herdr_agent('w7:pAR', title='Issue #812'), s.herdr_agent('w7:pAX', title='The lamp shop'),
                                               s.herdr_agent('w7:pAY', 'lead-8')]}}
         self.kf_now('The lamp shop opens', session='w7:pAX')
-        self.kf_now('Its name came later', session='w7:pAY')  # a named one goes by its name
+        self.kf_now('Its name came later', session='w7:pAY')
         self.clock[0] += 60
         self.kf_now('You try it', '--ticket', '812', '--waits-on', 'owner', '--how', 'Say `go`.', session='w7:pAR')
         snap = sb.Gatherer(run_gh=FakeGh(), clock=lambda: self.clock[0], list_agents=lambda: self.listing,
                            notes=self.notes, runs=os.path.join(self.notes, 'runs'), proc=os.path.join(self.notes, 'proc'),
                            test_dir=os.path.join(self.notes, 'td'), list_worktrees=lambda: {'/x': 'main'})()
         page = sb.page(snap)
-        self.assertEqual([n['session'] for n in snap['leads']], ['w7:pAR', 'w7:pAX'])
+        self.assertEqual([n['session'] for n in snap['leads']], ['w7:pAR', 'w7:pAX', 'lead-8'])
         self.assertIn('Current objective #812 The token bucket You try it', text_of(section(page, 'quest')))
         self.assertIn('Also going on The lamp shop opens', text_of(section(page, 'quest')))
         self.assertIn('The lead session "Issue #812" waits on you: You try it', text_of(section(page, 'waits')))
         rows = text_of(section(page, 'agents'))
         self.assertNotIn('Issue #812', rows)  # the newest lead has no row
         self.assertIn('"The lamp shop" The lamp shop opens', rows)
+        self.assertIn('lead-8 Its name came later', rows)
         self.assertNotIn('w7:p', text_of(page))
+
+    def test_a_session_named_since_its_last_kf_now_keeps_one_now_file(self):  # #656 review: the old one would come back to life
+        self.listing = {'result': {'agents': [s.herdr_agent('w7:pAR', 'side-quests')]}}
+
+        def named(*argv):
+            with mock.patch.dict(os.environ, HERDR_PANE_ID='w7:pAR'), mock.patch.object(kf_now, 'herdr_session', lambda: 'side-quests'):
+                self.kf_now(*argv, session=None)
+        for argv, left in ((('pause', 'the build'), 'Building'), (('The next step',), 'The next step'), (('clear',), None)):
+            with self.subTest(argv):
+                self.kf_now('Building', '--ticket', '812', session='w7:pAR')
+                self.clock[0] += 60
+                named(*argv)
+                self.assertIsNone(kf_now.read(self.notes, 'w7:pAR'))
+                self.assertEqual((self.snap()['now'] or {}).get('doing'), left)
+        self.kf_now('Another pane', session='w7:pAR')
+        named('clear', '--session', 'lead-8')  # another session's: this pane's stays
+        self.assertEqual(self.snap()['now']['doing'], 'Another pane')
 
     def test_with_herdr_unreadable_the_last_lead_stays_and_herdr_is_said_once_elsewhere(self):
         self.kf_now('A step')

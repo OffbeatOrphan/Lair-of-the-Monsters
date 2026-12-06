@@ -82,7 +82,7 @@ def on(numbers, leads=(), agents=(), branch=None):
 
 
 def called(x):
-    """What the page calls a lead or an agent: its name, or the title of a session that has none."""
+    """What the owner is told a lead or an agent is called: its name, or the window's title of a session that has none."""
     return x.get('called') or x.get('session') or x['name']
 
 

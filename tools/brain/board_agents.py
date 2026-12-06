@@ -20,6 +20,7 @@ import time
 
 import board_now
 import board_snapshot as bs
+import board_who
 import kf_agent_record
 import kf_now
 import kf_wait_agent
@@ -205,7 +206,7 @@ def agent(a, record, branch=None, check=None, later=()):
         answer = check(a, report) if check else None
         status = CHECKED[answer[0]] if answer else 'checking'
         why = plain_reason(answer) if status in ('missing', 'stopped', 'quiet') else ''
-    return {'name': kf_now.session_of(a) or '', 'called': board_now.called(a), 'ticket': ticket, 'doing': doing, 'status': status, 'report': report,
+    return {'name': kf_now.session_of(a) or '', 'called': board_now.window_title(a), 'ticket': ticket, 'doing': doing, 'status': status, 'report': report,
             'progress': max(filter(None, map(read_progress, reports)), key=lambda p: p['updated'], default=None),
             'cwd': a.get('cwd') or '',
             'branch': branch, 'why': why}
@@ -262,7 +263,7 @@ def section(snap):
     for a in (a for a in snap['agents'] if shown(a)):
         cls, state = ST.get(a['status'], ('st-idle', bs.NOT_A_TICKET))
         rows += (f'<tr data-status="{e(a["status"])}"><td><span class="seat sm">{bqp.icon(state, "sm")}</span>'
-                 f'<b>{e(a.get("called") or a["name"])}</b></td><td>{e(a["doing"]) or "no task title yet"}'
+                 f'<b>{e(board_who.called(a))}</b></td><td>{e(a["doing"]) or "no task title yet"}'
                  + (f'<span class="hint">Said {e(ago(a["said"], snap["taken"]))}</span>' if a.get('said') else '')
                  + (f'<span class="hint">{e(a["why"])}</span>' if a.get('why') else '')
                  + (f'<span class="hint">Progress {e(ago(a["progress"]["updated"], snap["taken"]))}: '

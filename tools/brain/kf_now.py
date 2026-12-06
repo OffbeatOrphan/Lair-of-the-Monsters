@@ -73,6 +73,15 @@ def write(notes, session, now):
     return kf_state.write(folder(notes), session, now)
 
 
+def one_file(notes, session, pane):
+    """A session filed under its pane's id that has a name now: its newer now-file goes on under the name, the other is gone."""
+    old, now = read(notes, pane), read(notes, session)
+    if old and (not now or old.get('at', '') > now.get('at', '')):
+        write(notes, session, dict(old, session=session))
+    if old:
+        os.remove(path_of(notes, pane))
+
+
 def parser():
     ap = argparse.ArgumentParser(prog='kf-now', description=__doc__.splitlines()[0],
                                  formatter_class=argparse.RawDescriptionHelpFormatter, epilog='\n'.join(__doc__.splitlines()[4:]))
@@ -112,9 +121,12 @@ def claim(number, run_gh):
 def main(argv=None, notes=NOTES, session=None, clock=time.time, run_gh=gh):
     ap = parser()
     a = ap.parse_args(argv)
-    session = a.session or session or herdr_session()
+    given, pane = a.session or session, os.environ.get('HERDR_PANE_ID')
+    session = given or herdr_session()
     if not session:
         ap.error('no session name: run it inside herdr, or give --session NAME')
+    if not given and session != pane:
+        one_file(notes, session, pane)
     at = kf_state.iso(clock())
     if a.doing == 'clear' and a.what is None:
         try:

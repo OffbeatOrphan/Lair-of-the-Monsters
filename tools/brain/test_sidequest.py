@@ -117,7 +117,7 @@ class SideQuests(unittest.TestCase):
     def herdr(self):
         if isinstance(self.live, Exception):
             raise self.live
-        return {'id': 'cli:agent:list', 'result': {'agents': [s.herdr_agent(n, cwd=self.tree) if ':' in n else s.herdr_agent(f'w7:pB{i}', n, cwd=self.tree)
+        return {'id': 'cli:agent:list', 'result': {'agents': [s.herdr_agent(*n, cwd=self.tree) if isinstance(n, tuple) else s.herdr_agent(n, cwd=self.tree) if ':' in n else s.herdr_agent(f'w7:pB{i}', n, cwd=self.tree)
                                                              for i, n in enumerate(self.live)]}}
 
     def gather(self):
@@ -332,6 +332,13 @@ class Take(SideQuests):
         self.run_it('save', '850', 'the tests are left')
         self.assertIsNone(kf_now.read(self.notes, 'w7:pAR'))
 
+    def test_a_session_named_since_it_took_its_quest_takes_it_again(self):
+        self.gh.issues[850].update(assignees=[ME], body='')
+        self.live, self.session = [('w7:pAR', 'side-quests')], 'side-quests'
+        self.lead('w7:pAR', 850)
+        self.assertIn('Being worked on: side-quests.', self.box())
+        self.assertEqual(self.run_it('take', '850')[0], 0)
+
     def test_one_that_waits_on_another_is_refused_saved_or_not(self):
         self.gh.issues[850]['blocked_by'] = [(851, 'First', 'OPEN')]
         self.refused('Waits on #851 First')
@@ -411,6 +418,14 @@ class Pick(SideQuests):
                 self.assertEqual(self.run_it(*argv)[0], 0)
                 self.assertNotIn('In line', self.gh.issues[850]['body'])
                 self.assertTrue(self.gh.issues[850]['body'].startswith('Tidy them.\r\n\r\nMore words.'))
+
+    def test_unpick_with_one_refused_changes_none(self):
+        self.gh.issues[850]['body'] = self.IN_LINE
+        self.gh.add(852, 'Done', state='CLOSED')
+        held = copy.deepcopy(self.gh.issues)
+        code, _, err = self.run_it('unpick', '850', '852')
+        self.assertEqual((code, self.gh.issues), (1, held))
+        self.assertIn('#852 is closed', err)
 
     def test_it_is_taken_out_of_turn_only_on_the_owners_word(self):
         self.run_it('pick', '854', '850')

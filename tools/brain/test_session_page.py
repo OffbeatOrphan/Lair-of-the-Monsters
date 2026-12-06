@@ -51,7 +51,7 @@ cat "$HOME/maps.json"
 '''
 HERDR = '''#!/bin/sh
 [ "$1 $2" = "agent list" ] || exit 2
-echo '{"id": "cli:agent:list", "result": {"agents": [{"agent": "claude", "name": "kf-live", "pane_id": "w7:pB1"}, {"agent": "claude", "pane_id": "w7:pAR"}]}}'
+echo '{"id": "cli:agent:list", "result": {"agents": [{"agent": "claude", "name": "kf-live", "pane_id": "w7:pB1"}, {"agent": "claude", "pane_id": "w7:pAR", "terminal_title_stripped": "The lamp window"}]}}'
 '''
 
 
@@ -149,7 +149,7 @@ class WhatItSaysTest(PageCase):
                 {'session': name, 'at': '2026-12-06T20:00:00Z', 'doing': f'{name} asks about lamps', 'waits_on': waits,
                  'how': 'Say `go`.', 'paused': None}))
         waits = self.page().split('Waits on the owner')[1]
-        for words in ('kf-live: kf-live asks about lamps. Say `go`.', 'w7:pAR: w7:pAR asks about lamps.', 'Reminder for the owner, never started by a session: the lamp shop.',
+        for words in ('kf-live: kf-live asks about lamps. Say `go`.', '"The lamp window": w7:pAR asks about lamps.', 'Reminder for the owner, never started by a session: the lamp shop.',
                       'By 8 December: sign in again.', "#599's fix", 'Sorting the lamps'):
             self.assertIn(words, waits)
         for words in ('kf-gone', 'Joined with', 'pick 5'):

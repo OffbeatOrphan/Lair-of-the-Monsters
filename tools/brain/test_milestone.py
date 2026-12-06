@@ -150,7 +150,7 @@ class Milestones(unittest.TestCase):
         if isinstance(self.live, Exception):
             raise self.live
         return {'id': 'cli:agent:list', 'result': {'agents': [
-            board_samples.herdr_agent(n) if ':' in n else board_samples.herdr_agent(f'w7:pB{i}', n) for i, n in enumerate(self.live)]}}
+            board_samples.herdr_agent(*n) if isinstance(n, tuple) else board_samples.herdr_agent(n) if ':' in n else board_samples.herdr_agent(f'w7:pB{i}', n) for i, n in enumerate(self.live)]}}
 
     def run_it(self, *argv):
         out, err = io.StringIO(), io.StringIO()
@@ -267,7 +267,25 @@ class GoBack(Milestones):
             kf_now.write(self.notes.name, pane, {'session': pane, 'at': '2026-12-06T10:00:00Z', 'ticket': ticket})
         code, out, _ = self.run_it('back', 'the Beta')
         self.assertEqual((code, self.claimed()), (0, [572, 574, 575, 590, 648]))
-        self.assertIn('Still claimed, a live session is on it: #574, #575 (w7:pAR)\n', out)
+        self.assertIn('Still claimed, a live session is on it: #574, #575 ("Work on the lamps")\n', out)
+
+    def test_a_named_session_is_live_by_its_panes_id_too_and_only_its_newer_now_file_counts(self):
+        # #656 review: renamed after its last kf-now; or named, but its kf-now could not read herdr and filed under the pane
+        def says(session, ticket, at):
+            kf_now.write(self.notes.name, session, {'session': session, 'at': f'2026-12-06T{at}:00Z', 'ticket': ticket})
+        self.live = [('w7:pAR', 'side-quests')]
+        for pane, name, kept in (((574, '10:00'), None, [574, 575]), ((574, '10:00'), (573, '09:00'), [574, 575]),
+                                 ((573, '09:00'), (574, '10:00'), [574, 575])):
+            with self.subTest(pane=pane, name=name):
+                self.gh.issues[484]['labels'], self.gh.issues[647]['labels'] = {'spec', PAUSED}, {'spec', CURRENT}
+                for n in (573, 574, 575):
+                    self.gh.issues[n]['assignees'] = {'ReyesPascal'}
+                says('w7:pAR', *pane)
+                if name:
+                    says('side-quests', *name)
+                out = self.run_it('back', 'the Beta')[1]
+                self.assertEqual(self.claimed(), [572, *kept, 590, 648])
+                self.assertIn('Still claimed, a live session is on it: #574, #575 (side-quests)\n', out)
 
     def test_a_lead_on_the_map_itself_keeps_no_ticket(self):
         self.live = ['lead']

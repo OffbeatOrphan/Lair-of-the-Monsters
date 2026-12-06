@@ -42,7 +42,7 @@ Something `sq look` could not read counts as a clash of its kind until it can be
 **They pick.** Only what they picked goes on; the rest stays as it was.
 
 1. Each picked ticket gets its place and label (Start, step 2).
-2. Quests that run **in order**: `gh issue edit <later> --add-blocked-by <earlier>`, then `sq pick <later> ...` with every one whose turn comes later. The board shows them "Next in line". Dropped by the owner since: `sq unpick <n>`, and take its link off (`--remove-blocked-by`).
+2. Quests that run **in order** are one line, each linked behind the one right before it, the third behind the second: `gh issue edit <n> --add-blocked-by <the one before>`. Then `sq pick <n> ...` with all but the first. The board shows them "Next in line" until their turn. One the owner drops since: `sq unpick <n>`, take its link off (`--remove-blocked-by`), and link the one behind it to the one before it.
 3. [Start](#start): a single quest, the first of an order, or every quest of a group that runs side by side or together. A picked stuck PR is repaired on its own branch, with no ticket to take.
 
 ## Their own

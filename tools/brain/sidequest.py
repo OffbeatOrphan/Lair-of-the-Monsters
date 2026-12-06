@@ -20,8 +20,9 @@ when the quest is taken, saved or unpicked.
 `Saved: branch side-<n>, <what is left>` in the ticket's text and takes off the assignee, in one request, then drops the
 ticket from the now-files; the status board's Side quests box then shows the words that pick it up (board_asks.py). Run
 again, it carries on where it stopped. Each command, `look` too, has the status board read GitHub again at once (#656): run
-`look` after a label or a link put on with `gh`. Exits 0; 1 when it refuses or GitHub cannot be asked, with no ticket changed; 2 for
-wrong words on the command line.
+`look` after a label or a link put on with `gh`. Exits 0; 1 when it refuses or GitHub cannot be asked, with no ticket changed
+(but `pick` and `unpick` write ticket by ticket: GitHub failing in between leaves the first ones written, and the same line again
+does the rest); 2 for wrong words on the command line.
 """
 import argparse
 import json
@@ -96,8 +97,7 @@ def pick(numbers, run_gh):
 
 
 def unpick(numbers, run_gh):
-    for n in numbers:
-        quest = read(n, run_gh)
+    for n, quest in {n: read(n, run_gh) for n in numbers}.items():  # all of them read first, as in pick
         write(n, quest, out_of_line(quest['body']), None, run_gh)
     return f"Out of the line: {', '.join(f'#{n}' for n in numbers)}"
 
@@ -187,7 +187,7 @@ def look(snap):
     return '\n'.join(out)
 
 
-def take(number, snap, run_gh, notes, session, anyway=False):
+def take(number, snap, run_gh, session, anyway=False):
     unread = [f"{f['name']} ({f['error']})" for f in snap['feeds'].values() if not f['ok'] and f['name'] in CLAIMS]
     if unread:
         raise Refused(f"cannot tell who is on #{number}: could not read {'; '.join(unread)}")
@@ -195,8 +195,7 @@ def take(number, snap, run_gh, notes, session, anyway=False):
     if not q:
         raise Refused(f'#{number} is not in the Side quests box: it needs the label {LABEL}, open, off the Road and off a paused '
                       'Milestone (made just now: try again in a few seconds)')
-    mine = q['state'] == bs.WORKING and (kf_now.read(notes, session() or '') or {}).get('ticket') == number
-    if q['state'] == bs.WORKING and not mine:
+    if q['state'] == bs.WORKING and (session(), number) not in [(n['session'], n['ticket']) for n in board_now.leads_of(snap)]:
         raise Refused(f"#{number} {q['title']}: {q['on']}")
     if q['state'] in (bs.HELD, bs.NEXT) and not anyway:
         raise Refused(f"#{number} {q['title']}: {q['on']} Start it only on the owner's word: take {number} --anyway")
@@ -235,7 +234,7 @@ def main(argv=None, run_gh=gh, gather=board, notes=kf_state.NOTES, cwd=None, ses
     try:
         print(save(a.number, a.left, run_gh, notes, cwd or os.getcwd()) if a.do == 'save' else
               pick(a.number, run_gh) if a.do == 'pick' else unpick(a.number, run_gh) if a.do == 'unpick' else
-              look(gather()) if a.do == 'look' else take(a.number, gather(), run_gh, notes, session, a.anyway))
+              look(gather()) if a.do == 'look' else take(a.number, gather(), run_gh, session, a.anyway))
     except (GhError, Refused, ValueError) as ex:  # ValueError: gh printed no JSON
         print(f'sidequest.py: {ex}', file=sys.stderr)
         return 1
