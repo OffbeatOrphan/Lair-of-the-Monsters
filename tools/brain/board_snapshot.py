@@ -55,7 +55,7 @@ never the newest lead session, whose now-file is `now`):
 SideQuest (#510; an issue's also `claimed`, bool): kind ('pr' or 'issue'); number; title; url; why (a stuck PR's reason, or ''); on ("Being worked on:
     lead-7.", "Claimed, waiting." or ''; board_who.py); say (the words to say to start it, '' when someone is on it); done (bool: a closed `side-quest` issue stays, gold)
 
-Chore (#510, a `chore` issue): number; title; url; say (the body's "Say: `<words>`")
+Chore (#510, a `chore` issue): number; title; url; say (the body's "Say: `<words>`", with its number)
 
 Feed (#511, board_feeds.Keeper): name ('GitHub', 'herdr', 'the now-file', 'the milestone', 'the PRs',
     'the checks'); ok (bool); read_at (ISO: its last good read, or None); since (ISO: failing since, or None); error

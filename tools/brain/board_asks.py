@@ -85,9 +85,12 @@ def _say(body):
 
 
 def read_chores(repository):
-    """The open `chore` issues, oldest first, each with the words to say (its body's last Say line)."""
-    return [{'number': c['number'], 'title': c['title'], 'url': c['url'], 'say': _say(c['body'])}
-            for c in repository['chores']['nodes']]
+    """The open `chore` issues, oldest first, each with the words to say: its body's last Say line, with its number, so
+    the session that hears them does that chore and no other (#651)."""
+    def words(c):
+        said = _say(c['body'])
+        return f"{said} (#{c['number']})" if said and not re.search(rf"#{c['number']}\b", said) else said
+    return [{'number': c['number'], 'title': c['title'], 'url': c['url'], 'say': words(c)} for c in repository['chores']['nodes']]
 
 
 def _stuck(pr):
