@@ -67,7 +67,7 @@ The point on a Path where the steps after it wait for one step to be done; it li
 _Avoid_: gate, frontier
 
 **Side quest**:
-A ticket that is not on the Road, is free to start, and conflicts with nothing on the Road, picked up when the owner asks for one. It stops and is saved when it gets in the Road's way.
+A ticket that is not on the Road, is free to start, and conflicts with nothing on the Road; it starts only when the owner picks it. Several picked as one group run to the group's end, those whose turn comes later **next in line**. It stops and is saved when it gets in the Road's way.
 _Avoid_: side work, side project, filler
 
 **Main quest**:

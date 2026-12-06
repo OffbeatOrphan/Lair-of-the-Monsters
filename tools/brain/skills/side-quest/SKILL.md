@@ -1,21 +1,20 @@
 ---
 name: side-quest
-description: Three ideas for work off the Road, or your own, checked against the Road and started; `/side-quest #n` picks one up.
+description: Searches the open work off the Road for what fits now and starts only what you pick; or your own idea after it; `/side-quest #n` picks one up.
 disable-model-invocation: true
 ---
 
 # /side-quest
 
-The owner typed this to get one side quest going (GLOSSARY.md, "Side quest"). **The Road wins** unless the owner says otherwise. The owner is not a developer and often talks by voice: plain words, questions in the chat.
+The owner typed this to get a side quest going (GLOSSARY.md, "Side quest"). **The Road wins** unless the owner says otherwise, and **the owner picks**: until they have, read only; no ticket is written, claimed, labelled, moved or linked. The owner is not a developer and often talks by voice: plain words, questions as `tools/brain/docs/rules.md`, "Alerts and questions", says.
 
 Run everything from `~/code/KaijuFlow` until the quest has its own worktree. `sq` below is `python3 -I tools/brain/sidequest.py`; `sq --help` and its docstring say what each command writes.
 
 Which branch:
 
-- **They ask for ideas** → [Ideas](#ideas).
-- **They name their own** ("fix the colours") → [Their own](#their-own).
+- **Nothing after it** (or "ideas") → [Search](#search), at once, with no question first.
+- **Their own words** ("fix the colours") → [Their own](#their-own).
 - **`#n`** → [Clash check](#clash-check) on that ticket, then [Start](#start). Typing its number is the owner's word for it. The check may find that its work is already done: then say so and ask whether to close it.
-- **Nothing after it** → ask in one line: "Ideas, or one of your own?"
 
 ## Clash check
 
@@ -28,39 +27,65 @@ Run before offering a quest, before starting one, and at each checkpoint while b
 
 Something `sq look` could not read counts as a clash of its kind until it can be read. *Done when* each of the four has a "no, because" or names the step it clashes with.
 
-## Ideas
+## Search
 
-1. Candidates: the free and saved ones under "Side quests" in `sq look`, then the open tickets off the Road that can start (`python3 -I tools/brain/frontier.py`, its "Off the Road" lists; a ticket waiting for the next sort stays there).
-2. Check each again, until three pass: its work is not done already (read the ticket with its comments, then the code it names and the merged PRs), and the clash check finds nothing.
-3. Offer the three, best first, each in two lines: what it gets the owner, and about how big it is. Quests that follow on from each other are one idea, a **chain**: say its steps in order. With fewer than three that pass, offer those and say why there are no more. A stuck PR in the box can be one of the three; picked, it is repaired on its own branch with no ticket to take.
-4. The owner picks. A chain's order goes in as links (`gh issue edit <later> --add-blocked-by <earlier>`). Then [Start](#start) the first.
+1. **Gather** every open ticket off the Road: `sq look` (its "Side quests", the saved ones too), `python3 -I tools/brain/frontier.py` (what is left over from a finished Milestone, the "Off the Road" lists, the loose ends), and the titles of the rest (`gh issue list --state open --limit 500 --json number,title,labels`). A stuck PR in the Side quests box counts too. Left out: the Road, a paused Milestone's tickets at any depth (they stay its own), maps, what someone is on or the owner already has in line, and `idea`, `chore` and `wontfix`.
+2. **Sift.** Titles and labels rule out what is plainly too big or on the Road's ground. Of each one left, read the ticket with its comments, the code it names and the merged PRs: drop it when its work is done already, when the clash check finds something, or when it waits on work that is not in this list. Keep the done ones to name at the end.
+3. **Group** what is better picked as one, each group for a reason you can say:
+   - **together**: they share one costly step, such as the same check;
+   - **side by side**: they touch different parts, so they can be built at the same time;
+   - **in order**: one builds on the other.
+4. **Show one numbered list**, best first, single quests and groups mixed: what each gets the owner, about how big it is, and what it needs of them (a go for a check, a decision); for a group its quests, how they run and why. Under it: tickets that look done already, to close on their word. Then ask which number. A quest in a group can be picked alone.
+
+*Done when* every ticket gathered is in the list, dropped for a reason you can name, or left out by step 1, and the owner has the list.
+
+**They pick.** Only what they picked goes on; the rest stays as it was.
+
+1. Each picked ticket gets its place and label (Start, step 2).
+2. Quests that run **in order**: `gh issue edit <later> --add-blocked-by <earlier>`, then `sq pick <later> ...` with every one whose turn comes later. The board shows them "Next in line". Dropped by the owner since: `sq unpick <n>`, and take its link off (`--remove-blocked-by`).
+3. [Start](#start): a single quest, the first of an order, or every quest of a group that runs side by side or together. A picked stuck PR is repaired on its own branch, with no ticket to take.
 
 ## Their own
 
-1. Look for a ticket that already says it (`gh issue list --search "<words>" --state all`). An open one off the Road is the quest's ticket, its text kept as it is, with no step 3; one on the Road is clash 1; a closed one: tell the owner what became of it, and ask.
-2. Clash check. **On a clash, ask before anything is written:** say which step of the Road it meets, what could go wrong, and what waiting would cost; then "Start it anyway, or keep it for later?" Later: write the ticket (step 3), or label the one there is (Start, step 2); link it as blocked by the step it clashes with, if there is one, and stop there.
-3. Write the ticket: the owner's words quoted with the date, what they will see when it is done, and criteria that can be checked. A wish too big for one ticket becomes a chain.
+1. **Look first**, before any question: a ticket that already says it (`gh issue list --search "<words>" --state all`), then the clash check. An open one off the Road is the quest's ticket, its text kept as it is; one on the Road is clash 1; a paused Milestone's stays there: say so and stop; a closed one: tell the owner what became of it, and ask.
+2. **On a clash**, say which step of the Road it meets, what could go wrong, and what waiting would cost; then "Start it anyway, or keep it for later?" Later: write the ticket (step 4), or label the one there is (Start, step 2); link it as blocked by the step it clashes with, if there is one, run `sq look` so the board shows it, and stop there.
+3. **Which is it?**
+   - **Clear and small:** say back in a line or two what will be built and what they will see. Start on their yes.
+   - **Unclear, or a matter of taste:** a short grilling in the chat, at most four questions a round, until you can say it back as above. Then their yes.
+   - **Too big for a side quest:** say so and why, and offer two things: a small piece of it now (name it), or keeping it for a Milestone. Kept: a ticket under #646 with their words and `needs-triage`, without `side-quest`; the next `/milestone` sorts it.
+4. **Write the ticket** on their yes, if there is none: their words quoted with the date, what they will see when it is done, and criteria that can be checked.
    ```sh
    gh issue create --parent 646 --label side-quest --label ready-for-agent --title "<plain words>" --body-file <file>
    ```
    If the owner said to start despite a clash, the ticket quotes that too, naming the clash: that clash no longer stops this quest.
-4. [Start](#start) it. Their asking was the go.
+5. [Start](#start) it.
 
 ## Start
 
-1. **A free session.** If this session already leads other work (it is under "At work" in `sq look` with another ticket), leave that work as it is: give the owner `/side-quest #<n>` to type in a new session, and stop.
-2. **Label it** if it has no `side-quest` label yet, on the owner's word (they picked it, asked for it or typed its number): `gh issue edit <n> --add-label side-quest`. Never one under a Milestone's map (`gh issue view <n> --json parent`, up to the top): that is the Road's, or a paused or finished Milestone's. Tell the owner so and stop.
+1. **A free session.** If this session already leads other work (it is under "At work" in `sq look` with a ticket outside the picked group), leave that work as it is: give the owner `/side-quest #<n>` to type in a new session, and stop.
+2. **Its place and label**, on the owner's word (they picked it, asked for it or typed its number). Look where it hangs (`gh issue view <n> --json parent`, up to the top):
+   - under a finished Milestone's map, a leftover: `gh issue edit <n> --parent 646 --add-label side-quest`;
+   - under the current Milestone's map or a paused one's: it is theirs. Tell the owner so and stop;
+   - anywhere else: `gh issue edit <n> --add-label side-quest`, if it has no such label yet.
 3. **Take it:** `sq take <n>`. It claims the ticket and says where a saved one stands. A ticket made or labelled just now may need a second try some seconds later; on any other refusal, tell the owner its reason in one line and stop.
-   - **"Waits on #x":** tell the owner what it waits on and ask "Start it anyway?", unless they have already said so of this very step. On their yes, quote it on the ticket with the date (`gh issue comment <n>`), then `sq take <n> --anyway`: that step no longer stops this quest. Never `--anyway` without their word.
+   - **"Waits on #x" or "Next in line, after #x":** tell the owner what it waits on and ask "Start it anyway?", unless they have already said so of this very step. On their yes, quote it on the ticket with the date (`gh issue comment <n>`), then `sq take <n> --anyway`: that step no longer stops this quest. Never `--anyway` without their word.
 4. **Say so:** `kf-now "<what you are doing>" --ticket <n> --how "Nothing to type."`, again at each step.
 5. **Its worktree**, `~/code/KF-wt-side-<n>` on branch `side-<n>`. `sq save` pushes only a branch of that name.
    - New: `git fetch origin`, then `git worktree add ~/code/KF-wt-side-<n> -b side-<n> origin/main`.
    - Saved: use the worktree if it is still there, else `git worktree add ~/code/KF-wt-side-<n> side-<n>`; then merge `origin/main` in.
 6. **Build it** as `docs/agents/builder-brief.md` says (its steps and tests; you are the lead, so `kf-now`, the PR and the merge are yours). Commit and push after every green slice.
 7. **Checkpoint** before each slice, each test run, each live step and the merge: run `sq look`. Anything new on the Road since the last one gets the clash check. A clash the owner has not accepted → [Save](#save), at once.
-8. **Finish:** one review (`docs/agents/review-brief.md`), the PR with `Closes #<n>`, watched with `prwatch.py` and merged on green. Then `kf-now clear`, and tell the owner in a line or two what they got. In a chain the owner picked, go on to the next one: clash check, then Start.
+8. **Finish:** one review (`docs/agents/review-brief.md`), the PR with `Closes #<n>`, watched with `prwatch.py` and merged on green. Then `kf-now clear`, and tell the owner in a line or two what they got.
 
-*Done when* the ticket is closed by its merged PR, or the quest is saved.
+**A picked group runs to its end**, in this session:
+
+- **In order:** the rest are those `sq look` shows next in line behind this quest, also when an earlier session picked them. Note them before the merge closes it; right after, the next one: clash check, then Start.
+- **Side by side:** `sq take` each, then one builder each (`kf-agent <name> --job build --ticket <n> --cwd <its worktree>`, `docs/agents/builder-brief.md`); you review and merge.
+- **Together:** the same, but the step they share waits until each is ready for it, and is done once for all.
+
+Then stop and tell the owner what they got; the next quest is theirs to pick.
+
+*Done when* each picked ticket is closed by its merged PR, or saved, and nothing else was started.
 
 ## Save
 
@@ -69,7 +94,8 @@ When the quest gets in the Road's way, when the owner says stop, or when this se
 1. Stop your test runs, and any agent you started on it once its work is committed and in `side-<n>`.
 2. Commit everything in the quest's worktree, half-done work too (`wip: ...`).
 3. From that worktree: `sq save <n> "<what is done and what is left, one plain sentence>"`. If it refuses, fix what it names and run it again.
-4. If a step of the Road is in the way, link it: `gh issue edit <n> --add-blocked-by <step>`. The board then shows the quest waiting until that step is done or its Milestone is paused or finished; the owner can start it before that (Start, step 3).
-5. Tell the owner in one line why it stopped, and the words that pick it up: `/side-quest #<n>`.
+4. If a step of the Road is in the way, link it: `gh issue edit <n> --add-blocked-by <step>`, then run `sq look` so the board shows it. The board then shows the quest waiting until that step is done or its Milestone is paused or finished; the owner can start it before that (Start, step 3).
+5. Did the owner stop the whole group? `sq unpick` those in line. Otherwise they keep their place and follow when this one is picked up.
+6. Tell the owner in one line why it stopped, and the words that pick it up: `/side-quest #<n>`.
 
 *Done when* `sq look` lists it with its "Saved:" words and no session is on it.
