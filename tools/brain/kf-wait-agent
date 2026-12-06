@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# kf-wait-agent: wait until an agent has finished, stopped or gone quiet, from facts (tools/brain/kf_wait_agent.py has the usage).
+# ~/.local/bin/kf-wait-agent is a link to this file in the main checkout.
+exec python3 -I "$(dirname "$(readlink -f "$0")")/kf_wait_agent.py" "$@"
