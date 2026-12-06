@@ -5,10 +5,11 @@
     python3 -I tools/brain/milestone.py back "<name>"|<n>    # go back to a paused one; the one before is paused
     python3 -I tools/brain/milestone.py done-list "<name>"|<n> "<line>" ["<line>" ...]   # write its whole Done list
     python3 -I tools/brain/milestone.py tick "<line>" --proof "<what proves it>"         # a line of it is met
+    python3 -I tools/brain/milestone.py untick "<line>"      # a Critical problem proves the line is not met after all
     python3 -I tools/brain/milestone.py finish "<name>"|<n>  # the owner said it is finished
 
 Only the owner sets or changes the Milestone (rules.md, "Only the owner sets the Milestone"): run `start`, `back`, `done-list` and
-`finish` only on their word. A lead runs `tick`, with a check, a log, a test or the owner's own word as the proof.
+`finish` only on their word. A lead runs `tick`, with a check, a log, a test or the owner's own word as the proof, and `untick`.
 
 A Milestone is an issue, its map (label `spec`), with its steps as sub-issues and one of these labels: `milestone:current`
 (one open map), `milestone:paused`, `milestone:finished` (kf_state.py), the last with a line `Finished: 2026-12-06` in its text.
@@ -212,14 +213,17 @@ def write_done_list(tracker, name, lines):
     tracker.write_body(m, with_done_list(m['body'], [dict(had.get(ln.casefold(), {'proof': '', 'met': False}), line=ln) for ln in lines]))
 
 
-def tick(tracker, line, proof):
-    """Mark a line of the current Milestone's Done list met, its proof under it; one already met keeps the proof it has."""
+def mark(tracker, line, proof):
+    """Mark a line of the current Milestone's Done list met, its proof under it (one already met keeps the proof it has), or
+    with no proof not met."""
     for m in (m for m in tracker.maps if CURRENT in m['labels']):
         lines = done_list(m['body'])
         found = next((d for d in lines if d['line'].casefold() == line.casefold()), None)
         if found:
-            if not found['met']:
-                found.update(proof=proof, met=True)
+            if not proof:
+                current(tracker, str(m['number']))  # a finished one stays as it is
+            if found['met'] != bool(proof):
+                found.update(proof=proof, met=bool(proof))
                 tracker.write_body(m, with_done_list(m['body'], lines))
             return
     raise Refused(f'the current Milestone\'s Done list has no line "{line}" (`list` shows it)')
@@ -310,6 +314,7 @@ def parser():
     ti = sub.add_parser('tick', help="mark a line of the current Milestone's Done list met")
     ti.add_argument('line', type=words_arg, help='the line, word for word')
     ti.add_argument('--proof', required=True, type=words_arg, help="what proves it: a check, a log, a test or the owner's own word")
+    sub.add_parser('untick', help='mark a line not met after all').add_argument('line', type=words_arg, help='the line, word for word')
     sub.add_parser('finish', help="mark the current Milestone finished, on the owner's yes").add_argument('name', help='its name or its number')
     return ap
 
@@ -321,8 +326,8 @@ def main(argv=None, run_gh=gh, list_agents=board_agents.herdr_agents, notes=kf_s
         said = []
         if a.do == 'done-list':
             write_done_list(tracker, a.name, a.line)
-        elif a.do == 'tick':
-            tick(tracker, a.line, a.proof)
+        elif a.do in ('tick', 'untick'):
+            mark(tracker, a.line, a.proof if a.do == 'tick' else '')
         elif a.do == 'finish':
             finish(tracker, a.name, today or datetime.datetime.now(CENTRAL).date().isoformat())
         elif a.do != 'list':
