@@ -16,7 +16,7 @@ import board_quest
 import board_quest_page as bqp
 import board_snapshot as bs
 import board_who
-from board_words import e, purpose, say
+from board_words import NEXT_SAY, e, purpose, say
 
 ISSUES = 'nodes{number title url body state}'
 CHORES = f'chores: issues(labels:["chore"],states:OPEN,first:30,orderBy:{{field:CREATED_AT,direction:ASC}}){{{ISSUES}}}'
@@ -175,10 +175,20 @@ def strip_html(snap):
             '<!--strip-->')
 
 
+def _about_the_milestone(snap):
+    """What the Milestone itself asks of the owner (#652): whether it is finished once its Done list is met, by name; then
+    the next one. It stops no work."""
+    m = bs.milestone_of(snap)
+    if bs.finished(snap):
+        return [{'what': 'Pick your next Milestone', 'say': NEXT_SAY}]
+    return [{'what': board_quest.finished_question(m['title']), 'say': 'Every line of its Done list is met. Say '
+             f"`yes, {board_quest.in_words(m['title'])} is finished` in any session, or say what is missing."}] if bs.all_met(snap) else []
+
+
 def waits_html(snap):
     """The Waits on you box, drawn beside the current objective (board_quest_page.section, #649)."""
     stopped = waits(snap)  # then what only the owner can start: it stops no work, so no strip and no magenta (#620)
-    w = stopped + [x for x in (snap.get('quest') or {}).get('owner_starts') or [] if x['what'] not in [i['what'] for i in stopped]]
+    w = stopped + _about_the_milestone(snap) + [x for x in (snap.get('quest') or {}).get('owner_starts') or [] if x['what'] not in [i['what'] for i in stopped]]
     items = ''.join(f'<li><b>{e(i["what"])}</b><span class="say">{say(i["say"])}</span></li>' for i in w)
     body = f'<ul class="compact">{items}</ul>' if items else '<div class="muted">Nothing right now.</div>'
     return (f'<section id="waits" class="box{" you" if stopped else ""}"><div class="kicker">Waits on you</div>{body}</section>'

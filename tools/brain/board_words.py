@@ -14,6 +14,7 @@ import kf_state
 
 iso = kf_state.iso  # an epoch as a UTC ISO time: the board's, kf-now's and kf-agent's one
 
+NEXT_SAY = 'Type `/milestone`, then say what you want next.'  # with no Milestone set, or a finished one (#652)
 CENTRAL = zoneinfo.ZoneInfo('America/Chicago')
 
 

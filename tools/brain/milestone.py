@@ -37,7 +37,7 @@ import board_who  # noqa: E402
 import frontier  # noqa: E402
 import kf_agent_record  # noqa: E402
 import kf_state  # noqa: E402
-from board_quest import done_list, finished_question, milestone_name  # noqa: E402
+from board_quest import FINISHED_ON, done_list, finished_question, milestone_name  # noqa: E402
 from board_words import CENTRAL  # noqa: E402
 from kf_state import CURRENT, FINISHED, PAUSED  # noqa: E402
 from statusboard import GhError, gh  # noqa: E402
@@ -51,7 +51,6 @@ MAPS = ('query($owner:String!,$name:String!){repository(owner:$owner,name:$name)
         + f' issues(labels:{json.dumps(list(LABELS))},first:100,orderBy:{{field:CREATED_AT,direction:DESC}}){{'
         'nodes{id number title state body labels(first:20){nodes{name}}}}}}')
 BODY = 'The map of a Milestone: its sub-issues are the steps. Made by `tools/brain/milestone.py`, which moves its labels.\n'
-FINISHED_ON = re.compile(r'^Finished: (\d{4}-\d\d-\d\d)\s*$', re.M)  # in a finished map's text
 
 
 class Refused(Exception):

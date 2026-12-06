@@ -127,7 +127,7 @@ class ReadTheMap(unittest.TestCase):
         self.quest = bq.read_quest([s.MAP_NODE], s.MAP_EXTRA)
 
     def test_the_milestone_is_named_without_its_map_marks(self):
-        self.assertEqual(self.quest['milestone'], {'number': 800, 'title': 'The Lantern release', 'url': s.url(800)})
+        self.assertEqual(self.quest['milestone'], s.MILESTONE)
 
     def test_the_milestone_is_the_destination_not_the_road_to_it(self):
         # the map is "the Road to" the Milestone (GLOSSARY: the Road is the work, the Milestone the destination)
