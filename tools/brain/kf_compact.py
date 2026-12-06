@@ -2,6 +2,8 @@
 
     kf-compact <ticket>                a lead runs it, with its lead file saved and pushed, and then ends its turn
     kf-compact <ticket> --ask-again    the same with a question to the owner open, only when kf-compact told it to
+    kf-compact --check                 changes nothing: is this a safe moment (14 to 19 below)? `kf-next` asks it first, and
+                                       with --since <epoch> before it closes the pane: nothing typed, or said since then
 
 1. The notes: `leads/<ticket>.md` has a filled-in part for each of PARTS, was written after the last message typed to this
    session (nothing new to write? look it through and `touch` it), and is the same on the notes' origin/main.
@@ -45,7 +47,7 @@ import kf_state  # noqa: E402
 import kf_wait_agent  # noqa: E402
 
 KEEP = os.path.expanduser('~/.local/share/kf-run/compacts')
-REPO, PROC = kf_state.REPO_DIR, '/proc'
+REPO, PROC = kf_state.REPO_DIR, os.environ.get('KF_PROC', '/proc')  # KF_PROC: for test_kf_next.py
 CODES = {'session': 10, 'helper': 11, 'notes': 12, 'pushed': 13, 'check': 14, 'merge': 15, 'question': 16, 'typing': 17,
          'unseen': 18, 'unknown': 19, 'already': 20}
 PARTS = {"Owner's decisions": r"(the )?owner['’]s decisions", 'Done': r'done', 'Next': r'next', 'Open questions': r'open questions?'}
@@ -308,7 +310,7 @@ def nothing_live(s):
             raise Refused('check', f'a live {check[1]} is running')
         if MERGING.match(command):
             raise Refused('merge', f'a merge is running: {command[:60]}')
-    for repo in (REPO, s['notes']):
+    for repo in (s.get('repo') or REPO, s['notes']):
         code, common = git(repo, 'rev-parse', '--path-format=absolute', '--git-common-dir')
         if code:
             raise Refused('unknown', f'git cannot read {repo}')
@@ -345,6 +347,13 @@ def safe(s):
     nothing_live(s)
     no_question(s)
     line_free(s)
+
+
+def unspoken(s, since):
+    """Refuses when the owner has typed or said anything in the session since then."""
+    line_free(s)
+    if any(at >= since for at, _ in messages(s['transcript'])):
+        raise Refused('typing', 'the owner has spoken since')
 
 
 def check(s):
@@ -616,6 +625,9 @@ def main(argv=None):
     ap.add_argument('ticket', type=kf_state.ticket, nargs='?', help='your lead file is leads/<ticket>.md')
     ap.add_argument('--notes', default=kf_state.NOTES, help='another notes repo (for a trial)')
     ap.add_argument('--ask-again', action='store_true', help='with a question left 50 minutes without an answer')
+    ap.add_argument('--check', action='store_true', help='only say whether this is a safe moment')
+    ap.add_argument('--since', type=float, help='with --check: only whether the owner typed or said anything since this epoch')
+    ap.add_argument('--repo', default=REPO, help='with --check: the repo whose half-done merges count')
     ap.add_argument('--worker', help=argparse.SUPPRESS)
     ap.add_argument('--wait', type=json.loads, help=argparse.SUPPRESS)
     a = ap.parse_args(argv)
@@ -624,6 +636,14 @@ def main(argv=None):
         return 0
     if a.wait:
         waiter(a.wait)
+        return 0
+    if a.check:
+        try:
+            s = {**this_session(os.path.abspath(a.notes)), 'repo': a.repo}
+            unspoken(s, a.since) if a.since else safe(s)
+        except Refused as e:
+            print(f'kf-compact: not a safe moment: {e}', file=sys.stderr)
+            return e.code
         return 0
     if not a.ticket:
         ap.error('which ticket is your lead file named after?')
