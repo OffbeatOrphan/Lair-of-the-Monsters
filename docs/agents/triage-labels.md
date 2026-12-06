@@ -19,6 +19,7 @@ Edit the "Label in our tracker" column to match whatever vocabulary you actually
 | Label  | Meaning                                |
 | ------ | -------------------------------------- |
 | `spec` | A spec: its sub-issues are the tickets |
+| `side-quest` | A side quest (GLOSSARY.md): shown in the status board's Side quests box, started by the owner with `/side-quest`; it keeps its triage label |
 | `idea` | An owner's "note to self" idea for later (rules.md, "Note to self is an idea for later"): on no map, no triage label, not worked on until the owner picks it up |
 
 A `spec` issue is never a ticket itself, so it carries no triage label. Its open sub-issues with no open blocker and no assignee are what can start now (frontier query in `docs/agents/issue-tracker.md`).
