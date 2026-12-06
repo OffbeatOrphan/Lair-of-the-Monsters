@@ -38,6 +38,20 @@ const scenarios = [
     },
   },
   {
+    id: 'two uploads of one release name, the first dead and the second played: Try it names the 2nd Source, the one that played (#617)',
+    async run(w) {
+      const title = 'The.Super.Mario.Bros.Movie.2023.2160p.WEB-DL.H265-TWICE';
+      const [dead, second] = offerMario(w, [{ kind: 'dead', title }, { kind: 'healthy', title }]);
+      const r = await w.tryIt();
+      assert.equal(r.json.ok, true, JSON.stringify(r.json));
+      assert.equal(r.json.found, 2, 'two uploads are two Sources: ' + JSON.stringify(r.json));
+      assert.equal(w.backend.submitsFor(dead.tag), 0);
+      assert.ok(w.backend.submitsFor(second.tag) >= 1, 'the second upload was handed to AltMount');
+      assert.equal(r.json.played?.place, 2, JSON.stringify(r.json));
+      assert.match(r.json.message, /, from the 2nd Source; 1 was skipped\.$/, r.json.message);
+    },
+  },
+  {
     id: 'AltMount refuses the first healthy Source and the next plays: Try it says played',
     async run(w) {
       const [refused, next] = offerMario(w, [{ kind: 'rejected' }, { kind: 'healthy' }]);

@@ -1,8 +1,9 @@
-"""The project's PreToolUse hook (#161): keeps secrets out of a session, stops a force push, CI read by commit and publishing
-a Version.
+"""The project's PreToolUse hook (#161): keeps secrets out of a session, stops a force push, CI read by commit, publishing
+a Version and question boxes.
 
-Claude Code runs it (`.claude/settings.json`, on Bash, Read and Grep) with the tool call as JSON on stdin (captured
-samples: `fixtures/2026-11-15-hook-payloads/`). It exits 2 with one sentence on stderr to refuse the call, 0 to allow it.
+Claude Code runs it (`.claude/settings.json`, on Bash, Read, Grep and AskUserQuestion) with the tool call as JSON on stdin (captured
+samples: `fixtures/2026-11-15-hook-payloads/`). It exits 2 with the reason on stderr to refuse the call, 0 to allow it. Every
+refusal ends by saying not to reword the call to get it through (`DO_NOT_REWORD`, #615).
 
 Refused: a shell command, Read or Grep that reaches into the test folder (`common.DEFAULT_TEST_DIR`, and TEST_DIR when
 set) outside `store/` and `backups/`, where the key files (`indexers.json`, `limits.json`, ...) and the test copies'
@@ -14,19 +15,26 @@ folder or a folder holding it.
 One narrow exception (#280): AltMount's failed NZBs, `altmount-kf/config/.nzbs/failed/**/<name>.nzb` (and `ls`/`stat` of
 that folder), may be read, as the given path and with links resolved; the rest of that config folder stays refused.
 Allowed: the brain tools (`tools/brain/*.py|sh`, `npm run check:brain`: runs, preflights, applying expected settings
-and `testbed.py read-settings`, the settings with secrets as ***) and every unrelated command. A command line is cut at
-`;`, `&&`, `||`, `|` and newlines outside quotes, and a `$( )` or backtick substitution (it runs, also inside double
-quotes) is a command of its own; each piece is judged alone, so a brain tool does not excuse a read chained after it,
-and text in quotes that only mentions a refused form (`git commit -m "x; git push --force"`) passes. A heredoc's body is
-judged line by line as commands only when it may run (a shell on its line: `bash`, `sh`, `ssh`, `eval`, `xargs`, ...;
-or a command not known to only store it); the body `cat`, `tee`, `git`, `gh` or a `>` redirect stores, prints or sends
-as text is skipped, and a script read by `python3 -`/`node -` is not judged as commands but still may not name the test
-folder (as `python3 -c` may not; retro of #394). Each piece is judged from the command it runs: env assignments and the
+and `testbed.py read-settings`, the settings with secrets as ***) and every unrelated command.
+`shellread.py` reads the command line once, as bash does, and gives the simple commands in it (#615): cut at `;`, `&`, `&&`,
+`||`, `|`, newlines, `( )` and words like `then` and `do`, outside quotes and comments; what stands in `$( )`, backticks,
+`<( )` or `${ ...; }` runs (also inside double quotes), so it is a command of its own. Each is judged alone, so a brain tool
+does not excuse a read chained after it, and text in quotes that only mentions a refused form (`git commit -m "x; git push
+--force"`) passes. A heredoc's body is judged as a command line of its own, never joined to what follows it, only when it may
+run (a shell on its line: `bash`, `sh`, `ssh`, `eval`, `xargs`, ...; or a command not known to only store it); the body `cat`,
+`tee`, `git`, `gh` or a `>` redirect stores, prints or sends as text is skipped, and a script read by `python3 -`/`node -` is
+not judged as commands but still may not name the test folder (as `python3 -c` may not; retro of #394). Whatever reads it, the
+`$( )` and backticks in the body of a bare heredoc (`<<EOF`) run before the text is read, so they are judged; under a quoted
+marker (`<<'EOF'`) they are plain text. In a command that bash finds broken (a quote never closed, a heredoc never ended) each
+line from there on is judged alone as well. Each command is judged from the word it runs: env assignments, redirects and the
 plain wrappers `env`, `command`, `time`, `nohup`, `sudo` before it are skipped (`GIT_TRACE=1 git push --tags`), and the
 command string of `bash -c` (`sh -c`, ...) is judged as a command line of its own.
-Known limits (a guardrail against slips, not a sandbox): paths built at run time (`$(...)` output, globs over the
-folder's name, symlinks inside the repo), `pushd`/subshell `cd`s, another program's own working folder (`git -C`,
-`docker exec -w /config`), and a command run by another wrapper (`xargs git push`, `ssh host '...'`, `eval '...'`).
+A call the guard itself fails on (too deeply nested, over SECONDS, a bug) is refused: a crash would let it through.
+Known limits (a guardrail against slips, not a sandbox): paths and words built at run time (`$(...)` output, variables, an
+array run as a command, globs over the folder's name, symlinks inside the repo), `pushd`, a `cd` in a subshell taken as lasting,
+another program's own working folder (`git -C`, `docker exec -w /config`), a command run by another wrapper (`xargs git push`,
+`timeout 9 git push`, `ssh host '...'`, `eval '...'`), and a stored heredoc that a shell on another line reads (`cat <<'EOF' |`
+with `bash` after the text, `done | bash`, a file written and then run).
 Also refused: a force push (`git push --force`, `-f`, `--force-with-lease`, a `+branch` refspec; retro of #323), and CI read by
 commit (`gh api .../actions/runs?head_sha=...`, `gh run list --commit`) with `prwatch.py` named, which reads the PR's
 check runs (retro of #394); `gh run view <id> --log` and a plain `gh run list` stay allowed. The `gh` calls it refused
@@ -45,6 +53,7 @@ GitHub release or tag made through `gh api`, `gh run rerun` of a publishing run,
 pushed by `docker buildx bake` or `docker compose push` (the name is in a file), a push
 of a tag made in an earlier call (with push.followTags off, a plain push does not send it), and a branch named
 `v<digit>...`, refused as a Version tag (`git push -u origin v3`; push it as `HEAD:refs/heads/v3`).
+Also refused: AskUserQuestion, whatever it asks (rules.md, "Alerts and questions"; #608).
 
     python3 -I -m unittest discover -s tools/brain -p 'test_guard.py'
 """
@@ -53,10 +62,12 @@ import json
 import os
 import re
 import shlex
+import signal
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # python3 -I leaves it off sys.path
 import common  # noqa: E402
+import shellread  # noqa: E402
 import versionfile  # noqa: E402
 
 HOME_SPELLINGS = r'(?:~|\$HOME|\$\{HOME\}|/home/[^/\s]+)'
@@ -74,6 +85,9 @@ FAILED_NZBS = ('altmount-kf', 'config', '.nzbs', 'failed')
 SETTINGS_HINT = ('use `python3 -I tools/brain/testbed.py read-settings [side]`, which prints every test copy\'s settings '
                  'with secrets as ***; runs and preflights go through tools/brain/brainrun.py')
 REFUSE_SECRET = f"That would show a test key file or a test copy's config (secrets): {SETTINGS_HINT}."
+
+
+DO_NOT_REWORD = 'Do not reword this to get it through: use the tool named here, or ask the owner.'  # ends every refusal (#615)
 
 
 def test_dirs():
@@ -132,55 +146,6 @@ def _names_test_folder(segment, command):
     return False
 
 
-def _segments(text):
-    """The commands in `text`: cut at `;`, `&&`, `||`, `|` and newlines outside quotes. A `$( )` or backtick substitution
-    runs (also inside double quotes), so it is a command of its own, left out of the one around it
-    (`git push "$(git remote)" --tags` is `git remote` and `git push "" --tags`). Text in single quotes, in double quotes
-    or escaped with `\\` is not cut: `git commit -m "x; git push origin v0.1.0"` is one command."""
-    segments = []
-
-    def scan(i, closer):
-        """Scan from `i` to the end of the substitution `closer` ends (or of the text); return the index after it."""
-        current, quote, depth = [], None, 0
-        while i < len(text):
-            c = text[i]
-            if c == '\\' and quote != "'":
-                current.append(text[i:i + 2])
-                i += 2
-                continue
-            if quote == "'":
-                quote = None if c == "'" else quote
-            elif c == '`' and closer == '`':
-                i += 1
-                break
-            elif text.startswith('$(', i) or c == '`':
-                i = scan(i + (2 if c == '$' else 1), ')' if c == '$' else '`')
-                continue
-            elif quote == '"':
-                quote = None if c == '"' else quote
-            elif c in '\'"':
-                quote = c
-            elif c == '(':
-                depth += 1
-            elif c == ')' and closer == ')' and not depth:
-                i += 1
-                break
-            elif c == ')':
-                depth = max(depth - 1, 0)
-            elif c in ';|\n' or text.startswith('&&', i):
-                segments.append(''.join(current))
-                current = []
-                i += 2 if text.startswith(('&&', '||'), i) else 1
-                continue
-            current.append(c)
-            i += 1
-        segments.append(''.join(current))
-        return i
-
-    scan(0, None)
-    return [s.strip() for s in segments if s.strip()]
-
-
 def _words(segment):
     try:
         return shlex.split(segment)
@@ -196,11 +161,14 @@ SHELL_C = {'bash', 'sh', 'zsh', 'dash', 'ksh'}  # `<shell> -c '<cmd>'` runs <cmd
 
 
 def _command(words):
-    """`words` from the command they run: without the env assignments and plain wrappers before it (`GIT_TRACE=1 git
-    push`, `env X=1 git push`, `command`, `time`, `nohup`, `sudo -u brain`)."""
+    """`words` from the command they run: without the env assignments, redirects and plain wrappers before it (`GIT_TRACE=1
+    git push`, `2>/dev/null git push`, `env X=1 git push`, `command`, `time`, `nohup`, `sudo -u brain`)."""
     i = 0
     while i < len(words):
-        if ASSIGNMENT.match(words[i]):
+        redirect = REDIRECT.match(words[i])
+        if redirect:
+            i += 1 if redirect.end() < len(words[i]) else 2
+        elif ASSIGNMENT.match(words[i]):
             i += 1
         elif words[i] in WRAPPERS:
             options, i = WRAPPERS[words[i]], i + 1
@@ -435,79 +403,99 @@ def _pushes_kaijuflow_image(words):
     return False
 
 
-HEREDOC = re.compile(r'(?<!<)<<(-?)\s*([\'"]?)([\w.-]+)\2')
 SHELLS = {'bash', 'sh', 'zsh', 'dash', 'ksh', 'fish', 'ssh', 'eval', 'xargs', 'source', 'exec'}  # a heredoc they read runs
 DATA = {'cat', 'tee', 'git', 'gh'}  # a heredoc they read is stored, printed or sent as text (a commit message, a PR body)
 SCRIPTS = {'python', 'python3', 'node'}  # with `-`, a heredoc they read is a script
 
 
-def _heredoc_kind(line, segment):
-    """How a heredoc opened in `segment` of `line` is judged: 'judge' (its body goes to a shell, or to a command not known
-    to only store or print it: each line judged as a command), 'data' (stored or printed: skipped) or 'script' (a
-    program on stdin: not judged as commands, but a test-folder path it names is refused, as with `python3 -c`)."""
-    if any(os.path.basename(w) in SHELLS for s in _segments(line) for w in _words(s)):
+def _heredoc_kind(command, heredoc):
+    """How the text of a `heredoc` of `command` is judged: 'judge' (it goes to a shell, or to a command not known to only
+    store or print it: a command line of its own), 'data' (stored or printed: skipped) or 'script' (a program on stdin: not
+    judged as commands, but a test-folder path it names is refused, as with `python3 -c`)."""
+    if any(os.path.basename(w) in SHELLS for c in heredoc.neighbours() for w in _words(c.text)):
         return 'judge'
-    words = _command(_words(segment))
-    command = os.path.basename(words[0]) if words else ''
-    if command in SCRIPTS and '-' in words:
+    all_words = _words(command.text)
+    words = _command(all_words)
+    name = os.path.basename(words[0]) if words else ''
+    if name in SCRIPTS and '-' in words:
         return 'script'
-    if command in DATA or any(re.match(r'1?>>?(?!&)', w) for w in words):
+    if name in DATA or any(re.match(r'1?>>?(?!&)', w) for w in all_words):
         return 'data'
     return 'judge'
 
 
-def _split_heredocs(lines):
-    """(the lines judged as commands, the script bodies): a stored or printed heredoc body is left out (retro of #394)."""
-    judged, scripts, i = [], [], 0
-    while i < len(lines):
-        line = lines[i]
-        judged.append(line)
-        i += 1
-        for segment in _segments(line):
-            for m in HEREDOC.finditer(segment):
-                body = []
-                while i < len(lines) and (lines[i].lstrip('\t') if m.group(1) else lines[i]) != m.group(3):
-                    body.append(lines[i])
-                    i += 1
-                i += 1  # the delimiter
-                kind = _heredoc_kind(line, segment)
-                if kind == 'judge':
-                    inner, inner_scripts = _split_heredocs(body)
-                    judged += inner
-                    scripts += inner_scripts
-                elif kind == 'script':
-                    scripts.append('\n'.join(body))
-    return judged, scripts
+class _Judge:
+    """Judges one Bash call. `tagged`: a Version tag was made earlier in it, so a push after it publishes the tag."""
 
+    def __init__(self):
+        self.tagged, self.passed = False, set()
 
-def check_command(command, cwd):
-    judged, scripts = _split_heredocs(command.split('\n'))
-    if any(_names_test_folder(script, '') for script in scripts):
-        return REFUSE_SECRET
-    tagged = False  # a Version tag made earlier on the line: a push after it publishes it
-    for segment in _segments('\n'.join(judged)):
+    def line(self, text, cwd, whole=True):
+        """The sentence that refuses the command line `text` run from `cwd`, or None. `whole`: lines that are commands only if
+        the reader misread `text` are judged too, each alone."""
+        key = (text, cwd, whole, self.tagged)
+        if key in self.passed:  # text inside text inside text is judged once, not once per way to it
+            return None
+        self.passed.add(key)
+        commands, loose = shellread.commands(text)
+        refused = self.commands(commands, cwd)
+        for rest in loose if whole else ():
+            refused = refused or self.line(rest, cwd, whole=False)
+        return refused
+
+    def commands(self, commands, cwd):
+        for command in commands:
+            refused = self.heredocs(command, cwd) or self.command(command.text, cwd)
+            if refused:
+                return refused
+            words = _command(_words(command.text))
+            if words[:1] == ['cd'] and words[1:2] != ['-']:
+                cwd = _resolve(words[1] if len(words) > 1 else '~', cwd)
+        return None
+
+    def heredocs(self, command, cwd):
+        for heredoc in command.heredocs:
+            kind = _heredoc_kind(command, heredoc)
+            if kind == 'script' and _names_test_folder(heredoc.body, ''):
+                return REFUSE_SECRET
+            refused = ((heredoc.bare and self.commands(shellread.body_commands(heredoc.body), cwd))
+                       or (kind == 'judge' and self.line(shellread.shell_text(heredoc), cwd)))
+            if refused:
+                return refused
+        return None
+
+    def command(self, segment, cwd):
+        """Judges one simple command, without its heredocs and the substitutions in it."""
         words = _command(_words(segment))
         inner = _shell_command(words)
-        refused = check_command(inner, cwd) if inner is not None else None
+        refused = self.line(inner, cwd) if inner is not None else None
         if refused:
             return refused
         git = _git(words)
-        if (_pushes_version_tag(words) or (tagged and git and git.command == 'push') or _publishes_github_release(words)
+        if (_pushes_version_tag(words) or (self.tagged and git and git.command == 'push') or _publishes_github_release(words)
                 or _runs_publishing_workflow(words) or _pushes_kaijuflow_image(words)):
             return REFUSE_PUBLISH  # before a force push's: a Version tag moved by force is the owner's to move
         if _force_push(words):
             return REFUSE_FORCE_PUSH
-        tagged = tagged or _makes_version_tag(words)
+        self.tagged = self.tagged or _makes_version_tag(words)
         if _ci_by_commit(words):
             return REFUSE_CI_BY_COMMIT
         if BRAIN_TOOL.match(segment):
-            continue
+            return None
         if (_names_test_folder(segment, words[0] if words else '') or _reaches_test_folder(words, cwd)
                 or _reads_in_container(words, segment)):
             return REFUSE_SECRET
-        if words[:1] == ['cd'] and words[1:2] != ['-']:
-            cwd = _resolve(words[1] if len(words) > 1 else '~', cwd)
-    return None
+        return None
+
+
+def check_command(command, cwd):
+    """The sentence that refuses the Bash call `command` run from `cwd`, or None."""
+    return _Judge().line(command, cwd)
+
+
+REFUSE_QUESTION_BOX = ('Questions to the owner are put in the chat, never in a question box (tools/brain/docs/rules.md, "Alerts and '
+                       'questions"): write them in your message, at most four, each explained for someone who is not a '
+                       'developer, and run `kf-ask "<question>"` beside it.')
 
 
 def _protected_path(value, cwd):
@@ -522,6 +510,8 @@ def refusal(tool, tool_input, cwd=None):
     cwd = cwd or os.getcwd()
     if tool == 'Bash':
         return check_command(tool_input.get('command') or '', cwd)
+    if tool == 'AskUserQuestion':
+        return REFUSE_QUESTION_BOX
     glob = tool_input.get('glob') or ''
     paths = ([tool_input.get('file_path')] if tool == 'Read'
              else [tool_input.get('path') or cwd] + ([glob] if glob.startswith(('/', '~', '$')) else []))  # else relative to path
@@ -530,14 +520,31 @@ def refusal(tool, tool_input, cwd=None):
     return None
 
 
+SECONDS = 20  # a hook that runs out of Claude Code's own time (600 s) does not block the call
+REFUSE_FAILED = ('The guard failed on this call ({}), so it refuses it. If it holds a long or deeply nested text, write that to a '
+                 'file with the Write tool and give the command the file.')
+
+
+def _out_of_time(*_):
+    raise TimeoutError
+
+
 def main():
     try:
         call = json.load(sys.stdin)
-        message = refusal(call.get('tool_name'), call.get('tool_input') or {}, call.get('cwd'))
-    except (ValueError, AttributeError, TypeError):
+        tool, tool_input, cwd = call.get('tool_name'), call.get('tool_input') or {}, call.get('cwd')
+    except (ValueError, AttributeError):
         return 0
+    signal.signal(signal.SIGALRM, _out_of_time)
+    signal.alarm(SECONDS)
+    try:
+        message = refusal(tool, tool_input, cwd)
+    except Exception as e:  # too deep, too slow or a bug: a crash would let the call through
+        message = REFUSE_FAILED.format(type(e).__name__)
+    finally:
+        signal.alarm(0)
     if message:
-        print(message, file=sys.stderr)
+        print(message, DO_NOT_REWORD, file=sys.stderr)
         return 2
     return 0
 
