@@ -282,6 +282,47 @@ class GoBack(Milestones):
         self.assertEqual(self.gh.holding(CURRENT), [700])
 
 
+class List(Milestones):
+    def test_current_then_paused_then_finished_with_its_date_and_nothing_written(self):
+        self.gh.labels |= {PAUSED, FINISHED}
+        self.gh.add(700, 'Map: the Road to Better search', [PAUSED]).add(710, 'Map: the Road to the TV', [PAUSED], state='CLOSED')
+        self.gh.add(300, 'Map: the Lantern', [FINISHED], state='CLOSED', body='## Destination\n\nLit.\n\nFinished: 2026-11-20\n')
+        held = self.gh.holds()
+        self.assertEqual(self.run_it('list'), (0, 'Current: #484 The Beta\nPaused: #710 The TV\nPaused: #700 Better search\n'
+                                                  'Finished: #300 The Lantern (2026-11-20)\n', ''))
+        self.assertEqual((self.gh.holds(), self.gh.writes), (held, 0))
+
+    def test_a_finished_one_still_on_the_board_is_said_once_as_both(self):
+        self.gh.issues[484].update(labels={CURRENT, FINISHED}, body='Finished: 2026-12-06')
+        self.assertEqual(self.run_it('list')[1], 'Current, finished: #484 The Beta (2026-12-06)\n')
+
+    def test_none_current_two_current_and_a_closed_current_map_are_said(self):
+        self.gh.issues[484]['labels'] = {PAUSED}
+        self.assertEqual(self.run_it('list')[1], 'No Milestone is current.\nPaused: #484 The Beta\n')
+        self.gh.issues[484].update(labels={CURRENT}, state='CLOSED')
+        self.assertEqual(self.run_it('list')[1], 'Current: #484 The Beta (its map is closed, so the board does not show it: '
+                                                 '`back 484` opens it)\n')
+        self.gh.issues[484]['state'] = 'OPEN'
+        self.gh.add(700, 'Map: the TV', [CURRENT])
+        self.assertEqual(self.run_it('list')[1], 'Two Milestones are current: `back <n>` with the right one pauses the other.\n'
+                                                 'Current: #700 The TV\nCurrent: #484 The Beta\n')
+
+
+class Finished(Milestones):
+    """Finishing is #652's; a switch must not turn a finished one into a paused one."""
+
+    def test_a_switch_takes_current_off_a_finished_one_and_does_not_pause_it(self):
+        self.gh.issues[484]['labels'] = {CURRENT, FINISHED}
+        self.run_it('start', 'Better search')
+        self.assertEqual((self.gh.holding(CURRENT), self.gh.holding(PAUSED), self.gh.holding(FINISHED)), ([647], [], [484]))
+
+    def test_its_name_can_be_used_again(self):
+        self.gh.issues[484]['labels'] = {CURRENT, FINISHED}
+        self.run_it('start', 'the Beta')
+        self.run_it('start', 'the Beta')
+        self.assertEqual((self.gh.holding(CURRENT), self.gh.holding(FINISHED)), ([647], [484]))
+
+
 class CutShort(Milestones):
     """A run that ends at any write leaves one Milestone current; run again, it ends as if it had never been cut."""
 

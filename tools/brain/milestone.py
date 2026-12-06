@@ -1,12 +1,13 @@
 """A Milestone's writes in the tracker, all of them (#647, #648): its map, and the labels that say which one is current.
 
+    python3 -I tools/brain/milestone.py list                 # every Milestone: current, paused, finished with the date
     python3 -I tools/brain/milestone.py start "<name>"       # make it and switch to it; the one before is paused
     python3 -I tools/brain/milestone.py back "<name>"|<n>    # go back to a paused one; the one before is paused
 
-Only the owner sets or changes the Milestone (rules.md, "Only the owner sets the Milestone"): run these only on their word.
+Only the owner sets or changes the Milestone (rules.md, "Only the owner sets the Milestone"): run `start` and `back` only on their word.
 
 A Milestone is an issue, its map (label `spec`), with its steps as sub-issues and one of these labels: `milestone:current`
-(one open map), `milestone:paused`, `milestone:finished` (kf_state.py).
+(one open map), `milestone:paused`, `milestone:finished` (kf_state.py), the last with a line `Finished: 2026-12-06` in its text.
 
 A switch is one request to GitHub, so a run cut short leaves the old Milestone current or the new one, never two or none. Run
 again, it carries on where it stopped; with nothing left to do it writes nothing. A paused Milestone keeps its tickets, and
@@ -17,6 +18,7 @@ Exits 0; 1 when GitHub cannot be asked or the tracker says no; 2 for wrong words
 import argparse
 import json
 import os
+import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # python3 -I leaves it off sys.path
@@ -39,6 +41,7 @@ MAPS = ('query($owner:String!,$name:String!){repository(owner:$owner,name:$name)
         + f' issues(labels:{json.dumps(list(LABELS))},first:100,orderBy:{{field:CREATED_AT,direction:DESC}}){{'
         'nodes{id number title state body labels(first:20){nodes{name}}}}}}')
 BODY = 'The map of a Milestone: its sub-issues are the steps. Made by `tools/brain/milestone.py`, which moves its labels.\n'
+FINISHED_ON = re.compile(r'^Finished: (\d{4}-\d\d-\d\d)\s*$', re.M)  # in a finished map's text
 
 
 class Refused(Exception):
@@ -79,9 +82,6 @@ class Tracker:
         self.maps = [{'id': m['id'], 'number': m['number'], 'name': milestone_name(m['title']), 'open': m['state'] == 'OPEN',
                       'body': m['body'] or '', 'labels': {x['name'] for x in m['labels']['nodes']}} for m in repo['issues']['nodes']]
 
-    def holding(self, label):
-        return [m for m in self.maps if label in m['labels']]
-
     def _post(self, what, *fields):
         return json.loads(self.run_gh(['api', '--method', 'POST', f'repos/{{owner}}/{{repo}}/{what}',
                                        *(x for f in fields for x in ('-f', f))]))
@@ -106,9 +106,9 @@ class Tracker:
         return self.maps[0]
 
     def switch(self, to):
-        """Make one map the current Milestone and pause any other that is, in one request."""
-        old = [m for m in self.holding(CURRENT) if m is not to]
-        moves = [(to, CURRENT, PAUSED), *((m, PAUSED, CURRENT) for m in old)]
+        """Make one map the current Milestone and pause any other that is (a finished one stays finished), in one request."""
+        old = [m for m in self.maps if CURRENT in m['labels'] and m is not to]
+        moves = [(to, CURRENT, PAUSED), *((m, FINISHED if FINISHED in m['labels'] else PAUSED, CURRENT) for m in old)]
         fields = [] if to['open'] else [('reopenIssue', {'issueId': to['id']})]  # the board draws open maps only
         for m, on, off in moves:
             if on not in m['labels']:
@@ -156,9 +156,18 @@ def live(list_agents, notes):
 
 
 def listing(tracker):
-    """Every Milestone, one line each."""
-    return [f"{word}: #{m['number']} {m['name']}" for word, label in (('Current', CURRENT), ('Paused', PAUSED))
-            for m in tracker.holding(label)]
+    """Every Milestone, one line each: current, paused, finished with the date its map holds."""
+    lines = {'Current': [], 'Paused': [], 'Finished': []}
+    for m in tracker.maps:
+        kind = 'Current' if CURRENT in m['labels'] else 'Finished' if FINISHED in m['labels'] else 'Paused'
+        day = FINISHED_ON.search(m['body']) if FINISHED in m['labels'] else None
+        lines[kind].append((kind + ', finished' * (kind == 'Current' and FINISHED in m['labels'])) + f": #{m['number']} {m['name']}"
+                           + (f' ({day[1]})' if day else '')
+                           + (f" (its map is closed, so the board does not show it: `back {m['number']}` opens it)"
+                              if kind == 'Current' and not m['open'] else ''))
+    head = {0: ['No Milestone is current.'], 1: []}.get(len(lines['Current']), [
+        'Two Milestones are current: `back <n>` with the right one pauses the other.'])
+    return head + [ln for kind in lines.values() for ln in kind]
 
 
 def go_to(tracker, m, list_agents, notes):
@@ -185,6 +194,7 @@ def go_to(tracker, m, list_agents, notes):
 def parser():
     ap = argparse.ArgumentParser(prog='milestone.py', description=__doc__.splitlines()[0])
     sub = ap.add_subparsers(dest='do', required=True)
+    sub.add_parser('list', help='every Milestone: current, paused, finished')
     sub.add_parser('start', help='make a Milestone and switch to it').add_argument('name', type=name_arg)
     sub.add_parser('back', help='go back to a paused Milestone').add_argument('name', help='its name or its number')
     return ap
@@ -194,9 +204,11 @@ def main(argv=None, run_gh=gh, list_agents=board_agents.herdr_agents, notes=kf_s
     a = parser().parse_args(argv)
     try:
         tracker = Tracker(run_gh)
-        m = find(tracker, a.name) if a.do == 'back' else unfinished(tracker, a.name)
-        tracker.make_labels()
-        said = go_to(tracker, m or tracker.make_map(a.name), list_agents, notes)
+        said = []
+        if a.do != 'list':
+            m = find(tracker, a.name) if a.do == 'back' else unfinished(tracker, a.name)
+            tracker.make_labels()
+            said = go_to(tracker, m or tracker.make_map(a.name), list_agents, notes)
         print('\n'.join(listing(tracker) + said))
     except (GhError, Refused) as ex:
         print(f'milestone.py: {ex}', file=sys.stderr)
