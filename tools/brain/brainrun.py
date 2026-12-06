@@ -76,8 +76,10 @@ import quickcheck  # noqa: E402
 import retired  # noqa: E402
 import searches  # noqa: E402
 import searchrecord  # noqa: E402
+import starts  # noqa: E402
 import testbed  # noqa: E402
 import versionfile  # noqa: E402
+import videolength  # noqa: E402
 from common import DEFAULT_TEST_DIR  # noqa: E402
 
 DEFAULT_RUNS_ROOT = os.path.expanduser('~/kaijuflow-notes/brain-runs')
@@ -372,7 +374,7 @@ class RealIO:
         fullcheck.watched_press). `step(name)` is told the Browse pause, the press and the watch as each starts (#496)."""
         got = common.get(f'{list_base(self.cfg)}/stream/{kind}/{vid}.json', timeout=180, limit=0)
         return check_visit_answer(got, lambda s: fullcheck.watched_press(
-            common.play_stream(s, timeout=quickcheck.PLAY_TIMEOUT_S), s, kind, watch,
+            common.play_stream(s, timeout=quickcheck.PLAY_TIMEOUT_S, measure=videolength.seconds), s, kind, watch,
             started=lambda: step(VISIT_STEPS['watch'])), browse_pause_s, self.sleep, step)
 
     def browse(self, kind, vid):
@@ -409,6 +411,9 @@ class RealIO:
 
     def title_names(self, title):
         return quickcheck.tmdb_names(pool.tmdb_getter(self.cfg['test_dir']), title)
+
+    def title_runtime(self, title):
+        return quickcheck.tmdb_runtime(pool.tmdb_getter(self.cfg['test_dir']), title)
 
     def title_facts(self, title):
         """What TMDB says of a title that its soup is read from (searchrecord.tmdb_facts, #426)."""
@@ -776,9 +781,9 @@ INDEXER_SIDES = ('kaijuflow',)
 EXPECTED_SETTINGS_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'expected-settings.json')
 
 
-# A timed run starts only on an idle machine (#217): a busy one made the cold lists of #205's baseline with the Browse pause
-# 30-70% slower.
-BUSY_LOAD = 1.0  # the 1-minute load average at or above which the machine is busy
+# A busy machine made the cold lists of #205's baseline with the Browse pause 30-70% slower. It never stops or holds up a
+# check: the report says so (#612). Only a retired timed run (archive/retired_run.py) starts on an idle machine alone (#217).
+BUSY_LOAD = quickcheck.BUSY_LOAD
 # An image build by this preflight loads the machine itself: the load check then waits up to this long for it to settle.
 SETTLE_AFTER_BUILD_S, SETTLE_POLL_S = 180, 10
 # A run on battery is slower (#249: the same code's warm lists 20-25% slower): a run or a record starts plugged in (#262).
@@ -1235,12 +1240,6 @@ def run_fixes(cfg, fixes, stop_all):
     return out
 
 
-def waits_for_idle(cfg):
-    """Whether the preflight asks for an idle machine: a full check (`full_check`) unless the lead passed its standing go
-    (`standing_go`); never a quick check or a drill-down, which start at once (#303)."""
-    return bool(cfg.get('full_check')) and not cfg.get('standing_go')
-
-
 def preflight(cfg, io, seen=None, stop_everyday=None):
     """Checks the setup before a real-use check (#270; a Drill-down too). Returns plain sentences, one per problem; []
     means go. `seen`, when given, gets the readings the checks judged: 'load', and 'machine', the power state, the CPU
@@ -1254,7 +1253,7 @@ def preflight(cfg, io, seen=None, stop_everyday=None):
     # (#560) before the load and the searches, which the everyday KaijuFlow would share; stopped only when nothing above
     # refused, so a check that cannot start never stops it (#554 review)
     problems += everyday_problems(cfg, io, seen, None if problems else stop_everyday)
-    load, probe, more = load_problems(cfg, io, rebuilt, waits_for_idle(cfg))
+    load, probe, more = load_problems(cfg, io, rebuilt, False)
     power, machine = machine_problems(cfg, io)
     problems += more + machine
     if seen is not None:
@@ -1468,8 +1467,8 @@ def copies_problems(cfg, io, rep, readable):
 
 def load_problems(cfg, io, rebuilt, wait):
     """7. The machine's load (#217) and the CPU probe taken after it (#262): (load, probe ms, problems). Only when `wait`
-    (a full check outside a standing go, #303) is a busy machine a problem; after an image build by this preflight, the
-    load is judged once the build's own load has settled."""
+    (a retired timed run's; never a check's, #612) is a busy machine a problem, judged after an image build by this
+    preflight once the build's own load has settled."""
     problems = []
     load = io.load_average()
     if rebuilt and load >= BUSY_LOAD and wait:
@@ -1635,10 +1634,11 @@ def preflight_command(cfg, io):
     if seen.get('altmount_peaks'):
         print(seen['altmount_peaks'])
     if not problems:
-        idle = f' and idle (1-minute load below {BUSY_LOAD:.2f})' if waits_for_idle(cfg) else ''
-        machine = (f'; the machine is plugged in{idle}, HOST_IP and altmountUrl are its addresses, {NEWS_HOST} resolves outside 10.x'
+        machine = (f'; the machine is plugged in, HOST_IP and altmountUrl are its addresses, {NEWS_HOST} resolves outside 10.x'
                    " and the indexer allowance holds the check's requests, and every indexer answered its search")
         print(f'Setup is right for a check: image, indexers, addresses, connection caps, sort and filter settings and port all check out{machine}.')
+        if quickcheck.busy(seen.get('load')):
+            print(f"The machine is busy (1-minute load average {seen['load']:.2f}): a check starts all the same, and its report says so.")
         if 'machine' in seen:
             print(f"CPU probe: {br.probe_text(seen['machine'])}.")
         if seen.get('version'):
@@ -1867,10 +1867,16 @@ def collect_check_visit(cfg, io, title, logbuf, plays=None, secrets=(), after=No
         plays.append({'kf_text': kf_text, 'be_text': be_text})
     hi = t1 + datetime.timedelta(seconds=GRACE_S)
     steps, unread = br.read_step_lines(kf_text)
+    start_s, waited = http['play'].get('first_byte_s') if (http.get('play') or {}).get('plays') else None, None
+    if (start_s or 0) > quickcheck.SLOW_START_S:  # #612: what a start over 20 s waited on, for the report
+        with contextlib.suppress(KeyError, TypeError, ValueError):  # a line it cannot read never stops the check
+            waited = starts.waited(kf_text, steps, title, start_s)
     return {'title': list(title), 'label': label, 'id': vid, 't_start': br.iso(t0), 't_end': br.iso(t1), **http,
             'altmount_pool': altmount_pool,
             'steps': quickcheck.visit_steps(steps, vid, since), 'found': quickcheck.found_by_indexer(steps, vid, since),
             'ways': quickcheck.found_by_way(steps, vid, since), 'unread_steps': unread,
+            'waited': waited,
+            'asked_names': quickcheck.asked_names(steps, vid, since),  # #611: the title rule tries them
             'sure_sources': searches.title_sources(steps, vid, since),  # #420: distinct sure Sources, every way
             'imports': [i for i in br.altmount_imports(be_text) if lo <= br.parse_ts(i['start']) <= hi],
             'limit': br.limit_event(kf_text + '\n' + be_text, cfg['indexers'])}
@@ -2001,6 +2007,11 @@ def play_check(cfg, io, kind, steps):
                         v['role'] = role
                     check['visits'].append(v)
                     check['playing'] = None
+                    if (v['play'] or {}).get('plays'):  # the title's length, to tell a sample from it (quickcheck.too_short)
+                        try:
+                            v['runtime_min'] = io.title_runtime(title)
+                        except Exception as e:  # noqa: BLE001  (TMDB down: the check goes on, and its report says so)
+                            v['runtime_min'], v['runtime_error'] = None, br.scrub_text(f'{type(e).__name__}: {e}')
                     got = v['play'] or {}
                     watched = got.get('watch')
                     say(f"{title[2]}: {'video' if got.get('plays') else 'no video'} list {v['list_s']} s start {got.get('first_byte_s')} s"
@@ -2452,12 +2463,12 @@ def build_parser():
                     help='drill only: a Casebook entry to mark besides the ones proved on the title before (repeatable)')
     ap.add_argument('--full', action='store_true', help="check: the full check, 20 new titles played live and watched, with a "
                     "viewer's browsing (#271; the owner's go each time); drill: watch the play as the full check does; "
-                    "preflight: the full check's preflight, which waits for an idle machine (#303)")
+                    "preflight: the full check's preflight")
     ap.add_argument('--fix', action='store_true', help='preflight, check --quick and drill: run the safe fixes first (the expected '
                     'settings, the image rebuild, the key file made private, an indexer switched on or off to match the key '
                     'file), then the preflight again (#303); never power, addresses, DNS or the allowance')
     ap.add_argument('--standing-go', action='store_true', help="check --full and preflight --full: the full check runs under a standing go the "
-                    'lead passes, so it does not wait for an idle machine (the load is still kept, #303)')
+                    'lead passes; it changes nothing since no check waits for an idle machine (#612)')
     ap.add_argument('--casebook', help="check --quick and drill: the Casebook folder Diagnosis reads (default the repo's)")
     ap.add_argument('--cases', default=caselog.CASES,
                     help='check --quick and drill: the Case logs of failures with no proved cause (default %(default)s, #287)')

@@ -96,7 +96,7 @@
       "kind": "slow play",
       "step": "list",
       "whose": "test-only",
-      "status": "fixed awaiting proof",
+      "status": "open",
       "match": [
         {
           "rules": 2,
@@ -144,7 +144,7 @@
       "kind": "wrong title",
       "step": "played",
       "whose": "test-only",
-      "status": "open",
+      "status": "fixed awaiting proof",
       "match": [
         {
           "rules": 2,

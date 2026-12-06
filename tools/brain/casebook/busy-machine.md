@@ -4,14 +4,14 @@ title: A busy machine (agents building beside the run) slowed the cold lists.
 kind: slow play
 step: list
 whose: test-only
-status: fixed awaiting proof
+status: open
 match:
   - rules: 2
     sign: "slow play | first_byte ok | *"
 confirm:
   - clue: machine-busy-at-start
     answer: yes
-fix: "#217 (PR #224): the preflight refuses a busy machine (load 1.0 or more)"
+fix: "workaround: the check's report says at its top that the machine was busy, with the load (#612); #217's refusal (PR #224) is only a retired run's now"
 seen:
   - check: 2026-11-21T002421Z-baseline-205-browse-pause
     title: the whole run (37 of 40 lists slower)
@@ -40,10 +40,11 @@ A code change: the replays on the same commit were fast on an idle machine.
 
 ## Fix
 
-#217 (PR #224): the preflight refuses a busy machine (load 1.0 or more). Proof waits on a Drill-down.
+Workaround: a check starts on a busy machine, and its report says so at its top, with the load (owner, 2026-12-06, #612), so slow times are read with that in mind. Before that, #217 (PR #224) had the preflight refuse a busy machine (load 1.0 or more); only a retired timed run still does.
 
 ## History
 
 - 2026-11-24: converted from the casebook sweep (draft B3).
 - 2026-11-24: its slow-play sign names the last step line, `first_byte ok` (was `slow play | list ok | *`, which no fingerprint gives: a slow play's video came, so its last step line is `first_byte`; where the time went is the confirming test's to tell; review of #279).
 - 2026-11-24: its slow-play sign is `slow play | first_byte ok | *` (rules 2): any slow play: where its time went is outside the played Source's steps (the list, the machine), so its confirming test tells (review of #279, round 2).
+- 2026-12-06: open again, with a workaround: #612 took #217's refusal out of every check (owner).

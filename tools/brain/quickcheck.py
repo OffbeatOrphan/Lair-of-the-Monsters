@@ -25,10 +25,12 @@ import peaks  # noqa: E402
 import pool  # noqa: E402
 import searches  # noqa: E402
 import searchrecord  # noqa: E402
+import starts  # noqa: E402
 import testbed  # noqa: E402
 
 QUICK_KINDS = {'popular-film': 2, 'rare-film': 1, 'popular-episode': 1, 'rare-episode': 1}  # the 5 titles' kinds (draw.KINDS)
 SLOW_PLAY_S = 60  # video later than this after the press is a slow play (GLOSSARY "Slow play")
+SLOW_START_S = 20  # a start over this is listed with what it waited on, never a fail (owner, #612)
 PLAY_TIMEOUT_S = 300  # how long the press is waited on: a slow play still shows, a play that never starts ends as a fail
 # The searches one title can ask of each indexer (#388): the owner's 25 ("rise to match"), one more than the titles that
 # ask most, 24, one request per query. An anime episode past its first season with 3 other names and a cour of its own
@@ -51,6 +53,8 @@ NEED_PER_TITLE = {'search': sum(SEARCHES_OF_A_TITLE.values()), 'download': 30}
 # the step lines a check keeps per visit (KaijuFlow's [KF-STEP]): each indexer page's answer, the search's filter count, the
 # list going out, the Play-time check's, the play's
 KEPT_STEPS = ('indexer_page', 'list_filter', 'list', 'play_check', 'played', 'play_failed')
+
+BUSY_LOAD = 1.0  # the 1-minute load average at or above which the machine is busy
 
 PLAYED, FAIL, NOTHING = 'played', 'fail', 'nothing to play'
 
@@ -346,6 +350,73 @@ def tmdb_names(get, title):
     return out
 
 
+# --------------------------------------------------------------------------- the title's length (#611)
+
+# A video that runs under this part of the title's length cannot be the title (a sample, a trailer): proposed, the owner's to set.
+# Careful on purpose: TMDB can count a half hour of three cartoons as one episode, posted one cartoon to a file.
+TOO_SHORT_PART = 10
+
+
+def tmdb_runtime(get, title):
+    """The minutes TMDB gives a film, or the episode itself (a show's usual length says nothing of one episode); None
+    when it gives none or does not know it; pool.TmdbError when it did not answer. `get(path)` -> (status, JSON), as
+    pool.tmdb_getter gives it."""
+    def answer(path):
+        status, data = get(path)
+        if status not in (200, 404):
+            raise pool.TmdbError(f'TMDB answered HTTP {status} to {path.split("?")[0]}')
+        return (data or {}) if status == 200 else {}
+    imdb, *episode = title[1].split(':')
+    what = 'movie' if title[0] == 'movie' else 'tv'
+    hits = answer(f'/find/{imdb}?external_source=imdb_id').get(f'{what}_results') or []
+    if not hits:
+        return None
+    return answer(f"/{what}/{hits[0]['id']}" + (f'/season/{episode[0]}/episode/{episode[1]}' if episode else '')).get('runtime') or None
+
+
+EPISODE_RANGE = re.compile(r'(?:e|\dx)\d{1,4}[\s._]*(?:-|~|\bto\b)[\s._]*\d', re.I)  # S01E01-24, which `_markers` reads as one episode
+FILM_PACK = {'collection', 'collections', 'trilogy', 'quadrilogy', 'anthology', 'saga', 'pack', 'complete', 'boxset', 'movies', 'films'}
+
+
+def _may_be_pack(release, film):
+    """Whether a release may hold more than its one title, so its size says nothing of one file: an episode's that does
+    not name one episode alone, a film's with a collection's word or a second year. Read widely on purpose: a single
+    release taken for a pack is only not judged by its size."""
+    rel = words(release)
+    if film:
+        return bool(FILM_PACK & set(rel)) or len({_year(w) for w in rel if _year(w)}) > 1
+    return len(_markers(rel)[0]) != 1 or bool(EPISODE_RANGE.search(release))
+
+
+def _source_size(visit, played):
+    """The size of the Source played, as the indexer it played from lists it (the visit's `found`; the smallest when it
+    lists several of the name); None when not known, or when the release may be a pack (_may_be_pack)."""
+    if _may_be_pack(played['title'], visit['title'][0] == 'movie'):
+        return None
+    return min((r[1] for i, found in (visit.get('found') or {}).items() if played.get('source') in (None, i)
+                for r in found if isinstance(r, list) and r[1] and release_key(r[0]) == release_key(played['title'])), default=None)
+
+
+def too_short(visit, played):
+    """Why the video played cannot be the title, in plain words, or None: it runs under a TOO_SHORT_PART of the title's
+    length (the visit's `runtime_min`, TMDB's). Its length is what its first bytes say (the press's `length_s`), else
+    about the part its size is of its Source's. None when the title's length, or the video's, is not known."""
+    minutes, play = visit.get('runtime_min'), visit.get('play') or {}
+    if not minutes:
+        return None
+    if play.get('length_s'):
+        runs = play['length_s'] / 60
+        text = f'runs {runs:.1f} min, the title {minutes} min'
+    else:
+        size, source = play.get('size'), _source_size(visit, played)
+        if not size or not source:
+            return None
+        runs = minutes * size / source
+        text = (f"is {size / 1e9:.2f} GB of its Source's {source / 1e9:.2f} GB, about {runs:.1f} min of the title's "
+                f'{minutes} min')
+    return f"{diagnosis.TOO_SHORT}: the video played {text} ({played['title']})" if runs * TOO_SHORT_PART < minutes else None
+
+
 # --------------------------------------------------------------------------- one visit
 
 def visit_steps(steps, vid, since):
@@ -360,6 +431,13 @@ def visit_steps(steps, vid, since):
         except (KeyError, TypeError, ValueError):
             return False
     return [s for s in steps if (s.get('step') in KEPT_STEPS or _says_backups(s)) and s.get('ref') in (None, vid) and from_then(s)]
+
+
+def asked_names(steps, vid, since):
+    """The other names KaijuFlow searched one visit's title by (clues.searched_names), from `since` (an ISO time) on; []
+    when its search lines name none."""
+    lo = br.parse_ts(since)
+    return clues.searched_names([s for s in steps if s.get('ref') == vid and br.parse_ts(s.get('t') or since) >= lo]) or []
 
 
 def _says_backups(step):
@@ -419,8 +497,10 @@ def judge(visit, names=lambda: (), indexers=()):
 
     `visit` is what the check saw: 'title' (the draw's five fields), 'list_status', 'list_s', 'sources' (Sources in the
     list, the Best entry left out), 'best' (whether the list had the Best entry), 'play' (common.play_stream's result for
-    the press of Best, or None), 'steps' (visit_steps). `names()` gives the title's other names, asked for only when the
-    release played does not carry the label's name; None when TMDB could not be read (the fail then says so).
+    the press of Best, or None), 'steps' (visit_steps), 'asked_names' (the other names KaijuFlow searched it by, #611),
+    'runtime_min' (the title's length, TMDB's, #611: too_short).
+    `names()` gives TMDB's other names of the title, asked for only when the release played carries neither the label's
+    name nor one KaijuFlow searched by; None when TMDB could not be read (the fail then says so).
     `indexers` are the check's switched-on indexers (slugs): a list is judged on what it held when one of them was down
     and another answered, and is nothing to play, indexers down, only when every one of them was down."""
     steps = visit.get('steps') or []
@@ -439,7 +519,7 @@ def judge(visit, names=lambda: (), indexers=()):
            'regenerations': len(failed),
            'check_misses': [{'release': f.get('title'), 'reason': f.get('reason') or ''} for f in failed if f.get('title') in passed],
            'start_s': play.get('first_byte_s') if video else None, 'title_to_video': None, 'slow': False,
-           'allowed_word': None, 'role': visit.get('role')}
+           'allowed_word': None, 'role': visit.get('role'), 'waited': visit.get('waited')}
 
     def end(outcome, why):
         return {**out, 'outcome': outcome, 'why': why}
@@ -455,18 +535,22 @@ def judge(visit, names=lambda: (), indexers=()):
         if not played:
             return end(FAIL, "video came, but KaijuFlow's log names no release played, so the right title cannot be told")
         ok, why = right_title(played['title'], visit['title'])
-        other = []
+        unnamed = why.startswith('the name')  # by the label's own name: another name's why never shuts out the proofs below
+        other = list(visit.get('asked_names') or [])
+        if not ok and why.startswith('the name') and other:  # a name KaijuFlow searched it by: `Jimmy Fallon` (#611)
+            ok, why = right_title(played['title'], visit['title'], other)
         if not ok and why.startswith('the name'):  # another name of the title may fit
             got = names()
             if got is None:
                 why += "; TMDB's other names of the title could not be read"
             else:
-                other = got
+                other += got
                 ok, why = right_title(played['title'], visit['title'], other)
         # A maybe (#286): the release name does not show the title, but the video file KaijuFlow played does (its played
-        # line's `video`, dev switch on). It played the right title, and offers its odd word as a new allowed word.
+        # line's `video`, dev switch on). It played the right title, and offers its odd word as a new allowed word. A
+        # release that names another episode or night stays wrong, whatever its file says.
         file = played.get('video')
-        if not ok and why.startswith('the name') and file and right_title(file, visit['title'], other)[0]:
+        if not ok and unnamed and why.startswith(('the name', 'it is a pack')) and file and right_title(file, visit['title'], other)[0]:
             ok = True
             odd = odd_word(played['title'], visit['title'], other)
             if odd:
@@ -480,10 +564,13 @@ def judge(visit, names=lambda: (), indexers=()):
         # An anime episode named by its number (spec #369): one of the numbers KaijuFlow asked it by follows its name.
         label = EPISODE_LABEL.match(title[2]) if title[0] == 'series' else None
         searched = way_names(ways_with(visit, played['title']), label.group(1) if label else title[2])
-        if not ok and why.startswith('the name') and right_number(played['title'], title, played.get('numbers'), searched):
+        if not ok and unnamed and right_number(played['title'], title, played.get('numbers'), searched):
             ok = True
         if not ok:
             return end(FAIL, f"the wrong title played: {played['title']} ({why})")
+        short = too_short(visit, played)
+        if short:
+            return end(FAIL, short)
         out['slow'] = play['first_byte_s'] > SLOW_PLAY_S  # a slow play is the right video, late
         watched = play.get('watch')  # a full check's watch (fullcheck.watch): video that froze is a fail
         if watched:
@@ -801,14 +888,22 @@ def no_verdict_text(check):
 
 
 def headline(check, outcomes):
-    """The report's first line and the INDEX.md row's: `Pass: 0 fails in 5 titles.` / `Fail: 2 of 5 titles failed ...`."""
+    """The report's first line and the INDEX.md row's, with how many titles gave the right video and how many had nothing to
+    show (#612): `Pass: 0 fails in 5 titles (4 gave the right video, 1 had nothing to show).` / `Fail: 2 of 5 titles failed ...`."""
     v = verdict(check, outcomes)
+    gave = (f"{sum(1 for o in outcomes if o['outcome'] == PLAYED)} gave the right video, "
+            f"{sum(1 for o in outcomes if o['outcome'] == NOTHING)} had nothing to show")
     if v is None:
-        return no_verdict_text(check)
+        return no_verdict_text(check) + (f' Until then {gave}.' if outcomes else '')
     fails = [o for o in outcomes if o['outcome'] == FAIL]
     if v == 'pass':
-        return f"Pass: 0 fails in {br.plural(len(outcomes), 'title')}."
-    return f"Fail: {len(fails)} of {br.plural(len(outcomes), 'title')} failed (" + '; '.join(o['label'] for o in fails) + ').'
+        return f"Pass: 0 fails in {br.plural(len(outcomes), 'title')} ({gave})."
+    return f"Fail: {len(fails)} of {br.plural(len(outcomes), 'title')} failed (" + '; '.join(o['label'] for o in fails) + f'); {gave}.'
+
+
+def busy(load):
+    """Whether the machine was busy at a 1-minute load average (None: not read)."""
+    return load is not None and load >= BUSY_LOAD
 
 
 def check_said(c):
@@ -843,7 +938,7 @@ def ticket_texts(check, outcomes):
                         f"{where}: pressing Best on **{o['label']}** (`{tid}`, {kind}) failed: {o['why']}.\n\n"
                         f"Release played: {o['release'] or 'none'}. Sources in the list: {o['sources']}; checked: "
                         f"{checked_text(o)}.\n\n"
-                        'A fail is no video, the wrong title or episode, or video that froze while watched '
+                        'A fail is no video, the wrong title or episode, a video too short to be the title, or video that froze while watched '
                         '(tools/brain/docs/rules.md, "What is a fail"). ' + proven))
         for m in o['check_misses']:
             if m.get('froze'):  # a full check's watch: the Source played, then froze
@@ -908,11 +1003,24 @@ def typical_line(outcomes):
             'the start, the Browse pause left out).')
 
 
+def slow_start_text(o):
+    """One start over SLOW_START_S in the report, with what it waited on (starts.waited)."""
+    waits = starts.text(o.get('waited'))
+    return f"- {o['label']}: video {_s(o['start_s'])} after the press. " + (f'It waited on: {waits}.' if waits else 'What it waited on was not kept.')
+
+
 def render_report(check, outcomes):
-    """report.md of a quick check: pass or fail and the fails first, then slow plays, check misses, Regenerations, nothing to
+    """report.md of a quick check: pass or fail first (and a busy machine), the fails, then slow plays, check misses, Regenerations, nothing to
     play, the typical title to video, the allowed words offered (#286), and a ticket text for each fail and check miss.
     Totals only: no title by title, no comparison with an earlier check."""
     lines = [f"# {check_name(check)} {check['started']}", '', headline(check, outcomes), '']
+    if busy(check.get('start_load')):  # #612: it stops no check, so whoever reads the times is told
+        lines += [f"The machine was busy when the check started (1-minute load average {check['start_load']:.2f}; {BUSY_LOAD:.2f} or "
+                  'more is busy), so its times may be slower than on a quiet one.', '']
+    no_length = [v['label'] for v in judged(check) if v.get('runtime_error')]
+    if no_length:  # #611: the too-short rule was off for them
+        lines += [f"TMDB could not be asked for the length of {br.plural(len(no_length), 'title')} ({', '.join(no_length)}), so a video "
+                  f"too short for {'it' if len(no_length) == 1 else 'them'} was not looked for.", '']
     v = check.get('version')
     if v:  # #558: a check on a Version's image names it, its commit and both fingerprints
         lines += [f"Version {v['version']}, commit {v['commit']}: KaijuFlow {v['kaijuflow']}, AltMount {v['altmount']}.", '']
@@ -933,6 +1041,8 @@ def render_report(check, outcomes):
     slow = [o for o in outcomes if o['slow']]
     lines += [f'## Slow plays (video later than {SLOW_PLAY_S} s after the press)', '']
     lines += [f"- {o['label']}: video {_s(o['start_s'])} after the press." for o in slow] or ['None.']
+    lines += ['', f'## Starts over {SLOW_START_S} s (from the press to the video, with what it waited on; not a fail)', '']
+    lines += [slow_start_text(o) for o in outcomes if (o.get('start_s') or 0) > SLOW_START_S] or ['None.']
     misses = [(o, m) for o in outcomes for m in o['check_misses']]
     watched = check.get('kind') == fullcheck.FULL_CHECK or any(o.get('watch') for o in outcomes)  # drill --full watches too
     lines += ['', '## Check misses (a Source the health check passed that AltMount refused'

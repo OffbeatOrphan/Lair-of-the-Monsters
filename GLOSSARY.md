@@ -226,7 +226,7 @@ The first Source in a side's list for a title. Two top picks are the same Source
 _Avoid_: first result, winner
 
 **Fail**:
-A showing that gives no video: the viewer presses Pulse Hunt or an entry and gets an error, the failure video or a refusal. A video of the wrong title or episode is a fail too, and in a full check so is video that freezes or breaks on a seek (a jump into the middle) while it is watched. Video after a Regeneration is a start, not a fail, and so is slow video (a Slow showing). Speed never makes up for a fail; fails come first, then fast. Fails are counted as showings, and a count names the titles too ("2 titles failed · 4 of 40 showings"); the rule is in `tools/brain/docs/rules.md` ("What is a fail"; a check passes on zero fails, "The verdict and the report").
+A showing that gives no video: the viewer presses Pulse Hunt or an entry and gets an error, the failure video or a refusal. A video of the wrong title or episode is a fail too, so is one far too short to be the title (a sample), and in a full check so is video that freezes or breaks on a seek (a jump into the middle) while it is watched. Video after a Regeneration is a start, not a fail, and so is slow video (a Slow showing). Speed never makes up for a fail; fails come first, then fast. Fails are counted as showings, and a count names the titles too ("2 titles failed · 4 of 40 showings"); the rule is in `tools/brain/docs/rules.md` ("What is a fail"; a check passes on zero fails, "The verdict and the report").
 _Avoid_: miss (a check miss is a Source the Health check passed that the Backend then refused, counted apart), error
 
 **Nothing to show**:

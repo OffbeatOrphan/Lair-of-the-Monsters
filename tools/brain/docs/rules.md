@@ -89,7 +89,7 @@ A check resets the two test copies once, after drawing its titles and before its
 A quick check runs after any change to playing, health checks or search before it merges, and a full check before work is called done, after an indexer is added or when the owner asks; quick checks and drill-downs have a standing go, and so does a diagnosing agent's Stand-in replay of a Case log's title, a full check needs the owner's go each time or a standing go that names it (`--standing-go`), and any other live step needs the owner's go.
 
 - **Why:** "Diagnosing agents may run Stand-in replays and drill-downs without asking; it keeps diagnosis moving and drill-downs already have a standing go." (owner, 2026-12-02; Case log `regeneration-first-byte-b1ab7eb0`, #462); ADR 0010 (owner, 2026-11-24); the owner's "yes" to the standing go (#268); a check spends real indexer requests.
-- **Enforced by:** by hand (`brainrun.py check --full` asks for no go itself; without `--standing-go` its preflight waits for an idle machine); a diagnosing agent's replay: no tool; by hand.
+- **Enforced by:** by hand (`brainrun.py check --full` asks for no go itself); a diagnosing agent's replay: no tool; by hand.
 
 ### New titles every time
 
@@ -124,7 +124,7 @@ Between its plays a full check opens 2 other titles' lists and leaves them, find
 A title fails when no video came while some Source passed, was tried or was left unchecked, when no list or no Play entry came, when the video is the wrong title or episode or its release is not named, or in a full check when it froze or broke on the skip, and a new allowed word joins the match only once a release a check played shows it, through review, in both copies of the rule and the shared table.
 
 - **Why:** "a fail is a fail" (owner, 2026-11-24); a wrong title tests KaijuFlow's name search, Kaiju Search (ADR 0010, #285).
-- **Enforced by:** `quickcheck.judge`, `right_title`, `FILM_TAGS`, `SHOW_TAGS`, `odd_word`, `freeze_text`, `clues.release_of` (a maybe film, #359) (`test_quickcheck.py`, `test_fullcheck.py`, the shared table `tests/fixtures/release-names/table.tsv`); allowed words by review.
+- **Enforced by:** `quickcheck.judge`, `right_title`, `too_short`, `FILM_TAGS`, `SHOW_TAGS`, `odd_word`, `freeze_text`, `clues.release_of` (a maybe film, #359) (`test_quickcheck.py`, `test_fullcheck.py`, the shared table `tests/fixtures/release-names/table.tsv`); allowed words by review.
 
 ### What is reported but is not a fail
 
@@ -138,7 +138,7 @@ A slow play (right video after 60 s), a check miss (a Source the health check pa
 A check passes on zero fails, one stopped by the cap rule, by hand or by a failure has no verdict, and its `report.md` gives verdict and fails first, then totals and the indexer table, with no per-title table and no comparison with an earlier check.
 
 - **Why:** "the top prioirty is zero failed plays because thats the whole point of the health checking systems" (owner, 2026-11-24); titles differ from check to check, so speed differences are noise (ADR 0010).
-- **Enforced by:** `quickcheck.verdict`, `render_report`, `fullcheck.report_lines`; `brainrun.quick_check_command` (exit codes; `test_quickcheck.py`, `test_fullcheck.py`).
+- **Enforced by:** `quickcheck.verdict`, `headline`, `render_report`, `fullcheck.report_lines`; `brainrun.quick_check_command` (exit codes; `test_quickcheck.py`, `test_fullcheck.py`).
 
 ### After a check
 

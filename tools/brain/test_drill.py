@@ -67,7 +67,7 @@ class ProvedFixedTest(unittest.TestCase):
 
     def test_it_plays_the_one_title_cold_and_live_with_the_quick_checks_verdict_and_draws_nothing(self):
         self.assertEqual(self.code, 0, self.out)
-        self.assertIn('Pass: 0 fails in 1 title.', self.out)
+        self.assertIn('Pass: 0 fails in 1 title (1 gave the right video, 0 had nothing to show).', self.out)
         self.assertEqual(self.world.calls[:4], [('preflight',), ('reset', tuple(brainrun.ALL_TESTBED)),
                                                 ('open-store',), ('standin', 'record')])
         self.assertNotIn('draw', [c[0] for c in self.world.calls])
@@ -171,7 +171,7 @@ class ReopenedTest(unittest.TestCase):
         folder = os.path.join(self.root, '2026-11-23T191000Z-drill-down')
         # the quick check's verdict: the captured build predates the `played` line, so the right episode cannot be told
         self.assertEqual(code, brainrun.EXIT_FAILS, out)
-        self.assertIn('Fail: 1 of 1 title failed (The Witcher S01E01).', out)
+        self.assertIn('Fail: 1 of 1 title failed (The Witcher S01E01); 0 gave the right video, 0 had nothing to show.', out)
 
         [mark] = json.loads(read(folder, diagnosis.STORED))['drill']['marks']
         self.assertEqual((mark['entry'], mark['result']), ('unscramble-read-error', 'reopened'))

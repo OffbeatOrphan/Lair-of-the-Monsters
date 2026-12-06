@@ -56,7 +56,6 @@ class EveryRefusalNamesItsFixTest(unittest.TestCase):
         self.stops(self.cfg, Fixing(self.cfg, dirty=True), 'git commit')
         self.stops(self.cfg, Fixing(self.cfg, label=OLDER, changed={OLDER: True}), '--rebuild-image', '--fix')
         self.stops(self.cfg, Fixing(self.cfg, free=False), "ss -ltnp 'sport = :1340'")
-        self.stops(dict(self.cfg, full_check=True), Fixing(self.cfg, load=2.5), 'uptime')
         self.stops(self.cfg, Fixing(self.cfg, machine=('127.0.0.1', '192.0.2.99')), 'testbed.py up')
         self.stops(self.cfg, Fixing(self.cfg, dns=('10.0.0.1',)), 'dig +short news.newshosting.com @192.168.4.1')
         self.stops(self.cfg, Fixing(self.cfg, power='battery'), 'plug it in')
