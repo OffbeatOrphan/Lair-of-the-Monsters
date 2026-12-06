@@ -329,7 +329,7 @@ class Builder(Case):
         """What a merge on GitHub does: only GitHub's side moves."""
         there = f'{self.home}/merge-{time.time_ns()}'
         self.git('clone', '-q', f'{self.home}/github.git', there, cwd=self.home)
-        self.git('switch', '-q', *([into] if into in ('main', 'fix-812') else ['-c', into, 'origin/main']), cwd=there)
+        self.git('switch', '-q', *([into] if into in ('main', 'fix-812', 'next-813') else ['-c', into, 'origin/main']), cwd=there)
         self.git('merge', '-q', '--no-ff', '-m', f'Merge {branch}', f'origin/{branch}', cwd=there)
         self.git('push', '-q', 'origin', into, cwd=there)
 
@@ -365,6 +365,22 @@ class Builder(Case):
                 self.git('push', '-q', 'origin', ':fix-812')
                 subprocess.run(['rm', '-r', self.wt], check=True)
                 self.assertEqual(self.board(), ('finished', ''))
+
+    def test_a_branch_started_from_the_work_is_no_merge(self):  # #647 review: another builder's branch
+        self.lantern()
+        self.green()
+        self.done()
+        self.git('switch', '-q', '-c', 'next-813')
+        self.git('commit', '-q', '--allow-empty', '-m', 'the next ticket')
+        self.git('push', '-q', 'origin', 'next-813')
+        self.git('switch', '-q', 'fix-812')
+        self.merge('main', into='next-813')
+        self.git('push', '-q', 'origin', ':fix-812')
+        self.assertEqual(self.board(), ('missing', 'its work is not all on GitHub'))
+        subprocess.run(['rm', '-r', self.wt], check=True)
+        self.assertEqual(self.board(), ('missing', 'the board cannot tell if all its work is done'))
+        self.merge('next-813', into='lamps-800')  # the next ticket's merge brings this one's work in
+        self.assertEqual(self.board(), ('finished', ''))
 
     def test_a_merged_branch_updated_on_github_first(self):
         self.lantern()
