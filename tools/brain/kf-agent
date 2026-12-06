@@ -15,6 +15,8 @@
 #                  ~/kaijuflow-notes/agents/<name>.json (kf_agent_record.py), where the status board reads its progress
 #                  (<report>-progress.md) and its DONE (#509)
 #   --watch REPORT after it starts, wait like `kf-wait-agent <name> REPORT [H]` (run kf-agent in a background Bash then)
+# The agent's pane has KF_AGENT=<name> set, so ctx_nudge.py knows it is no lead. A KaijuFlow worktree without its packages
+# gets them first (`npm ci`, about 5 s, under kf-suite-lock); when that fails or takes over a minute, it says so and goes on.
 # Prints one line naming the pane; exit 1 with one line saying why on any failure (a pane it made is closed again).
 set -uo pipefail
 die() { echo "kf-agent: $*" >&2; exit 1; }
@@ -30,6 +32,11 @@ while [ $# -gt 0 ]; do case "$1" in
 [ -d "$cwd" ] || die "no directory $cwd"
 cwd=$(cd "$cwd" && pwd -P)
 herdr agent get "$name" >/dev/null 2>&1 && die "an agent called $name already exists (herdr agent get $name)"
+if grep -qs '"name": "kaijuflow"' "$cwd/package.json" && [ -f "$cwd/ui/package-lock.json" ] \
+  && ! { [ -f "$cwd/node_modules/.package-lock.json" ] && [ -f "$cwd/ui/node_modules/.package-lock.json" ]; }; then
+  (cd "$cwd" && timeout 60 kf-suite-lock "npm ci && npm --prefix ui ci") >/dev/null 2>&1 \
+    || echo "kf-agent: could not install the packages in $cwd; $name must run npm ci there and in ui/" >&2
+fi
 py() { python3 -I -c "import json,sys; d=json.load(sys.stdin); $1"; }
 
 if [ -n "$workspace" ]; then
@@ -41,12 +48,12 @@ else
 fi
 tab_id=$(herdr tab list | py "print(next((t['tab_id'] for t in d['result']['tabs'] if t['label']=='$tab' and t['workspace_id']=='$ws'), ''))")
 if [ -z "$tab_id" ]; then
-  pane=$(herdr tab create --workspace "$ws" --cwd "$cwd" --label "$tab" | py "print(d['result']['root_pane']['pane_id'])") \
+  pane=$(herdr tab create --workspace "$ws" --cwd "$cwd" --env "KF_AGENT=$name" --label "$tab" | py "print(d['result']['root_pane']['pane_id'])") \
     || die "herdr tab create $tab failed"
 else
   last=$(herdr pane list | py "print([p['pane_id'] for p in d['result']['panes'] if p['tab_id']=='$tab_id'][-1])") \
     || die "no pane in tab $tab"
-  pane=$(herdr pane split --pane "$last" --direction down --cwd "$cwd" --no-focus | py "print(d['result']['pane']['pane_id'])") \
+  pane=$(herdr pane split --pane "$last" --direction down --cwd "$cwd" --env "KF_AGENT=$name" --no-focus | py "print(d['result']['pane']['pane_id'])") \
     || die "herdr pane split failed"
 fi
 fail() { herdr pane close "$pane" >/dev/null 2>&1; die "$*"; }

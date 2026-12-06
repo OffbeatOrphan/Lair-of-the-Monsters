@@ -4,6 +4,7 @@ and progress files. Sample files only: no herdr, no network.
 
     python3 -I -m unittest discover -s tools/brain -p 'test_board_agents.py'
 """
+import json
 import os
 import stat
 import subprocess
@@ -32,6 +33,10 @@ FAKE_HERDR = textwrap.dedent('''\
     elif args[:2] == ['workspace', 'list']:
         say({'workspaces': [{'workspace_id': 'w9', 'label': 'Notes', 'focused': True}]
              + ([] if os.environ.get('FAKE_HERDR_NO_KAIJUFLOW') else [{'workspace_id': 'w1', 'label': 'KaijuFlow'}])})
+    elif args[:2] == ['tab', 'list'] and os.environ.get('FAKE_HERDR_NO_TAB'):
+        say({'tabs': []})
+    elif args[:2] == ['tab', 'create']:
+        say({'root_pane': {'pane_id': 'p4'}})
     elif args[:2] == ['tab', 'list']:
         say({'tabs': [{'tab_id': 't9', 'label': 'agents', 'workspace_id': 'w9'},
                       {'tab_id': 't1', 'label': 'agents', 'workspace_id': 'w1'}]})
@@ -65,9 +70,9 @@ class KfAgentRecord(unittest.TestCase):
     def tearDown(self):
         self.dir.cleanup()
 
-    def kf_agent(self, *argv):
+    def kf_agent(self, *argv, **more):
         env = dict(os.environ, HOME=self.home, HERDR_ENV='1', PATH=f'{self.bin}:{os.environ["PATH"]}',
-                   FAKE_HERDR_LOG=os.path.join(self.home, 'herdr.log'))
+                   FAKE_HERDR_LOG=os.path.join(self.home, 'herdr.log'), **more)
         return subprocess.run([os.path.join(HERE, 'kf-agent'), *argv], env=env, capture_output=True, text=True,
                               timeout=60)
 
@@ -100,6 +105,60 @@ class KfAgentRecord(unittest.TestCase):
         done = self.kf_agent('build-812', '--cwd', os.path.join(self.home, 'nowhere'), 'Ticket: #812')
         self.assertEqual(done.returncode, 1)
         self.assertIsNone(rec.read(self.notes, 'build-812'))
+
+    def test_the_agents_pane_says_kf_agent_started_it(self):
+        # ctx_nudge.py reminds only a lead: a session without KF_AGENT
+        for tab, more in ('split', {}), ('create', {'FAKE_HERDR_NO_TAB': '1'}):
+            with self.subTest(tab):
+                done = self.kf_agent('look-812', '--cwd', self.wt, 'Look.', **more)
+                self.assertEqual(done.returncode, 0, done.stderr)
+                with open(os.path.join(self.home, 'herdr.log')) as f:
+                    made = [c for c in map(json.loads, f) if c[1] == tab][-1]
+                self.assertEqual(made[made.index('--env') + 1], 'KF_AGENT=look-812')
+
+    def worktree(self, lock='#!/bin/sh\necho "$PWD: $*" >> "$HOME/suite.log"\n'):
+        """self.wt as a new KaijuFlow worktree, and a made-up kf-suite-lock."""
+        os.makedirs(os.path.join(self.wt, 'ui'))
+        for rel, text in ('package.json', '{\n  "name": "kaijuflow"\n}\n'), ('ui/package-lock.json', '{}'):
+            with open(os.path.join(self.wt, rel), 'w') as f:
+                f.write(text)
+        with open(os.path.join(self.bin, 'kf-suite-lock'), 'w') as f:
+            f.write(lock)
+        os.chmod(os.path.join(self.bin, 'kf-suite-lock'), 0o755)
+
+    def installs(self):
+        try:
+            with open(os.path.join(self.home, 'suite.log')) as f:
+                return f.read().splitlines()
+        except FileNotFoundError:
+            return []
+
+    def test_a_new_worktree_gets_its_packages(self):
+        self.worktree()
+        self.assertEqual(self.kf_agent('build-812', '--cwd', self.wt, 'Build.').returncode, 0)
+        self.assertEqual(self.installs(), [f'{os.path.realpath(self.wt)}: npm ci && npm --prefix ui ci'])
+
+    def test_a_worktree_with_its_packages_is_left_alone(self):
+        self.worktree()
+        for rel in 'node_modules', 'ui/node_modules':  # npm writes this file last
+            os.makedirs(os.path.join(self.wt, rel))
+            with open(os.path.join(self.wt, rel, '.package-lock.json'), 'w') as f:
+                f.write('{}')
+        self.assertEqual(self.kf_agent('build-812', '--cwd', self.wt, 'Build.').returncode, 0)
+        self.assertEqual(self.installs(), [])
+
+    def test_another_folder_gets_no_packages(self):
+        self.worktree()
+        with open(os.path.join(self.wt, 'package.json'), 'w') as f:
+            f.write('{\n  "name": "other"\n}\n')
+        self.assertEqual(self.kf_agent('build-812', '--cwd', self.wt, 'Build.').returncode, 0)
+        self.assertEqual(self.installs(), [])
+
+    def test_a_failed_install_is_said_and_the_agent_starts(self):
+        self.worktree(lock='#!/bin/sh\nexit 1\n')
+        done = self.kf_agent('build-812', '--cwd', self.wt, 'Build.')
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertIn('npm ci', done.stderr)
 
 
 class Ctx:
