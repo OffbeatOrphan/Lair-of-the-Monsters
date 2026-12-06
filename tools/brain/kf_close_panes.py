@@ -52,7 +52,7 @@ from kf_wait_agent import git  # noqa: E402
 LOG = os.path.expanduser('~/.local/share/kf-run/closed-panes.log')
 ALERT = os.path.expanduser('~/.local/bin/kf-alert')
 BOARD = 'for-owner'  # the folder of the notes the status board reads (board_now.py)
-OURS = 'kf-close-panes: '  # how its message to a lead starts (kf_compact.messages leaves it out)
+OURS = kf_compact.TOOLS[1]  # how its message to a lead starts
 AGAIN = 10 * 60  # seconds before a lead that ended a turn without doing what it says gets it again
 PAUSE = float(os.environ.get('KF_CLOSE_PAUSE', 2))  # seconds between the two looks at the pane
 ROWS = 10  # a pane of fewer may not show its input line
@@ -211,14 +211,7 @@ def make_room(agent):
 def entries(sid, since=0):
     """(time, entry) of a session's own transcript."""
     for path in glob.glob(os.path.expanduser(f'~/.claude/projects/*/{sid}.jsonl')) if sid else ():
-        for line in kf_wait_agent.read(path).split('\n'):
-            try:
-                entry = json.loads(line)
-                at = board_agents.epoch(entry['timestamp'])
-            except (ValueError, KeyError, TypeError):
-                continue
-            if at >= since and not entry.get('isSidechain'):
-                yield at, entry
+        yield from ((at, entry) for at, entry in kf_compact.entries(path) if at >= since and not entry.get('isSidechain'))
 
 
 def texts(entry):
