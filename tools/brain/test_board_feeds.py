@@ -113,6 +113,16 @@ class Keeping(unittest.TestCase):
         self.read('GitHub', src)
         self.assertIsNone(self.keep.fact()['GitHub']['owner_fix'])
 
+    def test_gh_not_reaching_github_is_an_outside_cause_and_starts_no_agent(self):
+        src = Fake()
+        src.fail = OSError('error connecting to api.github.com\ncheck your internet connection or https://githubstatus.com')
+        for _ in range(5):
+            self.read('GitHub', src, plain=(OSError,))
+            self.now[0] += bf.AGENT_AFTER
+        got = self.keep.fact()['GitHub']
+        self.assertEqual((src.reads, self.started, got['agent']), (5, [], None))  # no read again either: not the board's
+        self.assertFalse(got['ok'])
+
     def test_an_unknown_cause_starts_one_agent_once_it_lasts(self):
         src = Fake()
         src.fail = KeyError('nodes')
