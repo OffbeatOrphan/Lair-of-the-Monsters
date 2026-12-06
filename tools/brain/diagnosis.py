@@ -314,12 +314,41 @@ def diagnose_stored(folder, entries=None, library=None, rules=None):
     return dict(result, earlier=earlier)
 
 
+def explained(f):
+    """Whether a failure's cause is known: found by its own confirming test, or `solved` in its Case log (mark_solved)."""
+    return f['verdict'] == 'found' or bool(f.get('solved'))
+
+
+def mark_solved(summary, run_dir, solved):
+    """Puts `solved` (the Casebook entry) on each failure of a check's summary that Diagnosis did not find and its Case
+    log solved (caselog.solved), and counts it so; the failures of an earlier check solved since too (#612)."""
+    for p in summary.get('plays') or []:
+        for f in p['failures']:
+            entry = solved.get((os.path.abspath(os.path.join(run_dir, p['evidence'])), f.get('release')))
+            if entry and f['verdict'] != 'found':
+                f['solved'], f['says'] = entry, f'solved before: {entry} (its Case log proved it on this failure)'
+    fs = [f for p in summary.get('plays') or [] for f in p['failures']]
+    if summary.get('counts'):
+        summary['counts'].update(unexplained=sum(1 for f in fs if not explained(f)), solved=sum(1 for f in fs if f.get('solved')))
+    return summary
+
+
+def solved_failures(cases, book, library):
+    """caselog.solved over the Casebook's entries whose confirming test runs (an entry with none is only suspected)."""
+    import drill  # noqa: PLC0415  (it imports this module)
+    if cases is None:
+        return {}
+    library = clues.CLUES if library is None else library
+    return caselog.solved(cases, {i for i, e in casebook.load(book)[0].items() if drill.runnable(e, library)})
+
+
 def counts(plays):
     """The report's numbers over a check's answers (story 57)."""
     fs = [f for p in plays for f in p.get('failures') or []]
     return {'failures': len(fs), 'new': sum(1 for f in fs if not f['leads']), 'matched': sum(1 for f in fs if f['leads']),
             'proved': sum(1 for f in fs if f['verdict'] == 'found'),
-            'unexplained': sum(1 for f in fs if f['verdict'] != 'found'),
+            'unexplained': sum(1 for f in fs if not explained(f)),
+            'solved': sum(1 for f in fs if f.get('solved')),
             'suspected': sum(1 for f in fs if f['verdict'] == 'suspected'),
             'unreadable': sum(1 for p in plays if p.get('error'))}
 
@@ -495,7 +524,7 @@ def _start_agent(summary, run_dir, cases, agent, alert):
     except Exception as e:  # noqa: BLE001  (the check's report comes first; the line says so)
         started, error = None, br.scrub_text(f'{type(e).__name__}: {e}')
     summary['agent'] = {'started': started, 'error': error, 'cases': waiting}
-    n = sum(1 for p in summary['plays'] for f in p['failures'] if f['verdict'] != 'found')
+    n = sum(1 for p in summary['plays'] for f in p['failures'] if not explained(f))
     logs = f"Case log{'s' if len(waiting) > 1 else ''} {', '.join(waiting)}"
     line = f"Diagnosis: {br.plural(n, 'failure')} in {os.path.basename(os.path.normpath(run_dir))} " \
            f"{'has' if n == 1 else 'have'} no proved cause; "
@@ -547,6 +576,7 @@ def after_check(run_dir, runs_root, entries=None, library=None, rules=None, usen
     summary['fixes'] = fixing.after_check(run_dir, stored_plays(run_dir), book, tracker)
     if cases is not None:
         summary['cases'] = open_cases(run_dir, cases, library)
+        mark_solved(summary, run_dir, solved_failures(cases, book, library))
         summary['open_cases'] = caselog.count_open(cases)
         _start_agent(summary, run_dir, cases, agent, alert)
     summary['scoreboard'] = score(run_dir, runs_root, summary, library, book, cases)
@@ -557,12 +587,12 @@ def after_check(run_dir, runs_root, entries=None, library=None, rules=None, usen
 def score(run_dir, runs_root, summary, library, book, cases):
     """The scoreboard's four extra numbers (story 58, scoreboard.score) for a check just diagnosed."""
     name = os.path.basename(os.path.normpath(run_dir))
-    earlier = []
+    earlier, solved = [], solved_failures(cases, book, library)
     for d in stored_checks(runs_root):
         other = os.path.basename(os.path.normpath(d))
         s = br.read_json(os.path.join(d, STORED)) if other < name else None
         if s is not None:
-            earlier.append((other, s))
+            earlier.append((other, mark_solved(s, d, solved)))
     earlier.sort(key=lambda e: e[0])
     return scoreboard.score(name, summary, stored_plays(run_dir), clues.CLUES if library is None else library, earlier,
                             casebook.load(book)[0], None if cases is None else caselog.logs(cases))
@@ -580,7 +610,7 @@ def report_section(summary, error=None):
     c = summary['counts']
     open_ = summary.get('open_cases')
     lines.append(f"{br.plural(c['failures'], 'failure')}: {c['new']} new, {c['matched']} matched, {c['proved']} proved, "
-                 f"{c['unexplained']} unexplained; open Case logs: {'not kept' if open_ is None else open_}.")
+                 + (f"{c['solved']} solved before, " if c.get('solved') else '') + f"{c['unexplained']} unexplained; open Case logs: {'not kept' if open_ is None else open_}.")
     lines.append('')
     for p in summary['plays']:
         if p.get('error'):
