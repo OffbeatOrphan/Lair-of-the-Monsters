@@ -380,6 +380,14 @@ class CommandTest(unittest.TestCase):
         self.assertTrue({t[1] for t in common.TITLES} <= ids)
 
 
+def trimmed(data):
+    """A TMDB answer without its descriptions and casts, which the draw never reads (an episode's can hold a support
+    link the upstream guard refuses)."""
+    if isinstance(data, dict):
+        return {k: trimmed(v) for k, v in data.items() if k not in ('overview', 'crew', 'guest_stars')}
+    return [trimmed(v) for v in data] if isinstance(data, list) else data
+
+
 def capture(folder, seed=7):
     """Captures TMDB's real answers to one draw of each kind into `folder`/answers.json, with the metadata key of
     KaijuFlow's test copy (never written: it is only in the request URLs). After a change to the order of the draw's
@@ -388,14 +396,15 @@ def capture(folder, seed=7):
     get, answers = draw.pool.tmdb_getter(os.environ.get('TEST_DIR', common.DEFAULT_TEST_DIR)), {}
 
     def keep(path):
-        answers[path] = list(get(path))
+        status, data = get(path)
+        answers[path] = [status, trimmed(data)]
         return tuple(answers[path])
     today, kinds = datetime.datetime.now(datetime.timezone.utc).date().isoformat(), {k: 1 for k in draw.KINDS}
     drawn = draw.draw(keep, [], kinds, random.Random(seed), today)
     os.makedirs(folder, exist_ok=True)
     with open(os.path.join(folder, 'answers.json'), 'w') as f:
         json.dump({'about': f"TMDB's real answers to one draw of each kind (draw.py, #269), captured {today} with the "
-                            'seed and day below by test_draw.py --capture; the key was only in the request URLs. '
+                            'seed and day below by test_draw.py --capture, without descriptions and casts; the key was only in the request URLs. '
                             'test_draw.py replays them.',
                    'seed': seed, 'today': today, 'kinds': kinds, 'drawn': drawn, 'answers': answers},
                   f, ensure_ascii=False, indent=1)
