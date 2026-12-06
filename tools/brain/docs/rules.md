@@ -293,9 +293,9 @@ A fix to a flaky test goes to main in its own small PR as soon as it is found, h
 
 ### Ticket first, order in the tracker
 
-Work gets a ticket before it starts, a Road ticket or spec as a sub-issue of the current Milestone's map (#484 now) so the status board draws it, other work as a sub-issue of #183, with its order as native blocked-by links, never a list in the body, and a claimed ticket is assigned as the session's first write.
+Work gets a ticket before it starts, a Road ticket or spec (in the list the owner approved, or Critical) as a sub-issue of the current Milestone's map so the status board draws it, other work as a sub-issue of a map of the work off the Road ([issue-tracker.md](../../../docs/agents/issue-tracker.md), "Map"), with its order as native blocked-by links, never a list in the body, and a claimed ticket is assigned as the session's first write.
 
-- **Why:** "yes to all except don't delete the old docs archive them somewhere and make note, on 9 okay" (owner, 2026-12-03), the yes to question 1 of the sort of open work (`~/kaijuflow-notes/wayfinder-beta/sort-2026-12-03.md`): the board draws the Road from #484's sub-issues and showed no open Road step while every ticket sat under #183. Before that: an order agreed only in chat is lost, and `frontier.py` reads only the tracker.
+- **Why:** "when I say critical I mean that it breaks the way the milestone would function not just something I like or don't like or how would I decide because I right I don't want it to go on forever" and "I'd like to change the milestone to something else" (owner, 2026-12-06, the grilling of #647: the map changes with the Milestone, so the rule names none). Before: "yes to all except don't delete the old docs archive them somewhere and make note, on 9 okay" (owner, 2026-12-03), the yes to question 1 of the sort of open work (`~/kaijuflow-notes/wayfinder-beta/sort-2026-12-03.md`): the board draws the Road from #484's sub-issues and showed no open Road step while every ticket sat under #183. Before that: an order agreed only in chat is lost, and `frontier.py` reads only the tracker.
 - **Enforced by:** `frontier.py` (warns on a "Blocked by" body; `test_frontier.py`); it names the open tickets no map leads to when the owner asks what is next (#619); which map a ticket hangs under: by hand; `kf-now --ticket` claims an open ticket nobody holds (#620; `test_board_now.py`).
 
 ### One home per rule
@@ -328,17 +328,17 @@ A build merges each ticket's branch into its integration branch (one draft PR to
 
 ### Close when done
 
-A ticket is closed in the session its work is done, with a done comment, and a parent whose last sub-issue closes is closed in the same session with a summary.
+A ticket is closed in the session its work is done, with a done comment, and a parent whose last sub-issue closes is closed in the same session with a summary, except a Milestone's map, which only the owner's yes to "is it finished?" finishes and no session closes by hand.
 
-- **Why:** written in issue-tracker.md without its incident; an open ticket whose work is done stays on the frontier (`frontier.py`).
-- **Enforced by:** by hand (a PR's closing keywords).
+- **Why:** "Yes, it can tell it's finished, but it should ask me, I guess, to confirm. Uh typing that milestone finished could be confusing because it might not know which one finished, right?" (owner, 2026-12-06, the grilling of #647: the rule as it was let a session close a Milestone with its last ticket, without the owner's yes). Before: written in issue-tracker.md without its incident; an open ticket whose work is done stays on the frontier (`frontier.py`).
+- **Enforced by:** by hand (a PR's closing keywords); `milestone.py finish` refuses a Milestone whose Done list is not met, and the next switch closes its map (`test_milestone.py`).
 
 ### Only the owner sets the Milestone
 
-Only the owner sets or changes the current Milestone, and only when they say so explicitly: no session, agent or tool picks it or moves the `milestone:current` label.
+Only the owner sets, changes or finishes a Milestone, by typing `/milestone` and saying what they want or by their yes to "is it finished?": no session, agent or tool starts `/milestone`, picks a Milestone, changes an approved Done list or moves a milestone label by itself.
 
-- **Why:** "No, you don't get to change the milestone. I'm the one who has to do that explicitly." (owner, 2026-12-02, after a session labelled map #484 as the current milestone while writing spec #501; the label was taken off).
-- **Enforced by:** no tool; by hand.
+- **Why:** "No, I'll initiate the the milestone skill and then I'll t say everything I was just saying out loud and then it will know and then follow that workflow." (owner, 2026-12-06, the grilling of #647). Before: "No, you don't get to change the milestone. I'm the one who has to do that explicitly." (owner, 2026-12-02, after a session labelled map #484 as the current milestone while writing spec #501; the label was taken off).
+- **Enforced by:** Claude Code starts the skill only for a typed line (`disable-model-invocation` in `tools/brain/skills/milestone/SKILL.md`); typing it through `kf-next --raw` or herdr, and running `milestone.py` without the owner's word: by hand.
 
 ### Only the owner publishes a Version
 

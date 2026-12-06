@@ -51,7 +51,7 @@ def above(number, issues):
     found, up = [], (issues.get(number) or {}).get('parent')
     while up and up['number'] not in (kf_state.OFF_ROAD, kf_state.LOOSE, *found) and not (
             {x['name'] for x in (issues.get(up['number']) or {'labels': {'nodes': []}})['labels']['nodes']}
-            & {'wayfinder:map', 'milestone:current'}):
+            & {'wayfinder:map', *kf_state.MILESTONE_LABELS}):
         found.append(up['number'])
         up = (issues.get(up['number']) or {}).get('parent')
     return found
@@ -88,8 +88,8 @@ def names(leads, agents, own):
     return ' and '.join([', '.join(said[:-1]), said[-1]] if len(said) > 1 else said)
 
 
-def left_words(a, number):
+def left_words(a, number, command='work on'):
     """What became of an agent no longer at work on a ticket (for an idle one, what to do)."""
     if a['status'] == 'idle':
-        return f"Say `go` in the `{a['name']}` session, or type `/kf #{number}` in a new one."
+        return f"Say `go` in the `{a['name']}` session, or type `{command} #{number}` in a new one."
     return f"{a['name']} {AGENT_STATUS[a['status']]}" + (f": {a['why'].rstrip('.')}." if a.get('why') else '.')

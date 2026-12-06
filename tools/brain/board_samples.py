@@ -39,7 +39,7 @@ def barrier(number, title, items, lifted=False, closed_at=None):
             'items': items}
 
 
-MILESTONE = {'number': 800, 'title': 'The Lantern release', 'url': url(800)}
+MILESTONE = {'number': 800, 'title': 'The Lantern release', 'url': url(800), 'done': [], 'finished': None}
 PATH_1 = {'n': 1, 'items': [
     step(801, 'A cache for the lookups', bs.DONE, story='Grilled on Monday.', closed_at='2026-12-01T15:00:00Z',
          purpose='Lookups are kept for a day.'),
@@ -71,7 +71,7 @@ FOUR_PATHS = dict(QUEST, paths=[PATH_1, PATH_2,
                                 {'n': 4, 'items': [step(840, 'Old lamp notes', bs.DONE, closed_at='2026-11-20T10:00:00Z'),
                                                    dict(step(841, 'New lamp notes', bs.CLAIMED, what_to_do='Waits on #812 The token bucket.'),
                                                         since='2026-12-02T17:09:00Z')]}])
-NO_MILESTONE = {'milestone': None, 'paths': [], 'objective': None}
+NO_MILESTONE = {'milestone': None, 'paths': [], 'objective': None, 'tickets': {}}
 
 
 def issue_node(number, title, state='OPEN', labels=(), body='', closed_at=None, blocked_by=(), assignees=()):
@@ -129,21 +129,29 @@ PRS = [
 ]
 SIDE_QUESTS = [
     {'kind': 'pr', 'number': 831, 'title': 'Wicks: merge the two lists', 'url': PRS[0]['url'],
-     'why': 'it conflicts with main and its checks failed', 'on': '', 'say': 'fix PR #831', 'done': False},
-    {'kind': 'issue', 'number': 850, 'title': 'Tidy the lamp test names', 'url': url(850), 'why': '',
-     'on': '', 'claimed': False, 'say': 'start side quest #850', 'done': False},
-    {'kind': 'issue', 'number': 851, 'title': 'Spell the wick sizes one way', 'url': url(851), 'why': '', 'on': '', 'claimed': False, 'say': '',
-     'done': True},
+     'why': 'it conflicts with main and its checks failed', 'on': '', 'state': bs.FREE, 'say': 'fix PR #831'},
+    {'kind': 'issue', 'number': 850, 'title': 'Tidy the lamp test names', 'url': url(850), 'why': '', 'on': '', 'saved': '',
+     'state': bs.FREE, 'say': '/side-quest #850'},
+    {'kind': 'issue', 'number': 851, 'title': 'Spell the wick sizes one way', 'url': url(851), 'why': '', 'on': '', 'saved': '',
+     'state': bs.DONE, 'say': ''},
 ]
 CHORES = [
-    {'number': 860, 'title': 'Delete the merged branches', 'url': url(860), 'say': 'delete the 37 merged branches'},
-    {'number': 861, 'title': 'Answer the lamp shop check-in', 'url': url(861), 'say': 'the lamp shop check-in is fine'},
+    {'number': 860, 'title': 'Delete the merged branches', 'url': url(860), 'say': 'delete the 37 merged branches (#860)'},
+    {'number': 861, 'title': 'Answer the lamp shop check-in', 'url': url(861), 'say': 'the lamp shop check-in is fine (#861)'},
 ]
 
 
-def issue_answer(number, title, body, state='OPEN'):
-    """A `chore` or `side-quest` issue as the tracker's GraphQL answer gives it (board_asks reads it back)."""
-    return {'number': number, 'title': title, 'url': url(number), 'body': body, 'state': state}
+def under(*numbers):
+    """A ticket's `parent` in that answer: the tickets above it, the nearest first."""
+    return {'number': numbers[0], 'parent': under(*numbers[1:])} if numbers else None
+
+
+def issue_answer(number, title, body, state='OPEN', blocked_by=(), assignees=(), above=(), closed_at=None, reason=None):
+    """A `chore` or `side-quest` issue as the tracker's GraphQL answer gives it (board_asks reads it back); `blocked_by`
+    (number, title, state, then the tickets above it) each, `above` the tickets above it."""
+    return {'number': number, 'title': title, 'url': url(number), 'body': body, 'state': state, 'parent': under(*above),
+            'assignees': {'nodes': [{'login': a} for a in assignees]}, 'closedAt': closed_at, 'stateReason': reason,
+            'blockedBy': {'nodes': [{'number': n, 'title': t, 'state': st, 'parent': under(*up)} for n, t, st, *up in blocked_by]}}
 
 
 CHORE_NODES = [
@@ -153,9 +161,21 @@ CHORE_NODES = [
                  'Say (example): `the lamp shop has it wrong`. Say: `the lamp shop check-in is fine`'),
 ]
 SIDE_QUEST_NODES = [
-    issue_answer(850, 'Tidy the lamp test names', 'Free work.\n\nSay: `start side quest #850`'),
-    issue_answer(851, 'Spell the wick sizes one way', 'Done already.', state='CLOSED'),
+    issue_answer(850, 'Tidy the lamp test names', 'Free work.'),
 ]
+DONE_SIDE_QUEST_NODES = [
+    issue_answer(851, 'Spell the wick sizes one way', 'Done already.', state='CLOSED', closed_at='2026-12-02T18:00:00Z', reason='COMPLETED'),
+    issue_answer(849, 'Dust the old lamps', 'Done before this Milestone.', state='CLOSED', closed_at='2026-11-20T18:00:00Z', reason='COMPLETED'),
+]
+
+
+def milestone_node(number, *labels, set_at=()):
+    """A Milestone's map as board_asks' query gives it: its labels, and each time it was made the current one."""
+    return {'number': number, 'labels': {'nodes': [{'name': n} for n in labels]}, 'timelineItems': {'nodes': [
+        {'createdAt': at, 'label': {'name': 'milestone:current'}} for at in set_at]}}
+
+
+MILESTONE_NODES = [milestone_node(800, 'wayfinder:map', 'milestone:current', set_at=['2026-12-01T09:00:00Z'])]
 
 
 def pr_node(p):
@@ -169,7 +189,9 @@ def pr_node(p):
 # ------------------------------------------------------------------ the tracker's answer, each part's alias
 
 GRAPHQL = {'data': {'asks': {'pullRequests': {'nodes': [pr_node(p) for p in PRS]},
-                             'chores': {'nodes': CHORE_NODES}, 'sideQuests': {'nodes': SIDE_QUEST_NODES}},
+                             'chores': {'nodes': CHORE_NODES}, 'sideQuests': {'nodes': SIDE_QUEST_NODES},
+                             'doneSideQuests': {'nodes': DONE_SIDE_QUEST_NODES},
+                             'milestones': {'nodes': MILESTONE_NODES}},
                     'quest': {'issues': {'nodes': [MAP_NODE]}},
                     'rateLimit': {'cost': 1, 'remaining': 4999}}}
 
@@ -181,7 +203,7 @@ CHECK = {'state': 'running', 'kind': checkkinds.FULL, 'folder': '2026-12-03T0130
          'title': 'Film 3', 'step': 'watch', 'step_at': '2026-12-03T02:12:00Z', 'result': None, 'exit': None,
          'ended': None, 'ended_at': None, 'by_owner': False,
          'lines': ['02:05:00 [3/25] Film 12: video list 2.0 s start 3.0 s; watched 120 s']}
-ALLOWANCE = {'switched': True, 'problem': None, 'rows': [
+ALLOWANCE = {'switched': True, 'problem': None, 'everyday': {'running': False, 'why': None, 'search': 0, 'download': 0}, 'rows': [
     {'slug': 'lampindexer', 'name': 'lampindexer', 'reset': 'rolling: the last 24 hours',
      'frees': {'search': '2026-12-03T20:00:00Z', 'download': None}, 'backup': False,
      'search': {'used': 200, 'limit': 1000, 'left': 800}, 'download': {'used': 0, 'limit': 100, 'left': 100}}],

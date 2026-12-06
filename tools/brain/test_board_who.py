@@ -44,16 +44,18 @@ def lead(session, ticket, **more):
 class Board:
     """The quest and asks parts run as the gatherer runs them, on one made-up tracker answer."""
 
-    def __init__(self, subs, open_issues=(), leads=(), agents=(), prs=(), side=()):
-        node = dict(s.MAP_NODE, body='', subIssues={'nodes': subs})
+    def __init__(self, subs, open_issues=(), leads=(), agents=(), prs=(), side=(), maps=(), done=(), **of_map):
+        node = dict(s.MAP_NODE, **{'body': '', 'subIssues': {'nodes': subs}, **of_map})
         self.ctx = types.SimpleNamespace(
             tracker={'quest': {'issues': {'nodes': [node]}},
                      'open': {'issues': {'pageInfo': {'hasNextPage': False}, 'nodes': list(open_issues)}},
-                     'asks': {'pullRequests': {'nodes': list(prs)}, 'chores': {'nodes': []}, 'sideQuests': {'nodes': list(side)}}},
+                     'asks': {'pullRequests': {'nodes': list(prs)}, 'chores': {'nodes': []}, 'sideQuests': {'nodes': list(side)},
+                              'milestones': {'nodes': list(maps) or s.MILESTONE_NODES}, 'doneSideQuests': {'nodes': list(done)}}},
             read_at=1.0, repo='o/r', kept={}, run_gh=None,
             last={board_now: ({'now': leads[0] if leads else None, 'leads': list(leads)}, 1.0),
                   board_agents: ({'agents': list(agents)}, 1.0)})
-        self.quest = bq.gather(self.ctx)['quest']
+        got = bq.gather(self.ctx)
+        self.quest, self.ctx.last[bq] = got['quest'], (got, 1.0)
         self.snap = s.snapshot(quest=self.quest, now=leads[0] if leads else None, leads=list(leads), agents=list(agents),
                                feeds={}, **ba.gather(self.ctx))
         self.page = sb.page(self.snap)
@@ -232,11 +234,22 @@ class StuckPrs(unittest.TestCase):
         self.assertIn('Say: fix PR #586', box)
 
     def test_a_side_quest_someone_is_on_has_nothing_to_say(self):
-        side = [dict(s.issue_answer(850, 'Tidy the lamp names', 'Say: `start it`'))]
+        side = [s.issue_answer(850, 'Tidy the lamp names', '')]
         self.assertIn('Being worked on: a1.', Board([SPEC], side=side, agents=[agent('a1', 850)]).box('side'))
-        self.assertNotIn('start it', Board([SPEC], side=side, agents=[agent('a1', 850)]).box('side'))
-        self.assertIn('Claimed, waiting.', Board([SPEC], [open_node(850, assignees=['x'])], side=side).box('side'))
-        self.assertIn('start it', Board([SPEC], side=side).box('side'))
+        self.assertNotIn('/side-quest #850', Board([SPEC], side=side, agents=[agent('a1', 850)]).box('side'))
+        self.assertIn('/side-quest #850', Board([SPEC], side=side).box('side'))
+
+
+class ALeadOffTheRoad(unittest.TestCase):
+    """A step that needs the owner stops the Road whatever a lead does elsewhere (#647 review)."""
+
+    def test_only_a_lead_on_the_road_keeps_the_strip_away(self):
+        steps = [s.issue_node(820, 'Which lamps', labels=['ready-for-human']), s.issue_node(821, 'Lamp colours', labels=['ready-for-agent'])]
+        side = [open_node(850, 646, ['side-quest']), open_node(822, 821)]
+        for ticket, needs in ((None, True), (850, True), (821, False), (822, False)):
+            with self.subTest(ticket):
+                b = Board(steps, side, leads=[lead('lead-9', ticket)])
+                self.assertEqual((b.step(820)['state'] == bs.NEEDS_YOU, 'class="strip"' in b.page, 'class="box you"' in b.page), (needs,) * 3)
 
 
 class OnlyTheOwnerStarts(unittest.TestCase):
@@ -247,7 +260,7 @@ class OnlyTheOwnerStarts(unittest.TestCase):
              s.issue_node(461, 'Packs', labels=['ready-for-agent'])]
 
     def test_a_grilling_and_a_spec_with_their_words(self):
-        b = Board(self.STEPS, [open_node(575, 574)], leads=[lead('lead-7', 999)])
+        b = Board(self.STEPS, [open_node(575, 574)], leads=[lead('lead-7', 461)])
         self.assertEqual(b.box('waits'), 'Waits on you #574 The updater Type in a new session: '
                          '/mattpocock-skills:implement-spec #574 #820 Which lamps Type in a new session: work on #820 (a grilling)')
         self.assertEqual(ba.strip_html(b.snap), '')
