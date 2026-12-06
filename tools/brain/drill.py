@@ -180,7 +180,7 @@ def prepare(runs_root, imdb, episode, named, name):
     return title, suspects(found, named), named_by
 
 
-def _runnable(fields, library):
+def runnable(fields, library):
     confirm = fields['confirm']
     return confirm != casebook.NO_EVIDENCE and all(c['clue'] in library for c in confirm)
 
@@ -248,7 +248,7 @@ def mark(run_dir, suspected, book=None, library=None):
                 would = 'reopened'
         if fields['fix'] == 'none yet':
             row.update(result='not marked', would=would, why=why + '; it has no fix to prove (fix: none yet)')
-        elif not _runnable(fields, library):
+        elif not runnable(fields, library):
             row.update(result='not marked', would=would,
                        why=why + f"; {would} claims proof, and it has no confirming test that runs")
         else:

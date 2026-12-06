@@ -92,6 +92,40 @@ class FixesTest(unittest.TestCase):
 
 
 class ByCauseTest(unittest.TestCase):
+    def solved_later(self, entry, passed=True):
+        """A check with one unexplained failure, whose cause its Case log then proves (or, not `passed`, only lists it under
+        the log's one cause, its recipe unable to tell), written up as the Casebook's `entry`; then the same failure in a
+        second check, whose summary is returned."""
+        checks = Checks(self)
+        self.assertEqual(checks.add(FIRST, (INDEXER_DOWN,))['counts']['unexplained'], 1)
+        [cid] = os.listdir(checks.cases)
+        log = caselog.load(os.path.join(checks.cases, cid))
+        run = next(r for r in log['clue_runs'] if r['answer'] == ('no' if passed else "can't tell"))
+        log['conclusions'] = [{'n': 1, 'hypothesis': 1, 'title': 'T', 'saw': 'S', 'cause': 'C', 'whose': 'indexer', 'step': 'search',
+                               'recipe': [{'clue': run['clue'], 'answer': 'no'}], 'quotes': [], 'occurrences': [1],
+                               'passed_on': [1] if passed else [], 'result': 'probable', 'entry': entry, 't': log['opened'], 'by': 'agent'}]
+        caselog.save(os.path.join(checks.cases, cid), dict(log, status='probable'))
+        return checks.add(SECOND, (INDEXER_DOWN,))
+
+    def test_a_failure_whose_cause_was_solved_since_is_not_counted_as_unexplained(self):  # #612
+        summary = self.solved_later('unscramble-read-error')
+        self.assertEqual([b['causes'] for b in summary['scoreboard']['by_cause']], [{'unscramble-read-error': 1}] * 2)
+        self.assertEqual((summary['counts']['unexplained'], summary['counts']['solved']), (0, 1))
+        report = '\n'.join(diagnosis.report_section(summary))
+        self.assertIn('0 proved, 1 solved before, 0 unexplained;', report)
+        self.assertIn('Inception: solved before: unscramble-read-error (its Case log proved it on this failure).', report)
+
+    def test_a_failure_the_recipe_could_not_tell_stays_unexplained(self):
+        # 22 episodes with an empty list stand under the one cause of nothing-to-play-indexer-page-1ee0d82c, a film's
+        summary = self.solved_later('unscramble-read-error', passed=False)
+        self.assertEqual([b['causes'] for b in summary['scoreboard']['by_cause']], [{'unexplained': 1}] * 2)
+        self.assertEqual((summary['counts']['unexplained'], summary['counts']['solved']), (1, 0))
+
+    def test_an_entry_with_no_confirming_test_solves_nothing(self):
+        # its recipe was taken out on the owner's yes: only suspected
+        summary = self.solved_later('episode-not-on-indexers-namesake-packs')
+        self.assertEqual(summary['counts']['unexplained'], 1)
+
     def test_failures_per_check_over_time_by_cause(self):
         checks = Checks(self)
         checks.add(FIRST, (READ_ERROR, INDEXER_DOWN))

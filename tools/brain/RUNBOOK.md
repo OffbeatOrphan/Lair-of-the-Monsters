@@ -27,7 +27,7 @@ timeout 1h python3 -I tools/brain/brainrun.py check --quick --rebuild-image > ch
 grep -E 'no video|Error|limit|^Pass|^Fail|^No verdict|^EXIT ' check.log
 ```
 
-About 10 minutes: the preflight for a check, then the new titles played on the live indexers ([New titles every time](docs/rules.md#new-titles-every-time), [One reset per check](docs/rules.md#one-reset-per-check), [How a title is played](docs/rules.md#how-a-title-is-played)). Add `--fix` to run the preflight's safe fixes first. Then, in order:
+1 to 2 minutes, plus an image build when one is needed: the preflight for a check, then the new titles played on the live indexers ([New titles every time](docs/rules.md#new-titles-every-time), [One reset per check](docs/rules.md#one-reset-per-check), [How a title is played](docs/rules.md#how-a-title-is-played)). Add `--fix` to run the preflight's safe fixes first. Then, in order:
 
 1. Read the folder's `report.md` and file its ticket texts (one per fail and check miss). Diagnosis files the fix ticket of a proved KaijuFlow cause by itself (`fix-tickets/` in the folder; the report's Diagnosis section names it, #288); `--tickets-dry-run` writes the text only.
 2. In a worktree, `python3 -I tools/brain/diagnosis.py record <folder>` puts the check's occurrences, comebacks and filed tickets on the Casebook; commit them for review.
@@ -43,7 +43,7 @@ timeout 2h python3 -I tools/brain/brainrun.py check --full --rebuild-image > che
 grep -E 'no video|froze|broke|Error|limit|^Pass|^Fail|^No verdict|^EXIT ' check.log
 ```
 
-About an hour and a half: the preflight for a full check (it waits for an idle machine; `--standing-go` when a standing go names the full check), then the 20 new titles, each watched with a skip, and the viewer's browsing between them ([How a title is watched](docs/rules.md#how-a-title-is-watched), [How a full check browses](docs/rules.md#how-a-full-check-browses)). Its report adds the watch and its freezes, the next-episode plays, the viewer's steps, the Head starts left running and the hard cases replaced. After it, the same four steps as a quick check.
+About 50 minutes: the preflight for a full check (a busy machine does not stop it or hold it up: the report says at its top that the machine was busy, with the load, #612), then the 20 new titles, each watched with a skip, and the viewer's browsing between them ([How a title is watched](docs/rules.md#how-a-title-is-watched), [How a full check browses](docs/rules.md#how-a-full-check-browses)). Its report adds the watch and its freezes, the next-episode plays, the viewer's steps, the Head starts left running and the hard cases replaced. After it, the same four steps as a quick check.
 
 ## A drill-down
 
@@ -71,7 +71,7 @@ What to work on next: `python3 -I tools/brain/frontier.py` prints the tickets th
 - `--fix` (check, drill, preflight): run the preflight's safe fixes first, then the preflight again (#303).
 - `--version <number>` (check, drill, preflight; `0.1.0`, or a Test Version's `0.1.0-test.1`; #558, ADR 0018): run on that Version's image instead of one built here. The preflight reads the Version file (`kaijuflow-version.json`) from the number's GitHub Release, draft or published (read only, through `gh`), downloads KaijuFlow's image by its fingerprint and makes it `kaijuflow:test`, judges the test image by fingerprint, not by commit, and refuses when the test copy's AltMount has another fingerprint than the Version's (again after the check's reset). `meta.json` (`version`, and `commit` the Version's) and the report name the Version, its commit and both fingerprints. Not with `--rebuild-image`.
 - `--stop-everyday-kaijuflow` (check, drill, preflight; only on the owner's word, #560): the check stops the everyday KaijuFlow (compose project `kaijuflow`) when it runs and starts it again when it ends ("The everyday KaijuFlow runs", above). Never one of `--fix`'s fixes.
-- `--full` (check, drill, preflight): the full check; a drill-down watched as the full check watches; the full check's preflight. `--standing-go` (check --full, preflight --full): the lead's standing go for it, so the preflight does not wait for an idle machine (#303).
+- `--full` (check, drill, preflight): the full check; a drill-down watched as the full check watches; the full check's preflight. `--standing-go` (check --full, preflight --full): the lead's standing go for it; it changes nothing in the preflight since #612 (no check waits for an idle machine).
 - `--tickets-dry-run` (check, drill): write the fix tickets of proved KaijuFlow causes into the check folder, file none.
 - `--runs-root DIR`: where check folders go (default `~/kaijuflow-notes/brain-runs`; use a temporary one for trials). `--ledger FILE`: the titles already played (default `<runs root>/titles-played.json`). `--provider-limit N`: connection cap, default 100.
 

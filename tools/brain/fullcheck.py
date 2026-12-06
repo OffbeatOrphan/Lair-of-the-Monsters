@@ -17,6 +17,7 @@ import urllib.parse
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # python3 -I leaves it off sys.path
 import checkkinds  # noqa: E402
 import common  # noqa: E402
+import draw  # noqa: E402
 import quickcheck  # noqa: E402
 
 # --------------------------------------------------------------------------- the watch
@@ -293,6 +294,8 @@ def report_lines(check, outcomes):
     lines += [f"- {r['label']} ({r['kind']}): nothing to play; " + (f"replaced by {r['by']}." if r.get('by') else
                                                                      f"no other title of the kind: {r['why']}")
               for r in check.get('replaced') or []] or ['None.']
+    lines += [f'- {t[2]} (daily) aired {t[4]}: no new daily show had an episode of the last {draw.DAILY_DAYS[1]} days, so an older one '
+              'was drawn.' for t in check.get('titles') or [] if draw.is_old_daily(t, check['started'][:10])]
     return lines
 
 

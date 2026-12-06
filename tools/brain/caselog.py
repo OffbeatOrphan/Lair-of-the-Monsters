@@ -472,6 +472,19 @@ def written_up(log):
     return _status(log) != OPEN and all(c.get('entry') for c in log['conclusions'])
 
 
+def solved(cases, entries):
+    """{(evidence folder, release): entry id} of the failures the Case logs solved (#612): under a cause whose own recipe
+    passed on that very failure (`passed_on`), written up as one of `entries` (ids). One that is under a log's only cause
+    because its recipe could not tell is not solved: an empty list can have any cause."""
+    out = {}
+    for cid, log in logs(cases).items():
+        for c in log['conclusions']:
+            for o in log['occurrences']:
+                if c.get('entry') in entries and o['n'] in (c.get('passed_on') or []):
+                    out[os.path.abspath(evidence_folder(os.path.join(cases, cid), o)), o['release']] = c['entry']
+    return out
+
+
 def count_open(cases):
     return sum(1 for log in logs(cases).values() if not written_up(log))
 
