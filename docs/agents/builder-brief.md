@@ -1,6 +1,6 @@
 # The builder's brief
 
-Every builder of a KaijuFlow ticket, and every agent that repairs what a review found, starts from this page. The lead's own brief adds only what is special to the job (ticket, branch, base, worktree, report path, what is settled), and where the two differ, the lead's wins. A wrong line here is fixed here, never in a copy.
+Every builder of a KaijuFlow ticket, and every agent that repairs what a review found, starts from this page. The lead's own brief adds only what is special to the job (ticket, branch, base, worktree, report path, what is settled), and where the two differ, the lead's wins. A wrong line here is fixed here, never in a copy. `kf-agent` starts a builder with four tools (Bash, Read, Edit, Write); the lead adds `--full` for a job that needs the web, an MCP server or agents of its own.
 
 You are one agent; the lead is another Claude Code session that reads your pane and your report.
 
