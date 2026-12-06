@@ -44,7 +44,6 @@ try {
     config: {
       headStartMigrated: true,
       play: { whenToResolve: 'on-tile-selection' },
-      autoPlay: { enabled: true, method: 'firstFile' },
       indexers: [{ name: 'Indexer', url: indexer + '/api', apiKey: 'synthetic-indexer-key', enabled: true,
         caps: { version: 2, movieSearchParams: ['q', 'imdbid'], tvSearchParams: ['q', 'imdbid', 'season', 'ep'] } }],
     },

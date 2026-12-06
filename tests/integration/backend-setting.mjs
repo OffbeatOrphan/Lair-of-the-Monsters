@@ -54,7 +54,8 @@ try {
   const FIXED = { playDeliveryMethod: 'pipe', playStreamBufferMB: 32, playPipeBufferMB: 2, playCacheTimeouts: false,
     userAgents: { indexerSearch: 'Custom/1.0', nzbDownload: 'Custom/1.0', webdavOperations: 'Custom/1.0', general: 'Custom/1.0' },
     cacheEnabled: false, cacheTTL: 60, filterDeadNzbs: false, healthyNzbDbMode: 'storage', healthyNzbDbTTL: 60, healthyNzbDbMaxSizeMB: 1,
-    deadNzbDbMode: 'time', deadNzbDbTTL: 60, deadNzbDbMaxSizeMB: 1 };
+    deadNzbDbMode: 'time', deadNzbDbTTL: 60, deadNzbDbMaxSizeMB: 1,
+    autoPlay: { enabled: false, method: 'matchingIndex', attributes: [] } };
   const old = { ...FIXED,
     altmountUrl: fake, altmountApiKey: GOOD, altmountPrepareTimeout: 120, ...NZBDAV_KEYS, ...OLD_PLAY, healthChecks, play: oldPlayGroup,
     // Its search methods (before #285), on an indexer and in the search settings.
@@ -124,7 +125,7 @@ try {
     }
   });
 
-  await check('a delivery, buffer, User-Agent, cache or Source memory setting sent by an old page is not saved (#334)', async () => {
+  await check('a delivery, buffer, User-Agent, cache, Source memory or auto-play setting sent by an old page is not saved (#334, #451)', async () => {
     const put = await call('PUT', '/api/settings', { ...FIXED });
     assert.equal(put.status, 200);
     const d = diskConfig();
