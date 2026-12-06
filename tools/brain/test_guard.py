@@ -547,10 +547,20 @@ class HookTest(GuardCase):
         with unittest.mock.patch('sys.stdin', io.StringIO('not json')):
             self.assertEqual(guard.main(), 0)
 
-    def test_the_project_settings_wire_it_to_bash_read_and_grep(self):
+    def test_a_question_box_is_refused(self):
+        """Every question to the owner is put in the chat (rules.md, "Alerts and questions"; #608)."""
+        payload = {**captured('Bash'), 'tool_name': 'AskUserQuestion',
+                   'tool_input': {'questions': [{'question': 'Merge it?', 'header': 'Merge', 'multiSelect': False,
+                                                 'options': [{'label': 'Yes', 'description': 'x'}, {'label': 'No', 'description': 'y'}]}]}}
+        code, err = run_hook(payload)
+        self.assertEqual(code, 2)
+        for part in ('in the chat', 'at most four', 'not a developer', 'kf-ask "<question>"', 'Alerts and questions'):
+            self.assertIn(part, err)
+
+    def test_the_project_settings_wire_it_to_the_tools_it_judges(self):
         with open(os.path.join(HERE, '..', '..', '.claude', 'settings.json')) as f:
             hooks = json.load(f)['hooks']['PreToolUse']
-        self.assertEqual(sorted(h['matcher'] for h in hooks), ['Bash', 'Grep', 'Read'])
+        self.assertEqual(sorted(h['matcher'] for h in hooks), ['AskUserQuestion', 'Bash', 'Grep', 'Read'])
         for h in hooks:
             self.assertEqual(h['hooks'][0]['command'], 'python3 -I "$CLAUDE_PROJECT_DIR"/tools/brain/guard.py')
 

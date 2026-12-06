@@ -1,7 +1,7 @@
-"""The project's PreToolUse hook (#161): keeps secrets out of a session, stops a force push, CI read by commit and publishing
-a Version.
+"""The project's PreToolUse hook (#161): keeps secrets out of a session, stops a force push, CI read by commit, publishing
+a Version and question boxes.
 
-Claude Code runs it (`.claude/settings.json`, on Bash, Read and Grep) with the tool call as JSON on stdin (captured
+Claude Code runs it (`.claude/settings.json`, on Bash, Read, Grep and AskUserQuestion) with the tool call as JSON on stdin (captured
 samples: `fixtures/2026-11-15-hook-payloads/`). It exits 2 with the reason on stderr to refuse the call, 0 to allow it. Every
 refusal ends by saying not to reword the call to get it through (`DO_NOT_REWORD`, #615).
 
@@ -50,6 +50,7 @@ GitHub release or tag made through `gh api`, `gh run rerun` of a publishing run,
 pushed by `docker buildx bake` or `docker compose push` (the name is in a file), a push
 of a tag made in an earlier call (with push.followTags off, a plain push does not send it), and a branch named
 `v<digit>...`, refused as a Version tag (`git push -u origin v3`; push it as `HEAD:refs/heads/v3`).
+Also refused: AskUserQuestion, whatever it asks (rules.md, "Alerts and questions"; #608).
 
     python3 -I -m unittest discover -s tools/brain -p 'test_guard.py'
 """
@@ -585,6 +586,11 @@ def check_command(command, cwd, tagged=False):
     return None
 
 
+REFUSE_QUESTION_BOX = ('Questions to the owner are put in the chat, never in a question box (tools/brain/docs/rules.md, "Alerts and '
+                       'questions"): write them in your message, at most four, each explained for someone who is not a '
+                       'developer, and run `kf-ask "<question>"` beside it.')
+
+
 def _protected_path(value, cwd):
     if not value:
         return False
@@ -597,6 +603,8 @@ def refusal(tool, tool_input, cwd=None):
     cwd = cwd or os.getcwd()
     if tool == 'Bash':
         return check_command(tool_input.get('command') or '', cwd)
+    if tool == 'AskUserQuestion':
+        return REFUSE_QUESTION_BOX
     glob = tool_input.get('glob') or ''
     paths = ([tool_input.get('file_path')] if tool == 'Read'
              else [tool_input.get('path') or cwd] + ([glob] if glob.startswith(('/', '~', '$')) else []))  # else relative to path
