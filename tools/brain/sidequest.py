@@ -1,12 +1,13 @@
 """A side quest's writes in the tracker (#647, #655), for the skill /side-quest (tools/brain/skills/side-quest/SKILL.md).
 
     python3 -I tools/brain/sidequest.py look                         # what a clash with the Road is judged from; writes nothing
-    python3 -I tools/brain/sidequest.py take <n>                     # claim it, to start it or pick it up again
+    python3 -I tools/brain/sidequest.py take <n> [--anyway]          # claim it, to start it or pick it up again
     python3 -I tools/brain/sidequest.py save <n> "<what is left>"    # in its worktree: push it, give up the claim
 
 `look` prints the status board's facts, read afresh: the Road's open steps and what each needs, who is at work, the open PRs,
-the running check, the allowance and the side quests. What can be taken is what the status board's Side quests box offers, read afresh: off the Road and off a paused Milestone,
-waiting on nothing open, with no other live session on it. `take` assigns it and says where a saved one stands, kept on the
+the running check, the allowance and the side quests. What can be taken is what the status board's Side quests box offers,
+read afresh: off the Road and off a paused Milestone, waiting on nothing open (a paused or finished Milestone's step does not
+count), with no other live session on it. `--anyway`, only once the owner said to start it, takes one that waits too. `take` assigns it and says where a saved one stands, kept on the
 ticket as `Picked up: branch ...` in place of `Saved: branch ...`, so a session cut short loses nothing.
 
 `save` pushes the branch (`side-<n>`, or `side-<n>-<words>`; everything committed), then writes the line
@@ -154,7 +155,7 @@ def look(snap):
     return '\n'.join(out)
 
 
-def take(number, snap, run_gh, notes, session):
+def take(number, snap, run_gh, notes, session, anyway=False):
     unread = [f"{f['name']} ({f['error']})" for f in snap['feeds'].values() if not f['ok'] and f['name'] in CLAIMS]
     if unread:
         raise Refused(f"cannot tell who is on #{number}: could not read {'; '.join(unread)}")
@@ -163,8 +164,10 @@ def take(number, snap, run_gh, notes, session):
         raise Refused(f'#{number} is not in the Side quests box: it needs the label {LABEL}, open, off the Road and off a paused '
                       'Milestone (made just now: try again in a few seconds)')
     mine = q['state'] == bs.WORKING and (kf_now.read(notes, session() or '') or {}).get('ticket') == number
-    if q['state'] in (bs.HELD, bs.WORKING) and not mine:
+    if q['state'] == bs.WORKING and not mine:
         raise Refused(f"#{number} {q['title']}: {q['on']}")
+    if q['state'] == bs.HELD and not anyway:
+        raise Refused(f"#{number} {q['title']}: {q['on']} Start it only on the owner's word: take {number} --anyway")
     quest = read(number, run_gh)
     where = board_asks.stands(number)
     write(number, quest, where.sub(r'Picked up: \2', quest['body']), quest['assignees'] or [quest['me']], run_gh)
@@ -183,7 +186,9 @@ def parser():
     ap = argparse.ArgumentParser(prog='sidequest.py', description=__doc__.splitlines()[0])
     sub = ap.add_subparsers(dest='do', required=True)
     sub.add_parser('look', help='what a clash with the Road is judged from; writes nothing')
-    sub.add_parser('take', help='claim it, to start it or pick it up again').add_argument('number', type=kf_state.ticket)
+    tk = sub.add_parser('take', help='claim it, to start it or pick it up again')
+    tk.add_argument('number', type=kf_state.ticket)
+    tk.add_argument('--anyway', action='store_true', help='one that waits on another too: only once the owner said to start it')
     sv = sub.add_parser('save', help='push it and give it up, with where it stands on its ticket')
     sv.add_argument('number', type=kf_state.ticket)
     sv.add_argument('left', type=words, help='what is left, in plain words')
@@ -194,7 +199,7 @@ def main(argv=None, run_gh=gh, gather=board, notes=kf_state.NOTES, cwd=None, ses
     a = parser().parse_args(argv)
     try:
         print(save(a.number, a.left, run_gh, notes, cwd or os.getcwd()) if a.do == 'save' else
-              look(gather()) if a.do == 'look' else take(a.number, gather(), run_gh, notes, session))
+              look(gather()) if a.do == 'look' else take(a.number, gather(), run_gh, notes, session, a.anyway))
     except (GhError, Refused, ValueError) as ex:  # ValueError: gh printed no JSON
         print(f'sidequest.py: {ex}', file=sys.stderr)
         return 1

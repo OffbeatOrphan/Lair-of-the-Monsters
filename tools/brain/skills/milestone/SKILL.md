@@ -6,7 +6,7 @@ disable-model-invocation: true
 
 # /milestone
 
-The owner typed this to set, plan or change their **Milestone** (GLOSSARY.md: Milestone, Done list, Critical, Road, Side quest). They say what they want; everything else is your work. They are not a developer and often talk by voice: plain words, questions in the chat, at most four at a time, `kf-ask "<question>"` beside them and `kf-ask clear` once answered.
+The owner typed this to set, plan or change their **Milestone** (GLOSSARY.md: Milestone, Done list, Critical, Road, Side quest). They say what they want; everything else is your work. They are not a developer and often talk by voice: plain words, and questions as `tools/brain/docs/rules.md`, "Alerts and questions", says.
 
 Run everything from `~/code/KaijuFlow`. `ms` below is `python3 -I tools/brain/milestone.py`; its docstring says what each command writes. It makes every write to a Milestone's labels, Done list and state; run again, it carries on where it stopped. `<n>` is the number of the Milestone's map.
 

@@ -27,7 +27,7 @@ SAY = re.compile(r'Say:\s*`([^`]+)`')
 ABOVE = 'parent{number ' * 6 + '}' * 6
 # the open and the done side quests apart, so done ones never push open ones out
 SIDE_QUESTS = ('sideQuests: issues(labels:["side-quest"],states:OPEN,first:100,orderBy:{field:CREATED_AT,direction:ASC}){nodes{number '
-               'title url body assignees(first:1){nodes{login}} blockedBy(first:20){nodes{number title state}} ' + ABOVE + '}} '
+               'title url body assignees(first:1){nodes{login}} blockedBy(first:20){nodes{number title state ' + ABOVE + '}} ' + ABOVE + '}} '
                'doneSideQuests: issues(labels:["side-quest"],states:CLOSED,first:100,orderBy:{field:UPDATED_AT,direction:DESC})'
                '{nodes{number title url closedAt stateReason ' + ABOVE + '}}')
 # every Milestone's map; its label events say when it was made the current one
@@ -108,27 +108,35 @@ def _stuck(pr):
     return ' and '.join(why)
 
 
-def on_a_milestone(repository, issues, road):
-    """Whether a ticket is the Road's, a paused Milestone's or left over from a finished one (the next sort's, #652): is_on(number). It is when it is, or is under, such a map or
-    a step the main quest draws (a step's blocker is drawn and may be on no map)."""
-    maps = {m['number'] for m in repository['milestones']['nodes']}
+def milestones_of(repository, issues, road):
+    """(is_on, holds), each asked of a ticket's number. is_on: the ticket is the Road's, a paused Milestone's or left over from
+    a finished one (the next sort's, #652): it is, or is under, such a map or a step the main quest draws (a step's blocker is
+    drawn and may be on no map). holds: waiting on it makes sense; a paused or finished Milestone's step may never close."""
+    maps = {m['number']: {x['name'] for x in m['labels']['nodes']} for m in repository['milestones']['nodes']}
     steps = {st['number'] for p in (road or {}).get('paths') or [] for st in bs.steps(p['items']) if st['number']}
+    over = ((road or {}).get('milestone') or {}).get('finished') is not None
     parent = {n: (i.get('parent') or {}).get('number') for n, i in (issues or {}).items()}
     closing = [c for p in repository['pullRequests']['nodes'] for c in p['closingIssuesReferences']['nodes']]
-    for t in closing + repository['sideQuests']['nodes'] + repository['doneSideQuests']['nodes']:
+    blockers = [b for i in repository['sideQuests']['nodes'] for b in i['blockedBy']['nodes']]
+    for t in closing + blockers + repository['sideQuests']['nodes'] + repository['doneSideQuests']['nodes']:
         while t and t.get('parent'):
             parent[t['number']] = t['parent']['number']
             t = t['parent']
 
-    def is_on(number):
+    def found(number):
+        """The nearest such step or map at or above a ticket, or None."""
         seen = set()
         while number and number not in seen:
-            if number in maps | steps:
-                return True
+            if number in maps or number in steps:
+                return number
             seen.add(number)
             number = parent.get(number)
-        return False
-    return is_on
+        return None
+
+    def holds(number):
+        at = found(number)
+        return at is None or (not over if at in steps else kf_state.CURRENT in maps[at] and kf_state.FINISHED not in maps[at])
+    return lambda number: found(number) is not None, holds
 
 
 def read_done(repository):
@@ -159,9 +167,10 @@ def in_order(quests, waits):
 def read_side_quests(repository, prs, leads=(), agents=(), issues=None, road=None):
     """Side quests, only what is off the Road and off a paused Milestone (#653; `road` the Quest): the stuck open PRs, then
     the open `side-quest` issues in the order to start them, then the done ones (read_done). What someone is on
-    (board_who.on), GitHub is (a failed check running again), or waits on another, has nothing to say."""
+    (board_who.on), GitHub is (a failed check running again), or waits on another, has nothing to say. A step of a paused or
+    finished Milestone is not waited on."""
     issues = issues or {}
-    is_on = on_a_milestone(repository, issues, road)
+    is_on, holds = milestones_of(repository, issues, road)
 
     def on(own, branch=None):
         """Who is on it, in words ('' for no one), and the agents that left it."""
@@ -189,7 +198,7 @@ def read_side_quests(repository, prs, leads=(), agents=(), issues=None, road=Non
         if is_on(n):
             continue
         quests.append(q)
-        blockers = [b for b in i['blockedBy']['nodes'] if b['state'] != 'CLOSED']
+        blockers = [b for b in i['blockedBy']['nodes'] if b['state'] != 'CLOSED' and holds(b['number'])]
         waits[n] = {b['number'] for b in blockers}
         waiting = 'Waits on ' + '; '.join(f"#{b['number']} {board_quest.clean(b['title'])}" for b in blockers) + '.' if blockers else ''
         words, claimed, saved = f'/side-quest #{n}', bool(i['assignees']['nodes']), [
