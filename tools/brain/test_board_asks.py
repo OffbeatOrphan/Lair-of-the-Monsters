@@ -43,7 +43,7 @@ class WaitsOnYou(unittest.TestCase):
 
 
 class SideQuestsAndChores(unittest.TestCase):
-    IDEAS = 'Type /side-quest, then ask for ideas or say what you want.'
+    IDEAS = 'Type /side-quest , then ask for ideas or say what you want.'
 
     def side(self, *quests):
         return text_of(re.search(r'<section id="side".*?</section>', ba.section(s.snapshot(side_quests=list(quests)))).group(0))
