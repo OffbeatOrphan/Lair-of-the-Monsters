@@ -5,6 +5,7 @@ the server. Each part has its own tests (test_board_*.py).
     python3 -I -m unittest discover -s tools/brain -p 'test_statusboard.py'
 """
 import colorsys
+import copy
 import html
 import json
 import os
@@ -164,7 +165,7 @@ class FakeGh:
     call fail as gh does when GitHub answers 502. `queries` keeps each GraphQL query asked."""
 
     def __init__(self):
-        self.calls, self.fail, self.queries = 0, False, []
+        self.calls, self.fail, self.queries, self.answer = 0, False, [], s.GRAPHQL
 
     def __call__(self, args):
         self.calls += 1
@@ -176,7 +177,7 @@ class FakeGh:
         self.queries.append(next(a[len('query='):] for a in args if a.startswith('query=')))
         if 'i880: ' in self.queries[-1]:  # the ticket a map piece waits on, off every path (board_quest)
             return json.dumps({'data': {'i880': {'issue': s.MAP_EXTRA[880]}}})
-        return json.dumps(s.GRAPHQL)
+        return json.dumps(self.answer)
 
 
 class GatherTheWholeBoard(unittest.TestCase):
@@ -278,6 +279,25 @@ class GatherTheWholeBoard(unittest.TestCase):
         self.assertIn(said, text_of(section(page, 'quest')))
         self.assertIn(said, text_of(section(page, 'waits')))
         self.assertEqual(self.started, [])  # GitHub's own trouble: waited out, no agent
+
+    def test_a_pr_whose_conflicts_github_does_not_know_yet_keeps_what_the_board_last_knew(self):
+        # #653 (the audit's PR #586 came and went): after a merge to main GitHub says UNKNOWN until it has worked it out
+        box = 'Fix PR #831 : it conflicts with main'
+
+        def read(mergeable, after=sb.TRACKER_EVERY):
+            self.clock[0] += after
+            answer = copy.deepcopy(s.GRAPHQL)
+            answer['data']['asks']['pullRequests']['nodes'][0]['mergeable'] = mergeable
+            answer['data']['asks']['pullRequests']['nodes'][0]['commits']['nodes'][0]['commit']['statusCheckRollup']['state'] = 'SUCCESS'
+            self.gh.answer = answer
+            return text_of(section(sb.page(self.gather()), 'side'))
+        self.assertNotIn(box, read('UNKNOWN'))  # nothing known yet
+        self.assertIn(box, read('CONFLICTING'))
+        self.assertIn(box, read('UNKNOWN'))
+        self.assertIn(box, read('UNKNOWN', after=10))  # the same answer read again
+        self.assertIn(box, read('UNKNOWN'))
+        self.assertNotIn(box, read('MERGEABLE'))
+        self.assertNotIn(box, read('UNKNOWN'))
 
     def test_a_gh_login_running_out_goes_to_the_strip(self):
         self.gather()

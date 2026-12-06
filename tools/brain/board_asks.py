@@ -133,6 +133,10 @@ def gather(ctx):
         return {}  # not read yet: keep what the snapshot has
     answer = ctx.tracker['asks']
     prs = read_prs(answer)
+    known = ctx.kept.get('mergeable', {})  # GitHub says UNKNOWN while it works out a PR's conflicts, as after each merge
+    for p in prs:
+        p['mergeable'] = known.get(p['number'], 'UNKNOWN') if p['mergeable'] == 'UNKNOWN' else p['mergeable']
+    ctx.kept['mergeable'] = {p['number']: p['mergeable'] for p in prs}
     side = read_side_quests(answer, prs, board_quest.read_before(ctx, board_now, 'leads'),
                             board_quest.read_before(ctx, board_agents, 'agents'), board_who.open_issues(ctx.tracker)[0])
     return {'prs': prs, 'side_quests': side, 'chores': read_chores(answer)}
