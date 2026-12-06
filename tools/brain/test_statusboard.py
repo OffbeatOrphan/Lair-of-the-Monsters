@@ -75,7 +75,7 @@ class PageFromSnapshot(unittest.TestCase):
         chores = text_of(section(self.page, 'chores'))
         self.assertIn('Delete the merged branches Say in any session: delete the 37 merged branches', chores)
         checks = text_of(section(self.page, 'checks'))
-        for said in ('Full check', '2 of 20 titles done', 'Film 3', 'lampindexer', 'Quick check ✓ Fits now',
+        for said in ('Full check', '2 of 20 titles done', 'Film 3', 'lampindexer', "Quick check ✕ Can't start now A check is running.",
                      'lampindexer 127 searches, up to 100 downloads 673 searches, 0 downloads', '102 searches short'):
             self.assertIn(said, checks)
 
