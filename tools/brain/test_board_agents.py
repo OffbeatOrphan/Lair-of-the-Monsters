@@ -16,6 +16,7 @@ import unittest
 import board_agents as ba
 import board_now
 import kf_agent_record as rec
+import kf_wait_agent as kw
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 
@@ -189,9 +190,9 @@ class KfAgentRecord(unittest.TestCase):
 class Ctx:
     """What the Gatherer gives a part (statusboard.Gatherer), for one part alone."""
 
-    def __init__(self, listing, notes, worktrees, clock=1796264040.0, last=None):
+    def __init__(self, listing, notes, worktrees, clock=1796264040.0, last=None, check=None):
         self.list_agents, self.notes, self.clock = (lambda: listing), notes, (lambda: clock)
-        self.list_worktrees, self.last = (lambda: worktrees), last or {}
+        self.list_worktrees, self.last, self.check_agent = (lambda: worktrees), last or {}, check
 
 
 def herdr(name, status, cwd, title=''):
@@ -237,8 +238,14 @@ class ActivityFromRecords(unittest.TestCase):
         with open(os.path.join(folder, name), 'w') as f:
             f.write(text)
 
+    answer = (kw.FINISHED, ['board-801 abc1234 is on GitHub'])  # kf-wait-agent's, for an idle agent with a report
+
+    def ctx(self):
+        return Ctx(self.listing, self.notes, {self.main: 'main', self.wt: 'board-812'}, last=self.lead,
+                   check=lambda a, report: self.answer)
+
     def gather(self):
-        return ba.gather(Ctx(self.listing, self.notes, [self.main, self.wt], last=self.lead))['agents']
+        return ba.gather(self.ctx())['agents']
 
     def test_each_agent_its_status_and_progress(self):
         got = {a['name']: a for a in self.gather()}
@@ -248,7 +255,8 @@ class ActivityFromRecords(unittest.TestCase):
         self.assertEqual(got['build-812']['progress']['last'], 'Slice 2 of 4: the refill test passes')
         self.assertEqual(got['review-831']['status'], 'asking')  # herdr's blocked
         self.assertIsNone(got['review-831']['progress'])  # its name matches a progress file, but no record names it
-        self.assertEqual(got['build-801']['status'], 'finished')  # its report says DONE
+        self.assertEqual(got['build-801']['status'], 'finished')  # kf-wait-agent says so
+        self.assertEqual((got['build-812']['branch'], got['review-831']['branch']), ('board-812', 'main'))
         self.assertEqual(got['build-801']['report'], os.path.join(self.notes, 'build-800', 'report-801.md'))
         self.assertEqual(got['notes-tidy']['status'], 'idle')
 
@@ -257,17 +265,57 @@ class ActivityFromRecords(unittest.TestCase):
         self.assertNotIn('other-1', names)
         self.assertNotIn('lead-7', names)  # no "this session" row: the objective already says it
 
-    def test_a_report_not_yet_done_is_not_finished(self):
-        self.write(os.path.join(self.notes, 'build-800'), 'report-801.md', 'Half way.\nDONE is the last line, later.\n')
-        got = {a['name']: a for a in self.gather()}
-        self.assertEqual(got['build-801']['status'], 'idle')
+    def test_the_word_done_is_not_believed(self):
+        # #620: build-801's report ends in DONE; what the board says is what kf-wait-agent (#607) found
+        for answer, status, words in (
+                ((kw.MISSING, ['board-801 is not on GitHub', 'x']), 'missing', 'says finished, but something is missing'),
+                ((kw.STOPPED, ['API Error: connection lost']), 'stopped', 'stopped'),
+                ((kw.QUIET, ['last sign of life 61 min ago']), 'quiet', 'is quiet too long'),
+                ((kw.WORKING, ['between turns']), 'working', 'working'), (None, 'checking', 'being checked')):
+            with self.subTest(status):
+                self.answer = answer
+                got = {a['name']: a for a in self.gather()}['build-801']
+                self.assertEqual(got['status'], status)
+                html = ba.section({'agents': [got], 'taken': '2026-12-03T02:14:00Z'})
+                self.assertIn(f'>{words}</td>', html)
 
-    def test_a_done_line_without_a_sha_is_finished_too(self):
-        # #512 review, Spec 8 (story 44: "finished (its report says DONE)"): a review's and an owner fix's DONE
-        for last in ('DONE review-spec', 'DONE owner-2', 'DONE board-fix-the-prs-1202 abc1234'):
-            self.write(os.path.join(self.notes, 'build-800'), 'report-801.md', f'Reviewed.\n\n{last}\n')
-            got = {a['name']: a for a in self.gather()}
-            self.assertEqual(got['build-801']['status'], 'finished', last)
+    def test_the_tools_reasons_are_said_in_plain_words(self):
+        for answer, reason, words in (
+                (kw.MISSING, 'board-801 is not on GitHub', 'its work is not all on GitHub'),
+                (kw.MISSING, "GitHub's board-801 is at 1234567, not abc1234", 'its work is not all on GitHub'),
+                (kw.MISSING, 'not committed: a.py, b.py and 3 more', 'some of its work is not committed'),
+                (kw.MISSING, 'no recorded run of npm run check on 9ba6120', 'its tests have not passed on its last commit'),
+                (kw.MISSING, 'its brief does not say how to end, so I cannot tell whether it had work to commit (--review: it had '
+                             'none)', 'the board cannot tell if all its work is done'),
+                (kw.MISSING, 'its report does not end with a DONE line (`DONE <name>`)', 'its report is not finished'),
+                (kw.STOPPED, 'BLOCKED: which of the two?', 'it has a question for the lead'),
+                (kw.STOPPED, 'API Error: Connection lost. (83 min ago)', 'an error or a usage limit'),
+                (kw.STOPPED, "cannot tell: OSError('x')", 'the board cannot tell if all its work is done'),
+                (kw.QUIET, 'last sign of life 65 min ago', 'last sign of life 65 min ago')):
+            self.answer = (answer, [reason])
+            got = {a['name']: a for a in self.gather()}['build-801']
+            self.assertEqual(got['why'], words, reason)
+            self.assertIn(words, ba.section({'agents': [got], 'taken': '2026-12-03T02:14:00Z'}))
+        self.assertRegex(' '.join(ba.CSS.split()), r'table\.agents td:first-child\{white-space:nowrap')  # a name stays whole
+
+    def test_an_agent_herdr_sees_working_or_asking_is_not_asked_about(self):
+        asked = []
+        ctx = self.ctx()
+        ctx.check_agent = lambda a, report: asked.append(a['name']) or self.answer
+        ba.gather(ctx)
+        self.assertEqual(asked, ['build-801'])
+
+    def test_every_other_lead_has_a_row_with_what_it_says(self):
+        self.listing['result']['agents'].append(herdr('lead-8', 'idle', self.main, 'Leading #801'))
+        leads = [{'session': 'lead-7', 'doing': 'Leading'},
+                 {'session': 'lead-8', 'doing': 'Merging the cache', 'ticket': 801, 'at': '2026-12-03T01:14:00Z'}]
+        self.lead = {board_now: ({'now': leads[0], 'leads': leads}, 0)}
+        got = {a['name']: a for a in self.gather()}
+        self.assertNotIn('lead-7', got)
+        self.assertEqual((got['lead-8']['status'], got['lead-8']['ticket']), ('leading', None))  # board_who reads its now-file
+        html = ba.section({'agents': [got['lead-8']], 'taken': '2026-12-03T02:14:00Z'})
+        self.assertIn('Merging the cache<span class="hint">Said 1 h ago</span>', html)
+        self.assertIn('<td class="st-working">leads</td>', html)
 
     def test_a_ticket_comes_from_the_record_never_from_the_terminal_title(self):
         # #512 review, Spec 9 (stories 43, 47): an idle session titled "#274" is not working on #274
@@ -278,7 +326,7 @@ class ActivityFromRecords(unittest.TestCase):
         self.assertIsNone(got['notes-274']['ticket'])
 
     def test_the_page_from_the_records(self):
-        snap = dict(ba.gather(Ctx(self.listing, self.notes, [self.main, self.wt], last=self.lead)), taken='2026-12-03T02:14:00Z')
+        snap = dict(ba.gather(self.ctx()), taken='2026-12-03T02:14:00Z')
         html = ba.section(snap)
         for said in ('build-812', 'Building #812: the token bucket', 'Slice 2 of 4: the refill test passes', 'working',
                      'review-831', 'asking you', 'build-801', 'finished'):
@@ -289,14 +337,14 @@ class ActivityFromRecords(unittest.TestCase):
     def test_an_idle_session_not_building_is_left_out_of_the_table(self):
         # #512, item 8: notes-tidy is idle and has no record (no report: not building); it stays in the snapshot,
         # where the main quest reads which session sits on a step, but not in Agent activity
-        snap = dict(ba.gather(Ctx(self.listing, self.notes, [self.main, self.wt], last=self.lead)), taken='2026-12-03T02:14:00Z')
+        snap = dict(ba.gather(self.ctx()), taken='2026-12-03T02:14:00Z')
         self.assertIn('notes-tidy', [a['name'] for a in snap['agents']])
         self.assertNotIn('notes-tidy', ba.section(snap))
         idle_builder = dict(snap['agents'][0], status='idle')  # has a report: building, between steps
         self.assertIn('build-812', ba.section(dict(snap, agents=[idle_builder])))
 
     def test_the_table_has_each_agents_icon_and_status_colour(self):
-        snap = dict(ba.gather(Ctx(self.listing, self.notes, [self.main, self.wt], last=self.lead)), taken='2026-12-03T02:14:00Z')
+        snap = dict(ba.gather(self.ctx()), taken='2026-12-03T02:14:00Z')
         html = ba.section(snap)
         self.assertIn('<td class="st-working">working</td>', html)
         self.assertIn('<td class="st-you">asking you</td>', html)
@@ -305,7 +353,7 @@ class ActivityFromRecords(unittest.TestCase):
 
     def test_worktrees_from_git_porcelain(self):
         listing = 'worktree /code/lantern\nHEAD 1\nbranch refs/heads/main\n\nworktree /code/wt-812\nHEAD 2\ndetached\n\n'
-        self.assertEqual(ba.worktrees_from(listing), ['/code/lantern', '/code/wt-812'])
+        self.assertEqual(ba.worktrees_from(listing), {'/code/lantern': 'main', '/code/wt-812': None})
 
     def test_a_folder_is_kaijuflows_only_inside_one_of_its_folders(self):
         dirs = ['/code/lantern', '/notes']
@@ -313,6 +361,96 @@ class ActivityFromRecords(unittest.TestCase):
         self.assertTrue(ba.is_kaijuflow('/notes', dirs))
         self.assertFalse(ba.is_kaijuflow('/code/lantern-other', dirs))
         self.assertFalse(ba.is_kaijuflow('', dirs))
+
+
+class CheckerTest(unittest.TestCase):
+    """The board reads every 10 s; kf-wait-agent's look takes up to a second an agent (git asks GitHub), so it is asked
+    only when something changed, and off the board's own thread."""
+
+    def setUp(self):
+        self.asked, self.now, self.answers = [], 1000.0, [(kw.MISSING, ['not pushed'])]
+        self.dir = tempfile.TemporaryDirectory()
+        self.addCleanup(self.dir.cleanup)
+        self.report = os.path.join(self.dir.name, 'report.md')
+        self.write('DONE x abc1234', 1)
+
+    def write(self, text, mtime):
+        with open(self.report, 'w') as f:
+            f.write(text)
+        os.utime(self.report, (mtime, mtime))
+
+    def checker(self, **more):
+        def look(name, report, parts, review, since, known):
+            self.asked.append((name, report))
+            got = self.answers.pop(0) if len(self.answers) > 1 else self.answers[0]
+            if isinstance(got, Exception):
+                raise got
+            return got
+        return ba.Checker(look=look, clock=lambda: self.now, transcripts=self.dir.name, **more)
+
+    AGENT = {'name': 'b', 'agent_status': 'done', 'agent_session': {'value': 'sid'}}
+
+    def test_asked_again_only_when_something_changed_or_after_two_minutes(self):
+        self.answers = [(kw.MISSING, ['not pushed']), (kw.FINISHED, ['pushed'])]
+        check = self.checker(wait=True)
+        self.assertEqual(check(self.AGENT, self.report), (kw.MISSING, ['not pushed']))
+        self.now += 60
+        self.assertEqual(check(self.AGENT, self.report)[0], kw.MISSING)
+        self.assertEqual(len(self.asked), 1)
+        self.now += 61
+        self.assertEqual(check(self.AGENT, self.report)[0], kw.FINISHED)
+        self.now += 9999
+        check(self.AGENT, self.report)
+        self.assertEqual(len(self.asked), 2)  # finished work stays finished: its branch may be merged and gone since
+        self.write('DONE x def5678', 2)
+        check(self.AGENT, self.report)
+        self.assertEqual(len(self.asked), 3)
+
+    def test_a_new_turn_is_asked_about_again(self):
+        self.answers = [(kw.FINISHED, ['pushed'])]
+        check = self.checker(wait=True)
+        os.makedirs(os.path.join(self.dir.name, 'p'))
+        for turn in (1, 2):
+            path = os.path.join(self.dir.name, 'p', 'sid.jsonl')
+            with open(path, 'w') as f:
+                f.write('{}')
+            os.utime(path, (turn, turn))
+            check(self.AGENT, self.report)
+        self.assertEqual(len(self.asked), 2)
+
+    def test_the_board_does_not_wait_for_the_answer(self):
+        import threading
+        gate, done = threading.Event(), threading.Event()
+
+        def look(*args):
+            gate.wait(10)
+            done.set()
+            return kw.FINISHED, ['pushed']
+        check = ba.Checker(look=look, clock=lambda: self.now, transcripts=self.dir.name)
+        self.assertIsNone(check(self.AGENT, self.report))
+        self.assertIsNone(check(self.AGENT, self.report))
+        gate.set()
+        self.assertTrue(done.wait(10))
+        check.queue.join()
+        self.assertEqual(check(self.AGENT, self.report), (kw.FINISHED, ['pushed']))
+
+    def test_a_look_that_fails_is_said_not_taken_as_finished(self):
+        self.answers = [OSError('herdr is away')]
+        answer, why = self.checker(wait=True)(self.AGENT, self.report)
+        self.assertEqual(answer, kw.STOPPED)
+        self.assertIn('cannot tell', why[0])
+
+    def test_it_runs_the_real_look(self):
+        from unittest import mock
+        self.write('Read it.\n\nDONE review-x', 1)
+        with mock.patch.object(kw, 'herdr_agent', lambda name: {'agent_status': 'done', 'cwd': self.dir.name}):
+            answer, why = ba.Checker(transcripts=self.dir.name, wait=True)(dict(self.AGENT, agent_session=None), self.report)
+        self.assertEqual(answer, kw.MISSING)
+        self.assertIn('no transcript of it is at hand', why[0])  # the tool's own words, not a wrong call's "cannot tell"
+
+    def test_the_boards_service_asks_the_real_tool(self):
+        import statusboard as sb
+        self.assertIs(sb.service_gatherer().check_agent.look, kw.look)
 
 
 if __name__ == '__main__':

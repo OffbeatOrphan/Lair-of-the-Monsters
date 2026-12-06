@@ -1013,6 +1013,9 @@ class CheckWorld:
             def find(self, text):
                 return None
 
+            def twin(self, names):
+                return None
+
             def file(self, title, body):
                 world.calls.append(('file ticket', title))
                 return '#401', None

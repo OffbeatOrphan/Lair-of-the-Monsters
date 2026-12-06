@@ -12,6 +12,7 @@ import re
 import board_agents
 import board_now
 import board_snapshot as bs
+import board_who
 from board_words import purpose, section_of
 
 # what the main quest says when no map is labelled `milestone:current` (only the owner sets it: rules.md "Only the owner
@@ -210,13 +211,21 @@ def piece_numbers(maps):
     return sorted({n for m in maps[:1] for p in pieces(m.get('body')) for n in p['waits']})
 
 
-def _what_to_do(node):
-    """A step's own "What to do": its body's `## What to do`, else from its labels."""
+def _labels(node):
+    return {x['name'] for x in (node.get('labels') or {}).get('nodes', [])}
+
+
+def _what_to_do(node, tickets=(), claimed=False):
+    """A step's own "What to do": its body's `## What to do`, else from its labels. A spec with open `tickets` is built
+    by a skill only the owner can start."""
     own = ' '.join(re.sub(r'^\s*([-*]|\d+\.)\s+', '', ln) for ln in section_of(node.get('body'), 'What to do').splitlines()
                    if ln.strip())
     if own:
         return ' '.join(own.split())
-    labels = {x['name'] for x in (node.get('labels') or {}).get('nodes', [])}
+    labels = _labels(node)
+    if 'spec' in labels and tickets:
+        return (f"Type in a new session: `/mattpocock-skills:implement-spec #{node['number']}"
+                + (' (resume from the handoff note)`' if claimed else '`'))
     if labels & AGENT_LABELS:
         return 'An agent does it.'
     return f"Type in a new session: `/kf #{node['number']}`" + (' (a grilling)' if 'wayfinder:grilling' in labels else '')
@@ -228,13 +237,15 @@ def after(numbers):
     return 'after ' + (', '.join(refs[:-1]) + ' and ' + refs[-1] if len(refs) > 1 else refs[0])
 
 
-def read_quest(maps, extra=None, now=None, agents=()):
+def read_quest(maps, extra=None, now=None, agents=(), leads=None, issues=None):
     """The Quest from the tracker's answer: `maps` the open issues labelled `milestone:current` (the lowest number is
     the milestone), `extra` {n: issue} the tickets its pieces wait on that are on no path, `now` the lead's now-file,
-    `agents` the agents (a live one names the ticket it works on). A ticket the lead, a live agent or an assignee has
-    claimed is being worked on."""
+    `leads` every live lead's (default: `now` alone), `agents` the agents, `issues` the open issues by number
+    (board_who.open_issues). A step is being worked on while someone is on it or on an open ticket under it
+    (board_who.on); assigned, or left by an agent, with no one on it, it is claimed."""
     if not maps:
         return {'milestone': None, 'paths': [], 'objective': None}
+    leads, issues = ([now] if now else []) if leads is None else leads, issues or {}
     m = sorted(maps, key=lambda x: x['number'])[0]
     name = milestone_name(m['title'])
     on_map = f"On {'the ' + name[4:] if name.startswith('The ') else 'the ' + name}'s map (#{m['number']})"
@@ -251,6 +262,8 @@ def read_quest(maps, extra=None, now=None, agents=()):
             if n not in nodes and n in (extra or {}):
                 nodes[n] = extra[n]
             links.add((n, p['title']))
+    for n, node in nodes.items():  # a blocker comes without these; an open one's are in the flat list
+        nodes[n] = {**{k: (issues.get(n) or {}).get(k) or {'nodes': []} for k in ('labels', 'assignees', 'blockedBy')}, **node}
     for n, node in nodes.items():  # links between steps through a blocker's own blockers
         for b in (node.get('blockedBy') or {}).get('nodes', []):
             if b['number'] in nodes:
@@ -270,20 +283,32 @@ def read_quest(maps, extra=None, now=None, agents=()):
                 for b in (nodes[key].get('blockedBy') or {}).get('nodes', [])]
 
     lead = now.get('ticket') if now else None
-    on_it = {a['ticket']: a['name'] for a in agents or () if a.get('ticket') and a.get('status') != 'finished'}
-    # a session idle on it and not building: Agent activity leaves it out, so the step says where to go (#512)
-    idle = {a['ticket'] for a in agents or () if a.get('ticket') and a.get('status') == 'idle' and not a.get('report')}
-    # claimed (assigned: rules.md "Ticket first, order in the tracker") with no one on it now: it waits its turn (#540)
-    claimed = {n for n, node in nodes.items() if (node.get('assignees') or {}).get('nodes')}
+    below = {n: board_who.under(n, issues) for n in nodes}  # its open tickets (a spec's: #538)
+    who = {n: board_who.on({n, *below[n]}, leads, agents) for n in nodes}
+    # claimed (assigned: rules.md "Ticket first, order in the tracker") with no one on it now (#540, #620)
+    claimed = {n for n, node in nodes.items() if node['assignees']['nodes'] or board_who.claimed(below[n], issues)}
 
     def state(key):
         if isinstance(key, str):
             return bs.NOT_A_TICKET
         if key in done:
             return bs.DONE
-        if key == lead or key in on_it or key in claimed:
+        if who[key]['leads'] or who[key]['agents']:
             return bs.WORKING
+        if key in claimed or who[key]['left']:
+            return bs.CLAIMED
         return bs.HELD if any(b['open'] for b in blockers(key)) else bs.FREE
+
+    def claimed_words(key, own, waits):
+        """What a claimed step waits on: the agent that left it, a blocker, or a session."""
+        to_type = f'Type in a new session: `/kf #{key}`' if own == 'An agent does it.' else own
+        left = who[key]['left']
+        if left:
+            idle = any(a['status'] == 'idle' for a in left)  # its words say what to do
+            return ' '.join([*(board_who.left_words(a, key) for a in left), *([] if idle or waits else [to_type])])
+        if waits:
+            return 'Waits on ' + '; '.join(f"#{w['number']} {w['title']}" for w in waits) + '.'
+        return 'No session is on it now. ' + to_type
 
     def make(key):
         st = state(key)
@@ -296,34 +321,62 @@ def read_quest(maps, extra=None, now=None, agents=()):
                     'what_to_do': own,
                     'story': f'{on_map}, not a ticket yet.', 'waits_on': waits, 'closed_at': None}
         node = nodes[key]
-        own = _what_to_do(node)
+        own = _what_to_do(node, below[key], key in claimed)
+        todo = '' if st == bs.DONE else own
         if st == bs.WORKING:
-            todo = ((now.get('how') or own) if key == lead else
-                    f'Say `go` in the `{on_it[key]}` session, or type `/kf #{key}` in a new one.' if key in idle else
-                    f'An agent ({on_it[key]}) is on it.' if key in on_it else 'Claimed: waits for its session.')
-        else:
-            todo = '' if st == bs.DONE else own
+            how = next((n['how'] for n in who[key]['leads'] if n.get('how')), '')
+            team = who[key]['agents'] if how else []
+            todo = ' '.join(x for x in (how, f"On it: {board_who.names([], team, {key})}." if team else '') if x) or (
+                f"On it: {board_who.names(who[key]['leads'], who[key]['agents'], {key})}.")
+        elif st == bs.CLAIMED:
+            todo = claimed_words(key, own, waits)
         done_bl = [b['number'] for b in bl if not b['open']]
         on = any(sub['number'] == key for sub in m['subIssues']['nodes'])
         story = (on_map + (f', {after(done_bl)}' if done_bl else '') + '.') if on else ''
         return {'kind': 'step', 'number': key, 'title': title(key), 'purpose': purpose(node.get('body')),
                 'url': node.get('url') or '', 'state': st, 'what_to_do': todo, 'story': story, 'waits_on': waits,
-                'closed_at': node.get('closedAt')}
+                'closed_at': node.get('closedAt'), 'since': board_who.since(key, issues) if st == bs.CLAIMED else None}
 
     keys = list(nodes) + [p['title'] for p in parts]
     steps = {k: make(k) for k in keys}
 
     order = [k for path in paths(keys, links, done) for k in _keys(path)]
     def labelled(ks, labels):
-        return [k for k in ks if {x['name'] for x in nodes[k]['labels']['nodes']} & labels]
+        return [k for k in ks if _labels(nodes[k]) & labels]
     free = [k for k in order if steps[k]['state'] == bs.FREE]
     working = [k for k in order if steps[k]['state'] == bs.WORKING]
+    claims = [k for k in order if steps[k]['state'] == bs.CLAIMED]
     owner = labelled(free, OWNER_LABELS)
     # the first free step labelled for the owner, else the first an agent can do, else the first free one, else the
-    # first being worked on, the owner's first (the box is never empty while work exists, #501 story 7)
-    pick = (owner or labelled(free, AGENT_LABELS) or free or labelled(working, OWNER_LABELS) or working or [None])[0]
+    # first being worked on, the owner's first, else the first claimed (the box is never empty while work exists, #501 story 7)
+    pick = (owner or labelled(free, AGENT_LABELS) or free or labelled(working, OWNER_LABELS) or working or claims
+            or [None])[0]
     if pick is not None and not (now and now.get('ticket')) and pick in owner:
         steps[pick]['state'] = bs.NEEDS_YOU
+
+    def owner_starts():
+        """What only the owner can start, nothing open holds and nobody works on, in path order. An agent that left it
+        (stopped, quiet, something missing) starts nothing; a session idle on it is where the owner says go."""
+        out = {}
+
+        def add(n, title, say, left):
+            idle = next((a for a in left if a['status'] == 'idle'), None)
+            out.setdefault(n, {'what': f'#{n} {title}', 'say': board_who.left_words(idle, n) if idle else say})
+        for k in order:
+            st = steps[k]
+            if isinstance(k, str):
+                if not st['waits_on']:
+                    out[k] = {'what': st['title'], 'say': st['what_to_do']}
+                continue
+            if st['state'] in (bs.FREE, bs.NEEDS_YOU, bs.CLAIMED) and not st['waits_on'] and (
+                    _labels(nodes[k]) & (OWNER_LABELS | {'spec'})):
+                add(k, st['title'], _what_to_do(nodes[k], below[k], k in claimed), who[k]['left'])
+            for n in below[k] if st['state'] not in (bs.DONE, bs.HELD) else ():
+                t, on = issues[n], board_who.on({n}, leads, agents)
+                if n not in nodes and _labels(t) & OWNER_LABELS and not (on['leads'] or on['agents']) and (
+                        not any(b['state'] != 'CLOSED' for b in t['blockedBy']['nodes'])):
+                    add(n, clean(t['title']), _what_to_do(t), on['left'])
+        return list(out.values())
 
     def build(items):
         out = []
@@ -338,12 +391,12 @@ def read_quest(maps, extra=None, now=None, agents=()):
     first = lead if lead in nodes else pick
     return {'milestone': {'number': m['number'], 'title': name, 'url': m['url']},
             'paths': [{'n': i, 'items': build(p)} for i, p in enumerate(paths(keys, links, done, first), 1)],
-            'objective': steps[pick] if pick is not None else None}
+            'objective': steps[pick] if pick is not None else None, 'owner_starts': owner_starts()}
 
 
 ISSUE = 'number title url state closedAt body labels(first:20){nodes{name}} assignees(first:5){nodes{login}}'
-MAP = (f'{ISSUE} subIssues(first:100){{nodes{{{ISSUE} blockedBy(first:20){{nodes{{{ISSUE} '
-       f'blockedBy(first:20){{nodes{{number title state}}}}}}}}}}}}')
+BLOCKER = 'number title url state closedAt body'  # an open one's labels, claim and blockers: board_who's flat list
+MAP = f'{ISSUE} subIssues(first:100){{nodes{{{ISSUE} blockedBy(first:20){{nodes{{{BLOCKER}}}}}}}}}'
 
 
 def _repository(repo):
@@ -353,8 +406,9 @@ def _repository(repo):
 
 def graphql(repo):
     """This part's fields of the tracker's one GraphQL query (statusboard.tracker_query), under its alias `quest`: the
-    open maps labelled `milestone:current`, their sub-issues and the issues blocking them."""
-    return f'quest: {_repository(repo)}{{issues(labels:["milestone:current"],states:OPEN,first:2){{nodes{{{MAP}}}}}}}'
+    open maps labelled `milestone:current`, their sub-issues and the issues blocking them; and the open issues, under `open` (board_who)."""
+    return (f'quest: {_repository(repo)}{{issues(labels:["milestone:current"],states:OPEN,first:2){{nodes{{{MAP}}}}}}} '
+            + board_who.graphql(repo))
 
 
 def _extra(ctx, maps):
@@ -376,7 +430,7 @@ def _extra(ctx, maps):
     return got
 
 
-def _read_before(ctx, part, fact):
+def read_before(ctx, part, fact):
     """A fact a part read before this one (statusboard.PARTS order), as the snapshot shows it."""
     got = (getattr(ctx, 'last', {}) or {}).get(part)
     return got[0].get(fact) if got else None
@@ -386,9 +440,12 @@ def gather(ctx):
     if ctx.tracker is None:
         return {}  # not read yet: keep what the snapshot has
     maps = sorted(ctx.tracker['quest']['issues']['nodes'], key=lambda m: m['number'])
-    out = {'quest': read_quest(maps, _extra(ctx, maps), now=_read_before(ctx, board_now, 'now'),
-                               agents=_read_before(ctx, board_agents, 'agents') or ())}
+    issues, more = board_who.open_issues(ctx.tracker)
+    now = read_before(ctx, board_now, 'now')
+    out = {'quest': read_quest(maps, _extra(ctx, maps), now=now, agents=read_before(ctx, board_agents, 'agents') or (),
+                               leads=read_before(ctx, board_now, 'leads'), issues=issues),
+           'errors': [board_who.MORE] if more else []}
     if len(maps) > 1:
-        out['errors'] = [f'Two maps are labelled milestone:current ({", ".join(f"#{m["number"]}" for m in maps)}): '
+        out['errors'] += [f'Two maps are labelled milestone:current ({", ".join(f"#{m["number"]}" for m in maps)}): '
                          f'showing #{maps[0]["number"]}; only the owner moves the label.']
     return out
