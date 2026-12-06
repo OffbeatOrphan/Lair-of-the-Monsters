@@ -5,6 +5,7 @@ session's now-file, else from the paths.
 """
 import contextlib
 import io
+import json
 import os
 import re
 import subprocess
@@ -35,13 +36,24 @@ class NowFiles(unittest.TestCase):
         self.notes = self.dir.name
         self.clock = [T0]
         self.listing = agents('lead-7')
+        self.gh_calls = []
 
     def tearDown(self):
         self.dir.cleanup()
 
     def kf_now(self, *argv, session='lead-7'):
-        with contextlib.redirect_stdout(io.StringIO()):
-            return kf_now.main(list(argv), notes=self.notes, session=session, clock=lambda: self.clock[0])
+        self.out = io.StringIO()
+        with contextlib.redirect_stdout(self.out):
+            return kf_now.main(list(argv), notes=self.notes, session=session, clock=lambda: self.clock[0], run_gh=self.gh)
+
+    issue = {'state': 'OPEN', 'assignees': []}  # the ticket as `gh issue view --json` gives it
+
+    def gh(self, *args):
+        """A made-up gh: the ticket's state and holders, and an edit that claims it."""
+        self.gh_calls.append(args)
+        if isinstance(self.issue, Exception):
+            raise self.issue
+        return json.dumps(self.issue) if args[1] == 'view' else ''
 
     def snap(self):
         return self.gatherer()()
@@ -76,6 +88,42 @@ class NowFiles(unittest.TestCase):
         self.assertIsNone(self.snap()['now'])
         self.assertEqual(os.listdir(kf_now.folder(self.notes)), ['.gitignore'])
 
+    CLAIM = ('issue', 'edit', '812', '--add-assignee', '@me')
+
+    def test_naming_a_ticket_claims_it_once(self):
+        # #620: #274 was claimed only after the owner saw it orange on the board (the Beta retro, C1)
+        self.kf_now('Building', '--ticket', '812')
+        self.assertIn(self.CLAIM, self.gh_calls)
+        self.assertIn('claimed #812', self.out.getvalue())
+        calls = len(self.gh_calls)
+        self.kf_now('Still building', '--ticket', '812')
+        self.kf_now('pause', 'the build')
+        self.kf_now('Building again', '--ticket', '812')
+        self.assertEqual(len(self.gh_calls), calls)  # GitHub is asked once a ticket, not at every step
+
+    def test_it_never_claims_a_ticket_held_closed_or_waiting_on_the_owner(self):
+        for issue, argv, said in (
+                ({'state': 'OPEN', 'assignees': [{'login': 'someone'}]}, (), ''),
+                ({'state': 'CLOSED', 'assignees': []}, (), '#812 is closed'),
+                ({'state': 'OPEN', 'assignees': []}, ('--waits-on', 'owner'), '')):  # the owner starts it later
+            with self.subTest(issue=issue, argv=argv):
+                self.issue, self.gh_calls = issue, []
+                self.kf_now('clear')
+                self.assertEqual(self.kf_now('A step', '--ticket', '812', *argv), 0)
+                self.assertNotIn(self.CLAIM, self.gh_calls)
+                self.assertIn(said, self.out.getvalue())
+        self.kf_now('It was started', '--ticket', '812')
+        self.assertIn(self.CLAIM, self.gh_calls)
+
+    def test_github_away_keeps_the_now_file_and_tries_again_at_the_next_step(self):
+        self.issue = OSError('no network')
+        self.assertEqual(self.kf_now('Building', '--ticket', '812'), 0)
+        self.assertIn('could not claim #812: no network', self.out.getvalue())
+        self.assertEqual(self.snap()['now']['ticket'], 812)
+        self.issue = {'state': 'OPEN', 'assignees': []}
+        self.kf_now('Building', '--ticket', '812')
+        self.assertIn(self.CLAIM, self.gh_calls)
+
     def test_now_files_stay_out_of_the_notes_git(self):
         self.kf_now('A step')
         with open(os.path.join(kf_now.folder(self.notes), '.gitignore')) as f:
@@ -109,7 +157,7 @@ class NowFiles(unittest.TestCase):
                     '--story', 'The token bucket was built.', '--how', 'Say `go` in the lead session.')
         snap = sb.Gatherer(run_gh=FakeGh(), clock=lambda: self.clock[0], list_agents=lambda: self.listing,
                            notes=self.notes, runs=os.path.join(self.notes, 'runs'), proc=os.path.join(self.notes, 'proc'),
-                           test_dir=os.path.join(self.notes, 'td'), list_worktrees=lambda: [])()  # every part, as the service runs it
+                           test_dir=os.path.join(self.notes, 'td'), list_worktrees=dict)()  # every part, as the service runs it
         self.assertEqual(snap['errors'], [])
         page = sb.page(snap)
         self.assertIn('Current objective #812 The token bucket Waiting on your go for the review How you got here: The token bucket was '
@@ -145,11 +193,18 @@ class NowFiles(unittest.TestCase):
 
     def test_the_kf_now_command_writes_in_the_owners_notes(self):
         cmd = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'kf-now')
-        env = dict(os.environ, HOME=self.notes)
+        bin_ = os.path.join(self.notes, 'bin')
+        os.makedirs(bin_)
+        with open(os.path.join(bin_, 'gh'), 'w') as f:  # never the real tracker
+            f.write('#!/bin/sh\n[ "$2" = view ] && echo \'{"state": "OPEN", "assignees": []}\' || echo "$@" > "$HOME/claimed"\n')
+        os.chmod(os.path.join(bin_, 'gh'), 0o755)
+        env = dict(os.environ, HOME=self.notes, PATH=bin_ + os.pathsep + os.environ['PATH'])
         env.pop('HERDR_PANE_ID', None)
         done = subprocess.run([cmd, 'Building #505', '--ticket', '505', '--session', 'lead-7'], env=env,
                               capture_output=True, text=True, timeout=30)
-        self.assertEqual((done.returncode, done.stdout), (0, 'kf-now: lead-7: Building #505\n'), done.stderr)
+        self.assertEqual((done.returncode, done.stdout), (0, 'kf-now: lead-7: Building #505\nkf-now: claimed #505\n'), done.stderr)
+        with open(os.path.join(self.notes, 'claimed')) as f:
+            self.assertEqual(f.read(), 'issue edit 505 --add-assignee @me\n')
         self.notes = os.path.join(self.notes, 'kaijuflow-notes')
         self.assertEqual(self.snap()['now']['ticket'], 505)
         done = subprocess.run([cmd, 'Building #505'], env=env, capture_output=True, text=True, timeout=30)

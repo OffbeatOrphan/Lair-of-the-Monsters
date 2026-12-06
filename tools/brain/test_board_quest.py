@@ -174,8 +174,10 @@ class ReadTheMap(unittest.TestCase):
     def test_with_nothing_free_the_objective_is_the_step_being_worked_on(self):
         # #812 has an agent on it and #813 waits on it: the box is never empty while work exists (#501, story 7)
         node = dict(s.MAP_NODE, body='', subIssues={'nodes': s.MAP_NODE['subIssues']['nodes'][:3]})
-        quest = bq.read_quest([node], {}, agents=[{'name': 'build-812', 'ticket': 812, 'status': 'idle'}])
+        quest = bq.read_quest([node], {}, agents=[{'name': 'build-812', 'ticket': 812, 'status': 'working'}])
         self.assertEqual((quest['objective']['number'], quest['objective']['state']), (812, bs.WORKING))
+        quest = bq.read_quest([node], {}, agents=[{'name': 'build-812', 'ticket': 812, 'status': 'idle'}])
+        self.assertEqual((quest['objective']['number'], quest['objective']['state']), (812, bs.CLAIMED))
 
     def test_a_piece_carries_its_one_line_from_the_map(self):
         self.assertEqual(find(self.quest, 'The lamp fixes the release needs')['purpose'],
@@ -230,7 +232,7 @@ class ReadTheMap(unittest.TestCase):
         q = bq.read_quest([s.MAP_NODE], s.MAP_EXTRA, now=now, agents=agents)
         self.assertEqual((find(q, 812)['state'], find(q, 812)['what_to_do']), (bs.WORKING, 'Wait for the builder.'))
         self.assertEqual((find(q, 813)['state'], find(q, 813)['what_to_do']),
-                         (bs.WORKING, 'An agent (build-813) is on it.'))
+                         (bs.WORKING, 'On it: build-813.'))
         self.assertEqual(find(q, 870)['state'], bs.FREE)  # its agent finished
         self.assertEqual(find(q, 820)['state'], bs.FREE)  # a session leads: the fallback objective is not marked
         self.assertEqual(q['paths'][0]['items'][0]['number'], 801)  # the path holding the lead's ticket first
@@ -245,17 +247,17 @@ class ReadTheMap(unittest.TestCase):
         q = bq.read_quest([node], s.MAP_EXTRA, now=now, agents=[dict(s.AGENTS[0], ticket=813, name='build-813')])
         self.assertEqual(find(q, 801)['state'], bs.DONE)
         self.assertEqual(find(q, 812)['what_to_do'], 'Wait for the builder.')
-        self.assertEqual(find(q, 813)['what_to_do'], 'An agent (build-813) is on it.')
+        self.assertEqual(find(q, 813)['what_to_do'], 'On it: build-813.')
         q = bq.read_quest([node], s.MAP_EXTRA)
         self.assertEqual((find(q, 813)['state'], find(q, 813)['what_to_do']),
-                         (bs.WORKING, 'Claimed: waits for its session.'))  # held behind #812, claimed all the same
+                         (bs.CLAIMED, 'Waits on #812 The token bucket.'))  # held behind #812, claimed all the same (#620)
 
     def test_a_session_idle_on_a_step_says_to_go_on_in_it(self):
         # #512: Agent activity leaves an idle session out, so the step says where it is and what to do
         agents = [{'name': 'full-813', 'ticket': 813, 'status': 'idle', 'report': None}]
         q = bq.read_quest([s.MAP_NODE], s.MAP_EXTRA, agents=agents)
-        self.assertEqual((find(q, 813)['state'], find(q, 813)['what_to_do']),
-                         (bs.WORKING, 'Say `go` in the `full-813` session, or type `/kf #813` in a new one.'))
+        self.assertEqual((find(q, 813)['state'], find(q, 813)['what_to_do']),  # nobody works on it: claimed (#620)
+                         (bs.CLAIMED, 'Say `go` in the `full-813` session, or type `/kf #813` in a new one.'))
 
     def test_no_map_labelled_means_no_milestone(self):
         self.assertEqual(bq.read_quest([], {}), s.NO_MILESTONE)
@@ -302,7 +304,7 @@ class Gather(unittest.TestCase):
         got = bq.gather(self.ctx)['quest']
         self.assertEqual((find(got, 821)['state'], find(got, 813)['state']), (bs.WORKING, bs.WORKING))
 
-    def test_a_claimed_step_with_no_one_on_it_shows_as_started_on_the_page(self):
+    def test_a_claimed_step_with_no_one_on_it_is_never_free_to_start_on_the_page(self):
         # #540: a claimed (assigned) ticket waiting its turn was shown "free to start", read as nothing happening
         import statusboard as sb
         from test_board_quest_page import step_words
@@ -313,9 +315,9 @@ class Gather(unittest.TestCase):
         claimed['subIssues']['nodes'][1]['assignees'] = {'nodes': [{'login': 'lamplighter'}]}  # #812
         self.ctx.tracker = {'quest': {'issues': {'nodes': [claimed]}}}
         page = sb.page(s.snapshot(quest=bq.gather(self.ctx)['quest']))
-        self.assertEqual(step_words(page, 812), '#812 The token bucket Requests wait their turn. ▸ Claimed: waits for '
-                                                'its session.')
-        self.assertIn('<li class="step working" data-state="working" data-number="812"', page)
+        self.assertEqual(step_words(page, 812), '#812 The token bucket claimed, waiting ▸ No session is on it now. Type in '
+                                                'a new session: /kf #812')
+        self.assertIn('<li class="step claimed" data-state="claimed" data-number="812"', page)
 
     def test_not_read_yet_keeps_what_the_snapshot_has(self):
         self.ctx.tracker = None

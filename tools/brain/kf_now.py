@@ -8,6 +8,8 @@ as the current objective, and the magenta strip when it waits on the owner or th
     kf-now clear                               # this session leads no more
 
 Each `kf-now "<doing>"` says the whole state: what it leaves out is empty, and a pause ends (the owner said go).
+A `--ticket` is claimed for this session (assigned to its GitHub login) when it is open and nobody holds it; not while it
+waits on the owner, who starts it. GitHub is asked once a ticket; when it cannot be, the now-file is written all the same.
 Write commands in backticks in --how ("Type in a new session: `/kf #493`"); the board shows them as code.
 Run it at each step: before starting one, when waiting on the owner or an agent, and when the owner pauses or says go.
 """
@@ -80,7 +82,29 @@ def parser():
     return ap
 
 
-def main(argv=None, notes=NOTES, session=None, clock=time.time):
+def gh(*args):
+    done = subprocess.run(['gh', *args], capture_output=True, text=True, timeout=15, cwd=kf_state.REPO_DIR)
+    if done.returncode:
+        raise OSError((done.stderr or done.stdout).strip()[:200] or f'gh exited {done.returncode}')
+    return done.stdout
+
+
+def claim(number, run_gh):
+    """Assign an open ticket nobody holds to this login (rules.md, "Ticket first, order in the tracker"). (Whether it is
+    settled, a line to say or '')."""
+    try:
+        issue = json.loads(run_gh('issue', 'view', str(number), '--json', 'state,assignees'))
+        if issue['state'] != 'OPEN':
+            return True, f'#{number} is closed, so it is not claimed'
+        if issue['assignees']:
+            return True, ''
+        run_gh('issue', 'edit', str(number), '--add-assignee', '@me')
+        return True, f'claimed #{number}'
+    except (OSError, subprocess.TimeoutExpired, ValueError, KeyError, TypeError) as ex:
+        return False, f'could not claim #{number}: {ex}'
+
+
+def main(argv=None, notes=NOTES, session=None, clock=time.time, run_gh=gh):
     ap = parser()
     a = ap.parse_args(argv)
     session = a.session or session or herdr_session()
@@ -107,9 +131,17 @@ def main(argv=None, notes=NOTES, session=None, clock=time.time):
         ap.error(f'one "<doing>" only (quote it); got also {a.what!r}')
     if not a.doing.strip():
         ap.error('say what the session is doing')
-    write(notes, session, {'session': session, 'at': at, 'doing': a.doing.strip(), 'ticket': a.ticket, 'next': a.next,
-                           'waits_on': a.waits_on, 'story': a.story, 'how': a.how, 'paused': None})
+    settled = (read(notes, session) or {}).get('claimed')  # the ticket GitHub was asked about
+    now = {'session': session, 'at': at, 'doing': a.doing.strip(), 'ticket': a.ticket, 'next': a.next,
+           'waits_on': a.waits_on, 'story': a.story, 'how': a.how, 'paused': None, 'claimed': settled}
+    write(notes, session, now)  # first: the claim waits on GitHub
     print(f'kf-now: {session}: {a.doing.strip()}')
+    if a.ticket and a.ticket != settled and a.waits_on != 'owner':
+        done, said = claim(a.ticket, run_gh)
+        if done:
+            write(notes, session, dict(now, claimed=a.ticket))
+        if said:
+            print(f'kf-now: {said}')
     return 0
 
 

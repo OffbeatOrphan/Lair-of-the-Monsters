@@ -9,9 +9,12 @@ issues, each ending "Say: `<words>`".
 import json
 import re
 
+import board_agents
 import board_now
+import board_quest
 import board_quest_page as bqp
 import board_snapshot as bs
+import board_who
 from board_words import e, purpose, say
 
 ISSUES = 'nodes{number title url body state}'
@@ -21,7 +24,8 @@ SIDE_QUESTS = ('sideQuests: issues(labels:["side-quest"],first:30,orderBy:{field
 SAY = re.compile(r'Say:\s*`([^`]+)`')
 PRS = ('pullRequests(states:OPEN,first:30,orderBy:{field:UPDATED_AT,direction:DESC}){nodes{number title body isDraft '
        'headRefName baseRefName mergeable updatedAt url closingIssuesReferences(first:5){nodes{number title}} '
-       'commits(last:1){nodes{commit{statusCheckRollup{state}}}}}}')
+       'commits(last:1){nodes{commit{statusCheckRollup{state contexts(last:100){nodes{... on CheckRun{name status '
+       'conclusion startedAt}}}}}}}}}')
 
 
 def graphql(repo):
@@ -29,6 +33,21 @@ def graphql(repo):
     owner, name = repo.split('/')
     return f'asks: repository(owner:{json.dumps(owner)},name:{json.dumps(name)}){{{PRS} {CHORES} {SIDE_QUESTS}}}'
 
+
+
+FAILED = {'FAILURE', 'TIMED_OUT', 'STARTUP_FAILURE', 'CANCELLED', 'ACTION_REQUIRED'}
+
+
+def rerunning(rollup):
+    """Whether every check of a PR that failed is running again (#588)."""
+    last, failed = {}, set()
+    runs = [c for c in ((rollup or {}).get('contexts') or {}).get('nodes', []) if c.get('name')]
+    for c in sorted(runs, key=lambda c: c.get('startedAt') or '9'):  # a queued one has not started: the newest
+        if c['conclusion'] in FAILED:
+            failed.add(c['name'])
+        last[c['name']] = c
+    open_ = [last[n] for n in failed if last[n]['status'] != 'COMPLETED' or last[n]['conclusion'] in FAILED]
+    return bool(open_) and all(c['status'] != 'COMPLETED' for c in open_)
 
 
 def read_prs(repository):
@@ -39,6 +58,7 @@ def read_prs(repository):
         rollup = commits[0]['commit']['statusCheckRollup'] if commits else None
         prs.append({'number': p['number'], 'title': p['title'], 'draft': p['isDraft'], 'head': p['headRefName'],
                     'base': p['baseRefName'], 'mergeable': p['mergeable'], 'ci': rollup['state'] if rollup else None,
+                    'rerun': rerunning(rollup),
                     'updated': p['updatedAt'], 'purpose': purpose(p.get('body')), 'url': p['url'],
                     'closes': [{'number': c['number'], 'title': c['title']} for c in p['closingIssuesReferences']['nodes']]})
     return prs
@@ -71,19 +91,36 @@ def read_chores(repository):
 def _stuck(pr):
     """Why an open PR is stuck ('it conflicts with main', 'its checks failed', or both); '' when it is not."""
     why = ([f"it conflicts with {pr['base']}"] if pr['mergeable'] == 'CONFLICTING' else []) + (
-        ['its checks failed'] if pr['ci'] in ('FAILURE', 'ERROR') else [])
+        ['its checks are running again'] if pr['rerun'] else ['its checks failed'] if pr['ci'] in ('FAILURE', 'ERROR') else [])
     return ' and '.join(why)
 
 
-def read_side_quests(repository, prs):
+def read_side_quests(repository, prs, leads=(), agents=(), issues=None):
     """Side quests (#501, Part 1): the stuck open PRs, then the open `side-quest` issues, then the closed ones (they
-    stay, gold). Until the sort in #493 labels some, there are no side-quest issues."""
-    stuck = [{'kind': 'pr', 'number': p['number'], 'title': p['title'], 'url': p['url'], 'why': _stuck(p),
-              'say': f"fix PR #{p['number']}", 'done': False} for p in prs if _stuck(p)]
-    issues = [{'kind': 'issue', 'number': i['number'], 'title': i['title'], 'url': i['url'], 'why': '',
-               'say': '' if i['state'] == 'CLOSED' else _say(i['body']) or f"/kf #{i['number']}",
-               'done': i['state'] == 'CLOSED'} for i in repository['sideQuests']['nodes']]
-    return stuck + [q for q in issues if not q['done']] + [q for q in issues if q['done']]
+    stay, gold). Until the sort in #493 labels some, there are no side-quest issues. What someone is on (board_who.on), or
+    GitHub (a failed check running again), has nothing to say."""
+    issues = issues or {}
+
+    def on(own, branch=None):
+        own = set(own)
+        who = board_who.on(own.union(*(board_who.under(n, issues) for n in own)), leads, agents, branch)
+        said = board_who.names(who['leads'], who['agents'], own)
+        return f'Being worked on: {said}.' if said else ''
+    stuck = []
+    for p in prs:
+        why = _stuck(p)
+        if why:
+            who = on([c['number'] for c in p['closes']], p['head'])
+            busy = who or p['rerun'] and p['mergeable'] != 'CONFLICTING'
+            stuck.append({'kind': 'pr', 'number': p['number'], 'title': p['title'], 'url': p['url'], 'why': why, 'on': who,
+                          'say': '' if busy else f"fix PR #{p['number']}", 'done': False})
+    quests = []
+    for i in repository['sideQuests']['nodes']:
+        n, done = i['number'], i['state'] == 'CLOSED'
+        who = '' if done else on([n]) or ('Claimed, waiting.' if board_who.claimed([n], issues) else '')
+        quests.append({'kind': 'issue', 'number': n, 'title': i['title'], 'url': i['url'], 'why': '', 'on': who,
+                       'say': '' if done or who else _say(i['body']) or f'/kf #{n}', 'done': done})
+    return stuck + [q for q in quests if not q['done']] + [q for q in quests if q['done']]
 
 
 def gather(ctx):
@@ -91,7 +128,9 @@ def gather(ctx):
         return {}  # not read yet: keep what the snapshot has
     answer = ctx.tracker['asks']
     prs = read_prs(answer)
-    return {'prs': prs, 'side_quests': read_side_quests(answer, prs), 'chores': read_chores(answer)}
+    side = read_side_quests(answer, prs, board_quest.read_before(ctx, board_now, 'leads'),
+                            board_quest.read_before(ctx, board_agents, 'agents'), board_who.open_issues(ctx.tracker)[0])
+    return {'prs': prs, 'side_quests': side, 'chores': read_chores(answer)}
 
 
 def waits(snap):
@@ -100,11 +139,13 @@ def waits(snap):
     for s in (snap.get('feeds') or {}).values():
         if s.get('owner_fix'):
             out.append({'what': f"{s['name']} cannot be read: {s.get('error') or 'it needs you'}", 'say': s['owner_fix']})
-    now = snap.get('now')
-    if now and now.get('paused'):
-        out.append({'what': f"{now['paused']}: paused by you: say go to carry on", 'say': 'Say `go` in the lead session.'})
-    if now and now.get('waits_on') == 'owner':
-        out.append({'what': f"The lead session waits on you: {now['doing']}", 'say': now['how']})
+    leads = board_now.leads_of(snap)
+    for now in leads:
+        which = f" {now['session']}" if len(leads) > 1 else ''
+        if now.get('paused'):
+            out.append({'what': f"{now['paused']}: paused by you: say go to carry on", 'say': f'Say `go` in the lead session{which}.'})
+        if now.get('waits_on') == 'owner':
+            out.append({'what': f"The lead session{which} waits on you: {now['doing']}", 'say': now['how']})
     for a in snap.get('agents') or []:
         if a['status'] == 'asking':
             out.append({'what': f"Agent {a['name']} is asking you: {a['doing']}",
@@ -126,7 +167,8 @@ def strip_html(snap):
 
 
 def _waits_html(snap):
-    w = waits(snap)
+    w = waits(snap)  # then what only the owner can start: it stops no work, so it is not in the strip (#620)
+    w += [x for x in (snap.get('quest') or {}).get('owner_starts') or [] if x['what'] not in [i['what'] for i in w]]
     items = ''.join(f'<li><b>{e(i["what"])}</b><span class="say">{say(i["say"])}</span></li>' for i in w)
     body = f'<ul class="compact">{items}</ul>' if items else '<div class="muted">Nothing right now.</div>'
     return (f'<section id="waits" class="box{" you" if w else ""}"><div class="kicker">Waits on you</div>{body}</section>'
@@ -138,13 +180,15 @@ def _side_html(snap):
     for q in snap.get('side_quests') or []:
         link = f'<a href="{e(q["url"])}" target="_blank" rel="noopener">'
         if q['kind'] == 'pr':
-            head = f'<b>{link}Fix PR #{q["number"]}</a></b>: {e(q["why"])}, so it can\'t merge.'
+            head = f'<b>{link}Fix PR #{q["number"]}</a></b>: {e(q["why"])}' + (", so it can't merge." if q['say'] else '.')
         else:
             head = f'{link}#{q["number"]} {e(q["title"])}</a>'
         say_it = ('An agent does it. ' if q['kind'] == 'pr' else '') + f'Say: <code>{e(q["say"])}</code>'
+        icon = (bs.DONE if q['done'] else bs.FREE if q['say'] else bs.CLAIMED if q['on'].startswith('Claimed') else bs.WORKING)
         rows.append(f'<li class="q"{" data-done" if q["done"] else ""}>'
-                    f'{bqp.icon(bs.DONE if q["done"] else bs.FREE)}<div>{head}'
-                    + (f' <span class="say">{say_it}</span>' if q['say'] and not q['done'] else '') + '</div></li>')
+                    f'{bqp.icon(icon)}<div>{head}'
+                    + (f' <span class="say">{say_it}</span>' if q['say'] and not q['done'] else
+                       f' <span class="say">{e(q["on"])}</span>' if q['on'] else '') + '</div></li>')
     if not any(q['kind'] == 'issue' for q in snap.get('side_quests') or []):
         rows.append(f'<li class="muted later">{e(ASK if _sort_done(snap) else SORT_493)}</li>')
     return (f'<section id="side" class="box"><div class="kicker">Side quests</div><ul class="compact">{"".join(rows)}</ul>'

@@ -36,6 +36,19 @@ def barrier(html, number):
     return m.group(0) if m else None
 
 
+class LongWords(unittest.TestCase):
+    def test_a_long_word_wraps_inside_its_path(self):
+        # #539: a release name has no spaces, so it ran out of its card and over the next path
+        name = 'An.Officer.and.a.Spy.2019.2160p.WEB-DL.x265-ROCCaT'
+        quest = dict(s.QUEST, paths=[{'n': 1, 'items': [s.step(463, 'A stall', 'working', purpose=f'{name} stalls.')]}])
+        page = sb.page(s.snapshot(quest=quest))
+        self.assertRegex(page, rf'<div class="path" data-path="1">.*{re.escape(name)}')
+        css = ' '.join(page[page.index('<style>'):page.index('</style>')].split())
+        self.assertRegex(css, r'\.path\{[^}]*overflow-wrap:anywhere')
+        for rule in re.findall(r'\.(?:how|story) code\{[^}]*\}', css):  # a long command wraps too
+            self.assertNotIn('nowrap', rule)
+
+
 class TheCard(unittest.TestCase):
     """#512, item 3: the main quest is one framed card: the ribbon, the milestone's name, the objective, the paths as
     framed columns flowing into one gold line that ends at the framed chest."""

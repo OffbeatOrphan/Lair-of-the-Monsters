@@ -1,7 +1,7 @@
 """The status board's now-file part (#501; #505 builds it out): the lead session's now-file (written by `kf-now`,
 rules.md "The lead session says what it is doing") and the current objective box it heads the main quest with.
 
-Snapshot fact: `now`, a NowFile or None (board_snapshot.py): the newest now-file (`kf-now`, kf_now.py, one per
+Snapshot facts: `leads`, every live lead's NowFile, and `now`, the newest or None (board_snapshot.py): the newest now-file (`kf-now`, kf_now.py, one per
 session in `<notes>/now/`) whose session herdr still lists. With none, the objective falls back to the paths' (the
 quest's `objective`); the box does not say whether a session leads (review-owner-2-1).
 """
@@ -20,14 +20,14 @@ def live_sessions(listing):
     return {a.get('name') for a in (listing.get('result') or {}).get('agents', []) if a.get('name')}
 
 
-def read_now(notes, live):
-    """The lead's NowFile: the newest now-file whose session is live; None when none is. Returns (now, errors): a
-    now-file that cannot be read is skipped and said in one line."""
+def read_leads(notes, live):
+    """The now-files whose session is live, newest first. Returns (leads, errors): a now-file that cannot be read is
+    skipped and said in one line."""
     found, errors = [], []
     try:
         names = sorted(os.listdir(kf_now.folder(notes)))
     except FileNotFoundError:
-        return None, []
+        return [], []
     for name in names:
         if not name.endswith('.json'):
             continue
@@ -42,7 +42,7 @@ def read_now(notes, live):
             continue
         if now['session'] in live:
             found.append(now)
-    return (max(found, key=lambda n: n['at']) if found else None), errors
+    return sorted(found, key=lambda n: n['at'], reverse=True), errors
 
 
 def gather(ctx):
@@ -51,10 +51,17 @@ def gather(ctx):
     try:
         live = live_sessions(ctx.list_agents())
     except Exception:  # noqa: BLE001  (herdr unreadable, as board_agents reports it)
-        return {'now': ctx.kept.get('now')}
-    now, errors = read_now(ctx.notes, live)
-    ctx.kept['now'] = now
-    return {'now': now, 'errors': errors}
+        leads, errors = ctx.kept.get('leads') or [], []
+    else:
+        leads, errors = read_leads(ctx.notes, live)
+        ctx.kept['leads'] = leads
+    return {'now': leads[0] if leads else None, 'leads': leads, 'errors': errors}
+
+
+def leads_of(snap):
+    """Every live lead of a snapshot, the newest (its `now`) first."""
+    now = snap.get('now')
+    return ([now] if now else []) + [n for n in snap.get('leads') or [] if not now or n['session'] != now['session']]
 
 
 def _title(snap, number):
@@ -163,6 +170,6 @@ CSS = '''
 .objective{margin:16px 0 6px;border-left:6px solid var(--blue);padding:10px 14px 10px 16px;background:var(--panel);border-radius:0 10px 10px 0}
 .objective.you{border-color:var(--you);background:var(--you-bg)}
 .objective .big{font-size:24px;font-weight:800;line-height:1.25}
-.story{font-size:17px;margin-top:6px}.story code{background:var(--bg);border:1px solid var(--rule);border-radius:5px;padding:0 5px;font-size:14px;white-space:nowrap}
+.story{font-size:17px;margin-top:6px}.story code{background:var(--bg);border:1px solid var(--rule);border-radius:5px;padding:0 5px;font-size:14px}
 .objective .paused{color:var(--you);font-weight:600}
 '''
