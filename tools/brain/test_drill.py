@@ -182,6 +182,13 @@ class InABatchTest(unittest.TestCase):
         self.assertEqual(self.status(), 'fixed awaiting proof')
         self.assertEqual(self.asked, [])  # nothing to prove: GitHub is not asked
 
+    def test_a_batch_file_that_cannot_be_read_proves_nothing(self):
+        self.play()
+        with open(os.path.join(self.folder, batchgo.PLAYED), 'w') as f:
+            f.write('{')
+        self.record()
+        self.assertEqual(self.status(), 'fixed awaiting proof')
+
     def test_a_title_no_change_in_the_batch_fixes_proves_nothing(self):
         self.play(title=('--title', 'tt0111161'))
         self.record()

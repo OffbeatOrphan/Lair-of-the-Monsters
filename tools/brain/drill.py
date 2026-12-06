@@ -209,7 +209,7 @@ def mark(run_dir, suspected, book=None, library=None, no_proof=None):
     book = casebook.FOLDER if book is None else book
     library = clues.CLUES if library is None else library
     folders = diagnosis.evidence_folders(run_dir)
-    batch = br.read_json(os.path.join(run_dir, batchgo.PLAYED)) if os.path.exists(os.path.join(run_dir, batchgo.PLAYED)) else None
+    batch = (br.read_json(os.path.join(run_dir, batchgo.PLAYED)) or {}) if os.path.exists(os.path.join(run_dir, batchgo.PLAYED)) else None
     if batch is not None and not batch.get('fixes'):
         no_proof = 'no change in its batch is known to fix this title'
     out = {'check': os.path.basename(os.path.normpath(run_dir)), 'suspects': suspected, 'marks': []}
@@ -298,7 +298,7 @@ def report_lines(drill, error=None):
         else:
             lines.append(f"- {m['entry']}: {m['result']}: {m['why']}.")
     record = '`python3 -I tools/brain/diagnosis.py record <this folder>` writes the marks on the entries'
-    if drill.get('batch'):
+    if 'batch' in drill:
         prs = ', '.join(f"PR #{f['pr']}" for f in drill['batch'].get('fixes') or []) or 'no known PR'
         return lines + ['', f'Played in a batch, with the fix ({prs}) not merged yet. Once it is in main with no new commit, {record}, in '
                             'a new worktree of main; commit them there. The title is not played again.'

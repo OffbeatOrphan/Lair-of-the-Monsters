@@ -61,9 +61,10 @@ def played(commit, title=None, where=BATCHES):
         batch = read(commit, where)
         if batch is None:
             return None
-        plays = [t for t in batch.get('titles') or [] if title and (t['argv'][1], _episode(t['argv'])) == (title[0], (title[1] or '').upper())]
+        fixes = {f['pr']: f for t in batch['titles'] if title and (t['argv'][1], _episode(t['argv'])) == (title[0], (title[1] or '').upper())
+                 for f in t['fixes']}
         return {'batch': batch['id'], 'commit': commit, 'changes': [{'pr': c['pr'], 'sha': c['sha']} for c in batch['changes']],
-                'fixes': [f for i, f in enumerate(x for t in plays for x in t['fixes']) if f not in [x for t in plays for x in t['fixes']][:i]]}
+                'fixes': list(fixes.values())}
     except (OSError, ValueError, KeyError, TypeError, AttributeError, IndexError):
         return {'batch': None, 'commit': commit, 'changes': [], 'fixes': []}
 
