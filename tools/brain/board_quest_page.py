@@ -1,6 +1,7 @@
 """The status board's main quest drawing (#501, #507; #512 ports the prototype the owner chose, branch
 `prototype/board-redesign`, its page.html and page.js's `quest`, `trackHtml`, `icon` and `tipHtml`): one framed card
-with the "Main quest" ribbon, the milestone's name, the current objective (board_now) and the paths as framed columns
+with the "Main quest" ribbon, the milestone's name, its Done list (#652), one row of the current objective, Also going on (board_now) and Waits
+on you (board_asks; #649), and the paths as framed columns
 side by side, up to four a row, their lines flowing into one gold line that ends at the framed treasure chest.
 
 Each path is one trail, top to bottom: each step's icon sits on a round seat, the line running icon centre to icon
@@ -127,7 +128,9 @@ def _step(st, waiters, path_of, here):
     num = f'#{st["number"]} ' if st['number'] else ''
     title = f'<a href="{e(st["url"])}" target="_blank" rel="noopener">{e(st["title"])}</a>' if st['url'] else e(st['title'])
     sub = ''
-    if st['state'] == bs.NOT_A_TICKET:
+    if st.get('left_over'):
+        sub = '<div class="sub">Left over: waits for the next sort.</div>'
+    elif st['state'] == bs.NOT_A_TICKET:
         sub = f'<div class="sub">{e(st["purpose"] or bs.STATES[bs.NOT_A_TICKET])}</div>'
     elif st['state'] != bs.DONE:
         held, words = _then(st)
@@ -227,14 +230,27 @@ def _reward_tip(m):
             'made, their building steps are added as paths of their own.</div></div>')
 
 
-def section(snap):
+def _done_html(m):
+    """The Done list under the Milestone's name (the prototype's `.dl`, #652): a gold coin for a met line, an empty ring for
+    one that is not."""
+    if not m['done']:
+        return ''
+    lines = ''.join(f'<li class="y">{ICON[bs.DONE]}<span>{e(d["line"])}</span></li>' if d['met'] else
+                    f'<li><i class="ring" role="img" aria-label="Not met yet"></i><span>{e(d["line"])}</span></li>' for d in m['done'])
+    return (f'<div class="dl"><div class="kicker">Done when ({sum(d["met"] for d in m["done"])} of {len(m["done"])})</div>'
+            f'<ul>{lines}</ul></div><!--dl-->')
+
+
+def section(snap, waits=''):
+    """The main quest; `waits` is the Waits on you box (board_asks.waits_html), beside the objective (#649)."""
     q = snap.get('quest')
+    top = f'<div class="duo">{board_now.objective_html(snap)}{board_now.also_html(snap)}{waits}</div><!--duo-->'
     head = '<section id="quest" class="quest"><div class="banner"><span>Main quest</span></div>'
     tail = '</section><!--quest-->'
     if q is None:
-        return head + board_now.objective_html(snap) + '<p class="quiet">The milestone is not read yet.</p>' + tail
+        return head + top + '<p class="quiet">The milestone is not read yet.</p>' + tail
     if not q['milestone']:
-        return head + board_now.objective_html(snap) + f'<p class="quiet">{say(board_quest.NO_MILESTONE_SAY)}</p>' + tail
+        return head + top + f'<p class="quiet">{say(board_quest.NO_MILESTONE_SAY)}</p>' + tail
     m = q['milestone']
     waiters, path_of = {}, {}  # a step's number: the steps that wait on it; and the path it is on
     for p in q['paths']:
@@ -247,8 +263,10 @@ def section(snap):
                      f'<ul class="tpath">{_items(p["items"], waiters, path_of, p["n"])}</ul></div>' for p in q['paths'])
     n = max(1, min(len(q['paths']), 4))  # up to four paths a row; more wrap
     return (head + f'<div class="qname"><a href="{e(m["url"])}" target="_blank" rel="noopener">{e(m["title"])}</a></div>'
-            + board_now.objective_html(snap) + f'<div class="paths" style="--n:{n}">{columns}</div>'
-            + f'<div class="converge" style="--n:{n}">{"<i></i>" * n}</div><!--converge-->'
+            + _done_html(m) + top + (
+                f'<div class="paths" style="--n:{n}">{columns}</div>'
+                f'<div class="converge" style="--n:{n}">{"<i></i>" * n}</div><!--converge-->' if q['paths'] else '' if bs.finished(snap) else
+                f'<p class="quiet">{say(board_quest.PLANNED_SAY)}</p>')
             + f'<div class="reward" tabindex="0">{CHEST}<div><b>{e(m["title"])}</b><div class="muted">Every path ends here.</div>'
             f'</div>{_reward_tip(m)}</div>'
             '<!--reward-->' + tail)
@@ -260,6 +278,9 @@ CSS = '''
 .banner{display:inline-block;background:#4a2c0f;color:#fff3b0;font-weight:800;letter-spacing:.14em;text-transform:uppercase;font-size:14px;padding:5px 18px;clip-path:polygon(0 0,100% 0,94% 50%,100% 100%,0 100%,6% 50%)}
 .qname{font-size:38px;letter-spacing:-.01em;font-weight:800;line-height:1.15;margin:2px 0 0}
 .qname a{text-decoration:none}
+.dl{margin-top:12px}.dl ul{list-style:none;margin:6px 0 0;padding:0}.dl li{display:flex;gap:12px;align-items:center;padding:3px 0;font-size:19px}.dl li.y{color:var(--gold);font-weight:600}
+.dl li span{min-width:0;overflow-wrap:anywhere}
+.ring{width:26px;height:26px;border:2.5px dashed var(--held);border-radius:50%;flex:none;display:inline-block;box-sizing:border-box;margin:1px}
 .paths{display:grid;grid-template-columns:repeat(var(--n,2),minmax(0,1fr));gap:16px;margin-top:18px}
 @media (max-width:900px){.paths{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .converge{display:grid;grid-template-columns:repeat(var(--n,2),minmax(0,1fr));gap:16px;height:34px;border-bottom:4px solid #d9a62a;border-radius:0 0 14px 14px;margin:0}

@@ -5,6 +5,7 @@ the server. Each part has its own tests (test_board_*.py).
     python3 -I -m unittest discover -s tools/brain -p 'test_statusboard.py'
 """
 import colorsys
+import copy
 import html
 import json
 import os
@@ -72,9 +73,9 @@ class PageFromSnapshot(unittest.TestCase):
                      '#851 Spell the wick sizes one way'):
             self.assertIn(said, side)
         chores = text_of(section(self.page, 'chores'))
-        self.assertIn('Delete the merged branches Say in any session: delete the 37 merged branches', chores)
+        self.assertIn('Delete the merged branches Say in any session: delete the 37 merged branches (#860)', chores)
         checks = text_of(section(self.page, 'checks'))
-        for said in ('Full check', '2 of 20 titles done', 'Film 3', 'lampindexer', 'Quick check ✓ Fits now',
+        for said in ('Full check', '2 of 20 titles done', 'Film 3', 'lampindexer', "Quick check ✕ Can't start now A check is running.",
                      'lampindexer 127 searches, up to 100 downloads 673 searches, 0 downloads', '102 searches short'):
             self.assertIn(said, checks)
 
@@ -144,13 +145,13 @@ class PageFromSnapshot(unittest.TestCase):
         page = sb.page(s.snapshot())  # the sample: GitHub not read since 8:02 PM
         said = "Couldn't read GitHub since 8:02 PM: HTTP 502. Showing what it said at 8:00 PM."
         self.assertIn(said, text_of(section(page, 'quest')))
-        self.assertIn(said, text_of(section(page, 'waits')))
+        self.assertIn(said, text_of(section(page, 'side')))
         self.assertNotIn(said, text_of(section(page, 'agents')))
         self.assertNotIn("Couldn't read", text_of(sb.page(s.snapshot(feeds={}))))
         self.assertIn('could not read (x)', text_of(sb.page(s.snapshot(errors=['Running check: could not read (x)']))))
 
     def test_no_milestone_and_a_quest_not_read_yet(self):
-        self.assertIn('No milestone is set', text_of(section(sb.page(s.snapshot(quest=s.NO_MILESTONE, now=None)), 'quest')))
+        self.assertIn('No Milestone is set', text_of(section(sb.page(s.snapshot(quest=s.NO_MILESTONE, now=None)), 'quest')))
         self.assertIn('not read yet', text_of(section(sb.page(s.snapshot(quest=None, now=None)), 'quest')))
 
     def test_four_paths_and_every_state(self):
@@ -164,7 +165,7 @@ class FakeGh:
     call fail as gh does when GitHub answers 502. `queries` keeps each GraphQL query asked."""
 
     def __init__(self):
-        self.calls, self.fail, self.queries = 0, False, []
+        self.calls, self.fail, self.queries, self.answer = 0, False, [], s.GRAPHQL
 
     def __call__(self, args):
         self.calls += 1
@@ -176,7 +177,7 @@ class FakeGh:
         self.queries.append(next(a[len('query='):] for a in args if a.startswith('query=')))
         if 'i880: ' in self.queries[-1]:  # the ticket a map piece waits on, off every path (board_quest)
             return json.dumps({'data': {'i880': {'issue': s.MAP_EXTRA[880]}}})
-        return json.dumps(s.GRAPHQL)
+        return json.dumps(self.answer)
 
 
 class GatherTheWholeBoard(unittest.TestCase):
@@ -254,9 +255,9 @@ class GatherTheWholeBoard(unittest.TestCase):
         self.assertEqual(snap['side_quests'], s.SIDE_QUESTS)
         self.assertEqual(snap['chores'], s.CHORES)
         self.assertIn("Fix PR #831 : it conflicts with main and its checks failed, so it can't merge. An agent does it. Say: fix PR #831 #850 Tidy the lamp test "
-                      'names Say: start side quest #850 #851 Spell the wick sizes one way', text_of(section(page, 'side')))
-        self.assertIn('Delete the merged branches Say in any session: delete the 37 merged branches Answer the lamp shop '
-                      'check-in Say in any session: the lamp shop check-in is fine', text_of(section(page, 'chores')))
+                      'names Say: /side-quest #850 #851 Spell the wick sizes one way', text_of(section(page, 'side')))
+        self.assertIn('Delete the merged branches Say in any session: delete the 37 merged branches (#860) Answer the lamp shop '
+                      'check-in Say in any session: the lamp shop check-in is fine (#861)', text_of(section(page, 'chores')))
 
     def test_gh_is_asked_once_every_two_minutes_and_a_failure_keeps_the_last_facts(self):
         first = self.gather()
@@ -276,8 +277,30 @@ class GatherTheWholeBoard(unittest.TestCase):
         page = sb.page(snap)
         said = "Couldn't read GitHub since 8:17 PM: HTTP 502. Showing what it said at 8:14 PM."
         self.assertIn(said, text_of(section(page, 'quest')))
-        self.assertIn(said, text_of(section(page, 'waits')))
+        self.assertIn(said, text_of(section(page, 'side')))
         self.assertEqual(self.started, [])  # GitHub's own trouble: waited out, no agent
+
+    def test_a_pr_whose_conflicts_github_does_not_know_yet_keeps_what_the_board_last_knew(self):
+        # #653 (the audit's PR #586 came and went): after a merge to main GitHub says UNKNOWN until it has worked it out
+        box = 'Fix PR #831 : it conflicts with main'
+
+        def read(mergeable, after=sb.TRACKER_EVERY, head='a1'):
+            self.clock[0] += after
+            answer = copy.deepcopy(s.GRAPHQL)
+            answer['data']['asks']['pullRequests']['nodes'][0].update(mergeable=mergeable, headRefOid=head)
+            answer['data']['asks']['pullRequests']['nodes'][0]['commits']['nodes'][0]['commit']['statusCheckRollup']['state'] = 'SUCCESS'
+            self.gh.answer = answer
+            return text_of(section(sb.page(self.gather()), 'side'))
+        self.assertNotIn(box, read('UNKNOWN'))  # nothing known yet
+        self.assertIn(box, read('CONFLICTING'))
+        self.assertIn(box, read('UNKNOWN'))
+        self.assertIn(box, read('UNKNOWN', after=10))  # the same answer read again
+        self.assertIn(box, read('UNKNOWN'))
+        self.assertNotIn(box, read('UNKNOWN', head='b2'))  # a push may have fixed it (#647 review)
+        self.assertNotIn(box, read('UNKNOWN', head='b2'))
+        self.assertIn(box, read('CONFLICTING', head='b2'))
+        self.assertNotIn(box, read('MERGEABLE'))
+        self.assertNotIn(box, read('UNKNOWN'))
 
     def test_a_gh_login_running_out_goes_to_the_strip(self):
         self.gather()

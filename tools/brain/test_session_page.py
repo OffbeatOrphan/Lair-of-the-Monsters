@@ -67,7 +67,7 @@ class PageCase(unittest.TestCase):
         self.notes = os.path.join(self.home, 'kaijuflow-notes')
         self.write('kaijuflow-notes/NEXT_SESSION.md', INDEX)
         self.write('kaijuflow-notes/owner-todo.md', TODO)
-        self.write('maps.json', json.dumps([{'number': 800, 'title': 'Map: the Road to the lamp'}]))
+        self.write('maps.json', json.dumps([{'number': 800, 'title': 'Map: the Road to the lamp', 'body': '## Done list\n\n- [ ] Lit\n', 'labels': []}]))
         for name, text in (('gh', GH), ('herdr', HERDR)):
             os.chmod(self.write(f'bin/{name}', text), 0o755)
         self.origin = os.path.join(self.home, 'origin')
@@ -105,9 +105,36 @@ class WhatItSaysTest(PageCase):
         self.assertIn('Milestone: #800 Map: the Road to the lamp', page)
         self.assertIn('The lamp works (owner, 2026-12-01).', page)
 
+    def test_whether_the_milestone_is_finished_or_still_has_no_done_list(self):
+        for labels, body, said in (
+                (['milestone:current', 'milestone:finished'], '## Done list\n\n- [x] Lit\n  Proof: seen\n',
+                 '#800 Map: the Road to the lamp: finished, the owner sets the next one with `/milestone`\n'),
+                (['milestone:current'], None, '#800 Map: the Road to the lamp: no Done list yet, the owner plans it with `/milestone`\n'),
+                (['milestone:current'], '## Done list\n\n- [ ] Lit\n', '#800 Map: the Road to the lamp\n')):
+            with self.subTest(said):
+                self.write('maps.json', json.dumps([{'number': 800, 'title': 'Map: the Road to the lamp', 'body': body,
+                                                     'labels': [{'name': x} for x in labels]}]))
+                self.assertIn('Milestone: ' + said, self.page())
+
+    def test_a_lead_paused_with_its_milestone_is_no_open_lead_and_its_command_is_not_given(self):
+        self.write('kaijuflow-notes/NEXT_SESSION.md', INDEX.replace('- **#820, which lamps**', '- **Paused with the lamp: #820, which lamps**').replace(
+            '- **Reminder', '- **Paused with the lamp: the order after #812**: #830, then #831.\n- **Reminder'))
+        page = self.page()
+        self.assertIn('Paused with their Milestone, start none of them (only the owner goes back, with `/milestone`): #820, '
+                      'which lamps; the order after #812\n', page)
+        for words in ('work on #820', 'leads/820.md', '#830'):
+            self.assertNotIn(words, page)
+        self.assertIn('leads/812.md', page)
+
+    def test_many_paused_leads_stay_under_3000_characters(self):
+        page = self.leads(*(f'**Paused with the lamp: #{n}, {"a long name " * 9}**: `work on #{n}`: `leads/{n}.md`.' for n in range(900, 960)),
+                          '**#812**: `work on #812`: `leads/812.md`.')
+        self.assertIn('`work on #812`', page)
+        self.assertIn('Paused with their Milestone', page)
+
     def test_no_milestone_set(self):
         self.write('maps.json', '[]')
-        self.assertIn('Milestone: none is set (only the owner sets one)', self.page())
+        self.assertIn('Milestone: none is set (only the owner sets one, with `/milestone`)', self.page())
 
     def test_each_open_lead_has_its_next_command_and_its_file(self):
         page = self.page()
