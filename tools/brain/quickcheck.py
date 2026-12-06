@@ -352,7 +352,8 @@ def tmdb_names(get, title):
 
 # --------------------------------------------------------------------------- the title's length (#611)
 
-# A video that runs under this part of the title's length cannot be the title (a sample, a trailer): proposed, the owner's to set.
+# A video that runs under this part of the title's length cannot be the title (a sample, a trailer): the owner's pick
+# (2026-12-06).
 # Careful on purpose: TMDB can count a half hour of three cartoons as one episode, posted one cartoon to a file.
 TOO_SHORT_PART = 10
 
