@@ -344,6 +344,11 @@ class StaysOpen(Case):
         self.closes()
         self.assertIn('odd-813: stays open: cannot tell', self.out)
 
+    def test_herdr_is_not_running(self):
+        self.write('bin/herdr', '#!/bin/sh\necho no server >&2; exit 1\n')
+        done = subprocess.run([f'{HERE}/kf-close-panes'], env=self.env, capture_output=True, text=True, timeout=30)
+        self.assertEqual((done.returncode, done.stderr), (1, 'kf-close-panes: herdr agent list failed: no server\n'))
+
     def test_dry_closes_nothing(self):
         self.assertEqual(self.run_it('--dry'), [])
         self.assertIn('fix-812: would close', self.out)
@@ -464,6 +469,13 @@ class BringBack(Case):
         self.assertIn(f'--cwd {self.wt} --env KF_AGENT=fix-812', said)
         self.assertIn(f'herdr agent start fix-812 --kind claude --pane "$p" -- --model opus --effort high --tools Bash,Read --resume {SID}\n', said)
         self.assertNotIn('an-older-id', said)
+
+    def test_the_log_names_the_folder_of_a_worktree_tidied_away(self):
+        self.git('worktree', 'remove', self.wt, cwd=self.lantern)
+        self.panes[0]['cwd'] = self.panes[0]['foreground_cwd'] = f'{self.wt} (deleted)'  # what herdr says then (2026-12-06)
+        self.closes()
+        with open(f'{self.home}/.local/share/kf-run/closed-panes.log') as f:
+            self.assertIn(f'mkdir -p {self.wt}; ', f.read())
 
     def test_a_log_that_cannot_be_written_closes_nothing(self):
         self.write('.local/share/kf-run/closed-panes.log/x', '')

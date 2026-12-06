@@ -1,4 +1,23 @@
-"""kf-close-panes (#674)"""
+"""kf-close-panes (#674): close a finished helper's herdr pane 30 minutes after its work is merged (rules.md, "Finished
+agents' panes close 30 minutes after the merge"). One pass over every pane; a timer runs it every 5 minutes.
+
+    kf-close-panes          close what may close, and say of every other agent why it stays open
+    kf-close-panes --dry    only say it
+
+A pane closes only when all of this is seen to be so; whatever cannot be told leaves it open:
+- It is a helper's: `kf-agent` recorded it and made its pane (KF_AGENT), and it has no now-file. Never a lead's or the owner's.
+- It has finished: what `kf-wait-agent` checks, on the last report asked of it, and no command of its own still runs.
+- Its work is in GitHub's main, not only in an integration branch: the commit of its DONE line, and its branch here and on
+  GitHub. A helper with no commit of its own (a reviewer, research): the commit its folder was at when it started came into
+  main since, or the session that started it is gone from herdr (the handoff).
+- The folders it worked in have nothing uncommitted or unpushed.
+- It is 30 minutes after the last of: that merge or handoff, its report, its last message.
+- The owner is not in the pane, no question is open (herdr, `kf-ask`, its last message), and its input line is seen to be
+  empty, twice. A pane too small to show it, when all else is so, first gets a tab of its own, without taking the focus; with
+  text in it, it stays there.
+
+How to bring a closed one back, as commands to paste: ~/.local/share/kf-run/closed-panes.log, written before it closes.
+"""
 import argparse
 import functools
 import glob
@@ -21,7 +40,6 @@ from kf_wait_agent import git  # noqa: E402
 LOG = os.path.expanduser('~/.local/share/kf-run/closed-panes.log')
 WAIT = 30 * 60  # seconds: the owner's time to read a pane (rules.md)
 PAUSE = float(os.environ.get('KF_CLOSE_PAUSE', 2))  # seconds between the two looks at the pane
-
 ROWS = 10  # a pane of fewer may not show its input line
 
 
@@ -168,7 +186,7 @@ def last_words(sid):
 def note_down(agent, argv):
     """Log how to bring the pane back, before it closes."""
     argv = re.sub(r'\0(--resume|-r)\0[^\0]*|\0(--continue|-c)(?=\0|$)', '', '\0'.join(['', *argv])).split('\0')[1:]
-    name, folder = agent['name'], shlex.quote(agent['cwd'])
+    name, folder = agent['name'], shlex.quote(agent['cwd'].removesuffix(' (deleted)'))  # herdr's word for a folder that is gone
     os.makedirs(os.path.dirname(LOG), exist_ok=True)
     with open(LOG, 'a') as f:
         f.write(f"{kf_state.iso(time.time())} closed {name}. To bring it back, in a herdr pane:\n"
@@ -232,7 +250,11 @@ def main(argv=None):
     a = ap.parse_args(argv)
     kf_state.REPO_DIR = a.repo
     github = functools.cache(lambda: Main(a.repo))
-    agents = json.loads(kf_compact.herdr('agent', 'list'))['result']['agents']
+    try:
+        agents = json.loads(kf_compact.herdr('agent', 'list'))['result']['agents']
+    except kf_compact.Refused as why:
+        print(f'kf-close-panes: {why}', file=sys.stderr)
+        return 1
     for agent in agents:
         name = agent.get('name') or agent.get('pane_id')
         try:

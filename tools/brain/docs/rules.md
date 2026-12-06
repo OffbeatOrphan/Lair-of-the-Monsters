@@ -433,7 +433,7 @@ A grilling's answers file (`grill-*.md`) is kept in the notes repo (`~/kaijuflow
 A finished agent's pane, its report saved, closes 30 minutes after its work is merged.
 
 - **Why:** "yes to all srule" (owner, 2026-12-06, asked whether a helper's window should close 30 minutes after its work is merged; #663). Before, at the handoff: "it was okay that they closed, because sometimes I don't ever know whether if a pane can be closed or not, and I always have to ask, and it has to figure it out. But it was closing so fast that I didn't have a chance to read it" and "yeah, I guess we can go with A for now. I can always change that in the future." (owner, 2026-12-02, the retro of #394).
-- **Enforced by:** by hand until #674 builds its tool.
+- **Enforced by:** `kf-close-panes` (`tools/brain/kf_close_panes.py`, `test_kf_close_panes.py`), run every 5 minutes by the systemd user timer `kf-close-panes.timer`; a pane it cannot judge stays open and is closed by hand (`kf-close-panes --dry` says why).
 
 ### The Wayfinder runs on Opus high
 
