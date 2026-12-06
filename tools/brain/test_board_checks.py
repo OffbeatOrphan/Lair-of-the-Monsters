@@ -79,7 +79,7 @@ class RunningCheck(unittest.TestCase):
         shutil.rmtree(os.path.join(proc, '4242'))  # the command has ended
         ended = bc.read_check(cfg['runs_root'], proc, now=epoch('2026-11-25T10:05:00Z'))
         self.assertEqual({k: ended[k] for k in ('state', 'result', 'exit', 'ended', 'ended_at')},
-                         {'state': 'ended', 'result': 'pass', 'exit': 0, 'ended': 'Pass: 0 fails in 5 titles.',
+                         {'state': 'ended', 'result': 'pass', 'exit': 0, 'ended': 'Pass: 0 fails in 5 titles (5 gave the right video, 0 had nothing to show).',
                           'ended_at': '2026-11-25T10:01:10Z'})
         self.assertEqual(len(ended['lines']), 5)
 
@@ -87,7 +87,7 @@ class RunningCheck(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             runs = os.path.join(d, 'runs')
             write_progress(runs, '2026-12-02T181851Z-quick-check', [  # the last check, ended before this one started
-                '18:18:51 [0/?] quick check started', '18:19:59 [5/5] ended: pass, exit 0: Pass: 0 fails in 5 titles.'])
+                '18:18:51 [0/?] quick check started', '18:19:59 [5/5] ended: pass, exit 0: Pass: 0 fails in 5 titles (5 gave the right video, 0 had nothing to show).'])
             proc = fake_proc(d, {4242: (FULL_CMD, epoch('2026-12-02T23:40:00Z'))})
             now = bc.read_check(runs, proc, now=epoch('2026-12-02T23:50:00Z'))
             self.assertEqual({k: now[k] for k in ('state', 'kind', 'folder', 'step', 'started', 'lines')},
@@ -218,7 +218,7 @@ class StoppedByOwner(unittest.TestCase):
     def world(self, d):
         runs = os.path.join(d, 'runs')
         write_progress(runs, '2026-12-02T181851Z-quick-check', [  # an earlier check, passed
-            '18:18:51 [0/?] quick check started', '18:19:59 [5/5] ended: pass, exit 0: Pass: 0 fails in 5 titles.'])
+            '18:18:51 [0/?] quick check started', '18:19:59 [5/5] ended: pass, exit 0: Pass: 0 fails in 5 titles (5 gave the right video, 0 had nothing to show).'])
         write_progress(runs, '2026-12-02T234100Z-full-check', [
             '23:41:00 [0/?] full check started', '23:41:00 [0/?] > draw', '23:41:09 [0/25] titles: 0 of 20 done',
             '23:41:10 [0/25] > list: Film 1'])

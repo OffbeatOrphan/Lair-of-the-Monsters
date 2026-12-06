@@ -6,7 +6,7 @@ five numbers (`diagnosis.counts`).
 - **Fixes proved and comebacks**: the Casebook's entries `proved fixed` (less this check's comebacks), its comebacks in
   all (entries `reopened`, and this check's), this check's comebacks and the fix tickets it filed.
 - **Failures per check over time by cause**: for the last 10 checks with a failure under the runs root, how many
-  failures each had, by the cause proved (`unexplained` when none was).
+  failures each had, by the cause proved, then or since in its Case log (#612; `unexplained` when none was).
 - **Research count and usage**: the research written in the Case logs, how much of it shaped a hypothesis or a Clue
   (`used`), and in how many Case logs.
 
@@ -55,7 +55,7 @@ def by_cause(checks):
             continue
         causes = {}
         for f in fs:
-            key = f.get('cause') if f.get('verdict') == 'found' and f.get('cause') else UNEXPLAINED
+            key = f.get('cause') if f.get('verdict') == 'found' and f.get('cause') else f.get('solved') or UNEXPLAINED
             causes[key] = causes.get(key, 0) + 1
         out.append({'check': name, 'failures': len(fs), 'causes': dict(sorted(causes.items()))})
     return out[-OVER_TIME:]

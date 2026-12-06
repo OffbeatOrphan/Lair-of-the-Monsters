@@ -11,7 +11,7 @@ Rules name no indexer: which indexers are switched on, and their daily limits, a
 Up to four test suites run at once, each in one of the suite lock's four slots and its own 6G scope (`kf-suite-lock "<command>"`, never a bare `flock` on `suite.lock`, which takes slot 1 only), on trial until `kf-suite-trial` says PASS (back to three on its FAIL), and no builder works while a full check plays.
 
 - **Why:** "can we go ahad and do 4 slots and make sure they are being used" (owner, 2026-11-30; three slots ran with about 6.5 GB still free and runs peaking at about 0.3–0.5 GB; the trial fails on a run killed for memory, under 1 GB available while four run, or a run red only while four ran, and passes after 10 four-wide runs with none). Before: "CPU and memory are good should we try 3 slots", then "yes trial" (owner, 2026-11-30; the trial fails on a run killed for memory, under 1 GB available while three run, or a run red only while three ran, and passes after 10 three-wide runs with none). Before: "should we allow more to run instead of queue", then "yes" to two slots (owner, 2026-11-30; one at a time had about ten runs queued across two parallel builds, and the machine's 15 GB fits two 6G-capped runs, not three). Before: #279's and #286's build plans (parallel builders' suites and builds load the machine a check measures on).
-- **Enforced by:** `~/.local/bin/kf-suite-lock` (slot 1 is the old `suite.lock`, then `suite2.lock`, `suite3.lock`, `suite4.lock`; it logs every run to `~/.local/share/kf-run/suite-runs.log`, which `~/.local/bin/kf-suite-trial` judges; `~/.local/share/kf-run/implementer-brief.md` gives it); no builder by hand.
+- **Enforced by:** `~/.local/bin/kf-suite-lock`, a link to `tools/brain/kf-suite-lock` (slot 1 is the old `suite.lock`, then `suite2.lock`, `suite3.lock`, `suite4.lock`; it logs every run, with the commit it tested, to `~/.local/share/kf-run/suite-runs.log`, which `~/.local/bin/kf-suite-trial` judges; `~/.local/share/kf-run/implementer-brief.md` gives it); no builder by hand.
 
 ### The test image holds the commit's code
 
@@ -89,7 +89,7 @@ A check resets the two test copies once, after drawing its titles and before its
 A quick check runs after any change to playing, health checks or search before it merges, and a full check before work is called done, after an indexer is added or when the owner asks; quick checks and drill-downs have a standing go, and so does a diagnosing agent's Stand-in replay of a Case log's title, a full check needs the owner's go each time or a standing go that names it (`--standing-go`), and any other live step needs the owner's go.
 
 - **Why:** "Diagnosing agents may run Stand-in replays and drill-downs without asking; it keeps diagnosis moving and drill-downs already have a standing go." (owner, 2026-12-02; Case log `regeneration-first-byte-b1ab7eb0`, #462); ADR 0010 (owner, 2026-11-24); the owner's "yes" to the standing go (#268); a check spends real indexer requests.
-- **Enforced by:** by hand (`brainrun.py check --full` asks for no go itself; without `--standing-go` its preflight waits for an idle machine); a diagnosing agent's replay: no tool; by hand.
+- **Enforced by:** by hand (`brainrun.py check --full` asks for no go itself); a diagnosing agent's replay: no tool; by hand.
 
 ### New titles every time
 
@@ -116,29 +116,29 @@ A full check plays 20 titles (5 popular films, 5 popular episodes, 3 rare or old
 
 Between its plays a full check opens 2 other titles' lists and leaves them, finds 1 title by its name on TMDB and opens the top hit's list, plays 2 other titles and stops each 15 s into its video to play the next, and plays the next episode after 3 of its TV plays (none after one that had nothing to play or failed, as a viewer would not watch on), each reported apart, reports whether each list it left had its Head start stopped by the next list (one left running is a finding, not a fail; one whose Walk ended on its own before it is not left running), and a hard-case title (foreign, anime, remake, daily) with nothing to play is replaced by a new one of its kind, twice at most.
 
-- **Why:** a check browses, searches, picks the next episode and changes its mind as a viewer does, so the Head start is started and stopped as in real use, and hard cases are never set up to fail (#268 stories 5, 12 and 14); the 2 browsed, 1 by name, 2 stopped at 15 s, 3 next episodes and 2 replacement tries, and a full check of about 75–90 min, are the owner's picks (2026-11-30), as #271 built them.
+- **Why:** a check browses, searches, picks the next episode and changes its mind as a viewer does, so the Head start is started and stopped as in real use, and hard cases are never set up to fail (#268 stories 5, 12 and 14); the 2 browsed, 1 by name, 2 stopped at 15 s, 3 next episodes and 2 replacement tries are the owner's picks (2026-11-30), as #271 built them; a full check takes about 50 min, and a daily show's episode is one that aired 2 to 21 days ago (an older one only when no new show has one): "yes to all 3" (owner, 2026-12-06, #612).
 - **Enforced by:** `fullcheck.viewer_plan`, `replacement`, `REPLACE_TRIES`, `head_start`; `brainrun.full_check_all`, `play_check`, `run_viewer_step`, `head_starts_after` (`test_fullcheck.py`).
 
 ### What is a fail
 
-A title fails when no video came while some Source passed, was tried or was left unchecked, when no list or no Play entry came, when the video is the wrong title or episode or its release is not named, or in a full check when it froze or broke on the skip, and a new allowed word joins the match only once a release a check played shows it, through review, in both copies of the rule and the shared table.
+A title fails when no video came while some Source passed, was tried or was left unchecked, when no list or no Play entry came, when the video is the wrong title or episode or its release is not named, or when the video is far too short to be the title, or in a full check when it froze or broke on the skip, and a new allowed word joins the match only once a release a check played shows it, through review, in both copies of the rule and the shared table.
 
-- **Why:** "a fail is a fail" (owner, 2026-11-24); a wrong title tests KaijuFlow's name search, Kaiju Search (ADR 0010, #285).
-- **Enforced by:** `quickcheck.judge`, `right_title`, `FILM_TAGS`, `SHOW_TAGS`, `odd_word`, `freeze_text`, `clues.release_of` (a maybe film, #359) (`test_quickcheck.py`, `test_fullcheck.py`, the shared table `tests/fixtures/release-names/table.tsv`); allowed words by review.
+- **Why:** "yes to all 3" (owner, 2026-12-06), to a video under a tenth of the title's length being a fail and to this wording (#611: a check passed UNABOMBER, which had played its sample); "a fail is a fail" (owner, 2026-11-24); a wrong title tests KaijuFlow's name search, Kaiju Search (ADR 0010, #285).
+- **Enforced by:** `quickcheck.judge`, `right_title`, `too_short`, `FILM_TAGS`, `SHOW_TAGS`, `odd_word`, `freeze_text`, `clues.release_of` (a maybe film, #359) (`test_quickcheck.py`, `test_fullcheck.py`, the shared table `tests/fixtures/release-names/table.tsv`); allowed words by review.
 
 ### What is reported but is not a fail
 
-A slow play (right video after 60 s), a check miss (a Source the health check passed that AltMount refused, or that froze while watched), a Regeneration, a next-episode play's speed (on its own line, apart from the typical title to video) and nothing to play (every Source checked said no, or every switched-on indexer down) are reported and never fail a title, a title one indexer missed is judged on the list the others gave, and no extra test second-guesses a Source's reason.
+A slow play (right video after 60 s), a start over 20 s, with what it waited on, a check miss (a Source the health check passed that AltMount refused, or that froze while watched), a Regeneration, a next-episode play's speed (on its own line, apart from the typical title to video) and nothing to play (every Source checked said no, or every switched-on indexer down) are reported and never fail a title, a title one indexer missed is judged on the list the others gave, and no extra test second-guesses a Source's reason.
 
-- **Why:** "a slow play is not a fail intnernallty but externally to a user it is a given up" (owner, 2026-11-24); "really no Source" is shown, not assumed (#268 story 13); one indexer's outage is not blamed on a title that had Sources (spec #298, #304).
-- **Enforced by:** `quickcheck.judge`, `_empty_list`, `SLOW_PLAY_S`, `typical_line`; `fullcheck.next_episode_line` (`test_quickcheck.py`, `test_fullcheck.py`).
+- **Why:** "yes to all 3" (owner, 2026-12-06), to listing a start over 20 s here (#612); "a slow play is not a fail intnernallty but externally to a user it is a given up" (owner, 2026-11-24); "really no Source" is shown, not assumed (#268 story 13); one indexer's outage is not blamed on a title that had Sources (spec #298, #304).
+- **Enforced by:** `quickcheck.judge`, `_empty_list`, `SLOW_PLAY_S`, `SLOW_START_S`, `slow_start_text`, `typical_line`; `fullcheck.next_episode_line` (`test_quickcheck.py`, `test_fullcheck.py`).
 
 ### The verdict and the report
 
 A check passes on zero fails, one stopped by the cap rule, by hand or by a failure has no verdict, and its `report.md` gives verdict and fails first, then totals and the indexer table, with no per-title table and no comparison with an earlier check.
 
 - **Why:** "the top prioirty is zero failed plays because thats the whole point of the health checking systems" (owner, 2026-11-24); titles differ from check to check, so speed differences are noise (ADR 0010).
-- **Enforced by:** `quickcheck.verdict`, `render_report`, `fullcheck.report_lines`; `brainrun.quick_check_command` (exit codes; `test_quickcheck.py`, `test_fullcheck.py`).
+- **Enforced by:** `quickcheck.verdict`, `headline`, `render_report`, `fullcheck.report_lines`; `brainrun.quick_check_command` (exit codes; `test_quickcheck.py`, `test_fullcheck.py`).
 
 ### After a check
 
@@ -259,7 +259,7 @@ A setting only the owner tunes for checks (the wait times and the like) lives in
 A building agent's report ends with one line `DONE <branch> <sha>` naming a pushed commit that passed the brief's test commands, its branch carries no mutation-testing commits, and it never force-pushes.
 
 - **Why:** "Do all 7" (owner, 2026-12-01, the retro of #323): fix323-ui wrote its report with placeholders while its tests still ran, which woke the lead's watcher; it pushed b238085 before `npm run check`, which the byte guard failed; and it left WIP and MUTATION commits, then force-pushed its branch to fold them.
-- **Enforced by:** `~/.local/bin/kf-wait-agent` (waits for the DONE or BLOCKED line), `guard.py` (refuses a force push; `test_guard.py`); the rest by hand.
+- **Enforced by:** `kf-wait-agent` (`tools/brain/kf_wait_agent.py`, `test_kf_wait_agent.py`: it asks GitHub, the worktree and `kf-suite-lock`'s record of the runs whether the named commit is pushed, clean and passed `npm run check` and `npm run test:a4`, and says what is missing or cannot be checked; `--check` asks the same before the DONE), `guard.py` (refuses a force push; `test_guard.py`); which integration suites fit, and no mutation commits, by hand.
 
 ### Long agents keep a progress file
 

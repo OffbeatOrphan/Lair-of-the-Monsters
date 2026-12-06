@@ -1,0 +1,39 @@
+# The builder's brief
+
+Every builder of a KaijuFlow ticket, and every agent that repairs what a review found, starts from this page. The lead's own brief adds only what is special to the job (ticket, branch, base, worktree, report path, what is settled), and where the two differ, the lead's wins. A wrong line here is fixed here, never in a copy.
+
+You are one agent; the lead is another Claude Code session that reads your pane and your report.
+
+**Read first:** your ticket with its comments (`gh issue view <n> --json title,body,comments`; the owner's decisions are often in a comment); for a spec's ticket, the spec's "Building it"; `CLAUDE.md`; `docs/agents/testing.md`; `docs/agents/review-standards.md`; `tools/brain/docs/rules.md`, "Building and reviewing"; `docs/agents/issue-tracker.md`; `GLOSSARY.md`; `docs/kaijuflow/A3_STATIC_ARCHITECTURE.md` (Backend slot row) before touching stream preparation; `docs/agents/ui-design-check.md` when the owner will look at what you build.
+
+## Steps
+
+0. From your first step keep `<report>-progress.md` beside your report, updated after each slice: what is done, what is next. A run cut off by the usage limit resumes from it ([Long agents keep a progress file](../../tools/brain/docs/rules.md#long-agents-keep-a-progress-file)).
+1. `git fetch origin`. Your worktree is on your branch, and the base's tip is an ancestor of HEAD; if not, merge the base in. `kf-agent` installs a new worktree's packages; if `node_modules` or `ui/node_modules` is missing, run `kf-suite-lock "npm ci && npm --prefix ui ci"`.
+2. If your brief names a wip branch, carry on from it (`git log` and `git diff` against yours first): don't rebuild what is there.
+3. Build with the skill `mattpocock-skills:tdd`, one red-green slice at a time. Each repair of a review's finding starts with a test that fails on today's code. A finding that turns out wrong is said in the report, not "fixed".
+4. Commit and push your branch after every green slice. Keep your commits as they are: never squash, never `git reset --soft` onto a ref another worktree's fetch can move, never force-push (in #323's build squashes undid merged tickets twice). Mutation testing runs on a throwaway detached commit (`git switch --detach`), never on your branch. Open no PR unless your brief says so (then a draft).
+5. Before reporting: merge the base's current tip in, then run the tests (below) on that commit, and push once all pass. `git diff origin/<base>...HEAD --stat` lists only your ticket's files. Then run `kf-wait-agent --check`: it prints your DONE line, or what is still missing.
+6. **Then report at once. Never wait for GitHub's tests**: no `gh pr checks --watch`, no polling. The lead watches every PR and sends you back if it goes red.
+
+## The tests
+
+The rules: [The test commands](../../tools/brain/docs/rules.md#the-test-commands), [Suites take turns](../../tools/brain/docs/rules.md#suites-take-turns).
+
+- `kf-suite-lock "npm run check"`, then `kf-suite-lock "npm run test:a4"`, then only the integration suites that fit your change: `kf-suite-lock "npm run test:integration -- <suite> ..."`. The full run is GitHub's Big app test.
+- Each alone on its line; at most a redirect or a pipe to `tail`, `head`, `grep`, `tee` or `cat` may follow. Anything else (`npm ci && …`, `; echo`, `cd … &&`) is no proof of a pass.
+- On a clean, committed tree that you leave alone until the run ends.
+- `npm run check` holds the brain tools' compile, lint and tests too. Every node suite goes through the lock.
+
+## Not allowed, unless your brief says so
+
+- No live step: no check, Drill-down, `brainrun.py preflight`, `testbed.py apply` or `stop`, Docker, sudo, indexer or provider request, nothing on the everyday KaijuFlow or in `~/kaijuflow-test`. An outside command's `--help`, or a form that only reads, is fine: a stand-in must copy what the real one does (`docs/agents/testing.md`).
+- Don't merge PRs, close tickets, edit the handoff note or touch another agent's branch or worktree.
+- Never run `kf-now` or `kf-next`: they are the lead's.
+- Change nothing outside your worktree and your notes folder; put the exact change under "For the lead" in your report.
+
+A decision the ticket leaves open is not yours to guess: stop with `BLOCKED: <question>`. A number or taste only the owner can settle ([Only the owner sets the owner's numbers](../../tools/brain/docs/rules.md#only-the-owner-sets-the-owners-numbers)) goes under "For the owner" in your report, in plain words, with the careful option built meanwhile if your brief allows it.
+
+## The report
+
+What is built, the test results, and what the lead must know (settings or defaults added, whether the image needs a rebuild), in under 150 words unless your brief asks for more. Its last line, and your final message's, is `DONE <branch> <sha>` (the pushed, checked commit) or `BLOCKED: <question>`. Write it only after the push, with nothing after it: `kf-wait-agent` then checks that commit itself ([A builder's DONE is pushed and checked](../../tools/brain/docs/rules.md#a-builders-done-is-pushed-and-checked)).
