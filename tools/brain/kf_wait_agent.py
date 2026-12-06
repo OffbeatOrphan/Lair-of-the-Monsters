@@ -2,9 +2,12 @@
 
     kf-wait-agent <agent> [report] [max-hours] [--part "To install"]...   wait (a background Bash), then print the answer
     kf-wait-agent <agent> [report] --now                                  one look, no waiting
+    kf-wait-agent <agent> [report] --full                                 the whole report, not only its summary
     kf-wait-agent --check     a builder, in its worktree before it writes DONE: is this commit pushed, clean and tested?
 
-The first line is what a lead may tell the owner; the report follows. The report defaults to the agent's kf-agent record.
+The first line is what a lead may tell the owner. The report's path, summary and last line follow (#668): a report opens
+with a summary of at most SUMMARY_LINES lines, above its first "##" heading or under "## Summary". One without it is cut,
+and said to be. The report defaults to the agent's kf-agent record.
 
     exit 0  FINISHED AND CHECKED                      and what there was nothing to check
     exit 3  SAYS FINISHED, BUT SOMETHING IS MISSING   and what; a report left without its DONE line too
@@ -47,6 +50,8 @@ SETTLE = 5 * 60  # after its DONE an agent may write its last message this long
 UNCHANGED = 2 * 60  # a report without a DONE line counts as left behind once unchanged this long
 POLL = float(os.environ.get('KF_WAIT_POLL', 15))  # an answer counts once two looks this far apart agree
 RUNS = os.path.expanduser('~/.local/share/kf-run/suite-runs.log')
+SUMMARY_LINES = 15  # the owner, 2026-12-06 (#664); blank lines and headings are not counted
+SUMMARY_CHARS = 3000  # a line can be a whole paragraph: about 1,200 tokens at most
 REQUIRED = ('check', 'test:a4')  # rules.md, "The test commands"; which integration suites fit stays by hand
 PLACEHOLDER = re.compile(r'\b(TBD|TODO|FIXME|PLACEHOLDER)\b|<(sha|branch|result)>|\((pending|still running)\)'
                          r'|: *([Pp]ending|([Ss]till )?[Rr]unning)\W*$')
@@ -286,6 +291,33 @@ def report_missing(text, parts):
     return out
 
 
+def cut(text):
+    """The text's first SUMMARY_LINES lines, SUMMARY_CHARS characters at most."""
+    kept, count = [], 0
+    for line in text.strip().splitlines():
+        count += bool(line.strip()) and not line.startswith('#')
+        if count > SUMMARY_LINES:
+            break
+        kept.append(line)
+    return '\n'.join(kept)[:SUMMARY_CHARS].strip()
+
+
+def in_short(text):
+    """What a lead reads of a report: (its summary, its last line or its BLOCKED question with the choices, whether it has
+    no short summary and is cut instead)."""
+    text = text.strip()
+    says = kf_agent_record.says(text)
+    end = text.rfind(says[1]) if says and says[0] == 'BLOCKED' else text.rfind('\n') + 1
+    body, last = text[:end].strip(), cut(text[end:])
+    if cut(body) == body:
+        return body, last, False
+    top = re.match(r'(?:# .*\n\s*)?(?:##+ *(?:Summary|In short)\b.*\n)?((?:(?!##).*(?:\n|\Z))*)', body, re.I)
+    short = top[0].strip()
+    if top[1].strip() and cut(short) == short:
+        return short, last, False
+    return cut(body), last, True
+
+
 # --- the answer
 
 def look(name, report, parts, review, since, known):
@@ -349,10 +381,16 @@ def look(name, report, parts, review, since, known):
     return WORKING, [last, *([f'test run: {t}' for t in tests] or busy or left or ['between turns'])]
 
 
-def show(name, answer, reasons, report=None):
+def show(name, answer, reasons, report=None, full=False):
     print(f'{WORDS[answer]}: {name}: ' + '; '.join(reasons))
-    if report and answer != WORKING and read(report):
-        print(f'\n--- {report}\n{read(report)}')
+    text = read(report) if report and answer != WORKING else ''
+    if text.strip() and full:
+        print(f'\n--- {report}\n{text}')
+    elif text.strip():
+        summary, last, is_cut = in_short(text)
+        print(f'\n--- {report} ({len(text.splitlines())} lines; '
+              + ('NO SHORT SUMMARY at its top, so it is cut here)' if is_cut else 'its summary and last line)'))
+        print('\n\n'.join(filter(None, [summary, '[cut]' if is_cut else '', last])))
     return answer
 
 
@@ -376,6 +414,7 @@ def main(argv=None):
     ap.add_argument('hours', nargs='?', type=float, default=4)
     ap.add_argument('--now', action='store_true')
     ap.add_argument('--review', action='store_true', help='it had nothing to commit')
+    ap.add_argument('--full', action='store_true', help='print the whole report')
     ap.add_argument('--part', action='append', default=[])
     ap.add_argument('--check', action='store_true')
     a = ap.parse_args(argv)
@@ -398,7 +437,7 @@ def main(argv=None):
             break
         before = seen
         time.sleep(POLL)
-    return show(a.agent, answer, reasons, report)
+    return show(a.agent, answer, reasons, report, a.full)
 
 
 if __name__ == '__main__':
