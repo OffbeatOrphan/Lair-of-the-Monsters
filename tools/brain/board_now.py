@@ -173,7 +173,7 @@ def objective_html(snap):
     name = f'#{o["number"]} {o["title"]}' if o['number'] else o['title']
     head = f'<a href="{e(o["url"])}" target="_blank" rel="noopener">{e(name)}</a>' if o['url'] else e(name)
     # whether a session leads is the board's, not the owner's (review-owner-2-1)
-    sub = ' '.join(w for w in (o['doing'], o['next']) if w)
+    sub = f"{o['doing'].rstrip('.')}. {o['next']}" if o['next'] else o['doing']
     return (f'<div class="objective{" you" if o["needs_owner"] else ""}" data-state="objective"{" data-you" if o["needs_owner"] else ""}>'
             f'<div class="kicker">Current objective</div><div class="big">{head}</div>'
             + (f'<div class="muted">{e(sub)}</div>' if sub else '')

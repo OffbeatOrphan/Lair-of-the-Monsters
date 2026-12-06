@@ -209,7 +209,9 @@ th,td{text-align:left;padding:8px 14px 8px 0;border-bottom:1px solid var(--rule)
 th{font-size:14px;color:var(--muted)}td.n{font-variant-numeric:tabular-nums}
 .facts{font-size:14px;color:var(--muted);margin-top:30px}
 ''')
-PART_CSS = ''.join(p.CSS for p in (board_quest_page, board_now, board_asks, board_agents, board_checks, board_feeds))
+PART_CSS = ''.join(p.CSS for p in (board_quest_page, board_now, board_asks, board_agents, board_checks, board_feeds)) + '''
+@media (max-width:600px){td,th{overflow-wrap:anywhere;padding-right:8px}table.agents td:first-child,.after .nw{white-space:normal}}
+'''  # a phone's width: no table is cut off (#649)
 
 # the gradients the icons and barriers fill with (page.html's defs), once on the page, outside the swapped contents
 DEFS = ('<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>'

@@ -237,13 +237,19 @@ def after(numbers):
     return 'after ' + (', '.join(refs[:-1]) + ' and ' + refs[-1] if len(refs) > 1 else refs[0])
 
 
+def plain_title(title):
+    """A title in plain words, for work off the Road: no "Spec:" before it, no "(#n)" or date in brackets after it."""
+    words = re.sub(r'(\s*\((#\d+|\d{4}-\d\d-\d\d)\))+$', '', re.sub(r'^\s*spec:\s*', '', clean(title), flags=re.I))
+    return words[:1].upper() + words[1:]
+
+
 def named_tickets(issues, leads, agents, step_of=lambda n: None):
     """The open tickets the leads and agents name, on the Road or off it: {n: {'title', 'url', 'step' (the Road's step it
     is or is under, or None), 'part_of' (the open ticket over it, a spec, at the top; itself with none), 'side' (a side
     quest)}}, those tops with them (#649)."""
     named = {n for d in (*(leads or ()), *(agents or ())) for n in (d.get('ticket'), d.get('waits_on')) if n in issues}
     top = {n: ([n] + [a for a in board_who.above(n, issues) if a in issues])[-1] for n in named}
-    return {n: {'title': re.sub(r'\s*\(#\d+\)$', '', clean(issues[n]['title'])), 'url': issues[n]['url'], 'step': step_of(n),
+    return {n: {'title': plain_title(issues[n]['title']), 'url': issues[n]['url'], 'step': step_of(n),
                 'part_of': top.get(n, n), 'side': 'side-quest' in _labels(issues[n])} for n in sorted(named.union(top.values()))}
 
 

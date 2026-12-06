@@ -219,7 +219,7 @@ class Objective(unittest.TestCase):
         self.assertEqual((o['number'], o['title'], o['needs_owner'], o['lead']['session']),
                          (812, 'The token bucket', False, 'lead-7'))
         box = text_of(bn.objective_html(s.snapshot()))
-        self.assertIn('Current objective #812 The token bucket Building the token bucket Next: review the token bucket; it '
+        self.assertIn('Current objective #812 The token bucket Building the token bucket. Next: review the token bucket; it '
                       'waits on an agent. How you got here: The cache layer '
                       'merged this morning, so the token bucket could start. What to do: Wait for the builder', box)
         self.assertNotIn('No session is leading', box)
@@ -227,7 +227,7 @@ class Objective(unittest.TestCase):
     def test_the_lead_says_what_comes_next_and_who_that_waits_on(self):
         # #512 review, Spec 4 (#501 story 46): kf-now's --next and --waits-on, under what it is doing
         box = text_of(bn.objective_html(s.snapshot()))
-        self.assertIn('Building the token bucket Next: review the token bucket; it waits on an agent. How you got here', box)
+        self.assertIn('Building the token bucket. Next: review the token bucket; it waits on an agent. How you got here', box)
         for waits, said in (('owner', 'Next: review the token bucket; it waits on you.'),
                             (813, 'Next: review the token bucket; it waits on #813 Retry on a busy answer.'),
                             (None, 'Next: review the token bucket. How')):
@@ -374,16 +374,16 @@ class OnAndOffTheRoad(unittest.TestCase):
         self.assertIn('Paused by you: the merge. Say go to carry on.', self.also([dict(lead('l', 595), paused='the merge')]))
 
     def test_agents_off_the_road_are_one_piece_of_work_a_spec(self):
-        more = [*self.OPEN, open_node(700, 646, ['spec'], title='Spec: lamp shades'), open_node(701, 700, title='Red shades'),
+        more = [*self.OPEN, open_node(700, 646, ['spec'], title='Spec: say your lamp shades, and more (2026-12-06)'), open_node(701, 700, title='Red shades'),
                 open_node(702, 700), open_node(396, labels=['side-quest'], title='Cyan lamps')]
         team = [agent('a', 701), agent('b', 702)]
 
         def also(leads=(), agents=()):
             m = re.search(r'<div class="objective second".*?<!--also-->', Board(self.STEPS, more, leads=leads, agents=agents).page, re.S)
             return text_of(m.group(0))
-        self.assertEqual(also(agents=team), 'Also going on Spec: lamp shades (#700) 2 agents are on it; nothing to type.')
+        self.assertEqual(also(agents=team), 'Also going on Say your lamp shades, and more (#700) 2 agents are on it; nothing to type.')
         self.assertEqual(also(agents=team[:1]), 'Also going on Red shades (#701) An agent is on it; nothing to type.')
-        self.assertEqual(also([dict(lead('l', 700), doing='Building')], team), 'Also going on Spec: lamp shades (#700) Building. Nothing to type.')
+        self.assertEqual(also([dict(lead('l', 700), doing='Building')], team), 'Also going on Say your lamp shades, and more (#700) Building. Nothing to type.')
         self.assertEqual(also(agents=[agent('c', 396, 'asking')]),
                          'Also going on A side quest: Cyan lamps (#396) An agent is on it and asks you: see Waits on you.')
 
