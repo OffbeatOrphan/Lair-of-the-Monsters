@@ -74,10 +74,10 @@ class KfAgentRecord(unittest.TestCase):
     def tearDown(self):
         self.dir.cleanup()
 
-    def kf_agent(self, *argv, **more):
+    def kf_agent(self, *argv, job=('--job', 'build'), **more):
         env = dict(os.environ, HOME=self.home, HERDR_ENV='1', PATH=f'{self.bin}:{os.environ["PATH"]}',
                    FAKE_HERDR_LOG=os.path.join(self.home, 'herdr.log'), **more)
-        return subprocess.run([os.path.join(HERE, 'kf-agent'), *argv], env=env, capture_output=True, text=True,
+        return subprocess.run([os.path.join(HERE, 'kf-agent'), argv[0], *job, *argv[1:]], env=env, capture_output=True, text=True,
                               timeout=60)
 
     def test_the_brief_names_the_ticket_and_the_report(self):
@@ -97,6 +97,29 @@ class KfAgentRecord(unittest.TestCase):
         self.assertEqual(done.returncode, 0, done.stderr)
         got = rec.read(self.notes, 'review-831')
         self.assertEqual((got['ticket'], got['report']), (831, '/elsewhere/review.md'))
+
+    def test_the_job_sets_the_effort(self):
+        for job, effort in (('build', 'high'), ('fix', 'high'), ('review', 'high'), ('audit', 'high'), ('talk', 'high'),
+                            ('read', 'medium'), ('other', 'medium')):
+            with self.subTest(job):
+                self.assertEqual(self.started_on('--job', job), ['opus', '--effort', effort])
+        self.assertEqual(self.started_on('--effort', 'max'), ['opus', '--effort', 'max'])
+        self.assertEqual(self.started_on('--effort', 'max', '--job', 'audit'), ['opus', '--effort', 'max'])
+
+    def started_on(self, *job):
+        done = self.kf_agent('look-812', '--cwd', self.wt, 'Look.', job=job)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        with open(os.path.join(self.home, 'herdr.log')) as f:
+            start = [c for c in map(json.loads, f) if c[:2] == ['agent', 'start']][-1]
+        return start[start.index('--model') + 1:start.index('--effort') + 2]
+
+    def test_no_job_or_an_unknown_one_starts_nothing_and_names_the_jobs(self):
+        for job in (), ('--job', 'paint'):
+            with self.subTest(job):
+                done = self.kf_agent('look-812', '--cwd', self.wt, 'Look.', job=job)
+                self.assertEqual(done.returncode, 1)
+                self.assertIn('--job build|fix|review|audit|talk (Opus high) or read|other (Opus medium)', done.stderr)
+                self.assertFalse(os.path.exists(os.path.join(self.home, 'herdr.log')))
 
     def test_watch_names_the_report(self):
         self.assertEqual(rec.from_prompt('Fix it.', watch='/n/report-9.md'), {'ticket': None, 'report': '/n/report-9.md'})

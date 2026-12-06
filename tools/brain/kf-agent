@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# kf-agent <name> [--workspace LABEL] [--tab LABEL] [--cwd DIR] [--model M] [--effort E] [--ticket N] [--report PATH] [--watch REPORT [--hours H]] "<prompt>"
+# kf-agent <name> [--workspace LABEL] [--tab LABEL] [--cwd DIR] --job JOB [--model M] [--effort E] [--ticket N] [--report PATH] [--watch REPORT [--hours H]] "<prompt>"
 #
 # ~/.local/bin/kf-agent is a link to this file in the main checkout (tools/brain/kf-agent).
 # Start one Claude Code agent in its own herdr pane and return once its first turn has started (retro of #394, item 6:
@@ -9,7 +9,10 @@
 #                  as from the status board's service (#512: it starts its fixing agent in the KaijuFlow workspace)
 #   --tab LABEL    the herdr tab to put it in (default: agents), made if missing
 #   --cwd DIR      the agent's working directory (default: the current one); a KaijuFlow worktree for a builder
-#   --model M      claude's --model (default: opus);  --effort E  claude's --effort (default: high)
+#   --job JOB      what it is for, which sets its effort: build, fix, review, audit or talk (a grilling, the Wayfinder, a
+#                  spec) run on high, read (reading and gathering) and other on medium (owner, 2026-12-06, the effort
+#                  audit). Needed unless --effort is given, so no agent starts on high, or a reviewer on medium, by accident
+#   --model M      claude's --model (default: opus);  --effort E  claude's --effort, over the job's
 #   --ticket N     the ticket it works on;  --report PATH  the report its brief gives it (default: --watch's REPORT,
 #                  else the prompt's "Report: <path>.md" and "ticket #n"). Recorded with its name in
 #                  ~/kaijuflow-notes/agents/<name>.json (kf_agent_record.py), where the status board reads its progress
@@ -22,13 +25,18 @@
 set -uo pipefail
 die() { echo "kf-agent: $*" >&2; exit 1; }
 name="${1:-}"; shift || true
-[ -n "$name" ] && [[ "$name" != -* ]] || die 'usage: kf-agent <name> [--workspace LABEL] [--tab LABEL] [--cwd DIR] [--model M] [--effort E] [--ticket N] [--report PATH] [--watch REPORT [--hours H]] "<prompt>"'
-workspace=""; tab=agents; cwd="$PWD"; model=opus; effort=high; watch=""; hours=8; prompt=""; ticket=""; report=""
+[ -n "$name" ] && [[ "$name" != -* ]] || die 'usage: kf-agent <name> [--workspace LABEL] [--tab LABEL] [--cwd DIR] --job JOB [--model M] [--effort E] [--ticket N] [--report PATH] [--watch REPORT [--hours H]] "<prompt>"'
+workspace=""; tab=agents; cwd="$PWD"; model=opus; effort=""; job=""; watch=""; hours=8; prompt=""; ticket=""; report=""
 while [ $# -gt 0 ]; do case "$1" in
-  --workspace) workspace="$2"; shift 2;; --tab) tab="$2"; shift 2;; --cwd) cwd="$2"; shift 2;; --model) model="$2"; shift 2;; --effort) effort="$2"; shift 2;;
+  --job) job="$2"; shift 2;; --workspace) workspace="$2"; shift 2;; --tab) tab="$2"; shift 2;; --cwd) cwd="$2"; shift 2;; --model) model="$2"; shift 2;; --effort) effort="$2"; shift 2;;
   --watch) watch="$2"; shift 2;; --hours) hours="$2"; shift 2;; --ticket) ticket="$2"; shift 2;; --report) report="$2"; shift 2;;
   -*) die "unknown option $1";; *) [ -z "$prompt" ] || die "one prompt only (quote it)"; prompt="$1"; shift;; esac; done
 [ -n "$prompt" ] || die "no prompt given"
+case "$job" in
+  build|fix|review|audit|talk) effort="${effort:-high}";;
+  read|other) effort="${effort:-medium}";;
+  *) [ -z "$job" ] && [ -n "$effort" ] || die "say what it is for: --job build|fix|review|audit|talk (Opus high) or read|other (Opus medium); nothing started";;
+esac
 [ -n "$workspace" ] || [ "${HERDR_ENV:-}" = 1 ] || die "not inside herdr (HERDR_ENV unset): name the workspace with --workspace LABEL"
 [ -d "$cwd" ] || die "no directory $cwd"
 cwd=$(cd "$cwd" && pwd -P)
