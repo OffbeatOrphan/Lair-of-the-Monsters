@@ -232,9 +232,9 @@ def section(snap):
     head = '<section id="quest" class="quest"><div class="banner"><span>Main quest</span></div>'
     tail = '</section><!--quest-->'
     if q is None:
-        return head + board_now.objective_html(snap) + '<p class="quiet">The milestone is not read yet.</p>' + tail
+        return head + board_now.objective_html(snap) + board_now.also_html(snap) + '<p class="quiet">The milestone is not read yet.</p>' + tail
     if not q['milestone']:
-        return head + board_now.objective_html(snap) + f'<p class="quiet">{say(board_quest.NO_MILESTONE_SAY)}</p>' + tail
+        return head + board_now.objective_html(snap) + board_now.also_html(snap) + f'<p class="quiet">{say(board_quest.NO_MILESTONE_SAY)}</p>' + tail
     m = q['milestone']
     waiters, path_of = {}, {}  # a step's number: the steps that wait on it; and the path it is on
     for p in q['paths']:
@@ -247,7 +247,7 @@ def section(snap):
                      f'<ul class="tpath">{_items(p["items"], waiters, path_of, p["n"])}</ul></div>' for p in q['paths'])
     n = max(1, min(len(q['paths']), 4))  # up to four paths a row; more wrap
     return (head + f'<div class="qname"><a href="{e(m["url"])}" target="_blank" rel="noopener">{e(m["title"])}</a></div>'
-            + board_now.objective_html(snap) + f'<div class="paths" style="--n:{n}">{columns}</div>'
+            + board_now.objective_html(snap) + board_now.also_html(snap) + f'<div class="paths" style="--n:{n}">{columns}</div>'
             + f'<div class="converge" style="--n:{n}">{"<i></i>" * n}</div><!--converge-->'
             + f'<div class="reward" tabindex="0">{CHEST}<div><b>{e(m["title"])}</b><div class="muted">Every path ends here.</div>'
             f'</div>{_reward_tip(m)}</div>'
