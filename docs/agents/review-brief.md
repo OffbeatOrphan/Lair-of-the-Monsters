@@ -4,11 +4,10 @@ Every review of a KaijuFlow change starts from this page. A wrong line here is f
 
 ## For the lead: which review, and who
 
-1. **Every change gets Matt Pocock's code review** (the owner's answer in the Beta retro, #595, pick 2; how it runs: [Code review is Matt Pocock's](../../tools/brain/docs/rules.md#code-review-is-matt-pococks)): two fresh agents on Opus high that have not seen the build, one per axis. In the change's own worktree:
+1. **Once per piece of work, at its end, as Matt Pocock's skills do it** (owner, 2026-12-06: "do what matt does from now on"; it replaces #595's pick 2): a ticket built by itself gets one review when it is built (`implement`), a spec's build one review of the whole integration branch, not one per ticket (`implement-spec`). How it runs: [Code review is Matt Pocock's](../../tools/brain/docs/rules.md#code-review-is-matt-pococks), two fresh agents on Opus high that have not seen the build, one per axis. In the change's own worktree:
    ``kf-agent rev<n>-spec --cwd <worktree> --ticket <n> 'Follow docs/agents/review-brief.md. Axis: Spec. Change: ticket #<n>, branch <branch>, base main. Report: <notes folder>/review-spec.md. Its last line is `DONE review-spec`.'`` and the same for `standards` (single quotes: in double ones the shell runs what is in backticks). Name what must never go wrong in this change, if you know it.
-2. **The builder repairs what holds** (`docs/agents/builder-brief.md`).
-3. **The same two reviewers read only the repairs**, 1 to 3 minutes, when these change behaviour: prompt them again with the commits (`<reviewed sha>..<new sha>`) and a new report path. Repairs nobody read brought in four new faults in the Beta (#595).
-4. **The longer review, the skill `second-review`**, only for a spec's build that could break something the owner uses: playing, installing, updating, publishing, anything that stops or starts the everyday KaijuFlow, agents that start by themselves, the allowance. Say in one line to the owner whether it ran or was not needed.
+2. **The builder repairs what holds** (`docs/agents/builder-brief.md`), a red test first, and commits it on top; a spec's build gives all the findings to one fresh agent. Then it merges on green: no second look at the repairs.
+3. **The longer review, the skill `second-review`, and a look at the repairs** run only when the owner asks.
 
 ## For the reviewer
 
