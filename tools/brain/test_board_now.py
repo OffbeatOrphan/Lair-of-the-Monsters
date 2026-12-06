@@ -145,6 +145,26 @@ class NowFiles(unittest.TestCase):
         self.assertIsNone(snap['now'])
         self.assertEqual(snap['errors'], [])
 
+    def test_sessions_with_no_name_lead_under_the_title_the_owner_sees(self):  # #656: opened by hand, filed under the pane's id
+        self.listing = {'result': {'agents': [s.herdr_agent('w7:pAR', title='Issue #812'), s.herdr_agent('w7:pAX', title='The lamp shop'),
+                                              s.herdr_agent('w7:pAY', 'lead-8')]}}
+        self.kf_now('The lamp shop opens', session='w7:pAX')
+        self.kf_now('Its name came later', session='w7:pAY')  # a named one goes by its name
+        self.clock[0] += 60
+        self.kf_now('You try it', '--ticket', '812', '--waits-on', 'owner', '--how', 'Say `go`.', session='w7:pAR')
+        snap = sb.Gatherer(run_gh=FakeGh(), clock=lambda: self.clock[0], list_agents=lambda: self.listing,
+                           notes=self.notes, runs=os.path.join(self.notes, 'runs'), proc=os.path.join(self.notes, 'proc'),
+                           test_dir=os.path.join(self.notes, 'td'), list_worktrees=lambda: {'/x': 'main'})()
+        page = sb.page(snap)
+        self.assertEqual([n['session'] for n in snap['leads']], ['w7:pAR', 'w7:pAX'])
+        self.assertIn('Current objective #812 The token bucket You try it', text_of(section(page, 'quest')))
+        self.assertIn('Also going on The lamp shop opens', text_of(section(page, 'quest')))
+        self.assertIn('The lead session "Issue #812" waits on you: You try it', text_of(section(page, 'waits')))
+        rows = text_of(section(page, 'agents'))
+        self.assertNotIn('Issue #812', rows)  # the newest lead has no row
+        self.assertIn('"The lamp shop" The lamp shop opens', rows)
+        self.assertNotIn('w7:p', text_of(page))
+
     def test_with_herdr_unreadable_the_last_lead_stays_and_herdr_is_said_once_elsewhere(self):
         self.kf_now('A step')
         g = self.gatherer()

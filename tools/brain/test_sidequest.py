@@ -116,7 +116,8 @@ class SideQuests(unittest.TestCase):
     def herdr(self):
         if isinstance(self.live, Exception):
             raise self.live
-        return {'result': {'agents': [{'name': n, 'agent_status': 'working', 'cwd': self.tree} for n in self.live]}}
+        return {'id': 'cli:agent:list', 'result': {'agents': [s.herdr_agent(n, cwd=self.tree) if ':' in n else s.herdr_agent(f'w7:pB{i}', n, cwd=self.tree)
+                                                             for i, n in enumerate(self.live)]}}
 
     def gather(self):
         return sb.Gatherer(run_gh=self.gh, clock=lambda: 1796264040.0, list_agents=self.herdr, list_worktrees=lambda: {self.tree: 'side-850'},
@@ -289,6 +290,18 @@ class Take(SideQuests):
         self.live.append('lead-7')
         self.lead('lead-7', 850)
         self.refused('Being worked on: lead-7')
+
+    def test_a_session_with_no_name_holds_its_quest_and_takes_it_again(self):  # #656: one the owner opened by hand
+        self.gh.issues[850].update(assignees=[ME], body='')
+        self.live = ['lead-9', 'w7:pAR']
+        self.lead('w7:pAR', 850)
+        self.assertIn('#850 Tidy the lamp names Being worked on: "Work on the lamps".', self.box())
+        self.assertIn('w7:pAR on #850: Work', self.run_it('look')[1])
+        self.refused('Being worked on: "Work on the lamps"')
+        self.session = 'w7:pAR'
+        self.assertEqual(self.run_it('take', '850')[0], 0)
+        self.run_it('save', '850', 'the tests are left')
+        self.assertIsNone(kf_now.read(self.notes, 'w7:pAR'))
 
     def test_one_that_waits_on_another_is_refused_saved_or_not(self):
         self.gh.issues[850]['blocked_by'] = [(851, 'First', 'OPEN')]

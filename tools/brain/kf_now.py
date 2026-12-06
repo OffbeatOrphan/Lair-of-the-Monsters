@@ -1,6 +1,6 @@
 """kf-now: the lead session says what it is doing (rules.md, "The lead session says what it is doing"; #501, #505).
 It writes one small JSON file per session in the notes (never in the KaijuFlow repo), `~/kaijuflow-notes/now/<session>.json`,
-with the session's name (its herdr agent name) and the time; the status board shows the newest one on a step of the
+with the session's name (its herdr agent name, else its pane's id) and the time; the status board shows the newest one on a step of the
 Road as the current objective, one on other work in Also going on, and the magenta strip when it waits on the owner or the owner paused something.
 
     kf-now "<doing>" --ticket <n> --next "<next>" --waits-on owner|agent|<n> --story "<how you got here>" --how "<what to type>"
@@ -32,6 +32,11 @@ def folder(notes=NOTES):
     return os.path.join(notes, FOLDER)
 
 
+def session_of(agent):
+    """What an agent of herdr's list files its now-file under: its name, or with none (a session opened by hand) its pane's id."""
+    return agent.get('name') or agent.get('pane_id')
+
+
 def herdr_session():
     """This session's name: the herdr agent in this pane (HERDR_PANE_ID), else the pane's id; None outside herdr."""
     pane = os.environ.get('HERDR_PANE_ID')
@@ -42,7 +47,7 @@ def herdr_session():
         agents = json.loads(done.stdout)['result']['agents'] if done.returncode == 0 else []
     except (OSError, subprocess.TimeoutExpired, ValueError, KeyError, TypeError):
         agents = []
-    return next((a['name'] for a in agents if a.get('pane_id') == pane and a.get('name')), pane)
+    return next((session_of(a) for a in agents if a.get('pane_id') == pane), pane)
 
 
 def _waits_on(text):

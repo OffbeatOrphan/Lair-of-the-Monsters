@@ -244,14 +244,14 @@ def waits(snap):
             out.append({'what': f"{s['name']} cannot be read: {s.get('error') or 'it needs you'}", 'say': s['owner_fix']})
     leads = board_now.leads_of(snap)
     for now in leads:
-        which = f" {now['session']}" if len(leads) > 1 else ''
+        which = f" {board_who.called(now)}" if len(leads) > 1 else ''
         if now.get('paused'):
             out.append({'what': f"{now['paused']}: paused by you: say go to carry on", 'say': f'Say `go` in the lead session{which}.'})
         if now.get('waits_on') == 'owner':
             out.append({'what': f"The lead session{which} waits on you: {now['doing']}", 'say': now['how']})
     for a in snap.get('agents') or []:
         if a['status'] == 'asking':
-            out.append({'what': f"Agent {a['name']} is asking you: {a['doing']}",
+            out.append({'what': f"Agent {board_who.called(a)} is asking you: {a['doing']}",
                         'say': f"Type `herdr agent focus {a['name']}` in a terminal to open its pane, and answer it there."})
     o = board_now.objective(snap)
     if o and o['needs_owner'] and not o['lead']:

@@ -18,8 +18,15 @@ FIELDS = ('session', 'at', 'doing', 'ticket', 'next', 'waits_on', 'story', 'how'
 
 
 def live_sessions(listing):
-    """The names of the sessions herdr lists (its agent list)."""
-    return {a.get('name') for a in (listing.get('result') or {}).get('agents', []) if a.get('name')}
+    """{what its now-file is under (kf_now.session_of): the agent} of the sessions herdr lists. herdr gives no closed pane's id
+    out again; a new session in a pane still open has the now-file of the one before it until its own first `kf-now`."""
+    return {kf_now.session_of(a): a for a in (listing.get('result') or {}).get('agents', []) if kf_now.session_of(a)}
+
+
+def called(agent):
+    """What the owner knows a session with no name by, its title in the terminal; '' when it has a name or no title."""
+    title = (agent.get('terminal_title_stripped') or '').replace('`', '').strip()
+    return f'"{title}"' if title and not agent.get('name') else ''
 
 
 def read_leads(notes, live):
@@ -43,7 +50,8 @@ def read_leads(notes, live):
             errors.append(f'The now-file {name}: could not read ({ex})')
             continue
         if now['session'] in live:
-            found.append(now)
+            title = called(live[now['session']])
+            found.append(dict(now, called=title) if title else now)
     return sorted(found, key=lambda n: n['at'], reverse=True), errors
 
 

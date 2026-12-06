@@ -20,7 +20,8 @@ One snapshot is a dict:
                                               cannot read is in `feeds`, said in its own section)
 
 NowFile (written by `kf-now`, one per session, #505):
-    session      the session's name (herdr's)          at        ISO UTC time written
+    session      the session's name (herdr's), or its pane's id          at        ISO UTC time written
+    called       only for a session with no name: its title in the terminal, what the page calls it (board_who.called)
     doing        what it is doing                       ticket    int or None: the ticket (or spec) it is on
     next         what comes next                        waits_on  'owner', 'agent', an int (a ticket) or None
     story        "How you got here", one sentence       how       "What to do": the words or command to type
@@ -50,7 +51,7 @@ Barrier: kind 'barrier'; holder {'number', 'title'} (the step whose being done l
 
 Agent (#509; `kf-agent`'s record joined with herdr; only agents in the KaijuFlow repo, its worktrees or the notes,
 never the newest lead session, whose now-file is `now`):
-    name; ticket (int or None: from its kf-agent record only, never its title); doing (what it is doing); status (one of AGENT_STATUS: 'working' and
+    name (or its pane's id); called (the title of one with no name, or ''); ticket (int or None: from its kf-agent record only, never its title); doing (what it is doing); status (one of AGENT_STATUS: 'working' and
     'asking' (blocked) from herdr; an agent with a report is else judged by kf_wait_agent.py (#607, #620): 'finished',
     'missing', 'stopped', 'quiet', 'working' between turns, 'checking' until judged; one without is 'idle'; another live
     lead is 'leading'); why (the first reason of that answer in plain words, or ''); branch (its worktree's, or None); report (its report
