@@ -1,9 +1,10 @@
 """The lead's SessionStart hook: one short page saying where KaijuFlow stands, handed to the session at its start (#663).
 
 It replaced the `/kf` skill (owner, 2026-12-06: "i want to get rid of /kf now"), whose steps cost a session about 14k
-tokens. Under LIMIT characters: the Milestone (GitHub) and the index's Goal; each open lead's "Next command" line with its
-file; what waits on the owner (live sessions' `kf-now`, the other "Next command" lines, `owner-todo.md`); how far the
-checkout is behind origin/main. What a session does with it: docs/agents/resume.md.
+tokens. Under LIMIT characters: the Milestone (GitHub; whether it is finished, or has no Done list yet) and the index's Goal;
+each open lead's "Next command" line with its file; the names alone of those paused with their Milestone (#654); what waits
+on the owner (live sessions' `kf-now`, the other "Next command" lines, `owner-todo.md`); how far the checkout is behind
+origin/main. What a session does with it: docs/agents/resume.md.
 
 Registered in the main checkout's .claude/settings.local.json only, like ctx_nudge.py, and for the same sessions: the cwd
 is exactly ~/code/KaijuFlow and `kf-agent` did not start it (KF_AGENT). Only a start or a /clear gets the page: a session
@@ -25,6 +26,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # python3 -I lea
 import board_now  # noqa: E402
 import ctx_nudge  # noqa: E402
 import kf_state  # noqa: E402
+from board_quest import done_list  # noqa: E402
 
 LIMIT = 2900
 NETWORK, LOCAL = 4, 1.5  # seconds a command gets; with the registered timeout of 10 s the page always gets out
@@ -32,6 +34,7 @@ MILESTONE = ['gh', 'api', 'repos/{owner}/{repo}/issues?labels=milestone:current&
 HEAD = ('Where KaijuFlow stands, for this lead session (docs/agents/resume.md says what to do with it). Read only the lead '
         'file of your own task. Start nothing from this page without the owner or a plan that gives the go.')
 LEAD_FILE = re.compile(r'leads/[\w.-]+\.md')
+PAUSED = re.compile(r'Paused with [^:]*: *')  # how /milestone marks the lines of a paused Milestone (its SKILL.md)
 CODE = re.compile(r'(`[^`]*`|leads/[\w.-]+\.md)')
 # how long may be (a piece of prose in one of the index's lines, one of owner-todo.md's lines): the first pair that fits
 WIDTHS = ((500, 300), (500, 160), (500, 90), (120, 90), (60, 90), (30, 60))
@@ -96,7 +99,12 @@ def milestone(answer):
     try:
         maps = json.loads(answer)
         first = min(maps, key=lambda m: m['number'], default=None)  # as frontier.py and the board take it
-        return f"#{first['number']} {first['title']}" if first else 'none is set (only the owner sets one)'
+        if not first:
+            return 'none is set (only the owner sets one, with `/milestone`)'
+        finished = kf_state.FINISHED in [x['name'] for x in first['labels']]
+        return clip(f"#{first['number']} {first['title']}", 120) + (
+            ': finished, the owner sets the next one with `/milestone`' if finished else
+            '' if done_list(first['body']) else ': no Done list yet, the owner plans it with `/milestone`')
     except (TypeError, ValueError, KeyError):
         return 'GitHub did not answer (offline?)'
 
@@ -124,7 +132,13 @@ def checkout(repo, fetched):
             + ('' if fetched else ' (as of the last fetch: origin did not answer)'))
 
 
-def fit(milestone_says, goal, checkout_says, leads, waits, todos):
+def paused(lines):
+    """The index's lines of a paused Milestone, by name only: no command to type, nothing of theirs is started."""
+    names = [re.split(r': |\(|`', PAUSED.sub('', x, count=1))[0].strip() for x in lines]
+    return clip('Paused with their Milestone, start none of them (only the owner goes back, with `/milestone`): ' + '; '.join(names), 300)
+
+
+def fit(milestone_says, goal, checkout_says, leads, waits, todos, paused_says=''):
     """The page, its lines shortened until it is under LIMIT; then the last of owner-todo.md are counted, not listed, and
     then the longest of the index's lines are left out, whole, and counted."""
     def page(wide, narrow, shown, leads_in, waits_in):
@@ -135,9 +149,9 @@ def fit(milestone_says, goal, checkout_says, leads, waits, todos):
         waiting = lines(waits, waits_in, 'read ~/kaijuflow-notes/NEXT_SESSION.md and the status board') + [
             f'- {clip(x, narrow)}' for x in todos[:shown]] + ([f'- {more} more in ~/kaijuflow-notes/owner-todo.md'] if more else [])
         return '\n'.join([
-            HEAD, '', f'Milestone: {clip(milestone_says, 120)}', f'Goal: {clip(goal, 160)}', f'Checkout: {checkout_says}', '',
+            HEAD, '', f'Milestone: {milestone_says}', f'Goal: {clip(goal, 160)}', f'Checkout: {checkout_says}', '',
             "Open leads, each with its Next command (the handoff note's index):",
-            *(lines(leads, leads_in, 'read ~/kaijuflow-notes/NEXT_SESSION.md') or ['- none']), '',
+            *(lines(leads, leads_in, 'read ~/kaijuflow-notes/NEXT_SESSION.md') or ['- none']), *([paused_says] if paused_says else []), '',
             'Waits on the owner (remind them in your first report):', *(waiting or ['- nothing written down'])])
 
     def without_longest(kept):
@@ -162,12 +176,14 @@ def build(repo):
             MILESTONE, ['herdr', 'agent', 'list'], ['git', 'fetch', '-q', '--no-auto-maintenance', 'origin', 'main']))
     index = read(os.path.join(kf_state.NOTES, 'NEXT_SESSION.md'))
     lines = [plain(x) for x in re.split(r'^- ', section(index or '', 'Next command'), flags=re.M)[1:]]
+    held = [x for x in lines if PAUSED.match(x)]
+    lines = [x for x in lines if x not in held]
     return fit(milestone(gh.result()),
                plain(section(index, 'Goal').split('\n\n')[0]) if index is not None else '~/kaijuflow-notes/NEXT_SESSION.md could not be read',
                checkout(repo, fetched.result() is not None),
                [x for x in lines if LEAD_FILE.search(x)],
                sessions_waiting(herdr.result()) + [x for x in lines if not LEAD_FILE.search(x)],
-               todo(read(os.path.join(kf_state.NOTES, 'owner-todo.md')) or ''))
+               todo(read(os.path.join(kf_state.NOTES, 'owner-todo.md')) or ''), paused(held) if held else '')
 
 
 def main():

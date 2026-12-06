@@ -10,7 +10,7 @@ Road as the current objective, one on other work in Also going on, and the magen
 Each `kf-now "<doing>"` says the whole state: what it leaves out is empty, and a pause ends (the owner said go).
 A `--ticket` is claimed for this session (assigned to its GitHub login) when it is open and nobody holds it; not while it
 waits on the owner, who starts it. GitHub is asked once a ticket; when it cannot be, the now-file is written all the same.
-Write commands in backticks in --how ("Type in a new session: `work on #493`"); the board shows them as code.
+Write commands in backticks in --how ("Type in a new session: `work on #812`"); the board shows them as code.
 Run it at each step: before starting one, when waiting on the owner or an agent, and when the owner pauses or says go.
 """
 import argparse

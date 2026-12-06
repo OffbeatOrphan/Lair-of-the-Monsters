@@ -369,6 +369,17 @@ class DoneList(Milestones):
         self.assertEqual(self.run_it('tick', 'It plays', '--proof', 'two')[0], 0)
         self.assertEqual((self.gh.holds(), self.gh.writes), (held, writes))
 
+    def test_a_line_proved_broken_is_open_again_and_the_owner_is_not_asked_whether_it_is_finished(self):
+        self.run_it('done-list', 'the Beta', 'It plays', 'It lists')
+        for line in ('It plays', 'It lists'):
+            self.run_it('tick', line, '--proof', 'the full check of 5 December')
+        code, out, _ = self.run_it('untick', 'it plays')
+        self.assertEqual((code, out), (0, 'Current: #484 The Beta\nDone when (1 of 2):\n  [ ] It plays\n'
+                                          '  [x] It lists (proof: the full check of 5 December)\n'))
+        held, writes = self.gh.holds(), self.gh.writes
+        self.assertEqual(self.run_it('untick', 'It plays')[0], 0)
+        self.assertEqual((self.gh.holds(), self.gh.writes), (held, writes))
+
     def test_the_last_line_met_says_to_ask_the_owner_by_name_and_finishes_nothing(self):
         self.run_it('done-list', 'the Beta', 'It plays')
         out = self.run_it('tick', 'It plays', '--proof', 'one')[1]
@@ -381,7 +392,8 @@ class DoneList(Milestones):
         self.run_it('done-list', 'the Beta', 'It plays')
         held = self.gh.holds()
         for argv, said in ((['done-list', 'the TV', 'A'], '#700 The TV is paused'), (['done-list', 'the Moon', 'A'], 'no Milestone'),
-                           (['done-list', 'the Beta', 'A', ' a '], 'twice'), (['tick', 'It sings', '--proof', 'x'], 'no line "It sings"')):
+                           (['done-list', 'the Beta', 'A', ' a '], 'twice'), (['tick', 'It sings', '--proof', 'x'], 'no line "It sings"'),
+                           (['untick', 'It sings'], 'no line "It sings"')):
             with self.subTest(argv):
                 code, _, err = self.run_it(*argv)
                 self.assertEqual((code, self.gh.holds()), (1, held))
@@ -438,6 +450,13 @@ class Finish(Milestones):
         code, _, err = self.run_it('done-list', 'the Beta', 'It sings')
         self.assertEqual((code, self.gh.holds()), (1, held))
         self.assertIn('is finished', err)
+
+    def test_a_finished_ones_line_is_not_opened_again(self):
+        self.run_it('finish', 'the Beta')
+        held = self.gh.holds()
+        code, _, err = self.run_it('untick', 'It plays')
+        self.assertEqual((code, self.gh.holds()), (1, held))
+        self.assertIn('#484 The Beta is finished', err)
 
     def test_setting_the_next_one_archives_it_closed_with_its_date_its_leftovers_under_it(self):
         self.run_it('finish', 'the Beta')
