@@ -64,10 +64,14 @@ class Case(unittest.TestCase):
             self.write('herdr.json', json.dumps({'result': {'agent': {
                 'name': 'fix-812', 'agent_status': status, 'cwd': self.wt, 'agent_session': {'value': SID}}}}))
 
-    def talk(self, *entries, prompt='Fix it.', started=7200):
+    def talk(self, *entries, prompt='Fix it. End with `DONE <branch> <sha>`.', started=7200):
         """The agent's transcript: its first prompt `started` s ago, then (seconds ago, who, text) entries."""
         lines = []
         for ago, who, text in [(started, 'user', prompt), *entries]:
+            if who in ('queued', 'filler'):
+                lines.append({'type': 'attachment', 'timestamp': kf_state.iso(time.time() - ago), 'attachment': {
+                    'type': 'queued_command' if who == 'queued' else 'file', 'origin': {'kind': 'human'}, 'prompt': text}})
+                continue
             lines.append({'type': 'user' if who == 'user' else 'assistant', 'timestamp': kf_state.iso(time.time() - ago),
                           'message': {'content': text if who == 'user' else [{'type': 'text', 'text': text}]},
                           **({'isApiErrorMessage': True, 'error': 'server_error'} if who == 'error' else {})})
@@ -188,28 +192,97 @@ class Builder(Case):
 
     def test_a_red_run_green_the_next_time(self):
         self.ran('npm run check:brain', code=1)
-        self.ran('npm run check', code=1)
+        self.ran('npm ci && npm run check && npm run test:a4', code=1)
         self.ran('npm run test:integration -- ui-setup  ui-try', code=1)
-        self.ran('npm ci && (cd ui && npm ci) && npm run check > /x/check.log 2>&1 && npm run test:a4 2>&1 | tail -5')
-        self.ran('npm run test:integration')
+        self.ran('npm run test:integration -- title-lookup', code=1)
+        self.ran('npm run check > /x/check.log 2>&1')
+        self.ran("npm run test:a4 2>&1 | grep -v '^#' | tail -5")
+        self.ran('npm run test:integration -- ui-try ui-setup')
+        self.ran('npm run test:integration -- title-lookup &> ~/x.log')
         self.done()
         self.assertEqual(self.wait(), FINISHED, self.out)
 
-    def test_a_result_the_command_line_hides_is_no_pass(self):  # review-461, review-471: `npm run check; echo EXIT $?`
-        self.ran('npm run check > /x/check.log 2>&1; echo EXIT $?')
+    def test_only_a_plain_line_is_a_pass(self):
+        """Whatever else is on the line may decide its exit code (review-461, review-471: `npm run check; echo EXIT $?`)."""
+        for line in ('npm run check > /x/check.log 2>&1; echo EXIT $?', 'npm run check > /x/check.log; echo EXIT $?',
+                     'npm run check &> /x/a.log; tail -1 /x/a.log', 'npm run check || true', 'npm run check & wait',
+                     'npm run check | tail -1; true', 'npm run check > $(true;echo /x)', '! npm run check',
+                     'cd /elsewhere && npm run check', 'npm ci && npm run check', 'if npm run check; then :; fi',
+                     "npm run check | bash -c 'exit 0'", 'echo npm run check', 'npm run -s check; true'):
+            with self.subTest(line):
+                self.commit()
+                self.ran(line)
+                self.ran('npm run test:a4')
+                self.done()
+                self.missing(f'cannot tell whether npm run check passed on {self.sha[:7]}')
+
+    def test_a_red_line_that_is_not_plain_still_counts_as_red(self):
+        self.green()
+        self.ran('npm ci && npm run test:integration', code=1)
+        self.done()
+        self.missing('npm run test:integration failed')
+
+    def test_a_quoted_suite_does_not_pass_for_the_whole_run(self):
+        self.green()
+        self.ran('npm run test:integration', code=1)
+        self.ran('npm run test:integration -- "ui-setup"')
+        self.done()
+        self.missing('npm run test:integration failed')
+
+    def test_a_run_cut_short_by_head_is_no_pass_and_no_fail(self):
+        self.ran('npm run check | head -5', code=141)
         self.ran('npm run test:a4')
         self.done()
-        self.missing("npm run check's result is hidden")
+        self.missing('cannot tell whether npm run check passed')
 
-    def test_a_run_in_another_folder_does_not_count(self):
-        self.ran('cd /elsewhere && npm run check')
-        self.ran('npm run test:a4')
+    def test_a_red_run_after_a_green_one(self):
+        self.green()
+        self.ran('npm run check', code=1)
         self.done()
-        self.missing('no recorded run of npm run check')
+        self.missing('npm run check failed')
 
-    def test_a_builder_whose_done_names_no_commit_is_still_checked(self):
+    def test_a_builder_whose_done_names_no_commit_is_not_finished(self):
+        self.green()
         self.say('Built it.\n\nDONE fix-812\n')
-        self.missing('names no commit', 'no recorded run of npm run check')
+        self.missing('its DONE line names no commit')
+        self.git('switch', '-q', '--detach')  # the brief's mutation testing
+        self.missing('its DONE line names no commit')
+        self.git('switch', '-q', '-c', 'main')
+        self.missing('its DONE line names no commit')
+        os.remove(f'{self.notes}/agents/fix-812.json')  # an agent kf-agent did not start
+        self.missing('its DONE line names no commit')
+
+    def test_a_folder_that_is_gone_cannot_be_checked(self):
+        self.green()
+        self.done()
+        subprocess.run(['rm', '-r', self.wt], check=True)
+        self.missing(f'{self.wt} is gone')
+
+    def test_a_package_json_that_cannot_be_read_is_not_a_pass(self):
+        self.write(f'{self.wt}/package.json', '{')
+        self.commit()
+        self.done()
+        self.missing('package.json cannot be read')
+
+    def test_words_after_the_done_line(self):
+        self.green()
+        self.say(f'Built it.\n\nDONE fix-812 {self.sha}\n\nNot finished: suite X still to run.\n', ago=180)
+        self.talk((170, 'claude', 'Done.'))
+        self.missing('does not end with a DONE line')
+
+    def test_a_test_run_outside_the_suite_lock(self):
+        self.green()
+        self.done()
+        os.utime(self.report, (time.time() - 400,) * 2)
+        self.background('bash', '-c', 'sleep 30; : npm run test:unit')
+        self.missing('its own test run is still going')
+
+    def test_a_server_left_running_is_named_beside_the_answer(self):
+        self.green()
+        self.done()
+        self.background('sleep', '31')
+        self.assertEqual(self.wait(), FINISHED, self.out)
+        self.assertIn('still running: sleep 31', self.out)
 
     def test_a_branch_built_in_another_worktree_than_the_agents_folder(self):
         self.green()
@@ -246,7 +319,10 @@ class Builder(Case):
         self.assertEqual([lock('npm run check'), lock('npm run test:a4')], [0, 0])
         self.done()
         self.assertEqual(self.wait(), FINISHED, self.out)
-        self.assertNotEqual(lock('npm run nothing 2>&1 | tail -1'), 0)  # a pipe no longer hides a failure
+        self.assertEqual(lock('(exit 7) | cat'), 7)  # a pipe no longer hides a failure
+        self.assertEqual(lock('yes | head -1'), 141)  # cut short: never finished, so no 0
+        self.assertEqual(lock('npm run check\nfalse\n\ttrue'), 0)  # one line in the log, and not a plain one
+        self.missing('cannot tell whether npm run check passed')
         self.commit()
         self.assertEqual([lock('npm run check && touch left.ts'), lock('npm run test:a4')], [0, 0])
         os.remove(f'{self.wt}/left.ts')
@@ -257,7 +333,8 @@ class Builder(Case):
 class Review(Case):
     """A review or write-up is finished when its report is whole."""
 
-    BRIEF = 'Write it:\n- `# <code>: <what>`\n- `## Went well`\n- `## Change`: numbered\nRead `## Other` in rules.md.\n'
+    BRIEF = ('Write it:\n- `# <code>: <what>`\n- `## Went well`\n- `## Change`: numbered\nRead `## Other` in rules.md.\n'
+             'Its last line: `DONE <code>`.\n')
 
     def setUp(self):
         super().setUp()
@@ -289,7 +366,7 @@ class Review(Case):
     def test_a_finished_report_without_its_done_line_wakes_the_lead(self):  # #479 (29 min), #496 (16 min)
         self.say(self.WHOLE, ago=180)
         self.assertEqual(self.wait(), MISSING, self.out)
-        self.assertIn('no DONE line', self.out)
+        self.assertIn('does not end with a DONE line', self.out)
         self.assertIn('## Went well', self.out)
 
     def test_a_report_just_written_may_still_grow(self):
@@ -299,16 +376,109 @@ class Review(Case):
     def test_a_finished_agent_whose_pane_is_closed(self):
         self.say(self.WHOLE + 'DONE B1\n')
         self.agent(None)
+        self.assertEqual(self.wait(), MISSING, self.out)  # perhaps an earlier round's report: nothing here can tell
+        self.assertIn('cannot tell whether its report answers its last prompt', self.out)
+
+    def test_a_pane_closed_during_the_wait(self):
+        self.agent('working')
+        self.env['KF_WAIT_POLL'] = '1'
+        p = subprocess.Popen([f'{HERE}/kf-wait-agent', 'fix-812', self.report], env=self.env, stdout=subprocess.PIPE, text=True)
+        time.sleep(0.7)
+        self.say(self.WHOLE + 'DONE B1\n')
+        self.agent(None)
+        out = p.communicate(timeout=15)[0]
+        self.assertEqual(p.returncode, FINISHED, out)
+
+    def test_a_done_that_is_not_the_last_line(self):
+        for text in ('# B1\n## Went well\nDONE with part 1, part 2 next.\n## Change\nnot looked at yet\n',
+                     self.WHOLE + 'DONE B1\nStill to do: the second file.\n', self.WHOLE + 'DONE: part 1, went well\n'):
+            with self.subTest(text):
+                self.say(text, ago=180)
+                self.assertEqual(self.wait(), MISSING, self.out)
+                self.assertIn('does not end with a DONE line', self.out)
+
+    def test_a_result_still_pending(self):
+        for line in ('Integration: pending', '- A4: still running.'):
+            with self.subTest(line):
+                self.say(f'{self.WHOLE}{line}\nDONE B1\n')
+                self.assertEqual(self.wait(), MISSING, self.out)
+
+    def test_the_answer_says_what_was_not_checked(self):
+        self.say('It is fine.\nDONE B1\n')
+        self.talk((200, 'claude', 'Done.'), prompt='Review it. Last line: `DONE B1`.')
+        self.assertEqual(self.wait(), FINISHED, self.out)
+        self.assertIn('no commit to check', self.out)
+        self.assertIn('its brief lists no parts', self.out)
+
+    def test_an_agent_whose_brief_does_not_say_how_to_end(self):
+        self.say('It is fine.\nDONE B1\n')
+        self.talk((200, 'claude', 'Done.'), prompt='Look at it.')
+        self.assertEqual(self.wait(), MISSING, self.out)
+        self.assertIn('--review', self.out)
+        self.assertEqual(self.wait('fix-812', '--review'), FINISHED, self.out)
+
+    def test_a_reviewer_in_a_builders_worktree_is_no_builder(self):
+        self.git('init', '-q', '-b', 'fix-9', self.wt, cwd=self.home)
+        self.git('commit', '-q', '--allow-empty', '-m', 'the builder goes on')
+        self.say(self.WHOLE + 'DONE B1\n')
         self.assertEqual(self.wait(), FINISHED, self.out)
 
-    def test_a_done_from_before_the_agents_last_prompt_is_not_this_rounds(self):
-        self.say(self.WHOLE + 'DONE B1\n', ago=900)
-        self.talk((300, 'user', 'Now the second round.'), (30, 'claude', 'On it.'))
-        self.agent('working')
-        self.assertEqual(self.wait('fix-812', '--now'), WORKING, self.out)
-        self.agent('idle')
+    def test_a_server_left_running_does_not_hide_a_report_without_done(self):
+        self.say(self.WHOLE, ago=660)
+        self.talk((650, 'claude', 'Done.'), prompt='Read ~/kaijuflow-notes/fix-812/brief.md.')
+        self.background('sleep', '31')
         self.assertEqual(self.wait(), MISSING, self.out)
-        self.assertIn('older than its last prompt', self.out)
+        self.assertIn('still running: sleep 31', self.out)
+
+    def second_round(self, *entries, how='user', last='DONE B1'):
+        self.say(f'{self.WHOLE}{last}\n', ago=900)
+        self.talk((600, how, 'Now the second round.'), *entries, prompt='Read ~/kaijuflow-notes/fix-812/brief.md.')
+
+    def test_a_done_from_before_the_agents_last_prompt_is_not_this_rounds(self):
+        for how, filler in (('user', ''), ('queued', ''), ('user', 'x' * 5_000_000)):  # far back in a long transcript
+            with self.subTest(how, filler=len(filler)):
+                self.second_round((590, 'filler', filler), (30, 'claude', 'On it.'), how=how)
+                self.agent('working')
+                self.assertEqual(self.wait('fix-812', '--now'), WORKING, self.out)
+                self.agent('idle')
+                self.assertEqual(self.wait('fix-812', '--now'), WORKING, self.out)
+                self.second_round((590, 'filler', filler), (180, 'claude', 'Hm.'), how=how)
+                self.assertEqual(self.wait(), MISSING, self.out)
+                self.assertIn('older than its last prompt', self.out)
+
+    def test_a_second_round_that_died_names_the_error(self):
+        self.second_round((90, 'error', 'API Error: 500'))
+        self.assertEqual(self.wait(), STOPPED, self.out)
+        self.assertIn('API Error: 500', self.out)
+
+    def test_a_second_round_whose_command_runs_is_working(self):
+        for last in ('DONE B1', 'BLOCKED: which colour?'):
+            with self.subTest(last):
+                self.second_round((300, 'claude', 'Waiting for my script.'), last=last)
+                self.background('sleep', '31')
+                self.assertEqual(self.wait('fix-812', '--now'), WORKING, self.out)
+
+    def test_a_second_rounds_brief_replaces_the_first(self):
+        self.write(f'{self.notes}/fix-812/fixup-brief.md', 'Last line `DONE fix-812 <sha>`.')
+        self.talk((600, 'user', f'Read ~/kaijuflow-notes/fix-812/fixup-brief.md. Report: {self.report}'), (200, 'claude', 'Done.'),
+                  prompt='Read ~/kaijuflow-notes/fix-812/brief.md and follow it.')
+        self.say('Fixed.\nDONE fix-812\n')
+        self.assertEqual(self.wait(), MISSING, self.out)
+        self.assertIn('names no commit', self.out)
+        self.assertNotIn('no part', self.out)
+
+    def test_a_note_from_the_lead_does_not_replace_the_brief(self):
+        self.write(f'{self.notes}/fix-812/other.md', 'The review ended in `DONE review-spec`.')
+        self.talk((600, 'user', 'Lead note: read ~/kaijuflow-notes/fix-812/other.md too.'), (200, 'claude', 'Done.'))
+        self.say('Built.\nDONE fix-812\n')
+        self.assertEqual(self.wait(), MISSING, self.out)
+        self.assertIn('names no commit', self.out)
+
+    def test_talk_of_a_done_line_does_not_say_how_to_end(self):
+        self.talk((200, 'claude', 'Done.'), prompt='Build it and write the DONE line last.')
+        self.say('Built.\nDONE fix-812\n')
+        self.assertEqual(self.wait(), MISSING, self.out)
+        self.assertIn('does not say how to end', self.out)
 
     def test_done_while_the_agent_works_on(self):
         self.say(self.WHOLE + 'DONE B1\n', ago=20)
@@ -343,6 +513,11 @@ class Stopped(Case):
         self.talk((90, 'claude', 'Which one?'))
         self.agent('blocked')
         self.stopped('waiting at a question')
+
+    def test_something_unexpected_is_said_not_swallowed(self):
+        self.talk((90, 'claude', 'Reading.'))
+        self.write('herdr.json', '{"result": {"agent": "?"}}')
+        self.stopped('cannot tell')
 
     def test_blocked_in_its_report(self):
         self.talk((90, 'claude', 'I need an answer.'))

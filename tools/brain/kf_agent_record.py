@@ -19,6 +19,7 @@ import kf_state  # noqa: E402
 
 NOTES = kf_state.NOTES
 FOLDER = 'agents'  # under the notes
+DONE = re.compile(r'DONE ([\w./-]+)(?: ([0-9a-f]{7,40}))?$')  # `DONE <branch> <sha>`; a review's `DONE review-spec`
 
 
 def folder(notes=NOTES):
@@ -33,6 +34,14 @@ def read(notes, name):
 def write(notes, record):
     """Write the record whole (kf_state.write)."""
     kf_state.write(folder(notes), record['name'], record)
+
+
+def says(text):
+    """What a report says of itself, from its last non-empty line alone: ('DONE', name, commit or None),
+    ('BLOCKED', the line, None), or None. The one reader of it, for the status board and kf-wait-agent."""
+    last = (text.strip().splitlines() or [''])[-1].strip()
+    done = DONE.match(last)
+    return ('DONE', *done.groups()) if done else ('BLOCKED', last, None) if re.match('BLOCKED[ :]', last) else None
 
 
 def from_prompt(prompt, watch=None):

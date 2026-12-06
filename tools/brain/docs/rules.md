@@ -259,7 +259,7 @@ A setting only the owner tunes for checks (the wait times and the like) lives in
 A building agent's report ends with one line `DONE <branch> <sha>` naming a pushed commit that passed the brief's test commands, its branch carries no mutation-testing commits, and it never force-pushes.
 
 - **Why:** "Do all 7" (owner, 2026-12-01, the retro of #323): fix323-ui wrote its report with placeholders while its tests still ran, which woke the lead's watcher; it pushed b238085 before `npm run check`, which the byte guard failed; and it left WIP and MUTATION commits, then force-pushed its branch to fold them.
-- **Enforced by:** `kf-wait-agent` (`tools/brain/kf_wait_agent.py`, `test_kf_wait_agent.py`: it asks GitHub, the worktree and `kf-suite-lock`'s record of the runs whether the named commit is pushed, clean and passed `npm run check` and `npm run test:a4`, and says what is missing; `--check` asks the same before the DONE), `guard.py` (refuses a force push; `test_guard.py`); which integration suites fit, and no mutation commits, by hand.
+- **Enforced by:** `kf-wait-agent` (`tools/brain/kf_wait_agent.py`, `test_kf_wait_agent.py`: it asks GitHub, the worktree and `kf-suite-lock`'s record of the runs whether the named commit is pushed, clean and passed `npm run check` and `npm run test:a4`, and says what is missing or cannot be checked; `--check` asks the same before the DONE), `guard.py` (refuses a force push; `test_guard.py`); which integration suites fit, and no mutation commits, by hand.
 
 ### Long agents keep a progress file
 

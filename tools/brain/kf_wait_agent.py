@@ -6,16 +6,21 @@
 
 The first line is what a lead may tell the owner; the report follows. The report defaults to the agent's kf-agent record.
 
-    exit 0  FINISHED AND CHECKED
+    exit 0  FINISHED AND CHECKED                      and what there was nothing to check
     exit 3  SAYS FINISHED, BUT SOMETHING IS MISSING   and what; a report left without its DONE line too
-    exit 4  STOPPED           an error or usage limit, its pane gone, at a question, or BLOCKED in its report
+    exit 4  STOPPED           an error or usage limit, its pane gone, at a question, BLOCKED in its report, or "cannot tell"
     exit 5  QUIET TOO LONG    nothing for IDLE_LIMIT, or for BUSY_LIMIT while it works or its command runs
     exit 1  STILL WORKING     (--now, or the hours ran out)
 
-A builder (its DONE names a commit, or its branch has work from after its start): the commit is the branch's newest on
-GitHub, its worktree is clean, and `npm run check` and `npm run test:a4` passed on that very commit with nothing
-uncommitted and no other recorded test left red. The runs are kf-suite-lock's record (suite-runs.log), never the report.
-Any report: no placeholder, and every part its brief lists as a line "- `## Part`" or the lead names with --part.
+What an agent says of itself is its report's last line (kf_agent_record.says), and only when the report is newer than the
+agent's last prompt.
+- DONE <branch> <sha>: the commit is the branch's newest on GitHub, its worktree is clean, and `npm run check` and
+  `npm run test:a4` passed on that very commit, with no other test left red. The runs are kf-suite-lock's record
+  (suite-runs.log); one counts as a pass only when the test is alone on its line (PLAIN).
+- DONE <name>: enough only when its brief asks for no commit, or with --review.
+- Any report: no placeholder, and every part its brief lists as a line "- `## Part`" or the lead names with --part.
+Its brief is its prompts since the last one with a "Report:" (else all), each with the first .md file it names and any
+other called *brief* or *prompt*.
 """
 import argparse
 import glob
@@ -41,11 +46,16 @@ UNCHANGED = 2 * 60  # a report without a DONE line counts as left behind once un
 POLL = float(os.environ.get('KF_WAIT_POLL', 15))  # an answer counts once two looks this far apart agree
 RUNS = os.path.expanduser('~/.local/share/kf-run/suite-runs.log')
 REQUIRED = ('check', 'test:a4')  # rules.md, "The test commands"; which integration suites fit stays by hand
-CLAIM = re.compile(r'^[`*]*((DONE|BLOCKED)(?=[ :`*]|$).*?)[`*]*\s*$', re.M)
-NAMED = re.compile(r'DONE:?\s+`?([\w./-]+)`?\s+`?([0-9a-f]{7,40})\b')
-PLACEHOLDER = re.compile(r'\b(TBD|TODO|FIXME|PLACEHOLDER)\b|<(sha|branch|result)>|\((pending|still running)\)')
-TEST = re.compile(r'npm run ((?:check|test)(?::[\w-]+)?)(?![\w:-])((?: +-- +[\w -]+)?)')
-
+PLACEHOLDER = re.compile(r'\b(TBD|TODO|FIXME|PLACEHOLDER)\b|<(sha|branch|result)>|\((pending|still running)\)'
+                         r'|: *([Pp]ending|([Ss]till )?[Rr]unning)\W*$')
+FIELDS = ('start', 'slot', 'waited', 'took', 'code', 'busy', 'memory', 'oom', 'folder', 'command', 'peak', 'commit')  # a run
+TEST = re.compile(r'npm run(?: +-\S+)* +((?:check|test)(?::[\w-]+)?)(?![\w:-])(?: +-- +([^;&|<>()]+))?')  # any mention
+PLAIN = re.compile(r'npm run (check|test)(:[\w-]+)?( +-- +[\w-]+( +[\w-]+)*)?'  # the test, its suites,
+                   r'( *(2>&1|(\d|&)?>>? *[\w./~-]+))*'  # redirects,
+                   r'( *\| *(tail|head|grep|tee|cat)( [^;&|<>()`$]*)?)* *')  # and pipes that only show its output
+RUNS_A_TEST = re.compile(r'\bnpm (run (test|check)|test\b)|\brun-ci\.sh|--test\b|\bunittest\b|\bpytest\b')
+ASKS_COMMIT = re.compile(r'\bDONE +\S+ +`?<')  # how a brief asks the report to end: `DONE <branch> <sha>`,
+ASKS_NONE = re.compile(r'[`"\']DONE +[^\s`"\']+[`"\']')  # or `DONE review-spec`
 
 def read(path):
     try:
@@ -72,62 +82,63 @@ def herdr_agent(name):
 
 
 def typed(entry):
-    """The text of a prompt typed to the agent, or None (a tool's result, a notification, Claude Code's own lines)."""
-    if entry.get('type') != 'user' or entry.get('isMeta') or entry.get('isSidechain') or entry.get('isCompactSummary'):
+    """The text of a prompt given to the agent, or None (a tool's result, a notification, Claude Code's own lines)."""
+    if entry.get('isMeta') or entry.get('isSidechain') or entry.get('isCompactSummary'):
         return None
-    text = (entry.get('message') or {}).get('content')
+    given = entry.get('attachment') or {}  # typed while it worked
+    text = given.get('prompt') if given.get('type') == 'queued_command' else \
+        (entry.get('message') or {}).get('content') if entry.get('type') == 'user' else None
     if isinstance(text, list):
         text = ' '.join(p.get('text', '') for p in text if p.get('type') == 'text')
-    return text if text and not text.startswith('<') else None
-
-
-def entries(lines):
-    for line in lines:
-        try:
-            entry = json.loads(line)
-        except ValueError:
-            continue
-        if entry.get('type') in ('user', 'assistant') and entry.get('timestamp'):
-            yield entry, datetime.fromisoformat(entry['timestamp'].replace('Z', '+00:00')).timestamp()
+    kind = (given.get('origin') or entry.get('origin') or {}).get('kind')
+    own = kind in ('task-notification', 'auto-continuation') \
+        or re.match('<(task-notification|local-command|bash-)', text or '')
+    return None if own else text or None
 
 
 def transcript(sid):
-    """{'first': its first prompt, 'prompted': time of its last, 'active': time of its last message (its subagents'
-    too), 'error': the API error it ended on}."""
-    got = {'first': '', 'prompted': 0, 'active': 0, 'error': None}
-    paths = glob.glob(os.path.expanduser(f'~/.claude/projects/*/{sid}.jsonl')) if sid else []
-    if not paths:
-        return got
-    with open(paths[0], errors='replace') as f:
-        got['first'] = next((typed(entry) for entry, _ in entries(f) if typed(entry)), '')
-    with open(paths[0], 'rb') as f:  # the end is enough for the rest, and this runs every POLL
-        f.seek(max(0, os.path.getsize(paths[0]) - 4_000_000))
-        tail = f.read().decode(errors='replace').splitlines()
-    for entry, at in entries(tail):
-        got['active'] = at
-        if typed(entry):
-            got['prompted'] = at
-        failed = entry.get('isApiErrorMessage')
-        got['error'] = ' '.join(p.get('text', '') for p in entry['message']['content']) if failed else None
-    for sub in glob.glob(f'{paths[0][:-len(".jsonl")]}/subagents/**/*.jsonl', recursive=True):
-        got['active'] = max(got['active'], os.path.getmtime(sub))
+    """{'prompts': those of its brief, 'prompted': time of its last prompt (0: no transcript), 'active': time of its
+    last message (its subagents' too), 'error': the API error it ended on}."""
+    got = {'prompts': [], 'prompted': 0, 'active': 0, 'error': None}
+    for path in glob.glob(os.path.expanduser(f'~/.claude/projects/*/{sid}.jsonl')) if sid else []:
+        for line in read(path).split('\n'):
+            try:
+                entry = json.loads(line)
+                at = datetime.fromisoformat(entry['timestamp'].replace('Z', '+00:00')).timestamp()
+            except (ValueError, KeyError):
+                continue
+            prompt = typed(entry)
+            if prompt:
+                got['prompted'] = at
+                got['prompts'] = ([] if 'Report:' in prompt else got['prompts']) + [prompt]
+            if prompt or entry.get('type') in ('user', 'assistant'):
+                got['active'] = at
+                got['error'] = entry['message']['content'][0]['text'] if entry.get('isApiErrorMessage') else None
+        for sub in glob.glob(f'{path[:-len(".jsonl")]}/subagents/**/*.jsonl', recursive=True):
+            got['active'] = max(got['active'], os.path.getmtime(sub))
     return got
 
 
 def background(sid):
-    """(is a command the session started running, the test runs among them): Claude Code gives each its session id."""
-    running, tests = False, set()
+    """(the commands the session started that still run, the test runs among them): Claude Code gives each process its
+    session id."""
+    found = {}
     for pid in filter(str.isdigit, os.listdir('/proc') if sid else []):
         try:
             with open(f'/proc/{pid}/environ', 'rb') as f:
-                if f'CLAUDE_CODE_SESSION_ID={sid}'.encode() not in f.read().split(b'\0'):
-                    continue
-            argv = read(f'/proc/{pid}/cmdline').split('\0')
-        except OSError:
-            continue
-        running = True
-        if os.path.basename((argv + ['', ''])[1]) == 'kf-suite-lock':
-            tests.add(' '.join(argv[2:]).strip())
+                if f'CLAUDE_CODE_SESSION_ID={sid}'.encode() in f.read().split(b'\0'):
+                    found[pid] = read(f'/proc/{pid}/stat').rsplit(')', 1)[-1].split()[1], \
+                        read(f'/proc/{pid}/cmdline').strip('\0').split('\0')
+        except (OSError, IndexError):
+            continue  # it ended meanwhile
+
+    def words(argv):  # of a Claude Code Bash call, only the command itself
+        line = ' '.join(argv)
+        return (line.split(" eval '", 1)[-1] if 'shell-snapshots' in line else line).replace('\n', ' ')[:80]
+    parents = {parent for parent, _ in found.values()}
+    running = sorted({words(argv) for pid, (_, argv) in found.items() if pid not in parents})
+    locked = {' '.join(argv[2:]) for _, argv in found.values() if os.path.basename((argv + [''])[1]) == 'kf-suite-lock'}
+    tests = locked or {words(argv) for _, argv in found.values() if RUNS_A_TEST.search(' '.join(argv))}
     return running, sorted(tests)
 
 
@@ -144,33 +155,31 @@ def git(cwd, *argv):
 
 
 def results(sha):
-    """{'check': 'passed' | 'failed' | 'hidden' | 'dirty', ...}: how each test last ended on a commit."""
+    """{'check': 'passed' | 'failed' | 'unclear' | 'dirty', 'test:integration -- ui-setup': ...}: how each test last
+    ended on a commit. A line that is not PLAIN can fail a test but not pass it."""
     got = {}
-    for row in (line.split('\t') for line in read(RUNS).splitlines()):
-        if len(row) < 12 or not row[11].startswith(sha):
+    for line in read(RUNS).splitlines():
+        run = dict(zip(FIELDS, line.split('\t')))
+        if not run.get('commit', '').startswith(sha):
             continue
-        # Redirects and ( ... ) groups say nothing about the result.
-        command = re.sub(r'&>>?\s*\S+|\d*>>?\s*(&\d|\S+)|\([^()]*\)', '', row[9])
-        if re.search(r'\bcd ', command):
-            continue
-        for m in TEST.finditer(command):
-            test = ' '.join((m[1] + m[2]).split())
-            if row[11] != sha:
-                got.setdefault(test, 'dirty')
-            elif '||' in command or re.search(r';|(?<!&)&(?!&)', command[m.end():]):
-                got[test] = got[test] if got.get(test) in ('passed', 'failed') else 'hidden'
-            elif row[4] != '0':
-                got[test] = 'failed'
-            else:
-                got[test] = 'passed'
-                for other in got:  # a pass of the whole covers its parts
-                    if other.startswith(test + ' ') or test == 'check' and re.match(r'check:|test:unit', other):
-                        got[other] = 'passed'
+        for test, suites in TEST.findall(run['command']):
+            for name in [f'{test} -- {suite}' for suite in re.sub('["\']', ' ', suites).split()] or [test]:
+                if run['commit'] != sha:
+                    got.setdefault(name, 'dirty')
+                elif run['code'] not in ('0', '141'):  # 141: cut short by `| head`
+                    got[name] = 'failed'
+                elif run['code'] == '141' or not PLAIN.fullmatch(run['command']):
+                    got[name] = 'unclear'
+                else:  # a pass of the whole covers its parts
+                    got.update({n: 'passed' for n in [name, *got] if n == name or n.startswith(name + ' -- ')
+                                or name == 'check' and re.match('check:|test:unit', n)})
     return got
 
 
 def work_missing(cwd, branch, sha):
     """What keeps the commit `sha` of `branch` from being finished work: a list of lines, empty when nothing does."""
+    if not os.path.isdir(cwd):
+        return [f'{cwd} is gone, so its work could not be checked']
     ok, full = git(cwd, 'rev-parse', '--verify', '--quiet', f'{sha}^{{commit}}')
     if not ok:
         return [f'there is no commit {sha} in {cwd}']
@@ -199,35 +208,32 @@ def work_missing(cwd, branch, sha):
             out.append('not committed: ' + ', '.join(files[:3]) + (f' and {len(files) - 3} more' if files[3:] else ''))
 
     ok, package = git(cwd, 'show', f'{full}:package.json')
-    scripts = json.loads(package).get('scripts', {}) if ok else {}
+    try:
+        scripts = json.loads(package).get('scripts', {}) if ok else {}
+    except ValueError:
+        return [*out, f'package.json cannot be read at {short}, so its tests are unknown']
     got = results(full)
     say = {None: 'no recorded run of npm run {} on {}', 'dirty': 'npm run {} ran only with uncommitted changes on {}',
-           'hidden': "npm run {}'s result is hidden by what follows it on its command line ({})",
+           'unclear': 'cannot tell whether npm run {} passed on {}: run it again alone on its line',
            'failed': 'npm run {} failed on {} and has not passed since'}
-    for test in [t for t in REQUIRED if t in scripts] + sorted(t for t in got if t not in REQUIRED and got[t] == 'failed'):
-        if got.get(test) != 'passed':
-            out.append(say[got.get(test)].format(test, short))
-    return out
-
-
-def built(cwd, started):
-    """(branch, commit) when the agent's folder is on a branch of its own with work from after `started`; else None."""
-    ok, branch = git(cwd, 'symbolic-ref', '--short', 'HEAD')
-    if not ok or branch in ('main', 'master'):
-        return None
-    ok, head = git(cwd, 'log', '-1', '--format=%ct %H')
-    if ok and (int(head.split()[0]) >= started or git(cwd, 'status', '--porcelain', '--untracked-files=no')[1]):
-        return branch, head.split()[1]
-    return None
+    others = sorted(t for t in got if t not in REQUIRED and got[t] in ('failed', 'unclear'))
+    return out + [say[got.get(t)].format(t, short) for t in [t for t in REQUIRED if t in scripts] + others
+                  if got.get(t) != 'passed']
 
 
 # --- the report
 
-def parts_of(prompt):
-    """The parts an agent's brief (its prompt, and the briefs that names) lists for its report: "- `## Part`" lines."""
-    briefs = [p for p in re.findall(r'~?/[^\s`\'"()]+\.md', prompt) if re.search('brief|prompt', os.path.basename(p))]
-    text = '\n'.join([prompt, *map(read, briefs)])
-    return re.findall(r'^\s*(?:[-*]|\d+\.)\s+`##+ ([^`<]+)`', text, re.M)
+def asked(prompts):
+    """(the parts a brief lists for the report, whether it asks for a commit: True, False, or None when it does not say
+    how the report ends)"""
+    text = '\n'.join(prompts)
+    for prompt in prompts:
+        paths = re.findall(r'~?/[^\s`\'"()]+\.md', re.sub(r'Report: *\S+', '', prompt))
+        for i, path in enumerate(paths):
+            if i == 0 or re.search('brief|prompt', os.path.basename(path)):
+                text += '\n' + read(path)
+    commit = True if ASKS_COMMIT.search(text) else False if ASKS_NONE.search(text) else None
+    return re.findall(r'^\s*(?:[-*]|\d+\.)\s+`##+ ([^`<]+)`', text, re.M), commit
 
 
 def report_missing(text, parts):
@@ -241,62 +247,62 @@ def report_missing(text, parts):
 
 # --- the answer
 
-def look(name, report, parts, since):
-    """One look: (answer, its reasons). `since` is when the waiting began, for an agent that has said nothing yet."""
-    record = kf_agent_record.read(kf_state.NOTES, name) or {}
-    try:
-        agent = herdr_agent(name)
-    except (OSError, ValueError, KeyError, subprocess.TimeoutExpired) as ex:
-        return STOPPED, [f'cannot tell: herdr does not answer ({ex})']
+def look(name, report, parts, review, since, known):
+    """One look: (answer, its reasons). `since` is when the waiting began, for an agent that has said nothing yet;
+    `known` keeps the agent's session and folder for when its pane closes during the wait."""
+    agent = herdr_agent(name)
+    if agent:
+        known.update(sid=(agent.get('agent_session') or {}).get('value'), cwd=agent.get('cwd'))
     status = (agent or {}).get('agent_status')
-    sid = ((agent or {}).get('agent_session') or {}).get('value')
-    talk, now = transcript(sid), time.time()
-    running, tests = background(sid)
-    cwd = record.get('cwd') or (agent or {}).get('cwd') or ''
-    started = datetime.fromisoformat(record['started'].replace('Z', '+00:00')).timestamp() if record.get('started') else now
+    talk, now = transcript(known.get('sid')), time.time()
+    running, tests = background(known.get('sid'))
+    cwd = (kf_agent_record.read(kf_state.NOTES, name) or {}).get('cwd') or known.get('cwd') or kf_state.REPO_DIR
 
     text = read(report)
     written = os.path.getmtime(report) if text else 0
-    stale = written < talk['prompted']  # it answers an earlier prompt
-    claims = [m[1] for m in CLAIM.finditer(text)]
-    claim = claims[-1] if claims else ''
+    stale = bool(text) and written < talk['prompted']  # it answers an earlier prompt, so it says nothing of this one
+    says = None if stale else kf_agent_record.says(text)
     busy = ['it is still working'] if status == 'working' else []
     busy += [f'its own test run is still going: {t}' for t in tests]
-    doing = busy or (['its turn ended, but a command it started in the background is still running'] if running else [])
+    left = [f'a command it started is still running: {c}' for c in running if not tests]
 
-    def missing():
-        named = NAMED.match(claim)
-        here = os.path.isdir(cwd)  # its worktree may be removed already; a named commit is then looked up in this repo
-        work = named.groups() if named else built(cwd, started) if here else None
-        out = [] if claim else ['its report has no DONE line']
-        out += report_missing(text, parts + parts_of(talk['first']))
-        if stale:
-            out.append(f'its report is older than its last prompt ({datetime.fromtimestamp(talk["prompted"]):%H:%M})')
-        if work and claim and not named:
-            out.append('its DONE line names no commit')
-        return out + (work_missing(cwd if here else kf_state.REPO_DIR, *work) if work else []), work
+    if says and says[0] == 'BLOCKED' and not (busy and now - written < SETTLE):
+        return STOPPED, [says[1]]
+    if says and not (busy and now - written < SETTLE):
+        listed, commit = asked(talk['prompts'])
+        out = busy + report_missing(text, parts + listed)
+        if not talk['prompted']:
+            out.append('no transcript of it is at hand (its pane is gone?), so I cannot tell whether its report answers its '
+                       'last prompt')
+        if says[2]:
+            out += work_missing(cwd, *says[1:])
+        elif commit and not review:
+            out.append('its DONE line names no commit, so none of its work could be checked')
+        elif commit is None and not review and talk['prompted']:
+            out.append('its brief does not say how to end, so I cannot tell whether it had work to commit (--review: it '
+                       'had none)')
+        if out:
+            return MISSING, out + left
+        return FINISHED, [f'{says[1]} {says[2][:7]} is on GitHub, nothing is left uncommitted, and its tests passed on it'
+                          if says[2] else 'its report is whole, with no commit to check',
+                          *([] if parts + listed else ['its brief lists no parts, so only its last line and placeholders '
+                                                       'were checked in the report']), *left]
 
-    if claim and not (busy and (stale or now - written < SETTLE)):
-        if claim.startswith('BLOCKED'):
-            return STOPPED, [claim]
-        out, work = missing()
-        if busy or out:
-            return MISSING, busy + out
-        return FINISHED, [f'{work[0]} {work[1][:7]} is on GitHub, nothing is left uncommitted, and its tests passed on it'
-                          if work else 'its report is whole']
     quiet = now - max(talk['active'] or since, 0 if stale else written)
     last = f'last sign of life {mins(quiet)} ago'
     if not agent:
-        return STOPPED, ['its pane is gone and its report has no DONE line']
+        return STOPPED, ['its pane is gone, and its report is not finished']
     if status == 'blocked':
         return STOPPED, ['it is waiting at a question in its pane']
     if talk['error'] and status != 'working':
         return STOPPED, [f'{talk["error"]} ({mins(now - talk["active"])} ago)']
-    if text and not stale and not doing and not claim and now - written >= UNCHANGED:
-        return MISSING, missing()[0]
-    if quiet >= (BUSY_LIMIT if doing else IDLE_LIMIT):
-        return QUIET, [last, *(doing or ['idle, nothing running in the background, no finished report'])]
-    return WORKING, [last, *([f'test run: {t}' for t in tests] or doing or ['between turns'])]
+    if text and not says and not busy and quiet >= (IDLE_LIMIT if left else UNCHANGED):
+        older = f'its report is older than its last prompt ({datetime.fromtimestamp(talk["prompted"]):%H:%M})'
+        return MISSING, [older if stale else 'its report does not end with a DONE line (`DONE <name>` or '
+                         '`DONE <branch> <sha>`)', *left]
+    if quiet >= (BUSY_LIMIT if busy or left else IDLE_LIMIT):
+        return QUIET, [last, *(busy + left or ['idle, nothing running in the background, no finished report'])]
+    return WORKING, [last, *([f'test run: {t}' for t in tests] or busy or left or ['between turns'])]
 
 
 def show(name, answer, reasons, report=None):
@@ -325,6 +331,7 @@ def main(argv=None):
     ap.add_argument('report', nargs='?')
     ap.add_argument('hours', nargs='?', type=float, default=4)
     ap.add_argument('--now', action='store_true')
+    ap.add_argument('--review', action='store_true', help='it had nothing to commit')
     ap.add_argument('--part', action='append', default=[])
     ap.add_argument('--check', action='store_true')
     a = ap.parse_args(argv)
@@ -333,9 +340,12 @@ def main(argv=None):
     if not a.agent:
         ap.error('name the agent')
     report = os.path.expanduser(a.report or (kf_agent_record.read(kf_state.NOTES, a.agent) or {}).get('report') or '')
-    since, before = time.time(), None
+    since, before, known = time.time(), None, {}
     while True:
-        answer, reasons = look(a.agent, report, a.part, since)
+        try:
+            answer, reasons = look(a.agent, report, a.part, a.review, since, known)
+        except Exception as ex:  # never silent: an unforeseen answer of herdr's, git's or a transcript's is said
+            answer, reasons = STOPPED, [f'cannot tell: {ex!r}']
         seen = answer, os.path.getmtime(report) if os.path.exists(report) else 0
         if a.now or answer != WORKING and seen == before:
             break

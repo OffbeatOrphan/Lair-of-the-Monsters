@@ -5,7 +5,8 @@
 # Waits until a slot is free; exits with the command's exit code.
 # Every run is logged (tab-separated) to ~/.local/share/kf-run/suite-runs.log for `kf-suite-trial`, its last field the
 # commit it tested (`<sha>`, or `<sha>+dirty` when anything was uncommitted or changed meanwhile): kf-wait-agent believes
-# only that (#607). A pipe does not hide a failure (pipefail).
+# only that (#607). A pipe does not hide a failure (pipefail): `... | head` that closes the pipe before the command ended
+# gives 141, not 0, since nobody knows how it would have ended. The log keeps the command on one line.
 # ~/.local/bin/kf-suite-lock is a link to this file in the main checkout.
 set -u
 case "${1:-}" in
@@ -28,7 +29,7 @@ busy() { # slots held right now, this run's included
 }
 commit() { # what is being tested: HEAD, "+dirty" with anything uncommitted
   local sha; sha=$(git rev-parse HEAD 2>/dev/null) || { echo -; return; }
-  [ -z "$(git status --porcelain 2>&1)" ] || sha+=+dirty
+  [ -z "$(git --no-optional-locks status --porcelain 2>&1)" ] || sha+=+dirty
   echo "$sha"
 }
 avail_mb() { awk '/MemAvailable/ {print int($2/1024)}' /proc/meminfo; }
@@ -54,6 +55,7 @@ while :; do
       systemd-run --user --scope -q --unit="$unit" -p MemoryMax=6G -p MemorySwapMax=0 bash -o pipefail -c "$cmd"
       rc=$?
       [ "$(commit)" = "$tested" ] || tested="${tested%+dirty}+dirty"
+      [ $rc -ne 141 ] || echo "kf-suite-lock: 141: the pipe closed before the command ended (| head?), so its result is unknown" >&2
       kill "$sampler" 2>/dev/null; wait "$sampler" 2>/dev/null
       read -r maxb mina < "$stats" 2>/dev/null || { maxb=?; mina=?; }
       rm -f "$stats"
@@ -64,9 +66,10 @@ while :; do
       echo "$j" | grep -q -i -E "oom-kill|killed by the OOM" && oom=1
       [ $rc -eq 137 ] && oom=1
       peak=$(echo "$j" | grep -o -E '[0-9.]+[KMG] memory peak' | tail -1 | cut -d' ' -f1)
+      line=${cmd//$'\n'/; }; line=${line//$'\t'/ }
       printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' \
         "$(date -u -d "@$start" +%FT%TZ)" "$slot" "$((start-asked))" "$(( $(date +%s)-start ))" \
-        "$rc" "$maxb" "$mina" "$oom" "$PWD" "$cmd" "${peak:-?}" "$tested" >> "$log"
+        "$rc" "$maxb" "$mina" "$oom" "$PWD" "$line" "${peak:-?}" "$tested" >> "$log"
       exit $rc
     fi
     exec {fd}>&-
