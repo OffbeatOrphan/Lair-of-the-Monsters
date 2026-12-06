@@ -7,8 +7,9 @@ import re
 import unittest
 
 import board_asks as ba
+import board_quest_page as bqp
 import board_samples as s
-from test_board_who import Board, open_node
+from test_board_who import Board, agent, open_node
 from test_statusboard import text_of
 
 
@@ -121,6 +122,41 @@ class OffTheRoad(unittest.TestCase):
         self.assertIn('milestones: issues(labels:["milestone:current","milestone:paused","milestone:finished"]', ba.graphql('o/r').replace(', ', ','))
 
 
+class SideQuests(unittest.TestCase):
+    """Each side quest by what it is (#653): free, waiting on another, saved, in hand, done."""
+
+    def board(self, *side, **more):
+        return Board([], side=side, **more)
+
+    def rows(self, board):
+        """Each row of the box, in order: (its icon's state, its words)."""
+        box = re.search(r'<section id="side".*?</section>', board.page, re.S).group(0)
+        icons = {re.sub(r'\s', '', svg): state for state, svg in bqp.ICON.items()}
+        return [(icons[re.sub(r'\s', '', re.search(r'<svg.*?</svg>', row, re.S).group(0))], text_of(row))
+                for row in re.findall(r'<li class="q".*?</li>', box, re.S)]
+
+    def test_one_that_waits_on_another_says_so_and_comes_after_it(self):
+        chain = [s.issue_answer(852, 'Third', '', blocked_by=[(853, 'Second', 'OPEN')]),
+                 s.issue_answer(853, 'Second', '', blocked_by=[(854, 'First', 'OPEN'), (840, 'Old', 'CLOSED')]),
+                 s.issue_answer(854, 'First', '', blocked_by=[(840, 'Old', 'CLOSED')]), s.issue_answer(855, 'Alone', '')]
+        self.assertEqual(self.rows(self.board(*chain)), [
+            ('free', '#854 First Say: /side-quest #854'), ('held', '#853 Second Waits on #854 First.'),
+            ('held', '#852 Third Waits on #853 Second.'), ('free', '#855 Alone Say: /side-quest #855')])
+
+    def test_one_that_waits_on_work_not_in_the_box_says_so_too(self):
+        node = s.issue_answer(852, 'Wicks', '', blocked_by=[(812, 'The token bucket (spec #800)', 'OPEN'), (813, 'Retry', 'OPEN')])
+        self.assertEqual(self.rows(self.board(node)), [('held', '#852 Wicks Waits on #812 The token bucket; #813 Retry.')])
+
+    def test_a_loop_of_links_hides_none(self):
+        loop = [s.issue_answer(852, 'A', '', blocked_by=[(853, 'B', 'OPEN')]), s.issue_answer(853, 'B', '', blocked_by=[(852, 'A', 'OPEN')])]
+        self.assertEqual([w for _, w in self.rows(self.board(*loop))], ['#852 A Waits on #853 B.', '#853 B Waits on #852 A.'])
+
+    def test_one_on_the_road_or_on_a_paused_milestone_is_no_side_quest(self):
+        maps = OffTheRoad.MAPS
+        nodes = [s.issue_answer(852, 'Road', '', above=[800]), s.issue_answer(853, 'Paused', '', above=[530, 700]), s.issue_answer(854, 'Off', '', above=[646, 183])]
+        self.assertEqual([w for _, w in self.rows(self.board(*nodes, maps=maps))], ['#854 Off Say: /side-quest #854'])
+
+
 class Tracker(unittest.TestCase):
     def test_chores_with_the_last_say_line_of_their_body(self):
         self.assertEqual(ba.read_chores(s.GRAPHQL['data']['asks']), s.CHORES)
@@ -141,11 +177,6 @@ class Tracker(unittest.TestCase):
         self.assertEqual([(q['number'], q['why'], q['say']) for q in got], [
             (1, 'its checks failed', 'fix PR #1'), (2, 'its checks failed', 'fix PR #2'),
             (3, 'it conflicts with lamps', 'fix PR #3'), (4, 'it conflicts with main and its checks failed', 'fix PR #4')])
-
-    def test_a_side_quest_issue_with_no_say_line_says_kf(self):
-        node = s.issue_answer(852, 'Sort the wicks', 'Free work.')
-        got = ba.read_side_quests(dict(s.GRAPHQL['data']['asks'], sideQuests={'nodes': [node]}), [])
-        self.assertEqual(got[0]['say'], '/kf #852')
 
     def test_the_open_prs_from_the_answer(self):
         prs = ba.read_prs(s.GRAPHQL['data']['asks'])

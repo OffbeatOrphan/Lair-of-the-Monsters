@@ -20,11 +20,11 @@ from board_words import e, purpose, say
 
 ISSUES = 'nodes{number title url body state}'
 CHORES = f'chores: issues(labels:["chore"],states:OPEN,first:30,orderBy:{{field:CREATED_AT,direction:ASC}}){{{ISSUES}}}'
-SIDE_QUESTS = ('sideQuests: issues(labels:["side-quest"],first:30,orderBy:{field:UPDATED_AT,direction:DESC})'
-               f'{{{ISSUES}}}')
 SAY = re.compile(r'Say:\s*`([^`]+)`')
 # the tickets above one, six deep (a chain of single parents costs GitHub nothing; a nested list would)
 ABOVE = 'parent{number ' * 6 + '}' * 6
+SIDE_QUESTS = ('sideQuests: issues(labels:["side-quest"],first:30,orderBy:{field:UPDATED_AT,direction:DESC}){nodes{number title url '
+               'body state assignees(first:1){nodes{login}} blockedBy(first:20){nodes{number title state}} ' + ABOVE + '}}')
 # every Milestone's map; its label events say when it was made the current one
 MILESTONES = (f'milestones: issues(labels:{json.dumps(list(kf_state.MILESTONE_LABELS))},first:50,orderBy:{{field:CREATED_AT,'
               'direction:DESC}){nodes{number labels(first:20){nodes{name}}}}')
@@ -109,7 +109,8 @@ def on_a_milestone(repository, issues, quest):
             if {x['name'] for x in m['labels']['nodes']} & {kf_state.CURRENT, kf_state.PAUSED}}
     steps = {st['number'] for p in (quest or {}).get('paths') or [] for st in bs.steps(p['items']) if st['number']}
     parent = {n: (i.get('parent') or {}).get('number') for n, i in (issues or {}).items()}
-    for t in (c for p in repository['pullRequests']['nodes'] for c in p['closingIssuesReferences']['nodes']):
+    closing = [c for p in repository['pullRequests']['nodes'] for c in p['closingIssuesReferences']['nodes']]
+    for t in closing + repository['sideQuests']['nodes']:
         while t and t.get('parent'):
             parent[t['number']] = t['parent']['number']
             t = t['parent']
@@ -123,6 +124,22 @@ def on_a_milestone(repository, issues, quest):
             number = parent.get(number)
         return False
     return is_on
+
+
+def in_order(quests, waits):
+    """The side quests in the order to start them: each after the ones it waits on (`waits` {n: the numbers}), a chain
+    together; a loop of links as it comes."""
+    out = []
+
+    def add(q):
+        if q not in out and all(x in out for x in quests if x['number'] in waits[q['number']]):
+            out.append(q)
+            for x in quests:
+                if q['number'] in waits[x['number']]:
+                    add(x)
+    for q in quests:
+        add(q)
+    return out + [q for q in quests if q not in out]
 
 
 def read_side_quests(repository, prs, leads=(), agents=(), issues=None, quest=None):
@@ -146,16 +163,29 @@ def read_side_quests(repository, prs, leads=(), agents=(), issues=None, quest=No
             who = on([c['number'] for c in p['closes']], p['head'])
             busy = who or p['rerun'] and p['mergeable'] != 'CONFLICTING'
             stuck.append({'kind': 'pr', 'number': p['number'], 'title': p['title'], 'url': p['url'], 'why': why, 'on': who,
-                          'say': '' if busy else f"fix PR #{p['number']}", 'done': False})
-    quests = []
+                          'state': bs.WORKING if busy else bs.FREE, 'say': '' if busy else f"fix PR #{p['number']}"})
+    quests, done, waits = [], [], {}
     for i in repository['sideQuests']['nodes']:
-        n, done = i['number'], i['state'] == 'CLOSED'
-        busy = '' if done else on([n])
-        claimed = not busy and not done and board_who.claimed([n], issues)
-        who = 'Claimed, waiting.' if claimed else busy
-        quests.append({'kind': 'issue', 'number': n, 'title': i['title'], 'url': i['url'], 'why': '', 'on': who, 'claimed': claimed,
-                       'say': '' if done or who else _say(i['body']) or f'/kf #{n}', 'done': done})
-    return stuck + [q for q in quests if not q['done']] + [q for q in quests if q['done']]
+        n = i['number']
+        if is_on(n):
+            continue
+        q = {'kind': 'issue', 'number': n, 'title': i['title'], 'url': i['url'], 'why': '', 'on': '', 'state': bs.DONE, 'say': ''}
+        if i['state'] == 'CLOSED':
+            done.append(q)
+            continue
+        quests.append(q)
+        blockers = [b for b in i['blockedBy']['nodes'] if b['state'] != 'CLOSED']
+        waits[n] = {b['number'] for b in blockers}
+        busy = on([n])
+        if busy:
+            q.update(state=bs.WORKING, on=busy)
+        elif blockers:
+            q.update(state=bs.HELD, on='Waits on ' + '; '.join(f"#{b['number']} {board_quest.clean(b['title'])}" for b in blockers) + '.')
+        elif i['assignees']['nodes']:
+            q.update(state=bs.CLAIMED, on='Claimed, waiting.')
+        else:
+            q.update(state=bs.FREE, say=f'/side-quest #{n}')
+    return stuck + in_order(quests, waits) + done
 
 
 def gather(ctx):
@@ -224,10 +254,9 @@ def _side_html(snap):
         else:
             head = f'{link}#{q["number"]} {e(q["title"])}</a>'
         say_it = ('An agent does it. ' if q['kind'] == 'pr' else '') + f'Say: <code>{e(q["say"])}</code>'
-        icon = (bs.DONE if q['done'] else bs.FREE if q['say'] else bs.CLAIMED if q.get('claimed') else bs.WORKING)
-        rows.append(f'<li class="q"{" data-done" if q["done"] else ""}>'
-                    f'{bqp.icon(icon)}<div>{head}'
-                    + (f' <span class="say">{say_it}</span>' if q['say'] and not q['done'] else
+        rows.append(f'<li class="q"{" data-done" if q["state"] == bs.DONE else ""}>'
+                    f'{bqp.icon(q["state"])}<div>{head}'
+                    + (f' <span class="say">{say_it}</span>' if q['say'] else
                        f' <span class="say">{e(q["on"])}</span>' if q['on'] else '') + '</div></li>')
     if not any(q['kind'] == 'issue' for q in snap.get('side_quests') or []):
         rows.append(f'<li class="muted later">{e(ASK if _sort_done(snap) else SORT_493)}</li>')

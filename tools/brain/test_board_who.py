@@ -234,11 +234,10 @@ class StuckPrs(unittest.TestCase):
         self.assertIn('Say: fix PR #586', box)
 
     def test_a_side_quest_someone_is_on_has_nothing_to_say(self):
-        side = [dict(s.issue_answer(850, 'Tidy the lamp names', 'Say: `start it`'))]
+        side = [s.issue_answer(850, 'Tidy the lamp names', '')]
         self.assertIn('Being worked on: a1.', Board([SPEC], side=side, agents=[agent('a1', 850)]).box('side'))
-        self.assertNotIn('start it', Board([SPEC], side=side, agents=[agent('a1', 850)]).box('side'))
-        self.assertIn('Claimed, waiting.', Board([SPEC], [open_node(850, assignees=['x'])], side=side).box('side'))
-        self.assertIn('start it', Board([SPEC], side=side).box('side'))
+        self.assertNotIn('/side-quest #850', Board([SPEC], side=side, agents=[agent('a1', 850)]).box('side'))
+        self.assertIn('/side-quest #850', Board([SPEC], side=side).box('side'))
 
 
 class OnlyTheOwnerStarts(unittest.TestCase):

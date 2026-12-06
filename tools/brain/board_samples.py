@@ -129,11 +129,11 @@ PRS = [
 ]
 SIDE_QUESTS = [
     {'kind': 'pr', 'number': 831, 'title': 'Wicks: merge the two lists', 'url': PRS[0]['url'],
-     'why': 'it conflicts with main and its checks failed', 'on': '', 'say': 'fix PR #831', 'done': False},
-    {'kind': 'issue', 'number': 850, 'title': 'Tidy the lamp test names', 'url': url(850), 'why': '',
-     'on': '', 'claimed': False, 'say': 'start side quest #850', 'done': False},
-    {'kind': 'issue', 'number': 851, 'title': 'Spell the wick sizes one way', 'url': url(851), 'why': '', 'on': '', 'claimed': False, 'say': '',
-     'done': True},
+     'why': 'it conflicts with main and its checks failed', 'on': '', 'state': bs.FREE, 'say': 'fix PR #831'},
+    {'kind': 'issue', 'number': 850, 'title': 'Tidy the lamp test names', 'url': url(850), 'why': '', 'on': '',
+     'state': bs.FREE, 'say': '/side-quest #850'},
+    {'kind': 'issue', 'number': 851, 'title': 'Spell the wick sizes one way', 'url': url(851), 'why': '', 'on': '',
+     'state': bs.DONE, 'say': ''},
 ]
 CHORES = [
     {'number': 860, 'title': 'Delete the merged branches', 'url': url(860), 'say': 'delete the 37 merged branches'},
@@ -141,9 +141,17 @@ CHORES = [
 ]
 
 
-def issue_answer(number, title, body, state='OPEN'):
-    """A `chore` or `side-quest` issue as the tracker's GraphQL answer gives it (board_asks reads it back)."""
-    return {'number': number, 'title': title, 'url': url(number), 'body': body, 'state': state}
+def under(*numbers):
+    """A ticket's `parent` in that answer: the tickets above it, the nearest first."""
+    return {'number': numbers[0], 'parent': under(*numbers[1:])} if numbers else None
+
+
+def issue_answer(number, title, body, state='OPEN', blocked_by=(), assignees=(), above=(), closed_at=None, reason=None):
+    """A `chore` or `side-quest` issue as the tracker's GraphQL answer gives it (board_asks reads it back); `blocked_by`
+    (number, title, state) each, `above` the tickets above it."""
+    return {'number': number, 'title': title, 'url': url(number), 'body': body, 'state': state, 'parent': under(*above),
+            'assignees': {'nodes': [{'login': a} for a in assignees]}, 'closedAt': closed_at, 'stateReason': reason,
+            'blockedBy': {'nodes': [{'number': n, 'title': t, 'state': st} for n, t, st in blocked_by]}}
 
 
 CHORE_NODES = [
@@ -153,7 +161,7 @@ CHORE_NODES = [
                  'Say (example): `the lamp shop has it wrong`. Say: `the lamp shop check-in is fine`'),
 ]
 SIDE_QUEST_NODES = [
-    issue_answer(850, 'Tidy the lamp test names', 'Free work.\n\nSay: `start side quest #850`'),
+    issue_answer(850, 'Tidy the lamp test names', 'Free work.'),
     issue_answer(851, 'Spell the wick sizes one way', 'Done already.', state='CLOSED'),
 ]
 
@@ -162,11 +170,6 @@ def milestone_node(number, *labels, set_at=()):
     """A Milestone's map as board_asks' query gives it: its labels, and each time it was made the current one."""
     return {'number': number, 'labels': {'nodes': [{'name': n} for n in labels]}, 'timelineItems': {'nodes': [
         {'createdAt': at, 'label': {'name': 'milestone:current'}} for at in set_at]}}
-
-
-def under(*numbers):
-    """A ticket's `parent` in that answer: the tickets above it, the nearest first."""
-    return {'number': numbers[0], 'parent': under(*numbers[1:])} if numbers else None
 
 
 MILESTONE_NODES = [milestone_node(800, 'wayfinder:map', 'milestone:current', set_at=['2026-12-01T09:00:00Z'])]
