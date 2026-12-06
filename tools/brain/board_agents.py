@@ -19,7 +19,6 @@ from kf_state import REPO_DIR
 from board_words import ago, e, first_sentence, iso, plain
 
 HERDR_STATUS = {'working': 'working', 'blocked': 'asking'}  # any other, without a DONE: idle
-DONE = re.compile(r'DONE [\w./-]+( [0-9a-f]{7,40})?$')  # a builder's `DONE <branch> <sha>`; a review's `DONE review-spec`
 
 
 def herdr_agents():
@@ -67,9 +66,8 @@ def read_progress(report):
 
 
 def says_done(report):
-    """Whether a report ends with its DONE line (`DONE <branch> <sha>`, or a name alone: `DONE review-spec`)."""
-    lines = _lines(report)
-    return bool(lines) and bool(DONE.match(lines[-1].strip()))
+    """Whether a report ends with its DONE line (kf_agent_record.says)."""
+    return (kf_agent_record.says('\n'.join(_lines(report) or [])) or [''])[0] == 'DONE'
 
 
 def agent(a, record):
