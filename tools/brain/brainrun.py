@@ -1979,6 +1979,9 @@ def play_check(cfg, io, kind, steps):
                 secrets = io.secret_values()
                 check['settings'] = io.snapshot()
                 check['head'], check['dirty'] = io.git_info()
+                batch = batchgo.played(check['head'], (cfg.get('drill_title'), cfg.get('drill_episode')), cfg.get('batches', batchgo.BATCHES))
+                if batch and not check['version']:  # (#667) the waiting changes this check plays, for drill.mark and diagnosis.record
+                    _write(os.path.join(run_dir, batchgo.PLAYED), json.dumps(batch, indent=1))
                 check['commit'] = check['version']['commit'] if check['version'] else io.image_label()
                 _write(os.path.join(run_dir, 'settings.json'), json.dumps(check['settings'], indent=1, sort_keys=True))
                 say(f'{STEP}{DRAW}')

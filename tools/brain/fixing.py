@@ -122,7 +122,8 @@ def ticket_text(row, sections, check):
                   sections['Fix'], '', f'- [ ] The owner says yes or no on asking {labels} by its native name.']
         return title, '\n'.join(lines) + '\n', HUMAN
     lines += ['', f"The Casebook entry: `tools/brain/casebook/{row['file']}`.", '',
-              '## Proving the fix', '', 'Once the fix is merged, a Drill-down on the failed title proves it (#272); the '
+              '## Proving the fix', '', 'One Drill-down on the failed title proves the fix (#272): the one `batchcheck.py` plays with the '
+              'waiting batch before the merge (#667), or, for a fix that went in without it, one after the merge; the '
               'entry moves to `proved fixed` only after the Drill-down plays with no new failure'
               + ('; the play froze while watched, so the Drill-down watches it as the full check does (--full)'
                  if any(p.get('froze') for p in row['proved_in']) else '') + ':', '']
