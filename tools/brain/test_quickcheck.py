@@ -1662,7 +1662,7 @@ class RealPartsTest(unittest.TestCase):
         body = json.dumps({'streams': [BEST, {'name': 'KaijuFlow', 'title': 'A'}]}).encode()
         pressed = []
         with mock.patch.object(common, 'get', return_value=(200, {}, body, {'ready': 1.0, 'total': 1.2})) as get, \
-                mock.patch.object(common, 'play_stream', side_effect=lambda st, timeout: pressed.append((st, timeout)) or
+                mock.patch.object(common, 'play_stream', side_effect=lambda st, timeout, measure: pressed.append((st, timeout)) or
                                   {'plays': True, 'first_byte_s': 2.0}):
             real = brainrun.RealIO(self.cfg)
             real.sleep = lambda s: None
