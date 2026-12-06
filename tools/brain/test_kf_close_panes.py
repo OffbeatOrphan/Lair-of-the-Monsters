@@ -30,7 +30,9 @@ def say(**result):
 def fail(code):
     print(json.dumps({'error': {'code': code}}), file=sys.stderr)
     sys.exit(1)
-if what == ['agent', 'list']:
+if what == ['tab', 'get']:
+    say(tab={'pane_count': len([p for p in panes if p['tab_id'] == arg[0]])})
+elif what == ['agent', 'list']:
     say(agents=panes)
 elif what == ['agent', 'get']:
     found = [p for p in panes if p['name'] == arg[0]]
@@ -46,8 +48,18 @@ else:
         print(looks[0])
         if looks[1:]:
             looks.pop(0)
+    elif what == ['pane', 'move']:  # a pane of a tab not on screen gets its new size only with the next split or close
+        assert arg[1:] == ['--new-tab', '--label', pane['name'], '--no-focus'], arg
+        pane['tab_id'] = 'new'
+    elif what == ['pane', 'split']:
+        assert pane['tab_id'] == 'new' and '--no-focus' in arg, arg
+        panes.append({'name': None, 'pane_id': 'w7:spare', 'tab_id': 'new'})
+        say(pane=panes[-1])
     elif what == ['pane', 'close']:
         panes.remove(pane)
+        if pane['pane_id'] == 'w7:spare':
+            big = next(p for p in panes if p['tab_id'] == 'new')
+            big['scroll']['viewport_rows'], big['screens'] = 44, big['big']
     with open(home + '/herdr.json', 'w') as f:
         json.dump(panes, f)
 '''
@@ -131,7 +143,8 @@ class Case(unittest.TestCase):
         self.addCleanup(p.wait)
         self.addCleanup(p.kill)
         self.panes.append({'name': name, 'agent': 'claude', 'pane_id': f'w7:p{len(self.panes)}', 'agent_status': 'done',
-                           'agent_session': {'value': sid}, 'cwd': cwd, 'focused': False, 'scroll': {'offset_from_bottom': 0},
+                           'agent_session': {'value': sid}, 'cwd': cwd, 'focused': False,
+                           'tab_id': 'w7:t1', 'scroll': {'offset_from_bottom': 0, 'viewport_rows': 18},
                            'pid': p.pid, 'argv': ['claude', '--model', 'opus', '--effort', 'high'], 'screens': [screen()], **facts})
 
     def talk(self, *entries, prompt='Fix it. End with `DONE <branch> <sha>`.', sid=SID):
@@ -291,7 +304,7 @@ class StaysOpen(Case):
             with self.subTest(shown):
                 self.panes[0]['screens'] = [shown]
                 self.stays('cannot be seen')
-        self.panes[0].update(screens=[screen()], scroll={'offset_from_bottom': 4})
+        self.panes[0].update(screens=[screen()], scroll={'offset_from_bottom': 4, 'viewport_rows': 18})
         self.stays('cannot be seen')
 
     def test_the_pane_the_owner_is_in(self):
@@ -334,6 +347,127 @@ class StaysOpen(Case):
     def test_dry_closes_nothing(self):
         self.assertEqual(self.run_it('--dry'), [])
         self.assertIn('fix-812: would close', self.out)
+
+
+class TooSmall(Case):
+    """In a stack of panes the lower ones are 2 rows high: no input line shows. One that may close by everything else gets a
+    tab of its own, where it does."""
+
+    def setUp(self):
+        super().setUp()
+        self.panes[0].update(scroll={'offset_from_bottom': 0, 'viewport_rows': 2}, screens=['◐ medium'], big=[screen()])
+        self.pane('other', 'other-session', self.lantern, kf_agent=False)
+
+    def tab(self):
+        with open(f'{self.home}/herdr.json') as f:
+            return json.load(f)[0]['tab_id']
+
+    def test_it_closes_once_its_input_line_is_seen_to_be_empty(self):
+        self.closes()
+
+    def test_text_in_its_input_line(self):
+        self.panes[0]['big'] = [screen('half a thou')]
+        self.stays('typed in the input line')
+        self.assertEqual(self.tab(), 'new')
+
+    def test_one_that_stays_open_anyway_is_not_moved(self):
+        self.unmerge()
+        self.stays('not in main yet')
+        self.assertEqual(self.tab(), 'w7:t1')
+
+    def test_dry_moves_nothing(self):
+        self.assertEqual(self.run_it('--dry'), [])
+        self.assertIn('would close', self.out)
+        self.assertEqual(self.tab(), 'w7:t1')
+
+    def test_alone_in_its_tab_there_is_no_more_room(self):
+        self.panes.pop()
+        self.stays('cannot be seen')
+        self.assertEqual(self.tab(), 'w7:t1')
+
+
+class NoCommit(Case):
+    """A reviewer or a researcher: no work of its own. Its kf-agent record has the commit its folder was at and the session
+    that started it."""
+
+    def setUp(self):
+        super().setUp()
+        self.talk(prompt='Review it. End with `DONE review-spec`.')
+        self.say('All good.\n\nDONE review-spec\n')
+        self.pane('lead', LEAD, self.lantern, kf_agent=False)
+        self.record(commit=self.sha, lead=LEAD)
+
+    def test_closes_30_minutes_after_the_work_it_looked_at_is_merged(self):
+        self.closes()
+        self.unmerge()
+        self.merge(ago=10 * MIN)
+        self.stays('closes in 20 min')
+
+    def test_the_work_is_not_merged_yet(self):
+        self.unmerge()
+        self.merge(into='lamps-800')
+        self.stays('not in main yet')
+
+    def test_started_on_main_itself_it_belongs_to_no_merge(self):
+        start = self.git('rev-parse', 'main', cwd=self.lantern)  # main has moved on since
+        self.record(commit=start, lead=LEAD)
+        self.stays('the session that started it')
+        self.record(commit=self.sha, lead=LEAD, started=kf_state.iso(time.time() - 35 * MIN))  # merged before it started
+        self.stays('the session that started it')
+
+    def test_closes_30_minutes_after_the_handoff(self):
+        self.record(commit=self.git('rev-parse', 'main', cwd=self.lantern), lead=LEAD)
+        self.panes.pop()
+        self.talk(sid=LEAD)
+        os.utime(f'{self.home}/.claude/projects/-wt/{LEAD}.jsonl', (time.time() - 12 * MIN,) * 2)
+        self.stays('closes in 18 min')
+        self.talk(sid=LEAD)
+        self.closes()
+
+    def test_a_handoff_it_cannot_be_sure_of(self):
+        self.record(commit=None, lead=LEAD)
+        self.panes[1]['agent_session'] = None  # herdr does not know whose session that is: it may be the lead
+        self.talk(sid=LEAD)
+        self.stays('the session that started it')
+        self.panes.pop()
+        os.remove(f'{self.home}/.claude/projects/-wt/{LEAD}.jsonl')
+        self.stays('the session that started it')
+        self.record()  # a record from before #674
+        self.stays('the session that started it')
+
+    def test_a_handoff_does_not_close_a_builder(self):
+        self.talk()
+        self.say(f'DONE fix-812 {self.sha}\n')
+        self.unmerge()
+        self.merge(into='lamps-800')
+        self.panes.pop()
+        self.talk(sid=LEAD)
+        self.stays('not in main yet')
+
+    def test_kf_agents_record_has_both(self):
+        subprocess.run(['python3', '-I', f'{HERE}/kf_agent_record.py', 'fix-812', '--cwd', self.wt], check=True, text=True,
+                       input=f'Report: {self.report}', env=dict(self.env, HERDR_ENV='1', CLAUDE_CODE_SESSION_ID=LEAD))
+        got = kf_agent_record.read(self.notes, 'fix-812')
+        self.assertEqual((got['commit'], got['lead']), (self.sha, LEAD))
+        subprocess.run(['python3', '-I', f'{HERE}/kf_agent_record.py', 'fix-812', '--cwd', self.home], check=True, text=True,
+                       input='', env=dict(self.env, HERDR_ENV='', CLAUDE_CODE_SESSION_ID=LEAD))  # no repo, outside herdr
+        got = kf_agent_record.read(self.notes, 'fix-812')
+        self.assertEqual((got['commit'], got['lead']), (None, None))
+
+
+class BringBack(Case):
+    def test_the_log_says_how(self):
+        self.panes[0]['argv'] += ['--resume', 'an-older-id', '--tools', 'Bash,Read']
+        self.closes()
+        with open(f'{self.home}/.local/share/kf-run/closed-panes.log') as f:
+            said = f.read()
+        self.assertIn(f'--cwd {self.wt} --env KF_AGENT=fix-812', said)
+        self.assertIn(f'herdr agent start fix-812 --kind claude --pane "$p" -- --model opus --effort high --tools Bash,Read --resume {SID}\n', said)
+        self.assertNotIn('an-older-id', said)
+
+    def test_a_log_that_cannot_be_written_closes_nothing(self):
+        self.write('.local/share/kf-run/closed-panes.log/x', '')
+        self.stays('cannot tell')
 
 
 if __name__ == '__main__':

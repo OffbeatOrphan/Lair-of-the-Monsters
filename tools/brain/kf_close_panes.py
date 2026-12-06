@@ -5,6 +5,7 @@ import glob
 import json
 import os
 import re
+import shlex
 import sys
 import time
 
@@ -17,12 +18,19 @@ import kf_state  # noqa: E402
 import kf_wait_agent  # noqa: E402
 from kf_wait_agent import git  # noqa: E402
 
+LOG = os.path.expanduser('~/.local/share/kf-run/closed-panes.log')
 WAIT = 30 * 60  # seconds: the owner's time to read a pane (rules.md)
 PAUSE = float(os.environ.get('KF_CLOSE_PAUSE', 2))  # seconds between the two looks at the pane
+
+ROWS = 10  # a pane of fewer may not show its input line
 
 
 class Open(Exception):
     """Why a pane stays open."""
+
+
+class TooSmall(Open):
+    """Its input line does not show for lack of rows."""
 
 
 class Main:
@@ -51,13 +59,29 @@ class Main:
         return min((at for sha, at in self.line if sha in holds), default=None)
 
 
-def merged_since(main, branch, sha):
+def merged_since(main, sha):
     """When a builder's work came into main."""
     ok, full = git(main.repo, 'rev-parse', '--verify', '--quiet', f'{sha}^{{commit}}')
     at = main.since(full) if ok else None
     if not at:
         raise Open('its work is not in main yet')
     return at
+
+
+def belongs_since(main, record, agents):
+    """When the work a helper without a commit of its own belongs to came into main, or its lead handed off: the first."""
+    commit, lead, times = record.get('commit'), record.get('lead'), []
+    merged = commit and commit not in dict(main.line) and main.since(commit)
+    if merged and merged > board_agents.epoch(record['started']):  # else its folder was at main: it belongs to no merge
+        times.append(merged)
+    live = [(a.get('agent_session') or {}).get('value') for a in agents]
+    said = glob.glob(os.path.expanduser(f'~/.claude/projects/*/{lead}.jsonl')) if lead else []
+    if said and lead not in live and None not in live:  # gone from herdr: its last word was the handoff
+        times.append(max(map(os.path.getmtime, said)))
+    if not times:
+        raise Open('the work it belongs to is not in main yet (or cannot be told), and the session that started it is not '
+                   'known to have handed off')
+    return min(times)
 
 
 def newer_work(main, branch):
@@ -110,9 +134,21 @@ def pane_free(agent):
     screen = kf_compact.screen_of(s)
     rows, box = kf_compact.input_rows(screen), kf_compact.box_rows(screen)
     if rows is None or '↑' in box[0]:
-        raise Open('its input line cannot be seen (a menu is open, or the pane is too small)')
+        small = (pane.get('scroll') or {}).get('viewport_rows', ROWS) < ROWS
+        raise (TooSmall if small else Open)('its input line cannot be seen (a menu is open, or the pane is too small)')
     if rows != ['']:
         raise Open('something is typed in the input line')
+
+
+def make_room(agent):
+    """Give a pane of a few rows a tab of its own, the owner's focus and what is typed in it left as they are. herdr gives a
+    pane that is not on screen its new size only at the next split or close, so one is made and closed."""
+    herdr, pane = kf_compact.herdr, agent['pane_id']
+    if json.loads(herdr('tab', 'get', agent['tab_id']))['result']['tab']['pane_count'] < 2:
+        raise Open('its input line cannot be seen, and its tab has no more room')
+    herdr('pane', 'move', pane, '--new-tab', '--label', agent['name'], '--no-focus')
+    spare = json.loads(herdr('pane', 'split', '--pane', pane, '--direction', 'down', '--no-focus'))['result']['pane']['pane_id']
+    herdr('pane', 'close', spare)
 
 
 def last_words(sid):
@@ -129,9 +165,21 @@ def last_words(sid):
     return words
 
 
+def note_down(agent, argv):
+    """Log how to bring the pane back, before it closes."""
+    argv = re.sub(r'\0(--resume|-r)\0[^\0]*|\0(--continue|-c)(?=\0|$)', '', '\0'.join(['', *argv])).split('\0')[1:]
+    name, folder = agent['name'], shlex.quote(agent['cwd'])
+    os.makedirs(os.path.dirname(LOG), exist_ok=True)
+    with open(LOG, 'a') as f:
+        f.write(f"{kf_state.iso(time.time())} closed {name}. To bring it back, in a herdr pane:\n"
+                f"  mkdir -p {folder}; p=$(herdr pane split --current --direction down --cwd {folder} --env KF_AGENT={name} --no-focus"
+                " | python3 -Ic 'import json,sys; print(json.load(sys.stdin)[\"result\"][\"pane\"][\"pane_id\"])')\n"
+                f'  herdr agent start {name} --kind claude --pane "$p" -- {shlex.join([*argv, "--resume", agent["agent_session"]["value"]])}\n')
+
+
 # --- the answer
 
-def check(agent, main):
+def check(agent, main, agents, dry):
     """The claude arguments of a helper whose pane may close now; raises Open with why it stays open."""
     name, notes = agent.get('name'), kf_state.NOTES
     record = kf_agent_record.read(notes, name) if name else None
@@ -139,8 +187,11 @@ def check(agent, main):
         raise Open('not a helper kf-agent started')
     if kf_now.read(notes, name):
         raise Open('not a helper only: it leads (it has a now-file)')
-    argv = claude_of(agent)
-    pane_free(agent)
+    argv, small = claude_of(agent), False
+    try:
+        pane_free(agent)
+    except TooSmall:
+        small = True
     sid = agent['agent_session']['value']
     report = ([record['report']] + board_agents.asked(agent, record, board_agents.TRANSCRIPTS))[-1]
     if not report:
@@ -156,12 +207,19 @@ def check(agent, main):
     _, what, sha = kf_agent_record.says(kf_wait_agent.read(report))
     main = main()
     folders_saved(main, (record['cwd'], agent.get('cwd'), agent.get('foreground_cwd')))
-    ready = merged_since(main, what, sha)
-    newer_work(main, what)
+    if sha:
+        ready = merged_since(main, sha)
+        newer_work(main, what)
+    else:
+        ready = belongs_since(main, record, agents)
     active = kf_wait_agent.transcript(sid)['active']
     left = max(ready, active, os.path.getmtime(report)) + WAIT - time.time()
     if left > 0:
         raise Open(f'closes in {int(left // 60) + 1} min')
+    if dry:
+        return argv
+    if small:
+        make_room(agent)
     time.sleep(PAUSE)
     pane_free(agent)  # the last thing before it closes
     return argv
@@ -174,11 +232,13 @@ def main(argv=None):
     a = ap.parse_args(argv)
     kf_state.REPO_DIR = a.repo
     github = functools.cache(lambda: Main(a.repo))
-    for agent in json.loads(kf_compact.herdr('agent', 'list'))['result']['agents']:
+    agents = json.loads(kf_compact.herdr('agent', 'list'))['result']['agents']
+    for agent in agents:
         name = agent.get('name') or agent.get('pane_id')
         try:
-            check(agent, github)
+            argv = check(agent, github, agents, a.dry)
             if not a.dry:
+                note_down(agent, argv)
                 kf_compact.herdr('pane', 'close', agent['pane_id'])
             print(f"{name}: {'would close' if a.dry else 'closed'}")
         except (Open, kf_compact.Refused) as why:
