@@ -32,7 +32,9 @@ Quest (the map labelled `milestone:current`, #506):
     owner_starts [{'what', 'say'}]: what only the owner can start and nobody is on: a step or a ticket under one labelled
                  for the owner, a spec to build, a piece ready to become a ticket (#620; Waits on you)
     objective    Step or None: the first step that needs the owner, else the first an agent can do (the fallback
-                 when no session leads; the now-file's ticket wins over it, board_now.objective)
+                 when no session leads; the step a live lead is on wins over it, board_now.objective)
+    tickets      {n: {'title', 'url', 'step', 'part_of', 'side'}}: the open tickets the leads and agents name, on the
+                 Road or off it (`step`: the step it is or is under, or None; `part_of`: the spec over it, or itself)
 
 Path:   {'n': 1, 'items': [Item]}  ("Path 1", "Path 2": no titles)
 Item:   a Step ({'kind': 'step', ...}) or a Barrier ({'kind': 'barrier', ...}), in path order: done steps first, then

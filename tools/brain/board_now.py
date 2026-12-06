@@ -233,9 +233,10 @@ def also_html(snap):
     return f'<div class="objective second"><div class="kicker">Also going on</div>{works}</div><!--also-->' if works else ''
 
 
-# page.html's objective box, as it is; `.second` is the prototype of #647's (board-prototype-1206, proto.css)
+# page.html's objective box, as it is; `.duo` and `.second` are the prototype of #647's (board-prototype-1206, proto.css)
 CSS = '''
-.objective{margin:16px 0 6px;border-left:6px solid var(--blue);padding:10px 14px 10px 16px;background:var(--panel);border-radius:0 10px 10px 0}
+.duo{display:grid;gap:16px;margin:16px 0 6px;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));align-items:stretch}.duo>*{margin:0!important}
+.objective{margin:16px 0 6px;border-left:6px solid var(--blue);padding:10px 14px 10px 16px;background:var(--panel);border-radius:0 10px 10px 0;overflow-wrap:anywhere}
 .objective.you{border-color:var(--you);background:var(--you-bg)}
 .objective .big{font-size:24px;font-weight:800;line-height:1.25}
 .objective.second{border-color:var(--held)}.objective.second .big{font-size:20px}.work+.work{margin-top:12px}

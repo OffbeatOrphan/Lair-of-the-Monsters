@@ -1,6 +1,7 @@
 """The status board's main quest drawing (#501, #507; #512 ports the prototype the owner chose, branch
 `prototype/board-redesign`, its page.html and page.js's `quest`, `trackHtml`, `icon` and `tipHtml`): one framed card
-with the "Main quest" ribbon, the milestone's name, the current objective (board_now) and the paths as framed columns
+with the "Main quest" ribbon, the milestone's name, one row of the current objective, Also going on (board_now) and Waits
+on you (board_asks; #649), and the paths as framed columns
 side by side, up to four a row, their lines flowing into one gold line that ends at the framed treasure chest.
 
 Each path is one trail, top to bottom: each step's icon sits on a round seat, the line running icon centre to icon
@@ -227,14 +228,16 @@ def _reward_tip(m):
             'made, their building steps are added as paths of their own.</div></div>')
 
 
-def section(snap):
+def section(snap, waits=''):
+    """The main quest; `waits` is the Waits on you box (board_asks.waits_html), beside the objective (#649)."""
     q = snap.get('quest')
+    top = f'<div class="duo">{board_now.objective_html(snap)}{board_now.also_html(snap)}{waits}</div><!--duo-->'
     head = '<section id="quest" class="quest"><div class="banner"><span>Main quest</span></div>'
     tail = '</section><!--quest-->'
     if q is None:
-        return head + board_now.objective_html(snap) + board_now.also_html(snap) + '<p class="quiet">The milestone is not read yet.</p>' + tail
+        return head + top + '<p class="quiet">The milestone is not read yet.</p>' + tail
     if not q['milestone']:
-        return head + board_now.objective_html(snap) + board_now.also_html(snap) + f'<p class="quiet">{say(board_quest.NO_MILESTONE_SAY)}</p>' + tail
+        return head + top + f'<p class="quiet">{say(board_quest.NO_MILESTONE_SAY)}</p>' + tail
     m = q['milestone']
     waiters, path_of = {}, {}  # a step's number: the steps that wait on it; and the path it is on
     for p in q['paths']:
@@ -247,7 +250,7 @@ def section(snap):
                      f'<ul class="tpath">{_items(p["items"], waiters, path_of, p["n"])}</ul></div>' for p in q['paths'])
     n = max(1, min(len(q['paths']), 4))  # up to four paths a row; more wrap
     return (head + f'<div class="qname"><a href="{e(m["url"])}" target="_blank" rel="noopener">{e(m["title"])}</a></div>'
-            + board_now.objective_html(snap) + board_now.also_html(snap) + f'<div class="paths" style="--n:{n}">{columns}</div>'
+            + top + f'<div class="paths" style="--n:{n}">{columns}</div>'
             + f'<div class="converge" style="--n:{n}">{"<i></i>" * n}</div><!--converge-->'
             + f'<div class="reward" tabindex="0">{CHEST}<div><b>{e(m["title"])}</b><div class="muted">Every path ends here.</div>'
             f'</div>{_reward_tip(m)}</div>'
