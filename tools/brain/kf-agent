@@ -13,7 +13,7 @@
 #                  spec) run on high, read (reading and gathering) and other on medium (owner, 2026-12-06, the effort
 #                  audit). Needed unless --effort is given, so no agent starts on high, or a reviewer on medium, by accident
 #   --slim         start a builder (--job build or fix) without what it never uses (#671): four tools (Bash, Read, Edit,
-#                  Write), no MCP servers, and worker-system.md in place of Claude Code's own system prompt: about 7k tokens
+#                  Write), no MCP servers, and worker-system.md in place of Claude Code's own system prompt: about 8k tokens
 #                  at its start, not 31k. The guard, CLAUDE.md and the memory index still load; a skill is read as a file
 #   --model M      claude's --model (default: opus);  --effort E  claude's --effort, over the job's
 #   --ticket N     the ticket it works on;  --report PATH  the report its brief gives it (default: --watch's REPORT,
