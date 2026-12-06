@@ -47,7 +47,7 @@ jobs:
       - uses: actions/setup-node@v4
         if: steps.scope.outputs.needed != 'no'
         with:
-          node-version: '20'
+          node-version: '24'
           cache: npm
       # Dependency retrieval/build occur BEFORE the sandbox and do not execute application modules.
       - name: Install locked build dependencies (no lifecycle scripts)

@@ -34,7 +34,7 @@ AGENT_AFTER = 300  # seconds an unknown cause lasts before an agent starts (a pa
 AGENT_EVERY = 24 * 3600  # at most one fixing agent per problem in this many seconds (#501: once a problem a day)
 OWNER_LOGIN = 'Type `! gh auth login` in a session.'
 LOGIN = re.compile(r'gh auth login|HTTP 401|bad credentials|not logged in|authentication (failed|required)', re.I)
-OUTSIDE = re.compile(r'HTTP 5\d\d|rate limit|could not resolve host|network is unreachable|no route to host', re.I)
+OUTSIDE = re.compile(r'HTTP 5\d\d|rate limit|could not resolve host|network is unreachable|no route to host|error connecting to|check your internet connection', re.I)
 
 
 class Unread(Exception):
