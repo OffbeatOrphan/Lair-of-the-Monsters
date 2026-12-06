@@ -16,7 +16,7 @@ import kf_agent_record
 import kf_state
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-SID = '00000607-aaaa-bbbb-cccc-000000000607'
+SID = f'00000607-aaaa-bbbb-cccc-{os.getpid():012}'  # each run its own: /proc shows another worktree's run of these tests too
 HERDR = '''#!/usr/bin/env python3
 import os, sys
 state = os.path.join(os.environ['HOME'], 'herdr.json')
@@ -141,7 +141,7 @@ class Builder(Case):
         self.done()
         self.assertEqual(self.wait(), FINISHED, self.out)
         self.assertTrue(self.out.startswith('FINISHED AND CHECKED: fix-812'), self.out)
-        self.assertIn('Built it.', self.out)  # the report follows, as before
+        self.assertIn('Built it.', self.out)  # the report's summary follows
 
     def missing(self, *words):
         self.assertEqual(self.wait(), MISSING, self.out)
@@ -676,6 +676,69 @@ class Stopped(Case):
         self.talk((90, 'claude', 'I need an answer.'))
         self.say('Half built.\n\nBLOCKED: which colour?\n- red\n- blue\n')
         self.stopped('BLOCKED: which colour?')
+
+
+class Printed(Case):
+    """What a lead reads of a report (#668): its summary, its last line and its path; the whole of it only with --full."""
+
+    DETAILS = '## Details\n' + ''.join(f'detail {n}\n' for n in range(1, 41))
+
+    def setUp(self):
+        super().setUp()
+        self.talk((200, 'claude', 'Report written.'), prompt='Look into it. Its last line: `DONE look`.')
+
+    def test_the_summary_the_last_line_and_the_path(self):
+        self.say('# Look\n\nAll five play.\nOne is slow.\n\n' + self.DETAILS + 'DONE look\n')
+        self.assertEqual(self.wait(), FINISHED, self.out)
+        self.assertIn('All five play.\nOne is slow.\n', self.out)
+        self.assertNotIn('detail 1', self.out)
+        self.assertTrue(self.out.endswith('\nDONE look\n'), self.out)
+        self.assertIn(self.report, self.out)
+        self.assertNotIn('NO SHORT SUMMARY', self.out)
+
+    def test_the_whole_report_when_asked(self):
+        text = '# Look\n\nAll five play.\n\n' + self.DETAILS + 'DONE look\n'
+        self.say(text)
+        self.assertEqual(self.wait('fix-812', self.report, '--full'), FINISHED, self.out)
+        self.assertIn(text, self.out)
+
+    def test_without_a_short_summary_it_is_cut_and_said_to_be(self):
+        lines = ''.join(f'point {n}\n\n' for n in range(1, 17))
+        for name, text, shown, left_out in (
+                ('16 lines at the top', '# Look\n' + lines + self.DETAILS, 'point 15\n', 'point 16'),
+                ('straight into its parts', '# Look\n' + self.DETAILS, 'detail 15\n', 'detail 16'),
+                ('one endless line', 'word ' * 2000 + '\n' + self.DETAILS, 'word word', 'detail 1')):
+            with self.subTest(name):
+                self.say(text + 'DONE look\n')
+                self.assertEqual(self.wait(), FINISHED, self.out)
+                self.assertIn('NO SHORT SUMMARY', self.out)
+                self.assertIn(shown, self.out)
+                self.assertNotIn(left_out, self.out)
+                self.assertLess(len(self.out), 3600)
+                self.assertTrue(self.out.endswith('\nDONE look\n'), self.out)
+
+    def test_15_lines_are_a_short_summary(self):
+        lines = ''.join(f'point {n}\n' for n in range(1, 16))
+        for top in ('# Look\n\n', '# Look\n\n## Summary\n\n', '## In short\n', ''):
+            with self.subTest(top):
+                self.say(top + lines + self.DETAILS + 'DONE look\n')
+                self.assertEqual(self.wait(), FINISHED, self.out)
+                self.assertNotIn('NO SHORT SUMMARY', self.out)
+                self.assertIn('point 15\n', self.out)
+                self.assertNotIn('detail', self.out)
+
+    def test_a_short_report_is_shown_with_all_its_parts(self):
+        self.say('# Look\n## Went well\nyes\n## Change\nnothing\nDONE look\n')
+        self.assertEqual(self.wait(), FINISHED, self.out)
+        self.assertIn('## Change\nnothing', self.out)
+        self.assertNotIn('NO SHORT SUMMARY', self.out)
+
+    def test_a_blocked_question_keeps_its_choices(self):
+        self.say('Half built.\n\n' + self.DETAILS + '\nBLOCKED: which colour?\n- red\n- blue\n')
+        self.assertEqual(self.wait(), STOPPED, self.out)
+        self.assertIn('Half built.', self.out)
+        self.assertNotIn('detail 1', self.out)
+        self.assertTrue(self.out.endswith('BLOCKED: which colour?\n- red\n- blue\n'), self.out)
 
 
 class Quiet(Case):

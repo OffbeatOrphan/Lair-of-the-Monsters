@@ -22,6 +22,14 @@ The session leading the work says, at every step, what it is doing, with `kf-now
 
 Each `kf-now "<doing>"` says the whole state (what it leaves out is empty). `--story` is one plain sentence of how the work got here; `--waits-on` is `owner`, `agent` or a ticket number.
 
+## Read summaries, send helpers
+
+A lead re-sends all it has read at every step, so a helper does the reading (the owner, 2026-12-06, #664).
+
+- **A helper's report** opens with a summary of at most 15 lines. `kf-wait-agent` prints that summary, the last line and the path; a report without one is cut, and the output says so. Read it there once, and open the file (or `--full`) only for a part you must act on yourself. An agent that repairs or builds on from a report gets its path, not a copy.
+- **Past 60k tokens** the hook `tools/brain/ctx_nudge.py` tells you once, mid-turn: stop reading files, logs and long tickets, and send a helper (`kf-agent <name> --job read`).
+- **Before a grilling**, one helper gathers the facts on one page: `docs/agents/facts-brief.md`.
+
 ## When the Milestone is switched
 
 The owner switched with `/milestone`, and its session told you. Is your ticket under the Milestone before, at any depth (`gh issue view <n> --json parent`)? If not, carry on; a side quest holds itself against the new Road at once (`tools/brain/skills/side-quest/SKILL.md`, "Clash check"). If it is:
