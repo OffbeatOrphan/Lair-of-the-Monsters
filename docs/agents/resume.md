@@ -31,6 +31,14 @@ The owner switched with `/milestone`, and its session told you. Is your ticket u
 3. **Give up the claims.** On each ticket still open that you or your agents hold, the spec too, first say where its work is: `gh issue comment <n> --body "Saved: branch <branch> at <sha>; <what is left>"`. Then `gh issue edit <n> --remove-assignee @me`.
 4. `kf-now clear`, and tell the owner in one line what is saved.
 
+## Compacting a lead
+
+`kf-compact <ticket>` makes a long lead session small again and loses nothing that matters; the owner types nothing. A lead runs it, never a helper:
+
+1. Bring `~/kaijuflow-notes/leads/<ticket>.md` up to date, with something under each of these headings: **Owner's decisions** (in their words), **Done**, **Next**, **Open questions** ("none" when there are none). Nothing new since the owner's last message? Look it through and `touch` it. Commit and push it.
+2. Run `kf-compact <ticket>`, then end your turn. It says in one line why it refuses; put that right, or carry on without the compact.
+3. The session compacts, is handed its lead file back with the path of the full copy (`~/.local/share/kf-run/compacts/`: on this laptop only, never in a repo), and gets "kf-compact: compacted, carry on". On "kf-compact: no compact: ..." nothing was lost: tell the owner in one line and carry on.
+
 ## Fresh session
 
 When a session hands off to a fresh one: rules.md, [Fresh sessions at stopping points](../../tools/brain/docs/rules.md#fresh-sessions-at-stopping-points). The written records (handoff note, ticket comments, check folders) carry everything the next step needs.
