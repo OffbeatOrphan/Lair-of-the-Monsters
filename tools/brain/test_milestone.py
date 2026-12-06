@@ -77,7 +77,7 @@ class Tracker:
         if query:
             asked = re.search(r'issues\(labels:(\[[^\]]*\])', query)
             wanted = set(json.loads(asked[1])) if asked else None
-            found = [self.node(n) for n, i in sorted(self.issues.items())
+            found = [self.node(n) for n, i in sorted(self.issues.items(), reverse='direction:DESC' in query)
                      if (i['labels'] & wanted if asked else i['state'] == 'OPEN')]
             ids = {alias: {'id': 'L_' + name} if name in self.labels else None
                    for alias, name in re.findall(r'(\w+):label\(name:"([^"]+)"\)', query)}

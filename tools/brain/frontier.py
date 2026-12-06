@@ -34,7 +34,7 @@ NO_MILESTONE = f'No Milestone is set (only the owner sets one). Off the Road (#{
 NEAR_FULL = 95  # of the 100 sub-issues GitHub takes
 ELSEWHERE = {'idea', 'chore', 'side-quest', 'wontfix'}  # on no map on purpose: ideas, the board's own lists, not done
 OPEN_ISSUES = ('query($owner:String!,$name:String!){repository(owner:$owner,name:$name){issues(states:OPEN,first:100%s){'
-               'pageInfo{hasNextPage endCursor} nodes{number title body labels(first:20){nodes{name}} '
+               'pageInfo{hasNextPage endCursor} nodes{id number title body labels(first:20){nodes{name}} assignees(first:10){nodes{id}} '
                'comments(last:100){nodes{body}} parent{number state parent{number state parent{number state}}}}}}}')
 # One page is the whole list: GitHub allows at most 100 sub-issues per parent.
 BLOCKED_BY_IN_BODY = re.compile(r'^\s*(#+\s*Blocked by\s*$|Blocked by\s*:)', re.IGNORECASE | re.MULTILINE)

@@ -1,15 +1,17 @@
 """A Milestone's writes in the tracker, all of them (#647, #648): its map, and the labels that say which one is current.
 
     python3 -I tools/brain/milestone.py start "<name>"       # make it and switch to it; the one before is paused
+    python3 -I tools/brain/milestone.py back "<name>"|<n>    # go back to a paused one; the one before is paused
 
-Only the owner sets or changes the Milestone (rules.md, "Only the owner sets the Milestone"): run `start` only on their word.
+Only the owner sets or changes the Milestone (rules.md, "Only the owner sets the Milestone"): run these only on their word.
 
 A Milestone is an issue, its map (label `spec`), with its steps as sub-issues and one of these labels: `milestone:current`
 (one open map), `milestone:paused`, `milestone:finished` (kf_state.py).
 
 A switch is one request to GitHub, so a run cut short leaves the old Milestone current or the new one, never two or none. Run
 again, it carries on where it stopped; with nothing left to do it writes nothing. A paused Milestone keeps its tickets, and
-their claims: whoever is on one finishes it.
+their claims: whoever is on one finishes it. Going back to it frees its open tickets to start (no assignee), but for those a
+live session is on, or on the spec above or a ticket below: those are named. `start` with a paused one's name goes back to it.
 Exits 0; 1 when GitHub cannot be asked or the tracker says no; 2 for wrong words on the command line.
 """
 import argparse
@@ -19,6 +21,10 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # python3 -I leaves it off sys.path
 import board_agents  # noqa: E402
+import board_now  # noqa: E402
+import board_who  # noqa: E402
+import frontier  # noqa: E402
+import kf_agent_record  # noqa: E402
 import kf_state  # noqa: E402
 from board_quest import milestone_name  # noqa: E402
 from kf_state import CURRENT, FINISHED, PAUSED  # noqa: E402
@@ -103,7 +109,7 @@ class Tracker:
         """Make one map the current Milestone and pause any other that is, in one request."""
         old = [m for m in self.holding(CURRENT) if m is not to]
         moves = [(to, CURRENT, PAUSED), *((m, PAUSED, CURRENT) for m in old)]
-        fields = []
+        fields = [] if to['open'] else [('reopenIssue', {'issueId': to['id']})]  # the board draws open maps only
         for m, on, off in moves:
             if on not in m['labels']:
                 fields.append(('addLabelsToLabelable', {'labelableId': m['id'], 'labelIds': [self.ids[on]]}))
@@ -112,12 +118,41 @@ class Tracker:
         self._mutate(fields)
         for m, on, off in moves:
             m['labels'] = m['labels'] - {off} | {on}
+        to['open'] = True
+
+    def free(self, issues):
+        """Take the assignees off these tickets, in one request."""
+        self._mutate([('removeAssigneesFromAssignable', {'assignableId': i['id'], 'assigneeIds': [a['id'] for a in i['assignees']['nodes']]})
+                      for i in issues])
 
 
-def find(tracker, name):
-    """The unfinished Milestone of that name, or None."""
+def unfinished(tracker, name):
+    """The one unfinished Milestone of that name, or None."""
     found = [m for m in tracker.maps if FINISHED not in m['labels'] and same(m['name']) == same(name)]
+    if len(found) > 1:
+        raise Refused(f"{' and '.join('#%d' % m['number'] for m in found)} are both called that: give the number (`back <n>`)")
     return found[0] if found else None
+
+
+def find(tracker, words):
+    """The Milestone the words name, by its number or its name."""
+    number = next((m for m in tracker.maps if words.strip().lstrip('#') == str(m['number'])), None)
+    found = number or unfinished(tracker, words) or next((m for m in tracker.maps if same(m['name']) == same(words)), None)
+    if not found:
+        raise Refused(f'no Milestone is called "{words}"')
+    if FINISHED in found['labels'] and CURRENT not in found['labels']:
+        raise Refused(f"#{found['number']} {found['name']} is finished: there is nothing to go back to")
+    return found
+
+
+def live(list_agents, notes):
+    """(the live leads' now-files, the live agents with their tickets), as board_who.on takes them."""
+    try:
+        names = board_now.live_sessions(list_agents())
+    except Exception as ex:  # noqa: BLE001  (herdr unreadable: a ticket in hand must not be offered to another)
+        raise Refused(f'cannot tell which tickets a live session is on, so nothing is changed ({ex})') from ex
+    records = [kf_agent_record.read(notes, n) for n in sorted(names)]
+    return board_now.read_leads(notes, names)[0], [dict(r, status='working') for r in records if r]
 
 
 def listing(tracker):
@@ -126,15 +161,32 @@ def listing(tracker):
             for m in tracker.holding(label)]
 
 
-def start(tracker, name):
-    tracker.make_labels()
-    tracker.switch(find(tracker, name) or tracker.make_map(name))
+def go_to(tracker, m, list_agents, notes):
+    """Switch to a Milestone. A paused one's tickets are freed first: cut short between the two, it is still paused and the
+    next run carries on; once it is current its claims are never touched. Returns what to say of the claims."""
+    said = []
+    if CURRENT not in m['labels']:
+        issues = {i['number']: i for i in frontier.open_issues(tracker.run_gh)}
+        claimed = [n for n in board_who.under(m['number'], issues) if issues[n]['assignees']['nodes']]
+        leads, agents = live(list_agents, notes) if claimed else ([], [])
+        on = {n: board_who.on({n, *board_who.under(n, issues), *board_who.above(n, issues)}, leads, agents) for n in claimed}
+        kept = [n for n in claimed if on[n]['leads'] or on[n]['agents']]
+        free = [n for n in claimed if n not in kept]
+        tracker.free([issues[n] for n in free])
+        if free:
+            said.append(f"Free to start again: {', '.join(f'#{n}' for n in free)}")
+        if kept:
+            who = sorted({x for n in kept for x in (*(d['session'] for d in on[n]['leads']), *(a['name'] for a in on[n]['agents']))})
+            said.append(f"Still claimed, a live session is on it: {', '.join(f'#{n}' for n in kept)} ({', '.join(who)})")
+    tracker.switch(m)
+    return said
 
 
 def parser():
     ap = argparse.ArgumentParser(prog='milestone.py', description=__doc__.splitlines()[0])
     sub = ap.add_subparsers(dest='do', required=True)
     sub.add_parser('start', help='make a Milestone and switch to it').add_argument('name', type=name_arg)
+    sub.add_parser('back', help='go back to a paused Milestone').add_argument('name', help='its name or its number')
     return ap
 
 
@@ -142,8 +194,10 @@ def main(argv=None, run_gh=gh, list_agents=board_agents.herdr_agents, notes=kf_s
     a = parser().parse_args(argv)
     try:
         tracker = Tracker(run_gh)
-        start(tracker, a.name)
-        print('\n'.join(listing(tracker)))
+        m = find(tracker, a.name) if a.do == 'back' else unfinished(tracker, a.name)
+        tracker.make_labels()
+        said = go_to(tracker, m or tracker.make_map(a.name), list_agents, notes)
+        print('\n'.join(listing(tracker) + said))
     except (GhError, Refused) as ex:
         print(f'milestone.py: {ex}', file=sys.stderr)
         return 1

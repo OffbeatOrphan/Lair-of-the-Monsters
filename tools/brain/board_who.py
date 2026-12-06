@@ -51,7 +51,7 @@ def above(number, issues):
     found, up = [], (issues.get(number) or {}).get('parent')
     while up and up['number'] not in (kf_state.OFF_ROAD, kf_state.LOOSE, *found) and not (
             {x['name'] for x in (issues.get(up['number']) or {'labels': {'nodes': []}})['labels']['nodes']}
-            & {'wayfinder:map', 'milestone:current'}):
+            & {'wayfinder:map', *kf_state.MILESTONE_LABELS}):
         found.append(up['number'])
         up = (issues.get(up['number']) or {}).get('parent')
     return found
