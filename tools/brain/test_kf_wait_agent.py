@@ -11,12 +11,13 @@ import tempfile
 import textwrap
 import time
 import unittest
+import uuid
 
 import kf_agent_record
 import kf_state
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-SID = '00000607-aaaa-bbbb-cccc-000000000607'
+SID = str(uuid.uuid4())  # its own each run: kf-wait-agent finds processes by it, another suite's running at the same time too
 HERDR = '''#!/usr/bin/env python3
 import os, sys
 state = os.path.join(os.environ['HOME'], 'herdr.json')
