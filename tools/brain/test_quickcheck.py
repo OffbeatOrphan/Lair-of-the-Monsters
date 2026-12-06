@@ -1427,6 +1427,11 @@ class SlowStartTest(unittest.TestCase):
         [line] = self.section(self.visit(change=lambda t: '\n'.join(ln for ln in t.splitlines() if 'NZB from indexer' not in ln)))
         self.assertIn('It waited on: not known 23.1 s, AltMount 6.5 s', line)
 
+    def test_a_step_line_it_cannot_read_never_stops_the_check(self):
+        [line] = self.section(self.visit(change=lambda t: t.replace('"step":"import_wait","source":"NinjaCentral","ms":6400',
+                                                                    '"step":"import_wait","source":"NinjaCentral","ms":"?"')))
+        self.assertTrue(line.endswith('video 31.80 s after the press. What it waited on was not kept.'), line)
+
     def test_a_start_of_20_s_or_less_is_not_listed(self):
         self.assertEqual(self.section(self.visit(first_byte=20.0)), ['None.'])
 
