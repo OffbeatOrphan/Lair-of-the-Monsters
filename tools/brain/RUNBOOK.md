@@ -93,6 +93,8 @@ The "KaijuFlow Speed Check" page is https://claude.ai/artifact/VUydiLAYH9gbJ63Ft
 
 1. Build: `python3 -I tools/brain/checkpage.py <check folder> [<check folder> ...] --out <folder>`. It writes `index.html` into `<folder>` and publishes nothing ([formats](docs/formats.md#the-speed-check-page-checkpagepy)).
 2. Look before publishing: `cd ~/.local/share/kf-render && node <repo>/tools/brain/render.mjs <folder>/index.html <folder>/shots 1280 390`, fix anything it flags (TOO WIDE, CUT OFF, SQUEEZED), and open the screenshots.
+A lead without the web page tools gives steps 3 to 5 to a helper ([resume.md](../../docs/agents/resume.md), "A web page").
+
 3. Read what is published, with the Artifact tool (`action: read` with the URL above). A publish that replaces a page nobody read in this session is refused.
 4. Publish over the same page: `index.html` as the page and `url` set to the URL above. Without `url` a second page is made.
 5. Open the page and look at it at phone width and in dark mode.
