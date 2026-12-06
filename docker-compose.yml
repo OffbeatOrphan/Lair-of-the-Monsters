@@ -6,7 +6,8 @@
 # This is the development copy, built from this folder: project kaijuflow-dev, image kaijuflow:dev, so it is never taken for
 # the everyday KaijuFlow (project kaijuflow, ADR 0016), whose compose file comes with a Version (#557).
 # A Version's compose file is made from this one, and its folder's .env (KAIJUFLOW_PORT, KAIJUFLOW_UID, KAIJUFLOW_GID,
-# written by the Installer, #566) sets what this file leaves at today's values: port 1337, AltMount's user 1000.
+# written by the Installer, #566) sets what this file leaves at today's values: port 1337, KaijuFlow's user root,
+# AltMount's user 1000.
 name: kaijuflow-dev
 
 x-logging: &logging
@@ -17,6 +18,8 @@ services:
   kaijuflow:
     build: .
     image: kaijuflow:dev
+    # KaijuFlow's files belong to the folder's user too: an installed folder's .env sets them, root without one
+    user: "${KAIJUFLOW_UID:-0}:${KAIJUFLOW_GID:-0}"
     ports: ["${KAIJUFLOW_PORT:-1337}:1337"]
     volumes: ["./config:/app/config"]
     environment:
