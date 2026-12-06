@@ -536,6 +536,13 @@ class PublishVersionTest(GuardCase):
 class HookTest(GuardCase):
     """The entry point Claude Code runs: the PreToolUse JSON on stdin, exit 2 and the sentence on stderr to refuse."""
 
+    def test_every_refusal_says_not_to_reword_it(self):
+        """Twice an agent got a refused command through by writing it another way (the Beta retro, #595; #615)."""
+        for cmd in ('cat ~/kaijuflow-test/provider.json', 'git push --force origin b', 'git push --tags', 'gh run list --commit abc'):
+            code, err = self.hook(cmd)
+            self.assertEqual(code, 2, cmd)
+            self.assertIn('Do not reword this to get it through: use the tool named here, or ask the owner.', err, cmd)
+
     def test_unreadable_input_does_not_block(self):
         with unittest.mock.patch('sys.stdin', io.StringIO('not json')):
             self.assertEqual(guard.main(), 0)

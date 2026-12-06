@@ -2,7 +2,8 @@
 a Version.
 
 Claude Code runs it (`.claude/settings.json`, on Bash, Read and Grep) with the tool call as JSON on stdin (captured
-samples: `fixtures/2026-11-15-hook-payloads/`). It exits 2 with one sentence on stderr to refuse the call, 0 to allow it.
+samples: `fixtures/2026-11-15-hook-payloads/`). It exits 2 with the reason on stderr to refuse the call, 0 to allow it. Every
+refusal ends by saying not to reword the call to get it through (`DO_NOT_REWORD`, #615).
 
 Refused: a shell command, Read or Grep that reaches into the test folder (`common.DEFAULT_TEST_DIR`, and TEST_DIR when
 set) outside `store/` and `backups/`, where the key files (`indexers.json`, `limits.json`, ...) and the test copies'
@@ -21,12 +22,16 @@ and text in quotes that only mentions a refused form (`git commit -m "x; git pus
 judged line by line as commands only when it may run (a shell on its line: `bash`, `sh`, `ssh`, `eval`, `xargs`, ...;
 or a command not known to only store it); the body `cat`, `tee`, `git`, `gh` or a `>` redirect stores, prints or sends
 as text is skipped, and a script read by `python3 -`/`node -` is not judged as commands but still may not name the test
-folder (as `python3 -c` may not; retro of #394). Each piece is judged from the command it runs: env assignments and the
-plain wrappers `env`, `command`, `time`, `nohup`, `sudo` before it are skipped (`GIT_TRACE=1 git push --tags`), and the
+folder (as `python3 -c` may not; retro of #394). Whatever reads it, the `$( )` and backticks in the body of a bare heredoc
+(`<<EOF`) run before the text is read, so each is judged as a command line of its own (#615); under a quoted marker
+(`<<'EOF'`) they are plain text. A `<<EOF` inside quotes, or with no end, hides nothing after it. Each piece is judged
+from the command it runs: env assignments and the plain wrappers `env`, `command`, `time`, `nohup`, `sudo` before it are skipped (`GIT_TRACE=1 git push --tags`), and the
 command string of `bash -c` (`sh -c`, ...) is judged as a command line of its own.
 Known limits (a guardrail against slips, not a sandbox): paths built at run time (`$(...)` output, globs over the
 folder's name, symlinks inside the repo), `pushd`/subshell `cd`s, another program's own working folder (`git -C`,
-`docker exec -w /config`), and a command run by another wrapper (`xargs git push`, `ssh host '...'`, `eval '...'`).
+`docker exec -w /config`), a command run by another wrapper (`xargs git push`, `ssh host '...'`, `eval '...'`), and a push
+or `gh` call inside shell grammar that is not cut (`( git push -f )`, `{ ...; }`, `then ...`, `do ...`, after a single `&`,
+in `<( )`, in a `case` inside `$( )`), in a heredoc or out of one.
 Also refused: a force push (`git push --force`, `-f`, `--force-with-lease`, a `+branch` refspec; retro of #323), and CI read by
 commit (`gh api .../actions/runs?head_sha=...`, `gh run list --commit`) with `prwatch.py` named, which reads the PR's
 check runs (retro of #394); `gh run view <id> --log` and a plain `gh run list` stay allowed. The `gh` calls it refused
@@ -74,6 +79,9 @@ FAILED_NZBS = ('altmount-kf', 'config', '.nzbs', 'failed')
 SETTINGS_HINT = ('use `python3 -I tools/brain/testbed.py read-settings [side]`, which prints every test copy\'s settings '
                  'with secrets as ***; runs and preflights go through tools/brain/brainrun.py')
 REFUSE_SECRET = f"That would show a test key file or a test copy's config (secrets): {SETTINGS_HINT}."
+
+
+DO_NOT_REWORD = 'Do not reword this to get it through: use the tool named here, or ask the owner.'  # ends every refusal (#615)
 
 
 def test_dirs():
@@ -604,7 +612,7 @@ def main():
     except (ValueError, AttributeError, TypeError):
         return 0
     if message:
-        print(message, file=sys.stderr)
+        print(message, DO_NOT_REWORD, file=sys.stderr)
         return 2
     return 0
 
