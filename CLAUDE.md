@@ -26,6 +26,14 @@ Every standing rule is in `tools/brain/docs/rules.md`. A new standing decision o
 
 Two written rules for reviewing a change: a test reaches the code that uses it, and KaijuFlow is tested in a check's order. Both are in `docs/agents/review-standards.md`.
 
+### Briefs
+
+Every builder's brief starts from `docs/agents/builder-brief.md`, every reviewer's from `docs/agents/review-brief.md` (it also says which review a change needs): point the agent there and write only what is special to the job, never a copy of an old brief.
+
+### A page the owner will look at
+
+`docs/agents/ui-design-check.md`, before the owner sees it: the settings app, the status board and any other page.
+
 ### Domain docs
 
 Single-context: one `GLOSSARY.md` + `docs/adr/` at the repo root. See `docs/agents/domain.md`.
