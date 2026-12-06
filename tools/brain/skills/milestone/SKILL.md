@@ -21,7 +21,7 @@ Start with `ms list`, then take the branch their words ask for:
 
 ## The plan's two files
 
-Planning can stop at any moment, and the next `/milestone` picks it up from these, in `~/kaijuflow-notes`. Pull before writing; commit and push to `main` after each step and each round of answers.
+Planning can stop at any moment, and the next `/milestone` picks it up from these, in `~/kaijuflow-notes`. Pull before writing (`git -C ~/kaijuflow-notes pull --ff-only`); after each step and each round of answers, `kf-save-notes "<what changed>" <file> ...` with the files you wrote (it pushes only those).
 
 - `leads/<n>.md`: the step you are at and what is left of it.
 - `grill-milestone-<n>.md`: the owner's words as given, with the date, each round's questions and answers, and later the list they approve.
@@ -95,7 +95,7 @@ Work down the saved list, ticking each line as GitHub shows it done. Picked up h
 
 A ticket a live session is on keeps its claim and its worktree; tell that session where its ticket went.
 
-Then end the plan: the index's Goal says the Milestone and that its Road is approved, `Paused with` comes off the lines of work that has a new place, `leads/<n>.md` and its index line are removed, the notes are pushed, `kf-now clear`. Tell the owner what is on the board and, in a code block, the words that start the first step (`work on #<t>`).
+Then end the plan: the index's Goal says the Milestone and that its Road is approved, `Paused with` comes off the lines of work that has a new place, `leads/<n>.md` and its index line are removed, the notes are pushed (`kf-save-notes`, the removed file named too), `kf-now clear`. Tell the owner what is on the board and, in a code block, the words that start the first step (`work on #<t>`).
 
 *Done when* every line of the list is ticked, `ms list` shows the Done list, and `python3 -I tools/brain/frontier.py` offers the first step and names nothing as waiting for the next sort.
 
@@ -110,7 +110,7 @@ Then end the plan: the index's Goal says the Milestone and that its Road is appr
 
 After every switch:
 
-1. **The index** (`~/kaijuflow-notes/NEXT_SESSION.md`): its Goal names the new Milestone and what became of the one before. Each "Next command" line of the one before's open work (its plan's line too) stays, its bold name now starting `Paused with <name>: `, as in ``- **Paused with the Beta: #574, the Updater**: `...`: `leads/574.md`.``: the start page then offers it to no new session. Going back takes those words off again; so does step 6 for work the owner gave a new place. Work is a Milestone's when its ticket is under that map, at any depth (`gh issue view <t> --json parent`). Lead files stay as they are. Push.
+1. **The index** (`~/kaijuflow-notes/NEXT_SESSION.md`): its Goal names the new Milestone and what became of the one before. Each "Next command" line of the one before's open work (its plan's line too) stays, its bold name now starting `Paused with <name>: `, as in ``- **Paused with the Beta: #574, the Updater**: `...`: `leads/574.md`.``: the start page then offers it to no new session. Going back takes those words off again; so does step 6 for work the owner gave a new place. Work is a Milestone's when its ticket is under that map, at any depth (`gh issue view <t> --json parent`). Lead files stay as they are. `kf-save-notes "<what changed>" NEXT_SESSION.md`.
 2. **Each live lead** (`python3 -I tools/brain/sidequest.py look`, "At work"; not this session), each session in `herdr agent list` with no name whose `cwd` is `~/code/KaijuFlow` (by its `pane_id`), and each agent at work on the one before that no live lead leads:
    ```sh
    herdr agent prompt <session> "The owner switched the Milestone to <name>; <the one before> is <paused|finished>. Do what ~/code/KaijuFlow/docs/agents/resume.md says under 'When the Milestone is switched'."
