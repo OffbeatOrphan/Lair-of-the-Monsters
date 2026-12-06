@@ -13,6 +13,7 @@ import shutil
 import stat
 import subprocess
 import tempfile
+import time
 import unittest
 import unittest.mock
 
@@ -77,7 +78,7 @@ class World:
         self.sent, self.events, self.tokens, self.offset, self.box = [], [], {}, 0, True
         self.compact = 'works'
         self.on_text = lambda: None  # the owner, right after kf-compact's text went in
-        self.cursor, self.fits = 0, 170
+        self.cursor, self.fits, self.gone = 0, 170, False
 
     def sleep(self, seconds):
         self.time += seconds
@@ -93,7 +94,7 @@ class World:
         self.cursor += len(text)
 
     def entry(self, **fields):
-        at = datetime.datetime.now(datetime.timezone.utc).isoformat().replace('+00:00', 'Z')
+        at = datetime.datetime.fromtimestamp(time.time() + self.time, datetime.timezone.utc).isoformat().replace('+00:00', 'Z')
         with open(self.transcript, 'a') as f:
             f.write(json.dumps({'timestamp': at, **fields}) + '\n')
 
@@ -119,6 +120,8 @@ class World:
         self.later(30, end)
 
     def herdr(self, *args):
+        if self.gone:
+            raise kf_compact.Refused('session', 'the pane is gone')
         if args[:2] == ('pane', 'get'):
             return json.dumps({'result': {'pane': {
                 'pane_id': 'w7:p1', 'agent_status': self.status, 'tokens': self.tokens, 'agent_session': {'value': 'sid-1'},
@@ -164,7 +167,8 @@ class Case(unittest.TestCase):
         for patch in (unittest.mock.patch.dict(os.environ, env),
                       unittest.mock.patch.multiple(kf_compact, KEEP=self.keep, REPO=self.repo, PROC=self.proc,
                                                    herdr=self.world.herdr, sleep=self.world.sleep,
-                                                   clock=lambda: self.world.time, launch=self.launch)):
+                                                   clock=lambda: self.world.time, now=lambda: time.time() + self.world.time,
+                                                   launch=self.launch)):
             patch.start()
             self.addCleanup(patch.stop)
         os.environ.pop('KF_AGENT', None)  # these tests may themselves run in an agent kf-agent started
@@ -265,6 +269,10 @@ class Refuses(Case):
         for kind in ('check', 'drill'):
             self.process('77', 'python3', '-I', 'tools/brain/brainrun.py', kind, '--quick')
             self.refused(14, kind)
+
+    def test_a_batch_between_two_of_its_plays(self):
+        self.process('77', 'python3', '-I', 'tools/brain/batchcheck.py', 'check', 'b1', '--owner-said', 'go')  # (#667)
+        self.refused(14, 'batch')
 
     def test_processes_that_cannot_be_read(self):
         shutil.rmtree(self.proc)
@@ -438,6 +446,135 @@ class Compacts(Case):
         with unittest.mock.patch.object(kf_compact.shutil, 'copyfile', side_effect=OSError('disk full')):
             self.failed(self.worker(), 'disk full')
         self.assertNotIn('/compact', self.world.sent)
+
+
+class WaitsForTheOwner(Case):
+    """A big lead with a question open: after 50 minutes without an answer it is told to save the question, compact and
+    ask it again (#673)."""
+
+    def setUp(self):
+        super().setUp()
+        self.world.tokens = {'ask': '❓ teal or blue?'}
+        self.big()
+
+    def big(self, tokens=120_000):
+        self.world.entry(type='assistant', message={'usage': {'input_tokens': tokens},
+                                                    'content': [{'type': 'text', 'text': 'Should the lamp be teal or blue?'}]})
+
+    def wait(self):
+        kf_compact.waiter(kf_compact.this_session(self.notes))
+        return self.world.sent
+
+    def gone_after(self, minutes):
+        """The pane is closed then, which ends the wait."""
+        self.world.later(minutes * 60, lambda: setattr(self.world, 'gone', True))
+
+    def note(self, question='teal or blue?'):
+        path = self.save(NOTE.replace('none\n', question + '\n'))
+        os.utime(path, (time.time() + self.world.time + 5,) * 2)
+
+    def test_after_50_minutes_the_session_is_told_once(self):
+        sent = self.wait()
+        self.assertEqual(len(sent), 1)
+        self.assertRegex(sent[0], '^kf-compact: .*50 minutes.*--ask-again')
+        self.assertLessEqual(len(sent[0]), 170)
+        self.assertTrue(50 * 60 <= self.world.time < 53 * 60, self.world.time)
+        self.big()
+        self.gone_after(200)
+        self.assertEqual(len(self.wait()), 1)  # not again before the owner has spoken
+
+    def test_the_50_minutes_start_again_at_each_turn(self):
+        self.world.later(40 * 60, self.big)
+        self.wait()
+        self.assertGreater(self.world.time, 90 * 60)
+
+    def test_an_answered_question_or_a_small_session_is_left_alone(self):
+        self.gone_after(200)
+        self.world.later(60, self.world.tokens.clear)
+        self.assertEqual(self.wait(), [])
+
+    def test_a_session_compacted_meanwhile_ends_the_wait(self):
+        self.world.later(60, lambda: self.world.entry(type='system', subtype='compact_boundary'))
+        self.assertEqual(self.wait(), [])
+        self.assertLess(self.world.time, 60 * 60)
+
+    def test_it_waits_on_while_a_check_runs_or_the_owner_types(self):
+        self.process('77', 'python3', '-I', 'tools/brain/brainrun.py', 'check', '--quick')
+        self.world.later(70 * 60, lambda: (shutil.rmtree(os.path.join(self.proc, '77')), self.world.type('hm, t')))
+        seen = []
+        self.world.later(90 * 60, lambda: (seen.append(self.world.line), setattr(self.world, 'line', ''), setattr(self.world, 'cursor', 0)))
+        self.assertEqual(len(self.wait()), 1)
+        self.assertEqual(seen, ['hm, t'])
+        self.assertGreater(self.world.time, 90 * 60)
+
+    def test_a_question_box_or_a_pause_of_the_owners_is_left_alone(self):
+        self.gone_after(200)
+        self.world.status = 'blocked'
+        self.assertEqual(self.wait(), [])
+        self.world.status, self.world.gone = 'done', False
+        os.makedirs(os.path.join(self.notes, 'now'))
+        with open(os.path.join(self.notes, 'now', 'w7_p1.json'), 'w') as f:
+            json.dump({'session': 'w7:p1', 'waits_on': None, 'paused': 'the review'}, f)
+        self.gone_after(200)
+        self.assertEqual(self.wait(), [])
+
+    def test_one_wait_a_session(self):
+        s = kf_compact.this_session(self.notes)
+        with kf_compact.locked(kf_compact.home_of(s), 'wait.lock'):
+            self.assertEqual(self.wait(), [])
+        self.assertLess(self.world.time, 60)
+
+    def again(self):
+        with unittest.mock.patch('sys.stderr') as err, unittest.mock.patch('sys.stdout'):
+            code = kf_compact.main(['664', '--ask-again', '--notes', self.notes])
+        return code, ''.join(c.args[0] for c in err.write.call_args_list)
+
+    def test_it_compacts_and_has_the_same_question_put_again(self):
+        self.wait()
+        self.note()
+        self.assertEqual(self.again(), (0, ''))
+        kf_compact.worker(self.launched[-1])
+        self.assertEqual(self.world.sent[1], '/compact')
+        self.assertRegex(self.world.sent[2], '^kf-compact: compacted.*question.*again.*wait')
+        self.assertLessEqual(len(self.world.sent[2]), 170)
+        back = kf_compact.hand_back('sid-1')
+        self.assertIn('Should the lamp be teal or blue?', back)  # word for word, whatever the lead file made of it
+        self.assertIn('not answered', back)
+
+    def test_no_compact_still_has_the_question_put_again_and_nothing_started(self):
+        self.wait()
+        self.note()
+        self.world.compact = 'cancelled'
+        self.again()
+        kf_compact.worker(self.launched[-1])
+        self.assertRegex(self.world.sent[-1], '^kf-compact: no compact.*question again.*wait')
+        self.assertNotIn('carry on', self.world.sent[-1])
+
+    def test_ask_again_is_only_for_the_50_minutes(self):
+        self.note()
+        code, said = self.again()
+        self.assertEqual(code, 16)
+        self.assertIn('50 minutes', said)
+
+    def test_an_answer_meanwhile_stops_it(self):
+        self.wait()
+        self.world.says('teal')
+        self.note()
+        self.assertEqual(self.again()[0], 16)
+
+    def test_the_question_must_be_in_the_lead_file_first(self):
+        self.wait()
+        self.assertEqual(self.again()[0], 12)  # written before the wait
+        self.note('none')
+        self.assertEqual(self.again()[0], 12)
+        self.note('- None.')
+        self.assertEqual(self.again()[0], 12)
+
+    def test_a_question_box_still_holds_it_back(self):
+        self.wait()
+        self.note()
+        self.world.status = 'blocked'
+        self.assertEqual(self.again()[0], 16)
 
 
 class HandsBack(Case):

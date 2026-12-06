@@ -1,6 +1,9 @@
 """kf-compact (#672): compact a lead session without losing what matters. The owner types nothing.
 
-    kf-compact <ticket>      a lead runs it, with its lead file saved and pushed, and then ends its turn
+    kf-compact <ticket>                a lead runs it, with its lead file saved and pushed, and then ends its turn
+    kf-compact <ticket> --ask-again    the same with a question to the owner open, only when kf-compact told it to
+    kf-compact --check                 changes nothing: is this a safe moment (14 to 19 below)? `kf-next` asks it first, and
+                                       with --since <epoch> before it closes the pane: nothing typed, or said since then
 
 1. The notes: `leads/<ticket>.md` has a filled-in part for each of PARTS, was written after the last message typed to this
    session (nothing new to write? look it through and `touch` it), and is the same on the notes' origin/main.
@@ -14,12 +17,19 @@
    then the worker tells the session to carry on. No compact: it tells the session why, and the session says so. Both
    messages start with "kf-compact:", are short (a small pane shows no long text) and wait until the input line is free.
 
+The wait for the owner (#673): a lead over 100k tokens that ends its turn with a question open (ctx_nudge.py, the Stop
+hook) gets a waiter. After AWAY_AFTER without a turn it tells the session, at a safe moment and once per question, to save the
+question and run `--ask-again`. That needs the question in the lead file, written after that message, and no word of the
+owner's since; after the compact the session gets the question back word for word and puts it again. A question box on
+the screen or a pause of the owner's (`kf-now pause`) is left alone.
+
 Exit 0: on its way, end your turn. Any other exit: nothing was done, and one line says why (CODES):
 10 no session of its own in a herdr pane, 11 a helper, 12 the notes are not written, 13 not pushed, 14 a live check,
 15 a merge, 16 an open question to the owner, 17 text in the input line, 18 the input line cannot be seen,
 19 something could not be read, so it cannot tell, 20 a compact of this session is already on its way.
 """
 import argparse
+import contextlib
 import datetime
 import fcntl
 import glob
@@ -37,7 +47,7 @@ import kf_state  # noqa: E402
 import kf_wait_agent  # noqa: E402
 
 KEEP = os.path.expanduser('~/.local/share/kf-run/compacts')
-REPO, PROC = kf_state.REPO_DIR, '/proc'
+REPO, PROC = kf_state.REPO_DIR, os.environ.get('KF_PROC', '/proc')  # KF_PROC: for test_kf_next.py
 CODES = {'session': 10, 'helper': 11, 'notes': 12, 'pushed': 13, 'check': 14, 'merge': 15, 'question': 16, 'typing': 17,
          'unseen': 18, 'unknown': 19, 'already': 20}
 PARTS = {"Owner's decisions": r"(the )?owner['’]s decisions", 'Done': r'done', 'Next': r'next', 'Open questions': r'open questions?'}
@@ -46,11 +56,15 @@ OURS = 'kf-compact: '  # how its messages to the session start
 COMMAND = '/compact'
 HINTED = COMMAND + '  <optional'  # a cancelled /compact comes back as "/compact " with a hint after it (2.1.337)
 MERGING = re.compile(r'(\S*/)?(gh pr merge|git( -[cC] \S+)* (merge|rebase|cherry-pick|am))( |$)')
+BATCH = re.compile(r'\S*python3?\S* .*batchcheck\.py check\b')  # it runs on between its plays (#667)
 HALF_MERGED = ('MERGE_HEAD', 'CHERRY_PICK_HEAD', 'rebase-merge', 'rebase-apply')
+WORDS_LIMIT = 4000  # characters of what it last said to the owner, handed back with an open question
 NOTE_LIMIT = 8000  # characters of the lead file handed back; a longer one is named, to be read
 SGR = re.compile(r'\x1b\[([0-9;]*)m')
 RULE = re.compile(r'─{3}.*─{2}$')  # also the one over a text too long for a small pane: ─── ↑ 1 more ───
-sleep, clock = time.sleep, time.monotonic
+AWAY = OURS + '50 minutes without an answer. Save your open question word for word in your lead file, then run: kf-compact <ticket> --ask-again'
+AWAY_AFTER, WAIT_LIMIT = 50 * 60, 24 * 60 * 60  # the session's cache lasts an hour
+sleep, clock, now = time.sleep, time.monotonic, time.time
 
 
 class Refused(Exception):
@@ -68,6 +82,8 @@ def herdr(*args):
         done = subprocess.run([os.environ.get('HERDR_BIN_PATH') or 'herdr', *args], capture_output=True, text=True, timeout=20)
     except (OSError, subprocess.SubprocessError) as e:
         raise Refused('unknown', f'herdr did not answer ({type(e).__name__})') from e
+    if '"pane_not_found"' in done.stdout + done.stderr:
+        raise Refused('session', 'the pane is gone')
     if done.returncode or done.stdout.startswith('{"error"'):
         raise Refused('unknown', f'herdr {args[0]} {args[1]} failed: {(done.stderr or done.stdout).strip()[:120]}')
     return done.stdout
@@ -199,29 +215,63 @@ def take_out(s, text):
 
 # --- what it refuses for
 
-def messages(path):
-    """[(time, text)] of what was typed to the session, kf-compact's own messages left out."""
-    found = []
+def entries(path):
+    """(time, entry) of each line of a conversation that has a time."""
     for line in kf_wait_agent.read(path).split('\n'):
         try:
             entry = json.loads(line)
-            text = kf_wait_agent.typed(entry)
-            if text and not text.startswith(OURS):
-                found.append((datetime.datetime.fromisoformat(entry['timestamp'].replace('Z', '+00:00')).timestamp(), text))
-        except (ValueError, KeyError, AttributeError):
+            yield datetime.datetime.fromisoformat(entry['timestamp'].replace('Z', '+00:00')).timestamp(), entry
+        except (ValueError, KeyError, AttributeError, TypeError):
             continue
-    return found
 
 
-def parts_missing(text):
-    """The PARTS a lead file has no heading for, or nothing under it."""
+def prompts(path):
+    """[(time, text)] of what was typed to the session, kf-compact's own messages too."""
+    return [(at, text) for at, text in ((at, kf_wait_agent.typed(entry)) for at, entry in entries(path)) if text]
+
+
+def messages(path):
+    """[(time, text)] of what was typed to the session, kf-compact's own messages left out."""
+    return [(at, text) for at, text in prompts(path) if not text.startswith(OURS)]
+
+
+def last_turn(path):
+    """When the session last did or was given something; 0 when that cannot be read."""
+    return max((at for at, entry in entries(path) if entry.get('type') in ('user', 'assistant') and not entry.get('isSidechain')), default=0)
+
+
+def told_away(path):
+    """Whether the session was told of the 50 minutes since the owner last spoke."""
+    told = False
+    for _, text in prompts(path):
+        told = text == AWAY or (told and text.startswith(OURS))
+    return told
+
+
+def last_words(path):
+    """What the session said to the owner, word for word, between their last message and the 50 minutes: its end."""
+    said = []
+    for _, entry in entries(path):
+        text = kf_wait_agent.typed(entry)
+        if text == AWAY:
+            break
+        if text and not text.startswith(OURS):
+            said = []
+        if entry.get('type') == 'assistant' and not entry.get('isSidechain'):
+            said += [p['text'] for p in (entry.get('message') or {}).get('content') or [] if isinstance(p, dict) and p.get('type') == 'text']
+    return '\n\n'.join(said)[-WORDS_LIMIT:]
+
+
+def parts_of(text):
+    """{part: what a lead file has under its heading}, for each of PARTS that has anything there."""
     heads = list(re.finditer(r'^(#+) +(.*)$', text, re.M))
-    filled = set()
+    filled = {}
     for i, head in enumerate(heads):
         end = next((h.start() for h in heads[i + 1:] if len(h[1]) <= len(head[1])), len(text))
-        if text[head.end():end].strip():
-            filled |= {name for name, words in PARTS.items() if re.match(words + r'\b', head[2], re.I)}
-    return [name for name in PARTS if name not in filled]
+        body = text[head.end():end].strip()
+        if body:
+            filled.update({name: body for name, words in PARTS.items() if re.match(words + r'\b', head[2], re.I)})
+    return filled
 
 
 def notes_saved(s):
@@ -233,10 +283,13 @@ def notes_saved(s):
             data = f.read()
     except OSError as e:
         raise Refused('notes', f'there is no lead file {path}') from e
-    missing = parts_missing(data.decode(errors='replace'))
+    parts = parts_of(data.decode(errors='replace'))
+    missing = [part for part in PARTS if part not in parts]
     if missing:
         raise Refused('notes', f"{name} has nothing under a heading {', '.join(missing)}")
-    said = messages(s['transcript'])
+    if s.get('ask_again') and re.fullmatch(r'\W*none\W*', parts['Open questions'], re.I):
+        raise Refused('notes', f'{name} says there is no open question')
+    said = (prompts if s.get('ask_again') else messages)(s['transcript'])
     if not said:
         raise Refused('unknown', "this session's conversation cannot be read")
     if written < said[-1][0]:
@@ -256,9 +309,11 @@ def nothing_live(s):
         check = brainrun.CHECK_CMD.match(command)
         if check:
             raise Refused('check', f'a live {check[1]} is running')
+        if BATCH.match(command):
+            raise Refused('check', "a batch's live check is running")
         if MERGING.match(command):
             raise Refused('merge', f'a merge is running: {command[:60]}')
-    for repo in (REPO, s['notes']):
+    for repo in (s.get('repo') or REPO, s['notes']):
         code, common = git(repo, 'rev-parse', '--path-format=absolute', '--git-common-dir')
         if code:
             raise Refused('unknown', f'git cannot read {repo}')
@@ -268,21 +323,46 @@ def nothing_live(s):
                 raise Refused('merge', f"a merge is half done in {os.path.basename(where) if where != common else repo}")
 
 
-def no_question(s):
+def waits(s):
+    """Whether the session waits on the owner's answer; refuses for a question box on the screen and for a pause."""
     pane = pane_of(s)
-    if pane.get('agent_status') == 'blocked' or (pane.get('tokens') or {}).get('ask'):
-        raise Refused('question', 'a question to the owner is open')
-    now = kf_now.read(s['notes'], s['name']) or {}
-    if now.get('waits_on') == 'owner' or now.get('paused'):
-        raise Refused('question', 'this session waits on the owner (kf-now)')
+    said = kf_now.read(s['notes'], s['name']) or {}
+    if pane.get('agent_status') == 'blocked':
+        raise Refused('question', 'a question box is open')
+    if said.get('paused'):
+        raise Refused('question', 'the owner paused this session (kf-now)')
+    return 'a question to the owner is open' if (pane.get('tokens') or {}).get('ask') else \
+        'this session waits on the owner (kf-now)' if said.get('waits_on') == 'owner' else None
+
+
+def no_question(s):
+    why = waits(s)
+    if s.get('ask_again'):
+        if (prompts(s['transcript']) or [(0, '')])[-1][1] != AWAY:
+            raise Refused('question', '--ask-again is only for a question left 50 minutes without an answer, when kf-compact says so')
+    elif why:
+        raise Refused('question', why)
+
+
+def safe(s):
+    """Refuses unless this is a safe moment for a compact or a handoff."""
+    status(s)
+    nothing_live(s)
+    no_question(s)
+    line_free(s)
+
+
+def unspoken(s, since):
+    """Refuses when the owner has typed or said anything in the session since then."""
+    line_free(s)
+    if any(at >= since for at, _ in messages(s['transcript'])):
+        raise Refused('typing', 'the owner has spoken since')
 
 
 def check(s):
     status(s)
     notes_saved(s)
-    nothing_live(s)
-    no_question(s)
-    line_free(s)
+    safe(s)
 
 
 # --- the copy
@@ -405,10 +485,12 @@ def worker(folder):
                     take_out(s, COMMAND)
             except Refused:
                 pass
-        told = tell(s, f'no compact: {why[:90]}. Say so, ask any open question again, carry on.')
+        then = 'Put your question again and wait.' if s.get('ask_again') else 'Say so, ask any open question again, carry on.'
+        told = tell(s, f'no compact: {why[:90]}. {then}')
     else:
         note_state(folder, state='compacted')
-        told = tell(s, f"compacted, carry on. Your notes: leads/{s['ticket']}.md", unless_spoken=True)
+        then = 'put the open question to the owner again and wait for the answer' if s.get('ask_again') else 'carry on'
+        told = tell(s, f"compacted, {then}. Your notes: leads/{s['ticket']}.md", unless_spoken=True)
     note_state(folder, told=told)
 
 
@@ -420,7 +502,12 @@ def hand_back(session):
         return None
     path = os.path.join(s['notes'], 'leads', f"{s['ticket']}.md")
     note = kf_wait_agent.read(path)
-    note = note if len(note) <= NOTE_LIMIT else note[:NOTE_LIMIT] + f'\n[cut here: read the rest in {path}]'
+    words = last_words(s['transcript']) if s.get('ask_again') else ''
+    room = NOTE_LIMIT - len(words)
+    note = note if len(note) <= room else note[:room] + f'\n[cut here: read the rest in {path}]'
+    if words:
+        note += ('\n\nYour question to the owner is not answered yet: put the same question again, start nothing that waits on it. '
+                 f'What you last said to them, word for word:\n\n{words}')
     note_state(folders[-1], handed=True)
     return (f"This session was just compacted by kf-compact. Below is your lead file as you saved it ({path}); where the "
             f"summary differs, the file wins. Every message typed to you, word for word: {folders[-1]}/owner.md. The whole "
@@ -437,48 +524,134 @@ def launch(folder, lock):
                          stdout=log, stderr=log, start_new_session=True, pass_fds=(lock,), cwd='/')
 
 
-def start(ticket, notes):
-    if os.environ.get('KF_AGENT'):
-        raise Refused('helper', 'this is a helper (kf-agent started it): only a lead is compacted')
-    pane, session = os.environ.get('HERDR_PANE_ID'), os.environ.get('CLAUDE_CODE_SESSION_ID')
-    if not pane or not session:
-        raise Refused('session', 'run it inside a Claude Code session in herdr')
-    found = glob.glob(os.path.expanduser(f'~/.claude/projects/*/{glob.escape(session)}.jsonl'))
-    s = {'ticket': ticket, 'notes': notes, 'pane': pane, 'session': session, 'state': 'waiting'}
-    status(s)
-    if len(found) != 1:
-        raise Refused('unknown', "this session's conversation cannot be found")
-    s.update(transcript=found[0], name=kf_now.herdr_session())
-    private(KEEP)
-    home = private(os.path.join(KEEP, session))
-    lock = os.open(os.path.join(home, 'lock'), os.O_RDWR | os.O_CREAT, 0o600)
+@contextlib.contextmanager
+def locked(home, name):
+    """Hold the lock file `name` in a session's folder; refuses when another process holds it."""
+    lock = os.open(os.path.join(home, name), os.O_RDWR | os.O_CREAT, 0o600)
     try:
         try:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except OSError as e:
             raise Refused('already', 'a compact of this session is already on its way') from e
+        yield lock
+    finally:
+        os.close(lock)
+
+
+def home_of(s):
+    private(KEEP)
+    return private(os.path.join(KEEP, re.sub(r'[^\w-]', '', s['session'])))
+
+
+def this_session(notes, session=None, transcript=None):
+    """The session this runs in: its pane, its conversation, its kf-now name. A hook knows the last two from its payload."""
+    pane, session = os.environ.get('HERDR_PANE_ID'), session or os.environ.get('CLAUDE_CODE_SESSION_ID')
+    if not pane or not session:
+        raise Refused('session', 'run it inside a Claude Code session in herdr')
+    s = {'notes': notes, 'pane': pane, 'session': session}
+    status(s)
+    found = [transcript] if transcript else glob.glob(os.path.expanduser(f'~/.claude/projects/*/{glob.escape(session)}.jsonl'))
+    if len(found) != 1:
+        raise Refused('unknown', "this session's conversation cannot be found")
+    return {**s, 'transcript': found[0], 'name': kf_now.herdr_session()}
+
+
+def start(ticket, notes, ask_again=False):
+    if os.environ.get('KF_AGENT'):
+        raise Refused('helper', 'this is a helper (kf-agent started it): only a lead is compacted')
+    s = {**this_session(notes), 'ticket': ticket, 'ask_again': ask_again, 'state': 'waiting'}
+    home = home_of(s)
+    with locked(home, 'lock') as lock:
         check(s)
         s['folder'] = private(os.path.join(home, datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H%M%S.%fZ')))
         note_state(s['folder'], **s)
         launch(s['folder'], lock)
-    finally:
-        os.close(lock)
     return s['folder']
+
+
+# --- what the Stop hook asks (ctx_nudge.py, #673)
+
+def launch_waiter(s):
+    """Leave the wait for the owner behind; it ends at once when the session has one."""
+    subprocess.Popen([sys.executable, '-I', os.path.abspath(__file__), '--wait', json.dumps(s)], stdin=subprocess.DEVNULL,
+                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True, cwd='/')
+
+
+def waiter(s):
+    """Tell the session once it has waited AWAY_AFTER for the owner's answer. It looks on through other turns and answered
+    questions, and ends when the session is small again or gone from its pane."""
+    import ctx_nudge
+    end = clock() + WAIT_LIMIT
+    try:
+        with locked(home_of(s), 'wait.lock'):
+            while clock() < end:
+                sleep(60)
+                try:
+                    status(s)
+                    if ctx_nudge.context_size(s['transcript']) < ctx_nudge.PAUSE:
+                        return
+                    if now() - last_turn(s['transcript']) < AWAY_AFTER or told_away(s['transcript']) or not waits(s):
+                        continue
+                    nothing_live(s)
+                    return type_in(s, AWAY)
+                except TooSmall:
+                    return
+                except Refused as e:
+                    if e.code == CODES['session']:
+                        return
+    except Refused:
+        return  # it has one
+
+
+def at_stop(session, transcript):
+    """A big lead is ending its turn. None: leave it alone (not a safe moment, or it cannot tell). Else {'ticket': its own,
+    None without a lead file}. Waiting on the owner, it leaves the 50-minute wait behind."""
+    try:
+        s = this_session(kf_state.NOTES, session, transcript)
+        with locked(home_of(s), 'lock'):
+            pass  # no compact of it is on its way
+        try:
+            no_question(s)
+        except Refused as e:
+            if e.code == CODES['question']:
+                launch_waiter(s)
+            return None
+        safe(s)
+    except Refused:
+        return None
+    ticket = (kf_now.read(s['notes'], s['name']) or {}).get('ticket')
+    return {'ticket': ticket if os.path.exists(os.path.join(s['notes'], 'leads', f'{ticket}.md')) else None}
 
 
 def main(argv=None):
     ap = argparse.ArgumentParser(prog='kf-compact', description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('ticket', type=kf_state.ticket, nargs='?', help='your lead file is leads/<ticket>.md')
     ap.add_argument('--notes', default=kf_state.NOTES, help='another notes repo (for a trial)')
+    ap.add_argument('--ask-again', action='store_true', help='with a question left 50 minutes without an answer')
+    ap.add_argument('--check', action='store_true', help='only say whether this is a safe moment')
+    ap.add_argument('--since', type=float, help='with --check: only whether the owner typed or said anything since this epoch')
+    ap.add_argument('--repo', default=REPO, help='with --check: the repo whose half-done merges count')
     ap.add_argument('--worker', help=argparse.SUPPRESS)
+    ap.add_argument('--wait', type=json.loads, help=argparse.SUPPRESS)
     a = ap.parse_args(argv)
     if a.worker:
         worker(a.worker)
         return 0
+    if a.wait:
+        waiter(a.wait)
+        return 0
+    if a.check:
+        try:
+            s = {**this_session(os.path.abspath(a.notes)), 'repo': a.repo}
+            unspoken(s, a.since) if a.since else safe(s)
+        except Refused as e:
+            print(f'kf-compact: not a safe moment: {e}', file=sys.stderr)
+            return e.code
+        return 0
     if not a.ticket:
         ap.error('which ticket is your lead file named after?')
     try:
-        folder = start(a.ticket, os.path.abspath(a.notes))
+        folder = start(a.ticket, os.path.abspath(a.notes), a.ask_again)
     except Refused as e:
         print(f'kf-compact: no compact: {e}', file=sys.stderr)
         return e.code

@@ -9,6 +9,7 @@ import os
 import shutil
 import subprocess
 import tempfile
+import time
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -18,6 +19,14 @@ HERDR = '''#!/usr/bin/env python3
 import json, os, sys
 with open(os.environ['HOME'] + '/herdr.log', 'a') as f:
     f.write(json.dumps(sys.argv[1:]) + '\\n')
+home = os.environ['HOME']
+typed = open(home + '/typed').read() if os.path.exists(home + '/typed') else ''
+if sys.argv[1:3] == ['pane', 'read']:
+    sys.exit(print('output', '\u2500' * 40, '\u276f\xa0' + typed, '\u2500' * 40, '  footer', sep='\\r\\n'))
+if sys.argv[1:3] == ['pane', 'get']:
+    tokens = {'ask': '? go'} if os.path.exists(home + '/question') else {}
+    sys.exit(print(json.dumps({'result': {'pane': {'pane_id': 'p1', 'agent_status': 'working', 'tokens': tokens,
+                                                   'agent_session': {'value': 'sid-1'}, 'scroll': {'offset_from_bottom': 0}}}})))
 print(json.dumps({'result': {'pane': {'pane_id': 'p2'}}}))
 '''
 INDEX = '''# Handoff
@@ -41,6 +50,7 @@ class KfNext(unittest.TestCase):
         self.env = dict(os.environ, HOME=self.home, PATH=f'{self.home}/bin:{os.environ["PATH"]}', HERDR_ENV='1', HERDR_PANE_ID='p1',
                         GIT_CONFIG_GLOBAL='/dev/null', **{f'GIT_{who}_{what}': 'test@example.invalid'
                                                           for who in ('AUTHOR', 'COMMITTER') for what in ('NAME', 'EMAIL')})
+        self.env.pop('CLAUDE_CODE_SESSION_ID', None)
         os.chmod(self.write('bin/herdr', HERDR), 0o755)
         for folder in ('code/KaijuFlow', 'kaijuflow-notes'):
             origin = f'{self.home}/origins/{folder}'
@@ -133,6 +143,66 @@ class KfNext(unittest.TestCase):
     def test_a_note_not_pushed_still_stops_it(self):
         self.write('kaijuflow-notes/leads/820.md', 'changed')
         self.assertIn('not committed and pushed', self.refused('work on #830'))
+
+    def in_a_session(self):
+        """kf-next runs in a Claude Code session, as a lead's does, and closes its pane after a second."""
+        self.env.update(CLAUDE_CODE_SESSION_ID='sid-1', KF_NEXT_CLOSE_AFTER='1', KF_PROC=os.path.join(self.home, 'proc'))
+        self.write('proc/1/cmdline', 'init\0')
+        self.env.pop('HERDR_BIN_PATH', None)
+        self.says('carry on', '2026-12-06T10:00:00Z')
+
+    def says(self, text, at):
+        path = os.path.join(self.home, '.claude/projects/p/sid-1.jsonl')
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, 'a') as f:
+            f.write(json.dumps({'type': 'user', 'timestamp': at, 'message': {'content': text}}) + '\n')
+
+    def closing(self):
+        return subprocess.run([os.path.join(HERE, 'kf-next'), 'work on #830'], env=self.env, capture_output=True, text=True, timeout=60)
+
+    def closed(self, seconds=6):
+        end = time.time() + seconds
+        while time.time() < end:
+            if ['pane', 'close', 'p1'] in self.calls():
+                return True
+            time.sleep(0.1)
+        return False
+
+    def test_it_closes_its_own_pane_once_the_new_session_runs(self):
+        self.in_a_session()
+        self.assertEqual(self.closing().returncode, 0)
+        self.assertTrue(self.closed(20))
+
+    def test_typed_text_or_an_open_question_stops_it(self):
+        self.in_a_session()
+        for name, words in (('typed', 'something is typed'), ('question', 'a question to the owner is open')):
+            path = self.write(name, 'wait, I want')
+            done = self.closing()
+            self.assertEqual(done.returncode, 1)
+            self.assertIn(words, done.stderr)
+            self.assertFalse([c for c in self.calls() if c[:2] in (['pane', 'split'], ['agent', 'start'])])
+            os.remove(path)
+
+    def test_a_live_check_stops_it(self):
+        self.in_a_session()
+        self.write('proc/7/cmdline', 'python3\0-I\0tools/brain/brainrun.py\0check\0--quick\0')
+        done = self.closing()
+        self.assertEqual(done.returncode, 1)
+        self.assertIn('a live check is running', done.stderr)
+
+    def test_a_pane_the_owner_types_in_meanwhile_stays_open(self):
+        self.in_a_session()
+        self.env['KF_NEXT_CLOSE_AFTER'] = '2'
+        self.assertEqual(self.closing().returncode, 0)
+        self.write('typed', 'one more thing')
+        self.assertFalse(self.closed())
+
+    def test_a_pane_the_owner_spoke_in_meanwhile_stays_open(self):
+        self.in_a_session()
+        self.env['KF_NEXT_CLOSE_AFTER'] = '2'
+        self.assertEqual(self.closing().returncode, 0)
+        self.says('one more thing', '2099-01-01T00:00:00Z')
+        self.assertFalse(self.closed())
 
     def test_help_prints_the_whole_head_comment(self):
         done = self.run_it('--help')

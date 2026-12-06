@@ -398,7 +398,7 @@ The handoff note is `~/kaijuflow-notes/NEXT_SESSION.md`, a short index (Goal, on
 A session carries on with the next job until its context passes about 100k tokens, then at the next stopping point updates its own lead file and its "Next command" line in the index, pulls, pushes the note and runs `kf-next "<task>"`, never mid-check, mid-merge, with a question or alert open or in a parallel build whose plan does not say so, and when the next step needs the owner it stops and `kf-alert`s instead.
 
 - **Why:** "if we have slow context and we're able to do sessions longer then yeah switching less often makes sense as long as maybe you can do some type of smart compact hook", then "update any old rules yes srule" (owner, 2026-12-06: "we're using so much just going to new sessions"; the smart compact is its own ticket, and no part of this rule until it is built). Before: "i want it to give me logical places it clears and starts a new session automatically"; "i dont want to have to type or hit enter" (owner, 2026-11-23).
-- **Enforced by:** `kf-next` (refuses uncommitted changes, or an index or lead file not pushed or too long); `ctx_nudge.py` tells a lead its context is big (from 120k tokens); carrying on until then, by hand.
+- **Enforced by:** `kf-next` (refuses uncommitted changes, an index or lead file not pushed or too long, a live check, a merge, an open question or typed text); `ctx_nudge.py` has a lead compact or hand off (from 100k tokens at a good pause, from 150k at the first safe moment, #673); carrying on until then, by hand.
 
 ### Alerts and questions
 
