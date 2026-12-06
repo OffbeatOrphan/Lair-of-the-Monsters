@@ -37,6 +37,10 @@ class DoneList(unittest.TestCase):
         self.assertNotIn('class="dl"', Board(self.STEPS).page)
         self.assertNotIn('Done when', text_of(Board(self.STEPS).page))
 
+    def test_no_step_open_and_no_list_says_what_to_type(self):
+        self.assertIn('Current objective No step is open, and no Done list says when it is finished. What to do: Type /milestone to write one.',
+                      self.top(Board(self.STEPS))[0])
+
     def test_partly_met_is_a_gold_coin_or_an_empty_ring_a_line_under_the_name(self):
         b = self.board(met('A film never plays as its sample') + '- [x] Ticked by hand\n- [ ] It lists\n')
         dl = re.search(r'<div class="dl">(.*?)</div><!--dl-->', b.page, re.S).group(1)

@@ -188,6 +188,8 @@ def _no_step_html(snap):
         head, how = 'Every line of the Done list is met.', 'Say whether it is finished: see Waits on you.'
     elif missing:
         head, how = f"No step is open. Not met yet: {'; '.join(missing)}.", 'Type `/milestone` to plan what is missing.'
+    elif bs.milestone_of(snap) and snap['quest']['paths']:
+        head, how = 'No step is open, and no Done list says when it is finished.', 'Type `/milestone` to write one.'
     else:
         head, how = 'No step is open.' if snap.get('quest') else 'Not known yet.', ''
     return f'<div class="muted">{e(head)}</div>' + (f'<div class="story"><b>What to do:</b> {say(how)}</div>' if how else '')
