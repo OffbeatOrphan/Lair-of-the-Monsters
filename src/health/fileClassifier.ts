@@ -47,48 +47,61 @@ export function extractFilename(subject: string): string {
 /** Supported video container extensions (shared across health check and archive inspection). */
 export const VIDEO_EXTENSIONS = ['.mkv', '.mp4', '.avi', '.m4v', '.ts', '.m2ts', '.wmv', '.webm', '.mov', '.mpg', '.mpeg'];
 
+const hasVideoExtension = (name: string): boolean => VIDEO_EXTENSIONS.some(ext => name.toLowerCase().endsWith(ext));
+const namesSample = (name: string): boolean => name.toLowerCase().includes('sample');
+
+/** The whole word "sample", as AltMount v0.4.0 matches it (`sampleProofPattern`): not "samples" or "samplemovie". */
+export const SAMPLE_WORD = /(^|[^a-z0-9])sample([^a-z0-9]|$)/i;
+/** AltMount v0.4.0 drops a file with that word in its name up to this size (`isSampleOrProof`). */
+const ALTMOUNT_SAMPLE_BYTES = 200 * 1024 * 1024;
+/** The NZB counts a file's bytes as posted, a few percent more than the file has. */
+const POSTED = 1.05;
+/** A video named as a sample is a clip when something else in the release is more than this many times its size. */
+const CLIP_PART = 4;
+
+const altMountKeeps = (name: string, bytes: number): boolean =>
+  !SAMPLE_WORD.test(name.slice(name.lastIndexOf('/') + 1)) || bytes > ALTMOUNT_SAMPLE_BYTES;
+
 /**
- * Check if a file is a video file based on extension
- * Excludes sample files which are preview clips, not the actual content
+ * Check if a file is a video file based on its name alone: one named as a sample is not
+ * (`videoFilesOf` tells a film or episode with "Sample" in its own title from a clip).
  */
 export function isVideoFile(subject: string): boolean {
-  const filename = extractFilename(subject).toLowerCase();
-
-  // Skip sample files - these are preview clips, not the actual episode/movie
-  if (filename.includes('sample')) {
-    return false;
-  }
-
-  // Check if filename ends with a video extension
-  return VIDEO_EXTENSIONS.some(ext => filename.endsWith(ext));
+  const filename = extractFilename(subject);
+  return hasVideoExtension(filename) && !namesSample(filename);
 }
 
 /**
- * Extract the video container type from an NZB subject line.
- * Returns the extension uppercased (e.g. 'MKV', 'MP4') or undefined if not a video file.
+ * The NZB's loose video files, without the samples. A video with "sample" in its name is a film or episode of that title
+ * (#624) when the release is named so too or holds other videos (a season pack), it is no small clip beside
+ * them or the archives, and AltMount keeps it.
  */
-export function getVideoContainerType(subject: string): string | undefined {
-  const filename = extractFilename(subject).toLowerCase();
-  if (filename.includes('sample')) return undefined;
-  for (const ext of VIDEO_EXTENSIONS) {
-    if (filename.endsWith(ext)) return ext.slice(1).toUpperCase();
-  }
-  return undefined;
+export function videoFilesOf<T extends { subject: string; segments: Array<{ bytes: number }> }>(files: T[], releaseName = ''): T[] {
+  const bytesOf = (f: T) => f.segments.reduce((sum, s) => sum + s.bytes, 0);
+  const videos = files.filter(f => hasVideoExtension(extractFilename(f.subject)));
+  if (!videos.some(f => !isVideoFile(f.subject))) return videos;
+  if (!namesSample(releaseName) && !videos.some(f => isVideoFile(f.subject))) return [];
+  const archives = files.filter(f => isCompressedArchive(f.subject)).reduce((sum, f) => sum + bytesOf(f), 0);
+  const largest = Math.max(archives, ...videos.map(bytesOf));
+  return videos.filter(f => isVideoFile(f.subject)
+    || (bytesOf(f) * CLIP_PART >= largest && altMountKeeps(extractFilename(f.subject), bytesOf(f) / POSTED)));
 }
 
+/** The release an archive is from: its name, and the archive files' bytes by the NZB's count. */
+export interface ArchiveRelease { name?: string; bytes: number }
+
 /**
- * Extract the video container type from archive file listings.
- * Returns the first video file's extension uppercased, or undefined if none found.
+ * The videos an archive lists, without the samples. One with "sample" in its name counts when the release is named so too
+ * and AltMount keeps it (#624); the 7z parser gives no sizes, so there the archive's own size stands in.
  */
-export function getContainerFromArchiveFiles(files: { name: string }[]): string | undefined {
-  for (const file of files) {
-    const lower = file.name.toLowerCase();
-    if (lower.includes('sample')) continue;
-    for (const ext of VIDEO_EXTENSIONS) {
-      if (lower.endsWith(ext)) return ext.slice(1).toUpperCase();
-    }
-  }
-  return undefined;
+export function videosInArchive<T extends { name: string; size: number }>(listed: T[], release: ArchiveRelease): T[] {
+  return listed.filter(f => hasVideoExtension(f.name)
+    && (!namesSample(f.name) || (namesSample(release.name ?? '') && altMountKeeps(f.name, f.size || release.bytes / POSTED))));
+}
+
+/** The container type a video file's name gives: its extension uppercased (e.g. 'MKV', 'MP4'), undefined with none. */
+export function containerTypeOf(name: string | undefined): string | undefined {
+  return VIDEO_EXTENSIONS.find(ext => name?.toLowerCase().endsWith(ext))?.slice(1).toUpperCase();
 }
 
 /** A random (lower-cased) file name's stem, hex or alphanumeric. */

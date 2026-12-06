@@ -16,7 +16,7 @@ import { kindOfStatus, kindOfFetchError, firstByteKeptError, logFirstByteFailure
 import { grabSourceNzb } from './sourceNzb.js';
 import { renameEpisodeFiles } from '../archive/episodeRename.js';
 import { timeStep } from '../utils/stepTiming.js';
-import { VIDEO_EXTENSIONS } from '../health/fileClassifier.js';
+import { SAMPLE_WORD, VIDEO_EXTENSIONS } from '../health/fileClassifier.js';
 import { PrepareCancelledError, isSourceFailure, sourceFailure, type Backend, type BackendStatus, type MediaRequest, type PreparedVideo } from './types.js';
 
 const TEST_CONNECTION_TIMEOUT_MS = 15_000;
@@ -114,9 +114,6 @@ function virtualPathOf(entryUrl: string, base: string): string | null {
     return null;
   }
 }
-
-/** The whole word "sample", as AltMount v0.4.0 matches it (`sampleProofPattern`): not "samples" or "samplemovie". */
-const SAMPLE_WORD = /(^|[^a-z0-9])sample([^a-z0-9]|$)/i;
 
 /**
  * The media AltMount says is ready, from the raw reply body. Ready means the
@@ -266,7 +263,7 @@ export function createAltmountBackend(settings: AltmountSettings): Backend {
       const se = seasonEpisodeOf(source.episodePattern);
       // A pack naming the episode only as S0407 goes up with its files named S04E07, which AltMount v0.4.0's matcher
       // reads (#315, kipsilabs/altmount#1096); the health check passed it on those names.
-      const renamed = se ? renameEpisodeFiles(grabbed.nzb, se.season, se.episode) : { nzb: grabbed.nzb, renamed: 0 };
+      const renamed = se ? renameEpisodeFiles(grabbed.nzb, se.season, se.episode, source.title) : { nzb: grabbed.nzb, renamed: 0 };
       if (renamed.renamed > 0) console.log(`${logPrefix}  \u270F\uFE0F Renamed ${renamed.renamed} episode file(s) SxxEyy for AltMount v0.4.0 (named with no E)`);
       const nzb = renamed.nzb;
       // The setting is the ceiling; a shorter attempt budget from the caller wins.
