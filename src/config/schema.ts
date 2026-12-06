@@ -8,7 +8,7 @@
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import type { UsenetIndexer, UsenetProvider, SearchConfig, AutoPlayConfig, FilterConfig } from '../types.js';
+import type { UsenetIndexer, UsenetProvider, SearchConfig, FilterConfig } from '../types.js';
 import { DEFAULT_INDEXER_TIMEOUT_SECONDS } from '../types.js';
 import type { EntryStyle } from './entryStyle.js';
 
@@ -54,7 +54,6 @@ export interface ConfigData {
   proxyUrl?: string;
   proxyIndexers?: Record<string, boolean>;
   searchConfig?: SearchConfig;
-  autoPlay?: AutoPlayConfig;
   entryStyle?: EntryStyle;
   filters?: FilterConfig;
   // The list-time check settings (enabled, mode, sample count, Smart/Fixed, hideBlocked,

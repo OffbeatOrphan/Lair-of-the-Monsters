@@ -51,7 +51,9 @@ const DELETED_TOP = ['useTextSearch', 'indexerPriority', 'includeSeasonPacks', '
   'altmountPrepareTimeout',
   // The old Dashboard's "Addon" switch (r2 of spec #323): its card went with #341 and nothing sets it again, so an old
   // false would empty every list for good. The addon is always on. Its card order went with the same Dashboard.
-  'addonEnabled', 'cardOrder'];
+  'addonEnabled', 'cardOrder',
+  // Auto-play (#451): always on, every entry with the same binge tag.
+  'autoPlay'];
 
 /**
  * Top-level settings of the search services KaijuFlow no longer has (ADR 0013: it searches only the owner's own
