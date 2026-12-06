@@ -35,7 +35,7 @@ Special cases:
 
 ## Report
 
-Every heading, with "none" under an empty one:
+It opens with a summary of at most 15 lines, above any `##` heading: how many tickets got each word, what surprised you, and what the owner must decide first. Then every heading, with "none" under an empty one:
 
 - `## Road`: in build order, each with what it waits on.
 - `## Side quests`

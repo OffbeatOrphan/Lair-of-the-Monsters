@@ -51,7 +51,7 @@ kf-agent sort-<n> --job audit --report ~/kaijuflow-notes/milestone-<n>/sort.md "
 
 Make the report's folder first. Wait with `kf-wait-agent sort-<n> ~/kaijuflow-notes/milestone-<n>/sort.md --review` in the background, and tell the owner the questions come after it.
 
-*Done when* you have read the whole report.
+*Done when* you have its summary (the wait prints it) and have read its `## No ticket yet` and `## Ask the owner`. The ticket lists are read once, for the one list of step 5.
 
 ## 3. Grill
 

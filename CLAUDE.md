@@ -28,7 +28,7 @@ Two written rules for reviewing a change: a test reaches the code that uses it, 
 
 ### Briefs
 
-Every builder's brief starts from `docs/agents/builder-brief.md`, every reviewer's from `docs/agents/review-brief.md` (it also says which review a change needs): point the agent there and write only what is special to the job, never a copy of an old brief.
+Every builder's brief starts from `docs/agents/builder-brief.md`, every reviewer's from `docs/agents/review-brief.md` (it also says which review a change needs): point the agent there and write only what is special to the job, never a copy of an old brief. Before a grilling, one helper gathers the facts on one page: `docs/agents/facts-brief.md`.
 
 ### A page the owner will look at
 
