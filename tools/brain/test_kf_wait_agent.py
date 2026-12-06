@@ -8,6 +8,7 @@ import json
 import os
 import subprocess
 import tempfile
+import textwrap
 import time
 import unittest
 
@@ -312,6 +313,100 @@ class Builder(Case):
         os.utime(self.report, (time.time() - 400,) * 2)
         self.background('bash', f'{HERE}/kf-suite-lock', 'sleep 30')
         self.missing('its own test run is still going: sleep 30')
+
+    # --- merged work (#651), as the status board shows it after a restart: each look is a new process
+
+    def lantern(self):
+        """The KaijuFlow checkout the agent's worktree came from, cloned before anything was merged."""
+        main = f'{self.home}/code/lantern'
+        if not os.path.exists(main):
+            self.git('push', '-q', 'origin', 'fix-812:main')  # where the work starts from
+            self.commit()
+            self.git('clone', '-q', '-b', 'main', f'{self.home}/github.git', main, cwd=self.home)
+        return main
+
+    def merge(self, branch='fix-812', into='main'):
+        """What a merge on GitHub does: only GitHub's side moves."""
+        there = f'{self.home}/merge-{time.time_ns()}'
+        self.git('clone', '-q', f'{self.home}/github.git', there, cwd=self.home)
+        self.git('switch', '-q', *([into] if into in ('main', 'fix-812') else ['-c', into, 'origin/main']), cwd=there)
+        self.git('merge', '-q', '--no-ff', '-m', f'Merge {branch}', f'origin/{branch}', cwd=there)
+        self.git('push', '-q', 'origin', into, cwd=there)
+
+    def board(self):
+        """(status, why) of the agent on a status board just started, or None when it is not shown."""
+        code = textwrap.dedent('''
+            import json, sys
+            sys.path.insert(0, sys.argv[1])
+            import kf_state
+            kf_state.REPO_DIR = sys.argv[2]
+            import board_agents, statusboard
+            def no_gh(*a, **k): raise statusboard.GhError('no GitHub here')
+            agents = {'result': {'agents': [json.load(open(sys.argv[3]))['result']['agent']]}}
+            snap = statusboard.Gatherer(run_gh=no_gh, list_agents=lambda: agents, parts=[board_agents],
+                                        list_worktrees=lambda: {**board_agents.worktrees(sys.argv[2]), **dict.fromkeys(sys.argv[4:])},
+                                        check_agent=board_agents.Checker(wait=True))()
+            print(json.dumps([[a['status'], a['why']] for a in snap['agents']]))''')
+        done = subprocess.run(['python3', '-I', '-c', code, HERE, self.lantern(), f'{self.home}/herdr.json',
+                               *([self.wt] if os.path.exists(self.wt) else [])], env=self.env, cwd=self.home,
+                              capture_output=True, text=True, timeout=30)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        rows = json.loads(done.stdout)
+        return tuple(rows[0]) if rows else None
+
+    def test_a_merged_agent_is_finished_with_its_branch_and_worktree_gone(self):
+        for into in ('main', 'lamps-800'):  # a ticket's own PR, and a spec's integration branch
+            with self.subTest(into):
+                self.setUp()
+                self.lantern()
+                self.green()
+                self.done()
+                self.merge(into=into)
+                self.git('push', '-q', 'origin', ':fix-812')
+                subprocess.run(['rm', '-r', self.wt], check=True)
+                self.assertEqual(self.board(), ('finished', ''))
+
+    def test_a_merged_branch_updated_on_github_first(self):
+        self.lantern()
+        self.green()
+        self.done()
+        self.git('push', '-q', 'origin', 'fix-812:other-813')
+        self.merge('other-813')  # main moves on
+        self.git('push', '-q', 'origin', ':other-813')
+        self.merge('main', into='fix-812')  # GitHub's "Update branch": its tip is no longer the agent's commit
+        self.assertEqual(self.board(), ('missing', 'its work is not all on GitHub'))  # that tip is in no other branch yet
+        self.merge()
+        self.assertEqual(self.board(), ('finished', ''))
+        self.assertEqual(self.wait(), FINISHED, self.out)
+        self.assertIn(f'fix-812 {self.sha[:7]} is merged', self.out)  # not "nothing is left uncommitted": a worktree may be gone
+
+    def test_mains_lock_has_tested_what_is_in_main(self):
+        self.lantern()
+        self.ran('npm run check')
+        self.ran('npm run test:integration', code=1)
+        self.done()
+        self.merge(into='lamps-800')
+        self.assertEqual(self.board(), ('missing', 'its tests have not passed on its last commit'))
+        self.merge('lamps-800')
+        self.assertEqual(self.board(), ('finished', ''))
+
+    def test_work_left_in_a_merged_agents_worktree_is_still_missing(self):
+        self.lantern()
+        self.green()
+        self.done()
+        self.merge()
+        self.write(f'{self.wt}/new.ts', 'x')
+        self.assertEqual(self.board(), ('missing', 'some of its work is not committed'))
+        os.remove(f'{self.wt}/new.ts')
+        self.git('commit', '-q', '--allow-empty', '-m', 'one more, not pushed')
+        self.assertEqual(self.board(), ('missing', 'some of its work is not committed'))
+
+    def test_a_worktree_gone_before_the_merge_cannot_be_checked(self):
+        self.lantern()
+        self.green()
+        self.done()
+        subprocess.run(['rm', '-r', self.wt], check=True)
+        self.assertEqual(self.board(), ('missing', 'the board cannot tell if all its work is done'))
 
     def run_check(self):
         return subprocess.run([f'{HERE}/kf-wait-agent', '--check'], env=self.env, cwd=self.wt, capture_output=True,

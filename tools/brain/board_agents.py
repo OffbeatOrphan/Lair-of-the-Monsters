@@ -218,10 +218,12 @@ def gather(ctx):
     leads = {n['session']: n for n in (got[0].get('leads') if got else None) or ()}
     out = []
     for a in (ctx.list_agents().get('result') or {}).get('agents', []):
-        if not is_kaijuflow(a.get('cwd') or '', dirs) or (lead and a.get('name') == lead):
-            continue
         now = leads.get(a.get('name'))
         record = kf_agent_record.read(ctx.notes, a['name']) if a.get('name') and not now else None
+        # a worktree removed after its merge is no checkout any more: its agent stays, known by its record (#651)
+        tidied = record and not os.path.isdir(record['cwd'])
+        if not (tidied or is_kaijuflow(a.get('cwd') or '', dirs)) or (lead and a.get('name') == lead):
+            continue
         row = agent(a, record, branch_of(a.get('cwd') or '', trees), ctx.check_agent,
                     asked(a, record, ctx.transcripts) if record else ())
         if now:  # another lead: its ticket is its now-file's, which board_who reads
