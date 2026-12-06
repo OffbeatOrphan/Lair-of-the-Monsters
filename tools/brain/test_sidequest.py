@@ -209,5 +209,74 @@ class Save(SideQuests):
             self.run_it('save', '850', ' ')
 
 
+class Take(SideQuests):
+    SAVED = 'Tidy them.\r\n\r\nSaved: branch side-850, the tests are left\r\n\r\nMore words.'
+
+    def setUp(self):
+        super().setUp()
+        self.gh.issues[850].update(assignees=[], body=self.SAVED)
+
+    def test_a_saved_one_is_claimed_and_says_where_its_work_is(self):
+        code, out, _ = self.run_it('take', '#850')
+        self.assertEqual((code, self.gh.issues[850]['assignees']), (0, [ME]))
+        self.assertIn('branch side-850, the tests are left', out)
+        self.lead('lead-9', 850)
+        self.assertIn('#850 Tidy the lamp names Being worked on: lead-9.', self.box())
+        self.gh.issues[850]['assignees'] = []  # given up by hand since: it is not shown as saved
+        self.assertNotIn('Saved:', self.box())
+
+    def test_cut_short_after_the_claim_the_next_run_still_says_where_its_work_is(self):
+        self.gh.cut = True
+        with self.assertRaises(Cut):
+            self.run_it('take', '850')
+        self.gh.cut = False
+        self.assertIn('/side-quest #850', self.box())  # claimed, with no session on it: never stuck
+        self.assertIn('branch side-850, the tests are left', self.run_it('take', '850')[1])
+        self.assertEqual(self.gh.writes, 1)
+
+    def test_saved_after_being_picked_up_its_text_says_it_once(self):
+        self.run_it('take', '850')
+        self.run_it('save', '850', 'one test is left')
+        self.assertEqual(self.gh.issues[850]['body'].split(), 'Tidy them. More words. Saved: branch side-850, one test is left'.split())
+
+    def test_one_never_started_is_claimed_with_its_text_as_it_was(self):
+        self.gh.issues[850]['body'] = 'Tidy them.'
+        self.assertEqual(self.run_it('take', '850')[:2], (0, '#850 Tidy the lamp names is yours.\n'))
+        self.assertEqual((self.gh.issues[850]['assignees'], self.gh.issues[850]['body']), ([ME], 'Tidy them.'))
+
+    def test_this_sessions_own_is_taken_again(self):
+        self.lead('lead-9', 850)
+        self.assertEqual(self.run_it('take', '850')[0], 0)
+
+    def refused(self, said, number='850'):
+        held = copy.deepcopy(self.gh.issues)
+        code, _, err = self.run_it('take', number)
+        self.assertEqual((code, self.gh.issues, len(err.splitlines())), (1, held, 1))
+        self.assertIn(said, err)
+
+    def test_one_another_session_is_on_is_refused(self):
+        self.gh.issues[850].update(assignees=[ME], body='')
+        self.live.append('lead-7')
+        self.lead('lead-7', 850)
+        self.refused('Being worked on: lead-7')
+
+    def test_one_that_waits_on_another_is_refused_saved_or_not(self):
+        self.gh.issues[850]['blocked_by'] = [(851, 'First', 'OPEN')]
+        self.refused('Waits on #851 First')
+        self.gh.issues[850]['body'] = ''
+        self.refused('Waits on #851 First')
+
+    def test_a_ticket_of_the_road_or_one_not_in_the_box_is_refused(self):
+        self.gh.add(853, 'A step', above=[800])
+        self.refused('#853 is not in the Side quests box', '853')
+        self.refused('#899 is not in the Side quests box', '899')
+
+    def test_with_herdr_or_github_unreadable_nothing_is_claimed(self):
+        self.live = OSError('herdr: connection refused')
+        self.refused('herdr')
+        self.live, self.gh.down = [], True
+        self.refused('GitHub')
+
+
 if __name__ == '__main__':
     unittest.main()

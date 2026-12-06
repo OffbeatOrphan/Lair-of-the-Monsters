@@ -1,6 +1,11 @@
 """A side quest's writes in the tracker (#647, #655), for the skill /side-quest (tools/brain/skills/side-quest/SKILL.md).
 
+    python3 -I tools/brain/sidequest.py take <n>                     # claim it, to start it or pick it up again
     python3 -I tools/brain/sidequest.py save <n> "<what is left>"    # in its worktree: push it, give up the claim
+
+What can be taken is what the status board's Side quests box offers, read afresh: off the Road and off a paused Milestone,
+waiting on nothing open, with no other live session on it. `take` assigns it and says where a saved one stands, kept on the
+ticket as `Picked up: ...` in place of `Saved: ...`, so a session cut short loses nothing.
 
 `save` pushes the branch (`side-<n>`, or `side-<n>-<words>`; everything committed), then writes the line
 `Saved: branch side-<n>, <what is left>` in the ticket's text and takes off the assignee, in one request, then drops the
@@ -16,12 +21,16 @@ import subprocess
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # python3 -I leaves it off sys.path
+import board_agents  # noqa: E402
+import board_snapshot as bs  # noqa: E402
+import everydayuse  # noqa: E402
 import kf_now  # noqa: E402
 import kf_state  # noqa: E402
-from statusboard import GhError, gh  # noqa: E402
+from statusboard import Gatherer, GhError, gh  # noqa: E402
 
 LABEL = 'side-quest'
-STANDS = re.compile(r'\s*^Saved:.*$', re.M)  # where a saved one stands (board_asks.SAVED reads it)
+STANDS = re.compile(r'\s*^(Saved|Picked up):(.*)$', re.M)  # where it stands (board_asks.SAVED reads a saved one's)
+CLAIMS = ('GitHub', 'herdr', 'the now-file', 'the milestone', 'the PRs')  # the board's feeds that say who is on what
 ISSUE = ('query($owner:String!,$name:String!,$number:Int!){viewer{login} repository(owner:$owner,name:$name){issue(number:$number){'
          'state body labels(first:50){nodes{name}} assignees(first:10){nodes{login}}}}}')
 
@@ -95,6 +104,28 @@ def save(number, left, run_gh, notes, cwd):
     return f'Saved #{number}: branch {branch} is pushed and the claim is given up. Pick it up: /side-quest #{number}'
 
 
+def board():
+    """The status board's facts, read once, afresh; it starts no fixing agent."""
+    return Gatherer(check_agent=board_agents.Checker(wait=True), docker=everydayuse.docker)()
+
+
+def take(number, snap, run_gh, notes, session):
+    unread = [f"{f['name']} ({f['error']})" for f in snap['feeds'].values() if not f['ok'] and f['name'] in CLAIMS]
+    if unread:
+        raise Refused(f"cannot tell who is on #{number}: could not read {'; '.join(unread)}")
+    q = next((q for q in snap['side_quests'] if q['kind'] == 'issue' and q['number'] == number and q['state'] != bs.DONE), None)
+    if not q:
+        raise Refused(f'#{number} is not in the Side quests box: it needs the label {LABEL}, open, off the Road and off a paused '
+                      'Milestone (made just now: try again in a few seconds)')
+    mine = q['state'] == bs.WORKING and (kf_now.read(notes, session() or '') or {}).get('ticket') == number
+    if q['state'] in (bs.HELD, bs.WORKING) and not mine:
+        raise Refused(f"#{number} {q['title']}: {q['on']}")
+    quest = read(number, run_gh)
+    write(number, quest, re.sub(r'^Saved:', 'Picked up:', quest['body'], flags=re.M), quest['assignees'] or [quest['me']], run_gh)
+    stands = STANDS.findall(quest['body'])
+    return f"#{number} {q['title']} is yours." + (f' It stands at: {stands[-1][1].strip()}' if stands else '')
+
+
 def words(text):
     said = ' '.join(text.split())
     if not said:
@@ -105,16 +136,18 @@ def words(text):
 def parser():
     ap = argparse.ArgumentParser(prog='sidequest.py', description=__doc__.splitlines()[0])
     sub = ap.add_subparsers(dest='do', required=True)
+    sub.add_parser('take', help='claim it, to start it or pick it up again').add_argument('number', type=kf_state.ticket)
     sv = sub.add_parser('save', help='push it and give it up, with where it stands on its ticket')
     sv.add_argument('number', type=kf_state.ticket)
     sv.add_argument('left', type=words, help='what is left, in plain words')
     return ap
 
 
-def main(argv=None, run_gh=gh, gather=None, notes=kf_state.NOTES, cwd=None, session=kf_now.herdr_session):
+def main(argv=None, run_gh=gh, gather=board, notes=kf_state.NOTES, cwd=None, session=kf_now.herdr_session):
     a = parser().parse_args(argv)
     try:
-        print(save(a.number, a.left, run_gh, notes, cwd or os.getcwd()))
+        print(save(a.number, a.left, run_gh, notes, cwd or os.getcwd()) if a.do == 'save' else
+              take(a.number, gather(), run_gh, notes, session))
     except (GhError, Refused, ValueError) as ex:  # ValueError: gh printed no JSON
         print(f'sidequest.py: {ex}', file=sys.stderr)
         return 1
