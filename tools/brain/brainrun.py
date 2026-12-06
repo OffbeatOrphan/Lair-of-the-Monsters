@@ -1871,6 +1871,7 @@ def collect_check_visit(cfg, io, title, logbuf, plays=None, secrets=(), after=No
             'altmount_pool': altmount_pool,
             'steps': quickcheck.visit_steps(steps, vid, since), 'found': quickcheck.found_by_indexer(steps, vid, since),
             'ways': quickcheck.found_by_way(steps, vid, since), 'unread_steps': unread,
+            'asked_names': quickcheck.asked_names(steps, vid, since),  # #611: the title rule tries them
             'sure_sources': searches.title_sources(steps, vid, since),  # #420: distinct sure Sources, every way
             'imports': [i for i in br.altmount_imports(be_text) if lo <= br.parse_ts(i['start']) <= hi],
             'limit': br.limit_event(kf_text + '\n' + be_text, cfg['indexers'])}

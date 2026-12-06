@@ -1239,6 +1239,52 @@ class ProgressLogTest(unittest.TestCase):
         self.assertRegex(lines[-1], r'^\S+ \[2/5\] ended: NULL, exit 2: ')
 
 
+FALLON = os.path.join(HERE, 'fixtures', '2026-12-03-full-check-cases', '21-the-tonight-show-s03e41')
+
+
+def captured_visit(folder, play, change=lambda text: text):
+    """A captured play (an evidence folder) collected again as a check collects it (brainrun.collect_check_visit), from
+    its step lines (`change`d), with `play` as what the press brought."""
+    meta = json.loads(read(folder, 'evidence.json'))
+    lines = [json.loads(line) for line in change(read(folder, 'steps.jsonl')).splitlines() if line.strip()]
+    times = iter([br.parse_ts(meta['t_start']), br.parse_ts(meta['t_end'])])
+
+    class Captured:
+        def now(self):
+            return next(times)
+
+        def sleep(self, s):
+            pass
+
+        def logs(self, container, since):
+            return '\n'.join(f"{s['t']} [KF-STEP] {json.dumps(s)}" for s in lines) if container == brainrun.KF_CONTAINER else ''
+
+        def check_visit(self, kind, vid, pause_s, step=None):
+            return {'list_status': 200, 'list_s': 2.0, 'note': None, 'sources': meta['outcome']['sources'], 'best': True, 'play': play}
+    return brainrun.collect_check_visit({'browse_pause': 5, 'indexers': ['ninjacentral']}, Captured(), meta['title'], {})
+
+
+class SearchedNamesTest(unittest.TestCase):
+    """#611: a release named by a name KaijuFlow searched the title by is the right title."""
+
+    def judged(self, change=lambda text: text):
+        v = captured_visit(FALLON, {'plays': True, 'first_byte_s': 0.01, 'note': None}, change)
+        return qc.judge(v, names=lambda: ['The Tonight Show'])  # TMDB's other names do not fit it
+
+    def test_an_episode_released_under_the_short_name_kaijuflow_searched_by_is_right(self):
+        o = self.judged()
+        self.assertEqual((o['outcome'], o['why']), ('played', ''))
+
+    def test_another_night_under_that_short_name_is_the_wrong_title(self):
+        o = self.judged(lambda text: text.replace('Jimmy.Fallon.2016.03.14', 'Jimmy.Fallon.2016.03.15'))
+        self.assertEqual(o['outcome'], 'fail')
+        self.assertIn('the wrong title played: Jimmy.Fallon.2016.03.15', o['why'])
+
+    def test_a_name_kept_for_proof_only_was_not_searched_by(self):
+        o = self.judged(lambda text: text.replace('"ask": "short"', '"ask": "proof"').replace('"ask":"short"', '"ask":"proof"'))
+        self.assertEqual(o['outcome'], 'fail')
+
+
 class QuickCheckRunTest(unittest.TestCase):
     def test_a_check_draws_five_titles_resets_plays_each_live_once_and_passes(self):
         cfg, world = check_cfg(self), CheckWorld()

@@ -331,11 +331,12 @@ def _drawn(evidence):
     return title if isinstance(title, list) and len(title) == 5 else None
 
 
-def searched_names(evidence):
-    """The other names of the title the play's search line says KaijuFlow searched by (`other_names`, each a name or
-    {name, from, ask}; only `asked` and `short` ones are searched by, a `proof` one is kept for Search Flow's proof
-    only), in order, or None when no search line carries the field (a build before it)."""
-    lines = [s for s in evidence.steps if s.get('step') == 'search' and 'other_names' in s]
+def searched_names(steps):
+    """The other names of the title the play's search line (among `steps`) says KaijuFlow searched by (`other_names`,
+    each a name or {name, from, ask}; only `asked` and `short` ones are searched by, a `proof` one is kept for Search
+    Flow's proof only), in order, or None when no search line carries the field (a build before it). The check's title
+    rule tries them too (quickcheck.judge, #611)."""
+    lines = [s for s in steps if s.get('step') == 'search' and 'other_names' in s]
     if not lines:
         return None
     out = []
@@ -354,10 +355,10 @@ def _played_text(played):
 
 
 @clue('right-by-search-name', 'Does the played release fit the drawn title only by another name KaijuFlow searched the '
-      "title by (its search line's other_names), one the check's title rule does not try?")
+      "title by (its search line's other_names), which the check's title rule did not try before #611?")
 def right_by_search_name(evidence, failure):
-    """A false wrong title of the check (#287, Case log wrong-title-first-byte-6f7606e1): the judge tries the label's
-    name and TMDB's other names (quickcheck.right_title, names()), not the names KaijuFlow found the title by, such as
+    """A false wrong title of the check (#287, Case log wrong-title-first-byte-6f7606e1): before #611 the judge tried the
+    label's name and TMDB's other names (quickcheck.right_title, names()), not the names KaijuFlow searched by, such as
     TVDB's short name `Jimmy Fallon` for The Tonight Show Starring Jimmy Fallon. Yes when the label's name does not fit
     the played release and one of the play's searched names does (with the drawn episode or air date, by the same rule);
     no when the label's name fits it, or no searched name does."""
@@ -370,7 +371,7 @@ def right_by_search_name(evidence, failure):
     ok, why = quickcheck.right_title(played['title'], title)
     if ok:
         return NO, [_played_text(played), f'the label\'s own name fits it: "{title[2]}"']
-    names = searched_names(evidence)
+    names = searched_names(evidence.steps)
     if names is None:
         return CANT, [_played_text(played), f"the label's name does not fit it ({why}), and no search line names the "
                                             'other names KaijuFlow searched by (a build before other_names)']
@@ -403,7 +404,7 @@ def played_maybe_is_the_film(evidence, failure):
         return CANT, [_played_text(played), 'the played line names no flow (a build before it)']
     if played['flow'] != 'maybe':
         return NO, [_played_text(played), f"KaijuFlow kept it as {played['flow']}, not maybe"]
-    ok, why = release_of(played['title'], title[2], [title[2], *(searched_names(evidence) or [])], (title[4] or '')[:4])
+    ok, why = release_of(played['title'], title[2], [title[2], *(searched_names(evidence.steps) or [])], (title[4] or '')[:4])
     if ok:
         return YES, [_played_text(played), f'the yearless film rule says it is "{title[2]}"']
     return NO, [_played_text(played), f'the yearless film rule does not pass it: {why}']

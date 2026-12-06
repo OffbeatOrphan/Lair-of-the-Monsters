@@ -362,6 +362,13 @@ def visit_steps(steps, vid, since):
     return [s for s in steps if (s.get('step') in KEPT_STEPS or _says_backups(s)) and s.get('ref') in (None, vid) and from_then(s)]
 
 
+def asked_names(steps, vid, since):
+    """The other names KaijuFlow searched one visit's title by (clues.searched_names), from `since` (an ISO time) on; []
+    when its search lines name none."""
+    lo = br.parse_ts(since)
+    return clues.searched_names([s for s in steps if s.get('ref') == vid and br.parse_ts(s.get('t') or since) >= lo]) or []
+
+
 def _says_backups(step):
     """A `search` line saying whether the backup indexers were asked (#448), the hunt's later ask among them (#537)."""
     return step.get('step') == 'search' and 'backup' in step
@@ -419,8 +426,9 @@ def judge(visit, names=lambda: (), indexers=()):
 
     `visit` is what the check saw: 'title' (the draw's five fields), 'list_status', 'list_s', 'sources' (Sources in the
     list, the Best entry left out), 'best' (whether the list had the Best entry), 'play' (common.play_stream's result for
-    the press of Best, or None), 'steps' (visit_steps). `names()` gives the title's other names, asked for only when the
-    release played does not carry the label's name; None when TMDB could not be read (the fail then says so).
+    the press of Best, or None), 'steps' (visit_steps), 'asked_names' (the other names KaijuFlow searched it by, #611).
+    `names()` gives TMDB's other names of the title, asked for only when the release played carries neither the label's
+    name nor one KaijuFlow searched by; None when TMDB could not be read (the fail then says so).
     `indexers` are the check's switched-on indexers (slugs): a list is judged on what it held when one of them was down
     and another answered, and is nothing to play, indexers down, only when every one of them was down."""
     steps = visit.get('steps') or []
@@ -455,13 +463,15 @@ def judge(visit, names=lambda: (), indexers=()):
         if not played:
             return end(FAIL, "video came, but KaijuFlow's log names no release played, so the right title cannot be told")
         ok, why = right_title(played['title'], visit['title'])
-        other = []
+        other = list(visit.get('asked_names') or [])
+        if not ok and why.startswith('the name') and other:  # a name KaijuFlow searched it by: `Jimmy Fallon` (#611)
+            ok, why = right_title(played['title'], visit['title'], other)
         if not ok and why.startswith('the name'):  # another name of the title may fit
             got = names()
             if got is None:
                 why += "; TMDB's other names of the title could not be read"
             else:
-                other = got
+                other += got
                 ok, why = right_title(played['title'], visit['title'], other)
         # A maybe (#286): the release name does not show the title, but the video file KaijuFlow played does (its played
         # line's `video`, dev switch on). It played the right title, and offers its odd word as a new allowed word.

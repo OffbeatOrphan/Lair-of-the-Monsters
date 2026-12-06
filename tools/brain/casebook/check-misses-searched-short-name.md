@@ -4,14 +4,14 @@ title: The right episode played, but the check's title rule does not try the sho
 kind: wrong title
 step: played
 whose: test-only
-status: open
+status: fixed awaiting proof
 match:
   - rules: 2
     sign: "wrong title | first_byte ok | the wrong title played: <release> (the name \"<title>\" is not in it)"
 confirm:
   - clue: right-by-search-name
     answer: yes
-fix: "workaround: a wrong title whose played release fits by a name the play searched by (right-by-search-name yes) is a played title; the cure is the check judge trying the search line's other_names"
+fix: "#611: the check's title rule tries the names KaijuFlow searched by (the search line's other_names)"
 seen:
   - check: 2026-12-03T184203Z-full-check
     title: The Tonight Show Starring Jimmy Fallon S03E41
@@ -54,9 +54,10 @@ Its Case log holds 1 other cause under the same fingerprint, each told apart by 
 
 ## Fix
 
-Workaround: a wrong title whose played release fits the drawn title by a name the play searched by (`right-by-search-name` yes) is a played title, not a wrong one. The cure is in the check, not KaijuFlow: `quickcheck.judge` should try the names the play's search line names (`other_names`, such as TVDB's short name) besides TMDB's (`names()`). A test-only cause files no fix ticket by itself; the owner decides on a ticket for the check.
+Workaround: a wrong title whose played release fits the drawn title by a name the play searched by (`right-by-search-name` yes) is a played title, not a wrong one. The cure is in the check, not KaijuFlow: `quickcheck.judge` should try the names the play's search line names (`other_names`, such as TVDB's short name) besides TMDB's (`names()`). #611 built it: `quickcheck.judge` tries them, with the same episode, air date and year rules. Proof waits on a Drill-down of The Tonight Show Starring Jimmy Fallon S03E41.
 
 ## History
 
 - 2026-12-03: written up from Case log `wrong-title-first-byte-6f7606e1` (probable) by the diagnosing agent (#287).
 - 2026-12-03: proved by the Drill-down 2026-12-03T195251Z-drill-down, added to the Case log with `case repeat`.
+- 2026-12-06: fixed by #611 (the check's title rule tries the names KaijuFlow searched by), awaiting proof.
