@@ -66,7 +66,7 @@ def read_progress(report):
 
 
 def says_done(report):
-    """Whether a report ends with its DONE line (`DONE <branch> <sha>`, or a name alone: `DONE review-spec`)."""
+    """Whether a report ends with its DONE line (kf_agent_record.says)."""
     return (kf_agent_record.says('\n'.join(_lines(report) or [])) or [''])[0] == 'DONE'
 
 

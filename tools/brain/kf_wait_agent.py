@@ -20,7 +20,7 @@ agent's last prompt.
 - DONE <name>: enough only when its brief asks for no commit, or with --review.
 - Any report: no placeholder, and every part its brief lists as a line "- `## Part`" or the lead names with --part.
 Its brief is its prompts since the last one with a "Report:" (else all), each with the first .md file it names and any
-other called *brief* or *prompt*.
+other called *brief* or *prompt*. That no commit is asked for is believed only from a prompt or a file so called.
 """
 import argparse
 import glob
@@ -50,6 +50,7 @@ PLACEHOLDER = re.compile(r'\b(TBD|TODO|FIXME|PLACEHOLDER)\b|<(sha|branch|result)
                          r'|: *([Pp]ending|([Ss]till )?[Rr]unning)\W*$')
 FIELDS = ('start', 'slot', 'waited', 'took', 'code', 'busy', 'memory', 'oom', 'folder', 'command', 'peak', 'commit')  # a run
 TEST = re.compile(r'npm run(?: +-\S+)* +((?:check|test)(?::[\w-]+)?)(?![\w:-])(?: +-- +([^;&|<>()]+))?')  # any mention
+REDIRECT = re.compile(r'((?<!\S)\d|&)?>>? *(&\d|[^\s;&|<>()]+)')
 PLAIN = re.compile(r'npm run (check|test)(:[\w-]+)?( +-- +[\w-]+( +[\w-]+)*)?'  # the test, its suites,
                    r'( *(2>&1|(\d|&)?>>? *[\w./~-]+))*'  # redirects,
                    r'( *\| *(tail|head|grep|tee|cat)( [^;&|<>()`$]*)?)* *')  # and pipes that only show its output
@@ -92,7 +93,7 @@ def typed(entry):
         text = ' '.join(p.get('text', '') for p in text if p.get('type') == 'text')
     kind = (given.get('origin') or entry.get('origin') or {}).get('kind')
     own = kind in ('task-notification', 'auto-continuation') \
-        or re.match('<(task-notification|local-command|bash-)', text or '')
+        or re.match(r'<(task-notification|local-command|command-name|bash-)|\[Request interrupted', text or '')
     return None if own else text or None
 
 
@@ -162,14 +163,15 @@ def results(sha):
         run = dict(zip(FIELDS, line.split('\t')))
         if not run.get('commit', '').startswith(sha):
             continue
-        for test, suites in TEST.findall(run['command']):
+        for test, suites in TEST.findall(REDIRECT.sub('', run['command'])):
             for name in [f'{test} -- {suite}' for suite in re.sub('["\']', ' ', suites).split()] or [test]:
                 if run['commit'] != sha:
                     got.setdefault(name, 'dirty')
                 elif run['code'] not in ('0', '141'):  # 141: cut short by `| head`
                     got[name] = 'failed'
                 elif run['code'] == '141' or not PLAIN.fullmatch(run['command']):
-                    got[name] = 'unclear'
+                    if got.get(name) not in ('passed', 'failed'):  # it proves nothing, so what was proved stays
+                        got[name] = 'unclear'
                 else:  # a pass of the whole covers its parts
                     got.update({n: 'passed' for n in [name, *got] if n == name or n.startswith(name + ' -- ')
                                 or name == 'check' and re.match('check:|test:unit', n)})
@@ -200,7 +202,7 @@ def work_missing(cwd, branch, sha):
         where = tree[0][len('worktree '):]
         if f'HEAD {full}' not in tree:
             out.append(f'{where} is at another commit than {short}')
-        ok, changed = git(where, 'status', '--porcelain')
+        ok, changed = git(where, '--no-optional-locks', 'status', '--porcelain')
         files = [line[3:] for line in changed.splitlines()]
         if not ok:
             out.append(f'could not read {where}: {changed}')
@@ -226,13 +228,13 @@ def work_missing(cwd, branch, sha):
 def asked(prompts):
     """(the parts a brief lists for the report, whether it asks for a commit: True, False, or None when it does not say
     how the report ends)"""
-    text = '\n'.join(prompts)
+    own = text = '\n'.join(prompts)
     for prompt in prompts:
-        paths = re.findall(r'~?/[^\s`\'"()]+\.md', re.sub(r'Report: *\S+', '', prompt))
-        for i, path in enumerate(paths):
-            if i == 0 or re.search('brief|prompt', os.path.basename(path)):
-                text += '\n' + read(path)
-    commit = True if ASKS_COMMIT.search(text) else False if ASKS_NONE.search(text) else None
+        for i, path in enumerate(re.findall(r'~?/[^\s`\'"()]+\.md', re.sub(r'Report: *\S+', '', prompt))):
+            brief = re.search('brief|prompt', os.path.basename(path))
+            text += '\n' + read(path) if brief or i == 0 else ''
+            own += '\n' + read(path) if brief else ''  # another file may quote another agent's DONE line
+    commit = True if ASKS_COMMIT.search(text) else False if ASKS_NONE.search(own) else None
     return re.findall(r'^\s*(?:[-*]|\d+\.)\s+`##+ ([^`<]+)`', text, re.M), commit
 
 

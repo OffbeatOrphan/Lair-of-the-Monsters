@@ -20,7 +20,8 @@ HERDR = '''#!/usr/bin/env python3
 import os, sys
 state = os.path.join(os.environ['HOME'], 'herdr.json')
 if sys.argv[1:3] == ['agent', 'get'] and os.path.exists(state):
-    print(open(state).read())
+    print(open(state).read(), flush=True)
+    open(os.path.join(os.environ['HOME'], 'herdr-asked'), 'w').close()
 elif sys.argv[1:3] == ['agent', 'get']:
     print('{"error":{"code":"agent_not_found","message":"agent target not found"}}')
     sys.exit(1)
@@ -222,6 +223,19 @@ class Builder(Case):
         self.done()
         self.missing('npm run test:integration failed')
 
+    def test_a_proved_pass_stays_when_a_line_that_proves_nothing_follows(self):
+        self.green()
+        self.ran('npm ci && npm run check && npm run test:a4')
+        self.done()
+        self.assertEqual(self.wait(), FINISHED, self.out)
+
+    def test_a_redirect_after_a_suites_name_is_no_suite(self):
+        self.green()
+        self.ran('npm run test:integration -- ui-setup 2>&1 | tail -5', code=1)
+        self.ran('npm run test:integration -- ui-setup > /x/a.log')
+        self.done()
+        self.assertEqual(self.wait(), FINISHED, self.out)
+
     def test_a_quoted_suite_does_not_pass_for_the_whole_run(self):
         self.green()
         self.ran('npm run test:integration', code=1)
@@ -321,6 +335,8 @@ class Builder(Case):
         self.assertEqual(self.wait(), FINISHED, self.out)
         self.assertEqual(lock('(exit 7) | cat'), 7)  # a pipe no longer hides a failure
         self.assertEqual(lock('yes | head -1'), 141)  # cut short: never finished, so no 0
+        self.commit()
+        self.done()
         self.assertEqual(lock('npm run check\nfalse\n\ttrue'), 0)  # one line in the log, and not a plain one
         self.missing('cannot tell whether npm run check passed')
         self.commit()
@@ -383,7 +399,8 @@ class Review(Case):
         self.agent('working')
         self.env['KF_WAIT_POLL'] = '1'
         p = subprocess.Popen([f'{HERE}/kf-wait-agent', 'fix-812', self.report], env=self.env, stdout=subprocess.PIPE, text=True)
-        time.sleep(0.7)
+        while not os.path.exists(f'{self.home}/herdr-asked') and p.poll() is None:  # its first look
+            time.sleep(0.05)
         self.say(self.WHOLE + 'DONE B1\n')
         self.agent(None)
         out = p.communicate(timeout=15)[0]
@@ -474,6 +491,26 @@ class Review(Case):
         self.assertEqual(self.wait(), MISSING, self.out)
         self.assertIn('names no commit', self.out)
 
+    def test_a_review_the_fixer_reads_does_not_say_how_the_fixer_ends(self):
+        review = self.write(f'{self.notes}/fix-812/review-spec.md', 'Two bugs. It ended in `DONE review-spec`.')
+        self.talk((200, 'claude', 'Done.'), prompt=f'Fix the findings in {review}. Report: {self.report}')
+        self.say('Fixed.\nDONE fix-812\n')
+        self.assertEqual(self.wait(), MISSING, self.out)
+        self.assertIn('does not say how to end', self.out)
+
+    def test_a_bare_done_is_a_claim(self):
+        self.say(self.WHOLE + 'DONE\n')
+        self.assertEqual(self.wait(), FINISHED, self.out)
+        self.talk((60, 'claude', 'Done.'))  # a builder
+        self.assertEqual(self.wait(), MISSING, self.out)
+        self.assertIn('names no commit', self.out)
+
+    def test_a_local_command_or_an_interrupt_is_no_prompt(self):
+        self.say(self.WHOLE + 'DONE B1\n', ago=300)
+        self.talk((200, 'user', '<command-name>/compact</command-name>'), (190, 'user', '[Request interrupted by user]'),
+                  prompt='Read ~/kaijuflow-notes/fix-812/brief.md and follow it.')
+        self.assertEqual(self.wait(), FINISHED, self.out)
+
     def test_talk_of_a_done_line_does_not_say_how_to_end(self):
         self.talk((200, 'claude', 'Done.'), prompt='Build it and write the DONE line last.')
         self.say('Built.\nDONE fix-812\n')
@@ -523,6 +560,11 @@ class Stopped(Case):
         self.talk((90, 'claude', 'I need an answer.'))
         self.say('Half built.\n\nBLOCKED: which colour?\n')
         self.stopped('BLOCKED: which colour?', 'Half built.')
+
+    def test_blocked_with_its_choices_below(self):
+        self.talk((90, 'claude', 'I need an answer.'))
+        self.say('Half built.\n\nBLOCKED: which colour?\n- red\n- blue\n')
+        self.stopped('BLOCKED: which colour?')
 
 
 class Quiet(Case):
