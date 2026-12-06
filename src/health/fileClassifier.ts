@@ -26,6 +26,12 @@ export function extractFilename(subject: string): string {
   if (bracketMatch) {
     return bracketMatch[1];
   }
+  // A RAR set's part past .r99 (.s00, .s01 ...), only where nothing else names the file, [name.s00]-[6/13] - "" (#617):
+  // a bracket can also hold the release's season ([Show.S01]).
+  const sNN = subject.match(/\[([^\]]+\.s\d{2})\]\s*-\s*\[\d+\/\d+\]\s*-\s*""/i);
+  if (sNN) {
+    return sNN[1];
+  }
 
   // No quotes or brackets - clean up the subject line
   // Remove leading brackets like [01/47] and trailing segment info like (1/96)
