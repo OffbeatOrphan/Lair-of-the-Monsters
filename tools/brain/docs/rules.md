@@ -186,10 +186,10 @@ A command of the replayed Recording, archived by #273, runs only when the owner 
 
 ### The test commands
 
-Briefs and merge checks run `npm run check` (CI's command), then `npm run test:integration` and `npm run test:a4`, one suite at a time while working and the full run before DONE.
+Briefs and merge checks run `npm run check` (CI's command), `npm run test:a4` and only the integration suites that fit the change (`npm run test:integration -- <suite> ...`), and the full integration run is GitHub's Big app test, which main's lock asks for before any merge and which a change to only notes, rules or brain tools skips.
 
-- **Why:** "Do all 7" (owner, 2026-12-01, the retro of #323): fix323-core's change broke two A4 cases that only PR #343's CI caught, since no brief named `test:a4`; plain `tsc` skips the test files; CI runs `npm run check`.
-- **Enforced by:** CI (`npm run check` in `.github/workflows/ci.yml`).
+- **Why:** "I don't want things to break, but I also don't want to do tests for no reason." (owner, 2026-12-06, then "sounds good" to one full run, on GitHub, with the lock; #514: the full run took 11 to 15 minutes on the laptop and again on GitHub, for every change). Before: "Do all 7" (owner, 2026-12-01, the retro of #323): fix323-core's change broke two A4 cases that only PR #343's CI caught, since no brief named `test:a4`; plain `tsc` skips the test files; CI runs `npm run check`.
+- **Enforced by:** GitHub's lock on main (branch protection: `Small tests`, `A4 test` and each `Big app test` lane must pass); `scripts/big-test.mjs` (`tests/unit/big-test.test.ts`); which suites fit: by hand.
 
 ### The test runners' conditions
 
