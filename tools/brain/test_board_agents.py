@@ -4,6 +4,7 @@ and progress files. Sample files only: no herdr, no network.
 
     python3 -I -m unittest discover -s tools/brain -p 'test_board_agents.py'
 """
+import concurrent.futures
 import json
 import os
 import stat
@@ -20,7 +21,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 
 FAKE_HERDR = textwrap.dedent('''\
     #!/usr/bin/env python3
-    """A made-up herdr for kf-agent's test: logs each call and answers as herdr does."""
+    """A made-up herdr for kf-agent's test: logs each call and answers as herdr does. Seen on the real one, 2026-12-06:
+    `pane split` and `tab create` both take --env KEY=VALUE (split's was read back in the new pane's shell); `tab create`
+    answers with its root_pane, `pane split` with its pane."""
     import json, os, sys
     args = sys.argv[1:]
     with open(os.environ['FAKE_HERDR_LOG'], 'a') as f:
@@ -116,19 +119,19 @@ class KfAgentRecord(unittest.TestCase):
                     made = [c for c in map(json.loads, f) if c[1] == tab][-1]
                 self.assertEqual(made[made.index('--env') + 1], 'KF_AGENT=look-812')
 
-    def worktree(self, lock='#!/bin/sh\necho "$PWD: $*" >> "$HOME/suite.log"\n'):
-        """self.wt as a new KaijuFlow worktree, and a made-up kf-suite-lock."""
+    def worktree(self, npm='#!/bin/sh\necho "$PWD: npm $*" >> "$HOME/npm.log"\n'):
+        """self.wt as a new KaijuFlow worktree, and a made-up npm."""
         os.makedirs(os.path.join(self.wt, 'ui'))
         for rel, text in ('package.json', '{\n  "name": "kaijuflow"\n}\n'), ('ui/package-lock.json', '{}'):
             with open(os.path.join(self.wt, rel), 'w') as f:
                 f.write(text)
-        with open(os.path.join(self.bin, 'kf-suite-lock'), 'w') as f:
-            f.write(lock)
-        os.chmod(os.path.join(self.bin, 'kf-suite-lock'), 0o755)
+        with open(os.path.join(self.bin, 'npm'), 'w') as f:
+            f.write(npm)
+        os.chmod(os.path.join(self.bin, 'npm'), 0o755)
 
     def installs(self):
         try:
-            with open(os.path.join(self.home, 'suite.log')) as f:
+            with open(os.path.join(self.home, 'npm.log')) as f:
                 return f.read().splitlines()
         except FileNotFoundError:
             return []
@@ -136,16 +139,38 @@ class KfAgentRecord(unittest.TestCase):
     def test_a_new_worktree_gets_its_packages(self):
         self.worktree()
         self.assertEqual(self.kf_agent('build-812', '--cwd', self.wt, 'Build.').returncode, 0)
-        self.assertEqual(self.installs(), [f'{os.path.realpath(self.wt)}: npm ci && npm --prefix ui ci'])
+        self.assertEqual(self.installs(), [f'{os.path.realpath(self.wt)}: npm {what}' for what in ('ci', '--prefix ui ci')])
+
+    def has_packages(self, *folders):
+        for rel in folders:
+            os.makedirs(os.path.join(self.wt, rel))
+            with open(os.path.join(self.wt, rel, '.package-lock.json'), 'w') as f:  # npm writes this file last
+                f.write('{}')
 
     def test_a_worktree_with_its_packages_is_left_alone(self):
         self.worktree()
-        for rel in 'node_modules', 'ui/node_modules':  # npm writes this file last
-            os.makedirs(os.path.join(self.wt, rel))
-            with open(os.path.join(self.wt, rel, '.package-lock.json'), 'w') as f:
-                f.write('{}')
+        self.has_packages('node_modules', 'ui/node_modules')
         self.assertEqual(self.kf_agent('build-812', '--cwd', self.wt, 'Build.').returncode, 0)
         self.assertEqual(self.installs(), [])
+
+    def test_only_the_folder_without_packages_gets_them(self):
+        # npm ci deletes node_modules first, under any agent already working there
+        self.worktree()
+        self.has_packages('node_modules')
+        self.assertEqual(self.kf_agent('build-812', '--cwd', self.wt, 'Build.').returncode, 0)
+        self.assertEqual(self.installs(), [f'{os.path.realpath(self.wt)}: npm --prefix ui ci'])
+
+    def test_two_agents_started_together_install_once(self):
+        self.worktree(npm='''#!/bin/sh
+            echo "$PWD: npm $*" >> "$HOME/npm.log"
+            sleep 1
+            [ "$1" = ci ] && d=node_modules || d=ui/node_modules
+            mkdir -p $d; echo '{}' > $d/.package-lock.json
+            ''')
+        with concurrent.futures.ThreadPoolExecutor() as pool:
+            both = [pool.submit(self.kf_agent, name, '--cwd', self.wt, 'Review.') for name in ('rev-spec', 'rev-standards')]
+        self.assertEqual([b.result().returncode for b in both], [0, 0])
+        self.assertEqual(len(self.installs()), 2, self.installs())  # the root's and ui/'s, each once
 
     def test_another_folder_gets_no_packages(self):
         self.worktree()
@@ -155,7 +180,7 @@ class KfAgentRecord(unittest.TestCase):
         self.assertEqual(self.installs(), [])
 
     def test_a_failed_install_is_said_and_the_agent_starts(self):
-        self.worktree(lock='#!/bin/sh\nexit 1\n')
+        self.worktree(npm='#!/bin/sh\nexit 1\n')
         done = self.kf_agent('build-812', '--cwd', self.wt, 'Build.')
         self.assertEqual(done.returncode, 0, done.stderr)
         self.assertIn('npm ci', done.stderr)

@@ -23,7 +23,7 @@ class BriefsTest(unittest.TestCase):
         for rel in BRIEFS:
             self.assertIn(rel, read('CLAUDE.md'))
 
-    def test_they_name_only_commands_this_repo_has(self):
+    def test_they_name_only_npm_scripts_this_repo_has(self):
         scripts = json.loads(read('package.json'))['scripts']
         for rel in BRIEFS:
             text = read(rel)

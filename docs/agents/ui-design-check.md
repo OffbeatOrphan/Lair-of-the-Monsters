@@ -15,11 +15,11 @@ Shots of any page: `npx playwright screenshot --full-page --viewport-size 1440,9
 
 **The status board:** `python3 -I tools/brain/statusboard.py serve --port 8490` is a preview on the real facts beside the live one (8479); stop it after. A preview can start the board's fixing agent as the live one does, so don't leave it running. Its prototype is kept on the owner's laptop only, never pushed: `git archive refs/kept/prototype-status-board tools/brain | tar -x -C <empty folder>`, then `python3 -I <folder>/tools/brain/prototype_board/prototype_board.py` (http://127.0.0.1:8480/, layout D, the quest log).
 
-# The settings app
+## The settings app
 
-Each page of the settings app (spec #323) also goes through the shots and the checklist below. The browser suite `tests/integration/ui-shell.mjs` is its pass/fail test (axe, keyboard, overflow and content x on every page, run by `npm run test:integration -- ui-shell`).
+Each page of the settings app (spec #323) also goes through the shots and the checklist below: the builder reads every shot against the checklist, then a fresh reviewer agent reads them too, with or without a prototype. The browser suite `tests/integration/ui-shell.mjs` is its pass/fail test (axe, keyboard, overflow and content x on every page, run by `npm run test:integration -- ui-shell`).
 
-## Taking the shots
+### Taking the shots
 
 ```
 npm run build && npm run build:ui
@@ -31,7 +31,7 @@ systemd-run --user --scope -q -p MemoryMax=6G -p MemorySwapMax=0 bash -c "npm ru
 - The script starts the real server from a throwaway copy of `dist/` and `ui/dist/` with the browser suite's fakes on loopback (`tests/integration/ui/world.mjs`), so it never touches `config/`, the test folder or a test copy. A page that needs a state (a failing indexer, setup half done) sets it up through the world's fakes or the API in the page's own shot step.
 - It needs Playwright's Chromium: `npx playwright install chromium-headless-shell` once.
 
-## The checklist (from prototype K's REPORT.md)
+### The checklist (from prototype K's REPORT.md)
 
 Read every shot against each line; write what fails in the ticket's report.
 

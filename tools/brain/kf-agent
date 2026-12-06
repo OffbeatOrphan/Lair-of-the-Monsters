@@ -16,7 +16,8 @@
 #                  (<report>-progress.md) and its DONE (#509)
 #   --watch REPORT after it starts, wait like `kf-wait-agent <name> REPORT [H]` (run kf-agent in a background Bash then)
 # The agent's pane has KF_AGENT=<name> set, so ctx_nudge.py knows it is no lead. A KaijuFlow worktree without its packages
-# gets them first (`npm ci`, about 5 s, under kf-suite-lock); when that fails or takes over a minute, it says so and goes on.
+# gets them first (`npm ci`, about 5 s and 750 MB; no test suite, so it waits for no suite-lock slot: with all three held a
+# new agent would start without them); when that fails or takes over a minute, it says so and goes on.
 # Prints one line naming the pane; exit 1 with one line saying why on any failure (a pane it made is closed again).
 set -uo pipefail
 die() { echo "kf-agent: $*" >&2; exit 1; }
@@ -32,9 +33,12 @@ while [ $# -gt 0 ]; do case "$1" in
 [ -d "$cwd" ] || die "no directory $cwd"
 cwd=$(cd "$cwd" && pwd -P)
 herdr agent get "$name" >/dev/null 2>&1 && die "an agent called $name already exists (herdr agent get $name)"
-if grep -qs '"name": "kaijuflow"' "$cwd/package.json" && [ -f "$cwd/ui/package-lock.json" ] \
-  && ! { [ -f "$cwd/node_modules/.package-lock.json" ] && [ -f "$cwd/ui/node_modules/.package-lock.json" ]; }; then
-  (cd "$cwd" && timeout 60 kf-suite-lock "npm ci && npm --prefix ui ci") >/dev/null 2>&1 \
+if grep -qs '"name": "kaijuflow"' "$cwd/package.json" && [ -f "$cwd/ui/package-lock.json" ]; then
+  # one install per worktree at a time, looked at again once inside: `npm ci` deletes node_modules first, so only the
+  # folder without packages gets it (npm writes .package-lock.json last)
+  (cd "$cwd" && timeout 60 flock "$cwd" bash -c '
+    { [ -f node_modules/.package-lock.json ] || npm ci; } && { [ -f ui/node_modules/.package-lock.json ] || npm --prefix ui ci; }
+    ') >/dev/null 2>&1 \
     || echo "kf-agent: could not install the packages in $cwd; $name must run npm ci there and in ui/" >&2
 fi
 py() { python3 -I -c "import json,sys; d=json.load(sys.stdin); $1"; }
