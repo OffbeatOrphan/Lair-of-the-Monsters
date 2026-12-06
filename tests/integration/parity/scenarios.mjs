@@ -51,6 +51,24 @@ export const scenarios = [
     },
   },
   {
+    // AltMount offers a release's videos by name, so a big sample can come before the film (#614: UNABOMBER, The Sheep
+    // Detectives). The film plays, and so does a film with "Sample" in its own title, listed before another video.
+    id: 'film-plays-not-its-sample',
+    needs: 'addMovieBeside',
+    async run({ kaijuflow, backend }) {
+      for (const [tag, title, beside] of [
+        ['besidefilm', 'KaijuFlow.Parity.Unabomber.2026.2160p.WEB-DL.H265', 'A.Sample.mkv'],
+        ['namedfilm', 'KaijuFlow.Parity.The.Sample.2026.2160p.WEB-DL.H265', 'Making.Of.mkv'],
+      ]) {
+        const media = mediaFor(tag);
+        const nzb = backend.addMovieBeside(tag, title, media, `${title}.mkv`, beside, mediaFor(`${tag}-other`));
+        const r = await play(streamUrl(kaijuflow, nzb, title));
+        assert.equal(r.status, 200, `${title} should play`);
+        assertBytes(r.body, media, `${title}: the film, not ${beside}`);
+      }
+    },
+  },
+  {
     id: 'byte-range-206',
     async run({ kaijuflow, backend }) {
       const media = mediaFor('range');

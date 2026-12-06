@@ -28,3 +28,20 @@ test('queue fields inside a stream entry are not the contract', () => {
   const old = JSON.stringify({ streams: [{ url: url('/m.mkv'), _queue_status: 'completed', _cached: true }] });
   assert.equal(readyMediaOf(old, BASE), null);
 });
+
+// AltMount lists a release's videos by name and keeps a sample over 200 MiB, so a sample can come first (#614).
+const offering = (folder: string, ...names: string[]) => JSON.stringify({
+  streams: names.map(n => ({ url: url(`/complete/kaijuflow/${folder}/${n}`), title: n, name: 'AltMount' })),
+  _queue_item_id: 7, _queue_status: 'streamable', _cached: false,
+});
+const picked = (release: string, ...names: string[]) =>
+  readyMediaOf(offering(release, ...names), BASE, release)?.videoPath.split('/').pop();
+
+test('a film is picked over the sample listed before it', () => {
+  assert.equal(picked('Unabomber.2026.2160p.MULTI.WEB-DL.SDR.H265-AOC', 'Sample.mkv', 'Unabomber.2026.2160p.MULTI.WEB-DL.SDR.H265-AOC.mkv'),
+    'Unabomber.2026.2160p.MULTI.WEB-DL.SDR.H265-AOC.mkv');
+});
+
+test('an episode is picked over the sample listed before it', () => {
+  assert.equal(picked('show.s01e02', 'show.s01e02-sample.mkv', 'show.s01e02.mkv'), 'show.s01e02.mkv');
+});
