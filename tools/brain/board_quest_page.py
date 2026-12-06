@@ -1,6 +1,7 @@
 """The status board's main quest drawing (#501, #507; #512 ports the prototype the owner chose, branch
 `prototype/board-redesign`, its page.html and page.js's `quest`, `trackHtml`, `icon` and `tipHtml`): one framed card
-with the "Main quest" ribbon, the milestone's name, the current objective (board_now) and the paths as framed columns
+with the "Main quest" ribbon, the milestone's name, its Done list (#652), one row of the current objective, Also going on (board_now) and Waits
+on you (board_asks; #649), and the paths as framed columns
 side by side, up to four a row, their lines flowing into one gold line that ends at the framed treasure chest.
 
 Each path is one trail, top to bottom: each step's icon sits on a round seat, the line running icon centre to icon
@@ -16,7 +17,7 @@ Draws the snapshot's `quest` (board_snapshot.py; samples board_samples.QUEST and
 import board_now
 import board_quest
 import board_snapshot as bs
-from board_words import e, say
+from board_words import day_clock, e, say
 
 
 def _svg(body, cls='ic'):
@@ -37,6 +38,11 @@ ICON = {
     bs.WORKING: _svg('<path d="M19.5 2.5l-1 4.2L9.3 15.9l-3.2-3.2L15.3 3.5z" fill="#cfd8ea" stroke="var(--blue)" stroke-width="1.3"/>'
                      '<path d="M5 11.6l7.4 7.4M4.2 19.8l3.4-3.4" stroke="var(--blue)" stroke-width="2.6" stroke-linecap="round"/>'
                      '<circle cx="3.8" cy="20.2" r="1.6" fill="var(--blue)"/>'),
+    # claimed, waiting: an hourglass in the worked-on blue, its sand run down (#620)
+    bs.CLAIMED: _svg('<path d="M6.5 3.5c0 5 4 6 4 8.5s-4 3.5-4 8.5h11c0-5-4-6-4-8.5s4-3.5 4-8.5z" fill="var(--blue-bg)" '
+                     'stroke="var(--blue)" stroke-width="1.5" stroke-linejoin="round"/>'
+                     '<path d="M8.2 19.6c.6-2.2 2.2-3.2 3.8-3.2s3.2 1 3.8 3.2z" fill="var(--blue)"/>'
+                     '<path d="M5 3h14M5 21h14" stroke="var(--blue)" stroke-width="2.4" stroke-linecap="round"/>'),
     bs.FREE: _svg('<path d="M3 5.5l5.5-2 7 2 5.5-2v15l-5.5 2-7-2-5.5 2z" fill="#f6ecd2" stroke="#8a6a3a" stroke-width="1.2" '
                   'stroke-linejoin="round"/><path d="M8.5 3.5v15M15.5 5.5v15" stroke="#d9c49a" stroke-width="1"/>'
                   '<path d="M5.5 15.5c2-1 3-4 5.5-4s3 2 5 0" stroke="var(--green)" stroke-width="1.6" stroke-dasharray="1.8 1.6" '
@@ -60,7 +66,7 @@ ICON = {
                           '<circle cx="12" cy="17.2" r="1.2" fill="var(--held)"/>'),
 }
 # the prototype's class for each state (page.html's .tpath .done, .held, .pending ...)
-CLS = {bs.DONE: 'done', bs.WORKING: 'working', bs.FREE: 'free', bs.NEEDS_YOU: 'you', bs.HELD: 'held', bs.STUCK: 'stuck',
+CLS = {bs.DONE: 'done', bs.WORKING: 'working', bs.CLAIMED: 'claimed', bs.FREE: 'free', bs.NEEDS_YOU: 'you', bs.HELD: 'held', bs.STUCK: 'stuck',
        bs.NOT_A_TICKET: 'pending'}
 
 # the milestone: the prototype's treasure chest
@@ -122,14 +128,17 @@ def _step(st, waiters, path_of, here):
     num = f'#{st["number"]} ' if st['number'] else ''
     title = f'<a href="{e(st["url"])}" target="_blank" rel="noopener">{e(st["title"])}</a>' if st['url'] else e(st['title'])
     sub = ''
-    if st['state'] == bs.NOT_A_TICKET:
+    if st.get('left_over'):
+        sub = '<div class="sub">Left over: waits for the next sort.</div>'
+    elif st['state'] == bs.NOT_A_TICKET:
         sub = f'<div class="sub">{e(st["purpose"] or bs.STATES[bs.NOT_A_TICKET])}</div>'
     elif st['state'] != bs.DONE:
         held, words = _then(st)
         if st['state'] == bs.WORKING:  # the sword says it is worked on: its line says what it is (owner-1, 3A)
             sub = f'<div class="sub">{e(st["purpose"])}</div>' if st['purpose'] else ''
         elif st['state'] != bs.HELD:
-            sub = f'<div class="sub">{e(bs.STATES.get(st["state"], st["state"]))}</div>'
+            since = f' since {day_clock(st["since"])}' if st.get('since') else ''  # a claimed step's
+            sub = f'<div class="sub">{e(bs.STATES.get(st["state"], st["state"]) + since)}</div>'
         if words:
             sub += f'<div class="how">{"<b>Then:</b>" if held else "▸"} {say(words)}</div>'
     return (f'<li class="step {CLS.get(st["state"], "")}" data-state="{e(st["state"])}" data-number="{st["number"] or "none"}" '
@@ -221,14 +230,27 @@ def _reward_tip(m):
             'made, their building steps are added as paths of their own.</div></div>')
 
 
-def section(snap):
+def _done_html(m):
+    """The Done list under the Milestone's name (the prototype's `.dl`, #652): a gold coin for a met line, an empty ring for
+    one that is not."""
+    if not m['done']:
+        return ''
+    lines = ''.join(f'<li class="y">{ICON[bs.DONE]}<span>{e(d["line"])}</span></li>' if d['met'] else
+                    f'<li><i class="ring" role="img" aria-label="Not met yet"></i><span>{e(d["line"])}</span></li>' for d in m['done'])
+    return (f'<div class="dl"><div class="kicker">Done when ({sum(d["met"] for d in m["done"])} of {len(m["done"])})</div>'
+            f'<ul>{lines}</ul></div><!--dl-->')
+
+
+def section(snap, waits=''):
+    """The main quest; `waits` is the Waits on you box (board_asks.waits_html), beside the objective (#649)."""
     q = snap.get('quest')
+    top = f'<div class="duo">{board_now.objective_html(snap)}{board_now.also_html(snap)}{waits}</div><!--duo-->'
     head = '<section id="quest" class="quest"><div class="banner"><span>Main quest</span></div>'
     tail = '</section><!--quest-->'
     if q is None:
-        return head + board_now.objective_html(snap) + '<p class="quiet">The milestone is not read yet.</p>' + tail
+        return head + top + '<p class="quiet">The milestone is not read yet.</p>' + tail
     if not q['milestone']:
-        return head + board_now.objective_html(snap) + f'<p class="quiet">{say(board_quest.NO_MILESTONE_SAY)}</p>' + tail
+        return head + top + f'<p class="quiet">{say(board_quest.NO_MILESTONE_SAY)}</p>' + tail
     m = q['milestone']
     waiters, path_of = {}, {}  # a step's number: the steps that wait on it; and the path it is on
     for p in q['paths']:
@@ -241,8 +263,10 @@ def section(snap):
                      f'<ul class="tpath">{_items(p["items"], waiters, path_of, p["n"])}</ul></div>' for p in q['paths'])
     n = max(1, min(len(q['paths']), 4))  # up to four paths a row; more wrap
     return (head + f'<div class="qname"><a href="{e(m["url"])}" target="_blank" rel="noopener">{e(m["title"])}</a></div>'
-            + board_now.objective_html(snap) + f'<div class="paths" style="--n:{n}">{columns}</div>'
-            + f'<div class="converge" style="--n:{n}">{"<i></i>" * n}</div><!--converge-->'
+            + _done_html(m) + top + (
+                f'<div class="paths" style="--n:{n}">{columns}</div>'
+                f'<div class="converge" style="--n:{n}">{"<i></i>" * n}</div><!--converge-->' if q['paths'] else '' if bs.finished(snap) else
+                f'<p class="quiet">{say(board_quest.PLANNED_SAY)}</p>')
             + f'<div class="reward" tabindex="0">{CHEST}<div><b>{e(m["title"])}</b><div class="muted">Every path ends here.</div>'
             f'</div>{_reward_tip(m)}</div>'
             '<!--reward-->' + tail)
@@ -254,11 +278,14 @@ CSS = '''
 .banner{display:inline-block;background:#4a2c0f;color:#fff3b0;font-weight:800;letter-spacing:.14em;text-transform:uppercase;font-size:14px;padding:5px 18px;clip-path:polygon(0 0,100% 0,94% 50%,100% 100%,0 100%,6% 50%)}
 .qname{font-size:38px;letter-spacing:-.01em;font-weight:800;line-height:1.15;margin:2px 0 0}
 .qname a{text-decoration:none}
+.dl{margin-top:12px}.dl ul{list-style:none;margin:6px 0 0;padding:0}.dl li{display:flex;gap:12px;align-items:center;padding:3px 0;font-size:19px}.dl li.y{color:var(--gold);font-weight:600}
+.dl li span{min-width:0;overflow-wrap:anywhere}
+.ring{width:26px;height:26px;border:2.5px dashed var(--held);border-radius:50%;flex:none;display:inline-block;box-sizing:border-box;margin:1px}
 .paths{display:grid;grid-template-columns:repeat(var(--n,2),minmax(0,1fr));gap:16px;margin-top:18px}
 @media (max-width:900px){.paths{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .converge{display:grid;grid-template-columns:repeat(var(--n,2),minmax(0,1fr));gap:16px;height:34px;border-bottom:4px solid #d9a62a;border-radius:0 0 14px 14px;margin:0}
 .converge i{display:block;width:4px;margin:0 auto;background:#d9a62a;opacity:.7;height:100%}
-.path{border:1.5px solid var(--rule);border-radius:12px;padding:10px 14px 4px;background:var(--bg)}
+.path{border:1.5px solid var(--rule);border-radius:12px;padding:10px 14px 4px;background:var(--bg);overflow-wrap:anywhere}
 .path .tn{font-size:13px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-bottom:6px}
 .tpath{list-style:none;margin:0;padding:0}
 .tpath>li{position:relative;padding:2px 0 20px 46px;min-height:52px}
@@ -270,7 +297,7 @@ CSS = '''
 .tpath .held .ttl,.tpath .pending .ttl{color:var(--muted)}
 .tpath .sub{font-size:15px;color:var(--muted);margin-top:2px}
 .tpath .how{font-size:15px;margin-top:4px}
-.how code{background:var(--panel);border:1px solid var(--rule);border-radius:5px;padding:0 5px;font-size:14px;white-space:nowrap}
+.how code{background:var(--panel);border:1px solid var(--rule);border-radius:5px;padding:0 5px;font-size:14px;display:inline-block;max-width:100%}
 .seat{position:absolute;left:0;top:0;width:32px;height:32px;border-radius:50%;background:var(--bg);display:grid;place-items:center;z-index:1}
 .seat .ic{width:28px;height:28px}
 .step{cursor:help}.step:focus{outline:none}.step:focus-visible .seat{outline:3px solid var(--blue);outline-offset:2px}

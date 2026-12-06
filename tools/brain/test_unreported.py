@@ -38,6 +38,27 @@ class NoteTimeTest(unittest.TestCase):
                 subprocess.run(['git', '-C', repo, *cmd], check=True, env=env)
             self.assertEqual(unreported.note_time(note), '2026-11-24T07:02:03Z')
 
+    def test_a_lead_file_committed_after_the_index_dates_the_note(self):
+        # The note is the index NEXT_SESSION.md plus one file per open lead in leads/ (2026-12-03): a lead
+        # writing its own file updates the note, so the note's time is the last commit to either.
+        with tempfile.TemporaryDirectory() as repo:
+            note = os.path.join(repo, 'NEXT_SESSION.md')
+            os.mkdir(os.path.join(repo, 'leads'))
+            open(note, 'w').write('# Handoff\n')
+            base = {**os.environ, 'GIT_AUTHOR_NAME': 't', 'GIT_AUTHOR_EMAIL': 't@t', 'GIT_COMMITTER_NAME': 't',
+                    'GIT_COMMITTER_EMAIL': 't@t'}
+            subprocess.run(['git', '-C', repo, 'init', '-q'], check=True, env=base)
+            for path, when in (('NEXT_SESSION.md', '2026-11-24T01:02:03-06:00'), ('leads/587.md', '2026-11-25T01:02:03-06:00')):
+                open(os.path.join(repo, path), 'a').write('state\n')
+                env = {**base, 'GIT_COMMITTER_DATE': when}
+                subprocess.run(['git', '-C', repo, 'add', path], check=True, env=env)
+                subprocess.run(['git', '-C', repo, 'commit', '-qm', path], check=True, env=env)
+            open(os.path.join(repo, 'other.md'), 'w').write('not the note\n')
+            env = {**base, 'GIT_COMMITTER_DATE': '2026-11-26T01:02:03-06:00'}
+            subprocess.run(['git', '-C', repo, 'add', 'other.md'], check=True, env=env)
+            subprocess.run(['git', '-C', repo, 'commit', '-qm', 'other'], check=True, env=env)
+            self.assertEqual(unreported.note_time(note), '2026-11-25T07:02:03Z')
+
     def test_a_note_git_cannot_date_gives_none(self):
         with tempfile.TemporaryDirectory() as folder:
             self.assertIsNone(unreported.note_time(os.path.join(folder, 'NEXT_SESSION.md')))

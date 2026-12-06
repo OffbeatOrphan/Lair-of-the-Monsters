@@ -5,6 +5,7 @@ session's now-file, else from the paths.
 """
 import contextlib
 import io
+import json
 import os
 import re
 import subprocess
@@ -16,6 +17,7 @@ import board_now as bn
 import board_samples as s
 import kf_now
 import statusboard as sb
+from test_board_who import SPEC, Board, agent, lead, open_node
 from test_statusboard import FakeGh, section, text_of
 
 T0 = 1796264040.0  # 2026-12-03T02:14:00Z, 8:14 PM US Central
@@ -35,13 +37,24 @@ class NowFiles(unittest.TestCase):
         self.notes = self.dir.name
         self.clock = [T0]
         self.listing = agents('lead-7')
+        self.gh_calls = []
 
     def tearDown(self):
         self.dir.cleanup()
 
     def kf_now(self, *argv, session='lead-7'):
-        with contextlib.redirect_stdout(io.StringIO()):
-            return kf_now.main(list(argv), notes=self.notes, session=session, clock=lambda: self.clock[0])
+        self.out = io.StringIO()
+        with contextlib.redirect_stdout(self.out):
+            return kf_now.main(list(argv), notes=self.notes, session=session, clock=lambda: self.clock[0], run_gh=self.gh)
+
+    issue = {'state': 'OPEN', 'assignees': []}  # the ticket as `gh issue view --json` gives it
+
+    def gh(self, *args):
+        """A made-up gh: the ticket's state and holders, and an edit that claims it."""
+        self.gh_calls.append(args)
+        if isinstance(self.issue, Exception):
+            raise self.issue
+        return json.dumps(self.issue) if args[1] == 'view' else ''
 
     def snap(self):
         return self.gatherer()()
@@ -76,6 +89,42 @@ class NowFiles(unittest.TestCase):
         self.assertIsNone(self.snap()['now'])
         self.assertEqual(os.listdir(kf_now.folder(self.notes)), ['.gitignore'])
 
+    CLAIM = ('issue', 'edit', '812', '--add-assignee', '@me')
+
+    def test_naming_a_ticket_claims_it_once(self):
+        # #620: #274 was claimed only after the owner saw it orange on the board (the Beta retro, C1)
+        self.kf_now('Building', '--ticket', '812')
+        self.assertIn(self.CLAIM, self.gh_calls)
+        self.assertIn('claimed #812', self.out.getvalue())
+        calls = len(self.gh_calls)
+        self.kf_now('Still building', '--ticket', '812')
+        self.kf_now('pause', 'the build')
+        self.kf_now('Building again', '--ticket', '812')
+        self.assertEqual(len(self.gh_calls), calls)  # GitHub is asked once a ticket, not at every step
+
+    def test_it_never_claims_a_ticket_held_closed_or_waiting_on_the_owner(self):
+        for issue, argv, said in (
+                ({'state': 'OPEN', 'assignees': [{'login': 'someone'}]}, (), ''),
+                ({'state': 'CLOSED', 'assignees': []}, (), '#812 is closed'),
+                ({'state': 'OPEN', 'assignees': []}, ('--waits-on', 'owner'), '')):  # the owner starts it later
+            with self.subTest(issue=issue, argv=argv):
+                self.issue, self.gh_calls = issue, []
+                self.kf_now('clear')
+                self.assertEqual(self.kf_now('A step', '--ticket', '812', *argv), 0)
+                self.assertNotIn(self.CLAIM, self.gh_calls)
+                self.assertIn(said, self.out.getvalue())
+        self.kf_now('It was started', '--ticket', '812')
+        self.assertIn(self.CLAIM, self.gh_calls)
+
+    def test_github_away_keeps_the_now_file_and_tries_again_at_the_next_step(self):
+        self.issue = OSError('no network')
+        self.assertEqual(self.kf_now('Building', '--ticket', '812'), 0)
+        self.assertIn('could not claim #812: no network', self.out.getvalue())
+        self.assertEqual(self.snap()['now']['ticket'], 812)
+        self.issue = {'state': 'OPEN', 'assignees': []}
+        self.kf_now('Building', '--ticket', '812')
+        self.assertIn(self.CLAIM, self.gh_calls)
+
     def test_now_files_stay_out_of_the_notes_git(self):
         self.kf_now('A step')
         with open(os.path.join(kf_now.folder(self.notes), '.gitignore')) as f:
@@ -109,7 +158,7 @@ class NowFiles(unittest.TestCase):
                     '--story', 'The token bucket was built.', '--how', 'Say `go` in the lead session.')
         snap = sb.Gatherer(run_gh=FakeGh(), clock=lambda: self.clock[0], list_agents=lambda: self.listing,
                            notes=self.notes, runs=os.path.join(self.notes, 'runs'), proc=os.path.join(self.notes, 'proc'),
-                           test_dir=os.path.join(self.notes, 'td'), list_worktrees=lambda: [])()  # every part, as the service runs it
+                           test_dir=os.path.join(self.notes, 'td'), list_worktrees=dict)()  # every part, as the service runs it
         self.assertEqual(snap['errors'], [])
         page = sb.page(snap)
         self.assertIn('Current objective #812 The token bucket Waiting on your go for the review How you got here: The token bucket was '
@@ -132,7 +181,7 @@ class NowFiles(unittest.TestCase):
         self.kf_now('A step of a session now gone')
         quest = s.snapshot(now=self.snap()['now'])
         self.assertNotIn('No session is leading', text_of(sb.page(quest)))  # review-owner-2-1: bookkeeping, not the owner's
-        self.assertIn('/kf #820', text_of(bn.objective_html(quest)))  # the paths' objective
+        self.assertIn('work on #820', text_of(bn.objective_html(quest)))  # the paths' objective
 
     def test_a_bad_ticket_or_wait_is_refused(self):
         with contextlib.redirect_stderr(io.StringIO()):
@@ -145,11 +194,18 @@ class NowFiles(unittest.TestCase):
 
     def test_the_kf_now_command_writes_in_the_owners_notes(self):
         cmd = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'kf-now')
-        env = dict(os.environ, HOME=self.notes)
+        bin_ = os.path.join(self.notes, 'bin')
+        os.makedirs(bin_)
+        with open(os.path.join(bin_, 'gh'), 'w') as f:  # never the real tracker
+            f.write('#!/bin/sh\n[ "$2" = view ] && echo \'{"state": "OPEN", "assignees": []}\' || echo "$@" > "$HOME/claimed"\n')
+        os.chmod(os.path.join(bin_, 'gh'), 0o755)
+        env = dict(os.environ, HOME=self.notes, PATH=bin_ + os.pathsep + os.environ['PATH'])
         env.pop('HERDR_PANE_ID', None)
         done = subprocess.run([cmd, 'Building #505', '--ticket', '505', '--session', 'lead-7'], env=env,
                               capture_output=True, text=True, timeout=30)
-        self.assertEqual((done.returncode, done.stdout), (0, 'kf-now: lead-7: Building #505\n'), done.stderr)
+        self.assertEqual((done.returncode, done.stdout), (0, 'kf-now: lead-7: Building #505\nkf-now: claimed #505\n'), done.stderr)
+        with open(os.path.join(self.notes, 'claimed')) as f:
+            self.assertEqual(f.read(), 'issue edit 505 --add-assignee @me\n')
         self.notes = os.path.join(self.notes, 'kaijuflow-notes')
         self.assertEqual(self.snap()['now']['ticket'], 505)
         done = subprocess.run([cmd, 'Building #505'], env=env, capture_output=True, text=True, timeout=30)
@@ -163,7 +219,7 @@ class Objective(unittest.TestCase):
         self.assertEqual((o['number'], o['title'], o['needs_owner'], o['lead']['session']),
                          (812, 'The token bucket', False, 'lead-7'))
         box = text_of(bn.objective_html(s.snapshot()))
-        self.assertIn('Current objective #812 The token bucket Building the token bucket Next: review the token bucket; it '
+        self.assertIn('Current objective #812 The token bucket Building the token bucket. Next: review the token bucket; it '
                       'waits on an agent. How you got here: The cache layer '
                       'merged this morning, so the token bucket could start. What to do: Wait for the builder', box)
         self.assertNotIn('No session is leading', box)
@@ -171,7 +227,7 @@ class Objective(unittest.TestCase):
     def test_the_lead_says_what_comes_next_and_who_that_waits_on(self):
         # #512 review, Spec 4 (#501 story 46): kf-now's --next and --waits-on, under what it is doing
         box = text_of(bn.objective_html(s.snapshot()))
-        self.assertIn('Building the token bucket Next: review the token bucket; it waits on an agent. How you got here', box)
+        self.assertIn('Building the token bucket. Next: review the token bucket; it waits on an agent. How you got here', box)
         for waits, said in (('owner', 'Next: review the token bucket; it waits on you.'),
                             (813, 'Next: review the token bucket; it waits on #813 Retry on a busy answer.'),
                             (None, 'Next: review the token bucket. How')):
@@ -181,15 +237,15 @@ class Objective(unittest.TestCase):
 
     def test_with_no_lead_the_paths_objective(self):
         o = bn.objective(s.snapshot(now=None))
-        self.assertEqual((o['number'], o['needs_owner'], o['how']), (820, True, 'Type in a new session: `/kf #820` (a grilling)'))
+        self.assertEqual((o['number'], o['needs_owner'], o['how']), (820, True, 'Type in a new session: `work on #820` (a grilling)'))
         html = bn.objective_html(s.snapshot(now=None))
-        self.assertIn('<code>/kf #820</code>', html)
+        self.assertIn('<code>work on #820</code>', html)
         self.assertNotIn('No session is leading', text_of(html))  # review-owner-2-1
 
     def test_with_no_lead_the_box_says_the_steps_state_and_what_comes_next(self):
         quest = dict(s.QUEST, objective=s.PATH_1['items'][1]['items'][0])  # #812, being worked on; #813 behind it
         box = text_of(bn.objective_html(s.snapshot(now=None, quest=quest)))
-        self.assertIn('Current objective #812 The token bucket Being worked on. Next: #813 Retry on a busy answer. '
+        self.assertIn('Current objective #812 The token bucket Being worked on. After it: #813 Retry on a busy answer. '
                       'How you got here: The cache merged, so it could start. What to do: An agent does it.', box)
 
     def test_a_now_file_naming_no_ticket_leaves_the_objective_to_the_paths(self):
@@ -199,18 +255,12 @@ class Objective(unittest.TestCase):
         self.assertEqual(o['number'], 820)
         box = text_of(bn.objective_html(s.snapshot(now=now)))
         self.assertIn('Current objective #820 Which lamps the release needs', box)
-        self.assertIn('How you got here: Opened from the map. What to do: Type in a new session: /kf #820 (a grilling)', box)
+        self.assertIn('How you got here: Opened from the map. What to do: Type in a new session: work on #820 (a grilling)', box)
         self.assertNotIn('No session is leading', box)  # a session leads; it is just not on a step
 
     def test_a_step_needing_the_owner_waits_on_them_while_the_lead_is_on_no_ticket(self):
         now = dict(s.NOW, ticket=None, story='', how='', doing='Grilling an ADR: round 1 asked')
         self.assertIn('#820 Which lamps the release needs', [w['what'] for w in ba.waits(s.snapshot(now=now, agents=[]))])
-
-    def test_the_box_title_is_never_empty(self):
-        now = dict(s.NOW, ticket=None, story='', how='', doing='Grilling an ADR: round 1 asked')
-        html = bn.objective_html(s.snapshot(now=now, quest=None))
-        self.assertIn('<div class="big">Grilling an ADR: round 1 asked</div>', html)
-        self.assertNotIn('<div class="big"></div>', html)
 
     def test_with_no_story_the_box_says_how_you_got_here_from_the_paths(self):
         # review-all-2 fix 1: the done steps above it on its path, and what waits on it, numbers ascending
@@ -231,7 +281,7 @@ class Objective(unittest.TestCase):
         barrier['items'] = [s.step(813, 'Retry on a busy answer', 'done', waits_on=[(812, 'The token bucket')]),
                             s.step(814, 'Back off', 'held', waits_on=[(812, 'The token bucket')])]
         box = text_of(bn.objective_html(s.snapshot(now=None, quest=dict(quest, objective=st))))
-        self.assertIn('Next: #814 Back off.', box)
+        self.assertIn('After it: #814 Back off.', box)
         self.assertIn('How you got here: #801 and #813 are done; #814 waits on it.', box)
 
     def test_a_lead_waiting_on_the_owner_or_a_pause_needs_the_owner(self):
@@ -257,8 +307,105 @@ class Objective(unittest.TestCase):
     def test_nothing_to_lead(self):
         self.assertIsNone(bn.objective(s.snapshot(now=None, quest=s.NO_MILESTONE)))
         empty = text_of(bn.objective_html(s.snapshot(now=None, quest=None)))
-        self.assertEqual(empty, 'Current objective No step is open.')
+        self.assertEqual(empty, 'Current objective Not known yet.')  # the tracker not read
+        self.assertEqual(text_of(bn.objective_html(s.snapshot(now=None, quest=s.NO_MILESTONE))), 'Current objective No step is open.')
         self.assertNotIn('No session is leading', empty)
+
+
+class OnAndOffTheRoad(unittest.TestCase):
+    """#649: the current objective is always a step of the Road; a lead on anything else is in Also going on."""
+
+    STEPS = [SPEC, s.issue_node(461, 'Packs', labels=['ready-for-agent'])]
+    OPEN = [open_node(535, 530), open_node(595, 646, title='The lamp retro (#590)')]
+
+    def objective(self, *leads, **more):
+        page = Board(self.STEPS, self.OPEN, leads=list(leads), **more).page
+        return text_of(re.search(r'<div class="objective[^>]*data-state="objective".*?<!--objective-->', page, re.S).group(0))
+
+    def test_a_lead_on_a_step_or_on_a_ticket_under_it_makes_that_step_the_objective(self):
+        for ticket in (530, 535):
+            self.assertTrue(self.objective(lead('lead-7', ticket)).startswith(
+                'Current objective #530 Stream stored sets Building the token bucket'), ticket)
+
+    def test_a_lead_off_the_road_leaves_the_objective_to_the_road(self):
+        box = self.objective(lead('lead-7', 595))
+        self.assertTrue(box.startswith('Current objective #461 Packs Free to start.'), box)
+        self.assertNotIn('595', box)
+
+    def test_one_of_each_the_lead_on_the_road_wins_though_older(self):
+        for newer in (595, None):
+            self.assertIn('#530 Stream stored sets', self.objective(lead('lead-9', newer), lead('lead-8', 530)))
+
+    def test_the_path_of_the_objective_comes_first(self):
+        steps = [s.issue_node(400, 'Older', labels=['ready-for-agent']), *self.STEPS]
+        b = Board(steps, self.OPEN, leads=[lead('lead-9', 595), lead('lead-8', 535)])
+        self.assertEqual(b.quest['paths'][0]['items'][0]['number'], 530)
+
+    def also(self, leads=(), **more):
+        """The words of Also going on; None when it is not drawn."""
+        self.page = Board(self.STEPS, self.OPEN, leads=list(leads), **more).page
+        m = re.search(r'<div class="objective second".*?<!--also-->', self.page, re.S)
+        return text_of(m.group(0)) if m else None
+
+    def test_a_lead_off_the_road_is_also_going_on_by_its_tickets_title(self):
+        self.assertEqual(self.also([dict(lead('lead-7', 595), doing='Finishing its last fixes')]),
+                         'Also going on The lamp retro (#595) Finishing its last fixes. Nothing to type.')
+        self.assertIn(f'<a href="{s.url(595)}"', self.page)
+
+    def test_nothing_off_the_road_and_it_is_not_drawn(self):
+        self.assertIsNone(self.also())
+        self.assertIsNone(self.also([lead('lead-7', 530), lead('lead-8', 461)], agents=[agent('b', 535)]))
+        self.assertIsNone(self.also(agents=[agent('b', 595, 'finished'), agent('c', None), agent('d', 999)]))  # 999: not known
+
+    def test_one_of_each_shows_only_the_one_off_the_road(self):
+        box = self.also([lead('lead-9', 595), lead('lead-8', 535)])
+        self.assertIn('The lamp retro (#595)', box)
+        self.assertNotIn('Stream stored sets', box)
+
+    def test_a_lead_on_no_ticket_or_one_not_open_is_named_by_what_it_does(self):
+        self.assertEqual(self.also([dict(lead('l', None), doing='Grilling an ADR', how='')]), 'Also going on Grilling an ADR Nothing to type.')
+        self.assertEqual(self.also([dict(lead('l', 77), doing='Closing up', how='')]), 'Also going on Closing up (#77) Nothing to type.')
+
+    def test_a_lead_that_waits_on_the_owner_or_is_paused_says_so(self):
+        box = self.also([dict(lead('l', 595), doing='Merging', waits_on='owner', how='Say `go` in this session.')])
+        self.assertIn('Merging. It waits on you: see Waits on you.', box)  # the words to type are said once, there
+        self.assertNotIn('Say go', box)
+        self.assertIn('Say go in this session.', text_of(section(self.page, 'waits')))
+        self.assertIn('Paused by you: the merge. Say go to carry on.', self.also([dict(lead('l', 595), paused='the merge')]))
+
+    def test_agents_off_the_road_are_one_piece_of_work_a_spec(self):
+        more = [*self.OPEN, open_node(700, 646, ['spec'], title='Spec: say your lamp shades, and more (2026-12-06)'), open_node(701, 700, title='Red shades'),
+                open_node(702, 700), open_node(396, labels=['side-quest'], title='Cyan lamps')]
+        team = [agent('a', 701), agent('b', 702)]
+
+        def also(leads=(), agents=()):
+            m = re.search(r'<div class="objective second".*?<!--also-->', Board(self.STEPS, more, leads=leads, agents=agents).page, re.S)
+            return text_of(m.group(0))
+        self.assertEqual(also(agents=team), 'Also going on Say your lamp shades, and more (#700) 2 agents are on it; nothing to type.')
+        self.assertEqual(also(agents=team[:1]), 'Also going on Red shades (#701) An agent is on it; nothing to type.')
+        self.assertEqual(also([dict(lead('l', 700), doing='Building')], team), 'Also going on Say your lamp shades, and more (#700) Building. Nothing to type.')
+        self.assertEqual(also(agents=[agent('c', 396, 'asking')]),
+                         'Also going on A side quest: Cyan lamps (#396) An agent is on it and asks you: see Waits on you.')
+
+    def test_a_lead_with_a_row_in_agent_activity_is_one_piece_of_work(self):
+        box = self.also([lead('new', 530), lead('old', 595)], agents=[agent('old', 595, 'leading')])
+        self.assertEqual(box.count('#595'), 1)
+
+    def test_with_no_milestone_a_lead_is_still_shown(self):
+        page = sb.page(s.snapshot(now=dict(s.NOW, ticket=None, doing='Planning the lamps', how=''), quest=s.NO_MILESTONE, agents=[]))
+        self.assertIn('Also going on Planning the lamps', text_of(section(page, 'quest')))
+
+    def test_the_three_boxes_are_side_by_side_under_the_name_waits_on_you_once(self):
+        # the prototype's mix: one row, Current objective, Also going on (when there is any), Waits on you
+        for leads, want in (([lead('l', 595)], ['Current objective', 'Also going on', 'Waits on you']),
+                            ([], ['Current objective', 'Waits on you'])):
+            page = Board(self.STEPS, self.OPEN, leads=leads).page
+            row = re.search(r'<div class="duo">(.*?)</div><!--duo-->', section(page, 'quest'), re.S)
+            self.assertEqual(re.findall(r'class="kicker">([^<]+)<', row.group(1)), want)
+            self.assertEqual(page.count('id="waits"'), 1)
+            self.assertLess(page.index('class="qname"'), row.start() + page.index('id="quest"'))
+            self.assertLess(page.index('<!--duo-->'), page.index('<div class="paths"'))
+        self.assertIn('repeat(auto-fit,minmax(min(100%,280px),1fr))', page)
 
 
 if __name__ == '__main__':

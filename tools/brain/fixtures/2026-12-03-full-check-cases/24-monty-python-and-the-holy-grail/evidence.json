@@ -1,0 +1,106 @@
+{
+ "format": 1,
+ "check": "2026-12-03T184203Z-full-check",
+ "kind": "full check",
+ "title": [
+  "movie",
+  "tt0071853",
+  "Monty Python and the Holy Grail",
+  "rare-film",
+  "1975-04-03"
+ ],
+ "label": "Monty Python and the Holy Grail",
+ "id": "tt0071853",
+ "kept_because": "regeneration",
+ "outcome": {
+  "label": "Monty Python and the Holy Grail",
+  "id": "tt0071853",
+  "kind": "rare-film",
+  "sources": 125,
+  "release": "Monty.Python.And.The.Holy.Grail.1975.2160p.UHD.BluRay.H265-GAZPROM",
+  "video": true,
+  "checked": [
+   {
+    "release": "Die.Ritter.der.Kokosnuss.1975.German.DL.2160p.UHD.BluRay.HEVC-UNTHEVC-FTP",
+    "ok": false,
+    "status": "blocked"
+   },
+   {
+    "release": "Monty.Python.And.The.Holy.Grail.1975.2160p.UHD.BluRay.H265-GAZPROM",
+    "ok": true,
+    "status": "verified"
+   },
+   {
+    "release": "Monty.Python.and.the.Holy.Grail.1975.UHD.BluRay.2160p.TrueHD.Atmos.7.1.DV.HEVC.REMUX-FraMeSToR",
+    "ok": true,
+    "status": "verified_stored"
+   },
+   {
+    "release": "Monty.Python.And.The.Holy.Grail.1975.2160p.UHD.BluRay.H265-GAZPROM-FTP",
+    "ok": true,
+    "status": "verified_stored"
+   }
+  ],
+  "regenerations": 1,
+  "check_misses": [
+   {
+    "release": "Monty.Python.and.the.Holy.Grail.1975.UHD.BluRay.2160p.TrueHD.Atmos.7.1.DV.HEVC.REMUX-FraMeSToR",
+    "reason": "AltMount could not process the Source: {\"error\":{\"code\":\"INTERNAL_SERVER_ERROR\",\"details\":\"\",\"message\":\"failed to open password-protected 7zip archive \\\"vzOaL5EAPKqgHsmn2wqQc2KJO6ZgIX4y.7z.001\\\": seve"
+   }
+  ],
+  "start_s": 26.1,
+  "title_to_video": 27.92,
+  "slow": false,
+  "allowed_word": null,
+  "role": null,
+  "watch": {
+   "watched_s": 120,
+   "after_skip_s": 30,
+   "freeze": null,
+   "wall_s": 150.0,
+   "planned_s": 150,
+   "stopped_late": false
+  },
+  "outcome": "played",
+  "why": ""
+ },
+ "t_start": "2026-12-03T19:25:14.898Z",
+ "t_end": "2026-12-03T19:28:17.827Z",
+ "commit": "69bc4106db568eb4acd1103fa3ca37e2c5711a69",
+ "head": "69bc4106db568eb4acd1103fa3ca37e2c5711a69",
+ "dirty": false,
+ "altmount": {
+  "image": "ghcr.io/kipsilabs/altmount:v0.4.0@sha256:2cf1660dcd19a453608a5111edb9dcbe3f7071c4f2d8b018bc3c685f9e89bcf3",
+  "id": "sha256:2cf1660dcd19a453608a5111edb9dcbe3f7071c4f2d8b018bc3c685f9e89bcf3"
+ },
+ "dev_switch": {
+  "setting": true,
+  "step_lines": 36,
+  "of": 36
+ },
+ "failed_sources": [
+  {
+   "release": "Die.Ritter.der.Kokosnuss.1975.German.DL.2160p.UHD.BluRay.HEVC-UNTHEVC-FTP",
+   "failed": "check",
+   "status": "blocked",
+   "nzb": "nzbs/Die.Ritter.der.Kokosnuss.1975.German.DL.2160p.UHD.BluRay.HEVC-UNTHEVC-FTP.nzb"
+  },
+  {
+   "release": "Monty.Python.and.the.Holy.Grail.1975.UHD.BluRay.2160p.TrueHD.Atmos.7.1.DV.HEVC.REMUX-FraMeSToR",
+   "failed": "import",
+   "status": null,
+   "nzb": "nzbs/Monty.Python.and.the.Holy.Grail.1975.UHD.BluRay.2160p.TrueHD.Atmos.7.1.DV.HEVC.REMUX-FraMeSToR.nzb"
+  }
+ ],
+ "altmount_nzbs": [
+  {
+   "from": "/config/.nzbs/failed/kaijuflow/Monty.Python.and.the.Holy.Grail.1975.UHD.BluRay.2160p.TrueHD.Atmos.7.1.DV.HEVC.REMUX-FraMeSToR.nzb",
+   "nzb": "nzbs/altmount/Monty.Python.and.the.Holy.Grail.1975.UHD.BluRay.2160p.TrueHD.Atmos.7.1.DV.HEVC.REMUX-FraMeSToR.nzb"
+  }
+ ],
+ "answers": {
+  "list": "answers",
+  "kept": 10,
+  "not_stored": []
+ }
+}

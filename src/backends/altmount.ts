@@ -115,24 +115,30 @@ function virtualPathOf(entryUrl: string, base: string): string | null {
   }
 }
 
+/** The whole word "sample", as AltMount v0.4.0 matches it (`sampleProofPattern`): not "samples" or "samplemovie". */
+const SAMPLE_WORD = /(^|[^a-z0-9])sample([^a-z0-9]|$)/i;
+
 /**
  * The media AltMount says is ready, from the raw reply body. Ready means the
  * reply is streamable or completed, or a reused completed item; the file is
- * the first entry whose URL carries a virtual path.
+ * the first entry whose URL carries a virtual path. AltMount lists the videos
+ * by name and keeps a sample over 200 MiB, so a file named as a sample is
+ * passed over while another is offered (#614), unless the release's own name
+ * has the word.
  */
-export function readyMediaOf(raw: string, base: string): { queueId: string; videoPath: string; cached: boolean; status: string } | null {
+export function readyMediaOf(raw: string, base: string, releaseName = ''): { queueId: string; videoPath: string; cached: boolean; status: string } | null {
   let reply: StreamsReply;
   try { reply = JSON.parse(raw) as StreamsReply; } catch { return null; }
   const ready = reply._cached === true || reply._queue_status === 'streamable' || reply._queue_status === 'completed';
   if (!ready) return null;
-  for (const s of reply.streams ?? []) {
-    const videoPath = s.url ? virtualPathOf(s.url, base) : null;
-    if (videoPath) return { queueId: String(reply._queue_item_id ?? ''), videoPath, cached: reply._cached === true, status: reply._queue_status ?? '' };
-  }
-  return null;
+  const offered = offeredPathsOf(raw, base);
+  const isSample = (path: string) => SAMPLE_WORD.test(path.slice(path.lastIndexOf('/') + 1));
+  const videoPath = (SAMPLE_WORD.test(releaseName) ? undefined : offered.find(p => !isSample(p))) ?? offered[0];
+  if (!videoPath) return null;
+  return { queueId: String(reply._queue_item_id ?? ''), videoPath, cached: reply._cached === true, status: reply._queue_status ?? '' };
 }
 
-/** Paths of every file AltMount offered in its reply, for the first-byte log line. */
+/** Paths of every file AltMount offered in its reply, in its order: the pick above and the first-byte log line. */
 export function offeredPathsOf(raw: string, base: string): string[] {
   try {
     const reply = JSON.parse(raw) as StreamsReply;
@@ -311,7 +317,7 @@ export function createAltmountBackend(settings: AltmountSettings): Backend {
         if (!res.ok) {
           throw new Error(`AltMount returned status ${res.status}: ${text}`);
         }
-        const ready = readyMediaOf(raw, baseUrl());
+        const ready = readyMediaOf(raw, baseUrl(), source.title);
         if (!ready) throw sourceFailure('AltMount returned no ready file for this Source', false, true);
         return { ...ready, offered: offeredPathsOf(raw, baseUrl()) };
       }, ready => ({ job: ready.queueId }));

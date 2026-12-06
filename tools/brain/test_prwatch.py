@@ -77,6 +77,19 @@ class PrWatchTest(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertEqual(lines, ['PR #230: watching 3 checks at b025f27, 1 still running', 'PR #230 GREEN at b025f27'])
 
+    def test_now_is_one_look_and_running_is_no_error(self):  # #683: Claude Code shows any exit but 0 as an error
+        for answer, git, said in (
+                (RUNNING, no_git, 'PR #230 STILL RUNNING at b025f27: 2 of 3 checks passed, none failed; waiting for a4-isolated'),
+                (dict(GREEN, statusCheckRollup=[]), no_git, 'PR #230 STILL RUNNING at b025f27: no check has started yet'),
+                (GREEN, git_on('retro-218-fixes-229', 'c0ffee1' + '0' * 33),
+                 'PR #230 NOT JUDGED: GitHub has b025f27, not c0ffee1'),
+                (GREEN, no_git, 'PR #230 GREEN at b025f27')):
+            slept = []
+            code, lines = run(['230', '--now'], FakeGh(answer), slept, git)
+            self.assertEqual((code, len(lines), slept), (0, 1, []), lines)
+            self.assertTrue(lines[0].startswith(said), lines)
+        self.assertEqual(run(['--now', '230'], FakeGh(RED)), (1, ['PR #230 RED at b025f27: discovery-stream']))
+
     def test_the_last_check_finishing_is_seen_within_5_s(self):
         slept = []
         self.assertEqual(run(['230'], FakeGh(RUNNING, GREEN), slept)[0], 0)

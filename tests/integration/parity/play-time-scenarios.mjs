@@ -7,7 +7,7 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import { syncBuiltinESMExports } from 'node:module';
 import { assertBytes } from './bytes.mjs';
-import { scrambledRarSet, capturedScrambledSet } from './fake-nntp.mjs';
+import { scrambledRarSet, capturedScrambledSet, isWaiting } from './fake-nntp.mjs';
 import { IVY_PARTS } from './archive-releases.mjs';
 
 const mediaFor = tag => Buffer.from(`KaijuFlow play-time bytes for ${tag}: 0123456789abcdefghijklmnopqrstuvwxyz`);
@@ -191,7 +191,7 @@ async function withLogs(fn) {
   try { return { result: await fn(lines), lines }; } finally { console.log = saved; }
 }
 
-/** Wait until a log line passes test, or fail after 20 s naming what. */
+/** Wait until test passes (a log line, or the fakes' state), or fail after 20 s naming what. */
 async function until(test, what) {
   const deadline = Date.now() + 20000;
   while (!test()) {
@@ -2634,10 +2634,11 @@ export const scrambledSetScenarios = [
     // The extra ask keeps the reader's slot (#463; ADR 0005, #411: the prepare of the Source being played goes first).
     // Five Sources are walked at once and the cap is 3: the four below are grabbed late (3 s), so their checks ask for
     // connections while Unscramble reads, and their STATs are held, so a check that gets a slot keeps it. Part .19's
-    // first article answers 430 on its first two asks, each 2.5 s late, so checks wait at the cap when the reader asks it
-    // once more on another connection. The reader closes its own connection and opens the new one in the same slot: no
-    // waiting check takes it, and the reader does not wait behind one. Before, the closed connection's slot went to the
-    // first check in line, and the reader waited for a slot until the checks gave theirs back.
+    // first article answers 430 on its first two asks, and its reads are held until two checks of the Sources below hold
+    // their slots and the cap is full (#585: an event, not a margin of seconds), so checks wait at the cap when the
+    // reader asks it once more on another connection. The reader closes its own connection and opens the new one in the
+    // same slot: no waiting check takes it, and the reader does not wait behind one. Before, the closed connection's slot
+    // went to the first check in line, and the reader waited for a slot until the checks gave theirs back.
     id: 'the-extra-ask-keeps-the-reader-s-slot-while-the-walk-s-checks-wait-at-the-cap',
     async run(w) {
       const { MISSING_ASK_AGAIN_PAUSE_MS: pause } = await w.load('archive/unscramble');
@@ -2646,15 +2647,25 @@ export const scrambledSetScenarios = [
       w.indexer.offer(top.id, [top.item, ...below]);
       const comesBack = top.firstIdOf('.19');
       w.news.body(comesBack, '430 no such article', 2);
-      w.news.slow(comesBack, 2500);
+      w.news.slow(comesBack, Infinity);
       w.backend.slowGrabs('pans-slot-below', 3000);
       w.news.slow('pans-slot-below', Infinity);
       const backstop = setTimeout(() => w.news.slow('pans-slot-below', 0), 40000);
       const saved = w.configData.healthChecks;
       w.configData.healthChecks = { ...saved, maxTotalConnections: 3 };
+      // The cap is full: the reader's ask of .19 waits on its connection, and two checks of the Sources below wait on
+      // theirs, each holding its slot. Only then is .19 answered.
+      const waitingOn = test => new Set(w.news.state.asks
+        .filter(a => isWaiting(a) && test(a)).map(a => a.conn));
+      const capFull = () => waitingOn(a => a.kind === 'BODY' && a.id === comesBack).size >= 1
+        && waitingOn(a => a.id.startsWith('pans-slot-below')).size >= 2 && w.news.state.open >= 3;
       try {
         const { result: r, lines } = await withTuning(w, { PLAY_CANDIDATE_COUNT: 5 }, () => withLogs(async lines => {
-          const played = await play((await w.list('movie', top.id))[0].url);
+          const playing = play((await w.list('movie', top.id))[0].url);
+          playing.catch(() => {}); // awaited below; a wait that fails first leaves it unawaited
+          await until(capFull, 'The cap full with .19 asked and two checks of the Sources below holding their slots');
+          w.news.slow(comesBack, 0);
+          const played = await playing;
           w.news.slow('pans-slot-below', 0);
           await playEntryDone(lines, top.id);
           return played;
@@ -2665,12 +2676,14 @@ export const scrambledSetScenarios = [
         const asks = w.news.state.asks.filter(a => a.kind === 'BODY' && a.id === comesBack);
         assert.equal(asks.length, 3, `asked three times (${asks.length})`);
         assert.notEqual(asks[2].conn, asks[1].conn, 'the third ask is on another connection');
-        const at = asks[1].answered;
-        const open = w.news.state.connections.filter(c => c.opened <= at && (c.closed === undefined || c.closed > at)).length;
+        // Counted in the order the news server saw its events, not by their times: the reader closes its connection
+        // within a millisecond of that answer, and a tie left it out of the count (#585).
+        const at = asks[1].answeredSeq;
+        const open = w.news.state.connections.filter(c => c.openedSeq < at && (c.closedSeq === undefined || c.closedSeq > at)).length;
         assert.ok(open >= 3, `the cap was reached when .19 answered 430 the second time (${open} of 3 open)`);
         const checks = w.news.state.asks.filter(a => a.id.startsWith('pans-slot-below'));
-        assert.ok(checks.some(a => a.asked > at), 'a check of the Sources below waited for a slot past that answer');
-        const waited = asks[2].asked - at;
+        assert.ok(checks.some(a => a.seq > at), 'a check of the Sources below waited for a slot past that answer');
+        const waited = asks[2].asked - asks[1].answered;
         assert.ok(waited >= pause - CLOCK_SLACK_MS && waited < pause + 4000, `the third ask came after the pause and one connection's opening, not behind a check (${waited} ms)`);
       } finally {
         clearTimeout(backstop);
@@ -3201,6 +3214,82 @@ export async function sourcesCheckedAtOnce(w) {
 }
 
 /** Run these play-time scenarios (all of playTimeScenarios unless told). Returns per-scenario results. */
+/**
+ * The "playing" file (spec #565, #569): KaijuFlow keeps config/playing while any play's video is being sent, renewed
+ * about every half minute, and removes it when the last play ends; the Installer's helper keeps the laptop awake while
+ * it is fresh. The video is held open by fake AltMount (holdStreams), as a player reading a film as it plays holds it.
+ */
+const playingFile = w => `${w.root}/config/playing`;
+/** Start a play of a new title's list entry whose video fake AltMount holds open; returns { sources, response, release }. */
+async function startHeldPlay(w, tag) {
+  const { id, sources } = offerMovie(w, [{ tag }]);
+  const release = w.backend.holdStreams(tag);
+  const streams = await w.list('movie', id);
+  const entry = streams.find(s => !isPlayEntry(s) && entryTitle(s) === sources[0].title);
+  const response = await fetch(entry.url, { signal: AbortSignal.timeout(90_000) });
+  assert.equal(response.status, 200, 'the video is being sent');
+  return { sources, response, release };
+}
+/** Wait until test() holds, or fail after `ms` naming what. */
+async function within(ms, test, what) {
+  const deadline = Date.now() + ms;
+  while (!test()) {
+    if (Date.now() > deadline) throw new Error(`${what} not within ${ms} ms`);
+    await new Promise(r => setTimeout(r, 25));
+  }
+}
+
+export const playingFileScenarios = [
+  {
+    id: 'during-a-play-the-playing-file-is-there-and-renewed-about-every-half-minute-and-after-it-it-is-gone',
+    async run(w) {
+      assert.equal(fs.existsSync(playingFile(w)), false, 'no file before any play');
+      const { sources, response, release } = await startHeldPlay(w, 'playing-a');
+      try {
+        await within(2000, () => fs.existsSync(playingFile(w)), 'the playing file while the video is sent');
+        const first = fs.statSync(playingFile(w)).mtimeMs;
+        assert.ok(Math.abs(Date.now() - first) < 5000, 'it is dated now');
+        await within(40_000, () => fs.existsSync(playingFile(w)) && fs.statSync(playingFile(w)).mtimeMs >= first + 25_000,
+          'the playing file renewed about half a minute later');
+        const renewed = fs.statSync(playingFile(w)).mtimeMs;
+        assert.ok(renewed - first < 35_000, `renewed ${renewed - first} ms after it was written`);
+      } finally {
+        release();
+      }
+      assertBytes(Buffer.from(await response.arrayBuffer()), sources[0].media, 'the whole video was sent');
+      await within(2000, () => !fs.existsSync(playingFile(w)), 'the playing file gone after the play');
+    },
+  },
+  {
+    id: 'with-two-plays-open-the-playing-file-stays-until-the-last-one-ends',
+    async run(w) {
+      const one = await startHeldPlay(w, 'playing-b');
+      const two = await startHeldPlay(w, 'playing-c');
+      await within(2000, () => fs.existsSync(playingFile(w)), 'the playing file while two videos are sent');
+      one.release();
+      await one.response.arrayBuffer();
+      await new Promise(r => setTimeout(r, 300));
+      assert.ok(fs.existsSync(playingFile(w)), 'still there while the second video is sent');
+      two.release();
+      await two.response.arrayBuffer();
+      await within(2000, () => !fs.existsSync(playingFile(w)), 'the playing file gone after the last play');
+    },
+  },
+  {
+    id: 'a-player-that-hangs-up-mid-video-ends-its-play',
+    async run(w) {
+      const { response, release } = await startHeldPlay(w, 'playing-d');
+      try {
+        await within(2000, () => fs.existsSync(playingFile(w)), 'the playing file while the video is sent');
+        await response.body.cancel();
+        await within(5000, () => !fs.existsSync(playingFile(w)), 'the playing file gone once the player hung up');
+      } finally {
+        release();
+      }
+    },
+  },
+];
+
 export async function runPlayTimeParity(w, scenarios = playTimeScenarios) {
   const results = [];
   for (const s of scenarios) {

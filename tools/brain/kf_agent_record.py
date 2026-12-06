@@ -1,7 +1,7 @@
 """kf-agent's record (#501, #509): when `kf-agent` starts an agent it writes one small JSON file in the notes (never in
 the KaijuFlow repo), `~/kaijuflow-notes/agents/<name>.json`, naming the agent, its ticket and the report path its brief
 gave it. The status board's Agent activity (board_agents.py) reads the agent's progress (`<report>-progress.md`, beside
-the report) and its DONE (the report's last line) from that path, never by guessing from the agent's name.
+the report) from that path, never by guessing from the agent's name, and asks kf_wait_agent.py whether it has finished.
 
     kf_agent_record.py <name> --cwd DIR [--ticket N] [--report PATH] [--watch PATH] < prompt
 
@@ -19,6 +19,7 @@ import kf_state  # noqa: E402
 
 NOTES = kf_state.NOTES
 FOLDER = 'agents'  # under the notes
+DONE = re.compile(r'DONE(?: ([\w./-]+)(?: ([0-9a-f]{7,40}))?)?$')  # `DONE <branch> <sha>`; a review's `DONE review-spec`
 
 
 def folder(notes=NOTES):
@@ -35,10 +36,20 @@ def write(notes, record):
     kf_state.write(folder(notes), record['name'], record)
 
 
+def says(text):
+    """What a report says of itself at its end: ('DONE', name or None, commit or None) from its last non-empty line
+    alone; ('BLOCKED', the line, None), where the question's choices may follow a `BLOCKED:` line; or None. The one
+    reader of it, for kf-wait-agent (which the status board asks)."""
+    text = text.strip()
+    done = DONE.match((text.splitlines() or [''])[-1].strip())
+    blocked = re.search(r'^(BLOCKED:.*)(\n(?!#).*)*\Z|^(BLOCKED .*)\Z', text, re.M)
+    return ('DONE', *done.groups()) if done else ('BLOCKED', blocked[1] or blocked[3], None) if blocked else None
+
+
 def from_prompt(prompt, watch=None):
     """The ticket and report path a brief names: {'ticket': int or None, 'report': path or None}."""
     ticket = re.search(r'\bticket:?\s+#(\d+)', prompt, re.IGNORECASE)
-    report = re.search(r'\bReport:\s*(\S+?\.md)\b', prompt)
+    report = re.search(r'\bReport:\s*`?(\S+?\.md)\b', prompt)
     path = watch or (report.group(1) if report else None)
     return {'ticket': int(ticket.group(1)) if ticket else None, 'report': os.path.expanduser(path) if path else None}
 

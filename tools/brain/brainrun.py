@@ -14,8 +14,9 @@
     any of the three with --version 0.1.0 (or 0.1.0-test.1) in place of --rebuild-image: on that Version's image, downloaded
            by its fingerprint from its GitHub Release's Version file, never built here (#558, ADR 0018)
     any of the three with --stop-everyday-kaijuflow, only on the owner's word: while the everyday KaijuFlow (compose
-           project kaijuflow) runs, the preflight refuses; with it, the check stops it and starts it again when the check
-           ends, however it ends (#560, ADR 0018); --fix never stops it
+           project kaijuflow) runs, the preflight refuses; with it, the check's preflight stops it before its load
+           reading and its searches, and the check starts it again when it ends, however it ends (#560, ADR 0018); --fix
+           never stops it
     python3 -I tools/brain/brainrun.py usage   (the indexer allowance: used, limit and left per indexer)
     python3 -I tools/brain/brainrun.py stop --by-owner   (the owner stops the running check on purpose: its folder is marked
            "stopped by the owner", and the status board leaves it out, #508)
@@ -75,7 +76,10 @@ import quickcheck  # noqa: E402
 import retired  # noqa: E402
 import searches  # noqa: E402
 import searchrecord  # noqa: E402
+import starts  # noqa: E402
 import testbed  # noqa: E402
+import versionfile  # noqa: E402
+import videolength  # noqa: E402
 from common import DEFAULT_TEST_DIR  # noqa: E402
 
 DEFAULT_RUNS_ROOT = os.path.expanduser('~/kaijuflow-notes/brain-runs')
@@ -248,7 +252,7 @@ class RealIO:
         return read_version_file(number, self.command)
 
     def test_image_fingerprints(self):
-        """The fingerprints (RepoDigests) of the test image, [] for an image built here, None when there is none."""
+        """The fingerprints (RepoDigests) of the test image (image_fingerprints), None when there is none."""
         return image_fingerprints(IMAGE, self.command)
 
     def download_image(self, ref):
@@ -303,8 +307,8 @@ class RealIO:
         return True
 
 
-    def preflight(self, seen=None):
-        return checked(self.cfg, self, seen)
+    def preflight(self, seen=None, stop_everyday=None):
+        return checked(self.cfg, self, seen, stop_everyday)
 
     def tvdb_state(self):
         return testbed.tvdb_state(self.cfg['test_dir'])
@@ -370,7 +374,7 @@ class RealIO:
         fullcheck.watched_press). `step(name)` is told the Browse pause, the press and the watch as each starts (#496)."""
         got = common.get(f'{list_base(self.cfg)}/stream/{kind}/{vid}.json', timeout=180, limit=0)
         return check_visit_answer(got, lambda s: fullcheck.watched_press(
-            common.play_stream(s, timeout=quickcheck.PLAY_TIMEOUT_S), s, kind, watch,
+            common.play_stream(s, timeout=quickcheck.PLAY_TIMEOUT_S, measure=videolength.seconds), s, kind, watch,
             started=lambda: step(VISIT_STEPS['watch'])), browse_pause_s, self.sleep, step)
 
     def browse(self, kind, vid):
@@ -407,6 +411,9 @@ class RealIO:
 
     def title_names(self, title):
         return quickcheck.tmdb_names(pool.tmdb_getter(self.cfg['test_dir']), title)
+
+    def title_runtime(self, title):
+        return quickcheck.tmdb_runtime(pool.tmdb_getter(self.cfg['test_dir']), title)
 
     def title_facts(self, title):
         """What TMDB says of a title that its soup is read from (searchrecord.tmdb_facts, #426)."""
@@ -512,17 +519,7 @@ def build_image(commit, repo, popen=subprocess.Popen, run=subprocess.run):
 
 # --------------------------------------------------------------------------- a check on a Version (#558, ADR 0018)
 
-# The Version file (#558, #559): a JSON asset of the Version's GitHub Release, draft or published, naming the Version's
-# number, its commit and the fingerprints of KaijuFlow's and AltMount's images.
-VERSION_FILE = 'kaijuflow-version.json'
-VERSION_NUMBER = re.compile(r'^\d+\.\d+\.\d+(?:-test\.\d+)?$')  # 0.1.0, or a Test Version's 0.1.0-test.1
-# An image named by its fingerprint: repository, an optional tag, and the digest (`ghcr.io/x/y:v1@sha256:<64 hex>`)
-FINGERPRINT = re.compile(r'^([a-z0-9][a-z0-9._/-]*?)(?::[\w.-]+)?@(sha256:[0-9a-f]{64})$')  # (repository, digest)
-
-
-def version_tag(number):
-    """The Git tag of Version `number` (spec #554, point b): v0.1.0, v0.1.0-test.1."""
-    return 'v' + number
+# The Version file's format: versionfile.py, its one home (also publishversion.py's).
 
 
 def _first_line(text):
@@ -534,53 +531,39 @@ def read_version_file(number, command):
 
     'ok' and the file's dict; 'no-release'; 'no-file' and whether the Release is a draft; 'unreadable' and why;
     'gh' and gh's own first line, when gh could not be asked."""
-    tag = version_tag(number)
+    tag = versionfile.tag(number)
     r = command(['gh', 'release', 'view', tag, '--json', 'tagName,isDraft,assets'])
     if r.returncode != 0:
         return ('no-release', None) if 'release not found' in (r.stderr or '') else ('gh', _first_line(r.stderr))
     release = json.loads(r.stdout)
-    if VERSION_FILE not in [a.get('name') for a in release.get('assets') or []]:
+    if versionfile.FILE not in [a.get('name') for a in release.get('assets') or []]:
         return 'no-file', bool(release.get('isDraft'))
-    r = command(['gh', 'release', 'download', tag, '--pattern', VERSION_FILE, '--output', '-'])
+    r = command(['gh', 'release', 'download', tag, '--pattern', versionfile.FILE, '--output', '-'])
     if r.returncode != 0:
         return 'gh', _first_line(r.stderr)
     try:
         v = json.loads(r.stdout)
     except ValueError:
         return 'unreadable', 'it is not JSON'
-    why = version_file_fault(v, number)
+    why = versionfile.fault(v, number)
     return ('unreadable', why) if why else ('ok', v)
 
 
-def version_file_fault(v, number):
-    """Why the Version file `v` cannot be used for Version `number`, or None."""
-    if not isinstance(v, dict):
-        return 'it is not a JSON object'
-    if v.get('version') != number:
-        return f"it names Version {v.get('version')}"
-    if not re.fullmatch(r'[0-9a-f]{40}', str(v.get('commit'))):
-        return 'its commit is not a commit id'
-    for key in ('kaijuflow', 'altmount'):
-        if not fingerprint_of(v.get(key) if isinstance(v.get(key), str) else None):
-            return f'its {key} does not name an image by its fingerprint'
-    return None
-
-
-def fingerprint_of(ref):
-    """The fingerprint (`sha256:<64 hex>`, the digest) of an image named by it, or None when `ref` names none."""
-    m = FINGERPRINT.match(ref or '')
-    return m.group(2) if m else None
+def has_fingerprints(fingerprints):
+    """What an image has, as a refusal says it: `the fingerprint <f>, ...`, or `no fingerprint` (one built here)."""
+    return f"the fingerprint {', '.join(fingerprints)}" if fingerprints else 'no fingerprint'
 
 
 def holds_fingerprint(ref, fingerprints):
     """Whether an image whose fingerprints (RepoDigests) are `fingerprints` is the image `ref` names: the digest names
     the image's content, whichever repository holds it."""
-    want = fingerprint_of(ref)
-    return want is not None and any(fingerprint_of(f) == want for f in fingerprints or ())
+    want = versionfile.fingerprint_of(ref)
+    return want is not None and any(versionfile.fingerprint_of(f) == want for f in fingerprints or ())
 
 
 def image_fingerprints(image, command):
-    """The RepoDigests of a local image: [] for one built here, None when there is no such image."""
+    """The RepoDigests of a local image, None when there is no such image. One built here has its own (brain's containerd
+    image store gives `kaijuflow@sha256:<its id>`; the classic store gives []), never a Version's."""
     r = command(['docker', 'image', 'inspect', image, '--format', '{{json .RepoDigests}}'])
     if r.returncode != 0:
         return None
@@ -798,9 +781,9 @@ INDEXER_SIDES = ('kaijuflow',)
 EXPECTED_SETTINGS_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'expected-settings.json')
 
 
-# A timed run starts only on an idle machine (#217): a busy one made the cold lists of #205's baseline with the Browse pause
-# 30-70% slower.
-BUSY_LOAD = 1.0  # the 1-minute load average at or above which the machine is busy
+# A busy machine made the cold lists of #205's baseline with the Browse pause 30-70% slower. It never stops or holds up a
+# check: the report says so (#612). Only a retired timed run (archive/retired_run.py) starts on an idle machine alone (#217).
+BUSY_LOAD = quickcheck.BUSY_LOAD
 # An image build by this preflight loads the machine itself: the load check then waits up to this long for it to settle.
 SETTLE_AFTER_BUILD_S, SETTLE_POLL_S = 180, 10
 # A run on battery is slower (#249: the same code's warm lists 20-25% slower): a run or a record starts plugged in (#262).
@@ -881,10 +864,6 @@ TESTBED = 'python3 -I tools/brain/testbed.py'
 
 class VersionRefused(Exception):
     """A check on a Version (#558) that cannot go on: its one sentence says why and what to do."""
-
-
-class EverydayRefused(Exception):
-    """A check that cannot stop the everyday KaijuFlow it was told to stop (#560): its one sentence says why."""
 
 
 class PreflightFailed(Exception):
@@ -1223,16 +1202,16 @@ def switch_problem(start, key_on, key_all, rep, sides, port, ours):
     return Problem(f"{start}: make them the same ({'; '.join(commands)}{runs}).", *fixes)
 
 
-def checked(cfg, io, seen=None):
+def checked(cfg, io, seen=None, stop_everyday=None):
     """The preflight, and with `fix` in cfg (--fix, #303) its safe fixes too: the image rebuilt when it is not current (as
     --rebuild-image does), then the fixes the refusals carry (the expected settings written, the key file made private, an
     indexer switched on or off to match the key file), then the preflight again, whose sentences are the answer. Power, the
     machine's addresses, DNS and the allowance are never touched: their sentences say what to do. The preflight command and
     every check use it."""
     if not cfg.get('fix'):
-        return preflight(cfg, io, seen)
+        return preflight(cfg, io, seen, stop_everyday)
     cfg, done = dict(cfg, rebuild_image=True), []
-    problems = preflight(cfg, io, seen)
+    problems = preflight(cfg, io, seen, stop_everyday)
     for _ in range(FIX_ROUNDS):  # a fix can show the next problem (an open key file hides which indexers it switches on)
         fixes = [f for f in dict.fromkeys(f for p in problems for f in getattr(p, 'fixes', ())) if not isinstance(f, Rebuild) and f not in done]
         if not fixes:
@@ -1242,7 +1221,7 @@ def checked(cfg, io, seen=None):
             print(f'Fixing: {line}', flush=True)
         if seen is not None:
             seen.clear()
-        problems = preflight(cfg, io, seen)
+        problems = preflight(cfg, io, seen, stop_everyday)
     return problems
 
 
@@ -1261,22 +1240,20 @@ def run_fixes(cfg, fixes, stop_all):
     return out
 
 
-def waits_for_idle(cfg):
-    """Whether the preflight asks for an idle machine: a full check (`full_check`) unless the lead passed its standing go
-    (`standing_go`); never a quick check or a drill-down, which start at once (#303)."""
-    return bool(cfg.get('full_check')) and not cfg.get('standing_go')
-
-
-def preflight(cfg, io, seen=None):
+def preflight(cfg, io, seen=None, stop_everyday=None):
     """Checks the setup before a real-use check (#270; a Drill-down too). Returns plain sentences, one per problem; []
     means go. `seen`, when given, gets the readings the checks judged: 'load', and 'machine', the power state, the CPU
     policy and the CPU probe taken after the load check ({'power', 'governor', 'energy_preference', 'cpu_probe_ms'}, #262),
     so the check keeps what was judged. Its steps are the functions below it, which the archive's retired preflights
-    (archive/retired_run.py) put together their own way."""
+    (archive/retired_run.py) put together their own way. `stop_everyday`, given by a check told to stop the everyday
+    KaijuFlow (play_check), stops it in everyday_problems, before the load is read and the indexers are searched."""
     problems, rebuilt = image_problems(cfg, io, seen)
     rep, readable, more = setup_problems(cfg, io)
     problems += more + key_file_problems(cfg, io, rep, readable) + copies_problems(cfg, io, rep, readable)
-    load, probe, more = load_problems(cfg, io, rebuilt, waits_for_idle(cfg))
+    # (#560) before the load and the searches, which the everyday KaijuFlow would share; stopped only when nothing above
+    # refused, so a check that cannot start never stops it (#554 review)
+    problems += everyday_problems(cfg, io, seen, None if problems else stop_everyday)
+    load, probe, more = load_problems(cfg, io, rebuilt, False)
     power, machine = machine_problems(cfg, io)
     problems += more + machine
     if seen is not None:
@@ -1290,7 +1267,6 @@ def preflight(cfg, io, seen=None):
         problems.append(Problem(note))
     elif note and seen is not None:
         seen['altmount_peaks'] = note
-    problems += everyday_problems(cfg, io, seen)
     problems += allowance_problems(cfg, io, rep, readable)
     # 12. (#303) every switched-on indexer answers one one-result search through the stand-in; sent last, and only when
     # nothing else refused, so a refused check spends no request
@@ -1334,7 +1310,7 @@ def version_problems(number, io, seen=None):
     """1. (a check on a Version, #558) The test image is Version `number`'s, judged by its fingerprint: the Version file read
     from its Release, KaijuFlow's image downloaded by its fingerprint and made the test image when it is not that already,
     and AltMount's test copy made from the AltMount the Version names. `seen` gets the Version file as 'version'."""
-    tag = version_tag(number)
+    tag = versionfile.tag(number)
     state, v = io.version_file(number)
     if state == 'no-release':
         return [f'GitHub has no Release of Version {number} (tag {tag}), draft or published: check the number; a '
@@ -1343,11 +1319,11 @@ def version_problems(number, io, seen=None):
         return [f"GitHub could not be asked for Version {number}'s Release (gh: {v}): check that gh is logged in "
                 '(gh auth status) and that the network is up.']
     if state == 'no-file':
-        return [f"Version {number}'s Release ({'draft' if v else 'published'}) holds no {VERSION_FILE}, the file naming "
+        return [f"Version {number}'s Release ({'draft' if v else 'published'}) holds no {versionfile.FILE}, the file naming "
                 "its images by fingerprint: the publishing workflow writes it, so see that workflow's run for the tag "
                 f'{tag} on GitHub; the owner tags the number again to make its draft anew.']
     if state == 'unreadable':
-        return [f"Version {number}'s {VERSION_FILE} cannot be used: {v}. The publishing workflow writes it, so see that "
+        return [f"Version {number}'s {versionfile.FILE} cannot be used: {v}. The publishing workflow writes it, so see that "
                 f"workflow's run for the tag {tag} on GitHub; the owner tags the number again to make its draft anew."]
     if not holds_fingerprint(v['kaijuflow'], io.test_image_fingerprints()):
         error = io.download_image(v['kaijuflow'])
@@ -1357,7 +1333,7 @@ def version_problems(number, io, seen=None):
                     'made public).']
         got = io.test_image_fingerprints()
         if not holds_fingerprint(v['kaijuflow'], got):
-            has = f"the fingerprint {', '.join(got)}" if got else 'no fingerprint'
+            has = has_fingerprints(got)
             return [f"The test image {IMAGE} has {has}, not Version {number}'s {v['kaijuflow']}, so the check would not run "
                     f"the Version's image: remove it (docker image rm {IMAGE}) and run the preflight again, which downloads "
                     'it anew.']
@@ -1379,18 +1355,20 @@ def altmount_version_problem(number, v, io):
     image, fingerprints = got
     if holds_fingerprint(v['altmount'], fingerprints):
         return None
-    has = f"the fingerprint {', '.join(fingerprints)}" if fingerprints else 'no fingerprint'
+    has = has_fingerprints(fingerprints)
     return (f"The test copy's AltMount ({image}) has {has}, not Version {number}'s {v['altmount']}, so a check would not "
             "cover the AltMount the Version ships: name the Version's AltMount in the test copy's compose file "
             f"(tools/brain/compose.test.yaml) and start it again ({TESTBED} reset altmount-kf), or check the Version made "
             'with this AltMount.')
 
 
-def everyday_problems(cfg, io, seen=None):
+def everyday_problems(cfg, io, seen=None, stop=None):
     """(#560, ADR 0018) No check runs beside the everyday KaijuFlow (compose project kaijuflow): both share the Usenet
     provider's connections and the indexers' allowance. While any of its containers runs the preflight refuses, unless
     the check was told to stop it (`stop_everyday`, the flag, only on the owner's word; never one of --fix's fixes): then
-    `seen` gets its containers as 'everyday', and the check stops them (play_check). Nothing of it running: nothing to do."""
+    `seen` gets its containers as 'everyday', and a check's preflight stops them here (`stop(names)` -> Docker's error or
+    None, play_check's), before the load is read and the indexers searched; a stop that fails refuses the check. The
+    preflight command stops nothing. Nothing of it running: nothing to do."""
     try:
         names = io.everyday_containers()
     except EverydayUnknown as e:
@@ -1401,6 +1379,10 @@ def everyday_problems(cfg, io, seen=None):
     if cfg.get('stop_everyday'):
         if seen is not None:
             seen['everyday'] = names
+        error = stop(names) if stop else None
+        if error:
+            return [f'The everyday KaijuFlow could not be stopped (docker: {error}), so the check played nothing: stop it '
+                    f"yourself (docker stop {' '.join(names)}) and run the check again."]
         return []
     return [f"{everyday_text(names)} is running, and a check beside it would share the Usenet provider's connections and "
             f"the indexers' allowance with it: stop it yourself, or, only on the owner's word, run the check with "
@@ -1485,8 +1467,8 @@ def copies_problems(cfg, io, rep, readable):
 
 def load_problems(cfg, io, rebuilt, wait):
     """7. The machine's load (#217) and the CPU probe taken after it (#262): (load, probe ms, problems). Only when `wait`
-    (a full check outside a standing go, #303) is a busy machine a problem; after an image build by this preflight, the
-    load is judged once the build's own load has settled."""
+    (a retired timed run's; never a check's, #612) is a busy machine a problem, judged after an image build by this
+    preflight once the build's own load has settled."""
     problems = []
     load = io.load_average()
     if rebuilt and load >= BUSY_LOAD and wait:
@@ -1652,10 +1634,11 @@ def preflight_command(cfg, io):
     if seen.get('altmount_peaks'):
         print(seen['altmount_peaks'])
     if not problems:
-        idle = f' and idle (1-minute load below {BUSY_LOAD:.2f})' if waits_for_idle(cfg) else ''
-        machine = (f'; the machine is plugged in{idle}, HOST_IP and altmountUrl are its addresses, {NEWS_HOST} resolves outside 10.x'
+        machine = (f'; the machine is plugged in, HOST_IP and altmountUrl are its addresses, {NEWS_HOST} resolves outside 10.x'
                    " and the indexer allowance holds the check's requests, and every indexer answered its search")
         print(f'Setup is right for a check: image, indexers, addresses, connection caps, sort and filter settings and port all check out{machine}.')
+        if quickcheck.busy(seen.get('load')):
+            print(f"The machine is busy (1-minute load average {seen['load']:.2f}): a check starts all the same, and its report says so.")
         if 'machine' in seen:
             print(f"CPU probe: {br.probe_text(seen['machine'])}.")
         if seen.get('version'):
@@ -1884,10 +1867,16 @@ def collect_check_visit(cfg, io, title, logbuf, plays=None, secrets=(), after=No
         plays.append({'kf_text': kf_text, 'be_text': be_text})
     hi = t1 + datetime.timedelta(seconds=GRACE_S)
     steps, unread = br.read_step_lines(kf_text)
+    start_s, waited = http['play'].get('first_byte_s') if (http.get('play') or {}).get('plays') else None, None
+    if (start_s or 0) > quickcheck.SLOW_START_S:  # #612: what a start over 20 s waited on, for the report
+        with contextlib.suppress(KeyError, TypeError, ValueError):  # a line it cannot read never stops the check
+            waited = starts.waited(kf_text, steps, title, start_s)
     return {'title': list(title), 'label': label, 'id': vid, 't_start': br.iso(t0), 't_end': br.iso(t1), **http,
             'altmount_pool': altmount_pool,
             'steps': quickcheck.visit_steps(steps, vid, since), 'found': quickcheck.found_by_indexer(steps, vid, since),
             'ways': quickcheck.found_by_way(steps, vid, since), 'unread_steps': unread,
+            'waited': waited,
+            'asked_names': quickcheck.asked_names(steps, vid, since),  # #611: the title rule tries them
             'sure_sources': searches.title_sources(steps, vid, since),  # #420: distinct sure Sources, every way
             'imports': [i for i in br.altmount_imports(be_text) if lo <= br.parse_ts(i['start']) <= hi],
             'limit': br.limit_event(kf_text + '\n' + be_text, cfg['indexers'])}
@@ -1945,17 +1934,27 @@ def play_check(cfg, io, kind, steps):
     hard-case title with nothing to play is replaced by another of its kind (fullcheck.replacement).
     The first "limit reached" stops the check with no verdict. Ctrl-C or SIGTERM stops it as it stops a run. The ending is
     written however it ends (write_check_ending)."""
-    seen = {}
-    problems = io.preflight(seen)
-    if problems:
-        raise PreflightFailed(problems)
-    if seen.get('tvdb') == 'off':
-        print(testbed.TVDB_OFF_SENTENCE, flush=True)
-    if seen.get('altmount_peaks'):
-        print(seen['altmount_peaks'], flush=True)
-    started = io.now()
-    run_dir = br.create_run_dir(cfg['runs_root'], cfg['name'], started)
-    os.makedirs(os.path.join(run_dir, 'logs'))
+    seen, stopped = {}, {}
+
+    def stop(names):  # the preflight's everyday step (#560), on the owner's word: before its load reading and searches
+        stopped['names'] = names  # set before the stop, so a stop cut short still starts them again
+        error = io.stop_everyday(names)
+        stopped['at'] = br.iso(io.now())
+        return error
+    try:  # until the check's folder is made, a refusal or an error starts again what the preflight stopped
+        problems = io.preflight(seen, stop if cfg.get('stop_everyday') else None)
+        if problems:
+            raise PreflightFailed(problems)
+        if seen.get('tvdb') == 'off':
+            print(testbed.TVDB_OFF_SENTENCE, flush=True)
+        if seen.get('altmount_peaks'):
+            print(seen['altmount_peaks'], flush=True)
+        started = io.now()
+        run_dir = br.create_run_dir(cfg['runs_root'], cfg['name'], started)
+        os.makedirs(os.path.join(run_dir, 'logs'))
+    except BaseException:
+        start_everyday_after_check(io, {'everyday_stopped': stopped.get('names'), 'folder': None, 'dir': None}, print)
+        raise
     check = {'kind': kind, 'name': cfg['name'], 'status': 'ok', 'started': br.iso(started), 'dir': run_dir,
              'folder': os.path.basename(run_dir), 'titles': [], 'visits': [], 'null': None, 'stopped': None, 'error': None,
              'indexers': list(cfg['indexers']), 'browse_pause_s': cfg['browse_pause'], 'settings': {}, 'commit': None,
@@ -1965,142 +1964,144 @@ def play_check(cfg, io, kind, steps):
     logbuf, handle, failure, restore_signals = {}, None, None, lambda: None
     check['plays'] = []  # both containers' lines per visit, for the evidence folders (never in raw.json)
     say = check_say(io, check)
-    say(f'{kind} {STARTED}')
-    try:
+    try:  # every exit from here on starts again what the preflight stopped (#560), a stop in the last seconds too
+        say(f'{kind} {STARTED}')
         try:
-            if cfg.get('stop_everyday'):  # the owner's word (#560): stopped before anything plays, started again at the end
-                check['stage'] = 'stopping the everyday KaijuFlow'
-                stop_everyday_for_check(io, check, say)
-                check['stage'] = 'the draw'
-            secrets = io.secret_values()
-            check['settings'] = io.snapshot()
-            check['head'], check['dirty'] = io.git_info()
-            check['commit'] = check['version']['commit'] if check['version'] else io.image_label()
-            _write(os.path.join(run_dir, 'settings.json'), json.dumps(check['settings'], indent=1, sort_keys=True))
-            say(f'{STEP}{DRAW}')
-            plan = steps(check)
-            check['titles'] = [list(s['title']) for s in plan if s.get('title')]
-            _write(os.path.join(run_dir, 'titles.json'), json.dumps(check['titles'], indent=1))
-            check['planned'] = sum(1 for s in plan if s['do'] in ('play', 'stop', 'next'))  # the plays, a viewer's steps left out
-            check['drawn'], check['titles_done'] = sum(1 for s in plan if s['do'] == 'play'), 0  # the titles drawn (titles_line)
-            say(titles_line(check))
-            check['stage'] = 'the reset'
-            say(f'{STEP}{RESET}')
-            io.reset(ALL_TESTBED, say)
-            check['altmount'] = io.altmount_image()  # after the reset, which starts the copy (#287: what changed)
-            if check['version']:  # the AltMount the reset started is the Version's too (#558), or nothing is played
-                problem = altmount_version_problem(check['version']['version'], check['version'], io)
-                if problem:
-                    raise VersionRefused(problem)
-            altmount = io.altmount_pool()  # read while each play runs (#379): one login for the check
-            io.open_check_store(run_dir)
-            handle = io.start_standin(os.path.join(run_dir, 'logs', 'standin.log'), mode='record')
-            check['stage'] = 'the plays'
+            try:
+                if stopped.get('names'):  # stopped by the preflight, started again however the check ends (the last finally)
+                    everyday_stopped_for_check(check, stopped, say)
+                secrets = io.secret_values()
+                check['settings'] = io.snapshot()
+                check['head'], check['dirty'] = io.git_info()
+                check['commit'] = check['version']['commit'] if check['version'] else io.image_label()
+                _write(os.path.join(run_dir, 'settings.json'), json.dumps(check['settings'], indent=1, sort_keys=True))
+                say(f'{STEP}{DRAW}')
+                plan = steps(check)
+                check['titles'] = [list(s['title']) for s in plan if s.get('title')]
+                _write(os.path.join(run_dir, 'titles.json'), json.dumps(check['titles'], indent=1))
+                check['planned'] = sum(1 for s in plan if s['do'] in ('play', 'stop', 'next'))  # the plays, a viewer's steps left out
+                check['drawn'], check['titles_done'] = sum(1 for s in plan if s['do'] == 'play'), 0  # the titles drawn (titles_line)
+                say(titles_line(check))
+                check['stage'] = 'the reset'
+                say(f'{STEP}{RESET}')
+                io.reset(ALL_TESTBED, say)
+                check['altmount'] = io.altmount_image()  # after the reset, which starts the copy (#287: what changed)
+                if check['version']:  # the AltMount the reset started is the Version's too (#558), or nothing is played
+                    problem = altmount_version_problem(check['version']['version'], check['version'], io)
+                    if problem:
+                        raise VersionRefused(problem)
+                altmount = io.altmount_pool()  # read while each play runs (#379): one login for the check
+                io.open_check_store(run_dir)
+                handle = io.start_standin(os.path.join(run_dir, 'logs', 'standin.log'), mode='record')
+                check['stage'] = 'the plays'
 
-            def play(title, watch, role):
-                check['playing'] = {'side': 'kaijuflow', 'phase': 'cold', 'round': None, 'title': title[2]}  # stop_note's shape
+                def play(title, watch, role):
+                    check['playing'] = {'side': 'kaijuflow', 'phase': 'cold', 'round': None, 'title': title[2]}  # stop_note's shape
 
-                def step(name):  # the visit's steps as they start (#496): its list, the Browse pause, the press, the watch
-                    say(f"{STEP}{name}: {title[2]}" + (f' ({role})' if role and name == 'list' else ''))
-                v = collect_check_visit(cfg, io, title, logbuf, check['plays'], secrets,
-                                        after=check['visits'][-1]['t_end'] if check['visits'] else None, watch=watch,
-                                        pool=altmount, step=step)
-                if role:
-                    v['role'] = role
-                check['visits'].append(v)
-                check['playing'] = None
-                got = v['play'] or {}
-                watched = got.get('watch')
-                say(f"{title[2]}: {'video' if got.get('plays') else 'no video'} list {v['list_s']} s start {got.get('first_byte_s')} s"
-                    + (f"; {watched_line(watched)}" if watched else '') + (f' ({role})' if role else ''))
-                if not role:  # a drawn title's play (or its replacement's), not a next episode's or one stopped early
-                    check['titles_done'] += 1
-                    say(titles_line(check))
-                _check_cap(io, {'limit': v['limit'], 'side': 'KaijuFlow', 'title': title[2], 't_end': v['t_end']}, since=started)
-                return v
+                    def step(name):  # the visit's steps as they start (#496): its list, the Browse pause, the press, the watch
+                        say(f"{STEP}{name}: {title[2]}" + (f' ({role})' if role and name == 'list' else ''))
+                    v = collect_check_visit(cfg, io, title, logbuf, check['plays'], secrets,
+                                            after=check['visits'][-1]['t_end'] if check['visits'] else None, watch=watch,
+                                            pool=altmount, step=step)
+                    if role:
+                        v['role'] = role
+                    check['visits'].append(v)
+                    check['playing'] = None
+                    if (v['play'] or {}).get('plays'):  # the title's length, to tell a sample from it (quickcheck.too_short)
+                        try:
+                            v['runtime_min'] = io.title_runtime(title)
+                        except Exception as e:  # noqa: BLE001  (TMDB down: the check goes on, and its report says so)
+                            v['runtime_min'], v['runtime_error'] = None, br.scrub_text(f'{type(e).__name__}: {e}')
+                    got = v['play'] or {}
+                    watched = got.get('watch')
+                    say(f"{title[2]}: {'video' if got.get('plays') else 'no video'} list {v['list_s']} s start {got.get('first_byte_s')} s"
+                        + (f"; {watched_line(watched)}" if watched else '') + (f' ({role})' if role else ''))
+                    if not role:  # a drawn title's play (or its replacement's), not a next episode's or one stopped early
+                        check['titles_done'] += 1
+                        say(titles_line(check))
+                    _check_cap(io, {'limit': v['limit'], 'side': 'KaijuFlow', 'title': title[2], 't_end': v['t_end']}, since=started)
+                    return v
 
-            left = []  # the lists a viewer's step left, judged once the next list was asked for
-            not_watched_on = {}  # a drawn title a viewer would not watch on from: its id -> why (nothing to play, a fail)
-            for step in plan:
-                if step['do'] in ('browse', 'search'):
-                    say(f"{STEP}{VIEWER_STEPS[step['do']]}: {step['title'][2]}")
-                    seen, opened = run_viewer_step(io, step)
-                    if 'list_status' in seen:  # it asked for a list (a search that found nothing asked for none)
-                        head_starts_after(io, left, say)
-                        left = [(seen, opened)] if opened else []
-                    check['viewer'].append(seen)
-                    say(fullcheck.viewer_text(seen))
-                    continue
-                title = step.get('title')
-                if step['do'] == 'next' and step['after'][1] in not_watched_on:  # a viewer would not pick its next episode
-                    check['viewer'].append({'do': 'next', 'label': step['after'][2], 'found': None,
-                                            'skipped': not_watched_on[step['after'][1]]})
-                    check['planned'] -= 1
-                    continue
-                if step['do'] == 'next':
-                    say(f"{STEP}{VIEWER_STEPS['next']}: {step['after'][2]}")
-                    try:
-                        title, error = io.next_episode(step['after'], f"{kind} {check['folder']}"), None
-                    except pool.TmdbError as e:  # TMDB down: the step is said not done, the check goes on
-                        title, error = None, str(e)
-                    if not title:
+                left = []  # the lists a viewer's step left, judged once the next list was asked for
+                not_watched_on = {}  # a drawn title a viewer would not watch on from: its id -> why (nothing to play, a fail)
+                for step in plan:
+                    if step['do'] in ('browse', 'search'):
+                        say(f"{STEP}{VIEWER_STEPS[step['do']]}: {step['title'][2]}")
+                        seen, opened = run_viewer_step(io, step)
+                        if 'list_status' in seen:  # it asked for a list (a search that found nothing asked for none)
+                            head_starts_after(io, left, say)
+                            left = [(seen, opened)] if opened else []
+                        check['viewer'].append(seen)
+                        say(fullcheck.viewer_text(seen))
+                        continue
+                    title = step.get('title')
+                    if step['do'] == 'next' and step['after'][1] in not_watched_on:  # a viewer would not pick its next episode
                         check['viewer'].append({'do': 'next', 'label': step['after'][2], 'found': None,
-                                                **({'error': error} if error else {})})
+                                                'skipped': not_watched_on[step['after'][1]]})
                         check['planned'] -= 1
                         continue
-                    check['titles'].append(list(title))
-                v = play(title, step.get('watch'), STEP_ROLES.get(step['do']))
-                head_starts_after(io, left, say)
-                left = []
-                if kind == FULL_CHECK and step['do'] == 'play':
-                    replaced = len(check['replaced'])
-                    replace_hard_case(io, check, run_dir, v, lambda new: play(new, step.get('watch'), None), say)
-                    judged = quickcheck.judge(v, indexers=check['indexers'])['outcome']
-                    if judged != quickcheck.PLAYED:
-                        not_watched_on[title[1]] = ('it failed' if judged == quickcheck.FAIL else 'it had nothing to play'
-                                                    + (' and was replaced' if len(check['replaced']) > replaced else ''))
-            _write(os.path.join(run_dir, 'titles.json'), json.dumps(check['titles'], indent=1))
-        except CapReached as e:
-            check['status'], check['null'] = 'null', {'indexer': e.indexer, 'time': e.time, 'where': e.where}
-            if check['visits']:  # the play the limit cut says nothing of KaijuFlow: kept in raw.json, not judged
-                check['visits'][-1]['cut_by_limit'] = True
-        except KeyboardInterrupt as e:  # Ctrl-C or SIGTERM: the titles that finished are kept and judged, no verdict
-            check['status'] = 'stopped'
-            check['stopped'] = stop_note(io, e, check['stage'], len(check['visits']), check.get('planned', len(check['titles'])),
-                                         check['playing'])
-            check['stopped_text'] = br.stopped_text(check['stopped'])
-            restore_signals = finish_after_stop(check['stopped'], 'check', 'report.md, raw.json, meta.json and the INDEX.md row')
-        finally:
-            try:
-                if handle:
-                    handle.stop()
-                    late = io.marker()  # a limit after the last title's check (a late grab of the Walk) still stops it
-                    if late and check['status'] == 'ok':
-                        check['status'] = 'null'
-                        check['null'] = {'indexer': late.get('indexer', 'unknown'), 'time': late.get('time', '?'),
-                                         'where': 'indexer stand-in LIMIT_REACHED.json, after the last title'}
+                    if step['do'] == 'next':
+                        say(f"{STEP}{VIEWER_STEPS['next']}: {step['after'][2]}")
+                        try:
+                            title, error = io.next_episode(step['after'], f"{kind} {check['folder']}"), None
+                        except pool.TmdbError as e:  # TMDB down: the step is said not done, the check goes on
+                            title, error = None, str(e)
+                        if not title:
+                            check['viewer'].append({'do': 'next', 'label': step['after'][2], 'found': None,
+                                                    **({'error': error} if error else {})})
+                            check['planned'] -= 1
+                            continue
+                        check['titles'].append(list(title))
+                    v = play(title, step.get('watch'), STEP_ROLES.get(step['do']))
+                    head_starts_after(io, left, say)
+                    left = []
+                    if kind == FULL_CHECK and step['do'] == 'play':
+                        replaced = len(check['replaced'])
+                        replace_hard_case(io, check, run_dir, v, lambda new: play(new, step.get('watch'), None), say)
+                        judged = quickcheck.judge(v, indexers=check['indexers'])['outcome']
+                        if judged != quickcheck.PLAYED:
+                            not_watched_on[title[1]] = ('it failed' if judged == quickcheck.FAIL else 'it had nothing to play'
+                                                        + (' and was replaced' if len(check['replaced']) > replaced else ''))
+                _write(os.path.join(run_dir, 'titles.json'), json.dumps(check['titles'], indent=1))
+            except CapReached as e:
+                check['status'], check['null'] = 'null', {'indexer': e.indexer, 'time': e.time, 'where': e.where}
+                if check['visits']:  # the play the limit cut says nothing of KaijuFlow: kept in raw.json, not judged
+                    check['visits'][-1]['cut_by_limit'] = True
+            except KeyboardInterrupt as e:  # Ctrl-C or SIGTERM: the titles that finished are kept and judged, no verdict
+                restore_signals = check_stopped(io, check, e)
             finally:
-                io.stop_all()
-    except (draw.Refused, pool.TmdbError, VersionRefused, EverydayRefused) as e:  # the draw could not be made, the
-        # Version's AltMount did not start, or the everyday KaijuFlow could not be stopped: its one sentence, no traceback
-        check['status'], check['error'] = 'failed', str(e)
-    except Exception as e:  # noqa: BLE001
-        check['status'], check['error'] = 'failed', br.scrub_text(f'{type(e).__name__}: {e}')
-        failure = e
-    ended = None
-    try:
-        say(f'{STEP}{ENDING}')
-        write_check_ending(cfg, io, check, started, logbuf)
-        ended = ended_line(check_result(check), check_exit(check), check['headline'])
-    finally:
+                try:
+                    if handle:
+                        handle.stop()
+                        late = io.marker()  # a limit after the last title's check (a late grab of the Walk) still stops it
+                        if late and check['status'] == 'ok':
+                            check['status'] = 'null'
+                            check['null'] = {'indexer': late.get('indexer', 'unknown'), 'time': late.get('time', '?'),
+                                             'where': 'indexer stand-in LIMIT_REACHED.json, after the last title'}
+                finally:
+                    io.stop_all()
+        except KeyboardInterrupt as e:  # (#554 second review) a stop in the last seconds, while the test copies were being
+            # stopped (the inner finally): kept as the owner's stop, so the ending is written and the everyday KaijuFlow started
+            restore_signals = check_stopped(io, check, e)
+        except (draw.Refused, pool.TmdbError, VersionRefused) as e:  # the draw could not be made or the Version's AltMount
+            # did not start: its one sentence, no traceback
+            check['status'], check['error'] = 'failed', str(e)
+        except Exception as e:  # noqa: BLE001
+            check['status'], check['error'] = 'failed', br.scrub_text(f'{type(e).__name__}: {e}')
+            failure = e
+        ended = None
         try:
+            say(f'{STEP}{ENDING}')
+            write_check_ending(cfg, io, check, started, logbuf)
+            ended = ended_line(check_result(check), check_exit(check), check['headline'])
+        finally:
             say(ended or ended_line('failed', 1, 'its ending could not be written'))
             io.close_check_store()  # after the ending: the evidence folders keep a failed play's answers first
+    finally:
+        try:  # a pass, a fail, the owner's stop or an error: what the check stopped is started again (#560)
+            start_everyday_after_check(io, check, say)
         finally:
-            try:  # a pass, a fail, the owner's stop or an error: what the check stopped is started again (#560)
-                start_everyday_after_check(io, check, say)
-            finally:
-                restore_signals()
+            restore_signals()
     if failure:
         raise failure
     return check
@@ -2111,35 +2112,30 @@ def _append(path, text):
         f.write(text)
 
 
-def stop_everyday_for_check(io, check, say):
-    """(#560) A check told to stop the everyday KaijuFlow (EVERYDAY_FLAG): its running containers, read again now, are
-    stopped and named in the folder's EVERYDAY_NOTE and in meta.json (`everyday_stopped`), set before the stop so a stop
-    cut short still starts them again. Nothing running: nothing is stopped, and so nothing is started after. A stop that
-    fails ends the check before anything plays (EverydayRefused)."""
-    try:
-        names = io.everyday_containers()
-    except EverydayUnknown as e:
-        raise EverydayRefused(f'Docker could not be asked whether the everyday KaijuFlow runs (docker: {e}), so the check '
-                              'did not start: check that Docker is up (docker ps) and run the check again.') from None
-    if not names:
-        return
-    check['everyday_stopped'] = names
-    note = os.path.join(check['dir'], EVERYDAY_NOTE)
-    error = io.stop_everyday(names)
-    at = br.iso(io.now())
-    if error:
-        line = (f'The everyday KaijuFlow could not be stopped (docker: {error}), so the check played nothing: stop it '
-                f"yourself (docker stop {' '.join(names)}) and run the check again.")
-        _append(note, f'{line} ({at})\n')
-        raise EverydayRefused(line)
-    _append(note, f"{everyday_text(names, 'the')} stopped by the check ({EVERYDAY_FLAG}) at {at}\n")
+def check_stopped(io, check, stopped_by):
+    """A check stopped by Ctrl-C or SIGTERM (`stopped_by`, the KeyboardInterrupt or Stop): marked stopped, with its
+    stop_note; the titles that finished are kept and judged, no verdict. Returns finish_after_stop's restore function."""
+    check['status'] = 'stopped'
+    check['stopped'] = stop_note(io, stopped_by, check['stage'], len(check['visits']), check.get('planned', len(check['titles'])),
+                                 check['playing'])
+    check['stopped_text'] = br.stopped_text(check['stopped'])
+    return finish_after_stop(check['stopped'], 'check', 'report.md, raw.json, meta.json and the INDEX.md row')
+
+
+def everyday_stopped_for_check(check, stopped, say):
+    """(#560) The everyday KaijuFlow's containers the check's preflight stopped (`stopped`: names, at) named in the
+    check's folder (EVERYDAY_NOTE), in meta.json (`everyday_stopped`) and in its progress, once the folder is made."""
+    names = check['everyday_stopped'] = stopped['names']
+    _append(os.path.join(check['dir'], EVERYDAY_NOTE),
+            f"{everyday_text(names, 'the')} stopped by the check ({EVERYDAY_FLAG}) at {stopped['at']}\n")
     say(f'{everyday_text(names)} stopped for the check ({EVERYDAY_FLAG}); it is started again when the check ends.')
 
 
 def start_everyday_after_check(io, check, say):
     """(#560) The containers of the everyday KaijuFlow this check stopped (`everyday_stopped`) started again, however it
-    ended; one it did not stop is never started. Said, and written in the folder's EVERYDAY_NOTE; one that does not start
-    again is said with its command and the owner alerted, and the check's own result stands."""
+    ended, its preflight refusing too; one it did not stop is never started. Said, and written in the folder's
+    EVERYDAY_NOTE when the check has a folder (`dir`; a refused preflight made none); one that does not start again is
+    said with its command and the owner alerted, and the check's own result stands."""
     names = check.get('everyday_stopped')
     if not names:
         return
@@ -2149,12 +2145,13 @@ def start_everyday_after_check(io, check, say):
         line = (f'The everyday KaijuFlow could not be started again (docker: {error}): start it with docker start '
                 f"{' '.join(names)}.")
         try:
-            io.alert(f'{line} The check {check["folder"]} stopped it.')
+            io.alert(f"{line} The check {check['folder'] or 'refused by its preflight'} stopped it.")
         except Exception:  # noqa: BLE001  (the line below says it anyway)
             pass
     else:
         line = f"The everyday KaijuFlow was started again ({', '.join(names)})."
-    _append(os.path.join(check['dir'], EVERYDAY_NOTE), f'{line} ({at})\n')
+    if check.get('dir'):
+        _append(os.path.join(check['dir'], EVERYDAY_NOTE), f'{line} ({at})\n')
     say(line)
 
 
@@ -2466,12 +2463,12 @@ def build_parser():
                     help='drill only: a Casebook entry to mark besides the ones proved on the title before (repeatable)')
     ap.add_argument('--full', action='store_true', help="check: the full check, 20 new titles played live and watched, with a "
                     "viewer's browsing (#271; the owner's go each time); drill: watch the play as the full check does; "
-                    "preflight: the full check's preflight, which waits for an idle machine (#303)")
+                    "preflight: the full check's preflight")
     ap.add_argument('--fix', action='store_true', help='preflight, check --quick and drill: run the safe fixes first (the expected '
                     'settings, the image rebuild, the key file made private, an indexer switched on or off to match the key '
                     'file), then the preflight again (#303); never power, addresses, DNS or the allowance')
     ap.add_argument('--standing-go', action='store_true', help="check --full and preflight --full: the full check runs under a standing go the "
-                    'lead passes, so it does not wait for an idle machine (the load is still kept, #303)')
+                    'lead passes; it changes nothing since no check waits for an idle machine (#612)')
     ap.add_argument('--casebook', help="check --quick and drill: the Casebook folder Diagnosis reads (default the repo's)")
     ap.add_argument('--cases', default=caselog.CASES,
                     help='check --quick and drill: the Case logs of failures with no proved cause (default %(default)s, #287)')
@@ -2529,7 +2526,7 @@ def main(argv):
             ap.error(str(e))
     if a.version is not None:
         a.version = a.version[1:] if a.version.startswith('v') else a.version  # the Version's tag names it too
-        if not VERSION_NUMBER.match(a.version):
+        if not versionfile.NUMBER.match(a.version):
             ap.error("--version takes a Version's number, 0.1.0 or 0.1.0-test.1 (a Test Version)")
         if a.rebuild_image:
             ap.error('--rebuild-image builds the test image from a commit, and --version downloads a Version\'s image, '

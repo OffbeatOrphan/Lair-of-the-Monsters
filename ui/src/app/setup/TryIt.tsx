@@ -1,6 +1,9 @@
 // Setup step 3, Try it and install (#328): locked with its reason in words until the provider, the TMDB key and an
-// indexer have passed. Once open, KaijuFlow searches a well-known title by itself and says what it found and whether
-// the top Source checked healthy; Finish setup ends on the Install page with the manifest link.
+// indexer have passed. Once open, Try it plays a well-known title as a showing with no Player (#391): KaijuFlow searches
+// it, hunts down its list as Pulse Hunt does and waits for the video, then says what it proved. Past the Slow showing's
+// 60 s the server says it is still waiting and the page asks again for the end. Finish setup ends on the Install page.
+// On an installed laptop whose desktop sleeps by itself when plugged in (the install found it, #569), its Install
+// block says in one line how to turn that off.
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { Navigate, useNavigate } from 'react-router';
 import { Block, MainAndRail, PageHead, box, row } from '@/components/layout';
@@ -15,13 +18,18 @@ import { lockReason } from './lock';
 
 interface TryResult {
   title: string;
-  found: number;
-  top?: { title: string; indexer?: string; healthy: boolean; message: string };
+  found?: number;
   ok: boolean;
+  /** Past the Slow showing's 60 s with no video yet: the page asks again for the end. */
+  waiting?: boolean;
+  played?: { title: string; indexer?: string; place?: number };
+  skipped?: number;
+  seconds?: number;
+  slow?: boolean;
   message: string;
 }
 
-type Run = { phase: 'busy' } | { phase: 'done'; result: TryResult } | { phase: 'failed'; text: string };
+type Run = { phase: 'busy'; waiting?: TryResult } | { phase: 'done'; result: TryResult } | { phase: 'failed'; text: string };
 
 /** A label and its value on one row, the label column as wide as on Status. */
 function Line({ label, children }: { label: string; children: ReactNode }) {
@@ -51,26 +59,31 @@ export function Locked({ reason, children, to = '/setup/connect', toLabel = 'Go 
 
 function TryIt({ run, again }: { run: Run; again: () => void }) {
   const r = run.phase === 'done' ? run.result : null;
+  const waiting = run.phase === 'busy' ? run.waiting : undefined;
   return (
-    <Block title="Try it" note="KaijuFlow searches a well-known title by itself">
+    <Block title="Try it" note="KaijuFlow plays a well-known title by itself">
       <dl className="m-0">
-        <Line label="Searched">{r?.title ?? 'The Matrix (1999)'}</Line>
-        <Line label="Found">{r ? `${r.found} Source${r.found === 1 ? '' : 's'}` : '…'}</Line>
-        {r?.top && (
+        <Line label="Searched">{r?.title ?? waiting?.title ?? 'The Super Mario Bros. Movie (2023)'}</Line>
+        <Line label="Found">{r?.found !== undefined ? `${r.found} Source${r.found === 1 ? '' : 's'}` : '…'}</Line>
+        {r?.played && (
           <>
-            <Line label="Top Source">
-              {r.top.title}
-              {r.top.indexer && <span className="text-[13px] whitespace-nowrap text-text-muted"> · {r.top.indexer}</span>}
+            <Line label="Played">
+              {r.played.title}
+              {r.played.indexer && <span className="text-[13px] whitespace-nowrap text-text-muted"> · {r.played.indexer}</span>}
             </Line>
-            <Line label="Its check">
-              <StateLine tone={r.top.healthy ? 'ok' : 'danger'}>{r.top.healthy ? 'Healthy' : 'Did not pass'}</StateLine>
+            <Line label="Video">
+              <StateLine tone={r.slow ? 'warn' : 'ok'}>
+                {`In ${Math.round(r.seconds ?? 0)} s${r.slow ? ', slow' : ''}`}
+              </StateLine>
             </Line>
           </>
         )}
       </dl>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2 bg-raised px-4 py-2.5">
         <div role="status" aria-live="polite" className="min-h-6 min-w-0 flex-1">
-          {run.phase === 'busy' && <StateLine tone="checking">Searching and checking the top Source…</StateLine>}
+          {run.phase === 'busy' && (
+            <StateLine tone="checking">{waiting?.message ?? 'Searching, then playing the first Source that passes its check…'}</StateLine>
+          )}
           {r && <StateLine tone={r.ok ? 'ok' : 'warn'}>{r.message}</StateLine>}
           {run.phase === 'failed' && <StateLine tone="danger">{run.text}</StateLine>}
         </div>
@@ -94,10 +107,15 @@ export function TryItStep() {
 
   const go = useCallback(() => {
     setRun({ phase: 'busy' });
-    void api<TryResult & { message?: string }>('/api/setup/try', { method: 'POST' }).then((reply) => {
-      if (reply.status === 200) setRun({ phase: 'done', result: reply.body });
-      else setRun({ phase: 'failed', text: reply.body?.message ?? `KaijuFlow answered ${reply.status}. Try again.` });
-    });
+    // Still waiting past the Slow showing's 60 s: say so, and ask for the end of the same Try it.
+    const answered = (reply: { status: number; body: TryResult & { message?: string } }): void => {
+      if (reply.status !== 200) setRun({ phase: 'failed', text: reply.body?.message ?? `KaijuFlow answered ${reply.status}. Try again.` });
+      else if (reply.body.waiting) {
+        setRun({ phase: 'busy', waiting: reply.body });
+        void api<TryResult & { message?: string }>('/api/setup/try').then(answered);
+      } else setRun({ phase: 'done', result: reply.body });
+    };
+    void api<TryResult & { message?: string }>('/api/setup/try', { method: 'POST' }).then(answered);
   }, []);
   // It tries by itself as soon as the step is open.
   useEffect(() => {
@@ -145,6 +163,12 @@ export function TryItStep() {
                     Finish setup
                   </Button>
                 </div>
+                {state.desktopSleepsWhenPluggedIn && (
+                  <p className="m-0 border-t border-border px-4 py-3">
+                    This laptop goes to sleep by itself when plugged in, and the TV loses KaijuFlow while it sleeps. To
+                    turn it off: Settings → Power → Automatic Suspend, and turn off "When Plugged In".
+                  </p>
+                )}
                 {finishing && finishing !== 'busy' && (
                   <p role="alert" className="m-0 px-4 pb-3 text-danger">
                     {finishing}

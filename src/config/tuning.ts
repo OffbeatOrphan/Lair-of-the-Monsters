@@ -33,6 +33,14 @@ export function tuningEnv(name: TuningNumber): string | undefined {
   return devSwitchOn() && isSet(name) ? process.env[name] : undefined;
 }
 
+/** A tuning number as an integer (parseInt) when it is set, the dev switch is on and it is at least `min`; otherwise
+ *  `fallback`, its default. Each caller keeps its own range on top (accessors.ts clamps). */
+export function tuningInt(name: TuningNumber, fallback: number, min = -Infinity): number {
+  const raw = tuningEnv(name);
+  const n = raw === undefined ? NaN : parseInt(raw, 10);
+  return Number.isFinite(n) && n >= min ? n : fallback;
+}
+
 /** The startup line (config/index.ts): the tuning numbers set, named as ignored with the dev switch off and as active
  *  with it on; no line when none is set. */
 export function logTuningNumbers(): void {

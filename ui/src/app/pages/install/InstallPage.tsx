@@ -14,9 +14,11 @@ import { cn } from '@/lib/utils';
 import { useSetupState } from '@/setup/useSetupState';
 import { lockReason } from '@/setup/lock';
 import { Locked } from '@/setup/TryIt';
+import { AddressWarning } from './AddressWarning';
 
 type From = 'base-url' | 'saved' | 'helper' | 'browser' | 'lan';
-type Link = { url: string; address: string; from: From } | { url: null; why: string; askAddress?: boolean };
+/** `tvAddress`: the TV still uses another address (#568, the address warning). */
+type Link = { url: string; address: string; from: From; tvAddress?: string } | { url: null; why: string; askAddress?: boolean };
 
 const FROM: Record<From, string> = {
   'base-url': 'Built from BASE_URL',
@@ -85,6 +87,7 @@ function ManifestLink({ link, onAddressSaved }: { link: Link; onAddressSaved: ()
   return (
     <>
       <div className="flex flex-col gap-3 px-4 py-3">
+        {link.tvAddress && <AddressWarning tvAddress={link.tvAddress} />}
         <label htmlFor="manifest-link" className="sr-only">
           Manifest link
         </label>

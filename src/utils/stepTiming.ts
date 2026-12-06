@@ -33,6 +33,12 @@ export interface StepFields {
 }
 
 const refStore = new AsyncLocalStorage<string>();
+/** Whose showing it is when not a Player's (#391): `try-it`, setup's Try it. Its step lines and its Status page entry
+ *  are marked so (`by`). */
+export type ShowingBy = 'try-it';
+
+/** Whose work the lines inside are, when not a Player's (ShowingBy). */
+const byStore = new AsyncLocalStorage<ShowingBy>();
 
 let devSwitch: () => boolean = () => false;
 
@@ -51,6 +57,12 @@ export function withStepRef<T>(ref: string, fn: () => T): T {
   return refStore.run(ref, fn);
 }
 
+/** Run `fn` with every step line inside it marked as `by`'s (`by: "try-it"`): setup's Try it, a showing with no Player
+ *  (#391), so a tool tells its lines from a Player's. */
+export function withStepMark<T>(by: ShowingBy, fn: () => T): T {
+  return byStore.run(by, fn);
+}
+
 type StepListener = (rec: Record<string, unknown> & { step: StepName; ms: number }) => void;
 const listeners: StepListener[] = [];
 
@@ -64,6 +76,8 @@ export function logStep(fields: StepFields & { ms: number }): void {
   const { step, source, ms, ok = true, title, ...extra } = fields;
   const ref = refStore.getStore();
   const rec: Record<string, unknown> = { step, source, ms: Math.round(ms), ok, t: new Date().toISOString(), ref, title, ...extra };
+  const by = byStore.getStore();
+  if (by) rec.by = by;
   if (devSwitchOn()) rec.dev = true;
   console.log(`${STEP_LOG_TAG} ${JSON.stringify(rec)}`);
   for (const listener of listeners) {

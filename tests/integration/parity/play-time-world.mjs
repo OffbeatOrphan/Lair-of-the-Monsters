@@ -141,7 +141,7 @@ function sourceSwitch(listen) {
 
 /**
  * Start KaijuFlow's real modules (from `root`/dist) with the fakes around them. Returns the world the scenarios take:
- * { kaijuflow, backend, news, indexer, second, refusing, limited, tvdb, cinemeta, tmdb, anilist, animeLists, list, config,
+ * { root, kaijuflow, backend, news, indexer, second, refusing, limited, tvdb, cinemeta, tmdb, anilist, animeLists, list, config,
  * configData, stats, nzbFixture, load }; `load(path)` imports a module of KaijuFlow's (`archive/unscramble`) for a
  * number it exports.
  */
@@ -211,6 +211,10 @@ export async function createPlayTimeWorld({ root, listen }) {
   app = express();
   // The player's mount, as server.ts has it (KaijuFlow makes no self-request since #191 and #226).
   app.use('/stremio/:manifestKey/play', createPlayStreamRoutes({ config, handleStream }));
+  // Setup's Try it (#391): its route as server.ts mounts it, with Try it as server.ts runs it; setup's lock is open.
+  const { createSetupRoutes } = await load('routes/setup');
+  const { tryIt } = await load('setup/tryIt');
+  app.use('/api/setup', createSetupRoutes({ getSetupState: () => ({ installUnlocked: true }), tryIt, finish: () => {} }));
   const { default: addon } = await load('addon/index');
   const { requestContext } = await load('requestContext');
   /** The stream list a player gets for a title (Stremio id, e.g. tt0000001 or tt0000002:1:2). */
@@ -222,5 +226,5 @@ export async function createPlayTimeWorld({ root, listen }) {
   const stats = await load('statsTracker');
   // NZBs captured on Brain (tests/fixtures/nzbs, scrubbed), copied next to the scenarios by in-namespace.sh (#403).
   const nzbFixture = name => fs.readFileSync(`${root}/fixtures/nzbs/${name}`, 'utf8');
-  return { kaijuflow, backend, news, indexer, second, refusing, limited, tvdb, cinemeta, tmdb, anilist, animeLists, list, config, configData, stats, nzbFixture, load };
+  return { root, kaijuflow, backend, news, indexer, second, refusing, limited, tvdb, cinemeta, tmdb, anilist, animeLists, list, config, configData, stats, nzbFixture, load };
 }

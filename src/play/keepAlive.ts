@@ -13,14 +13,14 @@
 
 import type { Request, Response as ExpressResponse } from 'express';
 import { incrementRedirectCounter } from './redirectHelpers.js';
-import { tuningEnv } from '../config/tuning.js';
+import { tuningInt } from '../config/tuning.js';
 
 const STREMIO_TIMEOUT_MS = 60_000;       // Stremio's built-in HTTP timeout
 const STREMIO_SAFETY_MARGIN_MS = 5_000;  // Answered this long before Stremio's timeout
 const EXO_PLAYER_BUDGET_MS = 8_000;      // The most a request after a self-redirect blocks (keeps ExoPlayer alive on Android)
 const MIN_WAIT_MS = 1_000;
 /** The self-redirect limit (500: long Walks without an endless loop); a tuning number (#556), set with the dev switch on. */
-const maxSelfRedirects = (): number => Number(tuningEnv('PLAY_MAX_SELF_REDIRECTS')) || 500;
+const maxSelfRedirects = (): number => tuningInt('PLAY_MAX_SELF_REDIRECTS', 500, 1);
 
 /** What a wait came to: the work's value, or the time ran out first (`timeUp`: the time left, not the wait's own cap). */
 export type Waited<T> = { done: true; value: T } | { done: false; timeUp: boolean };

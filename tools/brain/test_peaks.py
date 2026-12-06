@@ -259,7 +259,7 @@ class ApiKeyCopyPeaksTest(unittest.TestCase):
         api_key_config(cfg['test_dir'], self.fake.url, secret=None)
 
         class World(with_altmount(CheckWorld)):
-            def preflight(self, seen=None):  # the real preflight's AltMount step (#405), the rest as CheckWorld answers it
+            def preflight(self, seen=None, stop_everyday=None):  # the real preflight's AltMount step (#405), the rest as CheckWorld answers it
                 out = super().preflight(seen)
                 seen['altmount_peaks'] = brainrun.RealIO(cfg).altmount_note()
                 return out

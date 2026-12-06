@@ -1,6 +1,6 @@
 """The status board (#479, rebuilt by #501): a page on this laptop, open in a browser tab, that is a quest log for the
-current Milestone: the main quest (the current objective and the milestone's paths and barriers), then one row of
-Waits on you, Side quests and When you have a minute, then Agent activity and Checks. A plain script keeps it up to
+current Milestone: the main quest (the current objective, Also going on and Waits on you side by side, then the
+milestone's paths and barriers), then one row of Side quests and When you have a minute, then Agent activity and Checks. A plain script keeps it up to
 date: it reads herdr, the processes and the notes folder every 10 s and the tracker every two minutes (one GraphQL call,
 and a second small one when the map's pieces wait on tickets on no path, board_quest._extra); the open tab swaps in new
 contents in place, keeping its scroll. Its only AI use: when a feed fails for a cause it does not know, it starts one
@@ -21,6 +21,7 @@ page builder (snapshot in, page out, no I/O), and one part per section and feed,
     board_agents.py      Agent activity                                              (#509)
     board_asks.py        the strip, Waits on you, Side quests, When you have a minute (#510)
     board_feeds.py       a feed that cannot be read, and fixing it                   (#511)
+    board_who.py         who is on a ticket or PR, the one answer every part asks     (#620)
     board_words.py       shared words: times (12-hour, US Central), escaping, what to say
 
 This file is the shell: the Gatherer runs each part's `gather` (through board_feeds.Keeper: a part that fails keeps its
@@ -47,6 +48,7 @@ import board_quest  # noqa: E402
 import board_quest_page  # noqa: E402
 import board_snapshot as bs  # noqa: E402
 import board_feeds  # noqa: E402
+import everydayuse  # noqa: E402
 from board_words import clock, e, iso  # noqa: E402
 from common import DEFAULT_TEST_DIR  # noqa: E402
 
@@ -110,13 +112,16 @@ class Gatherer:
     cause a fixing agent (`start_agent`, its record in `fixes`; None: none). Each part's
     gather(ctx) reads this object: `tracker` (the last GraphQL answer, None before the first), `read_at` (when it
     was read), `clock`, `list_agents`,
-    `list_worktrees` (the KaijuFlow repo's checkouts), `notes`, `runs`, `proc`, `test_dir`, `read` (a feed of its own,
+    `list_worktrees` (the KaijuFlow repo's checkouts and their branches), `check_agent` (board_agents.Checker; None: no
+    agent is called finished), `docker` (everydayuse.docker, reads only; None: Docker can't be read), `transcripts` (Claude Code's), `notes`, `runs`, `proc`, `test_dir`, `read` (a feed of its own,
     kept and said, board_checks) and `kept` (a dict a part may keep its own last facts in)."""
 
     def __init__(self, run_gh=gh, clock=time.time, list_agents=None, notes=NOTES, runs=RUNS, proc='/proc',
-                 test_dir=DEFAULT_TEST_DIR, parts=PARTS, list_worktrees=None, fixes=None, start_agent=None):
+                 test_dir=DEFAULT_TEST_DIR, parts=PARTS, list_worktrees=None, fixes=None, start_agent=None, check_agent=None,
+                 docker=None, transcripts=board_agents.TRANSCRIPTS):
         self.run_gh, self.clock, self.list_agents = run_gh, clock, list_agents or board_agents.herdr_agents
         self.list_worktrees = list_worktrees or board_agents.worktrees
+        self.check_agent, self.docker, self.transcripts = check_agent, docker, transcripts
         self.notes, self.runs, self.proc, self.test_dir, self.parts = notes, runs, proc, test_dir, parts
         self.repo, self.tracker, self.tried_at, self.read_at = None, None, None, None
         self.kept, self.last = {}, {}
@@ -165,9 +170,11 @@ class Gatherer:
         return snap
 
 
-def service_gatherer():
-    """The Gatherer the service runs: fixing agents started through kf-agent, recorded in the board's own state."""
-    return Gatherer(fixes=board_feeds.FIXES, start_agent=board_feeds.kf_agent)
+def service_gatherer(wait=False):
+    """The Gatherer the service runs: fixing agents started through kf-agent, recorded in the board's own state, and
+    agents judged by kf-wait-agent (`wait`: for a page drawn once)."""
+    return Gatherer(fixes=board_feeds.FIXES, start_agent=board_feeds.kf_agent, check_agent=board_agents.Checker(wait=wait),
+                    docker=everydayuse.docker)
 
 
 # ---------------------------------------------------------------------------------------------------------- the page
@@ -205,7 +212,9 @@ th,td{text-align:left;padding:8px 14px 8px 0;border-bottom:1px solid var(--rule)
 th{font-size:14px;color:var(--muted)}td.n{font-variant-numeric:tabular-nums}
 .facts{font-size:14px;color:var(--muted);margin-top:30px}
 ''')
-PART_CSS = ''.join(p.CSS for p in (board_quest_page, board_now, board_asks, board_agents, board_checks, board_feeds))
+PART_CSS = ''.join(p.CSS for p in (board_quest_page, board_now, board_asks, board_agents, board_checks, board_feeds)) + '''
+@media (max-width:600px){td,th{padding-right:8px}table.agents td:nth-child(2){overflow-wrap:anywhere}table.agents td:first-child,.after .nw{white-space:normal}}
+'''  # a phone's width: no table is cut off (#649)
 
 # the gradients the icons and barriers fill with (page.html's defs), once on the page, outside the swapped contents
 DEFS = ('<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>'
@@ -257,7 +266,7 @@ def board_html(snap):
     read, with since when (#511)."""
     said = board_feeds.said
     return (board_asks.strip_html(snap) + '<main class="wrap">' + board_feeds.errors_html(snap)
-            + '<div class="log">' + said(snap, ('GitHub', 'the now-file', 'the milestone'), board_quest_page.section(snap))
+            + '<div class="log">' + said(snap, ('GitHub', 'the now-file', 'the milestone'), board_quest_page.section(snap, board_asks.waits_html(snap)))
             + said(snap, ('GitHub', 'the PRs'), board_asks.section(snap)) + '</div>'
             + said(snap, ('herdr',), board_agents.section(snap)) + said(snap, ('the checks', *board_checks.FEEDS), board_checks.section(snap))
             + f'<p class="facts">Facts as of {e(clock(snap["taken"]))}: GitHub every 2 minutes; sessions, agents and checks '
@@ -370,7 +379,7 @@ def main(argv=None):
     if a.cmd == 'install':
         install(a.port)
         return 0
-    live = LivePage(service_gatherer())
+    live = LivePage(service_gatherer(wait=a.cmd == 'once'))
     live.refresh()
     if a.cmd == 'once':
         if a.out:

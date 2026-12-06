@@ -7,6 +7,7 @@ One snapshot is a dict:
     taken        ISO UTC time the facts were gathered
     repo         'owner/name'
     now          NowFile or None              the lead session's now-file (#505); None: no live session leads
+    leads        [NowFile]                    every live lead's now-file, newest first (`now` is the first; #620)
     quest        Quest or None                the main quest (#506); None: the tracker not read yet
     agents       [Agent]                      KaijuFlow's agents (#509)
     side_quests  [SideQuest]                  free work off the Road (#510)
@@ -26,30 +27,41 @@ NowFile (written by `kf-now`, one per session, #505):
     paused       what the owner paused, or None ("paused by you: say go to carry on")
 
 Quest (the map labelled `milestone:current`, #506):
-    milestone    {'number', 'title', 'url'} or None (None: the owner has set no milestone)
+    milestone    {'number', 'title', 'url', 'done', 'finished'} or None (None: the owner has set no milestone); `done` its
+                 Done list, [{'line', 'proof', 'met'}]; `finished` the day the owner said it is finished (ISO, or ''), or None:
+                 not finished. Finished, it has no objective and nothing the owner starts (#652)
     paths        [Path], in order: the one holding the objective first, then by lowest ticket number
+    owner_starts [{'what', 'say'}]: what only the owner can start and nobody is on: a step or a ticket under one labelled
+                 for the owner, a spec to build, a piece ready to become a ticket (#620; Waits on you)
     objective    Step or None: the first step that needs the owner, else the first an agent can do (the fallback
-                 when no session leads; the now-file's ticket wins over it, board_now.objective)
+                 when no session leads; the step a live lead is on wins over it, board_now.objective)
+    tickets      {n: {'title', 'url', 'step', 'part_of', 'side'}}: the open tickets the leads and agents name, on the
+                 Road or off it (`step`: the step it is or is under, or None; `part_of`: the spec over it, or itself)
 
 Path:   {'n': 1, 'items': [Item]}  ("Path 1", "Path 2": no titles)
 Item:   a Step ({'kind': 'step', ...}) or a Barrier ({'kind': 'barrier', ...}), in path order: done steps first, then
         steps nothing open in the path holds, then each barrier followed (inside it) by the steps behind it, nested.
 Step:   kind 'step'; number (int, or None for a piece not a ticket yet); title (no "(spec #n)"); purpose; url;
         state (one of STATES); what_to_do ("What to do", its own words: a held step's is said "Then: …" by the
-        page; commands in backticks: board_words.say); story ("How you got here"); waits_on [{'number', 'title'}]; closed_at (ISO or None)
+        page; commands in backticks: board_words.say); story ("How you got here"); waits_on [{'number', 'title'}]; closed_at (ISO or None);
+        since (ISO or None: when a claimed step was assigned); left_over (True: not done when its Milestone was finished)
 Barrier: kind 'barrier'; holder {'number', 'title'} (the step whose being done lifts it); lifted (bool);
         closed_at (ISO or None: when the holder closed, for the one-time animation within 24 hours); items [Item]
 
 Agent (#509; `kf-agent`'s record joined with herdr; only agents in the KaijuFlow repo, its worktrees or the notes,
-never the lead session):
-    name; ticket (int or None: from its kf-agent record only, never its title); doing (what it is doing); status (one of AGENT_STATUS: 'finished' when its report
-    ends with `DONE <branch> <sha>`, 'asking' when herdr says blocked, 'working', else 'idle'); report (its report
-    path, from its record, or None); progress ({'updated': ISO, 'last': str}, from `<report>-progress.md`, or None); cwd
+never the newest lead session, whose now-file is `now`):
+    name; ticket (int or None: from its kf-agent record only, never its title); doing (what it is doing); status (one of AGENT_STATUS: 'working' and
+    'asking' (blocked) from herdr; an agent with a report is else judged by kf_wait_agent.py (#607, #620): 'finished',
+    'missing', 'stopped', 'quiet', 'working' between turns, 'checking' until judged; one without is 'idle'; another live
+    lead is 'leading'); why (the first reason of that answer in plain words, or ''); branch (its worktree's, or None); report (its report
+    path: the last it was asked for, or None); progress ({'updated': ISO, 'last': str}, the newest `<report>-progress.md` of those it was asked for, or None); cwd
 
-SideQuest (#510): kind ('pr' or 'issue'); number; title; url; why (a stuck PR's reason, or ''); say (the words to
-    say to start it); done (bool: a closed `side-quest` issue stays, gold)
+SideQuest (#510, #653; off the Road and off a paused Milestone): kind ('pr' or 'issue'); number; title; url; why (a stuck
+    PR's reason, or ''); state (FREE, HELD: it waits on another, WORKING, CLAIMED: no session is on it, or DONE: since the
+    Milestone was set); on (who is on it or what it waits on, in words, or ''; board_who.py); say (the words that start it or
+    pick it up, or ''); an issue's also saved (where a saved one stands, or '')
 
-Chore (#510, a `chore` issue): number; title; url; say (the body's "Say: `<words>`")
+Chore (#510, a `chore` issue): number; title; url; say (the body's "Say: `<words>`", with its number)
 
 Feed (#511, board_feeds.Keeper): name ('GitHub', 'herdr', 'the now-file', 'the milestone', 'the PRs',
     'the checks'); ok (bool); read_at (ISO: its last good read, or None); since (ISO: failing since, or None); error
@@ -58,17 +70,36 @@ Feed (#511, board_feeds.Keeper): name ('GitHub', 'herdr', 'the now-file', 'the m
 """
 
 # a step's states (#501, "States"), in the order the facts decide them
-DONE, WORKING, NEEDS_YOU, HELD, NOT_A_TICKET, FREE, STUCK = (
-    'done', 'working', 'needs-you', 'held', 'not-a-ticket', 'free', 'stuck')
-STATES = {DONE: 'done', WORKING: 'being worked on', NEEDS_YOU: 'needs you', HELD: 'held back',
+DONE, WORKING, CLAIMED, NEEDS_YOU, HELD, NOT_A_TICKET, FREE, STUCK = (
+    'done', 'working', 'claimed', 'needs-you', 'held', 'not-a-ticket', 'free', 'stuck')
+STATES = {DONE: 'done', WORKING: 'being worked on', CLAIMED: 'claimed, waiting', NEEDS_YOU: 'needs you', HELD: 'held back',
           NOT_A_TICKET: 'not a ticket yet', FREE: 'free to start', STUCK: 'stuck'}
 
-AGENT_STATUS = {'working': 'working', 'asking': 'asking you', 'finished': 'finished', 'idle': 'idle'}
+AGENT_STATUS = {'working': 'working', 'asking': 'asking you', 'finished': 'finished', 'idle': 'idle', 'leading': 'leads',
+                'missing': 'says finished, but something is missing', 'stopped': 'stopped', 'quiet': 'is quiet too long',
+                'checking': 'being checked'}
+
+
+def milestone_of(snap):
+    """The snapshot's current Milestone, or None."""
+    return (snap.get('quest') or {}).get('milestone')
+
+
+def finished(snap):
+    """Whether the current Milestone is finished: the owner said so, and has not set the next one."""
+    m = milestone_of(snap)
+    return bool(m) and m['finished'] is not None
+
+
+def all_met(snap):
+    """Whether the current Milestone has a Done list and every line of it is met."""
+    m = milestone_of(snap)
+    return bool(m and m['done']) and all(d['met'] for d in m['done'])
 
 
 def empty(taken='', repo=''):
     """A snapshot with no facts yet: what each part shows before its feed is read."""
-    return {'taken': taken, 'repo': repo, 'now': None, 'quest': None, 'agents': [], 'side_quests': [], 'chores': [],
+    return {'taken': taken, 'repo': repo, 'now': None, 'leads': [], 'quest': None, 'agents': [], 'side_quests': [], 'chores': [],
             'prs': [], 'check': None, 'allowance': None, 'feeds': {}, 'errors': []}
 
 

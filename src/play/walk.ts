@@ -256,6 +256,18 @@ export class Walk {
   /** An indexer that refused a grab in this Walk: the Release grab passes its Sources by (#300). */
   skips(indexer: string): boolean { return this.limits.skips(indexer); }
 
+  /** Sources of the list above `index` the Walk skipped (#391): it gave up on them (their grab failed, their check did not
+   *  pass, the Backend refused them) or passed them by (remembered dead, or every indexer that has them refused). A
+   *  maybe it has not reached, or a healthy one it holds, is not skipped. */
+  skippedAbove(index: number): number {
+    let n = 0;
+    for (let i = 0; i < index; i++) {
+      const m = this.members.find(x => x.index === i);
+      if (m ? this.finished(m) && m.prepare !== 'cancelled' : i < this.next) n++;
+    }
+    return n;
+  }
+
   /** Sources the Walk gave up on: no longer walked, and not because a stop cancelled their prepare (for the summary). */
   get failedCount(): number {
     return this.members.filter(m => this.finished(m) && m.prepare !== 'cancelled').length;

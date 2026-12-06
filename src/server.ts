@@ -10,7 +10,7 @@ import 'dotenv/config';
 import express from 'express';
 import cors from 'cors';
 import addonSDK from 'stremio-addon-sdk';
-import addon, { clearSearchCache, addonManifest, findSources } from './addon/index.js';
+import addon, { clearSearchCache, addonManifest } from './addon/index.js';
 import { config, getIndexers, addIndexer, updateSettings, getProviders, addProvider, updateProvider, deleteProvider, reorderProviders } from './config/index.js';
 import { runStaleIndexerStatsCleanup } from './statsTracker.js';
 import { handleStream, isStreamCached, saveCacheToDisk } from './play/index.js';
@@ -52,7 +52,7 @@ import { clearTvdbToken } from './idResolver.js';
 import { getSetupState, markSetupStarted, markSetupFinished } from './setup/setupState.js';
 import { tryIt } from './setup/tryIt.js';
 import { readHelperFile } from './setup/helperFile.js';
-import { checkSource, isHealthy } from './play/playTimeCheck.js';
+import { playerAddressOf } from './setup/installAddress.js';
 import { createInstallRoutes } from './routes/install.js';
 import { testUsenetLogin } from './health/usenetLoginTest.js';
 import { startStartupCheck } from './setup/startupCheck.js';
@@ -174,8 +174,9 @@ app.use('/api/usenet', createUsenetProviderRoutes({
 
 app.use('/api/setup', createSetupRoutes({
   getSetupState: () => getSetupState(hasAnyUsers()),
-  tryIt: () => tryIt({ find: findSources, check: checkSource, isHealthy }),
+  tryIt,
   finish: markSetupFinished,
+  desktopSleepsWhenPluggedIn: () => readHelperFile(HELPER_FILE).desktopSleepsWhenPluggedIn === true,
 }));
 
 app.use('/api/install', createInstallRoutes({
@@ -183,6 +184,7 @@ app.use('/api/install', createInstallRoutes({
   savedAddress: () => configData.baseUrl,
   saveAddress: (base) => changeConfig(() => { configData.baseUrl = base; saveConfigFile(configData); }),
   helperAddress: () => readHelperFile(HELPER_FILE).addressUrl,
+  playerAddress: () => configData.playerAddress,
 }));
 
 app.use('/api/lookups', createTitleLookupRoutes({
@@ -227,14 +229,27 @@ const contextMiddleware = (pathPrefix: string) => (req: express.Request, _res: e
   requestContext.run({ manifestKey: req.params.manifestKey, baseUrl: resolveBaseUrl(req), pathPrefix }, () => next());
 };
 
+// The address a player reached the add-on at (#568), kept in the settings when it changes, for the address warning.
+const rememberPlayerAddress = (req: express.Request, _res: express.Response, next: express.NextFunction) => {
+  const address = playerAddressOf(req.get('host'), req.protocol);
+  if (address && address !== configData.playerAddress) {
+    try {
+      changeConfig(() => { configData.playerAddress = address; saveConfigFile(configData); });
+    } catch (e) {
+      console.warn(`[install] Couldn't keep the address a player reached KaijuFlow at: ${(e as Error).message}`);
+    }
+  }
+  next();
+};
+
 // /stremio/ prefixed routes (recommended for new installations and reverse proxy setups)
 // Must be mounted BEFORE root-level routes so /stremio/:manifestKey matches before /:manifestKey captures "stremio"
-app.use('/stremio/:manifestKey/play', validateManifestKey, playRoutes);
-app.use('/stremio/:manifestKey', validateManifestKey, contextMiddleware('/stremio'), stremioRouter);
+app.use('/stremio/:manifestKey/play', validateManifestKey, rememberPlayerAddress, playRoutes);
+app.use('/stremio/:manifestKey', validateManifestKey, rememberPlayerAddress, contextMiddleware('/stremio'), stremioRouter);
 
 // Root-level routes (legacy, still works for existing installations)
-app.use('/:manifestKey/play', validateManifestKey, playRoutes);
-app.use('/:manifestKey', validateManifestKey, contextMiddleware(''), stremioRouter);
+app.use('/:manifestKey/play', validateManifestKey, rememberPlayerAddress, playRoutes);
+app.use('/:manifestKey', validateManifestKey, rememberPlayerAddress, contextMiddleware(''), stremioRouter);
 
 // SPA fallback — serve index.html for all non-API, non-asset routes
 app.get('*', (req, res) => {

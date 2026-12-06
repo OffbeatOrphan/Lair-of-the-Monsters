@@ -10,6 +10,7 @@ import { StateLine, type Tone as StateTone } from '@/components/form';
 import { useAuth } from '@/auth/auth';
 import { SignInForm } from '@/auth/SignIn';
 import { cn } from '@/lib/utils';
+import { TvLinkWarning } from '@/pages/install/AddressWarning';
 import { CallError, clearCache, getStatus, type PlayRecord, type StatusData, type Verdict } from './api';
 
 const primary =
@@ -193,7 +194,10 @@ function RecentPlays({ data, now }: { data: StatusData | null; now: number }) {
             <li key={p.at + p.title} className={cn(mainRow, p.result === 'failed' && 'bg-danger-soft')}>
               <span className="text-[13px] leading-5 text-text-muted tabular-nums">{when(p.at, now)}</span>
               <span className="flex min-w-0 flex-col gap-0.5">
-                <span className="font-semibold [overflow-wrap:anywhere]">{p.title}</span>
+                <span className="[overflow-wrap:anywhere]">
+                  <span className="font-semibold">{p.title}</span>
+                  {p.by === 'try-it' && <span className="text-[13px] whitespace-nowrap text-text-muted"> · Try it</span>}
+                </span>
                 <span className={cn('text-[13px] [overflow-wrap:anywhere]', p.result === 'failed' ? 'text-danger' : 'text-text-muted')}>{playDetail(p)}</span>
               </span>
               <span className="sm:justify-self-end">
@@ -215,7 +219,7 @@ function Today({ data }: { data: StatusData | null }) {
   const t = data?.today;
   const items = t
     ? [
-        { k: 'Plays', note: 'Started from a player', v: String(t.plays) },
+        { k: 'Plays', note: 'Started from a player or Try it', v: String(t.plays) },
         { k: 'Did not play', note: t.failed ? 'See Recent plays for why' : 'None today', v: String(t.failed) },
         { k: 'Title to video', note: 'Median of today\'s plays', v: t.medianSeconds === null ? '–' : seconds(t.medianSeconds) },
       ]
@@ -321,6 +325,7 @@ export function StatusPage() {
     <div className="flex flex-col gap-6">
       <PageHead title="Status" sub="Whether everything plays, at a glance." />
       <Strip verdict={verdict} checking={checking} onCheck={recheck} />
+      {status === 'authenticated' && <TvLinkWarning />}
       {load.phase === 'failed' && load.error.signedOut && status !== 'setup_required' && (
         <Block title="Sign in" note="The login made when KaijuFlow was set up" className="max-w-[640px]">
           <SignInForm />

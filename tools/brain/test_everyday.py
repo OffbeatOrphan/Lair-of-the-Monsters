@@ -162,25 +162,45 @@ class EverydayPreflightTest(unittest.TestCase):
                       'daemon)', text)
 
 
-class EverydayCheckWorld(CheckWorld):
-    """CheckWorld (a quick check's world) whose preflight runs the real everyday step, with Docker stood in; each visit
-    notes which everyday containers ran while it played."""
+class PreflightWorld(EverydayWorld):
+    """The check's preflight world: EverydayWorld (the fixture test copies, Docker stood in) noting which everyday
+    containers ran when the preflight read the machine's load and when it sent its one search per indexer."""
 
-    def __init__(self, cfg, docker=None, **kw):
+    def __init__(self, cfg, docker, **kw):
+        super().__init__(cfg, docker=docker, **kw)
+        self.at_load, self.at_searches = [], []
+
+    def load_average(self):
+        self.at_load.append(tuple(self.docker.running('kaijuflow')))
+        return super().load_average()
+
+    def ping_answers(self, slugs):
+        self.at_searches.append(tuple(self.docker.running('kaijuflow')))
+        return super().ping_answers(slugs)
+
+
+class EverydayCheckWorld(CheckWorld):
+    """CheckWorld (a quick check's world) whose preflight is the real one (RealIO's, on the fixture test copies of
+    PreflightWorld `setup`, the check's `test_dir`), with Docker stood in; each visit notes which everyday containers ran while it played.
+    `preflight` passes PreflightWorld's own arguments (pings, dirty, ...)."""
+
+    def __init__(self, cfg, docker=None, preflight=None, **kw):
         super().__init__(**kw)
         self.cfg = cfg
         self.docker = docker or with_everyday()
         self.alerts = []
         self.during_plays = []
+        setup_cfg = make_cfg(cfg['test_dir'], stop_everyday=cfg.get('stop_everyday', False))
+        self.setup = PreflightWorld(setup_cfg, self.docker, **(preflight or {}))
 
     everyday_containers = brainrun.RealIO.everyday_containers
     stop_everyday = brainrun.RealIO.stop_everyday
     start_everyday = brainrun.RealIO.start_everyday
     command = EverydayWorld.command
 
-    def preflight(self, seen=None):
-        problems = super().preflight(seen)
-        return problems + brainrun.everyday_problems(self.cfg, self, seen)
+    def preflight(self, seen=None, stop_everyday=None):
+        self.calls.append(('preflight',))
+        return self.setup.preflight(seen, stop_everyday)
 
     def reset(self, sides, log=print):
         self.calls.append(('everyday at reset', tuple(self.docker.running('kaijuflow'))))
@@ -196,7 +216,7 @@ class EverydayCheckWorld(CheckWorld):
 
 class EverydayCheckTest(unittest.TestCase):
     def setUp(self):
-        self.cfg = dict(check_cfg(self), stop_everyday=True)
+        self.cfg = dict(check_cfg(self), stop_everyday=True, test_dir=make_copies(self))
         self.folder = os.path.join(self.cfg['runs_root'], FOLDER)
 
     def note(self):
@@ -211,7 +231,7 @@ class EverydayCheckTest(unittest.TestCase):
         self.assertIn('started again', self.note())
 
     def test_without_the_flag_a_running_everyday_kaijuflow_starts_no_check(self):
-        cfg = check_cfg(self)
+        cfg = dict(check_cfg(self), test_dir=make_copies(self))
         world = EverydayCheckWorld(cfg)
         code, out = run_check(cfg, world)
         self.assertEqual(code, 1, out)
@@ -224,6 +244,8 @@ class EverydayCheckTest(unittest.TestCase):
         code, out = run_check(self.cfg, world)
         self.assertEqual(code, 0, out)
         self.assertIn(('everyday at reset', ()), world.calls)  # stopped before the reset
+        # (#554 review) and before the preflight read the machine's load and sent its one search per indexer
+        self.assertEqual((world.setup.at_load, world.setup.at_searches), ([()], [()]))
         self.assertEqual(set(world.during_plays), {()})  # and stopped through every play
         self.assertEqual(sorted(world.docker.verbs('stop')[0][2:]), ['kaijuflow-altmount', 'kaijuflow-app'])
         note = self.note()
@@ -263,6 +285,22 @@ class EverydayCheckTest(unittest.TestCase):
         self.assertTrue(brainrun.owner_stopped(self.folder))
         self.assert_started_again(world)
 
+    def test_it_is_started_again_after_a_stop_while_the_test_copies_stop(self):
+        """(#554 second review) The owner's stop, Ctrl-C or `timeout` in the check's last seconds, while the test copies
+        are being stopped: the everyday KaijuFlow is started again, and the check's ending is written as a stop."""
+        class StopLands(EverydayCheckWorld):
+            def stop_all(self):
+                super().stop_all()
+                raise brainrun.Stop('SIGTERM')
+        world = StopLands(self.cfg)
+        with mock.patch.object(brainrun, 'finish_after_stop', return_value=lambda: None):
+            code, out = run_check(self.cfg, world)
+        self.assertEqual(code, brainrun.EXIT_INTERRUPTED, out)
+        self.assert_started_again(world)
+        self.assertIn('The everyday KaijuFlow was started again', out)
+        meta = json.loads(read(os.path.join(self.folder, 'meta.json')))
+        self.assertEqual((meta['status'], meta['stopped']['signal']), ('stopped', 'SIGTERM'))
+
     def test_it_is_started_again_after_an_error(self):
         class Broken(EverydayCheckWorld):
             def reset(self, sides, log=print):
@@ -298,7 +336,8 @@ class EverydayCheckTest(unittest.TestCase):
         self.assertNotIn('kaijuflow-extra', [a for c in docker.verbs('stop', 'start') for a in c])
         self.assertFalse(docker.containers['kaijuflow-extra']['running'])
 
-    def test_an_everyday_kaijuflow_that_cannot_be_stopped_ends_the_check_before_any_play(self):
+    def test_an_everyday_kaijuflow_that_cannot_be_stopped_refuses_the_check_before_any_search(self):
+        """The stop is the preflight's (#554 review): one that fails is its refusal, and no indexer is searched."""
         world = EverydayCheckWorld(self.cfg, docker=FakeDocker(
             [(n, p, True) for n, p in EVERYDAY], fail={'stop': 'Error response from daemon: cannot stop container'}))
         code, out = run_check(self.cfg, world)
@@ -306,11 +345,32 @@ class EverydayCheckTest(unittest.TestCase):
         self.assertNotIn('Traceback', out)
         self.assertIn('The everyday KaijuFlow could not be stopped (docker: Error response from daemon: cannot stop '
                       'container)', out)
-        self.assertEqual(world.during_plays, [])
-        meta = json.loads(read(os.path.join(self.folder, 'meta.json')))
-        self.assertEqual((meta['status'], meta['verdict']), ('failed', None))
+        self.assertEqual((world.during_plays, world.setup.pinged), ([], []))  # no play, and no indexer searched
+        self.assertFalse(os.path.exists(self.folder))  # a refused preflight makes no check folder
         # a stop that failed may have stopped some of it: what it tried to stop is started again
         self.assertEqual([sorted(c[2:]) for c in world.docker.verbs('start')], [['kaijuflow-altmount', 'kaijuflow-app']])
+        self.assertIn('The everyday KaijuFlow was started again', out)
+
+    def test_a_preflight_that_refuses_after_the_stop_starts_it_again(self):
+        """An indexer that does not answer the preflight's search: no check, and what the preflight stopped runs again."""
+        world = EverydayCheckWorld(self.cfg, preflight={'pings': {'ninjacentral': None}})
+        code, out = run_check(self.cfg, world)
+        self.assertEqual(code, 1, out)
+        self.assertEqual(world.setup.at_searches, [()])
+        self.assertFalse(os.path.exists(self.folder))
+        self.assertEqual(world.docker.running('kaijuflow'), ['kaijuflow-altmount', 'kaijuflow-app'])
+        self.assertEqual([sorted(c[2:]) for c in world.docker.verbs('start')], [['kaijuflow-altmount', 'kaijuflow-app']])
+        self.assertIn('The everyday KaijuFlow was started again (kaijuflow-altmount, kaijuflow-app)', out)
+        self.assertEqual(world.during_plays, [])
+
+    def test_a_preflight_that_refuses_before_the_stop_stops_nothing(self):
+        """A refusal the owner's word cannot help (uncommitted changes): the everyday KaijuFlow is left running."""
+        world = EverydayCheckWorld(self.cfg, preflight={'dirty': True})
+        code, out = run_check(self.cfg, world)
+        self.assertEqual(code, 1, out)
+        self.assertIn('uncommitted changes', out)
+        self.assertEqual(world.docker.verbs('stop', 'start'), [])
+        self.assertEqual(world.setup.pinged, [])
 
     def test_one_that_cannot_be_started_again_is_said_with_its_command_and_the_owner_alerted(self):
         docker = with_everyday()

@@ -10,7 +10,7 @@ The research for #485 recommended a `.deb` file: a double-click opens Ubuntu's A
 
 - The Beta's bar on map #484 and the glossary's "Installer" say "one command copied from the Release page, once" instead of "no terminal".
 - Starting with the laptop rests on Docker starting at boot and the containers' restart setting; the command checks the first and says so when it is off, without changing it.
-- The TV reaches KaijuFlow at the laptop's address over plain `http://` (the owner: the TV took the plain link before); KaijuFlow warns when the laptop's address no longer matches the TV's link. The secure link comes after the Beta.
+- The TV reaches KaijuFlow at the laptop's address over plain `http://` (tried with 0.1.0 on 2026-12-06: the owner's TCL TV, in Nuvio 1.1.1, took the plain link and played); KaijuFlow warns when the laptop's address no longer matches the TV's link. The secure link comes after the Beta.
 - A `.deb`, or any no-terminal Installer, can come back after the Beta if strangers need one.
 - The Installer also sets up the Updater's helper service, its one piece outside `~/kaijuflow`, and the removal line removes it (ADR 0017, #491).
 - The line asks for the password once: it runs with `sudo` (the owner's choice on spec #565, Q5: "Use sudo", over needing to be in Docker's group). So it runs Docker as root, needs no Docker group and still never changes Docker, and it works for the user behind `sudo`: the folder and the icon are that user's. Without `sudo`, it stops and says how to run it.

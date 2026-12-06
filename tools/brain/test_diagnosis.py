@@ -53,6 +53,14 @@ IMPORT_STALL = os.path.join(HERE, 'fixtures', '2026-12-02-import-stall', '06-the
 CLOSER_NTB = 'The.Closer.S04E04.Live.Wire.1080p.AMZN.WEB-DL.DDP2.0.x264-NTb'  # one NTb post blocked, a same-named one stalled
 IRON_GIANT = os.path.join(HERE, 'fixtures', '2026-12-03-rar-part-names', '07-the-iron-giant')  # 4 parts misnamed: bad volume number
 POF = 'The.Iron.Giant.1999.2160p.BluRay.Upscale.REMUX.DTS.5.1.x264-PoF'
+DEC03 = os.path.join(HERE, 'fixtures', '2026-12-03-full-check-cases')  # the Case logs of 2026-12-03T184203Z-full-check
+DOCTORS = os.path.join(DEC03, '01-doctors-s01e35')  # nothing to play: only a 2024 namesake's 10-episode packs (#287)
+LION_KING = os.path.join(DEC03, '02-the-lion-king')  # a RAR set excluded whole at AltMount's early fast-fail check
+LION_4K4U = 'The.Lion.King.2019.2160p.UHD.BluRay.Remux.HEVC.HDR.TrueHD.Atmos7.1-4K4U'
+FALLON = os.path.join(DEC03, '21-the-tonight-show-s03e41')  # the right episode, named by TVDB's short name 'Jimmy Fallon'
+MONTY = os.path.join(DEC03, '24-monty-python-and-the-holy-grail')  # a split 7z opened without a part whose last article is gone
+MONTY_7Z = 'Monty.Python.and.the.Holy.Grail.1975.UHD.BluRay.2160p.TrueHD.Atmos.7.1.DV.HEVC.REMUX-FraMeSToR'
+BATTLE_DRILL = os.path.join(DEC03, '01-battle-through-the-heavens-drill')  # the right film, a yearless maybe (before #359)
 
 
 def answers(folder):
@@ -155,7 +163,8 @@ class EverySignCanMatchTest(unittest.TestCase):
         folder = variant(self, LOG_CUT, {'outcome': 'nothing to play', 'why': why, 'sources': 0}, keep='list')
         [f] = diagnosis.diagnose(folder)['failures']
         self.assertEqual((f['kind'], f['where']), ('nothing to play', 'indexer_page ok'))  # the search lines come after
-        self.assertEqual({t['id'] for t in f['leads']}, signs_of('nothing to play'))
+        # all but the one whose sign names another reason: every Source KaijuFlow looked at failed its check
+        self.assertEqual({t['id'] for t in f['leads']}, signs_of('nothing to play') - {'episode-not-on-indexers-namesake-packs'})
 
 
 class RegenerationTest(unittest.TestCase):
@@ -172,6 +181,19 @@ class RegenerationTest(unittest.TestCase):
                 [f] = diagnosis.diagnose(folder)['failures']
                 self.assertEqual(f['kind'], 'regeneration')
                 self.assertTrue(f['fingerprint'].startswith('regeneration | '), f['fingerprint'])
+
+
+class TooShortTest(unittest.TestCase):
+    def test_a_video_too_short_to_be_the_title_is_a_failure_of_its_own_beside_its_refused_sources(self):
+        def fingerprints(why):
+            folder = variant(self, TWO_REFUSALS, {'outcome': 'fail', 'why': 'too short for the title: the video played ' + why},
+                             failed_sources=True)
+            return [(f['release'], f['kind'], f['fingerprint']) for f in diagnosis.diagnose(folder)['failures']]
+        fs = fingerprints('runs 3.2 min, the title 109 min (A)')  # #611
+        self.assertEqual([f[:2] for f in fs], [(HHWEB, 'check miss'), (SIC, 'check miss'), (None, 'fail')])
+        for why in ('runs 0.5 min, the title 45 min (B)',  # one cause, one fingerprint: whatever the lengths, judged by size too
+                    "is 0.32 GB of its Source's 25.66 GB, about 1.2 min of the title's 101 min (C)"):
+            self.assertEqual(fs[-1], fingerprints(why)[-1])
 
 
 class WrongTitleTest(unittest.TestCase):
@@ -224,6 +246,9 @@ CLUE_CAPTURES = [
     ('check-passed-episode-not-in-pack', STAR_WARS_ONE_FILE, IVY, WIRE_S0407, CTRLHD),  # The Wire's is the SSEE cause
     ('altmount-import-stalled-on-stats', IMPORT_STALL, CLOSER_NTB, READ_ERROR, HHWEB),  # HHWEB's import was refused, not slow
     ('rar-part-names-out-of-posting-order', IRON_GIANT, POF, READ_ERROR, HHWEB),  # HHWEB: refused for missing volumes
+    ('altmount-dropped-damaged-file', MONTY, MONTY_7Z, READ_ERROR, HHWEB),  # HHWEB: only par2 files went unsized
+    ('right-by-search-name', FALLON, None, LION_KING, LION_4K4U),  # the HDH Lion King played fits the label's own name
+    ('played-maybe-is-the-film', BATTLE_DRILL, None, FALLON, None),  # Fallon's is an episode, kept as sure
 ]
 # Clues with a real cause-present capture and no real capture of the cause absent yet: (Clue, its yes capture, its failed
 # Source, a real capture with the cause absent that can only answer can't tell, why no capture answers no).
@@ -251,6 +276,10 @@ RECIPE_CAPTURES = [
     ('provider-slow-fast-fail-stats', IMPORT_STALL, CLOSER_NTB, READ_ERROR, HHWEB),  # HHWEB's import was refused, not slow
     ('misnamed-rar-parts-name-order', IRON_GIANT, POF, READ_ERROR, HHWEB),
     ('check-passed-pack-lacking-episode', STAR_WARS_ONE_FILE, IVY, WIRE_S0407, CTRLHD),  # The Wire's is the SSEE cause
+    ('damaged-rar-post-set-excluded', LION_KING, LION_4K4U, IRON_GIANT, POF),  # PoF's articles are all there
+    ('damaged-7z-post-part-dropped', MONTY, MONTY_7Z, IRON_GIANT, POF),
+    ('yearless-maybe-film-judged-strictly', BATTLE_DRILL, None, FALLON, None),  # Fallon's is an episode, kept as sure
+    ('check-misses-searched-short-name', FALLON, None, LION_KING, LION_4K4U),  # HDH fits the label's own name
 ]
 # A confirming recipe that runs but has no capture to rule it out yet (its Clue is in NO_ABSENT_CAPTURE_YET): (cause, the
 # capture it is proved on, its Source, a capture where it can only say can't tell, why none rules it out).
@@ -264,6 +293,125 @@ RECIPE_NO_ABSENT_CAPTURE_YET = [
 RECIPE_NO_CAPTURE_YET = [
     ('posted-under-native-name', (HEAVENS, GHOST), 'its one Clue, posted-under-native-name, has no capture yet (NO_CAPTURE_YET)'),
 ]
+
+
+def edited_copy(case, folder, steps=None, files=None):
+    """A copy of a capture with its step lines changed by `steps(list of dicts)` (in place) and each of `files`
+    ({relative path: (old text, new text)}) changed once."""
+    copy = os.path.join(tempdir(case), os.path.basename(folder))
+    shutil.copytree(folder, copy)
+    if steps:
+        path = os.path.join(copy, 'steps.jsonl')
+        with open(path) as f:
+            lines = [json.loads(line) for line in f if line.strip()]
+        steps(lines)
+        with open(path, 'w') as f:
+            f.writelines(json.dumps(line) + '\n' for line in lines)
+    for rel, (old, new) in (files or {}).items():
+        path = os.path.join(copy, rel)
+        with open(path) as f:
+            text = f.read()
+        case.assertIn(old, text)
+        with open(path, 'w') as f:
+            f.write(text.replace(old, new))
+    return copy
+
+
+def played_lines(lines):
+    return [s for s in lines if s.get('step') == 'played']
+
+
+class Dec03CasesTest(unittest.TestCase):
+    """The Clues built for 2026-12-03T184203Z-full-check's Case logs (#287): the damaged post AltMount tells in two other
+    ways, and the two causes of one wrong-title fingerprint, told apart."""
+
+    def dropped(self, folder, release):
+        return clues.run('altmount-dropped-damaged-file', *failure_of(folder, release))
+
+    def test_a_rar_set_excluded_at_the_early_fast_fail_check_is_a_dropped_damaged_file(self):
+        got = self.dropped(LION_KING, LION_4K4U)
+        self.assertEqual(got['answer'], 'yes', got['facts'])
+        self.assertIn('part097.rar', got['facts'][0])
+        self.assertFalse(any('by time only' in f for f in got['facts']))  # part097.rar is in AltMount's copy of its NZB
+
+    def test_a_split_7z_part_left_unsized_by_a_430_is_a_dropped_damaged_file(self):
+        got = self.dropped(MONTY, MONTY_7Z)
+        self.assertEqual(got['answer'], 'yes', got['facts'])
+        self.assertIn('7z.063', got['facts'][0])
+
+    def test_a_packs_other_episodes_dropped_break_nothing(self):
+        # The Wire S04E07: AltMount dropped S0408, S0409, S0405 and S0402 of the pack; its cause is the SSEE names
+        got = self.dropped(WIRE_S0407, CTRLHD)
+        self.assertEqual(got['answer'], 'no', got['facts'])
+        self.assertIn('other-episode files dropped', got['facts'][0])
+
+    def test_a_dropped_file_not_in_the_sources_nzbs_is_another_sources(self):
+        folder = edited_copy(self, LION_KING, files={f'nzbs/altmount/{LION_4K4U}.nzb': ('part097.rar', 'part997.rar')})
+        got = self.dropped(folder, LION_4K4U)
+        self.assertEqual(got['answer'], 'no', got['facts'])
+        self.assertIn("1 dropped files not in its NZB, so another Source's", got['facts'][0])
+
+    def test_with_no_nzb_kept_a_dropped_file_is_tied_by_time_and_says_so(self):
+        folder = edited_copy(self, MONTY)
+        shutil.rmtree(os.path.join(folder, 'nzbs'))
+        got = self.dropped(folder, MONTY_7Z)
+        self.assertEqual(got['answer'], 'yes', got['facts'])
+        self.assertIn('tied to it by time only', got['facts'][-1])
+
+    def test_the_dropped_file_is_read_from_both_of_altmounts_lines(self):
+        quoted = 'level=WARN msg="Skipping file due to early fast-fail segment check error" file="a \\"b\\".vol01+02.par2" x=1'
+        self.assertEqual(clues._dropped_file(quoted), 'a "b".vol01+02.par2')
+        other = ('msg="Failed to parse file" error="failed to normalize segment sizes for \\"x.7z.001\\": nntp: 451 busy" '
+                 'nzb_path=/tmp/.altmount-queue/Some.Film.430.2160p.nzb')
+        self.assertIsNone(clues._dropped_file(other))
+
+    def test_the_two_wrong_title_clues_split_the_two_causes(self):
+        got = {(os.path.basename(folder), name): clues.run(name, *failure_of(folder, None))['answer']
+               for folder in (BATTLE_DRILL, FALLON) for name in ('played-maybe-is-the-film', 'right-by-search-name')}
+        self.assertEqual(got, {('01-battle-through-the-heavens-drill', 'played-maybe-is-the-film'): 'yes',
+                               ('01-battle-through-the-heavens-drill', 'right-by-search-name'): "can't tell",
+                               ('21-the-tonight-show-s03e41', 'played-maybe-is-the-film'): 'no',
+                               ('21-the-tonight-show-s03e41', 'right-by-search-name'): 'yes'})
+
+    def test_every_pack_blocked_does_not_prove_that_no_indexer_holds_the_episode(self):
+        # the Clues read the Sources KaijuFlow tried, not what the indexers hold: a missed search looks the same (#595, D5)
+        [f] = diagnosis.diagnose(DOCTORS)['failures']
+        [lead] = [t for t in f['leads'] if t['id'] == 'episode-not-on-indexers-namesake-packs']
+        self.assertEqual((lead['result'], f['verdict'], f['proved_by']), ('no confirming test', 'suspected', []))
+
+    def test_the_short_name_that_mends_fallon_is_named(self):
+        got = clues.run('right-by-search-name', *failure_of(FALLON, None))
+        self.assertEqual(got['facts'][-1], 'it fits by a name KaijuFlow searched by: Jimmy Fallon')
+
+    def test_a_name_kept_for_proof_only_was_not_searched_by(self):
+        # the same play, its short name a proof name: no name KaijuFlow searched by fits, so the Clue says no
+        folder = edited_copy(self, FALLON, files={'steps.jsonl': ('"ask": "short"', '"ask": "proof"')})
+        got = clues.run('right-by-search-name', *failure_of(folder, None))
+        self.assertEqual(got['answer'], 'no', got['facts'])
+        self.assertIn('nor a name KaijuFlow searched by (none)', got['facts'][-1])
+
+    def test_the_first_played_line_is_judged_as_the_judge_does(self):
+        def later_other(lines):
+            lines.append(dict(played_lines(lines)[0], title='The.Tonight.Show.Starring.Jimmy.Fallon.S03E40.720p.HDTV'))
+        got = clues.run('right-by-search-name', *failure_of(edited_copy(self, FALLON, steps=later_other), None))
+        self.assertEqual(got['answer'], 'yes', got['facts'])
+        self.assertIn('Jimmy.Fallon.2016.03.14', got['facts'][0])
+
+    def test_a_sure_film_is_not_a_maybe_film(self):
+        def sure(lines):
+            for s in played_lines(lines):
+                s['flow'] = 'sure'
+        got = clues.run('played-maybe-is-the-film', *failure_of(edited_copy(self, BATTLE_DRILL, steps=sure), None))
+        self.assertEqual(got['answer'], 'no', got['facts'])
+        self.assertIn('kept it as sure, not maybe', got['facts'][-1])
+
+    def test_a_maybe_the_yearless_film_rule_does_not_pass_is_not_the_film(self):
+        def episode(lines):
+            for s in played_lines(lines):
+                s['title'] = '[Shridhuu] Battle Through the Heavens S05E12 [2160p HEVC]'
+        got = clues.run('played-maybe-is-the-film', *failure_of(edited_copy(self, BATTLE_DRILL, steps=episode), None))
+        self.assertEqual(got['answer'], 'no', got['facts'])
+        self.assertIn('the yearless film rule does not pass it', got['facts'][-1])
 
 
 class SameNameRefusalTest(unittest.TestCase):

@@ -475,19 +475,22 @@ async function streamList(type: string, id: string, listLine: ListLine): Promise
 }
 
 /**
- * A title's Sources as its list ranks them, top first (setup's Try it, #328): the list's own search and the list's rule
- * (#449: dedup and pre-filter, Search Flow's marks, dead marks, the viewer's Results filters and sort), waiting for
- * every indexer. It builds no list, keeps nothing in the search cache and starts no Head start: only the top Source's
- * Play-time check follows, by the caller.
+ * A title's Sources as its list ranks them, top first (setup's Try it, #328, #391): the list's own search and the list's
+ * rule (#449: dedup and pre-filter, Search Flow's marks, dead marks, the viewer's Results filters and sort), waiting for
+ * every indexer, and the play context a showing of them hunts in, whose list it is (`manifestKey`). It builds no list,
+ * keeps nothing in the search cache and starts no Head start: the caller's hunt follows, offered the backups' later ask.
  */
-export async function findSources(type: 'movie' | 'series', imdbId: string): Promise<{ title?: string; year?: string; sources: RegenerationCandidate[] }> {
+export async function findSources(type: 'movie' | 'series', imdbId: string, manifestKey: string): Promise<{ title?: string; year?: string; sources: RegenerationCandidate[]; play: PlayContext }> {
   const { titleInfo, searchCtx } = await resolveTitleAndBuildSearchCtx({
     type, imdbId, season: undefined, episode: undefined, animeId: null, animeResolved: null,
   });
-  const { rule } = listRuleForTitle({ manifestKey: requestContext.getStore()?.manifestKey || '', type, imdbId }, titleFactsOf(titleInfo, searchCtx));
+  const { rule, play } = listRuleForTitle({ manifestKey, type, imdbId }, titleFactsOf(titleInfo, searchCtx));
   const first = await kaijuSearch(searchCtx, rule);
   const answer = first.late ? await first.late : first;
-  return { title: titleInfo.title, year: titleInfo.year, sources: rule.candidates(answer.indexer) };
+  // The backups were not needed (#537): the showing's hunt asks them once every sure Source failed, as a Player's does.
+  const askBackups = answer.askBackups;
+  if (askBackups) offerBackups(play.sessionKey, () => askBackups().then(whole => rule.candidates(whole.indexer)));
+  return { title: titleInfo.title, year: titleInfo.year, sources: rule.candidates(answer.indexer), play };
 }
 
 export { manifest as addonManifest };

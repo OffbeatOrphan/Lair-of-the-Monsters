@@ -1072,7 +1072,9 @@ class LauncherTest(unittest.TestCase):
         said = caselog.start_agent('/n/cases', ['fail-indexer-page-e5f2211b'], '/n/runs/check', run=herdr,
                                    env={'HERDR_ENV': '1'}, name='diag-1124')
         self.assertEqual(said, 'herdr agent diag-1124 in pane w5:p12')
-        self.assertEqual(herdr.calls[2][:4], ['herdr', 'pane', 'split', 'w5:pV'])
+        split = herdr.calls[2]
+        self.assertEqual(split[:4], ['herdr', 'pane', 'split', 'w5:pV'])
+        self.assertEqual(split[split.index('--env') + 1], 'KF_AGENT=diag-1124')  # no lead: no start page, no nudge (#663)
         self.assertEqual(herdr.calls[3][:7], ['herdr', 'agent', 'start', 'diag-1124', '--kind', 'claude', '--pane'])
         prompt = herdr.calls[4]
         self.assertEqual(prompt[:4], ['herdr', 'agent', 'prompt', 'diag-1124'])
@@ -1118,11 +1120,12 @@ class LauncherTest(unittest.TestCase):
     def test_outside_herdr_it_runs_claude_detached_with_its_output_beside_the_case_logs(self):
         cases = tempdir(self)
         started = []
-        said = caselog.start_agent(cases, ['x'], '/n/runs/check', env={}, name='diag-1124',
+        said = caselog.start_agent(cases, ['x'], '/n/runs/check', env={'PATH': '/bin'}, name='diag-1124',
                                    popen=lambda cmd, **kw: started.append((cmd, kw)) or mock.Mock(pid=42))
         [(cmd, kw)] = started
         self.assertEqual(cmd[:2], ['claude', '-p'])
         self.assertTrue(kw['start_new_session'])
+        self.assertEqual(kw['env'], {'PATH': '/bin', 'KF_AGENT': 'diag-1124'})
         self.assertEqual(said, f"claude -p (pid 42), its output in {os.path.join(cases, 'diag-1124.log')}")
 
 

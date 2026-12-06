@@ -17,7 +17,7 @@ import type { UsenetProvider } from '../types.js';
 import type { HealthCheckResult, HealthCheckOptions } from './types.js';
 import { downloadAndParseNzb, CircuitChangedError } from './nzbParser.js';
 import { extractFilename, isVideoFile, isCompressedArchive, getVideoContainerType, getContainerFromArchiveFiles } from './fileClassifier.js';
-import { findFirstArchivePart, selectMultiPartSamples, collectAllArchiveSegments, archiveSetCount } from './archiveGrouper.js';
+import { findFirstArchivePart, selectMultiPartSamples, collectAllArchiveSegments, listsWholeRelease } from './archiveGrouper.js';
 import { NntpConnectionPool } from './nntpConnection.js';
 import { noteFirstArticle } from '../archive/unscramble.js';
 import { checkArticlesMultiProvider } from './articleChecker.js';
@@ -299,10 +299,10 @@ async function checkNzb(
         };
       }
       // An archive whose files name other episodes of the season and not the asked one (#346), or are all extras
-      // (#461): blocked for that episode only, before a segment is sampled. Only when the NZB holds this one archive
-      // set: the header read is one archive's, not the release's when it holds several (one per episode, an Extras.7z).
+      // (#461): blocked for that episode only, before a segment is sampled. Only when the list read is the whole
+      // release's (#617): not one of several archives' (one per episode, an Extras.7z), nor one part of a RAR pack's.
       const asked = seasonEpisodeOf(options.episodePattern);
-      const lacks = asked && archiveSetCount(archiveFiles) === 1 && whyReleaseLacksEpisode(archiveVideoNames(archiveInfo), asked.season, asked.episode)?.reason;
+      const lacks = asked && listsWholeRelease(archiveInfo, fileToCheck, archiveFiles) && whyReleaseLacksEpisode(archiveVideoNames(archiveInfo), asked.season, asked.episode)?.reason;
       if (lacks) {
         log(`→ Blocked: ${lacks}`);
         return { status: 'blocked', message: lacks, playable: false, password, containerType, episodeOnly: true };

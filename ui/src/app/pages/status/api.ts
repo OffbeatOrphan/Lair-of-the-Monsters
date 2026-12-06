@@ -25,7 +25,12 @@ export interface PlayRecord {
   indexer?: string;
   failedSources: number;
   reason?: string;
+  /** Setup's Try it's showing, not a Player's (#391). */
+  by?: ShowingBy;
 }
+
+/** Whose showing it is when not a Player's: the server's `ShowingBy` (src/utils/stepTiming.ts), setup's Try it. */
+export type ShowingBy = 'try-it';
 
 export interface StatusData {
   verdict: Verdict;

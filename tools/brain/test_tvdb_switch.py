@@ -199,7 +199,7 @@ class DrillReportTest(unittest.TestCase):
         from test_quickcheck import read as read_in
 
         class World(CheckWorld):
-            def preflight(self, seen=None):
+            def preflight(self, seen=None, stop_everyday=None):
                 out = super().preflight(seen)
                 if seen is not None and tvdb_state:
                     seen['tvdb'] = tvdb_state

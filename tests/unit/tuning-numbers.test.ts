@@ -9,7 +9,7 @@ import type { Request } from 'express';
 import { configData, config } from '../../src/config/index.ts';
 import { keepAlive } from '../../src/play/keepAlive.ts';
 import { userAgent } from '../../src/userAgent.ts';
-import { TUNING_NUMBERS } from '../../src/config/tuning.ts';
+import { TUNING_NUMBERS, tuningInt } from '../../src/config/tuning.ts';
 
 const saved = { dev: configData.devDiagnostics, hc: configData.healthChecks };
 after(() => { configData.devDiagnostics = saved.dev; configData.healthChecks = saved.hc; });
@@ -32,6 +32,27 @@ test('the self-redirect limit follows the dev switch: a request after 3 self-red
     configData.devDiagnostics = true;
     assert.equal(timeUp(), false, 'switch on: the limit the env sets is reached, so it waits on');
   });
+});
+
+test('a self-redirect limit below 1 or not a number keeps the default, 500 (tuningInt)', () => {
+  const timeUp = () => keepAlive({} as Request, 3, Date.now() - 10_000).timeUp();
+  configData.devDiagnostics = true;
+  for (const value of ['0', '-3', 'many']) {
+    withEnv({ PLAY_MAX_SELF_REDIRECTS: value }, () => {
+      assert.equal(timeUp(), true, `${value}: the limit is 500, so it answers with a self-redirect`);
+    });
+  }
+});
+
+test('tuningInt: the value at or above its minimum with the dev switch on, else the fallback', () => {
+  withEnv({ PLAY_CANDIDATE_COUNT: '7' }, () => {
+    configData.devDiagnostics = false;
+    assert.equal(tuningInt('PLAY_CANDIDATE_COUNT', 3), 3, 'switch off');
+    configData.devDiagnostics = true;
+    assert.equal(tuningInt('PLAY_CANDIDATE_COUNT', 3), 7, 'switch on');
+    assert.equal(tuningInt('PLAY_CANDIDATE_COUNT', 3, 8), 3, 'below its minimum');
+  });
+  assert.equal(tuningInt('PLAY_CANDIDATE_COUNT', 3), 3, 'unset');
 });
 
 test('the user settings env can set work with the dev switch off', () => {

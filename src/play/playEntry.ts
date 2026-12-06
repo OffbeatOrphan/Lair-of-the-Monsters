@@ -55,7 +55,12 @@ interface DeferredStream {
   lastVettedUrl?: string;      // Last NZB URL pulled into pool (for sequential resume point)
   resolvedData?: StreamData;   // Set on resolve so disk persistence can read settled state
   expiresAt?: number;          // Set on resolve; matches the in-memory cleanup timer
+  hunt?: HuntOutcome;          // Set on resolve: where the played Source sat and what the hunt skipped above it
 }
+
+/** A showing's played Source, as its hunt played it (the indexer its grab fetched), and how many Sources above it the
+ *  hunt skipped (Walk.skippedAbove: failed, or passed by): #391, Try it says so. */
+export interface HuntOutcome { source: RegenerationCandidate; skipped: number }
 const sessionPromises = new Map<string, DeferredStream>();
 const cleanupTimers = new Map<string, ReturnType<typeof setTimeout>>();
 
@@ -149,6 +154,11 @@ export function getSessionBackups(sessionKey: string): { backupUrls: Set<string>
     backupStreams: deferred.backupStreams ?? [],
     lastVettedUrl: deferred.lastVettedUrl,
   };
+}
+
+/** The played Source of a session's hunt and what it skipped (HuntOutcome), once its video arrived. */
+export function getSessionHunt(sessionKey: string): HuntOutcome | undefined {
+  return sessionPromises.get(sessionKey)?.hunt;
 }
 
 /** Check if any Play entry sessions are active. */
@@ -513,6 +523,7 @@ export async function playEntryFromCandidates(
           return;
         case 'settle': {
           const c = list[d.index];
+          deferred.hunt = { source: played(d.index), skipped: walk.skippedAbove(d.index) };
           if (d.via === 'library') {
             const data = hits.get(d.index)!;
             console.log(`${tag} 📚 Library hit — ${c.title} [${c.indexerName}]`);

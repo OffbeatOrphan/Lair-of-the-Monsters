@@ -30,6 +30,9 @@ DEFAULT_LEDGER = os.path.expanduser('~/kaijuflow-notes/brain-runs/titles-played.
 FOREIGN_LANGUAGES = ('fr', 'de', 'es', 'it', 'ja', 'ko', 'zh', 'hi', 'sv', 'da', 'pt', 'ru')
 REAL_FILM_VOTES = 50  # a film with fewer TMDB votes than this does not count as the other film of a remake
 DAILY_SEASON = 100  # episodes in a season of a daily show (one on most weekdays): fewer is a weekly show
+# A daily show's episode aired this many days ago (the owner's pick, 2026-12-06, #612: one from years ago gave no video in 9 of 9 tries). Not today's or
+# yesterday's: a late show airs after midnight UTC, and is posted hours later.
+DAILY_DAYS = (2, 21)
 
 
 def _is_foreign(found, _get):
@@ -51,10 +54,11 @@ class Kind:
     """A kind of title a check draws: film or episode (`title_type`), the TMDB lists it is drawn from (a path per
     list, `{page}`, and `{lang}` where a list has it, filled in at random; a rare kind has two lists, older titles
     and little-known ones), what else a film must be (`fits(found, get)`), and for a daily show the episode count
-    its season needs (an episode is then drawn from the latest such season)."""
+    one of its seasons needs. A daily show's episode is drawn from the last few weeks (`recent`: its lists of shows on the
+    air then, `{since}` and `{until}`); only when no new show has one, from the latest such season of a show of `lists`."""
 
-    def __init__(self, title_type, lists, fits=None, daily_season=None):
-        self.title_type, self.lists, self.fits, self.daily_season = title_type, lists, fits, daily_season
+    def __init__(self, title_type, lists, fits=None, daily_season=None, recent=None):
+        self.title_type, self.lists, self.fits, self.daily_season, self.recent = title_type, lists, fits, daily_season, recent
 
 
 KINDS = {
@@ -72,7 +76,9 @@ KINDS = {
     'remake': Kind('movie', ['/discover/movie?sort_by=vote_count.desc&page={page}'], fits=_is_remake),
     # talk shows, whose episodes indexers know by date
     'daily': Kind('series', ['/discover/tv?sort_by=popularity.desc&with_genres=10767&with_original_language=en'
-                             '&page={page}'], daily_season=DAILY_SEASON),
+                             '&page={page}'], daily_season=DAILY_SEASON,
+                  recent=['/discover/tv?sort_by=popularity.desc&with_genres=10767&with_original_language=en'
+                          '&air_date.gte={since}&air_date.lte={until}&page={page}']),
 }
 PAGES = 25  # a list's page is drawn from its first PAGES pages (20 titles a page)
 TRIES = 8  # pages looked at per title before a kind gives up
@@ -155,7 +161,37 @@ def _episode(get, show, rng, today, daily_season):
     return None
 
 
-def _title_of(get, kind, found, rng, today):
+def _recent_days(today):
+    """(since, until): the days a daily show's episode is drawn from (DAILY_DAYS)."""
+    day = datetime.date.fromisoformat(today)
+    last, first = DAILY_DAYS
+    return tuple((day - datetime.timedelta(days=n)).isoformat() for n in (first, last))
+
+
+def is_old_daily(title, today):
+    """Whether a drawn title is a daily show's episode from before the last few weeks: the draw found no new show with one
+    of them (#612)."""
+    return title[3] == 'daily' and title[4] < _recent_days(today)[0]
+
+
+def _recent_episode(get, show, rng, today, daily_season):
+    """(season, episode, air date) of an episode of a daily show (a season of `daily_season` episodes or more) that aired
+    in the last few weeks, at random; None when it has none. Its two latest seasons are read: one may have just begun."""
+    since, until = _recent_days(today)
+    status, full = get(f"/tv/{show['id']}")
+    seasons = [s for s in (full or {}).get('seasons') or [] if status == 200 and s.get('season_number', 0) > 0
+               and s.get('air_date') and s['air_date'] <= until]
+    if not any((s.get('episode_count') or 0) >= daily_season for s in seasons):
+        return None
+    aired = []
+    for s in sorted(seasons, key=lambda s: s['air_date'])[-2:]:
+        status, season = get(f"/tv/{show['id']}/season/{s['season_number']}")
+        aired += [(s['season_number'], e['episode_number'], e['air_date']) for e in (season or {}).get('episodes') or []
+                  if status == 200 and since <= (e.get('air_date') or '') <= until]
+    return rng.choice(aired) if aired else None
+
+
+def _title_of(get, kind, found, rng, today, recent=False):
     """The title ([type, id, label, kind, date]) for one TMDB list entry of the kind, or None when it is not one:
     no IMDb ID, not released yet, not of the kind (`fits`), or no aired episode. The date is a film's release
     date or an episode's air date, for telling the right title from another of the same name."""
@@ -168,7 +204,7 @@ def _title_of(get, kind, found, rng, today):
         tid = _imdb(get, 'movie', found['id'])
         return tid and ['movie', tid, found.get('title') or '', kind, found['release_date']]
     show = _imdb(get, 'tv', found['id'])
-    picked = show and _episode(get, found, rng, today, k.daily_season)
+    picked = show and (_recent_episode if recent else _episode)(get, found, rng, today, k.daily_season)
     if not picked:
         return None
     season, episode, aired = picked
@@ -187,20 +223,24 @@ def draw(get, ledger, kinds, rng, today, say=lambda line: None):
         if kind not in KINDS:
             raise Refused(f"There is no kind {kind!r}: the kinds are {', '.join(KINDS)}.")
         for _ in range(count):
-            title = _draw_one(get, kind, taken, rng, today)
+            title = KINDS[kind].recent and _draw_one(get, kind, taken, rng, today, recent=True)
+            old = '' if title or not KINDS[kind].recent else f'no new {kind} show has an episode of the last {DAILY_DAYS[1]} days'
+            title = title or _draw_one(get, kind, taken, rng, today)
             if not title:
                 raise Refused(f'TMDB gave no new {kind} title in {TRIES} pages: nothing was drawn.')
             taken.add(base_id(title[1]))
             drawn.append(title)
-            say(f'{kind}: {title[2]} ({title[1]})')
+            say(f'{kind}: {title[2]} ({title[1]})' + (f' (aired {title[4]}: {old})' if old else ''))
     return drawn
 
 
-def _draw_one(get, kind, taken, rng, today):
-    """One new title of the kind: a random page of one of its lists, gone through in random order, TRIES times."""
+def _draw_one(get, kind, taken, rng, today, recent=False):
+    """One new title of the kind: a random page of one of its lists, gone through in random order, TRIES times; from the
+    last few weeks when `recent` (a daily show's)."""
+    since, until = _recent_days(today)
     for _ in range(TRIES):
-        path = rng.choice(KINDS[kind].lists)
-        fill = {'page': rng.randint(1, PAGES)}
+        path = rng.choice(KINDS[kind].recent if recent else KINDS[kind].lists)
+        fill = {'page': rng.randint(1, PAGES), 'since': since, 'until': until}
         if '{lang}' in path:
             fill['lang'] = rng.choice(FOREIGN_LANGUAGES)
         status, page = get(path.format(**fill))
@@ -213,7 +253,7 @@ def _draw_one(get, kind, taken, rng, today):
         entries = list((page or {}).get('results') or [])
         rng.shuffle(entries)
         for found in entries:
-            title = _title_of(get, kind, found, rng, today)
+            title = _title_of(get, kind, found, rng, today, recent)
             if not title or base_id(title[1]) in taken:
                 continue
             ok, _ = pool.check_title({'type': title[0], 'id': title[1], 'label': title[2]}, get)

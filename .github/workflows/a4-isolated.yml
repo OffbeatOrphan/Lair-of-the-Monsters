@@ -1,4 +1,4 @@
-name: A4 disposable network-isolated synthetic tests
+name: A4 test
 # Runs on every PR to main (and pushes to main), plus on demand.
 on:
   pull_request:
@@ -10,8 +10,14 @@ on:
 permissions:
   contents: read
 
+# A new push to a PR stops the run of the commit before; runs on main always finish.
+concurrency:
+  group: a4-test-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
 jobs:
   a4-isolated:
+    name: A4 test
     if: github.repository == 'ReyesPascal/KaijuFlow'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -24,7 +30,7 @@ jobs:
           fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '24'
           cache: npm
       # Dependency retrieval/build occur BEFORE the sandbox and do not execute application modules.
       - name: Install locked build dependencies (no lifecycle scripts)

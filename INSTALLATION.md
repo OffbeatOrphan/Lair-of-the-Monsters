@@ -5,8 +5,20 @@ KaijuFlow installs on a Linux computer with Docker already installed (Docker and
 1. Open the Release page of the Version you want, on [the repo's Releases](https://github.com/ReyesPascal/KaijuFlow/releases).
 2. Copy its install line into a terminal, once, and type your password when `sudo` asks.
 
-The line checks Docker and stops with plain words when Docker or Compose is missing or not running. It makes `~/kaijuflow` (that Version's compose file, KaijuFlow and its AltMount, and both apps' settings, all yours), picks a free port (1337 when free) and says which, starts KaijuFlow and waits until it answers, sets up the small helper service and adds a KaijuFlow icon. It ends by saying where KaijuFlow is on this computer and the link the TV will use. Open KaijuFlow from the icon; first-time setup starts by itself ([SETUP.md](SETUP.md)).
+The line checks Docker and stops with plain words when Docker or Compose is missing or not running. It makes `~/kaijuflow` (that Version's compose file, KaijuFlow and its AltMount, and both apps' settings, all yours), picks a free port (1337 when free) and says which, starts KaijuFlow and waits until it answers, sets up the small helper service and adds a KaijuFlow icon. It ends by saying where KaijuFlow is on this computer and the address the TV will use. Open KaijuFlow from the icon; first-time setup starts by itself ([SETUP.md](SETUP.md)).
 
 To remove KaijuFlow, copy the removal line from the same Release page. It removes KaijuFlow's containers, its two images, the icon and the helper, and keeps `~/kaijuflow` with your settings, so the install line run again puts KaijuFlow back as it was.
+
+## To a newer Version by hand, and back
+
+0.1.0 has no Updater, so going from it to the next Version is done by hand: on the newer Version's Release page, copy the removal line, then the install line. (0.1.0's own removal line can end with "partly removed" when another container uses AltMount's image.)
+
+An install over a kept `~/kaijuflow` first copies your settings and AltMount's database to a dated folder in `~/kaijuflow/copies`, named with the Version they come from, and says where. A copy that can't be made stops the install, with nothing changed. The copies hold your passwords, so only you can open them; the install never deletes one.
+
+To go back, follow the copy's `HOW-TO-GO-BACK.txt` (the install shows the same words at its end; when the same Version is installed again, those of the last older Version's copy):
+
+1. Copy the removal line on the Release page of the Version you have now.
+2. Copy the line in `HOW-TO-GO-BACK.txt`. It sets the newer settings aside in a folder named `left-...` and puts the copied ones back, with the old compose file. The old AltMount can't use a database a newer one has changed, so don't skip it.
+3. Copy the install line on the old Version's Release page.
 
 The full guide is #522. The old install guide and upstream's auto-installers are archived in [docs/upstream/install/](docs/upstream/install/README.md).

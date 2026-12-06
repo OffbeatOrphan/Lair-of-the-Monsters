@@ -6,7 +6,7 @@ name: Publish a Version
 
 on:
   push:
-    tags: ['v*']
+    tags: ['v[0-9]+.[0-9]+.[0-9]+', 'v[0-9]+.[0-9]+.[0-9]+-test.[0-9]+']  # a Version's tag, a Test Version's (spec #554 (b))
   release:
     types: [published]
 
@@ -52,7 +52,7 @@ jobs:
           tags: ${{ steps.version.outputs.candidate }}
           provenance: false
           push: true
-      - name: Make the draft Release (the Version file, the compose file, draft notes)
+      - name: Make the draft Release (the Version file, the compose file, the Installer's program, draft notes with its lines)
         run: python3 tools/brain/publishversion.py draft
 
   publish:

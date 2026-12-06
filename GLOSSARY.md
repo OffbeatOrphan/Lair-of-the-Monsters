@@ -23,7 +23,7 @@ A Version marked as a test (a GitHub pre-release), published only to prove the I
 _Avoid_: beta (that is the first real Version), preview, nightly
 
 **Dev switch**:
-The one setting that turns on what only development needs: Diagnosis's recording, extra logging and the owner's tuning numbers; off in a Version, on in the test copies (from #492 for the tuning numbers).
+The one setting that turns on what only development needs: Diagnosis's recording, extra logging and the owner's tuning numbers; off in a Version, on in the test copies.
 _Avoid_: debug mode, developer options
 
 **Installer**:
@@ -35,7 +35,7 @@ What tells the owner a newer Version is out and, when the owner clicks, moves Ka
 _Avoid_: upgrade script, auto-update (when it asks first)
 
 **Helper**:
-The small service the Installer sets up on the laptop, outside Docker, run as root from a program only an administrator can change: it tells KaijuFlow the laptop's address and keeps the laptop awake while a video plays, reading only the few fixed files KaijuFlow leaves for it, as data; the Updater adds its updating to the same helper (from #565; ADR 0016, ADR 0017).
+The small service the Installer sets up on the laptop, outside Docker, run as root from a program only an administrator can change: it tells KaijuFlow the laptop's address and keeps the laptop awake while a video plays, reading only the few fixed files KaijuFlow leaves for it, as data (ADR 0016, ADR 0017); the Updater adds its updating to the same helper (from #574).
 _Avoid_: daemon, sidecar (it is not a container), updater (the Updater is the whole feature)
 
 **Beta**:
@@ -43,11 +43,19 @@ The first Version the owner installs from GitHub with the Installer and uses eve
 _Avoid_: release candidate, v1, "beta" for a test image
 
 **Milestone**:
-The destination the owner has picked for now, such as the Beta: one at a time, and the next is picked once it is reached.
+A destination the owner picks for KaijuFlow, such as the Beta. One is current at a time; the owner can switch at any moment, which pauses an unfinished one. It is finished when its Done list is met and the owner confirms it, even with tickets left over.
 _Avoid_: goal, target, release (a Release is one upload of a title)
 
+**Done list**:
+What must be true for a Milestone to be finished, each line something that can be checked; only the owner changes it once approved.
+_Avoid_: bar (a Version has a bar), definition of done, acceptance criteria (a ticket has those)
+
+**Critical**:
+Said of a problem that is proved to stop a line of the current Milestone's Done list from being met. Once the owner has approved the Road, only a Critical problem is added to it; the owner is told at once, and its fix waits for their go.
+_Avoid_: "critical" for a matter of taste, or for a fault that breaks no line of the Done list
+
 **Road**:
-The work, in build order, that takes KaijuFlow from today to the current Milestone: drawn by the Wayfinder map, shown first on the status board (from #484).
+The work, in build order, that takes KaijuFlow from today to the current Milestone: drawn by its map, shown first on the status board (from #484).
 _Avoid_: roadmap, plan, backlog
 
 **Path**:
@@ -59,14 +67,14 @@ The point on a Path where the steps after it wait for one step to be done; it li
 _Avoid_: gate, frontier
 
 **Side quest**:
-A ticket that is not on the Road, is free to start, and conflicts with nothing on the Road, picked up while the Road waits at a Barrier.
+A ticket that is not on the Road, is free to start, and conflicts with nothing on the Road, picked up when the owner asks for one. It stops and is saved when it gets in the Road's way.
 _Avoid_: side work, side project, filler
 
 **Main quest**:
 The Road as the status board draws it: the current Milestone, its Paths and Barriers, and the current objective.
 
 **Current objective**:
-The one step the status board puts first: the lead session's ticket, else the first step that needs the owner, else the first an agent can do.
+The one step of the Road the status board puts first: the one a lead session is on, else the first that needs the owner, else the first an agent can do. Work off the Road is never the current objective; it is "also going on".
 
 **Step**:
 One ticket, or one piece of the map not a ticket yet, on a Path.
@@ -160,7 +168,7 @@ One showing's progress down a list: grabbing and checking Sources a few at a tim
 _Avoid_: walk, pool loop, fallback walk, search (search finds the list; the hunt checks it)
 
 **Try it**:
-Setup's last step before Install: KaijuFlow searches a well-known film (The Matrix, 1999) by itself, as a Player's list would, and runs the Health check on the top Source, so a stranger sees it work before installing. It says in words what it found and whether the top Source passed; nothing is shown, prepared or handed to the Backend. It is setup's only: nothing in search or showing calls it. #391 (open) will make it a showing with no Player, as a press of Pulse Hunt (The Super Mario Bros. Movie, 2023): hunting down the list, handing the first healthy Source to the Backend and waiting for its video.
+Setup's last step before Install: a showing with no Player, as a press of Pulse Hunt would be (#391). KaijuFlow searches a well-known film (The Super Mario Bros. Movie, 2023: long lists on every indexer, family-friendly) by itself, as a Player's list would (#449), hunts down that list with Pulse Hunt's own Hunt (a few Sources at a time, sure first, the same 30 grabs and refusing-indexer skip, no resolution band), hands the first healthy Source to AltMount and waits for its video's first bytes, hunting on when AltMount refuses one. It says only what it proved: the video arrived, in how many seconds of its own (press to video, no Player's list counted), from which Source (its place in the list the Player gets, or a backup indexer's) and how many the hunt skipped above it (failed, or passed by for a refusing indexer); it fails only when Pulse Hunt would, with Pulse Hunt's words (the reason a Player's press records), and a hunt that ends in an error is said as an error. Past the Slow showing's 60 s the page says it is still waiting; a video that then arrives passes, named slow. It is seen as any showing: the Status page shows it, Search memory learns from it, its dead and ready marks are kept, and its step lines are a showing's, marked as Try it's (`by: "try-it"`). It is setup's only: nothing in search or showing calls it. It searched The Matrix (1999) and checked only the top Source until #391.
 _Avoid_: test play, demo, smoke test
 
 **Escape**:
@@ -226,7 +234,7 @@ The first Source in a side's list for a title. Two top picks are the same Source
 _Avoid_: first result, winner
 
 **Fail**:
-A showing that gives no video: the viewer presses Pulse Hunt or an entry and gets an error, the failure video or a refusal. A video of the wrong title or episode is a fail too, and in a full check so is video that freezes or breaks on a seek (a jump into the middle) while it is watched. Video after a Regeneration is a start, not a fail, and so is slow video (a Slow showing). Speed never makes up for a fail; fails come first, then fast. Fails are counted as showings, and a count names the titles too ("2 titles failed · 4 of 40 showings"); the rule is in `tools/brain/docs/rules.md` ("What is a fail"; a check passes on zero fails, "The verdict and the report").
+A showing that gives no video: the viewer presses Pulse Hunt or an entry and gets an error, the failure video or a refusal. A video of the wrong title or episode is a fail too, so is one far too short to be the title (a sample), and in a full check so is video that freezes or breaks on a seek (a jump into the middle) while it is watched. Video after a Regeneration is a start, not a fail, and so is slow video (a Slow showing). Speed never makes up for a fail; fails come first, then fast. Fails are counted as showings, and a count names the titles too ("2 titles failed · 4 of 40 showings"); the rule is in `tools/brain/docs/rules.md` ("What is a fail"; a check passes on zero fails, "The verdict and the report").
 _Avoid_: miss (a check miss is a Source the Health check passed that the Backend then refused, counted apart), error
 
 **Nothing to show**:

@@ -211,10 +211,10 @@ export async function createFakeAltmount(listen) {
       if (noMatch || src.noEpisodeFile) return json(200, { streams: [], _queue_item_id: src.queueId, _queue_status: 'completed', _cached: cached });
       // Pinned v0.4.0 StremioStreamsResponse: the queue fields sit next to `streams`.
       return json(200, {
-        streams: [{
-          url: `${base}/api/files/stream?path=${encodeURIComponent(offered)}&download_key=${DOWNLOAD_KEY}`,
+        streams: [offered, ...(src.beside ?? []).map(f => f.path)].sort().map(p => ({
+          url: `${base}/api/files/stream?path=${encodeURIComponent(p)}&download_key=${DOWNLOAD_KEY}`,
           title: src.title, name: 'AltMount',
-        }],
+        })),
         _queue_item_id: src.queueId, _queue_status: src.queueStatus ?? (cached ? 'completed' : 'streamable'), _cached: cached,
       });
     }
@@ -224,13 +224,23 @@ export async function createFakeAltmount(listen) {
       const asked = u.searchParams.get('path');
       const done = [...sources.values()].filter(s => s.completed);
       if (done.some(s => s.files.some(f => f.folder && f.folder === asked))) { res.writeHead(400, { 'Content-Type': 'text/plain' }); res.end('Cannot stream directory.'); return; }
-      const owner = done.find(s => s.files.some(f => f.path === asked));
-      const file = owner?.files.find(f => f.path === asked);
+      const filesOf = s => [...s.files, ...(s.beside ?? [])];
+      const owner = done.find(s => filesOf(s).some(f => f.path === asked));
+      const file = owner && filesOf(owner).find(f => f.path === asked);
       if (file && owner.fault) { fault(owner.fault, res, req); return; }
       // A stream that breaks mid-play (addMidStreamDrops): not the first-byte probe (bytes=0-0), which it answers.
       if (file && owner.midStreamDrops > 0 && req.method === 'GET' && req.headers.range !== 'bytes=0-0') {
         owner.midStreamDrops--;
         serveHalfThenDrop(req, res, file.media);
+        return;
+      }
+      // A video still being sent (holdStreams): half its bytes at once, the rest once released, as a player that reads
+      // the video as it plays keeps its request open. Not the first-byte probe (bytes=0-0), which it answers.
+      if (file && owner.held && req.method === 'GET' && req.headers.range !== 'bytes=0-0') {
+        const half = Math.ceil(file.media.length / 2);
+        res.writeHead(200, { 'Content-Type': 'video/x-matroska', 'Accept-Ranges': 'bytes', 'Content-Length': file.media.length });
+        res.write(file.media.subarray(0, half));
+        owner.held.then(() => res.end(file.media.subarray(half)));
         return;
       }
       if (file) { serveBytes(req, res, file.media); return; }
@@ -249,6 +259,15 @@ export async function createFakeAltmount(listen) {
       sources.set(tag, { tag, title, files: [{ media, path: `/movies/${title}/${opts.file ?? `${tag}.mkv`}` }], queueId: nextQueueId++, submits: 0, completed: false });
       if (news) sources.get(tag).nzb = checkableNzb(tag, opts.file ?? `${title}.mkv`, opts);
       return `${base}/${tag}.nzb`;
+    },
+    /** Register a movie Source with a second video beside the film (`file`, `besideFile`: their names). As real AltMount
+     *  v0.4.0 does (`listStremioMediaFiles`), the reply offers both, sorted by name (#614). */
+    addMovieBeside(tag, title, media, file, besideFile, besideMedia) {
+      const nzb = this.addMovie(tag, title, media, { file });
+      sources.get(tag).beside = [{ media: besideMedia, path: `/movies/${title}/${besideFile}` }];
+      // The film's name in the NZB has no "sample" in it, which the health check would not take for a video.
+      if (news) sources.get(tag).nzb = checkableNzb(tag, `${tag}.mkv`);
+      return nzb;
     },
     /**
      * Register a TV Source: one episode, or a season pack when several. episodes: [{season, episode, media, name?}]
@@ -384,6 +403,13 @@ export async function createFakeAltmount(listen) {
       const nzb = this.addMovie(tag, title, media);
       sources.get(tag).midStreamDrops = drops;
       return nzb;
+    },
+    /** Hold every video of this Source being sent: half its bytes go at once and the rest wait for the returned
+     *  release(), so its play stays open as long as a test likes. */
+    holdStreams(tag) {
+      let release;
+      sources.get(tag).held = new Promise(r => { release = r; });
+      return () => { delete sources.get(tag).held; release(); };
     },
     /** The NZB link of a Source the indexer says is gone: every grab of it answers 404. */
     addGone(tag) { return `${base}/${tag}.nzb`; },

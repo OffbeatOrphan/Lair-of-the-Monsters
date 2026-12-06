@@ -16,7 +16,7 @@ import { DEFAULT_INDEXER_TIMEOUT_SECONDS } from '../types.js';
 import { configData } from './schema.js';
 import { PLAY_WAIT_DEFAULTS } from '../play/timeoutDefaults.js';
 import { DEFAULT_HEALTH_CHECK_CONNECTION_CAP } from '../health/nntpConnection.js';
-import { tuningEnv, type TuningNumber } from './tuning.js';
+import { tuningEnv, tuningInt, type TuningNumber } from './tuning.js';
 
 /** Parse a 'true'/'false' env var string. Returns undefined if not set. */
 function envBool(name: string): boolean | undefined {
@@ -41,11 +41,6 @@ function intOf(v: string | undefined): number | undefined {
 /** Parse an env var as an integer. Returns undefined if not set or invalid. */
 function envInt(name: string): number | undefined {
   return intOf(process.env[name]);
-}
-
-/** A tuning number (tuning.ts) as an integer: undefined when unset, invalid or the dev switch is off. */
-function tuningInt(name: TuningNumber): number | undefined {
-  return intOf(tuningEnv(name));
 }
 
 /** Validate a value against a list of allowed values. */
@@ -77,7 +72,7 @@ export const config: Config = {
   },
   get altmountPrepareTimeout() {
     // A tuning number (#332, #556): env only, with the dev switch on.
-    return Math.max(1, tuningInt('ALTMOUNT_PREPARE_TIMEOUT') ?? 300);
+    return Math.max(1, tuningInt('ALTMOUNT_PREPARE_TIMEOUT', 300));
   },
   get proxyMode() {
     return envEnum('PROXY_MODE', ['disabled', 'http']) || configData.proxyMode || 'disabled';
@@ -174,8 +169,8 @@ export const config: Config = {
     const whenToResolve = oneOf(tuningEnv('PLAY_WHEN_TO_RESOLVE'), ['on-results', 'on-tile-selection']) ?? saved?.whenToResolve ?? 'on-results';
     // The rest are tuning numbers (#332, #556): env only, with the dev switch on.
     // How many Sources the Play-time check checks at once, from the top of the list down (#190, default 3).
-    const candidateCount = Math.max(1, Math.min(10, tuningInt('PLAY_CANDIDATE_COUNT') ?? 3));
-    const wait = (name: TuningNumber, fallback: number) => Math.max(0, Math.min(90, tuningInt(name) ?? fallback));
+    const candidateCount = Math.max(1, Math.min(10, tuningInt('PLAY_CANDIDATE_COUNT', 3)));
+    const wait = (name: TuningNumber, fallback: number) => Math.max(0, Math.min(90, tuningInt(name, fallback)));
     return {
       whenToResolve,
       candidateCount,

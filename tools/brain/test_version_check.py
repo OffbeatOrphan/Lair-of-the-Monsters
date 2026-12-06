@@ -237,7 +237,7 @@ class VersionCheckWorld(CheckWorld):
     download_image = brainrun.RealIO.download_image
     altmount_fingerprints = brainrun.RealIO.altmount_fingerprints
 
-    def preflight(self, seen=None):
+    def preflight(self, seen=None, stop_everyday=None):
         problems = super().preflight(seen)
         return brainrun.image_problems(self.cfg, self, seen)[0] + problems
 

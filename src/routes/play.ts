@@ -20,7 +20,8 @@ import { evictReadyByVideoPath, markVideoPathBroken } from '../play/streamCache.
 import { incrementRedirectCounterOnUrl } from '../play/redirectHelpers.js';
 import { resolveBaseUrl } from '../utils/urlHelpers.js';
 import { userAgent } from '../userAgent.js';
-import { tuningEnv } from '../config/tuning.js';
+import { tuningInt } from '../config/tuning.js';
+import { videoSending } from '../play/playingFile.js';
 
 interface PlayDeps {
   config: Config;
@@ -98,7 +99,7 @@ export function createPlayStreamRoutes(deps: PlayDeps): Router {
   const MAX_PROXY_RETRIES = 3;
   // The reconnect limit (30): a tuning number (#556), STREAM_MAX_RECONNECTS its older name, set with the dev switch on.
   const upstreamMaxReconnects = (): number =>
-    Number(tuningEnv('PLAY_STREAM_MAX_RECONNECTS') ?? tuningEnv('STREAM_MAX_RECONNECTS')) || 30;
+    tuningInt('PLAY_STREAM_MAX_RECONNECTS', tuningInt('STREAM_MAX_RECONNECTS', 30, 1), 1);
   const RECONNECT_BASE_DELAY_MS = 50;
   const RECONNECT_MAX_DELAY_MS = 8000;
   const MAX_CONCURRENT_PER_FILE = 6;
@@ -333,6 +334,8 @@ export function createPlayStreamRoutes(deps: PlayDeps): Router {
       currentUpstream?.destroy();
       if (!res.writableFinished) res.destroy();
     });
+    // The "playing" file is there while any video is being sent (#569): the laptop stays awake meanwhile.
+    const sent = videoSending();
 
     try {
       // Phase 1: Establish upstream connection (pre-header retries)
@@ -550,6 +553,7 @@ export function createPlayStreamRoutes(deps: PlayDeps): Router {
       console.error(`\u274C WebDAV proxy error: ${(err as Error).message}`);
     } finally {
       untrackRequest(safePath, reqId);
+      sent();
     }
   }
 

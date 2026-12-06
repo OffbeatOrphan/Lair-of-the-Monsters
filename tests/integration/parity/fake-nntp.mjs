@@ -146,6 +146,9 @@ export async function useFakeNews(configData, config) {
   return news;
 }
 
+/** An ask still waiting: not answered, and its connection not closed. */
+export const isWaiting = ask => ask.answered === null && ask.closed === undefined;
+
 /**
  * Start a fake news server. `articles`: Map<messageId, Buffer> (a missing id
  * answers 430). `delayMs` slows every BODY reply; `slow(prefix, ms)` slows every
@@ -158,12 +161,14 @@ export async function useFakeNews(configData, config) {
  * ({ opened, closed, held, asked } per connection: `held`, its greeting held
  * back, see `hold`; `asked`, how many BODY or STAT asks it sent) and the
  * `peak` number of open connections, and `logins`: how many passwords were sent (AUTHINFO PASS).
+ * Each event also has its place in the order the server saw them (`seq` below):
+ * an ask's `seq`, `answeredSeq` and `closedSeq`, a drop's `seq`, a connection's `openedSeq` and `closedSeq`.
  */
 export async function startFakeNntp({ articles = new Map(), delayMs = 0 } = {}) {
   const state = { reads: [], stats: [], asks: [], drops: [], connections: [], open: 0, peak: 0, logins: 0 };
   let refusingLogins = false; // see `refuseLogins`
-  // The order the server saw its events in: an ask's `seq`, its `closedSeq` and a drop's `seq` come from one count, so
-  // two events in the same millisecond still have an order (`Date.now()` alone ties them, #354).
+  // The order the server saw its events in: every event's place (the `*Seq` fields, `seq`) comes from one count, so two
+  // events in the same millisecond still have an order (`Date.now()` alone ties them, #354, #585).
   let seq = 0;
   const slowed = new Map(); // id prefix -> ms (Infinity: held, see `slow`)
   let held = []; // { id, reply } of asks held until their prefix is slowed less
@@ -174,14 +179,14 @@ export async function startFakeNntp({ articles = new Map(), delayMs = 0 } = {}) 
   const server = net.createServer(sock => {
     state.open++; state.peak = Math.max(state.peak, state.open);
     sockets.add(sock);
-    const conn = { opened: Date.now(), closed: undefined, held: toHold > 0, asked: 0 };
+    const conn = { opened: Date.now(), openedSeq: ++seq, closed: undefined, held: toHold > 0, asked: 0 };
     const connIndex = state.connections.push(conn) - 1;
     let counted = true;
     const mine = []; // this connection's asks
     const gone = () => {
-      if (counted) { counted = false; state.open--; conn.closed = Date.now(); }
+      if (counted) { counted = false; state.open--; conn.closed = Date.now(); conn.closedSeq = ++seq; }
       sockets.delete(sock);
-      for (const a of mine) if (a.answered === null && a.closed === undefined) { a.closed = Date.now(); a.closedSeq = ++seq; }
+      for (const a of mine) if (isWaiting(a)) { a.closed = Date.now(); a.closedSeq = ++seq; }
     };
     sock.on('end', gone); sock.on('close', gone); sock.on('error', () => {});
     // A news server stalled under load: the connection is open, its greeting never comes.
@@ -219,8 +224,9 @@ export async function startFakeNntp({ articles = new Map(), delayMs = 0 } = {}) 
             const [prefix, rule] = (isBody ? [...bodies].find(([p]) => id.startsWith(p)) : undefined) ?? [];
             const instead = rule?.answers.length > 1 ? rule.answers.shift() : rule?.answers[0];
             if (rule && --rule.left <= 0) bodies.delete(prefix);
-            if (instead === 'no data') { sock.write(`222 0 <${id}>\r\n.\r\n`); return; }
             if (instead === 'no answer') { ask.answered = null; return; }
+            ask.answeredSeq = ++seq;
+            if (instead === 'no data') { sock.write(`222 0 <${id}>\r\n.\r\n`); return; }
             if (instead === 'cut') { sock.destroy(); return; }
             if (instead !== undefined) { sock.write(`${instead}\r\n`); return; }
             const data = articles.get(id);

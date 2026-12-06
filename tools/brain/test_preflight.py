@@ -158,7 +158,7 @@ def make_repo(case):
     git(repo, 'init', '-q')
     first = commit(repo, {'src/server.ts': 'one', 'ui/src/App.tsx': 'one', 'ui/package.json': '{}', 'package.json': '{}',
                           'package-lock.json': '{}', 'tsconfig.json': '{}', 'tsconfig.test.json': '{}', 'Dockerfile': 'FROM scratch',
-                          '.dockerignore': 'dist/', 'scripts/docker-entrypoint.sh': 'one', 'scripts/docker-build.sh': 'one',
+                          '.dockerignore': 'dist/', 'scripts/docker-entrypoint.sh': 'one', 'scripts/docker-clean.sh': 'one',
                           'docs/note.md': 'one', 'README.md': 'one', 'tools/brain/brainrun.py': 'one', 'tests/a.test.ts': 'one'})
     return repo, first
 
@@ -267,34 +267,24 @@ class PreflightTest(unittest.TestCase):
         code, text = run_command(self.cfg, self.world(policy=()))
         self.assertIn('CPU probe: 950 ms.', text)
 
-    def test_a_busy_machine_stops_a_full_check(self):
-        self.cfg['full_check'] = True  # only the full check waits for an idle machine (#303)
-        for load in (1.0, 2.37):
-            world = self.world(load=load)
-            self.assert_stops(world, f'load average is {load:.2f}, at or above 1.00', 'idle')
-            self.assertEqual(world.slept, [])  # no image build: judged at once
+    def test_a_busy_machine_neither_stops_nor_holds_up_a_full_check(self):
+        # owner, 2026-12-06 (#612): the check runs, and its report says the machine was busy; an image build's own load too
+        for build in ({}, {'rebuild_image': True}):
+            cfg, seen = dict(self.cfg, full_check=True, **build), {}
+            world = self.world(load=2.37, **({'label': OLDER} if build else {}))
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(brainrun.preflight(cfg, world, seen), [])
+            self.assertEqual((world.slept, seen['load']), ([], 2.37))
+
+    def test_the_preflight_says_a_busy_machine_does_not_stop_the_check(self):
+        code, text = run_command(dict(self.cfg, full_check=True), self.world(load=2.37))
+        self.assertEqual(code, 0, text)
+        self.assertIn('The machine is busy (1-minute load average 2.37): a check starts all the same, and its report says so.', text)
+        self.assertNotIn('busy', run_command(dict(self.cfg, full_check=True), self.world(load=0.99))[1])
 
     def test_a_machine_just_under_the_load_limit_passes_a_check(self):
         code, text = run_command(self.cfg, self.world(load=0.99))
         self.assertEqual(code, 0, text)
-
-    def test_after_its_image_build_a_full_check_preflight_waits_for_the_load_to_settle(self):
-        self.cfg.update(rebuild_image=True, full_check=True)
-        world, seen = self.world(label=OLDER, load=[6.2, 3.1, 1.4, 0.8, 0.5]), {}
-        with contextlib.redirect_stdout(io.StringIO()) as out:
-            self.assertEqual(brainrun.preflight(self.cfg, world, seen), [])
-        self.assertEqual((world.rebuilt, world.slept), ([COMMIT], [10, 10, 10]))
-        self.assertEqual(seen['load'], 0.8)
-        self.assertEqual(world.asked[-2:], ['load', 'probe'])  # the probe runs once the build's load has settled
-        self.assertIn('Waiting up to 3 minutes', out.getvalue())
-
-    def test_a_load_that_does_not_settle_3_minutes_after_the_image_build_stops_a_full_check(self):
-        self.cfg.update(rebuild_image=True, full_check=True)
-        world = self.world(label=OLDER, load=2.5)
-        code, text = run_command(self.cfg, world)
-        self.assertEqual(code, 1, text)
-        self.assertIn('load average is 2.50 3 minutes after the image build, at or above 1.00', text)
-        self.assertEqual(sum(world.slept), 180)
 
     def test_a_build_that_leaves_the_machine_idle_takes_no_wait(self):
         self.cfg['rebuild_image'] = True
@@ -783,7 +773,7 @@ class BuildInputsTest(unittest.TestCase):
                  ('package.json', True), ('package-lock.json', True), ('tsconfig.json', True), ('Dockerfile', True),
                  ('.dockerignore', True), ('.gitattributes', True), ('scripts/docker-entrypoint.sh', True),
                  ('docs/note.md', False), ('README.md', False), ('docs/src/note.md', False), ('tools/brain/brainrun.py', False),
-                 ('tests/a.test.ts', False), ('tsconfig.test.json', False), ('scripts/docker-build.sh', False)]
+                 ('tests/a.test.ts', False), ('tsconfig.test.json', False), ('scripts/docker-clean.sh', False)]
         for path, expected in cases:
             after = commit(repo, {path: 'changed'})
             self.assertIs(brainrun.build_inputs_changed(repo, before), expected, path)
@@ -961,8 +951,8 @@ class MachineWiringTest(unittest.TestCase):
         self.assertEqual(code, 0, text)
         self.assertEqual(self.asked, ['ip', 'dig'])
         code, text = self.preflight(1.52)
-        self.assertEqual(code, 1, text)
-        self.assertIn('load average is 1.52', text)
+        self.assertEqual(code, 0, text)
+        self.assertIn('load average 1.52', text)
 
 
 POWER = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'fixtures', '2026-11-24-power')

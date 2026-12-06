@@ -1,0 +1,100 @@
+{
+ "format": 1,
+ "check": "2026-12-03T184203Z-full-check",
+ "kind": "full check",
+ "title": [
+  "movie",
+  "tt6105098",
+  "The Lion King",
+  "remake",
+  "2019-07-12"
+ ],
+ "label": "The Lion King",
+ "id": "tt6105098",
+ "kept_because": "regeneration",
+ "outcome": {
+  "label": "The Lion King",
+  "id": "tt6105098",
+  "kind": "remake",
+  "sources": 318,
+  "release": "The.Lion.King.2019.UHD.BluRay.2160p.REPACK.Remux.HEVC.Atmos.TrueHD.7.1-HDH",
+  "video": true,
+  "checked": [
+   {
+    "release": "The.Lion.King.2019.UHD.BluRay.2160p.TrueHD.Atmos.7.1.HEVC.REMUX-FraMeSToR",
+    "ok": true,
+    "status": "verified_stored"
+   },
+   {
+    "release": "The.Lion.King.2019.UHD.BluRay.2160p.REPACK.Remux.HEVC.Atmos.TrueHD.7.1-HDH",
+    "ok": true,
+    "status": "verified_stored"
+   },
+   {
+    "release": "The.Lion.King.2019.2160p.UHD.BluRay.Remux.HEVC.HDR.TrueHD.Atmos7.1-4K4U",
+    "ok": true,
+    "status": "verified_stored"
+   },
+   {
+    "release": "The.Lion.King.2019.2160p.UHD.Bluray.REMUX.HEVC.HDR.TrueHD.Atmos7.1-4K4U",
+    "ok": true,
+    "status": "verified_stored"
+   }
+  ],
+  "regenerations": 1,
+  "check_misses": [
+   {
+    "release": "The.Lion.King.2019.2160p.UHD.BluRay.Remux.HEVC.HDR.TrueHD.Atmos7.1-4K4U",
+    "reason": "AltMount could not process the Source: {\"error\":{\"code\":\"INTERNAL_SERVER_ERROR\",\"details\":\"\",\"message\":\"file 'The.Lion.King.2019.2160p.UHD.BluRay.Remux.HEVC.HDR.TrueHD.Atmos7.1-4K4U.txt' does not matc"
+   }
+  ],
+  "start_s": 20.06,
+  "title_to_video": 23.22,
+  "slow": false,
+  "allowed_word": null,
+  "role": null,
+  "watch": {
+   "watched_s": 120,
+   "after_skip_s": 30,
+   "freeze": null,
+   "wall_s": 150.0,
+   "planned_s": 150,
+   "stopped_late": false
+  },
+  "outcome": "played",
+  "why": ""
+ },
+ "t_start": "2026-12-03T18:42:40.986Z",
+ "t_end": "2026-12-03T18:45:39.217Z",
+ "commit": "69bc4106db568eb4acd1103fa3ca37e2c5711a69",
+ "head": "69bc4106db568eb4acd1103fa3ca37e2c5711a69",
+ "dirty": false,
+ "altmount": {
+  "image": "ghcr.io/kipsilabs/altmount:v0.4.0@sha256:2cf1660dcd19a453608a5111edb9dcbe3f7071c4f2d8b018bc3c685f9e89bcf3",
+  "id": "sha256:2cf1660dcd19a453608a5111edb9dcbe3f7071c4f2d8b018bc3c685f9e89bcf3"
+ },
+ "dev_switch": {
+  "setting": true,
+  "step_lines": 42,
+  "of": 42
+ },
+ "failed_sources": [
+  {
+   "release": "The.Lion.King.2019.2160p.UHD.BluRay.Remux.HEVC.HDR.TrueHD.Atmos7.1-4K4U",
+   "failed": "import",
+   "status": null,
+   "nzb": "nzbs/The.Lion.King.2019.2160p.UHD.BluRay.Remux.HEVC.HDR.TrueHD.Atmos7.1-4K4U.nzb"
+  }
+ ],
+ "altmount_nzbs": [
+  {
+   "from": "/config/.nzbs/failed/kaijuflow/The.Lion.King.2019.2160p.UHD.BluRay.Remux.HEVC.HDR.TrueHD.Atmos7.1-4K4U.nzb",
+   "nzb": "nzbs/altmount/The.Lion.King.2019.2160p.UHD.BluRay.Remux.HEVC.HDR.TrueHD.Atmos7.1-4K4U.nzb"
+  }
+ ],
+ "answers": {
+  "list": "answers",
+  "kept": 15,
+  "not_stored": []
+ }
+}

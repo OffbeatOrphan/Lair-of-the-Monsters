@@ -89,6 +89,7 @@ try {
     assert.deepEqual(setupState, {
       passed: { login: true, provider: false, tmdb: false, indexer: false, tvdb: false },
       needed: ['provider', 'tmdb', 'indexer'], installUnlocked: false, finished: false, next: '/setup/connect',
+      desktopSleepsWhenPluggedIn: false, // no Installer's helper's file here (#569)
     });
     assert.equal((await fetch(base + '/api/setup/state')).status, 401, 'the state needs the login');
   });
@@ -143,6 +144,7 @@ try {
     assert.deepEqual(setupState, {
       passed: { login: true, provider: true, tmdb: false, indexer: false, tvdb: false },
       needed: ['tmdb', 'indexer'], installUnlocked: false, finished: false, next: '/setup/connect',
+      desktopSleepsWhenPluggedIn: false,
     });
   });
 
@@ -200,6 +202,7 @@ try {
     assert.deepEqual(await r.json(), {
       passed: { login: true, provider: true, tmdb: true, indexer: true, tvdb: false },
       needed: [], installUnlocked: true, finished: true, next: '/status',
+      desktopSleepsWhenPluggedIn: false,
     });
     const c = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
     const p = await c.newPage();

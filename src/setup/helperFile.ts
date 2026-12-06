@@ -10,6 +10,7 @@
  */
 
 import fs from 'node:fs';
+import { privateV4 } from './installAddress.js';
 
 /** What the helper's file says, each fact only when it has its form; {} without the file. */
 export interface HelperFacts {
@@ -21,7 +22,6 @@ export interface HelperFacts {
 const MAX_BYTES = 64 * 1024;
 const octet = '(25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)';
 const ipv4 = new RegExp(`^${octet}\\.${octet}\\.${octet}\\.${octet}$`);
-const privateV4 = (a: string) => /^10\./.test(a) || /^192\.168\./.test(a) || /^172\.(1[6-9]|2\d|3[01])\./.test(a);
 
 /** Read the helper's file at `file`, fresh each time (the helper rewrites it when the laptop's address changes). */
 export function readHelperFile(file: string): HelperFacts {

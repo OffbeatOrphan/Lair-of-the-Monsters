@@ -69,8 +69,12 @@ class FakeTmdb:
         if len(parts) == 2:
             return 200, {'seasons': [{'season_number': n, 'episode_count': c, 'air_date': d}
                                      for n, (c, d) in item['seasons'].items()]}
-        season, episode = int(parts[3]), int(parts[5])
+        season = int(parts[3])
         count, first = item['seasons'].get(season, (0, None))
+        if len(parts) == 4:
+            return 200, {'episodes': [{'episode_number': n, 'air_date': item['aired'].get((season, n), first)}
+                                      for n in range(1, count + 1)]}
+        episode = int(parts[5])
         if episode > count:
             return 404, {}
         return 200, {'name': f'Episode {episode}', 'air_date': item['aired'].get((season, episode), first)}
@@ -173,9 +177,24 @@ class DrawTest(unittest.TestCase):
             got = run_draw(world(), kinds={'remake': 1}, seed=seed)
             self.assertEqual(got[0][1:], ['tt0000601', 'Halloween', 'remake', '2018-05-01'])
 
-    def test_a_daily_show_episode_comes_from_its_latest_season(self):
-        got = run_draw(world(), kinds={'daily': 1})
-        self.assertTrue(got[0][1].startswith('tt0000501:11:'), got[0][1])
+    def test_a_daily_show_episode_comes_from_the_last_few_weeks(self):
+        # TODAY is 2026-11-24; season 12, begun in September, has only 40 episodes yet
+        t = FakeTmdb()
+        aired = {(12, n): (datetime.date(2026, 10, 1) + datetime.timedelta(days=2 * n)).isoformat() for n in range(1, 41)}
+        t.show(1, 'Late Talk', {1: (150, '2015-01-05'), 11: (160, '2025-09-01'), 12: (40, '2026-10-03')}, aired=aired)
+        t.lists['with_genres=10767'] = [1]
+        got = {run_draw(t, kinds={'daily': 1}, seed=seed)[0][4] for seed in range(60)}
+        self.assertEqual((min(got), max(got)), ('2026-11-04', '2026-11-22'))  # 3 weeks, and not today's, not yet posted
+
+    def test_a_daily_show_that_stopped_is_drawn_only_when_none_has_a_recent_episode(self):
+        t = world()  # Late Talk's last episode aired in 2025
+        said = []
+        [old] = draw.draw(t.get, [], {'daily': 1}, random.Random(1), TODAY, say=said.append)
+        self.assertTrue(old[1].startswith('tt0000501:11:'))  # never a check with no titles
+        self.assertIn(f'(aired {old[4]}: no new daily show has an episode of the last 21 days)', said[0])
+        t.show(502, 'Running Talk', {3: (120, '2026-11-17')})
+        t.lists['with_genres=10767'] = [501, 502]
+        self.assertEqual({run_draw(t, kinds={'daily': 1}, seed=s)[0][1].split(':')[0] for s in range(20)}, {'tt0000502'})
 
     def test_a_talk_show_with_weekly_seasons_is_no_daily_show(self):
         t = FakeTmdb()
@@ -254,10 +273,10 @@ class DrawTest(unittest.TestCase):
 
 
 class CapturedTmdbTest(unittest.TestCase):
-    """The draw on TMDB's real answers: one draw of every kind, captured 2026-11-24."""
+    """The draw on TMDB's real answers: one draw of every kind, captured 2026-12-06."""
 
     def test_a_draw_on_tmdb_s_real_answers_gives_the_captured_titles(self):
-        with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'fixtures', '2026-11-24-tmdb-draw',
+        with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'fixtures', '2026-12-06-tmdb-draw',
                                'answers.json')) as f:
             cap = json.load(f)
 
@@ -364,6 +383,14 @@ class CommandTest(unittest.TestCase):
         self.assertTrue({t[1] for t in common.TITLES} <= ids)
 
 
+def trimmed(data):
+    """A TMDB answer without its descriptions and casts, which the draw never reads (an episode's can hold a support
+    link the upstream guard refuses)."""
+    if isinstance(data, dict):
+        return {k: trimmed(v) for k, v in data.items() if k not in ('overview', 'crew', 'guest_stars')}
+    return [trimmed(v) for v in data] if isinstance(data, list) else data
+
+
 def capture(folder, seed=7):
     """Captures TMDB's real answers to one draw of each kind into `folder`/answers.json, with the metadata key of
     KaijuFlow's test copy (never written: it is only in the request URLs). After a change to the order of the draw's
@@ -372,14 +399,15 @@ def capture(folder, seed=7):
     get, answers = draw.pool.tmdb_getter(os.environ.get('TEST_DIR', common.DEFAULT_TEST_DIR)), {}
 
     def keep(path):
-        answers[path] = list(get(path))
+        status, data = get(path)
+        answers[path] = [status, trimmed(data)]
         return tuple(answers[path])
     today, kinds = datetime.datetime.now(datetime.timezone.utc).date().isoformat(), {k: 1 for k in draw.KINDS}
     drawn = draw.draw(keep, [], kinds, random.Random(seed), today)
     os.makedirs(folder, exist_ok=True)
     with open(os.path.join(folder, 'answers.json'), 'w') as f:
         json.dump({'about': f"TMDB's real answers to one draw of each kind (draw.py, #269), captured {today} with the "
-                            'seed and day below by test_draw.py --capture; the key was only in the request URLs. '
+                            'seed and day below by test_draw.py --capture, without descriptions and casts; the key was only in the request URLs. '
                             'test_draw.py replays them.',
                    'seed': seed, 'today': today, 'kinds': kinds, 'drawn': drawn, 'answers': answers},
                   f, ensure_ascii=False, indent=1)
