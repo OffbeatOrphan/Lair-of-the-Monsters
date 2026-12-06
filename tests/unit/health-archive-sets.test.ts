@@ -9,7 +9,6 @@ import assert from 'node:assert/strict';
 import { configData } from '../../src/config/index.ts';
 import { checkSource } from '../../src/play/playTimeCheck.ts';
 import { buildEpisodePattern } from '../../src/play/utils.ts';
-import { archiveSetCount } from '../../src/health/archiveGrouper.ts';
 import { archiveFixture, nzbWithNews, type F } from './health-nzb.ts';
 import { IVY_PARTS } from '../integration/parity/archive-releases.mjs';
 
@@ -48,12 +47,12 @@ const NOT_E04 = /^No file of the pack is S01E04: its file names S01E01 to S01E10
 
 test('a pack of other episodes is blocked with a subtitle, proof or sample archive beside it', async () => {
   for (const side of ['soul.mate.s01.720p-bloom.subs.rar', 'bloom-soul.mate.s01-subs.rar', 'soul.mate.s01.720p-bloom.proof.rar', 'soul.mate.s01-sample.rar', 'soul.mate.s01.vobsubs.7z']) {
-    await blocked([...bloom7z(), { name: side }], 1, 71, NOT_E71);
+    await blocked([...bloom7z(), { name: side, bytes: 50 }], 1, 71, NOT_E71);
   }
 });
 
 test('the same pack passes for an episode it holds', async () => {
-  await passes([...bloom7z(), { name: 'soul.mate.s01.720p-bloom.subs.rar' }], 1, 3);
+  await passes([...bloom7z(), { name: 'soul.mate.s01.720p-bloom.subs.rar', bytes: 50 }], 1, 3);
 });
 
 test('a pack of other episodes in one random-named 7z, its par2 files random-named too, is blocked', async () => {
@@ -95,21 +94,38 @@ test('a RAR4 file over 4 GB counts at its whole size: the one wrong episode in t
   await blocked([{ name: 'show.rar', data, bytes: 9.3 * GB }], 1, 4, /^No file of the pack is S01E04: its file names S01E05$/);
 });
 
-// The saved NZBs (~/kaijuflow-notes/brain-runs) that counted as several sets before #617, by their files' names.
-test('each saved NZB that counted as several sets counts as one', () => {
-  const count = (names: string[]) => archiveSetCount(names.map(name => ({ subject: `"${name}" yEnc (1/2)`, segments: [] })));
-  const oldStyle = (base: string) => ['rar', 'r00', 'r01', 'r02'].map(x => `${base}.${x}`);
-  assert.equal(count([...oldStyle('the.wire.s04e07.1080p.bluray.x264-rovers'), 'the.wire.s04e07.1080p.bluray.x264-rovers.subs.rar']), 1);
-  assert.equal(count([...oldStyle('stars-spy.x.family.e14.1080p'), 'stars-spy.x.family.e14.1080p.subs.rar']), 1);
-  assert.equal(count([...oldStyle('die.ritter.der.kokosnuss.1975-unthevc'), 'die.ritter.der.kokosnuss.1975-unthevc.proof.rar']), 1);
-  assert.equal(count(RANDOM), 1);
+// The saved NZBs (~/kaijuflow-notes/brain-runs) that counted as several sets before #617 and have a side archive, by
+// their names over iVy's parts; those with random names (Parasite, Your Name, Amélie, Pan's Labyrinth) are above.
+test("iVy's set named as the saved NZBs with a subs or proof archive is one set: blocked for S01E04", async () => {
+  for (const [base, side] of [['the.wire.s04e07.1080p.bluray.x264-rovers', 'subs'], ['stars-spy.x.family.e14.1080p', 'subs'],
+    ['die.ritter.der.kokosnuss.1975.german.dl.2160p.uhd.bluray.hevc-unthevc', 'proof']]) {
+    await blocked([...ivy(i => `${base}.${['rar', 'r00', 'r01', 'r02', 'r03', 'r04'][i]}`), { name: `${base}.${side}.rar`, bytes: 100 }], 1, 4, NOT_E04);
+  }
 });
 
-test('several real sets still count as several, and subtitle archives alone each count', () => {
-  const count = (names: string[]) => archiveSetCount(names.map(name => ({ subject: `"${name}" yEnc (1/2)`, segments: [] })));
-  assert.equal(count(['Show.S01E01.7z', 'Show.S01E02.7z', 'Show.S01.Extras.7z']), 3);
-  assert.equal(count([1, 2].flatMap(p => [RANDOM[0], RANDOM[1]].map(set => `${set}.part${p}.rar`))), 2);
-  assert.equal(count(['Show.S01E01.Eng.Subs.rar', 'Show.S01E02.Eng.Subs.rar']), 2);
+test('two split sets, each under its own random name, are two: they pass', async () => {
+  await passes(['a', 'b'].flatMap(set => bloom.map((data, i) => ({ name: `${set}${RANDOM[0]}.7z.00${i + 1}`, segs: 2, data }))), 1, 71);
+});
+
+// The #617 reviews: a side set is told by its name and its size, and its own list is never the release's.
+const extras = (): F => ({ name: 'Show.S01.Extras.7z', segs: 3, data: archiveFixture('rent-a-girlfriend-extras.7z') });
+const episode7z = (name: string): F => ({ name, segs: 2, data: archiveFixture('show-s01e01.7z') });
+
+test('a pack whose own name ends in Multi-Subs is no side set: it passes with an Extras.7z first', async () => {
+  await passes([extras(), { name: 'Show.S01.1080p.Multi-Subs.7z', segs: 3, data: Buffer.concat(bloom) }], 1, 5);
+});
+
+test('one archive per episode, each named Eng.Subs, passes, with an Extras.7z first or last', async () => {
+  const episodes = Array.from({ length: 30 }, (_, i) => episode7z(`Show.S01E${String(i + 1).padStart(2, '0')}.Eng.Subs.7z`));
+  await passes(episodes.slice(0, 2), 1, 2);
+  await passes([...episodes.slice(0, 2), extras()], 1, 2);
+  // Each of the 30 is small beside the rest; together they are not.
+  await passes([extras(), ...episodes], 1, 2);
+});
+
+test('a small sample 7z listed first passes: its list is not the release\'s', async () => {
+  const pack: F = { name: 'soul.mate.s01.7z', segs: 3, bytes: 100_000, data: Buffer.concat(bloom) };
+  await passes([episode7z('soul.mate.s01-sample.7z'), pack], 1, 4);
 });
 
 // C5 item 8: a set past .r99 whose names stand only in brackets.
