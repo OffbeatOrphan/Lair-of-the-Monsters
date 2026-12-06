@@ -375,6 +375,60 @@ class Take(SideQuests):
         self.refused('GitHub')
 
 
+class Pick(SideQuests):
+    """The owner picked several to run in a row: those whose turn comes later are marked in their text (#656)."""
+    IN_LINE = 'Tidy them.\r\n\r\nMore words.\n\nIn line: the owner picked it'
+
+    def setUp(self):
+        super().setUp()
+        self.gh.issues[850].update(assignees=[], blocked_by=[(854, 'First', 'OPEN')])
+        self.gh.add(854, 'First')
+
+    def test_it_is_in_line_unclaimed_and_the_owner_is_told_to_start_nothing(self):
+        self.gh.issues[854]['assignees'] = [ME]
+        self.assertEqual(self.run_it('pick', '850')[0], 0)
+        self.assertEqual((self.gh.issues[850]['assignees'], self.gh.issues[850]['body']), ([], self.IN_LINE))
+        self.assertIn('#850 Tidy the lamp names Next in line, after #854.', self.box())
+        self.assertNotIn('/side-quest #850', self.box())
+        self.assertIn('#850 Tidy the lamp names [next in line] Next in line, after #854.', self.run_it('look')[1])
+        self.assertEqual((self.run_it('pick', '850')[0], self.gh.writes), (0, 1))  # again: nothing to write
+
+    def test_a_claim_made_meanwhile_is_kept(self):
+        real = sidequest.read
+
+        def then_claimed(number, run_gh):
+            got = real(number, run_gh)
+            self.gh.issues[number]['assignees'] = [ME]
+            return got
+        with mock.patch.object(sidequest, 'read', then_claimed):
+            self.run_it('pick', '850')
+        self.assertEqual(self.gh.issues[850]['assignees'], [ME])
+
+    def test_it_ends_when_the_quest_starts_is_saved_or_is_dropped(self):
+        for argv in (('take', '850', '--anyway'), ('save', '850', 'half is left'), ('unpick', '850')):
+            with self.subTest(argv):
+                self.gh.issues[850].update(body=self.IN_LINE, assignees=[])
+                self.assertEqual(self.run_it(*argv)[0], 0)
+                self.assertNotIn('In line', self.gh.issues[850]['body'])
+                self.assertTrue(self.gh.issues[850]['body'].startswith('Tidy them.\r\n\r\nMore words.'))
+
+    def test_it_is_taken_out_of_turn_only_on_the_owners_word(self):
+        self.run_it('pick', '854', '850')
+        held = copy.deepcopy(self.gh.issues)
+        code, _, err = self.run_it('take', '850')
+        self.assertEqual((code, self.gh.issues), (1, held))
+        self.assertIn('Next in line, after #854. Start it only on the owner\'s word: take 850 --anyway', err)
+
+    def test_one_started_or_not_a_side_quest_is_refused_and_none_is_marked(self):
+        self.gh.add(851, 'A step', labels=['ready-for-agent'])
+        self.gh.add(852, 'Started', assignees=[ME])
+        for n, said in ((851, '#851 is not labelled side-quest'), (852, '#852 is started already')):
+            held = copy.deepcopy(self.gh.issues)
+            code, _, err = self.run_it('pick', '850', str(n))
+            self.assertEqual((code, self.gh.issues), (1, held))
+            self.assertIn(said, err)
+
+
 class Look(SideQuests):
     """What a clash with the Road is judged from (story 34), in one read."""
 

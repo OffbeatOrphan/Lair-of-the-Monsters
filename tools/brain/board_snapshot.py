@@ -58,7 +58,7 @@ never the newest lead session, whose now-file is `now`):
     path: the last it was asked for, or None); progress ({'updated': ISO, 'last': str}, the newest `<report>-progress.md` of those it was asked for, or None); cwd
 
 SideQuest (#510, #653; off the Road and off a paused Milestone): kind ('pr' or 'issue'); number; title; url; why (a stuck
-    PR's reason, or ''); state (FREE, HELD: it waits on another, WORKING, CLAIMED: no session is on it, or DONE: since the
+    PR's reason, or ''); state (FREE, HELD: it waits on another, NEXT: picked by the owner and it waits on another picked one (#656), WORKING, CLAIMED: no session is on it, or DONE: since the
     Milestone was set); on (who is on it or what it waits on, in words, or ''; board_who.py); say (the words that start it or
     pick it up, or ''); an issue's also saved (where a saved one stands, or '')
 
@@ -71,10 +71,10 @@ Feed (#511, board_feeds.Keeper): name ('GitHub', 'herdr', 'the now-file', 'the m
 """
 
 # a step's states (#501, "States"), in the order the facts decide them
-DONE, WORKING, CLAIMED, NEEDS_YOU, HELD, NOT_A_TICKET, FREE, STUCK = (
-    'done', 'working', 'claimed', 'needs-you', 'held', 'not-a-ticket', 'free', 'stuck')
+DONE, WORKING, CLAIMED, NEEDS_YOU, HELD, NOT_A_TICKET, FREE, STUCK, NEXT = (  # NEXT: a side quest's only
+    'done', 'working', 'claimed', 'needs-you', 'held', 'not-a-ticket', 'free', 'stuck', 'next')
 STATES = {DONE: 'done', WORKING: 'being worked on', CLAIMED: 'claimed, waiting', NEEDS_YOU: 'needs you', HELD: 'held back',
-          NOT_A_TICKET: 'not a ticket yet', FREE: 'free to start', STUCK: 'stuck'}
+          NOT_A_TICKET: 'not a ticket yet', FREE: 'free to start', STUCK: 'stuck', NEXT: 'next in line'}
 
 AGENT_STATUS = {'working': 'working', 'asking': 'asking you', 'finished': 'finished', 'idle': 'idle', 'leading': 'leads',
                 'missing': 'says finished, but something is missing', 'stopped': 'stopped', 'quiet': 'is quiet too long',

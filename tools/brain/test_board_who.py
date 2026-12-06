@@ -124,7 +124,7 @@ class Claimed(unittest.TestCase):
         page = self.claimed().page
         self.assertIn('<li class="step claimed" data-state="claimed" data-number="812"', page)
         icons = {name: re.sub(r'\s', '', svg) for name, svg in __import__('board_quest_page').ICON.items()}
-        self.assertEqual(len(set(icons.values())), len(bs.STATES))
+        self.assertEqual(len(set(icons.values())), len(bs.STATES) - 1)  # next in line, a side quest's, has this hourglass too (#656)
 
     def test_behind_an_open_blocker_it_names_the_blocker(self):
         b = self.claimed(blocked_by=[s.issue_node(801, 'A cache')])
