@@ -354,7 +354,7 @@ Only the owner publishes a Version, against the bar the owner sets for that Vers
 Nothing shows the test folder's key files or a test copy's config, settings are read with `testbed.py read-settings` (secrets as `***`), AltMount's failed NZBs are the one exception (#280), and the guard is a guardrail, not a sandbox.
 
 - **Why:** the key files hold the indexer keys and the provider login.
-- **Enforced by:** `tools/brain/guard.py`, run by `.claude/settings.json` on Bash, Read, Grep and AskUserQuestion (`failed_nzb`; `test_guard.py`).
+- **Enforced by:** `tools/brain/guard.py`, run by `.claude/settings.json` on Bash, Read and Grep (`failed_nzb`; `test_guard.py`).
 
 ### Secrets stay out of both repos
 

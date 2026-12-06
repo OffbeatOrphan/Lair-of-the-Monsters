@@ -15,24 +15,26 @@ folder or a folder holding it.
 One narrow exception (#280): AltMount's failed NZBs, `altmount-kf/config/.nzbs/failed/**/<name>.nzb` (and `ls`/`stat` of
 that folder), may be read, as the given path and with links resolved; the rest of that config folder stays refused.
 Allowed: the brain tools (`tools/brain/*.py|sh`, `npm run check:brain`: runs, preflights, applying expected settings
-and `testbed.py read-settings`, the settings with secrets as ***) and every unrelated command. A command line is cut at
-`;`, `&&`, `||`, `|` and newlines outside quotes, and a `$( )` or backtick substitution (it runs, also inside double
-quotes) is a command of its own; each piece is judged alone, so a brain tool does not excuse a read chained after it,
-and text in quotes that only mentions a refused form (`git commit -m "x; git push --force"`) passes. A heredoc's body is
-judged line by line as commands only when it may run (a shell on its line: `bash`, `sh`, `ssh`, `eval`, `xargs`, ...;
-or a command not known to only store it); the body `cat`, `tee`, `git`, `gh` or a `>` redirect stores, prints or sends
-as text is skipped, and a script read by `python3 -`/`node -` is not judged as commands but still may not name the test
-folder (as `python3 -c` may not; retro of #394). Whatever reads it, the `$( )` and backticks in the body of a bare heredoc
-(`<<EOF`) run before the text is read, so each is judged as a command line of its own (#615); under a quoted marker
-(`<<'EOF'`) they are plain text. A `<<EOF` inside quotes, or with no end, hides nothing after it. Each piece is judged
-from the command it runs: env assignments and the plain wrappers `env`, `command`, `time`, `nohup`, `sudo` before it are skipped (`GIT_TRACE=1 git push --tags`), and the
+and `testbed.py read-settings`, the settings with secrets as ***) and every unrelated command.
+`shellread.py` reads the command line once, as bash does, and gives the simple commands in it (#615): cut at `;`, `&`, `&&`,
+`||`, `|`, newlines, `( )` and words like `then` and `do`, outside quotes and comments; what stands in `$( )`, backticks,
+`<( )` or `${ ...; }` runs (also inside double quotes), so it is a command of its own. Each is judged alone, so a brain tool
+does not excuse a read chained after it, and text in quotes that only mentions a refused form (`git commit -m "x; git push
+--force"`) passes. A heredoc's body is judged as a command line of its own, never joined to what follows it, only when it may
+run (a shell on its line: `bash`, `sh`, `ssh`, `eval`, `xargs`, ...; or a command not known to only store it); the body `cat`,
+`tee`, `git`, `gh` or a `>` redirect stores, prints or sends as text is skipped, and a script read by `python3 -`/`node -` is
+not judged as commands but still may not name the test folder (as `python3 -c` may not; retro of #394). Whatever reads it, the
+`$( )` and backticks in the body of a bare heredoc (`<<EOF`) run before the text is read, so they are judged; under a quoted
+marker (`<<'EOF'`) they are plain text. In a command that bash finds broken (a quote never closed, a heredoc never ended) each
+line from there on is judged alone as well. Each command is judged from the word it runs: env assignments, redirects and the
+plain wrappers `env`, `command`, `time`, `nohup`, `sudo` before it are skipped (`GIT_TRACE=1 git push --tags`), and the
 command string of `bash -c` (`sh -c`, ...) is judged as a command line of its own.
-Known limits (a guardrail against slips, not a sandbox): paths built at run time (`$(...)` output, globs over the
-folder's name, symlinks inside the repo), `pushd`/subshell `cd`s, another program's own working folder (`git -C`,
-`docker exec -w /config`), a command run by another wrapper (`xargs git push`, `ssh host '...'`, `eval '...'`), and a push
-or `gh` call inside shell grammar that is not cut (`( git push -f )`, `{ ...; }`, `then ...`, `do ...`, after a single `&`,
-in `<( )`, in a `case` inside `$( )`), in a heredoc or out of one; and the rest of a heredoc's own line when a `\\` carries it
-on to the next line (`cat <<'EOF' \\`, then `| bash`), which is read as the body.
+A call the guard itself fails on (too deeply nested, over SECONDS, a bug) is refused: a crash would let it through.
+Known limits (a guardrail against slips, not a sandbox): paths and words built at run time (`$(...)` output, variables, an
+array run as a command, globs over the folder's name, symlinks inside the repo), `pushd`, a `cd` in a subshell taken as lasting,
+another program's own working folder (`git -C`, `docker exec -w /config`), a command run by another wrapper (`xargs git push`,
+`timeout 9 git push`, `ssh host '...'`, `eval '...'`), and a stored heredoc that a shell on another line reads (`cat <<'EOF' |`
+with `bash` after the text, `done | bash`, a file written and then run).
 Also refused: a force push (`git push --force`, `-f`, `--force-with-lease`, a `+branch` refspec; retro of #323), and CI read by
 commit (`gh api .../actions/runs?head_sha=...`, `gh run list --commit`) with `prwatch.py` named, which reads the PR's
 check runs (retro of #394); `gh run view <id> --log` and a plain `gh run list` stay allowed. The `gh` calls it refused
