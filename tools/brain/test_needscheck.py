@@ -1,0 +1,339 @@
+"""Tests for needscheck.py (#666), through prwatch.py, which uses it: a change to playing, Health checks or search is not
+ready until a passed quick check held its newest commit. GitHub is faked; the repository is a real throwaway one, and the
+check folders are written as brainrun.py writes them (meta.json and raw.json, formats.md "Check folder")."""
+import contextlib
+import io
+import json
+import os
+import subprocess
+import tempfile
+import unittest
+
+import brainrun
+import checkkinds
+import prwatch
+
+PASSED = [{'__typename': 'CheckRun', 'name': 'Small tests', 'status': 'COMPLETED', 'conclusion': 'SUCCESS'}]
+RUNNING = [{'__typename': 'CheckRun', 'name': 'Small tests', 'status': 'IN_PROGRESS', 'conclusion': ''}]
+FAILED = [{'__typename': 'CheckRun', 'name': 'Small tests', 'status': 'COMPLETED', 'conclusion': 'FAILURE'}]
+NEEDS = 'needs a quick check first'
+
+
+class Hub:
+    """GitHub as gh 2.106 answered on 2026-12-06 (PR #586): `prs` is {number: {sha, files, ...}}. A file is a path, or
+    (old path, new path) for a rename."""
+
+    def __init__(self):
+        self.prs, self.files_error, self.after_files = {}, None, None
+
+    def pr(self, n, sha, *files, checks=PASSED, **more):
+        self.prs[n] = {'headRefOid': sha, 'files': files, 'statusCheckRollup': checks, 'baseRefName': 'main', 'isDraft': False,
+                       'headRefName': f'b{n}', 'mergeable': 'MERGEABLE', 'state': 'OPEN', 'title': f'Change {n}', **more}
+
+    def __call__(self, args):
+        if args[0] == 'api' and args[-1].endswith('/required_status_checks'):
+            return json.dumps({'contexts': ['Small tests']})
+        if args[0] == 'api':
+            self.assert_whole_list(args)
+            if self.files_error:
+                raise self.files_error
+            n = int(args[-1].split('/pulls/')[1].split('/')[0])
+            got = [{'filename': f, 'status': 'modified'} if isinstance(f, str)
+                   else {'filename': f[1], 'previous_filename': f[0], 'status': 'renamed'} for f in self.prs[n]['files']]
+            if self.after_files:
+                self.after_files()
+            return json.dumps([got[i:i + 100] for i in range(0, len(got), 100)] or [[]])
+        fields = args[args.index('--json') + 1].split(',')
+        if args[:2] == ['pr', 'list']:
+            limit = int(args[args.index('--limit') + 1]) if '--limit' in args else 30  # gh's own
+            return json.dumps([{f: p.get(f, n) for f in fields} for n, p in sorted(self.prs.items(), reverse=True)][:limit])
+        p = self.prs[int(args[2])]
+        return json.dumps({f: p.get(f, len(p['files'])) if f == 'changedFiles' else p[f] for f in fields})
+
+    def assert_whole_list(self, args):
+        assert '--paginate' in args and '--slurp' in args, args  # without them gh gives the first page only
+
+
+class Case(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.repo, self.runs = os.path.join(tmp.name, 'repo'), os.path.join(tmp.name, 'runs')
+        os.makedirs(self.repo)
+        os.makedirs(self.runs)
+        self.git('init', '-q', '-b', 'main')
+        self.main = self.commit('src/server.ts', 'one')
+        self.hub = Hub()
+
+    def git(self, *args):
+        return subprocess.run(['git', '-C', self.repo, '-c', 'user.name=t', '-c', 'user.email=t@t', *args], check=True,
+                              capture_output=True, text=True).stdout.strip()
+
+    def commit(self, path, text):
+        """A commit on the branch checked out that writes `path`; its full sha."""
+        full = os.path.join(self.repo, path)
+        os.makedirs(os.path.dirname(full), exist_ok=True)
+        with open(full, 'w') as f:
+            f.write(text)
+        self.git('add', '-A')
+        self.git('commit', '-q', '-m', path)
+        return self.git('rev-parse', 'HEAD')
+
+    def branch(self, name, path, text='changed', base='main'):
+        """A new branch from `base` with one commit that writes `path`; its full sha."""
+        self.git('switch', '-q', '-c', name, base)
+        return self.commit(path, text)
+
+    def check(self, head, /, stamp='2026-12-06T194733Z', outcomes=('played',) * 5, **meta):
+        """A check's folder; by default a quick check that passed on the code of `head`."""
+        kind = meta.get('kind', checkkinds.QUICK)
+        folder = os.path.join(self.runs, f"{stamp}-{kind.replace(' ', '-')}")
+        os.makedirs(folder)
+        meta = {'kind': kind, 'status': 'ok', 'verdict': 'pass', 'commit': head, 'head': head, 'dirty': False, 'stopped': None, **meta}
+        for name, data in (('meta.json', meta), ('raw.json', {'status': meta['status'], 'visits': [], 'outcomes': [{'outcome': o} for o in outcomes]})):
+            with open(os.path.join(folder, name), 'w') as f:
+                json.dump(data, f)
+        return folder
+
+    def watch(self, *argv):
+        """prwatch.py's exit code and its last line."""
+        out, t = io.StringIO(), [0.0]
+
+        def sleep(s):
+            t[0] += s
+        with contextlib.redirect_stdout(out):
+            code = prwatch.main([str(a) for a in argv], run_gh=self.hub, sleep=sleep, clock=lambda: t[0],
+                                run_git=lambda args: 'elsewhere', runs_root=self.runs, repo=self.repo)
+        self.out = out.getvalue()
+        return code, self.out.splitlines()[-1]
+
+    def assert_waits(self, n, msg=None):
+        for argv in ((n,), (n, '--now')):
+            code, line = self.watch(*argv)
+            self.assertEqual(code, 5, (msg, line))
+            self.assertIn(NEEDS, line, msg)
+            self.assertNotIn('GREEN', self.out, msg)
+
+    def assert_green(self, n, msg=None):
+        self.assertEqual(self.watch(n), (0, f"PR #{n} GREEN at {self.hub.prs[n]['headRefOid'][:7]}"), msg)
+
+
+class WaitsTest(Case):
+    def test_a_change_to_playing_that_no_check_held_is_never_green(self):
+        sha = self.branch('b1', 'src/play/walk.ts')
+        self.hub.pr(1, sha, 'src/play/walk.ts', 'docs/a.md')
+        self.assert_waits(1)
+        self.assertEqual(self.watch(1)[1], f'PR #1 {NEEDS} at {sha[:7]}: its tests passed, but no passed quick check held '
+                                           'this commit (it changes src/play/walk.ts)')
+
+
+class ClearedTest(Case):
+    def test_one_passed_check_clears_every_pr_it_held_and_a_new_commit_waits_again(self):
+        one, two, three = (self.branch(f'b{n}', f'src/play/{n}.ts') for n in (1, 2, 3))
+        for n, sha in ((1, one), (2, two), (3, three)):
+            self.hub.pr(n, sha, f'src/play/{n}.ts')
+        self.git('switch', '-q', '-c', 'together', 'main')
+        self.git('merge', '-q', '--no-ff', '-m', 'one', 'b1')
+        self.git('merge', '-q', '--no-ff', '-m', 'two', 'b2')
+        self.check(self.git('rev-parse', 'HEAD'))
+        self.assert_green(1)
+        self.assert_green(2)
+        self.assert_waits(3)
+        self.git('switch', '-q', 'b1')
+        self.hub.pr(1, self.commit('docs/a.md', 'a word'), 'src/play/1.ts', 'docs/a.md')
+        self.assert_waits(1, 'a new commit')
+        self.assert_green(2)
+
+    def test_only_a_quick_check_that_passed_and_showed_a_video_clears(self):
+        sha = self.branch('b1', 'src/play/1.ts')
+        self.hub.pr(1, sha, 'src/play/1.ts')
+        for i, (msg, meta) in enumerate((
+                ('failed', {'verdict': 'fail'}),
+                ('stopped', {'status': 'stopped', 'verdict': None}),
+                ('limit reached', {'status': 'null', 'verdict': None}),
+                ('a status that is not ok', {'status': 'stopped'}),
+                ('a Drill-down plays one title', {'kind': checkkinds.DRILL}),
+                ('a full check is not a quick check', {'kind': checkkinds.FULL}),
+                ('nothing played', {'outcomes': ('nothing to play',) * 5}))):
+            self.check(sha, stamp=f'2026-12-06T1947{i:02}Z', **meta)
+            self.assert_waits(1, msg)
+        self.check(sha, stamp='2026-12-05T000000Z')  # an earlier pass of the same code: a later fail does not undo it
+        self.assert_green(1)
+
+    def test_a_check_before_the_change_does_not_clear_it(self):
+        self.check(self.main)
+        self.hub.pr(1, self.branch('b1', 'src/play/1.ts'), 'src/play/1.ts')
+        self.assert_waits(1)
+
+    def test_the_code_played_is_the_checkouts_when_the_image_holds_the_same_code(self):
+        # 2026-12-03T004318Z: the image of 289dbe2 was current at a3b8dff, since only docs and tools changed in between
+        sha = self.branch('b1', 'src/play/1.ts')
+        self.hub.pr(1, sha, 'src/play/1.ts')
+        later = self.commit('docs/a.md', 'a word')
+        self.check(later, commit=sha)
+        self.assert_green(1)
+        self.hub.pr(1, later, 'src/play/1.ts', 'docs/a.md')
+        self.assert_green(1)
+
+    def test_a_check_whose_image_is_not_the_checkouts_code_does_not_clear(self):
+        sha = self.branch('b1', 'src/play/1.ts')
+        self.hub.pr(1, sha, 'src/play/1.ts')
+        for i, (msg, meta) in enumerate((
+                ('the image is older', {'commit': self.main}),
+                ('the image names no commit', {'commit': None}),
+                ('the image names a commit this repository does not have', {'commit': 'c0ffee1' * 5 + 'abcde'}),
+                ('uncommitted changes', {'dirty': True}),
+                ('not said whether there were', {'dirty': None}),
+                ('no checkout', {'head': None}),
+                ('a checkout this repository does not have', {'head': 'c0ffee1' * 5 + 'abcde'}))):
+            self.check(sha, stamp=f'2026-12-06T1947{i:02}Z', **meta)
+            self.assert_waits(1, msg)
+
+    def test_a_new_altmount_is_held_only_by_a_check_run_from_its_checkout(self):
+        # docker-compose.yml is not in the image: an image built on the branch is current on main too, where the test
+        # copy runs main's AltMount
+        sha = self.branch('b1', 'docker-compose.yml')
+        self.hub.pr(1, sha, 'docker-compose.yml', 'tools/brain/compose.test.yaml')
+        self.check(self.main, commit=sha)
+        self.assert_waits(1)
+
+    def test_a_check_on_a_version_held_the_versions_commit_not_the_checkouts(self):
+        sha = self.branch('b1', 'src/play/1.ts')
+        self.hub.pr(1, sha, 'src/play/1.ts')
+        self.check(sha, commit=self.main, version={'version': '0.1.0', 'commit': self.main})
+        self.assert_waits(1)
+        self.check(self.main, stamp='2026-12-07T000000Z', commit=sha, dirty=True, version={'version': '0.2.0', 'commit': sha})
+        self.assert_green(1)
+
+    def test_a_folder_that_cannot_be_read_clears_nothing_and_hides_no_other(self):
+        sha = self.branch('b1', 'src/play/1.ts')
+        self.hub.pr(1, sha, 'src/play/1.ts')
+        for i, name in enumerate(('meta.json', 'raw.json')):
+            folder = self.check(sha, stamp=f'2026-12-07T00000{i}Z')
+            with open(os.path.join(folder, name), 'w') as f:
+                f.write('{')
+        self.assert_waits(1)
+        self.check(sha)
+        self.assert_green(1)
+
+
+class FilesTest(Case):
+    def test_which_files_need_a_check(self):
+        sha = self.branch('b1', 'src/play/1.ts')
+        in_image = [{'src': 'src/a.ts'}.get(p, p) for p in brainrun.BUILD_INPUTS if p != 'ui']  # ui: the settings app's pages
+        for path in (*in_image, 'docker-compose.yml', 'src/health/a.ts', 'src/addon/kaijuSearch.ts', 'a-new-folder/a.ts', 'new-file.json'):
+            self.hub.pr(1, sha, 'docs/a.md', path)
+            self.assert_waits(1, path)
+        for path in ('docs/adr/0001.md', 'README.md', 'tests/unit/a.test.ts', 'tests/integration/parity/fake-nntp.mjs', 'tools/brain/brainrun.py',
+                     'tools/brain/compose.test.yaml', 'tools/audit/validate_index.py', 'ui/src/app/a.tsx', 'installer/kaijuflow.py',
+                     '.github/workflows/ci.yml', '.claude/settings.json', 'scripts/big-test.mjs', 'LICENSE', 'tsconfig.test.json'):
+            self.hub.pr(1, sha, path)
+            self.assert_green(1, path)
+
+    def test_code_moved_out_of_src_counts(self):
+        self.hub.pr(1, self.branch('b1', 'docs/walk.ts'), ('src/play/walk.ts', 'docs/walk.ts'))
+        self.assert_waits(1)
+
+    def test_every_page_of_files_is_read_and_a_list_cut_short_waits(self):
+        sha = self.branch('b1', 'src/play/1.ts')
+        docs = [f'docs/{i}.md' for i in range(150)]
+        self.hub.pr(1, sha, *docs)
+        self.assert_green(1)
+        self.hub.pr(1, sha, *docs, 'src/play/1.ts')
+        self.assert_waits(1)
+        self.hub.pr(1, sha, *docs, changedFiles=3200)  # GitHub lists 3000 at most
+        self.assert_waits(1)
+        self.assertIn('GitHub did not list all its files', self.out)
+
+    def test_files_that_cannot_be_read_are_never_green(self):
+        self.hub.pr(1, self.branch('b1', 'docs/a.md'), 'docs/a.md')
+        self.hub.files_error = prwatch.GhError('HTTP 502')
+        code, line = self.watch(1)
+        self.assertEqual(code, 2)
+        self.assertIn('HTTP 502', line)
+
+    def test_a_push_while_the_files_are_read_is_looked_at_again(self):
+        old = self.branch('b1', 'src/play/1.ts')
+        new = self.commit('src/play/2.ts', 'two')
+
+        def push():  # the files GitHub gave may be the old commit's or the new one's
+            self.hub.after_files = None
+            self.hub.pr(1, new, 'src/play/1.ts', 'src/play/2.ts')
+        for argv, code, said in (((1,), 5, f'PR #1 {NEEDS} at {new[:7]}'), ((1, '--now'), 0, 'PR #1 NOT JUDGED')):
+            self.hub.pr(1, old, 'docs/a.md')
+            self.hub.after_files = push
+            got, line = self.watch(*argv)
+            self.assertEqual(got, code, line)
+            self.assertTrue(line.startswith(said), line)
+            self.assertNotIn('GREEN', self.out)
+
+
+class WaitingTest(Case):
+    """`prwatch.py --waiting`, and `prwatch.waiting()` for the batch (#667)."""
+
+    def waiting(self):
+        return prwatch.waiting(run_gh=self.hub, runs_root=self.runs, repo=self.repo)
+
+    def test_lists_every_waiting_change_and_apart_those_whose_tests_have_not_passed(self):
+        sha = {n: self.branch(f'b{n}', f'src/play/{n}.ts') for n in range(1, 8)}
+        for n in sha:
+            self.hub.pr(n, sha[n], f'src/play/{n}.ts')
+        self.hub.prs[2].update(isDraft=True, mergeable='UNKNOWN')  # GitHub works it out; the batch's own merge will tell
+        self.hub.prs[3].update(statusCheckRollup=RUNNING)
+        self.hub.prs[4].update(statusCheckRollup=FAILED)
+        self.hub.prs[5].update(mergeable='CONFLICTING')
+        self.hub.prs[6].update(statusCheckRollup=[])
+        self.check(sha[7])
+        self.hub.pr(8, self.branch('b8', 'docs/a.md'), 'docs/a.md')
+        ready, later = self.waiting()
+        self.assertEqual(ready, [
+            {'pr': 1, 'title': 'Change 1', 'sha': sha[1], 'branch': 'b1', 'base': 'main', 'draft': False, 'why': 'it changes src/play/1.ts', 'not_yet': None},
+            {'pr': 2, 'title': 'Change 2', 'sha': sha[2], 'branch': 'b2', 'base': 'main', 'draft': True, 'why': 'it changes src/play/2.ts', 'not_yet': None}])
+        self.assertEqual([(c['pr'], c['not_yet']) for c in later], [
+            (3, 'its tests are still running'), (4, 'its tests failed: Small tests'), (5, 'it clashes with main'),
+            (6, 'its tests are still running')])
+        code, _ = self.watch('--waiting')
+        self.assertEqual((code, self.out.splitlines()[:5]), (0, [
+            'Needs a quick check first (2):',
+            f'  PR #1 at {sha[1][:7]}: Change 1 (it changes src/play/1.ts)',
+            f'  PR #2 at {sha[2][:7]} (draft): Change 2 (it changes src/play/2.ts)',
+            'Needs one too, but not ready for it (4):',
+            f'  PR #3 at {sha[3][:7]}: Change 3 (its tests are still running)']))
+
+    def test_the_list_is_worked_out_fresh_each_time(self):
+        sha = self.branch('b1', 'src/play/1.ts')
+        self.hub.pr(1, sha, 'src/play/1.ts')
+        self.assertEqual([c['pr'] for c in self.waiting()[0]], [1])
+        self.check(sha)
+        self.assertEqual(self.watch('--waiting'), (0, 'No change needs a quick check.'))
+        self.hub.pr(1, self.commit('src/play/1.ts', 'two'), 'src/play/1.ts')
+        self.assertEqual([c['pr'] for c in self.waiting()[0]], [1])
+
+    def test_a_rerun_test_github_leaves_out_has_not_passed(self):  # #590
+        self.hub.pr(1, self.branch('b1', 'src/play/1.ts'), 'src/play/1.ts', checks=[dict(PASSED[0], name='another')])
+        self.assertEqual([(c['pr'], c['not_yet']) for c in self.waiting()[1]], [(1, 'its tests are still running')])
+
+    def test_more_prs_than_gh_lists_by_itself(self):
+        sha = self.branch('b1', 'src/play/1.ts')
+        for n in range(1, 41):
+            self.hub.pr(n, sha, 'src/play/1.ts')
+        self.assertEqual(len(self.waiting()[0]), 40)
+
+    def test_a_list_that_cannot_be_read_whole_is_an_error_not_a_shorter_list(self):
+        self.hub.pr(1, self.branch('b1', 'src/play/1.ts'), 'src/play/1.ts')
+        self.hub.files_error = prwatch.GhError('HTTP 502')
+        self.assertEqual(self.watch('--waiting'), (2, 'Cannot tell which changes need a quick check: HTTP 502'))
+
+    def test_a_push_during_the_look_lists_the_new_commit(self):
+        self.hub.pr(1, self.branch('b1', 'src/play/1.ts'), 'src/play/1.ts')
+        new = self.commit('src/play/1.ts', 'two')
+
+        def push():
+            self.hub.after_files = None
+            self.hub.pr(1, new, 'src/play/1.ts')
+        self.hub.after_files = push
+        self.assertEqual([c['sha'] for c in self.waiting()[0]], [new])
+
+
+if __name__ == '__main__':
+    unittest.main()
