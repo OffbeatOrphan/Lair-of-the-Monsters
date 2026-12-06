@@ -28,7 +28,7 @@ import board_who  # noqa: E402
 import frontier  # noqa: E402
 import kf_agent_record  # noqa: E402
 import kf_state  # noqa: E402
-from board_quest import milestone_name  # noqa: E402
+from board_quest import done_list, finished_question, milestone_name  # noqa: E402
 from kf_state import CURRENT, FINISHED, PAUSED  # noqa: E402
 from statusboard import GhError, gh  # noqa: E402
 
@@ -62,6 +62,14 @@ def name_arg(text):
     return name
 
 
+def words_arg(text):
+    """argparse's type for a line of the Done list, or its proof: one line of words."""
+    words = ' '.join(text.split())
+    if not words:
+        raise argparse.ArgumentTypeError('it says nothing')
+    return words
+
+
 def same(name):
     """What two ways of writing one Milestone's name share ("the Beta", "Beta")."""
     words = name.casefold().split()
@@ -88,7 +96,7 @@ class Tracker:
 
     def _mutate(self, fields):
         """One request: GitHub runs its fields in order, (mutation, {input field: value})."""
-        said = ' '.join(f'm{i}:{name}(input:{{{",".join(f"{k}:{json.dumps(v)}" for k, v in given.items())}}}){{clientMutationId}}'
+        said = ' '.join(f'm{i}:{name}(input:{{{",".join(f"{k}:{json.dumps(v, ensure_ascii=False)}" for k, v in given.items())}}}){{clientMutationId}}'
                         for i, (name, given) in enumerate(fields))
         if fields:
             self.run_gh(['api', 'graphql', '-f', f'query=mutation{{{said}}}'])
@@ -120,6 +128,12 @@ class Tracker:
             m['labels'] = m['labels'] - {off} | {on}
         to['open'] = True
 
+    def write_body(self, m, body):
+        """The map's text, written only when it changes."""
+        if body != m['body']:
+            self._mutate([('updateIssue', {'id': m['id'], 'body': body})])
+            m['body'] = body
+
     def free(self, issues):
         """Take the assignees off these tickets, in one request."""
         self._mutate([('removeAssigneesFromAssignable', {'assignableId': i['id'], 'assigneeIds': [a['id'] for a in i['assignees']['nodes']]})
@@ -145,6 +159,56 @@ def find(tracker, words):
     return found
 
 
+def current(tracker, words):
+    """The current Milestone, which the words must name: a Done list is never written into another one's map."""
+    m = find(tracker, words)
+    if CURRENT not in m['labels']:
+        raise Refused(f"#{m['number']} {m['name']} is paused: go back to it first (`back {m['number']}`)")
+    return m
+
+
+def with_done_list(body, lines):
+    """The map's text with this Done list in it: in place of the one it has, else at its end."""
+    said = '## Done list\n\n' + ''.join(f"- [{'x' if d['met'] else ' '}] {d['line']}\n" + (f"  Proof: {d['proof']}\n" if d['met'] else '')
+                                        for d in lines)
+    had = re.search(r'^##\s+Done list\s*$.*?(?=^##\s|\Z)', body, re.M | re.S)
+    if had:
+        return body[:had.start()] + said + ('\n' + body[had.end():] if body[had.end():] else '')
+    return (body.rstrip() + '\n\n' if body.strip() else '') + said
+
+
+def write_done_list(tracker, name, lines):
+    """The whole Done list of the current Milestone; a line it had keeps its proof."""
+    m = current(tracker, name)
+    had = {d['line'].casefold(): d for d in done_list(m['body'])}
+    if len({ln.casefold() for ln in lines}) < len(lines):
+        raise Refused('a line is there twice')
+    tracker.write_body(m, with_done_list(m['body'], [dict(had.get(ln.casefold(), {'proof': '', 'met': False}), line=ln) for ln in lines]))
+
+
+def tick(tracker, line, proof):
+    """Mark a line of the current Milestone's Done list met, its proof under it; one already met keeps the proof it has."""
+    for m in (m for m in tracker.maps if CURRENT in m['labels']):
+        lines = done_list(m['body'])
+        found = next((d for d in lines if d['line'].casefold() == line.casefold()), None)
+        if found:
+            if not found['met']:
+                found.update(proof=proof, met=True)
+                tracker.write_body(m, with_done_list(m['body'], lines))
+            return
+    raise Refused(f'the current Milestone\'s Done list has no line "{line}" (`list` shows it)')
+
+
+def done_words(m):
+    """A Milestone's Done list as `list` prints it."""
+    lines = done_list(m['body'])
+    said = [f"Done when ({sum(d['met'] for d in lines)} of {len(lines)}):",
+            *(f"  [x] {d['line']} (proof: {d['proof']})" if d['met'] else f"  [ ] {d['line']}" for d in lines)] if lines else []
+    if lines and all(d['met'] for d in lines) and FINISHED not in m['labels']:
+        said.append(f'Every line is met. Ask the owner: "{finished_question(m["name"])}" Only their yes finishes it.')
+    return said
+
+
 def live(list_agents, notes):
     """(the live leads' now-files, the live agents with their tickets), as board_who.on takes them."""
     try:
@@ -167,7 +231,8 @@ def listing(tracker):
                               if kind == 'Current' and not m['open'] else ''))
     head = {0: ['No Milestone is current.'], 1: []}.get(len(lines['Current']), [
         'Two Milestones are current: `back <n>` with the right one pauses the other.'])
-    return head + [ln for kind in lines.values() for ln in kind]
+    return head + [ln for kind in lines.values() for ln in kind] + [
+        ln for m in tracker.maps if CURRENT in m['labels'] for ln in done_words(m)]
 
 
 def go_to(tracker, m, list_agents, notes):
@@ -197,6 +262,12 @@ def parser():
     sub.add_parser('list', help='every Milestone: current, paused, finished')
     sub.add_parser('start', help='make a Milestone and switch to it').add_argument('name', type=name_arg)
     sub.add_parser('back', help='go back to a paused Milestone').add_argument('name', help='its name or its number')
+    dl = sub.add_parser('done-list', help="write the current Milestone's Done list, all its lines")
+    dl.add_argument('name', help='its name or its number')
+    dl.add_argument('line', nargs='+', type=words_arg)
+    ti = sub.add_parser('tick', help="mark a line of the current Milestone's Done list met")
+    ti.add_argument('line', type=words_arg, help='the line, word for word')
+    ti.add_argument('--proof', required=True, type=words_arg, help="what proves it: a check, a log, a test or the owner's own word")
     return ap
 
 
@@ -205,7 +276,11 @@ def main(argv=None, run_gh=gh, list_agents=board_agents.herdr_agents, notes=kf_s
     try:
         tracker = Tracker(run_gh)
         said = []
-        if a.do != 'list':
+        if a.do == 'done-list':
+            write_done_list(tracker, a.name, a.line)
+        elif a.do == 'tick':
+            tick(tracker, a.line, a.proof)
+        elif a.do != 'list':
             m = find(tracker, a.name) if a.do == 'back' else unfinished(tracker, a.name)
             tracker.make_labels()
             said = go_to(tracker, m or tracker.make_map(a.name), list_agents, notes)

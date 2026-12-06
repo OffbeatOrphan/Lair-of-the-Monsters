@@ -190,6 +190,16 @@ def milestone_name(title):
     return name[:1].upper() + name[1:]
 
 
+def in_words(name):
+    """A Milestone's name inside a sentence: "the Beta", not "The Beta"."""
+    return 'the ' + name[4:] if name.startswith('The ') else name
+
+
+def finished_question(name):
+    """What the owner is asked once every line of the Done list is met; only their yes finishes the Milestone (#652)."""
+    return f'Is {in_words(name)} finished?'
+
+
 def pieces(body):
     """The map body's "Not yet specified" pieces: [{'title', 'waits': [n], 'line'}], each waiting on the tickets its
     "(waits on #n)" names, `line` its words after the name (the one line the page shows, #512)."""
@@ -203,6 +213,16 @@ def pieces(body):
         line = ' '.join(re.sub(r'\(waits on [^)]*\)', '', rest, flags=re.I).lstrip(' :.').split())
         if title:
             out.append({'title': title, 'waits': waits, 'line': line[:1].upper() + line[1:]})
+    return out
+
+
+def done_list(body):
+    """A Milestone's Done list, the checkbox lines of its map's "Done list" section (milestone.py writes them):
+    [{'line', 'proof', 'met'}]. A line is met when it is ticked and its proof stands under it: a tick alone is not."""
+    out = []
+    for tick, text in re.findall(r'^[-*] \[([ xX])\] (.*(?:\n[ \t]+\S.*)*)', section_of(body, 'Done list').replace('\r', ''), re.M):
+        line, proof = (' '.join(x.split()) for x in (*re.split(r'\n[ \t]+Proof:', text, maxsplit=1), '')[:2])
+        out.append({'line': line, 'proof': proof, 'met': tick != ' ' and bool(proof)})
     return out
 
 

@@ -110,7 +110,7 @@ class Tracker:
         if self.half is not None and 'LabelsToLabelable' in query:
             works, self.half = self.half, None
         for name, given in fields[:works]:
-            issue = self.issues[int(re.search(r'Id:"I(\d+)"', given)[1])]
+            issue = self.issues[int(re.search(r'(?:Id|^id):"I(\d+)"', given)[1])]
             ids = re.findall(r'"(?:L|U)_([^"]+)"', given)
             if name == 'addLabelsToLabelable':
                 assert set(ids) <= self.labels, ids
@@ -121,6 +121,8 @@ class Tracker:
                 issue['assignees'] -= set(ids)
             elif name == 'reopenIssue':
                 issue['state'] = 'OPEN'
+            elif name == 'updateIssue':
+                issue['body'] = json.loads(re.search(r'body:(".*")$', given, re.S)[1])
             else:
                 raise AssertionError(name)
         if works < len(fields):
@@ -309,6 +311,76 @@ class List(Milestones):
         self.gh.add(700, 'Map: the TV', [CURRENT])
         self.assertEqual(self.run_it('list')[1], 'Two Milestones are current: `back <n>` with the right one pauses the other.\n'
                                                  'Current: #700 The TV\nCurrent: #484 The Beta\n')
+
+
+class DoneList(Milestones):
+    BODY = '## Destination\n\nThe lamps are lit.\n\n## Not yet specified\n\n- **Notes:** last.\n'
+
+    def setUp(self):
+        super().setUp()
+        self.gh.issues[484]['body'] = self.BODY
+
+    def test_its_lines_are_written_in_the_current_milestones_map_and_the_rest_of_its_text_is_kept(self):
+        code, out, _ = self.run_it('done-list', 'the Beta', 'A film never plays as its sample', 'The list shows within 5 seconds')
+        self.assertEqual((code, self.gh.issues[484]['body']), (0, self.BODY + (
+            '\n## Done list\n\n- [ ] A film never plays as its sample\n- [ ] The list shows within 5 seconds\n')))
+        self.assertIn('Done when (0 of 2):\n  [ ] A film never plays as its sample\n  [ ] The list shows within 5 seconds\n', out)
+
+    def test_a_line_kept_in_a_changed_list_keeps_its_proof_and_the_same_list_writes_nothing(self):
+        self.run_it('done-list', 'the Beta', 'It plays', 'It lists')
+        self.run_it('tick', 'It plays', '--proof', 'the full check of 5 December')
+        self.run_it('done-list', 'the Beta', 'It lists fast', 'It plays')
+        held, writes = self.gh.holds(), self.gh.writes
+        self.assertEqual(self.gh.issues[484]['body'], self.BODY + (
+            '\n## Done list\n\n- [ ] It lists fast\n- [x] It plays\n  Proof: the full check of 5 December\n'))
+        self.assertEqual(self.run_it('done-list', 'the Beta', 'It lists fast', 'It plays')[0], 0)
+        self.assertEqual((self.gh.holds(), self.gh.writes), (held, writes))
+
+    def test_a_list_in_the_middle_of_a_text_typed_on_github_is_changed_in_its_place(self):
+        self.gh.issues[484]['body'] = 'Top “quoted” \\ {x}\r\n\r\n## Done list\r\n\r\n- [ ] It plays\r\n\r\n## Out of scope\r\n\r\n- Candles.\r\n'
+        self.run_it('tick', 'it  plays', '--proof', 'your word, 6 December')
+        self.assertEqual(self.gh.issues[484]['body'], 'Top “quoted” \\ {x}\r\n\r\n## Done list\n\n- [x] It plays\n  Proof: your word, 6 December\n'
+                                                      '\n## Out of scope\r\n\r\n- Candles.\r\n')
+
+    def test_a_line_is_ticked_only_with_its_proof(self):
+        self.run_it('done-list', 'the Beta', 'It plays', 'It lists')
+        held = self.gh.holds()
+        for argv in (['tick', 'It plays'], ['tick', 'It plays', '--proof', ' ']):
+            with self.subTest(argv), self.assertRaises(SystemExit) as end:
+                self.run_it(*argv)
+            self.assertEqual((end.exception.code, self.gh.holds()), (2, held))
+        code, out, _ = self.run_it('tick', 'It plays', '--proof', 'the full check of 5 December')
+        self.assertEqual((code, out), (0, 'Current: #484 The Beta\nDone when (1 of 2):\n'
+                                          '  [x] It plays (proof: the full check of 5 December)\n  [ ] It lists\n'))
+
+    def test_a_line_ticked_by_hand_with_no_proof_is_not_met(self):
+        self.gh.issues[484]['body'] = '## Done list\n\n- [x] It plays\n'
+        self.assertIn('Done when (0 of 1):\n  [ ] It plays\n', self.run_it('list')[1])
+
+    def test_ticking_twice_writes_once_and_keeps_the_first_proof(self):
+        self.run_it('done-list', 'the Beta', 'It plays')
+        self.run_it('tick', 'It plays', '--proof', 'one')
+        held, writes = self.gh.holds(), self.gh.writes
+        self.assertEqual(self.run_it('tick', 'It plays', '--proof', 'two')[0], 0)
+        self.assertEqual((self.gh.holds(), self.gh.writes), (held, writes))
+
+    def test_the_last_line_met_says_to_ask_the_owner_by_name_and_finishes_nothing(self):
+        self.run_it('done-list', 'the Beta', 'It plays')
+        out = self.run_it('tick', 'It plays', '--proof', 'one')[1]
+        self.assertIn('Every line is met. Ask the owner: "Is the Beta finished?" Only their yes finishes it.\n', out)
+        self.assertEqual((self.gh.holding(CURRENT), self.gh.holding(FINISHED)), ([484], []))
+
+    def test_what_cannot_be_written_is_refused_with_nothing_written(self):
+        self.gh.labels |= {PAUSED}
+        self.gh.add(700, 'Map: the TV', [PAUSED])
+        self.run_it('done-list', 'the Beta', 'It plays')
+        held = self.gh.holds()
+        for argv, said in ((['done-list', 'the TV', 'A'], '#700 The TV is paused'), (['done-list', 'the Moon', 'A'], 'no Milestone'),
+                           (['done-list', 'the Beta', 'A', ' a '], 'twice'), (['tick', 'It sings', '--proof', 'x'], 'no line "It sings"')):
+            with self.subTest(argv):
+                code, _, err = self.run_it(*argv)
+                self.assertEqual((code, self.gh.holds()), (1, held))
+                self.assertIn(said, err)
 
 
 class Finished(Milestones):
