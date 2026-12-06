@@ -428,11 +428,11 @@ A grilling's answers file (`grill-*.md`) is kept in the notes repo (`~/kaijuflow
 - **Why:** "Yes" (owner, 2026-12-02, item 5 of the retro of #394: four grilling files at the repo root rode on `title-lookup-369` to one merge from main, and fix-up 3 moved them to the notes repo).
 - **Enforced by:** `grillcheck.py` (`test_grill_check.py`, in `npm run check:brain`; #480).
 
-### Finished agents' panes close 30 minutes after the merge
+### Finished agents' panes close at once
 
-A finished agent's pane, its report saved, closes 30 minutes after its work is merged.
+A finished agent's pane closes at once when its work is merged (a spec's builder: into the integration branch, and pushed), everything is saved and nobody needs the agent any more, and one that has something the owner must read or answer stays open with a red line (`kf-ask`) and an alert (`kf-alert`).
 
-- **Why:** "yes to all srule" (owner, 2026-12-06, asked whether a helper's window should close 30 minutes after its work is merged; #663). Before, at the handoff: "it was okay that they closed, because sometimes I don't ever know whether if a pane can be closed or not, and I always have to ask, and it has to figure it out. But it was closing so fast that I didn't have a chance to read it" and "yeah, I guess we can go with A for now. I can always change that in the future." (owner, 2026-12-02, the retro of #394).
+- **Why:** "I think it should close the agents not 30 minutes but immediately uh after it's merged and everything saved and whatever it doesn't need them anymore. Um unless it needs me to read something. And if it does need me to read something, it should ad alert me or make a red thing or something." and "I'm tired of always having to wonder w if agents can be closed or not." (owner, 2026-12-06, with 20 helpers open and 2 working; then "Yeah, S rule, yes."). Before, 30 minutes after the merge: "yes to all srule" (owner, 2026-12-06, asked whether a helper's window should close 30 minutes after its work is merged; #663). Before, at the handoff: "it was okay that they closed, because sometimes I don't ever know whether if a pane can be closed or not, and I always have to ask, and it has to figure it out. But it was closing so fast that I didn't have a chance to read it" and "yeah, I guess we can go with A for now. I can always change that in the future." (owner, 2026-12-02, the retro of #394).
 - **Enforced by:** by hand until #674 builds its tool.
 
 ### The Wayfinder runs on Opus high
