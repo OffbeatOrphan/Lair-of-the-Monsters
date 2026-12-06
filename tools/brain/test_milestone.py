@@ -623,14 +623,29 @@ class CutShort(Milestones):
                 self.assertEqual(self.gh.holds(), whole)
         self.assertEqual((self.gh.issues[484]['state'], self.gh.issues[484]['labels']), ('CLOSED', {FINISHED}))
 
+    def test_github_gone_at_a_write_says_it_could_not_look_again(self):
+        def gone(args, held=self.gh):
+            if '--method' in args or any(a.startswith('query=mutation') for a in args):
+                gone.down = True
+            if getattr(gone, 'down', False):
+                raise milestone.GhError('HTTP 502')
+            return held(args)
+        self.gh = gone
+        self.assertEqual(self.run_it('start', 'Better search'), (1, '', 'milestone.py: HTTP 502. GitHub may have done only part of it, and '
+                                                                        'what is current cannot be read. Run it again.\n'))
+
     def test_github_doing_half_a_switch_is_put_right_by_the_next_run(self):
         for half in range(4):
             with self.subTest(half):
-                self.gh.issues[484]['labels'] = {CURRENT}
+                self.gh.issues[484].update(labels={CURRENT}, title='Map: Beta')
                 self.gh.issues.pop(647, None)
                 self.gh.half = half
-                self.assertEqual(self.run_it('start', 'Better search')[0], 1)
+                code, _, err = self.run_it('start', 'Better search')
                 self.assertNotEqual(self.gh.holding(CURRENT), [])  # never none
+                now = {0: '#484 Beta', 1: '#647 Better search and #484 Beta', 2: '#647 Better search and #484 Beta',
+                       3: '#647 Better search and #484 Beta'}[half]
+                self.assertEqual((code, err), (1, 'milestone.py: gh: Something went wrong while executing your query. GitHub may have '
+                                                  f'done only part of it. Current now: {now}. Run it again.\n'))
                 self.assertEqual(self.run_it('start', 'Better search')[0], 0)
                 self.assertEqual((self.gh.holding(CURRENT), self.gh.holding(PAUSED)), ([647], [484]))
 

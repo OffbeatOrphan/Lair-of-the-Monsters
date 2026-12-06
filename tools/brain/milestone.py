@@ -14,8 +14,9 @@ Only the owner sets or changes the Milestone (rules.md, "Only the owner sets the
 A Milestone is an issue, its map (label `spec`), with its steps as sub-issues and one of these labels: `milestone:current`
 (one open map), `milestone:paused`, `milestone:finished` (kf_state.py), the last with a line `Finished: 2026-12-06` in its text.
 
-A switch is one request to GitHub, so a run cut short leaves the old Milestone current or the new one, never two or none. Run
-again, it carries on where it stopped; with nothing left to do it writes nothing. A paused Milestone keeps its tickets, and
+A switch is one request to GitHub, so a run cut short leaves the old Milestone current or the new one, never none. Should GitHub
+do only part of a request, two can be current (the board then shows the lower number): the command looks again and says what is
+current. Run again, it carries on where it stopped; with nothing left to do it writes nothing. A paused Milestone keeps its tickets, and
 their claims: whoever is on one finishes it. Going back to it frees its open tickets to start (no assignee), but for those a
 live session is on, or on the spec above or a ticket below: those are named. `start` with a paused one's name goes back to it.
 The Done list is the map's "Done list" section: checkbox lines, a met one ticked with a `Proof:` line under it (ticked by hand
@@ -91,7 +92,7 @@ class Tracker:
     """The Milestones' maps as GitHub has them, newest first, and the writes."""
 
     def __init__(self, run_gh):
-        self.run_gh = run_gh
+        self.run_gh, self.wrote = run_gh, False  # wrote: a write was sent, whatever came back
         self.read()
 
     def read(self):
@@ -102,6 +103,7 @@ class Tracker:
                       'body': m['body'] or '', 'labels': {x['name'] for x in m['labels']['nodes']}} for m in repo['issues']['nodes']]
 
     def _post(self, what, *fields):
+        self.wrote = True
         return json.loads(self.run_gh(['api', '--method', 'POST', f'repos/{{owner}}/{{repo}}/{what}',
                                        *(x for f in fields for x in ('-f', f))]))
 
@@ -110,6 +112,7 @@ class Tracker:
         said = ' '.join(f'm{i}:{name}(input:{{{",".join(f"{k}:{json.dumps(v, ensure_ascii=False)}" for k, v in given.items())}}}){{clientMutationId}}'
                         for i, (name, given) in enumerate(fields))
         if fields:
+            self.wrote = True
             self.run_gh(['api', 'graphql', '-f', f'query=mutation{{{said}}}'])
 
     def make_labels(self):
@@ -308,6 +311,17 @@ def listing(tracker):
         ln for m in tracker.maps if CURRENT in m['labels'] for ln in done_words(m)]
 
 
+def half_done(tracker):
+    """What to say after a write GitHub answered with an error: what is current, looked at again."""
+    said = 'GitHub may have done only part of it'
+    try:
+        tracker.read()
+    except (GhError, ValueError):
+        return f'{said}, and what is current cannot be read. Run it again.'
+    now = ' and '.join(f"#{m['number']} {m['name']}" for m in tracker.maps if CURRENT in m['labels'])
+    return f"{said}. Current now: {now or 'none'}. Run it again."
+
+
 def go_to(tracker, m, list_agents, notes):
     """Switch to a Milestone. A paused one's tickets are freed first: cut short between the two, it is still paused and the
     next run carries on; once it is current its claims are never touched. Returns what to say of the claims."""
@@ -347,7 +361,7 @@ def parser():
 
 
 def main(argv=None, run_gh=gh, list_agents=board_agents.herdr_agents, notes=kf_state.NOTES, today=None):
-    a = parser().parse_args(argv)
+    a, tracker = parser().parse_args(argv), None
     try:
         tracker = Tracker(run_gh)
         said = []
@@ -363,7 +377,8 @@ def main(argv=None, run_gh=gh, list_agents=board_agents.herdr_agents, notes=kf_s
             said = go_to(tracker, m or tracker.make_map(a.name), list_agents, notes)
         print('\n'.join(listing(tracker) + said))
     except (GhError, Refused, ValueError) as ex:  # ValueError: gh printed no JSON
-        print(f'milestone.py: {ex}', file=sys.stderr)
+        half = tracker and tracker.wrote and not isinstance(ex, Refused)
+        print(f'milestone.py: {ex}' + (f'. {half_done(tracker)}' if half else ''), file=sys.stderr)
         return 1
     return 0
 
