@@ -928,6 +928,129 @@ class SecondInstall(DockerWorld):
         self.assertNotIn("The TV's link", out)
 
 
+class SettingsCopiedFirst(DockerWorld):
+    """An install over a kept folder copies the settings first, so the step by hand from 0.1.0 (which has no Updater) to
+    the next Version has a way back (#616)."""
+
+    NEXT, NEXT_IMAGE = 'v0.1.1', KF_IMAGE.replace('a' * 64, 'b' * 64)
+
+    def setUp(self):
+        super().setUp()
+        self.copies = os.path.join(self.folder, 'copies')
+        with open(os.path.join(REPO, 'docker-compose.yml')) as f:
+            text = publishversion.version_compose(f.read(), '0.1.1', self.NEXT_IMAGE)[0]
+        self.laptop.downloads[RELEASE.replace(TAG, self.NEXT) + 'docker-compose.yml'] = text.encode()
+
+    def install_tag(self, tag):
+        self.laptop.asked.clear()
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
+            code = kaijuflow.main(['install', tag], self.laptop)
+        return code, out.getvalue()
+
+    def used_and_removed(self):
+        """0.1.0 installed, used (settings, AltMount's database) and removed: the folder as it is kept."""
+        self.installed()
+        os.makedirs(os.path.join(self.folder, 'altmount', 'metadata', 'film'))
+        for path, data in (('altmount/altmount.db', b'database of 0.1.0\x00'), ('altmount/metadata/film/a.meta', b'a')):
+            with open(os.path.join(self.folder, path), 'wb') as f:
+                f.write(data)
+        self.assertEqual(self.remove()[0], 0)
+        return tree(self.folder)
+
+    def copy(self):
+        """The one copy there is."""
+        name, = os.listdir(self.copies)
+        return os.path.join(self.copies, name)
+
+    def assert_changed_nothing(self, kept):
+        left = {p: v for p, v in tree(self.folder).items() if p != 'copies/'}  # the empty folder may be there
+        self.assertEqual(left, kept)
+        self.assertFalse([a for a in self.laptop.ran if 'up' in a], 'compose was started')
+
+    def test_both_settings_folders_the_compose_file_and_the_values_are_copied_before_anything_changes(self):
+        kept = self.used_and_removed()
+        self.laptop.owners.clear()
+        code, out = self.install_tag(self.NEXT)
+        self.assertEqual(code, 0, out)
+        copy = self.copy()
+        self.assertTrue(copy.endswith('-0.1.0'), copy)  # named with the Version it holds, as the Updater's are (#574)
+        held = tree(copy)
+        self.assertIn('HOW-TO-GO-BACK.txt', held)
+        self.assertEqual({p: v for p, v in held.items() if p != 'HOW-TO-GO-BACK.txt'}, kept)
+        self.assertIn(f'Copied your settings to {copy}', out)
+        self.assertLess(out.index('Copied your settings'), out.index('Making '))
+        for path in ['', *held]:  # the user's, and readable by the user only
+            path = os.path.join(copy, path.rstrip('/')).rstrip('/')
+            self.assertEqual(os.stat(path).st_mode & 0o077, 0, path)
+        self.assertEqual(os.stat(self.copies).st_mode & 0o077, 0)
+        mine = {p for p, who in self.laptop.owners.items() if who == (UID, GID)}
+        part = {re.sub(r'/copies/\.(.+)\.part', r'/copies/\1', p) for p in mine}  # given while the copy was being made
+        rel = os.path.relpath(copy, self.home)
+        self.assertLessEqual({rel, *(os.path.join(rel, p.rstrip('/')) for p in held)}, part)
+
+    def test_the_way_back_as_written_puts_the_old_version_back_with_its_settings(self):
+        self.laptop.listening = {1337}  # KaijuFlow on 1338
+        kept = self.used_and_removed()
+        code, out = self.install_tag(self.NEXT)
+        self.assertEqual(code, 0, out)
+        with open(os.path.join(self.copy(), 'HOW-TO-GO-BACK.txt')) as f:
+            way = f.read()
+        self.assertIn(way.strip(), out)  # said at the end too
+        with open(os.path.join(self.folder, 'altmount', 'altmount.db'), 'wb') as f:
+            f.write(b'moved forward: the old AltMount cannot read it')
+        # the three steps, in the order written
+        line = next(x.strip() for x in way.splitlines() if x.strip().startswith('cd '))
+        steps = [way.index('removal line'), way.index(line), way.index('releases/tag/v0.1.0')]
+        self.assertEqual(steps, sorted(steps))
+        self.assertEqual(self.remove()[0], 0)
+        subprocess.run(['sh', '-c', line], check=True, cwd='/', capture_output=True)
+        code, out = self.install_tag(TAG)
+        self.assertEqual(code, 0, out)
+        self.assertEqual(self.laptop.at_start['docker-compose.yml'].encode(), kept['docker-compose.yml'])
+        self.assertEqual(values(self.laptop.at_start['.env'])['KAIJUFLOW_PORT'], '1338')
+        now = tree(self.folder)
+        for path in (p for p in kept if p.startswith(('config', 'altmount'))):
+            self.assertEqual(now[path], kept[path], path)
+        left, = (d for d in os.listdir(self.folder) if d.startswith('left-'))  # the newer settings: set aside, not lost
+        self.assertIn(b'moved forward', now[f'{left}/altmount/altmount.db'])
+
+    def test_a_new_version_that_does_not_start_says_the_way_back(self):
+        self.used_and_removed()
+        self.laptop.up_fails = 'container kaijuflow-altmount-1 is unhealthy'
+        code, out = self.install_tag(self.NEXT)
+        self.assertEqual(code, 1)
+        with open(os.path.join(self.copy(), 'HOW-TO-GO-BACK.txt')) as f:
+            self.assertIn(f.read().strip(), out[out.index('KaijuFlow did not start'):])
+
+    def test_a_copy_that_fails_stops_the_install_with_nothing_changed_and_no_half_copy(self):
+        kept = self.used_and_removed()
+        self.laptop.ran.clear()
+        os.chmod(os.path.join(self.folder, 'altmount', 'altmount.db'), 0)
+        if os.access(os.path.join(self.folder, 'altmount', 'altmount.db'), os.R_OK):
+            self.skipTest('run as root, who can read any file')
+        code, out = self.install_tag(self.NEXT)
+        os.chmod(os.path.join(self.folder, 'altmount', 'altmount.db'), 0o600)
+        self.assertEqual(code, 1, out)
+        self.assertIn('Could not copy your settings', out)
+        self.assertIn('Nothing was changed', out)
+        self.assert_changed_nothing(kept)
+
+    def test_every_install_over_a_kept_folder_makes_its_own_copy_and_removes_none(self):
+        self.used_and_removed()
+        for n in range(1, 6):
+            self.assertEqual(self.install_tag(self.NEXT)[0], 0)
+            self.assertEqual(len(os.listdir(self.copies)), n)
+            self.assertEqual(self.remove()[0], 0)
+            self.laptop.clock += 60
+
+    def test_a_first_install_copies_nothing(self):
+        code, out = self.install()
+        self.assertEqual(code, 0, out)
+        self.assertFalse(os.path.exists(self.copies))
+        self.assertNotIn('go back', out)
+
+
 class LinksInTheFolder(DockerWorld):
     """The program runs as root, and KaijuFlow's and AltMount's containers can write config/ and altmount/ (KaijuFlow's
     as root): a link planted in the folder never makes the install write, or give the user, a file outside it (story 37,
