@@ -15,7 +15,7 @@ import board_now
 import board_snapshot as bs
 import board_who
 import kf_state
-from board_words import NEXT_SAY, purpose, section_of
+from board_words import NEXT_SAY, in_words, purpose, section_of
 
 # what the main quest says with no map labelled `milestone:current`, and with one that has no step yet (only the owner sets
 # the Milestone, with /milestone: rules.md "Only the owner sets the Milestone"; commands in backticks, board_words.say)
@@ -190,11 +190,6 @@ def milestone_name(title):
     name = re.sub(r'\s*\([^()]*\)\s*$', '', re.sub(r'^\s*map:\s*', '', clean(title), flags=re.I)).strip()
     name = re.sub(r'^the road to\s+', '', name, flags=re.I)
     return name[:1].upper() + name[1:]
-
-
-def in_words(name):
-    """A Milestone's name inside a sentence: "the Beta", not "The Beta"."""
-    return 'the ' + name[4:] if name.startswith('The ') else name
 
 
 def finished_question(name):

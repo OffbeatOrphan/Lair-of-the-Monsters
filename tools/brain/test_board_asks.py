@@ -102,6 +102,9 @@ class OffTheRoad(unittest.TestCase):
             with self.subTest(above):
                 self.assertEqual('Say: fix PR #586' in self.box(*above), shown)
 
+    def test_a_broken_pr_left_over_from_a_finished_milestone_waits_for_the_next_sort(self):  # #652
+        self.assertNotIn('#586', self.box(530, 700, maps=[*s.MILESTONE_NODES, s.milestone_node(700, 'milestone:finished')]))
+
     def test_one_ticket_of_several_on_the_road_is_enough(self):
         node = s.pr_node(dict(s.PRS[0], closes=[{'number': 1, 'title': 'x', 'parent': None}, {'number': 2, 'title': 'x', 'parent': s.under(800)}]))
         self.assertNotIn('#831', Board([], prs=[node], maps=self.MAPS).box('side'))

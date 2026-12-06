@@ -12,7 +12,7 @@ import os
 import board_snapshot as bs
 import board_who
 import kf_now
-from board_words import NEXT_SAY, e, say
+from board_words import NEXT_SAY, e, in_words, say
 
 FIELDS = ('session', 'at', 'doing', 'ticket', 'next', 'waits_on', 'story', 'how', 'paused')
 
@@ -185,8 +185,9 @@ def _no_step_html(snap):
     """What the box says with no step open: what the Done list still waits for, or that it is met (#652)."""
     missing = [d['line'].rstrip('.') for d in (bs.milestone_of(snap) or {'done': []})['done'] if not d['met']]
     if bs.all_met(snap):
-        head, how = 'Every line of the Done list is met.', 'Say whether it is finished: see Waits on you.'
-    elif missing:
+        return ('<div class="big">Every line of the Done list is met</div><div class="story"><b>What to do:</b> Say whether '
+                f'{e(in_words(bs.milestone_of(snap)["title"]))} is finished: see Waits on you.</div>')
+    if missing:
         head, how = f"No step is open. Not met yet: {'; '.join(missing)}.", 'Type `/milestone` to plan what is missing.'
     elif bs.milestone_of(snap) and snap['quest']['paths']:
         head, how = 'No step is open, and no Done list says when it is finished.', 'Type `/milestone` to write one.'

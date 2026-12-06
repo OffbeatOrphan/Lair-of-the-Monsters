@@ -18,7 +18,7 @@ import board_quest_page as bqp
 import board_snapshot as bs
 import board_who
 import kf_state
-from board_words import NEXT_SAY, e, purpose, say
+from board_words import NEXT_SAY, e, in_words, purpose, say
 
 ISSUES = 'nodes{number title url body state}'
 CHORES = f'chores: issues(labels:["chore"],states:OPEN,first:30,orderBy:{{field:CREATED_AT,direction:ASC}}){{{ISSUES}}}'
@@ -104,10 +104,9 @@ def _stuck(pr):
 
 
 def on_a_milestone(repository, issues, road):
-    """Whether a ticket is the Road's or a paused Milestone's: is_on(number). It is when it is, or is under, such a map or
+    """Whether a ticket is the Road's, a paused Milestone's or left over from a finished one (the next sort's, #652): is_on(number). It is when it is, or is under, such a map or
     a step the main quest draws (a step's blocker is drawn and may be on no map)."""
-    maps = {m['number'] for m in repository['milestones']['nodes']
-            if {x['name'] for x in m['labels']['nodes']} & {kf_state.CURRENT, kf_state.PAUSED}}
+    maps = {m['number'] for m in repository['milestones']['nodes']}
     steps = {st['number'] for p in (road or {}).get('paths') or [] for st in bs.steps(p['items']) if st['number']}
     parent = {n: (i.get('parent') or {}).get('number') for n, i in (issues or {}).items()}
     closing = [c for p in repository['pullRequests']['nodes'] for c in p['closingIssuesReferences']['nodes']]
@@ -261,7 +260,7 @@ def _about_the_milestone(snap):
     if bs.finished(snap):
         return [{'what': 'Pick your next Milestone', 'say': NEXT_SAY}]
     return [{'what': board_quest.finished_question(m['title']), 'say': 'Every line of its Done list is met. Say '
-             f"`yes, {board_quest.in_words(m['title'])} is finished` in any session, or say what is missing."}] if bs.all_met(snap) else []
+             f"`yes, {in_words(m['title'])} is finished` in any session, or say what is missing."}] if bs.all_met(snap) else []
 
 
 def waits_html(snap):
@@ -322,5 +321,5 @@ CSS = '''
 .compact li.later{font-size:16px}
 .compact li[data-done]{color:var(--gold)}
 .say{display:block;font-size:15px;color:var(--muted);margin-top:2px}
-.say code{background:var(--panel);border-radius:5px;padding:0 5px;color:var(--ink);font-size:14px;white-space:normal;overflow-wrap:anywhere}
+.say code{display:inline-block;max-width:100%;background:var(--panel);border-radius:5px;padding:0 5px;color:var(--ink);font-size:14px;white-space:normal;overflow-wrap:anywhere}
 '''

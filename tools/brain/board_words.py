@@ -29,6 +29,11 @@ def say(text):
     return ''.join(f'<code>{e(p)}</code>' if i % 2 else e(p) for i, p in enumerate(parts))
 
 
+def in_words(name):
+    """A Milestone's name inside a sentence: "the Beta", not "The Beta"."""
+    return 'the ' + name[4:] if name.startswith('The ') else name
+
+
 def plain(md):
     """Markdown to plain words: links to their text, emphasis and code marks dropped, spaces folded."""
     s = re.sub(r'!?\[([^\]]*)\]\([^)]*\)', r'\1', md)

@@ -29,7 +29,8 @@ import time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # python3 -I leaves it off sys.path
 import caselog  # noqa: E402
 import kf_state  # noqa: E402
-from board_quest import in_words, milestone_name  # noqa: E402
+from board_quest import milestone_name  # noqa: E402
+from board_words import in_words  # noqa: E402
 
 DEFAULT_PARENT, LOOSE = kf_state.OFF_ROAD, kf_state.LOOSE
 NO_MILESTONE = f'No Milestone is set (only the owner sets one). Off the Road (#{DEFAULT_PARENT}):'
@@ -121,7 +122,7 @@ def left_over(issue):
     up, name = issue['parent'], True
     while up:
         if kf_state.FINISHED in labels_of(up):
-            return True, up['title'] if name and not labels_of(issue) & ELSEWHERE else None
+            return True, up['title'] if name and not labels_of(issue) & (ELSEWHERE - {'side-quest'}) else None
         name = name and up['state'] == 'CLOSED'
         up = up.get('parent')
     return False, None

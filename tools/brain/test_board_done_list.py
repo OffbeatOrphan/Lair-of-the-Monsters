@@ -62,7 +62,9 @@ class DoneList(unittest.TestCase):
         self.assertIn('Done when (2 of 2)', text_of(b.page))
         self.assertIn('Waits on you Is the Beta finished? Every line of its Done list is met. Say yes, the Beta is finished in any '
                       'session, or say what is missing.', words)
-        self.assertIn('Current objective Every line of the Done list is met. What to do: Say whether it is finished: see Waits on you.', words)
+        self.assertIn('Current objective Every line of the Done list is met What to do: Say whether the Beta is finished: see Waits on you.', words)
+        self.assertIn('<div class="big">Every line of the Done list is met</div>', box)
+        self.assertRegex(b.page, r'\.say code\{[^}]*display:inline-block;max-width:100%')  # the words to say stay in one piece
         self.assertNotIn('Milestone finished', words)
         self.assertNotIn('gold', box)
         self.assertNotIn('class="strip"', b.page)  # it stops no work
