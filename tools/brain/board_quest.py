@@ -15,10 +15,10 @@ import board_snapshot as bs
 import board_who
 from board_words import purpose, section_of
 
-# what the main quest says when no map is labelled `milestone:current` (only the owner sets it: rules.md "Only the owner
-# sets the Milestone"; commands in backticks, board_words.say)
-NO_MILESTONE_SAY = ('No milestone is set. Only you set one: say in any session `make map #<n> the current milestone` '
-                    '(it labels that map `milestone:current`).')
+# what the main quest says with no map labelled `milestone:current`, and with one that has no step yet (only the owner sets
+# the Milestone, with /milestone: rules.md "Only the owner sets the Milestone"; commands in backticks, board_words.say)
+NO_MILESTONE_SAY = 'No Milestone is set. Type `/milestone`, then say what you want next.'
+PLANNED_SAY = 'This Milestone is being planned. Its steps show here once you approve them. To carry on, type `/milestone`.'
 OWNER_LABELS = {'wayfinder:grilling', 'ready-for-human', 'needs-info'}  # a step the owner starts in a session
 AGENT_LABELS = {'ready-for-agent'}  # a step an agent does
 

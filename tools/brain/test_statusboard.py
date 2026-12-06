@@ -150,7 +150,7 @@ class PageFromSnapshot(unittest.TestCase):
         self.assertIn('could not read (x)', text_of(sb.page(s.snapshot(errors=['Running check: could not read (x)']))))
 
     def test_no_milestone_and_a_quest_not_read_yet(self):
-        self.assertIn('No milestone is set', text_of(section(sb.page(s.snapshot(quest=s.NO_MILESTONE, now=None)), 'quest')))
+        self.assertIn('No Milestone is set', text_of(section(sb.page(s.snapshot(quest=s.NO_MILESTONE, now=None)), 'quest')))
         self.assertIn('not read yet', text_of(section(sb.page(s.snapshot(quest=None, now=None)), 'quest')))
 
     def test_four_paths_and_every_state(self):

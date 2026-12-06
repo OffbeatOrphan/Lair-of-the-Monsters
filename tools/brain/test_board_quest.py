@@ -319,6 +319,28 @@ class Gather(unittest.TestCase):
                                                 'a new session: /kf #812')
         self.assertIn('<li class="step claimed" data-state="claimed" data-number="812"', page)
 
+    def quest_card(self, *maps):
+        """The main quest card the page draws from what the gatherer reads, with no session leading."""
+        import statusboard as sb
+        self.ctx.tracker = {'quest': {'issues': {'nodes': list(maps)}}}
+        page = sb.page(s.snapshot(now=None, leads=[], quest=bq.gather(self.ctx)['quest']))
+        return page[page.index('id="quest"'):page.index('<!--quest-->')]
+
+    def test_a_new_milestone_with_no_step_says_it_is_being_planned(self):
+        import milestone
+        new = dict(s.issue_node(900, milestone.title_of('brighter lamps'), labels=['spec', 'milestone:current'], body=milestone.BODY),
+                   subIssues={'nodes': []})
+        planned = self.quest_card(new)
+        self.assertIn('>Brighter lamps</a>', planned)
+        self.assertIn('This Milestone is being planned. Its steps show here once you approve them. To carry on, type '
+                      '<code>/milestone</code>.', planned)
+        self.assertNotIn('class="paths"', planned)
+        new['subIssues']['nodes'] = [s.issue_node(901, 'A step')]
+        self.assertNotIn('being planned', self.quest_card(new))
+
+    def test_with_none_set_it_says_milestone(self):
+        self.assertIn('No Milestone is set. Type <code>/milestone</code>, then say what you want next.', self.quest_card())
+
     def test_not_read_yet_keeps_what_the_snapshot_has(self):
         self.ctx.tracker = None
         self.assertEqual(bq.gather(self.ctx), {})
@@ -330,18 +352,6 @@ class Gather(unittest.TestCase):
         self.assertEqual(got['quest']['milestone']['number'], 800)
         self.assertEqual(got['errors'], ['Two maps are labelled milestone:current (#800, #900): showing #800; '
                                          'only the owner moves the label.'])
-
-
-class OnThePage(unittest.TestCase):
-    """The page drawn from what read_quest gives (statusboard.page, the service's page builder)."""
-
-    def test_no_milestone_says_so_and_what_to_say(self):
-        import statusboard as sb
-        page = sb.page(s.snapshot(now=None, quest=bq.read_quest([], {})))
-        quest = page[page.index('id="quest"'):page.index('<!--quest-->')]
-        self.assertIn('No milestone is set.', quest)
-        self.assertIn('<code>make map #', quest)
-        self.assertIn('the current milestone</code>', quest)
 
 
 class PathShape(unittest.TestCase):
