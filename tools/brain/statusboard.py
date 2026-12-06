@@ -141,7 +141,7 @@ class Gatherer:
     def _tracker(self):
         asked = board_asked(self.notes)
         if (self.tried_at is not None and self.clock() - self.tried_at < TRACKER_EVERY
-                and (asked is None or self.tried_at - asked >= SETTLE)):
+                and (asked is None or asked > self.clock() or self.tried_at - asked >= SETTLE)):
             return
         self.tried_at = self.clock()
 

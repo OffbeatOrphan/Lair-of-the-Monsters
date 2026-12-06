@@ -56,7 +56,7 @@ def write(where, name, data):
 
 def ask_board(notes):
     """Ask the status board to read GitHub again now, not at its next two minutes (#656): it looks at the file's time."""
-    write(os.path.join(notes, 'board'), 'read-again', {'by': 'milestone.py'})
+    write(os.path.join(notes, 'board'), 'read-again', {'asked': 'read GitHub again'})
 
 
 def board_asked(notes):

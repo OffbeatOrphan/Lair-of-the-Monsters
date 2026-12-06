@@ -303,6 +303,9 @@ class GatherTheWholeBoard(unittest.TestCase):
         # read at once, and again until a read began 20 s after it: GitHub's answer can lag behind a write
         self.assertEqual([asked(10) for _ in range(5)], [True, True, True, False, False])
         self.assertTrue(asked(sb.TRACKER_EVERY))
+        ahead = self.clock[0] + 3600  # written while the clock was wrong: never a reason to ask without end (#656 review)
+        os.utime(kf_state.path_of(os.path.join(self.gather.notes, 'board'), 'read-again'), (ahead, ahead))
+        self.assertEqual([asked(10) for _ in range(5)], [False] * 5)
 
     def test_a_pr_whose_conflicts_github_does_not_know_yet_keeps_what_the_board_last_knew(self):
         # #653 (the audit's PR #586 came and went): after a merge to main GitHub says UNKNOWN until it has worked it out
