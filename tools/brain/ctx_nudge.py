@@ -1,4 +1,4 @@
-"""The lead's hook: once its context is big, nudge it to hand off at the next stopping point.
+"""The lead's hook: past 60k tokens, tell it once to stop reading; past 120k, nudge it to hand off at the next stopping point.
 
 A long KaijuFlow lead re-sends its whole history every turn (context-1203/context-base-report.md, Part 2). No hook can
 clear or restart an open session, and automatic compaction is off (the owner's choice, #618), so this one asks the lead:
@@ -9,12 +9,16 @@ clear or restart an open session, and automatic compaction is off (the owner's c
   (`kf-ask`), the nudge waits until it is cleared.
 - **UserPromptSubmit:** past FIRST, each message of the owner's reaches the lead with one line beside it, so an answer
   that ends a "Never at" brings the reminder again. It costs no turn and the owner does not see it.
+- **PostToolUse:** past READING tokens the lead is told, in the middle of its turn and once per session, to stop reading
+  and send a helper (#668; the owner, 2026-12-06: "everything yes"). When no tool call comes first, the owner's next
+  message brings it. A subagent's tool call (`agent_id`) is not the lead's.
 
-It never overrides "Never at". Both are registered in the main checkout's .claude/settings.local.json only (owner's "ok",
+It never overrides "Never at". All are registered in the main checkout's .claude/settings.local.json only (owner's "ok",
 2026-12-03). Only a lead is nudged: the session's cwd is exactly ~/code/KaijuFlow (builder worktrees read that file too)
 and `kf-agent` did not start it (it sets KF_AGENT in its agents' panes). Never when stop_hook_active is true (its own
 block just ran), and any error lets the session go on.
-State: ~/.cache/kf-ctx-nudge/<session_id>, the last step it nudged at (-1 below FIRST, so a compaction re-arms it).
+State: ~/.cache/kf-ctx-nudge/<session_id>, the last step it nudged at (-1 below FIRST, so a compaction re-arms it), and
+<session_id>.reading, there once the 60k line was given.
 
     echo '<hook payload>' | python3 -I tools/brain/ctx_nudge.py
 """
@@ -24,8 +28,13 @@ import re
 import subprocess
 import sys
 
+READING = 60_000
 FIRST = 120_000
 STEP = 40_000
+STOP_READING = ("Context is {k}k tokens. Stop reading files, logs and long tickets yourself: from here on send a helper "
+                "(`kf-agent <name> --job read ...`, its report opening with a summary of at most 15 lines) and read only "
+                "the summary `kf-wait-agent` prints. Carry on with your task: this is no reason to hand off, and it needs "
+                "no reply.")
 REASON = ("Context is {k}k tokens. If this is a stopping point in docs/agents/resume.md \"Fresh session\", hand off now "
           "(lead file and Next command line, push the note, kf-next). If it is not, carry on and hand off at the next "
           "one. This nudge never overrides \"Never at\": with a question to the owner open, do not hand off; put the "
@@ -77,23 +86,42 @@ def question_open():
         return False
 
 
+def state_file(payload):
+    """The session's state file, its folder made; None without a session id."""
+    session = re.sub(r'[^A-Za-z0-9_-]', '', str(payload.get('session_id') or ''))
+    folder = os.path.join(os.path.expanduser('~'), '.cache', 'kf-ctx-nudge')
+    os.makedirs(folder, exist_ok=True)
+    return os.path.join(folder, session) if session else None
+
+
+def stop_reading(payload):
+    """The 60k line, the first time this session is past READING; else None."""
+    state = state_file(payload)
+    if not state or payload.get('agent_id') or os.path.exists(f'{state}.reading'):  # looked at before the transcript
+        return None
+    tokens = context_size(payload.get('transcript_path') or '')
+    if tokens < READING:
+        return None
+    try:
+        open(f'{state}.reading', 'x').close()  # two tool calls can end at once: one of them gives it
+    except FileExistsError:
+        return None
+    return STOP_READING.format(k=tokens // 1000)
+
+
 def after_owner(payload):
     """The line the lead gets beside the owner's message, or None."""
     tokens = context_size(payload.get('transcript_path') or '')
-    return None if step_of(tokens) < 0 else AFTER_OWNER.format(k=tokens // 1000)
+    return stop_reading(payload) if step_of(tokens) < 0 else AFTER_OWNER.format(k=tokens // 1000)
 
 
 def reason(payload):
     """The block reason for this stop, or None to let the session stop. Updates the session's state file."""
-    if payload.get('stop_hook_active'):
-        return None
-    session = re.sub(r'[^A-Za-z0-9_-]', '', str(payload.get('session_id') or ''))
-    if not session:
+    state = state_file(payload)
+    if payload.get('stop_hook_active') or not state:
         return None
     tokens = context_size(payload.get('transcript_path') or '')
     step = step_of(tokens)
-    folder = os.path.join(os.path.expanduser('~'), '.cache', 'kf-ctx-nudge')
-    state = os.path.join(folder, session)
     try:
         with open(state) as f:
             last = int(f.read().strip())
@@ -101,7 +129,6 @@ def reason(payload):
         last = -1
     if step == last or (step > last and question_open()):  # nothing written: the nudge still comes
         return None
-    os.makedirs(folder, exist_ok=True)
     with open(state, 'w') as f:
         f.write(str(step))
     return REASON.format(k=tokens // 1000) if step > last else None
@@ -111,9 +138,10 @@ def answer(payload):
     """What the hook prints for this payload, or None."""
     if not is_lead(payload):
         return None
-    if payload.get('hook_event_name') == 'UserPromptSubmit':
-        note = after_owner(payload)
-        return note and {'hookSpecificOutput': {'hookEventName': 'UserPromptSubmit', 'additionalContext': note}}
+    event = payload.get('hook_event_name')
+    if event in ('UserPromptSubmit', 'PostToolUse'):
+        note = after_owner(payload) if event == 'UserPromptSubmit' else stop_reading(payload)
+        return note and {'hookSpecificOutput': {'hookEventName': event, 'additionalContext': note}}
     why = reason(payload)
     return why and {'decision': 'block', 'reason': why}
 

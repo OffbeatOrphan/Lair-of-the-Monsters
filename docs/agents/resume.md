@@ -22,12 +22,20 @@ The session leading the work says, at every step, what it is doing, with `kf-now
 
 Each `kf-now "<doing>"` says the whole state (what it leaves out is empty). `--story` is one plain sentence of how the work got here; `--waits-on` is `owner`, `agent` or a ticket number.
 
+## Read summaries, send helpers
+
+A lead re-sends all it has read at every step, so a helper does the reading (the owner, 2026-12-06, #664).
+
+- **A helper's report** opens with a summary of at most 15 lines. `kf-wait-agent` prints that summary, the last line and the path; a report without one is cut, and the output says so. Read it there once, and open the file (or `--full`) only for a part you must act on yourself. An agent that repairs or builds on from a report gets its path, not a copy.
+- **Past 60k tokens** the hook `tools/brain/ctx_nudge.py` tells you once, mid-turn: stop reading files, logs and long tickets, and send a helper (`kf-agent <name> --job read`).
+- **Before a grilling**, one helper gathers the facts on one page: `docs/agents/facts-brief.md`.
+
 ## When the Milestone is switched
 
 The owner switched with `/milestone`, and its session told you. Is your ticket under the Milestone before, at any depth (`gh issue view <n> --json parent`)? If not, carry on; a side quest holds itself against the new Road at once (`tools/brain/skills/side-quest/SKILL.md`, "Clash check"). If it is:
 
 1. **Finish the ticket you are on**, to its merge; in a build, the tickets your builders have started, merged into the integration branch. Start no other ticket of that Milestone, and hand none to `kf-next`. **Told "stop it now":** finish nothing; stop your agents and test runs at once (a running check as the runbook says, "Stopping a check on purpose").
-2. **Save everything:** each branch committed and pushed, half-done work too (`wip: ...`), and your lead file. Your index line keeps its `Paused with ...` words.
+2. **Save everything:** each branch committed and pushed, half-done work too (`wip: ...`), and your lead file (`kf-save-notes`, below). Your index line keeps its `Paused with ...` words.
 3. **Give up the claims.** On each ticket still open that you or your agents hold, the spec too, first say where its work is: `gh issue comment <n> --body "Saved: branch <branch> at <sha>; <what is left>"`. Then `gh issue edit <n> --remove-assignee @me`.
 4. `kf-now clear`, and tell the owner in one line what is saved.
 
@@ -53,4 +61,4 @@ When a session hands off to a fresh one: rules.md, [Fresh sessions at stopping p
 
 **The nudge:** the hook `tools/brain/ctx_nudge.py` tells the lead its context size: it blocks a stop once past 120k tokens and once per 40k more, and past 120k it adds a line to each message of the owner's. It is a reason to look for the next stopping point, never to override "Never at": mid-check, carry on; with a question open (`kf-ask`), it waits for `kf-ask clear`.
 
-**The step:** update your lead's file `~/kaijuflow-notes/leads/<ticket>.md` and your line in the index's "Next command" (never another lead's: only `/milestone` marks those); pull, commit and push `~/kaijuflow-notes` straight to its `main`; then `~/.local/bin/kf-next "<task>"`, the task of your "Next command" line (`phase 2 of #183`; a line that is a `/` command goes as it is, with `--raw`). Only a task a plan already gives the go for: when the next step needs the owner, stop and `kf-alert` them instead. `kf-next` refuses uncommitted changes or a note not pushed, opens the new session beside this one, checks its turn started and closes this pane 20 s later; when it refuses or fails, say why in one line and stop.
+**The step:** update your lead's file `~/kaijuflow-notes/leads/<ticket>.md` and your line in the index's "Next command" (never another lead's: only `/milestone` marks those); save them with `kf-save-notes "<what changed>" NEXT_SESSION.md leads/<ticket>.md`, plus any other notes file of yours (it commits and pushes only the files named, a removed one too; never `git add -A`, a pull with autostash or a commit by hand there, since other sessions write in the same folder); then `~/.local/bin/kf-next "<task>"`, the task of your "Next command" line (`phase 2 of #183`; a line that is a `/` command goes as it is, with `--raw`). Only a task a plan already gives the go for: when the next step needs the owner, stop and `kf-alert` them instead. `kf-next` refuses uncommitted changes or a note not pushed, opens the new session beside this one, checks its turn started and closes this pane 20 s later; when it refuses or fails, say why in one line and stop.

@@ -1,7 +1,7 @@
-"""Tests for ctx_nudge.py, the lead's hook that nudges a hand-off once its context is big.
+"""Tests for ctx_nudge.py, the lead's hook that tells it to stop reading at 60k and nudges a hand-off from 120k.
 
 Each test writes a fake transcript and feeds the hook the Stop payload Claude Code sends (fields seen in a live run of
-2.1.335: session_id, transcript_path, cwd, stop_hook_active, background_tasks) or a UserPromptSubmit one, with HOME in a
+2.1.335: session_id, transcript_path, cwd, stop_hook_active, background_tasks), a UserPromptSubmit one or a PostToolUse one, with HOME in a
 temporary folder and a made-up herdr that answers `pane get` as herdr does (captured 2026-12-06).
 
     python3 -I -m unittest discover -s tools/brain -p 'test_ctx_nudge.py'
@@ -188,6 +188,7 @@ class OpenQuestionTest(NudgeCase):
 
     def test_under_120k_the_owners_message_goes_alone(self):
         self.write(usage(119_000))
+        self.assertNotIn('Fresh session', self.owner_types())  # the 60k line, once
         self.assertIsNone(self.owner_types())
 
     def test_a_message_outside_the_main_checkout_goes_alone(self):
@@ -198,6 +199,52 @@ class OpenQuestionTest(NudgeCase):
         self.write(usage(125_000))
         self.assertIsNotNone(self.owner_types())
         self.assertIsNotNone(self.stop(126_000)[1])
+
+
+class ReadingTest(NudgeCase):
+    """Past 60k a lead is told once, in the middle of its turn, to stop reading and send a helper (#668)."""
+
+    def tool_ran(self, tokens=None, **fields):
+        """A tool call of the session's ended: what the hook adds for the lead to read, or None."""
+        if tokens is not None:
+            self.write(usage(tokens))
+        code, out = self.hook({'session_id': 's1', 'transcript_path': self.transcript, 'cwd': self.lead,
+                               'hook_event_name': 'PostToolUse', 'tool_name': 'Read', 'tool_input': {}, 'tool_response': {},
+                               **fields})
+        self.assertEqual(code, 0)
+        if out is None:
+            return None
+        self.assertEqual(list(out), ['hookSpecificOutput'])  # a "decision" here would read as a failed tool
+        self.assertEqual(out['hookSpecificOutput']['hookEventName'], 'PostToolUse')
+        return out['hookSpecificOutput']['additionalContext']
+
+    def test_past_60k_it_is_told_once_per_session(self):
+        self.assertIsNone(self.tool_ran(59_900))
+        note = self.tool_ran(61_500)
+        self.assertIn('61k', note)
+        self.assertIn('kf-agent', note)
+        for tokens in (62_000, 119_000, 130_000, 40_000, 61_000):  # nor after a compaction
+            self.assertIsNone(self.tool_ran(tokens), tokens)
+        self.assertIsNotNone(self.tool_ran(61_000, session_id='s2'))
+
+    def test_helpers_are_never_told_and_do_not_use_it_up(self):
+        with unittest.mock.patch.dict(os.environ, {'KF_AGENT': 'b664-668'}):
+            self.assertIsNone(self.tool_ran(90_000))
+        self.assertIsNone(self.tool_ran(90_000, cwd=os.path.join(self.home, 'code', 'KF-wt-664-668')))
+        self.assertIsNone(self.tool_ran(90_000, agent_id='a1b2', agent_type='Explore'))  # a subagent inside the lead
+        self.assertIsNotNone(self.tool_ran(90_000))
+
+    def test_without_a_tool_call_it_comes_with_the_owners_next_message(self):
+        self.write(usage(65_000))
+        self.assertIn('65k', self.owner_types())
+        self.assertIsNone(self.owner_types())
+        self.assertIsNone(self.tool_ran())
+
+    def test_it_leaves_the_hand_off_nudge_alone(self):
+        self.assertEqual(self.stop(65_000), (0, None))  # a stop is never blocked for it
+        self.assertIsNotNone(self.tool_ran(125_000))
+        self.assertIsNotNone(self.stop(125_000)[1])
+        self.assertIn('Fresh session', self.owner_types())
 
 
 if __name__ == '__main__':
