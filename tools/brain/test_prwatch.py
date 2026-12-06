@@ -39,6 +39,8 @@ class FakeGh:
     def __call__(self, args):
         if args[0] == 'api' and '/files' in args[-1]:
             return json.dumps([[{'filename': 'docs/a.md'}]])
+        if args[-1] == 'headRefOid,changedFiles':
+            return json.dumps({'headRefOid': self.head, 'changedFiles': 1})
         if args[0] == 'api':
             self.lock_calls.append(args)
             if isinstance(self.lock, Exception):
@@ -48,6 +50,7 @@ class FakeGh:
         a = self.answers.pop(0) if len(self.answers) > 1 else self.answers[0]
         if isinstance(a, Exception):
             raise a
+        self.head = a['headRefOid'] if isinstance(a, dict) else None
         return a if isinstance(a, str) else json.dumps(a)
 
 

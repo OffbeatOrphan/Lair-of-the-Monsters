@@ -29,10 +29,19 @@ def counts(path):
     return path in COUNTS or not (path.startswith(NEVER_DIRS) or path in NEVER_FILES or path.endswith('.md'))
 
 
-def changed_files(pr, run_gh):
-    """The paths PR `pr` changes."""
+class Moved(Exception):
+    """The PR got a new commit while its files were read, so they may be another commit's: look again."""
+
+
+def changed_files(pr, sha, run_gh):
+    """(the paths PR `pr` changes at its newest commit `sha`, a moved file's old path too; whether that is all of them).
+    Not `gh pr view --json files`, which stops at 100 files. Moved when `sha` is no longer the newest commit."""
     pages = json.loads(run_gh(['api', '--paginate', '--slurp', f'repos/{{owner}}/{{repo}}/pulls/{pr}/files?per_page=100']))
-    return [f['filename'] for page in pages for f in page]
+    files = [f for page in pages for f in page]
+    now = json.loads(run_gh(['pr', 'view', str(pr), '--json', 'headRefOid,changedFiles']))
+    if now['headRefOid'] != sha:
+        raise Moved(now['headRefOid'])
+    return [f[k] for f in files for k in ('previous_filename', 'filename') if f.get(k)], len(files) == now['changedFiles']
 
 
 def _read(folder, name):
@@ -87,7 +96,10 @@ def covered(sha, runs_root=RUNS, repo=REPO):
 
 def needs(pr, sha, run_gh, runs_root=RUNS, repo=REPO):
     """Why PR `pr` at its newest commit `sha` needs a quick check first, as the end of a sentence; None when it does not."""
-    files = [f for f in changed_files(pr, run_gh) if counts(f)]
-    if not files or covered(sha, runs_root, repo):
+    files, whole = changed_files(pr, sha, run_gh)
+    files = [f for f in files if counts(f)]
+    if whole and not files or covered(sha, runs_root, repo):
         return None
+    if not files:
+        return 'GitHub did not list all its files, so it may change playing, Health checks or search'
     return f"it changes {files[0]}{f' and {len(files) - 1} more' if len(files) > 1 else ''}"

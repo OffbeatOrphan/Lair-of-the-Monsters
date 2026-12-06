@@ -227,6 +227,12 @@ def main(argv, run_gh=gh, sleep=time.sleep, clock=time.monotonic, run_git=git, r
         if v[0] == 'green':
             try:
                 line, code = all_passed(pr, answer, sha, draft, run_gh, runs_root, repo)
+            except needscheck.Moved as e:
+                if now:
+                    print(f'PR #{pr} NOT JUDGED: a new push came during this look, GitHub now has {str(e)[:7]}, not {sha}', flush=True)
+                    return 0
+                sleep(opts['--interval'])
+                continue
             except (GhError, ValueError, KeyError, TypeError) as e:
                 print(f'PR #{pr}: its tests passed, but cannot read which files it changes: {e}', flush=True)
                 return 2

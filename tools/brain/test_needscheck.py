@@ -218,5 +218,56 @@ class ClearedTest(Case):
         self.assert_green(1)
 
 
+class FilesTest(Case):
+    def test_which_files_need_a_check(self):
+        sha = self.branch('b1', 'src/play/1.ts')
+        in_image = [{'src': 'src/a.ts'}.get(p, p) for p in brainrun.BUILD_INPUTS if p != 'ui']  # ui: the settings app's pages
+        for path in (*in_image, 'docker-compose.yml', 'src/health/a.ts', 'src/addon/kaijuSearch.ts', 'a-new-folder/a.ts', 'new-file.json'):
+            self.hub.pr(1, sha, 'docs/a.md', path)
+            self.assert_waits(1, path)
+        for path in ('docs/adr/0001.md', 'README.md', 'tests/unit/a.test.ts', 'tests/integration/parity/fake-nntp.mjs', 'tools/brain/brainrun.py',
+                     'tools/brain/compose.test.yaml', 'tools/audit/validate_index.py', 'ui/src/app/a.tsx', 'installer/kaijuflow.py',
+                     '.github/workflows/ci.yml', '.claude/settings.json', 'scripts/big-test.mjs', 'LICENSE', 'tsconfig.test.json'):
+            self.hub.pr(1, sha, path)
+            self.assert_green(1, path)
+
+    def test_code_moved_out_of_src_counts(self):
+        self.hub.pr(1, self.branch('b1', 'docs/walk.ts'), ('src/play/walk.ts', 'docs/walk.ts'))
+        self.assert_waits(1)
+
+    def test_every_page_of_files_is_read_and_a_list_cut_short_waits(self):
+        sha = self.branch('b1', 'src/play/1.ts')
+        docs = [f'docs/{i}.md' for i in range(150)]
+        self.hub.pr(1, sha, *docs)
+        self.assert_green(1)
+        self.hub.pr(1, sha, *docs, 'src/play/1.ts')
+        self.assert_waits(1)
+        self.hub.pr(1, sha, *docs, changedFiles=3200)  # GitHub lists 3000 at most
+        self.assert_waits(1)
+        self.assertIn('GitHub did not list all its files', self.out)
+
+    def test_files_that_cannot_be_read_are_never_green(self):
+        self.hub.pr(1, self.branch('b1', 'docs/a.md'), 'docs/a.md')
+        self.hub.files_error = prwatch.GhError('HTTP 502')
+        code, line = self.watch(1)
+        self.assertEqual(code, 2)
+        self.assertIn('HTTP 502', line)
+
+    def test_a_push_while_the_files_are_read_is_looked_at_again(self):
+        old = self.branch('b1', 'src/play/1.ts')
+        new = self.commit('src/play/2.ts', 'two')
+
+        def push():  # the files GitHub gave may be the old commit's or the new one's
+            self.hub.after_files = None
+            self.hub.pr(1, new, 'src/play/1.ts', 'src/play/2.ts')
+        for argv, code, said in (((1,), 5, f'PR #1 {NEEDS} at {new[:7]}'), ((1, '--now'), 0, 'PR #1 NOT JUDGED')):
+            self.hub.pr(1, old, 'docs/a.md')
+            self.hub.after_files = push
+            got, line = self.watch(*argv)
+            self.assertEqual(got, code, line)
+            self.assertTrue(line.startswith(said), line)
+            self.assertNotIn('GREEN', self.out)
+
+
 if __name__ == '__main__':
     unittest.main()
