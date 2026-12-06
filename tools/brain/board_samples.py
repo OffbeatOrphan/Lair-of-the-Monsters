@@ -136,8 +136,8 @@ SIDE_QUESTS = [
      'done': True},
 ]
 CHORES = [
-    {'number': 860, 'title': 'Delete the merged branches', 'url': url(860), 'say': 'delete the 37 merged branches'},
-    {'number': 861, 'title': 'Answer the lamp shop check-in', 'url': url(861), 'say': 'the lamp shop check-in is fine'},
+    {'number': 860, 'title': 'Delete the merged branches', 'url': url(860), 'say': 'delete the 37 merged branches (#860)'},
+    {'number': 861, 'title': 'Answer the lamp shop check-in', 'url': url(861), 'say': 'the lamp shop check-in is fine (#861)'},
 ]
 
 

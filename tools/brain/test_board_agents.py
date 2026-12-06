@@ -193,6 +193,7 @@ class Ctx:
     def __init__(self, listing, notes, worktrees, clock=1796264040.0, last=None, check=None):
         self.list_agents, self.notes, self.clock = (lambda: listing), notes, (lambda: clock)
         self.list_worktrees, self.last, self.check_agent = (lambda: worktrees), last or {}, check
+        self.transcripts = os.path.join(os.path.dirname(notes), 'projects')
 
 
 def herdr(name, status, cwd, title=''):
@@ -259,6 +260,46 @@ class ActivityFromRecords(unittest.TestCase):
         self.assertEqual((got['build-812']['branch'], got['review-831']['branch']), ('board-812', 'main'))
         self.assertEqual(got['build-801']['report'], os.path.join(self.notes, 'build-800', 'report-801.md'))
         self.assertEqual(got['notes-tidy']['status'], 'idle')
+
+    def prompted(self, name, *prompts):
+        """The agent's transcript: (ISO time, who, text) entries, added to what is there."""
+        path = os.path.join(self.dir.name, 'projects', '-code-wt', f'{name}.jsonl')
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, 'a') as f:
+            for at, who, text in prompts:
+                content = text if who == 'user' else [{'type': 'tool_result', 'content': text}]
+                f.write(json.dumps({'type': 'user', 'timestamp': at, 'message': {'content': content}}) + '\n')
+        next(a for a in self.listing['result']['agents'] if a['name'] == name)['agent_session'] = {'value': name}
+
+    def test_an_agent_doing_repairs_shows_its_newest_progress(self):
+        # #651: guard-615 showed "52 min ago: All done" while it wrote fixup-progress.md, the report its next prompt named
+        build = os.path.join(self.notes, 'build-800')
+        os.utime(os.path.join(build, 'report-801-progress.md'), (1000, 1000))
+        self.prompted('build-801', ('2026-12-03T01:00:20Z', 'user', f'Build it. Report: {build}/report-801.md'))
+
+        def last():
+            return {a['name']: a for a in self.gather()}['build-801']['progress']['last']
+        self.assertEqual(last(), 'all slices green')
+        for name in ('fixup', 'review-spec'):  # a reviewer's, in the same folder: only a tool's result names it
+            self.write(build, f'{name}-progress.md', f'- {name}: reading\n')
+        os.utime(os.path.join(build, 'fixup-progress.md'), (2000, 2000))
+        self.prompted('build-801', ('2026-12-03T01:40:00Z', 'tool', f'Report: {build}/review-spec.md'))
+        self.assertEqual(last(), 'all slices green')
+        self.prompted('build-801', ('2026-12-03T01:50:00Z', 'user', f'Repair it. Report: `{build}/fixup.md`, last line DONE'))
+        self.assertEqual(last(), 'fixup: reading')
+        os.utime(os.path.join(build, 'report-801-progress.md'), (3000, 3000))  # it went on in its first file
+        self.assertEqual(last(), 'all slices green')
+
+    def test_repairs_are_judged_by_the_report_they_were_asked_for(self):
+        build = os.path.join(self.notes, 'build-800')
+        self.prompted('build-801', ('2026-12-03T01:00:20Z', 'user', f'Build it. Report: {build}/other.md'))
+        asked = []
+        ctx = self.ctx()
+        ctx.check_agent = lambda a, report: asked.append(os.path.basename(report)) or self.answer
+        ba.gather(ctx)  # its start: what kf-agent recorded (--report) stands
+        self.prompted('build-801', ('2026-12-03T01:50:00Z', 'user', f'Repair it. Report: {build}/fixup.md'))
+        ba.gather(ctx)
+        self.assertEqual(asked, ['report-801.md', 'fixup.md'])
 
     def test_another_projects_session_and_the_lead_are_left_out(self):
         names = [a['name'] for a in self.gather()]

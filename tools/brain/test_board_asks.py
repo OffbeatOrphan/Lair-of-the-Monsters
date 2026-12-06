@@ -81,14 +81,21 @@ class SideQuestsAndChores(unittest.TestCase):
         self.assertNotIn('lamp shop', side)
         self.assertNotIn('#832', side)  # a draft with pending checks is not stuck
         chores = text_of(re.search(r'<section id="chores".*?</section>', row).group(0))
-        self.assertEqual(chores, 'When you have a minute Delete the merged branches Say in any session: delete the 37 merged branches '
-                                 'Answer the lamp shop check-in Say in any session: the lamp shop check-in is fine')
+        self.assertEqual(chores, 'When you have a minute Delete the merged branches Say in any session: delete the 37 merged branches (#860) '
+                                 'Answer the lamp shop check-in Say in any session: the lamp shop check-in is fine (#861)')
         self.assertIn('No chore right now.', text_of(ba.section(s.snapshot(chores=[]))))
 
 
 class Tracker(unittest.TestCase):
     def test_chores_with_the_last_say_line_of_their_body(self):
         self.assertEqual(ba.read_chores(s.GRAPHQL['data']['asks']), s.CHORES)
+
+    def test_a_chores_words_name_its_number_once(self):
+        # #651: two wrong deletions came of words that named no ticket
+        for said, words in (('delete the lamp', 'delete the lamp (#862)'), ('do chore #862', 'do chore #862'),
+                            ('delete what #8620 made', 'delete what #8620 made (#862)')):
+            node = s.issue_answer(862, 'Look at the lamp', f'Say: `{said}`')
+            self.assertEqual(ba.read_chores({'chores': {'nodes': [node]}})[0]['say'], words)
 
     def test_a_chore_with_no_say_line_shows_no_words(self):
         node = s.issue_answer(862, 'Look at the lamp', 'No words here.')
