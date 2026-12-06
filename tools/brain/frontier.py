@@ -3,7 +3,7 @@
     python3 -I tools/brain/frontier.py [parent]
 
 Prints the open sub-issues with no open blocker and no assignee of the current Milestone (the map the owner labelled
-`milestone:current`, read and never moved), then of #183 and #646 (the work off the Road); with a parent, that parent's alone. In
+`milestone:current`, read and never moved; nothing of a paused one), then of #183 and #646 (the work off the Road); with a parent, that parent's alone. In
 the parent's sub-issue order, one line each: number, all its labels (e.g. `[bug, ready-for-agent]`), title; a
 `ready-for-human` ticket gets one more line (run in this session by the runbook, the owner's go per live step, never a
 parallel build). Issues labelled `spec` are maps, not tickets: left out, and one warning on stderr names any open one that
@@ -12,7 +12,7 @@ When none qualifies it prints one line saying so. An open sub-issue whose body r
 heading or line) gets a warning on stderr: the tracker's blocked-by links are the only source. So does a parent near
 GitHub's limit of 100 sub-issues.
 Without a parent it also warns on stderr about loose ends: open tickets no map leads to (no parent, or a closed one; not
-`idea`, `chore`, `side-quest` or `wontfix`), and paused Case logs (caselog.py) no open ticket names.
+`idea`, `chore`, `side-quest` or `wontfix`, nor a paused Milestone's map), and paused Case logs (caselog.py) no open ticket names.
 Exits 0; 1 when gh fails or prints something that is not JSON;
 2 when the parent is not an issue number. Every failure is one line on stderr.
 The repo is the clone's own: gh fills `{owner}/{repo}` from the current directory's git remote.
@@ -32,7 +32,8 @@ import kf_state  # noqa: E402
 DEFAULT_PARENT, LOOSE = kf_state.OFF_ROAD, kf_state.LOOSE
 NO_MILESTONE = f'No Milestone is set (only the owner sets one). Off the Road (#{DEFAULT_PARENT}):'
 NEAR_FULL = 95  # of the 100 sub-issues GitHub takes
-ELSEWHERE = {'idea', 'chore', 'side-quest', 'wontfix'}  # on no map on purpose: ideas, the board's own lists, not done
+# on no map on purpose: ideas, the board's own lists, not done, a paused Milestone's map (#648)
+ELSEWHERE = {'idea', 'chore', 'side-quest', 'wontfix', kf_state.PAUSED}
 OPEN_ISSUES = ('query($owner:String!,$name:String!){repository(owner:$owner,name:$name){issues(states:OPEN,first:100%s){'
                'pageInfo{hasNextPage endCursor} nodes{id number title body labels(first:20){nodes{name}} assignees(first:10){nodes{id}} '
                'comments(last:100){nodes{body}} parent{number state parent{number state parent{number state}}}}}}}')
@@ -158,8 +159,9 @@ def show(parent, issues):
             print(HUMAN_LINE)
     specs = [i for i in issues if i['state'] == 'open' and is_spec(i)]
     if not ready:
+        to_build = [i for i in specs if not any(lb['name'] == kf_state.PAUSED for lb in i['labels'])]
         print(f'Nothing can start: #{parent} has no open sub-issue without a blocker or an assignee.'
-              + (f" Its open specs: {', '.join('#%d' % i['number'] for i in specs)}." if specs else ''))
+              + (f" Its open specs: {', '.join('#%d' % i['number'] for i in to_build)}." if to_build else ''))
     if len(issues) >= NEAR_FULL:
         print(f'Warning: #{parent} has {len(issues)} sub-issues and GitHub takes 100 at most: put new tickets under another map '
               '(docs/agents/issue-tracker.md).', file=sys.stderr)

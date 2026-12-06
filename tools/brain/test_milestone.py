@@ -323,6 +323,26 @@ class Finished(Milestones):
         self.assertEqual((self.gh.holding(CURRENT), self.gh.holding(FINISHED)), ([647], [484]))
 
 
+class SessionStart(Milestones):
+    """What `frontier.py` offers a new session while a Milestone is paused, and once it is gone back to."""
+
+    def test_nothing_of_a_paused_milestone_is_offered_until_it_is_gone_back_to(self):
+        self.gh.add(573, 'The proof', ['ready-for-agent'], 484, ['ReyesPascal']).add(574, 'The Updater', ['spec'], 484)
+        self.gh.add(575, 'Its helper', ['ready-for-agent'], 574).add(576, 'Free', ['ready-for-agent'], 484)
+        self.assertEqual(self.start_list()[0], [576])
+        self.run_it('start', 'Better search')
+        self.gh.issues[573]['assignees'] = set()  # its agent finished, saved and gave up the claim
+        offered, out, err = self.start_list()
+        self.assertEqual((offered, err), ([], ''))
+        for n in (484, 573, 574, 575, 576):
+            self.assertNotIn(f'#{n}', out)
+        self.gh.issues[573]['assignees'] = {'ReyesPascal'}  # a claim nobody gave up
+        self.run_it('back', 'the Beta')
+        offered, out, err = self.start_list()
+        self.assertEqual((offered, err), ([573, 576], ''))
+        self.assertNotIn('Better search', out + err)
+
+
 class CutShort(Milestones):
     """A run that ends at any write leaves one Milestone current; run again, it ends as if it had never been cut."""
 
