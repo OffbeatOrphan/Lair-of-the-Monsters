@@ -21,6 +21,7 @@ import { incrementRedirectCounterOnUrl } from '../play/redirectHelpers.js';
 import { resolveBaseUrl } from '../utils/urlHelpers.js';
 import { userAgent } from '../userAgent.js';
 import { tuningInt } from '../config/tuning.js';
+import { videoSending } from '../play/playingFile.js';
 
 interface PlayDeps {
   config: Config;
@@ -333,6 +334,8 @@ export function createPlayStreamRoutes(deps: PlayDeps): Router {
       currentUpstream?.destroy();
       if (!res.writableFinished) res.destroy();
     });
+    // The "playing" file is there while any video is being sent (#569): the laptop stays awake meanwhile.
+    const sent = videoSending();
 
     try {
       // Phase 1: Establish upstream connection (pre-header retries)
@@ -550,6 +553,7 @@ export function createPlayStreamRoutes(deps: PlayDeps): Router {
       console.error(`\u274C WebDAV proxy error: ${(err as Error).message}`);
     } finally {
       untrackRequest(safePath, reqId);
+      sent();
     }
   }
 

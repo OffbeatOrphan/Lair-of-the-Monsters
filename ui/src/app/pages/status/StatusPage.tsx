@@ -10,6 +10,7 @@ import { StateLine, type Tone as StateTone } from '@/components/form';
 import { useAuth } from '@/auth/auth';
 import { SignInForm } from '@/auth/SignIn';
 import { cn } from '@/lib/utils';
+import { TvLinkWarning } from '@/pages/install/AddressWarning';
 import { CallError, clearCache, getStatus, type PlayRecord, type StatusData, type Verdict } from './api';
 
 const primary =
@@ -324,6 +325,7 @@ export function StatusPage() {
     <div className="flex flex-col gap-6">
       <PageHead title="Status" sub="Whether everything plays, at a glance." />
       <Strip verdict={verdict} checking={checking} onCheck={recheck} />
+      {status === 'authenticated' && <TvLinkWarning />}
       {load.phase === 'failed' && load.error.signedOut && status !== 'setup_required' && (
         <Block title="Sign in" note="The login made when KaijuFlow was set up" className="max-w-[640px]">
           <SignInForm />

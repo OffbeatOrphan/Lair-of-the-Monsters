@@ -15,6 +15,10 @@ import type { EntryStyle } from './entryStyle.js';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 export const CONFIG_FILE = path.join(__dirname, '..', '..', 'config', 'config.json');
+/** The Installer's helper's file, beside config.json: the laptop's facts it leaves for KaijuFlow (src/setup/helperFile.ts). */
+export const HELPER_FILE = path.join(path.dirname(CONFIG_FILE), 'helper.json');
+/** The "playing" file, beside config.json: there while a video is being sent (src/play/playingFile.ts, #569). */
+export const PLAYING_FILE = path.join(path.dirname(CONFIG_FILE), 'playing');
 
 export interface ConfigData {
   /**
@@ -41,6 +45,11 @@ export interface ConfigData {
    * in a container with no BASE_URL; owner, 2026-12-01). It counts as BASE_URL does; BASE_URL wins when both are set.
    */
   baseUrl?: string;
+  /**
+   * The address a player last reached KaijuFlow's add-on at (#568: the manifest, the stream lists, the plays), such as
+   * "http://192.168.1.20:1337"; never localhost. The address warning compares it with the Install page's link.
+   */
+  playerAddress?: string;
   proxyMode?: 'disabled' | 'http';
   proxyUrl?: string;
   proxyIndexers?: Record<string, boolean>;

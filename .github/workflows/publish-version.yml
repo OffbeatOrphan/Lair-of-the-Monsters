@@ -52,7 +52,7 @@ jobs:
           tags: ${{ steps.version.outputs.candidate }}
           provenance: false
           push: true
-      - name: Make the draft Release (the Version file, the compose file, draft notes)
+      - name: Make the draft Release (the Version file, the compose file, the Installer's program, draft notes with its lines)
         run: python3 tools/brain/publishversion.py draft
 
   publish:

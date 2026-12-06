@@ -40,7 +40,7 @@ import { createPlayApiRoutes, createPlayStreamRoutes } from './routes/play.js';
 import { createHealthCheckRoutes } from './routes/healthCheck.js';
 import { builtInAltmountError, ensureBuiltInAltmount, isAltmountBuiltIn, startBuiltInAltmountSetup } from './backends/altmountSetup.js';
 import { getActiveBackend } from './backends/index.js';
-import { configData, saveConfigFile, changeConfig } from './config/index.js';
+import { configData, saveConfigFile, changeConfig, HELPER_FILE } from './config/index.js';
 import { bindVerifyTlsCertificates } from './health/nntpConnection.js';
 import { createStatusRoutes } from './routes/status.js';
 import { clearReadyCache, forgetDeadSources } from './play/index.js';
@@ -51,6 +51,8 @@ import { testTmdbKey, testTvdbKey } from './lookups/keyTests.js';
 import { clearTvdbToken } from './idResolver.js';
 import { getSetupState, markSetupStarted, markSetupFinished } from './setup/setupState.js';
 import { tryIt } from './setup/tryIt.js';
+import { readHelperFile } from './setup/helperFile.js';
+import { playerAddressOf } from './setup/installAddress.js';
 import { createInstallRoutes } from './routes/install.js';
 import { testUsenetLogin } from './health/usenetLoginTest.js';
 
@@ -169,12 +171,15 @@ app.use('/api/setup', createSetupRoutes({
   getSetupState: () => getSetupState(hasAnyUsers()),
   tryIt,
   finish: markSetupFinished,
+  desktopSleepsWhenPluggedIn: () => readHelperFile(HELPER_FILE).desktopSleepsWhenPluggedIn === true,
 }));
 
 app.use('/api/install', createInstallRoutes({
   manifestKeyOf: (userId) => getManifests(userId)[0]?.id,
   savedAddress: () => configData.baseUrl,
   saveAddress: (base) => changeConfig(() => { configData.baseUrl = base; saveConfigFile(configData); }),
+  helperAddress: () => readHelperFile(HELPER_FILE).addressUrl,
+  playerAddress: () => configData.playerAddress,
 }));
 
 app.use('/api/lookups', createTitleLookupRoutes({
@@ -219,14 +224,27 @@ const contextMiddleware = (pathPrefix: string) => (req: express.Request, _res: e
   requestContext.run({ manifestKey: req.params.manifestKey, baseUrl: resolveBaseUrl(req), pathPrefix }, () => next());
 };
 
+// The address a player reached the add-on at (#568), kept in the settings when it changes, for the address warning.
+const rememberPlayerAddress = (req: express.Request, _res: express.Response, next: express.NextFunction) => {
+  const address = playerAddressOf(req.get('host'), req.protocol);
+  if (address && address !== configData.playerAddress) {
+    try {
+      changeConfig(() => { configData.playerAddress = address; saveConfigFile(configData); });
+    } catch (e) {
+      console.warn(`[install] Couldn't keep the address a player reached KaijuFlow at: ${(e as Error).message}`);
+    }
+  }
+  next();
+};
+
 // /stremio/ prefixed routes (recommended for new installations and reverse proxy setups)
 // Must be mounted BEFORE root-level routes so /stremio/:manifestKey matches before /:manifestKey captures "stremio"
-app.use('/stremio/:manifestKey/play', validateManifestKey, playRoutes);
-app.use('/stremio/:manifestKey', validateManifestKey, contextMiddleware('/stremio'), stremioRouter);
+app.use('/stremio/:manifestKey/play', validateManifestKey, rememberPlayerAddress, playRoutes);
+app.use('/stremio/:manifestKey', validateManifestKey, rememberPlayerAddress, contextMiddleware('/stremio'), stremioRouter);
 
 // Root-level routes (legacy, still works for existing installations)
-app.use('/:manifestKey/play', validateManifestKey, playRoutes);
-app.use('/:manifestKey', validateManifestKey, contextMiddleware(''), stremioRouter);
+app.use('/:manifestKey/play', validateManifestKey, rememberPlayerAddress, playRoutes);
+app.use('/:manifestKey', validateManifestKey, rememberPlayerAddress, contextMiddleware(''), stremioRouter);
 
 // SPA fallback — serve index.html for all non-API, non-asset routes
 app.get('*', (req, res) => {

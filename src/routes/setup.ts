@@ -1,6 +1,7 @@
 /**
  * Setup routes — /api/setup/* (#326, #328), behind the login.
- *   GET  /api/setup/state  — which setup parts have passed, whether Install is unlocked, and the step setup goes on at
+ *   GET  /api/setup/state  — which setup parts have passed, whether Install is unlocked, and the step setup goes on at;
+ *     with `desktopSleepsWhenPluggedIn`, whether the install found the laptop sleeps by itself when plugged in (#569)
  *   POST /api/setup/try    — Try it (#391): a showing with no Player; the result in words, or past the Slow showing's
  *                            60 s that it is still waiting for the video
  *   GET  /api/setup/try    — the answer of the Try it under way (once it is still waiting), or of the last one
@@ -15,10 +16,12 @@ export function createSetupRoutes(deps: {
   getSetupState: () => SetupState;
   tryIt: () => Promise<TryResult>;
   finish: () => void;
+  /** The install's check of the desktop's sleep setting, from the Installer's helper's file (false without it). */
+  desktopSleepsWhenPluggedIn: () => boolean;
 }): Router {
   const router = Router();
   router.get('/state', (_req, res) => {
-    res.json(deps.getSetupState());
+    res.json({ ...deps.getSetupState(), desktopSleepsWhenPluggedIn: deps.desktopSleepsWhenPluggedIn() });
   });
 
   // One Try at a time: a second ask while one runs (a reload, a double click, the page asking again once it is still

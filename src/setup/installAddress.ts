@@ -2,7 +2,9 @@
  * The address the Install page builds the manifest link from (spec #323, #328): the link a player on another device
  * adds, so it must be one that device reaches.
  *
- * 1. The configured base URL (BASE_URL), when one is set; else the address saved on the Install page (below).
+ * 1. The configured base URL (BASE_URL), when one is set; else the address saved on the Install page (below); else, on
+ *    an installed laptop, the laptop's address and KaijuFlow's port as the Installer's helper wrote them (#567,
+ *    src/setup/helperFile.ts): the helper runs outside Docker, so it sees the network KaijuFlow's container cannot.
  * 2. Else the address the viewer opened these settings at, when that is a network address: the browser reached it, and
  *    the port is the one published to the network (the compose file may map KaijuFlow's 1337 to another).
  * 3. Else, opened at localhost on the machine itself, the machine's LAN address with that port.
@@ -19,6 +21,8 @@ export interface AddressFacts {
   baseUrl?: string;
   /** The address saved on the Install page (config's `baseUrl`). */
   savedUrl?: string;
+  /** The helper's address with its port (the helper's file), such as "http://192.168.1.20:1337". */
+  helperUrl?: string;
   /** The Host the viewer's browser asked for, such as "192.168.1.20:1337". */
   requestHost?: string;
   protocol: string;
@@ -29,10 +33,10 @@ export interface AddressFacts {
 }
 
 export type InstallAddress =
-  | { base: string; from: 'base-url' | 'saved' | 'browser' | 'lan' }
+  | { base: string; from: 'base-url' | 'saved' | 'helper' | 'browser' | 'lan' }
   | { base: null; why: string };
 
-const isLoopback = (host: string) =>
+export const isLoopback = (host: string) =>
   host === 'localhost' || host.endsWith('.localhost') || /^127\./.test(host) || host === '::1' || host === '0.0.0.0' || host === '::';
 
 /** Split "host:port", "[v6]:port" or a bare host. */
@@ -44,7 +48,8 @@ function splitHost(hostHeader: string): { host: string; port?: string } {
   return m ? { host: m[1].toLowerCase(), port: m[2] } : { host: h };
 }
 
-const privateV4 = (a: string) => /^10\./.test(a) || /^192\.168\./.test(a) || /^172\.(1[6-9]|2\d|3[01])\./.test(a);
+/** A private IPv4 address (10/8, 172.16/12, 192.168/16): one on a home network. */
+export const privateV4 = (a: string) => /^10\./.test(a) || /^192\.168\./.test(a) || /^172\.(1[6-9]|2\d|3[01])\./.test(a);
 /** Docker's and Podman's bridges: an address on one is the host's side of a container network, not the LAN. */
 const bridgeName = (name: string) => /^(docker|br-|veth|cni|podman|virbr|lxc|lxd)/.test(name);
 
@@ -63,6 +68,7 @@ function lanAddress(interfaces: AddressFacts['interfaces']): string | undefined 
 export function installAddress(f: AddressFacts): InstallAddress {
   if (f.baseUrl) return { base: f.baseUrl.replace(/\/+$/, ''), from: 'base-url' };
   if (f.savedUrl) return { base: f.savedUrl.replace(/\/+$/, ''), from: 'saved' };
+  if (f.helperUrl) return { base: f.helperUrl, from: 'helper' };
   const asked = f.requestHost ? splitHost(f.requestHost) : undefined;
   if (asked && !isLoopback(asked.host) && !(f.inContainer && ownAddresses(f.interfaces).includes(asked.host))) {
     const host = asked.host.includes(':') ? `[${asked.host}]` : asked.host;
@@ -78,6 +84,40 @@ export function installAddress(f: AddressFacts): InstallAddress {
     base: null,
     why: "KaijuFlow runs in a container, so it can't see this machine's address on your network. Type the address below (for example http://192.168.1.20:1337), or open these settings from it.",
   };
+}
+
+/**
+ * The address a player reached KaijuFlow's add-on at (#568), from an add-on request's Host header: such as
+ * "http://192.168.1.20:1337". None for a player on the machine itself (localhost): that is not the TV, and its address
+ * is no link another device can use. None for a Host that is no address.
+ */
+export function playerAddressOf(hostHeader: string | undefined, protocol: string): string | undefined {
+  if (!hostHeader || hostHeader.length > 300) return undefined;
+  const { host, port } = splitHost(hostHeader);
+  if (!host || isLoopback(host)) return undefined;
+  try {
+    const u = new URL(`${protocol}://${host.includes(':') ? `[${host}]` : host}${port ? `:${port}` : ''}`);
+    return u.hostname && u.pathname === '/' && !u.username ? u.origin : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * The address warning (#568): on an installed laptop (the helper's file names its address), when the address the
+ * Install page's link is built from is not the one a player last reached the add-on at, the TV's link points to
+ * nothing. Returns the address the TV still uses then. None before any player has used KaijuFlow, and none without
+ * the helper. A link built from an address saved by hand is compared the same way: it is the link the TV must add.
+ */
+export function staleTvAddress(f: { linkBase: string; helperUrl?: string; tvAddress?: string }): string | undefined {
+  if (!f.helperUrl || !f.tvAddress) return undefined;
+  let link: string;
+  try {
+    link = new URL(f.linkBase).origin;
+  } catch {
+    return undefined;
+  }
+  return link === f.tvAddress ? undefined : f.tvAddress;
 }
 
 /**

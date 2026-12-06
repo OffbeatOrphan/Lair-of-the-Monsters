@@ -233,6 +233,15 @@ export async function createFakeAltmount(listen) {
         serveHalfThenDrop(req, res, file.media);
         return;
       }
+      // A video still being sent (holdStreams): half its bytes at once, the rest once released, as a player that reads
+      // the video as it plays keeps its request open. Not the first-byte probe (bytes=0-0), which it answers.
+      if (file && owner.held && req.method === 'GET' && req.headers.range !== 'bytes=0-0') {
+        const half = Math.ceil(file.media.length / 2);
+        res.writeHead(200, { 'Content-Type': 'video/x-matroska', 'Accept-Ranges': 'bytes', 'Content-Length': file.media.length });
+        res.write(file.media.subarray(0, half));
+        owner.held.then(() => res.end(file.media.subarray(half)));
+        return;
+      }
       if (file) { serveBytes(req, res, file.media); return; }
     }
     res.writeHead(404); res.end();
@@ -384,6 +393,13 @@ export async function createFakeAltmount(listen) {
       const nzb = this.addMovie(tag, title, media);
       sources.get(tag).midStreamDrops = drops;
       return nzb;
+    },
+    /** Hold every video of this Source being sent: half its bytes go at once and the rest wait for the returned
+     *  release(), so its play stays open as long as a test likes. */
+    holdStreams(tag) {
+      let release;
+      sources.get(tag).held = new Promise(r => { release = r; });
+      return () => { delete sources.get(tag).held; release(); };
     },
     /** The NZB link of a Source the indexer says is gone: every grab of it answers 404. */
     addGone(tag) { return `${base}/${tag}.nzb`; },

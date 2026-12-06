@@ -2,6 +2,8 @@
 // indexer have passed. Once open, Try it plays a well-known title as a showing with no Player (#391): KaijuFlow searches
 // it, hunts down its list as Pulse Hunt does and waits for the video, then says what it proved. Past the Slow showing's
 // 60 s the server says it is still waiting and the page asks again for the end. Finish setup ends on the Install page.
+// On an installed laptop whose desktop sleeps by itself when plugged in (the install found it, #569), its Install
+// block says in one line how to turn that off.
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { Navigate, useNavigate } from 'react-router';
 import { Block, MainAndRail, PageHead, box, row } from '@/components/layout';
@@ -161,6 +163,12 @@ export function TryItStep() {
                     Finish setup
                   </Button>
                 </div>
+                {state.desktopSleepsWhenPluggedIn && (
+                  <p className="m-0 border-t border-border px-4 py-3">
+                    This laptop goes to sleep by itself when plugged in, and the TV loses KaijuFlow while it sleeps. To
+                    turn it off: Settings → Power → Automatic Suspend, and turn off "When Plugged In".
+                  </p>
+                )}
                 {finishing && finishing !== 'busy' && (
                   <p role="alert" className="m-0 px-4 pb-3 text-danger">
                     {finishing}

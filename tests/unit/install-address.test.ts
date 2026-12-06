@@ -20,6 +20,17 @@ test('the configured base URL wins, without a trailing slash', () => {
     { base: 'https://kf.example.org', from: 'base-url' });
 });
 
+test("the Installer's helper's address (#567) comes after BASE_URL and a saved address, and before the browser's", () => {
+  const helperUrl = 'http://192.168.1.20:1338';
+  assert.deepEqual(installAddress({ ...facts, inContainer: true, interfaces: container, helperUrl, requestHost: 'localhost:1338' }),
+    { base: helperUrl, from: 'helper' });
+  assert.deepEqual(installAddress({ ...facts, helperUrl, requestHost: 'brain.local:1338' }), { base: helperUrl, from: 'helper' });
+  assert.deepEqual(installAddress({ ...facts, helperUrl, savedUrl: 'http://192.168.1.21:1338' }),
+    { base: 'http://192.168.1.21:1338', from: 'saved' });
+  assert.deepEqual(installAddress({ ...facts, helperUrl, baseUrl: 'https://kf.example.org' }),
+    { base: 'https://kf.example.org', from: 'base-url' });
+});
+
 test('opened at a network address, the link uses that address and port', () => {
   assert.deepEqual(installAddress({ ...facts, requestHost: '192.168.1.20:8080' }), { base: 'http://192.168.1.20:8080', from: 'browser' });
   assert.deepEqual(installAddress({ ...facts, requestHost: 'brain.local:1337' }), { base: 'http://brain.local:1337', from: 'browser' });

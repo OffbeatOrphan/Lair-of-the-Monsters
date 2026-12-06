@@ -2,7 +2,9 @@
 
 Driven as the workflow calls it (`main` with the workflow's env), with a fake GitHub standing in for `gh` (Releases)
 and `docker buildx imagetools` (the registry), at the commands the script sends; `git` runs for real on a small made-up
-repo. Every fingerprint, commit and pull request here is made up.
+repo. Every fingerprint, commit and pull request here is made up. The Release page's two lines (#571, spec #565) are run
+as the owner's terminal runs them: the download against the draft's files, then the Installer's program with the
+stand-in laptop of `installer/test_install.py`.
     python3 -I -m unittest discover -s tools/brain -p 'test_publishversion.py'
 """
 import contextlib
@@ -11,10 +13,13 @@ import io
 import json
 import os
 import re
+import shlex
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
+from unittest import mock
 
 import publishversion
 
@@ -24,6 +29,17 @@ DIGEST = 'sha256:' + 'a' * 64
 OTHER_DIGEST = 'sha256:' + 'b' * 64
 AM = 'ghcr.io/kipsilabs/altmount@sha256:' + 'e' * 64
 HERE = os.path.dirname(os.path.abspath(__file__))
+INSTALLER = os.path.normpath(os.path.join(HERE, '..', '..', 'installer'))  # the Installer's program and its tests
+sys.path.insert(0, INSTALLER)
+import kaijuflow  # noqa: E402  the Installer's program (spec #565), as the Release's lines run it
+import test_install  # noqa: E402  its stand-in laptop
+
+with open(os.path.join(INSTALLER, 'kaijuflow.py')) as _f:
+    PROGRAM = _f.read()  # the repo's own program: the made-up checkout carries it as the tagged commit's
+# The Release page's two lines, as the owner copies them: each downloads that Version's program from its own Release
+# with Python (already on Ubuntu, and all the program needs), then runs it with sudo.
+LINE = ('python3 -c "import urllib.request; urllib.request.urlretrieve(\'https://github.com/ReyesPascal/KaijuFlow/releases/'
+        'download/{tag}/kaijuflow.py\', \'kaijuflow.py\')" && sudo python3 kaijuflow.py {command}')
 
 # The development compose file's lines the Version's compose file is made from (a cut-down docker-compose.yml)
 DEV_COMPOSE = f"""# KaijuFlow with its built-in AltMount: `docker compose up -d`, then open http://<this machine>:1337.
@@ -161,6 +177,12 @@ class FakeGitHub:
         return [r for r in self.releases if r['tag_name'] == tag and r['draft']]
 
 
+def install_lines(notes):
+    """The lines in the notes' Install section, as the Release page shows them in their own code boxes."""
+    section = re.search(r'(?ms)^### Install\n(.*?)(?=^### |\Z)', notes)
+    return re.findall(r'(?m)^```sh\n(.*)\n```$', section.group(1)) if section else []
+
+
 def release(rid, tag, draft=False, prerelease=False, assets=None):
     return {'id': rid, 'tag_name': tag, 'name': tag, 'draft': draft, 'prerelease': prerelease, 'body': '',
             'assets': assets or {}}
@@ -177,6 +199,8 @@ class Repo:
         self.git('config', 'user.name', 'Dev')
         self.write('package.json', json.dumps({'name': 'kaijuflow', 'version': number}, indent=2))
         self.write('docker-compose.yml', DEV_COMPOSE)
+        os.makedirs(os.path.join(self.root, 'installer'))
+        self.write('installer/kaijuflow.py', PROGRAM)
         self.git('add', '-A')
         self.git('commit', '-q', '-m', 'start')
 
@@ -307,7 +331,7 @@ class DraftTest(PublishCase):
         made, _ = self.draft('v0.1.0')
         self.assertEqual(made['name'], 'KaijuFlow 0.1.0')
         self.assertFalse(made['prerelease'])
-        self.assertEqual(sorted(made['assets']), ['docker-compose.yml', 'kaijuflow-version.json'])
+        self.assertEqual(sorted(made['assets']), ['docker-compose.yml', 'kaijuflow-version.json', 'kaijuflow.py'])
 
     def test_a_test_tag_makes_a_pre_release_draft(self):
         made, _ = self.draft('v0.1.0-test.1')
@@ -368,7 +392,76 @@ class DraftTest(PublishCase):
         self.assertIn('since 0.0.9', notes)
         self.assertIn('DRAFT NOTES', notes)
         self.assertIn('the lead rewrites them in plain words', notes)
-        self.assertIn(publishversion.INSTALLER_PLACE, notes)
+        self.assertNotIn(publishversion.INSTALLER_PLACE, notes)  # filled: the Install section holds the two lines
+        self.assertEqual(install_lines(notes), [LINE.format(tag='v0.1.0', command='install v0.1.0'),
+                                                LINE.format(tag='v0.1.0', command='remove')])
+
+    def test_a_version_tag_carries_the_tagged_commits_program_and_both_lines(self):
+        made, _ = self.draft('v0.1.0')
+        self.assertEqual(made['assets']['kaijuflow.py'], PROGRAM)
+        self.assertEqual(install_lines(made['body']), [
+            'python3 -c "import urllib.request; urllib.request.urlretrieve(\'https://github.com/ReyesPascal/KaijuFlow/'
+            'releases/download/v0.1.0/kaijuflow.py\', \'kaijuflow.py\')" && sudo python3 kaijuflow.py install v0.1.0',
+            'python3 -c "import urllib.request; urllib.request.urlretrieve(\'https://github.com/ReyesPascal/KaijuFlow/'
+            'releases/download/v0.1.0/kaijuflow.py\', \'kaijuflow.py\')" && sudo python3 kaijuflow.py remove'])
+        self.assertNotIn(publishversion.INSTALLER_PLACE, made['body'])
+
+    def test_a_test_versions_lines_carry_its_test_tag(self):
+        made, _ = self.draft('v0.1.0-test.2')
+        self.assertEqual(install_lines(made['body']), [LINE.format(tag='v0.1.0-test.2', command='install v0.1.0-test.2'),
+                                                       LINE.format(tag='v0.1.0-test.2', command='remove')])
+        self.assertEqual(made['assets']['kaijuflow.py'], PROGRAM)
+
+    def test_tagging_the_same_number_again_replaces_the_lines_and_the_program_with_the_new_commits(self):
+        made, _ = self.draft('v0.1.0-test.1')
+        newer = PROGRAM + '\n# a fix of the Installer, merged after the first tag\n'
+        self.repo.write('installer/kaijuflow.py', newer)
+        self.repo.git('commit', '-q', '-am', 'fix the Installer')
+        again, github = self.draft('v0.1.0-test.1', [dict(made, id=7)])  # the first tag's draft, still on GitHub
+        self.assertNotEqual(again['id'], 7)
+        self.assertEqual([r['id'] for r in github.releases], [again['id']])
+        self.assertEqual(again['assets']['kaijuflow.py'], newer)
+        self.assertEqual(install_lines(again['body']), [LINE.format(tag='v0.1.0-test.1', command='install v0.1.0-test.1'),
+                                                        LINE.format(tag='v0.1.0-test.1', command='remove')])
+        self.assertEqual(again['body'].count('sudo python3 kaijuflow.py'), 2)
+
+    def test_the_lines_install_and_remove_this_version_from_its_own_release(self):
+        """The owner's terminal: the line's download, run against the draft's files, then the program it fetched, run on
+        the stand-in laptop, finds everything it downloads on the same Release and installs; the second line removes."""
+        with open(os.path.join(HERE, '..', '..', 'docker-compose.yml')) as f:
+            self.repo.write('docker-compose.yml', f.read())
+        self.repo.git('commit', '-q', '-am', 'the real compose file')
+        tag = 'v0.1.0-test.1'
+        made, _ = self.draft(tag)
+        release_files = {f'https://github.com/{REPO}/releases/download/{tag}/{name}': text.encode()
+                         for name, text in made['assets'].items()}
+        install, remove = install_lines(made['body'])
+        home = tempfile.mkdtemp(prefix='publishversion-home-')
+        self.addCleanup(shutil.rmtree, home, True)
+        laptop = test_install.FakeLaptop(home)
+        self.addCleanup(shutil.rmtree, laptop.root, True)
+        laptop.downloads = dict(release_files)
+        for line, command in ((install, ['install', tag]), (remove, ['remove'])):
+            words = shlex.split(line)
+            self.assertEqual(words[:2] + words[3:], ['python3', '-c', '&&', 'sudo', 'python3', 'kaijuflow.py', *command])
+            terminal = tempfile.mkdtemp(prefix='publishversion-terminal-')
+            self.addCleanup(shutil.rmtree, terminal, True)
+
+            def fetch(url, name):
+                with open(os.path.join(terminal, name), 'wb') as f:
+                    f.write(release_files[url])
+            with mock.patch('urllib.request.urlretrieve', fetch):
+                exec(words[2], {})
+            with open(os.path.join(terminal, 'kaijuflow.py')) as f:
+                self.assertEqual(f.read(), PROGRAM)  # the Installer's program is this one: `kaijuflow` below
+            said = io.StringIO()
+            with contextlib.redirect_stdout(said), contextlib.redirect_stderr(said):
+                code = kaijuflow.main(words[7:], laptop)
+            self.assertEqual(code, 0, said.getvalue())
+            if command[0] == 'install':
+                with open(os.path.join(home, 'kaijuflow', 'docker-compose.yml')) as f:
+                    self.assertEqual(f.read(), made['assets']['docker-compose.yml'])
+        self.assertEqual(sorted(os.listdir(os.path.join(home, 'kaijuflow'))), ['.env', 'altmount', 'config', 'docker-compose.yml'])
 
     def test_the_first_version_lists_every_merged_pull_request(self):
         self.repo.merge_pr(1, 'first', 'The first change')

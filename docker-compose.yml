@@ -5,6 +5,8 @@
 # Settings live in ./config (KaijuFlow) and ./altmount (AltMount); keep both folders when you upgrade.
 # This is the development copy, built from this folder: project kaijuflow-dev, image kaijuflow:dev, so it is never taken for
 # the everyday KaijuFlow (project kaijuflow, ADR 0016), whose compose file comes with a Version (#557).
+# A Version's compose file is made from this one, and its folder's .env (KAIJUFLOW_PORT, KAIJUFLOW_UID, KAIJUFLOW_GID,
+# written by the Installer, #566) sets what this file leaves at today's values: port 1337, AltMount's user 1000.
 name: kaijuflow-dev
 
 x-logging: &logging
@@ -41,8 +43,9 @@ services:
         JWT_SECRET="$$(cat "$$f")"; export JWT_SECRET; exec /init
     environment:
       PORT: "8080"
-      PUID: "1000"
-      PGID: "1000"
+      # AltMount's files belong to the folder's user: an installed folder's .env sets them, 1000 without one
+      PUID: "${KAIJUFLOW_UID:-1000}"
+      PGID: "${KAIJUFLOW_GID:-1000}"
       # AltMount v0.4.0 crashes on start without it (an insecure CORS setup); its value does not matter here.
       COOKIE_DOMAIN: localhost
     volumes: ["./altmount:/config"]

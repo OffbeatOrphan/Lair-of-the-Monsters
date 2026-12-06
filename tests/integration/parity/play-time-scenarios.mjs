@@ -3214,6 +3214,82 @@ export async function sourcesCheckedAtOnce(w) {
 }
 
 /** Run these play-time scenarios (all of playTimeScenarios unless told). Returns per-scenario results. */
+/**
+ * The "playing" file (spec #565, #569): KaijuFlow keeps config/playing while any play's video is being sent, renewed
+ * about every half minute, and removes it when the last play ends; the Installer's helper keeps the laptop awake while
+ * it is fresh. The video is held open by fake AltMount (holdStreams), as a player reading a film as it plays holds it.
+ */
+const playingFile = w => `${w.root}/config/playing`;
+/** Start a play of a new title's list entry whose video fake AltMount holds open; returns { sources, response, release }. */
+async function startHeldPlay(w, tag) {
+  const { id, sources } = offerMovie(w, [{ tag }]);
+  const release = w.backend.holdStreams(tag);
+  const streams = await w.list('movie', id);
+  const entry = streams.find(s => !isPlayEntry(s) && entryTitle(s) === sources[0].title);
+  const response = await fetch(entry.url, { signal: AbortSignal.timeout(90_000) });
+  assert.equal(response.status, 200, 'the video is being sent');
+  return { sources, response, release };
+}
+/** Wait until test() holds, or fail after `ms` naming what. */
+async function within(ms, test, what) {
+  const deadline = Date.now() + ms;
+  while (!test()) {
+    if (Date.now() > deadline) throw new Error(`${what} not within ${ms} ms`);
+    await new Promise(r => setTimeout(r, 25));
+  }
+}
+
+export const playingFileScenarios = [
+  {
+    id: 'during-a-play-the-playing-file-is-there-and-renewed-about-every-half-minute-and-after-it-it-is-gone',
+    async run(w) {
+      assert.equal(fs.existsSync(playingFile(w)), false, 'no file before any play');
+      const { sources, response, release } = await startHeldPlay(w, 'playing-a');
+      try {
+        await within(2000, () => fs.existsSync(playingFile(w)), 'the playing file while the video is sent');
+        const first = fs.statSync(playingFile(w)).mtimeMs;
+        assert.ok(Math.abs(Date.now() - first) < 5000, 'it is dated now');
+        await within(40_000, () => fs.existsSync(playingFile(w)) && fs.statSync(playingFile(w)).mtimeMs >= first + 25_000,
+          'the playing file renewed about half a minute later');
+        const renewed = fs.statSync(playingFile(w)).mtimeMs;
+        assert.ok(renewed - first < 35_000, `renewed ${renewed - first} ms after it was written`);
+      } finally {
+        release();
+      }
+      assertBytes(Buffer.from(await response.arrayBuffer()), sources[0].media, 'the whole video was sent');
+      await within(2000, () => !fs.existsSync(playingFile(w)), 'the playing file gone after the play');
+    },
+  },
+  {
+    id: 'with-two-plays-open-the-playing-file-stays-until-the-last-one-ends',
+    async run(w) {
+      const one = await startHeldPlay(w, 'playing-b');
+      const two = await startHeldPlay(w, 'playing-c');
+      await within(2000, () => fs.existsSync(playingFile(w)), 'the playing file while two videos are sent');
+      one.release();
+      await one.response.arrayBuffer();
+      await new Promise(r => setTimeout(r, 300));
+      assert.ok(fs.existsSync(playingFile(w)), 'still there while the second video is sent');
+      two.release();
+      await two.response.arrayBuffer();
+      await within(2000, () => !fs.existsSync(playingFile(w)), 'the playing file gone after the last play');
+    },
+  },
+  {
+    id: 'a-player-that-hangs-up-mid-video-ends-its-play',
+    async run(w) {
+      const { response, release } = await startHeldPlay(w, 'playing-d');
+      try {
+        await within(2000, () => fs.existsSync(playingFile(w)), 'the playing file while the video is sent');
+        await response.body.cancel();
+        await within(5000, () => !fs.existsSync(playingFile(w)), 'the playing file gone once the player hung up');
+      } finally {
+        release();
+      }
+    },
+  },
+];
+
 export async function runPlayTimeParity(w, scenarios = playTimeScenarios) {
   const results = [];
   for (const s of scenarios) {

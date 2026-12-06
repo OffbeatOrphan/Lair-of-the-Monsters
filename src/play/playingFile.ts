@@ -1,0 +1,49 @@
+/**
+ * The "playing" file (spec #565, #569; ADR 0017): `playing` in KaijuFlow's settings folder, there while any play's
+ * video is being sent (the /v route, src/routes/play.ts), renewed every half minute, and removed when the last one
+ * ends. On an installed laptop the Installer's helper keeps the laptop awake while it is fresh (installer/kaijuflow.py),
+ * and lets go once it is gone or more than about two minutes old, so a KaijuFlow that stops or breaks mid-video never
+ * keeps the laptop awake for long. The Updater's "a video is playing" (ADR 0017) reads the same fact. Only the file's
+ * time counts; its text, the time it was last renewed, is for a person reading it.
+ */
+
+import fs from 'node:fs';
+import { PLAYING_FILE } from '../config/index.js';
+
+const RENEW_MS = 30_000;
+
+let sending = 0;
+let renewing: NodeJS.Timeout | undefined;
+let warned = false;
+
+function renew(): void {
+  try {
+    fs.writeFileSync(PLAYING_FILE, new Date().toISOString() + '\n');
+  } catch (e) {
+    if (!warned) console.warn(`⚠️ Could not write ${PLAYING_FILE}, which keeps an installed laptop awake while a video plays: ${(e as Error).message}`);
+    warned = true;
+  }
+}
+
+/** A play's video began being sent: the file is there until every video being sent has ended. Returns its end, which
+ *  counts once however often it is called. */
+export function videoSending(): () => void {
+  if (sending++ === 0) {
+    renew();
+    renewing = setInterval(renew, RENEW_MS);
+    renewing.unref();
+  }
+  let ended = false;
+  return () => {
+    if (ended) return;
+    ended = true;
+    if (--sending > 0) return;
+    clearInterval(renewing);
+    renewing = undefined;
+    try {
+      fs.rmSync(PLAYING_FILE, { force: true });
+    } catch (e) {
+      console.warn(`⚠️ Could not remove ${PLAYING_FILE}: ${(e as Error).message}`);
+    }
+  };
+}

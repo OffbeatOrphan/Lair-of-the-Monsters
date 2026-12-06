@@ -11,6 +11,8 @@ export interface SetupState {
   installUnlocked: boolean;
   finished: boolean;
   next: string;
+  /** The install found this laptop sleeps by itself when plugged in (#569; the Installer's helper's file). */
+  desktopSleepsWhenPluggedIn?: boolean;
 }
 
 /** The state once signed in (null before it answers), its error in words, and a refresh after a save. */
