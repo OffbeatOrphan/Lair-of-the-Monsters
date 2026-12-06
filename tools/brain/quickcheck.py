@@ -52,6 +52,8 @@ NEED_PER_TITLE = {'search': sum(SEARCHES_OF_A_TITLE.values()), 'download': 30}
 # list going out, the Play-time check's, the play's
 KEPT_STEPS = ('indexer_page', 'list_filter', 'list', 'play_check', 'played', 'play_failed')
 
+BUSY_LOAD = 1.0  # the 1-minute load average at or above which the machine is busy
+
 PLAYED, FAIL, NOTHING = 'played', 'fail', 'nothing to play'
 
 
@@ -875,6 +877,11 @@ def headline(check, outcomes):
     return f"Fail: {len(fails)} of {br.plural(len(outcomes), 'title')} failed (" + '; '.join(o['label'] for o in fails) + ').'
 
 
+def busy(load):
+    """Whether the machine was busy at a 1-minute load average (None: not read)."""
+    return load is not None and load >= BUSY_LOAD
+
+
 def check_said(c):
     """What one Play-time check said of a Source: its status (`verified`, `blocked`), else passed or failed."""
     return c['status'] or ('passed' if c['ok'] else 'failed')
@@ -973,10 +980,13 @@ def typical_line(outcomes):
 
 
 def render_report(check, outcomes):
-    """report.md of a quick check: pass or fail and the fails first, then slow plays, check misses, Regenerations, nothing to
+    """report.md of a quick check: pass or fail first (and a busy machine), the fails, then slow plays, check misses, Regenerations, nothing to
     play, the typical title to video, the allowed words offered (#286), and a ticket text for each fail and check miss.
     Totals only: no title by title, no comparison with an earlier check."""
     lines = [f"# {check_name(check)} {check['started']}", '', headline(check, outcomes), '']
+    if busy(check.get('start_load')):  # #612: it stops no check, so whoever reads the times is told
+        lines += [f"The machine was busy when the check started (1-minute load average {check['start_load']:.2f}; {BUSY_LOAD:.2f} or "
+                  'more is busy), so its times may be slower than on a quiet one.', '']
     v = check.get('version')
     if v:  # #558: a check on a Version's image names it, its commit and both fingerprints
         lines += [f"Version {v['version']}, commit {v['commit']}: KaijuFlow {v['kaijuflow']}, AltMount {v['altmount']}.", '']

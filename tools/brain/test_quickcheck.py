@@ -1377,6 +1377,30 @@ class WrongLengthTest(unittest.TestCase):
         self.assertIsNone(qc.tmdb_runtime(get, ['series', 'tt2:3:5', 'B S03E05', 'popular-episode', '2026-01-01']))
 
 
+class BusyMachineTest(unittest.TestCase):
+    """#612: a busy machine does not stop a check, and its report says so right under its first line."""
+
+    def report(self, load):
+        class World(CheckWorld):
+            def preflight(self, seen=None, stop_everyday=None):
+                problems = super().preflight(seen, stop_everyday)
+                seen['load'] = load
+                return problems
+        cfg = check_cfg(self)
+        code, out = run_check(cfg, World())
+        self.assertEqual(code, 0, out)
+        return read(cfg['runs_root'], '2026-11-25T100000Z-quick-check', 'report.md').split('\n')
+
+    def test_the_report_says_at_its_top_that_the_machine_was_busy_with_the_load(self):
+        lines = self.report(1.49)
+        self.assertTrue(lines[2].startswith('Pass: '), lines[2])
+        self.assertEqual(lines[4], 'The machine was busy when the check started (1-minute load average 1.49; 1.00 or more is '
+                                   'busy), so its times may be slower than on a quiet one.')
+
+    def test_a_quiet_machine_is_not_mentioned(self):
+        self.assertNotIn('busy', '\n'.join(self.report(0.99)))
+
+
 class QuickCheckRunTest(unittest.TestCase):
     def test_a_check_draws_five_titles_resets_plays_each_live_once_and_passes(self):
         cfg, world = check_cfg(self), CheckWorld()
@@ -1733,19 +1757,6 @@ class CheckPreflightTest(unittest.TestCase):
         code, text = run_command(self.cfg, FakeWorld(self.cfg, load=2.5))
         self.assertEqual(code, 0, text)
         self.assertNotIn('idle', text)
-
-    def test_a_full_check_needs_an_idle_machine(self):
-        code, text = run_command(dict(self.cfg, full_check=True), FakeWorld(self.cfg, load=2.5))
-        self.assertEqual(code, 1, text)
-        self.assertIn('load average is 2.50', text)
-        code, text = run_command(dict(self.cfg, full_check=True), FakeWorld(self.cfg))
-        self.assertEqual(code, 0, text)
-        self.assertIn('idle (1-minute load below 1.00)', text)
-
-    def test_a_full_check_under_a_standing_go_does_not_wait_for_an_idle_machine_and_keeps_the_load(self):
-        cfg, seen = dict(self.cfg, full_check=True, standing_go=True), {}
-        self.assertEqual(brainrun.preflight(cfg, FakeWorld(cfg, load=2.5), seen), [])
-        self.assertEqual(seen['load'], 2.5)
 
     def test_too_little_allowance_left_refuses_a_check(self):
         self.limits({'ninjacentral': (2000, 450), 'drunkenslug': (1000, 0)})
