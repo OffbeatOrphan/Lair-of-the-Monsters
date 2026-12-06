@@ -85,7 +85,7 @@ class Case(unittest.TestCase):
         self.git('switch', '-q', '-c', name, base)
         return self.commit(path, text)
 
-    def check(self, head, stamp='2026-12-06T194733Z', outcomes=('played',) * 5, **meta):
+    def check(self, head, /, stamp='2026-12-06T194733Z', outcomes=('played',) * 5, **meta):
         """A check's folder; by default a quick check that passed on the code of `head`."""
         kind = meta.get('kind', checkkinds.QUICK)
         folder = os.path.join(self.runs, f"{stamp}-{kind.replace(' ', '-')}")
@@ -126,6 +126,96 @@ class WaitsTest(Case):
         self.assert_waits(1)
         self.assertEqual(self.watch(1)[1], f'PR #1 {NEEDS} at {sha[:7]}: its tests passed, but no passed quick check held '
                                            'this commit (it changes src/play/walk.ts)')
+
+
+class ClearedTest(Case):
+    def test_one_passed_check_clears_every_pr_it_held_and_a_new_commit_waits_again(self):
+        one, two, three = (self.branch(f'b{n}', f'src/play/{n}.ts') for n in (1, 2, 3))
+        for n, sha in ((1, one), (2, two), (3, three)):
+            self.hub.pr(n, sha, f'src/play/{n}.ts')
+        self.git('switch', '-q', '-c', 'together', 'main')
+        self.git('merge', '-q', '--no-ff', '-m', 'one', 'b1')
+        self.git('merge', '-q', '--no-ff', '-m', 'two', 'b2')
+        self.check(self.git('rev-parse', 'HEAD'))
+        self.assert_green(1)
+        self.assert_green(2)
+        self.assert_waits(3)
+        self.git('switch', '-q', 'b1')
+        self.hub.pr(1, self.commit('docs/a.md', 'a word'), 'src/play/1.ts', 'docs/a.md')
+        self.assert_waits(1, 'a new commit')
+        self.assert_green(2)
+
+    def test_only_a_quick_check_that_passed_and_showed_a_video_clears(self):
+        sha = self.branch('b1', 'src/play/1.ts')
+        self.hub.pr(1, sha, 'src/play/1.ts')
+        for i, (msg, meta) in enumerate((
+                ('failed', {'verdict': 'fail'}),
+                ('stopped', {'status': 'stopped', 'verdict': None}),
+                ('limit reached', {'status': 'null', 'verdict': None}),
+                ('a status that is not ok', {'status': 'stopped'}),
+                ('a Drill-down plays one title', {'kind': checkkinds.DRILL}),
+                ('a full check is not a quick check', {'kind': checkkinds.FULL}),
+                ('nothing played', {'outcomes': ('nothing to play',) * 5}))):
+            self.check(sha, stamp=f'2026-12-06T1947{i:02}Z', **meta)
+            self.assert_waits(1, msg)
+        self.check(sha, stamp='2026-12-05T000000Z')  # an earlier pass of the same code: a later fail does not undo it
+        self.assert_green(1)
+
+    def test_a_check_before_the_change_does_not_clear_it(self):
+        self.check(self.main)
+        self.hub.pr(1, self.branch('b1', 'src/play/1.ts'), 'src/play/1.ts')
+        self.assert_waits(1)
+
+    def test_the_code_played_is_the_checkouts_when_the_image_holds_the_same_code(self):
+        # 2026-12-03T004318Z: the image of 289dbe2 was current at a3b8dff, since only docs and tools changed in between
+        sha = self.branch('b1', 'src/play/1.ts')
+        self.hub.pr(1, sha, 'src/play/1.ts')
+        later = self.commit('docs/a.md', 'a word')
+        self.check(later, commit=sha)
+        self.assert_green(1)
+        self.hub.pr(1, later, 'src/play/1.ts', 'docs/a.md')
+        self.assert_green(1)
+
+    def test_a_check_whose_image_is_not_the_checkouts_code_does_not_clear(self):
+        sha = self.branch('b1', 'src/play/1.ts')
+        self.hub.pr(1, sha, 'src/play/1.ts')
+        for i, (msg, meta) in enumerate((
+                ('the image is older', {'commit': self.main}),
+                ('the image names no commit', {'commit': None}),
+                ('the image names a commit this repository does not have', {'commit': 'c0ffee1' * 5 + 'abcde'}),
+                ('uncommitted changes', {'dirty': True}),
+                ('not said whether there were', {'dirty': None}),
+                ('no checkout', {'head': None}),
+                ('a checkout this repository does not have', {'head': 'c0ffee1' * 5 + 'abcde'}))):
+            self.check(sha, stamp=f'2026-12-06T1947{i:02}Z', **meta)
+            self.assert_waits(1, msg)
+
+    def test_a_new_altmount_is_held_only_by_a_check_run_from_its_checkout(self):
+        # docker-compose.yml is not in the image: an image built on the branch is current on main too, where the test
+        # copy runs main's AltMount
+        sha = self.branch('b1', 'docker-compose.yml')
+        self.hub.pr(1, sha, 'docker-compose.yml', 'tools/brain/compose.test.yaml')
+        self.check(self.main, commit=sha)
+        self.assert_waits(1)
+
+    def test_a_check_on_a_version_held_the_versions_commit_not_the_checkouts(self):
+        sha = self.branch('b1', 'src/play/1.ts')
+        self.hub.pr(1, sha, 'src/play/1.ts')
+        self.check(sha, commit=self.main, version={'version': '0.1.0', 'commit': self.main})
+        self.assert_waits(1)
+        self.check(self.main, stamp='2026-12-07T000000Z', commit=sha, dirty=True, version={'version': '0.2.0', 'commit': sha})
+        self.assert_green(1)
+
+    def test_a_folder_that_cannot_be_read_clears_nothing_and_hides_no_other(self):
+        sha = self.branch('b1', 'src/play/1.ts')
+        self.hub.pr(1, sha, 'src/play/1.ts')
+        for i, name in enumerate(('meta.json', 'raw.json')):
+            folder = self.check(sha, stamp=f'2026-12-07T00000{i}Z')
+            with open(os.path.join(folder, name), 'w') as f:
+                f.write('{')
+        self.assert_waits(1)
+        self.check(sha)
+        self.assert_green(1)
 
 
 if __name__ == '__main__':

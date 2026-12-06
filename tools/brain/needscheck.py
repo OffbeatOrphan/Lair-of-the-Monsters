@@ -6,10 +6,14 @@ When it cannot tell, the PR waits.
 """
 import json
 import os
+import subprocess
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # python3 -I leaves it off sys.path
+import brainreport as br  # noqa: E402
 import brainrun  # noqa: E402
+import checkkinds  # noqa: E402
+import quickcheck  # noqa: E402
 
 RUNS, REPO = brainrun.DEFAULT_RUNS_ROOT, brainrun.REPO
 
@@ -31,9 +35,59 @@ def changed_files(pr, run_gh):
     return [f['filename'] for page in pages for f in page]
 
 
+def _read(folder, name):
+    """The JSON object in folder/name; {} when it cannot be read."""
+    try:
+        with open(os.path.join(folder, name), encoding='utf-8') as f:
+            got = json.load(f)
+    except (OSError, ValueError):
+        return {}
+    return got if isinstance(got, dict) else {}
+
+
+def passed(folder):
+    """The meta.json of a quick check that finished, passed and got at least one video (five titles with nothing to play
+    is a pass too, and shows nothing of the code); else None."""
+    meta = _read(folder, 'meta.json')
+    if (meta.get('kind'), meta.get('status'), meta.get('verdict')) != (checkkinds.QUICK, 'ok', 'pass'):
+        return None
+    outcomes = _read(folder, 'raw.json').get('outcomes') or []
+    return meta if any(o.get('outcome') == quickcheck.PLAYED for o in outcomes) else None
+
+
+def held(meta, sha, repo):
+    """Whether the code a check played (its meta.json) contains the commit `sha`; False when git cannot say.
+
+    On a Version that code is the Version's commit, and the checkout (`head`) says nothing. Otherwise it is the
+    checkout's: the image may be named after another commit (`commit`), but must hold the same code. Not `commit` itself:
+    the test copy's AltMount comes from the checkout, not from the image."""
+    version, image, code = meta.get('version'), meta.get('commit'), meta.get('head')
+    if version:
+        code = version.get('commit')
+    elif meta.get('dirty') is not False:
+        return False
+    if not (isinstance(code, str) and code):
+        return False
+    try:
+        if subprocess.run(['git', '-C', repo, 'merge-base', '--is-ancestor', sha, code], capture_output=True, timeout=60).returncode:
+            return False
+        return bool(version) or image == code or brainrun.build_inputs_changed(repo, image, to=code) is False
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+
+
+def covered(sha, runs_root=RUNS, repo=REPO):
+    """The newest check folder that clears the commit `sha` (a passed quick check that held it), or None."""
+    for name in reversed(br.run_folders(runs_root)):
+        meta = passed(os.path.join(runs_root, name))
+        if meta and held(meta, sha, repo):
+            return name
+    return None
+
+
 def needs(pr, sha, run_gh, runs_root=RUNS, repo=REPO):
     """Why PR `pr` at its newest commit `sha` needs a quick check first, as the end of a sentence; None when it does not."""
     files = [f for f in changed_files(pr, run_gh) if counts(f)]
-    if not files:
+    if not files or covered(sha, runs_root, repo):
         return None
     return f"it changes {files[0]}{f' and {len(files) - 1} more' if len(files) > 1 else ''}"
