@@ -29,7 +29,7 @@ SAMPLE = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'fixtures', '2
 def open_issue(number, parent=None, labels=(), body='', comments=()):
     """One open issue as the GraphQL answer gives it; `parent` a (number, state, its parent) chain."""
     def up(chain):
-        return None if chain is None else {'number': chain[0], 'state': chain[1], 'parent': up(chain[2] if len(chain) > 2 else None)}
+        return None if chain is None else {'number': chain[0], 'title': f'Ticket {chain[0]}', 'state': chain[1], 'labels': {'nodes': []}, 'parent': up(chain[2] if len(chain) > 2 else None)}
     return {'number': number, 'title': f'Ticket {number}', 'body': body, 'labels': {'nodes': [{'name': n} for n in labels]},
             'comments': {'nodes': [{'body': c} for c in comments]}, 'parent': up(parent)}
 

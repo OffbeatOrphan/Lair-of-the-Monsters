@@ -39,7 +39,7 @@ def barrier(number, title, items, lifted=False, closed_at=None):
             'items': items}
 
 
-MILESTONE = {'number': 800, 'title': 'The Lantern release', 'url': url(800)}
+MILESTONE = {'number': 800, 'title': 'The Lantern release', 'url': url(800), 'done': [], 'finished': None}
 PATH_1 = {'n': 1, 'items': [
     step(801, 'A cache for the lookups', bs.DONE, story='Grilled on Monday.', closed_at='2026-12-01T15:00:00Z',
          purpose='Lookups are kept for a day.'),

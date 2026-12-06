@@ -6,6 +6,7 @@ Snapshot fact: `quest`, a Quest or None (board_snapshot.py; samples board_sample
 Its part of the tracker's one GraphQL call goes in graphql() (statusboard.tracker_query), read back from the answer
 in gather (ctx.tracker).
 """
+import datetime
 import json
 import re
 
@@ -13,11 +14,12 @@ import board_agents
 import board_now
 import board_snapshot as bs
 import board_who
-from board_words import purpose, section_of
+import kf_state
+from board_words import NEXT_SAY, in_words, purpose, section_of
 
 # what the main quest says with no map labelled `milestone:current`, and with one that has no step yet (only the owner sets
 # the Milestone, with /milestone: rules.md "Only the owner sets the Milestone"; commands in backticks, board_words.say)
-NO_MILESTONE_SAY = 'No Milestone is set. Type `/milestone`, then say what you want next.'
+NO_MILESTONE_SAY = f'No Milestone is set. {NEXT_SAY}'
 PLANNED_SAY = 'This Milestone is being planned. Its steps show here once you approve them. To carry on, type `/milestone`.'
 OWNER_LABELS = {'wayfinder:grilling', 'ready-for-human', 'needs-info'}  # a step the owner starts in a session
 AGENT_LABELS = {'ready-for-agent'}  # a step an agent does
@@ -190,6 +192,11 @@ def milestone_name(title):
     return name[:1].upper() + name[1:]
 
 
+def finished_question(name):
+    """What the owner is asked once every line of the Done list is met; only their yes finishes the Milestone (#652)."""
+    return f'Is {in_words(name)} finished?'
+
+
 def pieces(body):
     """The map body's "Not yet specified" pieces: [{'title', 'waits': [n], 'line'}], each waiting on the tickets its
     "(waits on #n)" names, `line` its words after the name (the one line the page shows, #512)."""
@@ -204,6 +211,30 @@ def pieces(body):
         if title:
             out.append({'title': title, 'waits': waits, 'line': line[:1].upper() + line[1:]})
     return out
+
+
+def done_list(body):
+    """A Milestone's Done list, the checkbox lines of its map's "Done list" section (milestone.py writes them):
+    [{'line', 'proof', 'met'}]. A line is met when it is ticked and its proof stands under it: a tick alone is not."""
+    out = []
+    for tick, text in re.findall(r'^[-*] \[([ xX])\] (.*(?:\n[ \t]+\S.*)*)', section_of(body, 'Done list').replace('\r', ''), re.M):
+        line, proof = (' '.join(x.split()) for x in (*re.split(r'\n[ \t]+Proof:', text, maxsplit=1), '')[:2])
+        out.append({'line': line, 'proof': proof, 'met': tick != ' ' and bool(proof)})
+    return out
+
+
+FINISHED_ON = re.compile(r'^Finished: (\d{4}-\d\d-\d\d)\s*$', re.M)  # in a finished map's text (milestone.py writes it)
+
+
+def finished_on(node):
+    """The day a map marked finished was finished (ISO; '' when its text does not say); None when it is not finished."""
+    if kf_state.FINISHED not in _labels(node):
+        return None
+    day = FINISHED_ON.search(node.get('body') or '')
+    try:
+        return datetime.date.fromisoformat(day[1]).isoformat() if day else ''
+    except ValueError:  # typed by hand
+        return ''
 
 
 def piece_numbers(maps):
@@ -265,6 +296,7 @@ def read_quest(maps, extra=None, now=None, agents=(), leads=None, issues=None):
     m = sorted(maps, key=lambda x: x['number'])[0]
     name = milestone_name(m['title'])
     on_map = f"On {'the ' + name[4:] if name.startswith('The ') else 'the ' + name}'s map (#{m['number']})"
+    finished = finished_on(m)  # then what is left of it is the next sort's: nobody's to start (#652)
     nodes, links = {}, set()
     for sub in m['subIssues']['nodes']:
         nodes[sub['number']] = sub
@@ -354,6 +386,9 @@ def read_quest(maps, extra=None, now=None, agents=(), leads=None, issues=None):
 
     keys = list(nodes) + [p['title'] for p in parts]
     steps = {k: make(k) for k in keys}
+    for st in steps.values() if finished is not None else ():
+        if st['state'] not in (bs.DONE, bs.WORKING):
+            st.update(state=bs.HELD if st['number'] else bs.NOT_A_TICKET, what_to_do='', waits_on=[], left_over=True)
 
     order = [k for path in paths(keys, links, done) for k in _keys(path)]
     def labelled(ks, labels):
@@ -364,7 +399,7 @@ def read_quest(maps, extra=None, now=None, agents=(), leads=None, issues=None):
     owner = labelled(free, OWNER_LABELS)
     # the first free step labelled for the owner, else the first an agent can do, else the first free one, else the
     # first being worked on, the owner's first, else the first claimed (the box is never empty while work exists, #501 story 7)
-    pick = (owner or labelled(free, AGENT_LABELS) or free or labelled(working, OWNER_LABELS) or working or claims
+    pick = None if finished is not None else (owner or labelled(free, AGENT_LABELS) or free or labelled(working, OWNER_LABELS) or working or claims
             or [None])[0]
     if pick is not None and not any(n.get('ticket') for n in leads) and pick in owner:
         steps[pick]['state'] = bs.NEEDS_YOU
@@ -377,7 +412,7 @@ def read_quest(maps, extra=None, now=None, agents=(), leads=None, issues=None):
         def add(n, title, say, left):
             idle = next((a for a in left if a['status'] == 'idle'), None)
             out.setdefault(n, {'what': f'#{n} {title}', 'say': board_who.left_words(idle, n) if idle else say})
-        for k in order:
+        for k in order if finished is None else ():
             st = steps[k]
             if isinstance(k, str):
                 if not st['waits_on']:
@@ -407,7 +442,7 @@ def read_quest(maps, extra=None, now=None, agents=(), leads=None, issues=None):
         """The step a ticket is, or is under (the nearest); None off the Road."""
         return n if n in nodes else min((k for k in nodes if n in below[k]), key=lambda k: len(below[k]), default=None)
     first = next((st for n in leads for st in [step_of(n.get('ticket'))] if st), pick)
-    return {'milestone': {'number': m['number'], 'title': name, 'url': m['url']},
+    return {'milestone': {'number': m['number'], 'title': name, 'url': m['url'], 'done': done_list(m.get('body')), 'finished': finished},
             'paths': [{'n': i, 'items': build(p)} for i, p in enumerate(paths(keys, links, done, first), 1)],
             'objective': steps[pick] if pick is not None else None, 'owner_starts': owner_starts(),
             'tickets': named_tickets(issues, leads, agents, step_of)}

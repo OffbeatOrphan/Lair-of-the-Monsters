@@ -27,7 +27,9 @@ NowFile (written by `kf-now`, one per session, #505):
     paused       what the owner paused, or None ("paused by you: say go to carry on")
 
 Quest (the map labelled `milestone:current`, #506):
-    milestone    {'number', 'title', 'url'} or None (None: the owner has set no milestone)
+    milestone    {'number', 'title', 'url', 'done', 'finished'} or None (None: the owner has set no milestone); `done` its
+                 Done list, [{'line', 'proof', 'met'}]; `finished` the day the owner said it is finished (ISO, or ''), or None:
+                 not finished. Finished, it has no objective and nothing the owner starts (#652)
     paths        [Path], in order: the one holding the objective first, then by lowest ticket number
     owner_starts [{'what', 'say'}]: what only the owner can start and nobody is on: a step or a ticket under one labelled
                  for the owner, a spec to build, a piece ready to become a ticket (#620; Waits on you)
@@ -42,7 +44,7 @@ Item:   a Step ({'kind': 'step', ...}) or a Barrier ({'kind': 'barrier', ...}), 
 Step:   kind 'step'; number (int, or None for a piece not a ticket yet); title (no "(spec #n)"); purpose; url;
         state (one of STATES); what_to_do ("What to do", its own words: a held step's is said "Then: …" by the
         page; commands in backticks: board_words.say); story ("How you got here"); waits_on [{'number', 'title'}]; closed_at (ISO or None);
-        since (ISO or None: when a claimed step was assigned)
+        since (ISO or None: when a claimed step was assigned); left_over (True: not done when its Milestone was finished)
 Barrier: kind 'barrier'; holder {'number', 'title'} (the step whose being done lifts it); lifted (bool);
         closed_at (ISO or None: when the holder closed, for the one-time animation within 24 hours); items [Item]
 
@@ -76,6 +78,23 @@ STATES = {DONE: 'done', WORKING: 'being worked on', CLAIMED: 'claimed, waiting',
 AGENT_STATUS = {'working': 'working', 'asking': 'asking you', 'finished': 'finished', 'idle': 'idle', 'leading': 'leads',
                 'missing': 'says finished, but something is missing', 'stopped': 'stopped', 'quiet': 'is quiet too long',
                 'checking': 'being checked'}
+
+
+def milestone_of(snap):
+    """The snapshot's current Milestone, or None."""
+    return (snap.get('quest') or {}).get('milestone')
+
+
+def finished(snap):
+    """Whether the current Milestone is finished: the owner said so, and has not set the next one."""
+    m = milestone_of(snap)
+    return bool(m) and m['finished'] is not None
+
+
+def all_met(snap):
+    """Whether the current Milestone has a Done list and every line of it is met."""
+    m = milestone_of(snap)
+    return bool(m and m['done']) and all(d['met'] for d in m['done'])
 
 
 def empty(taken='', repo=''):

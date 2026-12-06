@@ -5,13 +5,14 @@ Snapshot facts: `leads`, every live lead's NowFile, and `now`, the newest or Non
 session in `<notes>/now/`) whose session herdr still lists. With none, the objective falls back to the paths' (the
 quest's `objective`); the box does not say whether a session leads (review-owner-2-1).
 """
+import datetime
 import json
 import os
 
 import board_snapshot as bs
 import board_who
 import kf_now
-from board_words import e, say
+from board_words import NEXT_SAY, e, in_words, say
 
 FIELDS = ('session', 'at', 'doing', 'ticket', 'next', 'waits_on', 'story', 'how', 'paused')
 
@@ -82,7 +83,10 @@ def _title(snap, number):
 
 
 def step_of(snap, number):
-    """The step of the Road a ticket is, or is under; None when it is off the Road (or no ticket)."""
+    """The step of the Road a ticket is, or is under; None when it is off the Road (or no ticket), or the Milestone is
+    finished: what still runs then is also going on (#652)."""
+    if bs.finished(snap):
+        return None
     quest = snap.get('quest') or {}
     st = (_tickets(snap).get(number) or {}).get('step') or number
     return next((x for p in quest.get('paths') or [] for x in bs.steps(p['items']) if st and x['number'] == st), None)
@@ -163,13 +167,44 @@ def _paused_html(now):
             if now and now.get('paused') else '')
 
 
+def _finished_html(snap):
+    """The box of a finished Milestone, in gold (the prototype's `.objective.gold`; #652)."""
+    m = bs.milestone_of(snap)
+    steps = [st for p in snap['quest']['paths'] for st in bs.steps(p['items'])]
+    done = sum(st['state'] == bs.DONE for st in steps)
+    day = datetime.date.fromisoformat(m['finished']) if m['finished'] else None
+    said = ([] if not steps else [f'{done} of its {len(steps)} steps are done; what is left waits for the next sort.'] if done < len(steps)
+            else ['Its one step is done.' if done == 1 else f'All {done} steps are done.']) + (
+        [f'Finished {day:%B} {day.day}.'] if day else [])
+    return ('<div class="objective gold" data-state="objective"><div class="kicker">Milestone finished</div>'
+            f'<div class="big">{e(m["title"])} is finished</div><div class="muted">{e(" ".join(said))}</div>'
+            f'<div class="story"><b>What to do:</b> {say(NEXT_SAY)}</div></div><!--objective-->')
+
+
+def _no_step_html(snap):
+    """What the box says with no step open: what the Done list still waits for, or that it is met (#652)."""
+    missing = [d['line'].rstrip('.') for d in (bs.milestone_of(snap) or {'done': []})['done'] if not d['met']]
+    if bs.all_met(snap):
+        return ('<div class="big">Every line of the Done list is met</div><div class="story"><b>What to do:</b> Say whether '
+                f'{e(in_words(bs.milestone_of(snap)["title"]))} is finished: see Waits on you.</div>')
+    if missing:
+        head, how = f"No step is open. Not met yet: {'; '.join(missing)}.", 'Type `/milestone` to plan what is missing.'
+    elif bs.milestone_of(snap) and snap['quest']['paths']:
+        head, how = 'No step is open, and no Done list says when it is finished.', 'Type `/milestone` to write one.'
+    else:
+        head, how = 'No step is open.' if snap.get('quest') else 'Not known yet.', ''
+    return f'<div class="muted">{e(head)}</div>' + (f'<div class="story"><b>What to do:</b> {say(how)}</div>' if how else '')
+
+
 def objective_html(snap):
     """The current objective box (the prototype's page.js `quest`): its ticket, one line under it, How you got here,
     What to do; magenta when it needs the owner."""
+    if bs.finished(snap):
+        return _finished_html(snap)
     o = objective(snap)
     if not o:
         return ('<div class="objective" data-state="objective"><div class="kicker">Current objective</div>'
-                f'<div class="muted">{"No step is open." if snap.get("quest") else "Not known yet."}</div></div><!--objective-->')
+                f'{_no_step_html(snap)}</div><!--objective-->')
     name = f'#{o["number"]} {o["title"]}' if o['number'] else o['title']
     head = f'<a href="{e(o["url"])}" target="_blank" rel="noopener">{e(name)}</a>' if o['url'] else e(name)
     # whether a session leads is the board's, not the owner's (review-owner-2-1)
@@ -239,6 +274,7 @@ CSS = '''
 .objective{margin:16px 0 6px;border-left:6px solid var(--blue);padding:10px 14px 10px 16px;background:var(--panel);border-radius:0 10px 10px 0;overflow-wrap:anywhere}
 .objective.you{border-color:var(--you);background:var(--you-bg)}
 .objective .big{font-size:24px;font-weight:800;line-height:1.25}
+.objective.gold{border-color:#d9a62a;background:var(--gold-bg)}
 .objective.second{border-color:var(--held)}.objective.second .big{font-size:20px}.work+.work{margin-top:12px}
 .story{font-size:17px;margin-top:6px}.story code,.work code{background:var(--bg);border:1px solid var(--rule);border-radius:5px;padding:0 5px;font-size:14px;display:inline-block;max-width:100%}
 .objective .paused{color:var(--you);font-weight:600}

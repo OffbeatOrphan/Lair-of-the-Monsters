@@ -44,8 +44,8 @@ def lead(session, ticket, **more):
 class Board:
     """The quest and asks parts run as the gatherer runs them, on one made-up tracker answer."""
 
-    def __init__(self, subs, open_issues=(), leads=(), agents=(), prs=(), side=(), maps=(), done=()):
-        node = dict(s.MAP_NODE, body='', subIssues={'nodes': subs})
+    def __init__(self, subs, open_issues=(), leads=(), agents=(), prs=(), side=(), maps=(), done=(), **of_map):
+        node = dict(s.MAP_NODE, **{'body': '', 'subIssues': {'nodes': subs}, **of_map})
         self.ctx = types.SimpleNamespace(
             tracker={'quest': {'issues': {'nodes': [node]}},
                      'open': {'issues': {'pageInfo': {'hasNextPage': False}, 'nodes': list(open_issues)}},

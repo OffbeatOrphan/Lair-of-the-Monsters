@@ -12,7 +12,8 @@ When none qualifies it prints one line saying so. An open sub-issue whose body r
 heading or line) gets a warning on stderr: the tracker's blocked-by links are the only source. So does a parent near
 GitHub's limit of 100 sub-issues.
 Without a parent it also warns on stderr about loose ends: open tickets no map leads to (no parent, or a closed one; not
-`idea`, `chore`, `side-quest` or `wontfix`, nor a paused Milestone's map), and paused Case logs (caselog.py) no open ticket names.
+`idea`, `chore`, `side-quest` or `wontfix`, nor a paused or finished Milestone's map), and paused Case logs (caselog.py) no open ticket names.
+A finished Milestone's open tickets are offered to nobody and are no loose ends: they are named as waiting for the next sort.
 Exits 0; 1 when gh fails or prints something that is not JSON;
 2 when the parent is not an issue number. Every failure is one line on stderr.
 The repo is the clone's own: gh fills `{owner}/{repo}` from the current directory's git remote.
@@ -28,15 +29,18 @@ import time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # python3 -I leaves it off sys.path
 import caselog  # noqa: E402
 import kf_state  # noqa: E402
+from board_quest import milestone_name  # noqa: E402
+from board_words import in_words  # noqa: E402
 
 DEFAULT_PARENT, LOOSE = kf_state.OFF_ROAD, kf_state.LOOSE
 NO_MILESTONE = f'No Milestone is set (only the owner sets one). Off the Road (#{DEFAULT_PARENT}):'
 NEAR_FULL = 95  # of the 100 sub-issues GitHub takes
-# on no map on purpose: ideas, the board's own lists, not done, a paused Milestone's map (#648)
-ELSEWHERE = {'idea', 'chore', 'side-quest', 'wontfix', kf_state.PAUSED}
+# on no map on purpose: ideas, the board's own lists, not done, a paused or finished Milestone's map (#648, #652)
+ELSEWHERE = {'idea', 'chore', 'side-quest', 'wontfix', kf_state.PAUSED, kf_state.FINISHED}
+UP = 'number title state labels(first:20){nodes{name}}'
 OPEN_ISSUES = ('query($owner:String!,$name:String!){repository(owner:$owner,name:$name){issues(states:OPEN,first:100%s){'
                'pageInfo{hasNextPage endCursor} nodes{id number title body labels(first:20){nodes{name}} assignees(first:10){nodes{id}} '
-               'comments(last:100){nodes{body}} parent{number state parent{number state parent{number state}}}}}}}')
+               'comments(last:100){nodes{body}} parent{' + UP + ' parent{' + UP + ' parent{' + UP + '}}}}}}}')
 # One page is the whole list: GitHub allows at most 100 sub-issues per parent.
 BLOCKED_BY_IN_BODY = re.compile(r'^\s*(#+\s*Blocked by\s*$|Blocked by\s*:)', re.IGNORECASE | re.MULTILINE)
 TRIAGE_LABELS = ('needs-triage', 'needs-info', 'ready-for-agent', 'ready-for-human', 'wontfix')
@@ -112,6 +116,30 @@ def no_map(issue, maps):
     return None if issue['parent'] else ''
 
 
+def left_over(issue):
+    """(whether it is left over from a finished Milestone, that map's title when this is the ticket to name): one under an
+    open ticket that is left over too comes with it."""
+    up, name = issue['parent'], True
+    while up:
+        if kf_state.FINISHED in labels_of(up):
+            return True, up['title'] if name and not labels_of(issue) & (ELSEWHERE - {'side-quest'}) else None
+        name = name and up['state'] == 'CLOSED'
+        up = up.get('parent')
+    return False, None
+
+
+def show_left_over(issues):
+    """The open tickets of a finished Milestone (archived or not): the next sort's, no session's to start or move (#652)."""
+    found = {}
+    for i in sorted(issues, key=lambda i: i['number']):
+        title = left_over(i)[1]
+        if title:
+            found.setdefault(title, []).append(f"  #{i['number']} {i['title']}")
+    for title, lines in found.items():
+        print('\n'.join([f'Left over from {in_words(milestone_name(title))}, which is finished, and waiting for the next sort (start or '
+                         'move none of them):', *lines]))
+
+
 def paused_cases(cases, issues):
     """The Case logs not written up that nobody works on (paused, or left a day) and no open ticket holds: a ticket
     holds one when the log names it or it names the log (its id, or the 8 hex the id ends on). An `idea` holds none."""
@@ -132,7 +160,7 @@ def paused_cases(cases, issues):
 
 
 def warn_loose(maps, run_gh, cases):
-    """The loose ends, on stderr: what no list shows (#619)."""
+    """The loose ends, on stderr: what no list shows (#619); before them, what is left over from a finished Milestone."""
     def warn(head, lines):
         if lines:
             print('\n  '.join([f'Warning: {head}:', *lines]), file=sys.stderr)
@@ -141,8 +169,9 @@ def warn_loose(maps, run_gh, cases):
     except (GhError, ValueError, KeyError, TypeError) as e:
         print(f'Cannot look for loose ends: {e}', file=sys.stderr)
         return
+    show_left_over(issues)
     warn(f"open tickets no map leads to, so no list shows them (put each under {', '.join(f'#{m}' for m in maps[:-1])} or #{maps[-1]})",
-         [f"#{i['number']} {i['title']}{why}" for i in issues for why in [no_map(i, maps)] if why is not None])
+         [f"#{i['number']} {i['title']}{why}" for i in issues for why in [no_map(i, maps)] if why is not None and not left_over(i)[0]])
     try:
         warn('paused Case logs no open ticket holds (file one, or finish the case; `diagnosis.py case show <id>`)', paused_cases(cases, issues))
     except (OSError, ValueError, KeyError, TypeError, caselog.Refused) as e:
@@ -159,7 +188,7 @@ def show(parent, issues):
             print(HUMAN_LINE)
     specs = [i for i in issues if i['state'] == 'open' and is_spec(i)]
     if not ready:
-        to_build = [i for i in specs if not any(lb['name'] == kf_state.PAUSED for lb in i['labels'])]
+        to_build = [i for i in specs if not any(lb['name'] in (kf_state.PAUSED, kf_state.FINISHED) for lb in i['labels'])]
         print(f'Nothing can start: #{parent} has no open sub-issue without a blocker or an assignee.'
               + (f" Its open specs: {', '.join('#%d' % i['number'] for i in to_build)}." if to_build else ''))
     if len(issues) >= NEAR_FULL:
@@ -196,6 +225,9 @@ def main(argv, run_gh=gh, cases=caselog.CASES):
         print(f'Cannot read {what}: gh did not print JSON ({e}).', file=sys.stderr)
         return 1
     for parent, issues in found:
+        if road and parent == road['number'] and any(lb['name'] == kf_state.FINISHED for lb in road['labels']):
+            print(f"{milestone_name(road['title'])} is finished (#{parent}), and no next Milestone is set (only the owner sets one).")
+            continue
         if parent == LOOSE and not given and len(issues) < NEAR_FULL and not any(can_start(i) for i in issues):
             continue  # nothing to list and nothing to warn about
         if not given:
