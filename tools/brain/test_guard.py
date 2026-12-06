@@ -333,7 +333,8 @@ class ReadAsBashDoesTest(GuardCase):
                               f"gh pr create --body \"$(cat <<'EOF'\nit's plain\n{end}\n{{}}\ncat > x <<'EOF'\ny\nEOF"))
         self.assert_text(("cat <<'EOF'\nEOF)\n{}\nEOF", "cat <<EOF\nx\\\nEOF\n{}\nEOF"))
         self.assert_runs(('echo "$(cat <<EOF)"\nit\'s the body\nEOF\n{}', 'echo "$(cat <<EOF)"\nit\'s\nEOF)\n{}\nEOF',
-                          'echo "$(echo "$(cat <<EOF)"\nit\'s\nEOF)\n{}\n)"', "(( '$({})' ))", "cat <<'E F'\nit's\nE F\n{}", "cat <<\\EOF\nit's\nEOF\n{}"))
+                          'echo "$(echo "$(cat <<EOF)"\nit\'s\nEOF)\n{}\n)"', "(( '$({})' ))",
+                          'echo $((cat <(echo "$(cat <<E)"\nE)\nx\nE\n)) )\nbash <<\\E\n{}\nE', "cat <<'E F'\nit's\nE F\n{}", "cat <<\\EOF\nit's\nEOF\n{}"))
 
     def test_an_apostrophe_in_a_comment_or_a_text_hides_nothing(self):
         """Second review 5, spec review 6."""

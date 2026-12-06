@@ -431,12 +431,12 @@ class _Reader:
 
 def commands(text):
     """(the Commands in `text`, in the order they are read; the lines that may be commands if this reader misread `text`: what
-    follows a quote or bracket that never closes, and the text of a heredoc that never ends)."""
+    follows a quote or bracket that never closes, and the text of a heredoc that never ends or that comes after its `)`)."""
     found = _Reader(text).all()
     loose = [] if found.unclosed is None else text[found.unclosed + 1:].split('\n')
     for command in found.commands:
         for heredoc in command.heredocs:
-            if not heredoc.ended:
+            if heredoc.carried or not heredoc.ended:
                 loose += heredoc.body.split('\n')
     return found.commands, loose
 
