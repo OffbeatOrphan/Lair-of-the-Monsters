@@ -15,8 +15,10 @@ import unittest
 import board_checks as bc
 import board_samples as s
 import brainrun
+import everydayuse
 import statusboard as sb
 from board_words import clock, when
+from test_everydayuse import EverydayDocker, download, line, search
 from test_statusboard import section, text_of
 
 
@@ -318,9 +320,8 @@ def standin_log(runs, folder, lines):
         f.write('stand-in record list=check on 0.0.0.0:1340\n' + ''.join(ln + '\n' for ln in lines))
 
 
-class Allowance(unittest.TestCase):
-    """#496: each switched-on indexer's searches and downloads (Used, Limit, Left, its reset), read as `brainrun.py usage`
-    reads them, and what a quick and a full check need with whether each fits, as the preflight judges it; no request."""
+class AllowanceWorld(unittest.TestCase):
+    """The test copies, the key file's limits and the checks' requests the allowance is read from."""
 
     def setUp(self):
         from test_settings import make_copies, put_limits
@@ -340,11 +341,17 @@ class Allowance(unittest.TestCase):
                        f'HIT ninjacentral api t=movie&imdbid=1 -> 200 10 bytes t={t}',  # a replay costs nothing
                        f'RECORD althub api t=search&q=x -> 200 10 bytes from=1.2.3.4 t={t}'])
 
-    def read(self):
+    def read(self, docker=None):
         import socket
         from unittest import mock
         with mock.patch.object(socket, 'socket', side_effect=AssertionError('the allowance asked the network')):
-            return bc.read_allowance(self.td, self.runs, now=epoch('2026-12-02T23:50:00Z'))
+            return bc.read_allowance(self.td, self.runs, now=epoch('2026-12-02T23:50:00Z'),
+                                     docker=docker or EverydayDocker(state='exited'))
+
+
+class Allowance(AllowanceWorld):
+    """#496: each switched-on indexer's searches and downloads (Used, Limit, Left, its reset), read as `brainrun.py usage`
+    reads them, and what a quick and a full check need with whether each fits, as the preflight judges it; no request."""
 
     def test_each_switched_on_indexers_used_limit_and_left_and_what_each_check_needs(self):
         got = self.read()
@@ -363,7 +370,7 @@ class Allowance(unittest.TestCase):
                          ('full check', 902, 180, {'search': 182, 'download': 36}, False))
         self.assertEqual(full['why'], ['drunkenslug has 800 searches left today, and the check may need 902: wait for its '
                                        'reset (brainrun.py usage shows the allowance).'])
-        page = sb.page(s.snapshot(taken='2026-12-02T23:50:00Z', allowance=got))
+        page = sb.page(s.snapshot(taken='2026-12-02T23:50:00Z', allowance=got, check=None))
         words = text_of(section(page, 'checks'))
         early, late = clock('2026-12-03T01:30:00Z'), clock('2026-12-03T20:00:00Z')
         for said in ('Indexer Searches left Downloads left Frees up',  # the prototype's words (#512, item 7)
@@ -387,7 +394,7 @@ class Allowance(unittest.TestCase):
         self.assertEqual([(u['name'], u['search'], u['download']) for u in full['use']], [
             ('ninjacentral', {'use': 902, 'left': 1996, 'after': 1094}, {'use': 180, 'left': 449, 'after': 269}),
             ('drunkenslug', {'use': 902, 'left': 800, 'after': -102}, {'use': 100, 'left': 100, 'after': 0})])
-        cards = section(sb.page(s.snapshot(taken='2026-12-02T23:50:00Z', allowance=self.read())), 'checks')
+        cards = section(sb.page(s.snapshot(taken='2026-12-02T23:50:00Z', allowance=self.read(), check=None)), 'checks')
         quick_card, full_card = cards.split('data-card="quick check"')[1].split('data-card="full check"')
         self.assertIn('Fits now', text_of(quick_card))
         for said in ('Indexer May use Left after', 'ninjacentral 127 searches, up to 150 downloads 1,869 searches, 299 downloads',
@@ -432,6 +439,76 @@ class Allowance(unittest.TestCase):
         self.assertIn('There is no key file yet', text_of(section(sb.page(s.snapshot(allowance=got)), 'checks')))
 
 
+OLD = line('2026-12-01T09:00:00', 'up')  # the everyday KaijuFlow's log goes back past the last 24 hours
+
+
+class EverydayKaijuFlow(AllowanceWorld):
+    """#650 (spec #647, stories 53 and 54): the allowance counts the everyday KaijuFlow's use or says it is not counted,
+    and a check's card says what is in the way."""
+
+    def setUp(self):
+        super().setUp()
+        shutil.rmtree(self.runs)  # no check asked anything: only the everyday KaijuFlow did
+
+    def page(self, docker, check=None):
+        self.got = self.read(docker)
+        self.assertEqual({c[1] for c in docker.commands} - {'ps', 'logs'}, set())  # it only reads
+        part = section(sb.page(s.snapshot(taken='2026-12-02T23:50:00Z', allowance=self.got, check=check)), 'checks')
+        return text_of(part.split('id="allowance"')[1])
+
+    def test_running_and_counted(self):
+        words = self.page(EverydayDocker(log=OLD + search('2026-12-02T10:00:00') * 3 + download('2026-12-02T11:00:00')))
+        for said in (f"ninjacentral 1,997 of 2,000 449 of 450 from {clock('2026-12-03T10:00:00Z')}, bit by bit",
+                     'drunkenslug 1,000 of 1,000 100 of 100 nothing counted: all of it is free',
+                     'Your everyday KaijuFlow is counted too: 3 searches, 1 download.',
+                     "Quick check ✕ Can't start now Your everyday KaijuFlow is running: a check needs it stopped first"):
+            self.assertIn(said, words)
+        self.assertNotIn('Fits now', words)
+        self.assertEqual(self.got['needs'][0]['use'][0]['search'], {'use': 127, 'left': 1997, 'after': 1870})
+
+    def test_not_known_is_never_all_free(self):
+        words = self.page(EverydayDocker(log=search('2026-12-02T10:00:00')))
+        self.assertIn('ninjacentral up to 2,000 of 2,000 up to 450 of 450 not known', words)
+        self.assertIn("Your everyday KaijuFlow is not counted: its log doesn't go back far enough.", words)
+        self.assertNotIn('free', words)
+
+    def test_not_running_still_counts_what_it_used_and_a_check_fits(self):
+        words = self.page(EverydayDocker(state='exited', log=OLD + search('2026-12-02T10:00:00')))
+        self.assertIn('Your everyday KaijuFlow is counted too: 1 search, 0 downloads.', words)
+        self.assertIn('Quick check ✓ Fits now', words)
+        self.assertNotIn('is running', words)
+
+    def test_not_running_and_not_known_fits_by_what_is_counted(self):
+        words = self.page(EverydayDocker(state=None))
+        self.assertIn('Your everyday KaijuFlow is not counted: Docker has no log of it.', words)
+        self.assertIn('Quick check ✓ Fits now, going by what is counted', words)
+        self.assertNotIn('free', words)
+
+    def test_docker_that_cannot_be_read_is_in_the_way_as_the_preflight_says(self):
+        for docker in (EverydayDocker(gone=True), EverydayDocker(fail={'ps': 'Cannot connect'})):
+            words = self.page(docker)
+            self.assertIn("Quick check ✕ Can't start now Docker can't be read, so nothing says whether your everyday "
+                          'KaijuFlow is running', words)
+            self.assertNotIn('Fits now', words)
+            self.assertNotIn('free', words)
+
+    def test_a_check_that_is_running_is_in_the_way_of_the_next(self):
+        words = self.page(EverydayDocker(state='exited'), check=dict(s.CHECK, state='running'))
+        self.assertIn("Quick check ✕ Can't start now A check is running.", words)
+        self.assertIn('Quick check ✓ Fits now', self.page(EverydayDocker(state='exited'), check=dict(s.CHECK, state='cut off')))
+
+    def test_what_is_in_the_way_comes_before_what_does_not_fit(self):
+        words = self.page(EverydayDocker(log=OLD + search('2026-12-02T10:00:00', 'DrunkenSlug') * 200))
+        full = words.split('Full check')[1]
+        self.assertIn("✕ Can't start now Your everyday KaijuFlow is running", full)
+        self.assertIn('Needs 902 searches from drunkenslug; 800 left', full)
+
+    def test_the_board_itself_reads_it(self):
+        docker = EverydayDocker(log=OLD + search('2026-12-02T10:00:00'))
+        gather = sb.Gatherer(run_gh=None, clock=lambda: epoch('2026-12-02T23:50:00Z'), test_dir=self.td, runs=self.runs,
+                             proc=self.runs, docker=docker)
+        self.assertTrue(bc.gather(gather)['allowance']['everyday']['running'])
+        self.assertIs(sb.service_gatherer().docker, everydayuse.docker)
 
 
 if __name__ == '__main__':

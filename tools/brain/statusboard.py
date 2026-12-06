@@ -48,6 +48,7 @@ import board_quest  # noqa: E402
 import board_quest_page  # noqa: E402
 import board_snapshot as bs  # noqa: E402
 import board_feeds  # noqa: E402
+import everydayuse  # noqa: E402
 from board_words import clock, e, iso  # noqa: E402
 from common import DEFAULT_TEST_DIR  # noqa: E402
 
@@ -112,14 +113,15 @@ class Gatherer:
     gather(ctx) reads this object: `tracker` (the last GraphQL answer, None before the first), `read_at` (when it
     was read), `clock`, `list_agents`,
     `list_worktrees` (the KaijuFlow repo's checkouts and their branches), `check_agent` (board_agents.Checker; None: no
-    agent is called finished), `notes`, `runs`, `proc`, `test_dir`, `read` (a feed of its own,
+    agent is called finished), `docker` (everydayuse.docker, reads only; None: Docker can't be read), `notes`, `runs`, `proc`, `test_dir`, `read` (a feed of its own,
     kept and said, board_checks) and `kept` (a dict a part may keep its own last facts in)."""
 
     def __init__(self, run_gh=gh, clock=time.time, list_agents=None, notes=NOTES, runs=RUNS, proc='/proc',
-                 test_dir=DEFAULT_TEST_DIR, parts=PARTS, list_worktrees=None, fixes=None, start_agent=None, check_agent=None):
+                 test_dir=DEFAULT_TEST_DIR, parts=PARTS, list_worktrees=None, fixes=None, start_agent=None, check_agent=None,
+                 docker=None):
         self.run_gh, self.clock, self.list_agents = run_gh, clock, list_agents or board_agents.herdr_agents
         self.list_worktrees = list_worktrees or board_agents.worktrees
-        self.check_agent = check_agent
+        self.check_agent, self.docker = check_agent, docker
         self.notes, self.runs, self.proc, self.test_dir, self.parts = notes, runs, proc, test_dir, parts
         self.repo, self.tracker, self.tried_at, self.read_at = None, None, None, None
         self.kept, self.last = {}, {}
@@ -171,7 +173,8 @@ class Gatherer:
 def service_gatherer(wait=False):
     """The Gatherer the service runs: fixing agents started through kf-agent, recorded in the board's own state, and
     agents judged by kf-wait-agent (`wait`: for a page drawn once)."""
-    return Gatherer(fixes=board_feeds.FIXES, start_agent=board_feeds.kf_agent, check_agent=board_agents.Checker(wait=wait))
+    return Gatherer(fixes=board_feeds.FIXES, start_agent=board_feeds.kf_agent, check_agent=board_agents.Checker(wait=wait),
+                    docker=everydayuse.docker)
 
 
 # ---------------------------------------------------------------------------------------------------------- the page
