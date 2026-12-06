@@ -43,7 +43,7 @@ class InputLine(unittest.TestCase):
         self.assertEqual(kf_compact.input_rows(screen('bang')), ['!hello there'])
 
     def test_a_screen_without_an_input_line_is_not_an_empty_one(self):
-        for text in ('', 'some output\r\n', '─' * 40 + '\r\n', '─' * 40 + '\r\n  Do you want to go on?\r\n' + '─' * 40):
+        for text in (screen('cut-off'), '', 'some output\r\n', '─' * 40 + '\r\n', '─' * 40 + '\r\n  Do you want to go on?\r\n' + '─' * 40):
             self.assertIsNone(kf_compact.input_rows(text), text)
 
 
@@ -77,7 +77,7 @@ class World:
         self.sent, self.events, self.tokens, self.offset, self.box = [], [], {}, 0, True
         self.compact = 'works'
         self.on_text = lambda: None  # the owner, right after kf-compact's text went in
-        self.cursor = 0
+        self.cursor, self.fits = 0, 170
 
     def sleep(self, seconds):
         self.time += seconds
@@ -125,6 +125,8 @@ class World:
                 'scroll': {'offset_from_bottom': self.offset}}}})
         if args[:2] == ('pane', 'read'):
             shown = self.line.rstrip(' ') + HINT if self.line == '/compact ' else self.line
+            if self.box and len(shown) > self.fits:  # a small pane shows only the end of a long text, under another rule
+                return f'output\r\n─── ↑ 1 more {RULE}\r\n  {shown[-self.fits:]}\r\n{RULE}\r\n  footer'
             return f'output\r\n{RULE}\r\n❯\xa0{shown}\r\n{RULE}\r\n  footer' if self.box else 'a menu'
         if args[:2] == ('pane', 'send-text'):
             self.type(args[3])
@@ -330,7 +332,18 @@ class Compacts(Case):
         self.assertEqual(state['state'], 'compacted')
         self.assertEqual(self.world.sent[0], '/compact')
         self.assertEqual(len(self.world.sent), 2)
-        self.assertRegex(self.world.sent[1], '^kf-compact: compacted.*' + state['folder'])
+        self.assertRegex(self.world.sent[1], '^kf-compact: compacted.*leads/664.md')
+
+    def test_its_messages_are_short_enough_for_a_small_pane(self):
+        self.world.compact = 'x' * 500
+        self.worker()
+        self.assertLessEqual(len(self.world.sent[-1]), 170)
+
+    def test_a_message_the_pane_cannot_show_whole_is_taken_out_again(self):
+        self.world.fits = 30
+        state = self.worker()
+        self.assertEqual((state['state'], state['told'], self.world.sent, self.world.line), ('compacted', False, ['/compact'], ''))
+        self.assertLess(self.world.time, 400)  # it does not go on typing and wiping for an hour
 
     def test_the_copy_is_whole_and_only_the_owner_can_read_it(self):
         os.umask(os.umask(0))  # whatever the umask is

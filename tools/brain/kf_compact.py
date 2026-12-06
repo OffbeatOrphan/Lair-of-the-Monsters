@@ -12,7 +12,7 @@
    never sent and never wiped, and its own text is taken out again.
 5. session_page.py (the SessionStart hook) hands the lead file back with the copy's path, before anything else is answered;
    then the worker tells the session to carry on. No compact: it tells the session why, and the session says so. Both
-   messages start with "kf-compact:" and wait until the input line is free.
+   messages start with "kf-compact:", are short (a small pane shows no long text) and wait until the input line is free.
 
 Exit 0: on its way, end your turn. Any other exit: nothing was done, and one line says why (CODES):
 10 no session of its own in a herdr pane, 11 a helper, 12 the notes are not written, 13 not pushed, 14 a live check,
@@ -49,7 +49,7 @@ MERGING = re.compile(r'(\S*/)?(gh pr merge|git( -[cC] \S+)* (merge|rebase|cherry
 HALF_MERGED = ('MERGE_HEAD', 'CHERRY_PICK_HEAD', 'rebase-merge', 'rebase-apply')
 NOTE_LIMIT = 8000  # characters of the lead file handed back; a longer one is named, to be read
 SGR = re.compile(r'\x1b\[([0-9;]*)m')
-RULE = re.compile(r'─{4}.*─{2}$')
+RULE = re.compile(r'─{3}.*─{2}$')  # also the one over a text too long for a small pane: ─── ↑ 1 more ───
 sleep, clock = time.sleep, time.monotonic
 
 
@@ -57,6 +57,10 @@ class Refused(Exception):
     def __init__(self, kind, why):
         super().__init__(why)
         self.code = CODES[kind]
+
+
+class TooSmall(Refused):
+    """The pane cannot show kf-compact's whole message, so it was taken out again: trying once more is no use."""
 
 
 def herdr(*args):
@@ -110,26 +114,39 @@ def typed_part(row):
     return out
 
 
-def input_rows(screen):
-    """The rows of text in Claude Code's input line on a pane's screen (`--ansi`): [''] when nothing is typed, None when
-    there is no input line to see (a menu, a question, a pane of a few rows). Shell mode keeps its `!`."""
+def box_rows(screen):
+    """What stands between the screen's last two rules, the upper rule first; None without them."""
     rows = [row.rstrip('\r') for row in screen.split('\n')]
     rules = [i for i, row in enumerate(rows) if RULE.match(SGR.sub('', row).strip())]
     if len(rules) < 2 or rules[-1] - rules[-2] < 2:
         return None
-    box = [typed_part(row) for row in rows[rules[-2] + 1:rules[-1]]]
-    mark = re.match(r'([❯!])[ \xa0]?', box[0])
+    return [SGR.sub('', rows[rules[-2]]), *(typed_part(row) for row in rows[rules[-2] + 1:rules[-1]])]
+
+
+def input_rows(screen):
+    """The rows of text in Claude Code's input line on a pane's screen (`--ansi`): [''] when nothing is typed, None when
+    there is no input line to see (a menu, a question, a pane of a few rows). Shell mode keeps its `!`."""
+    box = (box_rows(screen) or [])[1:]
+    mark = box and re.match(r'([❯!])[ \xa0]?', box[0])
     if not mark:
         return None
     first = ('!' if mark[1] == '!' else '') + box[0][mark.end():]
     return [first.rstrip(), *(row[2:].rstrip() for row in box[1:])]
 
 
-def typed_now(s):
-    """input_rows of the session's pane; refuses when they cannot be seen."""
+def squeezed(words):
+    return ''.join(words.split())
+
+
+def screen_of(s):
     if (pane_of(s).get('scroll') or {}).get('offset_from_bottom') != 0:
         raise Refused('unseen', 'the pane is scrolled up, so its input line cannot be seen')
-    rows = input_rows(herdr('pane', 'read', s['pane'], '--source', 'visible', '--ansi'))
+    return herdr('pane', 'read', s['pane'], '--source', 'visible', '--ansi')
+
+
+def typed_now(s):
+    """input_rows of the session's pane; refuses when they cannot be seen."""
+    rows = input_rows(screen_of(s))
     if rows is None:
         raise Refused('unseen', 'the input line cannot be seen (a menu is open, or the pane is too small)')
     return rows
@@ -152,11 +169,13 @@ def type_in(s, text):
         raise Refused('typing', 'the session started on something else')
     line_free(s)
     herdr('pane', 'send-text', s['pane'], text)
-
-    def squeezed(words):
-        return ''.join(words.split())
     for _ in range(20):
         sleep(0.2)
+        box = box_rows(screen_of(s))
+        if box and '↑' in box[0]:  # only the end of it shows; that end is kf-compact's, so the cursor is behind its text
+            if squeezed(text).endswith(squeezed(''.join(box[1:]))):
+                keys(s, *['backspace'] * len(text))
+            raise TooSmall('unseen', "the pane is too small to show kf-compact's message")
         rows = typed_now(s)
         if squeezed(''.join(rows)) == squeezed(text):
             return keys(s, 'enter')
@@ -357,6 +376,8 @@ def tell(s, text, unless_spoken=False):
             if status(s) in ('idle', 'done'):
                 type_in(s, OURS + text)
                 return True
+        except TooSmall:
+            return False
         except Refused:
             pass  # the owner is typing, or a menu is open: later
         sleep(10)
@@ -384,11 +405,10 @@ def worker(folder):
                     take_out(s, COMMAND)
             except Refused:
                 pass
-        told = tell(s, f'no compact: {why}. Nothing is lost: say so in one line, put any open question again, and carry on.')
+        told = tell(s, f'no compact: {why[:90]}. Say so, ask any open question again, carry on.')
     else:
         note_state(folder, state='compacted')
-        told = tell(s, f"compacted. Your notes: leads/{s['ticket']}.md. The full copy: {folder}. Carry on with your next step.",
-                    unless_spoken=True)
+        told = tell(s, f"compacted, carry on. Your notes: leads/{s['ticket']}.md", unless_spoken=True)
     note_state(folder, told=told)
 
 
