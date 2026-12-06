@@ -781,6 +781,9 @@ def main(argv):
             len(argv) > 3 or (argv[1] != 'refingerprint' and len(argv) != 3):
         print(use, file=sys.stderr)
         return 2
+    if len(argv) == 3 and not os.path.isdir(argv[2]):  # a mistyped flag too
+        print(f'No such folder: {argv[2]}\n{use}', file=sys.stderr)
+        return 2
     if argv[1] == 'refingerprint':
         root = argv[2] if len(argv) == 3 else os.path.expanduser('~/kaijuflow-notes/brain-runs')
         rules = load_rules()

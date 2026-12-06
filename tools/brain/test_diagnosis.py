@@ -706,6 +706,20 @@ class CommandTest(unittest.TestCase):
                 self.assertEqual(code, 0)
                 self.assertIn('diagnosis.py record <check folder>', out.getvalue())
 
+    def test_a_mistyped_flag_or_folder_is_refused_and_nothing_is_done(self):  # #645: it was taken as an empty check
+        missing = os.path.join(tempdir(self), 'no-such-check')
+        for args in ([c, a] for c in ('record', 'diagnose', 'refingerprint') for a in ('--hlep', missing)):
+            with self.subTest(args=args), mock.patch.object(diagnosis, 'record', return_value={}) as record, \
+                    mock.patch.object(diagnosis, 'diagnose_again', side_effect=AssertionError('diagnosed')), \
+                    mock.patch.object(diagnosis, 'refingerprint', return_value=[]) as stored, \
+                    mock.patch.object(diagnosis.caselog, 'refingerprint', return_value=[]) as logs:
+                err = io.StringIO()
+                with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(err):
+                    code = diagnosis.main(['diagnosis.py', *args])
+                self.assertEqual((record.called, stored.called, logs.called), (False, False, False))
+                self.assertEqual(code, 2)
+                self.assertIn(f'No such folder: {args[1]}\n', err.getvalue())
+
 
 class AfterACheckTest(unittest.TestCase):
     def test_a_check_with_a_failure_runs_diagnosis_by_itself_and_its_report_says_what_it_found(self):
