@@ -20,6 +20,10 @@ Edit the "Label in our tracker" column to match whatever vocabulary you actually
 | ------ | -------------------------------------- |
 | `spec` | A spec: its sub-issues are the tickets |
 | `side-quest` | A side quest (GLOSSARY.md): shown in the status board's Side quests box, started by the owner with `/side-quest`; it keeps its triage label |
+| `chore` | A small thing only the owner can do: shown in the status board's "When you have a minute", with the words of its text's last `` Say: `<words>` `` line; on no map, no triage label |
+| `milestone:current` | The map of the Milestone the status board draws as the main quest: one open map at a time. The three milestone labels are moved only by `tools/brain/milestone.py`, on the owner's word |
+| `milestone:paused` | The map of a Milestone put aside with everything kept: nothing of it is started until the owner goes back to it with `/milestone` |
+| `milestone:finished` | The map of a Milestone the owner said is finished, the date in its text: open and still current until the next one is set, then closed |
 | `idea` | An owner's "note to self" idea for later (rules.md, "Note to self is an idea for later"): on no map, no triage label, not worked on until the owner picks it up |
 
 A `spec` issue is never a ticket itself, so it carries no triage label. Its open sub-issues with no open blocker and no assignee are what can start now (frontier query in `docs/agents/issue-tracker.md`).

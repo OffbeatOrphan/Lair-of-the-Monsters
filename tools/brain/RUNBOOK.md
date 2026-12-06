@@ -29,7 +29,7 @@ grep -E 'no video|Error|limit|^Pass|^Fail|^No verdict|^EXIT ' check.log
 
 1 to 2 minutes, plus an image build when one is needed: the preflight for a check, then the new titles played on the live indexers ([New titles every time](docs/rules.md#new-titles-every-time), [One reset per check](docs/rules.md#one-reset-per-check), [How a title is played](docs/rules.md#how-a-title-is-played)). Add `--fix` to run the preflight's safe fixes first. Then, in order:
 
-1. Read the folder's `report.md` and file its ticket texts (one per fail and check miss). Diagnosis files the fix ticket of a proved KaijuFlow cause by itself (`fix-tickets/` in the folder; the report's Diagnosis section names it, #288); `--tickets-dry-run` writes the text only.
+1. Read the folder's `report.md` and file its ticket texts (one per fail and check miss). Diagnosis files the fix ticket of a proved KaijuFlow cause by itself (`fix-tickets/` in the folder; the report's Diagnosis section names it, #288); `--tickets-dry-run` writes the text only. Hold each ticket against the Milestone's Done list ([issue-tracker.md](../../docs/agents/issue-tracker.md), "A problem found on the way").
 2. In a worktree, `python3 -I tools/brain/diagnosis.py record <folder>` puts the check's occurrences, comebacks and filed tickets on the Casebook; commit them for review.
 3. Back up with `tools/brain/backup.sh` ([below](#before-a-check), step 3).
 4. Name the check in the handoff note.
@@ -63,7 +63,7 @@ The command a fix ticket names (#272), once its fix is merged; [A fix is proved 
 
 Other commands: `python3 -I tools/brain/testbed.py settings|status|stop|up`, `python3 -I tools/brain/testbed.py apply <copy>` (step 2), `python3 -I tools/brain/testbed.py indexer add|on|off|remove|list` ([testbed.md](docs/testbed.md#indexers-302)), `python3 -I tools/brain/testbed.py tvdb off|on|status` (the test copy's TVDB key moved aside for a drill-down that plays without TVDB, and back: [testbed.md](docs/testbed.md#tvdb-off-for-a-drill-down-399)).
 
-What to work on next: `python3 -I tools/brain/frontier.py` prints the tickets that can start now, the open sub-issues of the current Milestone's map, then of #183, with no open blocker and no assignee, in map order, each with all its labels, and warns about loose ends. It reads the tracker and the Case logs, and changes nothing.
+What to work on next: `python3 -I tools/brain/frontier.py` prints the tickets that can start now, the open sub-issues of the current Milestone's map, then of the work off the Road, with no open blocker and no assignee, in map order, each with all its labels, and warns about loose ends. It reads the tracker and the Case logs, and changes nothing.
 
 ## Flags that matter
 
