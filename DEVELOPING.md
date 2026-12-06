@@ -66,7 +66,7 @@ The settings env can set for a user are not tuning numbers and work with the dev
 
 ## How a Version is made
 
-A Version (GLOSSARY) is made in five steps, and only the owner tags it, publishes it and makes it the full release (ADR 0018; [rules.md](tools/brain/docs/rules.md), "Only the owner publishes a Version"). The lead gives the owner the tag line only when the Version's ticket holds the owner's bar for it: no bar, no Version.
+A Version (GLOSSARY) is made in four steps, and only the owner takes the first and the last (ADR 0018; [rules.md](tools/brain/docs/rules.md), "Only the owner publishes a Version"). The lead gives the owner the tag line only when the Version's ticket holds the owner's bar for it: no bar, no Version.
 
 1. **The owner tags it.** The lead gives the owner this line, with the Version's number, to type in their own terminal (or after `! ` in a Claude Code session; an agent's own Bash is refused):
 
@@ -82,13 +82,12 @@ A Version (GLOSSARY) is made in five steps, and only the owner tags it, publishe
    - draft notes: the pull requests merged since the last published Version, marked as a draft, and an Install section with the Installer's two lines for this tag, the install line and the removal line. Each downloads this Version's `kaijuflow.py` from its own Release and runs it with `sudo`; the lead keeps both as they are when rewriting the notes.
 
    Everything but checkout, build and push is [tools/brain/publishversion.py](tools/brain/publishversion.py), tested with a fake GitHub in `npm run check:brain`.
-3. **The lead rewrites the notes and the owner publishes it as a pre-release.** The lead rewrites the draft's notes in plain words (`gh release edit v0.1.0 --notes-file notes.md`: editing a draft's notes is allowed). The owner reads them, ticks GitHub's pre-release box and publishes the draft with "Publish release" on GitHub's Releases page. That runs the workflow again: it adds the number as a tag to the same image (`ghcr.io/reyespascal/kaijuflow:0.1.0`) and builds nothing. There is no `latest` tag: installs name fingerprints. For 0.1.0 the owner also made the image package public, which is done once.
-4. **It is installed, and the check its bar names runs on that image.** The lead installs it on `brain` with the Release page's line, sets it up through its own pages and plays titles on it. Then the lead runs the check the Version's bar names with `--version <number>` (`tools/brain/RUNBOOK.md`): it reads the Version file from the Release, downloads the image by its fingerprint and checks it, and refuses when the test copy's AltMount is not the Version's. The owner rules on each fail.
-5. **The owner makes it the full release,** on the same Release page. Nothing is built or changed: it is the image that was checked.
+3. **The check its bar names runs on that image.** The lead runs the check the Version's bar names with `--version <number>` (`tools/brain/RUNBOOK.md`): it reads the Version file from the draft, downloads the image by its fingerprint and checks it, and refuses when the test copy's AltMount is not the Version's.
+4. **The lead rewrites the notes and the owner publishes.** The lead rewrites the draft's notes in plain words (`gh release edit v0.1.0 --notes-file notes.md`: editing a draft's notes is allowed). The owner reads them and publishes the draft with "Publish release" on GitHub's Releases page. That runs the workflow again: it adds the number as a tag to the same image (`ghcr.io/reyespascal/kaijuflow:0.1.0`) and builds nothing. There is no `latest` tag: installs name fingerprints.
 
-This is how 0.1.0 went out (#587). A Version in steps 3 and 4 is a pre-release too, so its number tells it from a Test Version, not GitHub's mark.
+A number is spent only once it is published. When a candidate fails and is fixed, the owner types the same line again once the fix is on `main`: the tag moves to the fixed commit, and the workflow replaces the draft and its image. A published number is never built again.
 
-A number is spent only once it is published, as a pre-release too: a fail in step 4 that the owner will not let pass is fixed in the next number. When a candidate fails before that and is fixed, the owner types the same line again once the fix is on `main`: the tag moves to the fixed commit, and the workflow replaces the draft and its image. A published number is never built again.
+**0.1.0 went out in another order** (#587; the owner's choice for that Version, "yes to everything"): the owner published the draft as a pre-release before its check and made the image package public (once); the lead installed it on `brain` from the Release page's line, set it up through its pages and played titles on it; the full check ran on the same image with the installed copy stopped meanwhile (`--stop-everyday-kaijuflow`, on the owner's word); the owner ruled on its one fail, then made it the full release, which built nothing. So a pre-release is not always a Test Version: the number tells them apart. Published as a pre-release, a number is spent too. Which order the next Version takes is the owner's to say, on its ticket.
 
 ## Working on it
 
