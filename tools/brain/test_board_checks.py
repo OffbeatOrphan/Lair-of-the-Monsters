@@ -210,7 +210,7 @@ class RunningCheck(unittest.TestCase):
         a = dict(s.ALLOWANCE, needs=[dict(n, fits=False, why=['lampindexer has 800 searches left today, and the check '
                                                               'may need 902: wait for its reset.']) for n in s.ALLOWANCE['needs']])
         words = text_of(section(sb.page(s.snapshot(allowance=a)), 'checks'))
-        self.assertIn('Needs 902 searches from lampindexer; 800 left, freeing up from 2:00 PM', words)
+        self.assertIn('Needs 902 searches from lampindexer; 800 left, freeing up from 2:00 PM tomorrow', words)
         self.assertNotIn('today', words)
 
 class StoppedByOwner(unittest.TestCase):
@@ -372,7 +372,7 @@ class Allowance(AllowanceWorld):
                                        'reset (brainrun.py usage shows the allowance).'])
         page = sb.page(s.snapshot(taken='2026-12-02T23:50:00Z', allowance=got, check=None))
         words = text_of(section(page, 'checks'))
-        early, late = clock('2026-12-03T01:30:00Z'), clock('2026-12-03T20:00:00Z')
+        early, late = clock('2026-12-03T01:30:00Z'), clock('2026-12-03T20:00:00Z') + ' tomorrow'  # the day, US Central (look of #656)
         for said in ('Indexer Searches left Downloads left Frees up',  # the prototype's words (#512, item 7)
                      f'drunkenslug 800 of 1,000 100 of 100 from {late}, bit by bit (the last 24 hours count)',
                      f'ninjacentral 1,996 of 2,000 449 of 450 from {early}, bit by bit (the last 24 hours count)',
@@ -382,7 +382,7 @@ class Allowance(AllowanceWorld):
         for gone in ('counts this machine only', 'brainrun.py usage counts it', 'The indexers switched on'):
             self.assertNotIn(gone, words)  # no explanation (owner, grill round 8; #512, item 7)
         self.assertNotIn('meter', section(page, 'checks').split('id="allowance"')[1])  # no bars by the indexers (owner, round 8)
-        self.assertEqual(bc._frees_words({'frees': {'search': None, 'download': None}}), 'nothing counted: all of it is free')
+        self.assertEqual(bc._frees_words({'frees': {'search': None, 'download': None}}, '2026-12-02T23:50:00Z'), 'nothing counted: all of it is free')
 
     def test_each_card_says_what_the_check_may_use_of_each_indexer_and_what_would_be_left_after(self):
         """#508: left after = left minus what the check may use; searches of each indexer, downloads up to the check's
@@ -458,7 +458,7 @@ class EverydayKaijuFlow(AllowanceWorld):
 
     def test_running_and_counted(self):
         words = self.page(EverydayDocker(log=OLD + search('2026-12-02T10:00:00') * 3 + download('2026-12-02T11:00:00')))
-        for said in (f"ninjacentral 1,997 of 2,000 449 of 450 from {clock('2026-12-03T10:00:00Z')}, bit by bit",
+        for said in (f"ninjacentral 1,997 of 2,000 449 of 450 from {clock('2026-12-03T10:00:00Z')} tomorrow, bit by bit",
                      'drunkenslug 1,000 of 1,000 100 of 100 nothing counted: all of it is free',
                      'Your everyday KaijuFlow is counted too: 3 searches, 1 download.',
                      "Quick check ✕ Can't start now Your everyday KaijuFlow is running: a check needs it stopped first"):
@@ -489,7 +489,7 @@ class EverydayKaijuFlow(AllowanceWorld):
         a['everyday']['why'] = 'Docker has no log of it'
         words = text_of(section(sb.page(s.snapshot(check=None, allowance=a)), 'checks'))
         self.assertIn('lampindexer 127 searches, up to 100 downloads up to 673 searches, 0 downloads', words)
-        self.assertIn('Needs 902 searches from lampindexer; up to 800 left, freeing up from 2:00 PM', words)
+        self.assertIn('Needs 902 searches from lampindexer; up to 800 left, freeing up from 2:00 PM tomorrow', words)
         self.assertIn('up to 100 downloads at least 102 searches short , 0 downloads', words)
         a['needs'][1]['why'] = ['The indexers have 100 downloads left today between them (lampindexer 100), and the check may need 180: wait.']
         self.assertIn('The indexers have up to 100 downloads left now between them (lampindexer up to 100), and the check may need 180',

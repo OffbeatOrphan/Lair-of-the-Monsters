@@ -306,9 +306,10 @@ def _check_html(m):
             + (f'<ol class="results">{results}</ol>' if results else '') + since + '</div>')
 
 
-def _frees_words(r, counted=True):
+def _frees_words(r, taken, counted=True):
     """When an indexer's allowance frees up, in the prototype's words: a rolling one "from 7:54 AM, bit by bit (the
-    last 24 hours count)", as its oldest counted request turns 24 hours old; one with a clock reset, all of it then.
+    last 24 hours count)", as its oldest counted request turns 24 hours old ("7:54 AM tomorrow" when that is
+    after the day of `taken`, the facts' time); one with a clock reset, all of it then.
     Not `counted`: the everyday KaijuFlow's use is not known, so nothing is called free (#650)."""
     frees = r.get('frees')
     if frees is None:
@@ -318,13 +319,14 @@ def _frees_words(r, counted=True):
     first = min((t for t in frees.values() if t), default=None)
     if not first:
         return 'nothing counted: all of it is free' if counted else 'not known'
-    return f'from {clock(first)}, bit by bit (the last 24 hours count)'
+    tomorrow = ' tomorrow' if when(first).date() > when(taken).date() else ''
+    return f'from {clock(first)}{tomorrow}, bit by bit (the last 24 hours count)'
 
 
 SHORT = re.compile(r'^(\S+) has (\d+) (searches|downloads) left today, and the check may need (\d+)')
 
 
-def _short_words(why, rows, counted=True):
+def _short_words(why, rows, taken, counted=True):
     """The preflight's reason a check does not fit, as one short line: "Needs 180 downloads from ninjacentral; 166 left,
     freeing up from 7:54 AM" (its note for agents left out); a reason in other words, up to its first colon."""
     m = SHORT.match(why)
@@ -334,7 +336,7 @@ def _short_words(why, rows, counted=True):
         return re.sub(r'(?<= )(?=[1-9]\d*\b)', up_to, have) + need + rest
     who, have, kind, need = m.groups()
     row = next((r for r in rows if r['slug'] == who or r['name'] == who), None)
-    frees = _frees_words(row, counted) if row else ''
+    frees = _frees_words(row, taken, counted) if row else ''
     frees = frees.replace(', bit by bit (the last 24 hours count)', '')
     return (f'Needs {_n(int(need))} {kind} from {who}; {up_to}{_n(int(have))} left'
             + (f', freeing up {frees}' if frees.startswith('from') else f', {frees}' if frees and frees != 'not known' else ''))
@@ -353,11 +355,11 @@ def _in_the_way(m):
     return out
 
 
-def _card_html(n, rows, in_the_way, counted):
+def _card_html(n, rows, in_the_way, taken, counted):
     """A quick or a full check's card (the prototype's .fit, compact: review-all-1): whether it could start now (what is
     in the way and one short reason of the allowance when not), and #508's table: what it may use of each indexer and what would be left of each after it."""
     name = checkkinds.NAMES[n['kind']]
-    why = in_the_way + [_short_words(w, rows, counted) for w in n['why']]
+    why = in_the_way + [_short_words(w, rows, taken, counted) for w in n['why']]
     if why:
         fits = (f'<div class="y no">✕ {"Can&#x27;t start now" if in_the_way else "Does not fit now"}</div>'
                 + ''.join(f'<div class="why">{_e(w)}</div>' for w in why))
@@ -403,11 +405,11 @@ def _allowance_html(m):
     rows = ''.join(
         f'<tr><td><b>{_e(r["name"])}</b>{" <span class=muted>(backup)</span>" if r["backup"] else ""}</td>'
         + ''.join(f'<td class="n">{up_to}{_n(r[k]["left"])} of {_n(r[k]["limit"])}</td>' for k in allowance.KINDS)
-        + f'<td class="muted">{_e(_frees_words(r, counted))}</td></tr>' for r in a['rows'])
+        + f'<td class="muted">{_e(_frees_words(r, m["taken"], counted))}</td></tr>' for r in a['rows'])
     table = ('<table class="allow"><tr><th>Indexer</th><th>Searches left</th><th>Downloads left</th><th>Frees up</th></tr>'
              f'{rows}</table>' if rows else '<p class="muted">No switched-on indexer has limits.</p>')
     in_the_way = _in_the_way(m)
-    cards = ''.join(_card_html(n, a['rows'], in_the_way, counted) for n in a['needs'])
+    cards = ''.join(_card_html(n, a['rows'], in_the_way, m['taken'], counted) for n in a['needs'])
     return f'<div id="allowance">{table}{_everyday_html(a["everyday"])}<div class="fitcards">{cards}</div></div>'
 
 
