@@ -1,7 +1,7 @@
 """kf-now: the lead session says what it is doing (rules.md, "The lead session says what it is doing"; #501, #505).
 It writes one small JSON file per session in the notes (never in the KaijuFlow repo), `~/kaijuflow-notes/now/<session>.json`,
-with the session's name (its herdr agent name) and the time; the status board shows the newest one from a live session
-as the current objective, and the magenta strip when it waits on the owner or the owner paused something.
+with the session's name (its herdr agent name) and the time; the status board shows the newest one on a step of the
+Road as the current objective, one on other work in Also going on, and the magenta strip when it waits on the owner or the owner paused something.
 
     kf-now "<doing>" --ticket <n> --next "<next>" --waits-on owner|agent|<n> --story "<how you got here>" --how "<what to type>"
     kf-now pause "<what the owner paused>"     # "paused by you: say go to carry on", until the next kf-now "<doing>"

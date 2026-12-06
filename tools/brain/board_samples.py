@@ -71,7 +71,7 @@ FOUR_PATHS = dict(QUEST, paths=[PATH_1, PATH_2,
                                 {'n': 4, 'items': [step(840, 'Old lamp notes', bs.DONE, closed_at='2026-11-20T10:00:00Z'),
                                                    dict(step(841, 'New lamp notes', bs.CLAIMED, what_to_do='Waits on #812 The token bucket.'),
                                                         since='2026-12-02T17:09:00Z')]}])
-NO_MILESTONE = {'milestone': None, 'paths': [], 'objective': None}
+NO_MILESTONE = {'milestone': None, 'paths': [], 'objective': None, 'tickets': {}}
 
 
 def issue_node(number, title, state='OPEN', labels=(), body='', closed_at=None, blocked_by=(), assignees=()):

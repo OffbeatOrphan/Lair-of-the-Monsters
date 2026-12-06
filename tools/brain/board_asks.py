@@ -1,5 +1,6 @@
-"""The status board's row under the main quest (#501; #510 builds it out): Waits on you (and the magenta strip at the
-very top whenever anything does), Side quests and When you have a minute; and the open PRs read from the tracker.
+"""The status board's Waits on you (beside the current objective, #649; and the magenta strip at the very top whenever
+anything stops work), and its row under the main quest (#501, #510): Side quests and When you have a minute; and the
+open PRs read from the tracker.
 
 Snapshot facts: `side_quests`, `chores` and `prs` (board_snapshot.py); Waits on you is worked out from `agents`,
 `now`, the objective (board_now.objective) and `feeds` (a fix only the owner can make, #511). The tracker gives
@@ -250,7 +251,8 @@ def strip_html(snap):
             '<!--strip-->')
 
 
-def _waits_html(snap):
+def waits_html(snap):
+    """The Waits on you box, drawn beside the current objective (board_quest_page.section, #649)."""
     stopped = waits(snap)  # then what only the owner can start: it stops no work, so no strip and no magenta (#620)
     w = stopped + [x for x in (snap.get('quest') or {}).get('owner_starts') or [] if x['what'] not in [i['what'] for i in stopped]]
     items = ''.join(f'<li><b>{e(i["what"])}</b><span class="say">{say(i["say"])}</span></li>' for i in w)
@@ -288,9 +290,8 @@ def _chores_html(snap):
 
 
 def section(snap):
-    """The row under the main quest (the prototype's page.js `side`): three framed cards, small headings; magenta only
-    when something waits on the owner (#512, item 6)."""
-    return f'<div class="side">{_waits_html(snap)}{_side_html(snap)}{_chores_html(snap)}</div>'
+    """The row under the main quest (the prototype's page.js `side`): two framed cards, small headings."""
+    return f'<div class="side">{_side_html(snap)}{_chores_html(snap)}</div>'
 
 
 # page.html's side cards and the strip, as they are

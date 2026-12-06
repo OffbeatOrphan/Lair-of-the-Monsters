@@ -22,7 +22,7 @@ Then start on the task the user gave, its first step `kf-now "<doing>" --ticket 
 
 ## Say what you are doing
 
-The session leading the work says, at every step, what it is doing, with `kf-now` (rules.md, "The lead session says what it is doing"); the status board shows it as the current objective, and in its magenta strip when it waits on the owner or the owner paused something. Run it:
+The session leading the work says, at every step, what it is doing, with `kf-now` (rules.md, "The lead session says what it is doing"); the status board shows it as the current objective (in Also going on when the ticket is off the Road), and in its magenta strip when it waits on the owner or the owner paused something. Run it:
 
 - when starting a step: `kf-now "Building #505 with four builders" --ticket 505 --next "merge each into status-board-501" --waits-on agent --story "The split (#504) merged this morning." --how "Nothing to type: watch Agent activity."`;
 - when the next step waits on the owner: `--waits-on owner`, and `--how` the exact words or command to type, commands in backticks (`` --how "Say `go` in this session." ``, `` --how "Type in a new session: `/kf #493`" ``);

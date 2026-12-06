@@ -237,15 +237,31 @@ def after(numbers):
     return 'after ' + (', '.join(refs[:-1]) + ' and ' + refs[-1] if len(refs) > 1 else refs[0])
 
 
+def plain_title(title):
+    """A title in plain words, for work off the Road: no "Spec:" before it, no "(#n)" or date in brackets after it."""
+    words = re.sub(r'(\s*\((#\d+|\d{4}-\d\d-\d\d)\))+$', '', re.sub(r'^\s*spec:\s*', '', clean(title), flags=re.I))
+    return words[:1].upper() + words[1:]
+
+
+def named_tickets(issues, leads, agents, step_of=lambda n: None):
+    """The open tickets the leads and agents name, on the Road or off it: {n: {'title', 'url', 'step' (the Road's step it
+    is or is under, or None), 'part_of' (the open ticket over it, a spec, at the top; itself with none), 'side' (a side
+    quest)}}, those tops with them (#649)."""
+    named = {n for d in (*(leads or ()), *(agents or ())) for n in (d.get('ticket'), d.get('waits_on')) if n in issues}
+    top = {n: ([n] + [a for a in board_who.above(n, issues) if a in issues])[-1] for n in named}
+    return {n: {'title': plain_title(issues[n]['title']), 'url': issues[n]['url'], 'step': step_of(n),
+                'part_of': top.get(n, n), 'side': 'side-quest' in _labels(issues[n])} for n in sorted(named.union(top.values()))}
+
+
 def read_quest(maps, extra=None, now=None, agents=(), leads=None, issues=None):
     """The Quest from the tracker's answer: `maps` the open issues labelled `milestone:current` (the lowest number is
     the milestone), `extra` {n: issue} the tickets its pieces wait on that are on no path, `now` the lead's now-file,
     `leads` every live lead's (default: `now` alone), `agents` the agents, `issues` the open issues by number
     (board_who.open_issues). A step is being worked on while someone is on it or on an open ticket under it
     (board_who.on); assigned, or left by an agent, with no one on it, it is claimed."""
-    if not maps:
-        return {'milestone': None, 'paths': [], 'objective': None}
     leads, issues = ([now] if now else []) if leads is None else leads, issues or {}
+    if not maps:
+        return {'milestone': None, 'paths': [], 'objective': None, 'tickets': named_tickets(issues, leads, agents)}
     m = sorted(maps, key=lambda x: x['number'])[0]
     name = milestone_name(m['title'])
     on_map = f"On {'the ' + name[4:] if name.startswith('The ') else 'the ' + name}'s map (#{m['number']})"
@@ -282,7 +298,6 @@ def read_quest(maps, extra=None, now=None, agents=(), leads=None, issues=None):
         return [{'number': b['number'], 'title': clean(b['title']), 'open': b['state'] != 'CLOSED'}
                 for b in (nodes[key].get('blockedBy') or {}).get('nodes', [])]
 
-    lead = now.get('ticket') if now else None
     below = {n: board_who.under(n, issues) for n in nodes}  # its open tickets (a spec's: #538)
     who = {n: board_who.on({n, *below[n]}, leads, agents) for n in nodes}
     # claimed (assigned: rules.md "Ticket first, order in the tracker") with no one on it now (#540, #620)
@@ -351,7 +366,7 @@ def read_quest(maps, extra=None, now=None, agents=(), leads=None, issues=None):
     # first being worked on, the owner's first, else the first claimed (the box is never empty while work exists, #501 story 7)
     pick = (owner or labelled(free, AGENT_LABELS) or free or labelled(working, OWNER_LABELS) or working or claims
             or [None])[0]
-    if pick is not None and not (now and now.get('ticket')) and pick in owner:
+    if pick is not None and not any(n.get('ticket') for n in leads) and pick in owner:
         steps[pick]['state'] = bs.NEEDS_YOU
 
     def owner_starts():
@@ -388,10 +403,14 @@ def read_quest(maps, extra=None, now=None, agents=(), leads=None, issues=None):
             else:
                 out.append(steps[it['key']])
         return out
-    first = lead if lead in nodes else pick
+    def step_of(n):
+        """The step a ticket is, or is under (the nearest); None off the Road."""
+        return n if n in nodes else min((k for k in nodes if n in below[k]), key=lambda k: len(below[k]), default=None)
+    first = next((st for n in leads for st in [step_of(n.get('ticket'))] if st), pick)
     return {'milestone': {'number': m['number'], 'title': name, 'url': m['url']},
             'paths': [{'n': i, 'items': build(p)} for i, p in enumerate(paths(keys, links, done, first), 1)],
-            'objective': steps[pick] if pick is not None else None, 'owner_starts': owner_starts()}
+            'objective': steps[pick] if pick is not None else None, 'owner_starts': owner_starts(),
+            'tickets': named_tickets(issues, leads, agents, step_of)}
 
 
 ISSUE = 'number title url state closedAt body labels(first:20){nodes{name}} assignees(first:5){nodes{login}}'

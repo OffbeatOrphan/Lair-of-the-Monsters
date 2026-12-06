@@ -1,6 +1,6 @@
 """The status board (#479, rebuilt by #501): a page on this laptop, open in a browser tab, that is a quest log for the
-current Milestone: the main quest (the current objective and the milestone's paths and barriers), then one row of
-Waits on you, Side quests and When you have a minute, then Agent activity and Checks. A plain script keeps it up to
+current Milestone: the main quest (the current objective, Also going on and Waits on you side by side, then the
+milestone's paths and barriers), then one row of Side quests and When you have a minute, then Agent activity and Checks. A plain script keeps it up to
 date: it reads herdr, the processes and the notes folder every 10 s and the tracker every two minutes (one GraphQL call,
 and a second small one when the map's pieces wait on tickets on no path, board_quest._extra); the open tab swaps in new
 contents in place, keeping its scroll. Its only AI use: when a feed fails for a cause it does not know, it starts one
@@ -212,7 +212,9 @@ th,td{text-align:left;padding:8px 14px 8px 0;border-bottom:1px solid var(--rule)
 th{font-size:14px;color:var(--muted)}td.n{font-variant-numeric:tabular-nums}
 .facts{font-size:14px;color:var(--muted);margin-top:30px}
 ''')
-PART_CSS = ''.join(p.CSS for p in (board_quest_page, board_now, board_asks, board_agents, board_checks, board_feeds))
+PART_CSS = ''.join(p.CSS for p in (board_quest_page, board_now, board_asks, board_agents, board_checks, board_feeds)) + '''
+@media (max-width:600px){td,th{padding-right:8px}table.agents td:nth-child(2){overflow-wrap:anywhere}table.agents td:first-child,.after .nw{white-space:normal}}
+'''  # a phone's width: no table is cut off (#649)
 
 # the gradients the icons and barriers fill with (page.html's defs), once on the page, outside the swapped contents
 DEFS = ('<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>'
@@ -264,7 +266,7 @@ def board_html(snap):
     read, with since when (#511)."""
     said = board_feeds.said
     return (board_asks.strip_html(snap) + '<main class="wrap">' + board_feeds.errors_html(snap)
-            + '<div class="log">' + said(snap, ('GitHub', 'the now-file', 'the milestone'), board_quest_page.section(snap))
+            + '<div class="log">' + said(snap, ('GitHub', 'the now-file', 'the milestone'), board_quest_page.section(snap, board_asks.waits_html(snap)))
             + said(snap, ('GitHub', 'the PRs'), board_asks.section(snap)) + '</div>'
             + said(snap, ('herdr',), board_agents.section(snap)) + said(snap, ('the checks', *board_checks.FEEDS), board_checks.section(snap))
             + f'<p class="facts">Facts as of {e(clock(snap["taken"]))}: GitHub every 2 minutes; sessions, agents and checks '

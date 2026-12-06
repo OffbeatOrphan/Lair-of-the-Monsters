@@ -65,15 +65,16 @@ class SideQuestsAndChores(unittest.TestCase):
         self.assertIn('.compact li[data-done]{color:var(--gold)}', ba.CSS)
 
     def test_three_framed_cards_with_small_headings_magenta_only_when_something_waits(self):
-        quiet = ba.section(s.snapshot(now=None, quest=s.NO_MILESTONE, agents=[]))
+        quiet = ba.waits_html(s.snapshot(now=None, quest=s.NO_MILESTONE, agents=[])) + ba.section(s.snapshot())
         self.assertNotIn('<h2', quiet)
         self.assertEqual(re.findall(r'<section id="(\w+)" class="box"><div class="kicker">([^<]+)</div>', quiet),
                          [('waits', 'Waits on you'), ('side', 'Side quests'), ('chores', 'When you have a minute')])
-        self.assertIn('<section id="waits" class="box you">', ba.section(s.snapshot()))  # an agent asks
+        self.assertIn('<section id="waits" class="box you">', ba.waits_html(s.snapshot()))  # an agent asks
         self.assertIn('.box.you{border-color:var(--you)', ' '.join(ba.CSS.split()))
 
     def test_each_box_shows_only_its_facts(self):
-        row = ba.section(s.snapshot(now=None, quest=s.NO_MILESTONE, agents=[]))
+        snap = s.snapshot(now=None, quest=s.NO_MILESTONE, agents=[])
+        row = ba.waits_html(snap) + ba.section(snap)
         waits = text_of(re.search(r'<section id="waits".*?</section>', row).group(0))
         self.assertEqual(waits, 'Waits on you Nothing right now.')
         side = text_of(re.search(r'<section id="side".*?</section>', row).group(0))

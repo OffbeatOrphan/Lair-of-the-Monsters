@@ -145,7 +145,7 @@ class PageFromSnapshot(unittest.TestCase):
         page = sb.page(s.snapshot())  # the sample: GitHub not read since 8:02 PM
         said = "Couldn't read GitHub since 8:02 PM: HTTP 502. Showing what it said at 8:00 PM."
         self.assertIn(said, text_of(section(page, 'quest')))
-        self.assertIn(said, text_of(section(page, 'waits')))
+        self.assertIn(said, text_of(section(page, 'side')))
         self.assertNotIn(said, text_of(section(page, 'agents')))
         self.assertNotIn("Couldn't read", text_of(sb.page(s.snapshot(feeds={}))))
         self.assertIn('could not read (x)', text_of(sb.page(s.snapshot(errors=['Running check: could not read (x)']))))
@@ -277,7 +277,7 @@ class GatherTheWholeBoard(unittest.TestCase):
         page = sb.page(snap)
         said = "Couldn't read GitHub since 8:17 PM: HTTP 502. Showing what it said at 8:14 PM."
         self.assertIn(said, text_of(section(page, 'quest')))
-        self.assertIn(said, text_of(section(page, 'waits')))
+        self.assertIn(said, text_of(section(page, 'side')))
         self.assertEqual(self.started, [])  # GitHub's own trouble: waited out, no agent
 
     def test_a_pr_whose_conflicts_github_does_not_know_yet_keeps_what_the_board_last_knew(self):
