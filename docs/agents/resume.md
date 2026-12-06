@@ -4,7 +4,7 @@ Run from the repo root, in order. The `/kf` skill brings you here; a session sta
 
 1. `git status --short --branch`, then `git fetch origin`; also `git -C ~/kaijuflow-notes pull --ff-only`, where the handoff note lives.
 2. Pull only when it is safe: on `main` with a clean tree, `git pull --ff-only`. On any other branch, or with uncommitted changes, leave the branch as it is and note how far `origin/main` is ahead. When the fetch or pull fails (offline, diverged), say so and carry on.
-3. Read the handoff note `~/kaijuflow-notes/NEXT_SESSION.md` (after the pull, so it is the latest), then `python3 -I tools/brain/unreported.py`: the checks dated after the note's last commit. For each one it lists that the note does not name, read its `report.md` first line.
+3. Read the handoff note (after the pull, so it is the latest): its index `~/kaijuflow-notes/NEXT_SESSION.md`, then only your own lead's file in `~/kaijuflow-notes/leads/` (the index's "Next command" names one per open lead, `leads/<ticket>.md`; the ticket in your `/kf` task picks it; with no task, the index alone). Then `python3 -I tools/brain/unreported.py`: the checks dated after the note's last commit (the index or any lead file). For each one it lists that the note does not name, read its `report.md` first line.
 4. `git log -3 --oneline`.
 5. `python3 -I tools/brain/frontier.py`: the tickets that can start now, with their labels. When it fails, say so and show `gh issue list` instead. Pass on any warning it prints.
 
@@ -13,10 +13,10 @@ Run from the repo root, in order. The `/kf` skill brings you here; a session sta
 A few lines, status first:
 
 - The branch, uncommitted changes, and what the pull brought in.
-- Where work left off, from the handoff note, plus any check `unreported.py` listed that the note does not name, with its verdict.
+- Where work left off, from the handoff note (the index and your lead's file), plus any check `unreported.py` listed that the note does not name, with its verdict.
 - The next step: the frontier's tickets in its order, telling `ready-for-agent` (an agent can build it) from `ready-for-human` (needs the owner), plus any frontier warning.
 
-- **What to type next**, last, in a code block the owner can copy: the handoff note's "Next command" section, as written. It is there when the next step is a command only the owner can start (a skill hidden from agents, such as `/mattpocock-skills:implement-spec`, or a `! ` command). When the section is empty or missing, say what to type for the first frontier ticket, or leave the line out if nothing waits on the owner.
+- **What to type next**, last, in a code block the owner can copy: your lead's line in the index's "Next command" section, as written (with no task, every line). It is there when the next step is a command only the owner can start (a skill hidden from agents, such as `/mattpocock-skills:implement-spec`, or a `! ` command). When the section is empty or missing, say what to type for the first frontier ticket, or leave the line out if nothing waits on the owner.
 
 Then start on the task the user gave; without one, stop after the report.
 
@@ -44,4 +44,6 @@ At a **stopping point** this session hands the work to a fresh one, so the owner
 
 **Never at:** the middle of a check or a drill-down; the middle of a merge; a question to the owner or a `kf-alert` still open; a parallel build (`implement-spec`) whose plan does not say so, since its watcher and merges live in that session; between grilling, `/to-spec` and `/to-tickets`.
 
-**The step:** update the handoff note's "Next command", commit it and push `~/kaijuflow-notes` (straight to its `main`: no branch, PR or CI), then run `~/.local/bin/kf-next "<task>"`, where `<task>` is the words after `/kf` in "Next command" (for example `phase 2 of #183`). The task starts on its own only when a plan already gives the go for it. When the next step needs the owner instead, do not hand off: stop and `kf-alert` them. `kf-next` refuses uncommitted changes in the repo or a note not pushed to kaijuflow-notes' `origin/main`; it opens the new session in a pane beside this one, checks its turn started, and closes this pane 20 s later. On a refusal or a failed start, this pane stays: say why in one line and stop.
+**The nudge:** in the main checkout a Stop hook (`tools/brain/ctx_nudge.py`) blocks once when the context passes 120k tokens, then once per 40k more, naming the size. It is a reason to look for the next stopping point above, never a reason to override "Never at": when it comes mid-check or with a question open, carry on and hand off at the next stopping point.
+
+**The step:** update your lead's file `~/kaijuflow-notes/leads/<ticket>.md` and your line in the index's "Next command" (never another lead's), pull, commit and push `~/kaijuflow-notes` (straight to its `main`: no branch, PR or CI), then run `~/.local/bin/kf-next "<task>"`, where `<task>` is the words after `/kf` in your "Next command" line (for example `phase 2 of #183`). The task starts on its own only when a plan already gives the go for it. When the next step needs the owner instead, do not hand off: stop and `kf-alert` them. `kf-next` refuses uncommitted changes in the repo or a note (the index or a lead file) not pushed to kaijuflow-notes' `origin/main`; it opens the new session in a pane beside this one, checks its turn started, and closes this pane 20 s later. On a refusal or a failed start, this pane stays: say why in one line and stop.

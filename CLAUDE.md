@@ -4,7 +4,7 @@
 
 ### Where things stand
 
-Resuming a session: `docs/agents/resume.md` (status, handoff note `~/kaijuflow-notes/NEXT_SESSION.md`, frontier). Before any real-use check: runbook `tools/brain/RUNBOOK.md`.
+Resuming a session: `docs/agents/resume.md` (status, handoff note: the index `~/kaijuflow-notes/NEXT_SESSION.md` plus your lead's `leads/<ticket>.md`, frontier). Before any real-use check: runbook `tools/brain/RUNBOOK.md`.
 
 ### Issue tracker
 
@@ -29,3 +29,7 @@ Two written rules for reviewing a change: a test reaches the code that uses it, 
 ### Domain docs
 
 Single-context: one `GLOSSARY.md` + `docs/adr/` at the repo root. See `docs/agents/domain.md`.
+
+## Compact Instructions
+
+When compacting, keep: the current task and its next step, open PRs and branches, herdr panes and agents by name, running watchers, and open alerts or questions to the owner. Point to the handoff note (the index `~/kaijuflow-notes/NEXT_SESSION.md` plus your lead's `leads/<ticket>.md`) for the rest. Drop file contents, diffs, logs and command output.
