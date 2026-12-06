@@ -276,7 +276,7 @@ CSS = '''
 .tpath .held .ttl,.tpath .pending .ttl{color:var(--muted)}
 .tpath .sub{font-size:15px;color:var(--muted);margin-top:2px}
 .tpath .how{font-size:15px;margin-top:4px}
-.how code{background:var(--panel);border:1px solid var(--rule);border-radius:5px;padding:0 5px;font-size:14px}
+.how code{background:var(--panel);border:1px solid var(--rule);border-radius:5px;padding:0 5px;font-size:14px;display:inline-block;max-width:100%}
 .seat{position:absolute;left:0;top:0;width:32px;height:32px;border-radius:50%;background:var(--bg);display:grid;place-items:center;z-index:1}
 .seat .ic{width:28px;height:28px}
 .step{cursor:help}.step:focus{outline:none}.step:focus-visible .seat{outline:3px solid var(--blue);outline-offset:2px}

@@ -170,6 +170,6 @@ CSS = '''
 .objective{margin:16px 0 6px;border-left:6px solid var(--blue);padding:10px 14px 10px 16px;background:var(--panel);border-radius:0 10px 10px 0}
 .objective.you{border-color:var(--you);background:var(--you-bg)}
 .objective .big{font-size:24px;font-weight:800;line-height:1.25}
-.story{font-size:17px;margin-top:6px}.story code{background:var(--bg);border:1px solid var(--rule);border-radius:5px;padding:0 5px;font-size:14px}
+.story{font-size:17px;margin-top:6px}.story code{background:var(--bg);border:1px solid var(--rule);border-radius:5px;padding:0 5px;font-size:14px;display:inline-block;max-width:100%}
 .objective .paused{color:var(--you);font-weight:600}
 '''

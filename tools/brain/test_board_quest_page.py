@@ -47,6 +47,7 @@ class LongWords(unittest.TestCase):
         self.assertRegex(css, r'\.path\{[^}]*overflow-wrap:anywhere')
         for rule in re.findall(r'\.(?:how|story) code\{[^}]*\}', css):  # a long command wraps too
             self.assertNotIn('nowrap', rule)
+            self.assertIn('display:inline-block;max-width:100%', rule)  # a short one stays whole
 
 
 class TheCard(unittest.TestCase):
