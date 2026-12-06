@@ -16,7 +16,7 @@ import kf_agent_record
 import kf_state
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-SID = '00000607-aaaa-bbbb-cccc-000000000607'
+SID = f'00000607-aaaa-bbbb-cccc-{os.getpid():012}'  # each run its own: /proc shows another worktree's run of these tests too
 HERDR = '''#!/usr/bin/env python3
 import os, sys
 state = os.path.join(os.environ['HOME'], 'herdr.json')
