@@ -308,7 +308,7 @@ def read_quest(maps, extra=None, now=None, agents=(), leads=None, issues=None):
         return {'milestone': None, 'paths': [], 'objective': None, 'tickets': named_tickets(issues, leads, agents)}
     m = sorted(maps, key=lambda x: x['number'])[0]
     name = milestone_name(m['title'])
-    on_map = f"On {'the ' + name[4:] if name.startswith('The ') else 'the ' + name}'s map (#{m['number']})"
+    on_map = f"On {in_words(name)}'s map (#{m['number']})"
     finished = finished_on(m)  # then what is left of it is the next sort's: nobody's to start (#652)
     nodes, links = {}, set()
     for sub in m['subIssues']['nodes']:
@@ -414,7 +414,10 @@ def read_quest(maps, extra=None, now=None, agents=(), leads=None, issues=None):
     # first being worked on, the owner's first, else the first claimed (the box is never empty while work exists, #501 story 7)
     pick = None if finished is not None else (owner or labelled(free, AGENT_LABELS) or free or labelled(working, OWNER_LABELS) or working or claims
             or [None])[0]
-    if pick is not None and not any(n.get('ticket') for n in leads) and pick in owner:
+    def step_of(n):
+        """The step a ticket is, or is under (the nearest); None off the Road."""
+        return n if n in nodes else min((k for k in nodes if n in below[k]), key=lambda k: len(below[k]), default=None)
+    if pick in owner and not any(step_of(n.get('ticket')) for n in leads):  # a lead off the Road does not move it on
         steps[pick]['state'] = bs.NEEDS_YOU
 
     def owner_starts():
@@ -451,9 +454,6 @@ def read_quest(maps, extra=None, now=None, agents=(), leads=None, issues=None):
             else:
                 out.append(steps[it['key']])
         return out
-    def step_of(n):
-        """The step a ticket is, or is under (the nearest); None off the Road."""
-        return n if n in nodes else min((k for k in nodes if n in below[k]), key=lambda k: len(below[k]), default=None)
     first = next((st for n in leads for st in [step_of(n.get('ticket'))] if st), pick)
     return {'milestone': {'number': m['number'], 'title': name, 'url': m['url'], 'done': done_list(m.get('body')), 'finished': finished},
             'paths': [{'n': i, 'items': build(p)} for i, p in enumerate(paths(keys, links, done, first), 1)],

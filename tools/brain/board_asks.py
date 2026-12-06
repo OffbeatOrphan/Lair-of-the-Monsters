@@ -35,7 +35,7 @@ MILESTONES = (f'milestones: issues(labels:{json.dumps(list(kf_state.MILESTONE_LA
               'direction:DESC}){nodes{number labels(first:20){nodes{name}} timelineItems(itemTypes:[LABELED_EVENT],last:20)'
               '{nodes{... on LabeledEvent{createdAt label{name}}}}}}')
 PRS = ('pullRequests(states:OPEN,first:30,orderBy:{field:UPDATED_AT,direction:DESC}){nodes{number title body isDraft '
-       'headRefName baseRefName mergeable updatedAt url closingIssuesReferences(first:20){nodes{number title ' + ABOVE + '}} '
+       'headRefName headRefOid baseRefName mergeable updatedAt url closingIssuesReferences(first:20){nodes{number title ' + ABOVE + '}} '
        'commits(last:1){nodes{commit{statusCheckRollup{state} checkSuites(first:10){nodes{checkRuns(first:50,'
        'filterBy:{checkType:ALL}){nodes{name status conclusion startedAt}}}}}}}}}')
 
@@ -225,10 +225,11 @@ def gather(ctx):
         return {}  # not read yet: keep what the snapshot has
     answer = ctx.tracker['asks']
     prs = read_prs(answer)
-    known = ctx.kept.get('mergeable', {})  # GitHub says UNKNOWN while it works out a PR's conflicts, as after each merge
+    # GitHub says UNKNOWN while it works out a PR's conflicts, as after each merge: what was known of the same commit stands
+    known, head = ctx.kept.get('mergeable', {}), {p['number']: p.get('headRefOid') for p in answer['pullRequests']['nodes']}
     for p in prs:
-        p['mergeable'] = known.get(p['number'], 'UNKNOWN') if p['mergeable'] == 'UNKNOWN' else p['mergeable']
-    ctx.kept['mergeable'] = {p['number']: p['mergeable'] for p in prs}
+        p['mergeable'] = known.get((p['number'], head[p['number']]), 'UNKNOWN') if p['mergeable'] == 'UNKNOWN' else p['mergeable']
+    ctx.kept['mergeable'] = {(p['number'], head[p['number']]): p['mergeable'] for p in prs}
     side = read_side_quests(answer, prs, board_quest.read_before(ctx, board_now, 'leads'),
                             board_quest.read_before(ctx, board_agents, 'agents'), board_who.open_issues(ctx.tracker)[0],
                             board_quest.read_before(ctx, board_quest, 'quest'))

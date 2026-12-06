@@ -284,10 +284,10 @@ class GatherTheWholeBoard(unittest.TestCase):
         # #653 (the audit's PR #586 came and went): after a merge to main GitHub says UNKNOWN until it has worked it out
         box = 'Fix PR #831 : it conflicts with main'
 
-        def read(mergeable, after=sb.TRACKER_EVERY):
+        def read(mergeable, after=sb.TRACKER_EVERY, head='a1'):
             self.clock[0] += after
             answer = copy.deepcopy(s.GRAPHQL)
-            answer['data']['asks']['pullRequests']['nodes'][0]['mergeable'] = mergeable
+            answer['data']['asks']['pullRequests']['nodes'][0].update(mergeable=mergeable, headRefOid=head)
             answer['data']['asks']['pullRequests']['nodes'][0]['commits']['nodes'][0]['commit']['statusCheckRollup']['state'] = 'SUCCESS'
             self.gh.answer = answer
             return text_of(section(sb.page(self.gather()), 'side'))
@@ -296,6 +296,9 @@ class GatherTheWholeBoard(unittest.TestCase):
         self.assertIn(box, read('UNKNOWN'))
         self.assertIn(box, read('UNKNOWN', after=10))  # the same answer read again
         self.assertIn(box, read('UNKNOWN'))
+        self.assertNotIn(box, read('UNKNOWN', head='b2'))  # a push may have fixed it (#647 review)
+        self.assertNotIn(box, read('UNKNOWN', head='b2'))
+        self.assertIn(box, read('CONFLICTING', head='b2'))
         self.assertNotIn(box, read('MERGEABLE'))
         self.assertNotIn(box, read('UNKNOWN'))
 

@@ -240,6 +240,18 @@ class StuckPrs(unittest.TestCase):
         self.assertIn('/side-quest #850', Board([SPEC], side=side).box('side'))
 
 
+class ALeadOffTheRoad(unittest.TestCase):
+    """A step that needs the owner stops the Road whatever a lead does elsewhere (#647 review)."""
+
+    def test_only_a_lead_on_the_road_keeps_the_strip_away(self):
+        steps = [s.issue_node(820, 'Which lamps', labels=['ready-for-human']), s.issue_node(821, 'Lamp colours', labels=['ready-for-agent'])]
+        side = [open_node(850, 646, ['side-quest']), open_node(822, 821)]
+        for ticket, needs in ((None, True), (850, True), (821, False), (822, False)):
+            with self.subTest(ticket):
+                b = Board(steps, side, leads=[lead('lead-9', ticket)])
+                self.assertEqual((b.step(820)['state'] == bs.NEEDS_YOU, 'class="strip"' in b.page, 'class="box you"' in b.page), (needs,) * 3)
+
+
 class OnlyTheOwnerStarts(unittest.TestCase):
     """"Waits on you" shows what only the owner can start, also while a session leads (A1: approved specs sat 4 hours
     while it said "Nothing right now"); the strip keeps to what stops work."""
@@ -248,7 +260,7 @@ class OnlyTheOwnerStarts(unittest.TestCase):
              s.issue_node(461, 'Packs', labels=['ready-for-agent'])]
 
     def test_a_grilling_and_a_spec_with_their_words(self):
-        b = Board(self.STEPS, [open_node(575, 574)], leads=[lead('lead-7', 999)])
+        b = Board(self.STEPS, [open_node(575, 574)], leads=[lead('lead-7', 461)])
         self.assertEqual(b.box('waits'), 'Waits on you #574 The updater Type in a new session: '
                          '/mattpocock-skills:implement-spec #574 #820 Which lamps Type in a new session: work on #820 (a grilling)')
         self.assertEqual(ba.strip_html(b.snap), '')
