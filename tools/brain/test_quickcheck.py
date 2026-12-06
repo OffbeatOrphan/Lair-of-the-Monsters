@@ -863,7 +863,7 @@ class ReportTest(unittest.TestCase):
         self.assertEqual(qc.verdict(check, outcomes), 'pass')
         text = qc.render_report(check, outcomes)
         lines = text.splitlines()
-        self.assertEqual(lines[:3], ['# Quick check 2026-11-25T10:00:00.000Z', '', 'Pass: 0 fails in 5 titles.'])
+        self.assertEqual(lines[:3], ['# Quick check 2026-11-25T10:00:00.000Z', '', 'Pass: 0 fails in 5 titles (4 gave video, 1 had nothing to show).'])
         self.assertIn('- E: video 70.00 s after the press.', text)
         self.assertIn('Regenerations not tested this time: no play regenerated.', text)
         self.assertIn('- D: the list held no Source.', text)
@@ -879,7 +879,7 @@ class ReportTest(unittest.TestCase):
         check = check_record()
         self.assertEqual(qc.verdict(check, outcomes), 'fail')
         text = qc.render_report(check, outcomes)
-        self.assertTrue(text.splitlines()[2].startswith('Fail: 1 of 3 titles failed (B).'), text)
+        self.assertTrue(text.splitlines()[2].startswith('Fail: 1 of 3 titles failed (B);'), text)
         self.assertIn('## Fails\n\n- B: no video (failure video).', text)
         self.assertIn('- C: Rel.Refused.2026: NZB processing failed.', text)
         self.assertIn('## Regenerations\n\n1 Regeneration in 1 title; 1 of them ended in video.\n- C: 1 Regeneration, ended in video.', text)
@@ -1227,7 +1227,7 @@ class ProgressLogTest(unittest.TestCase):
                                  '10:00:30 [1/5] First Film: video list 2.0 s start 3.0 s'])
         self.assertEqual(lines[lines.index(first[-1]) + 1], '10:00:30 [1/5] titles: 1 of 5 done')  # the titles drawn
         self.assertEqual(lines[-2:], ['10:01:10 [5/5] > the ending: report, Diagnosis',
-                                      '10:01:10 [5/5] ended: pass, exit 0: Pass: 0 fails in 5 titles.'])
+                                      '10:01:10 [5/5] ended: pass, exit 0: Pass: 0 fails in 5 titles (5 gave video, 0 had nothing to show).'])
         for line in lines:  # every line goes to stdout too, as it is written
             self.assertIn(line + '\n', out)
         # while the third title plays, the second's line is in the file already
@@ -1377,6 +1377,77 @@ class WrongLengthTest(unittest.TestCase):
         self.assertIsNone(qc.tmdb_runtime(get, ['series', 'tt2:3:5', 'B S03E05', 'popular-episode', '2026-01-01']))
 
 
+class SlowStartTest(unittest.TestCase):
+    """#612: every start over 20 s is listed with what it waited on; it is no fail."""
+    LOTR = ['movie', 'tt0120737', 'The Lord of the Rings: The Fellowship of the Ring', 'popular-film', '2001-12-18']
+
+    def visit(self, first_byte=31.8, change=lambda text: text):
+        log = change(read(HERE, 'fixtures', '2026-12-03-stuck-download', 'kaijuflow-test.log'))
+        times = iter([br.parse_ts('2026-12-03T06:12:16.210Z'), br.parse_ts('2026-12-03T06:12:57.000Z')])
+
+        class Captured:
+            def now(self):
+                return next(times)
+
+            def sleep(self, s):
+                pass
+
+            def logs(self, container, since):
+                return log if container == brainrun.KF_CONTAINER else ''
+
+            def check_visit(self, kind, vid, pause_s, step=None):
+                return {'list_status': 200, 'list_s': 3.55, 'note': None, 'sources': 337, 'best': True,
+                        'play': {'plays': True, 'first_byte_s': first_byte, 'note': None}}
+        return brainrun.collect_check_visit({'browse_pause': 5, 'indexers': ['ninjacentral']}, Captured(), self.LOTR, {})
+
+    def section(self, v):
+        o = qc.judge(v)
+        self.assertEqual((o['outcome'], o['slow']), ('played', False))
+        report = qc.render_report(check_record(visits=[v]), [o])
+        return report.split('## Starts over 20 s')[1].split('\n## ')[0].split('\n')[2:-1]
+
+    def test_a_start_over_20_s_is_listed_with_what_it_waited_on(self):
+        self.assertEqual(self.section(self.visit()), [
+            '- The Lord of the Rings: The Fellowship of the Ring: video 31.80 s after the press. It waited on: an NZB download '
+            '23.0 s, AltMount 6.5 s, Health checks 2.1 s.'])
+
+    def test_time_spent_on_a_source_that_then_failed_is_said_so(self):
+        # the same play told with #2 failing in AltMount 3 s before another Source's video
+        def failed(text):
+            lines = text.splitlines()
+            played = next(i for i, ln in enumerate(lines) if '"step":"played"' in ln)
+            body = json.loads(lines[played].split('[KF-STEP] ')[1])
+            fail = {**body, 'step': 'play_failed', 'ok': False, 'reason': 'refused', 't': '2026-12-03T06:12:56.400Z'}
+            lines[played] = lines[played].replace('seedpool', 'OTHER')
+            return '\n'.join(lines[:played] + ['2026-12-03T06:12:56.400000000Z [KF-STEP] ' + json.dumps(fail)] + lines[played:])
+        [line] = self.section(self.visit(change=failed))
+        self.assertIn('an NZB download 23.0 s, a Source that then failed 6.6 s, Health checks 2.1 s.', line)
+
+    def test_what_no_line_explains_is_said_not_known(self):
+        [line] = self.section(self.visit(change=lambda t: '\n'.join(ln for ln in t.splitlines() if 'NZB from indexer' not in ln)))
+        self.assertIn('It waited on: not known 23.1 s, AltMount 6.5 s', line)
+
+    def test_a_start_of_20_s_or_less_is_not_listed(self):
+        self.assertEqual(self.section(self.visit(first_byte=20.0)), ['None.'])
+
+
+class HeadlineTest(unittest.TestCase):
+    def test_the_first_line_says_how_many_titles_gave_video_and_how_many_had_nothing_to_show(self):
+        cfg, world = check_cfg(self), CheckWorld(plays={'tt0000003': None})
+        code, out = run_check(cfg, world)
+        self.assertEqual(code, 0, out)
+        folder = os.path.join(cfg['runs_root'], '2026-11-25T100000Z-quick-check')
+        want = 'Pass: 0 fails in 5 titles (4 gave video, 1 had nothing to show).'
+        self.assertEqual(read(folder, 'report.md').split('\n')[2], want)
+        self.assertEqual(json.loads(read(folder, 'meta.json'))['headline'], want)
+
+    def test_a_failed_check_and_one_with_no_verdict_say_it_too(self):
+        outs = [outcome('A', outcome='fail', video=False, why='no video'), outcome('B'), outcome('C', outcome='nothing to play', video=False)]
+        self.assertEqual(qc.headline(check_record(), outs), 'Fail: 1 of 3 titles failed (A); 1 gave video, 1 had nothing to show.')
+        self.assertEqual(qc.headline(check_record(status='stopped'), outs[1:]),
+                         'No verdict: the check was stopped. Until then 1 gave video, 1 had nothing to show.')
+
+
 class BusyMachineTest(unittest.TestCase):
     """#612: a busy machine does not stop a check, and its report says so right under its first line."""
 
@@ -1406,7 +1477,7 @@ class QuickCheckRunTest(unittest.TestCase):
         cfg, world = check_cfg(self), CheckWorld()
         code, out = run_check(cfg, world)
         self.assertEqual(code, 0, out)
-        self.assertIn('Pass: 0 fails in 5 titles.', out)
+        self.assertIn('Pass: 0 fails in 5 titles (5 gave video, 0 had nothing to show).', out)
         self.assertEqual(world.calls[:5], [('preflight',), ('draw', 'quick', qc.QUICK_KINDS), ('reset', tuple(brainrun.ALL_TESTBED)),
                                            ('open-store',), ('standin', 'record')])
         self.assertEqual([c[1] for c in world.calls if c[0] == 'visit'], [t[1] for t in DRAWN])  # each title once
@@ -1432,7 +1503,7 @@ class QuickCheckRunTest(unittest.TestCase):
         cfg, world = check_cfg(self), CheckWorld(plays={'tt0000002': 'Wrong.Film.1999.1080p', 'tt0000003': None})
         code, out = run_check(cfg, world)
         self.assertEqual(code, brainrun.EXIT_FAILS, out)
-        self.assertIn('Fail: 1 of 5 titles failed (Second Film).', out)
+        self.assertIn('Fail: 1 of 5 titles failed (Second Film); 4 gave video, 1 had nothing to show.', out)
         report = read(os.path.join(cfg['runs_root'], '2026-11-25T100000Z-quick-check', 'report.md'))
         self.assertIn('- Old Film: every Source KaijuFlow looked at failed its check (2 of 2).\n  - A: blocked\n  - B: blocked', report)
         self.assertIn('### Quick check fail: Second Film', report)

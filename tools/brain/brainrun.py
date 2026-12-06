@@ -76,6 +76,7 @@ import quickcheck  # noqa: E402
 import retired  # noqa: E402
 import searches  # noqa: E402
 import searchrecord  # noqa: E402
+import starts  # noqa: E402
 import testbed  # noqa: E402
 import versionfile  # noqa: E402
 import videolength  # noqa: E402
@@ -1866,10 +1867,13 @@ def collect_check_visit(cfg, io, title, logbuf, plays=None, secrets=(), after=No
         plays.append({'kf_text': kf_text, 'be_text': be_text})
     hi = t1 + datetime.timedelta(seconds=GRACE_S)
     steps, unread = br.read_step_lines(kf_text)
+    start_s = http['play'].get('first_byte_s') if (http.get('play') or {}).get('plays') else None
     return {'title': list(title), 'label': label, 'id': vid, 't_start': br.iso(t0), 't_end': br.iso(t1), **http,
             'altmount_pool': altmount_pool,
             'steps': quickcheck.visit_steps(steps, vid, since), 'found': quickcheck.found_by_indexer(steps, vid, since),
             'ways': quickcheck.found_by_way(steps, vid, since), 'unread_steps': unread,
+            # #612: what a start over 20 s waited on, for the report
+            'waited': starts.waited(kf_text, steps, title, start_s) if (start_s or 0) > quickcheck.SLOW_START_S else None,
             'asked_names': quickcheck.asked_names(steps, vid, since),  # #611: the title rule tries them
             'sure_sources': searches.title_sources(steps, vid, since),  # #420: distinct sure Sources, every way
             'imports': [i for i in br.altmount_imports(be_text) if lo <= br.parse_ts(i['start']) <= hi],

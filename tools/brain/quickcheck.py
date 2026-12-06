@@ -25,10 +25,12 @@ import peaks  # noqa: E402
 import pool  # noqa: E402
 import searches  # noqa: E402
 import searchrecord  # noqa: E402
+import starts  # noqa: E402
 import testbed  # noqa: E402
 
 QUICK_KINDS = {'popular-film': 2, 'rare-film': 1, 'popular-episode': 1, 'rare-episode': 1}  # the 5 titles' kinds (draw.KINDS)
 SLOW_PLAY_S = 60  # video later than this after the press is a slow play (GLOSSARY "Slow play")
+SLOW_START_S = 20  # a start over this is listed with what it waited on, never a fail (owner, #612)
 PLAY_TIMEOUT_S = 300  # how long the press is waited on: a slow play still shows, a play that never starts ends as a fail
 # The searches one title can ask of each indexer (#388): the owner's 25 ("rise to match"), one more than the titles that
 # ask most, 24, one request per query. An anime episode past its first season with 3 other names and a cour of its own
@@ -500,7 +502,7 @@ def judge(visit, names=lambda: (), indexers=()):
            'regenerations': len(failed),
            'check_misses': [{'release': f.get('title'), 'reason': f.get('reason') or ''} for f in failed if f.get('title') in passed],
            'start_s': play.get('first_byte_s') if video else None, 'title_to_video': None, 'slow': False,
-           'allowed_word': None, 'role': visit.get('role')}
+           'allowed_word': None, 'role': visit.get('role'), 'waited': visit.get('waited')}
 
     def end(outcome, why):
         return {**out, 'outcome': outcome, 'why': why}
@@ -867,14 +869,17 @@ def no_verdict_text(check):
 
 
 def headline(check, outcomes):
-    """The report's first line and the INDEX.md row's: `Pass: 0 fails in 5 titles.` / `Fail: 2 of 5 titles failed ...`."""
+    """The report's first line and the INDEX.md row's, with how many titles gave video and how many had nothing to show
+    (#612): `Pass: 0 fails in 5 titles (4 gave video, 1 had nothing to show).` / `Fail: 2 of 5 titles failed ...`."""
     v = verdict(check, outcomes)
+    gave = (f"{sum(1 for o in outcomes if o['video'])} gave video, "
+            f"{sum(1 for o in outcomes if o['outcome'] == NOTHING)} had nothing to show")
     if v is None:
-        return no_verdict_text(check)
+        return no_verdict_text(check) + (f' Until then {gave}.' if outcomes else '')
     fails = [o for o in outcomes if o['outcome'] == FAIL]
     if v == 'pass':
-        return f"Pass: 0 fails in {br.plural(len(outcomes), 'title')}."
-    return f"Fail: {len(fails)} of {br.plural(len(outcomes), 'title')} failed (" + '; '.join(o['label'] for o in fails) + ').'
+        return f"Pass: 0 fails in {br.plural(len(outcomes), 'title')} ({gave})."
+    return f"Fail: {len(fails)} of {br.plural(len(outcomes), 'title')} failed (" + '; '.join(o['label'] for o in fails) + f'); {gave}.'
 
 
 def busy(load):
@@ -979,6 +984,12 @@ def typical_line(outcomes):
             'the start, the Browse pause left out).')
 
 
+def slow_start_text(o):
+    """One start over SLOW_START_S in the report, with what it waited on (starts.waited)."""
+    waits = starts.text(o.get('waited'))
+    return f"- {o['label']}: video {_s(o['start_s'])} after the press. " + (f'It waited on: {waits}.' if waits else 'What it waited on was not kept.')
+
+
 def render_report(check, outcomes):
     """report.md of a quick check: pass or fail first (and a busy machine), the fails, then slow plays, check misses, Regenerations, nothing to
     play, the typical title to video, the allowed words offered (#286), and a ticket text for each fail and check miss.
@@ -1007,6 +1018,8 @@ def render_report(check, outcomes):
     slow = [o for o in outcomes if o['slow']]
     lines += [f'## Slow plays (video later than {SLOW_PLAY_S} s after the press)', '']
     lines += [f"- {o['label']}: video {_s(o['start_s'])} after the press." for o in slow] or ['None.']
+    lines += ['', f'## Starts over {SLOW_START_S} s (from the press to the video, with what it waited on; not a fail)', '']
+    lines += [slow_start_text(o) for o in outcomes if (o.get('start_s') or 0) > SLOW_START_S] or ['None.']
     misses = [(o, m) for o in outcomes for m in o['check_misses']]
     watched = check.get('kind') == fullcheck.FULL_CHECK or any(o.get('watch') for o in outcomes)  # drill --full watches too
     lines += ['', '## Check misses (a Source the health check passed that AltMount refused'

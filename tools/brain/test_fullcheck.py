@@ -553,7 +553,7 @@ class FullCheckRunTest(unittest.TestCase):
         self.assertEqual(len(raw['viewer']), fc.BROWSED + fc.SEARCHED)
         report = read(folder, 'report.md')
         self.assertTrue(report.startswith('# Full check '))
-        self.assertIn('Pass: 0 fails in 25 titles.', report)
+        self.assertIn('Pass: 0 fails in 25 titles (25 gave video, 0 had nothing to show).', report)
         self.assertIn('## Watching', report)
         self.assertIn('None: no video froze or broke on the skip.', report)
         # the next-episode plays on their own line, apart from fresh plays' typical speed
@@ -600,7 +600,7 @@ class FullCheckRunTest(unittest.TestCase):
         cfg = full_cfg(self)
         code, out = run_full(cfg, world)
         self.assertEqual(code, brainrun.EXIT_FAILS, out)
-        self.assertIn(f'Fail: 1 of 25 titles failed ({frozen[2]}).', out)
+        self.assertIn(f'Fail: 1 of 25 titles failed ({frozen[2]}); 25 gave video, 0 had nothing to show.', out)
         report = read(cfg['runs_root'], FOLDER, 'report.md')
         self.assertIn(f'- {frozen[2]}: the video froze 60 s into the watch: no bytes in 10 s.', report)
         self.assertIn(f'### Full check fail: {frozen[2]}', report)
@@ -624,7 +624,7 @@ class FullCheckRunTest(unittest.TestCase):
         code, out = run_full(cfg, world)
         self.assertEqual(code, 0, out)
         report = read(cfg['runs_root'], FOLDER, 'report.md')
-        self.assertIn('Pass: 0 fails in 25 titles.', report)
+        self.assertIn('Pass: 0 fails in 25 titles (25 gave video, 0 had nothing to show).', report)
         section = report[report.index('## Slow watching'):].split('\n## ')[0]
         self.assertIn(f'more than {fc.SLOW_WATCH} times its planned time', section)
         self.assertIn(f'- {slow[2]}: watched in {2 * planned + 1} s, {planned} s planned.', section)
@@ -669,7 +669,7 @@ class FullCheckRunTest(unittest.TestCase):
         self.assertEqual(len(skipped), fc.NEXT_EPISODES)
         report = read(folder, 'report.md')
         self.assertIn(f"- no next episode after {skipped[0]['label']} was looked up: TMDB did not answer (URLError).", report)
-        self.assertIn('Pass: 0 fails in 22 titles.', report)
+        self.assertIn('Pass: 0 fails in 22 titles (22 gave video, 0 had nothing to show).', report)
 
     def test_a_hard_case_with_nothing_to_play_is_replaced_by_another_of_its_kind(self):
         spare = ['series', 'tt0000500:3:120', 'Late Show S03E120', 'daily', '2020-02-02']

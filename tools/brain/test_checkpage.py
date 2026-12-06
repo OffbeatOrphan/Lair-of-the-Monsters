@@ -139,7 +139,7 @@ class CheckPageTest(unittest.TestCase):
         html = self.page(os.path.join(cfg['runs_root'], tf.FOLDER))
         lead = html[:html.index('Every check so far')]
         self.assertIn('Full check', lead)
-        self.assertIn(f'Fail: 1 of 25 titles failed ({frozen[2]}).', lead)
+        self.assertIn(f'Fail: 1 of 25 titles failed ({frozen[2]}); 25 gave video, 0 had nothing to show.', lead)
         watching = lead[lead.index('<h2>Watching</h2>'):]
         self.assertIn(f'{frozen[2]}</b>: the video froze 60 s into the watch: no bytes in 10 s', watching)
         self.assertIn('Plays watched', lead)
