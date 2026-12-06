@@ -147,6 +147,32 @@ class SideQuests(unittest.TestCase):
         node = s.issue_answer(852, 'Wicks', '', blocked_by=[(812, 'The token bucket (spec #800)', 'OPEN'), (813, 'Retry', 'OPEN')])
         self.assertEqual(self.rows(self.board(node)), [('held', '#852 Wicks Waits on #812 The token bucket; #813 Retry.')])
 
+    SAVED = 'Tidy the names.\r\n\r\nSaved: on branch `side-850`, the tests are left.\r\n\r\nMore words.'
+
+    def test_a_saved_one_says_where_it_stands_and_the_words_that_pick_it_up(self):
+        saved = '#850 Names Saved: on branch side-850, the tests are left. Pick it up: /side-quest #850'
+        node = s.issue_answer(850, 'Names', self.SAVED)
+        self.assertEqual(self.rows(self.board(node)), [('free', saved)])
+        # the session that saved it is still open, idle or its now-file still on it: the claim is given up, so it is saved
+        self.assertEqual(self.rows(self.board(node, agents=[agent('a1', 850)], leads=[dict(s.NOW, ticket=850)])), [('free', saved)])
+
+    def test_a_saved_one_that_waits_says_the_words_for_after(self):
+        node = s.issue_answer(850, 'Names', self.SAVED, blocked_by=[(812, 'The token bucket', 'OPEN')])
+        self.assertEqual(self.rows(self.board(node)), [('held', '#850 Names Saved: on branch side-850, the tests are left. Waits on '
+                                                        '#812 The token bucket. Then pick it up: /side-quest #850')])
+
+    def test_picked_up_again_it_is_in_hand_though_its_text_still_says_saved(self):
+        node = s.issue_answer(850, 'Names', self.SAVED, assignees=['x'])
+        self.assertEqual(self.rows(self.board(node, agents=[agent('a1', 850)])), [('working', '#850 Names Being worked on: a1.')])
+
+    def test_a_claimed_one_with_no_session_on_it_is_never_stuck(self):
+        node = s.issue_answer(850, 'Names', '', assignees=['x'])
+        free = '#850 Names Claimed, but no session is on it now. Say: /side-quest #850'
+        for agents in ([], [agent('a1', 850, 'stopped')], [agent('a1', 850, 'finished')]):
+            self.assertEqual(self.rows(self.board(node, agents=agents)), [('claimed', free)])
+        self.assertEqual(self.rows(self.board(node, agents=[agent('a1', 850, 'idle')])),
+                         [('claimed', '#850 Names Claimed, waiting. Say go in the a1 session, or type /side-quest #850 in a new one.')])
+
     def test_a_loop_of_links_hides_none(self):
         loop = [s.issue_answer(852, 'A', '', blocked_by=[(853, 'B', 'OPEN')]), s.issue_answer(853, 'B', '', blocked_by=[(852, 'A', 'OPEN')])]
         self.assertEqual([w for _, w in self.rows(self.board(*loop))], ['#852 A Waits on #853 B.', '#853 B Waits on #852 A.'])

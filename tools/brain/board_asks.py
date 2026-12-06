@@ -21,6 +21,7 @@ from board_words import e, purpose, say
 ISSUES = 'nodes{number title url body state}'
 CHORES = f'chores: issues(labels:["chore"],states:OPEN,first:30,orderBy:{{field:CREATED_AT,direction:ASC}}){{{ISSUES}}}'
 SAY = re.compile(r'Say:\s*`([^`]+)`')
+SAVED = re.compile(r'^Saved:(.+)$', re.M)  # where a saved side quest stands, a line of its ticket's text (/side-quest writes it)
 # the tickets above one, six deep (a chain of single parents costs GitHub nothing; a nested list would)
 ABOVE = 'parent{number ' * 6 + '}' * 6
 SIDE_QUESTS = ('sideQuests: issues(labels:["side-quest"],first:30,orderBy:{field:UPDATED_AT,direction:DESC}){nodes{number title url '
@@ -150,17 +151,18 @@ def read_side_quests(repository, prs, leads=(), agents=(), issues=None, quest=No
     is_on = on_a_milestone(repository, issues, quest)
 
     def on(own, branch=None):
+        """Who is on it, in words ('' for no one), and the agents that left it."""
         own = set(own)
         near = (t for n in own for t in board_who.under(n, issues) + board_who.above(n, issues))
         who = board_who.on(own.union(near), leads, agents, branch)
         said = board_who.names(who['leads'], who['agents'], own)
-        return f'Being worked on: {said}.' if said else ''
+        return f'Being worked on: {said}.' if said else '', who['left']
     stuck = []
     for p in prs:
         why = _stuck(p)
         tickets = [c['number'] for c in p['closes']] or [int(n) for n in re.findall(r'#(\d+)', p['title'])]
         if why and not any(is_on(n) for n in tickets):
-            who = on([c['number'] for c in p['closes']], p['head'])
+            who = on([c['number'] for c in p['closes']], p['head'])[0]
             busy = who or p['rerun'] and p['mergeable'] != 'CONFLICTING'
             stuck.append({'kind': 'pr', 'number': p['number'], 'title': p['title'], 'url': p['url'], 'why': why, 'on': who,
                           'state': bs.WORKING if busy else bs.FREE, 'say': '' if busy else f"fix PR #{p['number']}"})
@@ -169,22 +171,29 @@ def read_side_quests(repository, prs, leads=(), agents=(), issues=None, quest=No
         n = i['number']
         if is_on(n):
             continue
-        q = {'kind': 'issue', 'number': n, 'title': i['title'], 'url': i['url'], 'why': '', 'on': '', 'state': bs.DONE, 'say': ''}
+        q = {'kind': 'issue', 'number': n, 'title': i['title'], 'url': i['url'], 'why': '', 'on': '', 'saved': '', 'state': bs.DONE, 'say': ''}
         if i['state'] == 'CLOSED':
             done.append(q)
             continue
         quests.append(q)
         blockers = [b for b in i['blockedBy']['nodes'] if b['state'] != 'CLOSED']
         waits[n] = {b['number'] for b in blockers}
-        busy = on([n])
-        if busy:
+        waiting = 'Waits on ' + '; '.join(f"#{b['number']} {board_quest.clean(b['title'])}" for b in blockers) + '.' if blockers else ''
+        words, claimed, saved = f'/side-quest #{n}', bool(i['assignees']['nodes']), SAVED.findall(i['body'] or '')
+        busy, left = on([n])
+        idle = next((a for a in left if a['status'] == 'idle'), None)
+        if saved and not claimed:  # saving gives up the claim, while the session that did it may still be open
+            q.update(state=bs.HELD if waiting else bs.FREE, saved=' '.join(saved[-1].replace('`', '').split()).rstrip('.') + '.', on=waiting, say=words)
+        elif busy:
             q.update(state=bs.WORKING, on=busy)
-        elif blockers:
-            q.update(state=bs.HELD, on='Waits on ' + '; '.join(f"#{b['number']} {board_quest.clean(b['title'])}" for b in blockers) + '.')
-        elif i['assignees']['nodes']:
-            q.update(state=bs.CLAIMED, on='Claimed, waiting.')
+        elif waiting:
+            q.update(state=bs.HELD, on=waiting)
+        elif claimed and idle:
+            q.update(state=bs.CLAIMED, on='Claimed, waiting. ' + board_who.left_words(idle, n, '/side-quest'))
+        elif claimed:
+            q.update(state=bs.CLAIMED, on='Claimed, but no session is on it now.', say=words)
         else:
-            q.update(state=bs.FREE, say=f'/side-quest #{n}')
+            q.update(state=bs.FREE, say=words)
     return stuck + in_order(quests, waits) + done
 
 
@@ -253,11 +262,11 @@ def _side_html(snap):
             head = f'<b>{link}Fix PR #{q["number"]}</a></b>: {e(q["why"])}' + (", so it can't merge." if q['say'] else '.')
         else:
             head = f'{link}#{q["number"]} {e(q["title"])}</a>'
-        say_it = ('An agent does it. ' if q['kind'] == 'pr' else '') + f'Say: <code>{e(q["say"])}</code>'
-        rows.append(f'<li class="q"{" data-done" if q["state"] == bs.DONE else ""}>'
-                    f'{bqp.icon(q["state"])}<div>{head}'
-                    + (f' <span class="say">{say_it}</span>' if q['say'] else
-                       f' <span class="say">{e(q["on"])}</span>' if q['on'] else '') + '</div></li>')
+        how = ('An agent does it. Say' if q['kind'] == 'pr' else 'Say' if not q.get('saved') else
+               'Then pick it up' if q['state'] == bs.HELD else 'Pick it up')
+        words = ' '.join(w for w in (f"Saved: {q['saved']}" if q.get('saved') else '', q['on'], f"{how}: `{q['say']}`" if q['say'] else '') if w)
+        rows.append(f'<li class="q"{" data-done" if q["state"] == bs.DONE else ""}>{bqp.icon(q["state"])}<div>{head}'
+                    + (f' <span class="say">{say(words)}</span>' if words else '') + '</div></li>')
     if not any(q['kind'] == 'issue' for q in snap.get('side_quests') or []):
         rows.append(f'<li class="muted later">{e(ASK if _sort_done(snap) else SORT_493)}</li>')
     return (f'<section id="side" class="box"><div class="kicker">Side quests</div><ul class="compact">{"".join(rows)}</ul>'

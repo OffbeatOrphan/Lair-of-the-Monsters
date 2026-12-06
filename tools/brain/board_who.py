@@ -88,8 +88,8 @@ def names(leads, agents, own):
     return ' and '.join([', '.join(said[:-1]), said[-1]] if len(said) > 1 else said)
 
 
-def left_words(a, number):
+def left_words(a, number, command='/kf'):
     """What became of an agent no longer at work on a ticket (for an idle one, what to do)."""
     if a['status'] == 'idle':
-        return f"Say `go` in the `{a['name']}` session, or type `/kf #{number}` in a new one."
+        return f"Say `go` in the `{a['name']}` session, or type `{command} #{number}` in a new one."
     return f"{a['name']} {AGENT_STATUS[a['status']]}" + (f": {a['why'].rstrip('.')}." if a.get('why') else '.')
