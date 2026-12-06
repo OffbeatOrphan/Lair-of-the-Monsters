@@ -185,13 +185,15 @@ class RegenerationTest(unittest.TestCase):
 
 class TooShortTest(unittest.TestCase):
     def test_a_video_too_short_to_be_the_title_is_a_failure_of_its_own_beside_its_refused_sources(self):
-        def fingerprints(video, title):
-            folder = variant(self, TWO_REFUSALS, {'outcome': 'fail', 'why': f'too short for the title: the video played runs '
-                                                  f'{video} min, the title {title} min'}, failed_sources=True)
+        def fingerprints(why):
+            folder = variant(self, TWO_REFUSALS, {'outcome': 'fail', 'why': 'too short for the title: the video played ' + why},
+                             failed_sources=True)
             return [(f['release'], f['kind'], f['fingerprint']) for f in diagnosis.diagnose(folder)['failures']]
-        fs = fingerprints('3.2', 109)  # #611
+        fs = fingerprints('runs 3.2 min, the title 109 min (A)')  # #611
         self.assertEqual([f[:2] for f in fs], [(HHWEB, 'check miss'), (SIC, 'check miss'), (None, 'fail')])
-        self.assertEqual(fs[-1], fingerprints('0.5', 45)[-1])  # one cause, one fingerprint, whatever the lengths
+        for why in ('runs 0.5 min, the title 45 min (B)',  # one cause, one fingerprint: whatever the lengths, judged by size too
+                    "is 0.32 GB of its Source's 25.66 GB, about 1.2 min of the title's 101 min (C)"):
+            self.assertEqual(fs[-1], fingerprints(why)[-1])
 
 
 class WrongTitleTest(unittest.TestCase):

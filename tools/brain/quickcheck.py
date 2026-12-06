@@ -352,29 +352,46 @@ def tmdb_names(get, title):
 
 # --------------------------------------------------------------------------- the title's length (#611)
 
-# A video that runs under this part of the title's length cannot be the title (a sample, a trailer): the owner's number.
+# A video that runs under this part of the title's length cannot be the title (a sample, a trailer): proposed, the owner's to set.
 # Careful on purpose: TMDB can count a half hour of three cartoons as one episode, posted one cartoon to a file.
 TOO_SHORT_PART = 10
 
 
 def tmdb_runtime(get, title):
     """The minutes TMDB gives a film, or the episode itself (a show's usual length says nothing of one episode); None
-    when it gives none. `get(path)` -> (status, JSON), as pool.tmdb_getter gives it."""
+    when it gives none or does not know it; pool.TmdbError when it did not answer. `get(path)` -> (status, JSON), as
+    pool.tmdb_getter gives it."""
+    def answer(path):
+        status, data = get(path)
+        if status not in (200, 404):
+            raise pool.TmdbError(f'TMDB answered HTTP {status} to {path.split("?")[0]}')
+        return (data or {}) if status == 200 else {}
     imdb, *episode = title[1].split(':')
     what = 'movie' if title[0] == 'movie' else 'tv'
-    _, found = get(f'/find/{imdb}?external_source=imdb_id')
-    hits = (found or {}).get(f'{what}_results') or []
+    hits = answer(f'/find/{imdb}?external_source=imdb_id').get(f'{what}_results') or []
     if not hits:
         return None
-    status, data = get(f"/{what}/{hits[0]['id']}" + (f'/season/{episode[0]}/episode/{episode[1]}' if episode else ''))
-    return (data or {}).get('runtime') or None if status == 200 else None
+    return answer(f"/{what}/{hits[0]['id']}" + (f'/season/{episode[0]}/episode/{episode[1]}' if episode else '')).get('runtime') or None
+
+
+EPISODE_RANGE = re.compile(r'(?:e|\dx)\d{1,4}[\s._]*(?:-|~|\bto\b)[\s._]*\d', re.I)  # S01E01-24, which `_markers` reads as one episode
+FILM_PACK = {'collection', 'collections', 'trilogy', 'quadrilogy', 'anthology', 'saga', 'pack', 'complete', 'boxset', 'movies', 'films'}
+
+
+def _may_be_pack(release, film):
+    """Whether a release may hold more than its one title, so its size says nothing of one file: an episode's that does
+    not name one episode alone, a film's with a collection's word or a second year. Read widely on purpose: a single
+    release taken for a pack is only not judged by its size."""
+    rel = words(release)
+    if film:
+        return bool(FILM_PACK & set(rel)) or len({_year(w) for w in rel if _year(w)}) > 1
+    return len(_markers(rel)[0]) != 1 or bool(EPISODE_RANGE.search(release))
 
 
 def _source_size(visit, played):
     """The size of the Source played, as the indexer it played from lists it (the visit's `found`; the smallest when it
-    lists several of the name); None when not known, or when the release may hold more than the title: an episode's that
-    does not name one episode alone (a pack, whose size says nothing of one file)."""
-    if visit['title'][0] != 'movie' and len(_markers(words(played['title']))[0]) != 1:
+    lists several of the name); None when not known, or when the release may be a pack (_may_be_pack)."""
+    if _may_be_pack(played['title'], visit['title'][0] == 'movie'):
         return None
     return min((r[1] for i, found in (visit.get('found') or {}).items() if played.get('source') in (None, i)
                 for r in found if isinstance(r, list) and r[1] and release_key(r[0]) == release_key(played['title'])), default=None)
@@ -518,6 +535,7 @@ def judge(visit, names=lambda: (), indexers=()):
         if not played:
             return end(FAIL, "video came, but KaijuFlow's log names no release played, so the right title cannot be told")
         ok, why = right_title(played['title'], visit['title'])
+        unnamed = why.startswith('the name')  # by the label's own name: another name's why never shuts out the proofs below
         other = list(visit.get('asked_names') or [])
         if not ok and why.startswith('the name') and other:  # a name KaijuFlow searched it by: `Jimmy Fallon` (#611)
             ok, why = right_title(played['title'], visit['title'], other)
@@ -529,9 +547,10 @@ def judge(visit, names=lambda: (), indexers=()):
                 other += got
                 ok, why = right_title(played['title'], visit['title'], other)
         # A maybe (#286): the release name does not show the title, but the video file KaijuFlow played does (its played
-        # line's `video`, dev switch on). It played the right title, and offers its odd word as a new allowed word.
+        # line's `video`, dev switch on). It played the right title, and offers its odd word as a new allowed word. A
+        # release that names another episode or night stays wrong, whatever its file says.
         file = played.get('video')
-        if not ok and why.startswith('the name') and file and right_title(file, visit['title'], other)[0]:
+        if not ok and unnamed and why.startswith(('the name', 'it is a pack')) and file and right_title(file, visit['title'], other)[0]:
             ok = True
             odd = odd_word(played['title'], visit['title'], other)
             if odd:
@@ -545,7 +564,7 @@ def judge(visit, names=lambda: (), indexers=()):
         # An anime episode named by its number (spec #369): one of the numbers KaijuFlow asked it by follows its name.
         label = EPISODE_LABEL.match(title[2]) if title[0] == 'series' else None
         searched = way_names(ways_with(visit, played['title']), label.group(1) if label else title[2])
-        if not ok and why.startswith('the name') and right_number(played['title'], title, played.get('numbers'), searched):
+        if not ok and unnamed and right_number(played['title'], title, played.get('numbers'), searched):
             ok = True
         if not ok:
             return end(FAIL, f"the wrong title played: {played['title']} ({why})")
@@ -869,10 +888,10 @@ def no_verdict_text(check):
 
 
 def headline(check, outcomes):
-    """The report's first line and the INDEX.md row's, with how many titles gave video and how many had nothing to show
-    (#612): `Pass: 0 fails in 5 titles (4 gave video, 1 had nothing to show).` / `Fail: 2 of 5 titles failed ...`."""
+    """The report's first line and the INDEX.md row's, with how many titles gave the right video and how many had nothing to
+    show (#612): `Pass: 0 fails in 5 titles (4 gave the right video, 1 had nothing to show).` / `Fail: 2 of 5 titles failed ...`."""
     v = verdict(check, outcomes)
-    gave = (f"{sum(1 for o in outcomes if o['video'])} gave video, "
+    gave = (f"{sum(1 for o in outcomes if o['outcome'] == PLAYED)} gave the right video, "
             f"{sum(1 for o in outcomes if o['outcome'] == NOTHING)} had nothing to show")
     if v is None:
         return no_verdict_text(check) + (f' Until then {gave}.' if outcomes else '')
@@ -998,6 +1017,10 @@ def render_report(check, outcomes):
     if busy(check.get('start_load')):  # #612: it stops no check, so whoever reads the times is told
         lines += [f"The machine was busy when the check started (1-minute load average {check['start_load']:.2f}; {BUSY_LOAD:.2f} or "
                   'more is busy), so its times may be slower than on a quiet one.', '']
+    no_length = [v['label'] for v in judged(check) if v.get('runtime_error')]
+    if no_length:  # #611: the too-short rule was off for them
+        lines += [f"TMDB could not be asked for the length of {br.plural(len(no_length), 'title')} ({', '.join(no_length)}), so a video "
+                  f"too short for {'it' if len(no_length) == 1 else 'them'} was not looked for.", '']
     v = check.get('version')
     if v:  # #558: a check on a Version's image names it, its commit and both fingerprints
         lines += [f"Version {v['version']}, commit {v['commit']}: KaijuFlow {v['kaijuflow']}, AltMount {v['altmount']}.", '']

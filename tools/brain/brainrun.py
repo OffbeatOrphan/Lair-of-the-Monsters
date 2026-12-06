@@ -2003,15 +2003,15 @@ def play_check(cfg, io, kind, steps):
                     v = collect_check_visit(cfg, io, title, logbuf, check['plays'], secrets,
                                             after=check['visits'][-1]['t_end'] if check['visits'] else None, watch=watch,
                                             pool=altmount, step=step)
-                    if (v['play'] or {}).get('plays'):  # the title's length, to tell a sample from it (quickcheck.too_short)
-                        try:
-                            v['runtime_min'] = io.title_runtime(title)
-                        except Exception:  # noqa: BLE001  (TMDB down: the length is not known, the check goes on)
-                            v['runtime_min'] = None
                     if role:
                         v['role'] = role
                     check['visits'].append(v)
                     check['playing'] = None
+                    if (v['play'] or {}).get('plays'):  # the title's length, to tell a sample from it (quickcheck.too_short)
+                        try:
+                            v['runtime_min'] = io.title_runtime(title)
+                        except Exception as e:  # noqa: BLE001  (TMDB down: the check goes on, and its report says so)
+                            v['runtime_min'], v['runtime_error'] = None, br.scrub_text(f'{type(e).__name__}: {e}')
                     got = v['play'] or {}
                     watched = got.get('watch')
                     say(f"{title[2]}: {'video' if got.get('plays') else 'no video'} list {v['list_s']} s start {got.get('first_byte_s')} s"

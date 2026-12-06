@@ -863,7 +863,7 @@ class ReportTest(unittest.TestCase):
         self.assertEqual(qc.verdict(check, outcomes), 'pass')
         text = qc.render_report(check, outcomes)
         lines = text.splitlines()
-        self.assertEqual(lines[:3], ['# Quick check 2026-11-25T10:00:00.000Z', '', 'Pass: 0 fails in 5 titles (4 gave video, 1 had nothing to show).'])
+        self.assertEqual(lines[:3], ['# Quick check 2026-11-25T10:00:00.000Z', '', 'Pass: 0 fails in 5 titles (4 gave the right video, 1 had nothing to show).'])
         self.assertIn('- E: video 70.00 s after the press.', text)
         self.assertIn('Regenerations not tested this time: no play regenerated.', text)
         self.assertIn('- D: the list held no Source.', text)
@@ -1227,7 +1227,7 @@ class ProgressLogTest(unittest.TestCase):
                                  '10:00:30 [1/5] First Film: video list 2.0 s start 3.0 s'])
         self.assertEqual(lines[lines.index(first[-1]) + 1], '10:00:30 [1/5] titles: 1 of 5 done')  # the titles drawn
         self.assertEqual(lines[-2:], ['10:01:10 [5/5] > the ending: report, Diagnosis',
-                                      '10:01:10 [5/5] ended: pass, exit 0: Pass: 0 fails in 5 titles (5 gave video, 0 had nothing to show).'])
+                                      '10:01:10 [5/5] ended: pass, exit 0: Pass: 0 fails in 5 titles (5 gave the right video, 0 had nothing to show).'])
         for line in lines:  # every line goes to stdout too, as it is written
             self.assertIn(line + '\n', out)
         # while the third title plays, the second's line is in the file already
@@ -1278,6 +1278,18 @@ class SearchedNamesTest(unittest.TestCase):
         o = self.judged()
         self.assertEqual((o['outcome'], o['why']), ('played', ''))
 
+    def test_a_searched_name_never_fails_an_episode_its_number_or_its_file_proves(self):
+        # Frieren S01E33 as fansubs name it: the searched name reads "S2" as a pack of season 2 (spec review of #611)
+        title = ['series', 'tt22248376:1:33', "Frieren: Beyond Journey's End S01E33", 'anime', '2026-02-13']
+        numbers = [{'episode': 5, 'names': ['Sousou no Frieren S2']}]
+        for played in ({'title': '[SubsPlease] Sousou no Frieren S2 - 05 (1080p)', 'numbers': numbers},
+                       {'title': 'Sousou.no.Frieren.S2.1080p', 'video': 'Frieren.Beyond.Journeys.End.S01E33.1080p.mkv'}):
+            v = visit(title=title, steps=[{'step': 'played', **played}])
+            for asked in ([], ['Sousou no Frieren']):
+                self.assertEqual(qc.judge({**v, 'asked_names': asked}, names=lambda: [])['why'], '', (played, asked))
+        wrong = visit(title=title, steps=[{'step': 'played', 'title': '[SubsPlease] Sousou no Frieren S2 - 06 (1080p)', 'numbers': numbers}])
+        self.assertEqual(qc.judge({**wrong, 'asked_names': ['Sousou no Frieren']}, names=lambda: [])['outcome'], 'fail')
+
     def test_another_night_under_that_short_name_is_the_wrong_title(self):
         o = self.judged(lambda text: text.replace('Jimmy.Fallon.2016.03.14', 'Jimmy.Fallon.2016.03.15'))
         self.assertEqual(o['outcome'], 'fail')
@@ -1311,7 +1323,7 @@ class VideoWorld(CheckWorld):
 
     def title_runtime(self, title):
         got = self.runtimes.get(title[1])
-        if isinstance(got, Exception):
+        if isinstance(got, BaseException):
             raise got
         return got
 
@@ -1341,6 +1353,32 @@ class WrongLengthTest(unittest.TestCase):
         code, got, _ = self.outcomes(VideoWorld(runtimes={'tt0000004:1:2': 30, 'tt0000001': 31}))
         self.assertEqual((code, [o['outcome'] for o in got]), (0, ['played'] * 5))
 
+    def test_a_length_tmdb_could_not_give_is_said_in_the_report(self):
+        _, _, report = self.outcomes(VideoWorld(runtimes={'tt0000003': pool.TmdbError('TMDB did not answer')}))
+        self.assertIn("TMDB could not be asked for the length of 1 title (Old Film), so a video too short for it was not looked for.", report)
+        self.assertNotIn('TMDB could not be asked', self.outcomes(VideoWorld())[2])  # TMDB gives none: nothing went wrong
+
+    def test_a_stop_while_tmdb_is_asked_keeps_the_title_that_played(self):
+        cfg = check_cfg(self)
+        code, _ = run_check(cfg, VideoWorld(runtimes={'tt0000002': KeyboardInterrupt()}))
+        self.assertEqual(code, brainrun.EXIT_INTERRUPTED)
+        raw = json.loads(read(cfg['runs_root'], '2026-11-25T100000Z-quick-check', 'raw.json'))
+        self.assertEqual([v['label'] for v in raw['visits']], ['First Film', 'Second Film'])
+
+    def test_the_real_check_asks_tmdb_with_the_test_copys_key(self):
+        td = make_copies(self)
+        path = os.path.join(td, 'config', 'config.json')
+        config = json.loads(read(path))
+        config.setdefault('searchConfig', {})['tmdbApiKey'] = 'k'
+        with open(path, 'w') as f:
+            json.dump(config, f)
+        answers = {'/find/tt1': {'movie_results': [{'id': 7}]}, '/movie/7': {'runtime': 109}}
+
+        def http(url, headers):
+            return 200, json.dumps(answers[url[len(pool.TMDB):].split('?')[0]]).encode()
+        with mock.patch.object(pool.tmdb_getter, '__defaults__', (http,)):
+            self.assertEqual(brainrun.RealIO({'test_dir': td}).title_runtime(['movie', 'tt1', 'A', 'popular-film', '2026-01-01']), 109)
+
     def sample(self, **change):
         return {**json.loads(read(HERE, 'fixtures', '2026-12-02-unabomber-sample', 'visit.json')), **change}
 
@@ -1362,7 +1400,19 @@ class WrongLengthTest(unittest.TestCase):
                                         steps=[{'step': 'played', 'source': 'NinjaCentral', 'title': release}]))['outcome']
         self.assertEqual(play('Beauty.and.the.Beast.S01-S04.German.AC3D.DL.1080p.WebHD.x265-'), 'played')
         self.assertEqual(play('Beauty.and.the.Beast.S01E01-E22.1080p.WEB'), 'played')
+        self.assertEqual(play('Beauty.and.the.Beast.S01E02-22.1080p.WEB'), 'played')
+        self.assertEqual(play('Beauty and the Beast - S01E02 ~ 22 [1080p]'), 'played')
         self.assertEqual(play('Beauty.and.the.Beast.S01E02.1080p.WEB'), 'fail')  # one episode's own release
+
+    def test_a_film_out_of_a_collection_is_not_judged_by_the_collections_size(self):
+        def play(release):
+            return qc.judge(self.sample(title=['movie', 'tt0055928', 'Dr. No', 'rare-film', '1962-10-07'], runtime_min=110,
+                                        found={'NinjaCentral': [[release, 200_000_000_000]]},
+                                        play={'plays': True, 'first_byte_s': 1.0, 'size': 8_000_000_000},
+                                        steps=[{'step': 'played', 'source': 'NinjaCentral', 'title': release}]))['outcome']
+        self.assertEqual(play('Dr.No.1962.James.Bond.Collection.1080p.BluRay'), 'played')
+        self.assertEqual(play('Dr.No.1962-2021.James.Bond.1080p.BluRay'), 'played')
+        self.assertEqual(play('Dr.No.1962.2160p.BluRay'), 'fail')
 
     def test_the_titles_length_is_tmdbs_for_the_film_or_the_episode_itself(self):
         answers = {'/find/tt1?external_source=imdb_id': (200, {'movie_results': [{'id': 7}], 'tv_results': []}),
@@ -1375,6 +1425,9 @@ class WrongLengthTest(unittest.TestCase):
         self.assertEqual(qc.tmdb_runtime(get, ['movie', 'tt1', 'A', 'popular-film', '2026-01-01']), 109)
         self.assertEqual(qc.tmdb_runtime(get, ['series', 'tt2:3:4', 'B S03E04', 'popular-episode', '2026-01-01']), 22)
         self.assertIsNone(qc.tmdb_runtime(get, ['series', 'tt2:3:5', 'B S03E05', 'popular-episode', '2026-01-01']))
+        for down in ('/find/tt1?external_source=imdb_id', '/movie/7'):
+            with self.subTest(down=down), self.assertRaisesRegex(pool.TmdbError, 'HTTP 429'):
+                qc.tmdb_runtime(lambda path: (429, None) if path == down else get(path), ['movie', 'tt1', 'A', 'popular-film', '2026-01-01'])
 
 
 class SlowStartTest(unittest.TestCase):
@@ -1442,15 +1495,15 @@ class HeadlineTest(unittest.TestCase):
         code, out = run_check(cfg, world)
         self.assertEqual(code, 0, out)
         folder = os.path.join(cfg['runs_root'], '2026-11-25T100000Z-quick-check')
-        want = 'Pass: 0 fails in 5 titles (4 gave video, 1 had nothing to show).'
+        want = 'Pass: 0 fails in 5 titles (4 gave the right video, 1 had nothing to show).'
         self.assertEqual(read(folder, 'report.md').split('\n')[2], want)
         self.assertEqual(json.loads(read(folder, 'meta.json'))['headline'], want)
 
     def test_a_failed_check_and_one_with_no_verdict_say_it_too(self):
         outs = [outcome('A', outcome='fail', video=False, why='no video'), outcome('B'), outcome('C', outcome='nothing to play', video=False)]
-        self.assertEqual(qc.headline(check_record(), outs), 'Fail: 1 of 3 titles failed (A); 1 gave video, 1 had nothing to show.')
+        self.assertEqual(qc.headline(check_record(), outs), 'Fail: 1 of 3 titles failed (A); 1 gave the right video, 1 had nothing to show.')
         self.assertEqual(qc.headline(check_record(status='stopped'), outs[1:]),
-                         'No verdict: the check was stopped. Until then 1 gave video, 1 had nothing to show.')
+                         'No verdict: the check was stopped. Until then 1 gave the right video, 1 had nothing to show.')
 
 
 class BusyMachineTest(unittest.TestCase):
@@ -1482,7 +1535,7 @@ class QuickCheckRunTest(unittest.TestCase):
         cfg, world = check_cfg(self), CheckWorld()
         code, out = run_check(cfg, world)
         self.assertEqual(code, 0, out)
-        self.assertIn('Pass: 0 fails in 5 titles (5 gave video, 0 had nothing to show).', out)
+        self.assertIn('Pass: 0 fails in 5 titles (5 gave the right video, 0 had nothing to show).', out)
         self.assertEqual(world.calls[:5], [('preflight',), ('draw', 'quick', qc.QUICK_KINDS), ('reset', tuple(brainrun.ALL_TESTBED)),
                                            ('open-store',), ('standin', 'record')])
         self.assertEqual([c[1] for c in world.calls if c[0] == 'visit'], [t[1] for t in DRAWN])  # each title once
@@ -1508,7 +1561,7 @@ class QuickCheckRunTest(unittest.TestCase):
         cfg, world = check_cfg(self), CheckWorld(plays={'tt0000002': 'Wrong.Film.1999.1080p', 'tt0000003': None})
         code, out = run_check(cfg, world)
         self.assertEqual(code, brainrun.EXIT_FAILS, out)
-        self.assertIn('Fail: 1 of 5 titles failed (Second Film); 4 gave video, 1 had nothing to show.', out)
+        self.assertIn('Fail: 1 of 5 titles failed (Second Film); 3 gave the right video, 1 had nothing to show.', out)
         report = read(os.path.join(cfg['runs_root'], '2026-11-25T100000Z-quick-check', 'report.md'))
         self.assertIn('- Old Film: every Source KaijuFlow looked at failed its check (2 of 2).\n  - A: blocked\n  - B: blocked', report)
         self.assertIn('### Quick check fail: Second Film', report)

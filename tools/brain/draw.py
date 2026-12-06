@@ -168,6 +168,12 @@ def _recent_days(today):
     return tuple((day - datetime.timedelta(days=n)).isoformat() for n in (first, last))
 
 
+def is_old_daily(title, today):
+    """Whether a drawn title is a daily show's episode from before the last few weeks: the draw found no new show with one
+    of them (#612)."""
+    return title[3] == 'daily' and title[4] < _recent_days(today)[0]
+
+
 def _recent_episode(get, show, rng, today, daily_season):
     """(season, episode, air date) of an episode of a daily show (a season of `daily_season` episodes or more) that aired
     in the last few weeks, at random; None when it has none. Its two latest seasons are read: one may have just begun."""
@@ -218,12 +224,13 @@ def draw(get, ledger, kinds, rng, today, say=lambda line: None):
             raise Refused(f"There is no kind {kind!r}: the kinds are {', '.join(KINDS)}.")
         for _ in range(count):
             title = KINDS[kind].recent and _draw_one(get, kind, taken, rng, today, recent=True)
+            old = '' if title or not KINDS[kind].recent else f'no new {kind} show has an episode of the last {DAILY_DAYS[1]} days'
             title = title or _draw_one(get, kind, taken, rng, today)
             if not title:
                 raise Refused(f'TMDB gave no new {kind} title in {TRIES} pages: nothing was drawn.')
             taken.add(base_id(title[1]))
             drawn.append(title)
-            say(f'{kind}: {title[2]} ({title[1]})')
+            say(f'{kind}: {title[2]} ({title[1]})' + (f' (aired {title[4]}: {old})' if old else ''))
     return drawn
 
 

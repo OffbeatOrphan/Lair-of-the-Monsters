@@ -188,7 +188,10 @@ class DrawTest(unittest.TestCase):
 
     def test_a_daily_show_that_stopped_is_drawn_only_when_none_has_a_recent_episode(self):
         t = world()  # Late Talk's last episode aired in 2025
-        self.assertTrue(run_draw(t, kinds={'daily': 1})[0][1].startswith('tt0000501:11:'))  # never a check with no titles
+        said = []
+        [old] = draw.draw(t.get, [], {'daily': 1}, random.Random(1), TODAY, say=said.append)
+        self.assertTrue(old[1].startswith('tt0000501:11:'))  # never a check with no titles
+        self.assertIn(f'(aired {old[4]}: no new daily show has an episode of the last 21 days)', said[0])
         t.show(502, 'Running Talk', {3: (120, '2026-11-17')})
         t.lists['with_genres=10767'] = [501, 502]
         self.assertEqual({run_draw(t, kinds={'daily': 1}, seed=s)[0][1].split(':')[0] for s in range(20)}, {'tt0000502'})
@@ -270,7 +273,7 @@ class DrawTest(unittest.TestCase):
 
 
 class CapturedTmdbTest(unittest.TestCase):
-    """The draw on TMDB's real answers: one draw of every kind, captured 2026-11-24."""
+    """The draw on TMDB's real answers: one draw of every kind, captured 2026-12-06."""
 
     def test_a_draw_on_tmdb_s_real_answers_gives_the_captured_titles(self):
         with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'fixtures', '2026-12-06-tmdb-draw',

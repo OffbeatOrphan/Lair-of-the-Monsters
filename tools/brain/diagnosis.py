@@ -116,6 +116,8 @@ def failures(ev):
     step = steps[-1] if steps else None
     kind = play_kind or ('slow play' if o.get('slow') else br.current_name(ev.meta.get('kept_because')) or 'fail')
     reason = o.get('why') or '' if play_kind else ''
+    if reason.startswith(TOO_SHORT):  # one cause, one fingerprint: judged by its length or by its size
+        reason = TOO_SHORT
     if kind == 'slow play':
         step, reason = _slow(ev, steps) or (step, reason)
     return out + [{'release': None, 'kind': kind, 'step': step, 'where': _line(step) if step else 'none', 'reason': reason}]
