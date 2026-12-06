@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # kf-suite-lock "<command>": run a KaijuFlow test suite in one of the suite lock's slots, in its own 6G scope.
-# KaijuFlow rules.md, "Suites take turns" (owner, 2026-11-30: two at once, then three, then four on trial). Slot 1 is the old
+# KaijuFlow rules.md, "Suites take turns" (owner, 2026-11-30: two at once, then three; four failed its trial, so three again
+# since 2026-12-03). Slot 1 is the old
 # suite.lock, so a bare `flock ~/.local/share/kf-run/suite.lock …` still shares slot 1.
 # Waits until a slot is free; exits with the command's exit code.
 # Every run is logged (tab-separated) to ~/.local/share/kf-run/suite-runs.log for `kf-suite-trial`, its last field the

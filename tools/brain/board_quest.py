@@ -259,7 +259,7 @@ def _what_to_do(node, tickets=(), claimed=False):
                 + (' (resume from the handoff note)`' if claimed else '`'))
     if labels & AGENT_LABELS:
         return 'An agent does it.'
-    return f"Type in a new session: `/kf #{node['number']}`" + (' (a grilling)' if 'wayfinder:grilling' in labels else '')
+    return f"Type in a new session: `work on #{node['number']}`" + (' (a grilling)' if 'wayfinder:grilling' in labels else '')
 
 
 def after(numbers):
@@ -348,7 +348,7 @@ def read_quest(maps, extra=None, now=None, agents=(), leads=None, issues=None):
 
     def claimed_words(key, own, waits):
         """What a claimed step waits on: the agent that left it, a blocker, or a session."""
-        to_type = f'Type in a new session: `/kf #{key}`' if own == 'An agent does it.' else own
+        to_type = f'Type in a new session: `work on #{key}`' if own == 'An agent does it.' else own
         left = who[key]['left']
         if left:
             idle = any(a['status'] == 'idle' for a in left)  # its words say what to do
@@ -362,7 +362,7 @@ def read_quest(maps, extra=None, now=None, agents=(), leads=None, issues=None):
         bl = blockers(key)
         waits = [{'number': b['number'], 'title': b['title']} for b in bl if b['open']]  # not done only (owner-2)
         if isinstance(key, str):
-            own = f"Type in a new session: `/kf #{m['number']}` to make it a ticket."
+            own = f"Type in a new session: `work on #{m['number']}` to make it a ticket."
             line = next(p['line'] for p in parts if p['title'] == key)
             return {'kind': 'step', 'number': None, 'title': key, 'purpose': line, 'url': '', 'state': st,
                     'what_to_do': own,

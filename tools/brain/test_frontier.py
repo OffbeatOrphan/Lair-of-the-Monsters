@@ -189,7 +189,7 @@ class MilestoneTest(unittest.TestCase):
 
 
 class LooseEndsTest(unittest.TestCase):
-    """What no list shows is said at every session start (#619)."""
+    """What no list shows is said when the owner asks what is next (#619)."""
 
     def err(self, open_issues, cases='/nonexistent'):
         code, _, err = run_with_stderr([], FakeGh([], milestone=484, open_issues=open_issues), cases)

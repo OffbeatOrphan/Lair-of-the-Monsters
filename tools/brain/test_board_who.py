@@ -118,7 +118,7 @@ class Claimed(unittest.TestCase):
         b = self.claimed()
         self.assertEqual(b.step(812)['state'], bs.CLAIMED)
         self.assertEqual(step_words(b.page, 812), '#812 The token bucket claimed, waiting since Dec 3, 11:09 AM ▸ No session is on '
-                                                  'it now. Type in a new session: /kf #812')
+                                                  'it now. Type in a new session: work on #812')
 
     def test_it_has_its_own_icon_and_class(self):
         page = self.claimed().page
@@ -133,11 +133,11 @@ class Claimed(unittest.TestCase):
     def test_an_agent_that_stopped_is_named_with_why(self):
         b = self.claimed(agents=[agent('build-812', 812, 'stopped', why='an error or a usage limit')])
         self.assertEqual(b.step(812)['state'], bs.CLAIMED)
-        self.assertIn('▸ build-812 stopped: an error or a usage limit. Type in a new session: /kf #812', step_words(b.page, 812))
+        self.assertIn('▸ build-812 stopped: an error or a usage limit. Type in a new session: work on #812', step_words(b.page, 812))
 
     def test_an_agent_that_only_says_finished_is_not_believed(self):
         b = self.claimed(agents=[agent('build-812', 812, 'missing', why='its work is not all on GitHub')])
-        self.assertIn('build-812 says finished, but something is missing: its work is not all on GitHub. Type in a new session: /kf #812', step_words(b.page, 812))
+        self.assertIn('build-812 says finished, but something is missing: its work is not all on GitHub. Type in a new session: work on #812', step_words(b.page, 812))
 
     def test_a_worked_on_step_beats_a_claim(self):
         self.assertEqual(self.claimed(agents=[agent('build-812', 812)]).step(812)['state'], bs.WORKING)
@@ -250,7 +250,7 @@ class OnlyTheOwnerStarts(unittest.TestCase):
     def test_a_grilling_and_a_spec_with_their_words(self):
         b = Board(self.STEPS, [open_node(575, 574)], leads=[lead('lead-7', 999)])
         self.assertEqual(b.box('waits'), 'Waits on you #574 The updater Type in a new session: '
-                         '/mattpocock-skills:implement-spec #574 #820 Which lamps Type in a new session: /kf #820 (a grilling)')
+                         '/mattpocock-skills:implement-spec #574 #820 Which lamps Type in a new session: work on #820 (a grilling)')
         self.assertEqual(ba.strip_html(b.snap), '')
 
     def test_not_what_someone_is_on_or_a_blocker_holds(self):
@@ -266,7 +266,7 @@ class OnlyTheOwnerStarts(unittest.TestCase):
         subs = [open_node(582, 574, ['ready-for-human'], title='Proof on the blank machine'),
                 open_node(583, 574, ['ready-for-human'], blocked_by=[(582, 'Proof', 'OPEN')])]
         b = Board([self.STEPS[1]], subs, leads=[lead('lead-7', 574)])
-        self.assertEqual(b.box('waits'), 'Waits on you #582 Proof on the blank machine Type in a new session: /kf #582')
+        self.assertEqual(b.box('waits'), 'Waits on you #582 Proof on the blank machine Type in a new session: work on #582')
 
     def test_an_agent_that_left_does_not_hide_it(self):
         # the review of #620: one idle, stopped or wrongly "missing" agent emptied the box

@@ -94,7 +94,7 @@ class DoneList(unittest.TestCase):
         words, _ = self.top(b)
         self.assertIn('2 of its 3 steps are done; what is left waits for the next sort. Finished December 2.', words)
         self.assertEqual(step_words(b.page, 803), '#803 A wick Left over: waits for the next sort.')
-        self.assertNotIn('/kf #803', b.page)
+        self.assertNotIn('work on #803', b.page)
 
     def test_work_still_going_on_a_leftover_is_also_going_on(self):
         now = dict(s.NOW, session='lead-9', ticket=803, doing='Trimming', how='Nothing to type.')
