@@ -398,7 +398,7 @@ At a stopping point the session updates "Next command", pushes the note and runs
 Every question to the owner, in any session (a grilling, the Wayfinder, a retro or any other), is put in the chat, never in AskUserQuestion's boxes, at most four at a time, its facts checked first and explained in enough detail for someone who is not a developer to choose well, with `kf-ask "<question>"` beside it, cleared with `kf-ask clear` once answered, and the voice alert `~/.local/bin/kf-alert "<what to type next>"` is raised only when a long run or build stops for the owner, never for a question in a conversation the owner is having.
 
 - **Why:** "I always want to be asked in the chat for any session, like grilling, wayfinder, retro, whatever, and I want it to give me detailed information since I'm not a developer. so I can make an accurate choice." and "Number 3, make it an S rule." (owner, 2026-12-06, the Beta retro, #595: rounds of 7 to 12 questions lost answers, and an open question box held up the Installer's lead for 22 minutes). Before, for grillings alone: "I want to talk here in one long voice to text"; "12, yes. Every grilling questions in chat." (owner, 2026-12-02, the Wayfinder's grilling). On alerts: "Sending me alerts for the voice about Wayfinder questions", then "No voice when I'm here" (owner, 2026-12-02, during the Wayfinder's grilling); before that, the owner may be away from the screen (#183: a blocked pane is answered, otherwise `kf-alert`).
-- **Enforced by:** by hand until #608 builds its check (the boxes); the rest by hand.
+- **Enforced by:** `guard.py` refuses AskUserQuestion (`test_guard.py`); the rest by hand.
 
 ### An owner's answer is written as given
 
