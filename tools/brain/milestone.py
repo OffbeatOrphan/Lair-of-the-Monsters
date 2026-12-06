@@ -3,8 +3,12 @@
     python3 -I tools/brain/milestone.py list                 # every Milestone: current, paused, finished with the date
     python3 -I tools/brain/milestone.py start "<name>"       # make it and switch to it; the one before is paused
     python3 -I tools/brain/milestone.py back "<name>"|<n>    # go back to a paused one; the one before is paused
+    python3 -I tools/brain/milestone.py done-list "<name>"|<n> "<line>" ["<line>" ...]   # write its whole Done list
+    python3 -I tools/brain/milestone.py tick "<line>" --proof "<what proves it>"         # a line of it is met
+    python3 -I tools/brain/milestone.py finish "<name>"|<n>  # the owner said it is finished
 
-Only the owner sets or changes the Milestone (rules.md, "Only the owner sets the Milestone"): run `start` and `back` only on their word.
+Only the owner sets or changes the Milestone (rules.md, "Only the owner sets the Milestone"): run `start`, `back`, `done-list` and
+`finish` only on their word. A lead runs `tick`, with a check, a log, a test or the owner's own word as the proof.
 
 A Milestone is an issue, its map (label `spec`), with its steps as sub-issues and one of these labels: `milestone:current`
 (one open map), `milestone:paused`, `milestone:finished` (kf_state.py), the last with a line `Finished: 2026-12-06` in its text.
@@ -13,9 +17,14 @@ A switch is one request to GitHub, so a run cut short leaves the old Milestone c
 again, it carries on where it stopped; with nothing left to do it writes nothing. A paused Milestone keeps its tickets, and
 their claims: whoever is on one finishes it. Going back to it frees its open tickets to start (no assignee), but for those a
 live session is on, or on the spec above or a ticket below: those are named. `start` with a paused one's name goes back to it.
+The Done list is the map's "Done list" section: checkbox lines, a met one ticked with a `Proof:` line under it (ticked by hand
+with none, it is not met). With every line met nothing is finished yet: the owner is asked by name. `finish` refuses a list not
+met, writes the date and the label, and leaves the map open and current, so the board draws it as finished. The next switch
+archives it: no longer current, and closed, its open tickets left under it for the next sort.
 Exits 0; 1 when GitHub cannot be asked or the tracker says no; 2 for wrong words on the command line.
 """
 import argparse
+import datetime
 import json
 import os
 import re
@@ -29,6 +38,7 @@ import frontier  # noqa: E402
 import kf_agent_record  # noqa: E402
 import kf_state  # noqa: E402
 from board_quest import done_list, finished_question, milestone_name  # noqa: E402
+from board_words import CENTRAL  # noqa: E402
 from kf_state import CURRENT, FINISHED, PAUSED  # noqa: E402
 from statusboard import GhError, gh  # noqa: E402
 
@@ -114,7 +124,8 @@ class Tracker:
         return self.maps[0]
 
     def switch(self, to):
-        """Make one map the current Milestone and pause any other that is (a finished one stays finished), in one request."""
+        """Make one map the current Milestone and pause any other that is, in one request; a finished one is archived instead:
+        no longer current, and closed."""
         old = [m for m in self.maps if CURRENT in m['labels'] and m is not to]
         moves = [(to, CURRENT, PAUSED), *((m, FINISHED if FINISHED in m['labels'] else PAUSED, CURRENT) for m in old)]
         fields = [] if to['open'] else [('reopenIssue', {'issueId': to['id']})]  # the board draws open maps only
@@ -123,7 +134,10 @@ class Tracker:
                 fields.append(('addLabelsToLabelable', {'labelableId': m['id'], 'labelIds': [self.ids[on]]}))
             if off in m['labels']:
                 fields.append(('removeLabelsFromLabelable', {'labelableId': m['id'], 'labelIds': [self.ids[off]]}))
-        self._mutate(fields)
+        archived = [m for m in self.maps if FINISHED in m['labels'] and m['open'] and m is not to]
+        self._mutate(fields + [('closeIssue', {'issueId': m['id']}) for m in archived])
+        for m in archived:
+            m['open'] = False
         for m, on, off in moves:
             m['labels'] = m['labels'] - {off} | {on}
         to['open'] = True
@@ -133,6 +147,11 @@ class Tracker:
         if body != m['body']:
             self._mutate([('updateIssue', {'id': m['id'], 'body': body})])
             m['body'] = body
+
+    def finish(self, m, body):
+        self._mutate([*([('updateIssue', {'id': m['id'], 'body': body})] if body != m['body'] else []),
+                      ('addLabelsToLabelable', {'labelableId': m['id'], 'labelIds': [self.ids[FINISHED]]})])
+        m.update(body=body, labels=m['labels'] | {FINISHED})
 
     def free(self, issues):
         """Take the assignees off these tickets, in one request."""
@@ -148,20 +167,28 @@ def unfinished(tracker, name):
     return found[0] if found else None
 
 
-def find(tracker, words):
-    """The Milestone the words name, by its number or its name."""
+def named(tracker, words):
+    """The Milestone the words name, by its number or its name (an unfinished one first)."""
     number = next((m for m in tracker.maps if words.strip().lstrip('#') == str(m['number'])), None)
     found = number or unfinished(tracker, words) or next((m for m in tracker.maps if same(m['name']) == same(words)), None)
     if not found:
         raise Refused(f'no Milestone is called "{words}"')
+    return found
+
+
+def find(tracker, words):
+    """The Milestone to go back to."""
+    found = named(tracker, words)
     if FINISHED in found['labels'] and CURRENT not in found['labels']:
         raise Refused(f"#{found['number']} {found['name']} is finished: there is nothing to go back to")
     return found
 
 
 def current(tracker, words):
-    """The current Milestone, which the words must name: a Done list is never written into another one's map."""
-    m = find(tracker, words)
+    """The current Milestone, not finished, which the words must name: nothing is written into another one's map."""
+    m = named(tracker, words)
+    if FINISHED in m['labels']:
+        raise Refused(f"#{m['number']} {m['name']} is finished: its Done list stays as it is")
     if CURRENT not in m['labels']:
         raise Refused(f"#{m['number']} {m['name']} is paused: go back to it first (`back {m['number']}`)")
     return m
@@ -197,6 +224,22 @@ def tick(tracker, line, proof):
                 tracker.write_body(m, with_done_list(m['body'], lines))
             return
     raise Refused(f'the current Milestone\'s Done list has no line "{line}" (`list` shows it)')
+
+
+def finish(tracker, name, today):
+    """Mark the current Milestone finished, on the owner's yes: its date first, then its label, in one request. It stays open
+    and current, so the board draws it as finished, until a switch archives it."""
+    if FINISHED in named(tracker, name)['labels']:
+        return
+    m = current(tracker, name)
+    lines = done_list(m['body'])
+    if not lines:
+        raise Refused(f"#{m['number']} {m['name']} has no Done list: write it first (`done-list`)")
+    if not all(d['met'] for d in lines):
+        raise Refused(f"#{m['number']} {m['name']} has lines not met yet: {'; '.join(d['line'] for d in lines if not d['met'])} "
+                      "(`tick` each with its proof; the owner's own word is one)")
+    tracker.make_labels()
+    tracker.finish(m, m['body'] if FINISHED_ON.search(m['body']) else f"Finished: {today}\n\n{m['body']}")
 
 
 def done_words(m):
@@ -268,10 +311,11 @@ def parser():
     ti = sub.add_parser('tick', help="mark a line of the current Milestone's Done list met")
     ti.add_argument('line', type=words_arg, help='the line, word for word')
     ti.add_argument('--proof', required=True, type=words_arg, help="what proves it: a check, a log, a test or the owner's own word")
+    sub.add_parser('finish', help="mark the current Milestone finished, on the owner's yes").add_argument('name', help='its name or its number')
     return ap
 
 
-def main(argv=None, run_gh=gh, list_agents=board_agents.herdr_agents, notes=kf_state.NOTES):
+def main(argv=None, run_gh=gh, list_agents=board_agents.herdr_agents, notes=kf_state.NOTES, today=None):
     a = parser().parse_args(argv)
     try:
         tracker = Tracker(run_gh)
@@ -280,6 +324,8 @@ def main(argv=None, run_gh=gh, list_agents=board_agents.herdr_agents, notes=kf_s
             write_done_list(tracker, a.name, a.line)
         elif a.do == 'tick':
             tick(tracker, a.line, a.proof)
+        elif a.do == 'finish':
+            finish(tracker, a.name, today or datetime.datetime.now(CENTRAL).date().isoformat())
         elif a.do != 'list':
             m = find(tracker, a.name) if a.do == 'back' else unfinished(tracker, a.name)
             tracker.make_labels()

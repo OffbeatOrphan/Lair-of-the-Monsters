@@ -121,6 +121,8 @@ class Tracker:
                 issue['assignees'] -= set(ids)
             elif name == 'reopenIssue':
                 issue['state'] = 'OPEN'
+            elif name == 'closeIssue':
+                issue['state'] = 'CLOSED'
             elif name == 'updateIssue':
                 issue['body'] = json.loads(re.search(r'body:(".*")$', given, re.S)[1])
             else:
@@ -135,6 +137,7 @@ class Milestones(unittest.TestCase):
         self.notes = tempfile.TemporaryDirectory()
         self.addCleanup(self.notes.cleanup)
         self.live = []  # the sessions herdr lists
+        self.today = '2026-12-06'
         self.gh = Tracker().add(183, 'Off the Road', ['spec']).add(646, 'Loose tickets', ['spec'], 183)
         self.gh.add(484, 'Map: the Road to the Beta (Wayfinder)', ['spec', 'wayfinder:map', CURRENT], 183)
 
@@ -146,7 +149,7 @@ class Milestones(unittest.TestCase):
     def run_it(self, *argv):
         out, err = io.StringIO(), io.StringIO()
         with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
-            code = milestone.main(list(argv), run_gh=self.gh, list_agents=self.herdr, notes=self.notes.name)
+            code = milestone.main(list(argv), run_gh=self.gh, list_agents=self.herdr, notes=self.notes.name, today=self.today)
         return code, out.getvalue(), err.getvalue()
 
     def start_list(self):
@@ -383,16 +386,75 @@ class DoneList(Milestones):
                 self.assertIn(said, err)
 
 
-class Finished(Milestones):
-    """Finishing is #652's; a switch must not turn a finished one into a paused one."""
+class Finish(Milestones):
+    MET = '## Destination\n\nLit.\n\n## Done list\n\n- [x] It plays\n  Proof: the full check of 5 December\n'
 
-    def test_a_switch_takes_current_off_a_finished_one_and_does_not_pause_it(self):
-        self.gh.issues[484]['labels'] = {CURRENT, FINISHED}
+    def setUp(self):
+        super().setUp()
+        self.gh.issues[484]['body'] = self.MET
+        self.gh.add(574, 'The Updater', ['ready-for-agent'], 484)
+
+    def test_the_owners_yes_marks_it_finished_with_the_date_and_it_stays_open_and_current(self):
+        code, out, _ = self.run_it('finish', 'the Beta')
+        self.assertEqual((code, out), (0, 'Current, finished: #484 The Beta (2026-12-06)\nDone when (1 of 1):\n'
+                                          '  [x] It plays (proof: the full check of 5 December)\n'))
+        beta = self.gh.issues[484]
+        self.assertEqual((beta['state'], beta['labels']), ('OPEN', {'spec', 'wayfinder:map', CURRENT, FINISHED}))
+        self.assertEqual(beta['body'], 'Finished: 2026-12-06\n\n' + self.MET)
+        self.assertEqual((self.gh.issues[574]['parent'], self.gh.issues[574]['state']), (484, 'OPEN'))
+
+    def test_run_twice_even_a_day_later_the_second_run_writes_nothing(self):
+        self.run_it('finish', 'the Beta')
+        held, writes = self.gh.holds(), self.gh.writes
+        self.today = '2026-12-07'
+        self.assertEqual(self.run_it('finish', 'the Beta')[0], 0)
         self.run_it('start', 'Better search')
-        self.assertEqual((self.gh.holding(CURRENT), self.gh.holding(PAUSED), self.gh.holding(FINISHED)), ([647], [], [484]))
+        archived, after = self.gh.holds(), self.gh.writes
+        self.assertEqual(self.run_it('finish', '#484')[0], 0)  # archived: finished all the same
+        self.assertEqual((self.gh.holds(), self.gh.writes), (archived, after))
+        self.assertEqual(held[1][484]['body'], archived[1][484]['body'])
+        self.assertGreater(after, writes)
+
+    def test_one_whose_list_is_not_met_or_not_there_or_that_is_paused_is_refused(self):
+        for body, labels, said in (('', {CURRENT}, 'has no Done list'), (self.MET + '- [ ] It lists\n', {CURRENT}, 'not met yet: It lists'),
+                                   (self.MET, {PAUSED}, 'is paused')):
+            with self.subTest(said):
+                self.gh.issues[484].update(body=body, labels=labels)
+                held = self.gh.holds()
+                code, _, err = self.run_it('finish', 'the Beta')
+                self.assertEqual((code, self.gh.holds()), (1, held))
+                self.assertIn(said, err)
+
+    def test_closing_its_last_ticket_finishes_nothing(self):
+        self.gh.issues[574]['state'] = 'CLOSED'
+        self.run_it('list')
+        self.assertEqual((self.gh.issues[484]['state'], self.gh.holding(FINISHED)), ('OPEN', []))
+
+    def test_a_finished_ones_done_list_is_not_changed(self):
+        self.run_it('finish', 'the Beta')
+        held = self.gh.holds()
+        code, _, err = self.run_it('done-list', 'the Beta', 'It sings')
+        self.assertEqual((code, self.gh.holds()), (1, held))
+        self.assertIn('is finished', err)
+
+    def test_setting_the_next_one_archives_it_closed_with_its_date_its_leftovers_under_it(self):
+        self.run_it('finish', 'the Beta')
+        self.today = '2026-12-09'
+        out = self.run_it('start', 'Better search')[1]
+        self.assertTrue(out.startswith('Current: #647 Better search\nFinished: #484 The Beta (2026-12-06)\n'), out)
+        beta = self.gh.issues[484]
+        self.assertEqual((beta['state'], beta['labels']), ('CLOSED', {'spec', 'wayfinder:map', FINISHED}))
+        self.assertEqual((self.gh.issues[574]['parent'], self.gh.issues[574]['state']), (484, 'OPEN'))
+
+    def test_going_back_to_a_paused_one_archives_it_too(self):
+        self.run_it('finish', 'the Beta')
+        self.gh.labels |= {PAUSED}
+        self.gh.add(700, 'Map: the TV', [PAUSED])
+        self.run_it('back', 'the TV')
+        self.assertEqual((self.gh.issues[484]['state'], self.gh.holding(CURRENT), self.gh.holding(PAUSED)), ('CLOSED', [700], []))
 
     def test_its_name_can_be_used_again(self):
-        self.gh.issues[484]['labels'] = {CURRENT, FINISHED}
+        self.run_it('finish', 'the Beta')
         self.run_it('start', 'the Beta')
         self.run_it('start', 'the Beta')
         self.assertEqual((self.gh.holding(CURRENT), self.gh.holding(FINISHED)), ([647], [484]))
@@ -422,6 +484,7 @@ class CutShort(Milestones):
     """A run that ends at any write leaves one Milestone current; run again, it ends as if it had never been cut."""
 
     def cut_everywhere(self, *argv):
+        self.gh.writes = 0
         whole, start = copy.deepcopy(self.gh), self.gh
         self.gh = whole
         self.assertEqual(self.run_it(*argv)[0], 0)
@@ -448,6 +511,30 @@ class CutShort(Milestones):
         self.gh.add(573, 'The proof', [], 484, ['ReyesPascal']).add(647, 'Map: the Road to Better search', ['spec', CURRENT])
         self.cut_everywhere('back', 'the Beta')
         self.assertEqual((self.gh.holding(CURRENT), self.gh.holding(PAUSED), self.gh.issues[573]['assignees']), ([484], [647], set()))
+
+    def test_done_list_tick_and_finish(self):
+        self.cut_everywhere('done-list', 'the Beta', 'It plays')
+        self.cut_everywhere('tick', 'It plays', '--proof', 'one')
+        self.cut_everywhere('finish', 'the Beta')
+        self.assertEqual((self.gh.holding(CURRENT), self.gh.holding(FINISHED), self.gh.issues[484]['state']), ([484], [484], 'OPEN'))
+        self.cut_everywhere('start', 'Better search')
+        self.assertEqual((self.gh.holding(CURRENT), self.gh.holding(PAUSED), self.gh.issues[484]['state']), ([647], [], 'CLOSED'))
+
+    def test_github_doing_half_of_a_finish_or_an_archive_is_put_right_by_the_next_run(self):
+        whole = None
+        for half in (None, 0, 1, 2, 3):
+            with self.subTest(half):
+                self.gh.issues = {484: {'title': 'Map: the Beta', 'labels': {CURRENT}, 'parent': None, 'assignees': set(), 'state': 'OPEN',
+                                        'body': Finish.MET}}
+                for argv in (['finish', 'the Beta'], ['start', 'Better search']):
+                    self.gh.half = half
+                    self.run_it(*argv)
+                    self.assertNotEqual(self.gh.holding(CURRENT), [])
+                    self.gh.half = None
+                    self.assertEqual(self.run_it(*argv)[0], 0)
+                whole = whole or self.gh.holds()
+                self.assertEqual(self.gh.holds(), whole)
+        self.assertEqual((self.gh.issues[484]['state'], self.gh.issues[484]['labels']), ('CLOSED', {FINISHED}))
 
     def test_github_doing_half_a_switch_is_put_right_by_the_next_run(self):
         for half in range(4):
