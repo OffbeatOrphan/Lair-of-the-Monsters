@@ -11,9 +11,10 @@ after(async () => { for (const s of servers) await s.close(); });
 /**
  * A file in the NZB. `data`: the file's bytes, cut into `segs` articles (one
  * segment each); without it every article is filler (a RAR5 first article for
- * a `.rar` name).
+ * a `.rar` name). `bytes`: the size the NZB gives each article (default: the data's, or 1000). `subject`: the NZB
+ * subject before ` yEnc (1/n)`, when not the quoted name.
  */
-export type F = { name: string; segs?: number; bytes?: number; data?: Buffer; /** list the segments last first in the NZB, as some posters do */ reversed?: boolean };
+export type F = { name: string; segs?: number; bytes?: number; data?: Buffer; subject?: string; /** list the segments last first in the NZB, as some posters do */ reversed?: boolean };
 
 function chunks(f: F): Buffer[] {
   const n = f.segs ?? 1;
@@ -27,9 +28,9 @@ function nzbXml(files: F[], tag: string, password?: string): string {
   const body = files.map(f => {
     const parts = chunks(f);
     const listed = parts.map((c, i) =>
-      `<segment bytes="${f.data ? c.length : f.bytes ?? 1000}" number="${i + 1}">${tag}-${f.name}-${i + 1}@fake</segment>`);
+      `<segment bytes="${f.bytes ?? (f.data ? c.length : 1000)}" number="${i + 1}">${tag}-${f.name}-${i + 1}@fake</segment>`);
     const segs = (f.reversed ? listed.reverse() : listed).join('');
-    return `<file subject="&quot;${f.name}&quot; yEnc (1/${parts.length})"><segments>${segs}</segments></file>`;
+    return `<file subject="${(f.subject ?? `"${f.name}"`).replaceAll('"', '&quot;')} yEnc (1/${parts.length})"><segments>${segs}</segments></file>`;
   }).join('');
   return `<?xml version="1.0"?><nzb xmlns="http://www.newzbin.com/DTD/2003/nzb">${head}${body}</nzb>`;
 }
