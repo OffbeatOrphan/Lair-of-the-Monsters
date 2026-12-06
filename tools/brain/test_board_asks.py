@@ -109,7 +109,7 @@ class Tracker(unittest.TestCase):
     def test_a_side_quest_issue_with_no_say_line_says_kf(self):
         node = s.issue_answer(852, 'Sort the wicks', 'Free work.')
         got = ba.read_side_quests({'sideQuests': {'nodes': [node]}}, [])
-        self.assertEqual(got[0]['say'], 'work on #852')
+        self.assertEqual(got[0]['say'], '/kf #852')
 
     def test_the_open_prs_from_the_answer(self):
         prs = ba.read_prs(s.GRAPHQL['data']['asks'])

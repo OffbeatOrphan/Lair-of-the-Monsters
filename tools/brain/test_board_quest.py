@@ -257,7 +257,7 @@ class ReadTheMap(unittest.TestCase):
         agents = [{'name': 'full-813', 'ticket': 813, 'status': 'idle', 'report': None}]
         q = bq.read_quest([s.MAP_NODE], s.MAP_EXTRA, agents=agents)
         self.assertEqual((find(q, 813)['state'], find(q, 813)['what_to_do']),  # nobody works on it: claimed (#620)
-                         (bs.CLAIMED, 'Say `go` in the `full-813` session, or type `work on #813` in a new one.'))
+                         (bs.CLAIMED, 'Say `go` in the `full-813` session, or type `/kf #813` in a new one.'))
 
     def test_no_map_labelled_means_no_milestone(self):
         self.assertEqual(bq.read_quest([], {}), s.NO_MILESTONE)

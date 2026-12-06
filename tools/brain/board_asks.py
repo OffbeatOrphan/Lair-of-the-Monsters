@@ -124,7 +124,7 @@ def read_side_quests(repository, prs, leads=(), agents=(), issues=None):
         claimed = not busy and not done and board_who.claimed([n], issues)
         who = 'Claimed, waiting.' if claimed else busy
         quests.append({'kind': 'issue', 'number': n, 'title': i['title'], 'url': i['url'], 'why': '', 'on': who, 'claimed': claimed,
-                       'say': '' if done or who else _say(i['body']) or f'work on #{n}', 'done': done})
+                       'say': '' if done or who else _say(i['body']) or f'/kf #{n}', 'done': done})
     return stuck + [q for q in quests if not q['done']] + [q for q in quests if q['done']]
 
 
