@@ -58,6 +58,7 @@ import urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # python3 -I leaves it off sys.path
 import allowance  # noqa: E402
+import batchgo  # noqa: E402
 import brainreport as br  # noqa: E402
 import checkkinds  # noqa: E402
 import common  # noqa: E402
@@ -479,8 +480,9 @@ class RealIO:
         return nntp.Usenet(login=nntp.provider(test_dir=self.cfg['test_dir']))
 
     def start_diagnosing_agent(self, cases, ids, run_dir):
-        """The diagnosing agent on the check's open Case logs (#287): a herdr agent in the agents tab, else claude -p."""
-        return caselog.start_agent(cases, ids, run_dir)
+        """The diagnosing agent on the check's open Case logs (#287): a herdr agent in the agents tab, else claude -p. In
+        the folder AGENT_DIR names, else this checkout."""
+        return caselog.start_agent(cases, ids, run_dir, cwd=os.environ.get(AGENT_DIR) or caselog.REPO)
 
     def tracker(self):
         """The issue tracker a check files its fix tickets with (#288): this repo's GitHub Issues through gh."""
@@ -592,6 +594,7 @@ def download_image(ref, command):
 EVERYDAY_PROJECT = 'kaijuflow'  # the everyday KaijuFlow's compose project, the Installer's (ADR 0016); never kaijuflow-dev or -test
 COMPOSE_PROJECT = 'com.docker.compose.project'  # the label Compose puts on each container of a project
 EVERYDAY_FLAG = '--stop-everyday-kaijuflow'
+AGENT_DIR = 'KF_AGENT_DIR'  # set by batchcheck.py (#667): an agent in its temporary copy could bring the copy into a PR
 EVERYDAY_NOTE = 'stopped-everyday-kaijuflow'  # in a check's folder: the check stopped the everyday KaijuFlow, and after
 
 
@@ -1379,6 +1382,9 @@ def everyday_problems(cfg, io, seen=None, stop=None):
     if cfg.get('stop_everyday'):
         if seen is not None:
             seen['everyday'] = names
+        refused = batchgo.use(io.git_info()[0], cfg.get('batches', batchgo.BATCHES)) if stop else None
+        if refused:  # (#667) the temporary copy of a batch of waiting changes, without the owner's go for that batch
+            return [refused]
         error = stop(names) if stop else None
         if error:
             return [f'The everyday KaijuFlow could not be stopped (docker: {error}), so the check played nothing: stop it '

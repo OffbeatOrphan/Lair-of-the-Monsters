@@ -34,6 +34,23 @@ grep -E 'no video|Error|limit|^Pass|^Fail|^No verdict|^EXIT ' check.log
 3. Back up with `tools/brain/backup.sh` ([below](#before-a-check), step 3).
 4. Name the check in the handoff note.
 
+## The waiting batch
+
+Every change that `prwatch.py` says "needs a quick check first" about, in one check on one go of the owner's (#667; [When to check, and who says go](docs/rules.md#when-to-check-and-who-says-go), [Alerts and questions](docs/rules.md#alerts-and-questions)). Run it from the main checkout.
+
+1. `python3 -I tools/brain/batchcheck.py ask` stops nothing. It merges the waiting changes into a temporary copy and prints the question. Where a change's line is not plain words, run it again with `--say <PR>="<what the owner will notice>"`. A fix whose ticket names no drill-down command: add `--title tt123[:S01E02]`. A draft is left out unless you add `--with <PR>`.
+2. Put the question in the chat as printed, and run the printed `kf-ask` and `kf-now` lines.
+3. **No answer:** go on with other work; every other PR still merges. The board shows your newest `kf-now`, so run the printed one again after each of yours until the owner answers.
+4. **The owner says go to this question:** `kf-ask clear`, your next `kf-now`, then in the background:
+
+```
+timeout 2h python3 -I tools/brain/batchcheck.py check <batch> --owner-said "<the owner's words>" > check.log 2>&1; echo "EXIT $?" >> check.log
+```
+
+It refuses, with nothing stopped, when a change in the batch got a new push, was closed or was cleared since: ask again. A go is good for one check, of the newest question. The log's end says which changes can go in, or after a fail the `ask --without <PR>` line for each suspect; each new batch needs a new go. Then the four steps of a quick check, for the quick check's folder. A title's play here comes before the merge, so it is not the fix's proof ([A fix is proved by a drill-down](docs/rules.md#a-fix-is-proved-by-a-drill-down)): don't `record` its folder.
+
+"already exists" for `KF-wt-batch-<batch>`: a check of that batch runs now, or one was killed. When none runs, `git worktree remove --force <the folder>`, then ask again. Never push or merge the copy, and leave `refs/kf-batch/` alone: `prwatch.py` reads there what a check held.
+
 ## A full check
 
 Only with the owner's go for this check ([When to check, and who says go](docs/rules.md#when-to-check-and-who-says-go)); no builder works while it plays ([Suites take turns](docs/rules.md#suites-take-turns)).

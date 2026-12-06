@@ -89,7 +89,7 @@ A check resets the two test copies once, after drawing its titles and before its
 A quick check runs after any change to playing, health checks or search before it merges, and a full check before work is called done, after an indexer is added or when the owner asks; quick checks and drill-downs have a standing go, and so does a diagnosing agent's Stand-in replay of a Case log's title, a full check needs the owner's go each time or a standing go that names it (`--standing-go`), and any other live step needs the owner's go.
 
 - **Why:** "Diagnosing agents may run Stand-in replays and drill-downs without asking; it keeps diagnosis moving and drill-downs already have a standing go." (owner, 2026-12-02; Case log `regeneration-first-byte-b1ab7eb0`, #462); ADR 0010 (owner, 2026-11-24); the owner's "yes" to the standing go (#268); a check spends real indexer requests.
-- **Enforced by:** a quick check before the merge: `prwatch.py` says "needs a quick check first" in place of GREEN (`needscheck.py`, `test_needscheck.py`, #666); the rest by hand (`brainrun.py check --full` asks for no go itself); a diagnosing agent's replay: no tool; by hand.
+- **Enforced by:** a quick check before the merge: `prwatch.py` says "needs a quick check first" in place of GREEN (`needscheck.py`, `test_needscheck.py`, #666); the owner's go before a check of the waiting batch stops the everyday KaijuFlow: `batchcheck.py`, and `batchgo.py` at the stop (`test_batchcheck.py`, #667); the rest by hand (`brainrun.py check --full` asks for no go itself); a diagnosing agent's replay: no tool; by hand.
 
 ### New titles every time
 
