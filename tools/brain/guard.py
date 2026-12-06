@@ -60,10 +60,12 @@ import json
 import os
 import re
 import shlex
+import signal
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # python3 -I leaves it off sys.path
 import common  # noqa: E402
+import shellread  # noqa: E402
 import versionfile  # noqa: E402
 
 HOME_SPELLINGS = r'(?:~|\$HOME|\$\{HOME\}|/home/[^/\s]+)'
@@ -142,56 +144,6 @@ def _names_test_folder(segment, command):
     return False
 
 
-def _scan(text, i, closer, segments):
-    """Scan `text` from `i` to the end of the substitution `closer` (`)` or a backtick) ends, or of the text (None), adding
-    its commands to `segments` (see `_segments`): (the index after the closer, whether the closer was found)."""
-    current, quote, depth, closed = [], None, 0, False
-    while i < len(text):
-        c = text[i]
-        if c == '\\' and quote != "'":
-            current.append(text[i:i + 2])
-            i += 2
-            continue
-        if quote == "'":
-            quote = None if c == "'" else quote
-        elif c == '`' and closer == '`':
-            closed = True
-        elif text.startswith('$(', i) or c == '`':
-            i = _scan(text, i + (2 if c == '$' else 1), ')' if c == '$' else '`', segments)[0]
-            continue
-        elif quote == '"':
-            quote = None if c == '"' else quote
-        elif c in '\'"':
-            quote = c
-        elif c == '(':
-            depth += 1
-        elif c == ')' and closer == ')' and not depth:
-            closed = True
-        elif c == ')':
-            depth = max(depth - 1, 0)
-        elif c in ';|\n' or text.startswith('&&', i):
-            segments.append(''.join(current))
-            current = []
-            i += 2 if text.startswith(('&&', '||'), i) else 1
-            continue
-        i += 1
-        if closed:
-            break
-        current.append(c)
-    segments.append(''.join(current))
-    return i, closed
-
-
-def _segments(text):
-    """The commands in `text`: cut at `;`, `&&`, `||`, `|` and newlines outside quotes. A `$( )` or backtick substitution
-    runs (also inside double quotes), so it is a command of its own, left out of the one around it
-    (`git push "$(git remote)" --tags` is `git remote` and `git push "" --tags`). Text in single quotes, in double quotes
-    or escaped with `\\` is not cut: `git commit -m "x; git push origin v0.1.0"` is one command."""
-    segments = []
-    _scan(text, 0, None, segments)
-    return [s.strip() for s in segments if s.strip()]
-
-
 def _words(segment):
     try:
         return shlex.split(segment)
@@ -207,11 +159,14 @@ SHELL_C = {'bash', 'sh', 'zsh', 'dash', 'ksh'}  # `<shell> -c '<cmd>'` runs <cmd
 
 
 def _command(words):
-    """`words` from the command they run: without the env assignments and plain wrappers before it (`GIT_TRACE=1 git
-    push`, `env X=1 git push`, `command`, `time`, `nohup`, `sudo -u brain`)."""
+    """`words` from the command they run: without the env assignments, redirects and plain wrappers before it (`GIT_TRACE=1
+    git push`, `2>/dev/null git push`, `env X=1 git push`, `command`, `time`, `nohup`, `sudo -u brain`)."""
     i = 0
     while i < len(words):
-        if ASSIGNMENT.match(words[i]):
+        redirect = REDIRECT.match(words[i])
+        if redirect:
+            i += 1 if redirect.end() < len(words[i]) else 2
+        elif ASSIGNMENT.match(words[i]):
             i += 1
         elif words[i] in WRAPPERS:
             options, i = WRAPPERS[words[i]], i + 1
@@ -446,153 +401,94 @@ def _pushes_kaijuflow_image(words):
     return False
 
 
-HEREDOC = re.compile(r'(?<!<)<<(-?)\s*([\'"]?)([\w.-]+)\2')
 SHELLS = {'bash', 'sh', 'zsh', 'dash', 'ksh', 'fish', 'ssh', 'eval', 'xargs', 'source', 'exec'}  # a heredoc they read runs
 DATA = {'cat', 'tee', 'git', 'gh'}  # a heredoc they read is stored, printed or sent as text (a commit message, a PR body)
 SCRIPTS = {'python', 'python3', 'node'}  # with `-`, a heredoc they read is a script
 
 
-def _heredoc_kind(line, segment):
-    """How a heredoc opened in `segment` of `line` is judged: 'judge' (its body goes to a shell, or to a command not known
-    to only store or print it: each line judged as a command), 'data' (stored or printed: skipped) or 'script' (a
-    program on stdin: not judged as commands, but a test-folder path it names is refused, as with `python3 -c`)."""
-    if any(os.path.basename(w) in SHELLS for s in _segments(line) for w in _words(s)):
+def _heredoc_kind(command, heredoc):
+    """How the text of a `heredoc` of `command` is judged: 'judge' (it goes to a shell, or to a command not known to only
+    store or print it: a command line of its own), 'data' (stored or printed: skipped) or 'script' (a program on stdin: not
+    judged as commands, but a test-folder path it names is refused, as with `python3 -c`)."""
+    if any(os.path.basename(w) in SHELLS for c in heredoc.neighbours() for w in _words(c.text)):
         return 'judge'
-    words = _command(_words(segment))
-    command = os.path.basename(words[0]) if words else ''
-    if command in SCRIPTS and '-' in words:
+    all_words = _words(command.text)
+    words = _command(all_words)
+    name = os.path.basename(words[0]) if words else ''
+    if name in SCRIPTS and '-' in words:
         return 'script'
-    if command in DATA or any(re.match(r'1?>>?(?!&)', w) for w in words):
+    if name in DATA or any(re.match(r'1?>>?(?!&)', w) for w in all_words):
         return 'data'
     return 'judge'
 
 
-MARK = re.compile('\0(\\d+)\0')  # put after a heredoc's marker on its line: the number of its body's substitutions
-MARKED_HEREDOC = re.compile(HEREDOC.pattern + MARK.pattern)
+class _Judge:
+    """Judges one Bash call. `tagged`: a Version tag was made earlier in it, so a push after it publishes the tag."""
 
+    def __init__(self):
+        self.tagged, self.passed = False, set()
 
-def _heredoc_end(lines, i, tabs, marker):
-    """(the line that ends the heredoc whose body starts at line `i`, the next line to read); the first is len(lines) when
-    none does. `tabs`: `<<-`. With no line that is the marker alone, one that starts `EOF)` ends it, as bash has it inside
-    `$( )`, and is read on from the `)`: the marker is taken off it in `lines`, spaces in its place."""
-    ends = [line.lstrip('\t') if tabs else line for line in lines[i:]]
-    if marker in ends:
-        end = i + ends.index(marker)
-        return end, end + 1
-    for end, line in enumerate(ends, i):
-        if line.startswith(marker + ')'):
-            lines[end] = lines[end].replace(marker, ' ' * len(marker), 1)
-            return end, end
-    return len(lines), len(lines)
+    def line(self, text, cwd, whole=True):
+        """The sentence that refuses the command line `text` run from `cwd`, or None. `whole`: lines that are commands only if
+        the reader misread `text` are judged too, each alone."""
+        key = (text, cwd, whole, self.tagged)
+        if key in self.passed:  # text inside text inside text is judged once, not once per way to it
+            return None
+        self.passed.add(key)
+        commands, loose = shellread.commands(text)
+        refused = self.commands(commands, cwd)
+        for rest in loose if whole else ():
+            refused = refused or self.line(rest, cwd, whole=False)
+        return refused
 
-
-def _without_heredoc_bodies(text):
-    """`text` with the bodies of the heredocs in it blanked, its length kept: a quote or `)` in one ends nothing."""
-    lines, i = text.split('\n'), 0
-    while i < len(lines):
-        markers = HEREDOC.findall(lines[i])
-        i += 1
-        for tabs, _, marker in markers:
-            end, after = _heredoc_end(lines, i, tabs, marker)
-            lines[i:end] = [' ' * len(line) for line in lines[i:end]]
-            i = after
-    return '\n'.join(lines)
-
-
-def _substitutions(body):
-    """The commands in the `$( )` and backticks of a bare heredoc's body (`<<EOF`), which the shell runs before anything
-    reads the text (#615). Quotes mean nothing in a body; a `\\` before the `$` or the backtick keeps it as text. One that
-    seems not to end is judged to the end of the body, and what comes after its start is looked through as well."""
-    commands, i = [], 0
-    while i < len(body):
-        if body[i] == '\\':
-            i += 2
-            continue
-        opener = '$(' if body.startswith('$(', i) else '`' if body[i] == '`' else ''
-        i += len(opener) or 1
-        if opener:
-            rest = body[i:]
-            end, closed = _scan(_without_heredoc_bodies(rest), 0, ')' if opener == '$(' else '`', [])
-            command = rest[:end - 1] if closed else rest
-            commands.append(command if opener == '$(' else re.sub(r'\\([$`\\])', r'\1', command))
-            i += end if closed else 0
-    return commands
-
-
-def _in_quotes(before):
-    """Whether what follows `before`, the start of a segment, is inside quotes."""
-    quote = None
-    for m in re.finditer(r'\\.|[\'"]', before, re.S):
-        if quote is None and m.group() in '\'"':
-            quote = m.group()
-        elif m.group() == quote or (quote == "'" and m.group() == "\\'"):  # a `\` in single quotes escapes nothing
-            quote = None
-    return quote is not None
-
-
-def _split_heredocs(lines, substitutions):
-    """(the lines judged as commands, the script bodies): a stored or printed heredoc body is left out (retro of #394). What
-    the shell runs inside a bare heredoc's body, whatever reads it, goes in `substitutions` under the number its MARK holds.
-    A `<<EOF` in quotes, or one whose end never comes, hides nothing: the lines after it are judged like any other (#615)."""
-    judged, scripts, i = [], [], 0
-    while i < len(lines):
-        line = HEREDOC.sub(lambda m: f'{m.group(0)}\0{substitutions.append([]) or len(substitutions) - 1}\0', lines[i])
-        judged.append(line)
-        i += 1
-        for segment in _segments(line):
-            for m in MARKED_HEREDOC.finditer(segment):
-                end, after = _heredoc_end(lines, i, m.group(1), m.group(3))
-                body = lines[i:end]
-                if not m.group(2):  # also when it may be no heredoc: `<<EOF` runs to the end of the command without one
-                    substitutions[int(m.group(4))] = _substitutions('\n'.join(body))
-                if end == len(lines) or _in_quotes(segment[:m.start()]):
-                    continue
-                i = after
-                kind = _heredoc_kind(MARK.sub('', line), MARK.sub('', segment))
-                if kind == 'judge':
-                    inner, inner_scripts = _split_heredocs(body, substitutions)
-                    judged += inner
-                    scripts += inner_scripts
-                elif kind == 'script':
-                    scripts.append('\n'.join(body))
-    return judged, scripts
-
-
-def check_command(command, cwd, tagged=False):
-    """The sentence that refuses this command line run from `cwd`, or None. `tagged`: a Version tag was made before it on
-    the line, so a push in it publishes the tag."""
-    substitutions = []
-    judged, scripts = _split_heredocs(command.replace('\0', '').split('\n'), substitutions)
-    if any(_names_test_folder(script, '') for script in scripts):
-        return REFUSE_SECRET
-    for segment in _segments('\n'.join(judged)):
-        for run in (run for number in MARK.findall(segment) for run in substitutions[int(number)]):
-            refused = check_command(run, cwd, tagged)
+    def commands(self, commands, cwd):
+        for command in commands:
+            refused = self.heredocs(command, cwd) or self.command(command.text, cwd)
             if refused:
                 return refused
-        segment = MARK.sub('', segment)
+            words = _command(_words(command.text))
+            if words[:1] == ['cd'] and words[1:2] != ['-']:
+                cwd = _resolve(words[1] if len(words) > 1 else '~', cwd)
+        return None
+
+    def heredocs(self, command, cwd):
+        for heredoc in command.heredocs:
+            kind = _heredoc_kind(command, heredoc)
+            if kind == 'script' and _names_test_folder(heredoc.body, ''):
+                return REFUSE_SECRET
+            refused = ((heredoc.bare and self.commands(shellread.body_commands(heredoc.body), cwd))
+                       or (kind == 'judge' and self.line(shellread.shell_text(heredoc), cwd)))
+            if refused:
+                return refused
+        return None
+
+    def command(self, segment, cwd):
+        """Judges one simple command, without its heredocs and the substitutions in it."""
         words = _command(_words(segment))
         inner = _shell_command(words)
-        refused = check_command(inner, cwd) if inner is not None else None
+        refused = self.line(inner, cwd) if inner is not None else None
         if refused:
             return refused
         git = _git(words)
-        if (_pushes_version_tag(words) or (tagged and git and git.command == 'push') or _publishes_github_release(words)
+        if (_pushes_version_tag(words) or (self.tagged and git and git.command == 'push') or _publishes_github_release(words)
                 or _runs_publishing_workflow(words) or _pushes_kaijuflow_image(words)):
             return REFUSE_PUBLISH  # before a force push's: a Version tag moved by force is the owner's to move
         if _force_push(words):
             return REFUSE_FORCE_PUSH
-        tagged = tagged or _makes_version_tag(words)
+        self.tagged = self.tagged or _makes_version_tag(words)
         if _ci_by_commit(words):
             return REFUSE_CI_BY_COMMIT
         if BRAIN_TOOL.match(segment):
-            continue
+            return None
         if (_names_test_folder(segment, words[0] if words else '') or _reaches_test_folder(words, cwd)
                 or _reads_in_container(words, segment)):
             return REFUSE_SECRET
-        if words[:1] == ['cd'] and words[1:2] != ['-']:
-            cwd = _resolve(words[1] if len(words) > 1 else '~', cwd)
-    return None
+        return None
+
+
+def check_command(command, cwd):
+    """The sentence that refuses the Bash call `command` run from `cwd`, or None."""
+    return _Judge().line(command, cwd)
 
 
 REFUSE_QUESTION_BOX = ('Questions to the owner are put in the chat, never in a question box (tools/brain/docs/rules.md, "Alerts and '
@@ -622,12 +518,29 @@ def refusal(tool, tool_input, cwd=None):
     return None
 
 
+SECONDS = 20  # a hook that runs out of Claude Code's own time (600 s) does not block the call
+REFUSE_FAILED = ('The guard failed on this call ({}), so it refuses it. If it holds a long or deeply nested text, write that to a '
+                 'file with the Write tool and give the command the file.')
+
+
+def _out_of_time(*_):
+    raise TimeoutError
+
+
 def main():
     try:
         call = json.load(sys.stdin)
-        message = refusal(call.get('tool_name'), call.get('tool_input') or {}, call.get('cwd'))
-    except (ValueError, AttributeError, TypeError):
+        tool, tool_input, cwd = call.get('tool_name'), call.get('tool_input') or {}, call.get('cwd')
+    except (ValueError, AttributeError):
         return 0
+    signal.signal(signal.SIGALRM, _out_of_time)
+    signal.alarm(SECONDS)
+    try:
+        message = refusal(tool, tool_input, cwd)
+    except Exception as e:  # too deep, too slow or a bug: a crash would let the call through
+        message = REFUSE_FAILED.format(type(e).__name__)
+    finally:
+        signal.alarm(0)
     if message:
         print(message, DO_NOT_REWORD, file=sys.stderr)
         return 2
