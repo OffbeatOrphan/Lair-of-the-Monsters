@@ -1,0 +1,27 @@
+{
+ "t": "2026-12-03T19:28:30.224Z",
+ "clues": {
+  "articles-missing": {
+   "Monty.Python.and.the.Holy.Grail.1975.UHD.BluRay.2160p.TrueHD.Atmos.7.1.DV.HEVC.REMUX-FraMeSToR": {
+    "answer": "yes",
+    "facts": [
+     "STAT of all 77550 articles of 353 files (par2 left out): 5 missing (430 when asked twice), 0 other answers",
+     "vzOaL5EAPKqgHsmn2wqQc2KJO6ZgIX4y.7z.063: 2 of the 220 articles asked missing",
+     "vzOaL5EAPKqgHsmn2wqQc2KJO6ZgIX4y.7z.144: 2 of the 220 articles asked missing",
+     "vzOaL5EAPKqgHsmn2wqQc2KJO6ZgIX4y.7z.324: 1 of the 220 articles asked missing"
+    ]
+   }
+  },
+  "segment-crc-bad": {
+   "Monty.Python.and.the.Holy.Grail.1975.UHD.BluRay.2160p.TrueHD.Atmos.7.1.DV.HEVC.REMUX-FraMeSToR": {
+    "answer": "no",
+    "facts": [
+     "BODY of articles 1, 111, 220 of vzOaL5EAPKqgHsmn2wqQc2KJO6ZgIX4y.7z.171 (220 articles), checked in memory and dropped",
+     "vzOaL5EAPKqgHsmn2wqQc2KJO6ZgIX4y.7z.171 article 1: size and CRC32 match its trailer",
+     "vzOaL5EAPKqgHsmn2wqQc2KJO6ZgIX4y.7z.171 article 111: size and CRC32 match its trailer",
+     "vzOaL5EAPKqgHsmn2wqQc2KJO6ZgIX4y.7z.171 article 220: size and CRC32 match its trailer"
+    ]
+   }
+  }
+ }
+}

@@ -1,0 +1,291 @@
+2026-12-03T19:16:58.496929303Z 
+2026-12-03T19:16:58.496947476Z 
+2026-12-03T19:16:58.496957785Z ╔══════════════════════════════════════════════════════════════════════
+2026-12-03T19:16:58.496959867Z ║  🔍 Searching for series tt3444938 S3E41
+2026-12-03T19:16:58.496961132Z ╚══════════════════════════════════════════════════════════════════════
+2026-12-03T19:16:58.496962574Z 
+2026-12-03T19:16:58.496963646Z ═══ Title Resolution ══════════════════════════════════════════
+2026-12-03T19:16:58.499349837Z 🔗 Using cached TVDB token
+2026-12-03T19:16:58.499362072Z 🔗 Using cached TVDB token
+2026-12-03T19:16:58.702875027Z 🎯 TMDB title resolved: tt3444938 → "The Tonight Show Starring Jimmy Fallon"
+2026-12-03T19:16:58.811979812Z 🔗 TVDB remoteid result: series id=270261 name="The Tonight Show Starring Jimmy Fallon" (2014) aliases=1
+2026-12-03T19:16:58.812013456Z 🔗 Using cached TVDB token
+2026-12-03T19:16:58.813051408Z 🔗 TVDB remoteid result: series id=270261 name="The Tonight Show Starring Jimmy Fallon" (2014) aliases=1
+2026-12-03T19:16:58.813069547Z 🎯 TVDB title resolved: tt3444938 → "The Tonight Show Starring Jimmy Fallon"
+2026-12-03T19:16:59.606893021Z 🔗 TVDB episode count: tt3444938 S03 → 203 episodes (45min) [Kelly Ripa, Adele] [abs E374] [aired 2015-11-23]
+2026-12-03T19:16:59.606992819Z 🎯 Resolved tt3444938 → "The Tonight Show Starring Jimmy Fallon" (2014, United States) [S3: 203 episodes] [Comedy, Music, Talk-Show] [45min]
+2026-12-03T19:16:59.607026382Z 📌 Title: "The Tonight Show Starring Jimmy Fallon" (2014) [United States] — 203 eps in season
+2026-12-03T19:16:59.607162256Z 🔗 Using cached TVDB token
+2026-12-03T19:16:59.687741929Z 🎤 Substring alias(es) for "The Tonight Show Starring Jimmy Fallon": ["Jimmy Fallon"]
+2026-12-03T19:16:59.688055811Z 
+2026-12-03T19:16:59.688061842Z ═══ Search Setup ══════════════════════════════════════════════
+2026-12-03T19:16:59.688063479Z 📋 Kaiju Search (Newznab): imdb, tvdb, tvmaze, text across 1 indexer(s)
+2026-12-03T19:16:59.688064607Z    NinjaCentral: imdb, tvdb, tvmaze, text
+2026-12-03T19:16:59.688065666Z 🔗 ID cache hit: tt3444938 → tvdb = 270261
+2026-12-03T19:17:00.529337552Z 🔗 Resolved tt3444938 → tvmaze = 718
+2026-12-03T19:17:00.908333280Z [KF-STEP] {"step":"indexer_page","source":"NinjaCentral","ms":378,"ok":true,"t":"2026-12-03T19:17:00.907Z","ref":"tt3444938:3:41","page":1,"dev":true}
+2026-12-03T19:17:00.910038414Z [KF-STEP] {"step":"indexer_page","source":"NinjaCentral","ms":378,"ok":true,"t":"2026-12-03T19:17:00.908Z","ref":"tt3444938:3:41","page":1,"dev":true}
+2026-12-03T19:17:00.910418149Z [KF-STEP] {"step":"indexer_page","source":"NinjaCentral","ms":381,"ok":true,"t":"2026-12-03T19:17:00.910Z","ref":"tt3444938:3:41","page":1,"dev":true}
+2026-12-03T19:17:00.919177586Z [KF-STEP] {"step":"indexer_page","source":"NinjaCentral","ms":389,"ok":true,"t":"2026-12-03T19:17:00.919Z","ref":"tt3444938:3:41","page":1,"dev":true}
+2026-12-03T19:17:00.929519037Z [KF-STEP] {"step":"indexer_page","source":"NinjaCentral","ms":401,"ok":true,"t":"2026-12-03T19:17:00.929Z","ref":"tt3444938:3:41","page":1,"dev":true}
+2026-12-03T19:17:00.930349644Z [KF-STEP] {"step":"indexer_page","source":"NinjaCentral","ms":401,"ok":true,"t":"2026-12-03T19:17:00.930Z","ref":"tt3444938:3:41","page":1,"dev":true}
+2026-12-03T19:17:01.166926816Z [KF-STEP] {"step":"indexer_page","source":"NinjaCentral","ms":235,"ok":true,"t":"2026-12-03T19:17:01.166Z","ref":"tt3444938:3:41","page":1,"dev":true}
+2026-12-03T19:17:01.412232079Z [KF-STEP] {"step":"indexer_page","source":"NinjaCentral","ms":245,"ok":true,"t":"2026-12-03T19:17:01.412Z","ref":"tt3444938:3:41","page":1,"dev":true}
+2026-12-03T19:17:01.412962831Z 
+2026-12-03T19:17:01.412971428Z ═══ NinjaCentral ════════════════════════════════════════════════
+2026-12-03T19:17:01.412974464Z   ┌─ TV imdb search S3E41 
+2026-12-03T19:17:01.412976556Z   │ 🔍 TV search for IMDB: tt3444938 S03E41 [timeout=15s]
+2026-12-03T19:17:01.412978609Z   │ 🔍 Searching NinjaCentral: http://host.docker.internal:1340/ninjacentral/api
+2026-12-03T19:17:01.412980323Z   │ ✅ Response received (200), parsing...
+2026-12-03T19:17:01.412982073Z   │    📦 Found 0 results
+2026-12-03T19:17:01.412987280Z   └─
+2026-12-03T19:17:01.412989098Z   ┌─ TV tvdb search S3E41 
+2026-12-03T19:17:01.412990938Z   │ 🔍 TV search for tvdbid: 270261 S03E41 [timeout=15s]
+2026-12-03T19:17:01.412992950Z   │ 🔍 Searching NinjaCentral: http://host.docker.internal:1340/ninjacentral/api
+2026-12-03T19:17:01.412994857Z   │ ✅ Response received (200), parsing...
+2026-12-03T19:17:01.412996798Z   │    📦 Found 0 results
+2026-12-03T19:17:01.412999157Z   └─
+2026-12-03T19:17:01.413000927Z   ┌─ TV tvmaze search S3E41 
+2026-12-03T19:17:01.413002887Z   │ 🔍 TV search for tvmazeid: 718 S03E41 [timeout=15s]
+2026-12-03T19:17:01.413013292Z   │ 🔍 Searching NinjaCentral: http://host.docker.internal:1340/ninjacentral/api
+2026-12-03T19:17:01.413015816Z   │ ✅ Response received (200), parsing...
+2026-12-03T19:17:01.413027563Z   │    📦 Found 0 results
+2026-12-03T19:17:01.413029494Z   └─
+2026-12-03T19:17:01.413031866Z   ┌─ TV text search S3E41 
+2026-12-03T19:17:01.413033705Z   │   ┌─ TV text search [NinjaCentral] "The Tonight Show Starring Jimmy Fallon S03E41" 
+2026-12-03T19:17:01.413036582Z   │   │ 🔍 [NinjaCentral] TV text search for: The Tonight Show Starring Jimmy Fallon S03E41
+2026-12-03T19:17:01.413045619Z   │   │ 🔍 Searching NinjaCentral: http://host.docker.internal:1340/ninjacentral/api [timeout=15s]
+2026-12-03T19:17:01.413048288Z   │   │    Query: "The Tonight Show Starring Jimmy Fallon S03E41", Category: 5000
+2026-12-03T19:17:01.413050230Z   │   │ ✅ Response received (200), parsing...
+2026-12-03T19:17:01.413052124Z   │   │    📦 Found 0 results
+2026-12-03T19:17:01.413054366Z   │   └─
+2026-12-03T19:17:01.413056265Z   └─
+2026-12-03T19:17:01.413058438Z   ┌─ Pack queries 
+2026-12-03T19:17:01.413060717Z   │   ┌─ Season pack: The Tonight Show Starring Jimmy Fallon S03 
+2026-12-03T19:17:01.413074116Z   │   │ 🔍 Searching NinjaCentral: http://host.docker.internal:1340/ninjacentral/api [timeout=15s]
+2026-12-03T19:17:01.413076888Z   │   │    Query: "The Tonight Show Starring Jimmy Fallon S03", Category: 5000
+2026-12-03T19:17:01.413079036Z   │   │ ✅ Response received (200), parsing...
+2026-12-03T19:17:01.413081236Z   │   │    📦 Found 0 results
+2026-12-03T19:17:01.413083226Z   │   └─
+2026-12-03T19:17:01.413084965Z   │   ┌─ Multi-season fanout: The Tonight Show Starring Jimmy Fallon S01 
+2026-12-03T19:17:01.413093772Z   │   │ 🔍 Searching NinjaCentral: http://host.docker.internal:1340/ninjacentral/api [timeout=15s]
+2026-12-03T19:17:01.413099945Z   │   │    Query: "The Tonight Show Starring Jimmy Fallon S01", Category: 5000
+2026-12-03T19:17:01.413102480Z   │   │ ✅ Response received (200), parsing...
+2026-12-03T19:17:01.413105436Z   │   │    📦 Found 0 results
+2026-12-03T19:17:01.413107585Z   │   └─
+2026-12-03T19:17:01.413120513Z   │   ┌─ Series-pack keyword queries 
+2026-12-03T19:17:01.413123430Z   │   │ 📦 [NinjaCentral] Series-pack: skipped (no keywords selected)
+2026-12-03T19:17:01.413125532Z   │   └─
+2026-12-03T19:17:01.413127247Z   └─
+2026-12-03T19:17:01.413129128Z   ┌─ Alias fallback: "Jimmy Fallon" 
+2026-12-03T19:17:01.413131689Z   │   ┌─ TV text search [NinjaCentral] "Jimmy Fallon 2015.11.23" 
+2026-12-03T19:17:01.413133763Z   │   │ 🔍 [NinjaCentral] TV text search for: Jimmy Fallon 2015.11.23
+2026-12-03T19:17:01.413135379Z   │   │ 🔍 Searching NinjaCentral: http://host.docker.internal:1340/ninjacentral/api [timeout=15s]
+2026-12-03T19:17:01.413137608Z   │   │    Query: "Jimmy Fallon 2015.11.23", Category: 5000
+2026-12-03T19:17:01.413145541Z   │   │ ✅ Response received (200), parsing...
+2026-12-03T19:17:01.413148419Z   │   │    📦 Found 0 results
+2026-12-03T19:17:01.413150520Z   │   └─
+2026-12-03T19:17:01.413152823Z   └─
+2026-12-03T19:17:01.413231464Z   ┌─ Absolute fallback: "The Tonight Show Starring Jimmy Fallon E374" 
+2026-12-03T19:17:01.413240121Z   │   ┌─ TV text search [NinjaCentral] "The Tonight Show Starring Jimmy Fallon E374" 
+2026-12-03T19:17:01.413242027Z   │   │ 🔍 [NinjaCentral] TV text search for: The Tonight Show Starring Jimmy Fallon E374
+2026-12-03T19:17:01.413243695Z   │   │ 🔍 Searching NinjaCentral: http://host.docker.internal:1340/ninjacentral/api [timeout=15s]
+2026-12-03T19:17:01.413245389Z   │   │    Query: "The Tonight Show Starring Jimmy Fallon E374", Category: 5000
+2026-12-03T19:17:01.413249964Z   │   │ ✅ Response received (200), parsing...
+2026-12-03T19:17:01.413251715Z   │   │    📦 Found 0 results
+2026-12-03T19:17:01.413253310Z   │   └─
+2026-12-03T19:17:01.413254929Z   └─
+2026-12-03T19:17:01.413256758Z 
+2026-12-03T19:17:01.413297146Z 
+2026-12-03T19:17:01.413300448Z ═══ Search Setup ══════════════════════════════════════════════
+2026-12-03T19:17:01.413320716Z 📋 Kaiju Search (Newznab): imdb, tmdb, tvdb, tvmaze, text across 1 indexer(s)
+2026-12-03T19:17:01.413323966Z    DrunkenSlug: imdb, tmdb, tvdb, tvmaze, text
+2026-12-03T19:17:01.413349710Z 🔗 ID cache hit: tt3444938 → tmdb = 59941
+2026-12-03T19:17:01.413356607Z 🔗 ID cache hit: tt3444938 → tvdb = 270261
+2026-12-03T19:17:01.413364245Z 🔗 ID cache hit: tt3444938 → tvmaze = 718
+2026-12-03T19:17:01.978281371Z [KF-STEP] {"step":"indexer_page","source":"DrunkenSlug","ms":565,"ok":true,"t":"2026-12-03T19:17:01.978Z","ref":"tt3444938:3:41","page":1,"dev":true}
+2026-12-03T19:17:02.161168222Z [KF-STEP] {"step":"indexer_page","source":"DrunkenSlug","ms":745,"ok":true,"t":"2026-12-03T19:17:02.160Z","ref":"tt3444938:3:41","page":1,"dev":true}
+2026-12-03T19:17:02.243186408Z [KF-STEP] {"step":"indexer_page","source":"DrunkenSlug","ms":828,"ok":true,"t":"2026-12-03T19:17:02.242Z","ref":"tt3444938:3:41","page":1,"dev":true}
+2026-12-03T19:17:02.429979536Z [KF-STEP] {"step":"indexer_page","source":"DrunkenSlug","ms":1014,"ok":true,"t":"2026-12-03T19:17:02.429Z","ref":"tt3444938:3:41","page":1,"dev":true}
+2026-12-03T19:17:02.995431364Z [KF-STEP] {"step":"indexer_page","source":"DrunkenSlug","ms":1581,"ok":true,"t":"2026-12-03T19:17:02.995Z","ref":"tt3444938:3:41","page":1,"dev":true}
+2026-12-03T19:17:03.101748441Z [KF-STEP] {"step":"indexer_page","source":"DrunkenSlug","ms":1687,"ok":true,"t":"2026-12-03T19:17:03.101Z","ref":"tt3444938:3:41","page":1,"dev":true}
+2026-12-03T19:17:03.180634756Z [KF-STEP] {"step":"indexer_page","source":"DrunkenSlug","ms":1766,"ok":true,"t":"2026-12-03T19:17:03.180Z","ref":"tt3444938:3:41","page":1,"dev":true}
+2026-12-03T19:17:03.183770486Z 
+2026-12-03T19:17:03.183785864Z ═══ DrunkenSlug ═════════════════════════════════════════════════
+2026-12-03T19:17:03.183796240Z   ┌─ TV imdb search S3E41 
+2026-12-03T19:17:03.183798329Z   │ 🔍 TV search for IMDB: tt3444938 S03E41 [timeout=15s]
+2026-12-03T19:17:03.183800224Z   │ 🔍 Searching DrunkenSlug: http://host.docker.internal:1340/drunkenslug/api
+2026-12-03T19:17:03.183801938Z   │ ✅ Response received (200), parsing...
+2026-12-03T19:17:03.183803644Z   │    📦 Found 11 results (total: 11)
+2026-12-03T19:17:03.183805386Z   └─
+2026-12-03T19:17:03.183807103Z   ┌─ TV tmdb search S3E41 
+2026-12-03T19:17:03.183808806Z   │ 🔍 TV search for tmdbid: 59941 S03E41 [timeout=15s]
+2026-12-03T19:17:03.183810684Z   │ 🔍 Searching DrunkenSlug: http://host.docker.internal:1340/drunkenslug/api
+2026-12-03T19:17:03.183812601Z   │ ✅ Response received (200), parsing...
+2026-12-03T19:17:03.183814163Z   │    📦 Found 11 results (total: 11)
+2026-12-03T19:17:03.183815624Z   └─
+2026-12-03T19:17:03.183817227Z   ┌─ TV tvdb search S3E41 
+2026-12-03T19:17:03.183818771Z   │ 🔍 TV search for tvdbid: 270261 S03E41 [timeout=15s]
+2026-12-03T19:17:03.183820551Z   │ 🔍 Searching DrunkenSlug: http://host.docker.internal:1340/drunkenslug/api
+2026-12-03T19:17:03.183822340Z   │ ✅ Response received (200), parsing...
+2026-12-03T19:17:03.183824041Z   │    📦 Found 11 results (total: 11)
+2026-12-03T19:17:03.183825711Z   └─
+2026-12-03T19:17:03.183827296Z   ┌─ TV tvmaze search S3E41 
+2026-12-03T19:17:03.183829022Z   │ 🔍 TV search for tvmazeid: 718 S03E41 [timeout=15s]
+2026-12-03T19:17:03.183830848Z   │ 🔍 Searching DrunkenSlug: http://host.docker.internal:1340/drunkenslug/api
+2026-12-03T19:17:03.183832758Z   │ ✅ Response received (200), parsing...
+2026-12-03T19:17:03.183834639Z   │    📦 Found 11 results (total: 11)
+2026-12-03T19:17:03.183836333Z   └─
+2026-12-03T19:17:03.183837977Z   ┌─ TV text search S3E41 
+2026-12-03T19:17:03.183839625Z   │   ┌─ TV text search [DrunkenSlug] "The Tonight Show Starring Jimmy Fallon S03E41" 
+2026-12-03T19:17:03.183841711Z   │   │ 🔍 [DrunkenSlug] TV text search for: The Tonight Show Starring Jimmy Fallon S03E41
+2026-12-03T19:17:03.183843561Z   │   │ 🔍 Searching DrunkenSlug: http://host.docker.internal:1340/drunkenslug/api [timeout=15s]
+2026-12-03T19:17:03.183845558Z   │   │    Query: "The Tonight Show Starring Jimmy Fallon S03E41", Category: 5000
+2026-12-03T19:17:03.183847589Z   │   │ ✅ Response received (200), parsing...
+2026-12-03T19:17:03.183849438Z   │   │    📦 Found 0 results
+2026-12-03T19:17:03.183851106Z   │   └─
+2026-12-03T19:17:03.183852872Z   └─
+2026-12-03T19:17:03.183854970Z   ┌─ Pack queries 
+2026-12-03T19:17:03.183878582Z   │   ┌─ Season pack: The Tonight Show Starring Jimmy Fallon S03 
+2026-12-03T19:17:03.183881165Z   │   │ 🔍 Searching DrunkenSlug: http://host.docker.internal:1340/drunkenslug/api [timeout=15s]
+2026-12-03T19:17:03.183884086Z   │   │    Query: "The Tonight Show Starring Jimmy Fallon S03", Category: 5000
+2026-12-03T19:17:03.183885999Z   │   │ ✅ Response received (200), parsing...
+2026-12-03T19:17:03.183887864Z   │   │    📦 Found 0 results
+2026-12-03T19:17:03.183889653Z   │   └─
+2026-12-03T19:17:03.183891374Z   │   ┌─ Multi-season fanout: The Tonight Show Starring Jimmy Fallon S01 
+2026-12-03T19:17:03.183893098Z   │   │ 🔍 Searching DrunkenSlug: http://host.docker.internal:1340/drunkenslug/api [timeout=15s]
+2026-12-03T19:17:03.183895042Z   │   │    Query: "The Tonight Show Starring Jimmy Fallon S01", Category: 5000
+2026-12-03T19:17:03.183896880Z   │   │ ✅ Response received (200), parsing...
+2026-12-03T19:17:03.183898781Z   │   │    📦 Found 72 results (total: 72)
+2026-12-03T19:17:03.183900673Z   │   │    📦 [DrunkenSlug] Multi-season fanout filter: 72 → 0
+2026-12-03T19:17:03.183902517Z   │   └─
+2026-12-03T19:17:03.183904121Z   │   ┌─ Series-pack keyword queries 
+2026-12-03T19:17:03.183905754Z   │   │ 📦 [DrunkenSlug] Series-pack: skipped (no keywords selected)
+2026-12-03T19:17:03.183907489Z   │   └─
+2026-12-03T19:17:03.183909140Z   └─
+2026-12-03T19:17:03.183910801Z 
+2026-12-03T19:17:03.183990932Z [KF-STEP] {"step":"search","ms":0,"ok":true,"t":"2026-12-03T19:17:03.183Z","ref":"tt3444938:3:41","title":"The Tonight Show Starring Jimmy Fallon","other_names":[{"name":"Jimmy Fallon","from":"tvdb","ask":"short"}],"at_once":false,"dev":true}
+2026-12-03T19:17:03.188059177Z [KF-STEP] {"step":"search","ms":0,"ok":true,"t":"2026-12-03T19:17:03.187Z","ref":"tt3444938:3:41","title":"The Tonight Show Starring Jimmy Fallon","backup":"asked","backup_why":"nothing found","backups":["DrunkenSlug"],"dev":true}
+2026-12-03T19:17:03.188076128Z [KF-STEP] {"step":"search","source":"NinjaCentral","ms":0,"ok":true,"t":"2026-12-03T19:17:03.187Z","ref":"tt3444938:3:41","title":"The Tonight Show Starring Jimmy Fallon","way":"id:imdb","asked":["imdb"],"count":0,"kept":0,"flow_sure":0,"flow_maybe":0,"results":[],"dev":true}
+2026-12-03T19:17:03.188079334Z [KF-STEP] {"step":"search","source":"NinjaCentral","ms":0,"ok":true,"t":"2026-12-03T19:17:03.188Z","ref":"tt3444938:3:41","title":"The Tonight Show Starring Jimmy Fallon","way":"id:tvdb","asked":["tvdb"],"count":0,"kept":0,"flow_sure":0,"flow_maybe":0,"results":[],"dev":true}
+2026-12-03T19:17:03.188081879Z [KF-STEP] {"step":"search","source":"NinjaCentral","ms":0,"ok":true,"t":"2026-12-03T19:17:03.188Z","ref":"tt3444938:3:41","title":"The Tonight Show Starring Jimmy Fallon","way":"id:tvmaze","asked":["tvmaze"],"count":0,"kept":0,"flow_sure":0,"flow_maybe":0,"results":[],"dev":true}
+2026-12-03T19:17:03.188098974Z [KF-STEP] {"step":"search","source":"NinjaCentral","ms":0,"ok":true,"t":"2026-12-03T19:17:03.188Z","ref":"tt3444938:3:41","title":"The Tonight Show Starring Jimmy Fallon","way":"name","asked":["name"],"count":0,"kept":0,"flow_sure":0,"flow_maybe":0,"results":[],"dev":true}
+2026-12-03T19:17:03.188240873Z [KF-STEP] {"step":"search","source":"DrunkenSlug","ms":0,"ok":true,"t":"2026-12-03T19:17:03.188Z","ref":"tt3444938:3:41","title":"The Tonight Show Starring Jimmy Fallon","way":"id:imdb","asked":["imdb"],"count":11,"kept":11,"flow_sure":11,"flow_maybe":0,"results":[{"release":"Jimmy.Fallon.2016.03.14.Shailene.Woodley.720p.HDTV.x264-CROOKS","size":376689997,"flow":"sure","proof":"id","why":"the ID search returned it too; by its name alone: it names no season or episode (S03E41 wanted)"},{"release":"Jimmy.Fallon.2016.03.14.Shailene.Woodley.720p.HDTV.x264-CROOKS","size":376689997,"flow":"sure","proof":"id","why":"the ID search returned it too; by its name alone: it names no season or episode (S03E41 wanted)"},{"release":"Jimmy.Fallon.2016.03.14.Shailene.Woodley.720p.HDTV.x264-CROOKS","size":1545609927,"flow":"sure","proof":"id","why":"the ID search returned it too; by its name alone: it names no season or episode (S03E41 wanted)"},{"release":"Jimmy.Fallon.2016.03.14.Shailene.Woodley.720p.HDTV.x264-CROOKS","size":1545609860,"flow":"sure","proof":"id","why":"the ID search returned it too; by its name alone: it names no season or episode (S03E41 wanted)"},{"release":"Jimmy.Fallon.2016.03.14.Shailene.Woodley.720p.HDTV.x264-CROOKS","size":1544740692,"flow":"sure","proof":"id","why":"the ID search returned it too; by its name alone: it names no season or episode (S03E41 wanted)"},{"release":"Jimmy.Fallon.2016.03.14.Shailene.Woodley.HDTV.x264-CROOKS","size":479345822,"flow":"sure","proof":"id","why":"the ID search returned it too; by its name alone: it names no season or episode (S03E41 wanted)"},{"release":"Jimmy.Fallon.2016.03.14.Shailene.Woodley.HDTV.x264-CROOKS","size":479630856,"flow":"sure","proof":"id","why":"the ID search returned it too; by its name alone: it names no season or episode (S03E41 wanted)"},{"release":"Jimmy.Fallon.2016.03.14.Shailene.Woodley.HDTV.x264-CROOKS","size":479630889,"flow":"sure","proof":"id","why":"the ID search returned it too; by its name alone: it names no season or episode (S03E41 wanted)"},{"release":"Jimmy.Fallon.2015.11.23.Tim.Allen.720p.HDTV.x264-CROOKS","size":1241359920,"flow":"sure","why":"the name and air date fit"},{"release":"Jimmy.Fallon.2015.11.23.Tim.Allen.720p.HDTV.x264-CROOKS","size":1241359920,"flow":"sure","why":"the name and air date fit"},{"release":"Jimmy.Fallon.2015.11.23.Tim.Allen.720p.HDTV.x264-CROOKS","size":1241226884,"flow":"sure","why":"the name and air date fit"}],"dev":true}
+2026-12-03T19:17:03.188255229Z [KF-STEP] {"step":"search","source":"DrunkenSlug","ms":0,"ok":true,"t":"2026-12-03T19:17:03.188Z","ref":"tt3444938:3:41","title":"The Tonight Show Starring Jimmy Fallon","way":"id:tmdb","asked":["tmdb"],"count":11,"kept":11,"flow_sure":11,"flow_maybe":0,"results":[{"release":"Jimmy.Fallon.2016.03.14.Shailene.Woodley.720p.HDTV.x264-CROOKS","size":376689997,"flow":"sure","proof":"id","why":"the ID search returned it too; by its name alone: it names no season or episode (S03E41 wanted)"},{"release":"Jimmy.Fallon.2016.03.14.Shailene.Woodley.720p.HDTV.x264-CROOKS","size":376689997,"flow":"sure","proof":"id","why":"the ID search returned it too; by its name alone: it names no season or episode (S03E41 wanted)"},{"release":"Jimmy.Fallon.2016.03.14.Shailene.Woodley.720p.HDTV.x264-CROOKS","size":1545609927,"flow":"sure","proof":"id","why":"the ID search returned it too; by its name alone: it names no season or episode (S03E41 wanted)"},{"release":"Jimmy.Fallon.2016.03.14.Shailene.Woodley.720p.HDTV.x264-CROOKS","size":1545609860,"flow":"sure","proof":"id","why":"the ID search returned it too; by its name alone: it names no season or episode (S03E41 wanted)"},{"release":"Jimmy.Fallon.2016.03.14.Shailene.Woodley.720p.HDTV.x264-CROOKS","size":1544740692,"flow":"sure","proof":"id","why":"the ID search returned it too; by its name alone: it names no season or episode (S03E41 wanted)"},{"release":"Jimmy.Fallon.2016.03.14.Shailene.Woodley.HDTV.x264-CROOKS","size":479345822,"flow":"sure","proof":"id","why":"the ID search returned it too; by its name alone: it names no season or episode (S03E41 wanted)"},{"release":"Jimmy.Fallon.2016.03.14.Shailene.Woodley.HDTV.x264-CROOKS","size":479630856,"flow":"sure","proof":"id","why":"the ID search returned it too; by its name alone: it names no season or episode (S03E41 wanted)"},{"release":"Jimmy.Fallon.2016.03.14.Shailene.Woodley.HDTV.x264-CROOKS","size":479630889,"flow":"sure","proof":"id","why":"the ID search returned it too; by its name alone: it names no season or episode (S03E41 wanted)"},{"release":"Jimmy.Fallon.2015.11.23.Tim.Allen.720p.HDTV.x264-CROOKS","size":1241359920,"flow":"sure","why":"the name and air date fit"},{"release":"Jimmy.Fallon.2015.11.23.Tim.Allen.720p.HDTV.x264-CROOKS","size":1241359920,"flow":"sure","why":"the name and air date fit"},{"release":"Jimmy.Fallon.2015.11.23.Tim.Allen.720p.HDTV.x264-CROOKS","size":1241226884,"flow":"sure","why":"the name and air date fit"}],"dev":true}
+2026-12-03T19:17:03.188266963Z [KF-STEP] {"step":"search","source":"DrunkenSlug","ms":0,"ok":true,"t":"2026-12-03T19:17:03.188Z","ref":"tt3444938:3:41","title":"The Tonight Show Starring Jimmy Fallon","way":"id:tvdb","asked":["tvdb"],"count":11,"kept":11,"flow_sure":11,"flow_maybe":0,"results":[{"release":"Jimmy.Fallon.2016.03.14.Shailene.Woodley.720p.HDTV.x264-CROOKS","size":376689997,"flow":"sure","proof":"id","why":"the ID search returned it too; by its name alone: it names no season or episode (S03E41 wanted)"},{"release":"Jimmy.Fallon.2016.03.14.Shailene.Woodley.720p.HDTV.x264-CROOKS","size":376689997,"flow":"sure","proof":"id","why":"the ID search returned it too; by its name alone: it names no season or episode (S03E41 wanted)"},{"release":"Jimmy.Fallon.2016.03.14.Shailene.Woodley.720p.HDTV.x264-CROOKS","size":1545609927,"flow":"sure","proof":"id","why":"the ID search returned it too; by its name alone: it names no season or episode (S03E41 wanted)"},{"release":"Jimmy.Fallon.2016.03.14.Shailene.Woodley.720p.HDTV.x264-CROOKS","size":1545609860,"flow":"sure","proof":"id","why":"the ID search returned it too; by its name alone: it names no season or episode (S03E41 wanted)"},{"release":"Jimmy.Fallon.2016.03.14.Shailene.Woodley.720p.HDTV.x264-CROOKS","size":1544740692,"flow":"sure","proof":"id","why":"the ID search returned it too; by its name alone: it names no season or episode (S03E41 wanted)"},{"release":"Jimmy.Fallon.2016.03.14.Shailene.Woodley.HDTV.x264-CROOKS","size":479345822,"flow":"sure","proof":"id","why":"the ID search returned it too; by its name alone: it names no season or episode (S03E41 wanted)"},{"release":"Jimmy.Fallon.2016.03.14.Shailene.Woodley.HDTV.x264-CROOKS","size":479630856,"flow":"sure","proof":"id","why":"the ID search returned it too; by its name alone: it names no season or episode (S03E41 wanted)"},{"release":"Jimmy.Fallon.2016.03.14.Shailene.Woodley.HDTV.x264-CROOKS","size":479630889,"flow":"sure","proof":"id","why":"the ID search returned it too; by its name alone: it names no season or episode (S03E41 wanted)"},{"release":"Jimmy.Fallon.2015.11.23.Tim.Allen.720p.HDTV.x264-CROOKS","size":1241359920,"flow":"sure","why":"the name and air date fit"},{"release":"Jimmy.Fallon.2015.11.23.Tim.Allen.720p.HDTV.x264-CROOKS","size":1241359920,"flow":"sure","why":"the name and air date fit"},{"release":"Jimmy.Fallon.2015.11.23.Tim.Allen.720p.HDTV.x264-CROOKS","size":1241226884,"flow":"sure","why":"the name and air date fit"}],"dev":true}
+2026-12-03T19:17:03.188275236Z [KF-STEP] {"step":"search","source":"DrunkenSlug","ms":0,"ok":true,"t":"2026-12-03T19:17:03.188Z","ref":"tt3444938:3:41","title":"The Tonight Show Starring Jimmy Fallon","way":"id:tvmaze","asked":["tvmaze"],"count":11,"kept":11,"flow_sure":11,"flow_maybe":0,"results":[{"release":"Jimmy.Fallon.2016.03.14.Shailene.Woodley.720p.HDTV.x264-CROOKS","size":376689997,"flow":"sure","proof":"id","why":"the ID search returned it too; by its name alone: it names no season or episode (S03E41 wanted)"},{"release":"Jimmy.Fallon.2016.03.14.Shailene.Woodley.720p.HDTV.x264-CROOKS","size":376689997,"flow":"sure","proof":"id","why":"the ID search returned it too; by its name alone: it names no season or episode (S03E41 wanted)"},{"release":"Jimmy.Fallon.2016.03.14.Shailene.Woodley.720p.HDTV.x264-CROOKS","size":1545609927,"flow":"sure","proof":"id","why":"the ID search returned it too; by its name alone: it names no season or episode (S03E41 wanted)"},{"release":"Jimmy.Fallon.2016.03.14.Shailene.Woodley.720p.HDTV.x264-CROOKS","size":1545609860,"flow":"sure","proof":"id","why":"the ID search returned it too; by its name alone: it names no season or episode (S03E41 wanted)"},{"release":"Jimmy.Fallon.2016.03.14.Shailene.Woodley.720p.HDTV.x264-CROOKS","size":1544740692,"flow":"sure","proof":"id","why":"the ID search returned it too; by its name alone: it names no season or episode (S03E41 wanted)"},{"release":"Jimmy.Fallon.2016.03.14.Shailene.Woodley.HDTV.x264-CROOKS","size":479345822,"flow":"sure","proof":"id","why":"the ID search returned it too; by its name alone: it names no season or episode (S03E41 wanted)"},{"release":"Jimmy.Fallon.2016.03.14.Shailene.Woodley.HDTV.x264-CROOKS","size":479630856,"flow":"sure","proof":"id","why":"the ID search returned it too; by its name alone: it names no season or episode (S03E41 wanted)"},{"release":"Jimmy.Fallon.2016.03.14.Shailene.Woodley.HDTV.x264-CROOKS","size":479630889,"flow":"sure","proof":"id","why":"the ID search returned it too; by its name alone: it names no season or episode (S03E41 wanted)"},{"release":"Jimmy.Fallon.2015.11.23.Tim.Allen.720p.HDTV.x264-CROOKS","size":1241359920,"flow":"sure","why":"the name and air date fit"},{"release":"Jimmy.Fallon.2015.11.23.Tim.Allen.720p.HDTV.x264-CROOKS","size":1241359920,"flow":"sure","why":"the name and air date fit"},{"release":"Jimmy.Fallon.2015.11.23.Tim.Allen.720p.HDTV.x264-CROOKS","size":1241226884,"flow":"sure","why":"the name and air date fit"}],"dev":true}
+2026-12-03T19:17:03.188349020Z [KF-STEP] {"step":"search","source":"DrunkenSlug","ms":0,"ok":true,"t":"2026-12-03T19:17:03.188Z","ref":"tt3444938:3:41","title":"The Tonight Show Starring Jimmy Fallon","way":"name","asked":["name"],"count":47,"kept":0,"flow_sure":0,"flow_maybe":0,"results":[{"release":"Emma Roberts - interview - The Tonight Show Starring Jimmy Fallon S01E333 2015-09-18 1080i HDTV DD5.1","flow":"dropped","why":"it is S01E333, not S03E41"},{"release":"Carrie Underwood - The Tonight Show Starring Jimmy Fallon S01E327 2015-09-10 1080i HDTV DD5.1","flow":"dropped","why":"it is S01E327, not S03E41"},{"release":"Victoria Justice - The Tonight Show Starring Jimmy Fallon S01E320 2015-08-31 1080i HDTV DD5.1","flow":"dropped","why":"it is S01E320, not S03E41"},{"release":"Tatiana Maslany - The Tonight Show Starring Jimmy Fallon S01E319 2015-08-21 1080i HDTV DD5.1","flow":"dropped","why":"it is S01E319, not S03E41"},{"release":"Kristen Stewart - The Tonight Show Starring Jimmy Fallon S01E311 2015-08-11 1080i HDTV DD5.1","flow":"dropped","why":"it is S01E311, not S03E41"},{"release":"Katie Holmes - The Tonight Show Starring Jimmy Fallon S01E298 2015-07-23 1080i HDTV DD5.1","flow":"dropped","why":"it is S01E298, not S03E41"},{"release":"Elle Fanning - The Tonight Show Starring Jimmy Fallon S01E321 2015-09-01 1080i HDTV DD5.1","flow":"dropped","why":"it is S01E321, not S03E41"},{"release":"Bella Thorne - The Tonight Show Starring Jimmy Fallon S01E303 2015-07-30 1080i HDTV DD5.1","flow":"dropped","why":"it is S01E303, not S03E41"},{"release":"Bel Powley - The Tonight Show Starring Jimmy Fallon S01E323 2015-09-03 1080i HDTV DD5.1","flow":"dropped","why":"it is S01E323, not S03E41"},{"release":"Alison Brie - The Tonight Show Starring Jimmy Fallon S01E324 2015-09-04 1080i HDTV DD5.1","flow":"dropped","why":"it is S01E324, not S03E41"},{"release":"Alicia Vikander - The Tonight Show Starring Jimmy Fallon S01E313 2015-08-13 1080i HDTV DD5.1","flow":"dropped","why":"it is S01E313, not S03E41"},{"release":"Echosmith - Let's Love - The Tonight Show Starring Jimmy Fallon S01E290 2015-07-13 1080i HDTV DD5.1","flow":"dropped","why":"it is S01E290, not S03E41"},{"release":"Kacey Musgraves - Biscuits - The Tonight Show Starring Jimmy Fallon S01E277 2015-06-09 1080i HDTV DD5.1","flow":"dropped","why":"it is S01E277, not S03E41"},{"release":"Jennette McCurdy - The Tonight Show Starring Jimmy Fallon S01E279 2015-06-11 1080i HDTV DD5.1","flow":"dropped","why":"it is S01E279, not S03E41"},{"release":"Amanda Seyfried - The Tonight Show Starring Jimmy Fallon S01E275 2015-06-05 1080i HDTV DD5.1","flow":"dropped","why":"it is S01E275, not S03E41"},{"release":"Victoria Justice - The Tonight Show Starring Jimmy Fallon S01E196 2015-01-16 1080i HDTV DD5.1","flow":"dropped","why":"it is S01E196, not S03E41"},{"release":"Victoria Justice - The Tonight Show Starring Jimmy Fallon S01E196 2015-01-16 1080i HDTV DD5.1 MPEG2-TrollHD","flow":"dropped","why":"it is S01E196, not S03E41"},{"release":"Vanessa Hudgens - The Tonight Show Starring Jimmy Fallon S01E245 2015-04-10 1080i HDTV DD5.1","flow":"dropped","why":"it is S01E245, not S03E41"},{"release":"Vanessa Hudgens - The Tonight Show Starring Jimmy Fallon S01E245 2015-04-10 1080i HDTV DD5.1 MPEG2-TrollHD","flow":"dropped","why":"it is S01E245, not S03E41"},{"release":"Tori Kelly - Nobody Love - The Tonight Show Starring Jimmy Fallon S01E252 2015-04-28 1080i HDTV DD5.1","flow":"dropped","why":"it is S01E252, not S03E41"},{"release":"Tori Kelly - Nobody Love - The Tonight Show Starring Jimmy Fallon S01E252 2015-04-28 1080i HDTV DD5.1 MPEG2-TrollHD","flow":"dropped","why":"it is S01E252, not S03E41"},{"release":"Taylor Swift - The Tonight Show Starring Jimmy Fallon S01E213 2015-02-17 1080i HDTV DD5.1","flow":"dropped","why":"it is S01E213, not S03E41"},{"release":"Taylor Swift - The Tonight Show Starring Jimmy Fallon S01E213 2015-02-17 1080i HDTV DD5.1 MPEG2-TrollHD","flow":"dropped","why":"it is S01E213, not S03E41"},{"release":"Sophia Bush - The Tonight Show Starring Jimmy Fallon S01E242 2015-04-07 1080i HDTV DD5.1","flow":"dropped","why":"it is S01E242, not S03E41"},{"release":"Sophia Bush - The Tonight Show Starring Jimmy Fallon S01E242 2015-04-07 1080i HDTV DD5.1 MPEG2-TrollHD","flow":"dropped","why":"it is S01E242, not S03E41"},{"release":"Rosie Huntington-Whiteley - The Tonight Show Starring Jimmy Fallon S01E263 2015-05-13 1080i HDTV DD5.1","flow":"dropped","why":"it is S01E263, not S03E41"},{"release":"Rosamund Pike - The Tonight Show Starring Jimmy Fallon S01E206 2015-02-05 1080i HDTV DD5.1","flow":"dropped","why":"it is S01E206, not S03E41"},{"release":"Rosamund Pike - The Tonight Show Starring Jimmy Fallon S01E206 2015-02-05 1080i HDTV DD5.1 MPEG2-TrollHD","flow":"dropped","why":"it is S01E206, not S03E41"},{"release":"Maddie & Tae - Fly - The Tonight Show Starring Jimmy Fallon S01E201 2015-01-23 1080i HDTV DD5.1","flow":"dropped","why":"it is S01E201, not S03E41"},{"release":"Maddie & Tae - Fly - The Tonight Show Starring Jimmy Fallon S01E201 2015-01-23 1080i HDTV DD5.1 MPEG2-TrollHD","flow":"dropped","why":"it is S01E201, not S03E41"},{"release":"Kate Bosworth - The Tonight Show Starring Jimmy Fallon S01E191 2015-01-09 1080i HDTV DD5.1","flow":"dropped","why":"it is S01E191, not S03E41"},{"release":"Kate Bosworth - The Tonight Show Starring Jimmy Fallon S01E191 2015-01-09 1080i HDTV DD5.1 MPEG2-TrollHD","flow":"dropped","why":"it is S01E191, not S03E41"},{"release":"Grace Helbig - The Tonight Show Starring Jimmy Fallon S01E233 2015-03-25 1080i HDTV DD5.1","flow":"dropped","why":"it is S01E233, not S03E41"},{"release":"Grace Helbig - The Tonight Show Starring Jimmy Fallon S01E233 2015-03-25 1080i HDTV DD5.1 MPEG2-TrollHD","flow":"dropped","why":"it is S01E233, not S03E41"},{"release":"Elizabeth Olsen - The Tonight Show Starring Jimmy Fallon S01E250 2015-04-24 1080i HDTV DD5.1","flow":"dropped","why":"it is S01E250, not S03E41"},{"release":"Elizabeth Olsen - The Tonight Show Starring Jimmy Fallon S01E250 2015-04-24 1080i HDTV DD5.1 MPEG2-TrollHD","flow":"dropped","why":"it is S01E250, not S03E41"},{"release":"Carrie Underwood - Something In The Water - The Tonight Show Starring Jimmy Fallon S01E175 2014-12-08 1080i HDTV DD5.1","flow":"dropped","why":"it is S01E175, not S03E41"},{"release":"Carrie Underwood - Something In The Water - The Tonight Show Starring Jimmy Fallon S01E175 2014-12-08 1080i HDTV DD5.1 MPEG2-TrollHD","flow":"dropped","why":"it is S01E175, not S03E41"},{"release":"Ariana Grande - The Tonight Show Starring Jimmy Fallon S01E230 2015-03-20 1080i HDTV DD5.1","flow":"dropped","why":"it is S01E230, not S03E41"},{"release":"Ariana Grande - The Tonight Show Starring Jimmy Fallon S01E230 2015-03-20 1080i HDTV DD5.1 MPEG2-TrollHD","flow":"dropped","why":"it is S01E230, not S03E41"},{"release":"Anna Kendrick - The Tonight Show Starring Jimmy Fallon S01E262 2015-05-12 1080i HDTV DD5.1","flow":"dropped","why":"it is S01E262, not S03E41"},{"release":"Anna Kendrick - The Tonight Show Starring Jimmy Fallon S01E262 2015-05-12 1080i HDTV DD5.1 MPEG2-TrollHD","flow":"dropped","why":"it is S01E262, not S03E41"},{"release":"Echosmith - Cool Kids - The Tonight Show Starring Jimmy Fallon S01E162 2014-11-13 1080i HDTV DD5.1","flow":"dropped","why":"it is S01E162, not S03E41"},{"release":"Chloe Grace Moretz - interview - The Tonight Show Starring Jimmy Fallon S01E36 2014-04-07 1080i HDTV DD5.1","flow":"dropped","why":"it is S01E36, not S03E41"},{"release":"Chloe Grace Moretz - interview - The Tonight Show Starring Jimmy Fallon S01E36 2014-04-07 1080i HDTV DD5.1 MPEG2-TrollHD","flow":"dropped","why":"it is S01E36, not S03E41"},{"release":"Shailene Woodley - interview - The Tonight Show Starring Jimmy Fallon S01E18 2014-03-12 1080i HDTV DD5.1","flow":"dropped","why":"it is S01E18, not S03E41"},{"release":"Shailene Woodley - interview - The Tonight Show Starring Jimmy Fallon S01E18 2014-03-12 1080i HDTV DD5.1 MPEG2-TrollHD","flow":"dropped","why":"it is S01E18, not S03E41"}],"dev":true}
+2026-12-03T19:17:03.192091717Z 
+2026-12-03T19:17:03.192103128Z ═══ Results Processing ════════════════════════════════════════
+2026-12-03T19:17:03.192112148Z 📊 Found 11 Release(s) on the indexers
+2026-12-03T19:17:03.201971353Z 📊 Returning 11 streams after filtering
+2026-12-03T19:17:03.201990401Z 
+2026-12-03T19:17:03.201991769Z ═══ Final Results ═════════════════════════════════════════════
+2026-12-03T19:17:03.201993315Z 📊 Final results (after filtering + sorting):
+2026-12-03T19:17:03.201994575Z      1. 🎬 Jimmy.Fallon.2016.03.14.Shailene.Woodley.720p.HDTV.x264-CROOKS [DrunkenSlug]
+2026-12-03T19:17:03.201995869Z      2. 🎬 Jimmy.Fallon.2016.03.14.Shailene.Woodley.720p.HDTV.x264-CROOKS [DrunkenSlug]
+2026-12-03T19:17:03.201997097Z      3. 🎬 Jimmy.Fallon.2016.03.14.Shailene.Woodley.720p.HDTV.x264-CROOKS [DrunkenSlug]
+2026-12-03T19:17:03.201998322Z      4. 🎬 Jimmy.Fallon.2015.11.23.Tim.Allen.720p.HDTV.x264-CROOKS [DrunkenSlug]
+2026-12-03T19:17:03.201999546Z      5. 🎬 Jimmy.Fallon.2015.11.23.Tim.Allen.720p.HDTV.x264-CROOKS [DrunkenSlug]
+2026-12-03T19:17:03.202000741Z      6. 🎬 Jimmy.Fallon.2015.11.23.Tim.Allen.720p.HDTV.x264-CROOKS [DrunkenSlug]
+2026-12-03T19:17:03.202001930Z      7. 🎬 Jimmy.Fallon.2016.03.14.Shailene.Woodley.720p.HDTV.x264-CROOKS [DrunkenSlug]
+2026-12-03T19:17:03.202003173Z      8. 🎬 Jimmy.Fallon.2016.03.14.Shailene.Woodley.720p.HDTV.x264-CROOKS [DrunkenSlug]
+2026-12-03T19:17:03.202004393Z      9. 🎬 Jimmy.Fallon.2016.03.14.Shailene.Woodley.HDTV.x264-CROOKS [DrunkenSlug]
+2026-12-03T19:17:03.202005705Z     10. 🎬 Jimmy.Fallon.2016.03.14.Shailene.Woodley.HDTV.x264-CROOKS [DrunkenSlug]
+2026-12-03T19:17:03.202006919Z     11. 🎬 Jimmy.Fallon.2016.03.14.Shailene.Woodley.HDTV.x264-CROOKS [DrunkenSlug]
+2026-12-03T19:17:03.202008189Z [KF-STEP] {"step":"list_filter","ms":3,"ok":true,"t":"2026-12-03T19:17:03.201Z","ref":"tt3444938:3:41","results":11,"kept":11,"dev":true}
+2026-12-03T19:17:03.202010226Z [KF-STEP] {"step":"list_sort","ms":4,"ok":true,"t":"2026-12-03T19:17:03.201Z","ref":"tt3444938:3:41","dev":true}
+2026-12-03T19:17:03.215619030Z [KF-STEP] {"step":"regeneration_group","ms":13,"ok":true,"t":"2026-12-03T19:17:03.215Z","ref":"tt3444938:3:41","candidates":11,"groups":17,"dev":true}
+2026-12-03T19:17:03.215656044Z 🔄 Created Regeneration group 952b1161-b52 with 11 candidates
+2026-12-03T19:17:03.225419120Z [KF-STEP] {"step":"list_build","ms":24,"ok":true,"t":"2026-12-03T19:17:03.225Z","ref":"tt3444938:3:41","streams":12,"dev":true}
+2026-12-03T19:17:03.226748055Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt3444938:3:41] Head start: checking its Sources before a press
+2026-12-03T19:17:03.226853092Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt3444938:3:41] Starting — 11 candidate(s), pool size 3, sure first then list order, wait times: (movies=30s, tv=15s, pack=30s)
+2026-12-03T19:17:03.227034259Z [KF-STEP] {"step":"head_start","ms":0,"ok":true,"t":"2026-12-03T19:17:03.226Z","ref":"tt3444938:3:41","dev":true}
+2026-12-03T19:17:03.227587037Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt3444938:3:41] [grab #1]   📥 Downloading NZB from indexer: http://host.docker.internal:1340/drunkenslug/nzb/aHR0cHM6Ly9kcnVua2Vuc2x1Zy5jb20...
+2026-12-03T19:17:03.227609117Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt3444938:3:41] [grab #2]   📥 Downloading NZB from indexer: http://host.docker.internal:1340/drunkenslug/nzb/aHR0cHM6Ly9kcnVua2Vuc2x1Zy5jb20...
+2026-12-03T19:17:03.227621131Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt3444938:3:41] [grab #3]   📥 Downloading NZB from indexer: http://host.docker.internal:1340/drunkenslug/nzb/aHR0cHM6Ly9kcnVua2Vuc2x1Zy5jb20...
+2026-12-03T19:17:03.229233976Z [KF-STEP] {"step":"list","ms":4730,"ok":true,"t":"2026-12-03T19:17:03.229Z","ref":"tt3444938:3:41","cache":"miss","streams":12,"backup":"asked","backup_why":"nothing found","cpu_ms":701,"gc_ms":14,"gc_n":10,"loop_max_ms":34,"loop_p99_ms":1,"elu":0.06,"heap_mb":216,"dev":true}
+2026-12-03T19:17:03.678095776Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt3444938:3:41] [grab #3]   ✅ NZB downloaded (201934 bytes)
+2026-12-03T19:17:03.704586665Z   [jimmy.fallon.2016.03.14.s] 45 files (0 video, 27 archive)
+2026-12-03T19:17:03.704610410Z   [jimmy.fallon.2016.03.14.s] Checking archive: jimmy.fallon.2016.03.14.shailene.woodley.720p.hdtv.x264-crooks.rar
+2026-12-03T19:17:03.704612374Z   [jimmy.fallon.2016.03.14.s] 🔍 Inspecting archive header...
+2026-12-03T19:17:04.139269339Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt3444938:3:41] [grab #1]   ✅ NZB downloaded (193418 bytes)
+2026-12-03T19:17:04.171067643Z   [jimmy.fallon.2016.03.14.s] 45 files (0 video, 27 archive)
+2026-12-03T19:17:04.171091386Z   [jimmy.fallon.2016.03.14.s] Checking archive: jimmy.fallon.2016.03.14.shailene.woodley.720p.hdtv.x264-crooks.rar
+2026-12-03T19:17:04.171093846Z   [jimmy.fallon.2016.03.14.s] 🔍 Inspecting archive header...
+2026-12-03T19:17:04.174767753Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt3444938:3:41] [grab #2]   ✅ NZB downloaded (202241 bytes)
+2026-12-03T19:17:04.188460462Z   [jimmy.fallon.2016.03.14.s] 45 files (0 video, 27 archive)
+2026-12-03T19:17:04.188484853Z   [jimmy.fallon.2016.03.14.s] Checking archive: jimmy.fallon.2016.03.14.shailene.woodley.720p.hdtv.x264-crooks.rar
+2026-12-03T19:17:04.188487206Z   [jimmy.fallon.2016.03.14.s] 🔍 Inspecting archive header...
+2026-12-03T19:17:04.646693316Z   [jimmy.fallon.2016.03.14.s] Archive: rar4, encrypted=false, compression=stored, 1 files [MKV]
+2026-12-03T19:17:04.646738452Z   [jimmy.fallon.2016.03.14.s]   files: jimmy.fallon.2016.03.14.shailene.woodley.720p.hdtv.x264-crooks.mkv
+2026-12-03T19:17:04.647193178Z   [jimmy.fallon.2016.03.14.s] Multi-part: sampling across 3 parts
+2026-12-03T19:17:04.647203452Z   [jimmy.fallon.2016.03.14.s] Checking 3 segments across 1 provider(s)
+2026-12-03T19:17:04.664085203Z   [jimmy.fallon.2016.03.14.s] Archive: rar4, encrypted=false, compression=stored, 1 files [MKV]
+2026-12-03T19:17:04.664112846Z   [jimmy.fallon.2016.03.14.s]   files: jimmy.fallon.2016.03.14.shailene.woodley.720p.hdtv.x264-crooks.mkv
+2026-12-03T19:17:04.664437663Z   [jimmy.fallon.2016.03.14.s] Multi-part: sampling across 3 parts
+2026-12-03T19:17:04.664446475Z   [jimmy.fallon.2016.03.14.s] Checking 3 segments across 1 provider(s)
+2026-12-03T19:17:04.694965124Z   [jimmy.fallon.2016.03.14.s] Result: 3/3 found (Newshosting (3/3))
+2026-12-03T19:17:04.694996243Z   [jimmy.fallon.2016.03.14.s] → Verified: stored archive
+2026-12-03T19:17:04.695011001Z [KF-STEP] {"step":"play_check","source":"DrunkenSlug","ms":1016,"ok":true,"t":"2026-12-03T19:17:04.694Z","ref":"tt3444938:3:41","title":"Jimmy.Fallon.2016.03.14.Shailene.Woodley.720p.HDTV.x264-CROOKS","status":"verified_stored","conns":3,"conns_cap":12,"dev":true}
+2026-12-03T19:17:04.715732839Z   [jimmy.fallon.2016.03.14.s] Result: 3/3 found (Newshosting (3/3))
+2026-12-03T19:17:04.715761251Z   [jimmy.fallon.2016.03.14.s] → Verified: stored archive
+2026-12-03T19:17:04.715764459Z [KF-STEP] {"step":"play_check","source":"DrunkenSlug","ms":540,"ok":true,"t":"2026-12-03T19:17:04.715Z","ref":"tt3444938:3:41","title":"Jimmy.Fallon.2016.03.14.Shailene.Woodley.720p.HDTV.x264-CROOKS","status":"verified_stored","conns":3,"conns_cap":12,"dev":true}
+2026-12-03T19:17:04.740757583Z   [jimmy.fallon.2016.03.14.s] Archive: rar4, encrypted=false, compression=stored, 1 files [MKV]
+2026-12-03T19:17:04.740793193Z   [jimmy.fallon.2016.03.14.s]   files: jimmy.fallon.2016.03.14.shailene.woodley.720p.hdtv.x264-crooks.mkv
+2026-12-03T19:17:04.740889395Z   [jimmy.fallon.2016.03.14.s] Multi-part: sampling across 3 parts
+2026-12-03T19:17:04.740893769Z   [jimmy.fallon.2016.03.14.s] Checking 3 segments across 1 provider(s)
+2026-12-03T19:17:04.779212278Z   [jimmy.fallon.2016.03.14.s] Result: 3/3 found (Newshosting (3/3))
+2026-12-03T19:17:04.779279222Z   [jimmy.fallon.2016.03.14.s] → Verified: stored archive
+2026-12-03T19:17:04.779292779Z [KF-STEP] {"step":"play_check","source":"DrunkenSlug","ms":639,"ok":true,"t":"2026-12-03T19:17:04.778Z","ref":"tt3444938:3:41","title":"Jimmy.Fallon.2016.03.14.Shailene.Woodley.720p.HDTV.x264-CROOKS","status":"verified_stored","conns":3,"conns_cap":12,"dev":true}
+2026-12-03T19:17:04.779311964Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt3444938:3:41] 🚀 Submitting #1 Jimmy.Fallon.2016.03.14.Shailene.Woodley.720p.HDTV.x264-CROOKS [DrunkenSlug] to the Backend
+2026-12-03T19:17:04.779323830Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt3444938:3:41] [prepare #1] 🆕 Starting new stream preparation: Jimmy.Fallon.2016.03.14.Shailene.Woodley.720p.HDTV.x264-CROOKS
+2026-12-03T19:17:04.779334463Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt3444938:3:41] [prepare #1]   💾 Using cached NZB from health check (193418 bytes)
+2026-12-03T19:17:04.779349689Z [KF-STEP] {"step":"nzb_fetch","source":"DrunkenSlug","ms":0,"ok":true,"t":"2026-12-03T19:17:04.779Z","ref":"tt3444938:3:41","title":"Jimmy.Fallon.2016.03.14.Shailene.Woodley.720p.HDTV.x264-CROOKS","dev":true}
+2026-12-03T19:17:04.780548756Z [KF-STEP] {"step":"unscramble","source":"DrunkenSlug","ms":1,"ok":true,"t":"2026-12-03T19:17:04.780Z","ref":"tt3444938:3:41","title":"Jimmy.Fallon.2016.03.14.Shailene.Woodley.720p.HDTV.x264-CROOKS","wait_ms":0,"result":"not-scrambled","parts":0,"dev":true}
+2026-12-03T19:17:04.781051457Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt3444938:3:41] [prepare #1]   📤 Sending Source to AltMount (waits up to 15s)
+2026-12-03T19:17:05.734998260Z [KF-STEP] {"step":"import_wait","source":"DrunkenSlug","ms":954,"ok":true,"t":"2026-12-03T19:17:05.734Z","ref":"tt3444938:3:41","title":"Jimmy.Fallon.2016.03.14.Shailene.Woodley.720p.HDTV.x264-CROOKS","includes_upload":true,"job":"16","dev":true}
+2026-12-03T19:17:05.735007017Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt3444938:3:41] [prepare #1]   ✅ AltMount prepared the Source (streamable)
+2026-12-03T19:17:05.737249677Z [KF-STEP] {"step":"first_byte","source":"DrunkenSlug","ms":3,"ok":true,"t":"2026-12-03T19:17:05.737Z","ref":"tt3444938:3:41","title":"Jimmy.Fallon.2016.03.14.Shailene.Woodley.720p.HDTV.x264-CROOKS","job":"16","dev":true}
+2026-12-03T19:17:05.737742028Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt3444938:3:41] [prepare #1] ✅ Stream ready: Jimmy.Fallon.2016.03.14.Shailene.Woodley.720p.HDTV.x264-CROOKS
+2026-12-03T19:17:05.737807543Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt3444938:3:41] ✅ Resolved in 2.5s — Jimmy.Fallon.2016.03.14.Shailene.Woodley.720p.HDTV.x264-CROOKS [DrunkenSlug]
+2026-12-03T19:17:05.738030185Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt3444938:3:41] ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+2026-12-03T19:17:05.738039357Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt3444938:3:41]   3 checked · 3 healthy · 0 dead · 0 skipped · 3 grabbed · 2.5s
+2026-12-03T19:17:05.738046538Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt3444938:3:41]   ⚙️  pool: 3 · list order · only the Source played is prepared · at most 30 grabs
+2026-12-03T19:17:05.738049160Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt3444938:3:41] ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+2026-12-03T19:17:05.738055482Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt3444938:3:41]   #1 [MKV · 1.24 GB] Jimmy.Fallon.2016.03.14.Shailene.Woodley.720p.HDTV.x264-CROO [DrunkenSlug] → primary
+2026-12-03T19:17:05.738057927Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt3444938:3:41]   #2 [MKV] Jimmy.Fallon.2016.03.14.Shailene.Woodley.720p.HDTV.x264-CROO [DrunkenSlug] → standby
+2026-12-03T19:17:05.738062931Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt3444938:3:41]   #3 [MKV] Jimmy.Fallon.2016.03.14.Shailene.Woodley.720p.HDTV.x264-CROO [DrunkenSlug] → standby
+2026-12-03T19:17:08.229815442Z 🎟️ /stream hit: kind=play_entry filename=play-entry q=[t] ua=Python-urllib/3.14
+2026-12-03T19:17:08.229847938Z   📊 Streaming : 6 requests, 0 disconnects in last 30s
+2026-12-03T19:17:08.231101709Z ▶️ Lobby: serving the Play entry's result for c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt3444938:3:41
+2026-12-03T19:17:08.231771540Z [KF-STEP] {"step":"played","source":"DrunkenSlug","ms":0,"ok":true,"t":"2026-12-03T19:17:08.231Z","title":"Jimmy.Fallon.2016.03.14.Shailene.Woodley.720p.HDTV.x264-CROOKS","flow":"sure","proof":"id","video":"jimmy.fallon.2016.03.14.shailene.woodley.720p.hdtv.x264-crooks.mkv","dev":true}
+2026-12-03T19:17:08.231777417Z   📡 Dual-Stage Proxy 302 streaming: /complete/kaijuflow/Jimmy.Fallon.2016.03.14.Shailene.Woodley.720p.HDTV.x264-CROOKS/jimmy.fallon.2016.03.14.shailene.woodley.720p.hdtv.x264-crooks.mkv (1.24 GB)
+2026-12-03T19:17:23.236134279Z 🎟️ /stream hit: kind=play_entry filename=play-entry q=[t] ua=Python-urllib/3.14
+2026-12-03T19:17:23.238536870Z ▶️ Lobby: cached resolve served (sk=c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt3444938:3:41)
+2026-12-03T19:17:23.238674826Z [KF-STEP] {"step":"played","source":"DrunkenSlug","ms":0,"ok":true,"t":"2026-12-03T19:17:23.238Z","title":"Jimmy.Fallon.2016.03.14.Shailene.Woodley.720p.HDTV.x264-CROOKS","flow":"sure","proof":"id","video":"jimmy.fallon.2016.03.14.shailene.woodley.720p.hdtv.x264-crooks.mkv","dev":true}
+2026-12-03T19:17:38.235975072Z 🎟️ /stream hit: kind=play_entry filename=play-entry q=[t] ua=Python-urllib/3.14
+2026-12-03T19:17:38.236008112Z   📊 Streaming : 7 requests, 0 disconnects in last 30s
+2026-12-03T19:17:43.237828491Z ▶️ Lobby: cached resolve served (sk=c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt3444938:3:41)
+2026-12-03T19:17:43.237877114Z [KF-STEP] {"step":"played","source":"DrunkenSlug","ms":0,"ok":true,"t":"2026-12-03T19:17:43.237Z","title":"Jimmy.Fallon.2016.03.14.Shailene.Woodley.720p.HDTV.x264-CROOKS","flow":"sure","proof":"id","video":"jimmy.fallon.2016.03.14.shailene.woodley.720p.hdtv.x264-crooks.mkv","dev":true}
+2026-12-03T19:17:53.236194025Z 🎟️ /stream hit: kind=play_entry filename=play-entry q=[t] ua=Python-urllib/3.14
+2026-12-03T19:17:58.238259178Z ▶️ Lobby: cached resolve served (sk=c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt3444938:3:41)
+2026-12-03T19:18:03.237960191Z [KF-STEP] {"step":"played","source":"DrunkenSlug","ms":0,"ok":true,"t":"2026-12-03T19:18:03.237Z","title":"Jimmy.Fallon.2016.03.14.Shailene.Woodley.720p.HDTV.x264-CROOKS","flow":"sure","proof":"id","video":"jimmy.fallon.2016.03.14.shailene.woodley.720p.hdtv.x264-crooks.mkv","dev":true}
+2026-12-03T19:18:08.236045499Z 🎟️ /stream hit: kind=play_entry filename=play-entry q=[t] ua=Python-urllib/3.14
+2026-12-03T19:18:08.236088180Z   📊 Streaming : 6 requests, 0 disconnects in last 30s
+2026-12-03T19:18:13.244897487Z ▶️ Lobby: cached resolve served (sk=c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt3444938:3:41)
+2026-12-03T19:18:23.235683951Z 🎟️ /stream hit: kind=play_entry filename=play-entry q=[t] ua=Python-urllib/3.14
+2026-12-03T19:18:23.237765411Z [KF-STEP] {"step":"played","source":"DrunkenSlug","ms":0,"ok":true,"t":"2026-12-03T19:18:23.237Z","title":"Jimmy.Fallon.2016.03.14.Shailene.Woodley.720p.HDTV.x264-CROOKS","flow":"sure","proof":"id","video":"jimmy.fallon.2016.03.14.shailene.woodley.720p.hdtv.x264-crooks.mkv","dev":true}
+2026-12-03T19:18:33.242667702Z ▶️ Lobby: cached resolve served (sk=c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt3444938:3:41)
+2026-12-03T19:18:38.240213893Z 🎟️ /stream hit: kind=play_entry filename=play-entry q=[t] ua=Python-urllib/3.14
+2026-12-03T19:18:38.240263261Z   📊 Streaming : 6 requests, 0 disconnects in last 30s
+2026-12-03T19:18:38.242149588Z [KF-STEP] {"step":"played","source":"DrunkenSlug","ms":0,"ok":true,"t":"2026-12-03T19:18:38.242Z","title":"Jimmy.Fallon.2016.03.14.Shailene.Woodley.720p.HDTV.x264-CROOKS","flow":"sure","proof":"id","video":"jimmy.fallon.2016.03.14.shailene.woodley.720p.hdtv.x264-crooks.mkv","dev":true}
+2026-12-03T19:18:48.242540060Z ▶️ Lobby: cached resolve served (sk=c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt3444938:3:41)
+2026-12-03T19:18:58.237696009Z 🎟️ /stream hit: kind=play_entry filename=play-entry q=[t] ua=Python-urllib/3.14
+2026-12-03T19:18:58.242921153Z [KF-STEP] {"step":"played","source":"DrunkenSlug","ms":0,"ok":true,"t":"2026-12-03T19:18:58.242Z","title":"Jimmy.Fallon.2016.03.14.Shailene.Woodley.720p.HDTV.x264-CROOKS","flow":"sure","proof":"id","video":"jimmy.fallon.2016.03.14.shailene.woodley.720p.hdtv.x264-crooks.mkv","dev":true}
+2026-12-03T19:19:03.242458077Z ▶️ Lobby: cached resolve served (sk=c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt3444938:3:41)
+2026-12-03T19:19:13.237986762Z   📊 Streaming : 7 requests, 0 disconnects in last 30s
+2026-12-03T19:19:18.237806332Z 🎟️ /stream hit: kind=play_entry filename=play-entry q=[t] ua=Python-urllib/3.14
+2026-12-03T19:19:18.242970819Z ▶️ Lobby: cached resolve served (sk=c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt3444938:3:41)
+2026-12-03T19:19:18.243333953Z [KF-STEP] {"step":"played","source":"DrunkenSlug","ms":0,"ok":true,"t":"2026-12-03T19:19:18.243Z","title":"Jimmy.Fallon.2016.03.14.Shailene.Woodley.720p.HDTV.x264-CROOKS","flow":"sure","proof":"id","video":"jimmy.fallon.2016.03.14.shailene.woodley.720p.hdtv.x264-crooks.mkv","dev":true}
+2026-12-03T19:19:33.242948738Z ▶️ Lobby: cached resolve served (sk=c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt3444938:3:41)

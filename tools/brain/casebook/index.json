@@ -138,6 +138,30 @@
       "last_seen": "2026-12-01"
     },
     {
+      "id": "check-misses-searched-short-name",
+      "file": "check-misses-searched-short-name.md",
+      "title": "The right episode played, but the check's title rule does not try the short name KaijuFlow searched the show by (TVDB's 'Jimmy Fallon'), so it failed the release.",
+      "kind": "wrong title",
+      "step": "played",
+      "whose": "test-only",
+      "status": "open",
+      "match": [
+        {
+          "rules": 2,
+          "sign": "wrong title | first_byte ok | the wrong title played: <release> (the name \"<title>\" is not in it)"
+        }
+      ],
+      "confirm": [
+        {
+          "clue": "right-by-search-name",
+          "answer": "yes"
+        }
+      ],
+      "occurrences": 2,
+      "first_seen": "2026-12-03",
+      "last_seen": "2026-12-03"
+    },
+    {
       "id": "check-passed-pack-lacking-episode",
       "file": "check-passed-pack-lacking-episode.md",
       "title": "KaijuFlow's Play-time check passes a pack in which AltMount's matcher finds no file for the asked episode (one multi-episode file, or videos that name no episode)",
@@ -185,6 +209,42 @@
       "last_seen": "2026-11-15"
     },
     {
+      "id": "damaged-7z-post-part-dropped",
+      "file": "damaged-7z-post-part-dropped.md",
+      "title": "A checked split-7z post was damaged on Usenet where the Health check's 3-article sample did not reach; AltMount opened the 7z without the part it could not size, and could not read its header.",
+      "kind": "check miss",
+      "step": "play_check",
+      "whose": "Usenet",
+      "status": "open",
+      "match": [
+        {
+          "rules": 2,
+          "sign": "check miss | import_wait not ok | AltMount could not process the Source: {\"error\":{\"code\":\"INTERNAL_SERVER_ERROR\",\"details\":\"\",\"message\":\"failed to open password-protected 7zip archive \\\"vzOaL5EAPKqgHsmn2wqQc2KJO6ZgIX4y.7z.<n>\\\": seve"
+        }
+      ],
+      "confirm": [
+        {
+          "clue": "check-passed-source",
+          "answer": "yes"
+        },
+        {
+          "clue": "played-source-unchecked",
+          "answer": "no"
+        },
+        {
+          "clue": "articles-missing",
+          "answer": "yes"
+        },
+        {
+          "clue": "altmount-dropped-damaged-file",
+          "answer": "yes"
+        }
+      ],
+      "occurrences": 1,
+      "first_seen": "2026-12-03",
+      "last_seen": "2026-12-03"
+    },
+    {
       "id": "damaged-post-past-check-sample",
       "file": "damaged-post-past-check-sample.md",
       "title": "A checked Source was damaged on Usenet in places the Health check's 3-article sample did not reach, and AltMount's fast-fail check refused it.",
@@ -221,6 +281,42 @@
       "last_seen": "2026-12-01"
     },
     {
+      "id": "damaged-rar-post-set-excluded",
+      "file": "damaged-rar-post-set-excluded.md",
+      "title": "A checked RAR post was damaged on Usenet where the Health check's 3-article sample did not reach; AltMount's early fast-fail check excluded the whole RAR set, leaving only a .txt it refused.",
+      "kind": "check miss",
+      "step": "play_check",
+      "whose": "Usenet",
+      "status": "open",
+      "match": [
+        {
+          "rules": 2,
+          "sign": "check miss | import_wait not ok | AltMount could not process the Source: {\"error\":{\"code\":\"INTERNAL_SERVER_ERROR\",\"details\":\"\",\"message\":\"file '<release>.txt' does not matc"
+        }
+      ],
+      "confirm": [
+        {
+          "clue": "check-passed-source",
+          "answer": "yes"
+        },
+        {
+          "clue": "played-source-unchecked",
+          "answer": "no"
+        },
+        {
+          "clue": "articles-missing",
+          "answer": "yes"
+        },
+        {
+          "clue": "altmount-dropped-damaged-file",
+          "answer": "yes"
+        }
+      ],
+      "occurrences": 2,
+      "first_seen": "2026-12-03",
+      "last_seen": "2026-12-03"
+    },
+    {
       "id": "eeaao-slow-start",
       "file": "eeaao-slow-start.md",
       "title": "Everything Everywhere All at Once starts slowly, with no fallback, and nobody knows why.",
@@ -247,6 +343,30 @@
       "occurrences": 4,
       "first_seen": "2026-11-23",
       "last_seen": "2026-11-24"
+    },
+    {
+      "id": "episode-not-on-indexers-namesake-packs",
+      "file": "episode-not-on-indexers-namesake-packs.md",
+      "title": "No indexer holds the episode. The only Sources are a namesake show's season packs, and the pack check rightly blocks them, so there is nothing to play.",
+      "kind": "nothing to play",
+      "step": "search",
+      "whose": "indexer",
+      "status": "open",
+      "match": [
+        {
+          "rules": 2,
+          "sign": "nothing to play | indexer_page ok | every Source KaijuFlow looked at failed its check (<n> of <n>)"
+        }
+      ],
+      "confirm": [
+        {
+          "clue": "indexer-answer-names-episode",
+          "answer": "no"
+        }
+      ],
+      "occurrences": 2,
+      "first_seen": "2026-12-03",
+      "last_seen": "2026-12-03"
     },
     {
       "id": "film-posted-yearless-as-anime",
@@ -973,6 +1093,30 @@
       "occurrences": 3,
       "first_seen": "2026-11-13",
       "last_seen": "2026-11-13"
+    },
+    {
+      "id": "yearless-maybe-film-judged-strictly",
+      "file": "yearless-maybe-film-judged-strictly.md",
+      "title": "The right film played, but the check's strict title rule failed a yearless anime film that KaijuFlow kept as maybe; the judge has passed such a play since #359.",
+      "kind": "wrong title",
+      "step": "played",
+      "whose": "test-only",
+      "status": "proved fixed",
+      "match": [
+        {
+          "rules": 2,
+          "sign": "wrong title | first_byte ok | the wrong title played: <release> (the name \"<title>\" is not in it)"
+        }
+      ],
+      "confirm": [
+        {
+          "clue": "played-maybe-is-the-film",
+          "answer": "yes"
+        }
+      ],
+      "occurrences": 1,
+      "first_seen": "2026-12-01",
+      "last_seen": "2026-12-01"
     },
     {
       "id": "yearless-pack-of-another-show",
