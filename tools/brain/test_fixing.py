@@ -40,9 +40,14 @@ class FakeTracker:
 
     def __init__(self, open_tickets=()):
         self.open, self.filed, self.next, self.labels = list(open_tickets), [], 301, []
+        self.texts = {}  # {ref: the body and comments of an open ticket}
 
     def find(self, text):
         return next((ref for ref, title in self.open if text in title), None)
+
+    def twin(self, names):
+        """An open ticket whose text or comments hold one of `names`: (its ref, the name)."""
+        return next(((ref, n) for ref, text in self.texts.items() for n in names if n in text), None)
 
     def file(self, title, body, label=fixing.LABEL):
         if not title.strip() or not body.strip():
@@ -138,6 +143,29 @@ class ProvedKaijuFlowCauseTest(unittest.TestCase):
         self.assertEqual(tracker.filed, [])
         t = fixes(summary)['unscramble-read-error']['ticket']
         self.assertEqual((t['filed'], t['already']), ('#299', True))
+
+    def test_a_ticket_that_may_be_the_same_is_shown_and_nothing_filed(self):
+        """A bug filed by hand before its Casebook entry names the release, the entry or the Case log, not the title's
+        mark (#549, filed beside #461; #619)."""
+        for name in (HHWEB, 'unscramble-read-error', 'check-miss-unscramble-0a1b2c3d'):
+            with self.subTest(name=name):
+                path = os.path.join(self.book, 'unscramble-read-error.md')
+                entry = read(path)
+                with open(path, 'w') as f:
+                    f.write(entry.replace('## History\n', '## History\n\n- 2026-11-20: written up from Case log '
+                                                           '`check-miss-unscramble-0a1b2c3d` (proved).', 1))
+                tracker = FakeTracker()
+                tracker.texts['#461'] = f'the health check passed **{name}** for it'
+                run_dir, summary = after(self, (READ_ERROR,), self.book, tracker)
+                with open(path, 'w') as f:
+                    f.write(entry)
+                t = fixes(summary)['unscramble-read-error']['ticket']
+                self.assertEqual((tracker.filed, t['filed'], t['twin']), ([], None, {'ref': '#461', 'name': name}))
+                self.assertIn(f'- unscramble-read-error (KaijuFlow): not filed: #461 may be the same (it names `{name}`). If '
+                              'it is, end its title with `(Casebook unscramble-read-error)`; if not, file '
+                              '`fix-tickets/unscramble-read-error.md`.', '\n'.join(diagnosis.report_section(summary)))
+                diagnosis.record(run_dir, self.book)
+                self.assertEqual(casebook.read_entry(path)[0]['status'], 'open', 'a ticket that only may be it is no fix')
 
     def test_a_tracker_that_fails_is_said_and_the_text_is_kept(self):
         class Down(FakeTracker):
@@ -389,6 +417,20 @@ class GitHubTrackerTest(unittest.TestCase):
         self.assertEqual(t.find('(Casebook y)'), '#8')
         self.assertEqual(t.find('(Casebook z)'), None)
         self.assertEqual(calls[0][calls[0].index('--search') + 1], '"Casebook y" in:title')
+        self.assertEqual(calls[0][calls[0].index('--state') + 1], 'open')
+
+    def test_it_finds_a_twin_in_a_body_or_a_comment(self):
+        """#549 was filed beside #461, which named the same release and, in a comment, the Case log (#619)."""
+        issues = [{'number': 9, 'title': 'Other', 'body': 'x', 'labels': [], 'comments': []},
+                  {'number': 528, 'title': 'Later', 'body': 'f98e, Star Wars S01 x265-iVy', 'labels': [{'name': 'idea'}], 'comments': []},
+                  {'number': 461, 'title': 'Health check passes a pack', 'labels': [],
+                   'body': 'passed **Star Wars S01 x265-iVy** for it',
+                   'comments': [{'body': 'cause 2 of Case log `check-miss-import-wait-f98e6990`'}]}]
+        t, calls = self.gh([(['issue', 'list'], json.dumps(issues))])
+        self.assertEqual(t.twin(['y', 'Star Wars S01 x265-iVy']), ('#461', 'Star Wars S01 x265-iVy'))
+        self.assertEqual(t.twin(['check-miss-import-wait-f98e6990']), ('#461', 'check-miss-import-wait-f98e6990'))
+        self.assertEqual(t.twin(['check-miss-import-wait']), None, 'part of a longer name is another name')
+        self.assertIn('number,title,body,comments,labels', calls[0])
         self.assertEqual(calls[0][calls[0].index('--state') + 1], 'open')
 
     def test_a_refused_call_raises_with_what_gh_said(self):

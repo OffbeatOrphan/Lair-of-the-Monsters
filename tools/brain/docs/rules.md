@@ -296,7 +296,7 @@ A fix to a flaky test goes to main in its own small PR as soon as it is found, h
 Work gets a ticket before it starts, a Road ticket or spec as a sub-issue of the current Milestone's map (#484 now) so the status board draws it, other work as a sub-issue of #183, with its order as native blocked-by links, never a list in the body, and a claimed ticket is assigned as the session's first write.
 
 - **Why:** "yes to all except don't delete the old docs archive them somewhere and make note, on 9 okay" (owner, 2026-12-03), the yes to question 1 of the sort of open work (`~/kaijuflow-notes/wayfinder-beta/sort-2026-12-03.md`): the board draws the Road from #484's sub-issues and showed no open Road step while every ticket sat under #183. Before that: an order agreed only in chat is lost, and `frontier.py` reads only the tracker.
-- **Enforced by:** `frontier.py` (warns on a "Blocked by" body; `test_frontier.py`); which map a ticket hangs under: no tool; by hand.
+- **Enforced by:** `frontier.py` (warns on a "Blocked by" body; `test_frontier.py`); it names the open tickets no map leads to at every session start (#619); which map a ticket hangs under: by hand.
 
 ### One home per rule
 
@@ -440,7 +440,7 @@ A session that runs `/mattpocock-skills:wayfinder` runs on Opus 5.5 at high effo
 When the owner says "note to self", what they say after it is an idea for the app's future: it becomes one GitHub issue labelled `idea`, on no map and with no triage label, its body quoting the owner's words with the date, and it is not worked on until the owner picks it up.
 
 - **Why:** "I'll be able to say note to self, and then after I say note to self, whatever I say after that goes into ideas I have for future things for the app." and, for where: "A GitHub issue each" (owner, 2026-12-02, picked over a line on map #484 and a notes file, since GitHub already holds the plans for after the Beta).
-- **Enforced by:** the status board shows only the current milestone's steps and `side-quest` and `chore` issues, so an `idea` issue is in none of its work (#501); `frontier.py` lists only the map's sub-issues; writing the issue, by hand.
+- **Enforced by:** the status board shows only the current milestone's steps and `side-quest` and `chore` issues, so an `idea` issue is in none of its work (#501); `frontier.py` lists only the maps' sub-issues and leaves `idea` issues out of its loose ends; writing the issue, by hand.
 
 ### The lead session says what it is doing
 
