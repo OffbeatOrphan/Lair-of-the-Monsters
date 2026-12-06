@@ -23,6 +23,7 @@ The Done list is the map's "Done list" section: checkbox lines, a met one ticked
 with none, it is not met). With every line met nothing is finished yet: the owner is asked by name. `finish` refuses a list not
 met, writes the date and the label, and leaves the map open and current, so the board draws it as finished. The next switch
 archives it: no longer current, and closed, its open tickets left under it for the next sort.
+Each command, `list` too, has the status board read GitHub again at once (#656).
 Exits 0; 1 when GitHub cannot be asked or the tracker says no; 2 for wrong words on the command line.
 """
 import argparse
@@ -380,6 +381,11 @@ def main(argv=None, run_gh=gh, list_agents=board_agents.herdr_agents, notes=kf_s
         half = tracker and tracker.wrote and not isinstance(ex, Refused)
         print(f'milestone.py: {ex}' + (f'. {half_done(tracker)}' if half else ''), file=sys.stderr)
         return 1
+    finally:  # after the last write, also when the run is cut short
+        try:
+            kf_state.ask_board(notes)
+        except OSError as ex:
+            print(f'milestone.py: the board shows it within 2 minutes, not at once ({ex})', file=sys.stderr)
     return 0
 
 
