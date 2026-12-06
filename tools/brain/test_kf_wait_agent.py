@@ -226,13 +226,17 @@ class Builder(Case):
         self.background('bash', f'{HERE}/kf-suite-lock', 'sleep 30')
         self.missing('its own test run is still going: sleep 30')
 
+    def run_check(self):
+        return subprocess.run([f'{HERE}/kf-wait-agent', '--check'], env=self.env, cwd=self.wt, capture_output=True,
+                              text=True, timeout=15)
+
     def test_check_asks_the_same_before_the_builder_says_done(self):
         self.ran('npm run check')
-        done = subprocess.run([f'{HERE}/kf-wait-agent', '--check'], env=self.env, cwd=self.wt, capture_output=True, text=True)
+        done = self.run_check()
         self.assertEqual(done.returncode, MISSING, done.stdout + done.stderr)
         self.assertIn('no recorded run of npm run test:a4', done.stdout)
         self.ran('npm run test:a4')
-        done = subprocess.run([f'{HERE}/kf-wait-agent', '--check'], env=self.env, cwd=self.wt, capture_output=True, text=True)
+        done = self.run_check()
         self.assertEqual((done.returncode, done.stdout.splitlines()[-1]), (FINISHED, f'DONE fix-812 {self.sha}'))
 
     def test_the_suite_lock_records_the_commit_it_tested(self):

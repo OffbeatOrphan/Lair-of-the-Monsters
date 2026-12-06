@@ -253,7 +253,6 @@ def look(name, report, parts, since):
     talk, now = transcript(sid), time.time()
     running, tests = background(sid)
     cwd = record.get('cwd') or (agent or {}).get('cwd') or ''
-    cwd = cwd if os.path.isdir(cwd) else kf_state.REPO_DIR  # its worktree may be removed already
     started = datetime.fromisoformat(record['started'].replace('Z', '+00:00')).timestamp() if record.get('started') else now
 
     text = read(report)
@@ -267,11 +266,15 @@ def look(name, report, parts, since):
 
     def missing():
         named = NAMED.match(claim)
-        work = named.groups() if named else built(cwd, started)
-        return ([] if claim else ['its report has no DONE line']) + report_missing(text, parts + parts_of(talk['first'])) \
-            + ([f'its report is older than its last prompt ({datetime.fromtimestamp(talk["prompted"]):%H:%M})'] if stale else []) \
-            + (['its DONE line names no commit'] if work and claim and not named else []) \
-            + (work_missing(cwd, *work) if work else []), work
+        here = os.path.isdir(cwd)  # its worktree may be removed already; a named commit is then looked up in this repo
+        work = named.groups() if named else built(cwd, started) if here else None
+        out = [] if claim else ['its report has no DONE line']
+        out += report_missing(text, parts + parts_of(talk['first']))
+        if stale:
+            out.append(f'its report is older than its last prompt ({datetime.fromtimestamp(talk["prompted"]):%H:%M})')
+        if work and claim and not named:
+            out.append('its DONE line names no commit')
+        return out + (work_missing(cwd if here else kf_state.REPO_DIR, *work) if work else []), work
 
     if claim and not (busy and (stale or now - written < SETTLE)):
         if claim.startswith('BLOCKED'):
