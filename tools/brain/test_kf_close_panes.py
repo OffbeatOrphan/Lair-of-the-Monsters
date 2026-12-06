@@ -11,12 +11,13 @@ import subprocess
 import tempfile
 import time
 import unittest
+import uuid
 
 import kf_agent_record
 import kf_state
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-SID, LEAD = '00000674-aaaa-bbbb-cccc-000000000674', '00000674-aaaa-bbbb-cccc-00000000lead'
+SID, LEAD = str(uuid.uuid4()), str(uuid.uuid4())  # their own each run: processes are found by them, another suite's running at the same time too (#688)
 RULE = '─' * 60
 MIN = 60
 HERDR = '''#!/usr/bin/env python3
