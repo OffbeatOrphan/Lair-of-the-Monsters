@@ -10,6 +10,12 @@ commit), then polls every --interval seconds (default 5) and exits on the first 
     PR #230 RED at b025f27: a4-isolated   exit 1: the checks that failed, said as soon as one fails (with
                                           "(n checks still running)" when the others have not finished)
     PR #230 TIMEOUT at b025f27: ...       exit 3: still running after --timeout seconds (default 1800)
+    PR #230 CONFLICT at b025f27: ...      exit 4: GitHub says it clashes with its base (main), whatever its checks say; it
+                                          starts no checks on such a push, so there is nothing to wait for (#665)
+
+"Every check" is every one the base branch's lock asks for (GitHub branch protection, read once), not only those GitHub
+lists at that moment: it leaves a check out while its job is rerun, which once gave a GREEN too early (#590). One left
+out counts as running. An open PR is not GREEN either while GitHub is still working out whether it clashes.
 
 `--now` says GREEN or RED as above, or "PR #230 STILL RUNNING at b025f27: 2 of 3 checks passed, none failed; waiting for
 a4-isolated" with exit 0: Claude Code shows any other exit as an error, as it did `gh pr checks`'s 8 (#683). When
@@ -23,8 +29,8 @@ Until the PR's head is that commit it says once that it waits, and TIMEOUT if it
     PR #230 TIMEOUT at b025f27: c0ffee1 never became the head after 1800 s
 
 A new push while it waits starts the count again (one line says so). A gh failure is printed and exits 2, so a broken
-watch never looks like "still running". It reads `gh pr view <pr> --json headRefName,headRefOid,isDraft,statusCheckRollup` (written for gh 2.46, which had no
-`gh pr checks --json`).
+watch never looks like "still running". It reads `gh pr view <pr> --json` (FIELDS below) and
+`gh api .../branches/<base>/protection/required_status_checks`.
 """
 import json
 import subprocess
@@ -146,7 +152,7 @@ def main(argv, run_gh=gh, sleep=time.sleep, clock=time.monotonic, run_git=git):
         print('Usage: prwatch.py <pr number> [--now] [--sha COMMIT] [--interval S] [--timeout S]', file=sys.stderr)
         return 2
     want = want.lower() if want else None
-    start, head, first, arrived, said_wait = clock(), None, True, False, False
+    start, head, first, arrived, said_wait, said_unknown = clock(), None, True, False, False, False
     locks = {}  # each base branch's expected checks, asked for once
     while True:
         try:
@@ -195,6 +201,21 @@ def main(argv, run_gh=gh, sleep=time.sleep, clock=time.monotonic, run_git=git):
             print(f'PR #{pr}: new push, now at {sha}; waiting for its checks again', flush=True)
             start = clock()
         head = sha
+        if v[0] == 'green' and answer.get('mergeable') == 'UNKNOWN' and answer.get('state') == 'OPEN':
+            # GitHub works this out anew after each merge to the base, asked by this very look; a merged PR stays UNKNOWN
+            base, n = answer.get('baseRefName') or 'its base', len(checks)
+            if now:
+                print(f'PR #{pr} STILL RUNNING at {sha}{draft}: {n} of {n} checks passed; GitHub has not said yet whether it clashes with {base}', flush=True)
+                return 0
+            if clock() - start >= opts['--timeout']:
+                print(f"PR #{pr} TIMEOUT at {sha}{draft}: {n} of {n} checks passed, but GitHub did not say within {opts['--timeout']:.0f} s "
+                      f'whether it clashes with {base}', flush=True)
+                return 3
+            if not said_unknown:
+                print(f'PR #{pr}: {n} checks passed at {sha}{draft}, waiting for GitHub to say whether it clashes with {base}', flush=True)
+                said_unknown = True
+            sleep(opts['--interval'])
+            continue
         if v[0] == 'green':
             line, code = all_passed(pr, answer, sha, draft)
             print(line, flush=True)

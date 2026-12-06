@@ -165,6 +165,23 @@ class PrWatchTest(unittest.TestCase):
         self.assertEqual(code, 2)
         self.assertIn('HTTP 502', lines[0])
 
+    # After each merge to main GitHub works out anew whether an open PR clashes, and says UNKNOWN until it has.
+    UNKNOWN = dict(GREEN, mergeable='UNKNOWN')
+
+    def test_not_green_until_github_knows_whether_it_clashes(self):
+        for last, code in ((GREEN, 0), (dict(GREEN, mergeable='CONFLICTING'), 4)):
+            got, lines = run(['230'], FakeGh(self.UNKNOWN, self.UNKNOWN, last))
+            self.assertEqual(got, code, lines)
+            self.assertEqual(lines[0], 'PR #230: 3 checks passed at b025f27, waiting for GitHub to say whether it clashes with main')
+            self.assertEqual(len(lines), 2, lines)
+        self.assertEqual(run(['230', '--now'], FakeGh(self.UNKNOWN)), (0, [
+            'PR #230 STILL RUNNING at b025f27: 3 of 3 checks passed; GitHub has not said yet whether it clashes with main']))
+        code, lines = run(['230', '--timeout', '30'], FakeGh(self.UNKNOWN))
+        self.assertEqual((code, lines[-1]), (3, 'PR #230 TIMEOUT at b025f27: 3 of 3 checks passed, but GitHub did not say within 30 s whether it clashes with main'))
+
+    def test_a_merged_pr_stays_unknown_and_is_judged_on_its_checks(self):  # as PR #686 answered, 2026-12-06
+        self.assertEqual(run(['230'], FakeGh(dict(self.UNKNOWN, state='MERGED'))), (0, ['PR #230 GREEN at b025f27']))
+
     def test_a_draft_is_named_so(self):
         draft = dict(GREEN, isDraft=True)
         self.assertEqual(run(['230'], FakeGh(draft))[1], ['PR #230 GREEN at b025f27 (draft)'])
