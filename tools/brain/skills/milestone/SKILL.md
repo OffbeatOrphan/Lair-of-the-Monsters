@@ -95,7 +95,7 @@ Work down the saved list, ticking each line as GitHub shows it done. Picked up h
 
 A ticket a live session is on keeps its claim and its worktree; tell that session where its ticket went.
 
-Then end the plan: the index's Goal says the Milestone and that its Road is approved, `Paused with` comes off the lines of work that has a new place, `leads/<n>.md` and its index line are removed, the notes are pushed (`kf-save-notes`, the removed file named too), `kf-now clear`. Tell the owner what is on the board and, in a code block, the words that start the first step (`work on #<t>`).
+Then end the plan: the index's Goal says the Milestone and that its Road is approved, `Paused with` comes off the lines of work that has a new place, `leads/<n>.md` and its index line are removed, the notes are pushed (`kf-save-notes`, the removed file named too), `kf-now clear`. Run `ms list` after the last ticket is moved: the board reads GitHub again and shows the path within a minute. Then tell the owner what is on the board and, in a code block, the words that start the first step (`work on #<t>`).
 
 *Done when* every line of the list is ticked, `ms list` shows the Done list, and `python3 -I tools/brain/frontier.py` offers the first step and names nothing as waiting for the next sort.
 

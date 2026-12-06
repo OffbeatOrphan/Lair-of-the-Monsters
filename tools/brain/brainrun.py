@@ -624,12 +624,12 @@ def everyday_text(names, the='The'):
     return f"{the} everyday KaijuFlow (compose project {EVERYDAY_PROJECT}: {', '.join(names)})"
 
 
-def build_inputs_changed(repo, since, run=subprocess.run):
-    """Whether a build input differs between the commit `since` and HEAD: True or False, or None when git cannot say
-    (`since` is not a commit id, or the repository does not have that commit)."""
+def build_inputs_changed(repo, since, run=subprocess.run, to='HEAD'):
+    """Whether a build input differs between the commit `since` and `to`: True or False, or None when git cannot say
+    (`since` is not a commit id, or the repository does not have one of the two)."""
     if not re.fullmatch(r'[0-9a-f]{7,40}', since or ''):
         return None
-    r = run(['git', '-C', repo, 'diff', '--quiet', since + '^{commit}', 'HEAD', '--', *BUILD_INPUTS],
+    r = run(['git', '-C', repo, 'diff', '--quiet', since + '^{commit}', to, '--', *BUILD_INPUTS],
             capture_output=True, text=True, timeout=60)
     return {0: False, 1: True}.get(r.returncode)
 

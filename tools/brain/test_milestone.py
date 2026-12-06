@@ -7,6 +7,7 @@ import contextlib
 import copy
 import io
 import json
+import os
 import re
 import tempfile
 import unittest
@@ -14,6 +15,7 @@ import unittest
 import frontier
 import kf_agent_record
 import kf_now
+import kf_state
 import milestone
 
 CURRENT, PAUSED, FINISHED = 'milestone:current', 'milestone:paused', 'milestone:finished'
@@ -163,6 +165,20 @@ class Milestones(unittest.TestCase):
 
 
 class Start(Milestones):
+    def test_a_run_cut_short_after_a_write_still_tells_the_board(self):
+        self.gh.cut = (1, 'after')
+        with self.assertRaises(Cut):
+            self.run_it('start', 'Better sound')
+        self.assertTrue(kf_state.read(os.path.join(self.notes.name, 'board'), 'read-again'))
+
+    def test_a_board_that_cannot_be_told_does_not_fail_the_command(self):
+        with open(os.path.join(self.notes.name, 'board'), 'w'):  # a file where the folder goes
+            pass
+        code, out, err = self.run_it('start', 'Better sound')
+        self.assertEqual(code, 0, err)
+        self.assertIn('Better sound', out)
+        self.assertIn('the board shows it within 2 minutes', err)
+
     def test_a_name_makes_a_map_that_is_current_and_the_old_one_is_paused_with_its_tickets(self):
         self.gh.add(574, 'The Updater', ['ready-for-agent'], 484, ['ReyesPascal'])
         code, out, _ = self.run_it('start', 'Better search')

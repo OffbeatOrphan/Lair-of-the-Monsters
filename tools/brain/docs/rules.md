@@ -89,7 +89,7 @@ A check resets the two test copies once, after drawing its titles and before its
 A quick check runs after any change to playing, health checks or search before it merges, and a full check before work is called done, after an indexer is added or when the owner asks; quick checks and drill-downs have a standing go, and so does a diagnosing agent's Stand-in replay of a Case log's title, a full check needs the owner's go each time or a standing go that names it (`--standing-go`), and any other live step needs the owner's go.
 
 - **Why:** "Diagnosing agents may run Stand-in replays and drill-downs without asking; it keeps diagnosis moving and drill-downs already have a standing go." (owner, 2026-12-02; Case log `regeneration-first-byte-b1ab7eb0`, #462); ADR 0010 (owner, 2026-11-24); the owner's "yes" to the standing go (#268); a check spends real indexer requests.
-- **Enforced by:** by hand (`brainrun.py check --full` asks for no go itself); a diagnosing agent's replay: no tool; by hand.
+- **Enforced by:** a quick check before the merge: `prwatch.py` says "needs a quick check first" in place of GREEN (`needscheck.py`, `test_needscheck.py`, #666); the rest by hand (`brainrun.py check --full` asks for no go itself); a diagnosing agent's replay: no tool; by hand.
 
 ### New titles every time
 
@@ -303,7 +303,7 @@ Work gets a ticket before it starts, a Road ticket or spec (in the list the owne
 A rule is written only in this file, as one sentence, why and enforced by, and every other doc (the runbook, the handoff note, GLOSSARY.md, the ADRs) links it by name.
 
 - **Why:** the 2026-11-24 audit found most rules in three to five places, and one gone stale made an agent ask the owner for a step ADR 0010 had retired (spec #298 stories 42–45).
-- **Enforced by:** the rules check (`rulescheck.py`, `test_rules_check.py`: every rule names its enforcer, a tool or test as code or "by hand"; no rule or runbook line names an indexer or a retired command); `/srule` writes a new rule here (#310).
+- **Enforced by:** the rules check (`rulescheck.py`, `test_rules_check.py`: every rule names its enforcer, a tool or test as code or "by hand"; no rule or runbook line names an indexer or a retired command; no page names a rule this file does not have); `/srule` writes a new rule here (#310).
 
 ### Check before claiming
 
@@ -433,7 +433,7 @@ A grilling's answers file (`grill-*.md`) is kept in the notes repo (`~/kaijuflow
 A finished agent's pane, its report saved, closes 30 minutes after its work is merged.
 
 - **Why:** "yes to all srule" (owner, 2026-12-06, asked whether a helper's window should close 30 minutes after its work is merged; #663). Before, at the handoff: "it was okay that they closed, because sometimes I don't ever know whether if a pane can be closed or not, and I always have to ask, and it has to figure it out. But it was closing so fast that I didn't have a chance to read it" and "yeah, I guess we can go with A for now. I can always change that in the future." (owner, 2026-12-02, the retro of #394).
-- **Enforced by:** by hand until #674 builds its tool.
+- **Enforced by:** `kf-close-panes` (`tools/brain/kf_close_panes.py`, `test_kf_close_panes.py`), run every 5 minutes by the systemd user timer `kf-close-panes.timer`; a pane it cannot judge stays open and is closed by hand (`kf-close-panes --dry` says why).
 
 ### The Wayfinder runs on Opus high
 
