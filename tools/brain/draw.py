@@ -30,7 +30,7 @@ DEFAULT_LEDGER = os.path.expanduser('~/kaijuflow-notes/brain-runs/titles-played.
 FOREIGN_LANGUAGES = ('fr', 'de', 'es', 'it', 'ja', 'ko', 'zh', 'hi', 'sv', 'da', 'pt', 'ru')
 REAL_FILM_VOTES = 50  # a film with fewer TMDB votes than this does not count as the other film of a remake
 DAILY_SEASON = 100  # episodes in a season of a daily show (one on most weekdays): fewer is a weekly show
-# A daily show's episode aired this many days ago (#612: one from years ago gave no video in 9 of 9 tries). Not today's or
+# A daily show's episode aired this many days ago (the owner's pick, 2026-12-06, #612: one from years ago gave no video in 9 of 9 tries). Not today's or
 # yesterday's: a late show airs after midnight UTC, and is posted hours later.
 DAILY_DAYS = (2, 21)
 
