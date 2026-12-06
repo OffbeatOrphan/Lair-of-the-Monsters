@@ -1,6 +1,7 @@
 """Wait for a pull request's CI and say once whether it is ready to merge (#231).
 
     python3 -I tools/brain/prwatch.py <pr> [--sha COMMIT] [--interval S] [--timeout S]
+    python3 -I tools/brain/prwatch.py <pr> --now [--sha COMMIT]     one look, one line, no waiting
 
 Run it with the shell's background mode: it prints one line at once (how many checks, how many still running, the head
 commit), then polls every --interval seconds (default 5) and exits on the first final state with one line:
@@ -9,6 +10,9 @@ commit), then polls every --interval seconds (default 5) and exits on the first 
     PR #230 RED at b025f27: a4-isolated   exit 1: the checks that failed, said as soon as one fails (with
                                           "(n checks still running)" when the others have not finished)
     PR #230 TIMEOUT at b025f27: ...       exit 3: still running after --timeout seconds (default 1800)
+
+`--now` says GREEN or RED as above, or "PR #230 STILL RUNNING at b025f27: 2 of 3 checks passed, none failed; waiting for
+a4-isolated" with exit 0: Claude Code shows any other exit as an error, as it did `gh pr checks`'s 8 (#683).
 
 It judges only the commit it was told to wait for (#392): GitHub can take seconds to move a PR's head after a push, and
 a watch started at once used to say GREEN for the commit before. `--sha COMMIT` (7 or more hex digits) names that
@@ -97,7 +101,8 @@ def verdict(answer):
 
 
 def main(argv, run_gh=gh, sleep=time.sleep, clock=time.monotonic, run_git=git):
-    args = list(argv)
+    args = [a for a in argv if a != '--now']
+    now = len(args) < len(argv)
     opts = {'--interval': 5.0, '--timeout': 1800.0, '--sha': None}
     try:
         for flag in opts:
@@ -112,7 +117,7 @@ def main(argv, run_gh=gh, sleep=time.sleep, clock=time.monotonic, run_git=git):
     except (ValueError, IndexError):
         pr = None
     if pr is None:
-        print('Usage: prwatch.py <pr number> [--sha COMMIT] [--interval S] [--timeout S]', file=sys.stderr)
+        print('Usage: prwatch.py <pr number> [--now] [--sha COMMIT] [--interval S] [--timeout S]', file=sys.stderr)
         return 2
     want = want.lower() if want else None
     start, head, first, arrived, said_wait = clock(), None, True, False, False
@@ -129,6 +134,9 @@ def main(argv, run_gh=gh, sleep=time.sleep, clock=time.monotonic, run_git=git):
             if want is None and head is None:
                 want = local_head(answer.get('headRefName'), run_git)
             if want and not full.startswith(want):
+                if now:
+                    print(f'PR #{pr} STILL RUNNING: head still at {sha}, {want[:7]} has not arrived yet', flush=True)
+                    return 0
                 if not said_wait:
                     print(f'PR #{pr}: head still at {sha}, waiting for {want[:7]} to arrive', flush=True)
                     said_wait = True
@@ -151,6 +159,12 @@ def main(argv, run_gh=gh, sleep=time.sleep, clock=time.monotonic, run_git=git):
             still = f" ({v[2]} check{'s' if v[2] != 1 else ''} still running)" if v[2] else ''
             print(f"PR #{pr} RED at {sha}{draft}: {', '.join(v[1])}{still}", flush=True)
             return 1
+        if now:
+            waiting = ', '.join(name(c) for c in answer.get('statusCheckRollup') or [] if outcome(c) == 'running')
+            print(f'PR #{pr} STILL RUNNING at {sha}{draft}: '
+                  + (f'{v[2] - v[1]} of {v[2]} checks passed, none failed; waiting for {waiting}' if v[2] else 'no check has started yet'),
+                  flush=True)
+            return 0
         if first:
             print(f'PR #{pr}: watching {v[2]} checks at {sha}{draft}, {v[1]} still running' if v[2]
                   else f'PR #{pr}: watching at {sha}{draft}, no check has started yet', flush=True)

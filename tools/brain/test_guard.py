@@ -440,8 +440,7 @@ class GhTest(GuardCase):
     def test_the_forms_gh_2_46_failed_on_pass_on_gh_2_106(self):
         """gh 2.106.0 (2026-12-02) runs each form the guard refused on gh 2.46: tried read-only that day (retro of #394)."""
         for cmd in ('gh issue view 369', 'gh issue view 369 --comments', 'gh issue view --comments 7', 'gh issue view 161 -c',
-                    'cd x && gh issue view 219 -R o/r', 'gh pr checks 394 --json name,state,bucket',
-                    's=$(gh pr checks 230 --json name,bucket 2>/dev/null)', 'gh pr edit 410 --body-file b.md',
+                    'cd x && gh issue view 219 -R o/r', 'gh pr edit 410 --body-file b.md',
                     'gh pr edit 5 --add-label x', 'gh issue create --title t --body b --parent 159',
                     'cd x && gh issue create --parent=159 --title t', 'gh pr view 394 --json closingIssuesReferences',
                     'gh issue view 369 --json stateReason', 'gh run view 46979517513 --json attempt'):
@@ -451,7 +450,7 @@ class GhTest(GuardCase):
 
     def test_allows_working_gh_calls(self):
         for cmd in ('gh issue view 161 --json number,title,body,labels,comments', 'gh issue create --title t --body "mentions --parent"',
-                    'gh issue comment 161 --body "gh pr edit fails"', 'gh pr view 5', 'gh pr checks 230', 'gh pr checks 230 --watch', 'gh api -X PATCH repos/{owner}/{repo}/pulls/5 -F body=@b.md',
+                    'gh issue comment 161 --body "gh pr edit fails"', 'gh pr view 5', 'gh api -X PATCH repos/{owner}/{repo}/pulls/5 -F body=@b.md',
                     'gh issue list --state open', 'gh issue view 218 --json title,body -q .body', 'gh issue view 9 --web', 'git commit -m "gh issue view 1 --comments"'):
             self.assertIsNone(self.bash(cmd), cmd)
 
@@ -470,6 +469,19 @@ class CiStateTest(GuardCase):
             code, err = self.hook(cmd)
             self.assertEqual(code, 2, cmd)
             self.assertIn('python3 -I tools/brain/prwatch.py <n> [--sha <commit>]', err, cmd)
+
+    def test_gh_pr_checks_is_refused_with_the_look_named(self):
+        """#683: it exits 8 while a check runs, which Claude Code shows as an error (owner, 2026-12-06: "if its not a fail
+        why say it")."""
+        for cmd in ('gh pr checks 662', 'gh pr checks', 'gh pr checks 662 2>/dev/null', 'cd x && gh pr checks 230 --watch',
+                    'gh pr checks 394 --json name,state,bucket', 's=$(gh pr checks 230 --json name,bucket 2>/dev/null)',
+                    'gh -R o/r pr checks 5', 'gh pr -R o/r checks 5', 'gh pr --repo=o/r checks 5', 'GH_REPO=o/r gh pr checks 5'):
+            code, err = self.hook(cmd)
+            self.assertEqual(code, 2, cmd)
+            self.assertIn('python3 -I tools/brain/prwatch.py <n> --now', err, cmd)
+        for cmd in ('gh pr view 5', 'gh pr list', 'git commit -m "no gh pr checks"', 'python3 -I tools/brain/prwatch.py 662 --now',
+                    'gh issue comment 5 --body "gh pr checks exits 8"', 'gh pr comment 5 --body checks'):
+            self.assertEqual(self.hook(cmd), (0, ''), cmd)
 
     def test_logs_and_plain_run_lists_stay_allowed(self):
         for cmd in ('gh run view 46979517513 --log', 'gh run view 46979517513 --log-failed', 'gh run list', 'gh run list --branch retro-394',
