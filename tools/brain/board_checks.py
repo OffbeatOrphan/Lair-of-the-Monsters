@@ -328,13 +328,15 @@ def _short_words(why, rows, counted=True):
     """The preflight's reason a check does not fit, as one short line: "Needs 180 downloads from ninjacentral; 166 left,
     freeing up from 7:54 AM" (its note for agents left out); a reason in other words, up to its first colon."""
     m = SHORT.match(why)
+    up_to = '' if counted else 'up to '
     if not m:
-        return why.split(': ')[0].replace(' left today', ' left now')
+        have, need, rest = why.split(': ')[0].replace(' left today', ' left now').partition(', and the check')
+        return re.sub(r'(?<= )(?=[1-9]\d*\b)', up_to, have) + need + rest
     who, have, kind, need = m.groups()
     row = next((r for r in rows if r['slug'] == who or r['name'] == who), None)
     frees = _frees_words(row, counted) if row else ''
     frees = frees.replace(', bit by bit (the last 24 hours count)', '')
-    return (f'Needs {_n(int(need))} {kind} from {who}; {_n(int(have))} left'
+    return (f'Needs {_n(int(need))} {kind} from {who}; {up_to}{_n(int(have))} left'
             + (f', freeing up {frees}' if frees.startswith('from') else f', {frees}' if frees and frees != 'not known' else ''))
 
 
@@ -365,8 +367,8 @@ def _card_html(n, rows, in_the_way, counted):
     for u in n.get('use') or []:
         s_, d = u['search'], u['download']
         up_to = '' if u['backup'] else 'up to '
-        left = (f'<span class="nw">{_left_after(s_["after"], "searches")},</span> '
-                f'<span class="nw">{_left_after(d["after"], "downloads")}</span>')
+        left = (f'<span class="nw">{_left_after(s_["after"], "searches", counted)},</span> '
+                f'<span class="nw">{_left_after(d["after"], "downloads", counted)}</span>')
         body += (f'<tr><td>{_e(u["name"])}{" <span class=muted>(backup)</span>" if u["backup"] else ""}</td>'
                  f'<td><span class="nw">{_n(s_["use"])} searches,</span> <span class="nw">{up_to}{_n(d["use"])} '
                  f'downloads</span></td><td>{left}</td></tr>')
@@ -376,8 +378,10 @@ def _card_html(n, rows, in_the_way, counted):
             f'<div class="h">{_e(name)}</div>{fits}{table}</div>')
 
 
-def _left_after(n, kind):
-    return f'<b class="short">{_n(-n)} {kind} short</b>' if n < 0 else f'{_n(n)} {kind}'
+def _left_after(n, kind, counted):
+    if n < 0:
+        return f'<b class="short">{"" if counted else "at least "}{_n(-n)} {kind} short</b>'
+    return f'{"" if counted or not n else "up to "}{_n(n)} {kind}'
 
 
 def _everyday_html(d):

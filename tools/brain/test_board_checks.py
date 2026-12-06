@@ -484,6 +484,17 @@ class EverydayKaijuFlow(AllowanceWorld):
         self.assertIn('Quick check ✓ Fits now, going by what is counted', words)
         self.assertNotIn('free', words)
 
+    def test_not_counted_the_cards_give_no_number_as_sure(self):  # the look of #647's review
+        a = s.snapshot()['allowance']
+        a['everyday']['why'] = 'Docker has no log of it'
+        words = text_of(section(sb.page(s.snapshot(check=None, allowance=a)), 'checks'))
+        self.assertIn('lampindexer 127 searches, up to 100 downloads up to 673 searches, 0 downloads', words)
+        self.assertIn('Needs 902 searches from lampindexer; up to 800 left, freeing up from 2:00 PM', words)
+        self.assertIn('up to 100 downloads at least 102 searches short , 0 downloads', words)
+        a['needs'][1]['why'] = ['The indexers have 100 downloads left today between them (lampindexer 100), and the check may need 180: wait.']
+        self.assertIn('The indexers have up to 100 downloads left now between them (lampindexer up to 100), and the check may need 180',
+                      text_of(section(sb.page(s.snapshot(check=None, allowance=a)), 'checks')))
+
     def test_docker_that_cannot_be_read_is_in_the_way_as_the_preflight_says(self):
         for docker in (EverydayDocker(gone=True), EverydayDocker(fail={'ps': 'Cannot connect'})):
             words = self.page(docker)
