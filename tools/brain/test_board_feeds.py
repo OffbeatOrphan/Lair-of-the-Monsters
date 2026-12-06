@@ -232,12 +232,12 @@ class FromTheService(unittest.TestCase):
         with open(self.log) as f:
             return [json.loads(line) for line in f]
 
-    def test_it_starts_one_in_the_owners_workspace_and_says_so(self):
+    def test_it_starts_one_in_the_agents_space_and_says_so(self):
         said = self.start()
         report = os.path.join(self.notes, 'board-fixes', 'board-fix-the-prs-1202.md')
         self.assertEqual(said, f'started it in herdr pane p3; its report: {report}')
-        split = next(c for c in self.herdr_calls() if c[:2] == ['pane', 'split'])
-        self.assertEqual(split[split.index('--pane') + 1], 'p2')  # the KaijuFlow workspace's agents tab, not the focused one
+        tab = next(c for c in self.herdr_calls() if c[:2] == ['tab', 'create'])
+        self.assertEqual(tab[tab.index('--workspace') + 1], 'w1')  # the agents space, not the focused one
         got = kf_agent_record.read(self.notes, 'board-fix-the-prs-1202')
         self.assertEqual(got['report'], report)  # so the board shows its progress and its DONE
         start = next(c for c in self.herdr_calls() if c[:2] == ['agent', 'start'])
@@ -250,7 +250,7 @@ class FromTheService(unittest.TestCase):
             self.assertIn(words, brief)
 
     def test_the_board_runs_the_kf_agent_of_its_own_checkout(self):
-        # not the one on PATH (~/.local/bin links to the main checkout, which may not know --workspace yet)
+        # not the one on PATH (~/.local/bin links to the main checkout, which may be older)
         ran = []
         try:
             bf.kf_agent(self.PROBLEM, run=lambda cmd, **kw: ran.append(cmd) or 1 / 0, logs=os.path.join(self.home, 'l'))
@@ -259,10 +259,10 @@ class FromTheService(unittest.TestCase):
         self.assertEqual(ran[0][0], os.path.join(HERE, 'kf-agent'))
 
     def test_when_it_cannot_start_one_the_board_says_so_plainly(self):
-        self.env['FAKE_HERDR_NO_KAIJUFLOW'] = '1'
+        self.env['FAKE_HERDR_DOWN'] = '1'
         with self.assertRaises(bf.NotStarted) as got:
             self.start()
-        self.assertEqual(str(got.exception), 'kf-agent: no herdr workspace called KaijuFlow')
+        self.assertEqual(str(got.exception), 'kf-agent: herdr workspace list failed')
         now = [T0]
         keep = bf.Keeper(clock=lambda: now[0], start_agent=lambda p: self.start())
         src = Fake()
@@ -272,8 +272,8 @@ class FromTheService(unittest.TestCase):
                 keep.read('the PRs', src)
             now[0] += 600
         html = bf.said(s.snapshot(feeds=keep.fact()), ('the PRs',), '<div></div>')
-        self.assertIn('The board could not start a fixing agent at 8:24 PM: kf-agent: no herdr workspace called '
-                      'KaijuFlow.', html)
+        self.assertIn('The board could not start a fixing agent at 8:24 PM: kf-agent: herdr workspace list '
+                      'failed.', html)
         self.assertNotIn('started', html)
 
 

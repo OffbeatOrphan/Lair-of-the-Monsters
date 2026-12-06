@@ -5,6 +5,7 @@ and progress files. Sample files only: no herdr, no network.
     python3 -I -m unittest discover -s tools/brain -p 'test_board_agents.py'
 """
 import concurrent.futures
+import concurrent.futures
 import json
 import os
 import stat
@@ -23,8 +24,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 FAKE_HERDR = textwrap.dedent('''\
     #!/usr/bin/env python3
     """A made-up herdr for kf-agent's test: logs each call and answers as herdr does. Seen on the real one, 2026-12-06:
-    `pane split` and `tab create` both take --env KEY=VALUE (split's was read back in the new pane's shell); `tab create`
-    answers with its root_pane, `pane split` with its pane."""
+    `tab create` and `workspace create` both take --env KEY=VALUE and --no-focus, and answer with the new tab and its
+    root_pane; a new workspace's first tab is called 1 until `tab rename`."""
     import json, os, sys
     args = sys.argv[1:]
     with open(os.environ['FAKE_HERDR_LOG'], 'a') as f:
@@ -32,23 +33,18 @@ FAKE_HERDR = textwrap.dedent('''\
     say = lambda d: print(json.dumps({'result': d}))
     if args[:2] == ['agent', 'get']:
         sys.exit(1)  # no agent by that name yet
-    elif args[:2] == ['pane', 'current']:  # outside herdr: the focused pane, here in another workspace
-        say({'pane': {'pane_id': 'p1', 'workspace_id': 'w1' if os.environ.get('HERDR_ENV') == '1' else 'w9'}})
+    elif os.environ.get('FAKE_HERDR_DOWN'):
+        sys.exit(1)
     elif args[:2] == ['workspace', 'list']:
-        say({'workspaces': [{'workspace_id': 'w9', 'label': 'Notes', 'focused': True}]
-             + ([] if os.environ.get('FAKE_HERDR_NO_KAIJUFLOW') else [{'workspace_id': 'w1', 'label': 'KaijuFlow'}])})
-    elif args[:2] == ['tab', 'list'] and os.environ.get('FAKE_HERDR_NO_TAB'):
-        say({'tabs': []})
+        made = os.path.exists(os.environ['FAKE_HERDR_LOG'] + '.agents') or not os.environ.get('FAKE_HERDR_NO_AGENTS')
+        say({'workspaces': [{'workspace_id': 'w9', 'label': 'KaijuFlow', 'focused': True}]
+             + ([{'workspace_id': 'w1', 'label': 'agents'}] if made else [])})
+    elif args[:2] == ['workspace', 'create']:
+        open(os.environ['FAKE_HERDR_LOG'] + '.agents', 'w').close()
+        say({'workspace': {'workspace_id': 'w1'}, 'tab': {'tab_id': 't4'}, 'root_pane': {'pane_id': 'p4', 'tab_id': 't4'}})
     elif args[:2] == ['tab', 'create']:
-        say({'root_pane': {'pane_id': 'p4'}})
-    elif args[:2] == ['tab', 'list']:
-        say({'tabs': [{'tab_id': 't9', 'label': 'agents', 'workspace_id': 'w9'},
-                      {'tab_id': 't1', 'label': 'agents', 'workspace_id': 'w1'}]})
-    elif args[:2] == ['pane', 'list']:
-        say({'panes': [{'pane_id': 'p8', 'tab_id': 't9'}, {'pane_id': 'p2', 'tab_id': 't1'}]})
-    elif args[:2] == ['pane', 'split']:
-        say({'pane': {'pane_id': 'p3'}})
-    elif args[:2] in (['agent', 'start'], ['agent', 'prompt']):
+        say({'tab': {'tab_id': 't3'}, 'root_pane': {'pane_id': 'p3', 'tab_id': 't3'}})
+    elif args[:2] in (['tab', 'rename'], ['agent', 'start'], ['agent', 'prompt']):
         say({})
     else:
         sys.exit(2)
@@ -135,13 +131,34 @@ class KfAgentRecord(unittest.TestCase):
 
     def test_the_agents_pane_says_kf_agent_started_it(self):
         # ctx_nudge.py reminds only a lead: a session without KF_AGENT
-        for tab, more in ('split', {}), ('create', {'FAKE_HERDR_NO_TAB': '1'}):
-            with self.subTest(tab):
-                done = self.kf_agent('look-812', '--cwd', self.wt, 'Look.', **more)
-                self.assertEqual(done.returncode, 0, done.stderr)
-                with open(os.path.join(self.home, 'herdr.log')) as f:
-                    made = [c for c in map(json.loads, f) if c[1] == tab][-1]
+        for what, more in ('tab', {}), ('workspace', {'FAKE_HERDR_NO_AGENTS': '1'}):
+            with self.subTest(what):
+                self.assertEqual(self.kf_agent('look-812', '--cwd', self.wt, 'Look.', **more).returncode, 0)
+                made = [c for c in self.herdr_calls() if c[:2] == [what, 'create']][-1]
                 self.assertEqual(made[made.index('--env') + 1], 'KF_AGENT=look-812')
+
+    def herdr_calls(self):
+        with open(os.path.join(self.home, 'herdr.log')) as f:
+            return [json.loads(line) for line in f]
+
+    def test_each_agent_gets_a_tab_of_its_own_in_the_agents_space(self):
+        # never a split: 20 agents stacked in one tab left most of them no row to show (owner's screencast, 2026-12-06)
+        for name in 'build-1', 'build-2':
+            self.assertEqual(self.kf_agent(name, '--cwd', self.wt, 'Look.', FAKE_HERDR_NO_AGENTS='1').returncode, 0)
+        space, tab = [c for c in self.herdr_calls() if c[1] == 'create']  # the space is made once, then found
+        self.assertEqual((space[0], space[space.index('--label') + 1]), ('workspace', 'agents'))
+        self.assertIn(['tab', 'rename', 't4', 'build-1'], self.herdr_calls())
+        self.assertEqual((tab[0], tab[tab.index('--workspace') + 1], tab[tab.index('--label') + 1]), ('tab', 'w1', 'build-2'))
+        for made in space, tab:
+            self.assertIn('--no-focus', made)  # the owner stays where they are
+        self.assertFalse([c for c in self.herdr_calls() if c[:2] == ['pane', 'split']])
+
+    def test_two_started_at_once_make_one_agents_space(self):
+        with concurrent.futures.ThreadPoolExecutor() as pool:
+            done = list(pool.map(lambda n: self.kf_agent(n, '--cwd', self.wt, 'Look.', FAKE_HERDR_NO_AGENTS='1'),
+                                 ('build-1', 'build-2', 'build-3')))
+        self.assertEqual([d.returncode for d in done], [0, 0, 0])
+        self.assertEqual(sorted(c[0] for c in self.herdr_calls() if c[1] == 'create'), ['tab', 'tab', 'workspace'])
 
     def worktree(self, npm='#!/bin/sh\necho "$PWD: npm $*" >> "$HOME/npm.log"\n'):
         """self.wt as a new KaijuFlow worktree, and a made-up npm."""
