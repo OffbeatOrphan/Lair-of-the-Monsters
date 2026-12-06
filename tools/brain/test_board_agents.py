@@ -87,7 +87,7 @@ class KfAgentRecord(unittest.TestCase):
         self.assertIn('build-812 is working in pane p3', done.stdout)
         self.assertEqual(rec.read(self.notes, 'build-812'), {
             'name': 'build-812', 'ticket': 812, 'report': os.path.join(self.notes, 'build-800', 'report-812.md'),
-            'cwd': os.path.realpath(self.wt), 'started': rec.read(self.notes, 'build-812')['started']})
+            'cwd': os.path.realpath(self.wt), **{k: rec.read(self.notes, 'build-812')[k] for k in ('started', 'commit', 'lead')}})
         with open(os.path.join(self.notes, 'agents', '.gitignore')) as f:
             self.assertEqual(f.read(), '*\n')  # live state, never committed to the notes
 
