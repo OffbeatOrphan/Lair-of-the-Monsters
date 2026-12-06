@@ -10,5 +10,5 @@ KaijuFlow plays only through AltMount (ADR 0001, ADR 0009), and a stranger can't
 
 - KaijuFlow's compose file, install docs and auto-installers are rewritten for KaijuFlow plus AltMount (they still set up NzbDAV today).
 - KaijuFlow owns AltMount's first-start setup: registering its user, reading its key, writing its `config.yaml` (providers, `stremio.enabled`). AltMount's API never returns a provider's password, so the provider login is entered once in KaijuFlow and written to both.
-- Moving the pinned AltMount version is KaijuFlow's job, done after a check passes on the new version.
+- Moving the pinned AltMount version is KaijuFlow's job, done after a check passes on the new version. A new AltMount version is told to the owner by itself, as a `chore` issue on the status board (#640, `tools/brain/altmountwatch.py`); nothing moves the pin by itself.
 - Pointing KaijuFlow at an AltMount the user already runs is put off (not decided).
