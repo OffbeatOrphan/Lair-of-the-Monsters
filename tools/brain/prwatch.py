@@ -31,7 +31,7 @@ import subprocess
 import sys
 import time
 
-FIELDS = 'headRefName,headRefOid,isDraft,statusCheckRollup'
+FIELDS = 'baseRefName,headRefName,headRefOid,isDraft,mergeable,state,statusCheckRollup'
 PASSED = ('SUCCESS', 'NEUTRAL', 'SKIPPED')
 
 
@@ -148,6 +148,10 @@ def main(argv, run_gh=gh, sleep=time.sleep, clock=time.monotonic, run_git=git):
                 sleep(opts['--interval'])
                 continue
             arrived, head, start = True, sha, clock()
+        if answer.get('mergeable') == 'CONFLICTING':  # before the checks: GitHub starts none on a clashing push (#665)
+            base = answer.get('baseRefName') or 'its base'
+            print(f'PR #{pr} CONFLICT at {sha}{draft}: it clashes with {base}; merge {base} into the branch, fix the clash and push', flush=True)
+            return 4
         v = verdict(answer)
         if head is not None and sha != head:
             print(f'PR #{pr}: new push, now at {sha}; waiting for its checks again', flush=True)

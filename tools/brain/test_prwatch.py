@@ -11,6 +11,9 @@ import prwatch
 GREEN = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'fixtures', '2026-11-23-prwatch',
                                     'pr-230-green.json')))  # PR #230 as gh 2.46 printed it, all three checks passed
 GREEN['headRefName'] = 'retro-218-fixes-229'  # PR #230's branch; asked for since #392, after the capture
+GREEN.update(baseRefName='main', mergeable='MERGEABLE', state='OPEN')  # asked for since #665
+CONFLICT = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'fixtures', '2026-12-06-prwatch',
+                                       'pr-586-conflict.json')))  # PR #586 as gh 2.106 printed it, clashing with main
 
 
 def with_checks(answer, **changes):
@@ -67,10 +70,10 @@ class PrWatchTest(unittest.TestCase):
         code, lines = run(['230'], FakeGh(GREEN))
         self.assertEqual((code, lines), (0, ['PR #230 GREEN at b025f27']))
 
-    def test_reads_the_fields_gh_2_46_has(self):
+    def test_reads_only_the_fields_it_needs(self):
         fake = FakeGh(GREEN)
         run(['230'], fake)
-        self.assertEqual(fake.calls[0], ['pr', 'view', '230', '--json', 'headRefName,headRefOid,isDraft,statusCheckRollup'])
+        self.assertEqual(fake.calls[0], ['pr', 'view', '230', '--json', 'baseRefName,headRefName,headRefOid,isDraft,mergeable,state,statusCheckRollup'])
 
     def test_running_prints_one_line_at_once_then_the_verdict_when_done(self):
         code, lines = run(['230'], FakeGh(RUNNING, RUNNING, RUNNING, GREEN))
@@ -107,6 +110,22 @@ class PrWatchTest(unittest.TestCase):
         code, lines = run(['230'], fake)
         self.assertEqual((code, lines), (1, ['PR #230 RED at b025f27: discovery-stream (1 check still running)']))
         self.assertEqual(len(fake.calls), 1)
+
+    def test_a_pr_that_clashes_with_main_is_conflict_at_once_with_its_own_exit_code(self):  # #665
+        said = f"PR #586 CONFLICT at {CONFLICT['headRefOid'][:7]}"
+        for answer in (CONFLICT, dict(CONFLICT, statusCheckRollup=[]),  # GitHub starts no checks on a clashing push
+                       dict(CONFLICT, statusCheckRollup=RUNNING['statusCheckRollup']),
+                       dict(CONFLICT, statusCheckRollup=RED['statusCheckRollup'])):
+            for argv in (['586'], ['586', '--now']):
+                slept = []
+                code, lines = run(argv, FakeGh(answer), slept)
+                self.assertEqual((code, len(lines), slept), (4, 1, []), lines)
+                self.assertTrue(lines[0].startswith(said), lines)
+                self.assertIn('clashes with main', lines[0])
+
+    def test_a_clash_that_comes_while_watching_ends_the_watch(self):
+        code, lines = run(['230'], FakeGh(RUNNING, dict(RUNNING, mergeable='CONFLICTING')))
+        self.assertEqual((code, len(lines)), (4, 2), lines)
 
     def test_a_draft_is_named_so(self):
         draft = dict(GREEN, isDraft=True)
