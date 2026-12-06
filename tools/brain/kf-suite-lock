@@ -1,0 +1,66 @@
+#!/usr/bin/env bash
+# kf-suite-lock "<command>": run a KaijuFlow test suite in one of the suite lock's slots, in its own 6G scope.
+# KaijuFlow rules.md, "Suites take turns" (owner, 2026-11-30: two at once, then three, then four on trial). Slot 1 is the old
+# suite.lock, so a bare `flock ~/.local/share/kf-run/suite.lock …` still shares slot 1.
+# Waits until a slot is free; exits with the command's exit code.
+# Every run is logged (tab-separated) to ~/.local/share/kf-run/suite-runs.log for `kf-suite-trial`.
+set -u
+case "${1:-}" in
+  ''|-h|--help) echo 'usage: kf-suite-lock "<command>"  (runs it in one of the suite-lock slots, in its own 6G scope; rules.md "Suites take turns")'; [ $# -eq 0 ] && exit 2; exit 0;;
+esac
+dir="$HOME/.local/share/kf-run"
+mkdir -p "$dir"
+SLOTS=(suite.lock suite2.lock suite3.lock)   # back to 3 (owner, 2026-12-03, on kf-suite-trial FAIL); trial of 4 was 2026-11-30: add suite4.lock
+log="$dir/suite-runs.log"
+cmd="$*"
+asked=$(date +%s)
+said=0
+
+busy() { # slots held right now, this run's included
+  local n=0 s
+  for s in "${SLOTS[@]}"; do
+    exec {t}>"$dir/$s"; flock -n "$t" || n=$((n+1)); exec {t}>&-
+  done
+  echo "$n"
+}
+avail_mb() { awk '/MemAvailable/ {print int($2/1024)}' /proc/meminfo; }
+
+while :; do
+  for slot in "${SLOTS[@]}"; do
+    exec {fd}>"$dir/$slot"
+    if flock -n "$fd"; then
+      start=$(date +%s)
+      unit="kf-suite-$$-$start"
+      stats="$dir/.trial-$$"
+      # Sampler: the most slots busy and the least memory available while this run goes.
+      ( maxb=0; mina=999999
+        while :; do
+          b=$(busy); a=$(avail_mb)
+          [ "$b" -gt "$maxb" ] && maxb=$b
+          [ "$a" -lt "$mina" ] && mina=$a
+          echo "$maxb $mina" > "$stats"
+          sleep 5
+        done ) {fd}>&- &
+      sampler=$!
+      systemd-run --user --scope -q --unit="$unit" -p MemoryMax=6G -p MemorySwapMax=0 bash -c "$cmd"
+      rc=$?
+      kill "$sampler" 2>/dev/null; wait "$sampler" 2>/dev/null
+      read -r maxb mina < "$stats" 2>/dev/null || { maxb=?; mina=?; }
+      rm -f "$stats"
+      sleep 1
+      j=$(journalctl --user --since "@$start" -q 2>/dev/null | grep "$unit")
+      oom=0
+      # Only systemd's own OOM result counts (its "memory peak" line at every scope's end does not).
+      echo "$j" | grep -q -i -E "oom-kill|killed by the OOM" && oom=1
+      [ $rc -eq 137 ] && oom=1
+      peak=$(echo "$j" | grep -o -E '[0-9.]+[KMG] memory peak' | tail -1 | cut -d' ' -f1)
+      printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' \
+        "$(date -u -d "@$start" +%FT%TZ)" "$slot" "$((start-asked))" "$(( $(date +%s)-start ))" \
+        "$rc" "$maxb" "$mina" "$oom" "$PWD" "$cmd" "${peak:-?}" >> "$log"
+      exit $rc
+    fi
+    exec {fd}>&-
+  done
+  if [ $said -eq 0 ]; then echo "kf-suite-lock: all ${#SLOTS[@]} slots busy, waiting" >&2; said=1; fi
+  sleep 3
+done
