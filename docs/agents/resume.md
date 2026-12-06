@@ -18,7 +18,7 @@ A few lines, status first:
 
 - **What to type next**, last, in a code block the owner can copy: your lead's line in the index's "Next command" section, as written (with no task, every line). It is there when the next step is a command only the owner can start (a skill hidden from agents, such as `/mattpocock-skills:implement-spec`, or a `! ` command). When the section is empty or missing, say what to type for the first frontier ticket, or leave the line out if nothing waits on the owner.
 
-Then start on the task the user gave; without one, stop after the report.
+Then start on the task the user gave, its first step `kf-now "<doing>" --ticket <n>`, which claims the ticket too (assigned to you when nobody holds it); without a task, stop after the report.
 
 ## Say what you are doing
 

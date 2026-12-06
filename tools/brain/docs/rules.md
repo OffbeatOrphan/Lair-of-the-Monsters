@@ -296,7 +296,7 @@ A fix to a flaky test goes to main in its own small PR as soon as it is found, h
 Work gets a ticket before it starts, a Road ticket or spec as a sub-issue of the current Milestone's map (#484 now) so the status board draws it, other work as a sub-issue of #183, with its order as native blocked-by links, never a list in the body, and a claimed ticket is assigned as the session's first write.
 
 - **Why:** "yes to all except don't delete the old docs archive them somewhere and make note, on 9 okay" (owner, 2026-12-03), the yes to question 1 of the sort of open work (`~/kaijuflow-notes/wayfinder-beta/sort-2026-12-03.md`): the board draws the Road from #484's sub-issues and showed no open Road step while every ticket sat under #183. Before that: an order agreed only in chat is lost, and `frontier.py` reads only the tracker.
-- **Enforced by:** `frontier.py` (warns on a "Blocked by" body; `test_frontier.py`); it names the open tickets no map leads to at every session start (#619); which map a ticket hangs under: by hand.
+- **Enforced by:** `frontier.py` (warns on a "Blocked by" body; `test_frontier.py`); it names the open tickets no map leads to at every session start (#619); which map a ticket hangs under: by hand; `kf-now --ticket` claims an open ticket nobody holds (#620; `test_board_now.py`).
 
 ### One home per rule
 

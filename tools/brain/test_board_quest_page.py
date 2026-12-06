@@ -154,7 +154,7 @@ class Steps(unittest.TestCase):
         drawn = {}
         for state, svg in re.findall(r'<li class="step [a-z]+" data-state="([a-z-]+)"[^>]*><span class="seat">(<svg.*?</svg>)', html, re.S):
             drawn.setdefault(state, svg)
-        self.assertEqual(set(drawn), {'done', 'working', 'needs-you', 'held', 'not-a-ticket', 'free', 'stuck'})
+        self.assertEqual(set(drawn), {'done', 'working', 'claimed', 'needs-you', 'held', 'not-a-ticket', 'free', 'stuck'})
         self.assertEqual(len(set(drawn.values())), 7)  # each its own shape
         self.assertIn('url(#coin)', drawn['done'])  # the gold coin
         self.assertIn('stroke-dasharray', drawn['not-a-ticket'])  # the question mark's dotted circle
