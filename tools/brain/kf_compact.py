@@ -56,6 +56,7 @@ OURS = 'kf-compact: '  # how its messages to the session start
 COMMAND = '/compact'
 HINTED = COMMAND + '  <optional'  # a cancelled /compact comes back as "/compact " with a hint after it (2.1.337)
 MERGING = re.compile(r'(\S*/)?(gh pr merge|git( -[cC] \S+)* (merge|rebase|cherry-pick|am))( |$)')
+BATCH = re.compile(r'\S*python3?\S* .*batchcheck\.py check\b')  # it runs on between its plays (#667)
 HALF_MERGED = ('MERGE_HEAD', 'CHERRY_PICK_HEAD', 'rebase-merge', 'rebase-apply')
 WORDS_LIMIT = 4000  # characters of what it last said to the owner, handed back with an open question
 NOTE_LIMIT = 8000  # characters of the lead file handed back; a longer one is named, to be read
@@ -308,6 +309,8 @@ def nothing_live(s):
         check = brainrun.CHECK_CMD.match(command)
         if check:
             raise Refused('check', f'a live {check[1]} is running')
+        if BATCH.match(command):
+            raise Refused('check', "a batch's live check is running")
         if MERGING.match(command):
             raise Refused('merge', f'a merge is running: {command[:60]}')
     for repo in (s.get('repo') or REPO, s['notes']):

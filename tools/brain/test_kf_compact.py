@@ -270,6 +270,10 @@ class Refuses(Case):
             self.process('77', 'python3', '-I', 'tools/brain/brainrun.py', kind, '--quick')
             self.refused(14, kind)
 
+    def test_a_batch_between_two_of_its_plays(self):
+        self.process('77', 'python3', '-I', 'tools/brain/batchcheck.py', 'check', 'b1', '--owner-said', 'go')  # (#667)
+        self.refused(14, 'batch')
+
     def test_processes_that_cannot_be_read(self):
         shutil.rmtree(self.proc)
         self.refused(19, 'processes')
