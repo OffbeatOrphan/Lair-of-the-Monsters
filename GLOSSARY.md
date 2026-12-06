@@ -51,7 +51,7 @@ What must be true for a Milestone to be finished, each line something that can b
 _Avoid_: bar (a Version has a bar), definition of done, acceptance criteria (a ticket has those)
 
 **Critical**:
-Said of a problem that is proved to stop a line of the current Milestone's Done list from being met. Only a Critical problem joins the Road after the owner has approved it.
+Said of a problem that is proved to stop a line of the current Milestone's Done list from being met. Once the owner has approved the Road, only a Critical problem is added to it, and the owner is told.
 _Avoid_: "critical" for a matter of taste, or for a fault that breaks no line of the Done list
 
 **Road**:
