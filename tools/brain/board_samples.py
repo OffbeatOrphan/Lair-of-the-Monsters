@@ -162,7 +162,10 @@ CHORE_NODES = [
 ]
 SIDE_QUEST_NODES = [
     issue_answer(850, 'Tidy the lamp test names', 'Free work.'),
-    issue_answer(851, 'Spell the wick sizes one way', 'Done already.', state='CLOSED'),
+]
+DONE_SIDE_QUEST_NODES = [
+    issue_answer(851, 'Spell the wick sizes one way', 'Done already.', state='CLOSED', closed_at='2026-12-02T18:00:00Z', reason='COMPLETED'),
+    issue_answer(849, 'Dust the old lamps', 'Done before this Milestone.', state='CLOSED', closed_at='2026-11-20T18:00:00Z', reason='COMPLETED'),
 ]
 
 
@@ -187,6 +190,7 @@ def pr_node(p):
 
 GRAPHQL = {'data': {'asks': {'pullRequests': {'nodes': [pr_node(p) for p in PRS]},
                              'chores': {'nodes': CHORE_NODES}, 'sideQuests': {'nodes': SIDE_QUEST_NODES},
+                             'doneSideQuests': {'nodes': DONE_SIDE_QUEST_NODES},
                              'milestones': {'nodes': MILESTONE_NODES}},
                     'quest': {'issues': {'nodes': [MAP_NODE]}},
                     'rateLimit': {'cost': 1, 'remaining': 4999}}}

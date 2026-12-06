@@ -43,21 +43,19 @@ class WaitsOnYou(unittest.TestCase):
 
 
 class SideQuestsAndChores(unittest.TestCase):
-    SORT = "More once the sort in #493 marks them. Ask 'any good side quests?'"
+    IDEAS = 'Type /side-quest, then ask for ideas or say what you want.'
 
-    def test_until_the_sort_marks_side_quests_the_box_says_so(self):
-        only_prs = [q for q in s.SIDE_QUESTS if q['kind'] == 'pr']
-        box = text_of(ba.section(s.snapshot(side_quests=only_prs)))
-        self.assertIn("Fix PR #831 : it conflicts with main and its checks failed, so it can't merge. An agent does it. Say: fix PR #831 " + self.SORT, box)
-        self.assertIn('Side quests ' + self.SORT + ' When you have a minute', text_of(ba.section(s.snapshot(side_quests=[]))))
-        self.assertNotIn('#493', text_of(ba.section(s.snapshot())))  # a side-quest issue: the sort has marked them
+    def side(self, *quests):
+        return text_of(re.search(r'<section id="side".*?</section>', ba.section(s.snapshot(side_quests=list(quests)))).group(0))
 
-    def test_owner_2_once_the_sort_is_done_the_line_only_says_ask(self):
-        only_prs = [q for q in s.SIDE_QUESTS if q['kind'] == 'pr']
-        quest = dict(s.QUEST, paths=[{'n': 1, 'items': [s.step(493, 'Which open work the release needs', 'done')]}])
-        box = text_of(ba.section(s.snapshot(side_quests=only_prs, quest=quest)))
-        self.assertIn("Ask 'any good side quests?'", box)
-        self.assertNotIn('More once the sort', box)
+    def test_with_none_to_start_the_box_says_how_to_get_one(self):
+        pr, free, done = s.SIDE_QUESTS
+        fix = "Fix PR #831 : it conflicts with main and its checks failed, so it can't merge. An agent does it. Say: fix PR #831"
+        self.assertEqual(self.side(), 'Side quests ' + self.IDEAS)
+        self.assertEqual(self.side(pr), f'Side quests {fix} {self.IDEAS}')
+        self.assertEqual(self.side(done), f'Side quests #851 Spell the wick sizes one way {self.IDEAS}')
+        self.assertEqual(self.side(free), 'Side quests #850 Tidy the lamp test names Say: /side-quest #850')
+        self.assertNotIn('#493', self.side(pr, done) + self.side())
 
     def test_a_done_side_quest_stays_gold_with_nothing_to_say(self):
         html = ba.section(s.snapshot())
@@ -173,6 +171,27 @@ class SideQuests(unittest.TestCase):
         self.assertEqual(self.rows(self.board(node, agents=[agent('a1', 850, 'idle')])),
                          [('claimed', '#850 Names Claimed, waiting. Say go in the a1 session, or type /side-quest #850 in a new one.')])
 
+    def test_done_ones_stay_gold_until_the_next_milestone_is_set(self):
+        def closed(n, at, **more):
+            return s.issue_answer(n, f'Done {n}', '', 'CLOSED', closed_at=at, **more)
+        done = [closed(851, '2026-12-02T10:00:00Z', reason='COMPLETED'), closed(852, '2026-11-30T10:00:00Z', reason='COMPLETED'),
+                closed(853, '2026-12-02T11:00:00Z', reason='NOT_PLANNED'), closed(854, '2026-12-02T11:00:00Z', reason='DUPLICATE')]
+        current = s.milestone_node(800, 'milestone:current', set_at=['2026-11-20T09:00:00Z', '2026-12-01T09:00:00Z'])
+        paused = s.milestone_node(700, 'milestone:paused', set_at=['2026-11-28T09:00:00Z'])
+        for maps in ([paused, current], [paused, dict(current, labels={'nodes': [{'name': 'milestone:finished'}]})]):
+            self.assertEqual(self.rows(self.board(done=done, maps=maps)), [('done', '#851 Done 851')])  # dropped is not done
+        later = s.milestone_node(801, 'milestone:current', set_at=['2026-12-03T09:00:00Z'])
+        self.assertEqual(self.rows(self.board(done=done, maps=[paused, current, later])), [])
+
+    def test_open_and_done_ones_are_read_apart_so_done_never_push_open_out(self):
+        q = ba.graphql('o/r')
+        self.assertIn('sideQuests: issues(labels:["side-quest"],states:OPEN,first:100,orderBy:{field:CREATED_AT,direction:ASC})', q)
+        self.assertIn('doneSideQuests: issues(labels:["side-quest"],states:CLOSED,first:100,', q)
+        self.assertIn('timelineItems(itemTypes:[LABELED_EVENT],last:20)', q)
+        node = [s.issue_answer(n, 'x', '', 'CLOSED', closed_at='2026-12-02T10:00:00Z') for n in range(900, 1000)]
+        rows = self.rows(self.board(s.issue_answer(850, 'Open', ''), done=node))
+        self.assertEqual((rows[0], len(rows)), (('free', '#850 Open Say: /side-quest #850'), 101))
+
     def test_a_loop_of_links_hides_none(self):
         loop = [s.issue_answer(852, 'A', '', blocked_by=[(853, 'B', 'OPEN')]), s.issue_answer(853, 'B', '', blocked_by=[(852, 'A', 'OPEN')])]
         self.assertEqual([w for _, w in self.rows(self.board(*loop))], ['#852 A Waits on #853 B.', '#853 B Waits on #852 A.'])
@@ -199,7 +218,7 @@ class Tracker(unittest.TestCase):
         prs = [ok, dict(ok, number=1, ci='FAILURE'), dict(ok, number=2, ci='ERROR', base='lamps'),
                dict(ok, number=3, mergeable='CONFLICTING', base='lamps'), dict(ok, number=4, mergeable='CONFLICTING', ci='FAILURE'),
                dict(ok, number=5, mergeable='UNKNOWN', ci='PENDING'), dict(ok, number=6, ci=None)]
-        got = ba.read_side_quests(dict(s.GRAPHQL['data']['asks'], sideQuests={'nodes': []}), prs)
+        got = ba.read_side_quests(dict(s.GRAPHQL['data']['asks'], sideQuests={'nodes': []}, doneSideQuests={'nodes': []}), prs)
         self.assertEqual([(q['number'], q['why'], q['say']) for q in got], [
             (1, 'its checks failed', 'fix PR #1'), (2, 'its checks failed', 'fix PR #2'),
             (3, 'it conflicts with lamps', 'fix PR #3'), (4, 'it conflicts with main and its checks failed', 'fix PR #4')])

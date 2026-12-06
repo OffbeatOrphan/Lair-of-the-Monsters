@@ -3,8 +3,9 @@ very top whenever anything does), Side quests and When you have a minute; and th
 
 Snapshot facts: `side_quests`, `chores` and `prs` (board_snapshot.py); Waits on you is worked out from `agents`,
 `now`, the objective (board_now.objective) and `feeds` (a fix only the owner can make, #511). The tracker gives
-the open PRs (the stuck ones are side quests), the `side-quest` issues (closed ones stay, gold) and the open `chore`
-issues, each ending "Say: `<words>`".
+the open PRs (a stuck one off the Road is a side quest), the `side-quest` issues (done ones stay, gold, until the next
+Milestone is set) and the open `chore` issues, each ending "Say: `<words>`". A saved side quest's ticket has no assignee
+and a line `Saved: <where it stands>` in its text; picking it up assigns it again (#653).
 """
 import json
 import re
@@ -24,11 +25,15 @@ SAY = re.compile(r'Say:\s*`([^`]+)`')
 SAVED = re.compile(r'^Saved:(.+)$', re.M)  # where a saved side quest stands, a line of its ticket's text (/side-quest writes it)
 # the tickets above one, six deep (a chain of single parents costs GitHub nothing; a nested list would)
 ABOVE = 'parent{number ' * 6 + '}' * 6
-SIDE_QUESTS = ('sideQuests: issues(labels:["side-quest"],first:30,orderBy:{field:UPDATED_AT,direction:DESC}){nodes{number title url '
-               'body state assignees(first:1){nodes{login}} blockedBy(first:20){nodes{number title state}} ' + ABOVE + '}}')
+# the open and the done side quests apart, so done ones never push open ones out
+SIDE_QUESTS = ('sideQuests: issues(labels:["side-quest"],states:OPEN,first:100,orderBy:{field:CREATED_AT,direction:ASC}){nodes{number '
+               'title url body assignees(first:1){nodes{login}} blockedBy(first:20){nodes{number title state}} ' + ABOVE + '}} '
+               'doneSideQuests: issues(labels:["side-quest"],states:CLOSED,first:100,orderBy:{field:UPDATED_AT,direction:DESC})'
+               '{nodes{number title url closedAt stateReason ' + ABOVE + '}}')
 # every Milestone's map; its label events say when it was made the current one
 MILESTONES = (f'milestones: issues(labels:{json.dumps(list(kf_state.MILESTONE_LABELS))},first:50,orderBy:{{field:CREATED_AT,'
-              'direction:DESC}){nodes{number labels(first:20){nodes{name}}}}')
+              'direction:DESC}){nodes{number labels(first:20){nodes{name}} timelineItems(itemTypes:[LABELED_EVENT],last:20)'
+              '{nodes{... on LabeledEvent{createdAt label{name}}}}}}')
 PRS = ('pullRequests(states:OPEN,first:30,orderBy:{field:UPDATED_AT,direction:DESC}){nodes{number title body isDraft '
        'headRefName baseRefName mergeable updatedAt url closingIssuesReferences(first:20){nodes{number title ' + ABOVE + '}} '
        'commits(last:1){nodes{commit{statusCheckRollup{state} checkSuites(first:10){nodes{checkRuns(first:50,'
@@ -72,16 +77,7 @@ def read_prs(repository):
     return prs
 
 
-# until the sort in #493 labels issues `side-quest` (#501, story 37; Part 2 lifts it)
-SORT_493 = "More once the sort in #493 marks them. Ask 'any good side quests?'"
-ASK = "Ask 'any good side quests?'"  # once #493 is done (owner-2)
-SORT = 493
-
-
-def _sort_done(snap):
-    """Whether the sort (#493) shows done on the main quest."""
-    quest = snap.get('quest') or {}
-    return any(st['number'] == SORT and st['state'] == bs.DONE for p in quest.get('paths') or [] for st in bs.steps(p['items']))
+IDEAS = 'Type `/side-quest`, then ask for ideas or say what you want.'  # with no side quest to start
 
 
 def _say(body):
@@ -103,15 +99,15 @@ def _stuck(pr):
     return ' and '.join(why)
 
 
-def on_a_milestone(repository, issues, quest):
+def on_a_milestone(repository, issues, road):
     """Whether a ticket is the Road's or a paused Milestone's: is_on(number). It is when it is, or is under, such a map or
     a step the main quest draws (a step's blocker is drawn and may be on no map)."""
     maps = {m['number'] for m in repository['milestones']['nodes']
             if {x['name'] for x in m['labels']['nodes']} & {kf_state.CURRENT, kf_state.PAUSED}}
-    steps = {st['number'] for p in (quest or {}).get('paths') or [] for st in bs.steps(p['items']) if st['number']}
+    steps = {st['number'] for p in (road or {}).get('paths') or [] for st in bs.steps(p['items']) if st['number']}
     parent = {n: (i.get('parent') or {}).get('number') for n, i in (issues or {}).items()}
     closing = [c for p in repository['pullRequests']['nodes'] for c in p['closingIssuesReferences']['nodes']]
-    for t in closing + repository['sideQuests']['nodes']:
+    for t in closing + repository['sideQuests']['nodes'] + repository['doneSideQuests']['nodes']:
         while t and t.get('parent'):
             parent[t['number']] = t['parent']['number']
             t = t['parent']
@@ -125,6 +121,15 @@ def on_a_milestone(repository, issues, quest):
             number = parent.get(number)
         return False
     return is_on
+
+
+def read_done(repository):
+    """The side quests done since a Milestone was last set, the newest first (they stay, gold, until the next is set); a
+    dropped one is not done."""
+    set_at = max((ev['createdAt'] for m in repository['milestones']['nodes'] for ev in m['timelineItems']['nodes']
+                  if ev['label']['name'] == kf_state.CURRENT), default='')
+    return sorted((i for i in repository['doneSideQuests']['nodes'] if i['closedAt'] >= set_at
+                   and i['stateReason'] not in ('NOT_PLANNED', 'DUPLICATE')), key=lambda i: i['closedAt'], reverse=True)
 
 
 def in_order(quests, waits):
@@ -143,12 +148,12 @@ def in_order(quests, waits):
     return out + [q for q in quests if q not in out]
 
 
-def read_side_quests(repository, prs, leads=(), agents=(), issues=None, quest=None):
-    """Side quests (#501, Part 1): the stuck open PRs, then the open `side-quest` issues, then the closed ones (they
-    stay, gold). Until the sort in #493 labels some, there are no side-quest issues. What someone is on (board_who.on), or
-    GitHub (a failed check running again), has nothing to say."""
+def read_side_quests(repository, prs, leads=(), agents=(), issues=None, road=None):
+    """Side quests, only what is off the Road and off a paused Milestone (#653; `road` the Quest): the stuck open PRs, then
+    the open `side-quest` issues in the order to start them, then the done ones (read_done). What someone is on
+    (board_who.on), GitHub is (a failed check running again), or waits on another, has nothing to say."""
     issues = issues or {}
-    is_on = on_a_milestone(repository, issues, quest)
+    is_on = on_a_milestone(repository, issues, road)
 
     def on(own, branch=None):
         """Who is on it, in words ('' for no one), and the agents that left it."""
@@ -166,14 +171,14 @@ def read_side_quests(repository, prs, leads=(), agents=(), issues=None, quest=No
             busy = who or p['rerun'] and p['mergeable'] != 'CONFLICTING'
             stuck.append({'kind': 'pr', 'number': p['number'], 'title': p['title'], 'url': p['url'], 'why': why, 'on': who,
                           'state': bs.WORKING if busy else bs.FREE, 'say': '' if busy else f"fix PR #{p['number']}"})
-    quests, done, waits = [], [], {}
+
+    def quest_of(i):
+        return {'kind': 'issue', 'number': i['number'], 'title': i['title'], 'url': i['url'], 'why': '', 'on': '', 'saved': '',
+                'state': bs.DONE, 'say': ''}
+    quests, waits = [], {}
     for i in repository['sideQuests']['nodes']:
-        n = i['number']
+        n, q = i['number'], quest_of(i)
         if is_on(n):
-            continue
-        q = {'kind': 'issue', 'number': n, 'title': i['title'], 'url': i['url'], 'why': '', 'on': '', 'saved': '', 'state': bs.DONE, 'say': ''}
-        if i['state'] == 'CLOSED':
-            done.append(q)
             continue
         quests.append(q)
         blockers = [b for b in i['blockedBy']['nodes'] if b['state'] != 'CLOSED']
@@ -194,7 +199,7 @@ def read_side_quests(repository, prs, leads=(), agents=(), issues=None, quest=No
             q.update(state=bs.CLAIMED, on='Claimed, but no session is on it now.', say=words)
         else:
             q.update(state=bs.FREE, say=words)
-    return stuck + in_order(quests, waits) + done
+    return stuck + in_order(quests, waits) + [quest_of(i) for i in read_done(repository) if not is_on(i['number'])]
 
 
 def gather(ctx):
@@ -267,8 +272,8 @@ def _side_html(snap):
         words = ' '.join(w for w in (f"Saved: {q['saved']}" if q.get('saved') else '', q['on'], f"{how}: `{q['say']}`" if q['say'] else '') if w)
         rows.append(f'<li class="q"{" data-done" if q["state"] == bs.DONE else ""}>{bqp.icon(q["state"])}<div>{head}'
                     + (f' <span class="say">{say(words)}</span>' if words else '') + '</div></li>')
-    if not any(q['kind'] == 'issue' for q in snap.get('side_quests') or []):
-        rows.append(f'<li class="muted later">{e(ASK if _sort_done(snap) else SORT_493)}</li>')
+    if not any(q['kind'] == 'issue' and q['say'] for q in snap.get('side_quests') or []):
+        rows.append(f'<li class="muted later">{say(IDEAS)}</li>')
     return (f'<section id="side" class="box"><div class="kicker">Side quests</div><ul class="compact">{"".join(rows)}</ul>'
             '</section><!--side-->')
 
