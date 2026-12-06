@@ -43,6 +43,14 @@ The owner switched with `/milestone`, and its session told you. Is your ticket u
 
 A lead started by `kf-next` has no tools for publishing web pages (about 8k tokens in every step). To publish, read or change one, start a helper: `kf-agent <name> --job other "Publish <file> over <url> ..."`; its report gives the link.
 
+## Compacting a lead
+
+`kf-compact <ticket>` makes a long lead session small again and loses nothing that matters; the owner types nothing. A lead runs it, never a helper:
+
+1. Bring `~/kaijuflow-notes/leads/<ticket>.md` up to date, with something under each of these headings: **Owner's decisions** (in their words), **Done**, **Next**, **Open questions** ("none" when there are none). Nothing new since the owner's last message? Look it through and `touch` it. Save it with `kf-save-notes`.
+2. Run `kf-compact <ticket>`, then end your turn. It says in one line why it refuses; put that right, or carry on without the compact.
+3. The session compacts, is handed its lead file back with the path of the full copy (`~/.local/share/kf-run/compacts/`: on this laptop only, never in a repo), and gets "kf-compact: compacted, carry on". On "kf-compact: no compact: ..." nothing was lost: tell the owner in one line and carry on.
+
 ## Fresh session
 
 When a session hands off to a fresh one: rules.md, [Fresh sessions at stopping points](../../tools/brain/docs/rules.md#fresh-sessions-at-stopping-points). The written records (handoff note, ticket comments, check folders) carry everything the next step needs.

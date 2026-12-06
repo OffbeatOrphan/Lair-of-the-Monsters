@@ -40,4 +40,4 @@ Single-context: one `GLOSSARY.md` + `docs/adr/` at the repo root. See `docs/agen
 
 ## Compact Instructions
 
-When compacting, keep: the current task and its next step, open PRs and branches, herdr panes and agents by name, running watchers, and open alerts or questions to the owner. Point to the handoff note (the index `~/kaijuflow-notes/NEXT_SESSION.md` plus your lead's `leads/<ticket>.md`) for the rest. Drop file contents, diffs, logs and command output.
+When compacting, keep: every decision of the owner's, in their words; the current task and its next step, open PRs and branches, herdr panes and agents by name, running watchers, and open alerts or questions to the owner. Point to the handoff note (the index `~/kaijuflow-notes/NEXT_SESSION.md` plus your lead's `leads/<ticket>.md`) for the rest. Drop file contents, diffs, logs and command output.
