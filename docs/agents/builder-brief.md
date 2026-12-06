@@ -4,14 +4,27 @@ Every builder of a KaijuFlow ticket, and every agent that repairs what a review 
 
 You are one agent; the lead is another Claude Code session that reads your pane and your report.
 
-**Read first:** your ticket with its comments (`gh issue view <n> --json title,body,comments`; the owner's decisions are often in a comment); for a spec's ticket, the spec's "Building it"; `CLAUDE.md`; `docs/agents/testing.md`; `docs/agents/review-standards.md`; `tools/brain/docs/rules.md`, "Building and reviewing"; `docs/agents/issue-tracker.md`; `GLOSSARY.md`; `docs/kaijuflow/A3_STATIC_ARCHITECTURE.md` (Backend slot row) before touching stream preparation; `docs/agents/ui-design-check.md` when the owner will look at what you build.
+**Read this page, your brief and your ticket** with its comments (`gh issue view <n> --json title,body,comments`; the owner's decisions are often in a comment); for a spec's ticket, the spec's "Building it" too. No other page of this repo is read through unless this one says so, whatever a skill says: search, then read the part you need.
+
+## Look up when you need it
+
+- **A rule**, by its name: `sed -n "/^### <name>/,/^##/p" tools/brain/docs/rules.md`.
+  - Every change: [A test reaches the caller](../../tools/brain/docs/rules.md#a-test-reaches-the-caller), [Words and ADRs](../../tools/brain/docs/rules.md#words-and-adrs), [One home per rule](../../tools/brain/docs/rules.md#one-home-per-rule), [Secrets stay out of both repos](../../tools/brain/docs/rules.md#secrets-stay-out-of-both-repos).
+  - It runs at startup or in the background: [KaijuFlow is tested in a check's order](../../tools/brain/docs/rules.md#kaijuflow-is-tested-in-a-checks-order).
+  - Tests that compare bytes: [Bytes are compared with assertBytes](../../tools/brain/docs/rules.md#bytes-are-compared-with-assertbytes). A flaky test: [A flaky test's fix goes to main at once](../../tools/brain/docs/rules.md#a-flaky-tests-fix-goes-to-main-at-once) (tell the lead).
+  - A setting: [Owner-only tuning stays out of the release UI](../../tools/brain/docs/rules.md#owner-only-tuning-stays-out-of-the-release-ui). Search names: [Names are searched in Latin letters only](../../tools/brain/docs/rules.md#names-are-searched-in-latin-letters-only). A check folder: [One list of check kinds](../../tools/brain/docs/rules.md#one-list-of-check-kinds). The GLOSSARY: [A GLOSSARY entry for unbuilt behaviour names its ticket](../../tools/brain/docs/rules.md#a-glossary-entry-for-unbuilt-behaviour-names-its-ticket).
+  - A refused command: [After the guard refuses](../../tools/brain/docs/rules.md#after-the-guard-refuses). A download: [Downloads are untrusted](../../tools/brain/docs/rules.md#downloads-are-untrusted).
+- **A word:** `grep -A2 -i '^\*\*<word>' GLOSSARY.md`. **A decision:** the file names in `docs/adr/`.
+- **A test world, a fake, a runner's error:** `grep -i '<word>' docs/agents/testing.md`.
+- **Where code lives:** `grep -i '<word>' docs/kaijuflow/A3_STATIC_ARCHITECTURE.md | cut -c1-300`; its Backend slot row before you touch stream preparation.
+- **A page the owner will look at:** `docs/agents/ui-design-check.md`, whole. **A `gh` step:** `docs/agents/issue-tracker.md`.
 
 ## Steps
 
 0. From your first step keep `<report>-progress.md` beside your report, updated after each slice: what is done, what is next. A run cut off by the usage limit resumes from it ([Long agents keep a progress file](../../tools/brain/docs/rules.md#long-agents-keep-a-progress-file)).
 1. `git fetch origin`. Your worktree is on your branch, and the base's tip is an ancestor of HEAD; if not, merge the base in. `kf-agent` installs a new worktree's packages; if `node_modules` or `ui/node_modules` is missing, run `kf-suite-lock "npm ci && npm --prefix ui ci"`.
 2. If your brief names a wip branch, carry on from it (`git log` and `git diff` against yours first): don't rebuild what is there.
-3. Build with the skill `mattpocock-skills:tdd`, one red-green slice at a time. Each repair of a review's finding starts with a test that fails on today's code. A finding that turns out wrong is said in the report, not "fixed".
+3. Build with the skill `mattpocock-skills:tdd`, one red-green slice at a time (no Skill tool: read the file `ls ~/.claude/plugins/cache/*/mattpocock-skills/*/skills/*/tdd/SKILL.md | sort -V | tail -1` names). Where it asks the user, your brief and ticket answer. Each repair of a review's finding starts with a test that fails on today's code. A finding that turns out wrong is said in the report, not "fixed".
 4. Commit and push your branch after every green slice. Keep your commits as they are: never squash, never `git reset --soft` onto a ref another worktree's fetch can move, never force-push (in #323's build squashes undid merged tickets twice). Mutation testing runs on a throwaway detached commit (`git switch --detach`), never on your branch. Open no PR unless your brief says so (then a draft).
 5. Before reporting: merge the base's current tip in, then run the tests (below) on that commit, and push once all pass. `git diff origin/<base>...HEAD --stat` lists only your ticket's files. Then run `kf-wait-agent --check`: it prints your DONE line, or what is still missing.
 6. **Then report at once. Never wait for GitHub's tests**: no `gh pr checks --watch`, no polling. The lead watches every PR and sends you back if it goes red.
@@ -22,12 +35,13 @@ The rules: [The test commands](../../tools/brain/docs/rules.md#the-test-commands
 
 - `kf-suite-lock "npm run check"`, then `kf-suite-lock "npm run test:a4"`, then only the integration suites that fit your change: `kf-suite-lock "npm run test:integration -- <suite> ..."`. The full run is GitHub's Big app test.
 - Each alone on its line; at most a redirect or a pipe to `tail`, `head`, `grep`, `tee` or `cat` may follow. Anything else (`npm ci && …`, `; echo`, `cd … &&`) is no proof of a pass.
-- On a clean, committed tree that you leave alone until the run ends.
+- On a clean, committed tree that you leave alone until the run ends ([The test runners' conditions](../../tools/brain/docs/rules.md#the-test-runners-conditions)).
+- While you build, one file: `python3 -I -m unittest discover -s tools/brain -p 'test_<name>.py'` or `node --import tsx --test tests/unit/<name>.test.ts`.
 - `npm run check` holds the brain tools' compile, lint and tests too. Every node suite goes through the lock.
 
 ## Not allowed, unless your brief says so
 
-- No live step: no check, Drill-down, `brainrun.py preflight`, `testbed.py apply` or `stop`, Docker, sudo, indexer or provider request, nothing on the everyday KaijuFlow or in `~/kaijuflow-test`. An outside command's `--help`, or a form that only reads, is fine: a stand-in must copy what the real one does (`docs/agents/testing.md`).
+- No live step: no check, Drill-down, `brainrun.py preflight`, `testbed.py apply` or `stop`, Docker, sudo, indexer or provider request, nothing on the everyday KaijuFlow or in `~/kaijuflow-test`. An outside command's `--help`, or a form that only reads, is fine: a stand-in must copy what the real one does.
 - Don't merge PRs, close tickets, edit the handoff note or touch another agent's branch or worktree.
 - Never run `kf-now` or `kf-next`: they are the lead's.
 - Change nothing outside your worktree and your notes folder; put the exact change under "For the lead" in your report.
