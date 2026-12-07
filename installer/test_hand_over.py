@@ -493,6 +493,26 @@ class CutOff(HandOver):
             self.go()
             self.assertEqual((self.ran()[-1], self.mark()), ('A', None))
 
+    def test_whatever_the_result_file_holds_the_helper_starts(self):
+        """KaijuFlow can write it too."""
+        deep = '[' * 900 + ']' * 900
+        for text in ('[' * 60_000, '[]', '{"state": "updating", "to": %s}' % deep, '{"state": "updating", "to": "\\ud800\\nx"}',
+                     '{"state": "updating", "clickedAt": {"a": %s}}' % deep):
+            with self.subTest(text[:60]):
+                with open(self.result, 'w') as f:
+                    f.write(text)
+                self.laptop.ran_helpers.clear()
+                self.go(2)
+                self.assertEqual(self.ran(), ['A'], self.said)
+                self.assertNotIn('\nx', self.said)
+                if 'updating' in text:
+                    self.assertEqual((self.told()['state'], self.told()['failed']), ('nothing changed', kaijuflow.CUT_OFF))
+
+    def test_a_mark_that_cannot_be_taken_away_does_not_stop_the_helper(self):
+        os.makedirs(os.path.join(self.laptop.root, HELPERS, 'hand-over.json/x'))
+        self.go()
+        self.assertEqual(self.ran(), ['A'], self.said)
+
 
 class WhileARepairIsUnderWay(HandOver):
     """The rescue program swaps a helper KaijuFlow fetched in: no request is taken before that is over, and none is lost."""
@@ -526,7 +546,7 @@ class WhileARepairIsUnderWay(HandOver):
                 self.setUp()
                 self.in_a_minute(lambda: (self.leave_new_helper(B), self.ask(words)))
                 self.go(6)
-                self.assertEqual((self.ran(), self.mark()['why'], self.mark()['started']), (['A', 'B'], 'update', True), self.said)
+                self.assertEqual((self.ran(), self.mark()['why'], self.mark()['started']), (['A', 'B'], 'update', True))
                 self.assertEqual((self.at('last-working/kaijuflow.py'), self.told()['state']), (A, 'updating'))
                 self.assertNotIn('https://files.example/0.1.2/kaijuflow.py', self.laptop.asked)
 
@@ -536,6 +556,12 @@ class WhileARepairIsUnderWay(HandOver):
         self.go(6)
         self.assertEqual((self.ran(C=new), self.mark()), (['A', 'C', 'C+', 'A'], None))
         self.assertEqual((self.told()['state'], self.laptop.read(UNIT)), ('nothing changed', self.unit))
+
+    def test_a_mistake_in_its_update_ends_the_hand_over_too(self):
+        new = helper(then='# 0.1.2\ndef update(*_):\n    raise RuntimeError("a mistake")')
+        self.in_a_minute(lambda: (self.leave_new_helper(new), self.ask()))
+        self.go(6)
+        self.assertEqual((self.ran(C=new), self.mark(), self.told()['state']), (['A', 'C', 'C', 'A'], None, 'nothing changed'))
 
     def test_the_request_waits_for_a_fresh_helper_that_is_refused_too(self):
         def left():

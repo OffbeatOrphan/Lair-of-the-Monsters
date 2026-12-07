@@ -5,7 +5,7 @@ each Version's Release and run by the Release page's line with sudo.
 
 Commands: install (#566); remove, the Release page's second line (#570); repair, the line KaijuFlow shows when its helper
 cannot be repaired otherwise (#704); run, the helper's loop, as its system service
-starts it (#567, #569, #712). Laptop holds what the tests replace with stand-ins: who runs it, the programs it runs, the
+starts it (#567, #569, #712, #580). Laptop holds what the tests replace with stand-ins: who runs it, the programs it runs, the
 downloads, the ports and network cards, the clocks, the sleep lock, the laptop's own places and the change of owner.
 Files are written directly, in the user's folders never through a link (folder_fd, swap_in).
 """
@@ -1057,7 +1057,7 @@ def remove_helper(laptop):
 
 # --- run: the helper's loop (ADR 0017), run as root by its service. It reads only fixed files, as data, and never runs
 # or opens anything a file names. Its jobs: the laptop's address once a round (#567); keeping the laptop awake while a
-# video plays, at each look (#569); looking for a newer Version (#712). The rest of the Updater's work joins this loop later.
+# video plays, at each look (#569); looking for a newer Version (#712); taking a request to update (#580).
 ROUND = 60  # seconds between rounds
 LOOK = 15  # seconds between looks at the "playing" file
 ASK = 5  # seconds between looks for a request to update
@@ -1512,19 +1512,23 @@ class HandOver:
             return
         asked, age = REQUEST.fullmatch(words), self.laptop.wall_clock() - left
         if not asked or not -AHEAD <= age <= REQUEST_AGE:  # no result: KaijuFlow tries again after one
-            print(f'A request of another form, or an old one, is thrown away: {words!r}', file=sys.stderr, flush=True)
+            print(f'A request of another form, or an old one, is thrown away: {words!a}', file=sys.stderr, flush=True)
             return
         mark = {'from': installed_number(self.laptop), 'to': asked[2], 'why': 'update', 'when': iso(self.laptop.wall_clock()),
                 'started': False, 'again': bool(asked[1]), 'clickedAt': iso(left)}
         try:
-            self.hand_over(mark)
+            in_place = self.hand_over(mark)
         except Exception as e:  # whatever was downloaded, the helper's other jobs go on
             self.nothing_changed(mark, str(e) if isinstance(e, Stop) else f'The laptop could not hand over ({e}).')
+            return
+        if in_place:
+            self.take_over(mark)
 
     def under_way(self):
         return any(os.path.lexists(os.path.join(self.place, mark)) for mark in (HAND_OVER, BEGUN))
 
     def hand_over(self, mark):
+        """Puts the new Version's helper in and starts it, which ends this one; True when it is this one already."""
         newest = self.looking.newest
         if newest is None or newest.number != mark['to']:
             raise Stop(f"The laptop did not find KaijuFlow {mark['to']} as the newest Version.")
@@ -1534,7 +1538,7 @@ class HandOver:
         mark.update(helper=fingerprint(program), files=newest.files)
         if program == own:  # a repair brought it: the helper before it stays the last working one
             self.leave(mark)
-            return self.take_over(mark)
+            return True
         self.keep(f'{HELPER_PLACE}/{LAST_WORKING}', PROGRAM_FILE, own)
         self.keep(f'{HELPER_PLACE}/{LAST_WORKING}', HELPER_UNIT, unit)
         try:
@@ -1571,7 +1575,7 @@ class HandOver:
             raise Stop(f"KaijuFlow {newest.number}'s {name} could not be downloaded ({e}).") from e
 
     def nothing_changed(self, mark, why):
-        print(f"No update to KaijuFlow {mark.get('to')}: {why}", file=sys.stderr, flush=True)
+        print(f'No update: {why}', file=sys.stderr, flush=True)
         self.tell(mark, 'nothing changed', why)
 
     def start(self):
@@ -1583,7 +1587,7 @@ class HandOver:
             with contextlib.suppress(OSError), settings_folder(self.folder) as config:
                 told = read_facts(config, RESULT_FILE)
                 if told.get('state') == 'updating':  # cut off before the hand-over
-                    self.nothing_changed(told, CUT_OFF)
+                    self.nothing_changed({k: v for k, v in told.items() if isinstance(v, (str, bool))}, CUT_OFF)
         elif mark.get('started') or mark.get('helper') != fingerprint(self.read(HELPER_PLACE, PROGRAM_FILE)):
             self.end(mark, mark.get('failed') or (NOT_WORKING if mark.get('putBack') else CUT_OFF))
         else:
@@ -1619,8 +1623,10 @@ class HandOver:
         self.remove_mark()
 
     def remove_mark(self):
-        with contextlib.suppress(FileNotFoundError):
+        try:
             os.remove(os.path.join(self.place, HAND_OVER))
+        except OSError as e:
+            print(f'{HELPER_PLACE}/{HAND_OVER} could not be removed: {e}', file=sys.stderr, flush=True)
 
     def restart(self):
         """Starts the helper that is in place now, by its service file; this one ends here. The service manager stops it
@@ -1659,7 +1665,8 @@ def read_request(config):
     try:
         with open_entry(config, REQUEST_FILE) as fd:
             st = os.fstat(fd)
-            return (os.read(fd, 100).decode(errors='replace') if stat.S_ISREG(st.st_mode) and st.st_size < 100 else ''), st.st_mtime
+            plain = stat.S_ISREG(st.st_mode) and st.st_size < 100
+            return os.read(fd, 100).decode(errors='replace') if plain else '', st.st_mtime
     except FileNotFoundError:
         raise
     except OSError:  # a link, a socket
@@ -1678,7 +1685,7 @@ def read_mark(laptop):
             mark = json.loads(f.read())
     except FileNotFoundError:
         return None
-    except ValueError:
+    except (OSError, ValueError):
         return {}
     return mark if isinstance(mark, dict) else {}
 
@@ -1698,7 +1705,8 @@ def settings_folder(folder):
 
 
 def read_facts(config, name=HELPER_FILE):
-    """The helper's file, or its result's, as data: a JSON object, else {} (missing, not JSON, a link, not a plain file, too big)."""
+    """The helper's file, or its result's, as data: a JSON object, else {} (missing, not JSON, a link, not a plain file,
+    too big)."""
     try:
         fd = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=config)
     except OSError:
