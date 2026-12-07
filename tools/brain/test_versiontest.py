@@ -75,7 +75,7 @@ echo reset >> $T/calls; pkill -9 -f $T/machine/; rm -rf $T/on $T/machine; echo b
     'ssh': '''#!/bin/sh
 [ -e $T/on ] || { echo "Connection refused" >&2; exit 255; }
 cd $T/machine$(getent passwd $(id -un) | cut -d: -f6)
-exec env KF_STAND_IN_ROOT=$T/machine KF_STAND_IN_MINUTE=0.6 PATH=$T/inside:/usr/bin:/bin HOME=$PWD sh -c "$*"
+exec env KF_STAND_IN_ROOT=$T/machine KF_STAND_IN_MINUTE=0.4 PATH=$T/inside:/usr/bin:/bin HOME=$PWD sh -c "$*"
 ''',
     'password': 'the machine\'s password\n',
 }
