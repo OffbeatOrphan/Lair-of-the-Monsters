@@ -10,6 +10,7 @@ import os
 import re
 import shutil
 import unittest
+from unittest import mock
 
 import casebook
 import clues
@@ -690,6 +691,34 @@ class CommandTest(unittest.TestCase):
         with contextlib.redirect_stdout(out):
             code = diagnosis.main(['diagnosis.py', 'diagnose', os.path.join(run_dir, evidence.DIR, '01-265-inception-indexer-down')])
         self.assertEqual((code, out.getvalue()), (0, '01-265-inception-indexer-down: Inception: new: no Casebook entry matches\n'))
+
+    def test_help_prints_the_use_and_does_nothing(self):  # #645: `record --help` wrote the Casebook index again
+        for args in (['--help'], ['-h'], ['record', '--help'], ['record', '-h'], ['diagnose', '--help'],
+                     ['refingerprint', '--help'], ['record', 'a-check-folder', '--help']):
+            with self.subTest(args=args), mock.patch.object(diagnosis, 'record', return_value={}) as record, \
+                    mock.patch.object(diagnosis, 'diagnose_again', side_effect=AssertionError('diagnosed')), \
+                    mock.patch.object(diagnosis, 'refingerprint', return_value=[]) as stored, \
+                    mock.patch.object(diagnosis.caselog, 'refingerprint', return_value=[]) as logs:
+                out = io.StringIO()
+                with contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
+                    code = diagnosis.main(['diagnosis.py', *args])
+                self.assertEqual((record.called, stored.called, logs.called), (False, False, False))
+                self.assertEqual(code, 0)
+                self.assertIn('diagnosis.py record <check folder>', out.getvalue())
+
+    def test_a_mistyped_flag_or_folder_is_refused_and_nothing_is_done(self):  # #645: it was taken as an empty check
+        missing = os.path.join(tempdir(self), 'no-such-check')
+        for args in ([c, a] for c in ('record', 'diagnose', 'refingerprint') for a in ('--hlep', missing)):
+            with self.subTest(args=args), mock.patch.object(diagnosis, 'record', return_value={}) as record, \
+                    mock.patch.object(diagnosis, 'diagnose_again', side_effect=AssertionError('diagnosed')), \
+                    mock.patch.object(diagnosis, 'refingerprint', return_value=[]) as stored, \
+                    mock.patch.object(diagnosis.caselog, 'refingerprint', return_value=[]) as logs:
+                err = io.StringIO()
+                with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(err):
+                    code = diagnosis.main(['diagnosis.py', *args])
+                self.assertEqual((record.called, stored.called, logs.called), (False, False, False))
+                self.assertEqual(code, 2)
+                self.assertIn(f'No such folder: {args[1]}\n', err.getvalue())
 
 
 class AfterACheckTest(unittest.TestCase):

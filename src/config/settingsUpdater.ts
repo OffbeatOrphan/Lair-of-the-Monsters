@@ -5,7 +5,7 @@
  * from the UI settings panel.
  */
 
-import type { UsenetProvider, SearchConfig, AutoPlayConfig } from '../types.js';
+import type { UsenetProvider, SearchConfig } from '../types.js';
 import { changeConfig, configData, saveConfigFile } from './schema.js';
 import { dropDeletedSettings } from './deletedSettingsMigration.js';
 import { foldResultsSettings, validateResultsSettings } from './resultsSettings.js';
@@ -21,7 +21,6 @@ function applySettings(settings: {
   searchConfig?: SearchConfig;
   useTextSearch?: boolean;
   filters?: any;
-  autoPlay?: AutoPlayConfig;
   entryStyle?: unknown;
   /** An old page's drag-to-build layout (before #337): saved as its nearest entry style. */
   streamDisplayConfig?: unknown;
@@ -102,9 +101,6 @@ function applySettings(settings: {
     configData.searchConfig = settings.searchConfig;
   }
   if (results) configData.filters = results.filters;
-  if (settings.autoPlay !== undefined) {
-    configData.autoPlay = settings.autoPlay;
-  }
   if (settings.healthChecks !== undefined) {
     // Preserve providers if not included (providers are managed via CRUD endpoints)
     const existingProviders = configData.healthChecks?.providers || [];

@@ -2,9 +2,13 @@
 
     kf-wait-agent <agent> [report] [max-hours] [--part "To install"]...   wait (a background Bash), then print the answer
     kf-wait-agent <agent> [report] --now                                  one look, no waiting
+    kf-wait-agent <agent> [report] --full                                 the whole report, not only its summary
     kf-wait-agent --check     a builder, in its worktree before it writes DONE: is this commit pushed, clean and tested?
 
-The first line is what a lead may tell the owner; the report follows. The report defaults to the agent's kf-agent record.
+The first line is what a lead may tell the owner. The report's path, summary and last line follow (#668): a report opens
+with a summary of at most SUMMARY_LINES lines, above its first "##" heading or under "## Summary". One without it is cut,
+and said to be. What it has for the owner (for_owner) is printed whole, never cut: the lead tells them, and kf-close-panes
+(#674) sees in the lead's transcript that it was given. The report defaults to the agent's kf-agent record.
 
     exit 0  FINISHED AND CHECKED                      and what there was nothing to check
     exit 3  SAYS FINISHED, BUT SOMETHING IS MISSING   and what; a report left without its DONE line too
@@ -47,6 +51,8 @@ SETTLE = 5 * 60  # after its DONE an agent may write its last message this long
 UNCHANGED = 2 * 60  # a report without a DONE line counts as left behind once unchanged this long
 POLL = float(os.environ.get('KF_WAIT_POLL', 15))  # an answer counts once two looks this far apart agree
 RUNS = os.path.expanduser('~/.local/share/kf-run/suite-runs.log')
+SUMMARY_LINES = 15  # the owner, 2026-12-06 (#664); blank lines and headings are not counted
+SUMMARY_CHARS = 3000  # a line can be a whole paragraph: about 1,200 tokens at most
 REQUIRED = ('check', 'test:a4')  # rules.md, "The test commands"; which integration suites fit stays by hand
 PLACEHOLDER = re.compile(r'\b(TBD|TODO|FIXME|PLACEHOLDER)\b|<(sha|branch|result)>|\((pending|still running)\)'
                          r'|: *([Pp]ending|([Ss]till )?[Rr]unning)\W*$')
@@ -59,6 +65,7 @@ PLAIN = re.compile(r'npm run (check|test)(:[\w-]+)?( +-- +[\w-]+( +[\w-]+)*)?'  
 RUNS_A_TEST = re.compile(r'\bnpm (run (test|check)|test\b)|\brun-ci\.sh|--test\b|\bunittest\b|\bpytest\b')
 ASKS_COMMIT = re.compile(r'\bDONE +\S+ +`?<')  # how a brief asks the report to end: `DONE <branch> <sha>`,
 ASKS_NONE = re.compile(r'[`"\']DONE +[^\s`"\']+[`"\']')  # or `DONE review-spec`
+ENDS_NONE = re.compile(r'(?:last line is|[Ee]nd with) ' + ASKS_NONE.pattern)
 
 def read(path):
     try:
@@ -274,6 +281,8 @@ def asked(prompts):
             text += '\n' + read(path) if brief or i == 0 else ''
             own += '\n' + read(path) if brief else ''  # another file may quote another agent's DONE line
     commit = True if ASKS_COMMIT.search(text) else False if ASKS_NONE.search(own) else None
+    if prompts and ENDS_NONE.search(prompts[0]) and not ASKS_COMMIT.search(prompts[0]):
+        commit = False  # a reviewer's prompt may name the builder's brief
     return re.findall(r'^\s*(?:[-*]|\d+\.)\s+`##+ ([^`<]+)`', text, re.M), commit
 
 
@@ -286,6 +295,53 @@ def report_missing(text, parts):
     return out
 
 
+def cut(text):
+    """The text's first SUMMARY_LINES lines, SUMMARY_CHARS characters at most."""
+    kept, count = [], 0
+    for line in text.strip().splitlines():
+        count += bool(line.strip()) and not line.startswith('#')
+        if count > SUMMARY_LINES:
+            break
+        kept.append(line)
+    return '\n'.join(kept)[:SUMMARY_CHARS].strip()
+
+
+def in_short(text):
+    """What a lead reads of a report: (its summary, its last line or its BLOCKED question with the choices, whether it has
+    no short summary and is cut instead)."""
+    text = text.strip()
+    says = kf_agent_record.says(text)
+    end = text.rfind(says[1]) if says and says[0] == 'BLOCKED' else text.rfind('\n') + 1
+    body, last = text[:end].strip(), cut(text[end:])
+    if cut(body) == body:
+        return body, last, False
+    top = re.match(r'(?:# .*\n\s*)?(?:##+ *(?:Summary|In short)\b.*\n)?((?:(?!##).*(?:\n|\Z))*)', body, re.I)
+    short = top[0].strip()
+    if top[1].strip() and cut(short) == short:
+        return short, last, False
+    return cut(body), last, True
+
+
+def for_owner(text):
+    """What a report has for the owner: each part under a heading that says "for the owner" and each paragraph that starts
+    with a bold one; '' when there is none, or it says "nothing"."""
+    says = kf_agent_record.says(text)
+    rows = (text[:text.rfind(says[1] if says[0] == 'BLOCKED' else 'DONE')] if says else text).splitlines()
+    parts, level, fence = [], None, False
+    for row in rows:
+        fence ^= row.lstrip().startswith('```')
+        head = None if fence else re.match(r'(#+) +(.*)', row)
+        if head and (not level or len(head[1]) <= level):
+            level = len(head[1]) if re.search(r'\bfor the owner\b', head[2], re.I) else None
+            parts += [[]] if level else []
+        elif level:
+            parts[-1].append(row)
+    bold = re.findall(r'^[-* ]*\*\*For the owner\b.*(?:\n(?!\s*$|#).+)*', re.sub(r'^```.*?^```', '', '\n'.join(rows), flags=re.M | re.S), re.M | re.I)
+    parts = ['\n'.join(p).strip() for p in parts]
+    parts += [b for b in bold if not any(b in p for p in parts)]
+    return '\n\n'.join(p for p in parts if not re.fullmatch(r'(\W*\**for the owner\W*)?\W*((nothing|none|n/a)\b[^.,;:?!\n]{0,40})?\W*', p, re.I))
+
+
 # --- the answer
 
 def look(name, report, parts, review, since, known):
@@ -294,10 +350,12 @@ def look(name, report, parts, review, since, known):
     agent = herdr_agent(name)
     if agent:
         known.update(sid=(agent.get('agent_session') or {}).get('value'), cwd=agent.get('cwd'))
+    record = kf_agent_record.read(kf_state.NOTES, name) or {}
+    known.setdefault('sid', record.get('session'))  # kept when kf-close-panes closed its pane
     status = (agent or {}).get('agent_status')
     talk, now = transcript(known.get('sid')), time.time()
     running, tests = background(known.get('sid'))
-    cwd = (kf_agent_record.read(kf_state.NOTES, name) or {}).get('cwd') or known.get('cwd') or kf_state.REPO_DIR
+    cwd = record.get('cwd') or known.get('cwd') or kf_state.REPO_DIR
 
     text = read(report)
     written = os.path.getmtime(report) if text else 0
@@ -349,10 +407,18 @@ def look(name, report, parts, review, since, known):
     return WORKING, [last, *([f'test run: {t}' for t in tests] or busy or left or ['between turns'])]
 
 
-def show(name, answer, reasons, report=None):
+def show(name, answer, reasons, report=None, full=False):
     print(f'{WORDS[answer]}: {name}: ' + '; '.join(reasons))
-    if report and answer != WORKING and read(report):
-        print(f'\n--- {report}\n{read(report)}')
+    text = read(report) if report and answer != WORKING else ''
+    if text.strip() and full:
+        print(f'\n--- {report}\n{text}')
+    elif text.strip():
+        summary, last, is_cut = in_short(text)
+        print(f'\n--- {report} ({len(text.splitlines())} lines; '
+              + ('NO SHORT SUMMARY at its top, so it is cut here)' if is_cut else 'its summary and last line)'))
+        owner = for_owner(text)
+        print('\n\n'.join(filter(None, [summary, '[cut]' if is_cut else '', owner and owner not in summary and
+                                        f'FOR THE OWNER, tell them:\n{owner}', last])))
     return answer
 
 
@@ -376,6 +442,7 @@ def main(argv=None):
     ap.add_argument('hours', nargs='?', type=float, default=4)
     ap.add_argument('--now', action='store_true')
     ap.add_argument('--review', action='store_true', help='it had nothing to commit')
+    ap.add_argument('--full', action='store_true', help='print the whole report')
     ap.add_argument('--part', action='append', default=[])
     ap.add_argument('--check', action='store_true')
     a = ap.parse_args(argv)
@@ -398,7 +465,7 @@ def main(argv=None):
             break
         before = seen
         time.sleep(POLL)
-    return show(a.agent, answer, reasons, report)
+    return show(a.agent, answer, reasons, report, a.full)
 
 
 if __name__ == '__main__':

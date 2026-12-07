@@ -94,7 +94,7 @@ try {
     const code = await new Promise(r => child.once('exit', r));
     const line = out.split('\n').find(l => l.startsWith('SEARCH CHILD RESULT '));
     assert.ok(code === 0 && line, `the search ran (exit ${code}):\n${out.slice(-3000)}`);
-    return { asked: [...asked].sort(), streams: JSON.parse(line.slice('SEARCH CHILD RESULT '.length)).streams, out };
+    return { asked: [...asked].sort(), ...JSON.parse(line.slice('SEARCH CHILD RESULT '.length)), out };
   };
 
   const before = await search(fresh);
@@ -134,6 +134,16 @@ try {
   assert.doesNotMatch(off.out, /Addon is disabled/);
   assert.equal('addonEnabled' in diskConfig(), false, 'gone from disk');
   report.results.push({ id: 'an old config with the addon switched off lists as a fresh one and loses the switch', status: 'pass' });
+
+  // #451: auto-play is always on, every entry and the Play entry with the same binge tag, whatever an old config says.
+  for (const autoPlay of [{ enabled: false, method: 'firstFile', attributes: [] }, { enabled: true, method: 'matchingFile', attributes: ['resolution'] }]) {
+    const r = await search({ ...fresh, autoPlay });
+    assert.deepEqual(r.streams, before.streams, 'the player gets the same stream list');
+    assert.ok(r.streams.length > 1 && /Play/.test(r.streams[0][0]), 'the Play entry above the entries');
+    assert.deepEqual(r.binge, r.streams.map(() => 'kaijuflow'), JSON.stringify(autoPlay));
+    assert.equal('autoPlay' in diskConfig(), false, 'gone from disk');
+  }
+  report.results.push({ id: 'an old config with auto-play off or another method gets the one binge tag and loses the setting', status: 'pass' });
   report.status = 'pass';
 } catch (e) {
   Object.assign(report, { status: 'fail', error: String(e?.stack || e) });

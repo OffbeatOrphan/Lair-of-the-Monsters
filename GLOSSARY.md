@@ -19,7 +19,7 @@ One numbered KaijuFlow, checked against the bar the owner sets for it alone and 
 _Avoid_: release (a Release is one upload of a title), build, drop
 
 **Test Version**:
-A Version marked as a test (a GitHub pre-release), published only to prove the Installer and the Updater on a blank test machine, and never offered by the Updater to an everyday KaijuFlow (from #492).
+A Version numbered as a test (`0.1.0-test.1`) and published as a GitHub pre-release, only to prove the Installer and the Updater on a blank test machine, and never offered by the Updater to an everyday KaijuFlow (from #492).
 _Avoid_: beta (that is the first real Version), preview, nightly
 
 **Dev switch**:
@@ -47,7 +47,7 @@ The first Version the owner installs from GitHub with the Installer and uses eve
 _Avoid_: release candidate, v1, "beta" for a test image
 
 **Milestone**:
-A destination the owner picks for KaijuFlow, such as the Beta. One is current at a time; the owner can switch at any moment, which pauses an unfinished one. It is finished when its Done list is met and the owner confirms it, even with tickets left over.
+A destination the owner picks for KaijuFlow, such as the Beta. One is current at a time; the owner can switch at any moment, by their yes to one plan, which pauses an unfinished one. It is finished when its Done list is met and the owner confirms it, even with tickets left over.
 _Avoid_: goal, target, release (a Release is one upload of a title)
 
 **Done list**:
@@ -63,7 +63,7 @@ The work, in build order, that takes KaijuFlow from today to the current Milesto
 _Avoid_: roadmap, plan, backlog
 
 **Path**:
-One line of work on the Road: steps linked by what waits on what. The Road can have several Paths, worked side by side, and each ends at the Milestone.
+One line of work on the Road: steps linked by what waits on what. The Road can have several Paths, worked side by side, and each ends at the Milestone. A spec's step opens into its tickets' own Paths ("Path 2a"), which end when the spec is built.
 _Avoid_: track, lane
 
 **Barrier**:
@@ -71,8 +71,14 @@ The point on a Path where the steps after it wait for one step to be done; it li
 _Avoid_: gate, frontier
 
 **Side quest**:
-A ticket that is not on the Road, is free to start, and conflicts with nothing on the Road, picked up when the owner asks for one. It stops and is saved when it gets in the Road's way.
+A ticket that is not on the Road, is free to start, and conflicts with nothing on the Road; it starts only when the owner picks it. Several picked as one group run to the group's end, those whose turn comes later **next in line**. It stops and is saved when it gets in the Road's way.
 _Avoid_: side work, side project, filler
+
+**Available**:
+A side quest the status board offers and the owner has not accepted: free to start, with a number to accept it by, or waiting on other work. `/side-quest`'s search puts it there; that starts nothing.
+
+**Accepted**:
+A side quest the owner picked: being worked on, next in line, claimed or saved.
 
 **Main quest**:
 The Road as the status board draws it: the current Milestone, its Paths and Barriers, and the current objective.
@@ -258,7 +264,7 @@ A real-use check of 20 new titles (half popular, half rare or older, about half 
 _Avoid_: long run, soak test
 
 **Drill-down**:
-Playing one failed title again, live, after a fix, to prove the fix: a single title, not a new check. It plays the title as a Quick check plays one, keeps its evidence folder however it went, runs the suspected cause's confirming test on it, and marks the Casebook entry *proved fixed* (it played with no failure) or *reopened* (a failure appeared). The command a fix ticket names: `brainrun.py drill --title <imdb id> [--episode S01E02]`.
+Playing one failed title again, live, with its fix in, to prove the fix: a single title, not a new check. It is played once: before the fix is merged, right after the Quick check of every change that waits for one, or after the merge for a fix that went in without that (#667). It plays the title as a Quick check plays one, keeps its evidence folder however it went, runs the suspected cause's confirming test on it, and marks the Casebook entry *proved fixed* (it played with no failure) or *reopened* (a failure appeared). The command a fix ticket names: `brainrun.py drill --title <imdb id> [--episode S01E02]`.
 _Avoid_: rerun, tuning test
 
 **Check miss**:

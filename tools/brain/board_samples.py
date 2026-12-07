@@ -71,6 +71,16 @@ FOUR_PATHS = dict(QUEST, paths=[PATH_1, PATH_2,
                                 {'n': 4, 'items': [step(840, 'Old lamp notes', bs.DONE, closed_at='2026-11-20T10:00:00Z'),
                                                    dict(step(841, 'New lamp notes', bs.CLAIMED, what_to_do='Waits on #812 The token bucket.'),
                                                         since='2026-12-02T17:09:00Z')]}])
+# a spec on the Road with its tickets' own paths (#656): two built, one being worked on and two held by it
+SPEC_STEP = dict(step(830, 'Spec: the wicks', bs.WORKING, what_to_do='On it: build-834 (#834).', purpose='New wicks for every lamp.'),
+                 tickets={'built': 2, 'of': 5, 'paths': [
+                     {'n': 'a', 'items': [
+                         dict(step(832, 'Cut the wicks', bs.DONE, purpose='Wicks come cut.'), linked=True, after=[]),
+                         dict(step(834, 'Dip the wicks', bs.WORKING, what_to_do='On it: build-834.', purpose='Wicks come dipped.'), linked=True, after=[]),
+                         dict(step(835, 'Pack the wicks', bs.HELD, what_to_do='An agent does it.', waits_on=[(834, 'Dip the wicks')]), linked=False, after=[]),
+                         dict(step(836, 'Weigh the wicks', bs.HELD, what_to_do='An agent does it.', waits_on=[(834, 'Dip the wicks')]), linked=False, after=[834])]},
+                     {'n': 'b', 'items': [dict(step(833, 'Name the wicks', bs.DONE, purpose='Each wick has a name.'), linked=False, after=[])]}]})
+SPEC_QUEST = dict(QUEST, paths=[PATH_1, PATH_2, {'n': 3, 'items': [SPEC_STEP]}])
 NO_MILESTONE = {'milestone': None, 'paths': [], 'objective': None, 'tickets': {}}
 
 
@@ -79,6 +89,12 @@ def issue_node(number, title, state='OPEN', labels=(), body='', closed_at=None, 
     return {'number': number, 'title': title, 'url': url(number), 'state': state, 'closedAt': closed_at, 'body': body,
             'labels': {'nodes': [{'name': n} for n in labels]}, 'assignees': {'nodes': [{'login': a} for a in assignees]},
             'blockedBy': {'nodes': list(blocked_by)}}
+
+
+def ticket_node(number, title, state='OPEN', blocked_by=(), comments=(), reason=None):
+    """A spec's ticket as board_quest._specs' answer gives it; `comments` (body, authorAssociation) each."""
+    return {'number': number, 'title': title, 'url': url(number), 'state': state, 'stateReason': reason, 'closedAt': None, 'body': '',
+            'blockedBy': {'nodes': list(blocked_by)}, 'comments': {'nodes': [{'body': b, 'authorAssociation': a} for b, a in comments]}}
 
 
 # the map labelled `milestone:current` as the tracker gives it: a done step and two held behind it; a grilling with a
@@ -127,13 +143,26 @@ PRS = [
      'ci': 'PENDING', 'rerun': False, 'updated': '2026-12-03T01:00:00Z', 'purpose': '', 'closes': [],
      'url': f'https://github.com/{REPO}/pull/832'},
 ]
+def side_quest(number, title, state, on='', say='', **more):
+    return {'kind': 'issue', 'number': number, 'title': title, 'url': url(number), 'why': '', 'on': on, 'saved': '', 'state': state,
+            'say': say, 'accepted': False, 'linked': False, 'place': None, **more}
+
+
 SIDE_QUESTS = [
-    {'kind': 'pr', 'number': 831, 'title': 'Wicks: merge the two lists', 'url': PRS[0]['url'],
-     'why': 'it conflicts with main and its checks failed', 'on': '', 'state': bs.FREE, 'say': 'fix PR #831'},
-    {'kind': 'issue', 'number': 850, 'title': 'Tidy the lamp test names', 'url': url(850), 'why': '', 'on': '', 'saved': '',
-     'state': bs.FREE, 'say': '/side-quest #850'},
-    {'kind': 'issue', 'number': 851, 'title': 'Spell the wick sizes one way', 'url': url(851), 'why': '', 'on': '', 'saved': '',
-     'state': bs.DONE, 'say': ''},
+    side_quest(831, 'Wicks: merge the two lists', bs.FREE, say='fix PR #831', place=1, kind='pr', url=PRS[0]['url'],
+               why='it conflicts with main and its checks failed'),
+    side_quest(850, 'Tidy the lamp test names', bs.FREE, say='/side-quest #850', place=2),
+    side_quest(851, 'Spell the wick sizes one way', bs.DONE),
+]
+# the box with every kind (#656): two accepted in order, one beside them, one saved; two free to start and one that waits
+ALL_SIDE_QUESTS = [
+    side_quest(852, 'Lamp sizes in the list', bs.WORKING, 'Being worked on: lead-7.', accepted=True, linked=True),
+    side_quest(853, 'Lamp sizes on the box', bs.NEXT, 'Next in line, after #852.', accepted=True),
+    side_quest(854, 'A hook for the ladder', bs.WORKING, 'Being worked on: build-854.', accepted=True),
+    side_quest(855, 'A map of the shop', bs.FREE, say='/side-quest #855', saved='branch side-855, the drawing is left.', accepted=True),
+    *SIDE_QUESTS[:2],
+    side_quest(856, 'Sort the old wicks', bs.HELD, 'Waits on #812 The token bucket.'),
+    SIDE_QUESTS[2],
 ]
 CHORES = [
     {'number': 860, 'title': 'Delete the merged branches', 'url': url(860), 'say': 'delete the 37 merged branches (#860)'},
@@ -230,6 +259,14 @@ FEEDS = {'GitHub': {'name': 'GitHub', 'ok': False, 'read_at': '2026-12-03T02:00:
 
 SNAPSHOT = dict(bs.empty(TAKEN, REPO), now=NOW, quest=QUEST, agents=AGENTS, side_quests=SIDE_QUESTS, chores=CHORES,
                 prs=PRS, check=CHECK, allowance=ALLOWANCE, feeds=FEEDS)
+
+
+def herdr_agent(pane, name=None, title='Work on the lamps', cwd='/x', status='working'):
+    """One agent as `herdr agent list` gives it (herdr 0.9.5, read 2026-12-06): a session opened by hand has no `name` key."""
+    return {'agent': 'claude', 'agent_session': {'agent': 'claude', 'kind': 'id', 'source': 'herdr:claude', 'value': f'id-{pane}'},
+            'agent_status': status, 'completion_seq': 1222, 'cwd': cwd, 'focused': False, 'foreground_cwd': cwd, **({'name': name} if name else {}),
+            'pane_id': pane, 'revision': 9, 'state_change_seq': 1222, 'tab_id': 'w7:t1F', 'terminal_id': f'term_{pane}',
+            'terminal_title': f'\u2733 {title}', 'terminal_title_stripped': title, 'workspace_id': 'w7'}
 
 
 def snapshot(**facts):

@@ -20,6 +20,7 @@ import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # python3 -I leaves it off sys.path
+import batchgo  # noqa: E402
 import brainreport as br  # noqa: E402
 import casebook  # noqa: E402
 import caselog  # noqa: E402
@@ -676,10 +677,21 @@ def record(run_dir, folder=casebook.FOLDER):
     """Puts a diagnosed check on the Casebook: every proved lead's occurrence in its entry's `seen` (with the rules
     version), every ruled-out lead in its entry's Ruled out, then the index written again. An occurrence or line already
     there is not added twice. Returns {entry id: {'seen': n, 'ruled_out': n}}. The check's own run leaves the Casebook
-    alone (the repository stays clean for the next check's preflight): run this, then commit the entries."""
+    alone (the repository stays clean for the next check's preflight): run this, then commit the entries. A fix proved by its
+    play in a batch (#667) is written once it is in main as it was played; before that batchgo.NotYet, and nothing is written."""
     entries, problems = casebook.load(folder)
     if problems:
         raise casebook.FormatError('\n'.join(problems))
+    summary = br.read_json(os.path.join(run_dir, STORED)) or {}
+    marked = summary.get('drill')
+    if marked and 'marks' in marked and not marked.get('error'):
+        # marked again with the Casebook as it is now (#362): an entry may have learnt since what its fix accepts
+        import drill  # drill imports this module
+        suspects = marked.get('suspects') or []
+        marked = drill.mark(run_dir, suspects, folder)
+        if marked.get('batch') and any(m['result'] == 'proved fixed' for m in marked['marks']):
+            why = batchgo.went_in(marked['batch']['fixes'])
+            marked = drill.mark(run_dir, suspects, folder, no_proof=why) if why else marked
     texts = {}
     for i, e in entries.items():
         with open(os.path.join(folder, e['file'])) as f:
@@ -713,12 +725,6 @@ def record(run_dir, folder=casebook.FOLDER):
         if slot['seen'] or slot['ruled_out']:
             _add_to_entry(os.path.join(folder, entries[i]['file']), slot['seen'], slot['ruled_out'])
             out[i] = {'seen': len(slot['seen']), 'ruled_out': len(slot['ruled_out'])}
-    summary = br.read_json(os.path.join(run_dir, STORED)) or {}
-    marked = summary.get('drill')
-    if marked and 'marks' in marked and not marked.get('error'):
-        # marked again with the Casebook as it is now (#362): an entry may have learnt since what its fix accepts
-        import drill  # drill imports this module
-        marked = drill.mark(run_dir, marked.get('suspects') or [], folder)
     # a Drill-down's marks first (#272): a comeback it reopened is then not reopened again by its fix
     for i, changed in fixing.record_drill(marked, folder).items():
         out.setdefault(i, {'seen': 0, 'ruled_out': 0})['drill'] = changed
@@ -773,9 +779,16 @@ def main(argv):
         for line in fixing.report_lines(fixes) or ['No proved cause: nothing to fix.']:
             print(line)
         return 0
+    use = __doc__.strip().split('\n\n')[1]
+    if '-h' in argv[1:] or '--help' in argv[1:]:
+        print(use)
+        return 0
     if len(argv) < 2 or argv[1] not in ('diagnose', 'record', 'refingerprint') or \
             len(argv) > 3 or (argv[1] != 'refingerprint' and len(argv) != 3):
-        print(__doc__.strip().split('\n\n')[1], file=sys.stderr)
+        print(use, file=sys.stderr)
+        return 2
+    if len(argv) == 3 and not os.path.isdir(argv[2]):  # a mistyped flag too
+        print(f'No such folder: {argv[2]}\n{use}', file=sys.stderr)
         return 2
     if argv[1] == 'refingerprint':
         root = argv[2] if len(argv) == 3 else os.path.expanduser('~/kaijuflow-notes/brain-runs')
@@ -787,7 +800,12 @@ def main(argv):
         return 0
     folder = argv[2]
     if argv[1] == 'record':
-        for i, n in record(folder).items():
+        try:
+            recorded = record(folder)
+        except batchgo.NotYet as e:
+            print(f'Nothing was written: {e}. This play proves its fix once that is in main with no new commit; run this again then.')
+            return 1
+        for i, n in recorded.items():
             print(f"{i}: {br.plural(n['seen'], 'occurrence')} added, {br.plural(n['ruled_out'], 'ruled-out line')} added"
                   + ''.join(f"; {what}: {', '.join(n[k])}" for k, what in (('drill', 'Drill-down'), ('fixes', 'fixes'))
                             if n.get(k)))

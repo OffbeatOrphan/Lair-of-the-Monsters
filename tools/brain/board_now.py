@@ -6,25 +6,35 @@ session in `<notes>/now/`) whose session herdr still lists. With none, the objec
 quest's `objective`); the box does not say whether a session leads (review-owner-2-1).
 """
 import datetime
+import glob
 import json
 import os
 
 import board_snapshot as bs
 import board_who
 import kf_now
+import kf_state
 from board_words import NEXT_SAY, e, in_words, say
 
 FIELDS = ('session', 'at', 'doing', 'ticket', 'next', 'waits_on', 'story', 'how', 'paused')
 
 
 def live_sessions(listing):
-    """The names of the sessions herdr lists (its agent list)."""
-    return {a.get('name') for a in (listing.get('result') or {}).get('agents', []) if a.get('name')}
+    """{its name, and its pane's id: the agent} of the sessions herdr lists: a named one's now-file is under the pane's id when it
+    got its name later, or `kf-now` could not read herdr. herdr gives no closed pane's id out again; a new session in a pane
+    still open has the now-file of the one before it until its own first `kf-now`."""
+    return {key: a for a in (listing.get('result') or {}).get('agents', []) for key in (a.get('pane_id'), a.get('name')) if key}
+
+
+def window_title(agent):
+    """The title of the window of a session with no name, which board_who.called calls it by; '' when it has a name or no title."""
+    title = (agent.get('terminal_title_stripped') or '').replace('`', '').strip()
+    return f'"{title}"' if title and not agent.get('name') else ''
 
 
 def read_leads(notes, live):
-    """The now-files whose session is live, newest first. Returns (leads, errors): a now-file that cannot be read is
-    skipped and said in one line."""
+    """The now-files whose session is live (`live`: live_sessions), newest first, each under what the session goes by now; of
+    one session's two only the newer. Returns (leads, errors): a now-file that cannot be read is skipped and said in one line."""
     found, errors = [], []
     try:
         names = sorted(os.listdir(kf_now.folder(notes)))
@@ -43,8 +53,20 @@ def read_leads(notes, live):
             errors.append(f'The now-file {name}: could not read ({ex})')
             continue
         if now['session'] in live:
-            found.append(now)
-    return sorted(found, key=lambda n: n['at'], reverse=True), errors
+            agent = live[now['session']]
+            title = window_title(agent)
+            found.append(dict(now, session=kf_now.session_of(agent), **({'called': title} if title else {})))
+    leads = {}
+    for now in sorted(found, key=lambda n: n['at'], reverse=True):
+        leads.setdefault(now['session'], now)
+    return list(leads.values()), errors
+
+
+def read_left(notes):
+    """What closed helpers left for the owner and they have not read yet, oldest first (kf-close-panes, #674)."""
+    folder = os.path.join(notes, kf_state.FOR_OWNER)
+    found = [kf_state.read(folder, os.path.basename(p)[:-len('.json')]) for p in glob.glob(os.path.join(glob.escape(folder), '*.json'))]
+    return sorted((x for x in found if x and not x['read']), key=lambda x: x['at'])
 
 
 def gather(ctx):
@@ -57,7 +79,7 @@ def gather(ctx):
     else:
         leads, errors = read_leads(ctx.notes, live)
         ctx.kept['leads'] = leads
-    return {'now': leads[0] if leads else None, 'leads': leads, 'errors': errors}
+    return {'now': leads[0] if leads else None, 'leads': leads, 'left': read_left(ctx.notes), 'errors': errors}
 
 
 def leads_of(snap):
@@ -173,7 +195,7 @@ def _finished_html(snap):
     steps = [st for p in snap['quest']['paths'] for st in bs.steps(p['items'])]
     done = sum(st['state'] == bs.DONE for st in steps)
     day = datetime.date.fromisoformat(m['finished']) if m['finished'] else None
-    said = ([] if not steps else [f'{done} of its {len(steps)} steps are done; what is left waits for the next sort.'] if done < len(steps)
+    said = ([] if not steps else [f'{done} of its {len(steps)} steps are done; what is left is for a side quest or a later Milestone.'] if done < len(steps)
             else ['Its one step is done.' if done == 1 else f'All {done} steps are done.']) + (
         [f'Finished {day:%B} {day.day}.'] if day else [])
     return ('<div class="objective gold" data-state="objective"><div class="kicker">Milestone finished</div>'

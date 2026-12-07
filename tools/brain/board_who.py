@@ -81,10 +81,15 @@ def on(numbers, leads=(), agents=(), branch=None):
             'left': [a for a in theirs if a['status'] not in ACTIVE and a['status'] != 'finished']}
 
 
+def called(x):
+    """What the owner is told a lead or an agent is called: its name, or the window's title of a session that has none."""
+    return x.get('called') or x.get('session') or x['name']
+
+
 def names(leads, agents, own):
     """"lead-7, b530-535 (#535) and b530-537 (#537)": an agent's ticket said when it is not one of `own`."""
-    said = [n['session'] for n in leads] + [
-        a['name'] + (f" (#{a['ticket']})" if a.get('ticket') and a['ticket'] not in own else '') for a in agents]
+    said = [called(n) for n in leads] + [
+        called(a) + (f" (#{a['ticket']})" if a.get('ticket') and a['ticket'] not in own else '') for a in agents]
     return ' and '.join([', '.join(said[:-1]), said[-1]] if len(said) > 1 else said)
 
 
