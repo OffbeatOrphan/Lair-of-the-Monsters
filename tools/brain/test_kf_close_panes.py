@@ -1,5 +1,5 @@
-"""Tests for `kf-close-panes` (#674): a finished helper's pane closes 30 minutes after its work is in main, and any other
-pane stays open. The real command runs against a made-up herdr (its answers' layout: herdr on Brain, 2026-12-06), sample
+"""Tests for `kf-close-panes` (#674): a finished helper's pane closes at once when its work is merged, its lead is done with it
+and what it has for the owner is passed on; any other pane stays open. The real command runs against a made-up herdr (its answers' layout: herdr on Brain, 2026-12-06), sample
 transcripts, a real process for each pane and a real git repo whose "GitHub" is a folder. No herdr, no network.
 
     python3 -I -m unittest discover -s tools/brain -p 'test_kf_close_panes.py'
@@ -49,6 +49,12 @@ else:
         print(looks[0])
         if looks[1:]:
             looks.pop(0)
+    elif what == ['pane', 'send-text']:
+        pane['typed'], pane['screens'] = arg[1], [shown.replace(chr(160), chr(160) + arg[1]) for shown in pane['screens']]
+    elif what == ['pane', 'send-keys']:
+        assert arg[1:] == ['enter'], arg
+        with open(home + '/sent', 'a') as f:
+            print(pane['pane_id'], pane['typed'], file=f)
     elif what == ['pane', 'move']:  # a pane of a tab not on screen gets its new size only with the next split or close
         assert arg[1:] == ['--new-tab', '--label', pane['name'], '--no-focus'], arg
         pane['tab_id'] = 'new'
@@ -66,12 +72,20 @@ else:
 '''
 
 
+GH = '''#!/usr/bin/env python3
+import os, sys
+assert sys.argv[1:8] == ['pr', 'list', '--state', 'open', '--base', 'main', '--limit'], sys.argv
+print(open(os.environ['HOME'] + '/prs.json').read())
+'''
+
+
 def screen(typed=''):
     return f'DONE\r\n{RULE}\r\n❯\xa0{typed}\r\n{RULE}\r\n  footer'
 
 
 class Case(unittest.TestCase):
-    """A builder, fix-812, whose work was merged into main 40 minutes ago, 50 minutes after it finished."""
+    """A builder, fix-812, whose work was merged into main 40 minutes ago, 50 minutes after it finished; its lead has ended a
+    turn since."""
 
     def setUp(self):
         self.home = os.path.realpath(tempfile.mkdtemp(prefix='kf-close-panes-'))
@@ -81,13 +95,17 @@ class Case(unittest.TestCase):
                                                           for who in ('AUTHOR', 'COMMITTER') for what in ('NAME', 'EMAIL')})
         for name in ('CLAUDE_CODE_SESSION_ID', 'HERDR_BIN_PATH', 'KF_AGENT'):
             self.env.pop(name, None)
-        os.chmod(self.write('bin/herdr', HERDR), 0o755)
+        for name, text in (('bin/herdr', HERDR), ('bin/gh', GH), ('.local/bin/kf-alert', '#!/bin/sh\necho "$@" >> ~/alerts\n')):
+            os.chmod(self.write(name, text), 0o755)
+        self.prs()
         self.notes = f'{self.home}/kaijuflow-notes'
         self.report = f'{self.notes}/fix-812/report.md'
         self.wt, self.lantern = f'{self.home}/code/wt-812', f'{self.home}/code/lantern'
         self.github()
         self.panes = []
         self.pane('fix-812', SID, self.wt)
+        self.pane('lead', LEAD, self.lantern, kf_agent=False)
+        self.lead((30, 'end', ''))
         self.talk()
         self.record()
         self.say(f'Built it.\n\nDONE fix-812 {self.sha}\n')
@@ -137,6 +155,11 @@ class Case(unittest.TestCase):
         """GitHub's main as it was before the work came in."""
         self.git('push', '-q', '-f', 'origin', 'main', cwd=self.lantern)
 
+    def prs(self, **heads):
+        """The open PRs into main: each branch with the ticket its PR closes."""
+        self.write('prs.json', json.dumps([{'headRefName': head.replace('_', '-'), 'closingIssuesReferences': [{'number': n}]}
+                                           for head, n in heads.items()]))
+
     # --- herdr and the session
 
     def pane(self, name, sid, cwd, kf_agent=True, **facts):
@@ -155,9 +178,26 @@ class Case(unittest.TestCase):
                  for ago, who, text in [(120, 'user', prompt), (90, 'assistant', 'All done.'), *entries]]
         self.write(f'.claude/projects/-wt/{sid}.jsonl', ''.join(json.dumps(x) + '\n' for x in lines), ago=50 * MIN)
 
+    def lead(self, *entries):
+        """The lead's transcript, as (minutes ago, who, text): 'end' is a turn's end, 'tool' what a command printed."""
+        kinds = {'end': lambda _: {'type': 'system', 'subtype': 'turn_duration'},
+                 'user': lambda text: {'type': 'user', 'message': {'content': text}},
+                 'tool': lambda text: {'type': 'user', 'message': {'content': [{'type': 'tool_result', 'content': text}]}},
+                 'asked': lambda text: {'type': 'assistant', 'message': {'content': [{'type': 'tool_use', 'input': {'command': text}}]}}}
+        self.write(f'.claude/projects/-lead/{LEAD}.jsonl', ''.join(json.dumps(
+            {**kinds[who](text), 'timestamp': kf_state.iso(time.time() - ago * MIN)}) + '\n' for ago, who, text in entries))
+
+    def there(self, name):
+        """What a stand-in wrote down."""
+        try:
+            with open(f'{self.home}/{name}') as f:
+                return f.read()
+        except FileNotFoundError:
+            return ''
+
     def record(self, name='fix-812', **facts):
         kf_agent_record.write(self.notes, {'name': name, 'ticket': 812, 'report': self.report, 'cwd': self.wt,
-                                           'started': kf_state.iso(time.time() - 120 * MIN), **facts})
+                                           'started': kf_state.iso(time.time() - 120 * MIN), 'lead': LEAD, **facts})
 
     def say(self, text, ago=90 * MIN):
         self.write(self.report, text, ago)
@@ -185,27 +225,65 @@ class Case(unittest.TestCase):
 
 
 class Builder(Case):
-    def test_its_pane_closes_30_minutes_after_the_merge(self):
-        self.closes()
-
-    def test_not_sooner(self):
+    def test_its_pane_closes_at_once_when_its_lead_ends_a_turn_after_the_merge(self):
         self.unmerge()
-        self.merge(ago=28 * MIN)
-        self.stays('closes in 2 min')
-
-    def test_the_time_is_the_merges_also_when_main_moves_on(self):
-        self.git('switch', '-q', '-c', 'next-813', 'origin/main')
-        self.commit()
-        self.git('switch', '-q', 'fix-812')
-        self.merge('next-813', ago=5 * MIN)
+        self.merge(ago=20)
+        self.stays('its lead has not ended a turn since')
+        self.lead((0, 'end', ''))
         self.closes()
 
-    def test_merged_into_an_integration_branch_is_not_merged(self):
+    def test_merged_but_its_lead_is_still_in_the_turn_that_may_send_it_on(self):  # #671's second part, 2026-12-06
+        self.lead((41, 'end', ''), (39, 'user', 'merged'), (38, 'asked', 'herdr agent prompt fix-812 "Part 2"'))
+        self.stays('its lead has not ended a turn since')
+
+    def test_its_report_or_last_message_is_newer_than_its_leads_last_turn(self):
+        self.say(f'Built it.\n\nDONE fix-812 {self.sha}\n', ago=10 * MIN)
+        self.stays('its lead has not ended a turn since')
+        self.say(f'Built it.\n\nDONE fix-812 {self.sha}\n')
+        self.talk((5, 'assistant', 'One more thing.'))
+        self.stays('its lead has not ended a turn since')
+
+    def test_its_lead_is_gone_or_no_session_started_it(self):
+        self.lead((41, 'end', ''))
+        self.panes.pop()
+        self.closes()
+        self.record(lead=None)
+        self.closes()
+
+    def test_a_record_from_before_674(self):
+        kf_agent_record.write(self.notes, {'name': 'fix-812', 'ticket': 812, 'report': self.report, 'cwd': self.wt,
+                                           'started': kf_state.iso(time.time() - 120 * MIN)})
+        self.stays('cannot tell who its lead is')
+
+    def test_merged_into_its_specs_integration_branch(self):
         self.unmerge()
         self.merge(into='lamps-800')
-        self.stays('not in main yet')
-        self.merge('lamps-800', ago=10 * MIN)
-        self.stays('closes in 20 min')
+        self.stays('not merged yet')  # no PR says that branch is its spec's
+        self.prs(lamps_800=813)
+        self.stays('not merged yet')  # another ticket's
+        self.prs(lamps_800=812)
+        self.closes()
+
+    def test_a_merge_made_here_counts_from_its_push(self):  # the lead tests it first, and ends turns meanwhile
+        self.unmerge()
+        self.git('switch', '-q', '-c', 'lamps-800', 'main', cwd=self.lantern)
+        self.git('merge', '-q', '--no-ff', '-m', 'Merge #812', 'fix-812', cwd=self.lantern, ago=40 * MIN)
+        self.prs(lamps_800=812)
+        self.stays('not merged yet')
+        self.git('push', '-q', 'origin', 'lamps-800', cwd=self.lantern, ago=10 * MIN)
+        self.stays('its lead has not ended a turn since')
+        self.lead((0, 'end', ''))
+        self.closes()
+
+    def test_its_own_branch_with_an_open_pr_is_not_merged(self):
+        self.unmerge()
+        self.prs(fix_812=812)
+        self.stays('not merged yet')
+
+    def test_github_does_not_say_which_prs_are_open(self):
+        self.unmerge()
+        self.write('bin/gh', '#!/bin/sh\nexit 1\n')
+        self.stays('GitHub did not say which PRs are open')
 
     def test_its_branch_and_worktree_tidied_after_the_merge(self):
         self.git('worktree', 'remove', self.wt, cwd=self.lantern)
@@ -213,12 +291,107 @@ class Builder(Case):
         self.git('push', '-q', 'origin', ':fix-812', cwd=self.lantern)
         self.closes()
 
-    def test_the_owner_has_30_minutes_to_read_what_it_said_after_the_merge(self):
-        self.say(f'Built it.\n\nDONE fix-812 {self.sha}\n', ago=10 * MIN)
-        self.stays('closes in 20 min')
-        self.say(f'Built it.\n\nDONE fix-812 {self.sha}\n')
-        self.talk((5, 'assistant', 'One more thing.'))
-        self.stays('closes in 25 min')
+
+class ForTheOwner(Case):
+    """No pane stays open to be read: what it has for the owner reaches them another way first."""
+    WORDS = 'The lamp is teal now.\n\n- Keep it teal, or blue?'
+
+    def setUp(self):
+        super().setUp()
+        self.has(self.WORDS)
+
+    def has(self, words):
+        self.say(f'Built it.\n\n## For the owner\n{words}\n\nDONE fix-812 {self.sha}\n')
+
+    def log(self):
+        return self.there('.local/share/kf-run/closed-panes.log')
+
+    def test_its_lead_was_given_it_and_ended_a_turn(self):
+        self.lead((50, 'tool', '--- report\n   12\tThe lamp is teal now.\n   13\t\n   14\t- Keep it teal, or blue?\n'), (30, 'end', ''))
+        self.closes()
+        self.assertIn('given to its lead', self.log())
+        self.assertEqual(self.there('sent') + self.there('alerts'), '')
+
+    def test_given_in_the_turn_still_going(self):
+        self.lead((30, 'end', ''), (1, 'tool', self.WORDS))
+        self.assertEqual(self.run_it(), [], self.out)
+
+    def test_a_lead_not_given_all_of_it_is_told_once(self):
+        self.lead((50, 'tool', 'The lamp is teal now.'), (49, 'asked', self.WORDS), (30, 'end', ''))
+        self.stays('told its lead')
+        self.assertEqual(self.there('sent'), 'w7:p1 kf-close-panes: fix-812 has words for the owner. Run `kf-close-panes '
+                                             '--for-owner fix-812` and tell the owner in full.\n')
+        told = (9, 'user', self.there('sent')[6:])
+        for entries in ((told,), (told, (8, 'end', '')), ((12, *told[1:]),)):
+            self.lead((30, 'end', ''), *entries)
+            self.stays('has been told')
+        self.assertEqual(self.there('sent').count('\n'), 1)
+        self.lead((30, 'end', ''), (12, *told[1:]), (11, 'end', ''))  # it did something else
+        self.stays('told its lead')
+        self.assertEqual(self.there('sent').count('\n'), 2)
+        self.lead((12, *told[1:]), (11, 'tool', self.WORDS), (10, 'end', ''))
+        self.closes()
+
+    def test_a_lead_at_work_or_with_text_typed_is_told_later(self):
+        self.panes[1]['agent_status'] = 'working'
+        self.assertEqual(self.run_it(), [], self.out)
+        self.panes[1].update(agent_status='idle', screens=[screen('wait, one m')])
+        self.assertEqual(self.run_it(), [], self.out)
+        self.assertEqual(self.there('sent'), '')
+
+    def test_what_its_lead_is_told_to_run_prints_it_whole(self):
+        self.panes[0]['tokens'] = {'ask': '❓ a brass foot?'}
+        self.talk((80, 'assistant', 'Which shade?\n- dark\n- light'))
+        self.run_it('--for-owner', 'fix-812')
+        self.assertEqual(self.out, f'{self.WORDS}\n\nWhich shade?\n- dark\n- light\n\n❓ a brass foot?\n')
+
+    def test_a_question_in_its_last_message_or_red_line_is_passed_on_too(self):
+        self.has('Nothing.')
+        self.closes()
+        self.panes[0]['tokens'] = {'ask': '❓ teal or blue?'}
+        self.stays('told its lead')
+        self.panes[0]['tokens'] = {}
+        self.talk((80, 'assistant', 'Which one?\n- teal\n- blue'))
+        self.stays('told its lead')
+
+    def left(self):
+        """What the status board reads."""
+        folder = f'{self.notes}/for-owner'
+        return [kf_state.read(folder, f[:-5]) for f in sorted(os.listdir(folder)) if f.endswith('.json')] if os.path.isdir(folder) else []
+
+    def test_with_its_lead_gone_it_goes_on_the_status_board(self):
+        self.panes.pop()
+        self.closes()
+        self.assertEqual([(x['name'], x['ticket'], x['text'], x['read']) for x in self.left()], [('fix-812', 812, self.WORDS, None)])
+        self.assertEqual(self.there('alerts'), 'A finished helper left you a question on the status board: fix-812.\n')
+        self.assertIn('on the status board', self.log())
+        self.run_it('--read', 'fix-812')
+        self.assertTrue(self.left()[0]['read'])
+
+    def test_no_voice_for_what_asks_nothing(self):
+        self.panes.pop()
+        self.has('The lamp is teal now.')
+        self.closes()
+        self.assertEqual((len(self.left()), self.there('alerts')), (1, ''))
+
+    def test_the_lead_that_took_over_was_given_it(self):
+        self.lead((50, 'tool', self.WORDS), (30, 'end', ''))
+        self.record(lead=str(uuid.uuid4()))
+        self.write(f'.claude/projects/-lead/{kf_agent_record.read(self.notes, "fix-812")["lead"]}.jsonl', '')
+        self.closes()
+        self.assertEqual(self.left(), [])
+
+    def test_not_on_the_board_it_stays_open(self):
+        self.panes.pop()
+        self.write(f'{self.notes}/for-owner', 'in the way')
+        self.stays('cannot tell')
+        self.assertEqual(self.there('alerts'), '')
+
+    def test_dry_tells_nobody(self):
+        self.assertEqual(self.run_it('--dry'), [])
+        self.panes.pop()
+        self.assertEqual(self.run_it('--dry'), [])
+        self.assertEqual((self.left(), self.there('sent'), self.there('alerts')), ([], '', ''))
 
 
 class StaysOpen(Case):
@@ -312,13 +485,6 @@ class StaysOpen(Case):
         self.panes[0]['focused'] = True
         self.stays('the owner is in it')
 
-    def test_a_question_to_the_owner(self):
-        self.panes[0]['tokens'] = {'ask': '❓ teal or blue?'}
-        self.stays('a question to the owner')
-        self.panes[0]['tokens'] = {}
-        self.talk((80, 'assistant', 'Which one?\n- teal\n- blue'))
-        self.stays('asks something')
-
     def test_a_lead_or_the_owners_own_pane(self):
         self.panes[0]['name'] = None
         self.stays('not a helper')
@@ -331,8 +497,11 @@ class StaysOpen(Case):
         self.stays('not a helper')
 
     def test_a_helper_that_leads(self):
-        kf_state.write(f'{self.notes}/now', 'fix-812', {'session': 'fix-812', 'doing': 'x'})
-        self.stays('not a helper')
+        for session in ('w7:p0', 'fix-812'):  # kf-now files it under the pane's id when it knows no name (#656)
+            with self.subTest(session):
+                path = kf_state.write(f'{self.notes}/now', session, {'session': session, 'doing': 'x'})
+                self.stays('not a helper')
+                os.remove(path)
 
     def test_another_session_in_the_pane_by_now(self):
         self.panes[0]['agent_session'] = {'value': None}
@@ -362,7 +531,6 @@ class TooSmall(Case):
     def setUp(self):
         super().setUp()
         self.panes[0].update(scroll={'offset_from_bottom': 0, 'viewport_rows': 2}, screens=['◐ medium'], big=[screen()])
-        self.pane('other', 'other-session', self.lantern, kf_agent=False)
 
     def tab(self):
         with open(f'{self.home}/herdr.json') as f:
@@ -378,7 +546,7 @@ class TooSmall(Case):
 
     def test_one_that_stays_open_anyway_is_not_moved(self):
         self.unmerge()
-        self.stays('not in main yet')
+        self.stays('not merged yet')
         self.assertEqual(self.tab(), 'w7:t1')
 
     def test_dry_moves_nothing(self):
@@ -400,46 +568,50 @@ class NoCommit(Case):
         super().setUp()
         self.talk(prompt='Review it. End with `DONE review-spec`.')
         self.say('All good.\n\nDONE review-spec\n')
-        self.pane('lead', LEAD, self.lantern, kf_agent=False)
-        self.record(commit=self.sha, lead=LEAD)
+        self.record(commit=self.sha)
 
-    def test_closes_30_minutes_after_the_work_it_looked_at_is_merged(self):
+    def test_closes_when_the_work_it_looked_at_is_merged(self):
         self.closes()
         self.unmerge()
         self.merge(ago=10 * MIN)
-        self.stays('closes in 20 min')
+        self.stays('its lead has not ended a turn since')
+
+    def test_the_work_it_looked_at_is_in_the_integration_branch(self):
+        self.unmerge()
+        self.merge(into='lamps-800')
+        self.prs(lamps_800=812)
+        self.closes()
+
+    def test_one_that_looked_at_the_integration_branch_itself_waits_for_main(self):
+        self.unmerge()
+        self.prs(fix_812=812)
+        self.stays('not merged yet')
 
     def test_the_work_is_not_merged_yet(self):
         self.unmerge()
         self.merge(into='lamps-800')
-        self.stays('not in main yet')
+        self.stays('not merged yet')
 
     def test_started_on_main_itself_it_belongs_to_no_merge(self):
         start = self.git('rev-parse', 'main', cwd=self.lantern)  # main has moved on since
         self.record(commit=start, lead=LEAD)
-        self.stays('the session that started it')
+        self.stays('not known to have handed off')
         self.record(commit=self.sha, lead=LEAD, started=kf_state.iso(time.time() - 35 * MIN))  # merged before it started
-        self.stays('the session that started it')
+        self.stays('not known to have handed off')
 
-    def test_closes_30_minutes_after_the_handoff(self):
-        self.record(commit=self.git('rev-parse', 'main', cwd=self.lantern), lead=LEAD)
+    def test_closes_at_the_handoff(self):
+        self.record(commit=self.git('rev-parse', 'main', cwd=self.lantern))
+        self.stays('not known to have handed off')
         self.panes.pop()
-        self.talk(sid=LEAD)
-        os.utime(f'{self.home}/.claude/projects/-wt/{LEAD}.jsonl', (time.time() - 12 * MIN,) * 2)
-        self.stays('closes in 18 min')
-        self.talk(sid=LEAD)
         self.closes()
 
     def test_a_handoff_it_cannot_be_sure_of(self):
-        self.record(commit=None, lead=LEAD)
+        self.record(commit=None)
         self.panes[1]['agent_session'] = None  # herdr does not know whose session that is: it may be the lead
-        self.talk(sid=LEAD)
-        self.stays('the session that started it')
+        self.stays('not known to have handed off')
         self.panes.pop()
-        os.remove(f'{self.home}/.claude/projects/-wt/{LEAD}.jsonl')
-        self.stays('the session that started it')
-        self.record()  # a record from before #674
-        self.stays('the session that started it')
+        os.remove(f'{self.home}/.claude/projects/-lead/{LEAD}.jsonl')
+        self.stays('not known to have handed off')
 
     def test_a_handoff_does_not_close_a_builder(self):
         self.talk()
@@ -447,8 +619,7 @@ class NoCommit(Case):
         self.unmerge()
         self.merge(into='lamps-800')
         self.panes.pop()
-        self.talk(sid=LEAD)
-        self.stays('not in main yet')
+        self.stays('not merged yet')
 
     def test_kf_agents_record_has_both(self):
         subprocess.run(['python3', '-I', f'{HERE}/kf_agent_record.py', 'fix-812', '--cwd', self.wt], check=True, text=True,
@@ -470,6 +641,25 @@ class BringBack(Case):
         self.assertIn(f'--cwd {self.wt} --env KF_AGENT=fix-812', said)
         self.assertIn(f'herdr agent start fix-812 --kind claude --pane "$p" -- --model opus --effort high --tools Bash,Read --resume {SID}\n', said)
         self.assertNotIn('an-older-id', said)
+
+    def test_its_commands_give_it_a_tab_of_its_own_in_the_agents_workspace(self):
+        self.closes()
+        commands = self.there('.local/share/kf-run/closed-panes.log').split('\n', 1)[1]
+        for spaces, made in (([{'label': 'agents', 'workspace_id': 'w8'}], 'tab create --workspace w8'), ([], 'workspace create')):
+            with self.subTest(made):
+                os.chmod(self.write('bin/herdr', f'''#!/bin/sh
+echo "$@" >> ~/did
+case "$1 $2" in
+  "workspace list") echo '{json.dumps({'result': {'workspaces': spaces}})}';;
+  *create) echo '{{"result": {{"root_pane": {{"pane_id": "w8:p9"}}}}}}';;
+esac
+'''), 0o755)
+                subprocess.run(['bash', '-c', commands], env=self.env, check=True, timeout=30)
+                _, create, start = self.there('did').splitlines()
+                label = 'fix-812' if spaces else 'agents'
+                self.assertEqual(create, f'{made} --label {label} --cwd {self.wt} --env KF_AGENT=fix-812 --no-focus')
+                self.assertEqual(start, f'agent start fix-812 --kind claude --pane w8:p9 -- --model opus --effort high --resume {SID}')
+                os.remove(f'{self.home}/did')
 
     def test_the_log_names_the_folder_of_a_worktree_tidied_away(self):
         self.git('worktree', 'remove', self.wt, cwd=self.lantern)

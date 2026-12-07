@@ -232,6 +232,14 @@ SNAPSHOT = dict(bs.empty(TAKEN, REPO), now=NOW, quest=QUEST, agents=AGENTS, side
                 prs=PRS, check=CHECK, allowance=ALLOWANCE, feeds=FEEDS)
 
 
+def herdr_agent(pane, name=None, title='Work on the lamps', cwd='/x', status='working'):
+    """One agent as `herdr agent list` gives it (herdr 0.9.5, read 2026-12-06): a session opened by hand has no `name` key."""
+    return {'agent': 'claude', 'agent_session': {'agent': 'claude', 'kind': 'id', 'source': 'herdr:claude', 'value': f'id-{pane}'},
+            'agent_status': status, 'completion_seq': 1222, 'cwd': cwd, 'focused': False, 'foreground_cwd': cwd, **({'name': name} if name else {}),
+            'pane_id': pane, 'revision': 9, 'state_change_seq': 1222, 'tab_id': 'w7:t1F', 'terminal_id': f'term_{pane}',
+            'terminal_title': f'\u2733 {title}', 'terminal_title_stripped': title, 'workspace_id': 'w7'}
+
+
 def snapshot(**facts):
     """A deep copy of the full sample snapshot, with the given facts replaced."""
     return dict(copy.deepcopy(SNAPSHOT), **copy.deepcopy(facts))

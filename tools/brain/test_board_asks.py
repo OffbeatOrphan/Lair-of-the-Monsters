@@ -4,11 +4,15 @@ Side quests, When you have a minute; and the open PRs read from the tracker's an
     python3 -I -m unittest discover -s tools/brain -p 'test_board_asks.py'
 """
 import re
+import tempfile
+import types
 import unittest
 
 import board_asks as ba
+import board_now
 import board_quest_page as bqp
 import board_samples as s
+import kf_state
 from test_board_who import Board, agent, open_node
 from test_statusboard import text_of
 
@@ -42,8 +46,31 @@ class WaitsOnYou(unittest.TestCase):
         self.assertEqual(ba.strip_html(snap), '')
 
 
+class LeftForTheOwner(unittest.TestCase):
+    """What a closed helper left for the owner, its lead gone (kf-close-panes, #674)."""
+    LEFT = {'name': 'fix-812', 'ticket': 812, 'at': s.NOW['at'], 'text': 'The lamp is teal.\n\n- Keep it <teal>, or blue?', 'read': None}
+
+    def test_the_board_reads_it_from_the_notes_until_it_is_read(self):
+        with tempfile.TemporaryDirectory() as notes:
+            self.assertEqual(board_now.read_left(notes), [])
+            kf_state.write(f'{notes}/for-owner', 'fix-812-a', self.LEFT)
+            kf_state.write(f'{notes}/for-owner', 'fix-813-b', dict(self.LEFT, name='fix-813', read=s.NOW['at']))
+            with open(f'{notes}/for-owner/odd.json', 'w') as f:
+                f.write('[half')
+            got = board_now.gather(types.SimpleNamespace(notes=notes, kept={}, list_agents=lambda: {'result': {'agents': []}}))
+            self.assertEqual(got['left'], [self.LEFT])
+
+    def test_it_is_shown_whole_with_what_to_say_and_stops_no_work(self):
+        snap = s.snapshot(now=None, quest=s.NO_MILESTONE, agents=[], left=[self.LEFT])
+        html = ba.waits_html(snap)
+        self.assertIn('The lamp is teal.\n\n- Keep it &lt;teal&gt;, or blue?', html)
+        self.assertEqual(' '.join(text_of(html).split()), 'Waits on you From fix-812 (#812), a helper that has finished The lamp is teal. '
+                         '- Keep it <teal>, or blue? Once read, say in any session, with your answer if it asks something: kf-close-panes --read fix-812')
+        self.assertEqual(ba.strip_html(snap), '')
+
+
 class SideQuestsAndChores(unittest.TestCase):
-    IDEAS = 'Type /side-quest , then ask for ideas or say what you want.'
+    IDEAS = 'Type /side-quest to see what fits now, or put your own idea after it.'
 
     def side(self, *quests):
         return text_of(re.search(r'<section id="side".*?</section>', ba.section(s.snapshot(side_quests=list(quests)))).group(0))
@@ -145,6 +172,40 @@ class SideQuests(unittest.TestCase):
         self.assertEqual(self.rows(self.board(*chain)), [
             ('free', '#854 First Say: /side-quest #854'), ('held', '#853 Second Waits on #854 First.'),
             ('held', '#852 Third Waits on #853 Second.'), ('free', '#855 Alone Say: /side-quest #855')])
+
+    PICKED = 'Free work.\r\n\r\nIn line: the owner picked it\r\n\r\nMore words.'
+
+    def test_a_picked_one_behind_a_picked_one_is_next_in_line(self):  # #656: "shouldn't it at least have the hourglass"
+        second = s.issue_answer(853, 'Second', self.PICKED, blocked_by=[(854, 'First', 'OPEN')])
+        third = s.issue_answer(852, 'Third', self.PICKED, blocked_by=[(853, 'Second', 'OPEN')])
+        in_line = [('claimed', '#853 Second Next in line, after #854.'), ('claimed', '#852 Third Next in line, after #853.')]
+        for first, agents in ((s.issue_answer(854, 'First', self.PICKED), []),  # picked, about to start
+                              (s.issue_answer(854, 'First', '', assignees=['x']), [agent('a1', 854)]),  # started: its mark is off
+                              (s.issue_answer(854, 'First', '', assignees=['x']), [])):
+            self.assertEqual(self.rows(self.board(second, third, first, agents=agents))[1:], in_line)
+
+    def test_one_that_is_only_blocked_keeps_the_skull(self):
+        first, free = s.issue_answer(854, 'First', '', assignees=['x']), s.issue_answer(854, 'First', '')
+        saved = s.issue_answer(854, 'First', 'Saved: branch side-854, half is left')
+        step, loop = (812, 'The token bucket', 'OPEN'), s.issue_answer(854, 'First', self.PICKED, blocked_by=[(853, 'Second', 'OPEN')])
+        for before, body, more in ((first, '', ()),  # not picked
+                                   (free, self.PICKED, ()), (saved, self.PICKED, ()),  # what it waits on is not picked, or was stopped
+                                   (first, self.PICKED, [step]), (loop, self.PICKED, ())):
+            row = dict((w[:4], (st, w)) for st, w in self.rows(self.board(
+                before, s.issue_answer(853, 'Second', body, blocked_by=[(854, 'First', 'OPEN'), *more]))))['#853']
+            self.assertEqual(row, ('held', '#853 Second Waits on #854 First' + ('; #812 The token bucket.' if more else '.')))
+
+    def test_a_picked_one_that_waits_on_nothing_or_is_in_hand_shows_as_any_other(self):
+        self.assertEqual(self.rows(self.board(s.issue_answer(853, 'Second', self.PICKED, blocked_by=[(854, 'First', 'CLOSED')]))),
+                         [('free', '#853 Second Say: /side-quest #853')])  # its turn: with the session gone, the owner can go on
+        node = s.issue_answer(853, 'Second', self.PICKED, assignees=['x'])
+        self.assertEqual(self.rows(self.board(node, agents=[agent('a1', 853)])), [('working', '#853 Second Being worked on: a1.')])
+
+    def test_a_saved_one_picked_again_says_where_it_stands_and_its_place(self):
+        first = s.issue_answer(854, 'First', '', assignees=['x'])
+        node = s.issue_answer(850, 'Names', 'Saved: branch side-850, the tests are left\n\nIn line: the owner picked it', blocked_by=[(854, 'First', 'OPEN')])
+        self.assertEqual(self.rows(self.board(first, node))[1:], [
+            ('claimed', '#850 Names Saved: branch side-850, the tests are left. Next in line, after #854.')])
 
     def test_one_that_waits_on_work_not_in_the_box_says_so_too(self):
         node = s.issue_answer(852, 'Wicks', '', blocked_by=[(812, 'The token bucket (spec #800)', 'OPEN'), (813, 'Retry', 'OPEN')])

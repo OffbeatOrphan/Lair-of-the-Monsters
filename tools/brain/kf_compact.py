@@ -53,6 +53,7 @@ CODES = {'session': 10, 'helper': 11, 'notes': 12, 'pushed': 13, 'check': 14, 'm
 PARTS = {"Owner's decisions": r"(the )?owner['’]s decisions", 'Done': r'done', 'Next': r'next', 'Open questions': r'open questions?'}
 TURN_LIMIT, COMPACT_LIMIT, TELL_LIMIT = 10 * 60, 15 * 60, 60 * 60  # seconds
 OURS = 'kf-compact: '  # how its messages to the session start
+TOOLS = OURS, 'kf-close-panes: '  # how a tool's message starts: it is not the owner's
 COMMAND = '/compact'
 HINTED = COMMAND + '  <optional'  # a cancelled /compact comes back as "/compact " with a hint after it (2.1.337)
 MERGING = re.compile(r'(\S*/)?(gh pr merge|git( -[cC] \S+)* (merge|rebase|cherry-pick|am))( |$)')
@@ -226,13 +227,13 @@ def entries(path):
 
 
 def prompts(path):
-    """[(time, text)] of what was typed to the session, kf-compact's own messages too."""
+    """[(time, text)] of what was typed to the session, the tools' messages too."""
     return [(at, text) for at, text in ((at, kf_wait_agent.typed(entry)) for at, entry in entries(path)) if text]
 
 
 def messages(path):
-    """[(time, text)] of what was typed to the session, kf-compact's own messages left out."""
-    return [(at, text) for at, text in prompts(path) if not text.startswith(OURS)]
+    """[(time, text)] of what was typed to the session, the tools' messages left out."""
+    return [(at, text) for at, text in prompts(path) if not text.startswith(TOOLS)]
 
 
 def last_turn(path):
@@ -244,7 +245,7 @@ def told_away(path):
     """Whether the session was told of the 50 minutes since the owner last spoke."""
     told = False
     for _, text in prompts(path):
-        told = text == AWAY or (told and text.startswith(OURS))
+        told = text == AWAY or (told and text.startswith(TOOLS))
     return told
 
 
@@ -255,7 +256,7 @@ def last_words(path):
         text = kf_wait_agent.typed(entry)
         if text == AWAY:
             break
-        if text and not text.startswith(OURS):
+        if text and not text.startswith(TOOLS):
             said = []
         if entry.get('type') == 'assistant' and not entry.get('isSidechain'):
             said += [p['text'] for p in (entry.get('message') or {}).get('content') or [] if isinstance(p, dict) and p.get('type') == 'text']

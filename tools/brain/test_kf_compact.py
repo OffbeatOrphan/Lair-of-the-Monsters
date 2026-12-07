@@ -253,6 +253,7 @@ class Refuses(Case):
 
     def test_its_own_messages_do_not_make_the_notes_old(self):
         self.world.says('kf-compact: no compact: x')
+        self.world.says('kf-close-panes: fix-812 has words for the owner.')  # another tool's (#674)
         self.assertEqual(self.run_it()[0], 0)
 
     def test_notes_not_pushed(self):

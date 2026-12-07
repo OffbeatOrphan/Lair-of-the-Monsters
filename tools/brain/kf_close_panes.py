@@ -1,30 +1,42 @@
-"""kf-close-panes (#674): close a finished helper's herdr pane 30 minutes after its work is merged (rules.md, "Finished
-agents' panes close 30 minutes after the merge"). One pass over every pane; a timer runs it every 5 minutes.
+"""kf-close-panes (#674): close a finished helper's herdr pane at once (rules.md, "Finished agents' panes close at once").
+One pass over every pane; a timer runs it every minute.
 
-    kf-close-panes          close what may close, and say of every other agent why it stays open
-    kf-close-panes --dry    only say it
+    kf-close-panes                    close what may close, and say of every other agent why it stays open
+    kf-close-panes --dry              only say it
+    kf-close-panes --for-owner NAME   what that helper has for the owner, whole (its lead runs it, and tells them)
+    kf-close-panes --read NAME        the owner has read or answered what a closed helper left on the status board
 
 A pane closes only when all of this is seen to be so; whatever cannot be told leaves it open:
 - It is a helper's: `kf-agent` recorded it and made its pane (KF_AGENT), and it has no now-file. Never a lead's or the owner's.
 - It has finished: what `kf-wait-agent` checks, on the last report asked of it, and no command of its own still runs.
-- Its work is in GitHub's main, not only in an integration branch: the commit of its DONE line, and its branch here and on
-  GitHub. A helper with no commit of its own (a reviewer, research): the commit its folder was at when it started came into
-  main since, or the session that started it is gone from herdr (the handoff).
+- Its work is merged on GitHub: the commit of its DONE line, and its branch here and on GitHub, are in main or in its spec's
+  integration branch (the branch of an open PR into main that closes its ticket). A helper with no commit of its own (a
+  reviewer, research): the commit its folder was at when it started came in there since, or its lead handed off.
 - The folders it worked in have nothing uncommitted or unpushed.
-- It is 30 minutes after the last of: that merge or handoff, its report, its last message.
-- The owner is not in the pane, no question is open (herdr, `kf-ask`, its last message), and its input line is seen to be
-  empty, twice. A pane too small to show it, when all else is so, first gets a tab of its own, without taking the focus; with
-  text in it, it stays there.
+- Its lead, the session that started it, is done with it: it ended a turn after the last of that merge, the report and the
+  helper's last message, so it could have sent the helper on; or it is gone from herdr (the handoff).
+- What it has for the owner is passed on (below).
+- The owner is not in the pane, and its input line is seen to be empty, twice. A pane too small to show it, when all else is
+  so, first gets a tab of its own, without taking the focus; with text in it, it stays there.
 
-How to bring a closed one back, as commands to paste: ~/.local/share/kf-run/closed-panes.log, written before it closes.
+No pane stays open to be read (the owner, 2026-12-06). What a helper has for the owner is its report's "For the owner"
+(kf_wait_agent.for_owner), its last message when that asks something, and a red line (`kf-ask`) on its pane. Passed on means
+each line of it stands in what its lead was given (`kf-wait-agent`'s answer, the report, --for-owner), and the lead ended a
+turn after it. A lead that was not given it gets a short message to run --for-owner, typed only into a quiet session's empty
+input line. With the lead gone it goes on the status board, with a `kf-alert` when it asks something.
+
+What was passed on and where, and how to bring a closed one back, as commands to paste: ~/.local/share/kf-run/closed-panes.log,
+written before it closes.
 """
 import argparse
 import functools
 import glob
+import hashlib
 import json
 import os
 import re
 import shlex
+import subprocess
 import sys
 import time
 
@@ -38,7 +50,10 @@ import kf_wait_agent  # noqa: E402
 from kf_wait_agent import git  # noqa: E402
 
 LOG = os.path.expanduser('~/.local/share/kf-run/closed-panes.log')
-WAIT = 30 * 60  # seconds: the owner's time to read a pane (rules.md)
+ALERT = os.path.expanduser('~/.local/bin/kf-alert')
+BOARD = 'for-owner'  # the folder of the notes the status board reads (board_now.py)
+OURS = kf_compact.TOOLS[1]  # how its message to a lead starts
+AGAIN = 10 * 60  # seconds before a lead that ended a turn without doing what it says gets it again
 PAUSE = float(os.environ.get('KF_CLOSE_PAUSE', 2))  # seconds between the two looks at the pane
 ROWS = 10  # a pane of fewer may not show its input line
 
@@ -51,74 +66,92 @@ class TooSmall(Open):
     """Its input line does not show for lack of rows."""
 
 
-class Main:
-    """GitHub's main, asked once a run; a merge made there is fetched, moving no branch here."""
+class Branch:
+    """A branch as it is on GitHub. A merge made there is fetched, moving no branch here."""
+
+    def __init__(self, repo, name, tip):
+        self.repo, self.tip = repo, tip
+        if not git(repo, 'cat-file', '-e', f'{tip}^{{commit}}')[0] and not git(
+                repo, 'fetch', '-q', '--no-tags', '--no-write-fetch-head', '--no-auto-maintenance', '--refmap=', 'origin', f'refs/heads/{name}')[0]:
+            raise Open(f"GitHub's {name} could not be fetched")
+        ok, said = git(repo, 'log', '--first-parent', '--format=%H %ct', tip)
+        if not ok:
+            raise Open(f"GitHub's {name} could not be read")
+        self.line = {sha: int(at) for sha, at in (row.split() for row in said.splitlines())}  # newest first
+        # a merge made here reaches GitHub only when it is pushed, after its tests
+        said = git(repo, 'log', '-g', '--date=unix', '--format=%H %gd %gs', f'refs/remotes/origin/{name}')[1]
+        self.pushed = [(int(at), sha) for sha, at in re.findall(r'^(\w+) \S+@\{(\d+)\} update by push$', said, re.M)]
+
+    def since(self, commit):
+        """When a commit came into the branch on GitHub; None when it is not in it."""
+        ok, said = git(self.repo, 'rev-list', '--ancestry-path', self.tip, f'^{commit}')
+        holds = {commit, *said.split()} if ok else set()
+        merged = self.line.get(commit) or min((at for sha, at in self.line.items() if sha in holds), default=None)
+        return merged and max(merged, min((at for at, sha in self.pushed if sha in holds), default=0))
+
+
+class GitHub:
+    """What GitHub says, asked once a run."""
 
     def __init__(self, repo):
         self.repo = repo
-        ok, said = git(repo, 'ls-remote', 'origin', 'refs/heads/main')
-        self.tip = said.split()[0] if ok and said else None
-        if not self.tip:
+        ok, said = git(repo, 'ls-remote', '--heads', 'origin')
+        self.heads = {ref.removeprefix('refs/heads/'): sha for sha, ref in (row.split() for row in said.splitlines())} if ok else {}
+        if 'main' not in self.heads:
             raise Open('GitHub did not say where main is')
-        if not git(repo, 'cat-file', '-e', f'{self.tip}^{{commit}}')[0] and not git(
-                repo, 'fetch', '-q', '--no-tags', '--no-write-fetch-head', '--no-auto-maintenance', '--refmap=', 'origin', 'refs/heads/main')[0]:
-            raise Open("GitHub's main could not be fetched")
-        ok, said = git(repo, 'log', '--first-parent', '--format=%H %ct', self.tip)
-        if not ok:
-            raise Open("GitHub's main could not be read")
-        self.line = [(sha, int(at)) for sha, at in (row.split() for row in said.splitlines())]  # newest first
+        self.branch = functools.cache(lambda name: Branch(repo, name, self.heads[name]))
 
-    def since(self, commit):
-        """When a commit came into main: the time of the first merge there that holds it; None when it is not in main."""
-        if commit in dict(self.line):
-            return dict(self.line)[commit]
-        ok, said = git(self.repo, 'rev-list', '--ancestry-path', self.tip, f'^{commit}')
-        holds = set(said.split()) if ok else ()
-        return min((at for sha, at in self.line if sha in holds), default=None)
+    @functools.cached_property
+    def prs(self):
+        done = subprocess.run(['gh', 'pr', 'list', '--state', 'open', '--base', 'main', '--limit', '100', '--json',
+                               'headRefName,closingIssuesReferences'], cwd=self.repo, capture_output=True, text=True, timeout=30)
+        if done.returncode:
+            raise Open('GitHub did not say which PRs are open')
+        return json.loads(done.stdout)
+
+    def places(self, ticket, own=None):
+        """Where a helper's work is merged: main, then its spec's integration branch, never its `own` branch."""
+        yield self.branch('main')
+        for pr in self.prs if ticket else ():
+            name = pr['headRefName']
+            if name != own and name in self.heads and ticket in [t['number'] for t in pr['closingIssuesReferences']]:
+                yield self.branch(name)
 
 
-def merged_since(main, sha):
-    """When a builder's work came into main."""
-    ok, full = git(main.repo, 'rev-parse', '--verify', '--quiet', f'{sha}^{{commit}}')
-    at = main.since(full) if ok else None
+def merged_since(github, ticket, branch, sha):
+    """When a builder's work was merged. Raises Open when it is not, or its branch, here or on GitHub, has gone on since."""
+    def since(commit):
+        return next(filter(None, (place.since(commit) for place in github.places(ticket, branch))), None)
+    ok, full = git(github.repo, 'rev-parse', '--verify', '--quiet', f'{sha}^{{commit}}')
+    at = since(full) if ok else None
     if not at:
-        raise Open('its work is not in main yet')
+        raise Open('its work is not merged yet')
+    here = git(github.repo, 'rev-parse', '--verify', '--quiet', f'refs/heads/{branch}')[1]
+    if not all(since(tip) for tip in {github.heads.get(branch), *here.split()} - {None, full}):
+        raise Open(f'{branch} has newer work that is not merged')
     return at
 
 
-def belongs_since(main, record, agents):
-    """When the work a helper without a commit of its own belongs to came into main, or its lead handed off: the first."""
-    commit, lead, times = record.get('commit'), record.get('lead'), []
-    merged = commit and commit not in dict(main.line) and main.since(commit)
-    if merged and merged > board_agents.epoch(record['started']):  # else its folder was at main: it belongs to no merge
-        times.append(merged)
-    live = [(a.get('agent_session') or {}).get('value') for a in agents]
-    said = glob.glob(os.path.expanduser(f'~/.claude/projects/*/{lead}.jsonl')) if lead else []
-    if said and lead not in live and None not in live:  # gone from herdr: its last word was the handoff
-        times.append(max(map(os.path.getmtime, said)))
-    if not times:
-        raise Open('the work it belongs to is not in main yet (or cannot be told), and the session that started it is not '
-                   'known to have handed off')
-    return min(times)
+def belongs_since(github, record, gone):
+    """When the work a helper without a commit of its own belongs to was merged; 0 when its lead handed off before that."""
+    commit, started = record.get('commit'), board_agents.epoch(record['started'])
+    for place in github.places(record.get('ticket')) if commit else ():
+        if commit in place.line:  # its folder was at that branch itself: it belongs to no merge into it
+            break
+        if (place.since(commit) or 0) > started:
+            return place.since(commit)
+    if not gone:
+        raise Open('the work it belongs to is not merged yet (or cannot be told), and its lead is not known to have handed off')
+    return 0
 
 
-def newer_work(main, branch):
-    """Raises Open when the branch, here or on GitHub, has gone on past what is in main."""
-    ok, said = git(main.repo, 'ls-remote', 'origin', f'refs/heads/{branch}')
-    if not ok:
-        raise Open('GitHub did not say where its branch is')
-    here = git(main.repo, 'rev-parse', '--verify', '--quiet', f'refs/heads/{branch}')[1]
-    if not all(main.since(tip) for tip in (*said.split()[:1], *here.split())):
-        raise Open(f'{branch} has newer work that is not in main')
-
-
-def folders_saved(main, folders):
+def folders_saved(github, folders):
     """Raises Open unless every checkout it worked in is clean and its commit is on GitHub. One that is gone holds nothing."""
     for folder in sorted({f for f in folders if f and os.path.isdir(f)}):
         ok, said = git(folder, '--no-optional-locks', 'status', '--porcelain')
         if not ok or said:
             raise Open(f'{folder} has work that is not committed' if ok else f'git cannot read {folder}')
-        if git(folder, 'rev-list', '--count', 'HEAD', '--not', '--remotes=origin', main.tip) != (True, '0'):
+        if git(folder, 'rev-list', '--count', 'HEAD', '--not', '--remotes=origin', github.branch('main').tip) != (True, '0'):
             raise Open(f'{folder} has a commit that is not pushed')
 
 
@@ -136,9 +169,14 @@ def claude_of(agent):
     return found[0]['argv'][1:]
 
 
+def red_line(pane):
+    """The question `kf-ask` shows on a pane, or None."""
+    return (pane.get('tokens') or {}).get('ask')
+
+
 def pane_free(agent):
-    """Raises Open unless the pane still holds the same idle session, the owner is not in it, nothing is asked of them and
-    its input line is seen to be empty."""
+    """Raises Open unless the pane still holds the same idle session, the owner is not in it and
+    its input line is seen to be empty. Returns its red line (`kf-ask`), or None."""
     s = {'pane': agent['pane_id'], 'session': agent['agent_session']['value']}
     if not s['session']:
         raise Open('cannot tell which session is in it')
@@ -147,8 +185,6 @@ def pane_free(agent):
         raise Open(f'herdr says it is {status}')
     if pane.get('focused') is not False:
         raise Open('the owner is in it')
-    if (pane.get('tokens') or {}).get('ask'):
-        raise Open('it shows a question to the owner')
     screen = kf_compact.screen_of(s)
     rows, box = kf_compact.input_rows(screen), kf_compact.box_rows(screen)
     if rows is None or '↑' in box[0]:
@@ -156,6 +192,7 @@ def pane_free(agent):
         raise (TooSmall if small else Open)('its input line cannot be seen (a menu is open, or the pane is too small)')
     if rows != ['']:
         raise Open('something is typed in the input line')
+    return red_line(pane)
 
 
 def make_room(agent):
@@ -169,49 +206,124 @@ def make_room(agent):
     herdr('pane', 'close', spare)
 
 
-def last_words(sid):
-    """The last message the session wrote."""
-    words = ''
-    for path in glob.glob(os.path.expanduser(f'~/.claude/projects/*/{sid}.jsonl')):
-        for line in kf_wait_agent.read(path).split('\n'):
-            try:
-                entry = json.loads(line)
-            except ValueError:
-                continue
-            if entry.get('type') == 'assistant' and not entry.get('isSidechain'):
-                words = '\n'.join(p['text'] for p in entry['message']['content'] if p.get('type') == 'text') or words
-    return words
+# --- its lead, and what it has for the owner
+
+def entries(sid, since=0):
+    """(time, entry) of a session's own transcript."""
+    for path in glob.glob(os.path.expanduser(f'~/.claude/projects/*/{sid}.jsonl')) if sid else ():
+        yield from ((at, entry) for at, entry in kf_compact.entries(path) if at >= since and not entry.get('isSidechain'))
 
 
-def note_down(agent, argv):
-    """Log how to bring the pane back, before it closes."""
+def texts(entry):
+    """What a session was given or said in one entry: messages and tools' answers, never what it asked of a tool."""
+    content = (entry.get('message') or {}).get('content') or []
+    for part in [{'text': content}] if isinstance(content, str) else content:
+        inner = part.get('content')
+        yield part.get('text') or (inner if isinstance(inner, str) else '\n'.join(p.get('text', '') for p in inner or ()))
+
+
+def ended(sid):
+    """When a session last ended a turn (0: never)."""
+    return max((at for at, entry in entries(sid) if entry.get('subtype') == 'turn_duration'), default=0)
+
+
+def is_gone(record, agents):
+    """Whether a helper has no lead any more: its session is gone from herdr, or none started it."""
+    if 'lead' not in record:
+        raise Open('cannot tell who its lead is: it started before #674')
+    live = [(a.get('agent_session') or {}).get('value') for a in agents]
+    return not record['lead'] or record['lead'] not in live and None not in live and bool(
+        glob.glob(os.path.expanduser(f"~/.claude/projects/*/{record['lead']}.jsonl")))
+
+
+def words_for_owner(sid, report, red):
+    """What a helper has for the owner, '' when nothing; `red` is its pane's red line."""
+    part, last = kf_wait_agent.for_owner(kf_wait_agent.read(report)), ''
+    for _, entry in entries(sid):
+        if entry.get('type') == 'assistant':
+            last = '\n'.join(filter(None, texts(entry))) or last
+    asks = [row for row in last.split('\n') if re.search(r'\?[\s*_`)"]*$', row)]
+    if all(kf_compact.squeezed(row) in kf_compact.squeezed(part) for row in asks):
+        last = ''
+    return '\n\n'.join(filter(None, [part, last, red if red and kf_compact.squeezed(red.strip('❓ …')) not in kf_compact.squeezed(part + last) else '']))
+
+
+def was_given(sid, words, since):
+    """Whether a session was given every line of `words` and has ended a turn after."""
+    left = {kf_compact.squeezed(row) for row in words.split('\n')} - {''}
+    for at, entry in entries(sid, since):
+        text = kf_compact.squeezed('\n'.join(filter(None, texts(entry)))) if left and entry.get('type') in ('user', 'assistant') else ''
+        left = {row for row in left if row not in text}
+        if not left and entry.get('subtype') == 'turn_duration':
+            return True
+    return False
+
+
+def tell(lead, name):
+    """Have a live lead read what a helper has for the owner: one short message (a small pane shows no long one)."""
+    sid = lead['agent_session']['value']
+    told = max((at for at, entry in entries(sid) if (kf_wait_agent.typed(entry) or '').startswith(f'{OURS}{name} ')), default=0)
+    if told and (time.time() - told < AGAIN or ended(sid) < told):
+        raise Open('its lead has been told to pass on what it has for the owner')
+    kf_compact.type_in({'pane': lead['pane_id'], 'session': sid},
+                       f'{OURS}{name} has words for the owner. Run `kf-close-panes --for-owner {name}` and tell the owner in full.')
+    raise Open('told its lead to pass on what it has for the owner')
+
+
+def put_on_board(name, record, words):
+    kf_state.write(os.path.join(kf_state.NOTES, BOARD), f'{name}-{hashlib.sha256(words.encode()).hexdigest()[:8]}', {
+        'name': name, 'ticket': record.get('ticket'), 'at': kf_state.iso(time.time()), 'text': words, 'read': None})
+
+
+def mark_read(name):
+    """Take what a closed helper left off the status board; its file stays."""
+    folder, found = os.path.join(kf_state.NOTES, BOARD), 0
+    for path in glob.glob(os.path.join(glob.escape(folder), '*.json')):
+        key = os.path.basename(path)[:-len('.json')]
+        left = kf_state.read(folder, key)
+        if left and left['name'] == name and not left['read']:
+            kf_state.write(folder, key, dict(left, read=kf_state.iso(time.time())))
+            found += 1
+    print(f'kf-close-panes: {name} is off the status board' if found else f'kf-close-panes: {name} has nothing on the status board')
+    return 0 if found else 1
+
+
+def note_down(agent, argv, passed):
+    """Log what was passed on and how to bring the pane back, before it closes."""
     argv = re.sub(r'\0(--resume|-r)\0[^\0]*|\0(--continue|-c)(?=\0|$)', '', '\0'.join(['', *argv])).split('\0')[1:]
     name, folder = agent['name'], shlex.quote(agent['cwd'].removesuffix(' (deleted)'))  # herdr's word for a folder that is gone
     os.makedirs(os.path.dirname(LOG), exist_ok=True)
     with open(LOG, 'a') as f:
-        f.write(f"{kf_state.iso(time.time())} closed {name}. To bring it back, in a herdr pane:\n"
-                f"  mkdir -p {folder}; p=$(herdr pane split --current --direction down --cwd {folder} --env KF_AGENT={name} --no-focus"
-                " | python3 -Ic 'import json,sys; print(json.load(sys.stdin)[\"result\"][\"pane\"][\"pane_id\"])')\n"
+        f.write(f"{kf_state.iso(time.time())} closed {name}. {passed}. To bring it back, in a tab of its own:\n"
+                f"  mkdir -p {folder}; get() {{ python3 -Ic \"import json,sys; d=json.load(sys.stdin)['result']; print($1)\"; }}\n"
+                "  ws=$(herdr workspace list | get \"next((w['workspace_id'] for w in d['workspaces'] if w['label'] == 'agents'), '')\")\n"
+                f'  if [ -n "$ws" ]; then set -- tab create --workspace "$ws" --label {name}; else set -- workspace create --label agents; fi\n'
+                f"""  p=$(herdr "$@" --cwd {folder} --env KF_AGENT={name} --no-focus | get "d['root_pane']['pane_id']")\n"""
                 f'  herdr agent start {name} --kind claude --pane "$p" -- {shlex.join([*argv, "--resume", agent["agent_session"]["value"]])}\n')
 
 
 # --- the answer
 
-def check(agent, main, agents, dry):
-    """The claude arguments of a helper whose pane may close now; raises Open with why it stays open."""
+def report_of(agent, record):
+    """The last report asked of a helper."""
+    return ([record['report']] + board_agents.asked(agent, record, board_agents.TRANSCRIPTS))[-1]
+
+
+def check(agent, github, agents, dry):
+    """(the claude arguments of a helper whose pane may close now, what of it was passed on, the words that go on the status
+    board first); raises Open with why it stays open."""
     name, notes = agent.get('name'), kf_state.NOTES
     record = kf_agent_record.read(notes, name) if name else None
     if not record:
         raise Open('not a helper kf-agent started')
-    if kf_now.read(notes, name):
+    if any(kf_now.read(notes, key) for key in (name, agent['pane_id'])):  # kf-now files it under either
         raise Open('not a helper only: it leads (it has a now-file)')
     argv, small = claude_of(agent), False
     try:
-        pane_free(agent)
+        red = pane_free(agent)
     except TooSmall:
-        small = True
-    sid = agent['agent_session']['value']
-    report = ([record['report']] + board_agents.asked(agent, record, board_agents.TRANSCRIPTS))[-1]
+        small, red = True, red_line(kf_compact.pane_of({'pane': agent['pane_id']}))
+    sid, report = agent['agent_session']['value'], report_of(agent, record)
     if not report:
         raise Open('it has no report')
     answer, reasons = kf_wait_agent.look(name, report, [], False, time.time(), {})
@@ -220,53 +332,79 @@ def check(agent, main, agents, dry):
     running, _ = kf_wait_agent.background(sid)
     if running:
         raise Open(f'a command it started is still running: {running[0]}')
-    if re.search(r'\?[\s*_`)"]*$', last_words(sid), re.M):
-        raise Open('its last message asks something')
-    _, what, sha = kf_agent_record.says(kf_wait_agent.read(report))
-    main = main()
-    folders_saved(main, (record['cwd'], agent.get('cwd'), agent.get('foreground_cwd')))
-    if sha:
-        ready = merged_since(main, sha)
-        newer_work(main, what)
-    else:
-        ready = belongs_since(main, record, agents)
-    active = kf_wait_agent.transcript(sid)['active']
-    left = max(ready, active, os.path.getmtime(report)) + WAIT - time.time()
-    if left > 0:
-        raise Open(f'closes in {int(left // 60) + 1} min')
-    if dry:
-        return argv
-    if small:
-        make_room(agent)
-    time.sleep(PAUSE)
-    pane_free(agent)  # the last thing before it closes
-    return argv
+    _, branch, sha = kf_agent_record.says(kf_wait_agent.read(report))
+    github, gone = github(), is_gone(record, agents)
+    folders_saved(github, (record['cwd'], agent.get('cwd'), agent.get('foreground_cwd')))
+    merged = merged_since(github, record.get('ticket'), branch, sha) if sha else belongs_since(github, record, gone)
+    if not gone and ended(record['lead']) < max(merged, kf_wait_agent.transcript(sid)['active'], os.path.getmtime(report)):
+        raise Open('its lead has not ended a turn since')
+
+    words, passed, post = words_for_owner(sid, report, red), 'It had nothing for the owner', None
+    if words:
+        started = board_agents.epoch(record['started'])
+        others = [a for a in agents if gone and not kf_agent_record.read(notes, a.get('name') or '')]  # a lead that took over
+        if any(was_given(s, words, started) for s in [record['lead'], *(a['agent_session']['value'] for a in others)]):
+            passed = 'What it had for the owner was given to its lead'
+        elif gone:
+            passed, post = 'What it had for the owner is on the status board (its lead is gone)', words
+        elif dry:
+            raise Open('its lead is first told to pass on what it has for the owner')
+        else:
+            tell(next(a for a in agents if (a.get('agent_session') or {}).get('value') == record['lead']), name)
+    if not dry:
+        if small:
+            make_room(agent)
+        time.sleep(PAUSE)
+        if pane_free(agent) != red:  # the last thing before it closes
+            raise Open('its red line has just changed')
+    return argv, passed, post and (record, post)
 
 
 def main(argv=None):
     ap = argparse.ArgumentParser(prog='kf-close-panes', description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--dry', action='store_true', help='close nothing, say what it would do')
+    ap.add_argument('--for-owner', metavar='NAME', help='print what a helper has for the owner')
+    ap.add_argument('--read', metavar='NAME', help='take what a closed helper left off the status board')
     ap.add_argument('--repo', default=kf_state.REPO_DIR, help='another checkout (for a test)')
     a = ap.parse_args(argv)
     kf_state.REPO_DIR = a.repo
-    github = functools.cache(lambda: Main(a.repo))
+    if a.read:
+        return mark_read(a.read)
+    github = functools.cache(lambda: GitHub(a.repo))
     try:
         agents = json.loads(kf_compact.herdr('agent', 'list'))['result']['agents']
     except kf_compact.Refused as why:
         print(f'kf-close-panes: {why}', file=sys.stderr)
         return 1
+    if a.for_owner:
+        agent, record = next((x for x in agents if x.get('name') == a.for_owner), None), kf_agent_record.read(kf_state.NOTES, a.for_owner)
+        if not agent or not record:
+            print(f'kf-close-panes: no helper {a.for_owner} is open', file=sys.stderr)
+            return 1
+        red = red_line(kf_compact.pane_of({'pane': agent['pane_id']}))
+        print(words_for_owner(agent['agent_session']['value'], report_of(agent, record), red) or 'nothing')
+        return 0
+    asking = []
     for agent in agents:
         name = agent.get('name') or agent.get('pane_id')
         try:
-            argv = check(agent, github, agents, a.dry)
+            argv, passed, post = check(agent, github, agents, a.dry)
             if not a.dry:
-                note_down(agent, argv)
+                if post:
+                    put_on_board(name, *post)
+                note_down(agent, argv, passed)
                 kf_compact.herdr('pane', 'close', agent['pane_id'])
-            print(f"{name}: {'would close' if a.dry else 'closed'}")
+                asking += [name] if post and '?' in post[1] else []
+            print(f"{name}: {'would close' if a.dry else 'closed'}. {passed}")
         except (Open, kf_compact.Refused) as why:
             print(f'{name}: stays open: {why}')
         except Exception as ex:  # noqa: BLE001  (an unforeseen answer of herdr's, git's or a transcript's closes nothing)
             print(f'{name}: stays open: cannot tell: {ex!r}')
+    if asking:
+        try:
+            subprocess.run([ALERT, f"A finished helper left you a question on the status board: {', '.join(asking)}."], timeout=30, check=True)
+        except (OSError, subprocess.SubprocessError) as ex:
+            print(f'kf-close-panes: no voice alert: {ex}', file=sys.stderr)  # the question is on the board
     return 0
 
 

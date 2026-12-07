@@ -129,7 +129,8 @@ def left_over(issue):
 
 
 def show_left_over(issues):
-    """The open tickets of a finished Milestone (archived or not): the next sort's, no session's to start or move (#652)."""
+    """The open tickets of a finished Milestone (archived or not): the next sort's; a session starts or moves one only when the owner
+    picks it with /side-quest (#652, #656)."""
     found = {}
     for i in sorted(issues, key=lambda i: i['number']):
         title = left_over(i)[1]
@@ -137,7 +138,7 @@ def show_left_over(issues):
             found.setdefault(title, []).append(f"  #{i['number']} {i['title']}")
     for title, lines in found.items():
         print('\n'.join([f'Left over from {in_words(milestone_name(title))}, which is finished, and waiting for the next sort (start or '
-                         'move none of them):', *lines]))
+                         'move one only when the owner picks it, /side-quest):', *lines]))
 
 
 def paused_cases(cases, issues):

@@ -19,7 +19,7 @@ One numbered KaijuFlow, checked against the bar the owner sets for it alone and 
 _Avoid_: release (a Release is one upload of a title), build, drop
 
 **Test Version**:
-A Version marked as a test (a GitHub pre-release), published only to prove the Installer and the Updater on a blank test machine, and never offered by the Updater to an everyday KaijuFlow (from #492).
+A Version numbered as a test (`0.1.0-test.1`) and published as a GitHub pre-release, only to prove the Installer and the Updater on a blank test machine, and never offered by the Updater to an everyday KaijuFlow (from #492).
 _Avoid_: beta (that is the first real Version), preview, nightly
 
 **Dev switch**:
@@ -67,7 +67,7 @@ The point on a Path where the steps after it wait for one step to be done; it li
 _Avoid_: gate, frontier
 
 **Side quest**:
-A ticket that is not on the Road, is free to start, and conflicts with nothing on the Road, picked up when the owner asks for one. It stops and is saved when it gets in the Road's way.
+A ticket that is not on the Road, is free to start, and conflicts with nothing on the Road; it starts only when the owner picks it. Several picked as one group run to the group's end, those whose turn comes later **next in line**. It stops and is saved when it gets in the Road's way.
 _Avoid_: side work, side project, filler
 
 **Main quest**:

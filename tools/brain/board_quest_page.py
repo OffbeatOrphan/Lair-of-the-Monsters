@@ -79,8 +79,8 @@ CHEST = _svg('<path d="M3 11h18v9.5a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 20
 
 
 def icon(state, size=''):
-    """A state's icon, at the trail's size or `sm` (Agent activity's)."""
-    svg = ICON.get(state, '')
+    """A state's icon, at the trail's size or `sm` (Agent activity's); next in line has the claimed one's hourglass (#656)."""
+    svg = ICON.get(bs.CLAIMED if state == bs.NEXT else state, '')
     return svg.replace('class="ic"', f'class="ic {size}"', 1) if size else svg
 
 
