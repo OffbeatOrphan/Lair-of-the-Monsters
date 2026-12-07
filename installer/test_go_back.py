@@ -9,10 +9,10 @@ import shutil
 import unittest
 from unittest import mock
 
-from test_hand_over import A, HELPERS, OTHER_UNIT, UNIT, Killed, helper
-from test_install import stored, tree
-from test_rescue import full_disk
 import test_update
+from test_hand_over import A, HELPERS, OTHER_UNIT, UNIT, Killed, helper
+from test_install import stored
+from test_rescue import full_disk
 from test_update import COMPOSE, GOOD, SIGNATURE, VERSION_FILE, Update, compose_file, images
 
 B = helper(OTHER_UNIT, then='# the helper of 0.1.2')
