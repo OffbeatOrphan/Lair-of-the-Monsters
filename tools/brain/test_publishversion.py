@@ -283,6 +283,21 @@ class TagTest(PublishCase):
             self.assertIn(f'Version {tag[1:]} is already published, and a published number is never built again', said)
             self.assertEqual(outputs, {}, tag)
 
+    def test_a_tag_without_the_owners_two_keys_is_refused(self):
+        """A Version whose rescue program lacks them would leave its laptops taking no update ever again (#703)."""
+        rsa = test_signature.ThrowawayKey('RSA').public
+        for keys in ((), KEYS[:1], (KEYS[0], KEYS[0]), (KEYS[0], ''), (KEYS[0], KEYS[1][:-4]), (KEYS[0], 'é'), (KEYS[0], rsa),
+                     (*KEYS, 'x')):
+            self.repo.write('installer/rescue.py', test_signature.rescue_program(*keys))
+            code, said, outputs = self.run_step('tag', 'v0.1.0', FakeGitHub())
+            self.assertEqual(code, 1, keys)
+            self.assertIn("the owner's main and spare key are not both in installer/rescue.py", said)
+            self.assertEqual(outputs, {}, keys)
+        os.remove(os.path.join(self.repo.root, 'installer', 'rescue.py'))
+        code, said, outputs = self.run_step('tag', 'v0.1.0', FakeGitHub())
+        self.assertEqual((code, outputs), (1, {}), said)
+        self.assertIn('installer/rescue.py', said)
+
     def test_drafts_and_other_numbers_do_not_refuse_a_tag(self):
         releases = [release(1, 'v0.1.0', draft=True), release(2, 'v0.1.0-test.1', prerelease=True),
                     release(3, 'v0.0.9')]
