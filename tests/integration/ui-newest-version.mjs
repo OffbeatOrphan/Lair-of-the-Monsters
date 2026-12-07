@@ -37,8 +37,16 @@ const EVERY = ['/status', '/indexers', '/usenet', '/results', '/playback', '/ins
 const file = root + '/config/newest-version.json';
 /** Written whole or not at all, as the helper writes it. */
 const put = (text) => { fs.rmSync(file, { recursive: true, force: true }); fs.writeFileSync(file, text); };
+/** Laid out as v0.1.0's Release. */
 const NOTES = [
-  '## What is new', '', '- **Faster lists** on `slow` indexers', '- A second thing', '',
+  '## KaijuFlow 0.1.2', '', 'A made-up Version.', '',
+  '### What you need', '', '- A made-up computer', '',
+  '### Install', '', '<!-- INSTALLER LINES (spec #565): keep both lines as they are when rewriting the notes. -->',
+  'Copy this line into a terminal:', '', '```sh', '# a remark in the shell lines', 'sudo python3 -I kaijuflow.py install v0.1.2', '```', '',
+  '#### Removing it', '', 'To remove KaijuFlow, copy another line.', '',
+  '### What is new', '', '- **Faster lists** on `slow` indexers', '- A second thing', '',
+  '### Installing on a second laptop', '', 'A section of another name stays.', '',
+  '<details><summary>A made-up fold</summary>', '', 'What the fold holds.', '', '</details>', '',
   '<!-- a remark for the one who writes the notes -->',
   '<img src="/made-up.png" onerror="window.ranNotes = true"><script>window.ranNotes = true</script>', '',
   '<details><summary>Every pull request in this Version (1)</summary>', '', '- #1 A made-up change', '', '</details>',
@@ -97,7 +105,8 @@ try {
     const dialog = page.getByRole('dialog', { name: 'What changed in KaijuFlow 0.1.2' });
     await dialog.waitFor();
     const text = await dialog.innerText();
-    for (const part of ['What is new', 'Faster lists on slow indexers', 'A second thing', 'Every pull request in this Version (1)', '#1 A made-up change',
+    for (const part of ['KaijuFlow 0.1.2', 'A made-up Version.', 'What is new', 'Faster lists on slow indexers', 'A second thing',
+      'Installing on a second laptop', 'A section of another name stays.', 'A made-up fold', 'What the fold holds.',
       '<img src="/made-up.png" onerror="window.ranNotes = true"><script>window.ranNotes = true</script>']) {
       assert.ok(text.includes(part), `${part} in: ${text}`);
     }
@@ -108,6 +117,21 @@ try {
     await page.keyboard.press('Escape');
     await dialog.waitFor({ state: 'detached' });
     assert.equal(await page.evaluate(() => document.activeElement?.textContent), 'What changed', 'focus goes back to what opened it');
+  });
+
+  await check('What changed leaves out what a person who has KaijuFlow does not need: What you need, Install and the list of pull requests', async () => {
+    const read = async () => {
+      await shows('0.1.2');
+      await line().getByRole('button', { name: 'What changed' }).click();
+      return page.getByRole('dialog').getByRole('group', { name: 'Notes' }).innerText();
+    };
+    const unwanted = /What you need|made-up computer|Install$|Copy this line|shell lines|sudo|Removing it|To remove|pull request|#1 /m;
+    assert.doesNotMatch(await read(), unwanted);
+    // At another level: up to the next heading of the same or a higher level, and a fold in the middle ends where it ends.
+    helperFound('0.1.2', { notes: ['<details>', '<summary>Every pull request in this Version (1)</summary>', '', '- #1 A made-up change', '</details>', 'After the fold.',
+      '## Install', 'Copy this line', '### What is in the box', 'sudo', '# Higher', 'Kept.', '## What you need ##', 'A made-up computer'].join('\n') });
+    assert.deepEqual((await read()).split(/\n+/), ['After the fold.', 'Higher', 'Kept.']);
+    helperFound('0.1.2');
   });
 
   await check('signed out, no line: what KaijuFlow runs and offers is behind the login', async () => {
