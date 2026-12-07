@@ -102,7 +102,7 @@ NEW_HELPER = 'new-helper'  # in KaijuFlow's settings folder
 LIMITS = {PROGRAM: 5 << 20, VERSION_FILE: 64 << 10, SIGNATURE_FILE: 4 << 10}  # bytes
 DEAD = 180  # seconds without a sign of life after which a helper counts as dead
 SLOW_START = 180  # seconds the laptop's own start may take: the helper waits for the network and Docker
-NUMBER = re.compile(r'(\d{1,6})\.(\d{1,6})\.(\d{1,6})(?:-test\.(\d{1,6}))?', re.ASCII)
+NUMBER = re.compile(r'(\d{1,9})\.(\d{1,9})\.(\d{1,9})(?:-test\.(\d{1,9}))?', re.ASCII)  # as kaijuflow.py's
 
 
 class Laptop:
@@ -222,7 +222,8 @@ def end_repair(laptop, config, mark):
 def take_new_helper(laptop, config, dead, alive):
     """Puts in the helper in new-helper/. That goes once the helper is in place, with the mark there before: the helper
     takes no request while it finds one of the two (#580). One that is refused goes at once; a good one stays for the next
-    look only while the helper in place is not alive, so no request ever waits for it."""
+    look only while the helper in place is not alive, so no request ever waits for it. One that could not be swapped in goes
+    too: it would stop and start the helper every minute. KaijuFlow fetches it again when the helper stays silent."""
     try:
         try:
             number, ready = leave_repair_mark(laptop, config, dead, alive)

@@ -37,7 +37,8 @@ USAGE = ('usage: sudo python3 -I kaijuflow.py install <version tag, such as v0.1
          '       sudo python3 -I kaijuflow.py remove   (keeps ~/kaijuflow with the settings)\n'
          '       sudo python3 -I kaijuflow.py repair <version tag>   (sets the helper up again; touches no settings)\n'
          '       kaijuflow.py run <the kaijuflow folder> <port>   (the helper, as its service starts it)')
-TAG = re.compile(r'^v\d+\.\d+\.\d+(-test\.\d+)?$')  # a Version's tag, or a Test Version's (ADR 0018)
+NUMBER = re.compile(r'\d{1,9}\.\d{1,9}\.\d{1,9}(?:-test\.\d{1,9})?', re.ASCII)  # 0.1.2, or a Test Version's 0.1.2-test.1
+TAG = re.compile(f'v{NUMBER.pattern}', re.ASCII)  # a Version's tag, or a Test Version's (ADR 0018)
 PAGES = 'https://github.com/ReyesPascal/KaijuFlow/releases'
 RELEASES = f'{PAGES}/download'
 # The Version's files, by their names on its Release (made by the publishing script, #559, #575). The Version file names
@@ -692,8 +693,7 @@ def set_up_helper(laptop, owner, port, programs, afresh):
     last working one too. `afresh`, the install: nothing an earlier install began is left. Else, the repair line: an
     update's marks and before/ stay, and the helper ends what was begun."""
     print('Setting up the helper, which tells KaijuFlow this laptop\'s address and keeps it awake while a video plays')
-    for unit in (RESCUE_TIMER, RESCUE_UNIT, HELPER_UNIT):  # none may act on the marks meanwhile; a missing one is fine
-        laptop.run(['systemctl', 'stop', unit])
+    stop_helper(laptop)  # nothing may act on the marks meanwhile
     place = laptop.system_path(HELPER_PLACE)
     if afresh:
         for mark in (HAND_OVER, BEGUN):
@@ -714,6 +714,12 @@ def set_up_helper(laptop, owner, port, programs, afresh):
     systemctl(laptop, ['daemon-reload'], ['enable', HELPER_UNIT], ['restart', HELPER_UNIT])
     set_up_rescue(laptop, owner.folder, programs[RESCUE_FILE])
     print('Set up the helper')
+
+
+def stop_helper(laptop):
+    """Stops the rescue program, so it cannot start the helper again, and then the helper; a missing one is fine."""
+    for unit in (RESCUE_TIMER, RESCUE_UNIT, HELPER_UNIT):
+        laptop.run(['systemctl', 'stop', unit])
 
 
 def helper_unit(folder, port):
@@ -840,7 +846,7 @@ def end_hand_over(laptop):
     if mark.get('why') == 'repair':
         os.remove(os.path.join(laptop.system_path(HELPER_PLACE), HAND_OVER))
     else:
-        write_as_root(laptop, HELPER_PLACE, HAND_OVER, (json.dumps({**mark, 'started': True, 'putBack': True}) + '\n').encode())
+        write_as_root(laptop, HELPER_PLACE, HAND_OVER, as_line({**mark, 'started': True, 'putBack': True}))
 
 
 # The files of the Version that runs (#575), in the helper's own folder under now/, before the helper starts: the Updater
@@ -1069,8 +1075,9 @@ def desktop_sleeps(laptop, owner):
 
 
 # --- remove: the Release page's second line (#570). It takes off the compose project kaijuflow (its containers and
-# network, found by Compose's own labels, so no other project's), the two images the folder's compose file names by
-# fingerprint, the icon and the helper, and keeps ~/kaijuflow with the settings. Each step goes on when its piece is
+# network, found by Compose's own labels, so no other project's), the images the compose files of the Version that runs and
+# of the one before name by fingerprint, the icon and the helper, and keeps ~/kaijuflow with the settings. The helper is
+# stopped first: in the middle of an update it would start KaijuFlow again. Each step goes on when its piece is
 # already gone, and says so; nothing else of Docker's is touched.
 PROJECT = 'kaijuflow'  # the everyday KaijuFlow's compose project (#554); the development copy is kaijuflow-dev
 PROJECT_LABEL = f'label=com.docker.compose.project={PROJECT}'
@@ -1080,6 +1087,7 @@ def remove(laptop):
     owner = owner_behind_sudo(laptop, 'removes')
     folder = owner.folder
     print('Removing KaijuFlow')
+    stop_helper(laptop)
     left = []  # what could not be removed, said at the end; the line then fails
     if not laptop.which('docker'):
         print('Docker is not installed, so there are no KaijuFlow containers or images to remove')
@@ -1132,14 +1140,18 @@ def docker_remove(laptop, rm, names, what, was):
 
 
 def remove_images(laptop, folder):
-    """Removes the images the folder's compose file names by fingerprint."""
-    try:
-        with open(os.path.join(folder, COMPOSE_FILE)) as f:
-            refs = image_refs(f.read())
-    except OSError:
+    """Removes the images named by fingerprint in the folder's compose file and in those the helper keeps: the Version
+    before's, and those of an update that was under way."""
+    kept = [f'{dot}{name}{end}' for name in (NOW, BEFORE) for dot, end in (('', ''), ('.', '.new'), ('.', '.old'))]
+    refs, found = {}, False
+    for place in (folder, *(os.path.join(laptop.system_path(HELPER_PLACE), name) for name in kept)):
+        with contextlib.suppress(OSError), open(os.path.join(place, COMPOSE_FILE), errors='replace') as f:
+            for ref in image_refs(f.read()):
+                refs.setdefault(ref.split('@')[1], ref)
+            found = True
+    if not found:
         print(f'There is no compose file in {folder} naming KaijuFlow\'s images, so no image was removed')
-        return []
-    return remove_these_images(laptop, refs)
+    return remove_these_images(laptop, refs.values())
 
 
 def image_refs(compose_text):
@@ -1381,7 +1393,6 @@ LOOK_AGAIN = 300  # seconds between looks while the list has not answered since 
 LOOK_LIMIT = 60  # seconds a look's downloads may keep the helper's other jobs waiting
 LIST_SIZE, SMALL = 10 << 20, 64 << 10  # the most bytes read of the list, and of a Version file or a signature
 NOTES = 80_000  # the most letters of notes told: KaijuFlow reads at most 1 MB of the file, and one can take twelve bytes
-NUMBER = re.compile(r'\d{1,9}\.\d{1,9}\.\d{1,9}(-test\.\d{1,9})?', re.ASCII)  # 0.1.2, or a Test Version's 0.1.2-test.1
 
 
 class Newest(typing.NamedTuple):
@@ -1957,7 +1968,7 @@ class HandOver:
         tell_result(self.laptop, self.folder, mark, state, failed)
 
     def leave(self, mark):
-        self.keep(HELPER_PLACE, HAND_OVER, (json.dumps(mark) + '\n').encode())
+        self.keep(HELPER_PLACE, HAND_OVER, as_line(mark))
 
     def keep(self, place, name, data):
         write_as_root(self.laptop, place, name, data)
@@ -2439,7 +2450,7 @@ class Update:
         except Stop as e:
             if self.no_answer(old):
                 raise
-            return f'KaijuFlow {old} runs again, but: {e}'
+            return f'KaijuFlow {old} runs again, but: {e}'  # the pages look for these words (VersionLine.tsx, inShort)
         return f'KaijuFlow {old} works again.'
 
     def keep_why(self, why):
@@ -2680,7 +2691,7 @@ def main(argv=None, laptop=None):
     if len(argv) == 3 and argv[0] == 'run' and argv[2].isdigit() and os.path.isabs(argv[1]):
         run(laptop, os.path.normpath(argv[1]), int(argv[2]))
         return 0
-    if argv != ['remove'] and (len(argv) != 2 or argv[0] not in ('install', 'repair') or not TAG.match(argv[1])):
+    if argv != ['remove'] and (len(argv) != 2 or argv[0] not in ('install', 'repair') or not TAG.fullmatch(argv[1])):
         print(USAGE, file=sys.stderr)
         return 2
     try:

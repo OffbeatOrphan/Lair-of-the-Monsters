@@ -331,9 +331,23 @@ class AGoodUpdate(Update):
             self.assertRegex(line, r'^2027-01-15 09:01:\d\d UTC  ')
             self.assertIn(words, line)
         kept = self.folder_now()
+        self.laptop.inside = False  # in no helper
         with contextlib.redirect_stdout(io.StringIO()):
             kaijuflow.remove(self.laptop)
         self.assertEqual((self.folder_now(), self.log().splitlines()), (kept, lines))
+
+    def test_the_removal_line_stops_the_helper_first_and_takes_the_version_befores_images_too(self):
+        self.click()
+        self.put(f'{HELPERS}/.now.new/{COMPOSE}', compose_file('0.1.0'))  # of an update cut off here
+        self.laptop.images |= {stored(i) for i in images('0.1.0')}
+        self.laptop.ran.clear()
+        self.laptop.inside = False  # in no helper
+        with contextlib.redirect_stdout(io.StringIO()):
+            kaijuflow.remove(self.laptop)
+        self.assertEqual(self.laptop.images, {'photos:1'})
+        first = next(i for i, a in enumerate(self.laptop.ran) if a[:2] == ['docker', 'rm'])
+        self.assertEqual([a[-1] for a in self.laptop.ran[:first] if a[:2] == ['systemctl', 'stop']],
+                         ['kaijuflow-rescue.timer', 'kaijuflow-rescue.service', 'kaijuflow-helper.service'])
 
     def test_the_log_is_never_written_through_a_link(self):
         outside = self.put('etc/elsewhere', 'kept')
