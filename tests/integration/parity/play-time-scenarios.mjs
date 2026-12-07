@@ -3069,6 +3069,8 @@ const noGeminiPairs = [
   { what: 'with-no-resolution-named', top: { release: 'WEB-DL.H265-GRP', gb: 20 }, below: { release: 'WEB-DL.H265-GRP', gb: 19 } },
   { what: 'with-no-source-named', top: { release: '2160p.H265-GRP', gb: 20 }, below: { release: '2160p.H265-GRP', gb: 19 } },
   { what: 'with-dolby-vision-but-no-hdr', top: { release: '2160p.WEB-DL.DV.HDR.H265-GRP', gb: 20 }, below: { release: '2160p.WEB-DL.DV.H265-GRP', gb: 19 } },
+  { what: 'with-dolby-vision-alone-below-plain-hdr', top: { release: '2160p.WEB-DL.HDR.H265-GRP', gb: 20 }, below: { release: '2160p.WEB-DL.DV.H265-GRP', gb: 19 } },
+  { what: 'with-dolby-vision-alone-below-no-hdr', top: { release: '2160p.WEB-DL.H265-GRP', gb: 20 }, below: { release: '2160p.WEB-DL.DV.H265-GRP', gb: 19 } },
   { what: 'upscaled-by-ai', top: { release: '2160p.BluRay.x265-GRP', gb: 20 }, below: { release: 'AI.UPSCALE.2160p.BluRay.x265-GRP', gb: 19 } },
   { what: 'of-another-remastered-cut', top: { release: 'EXTENDED.REMASTERED.1080p.BluRay.x264-GRP', gb: 20 }, below: { release: 'REMASTERED.1080p.BluRay.x264-GRP', gb: 19 } },
   { what: 'of-no-dc', top: { release: 'REMASTERED.DC.1080p.BluRay.x264-GRP', gb: 20 }, below: { release: 'REMASTERED.1080p.BluRay.x264-GRP', gb: 19 } },
@@ -3081,6 +3083,7 @@ const noGeminiPairs = [
 /** Pairs that are not alike, or not in English, and still Geminis. */
 const geminiPairs = [
   { what: 'with-better-hdr-and-sound', top: { release: '2160p.WEB-DL.HDR.DDP5.1.H265-GRP', gb: 20 }, below: { release: '2160p.WEB-DL.DV.HDR.DDP5.1.Atmos.H265-GRP', gb: 19 } },
+  { what: 'with-dolby-vision-alone-as-the-one-above', top: { release: '2160p.WEB-DL.DV.H265-GRP', gb: 20 }, below: { release: '2160p.WEB-DL.DV.H265-GRP', gb: 19 } },
   { what: 'in-the-same-foreign-language', top: { release: 'KOREAN.1080p.WEB-DL.H264-GRP', gb: 20 }, below: { release: 'KOREAN.1080p.WEB-DL.H264-GRP', gb: 19 } },
   { what: 'in-the-same-two-languages', top: { release: 'iTA.ENG.1080p.WEB-DL.H264-GRP', gb: 20 }, below: { release: 'ENG.iTA.1080p.WEB-DL.H264-GRP', gb: 19 } },
   { what: 'of-the-same-cut-in-other-words', top: { release: 'EXTENDED.CUT.1080p.BluRay.x264-GRP', gb: 20 }, below: { release: 'EXTENDED.1080p.BluRay.x264-GRP', gb: 19 } },
