@@ -55,7 +55,7 @@ class PageFromSnapshot(unittest.TestCase):
 
     def test_sections_in_order(self):
         order = [m.group(1) for m in re.finditer(r'<section[^>]*\bid="([a-z-]+)"', self.page)]
-        self.assertEqual(order, ['quest', 'waits', 'side', 'chores', 'agents', 'checks'])
+        self.assertEqual(order, ['quest', 'waits', 'side', 'fixes', 'chores', 'agents', 'checks'])
 
     def test_each_new_fact_is_in_its_section(self):
         quest = text_of(section(self.page, 'quest'))
@@ -72,8 +72,9 @@ class PageFromSnapshot(unittest.TestCase):
                      'finished', 'Slice 2 of 4: the refill test passes'):
             self.assertIn(said, agents)
         side = text_of(section(self.page, 'side'))
-        for said in ("Fix PR #831 : it conflicts with main and its checks failed, so it can't merge. An agent does it. "
-                     'Say: fix PR #831', '#850 Tidy the lamp test names',
+        self.assertIn('Stuck: it conflicts with main and its checks failed. No one is on it. An agent does it. Say: fix PR #831',
+                      text_of(section(self.page, 'fixes')))
+        for said in ('#850 Tidy the lamp test names',
                      '#851 Spell the wick sizes one way'):
             self.assertIn(said, side)
         chores = text_of(section(self.page, 'chores'))
@@ -256,10 +257,9 @@ class GatherTheWholeBoard(unittest.TestCase):
         self.assertIn('Its only AI use: one Sonnet fixing agent at most once a problem a day, when a feed fails for a '
                       'cause it does not know.', text_of(page))
         self.assertNotIn('no AI usage', page)
-        self.assertEqual(snap['side_quests'], s.SIDE_QUESTS)
+        self.assertEqual((snap['side_quests'], snap['stuck_prs']), (s.SIDE_QUESTS, s.STUCK_PRS))
         self.assertEqual(snap['chores'], s.CHORES)
-        self.assertIn("Fix PR #831 : it conflicts with main and its checks failed, so it can't merge. An agent does it. Say: fix PR #831 2 #850 Tidy the lamp test "
-                      'names Type /side-quest 1 2 in a new session to accept some. #851 Spell the wick sizes one way', text_of(section(page, 'side')))
+        self.assertIn('Available 1 #850 Tidy the lamp test names Type /side-quest 1 in a new session to accept it. #851 Spell the wick sizes one way', text_of(section(page, 'side')))
         self.assertIn('Delete the merged branches Say in any session: delete the 37 merged branches (#860) Answer the lamp shop '
                       'check-in Say in any session: the lamp shop check-in is fine (#861)', text_of(section(page, 'chores')))
 
@@ -309,7 +309,7 @@ class GatherTheWholeBoard(unittest.TestCase):
 
     def test_a_pr_whose_conflicts_github_does_not_know_yet_keeps_what_the_board_last_knew(self):
         # #653 (the audit's PR #586 came and went): after a merge to main GitHub says UNKNOWN until it has worked it out
-        box = 'Fix PR #831 : it conflicts with main'
+        box = 'Stuck: it conflicts with main'
 
         def read(mergeable, after=sb.TRACKER_EVERY, head='a1'):
             self.clock[0] += after
@@ -317,7 +317,8 @@ class GatherTheWholeBoard(unittest.TestCase):
             answer['data']['asks']['pullRequests']['nodes'][0].update(mergeable=mergeable, headRefOid=head)
             answer['data']['asks']['pullRequests']['nodes'][0]['commits']['nodes'][0]['commit']['statusCheckRollup']['state'] = 'SUCCESS'
             self.gh.answer = answer
-            return text_of(section(sb.page(self.gather()), 'side'))
+            page = sb.page(self.gather())
+            return text_of(section(page, 'fixes')) if 'id="fixes"' in page else ''
         self.assertNotIn(box, read('UNKNOWN'))  # nothing known yet
         self.assertIn(box, read('CONFLICTING'))
         self.assertIn(box, read('UNKNOWN'))

@@ -20,7 +20,7 @@ page builder (snapshot in, page out, no I/O), and one part per section and feed,
     board_quest_page.py  the main quest drawn: icons, barriers, the treasure chest   (#507)
     board_checks.py      the running check, the allowance, the quick and full cards  (#496, #508)
     board_agents.py      Agent activity                                              (#509)
-    board_asks.py        the strip, Waits on you, Side quests, When you have a minute (#510)
+    board_asks.py        the strip, Waits on you, Side quests, the stuck PRs, When you have a minute (#510)
     board_feeds.py       a feed that cannot be read, and fixing it                   (#511)
     board_who.py         who is on a ticket or PR, the one answer every part asks     (#620)
     board_words.py       shared words: times (12-hour, US Central), escaping, what to say
