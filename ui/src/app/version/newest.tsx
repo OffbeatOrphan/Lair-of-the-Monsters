@@ -23,6 +23,8 @@ export interface Update {
   ok?: boolean;
   words: string;
   failed?: string;
+  note?: string;
+  retry?: { what: 'update' | 'go-back'; to: string };
   repairLine?: string;
 }
 

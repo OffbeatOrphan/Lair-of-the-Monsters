@@ -39,10 +39,11 @@ export function createVersionRoutes(deps: VersionDeps): Router {
     return isNewer(deps.running, version) ? version : null;
   };
   const answer = () => {
+    const update = deps.updating.view(); // first: an ending it finds can hide the line
     const newest = deps.newest();
     const notNow = deps.notNow();
     return { newest: newest && { ...newest, line: !isVersion(notNow) || isNewer(newest.version, notNow) },
-      running: deps.running, before: before() ?? null, update: deps.updating.view(), last: deps.updating.last() };
+      running: deps.running, before: before() ?? null, update, last: deps.updating.last() };
   };
   /** Leaves the request, unless a video plays and the owner was not asked yet. */
   const begin = (req: Request, res: Response, leave: () => void) => {
@@ -53,7 +54,7 @@ export function createVersionRoutes(deps: VersionDeps): Router {
     try {
       leave();
     } catch {
-      res.status(500).json({ message: "Not started: KaijuFlow couldn't write in its settings folder." });
+      res.status(500).json({ message: "Not started: KaijuFlow couldn't write in its settings folder. Check that the laptop's disk is not full, then try again." });
       return;
     }
     res.json(answer());

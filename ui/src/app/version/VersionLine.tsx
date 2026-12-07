@@ -26,14 +26,21 @@ function Wrong({ children }: { children?: string }) {
  * Kaiju Version Helper needs a repair by hand (#704's panel) it cannot work, so words stand in the button's place until
  * the helper answers.
  */
-function StartButton({ what, version, kind, describedBy }: { what: 'update' | 'go-back'; version: string; kind: 'primary' | 'secondary'; describedBy?: string }) {
-  const { update, send } = useNewestVersion();
+function StartButton({ what, version, kind, describedBy, loses = '' }: {
+  what: 'update' | 'go-back'; version: string; kind: 'primary' | 'secondary'; describedBy?: string;
+  /** What else is lost, said in the question too. */
+  loses?: string;
+}) {
+  const { update, notBack, send } = useNewestVersion();
   const repair = useRepairLine();
   const [asks, setAsks] = useState(false);
   const [wrong, setWrong] = useState<string>();
   const [busy, setBusy] = useState(false);
-  if (isUnderWay(update)) return <span className="inline-flex min-h-8 items-center text-text-muted">An update is under way</span>;
-  if (repair) return <span className="inline-flex min-h-8 items-center text-text-muted">Repair updates first</span>;
+  const instead = notBack ? 'KaijuFlow is not back'
+    : update?.phase === 'asks' ? 'Waiting for your answer above'
+    : isUnderWay(update) ? 'An update is under way'
+    : repair ? 'Repair updates first' : null;
+  if (instead) return <span className="inline-flex min-h-8 items-center text-text-muted">{instead}</span>;
   const start = async (anyway: boolean) => {
     setBusy(true);
     const r = await send(what, { version, anyway });
@@ -50,7 +57,7 @@ function StartButton({ what, version, kind, describedBy }: { what: 'update' | 'g
       </Button>
       <Wrong>{wrong}</Wrong>
       <Dialog open={asks} onClose={() => setAsks(false)} title={`${verb} to KaijuFlow ${version}`}>
-        <p className="m-0">A video is playing; it will stop for about a minute. {verb} anyway?</p>
+        <p className="m-0">A video is playing; it will stop for about a minute. {loses && `${loses} `}{verb} anyway?</p>
         <div className="mt-5 flex flex-wrap gap-3">
           <Button kind="primary" disabled={busy} onClick={() => start(true)}>
             {verb} anyway
@@ -70,20 +77,48 @@ export function UpdateNow({ kind = 'primary' }: { kind?: 'primary' | 'secondary'
 /** Back to the Version before, with the settings copied before the update from it (#581). */
 export function GoBack({ running }: { running: string | null }) {
   const { before, update } = useNewestVersion();
+  const repair = useRepairLine();
   if (!before || !running || isUnderWay(update)) return null;
+  if (repair) return <p className="m-0 text-text-muted">To go back to {before}, repair updates first</p>;
   return (
     <div className="flex flex-col items-start gap-2">
-      <StartButton what="go-back" version={before} kind="secondary" describedBy="go-back-loses" />
+      <StartButton what="go-back" version={before} kind="secondary" describedBy="go-back-loses" loses={`Settings changed since the update to ${running} are lost.`} />
       <p id="go-back-loses" className="m-0">
-        This brings back the settings from before the update to {running}. Settings changed since then are lost.
+        Going back to {before} brings back the settings from before the update to {running}. Settings changed since then are lost.
       </p>
     </div>
   );
 }
 
+const LONG = 160;
+
+/**
+ * What failed, for the line: the helper's sentences can hold up to 500 letters of Docker's own words after a ": ". A long
+ * one is cut there, but for "KaijuFlow 0.1.1 runs again, but: …", which says that the old Version is not all right either.
+ */
+function inShort(failed: string): string {
+  if (failed.length <= LONG) return failed;
+  const but = /(KaijuFlow \S+ runs again, but): /.exec(failed);
+  let words = (but ? failed.slice(0, but.index) : failed).split(': ')[0].trim();
+  if (words.length > LONG) words = `${words.slice(0, LONG)}…`;
+  else if (words && !words.endsWith('.')) words += '.';
+  return [words, but && `${but[1]} not everything works.`, 'The details are on the Account page.'].filter(Boolean).join(' ');
+}
+
+/** Where what did not work can be tried again: only what is offered there now, so not while a repair comes first. */
+function useTryAgain({ retry }: Update): string | null {
+  const { newest, before } = useNewestVersion();
+  const repair = useRepairLine();
+  if (!retry || repair) return null;
+  if (retry.what === 'go-back') return before === retry.to ? 'You can try again on the Account page.' : null;
+  if (newest?.version !== retry.to) return null;
+  return newest.line ? 'You can try again later with Update now.' : `To try ${retry.to} again, go to the Account page.`;
+}
+
 /** How the update goes, or how it ended; the second try's question while a video plays (#579). */
 function UpdateLine({ update }: { update: Update }) {
   const { send } = useNewestVersion();
+  const more = useTryAgain(update) ?? update.note;
   const [wrong, setWrong] = useState<string>();
   const click = async (what: 'close' | 'update') => {
     const r = await send(what, { anyway: true });
@@ -103,7 +138,8 @@ function UpdateLine({ update }: { update: Update }) {
     >
       <div role="status" className="flex min-h-8 min-w-0 flex-col justify-center gap-1 [overflow-wrap:anywhere]">
         <StateLine tone={bad || asks ? 'warn' : done ? 'ok' : 'checking'}>{update.words}</StateLine>
-        {update.failed && <p className="m-0">What failed: {update.failed}</p>}
+        {update.failed && <p className="m-0">What failed: {inShort(update.failed)}</p>}
+        {more && <p className="m-0">{more}</p>}
       </div>
       {(done || asks) && (
         <div className="flex items-center gap-x-4">

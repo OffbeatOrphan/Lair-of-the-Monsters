@@ -75,7 +75,7 @@ try {
     await visit();
     await button.waitFor();
     assert.equal(await button.evaluate((b) => document.getElementById(b.getAttribute('aria-describedby')).textContent),
-      'This brings back the settings from before the update to 0.1.2. Settings changed since then are lost.');
+      'Going back to 0.1.1 brings back the settings from before the update to 0.1.2. Settings changed since then are lost.');
     assert.equal((await goBack({ version: '0.1.1' }, {})).status, 401);
     assert.equal((await goBack({ version: '0.1.0' })).status, 400);
     assert.equal(helper.request(), null);
@@ -86,7 +86,7 @@ try {
     helper.renew('playing');
     await button.click();
     const asks = page.getByRole('dialog', { name: 'Go back to KaijuFlow 0.1.1' });
-    await asks.getByText('A video is playing; it will stop for about a minute. Go back anyway?', { exact: true }).waitFor();
+    await asks.getByText('A video is playing; it will stop for about a minute. Settings changed since the update to 0.1.2 are lost. Go back anyway?', { exact: true }).waitFor();
     assert.equal(helper.request(), null);
     await asks.getByRole('button', { name: 'Go back anyway' }).click();
     await says(WORKING);
@@ -103,6 +103,8 @@ try {
     helper.tell(taken, 'nothing changed', '0.1.2', '0.1.1', 'KaijuFlow 0.1.1 did not start.');
     await says("Going back to 0.1.1 didn't work. KaijuFlow still runs 0.1.2, with your settings.");
     await going.getByText('What failed: KaijuFlow 0.1.1 did not start.', { exact: true }).waitFor();
+    await going.getByText('You can try again on the Account page.', { exact: true }).waitFor();
+    await button.waitFor(); // as that says
     helper.ahead(130);
     await wait(700);
     assert.deepEqual([helper.request(), helper.has('new-helper')], [null, false]);
@@ -119,6 +121,9 @@ try {
     helper.ahead(30);
     await says("Going back to 0.1.1 didn't work. KaijuFlow still runs 0.1.2, with your settings.");
     await page.getByLabel('Repair line').waitFor();
+    await part.getByText('To go back to 0.1.1, repair updates first', { exact: true }).waitFor();
+    assert.equal(await part.getByText(/are lost/).count(), 0, 'the repair loses no settings');
+    assert.equal(await going.getByText(/try again/).count(), 0, 'the repair comes first');
     assert.match(await page.getByLabel('Repair line').inputValue(), / repair v0\.1\.2$/);
     assert.deepEqual([helper.request(), helper.has('new-helper')], [null, false]);
     helper.renew('helper-alive');

@@ -132,6 +132,8 @@ try {
     tried('went back');
     await says(WENT_BACK);
     await going.getByText(`What failed: ${FAILED}`, { exact: true }).waitFor();
+    await going.getByText('To try 0.1.2 again, go to the Account page.', { exact: true }).waitFor();
+    await part.getByRole('button', { name: 'Update now' }).waitFor(); // as that says
     await part.getByText(/^Last update, .*: The update to 0\.1\.2 didn't work, so KaijuFlow went back to 0\.1\.1\./).waitFor();
     await nothingMore('a second try is the last');
     assert.deepEqual((await new AxeBuilder({ page }).analyze()).violations.map((v) => v.id), []);
@@ -158,8 +160,31 @@ try {
     tried('nothing changed', 'The download failed.');
     await again();
     helper.remove('new-helper');
-    tried('nothing changed', 'The download failed.');
+    const taken = tried('nothing changed', 'The download failed.');
     await says("The update to 0.1.2 didn't work. Nothing was changed.");
+    await going.getByText('You can try again later with Update now.', { exact: true }).waitFor();
+    // The helper's sentences with Docker's own words in them: whole on the Account page, the plain part in the line.
+    const docker = `Error response from daemon: ${'words: of Docker '.repeat(40)}`.slice(0, 500).trim(), more = 'The details are on the Account page.';
+    for (const [whole, short] of [
+      [`KaijuFlow 0.1.2 could not be downloaded: ${docker}`, `KaijuFlow 0.1.2 could not be downloaded. ${more}`],
+      [`KaijuFlow 0.1.2 did not start: ${docker} KaijuFlow 0.1.1 works again.`, `KaijuFlow 0.1.2 did not start. ${more}`],
+      [`KaijuFlow 0.1.2 did not answer. KaijuFlow 0.1.1 runs again, but: KaijuFlow 0.1.1 did not reach AltMount: ${docker}`,
+        `KaijuFlow 0.1.2 did not answer. KaijuFlow 0.1.1 runs again, but not everything works. ${more}`],
+      ['x'.repeat(300), `${'x'.repeat(160)}… ${more}`],
+      ['KaijuFlow 0.1.2 did not start: a short error', 'KaijuFlow 0.1.2 did not start: a short error'],
+    ]) {
+      helper.tell(taken, 'nothing changed', '0.1.1', '0.1.2', whole);
+      await page.reload();
+      await going.getByText(`What failed: ${short}`, { exact: true }).waitFor();
+      await part.getByText(`What failed: ${whole}`, { exact: true }).waitFor();
+    }
+    helper.found('0.1.3'); // then 0.1.2 is no longer offered anywhere
+    await page.reload();
+    await says("The update to 0.1.2 didn't work. Nothing was changed.");
+    assert.equal(await going.getByText(/again/).count(), 0);
+    helper.found('0.1.2');
+    await page.reload();
+    await going.getByText('You can try again later with Update now.', { exact: true }).waitFor();
     await nothingMore('a second try is the last');
     await going.getByRole('button', { name: 'Close' }).click();
     await line.getByRole('button', { name: 'Update now' }).waitFor();
@@ -181,6 +206,8 @@ try {
     helper.renew('playing');
     tried('went back');
     await says(ASKS);
+    await going.getByText('Without an answer, the update starts by itself once no video has played for 2 minutes, up to an hour after your click.', { exact: true }).waitFor();
+    await part.getByText('Waiting for your answer above', { exact: true }).waitFor();
     await nothingMore('not while a video plays');
     assert.deepEqual((await new AxeBuilder({ page }).analyze()).violations.map((v) => v.id), []);
     await going.getByRole('button', { name: 'Update anyway' }).click();
@@ -238,6 +265,7 @@ try {
     assert.equal(await repair.inputValue(), LINE);
     assert.equal(helper.request(), null, 'a helper repaired later starts nothing');
     await part.getByText('Repair updates first').waitFor();
+    assert.equal(await going.getByText(/try again/i).count(), 0, 'the repair comes first');
     await world.restart();
     helper.renew('helper-alive'); // alive, but the rescue program never took the fresh one
     await page.reload();
@@ -255,7 +283,7 @@ try {
     helper.tell(taken, 'updating', '0.1.1', '0.1.2');
     const open = await ctx.newPage();
     await open.clock.install();
-    await open.goto(world.base + '/status');
+    await open.goto(world.base + '/account');
     const state = open.getByRole('region', { name: 'Update', exact: true });
     await state.waitFor();
     await world.kill();
@@ -266,6 +294,8 @@ try {
     await panel.waitFor({ timeout: 5000 });
     assert.equal(await open.getByLabel('Repair line').inputValue(), LINE);
     assert.equal(await state.count(), 0, 'nothing says it will be back in a minute');
+    const about = open.getByRole('region', { name: 'Version', exact: true });
+    assert.deepEqual([await about.getByText('KaijuFlow is not back', { exact: true }).count(), await about.getByText('An update is under way').count()], [1, 0]);
     assert.deepEqual((await new AxeBuilder({ page: open }).analyze()).violations.map((v) => v.id), []);
     helper.tell(taken, 'went back', '0.1.1', '0.1.2', FAILED);
     helper.ahead(3700);
