@@ -67,7 +67,26 @@ try {
   // A page's extra states, each shot after the page itself as `<page>-<state>-<theme>-<width>`.
   // Indexers (#330): a second indexer that refuses its key (the world's key-checking indexer), added once.
   let refusing = false;
+  // A newer Version is out (#576): the Kaiju Version Helper's file, there only while the page loads, so no other shot has it.
+  const newVersion = async (page) => {
+    const file = path.join(root, 'config/newest-version.json');
+    fs.writeFileSync(file, JSON.stringify({ version: '9.0.0', lookedAt: new Date().toISOString(), place: 'https://releases.invalid/list', notes: [
+      '## KaijuFlow 9.0.0', '', 'Made-up notes for the shots.', '', '### What is in it', '', '- **Faster lists:** a slow indexer no longer holds up the others.',
+      '- **Playback:** a film that stopped halfway now goes on with the next Source.', '', '<details><summary>Every pull request in this Version (2)</summary>', '',
+      '- #1 A made-up change', '- #2 Another made-up change', '', '</details>'].join('\n') }));
+    await page.reload();
+    await page.getByRole('region', { name: 'New Version' }).waitFor();
+    fs.rmSync(file);
+    await page.waitForLoadState('networkidle');
+  };
+  const whatChanged = async (page) => {
+    await page.getByRole('region', { name: 'New Version' }).getByRole('button', { name: 'What changed' }).click();
+    await page.getByRole('dialog').waitFor();
+    await page.waitForFunction(() => getComputedStyle(document.querySelector('[role=dialog]')).opacity === '1'); // its fade-in
+  };
   const states = {
+    '/status': { 'new-version': async (page) => { await signIn(page); await newVersion(page); }, // signed out, there is no line
+      'what-changed': whatChanged },
     // The login (owner, 2026-12-01): the recovery key after a change, "Forgot your login?" signed out, and sign-in off.
     '/account': {
       'new-key': async (page) => {
@@ -77,6 +96,7 @@ try {
         await page.getByLabel('Recovery key', { exact: true }).waitFor();
         login.token = await page.evaluate(() => localStorage.getItem('auth_token'));
       },
+      'new-version': newVersion,
       forgot: async (page) => {
         await page.evaluate(() => localStorage.removeItem('auth_token'));
         await page.reload();

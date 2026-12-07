@@ -40,7 +40,7 @@ import { createPlayApiRoutes, createPlayStreamRoutes } from './routes/play.js';
 import { createHealthCheckRoutes } from './routes/healthCheck.js';
 import { builtInAltmountError, ensureBuiltInAltmount, isAltmountBuiltIn, startBuiltInAltmountSetup } from './backends/altmountSetup.js';
 import { getActiveBackend } from './backends/index.js';
-import { configData, saveConfigFile, changeConfig, CONFIG_FILE, HELPER_FILE, kaijuFlowProvider } from './config/index.js';
+import { configData, saveConfigFile, changeConfig, CONFIG_FILE, HELPER_FILE, NEWEST_VERSION_FILE, kaijuFlowProvider } from './config/index.js';
 import { bindVerifyTlsCertificates } from './health/nntpConnection.js';
 import { createStatusRoutes } from './routes/status.js';
 import { clearReadyCache, forgetDeadSources } from './play/index.js';
@@ -54,6 +54,8 @@ import { tryIt } from './setup/tryIt.js';
 import { readHelperFile } from './setup/helperFile.js';
 import { playerAddressOf } from './setup/installAddress.js';
 import { createInstallRoutes } from './routes/install.js';
+import { readNewestVersion } from './setup/newestVersion.js';
+import { createVersionRoutes } from './routes/version.js';
 import { testUsenetLogin } from './health/usenetLoginTest.js';
 import { startStartupCheck } from './setup/startupCheck.js';
 import { HelperRepair } from './setup/helperRepair.js';
@@ -191,6 +193,13 @@ app.use('/api/install', createInstallRoutes({
 // The Kaiju Version Helper's repair (#704): the line to paste in a terminal when nothing else helped, else null.
 const helperRepair = new HelperRepair(path.dirname(CONFIG_FILE), KAIJUFLOW_VERSION);
 app.get('/api/helper', (_req, res) => { res.json({ line: helperRepair.line() }); });
+
+// The Version that is out (#576), from the Kaiju Version Helper's file.
+app.use('/api/version', createVersionRoutes({
+  newest: () => readNewestVersion(NEWEST_VERSION_FILE, KAIJUFLOW_VERSION),
+  notNow: () => configData.notNowVersion,
+  saveNotNow: (version) => changeConfig(() => { configData.notNowVersion = version; saveConfigFile(configData); }),
+}));
 
 app.use('/api/lookups', createTitleLookupRoutes({
   getSearchConfig: () => config.searchConfig ?? {},
