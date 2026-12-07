@@ -71,8 +71,9 @@ SideQuest (#510, #653; off the Road and off a paused Milestone): number; title; 
     pick it up, or ''); saved (where a saved one stands, or ''); accepted (started, in line, saved or picked: the box's first
     part, #656); linked (the next one waits on it); place (the number a free one is accepted by, or None). In the box's order
 
-StuckPr (#711; off the Road and off a paused Milestone): number; title; url; state (STUCK, or WORKING: someone is on it or its
-    failed checks run again); words (why it is stuck, or who fixes it); say (the words that get it fixed, or '')
+StuckPr (#711; off the Road and off a paused Milestone): number; title; url; state (STUCK; WORKING: someone
+    fixes it or its failed checks run again; NEEDS_YOU: who is on it waits on the owner); words (how it stands); say (the words
+    that get it fixed, or '')
 
 Chore (#510, a `chore` issue): number; title; url; say (the body's "Say: `<words>`", with its number)
 

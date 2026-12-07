@@ -174,7 +174,7 @@ def look(snap):
         f"{a['name']} on {on(a['ticket'])}: {a['doing']}" + (f" (branch {a['branch']})" if a['branch'] else '')
         for a in snap['agents'] if a['status'] in board_who.ACTIVE and a['name'] not in [n['session'] for n in leads]], 'No session is at work.')
     part('Open PRs:', [f"#{p['number']} {p['title']} ({p['head']} into {p['base']})" for p in snap['prs']], 'No PR is open.')
-    part('Stuck PRs off the Road, for an agent to fix:', [f"#{p['number']} {p['title']}. {p['words']}" for p in snap['stuck_prs']],
+    part('PRs off the Road that cannot merge yet:', [f"#{p['number']} {p['title']}. {p['words']}" for p in snap['stuck_prs']],
          'No PR off the Road is stuck.')
     out.append('A check is running.' if check.get('state') in ('starting', 'running') else 'No check is running.')
     if not allow or allow['problem']:

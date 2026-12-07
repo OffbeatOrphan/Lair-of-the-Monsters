@@ -28,9 +28,11 @@ Run before offering a quest, before starting one, and at each checkpoint while b
 
 Something `sq look` could not read counts as a clash of its kind until it can be read. *Done when* each of the four has a "no, because" or names the step it clashes with.
 
+**A stuck PR is no side quest.** `sq look` lists those off the Road apart. When one says "No one is on it" and the machine is not busy (2), start an agent on its branch, without asking the owner: `kf-agent fix-<n> --job fix --ticket <n> --cwd <a worktree on its branch>`, `<n>` the PR's number. The board then says who is fixing it.
+
 ## Search
 
-1. **Gather** every open ticket off the Road: `sq look` (its "Side quests", the saved ones too), `python3 -I tools/brain/frontier.py` (what is left over from a finished Milestone, the "Off the Road" lists, the loose ends), and the titles of the rest (`gh issue list --state open --limit 500 --json number,title,labels`). Left out: a stuck PR (`sq look` lists those apart; an agent fixes them without the owner, and they are never offered or given a number), the Road, a paused Milestone's tickets at any depth (they stay its own), maps, what someone is on or the owner already has in line, and `idea`, `chore` and `wontfix`.
+1. **Gather** every open ticket off the Road: `sq look` (its "Side quests", the saved ones too), `python3 -I tools/brain/frontier.py` (what is left over from a finished Milestone, the "Off the Road" lists, the loose ends), and the titles of the rest (`gh issue list --state open --limit 500 --json number,title,labels`). Left out: a stuck PR (`sq look` lists those apart; never offered, see Clash check), the Road, a paused Milestone's tickets at any depth (they stay its own), maps, what someone is on or the owner already has in line, and `idea`, `chore` and `wontfix`.
 2. **Sift.** Titles and labels rule out what is plainly too big or on the Road's ground. Of each one left, read the ticket with its comments, the code it names and the merged PRs: drop it when its work is done already, when the clash check finds something, or when it waits on work that is not in this list. Keep the done ones to name at the end.
 3. **Group** what is better picked as one, each group for a reason you can say:
    - **together**: they share one costly step, such as the same check;

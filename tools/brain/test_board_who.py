@@ -176,6 +176,35 @@ class StuckPrs(unittest.TestCase):
             self.assertIn('Stuck: it conflicts with main. No one is on it. An agent does it. Say: fix PR #586',
                           self.side(agents=agents))
 
+    NO_ONE = 'Stuck: it conflicts with main. No one is on it.'
+
+    def test_by_the_ticket_its_title_names_or_its_own_number(self):  # #711 review: PRs titled "(#656)" close nothing
+        node = self.pr()
+        node.update(title='Wicks (#574)', closingIssuesReferences={'nodes': []})
+        for more in ({'leads': [lead('a1', 574)]}, {'agents': [agent('a1', 574)]}, {'agents': [agent('a1', 586)]}, {'leads': [lead('a1', 586)]}):
+            self.assertIn('Being fixed by a1.', Board([SPEC], prs=[node], **more).fixes())
+
+    def test_a_reviewer_fixes_nothing(self):
+        for name in ('rev574-spec', 'review-586'):
+            for status in ('working', 'asking', 'idle'):
+                self.assertIn(self.NO_ONE, self.side(agents=[agent(name, 574, status, branch='updater-574')]))
+
+    def test_one_that_waits_on_the_owner_is_not_fixing_it(self):
+        for more in ({'agents': [agent('a1', 574, 'asking')]}, {'leads': [lead('a1', 574, waits_on='owner')]}, {'leads': [lead('a1', 574, paused='The lamps')]}):
+            box = self.side(**more)
+            self.assertIn('Stuck: it conflicts with main. On it, but waiting on you: a1.', box)
+            self.assertNotIn('Say: fix PR', box)
+        self.assertIn('Being fixed by a2.', self.side(agents=[agent('a1', 574, 'asking'), agent('a2', 574)]))
+
+    def test_one_that_went_quiet_or_left_something_is_said(self):
+        for status, words in (('quiet', 'a1 is quiet too long.'), ('missing', 'a1 says finished, but something is missing.'), ('idle', 'a1 was on it and is idle.')):
+            self.assertIn('Stuck: it conflicts with main. ' + words, self.side(agents=[agent('a1', 574, status)]))
+
+    def test_with_the_sessions_not_read_it_does_not_say_no_one(self):
+        for leads, agents in ((None, ()), ((), None)):
+            got, = ba.read_stuck_prs(s.GRAPHQL['data']['asks'], s.PRS, leads, agents)
+            self.assertEqual((got['words'], got['say']), ('Stuck: it conflicts with main and its checks failed. Who is on it could not be read.', ''))
+
     def checks(self, *runs, ci='FAILURE', mergeable='MERGEABLE'):
         """One check suite with these attempts, as GitHub lists them (fixtures/2026-12-03-rerun-check)."""
         node = self.pr(mergeable=mergeable)

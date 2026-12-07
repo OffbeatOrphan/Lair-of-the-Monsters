@@ -471,7 +471,7 @@ class Look(SideQuests):
             self.assertIn(f"#{p['number']} {p['title']} ({p['head']} into {p['base']})", out)
 
     def test_a_stuck_pr_is_apart_from_the_side_quests_with_no_number(self):  # #711
-        stuck, quests = self.look().split('Stuck PRs off the Road, for an agent to fix:\n')[1].split('Side quests:\n')
+        stuck, quests = self.look().split('PRs off the Road that cannot merge yet:\n')[1].split('Side quests:\n')
         self.assertIn('  #831 Wicks: merge the two lists. Stuck: it conflicts with main and its checks failed. No one is on it.\n', stuck)
         self.assertNotIn('#831', quests)
         self.assertIn('  1. #850 ', quests)

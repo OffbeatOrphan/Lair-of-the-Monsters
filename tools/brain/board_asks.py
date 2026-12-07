@@ -197,30 +197,47 @@ def in_the_box(quests, waits, picked):
 
 
 def who_is_on(own, issues, leads, agents, branch=None):
-    """Who is on the tickets `own`, one under or over them, or a PR's `branch`: their names ('' for no one), and the agents
-    that left it."""
-    own = set(own)
-    near = (t for n in own for t in board_who.under(n, issues) + board_who.above(n, issues))
-    who = board_who.on(own.union(near), leads, agents, branch)
-    return board_who.names(who['leads'], who['agents'], own), who['left']
+    """Who is on the tickets `own`, one under or over them, or a PR's `branch` (board_who.on's answer)."""
+    near = {t for n in own for t in board_who.under(n, issues) + board_who.above(n, issues)}
+    return board_who.on({*own, *near}, leads, agents, branch)
+
+
+REVIEWER = re.compile(r'rev(iew)?[\d-]')  # how a reviewer's name starts (docs/agents/review-brief.md): it may change nothing
+
+
+def _how_it_stands(pr, tickets, issues, leads, agents):
+    """(state, words) of a PR that cannot merge (#711). "Being fixed" only with someone at work on it: not a reviewer, nor
+    one that waits on the owner. "No one is on it" only when the sessions and agents were read."""
+    own = {*tickets, pr['number']}
+    who = who_is_on(own, issues, leads, [a for a in agents or () if not REVIEWER.match(a['name'])], pr['head'])
+    at_work = ([n for n in who['leads'] if n.get('waits_on') != 'owner' and not n.get('paused')],
+               [a for a in who['agents'] if a['status'] != 'asking'])
+    if any(at_work):
+        return bs.WORKING, f'Being fixed by {board_who.names(*at_work, own)}.'
+    if pr['rerun'] and pr['mergeable'] != 'CONFLICTING':
+        return bs.WORKING, 'GitHub is running its checks again.'
+    stuck = f'Stuck: {_stuck(pr)}.'
+    if who['leads'] or who['agents']:
+        return bs.NEEDS_YOU, f"{stuck} On it, but waiting on you: {board_who.names(who['leads'], who['agents'], own)}."
+    if leads is None or agents is None:
+        return bs.STUCK, f'{stuck} Who is on it could not be read.'
+    left = [f"{a['name']} was on it and is idle." if a['status'] == 'idle' else board_who.left_words(a, pr['number'])
+            for a in who['left'] if a['status'] != 'stopped']
+    return bs.STUCK, ' '.join([stuck, *(left or ['No one is on it.'])])
 
 
 def read_stuck_prs(repository, prs, leads=(), agents=(), issues=None, road=None):
-    """The open PRs that cannot merge, off the Road and off a paused Milestone (#653): never side quests, which the owner
-    asks for (#711). One someone is on is being fixed, and one whose failed checks run again is GitHub's: neither is called
-    stuck, and neither has anything to say."""
+    """The open PRs that cannot merge, off the Road and off a paused Milestone (#653), each with how it stands: never side
+    quests, which the owner asks for (#711). `leads` or `agents` None: not read."""
     issues, out = issues or {}, []
     is_on, _ = milestones_of(repository, issues, road)
     for p in prs:
-        why = _stuck(p)
         tickets = [c['number'] for c in p['closes']] or [int(n) for n in re.findall(r'#(\d+)', p['title'])]
-        if not why or any(is_on(n) for n in tickets):
-            continue
-        who = who_is_on([c['number'] for c in p['closes']], issues, leads, agents, p['head'])[0]
-        words = f'Being fixed by {who}.' if who else 'GitHub is running its checks again.' if (
-            p['rerun'] and p['mergeable'] != 'CONFLICTING') else ''
-        out.append({'number': p['number'], 'title': p['title'], 'url': p['url'], 'state': bs.WORKING if words else bs.STUCK,
-                    'words': words or f'Stuck: {why}. No one is on it.', 'say': '' if words else f"fix PR #{p['number']}"})
+        if _stuck(p) and not any(is_on(n) for n in tickets):
+            state, words = _how_it_stands(p, tickets, issues, leads, agents)
+            to_say = state == bs.STUCK and leads is not None and agents is not None
+            out.append({'number': p['number'], 'title': p['title'], 'url': p['url'], 'state': state, 'words': words,
+                        'say': f"fix PR #{p['number']}" if to_say else ''})
     return out
 
 
@@ -248,8 +265,9 @@ def read_side_quests(repository, leads=(), agents=(), issues=None, road=None):
         if IN_LINE.search(i['body'] or '') and not claimed:
             picked.add(n)
         q['accepted'] = claimed
-        busy, left = who_is_on([n], issues, leads, agents)
-        idle = next((a for a in left if a['status'] == 'idle'), None)
+        who = who_is_on([n], issues, leads, agents)
+        busy = board_who.names(who['leads'], who['agents'], [n])
+        idle = next((a for a in who['left'] if a['status'] == 'idle'), None)
         if saved and not claimed:  # saving gives up the claim, while the session that did it may still be open
             q.update(state=bs.HELD if waiting else bs.FREE, saved=' '.join(saved[-1].replace('`', '').split()).rstrip('.') + '.', on=waiting, say=words)
         elif busy:
