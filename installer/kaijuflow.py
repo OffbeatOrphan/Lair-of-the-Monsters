@@ -1161,7 +1161,7 @@ def run(laptop, folder, port):
             last_round = laptop.now()
             tell_address(laptop, folder, port)
             if not os.path.lexists(os.path.join(laptop.system_path(HELPER_PLACE), BEGUN)):
-                tell_before(laptop, folder, way_back(laptop, folder)[0])
+                tell_before(laptop, folder, can_go_back_to(laptop, folder))
         awake.look()
         looking.look()
         if new_round:
@@ -1575,6 +1575,7 @@ def newer(releases, installed, least=None):
 REQUEST_FILE, RESULT_FILE, NEW_HELPER = 'update-request', 'update-result.json', 'new-helper'  # in KaijuFlow's settings folder
 REQUEST = re.compile(rf'(?:update (again )?to ({NUMBER.pattern})|go back)\n?', re.ASCII)
 NOT_WORKING, CUT_OFF = "The new Version's helper did not work.", 'The update was cut off before it began.'
+BACK_CUT_OFF = 'Going back was cut off.'
 REQUEST_AGE = 600  # seconds after which a request is thrown away: a helper repaired later never starts an update by itself
 PROGRAM_SIZE = 5 << 20  # the most bytes read of a helper's program
 
@@ -1627,14 +1628,33 @@ class HandOver:
     def go_back(self, clicked):
         """Going back by hand (#581), done by this helper. Its mark is an update's, with `from` above `to`, and this helper is
         the last working one: so the rescue program starts it again should it hang, and it then ends what was begun."""
-        (before, copy), unended = way_back(self.laptop, self.folder), self.unended
+        before, copy = way_back(self.laptop, self.folder)
+        if before is None:  # KaijuFlow shows no button then
+            print('A request to go back is thrown away: there is no Version before', file=sys.stderr, flush=True)
+            return
         mark = {'from': installed_number(self.laptop), 'to': before, 'why': 'update', 'when': iso(self.laptop.wall_clock()),
                 'started': True, 'again': False, 'clickedAt': clicked}
-        self.tell(mark, 'going back')
-        self.keep_as_last_working()
-        self.leave(mark)
-        go_back(self.laptop, self.folder, self.port, mark, self.alive, copy)
-        self.put_its_helper_in()
+        try:
+            if copy is None:
+                raise Stop(f'There is no copy of the settings KaijuFlow {before} had.')
+            if self.unended:  # last-working/ is still needed for that
+                raise Stop('The last update could not be ended yet: the disk may be full.')
+            self.tell(mark, 'going back')
+            self.keep_as_last_working()
+        except (Stop, OSError) as e:
+            self.nothing_changed(mark, str(e))
+            return
+        try:
+            self.leave(mark)
+            finished = go_back(self.laptop, self.folder, self.port, mark, self.alive, copy)
+        except NotBackYet:
+            self.carried_on = self.laptop.now()
+        except (Stop, OSError) as e:
+            self.end(mark, str(e))
+        else:
+            self.looking.looked = None  # another Version runs
+            if finished:
+                self.put_its_helper_in()
 
     def keep_as_last_working(self):
         """This helper and its service file, on a full disk too."""
@@ -1669,7 +1689,9 @@ class HandOver:
         if first and may_put_back and mark.get('failed') and not (read_mark(self.laptop, BEGUN) or {}).get('passed'):
             self.put_helper_back(mark, mark['failed'])
         try:
-            carry_on(self.laptop, self.folder, self.port, mark, self.alive, first)
+            if carry_on(self.laptop, self.folder, self.port, mark, self.alive, first):
+                self.looking.looked = None
+                self.put_its_helper_in()
         except NotBackYet as e:
             if may_put_back:
                 self.put_helper_back(mark, str(e))
@@ -1735,12 +1757,14 @@ class HandOver:
     def nothing_changed(self, mark, why):
         if self.unended:  # what the helper put back says is then the newest
             self.unended = (mark, why, self.unended[2])
-        log(self.laptop, self.folder, f"No update to KaijuFlow {mark.get('to')}, nothing changed: {why}")
+        log(self.laptop, self.folder, f"Did not go back to KaijuFlow {mark['to']}: {why}" if by_hand(mark) else
+            f"No update to KaijuFlow {mark.get('to')}, nothing changed: {why}")
         self.tell(mark, 'nothing changed', why)
 
     def ended(self, mark, why):
-        """Says how a hand-over that did not work ended. That it was gone back from is in the result of this very update."""
-        if told_back(self.folder, mark):
+        """Says how a hand-over that did not work ended. That it was gone back from is in the result of this very update.
+        A going back by hand that did not work changed nothing: the Version it left runs again."""
+        if not by_hand(mark) and told_back(self.folder, mark):
             log(self.laptop, self.folder, f"Went back to KaijuFlow {mark.get('from')}: {why}")
             self.tell(mark, 'went back', why)
         else:
@@ -1757,9 +1781,11 @@ class HandOver:
                 told = read_facts(config, RESULT_FILE)
                 if told.get('state') == 'updating' and told.get('to') == installed_number(self.laptop):
                     self.tell(told, 'updated')  # the update's last word did not get onto a full disk
+                elif told.get('state') == 'going back' and by_hand(told) and told['to'] == installed_number(self.laptop):
+                    self.tell(told, 'went back')
                 elif told.get('state') == 'going back':  # nor did this one
                     mark = {k: v for k, v in told.items() if isinstance(v, (str, bool))}
-                    self.ended(mark, one_line(mark.get('failed', '')))
+                    self.ended(mark, one_line(mark.get('failed', '')) or BACK_CUT_OFF)
                 elif told.get('state') == 'updating':  # cut off before the hand-over
                     self.nothing_changed({k: v for k, v in told.items() if isinstance(v, (str, bool))}, CUT_OFF)
         elif mark.get('started') or mark.get('helper') != fingerprint(self.read(HELPER_PLACE, PROGRAM_FILE)):
@@ -1876,12 +1902,15 @@ def read_request(config):
         return '', 0
 
 
+def result(laptop, mark, state, failed=''):
+    return {'state': state, 'from': mark.get('from'), 'to': mark.get('to'), 'failed': failed,
+            'again': mark.get('again') is True, 'clickedAt': mark.get('clickedAt'), 'at': iso(laptop.wall_clock())}
+
+
 def tell_result(laptop, folder, mark, state, failed=''):
     """Writes how the update goes, for KaijuFlow."""
-    told = {'state': state, 'from': mark.get('from'), 'to': mark.get('to'), 'failed': failed,
-            'again': mark.get('again') is True, 'clickedAt': mark.get('clickedAt'), 'at': iso(laptop.wall_clock())}
     try:
-        tell_kaijuflow(laptop, folder, RESULT_FILE, told)
+        tell_kaijuflow(laptop, folder, RESULT_FILE, result(laptop, mark, state, failed))
     except OSError as e:
         print(f'Could not write {RESULT_FILE} in {folder}/config: {e}', file=sys.stderr, flush=True)
 
@@ -1899,6 +1928,8 @@ def told_back(folder, mark):
 def why_ended(folder, mark, else_):
     """Why an update ended: in its mark, or in the result when the mark could not be written; or `else_`."""
     told = told_back(folder, mark).get('failed')
+    if by_hand(mark):  # by the helper that runs, so no new one is to blame
+        return mark.get('failed') or (one_line(told) if isinstance(told, str) else '') or BACK_CUT_OFF
     return mark.get('failed') or (one_line(told) if isinstance(told, str) else '') or \
         (NOT_WORKING if mark.get('putBack') else else_)
 
@@ -1953,9 +1984,10 @@ def update(laptop, folder, port, mark, alive):
 
 
 def go_back(laptop, folder, port, mark, alive, copy):
-    """Going back by hand (#581), with the settings in `copy`; what it raises means the same."""
+    """Going back by hand (#581), with the settings in `copy`. Whether all is done; what it raises means what update's does,
+    with B the one that runs."""
     with kept_awake(laptop):
-        Update(laptop, folder, port, mark, alive).run_back(copy)
+        return Update(laptop, folder, port, mark, alive).run_back(copy)
 
 
 def by_hand(mark):
@@ -1965,14 +1997,24 @@ def by_hand(mark):
 
 
 def way_back(laptop, folder):
-    """(the Version that can be gone back to, the newest copy an update made of it); (None, None) without one."""
+    """(the Version before, the copy to go back to: the newest one an update made of it). None for the copy when there is none
+    or it is not whole: an older one would lose more than the button says. Both None without a Version before."""
     before, now = (installed_number(laptop, place) for place in (BEFORE, NOW))
     if not by_hand({'from': now, 'to': before}):
         return None, None
     with contextlib.suppress(OSError), folder_fd(folder, (COPIES,)) as copies:
-        for name in reversed(updates_copies(copies, before)):
+        for name in updates_copies(copies, before)[-1:]:
+            with open_entry(copies, name, os.O_DIRECTORY) as copy:
+                for settings in SETTINGS:
+                    with open_entry(copy, settings, os.O_DIRECTORY):
+                        pass
             return before, name
-    return None, None
+    return before, None
+
+
+def can_go_back_to(laptop, folder):
+    before, copy = way_back(laptop, folder)
+    return before if copy else None
 
 
 def updates_copies(copies, version=None):
@@ -2015,16 +2057,17 @@ def kept_awake(laptop):
 
 def carry_on(laptop, folder, port, mark, alive, first):
     """For a helper that finds begun.json, as it starts and then every round (`first`: not yet before). `mark` is the
-    update's, or None when that is gone."""
+    update's, or None when that is gone. Returns whether a going back by hand is finished by it."""
     begun, mark = read_mark(laptop, BEGUN) or {}, mark or {}
     with kept_awake(laptop):
         if begun.get('passed') is not True:
             why = why_ended(folder, {**begun, **mark}, 'The update was cut off.')
             undo(why, lambda: Update(laptop, folder, port, {**begun, **mark}, alive, quiet=not first))
         try:
-            Update(laptop, folder, port, {**begun, **mark}, alive, quiet=not first).finish()
+            return Update(laptop, folder, port, {**begun, **mark}, alive, quiet=not first).finish()
         except (Stop, OSError) as e:
             print(f'The update could not be finished yet: {e}', file=sys.stderr, flush=True)
+            return False
 
 
 def undo(why, begun_update):
@@ -2060,7 +2103,10 @@ class Update:
         As an update, the other way round: a failure is gone back from to B, with the copy just made of its settings."""
         log(self.laptop, self.folder, f"Going back from KaijuFlow {self.mark.get('from')} to {self.to}")
         files = files_in(self.laptop, BEFORE)
-        self.change(files, copy)
+        for ref in image_refs(files[COMPOSE_FILE].decode()):
+            if self.laptop.run(['docker', 'image', 'inspect', '--format', '{{.Id}}', ref])[0] != 0:
+                self.pull(ref)
+        return self.change(files, copy)
 
     def change(self, files, settings=None):
         """Puts in the Version whose files these are, with the settings in the copy `settings`, or the ones there are."""
@@ -2070,7 +2116,9 @@ class Update:
             self.copy(begun['copy'])
             if settings:
                 self.put_settings_back(settings)
-                tell_result(self.laptop, self.folder, self.mark, 'going back')
+                self.tell_again(None)
+                # A must not start without it: by what else its settings hold, KaijuFlow could update to B again
+                tell_kaijuflow(self.laptop, self.folder, RESULT_FILE, result(self.laptop, self.mark, 'going back'))
             self.put_in_place(files, self.to)
             self.check(self.to)
             write_as_root(self.laptop, HELPER_PLACE, BEGUN, as_line({**begun, 'passed': True}))
@@ -2079,9 +2127,10 @@ class Update:
         if why is not None:
             undo(why, lambda: self)
         try:
-            self.finish()
+            return self.finish()
         except (Stop, OSError) as e:  # HandOver.look tries again
             print(f'The update could not be finished yet: {e}', file=sys.stderr, flush=True)
+            return False
 
     @contextlib.contextmanager
     def step(self, words, limit):
@@ -2236,6 +2285,7 @@ class Update:
             self.stop()
             self.put_settings_back(begun['copy'])
             self.say_going_back(why)
+            self.tell_again(can_go_back_to(self.laptop, self.folder))
             with contextlib.suppress(OSError):  # they are put back once: what A changes from now on stays
                 write_as_root(self.laptop, HELPER_PLACE, BEGUN, as_line({**begun, 'copy': None}))
         how = self.start_again(files, old)
@@ -2291,8 +2341,13 @@ class Update:
     def say_going_back(self, why):
         tell_result(self.laptop, self.folder, self.mark, 'going back', why)
 
+    def tell_again(self, before):
+        """What the copied settings hold of the helper's facts is as old as the copy."""
+        tell_address(self.laptop, self.folder, self.port)
+        tell_before(self.laptop, self.folder, before)
+
     def put_settings_back(self, name):
-        """Puts the copy's settings folders in place of B's. They are copied beside those and forced onto the disk first, so
+        """Puts the copy's settings folders in place of the ones there. They are copied beside those and forced onto the disk first, so
         a power cut leaves the one or the other. Without room for that, the copy's own folders are moved there, and the
         copy goes: one that lacks a folder was cut off in this."""
         lefts = (PUT_BACK, *(f'.{settings}.old' for settings in SETTINGS))
@@ -2316,17 +2371,16 @@ class Update:
             for left in lefts:
                 with contextlib.suppress(OSError):
                     take_away(folder, left)
-            with open_entry(folder, 'config', os.O_DIRECTORY) as config:  # what was on its way as the copy was made
-                for left in (REQUEST_FILE, NEW_HELPER):
+            with open_entry(folder, 'config', os.O_DIRECTORY) as config:  # of the time the copy was made
+                for left in (REQUEST_FILE, NEW_HELPER, RESULT_FILE, STARTUP_CHECK):
                     with contextlib.suppress(OSError):
                         take_away(config, left)
 
     def finish(self):
         """B passed: A becomes the Version before, B the one that runs, and B's helper the last working one. Every step can be
-        done again, so a helper that starts in the middle does them all."""
+        done again, so a helper that starts in the middle does them all. Returns whether it was a going back by hand."""
         if self.by_hand:
-            self.finish_back()
-            return
+            return self.finish_back()
         with self.step(f'KaijuFlow {self.to} works. Finishing', FINISH_LIMIT):
             for name in (BEFORE, NOW):
                 swap_folder(self.laptop, name)
@@ -2337,11 +2391,13 @@ class Update:
             self.remove_images(f'.{BEFORE}.old', (BEFORE, NOW))
             for name in (BEFORE, NOW):
                 shutil.rmtree(os.path.join(self.laptop.system_path(HELPER_PLACE), f'.{name}.old'), ignore_errors=True)
+        tell_before(self.laptop, self.folder, can_go_back_to(self.laptop, self.folder))
         log(self.laptop, self.folder, f'Updated to KaijuFlow {self.to}')
         tell_result(self.laptop, self.folder, self.mark, 'updated')
         if (read_mark(self.laptop) or {}).get('why') != 'repair':
             self.remove(HAND_OVER)  # before begun.json: without that, a mark that is left means "nothing changed"
         self.remove(BEGUN)
+        return False
 
     def finish_back(self):
         """A passed after a going back by hand (#581): it is the Version that runs, and there is none before it."""
@@ -2356,8 +2412,10 @@ class Update:
         tell_before(self.laptop, self.folder, None)
         log(self.laptop, self.folder, f'Went back to KaijuFlow {self.to}')
         tell_result(self.laptop, self.folder, self.mark, 'went back')
-        self.remove(HAND_OVER)
+        if (read_mark(self.laptop) or {}).get('why') != 'repair':
+            self.remove(HAND_OVER)
         self.remove(BEGUN)
+        return True
 
     def keep_helper(self):
         """Not when the rescue program put A's helper back: B's did not work, and KaijuFlow goes on with A's."""
