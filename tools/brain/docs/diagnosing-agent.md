@@ -6,7 +6,7 @@ Every write goes through `python3 -I tools/brain/diagnosis.py case <command> ...
 
 ## 1. Start from the log
 
-`case show <id>`. A later attempt starts from what is there: the occurrences, the code's observations (the path to the first wrong step, what changed since the last check that passed, the leads the Casebook gave and why each was ruled out or could not be tested), every Clue already run and its answer, the hypotheses and their results, research and the last attempt's `next`. Do not run a Clue again on an occurrence it ran on: `case run` skips it anyway. Each occurrence's evidence folder is named in the log (`evidence`, relative to the case's folder): read its `steps.jsonl`, `logs/`, `evidence.json`, `settings.json`, `live.json` and `diagnosis.json`.
+`case show <id>`. A later attempt starts from what is there: the occurrences, the code's observations (the path to the first wrong step, what changed since the last check that passed, the leads the Casebook gave and why each was ruled out or could not be tested), every Clue already run and its answer, the hypotheses and their results, research and the last attempt's `next`. Do not run a Clue again on an occurrence it ran on: `case run` skips it anyway. Each occurrence's evidence folder is named in the log (`evidence`, relative to the case's folder): read its `steps.jsonl`, `pool.jsonl` (AltMount's pool reads with their times, #468; not in older folders), `logs/`, `evidence.json`, `settings.json`, `live.json` and `diagnosis.json`.
 
 ## 2. Narrow along the path
 
@@ -62,3 +62,5 @@ When one hypothesis holds and every other is refuted (or, with several causes, h
 A quote is `{"occurrence": 1, "file": "logs/altmount-kf-test.log", "text": "<the line, or a part of it>"}`, `{"occurrence": 1, "clue": "<name>", "text": "<a fact it gave>"}`, or `{"occurrence": 1, "check": "<run folder>", "file": "meta.json", "text": "..."}`; at least 10 characters that are not spaces, copied from the file as it is.
 
 Before you stop, write a `pause` with what comes next, or a conclusion. Never stop with neither. A paused log that no open ticket names is listed when the owner asks what is next (`frontier.py`, #619): say in your report which ticket holds it, or that it needs one.
+
+Then run `tools/brain/backup.sh`: nothing else saves what you wrote in the Case log before the next check's backup (`kf-save-notes` refuses Case logs).

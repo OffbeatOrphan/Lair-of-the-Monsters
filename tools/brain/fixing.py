@@ -194,12 +194,16 @@ def report_lines(fixes):
         else:
             t = f['ticket']
             if t['filed'] and t.get('already'):
-                said += f"fix ticket {t['filed']} is open already (`{t['file']}`)"
+                said += (f"fix ticket {t['filed']} is open already: add the text of `{t['file']}` (in this check's folder) to "
+                         "it as a comment, unless it has that text already")
             elif t['filed']:
                 said += f"fix ticket {t['filed']} filed (`{t['file']}`)" + (f"; {t['error']}" if t.get('error') else '')
             elif t.get('twin'):
-                said += (f"not filed: {t['twin']['ref']} may be the same (it names `{t['twin']['name']}`). If it is, end its "
-                         f"title with `{marker(f['entry'])}`; if not, file `{t['file']}`")
+                ref = t['twin']['ref']  # open when the check looked; the line may be read after it closed
+                said += (f"not filed: {ref} may be the same (it names `{t['twin']['name']}`). If it is the same bug, end its "
+                         f"title with `{marker(f['entry'])}` and add the text of `{t['file']}` (in this check's folder) to it "
+                         f"as a comment; if {ref} is closed by now, reopen it first, or file that text as a new ticket "
+                         "instead. If it is another bug, file that text as a new ticket")
             elif t['dry_run']:
                 said += f"fix ticket text written, not filed (a dry run): `{t['file']}`"
             else:

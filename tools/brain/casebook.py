@@ -22,8 +22,8 @@ INDEX = 'index.json'
 REGENERATE = 'run python3 -I tools/brain/casebook.py index'
 
 FIELDS = ('id', 'title', 'kind', 'step', 'whose', 'status', 'match', 'confirm', 'fix', 'seen')
-# The one field an entry may leave out, after `fix`: what its fix's proof accepts besides a play with no failure (#362).
-ACCEPTS = ('nothing to play',)
+# The one field an entry may leave out, after `fix`: what its fix's proof accepts besides a play with no failure (#362, #469).
+ACCEPTS = ('nothing to play', 'no Source listed')
 ORDER = FIELDS[:FIELDS.index('fix') + 1] + ('accepts',) + FIELDS[FIELDS.index('fix') + 1:]
 SECTIONS = ('What the viewer saw', 'Signs', 'Cause', 'How it was proved', 'Ruled out', 'Fix', 'History')
 KINDS = ('fail', 'regeneration', 'check miss', 'slow play', 'wrong title', 'nothing to play')
