@@ -12,6 +12,7 @@ import contextlib
 import errno
 import fcntl
 import hashlib
+import http.client
 import ipaddress
 import json
 import os
@@ -24,6 +25,8 @@ import stat
 import struct
 import subprocess
 import sys
+import tempfile
+import threading
 import time
 import typing
 import urllib.error
@@ -199,11 +202,12 @@ class Laptop:
             lock.kill()
             lock.wait()
 
-    def download(self, url, timeout):
+    def download(self, url, timeout, biggest=None):
+        """The answer's bytes, the first `biggest` of them when given."""
         try:
             with urllib.request.urlopen(url, timeout=timeout) as r:
-                return r.read()
-        except (OSError, ValueError) as e:
+                return r.read(biggest)
+        except (OSError, ValueError, http.client.HTTPException) as e:
             missing = isinstance(e, urllib.error.HTTPError) and e.code == 404
             raise (NotThere if missing else Unreachable)(str(getattr(e, 'reason', None) or e)) from e
 
@@ -468,14 +472,16 @@ def copy_to_go_back_to(names, new, installing):
     install tried again, or removed and put back), the last copy of an older Version, if there is one."""
     def version(name):
         return COPY_NAME.fullmatch(name).group(2)
-
-    def number(version):
-        base, _, test = version.partition('-test.')
-        return [int(n) for n in base.split('.')], int(test) if test else float('inf')  # a Test Version comes before it
     if version(new) != installing:
         return new
     older = [n for n in names if version(n) != 'unknown' and number(version(n)) < number(installing)]
     return older[-1] if older else new
+
+
+def number(version):
+    """A Version's number to compare by."""
+    base, _, test = version.partition('-test.')
+    return [int(n) for n in base.split('.')], int(test) if test else float('inf')  # a Test Version comes before it
 
 
 def copy_entry(laptop, owner, source, copy, name):
@@ -921,20 +927,21 @@ def remove_helper(laptop):
 
 # --- run: the helper's loop (ADR 0017), run as root by its service. It reads only fixed files, as data, and never runs
 # or opens anything a file names. Its jobs: the laptop's address once a round (#567); keeping the laptop awake while a
-# video plays, at each look (#569). The Updater's work joins this loop later.
+# video plays, at each look (#569); looking for a newer Version (#712). The rest of the Updater's work joins this loop later.
 ROUND = 60  # seconds between rounds
 LOOK = 15  # seconds between looks at the "playing" file
 
 
 def run(laptop, folder, port):
     print(f'KaijuFlow\'s helper, for {folder} on port {port}', flush=True)
-    awake = Awake(laptop, folder)
+    awake, looking = Awake(laptop, folder), Looking(laptop, folder)
     last_round = None
     while True:
         if last_round is None or laptop.now() - last_round >= ROUND:
             last_round = laptop.now()
             tell_address(laptop, folder, port)
         awake.look()
+        looking.look()
         laptop.sleep(LOOK)
 
 
@@ -1009,6 +1016,71 @@ def playing_now(laptop, folder):
         return False
     age = laptop.wall_clock() - st.st_mtime
     return stat.S_ISREG(st.st_mode) and -AHEAD <= age <= FRESH
+
+
+# Looking for a newer Version (#712, spec #574), as the helper starts and every 6 hours by the laptop's clock, so the hours
+# it slept count: the list of the repo's Releases, and of them the highest number above the Version that runs. A Version
+# is offered only Versions no longer marked a pre-release (#643); a Test Version is offered both, pre-releases too.
+NEWEST_FILE = 'newest-version.json'  # in KaijuFlow's settings folder: what KaijuFlow is told
+PLACE = 'https://api.github.com/repos/ReyesPascal/KaijuFlow/releases'  # GitHub's list, public
+LOOK_FOR_VERSION = 6 * 3600  # seconds between looks
+NUMBER = re.compile(r'\d{1,9}\.\d{1,9}\.\d{1,9}(-test\.\d{1,9})?', re.ASCII)  # 0.1.2, or a Test Version's 0.1.2-test.1
+
+
+class Newest(typing.NamedTuple):
+    """A Release the helper found: its number, its notes (not signed) and its files' addresses by name."""
+    number: str
+    notes: str
+    files: dict
+
+
+class Looking:
+    def __init__(self, laptop, folder):
+        self.laptop, self.folder = laptop, folder
+        self.looked = None  # when, by the laptop's clock
+        self.newest = None  # the Newest found by the last look that got an answer; None: nothing newer
+
+    def look(self):
+        now = self.laptop.wall_clock()
+        if self.looked is not None and abs(now - self.looked) < LOOK_FOR_VERSION:  # abs: a clock set back
+            return
+        self.looked = now
+        installed = installed_number(self.laptop)
+        if installed is None:
+            return
+        releases = json.loads(self.laptop.download(PLACE, 10))
+        self.newest = next(iter(newer(releases, installed)), None)
+        self.tell(PLACE)
+
+    def tell(self, place):
+        number, notes, _ = self.newest or (None, '', None)
+        looked_at = time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(self.looked))
+        told = {'version': number, 'notes': notes, 'lookedAt': looked_at, 'place': place}
+        with settings_folder(self.folder) as config:
+            owner = os.fstat(config)  # the file belongs to the settings folder's owner
+            swap_in(self.laptop, config, NEWEST_FILE, (json.dumps(told, indent=2) + '\n').encode(), owner.st_uid, owner.st_gid)
+
+
+def installed_number(laptop):
+    """The number of the Version that runs, from the helper's own folder; None when it cannot be read."""
+    try:
+        with open(os.path.join(laptop.system_path(HELPER_PLACE), NOW, VERSION_FILE), 'rb') as f:
+            return json.loads(f.read())['version']
+    except OSError:
+        return None
+
+
+def newer(releases, installed):
+    """The list's Releases this laptop may be offered, as Newest, the highest number first."""
+    found = []
+    for r in releases:
+        this = r['tag_name'][1:]
+        if r['draft'] or not NUMBER.fullmatch(this) or number(this) <= number(installed):
+            continue
+        if '-test.' not in installed and ('-test.' in this or r['prerelease']):
+            continue
+        found.append(Newest(this, r['body'] or '', {a['name']: a['browser_download_url'] for a in r['assets']}))
+    return sorted(found, key=lambda n: number(n.number), reverse=True)
 
 
 def settings_folder(folder):

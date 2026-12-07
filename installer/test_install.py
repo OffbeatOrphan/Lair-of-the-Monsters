@@ -177,13 +177,13 @@ class FakeLaptop(kaijuflow.Laptop):
     def card_address(self, name):
         return self.cards[name][1]
 
-    def download(self, url, timeout):
+    def download(self, url, timeout, biggest=None):
         self.asked.append(url)
         if url.startswith('http://localhost:'):
             return self.kaijuflow_answers(url)
         if url not in self.downloads:
             raise kaijuflow.NotThere('Not Found')
-        return self.downloads[url]
+        return self.downloads[url][:biggest]
 
     def kaijuflow_answers(self, url):
         port = int(url.split(':')[2].split('/')[0])
