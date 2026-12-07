@@ -1208,13 +1208,18 @@ def playing_now(laptop, folder):
 # it slept count: the list of the repo's Releases, and of them the highest number above the Version that runs. A Version
 # is offered only Versions no longer marked a pre-release (#643); a Test Version is offered both, pre-releases too. One
 # not signed by the owner, or whose Version file names another number, is passed over for the next highest. When the list
-# or one of those files does not answer, what KaijuFlow was told stays until the next look.
+# or one of those files does not answer, what KaijuFlow was told stays until the next look. Until the list has answered
+# once since the helper started, that is 5 minutes later: Wi-Fi may connect only after login (#705).
+# Where that list is (#705): each Version file names it in `place`. The signed one with the highest number ever seen is
+# followed, once the list there holds that Version or a higher one; from then on the place before is never asked again.
 NEWEST_FILE = 'newest-version.json'  # in KaijuFlow's settings folder: what KaijuFlow is told
-PLACE = 'https://api.github.com/repos/ReyesPascal/KaijuFlow/releases'  # GitHub's list, public
-# Root's own word on another list, which beats PLACE: the blank test machine's way to a draft's exact files (#707). Nothing
-# here writes it, and KaijuFlow cannot reach it; what it leads to must be signed all the same.
+PLACE = 'https://api.github.com/repos/ReyesPascal/KaijuFlow/releases'  # GitHub's list, public: the first place
+# Root's own word on another list, which beats every other: the blank test machine's way to a draft's exact files (#707).
+# Nothing here writes it, and KaijuFlow cannot reach it; what it leads to must be signed all the same.
 ROOTS_PLACE = '/etc/kaijuflow/place'
+PLACES_FILE = 'place.json'  # in the helper's own folder: Places, below
 LOOK_FOR_VERSION = 6 * 3600  # seconds between looks
+LOOK_AGAIN = 300  # seconds between looks while the list has not answered since the helper started (#705)
 LOOK_LIMIT = 60  # seconds a look's downloads may keep the helper's other jobs waiting
 LIST_SIZE, SMALL = 10 << 20, 64 << 10  # the most bytes read of the list, and of a Version file or a signature
 NOTES = 80_000  # the most letters of notes told: KaijuFlow reads at most 1 MB of the file, and one can take twelve bytes
@@ -1228,15 +1233,25 @@ class Newest(typing.NamedTuple):
     files: dict
 
 
+class Places(typing.NamedTuple):
+    """Where the helper looks, and the last word on it: the highest signed Version seen that names a place, and that."""
+    place: str = PLACE
+    version: str = None
+    says: str = None
+
+
 class Looking:
     def __init__(self, laptop, folder):
         self.laptop, self.folder = laptop, folder
+        self.places = kept_places(laptop)
         self.looked = None  # when, by the laptop's clock
+        self.answered = False  # whether the list has, since the helper started
         self.newest = None  # the Newest found by the last look that got an answer; None: nothing newer
 
     def look(self):
         now = self.laptop.wall_clock()
-        if self.looked is not None and abs(now - self.looked) < LOOK_FOR_VERSION:  # abs: a clock set back
+        wait = LOOK_FOR_VERSION if self.answered else LOOK_AGAIN
+        if self.looked is not None and abs(now - self.looked) < wait:  # abs: a clock set back
             return
         self.looked = now
         try:
@@ -1245,16 +1260,50 @@ class Looking:
             print(f'Could not look for a newer KaijuFlow: {e or type(e).__name__}', file=sys.stderr, flush=True)
 
     def find(self):
-        self.until = self.laptop.now() + LOOK_LIMIT
+        start = self.laptop.now()
         installed = installed_number(self.laptop)
         if installed is None:
             raise Stop(f'{HELPER_PLACE}/{NOW}/{VERSION_FILE} does not say which Version runs')
-        place = roots_place(self.laptop) or PLACE
+        self.hear_installed(installed)
+        roots = roots_place(self.laptop)
+        self.until = start + LOOK_LIMIT / 2  # so a new place that hangs leaves the old one its time
+        moved = not roots and self.move(installed)
+        place = roots or self.places.place
+        if not moved:
+            self.until = start + LOOK_LIMIT
+            releases = self.releases(place)
+            self.answered = True
+            self.newest = self.first_signed(newer(releases, installed))
+        self.tell(place)
+
+    def move(self, installed):
+        """Whether the place a signed Version named took over now: its list holds a signed Release of that number or higher,
+        and is the one looked at. A wrong address, or a repo not moved yet, so cuts no laptop off (#705)."""
+        place, version, says = self.places
+        if says in (None, place):
+            return False
+        try:
+            found = self.first_signed(newer(self.releases(says), installed, least=version))
+            if found is None:
+                raise Stop(f'it has no signed KaijuFlow {version} or newer')
+        except Exception as e:  # whatever it answers, the old place is looked at
+            print(f'{says}, where KaijuFlow {version} says to look from now on, is not ready: {e or type(e).__name__}',
+                  file=sys.stderr, flush=True)
+            return False
+        self.keep(self.places._replace(place=says))
+        print(f'Looking for a newer KaijuFlow at {says} from now on', flush=True)
+        self.answered = True
+        self.newest = found if number(found.number) > number(installed) else None
+        return True
+
+    def releases(self, place):
         releases = json.loads(self.fetch(place, LIST_SIZE))
         if not isinstance(releases, list) or not all(isinstance(r, dict) for r in releases):
             raise Stop(f'{place} did not answer with a list of Releases')
-        self.newest = next((n for n in newer(releases, installed) if self.is_signed(n)), None)
-        self.tell(place)
+        return releases
+
+    def first_signed(self, found):
+        return next((n for n in found if self.is_signed(n)), None)
 
     def fetch(self, address, biggest):
         """The first `biggest` bytes at the address. In a thread, left behind when the look's time is over: a name looked
@@ -1291,17 +1340,53 @@ class Looking:
                 files[name] = self.fetch(address, SMALL)
             except NotThere:
                 return f'its {name} is not there'
-        with tempfile.TemporaryDirectory(prefix='kaijuflow-') as place:  # root's alone
-            for name, data in files.items():
-                with open(os.path.join(place, name), 'wb') as f:
-                    f.write(data)
-            rescue = os.path.join(self.laptop.system_path(HELPER_PLACE), RESCUE_FILE)
-            paths = [os.path.join(place, name) for name in (VERSION_FILE, SIGNATURE_FILE)]
-            code = self.laptop.run([PYTHON, '-I', rescue, 'check', *paths])[0]
-        if code != 0:
+        if not self.owner_signed(files):
             return 'its Version file was not found to be signed by the owner'
         named = number_in(files[VERSION_FILE])
-        return None if named == found.number else f'its Version file names {named}'
+        if named != found.number:
+            return f'its Version file names {named}'
+        self.hear(files[VERSION_FILE])
+        return None
+
+    def owner_signed(self, files):
+        """Whether the rescue program finds the signature right for the Version file, both given as bytes by name."""
+        with tempfile.TemporaryDirectory(prefix='kaijuflow-') as place:  # root's alone
+            paths = [os.path.join(place, name) for name in (VERSION_FILE, SIGNATURE_FILE)]
+            for path, name in zip(paths, (VERSION_FILE, SIGNATURE_FILE)):
+                with open(path, 'wb') as f:
+                    f.write(files[name])
+            rescue = os.path.join(self.laptop.system_path(HELPER_PLACE), RESCUE_FILE)
+            return self.laptop.run([PYTHON, '-I', rescue, 'check', *paths])[0] == 0
+
+    def hear_installed(self, installed):
+        """The Version that runs says where to look too: it may have come from a new place by hand, or have been put in
+        before the new place was ready. The install does not ask for its signature, so it is checked here."""
+        if self.places.version is not None and number(installed) <= number(self.places.version):
+            return
+        files = {}
+        try:
+            for name in (VERSION_FILE, SIGNATURE_FILE):
+                with open(os.path.join(self.laptop.system_path(HELPER_PLACE), NOW, name), 'rb') as f:
+                    files[name] = f.read()
+            if self.owner_signed(files):
+                return self.hear(files[VERSION_FILE])
+        except OSError:
+            pass
+        print(f'Where KaijuFlow {installed}, which runs, says to look for Versions is ignored: it was not found to be signed '
+              'by the owner', file=sys.stderr, flush=True)
+
+    def hear(self, version_file):
+        """Keeps where a signed Version file says to look from now on, when its number is the highest yet."""
+        version, says = number_in(version_file), json.loads(version_file).get('place')
+        if is_address(says) and (self.places.version is None or number(version) > number(self.places.version)):
+            self.keep(self.places._replace(version=version, says=says))
+
+    def keep(self, places):
+        self.places = places
+        try:
+            write_as_root(self.laptop, HELPER_PLACE, PLACES_FILE, (json.dumps(places._asdict(), indent=2) + '\n').encode())
+        except OSError as e:  # known until the helper stops; what is signed is seen again
+            print(f'{HELPER_PLACE}/{PLACES_FILE} could not be written: {e}', file=sys.stderr, flush=True)
 
     def tell(self, place):
         newest, notes, _ = self.newest or (None, '', None)
@@ -1314,6 +1399,19 @@ class Looking:
                         owner.st_gid)
         except OSError as e:
             raise Stop(f"{os.path.join(self.folder, 'config', NEWEST_FILE)} could not be written ({e})") from e
+
+
+def kept_places(laptop):
+    """The Places kept in the helper's own folder, or the first ones: nothing kept yet, or not readable."""
+    try:
+        with open(os.path.join(laptop.system_path(HELPER_PLACE), PLACES_FILE), 'rb') as f:
+            kept = json.loads(f.read())
+        places = Places(kept['place'], kept['version'], kept['says'])
+        if is_address(places.place) and is_address(places.says) and NUMBER.fullmatch(places.version):
+            return places
+    except (OSError, ValueError, LookupError, TypeError, RecursionError):
+        pass
+    return Places()
 
 
 def roots_place(laptop):
@@ -1362,15 +1460,17 @@ def installed_number(laptop):
         return None
 
 
-def newer(releases, installed):
-    """The list's Releases this laptop may be offered, as Newest, the highest number first."""
+def newer(releases, installed, least=None):
+    """The list's Releases this laptop may be offered, as Newest, the highest number first: those above the installed
+    number or, given `least`, from that number up."""
     found = []
     for r in releases:
         tag = r.get('tag_name')
         if not isinstance(tag, str) or tag[:1] != 'v' or not NUMBER.fullmatch(tag[1:]) or r.get('draft') is not False:
             continue
         this, test = tag[1:], '-test.' in installed
-        if number(this) <= number(installed) or not test and ('-test.' in this or r.get('prerelease') is not False):
+        too_low = number(this) < number(least) if least else number(this) <= number(installed)
+        if too_low or not test and ('-test.' in this or r.get('prerelease') is not False):
             continue
         assets = r.get('assets') if isinstance(r.get('assets'), list) else []
         files = {a['name']: a.get('browser_download_url') for a in assets
