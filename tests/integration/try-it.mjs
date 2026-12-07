@@ -186,7 +186,7 @@ const scenarios = [
   {
     id: 'a refusing indexer\'s two Sources above the Source it played, one passed by after the refusal: both count as skipped',
     async run(w) {
-      const refused = offerMario({ backend: w.backend, indexer: w.refusing }, [{ kind: 'refused' }, { kind: 'refused' }], { top: 42 });
+      const refused = offerMario({ backend: w.backend, indexer: w.refusing }, [{ kind: 'refused' }, { kind: 'refused' }], { top: 60 });
       const [played] = offerMario(w, [{ kind: 'healthy' }]);
       const before = w.refusing.grabbedTags.length;
       // One Source at a time, a tuning number (#556: env, with the dev switch on): the second refused one is passed by.

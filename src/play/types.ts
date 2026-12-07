@@ -31,6 +31,11 @@ export interface RegenerationCandidate {
   indexerName: string;
   size?: number;
   isSeasonPack?: boolean;
+  /** A season pack's size per episode, as the sort reads it (#658, Gemini). Absent when its episodes are not counted. */
+  episodeSize?: number;
+  /** A remade show's season pack with no year in its name: it may be the other version's, so the remake filter lists it
+   *  last, and the Hunt lets it go before no Source without this mark (#658). */
+  listedLast?: boolean;
   /** Proxy exit IP captured at search time. verifyProxyCircuit compares against
    *  this when grabbing the NZB, so a rotation+new-search between search and
    *  grab cannot silently pass verification. Persisted with the group (it's a

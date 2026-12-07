@@ -73,42 +73,37 @@ export async function grabNzb(
     const onStop = () => controller.abort();
     stop?.addEventListener('abort', onStop, { once: true });
 
-    let nzbResponse: { ok: boolean; status: number; statusText: string; text: () => Promise<string> };
+    let status: { code: number; text: string } | undefined; // an answer that is no NZB
+    let body = '';
     downloadStart = Date.now();
+    // The limit covers the whole NZB, its body too: an indexer can stop sending halfway (#658).
     try {
-      nzbResponse = await proxyFetch(nzbUrl, {
+      const nzbResponse = await proxyFetch(nzbUrl, {
         headers: { 'User-Agent': downloadUserAgent },
         signal: controller.signal,
       }, indexerName);
+      if (nzbResponse.ok) body = await nzbResponse.text();
+      else status = { code: nzbResponse.status, text: `${nzbResponse.status} ${nzbResponse.statusText}`.trim() };
     } catch (err) {
-      clearTimeout(timeout);
-      stop?.removeEventListener('abort', onStop);
       if (stop?.aborted) throw stopped();
       // The indexer, not the Source, failed: no dead mark (ADR 0004).
-      if ((err as Error).name === 'AbortError') {
+      if (controller.signal.aborted) {
         throw new Error(`NZB download timed out after ${Math.round(downloadTimeoutMs / 1000)}s for ${indexerForLog}`);
       }
       throw new Error(`NZB download failed for ${indexerForLog}: ${(err as Error).message}`);
-    }
-    clearTimeout(timeout);
-
-    try {
-      if (!nzbResponse.ok) {
-        const status = `${nzbResponse.status} ${nzbResponse.statusText}`.trim();
-        const message = `Failed to download NZB from ${indexerForLog}: ${status}`;
-        // Rate limit, server error or refused credentials: the indexer is unavailable to us,
-        // the Source is not bad (ADR 0004, #51). Any other 4xx (404, 410) means the link is gone.
-        if (nzbResponse.status === 429 || nzbResponse.status >= 500) throw new Error(`${message} (indexer unavailable, Source kept)`);
-        if (nzbResponse.status === 401 || nzbResponse.status === 403) throw new Error(`${message} (indexer refused us, check its API key; Source kept)`);
-        throw new LinkGoneError(message);
-      }
-      nzbContent = await nzbResponse.text();
-    } catch (err) {
-      if (stop?.aborted) throw stopped();
-      throw err;
     } finally {
+      clearTimeout(timeout);
       stop?.removeEventListener('abort', onStop);
     }
+    if (status) {
+      const message = `Failed to download NZB from ${indexerForLog}: ${status.text}`;
+      // Rate limit, server error or refused credentials: the indexer is unavailable to us,
+      // the Source is not bad (ADR 0004, #51). Any other 4xx (404, 410) means the link is gone.
+      if (status.code === 429 || status.code >= 500) throw new Error(`${message} (indexer unavailable, Source kept)`);
+      if (status.code === 401 || status.code === 403) throw new Error(`${message} (indexer refused us, check its API key; Source kept)`);
+      throw new LinkGoneError(message);
+    }
+    nzbContent = body;
     downloadMs = Date.now() - downloadStart;
     console.log(`${logPrefix}  \u2705 NZB downloaded (${nzbContent.length} bytes)`);
     freshlyDownloaded = true;

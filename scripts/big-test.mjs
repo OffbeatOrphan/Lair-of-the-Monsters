@@ -20,7 +20,7 @@ function needed(base, head) {
 
 /** Seconds a slow suite takes on GitHub (2026-12-06); any other counts as OTHER. Only the balance hangs on these. */
 const SECONDS = {
-  'parity-keep-alive': 92, 'parity-play-time-check': 89, 'ui-try-slow': 67, 'try-it-slow': 66, 'parity-go-back-ready': 61,
+  'parity-keep-alive': 92, 'parity-play-time-check': 89, 'parity-stuck-nzb': 72, 'ui-try-slow': 67, 'try-it-slow': 66, 'parity-go-back-ready': 61,
   'parity-go-back-preparing': 60, 'ui-shell': 54, 'parity-scrambled-set': 33, 'parity-playing-file': 31, 'dev-switch-tuning': 30,
   'title-lookup': 20,
 };

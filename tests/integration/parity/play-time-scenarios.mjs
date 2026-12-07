@@ -12,11 +12,14 @@ import { IVY_PARTS } from './archive-releases.mjs';
 
 const mediaFor = tag => Buffer.from(`KaijuFlow play-time bytes for ${tag}: 0123456789abcdefghijklmnopqrstuvwxyz`);
 const GB = 1024 ** 3;
+/** The i-th size of a list from `gb` GB down, each too small to be the Gemini of the one above (#658), so a ready Source
+ *  waits for the ones above it and the first healthy in list order plays. */
+const sizeDown = (gb, i) => Math.round(gb * 0.7 ** i * GB);
 let nextImdb = 1000001;
 
 /**
  * Offer movie Sources for a new title, in list order (same quality, sizes going down, so KaijuFlow's sort keeps
- * this order). Each spec: { tag, file? (its video file's name, a healthy one's), kind: 'healthy' | 'dead' | 'gone' | 'rejected' | 'never-ready' | 'first-byte-400' | 'mid-stream-drops' | 'scrambled-rar4' | 'disc-image' }
+ * this order). Each spec: { tag, release? (its name after the year), gb? (its size), file? (its video file's name, a healthy one's), kind: 'healthy' | 'dead' | 'gone' | 'rejected' | 'never-ready' | 'first-byte-400' | 'mid-stream-drops' | 'scrambled-rar4' | 'disc-image' }
  * ('gone': the indexer answers 404 to every grab of it; 'first-byte-400': AltMount answers 400 to its first byte;
  * 'mid-stream-drops': its stream breaks halfway through each of its first `drops` reads).
  * Returns { id, sources: [{ tag, title, media }] }.
@@ -24,7 +27,7 @@ let nextImdb = 1000001;
 function offerMovie({ backend, indexer }, specs) {
   const id = `tt${nextImdb++}`;
   const items = specs.map((spec, i) => {
-    const title = `KaijuFlow.PlayTime.${spec.tag}.2026.2160p.WEB-DL.H265-GRP`;
+    const title = `KaijuFlow.PlayTime.${spec.tag}.2026.${spec.release ?? '2160p.WEB-DL.H265-GRP'}`;
     const media = mediaFor(spec.tag);
     const kind = spec.kind ?? 'healthy';
     const link = kind === 'healthy' ? backend.addMovie(spec.tag, title, media, spec.file ? { file: spec.file } : {})
@@ -35,7 +38,7 @@ function offerMovie({ backend, indexer }, specs) {
       : kind === 'first-byte-400' ? backend.addFirstByteFault(spec.tag, title, media, 'bad-request')
       : kind === 'mid-stream-drops' ? backend.addMidStreamDrops(spec.tag, title, media, spec.drops)
       : backend.addRefused(spec.tag, title, kind);
-    return { tag: spec.tag, title, media, link, size: (20 - i) * GB };
+    return { tag: spec.tag, title, media, link, size: spec.gb ? Math.round(spec.gb * GB) : sizeDown(20, i) };
   });
   indexer.offer(id, items);
   return { id, sources: items };
@@ -48,7 +51,7 @@ function offerEpisode({ backend, indexer }, specs) {
     const title = `KaijuFlow.PlayTime.Show.S01E02.2160p.WEB-DL.H265-${spec.tag}`;
     const media = mediaFor(spec.tag);
     const link = backend.addSeries(spec.tag, title, [{ season: 1, episode: 2, media }], { dead: spec.dead });
-    return { tag: spec.tag, title, media, link, size: (8 - i) * GB };
+    return { tag: spec.tag, title, media, link, size: sizeDown(8, i) };
   });
   indexer.offer(show, items);
   return { id: `${show}:1:2`, sources: items };
@@ -373,7 +376,7 @@ function offerFastAndSlow(w, name, fastSpecs, slowSpecs) {
     const title = `KaijuFlow.PlayTime.${group}.2026.${spec.resolution ?? '2160p'}.WEB-DL.H265-${spec.tag.replace(/-/g, '')}`;
     const media = mediaFor(spec.tag);
     const link = w.backend.addMovie(spec.tag, title, media, spec.kind === 'dead' ? { dead: true } : spec.file ? { file: spec.file } : {});
-    return { tag: spec.tag, title, media, link, size: (20 - i++) * GB };
+    return { tag: spec.tag, title, media, link, size: sizeDown(20, i++) };
   };
   const fast = fastSpecs.map(make), slow = slowSpecs.map(make);
   w.indexer.offer(id, fast);
@@ -419,7 +422,7 @@ function offerReleases({ backend, indexer, second }, specs) {
   const first = [], other = [];
   const releases = specs.map((spec, i) => {
     const title = `KaijuFlow.PlayTime.${spec.tag}.2026.2160p.WEB-DL.H265-GRP`;
-    const size = (20 - i) * GB;
+    const size = sizeDown(20, i);
     const media = mediaFor(spec.tag);
     const link = backend.addMovie(spec.tag, title, media, spec.dead ? { dead: true } : {});
     const copy = second.copy(`${spec.tag}-second`, link, { refuse: spec.refused });
@@ -1423,7 +1426,7 @@ export const playTimeScenarios = [
   },
   {
     // The Play entry hands AltMount the first healthy Source in list order, whatever the preference mode says: a later
-    // Source whose check finishes first waits for the earlier one (owner, 2026-11-20).
+    // Source whose check finishes first waits for the earlier one (owner, 2026-11-20), unless it is its Gemini (#658).
     id: 'play-entry-plays-the-earlier-healthy-source-when-a-later-check-finishes-first',
     async run(w) {
       await withSettings(w, { preferenceMode: 'speed' }, async () => {
@@ -3048,6 +3051,241 @@ function assertWalkStoppedAt30(w, lines, prefix, tags) {
   const said = lines.filter(l => /Walk stopped: 30 grabs/.test(l));
   assert.equal(said.length, 1, `one log line says the Walk stopped (${said.length})`);
 }
+
+const REMUX = 'UHD.BluRay.2160p.REMUX.DV.HDR.TrueHD.7.1.Atmos-GRP';
+const ENCODE = 'UHD.BluRay.2160p.DV.HDR.TrueHD.7.1.Atmos.x265-GRP';
+
+/** Gemini's six, "for now" (#658): pairs alike but for one thing (a size apart by 1 GB, where the sort needs it to put
+ *  `top` first, is within Gemini's three quarters). HDR and sound are one of the six, with a pair each. */
+const noGeminiPairs = [
+  { what: 'in-a-lower-resolution', top: { release: '2160p.WEB-DL.H265-GRP', gb: 20 }, below: { release: '1080p.WEB-DL.H265-GRP', gb: 20 } },
+  { what: 'from-a-lesser-source', top: { release: REMUX, gb: 20 }, below: { release: ENCODE, gb: 20 } },
+  { what: 'with-lesser-hdr', top: { release: '2160p.WEB-DL.DV.H265-GRP', gb: 20 }, below: { release: '2160p.WEB-DL.HDR.H265-GRP', gb: 20 } },
+  { what: 'with-lesser-sound', top: { release: '2160p.WEB-DL.DDP5.1.Atmos.H265-GRP', gb: 20 }, below: { release: '2160p.WEB-DL.DDP5.1.H265-GRP', gb: 20 } },
+  { what: 'of-another-cut', top: { release: 'EXTENDED.2160p.WEB-DL.H265-GRP', gb: 20 }, below: { release: '2160p.WEB-DL.H265-GRP', gb: 19 } },
+  { what: 'in-a-foreign-dub', top: { release: '2160p.WEB-DL.H265-GRP', gb: 20 }, below: { release: 'GERMAN.DL.2160p.WEB-DL.H265-GRP', gb: 19 } },
+  { what: 'under-three-quarters-the-size', top: { release: '2160p.WEB-DL.H265-GRP', gb: 20 }, below: { release: '2160p.WEB-DL.H265-GRP', gb: 14.9 } },
+  // What the name does not say is never the same; a cut beside `REMASTERED`, or one the parser does not know, counts.
+  { what: 'with-no-resolution-named', top: { release: 'WEB-DL.H265-GRP', gb: 20 }, below: { release: 'WEB-DL.H265-GRP', gb: 19 } },
+  { what: 'with-no-source-named', top: { release: '2160p.H265-GRP', gb: 20 }, below: { release: '2160p.H265-GRP', gb: 19 } },
+  { what: 'with-dolby-vision-but-no-hdr', top: { release: '2160p.WEB-DL.DV.HDR.H265-GRP', gb: 20 }, below: { release: '2160p.WEB-DL.DV.H265-GRP', gb: 19 } },
+  { what: 'with-dolby-vision-alone-below-plain-hdr', top: { release: '2160p.WEB-DL.HDR.H265-GRP', gb: 20 }, below: { release: '2160p.WEB-DL.DV.H265-GRP', gb: 19 } },
+  { what: 'with-dolby-vision-alone-below-no-hdr', top: { release: '2160p.WEB-DL.H265-GRP', gb: 20 }, below: { release: '2160p.WEB-DL.DV.H265-GRP', gb: 19 } },
+  { what: 'upscaled-by-ai', top: { release: '2160p.BluRay.x265-GRP', gb: 20 }, below: { release: 'AI.UPSCALE.2160p.BluRay.x265-GRP', gb: 19 } },
+  { what: 'of-another-remastered-cut', top: { release: 'EXTENDED.REMASTERED.1080p.BluRay.x264-GRP', gb: 20 }, below: { release: 'REMASTERED.1080p.BluRay.x264-GRP', gb: 19 } },
+  { what: 'of-no-dc', top: { release: 'REMASTERED.DC.1080p.BluRay.x264-GRP', gb: 20 }, below: { release: 'REMASTERED.1080p.BluRay.x264-GRP', gb: 19 } },
+  { what: 'of-no-final-cut', top: { release: 'Final.Cut.1080p.BluRay.x264-GRP', gb: 20 }, below: { release: '1080p.BluRay.x264-GRP', gb: 19 } },
+  { what: 'in-two-other-languages', top: { release: 'iTA.ENG.1080p.WEB-DL.H264-GRP', gb: 20 }, below: { release: 'FRENCH.GERMAN.1080p.WEB-DL.H264-GRP', gb: 19 } },
+  { what: 'in-languages-not-named', top: { release: 'MULTi.1080p.WEB-DL.H264-GRP', gb: 20 }, below: { release: 'MULTi.1080p.WEB-DL.H264-GRP', gb: 19 } },
+  { what: 'in-the-dub-without-the-original', top: { release: 'GERMAN.DL.1080p.WEB-DL.H264-GRP', gb: 20 }, below: { release: 'GERMAN.1080p.WEB-DL.H264-GRP', gb: 19 } },
+];
+
+/** Pairs that are not alike, or not in English, and still Geminis. */
+const geminiPairs = [
+  { what: 'with-better-hdr-and-sound', top: { release: '2160p.WEB-DL.HDR.DDP5.1.H265-GRP', gb: 20 }, below: { release: '2160p.WEB-DL.DV.HDR.DDP5.1.Atmos.H265-GRP', gb: 19 } },
+  { what: 'with-dolby-vision-alone-as-the-one-above', top: { release: '2160p.WEB-DL.DV.H265-GRP', gb: 20 }, below: { release: '2160p.WEB-DL.DV.H265-GRP', gb: 19 } },
+  { what: 'in-the-same-foreign-language', top: { release: 'KOREAN.1080p.WEB-DL.H264-GRP', gb: 20 }, below: { release: 'KOREAN.1080p.WEB-DL.H264-GRP', gb: 19 } },
+  { what: 'in-the-same-two-languages', top: { release: 'iTA.ENG.1080p.WEB-DL.H264-GRP', gb: 20 }, below: { release: 'ENG.iTA.1080p.WEB-DL.H264-GRP', gb: 19 } },
+  { what: 'of-the-same-cut-in-other-words', top: { release: 'EXTENDED.CUT.1080p.BluRay.x264-GRP', gb: 20 }, below: { release: 'EXTENDED.1080p.BluRay.x264-GRP', gb: 19 } },
+];
+
+/** A press with the top Source's NZB stuck and those below it ready: AltMount gets none of them, and the top one plays
+ *  once its NZB comes. */
+async function assertWaits(w, type, id, [top, ...below]) {
+  const go = w.backend.stallGrabs(top.tag);
+  try {
+    await withLogs(async lines => {
+      const streams = await w.list(type, id);
+      const order = streams.filter(s => !isPlayEntry(s)).map(entryTitle);
+      assert.deepEqual(order, [top, ...below].map(s => s.title), 'the stuck one is listed first');
+      const pressed = play(streams[0].url);
+      await until(() => below.every(b => stepsOf(lines).some(s => s.step === 'play_check' && s.title === b.title && s.ok)), 'the lower Sources found healthy');
+      await new Promise(r => setTimeout(r, 500)); // a hand-over comes within milliseconds of the check
+      assert.deepEqual(below.map(b => w.backend.submitsFor(b.tag)), below.map(() => 0), 'the ready ones wait');
+      go();
+      assertBytes((await pressed).body, top.media, 'the better one plays');
+    });
+  } finally {
+    go();
+  }
+}
+
+/** A press with the top Source's NZB stuck: the ready one below it plays at once. */
+async function assertPlaysAtOnce(w, type, id, [top, below]) {
+  const go = w.backend.stallGrabs(top.tag);
+  try {
+    const asked = Date.now();
+    const r = await play((await w.list(type, id))[0].url, undefined, 10000);
+    const took = Date.now() - asked;
+    assertBytes(r.body, below.media, 'the Gemini plays');
+    assert.ok(took < 5000, `at once (${took} ms)`);
+  } finally {
+    go();
+  }
+}
+
+/** Offer, for S01E02 of a new show of 10 episodes, a single episode of 8 GB on top, then a season pack of `packGb`.
+ *  `byId`: the indexer returns the pack to the ID search, so nothing worked out its size per episode. `remade`: TVDB
+ *  (withTvdb) knows another show of its name, so the pack, which names no year, may be that one's and is listed last. */
+function offerEpisodeThenPack(w, word, packGb, { byId = false, remade = false } = {}) {
+  const show = `tt${nextImdb++}`, name = `KaijuFlow Twin ${word}`;
+  const numbers = [...Array(10).keys()].map(i => i + 1);
+  w.cinemeta.addShow(show, { name, year: '2026', episodes: numbers.map(episode => ({ season: 1, episode })) });
+  if (remade) {
+    w.tvdb.addShow(show, name, numbers.map(episode => ({ season: 1, episode, aired: `2026-06-${String(episode).padStart(2, '0')}` })));
+    w.tvdb.addNamesake(name, '1994');
+  }
+  const named = (s, tag) => ({ tag: `twin-${word}-${tag}`, title: `KaijuFlow.Twin.${word}.${s}.2160p.WEB-DL.H265-GRP` });
+  const single = { ...named(remade ? '2026.S01E02' : 'S01E02', 'single'), size: 8 * GB, media: mediaFor(`twin-${word}-single`) };
+  single.link = w.backend.addSeries(single.tag, single.title, [{ season: 1, episode: 2, media: single.media }]);
+  const episodes = numbers.map(episode => ({ season: 1, episode, media: mediaFor(`twin-${word}-e${episode}`) }));
+  const pack = { ...named('S01', 'pack'), size: packGb * GB, media: episodes[1].media };
+  pack.link = w.backend.addSeries(pack.tag, pack.title, episodes);
+  w.indexer.offer(show, byId ? [single, pack] : [single]);
+  if (!byId) w.indexer.offerByName(`${name} S01`, [pack]);
+  return { id: `${show}:1:2`, single, pack };
+}
+
+/**
+ * An NZB that stops coming (#658; GLOSSARY: Hunt, Gemini), in their own suite (parity-stuck-nzb.mjs): they wait out the
+ * Hunt's 15 s and the NZB's 30 s. Each stalls the top Source's NZB halfway through its body (`stallGrabs`).
+ */
+export const stuckNzbScenarios = [
+  {
+    // With nothing else ready an NZB has 30 s, its body too. Then its indexer has failed (ADR 0004), not the Source: the
+    // press shows the failure video, and the next one plays the Source.
+    id: 'an-nzb-that-stops-halfway-is-given-up-at-30-s-and-its-source-kept',
+    async run(w) {
+      const { id, sources } = offerMovie(w, [{ tag: 'stuck-only' }]);
+      const release = w.backend.stallGrabs('stuck-only');
+      try {
+        const asked = Date.now();
+        assertFailureVideo(await play((await w.list('movie', id))[0].url, undefined, 50000));
+        const took = Date.now() - asked;
+        assert.ok(took >= 29500 && took < 36000, `the NZB was given up after ${took} ms, at 30 s`);
+      } finally {
+        release();
+      }
+      const again = await w.list('movie', id);
+      assert.ok(again.some(s => !isPlayEntry(s) && entryTitle(s) === sources[0].title), 'the Source is not marked dead');
+      assertBytes((await play(again[0].url)).body, sources[0].media, 'the next press plays it');
+    },
+  },
+  {
+    // The Source below is the Gemini of the stuck one, at exactly three quarters of its size: it plays without waiting.
+    id: 'a-ready-gemini-of-a-stuck-source-plays-at-once',
+    async run(w) {
+      const { id, sources } = offerMovie(w, [{ tag: 'gemini-stuck', release: REMUX, gb: 60 }, { tag: 'gemini-ready', release: REMUX, gb: 45 }]);
+      await assertPlaysAtOnce(w, 'movie', id, sources);
+    },
+  },
+  // Tags that say nothing: they are in the release names the rules read.
+  ...geminiPairs.map(({ what, top, below }, i) => ({
+    id: `a-ready-gemini-${what}-plays-at-once`,
+    async run(w) {
+      const { id, sources } = offerMovie(w, [{ tag: `alike${i}a`, ...top }, { tag: `alike${i}b`, ...below }]);
+      await assertPlaysAtOnce(w, 'movie', id, sources);
+    },
+  })),
+  ...noGeminiPairs.map(({ what, top, below }, i) => ({
+    id: `a-ready-source-${what}-is-no-gemini-and-waits`,
+    async run(w) {
+      const { id, sources } = offerMovie(w, [{ tag: `apart${i}a`, ...top }, { tag: `apart${i}b`, ...below }]);
+      await assertWaits(w, 'movie', id, sources);
+    },
+  })),
+  {
+    // A season pack by its size per episode: 40 GB for 10 episodes is 4 GB, half the 8 GB single episode above it.
+    id: 'a-ready-season-pack-with-smaller-episodes-is-no-gemini-and-waits',
+    async run(w) {
+      const { id, single, pack } = offerEpisodeThenPack(w, 'Small', 40);
+      await assertWaits(w, 'series', id, [single, pack]);
+    },
+  },
+  {
+    // ... and 80 GB for 10 episodes is 8 GB, the single episode's size: its Gemini.
+    id: 'a-ready-season-pack-with-episodes-as-big-plays-at-once',
+    async run(w) {
+      const { id, single, pack } = offerEpisodeThenPack(w, 'Same', 80);
+      await assertPlaysAtOnce(w, 'series', id, [single, pack]);
+    },
+  },
+  {
+    // A pack of 7 GB whose size per episode nobody worked out: 7 GB is no episode's size, so no Gemini of the 8 GB one.
+    id: 'a-ready-season-pack-whose-size-per-episode-is-not-known-is-no-gemini-and-waits',
+    async run(w) {
+      const { id, single, pack } = offerEpisodeThenPack(w, 'Whole', 7, { byId: true });
+      await assertWaits(w, 'series', id, [single, pack]);
+    },
+  },
+  {
+    // A remade show's pack with no year in its name may be the other version's (the remake filter lists it last): it
+    // waits as a maybe does, though its episodes are as big.
+    id: 'a-remade-shows-yearless-pack-is-no-gemini-and-waits',
+    run: w => withTvdb(w, async () => {
+      const { id, single, pack } = offerEpisodeThenPack(w, 'Remade', 80, { remade: true });
+      await assertWaits(w, 'series', id, [single, pack]);
+    }),
+  },
+  {
+    // The third is the stuck one's Gemini, but not the ready second's (another cut): it does not pass the second.
+    id: 'a-gemini-of-the-stuck-source-does-not-pass-a-ready-one-it-is-no-gemini-of',
+    async run(w) {
+      const { id, sources } = offerMovie(w, [{ tag: 'pass-top', gb: 20 }, { tag: 'pass-cut', release: 'EXTENDED.2160p.WEB-DL.H265-GRP', gb: 19 }, { tag: 'pass-third', gb: 18 }]);
+      await assertWaits(w, 'movie', id, sources);
+    },
+  },
+  {
+    // Sure before maybe stays: a maybe (`CE` before the year, as in play-entry-tries-a-sure-source-before-a-maybe) like
+    // the stuck sure Source in all else is not its Gemini.
+    id: 'a-ready-maybe-is-no-sure-sources-gemini-and-waits',
+    async run(w) {
+      const id = `tt${nextImdb++}`;
+      w.cinemeta.add(id, { name: 'KaijuFlow PlayTime Twin', year: '2026' });
+      const source = (tag, title, size) => ({ tag, title, media: mediaFor(tag), size, link: w.backend.addMovie(tag, title, mediaFor(tag), { file: `${tag}.mkv` }) });
+      const sources = [
+        source('twin-sure', 'KaijuFlow.PlayTime.Twin.2026.2160p.WEB-DL.H265-GRP', 20 * GB),
+        source('twin-maybe', 'KaijuFlow.PlayTime.Twin.CE.2026.2160p.WEB-DL.H265-GRP', 19 * GB),
+      ];
+      w.indexer.offer(id, sources);
+      await assertWaits(w, 'movie', id, sources);
+    },
+  },
+  {
+    // A worse one (a re-encode below a Remux) waits 15 s from when the better one's NZB was asked for, then plays.
+    id: 'a-ready-worse-source-plays-once-the-stuck-nzb-above-it-is-15-s-old',
+    async run(w) {
+      const { id, sources } = offerMovie(w, [{ tag: 'worse15-top', release: REMUX, gb: 60 }, { tag: 'worse15-below', release: ENCODE, gb: 50 }]);
+      const go = w.backend.stallGrabs('worse15-top');
+      try {
+        const streams = await w.list('movie', id);
+        const r = await play(streams[0].url);
+        const took = Date.now() - w.backend.grabs.find(g => g.tag === 'worse15-top').asked;
+        assertBytes(r.body, sources[1].media, 'the worse Source plays');
+        assert.ok(took >= 14900 && took < 18000, `${took} ms after the better one's NZB was asked for, from 15 s on`);
+      } finally {
+        go();
+      }
+    },
+  },
+  {
+    // The better one's NZB comes in time: it plays.
+    id: 'a-slow-nzb-that-arrives-at-12-s-plays-before-the-ready-worse-source',
+    async run(w) {
+      const { id, sources } = offerMovie(w, [{ tag: 'worse12-top', release: REMUX, gb: 60 }, { tag: 'worse12-below', release: ENCODE, gb: 50 }]);
+      const go = w.backend.stallGrabs('worse12-top');
+      const timer = setTimeout(go, 12000);
+      try {
+        const r = await play((await w.list('movie', id))[0].url);
+        assertBytes(r.body, sources[0].media, 'the better Source plays');
+        assert.equal(w.backend.submitsFor('worse12-below'), 0, 'AltMount never got the worse one');
+      } finally {
+        clearTimeout(timer);
+        go();
+      }
+    },
+  },
+];
 
 /** The prepare wait the Play entry last gave AltMount, in seconds as AltMount was sent it (its upload's `timeout`: the
  *  smaller of the prepare cap and the wait time left). */

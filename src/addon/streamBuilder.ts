@@ -70,7 +70,7 @@ export function candidatesOf(allResults: any[]): RegenerationCandidate[] {
     .map(r => {
       // A Release's Sources on every indexer (#299), for the Walk's NZB choice and its dead marks (#300).
       const sources = releaseSourcesOf(r);
-      return { nzbUrl: r.link, title: r.title, indexerName: r.indexerName, size: r.size, isSeasonPack: r.isSeasonPack || false, searchExitIp: r.searchExitIp, flow: r.flow, flowWhy: r.flowWhy, proof: r.proof, ...(sources ? { sources } : {}), ...(r.foundBy?.length ? { foundBy: [...r.foundBy] } : {}) };
+      return { nzbUrl: r.link, title: r.title, indexerName: r.indexerName, size: r.size, isSeasonPack: r.isSeasonPack || false, ...(r.estimatedEpisodeSize ? { episodeSize: r.estimatedEpisodeSize } : {}), ...(r._deprioritized ? { listedLast: true } : {}), searchExitIp: r.searchExitIp, flow: r.flow, flowWhy: r.flowWhy, proof: r.proof, ...(sources ? { sources } : {}), ...(r.foundBy?.length ? { foundBy: [...r.foundBy] } : {}) };
     });
 }
 

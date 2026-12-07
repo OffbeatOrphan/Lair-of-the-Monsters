@@ -55,6 +55,7 @@ export async function createFakeAltmount(listen) {
   let indexerDown = 0; // HTTP status the NZB link answers while the indexer is "down" (0 = serves the NZB)
   const grabs = []; // { tag, asked, answered, closed } per NZB link fetched: the indexer's side of a grab
   const slowGrabs = new Map(); // tag prefix -> ms every NZB link of it waits before answering
+  const stalledGrabs = new Map(); // tag -> a promise: its NZB stops halfway through the body until it resolves (#658)
   const slowImports = new Map(); // tag prefix -> ms an import of it takes
   const readyAt = new Map(); // tag -> when its slow import is done (one queue item, whoever uploads it)
   let nextQueueId = 1; // real AltMount queue ids are integers
@@ -115,7 +116,10 @@ export async function createFakeAltmount(listen) {
       if (!sources.has(tag)) { res.writeHead(404); res.end(); return; }
       if (indexerDown && !req.headers['x-fake-copy']) { res.writeHead(indexerDown, { 'Retry-After': '60' }); res.end('indexer unavailable'); return; }
       res.writeHead(200, { 'Content-Type': 'application/x-nzb' });
-      res.end(sources.get(tag).nzb ?? `<nzb><file subject="${tag}"/></nzb>`);
+      const nzb = sources.get(tag).nzb ?? `<nzb><file subject="${tag}"/></nzb>`;
+      const stalled = stalledGrabs.get(tag);
+      if (stalled) { res.write(nzb.slice(0, nzb.length / 2)); await stalled; res.end(nzb.slice(nzb.length / 2)); return; }
+      res.end(nzb);
       return;
     }
 
@@ -417,6 +421,13 @@ export async function createFakeAltmount(listen) {
     grabs,
     /** Make every NZB link whose tag starts with prefix wait ms before answering (0 = answer at once). */
     slowGrabs(prefix, ms) { if (ms > 0) slowGrabs.set(prefix, ms); else slowGrabs.delete(prefix); },
+    /** Stall this Source's NZB (#658): every grab gets the headers and half the body, and the rest only once the
+     *  returned release() is called. */
+    stallGrabs(tag) {
+      let release;
+      stalledGrabs.set(tag, new Promise(r => { release = r; }));
+      return () => { stalledGrabs.delete(tag); release(); };
+    },
     /** Make the import of every Source whose tag starts with prefix take ms from its first upload (0 = at once). */
     slowImports(prefix, ms) { if (ms > 0) slowImports.set(prefix, ms); else slowImports.delete(prefix); },
     /**
