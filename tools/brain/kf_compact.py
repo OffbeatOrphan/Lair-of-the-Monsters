@@ -19,9 +19,9 @@
    messages start with "kf-compact:", are short (a small pane shows no long text) and wait until the input line is free.
 
 The wait for the owner (#673): a lead over 100k tokens that ends its turn with a question open (ctx_nudge.py, the Stop
-hook) gets a waiter. After AWAY_AFTER without a turn it tells the session, at a safe moment and once per question, to save the
-question and run `--ask-again`. That needs the question in the lead file, written after that message, and no word of the
-owner's since; after the compact the session gets the question back word for word and puts it again. A question box on
+hook) gets a waiter. Once the question has been open for AWAY_AFTER, whether the lead waits or works on, it tells the session
+at a safe moment to save the question and run `--ask-again`; again only when the lead has worked on for as long since. That
+needs the question in the lead file, written after that message, and no word of the owner's since; after the compact the session gets the question back word for word and puts it again. A question box on
 the screen or a pause of the owner's (`kf-now pause`) is left alone.
 
 Exit 0: on its way, end your turn. Any other exit: nothing was done, and one line says why (CODES):
@@ -67,6 +67,7 @@ NOTE_LIMIT = 8000  # characters of the lead file handed back; a longer one is na
 SGR = re.compile(r'\x1b\[([0-9;]*)m')
 RULE = re.compile(r'─{3}.*─{2}$')  # also the one over a text too long for a small pane: ─── ↑ 1 more ───
 AWAY = OURS + '50 minutes without an answer. Save your open question word for word in your lead file, then run: kf-compact <ticket> --ask-again'
+ASKING = re.compile(r'(?:^|[;&|(])\s*(?:\S*/)?(kf-ask|kf-now)\s+((?:"[^"]*"|\'[^\']*\'|[^;&|\n"\'])*)', re.M)  # the commands that put a question
 AWAY_AFTER, WAIT_LIMIT = 50 * 60, 24 * 60 * 60  # the session's cache lasts an hour
 sleep, clock, now = time.sleep, time.monotonic, time.time
 
@@ -260,25 +261,49 @@ def last_turn(path):
 
 
 def told_away(path):
-    """Whether the session was told of the 50 minutes since the owner last spoke."""
-    told, tools = False, by_tools(path)
-    for _, text in prompts(path):
-        told = text == AWAY or (told and tools(text))
+    """When the session was last told of the 50 minutes since the owner last spoke; 0 when it was not."""
+    told, tools = 0, by_tools(path)
+    for at, text in prompts(path):
+        told = at if text == AWAY else told if tools(text) else 0
     return told
 
 
+def asked_at(path):
+    """When the question now open was put: the first kf-ask or `kf-now --waits-on owner` the session ran since the owner last
+    spoke and did not take back; when the owner last spoke, if it ran none since."""
+    spoke, red, waits, tools = 0, 0, 0, by_tools(path)
+    for at, entry in entries(path):
+        text = kf_wait_agent.typed(entry)
+        if text and not tools(text):
+            spoke, red, waits = at, 0, 0
+        content = (entry.get('message') or {}).get('content') if entry.get('type') == 'assistant' and not entry.get('isSidechain') else None
+        for part in content if isinstance(content, list) else ():
+            for tool, rest in ASKING.findall(str((part.get('input') or {}).get('command') or '') if part.get('type') == 'tool_use' else ''):
+                if tool == 'kf-ask':
+                    red = 0 if rest.startswith('clear') else red or at
+                elif not rest.startswith('pause'):
+                    waits = (waits or at) if re.search(r'--waits-on[ =]owner', rest) else 0
+    return min(filter(None, (red, waits)), default=spoke)
+
+
+def due(path):
+    """Whether the question now open has waited AWAY_AFTER, and the session was not told so, or has worked on as long since."""
+    told = told_away(path)
+    return now() - asked_at(path) >= AWAY_AFTER and (not told or last_turn(path) - told >= AWAY_AFTER)
+
+
 def last_words(path):
-    """What the session said to the owner, word for word, between their last message and the 50 minutes: its end."""
-    said, tools = [], by_tools(path)
+    """What the session said to the owner, word for word, between their last message and the last 50 minutes: its end."""
+    said, words, tools = [], [], by_tools(path)
     for _, entry in entries(path):
         text = kf_wait_agent.typed(entry)
         if text == AWAY:
-            break
-        if text and not tools(text):
+            words = list(said)
+        elif text and not tools(text):
             said = []
         if entry.get('type') == 'assistant' and not entry.get('isSidechain'):
             said += [p['text'] for p in (entry.get('message') or {}).get('content') or [] if isinstance(p, dict) and p.get('type') == 'text']
-    return '\n\n'.join(said)[-WORDS_LIMIT:]
+    return '\n\n'.join(words)[-WORDS_LIMIT:]
 
 
 def parts_of(text):
@@ -308,10 +333,10 @@ def notes_saved(s):
         raise Refused('notes', f"{name} has nothing under a heading {', '.join(missing)}")
     if s.get('ask_again') and re.fullmatch(r'\W*none\W*', parts['Open questions'], re.I):
         raise Refused('notes', f'{name} says there is no open question')
-    said = (prompts if s.get('ask_again') else messages)(s['transcript'])
+    said = messages(s['transcript'])
     if not said:
         raise Refused('unknown', "this session's conversation cannot be read")
-    if written < said[-1][0]:
+    if written < max(said[-1][0], told_away(s['transcript']) if s.get('ask_again') else 0):
         raise Refused('notes', f'{name} is older than the last message typed to this session (nothing new in it? touch the file)')
     if git(s['notes'], 'fetch', '-q', 'origin', 'main')[0]:
         raise Refused('unknown', "git fetch of the notes failed, so it cannot tell whether they are pushed")
@@ -357,7 +382,7 @@ def waits(s):
 def no_question(s):
     why = waits(s)
     if s.get('ask_again'):
-        if (prompts(s['transcript']) or [(0, '')])[-1][1] != AWAY:
+        if not told_away(s['transcript']):
             raise Refused('question', '--ask-again is only for a question left 50 minutes without an answer, when kf-compact says so')
     elif why:
         raise Refused('question', why)
@@ -511,11 +536,11 @@ def worker(folder):
                     take_out(s, COMMAND)
             except Refused:
                 pass
-        then = 'Put your question again and wait.' if s.get('ask_again') else 'Say so, ask any open question again, carry on.'
-        told = tell(s, f'no compact: {why[:90]}. {then}')
+        then = 'Put your question again, start nothing that waits on it.' if s.get('ask_again') else 'Say so, ask any open question again, carry on.'
+        told = tell(s, f'no compact: {why[:85]}. {then}')
     else:
         note_state(folder, state='compacted')
-        then = 'put the open question to the owner again and wait for the answer' if s.get('ask_again') else 'carry on'
+        then = 'put the open question to the owner again, start nothing that waits on it' if s.get('ask_again') else 'carry on'
         told = tell(s, f"compacted, {then}. Your notes: leads/{s['ticket']}.md", unless_spoken=True)
     note_state(folder, told=told)
 
@@ -532,7 +557,7 @@ def hand_back(session):
     room = NOTE_LIMIT - len(words)
     note = note if len(note) <= room else note[:room] + f'\n[cut here: read the rest in {path}]'
     if words:
-        note += ('\n\nYour question to the owner is not answered yet: put the same question again, start nothing that waits on it. '
+        note += ('\n\nYour question to the owner is not answered yet: put the same question again (Open questions, above), start nothing that waits on it. '
                  f'What you last said to them, word for word:\n\n{words}')
     note_state(folders[-1], handed=True)
     return (f"This session was just compacted by kf-compact. Below is your lead file as you saved it ({path}); where the "
@@ -604,21 +629,23 @@ def launch_waiter(s):
 
 
 def waiter(s):
-    """Tell the session once it has waited AWAY_AFTER for the owner's answer. It looks on through other turns and answered
-    questions, and ends when the session is small again or gone from its pane."""
+    """Tell the session once its question has waited AWAY_AFTER, between two turns when it works on. It looks on through
+    answered questions, and ends when the session is small again or gone from its pane."""
     import ctx_nudge
-    end = clock() + WAIT_LIMIT
+    end, pause = clock() + WAIT_LIMIT, 60
     try:
         with locked(home_of(s), 'wait.lock'):
             while clock() < end:
-                sleep(60)
+                sleep(pause)
+                pause = 60
                 try:
                     status(s)
                     if ctx_nudge.context_size(s['transcript']) < ctx_nudge.PAUSE:
                         return
-                    if now() - last_turn(s['transcript']) < AWAY_AFTER or told_away(s['transcript']) or not waits(s):
+                    if not due(s['transcript']) or not waits(s):
                         continue
                     nothing_live(s)
+                    pause = 10  # a session at work is between two turns only for a moment
                     return type_in(s, AWAY)
                 except TooSmall:
                     return
