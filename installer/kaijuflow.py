@@ -1617,10 +1617,13 @@ class HandOver:
 
     def carry_on(self, mark):
         """Ends an update that began (#579). When this helper could not go back, the last working one is put in, and tries
-        as it starts; that one tries again every round."""
+        as it starts; that one tries again every round. `failed` in the mark of an update not ended yet: a helper was going
+        back when it stopped. It may stop there each time, and each time give the rescue program a sign of life first."""
         first, self.carried_on = self.carried_on is None, self.laptop.now()
         if mark is not None and mark.get('why') == 'repair':  # the rescue program's alone
             mark = None
+        if first and mark and mark.get('failed') and not (read_mark(self.laptop, BEGUN) or {}).get('passed'):
+            self.put_helper_back(mark, mark['failed'])
         try:
             carry_on(self.laptop, self.folder, self.port, mark, self.alive, first)
         except NotBackYet as e:
@@ -2103,17 +2106,54 @@ class Update:
         """Puts A back with its settings, and returns why and how A does. Anything raised: A does not answer yet."""
         begun, files = read_mark(self.laptop, BEGUN) or {}, files_in(self.laptop, NOW)
         old = number_in(files[VERSION_FILE])
+        self.keep_why(why)
         self.say_going_back(why)
-        self.stop()
-        self.put_settings_back(begun.get('copy'))
-        self.say_going_back(why)
-        self.put_in_place(files, old)
-        self.check(old)
+        if self.has_copy(begun.get('copy')):
+            self.stop()
+            self.put_settings_back(begun['copy'])
+            self.say_going_back(why)
+        how = self.start_again(files, old)
         self.remove_images(f'.{NOW}.new', (NOW, BEFORE))
         for name in (BEFORE, NOW):
             shutil.rmtree(os.path.join(self.laptop.system_path(HELPER_PLACE), f'.{name}.new'), ignore_errors=True)
         self.remove(BEGUN)
-        return f'{why} KaijuFlow {old} works again.'
+        return f'{why} {how}'
+
+    def has_copy(self, name):
+        """Whether the copy begun.json names is there, whole. If not, B was never started: the settings stay as they are."""
+        if not isinstance(name, str) or not COPY_NAME.fullmatch(name):
+            return False
+        try:
+            with folder_fd(self.folder, (COPIES, name)):
+                return True
+        except FileNotFoundError:
+            return False
+
+    def start_again(self, files, old):
+        """Starts A, and says how it does. A that answers is back, whatever its start-up check says: the provider may be
+        down. Stops when it does not answer: that is tried again."""
+        if not project_containers(self.laptop, every=False):
+            with settings_folder(self.folder) as config:
+                take_away(config, STARTUP_CHECK)  # of an earlier start
+        try:
+            self.put_in_place(files, old)
+        except Stop:
+            if self.no_answer(old):
+                raise
+        try:
+            self.check(old)
+        except Stop as e:
+            if self.no_answer(old):
+                raise
+            return f'KaijuFlow {old} runs again, but: {e}'
+        return f'KaijuFlow {old} works again.'
+
+    def keep_why(self, why):
+        """In the update's mark, for the helper that ends this; a full disk does not stop the going back."""
+        mark = read_mark(self.laptop)
+        if mark is not None and mark.get('why') != 'repair' and mark.get('failed') != why:
+            with contextlib.suppress(OSError):
+                write_as_root(self.laptop, HELPER_PLACE, HAND_OVER, as_line({**mark, 'started': True, 'failed': why}))
 
     def say_going_back(self, why):
         tell_result(self.laptop, self.folder, self.mark, 'going back', why)
@@ -2131,7 +2171,8 @@ class Update:
                     copy_entry(self.laptop, self.owner, copy, ready, settings)
                 self.laptop.sync()
                 for settings in SETTINGS:
-                    os.rename(settings, f'.{settings}.old', src_dir_fd=folder, dst_dir_fd=folder)
+                    with contextlib.suppress(FileNotFoundError):  # the power went between these two
+                        os.rename(settings, f'.{settings}.old', src_dir_fd=folder, dst_dir_fd=folder)
                     os.rename(settings, settings, src_dir_fd=ready, dst_dir_fd=folder)
             os.fsync(folder)
             for left in (PUT_BACK, *(f'.{settings}.old' for settings in SETTINGS)):
@@ -2192,9 +2233,12 @@ def take_away(folder, name):
 
 
 def folders_owner(folder):
-    """The user ~/kaijuflow belongs to, as its settings folder says."""
-    with settings_folder(folder) as config:
-        st = os.fstat(config)
+    """The user ~/kaijuflow belongs to, as its settings folder says; the folder itself when the power went between the two
+    renames that put that one back (#579)."""
+    home, name = os.path.split(folder)
+    with folder_fd(home, (name,)) as inside, \
+            folder_fd(home, (name, *(['config'] if os.access('config', os.F_OK, dir_fd=inside) else []))) as fd:
+        st = os.fstat(fd)
     return Owner('', st.st_uid, st.st_gid, os.path.dirname(folder))
 
 
