@@ -52,7 +52,7 @@ from kf_wait_agent import git  # noqa: E402
 LOG = os.path.expanduser('~/.local/share/kf-run/closed-panes.log')
 ALERT = os.path.expanduser('~/.local/bin/kf-alert')
 BOARD = 'for-owner'  # the folder of the notes the status board reads (board_now.py)
-OURS = kf_compact.TOOLS[1]  # how its message to a lead starts
+OURS = kf_compact.CLOSES  # how its message to a lead starts
 AGAIN = 10 * 60  # seconds before a lead that ended a turn without doing what it says gets it again
 PAUSE = float(os.environ.get('KF_CLOSE_PAUSE', 2))  # seconds between the two looks at the pane
 ROWS = 10  # a pane of fewer may not show its input line

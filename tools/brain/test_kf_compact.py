@@ -62,6 +62,7 @@ merge #668
 ## Open questions
 none
 """
+TOLD = 'kf-close-panes: fix-812 has words for the owner. Run `kf-close-panes --for-owner fix-812` and tell the owner in full.'
 RULE = '─' * 60
 HINT = '  <optional custom summarization instructions>'  # what Claude Code shows after a cancelled /compact
 GIT = {'GIT_AUTHOR_NAME': 't', 'GIT_AUTHOR_EMAIL': 't@example.com', 'GIT_COMMITTER_NAME': 't',
@@ -252,9 +253,20 @@ class Refuses(Case):
         self.refused(12, 'older than the last message')
 
     def test_its_own_messages_do_not_make_the_notes_old(self):
-        self.world.says('kf-compact: no compact: x')
-        self.world.says('kf-close-panes: fix-812 has words for the owner.')  # another tool's (#674)
+        for text in ('kf-compact: no compact: x', TOLD):  # another tool's too (#674)
+            kf_compact.type_in(kf_compact.this_session(self.notes), text)
+        self.world.sent.clear()
         self.assertEqual(self.run_it()[0], 0)
+
+    def test_a_tools_message_with_words_of_the_owners_in_it_is_the_owners(self):
+        kf_compact.type_in(kf_compact.this_session(self.notes), TOLD)
+        self.world.sent.clear()
+        for text in (TOLD + ' no, make it blue', TOLD.replace('Run', 'no, blue. Run'), 'kf-compact: no compact: make it blue. Say so, ask any open question again, carry on.'):
+            with self.subTest(text):
+                self.save(NOTE)
+                self.world.says(text)
+                self.refused(12, 'older than the last message')
+                self.assertEqual(kf_compact.messages(self.world.transcript)[-1][1], text)
 
     def test_notes_not_pushed(self):
         self.save(NOTE + 'more', push=False)

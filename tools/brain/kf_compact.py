@@ -53,7 +53,9 @@ CODES = {'session': 10, 'helper': 11, 'notes': 12, 'pushed': 13, 'check': 14, 'm
 PARTS = {"Owner's decisions": r"(the )?owner['’]s decisions", 'Done': r'done', 'Next': r'next', 'Open questions': r'open questions?'}
 TURN_LIMIT, COMPACT_LIMIT, TELL_LIMIT = 10 * 60, 15 * 60, 60 * 60  # seconds
 OURS = 'kf-compact: '  # how its messages to the session start
-TOOLS = OURS, 'kf-close-panes: '  # how a tool's message starts: it is not the owner's
+CLOSES = 'kf-close-panes: '  # how that tool's start (#674)
+TOOLS = OURS, CLOSES
+SENT = 'sent'  # in a session's folder: each message a tool typed to it, without its spaces
 COMMAND = '/compact'
 HINTED = COMMAND + '  <optional'  # a cancelled /compact comes back as "/compact " with a hint after it (2.1.337)
 MERGING = re.compile(r'(\S*/)?(gh pr merge|git( -[cC] \S+)* (merge|rebase|cherry-pick|am))( |$)')
@@ -181,6 +183,9 @@ def keys(s, *names):
 def type_in(s, text):
     """Type `text` into the session and press Enter, only if the line holds that text and nothing else."""
     line_free(s)
+    if text != COMMAND:
+        with open(os.open(os.path.join(home_of(s), SENT), os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600), 'a') as f:
+            f.write(squeezed(text) + '\n')
     sleep(1.5)
     if status(s) not in ('idle', 'done'):
         raise Refused('typing', 'the session started on something else')
@@ -231,9 +236,21 @@ def prompts(path):
     return [(at, text) for at, text in ((at, kf_wait_agent.typed(entry)) for at, entry in entries(path)) if text]
 
 
+def home(session):
+    return os.path.join(KEEP, re.sub(r'[^\w-]', '', session))
+
+
+def by_tools(path):
+    """Whether a text in the conversation at `path` is a tool's message: letter for letter one that type_in sent there. A tool's
+    line with anything of the owner's in it is the owner's."""
+    sent = kf_wait_agent.read(os.path.join(home(os.path.basename(path)[:-len('.jsonl')]), SENT)).split('\n')
+    return lambda text: text.startswith(TOOLS) and squeezed(text) in sent
+
+
 def messages(path):
     """[(time, text)] of what was typed to the session, the tools' messages left out."""
-    return [(at, text) for at, text in prompts(path) if not text.startswith(TOOLS)]
+    tools = by_tools(path)
+    return [(at, text) for at, text in prompts(path) if not tools(text)]
 
 
 def last_turn(path):
@@ -243,20 +260,20 @@ def last_turn(path):
 
 def told_away(path):
     """Whether the session was told of the 50 minutes since the owner last spoke."""
-    told = False
+    told, tools = False, by_tools(path)
     for _, text in prompts(path):
-        told = text == AWAY or (told and text.startswith(TOOLS))
+        told = text == AWAY or (told and tools(text))
     return told
 
 
 def last_words(path):
     """What the session said to the owner, word for word, between their last message and the 50 minutes: its end."""
-    said = []
+    said, tools = [], by_tools(path)
     for _, entry in entries(path):
         text = kf_wait_agent.typed(entry)
         if text == AWAY:
             break
-        if text and not text.startswith(TOOLS):
+        if text and not tools(text):
             said = []
         if entry.get('type') == 'assistant' and not entry.get('isSidechain'):
             said += [p['text'] for p in (entry.get('message') or {}).get('content') or [] if isinstance(p, dict) and p.get('type') == 'text']
@@ -541,7 +558,7 @@ def locked(home, name):
 
 def home_of(s):
     private(KEEP)
-    return private(os.path.join(KEEP, re.sub(r'[^\w-]', '', s['session'])))
+    return private(home(s['session']))
 
 
 def this_session(notes, session=None, transcript=None):
