@@ -71,6 +71,17 @@ FOUR_PATHS = dict(QUEST, paths=[PATH_1, PATH_2,
                                 {'n': 4, 'items': [step(840, 'Old lamp notes', bs.DONE, closed_at='2026-11-20T10:00:00Z'),
                                                    dict(step(841, 'New lamp notes', bs.CLAIMED, what_to_do='Waits on #812 The token bucket.'),
                                                         since='2026-12-02T17:09:00Z')]}])
+# a spec on the Road with its tickets' own paths (#656): two built, one being worked on and one held by it
+SPEC_STEP = dict(step(830, 'Spec: the wicks', bs.WORKING, what_to_do='On it: build-834 (#834).', purpose='New wicks for every lamp.'),
+                 tickets={'built': 2, 'of': 4, 'paths': [
+                     {'n': 'a', 'items': [
+                         step(832, 'Cut the wicks', bs.DONE, purpose='Wicks come cut.'),
+                         barrier(832, 'Cut the wicks', lifted=True, items=[
+                             step(834, 'Dip the wicks', bs.WORKING, what_to_do='On it: build-834.', purpose='Wicks come dipped.'),
+                             barrier(834, 'Dip the wicks', items=[
+                                 step(835, 'Pack the wicks', bs.HELD, what_to_do='An agent does it.', waits_on=[(834, 'Dip the wicks')])])])]},
+                     {'n': 'b', 'items': [step(833, 'Name the wicks', bs.DONE, purpose='Each wick has a name.')]}]})
+SPEC_QUEST = dict(QUEST, paths=[PATH_1, PATH_2, {'n': 3, 'items': [SPEC_STEP]}])
 NO_MILESTONE = {'milestone': None, 'paths': [], 'objective': None, 'tickets': {}}
 
 
@@ -79,6 +90,12 @@ def issue_node(number, title, state='OPEN', labels=(), body='', closed_at=None, 
     return {'number': number, 'title': title, 'url': url(number), 'state': state, 'closedAt': closed_at, 'body': body,
             'labels': {'nodes': [{'name': n} for n in labels]}, 'assignees': {'nodes': [{'login': a} for a in assignees]},
             'blockedBy': {'nodes': list(blocked_by)}}
+
+
+def ticket_node(number, title, state='OPEN', blocked_by=(), comments=(), reason=None):
+    """A spec's ticket as board_quest._specs' answer gives it; `comments` (body, authorAssociation) each."""
+    return {'number': number, 'title': title, 'url': url(number), 'state': state, 'stateReason': reason, 'closedAt': None, 'body': '',
+            'blockedBy': {'nodes': list(blocked_by)}, 'comments': {'nodes': [{'body': b, 'authorAssociation': a} for b, a in comments]}}
 
 
 # the map labelled `milestone:current` as the tracker gives it: a done step and two held behind it; a grilling with a
