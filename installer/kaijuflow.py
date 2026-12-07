@@ -1026,13 +1026,15 @@ def playing_now(laptop, folder):
 # it slept count: the list of the repo's Releases, and of them the highest number above the Version that runs. A Version
 # is offered only Versions no longer marked a pre-release (#643); a Test Version is offered both, pre-releases too. One
 # not signed by the owner, or whose Version file names another number, is passed over for the next highest. When the list
-# or one of those files does not answer, what KaijuFlow was told stays until the next look.
+# or one of those files does not answer, what KaijuFlow was told stays until the next look. Until the list has answered
+# once since the helper started, that is 5 minutes later: Wi-Fi may connect only after login (#705).
 NEWEST_FILE = 'newest-version.json'  # in KaijuFlow's settings folder: what KaijuFlow is told
 PLACE = 'https://api.github.com/repos/ReyesPascal/KaijuFlow/releases'  # GitHub's list, public
 # Root's own word on another list, which beats PLACE: the blank test machine's way to a draft's exact files (#707). Nothing
 # here writes it, and KaijuFlow cannot reach it; what it leads to must be signed all the same.
 ROOTS_PLACE = '/etc/kaijuflow/place'
 LOOK_FOR_VERSION = 6 * 3600  # seconds between looks
+LOOK_AGAIN = 300  # seconds between looks while the list has not answered since the helper started (#705)
 LOOK_LIMIT = 60  # seconds a look's downloads may keep the helper's other jobs waiting
 LIST_SIZE, SMALL = 10 << 20, 64 << 10  # the most bytes read of the list, and of a Version file or a signature
 NOTES = 80_000  # the most letters of notes told: KaijuFlow reads at most 1 MB of the file, and one can take twelve bytes
@@ -1050,11 +1052,13 @@ class Looking:
     def __init__(self, laptop, folder):
         self.laptop, self.folder = laptop, folder
         self.looked = None  # when, by the laptop's clock
+        self.answered = False  # whether the list has, since the helper started
         self.newest = None  # the Newest found by the last look that got an answer; None: nothing newer
 
     def look(self):
         now = self.laptop.wall_clock()
-        if self.looked is not None and abs(now - self.looked) < LOOK_FOR_VERSION:  # abs: a clock set back
+        wait = LOOK_FOR_VERSION if self.answered else LOOK_AGAIN
+        if self.looked is not None and abs(now - self.looked) < wait:  # abs: a clock set back
             return
         self.looked = now
         try:
@@ -1071,6 +1075,7 @@ class Looking:
         releases = json.loads(self.fetch(place, LIST_SIZE))
         if not isinstance(releases, list) or not all(isinstance(r, dict) for r in releases):
             raise Stop(f'{place} did not answer with a list of Releases')
+        self.answered = True
         self.newest = next((n for n in newer(releases, installed) if self.is_signed(n)), None)
         self.tell(place)
 
