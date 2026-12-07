@@ -168,7 +168,7 @@
       "kind": "check miss",
       "step": "play_check",
       "whose": "KaijuFlow",
-      "status": "fix in progress",
+      "status": "proved fixed",
       "match": [
         {
           "rules": 2,
