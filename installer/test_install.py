@@ -53,6 +53,7 @@ class FakeLaptop(kaijuflow.Laptop):
         self.listening, self.published = set(), []  # ports something listens on; `docker ps` Ports lines
         self.answers_after = 3  # health asks before KaijuFlow answers; None: it never does
         self.up_fails = None  # compose up's error, when it fails
+        self.up_too_slow = None  # compose up runs out of time: 'downloading', or 'starting', once its containers are made
         self.downloads = {RELEASE + 'docker-compose.yml': version_compose().encode()}
         self.ran, self.owners, self.asked, self.at_start, self.clock = [], {}, [], None, 0.0
         # the network cards: name -> (a real card, its IPv4 address or None); the card the default route goes out on
@@ -220,7 +221,11 @@ class FakeLaptop(kaijuflow.Laptop):
             return self.docker_image_rm(argv[3])
         if argv[:2] == ['docker', 'compose'] and 'up' in argv:
             self.at_start = snapshot(cwd)
-            self.compose_up(cwd)
+            if self.up_too_slow != 'downloading':  # compose downloads every image before it makes anything
+                self.compose_up(cwd)
+            if self.up_too_slow:  # the real runner, on a program that outlasts its limit
+                with mock.patch.object(self, 'run_limit', 0.05):
+                    return super().run(['sleep', '30'])
             return (1, '', self.up_fails) if self.up_fails else (0, '', '')
         if argv[:2] == ['docker', 'compose'] and 'ps' in argv:
             return 0, ('{"Service":"altmount","State":"running","Health":"healthy"}\n'
@@ -244,14 +249,14 @@ class FakeLaptop(kaijuflow.Laptop):
     # --- Docker's own things (#570)
     def compose_up(self, folder):
         """What compose up leaves: the folder's images pulled, its network, and its two containers, running; when compose
-        up fails, AltMount unhealthy and KaijuFlow made but never started (a half install)."""
+        up fails or runs out of time, AltMount running and KaijuFlow made but never started (a half install)."""
         with open(os.path.join(folder, 'docker-compose.yml')) as f:
             text = f.read()
         project = re.search(r'^name: (\S+)$', text, re.M).group(1)
         refs = dict(re.findall(r'^  (\w+):\n(?:    .*\n|\s*\n|    #.*\n)*?    image: (\S+)$', text, re.M))
         self.images.update(stored(r) for r in refs.values())
         self.networks = [n for n in self.networks if n[0] != f'{project}_default'] + [(f'{project}_default', project)]
-        for name, state in (('altmount', 'running'), ('kaijuflow', 'created' if self.up_fails else 'running')):
+        for name, state in (('altmount', 'running'), ('kaijuflow', 'created' if self.up_fails or self.up_too_slow else 'running')):
             self.containers = [c for c in self.containers if c['name'] != f'{project}-{name}-1']
             self.containers.append(dict(name=f'{project}-{name}-1', project=project, state=state, working_dir=folder,
                                         image=refs[name]))
@@ -550,6 +555,29 @@ class Start(Install):
         self.assertIn('KaijuFlow did not start:\n  dependency failed to start: container kaijuflow-altmount-1 is unhealthy',
                       out)
         self.assert_says_what_is_not_running(out)
+
+    def test_a_download_that_runs_out_of_time_says_to_copy_the_install_line_again_which_carries_on(self):
+        self.laptop.up_too_slow = 'downloading'
+        code, out = self.install()
+        self.assertEqual(code, 1)
+        self.assertIn('Copy the install line again: it carries on', out)
+        self.assertNotIn('removal line', out)
+        self.assertNotIn('KaijuFlow does not answer', out)  # nothing was started yet
+        self.assertNotIn('KaijuFlow is running.', out)
+        self.laptop.up_too_slow = None
+        code, out = self.install()
+        self.assertEqual(code, 0, out)
+        self.assertIn('KaijuFlow is running.', out)
+
+    def test_a_start_that_runs_out_of_time_with_a_container_running_leads_to_the_removal_line(self):
+        """The install line refuses while a container of KaijuFlow's runs, so it is not the advice here."""
+        self.laptop.up_too_slow = 'starting'
+        code, out = self.install()
+        self.assertEqual(code, 1)
+        self.assertIn('KaijuFlow did not start:', out)
+        self.assert_says_what_is_not_running(out)
+        self.assertIn('the removal line on the Release page takes it off', out)
+        self.assertNotIn('Copy the install line again', out)
 
 
 class Icon(Install):
