@@ -57,12 +57,13 @@ const config = root + '/config', alive = config + '/helper-alive', left = config
 let minute = 0;
 const renew = () => { fs.writeFileSync(alive, ''); fs.utimesSync(alive, 1_800_000_000, 1_800_000_000 + 60 * ++minute); };
 const leftFrom = () => fs.readdirSync(left).sort().map((f) => fs.readFileSync(`${left}/${f}`, 'utf8'));
-/** The rescue program empties the folder; the day's one try is free again, and KaijuFlow starts with `version`. */
+/** The rescue program empties the folder; the day's one try is free again (or `tried` is kept), and KaijuFlow starts with `version`. */
 const env = { KAIJUFLOW_VERSION: '0.1.1',
   NODE_OPTIONS: '--import=data:text/javascript,' + encodeURIComponent('const s=globalThis.setInterval;globalThis.setInterval=(f,ms,...a)=>s(f,ms===60000?50:ms,...a);') };
-const again = async (version) => {
+const again = async (version, tried) => {
   env.KAIJUFLOW_VERSION = version;
   for (const f of [left, state]) fs.rmSync(f, { recursive: true, force: true });
+  if (tried) fs.writeFileSync(state, JSON.stringify(tried));
   await world.restart();
 };
 
@@ -138,6 +139,16 @@ try {
     await until('the line', async () => (await line()) !== null);
     assert.equal(fs.existsSync(left), false);
     assert.match(await line(), / repair v0\.2\.0$/);
+  });
+
+  await check('the line never names an older Version that was fetched before an update', async () => {
+    listUp = false;
+    await again('0.2.0', { at: 0, left: true, tag: 'v0.1.3' });
+    await until('the line', async () => (await line()) !== null);
+    assert.match(await line(), / repair v0\.2\.0$/);
+    await again('0.1.2', { at: 0, left: true, tag: 'v0.1.3' });
+    await until('the line', async () => (await line()) !== null);
+    assert.match(await line(), / repair v0\.1\.3$/);
   });
 
   await check('GitHub not answering leaves nothing, is not asked again within the hour, and the line is shown', async () => {

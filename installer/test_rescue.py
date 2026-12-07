@@ -476,6 +476,16 @@ class AHelperKaijuFlowFetched(Rescue):
             self.refused('update is under way')
             os.remove(f'{self.place}/{mark}')
 
+    def test_a_power_cut_while_now_was_replaced_hides_no_number(self):
+        """The helper mends it as it starts; a dead one does not."""
+        os.rename(f'{self.place}/now', f'{self.place}/.now.old')
+        put(f'{self.place}/.now.new/kaijuflow-version.json', version_file('0.1.2', B))
+        self.leave(number='0.1.1')
+        self.refused('older than 0.1.2')
+        self.leave()
+        self.look()
+        self.assertEqual(self.laptop.running, B)
+
     def test_without_the_running_versions_file_none_is_taken(self):
         os.remove(f'{self.place}/now/kaijuflow-version.json')
         self.leave()

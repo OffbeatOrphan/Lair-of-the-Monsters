@@ -299,7 +299,10 @@ def order(number):
 
 
 def running_version(laptop):
-    return (read_json(laptop, f'{PLACE}/now', VERSION_FILE) or {}).get('version')
+    version = read_json(laptop, f'{PLACE}/now', VERSION_FILE)
+    if version is None:  # the power went while the helper was replacing now/
+        version = read_json(laptop, f'{PLACE}/.now.new', VERSION_FILE) or {}
+    return version.get('version')
 
 
 def sha256(data):
