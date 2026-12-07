@@ -176,5 +176,46 @@ class Which(Looking):
         self.assertIsNone(self.offered(self.release('0.1.0')))
 
 
+class Signed(Looking):
+    def test_a_release_not_signed_by_the_owner_or_naming_another_number_is_passed_over_and_said(self):
+        """Each is never offered, alone or above a signed one, which still is."""
+        good = self.release('0.1.2')
+        theirs = self.release('0.1.2')['assets'][1]['browser_download_url']
+        for why, bad in (('no signature', dict(signature=b'')), ('a stranger', dict(key=self.stranger)),
+                         ('a cut one', dict(signature=b'short')), ('another number', dict(names='0.1.2')),
+                         ("a Test Version's", dict(names='0.1.3-test.1')),
+                         ("another Release's signature", dict(signature=self.laptop.downloads[theirs]))):
+            with self.subTest(why):
+                release = self.release('0.1.3', **bad)
+                self.assertIsNone(self.offered(release))
+                self.assertIn('0.1.3', self.said)
+                self.assertEqual(self.offered(release, good), '0.1.2')
+                self.assertEqual(self.told()['notes'], 'Notes of 0.1.2')
+
+    def test_a_signed_file_that_is_no_version_file_is_passed_over(self):
+        for text in (b'not json', b'[]', b'\xff', b'[' * 60_000):
+            release = self.release('0.1.3')
+            urls = [a['browser_download_url'] for a in release['assets']]
+            self.laptop.downloads.update(zip(urls, (text, self.key.sign(text))))
+            self.assertEqual(self.offered(release, self.release('0.1.2')), '0.1.2', text[:9])
+
+    def test_a_file_gone_from_its_address_is_passed_over(self):
+        for i in (0, 1):
+            release = self.release('0.1.3')
+            del self.laptop.downloads[release['assets'][i]['browser_download_url']]
+            self.assertEqual(self.offered(release, self.release('0.1.2')), '0.1.2')
+
+    def test_only_web_addresses_are_downloaded(self):
+        release = self.release('0.1.3')
+        for address in ('file:///etc/hostname', 'ftp://files.example/x', None, 7, ['https://x']):
+            release['assets'][1]['browser_download_url'] = address
+            self.assertEqual(self.offered(release, self.release('0.1.2')), '0.1.2')
+            self.assertNotIn(address, self.laptop.asked)
+
+    def test_without_a_rescue_program_that_works_nothing_is_offered(self):
+        self.put(f'{HELPERS}/rescue.py', 'broken(')
+        self.assertIsNone(self.offered(self.release('0.1.2')))
+
+
 if __name__ == '__main__':
     unittest.main()

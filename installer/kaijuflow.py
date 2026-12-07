@@ -1024,6 +1024,7 @@ def playing_now(laptop, folder):
 NEWEST_FILE = 'newest-version.json'  # in KaijuFlow's settings folder: what KaijuFlow is told
 PLACE = 'https://api.github.com/repos/ReyesPascal/KaijuFlow/releases'  # GitHub's list, public
 LOOK_FOR_VERSION = 6 * 3600  # seconds between looks
+SMALL = 64 * 1024  # the most bytes read of a Version file or a signature
 NUMBER = re.compile(r'\d{1,9}\.\d{1,9}\.\d{1,9}(-test\.\d{1,9})?', re.ASCII)  # 0.1.2, or a Test Version's 0.1.2-test.1
 
 
@@ -1049,8 +1050,36 @@ class Looking:
         if installed is None:
             return
         releases = json.loads(self.laptop.download(PLACE, 10))
-        self.newest = next(iter(newer(releases, installed)), None)
+        self.newest = next((n for n in newer(releases, installed) if self.is_signed(n)), None)
         self.tell(PLACE)
+
+    def is_signed(self, found):
+        """Whether the Release's Version file is signed by the owner, as the rescue program says, and names its number."""
+        why = self.not_signed(found)
+        if why:
+            print(f'KaijuFlow {found.number} is passed over: {why}', file=sys.stderr, flush=True)
+        return not why
+
+    def not_signed(self, found):
+        files = {}
+        for name in (SIGNATURE_FILE, VERSION_FILE):
+            address = found.files.get(name)
+            if not is_address(address):
+                return f'its Release has no {name}'
+            try:
+                files[name] = self.laptop.download(address, 10, SMALL)
+            except NotThere:
+                return f'its {name} is not there'
+        with tempfile.TemporaryDirectory(prefix='kaijuflow-') as place:  # root's alone
+            for name, data in files.items():
+                with open(os.path.join(place, name), 'wb') as f:
+                    f.write(data)
+            rescue = os.path.join(self.laptop.system_path(HELPER_PLACE), RESCUE_FILE)
+            code = self.laptop.run([PYTHON, '-I', rescue, 'check', *(os.path.join(place, n) for n in (VERSION_FILE, SIGNATURE_FILE))])[0]
+        if code != 0:
+            return "its Version file was not found to be signed by the owner"
+        named = number_in(files[VERSION_FILE])
+        return None if named == found.number else f'its Version file names {named}'
 
     def tell(self, place):
         number, notes, _ = self.newest or (None, '', None)
@@ -1061,11 +1090,25 @@ class Looking:
             swap_in(self.laptop, config, NEWEST_FILE, (json.dumps(told, indent=2) + '\n').encode(), owner.st_uid, owner.st_gid)
 
 
+def is_address(address):
+    return isinstance(address, str) and address.startswith(('https://', 'http://'))
+
+
+def number_in(version_file):
+    """The number a Version file's bytes name, or None."""
+    try:
+        version = json.loads(version_file)
+    except (ValueError, RecursionError):
+        return None
+    named = version.get('version') if isinstance(version, dict) else None
+    return named if isinstance(named, str) and NUMBER.fullmatch(named) else None
+
+
 def installed_number(laptop):
     """The number of the Version that runs, from the helper's own folder; None when it cannot be read."""
     try:
         with open(os.path.join(laptop.system_path(HELPER_PLACE), NOW, VERSION_FILE), 'rb') as f:
-            return json.loads(f.read())['version']
+            return number_in(f.read())
     except OSError:
         return None
 
