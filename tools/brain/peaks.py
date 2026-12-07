@@ -8,7 +8,8 @@ Measuring only: nothing here changes a split, a limit or a setting.
 - AltMount: it keeps no peak (~/kaijuflow-notes/research/altmount-connection-facts.md), so a Poller reads its pool
   metrics (`GET /api/system/pool/metrics`, `used_connections` and `max_connections` per provider, summed) every POLL_S
   while a play runs, from its list request to the end of the watch, and keeps the largest. The figure is AltMount's
-  whole pool, every stream and check, and an idle session counts for 2 min after its last use.
+  whole pool, every stream and check, and an idle session counts for 2 min after its last use. A kept play's evidence
+  folder has every read with its time (evidence.POOL, #468).
 - A play is marked when a Head start's check ran on after its video started: a `play_check` line of the visit that
   ended after the visit's first `played` line, so KaijuFlow's checks and AltMount's stream used connections at once.
 
@@ -192,10 +193,11 @@ def pool_of(test_dir):
 class Poller:
     """Reads `pool.read()` at once, every `every` seconds in a thread, and once more at stop(), keeping the largest
     `used` and the `max` it was read with. stop() gives {'peak', 'max', 'reads', 'unread'} (`peak` None when no read
-    answered: `unread` reads failed)."""
+    answered: `unread` reads failed). `samples` holds each read that answered, {'t', 'used', 'max'}, `t` the time of its
+    answer by `now()`, for the play's evidence folder (#468)."""
 
-    def __init__(self, pool, every=POLL_S):
-        self.pool, self.every = pool, every
+    def __init__(self, pool, now, every=POLL_S):
+        self.pool, self.now, self.every, self.samples = pool, now, every, []
         self.peak, self.max, self.reads, self.unread = None, None, 0, 0
         self._stop, self._lock = threading.Event(), threading.Lock()
         self._thread = threading.Thread(target=self._run, daemon=True)
@@ -203,12 +205,14 @@ class Poller:
     def _sample(self):
         try:
             used, most = self.pool.read()
+            t = br.iso(self.now())
         except Exception:  # noqa: BLE001  (AltMount down or restarting: the play goes on, the read is counted unread)
             with self._lock:
                 self.unread += 1
             return
         with self._lock:
             self.reads += 1
+            self.samples.append({'t': t, 'used': used, 'max': most})
             if self.peak is None or used > self.peak:
                 self.peak = used
             self.max = most if self.max is None else max(self.max, most)

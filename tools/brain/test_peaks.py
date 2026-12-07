@@ -19,10 +19,11 @@ import unittest
 
 import brainreport as br
 import brainrun
+import evidence
 import peaks
 import test_drill
 from test_diagnosis import casebook_copy
-from test_evidence import WITCHER
+from test_evidence import WITCHER, FailedPlayWorld, run_failed_check
 from test_fullcheck import FOLDER as FULL_FOLDER, FullWorld, full_cfg, run_full
 from test_quickcheck import CheckWorld, check_cfg, read, run_check
 
@@ -285,6 +286,73 @@ class DrillDownPeaksTest(Fake):
         (play,) = json.loads(read(os.path.join(folder, peaks.PEAKS_FILE)))['plays']
         self.assertEqual((play['kaijuflow'], play['altmount']['peak']), ({'peak': 4, 'cap': 8}, 11))
         self.assertIn(f'| {WITCHER[2]} | 4 of 8 | 11 of 20 | no |', read(os.path.join(folder, 'report.md')))
+
+
+class PoolReadsTest(Fake):
+    """#468: a kept play's evidence folder holds AltMount's pool reads with their times, so a Clue can tell a pool that was
+    full during the import from one full during the watch."""
+    FOLDER = os.path.join('evidence', '01-the-witcher-s01e01')
+
+    def failed_check(self, at_start=IDLE, at_end=IDLE, url=None):
+        """A check whose first play fails: AltMount's pool is at `at_start` at its list request (19:10:20, after the reset) and at
+        `at_end` at its end (19:12:32), and at 14 during the plays after it. `url` an AltMount other than the fake."""
+        fake, test_dir = self.fake, None
+
+        def in_use(used):  # until a third read is asked: the one before it was asked after `used` was set, and is kept
+            fake.used = used
+            give_up, answered = time.monotonic() + 5, fake.reads
+            while url is None and fake.reads < answered + 3 and time.monotonic() < give_up:
+                time.sleep(0.005)
+
+        class World(FailedPlayWorld):
+            def altmount_pool(self):
+                return peaks.pool_of(test_dir)
+
+            def check_visit(self, kind, vid, pause_s, *rest, step=None):
+                first = vid == WITCHER[1]
+                in_use(at_start if first else 14)
+                got = super().check_visit(kind, vid, pause_s, *rest, step=step)
+                in_use(at_end if first else 14)
+                return got
+        fake.used = at_start  # the poller's first read can come before check_visit
+        cfg = self.cfg()
+        test_dir = cfg['test_dir']
+        kaijuflow_config(test_dir, url or fake.url)
+        world = World()
+        world.case, world.cases = self, cfg['cases']
+        code, out = run_check(cfg, world)
+        self.assertEqual(code, brainrun.EXIT_FAILS, out)
+        return os.path.join(cfg['runs_root'], '2026-11-23T191000Z-quick-check')
+
+    def test_a_kept_play_has_its_pool_reads_with_their_times_and_none_of_the_next_plays(self):
+        folder = self.failed_check(at_start=20, at_end=3)
+        reads = evidence.read(os.path.join(folder, self.FOLDER)).pool
+        self.assertIn({'t': '2026-11-23T19:10:20.000Z', 'used': 20, 'max': MAX}, reads)
+        self.assertIn({'t': '2026-11-23T19:12:32.000Z', 'used': 3, 'max': MAX}, reads)
+        self.assertEqual({r['used'] for r in reads}, {20, 3}, 'the next plays had 14 in use')
+        self.assertEqual([r['t'] for r in reads], sorted(r['t'] for r in reads))
+        first = json.loads(read(os.path.join(folder, peaks.PEAKS_FILE)))['plays'][0]['altmount']
+        self.assertEqual(first, {'peak': 20, 'max': MAX, 'reads': len(reads), 'unread': first['unread']}, 'peaks.json as it was')
+
+    def test_with_no_read_answered_the_folder_is_kept_without_pool_reads(self):
+        folder = os.path.join(self.failed_check(url='http://127.0.0.1:9'), self.FOLDER)  # nothing listens there
+        self.assertFalse(os.path.exists(os.path.join(folder, evidence.POOL)))
+        saved = evidence.read(folder)
+        self.assertEqual(saved.pool, [])
+        self.assertTrue(saved.steps)
+
+    def test_reads_from_outside_the_plays_window_are_left_out(self):
+        _, _, folder, world = run_failed_check(self)
+        raw = json.loads(read(os.path.join(folder, 'raw.json')))
+        visit = dict(raw['visits'][0], t_start='2026-11-23T19:12:12.663Z', t_end='2026-11-23T19:12:32.000Z')
+        times = ['2026-11-23T19:12:12.662Z', '2026-11-23T19:12:12.663Z', '2026-11-23T19:12:20.100Z',
+                 '2026-11-23T19:12:32.000Z', '2026-11-23T19:12:32.001Z']
+        world.check_answers = lambda: None  # the check's store is gone
+        play = {'check': 'c', 'kind': 'quick check', 'visit': visit, 'outcome': raw['outcomes'][0], 'kf_text': '', 'be_text': '',
+                'pool': [{'t': t, 'used': n, 'max': MAX} for n, t in enumerate(times)], 'settings': {}, 'commit': None,
+                'head': None, 'dirty': False, 'until': '2026-11-23T19:12:40.000Z'}
+        rel = evidence.save(os.path.join(folder, 'again'), 1, play, world)
+        self.assertEqual([r['used'] for r in evidence.read(os.path.join(folder, 'again', rel)).pool], [1, 2, 3])
 
 
 class FullCheckPeaksTest(Fake):
