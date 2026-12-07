@@ -1061,11 +1061,14 @@ def remove_helper(laptop):
 # video plays, at each look (#569); looking for a newer Version (#712). The rest of the Updater's work joins this loop later.
 ROUND = 60  # seconds between rounds
 LOOK = 15  # seconds between looks at the "playing" file
+ASK = 5  # seconds between looks for a request to update
 
 
 def run(laptop, folder, port):
     print(f'KaijuFlow\'s helper, for {folder} on port {port}', flush=True)
     awake, looking, alive = Awake(laptop, folder), Looking(laptop, folder), Alive(laptop, folder)
+    handing = HandOver(laptop, folder, port, looking, alive)
+    handing.start()
     last_round = None
     while True:
         new_round = last_round is None or laptop.now() - last_round >= ROUND
@@ -1076,7 +1079,9 @@ def run(laptop, folder, port):
         looking.look()
         if new_round:
             alive.renew()  # last: only a helper that got through the whole round is alive
-        laptop.sleep(LOOK)
+        for _ in range(LOOK // ASK):
+            handing.look()
+            laptop.sleep(ASK)
 
 
 # Signs of life (#704): two files whose time is all that counts. KaijuFlow reads config/helper-alive and fetches a fresh
@@ -1373,6 +1378,109 @@ def newer(releases, installed):
         notes = r.get('body') if isinstance(r.get('body'), str) else ''
         found.append(Newest(this, notes[:NOTES], files))
     return sorted(found, key=lambda n: number(n.number), reverse=True)
+
+
+# Handing over (#580, spec #574, "The update", steps 1 to 4): the first step of every update, done by the helper already on
+# the laptop. It takes KaijuFlow's request, fetches the new Version's helper, checks it and puts it in place; that one
+# does the rest. A mistake here cannot be mended by an update, so it is kept small. Until the new Version's update passed,
+# the helper before is in last-working/, and the mark (hand-over.json) has the rescue program put it back when the new one
+# gives no sign of life. Beside the fixed form's fields the mark holds the new helper's fingerprint (`helper`), so that only
+# that program takes over, its Release's addresses (`files`), and what the result repeats (`again`, `clickedAt`).
+REQUEST_FILE, RESULT_FILE = 'update-request', 'update-result.json'  # in KaijuFlow's settings folder
+REQUEST = re.compile(rf'update (again )?to ({NUMBER.pattern})\n?', re.ASCII)
+PROGRAM_SIZE = 5 << 20  # the most bytes read of a helper's program
+
+
+class HandOver:
+    def __init__(self, laptop, folder, port, looking, alive):
+        self.laptop, self.folder, self.port, self.looking, self.alive = laptop, folder, port, looking, alive
+        self.place = laptop.system_path(HELPER_PLACE)
+
+    def look(self):
+        """Takes KaijuFlow's request, when there is one."""
+        try:
+            with settings_folder(self.folder) as config:
+                with open_entry(config, REQUEST_FILE) as fd:
+                    words, left = os.read(fd, 100).decode(errors='replace'), os.fstat(fd).st_mtime
+                os.unlink(REQUEST_FILE, dir_fd=config)
+        except OSError:
+            return
+        asked = REQUEST.fullmatch(words)
+        self.hand_over({'from': installed_number(self.laptop), 'to': asked[2], 'why': 'update',
+                        'when': iso(self.laptop.wall_clock()), 'started': False, 'again': bool(asked[1]), 'clickedAt': iso(left)})
+
+    def hand_over(self, mark):
+        self.tell(mark, 'updating')
+        program = self.fetch(mark['to'])
+        mark.update(helper=fingerprint(program), files=self.looking.newest.files)
+        self.keep(f'{HELPER_PLACE}/{LAST_WORKING}', PROGRAM_FILE, self.read(HELPER_PLACE, PROGRAM_FILE))
+        self.keep(f'{HELPER_PLACE}/{LAST_WORKING}', HELPER_UNIT, self.read(UNIT_PLACE, HELPER_UNIT))
+        self.leave(mark)
+        self.keep(HELPER_PLACE, PROGRAM_FILE, program)
+        self.restart()
+
+    def fetch(self, wanted):
+        """The new Version's helper."""
+        self.looking.until = self.laptop.now() + LOOK_LIMIT
+        return self.looking.fetch(self.looking.newest.files[PROGRAM_FILE], PROGRAM_SIZE)
+
+    def start(self):
+        """As the helper starts: when it is the one a hand-over put in, it takes over."""
+        mark = read_mark(self.laptop)
+        if mark is None:
+            return
+        self.leave({**mark, 'started': True})
+        update(self.laptop, self.folder, self.port, mark, self.alive)
+
+    def restart(self):
+        systemctl(self.laptop, ['restart', HELPER_UNIT])
+
+    def tell(self, mark, state, failed=''):
+        """Writes how the update goes, for KaijuFlow."""
+        told = {'state': state, 'from': mark.get('from'), 'to': mark.get('to'), 'failed': failed,
+                'again': mark.get('again') is True, 'clickedAt': mark.get('clickedAt'), 'at': iso(self.laptop.wall_clock())}
+        try:
+            with settings_folder(self.folder) as config:
+                owner = os.fstat(config)  # the file belongs to the settings folder's owner
+                swap_in(self.laptop, config, RESULT_FILE, (json.dumps(told, indent=2) + '\n').encode(), owner.st_uid,
+                        owner.st_gid)
+        except OSError as e:
+            print(f'Could not write {RESULT_FILE} in {self.folder}/config: {e}', file=sys.stderr, flush=True)
+
+    def leave(self, mark):
+        self.keep(HELPER_PLACE, HAND_OVER, (json.dumps(mark) + '\n').encode())
+
+    def keep(self, place, name, data):
+        write_as_root(self.laptop, place, name, data)
+
+    def read(self, place, name):
+        with open(os.path.join(self.laptop.system_path(place), name), 'rb') as f:
+            return f.read()
+
+
+def update(laptop, folder, port, mark, alive):
+    """The update to the Version this helper came with (#578)."""
+    raise Stop('This Version cannot be updated to yet.')
+
+
+def read_mark(laptop):
+    """The hand-over's mark; {} when it cannot be read, None when there is none."""
+    try:
+        with open(os.path.join(laptop.system_path(HELPER_PLACE), HAND_OVER), 'rb') as f:
+            mark = json.loads(f.read())
+    except FileNotFoundError:
+        return None
+    except ValueError:
+        return {}
+    return mark if isinstance(mark, dict) else {}
+
+
+def fingerprint(data):
+    return 'sha256:' + hashlib.sha256(data).hexdigest()
+
+
+def iso(seconds):
+    return time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(seconds))
 
 
 def settings_folder(folder):
