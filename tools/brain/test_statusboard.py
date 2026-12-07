@@ -470,16 +470,21 @@ const asked = [], scrolls = [], board = {innerHTML: 'old contents'};
 let reloaded = false;
 const win = {scrollX: 0, scrollY: 1234, scrollTo: (x, y) => scrolls.push([x, y]),
   location: {reload: () => { reloaded = true; }}};
-const ctx = {window: win, location: win.location, scrollTo: win.scrollTo, setInterval: () => 0, Date, isNaN, String, Math, JSON,
-  document: {getElementById: id => id === 'board' ? board : null, querySelectorAll: () => []},
+// two specs' folds: the owner clicks #830's shut, then new contents come with both open again
+const clicks = [], fold = (n, open) => ({dataset: {fold: n}, open});
+let folds = [fold('830', true), fold('840', true)];
+const ctx = {window: win, addEventListener: (kind, f) => clicks.push(f), location: win.location, scrollTo: win.scrollTo, setInterval: () => 0, Date, isNaN, String, Math, JSON,
+  document: {getElementById: id => id === 'board' ? board : null, querySelectorAll: q => q.startsWith('details') ? folds : []},
   fetch: async url => { asked.push(url); const a = answers[url]; return {ok: true, json: async () => a, text: async () => a}; }};
 vm.createContext(ctx);
 vm.runInContext(script, ctx);
 (async () => {
+  clicks.forEach(f => f({target: {closest: q => q === 'details.mini>summary' ? {parentElement: folds[0]} : null}}));
+  folds = [fold('830', true), fold('840', true)];
   const first = await win.kfNews();
   const html1 = board.innerHTML;
   const second = await win.kfNews();
-  process.stdout.write(JSON.stringify({first, second, html1, asked, scrolls, reloaded}));
+  process.stdout.write(JSON.stringify({first, second, html1, asked, scrolls, reloaded, open: folds.map(f => f.open)}));
 })();
 """
 
@@ -499,6 +504,7 @@ class InPlaceUpdate(unittest.TestCase):
         self.assertEqual(got['first'], True)
         self.assertEqual(got['html1'], '<p>new contents</p>')
         self.assertEqual(got['scrolls'], [[0, 1234]])  # the scroll kept
+        self.assertEqual(got['open'], [False, True])  # a spec's fold the owner clicked stays so (#656)
         self.assertFalse(got['reloaded'])
         self.assertEqual(got['second'], False)  # the same stamp again: nothing swapped
         self.assertEqual(got['asked'], ['/stamp', '/board', '/stamp'])
