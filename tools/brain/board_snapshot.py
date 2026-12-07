@@ -20,7 +20,8 @@ One snapshot is a dict:
                                               cannot read is in `feeds`, said in its own section)
 
 NowFile (written by `kf-now`, one per session, #505):
-    session      the session's name (herdr's)          at        ISO UTC time written
+    session      the session's name (herdr's), or its pane's id          at        ISO UTC time written
+    called       only for a session with no name: its title in the terminal, what the page calls it (board_who.called)
     doing        what it is doing                       ticket    int or None: the ticket (or spec) it is on
     next         what comes next                        waits_on  'owner', 'agent', an int (a ticket) or None
     story        "How you got here", one sentence       how       "What to do": the words or command to type
@@ -50,14 +51,14 @@ Barrier: kind 'barrier'; holder {'number', 'title'} (the step whose being done l
 
 Agent (#509; `kf-agent`'s record joined with herdr; only agents in the KaijuFlow repo, its worktrees or the notes,
 never the newest lead session, whose now-file is `now`):
-    name; ticket (int or None: from its kf-agent record only, never its title); doing (what it is doing); status (one of AGENT_STATUS: 'working' and
+    name (or its pane's id); called (the title of one with no name, or ''); ticket (int or None: from its kf-agent record only, never its title); doing (what it is doing); status (one of AGENT_STATUS: 'working' and
     'asking' (blocked) from herdr; an agent with a report is else judged by kf_wait_agent.py (#607, #620): 'finished',
     'missing', 'stopped', 'quiet', 'working' between turns, 'checking' until judged; one without is 'idle'; another live
     lead is 'leading'); why (the first reason of that answer in plain words, or ''); branch (its worktree's, or None); report (its report
     path: the last it was asked for, or None); progress ({'updated': ISO, 'last': str}, the newest `<report>-progress.md` of those it was asked for, or None); cwd
 
 SideQuest (#510, #653; off the Road and off a paused Milestone): kind ('pr' or 'issue'); number; title; url; why (a stuck
-    PR's reason, or ''); state (FREE, HELD: it waits on another, WORKING, CLAIMED: no session is on it, or DONE: since the
+    PR's reason, or ''); state (FREE, HELD: it waits on another, NEXT: picked by the owner and it waits on another picked one (#656), WORKING, CLAIMED: no session is on it, or DONE: since the
     Milestone was set); on (who is on it or what it waits on, in words, or ''; board_who.py); say (the words that start it or
     pick it up, or ''); an issue's also saved (where a saved one stands, or '')
 
@@ -70,10 +71,10 @@ Feed (#511, board_feeds.Keeper): name ('GitHub', 'herdr', 'the now-file', 'the m
 """
 
 # a step's states (#501, "States"), in the order the facts decide them
-DONE, WORKING, CLAIMED, NEEDS_YOU, HELD, NOT_A_TICKET, FREE, STUCK = (
-    'done', 'working', 'claimed', 'needs-you', 'held', 'not-a-ticket', 'free', 'stuck')
+DONE, WORKING, CLAIMED, NEEDS_YOU, HELD, NOT_A_TICKET, FREE, STUCK, NEXT = (  # NEXT: a side quest's only
+    'done', 'working', 'claimed', 'needs-you', 'held', 'not-a-ticket', 'free', 'stuck', 'next')
 STATES = {DONE: 'done', WORKING: 'being worked on', CLAIMED: 'claimed, waiting', NEEDS_YOU: 'needs you', HELD: 'held back',
-          NOT_A_TICKET: 'not a ticket yet', FREE: 'free to start', STUCK: 'stuck'}
+          NOT_A_TICKET: 'not a ticket yet', FREE: 'free to start', STUCK: 'stuck', NEXT: 'next in line'}
 
 AGENT_STATUS = {'working': 'working', 'asking': 'asking you', 'finished': 'finished', 'idle': 'idle', 'leading': 'leads',
                 'missing': 'says finished, but something is missing', 'stopped': 'stopped', 'quiet': 'is quiet too long',

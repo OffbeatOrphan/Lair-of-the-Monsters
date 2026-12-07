@@ -57,7 +57,7 @@ from kf_state import NOTES, REPO_DIR, board_asked  # noqa: E402
 RUNS = os.path.join(NOTES, 'brain-runs')
 PORT = 8479
 TRACKER_EVERY = 120  # seconds between gh calls (#501: GitHub every 2 minutes)
-SETTLE = 20  # seconds GitHub's answer may lag behind a write: after milestone.py ran, gh is asked until a call began this long after it
+SETTLE = 20  # seconds GitHub's answer may lag behind a write: after milestone.py or sidequest.py ran, gh is asked until a call began this long after it
 LOCAL_EVERY = 10  # seconds between reads of herdr, processes and notes (#501: every 10 seconds)
 SERVICE = os.path.expanduser('~/.config/systemd/user/kf-statusboard.service')
 

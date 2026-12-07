@@ -24,6 +24,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # python3 -I leaves it off sys.path
 import board_now  # noqa: E402
+import board_who  # noqa: E402
 import ctx_nudge  # noqa: E402
 import kf_state  # noqa: E402
 from board_quest import done_list  # noqa: E402
@@ -116,7 +117,7 @@ def sessions_waiting(answer):
     except (TypeError, ValueError, AttributeError):
         return ['(herdr did not answer: which sessions wait is not known)']
     leads = board_now.read_leads(kf_state.NOTES, live)[0]
-    return [plain(f"{n['session']}: " + (f"paused by the owner: {n['paused']}" if n['paused'] else f"{n['doing']}. {n['how'] or ''}"))
+    return [plain(f"{board_who.called(n)}: " + (f"paused by the owner: {n['paused']}" if n['paused'] else f"{n['doing']}. {n['how'] or ''}"))
             for n in leads if n['paused'] or n['waits_on'] == 'owner']
 
 

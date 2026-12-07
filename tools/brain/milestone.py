@@ -338,7 +338,7 @@ def go_to(tracker, m, list_agents, notes):
         if free:
             said.append(f"Free to start again: {', '.join(f'#{n}' for n in free)}")
         if kept:
-            who = sorted({x for n in kept for x in (*(d['session'] for d in on[n]['leads']), *(a['name'] for a in on[n]['agents']))})
+            who = sorted({x for n in kept for x in map(board_who.called, (*on[n]['leads'], *on[n]['agents']))})
             said.append(f"Still claimed, a live session is on it: {', '.join(f'#{n}' for n in kept)} ({', '.join(who)})")
     tracker.switch(m)
     return said

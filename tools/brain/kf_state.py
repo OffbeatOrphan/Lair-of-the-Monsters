@@ -1,7 +1,7 @@
 """KaijuFlow's live state files in the notes (#501): one small JSON file per session or agent in a folder of the notes
 (`~/kaijuflow-notes/<folder>/<name>.json`), written whole so a reader never sees half of one, and kept out of the
 notes' git. `kf-now`'s now-files (kf_now.py, folder `now`) and `kf-agent`'s records (kf_agent_record.py, folder
-`agents`) are kept here; the status board reads both. So is milestone.py's word to the board to read GitHub again (folder
+`agents`) are kept here; the status board reads both. So is milestone.py's and sidequest.py's word to the board to read GitHub again (folder
 `board`, #656). Also the paths the board's parts share."""
 import argparse
 import datetime
