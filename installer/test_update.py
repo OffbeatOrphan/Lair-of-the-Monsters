@@ -1,6 +1,6 @@
 """Tests for the update itself, done by the new Version's Kaiju Version Helper (#578, spec #574, "The update", steps 5 to 10),
-on test_hand_over.py's stand-in laptop: a request from KaijuFlow, A's helper handing over, B's (this repo's program) doing the
-update and the real rescue program looking every minute. Docker is a stand-in that holds containers and images; its
+and for going back by itself when it fails (#579), on test_hand_over.py's stand-in laptop: a request from KaijuFlow, A's
+helper handing over, B's (this repo's program) doing the update and the real rescue program looking every minute. Docker is a stand-in that holds containers and images; its
 KaijuFlow answers with its Version's number and writes the start-up check as KaijuFlow does.
     python3 -I -m unittest discover -s installer -p 'test_update.py'
 """
@@ -17,6 +17,7 @@ import kaijuflow
 import test_hand_over
 from test_hand_over import A, HELPERS, OTHER_UNIT, UNIT, helper
 from test_install import REPO, publishversion, snapshot, stored, tree
+from test_rescue import full_disk
 from test_signature import rescue_program
 
 B = helper(then='# the helper of 0.1.2')
@@ -51,10 +52,15 @@ class UpdateLaptop(test_hand_over.ServiceLaptop):
         self.registry = {stored(i) for n in ('0.1.0', '0.1.1', '0.1.2') for i in images(n)}
         self.pull_minutes = 0  # what each pull takes
         self.steps = []  # what was done to Docker's things, in order, with the folder as it was then
+        self.docker_down = False  # Docker answers nothing
         self.stop_fails = None  # Docker's words when it does not stop KaijuFlow
         self.says = [(10, GOOD)]  # what B's start-up check says, each so many seconds after its start
-        self.answers_with = None  # the number KaijuFlow answers with, when not its own Version's
-        self.silent = False  # KaijuFlow never answers
+        self.a_says = [(10, GOOD)]  # and A's
+        self.answers_with = None  # the number B answers with, when not its own
+        self.silent = ()  # the Versions that never answer
+        self.up_fails_for = {}  # {a Version: compose's words when it does not start}
+        self.b_changes = False  # B changes the settings as it starts, and its AltMount moves the database forward
+        self.ruined = False  # another Version's AltMount was started on that database
         self.synced = 0
 
     def run(self, argv, cwd=None, limit=None):
@@ -65,8 +71,13 @@ class UpdateLaptop(test_hand_over.ServiceLaptop):
             return 0, '', ''
         if argv[:2] == ['/usr/bin/python3', '-I'] and argv[2].endswith('/rescue.py') and argv[3] == 'check':
             return kaijuflow.Laptop.run(self, argv, cwd)
+        if argv[0] == 'docker' and self.docker_down:
+            return 1, '', 'Cannot connect to the Docker daemon\n'
         if argv[:2] == ['docker', 'pull']:
             return self.pull(argv[-1], limit)
+        if argv[:2] == ['docker', 'compose'] and 'up' in argv:
+            with mock.patch.object(self, 'up_fails', self.up_fails_for.get(self.version_in(cwd))):
+                return super().run(argv, cwd)
         if argv[:2] == ['docker', 'stop']:
             self.ran.append(list(argv))
             self.step('stop')
@@ -105,10 +116,21 @@ class UpdateLaptop(test_hand_over.ServiceLaptop):
         self.synced += 1
 
     def compose_up(self, folder):
+        number, database = self.version_in(folder), os.path.join(folder, 'altmount/altmount.db')
+        with open(database) as f:
+            self.ruined |= number != '0.1.2' and 'forward' in f.read()
         super().compose_up(folder)
-        self.step('start')
-        for after, says in self.says:
+        self.step(f'start {number}')
+        if number == '0.1.2' and self.b_changes:
+            for name in ('altmount/altmount.db', 'config/config.json', 'config/new-in-b'):
+                with open(os.path.join(folder, name), 'w') as f:
+                    f.write('moved forward')
+        for after, says in self.says if number == '0.1.2' else self.a_says:
             self.at[self.clock + after] = lambda says=says: self.start_up_check(says)
+
+    def version_in(self, folder):
+        with open(os.path.join(folder, COMPOSE)) as f:
+            return f.readline().split()[2].removesuffix("'s")
 
     def runs(self):
         """The number of the KaijuFlow that runs; None when none does."""
@@ -121,9 +143,10 @@ class UpdateLaptop(test_hand_over.ServiceLaptop):
 
     def kaijuflow_answers(self, url):
         assert url == 'http://localhost:1400/health', url
-        if self.silent or not self.runs():
+        runs = self.runs()
+        if not runs or runs in self.silent:
             raise self.program.Unreachable('Connection refused')
-        return json.dumps({'status': 'ok', 'version': self.answers_with or self.runs()}).encode()
+        return json.dumps({'status': 'ok', 'version': runs == '0.1.2' and self.answers_with or runs}).encode()
 
 
 class Update(test_hand_over.HandOver):
@@ -146,9 +169,8 @@ class Update(test_hand_over.HandOver):
                            ('.env', 'KAIJUFLOW_PORT=1400\nKAIJUFLOW_UID=1234\nKAIJUFLOW_GID=1235\nMINE=1\n'),
                            ('config/config.json', '{"made": "up"}'), ('altmount/altmount.db', 'made up')):
             self.mine(name, text)
-        self.laptop.says, says = [], self.laptop.says
         self.laptop.compose_up(self.folder)
-        self.laptop.says = says
+        self.laptop.at.clear()
         self.laptop.images = {stored(i) for n in ('0.1.0', '0.1.1') for i in images(n)} | {'photos:1'}
         self.laptop.containers.append(dict(name='photos-web-1', project='photos', state='running', working_dir='/', image='photos:1'))
         self.laptop.steps.clear()
@@ -188,6 +210,30 @@ class Update(test_hand_over.HandOver):
         """What is in the helper's own folder, or in one of those in it."""
         return tree(os.path.join(self.laptop.root, HELPERS, place))
 
+    def fails_and_goes_back(self, *words, **laptop):
+        """B, which changes the settings as it starts, fails: A, its settings and its helper are back, and the page and the
+        log say why."""
+        folder, helpers = {k: v for k, v in self.folder_now().items() if not k.startswith('copies')}, self.inside()
+        self.laptop.b_changes = True
+        for name, value in laptop.items():
+            setattr(self.laptop, name, value)
+        self.click(14)
+        self.went_back(folder, helpers, *words)
+
+    def went_back(self, folder, helpers, *words):
+        self.assertEqual((self.told()['state'], self.told()['from'], self.told()['to']), ('went back', '0.1.1', '0.1.2'), self.said)
+        self.assertEqual((self.laptop.runs(), self.laptop.ruined), ('0.1.1', False))
+        started = ('config/startup-check.json',)  # A's own, of this start
+        self.assertEqual({k: v for k, v in self.folder_now().items() if not k.startswith('copies') and k not in started}, folder)
+        self.assertEqual((self.ran()[-1], self.mark(), self.laptop.read(UNIT)), ('A', None, self.unit))
+        self.assertEqual({k: v for k, v in self.inside().items() if 'last-working' not in k},
+                         {k: v for k, v in helpers.items() if 'last-working' not in k})
+        self.assertEqual((self.at('last-working/kaijuflow.py'), self.at('last-working/kaijuflow-helper.service')), (A, self.unit))
+        self.assertEqual(self.laptop.images, {stored(i) for n in ('0.1.0', '0.1.1') for i in images(n)} | {'photos:1'})
+        for w in words:
+            self.assertIn(w, self.told()['failed'], self.said)
+            self.assertIn(w, self.log())
+
     def log(self):
         with open(os.path.join(self.folder, 'update.log')) as f:
             return f.read()
@@ -209,7 +255,7 @@ class AGoodUpdate(Update):
             self.assertEqual(after[name], before[name])
         self.assertEqual(after[COMPOSE], compose_file('0.1.2'))
         self.assertEqual(json.loads(after[VERSION_FILE])['version'], '0.1.2')
-        self.assertEqual(self.names(), ['pull', 'pull', 'stop', 'start'])
+        self.assertEqual(self.names(), ['pull', 'pull', 'stop', 'start 0.1.2'])
         self.assertEqual(next(c for c in self.laptop.containers if c['project'] == 'photos')['state'], 'running')
         up = next(a for a in self.laptop.ran if 'up' in a)
         self.assertEqual(up[up.index('-p') + 1], 'kaijuflow')  # whatever the folder's values say
@@ -239,7 +285,7 @@ class AGoodUpdate(Update):
         self.click()
         steps = dict(self.laptop.steps)
         self.assertFalse([n for n in steps['stop'] if n.startswith('copies')])
-        copy = {n[len(self.COPY):]: t for n, t in steps['start'].items() if n.startswith(self.COPY)}
+        copy = {n[len(self.COPY):]: t for n, t in steps['start 0.1.2'].items() if n.startswith(self.COPY)}
         for name in (COMPOSE, VERSION_FILE, '.env', 'config/config.json', 'altmount/altmount.db'):
             self.assertEqual(copy[name], before[name])
         self.assertIn('To go back to KaijuFlow 0.1.1', copy['HOW-TO-GO-BACK.txt'])
@@ -309,7 +355,7 @@ class AGoodUpdate(Update):
         self.laptop.pull = lambda *a: (self.ask(), pull(*a))[1]
         self.click()
         self.assertEqual((self.told()['state'], os.path.exists(self.request)), ('updated', False), self.said)
-        self.assertEqual([n for n in dict(self.laptop.steps)['start'] if 'update-request' in n], [])
+        self.assertEqual([n for n in dict(self.laptop.steps)['start 0.1.2'] if 'update-request' in n], [])
 
     def test_a_fresh_helper_that_was_in_place_already_updates_too_and_then_offers_b_no_more(self):
         self.put(f'{HELPERS}/kaijuflow.py', B.decode())
@@ -318,7 +364,7 @@ class AGoodUpdate(Update):
         self.in_a_minute(self.ask)
         self.in_a_minute(self.ask, 300)  # by hand: KaijuFlow offers no Version that runs
         self.go(8)
-        self.assertEqual((self.names(), self.ran()), (['pull', 'pull', 'stop', 'start'], ['?']), self.said)
+        self.assertEqual((self.names(), self.ran()), (['pull', 'pull', 'stop', 'start 0.1.2'], ['?']), self.said)
         with open(os.path.join(self.folder, 'config/newest-version.json')) as f:
             self.assertIsNone(json.load(f)['version'])
 
@@ -387,21 +433,7 @@ class TheCheck(Update):
     def fails(self, words, *says, **laptop):
         self.setUp()
         self.laptop.says = says or self.laptop.says
-        for name, value in laptop.items():
-            setattr(self.laptop, name, value)
-        self.click()
-        self.assertNotIn(self.told()['state'], ('updated', 'nothing changed'))
-        self.assertIn(words, self.told()['failed'])
-        self.assertIn(words, self.log())
-        self.settings_are_safe()
-
-    def settings_are_safe(self):
-        """A's settings are in the copy begun.json names, and A's files in the helper's folder."""
-        begun = json.loads(self.at('begun.json'))
-        self.assertEqual((begun['from'], begun['to'], begun['copy']), ('0.1.1', '0.1.2', self.COPY.split('/')[1]))
-        self.assertEqual(self.folder_now()[self.COPY + 'config/config.json'], '{"made": "up"}')
-        self.assertEqual(json.loads(self.at(f'now/{VERSION_FILE}'))['version'], '0.1.1')
-        self.assertTrue(self.mark()['started'])
+        self.fails_and_goes_back(words, **laptop)
 
     def test_no_provider_set_up_passes(self):
         self.passes((10, {'altmount': 'reached', 'provider': 'not set up'}))
@@ -414,30 +446,211 @@ class TheCheck(Update):
         self.fails('could not log in to the Usenet provider: 481', (5, {**GOOD, 'provider': 'failed', 'providerDetail': '481'}))
         self.fails('did not say whether it works', (5, 'not JSON'))
         self.fails('did not say whether it works', (5, {**GOOD, 'version': '0.1.1'}))
-        self.fails('did not answer', silent=True)
+        self.fails('did not answer', silent=('0.1.2',))
         self.fails('not as 0.1.2', answers_with='0.1.1')
 
     def test_good_only_after_3_minutes_is_too_late(self):
         self.fails('could not log in', (5, {**GOOD, 'provider': 'failed'}), (200, GOOD))
 
-    def test_a_kaijuflow_that_does_not_stop_or_start_fails_it(self):
-        """Until #579 nothing goes back by itself."""
-        for changes, words in (({'stop_fails': 'cannot stop'}, 'could not be stopped: cannot stop'),
-                               ({'up_fails': 'unhealthy'}, 'did not start: unhealthy')):
-            self.setUp()
-            for name, value in changes.items():
-                setattr(self.laptop, name, value)
-            self.click()
-            self.assertEqual(self.told()['state'], 'going back')
-            self.assertIn(words, self.told()['failed'])
-            self.assertEqual(self.folder_now()['config/config.json'], '{"made": "up"}')
 
-    def test_no_request_is_taken_after_it_and_a_restart_says_the_same(self):
-        self.fails('did not answer', silent=True)
-        told, files = self.told(), self.inside()
-        self.in_a_minute(lambda: self.ask('update again to 0.1.2'))
-        self.go(3)
-        self.assertEqual((self.told(), self.inside()), (told, files))
+class GoingBack(Update):
+    """After KaijuFlow was stopped, whatever fails ends with A running, its settings back and A's helper in place."""
+
+    def test_a_kaijuflow_that_cannot_be_stopped_or_a_b_that_does_not_start(self):
+        self.fails_and_goes_back('could not be stopped: cannot stop', stop_fails='cannot stop')
+        self.assertNotIn('copies/', self.folder_now())
+        self.setUp()
+        self.fails_and_goes_back('KaijuFlow 0.1.2 did not start: unhealthy', up_fails_for={'0.1.2': 'unhealthy'})
+
+    def test_a_copy_that_fails_leaves_the_settings_untouched_and_no_half_copy(self):
+        self.b(helper(then="def copy_entry(*a, _real=copy_entry):\n    _real(*a)\n    if a[-1] == 'config.json':\n"
+                           "        raise OSError(28, 'No space left on device')"))
+        inode = os.stat(os.path.join(self.folder, 'altmount/altmount.db')).st_ino
+        self.fails_and_goes_back('could not be copied: [Errno 28] No space left')
+        self.assertEqual(os.listdir(os.path.join(self.folder, 'copies')), [])
+        self.assertEqual((self.names(), os.stat(os.path.join(self.folder, 'altmount/altmount.db')).st_ino),
+                         (['pull', 'pull', 'stop', 'start 0.1.1'], inode))
+
+    def test_how_as_own_check_went_is_said(self):
+        self.fails_and_goes_back('KaijuFlow 0.1.2 did not answer. KaijuFlow 0.1.1 works again.', silent=('0.1.2',))
+        self.setUp()
+        failed = [(5, {**GOOD, 'provider': 'failed', 'providerDetail': '481'})]
+        self.fails_and_goes_back('0.1.2 could not log in to the Usenet provider: 481',
+                                 'KaijuFlow 0.1.1 runs again, but: KaijuFlow 0.1.1 could not log in to the Usenet provider: 481',
+                                 says=failed, a_says=failed)
+
+    def test_as_check_goes_by_what_it_says_after_this_start(self):
+        self.mine('config/startup-check.json', json.dumps({'version': '0.1.1', **GOOD}))
+        self.laptop.silent, self.laptop.a_says = ('0.1.2',), []
+        self.click(12)
+        self.assertIn('KaijuFlow 0.1.1 did not say whether it works', self.told()['failed'])
+
+
+class GoingBackWithTrouble(Update):
+    NO_ROOM = "def copy_entry(*a, _real=copy_entry):\n    if '.going-back' in os.readlink(f'/proc/self/fd/{a[3]}'):\n" \
+              "        raise OSError(28, 'No space left on device')\n    _real(*a)"
+
+    def test_without_room_to_copy_the_settings_back_the_copy_itself_goes_back(self):
+        """For B's helper and, when the power goes after the first of the two folders, for the next one."""
+        for cut in (False, True):
+            self.setUp()
+            renames = [0]
+
+            def rename(source, *a, _real=os.rename, **k):
+                _real(source, *a, **k)
+                renames[0] += source in ('config', 'altmount')
+                if cut and renames[0] == 2:
+                    raise test_hand_over.Killed
+            self.b(helper(then=self.NO_ROOM))
+            with mock.patch('os.rename', rename):
+                self.fails_and_goes_back('did not answer', silent=('0.1.2',))
+            self.assertEqual(os.listdir(os.path.join(self.folder, 'copies')), [])
+
+    def test_a_copy_cut_off_halfway_goes_and_the_settings_stay(self):
+        self.b(helper(then="def copy_entry(*a, _real=copy_entry):\n    _real(*a)\n    if a[-1] == 'config.json':\n"
+                           "        while True:\n            a[0].sleep(60)"))
+        self.fails_and_goes_back("The new Version's helper did not work.")
+        self.assertEqual(os.listdir(os.path.join(self.folder, 'copies')), [])
+
+    def test_copies_that_is_a_link_is_never_followed_and_a_starts_again(self):
+        elsewhere = os.path.join(self.home, 'elsewhere')
+        os.makedirs(elsewhere)
+        os.symlink(elsewhere, os.path.join(self.folder, 'copies'))
+        self.fails_and_goes_back('could not be copied')
+        self.assertEqual(os.listdir(elsewhere), [])
+
+    def test_while_docker_does_not_answer_it_is_tried_every_minute_and_the_log_stays_short(self):
+        """As after a power cut, when Docker starts late."""
+        def down():
+            self.laptop.docker_down = True
+        self.in_a_minute(down, 100)  # during B's check
+        self.in_a_minute(lambda: setattr(self.laptop, 'docker_down', False), 3600)
+        self.laptop.silent, self.laptop.b_changes = ('0.1.2',), True
+        folder, helpers = self.folder_now(), self.inside()
+        self.click(80)
+        self.went_back(folder, helpers, 'KaijuFlow 0.1.2 did not answer. KaijuFlow 0.1.1 works again.')
+        self.assertLess(len(self.log().splitlines()), 25, self.log())
+
+    def test_docker_that_does_not_answer_is_never_taken_for_a_stopped_kaijuflow(self):
+        stop = self.laptop.docker_ps
+        self.laptop.docker_ps = lambda argv: (1, '', 'Cannot connect') if '-a' not in argv else stop(argv)
+        self.in_a_minute(lambda: setattr(self.laptop, 'docker_ps', stop), 300)
+        self.click(12)
+        self.assertNotIn('start 0.1.2', self.names())
+        self.assertEqual((self.told()['state'], [n for n in self.folder_now() if n.startswith('copies/')]), ('went back', []))
+
+    def test_an_a_that_answers_late_is_waited_for_and_its_settings_are_put_back_only_once(self):
+        """What A, or its user, changes meanwhile stays."""
+        self.laptop.silent = ('0.1.1', '0.1.2')
+        self.in_a_minute(lambda: self.mine('config/config.json', 'changed since'), 1200)
+        self.in_a_minute(lambda: setattr(self.laptop, 'silent', ()), 1500)
+        self.click(40)
+        self.assertEqual((self.told()['state'], self.laptop.runs(), self.ran()[-1], self.mark()), ('went back', '0.1.1', 'A', None))
+        self.assertEqual((self.folder_now()['config/config.json'], self.names().count('stop')), ('changed since', 2))
+
+    def test_what_the_copied_settings_hold_of_a_request_or_a_fetched_helper_goes(self):
+        """Left between the stop's look and the copy, or never taken."""
+        self.b(helper(then="def make_copy(laptop, owner, *a, _real=make_copy):\n    os.makedirs(f'{owner.folder}/config/new-helper/x')\n"
+                           "    with open(f'{owner.folder}/config/update-request', 'w') as f:\n        f.write('update to 0.1.2')\n"
+                           "    return _real(laptop, owner, *a)"))
+        self.fails_and_goes_back(silent=('0.1.2',))
+        start = dict(self.laptop.steps)['start 0.1.1']
+        self.assertEqual([n for n in start if n.startswith(('config/new-helper', 'config/update-request'))], [])
+        self.assertEqual(json.loads(start['config/update-result.json'])['state'], 'going back')
+
+    def test_a_pass_that_could_not_be_written_whole_is_taken_back_first(self):
+        """begun.json can say `passed` though writing it failed: cut off in the going back, B must not count as passed."""
+        self.b(helper(then="""
+def write_as_root(laptop, place, name, data, _real=write_as_root):
+    _real(laptop, place, name, data)
+    if name == BEGUN and b'passed' in data:
+        raise OSError(5, 'Input/output error')
+def put(self, *a, _real=Update.put_settings_back):
+    _real(self, *a)
+    sys.exit(1)
+Update.put_settings_back = put"""))
+        self.fails_and_goes_back('Input/output error')
+
+    def test_a_begun_update_whose_hand_over_mark_is_gone_or_is_a_repairs_goes_back_too(self):
+        """By the helper that finds it, which stays; a repair's mark is left to the rescue program."""
+        for why in (None, 'repair'):
+            self.setUp()
+            self.b(helper(then=f"""
+def other(self, why):
+    with open(os.path.join(self.laptop.root, '{HELPERS}/kaijuflow.py'), 'wb') as f:
+        f.write(self.laptop.a)
+    with open(os.path.join(self.laptop.root, '{HELPERS}/hand-over.json'), 'w') as f:
+        json.dump(dict(why='repair', helper=''), f)
+    if {why!r} is None:
+        os.remove(f.name)
+    sys.exit(1)
+Update.go_back = other"""))
+            self.laptop.a = A
+            self.fails_and_goes_back('The update was cut off. KaijuFlow 0.1.1 works again.', silent=('0.1.2',))
+            self.assertEqual((self.told()['clickedAt'], self.told()['again']), ('2027-01-15T09:01:05Z', False))
+
+    def test_a_going_back_whose_last_word_could_not_be_written_is_told_at_the_next_start(self):
+        with open(self.result, 'w') as f:
+            json.dump({'state': 'going back', 'from': '0.1.1', 'to': '0.1.2', 'failed': 'it was silent', 'again': True,
+                       'clickedAt': '2027-01-15T09:01:05Z'}, f)
+        self.go(2)
+        self.assertEqual({k: self.told()[k] for k in ('state', 'failed', 'again', 'clickedAt')}, {
+            'state': 'went back', 'failed': 'it was silent', 'again': True, 'clickedAt': '2027-01-15T09:01:05Z'})
+
+    def test_on_a_disk_too_full_for_the_copy_or_any_other_file_a_starts_again(self):
+        """For whichever helper: it stays full."""
+        full = full_disk(self.laptop)
+        self.addCleanup(full.__exit__, None, None, None)
+        self.laptop.fill = full.__enter__
+        self.b(helper(then="def make_copy(laptop, *_):\n    laptop.fill()\n    raise OSError(28, 'No space left on device')"))
+        self.click()
+        self.assertEqual((self.names(), self.laptop.runs()), (['pull', 'pull', 'stop', 'start 0.1.1'], '0.1.1'), self.said)
+        self.assertEqual((self.ran(), self.mark(), self.told()['state']), (['A', '?', 'A'], None, 'went back'))
+        self.assertIn('No space left', self.told()['failed'])
+
+    def test_on_a_disk_without_room_for_roots_files_a_runs_again(self):
+        """Not even begun.json or the mark can be written again."""
+        self.b(helper(then="""
+def other(self, why, _real=Update.go_back):
+    global write_as_root
+    def write_as_root(laptop, place, name, data, _write=write_as_root):
+        if name != 'alive':
+            raise OSError(28, 'No space left on device')
+        _write(laptop, place, name, data)
+    return _real(self, why)
+Update.go_back = other"""))
+        self.fails_and_goes_back('did not answer', silent=('0.1.2',))
+
+    def test_the_second_try_by_a_fresh_helper_that_fails_goes_back_too(self):
+        self.put(f'{HELPERS}/kaijuflow.py', B.decode())  # as the rescue program leaves it
+        self.put(f'{HELPERS}/last-working/kaijuflow.py', A.decode())
+        self.put(f'{HELPERS}/last-working/kaijuflow-helper.service', self.unit.decode())
+        helpers = {**self.inside(), 'kaijuflow.py': A}
+        folder, self.laptop.silent, self.laptop.b_changes = self.folder_now(), ('0.1.2',), True
+        self.in_a_minute(lambda: self.ask('update again to 0.1.2\n'))
+        self.go(12)
+        self.went_back(folder, helpers, 'did not answer')
+        self.assertIs(self.told()['again'], True)
+
+
+class OneMoreTry(Update):
+    def test_after_a_going_back_kaijuflow_leaves_a_fresh_helper_and_the_update_works(self):
+        new = os.path.join(self.folder, 'config/new-helper')
+
+        def again():
+            self.assertEqual((self.told()['state'], self.laptop.runs()), ('went back', '0.1.1'))
+            self.laptop.silent = ()
+            os.makedirs(new)
+            for name in ('kaijuflow.py', VERSION_FILE, SIGNATURE):
+                with open(os.path.join(new, name), 'wb') as f:
+                    f.write(self.laptop.downloads[f'https://files.example/0.1.2/{name}'])
+            self.ask('update again to 0.1.2\n')
+        self.laptop.silent = ('0.1.2',)
+        self.in_a_minute(again, 600)
+        self.click(20)
+        self.assertEqual((self.told()['state'], self.told()['again'], self.laptop.runs()), ('updated', True, '0.1.2'), self.said)
+        self.assertEqual((self.ran(C=B), self.mark(), os.path.exists(new)), (['A', 'C', 'A', 'C'], None, False))
+        self.assertEqual(self.at('last-working/kaijuflow.py'), B)
 
 
 class CopiesKept(Update):
@@ -467,7 +680,7 @@ class CopiesKept(Update):
         self.copy('2026-12-02-120000-0.1.0')
         for day in (3, 4, 5):
             self.copy(f'2026-12-0{day}-120000-0.1.1')  # of updates to B that failed
-        self.laptop.silent = True
+        self.laptop.silent = ('0.1.2',)
         self.click()
         self.assertEqual(self.copies(), ['2026-12-02-120000-0.1.0', '2026-12-04-120000-0.1.1', '2026-12-05-120000-0.1.1',
                                          self.COPY.split('/')[1]])
@@ -498,25 +711,82 @@ class CopiesKept(Update):
 
 
 class CutOff(Update):
-    def test_wherever_the_power_goes_the_settings_are_there_and_the_page_hears_how_it_went(self):
-        """After each of root's files that an update writes. Until #579, one cut off after begun.json stays there."""
-        ends = []
-        for count in range(1, 40):
-            with self.subTest(after_file=count):
+    def test_wherever_the_power_goes_a_or_b_runs_with_the_settings_and_a_working_helper(self):
+        """After each of root's files that an update writes, for a B that works and one that does not."""
+        for silent in ((), ('0.1.2',)):
+            ends = []
+            for count in range(1, 40):
+                with self.subTest(silent=silent, after_file=count):
+                    self.setUp()
+                    folder, helpers = self.folder_now(), self.inside()
+                    self.laptop.silent, self.laptop.b_changes, self.laptop.power_cut_after = silent, True, count
+                    self.click(9)
+                    state = self.told()['state']
+                    ends.append(state)
+                    if state == 'went back':
+                        self.went_back(folder, helpers)
+                    self.assertEqual((self.laptop.runs(), self.laptop.ruined), ('0.1.2' if state == 'updated' else '0.1.1', False))
+                    self.assertEqual((self.mark(), 'begun.json' in self.inside()), (None, False), self.said)
+                    if self.laptop.power_cut_after:  # no more files than that
+                        break
+            self.assertEqual((set(ends), ends[-1]), ({'nothing changed', 'went back', *([] if silent else ['updated'])},
+                                                     'went back' if silent else 'updated'))
+
+
+class CutOffLater(Update):
+    """B's helper cut off in the middle of one part of an update."""
+
+    def cut(self, count, then, part):
+        """B's helper with `then` done before the `count`th thing that `part` of its update changes on the disk."""
+        self.laptop.left, self.laptop.cut = count, then
+        return helper(then=f"""# 0.1.2
+def counted_part(self, *a, _real=Update.{part}):
+    def counted(real):
+        def call(*a, **k):
+            self.laptop.left -= 1
+            if not self.laptop.left:
+                self.laptop.cut()
+            return real(*a, **k)
+        return call
+    import types
+    global os, shutil
+    os = types.SimpleNamespace(**{{**vars(os), **{{n: counted(getattr(os, n)) for n in ('rename', 'replace', 'remove', 'mkdir')}}}})
+    shutil = types.SimpleNamespace(**{{**vars(shutil), 'rmtree': counted(shutil.rmtree)}})
+    return _real(self, *a)
+Update.{part} = counted_part
+""")
+
+    def power_cut(self):
+        self.laptop.loaded = self.laptop.read(UNIT)
+        raise test_hand_over.Killed
+
+
+class CutOffGoingBack(CutOffLater):
+    """Wherever the power goes while A is put back, or B's helper stops, hangs or makes a mistake, A ends up running."""
+
+    def test_wherever_the_power_goes(self):
+        for count in range(1, 60):
+            with self.subTest(before=count):
                 self.setUp()
-                self.laptop.power_cut_after = count
-                self.click(4)
-                state = self.told()['state']
-                ends.append(state)
-                self.assertEqual(self.folder_now()['config/config.json'], '{"made": "up"}')
-                self.assertEqual(self.laptop.runs(), '0.1.2' if state == 'updated' or self.names()[-1:] == ['start'] else '0.1.1')
-                self.assertEqual((self.mark() is None, 'begun.json' in self.inside()), (state != 'going back', state == 'going back'))
-                if self.laptop.power_cut_after:  # no more files than that
+                self.b(self.cut(count, self.power_cut, 'go_back'))
+                self.fails_and_goes_back(silent=('0.1.2',))
+                self.assertEqual(self.folder_now()[self.COPY + 'config/config.json'], '{"made": "up"}')
+                if self.laptop.left > 0:
                     break
-        self.assertEqual((set(ends), ends[-1]), ({'nothing changed', 'going back', 'updated'}, 'updated'))
+        self.assertGreater(count, 15)
+
+    def test_wherever_bs_helper_stops_hangs_or_makes_a_mistake(self):
+        ways = {'hangs': 'while True:\n        self.laptop.sleep(60)', 'stops': 'sys.exit(1)', 'is wrong': 'raise RuntimeError("a mistake")'}
+        for part in ('stop', 'copy', 'put_in_place', 'check', 'go_back', 'put_settings_back', 'start_again'):
+            for way, does in ways.items():
+                for real in ('', '_real(self, *a)\n    '):  # before that part, and after it
+                    with self.subTest(part=part, way=way, after=bool(real)):
+                        self.setUp()
+                        self.b(helper(then=f'# 0.1.2\ndef broken(self, *a, _real=Update.{part}):\n    {real}{does}\nUpdate.{part} = broken'))
+                        self.fails_and_goes_back(silent=('0.1.2',))
 
 
-class CutOffAfterThePass(Update):
+class CutOffAfterThePass(CutOffLater):
     """B passed its check: wherever the power goes after that, or B's helper dies, B stays and the update is finished."""
 
     def finished(self, helpers):
@@ -526,32 +796,11 @@ class CutOffAfterThePass(Update):
         self.assertIn('before/kaijuflow-helper.service', self.inside())
         self.assertNotIn(stored(images('0.1.0')[0]), self.laptop.images)
 
-    def cut(self, count, then):
-        """B's helper with `then` done before its `count`th rename or removal after the pass."""
-        self.laptop.left, self.laptop.cut = count, then
-        return helper(then="""# 0.1.2
-def finish(self, _real=Update.finish):
-    def counted(real):
-        def call(*a, **k):
-            self.laptop.left -= 1
-            if not self.laptop.left:
-                self.laptop.cut()
-            return real(*a, **k)
-        return call
-    import types
-    global os
-    os = types.SimpleNamespace(**{**vars(os), **{n: counted(getattr(os, n)) for n in ('rename', 'replace', 'remove')}})
-    _real(self)
-Update.finish = finish
-""")
-
     def test_wherever_the_power_goes(self):
-        def power_cut():
-            raise test_hand_over.Killed
         for count in range(1, 40):
             with self.subTest(before=count):
                 self.setUp()
-                program = self.cut(count, power_cut)
+                program = self.cut(count, self.power_cut, 'finish')
                 self.b(program)
                 self.click(3)
                 self.finished('?')

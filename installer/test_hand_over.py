@@ -428,14 +428,14 @@ class TheNewHelperStarts(HandOver):
             self.click(helper(OTHER_UNIT, then=then), minutes=3)
             self.back_to_a('cut off')
 
-    def test_an_update_that_had_begun_is_left_to_the_going_back(self):
-        """begun.json is #579's to end."""
+    def test_while_an_update_that_had_begun_cannot_be_gone_back_from_no_request_is_taken(self):
+        """This laptop has no files of 0.1.1 to go back to. The going back itself is in test_update.py."""
         self.put(f'{HELPERS}/begun.json', '{}')
         self.put(f'{HELPERS}/hand-over.json', '{"to": "0.1.2", "why": "update", "started": true, "putBack": true}')
-        before = tree(os.path.join(self.laptop.root, HELPERS))
         self.in_a_minute(self.ask)
         self.go()
-        self.assertEqual((self.ran(), tree(os.path.join(self.laptop.root, HELPERS))), (['A'], before))
+        self.assertEqual((self.ran(), os.path.exists(self.request), self.at('begun.json')), (['A'], True, b'{}'))
+        self.assertEqual((self.at('kaijuflow.py'), self.mark()['putBack']), (A, True))
 
     def test_after_one_failed_the_next_request_is_taken(self):
         self.click(b'broken(')
