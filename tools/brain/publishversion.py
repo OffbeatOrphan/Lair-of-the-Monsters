@@ -3,7 +3,7 @@ but check out, build and push the image. The workflow runs on the owner's Versio
 
     python3 tools/brain/publishversion.py tag       # on a tag, before the build: refuse it, or say what to build
     python3 tools/brain/publishversion.py draft     # on a tag, after the push: the draft Release, with the Installer's
-                                                    # program and its two lines (DEVELOPING.md)
+                                                    # program, its two lines and the rescue program (DEVELOPING.md)
     python3 tools/brain/publishversion.py publish   # on a Release published: the Version's number on the same image
 
 It reads the workflow's own env (GITHUB_REF_NAME, GITHUB_SHA, GITHUB_ACTOR, ...), talks to GitHub through `gh` and to
@@ -24,12 +24,13 @@ import versionfile  # noqa: E402  (the Version file's format, its one home; brai
 
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'))
 IMAGE = versionfile.IMAGE  # where a Version's KaijuFlow image is pushed
-COMPOSE_FILE = 'docker-compose.yml'  # the Version's compose file, made from the development one (the repo's own)
+COMPOSE_FILE = versionfile.PARTS['compose']  # the Version's compose file, made from the development one (the repo's own)
 # The marked place in a Version's draft notes for the Installer's two lines, the install line and the removal line: filled
 # by `installer_lines` in the same run, before the draft is made, so no Release ever shows it (spec #565, #571).
 INSTALLER_PLACE = "<!-- INSTALLER LINES: the install line and the removal line go here (ADR 0016) -->"
-# The Installer's program (spec #565, ADR 0016), shipped on each Version's Release from the tagged commit, and its name there
-PROGRAM, PROGRAM_FILE = os.path.join('installer', 'kaijuflow.py'), 'kaijuflow.py'
+# The Installer's program, also the Kaiju Version Helper (spec #565, ADR 0016), and the rescue program (ADR 0017): shipped on
+# each Version's Release from the tagged commit's installer/
+PROGRAM_FILE, RESCUE_FILE = versionfile.PARTS['helper'], versionfile.PARTS['rescue']
 
 
 class Refused(Exception):
@@ -207,28 +208,33 @@ def step_draft(env, root, command):
     releases = github_releases(env, command)
     refuse_published(number, releases)
     kaijuflow = candidate_fingerprint(number, command)
-    with open(os.path.join(root, COMPOSE_FILE)) as f:
+    with open(os.path.join(root, COMPOSE_FILE), encoding='utf-8') as f:
         compose, altmount = version_compose(f.read(), number, kaijuflow)
     commit = env['GITHUB_SHA']
     since = last_published_version(number, releases)
     repo, tag = env['GITHUB_REPOSITORY'], 'v' + number
     notes = draft_notes(number, test, since, merged_pull_requests(root, since, commit, command))
     notes = notes.replace(INSTALLER_PLACE, installer_lines(repo, tag))
-    program = os.path.join(root, PROGRAM)
-    if not os.path.isfile(program):
-        raise Failed(f"the tagged commit has no {PROGRAM}, the Installer's program its Release must carry")
+    files = {COMPOSE_FILE: compose.encode()}  # the Release's files: the bytes fingerprinted are the bytes attached
+    for name in (PROGRAM_FILE, RESCUE_FILE):
+        try:
+            with open(os.path.join(root, 'installer', name), 'rb') as f:
+                files[name] = f.read()
+        except FileNotFoundError:
+            raise Failed(f'the tagged commit has no installer/{name}, a program its Release must carry') from None
+    place = f'https://api.github.com/repos/{repo}/releases'
+    files[versionfile.FILE] = versionfile.text(number, commit, kaijuflow, altmount, files, place).encode()
     folder = tempfile.mkdtemp(prefix='version-', dir=env.get('RUNNER_TEMP'))
-    files = {versionfile.FILE: versionfile.text(number, commit, kaijuflow, altmount), COMPOSE_FILE: compose, 'notes.md': notes}
-    for name, text in files.items():
-        with open(os.path.join(folder, name), 'w') as f:
-            f.write(text)
+    for name, data in {**files, 'notes.md': notes.encode()}.items():
+        with open(os.path.join(folder, name), 'wb') as f:
+            f.write(data)
     for old in [r for r in releases if r['tag_name'] == tag and r['draft']]:  # tagging a number again replaces its draft
         r = command(['gh', 'api', '-X', 'DELETE', f"repos/{repo}/releases/{old['id']}"])
         if r.returncode != 0:
             raise Failed(f"gh could not delete the earlier draft of {tag} ({old['id']}): {r.stderr.strip()}")
     r = command(['gh', 'release', 'create', tag, '--repo', repo, '--draft', *(['--prerelease'] if test else []),
                  '--verify-tag', '--title', version_title(number, test), '--notes-file', os.path.join(folder, 'notes.md'),
-                 os.path.join(folder, versionfile.FILE), os.path.join(folder, COMPOSE_FILE), program])
+                 *(os.path.join(folder, name) for name in files)])
     if r.returncode != 0:
         raise Failed(f'gh could not make the draft Release of {tag}: {r.stderr.strip()}')
     print(f'Version {number}: draft Release made ({kaijuflow}); the lead rewrites its notes, the owner publishes it.')
