@@ -348,6 +348,35 @@ class AGoodUpdate(Update):
         self.click(40)
         self.assertEqual((self.ran(C=slow), self.told()['state']), (['A', 'C'], 'updated'), self.said)
 
+    def test_the_helper_stays_alive_through_a_long_copy_that_goes_on_both_ways(self):
+        """A large AltMount on a slow disk: 20 minutes for the copy, and 20 for putting it back."""
+        for name in range(20):
+            self.mine(f'altmount/large/{name}', 'x')
+        self.b(helper(('ROUND = 60 ', 'ROUND = 0.01 '), then=self.SLOW_COPY.format(minutes=1)))
+        self.laptop.silent = ('0.1.2',)
+        self.click(80)
+        self.assertEqual((self.told()['state'], self.told()['failed']),
+                         ('went back', 'KaijuFlow 0.1.2 did not answer. KaijuFlow 0.1.1 works again.'), self.said)
+        self.assertEqual((len(self.ran()), self.names()), (3, ['pull', 'pull', 'stop', 'start 0.1.2', 'stop', 'start 0.1.1']))
+
+    def test_a_copy_that_is_stuck_is_still_seen_as_dead(self):
+        self.mine('altmount/large/0', 'x')
+        self.b(helper(('ROUND = 60 ', 'ROUND = 0.01 '), then=self.SLOW_COPY.format(minutes=20)))
+        self.click(60)
+        self.assertEqual(self.told()['state'], 'went back', self.said)
+        self.assertIn("The new Version's helper did not work.", self.told()['failed'])
+
+    SLOW_COPY = '''
+def open_entry(folder, name, flags=0, _real=open_entry):
+    if flags & os.O_CREAT and '/large' in os.readlink(f'/proc/self/fd/{{folder}}'):
+        for _ in range({minutes}):
+            THE_LAPTOP.a_minute_passes()
+    return _real(folder, name, flags)
+def main(argv, laptop, _real=main):
+    global THE_LAPTOP
+    THE_LAPTOP = laptop
+    return _real(argv, laptop)'''
+
     def test_the_laptop_is_kept_awake_from_the_download_to_the_end(self):
         """The helper's loop, which keeps it awake while a video plays, waits meanwhile, and a video may play on."""
         held, pull = [], self.laptop.pull
@@ -545,7 +574,7 @@ class GoingBack(Update):
         self.fails_and_goes_back('KaijuFlow 0.1.2 did not start: unhealthy. KaijuFlow 0.1.1 works again.', up_fails_for={'0.1.2': 'unhealthy'})
 
     def test_a_copy_that_fails_leaves_the_settings_untouched_and_no_half_copy(self):
-        self.b(helper(then="def copy_entry(*a, _real=copy_entry):\n    _real(*a)\n    if a[-1] == 'config.json':\n"
+        self.b(helper(then="def copy_entry(*a, _real=copy_entry):\n    _real(*a)\n    if a[4] == 'config.json':\n"
                            "        raise OSError(28, 'No space left on device')"))
         inode = os.stat(os.path.join(self.folder, 'altmount/altmount.db')).st_ino
         self.fails_and_goes_back('could not be copied: [Errno 28] No space left')
@@ -607,7 +636,7 @@ class GoingBackWithTrouble(Update):
                 self.assertEqual((self.told()['state'], self.laptop.runs(), self.ran()[-1], self.mark()), ('went back', '0.1.1', 'A', None), self.said)
 
     def test_a_copy_cut_off_halfway_goes_and_the_settings_stay(self):
-        self.b(helper(then="def copy_entry(*a, _real=copy_entry):\n    _real(*a)\n    if a[-1] == 'config.json':\n"
+        self.b(helper(then="def copy_entry(*a, _real=copy_entry):\n    _real(*a)\n    if a[4] == 'config.json':\n"
                            "        while True:\n            a[0].sleep(60)"))
         self.fails_and_goes_back("The new Version's helper did not work.")
         self.assertEqual(os.listdir(os.path.join(self.folder, 'copies')), [])
@@ -707,6 +736,18 @@ Update.go_back = other"""))
         self.assertEqual((self.names(), self.laptop.runs()), (['pull', 'pull', 'stop', 'start 0.1.1'], '0.1.1'), self.said)
         self.assertEqual((self.ran(), self.mark(), self.told()['state']), (['A', '?', 'A'], None, 'went back'))
         self.assertIn('No space left', self.told()['failed'])
+
+    def test_on_a_disk_that_is_full_once_bs_files_are_in_as_files_still_come_back(self):
+        """Putting the settings back makes room only as long as nothing else takes it."""
+        full = full_disk(self.laptop)
+        self.addCleanup(full.__exit__, None, None, None)
+        self.laptop.silent = ('0.1.2',)
+        self.in_a_minute(full.__enter__, 120)  # during B's check
+        self.click(14)
+        self.assertEqual((self.laptop.runs(), self.ran()[-1], self.told()['state']), ('0.1.1', 'A', 'went back'), self.said)
+        folder = self.folder_now()
+        self.assertEqual((folder[COMPOSE], folder[VERSION_FILE]), (compose_file('0.1.1'), '{"version": "0.1.1"}'))
+        self.assertEqual([n for n in folder if n.endswith('.yml.old') or n.endswith('.json.old')], [])
 
     def test_on_a_disk_without_room_for_roots_files_a_runs_again(self):
         """Not even begun.json or the mark can be written again."""

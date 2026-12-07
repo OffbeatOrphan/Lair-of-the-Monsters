@@ -492,9 +492,10 @@ def copy_name(laptop, version):
     return time.strftime('%Y-%m-%d-%H%M%S', time.gmtime(laptop.wall_clock())) + f"-{version or 'unknown'}"
 
 
-def make_copy(laptop, owner, name, notes=None):
-    """Makes the copy `name`, with the files `notes` ({name: bytes}) in it too, and returns every copy's name. A copy that
-    has its name is whole, and on the disk; one that fails or is cut off leaves none with that name."""
+def make_copy(laptop, owner, name, notes=None, moved=lambda: None):
+    """Makes the copy `name`, with the files `notes` ({name: bytes}) in it too, and returns every copy's name. `moved` is
+    called as it goes on, as copy_entry does. A copy that has its name is whole, and on the disk; one that fails or is cut
+    off leaves none with that name."""
     for settings in SETTINGS:
         with users_folder(laptop, owner, FOLDER, settings):
             pass
@@ -508,7 +509,7 @@ def make_copy(laptop, owner, name, notes=None):
             os.mkdir(part, 0o700, dir_fd=copies)
             with folder_fd(f'/proc/self/fd/{copies}', (part,)) as copy:
                 for settings in SETTINGS:
-                    copy_entry(laptop, owner, folder, copy, settings)
+                    copy_entry(laptop, owner, folder, copy, settings, moved)
                 for file in (COMPOSE_FILE, VERSION_FILE, '.env'):
                     if os.access(file, os.F_OK, dir_fd=folder, follow_symlinks=False):
                         copy_entry(laptop, owner, folder, copy, file)
@@ -542,9 +543,11 @@ def number(version):
     return [int(n) for n in base.split('.')], int(test) if test else float('inf')  # a Test Version comes before it
 
 
-def copy_entry(laptop, owner, source, copy, name):
+def copy_entry(laptop, owner, source, copy, name, moved=lambda: None):
     """Copies `name`, a file or a whole folder, from one open folder into another, for the user only. A link is copied as
-    a link, never followed; anything else that is no file or folder (a socket, a pipe) is left out."""
+    a link, never followed; anything else that is no file or folder (a socket, a pipe) is left out. `moved` is called at
+    each file, folder and megabyte: a large copy on a slow disk is not stuck."""
+    moved()
     kind = os.stat(name, dir_fd=source, follow_symlinks=False).st_mode
     if stat.S_ISLNK(kind):
         os.symlink(os.readlink(name, dir_fd=source), name, dir_fd=copy)
@@ -552,14 +555,16 @@ def copy_entry(laptop, owner, source, copy, name):
         os.mkdir(name, 0o700, dir_fd=copy)
         with open_entry(source, name, os.O_DIRECTORY) as old, open_entry(copy, name, os.O_DIRECTORY) as new:
             for entry in os.listdir(old):
-                copy_entry(laptop, owner, old, new, entry)
+                copy_entry(laptop, owner, old, new, entry, moved)
             like(laptop, owner, old, new)
     elif stat.S_ISREG(kind):
         with open_entry(source, name) as old, \
                 open_entry(copy, name, os.O_WRONLY | os.O_CREAT | os.O_EXCL) as new:
             users_alone(owner, old, name)
             with open(old, 'rb', closefd=False) as data, open(new, 'wb', closefd=False) as f:
-                shutil.copyfileobj(data, f, 1 << 20)
+                while part := data.read(1 << 20):
+                    f.write(part)
+                    moved()
             like(laptop, owner, old, new)
 
 
@@ -1235,17 +1240,21 @@ class Alive:
     def while_waiting(self, limit):
         """Stays alive through a step that keeps the loop waiting (a download, Docker): as it begins, so that a row of short
         steps counts too, and every round, for at most `limit` seconds: a step stuck past its own limit is then seen as
-        dead."""
-        done, until = threading.Event(), self.laptop.now() + limit
+        dead. Gives a function that starts those seconds again, for a step that can tell it goes on."""
+        done, until = threading.Event(), [0]
+
+        def moved():
+            until[0] = self.laptop.now() + limit
+        moved()
         self.renew()
 
         def keep():
-            while not done.wait(ROUND) and self.laptop.now() < until:
+            while not done.wait(ROUND) and self.laptop.now() < until[0]:
                 self.renew()
         thread = threading.Thread(target=keep, daemon=True)
         thread.start()
         try:
-            yield
+            yield moved
         finally:
             done.set()
             thread.join()
@@ -2004,7 +2013,7 @@ STARTUP_CHECK = 'startup-check.json'  # in KaijuFlow's settings folder (src/setu
 COPIES_KEPT = 3  # of the copies updates made
 COPY_OF_BEFORE = 'copy'  # in before/: the name of the copy of that Version's settings, made by the update from it
 PULL_LIMIT = 1800  # seconds one image's download may take, A still running
-STOP_LIMIT, COPY_LIMIT, START_LIMIT, FINISH_LIMIT = 120, 600, 300, 900  # seconds these steps may take
+STOP_LIMIT, COPY_LIMIT, START_LIMIT, FINISH_LIMIT = 120, 600, 300, 900  # seconds these steps may take; a copy, without going on
 STOP_WAIT = 30  # seconds KaijuFlow and AltMount get to stop by themselves
 PUT_BACK = '.going-back'  # in ~/kaijuflow: the settings to put back, until they are whole
 
@@ -2171,6 +2180,7 @@ class Update:
                 self.tell_again(None)
                 # A must not start without it: by what else its settings hold, KaijuFlow could update to B again
                 tell_kaijuflow(self.laptop, self.folder, RESULT_FILE, result(self.laptop, self.mark, 'going back'))
+            self.keep_spares()
             self.put_in_place(files, self.to)
             self.check(self.to)
             write_as_root(self.laptop, HELPER_PLACE, BEGUN, as_line({**begun, 'passed': True}))
@@ -2191,8 +2201,8 @@ class Update:
             print(words, flush=True)
         else:
             log(self.laptop, self.folder, words)
-        with self.alive.while_waiting(limit + ROUND):
-            yield
+        with self.alive.while_waiting(limit + ROUND) as moved:
+            yield moved
 
     def fetch(self):
         """{name: bytes} of B's five files: this helper's own program, and the others as the signed Version file names them."""
@@ -2264,11 +2274,11 @@ class Update:
             os.unlink(REQUEST_FILE, dir_fd=config)
 
     def copy(self, name):
-        with self.step(f'Copying the settings to {COPIES}/{name}', COPY_LIMIT):
+        with self.step(f'Copying the settings to {COPIES}/{name}', COPY_LIMIT) as moved:
             try:
                 make_copy(self.laptop, self.owner, name, {UPDATES_COPY: (
                     f'An update of KaijuFlow made this copy. Updates keep the last {COPIES_KEPT} they made and remove older\n'
-                    'ones. To keep this one for good, remove this file.\n').encode()})
+                    'ones. To keep this one for good, remove this file.\n').encode()}, moved)
             except (OSError, Stop) as e:
                 raise Stop(f'The settings could not be copied: {one_line(e)}') from e
             self.remove_old_copies(name)
@@ -2282,14 +2292,33 @@ class Update:
                 if name != copy_before(self.laptop):
                     shutil.rmtree(f'/proc/self/fd/{copies}/{name}', ignore_errors=True)  # a link is refused
 
+    def keep_spares(self):
+        """The two files in the user's folder of the Version to go back to, beside where they go, while there is room."""
+        files = files_in(self.laptop, NOW)
+        with users_folder(self.laptop, self.owner, FOLDER) as folder:
+            for name in (COMPOSE_FILE, VERSION_FILE):
+                swap_in(self.laptop, folder, f'.{name}.old', files[name], self.owner.uid, self.owner.gid, sync=True)
+
+    def remove_spares(self):
+        with contextlib.suppress(OSError, Stop), users_folder(self.laptop, self.owner, FOLDER) as folder:
+            for name in (COMPOSE_FILE, VERSION_FILE):
+                take_away(folder, f'.{name}.old')
+
     def put_in_place(self, files, number):
         """The folder's own values (.env) stay as they are. Compose is told its file and its project, so nothing else in the
-        user's folder adds to what it starts. A file that is right already is not written: the disk may be full."""
+        user's folder adds to what it starts. The disk may be full: a file that is right already is not written, and a spare
+        that is right takes the place of one that cannot be."""
         with self.step(f'Starting KaijuFlow {number}', START_LIMIT):
             with users_folder(self.laptop, self.owner, FOLDER) as folder:
                 for name in (COMPOSE_FILE, VERSION_FILE):
                     if not holds(folder, name, files[name]):
-                        swap_in(self.laptop, folder, name, files[name], self.owner.uid, self.owner.gid, sync=True)
+                        try:
+                            swap_in(self.laptop, folder, name, files[name], self.owner.uid, self.owner.gid, sync=True)
+                        except OSError:
+                            if not holds(folder, f'.{name}.old', files[name]):
+                                raise
+                            os.replace(f'.{name}.old', name, src_dir_fd=folder, dst_dir_fd=folder)
+                            os.fsync(folder)
             this = [*compose(self.folder), '-p', PROJECT, '-f', os.path.join(self.folder, COMPOSE_FILE)]
             code, _, errors = self.laptop.run([*this, 'up', '-d', '--remove-orphans'], cwd=self.folder, limit=START_LIMIT)
         if code != 0:
@@ -2345,6 +2374,7 @@ class Update:
             self.remove_images(f'.{NOW}.new', (NOW, BEFORE))
         for name in (BEFORE, NOW):
             shutil.rmtree(os.path.join(self.laptop.system_path(HELPER_PLACE), f'.{name}.new'), ignore_errors=True)
+        self.remove_spares()
         self.remove(BEGUN)
         return f"{why if why.endswith(('.', '!', '?', '…')) else f'{why}.'} {how}"  # Docker's words may end without a full stop
 
@@ -2403,7 +2433,7 @@ class Update:
         first, so a power cut leaves the one or the other. Without room for that, the copy's own folders are moved there, and the
         copy goes: one that lacks a folder was cut off in this."""
         lefts = (PUT_BACK, *(f'.{settings}.old' for settings in SETTINGS))
-        with self.step(f'Putting the settings back from {COPIES}/{name}', COPY_LIMIT), \
+        with self.step(f'Putting the settings back from {COPIES}/{name}', COPY_LIMIT) as moved, \
                 users_folder(self.laptop, self.owner, FOLDER) as folder, folder_fd(self.folder, (COPIES,)) as copies, \
                 open_entry(copies, name, os.O_DIRECTORY) as copy:
             for left in lefts:
@@ -2412,7 +2442,7 @@ class Update:
                 os.mkdir(PUT_BACK, 0o700, dir_fd=folder)
                 with open_entry(folder, PUT_BACK, os.O_DIRECTORY) as ready:
                     for settings in SETTINGS:
-                        copy_entry(self.laptop, self.owner, copy, ready, settings)
+                        copy_entry(self.laptop, self.owner, copy, ready, settings, moved)
                     self.laptop.sync()
                     put_folders(ready, folder)
             except (OSError, Stop) as e:
@@ -2431,6 +2461,7 @@ class Update:
     def finish(self):
         """B passed: A becomes the Version before, B the one that runs, and B's helper the last working one. Every step can be
         done again, so a helper that starts in the middle does them all. Returns whether it was a going back by hand."""
+        self.remove_spares()
         if self.by_hand:
             return self.finish_back()
         with self.step(f'KaijuFlow {self.to} works. Finishing', FINISH_LIMIT):
