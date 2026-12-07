@@ -446,7 +446,7 @@ class TheNewHelperStarts(HandOver):
         self.assertEqual((self.ran()[-1], self.told()['again'], self.mark()['again']), ('B', True, True))
 
     def test_where_the_helper_looks_is_left_alone(self):
-        place = json.dumps({'place': kaijuflow.PLACE, 'version': '0.1.2', 'says': kaijuflow.PLACE})
+        place = json.dumps({'place': kaijuflow.FIRST_PLACE, 'version': '0.1.2', 'says': kaijuflow.FIRST_PLACE})
         self.put(f'{HELPERS}/place.json', place)
         self.click(b'broken(')
         self.assertEqual((self.ran()[-1], self.at('place.json').decode()), ('A', place))

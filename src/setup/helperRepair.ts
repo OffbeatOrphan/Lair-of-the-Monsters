@@ -13,6 +13,7 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
+import { isNewer, isVersion, readJson } from './newestVersion.js';
 
 const ALIVE_FILE = 'helper-alive';
 const NEWEST_FILE = 'newest-version.json';
@@ -29,28 +30,6 @@ const FILES = { 'kaijuflow.py': 5 << 20, 'kaijuflow-version.json': 64 << 10, 'ka
 const LIST_BYTES = 10 << 20;
 
 const words = (err: unknown) => (err instanceof Error ? err.message : String(err));
-
-/** A Version's number as parts to compare by, a Test Version before its Version; null for anything else. */
-function numberParts(n: string): number[] | null {
-  const m = /^(\d{1,6})\.(\d{1,6})\.(\d{1,6})(?:-test\.(\d{1,6}))?$/.exec(n);
-  return m && [Number(m[1]), Number(m[2]), Number(m[3]), m[4] === undefined ? Infinity : Number(m[4])];
-}
-
-function compareParts(a: number[], b: number[]): number {
-  const i = a.findIndex((x, k) => x !== b[k]);
-  return i < 0 ? 0 : a[i] > b[i] ? 1 : -1;
-}
-
-/** A small JSON object in the settings folder, as data from outside; {} for anything else. */
-function readJson(file: string): Record<string, unknown> {
-  try {
-    const st = fs.lstatSync(file);
-    const raw: unknown = st.isFile() && st.size <= 1 << 20 ? JSON.parse(fs.readFileSync(file, 'utf8')) : null;
-    return raw && typeof raw === 'object' && !Array.isArray(raw) ? raw as Record<string, unknown> : {};
-  } catch {
-    return {};
-  }
-}
 
 async function download(url: string, most: number): Promise<Buffer> {
   const r = await fetch(url, { signal: AbortSignal.timeout(60_000) });
@@ -89,10 +68,13 @@ export class HelperRepair {
     return this.broken ? this.repairLine() : null;
   }
 
-  /** The newest Version's program with `repair <tag>`. Built only from a checked tag and repo name: it runs with sudo. */
+  /**
+   * The newest Version's program with `repair <tag>`: the last one fetched, but never older than the one that runs. Only a
+   * tag and a repo name of the right form go into it, as it runs with sudo. It trusts GitHub, as the install does (ADR 0017).
+   */
   repairLine(): string {
     const { tag } = this.tried;
-    const known = typeof tag === 'string' && tag.startsWith('v') && numberParts(tag.slice(1)) ? tag : `v${this.version}`;
+    const known = typeof tag === 'string' && tag.startsWith('v') && isVersion(tag.slice(1)) && !isNewer(this.version, tag.slice(1)) ? tag : `v${this.version}`;
     const repo = /^https:\/\/api\.github\.com\/repos\/([A-Za-z0-9-]+\/[A-Za-z0-9_.-]+)\/releases$/.exec(this.place())?.[1] ?? 'ReyesPascal/KaijuFlow';
     const url = `https://github.com/${repo}/releases/download/${known}/kaijuflow.py`;
     return `python3 -c "import urllib.request; urllib.request.urlretrieve('${url}', 'kaijuflow.py')" && sudo python3 -I kaijuflow.py repair ${known}`;
@@ -163,18 +145,17 @@ export class HelperRepair {
 
   private async newest(): Promise<{ tag: string; urls: Record<string, string> }> {
     const list: unknown = JSON.parse((await download(this.place(), LIST_BYTES)).toString('utf8'));
-    const own = numberParts(this.version);
-    if (!Array.isArray(list) || !own) throw new Error('the Releases list could not be read');
+    if (!Array.isArray(list) || !isVersion(this.version)) throw new Error('the Releases list could not be read');
     const test = this.version.includes('-test.');
-    let best: { tag: string; parts: number[]; urls: Record<string, string> } | null = null;
+    let best: { tag: string; number: string; urls: Record<string, string> } | null = null;
     for (const r of list) {
       const tag: unknown = r?.tag_name;
-      const parts = typeof tag === 'string' && tag.startsWith('v') ? numberParts(tag.slice(1)) : null;
-      if (!parts || r.draft || (!test && (r.prerelease || parts[3] !== Infinity)) || compareParts(parts, own) < 0) continue;
+      const number = typeof tag === 'string' && tag.startsWith('v') ? tag.slice(1) : null;
+      if (!isVersion(number) || r.draft || (!test && (r.prerelease || number.includes('-test.'))) || isNewer(this.version, number)) continue;
       const assets: { name?: unknown; browser_download_url?: unknown }[] = Array.isArray(r.assets) ? r.assets : [];
       const urls = Object.fromEntries(assets.filter(a => a && Object.hasOwn(FILES, String(a.name))).map(a => [a.name, String(a.browser_download_url)]));
       if (Object.keys(urls).length < Object.keys(FILES).length) continue;
-      if (!best || compareParts(parts, best.parts) > 0) best = { tag: tag as string, parts, urls };
+      if (!best || isNewer(number, best.number)) best = { tag: `v${number}`, number, urls };
     }
     if (!best) throw new Error('no signed Version in the Releases list is as new as this one');
     return best;

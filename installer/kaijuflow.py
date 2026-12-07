@@ -336,7 +336,7 @@ def download_file(laptop, tag, name, what):
 
 def is_named(version, files, name):
     """Whether the file is the one the Version file (its JSON, read) names by fingerprint."""
-    return version.get(PARTS[name]) == 'sha256:' + hashlib.sha256(files[name]).hexdigest()
+    return version.get(PARTS[name]) == fingerprint(files[name])
 
 
 # --- 3. The folder: the compose file and the Version file untouched, the folder's own values the compose file reads, empty
@@ -347,7 +347,7 @@ def make_folder(laptop, owner, files, port):
     print(f'Making {owner.folder}')
     for settings in SETTINGS:
         with users_folder(laptop, owner, FOLDER, settings) as folder:
-            hand_over(laptop, owner, folder)
+            give_to_user(laptop, owner, folder)
     for name in (COMPOSE_FILE, VERSION_FILE):
         write(laptop, owner, (FOLDER, name), files[name])
     write(laptop, owner, (FOLDER, '.env'), (
@@ -516,14 +516,14 @@ def copy_entry(laptop, owner, source, copy, name):
             like(laptop, owner, old, new)
 
 
-def hand_over(laptop, owner, folder):
+def give_to_user(laptop, owner, folder):
     """Gives the open settings folder and everything in it to the user, readable by the user only. Links are left as they
     are, never followed."""
     for name in os.listdir(folder):
         kind = os.stat(name, dir_fd=folder, follow_symlinks=False).st_mode
         if stat.S_ISDIR(kind):
             with open_entry(folder, name, os.O_DIRECTORY) as inner:
-                hand_over(laptop, owner, inner)
+                give_to_user(laptop, owner, inner)
         elif stat.S_ISREG(kind):
             with open_entry(folder, name) as file:
                 users_alone(owner, file, name)
@@ -1244,7 +1244,7 @@ def playing_now(laptop, folder):
 # Where that list is (#705): each Version file names it in `place`. The signed one with the highest number ever seen is
 # followed, once the list there holds that Version or a higher one; from then on the place before is never asked again.
 NEWEST_FILE = 'newest-version.json'  # in KaijuFlow's settings folder: what KaijuFlow is told
-PLACE = 'https://api.github.com/repos/ReyesPascal/KaijuFlow/releases'  # GitHub's list, public: the first place
+FIRST_PLACE = 'https://api.github.com/repos/ReyesPascal/KaijuFlow/releases'  # GitHub's list, public: the first place
 # Root's own word on another list, which beats every other: the blank test machine's way to a draft's exact files (#707).
 # Nothing here writes it, and KaijuFlow cannot reach it; what it leads to must be signed all the same.
 ROOTS_PLACE = '/etc/kaijuflow/place'
@@ -1266,7 +1266,7 @@ class Newest(typing.NamedTuple):
 
 class Places(typing.NamedTuple):
     """Where the helper looks, and the last word on it: the highest signed Version seen that names a place, and that."""
-    place: str = PLACE
+    place: str = FIRST_PLACE
     version: str = None
     says: str = None
 
@@ -1336,9 +1336,9 @@ class Looking:
     def first_signed(self, found):
         return next((n for n in found if self.is_signed(n)), None)
 
-    def fetch(self, address, biggest):
-        """The first `biggest` bytes at the address. In a thread, left behind when the look's time is over: a name looked
-        up for ever, or an answer that drips, is ended by no timeout."""
+    def fetch(self, address, biggest, until=None):
+        """The first `biggest` bytes at the address. In a thread, left behind at `until`, by default when the look's time
+        is over: a name looked up for ever, or an answer that drips, is ended by no timeout."""
         got = []
 
         def download():
@@ -1348,7 +1348,7 @@ class Looking:
                 got.append(e)
         thread = threading.Thread(target=download, daemon=True)
         thread.start()
-        thread.join(max(0, self.until - self.laptop.now()))
+        thread.join(max(0, (until or self.until) - self.laptop.now()))
         answer = got[0] if got else Unreachable(f'{address} took too long')
         if isinstance(answer, Exception):
             raise answer
@@ -1421,13 +1421,9 @@ class Looking:
 
     def tell(self, place):
         newest, notes, _ = self.newest or (None, '', None)
-        looked_at = time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(self.looked))
-        told = {'version': newest, 'notes': notes, 'lookedAt': looked_at, 'place': place}
+        told = {'version': newest, 'notes': notes, 'lookedAt': iso(self.looked), 'place': place}
         try:
-            with settings_folder(self.folder) as config:
-                owner = os.fstat(config)  # the file belongs to the settings folder's owner
-                swap_in(self.laptop, config, NEWEST_FILE, (json.dumps(told, indent=2) + '\n').encode(), owner.st_uid,
-                        owner.st_gid)
+            tell_kaijuflow(self.laptop, self.folder, NEWEST_FILE, told)
         except OSError as e:
             raise Stop(f"{os.path.join(self.folder, 'config', NEWEST_FILE)} could not be written ({e})") from e
 
@@ -1590,8 +1586,8 @@ class HandOver:
 
     def fetch(self, newest, own):
         """The new Version's helper, as the Version file the owner signed names it; `own`, this one, when that is it."""
-        self.looking.until = self.laptop.now() + LOOK_LIMIT
-        files = {name: self.download(newest, name, SMALL) for name in (VERSION_FILE, SIGNATURE_FILE)}
+        until = self.laptop.now() + LOOK_LIMIT
+        files = {name: self.download(newest, name, SMALL, until) for name in (VERSION_FILE, SIGNATURE_FILE)}
         if not self.looking.owner_signed(files):
             raise Stop(f'KaijuFlow {newest.number} was not found to be signed by the owner.')
         if number_in(files[VERSION_FILE]) != newest.number:
@@ -1599,17 +1595,17 @@ class HandOver:
         version = json.loads(files[VERSION_FILE])
         if is_named(version, {PROGRAM_FILE: own}, PROGRAM_FILE):
             return own
-        files[PROGRAM_FILE] = self.download(newest, PROGRAM_FILE, PROGRAM_SIZE)
+        files[PROGRAM_FILE] = self.download(newest, PROGRAM_FILE, PROGRAM_SIZE, until)
         if not is_named(version, files, PROGRAM_FILE):
             raise Stop(f"KaijuFlow {newest.number}'s helper does not match its fingerprint.")
         return files[PROGRAM_FILE]
 
-    def download(self, newest, name, biggest):
+    def download(self, newest, name, biggest, until):
         address = newest.files.get(name)
         try:
             if not is_address(address):
                 raise Unreachable('its Release does not have it')
-            return self.looking.fetch(address, biggest)
+            return self.looking.fetch(address, biggest, until)
         except Unreachable as e:
             raise Stop(f"KaijuFlow {newest.number}'s {name} could not be downloaded ({e}).") from e
 
@@ -1718,10 +1714,7 @@ class HandOver:
         told = {'state': state, 'from': mark.get('from'), 'to': mark.get('to'), 'failed': failed,
                 'again': mark.get('again') is True, 'clickedAt': mark.get('clickedAt'), 'at': iso(self.laptop.wall_clock())}
         try:
-            with settings_folder(self.folder) as config:
-                owner = os.fstat(config)  # the file belongs to the settings folder's owner
-                swap_in(self.laptop, config, RESULT_FILE, (json.dumps(told, indent=2) + '\n').encode(), owner.st_uid,
-                        owner.st_gid)
+            tell_kaijuflow(self.laptop, self.folder, RESULT_FILE, told)
         except OSError as e:
             print(f'Could not write {RESULT_FILE} in {self.folder}/config: {e}', file=sys.stderr, flush=True)
 
@@ -1778,6 +1771,13 @@ def settings_folder(folder):
     """KaijuFlow's settings folder (<folder>/config), opened without following a link at the folder or in it: the
     folder is the user's, and the helper runs as root."""
     return folder_fd(os.path.dirname(folder), (os.path.basename(folder), 'config'))
+
+
+def tell_kaijuflow(laptop, folder, name, told):
+    """Swaps `told` in as the JSON file `name` in KaijuFlow's settings folder; it belongs to that folder's owner."""
+    with settings_folder(folder) as config:
+        owner = os.fstat(config)
+        swap_in(laptop, config, name, (json.dumps(told, indent=2) + '\n').encode(), owner.st_uid, owner.st_gid)
 
 
 def read_facts(config, name=HELPER_FILE):

@@ -38,22 +38,25 @@ export function isNewer(a: unknown, b: unknown): boolean {
   return at >= 0 && x[at] > y[at];
 }
 
-/** The Version in the helper's file when it is above `running`, read fresh each time; else null. */
-export function readNewestVersion(file: string, running: string): NewestVersion | null {
-  let raw: unknown;
+/** A small JSON object in the settings folder, as data from outside KaijuFlow; {} for anything else. */
+export function readJson(file: string): Record<string, unknown> {
   let fd: number | undefined;
   try {
     // Not blocking: opening a pipe left there must not stop KaijuFlow.
     fd = fs.openSync(file, fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW | fs.constants.O_NONBLOCK);
     const st = fs.fstatSync(fd);
-    if (!st.isFile() || st.size > MAX_BYTES) return null;
-    raw = JSON.parse(fs.readFileSync(fd, 'utf8'));
+    const raw: unknown = st.isFile() && st.size <= MAX_BYTES ? JSON.parse(fs.readFileSync(fd, 'utf8')) : null;
+    return raw && typeof raw === 'object' && !Array.isArray(raw) ? raw as Record<string, unknown> : {};
   } catch {
-    return null;
+    return {};
   } finally {
     if (fd !== undefined) fs.closeSync(fd);
   }
-  const { version, notes } = (raw ?? {}) as Record<string, unknown>;
+}
+
+/** The Version in the helper's file when it is above `running`, read fresh each time; else null. */
+export function readNewestVersion(file: string, running: string): NewestVersion | null {
+  const { version, notes } = readJson(file);
   if (typeof version !== 'string' || typeof notes !== 'string' || !isNewer(version, running)) return null;
   return { version, notes };
 }
