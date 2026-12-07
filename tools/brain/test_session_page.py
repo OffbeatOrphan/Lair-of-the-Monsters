@@ -51,7 +51,7 @@ cat "$HOME/maps.json"
 '''
 HERDR = '''#!/bin/sh
 [ "$1 $2" = "agent list" ] || exit 2
-echo '{"id": "cli:agent:list", "result": {"agents": [{"agent": "claude", "name": "kf-live"}, {"agent": "claude"}]}}'
+echo '{"id": "cli:agent:list", "result": {"agents": [{"agent": "claude", "name": "kf-live", "pane_id": "w7:pB1"}, {"agent": "claude", "pane_id": "w7:pAR", "terminal_title_stripped": "The lamp window"}]}}'
 '''
 
 
@@ -144,12 +144,12 @@ class WhatItSaysTest(PageCase):
         self.assertNotIn('#700', page)
 
     def test_what_waits_on_the_owner(self):
-        for name, waits in (('kf-live', 'owner'), ('kf-gone', 'owner')):
+        for name, waits in (('kf-live', 'owner'), ('kf-gone', 'owner'), ('w7:pAR', 'owner')):  # w7:pAR: opened by hand, no name (#656)
             self.write(f'kaijuflow-notes/now/{name}.json', json.dumps(
                 {'session': name, 'at': '2026-12-06T20:00:00Z', 'doing': f'{name} asks about lamps', 'waits_on': waits,
                  'how': 'Say `go`.', 'paused': None}))
         waits = self.page().split('Waits on the owner')[1]
-        for words in ('kf-live: kf-live asks about lamps. Say `go`.', 'Reminder for the owner, never started by a session: the lamp shop.',
+        for words in ('kf-live: kf-live asks about lamps. Say `go`.', '"The lamp window": w7:pAR asks about lamps.', 'Reminder for the owner, never started by a session: the lamp shop.',
                       'By 8 December: sign in again.', "#599's fix", 'Sorting the lamps'):
             self.assertIn(words, waits)
         for words in ('kf-gone', 'Joined with', 'pick 5'):

@@ -18,13 +18,21 @@ FIELDS = ('session', 'at', 'doing', 'ticket', 'next', 'waits_on', 'story', 'how'
 
 
 def live_sessions(listing):
-    """The names of the sessions herdr lists (its agent list)."""
-    return {a.get('name') for a in (listing.get('result') or {}).get('agents', []) if a.get('name')}
+    """{its name, and its pane's id: the agent} of the sessions herdr lists: a named one's now-file is under the pane's id when it
+    got its name later, or `kf-now` could not read herdr. herdr gives no closed pane's id out again; a new session in a pane
+    still open has the now-file of the one before it until its own first `kf-now`."""
+    return {key: a for a in (listing.get('result') or {}).get('agents', []) for key in (a.get('pane_id'), a.get('name')) if key}
+
+
+def window_title(agent):
+    """The title of the window of a session with no name, which board_who.called calls it by; '' when it has a name or no title."""
+    title = (agent.get('terminal_title_stripped') or '').replace('`', '').strip()
+    return f'"{title}"' if title and not agent.get('name') else ''
 
 
 def read_leads(notes, live):
-    """The now-files whose session is live, newest first. Returns (leads, errors): a now-file that cannot be read is
-    skipped and said in one line."""
+    """The now-files whose session is live (`live`: live_sessions), newest first, each under what the session goes by now; of
+    one session's two only the newer. Returns (leads, errors): a now-file that cannot be read is skipped and said in one line."""
     found, errors = [], []
     try:
         names = sorted(os.listdir(kf_now.folder(notes)))
@@ -43,8 +51,13 @@ def read_leads(notes, live):
             errors.append(f'The now-file {name}: could not read ({ex})')
             continue
         if now['session'] in live:
-            found.append(now)
-    return sorted(found, key=lambda n: n['at'], reverse=True), errors
+            agent = live[now['session']]
+            title = window_title(agent)
+            found.append(dict(now, session=kf_now.session_of(agent), **({'called': title} if title else {})))
+    leads = {}
+    for now in sorted(found, key=lambda n: n['at'], reverse=True):
+        leads.setdefault(now['session'], now)
+    return list(leads.values()), errors
 
 
 def gather(ctx):
