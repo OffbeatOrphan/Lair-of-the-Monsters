@@ -21,10 +21,9 @@ const sameKnown = (ready: string, above: string): boolean => ready === above && 
 
 function hdrAsGood(ready: string, above: string): boolean {
   if (ready === above) return true;
-  // Dolby Vision alone shows wrong colours on a screen without it, where one with HDR too falls back to HDR.
-  if (ready === 'DV' && above === 'HDR+DV') return false;
-  // An AI upscale is no step of HDR, though the sort ranks it as one. (3D, ranked so too, is never listed.)
-  return ready !== 'AI' && above !== 'AI' && visualRank(ready) <= visualRank(above);
+  // Dolby Vision alone, the sort's best, can show wrong colours on a screen without it: as good only as another. An AI
+  // upscale is no step of HDR, though the sort ranks it as one. (3D, ranked so too, is never listed.)
+  return ready !== 'DV' && ready !== 'AI' && above !== 'AI' && visualRank(ready) <= visualRank(above);
 }
 
 /** The words that name a cut. `parseMetadata`'s edition is one word, `Remastered` before any cut, and misses many. */
