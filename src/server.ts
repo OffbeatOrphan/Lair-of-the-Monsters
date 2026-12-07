@@ -59,6 +59,8 @@ import { createVersionRoutes } from './routes/version.js';
 import { testUsenetLogin } from './health/usenetLoginTest.js';
 import { startStartupCheck } from './setup/startupCheck.js';
 import { HelperRepair } from './setup/helperRepair.js';
+import { Updating } from './setup/updating.js';
+import { videoPlaying } from './play/playingFile.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -194,8 +196,12 @@ app.use('/api/install', createInstallRoutes({
 const helperRepair = new HelperRepair(path.dirname(CONFIG_FILE), KAIJUFLOW_VERSION);
 app.get('/api/helper', (_req, res) => { res.json({ line: helperRepair.line() }); });
 
-// The Version that is out (#576), from the Kaiju Version Helper's file.
+// The Version that is out (#576), from the Kaiju Version Helper's file, and the update to it (#578).
+const updating = new Updating(path.dirname(CONFIG_FILE));
 app.use('/api/version', createVersionRoutes({
+  running: KAIJUFLOW_VERSION,
+  updating,
+  playing: videoPlaying,
   newest: () => readNewestVersion(NEWEST_VERSION_FILE, KAIJUFLOW_VERSION),
   notNow: () => configData.notNowVersion,
   saveNotNow: (version) => changeConfig(() => { configData.notNowVersion = version; saveConfigFile(configData); }),
@@ -309,6 +315,7 @@ process.on('SIGINT', () => {
     testLogin: testUsenetLogin,
   });
   helperRepair.start();
+  updating.start();
 
   try {
     await initAnimeDatabase();

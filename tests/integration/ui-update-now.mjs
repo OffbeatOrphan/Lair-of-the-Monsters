@@ -96,8 +96,7 @@ try {
     await until('the request', () => helper.request() !== null);
     assert.equal(helper.request(), 'update to 0.1.2\n');
     await says('Updating to 0.1.2: KaijuFlow will be back in about a minute.');
-    helper.tell(helper.take(), 'nothing changed', '0.1.1', '0.1.2', 'Made up.');
-    helper.remove('update-click.json', 'update-result.json', 'playing', 'new-helper', 'update-request');
+    helper.remove('update-click.json', 'update-request', 'playing'); // as before the click
     await world.restart();
   });
 
