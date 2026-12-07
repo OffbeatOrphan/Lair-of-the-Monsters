@@ -26,7 +26,8 @@ import type { RegenerationCandidate, ReleaseSource, StreamData } from './types.j
 import type { PlayConfig } from '../types.js';
 import { formatBytes } from '../parsers/metadataParsers.js';
 import { checkSource, isHealthy, enabledHealthCheckProviders } from './playTimeCheck.js';
-import { Walk, WALK_MAX_GRABS, type WalkDecision, type WalkEvent } from './walk.js';
+import { Walk, WALK_MAX_GRABS, NZB_WAIT_MS, type WalkDecision, type WalkEvent } from './walk.js';
+import { isGemini } from './gemini.js';
 import { episodeOf, type PlayContext } from './playContext.js';
 import { sureFirst, videoProof } from '../parsers/searchFlow.js';
 import { failedFor } from './searchMemory.js';
@@ -380,6 +381,8 @@ export async function playEntryFromCandidates(
       hits: new Map([...hits].map(([index, data]) => [index, data.videoPath])),
       open: more !== undefined,
       isMaybe: index => list[index].flow === 'maybe',
+      isGemini: (ready, above) => isGemini(list[ready], list[above]),
+      isListedLast: index => list[index].listedLast === true,
       backups: backups !== undefined,
     });
     const runs = new Map<number, SourceRun>();
@@ -490,9 +493,12 @@ export async function playEntryFromCandidates(
           const c = list[d.index];
           deferred.lastVettedUrl = c.nzbUrl;
           runOf(d.index).grabbedOf = sourcesOf(c).length;
+          // Asked for: a ready Source below it waits this long for its NZB (#658).
+          const slow = setTimeout(() => post({ type: 'slow', index: d.index }), NZB_WAIT_MS);
           // A stop cuts the grab off (#244): its answer is not wanted, so it is no failed grab. The Release's NZB comes
           // from its fastest indexer, or another's when that fetch fails (#300).
           grabRelease(c, { play, skips: indexer => walk.skips(indexer), logPrefix: `${tag} [grab #${d.index + 1}] `, stop: controller.signal })
+            .finally(() => clearTimeout(slow))
             .then(({ source, refused }) => {
               runOf(d.index).source = source;
               post({ type: 'grabbed', index: d.index, refused });
@@ -507,10 +513,13 @@ export async function playEntryFromCandidates(
         case 'check':
           check(d.index);
           return;
-        case 'prepare':
+        case 'prepare': {
+          const why = { gemini: 'its Gemini', slow: `its NZB not here after ${NZB_WAIT_MS / 1000} s` };
+          if (d.before) console.log(`${tag} ⏩ #${d.index + 1} goes before ${d.before.map(b => `#${b.index + 1} (${why[b.why]})`).join(', ')}`);
           console.log(`${tag} 🚀 Submitting ${name(d.index)} [${played(d.index).indexerName}] to the Backend`);
           void prepare(d.index);
           return;
+        }
         case 'cancel': {
           // Stopped: AltMount cannot stop an import it has begun, but KaijuFlow hands it nothing more.
           const r = runOf(d.index);

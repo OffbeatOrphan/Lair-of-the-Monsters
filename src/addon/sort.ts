@@ -20,13 +20,17 @@ const rankIn = (list: string[], value: string): number => {
   return i >= 0 ? i : 999;
 };
 
+/** Where an HDR kind (visualTagFilterKey) or an audio kind (parseAudioTag) stands, the best first (also Gemini's, play/gemini.ts). */
+export const visualRank = (visualTag: string): number => rankIn(VISUAL_TAG_PRIORITY, visualTag);
+export const audioRank = (audioTag: string): number => rankIn(AUDIO_TAG_PRIORITY, audioTag);
+
 const RANKS: Record<string, (r: any) => number> = {
   quality: (r) => rankIn(RESOLUTIONS, parseQuality(r.title)),
   videoTag: (r) => rankIn(VIDEO_PRIORITY, parseSource(r.title)),
   // The biggest first: a season pack by its size per episode.
   size: (r) => -(r.estimatedEpisodeSize ?? r.size ?? 0),
-  visualTag: (r) => rankIn(VISUAL_TAG_PRIORITY, visualTagFilterKey(parseVisualTag(r.title))),
-  audioTag: (r) => rankIn(AUDIO_TAG_PRIORITY, parseAudioTag(r.title)),
+  visualTag: (r) => visualRank(visualTagFilterKey(parseVisualTag(r.title))),
+  audioTag: (r) => audioRank(parseAudioTag(r.title)),
 };
 
 /**

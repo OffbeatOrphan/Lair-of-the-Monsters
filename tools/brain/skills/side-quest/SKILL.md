@@ -28,9 +28,11 @@ Run before offering a quest, before starting one, and at each checkpoint while b
 
 Something `sq look` could not read counts as a clash of its kind until it can be read. *Done when* each of the four has a "no, because" or names the step it clashes with.
 
+**A stuck PR is no side quest.** `sq look` lists those off the Road apart. When one says "No one is on it" and the machine is not busy (2), start an agent on its branch, without asking the owner: `kf-agent fix-<n> --job fix --ticket <n> --cwd <a worktree on its branch>`, `<n>` the PR's number. The board then says who is fixing it.
+
 ## Search
 
-1. **Gather** every open ticket off the Road: `sq look` (its "Side quests", the saved ones too), `python3 -I tools/brain/frontier.py` (what is left over from a finished Milestone, the "Off the Road" lists, the loose ends), and the titles of the rest (`gh issue list --state open --limit 500 --json number,title,labels`). A stuck PR in the Side quests box counts too. Left out: the Road, a paused Milestone's tickets at any depth (they stay its own), maps, what someone is on or the owner already has in line, and `idea`, `chore` and `wontfix`.
+1. **Gather** every open ticket off the Road: `sq look` (its "Side quests", the saved ones too), `python3 -I tools/brain/frontier.py` (what is left over from a finished Milestone, the "Off the Road" lists, the loose ends), and the titles of the rest (`gh issue list --state open --limit 500 --json number,title,labels`). Left out: a stuck PR (`sq look` lists those apart; never offered, see Clash check), the Road, a paused Milestone's tickets at any depth (they stay its own), maps, what someone is on or the owner already has in line, and `idea`, `chore` and `wontfix`.
 2. **Sift.** Titles and labels rule out what is plainly too big or on the Road's ground. Of each one left, read the ticket with its comments, the code it names and the merged PRs: drop it when its work is done already, when the clash check finds something, or when it waits on work that is not in this list. Keep the done ones to name at the end.
 3. **Group** what is better picked as one, each group for a reason you can say:
    - **together**: they share one costly step, such as the same check;
@@ -50,7 +52,7 @@ If `sq look` cannot read GitHub, say so and stop: nothing is offered.
 
 1. Each picked ticket gets its place and label (Start, step 2).
 2. Quests that run **in order** are one line, each linked behind the one right before it, the third behind the second: `gh issue edit <n> --add-blocked-by <the one before>`. Then `sq pick <n> ...` with all but the first. The board shows them "Next in line" until their turn. One the owner drops since: `sq unpick <n>`, take its link off (`--remove-blocked-by`), and link the one behind it to the one before it.
-3. [Start](#start): a single quest, the first of an order, or every quest of a group that runs side by side or together. A picked stuck PR is repaired on its own branch, with no ticket to take.
+3. [Start](#start): a single quest, the first of an order, or every quest of a group that runs side by side or together.
 
 ## Accept
 

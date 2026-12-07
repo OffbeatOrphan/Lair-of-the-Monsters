@@ -7,7 +7,7 @@
     python3 -I tools/brain/sidequest.py save <n> "<what is left>"    # in its worktree: push it, give up the claim
 
 `look` prints the status board's facts, read afresh: the Road's open steps and what each needs, who is at work, the open PRs,
-the running check, the allowance and the side quests, a free one with the number the box shows beside it (`1. #850 ...`). What can be taken is what the status board's Side quests box offers,
+the stuck ones off the Road (an agent fixes those; they are no side quests, #711), the running check, the allowance and the side quests, a free one with the number the box shows beside it (`1. #850 ...`). What can be taken is what the status board's Side quests box offers,
 read afresh: off the Road and off a paused Milestone, waiting on nothing open (a paused or finished Milestone's step does not
 count), with no other live session on it. `--anyway`, only once the owner said to start it, takes one that waits too. `take` assigns it and says where a saved one stands, kept on the
 ticket as `Picked up: branch ...` in place of `Saved: branch ...`, so a session cut short loses nothing.
@@ -174,6 +174,8 @@ def look(snap):
         f"{a['name']} on {on(a['ticket'])}: {a['doing']}" + (f" (branch {a['branch']})" if a['branch'] else '')
         for a in snap['agents'] if a['status'] in board_who.ACTIVE and a['name'] not in [n['session'] for n in leads]], 'No session is at work.')
     part('Open PRs:', [f"#{p['number']} {p['title']} ({p['head']} into {p['base']})" for p in snap['prs']], 'No PR is open.')
+    part('PRs off the Road that cannot merge yet:', [f"#{p['number']} {p['title']}. {p['words']}" for p in snap['stuck_prs']],
+         'No PR off the Road is stuck.')
     out.append('A check is running.' if check.get('state') in ('starting', 'running') else 'No check is running.')
     if not allow or allow['problem']:
         out.append('The allowance is not known' + (f": {allow['problem']}" if allow else '.'))
@@ -182,7 +184,7 @@ def look(snap):
                                 f"{r['download']['limit']} downloads left" for r in allow['rows']], 'No switched-on indexer has limits.')
         if allow['everyday']['why']:
             out.append(f"The everyday KaijuFlow's use is not counted: {allow['everyday']['why']}.")
-    part('Side quests:', [(f"{q['place']}. " if q['place'] else '') + line(q, f"Saved: {q['saved']}" if q.get('saved') else '', q['why'], q['on']) for q in snap['side_quests']],
+    part('Side quests:', [(f"{q['place']}. " if q['place'] else '') + line(q, f"Saved: {q['saved']}" if q.get('saved') else '', q['on']) for q in snap['side_quests']],
          'There is no side quest yet.')
     return '\n'.join(out)
 
@@ -191,7 +193,7 @@ def take(number, snap, run_gh, session, anyway=False):
     unread = [f"{f['name']} ({f['error']})" for f in snap['feeds'].values() if not f['ok'] and f['name'] in CLAIMS]
     if unread:
         raise Refused(f"cannot tell who is on #{number}: could not read {'; '.join(unread)}")
-    q = next((q for q in snap['side_quests'] if q['kind'] == 'issue' and q['number'] == number and q['state'] != bs.DONE), None)
+    q = next((q for q in snap['side_quests'] if q['number'] == number and q['state'] != bs.DONE), None)
     if not q:
         raise Refused(f'#{number} is not in the Side quests box: it needs the label {LABEL}, open, off the Road and off a paused '
                       'Milestone (made just now: try again in a few seconds)')
