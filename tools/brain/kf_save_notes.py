@@ -13,7 +13,8 @@ another machine pushed is merged in first, without touching a file someone is ed
     exit 2   refused before anything was done: a wrong file name, no message, the notes repo not on main
 
 Two sessions naming the same file (the index, NEXT_SESSION.md) share it: it is saved with both their edits. Check folders
-(brain-runs/) go in with tools/brain/backup.sh, which looks for keys in them first and takes this command's lock. `KF_NOTES` overrides the folder.
+(brain-runs/) and Case logs (diagnosis/cases/) go in with tools/brain/backup.sh, which looks for keys in them first and
+takes this command's lock. `KF_NOTES` overrides the folder.
 """
 import fcntl
 import os
@@ -49,8 +50,8 @@ def named(notes, arg):
         raise ValueError(f'{arg} is a folder: name the files, so no other session\'s go along')
     if rel.startswith('../'):
         raise ValueError(f'{arg} is not in {notes}')
-    if rel.startswith('brain-runs/'):
-        raise ValueError(f'{arg} is in a check folder: tools/brain/backup.sh saves those, and looks for keys first')
+    if rel.startswith(('brain-runs/', 'diagnosis/cases/')):  # backup.sh's `dirs`
+        raise ValueError(f'{arg} is in a check folder or a Case log: tools/brain/backup.sh saves those, and looks for keys first')
     # A removed file is known from the last commit, or from origin when its removal was committed but could not be pushed.
     known = ('HEAD', 'origin/main')
     if not os.path.lexists(path) and not any(git(notes, 'ls-tree', '--name-only', ref, '--', rel) for ref in known):

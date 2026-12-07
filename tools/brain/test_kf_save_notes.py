@@ -182,11 +182,13 @@ class SaveNotesTest(unittest.TestCase):
     def test_what_it_refuses_changes_nothing(self):
         others = self.others_at_work()
         self.write('brain-runs/x/report.md', 'a check\n')
+        self.write('diagnosis/cases/x/case.json', 'a Case log\n')
         self.write('outside.md', 'x\n', self.home)
         before = git(self.notes, 'rev-parse', 'HEAD')
         for args, why in ((('msg', 'leads'), 'a folder'), (('msg', '.'), 'a folder'), (('msg', 'leads/none.md'), 'no such file'),
                           (('msg', 'leads/*.md'), 'no such file'), (('msg', '../outside.md'), 'not in'),
-                          (('msg', 'brain-runs/x/report.md'), 'backup.sh'), (('msg',), 'Usage'), ((), 'Usage'),
+                          (('msg', 'brain-runs/x/report.md'), 'backup.sh'), (('msg', 'diagnosis/cases/x/case.json'), 'backup.sh'),
+                          (('msg',), 'Usage'), ((), 'Usage'),
                           (('leads/2.md', 'leads/3.md'), 'message')):  # the message forgotten
             r = self.save(*args)
             self.assertEqual(r.returncode, 2, args)
@@ -195,7 +197,7 @@ class SaveNotesTest(unittest.TestCase):
         self.assertEqual(self.save('msg', 'leads/3.md').returncode, 2)
         git(self.notes, 'checkout', '-q', 'main')
         self.assertEqual(git(self.notes, 'rev-parse', 'HEAD'), before)
-        self.assertEqual(self.status(), others[:2] + ['?? brain-runs/x/report.md'] + others[2:])
+        self.assertEqual(self.status(), others[:2] + ['?? brain-runs/x/report.md'] + others[2:] + ['?? diagnosis/cases/x/case.json'])
 
     def test_two_sessions_saving_at_once_both_get_in(self):
         rels = [f'build-{i}/report.md' for i in range(6)]
