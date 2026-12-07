@@ -17,11 +17,12 @@ npm run build
 ## Testing it
 
 ```sh
-npm run check              # what CI runs: build, the upstream guard, unit tests, typecheck of the tests, the brain tools
+npm run check              # what CI runs: build, the upstream guard, unit tests, typecheck of the tests, the Installer, the brain tools
 npm run test:unit
 npm run test:integration   # commit first: it rebuilds dist/ from committed code
 npm run test:a4
-npm run check:brain        # the speed-check tools: compile, lint, tests
+npm run check:release      # the Installer and what publishes a Version: compile, lint, tests
+npm run check:brain        # the speed-check tools: the same
 ```
 
 Use fabricated credentials and synthetic fixtures for testing. The things the scripts don't tell you are in [docs/agents/testing.md](docs/agents/testing.md).
@@ -82,7 +83,7 @@ A Version (GLOSSARY) is made in five steps, and only the owner takes the first a
    - `rescue.py`, the rescue program (`installer/rescue.py` of the tagged commit; ADR 0017);
    - draft notes: the pull requests merged since the last published Version, marked as a draft, and an Install section with the Installer's two lines for this tag, the install line and the removal line. Each downloads this Version's `kaijuflow.py` from its own Release and runs it with `sudo`; the lead keeps both as they are when rewriting the notes.
 
-   Everything but checkout, build and push is [tools/brain/publishversion.py](tools/brain/publishversion.py), tested with a fake GitHub in `npm run check:brain`.
+   Everything but checkout, build and push is [release/publishversion.py](release/publishversion.py), tested with a fake GitHub in `npm run check:release`.
 3. **The check its bar names runs on that image.** The lead runs the check the Version's bar names with `--version <number>` (`tools/brain/RUNBOOK.md`): it reads the Version file from the draft, downloads the image by its fingerprint and checks it, and refuses when the test copy's AltMount is not the Version's.
 4. **The blank machine tests its update.** No Version is published before this passed (the owner, #707; ADR 0017). The owner signs the draft (`kf-sign 0.1.2`, "The owner's signature", below), then the lead runs, from a checkout whose `installer/rescue.py` holds the owner's keys:
 
@@ -110,10 +111,10 @@ Installed KaijuFlows take an update only when the owner signed its Version file 
 Installed KaijuFlows look for Versions at one address, the list of Releases. Each signed Version file says in `place` where to look from then on, and the signed one with the highest number a laptop has seen counts (#705). The laptop goes over once the list there holds a signed Release of that number or a higher one; until then it keeps looking at the old place, and afterwards it never asks the old one again. So do this in order, while the repo is still public where it is:
 
 1. **Have the new place first.** The new account or repo name must be the owner's before a Version names it: whoever has that address decides what laptops see there (never what they install, which is signed). It must be a list in GitHub's form that anyone can read without logging in: `https://api.github.com/repos/<owner>/<repo>/releases`. A private repo's list and files cannot be read, so if the code goes private, the Releases go to a public repo of their own.
-2. **Publish a Version that says so, at the old place.** In `step_draft` of [tools/brain/publishversion.py](tools/brain/publishversion.py), set `place` to the new address, with a pull request; then make, sign, test and publish the Version as always. Before signing, read `place` in the draft's `kaijuflow-version.json`. Laptops with a Version follow only a Version no longer marked a pre-release; every later one published at the old place must say the new address too.
+2. **Publish a Version that says so, at the old place.** In `step_draft` of [release/publishversion.py](release/publishversion.py), set `place` to the new address, with a pull request; then make, sign, test and publish the Version as always. Before signing, read `place` in the draft's `kaijuflow-version.json`. Laptops with a Version follow only a Version no longer marked a pre-release; every later one published at the old place must say the new address too.
 3. **Put that Release at the new place.** When GitHub moves or renames the repo, the Releases go along. Into another repo, copy it: the same tag, notes and files, byte for byte, with `kaijuflow-version.json.sig`, published and not a pre-release. Check it in a browser window that is not logged in: the address opens, and the Release's files download.
 4. **Keep the images public.** Version files and compose files name them at `ghcr.io/reyespascal/kaijuflow`, and going back to an older Version downloads them from there. The package's visibility is its own setting on GitHub: look at it after the change. A move to another account leaves the images at the old name, so that account and its package stay.
-5. **Change the addresses in the code** for the Versions after it: `PAGES` and `PLACE` in `installer/kaijuflow.py`, `RELEASES_LIST` and the repair line in `src/setup/helperRepair.ts`, `REPO` in `tools/brain/signversion.py`, `IMAGE` in `tools/brain/versionfile.py` if the images move, and the links in README.md, INSTALLATION.md and SETUP.md. `step_draft` takes the workflow's own repo again if the Releases are made there. Publishing from a private repo into a public one is not built: it needs its own ticket first.
+5. **Change the addresses in the code** for the Versions after it: `PAGES` and `PLACE` in `installer/kaijuflow.py`, `RELEASES_LIST` and the repair line in `src/setup/helperRepair.ts`, `REPO` in `tools/brain/signversion.py`, `IMAGE` in `release/versionfile.py` if the images move, and the links in README.md, INSTALLATION.md and SETUP.md. `step_draft` takes the workflow's own repo again if the Releases are made there. Publishing from a private repo into a public one is not built: it needs its own ticket first.
 6. **Leave the old place open as long as possible**, and never give its name away. A laptop looks every 6 hours, but only while it is on, and nothing tells us which laptops went over. One that was off all that time needs one install by hand from the new place, which keeps its settings. So does 0.1.0, which has no Updater.
 
 A wrong address in a published Version is put right by a higher Version at the old place, as long as that is still open.

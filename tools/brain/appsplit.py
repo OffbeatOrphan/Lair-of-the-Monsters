@@ -56,9 +56,8 @@ EDITS = (
     ('DEVELOPING.md', 'How KaijuFlow is built, tested and checked, the settings only development uses (the dev switch and the owner\'s '
                       'tuning numbers), and how a Version is made.',
      'How KaijuFlow is built and tested, and the settings only development uses (the dev switch and the owner\'s tuning numbers).'),
-    ('DEVELOPING.md', 'typecheck of the tests, the brain tools', 'typecheck of the tests, the Installer'),
-    ('DEVELOPING.md', 'npm run check:brain        # the speed-check tools: compile, lint, tests', 'npm run check:release      # the Installer and '
-                      'what publishes a Version: compile, lint, tests'),
+    ('DEVELOPING.md', 'typecheck of the tests, the Installer, the brain tools', 'typecheck of the tests, the Installer'),
+    ('DEVELOPING.md', 'npm run check:brain        # the speed-check tools: the same\n', ''),
     ('DEVELOPING.md', ' The things the scripts don\'t tell you are in [docs/agents/testing.md](docs/agents/testing.md).', ''),
     ('DEVELOPING.md', ' (GLOSSARY: Dev switch)', ''),
     ('DEVELOPING.md', ' It is on in the test copies: [tools/brain/expected-settings.json](tools/brain/expected-settings.json) holds it, and a '
