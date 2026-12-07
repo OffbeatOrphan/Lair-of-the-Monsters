@@ -12,9 +12,11 @@ runs on GitHub's runner as well as on `brain`, where `test_publishversion.py` dr
 Only the owner publishes a Version (tools/brain/docs/rules.md): no agent runs this script or the workflow.
 """
 import argparse
+import base64
 import json
 import os
 import re
+import runpy
 import subprocess
 import sys
 import tempfile
@@ -31,6 +33,9 @@ INSTALLER_PLACE = "<!-- INSTALLER LINES: the install line and the removal line g
 # The Installer's program, also the Kaiju Version Helper (spec #565, ADR 0016), and the rescue program (ADR 0017): shipped on
 # each Version's Release from the tagged commit's installer/
 PROGRAM_FILE, RESCUE_FILE = versionfile.PARTS['helper'], versionfile.PARTS['rescue']
+
+RESCUE = os.path.join('installer', 'rescue.py')  # the rescue program, with the owner's public keys (spec #574, ADR 0017)
+ED25519 = bytes.fromhex('302a300506032b6570032100')  # how a public key of the signature's kind starts; 32 bytes follow
 
 
 class Refused(Exception):
@@ -78,6 +83,25 @@ def refuse_published(number, releases):
                       'Version always means one image. Raise the number in a pull request and tag the new one.')
 
 
+def is_public_key(line):
+    try:
+        key = base64.b64decode(line, validate=True)
+    except ValueError:
+        return False
+    return len(key) == len(ED25519) + 32 and key.startswith(ED25519)
+
+
+def refuse_without_keys(root):
+    """Refused unless the tagged rescue program holds the owner's main and spare key, each one that can be used: without
+    them a laptop with this Version would take no later one (#703)."""
+    path = os.path.join(root, RESCUE)
+    keys = runpy.run_path(path)['KEYS'] if os.path.isfile(path) else ()
+    if len(set(keys)) < 2 or not all(map(is_public_key, keys)):
+        raise Refused(f"the owner's main and spare key are not both in {RESCUE} (KEYS), so a laptop with this Version could "
+                      'never check the next one. The owner makes them with kf-sign (DEVELOPING.md, "The owner\'s '
+                      'signature"); put their public lines in with a pull request first.')
+
+
 def refuse_all_but_the_owner(env):
     """Refused unless the repo's owner pushed the tag or published the Release, and started this run (a re-run too)."""
     owner = env.get('GITHUB_REPOSITORY_OWNER')
@@ -105,6 +129,7 @@ def version_title(number, test):
 
 def step_tag(env, root, command):
     number, _ = version_of_tag(env['GITHUB_REF_NAME'], root)
+    refuse_without_keys(root)
     refuse_published(number, github_releases(env, command))
     write_outputs(env, number=number, candidate=candidate(number))
     print(f'Version {number}: build {candidate(number)}')
