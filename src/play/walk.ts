@@ -133,6 +133,8 @@ export interface WalkOptions {
   open?: boolean;
   /** A maybe Source (Search Flow), read when the Walk reaches it: while the Walk is open it is not handed over. */
   isMaybe?: (index: number) => boolean;
+  /** The Source at `ready` is the Gemini of the one at `above` (gemini.ts): it plays without waiting for it. */
+  isGemini?: (ready: number, above: number) => boolean;
   /** The title's backup indexers were not needed (#537): asked once, when no sure Source is left. */
   backups?: boolean;
 }
@@ -391,9 +393,16 @@ export class Walk {
     return true;
   }
 
-  /** List order: a library hit plays only once no Source above it is still grabbed or prepared. */
+  /** A ready Source waits for `above`, still grabbed or checked (#658): a maybe for every sure one; any other unless it
+   *  is its Gemini. */
+  private waitsFor(ready: WalkMember, above: WalkMember): boolean {
+    if (ready.maybe && !above.maybe) return true;
+    return !this.opts.isGemini?.(ready.index, above.index);
+  }
+
+  /** A library hit plays only once none is being prepared and it waits for no Source still grabbed above it. */
   private tryLibrary(m: WalkMember, out: WalkDecision[], entering: boolean): void {
-    const blocked = this.members.some(x => x.index < m.index && (x.grab === 'grabbing' || x.prepare === 'preparing'));
+    const blocked = this.members.some(x => x.prepare === 'preparing' || (x.index < m.index && x.grab === 'grabbing' && this.waitsFor(m, x)));
     if (blocked) { if (entering) out.push({ type: 'park', index: m.index }); return; }
     this.settle(m, 'library', this.hits.get(m.index)!, out);
   }
@@ -406,15 +415,18 @@ export class Walk {
     }
   }
 
-  /** Hand the Backend the first healthy Source in list order, the sure ones before the maybes, when none is being
-   *  prepared; wait on one still walked above it. While the list is open a maybe waits (a sure one may still come). */
+  /** Hand the Backend the first healthy Source in list order, the sure ones before the maybes, that waits for none
+   *  still grabbed or checked above it, when none is being prepared. While the list is open a maybe waits (a sure one
+   *  may still come). */
   private handOver(out: WalkDecision[]): void {
     if (this.members.some(m => m.prepare === 'preparing')) return;
+    const unready: WalkMember[] = [];
     for (const m of [...this.members.filter(x => !x.maybe), ...this.members.filter(x => x.maybe)]) {
       if (this.finished(m)) continue;
       if (m.maybe && this.open) return;
-      if (m.library === 'parked' || m.check !== 'healthy') return;
-      if (m.prepare !== 'idle') continue;
+      if (m.library === 'parked') continue; // ready too: tryLibrary plays it
+      if (m.check !== 'healthy') { unready.push(m); continue; }
+      if (m.prepare !== 'idle' || unready.some(x => this.waitsFor(m, x))) continue;
       m.prepare = 'preparing';
       out.push({ type: 'prepare', index: m.index });
       return;

@@ -27,6 +27,7 @@ import type { PlayConfig } from '../types.js';
 import { formatBytes } from '../parsers/metadataParsers.js';
 import { checkSource, isHealthy, enabledHealthCheckProviders } from './playTimeCheck.js';
 import { Walk, WALK_MAX_GRABS, type WalkDecision, type WalkEvent } from './walk.js';
+import { isGemini } from './gemini.js';
 import { episodeOf, type PlayContext } from './playContext.js';
 import { sureFirst, videoProof } from '../parsers/searchFlow.js';
 import { failedFor } from './searchMemory.js';
@@ -380,6 +381,7 @@ export async function playEntryFromCandidates(
       hits: new Map([...hits].map(([index, data]) => [index, data.videoPath])),
       open: more !== undefined,
       isMaybe: index => list[index].flow === 'maybe',
+      isGemini: (ready, above) => isGemini(list[ready], list[above]),
       backups: backups !== undefined,
     });
     const runs = new Map<number, SourceRun>();
