@@ -779,7 +779,7 @@ class CutOffGoingBack(CutOffLater):
         ways = {'hangs': 'while True:\n        self.laptop.sleep(60)', 'stops': 'sys.exit(1)', 'is wrong': 'raise RuntimeError("a mistake")'}
         for part in ('stop', 'copy', 'put_in_place', 'check', 'go_back', 'put_settings_back', 'start_again'):
             for way, does in ways.items():
-                for real in ('', f'_real(self, *a)\n    '):  # before that part, and after it
+                for real in ('', '_real(self, *a)\n    '):  # before that part, and after it
                     with self.subTest(part=part, way=way, after=bool(real)):
                         self.setUp()
                         self.b(helper(then=f'# 0.1.2\ndef broken(self, *a, _real=Update.{part}):\n    {real}{does}\nUpdate.{part} = broken'))
