@@ -72,12 +72,12 @@ The owner picked by the numbers beside the Available quests in the board's Side 
 3. **Which is it?**
    - **Clear and small:** say back in a line or two what will be built and what they will see. Start on their yes.
    - **Unclear, or a matter of taste:** a short grilling in the chat, at most four questions a round, until you can say it back as above. Then their yes.
-   - **Too big for a side quest:** say so and why, and offer two things: a small piece of it now (name it), or keeping it for a Milestone. Kept: a ticket under #646 with their words and `needs-triage`, without `side-quest`; the next `/milestone` sorts it.
-4. **Write the ticket** on their yes, if there is none: their words quoted with the date, what they will see when it is done, and criteria that can be checked.
+   - **Too big for a side quest:** say so and why, and offer two things: a small piece of it now (name it), or keeping it for a Milestone. Kept: a ticket under #646 saying what they want in plain words, with `needs-triage`, without `side-quest`; the next `/milestone` sorts it.
+4. **Write the ticket** on their yes, if there is none: what they asked for in plain words, never a quote, with the date; what they will see when it is done, and criteria that can be checked.
    ```sh
    gh issue create --parent 646 --label side-quest --label ready-for-agent --title "<plain words>" --body-file <file>
    ```
-   If the owner said to start despite a clash, the ticket quotes that too, naming the clash: that clash no longer stops this quest.
+   If the owner said to start despite a clash, the ticket says that too, naming the clash: that clash no longer stops this quest.
 5. [Start](#start) it.
 
 ## Start
@@ -88,7 +88,7 @@ The owner picked by the numbers beside the Available quests in the board's Side 
    - under the current Milestone's map or a paused one's: it is theirs. Tell the owner so and stop;
    - anywhere else: `gh issue edit <n> --add-label side-quest`, if it has no such label yet.
 3. **Take it:** `sq take <n>`. It claims the ticket and says where a saved one stands. A ticket made or labelled just now may need a second try some seconds later; on any other refusal, tell the owner its reason in one line and stop.
-   - **"Waits on #x" or "Next in line, after #x":** tell the owner what it waits on and ask "Start it anyway?", unless they have already said so of this very step. On their yes, quote it on the ticket with the date (`gh issue comment <n>`), then `sq take <n> --anyway`: that step no longer stops this quest. Never `--anyway` without their word.
+   - **"Waits on #x" or "Next in line, after #x":** tell the owner what it waits on and ask "Start it anyway?", unless they have already said so of this very step. On their yes, say so on the ticket in plain words with the date (`gh issue comment <n>`), then `sq take <n> --anyway`: that step no longer stops this quest. Never `--anyway` without their word.
 4. **Say so:** `kf-now "<what you are doing>" --ticket <n> --how "Nothing to type."`, again at each step.
 5. **Its worktree**, `~/code/KF-wt-side-<n>` on branch `side-<n>`. `sq save` pushes only a branch of that name.
    - New: `git fetch origin`, then `git worktree add ~/code/KF-wt-side-<n> -b side-<n> origin/main`.

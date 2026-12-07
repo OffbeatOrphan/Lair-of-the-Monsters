@@ -24,7 +24,7 @@ Run [the safety check](SKILL.md#the-safety-check) once more, and `ms list`. Some
 - **The first piece is a spec with no tickets:** make them now, as sub-issues of it, by steps 1 to 3 and 5 of the file `ls ~/.claude/plugins/cache/*/mattpocock-skills/*/skills/*/to-tickets/SKILL.md | sort -V | tail -1` names. The yes stands for its step 4; ask the owner only what the spec leaves open.
 - **It builds on top of unmerged work:** say so on its ticket, with the branch it starts from.
 - **Later:** a leftover of a finished Milestone that the sort put there goes under #646; the rest stay where they are.
-- **Drop:** `gh issue close <t> --reason "not planned" --comment "<why, and the owner's yes quoted with the date>"`.
+- **Drop:** `gh issue close <t> --reason "not planned" --comment "<why, and that the owner said yes, with the date>"`.
 - **Merge:** copy what only it holds into the other ticket, then `gh issue close <t> --duplicate-of <other> --comment "<the same>"`.
 
 A ticket a live session is on keeps its claim and its worktree; tell that session where its ticket went. Run `ms list` after the last write: the board then shows the path within a minute.

@@ -20,7 +20,7 @@ Component map: `docs/kaijuflow/A3_STATIC_ARCHITECTURE.md` (read the Backend slot
 
 ### Rules
 
-Every standing rule is in `tools/brain/docs/rules.md`. A new standing decision of the owner's goes there with `/srule`, never in the handoff note, a memory or a ticket.
+Every standing rule is in `tools/brain/docs/rules.md`. This repo is public: never quote the owner in it, its tickets, pull requests or commits; say what they decided in plain words ("The owner's words stay private"). A new standing decision of the owner's goes there with `/srule`, never in the handoff note, a memory or a ticket.
 
 ### Review standards
 
