@@ -211,6 +211,133 @@ class AGoodRequest(HandOver):
         self.go()
         self.assertEqual(seen, [False])
 
+    def test_everything_put_in_is_roots_alone(self):
+        self.in_a_minute(self.ask)
+        self.go()
+        for name in ('kaijuflow.py', 'hand-over.json', 'last-working/kaijuflow.py', 'last-working/kaijuflow-helper.service'):
+            self.assertEqual(self.laptop.owners[f'/{HELPERS}/{name}'], (0, 0), name)
+            self.assertEqual(os.stat(os.path.join(self.laptop.root, HELPERS, name)).st_mode & 0o777, 0o644, name)
+        for folder in ('', 'last-working'):
+            self.assertEqual(os.stat(os.path.join(self.laptop.root, HELPERS, folder)).st_mode & 0o022, 0, folder)
+        config = os.stat(os.path.join(self.folder, 'config'))
+        self.assertEqual(self.laptop.owners['kaijuflow/config/update-result.json'], (config.st_uid, config.st_gid))
+
+
+class NotTheOwners(HandOver):
+    """What is fetched on the click is checked then, whatever the look found before."""
+
+    def refused(self, words, change):
+        self.version()
+        before = tree(os.path.join(self.laptop.root, HELPERS))
+        self.laptop.ran_helpers.clear()
+
+        def click():
+            change()
+            self.ask()
+        self.in_a_minute(click)
+        self.go()
+        self.assertEqual((self.ran(), tree(os.path.join(self.laptop.root, HELPERS)), self.laptop.ran), (['A'], before, []))
+        self.assertEqual({k: self.told()[k] for k in ('state', 'from', 'to', 'again')}, {
+            'state': 'nothing changed', 'from': '0.1.1', 'to': '0.1.2', 'again': False})
+        self.assertIn(words, self.told()['failed'])
+        self.assertIn(words, self.said)
+
+    def url(self, name):
+        return f'https://files.example/0.1.2/{name}'
+
+    def test_a_missing_signature_a_strangers_or_a_cut_one(self):
+        self.refused('could not be downloaded', lambda: self.laptop.downloads.pop(self.url('kaijuflow-version.json.sig')))
+        self.refused('signed', lambda: self.version(key=self.stranger))
+        self.refused('signed', lambda: self.laptop.downloads.update({self.url('kaijuflow-version.json.sig'): b'x'}))
+
+    def test_a_version_file_of_another_number_though_signed(self):
+        for number in ('0.1.3', '0.1.0', '0.1.2-test.1', None):
+            self.refused('names another Version', lambda: self.version(version=number))
+
+    def test_a_program_that_is_not_the_one_the_version_file_names(self):
+        self.refused('fingerprint', lambda: self.version(served=B + b'#'))
+        self.refused('fingerprint', lambda: self.version(helper=None))
+        self.refused('fingerprint', lambda: self.version(program=b'#' * (6 << 20)))  # far too big: only its start is read
+
+    def test_a_download_that_does_not_answer(self):
+        for name in ('kaijuflow-version.json', 'kaijuflow.py'):
+            self.refused('could not be downloaded', lambda: self.laptop.downloads.pop(self.url(name)))
+
+    def test_a_release_without_a_helper_or_with_one_at_no_web_address(self):
+        for address in (None, 'file:///etc/passwd'):
+            release = self.version()
+            release['assets'][2]['browser_download_url'] = address
+            self.releases(release)
+            self.refused('could not be downloaded', lambda: None)
+
+    def test_a_broken_rescue_program_finds_nothing_signed(self):
+        def broken():
+            self.laptop.at[self.laptop.clock + 30] = lambda: self.put(f'{HELPERS}/rescue.py', good)
+            self.put(f'{HELPERS}/rescue.py', 'broken(')
+        good = self.at('rescue.py').decode()
+        self.refused('signed', broken)
+
+
+class NoSuchRequest(HandOver):
+    def starts_nothing(self, left):
+        """`left` leaves something at the request's place; it is gone within seconds, and nothing was fetched or changed."""
+        before = tree(os.path.join(self.laptop.root, HELPERS))
+        self.laptop.ran_helpers.clear()
+        self.in_a_minute(lambda: (self.laptop.asked.clear(), left()))
+        self.go()
+        self.assertFalse(os.path.lexists(self.request))
+        self.assertEqual((self.ran(), tree(os.path.join(self.laptop.root, HELPERS)), self.laptop.ran, self.laptop.asked),
+                         (['A'], before, [], []))
+
+    def test_a_number_the_helper_did_not_find_is_refused_and_the_page_hears_it(self):
+        for number in ('0.1.3', '0.1.1', '0.1.0', '0.1.2-test.1', '0.1.20'):
+            self.starts_nothing(lambda: self.ask(f'update to {number}'))
+            self.assertEqual((self.told()['state'], self.told()['to']), ('nothing changed', number))
+            self.assertIn('did not find', self.told()['failed'])
+
+    def test_a_test_version_that_is_out_is_refused_on_a_version_install(self):
+        self.releases(self.version('0.1.3-test.1'), self.version())
+        self.starts_nothing(lambda: self.ask('update to 0.1.3-test.1'))
+        self.assertIn('did not find', self.told()['failed'])
+
+    def test_with_nothing_found_everything_is_refused(self):
+        self.releases()
+        self.starts_nothing(self.ask)
+
+    def test_one_over_10_minutes_old_or_from_the_future_is_thrown_away_without_a_word(self):
+        """KaijuFlow tries again after a result: one here could start an update out of nowhere."""
+        for age in (601, 86400, -3600):
+            self.starts_nothing(lambda: self.ask(age=age))
+            self.assertFalse(os.path.exists(self.result))
+        self.in_a_minute(lambda: self.ask(age=590))
+        self.go()
+        self.assertEqual(self.ran()[-1], 'B')
+
+    def test_anything_but_the_fixed_words_is_thrown_away(self):
+        for words in ('', 'update', 'update to', 'update to 0.1.2; reboot', 'update to 0.1.2\n\n', ' update to 0.1.2',
+                      'update to v0.1.2', 'UPDATE TO 0.1.2', 'update to 0.1.2\nupdate to 0.1.2', 'update to ../0.1.2',
+                      'update to 0.1.٢', 'update to 0.1.2\0', 'update again  to 0.1.2', 'update to 0.1.2' + ' ' * 200):
+            with self.subTest(words):
+                self.starts_nothing(lambda: self.ask(words))
+                self.assertFalse(os.path.exists(self.result))
+
+    def test_a_link_a_pipe_or_a_file_too_big_is_thrown_away_and_what_a_link_points_at_stays(self):
+        target = self.put('etc/elsewhere', 'update to 0.1.2')
+
+        def big():
+            self.ask('update to 0.1.2\n')
+            os.truncate(self.request, 100 << 20)
+        for left in (lambda: os.symlink(target, self.request), lambda: os.mkfifo(self.request), big):
+            self.starts_nothing(left)
+            self.assertFalse(os.path.exists(self.result))
+        with open(target) as f:
+            self.assertEqual(f.read(), 'update to 0.1.2')
+
+    def test_one_that_cannot_be_taken_away_starts_nothing(self):
+        self.in_a_minute(lambda: os.mkdir(self.request))
+        self.go()
+        self.assertEqual((self.ran(), os.path.exists(self.result)), (['A'], False))
+
 
 if __name__ == '__main__':
     unittest.main()
