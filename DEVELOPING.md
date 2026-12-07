@@ -76,9 +76,10 @@ A Version (GLOSSARY) is made in four steps, and only the owner takes the first a
 
    It tags `main`'s tip, but only when GitHub has no Release of the number or only its draft: a published Version's tag is never moved (its Release's source archives would change). A Version is tagged `vX.Y.Z`, a Test Version `vX.Y.Z-test.N` (`v0.1.0-test.1`, `v0.1.0-test.2`, …). `X.Y.Z` must be KaijuFlow's own number, in `package.json`: raising it for the next Version is a normal pull request, before the tag.
 2. **GitHub builds a draft.** The tag starts the publishing workflow, "Publish a Version" ([.github/workflows/publish-version.yml](.github/workflows/publish-version.yml)), which runs only for the repo's owner. It refuses a tag of another form or number, and a number already published. It builds the image once from the tagged commit, for `linux/amd64` only (the Beta's), with the tag's number in it, pushes it to `ghcr.io/reyespascal/kaijuflow` as `<number>-candidate`, and makes a hidden draft Release, marked as a pre-release for a Test Version, holding:
-   - `kaijuflow-version.json`, the Version file: the number, the commit and the fingerprints of KaijuFlow's and AltMount's images;
+   - `kaijuflow-version.json`, the Version file: the number, the commit and the fingerprints of KaijuFlow's and AltMount's images and of the three files below, and the address of the Releases list, where installed KaijuFlows look for Versions from then on;
    - `docker-compose.yml`, the Version's compose file: this repo's development one made project `kaijuflow` (the everyday KaijuFlow), with both images by fingerprint and no build line;
    - `kaijuflow.py`, the Installer's program (`installer/kaijuflow.py` of the tagged commit; spec #565, ADR 0016);
+   - `rescue.py`, the rescue program (`installer/rescue.py` of the tagged commit; ADR 0017);
    - draft notes: the pull requests merged since the last published Version, marked as a draft, and an Install section with the Installer's two lines for this tag, the install line and the removal line. Each downloads this Version's `kaijuflow.py` from its own Release and runs it with `sudo`; the lead keeps both as they are when rewriting the notes.
 
    Everything but checkout, build and push is [tools/brain/publishversion.py](tools/brain/publishversion.py), tested with a fake GitHub in `npm run check:brain`.

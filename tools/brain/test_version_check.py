@@ -29,7 +29,7 @@ VERSION_COMMIT = 'c' * 40
 
 
 def version_file(**kw):
-    """The Version file's JSON (#558 and #559): number, commit and both fingerprints."""
+    """The Version file's JSON as 0.1.0's is (#558 and #559): number, commit and both images' fingerprints."""
     return json.dumps({'version': NUMBER, 'commit': VERSION_COMMIT, 'kaijuflow': KF, 'altmount': AM, **kw})
 
 
@@ -125,6 +125,14 @@ class VersionPreflightTest(unittest.TestCase):
         self.assertEqual(world.docker.images['kaijuflow:test'], [KF])
         self.assertEqual(world.rebuilt, [])  # never built on brain
         self.assertIn(f'The test image is Version {NUMBER}', text)
+
+    def test_a_version_file_naming_every_part_is_accepted_like_0_1_0s(self):
+        part = 'sha256:' + 'c' * 64
+        text = version_file(compose=part, helper=part, rescue=part, place='https://example.invalid/releases')
+        world = VersionWorld(self.cfg, github=FakeGitHub({TAG: {'draft': True, 'assets': {'kaijuflow-version.json': text}}}))
+        code, said = run_command(self.cfg, world)
+        self.assertEqual(code, 0, said)
+        self.assertIn(f'The test image is Version {NUMBER}', said)
 
     def assert_refused(self, world, *fragments):
         code, text = run_command(self.cfg, world)
