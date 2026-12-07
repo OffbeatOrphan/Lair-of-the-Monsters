@@ -85,6 +85,10 @@ export interface UpdateView {
   words: string;
   /** What failed, in the helper's words. */
   failed?: string;
+  /** What happens without an answer ("asks"). */
+  note?: string;
+  /** What did not work, for the page to say where it can be tried again. */
+  retry?: { what: 'update' | 'go-back'; to: string };
   /** The line to paste, for a page KaijuFlow stops answering. */
   repairLine?: string;
 }
@@ -160,7 +164,9 @@ export class Updating {
     const c = this.click;
     const r = this.result();
     if (c?.open) {
-      if (this.lastPlaying) return { phase: 'asks', words: `The first try to update to ${c.to} didn't work. A video is playing; it will stop for about a minute. Update anyway?` };
+      if (this.lastPlaying) return { phase: 'asks',
+        words: `The first try to update to ${c.to} didn't work. A video is playing; it will stop for about a minute. Update anyway?`,
+        note: 'Without an answer, the update starts by itself once no video has played for 2 minutes, up to an hour after your click.' };
       const mine = r && this.answers(r, c) ? r : null;
       if (byHand(c) || mine?.state === 'going back') return this.working(c, goingBack(c));
       if (c.untaken) return this.working(c, `The Kaiju Version Helper did not answer, so KaijuFlow fetched a fresh one. Updating to ${c.to}: this can take a few minutes.`);
@@ -169,7 +175,7 @@ export class Updating {
     }
     if (r && !FINAL.includes(r.state)) return this.working(r, byHand(r) || r.state === 'going back' ? goingBack(r) : undefined);
     const end = this.ending();
-    return !end || this.seen === end.key ? null : { phase: 'done', ok: end.ok, words: end.words, failed: end.failed };
+    return !end || this.seen === end.key ? null : { phase: 'done', ok: end.ok, words: end.words, failed: end.failed, retry: end.retry };
   }
 
   last(): LastUpdate | null {
@@ -202,11 +208,11 @@ export class Updating {
   }
 
   /** How the last update ended: in the helper's result, or KaijuFlow's own word when no helper answered the click. */
-  private ending(): (LastUpdate & { key: string }) | null {
+  private ending(): (LastUpdate & { key: string; retry?: UpdateView['retry'] }) | null {
     const c = this.click;
     const r = this.result();
     if (c?.noAnswer && !(r && r.clickedAt > c.first - SAME_MS)) {
-      return { key: `no answer ${c.noAnswer}`, at: new Date(c.noAnswer).toISOString(), ok: false, words: nothingChanged(c), failed: NO_ANSWER };
+      return { key: `no answer ${c.noAnswer}`, at: new Date(c.noAnswer).toISOString(), ok: false, words: nothingChanged(c), failed: NO_ANSWER, retry: retry(c) };
     }
     return r && FINAL.includes(r.state) ? { key: keyOf(r), at: r.at, ...ended(r) } : null;
   }
@@ -364,11 +370,13 @@ const goingBack = (m: Move) => (byHand(m)
   ? `Going back to ${m.to}: KaijuFlow will be back in about a minute.`
   : `The update to ${m.to} didn't work. Going back${m.from ? ` to ${m.from}` : ''}: KaijuFlow will be back in about a minute.`);
 
-function ended(r: Result): { ok: boolean; words: string; failed: string } {
+const retry = (m: Move): UpdateView['retry'] => ({ what: byHand(m) ? 'go-back' : 'update', to: m.to });
+
+function ended(r: Result): { ok: boolean; words: string; failed: string; retry?: UpdateView['retry'] } {
   if (r.state === 'updated') return { ok: true, words: `KaijuFlow was updated to ${r.to}. Your settings are kept.`, failed: '' };
   if (r.state === 'went back' && byHand(r)) return { ok: true, words: `KaijuFlow went back to ${r.to}, with the settings from before the update to ${r.from}.`, failed: '' };
   const words = r.state === 'went back'
     ? `The update to ${r.to} didn't work, so KaijuFlow went back${r.from ? ` to ${r.from}` : ''}. Your settings are kept.`
     : nothingChanged(r);
-  return { ok: false, words, failed: r.failed };
+  return { ok: false, words, failed: r.failed, retry: retry(r) };
 }

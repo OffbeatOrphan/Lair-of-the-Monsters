@@ -160,9 +160,24 @@ try {
     tried('nothing changed', 'The download failed.');
     await again();
     helper.remove('new-helper');
-    tried('nothing changed', 'The download failed.');
+    const taken = tried('nothing changed', 'The download failed.');
     await says("The update to 0.1.2 didn't work. Nothing was changed.");
     await going.getByText('You can try again later with Update now.', { exact: true }).waitFor();
+    // The helper's sentences with Docker's own words in them: whole on the Account page, the plain part in the line.
+    const docker = `Error response from daemon: ${'words: of Docker '.repeat(40)}`.slice(0, 500).trim(), more = 'The details are on the Account page.';
+    for (const [whole, short] of [
+      [`KaijuFlow 0.1.2 could not be downloaded: ${docker}`, `KaijuFlow 0.1.2 could not be downloaded. ${more}`],
+      [`KaijuFlow 0.1.2 did not start: ${docker} KaijuFlow 0.1.1 works again.`, `KaijuFlow 0.1.2 did not start. ${more}`],
+      [`KaijuFlow 0.1.2 did not answer. KaijuFlow 0.1.1 runs again, but: KaijuFlow 0.1.1 did not reach AltMount: ${docker}`,
+        `KaijuFlow 0.1.2 did not answer. KaijuFlow 0.1.1 runs again, but not everything works. ${more}`],
+      ['x'.repeat(300), `${'x'.repeat(160)}… ${more}`],
+      ['KaijuFlow 0.1.2 did not start: a short error', 'KaijuFlow 0.1.2 did not start: a short error'],
+    ]) {
+      helper.tell(taken, 'nothing changed', '0.1.1', '0.1.2', whole);
+      await page.reload();
+      await going.getByText(`What failed: ${short}`, { exact: true }).waitFor();
+      await part.getByText(`What failed: ${whole}`, { exact: true }).waitFor();
+    }
     helper.found('0.1.3'); // then 0.1.2 is no longer offered anywhere
     await page.reload();
     await says("The update to 0.1.2 didn't work. Nothing was changed.");
