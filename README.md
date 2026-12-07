@@ -10,36 +10,36 @@
 
 [![KaijuFlow CI](https://github.com/ReyesPascal/KaijuFlow/actions/workflows/ci.yml/badge.svg)](https://github.com/ReyesPascal/KaijuFlow/actions/workflows/ci.yml)
 
-Private, self-hosted Usenet discovery, verification, Regeneration, and original-quality streaming for Stremio and other players.
+Find a film or an episode on Usenet and play it in Stremio, or another player, at its original quality. KaijuFlow runs on your own computer, with your own Usenet provider and indexers.
 
-KaijuFlow checks a Source's health, so the title you press is the one that plays, and hands it to AltMount, its one Backend, to stream. Every change is measured on Brain against KaijuFlow's own previous run: first no fails, then the fastest time from title to video.
+When you press play, KaijuFlow checks a release before it plays it, and moves on to the next one when it is broken. It streams through [AltMount](https://github.com/kipsilabs/altmount), which is installed with it and set up for you.
 
-It started from an upstream MIT-licensed release (v1.4.1): the backend, React UI and media assets, search and indexer integrations, NNTP providers, Smart and Fixed health checks (deleted in #191: KaijuFlow checks a Source when it is played), archive inspection, automatic fallback (KaijuFlow's Regeneration), caches, installation scripts, and Docker tooling. It streams through AltMount alone; NzbDAV streaming was removed (#188). See [docs/upstream/UPSTREAM.md](docs/upstream/UPSTREAM.md) for provenance and licensing.
+KaijuFlow is a Beta.
 
-## Getting started
+## What you need
 
-<details>
-<summary><strong>Installation and setup</strong></summary>
+- A Linux computer (64-bit Intel or AMD) with Docker and Docker Compose already installed
+- A Usenet provider
+- At least one indexer
 
-A Version installs from its Release page on Linux with Docker already installed: [INSTALLATION.md](INSTALLATION.md) and [SETUP.md](SETUP.md) say how. Upstream's old install guides and auto-installers are archived in [docs/upstream/install/](docs/upstream/install/README.md); the original release README is preserved [verbatim](docs/upstream/README.v1.4.1.md).
+## Install
 
-Keep provider credentials, indexer keys, private configuration, logs, and runtime data out of Git.
+1. Open the [latest release](https://github.com/ReyesPascal/KaijuFlow/releases/latest).
+2. Copy its install line into a terminal, and type your password when asked.
+3. Open KaijuFlow from its new icon. First-time setup starts by itself.
 
-</details>
+More: [installing, updating and removing](INSTALLATION.md), and [first-time setup](SETUP.md).
 
-## Developing KaijuFlow
+## Developing
 
-Building it, testing it, the speed and real-use checks, the dev switch and the owner's tuning numbers: [DEVELOPING.md](DEVELOPING.md).
+[DEVELOPING.md](DEVELOPING.md) says how KaijuFlow is built and tested. The decisions behind it are in [docs/adr](docs/adr/).
 
-## Project records
+Keep passwords, API keys, logs and your own settings out of Git.
 
-- [Roadmap and acceptance gates](docs/kaijuflow/ROADMAP.md)
-- [Audit findings and development decisions](docs/kaijuflow/AUDIT.md)
-- Next session: the handoff note, in the private notes repo (in this repo before 2026-11-24): the index `~/kaijuflow-notes/NEXT_SESSION.md` and one file per open lead in `~/kaijuflow-notes/leads/` (since 2026-12-03)
-- [Source manifest](docs/upstream/upstream-v1.4.1-manifest.json) and [validation evidence](docs/kaijuflow/import-verification.json)
+## Where it came from
 
-Brain and its working containers and streaming configuration are outside this development task. No production deployment is authorized.
+KaijuFlow started in November 2026 from v1.4.1 of an MIT-licensed project, and much of it has been rewritten since. [UPSTREAM.md](docs/upstream/UPSTREAM.md) names that project and gives its credit.
 
 ## License
 
-The original upstream [MIT license](LICENSE), with its copyright notice, is preserved exactly at the root. The previous ReyesPascal MIT notice is preserved [separately](docs/kaijuflow/LICENSE.ReyesPascal), on `archive/pre-upstream-import`, and in Git history.
+[MIT](LICENSE).

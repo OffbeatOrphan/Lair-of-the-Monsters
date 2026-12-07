@@ -17,11 +17,11 @@
 | `LICENSE` | `LICENSE` (unchanged root path) |
 | All other original paths | Identical paths |
 
-All 192 original file contents, sizes, and executable permissions must match the [saved manifest](upstream-v1.4.1-manifest.json). The README mapping is included in the [verification report](../kaijuflow/import-verification.json). Original internal directories and source notices are preserved. The new root README and `docs/kaijuflow/` records are project additions.
+All 192 original file contents, sizes, and executable permissions must match the [saved manifest](upstream-v1.4.1-manifest.json). The verification report, with the README mapping, is in git history (`docs/kaijuflow/import-verification.json`). Original internal directories and source notices are preserved. The new root README and `docs/kaijuflow/` records are project additions.
 
 ## Attribution and rollback
 
-Upstream is MIT licensed: Copyright (c) 2026 Usenet Ultimate Contributors. Root `LICENSE` retains the exact original bytes, Git blob `5bc411160a82a757d004b351a290be3913320707`.
+Upstream is MIT licensed: Copyright (c) 2026 Usenet Ultimate Contributors. Root `LICENSE` keeps that notice and adds KaijuFlow's own copyright line (#444); the original is Git blob `5bc411160a82a757d004b351a290be3913320707`.
 
 The previous root MIT license, Copyright (c) 2026 ReyesPascal, remains byte-for-byte at `docs/kaijuflow/LICENSE.ReyesPascal`, Git blob `e105fc9452829c8f8308ca1407626209ac892da9`.
 
