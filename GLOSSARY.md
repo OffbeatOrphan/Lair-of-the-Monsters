@@ -59,7 +59,7 @@ The work, in build order, that takes KaijuFlow from today to the current Milesto
 _Avoid_: roadmap, plan, backlog
 
 **Path**:
-One line of work on the Road: steps linked by what waits on what. The Road can have several Paths, worked side by side, and each ends at the Milestone.
+One line of work on the Road: steps linked by what waits on what. The Road can have several Paths, worked side by side, and each ends at the Milestone. A spec's step opens into its tickets' own Paths ("Path 2a"), which end when the spec is built.
 _Avoid_: track, lane
 
 **Barrier**:
@@ -69,6 +69,12 @@ _Avoid_: gate, frontier
 **Side quest**:
 A ticket that is not on the Road, is free to start, and conflicts with nothing on the Road; it starts only when the owner picks it. Several picked as one group run to the group's end, those whose turn comes later **next in line**. It stops and is saved when it gets in the Road's way.
 _Avoid_: side work, side project, filler
+
+**Available**:
+A side quest the status board offers and the owner has not accepted: free to start, with a number to accept it by, or waiting on other work. `/side-quest`'s search puts it there; that starts nothing.
+
+**Accepted**:
+A side quest the owner picked: being worked on, next in line, claimed or saved.
 
 **Main quest**:
 The Road as the status board draws it: the current Milestone, its Paths and Barriers, and the current objective.
