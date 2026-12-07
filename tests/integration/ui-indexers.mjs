@@ -152,6 +152,8 @@ try {
     const faint = [];
     for (const [colorScheme, rowColour, usualEdge] of [['light', 'rgb(253, 235, 239)', 'rgb(139, 141, 152)'], ['dark', 'rgb(41, 33, 37)', 'rgb(107, 113, 123)']]) {
       await page.emulateMedia({ colorScheme });
+      await page.reload(); // the colours at rest, not on their way from the other theme
+      await row('Refusing indexer').getByText('Incorrect user credentials').waitFor();
       const failing = await edge('Refusing indexer');
       assert.equal(failing.on, rowColour, `${colorScheme}: the failing row's own colour`);
       if (failing.ratio < 3) faint.push(`${colorScheme}: ${failing.colour} on ${failing.on} is ${failing.ratio.toFixed(2)}:1`);
