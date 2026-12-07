@@ -28,6 +28,8 @@ USAGE = ('usage: python3 -I rescue.py check <Version file> <signature file>\n'
 # The owner's public keys, main and spare: either one's signature is accepted. Each is one line of text, as `kf-sign make`
 # leaves it in a .public file (tools/brain/signversion.py). Not secret. No Version is tagged before both are in (#703).
 KEYS = (
+    'MCowBQYDK2VwAyEALX8KpDmJXZhuVEod91VMmqzhgx303m9HCiobHvKC7Tg=',  # main
+    'MCowBQYDK2VwAyEAn+CIygjEJ2d/tCZkXAVm/Vlu9maJeFvAwHXVd3QouMI=',  # spare
 )
 OPENSSL = '/usr/bin/openssl'
 BIGGEST = 64 * 1024  # bytes: a Version file is under one thousand
