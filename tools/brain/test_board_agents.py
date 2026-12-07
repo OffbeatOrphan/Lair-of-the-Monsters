@@ -86,7 +86,7 @@ class KfAgentRecord(unittest.TestCase):
         self.assertIn('build-812 is working in pane p3', done.stdout)
         self.assertEqual(rec.read(self.notes, 'build-812'), {
             'name': 'build-812', 'ticket': 812, 'report': os.path.join(self.notes, 'build-800', 'report-812.md'),
-            'cwd': os.path.realpath(self.wt), 'started': rec.read(self.notes, 'build-812')['started']})
+            'cwd': os.path.realpath(self.wt), **{k: rec.read(self.notes, 'build-812')[k] for k in ('started', 'commit', 'lead')}})
         with open(os.path.join(self.notes, 'agents', '.gitignore')) as f:
             self.assertEqual(f.read(), '*\n')  # live state, never committed to the notes
 
@@ -111,6 +111,34 @@ class KfAgentRecord(unittest.TestCase):
         with open(os.path.join(self.home, 'herdr.log')) as f:
             start = [c for c in map(json.loads, f) if c[:2] == ['agent', 'start']][-1]
         return start[start.index('--model') + 1:start.index('--effort') + 2]
+
+    def claude_args(self, *job):
+        """What claude itself was started with: everything after herdr's `--`."""
+        done = self.kf_agent('look-812', '--cwd', self.wt, 'Look.', job=job)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        with open(os.path.join(self.home, 'herdr.log')) as f:
+            start = [c for c in map(json.loads, f) if c[:2] == ['agent', 'start']][-1]
+        return start[start.index('--') + 1:]
+
+    def test_a_builder_starts_slim_with_four_tools_no_mcp_and_its_own_prompt(self):
+        for job in 'build', 'fix':
+            with self.subTest(job):
+                self.assertEqual(self.claude_args('--job', job), [
+                    '--model', 'opus', '--effort', 'high', '--dangerously-skip-permissions',
+                    '--tools', 'Bash,Read,Edit,Write', '--strict-mcp-config',
+                    '--system-prompt-file', os.path.join(HERE, 'worker-system.md')])
+        self.assertTrue(os.path.isfile(os.path.join(HERE, 'worker-system.md')))
+
+    def test_full_gives_a_builder_every_tool(self):
+        for job in 'build', 'fix':
+            with self.subTest(job):
+                self.assertEqual(self.claude_args('--job', job, '--full')[4:], ['--dangerously-skip-permissions'])
+
+    def test_every_other_agent_starts_with_every_tool(self):
+        for job in ('--job', 'review'), ('--job', 'audit'), ('--job', 'talk'), ('--job', 'read'), ('--job', 'other'), \
+                ('--model', 'sonnet', '--effort', 'medium'):  # the last: the status board's fixing agent
+            with self.subTest(job):
+                self.assertEqual(self.claude_args(*job)[4:], ['--dangerously-skip-permissions'])
 
     def test_no_job_or_an_unknown_one_starts_nothing_and_names_the_jobs(self):
         for job in (), ('--job', 'paint'):

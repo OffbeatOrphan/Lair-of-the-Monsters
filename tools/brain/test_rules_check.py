@@ -1,6 +1,8 @@
 """The rules check (#309, spec #298 story 46): rules.md and the runbook pass, and a copy of them with one mistake fails.
+So does a page that names a rule rules.md no longer has (#670).
     python3 -I -m unittest discover -s tools/brain -p 'test_rules_check.py'
 """
+import glob
 import os
 import unittest
 
@@ -9,6 +11,9 @@ import rulescheck
 HERE = os.path.dirname(os.path.abspath(__file__))
 RULES = os.path.join(HERE, 'docs', 'rules.md')
 RUNBOOK = os.path.join(HERE, 'RUNBOOK.md')
+REPO = os.path.dirname(os.path.dirname(HERE))
+# every page that sends a session to a rule; the archive keeps its old names
+PAGES = ('CLAUDE.md', 'docs/agents/*.md', 'tools/brain/*.md', 'tools/brain/docs/*.md', 'tools/brain/skills/*/*.md')
 
 
 def read(path):
@@ -59,6 +64,33 @@ class EachMistakeFailsTest(unittest.TestCase):
         runbook = self.runbook + '\nAfter recording, run the proof replay.\n'
         self.assertEqual(rulescheck.problems(self.rules, runbook),
                          [f'RUNBOOK.md:{len(runbook.splitlines())}: proof replay (a retired step of the record command)'])
+
+
+class NamedRulesTest(unittest.TestCase):
+    RULES = "# Rules\n\n## Building\n\n### A builder's DONE is pushed, and checked\n\nIt is.\n\n### Suites take turns\n\nThey do.\n"
+
+    def lost(self, text):
+        return rulescheck.lost_rules('page.md', text, self.RULES)
+
+    def test_a_link_to_a_rule_that_is_gone_fails(self):
+        self.assertEqual(self.lost('Intro.\n[Old](../../tools/brain/docs/rules.md#an-old-rule), [New](rules.md#suites-take-turns).\n'),
+                         ['page.md:2: names the rule "an-old-rule", which rules.md does not have'])
+
+    def test_a_rule_named_in_quotes_that_is_gone_fails(self):
+        for text in ('(rules.md, "Old rule")', '`tools/brain/docs/rules.md`, "Old rule"', 'rules.md "Old rule"',
+                     '`rules.md` ("Suites take turns", "Old rule")'):
+            with self.subTest(text):
+                self.assertEqual(self.lost(text), ['page.md:1: names the rule "Old rule", which rules.md does not have'])
+
+    def test_a_rule_or_a_part_of_rules_md_that_is_there_passes(self):
+        self.assertEqual(self.lost('[DONE](rules.md#a-builders-done-is-pushed-and-checked); rules.md, "Building"; '
+                                   '`rules.md`, "Suites take turns"; rules.md, and the owner said "yes".'), [])
+
+    def test_every_page_names_only_rules_that_exist(self):
+        pages = [p for pattern in PAGES for p in glob.glob(os.path.join(REPO, pattern))]
+        self.assertIn(os.path.join(REPO, 'docs/agents/builder-brief.md'), pages)
+        found = [line for p in sorted(pages) for line in rulescheck.lost_rules(os.path.relpath(p, REPO), read(p), read(RULES))]
+        self.assertEqual(found, [], '\n'.join(found))
 
 
 if __name__ == '__main__':

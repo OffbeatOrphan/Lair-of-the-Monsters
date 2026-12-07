@@ -2,6 +2,7 @@
 recording store, and never touches a recording.
     python3 -I -m unittest discover -s tools/brain -p 'test_backup.py'
 """
+import fcntl
 import gzip
 import json
 import os
@@ -28,7 +29,7 @@ class BackupTest(unittest.TestCase):
         self.home = tempdir(self)
         self.origin = os.path.join(self.home, 'origin.git')
         self.notes = os.path.join(self.home, 'kaijuflow-notes')
-        subprocess.run(['git', 'init', '-q', '--bare', self.origin], check=True)
+        subprocess.run(['git', 'init', '-q', '--bare', '-b', 'main', self.origin], check=True)
         subprocess.run(['git', 'clone', '-q', self.origin, self.notes], check=True, capture_output=True)
         self.env = dict(os.environ, HOME=self.home, KF_NOTES=self.notes, GIT_AUTHOR_NAME='t', GIT_AUTHOR_EMAIL='t@t',
                         GIT_COMMITTER_NAME='t', GIT_COMMITTER_EMAIL='t@t', GIT_CONFIG_GLOBAL=os.devnull)
@@ -63,6 +64,53 @@ class BackupTest(unittest.TestCase):
         self.assertEqual(self.pushed('recordings/kf-265/RECORDING.json'), '{"old": true}\n')
         with open(os.path.join(self.notes, 'recordings', 'kf-265', 'RECORDING.json')) as f:
             self.assertEqual(f.read(), '{"old": true}\n')
+
+    def test_only_what_checks_write_goes_in_another_sessions_notes_stay_as_they_were(self):
+        self.write('leads/2.md', 'saved')
+        git(self.notes, 'add', '-A')
+        git(self.notes, 'commit', '-qm', 'lead')
+        self.write('leads/2.md', 'half writ')
+        self.write('leads/3.md', 'staged by another session')
+        git(self.notes, 'add', 'leads/3.md')
+        self.write('grill-x.md', 'new')
+        self.write('brain-runs/titles-played.json', '{}\n')
+        self.write('diagnosis/cases/x.json', '{"case": 1}\n')  # a check's Case log
+        os.remove(os.path.join(self.notes, 'brain-runs/2026-11-24T122253Z-quick-check/report.md'))
+        r = self.backup()
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertEqual(git(self.origin, 'ls-tree', '-r', '--name-only', 'main').split(),
+                         ['brain-runs/titles-played.json', 'diagnosis/cases/x.json', 'leads/2.md', 'recordings/kf-265/RECORDING.json'])
+        self.assertEqual(self.pushed('leads/2.md'), 'saved')
+        self.assertEqual(git(self.notes, 'status', '--porcelain', '-uall'), ' M leads/2.md\nA  leads/3.md\n?? grill-x.md\n')
+        self.assertIn('Nothing new', self.backup().stdout)
+
+    def test_it_takes_its_turn_with_kf_save_notes(self):
+        self.write('brain-runs/titles-played.json', '{}\n')
+        with open(os.path.join(self.notes, '.git', 'kf-save-notes.lock'), 'w') as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            p = subprocess.Popen(['bash', SCRIPT], env=self.env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+            self.addCleanup(p.stdout.close)
+            with self.assertRaises(subprocess.TimeoutExpired):
+                p.wait(2)
+            self.assertNotIn('titles-played', git(self.origin, 'ls-tree', '-r', '--name-only', 'main'))
+        self.assertEqual(p.wait(30), 0)
+        self.assertEqual(self.pushed('brain-runs/titles-played.json'), '{}\n')
+
+    def test_what_another_machine_pushed_is_taken_in_first(self):
+        other = os.path.join(self.home, 'other')
+        git(self.home, 'clone', '-q', self.origin, other)
+        git(other, 'commit', '-q', '--allow-empty', '-m', 'from the other machine')
+        git(other, 'push', '-q', 'origin', 'HEAD')
+        self.write('brain-runs/titles-played.json', '{}\n')
+        r = self.backup()
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn('from the other machine', git(self.origin, 'log', '--format=%s', 'main'))
+        self.assertEqual(self.pushed('brain-runs/titles-played.json'), '{}\n')
+
+    def test_a_key_in_a_case_log_stops_the_backup(self):
+        self.write('diagnosis/cases/x.json', SECRET)
+        self.assertIn('A value from indexers.json is in', self.backup().stderr)
+        self.assertNotIn('diagnosis', git(self.origin, 'ls-tree', '-r', '--name-only', 'main'))
 
     def test_a_store_folder_is_never_mirrored(self):
         store = os.path.join(self.home, 'kaijuflow-test', 'store')

@@ -322,6 +322,10 @@ def waits_html(snap):
     stopped = waits(snap)  # then what only the owner can start: it stops no work, so no strip and no magenta (#620)
     w = stopped + _about_the_milestone(snap) + [x for x in (snap.get('quest') or {}).get('owner_starts') or [] if x['what'] not in [i['what'] for i in stopped]]
     items = ''.join(f'<li><b>{e(i["what"])}</b><span class="say">{say(i["say"])}</span></li>' for i in w)
+    for x in snap.get('left') or []:  # the words of a closed helper whose lead is gone (kf-close-panes, #674)
+        which = f"{x['name']} (#{x['ticket']})" if x['ticket'] else x['name']
+        done = f"Once read, say in any session, with your answer if it asks something: `kf-close-panes --read {x['name']}`"
+        items += f'<li><b>From {e(which)}, a helper that has finished</b><div class="left">{e(x["text"])}</div><span class="say">{say(done)}</span></li>'
     body = f'<ul class="compact">{items}</ul>' if items else '<div class="muted">Nothing right now.</div>'
     return (f'<section id="waits" class="box{" you" if stopped else ""}"><div class="kicker">Waits on you</div>{body}</section>'
             '<!--waits-->')
@@ -389,6 +393,7 @@ CSS = '''
 .compact li{padding:8px 0;border-top:1px solid var(--rule)}
 .compact li.q{display:grid;grid-template-columns:28px 1fr;gap:10px}
 .compact li.later{font-size:16px}
+.left{white-space:pre-wrap;font-size:16px;margin-top:4px}
 .part{margin-top:14px}.place{border:1.5px solid var(--rule);border-radius:6px;padding:0 6px;font-size:15px}
 .compact li.linked{position:relative}.compact li.linked+li{border-top-color:transparent}.compact li.q>.ic{position:relative;background:var(--bg);border-radius:50%}
 .compact li.linked::before{content:"";position:absolute;left:12px;top:22px;bottom:-22px;width:4px;background:var(--rule)}

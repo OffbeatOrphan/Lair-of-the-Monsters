@@ -23,7 +23,7 @@ Run everything from `~/code/KaijuFlow`. `ms` below is `python3 -I tools/brain/mi
 
 ## The plan's notes
 
-In `~/kaijuflow-notes`, named by a short `<slug>` of the plan's name (`next-version`): the map, and so its number, comes only after the yes. Pull before writing; commit and push to `main` after each step and each round of answers.
+In `~/kaijuflow-notes`, named by a short `<slug>` of the plan's name (`next-version`): the map, and so its number, comes only after the yes. Pull before writing (`git -C ~/kaijuflow-notes pull --ff-only`); after each step and each round of answers, `kf-save-notes "<what changed>" <file> ...` with the files you wrote (it pushes only those).
 
 - `leads/milestone-<slug>.md`: the step you are at and what is left of it.
 - `grill-milestone-<slug>.md`: the owner's words as given, with the date, each round's questions and answers, and the plan as it stands.
@@ -31,7 +31,7 @@ In `~/kaijuflow-notes`, named by a short `<slug>` of the plan's name (`next-vers
 
 Say where you are with `kf-now "Planning <name>" --how "Nothing to type."` at each step, and whenever you ask, `kf-now "Planning <name>" --waits-on owner --how "Answer the questions in this session."`; a session that already leads other work adds that work's `--ticket`.
 
-**Getting full:** push the notes and carry on in this conversation. After a compact, read this page and both files again. `/milestone` is the owner's alone to type, so a plan is never handed to `kf-next`; if this session is lost, `/milestone` alone in a new one picks the plan up from the notes, with nothing to repeat.
+**Getting full:** save the notes (`kf-save-notes`) and carry on in this conversation. After a compact, read this page and both files again. `/milestone` is the owner's alone to type, so a plan is never handed to `kf-next`; if this session is lost, `/milestone` alone in a new one picks the plan up from the notes, with nothing to repeat.
 
 ### A half-way plan
 
@@ -41,7 +41,7 @@ Every `/milestone` looks for one first, whatever follows it: `leads/milestone-*.
 - **Nothing after `/milestone`:** say where it stopped. It has the yes of today: carry on with [on-the-yes.md](on-the-yes.md) at once. The yes of an earlier day, and nothing switched yet: ask the last question again first. No yes: offer to carry on planning.
 - **A new wish or number:** ask whether the old plan goes into this one or is dropped. One already switched to is the current Milestone: say what of it is not written in yet.
 - **"Wait":** strike out its yes in the grilling's file; the notes stay.
-- **Dropped, on their word:** strike out its yes, close its map of questions, take away its lead file and index line, and push.
+- **Dropped, on their word:** strike out its yes, close its map of questions, take away its lead file and index line, and save both with `kf-save-notes` (the removed file named too).
 
 ## They name work
 
@@ -108,7 +108,7 @@ One plan in the chat, short enough to take in by ear, for both ways:
 4. **What done means, as a proposal**: about three to six lines, each something a check, a log, a test or the owner's own look can prove ("A film starts on the TV within 10 seconds", not "playback is good"). Trace each first: the tickets that get it there, and the one whose work proves it. What no ticket holds becomes a new ticket, a question to the owner, or something to tell them. With a Version in it, its bar is asked for, never proposed (rules.md, "Only the owner publishes a Version").
 5. **What happens to the current Milestone and to everything at work**: the safety check's words and reasons, with whatever goes differently from the default first.
 
-Save it in the grilling's file, each line with the exact write it needs, and push.
+Save it in the grilling's file, each line with the exact write it needs, and `kf-save-notes` it.
 
 ### The yes
 

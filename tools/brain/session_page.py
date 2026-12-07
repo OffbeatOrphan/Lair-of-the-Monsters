@@ -8,7 +8,7 @@ origin/main. What a session does with it: docs/agents/resume.md.
 
 Registered in the main checkout's .claude/settings.local.json only, like ctx_nudge.py, and for the same sessions: the cwd
 is exactly ~/code/KaijuFlow and `kf-agent` did not start it (KF_AGENT). Only a start or a /clear gets the page: a session
-resumed or compacted has had it. It changes no file of the checkout or the notes (`git fetch` only moves origin/main).
+resumed or compacted has had it. One that `kf-compact` compacted gets its own notes back instead (kf_compact.hand_back, #672). It changes no file of the checkout or the notes (`git fetch` only moves origin/main).
 GitHub, git and herdr are asked side by side and each gets a few seconds; one that does not answer is said on the page
 (offline), and any error prints nothing: a start is never held up or failed.
 
@@ -26,14 +26,16 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # python3 -I lea
 import board_now  # noqa: E402
 import board_who  # noqa: E402
 import ctx_nudge  # noqa: E402
+import kf_compact  # noqa: E402
 import kf_state  # noqa: E402
 from board_quest import done_list  # noqa: E402
 
 LIMIT = 2900
 NETWORK, LOCAL = 4, 1.5  # seconds a command gets; with the registered timeout of 10 s the page always gets out
 MILESTONE = ['gh', 'api', 'repos/{owner}/{repo}/issues?labels=milestone:current&state=open&per_page=100']
-HEAD = ('Where KaijuFlow stands, for this lead session (docs/agents/resume.md says what to do with it). Read only the lead '
-        'file of your own task. Start nothing from this page without the owner or a plan that gives the go.')
+HEAD = ('Where KaijuFlow stands, for this lead session (docs/agents/resume.md says what to do with it). This page is the '
+        "handoff note's index in short: do not read NEXT_SESSION.md as well, only the lead file of your own task. "
+        'Start nothing from this page without the owner or a plan that gives the go.')
 LEAD_FILE = re.compile(r'leads/[\w.-]+\.md')
 PAUSED = re.compile(r'Paused with [^:]*: *')  # how /milestone marks the lines of a paused Milestone (its SKILL.md)
 CODE = re.compile(r'(`[^`]*`|leads/[\w.-]+\.md)')
@@ -190,9 +192,12 @@ def build(repo):
 def main():
     try:
         payload = json.load(sys.stdin)
-        if not ctx_nudge.is_lead(payload) or payload.get('source') in ('resume', 'compact'):
+        if payload.get('source') == 'compact':
+            page = kf_compact.hand_back(payload.get('session_id'))
+        else:
+            page = build(payload['cwd']) if ctx_nudge.is_lead(payload) and payload.get('source') != 'resume' else None
+        if not page:
             return 0
-        page = build(payload['cwd'])
     except Exception:  # a page is never worth a broken start
         return 0
     print(json.dumps({'hookSpecificOutput': {'hookEventName': 'SessionStart', 'additionalContext': page}}))

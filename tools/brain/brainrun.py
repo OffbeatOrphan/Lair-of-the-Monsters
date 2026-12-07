@@ -58,6 +58,7 @@ import urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # python3 -I leaves it off sys.path
 import allowance  # noqa: E402
+import batchgo  # noqa: E402
 import brainreport as br  # noqa: E402
 import checkkinds  # noqa: E402
 import common  # noqa: E402
@@ -479,8 +480,9 @@ class RealIO:
         return nntp.Usenet(login=nntp.provider(test_dir=self.cfg['test_dir']))
 
     def start_diagnosing_agent(self, cases, ids, run_dir):
-        """The diagnosing agent on the check's open Case logs (#287): a herdr agent in the agents workspace, else claude -p."""
-        return caselog.start_agent(cases, ids, run_dir)
+        """The diagnosing agent on the check's open Case logs (#287): a herdr agent in the agents workspace, else claude -p. In
+        the folder AGENT_DIR names, else this checkout."""
+        return caselog.start_agent(cases, ids, run_dir, cwd=os.environ.get(AGENT_DIR) or caselog.REPO)
 
     def tracker(self):
         """The issue tracker a check files its fix tickets with (#288): this repo's GitHub Issues through gh."""
@@ -592,6 +594,7 @@ def download_image(ref, command):
 EVERYDAY_PROJECT = 'kaijuflow'  # the everyday KaijuFlow's compose project, the Installer's (ADR 0016); never kaijuflow-dev or -test
 COMPOSE_PROJECT = 'com.docker.compose.project'  # the label Compose puts on each container of a project
 EVERYDAY_FLAG = '--stop-everyday-kaijuflow'
+AGENT_DIR = 'KF_AGENT_DIR'  # set by batchcheck.py (#667): an agent in its temporary copy could bring the copy into a PR
 EVERYDAY_NOTE = 'stopped-everyday-kaijuflow'  # in a check's folder: the check stopped the everyday KaijuFlow, and after
 
 
@@ -624,12 +627,12 @@ def everyday_text(names, the='The'):
     return f"{the} everyday KaijuFlow (compose project {EVERYDAY_PROJECT}: {', '.join(names)})"
 
 
-def build_inputs_changed(repo, since, run=subprocess.run):
-    """Whether a build input differs between the commit `since` and HEAD: True or False, or None when git cannot say
-    (`since` is not a commit id, or the repository does not have that commit)."""
+def build_inputs_changed(repo, since, run=subprocess.run, to='HEAD'):
+    """Whether a build input differs between the commit `since` and `to`: True or False, or None when git cannot say
+    (`since` is not a commit id, or the repository does not have one of the two)."""
     if not re.fullmatch(r'[0-9a-f]{7,40}', since or ''):
         return None
-    r = run(['git', '-C', repo, 'diff', '--quiet', since + '^{commit}', 'HEAD', '--', *BUILD_INPUTS],
+    r = run(['git', '-C', repo, 'diff', '--quiet', since + '^{commit}', to, '--', *BUILD_INPUTS],
             capture_output=True, text=True, timeout=60)
     return {0: False, 1: True}.get(r.returncode)
 
@@ -1379,6 +1382,9 @@ def everyday_problems(cfg, io, seen=None, stop=None):
     if cfg.get('stop_everyday'):
         if seen is not None:
             seen['everyday'] = names
+        refused = batchgo.use(io.git_info()[0], cfg.get('batches', batchgo.BATCHES)) if stop else None
+        if refused:  # (#667) the temporary copy of a batch of waiting changes, without the owner's go for that batch
+            return [refused]
         error = stop(names) if stop else None
         if error:
             return [f'The everyday KaijuFlow could not be stopped (docker: {error}), so the check played nothing: stop it '
@@ -1973,6 +1979,9 @@ def play_check(cfg, io, kind, steps):
                 secrets = io.secret_values()
                 check['settings'] = io.snapshot()
                 check['head'], check['dirty'] = io.git_info()
+                batch = batchgo.played(check['head'], (cfg.get('drill_title'), cfg.get('drill_episode')), cfg.get('batches', batchgo.BATCHES))
+                if batch and not check['version']:  # (#667) the waiting changes this check plays, for drill.mark and diagnosis.record
+                    _write(os.path.join(run_dir, batchgo.PLAYED), json.dumps(batch, indent=1))
                 check['commit'] = check['version']['commit'] if check['version'] else io.image_label()
                 _write(os.path.join(run_dir, 'settings.json'), json.dumps(check['settings'], indent=1, sort_keys=True))
                 say(f'{STEP}{DRAW}')
