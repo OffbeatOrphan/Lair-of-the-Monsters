@@ -1,7 +1,7 @@
 """KaijuFlow's Installer (spec #565, ADR 0016): one small program, Python 3's standard library only, shipped as a file on
 each Version's Release and run by the Release page's line with sudo.
 
-    sudo python3 kaijuflow.py install v0.1.0
+    sudo python3 -I kaijuflow.py install v0.1.0
 
 Commands: install (#566); remove, the Release page's second line (#570); run, the helper's loop, as its system service
 starts it (#567, #569). Laptop holds what the tests replace with stand-ins: who runs it, the programs it runs, the
@@ -27,8 +27,8 @@ import time
 import typing
 import urllib.request
 
-USAGE = ('usage: sudo python3 kaijuflow.py install <version tag, such as v0.1.0>\n'
-         '       sudo python3 kaijuflow.py remove   (keeps ~/kaijuflow with the settings)\n'
+USAGE = ('usage: sudo python3 -I kaijuflow.py install <version tag, such as v0.1.0>\n'
+         '       sudo python3 -I kaijuflow.py remove   (keeps ~/kaijuflow with the settings)\n'
          '       kaijuflow.py run <the kaijuflow folder> <port>   (the helper, as its service starts it)')
 TAG = re.compile(r'^v\d+\.\d+\.\d+(-test\.\d+)?$')  # a Version's tag, or a Test Version's (ADR 0018)
 PAGES = 'https://github.com/ReyesPascal/KaijuFlow/releases'
@@ -37,6 +37,7 @@ RELEASES = f'{PAGES}/download'
 COMPOSE_FILE = 'docker-compose.yml'
 FOLDER = 'kaijuflow'  # in the home folder of the user behind sudo (ADR 0016)
 SETTINGS = ('config', 'altmount')  # its settings folders: KaijuFlow's and AltMount's
+TIMED_OUT = 124  # Laptop.run's exit code for a program that ran out of time, as timeout(1) gives it
 
 
 class Owner(typing.NamedTuple):
@@ -91,11 +92,16 @@ class Laptop:
     def which(self, name):
         return shutil.which(name)
 
+    run_limit = 600  # seconds a program may take
+
     def run(self, argv, cwd=None):
-        """(exit code, output, errors) of a program; a program that cannot start answers 127."""
+        """(exit code, output, errors) of a program; a program that cannot start answers 127, one stopped at the limit
+        TIMED_OUT."""
         try:
-            r = subprocess.run(argv, cwd=cwd, capture_output=True, text=True, timeout=600)
-        except (OSError, subprocess.TimeoutExpired) as e:
+            r = subprocess.run(argv, cwd=cwd, capture_output=True, text=True, timeout=self.run_limit)
+        except subprocess.TimeoutExpired as e:
+            return TIMED_OUT, '', str(e)
+        except OSError as e:
             return 127, '', str(e)
         return r.returncode, r.stdout, r.stderr
 
@@ -603,13 +609,18 @@ def write_as_root(laptop, place, name, data):
 
 
 # --- 6. Start: compose up in the folder, then wait until KaijuFlow answers on its port (after AltMount is healthy). When
-# it does not, say what is not running and the log's last lines, and leave things as they are for the removal line.
+# it does not, say what is not running and the log's last lines, and leave things as they are for the removal line. A
+# download that ran out of time is only unfinished: Docker keeps the parts it has, and the install line goes on (#706).
 WAIT, EVERY, LOG_LINES = 180, 2, 30
 
 
 def start(laptop, folder, port):
     print('Starting KaijuFlow (the first start downloads it, which can take a few minutes)')
     code, _, errors = laptop.run([*compose(folder), 'up', '-d'], cwd=folder)
+    # With a container running, it was past the download, and the install line would refuse (not_running_already).
+    if code == TIMED_OUT and not project_containers(laptop, every=False):
+        raise Stop(f'Downloading KaijuFlow took more than {laptop.run_limit // 60} minutes, so the install stopped.\n'
+                   'Copy the install line again: it carries on with what is already downloaded.')
     if code != 0:
         raise Stop(f'KaijuFlow did not start:\n  {errors.strip()}\n' + not_running(laptop, folder))
     print(f'Waiting for KaijuFlow to answer on port {port}')
