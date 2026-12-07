@@ -16,8 +16,9 @@
  * for ATTEMPT_FOR_MS; the file is rewritten after each try. The provider is tried again the same way (#616: a short
  * network fault, or a provider still counting the old AltMount's connections, must not undo a good update), except a
  * username or password it rejected, which is sent once; or once more after REJECTED_AGAIN_MS, when its words do not say
- * that the login is wrong ("481 Already logged in"). No more than that: a provider could lock the account. So "failed" can still become "logged in". The file is written
- * whole or not at all (a new file renamed over the old), and a failed write is said in the log, never ending KaijuFlow.
+ * that the login is wrong ("481 Already logged in"). No more than that: a provider could lock the account. So "failed"
+ * can still become "logged in". The file is written whole or not at all (a new file renamed over the old), and a failed
+ * write is said in the log, never ending KaijuFlow.
  */
 
 import fs from 'node:fs';
