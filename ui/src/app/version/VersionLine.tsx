@@ -90,6 +90,21 @@ export function GoBack({ running }: { running: string | null }) {
   );
 }
 
+const LONG = 160;
+
+/**
+ * What failed, for the line: the helper's sentences can hold up to 500 letters of Docker's own words after a ": ". A long
+ * one is cut there, but for "KaijuFlow 0.1.1 runs again, but: …", which says that the old Version is not all right either.
+ */
+function inShort(failed: string): string {
+  if (failed.length <= LONG) return failed;
+  const but = /(KaijuFlow \S+ runs again, but): /.exec(failed);
+  let words = (but ? failed.slice(0, but.index) : failed).split(': ')[0].trim();
+  if (words.length > LONG) words = `${words.slice(0, LONG)}…`;
+  else if (words && !words.endsWith('.')) words += '.';
+  return [words, but && `${but[1]} not everything works.`, 'The details are on the Account page.'].filter(Boolean).join(' ');
+}
+
 /** Where what did not work can be tried again: only what is offered there now, so not while a repair comes first. */
 function useTryAgain({ retry }: Update): string | null {
   const { newest, before } = useNewestVersion();
@@ -123,7 +138,7 @@ function UpdateLine({ update }: { update: Update }) {
     >
       <div role="status" className="flex min-h-8 min-w-0 flex-col justify-center gap-1 [overflow-wrap:anywhere]">
         <StateLine tone={bad || asks ? 'warn' : done ? 'ok' : 'checking'}>{update.words}</StateLine>
-        {update.failed && <p className="m-0">What failed: {update.failed}</p>}
+        {update.failed && <p className="m-0">What failed: {inShort(update.failed)}</p>}
         {more && <p className="m-0">{more}</p>}
       </div>
       {(done || asks) && (
