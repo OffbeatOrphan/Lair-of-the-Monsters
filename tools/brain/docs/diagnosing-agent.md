@@ -6,7 +6,7 @@ Every write goes through `python3 -I tools/brain/diagnosis.py case <command> ...
 
 ## 1. Start from the log
 
-`case show <id>`. A later attempt starts from what is there: the occurrences, the code's observations (the path to the first wrong step, what changed since the last check that passed, the leads the Casebook gave and why each was ruled out or could not be tested), every Clue already run and its answer, the hypotheses and their results, research and the last attempt's `next`. Do not run a Clue again on an occurrence it ran on: `case run` skips it anyway. Each occurrence's evidence folder is named in the log (`evidence`, relative to the case's folder): read its `steps.jsonl`, `logs/`, `evidence.json`, `settings.json`, `live.json` and `diagnosis.json`.
+`case show <id>`. A later attempt starts from what is there: the occurrences, the code's observations (the path to the first wrong step, what changed since the last check that passed, the leads the Casebook gave and why each was ruled out or could not be tested), every Clue already run and its answer, the hypotheses and their results, research and the last attempt's `next`. Do not run a Clue again on an occurrence it ran on: `case run` skips it anyway. Each occurrence's evidence folder is named in the log (`evidence`, relative to the case's folder): read its `steps.jsonl`, `pool.jsonl` (AltMount's pool reads with their times, #468; not in older folders), `logs/`, `evidence.json`, `settings.json`, `live.json` and `diagnosis.json`.
 
 ## 2. Narrow along the path
 
