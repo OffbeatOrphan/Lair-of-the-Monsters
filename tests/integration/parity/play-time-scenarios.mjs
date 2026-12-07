@@ -3049,6 +3049,33 @@ function assertWalkStoppedAt30(w, lines, prefix, tags) {
   assert.equal(said.length, 1, `one log line says the Walk stopped (${said.length})`);
 }
 
+/**
+ * An NZB that stops coming (#658; GLOSSARY: Hunt, Gemini), in their own suite (parity-stuck-nzb.mjs): they wait out the
+ * Hunt's 15 s and the NZB's 30 s. Each stalls the top Source's NZB halfway through its body (`stallGrabs`).
+ */
+export const stuckNzbScenarios = [
+  {
+    // With nothing else ready an NZB has 30 s, its body too. Then its indexer has failed (ADR 0004), not the Source: the
+    // press shows the failure video, and the next one plays the Source.
+    id: 'an-nzb-that-stops-halfway-is-given-up-at-30-s-and-its-source-kept',
+    async run(w) {
+      const { id, sources } = offerMovie(w, [{ tag: 'stuck-only' }]);
+      const release = w.backend.stallGrabs('stuck-only');
+      try {
+        const asked = Date.now();
+        assertFailureVideo(await play((await w.list('movie', id))[0].url, undefined, 50000));
+        const took = Date.now() - asked;
+        assert.ok(took >= 29500 && took < 36000, `the NZB was given up after ${took} ms, at 30 s`);
+      } finally {
+        release();
+      }
+      const again = await w.list('movie', id);
+      assert.ok(again.some(s => !isPlayEntry(s) && entryTitle(s) === sources[0].title), 'the Source is not marked dead');
+      assertBytes((await play(again[0].url)).body, sources[0].media, 'the next press plays it');
+    },
+  },
+];
+
 /** The prepare wait the Play entry last gave AltMount, in seconds as AltMount was sent it (its upload's `timeout`: the
  *  smaller of the prepare cap and the wait time left). */
 const lastPrepareWait = w => w.backend.submitFields.at(-1)?.timeout;
