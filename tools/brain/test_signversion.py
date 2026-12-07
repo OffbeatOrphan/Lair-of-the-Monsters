@@ -5,6 +5,7 @@ throwaway home folder, a copy of the tools whose rescue.py holds the test's keys
 keeps a Release as a folder. Every key and password here is a throwaway.
     python3 -I -m unittest discover -s tools/brain -p 'test_signversion.py'
 """
+import hashlib
 import json
 import os
 import pty
@@ -249,6 +250,32 @@ class VersionTest(SignCase):
             self.assertTrue(self.right(draft, self.kept('0.1.1')))
             self.assertTrue(self.right(self.kept('0.1.1'), self.kept('0.1.1')))
             self.assertEqual(sorted(os.listdir(draft)), ['.draft', versionfile.FILE])
+
+    def attach(self, number):
+        """What `signversion.attach(number)`, the only way a kept signature gets on a draft, says: '' when it did it."""
+        code = ('import sys; sys.path.insert(0, sys.argv[1]); import signversion\n'
+                'try: signversion.attach(sys.argv[2])\nexcept signversion.Stop as e: print(e)')
+        return subprocess.run([sys.executable, '-I', '-c', code, self.path('repo/tools/brain'), number], env=self.env,
+                              check=True, capture_output=True, text=True).stdout
+
+    def test_a_versions_signature_is_attached_only_after_the_blank_machines_test_of_that_draft(self):
+        """#707: the hold. A pass counts for the Version file it was made with, and no other."""
+        draft = self.release('0.1.1')
+        self.assertIn('not signed yet', self.attach('0.1.1'))
+        self.assertEqual(self.sign('0.1.1', typed=[MAIN])[0], 0)
+        with open(os.path.join(draft, versionfile.FILE), 'rb') as f:
+            right = 'sha256:' + hashlib.sha256(f.read()).hexdigest()
+        for record in (None, 'not json', '[]', json.dumps({'versionFile': 'sha256:' + 'd' * 64, 'done': True}),
+                       json.dumps({'versionFile': right, 'passed': ['the update from 0.1.0'], 'done': False})):
+            if record is not None:
+                with open(os.path.join(self.kept('0.1.1'), 'tested.json'), 'w') as f:
+                    f.write(record)
+            self.assertIn('blank machine', self.attach('0.1.1'), record)
+            self.assertEqual(sorted(os.listdir(draft)), ['.draft', versionfile.FILE])
+        with open(os.path.join(self.kept('0.1.1'), 'tested.json'), 'w') as f:
+            json.dump({'versionFile': right, 'passed': [], 'done': True}, f)
+        self.assertEqual(self.attach('0.1.1'), '')
+        self.assertTrue(self.right(draft, draft))
 
     def test_a_test_versions_signature_goes_on_its_draft_at_once(self):
         draft = self.release('0.1.1-test.1')

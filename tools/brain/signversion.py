@@ -12,10 +12,12 @@ Code or without a terminal. A key is a file in ~/kaijuflow-test/signing-keys, lo
 
 Signing reads the draft's Version file, signs exactly those bytes and checks the signature as a laptop will. Both files are
 kept in ~/.local/share/kaijuflow-signed/<tag>. A Test Version's signature then goes on its draft at once; a Version's stays
-on this computer until its test on the blank machine passed (#707), whose tool attaches it with `attach`.
+on this computer until its test on the blank machine passed (#707): `attach` refuses before that, and versiontest.py
+calls it after.
 """
 import base64
 import getpass
+import hashlib
 import json
 import os
 import signal
@@ -33,6 +35,7 @@ REPO = 'ReyesPascal/KaijuFlow'
 KEY_FOLDER = os.path.expanduser('~/kaijuflow-test/signing-keys')  # rules.md, "Secrets stay out of both repos"
 SIGNED_FOLDER = os.path.expanduser('~/.local/share/kaijuflow-signed')
 SIGNATURE_FILE = versionfile.FILE + '.sig'
+TESTED_FILE = 'tested.json'  # beside the signature: what the blank machine's test passed (#707)
 OTHER = {'main': 'spare', 'spare': 'main'}
 SHORTEST = 16  # letters in a password: the locked file will be in a cloud, where a short one could be guessed
 USAGE = __doc__.split('\n\n')[1]
@@ -160,33 +163,67 @@ def gh(*args):
     return r.stdout
 
 
-def draft_version_file(number):
-    """The exact bytes of the Version file on Version `number`'s draft, and what it says."""
-    tag = versionfile.tag(number)
-    if not json.loads(gh('release', 'view', tag, '--json', 'isDraft'))['isDraft']:
-        raise Stop(f'KaijuFlow {number} is already published, and a Version is signed before that.')
+def version_file(number):
+    """The exact bytes of the Version file on the Release of Version `number`, draft or published, and what it says."""
     with tempfile.TemporaryDirectory(prefix='kf-sign-') as folder:
-        gh('release', 'download', tag, '--pattern', versionfile.FILE, '--dir', folder)
+        gh('release', 'download', versionfile.tag(number), '--pattern', versionfile.FILE, '--dir', folder)
         with open(os.path.join(folder, versionfile.FILE), 'rb') as f:
             data = f.read()
     try:
         says = json.loads(data)
     except ValueError:
-        raise Stop(f"The draft's {versionfile.FILE} is not JSON.") from None
+        raise Stop(f"KaijuFlow {number}'s {versionfile.FILE} is not JSON.") from None
     why = versionfile.fault(says, number)
     if why:
-        raise Stop(f"The draft's {versionfile.FILE} cannot be signed: {why}.")
+        raise Stop(f"KaijuFlow {number}'s {versionfile.FILE} cannot be used: {why}.")
     return data, says
 
 
+def draft_version_file(number):
+    """The same, of a Version that is still a draft."""
+    if not json.loads(gh('release', 'view', versionfile.tag(number), '--json', 'isDraft'))['isDraft']:
+        raise Stop(f'KaijuFlow {number} is already published, and a Version is signed before that.')
+    return version_file(number)
+
+
+def kept(number, name):
+    """The path of a file kept on this computer with Version `number`'s signature."""
+    return os.path.join(SIGNED_FOLDER, versionfile.tag(number), name)
+
+
+def kept_signature(number, data):
+    """The signature kept for Version `number`, when it is right for `data`, the Version file on its Release now."""
+    try:
+        with open(kept(number, SIGNATURE_FILE), 'rb') as f:
+            signature = f.read()
+    except FileNotFoundError:
+        raise Stop(f'KaijuFlow {number} is not signed yet. The owner signs it: kf-sign {number}') from None
+    if not rescue.signed(data, signature):
+        raise Stop(f'The draft of KaijuFlow {number} changed since it was signed. Sign it again: kf-sign {number}')
+    return signature
+
+
+def tested(number, data):
+    """What the blank machine's test (versiontest.py, #707) passed with exactly this Version file: {'versionFile', 'passed':
+    [the steps], 'done': whether that was all of them}. A draft built again starts from nothing."""
+    fresh = {'versionFile': 'sha256:' + hashlib.sha256(data).hexdigest(), 'passed': [], 'done': False}
+    try:
+        with open(kept(number, TESTED_FILE), encoding='utf-8') as f:
+            record = json.load(f)
+    except (FileNotFoundError, ValueError):
+        return fresh
+    return record if isinstance(record, dict) and record.get('versionFile') == fresh['versionFile'] else fresh
+
+
 def attach(number):
-    """Put the kept signature of Version `number` on its draft, if it is right for the Version file there now."""
-    path = os.path.join(SIGNED_FOLDER, versionfile.tag(number), SIGNATURE_FILE)
-    with open(path, 'rb') as f:
-        signature = f.read()
-    if not rescue.signed(draft_version_file(number)[0], signature):
-        raise Stop(f"The draft of KaijuFlow {number} changed since it was signed. Sign it again: kf-sign {number}")
-    gh('release', 'upload', versionfile.tag(number), path, '--clobber')
+    """Put the kept signature of Version `number` on its draft, if it is right for the Version file there now and, but for
+    a Test Version, the blank machine's test passed with that file: the hold before a publish (#707)."""
+    data, _ = draft_version_file(number)
+    kept_signature(number, data)
+    if not versionfile.NUMBER.match(number).group(2) and tested(number, data)['done'] is not True:
+        raise Stop(f'KaijuFlow {number} has not passed its test on the blank machine, so its signature stays here.\n'
+                   f'The session runs it: python3 -I tools/brain/versiontest.py {number}')
+    gh('release', 'upload', versionfile.tag(number), kept(number, SIGNATURE_FILE), '--clobber')
 
 
 def sign_version(number, which):
@@ -207,10 +244,9 @@ def sign_version(number, which):
     if not rescue.signed(data, signature):
         raise Stop(f'KaijuFlow does not know this key: the public line of your {which} key is not in installer/rescue.py\n'
                    'here. Tell the session.')
-    folder = os.path.join(SIGNED_FOLDER, versionfile.tag(number))
-    os.makedirs(folder, exist_ok=True)
+    os.makedirs(os.path.join(SIGNED_FOLDER, versionfile.tag(number)), exist_ok=True)
     for name, content in ((versionfile.FILE, data), (SIGNATURE_FILE, signature)):
-        with open(os.path.join(folder, name), 'wb') as f:
+        with open(kept(number, name), 'wb') as f:
             f.write(content)
     if versionfile.NUMBER.match(number).group(2):
         try:

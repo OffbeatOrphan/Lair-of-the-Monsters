@@ -66,7 +66,7 @@ The settings env can set for a user are not tuning numbers and work with the dev
 
 ## How a Version is made
 
-A Version (GLOSSARY) is made in four steps, and only the owner takes the first and the last (ADR 0018; [rules.md](tools/brain/docs/rules.md), "Only the owner publishes a Version"). The lead gives the owner the tag line only when the Version's ticket holds the owner's bar for it: no bar, no Version.
+A Version (GLOSSARY) is made in five steps, and only the owner takes the first and the last (ADR 0018; [rules.md](tools/brain/docs/rules.md), "Only the owner publishes a Version"). The lead gives the owner the tag line only when the Version's ticket holds the owner's bar for it: no bar, no Version.
 
 1. **The owner tags it.** The lead gives the owner this line, with the Version's number, to type in their own terminal (or after `! ` in a Claude Code session; an agent's own Bash is refused):
 
@@ -84,7 +84,14 @@ A Version (GLOSSARY) is made in four steps, and only the owner takes the first a
 
    Everything but checkout, build and push is [tools/brain/publishversion.py](tools/brain/publishversion.py), tested with a fake GitHub in `npm run check:brain`.
 3. **The check its bar names runs on that image.** The lead runs the check the Version's bar names with `--version <number>` (`tools/brain/RUNBOOK.md`): it reads the Version file from the draft, downloads the image by its fingerprint and checks it, and refuses when the test copy's AltMount is not the Version's.
-4. **The lead rewrites the notes and the owner publishes.** The lead rewrites the draft's notes in plain words (`gh release edit v0.1.0 --notes-file notes.md`: editing a draft's notes is allowed). The owner reads them and publishes the draft with "Publish release" on GitHub's Releases page. That runs the workflow again: it adds the number as a tag to the same image (`ghcr.io/reyespascal/kaijuflow:0.1.0`) and builds nothing. There is no `latest` tag: installs name fingerprints.
+4. **The blank machine tests its update.** No Version is published before this passed (the owner, #707; ADR 0017). The owner signs the draft (`kf-sign 0.1.2`, "The owner's signature", below), then the lead runs, from a checkout whose `installer/rescue.py` holds the owner's keys:
+
+   ```sh
+   python3 -I tools/brain/versiontest.py 0.1.2
+   ```
+
+   It gives the blank test machine (`~/kf-test-machine`) the draft's exact files and the signature, as if they were published, and tries there the update from each older Version that has the Updater (with none, from the newest Test Version), then a forced failure, which must go back by itself with the settings kept. Each starts on a blank machine. When all passed, the tool puts the signature on the draft, and nothing else does: installed KaijuFlows take no Version without it. What passed counts for that exact draft only: one built again is signed and tested again. Published too early, even as a pre-release, a Version can no longer get its signature this way, so no installed KaijuFlow is offered it. When something did not pass, the tool names the step and its log. The machine needs 6 GB of free memory and does not start while a check plays.
+5. **The lead rewrites the notes and the owner publishes.** The lead rewrites the draft's notes in plain words (`gh release edit v0.1.0 --notes-file notes.md`: editing a draft's notes is allowed). The owner reads them and publishes the draft with "Publish release" on GitHub's Releases page. That runs the workflow again: it adds the number as a tag to the same image (`ghcr.io/reyespascal/kaijuflow:0.1.0`) and builds nothing. There is no `latest` tag: installs name fingerprints.
 
 A number is spent only once it is published. When a candidate fails and is fixed, the owner types the same line again once the fix is on `main`: the tag moves to the fixed commit, and the workflow replaces the draft and its image. A published number is never built again.
 
@@ -92,10 +99,10 @@ A number is spent only once it is published. When a candidate fails and is fixed
 
 ### The owner's signature
 
-Installed KaijuFlows take an update only when the owner signed its Version file (ADR 0017; spec #574). The owner signs between step 2 and the publish, a Test Version too, with `kf-sign` ([tools/brain/signversion.py](tools/brain/signversion.py)), in a terminal window of their own: it asks for a password, so it refuses inside Claude Code. The password is never typed in a chat.
+Installed KaijuFlows take an update only when the owner signed its Version file (ADR 0017; spec #574). The owner signs between step 2 and step 4, a Test Version before its publish too, with `kf-sign` ([tools/brain/signversion.py](tools/brain/signversion.py)), in a terminal window of their own: it asks for a password, so it refuses inside Claude Code. The password is never typed in a chat.
 
 - **The keys, once:** `kf-sign make main`, then `kf-sign make spare`. Each makes one file, locked with its own password, and says where it is; the owner copies both files into their own cloud, never to GitHub. Either key signs. A session then runs `kf-sign public` and puts the two public lines (not secret) in `KEYS` in `installer/rescue.py`, as two quoted lines, with a pull request.
-- **Each Version:** `kf-sign 0.1.1` (`kf-sign 0.1.1 spare` with the spare key). It reads the draft's Version file, signs it and checks the signature as a laptop will. A Test Version's signature goes on its draft at once. A Version's stays on `brain`, in `~/.local/share/kaijuflow-signed/`, until its test on the blank machine passed (#707). A draft built again is signed again.
+- **Each Version:** `kf-sign 0.1.1` (`kf-sign 0.1.1 spare` with the spare key). It reads the draft's Version file, signs it and checks the signature as a laptop will. A Test Version's signature goes on its draft at once. A Version's stays on `brain`, in `~/.local/share/kaijuflow-signed/`, until its test on the blank machine passed (step 4). A draft built again is signed again.
 - **A lost file or password:** the cloud's copy goes back in its place, or the other key signs. Nothing else is lost. To change a key, a Version carries the new `KEYS` and is signed with a key the laptops still accept; with both keys lost, each laptop needs one install by hand.
 
 ## Working on it
