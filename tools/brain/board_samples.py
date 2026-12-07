@@ -144,14 +144,14 @@ PRS = [
      'url': f'https://github.com/{REPO}/pull/832'},
 ]
 def side_quest(number, title, state, on='', say='', **more):
-    return {'kind': 'issue', 'number': number, 'title': title, 'url': url(number), 'why': '', 'on': on, 'saved': '', 'state': state,
+    return {'number': number, 'title': title, 'url': url(number), 'on': on, 'saved': '', 'state': state,
             'say': say, 'accepted': False, 'linked': False, 'place': None, **more}
 
 
+STUCK_PRS = [{'number': 831, 'title': 'Wicks: merge the two lists', 'url': PRS[0]['url'], 'state': bs.STUCK, 'say': 'fix PR #831',
+              'words': 'Stuck: it conflicts with main and its checks failed. No one is on it.'}]
 SIDE_QUESTS = [
-    side_quest(831, 'Wicks: merge the two lists', bs.FREE, say='fix PR #831', place=1, kind='pr', url=PRS[0]['url'],
-               why='it conflicts with main and its checks failed'),
-    side_quest(850, 'Tidy the lamp test names', bs.FREE, say='/side-quest #850', place=2),
+    side_quest(850, 'Tidy the lamp test names', bs.FREE, say='/side-quest #850', place=1),
     side_quest(851, 'Spell the wick sizes one way', bs.DONE),
 ]
 # the box with every kind (#656): two accepted in order, one beside them, one saved; two free to start and one that waits
@@ -160,9 +160,10 @@ ALL_SIDE_QUESTS = [
     side_quest(853, 'Lamp sizes on the box', bs.NEXT, 'Next in line, after #852.', accepted=True),
     side_quest(854, 'A hook for the ladder', bs.WORKING, 'Being worked on: build-854.', accepted=True),
     side_quest(855, 'A map of the shop', bs.FREE, say='/side-quest #855', saved='branch side-855, the drawing is left.', accepted=True),
-    *SIDE_QUESTS[:2],
+    SIDE_QUESTS[0],
+    side_quest(857, 'Count the hooks', bs.FREE, say='/side-quest #857', place=2),
     side_quest(856, 'Sort the old wicks', bs.HELD, 'Waits on #812 The token bucket.'),
-    SIDE_QUESTS[2],
+    SIDE_QUESTS[1],
 ]
 CHORES = [
     {'number': 860, 'title': 'Delete the merged branches', 'url': url(860), 'say': 'delete the 37 merged branches (#860)'},
@@ -257,7 +258,7 @@ FEEDS = {'GitHub': {'name': 'GitHub', 'ok': False, 'read_at': '2026-12-03T02:00:
 
 # ------------------------------------------------------------------ the whole sample
 
-SNAPSHOT = dict(bs.empty(TAKEN, REPO), now=NOW, quest=QUEST, agents=AGENTS, side_quests=SIDE_QUESTS, chores=CHORES,
+SNAPSHOT = dict(bs.empty(TAKEN, REPO), now=NOW, quest=QUEST, agents=AGENTS, side_quests=SIDE_QUESTS, stuck_prs=STUCK_PRS, chores=CHORES,
                 prs=PRS, check=CHECK, allowance=ALLOWANCE, feeds=FEEDS)
 
 
