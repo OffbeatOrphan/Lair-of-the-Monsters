@@ -26,6 +26,7 @@ services:
       PORT: "1337"
       ALTMOUNT_BUILT_IN: "true"
       ALTMOUNT_URL: http://altmount:8080
+      KAIJUFLOW_TEST_B: "${KAIJUFLOW_TEST_B:?only the helper of Test Version B writes it into .env}"
     depends_on:
       altmount: { condition: service_healthy }
     restart: unless-stopped

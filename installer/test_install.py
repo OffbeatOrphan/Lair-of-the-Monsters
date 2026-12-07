@@ -435,7 +435,7 @@ class FirstInstall(Install):
         self.assertEqual(folder['docker-compose.yml'], version_compose())  # untouched: fingerprints as downloaded
         self.assertIn(KF_IMAGE, folder['docker-compose.yml'])
         self.assertEqual(values(folder['.env']), {'KAIJUFLOW_PORT': '1337', 'KAIJUFLOW_UID': str(UID),
-                                                  'KAIJUFLOW_GID': str(GID)})
+                                                  'KAIJUFLOW_GID': str(GID), 'KAIJUFLOW_TEST_B': '1'})
         # config/helper.json: the desktop's sleep fact, written before the helper starts writing the same file (#567)
         self.assertEqual(sorted(folder), ['.env', 'altmount/', 'config/', 'config/helper-alive', 'config/helper.json',
                                           'docker-compose.yml', 'kaijuflow-version.json'])

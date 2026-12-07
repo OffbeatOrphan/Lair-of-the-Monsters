@@ -388,6 +388,31 @@ def make_folder(laptop, owner, files, port):
     write(laptop, owner, (FOLDER, '.env'), (
         "# KaijuFlow's own values for this folder, read by docker-compose.yml (written by the install line).\n"
         f'KAIJUFLOW_PORT={port}\nKAIJUFLOW_UID={owner.uid}\nKAIJUFLOW_GID={owner.gid}\n').encode())
+    put_test_b_value(laptop, owner, files[COMPOSE_FILE])
+
+
+# Test Version B alone (#582, never merged into main): its compose file does not start without this value in the folder's .env,
+# which only B's helper writes, so an update to B passes only when B's helper does it. B's service file has the line too.
+TEST_B = b'KAIJUFLOW_TEST_B=1\n'
+
+
+def put_test_b_value(laptop, owner, compose_file):
+    """In the folder's .env while the compose file asks for it, and out of it when another Version's goes in: what B's helper
+    changed, it undoes. Nothing else in the file changes."""
+    asked = b'${KAIJUFLOW_TEST_B:?' in compose_file
+    try:
+        with users_folder(laptop, owner, FOLDER) as folder:
+            with open_entry(folder, '.env') as fd, open(fd, 'rb', closefd=False) as f:
+                was = f.read()
+            lines = [line for line in was.splitlines(keepends=True) if line.strip() != TEST_B.strip()]
+            if asked and lines and not lines[-1].endswith(b'\n'):
+                lines[-1] += b'\n'
+            now = b''.join([*lines, TEST_B] if asked else lines)
+            if now != was:
+                swap_in(laptop, folder, '.env', now, owner.uid, owner.gid, sync=True)
+    except OSError:
+        if asked:
+            raise  # a full disk must not stop a going back, which does without
 
 
 # Everything the program changes in the user's home folder, it changes as root in folders the user, and KaijuFlow's and
@@ -729,6 +754,7 @@ def helper_unit(folder, port):
         'After=docker.service network-online.target\n'
         'Wants=network-online.target\n\n'
         '[Service]\n'
+        'Environment=KAIJUFLOW_TEST_B=1\n'
         f'ExecStart={PYTHON} -I {HELPER_PLACE}/{PROGRAM_FILE} run {unit_arg(folder)} {port}\n'
         'Restart=always\n'
         'RestartSec=10\n\n'
@@ -2359,6 +2385,7 @@ class Update:
                                 raise
                             os.replace(f'.{name}.old', name, src_dir_fd=folder, dst_dir_fd=folder)
                             os.fsync(folder)
+            put_test_b_value(self.laptop, self.owner, files[COMPOSE_FILE])
             this = [*compose(self.folder), '-p', PROJECT, '-f', os.path.join(self.folder, COMPOSE_FILE)]
             code, _, errors = self.laptop.run([*this, 'up', '-d', '--remove-orphans'], cwd=self.folder, limit=START_LIMIT)
         if code != 0:

@@ -11,6 +11,7 @@ import http.server
 import io
 import json
 import os
+import re
 import threading
 import time
 import unittest
@@ -40,6 +41,7 @@ def compose_file(number):
     with open(os.path.join(REPO, 'docker-compose.yml')) as f:
         text, pin = publishversion.version_compose(f.read(), number, images(number)[0])
     pinned = next(line for line in text.splitlines() if pin.split('@')[1] in line)
+    text = re.sub(r'(?m)^ +KAIJUFLOW_TEST_B: .*\n', '', text)  # only Test Version B's has it (test_test_version_b.py)
     return text.replace(pinned, f'    image: {images(number)[1]}')
 
 
