@@ -172,7 +172,8 @@ export function IndexerItem({
   };
   const words = !ix.enabled ? 'Off' : failing ? 'Failing' : ix.state.message;
   return (
-    <li className={cn(rowGrid, failing && 'bg-danger-soft')}>
+    // On the light danger-soft the usual control edge is only 2.88:1, so this row's controls take a darker one (#679).
+    <li className={cn(rowGrid, failing && 'bg-danger-soft not-dark:[--border-strong:var(--text-muted)]')}>
       <div className="min-w-0">
         <h3
           tabIndex={-1}
