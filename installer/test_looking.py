@@ -8,8 +8,11 @@ import io
 import json
 import os
 import shutil
+import socket
 import tempfile
+import threading
 import unittest
+from unittest import mock
 
 import kaijuflow
 from test_install import Enough, FakeLaptop
@@ -22,6 +25,11 @@ HOUR = 3600
 
 class LookingLaptop(FakeLaptop):
     """The stand-in laptop, on which the rescue program's check really runs."""
+
+    not_roots = ()  # of the laptop's own files and folders, those that belong to someone else
+
+    def owner_of(self, fd):
+        return 1234 if os.path.relpath(os.readlink(f'/proc/self/fd/{fd}'), self.root) in self.not_roots else 0
 
     def run(self, argv, cwd=None):
         if argv[:3] == ['/usr/bin/python3', '-I', os.path.join(self.root, HELPERS, 'rescue.py')] and argv[3] == 'check':
@@ -215,6 +223,183 @@ class Signed(Looking):
     def test_without_a_rescue_program_that_works_nothing_is_offered(self):
         self.put(f'{HELPERS}/rescue.py', 'broken(')
         self.assertIsNone(self.offered(self.release('0.1.2')))
+
+
+class NoAnswer(Looking):
+    """What KaijuFlow was told stays, and the helper's other jobs go on."""
+
+    def stays(self, change):
+        """0.1.2 is told at the start; `change` comes before the next look, at 6 hours, and an address change after it."""
+        shutil.rmtree(os.path.dirname(self.file))
+        os.makedirs(os.path.dirname(self.file))
+        self.laptop.clock, self.laptop.cards = 0.0, {'enp3s0': (True, '192.168.1.20')}
+        self.releases(self.release('0.1.2'))
+        self.laptop.asked.clear()
+        self.laptop.at = {HOUR: change,
+                          6 * HOUR + 120: lambda: self.laptop.cards.update(enp3s0=(True, '192.168.1.77'))}
+        said = self.run_helper(hours=6.1)
+        self.assertEqual(self.laptop.asked.count(LIST), 2)
+        self.assertEqual((self.told()['version'], self.told()['lookedAt']), ('0.1.2', '2027-01-15T08:00:00Z'))
+        with open(os.path.join(os.path.dirname(self.file), 'helper.json')) as f:
+            self.assertEqual(json.load(f)['address'], '192.168.1.77')
+        return said
+
+    def answer(self, text):
+        return lambda: self.laptop.downloads.update({LIST: text})
+
+    def test_the_list_not_answering(self):
+        self.assertIn('Not Found', self.stays(lambda: self.laptop.downloads.pop(LIST)))
+
+    def test_something_else_answering(self):
+        for text in (b'', b'<html>Log in to the hotel</html>', b'{"message": "API rate limit exceeded"}', b'null', b'\xff\xfe',
+                     b'[1, 2]', b'["v0.1.3"]', b'[' * 100_000, b'[{"tag_name": ' + b'9' * 5000 + b'}]'):
+            with self.subTest(text[:40]):
+                self.stays(self.answer(text))
+
+    def test_a_list_far_too_big(self):
+        self.stays(self.answer(b'[' + b' ' * (10 << 20) + b']'))
+
+    def test_the_newest_releases_files_not_answering(self):
+        """Unlike a Release that has none: a moment offline never takes the line off the pages, or offers a lower one."""
+        download = self.laptop.download
+
+        def cut_off(url, timeout, biggest=None):
+            if '/0.1.3/' in url:
+                raise kaijuflow.Unreachable('timed out')
+            return download(url, timeout, biggest)
+        self.laptop.download = cut_off
+        self.stays(lambda: self.releases(self.release('0.1.3')))
+
+    def test_a_download_that_never_ends(self):
+        """A name looked up for ever, or an answer that drips: no timeout of one read ends those."""
+        never = threading.Event()
+        self.addCleanup(never.set)
+        download = self.laptop.download
+
+        def hang():
+            def hangs(url, timeout, biggest=None):
+                download(url, timeout, biggest)
+                never.wait(60)
+                raise kaijuflow.Unreachable('never')
+            self.laptop.download = hangs
+        with mock.patch.object(kaijuflow, 'LOOK_LIMIT', 0.2):
+            self.stays(hang)
+
+    def test_a_missing_settings_folder_is_said_and_the_helper_goes_on(self):
+        self.releases(self.release('0.1.2'))
+        shutil.rmtree(os.path.dirname(self.file))
+        self.assertIn('newest-version.json', self.run_helper(hours=0.1))
+
+    def test_without_its_own_version_file_it_tells_nothing(self):
+        self.releases(self.release('0.1.2'))
+        for text in ('', '{}', '{"version": "what"}', None):
+            path = self.put(f'{HELPERS}/now/kaijuflow-version.json', text or '')
+            if text is None:
+                os.remove(path)
+            self.assertIn('which Version', self.run_helper())
+            self.assertFalse(os.path.exists(self.file))
+
+    def test_an_entry_of_another_form_is_passed_over(self):
+        odd = [{}, {'tag_name': None}, {'tag_name': 'nightly'}, self.release('0.1.3', assets=None),
+               self.release('0.1.3', assets=[None, 7, {}, {'name': ['x']}]), self.release('0.1.3', tag_name='0.1.3'),
+               self.release('0.1.3', tag_name='v0.1.3\n'), self.release('0.1.3', tag_name='v' + '9' * 5000 + '.1.3'),
+               {'tag_name': 'v0.1.3'}]
+        self.assertEqual(self.offered(*odd, self.release('0.1.2')), '0.1.2')
+        self.assertEqual(self.offered(self.release('0.1.2', body=['no text'])), '0.1.2')
+        self.assertEqual(self.told()['notes'], '')
+
+    def test_notes_far_too_long_are_cut_so_kaijuflow_still_reads_the_file(self):
+        """KaijuFlow reads at most 1 MB of it; each of these letters is written in twelve bytes."""
+        self.assertEqual(self.offered(self.release('0.1.2', body='\U0001f996' * 300_000)), '0.1.2')
+        self.assertLess(os.path.getsize(self.file), 1 << 20)
+
+
+class AnotherPlace(Looking):
+    """/etc/kaijuflow/place, root's alone, points the helper at another list: the blank test machine's way to a draft's
+    exact files (#707)."""
+
+    PLACE = 'http://10.0.2.2:8099/releases'
+
+    def setUp(self):
+        super().setUp()
+        self.releases(self.release('0.1.2'))
+        self.releases(self.release('0.1.5'), place=self.PLACE)
+        self.place(self.PLACE + '\n')
+
+    def place(self, text):
+        path = self.put('etc/kaijuflow/place', text)
+        os.chmod(path, 0o644)
+        os.chmod(os.path.dirname(path), 0o755)
+        return path
+
+    def looks_at(self, place, number):
+        said = self.run_helper()
+        self.assertEqual((self.told()['place'], self.told()['version']), (place, number))
+        return said
+
+    def test_that_list_is_read_instead(self):
+        self.looks_at(self.PLACE, '0.1.5')
+        self.assertNotIn(LIST, self.laptop.asked)
+
+    def test_the_signature_is_still_checked_there(self):
+        self.releases(self.release('0.1.5', key=self.stranger), self.release('0.1.4', signature=b''), place=self.PLACE)
+        self.looks_at(self.PLACE, None)
+
+    def test_not_answering_it_is_not_githubs_turn(self):
+        del self.laptop.downloads[self.PLACE]
+        self.run_helper()
+        self.assertFalse(os.path.exists(self.file))
+        self.assertNotIn(LIST, self.laptop.asked)
+
+    def test_it_is_ignored_and_said_when_anyone_but_root_could_have_written_it(self):
+        path = self.place(self.PLACE)
+        for mine in ('etc/kaijuflow/place', 'etc/kaijuflow'):
+            with self.subTest(belongs_to_a_user=mine):
+                self.laptop.not_roots = (mine,)
+                self.assertIn('/etc/kaijuflow/place', self.looks_at(LIST, '0.1.2'))
+                self.laptop.not_roots = ()
+        for what, mode in ((path, 0o664), (path, 0o646), (os.path.dirname(path), 0o775), (os.path.dirname(path), 0o757)):
+            with self.subTest(what=what, mode=oct(mode)):
+                self.place(self.PLACE)
+                os.chmod(what, mode)
+                self.assertIn('/etc/kaijuflow/place', self.looks_at(LIST, '0.1.2'))
+
+    def test_a_link_a_pipe_or_no_address_there_is_ignored_and_said(self):
+        path = self.place(self.PLACE)
+        target = self.put('etc/elsewhere', self.PLACE)
+        for make in (lambda: os.symlink(target, path), lambda: os.mkfifo(path, 0o644), lambda: os.mkdir(path, 0o755),
+                     lambda: self.place(''), lambda: self.place('file:///etc/passwd'), lambda: self.place('http://a b'),
+                     lambda: self.place(f'{self.PLACE}\n{self.PLACE}'), lambda: self.place('http://' + 'x' * 5000)):
+            os.rmdir(path) if os.path.isdir(path) and not os.path.islink(path) else os.remove(path)
+            make()
+            self.assertIn('/etc/kaijuflow/place', self.looks_at(LIST, '0.1.2'))
+        os.remove(path)
+        os.rmdir(os.path.dirname(path))
+        self.assertNotIn('/etc/kaijuflow/place', self.looks_at(LIST, '0.1.2'))
+        os.symlink(os.path.dirname(target), os.path.dirname(path))
+        os.rename(target, os.path.join(os.path.dirname(target), 'place'))
+        self.assertIn('/etc/kaijuflow/place', self.looks_at(LIST, '0.1.2'))
+
+
+class TheDownload(unittest.TestCase):
+    def test_it_stops_at_the_most_bytes_asked_for_and_an_answer_that_is_not_http_is_unreachable(self):
+        for answer, found in ((b'HTTP/1.0 200 OK\r\n\r\n0123456789', b'01234'), (b'SSH-2.0-what\r\n', None)):
+            with socket.create_server(('127.0.0.1', 0)) as server:
+                def serve():
+                    with server.accept()[0] as c:
+                        c.recv(4096)
+                        c.sendall(answer)
+                thread = threading.Thread(target=serve)
+                thread.start()
+                url = f'http://127.0.0.1:{server.getsockname()[1]}/'
+                try:
+                    if found:
+                        self.assertEqual(kaijuflow.Laptop().download(url, 5, 5), found)
+                    else:
+                        with self.assertRaises(kaijuflow.Unreachable):
+                            kaijuflow.Laptop().download(url, 5, 5)
+                finally:
+                    thread.join()
 
 
 if __name__ == '__main__':

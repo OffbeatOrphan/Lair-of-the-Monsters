@@ -4,7 +4,7 @@ each Version's Release and run by the Release page's line with sudo.
     sudo python3 -I kaijuflow.py install v0.1.0
 
 Commands: install (#566); remove, the Release page's second line (#570); run, the helper's loop, as its system service
-starts it (#567, #569). Laptop holds what the tests replace with stand-ins: who runs it, the programs it runs, the
+starts it (#567, #569, #712). Laptop holds what the tests replace with stand-ins: who runs it, the programs it runs, the
 downloads, the ports and network cards, the clocks, the sleep lock, the laptop's own places and the change of owner.
 Files are written directly, in the user's folders never through a link (folder_fd, swap_in).
 """
@@ -120,6 +120,10 @@ class Laptop:
     def chown(self, fd, uid, gid):
         """Gives the open file or folder to the user (or to root): by its descriptor, so never through a link."""
         os.fchown(fd, uid, gid)
+
+    def owner_of(self, fd):
+        """The user number an open file or folder belongs to."""
+        return os.fstat(fd).st_uid
 
     def system_path(self, path):
         """A path of the laptop's own folders, such as /etc/systemd/system."""
@@ -1020,11 +1024,18 @@ def playing_now(laptop, folder):
 
 # Looking for a newer Version (#712, spec #574), as the helper starts and every 6 hours by the laptop's clock, so the hours
 # it slept count: the list of the repo's Releases, and of them the highest number above the Version that runs. A Version
-# is offered only Versions no longer marked a pre-release (#643); a Test Version is offered both, pre-releases too.
+# is offered only Versions no longer marked a pre-release (#643); a Test Version is offered both, pre-releases too. One
+# not signed by the owner, or whose Version file names another number, is passed over for the next highest. When the list
+# or one of those files does not answer, what KaijuFlow was told stays until the next look.
 NEWEST_FILE = 'newest-version.json'  # in KaijuFlow's settings folder: what KaijuFlow is told
 PLACE = 'https://api.github.com/repos/ReyesPascal/KaijuFlow/releases'  # GitHub's list, public
+# Root's own word on another list, which beats PLACE: the blank test machine's way to a draft's exact files (#707). Nothing
+# here writes it, and KaijuFlow cannot reach it; what it leads to must be signed all the same.
+ROOTS_PLACE = '/etc/kaijuflow/place'
 LOOK_FOR_VERSION = 6 * 3600  # seconds between looks
-SMALL = 64 * 1024  # the most bytes read of a Version file or a signature
+LOOK_LIMIT = 60  # seconds a look's downloads may keep the helper's other jobs waiting
+LIST_SIZE, SMALL = 10 << 20, 64 << 10  # the most bytes read of the list, and of a Version file or a signature
+NOTES = 80_000  # the most letters of notes told: KaijuFlow reads at most 1 MB of the file, and one can take twelve bytes
 NUMBER = re.compile(r'\d{1,9}\.\d{1,9}\.\d{1,9}(-test\.\d{1,9})?', re.ASCII)  # 0.1.2, or a Test Version's 0.1.2-test.1
 
 
@@ -1046,12 +1057,40 @@ class Looking:
         if self.looked is not None and abs(now - self.looked) < LOOK_FOR_VERSION:  # abs: a clock set back
             return
         self.looked = now
+        try:
+            self.find()
+        except Exception as e:  # whatever the list holds, what KaijuFlow was told stays and the helper's other jobs go on
+            print(f'Could not look for a newer KaijuFlow: {e or type(e).__name__}', file=sys.stderr, flush=True)
+
+    def find(self):
+        self.until = self.laptop.now() + LOOK_LIMIT
         installed = installed_number(self.laptop)
         if installed is None:
-            return
-        releases = json.loads(self.laptop.download(PLACE, 10))
+            raise Stop(f'{HELPER_PLACE}/{NOW}/{VERSION_FILE} does not say which Version runs')
+        place = roots_place(self.laptop) or PLACE
+        releases = json.loads(self.fetch(place, LIST_SIZE))
+        if not isinstance(releases, list) or not all(isinstance(r, dict) for r in releases):
+            raise Stop(f'{place} did not answer with a list of Releases')
         self.newest = next((n for n in newer(releases, installed) if self.is_signed(n)), None)
-        self.tell(PLACE)
+        self.tell(place)
+
+    def fetch(self, address, biggest):
+        """The first `biggest` bytes at the address. In a thread, left behind when the look's time is over: a name looked
+        up for ever, or an answer that drips, is ended by no timeout."""
+        got = []
+
+        def download():
+            try:
+                got.append(self.laptop.download(address, 20, biggest))
+            except Exception as e:  # raised below, in the helper's loop
+                got.append(e)
+        thread = threading.Thread(target=download, daemon=True)
+        thread.start()
+        thread.join(max(0, self.until - self.laptop.now()))
+        answer = got[0] if got else Unreachable(f'{address} took too long')
+        if isinstance(answer, Exception):
+            raise answer
+        return answer
 
     def is_signed(self, found):
         """Whether the Release's Version file is signed by the owner, as the rescue program says, and names its number."""
@@ -1067,7 +1106,7 @@ class Looking:
             if not is_address(address):
                 return f'its Release has no {name}'
             try:
-                files[name] = self.laptop.download(address, 10, SMALL)
+                files[name] = self.fetch(address, SMALL)
             except NotThere:
                 return f'its {name} is not there'
         with tempfile.TemporaryDirectory(prefix='kaijuflow-') as place:  # root's alone
@@ -1075,23 +1114,51 @@ class Looking:
                 with open(os.path.join(place, name), 'wb') as f:
                     f.write(data)
             rescue = os.path.join(self.laptop.system_path(HELPER_PLACE), RESCUE_FILE)
-            code = self.laptop.run([PYTHON, '-I', rescue, 'check', *(os.path.join(place, n) for n in (VERSION_FILE, SIGNATURE_FILE))])[0]
+            paths = [os.path.join(place, name) for name in (VERSION_FILE, SIGNATURE_FILE)]
+            code = self.laptop.run([PYTHON, '-I', rescue, 'check', *paths])[0]
         if code != 0:
-            return "its Version file was not found to be signed by the owner"
+            return 'its Version file was not found to be signed by the owner'
         named = number_in(files[VERSION_FILE])
         return None if named == found.number else f'its Version file names {named}'
 
     def tell(self, place):
-        number, notes, _ = self.newest or (None, '', None)
+        newest, notes, _ = self.newest or (None, '', None)
         looked_at = time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(self.looked))
-        told = {'version': number, 'notes': notes, 'lookedAt': looked_at, 'place': place}
-        with settings_folder(self.folder) as config:
-            owner = os.fstat(config)  # the file belongs to the settings folder's owner
-            swap_in(self.laptop, config, NEWEST_FILE, (json.dumps(told, indent=2) + '\n').encode(), owner.st_uid, owner.st_gid)
+        told = {'version': newest, 'notes': notes, 'lookedAt': looked_at, 'place': place}
+        try:
+            with settings_folder(self.folder) as config:
+                owner = os.fstat(config)  # the file belongs to the settings folder's owner
+                swap_in(self.laptop, config, NEWEST_FILE, (json.dumps(told, indent=2) + '\n').encode(), owner.st_uid,
+                        owner.st_gid)
+        except OSError as e:
+            raise Stop(f"{os.path.join(self.folder, 'config', NEWEST_FILE)} could not be written ({e})") from e
+
+
+def roots_place(laptop):
+    """The address in ROOTS_PLACE, or None: no such file, or one that is ignored, which is said."""
+    folder, name = os.path.split(ROOTS_PLACE)
+    try:
+        with folder_fd(laptop.system_path(os.path.dirname(folder)), (os.path.basename(folder),)) as inside, \
+                open_entry(inside, name) as file:
+            for fd in (inside, file):
+                if laptop.owner_of(fd) != 0 or os.fstat(fd).st_mode & 0o022:
+                    raise Stop('someone other than root could have written it')
+            if not stat.S_ISREG(os.fstat(file).st_mode):
+                raise Stop('it is not a file')
+            address = os.read(file, 2001).decode(errors='replace').strip()
+        if len(address) > 2000 or not is_address(address):
+            raise Stop('it does not hold one web address')
+        return address
+    except FileNotFoundError:
+        return None
+    except (Stop, OSError) as e:
+        print(f'{ROOTS_PLACE} is ignored: {e}', file=sys.stderr, flush=True)
+        return None
 
 
 def is_address(address):
-    return isinstance(address, str) and address.startswith(('https://', 'http://'))
+    """Whether it is one web address: the downloads would open a file of the laptop's own too (file://)."""
+    return isinstance(address, str) and re.fullmatch(r'https?://[!-~]+', address) is not None
 
 
 def number_in(version_file):
@@ -1117,12 +1184,17 @@ def newer(releases, installed):
     """The list's Releases this laptop may be offered, as Newest, the highest number first."""
     found = []
     for r in releases:
-        this = r['tag_name'][1:]
-        if r['draft'] or not NUMBER.fullmatch(this) or number(this) <= number(installed):
+        tag = r.get('tag_name')
+        if not isinstance(tag, str) or tag[:1] != 'v' or not NUMBER.fullmatch(tag[1:]) or r.get('draft') is not False:
             continue
-        if '-test.' not in installed and ('-test.' in this or r['prerelease']):
+        this, test = tag[1:], '-test.' in installed
+        if number(this) <= number(installed) or not test and ('-test.' in this or r.get('prerelease') is not False):
             continue
-        found.append(Newest(this, r['body'] or '', {a['name']: a['browser_download_url'] for a in r['assets']}))
+        assets = r.get('assets') if isinstance(r.get('assets'), list) else []
+        files = {a['name']: a.get('browser_download_url') for a in assets
+                 if isinstance(a, dict) and isinstance(a.get('name'), str)}
+        notes = r.get('body') if isinstance(r.get('body'), str) else ''
+        found.append(Newest(this, notes[:NOTES], files))
     return sorted(found, key=lambda n: number(n.number), reverse=True)
 
 
