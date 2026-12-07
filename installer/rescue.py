@@ -1,5 +1,6 @@
 """The rescue program (spec #574, ADR 0017): the second small program on the laptop, beside the Kaiju Version Helper. Root
-runs it, it does no internet work, and it needs only Python 3's standard library and `openssl`, which every Ubuntu has.
+runs it, it does no internet work, and it needs only Python 3's standard library and OpenSSL 3, which Ubuntu has from 22.04 on:
+with an older one no signature can be checked, so nothing is ever taken for signed.
 
     python3 -I rescue.py check <Version file> <signature file>
     python3 -I rescue.py look <the kaijuflow folder>
@@ -69,11 +70,21 @@ def check(version_path, signature_path):
         return 1
     if signed(*contents):
         return 0
-    if not os.access(OPENSSL, os.X_OK):
-        print(f'Not checked: this laptop has no {OPENSSL}, which checks the signature.', file=sys.stderr)
+    if not has_openssl_3():
+        print(f'Not checked: this laptop has no {OPENSSL} of OpenSSL 3 or newer, which checks the signature.', file=sys.stderr)
     else:
         print(f"Not signed: {signature_path} is not the owner's signature of {version_path}.", file=sys.stderr)
     return 1
+
+
+def has_openssl_3():
+    """Only for the words: an older one knows no -rawin, so it finds no signature right."""
+    try:
+        says = subprocess.run([OPENSSL, 'version'], env={}, timeout=30, stdin=subprocess.DEVNULL, capture_output=True).stdout
+    except (OSError, subprocess.SubprocessError):
+        return False
+    found = re.match(rb'OpenSSL (\d+)\.', says)
+    return found is not None and int(found[1]) >= 3
 
 
 # --- look (#704). Two jobs: put the last working helper back when a new one does not work, and swap in a helper KaijuFlow

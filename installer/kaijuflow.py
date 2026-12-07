@@ -276,7 +276,7 @@ def install(laptop, tag):
     tv_note = None if kept in (None, port) else (
         "The TV's link to KaijuFlow changed with the port: add KaijuFlow on the TV again, with the link KaijuFlow's\n"
         'Install page shows.')
-    notes = [tv_note, docker_at_boot(laptop), sleep_note, way_back]
+    notes = [tv_note, docker_at_boot(laptop), can_check_signatures(laptop), sleep_note, way_back]
     address = laptop_address(laptop)  # as the helper finds it and tells KaijuFlow (#567)
     tv = (f'http://{address}:{port} (KaijuFlow\'s Install page gives the link to add on the TV)' if address else
           'no address yet: this laptop is on no home network now. Once it is, KaijuFlow\'s Install page shows the link')
@@ -330,8 +330,8 @@ def not_running_already(laptop, folder):
 # --- 2. The Version's files, from the Version's own Release (the tag is in the line): the Version file, and the compose
 # file, the rescue program and this program itself held against it, before anything changes (#575). The first install
 # trusts GitHub (ADR 0017), so the signature is kept for the Updater when the Release has one, and not asked for.
-def download_version(laptop, tag):
-    """{name: bytes} of the Version's files, this program among them."""
+def download_version(laptop, tag, own=True):
+    """{name: bytes} of the Version's files. Its program is this one, or with own=False downloaded too."""
     print(f'Downloading KaijuFlow {tag}')
     files = {VERSION_FILE: download_file(laptop, tag, VERSION_FILE, 'Version file')}
     try:
@@ -341,12 +341,13 @@ def download_version(laptop, tag):
     if not isinstance(version, dict) or version.get('version') != tag[1:]:
         raise Stop(f"KaijuFlow {tag}'s Version file cannot be used: it does not name Version {tag[1:]}. Nothing was changed.\n"
                    'Copy the line again from the Release page.')
-    with open(os.path.abspath(__file__), 'rb') as f:
-        files[PROGRAM_FILE] = f.read()
-    if not is_named(version, files, PROGRAM_FILE):
-        raise Stop(f"This program is not KaijuFlow {tag}'s own. Nothing was changed.\n"
-                   'On its Release page, copy the whole install line, which downloads the right one first.')
-    for name, what in ((COMPOSE_FILE, 'compose file'), (RESCUE_FILE, 'rescue program')):
+    if own:
+        with open(os.path.abspath(__file__), 'rb') as f:
+            files[PROGRAM_FILE] = f.read()
+        if not is_named(version, files, PROGRAM_FILE):
+            raise Stop(f"This program is not KaijuFlow {tag}'s own. Nothing was changed.\n"
+                       'On its Release page, copy the whole install line, which downloads the right one first.')
+    for name, what in ((COMPOSE_FILE, 'compose file'), (RESCUE_FILE, 'rescue program'), *([] if own else [(PROGRAM_FILE, 'helper')])):
         files[name] = download_file(laptop, tag, name, what)
         if not is_named(version, files, name):
             raise Stop(f"KaijuFlow {tag}'s {what} is not the one its Version file names. Nothing was changed.\n"
@@ -786,7 +787,8 @@ def update_rescue(laptop, folder, program, version_file, signature):
 
 
 # repair (#704): the line KaijuFlow's pages show when the helper cannot be repaired by itself. It is the newest Version's
-# program, so now/, the files of the Version that runs, stays as it is. Like the install it trusts GitHub (ADR 0017).
+# program, so now/, the files of the Version that runs, stays as it is; one that cannot be read is filled again with that
+# Version's files, as without it no Version is found and no helper handed over to. Like the install it trusts GitHub (ADR 0017).
 def repair(laptop, tag):
     owner = owner_behind_sudo(laptop, 'repairs its helper')
     if not all(os.path.isfile(os.path.join(owner.folder, f)) for f in (COMPOSE_FILE, '.env')) or \
@@ -801,9 +803,11 @@ def repair(laptop, tag):
         raise Stop(f'KaijuFlow {tag[1:]} is older than KaijuFlow {runs}, which runs. Nothing was changed.\n'
                    "Copy the line again from KaijuFlow's page.")
     files = download_version(laptop, tag)
+    lost = now is None and not os.path.lexists(os.path.join(laptop.system_path(HELPER_PLACE), BEGUN))
+    old = files if runs == tag[1:] else lost and runs and files_of(laptop, runs)
     try:
-        if now is None and runs == tag[1:]:
-            keep_version(laptop, files)
+        if lost and old:
+            keep_version(laptop, old)
         set_up_helper(laptop, owner, kept_port(owner.folder) or PORT, files, afresh=False)
     except BaseException as e:  # Ctrl-C too: the helper and its rescue program never stay stopped
         for step in (['daemon-reload'], ['start', HELPER_UNIT], ['start', RESCUE_TIMER]):
@@ -813,6 +817,18 @@ def repair(laptop, tag):
         raise Stop(f"KaijuFlow's helper could not be repaired:\n  {e}\n"
                    'Your settings were not touched. Once that is solved, copy the line again.') from e
     print("\nKaijuFlow's helper is repaired. Your settings were not touched.")
+    if now is None and not (lost and old):
+        print('\nThe files that say which Version runs are lost, so KaijuFlow offers no newer Version. To mend that, copy the\n'
+              f'removal line and then the install line on its Release page, which keeps your settings:\n  {PAGES}')
+
+
+def files_of(laptop, version):
+    """The files of a Version that is not this program's, or None: the helper is repaired without them too."""
+    try:
+        return download_version(laptop, f'v{version}', own=False)
+    except Stop as e:
+        print(f"KaijuFlow {version}'s files are not all there: {str(e).splitlines()[0]}")
+        return None
 
 
 def end_hand_over(laptop):
@@ -995,12 +1011,25 @@ def add_icon(laptop, owner, port):
     print('Added a KaijuFlow icon to your apps')
 
 
-# --- 8. Two checks that change nothing (ADR 0016): each says what to do, and neither is changed.
+# --- 8. Three checks that change nothing (ADR 0016): each says what to do, and neither is changed.
 def docker_at_boot(laptop):
     if laptop.run(['systemctl', 'is-enabled', 'docker.service'])[1].strip() == 'enabled':
         return None
     return ('Docker does not start when the laptop starts, so KaijuFlow will not come back by itself after a restart.\n'
             'To turn it on, run:\n  sudo systemctl enable docker.service containerd.service')
+
+
+OPENSSL = '/usr/bin/openssl'  # as the rescue program runs it
+
+
+def can_check_signatures(laptop):
+    code, says, _ = laptop.run([OPENSSL, 'version'])
+    found = re.match(r'OpenSSL (\d+)\.', says)
+    if code == 0 and found and int(found[1]) >= 3:
+        return None
+    return ("KaijuFlow cannot update itself on this laptop: checking that a new Version is KaijuFlow's own needs OpenSSL 3 or\n"
+            'newer, which Ubuntu has from 22.04 on. Everything else works. For a newer KaijuFlow, look at its Release page:\n'
+            f'  {PAGES}')
 
 
 SLEEP_SCHEMA = 'org.gnome.settings-daemon.plugins.power'
