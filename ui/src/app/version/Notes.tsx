@@ -13,7 +13,8 @@ function Notes({ text }: { text: string }) {
     .filter((l) => l.trim() && !/^\s*(```\w*|<\/details>)\s*$/.test(l));
   if (lines.length === 0) return <p className="m-0">This Version came without notes.</p>;
   return (
-    <div className="flex flex-col gap-2 [overflow-wrap:anywhere]">
+    // Takes focus, so the keyboard scrolls long notes.
+    <div role="group" aria-label="Notes" tabIndex={0} className="flex flex-col gap-2 [overflow-wrap:anywhere]">
       {lines.map((l, i) => {
         const head = /^#{1,6}\s+(.*)$/.exec(l) ?? /^<details><summary>(.*)<\/summary>$/.exec(l.trim());
         if (head) return <h3 key={i} className="m-0 mt-3 text-[14px] leading-5 font-bold first:mt-0">{plain(head[1])}</h3>;
