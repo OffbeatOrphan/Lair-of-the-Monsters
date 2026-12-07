@@ -254,7 +254,7 @@ class FakeLaptop(kaijuflow.Laptop):
             log = [f'kaijuflow-1  | log line {i}' for i in range(1, 101)]
             tail = int(argv[argv.index('--tail') + 1]) if '--tail' in argv else len(log)
             return 0, '\n'.join(log[-tail:]) + '\n', ''
-        if argv[0] == 'systemctl' and argv[1] in ('daemon-reload', 'enable', 'restart', 'disable'):
+        if argv[0] == 'systemctl' and argv[1] in ('daemon-reload', 'enable', 'restart', 'disable', 'start', 'stop'):
             return 0, '', ''
         if argv[:2] == ['systemctl', 'is-enabled']:
             return (0 if self.at_boot == 'enabled' else 1), self.at_boot + '\n', ''
@@ -428,8 +428,8 @@ class FirstInstall(Install):
         self.assertEqual(values(folder['.env']), {'KAIJUFLOW_PORT': '1337', 'KAIJUFLOW_UID': str(UID),
                                                   'KAIJUFLOW_GID': str(GID)})
         # config/helper.json: the desktop's sleep fact, written before the helper starts writing the same file (#567)
-        self.assertEqual(sorted(folder), ['.env', 'altmount/', 'config/', 'config/helper.json', 'docker-compose.yml',
-                                          'kaijuflow-version.json'])
+        self.assertEqual(sorted(folder), ['.env', 'altmount/', 'config/', 'config/helper-alive', 'config/helper.json',
+                                          'docker-compose.yml', 'kaijuflow-version.json'])
         made = {'kaijuflow', *(os.path.join('kaijuflow', f.rstrip('/')) for f in folder)}
         self.assertEqual({p: self.laptop.owners.get(p) for p in made}, {p: (UID, GID) for p in made})
         self.assertIn(RELEASE + 'docker-compose.yml', self.laptop.asked)
@@ -699,8 +699,8 @@ class HelpersService(Install):
         self.assertEqual(self.laptop.owners.get('/etc/systemd/system/kaijuflow-helper.service'), (0, 0))
         self.assertEqual(os.stat(os.path.join(self.laptop.root, 'etc/systemd/system/kaijuflow-helper.service')).st_mode
                          & 0o777, 0o644)
-        service = [a for a in self.laptop.ran if a[0] == 'systemctl' and 'is-enabled' not in a]
-        self.assertEqual(service, [['systemctl', 'daemon-reload'], ['systemctl', 'enable', 'kaijuflow-helper.service'],
+        service = [a for a in self.laptop.ran if a[0] == 'systemctl' and a[1] not in ('is-enabled', 'stop')]
+        self.assertEqual(service[:3], [['systemctl', 'daemon-reload'], ['systemctl', 'enable', 'kaijuflow-helper.service'],
                                    ['systemctl', 'restart', 'kaijuflow-helper.service']])
         # set up before KaijuFlow starts (spec, install step 5), so its address is there when KaijuFlow first answers
         self.assertLess(self.laptop.ran.index(service[-1]), [i for i, a in enumerate(self.laptop.ran) if 'up' in a][0])
@@ -1180,6 +1180,7 @@ class SettingsCopiedFirst(DockerWorld):
         code, out = self.install_tag(self.NEXT)
         self.assertEqual(code, 0, out)
         self.assertIn('altmount/metadata/film/a.meta', at_up)
+        self.assertEqual(at_up.pop('config/helper-alive')[0], (UID, GID))  # empty: only its time counts (#704)
         facts = at_up.pop('config/helper.json')  # the laptop's facts, no secret: the helper writes it anew
         self.assertEqual(facts[0], (UID, GID))
         self.assertEqual(at_up, {p: ((UID, GID), 0) for p in at_up})

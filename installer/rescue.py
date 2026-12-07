@@ -2,18 +2,28 @@
 runs it, it does no internet work, and it needs only Python 3's standard library and `openssl`, which every Ubuntu has.
 
     python3 -I rescue.py check <Version file> <signature file>
+    python3 -I rescue.py look <the kaijuflow folder>
 
 check (#703): ends 0 only when the signature is the owner's, over exactly that Version file; 1 when not, and it says so;
 2 when asked in another form. The files are the caller's own: what comes from KaijuFlow's folder is read once, and those
 bytes are given to `signed` and then used.
+look (#704): a timer of the service manager starts it once a minute, so it is never stuck and always runs the copy on disk.
+It uses nothing of the helper's program: that one may be the broken one.
 """
 import base64
+import hashlib
+import json
 import os
+import re
+import shutil
+import stat
 import subprocess
 import sys
 import tempfile
+import time
 
-USAGE = 'usage: python3 -I rescue.py check <Version file> <signature file>'
+USAGE = ('usage: python3 -I rescue.py check <Version file> <signature file>\n'
+         '       python3 -I rescue.py look <the kaijuflow folder>   (as its timer starts it)')
 # The owner's public keys, main and spare: either one's signature is accepted. Each is one line of text, as `kf-sign make`
 # leaves it in a .public file (tools/brain/signversion.py). Not secret. No Version is tagged before both are in (#703).
 KEYS = (
@@ -63,9 +73,305 @@ def check(version_path, signature_path):
     return 1
 
 
-def main(argv):
+# --- look (#704). Two jobs: put the last working helper back when a new one does not work, and swap in a helper KaijuFlow
+# fetched. The marks and both programs are root's alone; everything in the user's folder is data from outside, read with
+# no link followed and with a size limit, and the bytes checked are the bytes put in.
+PLACE = '/usr/local/lib/kaijuflow'  # the helper's own folder
+UNIT_PLACE, UNIT = '/etc/systemd/system', 'kaijuflow-helper.service'
+PROGRAM, VERSION_FILE, SIGNATURE_FILE = 'kaijuflow.py', 'kaijuflow-version.json', 'kaijuflow-version.json.sig'
+LAST_WORKING = f'{PLACE}/last-working'
+HAND_OVER, BEGUN = 'hand-over.json', 'begun.json'
+RUN = '/run/kaijuflow'  # emptied when the laptop starts
+ALIVE, SEEN = 'alive', 'seen.json'
+NEW_HELPER = 'new-helper'  # in KaijuFlow's settings folder
+LIMITS = {PROGRAM: 5 << 20, VERSION_FILE: 64 << 10, SIGNATURE_FILE: 4 << 10}  # bytes
+DEAD = 180  # seconds without a sign of life after which a helper counts as dead
+SLOW_START = 180  # seconds the laptop's own start may take: the helper waits for the network and Docker
+NUMBER = re.compile(r'(\d{1,6})\.(\d{1,6})\.(\d{1,6})(?:-test\.(\d{1,6}))?', re.ASCII)
+
+
+class Laptop:
+    """What the program asks of the laptop, which the tests answer by hand (as kaijuflow.py's Laptop)."""
+
+    def run(self, argv):
+        try:
+            r = subprocess.run(argv, capture_output=True, text=True, timeout=120)
+        except (OSError, subprocess.TimeoutExpired) as e:
+            return 1, '', str(e)
+        return r.returncode, r.stdout, r.stderr
+
+    def chown(self, fd, uid, gid):
+        os.fchown(fd, uid, gid)
+
+    def system_path(self, path):
+        return path
+
+    def now(self):
+        """Seconds since the laptop started, its sleep not counted: a set clock or a night's sleep changes nothing."""
+        return time.monotonic()
+
+    def wall_clock(self):
+        return time.time()
+
+
+class Refused(Exception):
+    """A fetched helper that is not put in; the message says why."""
+
+
+def look(laptop, folder):
+    mark = read_json(laptop, PLACE, HAND_OVER)
+    dead = helper_dead(laptop)
+    if mark is not None:
+        if dead and not mark.get('putBack'):
+            put_last_working_back(laptop, mark)
+        elif mark.get('why') == 'repair' and exists(laptop, RUN, ALIVE):  # removed before the new helper was started
+            if not mark.get('wasAlive'):
+                keep_as_last_working(laptop)
+            remove(laptop, PLACE, HAND_OVER)
+            say(f"The fetched helper of KaijuFlow {mark.get('to')} works")
+    take_new_helper(laptop, folder, dead)
+
+
+def helper_dead(laptop):
+    """Whether the helper gave no sign of life for DEAD seconds. Only a change of the alive file's time counts, held
+    against the time since the laptop started, kept in /run between looks; a new hand-over starts the count again."""
+    sign = [changed(laptop, RUN, ALIVE), changed(laptop, PLACE, HAND_OVER)]
+    seen, now = read_json(laptop, RUN, SEEN) or {}, laptop.now()
+    if seen.get('sign') != sign or not isinstance(seen.get('since'), (int, float)):
+        seen = {'sign': sign, 'since': now}
+        write(laptop, RUN, SEEN, as_json(seen))
+    return now - max(seen['since'], SLOW_START) >= DEAD
+
+
+def put_last_working_back(laptop, mark):
+    """The helper put back finds an update's mark as "started": it goes back when the update had begun, and else ends it
+    with nothing changed (#579). A repair's mark goes, as nothing is left to end."""
+    say('The new helper does not work: putting the last working one back')
+    try:
+        files = last_working(laptop)
+    except OSError as e:
+        say(f'There is no last working helper to put back: {e}')
+        files = {}
+    if not restart_with(laptop, files):
+        return  # tried again after another DEAD seconds
+    if mark.get('why') == 'repair':
+        remove(laptop, PLACE, HAND_OVER)
+    else:
+        write(laptop, PLACE, HAND_OVER, as_json({**mark, 'started': True, 'putBack': True}))
+
+
+def take_new_helper(laptop, folder, dead):
+    try:
+        config = open_folder(os.path.dirname(folder), os.path.basename(folder), 'config')
+    except OSError:
+        return
+    try:
+        if not os.access(NEW_HELPER, os.F_OK, dir_fd=config, follow_symlinks=False):
+            return
+        try:
+            program, number = checked(laptop, config)
+        finally:
+            empty(config)
+    except Refused as e:
+        say(f'A helper KaijuFlow fetched was not put in: {e}')
+        return
+    finally:
+        os.close(config)
+    say(f'Putting in the helper of KaijuFlow {number}, which KaijuFlow fetched')
+    files = {PROGRAM: program}
+    if dead:  # its service file may be what is broken
+        try:
+            files = {**last_working(laptop), **files}
+        except OSError:
+            pass
+    else:
+        keep_as_last_working(laptop)
+    write(laptop, PLACE, HAND_OVER, as_json({
+        'from': running_version(laptop), 'to': number, 'why': 'repair', 'started': False, 'wasAlive': not dead,
+        'when': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(laptop.wall_clock()))}))
+    restart_with(laptop, files)
+
+
+def checked(laptop, config):
+    """(program, Version number) of the helper in new-helper/, when it may be put in."""
+    if exists(laptop, PLACE, HAND_OVER) or exists(laptop, PLACE, BEGUN):
+        raise Refused('an update is under way')
+    try:
+        folder = os.open(NEW_HELPER, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=config)
+        try:
+            files = {name: read_outside(folder, name, limit) for name, limit in LIMITS.items()}
+        finally:
+            os.close(folder)
+    except OSError as e:
+        raise Refused(f'it could not be read ({e})') from e
+    if not signed(files[VERSION_FILE], files[SIGNATURE_FILE]):
+        raise Refused('its Version file is not signed by the owner')
+    try:
+        version = json.loads(files[VERSION_FILE])
+        number, helper = version['version'], version['helper']
+        new = order(number)
+    except (ValueError, KeyError, TypeError) as e:
+        raise Refused('its Version file names no Version and helper') from e
+    if helper != 'sha256:' + hashlib.sha256(files[PROGRAM]).hexdigest():
+        raise Refused('it does not match its fingerprint in the Version file')
+    try:
+        runs = running_version(laptop)
+        old = order(runs)
+    except (ValueError, TypeError) as e:
+        raise Refused('the laptop does not say which Version runs') from e
+    if new < old:
+        raise Refused(f'{number} is older than {runs}, which runs')
+    if '-test.' in number and '-test.' not in runs:
+        raise Refused(f"{number} is a Test Version's")
+    return files[PROGRAM], number
+
+
+def order(number):
+    """A Version's number to compare by: a Test Version comes before its Version."""
+    found = NUMBER.fullmatch(number)
+    if not found:
+        raise ValueError(f'{number} is no Version')
+    *base, test = found.groups()
+    return [int(n) for n in base], float('inf') if test is None else int(test)
+
+
+def running_version(laptop):
+    return (read_json(laptop, f'{PLACE}/now', VERSION_FILE) or {}).get('version')
+
+
+def last_working(laptop):
+    return {PROGRAM: read(laptop, LAST_WORKING, PROGRAM), UNIT: read(laptop, LAST_WORKING, UNIT)}
+
+
+def keep_as_last_working(laptop):
+    """The helper now in place, and its service file, as the ones to come back to."""
+    try:
+        files = {PROGRAM: read(laptop, PLACE, PROGRAM), UNIT: read(laptop, UNIT_PLACE, UNIT)}
+    except OSError as e:
+        say(f'Kept the last working helper as it was: {e}')
+        return
+    for name, data in files.items():
+        write(laptop, LAST_WORKING, name, data)
+
+
+def restart_with(laptop, files):
+    """Puts the program and service file in `files` in place while the helper is stopped, and starts it. The alive file
+    goes in between, so one found later is the new helper's."""
+    systemctl(laptop, 'stop', UNIT)
+    remove(laptop, RUN, ALIVE)
+    for name, data in files.items():
+        write(laptop, UNIT_PLACE if name == UNIT else PLACE, name, data)
+    systemctl(laptop, 'daemon-reload')
+    systemctl(laptop, 'enable', UNIT)
+    return systemctl(laptop, 'start', UNIT)
+
+
+def systemctl(laptop, *step):
+    code, _, errors = laptop.run(['systemctl', *step])
+    if code != 0:
+        say(f"systemctl {' '.join(step)}: {errors.strip()}")
+    return code == 0
+
+
+def say(words):
+    print(words, flush=True)
+
+
+# --- Files. Root's own, in the laptop's folders:
+def exists(laptop, place, name):
+    return os.path.lexists(os.path.join(laptop.system_path(place), name))
+
+
+def changed(laptop, place, name):
+    try:
+        return os.lstat(os.path.join(laptop.system_path(place), name)).st_mtime_ns
+    except OSError:
+        return None
+
+
+def read(laptop, place, name):
+    with open(os.path.join(laptop.system_path(place), name), 'rb') as f:
+        return f.read()
+
+
+def read_json(laptop, place, name):
+    """The file's JSON object; {} when it holds something else; None without the file."""
+    try:
+        found = json.loads(read(laptop, place, name))
+    except FileNotFoundError:
+        return None
+    except (OSError, ValueError):
+        return {}
+    return found if isinstance(found, dict) else {}
+
+
+def as_json(value):
+    return (json.dumps(value) + '\n').encode()
+
+
+def write(laptop, place, name, data):
+    """Swapped in whole, and on the disk before it is: a power cut leaves the old file or the new one."""
+    folder = laptop.system_path(place)
+    os.makedirs(folder, mode=0o755, exist_ok=True)
+    new = os.path.join(folder, f'.{name}.new')
+    with open(new, 'wb') as f:
+        os.fchmod(f.fileno(), 0o644)
+        laptop.chown(f.fileno(), 0, 0)
+        f.write(data)
+        f.flush()
+        os.fsync(f.fileno())
+    os.replace(new, os.path.join(folder, name))
+
+
+def remove(laptop, place, name):
+    try:
+        os.remove(os.path.join(laptop.system_path(place), name))
+    except FileNotFoundError:
+        pass
+
+
+# The user's, which KaijuFlow's container writes too:
+def open_folder(top, *names):
+    """A descriptor of <top>/<names...>, with no link followed at any of the names."""
+    fd = os.open(top, os.O_RDONLY | os.O_DIRECTORY)
+    for name in names:
+        try:
+            inner = os.open(name, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=fd)
+        finally:
+            os.close(fd)
+        fd = inner
+    return fd
+
+
+def read_outside(folder, name, limit):
+    """A plain file of at most `limit` bytes in the open folder; OSError for anything else."""
+    fd = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=folder)
+    with open(fd, 'rb') as f:
+        if not stat.S_ISREG(os.fstat(fd).st_mode):
+            raise OSError(f'{name} is not a file')
+        data = f.read(limit + 1)
+    if len(data) > limit:
+        raise OSError(f'{name} is too big')
+    return data
+
+
+def empty(config):
+    """Takes new-helper away, whatever it is; a link goes itself, never what it points at."""
+    try:
+        if stat.S_ISDIR(os.stat(NEW_HELPER, dir_fd=config, follow_symlinks=False).st_mode):
+            shutil.rmtree(f'/proc/self/fd/{config}/{NEW_HELPER}')
+        else:
+            os.unlink(NEW_HELPER, dir_fd=config)
+    except OSError as e:
+        say(f'Could not empty {NEW_HELPER}: {e}')
+
+
+def main(argv, laptop=None):
     if len(argv) == 3 and argv[0] == 'check':
         return check(argv[1], argv[2])
+    if len(argv) == 2 and argv[0] == 'look' and os.path.isabs(argv[1]):
+        look(laptop or Laptop(), os.path.normpath(argv[1]))
+        return 0
     print(USAGE, file=sys.stderr)
     return 2
 

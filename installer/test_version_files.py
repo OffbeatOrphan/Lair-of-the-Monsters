@@ -99,7 +99,7 @@ class Kept(test_install.DockerWorld):
         run, seen = self.laptop.run, []
 
         def watched(argv, cwd=None):
-            if argv[:2] == ['systemctl', 'restart']:
+            if argv == ['systemctl', 'restart', 'kaijuflow-helper.service']:
                 seen.append(sorted(os.listdir(self.laptop.root + self.NOW)))
             return run(argv, cwd)
         self.laptop.run = watched
@@ -118,7 +118,8 @@ class Kept(test_install.DockerWorld):
         code, out = self.install()
         self.assertEqual(code, 0, out)
         self.assert_kept()
-        self.assertEqual(sorted(n for n in os.listdir(os.path.dirname(self.laptop.root + self.NOW))), ['kaijuflow.py', 'now'])
+        self.assertEqual(sorted(n for n in os.listdir(os.path.dirname(self.laptop.root + self.NOW))),
+                         ['kaijuflow.py', 'last-working', 'now', 'rescue.py'])
 
     def test_a_signature_that_could_not_be_fetched_stops_the_install_rather_than_being_lost(self):
         download = self.laptop.download

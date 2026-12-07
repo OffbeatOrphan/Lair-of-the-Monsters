@@ -8,6 +8,7 @@ import { cn } from '@/lib/utils';
 import { pages, setupSteps } from '@/pages';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuLinkItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { SearchBox } from '@/search/SearchBox';
+import { HelperBroken } from './HelperBroken';
 import { Wordmark } from './Wordmark';
 import { useVersion } from './useVersion';
 import { useFailingIndexers } from '@/indexers/failing';
@@ -145,6 +146,7 @@ export function Shell({ children }: { children: ReactNode }) {
           <div role="search" className="w-full sm:max-w-[420px]">
             <SearchBox />
           </div>
+          <HelperBroken />
           <main id="main" tabIndex={-1} className="min-w-0 outline-none">
             {children}
           </main>
