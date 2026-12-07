@@ -1032,8 +1032,8 @@ def playing_now(laptop, folder):
 # followed, once the list there holds that Version or a higher one; from then on the place before is never asked again.
 NEWEST_FILE = 'newest-version.json'  # in KaijuFlow's settings folder: what KaijuFlow is told
 PLACE = 'https://api.github.com/repos/ReyesPascal/KaijuFlow/releases'  # GitHub's list, public: the first place
-# Root's own word on another list, which beats every other: the blank test machine's way to a draft's exact files (#707). Nothing
-# here writes it, and KaijuFlow cannot reach it; what it leads to must be signed all the same.
+# Root's own word on another list, which beats every other: the blank test machine's way to a draft's exact files (#707).
+# Nothing here writes it, and KaijuFlow cannot reach it; what it leads to must be signed all the same.
 ROOTS_PLACE = '/etc/kaijuflow/place'
 PLACES_FILE = 'place.json'  # in the helper's own folder: Places, below
 LOOK_FOR_VERSION = 6 * 3600  # seconds between looks
