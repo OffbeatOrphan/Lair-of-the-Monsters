@@ -17,6 +17,7 @@ Run everything from `~/code/KaijuFlow`. `ms` below is `python3 -I tools/brain/mi
 - **Both** ("642 and a working updater") → each part its own way, in one plan: only the wish gets the search and the questions.
 - **"Go back to the Beta"** → [Go back](#go-back).
 - **Nothing after it** → [Nothing after it](#nothing-after-it).
+- **"I will explain" and nothing more** → one line: "Go ahead; when you have explained it, I look through everything and then ask you questions." Their next message is the explanation.
 - **A change to the current one** (its Done list, its Road, its name) → [The plan](#the-plan) with only the lines that change, its last question "Write this in?", then [on-the-yes.md](on-the-yes.md), "Write it". Its name: `gh issue edit <n> --title "Map: the Road to <name>"`.
 - **"Stop it now"**, alone → [on-the-yes.md](on-the-yes.md), "Stop it now". Said with a new Milestone, it is a line of that plan.
 - **"It is finished"**, alone, or their yes to "is it finished?" with no plan open → every line met: `ms finish "<name>"`. Else name each line not met and ask; their word that it is met is its proof (`ms tick`). Said with a new Milestone ("the Beta is finished, 642 next") or while one is planned, it is a line of that plan.
@@ -54,6 +55,8 @@ No sort, no grilling.
 *Done when* you can say of each named ticket what is built, what is left and what it waits on. Then [The plan](#the-plan).
 
 ## They say what they want
+
+**Their first explanation starts it, in that same turn**, whether it came after `/milestone` or as a later message: search, then questions, then the plan, each going by itself into the next. Never ask "is that all?" or wait for a "that's all". Start the search before you answer anything they asked in it, and answer in the same reply. What they add while it runs goes in the grilling's file and into the questions; it holds nothing up.
 
 1. **Look first.** Save their words in the grilling's file, make the folder `~/kaijuflow-notes/milestone-<slug>/`, tell the owner the questions come after the search, and start it:
    ```sh
@@ -131,4 +134,4 @@ Read the paused Milestone's map, its open tickets and its leads' files. It comes
 
 1. Say where they are, from `ms list`: the current one with its Done list, the paused ones, the finished ones with their dates.
 2. Offer **two or three things that could come next**, numbered, each with its reason: what the current Done list still needs and no open step holds, a paused one worth going back to, a spec that is ready (`python3 -I tools/brain/frontier.py`, the open specs, the index's "Next command" lines, `owner-todo.md`). Read a ticket before you offer it.
-3. Ask which, or what else they want. Their pick is the start of a plan, not its yes: take its way from the top of this page.
+3. Ask which, or what else they want. What they say is the start of a plan, not its yes: take its way from the top of this page.
