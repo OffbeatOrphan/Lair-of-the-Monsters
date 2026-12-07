@@ -21,6 +21,7 @@ import diagnosis
 import drill
 import evidence
 import pool
+import quickcheck
 from test_diagnosis import HHWEB, READ_ERROR, casebook_copy, stored_check
 from test_evidence import WITCHER, FailedPlayWorld, run_failed_check
 from test_quickcheck import CheckWorld, check_cfg, read
@@ -308,13 +309,13 @@ class ReopenedTest(unittest.TestCase):
 
 
 
-def accept_nothing_to_play(book, entry_id):
-    """Gives a Casebook entry (copy) the field that says its fix's proof accepts nothing to play (#362), after `fix`."""
+def accept(book, entry_id, what='nothing to play'):
+    """Gives a Casebook entry (copy) the field that says what its fix's proof accepts (#362, #469), after `fix`."""
     path = os.path.join(book, entry_id + '.md')
     with open(path) as f:
         lines = f.read().split('\n')
     at = next(n for n, line in enumerate(lines) if line.startswith('fix: '))
-    lines.insert(at + 1, 'accepts: nothing to play')
+    lines.insert(at + 1, f'accepts: {what}')
     with open(path, 'w') as f:
         f.write('\n'.join(lines))
     casebook.write_index(book)
@@ -329,7 +330,7 @@ class AcceptsNothingToPlayTest(unittest.TestCase):
     def setUp(self):
         self.book = casebook_copy(self)
         self.root = earlier_check(self, self.book)
-        accept_nothing_to_play(self.book, 'unscramble-read-error')
+        accept(self.book, 'unscramble-read-error')
         self.cfg = drill_cfg(self, self.root, self.book, drill_entries=[self.OTHER])
         self.folder = os.path.join(self.root, '2026-11-25T100000Z-drill-down')
         world = CheckWorld(drawn=[WITCHER], plays={WITCHER[1]: None})  # every Source's check failed: nothing to play
@@ -384,6 +385,78 @@ class AcceptsNothingToPlayTest(unittest.TestCase):
                 self.assertEqual(self.marks()['unscramble-read-error']['result'], 'reopened')
 
 
+class AcceptsNoSourceListedTest(unittest.TestCase):
+    """A fix meant to leave the list empty (#469, seen on #409): the drill's only failure is a list that held no Source,
+    so an entry that accepts it is proved fixed; one that accepts nothing, or only every Source failing its check, is
+    reopened, and so is an empty list that an indexer's silence may have caused."""
+    OTHER = 'unchecked-dead-season-pack'  # a fix and a confirming test that runs, no `accepts`
+
+    def drill(self, accepts='no Source listed', down=()):
+        book = casebook_copy(self)
+        root = earlier_check(self, book)
+        accept(book, 'unscramble-read-error', accepts)
+        world = CheckWorld(drawn=[WITCHER], plays={WITCHER[1]: None})
+        judge = quickcheck.judge
+        filtered = {'step': 'list_filter', 'results': 0, 'kept': 0}
+        pages = [{'step': 'indexer_page', 'source': s, 'ok': s not in down} for s in ('NinjaCentral', 'DrunkenSlug')]
+
+        def empty(visit, names=lambda: (), indexers=()):  # the real judging, of a visit whose list came back empty
+            return judge({**visit, 'sources': 0, 'best': False, 'play': None, 'steps': [*pages, filtered]}, names,
+                         ['ninjacentral', 'drunkenslug'])
+
+        with mock.patch.object(quickcheck, 'judge', empty):
+            run_drill(drill_cfg(self, root, book, drill_entries=[self.OTHER]), world)
+        folder = os.path.join(root, '2026-11-25T100000Z-drill-down')
+        return book, folder, {m['entry']: m for m in json.loads(read(folder, diagnosis.STORED))['drill']['marks']}
+
+    def test_an_empty_list_proves_fixed_an_entry_that_accepts_it_and_reopens_one_that_does_not(self):
+        book, folder, marks = self.drill()
+        why = ("The Witcher S01E01 had nothing to play (the list held no Source: KaijuFlow's search kept 0 Sources and its "
+               "filters kept none), accepted by unscramble-read-error's acceptance (evidence/01-the-witcher-s01e01)")
+        self.assertEqual((marks['unscramble-read-error']['result'], marks['unscramble-read-error']['why']), ('proved fixed', why))
+        self.assertEqual(marks[self.OTHER]['result'], 'reopened')
+
+        diagnosis.record(folder, book)
+
+        fields, sections = entry(book, 'unscramble-read-error')
+        self.assertEqual((fields['status'], fields['accepts']), ('proved fixed', 'no Source listed'))
+        self.assertIn(why, sections['History'])
+        self.assertEqual(entry(book, self.OTHER)[0]['status'], 'reopened')
+        self.assertEqual(casebook.problems(book), [])
+
+    def test_each_acceptance_counts_only_its_own_case(self):
+        self.assertEqual(self.drill('nothing to play')[2]['unscramble-read-error']['result'], 'reopened')
+        book = casebook_copy(self)
+        root = earlier_check(self, book)
+        accept(book, 'unscramble-read-error', 'no Source listed')
+        run_drill(drill_cfg(self, root, book), CheckWorld(drawn=[WITCHER], plays={WITCHER[1]: None}))  # every check failed
+        [mark] = json.loads(read(os.path.join(root, '2026-11-25T100000Z-drill-down'), diagnosis.STORED))['drill']['marks']
+        self.assertEqual(mark['result'], 'reopened')
+
+    def test_an_empty_list_with_an_indexer_down_proves_no_fix(self):
+        for down in (['DrunkenSlug'], ['NinjaCentral', 'DrunkenSlug']):
+            with self.subTest(down):
+                self.assertEqual(self.drill(down=down)[2]['unscramble-read-error']['result'], 'reopened')
+
+    def test_an_empty_list_with_any_other_failure_still_reopens_it(self):
+        book, folder, marks = self.drill()
+        ev_path = os.path.join(folder, 'evidence', '01-the-witcher-s01e01', 'evidence.json')
+        with open(ev_path) as f:
+            clean = json.load(f)
+        others = {
+            'a failed AltMount import': {'failed_sources': [{'release': 'A', 'failed': 'import', 'status': 'verified', 'nzb': None}]},
+            'a Regeneration': {'outcome': {**clean['outcome'], 'regenerations': 1}},
+            'a check miss': {'outcome': {**clean['outcome'], 'check_misses': [{'release': 'A', 'reason': 'refused'}]}},
+            'a slow play': {'outcome': {**clean['outcome'], 'slow': True}},
+        }
+        for other, change in others.items():
+            with self.subTest(other):
+                with open(ev_path, 'w') as f:
+                    json.dump({**clean, **change}, f)
+                again = drill.mark(folder, [{'entry': 'unscramble-read-error', 'from': 'named'}], book)
+                self.assertEqual(again['marks'][0]['result'], 'reopened')
+
+
 class MarkedBeforeTheFieldTest(unittest.TestCase):
     """#346's Drill-down 2026-12-01T045653Z-drill-down was marked before its entry said it accepts nothing to play:
     `diagnosis.py record` marks a drill folder again with the Casebook it writes into, so it writes proved fixed."""
@@ -396,7 +469,7 @@ class MarkedBeforeTheFieldTest(unittest.TestCase):
         [mark] = json.loads(read(folder, diagnosis.STORED))['drill']['marks']
         self.assertEqual(mark['result'], 'reopened')  # marked as the drill ran: the entry did not accept it yet
 
-        accept_nothing_to_play(book, 'unscramble-read-error')
+        accept(book, 'unscramble-read-error')
         diagnosis.record(folder, book)
 
         fields, sections = entry(book, 'unscramble-read-error')

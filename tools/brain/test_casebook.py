@@ -154,7 +154,7 @@ BROKEN = {
                            'unscramble-read-error.md: the fields must be id, title, kind, step, whose, status, match, '
                            'confirm, fix, seen in that order (accepts may follow fix)'),
     'accepts of anything but nothing to play': (ENTRY.replace('seen:\n', 'accepts: a fail\nseen:\n'),
-                                                "unscramble-read-error.md: accepts 'a fail' is not one of: nothing to play"),
+                                                "unscramble-read-error.md: accepts 'a fail' is not one of: nothing to play, no Source listed"),
     'an id that is not the file name': (ENTRY.replace('id: unscramble-read-error', 'id: read-error'),
                                         'unscramble-read-error.md: id must be the file name without .md, '
                                         'in lower-case words joined by -'),

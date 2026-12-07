@@ -57,6 +57,7 @@ KEPT_STEPS = ('indexer_page', 'list_filter', 'list', 'play_check', 'played', 'pl
 BUSY_LOAD = 1.0  # the 1-minute load average at or above which the machine is busy
 
 PLAYED, FAIL, NOTHING = 'played', 'fail', 'nothing to play'
+EMPTY, SILENT = 'the list held no Source', 'did not answer its search'  # an empty list's why (_empty_list), read by empty_list
 
 
 def need(titles, download_per_title=NEED_PER_TITLE['download']):
@@ -486,9 +487,15 @@ def _empty_list(steps, indexers=()):
     if not f or f.get('results') is None:
         return FAIL, "the list held no Source, and KaijuFlow's log has no list_filter line, so it is not shown that nothing would play"
     n, kept = f['results'], f.get('kept') or 0
-    why = (f"the list held no Source: KaijuFlow's search kept {n} Source{'' if n == 1 else 's'} and its filters "
+    why = (f"{EMPTY}: KaijuFlow's search kept {n} Source{'' if n == 1 else 's'} and its filters "
            f"kept {kept or 'none'}")
-    return NOTHING, why + (f'; {_and(down)} did not answer its search' if down else '')
+    return NOTHING, why + (f'; {_and(down)} {SILENT}' if down else '')
+
+
+def empty_list(outcome):
+    """Whether a judged play had nothing to play because its list held no Source, every indexer asked having answered."""
+    why = outcome.get('why') or ''
+    return outcome.get('outcome') == NOTHING and why.startswith(EMPTY) and SILENT not in why
 
 
 def judge(visit, names=lambda: (), indexers=()):
