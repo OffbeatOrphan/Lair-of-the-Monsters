@@ -307,7 +307,7 @@ class ForTheOwner(Case):
         return self.there('.local/share/kf-run/closed-panes.log')
 
     def test_its_lead_was_given_it_and_ended_a_turn(self):
-        self.lead((50, 'tool', f'--- report\n   12\tThe lamp is teal now.\n   13\t\n   14\t- Keep it teal, or blue?\n'), (30, 'end', ''))
+        self.lead((50, 'tool', '--- report\n   12\tThe lamp is teal now.\n   13\t\n   14\t- Keep it teal, or blue?\n'), (30, 'end', ''))
         self.closes()
         self.assertIn('given to its lead', self.log())
         self.assertEqual(self.there('sent') + self.there('alerts'), '')
