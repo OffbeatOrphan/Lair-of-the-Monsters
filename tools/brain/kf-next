@@ -6,9 +6,9 @@
 # or hit enter". Where it is used: docs/agents/resume.md, "Fresh session".
 #
 # 1. Refuses unless inside herdr, the repo has no uncommitted changes and the handoff note (the index
-#    ~/kaijuflow-notes/NEXT_SESSION.md and the lead files in ~/kaijuflow-notes/leads/, split 2026-12-03) is committed and
-#    pushed to kaijuflow-notes' origin/main, the index and the task's own lead file at most 4,000 characters each
-#    (notesize.py says what to trim; #669).
+#    ~/kaijuflow-notes/NEXT_SESSION.md and the task's own lead file in ~/kaijuflow-notes/leads/) is committed and pushed to
+#    kaijuflow-notes' origin/main, at most 4,000 characters each (notesize.py says what to save or trim; #669). Another
+#    lead's file never stops it: that lead saves it.
 # 2. Splits a pane beside the calling one in the repo, starts `claude --dangerously-skip-permissions` there and sends
 #    `KaijuFlow task: <task>`, pointing at the handoff note; presses Enter itself if herdr says the prompt stalled; checks the new session is working.
 #    Run in a Claude Code session whose pane it will close, it also refuses during a live check or a merge, with a question
@@ -45,13 +45,9 @@ cd "$REPO" || die "no repo at $REPO"
 git fetch -q origin || die "git fetch failed"
 [ -z "$(git status --porcelain --untracked-files=no)" ] || die "uncommitted changes in $REPO: commit or push them first"
 git -C "$NOTES" fetch -q origin || die "git fetch of kaijuflow-notes failed"
-LEADS=leads
-git -C "$NOTES" cat-file -e "origin/main:$NOTE" 2>/dev/null && git -C "$NOTES" diff --quiet HEAD -- "$NOTE" "$LEADS" \
-  && [ -z "$(git -C "$NOTES" ls-files --others --exclude-standard -- "$LEADS")" ] \
-  && git -C "$NOTES" diff --quiet origin/main -- "$NOTE" "$LEADS" \
-  || die "the handoff note ($NOTES/$NOTE and $NOTES/$LEADS/) is not committed and pushed to origin/main: push it first"
+git -C "$NOTES" cat-file -e "origin/main:$NOTE" 2>/dev/null || die "the handoff note ($NOTES/$NOTE) is not on origin/main: push it first"
 python3 -I "$(dirname "$(readlink -f "$0")")/notesize.py" "$task" \
-  || die "nothing started: trim the note with /kf-prune-note (finished work goes, git keeps it; a lead's state goes to its own file), push it, then run kf-next again"
+  || die "nothing started. Not saved: kf-save-notes. Too long: trim it with /kf-prune-note (finished work goes, git keeps it; a lead's state goes to its own file) and save it. Then run kf-next again"
 safe() { [ -z "${CLAUDE_CODE_SESSION_ID:-}" ] || python3 -I "$(dirname "$(readlink -f "$0")")/kf_compact.py" --check --repo "$REPO" --notes "$NOTES" "$@"; }
 [ "$stay" = 1 ] || safe || die "nothing started: run it again once that is over"
 

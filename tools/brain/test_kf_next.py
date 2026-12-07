@@ -144,6 +144,34 @@ class KfNext(unittest.TestCase):
         self.write('kaijuflow-notes/leads/820.md', 'changed')
         self.assertIn('not committed and pushed', self.refused('work on #830'))
 
+    def notes_git(self, *args):
+        return subprocess.run(['git', '-C', f'{self.home}/kaijuflow-notes', *args], env=self.env, check=True, capture_output=True, text=True).stdout
+
+    def test_another_leads_unsaved_file_never_stops_it_and_is_not_saved_for_them(self):
+        self.write('kaijuflow-notes/leads/820.md', 'half writ')
+        self.write('kaijuflow-notes/leads/840.md', 'a new lead')
+        said = self.starts('work on #812 (leads/812.md)')
+        self.assertIn("warning: leads/820.md is not committed and pushed", said)
+        self.assertEqual(self.notes_git('status', '--porcelain'), ' M leads/820.md\n?? leads/840.md\n')
+
+    def test_your_own_lead_file_or_the_index_not_saved_stops_it(self):
+        def commit():
+            self.notes_git('commit', '-qam', 'only here')
+        for name, then in (('leads/812.md', None), ('leads/812.md', commit), ('NEXT_SESSION.md', None), ('leads/850.md', None)):
+            with self.subTest(name, committed=bool(then)):
+                self.write(f'kaijuflow-notes/{name}', INDEX + 'x')
+                if then:
+                    then()
+                task = 'the lamp (leads/850.md)' if '850' in name else 'the lamp (leads/812.md)'
+                self.assertIn(f'kf-next: {name} is not committed and pushed', self.refused(task))
+                self.note()
+        os.remove(f'{self.home}/kaijuflow-notes/leads/812.md')  # its removal counts too
+        self.assertIn('leads/812.md is not committed and pushed', self.refused('the lamp (leads/812.md)'))
+
+    def test_a_task_that_names_no_lead_is_held_to_every_unsaved_file(self):
+        self.write('kaijuflow-notes/leads/820.md', 'half writ')
+        self.assertIn('name your own in the task', self.refused('carry on with the lamps'))
+
     def in_a_session(self):
         """kf-next runs in a Claude Code session, as a lead's does, and closes its pane after a second."""
         self.env.update(CLAUDE_CODE_SESSION_ID='sid-1', KF_NEXT_CLOSE_AFTER='1', KF_PROC=os.path.join(self.home, 'proc'))
