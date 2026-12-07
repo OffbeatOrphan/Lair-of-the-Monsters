@@ -1,7 +1,7 @@
 // A Version's notes (#576). They are not signed, so they are text and never a page's code: React writes every piece as
 // text, and no link, picture or tag in them becomes one. The marks GitHub's page would not show are left out (headings,
 // bullets, bold, code, remarks, folds), and so is what a person who already has KaijuFlow does not need: the sections
-// What you need and Install, and the folded list of every pull request.
+// What you need and Install, the folded list of every pull request, and a first heading that repeats the title.
 import { useState } from 'react';
 import { Button } from '@/components/form';
 import { Dialog } from '@/components/Dialog';
@@ -42,7 +42,8 @@ function pieces(notes: string): Piece[] {
     else if (bullet) out.push({ as: 'bullet', text: plain(bullet[1]) });
     else out.push({ as: 'text', text: code ? l : plain(l) });
   }
-  return out;
+  // The notes open with the Version's name, which the dialog's title already says.
+  return out[0]?.as === 'head' && /^KaijuFlow \d/.test(out[0].text) ? out.slice(1) : out;
 }
 
 function Notes({ text }: { text: string }) {

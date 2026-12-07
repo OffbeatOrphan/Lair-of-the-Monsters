@@ -1,25 +1,13 @@
 // The Kaiju Version Helper does not answer and the one KaijuFlow fetched did not help (#704, ADR 0017): every page shows
-// one line to paste in a terminal on the laptop. The server decides (/api/helper, src/setup/helperRepair.ts).
-import { useEffect, useRef, useState } from 'react';
+// one line to paste in a terminal on the laptop, above the search box, in the Status page's warning look.
+import { useRef, useState } from 'react';
 import { Button, StateLine } from '@/components/form';
-import { useAuth } from '@/auth/auth';
-import { api } from '@/lib/api';
+import { useRepairLine } from './repairLine';
 
 export function HelperBroken() {
-  const { status } = useAuth();
-  const [line, setLine] = useState<string | null>(null);
-  const [copied, setCopied] = useState<string | null>(null);
+  const line = useRepairLine();
+  const [copied, setCopied] = useState<'yes' | 'selected' | null>(null);
   const box = useRef<HTMLTextAreaElement>(null);
-  useEffect(() => {
-    if (status !== 'authenticated') return setLine(null);
-    const ask = () =>
-      void api<{ line?: string | null }>('/api/helper').then((r) => {
-        if (r.status === 200) setLine(r.body.line ?? null);
-      });
-    ask();
-    const asking = setInterval(ask, 60_000);
-    return () => clearInterval(asking);
-  }, [status]);
   if (!line) return null;
   const copy = async () => {
     try {
@@ -29,19 +17,23 @@ export function HelperBroken() {
         box.current?.select();
         if (!document.execCommand('copy')) throw new Error('no copy');
       }
-      setCopied('Copied.');
+      setCopied('yes');
     } catch {
       box.current?.select();
-      setCopied('Selected: press Ctrl+C to copy it.');
+      setCopied('selected');
     }
   };
   return (
-    <section aria-labelledby="helper-broken-title" className="flex max-w-[860px] flex-col gap-3 rounded-sm border border-border-strong bg-surface px-4 py-3">
+    <section aria-labelledby="helper-broken-title" className="flex flex-col gap-3 rounded-md border border-l-4 border-border border-l-warn bg-warn-soft py-3 pr-3 pl-4">
       <h2 id="helper-broken-title" className="m-0 text-[17px] leading-6 font-bold">
         Updates need a repair
       </h2>
-      <StateLine tone="warn">The Kaiju Version Helper on your laptop stopped, and KaijuFlow could not repair it.</StateLine>
-      <p className="m-0">Paste this line in a terminal on the laptop and type your password when asked. Your settings are kept.</p>
+      <StateLine tone="warn">
+        The Kaiju Version Helper on your laptop stopped, and KaijuFlow could not repair it. Films still play, but the laptop can fall asleep during one.
+      </StateLine>
+      <p className="m-0">
+        On the laptop, paste this line in a terminal and type the laptop's password when asked. Your settings are kept. This box goes away a few minutes later.
+      </p>
       <label htmlFor="helper-repair-line" className="sr-only">
         Repair line
       </label>
@@ -58,7 +50,8 @@ export function HelperBroken() {
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <Button onClick={copy}>Copy line</Button>
         <p role="status" aria-live="polite" className="m-0 min-w-0 text-[14px]">
-          {copied && <StateLine tone="ok">{copied}</StateLine>}
+          {copied === 'yes' && <StateLine tone="ok">Copied.</StateLine>}
+          {copied === 'selected' && <span>Selected: press Ctrl+C to copy it.</span>}
         </p>
       </div>
     </section>
