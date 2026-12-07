@@ -1,6 +1,7 @@
 """Whether a pull request still needs a quick check before it merges (#666, spec #664): it changes playing, Health check or
 search code, and no passed quick check held its newest commit. prwatch.py asks this before it says GREEN, and lists every
-such PR with `prwatch.py --waiting`. Worked out fresh each time from GitHub and the check folders; nothing is kept.
+such PR with `prwatch.py --waiting`. So does a fix whose own title failed in the batch that played it (#667), until the fix
+changes or that title passes with it. Worked out fresh each time from GitHub and the check folders; nothing is kept.
 
 When it cannot tell, the PR waits.
 """
@@ -11,10 +12,12 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # python3 -I leaves it off sys.path
 import brainreport as br  # noqa: E402
+import batchgo  # noqa: E402
 import brainrun  # noqa: E402
 import checkkinds  # noqa: E402
 import quickcheck  # noqa: E402
 
+TITLE_FAILED = 'the title it fixes failed with it'
 RUNS, REPO = brainrun.DEFAULT_RUNS_ROOT, brainrun.REPO
 
 # What can never change how KaijuFlow plays, checks or searches. Everything else counts, a new folder too: all of src/ (the
@@ -60,8 +63,11 @@ def passed(folder):
     meta = _read(folder, 'meta.json')
     if (meta.get('kind'), meta.get('status'), meta.get('verdict')) != (checkkinds.QUICK, 'ok', 'pass'):
         return None
-    outcomes = _read(folder, 'raw.json').get('outcomes') or []
-    return meta if any(o.get('outcome') == quickcheck.PLAYED for o in outcomes) else None
+    return meta if got_video(folder) else None
+
+
+def got_video(folder):
+    return any(o.get('outcome') == quickcheck.PLAYED for o in _read(folder, 'raw.json').get('outcomes') or [])
 
 
 def held(meta, sha, repo):
@@ -94,12 +100,38 @@ def covered(sha, runs_root=RUNS, repo=REPO):
     return None
 
 
+def failed_title(sha, runs_root=RUNS, repo=REPO):
+    """(title, check folder) of a title the commit `sha` fixes whose Drill-down failed in its batch, and that has not passed
+    since on code that holds the commit; None when there is none."""
+    failed = {}
+    for name in br.run_folders(runs_root):
+        folder = os.path.join(runs_root, name)
+        meta = _read(folder, 'meta.json')
+        if (meta.get('kind'), meta.get('status')) != (checkkinds.DRILL, 'ok') or not meta.get('titles'):
+            continue
+        title = meta['titles'][0][1]
+        if meta.get('verdict') == 'fail' and any(f['sha'] == sha for f in _read(folder, batchgo.PLAYED).get('fixes') or []):
+            failed[title] = name
+        elif title in failed and meta.get('verdict') == 'pass' and (got_video(folder) or proved(folder)) and held(meta, sha, repo):
+            del failed[title]
+    return next(iter(failed.items()), None)
+
+
+def proved(folder):
+    """Whether a Drill-down with nothing to play is a pass all the same: its cause's entry accepts that (drill.mark)."""
+    marks = (_read(folder, 'diagnosis.json').get('drill') or {}).get('marks') or []
+    return any('proved fixed' in (m.get('result'), m.get('would')) for m in marks)
+
+
 def needs(pr, sha, run_gh, runs_root=RUNS, repo=REPO):
     """Why PR `pr` at its newest commit `sha` needs a quick check first, as the end of a sentence; None when it does not."""
     files, whole = changed_files(pr, sha, run_gh)
     files = [f for f in files if counts(f)]
-    if whole and not files or covered(sha, runs_root, repo):
+    if whole and not files:
         return None
+    if covered(sha, runs_root, repo):
+        title = failed_title(sha, runs_root, repo)
+        return title and f'{TITLE_FAILED}: {title[0]} ({title[1]})'
     if not files:
         return 'GitHub did not list all its files, so it may change playing, Health checks or search'
     return f"it changes {files[0]}{f' and {len(files) - 1} more' if len(files) > 1 else ''}"

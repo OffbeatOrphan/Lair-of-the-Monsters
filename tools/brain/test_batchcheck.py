@@ -114,7 +114,8 @@ class Case(test_needscheck.Case):
 
     def play(self, argv, cwd, env):
         """The check, stood in: it uses the go as brainrun.py's stop does, and writes its folder as brainrun.py does."""
-        refused = batchgo.use(subprocess.check_output(['git', '-C', cwd, 'rev-parse', 'HEAD'], text=True).strip(), self.batches)
+        with mock.patch.object(batchgo, 'time', mock.Mock(time=lambda: self.now[0]), create=True):
+            refused = batchgo.use(subprocess.check_output(['git', '-C', cwd, 'rev-parse', 'HEAD'], text=True).strip(), self.batches)
         self.played.append({'argv': argv, 'cwd': cwd, 'env': env, 'refused': refused})
         got = self.result(argv, cwd)
         if refused or got == 'refused':
@@ -122,8 +123,12 @@ class Case(test_needscheck.Case):
         head = subprocess.check_output(['git', '-C', cwd, 'rev-parse', 'HEAD'], text=True).strip()
         kind = 'drill-down' if 'drill' in argv else 'quick check'
         status = 'ok' if got in ('pass', 'fail') else got
+        imdb = argv[argv.index('--title') + 1] if 'drill' in argv else None
+        episode = argv[argv.index('--episode') + 1] if '--episode' in argv else None
         folder = self.check(head, stamp=f'2026-12-06T2000{len(self.played):02d}Z', kind=kind, status=status,
-                            verdict=got if status == 'ok' else None)
+                            verdict=got if status == 'ok' else None, titles=[['series', imdb + ':1:1' * bool(episode), 'The Witcher', kind, None]] if imdb else [])
+        with open(os.path.join(folder, batchgo.PLAYED), 'w') as f:
+            json.dump(batchgo.played(head, (imdb, episode), self.batches), f)
         return {'pass': 0, 'fail': 4, 'null': 2, 'stopped': 130}[got], folder
 
     def run_tool(self, *argv):
@@ -322,6 +327,31 @@ class CheckTest(Case):
         self.ask('--cause', 'the indexer was down')
         self.assertIn('the indexer was down', self.out)
 
+    def test_the_suspect_left_out_is_not_let_in_alone_before_the_cause_is_known(self):
+        self.result = lambda argv, cwd: 'fail'
+        self.go(self.ask())
+        self.result = lambda argv, cwd: 'pass'
+        self.go(self.ask('--without', 1))
+        self.assertEqual(self.waiting(), [1])
+        self.change(3)
+        for argv in ((), ('--without', 3)):  # beside a new change, and alone
+            self.assertEqual(self.run_tool('ask', *argv), 1, self.out)
+            self.assertIn('PR #1', self.out)
+            self.assertIn('--cause', self.out)
+        self.assertEqual(self.in_batch(self.ask('--without', 1)), [3])
+        self.ask('--cause', 'the indexer was down')
+        self.assertRegex(self.out, r'PR #1 .*failed a quick check before. Why: the indexer was down')
+        self.change(1, text='repaired')
+        self.assertEqual(self.in_batch(self.ask()), [1, 3])
+
+    def test_the_others_are_held_too_once_the_suspect_is_closed_or_changed_and_no_cause_is_said(self):
+        self.result = lambda argv, cwd: 'fail'
+        self.go(self.ask())
+        self.change(1, text='another try')
+        self.assertEqual(self.run_tool('ask'), 1)
+        self.assertEqual(self.in_batch(self.ask('--without', 2)), [1])
+        self.ask('--cause', 'PR #1 asked twice; repaired')
+
     def test_no_go_no_check(self):
         batch = self.ask()
         for argv in (['check', batch['id']], ['check', batch['id'], '--owner-said', ' ']):
@@ -369,6 +399,33 @@ class CheckTest(Case):
         self.assertIsNone(batchgo.read(batch['commit'], self.batches)['go'])  # closed all the same
         self.play = real
         self.assertEqual(self.go(batch), 0, self.out)
+
+    def test_an_unused_go_runs_out_after_an_hour(self):
+        real, refuses = self.play, lambda argv, cwd, env: (1, None)
+        for minutes, code in ((55, 0), (61, 1)):
+            with self.subTest(minutes):
+                batch = self.ask()
+                self.play = refuses
+                self.assertEqual(self.go(batch), 1)
+                self.play = real
+                self.now[0] += (minutes - 1) * 60
+                self.assertEqual(self.go(batch), code, self.out)
+                self.change(1, text='again')
+        self.assertIn('ask again', self.out)
+        self.assertEqual(len(self.played), 1)
+
+    def test_a_go_runs_out_too_when_github_gave_no_answer_the_first_time_or_a_crash_left_it_open(self):
+        batch = self.ask()
+        self.hub.files_error = batchcheck.prwatch.GhError('no network')
+        self.assertEqual(self.go(batch), 2)
+        self.hub.files_error = None
+        self.now[0] += 3600
+        self.assertEqual(self.go(batch), 1)
+        batch = self.ask()
+        batchgo.write({**batch, 'said_at': self.now[0], 'go': {'said': 'go', 'stops': 1}}, self.batches)
+        self.now[0] += 3601
+        with mock.patch.object(batchgo, 'time', mock.Mock(time=lambda: self.now[0]), create=True):
+            self.assertIn('ran out', batchgo.use(batch['commit'], self.batches) or '')
 
     def test_after_the_check_the_go_is_closed(self):
         batch = self.ask()
@@ -462,6 +519,58 @@ class TitleTest(Case):
         self.assertIn('did not pass', self.out)
         self.assertIn('proves nothing', self.out)
         self.assertNotIn('diagnosis.py record', self.out)
+
+    def test_a_fix_whose_own_title_failed_is_not_ready_until_that_title_passes(self):
+        self.result = lambda argv, cwd: 'fail' if 'drill' in argv else 'pass'
+        self.go(self.ask())
+        ready, rest = self.out.split('Passed. These can go in now')[1].split('These still wait', 1)
+        self.assertIn('PR #2', ready)
+        self.assertNotIn('PR #1', ready)
+        self.assertIn('PR #1', rest)
+        self.assertEqual(self.waiting(), [1])
+        self.assertIn('tt5180504', batchcheck.prwatch.waiting(self.hub, self.runs, self.lead)[0][0]['why'])
+        repo, self.repo = self.repo, self.lead
+        code, line = self.watch(1)
+        self.repo = repo
+        self.assertEqual(code, 5)
+        self.assertIn('the title it fixes failed', line)
+        self.assertNotIn('no passed quick check', line)
+        self.result = lambda argv, cwd: 'pass'
+        self.assertEqual(self.go(self.ask()), 0, self.out)
+        self.assertEqual(self.waiting(), [])
+
+    def test_or_until_the_fix_changes(self):
+        self.result = lambda argv, cwd: 'fail' if 'drill' in argv else 'pass'
+        self.go(self.ask())
+        self.change(1, text='repaired', closes=[45])
+        self.check(self.hub.prs[1]['headRefOid'], stamp='2026-12-06T210000Z')
+        self.in_lead('fetch', '-q', 'origin')
+        self.assertEqual(self.waiting(), [])
+
+    def test_a_title_stopped_or_passed_elsewhere_does_not_count_as_failed_or_passed(self):
+        self.result = lambda argv, cwd: 'stopped' if 'drill' in argv else 'pass'
+        self.go(self.ask())
+        self.assertEqual(self.waiting(), [])
+        self.change(1, text='again', closes=[45])
+        self.result = lambda argv, cwd: 'fail' if 'drill' in argv else 'pass'
+        self.go(self.ask())
+        head, title = self.in_lead('rev-parse', 'HEAD'), [['series', 'tt5180504:1:1', 'x', 'drill-down', None]]
+        self.check(head, stamp='2026-12-06T210000Z', kind='drill-down', titles=title)  # on code without the fix
+        self.check(batchcheck.newest(self.batches)['commit'], stamp='2026-12-06T210100Z', kind='drill-down', titles=[['movie', 'tt1', 'x', 'x', None]])
+        self.assertEqual(self.waiting(), [1])
+        self.check(batchcheck.newest(self.batches)['commit'], stamp='2026-12-06T210200Z', kind='drill-down', titles=title)  # run by hand
+        self.assertEqual(self.waiting(), [])
+
+
+class DiagnosingAgentTest(unittest.TestCase):
+    def test_it_works_in_the_leads_checkout_never_in_a_batchs_copy(self):
+        io_ = brainrun.RealIO.__new__(brainrun.RealIO)
+        for env, cwd in (({brainrun.AGENT_DIR: '/the/leads/checkout'}, '/the/leads/checkout'), ({}, brainrun.caselog.REPO)):
+            with self.subTest(env), mock.patch.dict(os.environ, env), mock.patch.object(brainrun.caselog, 'start_agent') as start:
+                if not env:
+                    os.environ.pop(brainrun.AGENT_DIR, None)
+                io_.start_diagnosing_agent('/cases', ['x'], '/runs/check')
+                start.assert_called_once_with('/cases', ['x'], '/runs/check', cwd=cwd)
 
 
 class RunTest(unittest.TestCase):

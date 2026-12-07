@@ -16,7 +16,8 @@ commit), then polls every --interval seconds (default 5) and exits on the first 
 
     PR #230 needs a quick check first at b025f27: ...
                                           exit 5: its tests passed, but it changes playing, Health check or search code and
-                                          no passed quick check held this commit (#666; needscheck.py says what counts)
+                                          no passed quick check held this commit, or the title it fixes failed with it
+                                          (#666; needscheck.py says what counts)
 
 "Every check" is every one the base branch's lock asks for (GitHub branch protection, read once), not only those GitHub
 lists at that moment: it leaves a check out while its job is rerun, which once gave a GREEN too early (#590). One left
@@ -196,7 +197,8 @@ def all_passed(pr, answer, sha, draft, run_gh, runs_root, repo):
     place that says GREEN: a reason such a PR is not ready yet is said here instead, with its own exit code (#666)."""
     why = needscheck.needs(pr, answer['headRefOid'], run_gh, runs_root, repo)
     if why:
-        return f'PR #{pr} needs a quick check first at {sha}{draft}: its tests passed, but no passed quick check held this commit ({why})', 5
+        but = why if why.startswith(needscheck.TITLE_FAILED) else f'no passed quick check held this commit ({why})'
+        return f'PR #{pr} needs a quick check first at {sha}{draft}: its tests passed, but {but}', 5
     return f'PR #{pr} GREEN at {sha}{draft}', 0
 
 
