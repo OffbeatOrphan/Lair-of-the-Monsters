@@ -75,10 +75,15 @@ def push(notes):
     git(notes, 'fetch', '-q', 'origin', 'main')
     if int(git(notes, 'rev-list', '--count', 'HEAD..origin/main')):
         try:
-            git(notes, 'merge-tree', '--write-tree', '--name-only', 'HEAD', 'origin/main')  # a trial: touches no file
+            tree = git(notes, 'merge-tree', '--write-tree', '--name-only', 'HEAD', 'origin/main').strip()  # touches no file
         except GitError as e:
             raise GitError(f'another machine changed the same lines; merge origin/main by hand: {e}') from e
-        git(notes, 'merge', '-q', '--no-edit', 'origin/main')  # refuses, changing nothing, over a file being edited
+        merged = 'origin/main'
+        if int(git(notes, 'rev-list', '--count', 'origin/main..HEAD')):
+            merged = git(notes, 'commit-tree', tree, '-p', 'HEAD', '-p', 'origin/main', '-m', "Merge remote-tracking branch 'origin/main'").strip()
+        # A real merge refuses while any file is staged (#709); a fast-forward refuses, changing nothing, only over a file
+        # that is edited or staged here and changed there.
+        git(notes, 'merge', '-q', '--ff-only', merged)
     if not int(git(notes, 'rev-list', '--count', 'origin/main..HEAD')):
         return False
     git(notes, 'push', '-q', 'origin', 'HEAD:main')

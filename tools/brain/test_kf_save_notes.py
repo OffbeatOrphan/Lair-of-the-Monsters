@@ -135,6 +135,31 @@ class SaveNotesTest(unittest.TestCase):
         self.assertEqual((self.pushed('leads/1.md'), self.pushed('leads/4.md')), ('mine\n', 'theirs\n'))
         self.assertEqual((self.status(), self.read('leads/3.md')), ([' M leads/3.md'], 'another lead, half written\n'))
 
+    def test_another_machines_push_is_taken_in_with_files_staged_and_they_stay_staged(self):
+        others = self.others_at_work()
+        git(self.notes, 'rm', '-q', '--cached', 'NEXT_SESSION.md')  # a staged removal
+        self.write('leads/5.md', 'another lead, staged new\n')
+        git(self.notes, 'add', 'leads/5.md')
+        self.from_another_machine('leads/4.md', 'theirs\n')
+        self.write('leads/1.md', 'mine\n')
+        before, staged = self.status(), git(self.notes, 'diff', '--cached', '--', 'NEXT_SESSION.md', 'leads/2.md', 'leads/5.md')
+        self.assertTrue(set(others) < set(before))
+        r = self.save('#1', 'leads/1.md')
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual((self.pushed('leads/1.md'), self.pushed('leads/4.md'), self.read('leads/4.md')), ('mine\n', 'theirs\n', 'theirs\n'))
+        self.assertEqual(self.pushed('leads/2.md'), 'leads/2.md at the start\n')
+        self.assertEqual(self.status(), [line for line in before if line != ' M leads/1.md'])
+        self.assertEqual(git(self.notes, 'diff', '--cached'), staged)
+
+    def test_another_machines_change_to_a_staged_file_is_refused_and_it_stays_staged(self):
+        self.from_another_machine('leads/2.md', 'theirs\n')
+        others = self.others_at_work()
+        self.write('leads/1.md', 'mine\n')
+        r = self.save('#1', 'leads/1.md')
+        self.assertEqual(r.returncode, 1)
+        self.assertIn('Nothing was lost', r.stderr)
+        self.assertEqual((self.read('leads/2.md'), self.status()), ('another lead, staged\n', others))
+
     def test_a_clash_with_another_machine_touches_no_file_and_says_so(self):
         self.from_another_machine('leads/1.md', 'theirs\n')
         others = self.others_at_work()

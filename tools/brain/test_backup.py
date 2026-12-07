@@ -96,16 +96,19 @@ class BackupTest(unittest.TestCase):
         self.assertEqual(p.wait(30), 0)
         self.assertEqual(self.pushed('brain-runs/titles-played.json'), '{}\n')
 
-    def test_what_another_machine_pushed_is_taken_in_first(self):
+    def test_what_another_machine_pushed_is_taken_in_first_with_a_file_staged(self):
         other = os.path.join(self.home, 'other')
         git(self.home, 'clone', '-q', self.origin, other)
         git(other, 'commit', '-q', '--allow-empty', '-m', 'from the other machine')
         git(other, 'push', '-q', 'origin', 'HEAD')
+        self.write('leads/3.md', 'staged by another session')
+        git(self.notes, 'add', 'leads/3.md')
         self.write('brain-runs/titles-played.json', '{}\n')
         r = self.backup()
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertIn('from the other machine', git(self.origin, 'log', '--format=%s', 'main'))
         self.assertEqual(self.pushed('brain-runs/titles-played.json'), '{}\n')
+        self.assertEqual(git(self.notes, 'status', '--porcelain', '-uall'), 'A  leads/3.md\n')
 
     def test_a_key_in_a_case_log_stops_the_backup(self):
         self.write('diagnosis/cases/x.json', SECRET)
