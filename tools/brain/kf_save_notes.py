@@ -74,14 +74,17 @@ def commit(notes, message, files):
 def push(notes):
     """Push main, with what another machine pushed merged in first; True when there was something to push."""
     git(notes, 'fetch', '-q', 'origin', 'main')
-    if int(git(notes, 'rev-list', '--count', 'HEAD..origin/main')):
+    # Looked up once: plain git here takes no lock, and a merge of names that moved would undo what moved them (#709). A
+    # moved HEAD then stops the fast-forward, a moved origin/main the push.
+    ours, theirs = git(notes, 'rev-parse', 'HEAD', 'origin/main').split()
+    if int(git(notes, 'rev-list', '--count', f'{ours}..{theirs}')):
         try:
-            tree = git(notes, 'merge-tree', '--write-tree', '--name-only', 'HEAD', 'origin/main').strip()  # touches no file
+            tree = git(notes, 'merge-tree', '--write-tree', '--name-only', ours, theirs).strip()  # touches no file
         except GitError as e:
             raise GitError(f'another machine changed the same lines; merge origin/main by hand: {e}') from e
-        merged = 'origin/main'
-        if int(git(notes, 'rev-list', '--count', 'origin/main..HEAD')):
-            merged = git(notes, 'commit-tree', tree, '-p', 'HEAD', '-p', 'origin/main', '-m', "Merge remote-tracking branch 'origin/main'").strip()
+        merged = theirs
+        if int(git(notes, 'rev-list', '--count', f'{theirs}..{ours}')):
+            merged = git(notes, 'commit-tree', tree, '-p', ours, '-p', theirs, '-m', "Merge remote-tracking branch 'origin/main'").strip()
         # A real merge refuses while any file is staged (#709); a fast-forward refuses, changing nothing, only over a file
         # that is edited or staged here and changed there.
         git(notes, 'merge', '-q', '--ff-only', merged)

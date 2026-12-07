@@ -160,6 +160,40 @@ class SaveNotesTest(unittest.TestCase):
         self.assertIn('Nothing was lost', r.stderr)
         self.assertEqual((self.read('leads/2.md'), self.status()), ('another lead, staged\n', others))
 
+    def right_after_the_trial_merge(self, do):
+        """A git that, the first time a trial merge ends, runs the shell line `do`: what another session does in that moment."""
+        real = shutil.which('git')
+        self.write('bin/git', f'''#!/bin/sh
+{real} "$@"; code=$?
+case " $* " in *" merge-tree "*) if mkdir "{self.home}/moved" 2>/dev/null; then ({do}) >/dev/null 2>&1 || touch "{self.home}/failed"; fi;; esac
+exit $code
+''', self.home)
+        os.chmod(os.path.join(self.home, 'bin/git'), 0o755)
+        self.env['PATH'] = os.path.join(self.home, 'bin') + os.pathsep + self.env['PATH']
+
+    def test_a_commit_made_here_during_the_save_is_never_undone(self):
+        self.from_another_machine('leads/4.md', 'theirs\n')
+        self.write('leads/1.md', 'mine\n')
+        self.right_after_the_trial_merge(f'cd {self.notes} && echo by hand > leads/3.md && git commit -qm hand leads/3.md')
+        r = self.save('#1', 'leads/1.md')
+        self.assertEqual((os.path.exists(self.home + '/moved'), os.path.exists(self.home + '/failed')), (True, False))
+        self.assertEqual((r.returncode, self.read('leads/3.md')), (1, 'by hand\n'), r.stdout)
+        self.assertIn('Nothing was lost', r.stderr)
+        self.assertEqual(self.save('#1', 'leads/1.md').returncode, 0)  # the same line again
+        self.assertEqual([self.pushed(f'leads/{n}.md') for n in (1, 3, 4)], ['mine\n', 'by hand\n', 'theirs\n'])
+
+    def test_a_second_push_fetched_during_the_save_is_never_undone(self):
+        self.from_another_machine('leads/4.md', 'theirs\n')
+        self.write('leads/1.md', 'mine\n')
+        self.right_after_the_trial_merge(f'cd {self.home}/other && echo second > leads/3.md && git commit -qm second leads/3.md'
+                                         f' && git push -q origin main && git -C {self.notes} fetch -q origin main')
+        r = self.save('#1', 'leads/1.md')
+        self.assertEqual((os.path.exists(self.home + '/moved'), os.path.exists(self.home + '/failed')), (True, False))
+        self.assertEqual((r.returncode, self.pushed('leads/3.md')), (1, 'second\n'), r.stdout)
+        self.assertIn('Nothing was lost', r.stderr)
+        self.assertEqual(self.save('#1', 'leads/1.md').returncode, 0)
+        self.assertEqual([self.pushed(f'leads/{n}.md') for n in (1, 3, 4)], ['mine\n', 'second\n', 'theirs\n'])
+
     def test_a_clash_with_another_machine_touches_no_file_and_says_so(self):
         self.from_another_machine('leads/1.md', 'theirs\n')
         others = self.others_at_work()
