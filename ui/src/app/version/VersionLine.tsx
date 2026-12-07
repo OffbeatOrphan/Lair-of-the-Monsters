@@ -15,7 +15,7 @@ const toMain = () => document.getElementById('main')?.focus({ preventScroll: tru
 function Wrong({ children }: { children?: string }) {
   if (!children) return null;
   return (
-    <p role="alert" className="m-0">
+    <p role="alert" className="order-last m-0">
       <StateLine tone="danger">{children}</StateLine>
     </p>
   );
@@ -73,10 +73,10 @@ export function GoBack({ running }: { running: string | null }) {
   if (!before || !running || isUnderWay(update)) return null;
   return (
     <div className="flex flex-col items-start gap-2">
+      <StartButton what="go-back" version={before} kind="secondary" describedBy="go-back-loses" />
       <p id="go-back-loses" className="m-0">
         This brings back the settings from before the update to {running}. Settings changed since then are lost.
       </p>
-      <StartButton what="go-back" version={before} kind="secondary" describedBy="go-back-loses" />
     </div>
   );
 }
@@ -121,8 +121,9 @@ function UpdateLine({ update }: { update: Update }) {
 }
 
 export function VersionLine() {
-  const { newest, update, send } = useNewestVersion();
+  const { newest, update, notBack, send } = useNewestVersion();
   const [error, setError] = useState<string>();
+  if (notBack) return null; // the panel below says so
   if (update) return <UpdateLine update={update} />;
   if (!newest?.line) return null;
   const hide = async () => {

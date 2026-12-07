@@ -160,7 +160,7 @@ export class Updating {
     const c = this.click;
     const r = this.result();
     if (c?.open) {
-      if (this.lastPlaying) return { phase: 'asks', words: 'A video is playing; it will stop for about a minute. Update anyway?' };
+      if (this.lastPlaying) return { phase: 'asks', words: `The first try to update to ${c.to} didn't work. A video is playing; it will stop for about a minute. Update anyway?` };
       const mine = r && this.answers(r, c) ? r : null;
       if (byHand(c) || mine?.state === 'going back') return this.working(c, goingBack(c));
       if (c.untaken) return this.working(c, `The Kaiju Version Helper did not answer, so KaijuFlow fetched a fresh one. Updating to ${c.to}: this can take a few minutes.`);
