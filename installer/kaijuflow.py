@@ -23,6 +23,7 @@ import stat
 import struct
 import subprocess
 import sys
+import threading
 import time
 import typing
 import urllib.request
@@ -854,14 +855,64 @@ LOOK = 15  # seconds between looks at the "playing" file
 
 def run(laptop, folder, port):
     print(f'KaijuFlow\'s helper, for {folder} on port {port}', flush=True)
-    awake = Awake(laptop, folder)
+    awake, alive = Awake(laptop, folder), Alive(laptop, folder)
     last_round = None
     while True:
-        if last_round is None or laptop.now() - last_round >= ROUND:
+        new_round = last_round is None or laptop.now() - last_round >= ROUND
+        if new_round:
             last_round = laptop.now()
             tell_address(laptop, folder, port)
         awake.look()
+        if new_round:
+            alive.renew()  # last: only a helper that got through the whole round is alive
         laptop.sleep(LOOK)
+
+
+# Signs of life (#704): two files whose time is all that counts. KaijuFlow reads config/helper-alive and fetches a fresh
+# helper when it stays old; the rescue program reads /run/kaijuflow/alive and puts the last working helper back when a new
+# one does not renew it.
+ALIVE_FILE = 'helper-alive'
+RUN_PLACE, RUN_ALIVE = '/run/kaijuflow', 'alive'
+
+
+class Alive:
+    def __init__(self, laptop, folder):
+        self.laptop, self.folder = laptop, folder
+
+    def renew(self):
+        try:
+            write_as_root(self.laptop, RUN_PLACE, RUN_ALIVE, b'')
+            self.date(os.path.join(self.laptop.system_path(RUN_PLACE), RUN_ALIVE))
+        except OSError as e:
+            print(f'Could not renew {RUN_PLACE}/{RUN_ALIVE}: {e}', file=sys.stderr, flush=True)
+        try:
+            with settings_folder(self.folder) as config:
+                owner = os.fstat(config)
+                swap_in(self.laptop, config, ALIVE_FILE, b'', owner.st_uid, owner.st_gid)
+                self.date(ALIVE_FILE, config)
+        except OSError as e:
+            print(f'Could not renew {ALIVE_FILE} in {self.folder}/config: {e}', file=sys.stderr, flush=True)
+
+    def date(self, name, folder=None):
+        now = self.laptop.wall_clock()
+        os.utime(name, (now, now), dir_fd=folder, follow_symlinks=False)
+
+    @contextlib.contextmanager
+    def while_waiting(self, limit):
+        """Stays alive every round through a step that keeps the loop waiting (a download, Docker), for at most `limit`
+        seconds: a step stuck past its own limit is then seen as dead."""
+        done, until = threading.Event(), self.laptop.now() + limit
+
+        def keep():
+            while not done.wait(ROUND) and self.laptop.now() < until:
+                self.renew()
+        thread = threading.Thread(target=keep, daemon=True)
+        thread.start()
+        try:
+            yield
+        finally:
+            done.set()
+            thread.join()
 
 
 # The laptop's address: a private IPv4 on a real network card, never a bridge's (as KaijuFlow finds it outside a
