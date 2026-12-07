@@ -16,7 +16,7 @@ let nextImdb = 1000001;
 
 /**
  * Offer movie Sources for a new title, in list order (same quality, sizes going down, so KaijuFlow's sort keeps
- * this order). Each spec: { tag, file? (its video file's name, a healthy one's), kind: 'healthy' | 'dead' | 'gone' | 'rejected' | 'never-ready' | 'first-byte-400' | 'mid-stream-drops' | 'scrambled-rar4' | 'disc-image' }
+ * this order). Each spec: { tag, release? (its name after the year), gb? (its size), file? (its video file's name, a healthy one's), kind: 'healthy' | 'dead' | 'gone' | 'rejected' | 'never-ready' | 'first-byte-400' | 'mid-stream-drops' | 'scrambled-rar4' | 'disc-image' }
  * ('gone': the indexer answers 404 to every grab of it; 'first-byte-400': AltMount answers 400 to its first byte;
  * 'mid-stream-drops': its stream breaks halfway through each of its first `drops` reads).
  * Returns { id, sources: [{ tag, title, media }] }.
@@ -24,7 +24,7 @@ let nextImdb = 1000001;
 function offerMovie({ backend, indexer }, specs) {
   const id = `tt${nextImdb++}`;
   const items = specs.map((spec, i) => {
-    const title = `KaijuFlow.PlayTime.${spec.tag}.2026.2160p.WEB-DL.H265-GRP`;
+    const title = `KaijuFlow.PlayTime.${spec.tag}.2026.${spec.release ?? '2160p.WEB-DL.H265-GRP'}`;
     const media = mediaFor(spec.tag);
     const kind = spec.kind ?? 'healthy';
     const link = kind === 'healthy' ? backend.addMovie(spec.tag, title, media, spec.file ? { file: spec.file } : {})
@@ -35,7 +35,7 @@ function offerMovie({ backend, indexer }, specs) {
       : kind === 'first-byte-400' ? backend.addFirstByteFault(spec.tag, title, media, 'bad-request')
       : kind === 'mid-stream-drops' ? backend.addMidStreamDrops(spec.tag, title, media, spec.drops)
       : backend.addRefused(spec.tag, title, kind);
-    return { tag: spec.tag, title, media, link, size: (20 - i) * GB };
+    return { tag: spec.tag, title, media, link, size: (spec.gb ?? 20 - i) * GB };
   });
   indexer.offer(id, items);
   return { id, sources: items };
@@ -3072,6 +3072,24 @@ export const stuckNzbScenarios = [
       const again = await w.list('movie', id);
       assert.ok(again.some(s => !isPlayEntry(s) && entryTitle(s) === sources[0].title), 'the Source is not marked dead');
       assertBytes((await play(again[0].url)).body, sources[0].media, 'the next press plays it');
+    },
+  },
+  {
+    // The Source below is the Gemini of the stuck one, at exactly three quarters of its size: it plays without waiting.
+    id: 'a-ready-gemini-of-a-stuck-source-plays-at-once',
+    async run(w) {
+      const release = 'UHD.BluRay.2160p.REMUX.DV.HDR.TrueHD.7.1.Atmos-GRP';
+      const { id, sources } = offerMovie(w, [{ tag: 'gemini-stuck', release, gb: 60 }, { tag: 'gemini-ready', release, gb: 45 }]);
+      const go = w.backend.stallGrabs('gemini-stuck');
+      try {
+        const asked = Date.now();
+        const r = await play((await w.list('movie', id))[0].url);
+        const took = Date.now() - asked;
+        assertBytes(r.body, sources[1].media, 'the Gemini plays');
+        assert.ok(took < 5000, `at once (${took} ms)`);
+      } finally {
+        go();
+      }
     },
   },
 ];
