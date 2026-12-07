@@ -2,7 +2,7 @@
 
 Each test drives `rescue.main(['look', <folder>])`, as the service manager's timer starts it every minute, on the stand-in
 laptop of test_install.py. The helper is a stand-in too: the service manager's start runs what the helper's program on
-disk says (HELPERS below), so a test sees which helper runs and whether it is alive.
+disk says, so a test sees which helper runs and whether it is alive. Every key is a throwaway.
     python3 -I -m unittest discover -s installer -p 'test_rescue.py'
 """
 import contextlib
@@ -17,14 +17,10 @@ from unittest import mock
 
 import rescue
 from test_install import FakeLaptop
+from test_signature import ThrowawayKey
 
 A, B = b'# the helper of 0.1.1', b'# the helper of 0.1.2'
 UNIT_A, UNIT_B = b'[Service]\n# 0.1.1\n', b'[Service]\n# 0.1.2\n'
-SIGNATURE = b'signed by the owner'
-
-
-def stand_in_signed(version_file, signature, keys=None):
-    return signature == SIGNATURE
 
 
 class ServiceLaptop(FakeLaptop):
@@ -73,6 +69,10 @@ def version_file(number, program):
 
 
 class Rescue(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.owner, cls.stranger = ThrowawayKey(), ThrowawayKey()
+
     def setUp(self):
         self.home = tempfile.mkdtemp(prefix='kf-rescue-')
         self.addCleanup(shutil.rmtree, self.home)
@@ -88,7 +88,7 @@ class Rescue(unittest.TestCase):
         put(f'{self.place}/last-working/kaijuflow.py', A)
         put(f'{self.place}/last-working/kaijuflow-helper.service', UNIT_A)
         put(f'{self.place}/now/kaijuflow-version.json', version_file('0.1.1', A))
-        patch = mock.patch.object(rescue, 'signed', stand_in_signed)
+        patch = mock.patch.object(rescue.signed, '__defaults__', ((self.owner.public,),))  # in place of KEYS
         patch.start()
         self.addCleanup(patch.stop)
 
@@ -173,10 +173,11 @@ class ANewHelperThatDoesNotWork(Rescue):
 
 
 class AHelperKaijuFlowFetched(Rescue):
-    def leave(self, program=B, number='0.1.2', signature=SIGNATURE, names=None):
+    def leave(self, program=B, number='0.1.2', key=None, names=None):
         put(f'{self.new_helper}/kaijuflow.py', program)
-        put(f'{self.new_helper}/kaijuflow-version.json', version_file(number, names or program))
-        put(f'{self.new_helper}/kaijuflow-version.json.sig', signature)
+        version = version_file(number, names or program)
+        put(f'{self.new_helper}/kaijuflow-version.json', version)
+        put(f'{self.new_helper}/kaijuflow-version.json.sig', (key or self.owner).sign(version))
 
     def refused(self, words):
         out = self.look()
@@ -220,7 +221,7 @@ class AHelperKaijuFlowFetched(Rescue):
         self.assertEqual((self.laptop.running, read(self.unit)), (B, UNIT_A))
 
     def test_one_not_signed_is_refused(self):
-        self.leave(signature=b'of someone else')
+        self.leave(key=self.stranger)
         self.refused('not signed')
 
     def test_one_that_is_not_the_program_the_version_file_names_is_refused(self):

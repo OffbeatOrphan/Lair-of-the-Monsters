@@ -1,9 +1,16 @@
-"""KaijuFlow's rescue program (spec #574, ADR 0017): it sits beside the Kaiju Version Helper on the laptop, so that a helper
-that cannot start never strands it. Python 3's standard library only, no internet work, and nothing of the helper's
-program is used here: that one may be the broken one.
+"""The rescue program (spec #574, ADR 0017): the second small program on the laptop, beside the Kaiju Version Helper. Root
+runs it, it does no internet work, and it needs only Python 3's standard library and `openssl`, which every Ubuntu has.
 
-    rescue.py look <the kaijuflow folder>   (root; a timer of the service manager starts it once a minute)
+    python3 -I rescue.py check <Version file> <signature file>
+    python3 -I rescue.py look <the kaijuflow folder>
+
+check (#703): ends 0 only when the signature is the owner's, over exactly that Version file; 1 when not, and it says so;
+2 when asked in another form. The files are the caller's own: what comes from KaijuFlow's folder is read once, and those
+bytes are given to `signed` and then used.
+look (#704): a timer of the service manager starts it once a minute, so it is never stuck and always runs the copy on disk.
+It uses nothing of the helper's program: that one may be the broken one.
 """
+import base64
 import hashlib
 import json
 import os
@@ -12,14 +19,58 @@ import shutil
 import stat
 import subprocess
 import sys
+import tempfile
 import time
 
-USAGE = 'usage: rescue.py look <the kaijuflow folder>   (as its timer starts it)'
+USAGE = ('usage: python3 -I rescue.py check <Version file> <signature file>\n'
+         '       python3 -I rescue.py look <the kaijuflow folder>   (as its timer starts it)')
+# The owner's public keys, main and spare: either one's signature is accepted. Each is one line of text, as `kf-sign make`
+# leaves it in a .public file (tools/brain/signversion.py). Not secret. No Version is tagged before both are in (#703).
+KEYS = (
+)
+OPENSSL = '/usr/bin/openssl'
+BIGGEST = 64 * 1024  # bytes: a Version file is under one thousand
+SIGNATURE = 64  # bytes: an Ed25519 signature
 
 
-def signed(version_file, signature, keys=()):
-    """A stand-in that accepts nothing, until #703's own is merged."""
-    return False
+def signed(version_file, signature, keys=KEYS):
+    """Whether `signature` is right for exactly the bytes `version_file`, by one of `keys`. Both are bytes, so the caller
+    uses what was checked, not a file that may have changed since. What cannot be checked is not signed: never an error."""
+    if len(signature) != SIGNATURE or len(version_file) > BIGGEST:
+        return False
+    return any(signed_by(key, version_file, signature) for key in keys)
+
+
+def signed_by(key, version_file, signature):
+    try:
+        with tempfile.TemporaryDirectory(prefix='kaijuflow-') as folder:  # its user's alone; openssl reads files
+            for name, content in (('key', base64.b64decode(key)), ('version', version_file), ('signature', signature)):
+                with open(os.path.join(folder, name), 'wb') as f:
+                    f.write(content)
+            return subprocess.run([OPENSSL, 'pkeyutl', '-verify', '-pubin', '-keyform', 'DER', '-inkey', 'key', '-rawin',
+                                   '-in', 'version', '-sigfile', 'signature'], cwd=folder, env={}, timeout=30,
+                                  stdin=subprocess.DEVNULL, capture_output=True).returncode == 0
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return False
+
+
+def check(version_path, signature_path):
+    """The check command: its exit code."""
+    try:
+        contents = []
+        for path in (version_path, signature_path):
+            with open(path, 'rb') as f:
+                contents.append(f.read(BIGGEST + 1))
+    except OSError as e:
+        print(f'Not signed: {e.filename} cannot be read ({e.strerror}).', file=sys.stderr)
+        return 1
+    if signed(*contents):
+        return 0
+    if not os.access(OPENSSL, os.X_OK):
+        print(f'Not checked: this laptop has no {OPENSSL}, which checks the signature.', file=sys.stderr)
+    else:
+        print(f"Not signed: {signature_path} is not the owner's signature of {version_path}.", file=sys.stderr)
+    return 1
 
 
 # --- look (#704). Two jobs: put the last working helper back when a new one does not work, and swap in a helper KaijuFlow
@@ -27,13 +78,13 @@ def signed(version_file, signature, keys=()):
 # no link followed and with a size limit, and the bytes checked are the bytes put in.
 PLACE = '/usr/local/lib/kaijuflow'  # the helper's own folder
 UNIT_PLACE, UNIT = '/etc/systemd/system', 'kaijuflow-helper.service'
-PROGRAM, VERSION_FILE, SIGNATURE = 'kaijuflow.py', 'kaijuflow-version.json', 'kaijuflow-version.json.sig'
+PROGRAM, VERSION_FILE, SIGNATURE_FILE = 'kaijuflow.py', 'kaijuflow-version.json', 'kaijuflow-version.json.sig'
 LAST_WORKING = f'{PLACE}/last-working'
 HAND_OVER, BEGUN = 'hand-over.json', 'begun.json'
 RUN = '/run/kaijuflow'  # emptied when the laptop starts
 ALIVE, SEEN = 'alive', 'seen.json'
 NEW_HELPER = 'new-helper'  # in KaijuFlow's settings folder
-LIMITS = {PROGRAM: 5 << 20, VERSION_FILE: 64 << 10, SIGNATURE: 4 << 10}  # bytes
+LIMITS = {PROGRAM: 5 << 20, VERSION_FILE: 64 << 10, SIGNATURE_FILE: 4 << 10}  # bytes
 DEAD = 180  # seconds without a sign of life after which a helper counts as dead
 SLOW_START = 180  # seconds the laptop's own start may take: the helper waits for the network and Docker
 NUMBER = re.compile(r'(\d{1,6})\.(\d{1,6})\.(\d{1,6})(?:-test\.(\d{1,6}))?', re.ASCII)
@@ -153,7 +204,7 @@ def checked(laptop, config):
             os.close(folder)
     except OSError as e:
         raise Refused(f'it could not be read ({e})') from e
-    if not signed(files[VERSION_FILE], files[SIGNATURE]):
+    if not signed(files[VERSION_FILE], files[SIGNATURE_FILE]):
         raise Refused('its Version file is not signed by the owner')
     try:
         version = json.loads(files[VERSION_FILE])
@@ -315,8 +366,9 @@ def empty(config):
         say(f'Could not empty {NEW_HELPER}: {e}')
 
 
-def main(argv=None, laptop=None):
-    argv = sys.argv[1:] if argv is None else argv
+def main(argv, laptop=None):
+    if len(argv) == 3 and argv[0] == 'check':
+        return check(argv[1], argv[2])
     if len(argv) == 2 and argv[0] == 'look' and os.path.isabs(argv[1]):
         look(laptop or Laptop(), os.path.normpath(argv[1]))
         return 0
@@ -325,4 +377,4 @@ def main(argv=None, laptop=None):
 
 
 if __name__ == '__main__':
-    sys.exit(main())
+    sys.exit(main(sys.argv[1:]))
