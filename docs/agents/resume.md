@@ -24,18 +24,26 @@ Each `kf-now "<doing>"` says the whole state (what it leaves out is empty). `--s
 
 ## When the Milestone is switched
 
-The owner said yes to a plan in `/milestone`, and its session told you, with your word from that plan. **First, whatever your word is, commit and push what you and your agents have now**, half-done work too (`wip: ...`; with a PR open on the branch, to a branch of its own, `git push origin HEAD:refs/heads/wip-<branch>`, so nothing half-done is merged): the new Milestone's first piece starts only once that is on GitHub. Then:
+The owner said yes to a plan in `/milestone`, and its session told you, with your word from that plan. **First, whatever your word is, get what you and your agents have now onto GitHub** ("Save half-done work", below): the new Milestone's first piece starts only after that. Then:
 
 - **carries on:** carry on; a side quest holds itself against the new Road at once (`tools/brain/skills/side-quest/SKILL.md`, "Clash check").
 - **finishes its ticket, then stops:** steps 1 to 4.
-- **waits:** stop your agents and test runs, do steps 2 to 4, and link your ticket behind the step it clashes with (`gh issue edit <n> --add-blocked-by <step>`). A side quest does its skill's "Save" instead.
+- **waits:** stop your agents and test runs, do steps 2 to 4, and link your ticket behind the step it clashes with (`gh issue edit <n> --add-blocked-by <step>`). A side quest does its skill's "Save" instead (with a PR open, first `git switch -c side-<n>-wip`).
 - **stops**, or "stop it now": stop at once (the end of step 1), then steps 2 to 4.
 - **No word given:** your ticket is under the Milestone before, at any depth (`gh issue view <n> --json parent`): finish it, then stop. If not, carry on.
 
 1. **Finish the ticket you are on**, to its merge; in a build, the tickets your builders have started, merged into the integration branch. Start no other ticket of that Milestone, and hand none to `kf-next`. **Told "stop it now":** finish nothing; stop your agents and test runs at once (a running check as the runbook says, "Stopping a check on purpose").
-2. **Save everything:** each branch committed and pushed, half-done work too (`wip: ...`), and your lead file. Your index line keeps its `Paused with ...` words.
-3. **Give up the claims.** On each ticket still open that you or your agents hold, the spec too, first say where its work is: `gh issue comment <n> --body "Saved: branch <branch> at <sha>; <what is left>"`. Then `gh issue edit <n> --remove-assignee @me`.
+2. **Save everything:** finished work committed and pushed on its branch, the rest as below, and your lead file. Your index line keeps its `Paused with ...` words.
+3. **Give up the claims.** On each ticket still open that you or your agents hold, the spec too, first say where its work is: `gh issue comment <n> --body "Saved: branch <branch> at <sha>, half-done work on <wip branch>; <what is left>"`. Then `gh issue edit <n> --remove-assignee @me`.
 4. `kf-now clear`, and tell the owner in one line what is saved.
+
+**Save half-done work** always on a new `wip-...` branch: never on `main`, nor on a branch with an open PR, which could merge it. In its worktree, once you have looked through the new files for secrets (the repo is public), this pushes everything there, commits not pushed yet too, and leaves the branch and the files as they are:
+
+```sh
+( export GIT_INDEX_FILE=$(mktemp -u); git read-tree HEAD && git add -A && t=$(git write-tree) && c=$(git commit-tree "$t" -p HEAD -m "wip: <what>") && git push origin "$c:refs/heads/wip-$(basename "$PWD")-$(date +%m%d-%H%M)"; s=$?; rm -f "$GIT_INDEX_FILE"; exit $s )
+```
+
+A stray file in the main checkout (`~/code/KaijuFlow`) is named to the owner, not saved this way.
 
 ## Fresh session
 

@@ -602,7 +602,7 @@ class SessionStart(Milestones):
                 if archived:
                     self.run_it('start', 'Better search')
                 offered, out, err = self.start_list()
-                said = 'Left over from the Beta, which is finished, and waiting for the next sort (start or move one only when the owner picks it, /side-quest):\n'
+                said = 'Left over from the Beta, which is finished: for a side quest or a later Milestone (start or move one only when the owner picks it, /side-quest or /milestone):\n'
                 self.assertIn(said + '  #570 A lamp\n  #571 Under a done one\n  #573 The proof\n  #574 The Updater\n', out)
                 self.assertEqual(offered, [])
                 self.assertNotIn('#575', out)  # it comes with its spec
