@@ -126,14 +126,31 @@ try {
     assert.equal(file.provider, 'logged in', 'the provider is checked all the same');
   });
 
-  await step('a provider that fails to log in is written as "failed", AltMount reached', async () => {
+  // #616: one cut connection, or a provider still counting the old AltMount's connections, must not undo a good update.
+  await step('a login cut off, then refused for too many connections (502, 481 or 482), is tried again until the provider logs in', async () => {
     await stopServer();
+    const before = news.state.logins;
+    news.answerLogins(null, '502 Too many connections', '481 Exceeded maximum number of connections', '482 too many connections for this user');
+    await startServer(builtIn);
+    await until('the file to say the provider logged in', () => startupCheck()?.provider === 'logged in', 35_000);
+    assert.equal(news.state.logins - before, 5, 'the fifth login was the good one');
+    assert.equal(startupCheck().altmount, 'reached', JSON.stringify(startupCheck()));
+    await new Promise(r => setTimeout(r, 5000));
+    assert.equal(news.state.logins - before, 5, 'once logged in, it is not tried again');
+  });
+
+  await step('a password the provider rejects is written as "failed", AltMount reached, and not tried again', async () => {
+    await stopServer();
+    const before = news.state.logins;
     news.refuseLogins(true);
+    news.answerLogins('481 Too many failed logins'); // trying again could lock the account
     await startServer(builtIn);
     await until('the file to say AltMount was reached', () => startupCheck()?.altmount === 'reached');
     const file = startupCheck();
     assert.equal(file.provider, 'failed', JSON.stringify(file));
     assert.match(file.providerDetail, /Login failed/, JSON.stringify(file));
+    await new Promise(r => setTimeout(r, 5000)); // past the first two waits (1 s, 2 s)
+    assert.equal(news.state.logins - before, 1, 'the rejected password was sent once');
     news.refuseLogins(false);
   });
 

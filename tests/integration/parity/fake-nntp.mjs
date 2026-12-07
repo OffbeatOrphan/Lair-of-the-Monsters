@@ -167,6 +167,7 @@ export const isWaiting = ask => ask.answered === null && ask.closed === undefine
 export async function startFakeNntp({ articles = new Map(), delayMs = 0 } = {}) {
   const state = { reads: [], stats: [], asks: [], drops: [], connections: [], open: 0, peak: 0, logins: 0 };
   let refusingLogins = false; // see `refuseLogins`
+  const nextLogins = []; // see `answerLogins`
   // The order the server saw its events in: every event's place (the `*Seq` fields, `seq`) comes from one count, so two
   // events in the same millisecond still have an order (`Date.now()` alone ties them, #354, #585).
   let seq = 0;
@@ -200,7 +201,11 @@ export async function startFakeNntp({ articles = new Map(), delayMs = 0 } = {}) 
       for (const line of lines) {
         if (line.startsWith('QUIT')) { gone(); sock.end('205 bye\r\n'); }
         else if (line.startsWith('AUTHINFO USER')) sock.write('381 more\r\n');
-        else if (line.startsWith('AUTHINFO PASS')) { state.logins++; sock.write(refusingLogins ? '481 Authentication failed\r\n' : '281 ok\r\n'); }
+        else if (line.startsWith('AUTHINFO PASS')) {
+          state.logins++;
+          const answer = nextLogins.length ? nextLogins.shift() : refusingLogins ? '481 Authentication failed' : '281 ok';
+          if (answer === null) sock.destroy(); else sock.write(answer + '\r\n');
+        }
         else if (line.startsWith('BODY') || line.startsWith('STAT')) {
           const id = line.slice(line.indexOf('<') + 1, line.lastIndexOf('>'));
           const isBody = line.startsWith('BODY');
@@ -263,6 +268,8 @@ export async function startFakeNntp({ articles = new Map(), delayMs = 0 } = {}) 
     },
     /** Answer every login's password with 481, as a provider refusing the account does (`false`: take any login again). */
     refuseLogins(on = true) { refusingLogins = on; },
+    /** The next logins' answers to their password, in order (null: the connection is cut); later ones as before. */
+    answerLogins(...answers) { nextLogins.push(...answers); },
     /** Hold back the greeting of the next `times` connections (0 = hold none): each stays open and silent until KaijuFlow closes it. */
     hold(times) { toHold = times; },
     /** Close the connection, unanswered, on the next `times` BODY asks for ids starting with `prefix` (0 = stop dropping). */
