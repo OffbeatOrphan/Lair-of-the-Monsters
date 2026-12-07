@@ -75,7 +75,7 @@ A Version (GLOSSARY) is made in four steps, and only the owner takes the first a
    ```
 
    It tags `main`'s tip, but only when GitHub has no Release of the number or only its draft: a published Version's tag is never moved (its Release's source archives would change). A Version is tagged `vX.Y.Z`, a Test Version `vX.Y.Z-test.N` (`v0.1.0-test.1`, `v0.1.0-test.2`, …). `X.Y.Z` must be KaijuFlow's own number, in `package.json`: raising it for the next Version is a normal pull request, before the tag.
-2. **GitHub builds a draft.** The tag starts the publishing workflow, "Publish a Version" ([.github/workflows/publish-version.yml](.github/workflows/publish-version.yml)), which runs only for the repo's owner. It refuses a tag of another form or number, and a number already published. It builds the image once from the tagged commit, for `linux/amd64` only (the Beta's), with the tag's number in it, pushes it to `ghcr.io/reyespascal/kaijuflow` as `<number>-candidate`, and makes a hidden draft Release, marked as a pre-release for a Test Version, holding:
+2. **GitHub builds a draft.** The tag starts the publishing workflow, "Publish a Version" ([.github/workflows/publish-version.yml](.github/workflows/publish-version.yml)), which runs only for the repo's owner. It refuses a tag of another form or number, a number already published, and a commit whose `installer/rescue.py` lacks the owner's two public keys ("The owner's signature", below). It builds the image once from the tagged commit, for `linux/amd64` only (the Beta's), with the tag's number in it, pushes it to `ghcr.io/reyespascal/kaijuflow` as `<number>-candidate`, and makes a hidden draft Release, marked as a pre-release for a Test Version, holding:
    - `kaijuflow-version.json`, the Version file: the number, the commit and the fingerprints of KaijuFlow's and AltMount's images;
    - `docker-compose.yml`, the Version's compose file: this repo's development one made project `kaijuflow` (the everyday KaijuFlow), with both images by fingerprint and no build line;
    - `kaijuflow.py`, the Installer's program (`installer/kaijuflow.py` of the tagged commit; spec #565, ADR 0016);
@@ -88,6 +88,14 @@ A Version (GLOSSARY) is made in four steps, and only the owner takes the first a
 A number is spent only once it is published. When a candidate fails and is fixed, the owner types the same line again once the fix is on `main`: the tag moves to the fixed commit, and the workflow replaces the draft and its image. A published number is never built again.
 
 **0.1.0 went out in another order** (#587; the owner's choice for that Version, "yes to everything"): the owner published the draft as a pre-release before its check and made the image package public (once); the lead installed it on `brain` from the Release page's line, set it up through its pages and played titles on it; the full check ran on the same image with the installed copy stopped meanwhile (`--stop-everyday-kaijuflow`, on the owner's word); the owner ruled on its one fail, then made it the full release, which built nothing. So a pre-release is not always a Test Version: the number tells them apart. Published as a pre-release, a number is spent too. Which order the next Version takes is the owner's to say, on its ticket.
+
+### The owner's signature
+
+Installed KaijuFlows take an update only when the owner signed its Version file (ADR 0017; spec #574). The owner signs between step 2 and the publish, a Test Version too, with `kf-sign` ([tools/brain/signversion.py](tools/brain/signversion.py)), in a terminal window of their own: it asks for a password, so it refuses inside Claude Code. The password is never typed in a chat.
+
+- **The keys, once:** `kf-sign make main`, then `kf-sign make spare`. Each makes one file, locked with its own password, and says where it is; the owner copies both files into their own cloud, never to GitHub. Either key signs. A session then runs `kf-sign public` and puts the two public lines (not secret) in `KEYS` in `installer/rescue.py`, as two quoted lines, with a pull request.
+- **Each Version:** `kf-sign 0.1.1` (`kf-sign 0.1.1 spare` with the spare key). It reads the draft's Version file, signs it and checks the signature as a laptop will. A Test Version's signature goes on its draft at once. A Version's stays on `brain`, in `~/.local/share/kaijuflow-signed/`, until its test on the blank machine passed (#707). A draft built again is signed again.
+- **A lost file or password:** the cloud's copy goes back in its place, or the other key signs. Nothing else is lost. To change a key, a Version carries the new `KEYS` and is signed with a key the laptops still accept; with both keys lost, each laptop needs one install by hand.
 
 ## Working on it
 

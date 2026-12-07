@@ -33,9 +33,11 @@ INSTALLER = os.path.normpath(os.path.join(HERE, '..', '..', 'installer'))  # the
 sys.path.insert(0, INSTALLER)
 import kaijuflow  # noqa: E402  the Installer's program (spec #565), as the Release's lines run it
 import test_install  # noqa: E402  its stand-in laptop
+import test_signature  # noqa: E402  throwaway keys for the owner's signature (#703)
 
 with open(os.path.join(INSTALLER, 'kaijuflow.py')) as _f:
     PROGRAM = _f.read()  # the repo's own program: the made-up checkout carries it as the tagged commit's
+KEYS = [test_signature.ThrowawayKey().public for _ in range(2)]  # in the made-up checkout, as the owner's main and spare
 # The Release page's two lines, as the owner copies them: each downloads that Version's program from its own Release
 # with Python (already on Ubuntu, and all the program needs), then runs it with sudo, and with -I, so root imports nothing
 # from the terminal's folder (#706).
@@ -202,6 +204,7 @@ class Repo:
         self.write('docker-compose.yml', DEV_COMPOSE)
         os.makedirs(os.path.join(self.root, 'installer'))
         self.write('installer/kaijuflow.py', PROGRAM)
+        self.write('installer/rescue.py', test_signature.rescue_program(*KEYS))
         self.git('add', '-A')
         self.git('commit', '-q', '-m', 'start')
 
@@ -279,6 +282,21 @@ class TagTest(PublishCase):
             self.assertEqual(code, 1, tag)
             self.assertIn(f'Version {tag[1:]} is already published, and a published number is never built again', said)
             self.assertEqual(outputs, {}, tag)
+
+    def test_a_tag_without_the_owners_two_keys_is_refused(self):
+        """A Version whose rescue program lacks them would leave its laptops taking no update ever again (#703)."""
+        rsa = test_signature.ThrowawayKey('RSA').public
+        for keys in ((), KEYS[:1], (KEYS[0], KEYS[0]), (KEYS[0], ''), (KEYS[0], KEYS[1][:-4]), (KEYS[0], 'é'), (KEYS[0], rsa),
+                     (*KEYS, 'x')):
+            self.repo.write('installer/rescue.py', test_signature.rescue_program(*keys))
+            code, said, outputs = self.run_step('tag', 'v0.1.0', FakeGitHub())
+            self.assertEqual(code, 1, keys)
+            self.assertIn("the owner's main and spare key are not both in installer/rescue.py", said)
+            self.assertEqual(outputs, {}, keys)
+        os.remove(os.path.join(self.repo.root, 'installer', 'rescue.py'))
+        code, said, outputs = self.run_step('tag', 'v0.1.0', FakeGitHub())
+        self.assertEqual((code, outputs), (1, {}), said)
+        self.assertIn('installer/rescue.py', said)
 
     def test_drafts_and_other_numbers_do_not_refuse_a_tag(self):
         releases = [release(1, 'v0.1.0', draft=True), release(2, 'v0.1.0-test.1', prerelease=True),
