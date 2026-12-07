@@ -27,6 +27,9 @@ function parts(version: unknown): number[] | null {
   return m && [Number(m[1]), Number(m[2]), Number(m[3]), m[4] === undefined ? Infinity : Number(m[4])];
 }
 
+/** Whether `version` is a Version's number, or a Test Version's. */
+export const isVersion = (version: unknown): version is string => parts(version) !== null;
+
 /** Whether `a` is a higher number than `b`; false when either is not a Version's number. */
 export function isNewer(a: unknown, b: unknown): boolean {
   const [x, y] = [parts(a), parts(b)];

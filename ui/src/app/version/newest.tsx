@@ -14,7 +14,13 @@ export interface Newest {
   line: boolean;
 }
 
-const Ctx = createContext<{ newest: Newest | null }>({ newest: null });
+interface NewestVersion {
+  newest: Newest | null;
+  /** Hide the line until a higher number is out; returns what went wrong, in words. */
+  notNow: () => Promise<string | undefined>;
+}
+
+const Ctx = createContext<NewestVersion>({ newest: null, notNow: async () => undefined });
 
 export function NewestVersionProvider({ children }: { children: ReactNode }) {
   const { status } = useAuth();
@@ -28,7 +34,13 @@ export function NewestVersionProvider({ children }: { children: ReactNode }) {
       if (r.status === 200 && mine === asked.current) setNewest(r.body.newest ?? null);
     });
   }, [status, pathname]);
-  return <Ctx.Provider value={{ newest }}>{children}</Ctx.Provider>;
+  const notNow = async () => {
+    const r = await api<{ newest?: Newest | null; message?: string }>('/api/version/not-now', { method: 'POST', body: { version: newest?.version } });
+    if (r.status !== 200) return r.body.message ?? `Not saved: KaijuFlow answered ${r.status}.`;
+    asked.current++; // an answer still on its way is from before this
+    setNewest(r.body.newest ?? null);
+  };
+  return <Ctx.Provider value={{ newest, notNow }}>{children}</Ctx.Provider>;
 }
 
 export const useNewestVersion = () => useContext(Ctx);

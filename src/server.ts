@@ -192,6 +192,8 @@ app.use('/api/install', createInstallRoutes({
 // The Version that is out (#576), from the Kaiju Version Helper's file.
 app.use('/api/version', createVersionRoutes({
   newest: () => readNewestVersion(NEWEST_VERSION_FILE, KAIJUFLOW_VERSION),
+  notNow: () => configData.notNowVersion,
+  saveNotNow: (version) => changeConfig(() => { configData.notNowVersion = version; saveConfigFile(configData); }),
 }));
 
 app.use('/api/lookups', createTitleLookupRoutes({

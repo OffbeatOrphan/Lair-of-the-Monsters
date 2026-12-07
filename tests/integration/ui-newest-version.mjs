@@ -183,6 +183,44 @@ try {
     }
   });
 
+  await check('Not now hides the line on every page, also after a restart, until a higher number is out; a lower one stays hidden', async () => {
+    helperFound('0.1.2');
+    await shows('0.1.2');
+    await line().getByRole('button', { name: 'Not now' }).click();
+    await line().waitFor({ state: 'detached', timeout: 5000 });
+    assert.equal(await page.evaluate(() => document.activeElement?.id), 'main', 'focus goes to the page, not nowhere');
+    for (const path of EVERY) await showsNone(path, path);
+    await world.restart();
+    await showsNone('after a restart');
+    helperFound('0.1.2-test.3');
+    await showsNone('a lower number');
+    helperFound('0.1.3');
+    await shows('0.1.3');
+  });
+
+  await check('a Not now KaijuFlow cannot save says so and keeps the line', async () => {
+    const config = root + '/config';
+    fs.chmodSync(config, 0o555);
+    try {
+      await line().getByRole('button', { name: 'Not now' }).click();
+      await line().getByRole('alert').filter({ hasText: 'Not saved' }).waitFor({ timeout: 5000 });
+    } finally {
+      fs.chmodSync(config, 0o755);
+    }
+    await shows('0.1.3');
+  });
+
+  await check('Not now is only for a number that is out: it can never hide a later Version', async () => {
+    const notNow = (body) => fetch(world.base + '/api/version/not-now', {
+      method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify(body),
+    }).then((r) => r.status);
+    for (const version of ['9.9.9', 'never', null, undefined]) assert.equal(await notNow({ version }), 400, String(version));
+    await shows('0.1.3');
+    // A page left open since 0.1.2 was out: its Not now is for 0.1.2, so 0.1.3 stays in the line.
+    assert.equal(await notNow({ version: '0.1.2' }), 200);
+    await shows('0.1.3');
+  });
+
   report.status = report.results.every((r) => r.status === 'pass') ? 'pass' : 'fail';
 } catch (e) {
   Object.assign(report, { status: 'fail', error: String(e?.stack || e) });
