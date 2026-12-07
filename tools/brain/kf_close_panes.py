@@ -294,9 +294,11 @@ def note_down(agent, argv, passed):
     name, folder = agent['name'], shlex.quote(agent['cwd'].removesuffix(' (deleted)'))  # herdr's word for a folder that is gone
     os.makedirs(os.path.dirname(LOG), exist_ok=True)
     with open(LOG, 'a') as f:
-        f.write(f"{kf_state.iso(time.time())} closed {name}. {passed}. To bring it back, in a herdr pane:\n"
-                f"  mkdir -p {folder}; p=$(herdr pane split --current --direction down --cwd {folder} --env KF_AGENT={name} --no-focus"
-                " | python3 -Ic 'import json,sys; print(json.load(sys.stdin)[\"result\"][\"pane\"][\"pane_id\"])')\n"
+        f.write(f"{kf_state.iso(time.time())} closed {name}. {passed}. To bring it back, in a tab of its own:\n"
+                f"  mkdir -p {folder}; get() {{ python3 -Ic \"import json,sys; d=json.load(sys.stdin)['result']; print($1)\"; }}\n"
+                "  ws=$(herdr workspace list | get \"next((w['workspace_id'] for w in d['workspaces'] if w['label'] == 'agents'), '')\")\n"
+                f'  if [ -n "$ws" ]; then set -- tab create --workspace "$ws" --label {name}; else set -- workspace create --label agents; fi\n'
+                f"""  p=$(herdr "$@" --cwd {folder} --env KF_AGENT={name} --no-focus | get "d['root_pane']['pane_id']")\n"""
                 f'  herdr agent start {name} --kind claude --pane "$p" -- {shlex.join([*argv, "--resume", agent["agent_session"]["value"]])}\n')
 
 
@@ -314,7 +316,7 @@ def check(agent, github, agents, dry):
     record = kf_agent_record.read(notes, name) if name else None
     if not record:
         raise Open('not a helper kf-agent started')
-    if kf_now.read(notes, name):
+    if any(kf_now.read(notes, key) for key in (name, agent['pane_id'])):  # kf-now files it under either
         raise Open('not a helper only: it leads (it has a now-file)')
     argv, small = claude_of(agent), False
     try:

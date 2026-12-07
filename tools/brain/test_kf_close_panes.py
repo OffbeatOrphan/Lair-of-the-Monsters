@@ -497,8 +497,11 @@ class StaysOpen(Case):
         self.stays('not a helper')
 
     def test_a_helper_that_leads(self):
-        kf_state.write(f'{self.notes}/now', 'fix-812', {'session': 'fix-812', 'doing': 'x'})
-        self.stays('not a helper')
+        for session in ('w7:p0', 'fix-812'):  # kf-now files it under the pane's id when it knows no name (#656)
+            with self.subTest(session):
+                path = kf_state.write(f'{self.notes}/now', session, {'session': session, 'doing': 'x'})
+                self.stays('not a helper')
+                os.remove(path)
 
     def test_another_session_in_the_pane_by_now(self):
         self.panes[0]['agent_session'] = {'value': None}
@@ -638,6 +641,25 @@ class BringBack(Case):
         self.assertIn(f'--cwd {self.wt} --env KF_AGENT=fix-812', said)
         self.assertIn(f'herdr agent start fix-812 --kind claude --pane "$p" -- --model opus --effort high --tools Bash,Read --resume {SID}\n', said)
         self.assertNotIn('an-older-id', said)
+
+    def test_its_commands_give_it_a_tab_of_its_own_in_the_agents_workspace(self):
+        self.closes()
+        commands = self.there('.local/share/kf-run/closed-panes.log').split('\n', 1)[1]
+        for spaces, made in (([{'label': 'agents', 'workspace_id': 'w8'}], 'tab create --workspace w8'), ([], 'workspace create')):
+            with self.subTest(made):
+                os.chmod(self.write('bin/herdr', f'''#!/bin/sh
+echo "$@" >> ~/did
+case "$1 $2" in
+  "workspace list") echo '{json.dumps({'result': {'workspaces': spaces}})}';;
+  *create) echo '{{"result": {{"root_pane": {{"pane_id": "w8:p9"}}}}}}';;
+esac
+'''), 0o755)
+                subprocess.run(['bash', '-c', commands], env=self.env, check=True, timeout=30)
+                _, create, start = self.there('did').splitlines()
+                label = 'fix-812' if spaces else 'agents'
+                self.assertEqual(create, f'{made} --label {label} --cwd {self.wt} --env KF_AGENT=fix-812 --no-focus')
+                self.assertEqual(start, f'agent start fix-812 --kind claude --pane w8:p9 -- --model opus --effort high --resume {SID}')
+                os.remove(f'{self.home}/did')
 
     def test_the_log_names_the_folder_of_a_worktree_tidied_away(self):
         self.git('worktree', 'remove', self.wt, cwd=self.lantern)
