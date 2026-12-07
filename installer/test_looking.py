@@ -66,10 +66,12 @@ class Looking(unittest.TestCase):
     def installed(self, number):
         self.put(f'{HELPERS}/now/kaijuflow-version.json', json.dumps({'version': number}))
 
-    def release(self, number, names=None, key=None, signature=None, **fields):
+    def release(self, number, names=None, key=None, signature=None, says=None, **fields):
         """One entry of the list, in GitHub's form, its files put up for download: the Version file names `names` (the
-        Release's own number) and is signed by `key` (the owner's), unless `signature` is given (b'': there is none)."""
-        files = {'kaijuflow-version.json': json.dumps({'version': names or number, 'later': 'a field not known yet'}).encode()}
+        Release's own number), with `says` as its `place`, and is signed by `key` (the owner's), unless `signature` is
+        given (b'': there is none)."""
+        version = {'version': names or number, 'later': 'a field not known yet', **({'place': says} if says else {})}
+        files = {'kaijuflow-version.json': json.dumps(version).encode()}
         files['kaijuflow-version.json.sig'] = (
             (key or self.key).sign(files['kaijuflow-version.json']) if signature is None else signature)
         assets = []
@@ -128,6 +130,19 @@ class ANewerVersion(Looking):
         self.assertEqual(self.told()['version'], '0.1.2')
         self.assertEqual(self.told()['lookedAt'], '2027-01-15T20:00:00Z')
         self.assertEqual(self.laptop.asked.count(LIST), 3)
+
+    def test_until_the_list_has_answered_once_it_looks_again_every_5_minutes(self):
+        """A laptop whose Wi-Fi connects only after the helper started (#705)."""
+        for answer in (None, b'<html>Log in to the hotel</html>'):
+            with self.subTest(answer):
+                self.laptop.clock = 0.0
+                self.laptop.asked.clear()
+                self.laptop.downloads = {LIST: answer} if answer else {}
+                self.laptop.at[17 * 60] = lambda: self.releases(self.release('0.1.2'))
+                self.run_helper(hours=6.2)
+                self.assertEqual((self.told()['version'], self.told()['lookedAt']), ('0.1.2', '2027-01-15T08:20:00Z'))
+                self.assertEqual(self.laptop.asked.count(LIST), 5)  # at 0, 5, 10, 15 and 20 minutes, then not for 6 hours
+                os.remove(self.file)
 
     def test_hours_the_laptop_slept_count(self):
         self.laptop.asleep = 0
