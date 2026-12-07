@@ -67,7 +67,7 @@ Capture test runner, Node version, exact source SHA, deterministic fixture hashe
 
 ## 5. Independent build gate
 
-An isolated GitHub-hosted CI workflow is added at `.github/workflows/node20-baseline.yml` on this audit branch (archived in `docs/kaijuflow/audit/workflows/`, #514). It checks out only the audit code, uses Node 20, runs root and `ui/` lockfile installs and builds. It does **not** run application services, access Brain, use production secrets, or deploy artifacts. Its result remains **pending until an actual GitHub Actions log confirms success**. Node 22 builds in `import-verification.json` remain Codex-recorded results rather than an independent rerun.
+An isolated GitHub-hosted CI workflow is added at `.github/workflows/node20-baseline.yml` on this audit branch (since removed; in git history). It checks out only the audit code, uses Node 20, runs root and `ui/` lockfile installs and builds. It does **not** run application services, access Brain, use production secrets, or deploy artifacts. Its result remains **pending until an actual GitHub Actions log confirms success**. Node 22 builds in `import-verification.json` (in git history) remain Codex-recorded results rather than an independent rerun.
 
 ## 6. Limits, next audit steps, and merge boundary
 
