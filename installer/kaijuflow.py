@@ -5,7 +5,7 @@ each Version's Release and run by the Release page's line with sudo.
 
 Commands: install (#566); remove, the Release page's second line (#570); repair, the line KaijuFlow shows when its helper
 cannot be repaired otherwise (#704); run, the helper's loop, as its system service
-starts it (#567, #569, #712). Laptop holds what the tests replace with stand-ins: who runs it, the programs it runs, the
+starts it (#567, #569, #712, #580). Laptop holds what the tests replace with stand-ins: who runs it, the programs it runs, the
 downloads, the ports and network cards, the clocks, the sleep lock, the laptop's own places and the change of owner.
 Files are written directly, in the user's folders never through a link (folder_fd, swap_in).
 """
@@ -399,9 +399,10 @@ def users_folder(laptop, owner, *names):
     return folder_fd(owner.home, names, make=(laptop, owner))
 
 
-def swap_in(laptop, folder, name, data, uid, gid, mode=0o644):
+def swap_in(laptop, folder, name, data, uid, gid, mode=0o644, sync=False):
     """The file `name` in the open folder, written whole beside it and swapped in: a link or anything else at the name
-    is replaced, never followed."""
+    is replaced, never followed. `sync`: on the disk before it is swapped in, and the swap before anything after it, so a
+    power cut leaves the old file or the new one."""
     new = f'.{name}.new'
     try:
         os.unlink(new, dir_fd=folder)
@@ -412,8 +413,12 @@ def swap_in(laptop, folder, name, data, uid, gid, mode=0o644):
         os.fchmod(fd, mode)
         f.write(data)
         f.flush()
+        if sync:
+            os.fsync(fd)
         os.replace(new, name, src_dir_fd=folder, dst_dir_fd=folder)
         laptop.chown(fd, uid, gid)
+        if sync:
+            os.fsync(folder)
 
 
 def write(laptop, owner, names, data):
@@ -748,17 +753,11 @@ def repair(laptop, tag):
 def end_hand_over(laptop):
     """Leaves the hand-over's mark as the rescue program does after putting a helper back: an update's as started, so
     this helper ends it rather than carrying it on (#579); a repair's goes."""
-    path = os.path.join(laptop.system_path(HELPER_PLACE), HAND_OVER)
-    try:
-        with open(path, 'rb') as f:
-            mark = json.loads(f.read())
-    except FileNotFoundError:
+    mark = read_mark(laptop)
+    if mark is None:
         return
-    except ValueError:
-        mark = None
-    mark = mark if isinstance(mark, dict) else {}
     if mark.get('why') == 'repair':
-        os.remove(path)
+        os.remove(os.path.join(laptop.system_path(HELPER_PLACE), HAND_OVER))
     else:
         write_as_root(laptop, HELPER_PLACE, HAND_OVER, (json.dumps({**mark, 'started': True, 'putBack': True}) + '\n').encode())
 
@@ -803,16 +802,16 @@ def unit_arg(text):
     return '"' + text.replace('\\', '\\\\').replace('"', '\\"').replace('%', '%%').replace('$', '$$') + '"'
 
 
-def write_as_root(laptop, place, name, data):
+def write_as_root(laptop, place, name, data, sync=False):
     """A file only root can change, in one of the laptop's own folders, swapped in whole so a running helper never reads
     half of it."""
     path = laptop.system_path(place)
     os.makedirs(path, exist_ok=True)
     with folder_fd(path, ()) as folder:
-        if place == HELPER_PLACE:  # the helper's own folder: root's, whatever was there
+        if place.startswith(HELPER_PLACE):  # the helper's own folder and those in it: root's, whatever was there
             laptop.chown(folder, 0, 0)
             os.fchmod(folder, 0o755)
-        swap_in(laptop, folder, name, data, 0, 0)
+        swap_in(laptop, folder, name, data, 0, 0, sync=sync)
 
 
 # --- 6. Start: compose up in the folder, then wait until KaijuFlow answers on its port (after AltMount is healthy). When
@@ -1058,14 +1057,17 @@ def remove_helper(laptop):
 
 # --- run: the helper's loop (ADR 0017), run as root by its service. It reads only fixed files, as data, and never runs
 # or opens anything a file names. Its jobs: the laptop's address once a round (#567); keeping the laptop awake while a
-# video plays, at each look (#569); looking for a newer Version (#712). The rest of the Updater's work joins this loop later.
+# video plays, at each look (#569); looking for a newer Version (#712); taking a request to update (#580).
 ROUND = 60  # seconds between rounds
 LOOK = 15  # seconds between looks at the "playing" file
+ASK = 5  # seconds between looks for a request to update
 
 
 def run(laptop, folder, port):
     print(f'KaijuFlow\'s helper, for {folder} on port {port}', flush=True)
     awake, looking, alive = Awake(laptop, folder), Looking(laptop, folder), Alive(laptop, folder)
+    handing = HandOver(laptop, folder, port, looking, alive)
+    handing.start()
     last_round = None
     while True:
         new_round = last_round is None or laptop.now() - last_round >= ROUND
@@ -1076,7 +1078,9 @@ def run(laptop, folder, port):
         looking.look()
         if new_round:
             alive.renew()  # last: only a helper that got through the whole round is alive
-        laptop.sleep(LOOK)
+        for _ in range(LOOK // ASK):
+            handing.look()
+            laptop.sleep(ASK)
 
 
 # Signs of life (#704): two files whose time is all that counts. KaijuFlow reads config/helper-alive and fetches a fresh
@@ -1475,16 +1479,236 @@ def newer(releases, installed, least=None):
     return sorted(found, key=lambda n: number(n.number), reverse=True)
 
 
+# Handing over (#580, spec #574, "The update", steps 1 to 4): the first step of every update, done by the helper already on
+# the laptop. It takes KaijuFlow's request, fetches the new Version's helper, checks it and puts it in place; that one
+# does the rest. A mistake here cannot be mended by an update, so it is kept small. Until the new Version's update passed,
+# the helper before is in last-working/, and the mark (hand-over.json) has the rescue program put it back when the new one
+# gives no sign of life. Beside the fixed form's fields the mark holds the new helper's fingerprint (`helper`), so that only
+# that program takes over, its Release's addresses (`files`), and what the result repeats (`again`, `clickedAt`).
+REQUEST_FILE, RESULT_FILE, NEW_HELPER = 'update-request', 'update-result.json', 'new-helper'  # in KaijuFlow's settings folder
+REQUEST = re.compile(rf'update (again )?to ({NUMBER.pattern})\n?', re.ASCII)
+NOT_WORKING, CUT_OFF = "The new Version's helper did not work.", 'The update was cut off before it began.'
+REQUEST_AGE = 600  # seconds after which a request is thrown away: a helper repaired later never starts an update by itself
+PROGRAM_SIZE = 5 << 20  # the most bytes read of a helper's program
+
+
+class HandOver:
+    def __init__(self, laptop, folder, port, looking, alive):
+        self.laptop, self.folder, self.port, self.looking, self.alive = laptop, folder, port, looking, alive
+        self.place = laptop.system_path(HELPER_PLACE)
+
+    def look(self):
+        """Takes KaijuFlow's request, when there is one: the file goes, whatever it is, and only the fixed words for the
+        newest Version the helper found itself start anything."""
+        try:
+            with settings_folder(self.folder) as config:
+                # While the rescue program swaps in a helper KaijuFlow fetched, this one is about to be stopped, and the
+                # request waits. new-helper/ first: the rescue program leaves its mark before it empties that.
+                if os.access(NEW_HELPER, os.F_OK, dir_fd=config, follow_symlinks=False) or self.under_way():
+                    return
+                words, left = read_request(config)
+                os.unlink(REQUEST_FILE, dir_fd=config)
+        except OSError:  # none; or one that cannot be taken away, which would start again and again
+            return
+        asked, age = REQUEST.fullmatch(words), self.laptop.wall_clock() - left
+        if not asked or not -AHEAD <= age <= REQUEST_AGE:  # no result: KaijuFlow tries again after one
+            print(f'A request of another form, or an old one, is thrown away: {words!a}', file=sys.stderr, flush=True)
+            return
+        mark = {'from': installed_number(self.laptop), 'to': asked[2], 'why': 'update', 'when': iso(self.laptop.wall_clock()),
+                'started': False, 'again': bool(asked[1]), 'clickedAt': iso(left)}
+        try:
+            in_place = self.hand_over(mark)
+        except Exception as e:  # whatever was downloaded, the helper's other jobs go on
+            self.nothing_changed(mark, str(e) if isinstance(e, Stop) else f'The laptop could not hand over ({e}).')
+            return
+        if in_place:
+            self.take_over(mark)
+
+    def under_way(self):
+        return any(os.path.lexists(os.path.join(self.place, mark)) for mark in (HAND_OVER, BEGUN))
+
+    def hand_over(self, mark):
+        """Puts the new Version's helper in and starts it, which ends this one; True when it is this one already."""
+        newest = self.looking.newest
+        if newest is None or newest.number != mark['to']:
+            raise Stop(f"The laptop did not find KaijuFlow {mark['to']} as the newest Version.")
+        self.tell(mark, 'updating')
+        own, unit = self.read(HELPER_PLACE, PROGRAM_FILE), self.read(UNIT_PLACE, HELPER_UNIT)
+        program = self.fetch(newest, own)
+        mark.update(helper=fingerprint(program), files=newest.files)
+        if program == own:  # a repair brought it: the helper before it stays the last working one
+            self.leave(mark)
+            return True
+        self.keep(f'{HELPER_PLACE}/{LAST_WORKING}', PROGRAM_FILE, own)
+        self.keep(f'{HELPER_PLACE}/{LAST_WORKING}', HELPER_UNIT, unit)
+        try:
+            self.leave(mark)
+            self.keep(HELPER_PLACE, PROGRAM_FILE, program)
+        except OSError:
+            self.remove_mark()
+            raise
+        self.restart()
+
+    def fetch(self, newest, own):
+        """The new Version's helper, as the Version file the owner signed names it; `own`, this one, when that is it."""
+        self.looking.until = self.laptop.now() + LOOK_LIMIT
+        files = {name: self.download(newest, name, SMALL) for name in (VERSION_FILE, SIGNATURE_FILE)}
+        if not self.looking.owner_signed(files):
+            raise Stop(f'KaijuFlow {newest.number} was not found to be signed by the owner.')
+        if number_in(files[VERSION_FILE]) != newest.number:
+            raise Stop(f"KaijuFlow {newest.number}'s Version file names another Version.")
+        version = json.loads(files[VERSION_FILE])
+        if is_named(version, {PROGRAM_FILE: own}, PROGRAM_FILE):
+            return own
+        files[PROGRAM_FILE] = self.download(newest, PROGRAM_FILE, PROGRAM_SIZE)
+        if not is_named(version, files, PROGRAM_FILE):
+            raise Stop(f"KaijuFlow {newest.number}'s helper does not match its fingerprint.")
+        return files[PROGRAM_FILE]
+
+    def download(self, newest, name, biggest):
+        address = newest.files.get(name)
+        try:
+            if not is_address(address):
+                raise Unreachable('its Release does not have it')
+            return self.looking.fetch(address, biggest)
+        except Unreachable as e:
+            raise Stop(f"KaijuFlow {newest.number}'s {name} could not be downloaded ({e}).") from e
+
+    def nothing_changed(self, mark, why):
+        print(f'No update: {why}', file=sys.stderr, flush=True)
+        self.tell(mark, 'nothing changed', why)
+
+    def start(self):
+        """As the helper starts: the one a hand-over put in takes over, once; what was cut off is ended."""
+        mark = read_mark(self.laptop)
+        if os.path.lexists(os.path.join(self.place, BEGUN)):
+            return  # an update that began is gone back from (#579)
+        if mark is None or mark.get('why') == 'repair':  # a repair's mark is the rescue program's alone
+            with contextlib.suppress(OSError), settings_folder(self.folder) as config:
+                told = read_facts(config, RESULT_FILE)
+                if told.get('state') == 'updating':  # cut off before the hand-over
+                    self.nothing_changed({k: v for k, v in told.items() if isinstance(v, (str, bool))}, CUT_OFF)
+        elif mark.get('started') or mark.get('helper') != fingerprint(self.read(HELPER_PLACE, PROGRAM_FILE)):
+            self.end(mark, mark.get('failed') or (NOT_WORKING if mark.get('putBack') else CUT_OFF))
+        else:
+            self.take_over(mark)
+
+    def take_over(self, mark):
+        try:
+            unit = helper_unit(self.folder, self.port)
+            if self.read(UNIT_PLACE, HELPER_UNIT) != unit and not mark.get('ownUnit'):
+                self.keep(UNIT_PLACE, HELPER_UNIT, unit)
+                self.leave({**mark, 'ownUnit': True})  # so it restarts once, whatever it finds then
+                self.restart()
+            mark['started'] = True
+            self.leave(mark)
+            update(self.laptop, self.folder, self.port, mark, self.alive)
+        except (Stop, OSError) as e:
+            self.end(mark, str(e))
+
+    def end(self, mark, why):
+        """Ends a hand-over with nothing changed. The last working helper goes back in first when another is in place; as
+        it starts it comes here too, and finishes."""
+        try:
+            back = {(place, name): self.read(f'{HELPER_PLACE}/{LAST_WORKING}', name)
+                    for place, name in ((UNIT_PLACE, HELPER_UNIT), (HELPER_PLACE, PROGRAM_FILE))}
+            if any(self.read(*where) != data for where, data in back.items()):
+                self.leave({**mark, 'started': True, 'failed': why})
+                for where, data in back.items():  # the service file first: the new helper was started by it too
+                    self.keep(*where, data)
+                self.restart()
+        except OSError as e:
+            print(f'The last working helper could not be put back: {e}', file=sys.stderr, flush=True)
+        self.nothing_changed(mark, why)
+        self.remove_mark()
+
+    def remove_mark(self):
+        try:
+            os.remove(os.path.join(self.place, HAND_OVER))
+        except OSError as e:
+            print(f'{HELPER_PLACE}/{HAND_OVER} could not be removed: {e}', file=sys.stderr, flush=True)
+
+    def restart(self):
+        """Starts the helper that is in place now, by its service file; this one ends here. The service manager stops it
+        during the last step; when a step fails, it stops by itself and is started again (Restart=always)."""
+        try:
+            systemctl(self.laptop, ['daemon-reload'], ['enable', HELPER_UNIT], ['restart', HELPER_UNIT])
+        except Stop as e:
+            print(e, file=sys.stderr, flush=True)
+        sys.exit(1)
+
+    def tell(self, mark, state, failed=''):
+        """Writes how the update goes, for KaijuFlow."""
+        told = {'state': state, 'from': mark.get('from'), 'to': mark.get('to'), 'failed': failed,
+                'again': mark.get('again') is True, 'clickedAt': mark.get('clickedAt'), 'at': iso(self.laptop.wall_clock())}
+        try:
+            with settings_folder(self.folder) as config:
+                owner = os.fstat(config)  # the file belongs to the settings folder's owner
+                swap_in(self.laptop, config, RESULT_FILE, (json.dumps(told, indent=2) + '\n').encode(), owner.st_uid,
+                        owner.st_gid)
+        except OSError as e:
+            print(f'Could not write {RESULT_FILE} in {self.folder}/config: {e}', file=sys.stderr, flush=True)
+
+    def leave(self, mark):
+        self.keep(HELPER_PLACE, HAND_OVER, (json.dumps(mark) + '\n').encode())
+
+    def keep(self, place, name, data):
+        write_as_root(self.laptop, place, name, data, sync=True)
+
+    def read(self, place, name):
+        with open(os.path.join(self.laptop.system_path(place), name), 'rb') as f:
+            return f.read()
+
+
+def read_request(config):
+    """(its words, when it was left) of the request in the open settings folder; no words for anything but a plain file."""
+    try:
+        with open_entry(config, REQUEST_FILE) as fd:
+            st = os.fstat(fd)
+            plain = stat.S_ISREG(st.st_mode) and st.st_size < 100
+            return os.read(fd, 100).decode(errors='replace') if plain else '', st.st_mtime
+    except FileNotFoundError:
+        raise
+    except OSError:  # a link, a socket
+        return '', 0
+
+
+def update(laptop, folder, port, mark, alive):
+    """The update to the Version this helper came with (#578)."""
+    raise Stop('This Version cannot be updated to yet.')
+
+
+def read_mark(laptop):
+    """The hand-over's mark; {} when it cannot be read, None when there is none."""
+    try:
+        with open(os.path.join(laptop.system_path(HELPER_PLACE), HAND_OVER), 'rb') as f:
+            mark = json.loads(f.read())
+    except FileNotFoundError:
+        return None
+    except (OSError, ValueError):
+        return {}
+    return mark if isinstance(mark, dict) else {}
+
+
+def fingerprint(data):
+    return 'sha256:' + hashlib.sha256(data).hexdigest()
+
+
+def iso(seconds):
+    return time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(seconds))
+
+
 def settings_folder(folder):
     """KaijuFlow's settings folder (<folder>/config), opened without following a link at the folder or in it: the
     folder is the user's, and the helper runs as root."""
     return folder_fd(os.path.dirname(folder), (os.path.basename(folder), 'config'))
 
 
-def read_facts(config):
-    """The helper's file as data: a JSON object, else {} (missing, not JSON, a link, not a plain file, too big)."""
+def read_facts(config, name=HELPER_FILE):
+    """The helper's file, or its result's, as data: a JSON object, else {} (missing, not JSON, a link, not a plain file,
+    too big)."""
     try:
-        fd = os.open(HELPER_FILE, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=config)
+        fd = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=config)
     except OSError:
         return {}
     with os.fdopen(fd, 'rb') as f:
@@ -1493,7 +1717,7 @@ def read_facts(config):
         data = f.read(65536 + 1)
     try:
         facts = json.loads(data) if len(data) <= 65536 else {}
-    except ValueError:
+    except (ValueError, RecursionError):
         return {}
     return facts if isinstance(facts, dict) else {}
 
