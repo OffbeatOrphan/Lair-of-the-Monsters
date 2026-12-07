@@ -8,10 +8,8 @@ import { cn } from '@/lib/utils';
 import { pages, setupSteps } from '@/pages';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuLinkItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { SearchBox } from '@/search/SearchBox';
-import { HelperBroken } from './HelperBroken';
 import { Wordmark } from './Wordmark';
 import { useVersion } from './useVersion';
-import { VersionLine } from '@/version/VersionLine';
 import { useFailingIndexers } from '@/indexers/failing';
 
 interface Where {
@@ -144,8 +142,6 @@ export function Shell({ children }: { children: ReactNode }) {
       <div className="flex min-w-0 flex-1 flex-col">
         <PhoneBar failing={failing} />
         <div className="mx-auto flex w-full max-w-[1120px] flex-col gap-6 px-4 pt-5 pb-28 sm:px-8 sm:pt-6">
-          <VersionLine />
-          <HelperBroken />
           <div role="search" className="w-full sm:max-w-[420px]">
             <SearchBox />
           </div>

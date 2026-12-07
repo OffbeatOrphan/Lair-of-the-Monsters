@@ -18,7 +18,7 @@ export const pages: Page[] = [
   { id: 'results', path: '/results', title: 'Results', summary: 'Which releases your player lists, and in what order.' },
   { id: 'playback', path: '/playback', title: 'Playback', summary: 'How KaijuFlow starts a play.' },
   { id: 'install', path: '/install', title: 'Install', summary: 'Add KaijuFlow to your player.' },
-  { id: 'account', path: '/account', title: 'Account', summary: 'Your login, the Version KaijuFlow runs, and the credits it owes.' },
+  { id: 'account', path: '/account', title: 'Account', summary: 'Your login, and the credits KaijuFlow owes.' },
 ];
 
 export interface SetupStep {

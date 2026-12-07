@@ -17,8 +17,6 @@ const __dirname = path.dirname(__filename);
 export const CONFIG_FILE = path.join(__dirname, '..', '..', 'config', 'config.json');
 /** The Installer's helper's file, beside config.json: the laptop's facts it leaves for KaijuFlow (src/setup/helperFile.ts). */
 export const HELPER_FILE = path.join(path.dirname(CONFIG_FILE), 'helper.json');
-/** The Kaiju Version Helper's file naming the newest Version, beside config.json (src/setup/newestVersion.ts, #576). */
-export const NEWEST_VERSION_FILE = path.join(path.dirname(CONFIG_FILE), 'newest-version.json');
 /** The "playing" file, beside config.json: there while a video is being sent (src/play/playingFile.ts, #569). */
 export const PLAYING_FILE = path.join(path.dirname(CONFIG_FILE), 'playing');
 
@@ -52,8 +50,6 @@ export interface ConfigData {
    * "http://192.168.1.20:1337"; never localhost. The address warning compares it with the Install page's link.
    */
   playerAddress?: string;
-  /** The highest Version the owner said Not now to (#576), or that was gone back from (#579): the line on every page comes back only for a higher one. */
-  notNowVersion?: string;
   proxyMode?: 'disabled' | 'http';
   proxyUrl?: string;
   proxyIndexers?: Record<string, boolean>;
