@@ -174,6 +174,8 @@ KEYS = (('a private key', re.compile(r'-----BEGIN [A-Z ]*PRIVATE KEY')),
         ('another service\'s key', re.compile(r'\b(?:sk-[A-Za-z0-9_-]{20,}|AKIA[0-9A-Z]{16}|xox[abpr]-[A-Za-z0-9-]{10,}|AIza[0-9A-Za-z_-]{35})')),
         ('a key in an address or a setting', re.compile(r'(?i)(?:api_?key|r|token|secret|passw(?:or)?d)["\']?\s*[=:]\s*["\']?([0-9a-f]{32}|[0-9a-f]{40})\b')),
         ('a login token', re.compile(r'\beyJ[\w-]{15,}\.eyJ[\w-]{15,}\.[\w-]{20,}')))
+KNOWN = {'tests/unit/fixtures/self-signed-key.pem': 'a private key'}  # made for that test, which starts a server with it
+CAPTURED = ('.json', '.xml', '.tsv')  # what services answered: no quote of the owner, and a cast can hold anyone's first name
 MADE_UP = re.compile(r'(.)\1{7}|0123456789|deadbeef', re.I)  # a test's own key: one character over and over, or a row of them
 LINK = re.compile(r'\]\((?!\w+:|#)<?([^)#>\s]+)')
 
@@ -223,12 +225,14 @@ def look(folder, names):
             data = f.read()
         raw = data.decode('latin-1')
         for n, line in enumerate(f'{path}\n{raw}'.split('\n')):
-            out += [f'{path}:{n}: a private name ({i + 1} of {len(named)})' for i, (_, rx) in enumerate(named) if rx.search(line)]
-            out += [f'{path}:{n}: {what}' for what, rx in KEYS for m in rx.finditer(line) if not MADE_UP.search(m[0])]
+            out += [f'{path}:{n}: a private name ({i + 1} of {len(named)})' for i, (name, rx) in enumerate(named)
+                    if rx.search(line) and not (name.isalpha() and path.endswith(CAPTURED))]
+            out += [f'{path}:{n}: {what}' for what, rx in KEYS for m in rx.finditer(line)
+                    if not MADE_UP.search(m[0]) and KNOWN.get(path) != what]
         if b'\0' in data[:8000]:
             continue
         text = data.decode('utf-8', 'replace')
-        if not path.endswith(('.json', '.xml', '.tsv')):  # what services answered
+        if not path.endswith(CAPTURED):
             out += [f'{path}:{n}: {what}' for n, what in quotes(path, text)]
         if path.endswith('.md'):
             for n, line in enumerate(text.split('\n'), 1):

@@ -81,7 +81,7 @@ class SearchTest(SplitCase):
             f.write(text)
         self.git('init', '-q')
         self.git('add', '-A')
-        return appsplit.look(self.app, ['Jo Bloggs', 'bloggs.example'])
+        return appsplit.look(self.app, ['Jo Bloggs', 'bloggs.example', 'Josephine'])
 
     def test_what_must_not_go_public_is_found(self):
         key = '3f9a1c' + 'b7d204e6' * 3 + '5a'
@@ -89,6 +89,7 @@ class SearchTest(SplitCase):
                                  ('src/a.ts', ' * the owner said on #5\n * "make it quick"', 'maybe the owner'),
                                  ('src/a.py', '# "make it quick" (owner)\n', 'maybe the owner'),
                                  ('src/a.md', 'by jo bloggs', 'a private name'), ('src/a.png', '\0\0jo@bloggs.example', 'a private name'),
+                                 ('src/a.ts', '// for Josephine', 'a private name'), ('src/a.json', '{"by": "Jo Bloggs"}', 'a private name'),
                                  ('src/a.json', f'{{"apikey": "{key}"}}', 'a key in'), ('src/a.xml', f'http://x/?t=get&amp;apikey={key}', 'a key in'),
                                  ('src/a.pem', '-----BEGIN PRIVATE KEY-----', 'a private key'), ('src/a.md', 'See [it](gone.md).', 'a link to gone.md')):
             with self.subTest(text):
@@ -99,7 +100,7 @@ class SearchTest(SplitCase):
 
     def test_what_may_go_public_is_not(self):
         for name, text in (('src/a.py', 'say("the owner", "is in")\n'), ('src/a.ts', '// 15 s (the owner\'s decision of 2026-12-06)'),
-                           ('src/a.json', '{"apikey": "' + 'a' * 32 + '"}'), ('src/a.md', '[a](a.md#x), [b](https://x.example/y), [c](#z)')):
+                           ('src/a.json', '{"apikey": "' + 'a' * 32 + '"}'), ('src/a.json', '{"cast": ["Josephine Baker"]}'), ('src/a.md', '[a](a.md#x), [b](https://x.example/y), [c](#z)')):
             with self.subTest(text):
                 self.assertEqual(self.found(name, text), [])
 
