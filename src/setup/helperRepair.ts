@@ -50,6 +50,7 @@ export class HelperRepair {
   private looksSinceTry = Infinity;
   private looking = false;
   private broken = false;
+  private fetching?: Promise<string>;
   /** STATE_FILE's content, kept here too: a settings folder that cannot be written never makes the fetches more. */
   private tried: Record<string, unknown>;
 
@@ -69,19 +70,25 @@ export class HelperRepair {
   }
 
   /**
-   * The newest Version's program with `repair <tag>`: the last one fetched, but never older than the one that runs. Only a
-   * tag and a repo name of the right form go into it, as it runs with sudo. It trusts GitHub, as the install does (ADR 0017).
+   * The newest Version's program with `repair <tag>`: the last one fetched or the one being updated to (`to`, #579),
+   * whichever is higher, but never older than the one that runs. Only a tag and a repo name of the right form go into it, as it runs with sudo. It trusts GitHub, as the install does (ADR 0017).
    */
-  repairLine(): string {
+  repairLine(to?: string): string {
     const { tag } = this.tried;
-    const known = typeof tag === 'string' && tag.startsWith('v') && isVersion(tag.slice(1)) && !isNewer(this.version, tag.slice(1)) ? tag : `v${this.version}`;
+    const fetched = typeof tag === 'string' && tag.startsWith('v') ? tag.slice(1) : undefined;
+    const known = 'v' + [fetched, to].reduce<string>((best, v) => (v !== undefined && isNewer(v, best) ? v : best), this.version);
     const repo = /^https:\/\/api\.github\.com\/repos\/([A-Za-z0-9-]+\/[A-Za-z0-9_.-]+)\/releases$/.exec(this.place())?.[1] ?? 'ReyesPascal/KaijuFlow';
     const url = `https://github.com/${repo}/releases/download/${known}/kaijuflow.py`;
     return `python3 -c "import urllib.request; urllib.request.urlretrieve('${url}', 'kaijuflow.py')" && sudo python3 -I kaijuflow.py repair ${known}`;
   }
 
-  /** Fetches the newest Version's helper and leaves it for the rescue program; returns its tag. */
-  async fetchFreshHelper(): Promise<string> {
+  /** Fetches the newest Version's helper and leaves it for the rescue program; returns its tag. One fetch at a time. */
+  fetchFreshHelper(): Promise<string> {
+    this.fetching ??= this.fetchAndLeave().finally(() => { this.fetching = undefined; });
+    return this.fetching;
+  }
+
+  private async fetchAndLeave(): Promise<string> {
     const { tag, urls } = await this.newest();
     const part = this.file(`.${NEW_HELPER}.part`);
     fs.rmSync(part, { recursive: true, force: true });

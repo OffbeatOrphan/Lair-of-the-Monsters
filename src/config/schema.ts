@@ -52,7 +52,7 @@ export interface ConfigData {
    * "http://192.168.1.20:1337"; never localhost. The address warning compares it with the Install page's link.
    */
   playerAddress?: string;
-  /** The highest Version the owner said Not now to (#576): the line on every page comes back only for a higher one. */
+  /** The highest Version the owner said Not now to (#576), or that was gone back from (#579): the line on every page comes back only for a higher one. */
   notNowVersion?: string;
   proxyMode?: 'disabled' | 'http';
   proxyUrl?: string;

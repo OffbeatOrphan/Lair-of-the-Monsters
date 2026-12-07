@@ -41,8 +41,8 @@ export function App() {
   return (
     <BrowserRouter>
       <AuthProvider>
-        <RepairLineProvider>
-          <NewestVersionProvider>
+        <NewestVersionProvider>
+          <RepairLineProvider>
             <Shell>
               <Routes>
                 <Route path="/" element={<Home />} />
@@ -57,8 +57,8 @@ export function App() {
                 <Route path="*" element={<NotFoundPage />} />
               </Routes>
             </Shell>
-          </NewestVersionProvider>
-        </RepairLineProvider>
+          </RepairLineProvider>
+        </NewestVersionProvider>
       </AuthProvider>
     </BrowserRouter>
   );

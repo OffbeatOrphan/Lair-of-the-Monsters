@@ -1,11 +1,15 @@
 // The Kaiju Version Helper does not answer and the one KaijuFlow fetched did not help (#704, ADR 0017): every page shows
-// one line to paste in a terminal on the laptop, above the search box, in the Status page's warning look.
+// one line to paste in a terminal on the laptop, above the search box, in the Status page's warning look. A page left
+// open shows it too when KaijuFlow is not back 15 minutes after an update stopped it (#579).
 import { useRef, useState } from 'react';
 import { Button, StateLine } from '@/components/form';
+import { useNewestVersion } from '@/version/newest';
 import { useRepairLine } from './repairLine';
 
 export function HelperBroken() {
-  const line = useRepairLine();
+  const { notBack } = useNewestVersion();
+  const broken = useRepairLine();
+  const line = notBack ?? broken;
   const [copied, setCopied] = useState<'yes' | 'selected' | null>(null);
   const box = useRef<HTMLTextAreaElement>(null);
   if (!line) return null;
@@ -26,13 +30,15 @@ export function HelperBroken() {
   return (
     <section aria-labelledby="helper-broken-title" className="flex flex-col gap-3 rounded-md border border-l-4 border-border border-l-warn bg-warn-soft py-3 pr-3 pl-4">
       <h2 id="helper-broken-title" className="m-0 text-[17px] leading-6 font-bold">
-        Updates need a repair
+        {notBack ? 'KaijuFlow is not back' : 'Updates need a repair'}
       </h2>
       <StateLine tone="warn">
-        The Kaiju Version Helper on your laptop stopped, and KaijuFlow could not repair it. Films still play, but the laptop can fall asleep during one.
+        {notBack
+          ? 'KaijuFlow has not answered for 15 minutes. Check that the laptop is on and connected.'
+          : 'The Kaiju Version Helper on your laptop stopped, and KaijuFlow could not repair it. Films still play, but the laptop can fall asleep during one.'}
       </StateLine>
       <p className="m-0">
-        On the laptop, paste this line in a terminal and type the laptop's password when asked. Your settings are kept. This box goes away a few minutes later.
+        {notBack ? 'If it is, paste this line in a terminal on the laptop' : 'On the laptop, paste this line in a terminal'} and type the laptop's password when asked. Your settings are kept. This box goes away a few minutes later.
       </p>
       <label htmlFor="helper-repair-line" className="sr-only">
         Repair line

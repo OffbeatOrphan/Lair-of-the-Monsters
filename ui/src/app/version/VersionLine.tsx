@@ -6,7 +6,7 @@ import { Button, StateLine } from '@/components/form';
 import { Dialog } from '@/components/Dialog';
 import { cn } from '@/lib/utils';
 import { useRepairLine } from '@/shell/repairLine';
-import { useNewestVersion, type Update } from './newest';
+import { isUnderWay, useNewestVersion, type Update } from './newest';
 import { WhatChanged } from './Notes';
 
 /** To the page, when the button that was clicked is gone. */
@@ -32,7 +32,7 @@ export function UpdateNow({ kind = 'primary' }: { kind?: 'primary' | 'secondary'
   const [wrong, setWrong] = useState<string>();
   const [busy, setBusy] = useState(false);
   if (!newest) return null;
-  if (update?.phase === 'working') return <span className="inline-flex min-h-8 items-center text-text-muted">An update is under way</span>;
+  if (isUnderWay(update)) return <span className="inline-flex min-h-8 items-center text-text-muted">An update is under way</span>;
   if (repair) return <span className="inline-flex min-h-8 items-center text-text-muted">Repair updates first</span>;
   const start = async (anyway: boolean) => {
     setBusy(true);
@@ -61,32 +61,38 @@ export function UpdateNow({ kind = 'primary' }: { kind?: 'primary' | 'secondary'
   );
 }
 
-/** How the update goes, or how it ended. */
+/** How the update goes, or how it ended; the second try's question while a video plays (#579). */
 function UpdateLine({ update }: { update: Update }) {
   const { send } = useNewestVersion();
   const [wrong, setWrong] = useState<string>();
-  const close = async () => {
-    const r = await send('close');
+  const click = async (what: 'close' | 'update') => {
+    const r = await send(what, { anyway: true });
     setWrong(r.wrong);
     if (!r.wrong) toMain();
   };
   const done = update.phase === 'done';
+  const asks = update.phase === 'asks';
   const bad = done && !update.ok;
   return (
     <section
       aria-label="Update"
       className={cn(
         'flex flex-wrap items-center gap-x-4 gap-y-2 rounded-md border border-l-4 border-border py-2 pr-3 pl-4',
-        bad ? 'border-l-warn bg-warn-soft' : 'border-l-accent bg-accent-soft',
+        bad || asks ? 'border-l-warn bg-warn-soft' : 'border-l-accent bg-accent-soft',
       )}
     >
       <div role="status" className="flex min-h-8 min-w-0 flex-col justify-center gap-1 [overflow-wrap:anywhere]">
-        <StateLine tone={!done ? 'checking' : bad ? 'warn' : 'ok'}>{update.words}</StateLine>
+        <StateLine tone={bad || asks ? 'warn' : done ? 'ok' : 'checking'}>{update.words}</StateLine>
         {update.failed && <p className="m-0">What failed: {update.failed}</p>}
       </div>
-      {done && (
-        <Button kind="quiet" onClick={close}>
-          Close
+      {asks && (
+        <Button kind="primary" onClick={() => click('update')}>
+          Update anyway
+        </Button>
+      )}
+      {(done || asks) && (
+        <Button kind="quiet" onClick={() => click('close')}>
+          {asks ? 'Not now' : 'Close'}
         </Button>
       )}
       <Wrong>{wrong}</Wrong>

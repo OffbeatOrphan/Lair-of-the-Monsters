@@ -54,7 +54,7 @@ import { tryIt } from './setup/tryIt.js';
 import { readHelperFile } from './setup/helperFile.js';
 import { playerAddressOf } from './setup/installAddress.js';
 import { createInstallRoutes } from './routes/install.js';
-import { readNewestVersion } from './setup/newestVersion.js';
+import { isNewer, isVersion, readNewestVersion } from './setup/newestVersion.js';
 import { createVersionRoutes } from './routes/version.js';
 import { testUsenetLogin } from './health/usenetLoginTest.js';
 import { startStartupCheck } from './setup/startupCheck.js';
@@ -194,17 +194,24 @@ app.use('/api/install', createInstallRoutes({
 
 // The Kaiju Version Helper's repair (#704): the line to paste in a terminal when nothing else helped, else null.
 const helperRepair = new HelperRepair(path.dirname(CONFIG_FILE), KAIJUFLOW_VERSION);
-app.get('/api/helper', (_req, res) => { res.json({ line: helperRepair.line() }); });
+app.get('/api/helper', (_req, res) => { res.json({ line: helperRepair.line() ?? updating.repairLine() }); });
 
 // The Version that is out (#576), from the Kaiju Version Helper's file, and the update to it (#578).
-const updating = new Updating(path.dirname(CONFIG_FILE));
+const saveNotNow = (version: string) => changeConfig(() => { configData.notNowVersion = version; saveConfigFile(configData); });
+const updating = new Updating({
+  configDir: path.dirname(CONFIG_FILE),
+  playing: videoPlaying,
+  fetchFreshHelper: () => helperRepair.fetchFreshHelper(),
+  repairLine: (to) => helperRepair.repairLine(to),
+  hideInLine: (version) => { if (!isVersion(configData.notNowVersion) || isNewer(version, configData.notNowVersion)) saveNotNow(version); },
+});
 app.use('/api/version', createVersionRoutes({
   running: KAIJUFLOW_VERSION,
   updating,
   playing: videoPlaying,
   newest: () => readNewestVersion(NEWEST_VERSION_FILE, KAIJUFLOW_VERSION),
   notNow: () => configData.notNowVersion,
-  saveNotNow: (version) => changeConfig(() => { configData.notNowVersion = version; saveConfigFile(configData); }),
+  saveNotNow,
 }));
 
 app.use('/api/lookups', createTitleLookupRoutes({
