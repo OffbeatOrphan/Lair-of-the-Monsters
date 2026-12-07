@@ -105,15 +105,17 @@ function UpdateLine({ update }: { update: Update }) {
         <StateLine tone={bad || asks ? 'warn' : done ? 'ok' : 'checking'}>{update.words}</StateLine>
         {update.failed && <p className="m-0">What failed: {update.failed}</p>}
       </div>
-      {asks && (
-        <Button kind="primary" onClick={() => click('update')}>
-          Update anyway
-        </Button>
-      )}
       {(done || asks) && (
-        <Button kind="quiet" onClick={() => click('close')}>
-          {asks ? 'Not now' : 'Close'}
-        </Button>
+        <div className="flex items-center gap-x-4">
+          {asks && (
+            <Button kind="primary" onClick={() => click('update')}>
+              Update anyway
+            </Button>
+          )}
+          <Button kind="quiet" onClick={() => click('close')}>
+            {asks ? 'Not now' : 'Close'}
+          </Button>
+        </div>
       )}
       <Wrong>{wrong}</Wrong>
     </section>
