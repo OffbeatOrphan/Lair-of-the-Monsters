@@ -157,6 +157,7 @@ try {
       const failing = await edge('Refusing indexer');
       assert.equal(failing.on, rowColour, `${colorScheme}: the failing row's own colour`);
       if (failing.ratio < 3) faint.push(`${colorScheme}: ${failing.colour} on ${failing.on} is ${failing.ratio.toFixed(2)}:1`);
+      if (colorScheme === 'dark') assert.equal(failing.colour, usualEdge, 'dark: the failing row keeps the usual edge');
       assert.equal((await edge('Limits indexer')).colour, usualEdge, `${colorScheme}: another row keeps the usual edge`);
     }
     await page.emulateMedia({ colorScheme: 'light' });
