@@ -195,7 +195,7 @@ def _finished_html(snap):
     steps = [st for p in snap['quest']['paths'] for st in bs.steps(p['items'])]
     done = sum(st['state'] == bs.DONE for st in steps)
     day = datetime.date.fromisoformat(m['finished']) if m['finished'] else None
-    said = ([] if not steps else [f'{done} of its {len(steps)} steps are done; what is left waits for the next sort.'] if done < len(steps)
+    said = ([] if not steps else [f'{done} of its {len(steps)} steps are done; what is left is for a side quest or a later Milestone.'] if done < len(steps)
             else ['Its one step is done.' if done == 1 else f'All {done} steps are done.']) + (
         [f'Finished {day:%B} {day.day}.'] if day else [])
     return ('<div class="objective gold" data-state="objective"><div class="kicker">Milestone finished</div>'

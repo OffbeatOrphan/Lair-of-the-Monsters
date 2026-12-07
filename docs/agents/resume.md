@@ -32,12 +32,26 @@ A lead re-sends all it has read at every step, so a helper does the reading (the
 
 ## When the Milestone is switched
 
-The owner switched with `/milestone`, and its session told you. Is your ticket under the Milestone before, at any depth (`gh issue view <n> --json parent`)? If not, carry on; a side quest holds itself against the new Road at once (`tools/brain/skills/side-quest/SKILL.md`, "Clash check"). If it is:
+The owner said yes to a plan in `/milestone`, and its session told you, with your word from that plan. **First, whatever your word is, get what you and your agents have now onto GitHub** ("Save half-done work", below): the new Milestone's first piece starts only after that. Then:
+
+- **carries on:** carry on; a side quest holds itself against the new Road at once (`tools/brain/skills/side-quest/SKILL.md`, "Clash check").
+- **finishes its ticket, then stops:** steps 1 to 4.
+- **waits:** stop your agents and test runs, do steps 2 to 4, and link your ticket behind the step it clashes with (`gh issue edit <n> --add-blocked-by <step>`). A side quest does its skill's "Save" instead (with a PR open, first `git switch -c side-<n>-wip`).
+- **stops**, or "stop it now": stop at once (the end of step 1), then steps 2 to 4.
+- **No word given:** your ticket is under the Milestone before, at any depth (`gh issue view <n> --json parent`): finish it, then stop. If not, carry on.
 
 1. **Finish the ticket you are on**, to its merge; in a build, the tickets your builders have started, merged into the integration branch. Start no other ticket of that Milestone, and hand none to `kf-next`. **Told "stop it now":** finish nothing; stop your agents and test runs at once (a running check as the runbook says, "Stopping a check on purpose").
-2. **Save everything:** each branch committed and pushed, half-done work too (`wip: ...`), and your lead file (`kf-save-notes`, below). Your index line keeps its `Paused with ...` words.
-3. **Give up the claims.** On each ticket still open that you or your agents hold, the spec too, first say where its work is: `gh issue comment <n> --body "Saved: branch <branch> at <sha>; <what is left>"`. Then `gh issue edit <n> --remove-assignee @me`.
+2. **Save everything:** finished work committed and pushed on its branch, the rest as below, and your lead file (`kf-save-notes`, below). Your index line keeps its `Paused with ...` words.
+3. **Give up the claims.** On each ticket still open that you or your agents hold, the spec too, first say where its work is: `gh issue comment <n> --body "Saved: branch <branch> at <sha>, half-done work on <wip branch>; <what is left>"`. Then `gh issue edit <n> --remove-assignee @me`.
 4. `kf-now clear`, and tell the owner in one line what is saved.
+
+**Save half-done work** always on a new `wip-...` branch: never on `main`, nor on a branch with an open PR, which could merge it. In its worktree, once you have looked through the new files for secrets (the repo is public), this pushes everything there, commits not pushed yet too, and leaves the branch and the files as they are:
+
+```sh
+( export GIT_INDEX_FILE=$(mktemp -u); git read-tree HEAD && git add -A && t=$(git write-tree) && c=$(git commit-tree "$t" -p HEAD -m "wip: <what>") && git push origin "$c:refs/heads/wip-$(basename "$PWD")-$(date +%m%d-%H%M)"; s=$?; rm -f "$GIT_INDEX_FILE"; exit $s )
+```
+
+A stray file in the main checkout (`~/code/KaijuFlow`) is named to the owner, not saved this way.
 
 ## A web page
 
@@ -68,6 +82,6 @@ When a session hands off to a fresh one: rules.md, [Fresh sessions at stopping p
 - a `/retro`'s fixes are merged;
 - in an `implement-spec` build whose plan says so (the spec's "Building it", for example #279's): after a wave of tickets has merged into the integration branch and the handoff note is pushed, and after a review round's fix-up is pushed. The task is the plan's resume command (`kf-next --raw "/mattpocock-skills:implement-spec #<spec> (resume from the handoff note)"`); the builder panes carry on across the handoff, and the new session re-arms `panewatch.py` and finds them by the names in the note.
 
-**Never at:** the middle of a check or a drill-down; the middle of a merge; a question to the owner or a `kf-alert` still open; a parallel build (`implement-spec`) whose plan does not say so, since its watcher and merges live in that session; between grilling, `/to-spec` and `/to-tickets`.
+**Never at:** the middle of a check or a drill-down; the middle of a merge; a question to the owner or a `kf-alert` still open; a parallel build (`implement-spec`) whose plan does not say so, since its watcher and merges live in that session; between grilling, `/to-spec` and `/to-tickets`; a `/milestone` plan before its first piece starts (it carries on in its own conversation).
 
 **The step:** update your lead's file `~/kaijuflow-notes/leads/<ticket>.md` and your line in the index's "Next command" (never another lead's: only `/milestone` marks those); save them with `kf-save-notes "<what changed>" NEXT_SESSION.md leads/<ticket>.md`, plus any other notes file of yours (it commits and pushes only the files named, a removed one too; never `git add -A`, a pull with autostash or a commit by hand there, since other sessions write in the same folder); then `~/.local/bin/kf-next "<task>"`, the task of your "Next command" line (`phase 2 of #183`; a line that is a `/` command goes as it is, with `--raw`). Only a task a plan already gives the go for: when the next step needs the owner, stop and `kf-alert` them instead. `kf-next` refuses uncommitted changes, a note not pushed, or an index or own lead file over 4,000 characters (it names what to trim: `/kf-prune-note`), opens the new session beside this one, checks its turn started and closes this pane 20 s later (it stays open when the owner types in it). It also refuses during a live check or a merge, with a question open and while something is typed here: run it again once that is over. Too long: trim, save with `kf-save-notes` and run it again. When it refuses or fails for anything else, say why in one line and stop.

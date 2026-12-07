@@ -5,13 +5,13 @@
  * Handles URL construction for every kind of result:
  *   - Indexer results (play URL to the stream handler, with Regeneration groups)
  *
- * Also handles Regeneration group creation and binge/auto-play group computation.
+ * Also handles Regeneration group creation and the binge tag.
  */
 
 import crypto from 'crypto';
 import { config } from '../config/index.js';
 import { parseQuality, parseCodec, parseSource, parseVisualTag, parseAudioTag, parseReleaseGroup, parseCleanTitle, parseYear, parseEdition, parseLanguage, resolutionToDisplay, formatBytes, formatAge, formatBitrate, parseDurationAttr, buildStreamFilename } from '../parsers/metadataParsers.js';
-import type { Stream, AutoPlayConfig } from '../types.js';
+import type { Stream } from '../types.js';
 import { requestContext } from '../requestContext.js';
 import { createRegenerationGroup, regenerationGroupCount, isPlayEntryActive, type RegenerationCandidate } from '../play/index.js';
 import { releaseSourcesOf } from './kaijuSearch.js';
@@ -74,6 +74,9 @@ export function candidatesOf(allResults: any[]): RegenerationCandidate[] {
     });
 }
 
+/** Auto-play, always on (#451): Stremio plays the next episode by itself from an entry with the same binge tag. */
+const BINGE_GROUP = 'kaijuflow';
+
 /**
  * Build Stremio Stream objects from processed search results.
  */
@@ -85,9 +88,6 @@ export function buildStreams(ctx: StreamBuildContext): StreamBuildOutput {
   // Regeneration group exists (the Play entry off, evicted, or post-restart).
   const ty = toContentType(type);
   const streamManifestKey = requestContext.getStore()?.manifestKey || '';
-
-  // Build auto-play / binge group settings
-  const autoPlay: AutoPlayConfig = config.autoPlay || { enabled: true, method: 'firstFile' as const, attributes: ['resolution', 'quality', 'edition'] as ('resolution' | 'quality' | 'edition')[] };
 
   // Create the Regeneration group (the next NZB on failure)
   let regenerationGroupId: string | undefined;
@@ -106,8 +106,7 @@ export function buildStreams(ctx: StreamBuildContext): StreamBuildOutput {
 
   const streams: Stream[] = [];
 
-  for (let streamIndex = 0; streamIndex < allResults.length; streamIndex++) {
-    const result = allResults[streamIndex];
+  for (const result of allResults) {
     const resolution = parseQuality(result.title);
     const resolutionDisplay = resolutionToDisplay(resolution);
     const quality = parseSource(result.title);
@@ -157,29 +156,6 @@ export function buildStreams(ctx: StreamBuildContext): StreamBuildOutput {
       config.entryStyle
     );
 
-    // Compute bingeGroup for auto-play / binge watching
-    let bingeGroup: string | undefined;
-    if (autoPlay.enabled && type === 'series') {
-      bingeGroup = 'kaijuflow';
-      switch (autoPlay.method) {
-        case 'matchingFile': {
-          const attrs = (autoPlay.attributes || ['resolution', 'quality', 'releaseGroup']);
-          const attrMap: Record<string, string> = {
-            resolution, quality, encode, visualTag, audioTag, releaseGroup, indexer, edition,
-          };
-          const parts = attrs
-            .map(a => attrMap[a])
-            .filter(v => v && v !== 'Unknown' && v !== 'Standard');
-          if (parts.length > 0) bingeGroup += `|${parts.join('|')}`;
-          break;
-        }
-        case 'matchingIndex':
-          bingeGroup += `|${streamIndex}`;
-          break;
-        // 'firstFile': all streams get the same bingeGroup (just 'kaijuflow')
-      }
-    }
-
     // Every result gets a play URL that hands the Source to the Backend when the user clicks play.
     // Single-param tile URL. Infuse and other iOS external-player handoff
     // chains truncate everything after the first `&` in the URL they
@@ -206,7 +182,7 @@ export function buildStreams(ctx: StreamBuildContext): StreamBuildOutput {
       name: streamName,
       title: streamTitle,
       url: `${base}?t=${tileT}`,
-      behaviorHints: { notWebReady: false, bingeGroup },
+      behaviorHints: { notWebReady: false, bingeGroup: type === 'series' ? BINGE_GROUP : undefined },
     });
   }
 
@@ -232,8 +208,6 @@ export function buildStreams(ctx: StreamBuildContext): StreamBuildOutput {
       ...(regenerationGroupId ? { fbg: regenerationGroupId } : {}),
     });
     const playUrl = `${getBaseUrl()}${getPathPrefix()}/${streamManifestKey}/play/stream/${PLAY_ENTRY_PATH}?t=${playT}`;
-    // bingeGroup matches regular tiles so cross-episode auto-play can continue through the Play entry.
-    const playBingeGroup = autoPlay.enabled && autoPlay.method === 'firstFile' ? 'kaijuflow' : undefined;
     const playDisplay = playEntryDisplay();
     streams.unshift({
       name: playDisplay.name,
@@ -241,7 +215,8 @@ export function buildStreams(ctx: StreamBuildContext): StreamBuildOutput {
       url: playUrl,
       behaviorHints: {
         notWebReady: false,
-        bingeGroup: playBingeGroup,
+        // As a series' entries': auto-play can go on to the next episode through the Play entry.
+        bingeGroup: BINGE_GROUP,
       },
     });
   }

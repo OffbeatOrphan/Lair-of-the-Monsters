@@ -67,13 +67,13 @@ export async function createFakeAltmount(listen) {
    * With a fake news server: an NZB naming one file, 3 segments, its articles on
    * the news server unless `dead` (articles missing, as on Newshosting in #189).
    */
-  const checkableNzb = (tag, fileName, { dead = false } = {}) => {
+  const checkableNzb = (tag, fileName, { dead = false, articleBytes = 750000 } = {}) => {
     const ids = [1, 2, 3].map(n => `${tag}-s${n}@fake`);
     if (!dead) for (const id of ids) news.articles.set(id, Buffer.alloc(200, 0x41));
     const subject = `[1/1] - &quot;${fileName.replace(/&/g, '&amp;')}&quot; yEnc (1/3)`;
     return `<?xml version="1.0" encoding="UTF-8"?>\n<nzb xmlns="http://www.newzbin.com/DTD/2003/nzb"><head><meta type="kf-tag">${tag}</meta></head>\n` +
       `<file poster="kf@fake" date="1700000000" subject="${subject}"><groups><group>alt.binaries.synthetic</group></groups><segments>` +
-      ids.map((id, i) => `<segment bytes="750000" number="${i + 1}">${id}</segment>`).join('') + `</segments></file>\n</nzb>\n`;
+      ids.map((id, i) => `<segment bytes="${articleBytes}" number="${i + 1}">${id}</segment>`).join('') + `</segments></file>\n</nzb>\n`;
   };
 
   /**
@@ -263,10 +263,9 @@ export async function createFakeAltmount(listen) {
     /** Register a movie Source with a second video beside the film (`file`, `besideFile`: their names). As real AltMount
      *  v0.4.0 does (`listStremioMediaFiles`), the reply offers both, sorted by name (#614). */
     addMovieBeside(tag, title, media, file, besideFile, besideMedia) {
-      const nzb = this.addMovie(tag, title, media, { file });
+      // A film's size by the NZB's count: real AltMount drops a file named as a sample up to 200 MiB (#624).
+      const nzb = this.addMovie(tag, title, media, { file, articleBytes: 1_000_000_000 });
       sources.get(tag).beside = [{ media: besideMedia, path: `/movies/${title}/${besideFile}` }];
-      // The film's name in the NZB has no "sample" in it, which the health check would not take for a video.
-      if (news) sources.get(tag).nzb = checkableNzb(tag, `${tag}.mkv`);
       return nzb;
     },
     /**
