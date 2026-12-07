@@ -128,6 +128,7 @@ class Gatherer:
                  test_dir=DEFAULT_TEST_DIR, parts=PARTS, list_worktrees=None, fixes=None, start_agent=None, check_agent=None,
                  docker=None, transcripts=board_agents.TRANSCRIPTS):
         self.run_gh, self.clock, self.list_agents = run_gh, clock, list_agents or board_agents.herdr_agents
+        self.name_app = app_name if run_gh is gh else lambda repo: repo  # a test's GitHub has one repo
         self.list_worktrees = list_worktrees or board_agents.worktrees
         self.check_agent, self.docker, self.transcripts = check_agent, docker, transcripts
         self.notes, self.runs, self.proc, self.test_dir, self.parts = notes, runs, proc, test_dir, parts
@@ -153,7 +154,7 @@ class Gatherer:
 
         def read():
             self.repo = self.repo or repo_name(self.run_gh)
-            self.app = self.app or app_name(self.repo)
+            self.app = self.app or self.name_app(self.repo)
             return read_tracker(self.repo, self.run_gh, self.parts, self.app)
 
         def restart():  # the board's own GitHub reader, afresh: the repository asked again

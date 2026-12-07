@@ -64,6 +64,16 @@ class WhereGhIsAskedTest(TwoReposCase):
                 self.assertEqual(self.run_code(code), where)
 
 
+    def test_the_real_board_names_both_repos(self):
+        with open(os.path.join(self.top, 'bin', 'gh'), 'w') as f:
+            f.write('#!/bin/sh\n[ "$1" = repo ] && { printf \'{"owner":{"login":"o"},"name":"%s"}\' "$(basename "$(pwd -P)")"; exit; }\n'
+                    f'echo "$*" > {self.top}/asked; echo \'{{"data": {{}}}}\'\n')
+        self.assertEqual(self.run_code('import statusboard; g = statusboard.Gatherer(notes="/no/notes"); g._tracker(); print(g.repo, g.app)'),
+                         f'o/{os.path.basename(os.path.realpath(apprepo.WORKSHOP))} o/app')
+        with open(os.path.join(self.top, 'asked')) as f:
+            self.assertIn('prs: repository(owner:"o",name:"app")', f.read())
+
+
 class BothReposTest(TwoReposCase):
     def test_a_commit_is_looked_for_in_both(self):
         here = self.git(apprepo.WORKSHOP, 'rev-parse', 'HEAD')
@@ -95,8 +105,8 @@ class TicketsOfAPullRequestTest(unittest.TestCase):
 
     def test_with_one_repo_githubs_own_links_count(self):
         pr = {'body': 'Workshop ticket: 575', 'closingIssuesReferences': [{'number': 7}]}
-        self.assertEqual(apprepo.tickets_of(pr, two=False), [7])
-        self.assertEqual(apprepo.tickets_of(pr, two=True), [575])
+        self.assertEqual(apprepo.tickets_of(pr, ['/one']), [7])
+        self.assertEqual(apprepo.tickets_of(pr, ['/one', '/two']), [575])
 
 
 class BoardTest(unittest.TestCase):

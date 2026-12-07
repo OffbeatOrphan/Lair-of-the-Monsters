@@ -117,7 +117,7 @@ class GitHub:
         yield self.branch('main')
         for pr in self.prs if ticket else ():
             name = pr['headRefName']
-            if name != own and name in self.heads and ticket in apprepo.tickets_of(pr):
+            if name != own and name in self.heads and ticket in apprepo.tickets_of(pr, kf_state.repos()):
                 yield self.branch(name)
 
 
