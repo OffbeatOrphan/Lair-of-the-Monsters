@@ -149,6 +149,7 @@ try {
     assert.deepEqual([await state.count(), await open.getByRole('region', { name: 'KaijuFlow is not back' }).count()], [1, 0]);
     helper.tell(taken, 'nothing changed', '0.1.2', '0.1.1', 'KaijuFlow 0.1.1 did not start.');
     await world.restart();
+    helper.ahead(10); // a result of the same 2 seconds would count for the next click
     await open.close();
     await visit();
     await going.getByRole('button', { name: 'Close' }).click();
@@ -234,6 +235,7 @@ try {
       assert.deepEqual(tried, ['cors200', 'refused', 'refused', 'refused', 'refused', 'refused']);
       assert.equal(helper.request(), null);
       for (const address of [`http://localhost:${port}`, `http://localhost:${proxy.address().port}`]) {
+        helper.ahead(10);
         await other.goto(address + '/account');
         await other.getByRole('button', { name: 'Go back to 0.1.1', exact: true }).click();
         await other.getByText(WORKING, { exact: true }).waitFor();
