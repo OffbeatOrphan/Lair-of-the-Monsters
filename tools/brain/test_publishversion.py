@@ -33,13 +33,16 @@ INSTALLER = os.path.normpath(os.path.join(HERE, '..', '..', 'installer'))  # the
 sys.path.insert(0, INSTALLER)
 import kaijuflow  # noqa: E402  the Installer's program (spec #565), as the Release's lines run it
 import test_install  # noqa: E402  its stand-in laptop
+import test_signature  # noqa: E402  throwaway keys for the owner's signature (#703)
 
 with open(os.path.join(INSTALLER, 'kaijuflow.py')) as _f:
     PROGRAM = _f.read()  # the repo's own program: the made-up checkout carries it as the tagged commit's
+KEYS = [test_signature.ThrowawayKey().public for _ in range(2)]  # in the made-up checkout, as the owner's main and spare
 # The Release page's two lines, as the owner copies them: each downloads that Version's program from its own Release
-# with Python (already on Ubuntu, and all the program needs), then runs it with sudo.
-LINE = ('python3 -c "import urllib.request; urllib.request.urlretrieve(\'https://github.com/ReyesPascal/KaijuFlow/releases/'
-        'download/{tag}/kaijuflow.py\', \'kaijuflow.py\')" && sudo python3 kaijuflow.py {command}')
+# with Python (already on Ubuntu, and all the program needs), then runs it with sudo, and with -I, so root imports nothing
+# from the terminal's folder (#706).
+LINE = ('python3 -I -c "import urllib.request; urllib.request.urlretrieve(\'https://github.com/ReyesPascal/KaijuFlow/releases/'
+        'download/{tag}/kaijuflow.py\', \'kaijuflow.py\')" && sudo python3 -I kaijuflow.py {command}')
 
 # The development compose file's lines the Version's compose file is made from (a cut-down docker-compose.yml)
 DEV_COMPOSE = f"""# KaijuFlow with its built-in AltMount: `docker compose up -d`, then open http://<this machine>:1337.
@@ -201,6 +204,7 @@ class Repo:
         self.write('docker-compose.yml', DEV_COMPOSE)
         os.makedirs(os.path.join(self.root, 'installer'))
         self.write('installer/kaijuflow.py', PROGRAM)
+        self.write('installer/rescue.py', test_signature.rescue_program(*KEYS))
         self.git('add', '-A')
         self.git('commit', '-q', '-m', 'start')
 
@@ -279,6 +283,21 @@ class TagTest(PublishCase):
             self.assertIn(f'Version {tag[1:]} is already published, and a published number is never built again', said)
             self.assertEqual(outputs, {}, tag)
 
+    def test_a_tag_without_the_owners_two_keys_is_refused(self):
+        """A Version whose rescue program lacks them would leave its laptops taking no update ever again (#703)."""
+        rsa = test_signature.ThrowawayKey('RSA').public
+        for keys in ((), KEYS[:1], (KEYS[0], KEYS[0]), (KEYS[0], ''), (KEYS[0], KEYS[1][:-4]), (KEYS[0], 'é'), (KEYS[0], rsa),
+                     (*KEYS, 'x')):
+            self.repo.write('installer/rescue.py', test_signature.rescue_program(*keys))
+            code, said, outputs = self.run_step('tag', 'v0.1.0', FakeGitHub())
+            self.assertEqual(code, 1, keys)
+            self.assertIn("the owner's main and spare key are not both in installer/rescue.py", said)
+            self.assertEqual(outputs, {}, keys)
+        os.remove(os.path.join(self.repo.root, 'installer', 'rescue.py'))
+        code, said, outputs = self.run_step('tag', 'v0.1.0', FakeGitHub())
+        self.assertEqual((code, outputs), (1, {}), said)
+        self.assertIn('installer/rescue.py', said)
+
     def test_drafts_and_other_numbers_do_not_refuse_a_tag(self):
         releases = [release(1, 'v0.1.0', draft=True), release(2, 'v0.1.0-test.1', prerelease=True),
                     release(3, 'v0.0.9')]
@@ -331,19 +350,41 @@ class DraftTest(PublishCase):
         made, _ = self.draft('v0.1.0')
         self.assertEqual(made['name'], 'KaijuFlow 0.1.0')
         self.assertFalse(made['prerelease'])
-        self.assertEqual(sorted(made['assets']), ['docker-compose.yml', 'kaijuflow-version.json', 'kaijuflow.py'])
+        self.assertEqual(sorted(made['assets']), ['docker-compose.yml', 'kaijuflow-version.json', 'kaijuflow.py',
+                                                  'rescue.py'])
 
     def test_a_test_tag_makes_a_pre_release_draft(self):
         made, _ = self.draft('v0.1.0-test.1')
         self.assertTrue(made['prerelease'])
         self.assertEqual(made['name'], 'KaijuFlow 0.1.0-test.1 (Test Version)')
 
-    def test_the_version_file_holds_number_commit_and_both_fingerprints(self):
+    def test_the_version_file_holds_number_commit_and_both_images_fingerprints(self):
         """The candidate's fingerprint as the registry gives it back, AltMount's from the development compose file's pin."""
         made, _ = self.draft('v0.1.0-test.1', registry={'0.1.0-test.1-candidate': DIGEST, '0.1.0-candidate': OTHER_DIGEST})
-        self.assertEqual(json.loads(made['assets']['kaijuflow-version.json']),
+        v = json.loads(made['assets']['kaijuflow-version.json'])
+        self.assertEqual({k: v[k] for k in ('version', 'commit', 'kaijuflow', 'altmount')},
                          {'version': '0.1.0-test.1', 'commit': self.repo.head(), 'kaijuflow': f'{IMAGE}@{DIGEST}',
                           'altmount': AM})
+
+    def test_the_version_file_names_every_file_of_the_release_by_fingerprint_and_where_to_look_for_versions(self):
+        """#575: the fingerprints are of the files as they are on the draft, byte for byte."""
+        made, _ = self.draft('v0.1.0')
+        v = json.loads(made['assets']['kaijuflow-version.json'])
+        for part, name in (('compose', 'docker-compose.yml'), ('helper', 'kaijuflow.py'), ('rescue', 'rescue.py')):
+            self.assertEqual(v[part], 'sha256:' + hashlib.sha256(made['assets'][name].encode()).hexdigest(), part)
+        self.assertEqual(made['assets']['rescue.py'], test_signature.rescue_program(*KEYS))  # the tagged commit's
+        self.assertEqual(v['place'], 'https://api.github.com/repos/ReyesPascal/KaijuFlow/releases')
+
+    def test_a_commit_without_one_of_the_two_programs_makes_no_draft(self):
+        for name in ('kaijuflow.py', 'rescue.py'):
+            with self.subTest(name=name):
+                os.rename(os.path.join(self.repo.root, 'installer', name), os.path.join(self.repo.root, name))
+                github = FakeGitHub([release(7, 'v0.1.0', draft=True)], {'0.1.0-candidate': DIGEST})
+                code, said, _ = self.run_step('draft', 'v0.1.0', github)
+                os.rename(os.path.join(self.repo.root, name), os.path.join(self.repo.root, 'installer', name))
+                self.assertEqual(code, 1)
+                self.assertIn(f'the tagged commit has no installer/{name}', said)
+                self.assertEqual([r['id'] for r in github.releases], [7])
 
     def test_the_compose_file_is_project_kaijuflow_with_both_images_by_fingerprint(self):
         made, _ = self.draft('v0.1.0')
@@ -400,10 +441,10 @@ class DraftTest(PublishCase):
         made, _ = self.draft('v0.1.0')
         self.assertEqual(made['assets']['kaijuflow.py'], PROGRAM)
         self.assertEqual(install_lines(made['body']), [
-            'python3 -c "import urllib.request; urllib.request.urlretrieve(\'https://github.com/ReyesPascal/KaijuFlow/'
-            'releases/download/v0.1.0/kaijuflow.py\', \'kaijuflow.py\')" && sudo python3 kaijuflow.py install v0.1.0',
-            'python3 -c "import urllib.request; urllib.request.urlretrieve(\'https://github.com/ReyesPascal/KaijuFlow/'
-            'releases/download/v0.1.0/kaijuflow.py\', \'kaijuflow.py\')" && sudo python3 kaijuflow.py remove'])
+            'python3 -I -c "import urllib.request; urllib.request.urlretrieve(\'https://github.com/ReyesPascal/KaijuFlow/'
+            'releases/download/v0.1.0/kaijuflow.py\', \'kaijuflow.py\')" && sudo python3 -I kaijuflow.py install v0.1.0',
+            'python3 -I -c "import urllib.request; urllib.request.urlretrieve(\'https://github.com/ReyesPascal/KaijuFlow/'
+            'releases/download/v0.1.0/kaijuflow.py\', \'kaijuflow.py\')" && sudo python3 -I kaijuflow.py remove'])
         self.assertNotIn(publishversion.INSTALLER_PLACE, made['body'])
 
     def test_a_test_versions_lines_carry_its_test_tag(self):
@@ -423,7 +464,7 @@ class DraftTest(PublishCase):
         self.assertEqual(again['assets']['kaijuflow.py'], newer)
         self.assertEqual(install_lines(again['body']), [LINE.format(tag='v0.1.0-test.1', command='install v0.1.0-test.1'),
                                                         LINE.format(tag='v0.1.0-test.1', command='remove')])
-        self.assertEqual(again['body'].count('sudo python3 kaijuflow.py'), 2)
+        self.assertEqual(again['body'].count('sudo python3 -I kaijuflow.py'), 2)
 
     def test_the_lines_install_and_remove_this_version_from_its_own_release(self):
         """The owner's terminal: the line's download, run against the draft's files, then the program it fetched, run on
@@ -443,7 +484,7 @@ class DraftTest(PublishCase):
         laptop.downloads = dict(release_files)
         for line, command in ((install, ['install', tag]), (remove, ['remove'])):
             words = shlex.split(line)
-            self.assertEqual(words[:2] + words[3:], ['python3', '-c', '&&', 'sudo', 'python3', 'kaijuflow.py', *command])
+            self.assertEqual(words[:3] + words[4:], ['python3', '-I', '-c', '&&', 'sudo', 'python3', '-I', 'kaijuflow.py', *command])
             terminal = tempfile.mkdtemp(prefix='publishversion-terminal-')
             self.addCleanup(shutil.rmtree, terminal, True)
 
@@ -451,17 +492,18 @@ class DraftTest(PublishCase):
                 with open(os.path.join(terminal, name), 'wb') as f:
                     f.write(release_files[url])
             with mock.patch('urllib.request.urlretrieve', fetch):
-                exec(words[2], {})
+                exec(words[3], {})
             with open(os.path.join(terminal, 'kaijuflow.py')) as f:
                 self.assertEqual(f.read(), PROGRAM)  # the Installer's program is this one: `kaijuflow` below
             said = io.StringIO()
             with contextlib.redirect_stdout(said), contextlib.redirect_stderr(said):
-                code = kaijuflow.main(words[7:], laptop)
+                code = kaijuflow.main(words[9:], laptop)
             self.assertEqual(code, 0, said.getvalue())
             if command[0] == 'install':
                 with open(os.path.join(home, 'kaijuflow', 'docker-compose.yml')) as f:
                     self.assertEqual(f.read(), made['assets']['docker-compose.yml'])
-        self.assertEqual(sorted(os.listdir(os.path.join(home, 'kaijuflow'))), ['.env', 'altmount', 'config', 'docker-compose.yml'])
+        self.assertEqual(sorted(os.listdir(os.path.join(home, 'kaijuflow'))),
+                         ['.env', 'altmount', 'config', 'docker-compose.yml', 'kaijuflow-version.json'])
 
     def test_the_first_version_lists_every_merged_pull_request(self):
         self.repo.merge_pr(1, 'first', 'The first change')
@@ -533,6 +575,14 @@ class PublishTest(PublishCase):
         self.assertEqual(code, 0, said)
         self.assertEqual(github.registry['0.1.0'], DIGEST)
 
+    def test_0_1_0s_version_file_and_one_naming_every_part_are_both_accepted(self):
+        part = 'sha256:' + 'c' * 64
+        for more in ({}, {'compose': part, 'helper': part, 'rescue': part, 'place': 'https://example.invalid/releases'}):
+            github = self.published('v0.1.0', {**self.version_file('0.1.0'), **more}, {'0.1.0-candidate': DIGEST})
+            code, said, _ = self.run_step('publish', 'v0.1.0', github, event='release')
+            self.assertEqual(code, 0, said)
+            self.assertEqual(github.registry['0.1.0'], DIGEST)
+
     def test_a_release_without_a_usable_version_file_tags_nothing(self):
         for assets, words in (({}, 'holds no kaijuflow-version.json'),
                               ({'kaijuflow-version.json': json.dumps(self.version_file('0.1.0-test.1'))},
@@ -542,6 +592,8 @@ class PublishTest(PublishCase):
                                'its kaijuflow does not name an image by its fingerprint'),
                               ({'kaijuflow-version.json': json.dumps({**self.version_file('0.1.0'), 'commit': 'main'})},
                                'its commit is not a commit id'),
+                              ({'kaijuflow-version.json': json.dumps({**self.version_file('0.1.0'), 'rescue': 'x'})},
+                               'its rescue is not a fingerprint'),
                               ({'kaijuflow-version.json': json.dumps({**self.version_file('0.1.0'),
                                                                       'kaijuflow': 'ghcr.io/someone/kaijuflow@' + DIGEST})},
                                "is not KaijuFlow's image in " + IMAGE)):

@@ -34,9 +34,13 @@ _Avoid_: auto-installer (upstream's scripts), setup (that is first-time setup in
 What tells the owner a newer Version is out and, when the owner clicks, moves KaijuFlow and its AltMount to it, keeping their settings and going back by itself when the new Version fails its check (from #484; ADR 0017).
 _Avoid_: upgrade script, auto-update (when it asks first)
 
-**Helper**:
-The small service the Installer sets up on the laptop, outside Docker, run as root from a program only an administrator can change: it tells KaijuFlow the laptop's address and keeps the laptop awake while a video plays, reading only the few fixed files KaijuFlow leaves for it, as data (ADR 0016, ADR 0017); the Updater adds its updating to the same helper (from #574).
+**Kaiju Version Helper**:
+The small service the Installer sets up on the laptop, outside Docker, run as root from a program only an administrator can change; "the helper" for short. It tells KaijuFlow the laptop's address, keeps the laptop awake while a video plays, and looks for a newer Version when it starts and every 6 hours, reading only the few fixed files KaijuFlow leaves for it, as data (ADR 0016, ADR 0017). Every Version carries its own, which does the update to that Version, tested on a blank machine before the Version is published.
 _Avoid_: daemon, sidecar (it is not a container), updater (the Updater is the whole feature)
+
+**Rescue program**:
+The second small program on the laptop, beside the Kaiju Version Helper, which does no internet work: it puts the last working helper back when a new one does not work, and swaps in a helper KaijuFlow fetched when the owner's signature is right (ADR 0017).
+_Avoid_: second helper, watchdog
 
 **Beta**:
 The first Version the owner installs from GitHub with the Installer and uses every day, on the laptop and on the TV over home Wi-Fi (from #484).

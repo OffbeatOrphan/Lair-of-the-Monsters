@@ -1,5 +1,5 @@
 // The Account page (spec #323, #338): change the login (username and password in one form, the current password
-// confirms, the viewer stays signed in), turn sign-in on or off (owner, 2026-12-01), and the credits TMDB's and
+// confirms, the viewer stays signed in), turn sign-in on or off (owner, 2026-12-01), the Version part (#576), and the credits TMDB's and
 // TheTVDB's terms require, shown here once and nowhere else. Signed out, the login part is the app's sign-in (#326).
 import { useEffect, useState, type FormEvent } from 'react';
 import { useForm } from 'react-hook-form';
@@ -12,6 +12,7 @@ import { SignInForm } from '@/auth/SignIn';
 import { PasswordField } from '@/components/PasswordField';
 import { RecoveryKey } from '@/auth/RecoveryKey';
 import { api, setToken } from '@/lib/api';
+import { VersionBlock } from '@/version/VersionBlock';
 import tmdbLogo from '@/assets/tmdb-logo.svg';
 
 // Same minimum as the server's (src/auth/auth.ts MIN_PASSWORD_LENGTH).
@@ -266,8 +267,8 @@ function Credits() {
 export function AccountPage() {
   return (
     <div className="flex flex-col gap-6">
-      <PageHead title="Account" sub="Your login, and the credits KaijuFlow owes." />
-      <MainAndRail main={<Login />} rail={<Credits />} />
+      <PageHead title="Account" sub="Your login, the Version KaijuFlow runs, and the credits it owes." />
+      <MainAndRail main={<Login />} rail={<><VersionBlock /><Credits /></>} />
     </div>
   );
 }

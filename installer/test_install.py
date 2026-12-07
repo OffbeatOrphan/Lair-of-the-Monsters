@@ -40,6 +40,26 @@ def version_compose():
         return publishversion.version_compose(f.read(), '0.1.0', KF_IMAGE)[0]
 
 
+with open(kaijuflow.__file__, 'rb') as _f:
+    PROGRAM = _f.read()  # the program the tests run is the Version's own
+with open(os.path.join(REPO, 'installer', 'rescue.py'), 'rb') as _f:
+    RESCUE = _f.read()
+
+
+def release_files(tag, compose, signature=None):
+    """{address: bytes} of a Version's files on its Release, the Version file naming each by fingerprint (#575)."""
+    def fingerprint(data):
+        return 'sha256:' + hashlib.sha256(data).hexdigest()
+    version = {'version': tag[1:], 'commit': 'c' * 40, 'kaijuflow': KF_IMAGE, 'altmount': 'altmount@sha256:' + 'e' * 64,
+               'compose': fingerprint(compose.encode()), 'helper': fingerprint(PROGRAM), 'rescue': fingerprint(RESCUE),
+               'place': 'https://api.github.com/repos/ReyesPascal/KaijuFlow/releases'}
+    files = {'kaijuflow-version.json': json.dumps(version).encode(), 'docker-compose.yml': compose.encode(),
+             'kaijuflow.py': PROGRAM, 'rescue.py': RESCUE}
+    if signature is not None:
+        files['kaijuflow-version.json.sig'] = signature
+    return {RELEASE.replace(TAG, tag) + name: data for name, data in files.items()}
+
+
 class FakeLaptop(kaijuflow.Laptop):
     """The laptop with every outside question answered by hand. Docker's answers are the fields below; `ran` lists every
     command in order, `owners` every path given to the user, and `at_start` the folder as it was when compose started."""
@@ -50,10 +70,12 @@ class FakeLaptop(kaijuflow.Laptop):
         self.root = tempfile.mkdtemp(prefix='kf-root-')  # the laptop's own folders (/usr, /etc), made by the test
         self.docker, self.compose, self.daemon = True, True, True
         self.at_boot, self.sleep_type, self.sleep_timeout = 'enabled', "'nothing'", 'uint32 0'
+        self.openssl = (0, 'OpenSSL 3.0.13 30 Jan 2024 (Library: OpenSSL 3.0.13 30 Jan 2024)\n', '')
         self.listening, self.published = set(), []  # ports something listens on; `docker ps` Ports lines
         self.answers_after = 3  # health asks before KaijuFlow answers; None: it never does
         self.up_fails = None  # compose up's error, when it fails
-        self.downloads = {RELEASE + 'docker-compose.yml': version_compose().encode()}
+        self.up_too_slow = None  # compose up runs out of time: 'downloading', or 'starting', once its containers are made
+        self.downloads = release_files(TAG, version_compose())
         self.ran, self.owners, self.asked, self.at_start, self.clock = [], {}, [], None, 0.0
         # the network cards: name -> (a real card, its IPv4 address or None); the card the default route goes out on
         self.cards = {'lo': (False, '127.0.0.1'), 'enp3s0': (True, '192.168.1.20'), 'docker0': (False, '172.17.0.1')}
@@ -83,6 +105,9 @@ class FakeLaptop(kaijuflow.Laptop):
         path = os.readlink(f'/proc/self/fd/{fd}')  # the file or folder the change of owner really reaches
         inside = os.path.commonpath([path, self.home]) == self.home
         self.owners[os.path.relpath(path, self.home) if inside else '/' + os.path.relpath(path, self.root)] = (uid, gid)
+
+    def sync(self):
+        pass  # this machine's disks are not the test's
 
     # --- time
     def now(self):
@@ -156,13 +181,16 @@ class FakeLaptop(kaijuflow.Laptop):
     def card_address(self, name):
         return self.cards[name][1]
 
-    def download(self, url, timeout):
+    def download(self, url, timeout, biggest=None):
         self.asked.append(url)
         if url.startswith('http://localhost:'):
             return self.kaijuflow_answers(url)
         if url not in self.downloads:
-            raise kaijuflow.Unreachable('HTTP Error 404: Not Found')
-        return self.downloads[url]
+            raise kaijuflow.NotThere('Not Found')
+        return self.downloads[url][:biggest]
+
+    def ask_kaijuflow(self, port, page, limit, biggest):
+        return self.download(f'http://localhost:{port}{page}', limit, biggest)
 
     def kaijuflow_answers(self, url):
         port = int(url.split(':')[2].split('/')[0])
@@ -220,7 +248,11 @@ class FakeLaptop(kaijuflow.Laptop):
             return self.docker_image_rm(argv[3])
         if argv[:2] == ['docker', 'compose'] and 'up' in argv:
             self.at_start = snapshot(cwd)
-            self.compose_up(cwd)
+            if self.up_too_slow != 'downloading':  # compose downloads every image before it makes anything
+                self.compose_up(cwd)
+            if self.up_too_slow:  # the real runner, on a program that outlasts its limit
+                with mock.patch.object(self, 'run_limit', 0.05):
+                    return super().run(['sleep', '30'])
             return (1, '', self.up_fails) if self.up_fails else (0, '', '')
         if argv[:2] == ['docker', 'compose'] and 'ps' in argv:
             return 0, ('{"Service":"altmount","State":"running","Health":"healthy"}\n'
@@ -229,8 +261,10 @@ class FakeLaptop(kaijuflow.Laptop):
             log = [f'kaijuflow-1  | log line {i}' for i in range(1, 101)]
             tail = int(argv[argv.index('--tail') + 1]) if '--tail' in argv else len(log)
             return 0, '\n'.join(log[-tail:]) + '\n', ''
-        if argv[0] == 'systemctl' and argv[1] in ('daemon-reload', 'enable', 'restart', 'disable'):
+        if argv[0] == 'systemctl' and argv[1] in ('daemon-reload', 'enable', 'restart', 'disable', 'start', 'stop'):
             return 0, '', ''
+        if argv == ['/usr/bin/openssl', 'version']:
+            return self.openssl
         if argv[:2] == ['systemctl', 'is-enabled']:
             return (0 if self.at_boot == 'enabled' else 1), self.at_boot + '\n', ''
         if 'gsettings' in argv:
@@ -244,14 +278,14 @@ class FakeLaptop(kaijuflow.Laptop):
     # --- Docker's own things (#570)
     def compose_up(self, folder):
         """What compose up leaves: the folder's images pulled, its network, and its two containers, running; when compose
-        up fails, AltMount unhealthy and KaijuFlow made but never started (a half install)."""
+        up fails or runs out of time, AltMount running and KaijuFlow made but never started (a half install)."""
         with open(os.path.join(folder, 'docker-compose.yml')) as f:
             text = f.read()
         project = re.search(r'^name: (\S+)$', text, re.M).group(1)
         refs = dict(re.findall(r'^  (\w+):\n(?:    .*\n|\s*\n|    #.*\n)*?    image: (\S+)$', text, re.M))
         self.images.update(stored(r) for r in refs.values())
         self.networks = [n for n in self.networks if n[0] != f'{project}_default'] + [(f'{project}_default', project)]
-        for name, state in (('altmount', 'running'), ('kaijuflow', 'created' if self.up_fails else 'running')):
+        for name, state in (('altmount', 'running'), ('kaijuflow', 'created' if self.up_fails or self.up_too_slow else 'running')):
             self.containers = [c for c in self.containers if c['name'] != f'{project}-{name}-1']
             self.containers.append(dict(name=f'{project}-{name}-1', project=project, state=state, working_dir=folder,
                                         image=refs[name]))
@@ -403,7 +437,8 @@ class FirstInstall(Install):
         self.assertEqual(values(folder['.env']), {'KAIJUFLOW_PORT': '1337', 'KAIJUFLOW_UID': str(UID),
                                                   'KAIJUFLOW_GID': str(GID)})
         # config/helper.json: the desktop's sleep fact, written before the helper starts writing the same file (#567)
-        self.assertEqual(sorted(folder), ['.env', 'altmount/', 'config/', 'config/helper.json', 'docker-compose.yml'])
+        self.assertEqual(sorted(folder), ['.env', 'altmount/', 'config/', 'config/helper-alive', 'config/helper.json',
+                                          'docker-compose.yml', 'kaijuflow-version.json'])
         made = {'kaijuflow', *(os.path.join('kaijuflow', f.rstrip('/')) for f in folder)}
         self.assertEqual({p: self.laptop.owners.get(p) for p in made}, {p: (UID, GID) for p in made})
         self.assertIn(RELEASE + 'docker-compose.yml', self.laptop.asked)
@@ -415,13 +450,6 @@ class FirstInstall(Install):
         self.assertEqual(code, 2)
         self.made_nothing()
         self.assertEqual(self.laptop.asked, [])
-
-    def test_a_release_without_the_compose_file_stops_and_makes_nothing(self):
-        self.laptop.downloads.clear()
-        code, out = self.install()
-        self.assertEqual(code, 1)
-        self.assertIn(f"Could not download KaijuFlow {TAG}'s compose file", out)
-        self.made_nothing()
 
 
 class Port(Install):
@@ -551,6 +579,29 @@ class Start(Install):
                       out)
         self.assert_says_what_is_not_running(out)
 
+    def test_a_download_that_runs_out_of_time_says_to_copy_the_install_line_again_which_carries_on(self):
+        self.laptop.up_too_slow = 'downloading'
+        code, out = self.install()
+        self.assertEqual(code, 1)
+        self.assertIn('Copy the install line again: it carries on', out)
+        self.assertNotIn('removal line', out)
+        self.assertNotIn('KaijuFlow does not answer', out)  # nothing was started yet
+        self.assertNotIn('KaijuFlow is running.', out)
+        self.laptop.up_too_slow = None
+        code, out = self.install()
+        self.assertEqual(code, 0, out)
+        self.assertIn('KaijuFlow is running.', out)
+
+    def test_a_start_that_runs_out_of_time_with_a_container_running_leads_to_the_removal_line(self):
+        """The install line refuses while a container of KaijuFlow's runs, so it is not the advice here."""
+        self.laptop.up_too_slow = 'starting'
+        code, out = self.install()
+        self.assertEqual(code, 1)
+        self.assertIn('KaijuFlow did not start:', out)
+        self.assert_says_what_is_not_running(out)
+        self.assertIn('the removal line on the Release page takes it off', out)
+        self.assertNotIn('Copy the install line again', out)
+
 
 class Icon(Install):
     def test_a_desktop_entry_with_kaijuflows_own_icon_opens_kaijuflow_on_its_port_all_the_users(self):
@@ -594,6 +645,15 @@ class ChecksThatChangeNothing(Install):
         self.assertIn('Docker does not start when the laptop starts', out)
         self.assertIn('sudo systemctl enable docker.service containerd.service', out)
         self.assertIn(['systemctl', 'is-enabled', 'docker.service'], self.laptop.ran)
+
+    def test_an_openssl_too_old_to_check_a_signature_or_none_is_said(self):
+        self.assertNotIn('OpenSSL', self.install()[1])
+        for answer in ((0, 'OpenSSL 1.1.1f  31 Mar 2020\n', ''), (127, '', 'No such file or directory')):
+            self.setUp()
+            self.laptop.openssl = answer
+            code, out = self.install()
+            self.assertEqual(code, 0, out)
+            self.assertIn('KaijuFlow cannot update itself on this laptop', out)
 
     def test_docker_starting_at_boot_says_nothing_of_it(self):
         self.assertNotIn('Docker does not start', self.install_ok())
@@ -657,8 +717,8 @@ class HelpersService(Install):
         self.assertEqual(self.laptop.owners.get('/etc/systemd/system/kaijuflow-helper.service'), (0, 0))
         self.assertEqual(os.stat(os.path.join(self.laptop.root, 'etc/systemd/system/kaijuflow-helper.service')).st_mode
                          & 0o777, 0o644)
-        service = [a for a in self.laptop.ran if a[0] == 'systemctl' and 'is-enabled' not in a]
-        self.assertEqual(service, [['systemctl', 'daemon-reload'], ['systemctl', 'enable', 'kaijuflow-helper.service'],
+        service = [a for a in self.laptop.ran if a[0] == 'systemctl' and a[1] not in ('is-enabled', 'stop')]
+        self.assertEqual(service[:3], [['systemctl', 'daemon-reload'], ['systemctl', 'enable', 'kaijuflow-helper.service'],
                                    ['systemctl', 'restart', 'kaijuflow-helper.service']])
         # set up before KaijuFlow starts (spec, install step 5), so its address is there when KaijuFlow first answers
         self.assertLess(self.laptop.ran.index(service[-1]), [i for i, a in enumerate(self.laptop.ran) if 'up' in a][0])
@@ -888,7 +948,7 @@ class SecondInstall(DockerWorld):
         kept = self.installed()
         self.assertEqual(self.remove()[0], 0)
         newer = version_compose().replace(KF_IMAGE, KF_IMAGE.replace('a' * 64, 'b' * 64))
-        self.laptop.downloads[RELEASE + 'docker-compose.yml'] = newer.encode()
+        self.laptop.downloads = release_files(TAG, newer)
         self.laptop.listening = set(listening)
         return kept, newer
 
@@ -941,7 +1001,7 @@ class SettingsCopiedFirst(DockerWorld):
         self.copies = os.path.join(self.folder, 'copies')
         with open(os.path.join(REPO, 'docker-compose.yml')) as f:
             text = publishversion.version_compose(f.read(), '0.1.1', self.NEXT_IMAGE)[0]
-        self.laptop.downloads[RELEASE.replace(TAG, self.NEXT) + 'docker-compose.yml'] = text.encode()
+        self.laptop.downloads.update(release_files(self.NEXT, text))
 
     def install_tag(self, tag):
         self.laptop.asked.clear()
@@ -1091,7 +1151,7 @@ class SettingsCopiedFirst(DockerWorld):
 
     def test_a_copy_cut_off_leaves_nothing_and_one_a_power_cut_left_goes_at_the_next_install(self):
         self.used_and_removed()
-        with mock.patch.object(shutil, 'copyfileobj', side_effect=KeyboardInterrupt), self.assertRaises(KeyboardInterrupt):
+        with mock.patch.object(kaijuflow, 'like', side_effect=KeyboardInterrupt), self.assertRaises(KeyboardInterrupt):
             self.install_tag(self.NEXT)  # Ctrl-C
         self.assertEqual(os.listdir(self.copies), [])
         os.makedirs(os.path.join(self.copies, '.2026-12-06-120000-0.1.0.part', 'config'))
@@ -1138,6 +1198,7 @@ class SettingsCopiedFirst(DockerWorld):
         code, out = self.install_tag(self.NEXT)
         self.assertEqual(code, 0, out)
         self.assertIn('altmount/metadata/film/a.meta', at_up)
+        self.assertEqual(at_up.pop('config/helper-alive')[0], (UID, GID))  # empty: only its time counts (#704)
         facts = at_up.pop('config/helper.json')  # the laptop's facts, no secret: the helper writes it anew
         self.assertEqual(facts[0], (UID, GID))
         self.assertEqual(at_up, {p: ((UID, GID), 0) for p in at_up})
@@ -1191,8 +1252,8 @@ class LinksInTheFolder(DockerWorld):
         with open(os.path.join(self.folder, 'config', 'helper.json')) as f:
             self.assertEqual(json.load(f), {'desktopSleepsWhenPluggedIn': True})
 
-    def test_a_link_at_the_folders_values_or_compose_file_is_never_written_through(self):
-        for name in ('.env', 'docker-compose.yml'):
+    def test_a_link_at_the_folders_values_compose_file_or_version_file_is_never_written_through(self):
+        for name in ('.env', 'docker-compose.yml', 'kaijuflow-version.json'):
             with self.subTest(name=name):
                 os.makedirs(self.folder, exist_ok=True)
                 self.plant(name)

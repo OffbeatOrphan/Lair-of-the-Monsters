@@ -1,0 +1,527 @@
+"""Tests for the blank machine's test before every publish (#707, spec #574): `versiontest.py <number>`.
+
+The command runs as the lead runs it, with stand-ins around it in a throwaway folder: `gh` (a Release is a folder), the blank
+machine (`~/kf-test-machine`, whose `ssh` runs the line here, with a root folder, a home folder, `docker`, `apt-get`, `sudo`
+and `systemctl` of the test's own), and an older Version (OLDER) whose program installs a KaijuFlow and a Kaiju Version Helper
+that go by spec #574's fixed forms. No machine is started, and every key is a throwaway.
+    python3 -I -m unittest discover -s tools/brain -p 'test_versiontest.py'
+"""
+import contextlib
+import hashlib
+import json
+import os
+import shutil
+import signal
+import subprocess
+import sys
+import tempfile
+import unittest
+import urllib.error
+import urllib.request
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+INSTALLER = os.path.normpath(os.path.join(HERE, '..', '..', 'installer'))
+sys.path.insert(0, INSTALLER)
+import test_signature  # noqa: E402  its throwaway keys
+import versionfile  # noqa: E402
+
+ALTMOUNT = 'ghcr.io/kipsilabs/altmount:v0.4.0@sha256:' + 'b' * 64
+
+GH = '''#!/usr/bin/python3 -I
+import fnmatch, json, os, shutil, sys
+args, top = sys.argv[1:], os.environ['T'] + '/releases'
+assert args[args.index('--repo') + 1] == 'ReyesPascal/KaijuFlow', args
+def about(tag):
+    with open(f'{top}/{tag}/.about') as f:
+        return {'tagName': tag, **json.load(f)}
+def fields(release):
+    return {k: release[k] for k in args[args.index('--json') + 1].split(',')}
+if args[:2] == ['release', 'list']:
+    assert int(args[args.index('--limit') + 1]) >= 1000, args
+    print(json.dumps([fields(about(tag)) for tag in sorted(os.listdir(top))]))
+    sys.exit()
+folder = f'{top}/{args[2]}'
+if not os.path.isdir(folder):
+    sys.exit('release not found')
+if args[:2] == ['release', 'view']:
+    print(json.dumps(fields(about(args[2]))))
+elif args[:2] == ['release', 'download']:
+    names = [n for n in os.listdir(folder) if fnmatch.fnmatch(n, args[args.index('--pattern') + 1])]
+    if not names:
+        sys.exit('no assets match the file pattern')
+    for name in names:
+        shutil.copyfile(f'{folder}/{name}', os.path.join(args[args.index('--dir') + 1], name))
+elif args[:2] == ['release', 'upload']:
+    if os.path.exists(os.environ['T'] + '/no-upload'):
+        sys.exit('HTTP 502')
+    shutil.copy(args[3], folder)
+else:
+    sys.exit(f'a gh command the stand-in does not know: {args}')
+'''
+
+# The blank machine's own commands. Its disk is $T/machine, and it is on while $T/on is there.
+MACHINE = {
+    'start': '''#!/bin/sh
+echo "start $*" >> $T/calls
+[ ! -e $T/check-plays ] || { echo "not started: a check is playing"; exit 1; }
+mkdir -p $T/machine$(getent passwd $(id -un) | cut -d: -f6); touch $T/on; echo on
+''',
+    'stop': '''#!/bin/sh
+echo stop >> $T/calls; rm -f $T/on; pkill -9 -f $T/machine/; echo off
+''',
+    'reset': '''#!/bin/sh
+echo reset >> $T/calls; pkill -9 -f $T/machine/; rm -rf $T/on $T/machine; echo blank
+''',
+    'ssh': '''#!/bin/sh
+[ -e $T/on ] || { echo "Connection refused" >&2; exit 255; }
+cd $T/machine$(getent passwd $(id -un) | cut -d: -f6)
+exec env KF_STAND_IN_ROOT=$T/machine KF_STAND_IN_MINUTE=0.4 PATH=$T/inside:/usr/bin:/bin HOME=$PWD sh -c "$*"
+''',
+    'password': 'the machine\'s password\n',
+}
+
+# On the blank machine. Containers are files in $KF_STAND_IN_ROOT/containers: the id is the name, the image the content.
+INSIDE = {
+    'sudo': '''#!/bin/sh
+[ "$1" = -S ] && shift
+read -r password; [ "$password" = "the machine's password" ] || { echo "sudo: wrong password" >&2; exit 1; }
+SUDO_USER=$(id -un) exec "$@"
+''',
+    'apt-get': '''#!/bin/sh
+echo "apt-get $*" >> $T/calls
+case "$*" in *install*docker.io*docker-compose-v2*) touch $KF_STAND_IN_ROOT/docker-is-in;; esac
+''',
+    'systemctl': '#!/bin/sh\necho "systemctl $*" >> $T/calls\n',
+    'journalctl': '#!/bin/sh\necho "what the laptop logged"\n',
+    'docker': '''#!/usr/bin/python3 -I
+import os, sys
+top, args = os.environ['KF_STAND_IN_ROOT'], sys.argv[1:]
+if not os.path.exists(top + '/docker-is-in'):
+    sys.exit('docker: not installed')
+os.makedirs(top + '/containers', exist_ok=True)
+if args == ['ps', '-q']:
+    print(*(n for n in os.listdir(top + '/containers') if not n.endswith('.new')), sep='\\n')
+elif args[:3] == ['inspect', '--format', '{{.Id}} {{.Config.Image}}']:
+    for name in args[3:]:
+        try:
+            with open(f'{top}/containers/{name}') as f:
+                print(name, f.read())
+        except FileNotFoundError:
+            sys.exit(f'no such object: {name}')
+elif args[0] == 'kill':
+    os.remove(f'{top}/containers/{args[1]}')
+elif args[:2] != ['ps', '-a']:
+    sys.exit(f'a docker command the stand-in does not know: {args}')
+'''}
+
+# An older Version's program: `install <tag>` sets up a KaijuFlow (a login, kept in config/) and starts a helper that looks
+# at the Releases list once, takes a request, and updates to the Version it found, or goes back, after which KaijuFlow's one
+# more try comes, as in #579. $T/fault names what it does wrong.
+OLDER = '''
+import contextlib, hashlib, http.server, json, os, pwd, shutil, subprocess, sys, tempfile, threading, time, urllib.request
+ROOT, T = os.environ['KF_STAND_IN_ROOT'], os.environ['T']
+HOME = ROOT + pwd.getpwnam(os.environ['SUDO_USER']).pw_dir
+FOLDER, CONFIG, PLACE = HOME + '/kaijuflow', HOME + '/kaijuflow/config', ROOT + '/usr/local/lib/kaijuflow'
+fault = open(T + '/fault').read() if os.path.exists(T + '/fault') else ''
+OWN = json.load(open(f'{T}/releases/{sys.argv[2]}/kaijuflow-version.json'))
+
+def put(path, data):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path + '.new', 'wb') as f:
+        f.write(data if isinstance(data, bytes) else json.dumps(data).encode())
+    os.replace(path + '.new', path)
+
+def run(version):
+    for part in ('kaijuflow', 'altmount'):
+        put(f'{ROOT}/containers/{part}', version[part].encode())
+
+def running():
+    return os.path.exists(ROOT + '/containers/kaijuflow')
+
+def fetch(url):
+    with urllib.request.urlopen(url, timeout=10) as r:
+        return r.read()
+
+class KaijuFlow(http.server.BaseHTTPRequestHandler):
+    def do_GET(self):
+        self.send_response(200 if running() else 503); self.end_headers()
+    def do_POST(self):
+        asked = json.loads(self.rfile.read(int(self.headers['Content-Length'])))
+        login, code = CONFIG + '/login.json', 200
+        if not running():
+            code = 503
+        elif self.path == '/api/auth/setup':
+            put(login, asked)
+        elif not os.path.exists(login) or json.load(open(login)) != asked:
+            code = 401
+        self.send_response(code); self.end_headers(); self.wfile.write(b'{}')
+    def log_message(self, *_):
+        pass
+
+def newest():
+    """The signed Release in the list: (its Version file, its helper, its rescue program)."""
+    place = ROOT + '/etc/kaijuflow/place'
+    release, = json.loads(fetch(open(place).read().strip()))
+    assert release['draft'] is False and release['prerelease'] is ('-test.' in release['tag_name']), release
+    files = {a['name']: a['browser_download_url'] for a in release['assets']}
+    with tempfile.TemporaryDirectory() as d:
+        for name in ('kaijuflow-version.json', 'kaijuflow-version.json.sig', 'rescue.py'):
+            put(f'{d}/{name}', fetch(files[name]))
+        subprocess.run([sys.executable, '-I', d + '/rescue.py', 'check', d + '/kaijuflow-version.json', d + '/kaijuflow-version.json.sig'], check=True)
+        version, rescue = json.load(open(d + '/kaijuflow-version.json')), open(d + '/rescue.py', 'rb').read()
+    put(CONFIG + '/newest-version.json', {'version': version['version'], 'notes': release['body']})
+    return version, fetch(files['kaijuflow.py']), rescue
+
+def update(version, helper, rescue, again):
+    def result(state, failed=''):
+        put(CONFIG + '/update-result.json', {'state': state, 'from': OWN['version'], 'to': version['version'],
+                                             'failed': failed, 'again': again, 'at': str(time.time())})
+    result('updating')
+    if fault == 'nothing changed' or fault == 'second try' and not again:
+        return result('nothing changed', 'the download failed')
+    os.remove(ROOT + '/containers/kaijuflow')
+    copy = f"{FOLDER}/copies/2026-12-06-12000{int(again)}-{OWN['version']}"
+    for part in ('config', 'altmount'):
+        shutil.copytree(f'{FOLDER}/{part}', f'{copy}/{part}')
+    run(version)
+    time.sleep(1.5)  # its check
+    if running() or fault == 'failure not seen':
+        if fault != 'old helper stays':
+            put(PLACE + '/kaijuflow.py', helper)
+        if fault != 'old rescue program stays':
+            put(PLACE + '/rescue.py', rescue)
+        if fault == 'settings lost':
+            os.remove(CONFIG + '/login.json')
+        return result('updated')
+    for part in ('config', 'altmount'):
+        if fault != 'settings not put back':
+            for name in os.listdir(f'{copy}/{part}'):
+                shutil.copy(f'{copy}/{part}/{name}', f'{FOLDER}/{part}/{name}')
+    run(OWN)
+    result('went back', 'KaijuFlow did not answer')
+
+def helper_and_kaijuflow():
+    server = http.server.ThreadingHTTPServer(('127.0.0.1', 0), KaijuFlow)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    put(FOLDER + '/.env', f'KAIJUFLOW_PORT={server.server_port}\\n'.encode())
+    found = None
+    with contextlib.suppress(Exception):
+        found = newest()
+    request = CONFIG + '/update-request'
+    while True:
+        time.sleep(0.05)
+        if found and os.path.exists(request):
+            asked = open(request).read()
+            assert os.stat(request).st_uid == os.stat(CONFIG).st_uid
+            os.remove(request)
+            assert asked.strip() == 'update to ' + found[0]['version'], asked
+            update(*found, False)
+            if json.load(open(CONFIG + '/update-result.json'))['state'] != 'updated':
+                time.sleep(0.5)
+                update(*found, True)
+
+assert sys.argv[1] == 'install', sys.argv
+if not os.path.exists(ROOT + '/docker-is-in'):
+    sys.exit('Docker is not installed.')
+if fault == 'no install':
+    sys.exit('Could not download')
+for part in ('config', 'altmount'):
+    os.makedirs(f'{FOLDER}/{part}')
+put(PLACE + '/kaijuflow.py', open(__file__, 'rb').read())
+put(PLACE + '/rescue.py', open(f'{T}/releases/{sys.argv[2]}/rescue.py', 'rb').read())
+run(OWN)
+if os.fork() == 0:
+    os.setsid()
+    with open(T + '/older.log', 'a') as log:
+        for fd in (1, 2):
+            os.dup2(log.fileno(), fd)
+    helper_and_kaijuflow()
+while not os.path.exists(FOLDER + '/.env'):
+    time.sleep(0.05)
+'''
+
+
+class VersionTestCase(unittest.TestCase):
+    def setUp(self):
+        self.top = tempfile.mkdtemp(prefix='kf-versiontest-')
+        self.addCleanup(shutil.rmtree, self.top, True)
+        self.addCleanup(self.end_programs)
+        self.home = self.path('home')
+        for folder in ('home/kf-test-machine', 'releases', 'bin', 'inside', 'repo/tools/brain', 'repo/installer'):
+            os.makedirs(self.path(folder))
+        for name in ('signversion.py', 'versionfile.py', 'versiontest.py', 'versiontest_inside.py'):
+            shutil.copy(os.path.join(HERE, name), self.path('repo/tools/brain'))
+        self.key = test_signature.ThrowawayKey()
+        self.rescue = test_signature.rescue_program(self.key.public)
+        self.write('repo/installer/rescue.py', self.rescue)
+        self.write('bin/gh', GH)
+        self.write('bin/systemctl', '#!/bin/sh\n[ "$*" = "--user -q is-active kf-test-machine" ] && [ -e $T/on ]\n')
+        for folder, programs in (('home/kf-test-machine', MACHINE), ('inside', INSIDE)):
+            for name, text in programs.items():
+                self.write(f'{folder}/{name}', text)
+        self.env = {'HOME': self.home, 'PATH': self.path('bin') + ':/usr/bin:/bin', 'T': self.top, 'LANG': 'C.UTF-8'}
+
+    def end_programs(self):
+        """Ends what still runs "in the machine": the older Version's program and the Releases stand-in."""
+        for pid in filter(str.isdigit, os.listdir('/proc')):
+            with contextlib.suppress(OSError):
+                with open(f'/proc/{pid}/cmdline') as f:
+                    if self.top in f.read():
+                        os.kill(int(pid), signal.SIGKILL)
+
+    def path(self, name):
+        return os.path.join(self.top, name)
+
+    def write(self, name, text):
+        with open(self.path(name), 'w') as f:
+            f.write(text)
+        os.chmod(self.path(name), 0o755)
+
+    def release(self, number, draft=False, updater=True, image=None):
+        """A Release as the publishing workflow leaves it: its folder."""
+        tag = 'v' + number
+        os.makedirs(self.path(f'releases/{tag}'))
+        self.write(f'releases/{tag}/.about', json.dumps({
+            'isDraft': draft, 'isPrerelease': '-test.' in number, 'name': f'KaijuFlow {number}', 'body': f'What {number} changes'}))
+        files = {'docker-compose.yml': f'# {number}', 'kaijuflow.py': f'# {number}\n{OLDER}', 'rescue.py': f'{self.rescue}# {number}\n'}
+        for name, text in files.items():
+            self.write(f'releases/{tag}/{name}', text)
+        image = image or hashlib.sha256(number.encode()).hexdigest()
+        text = versionfile.text(number, 'c' * 40, f'{versionfile.IMAGE}@sha256:{image}', ALTMOUNT,
+                                {n: t.encode() for n, t in files.items()}, 'https://api.github.com/repos/x/y/releases')
+        if not updater:
+            text = json.dumps({k: v for k, v in json.loads(text).items() if k not in ('compose', 'helper', 'rescue', 'place')})
+        self.write(f'releases/{tag}/{versionfile.FILE}', text)
+        return self.path(f'releases/{tag}')
+
+    def signed_draft(self, number):
+        """A draft signed by the owner, the signature kept on brain as `kf-sign` leaves it."""
+        draft = self.release(number, draft=True)
+        with open(os.path.join(draft, versionfile.FILE), 'rb') as f:
+            signature = self.key.sign(f.read())
+        os.makedirs(self.kept(number), exist_ok=True)
+        with open(os.path.join(self.kept(number), versionfile.FILE + '.sig'), 'wb') as f:
+            f.write(signature)
+        return draft
+
+    def kept(self, number):
+        return os.path.join(self.home, '.local', 'share', 'kaijuflow-signed', 'v' + number)
+
+    def has_signature(self, draft):
+        return versionfile.FILE + '.sig' in os.listdir(draft)
+
+    def run_tool(self, *args):
+        """(exit code, all it said) of `versiontest.py <args>`."""
+        r = subprocess.run([sys.executable, '-I', self.path('repo/tools/brain/versiontest.py'), *args], env=self.env,
+                           stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=120, stdin=subprocess.DEVNULL)
+        self.assertNotIn('Traceback', r.stdout)
+        return r.returncode, r.stdout
+
+    def calls(self, *starts):
+        """The machine's calls so far that start with one of `starts`."""
+        if not os.path.exists(self.path('calls')):
+            return []
+        with open(self.path('calls')) as f:
+            return [line for line in f.read().splitlines() if line.startswith(starts)]
+
+
+class PassTest(VersionTestCase):
+    def test_a_version_that_passes_from_every_older_one_gets_its_signature(self):
+        """0.1.0 has no Updater, so nothing updates from it; Test Versions and a later Version are not older Versions."""
+        self.release('0.1.0', updater=False)
+        for number in ('0.1.1-test.2', '0.1.1', '0.1.2', '0.1.10', '0.2.0'):
+            self.release(number)
+        draft = self.signed_draft('0.1.3')
+        code, said = self.run_tool('0.1.3')
+        self.assertEqual(code, 0, said)
+        self.assertEqual([line for line in said.splitlines() if line.startswith('Passed')],
+                         ['Passed: the update from 0.1.1', 'Passed: the update from 0.1.2', 'Passed: the forced failure from 0.1.2'])
+        self.assertTrue(self.has_signature(draft), said)
+        # each on a blank machine, which ends blank and off
+        self.assertEqual(self.calls('start', 'stop', 'reset'), ['reset', 'start --wait'] * 3 + ['reset'])
+
+    def test_with_no_older_updater_it_is_tried_from_the_newest_test_version(self):
+        """0.1.1's own case. A Test Version is tried from the one before it, never from a Version, and holds nothing back."""
+        self.release('0.1.0', updater=False)
+        for number in ('0.1.1-test.2', '0.1.1-test.10'):
+            self.release(number)
+        draft = self.signed_draft('0.1.1')
+        code, said = self.run_tool('v0.1.1')
+        self.assertEqual(code, 0, said)
+        self.assertIn('Passed: the update from 0.1.1-test.10\n', said)
+        self.assertIn('Passed: the forced failure from 0.1.1-test.10\n', said)
+        self.assertNotIn('test.2', said)
+        self.assertTrue(self.has_signature(draft))
+
+        self.write('releases/v0.1.1/.about', json.dumps({'isDraft': False, 'isPrerelease': False, 'name': '', 'body': ''}))
+        draft = self.signed_draft('0.1.2-test.1')
+        code, said = self.run_tool('0.1.2-test.1')
+        self.assertEqual(code, 0, said)
+        self.assertIn('Passed: the update from 0.1.1-test.10\n', said)
+        self.assertNotIn('from 0.1.1\n', said)
+        self.assertFalse(self.has_signature(draft))
+
+    def test_what_passed_is_not_run_again_for_the_same_draft(self):
+        self.release('0.1.1')
+        draft = self.signed_draft('0.1.2')
+        self.write('no-upload', '')
+        code, said = self.run_tool('0.1.2')
+        self.assertEqual(code, 1, said)
+        self.assertIn('HTTP 502', said)
+        self.assertIn('Run the same line again', said)
+        os.remove(self.path('no-upload'))
+        starts = self.calls('start')
+        code, said = self.run_tool('0.1.2')
+        self.assertEqual(code, 0, said)
+        self.assertEqual(self.calls('start'), starts)
+        self.assertTrue(self.has_signature(draft))
+        # built again: another Version file, signed again, and tested from the start
+        shutil.rmtree(draft)
+        self.release('0.1.2', draft=True, image='e' * 64)
+        with open(os.path.join(draft, versionfile.FILE), 'rb') as f, \
+                open(os.path.join(self.kept('0.1.2'), versionfile.FILE + '.sig'), 'wb') as signature:
+            signature.write(self.key.sign(f.read()))
+        self.assertEqual(self.run_tool('0.1.2')[0], 0)
+        self.assertEqual(self.calls('start'), starts * 2)
+
+
+class HoldTest(VersionTestCase):
+    """What does not pass leaves the draft without its signature."""
+
+    def test_each_way_to_go_wrong(self):
+        self.release('0.1.1')
+        draft = self.signed_draft('0.1.2')
+        for fault, step, words in (
+                ('no install', 'update', 'could not be installed'),
+                ('nothing changed', 'update', 'ended with "nothing changed": the download failed'),
+                ('second try', 'update', 'only at the second try'),
+                ('old helper stays', 'update', "the Kaiju Version Helper is not 0.1.2's"),
+                ('old rescue program stays', 'update', "the rescue program is not 0.1.2's"),
+                ('settings lost', 'update', 'does not take the login'),
+                ('settings not put back', 'forced failure', 'a settings folder was not kept'),
+                ('failure not seen', 'forced failure', 'ended with "updated"')):
+            with self.subTest(fault):
+                self.write('fault', fault)
+                code, said = self.run_tool('0.1.2')
+                self.assertEqual(code, 1, said)
+                self.assertIn(words, said)
+                self.assertIn(f'did not pass: the {step} from 0.1.1. Do not publish it.', said)
+                self.assertFalse(self.has_signature(draft))
+                self.assertEqual(self.calls('start', 'stop', 'reset')[-1], 'stop')  # off, its disk kept
+                with open(os.path.join(self.kept('0.1.2'), f"the-{step.replace(' ', '-')}-from-0.1.1.log")) as f:
+                    self.assertIn('what the laptop logged', f.read())
+
+    def test_a_version_the_older_one_never_offers_does_not_pass(self):
+        """Its rescue program, with the keys the laptop trusts, does not find the signature right."""
+        self.release('0.1.1')
+        self.rescue = test_signature.rescue_program(test_signature.ThrowawayKey().public)
+        draft = self.signed_draft('0.1.2')
+        code, said = self.run_tool('0.1.2')
+        self.assertEqual(code, 1, said)
+        self.assertIn("0.1.1's helper never offered 0.1.2", said)
+        self.assertFalse(self.has_signature(draft))
+
+    def test_what_is_not_ready_is_refused_before_the_machine_is_touched(self):
+        def refused(words, *args):
+            code, said = self.run_tool(*(args or ['0.1.2']))
+            self.assertEqual(code, 1, said)
+            self.assertIn(words, said)
+            self.assertEqual(self.calls('start', 'stop', 'reset'), [])
+        refused('release not found')
+        draft = self.release('0.1.2', draft=True)
+        refused('not signed yet')
+        shutil.rmtree(draft)
+        self.signed_draft('0.1.2')
+        refused('nothing to update from')
+        self.release('0.1.1')
+        self.write('on', '')
+        refused('The blank machine is on')
+        os.remove(self.path('on'))
+        self.write('releases/v0.1.2/docker-compose.yml', 'another')
+        refused("0.1.2's docker-compose.yml is not the one its Version file names")
+        self.write(f'releases/v0.1.2/{versionfile.FILE}', versionfile.text(
+            '0.1.2', 'd' * 40, f'{versionfile.IMAGE}@sha256:' + 'a' * 64, ALTMOUNT, dict.fromkeys(versionfile.PARTS.values(), b''), ''))
+        refused('changed since it was signed')
+        refused('already published', '0.1.1')
+        shutil.rmtree(draft)
+        self.signed_draft('0.1.2')
+        shutil.rmtree(self.path('home/kf-test-machine'))
+        refused('is not on this computer')
+
+    def test_a_machine_that_does_not_start_is_said(self):
+        self.release('0.1.1')
+        draft = self.signed_draft('0.1.2')
+        self.write('check-plays', '')
+        code, said = self.run_tool('0.1.2')
+        self.assertEqual(code, 1, said)
+        self.assertIn('a check is playing', said)
+        self.assertFalse(self.has_signature(draft))
+
+    def test_anything_else_shows_the_commands(self):
+        for args in ([], ['0.1'], ['0.1.2', 'now'], ['stand-in'], ['stand-in', '0.1.2', 'off'], ['--help']):
+            code, said = self.run_tool(*args)
+            self.assertEqual(code, 2, said)
+            self.assertIn('versiontest.py 0.1.2', said)
+
+
+class StandInTest(VersionTestCase):
+    """`versiontest.py stand-in`: the list alone, for #582's unsigned and changed files."""
+
+    def listed(self):
+        with open(self.path('machine/etc/kaijuflow/place')) as f:
+            self.place = f.read().strip()
+        with urllib.request.urlopen(self.place) as r:
+            release, = json.load(r)
+        files = {}
+        for asset in release['assets']:
+            with urllib.request.urlopen(asset['browser_download_url']) as r:
+                files[asset['name']] = r.read()
+        return release, files
+
+    def test_a_release_is_served_whole_unsigned_or_changed(self):
+        draft = self.signed_draft('0.1.1-test.2')
+        self.write('releases/v0.1.1-test.2/.about', json.dumps({
+            'isDraft': False, 'isPrerelease': True, 'name': 'KaijuFlow 0.1.1-test.2', 'body': 'What it changes'}))
+        right = {}
+        for name in ('docker-compose.yml', 'kaijuflow.py', 'rescue.py', versionfile.FILE):
+            with open(os.path.join(draft, name), 'rb') as f:
+                right[name] = f.read()
+        with open(os.path.join(self.kept('0.1.1-test.2'), versionfile.FILE + '.sig'), 'rb') as f:
+            signature = {versionfile.FILE + '.sig': f.read()}
+        self.assertIn('The blank machine is off', self.run_tool('stand-in', '0.1.1-test.2')[1])
+        subprocess.run([self.path('home/kf-test-machine/start')], env=self.env, check=True, capture_output=True)
+
+        self.assertEqual(self.run_tool('stand-in', '0.1.1-test.2')[0], 0)
+        release, files = self.listed()
+        self.assertEqual(files, {**right, **signature})
+        self.assertEqual((release['tag_name'], release['draft'], release['prerelease'], release['body']),
+                         ('v0.1.1-test.2', False, True, 'What it changes'))
+        self.assertEqual(self.calls('systemctl'), ['systemctl restart kaijuflow-helper.service'])
+        with urllib.request.urlopen(self.place + '?per_page=100&page=2') as r:
+            self.assertEqual(json.load(r), [])
+        for path in ('/download/v0.1.1-test.2/none', '/download/v0.1.1-test.2/.about.json', '/download/../plan.json'):
+            with self.assertRaises(urllib.error.HTTPError) as e:
+                urllib.request.urlopen(self.place + path)
+            e.exception.close()
+            self.assertEqual(e.exception.code, 404)
+
+        self.assertEqual(self.run_tool('stand-in', '0.1.1-test.2', 'unsigned')[0], 0)
+        self.assertEqual(self.listed()[1], right)
+
+        self.assertEqual(self.run_tool('stand-in', '0.1.1-test.2', 'changed')[0], 0)
+        files = self.listed()[1]
+        before, after = right.pop(versionfile.FILE), files.pop(versionfile.FILE)
+        self.assertEqual(files, {**right, **signature})
+        self.assertEqual(len(after), len(before))
+        self.assertEqual(sum(a != b for a, b in zip(after, before)), 1)
+        self.assertIsNone(versionfile.fault(json.loads(after), '0.1.1-test.2'))
+
+    def test_the_machines_program_refuses_to_run_anywhere_else(self):
+        r = subprocess.run([sys.executable, '-I', os.path.join(HERE, 'versiontest_inside.py'), 'stand-in'], env={},
+                           capture_output=True, text=True)
+        self.assertEqual(r.returncode, 2, r)
+        self.assertIn('only on the blank test machine', r.stderr)
+
+
+if __name__ == '__main__':
+    unittest.main()

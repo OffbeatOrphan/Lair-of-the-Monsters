@@ -67,7 +67,105 @@ try {
   // A page's extra states, each shot after the page itself as `<page>-<state>-<theme>-<width>`.
   // Indexers (#330): a second indexer that refuses its key (the world's key-checking indexer), added once.
   let refusing = false;
+  // A newer Version is out (#576): the Kaiju Version Helper's file, there only while the page loads, so no other shot has it.
+  const newVersion = async (page) => {
+    const file = path.join(root, 'config/newest-version.json');
+    fs.writeFileSync(file, JSON.stringify({ version: '9.0.0', lookedAt: new Date().toISOString(), place: 'https://releases.invalid/list', notes: [
+      '## KaijuFlow 9.0.0', '', 'Made-up notes for the shots.', '', '### What you need', '', '- A made-up computer', '', '### Install', '', 'A made-up line.', '', '### What is in it', '', '- **Faster lists:** a slow indexer no longer holds up the others.',
+      '- **Playback:** a film that stopped halfway now goes on with the next Source.', '', '<details><summary>Every pull request in this Version (2)</summary>', '',
+      '- #1 A made-up change', '- #2 Another made-up change', '', '</details>'].join('\n') }));
+    await page.reload();
+    await page.getByRole('region', { name: 'New Version' }).waitFor();
+    fs.rmSync(file);
+    await page.waitForLoadState('networkidle');
+  };
+  /** The Kaiju Version Helper cannot be repaired (#704), from the page's next load. */
+  const brokenHelper = (page) => {
+    const url = 'https://github.com/ReyesPascal/KaijuFlow/releases/download/v0.1.2/kaijuflow.py';
+    return page.route('**/api/helper', (r) => r.fulfill({ json: {
+      line: `python3 -I -c "import urllib.request; urllib.request.urlretrieve('${url}', 'kaijuflow.py')" && sudo python3 -I kaijuflow.py repair v0.1.2` } }));
+  };
+  /** The line and the repair panel on one page; the next load has neither. */
+  const both = async (page) => {
+    await brokenHelper(page);
+    await newVersion(page);
+    await page.getByLabel('Repair line').waitFor();
+    await page.unroute('**/api/helper');
+  };
+  const whatChanged = async (page) => {
+    await page.getByRole('region', { name: 'New Version' }).getByRole('button', { name: 'What changed' }).click();
+    await page.getByRole('dialog').waitFor();
+    await page.waitForFunction(() => getComputedStyle(document.querySelector('[role=dialog]')).opacity === '1'); // its fade-in
+  };
+  /**
+   * An update's states (#578, #579, #581), in the words src/setup/updating.ts gives: `running` is KaijuFlow's number,
+   * `answer` what /api/version says besides. Each stays until the next one, as a page with an update under way keeps asking.
+   */
+  const PASTE = `python3 -I -c "import urllib.request; urllib.request.urlretrieve('https://github.com/ReyesPascal/KaijuFlow/releases/download/v0.1.2/kaijuflow.py', 'kaijuflow.py')" && sudo python3 -I kaijuflow.py repair v0.1.2`;
+  const newer = { version: '0.1.2', notes: 'Made-up notes.', line: true };
+  const updateSays = (running, answer, then = async () => {}) => async (page) => {
+    await page.unrouteAll();
+    await page.route('**/health', (r) => r.fulfill({ json: { version: running } }));
+    await page.route('**/api/version', (r) => r.fulfill({ json: { newest: null, before: null, update: null, last: null, running, ...answer } }));
+    await page.route('**/api/helper', (r) => r.fulfill({ json: { line: answer.helperLine ?? null } }));
+    await page.reload();
+    await page.getByText(`This KaijuFlow runs ${running}`).or(page.getByRole('region', { name: 'Update', exact: true })).first().waitFor();
+    await page.waitForLoadState('networkidle');
+    await then(page);
+  };
+  const working = (words) => ({ update: { phase: 'working', words, repairLine: PASTE } });
+  const ended = (ok, words, failed = '', retry) => ({ update: { phase: 'done', ok, words, failed, retry }, last: { at: '2026-12-06T20:40:00Z', ok, words, failed } });
+  const playingDialog = (button, call) => async (page) => {
+    await page.route(`**/api/version/${call}`, (r) => r.fulfill({ status: 409, json: { playing: true, message: 'A video is playing.' } }));
+    await page.getByRole('button', { name: button }).first().click();
+    await page.getByRole('dialog').waitFor();
+    await page.waitForFunction(() => getComputedStyle(document.querySelector('[role=dialog]')).opacity === '1'); // its fade-in
+  };
+  // What failed, in the helper's own sentences (installer/kaijuflow.py): the words of Docker in them are up to 500 letters.
+  const NO_LOGIN = 'KaijuFlow 0.1.2 could not log in to the Usenet provider: 481 Authentication failed KaijuFlow 0.1.1 works again.';
+  const DOCKER = `Error response from daemon: failed to resolve reference "ghcr.io/reyespascal/kaijuflow@sha256:${'4f1c9a7e'.repeat(8)}": failed to do request: Head "https://ghcr.io/v2/reyespascal/kaijuflow/manifests/sha256:${'4f1c9a7e'.repeat(8)}": dial tcp: lookup ghcr.io on 127.0.0.53:53: read udp 127.0.0.1:41822->127.0.0.53:53: i/o timeout; `.repeat(2).slice(0, 500);
+  const updateStates = {
+    'update-asks-playing': updateSays('0.1.1', { newest: newer }, playingDialog('Update now', 'update')),
+    'update-not-started': updateSays('0.1.1', { newest: newer }, async (page) => {
+      await page.route('**/api/version/update', (r) => r.fulfill({ status: 500, json: { message: "Not started: KaijuFlow couldn't write in its settings folder. Check that the laptop's disk is not full, then try again." } }));
+      await page.getByRole('region', { name: 'New Version' }).getByRole('button', { name: 'Update now' }).click();
+      await page.getByText('Not started').waitFor();
+    }),
+    'update-working': updateSays('0.1.1', { newest: newer, ...working('Updating to 0.1.2: KaijuFlow will be back in about a minute.') }),
+    'update-going-back': updateSays('0.1.1', { newest: newer, ...working("The update to 0.1.2 didn't work. Going back to 0.1.1: KaijuFlow will be back in about a minute.") }),
+    'update-once-more': updateSays('0.1.1', { newest: newer, ...working("The first try didn't work. Updating to 0.1.2 once more: this can take a few minutes.") }),
+    'update-fresh-helper': updateSays('0.1.1', { newest: newer, ...working('The Kaiju Version Helper did not answer, so KaijuFlow fetched a fresh one. Updating to 0.1.2: this can take a few minutes.') }),
+    'update-second-try-asks': updateSays('0.1.1', { newest: newer, update: { phase: 'asks', words: "The first try to update to 0.1.2 didn't work. A video is playing; it will stop for about a minute. Update anyway?",
+      note: 'Without an answer, the update starts by itself once no video has played for 2 minutes, up to an hour after your click.' } }),
+    'update-worked': updateSays('0.1.2', { before: '0.1.1', ...ended(true, 'KaijuFlow was updated to 0.1.2. Your settings are kept.') }),
+    'update-went-back': updateSays('0.1.1', { newest: { ...newer, line: false }, ...ended(false, "The update to 0.1.2 didn't work, so KaijuFlow went back to 0.1.1. Your settings are kept.", NO_LOGIN, { what: 'update', to: '0.1.2' }) }),
+    'update-went-back-long': updateSays('0.1.1', { newest: { ...newer, line: false }, ...ended(false, "The update to 0.1.2 didn't work, so KaijuFlow went back to 0.1.1. Your settings are kept.", `KaijuFlow 0.1.2 did not start: ${DOCKER} KaijuFlow 0.1.1 works again.`, { what: 'update', to: '0.1.2' }) }),
+    'update-nothing-changed': updateSays('0.1.1', { newest: newer, ...ended(false, "The update to 0.1.2 didn't work. Nothing was changed.", 'Downloading KaijuFlow 0.1.2 took more than 30 minutes.', { what: 'update', to: '0.1.2' }) }),
+    'update-nothing-changed-long': updateSays('0.1.1', { newest: newer, ...ended(false, "The update to 0.1.2 didn't work. Nothing was changed.", `KaijuFlow 0.1.2 could not be downloaded: ${DOCKER}`, { what: 'update', to: '0.1.2' }) }),
+    'update-no-answer': updateSays('0.1.1', { newest: newer, helperLine: PASTE, ...ended(false, "The update to 0.1.2 didn't work. Nothing was changed.", 'The Kaiju Version Helper on the laptop did not answer.', { what: 'update', to: '0.1.2' }) }),
+    'update-not-back': updateSays('0.1.1', { newest: newer, ...working('Updating to 0.1.2: KaijuFlow will be back in about a minute.') }, async (page) => {
+      await page.evaluate(() => { const now = performance.now.bind(performance); performance.now = () => now() + 16 * 60_000; });
+      await page.route('**/api/version', (r) => r.abort());
+      await page.getByRole('region', { name: 'KaijuFlow is not back' }).waitFor();
+    }),
+    'go-back': updateSays('0.1.2', { before: '0.1.1', last: ended(true, 'KaijuFlow was updated to 0.1.2. Your settings are kept.').last }),
+    'go-back-asks-playing': updateSays('0.1.2', { before: '0.1.1' }, playingDialog('Go back to 0.1.1', 'go-back')),
+    'go-back-working': updateSays('0.1.2', { before: '0.1.1', ...working('Going back to 0.1.1: KaijuFlow will be back in about a minute.') }),
+    'go-back-worked': updateSays('0.1.1', { newest: { ...newer, line: false }, ...ended(true, 'KaijuFlow went back to 0.1.1, with the settings from before the update to 0.1.2.') }),
+    'go-back-failed': updateSays('0.1.2', { before: '0.1.1', ...ended(false, "Going back to 0.1.1 didn't work. KaijuFlow still runs 0.1.2, with your settings.", 'KaijuFlow 0.1.1 did not answer. KaijuFlow 0.1.2 works again.', { what: 'go-back', to: '0.1.1' }) }),
+    'go-back-repair-first': updateSays('0.1.2', { before: '0.1.1', helperLine: PASTE }),
+  };
   const states = {
+    '/status': { 'new-version': async (page) => { await signIn(page); await newVersion(page); }, // signed out, there is no line
+      'what-changed': whatChanged,
+      'new-version-and-repair': both,
+      'not-now-fails': async (page) => {
+        await newVersion(page);
+        await page.route('**/api/version/not-now', (r) => r.fulfill({ status: 500, json: { message: "Not saved: KaijuFlow couldn't write its settings." } }));
+        await page.getByRole('button', { name: 'Not now' }).click();
+        await page.getByText('Not saved').waitFor();
+      } },
+    '/setup/connect': { 'new-version': newVersion },
     // The login (owner, 2026-12-01): the recovery key after a change, "Forgot your login?" signed out, and sign-in off.
     '/account': {
       'new-key': async (page) => {
@@ -77,7 +175,18 @@ try {
         await page.getByLabel('Recovery key', { exact: true }).waitFor();
         login.token = await page.evaluate(() => localStorage.getItem('auth_token'));
       },
+      'new-version': newVersion,
+      'new-version-and-repair': both,
+      'after-not-now': async (page) => {
+        await page.route('**/api/version', (r) => r.fulfill({ json: { newest: { version: '9.0.0', notes: 'Made-up notes.', line: false } } }));
+        await page.reload();
+        await page.getByText('KaijuFlow 9.0.0 is out').waitFor();
+        await page.waitForLoadState('networkidle');
+        await page.unroute('**/api/version');
+      },
+      ...updateStates,
       forgot: async (page) => {
+        await page.unrouteAll();
         await page.evaluate(() => localStorage.removeItem('auth_token'));
         await page.reload();
         await page.getByRole('button', { name: 'Forgot your login?' }).click();
@@ -97,6 +206,19 @@ try {
           why: "KaijuFlow runs in a container, so it can't see this machine's address on your network. Type the address below (for example http://192.168.1.20:1337), or open these settings from it." } }));
         await page.reload();
         await page.getByLabel("This machine's address", { exact: true }).waitFor();
+      },
+    },
+    // The line to paste when the Kaiju Version Helper cannot be repaired (#704), which every page shows.
+    '/usenet': {
+      'helper-broken': async (page) => {
+        await brokenHelper(page);
+        await page.reload();
+        await page.getByLabel('Repair line').waitFor();
+      },
+      'copy-fails': async (page) => {
+        await page.evaluate(() => Object.defineProperty(navigator, 'clipboard', { value: { writeText: () => Promise.reject(new Error('no clipboard')) } }));
+        await page.getByRole('button', { name: 'Copy line' }).click();
+        await page.getByText('Selected: press Ctrl+C').waitFor();
       },
     },
     '/indexers': {

@@ -347,6 +347,13 @@ Only the owner publishes a Version, against the bar the owner alone sets for tha
 - **Why:** "For each version, I decide what the bar is independently of any other version, and I'm the only person who ever publishes." and, to one ticket per Version with the owner's bar on it and no bar meaning no Version: "Yes." (owner, 2026-12-03, the grilling of #492; ADR 0018).
 - **Enforced by:** `guard.py` refuses pushing or moving a Version tag, publishing a GitHub release, starting the publishing workflow, "Publish a Version" (`.github/workflows/publish-version.yml`), and pushing KaijuFlow's image from this machine, which only that workflow does (`test_guard.py`, `PublishVersionTest`); the workflow runs only for the repo's owner (`publishversion.py`, `test_publishversion.py`); setting or reusing a bar, and the guard's known limits, by hand.
 
+### A Version passes on the blank machine first
+
+No Version is published before its Kaiju Version Helper passed on the blank test machine with that draft's exact files: the update from each older Version that has the Updater, and a forced failure that goes back by itself with the settings kept.
+
+- **Why:** no Version goes out to people until its updater has worked on an empty computer (owner, 2026-12-06, #707).
+- **Enforced by:** `signversion.attach` puts the owner's signature on a draft only after `versiontest.py` passed with that exact draft, and installed KaijuFlows take no Version without it (`test_signversion.py`); the order before publishing (DEVELOPING.md, "How a Version is made", step 4) by hand.
+
 ## Secrets and the guard
 
 ### The guard
@@ -365,9 +372,9 @@ After the guard refuses a command, an agent uses the tool the refusal names or a
 
 ### Secrets stay out of both repos
 
-Keys and logins live only in `~/kaijuflow-test` and the owner's password manager, never in the KaijuFlow or notes repo, `expected-settings.json` or a tool's output.
+Keys and logins live only in `~/kaijuflow-test` and the owner's password manager, and the owner's two signing key files, each locked with a password, on `brain` and in the owner's own cloud, never in the KaijuFlow or notes repo, `expected-settings.json` or a tool's output.
 
-- **Why:** the check folders are pushed to GitHub (#114).
+- **Why:** a dead laptop must not lose the signing keys, and the two files are locked (owner, 2026-12-06, #703). Before: the check folders are pushed to GitHub (#114).
 - **Enforced by:** `backup.sh` (refuses to push a key value); `brainrun.load_expected_settings` (refuses a secret name); `indexer_standin.py` (stores no key); `testbed.read_settings`, `brainrun.read_pinned`.
 
 ### The owner's words stay private

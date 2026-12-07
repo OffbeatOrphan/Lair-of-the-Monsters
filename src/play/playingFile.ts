@@ -11,6 +11,8 @@ import fs from 'node:fs';
 import { PLAYING_FILE } from '../config/index.js';
 
 const RENEW_MS = 30_000;
+/** How old the file may be, and how far dated ahead of the clock, to count: as the helper reads it (installer/kaijuflow.py). */
+const FRESH_MS = 120_000, AHEAD_MS = 60_000;
 
 let sending = 0;
 let renewing: NodeJS.Timeout | undefined;
@@ -46,4 +48,11 @@ export function videoSending(): () => void {
       console.warn(`⚠️ Could not remove ${PLAYING_FILE}: ${(e as Error).message}`);
     }
   };
+}
+
+/** Whether a video is playing: the file is there and fresh. One left over from a crash stops counting by itself. */
+export function videoPlaying(): boolean {
+  const st = fs.lstatSync(PLAYING_FILE, { throwIfNoEntry: false });
+  const age = st?.isFile() ? Date.now() - st.mtimeMs : Infinity;
+  return age >= -AHEAD_MS && age <= FRESH_MS;
 }
