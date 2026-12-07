@@ -328,20 +328,20 @@ class Gather(unittest.TestCase):
         page = sb.page(s.snapshot(now=None, leads=[], quest=bq.gather(self.ctx)['quest']))
         return page[page.index('id="quest"'):page.index('<!--quest-->')]
 
-    def test_a_new_milestone_with_no_step_says_it_is_being_planned(self):
+    def test_a_new_milestone_with_no_step_says_its_steps_are_being_put_in(self):
         import milestone
         new = dict(s.issue_node(900, milestone.title_of('brighter lamps'), labels=['spec', 'milestone:current'], body=milestone.BODY),
                    subIssues={'nodes': []})
         planned = self.quest_card(new)
         self.assertIn('>Brighter lamps</a>', planned)
-        self.assertIn('This Milestone is being planned. Its steps show here once you approve them. To carry on, type '
-                      '<code>/milestone</code>.', planned)
+        self.assertIn('You approved this Milestone, and its steps are being put in. Still empty in a few minutes? Type '
+                      '<code>/milestone</code>: it carries on.', planned)
         self.assertNotIn('class="paths"', planned)
         new['subIssues']['nodes'] = [s.issue_node(901, 'A step')]
-        self.assertNotIn('being planned', self.quest_card(new))
+        self.assertNotIn('being put in', self.quest_card(new))
 
     def test_with_none_set_it_says_milestone(self):
-        self.assertIn('No Milestone is set. Type <code>/milestone</code>, then say what you want next.', self.quest_card())
+        self.assertIn('No Milestone is set. Type <code>/milestone</code> and what you want next, or <code>/milestone</code> alone for ideas.', self.quest_card())
 
     def test_not_read_yet_keeps_what_the_snapshot_has(self):
         self.ctx.tracker = None

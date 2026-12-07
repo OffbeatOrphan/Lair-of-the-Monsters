@@ -16,7 +16,7 @@ import { downloadArchiveHeader, inspectArchive, download7zEndMetadata, isDiscIma
 import type { UsenetProvider } from '../types.js';
 import type { HealthCheckResult, HealthCheckOptions } from './types.js';
 import { downloadAndParseNzb, CircuitChangedError } from './nzbParser.js';
-import { extractFilename, isVideoFile, isCompressedArchive, getVideoContainerType, getContainerFromArchiveFiles } from './fileClassifier.js';
+import { extractFilename, videoFilesOf, isCompressedArchive, containerTypeOf, videosInArchive, postedBytes } from './fileClassifier.js';
 import { findFirstArchivePart, selectMultiPartSamples, collectAllArchiveSegments, listsWholeRelease } from './archiveGrouper.js';
 import { NntpConnectionPool } from './nntpConnection.js';
 import { noteFirstArticle } from '../archive/unscramble.js';
@@ -109,13 +109,14 @@ async function checkNzb(
     }
 
     // Check if there are video files
-    const videoFiles = files.filter(f => isVideoFile(f.subject));
+    const videoFiles = videoFilesOf(files, options.releaseName);
     const archiveFiles = files.filter(f => isCompressedArchive(f.subject));
+    const release = { name: options.releaseName, bytes: postedBytes(archiveFiles) };
 
     // Extract container type from the first video file subject
     let containerType: string | undefined;
     if (videoFiles.length > 0) {
-      containerType = getVideoContainerType(videoFiles[0].subject);
+      containerType = containerTypeOf(extractFilename(videoFiles[0].subject));
     }
 
     log(`${files.length} files (${videoFiles.length} video, ${archiveFiles.length} archive)${containerType ? ` [${containerType}]` : ''}`);
@@ -269,7 +270,7 @@ async function checkNzb(
 
           // Extract container type from archive file listing
           if (!containerType && archiveInfo.files.length > 0) {
-            containerType = getContainerFromArchiveFiles(archiveInfo.files);
+            containerType = containerTypeOf(videosInArchive(archiveInfo.files, release)[0]?.name);
           }
 
           log(`Archive: ${archiveInfo.format}, encrypted=${archiveInfo.encrypted}, compression=${archiveInfo.compression}, ${archiveInfo.files.length} files${containerType ? ` [${containerType}]` : ''}`);
@@ -287,7 +288,7 @@ async function checkNzb(
     // Pass only what AltMount streams (ADR 0009); decided before any segment is sampled
     if (fileType === 'archive') {
       const names = { checked: extractFilename(fileToCheck.subject), parts: archiveFiles.map(f => extractFilename(f.subject)) };
-      const blockedBecause = whyAltMountCannotStream(archiveInfo, names, password);
+      const blockedBecause = whyAltMountCannotStream(archiveInfo, names, release, password);
       if (blockedBecause) {
         log(`→ Blocked: ${blockedBecause}`);
         return {

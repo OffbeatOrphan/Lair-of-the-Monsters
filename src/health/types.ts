@@ -45,4 +45,6 @@ export interface HealthCheckOptions {
    * Without it, or when no video file matches, the first video file is sampled.
    */
   episodePattern?: string;
+  /** The release's name: with "sample" in it, a video named so can be the film (#624). */
+  releaseName?: string;
 }

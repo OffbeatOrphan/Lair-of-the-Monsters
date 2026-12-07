@@ -51,7 +51,7 @@ cat "$HOME/maps.json"
 '''
 HERDR = '''#!/bin/sh
 [ "$1 $2" = "agent list" ] || exit 2
-echo '{"id": "cli:agent:list", "result": {"agents": [{"agent": "claude", "name": "kf-live"}, {"agent": "claude"}]}}'
+echo '{"id": "cli:agent:list", "result": {"agents": [{"agent": "claude", "name": "kf-live", "pane_id": "w7:pB1"}, {"agent": "claude", "pane_id": "w7:pAR", "terminal_title_stripped": "The lamp window"}]}}'
 '''
 
 
@@ -105,11 +105,14 @@ class WhatItSaysTest(PageCase):
         self.assertIn('Milestone: #800 Map: the Road to the lamp', page)
         self.assertIn('The lamp works (owner, 2026-12-01).', page)
 
+    def test_it_says_the_index_need_not_be_read_too(self):
+        self.assertIn('This page is the handoff note\'s index in short: do not read NEXT_SESSION.md as well', self.page())
+
     def test_whether_the_milestone_is_finished_or_still_has_no_done_list(self):
         for labels, body, said in (
                 (['milestone:current', 'milestone:finished'], '## Done list\n\n- [x] Lit\n  Proof: seen\n',
                  '#800 Map: the Road to the lamp: finished, the owner sets the next one with `/milestone`\n'),
-                (['milestone:current'], None, '#800 Map: the Road to the lamp: no Done list yet, the owner plans it with `/milestone`\n'),
+                (['milestone:current'], None, '#800 Map: the Road to the lamp: no Done list yet (approved, being written; if that was cut off, the owner types `/milestone`)\n'),
                 (['milestone:current'], '## Done list\n\n- [ ] Lit\n', '#800 Map: the Road to the lamp\n')):
             with self.subTest(said):
                 self.write('maps.json', json.dumps([{'number': 800, 'title': 'Map: the Road to the lamp', 'body': body,
@@ -144,12 +147,12 @@ class WhatItSaysTest(PageCase):
         self.assertNotIn('#700', page)
 
     def test_what_waits_on_the_owner(self):
-        for name, waits in (('kf-live', 'owner'), ('kf-gone', 'owner')):
+        for name, waits in (('kf-live', 'owner'), ('kf-gone', 'owner'), ('w7:pAR', 'owner')):  # w7:pAR: opened by hand, no name (#656)
             self.write(f'kaijuflow-notes/now/{name}.json', json.dumps(
                 {'session': name, 'at': '2026-12-06T20:00:00Z', 'doing': f'{name} asks about lamps', 'waits_on': waits,
                  'how': 'Say `go`.', 'paused': None}))
         waits = self.page().split('Waits on the owner')[1]
-        for words in ('kf-live: kf-live asks about lamps. Say `go`.', 'Reminder for the owner, never started by a session: the lamp shop.',
+        for words in ('kf-live: kf-live asks about lamps. Say `go`.', '"The lamp window": w7:pAR asks about lamps.', 'Reminder for the owner, never started by a session: the lamp shop.',
                       'By 8 December: sign in again.', "#599's fix", 'Sorting the lamps'):
             self.assertIn(words, waits)
         for words in ('kf-gone', 'Joined with', 'pick 5'):

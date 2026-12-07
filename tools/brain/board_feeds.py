@@ -186,7 +186,6 @@ class NotStarted(Exception):
     """kf-agent could not start the fixing agent; its words say why."""
 
 
-WORKSPACE = 'KaijuFlow'  # the owner's herdr workspace, where kf-agent puts the fixing agent (the service is outside herdr)
 START_WAIT = 120  # seconds kf_agent waits for kf-agent's answer (kf-agent itself waits about 35 s for the first turn)
 
 
@@ -195,14 +194,14 @@ KF_AGENT = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'kf-agent') 
 
 def kf_agent(problem, run=subprocess.run, logs=LOGS, repo=REPO_DIR, notes=NOTES, kf_agent=KF_AGENT, env=None):
     """Start one Sonnet agent through `kf-agent` on a problem (Keeper's start_agent): its brief limited to the board's
-    reading code and logs, put in the owner's herdr workspace (WORKSPACE) from outside herdr. Waits for kf-agent's
+    reading code and logs, put in herdr's agents workspace. Waits for kf-agent's
     answer (its words go to `logs`) and returns one line saying where it started; NotStarted says why it did not."""
     name = problem['agent']
     report = os.path.join(notes, 'board-fixes', f'{name}.md')
     brief = BRIEF.format(feed=problem['feed'], since=clock(problem['since']), error=problem['error'], repo=repo,
                          report=report, progress=report[:-3] + '-progress.md')
     os.makedirs(logs, exist_ok=True)
-    cmd = [kf_agent, name, '--workspace', WORKSPACE, '--cwd', repo, '--model', 'sonnet', '--effort', 'medium',
+    cmd = [kf_agent, name, '--cwd', repo, '--model', 'sonnet', '--effort', 'medium',
            '--report', report, brief]
     try:
         done = run(cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=START_WAIT, env=env)

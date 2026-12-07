@@ -78,8 +78,8 @@ class DoneList(unittest.TestCase):
         b = self.board(met('It plays'), day='Finished: 2026-12-02\n\n', title='Map: the Road to the Beta', **self.FINISHED)
         words, box = self.top(b)
         self.assertEqual(words, 'Milestone finished The Beta is finished All 2 steps are done. Finished December 2. What to do: Type '
-                                '/milestone, then say what you want next. Waits on you Pick your next Milestone Type /milestone, then '
-                                'say what you want next.')
+                                '/milestone and what you want next, or /milestone alone for ideas. Waits on you Pick your next '
+                                'Milestone Type /milestone and what you want next, or /milestone alone for ideas.')
         self.assertIn('class="objective gold"', box)
         self.assertNotIn('class="strip"', b.page)
         self.assertIn('Done when (1 of 1)', text_of(b.page))
@@ -92,8 +92,8 @@ class DoneList(unittest.TestCase):
     def test_a_finished_ones_leftovers_wait_for_the_next_sort_and_nobody_is_told_to_start_them(self):
         b = self.board(met('It plays'), [*self.STEPS, self.LEFT], day='Finished: 2026-12-02\n\n', **self.FINISHED)
         words, _ = self.top(b)
-        self.assertIn('2 of its 3 steps are done; what is left waits for the next sort. Finished December 2.', words)
-        self.assertEqual(step_words(b.page, 803), '#803 A wick Left over: waits for the next sort.')
+        self.assertIn('2 of its 3 steps are done; what is left is for a side quest or a later Milestone. Finished December 2.', words)
+        self.assertEqual(step_words(b.page, 803), '#803 A wick Left over: for a side quest or a later Milestone.')
         self.assertNotIn('work on #803', b.page)
 
     def test_work_still_going_on_a_leftover_is_also_going_on(self):

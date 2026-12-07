@@ -44,7 +44,6 @@ try {
     config: {
       headStartMigrated: true,
       play: { whenToResolve: 'on-tile-selection' },
-      autoPlay: { enabled: true, method: 'firstFile' },
       indexers: [{ name: 'Indexer', url: indexer + '/api', apiKey: 'synthetic-indexer-key', enabled: true,
         caps: { version: 2, movieSearchParams: ['q', 'imdbid'], tvSearchParams: ['q', 'imdbid', 'season', 'ep'] } }],
     },
@@ -73,6 +72,12 @@ try {
       assert.ok(streams.length >= 2, 'the Play entry above the episode: ' + JSON.stringify(streams));
       assert.equal(streams[0].name, 'KaijuFlow \u25B6\uFE0E Play', 'the Play entry, its ▶ drawn as text (U+FE0E)');
       for (const s of streams) assert.equal(s.behaviorHints?.bingeGroup, 'kaijuflow', `${s.name}: ${JSON.stringify(s.behaviorHints)}`);
+    });
+
+    await step('a film\'s Play entry has the binge group and its entries none', async () => {
+      const r = await fetch(`${world.base}/${user.manifestKey}/stream/movie/tt9000001.json`, { signal: AbortSignal.timeout(60_000) });
+      const { streams } = await r.json();
+      assert.deepEqual(streams.map((s) => s.behaviorHints?.bingeGroup), ['kaijuflow', undefined], JSON.stringify(streams));
     });
   } finally {
     await world.stop();

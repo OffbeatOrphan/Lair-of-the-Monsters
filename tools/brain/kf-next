@@ -1,0 +1,76 @@
+#!/usr/bin/env bash
+# kf-next "<task>"   Hand KaijuFlow work to a fresh Claude Code session, with no typing or Enter from the owner.
+#
+# Owner, 2026-11-23: "i want it to give me logical places it clears and starts a new session automatically",
+# "can you start the next session when you open the pane if we have an automatic plan", "i dont want to have to type
+# or hit enter". Where it is used: docs/agents/resume.md, "Fresh session".
+#
+# 1. Refuses unless inside herdr, the repo has no uncommitted changes and the handoff note (the index
+#    ~/kaijuflow-notes/NEXT_SESSION.md and the task's own lead file in ~/kaijuflow-notes/leads/) is committed and pushed to
+#    kaijuflow-notes' origin/main, at most 4,000 characters each (notesize.py says what to save or trim; #669). Another
+#    lead's file never stops it: that lead saves it.
+# 2. Splits a pane beside the calling one in the repo, starts `claude --dangerously-skip-permissions` there and sends
+#    `KaijuFlow task: <task>`, pointing at the handoff note; presses Enter itself if herdr says the prompt stalled; checks the new session is working.
+#    Run in a Claude Code session whose pane it will close, it also refuses during a live check or a merge, with a question
+#    to the owner open, and while something is typed in the input line or that line cannot be seen (`kf-compact --check`, #673).
+# 3. Prints the new pane, then closes the calling pane 20 s later (detached), so this session can say so first. The pane
+#    waits for this session's turn to end, and stays open when the owner has typed or said anything in it by then.
+#    `kf-next --stay "<task>"` keeps the calling pane open (for a test).
+#    `kf-next --raw "<line>"` sends <line> as typed instead of that line, e.g. a skill hidden from agents
+#    (owner, 2026-11-24: "you say you cant type things for me sometimes but find a way"; "you have power to do anything you need").
+#    `--model M` / `--effort E` start the new session's claude with that model and effort. Default: Opus medium, and Opus
+#    high for a grilling, the Wayfinder, to-spec or implement, which builds in the session itself (owner, 2026-12-06: the effort audit, context-1206/effort.md).
+#    The new lead has no web page tools (`enableArtifact: false`, about 8k tokens; #669): a helper started with kf-agent has
+#    them and publishes for it. Only here: worktrees read the main checkout's settings.local.json, and off in any file wins.
+# On any failure the calling pane stays open, nothing is closed, and it exits non-zero saying why.
+# ~/.local/bin/kf-next is a link to this file in the main checkout (tools/brain/kf-next).
+set -uo pipefail
+REPO="$HOME/code/KaijuFlow"
+NOTES="$HOME/kaijuflow-notes"
+NOTE=NEXT_SESSION.md
+since=$(date +%s)
+stay=0; raw=0; cargs=()
+while :; do case "${1:-}" in --stay) stay=1; shift;; --raw) raw=1; shift;; --model|--effort) [ -n "${2:-}" ] || { echo "kf-next: $1 needs a value; nothing started" >&2; exit 1; }; cargs+=("$1" "$2"); shift 2;;
+  -h|--help) sed -n '2,/^set /{/^#/p}' "$0" | sed 's/^# \{0,1\}//'; exit 0;;
+  -*) echo "kf-next: unknown option $1 (a task never starts with -); nothing started" >&2; exit 1;;
+  *) break;; esac; done
+task="${1:-}"
+die() { echo "kf-next: $*" >&2; exit 1; }
+[ -n "$task" ] || die 'usage: kf-next [--stay] [--raw] [--model M] [--effort E] "<task>"   (e.g. "phase 2 of #183")'
+case " ${cargs[*]-} " in *" --model "*) ;; *) cargs+=(--model opus);; esac
+case " ${cargs[*]-} " in *" --effort "*) ;; *)
+  if grep -qiE '\b(grill|grilling|wayfinder|to-spec)\b|mattpocock-skills:implement( |$)' <<<"$task"; then cargs+=(--effort high); else cargs+=(--effort medium); fi;; esac
+[ "${HERDR_ENV:-}" = 1 ] && [ -n "${HERDR_PANE_ID:-}" ] || die "not inside herdr (HERDR_ENV/HERDR_PANE_ID unset): start the next session by hand"
+cd "$REPO" || die "no repo at $REPO"
+git fetch -q origin || die "git fetch failed"
+[ -z "$(git status --porcelain --untracked-files=no)" ] || die "uncommitted changes in $REPO: commit or push them first"
+git -C "$NOTES" fetch -q origin || die "git fetch of kaijuflow-notes failed"
+git -C "$NOTES" cat-file -e "origin/main:$NOTE" 2>/dev/null || die "the handoff note ($NOTES/$NOTE) is not on origin/main: push it first"
+python3 -I "$(dirname "$(readlink -f "$0")")/notesize.py" "$task" \
+  || die "nothing started. Not saved: kf-save-notes. Too long: trim it with /kf-prune-note (finished work goes, git keeps it; a lead's state goes to its own file) and save it. Then run kf-next again"
+safe() { [ -z "${CLAUDE_CODE_SESSION_ID:-}" ] || python3 -I "$(dirname "$(readlink -f "$0")")/kf_compact.py" --check --repo "$REPO" --notes "$NOTES" "$@"; }
+[ "$stay" = 1 ] || safe || die "nothing started: run it again once that is over"
+
+name="kf-$(date +%m%d-%H%M%S)"
+json() { python3 -I -c "import json,sys; d=json.load(sys.stdin); print($1)"; }
+pane=$(herdr pane split --current --direction right --cwd "$REPO" --no-focus | json "d['result']['pane']['pane_id']") \
+  || die "herdr pane split failed"
+fail() { herdr pane close "$pane" >/dev/null 2>&1; die "$*"; }
+herdr agent start "$name" --kind claude --pane "$pane" -- "${cargs[@]}" --settings '{"enableArtifact":false}' --dangerously-skip-permissions >/dev/null 2>&1 \
+  || fail "claude did not start in pane $pane"
+# herdr's answer says whether the turn started: a result (activity seen, then settled: a short task already done) or
+# "timeout" (activity seen, still working) both mean it did; "agent_prompt_stalled" means the text sits in the input box.
+started() { echo "$1" | grep -q '"result"' || echo "$1" | grep -q '"code":"timeout"'; }
+line="KaijuFlow task: $task. Your start page lists the open leads: read only your own lead file in ~/kaijuflow-notes/leads/ (no start page: ~/kaijuflow-notes/NEXT_SESSION.md first). Read more only when the task needs it."; [ "$raw" = 1 ] && line="$task"
+sent=$(herdr agent prompt "$name" "$line" --wait --timeout 20000 2>&1)
+if ! started "$sent" && echo "$sent" | grep -q agent_prompt_stalled; then
+  herdr agent send-keys "$name" enter >/dev/null 2>&1
+  sent=$(herdr agent wait "$name" --until working --timeout 15000 2>&1)
+fi
+started "$sent" || { echo "kf-next: the new session in $pane did not start its turn ($(echo "$sent" | head -c 160)); left it open, this pane stays" >&2; exit 1; }
+echo "kf-next: $line is running in pane $pane (agent $name, ${cargs[*]})"
+if [ "$stay" = 0 ]; then
+  export -f safe; export REPO NOTES since
+  setsid bash -c 'sleep "${KF_NEXT_CLOSE_AFTER:-20}"; safe --since "$since" && herdr pane close "$HERDR_PANE_ID"' "$0" >/dev/null 2>&1 < /dev/null &
+  echo "kf-next: this pane ($HERDR_PANE_ID) closes in 20 s, unless the owner types in it"
+fi
