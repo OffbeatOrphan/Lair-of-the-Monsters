@@ -12,8 +12,9 @@ One snapshot is a dict:
     quest        Quest or None                the main quest (#506); None: the tracker not read yet
     agents       [Agent]                      KaijuFlow's agents (#509)
     side_quests  [SideQuest]                  free work off the Road (#510)
+    stuck_prs    [StuckPr]                    open PRs off the Road that cannot merge (#711)
     chores       [Chore]                      `chore` issues (#510)
-    prs          [Pr]                         open PRs as the tracker gives them (#510 makes stuck ones side quests)
+    prs          [Pr]                         open PRs as the tracker gives them (#510)
     check        dict or None                 the running check (#496; board_checks.read_check; #508)
     allowance    dict or None                 the indexer allowance and the quick and full check cards (#496; #508)
     feeds      {name: Feed}               each feed's freshness (#511)
@@ -64,11 +65,14 @@ never the newest lead session, whose now-file is `now`):
     lead is 'leading'); why (the first reason of that answer in plain words, or ''); branch (its worktree's, or None); commit (a finished one's, from its report's DONE line, or None); report (its report
     path: the last it was asked for, or None); progress ({'updated': ISO, 'last': str}, the newest `<report>-progress.md` of those it was asked for, or None); cwd
 
-SideQuest (#510, #653; off the Road and off a paused Milestone): kind ('pr' or 'issue'); number; title; url; why (a stuck
-    PR's reason, or ''); state (FREE, HELD: it waits on another, NEXT: picked by the owner and it waits on another picked one (#656), WORKING, CLAIMED: no session is on it, or DONE: since the
+SideQuest (#510, #653; off the Road and off a paused Milestone): number; title; url;
+    state (FREE, HELD: it waits on another, NEXT: picked by the owner and it waits on another picked one (#656), WORKING, CLAIMED: no session is on it, or DONE: since the
     Milestone was set); on (who is on it or what it waits on, in words, or ''; board_who.py); say (the words that start it or
     pick it up, or ''); saved (where a saved one stands, or ''); accepted (started, in line, saved or picked: the box's first
     part, #656); linked (the next one waits on it); place (the number a free one is accepted by, or None). In the box's order
+
+StuckPr (#711; off the Road and off a paused Milestone): number; title; url; state (STUCK, or WORKING: someone is on it or its
+    failed checks run again); words (why it is stuck, or who fixes it); say (the words that get it fixed, or '')
 
 Chore (#510, a `chore` issue): number; title; url; say (the body's "Say: `<words>`", with its number)
 
@@ -108,7 +112,7 @@ def all_met(snap):
 
 def empty(taken='', repo=''):
     """A snapshot with no facts yet: what each part shows before its feed is read."""
-    return {'taken': taken, 'repo': repo, 'now': None, 'leads': [], 'left': [], 'quest': None, 'agents': [], 'side_quests': [], 'chores': [],
+    return {'taken': taken, 'repo': repo, 'now': None, 'leads': [], 'left': [], 'quest': None, 'agents': [], 'side_quests': [], 'stuck_prs': [], 'chores': [],
             'prs': [], 'check': None, 'allowance': None, 'feeds': {}, 'errors': []}
 
 

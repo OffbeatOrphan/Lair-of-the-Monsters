@@ -1,10 +1,10 @@
 """The status board's Waits on you (beside the current objective, #649; and the magenta strip at the very top whenever
-anything stops work), and its row under the main quest (#501, #510): Side quests and When you have a minute; and the
-open PRs read from the tracker.
+anything stops work), and its row under the main quest (#501, #510): Side quests, the stuck PRs (only while there is one, #711) and When
+you have a minute; and the open PRs read from the tracker.
 
-Snapshot facts: `side_quests`, `chores` and `prs` (board_snapshot.py); Waits on you is worked out from `agents`,
+Snapshot facts: `side_quests`, `stuck_prs`, `chores` and `prs` (board_snapshot.py); Waits on you is worked out from `agents`,
 `now`, the objective (board_now.objective) and `feeds` (a fix only the owner can make, #511). The tracker gives
-the open PRs (a stuck one off the Road is a side quest), the `side-quest` issues (done ones stay, gold, until the next
+the open PRs, the `side-quest` issues (done ones stay, gold, until the next
 Milestone is set) and the open `chore` issues, each ending "Say: `<words>`". A saved side quest's ticket has no assignee
 and a line `Saved: branch side-<n>, <what is left>` in its text (stands); picking it up assigns it again (#653). One the
 owner picked to run after another has the line PICKED there (#656). The box's order, its two parts (Accepted, Available) and
@@ -167,7 +167,7 @@ def put_in_line(quests, waits, picked):
 
 
 def in_the_box(quests, waits, picked):
-    """The open side quests and stuck PRs in the box's order (#656). Accepted first: what is started, next in line, saved, or
+    """The open side quests in the box's order (#656). Accepted first: what is started, next in line, saved, or
     picked with its turn come, what is linked together (board_quest.paths), a line joining two rows only when the lower one waits
     on the upper one (`linked`); the path being worked on first, then one in line. Then
     Available: the free ones, each with its number (`place`) to accept it by, then those that only wait."""
@@ -196,34 +196,44 @@ def in_the_box(quests, waits, picked):
     return [q for line in lines for q in line] + free + [q for q in rest if q['state'] != bs.FREE]
 
 
-def read_side_quests(repository, prs, leads=(), agents=(), issues=None, road=None):
-    """Side quests, only what is off the Road and off a paused Milestone (#653; `road` the Quest): the stuck open PRs and
-    the open `side-quest` issues as the box shows them (in_the_box), then the done ones (read_done). What someone is on
-    (board_who.on), GitHub is (a failed check running again), or waits on another, has nothing to say. A step of a paused or
-    finished Milestone is not waited on."""
-    issues = issues or {}
-    is_on, holds = milestones_of(repository, issues, road)
+def who_is_on(own, issues, leads, agents, branch=None):
+    """Who is on the tickets `own`, one under or over them, or a PR's `branch`: their names ('' for no one), and the agents
+    that left it."""
+    own = set(own)
+    near = (t for n in own for t in board_who.under(n, issues) + board_who.above(n, issues))
+    who = board_who.on(own.union(near), leads, agents, branch)
+    return board_who.names(who['leads'], who['agents'], own), who['left']
 
-    def on(own, branch=None):
-        """Who is on it, in words ('' for no one), and the agents that left it."""
-        own = set(own)
-        near = (t for n in own for t in board_who.under(n, issues) + board_who.above(n, issues))
-        who = board_who.on(own.union(near), leads, agents, branch)
-        said = board_who.names(who['leads'], who['agents'], own)
-        return f'Being worked on: {said}.' if said else '', who['left']
 
-    def quest_of(i, kind='issue'):
-        return {'kind': kind, 'number': i['number'], 'title': i['title'], 'url': i['url'], 'why': '', 'on': '', 'saved': '',
-                'state': bs.DONE, 'say': '', 'accepted': False, 'linked': False, 'place': None}
-    stuck = []
+def read_stuck_prs(repository, prs, leads=(), agents=(), issues=None, road=None):
+    """The open PRs that cannot merge, off the Road and off a paused Milestone (#653): never side quests, which the owner
+    asks for (#711). One someone is on is being fixed, and one whose failed checks run again is GitHub's: neither is called
+    stuck, and neither has anything to say."""
+    issues, out = issues or {}, []
+    is_on, _ = milestones_of(repository, issues, road)
     for p in prs:
         why = _stuck(p)
         tickets = [c['number'] for c in p['closes']] or [int(n) for n in re.findall(r'#(\d+)', p['title'])]
-        if why and not any(is_on(n) for n in tickets):
-            who = on([c['number'] for c in p['closes']], p['head'])[0]
-            busy = who or p['rerun'] and p['mergeable'] != 'CONFLICTING'
-            stuck.append(dict(quest_of(p, 'pr'), why=why, on=who, state=bs.WORKING if busy else bs.FREE,
-                              say='' if busy else f"fix PR #{p['number']}"))
+        if not why or any(is_on(n) for n in tickets):
+            continue
+        who = who_is_on([c['number'] for c in p['closes']], issues, leads, agents, p['head'])[0]
+        words = f'Being fixed by {who}.' if who else 'GitHub is running its checks again.' if (
+            p['rerun'] and p['mergeable'] != 'CONFLICTING') else ''
+        out.append({'number': p['number'], 'title': p['title'], 'url': p['url'], 'state': bs.WORKING if words else bs.STUCK,
+                    'words': words or f'Stuck: {why}. No one is on it.', 'say': '' if words else f"fix PR #{p['number']}"})
+    return out
+
+
+def read_side_quests(repository, leads=(), agents=(), issues=None, road=None):
+    """Side quests, only what is off the Road and off a paused Milestone (#653; `road` the Quest): the open `side-quest`
+    issues as the box shows them (in_the_box), then the done ones (read_done). What someone is on (board_who.on), or waits
+    on another, has nothing to say. A step of a paused or finished Milestone is not waited on."""
+    issues = issues or {}
+    is_on, holds = milestones_of(repository, issues, road)
+
+    def quest_of(i):
+        return {'number': i['number'], 'title': i['title'], 'url': i['url'], 'on': '', 'saved': '',
+                'state': bs.DONE, 'say': '', 'accepted': False, 'linked': False, 'place': None}
     quests, waits, picked = [], {}, set()
     for i in repository['sideQuests']['nodes']:
         n, q = i['number'], quest_of(i)
@@ -238,12 +248,12 @@ def read_side_quests(repository, prs, leads=(), agents=(), issues=None, road=Non
         if IN_LINE.search(i['body'] or '') and not claimed:
             picked.add(n)
         q['accepted'] = claimed
-        busy, left = on([n])
+        busy, left = who_is_on([n], issues, leads, agents)
         idle = next((a for a in left if a['status'] == 'idle'), None)
         if saved and not claimed:  # saving gives up the claim, while the session that did it may still be open
             q.update(state=bs.HELD if waiting else bs.FREE, saved=' '.join(saved[-1].replace('`', '').split()).rstrip('.') + '.', on=waiting, say=words)
         elif busy:
-            q.update(state=bs.WORKING, on=busy)
+            q.update(state=bs.WORKING, on=f'Being worked on: {busy}.')
         elif waiting:
             q.update(state=bs.HELD, on=waiting)
         elif claimed and idle:
@@ -255,7 +265,7 @@ def read_side_quests(repository, prs, leads=(), agents=(), issues=None, road=Non
     put_in_line(quests, waits, picked)
     ordered = board_quest.in_order([q['number'] for q in quests], waits)
     quests.sort(key=lambda q: ordered.index(q['number']))
-    return in_the_box(stuck + quests, waits, picked) + [quest_of(i) for i in read_done(repository) if not is_on(i['number'])]
+    return in_the_box(quests, waits, picked) + [quest_of(i) for i in read_done(repository) if not is_on(i['number'])]
 
 
 def gather(ctx):
@@ -268,10 +278,10 @@ def gather(ctx):
     for p in prs:
         p['mergeable'] = known.get((p['number'], head[p['number']]), 'UNKNOWN') if p['mergeable'] == 'UNKNOWN' else p['mergeable']
     ctx.kept['mergeable'] = {(p['number'], head[p['number']]): p['mergeable'] for p in prs}
-    side = read_side_quests(answer, prs, board_quest.read_before(ctx, board_now, 'leads'),
-                            board_quest.read_before(ctx, board_agents, 'agents'), board_who.open_issues(ctx.tracker)[0],
-                            board_quest.read_before(ctx, board_quest, 'quest'))
-    return {'prs': prs, 'side_quests': side, 'chores': read_chores(answer)}
+    known_so_far = (board_quest.read_before(ctx, board_now, 'leads'), board_quest.read_before(ctx, board_agents, 'agents'),
+                    board_who.open_issues(ctx.tracker)[0], board_quest.read_before(ctx, board_quest, 'quest'))
+    return {'prs': prs, 'side_quests': read_side_quests(answer, *known_so_far),
+            'stuck_prs': read_stuck_prs(answer, prs, *known_so_far), 'chores': read_chores(answer)}
 
 
 def waits(snap):
@@ -333,15 +343,10 @@ def waits_html(snap):
 
 def _quest_html(q):
     """A side quest's row: its icon, the number to accept it by when it is free, what it is, and who is on it or what to type."""
-    link = f'<a href="{e(q["url"])}" target="_blank" rel="noopener">'
-    if q['kind'] == 'pr':
-        head = f'<b>{link}Fix PR #{q["number"]}</a></b>: {e(q["why"])}' + (", so it can't merge." if q['say'] else '.')
-    else:
-        head = f'{link}#{q["number"]} {e(q["title"])}</a>'
+    head = f'<a href="{e(q["url"])}" target="_blank" rel="noopener">#{q["number"]} {e(q["title"])}</a>'
     place = f'<b class="place">{q["place"]}</b> ' if q['place'] else ''
-    how = ('An agent does it. Say' if q['kind'] == 'pr' else 'Say' if not q['saved'] else
-           'Then pick it up' if q['state'] == bs.HELD else 'Pick it up')
-    to_type = q['say'] and not (place and q['kind'] == 'issue')  # its number says it, with the line under Available
+    how = 'Say' if not q['saved'] else 'Then pick it up' if q['state'] == bs.HELD else 'Pick it up'
+    to_type = q['say'] and not place  # its number says it, with the line under Available
     words = ' '.join(w for w in (f"Saved: {q['saved']}" if q['saved'] else '', q['on'], f"{how}: `{q['say']}`" if to_type else '') if w)
     return (f'<li class="q{" linked" if q["linked"] else ""}"{" data-done" if q["state"] == bs.DONE else ""}>{bqp.icon(q["state"])}<div>{place}{head}'
             + (f' <span class="say">{say(words)}</span>' if words else '') + '</div></li>')
@@ -360,10 +365,20 @@ def _side_html(snap):
         f'Type `/side-quest 1 {min(free, 3)}` in a new session to accept some.')
     accept = f'<li class="muted later">{say(words)}</li>' if free else ''
     rows = ''.join(map(_quest_html, done))
-    if not any(q['kind'] == 'issue' and q['say'] for q in quests):
+    if not any(q['say'] for q in quests):
         rows += f'<li class="muted later">{say(IDEAS)}</li>'
     return (f'<section id="side" class="box"><div class="kicker">Side quests</div>{part("Accepted", accepted)}{part("Available", available, accept)}'
             + (f'<ul class="compact">{rows}</ul>' if rows else '') + '</section><!--side-->')
+
+
+def _stuck_html(snap):
+    """The stuck PRs' box (#711), drawn only while there is one; its heading fits one that is being fixed too."""
+    def row(p):
+        words = p['words'] + (f" An agent does it. Say: `{p['say']}`" if p['say'] else '')
+        return (f'<li class="q">{bqp.icon(p["state"])}<div><a href="{e(p["url"])}" target="_blank" rel="noopener">PR #{p["number"]} '
+                f'{e(p["title"])}</a> <span class="say">{say(words)}</span></div></li>')
+    rows = ''.join(map(row, snap.get('stuck_prs') or []))
+    return f'<section id="fixes" class="box"><div class="kicker">Fixes not in yet</div><ul class="compact">{rows}</ul></section><!--fixes-->' if rows else ''
 
 
 def _chores_html(snap):
@@ -376,8 +391,8 @@ def _chores_html(snap):
 
 
 def section(snap):
-    """The row under the main quest (the prototype's page.js `side`): two framed cards, small headings."""
-    return f'<div class="side">{_side_html(snap)}{_chores_html(snap)}</div>'
+    """The row under the main quest (the prototype's page.js `side`): framed cards, small headings."""
+    return f'<div class="side">{_side_html(snap)}{_stuck_html(snap)}{_chores_html(snap)}</div>'
 
 
 # page.html's side cards and the strip, as they are
