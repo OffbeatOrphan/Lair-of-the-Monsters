@@ -223,6 +223,7 @@ def install(laptop, tag):
     try:
         make_folder(laptop, owner, files, port)
         sleep_note = desktop_sleep(laptop, owner)  # written before the helper starts writing the same file
+        keep_version(laptop, files)
         set_up_helper(laptop, folder, port)
         start(laptop, folder, port)
         add_icon(laptop, owner, port)
@@ -285,7 +286,7 @@ def not_running_already(laptop, folder):
 
 # --- 2. The Version's files, from the Version's own Release (the tag is in the line): the Version file, and the compose
 # file, the rescue program and this program itself held against it, before anything changes (#575). The first install
-# trusts GitHub (ADR 0017), so the signature is not asked for.
+# trusts GitHub (ADR 0017), so the signature is kept for the Updater when the Release has one, and not asked for.
 def download_version(laptop, tag):
     """{name: bytes} of the Version's files, this program among them."""
     print(f'Downloading KaijuFlow {tag}')
@@ -307,14 +308,18 @@ def download_version(laptop, tag):
         if not is_named(version, files, name):
             raise Stop(f"KaijuFlow {tag}'s {what} is not the one its Version file names. Nothing was changed.\n"
                        'Copy the line again; if it says the same, do not install this Version.')
-    return files
+    signature = download_file(laptop, tag, SIGNATURE_FILE, 'signature')
+    return files if signature is None else {**files, SIGNATURE_FILE: signature}
 
 
 def download_file(laptop, tag, name, what):
+    """The file's bytes; None for a signature the Release does not have. Any other failure stops the install."""
     url = f'{RELEASES}/{tag}/{name}'
     try:
         return laptop.download(url, timeout=60)
     except Unreachable as e:
+        if name == SIGNATURE_FILE and isinstance(e, NotThere):
+            return None
         raise Stop(f"Could not download KaijuFlow {tag}'s {what} from its Release page ({e}):\n  {url}\n"
                    'Nothing was changed. Check the laptop is online and the line was copied whole, then copy it again.') from e
 
@@ -324,8 +329,8 @@ def is_named(version, files, name):
     return version.get(PARTS[name]) == 'sha256:' + hashlib.sha256(files[name]).hexdigest()
 
 
-# --- 3. The folder: the compose file untouched, the folder's own values the compose file reads, empty settings folders,
-# all belonging to the user behind sudo. The settings folders are open to that user only (they hold the provider's
+# --- 3. The folder: the compose file and the Version file untouched, the folder's own values the compose file reads, empty
+# settings folders, all belonging to the user behind sudo. The settings folders are open to that user only (they hold the provider's
 # password and the indexers' keys), and what a kept one holds is given to the user: 0.1.0's KaijuFlow ran as root, and
 # left its files root's (#593).
 def make_folder(laptop, owner, files, port):
@@ -333,7 +338,8 @@ def make_folder(laptop, owner, files, port):
     for settings in SETTINGS:
         with users_folder(laptop, owner, FOLDER, settings) as folder:
             hand_over(laptop, owner, folder)
-    write(laptop, owner, (FOLDER, COMPOSE_FILE), files[COMPOSE_FILE])
+    for name in (COMPOSE_FILE, VERSION_FILE):
+        write(laptop, owner, (FOLDER, name), files[name])
     write(laptop, owner, (FOLDER, '.env'), (
         "# KaijuFlow's own values for this folder, read by docker-compose.yml (written by the install line).\n"
         f'KAIJUFLOW_PORT={port}\nKAIJUFLOW_UID={owner.uid}\nKAIJUFLOW_GID={owner.gid}\n').encode())
@@ -409,7 +415,8 @@ def write(laptop, owner, names, data):
 # --- The settings copied first (#616), when the install goes over a kept folder: AltMount's database only moves forward,
 # so a newer Version's AltMount leaves one the old AltMount cannot use (ADR 0017). A copy is a dated folder in
 # ~/kaijuflow/copies named with the Version it holds, the user's and readable by the user only: config, altmount, the
-# compose file, the folder's own values and the way back in plain words. The install removes no whole copy.
+# compose file, the Version file, the folder's own values and the way back in plain words. The install removes no whole
+# copy.
 COPIES = 'copies'
 WAY_BACK_FILE = 'HOW-TO-GO-BACK.txt'
 COPY_NAME = re.compile(r'(\d{4}-\d\d-\d\d)-\d{6}-(unknown|\d+\.\d+\.\d+(?:-test\.\d+)?)')
@@ -437,7 +444,7 @@ def copy_settings(laptop, owner, tag):
                 with folder_fd(f'/proc/self/fd/{copies}', (part,)) as copy:
                     for settings in SETTINGS:
                         copy_entry(laptop, owner, folder, copy, settings)
-                    for file in (COMPOSE_FILE, '.env'):
+                    for file in (COMPOSE_FILE, VERSION_FILE, '.env'):
                         if os.access(file, os.F_OK, dir_fd=folder, follow_symlinks=False):
                             copy_entry(laptop, owner, folder, copy, file)
                     way_back = (way_back_words(owner.folder, name) + '\n').encode()
@@ -548,7 +555,8 @@ def kept_version(folder):
 
 def way_back_words(folder, name):
     """The way back to the copy `name`, also in INSTALLATION.md; test_install.py does its steps as written. Its line puts
-    the old compose file back too, so the folder says the Version its settings are of."""
+    the old compose file back too, so the folder says the Version its settings are of, and takes off the newer Version
+    file: the old install line writes its own, if its Version has one."""
     day, version = COPY_NAME.fullmatch(name).groups()
     known = version != 'unknown'
     old = f'KaijuFlow {version}' if known else 'the KaijuFlow you had'
@@ -558,7 +566,8 @@ def way_back_words(folder, name):
     return (f'To go back to {old}, with the settings copied on {day}:\n'
             '  1. Copy the removal line on the Release page of the KaijuFlow you have now.\n'
             '  2. Copy this line. It sets the newer settings aside, in a folder named left-..., and puts the copy back:\n'
-            f'       cd {shlex.quote(folder)} && mv {" ".join(SETTINGS)} "$(mktemp -d left-XXXXXX)" && cp -a {back} .\n'
+            f'       cd {shlex.quote(folder)} && mv {" ".join(SETTINGS)} "$(mktemp -d left-XXXXXX)" && '
+            f'rm -f {VERSION_FILE} && cp -a {back} .\n'
             f'  3. Copy the install line on the Release page of {old}:\n       {page}')
 
 
@@ -629,6 +638,31 @@ def set_up_helper(laptop, folder, port):
         if code != 0:
             raise Stop(f"Could not set up KaijuFlow's helper (systemctl {' '.join(step)}):\n  {errors.strip()}")
     print('Set up the helper')
+
+
+# The files of the Version that runs (#575), in the helper's own folder under now/, before the helper starts: the Updater
+# and the rescue program go by these, never by the ones in the user's folder (ADR 0017).
+NOW = 'now'
+
+
+def keep_version(laptop, files):
+    """Fills now/ with exactly these files, made beside it and renamed whole, so no file of another Version stays."""
+    place = laptop.system_path(HELPER_PLACE)
+    new, now = f'.{NOW}.new', os.path.join(place, NOW)
+    os.makedirs(place, exist_ok=True)
+    with folder_fd(place, ()) as folder:
+        laptop.chown(folder, 0, 0)  # root's before anything goes in, whatever was there
+        os.fchmod(folder, 0o755)
+        shutil.rmtree(os.path.join(place, new), ignore_errors=True)  # left by a power cut
+        os.mkdir(new, dir_fd=folder)
+        with folder_fd(place, (new,)) as inner:
+            laptop.chown(inner, 0, 0)
+            os.fchmod(inner, 0o755)
+            for name, data in files.items():
+                swap_in(laptop, inner, name, data, 0, 0)
+        if os.path.lexists(now):
+            shutil.rmtree(now)
+        os.rename(new, NOW, src_dir_fd=folder, dst_dir_fd=folder)
 
 
 def unit_arg(text):

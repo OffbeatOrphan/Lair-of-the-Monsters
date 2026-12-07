@@ -4,10 +4,16 @@ changes, and keeps them. Driven as test_install.py drives it, on its stand-in la
     python3 -I -m unittest discover -s installer -p 'test_version_files.py'
 """
 import json
+import os
+import re
+import subprocess
 import unittest
+import urllib.error
+from unittest import mock
 
+import kaijuflow
 import test_install
-from test_install import RELEASE, TAG
+from test_install import GID, RELEASE, TAG, UID, release_files, tree, version_compose
 
 VERSION_FILE, SIGNATURE = 'kaijuflow-version.json', 'kaijuflow-version.json.sig'
 
@@ -59,6 +65,97 @@ class HeldAgainstTheVersionFile(test_install.Install):
                 self.setUp()
                 del self.laptop.downloads[RELEASE + name]
                 self.stops(f"Could not download KaijuFlow {TAG}'s {what}", RELEASE + name)
+
+
+class Kept(test_install.DockerWorld):
+    """An installed laptop keeps the files of the Version it runs: the Version file beside the compose file, and all of
+    them in the helper's own folder, under now/, where only root can change them."""
+
+    NOW = '/usr/local/lib/kaijuflow/now'
+
+    def assert_kept(self, tag=TAG):
+        there = {u.rsplit('/', 1)[1]: data for u, data in self.laptop.downloads.items() if f'/{tag}/' in u}
+        with open(os.path.join(self.folder, VERSION_FILE), 'rb') as f:
+            self.assertEqual(f.read(), there[VERSION_FILE])
+        self.assertEqual(self.laptop.owners[f'kaijuflow/{VERSION_FILE}'], (UID, GID))
+        self.assertEqual(tree(self.laptop.root + self.NOW), there)
+        owners = {re.sub(r'/\.now\.new\b', '/now', p): who for p, who in self.laptop.owners.items()}  # made beside it, renamed
+        for path, mode in ((os.path.dirname(self.NOW), 0o755), (self.NOW, 0o755), *((f'{self.NOW}/{n}', 0o644) for n in there)):
+            self.assertEqual(owners.get(path), (0, 0), path)
+            self.assertEqual(os.stat(self.laptop.root + path).st_mode & 0o777, mode, path)
+
+    def test_an_install_and_one_again_after_a_removal_keep_the_versions_files(self):
+        self.installed()
+        self.assert_kept()
+        self.assertEqual(self.remove()[0], 0)
+        self.assertFalse(os.path.exists(self.laptop.root + self.NOW))
+        self.laptop.downloads = release_files(TAG, version_compose() + '# newer\n')
+        self.laptop.owners.clear()
+        code, out = self.install()
+        self.assertEqual(code, 0, out)
+        self.assert_kept()
+
+    def test_they_are_there_before_the_helper_starts(self):
+        run, seen = self.laptop.run, []
+
+        def watched(argv, cwd=None):
+            if argv[:2] == ['systemctl', 'restart']:
+                seen.append(sorted(os.listdir(self.laptop.root + self.NOW)))
+            return run(argv, cwd)
+        self.laptop.run = watched
+        self.assertEqual(self.install()[0], 0)
+        self.assertEqual(seen, [['docker-compose.yml', 'kaijuflow-version.json', 'kaijuflow.py', 'rescue.py']])
+
+    def test_the_signature_is_kept_when_the_release_has_one_and_never_left_from_another_version(self):
+        """The second install goes over a first one that stopped halfway, with no removal between."""
+        self.laptop.downloads = release_files(TAG, version_compose(), signature=b'\x00made up\xff')
+        self.laptop.up_too_slow = 'downloading'
+        self.assertEqual(self.install()[0], 1)
+        self.assert_kept()
+        self.assertIn(SIGNATURE, os.listdir(self.laptop.root + self.NOW))
+        self.laptop.up_too_slow = None
+        self.laptop.downloads = release_files(TAG, version_compose())
+        code, out = self.install()
+        self.assertEqual(code, 0, out)
+        self.assert_kept()
+        self.assertEqual(sorted(n for n in os.listdir(os.path.dirname(self.laptop.root + self.NOW))), ['kaijuflow.py', 'now'])
+
+    def test_a_signature_that_could_not_be_fetched_stops_the_install_rather_than_being_lost(self):
+        download = self.laptop.download
+
+        def cut_off(url, timeout):
+            if url.endswith('.sig'):
+                raise kaijuflow.Unreachable('timed out')
+            return download(url, timeout)
+        self.laptop.download = cut_off
+        code, out = self.install()
+        self.assertEqual(code, 1)
+        self.assertIn(f"Could not download KaijuFlow {TAG}'s signature", out)
+        self.made_nothing()
+
+    def test_the_way_back_by_hand_leaves_no_version_file_of_the_version_left(self):
+        """0.1.0's own program writes none, so the newer Version's would stay beside 0.1.0's compose file."""
+        self.installed()
+        os.remove(os.path.join(self.folder, VERSION_FILE))  # as 0.1.0's program leaves the folder
+        self.assertEqual(self.remove()[0], 0)
+        code, out = self.install()
+        self.assertEqual(code, 0, out)
+        self.assert_kept()
+        self.assertEqual(self.remove()[0], 0)
+        line = re.search(r'^ +(cd .+)$', out, re.M).group(1)
+        subprocess.run(['sh', '-c', line], check=True, cwd='/', capture_output=True)
+        self.assertIn('docker-compose.yml', os.listdir(self.folder))
+        self.assertNotIn(VERSION_FILE, os.listdir(self.folder))
+
+
+class NotThere(unittest.TestCase):
+    def test_only_a_404_says_the_release_has_no_such_file(self):
+        for code, missing in ((404, True), (503, False)):
+            error = urllib.error.HTTPError(RELEASE, code, 'made up', None, None)
+            with mock.patch('urllib.request.urlopen', side_effect=error), \
+                    self.assertRaises(kaijuflow.Unreachable) as raised:
+                kaijuflow.Laptop().download(RELEASE, timeout=1)
+            self.assertEqual(isinstance(raised.exception, kaijuflow.NotThere), missing, code)
 
 
 if __name__ == '__main__':

@@ -486,7 +486,8 @@ class DraftTest(PublishCase):
             if command[0] == 'install':
                 with open(os.path.join(home, 'kaijuflow', 'docker-compose.yml')) as f:
                     self.assertEqual(f.read(), made['assets']['docker-compose.yml'])
-        self.assertEqual(sorted(os.listdir(os.path.join(home, 'kaijuflow'))), ['.env', 'altmount', 'config', 'docker-compose.yml'])
+        self.assertEqual(sorted(os.listdir(os.path.join(home, 'kaijuflow'))),
+                         ['.env', 'altmount', 'config', 'docker-compose.yml', 'kaijuflow-version.json'])
 
     def test_the_first_version_lists_every_merged_pull_request(self):
         self.repo.merge_pr(1, 'first', 'The first change')

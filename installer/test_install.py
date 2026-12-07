@@ -427,7 +427,8 @@ class FirstInstall(Install):
         self.assertEqual(values(folder['.env']), {'KAIJUFLOW_PORT': '1337', 'KAIJUFLOW_UID': str(UID),
                                                   'KAIJUFLOW_GID': str(GID)})
         # config/helper.json: the desktop's sleep fact, written before the helper starts writing the same file (#567)
-        self.assertEqual(sorted(folder), ['.env', 'altmount/', 'config/', 'config/helper.json', 'docker-compose.yml'])
+        self.assertEqual(sorted(folder), ['.env', 'altmount/', 'config/', 'config/helper.json', 'docker-compose.yml',
+                                          'kaijuflow-version.json'])
         made = {'kaijuflow', *(os.path.join('kaijuflow', f.rstrip('/')) for f in folder)}
         self.assertEqual({p: self.laptop.owners.get(p) for p in made}, {p: (UID, GID) for p in made})
         self.assertIn(RELEASE + 'docker-compose.yml', self.laptop.asked)
@@ -1231,8 +1232,8 @@ class LinksInTheFolder(DockerWorld):
         with open(os.path.join(self.folder, 'config', 'helper.json')) as f:
             self.assertEqual(json.load(f), {'desktopSleepsWhenPluggedIn': True})
 
-    def test_a_link_at_the_folders_values_or_compose_file_is_never_written_through(self):
-        for name in ('.env', 'docker-compose.yml'):
+    def test_a_link_at_the_folders_values_compose_file_or_version_file_is_never_written_through(self):
+        for name in ('.env', 'docker-compose.yml', 'kaijuflow-version.json'):
             with self.subTest(name=name):
                 os.makedirs(self.folder, exist_ok=True)
                 self.plant(name)
