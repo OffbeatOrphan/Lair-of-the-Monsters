@@ -2,6 +2,7 @@
     python3 -I -m unittest discover -s tools/brain -p 'test_kf_save_notes.py'
 """
 import os
+import re
 import shutil
 import subprocess
 import unittest
@@ -160,6 +161,33 @@ class SaveNotesTest(unittest.TestCase):
         self.assertIn('Nothing was lost', r.stderr)
         self.assertEqual((self.read('leads/2.md'), self.status()), ('another lead, staged\n', others))
 
+    def test_another_machines_file_named_as_a_folder_with_a_new_file_here_is_refused(self):
+        self.from_another_machine('q', 'theirs\n')
+        for add in (['add'], ['add', '--intent-to-add']):
+            for mine in (True, False):  # a merge, then a plain fast-forward
+                with self.subTest(add=add, mine=mine):
+                    git(self.notes, 'reset', '-q', '--hard', 'HEAD' if mine else 'origin/main~1')
+                    self.write('q/r/a', 'another lead, new\n')
+                    git(self.notes, *add, 'q/r/a')
+                    if mine:
+                        self.write('leads/1.md', f'mine {add}\n')
+                    before = git(self.notes, 'ls-files', '-s')
+                    r = self.save('#1', 'leads/1.md')
+                    self.assertEqual(r.returncode, 1, r.stdout)
+                    for words in ('q/r/a', 'Nothing was lost'):
+                        self.assertIn(words, r.stderr)
+                    self.assertEqual(self.read('q/r/a'), 'another lead, new\n')
+                    self.assertEqual(git(self.notes, 'ls-files', '-s', 'q'), ''.join(x + '\n' for x in before.splitlines() if x.endswith('q/r/a')))
+
+    def test_a_file_name_that_is_not_utf8_does_not_stop_a_save(self):
+        self.from_another_machine('leads/4.md', 'theirs\n')
+        with open(os.fsencode(self.notes) + b'/odd-\xff', 'w') as f:
+            f.write('another lead, new\n')
+        git(self.notes, 'add', '-A')
+        self.write('leads/1.md', 'mine\n')
+        r = self.save('#1', 'leads/1.md')
+        self.assertEqual((r.returncode, self.pushed('leads/1.md')), (0, 'mine\n'), r.stderr)
+
     def right_after_the_trial_merge(self, do):
         """A git that, the first time a trial merge ends, runs the shell line `do`: what another session does in that moment."""
         real = shutil.which('git')
@@ -232,6 +260,16 @@ exit $code
         git(self.notes, 'checkout', '-q', 'main')
         self.assertEqual(git(self.notes, 'rev-parse', 'HEAD'), before)
         self.assertEqual(self.status(), others[:2] + ['?? brain-runs/x/report.md'] + others[2:] + ['?? diagnosis/cases/x/case.json'])
+
+    def test_every_folder_backup_sh_looks_for_keys_in_is_refused(self):
+        with open(os.path.join(os.path.dirname(SCRIPT), 'backup.sh')) as f:
+            dirs = re.search(r'^dirs=\((.+)\)$', f.read(), re.M).group(1).split()
+        self.assertIn('brain-runs', dirs)
+        for d in dirs:
+            self.write(f'{d}/x/file.json', 'a check\n')
+            r = self.save('msg', f'{d}/x/file.json')
+            self.assertEqual(r.returncode, 2, d)
+            self.assertIn('backup.sh', r.stderr, d)
 
     def test_two_sessions_saving_at_once_both_get_in(self):
         rels = [f'build-{i}/report.md' for i in range(6)]

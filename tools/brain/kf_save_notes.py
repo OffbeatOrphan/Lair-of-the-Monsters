@@ -32,7 +32,7 @@ class GitError(Exception):
 def git(notes, *args):
     """stdout of git in the notes folder, file names taken literally; GitError with git's words when it fails."""
     try:
-        done = subprocess.run(['git', '--literal-pathspecs', *args], cwd=notes, capture_output=True, text=True, timeout=TIMEOUT,
+        done = subprocess.run(['git', '--literal-pathspecs', *args], cwd=notes, capture_output=True, text=True, errors='surrogateescape', timeout=TIMEOUT,
                               stdin=subprocess.DEVNULL, env=dict(os.environ, GIT_TERMINAL_PROMPT='0'))
     except (OSError, subprocess.TimeoutExpired) as e:
         raise GitError(str(e)) from e
@@ -71,6 +71,11 @@ def commit(notes, message, files):
     return True
 
 
+def _paths(notes, *args):
+    """The file names a git command lists."""
+    return set(git(notes, args[0], '-z', *args[1:]).split('\0')) - {''}
+
+
 def push(notes):
     """Push main, with what another machine pushed merged in first; True when there was something to push."""
     git(notes, 'fetch', '-q', 'origin', 'main')
@@ -85,8 +90,14 @@ def push(notes):
         merged = theirs
         if int(git(notes, 'rev-list', '--count', f'{theirs}..{ours}')):
             merged = git(notes, 'commit-tree', tree, '-p', ours, '-p', theirs, '-m', "Merge remote-tracking branch 'origin/main'").strip()
-        # A real merge refuses while any file is staged (#709); a fast-forward refuses, changing nothing, only over a file
-        # that is edited or staged here and changed there.
+        # A real merge refuses while any file is staged (#709). A fast-forward refuses, changing nothing, over a file that is
+        # edited or staged here and changed there; a new file here whose folder is a file there it would delete.
+        new = _paths(notes, 'ls-files') - _paths(notes, 'ls-tree', '-r', '--name-only', ours)
+        theirs_now = _paths(notes, 'diff', '--name-only', '--no-renames', '--diff-filter=d', ours, merged)
+        for path in sorted(new):
+            parts = path.split('/')
+            if any('/'.join(parts[:n]) in theirs_now for n in range(1, len(parts))):
+                raise GitError(f'{path} is new here, and another machine pushed a file named as its folder: rename one of them')
         git(notes, 'merge', '-q', '--ff-only', merged)
     if not int(git(notes, 'rev-list', '--count', 'origin/main..HEAD')):
         return False
