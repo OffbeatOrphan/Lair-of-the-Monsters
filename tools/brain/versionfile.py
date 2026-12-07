@@ -4,7 +4,8 @@ since #575 also the Release's other files by fingerprint (PARTS) and where to lo
 Programs already on laptops read it, so its fields' meaning never changes: a later Version only adds (spec #574).
 
 The publishing workflow writes it (`publishversion.py draft`) and reads it back to publish (`publishversion.py publish`);
-a check on a Version reads it (`brainrun.py --version`), so does the install (`installer/kaijuflow.py`), and so will the Updater (ADR 0017). Standard library only:
+a check on a Version reads it (`brainrun.py --version`), so do the install and
+the Updater (`installer/kaijuflow.py`, `installer/rescue.py`, ADR 0017). Standard library only:
 `publishversion.py` imports it on GitHub's runner as well as on `brain`.
 """
 import hashlib
@@ -37,10 +38,15 @@ def fingerprint_of(ref):
     return m.group(2) if m else None
 
 
+def fingerprint(data):
+    """The fingerprint of a file's bytes, as PARTS' fields hold it."""
+    return 'sha256:' + hashlib.sha256(data).hexdigest()
+
+
 def text(number, commit, kaijuflow, altmount, files, place):
     """The Version file of Version `number`, made at `commit`, with both images named by fingerprint. `files`: {name: bytes}
     of the Release's files, holding every one of PARTS; `place`: the address of the Releases list."""
-    parts = {part: 'sha256:' + hashlib.sha256(files[name]).hexdigest() for part, name in PARTS.items()}
+    parts = {part: fingerprint(files[name]) for part, name in PARTS.items()}
     return json.dumps({'version': number, 'commit': commit, 'kaijuflow': kaijuflow, 'altmount': altmount, **parts,
                        'place': place}, indent=2) + '\n'
 

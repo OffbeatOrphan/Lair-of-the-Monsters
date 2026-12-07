@@ -45,7 +45,7 @@ const github = http.createServer((req, res) => {
 await new Promise((r) => github.listen(0, '127.0.0.1', r));
 const gh = `http://127.0.0.1:${github.address().port}`;
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-const LINE = `python3 -c "import urllib.request; urllib.request.urlretrieve('https://github.com/ReyesPascal/KaijuFlow/releases/download/v0.1.2/kaijuflow.py', 'kaijuflow.py')" && sudo python3 -I kaijuflow.py repair v0.1.2`;
+const LINE = `python3 -I -c "import urllib.request; urllib.request.urlretrieve('https://github.com/ReyesPascal/KaijuFlow/releases/download/v0.1.2/kaijuflow.py', 'kaijuflow.py')" && sudo python3 -I kaijuflow.py repair v0.1.2`;
 
 let world, browser;
 try {

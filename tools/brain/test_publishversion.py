@@ -41,7 +41,7 @@ KEYS = [test_signature.ThrowawayKey().public for _ in range(2)]  # in the made-u
 # The Release page's two lines, as the owner copies them: each downloads that Version's program from its own Release
 # with Python (already on Ubuntu, and all the program needs), then runs it with sudo, and with -I, so root imports nothing
 # from the terminal's folder (#706).
-LINE = ('python3 -c "import urllib.request; urllib.request.urlretrieve(\'https://github.com/ReyesPascal/KaijuFlow/releases/'
+LINE = ('python3 -I -c "import urllib.request; urllib.request.urlretrieve(\'https://github.com/ReyesPascal/KaijuFlow/releases/'
         'download/{tag}/kaijuflow.py\', \'kaijuflow.py\')" && sudo python3 -I kaijuflow.py {command}')
 
 # The development compose file's lines the Version's compose file is made from (a cut-down docker-compose.yml)
@@ -441,9 +441,9 @@ class DraftTest(PublishCase):
         made, _ = self.draft('v0.1.0')
         self.assertEqual(made['assets']['kaijuflow.py'], PROGRAM)
         self.assertEqual(install_lines(made['body']), [
-            'python3 -c "import urllib.request; urllib.request.urlretrieve(\'https://github.com/ReyesPascal/KaijuFlow/'
+            'python3 -I -c "import urllib.request; urllib.request.urlretrieve(\'https://github.com/ReyesPascal/KaijuFlow/'
             'releases/download/v0.1.0/kaijuflow.py\', \'kaijuflow.py\')" && sudo python3 -I kaijuflow.py install v0.1.0',
-            'python3 -c "import urllib.request; urllib.request.urlretrieve(\'https://github.com/ReyesPascal/KaijuFlow/'
+            'python3 -I -c "import urllib.request; urllib.request.urlretrieve(\'https://github.com/ReyesPascal/KaijuFlow/'
             'releases/download/v0.1.0/kaijuflow.py\', \'kaijuflow.py\')" && sudo python3 -I kaijuflow.py remove'])
         self.assertNotIn(publishversion.INSTALLER_PLACE, made['body'])
 
@@ -484,7 +484,7 @@ class DraftTest(PublishCase):
         laptop.downloads = dict(release_files)
         for line, command in ((install, ['install', tag]), (remove, ['remove'])):
             words = shlex.split(line)
-            self.assertEqual(words[:2] + words[3:], ['python3', '-c', '&&', 'sudo', 'python3', '-I', 'kaijuflow.py', *command])
+            self.assertEqual(words[:3] + words[4:], ['python3', '-I', '-c', '&&', 'sudo', 'python3', '-I', 'kaijuflow.py', *command])
             terminal = tempfile.mkdtemp(prefix='publishversion-terminal-')
             self.addCleanup(shutil.rmtree, terminal, True)
 
@@ -492,12 +492,12 @@ class DraftTest(PublishCase):
                 with open(os.path.join(terminal, name), 'wb') as f:
                     f.write(release_files[url])
             with mock.patch('urllib.request.urlretrieve', fetch):
-                exec(words[2], {})
+                exec(words[3], {})
             with open(os.path.join(terminal, 'kaijuflow.py')) as f:
                 self.assertEqual(f.read(), PROGRAM)  # the Installer's program is this one: `kaijuflow` below
             said = io.StringIO()
             with contextlib.redirect_stdout(said), contextlib.redirect_stderr(said):
-                code = kaijuflow.main(words[8:], laptop)
+                code = kaijuflow.main(words[9:], laptop)
             self.assertEqual(code, 0, said.getvalue())
             if command[0] == 'install':
                 with open(os.path.join(home, 'kaijuflow', 'docker-compose.yml')) as f:
