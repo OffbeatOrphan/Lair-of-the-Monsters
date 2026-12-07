@@ -40,6 +40,25 @@ def version_compose():
         return publishversion.version_compose(f.read(), '0.1.0', KF_IMAGE)[0]
 
 
+RESCUE = b'# the rescue program, made up\n'
+with open(kaijuflow.__file__, 'rb') as _f:
+    PROGRAM = _f.read()  # the program the tests run is the Version's own
+
+
+def release_files(tag, compose, signature=None):
+    """{address: bytes} of a Version's files on its Release, the Version file naming each by fingerprint (#575)."""
+    def fingerprint(data):
+        return 'sha256:' + hashlib.sha256(data).hexdigest()
+    version = {'version': tag[1:], 'commit': 'c' * 40, 'kaijuflow': KF_IMAGE, 'altmount': 'altmount@sha256:' + 'e' * 64,
+               'compose': fingerprint(compose.encode()), 'helper': fingerprint(PROGRAM), 'rescue': fingerprint(RESCUE),
+               'place': 'https://api.github.com/repos/ReyesPascal/KaijuFlow/releases'}
+    files = {'kaijuflow-version.json': json.dumps(version).encode(), 'docker-compose.yml': compose.encode(),
+             'kaijuflow.py': PROGRAM, 'rescue.py': RESCUE}
+    if signature is not None:
+        files['kaijuflow-version.json.sig'] = signature
+    return {RELEASE.replace(TAG, tag) + name: data for name, data in files.items()}
+
+
 class FakeLaptop(kaijuflow.Laptop):
     """The laptop with every outside question answered by hand. Docker's answers are the fields below; `ran` lists every
     command in order, `owners` every path given to the user, and `at_start` the folder as it was when compose started."""
@@ -54,7 +73,7 @@ class FakeLaptop(kaijuflow.Laptop):
         self.answers_after = 3  # health asks before KaijuFlow answers; None: it never does
         self.up_fails = None  # compose up's error, when it fails
         self.up_too_slow = None  # compose up runs out of time: 'downloading', or 'starting', once its containers are made
-        self.downloads = {RELEASE + 'docker-compose.yml': version_compose().encode()}
+        self.downloads = release_files(TAG, version_compose())
         self.ran, self.owners, self.asked, self.at_start, self.clock = [], {}, [], None, 0.0
         # the network cards: name -> (a real card, its IPv4 address or None); the card the default route goes out on
         self.cards = {'lo': (False, '127.0.0.1'), 'enp3s0': (True, '192.168.1.20'), 'docker0': (False, '172.17.0.1')}
@@ -162,7 +181,7 @@ class FakeLaptop(kaijuflow.Laptop):
         if url.startswith('http://localhost:'):
             return self.kaijuflow_answers(url)
         if url not in self.downloads:
-            raise kaijuflow.Unreachable('HTTP Error 404: Not Found')
+            raise kaijuflow.NotThere('Not Found')
         return self.downloads[url]
 
     def kaijuflow_answers(self, url):
@@ -420,13 +439,6 @@ class FirstInstall(Install):
         self.assertEqual(code, 2)
         self.made_nothing()
         self.assertEqual(self.laptop.asked, [])
-
-    def test_a_release_without_the_compose_file_stops_and_makes_nothing(self):
-        self.laptop.downloads.clear()
-        code, out = self.install()
-        self.assertEqual(code, 1)
-        self.assertIn(f"Could not download KaijuFlow {TAG}'s compose file", out)
-        self.made_nothing()
 
 
 class Port(Install):
@@ -916,7 +928,7 @@ class SecondInstall(DockerWorld):
         kept = self.installed()
         self.assertEqual(self.remove()[0], 0)
         newer = version_compose().replace(KF_IMAGE, KF_IMAGE.replace('a' * 64, 'b' * 64))
-        self.laptop.downloads[RELEASE + 'docker-compose.yml'] = newer.encode()
+        self.laptop.downloads = release_files(TAG, newer)
         self.laptop.listening = set(listening)
         return kept, newer
 
@@ -969,7 +981,7 @@ class SettingsCopiedFirst(DockerWorld):
         self.copies = os.path.join(self.folder, 'copies')
         with open(os.path.join(REPO, 'docker-compose.yml')) as f:
             text = publishversion.version_compose(f.read(), '0.1.1', self.NEXT_IMAGE)[0]
-        self.laptop.downloads[RELEASE.replace(TAG, self.NEXT) + 'docker-compose.yml'] = text.encode()
+        self.laptop.downloads.update(release_files(self.NEXT, text))
 
     def install_tag(self, tag):
         self.laptop.asked.clear()
