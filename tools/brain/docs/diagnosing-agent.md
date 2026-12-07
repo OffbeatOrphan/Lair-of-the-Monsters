@@ -62,3 +62,5 @@ When one hypothesis holds and every other is refuted (or, with several causes, h
 A quote is `{"occurrence": 1, "file": "logs/altmount-kf-test.log", "text": "<the line, or a part of it>"}`, `{"occurrence": 1, "clue": "<name>", "text": "<a fact it gave>"}`, or `{"occurrence": 1, "check": "<run folder>", "file": "meta.json", "text": "..."}`; at least 10 characters that are not spaces, copied from the file as it is.
 
 Before you stop, write a `pause` with what comes next, or a conclusion. Never stop with neither. A paused log that no open ticket names is listed when the owner asks what is next (`frontier.py`, #619): say in your report which ticket holds it, or that it needs one.
+
+Then run `tools/brain/backup.sh`: nothing else saves what you wrote in the Case log before the next check's backup (`kf-save-notes` refuses Case logs).

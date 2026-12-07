@@ -2,6 +2,7 @@
     python3 -I -m unittest discover -s tools/brain -p 'test_kf_save_notes.py'
 """
 import os
+import re
 import shutil
 import subprocess
 import unittest
@@ -135,6 +136,92 @@ class SaveNotesTest(unittest.TestCase):
         self.assertEqual((self.pushed('leads/1.md'), self.pushed('leads/4.md')), ('mine\n', 'theirs\n'))
         self.assertEqual((self.status(), self.read('leads/3.md')), ([' M leads/3.md'], 'another lead, half written\n'))
 
+    def test_another_machines_push_is_taken_in_with_files_staged_and_they_stay_staged(self):
+        others = self.others_at_work()
+        git(self.notes, 'rm', '-q', '--cached', 'NEXT_SESSION.md')  # a staged removal
+        self.write('leads/5.md', 'another lead, staged new\n')
+        git(self.notes, 'add', 'leads/5.md')
+        self.from_another_machine('leads/4.md', 'theirs\n')
+        self.write('leads/1.md', 'mine\n')
+        before, staged = self.status(), git(self.notes, 'diff', '--cached', '--', 'NEXT_SESSION.md', 'leads/2.md', 'leads/5.md')
+        self.assertTrue(set(others) < set(before))
+        r = self.save('#1', 'leads/1.md')
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual((self.pushed('leads/1.md'), self.pushed('leads/4.md'), self.read('leads/4.md')), ('mine\n', 'theirs\n', 'theirs\n'))
+        self.assertEqual(self.pushed('leads/2.md'), 'leads/2.md at the start\n')
+        self.assertEqual(self.status(), [line for line in before if line != ' M leads/1.md'])
+        self.assertEqual(git(self.notes, 'diff', '--cached'), staged)
+
+    def test_another_machines_change_to_a_staged_file_is_refused_and_it_stays_staged(self):
+        self.from_another_machine('leads/2.md', 'theirs\n')
+        others = self.others_at_work()
+        self.write('leads/1.md', 'mine\n')
+        r = self.save('#1', 'leads/1.md')
+        self.assertEqual(r.returncode, 1)
+        self.assertIn('Nothing was lost', r.stderr)
+        self.assertEqual((self.read('leads/2.md'), self.status()), ('another lead, staged\n', others))
+
+    def test_another_machines_file_named_as_a_folder_with_a_new_file_here_is_refused(self):
+        self.from_another_machine('q', 'theirs\n')
+        for add in (['add'], ['add', '--intent-to-add']):
+            for mine in (True, False):  # a merge, then a plain fast-forward
+                with self.subTest(add=add, mine=mine):
+                    git(self.notes, 'reset', '-q', '--hard', 'HEAD' if mine else 'origin/main~1')
+                    self.write('q/r/a', 'another lead, new\n')
+                    git(self.notes, *add, 'q/r/a')
+                    if mine:
+                        self.write('leads/1.md', f'mine {add}\n')
+                    before = git(self.notes, 'ls-files', '-s')
+                    r = self.save('#1', 'leads/1.md')
+                    self.assertEqual(r.returncode, 1, r.stdout)
+                    for words in ('q/r/a', 'Nothing was lost'):
+                        self.assertIn(words, r.stderr)
+                    self.assertEqual(self.read('q/r/a'), 'another lead, new\n')
+                    self.assertEqual(git(self.notes, 'ls-files', '-s', 'q'), ''.join(x + '\n' for x in before.splitlines() if x.endswith('q/r/a')))
+
+    def test_a_file_name_that_is_not_utf8_does_not_stop_a_save(self):
+        self.from_another_machine('leads/4.md', 'theirs\n')
+        with open(os.fsencode(self.notes) + b'/odd-\xff', 'w') as f:
+            f.write('another lead, new\n')
+        git(self.notes, 'add', '-A')
+        self.write('leads/1.md', 'mine\n')
+        r = self.save('#1', 'leads/1.md')
+        self.assertEqual((r.returncode, self.pushed('leads/1.md')), (0, 'mine\n'), r.stderr)
+
+    def right_after_the_trial_merge(self, do):
+        """A git that, the first time a trial merge ends, runs the shell line `do`: what another session does in that moment."""
+        real = shutil.which('git')
+        self.write('bin/git', f'''#!/bin/sh
+{real} "$@"; code=$?
+case " $* " in *" merge-tree "*) if mkdir "{self.home}/moved" 2>/dev/null; then ({do}) >/dev/null 2>&1 || touch "{self.home}/failed"; fi;; esac
+exit $code
+''', self.home)
+        os.chmod(os.path.join(self.home, 'bin/git'), 0o755)
+        self.env['PATH'] = os.path.join(self.home, 'bin') + os.pathsep + self.env['PATH']
+
+    def test_a_commit_made_here_during_the_save_is_never_undone(self):
+        self.from_another_machine('leads/4.md', 'theirs\n')
+        self.write('leads/1.md', 'mine\n')
+        self.right_after_the_trial_merge(f'cd {self.notes} && echo by hand > leads/3.md && git commit -qm hand leads/3.md')
+        r = self.save('#1', 'leads/1.md')
+        self.assertEqual((os.path.exists(self.home + '/moved'), os.path.exists(self.home + '/failed')), (True, False))
+        self.assertEqual((r.returncode, self.read('leads/3.md')), (1, 'by hand\n'), r.stdout)
+        self.assertIn('Nothing was lost', r.stderr)
+        self.assertEqual(self.save('#1', 'leads/1.md').returncode, 0)  # the same line again
+        self.assertEqual([self.pushed(f'leads/{n}.md') for n in (1, 3, 4)], ['mine\n', 'by hand\n', 'theirs\n'])
+
+    def test_a_second_push_fetched_during_the_save_is_never_undone(self):
+        self.from_another_machine('leads/4.md', 'theirs\n')
+        self.write('leads/1.md', 'mine\n')
+        self.right_after_the_trial_merge(f'cd {self.home}/other && echo second > leads/3.md && git commit -qm second leads/3.md'
+                                         f' && git push -q origin main && git -C {self.notes} fetch -q origin main')
+        r = self.save('#1', 'leads/1.md')
+        self.assertEqual((os.path.exists(self.home + '/moved'), os.path.exists(self.home + '/failed')), (True, False))
+        self.assertEqual((r.returncode, self.pushed('leads/3.md')), (1, 'second\n'), r.stdout)
+        self.assertIn('Nothing was lost', r.stderr)
+        self.assertEqual(self.save('#1', 'leads/1.md').returncode, 0)
+        self.assertEqual([self.pushed(f'leads/{n}.md') for n in (1, 3, 4)], ['mine\n', 'second\n', 'theirs\n'])
+
     def test_a_clash_with_another_machine_touches_no_file_and_says_so(self):
         self.from_another_machine('leads/1.md', 'theirs\n')
         others = self.others_at_work()
@@ -157,11 +244,13 @@ class SaveNotesTest(unittest.TestCase):
     def test_what_it_refuses_changes_nothing(self):
         others = self.others_at_work()
         self.write('brain-runs/x/report.md', 'a check\n')
+        self.write('diagnosis/cases/x/case.json', 'a Case log\n')
         self.write('outside.md', 'x\n', self.home)
         before = git(self.notes, 'rev-parse', 'HEAD')
         for args, why in ((('msg', 'leads'), 'a folder'), (('msg', '.'), 'a folder'), (('msg', 'leads/none.md'), 'no such file'),
                           (('msg', 'leads/*.md'), 'no such file'), (('msg', '../outside.md'), 'not in'),
-                          (('msg', 'brain-runs/x/report.md'), 'backup.sh'), (('msg',), 'Usage'), ((), 'Usage'),
+                          (('msg', 'brain-runs/x/report.md'), 'backup.sh'), (('msg', 'diagnosis/cases/x/case.json'), 'backup.sh'),
+                          (('msg',), 'Usage'), ((), 'Usage'),
                           (('leads/2.md', 'leads/3.md'), 'message')):  # the message forgotten
             r = self.save(*args)
             self.assertEqual(r.returncode, 2, args)
@@ -170,7 +259,17 @@ class SaveNotesTest(unittest.TestCase):
         self.assertEqual(self.save('msg', 'leads/3.md').returncode, 2)
         git(self.notes, 'checkout', '-q', 'main')
         self.assertEqual(git(self.notes, 'rev-parse', 'HEAD'), before)
-        self.assertEqual(self.status(), others[:2] + ['?? brain-runs/x/report.md'] + others[2:])
+        self.assertEqual(self.status(), others[:2] + ['?? brain-runs/x/report.md'] + others[2:] + ['?? diagnosis/cases/x/case.json'])
+
+    def test_every_folder_backup_sh_looks_for_keys_in_is_refused(self):
+        with open(os.path.join(os.path.dirname(SCRIPT), 'backup.sh')) as f:
+            dirs = re.search(r'^dirs=\((.+)\)$', f.read(), re.M).group(1).split()
+        self.assertIn('brain-runs', dirs)
+        for d in dirs:
+            self.write(f'{d}/x/file.json', 'a check\n')
+            r = self.save('msg', f'{d}/x/file.json')
+            self.assertEqual(r.returncode, 2, d)
+            self.assertIn('backup.sh', r.stderr, d)
 
     def test_two_sessions_saving_at_once_both_get_in(self):
         rels = [f'build-{i}/report.md' for i in range(6)]
