@@ -155,6 +155,10 @@ try {
       const r = await (await fetch(world.base + '/api/version', { headers: { Authorization: `Bearer ${token}` } })).json();
       assert.deepEqual([r.update, r.last], [null, null], text);
     }
+    fs.writeFileSync(root + '/elsewhere.json', JSON.stringify({ state: 'updated', from: '0.1.1', to: '0.1.2', failed: '', ...taken }));
+    helper.remove('update-result.json');
+    fs.symlinkSync(root + '/elsewhere.json', helper.config + '/update-result.json');
+    assert.equal((await (await fetch(world.base + '/api/version', { headers: { Authorization: `Bearer ${token}` } })).json()).last, null, 'a link');
   });
   report.status = report.results.every((r) => r.status === 'pass') ? 'pass' : 'fail';
 } catch (e) {

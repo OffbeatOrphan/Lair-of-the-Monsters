@@ -205,6 +205,8 @@ export async function createUiWorld({ root, config = {}, altmountBuiltIn = false
       return { token: j.token, manifestKey: j.manifests[0].id, username, password };
     },
     log: () => out,
+    /** Stop KaijuFlow alone; restart() starts it again. */
+    kill,
     /** Restart KaijuFlow with its config folder kept (#448): what it saved must survive. */
     async restart() {
       await kill();
