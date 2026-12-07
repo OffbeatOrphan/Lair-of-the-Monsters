@@ -1,5 +1,5 @@
 /**
- * KaijuFlow's side of an update (#578, #579, spec #574, ADR 0017). Update now leaves one line in `update-request`, in
+ * KaijuFlow's side of an update (#578, #579, #581, spec #574, ADR 0017). Update now leaves one line in `update-request`, in
  * KaijuFlow's settings folder; the Kaiju Version Helper, outside Docker, does the work and tells how it goes in
  * `update-result.json`:
  *
@@ -16,11 +16,15 @@
  * has played for QUIET_MS (the gap between two episodes does not count). After it everything stops. A second request
  * nobody takes is taken back after 10 minutes, when the helper would throw it away too; the pages then show the line to
  * paste in a terminal, until the helper is alive again and the fetched one was taken.
+ *
+ * Going back by hand (#581): "go back" in the same file. Its result has `from` the Version left and `to` the one gone
+ * back to, so `from` is higher; "went back" is then the good ending. It is never tried a second time. The settings that
+ * come back hold the click of the update before: a click older than the result is over.
  */
 
 import fs from 'node:fs';
 import path from 'node:path';
-import { isVersion, readJson } from './newestVersion.js';
+import { isNewer, isVersion, readJson } from './newestVersion.js';
 
 const REQUEST_FILE = 'update-request';
 const RESULT_FILE = 'update-result.json';
@@ -54,6 +58,7 @@ interface Result {
 }
 
 interface Click {
+  from: string;
   to: string;
   /** Not ended yet. */
   open: boolean;
@@ -94,6 +99,8 @@ export interface LastUpdate {
 
 interface UpdatingDeps {
   configDir: string;
+  /** The Version that runs. */
+  running: string;
   /** Whether a video is playing (#569). */
   playing: () => boolean;
   fetchFreshHelper: () => Promise<unknown>;
@@ -117,7 +124,7 @@ export class Updating {
   constructor(private readonly deps: UpdatingDeps) {
     const kept = readJson(this.file(CLICK_FILE));
     const c = kept.click as Click | undefined;
-    this.click = c && isVersion(c.to) && [c.at, c.askedAt, c.asked, c.first].every(Number.isFinite) ? c : null;
+    this.click = c && isVersion(c.from) && isVersion(c.to) && [c.at, c.askedAt, c.asked, c.first].every(Number.isFinite) ? c : null;
     this.seen = kept.seen;
   }
 
@@ -128,9 +135,18 @@ export class Updating {
 
   /** Leaves the request to update; throws when the settings folder cannot be written. */
   updateTo(version: string): void {
+    this.begin(`update to ${version}`, version);
+  }
+
+  /** Leaves the request to go back to `version`, the one the helper names; throws as updateTo does. */
+  goBackTo(version: string): void {
+    this.begin('go back', version);
+  }
+
+  private begin(words: string, to: string): void {
     this.anyway = false;
     this.lastPlaying = 0;
-    this.ask(`update to ${version}`, { to: version, open: true, at: Date.now(), again: false });
+    this.ask(words, { from: this.deps.running, to, open: true, at: Date.now(), again: false });
   }
 
   /** "Update anyway", to the question the second try waits with. */
@@ -146,12 +162,12 @@ export class Updating {
     if (c?.open) {
       if (this.lastPlaying) return { phase: 'asks', words: 'A video is playing; it will stop for about a minute. Update anyway?' };
       const mine = r && this.answers(r, c) ? r : null;
-      if (mine?.state === 'going back') return this.working(c.to, goingBack(mine));
-      if (c.untaken) return this.working(c.to, `The Kaiju Version Helper did not answer, so KaijuFlow fetched a fresh one. Updating to ${c.to}: this can take a few minutes.`);
-      if (c.again || this.fetching) return this.working(c.to, `The first try didn't work. Updating to ${c.to} once more: this can take a few minutes.`);
-      return this.working(c.to);
+      if (byHand(c) || mine?.state === 'going back') return this.working(c, goingBack(c));
+      if (c.untaken) return this.working(c, `The Kaiju Version Helper did not answer, so KaijuFlow fetched a fresh one. Updating to ${c.to}: this can take a few minutes.`);
+      if (c.again || this.fetching) return this.working(c, `The first try didn't work. Updating to ${c.to} once more: this can take a few minutes.`);
+      return this.working(c);
     }
-    if (r && !FINAL.includes(r.state)) return this.working(r.to, r.state === 'going back' ? goingBack(r) : undefined);
+    if (r && !FINAL.includes(r.state)) return this.working(r, byHand(r) || r.state === 'going back' ? goingBack(r) : undefined);
     const end = this.ending();
     return !end || this.seen === end.key ? null : { phase: 'done', ok: end.ok, words: end.words, failed: end.failed };
   }
@@ -173,11 +189,11 @@ export class Updating {
   repairLine(): string | null {
     this.look();
     const c = this.click;
-    return c?.noAnswer && !c.answered ? this.deps.repairLine(c.to) : null;
+    return c?.noAnswer && !c.answered ? this.deps.repairLine(higher(c)) : null;
   }
 
-  private working(to: string, words = `Updating to ${to}: KaijuFlow will be back in about a minute.`): UpdateView {
-    return { phase: 'working', words, repairLine: this.deps.repairLine(to) };
+  private working(u: Move, words = `Updating to ${u.to}: KaijuFlow will be back in about a minute.`): UpdateView {
+    return { phase: 'working', words, repairLine: this.deps.repairLine(higher(u)) };
   }
 
   /** Whether `r` tells about the click's last request. */
@@ -190,7 +206,7 @@ export class Updating {
     const c = this.click;
     const r = this.result();
     if (c?.noAnswer && !(r && r.clickedAt > c.first - SAME_MS)) {
-      return { key: `no answer ${c.noAnswer}`, at: new Date(c.noAnswer).toISOString(), ok: false, words: nothingChanged(c.to), failed: NO_ANSWER };
+      return { key: `no answer ${c.noAnswer}`, at: new Date(c.noAnswer).toISOString(), ok: false, words: nothingChanged(c), failed: NO_ANSWER };
     }
     return r && FINAL.includes(r.state) ? { key: keyOf(r), at: r.at, ...ended(r) } : null;
   }
@@ -198,7 +214,7 @@ export class Updating {
   private look(): void {
     try {
       const r = this.result();
-      if (r?.state === 'went back') this.hide(r, r.to);
+      if (r?.state === 'went back') this.hide(r, higher(r)); // the Version left, whichever way
       if (this.click?.open) this.follow(this.click, r);
       else if (this.click?.noAnswer && !this.click.answered && this.helperIsBack(this.click.noAnswer)) this.keep({ ...this.click, answered: true }, this.seen);
     } catch (e) {
@@ -220,14 +236,16 @@ export class Updating {
   /** What the open click needs next. */
   private follow(c: Click, r: Result | null): void {
     if (this.fetching) return;
+    if (r && r.clickedAt > c.asked + SAME_MS) return this.end(c); // settings put back, with the click they were copied with
     if (r && this.answers(r, c)) {
       if (!FINAL.includes(r.state)) return;
-      if (r.state === 'updated' || c.again) return this.end(c);
+      if (r.state === 'updated' || c.again || byHand(c)) return this.end(c);
     } else if (!c.untaken || c.again) {
       const age = Date.now() - c.askedAt;
-      if (age < (c.again ? REQUEST_MS : MINUTE_MS)) return;
+      const last = c.again || byHand(c); // no try comes after it
+      if (age < (last ? REQUEST_MS : MINUTE_MS)) return;
       const takenBack = this.takeBack();
-      if (c.again) return this.end({ ...c, noAnswer: Date.now() });
+      if (last) return this.end({ ...c, noAnswer: Date.now() });
       if (!takenBack && age < MINUTE_MS + TAKING_MS) return; // taken just now: its result is on its way
       c = { ...c, untaken: true };
       this.keep(c, this.seen);
@@ -332,13 +350,25 @@ export class Updating {
 
 /** One ending, also when the helper writes it twice. */
 const keyOf = (r: Result) => [r.clickedAt, r.again, r.from, r.to, r.state].join(' ');
-const nothingChanged = (to: string) => `The update to ${to} didn't work. Nothing was changed.`;
-const goingBack = (r: Result) => `The update to ${r.to} didn't work. Going back${r.from ? ` to ${r.from}` : ''}: KaijuFlow will be back in about a minute.`;
+
+/** From one Version to another; `from` is null when the helper did not know it. */
+type Move = { from: string | null; to: string };
+/** A going back by hand, not an update. */
+const byHand = (m: Move) => isNewer(m.from, m.to);
+const higher = (m: Move) => (m.from !== null && byHand(m) ? m.from : m.to);
+
+const nothingChanged = (m: Move) => (byHand(m)
+  ? `Going back to ${m.to} didn't work. KaijuFlow still runs ${m.from}, with your settings.`
+  : `The update to ${m.to} didn't work. Nothing was changed.`);
+const goingBack = (m: Move) => (byHand(m)
+  ? `Going back to ${m.to}: KaijuFlow will be back in about a minute.`
+  : `The update to ${m.to} didn't work. Going back${m.from ? ` to ${m.from}` : ''}: KaijuFlow will be back in about a minute.`);
 
 function ended(r: Result): { ok: boolean; words: string; failed: string } {
   if (r.state === 'updated') return { ok: true, words: `KaijuFlow was updated to ${r.to}. Your settings are kept.`, failed: '' };
+  if (r.state === 'went back' && byHand(r)) return { ok: true, words: `KaijuFlow went back to ${r.to}, with the settings from before the update to ${r.from}.`, failed: '' };
   const words = r.state === 'went back'
     ? `The update to ${r.to} didn't work, so KaijuFlow went back${r.from ? ` to ${r.from}` : ''}. Your settings are kept.`
-    : nothingChanged(r.to);
+    : nothingChanged(r);
   return { ok: false, words, failed: r.failed };
 }

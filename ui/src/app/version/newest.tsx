@@ -36,6 +36,7 @@ export interface LastUpdate {
 interface Answer {
   newest?: Newest | null;
   running?: string;
+  before?: string | null;
   update?: Update | null;
   last?: LastUpdate | null;
   message?: string;
@@ -44,18 +45,20 @@ interface Answer {
 
 interface NewestVersion {
   newest: Newest | null;
+  /** The Version that can be gone back to (#581). */
+  before: string | null;
   update: Update | null;
   last: LastUpdate | null;
   /** The line to paste in a terminal: KaijuFlow is not back from the update. */
   notBack: string | null;
   /** A click's call to /api/version/<what>; returns what went wrong, in words, or that a video is playing. */
-  send: (what: 'not-now' | 'update' | 'close', body?: object) => Promise<{ wrong?: string; playing?: boolean }>;
+  send: (what: 'not-now' | 'update' | 'go-back' | 'close', body?: object) => Promise<{ wrong?: string; playing?: boolean }>;
 }
 
 const ASK_MS = 3000;
 const NOT_BACK_MS = 15 * 60_000;
 export const isUnderWay = (update?: Update | null) => update?.phase === 'working' || update?.phase === 'asks';
-const Ctx = createContext<NewestVersion>({ newest: null, update: null, last: null, notBack: null, send: async () => ({}) });
+const Ctx = createContext<NewestVersion>({ newest: null, before: null, update: null, last: null, notBack: null, send: async () => ({}) });
 
 export function NewestVersionProvider({ children }: { children: ReactNode }) {
   const { status } = useAuth();
@@ -105,7 +108,7 @@ export function NewestVersionProvider({ children }: { children: ReactNode }) {
     take(r.body);
     return {};
   };
-  return <Ctx.Provider value={{ newest: said.newest ?? null, update: said.update ?? null, last: said.last ?? null, notBack: (working && away && said.update?.repairLine) || null, send }}>{children}</Ctx.Provider>;
+  return <Ctx.Provider value={{ newest: said.newest ?? null, before: said.before ?? null, update: said.update ?? null, last: said.last ?? null, notBack: (working && away && said.update?.repairLine) || null, send }}>{children}</Ctx.Provider>;
 }
 
 export const useNewestVersion = () => useContext(Ctx);

@@ -22,42 +22,62 @@ function Wrong({ children }: { children?: string }) {
 }
 
 /**
- * Starts the update at once, and asks first only while a video plays. While the Kaiju Version Helper needs a repair by
- * hand (#704's panel) no update can work, so words stand in the button's place until the helper answers.
+ * A click that stops KaijuFlow for about a minute: it starts at once, and asks first only while a video plays. While the
+ * Kaiju Version Helper needs a repair by hand (#704's panel) it cannot work, so words stand in the button's place until
+ * the helper answers.
  */
-export function UpdateNow({ kind = 'primary' }: { kind?: 'primary' | 'secondary' }) {
-  const { newest, update, send } = useNewestVersion();
+function StartButton({ what, version, kind, describedBy }: { what: 'update' | 'go-back'; version: string; kind: 'primary' | 'secondary'; describedBy?: string }) {
+  const { update, send } = useNewestVersion();
   const repair = useRepairLine();
   const [asks, setAsks] = useState(false);
   const [wrong, setWrong] = useState<string>();
   const [busy, setBusy] = useState(false);
-  if (!newest) return null;
   if (isUnderWay(update)) return <span className="inline-flex min-h-8 items-center text-text-muted">An update is under way</span>;
   if (repair) return <span className="inline-flex min-h-8 items-center text-text-muted">Repair updates first</span>;
   const start = async (anyway: boolean) => {
     setBusy(true);
-    const r = await send('update', { version: newest.version, anyway });
+    const r = await send(what, { version, anyway });
     setBusy(false);
     setAsks(r.playing === true);
     setWrong(r.wrong);
     if (!r.playing && !r.wrong) toMain();
   };
+  const verb = what === 'update' ? 'Update' : 'Go back';
   return (
     <>
-      <Button kind={kind} disabled={busy} onClick={() => start(false)}>
-        Update now
+      <Button kind={kind} disabled={busy} aria-describedby={describedBy} onClick={() => start(false)}>
+        {what === 'update' ? 'Update now' : `Go back to ${version}`}
       </Button>
       <Wrong>{wrong}</Wrong>
-      <Dialog open={asks} onClose={() => setAsks(false)} title={`Update to KaijuFlow ${newest.version}`}>
-        <p className="m-0">A video is playing; it will stop for about a minute. Update anyway?</p>
+      <Dialog open={asks} onClose={() => setAsks(false)} title={`${verb} to KaijuFlow ${version}`}>
+        <p className="m-0">A video is playing; it will stop for about a minute. {verb} anyway?</p>
         <div className="mt-5 flex flex-wrap gap-3">
           <Button kind="primary" disabled={busy} onClick={() => start(true)}>
-            Update anyway
+            {verb} anyway
           </Button>
           <Button onClick={() => setAsks(false)}>Cancel</Button>
         </div>
       </Dialog>
     </>
+  );
+}
+
+export function UpdateNow({ kind = 'primary' }: { kind?: 'primary' | 'secondary' }) {
+  const { newest } = useNewestVersion();
+  return newest && <StartButton what="update" version={newest.version} kind={kind} />;
+}
+
+/** Back to the Version before, with the settings copied before the update from it (#581). */
+export function GoBack({ running }: { running: string | null }) {
+  const { before, update } = useNewestVersion();
+  if (!before || !running || isUnderWay(update)) return null;
+  return (
+    <div className="flex flex-col items-start gap-2">
+      <p id="go-back-loses" className="m-0">
+        This brings back the settings from before the update to {running}. Settings changed since then are lost.
+      </p>
+      <StartButton what="go-back" version={before} kind="secondary" describedBy="go-back-loses" />
+    </div>
   );
 }
 
