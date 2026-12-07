@@ -40,9 +40,10 @@ def version_compose():
         return publishversion.version_compose(f.read(), '0.1.0', KF_IMAGE)[0]
 
 
-RESCUE = b'# the rescue program, made up\n'
 with open(kaijuflow.__file__, 'rb') as _f:
     PROGRAM = _f.read()  # the program the tests run is the Version's own
+with open(os.path.join(REPO, 'installer', 'rescue.py'), 'rb') as _f:
+    RESCUE = _f.read()
 
 
 def release_files(tag, compose, signature=None):

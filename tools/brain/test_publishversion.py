@@ -33,10 +33,11 @@ INSTALLER = os.path.normpath(os.path.join(HERE, '..', '..', 'installer'))  # the
 sys.path.insert(0, INSTALLER)
 import kaijuflow  # noqa: E402  the Installer's program (spec #565), as the Release's lines run it
 import test_install  # noqa: E402  its stand-in laptop
+import test_signature  # noqa: E402  throwaway keys for the owner's signature (#703)
 
 with open(os.path.join(INSTALLER, 'kaijuflow.py')) as _f:
     PROGRAM = _f.read()  # the repo's own program: the made-up checkout carries it as the tagged commit's
-RESCUE = '# the rescue program, made up: “é”\n'
+KEYS = [test_signature.ThrowawayKey().public for _ in range(2)]  # in the made-up checkout, as the owner's main and spare
 # The Release page's two lines, as the owner copies them: each downloads that Version's program from its own Release
 # with Python (already on Ubuntu, and all the program needs), then runs it with sudo, and with -I, so root imports nothing
 # from the terminal's folder (#706).
@@ -203,7 +204,7 @@ class Repo:
         self.write('docker-compose.yml', DEV_COMPOSE)
         os.makedirs(os.path.join(self.root, 'installer'))
         self.write('installer/kaijuflow.py', PROGRAM)
-        self.write('installer/rescue.py', RESCUE)
+        self.write('installer/rescue.py', test_signature.rescue_program(*KEYS))
         self.git('add', '-A')
         self.git('commit', '-q', '-m', 'start')
 
@@ -356,7 +357,7 @@ class DraftTest(PublishCase):
         v = json.loads(made['assets']['kaijuflow-version.json'])
         for part, name in (('compose', 'docker-compose.yml'), ('helper', 'kaijuflow.py'), ('rescue', 'rescue.py')):
             self.assertEqual(v[part], 'sha256:' + hashlib.sha256(made['assets'][name].encode()).hexdigest(), part)
-        self.assertEqual(made['assets']['rescue.py'], RESCUE)  # the tagged commit's
+        self.assertEqual(made['assets']['rescue.py'], test_signature.rescue_program(*KEYS))  # the tagged commit's
         self.assertEqual(v['place'], 'https://api.github.com/repos/ReyesPascal/KaijuFlow/releases')
 
     def test_a_commit_without_one_of_the_two_programs_makes_no_draft(self):
