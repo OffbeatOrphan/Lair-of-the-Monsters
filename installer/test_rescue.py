@@ -197,6 +197,15 @@ class AHelperKaijuFlowFetched(Rescue):
         self.assertIsNone(self.mark())
         self.assertEqual(read(f'{self.place}/last-working/kaijuflow.py'), B)
 
+    def test_its_mark_is_there_before_new_helper_is_emptied(self):
+        """The helper takes "update again" once new-helper is gone and no repair's mark is there: with neither, it would
+        take the request and be stopped a moment later, the request lost (#580)."""
+        self.leave()
+        empty, seen = rescue.empty, []
+        with mock.patch.object(rescue, 'empty', lambda config: (seen.append(self.mark()['why']), empty(config))):
+            self.look()
+        self.assertEqual((seen, self.laptop.running), (['repair'], B))
+
     def test_the_working_helper_it_replaces_stays_the_last_working_one(self):
         put(f'{self.place}/last-working/kaijuflow.py', b'# an older one')
         self.look()

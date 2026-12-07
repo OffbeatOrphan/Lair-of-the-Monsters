@@ -13,6 +13,7 @@ import json
 import os
 import re
 import shlex
+import shutil
 import types
 import unittest
 from unittest import mock
@@ -57,6 +58,7 @@ class ServiceLaptop(LookingLaptop):
         self.program, self.inside, self.until = kaijuflow, False, 0
         self.ran_helpers = []  # (the program, the service file it was started by), in order
         self.restart_fails = False
+        self.power_cut_after = self.disk_full_after = None  # so many of the hand-over's files written; None: never
 
     def read(self, path):
         with open(os.path.join(self.root, path), 'rb') as f:
@@ -84,10 +86,11 @@ class ServiceLaptop(LookingLaptop):
             raise self.program.NotThere(str(e)) from e
 
     def sleep(self, seconds):
+        minute = self.clock // 60
         self.clock += seconds
         for t in sorted(t for t in self.at if t <= self.clock):
             self.at.pop(t)()
-        if self.clock % 60 == 0:
+        if self.clock // 60 > minute:
             self.inside, self.kill = False, False
             rescue.main(['look', self.folder], self)
             self.inside = True
@@ -113,9 +116,30 @@ class ServiceLaptop(LookingLaptop):
         self.program, self.inside = types.ModuleType('helper'), True
         try:
             exec(compile(text, 'kaijuflow.py', 'exec'), self.program.__dict__)
+            self.watch_files(self.program)
             self.program.main(line[3:], self)
         except (Exception, SystemExit) as e:
             print(f'the helper stopped: {e!r}')
+
+    def watch_files(self, program):
+        """Counts root's files as the helper puts them in, but for its sign of life."""
+        write = program.write_as_root
+
+        def counted(laptop, place, name, *data, **more):
+            if name == 'alive':
+                return write(laptop, place, name, *data, **more)
+            if self.disk_full_after is not None:
+                self.disk_full_after -= 1
+                if not self.disk_full_after:
+                    raise OSError(28, 'No space left on device')
+            write(laptop, place, name, *data, **more)
+            if self.power_cut_after is not None:
+                self.power_cut_after -= 1
+                if not self.power_cut_after:
+                    self.power_cut_after = None
+                    self.loaded = self.read(UNIT)  # the laptop starts again
+                    raise Killed
+        program.write_as_root = counted
 
 
 class HandOver(Looking):
@@ -337,6 +361,190 @@ class NoSuchRequest(HandOver):
         self.in_a_minute(lambda: os.mkdir(self.request))
         self.go()
         self.assertEqual((self.ran(), os.path.exists(self.result)), (['A'], False))
+
+
+class TheNewHelperStarts(HandOver):
+    def click(self, program, minutes=8):
+        self.releases(self.version(program=program))
+        self.in_a_minute(self.ask)
+        self.go(minutes)
+
+    def back_to_a(self, words):
+        """A's helper runs, by A's service file, the hand-over is over and the page heard why."""
+        self.assertEqual(self.ran()[-1], 'A', self.said)
+        self.assertEqual((self.at('kaijuflow.py'), self.laptop.read(UNIT), self.mark()), (A, self.unit, None))
+        self.assertEqual((self.told()['state'], self.told()['to'], self.told()['clickedAt']),
+                         ('nothing changed', '0.1.2', '2027-01-15T09:01:05Z'))
+        self.assertIn(words, self.told()['failed'])
+        self.assertEqual({a[0] for a in self.laptop.ran}, {'systemctl'})
+
+    def test_one_started_in_another_way_puts_its_service_file_in_and_restarts_once(self):
+        other = helper(OTHER_UNIT, then=GOES_ON)
+        self.click(other)
+        self.assertEqual(self.ran(C=other), ['A', 'C', 'C+'])
+        self.assertIn(b'RestartSec=7', self.laptop.read(UNIT))
+        self.assertEqual((self.at('last-working/kaijuflow-helper.service'), self.mark()['started']), (self.unit, True))
+        self.assertIn(['systemctl', 'enable', 'kaijuflow-helper.service'], self.laptop.ran)
+
+    def test_one_whose_service_file_is_never_the_same_still_restarts_only_once(self):
+        odd = helper(("'RestartSec=10\\n\\n'", "f'RestartSec=10\\n# {time.monotonic_ns()}\\n\\n'"), then=GOES_ON)
+        self.click(odd)
+        self.assertEqual((self.ran(C=odd), self.mark()['started']), (['A', 'C', 'C+'], True))
+
+    def test_until_the_update_is_built_it_ends_there_with_the_old_helper_back(self):
+        """#578 replaces this: B's update."""
+        for change in ((), (OTHER_UNIT,)):
+            self.laptop.clock = 3600.0
+            self.click(helper(*change, then='# 0.1.2'))
+            self.back_to_a('cannot be updated to yet')
+
+    def test_an_update_that_fails_before_anything_began_says_why(self):
+        self.click(helper(OTHER_UNIT, then='def update(*_):\n    raise OSError("the disk is full")'))
+        self.back_to_a('the disk is full')
+
+    def test_one_that_cannot_start_is_replaced_by_the_old_one(self):
+        for program in (b'broken(', b'raise SystemExit(1)'):
+            self.laptop.clock = 3600.0
+            self.click(program)
+            self.back_to_a('did not work')
+
+    def test_one_that_hangs_is_replaced_by_the_old_one(self):
+        hangs = '\n    while True:\n        laptop.sleep(60)'
+        for then in ('def run(laptop, *_):' + hangs, 'def update(laptop, *_):' + hangs):
+            self.laptop.clock = 3600.0
+            self.click(helper(OTHER_UNIT, then=then))
+            self.back_to_a('did not work')
+
+    def test_one_that_stops_before_it_is_done_ends_it_as_it_starts_again(self):
+        for then in ('def update(*_):\n    raise RuntimeError("a mistake")', 'def update(*_):\n    sys.exit(1)'):
+            self.laptop.clock = 3600.0
+            self.click(helper(OTHER_UNIT, then=then), minutes=3)
+            self.back_to_a('cut off')
+
+    def test_an_update_that_had_begun_is_left_to_the_going_back(self):
+        """begun.json is #579's to end."""
+        self.put(f'{HELPERS}/begun.json', '{}')
+        self.put(f'{HELPERS}/hand-over.json', '{"to": "0.1.2", "why": "update", "started": true, "putBack": true}')
+        before = tree(os.path.join(self.laptop.root, HELPERS))
+        self.in_a_minute(self.ask)
+        self.go()
+        self.assertEqual((self.ran(), tree(os.path.join(self.laptop.root, HELPERS))), (['A'], before))
+
+    def test_after_one_failed_the_next_request_is_taken(self):
+        self.click(b'broken(')
+        self.back_to_a('did not work')
+        self.version()
+        self.in_a_minute(lambda: self.ask('update again to 0.1.2'))
+        self.go()
+        self.assertEqual((self.ran()[-1], self.told()['again'], self.mark()['again']), ('B', True, True))
+
+    def test_where_the_helper_looks_is_left_alone(self):
+        place = json.dumps({'place': kaijuflow.PLACE, 'version': '0.1.2', 'says': kaijuflow.PLACE})
+        self.put(f'{HELPERS}/place.json', place)
+        self.click(b'broken(')
+        self.assertEqual((self.ran()[-1], self.at('place.json').decode()), ('A', place))
+
+
+class CutOff(HandOver):
+    """The power goes, the helper is killed or the disk is full, after each file a hand-over or its end writes."""
+
+    def test_wherever_the_power_goes_one_whole_helper_runs_and_no_hand_over_is_left(self):
+        for program in (helper(then='# 0.1.2'), helper(OTHER_UNIT, then='# 0.1.2')):
+            for count in range(1, 30):
+                with self.subTest(after_file=count):
+                    self.setUp()
+                    self.laptop.power_cut_after = count
+                    self.releases(self.version(program=program))
+                    self.in_a_minute(self.ask)
+                    self.go(6)
+                    self.assertEqual((self.ran()[-1], self.laptop.read(UNIT), self.mark()), ('A', self.unit, None), self.said)
+                    self.assertEqual(self.told()['state'], 'nothing changed')
+                    if self.laptop.power_cut_after:  # no more files than that
+                        break
+            self.assertGreater(count, 8)
+
+    def test_a_disk_that_is_full_changes_nothing_and_leaves_no_mark(self):
+        for count in range(1, 5):
+            with self.subTest(file=count):
+                self.setUp()
+                self.laptop.disk_full_after = count
+                self.in_a_minute(self.ask)
+                self.go()
+                self.assertEqual((self.ran(), self.at('kaijuflow.py'), self.mark(), self.laptop.ran), (['A'], A, None, []))
+                self.assertIn('No space left', self.told()['failed'])
+
+    def test_a_restart_that_fails_still_ends_with_the_new_helper_as_the_old_one_stops(self):
+        self.laptop.restart_fails = True
+        self.in_a_minute(self.ask)
+        self.go()
+        self.assertEqual((self.ran(), self.mark()['started']), (['A', 'B'], True))
+
+    def test_without_a_last_working_helper_the_new_one_stays(self):
+        self.put(f'{HELPERS}/hand-over.json', '{"to": "0.1.2", "why": "update", "started": true}')
+        shutil.rmtree(os.path.join(self.laptop.root, HELPERS, 'last-working'))
+        self.go()
+        self.assertEqual((self.ran(), self.mark(), self.told()['state']), (['A'], None, 'nothing changed'))
+
+    def test_a_mark_that_cannot_be_read_is_ended(self):
+        self.put(f'{HELPERS}/last-working/kaijuflow.py', A.decode())
+        self.put(f'{HELPERS}/last-working/kaijuflow-helper.service', self.unit.decode())
+        for text in ('', '[]', 'x', '{}'):
+            self.put(f'{HELPERS}/hand-over.json', text)
+            self.go()
+            self.assertEqual((self.ran()[-1], self.mark()), ('A', None))
+
+
+class WhileARepairIsUnderWay(HandOver):
+    """The rescue program swaps a helper KaijuFlow fetched in: no request is taken before that is over, and none is lost."""
+
+    def leave_new_helper(self, program):
+        """As KaijuFlow leaves one, from the Release."""
+        self.version(program=program)
+        new = os.path.join(self.folder, 'config', 'new-helper')
+        os.makedirs(new + '.part')
+        for name in ('kaijuflow.py', 'kaijuflow-version.json', 'kaijuflow-version.json.sig'):
+            with open(f'{new}.part/{name}', 'wb') as f:
+                f.write(self.laptop.downloads[f'https://files.example/0.1.2/{name}'])
+        os.rename(new + '.part', new)
+        return new
+
+    def test_a_request_waits_until_the_repairs_mark_is_gone(self):
+        mark = '{"from": "0.1.1", "to": "0.1.2", "why": "repair", "started": false, "wasAlive": true}'
+        for words in ('update to 0.1.2', 'update again to 0.1.2'):
+            seen = []
+            self.put(f'{HELPERS}/kaijuflow.py', A.decode())
+            self.laptop.clock, self.laptop.ran_helpers = 3600.0, []
+            self.in_a_minute(lambda: (self.put(f'{HELPERS}/hand-over.json', mark), self.ask(words)), 5)
+            self.in_a_minute(lambda: seen.append((os.path.exists(self.request), self.mark()['why'])), 55)
+            self.go()
+            self.assertEqual((seen, self.ran()), ([(True, 'repair')], ['A', 'B']), self.said)
+            os.remove(os.path.join(self.laptop.root, HELPERS, 'hand-over.json'))
+
+    def test_one_left_with_a_fresh_helper_waits_for_it_and_then_that_helper_updates_without_another_swap(self):
+        for words in ('update to 0.1.2\n', 'update again to 0.1.2\n'):
+            with self.subTest(words):
+                self.setUp()
+                self.in_a_minute(lambda: (self.leave_new_helper(B), self.ask(words)))
+                self.go(6)
+                self.assertEqual((self.ran(), self.mark()['why'], self.mark()['started']), (['A', 'B'], 'update', True), self.said)
+                self.assertEqual((self.at('last-working/kaijuflow.py'), self.told()['state']), (A, 'updating'))
+                self.assertNotIn('https://files.example/0.1.2/kaijuflow.py', self.laptop.asked)
+
+    def test_that_helper_goes_too_when_its_update_fails(self):
+        new = helper(OTHER_UNIT, then='# 0.1.2')
+        self.in_a_minute(lambda: (self.leave_new_helper(new), self.ask()))
+        self.go(6)
+        self.assertEqual((self.ran(C=new), self.mark()), (['A', 'C', 'C+', 'A'], None))
+        self.assertEqual((self.told()['state'], self.laptop.read(UNIT)), ('nothing changed', self.unit))
+
+    def test_the_request_waits_for_a_fresh_helper_that_is_refused_too(self):
+        def left():
+            with open(os.path.join(self.leave_new_helper(B), 'kaijuflow.py'), 'ab') as f:
+                f.write(b'#')
+            self.ask('update again to 0.1.2')
+        self.in_a_minute(left)
+        self.go(6)
+        self.assertEqual((self.ran(), self.mark()['again']), (['A', 'B'], True))
 
 
 if __name__ == '__main__':

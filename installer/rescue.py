@@ -169,15 +169,21 @@ def take_new_helper(laptop, folder, dead):
         if not os.access(NEW_HELPER, os.F_OK, dir_fd=config, follow_symlinks=False):
             return
         try:
-            program, number = checked(laptop, config)
+            number, files = leave_repair_mark(laptop, config, dead)
         finally:
-            empty(config)
+            empty(config)  # once the mark is there: the helper takes no request while it finds one of the two (#580)
     except Refused as e:
         say(f'A helper KaijuFlow fetched was not put in: {e}')
         return
     finally:
         os.close(config)
     say(f'Putting in the helper of KaijuFlow {number}, which KaijuFlow fetched')
+    restart_with(laptop, files)
+
+
+def leave_repair_mark(laptop, config, dead):
+    """(Version number, files to put in) of the helper in new-helper/, with everything ready to put it in."""
+    program, number = checked(laptop, config)
     files = {PROGRAM: program}
     if dead:  # its service file may be what is broken
         try:
@@ -189,7 +195,7 @@ def take_new_helper(laptop, folder, dead):
     write(laptop, PLACE, HAND_OVER, as_json({
         'from': running_version(laptop), 'to': number, 'why': 'repair', 'started': False, 'wasAlive': not dead,
         'when': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(laptop.wall_clock()))}))
-    restart_with(laptop, files)
+    return number, files
 
 
 def checked(laptop, config):
