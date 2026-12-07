@@ -24,13 +24,11 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
-import { isNewer, isVersion, readJson } from './newestVersion.js';
+import { ALIVE_FILE, NEW_HELPER, isNewer, isVersion, readJson } from './newestVersion.js';
 
 const REQUEST_FILE = 'update-request';
 const RESULT_FILE = 'update-result.json';
 const CLICK_FILE = 'update-click.json';
-const ALIVE_FILE = 'helper-alive';
-const NEW_HELPER = 'new-helper';
 const LOOK_MS = 5000;
 /** The result names a request's time in whole seconds. */
 const SAME_MS = 2000;

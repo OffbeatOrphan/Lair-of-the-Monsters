@@ -70,6 +70,7 @@ class FakeLaptop(kaijuflow.Laptop):
         self.root = tempfile.mkdtemp(prefix='kf-root-')  # the laptop's own folders (/usr, /etc), made by the test
         self.docker, self.compose, self.daemon = True, True, True
         self.at_boot, self.sleep_type, self.sleep_timeout = 'enabled', "'nothing'", 'uint32 0'
+        self.openssl = (0, 'OpenSSL 3.0.13 30 Jan 2024 (Library: OpenSSL 3.0.13 30 Jan 2024)\n', '')
         self.listening, self.published = set(), []  # ports something listens on; `docker ps` Ports lines
         self.answers_after = 3  # health asks before KaijuFlow answers; None: it never does
         self.up_fails = None  # compose up's error, when it fails
@@ -188,6 +189,9 @@ class FakeLaptop(kaijuflow.Laptop):
             raise kaijuflow.NotThere('Not Found')
         return self.downloads[url][:biggest]
 
+    def ask_kaijuflow(self, port, page, limit, biggest):
+        return self.download(f'http://localhost:{port}{page}', limit, biggest)
+
     def kaijuflow_answers(self, url):
         port = int(url.split(':')[2].split('/')[0])
         if self.answers_after is None or port != self.started_port():
@@ -259,6 +263,8 @@ class FakeLaptop(kaijuflow.Laptop):
             return 0, '\n'.join(log[-tail:]) + '\n', ''
         if argv[0] == 'systemctl' and argv[1] in ('daemon-reload', 'enable', 'restart', 'disable', 'start', 'stop'):
             return 0, '', ''
+        if argv == ['/usr/bin/openssl', 'version']:
+            return self.openssl
         if argv[:2] == ['systemctl', 'is-enabled']:
             return (0 if self.at_boot == 'enabled' else 1), self.at_boot + '\n', ''
         if 'gsettings' in argv:
@@ -639,6 +645,15 @@ class ChecksThatChangeNothing(Install):
         self.assertIn('Docker does not start when the laptop starts', out)
         self.assertIn('sudo systemctl enable docker.service containerd.service', out)
         self.assertIn(['systemctl', 'is-enabled', 'docker.service'], self.laptop.ran)
+
+    def test_an_openssl_too_old_to_check_a_signature_or_none_is_said(self):
+        self.assertNotIn('OpenSSL', self.install()[1])
+        for answer in ((0, 'OpenSSL 1.1.1f  31 Mar 2020\n', ''), (127, '', 'No such file or directory')):
+            self.setUp()
+            self.laptop.openssl = answer
+            code, out = self.install()
+            self.assertEqual(code, 0, out)
+            self.assertIn('KaijuFlow cannot update itself on this laptop', out)
 
     def test_docker_starting_at_boot_says_nothing_of_it(self):
         self.assertNotIn('Docker does not start', self.install_ok())
@@ -1136,7 +1151,7 @@ class SettingsCopiedFirst(DockerWorld):
 
     def test_a_copy_cut_off_leaves_nothing_and_one_a_power_cut_left_goes_at_the_next_install(self):
         self.used_and_removed()
-        with mock.patch.object(shutil, 'copyfileobj', side_effect=KeyboardInterrupt), self.assertRaises(KeyboardInterrupt):
+        with mock.patch.object(kaijuflow, 'like', side_effect=KeyboardInterrupt), self.assertRaises(KeyboardInterrupt):
             self.install_tag(self.NEXT)  # Ctrl-C
         self.assertEqual(os.listdir(self.copies), [])
         os.makedirs(os.path.join(self.copies, '.2026-12-06-120000-0.1.0.part', 'config'))

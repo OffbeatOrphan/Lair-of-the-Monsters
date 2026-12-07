@@ -13,11 +13,9 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
-import { isNewer, isVersion, readJson } from './newestVersion.js';
+import { ALIVE_FILE, NEW_HELPER, isNewer, isVersion, readJson } from './newestVersion.js';
 
-const ALIVE_FILE = 'helper-alive';
 const NEWEST_FILE = 'newest-version.json';
-const NEW_HELPER = 'new-helper';
 /** When a helper was last fetched, or tried to be: { at, left, tag? }. */
 const STATE_FILE = 'helper-repair.json';
 const LOOK_MS = 60_000;
@@ -79,7 +77,7 @@ export class HelperRepair {
     const known = 'v' + [fetched, to].reduce<string>((best, v) => (v !== undefined && isNewer(v, best) ? v : best), this.version);
     const repo = /^https:\/\/api\.github\.com\/repos\/([A-Za-z0-9-]+\/[A-Za-z0-9_.-]+)\/releases$/.exec(this.place())?.[1] ?? 'ReyesPascal/KaijuFlow';
     const url = `https://github.com/${repo}/releases/download/${known}/kaijuflow.py`;
-    return `python3 -c "import urllib.request; urllib.request.urlretrieve('${url}', 'kaijuflow.py')" && sudo python3 -I kaijuflow.py repair ${known}`;
+    return `python3 -I -c "import urllib.request; urllib.request.urlretrieve('${url}', 'kaijuflow.py')" && sudo python3 -I kaijuflow.py repair ${known}`;
   }
 
   /** Fetches the newest Version's helper and leaves it for the rescue program; returns its tag. One fetch at a time. */

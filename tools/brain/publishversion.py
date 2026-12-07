@@ -215,10 +215,10 @@ def draft_notes(number, test, since, prs):
 def installer_lines(repo, tag):
     """The install line and the removal line of Version tag `tag`, for its notes' marked place: each downloads that
     Version's program from its own Release with Python (on every Ubuntu, and all the program needs) and runs it with
-    sudo, so a line installs exactly its Version (spec #565, "The two lines"). -I, as in the helper's service: root
-    imports nothing from the terminal's folder, whatever lies there (#706)."""
+    sudo, so a line installs exactly its Version (spec #565, "The two lines"). -I, as in the helper's service: neither
+    part imports anything from the terminal's folder, whatever lies there (#706)."""
     url = f'https://github.com/{repo}/releases/download/{tag}/{PROGRAM_FILE}'
-    fetch = f'python3 -c "import urllib.request; urllib.request.urlretrieve(\'{url}\', \'{PROGRAM_FILE}\')"'
+    fetch = f'python3 -I -c "import urllib.request; urllib.request.urlretrieve(\'{url}\', \'{PROGRAM_FILE}\')"'
     return '\n'.join([
         "<!-- INSTALLER LINES (spec #565): keep both lines as they are when rewriting the notes. -->",
         'On Linux with Docker already installed, copy this line into a terminal and type your password when asked:', '',

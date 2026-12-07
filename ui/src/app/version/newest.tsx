@@ -107,6 +107,8 @@ export function NewestVersionProvider({ children }: { children: ReactNode }) {
     if (r.body.playing) return { playing: true };
     if (r.status !== 200) return { wrong: r.body.message ?? `Not done: KaijuFlow answered ${r.status}.` };
     asked.current++; // an answer still on its way is from before this
+    answered.current = performance.now(); // a page can be open for hours without asking
+    setAway(false);
     take(r.body);
     return {};
   };
