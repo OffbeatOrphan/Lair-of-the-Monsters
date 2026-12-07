@@ -663,7 +663,7 @@
       "kind": "fail",
       "step": "search",
       "whose": "KaijuFlow",
-      "status": "reopened",
+      "status": "proved fixed",
       "match": [
         {
           "rules": 2,

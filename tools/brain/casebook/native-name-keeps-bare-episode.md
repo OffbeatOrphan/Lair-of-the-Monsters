@@ -4,7 +4,7 @@ title: KaijuFlow's absolute-numbering name search keeps a release named only the
 kind: fail
 step: search
 whose: KaijuFlow
-status: reopened
+status: proved fixed
 match:
   - rules: 2
     sign: "* | import_wait not ok | *does not match allowed extensions*"
@@ -12,6 +12,7 @@ confirm:
   - clue: empty-name-kept-bare-episode
     answer: yes
 fix: "#409 (fix ticket filed by Diagnosis)"
+accepts: no Source listed
 seen:
   - check: 2026-12-01T150139Z-quick-check
     title: Weekly Idol S01E118
@@ -62,3 +63,5 @@ None yet.
 - 2026-12-01: the Drill-down 2026-12-01T151700Z-drill-down did not mark it reopened: its cause was proved again on E118 by Clues empty-name-kept-bare-episode (evidence/01-weekly-idol-s01e118); it has no fix to prove (fix: none yet). (Drill-down, #272)
 - 2026-12-01: fix ticket #409 filed by Diagnosis, proved in 2026-12-01T151700Z-drill-down, Weekly Idol S01E118 (evidence/01-weekly-idol-s01e118). (Diagnosis, #288)
 - 2026-12-02: reopened by the Drill-down 2026-12-02T135445Z-drill-down: a new failure appeared: the play: suspected: recording-missing-requests (no confirming test) (evidence/01-weekly-idol-s01e118). (Drill-down, #272)
+- 2026-12-07: accepts no Source listed: the fix drops the wrong show's post, the only one found, so an empty list is what it is meant to bring (#469); the Drill-down of 2026-12-02 was then recorded again.
+- 2026-12-02: proved fixed by the Drill-down 2026-12-02T135445Z-drill-down: Weekly Idol S01E118 had nothing to play (the list held no Source: KaijuFlow's search kept 0 Sources and its filters kept none), accepted by native-name-keeps-bare-episode's acceptance (evidence/01-weekly-idol-s01e118). (Drill-down, #272)
