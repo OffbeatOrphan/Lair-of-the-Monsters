@@ -105,6 +105,9 @@ class FakeLaptop(kaijuflow.Laptop):
         inside = os.path.commonpath([path, self.home]) == self.home
         self.owners[os.path.relpath(path, self.home) if inside else '/' + os.path.relpath(path, self.root)] = (uid, gid)
 
+    def sync(self):
+        pass  # this machine's disks are not the test's
+
     # --- time
     def now(self):
         return self.clock

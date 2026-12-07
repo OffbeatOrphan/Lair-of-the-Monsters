@@ -392,12 +392,12 @@ class TheNewHelperStarts(HandOver):
         self.click(odd)
         self.assertEqual((self.ran(C=odd), self.mark()['started']), (['A', 'C', 'C+'], True))
 
-    def test_until_the_update_is_built_it_ends_there_with_the_old_helper_back(self):
-        """#578 replaces this: B's update."""
+    def test_one_whose_update_cannot_begin_ends_there_with_the_old_helper_back(self):
+        """This Release has no compose file. The update itself is in test_update.py."""
         for change in ((), (OTHER_UNIT,)):
             self.laptop.clock = 3600.0
             self.click(helper(*change, then='# 0.1.2'))
-            self.back_to_a('cannot be updated to yet')
+            self.back_to_a('docker-compose.yml could not be downloaded')
 
     def test_an_update_that_fails_before_anything_began_says_why(self):
         self.click(helper(OTHER_UNIT, then='def update(*_):\n    raise OSError("the disk is full")'))
