@@ -297,6 +297,13 @@ class AGoodUpdate(Update):
         self.click(40)
         self.assertEqual((self.ran(C=slow), self.told()['state']), (['A', 'C'], 'updated'), self.said)
 
+    def test_the_laptop_is_kept_awake_from_the_download_to_the_end(self):
+        """The helper's loop, which keeps it awake while a video plays, waits meanwhile, and a video may play on."""
+        held, pull = [], self.laptop.pull
+        self.laptop.pull = lambda *a: (held.append([what for _, what in self.laptop.locks]), pull(*a))[1]
+        self.click()
+        self.assertEqual((held, [what for _, what in self.laptop.locks]), ([['hold'], ['hold']], ['hold', 'let go']))
+
     def test_a_second_click_during_the_update_starts_nothing(self):
         pull = self.laptop.pull
         self.laptop.pull = lambda *a: (self.ask(), pull(*a))[1]
@@ -470,6 +477,13 @@ class CopiesKept(Update):
             self.copy(f'2030-12-0{day}-120000-0.1.1')
         self.click()
         self.assertIn(self.COPY.split('/')[1], self.copies())
+
+    def test_old_copies_that_cannot_be_removed_do_not_fail_the_update(self):
+        self.b(helper(then="def made(*_, _real=users_folder):\n    if _[-1] == 'copies' and os.listdir(f'{_[1].folder}/copies'):\n"
+                           "        raise OSError('broken')\n    return _real(*_)\nusers_folder = made"))
+        os.makedirs(os.path.join(self.folder, 'copies'))
+        self.click()
+        self.assertEqual(self.told()['state'], 'updated')
 
     def test_a_link_among_them_is_never_followed(self):
         elsewhere = os.path.join(self.home, 'elsewhere')

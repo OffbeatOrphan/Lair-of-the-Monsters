@@ -5,7 +5,7 @@ each Version's Release and run by the Release page's line with sudo.
 
 Commands: install (#566); remove, the Release page's second line (#570); repair, the line KaijuFlow shows when its helper
 cannot be repaired otherwise (#704); run, the helper's loop, as its system service
-starts it (#567, #569, #712, #580). Laptop holds what the tests replace with stand-ins: who runs it, the programs it runs, the
+starts it (#567, #569, #712, #580, #578). Laptop holds what the tests replace with stand-ins: who runs it, the programs it runs, the
 downloads, the ports and network cards, the clocks, the sleep lock, the laptop's own places and the change of owner.
 Files are written directly, in the user's folders never through a link (folder_fd, swap_in).
 """
@@ -1135,7 +1135,7 @@ def remove_helper(laptop):
 
 # --- run: the helper's loop (ADR 0017), run as root by its service. It reads only fixed files, as data, and never runs
 # or opens anything a file names. Its jobs: the laptop's address once a round (#567); keeping the laptop awake while a
-# video plays, at each look (#569); looking for a newer Version (#712); taking a request to update (#580).
+# video plays, at each look (#569); looking for a newer Version (#712); taking a request to update (#580) and doing the update (#578).
 ROUND = 60  # seconds between rounds
 LOOK = 15  # seconds between looks at the "playing" file
 ASK = 5  # seconds between looks for a request to update
@@ -1832,8 +1832,18 @@ STOP_WAIT = 30  # seconds KaijuFlow and AltMount get to stop by themselves
 
 
 def update(laptop, folder, port, mark, alive):
-    """A Stop or an OSError from here means that nothing changed: none comes once begun.json is there."""
-    Update(laptop, folder, port, mark, alive).run()
+    """A Stop or an OSError from here means that nothing changed: none comes once begun.json is there. The laptop is kept
+    awake meanwhile: the loop that does so for a video waits, and a video may play on during the download."""
+    lock = None
+    try:
+        lock = laptop.hold_sleep_lock()
+    except OSError as e:
+        print(f'The laptop could not be kept awake for the update: {e}', file=sys.stderr, flush=True)
+    try:
+        Update(laptop, folder, port, mark, alive).run()
+    finally:
+        if lock is not None:
+            laptop.let_go_sleep_lock(lock)
 
 
 def carry_on(laptop, folder, port, mark, alive):
@@ -1862,21 +1872,20 @@ class Update:
         files = self.fetch()
         for ref in image_refs(files[COMPOSE_FILE].decode()):
             self.pull(ref)
-        begun = self.begin(files)
+        begun, why = self.begin(files), None
         try:
             self.stop()
             self.copy(begun['copy'])
             self.put_in_place(files)
             self.check()
             write_as_root(self.laptop, HELPER_PLACE, BEGUN, as_line({**begun, 'passed': True}))
-            end = self.finish
         except (Stop, OSError) as e:
             why = str(e)
-
-            def end():
-                self.go_back(why)
         try:
-            end()
+            if why is None:
+                self.finish()
+            else:
+                self.go_back(why)
         except (Stop, OSError) as e:  # HandOver.look tries again
             print(f'The update could not be ended yet: {e}', file=sys.stderr, flush=True)
 
@@ -1947,9 +1956,10 @@ class Update:
         the laptop starts. A second click's request, left meanwhile, goes: it was for this update."""
         with self.step('Stopping KaijuFlow', STOP_LIMIT):
             running = [c[0] for c in project_containers(self.laptop, every=False)]
-            code, _, errors = self.laptop.run(['docker', 'stop', '-t', str(STOP_WAIT), *running], limit=STOP_LIMIT) if running else (0, '', '')
-        if code != 0:
-            raise Stop(f'KaijuFlow could not be stopped: {one_line(errors)}')
+            if running:
+                code, _, errors = self.laptop.run(['docker', 'stop', '-t', str(STOP_WAIT), *running], limit=STOP_LIMIT)
+                if code != 0:
+                    raise Stop(f'KaijuFlow could not be stopped: {one_line(errors)}')
         with contextlib.suppress(OSError), settings_folder(self.folder) as config:
             os.unlink(REQUEST_FILE, dir_fd=config)
 
@@ -1957,16 +1967,16 @@ class Update:
         with self.step(f'Copying the settings to {COPIES}/{name}', COPY_LIMIT):
             try:
                 make_copy(self.laptop, self.owner, name, {UPDATES_COPY: (
-                    f'An update of KaijuFlow made this copy. Updates keep the last {COPIES_KEPT} they made and remove older ones.\n'
-                    'To keep this one for good, remove this file.\n').encode()})
+                    f'An update of KaijuFlow made this copy. Updates keep the last {COPIES_KEPT} they made and remove older\n'
+                    'ones. To keep this one for good, remove this file.\n').encode()})
             except (OSError, Stop) as e:
                 raise Stop(f'The settings could not be copied: {one_line(e)}') from e
             self.remove_old_copies(name)
 
     def remove_old_copies(self, new):
         """Keeps the last COPIES_KEPT copies updates made, `new` among them, and the newest one of the Version in before/,
-        which Go back needs (#581). A copy that cannot be removed is left."""
-        with users_folder(self.laptop, self.owner, FOLDER, COPIES) as copies:
+        which Go back needs (#581). What cannot be removed is left."""
+        with contextlib.suppress(OSError, Stop), users_folder(self.laptop, self.owner, FOLDER, COPIES) as copies:
             made = sorted(n for n in os.listdir(copies) if COPY_NAME.fullmatch(n) and n != new
                           and os.access(f'{n}/{UPDATES_COPY}', os.F_OK, dir_fd=copies, follow_symlinks=False))
             before = [n for n in made if COPY_NAME.fullmatch(n).group(2) == installed_number(self.laptop, BEFORE)]
@@ -1981,8 +1991,8 @@ class Update:
             with users_folder(self.laptop, self.owner, FOLDER) as folder:
                 for name in (COMPOSE_FILE, VERSION_FILE):
                     swap_in(self.laptop, folder, name, files[name], self.owner.uid, self.owner.gid, sync=True)
-            code, _, errors = self.laptop.run([*compose(self.folder), '-p', PROJECT, '-f', os.path.join(self.folder, COMPOSE_FILE),
-                                               'up', '-d', '--remove-orphans'], cwd=self.folder, limit=START_LIMIT)
+            this = [*compose(self.folder), '-p', PROJECT, '-f', os.path.join(self.folder, COMPOSE_FILE)]
+            code, _, errors = self.laptop.run([*this, 'up', '-d', '--remove-orphans'], cwd=self.folder, limit=START_LIMIT)
         if code != 0:
             raise Stop(f'KaijuFlow {self.to} did not start: {one_line(errors)}')
 
