@@ -221,6 +221,29 @@ try {
     await shows('0.1.3');
   });
 
+  const part = (p = page) => p.getByRole('region', { name: 'Version', exact: true });
+  await check('the Account page shows the running Version, and the newest with its notes, also after Not now', async () => {
+    await shows('0.1.3', '/account');
+    await line().getByRole('button', { name: 'Not now' }).click();
+    await line().waitFor({ state: 'detached' });
+    await visit('/account');
+    assert.equal(await line().count(), 0);
+    await part().getByText('This KaijuFlow runs 0.1.1', { exact: true }).waitFor({ timeout: 5000 });
+    await part().getByText('KaijuFlow 0.1.3 is out', { exact: true }).waitFor();
+    assert.deepEqual(await part().getByRole('button').allTextContents(), ['What changed', 'Update now']);
+    await part().getByRole('button', { name: 'What changed' }).click();
+    await page.getByRole('dialog', { name: 'What changed in KaijuFlow 0.1.3' }).getByText('A second thing').waitFor();
+    await page.keyboard.press('Escape');
+  });
+
+  await check('without the file the Account page shows only the running Version', async () => {
+    fs.rmSync(file);
+    await visit('/account');
+    await part().getByText('This KaijuFlow runs 0.1.1', { exact: true }).waitFor();
+    assert.equal(await part().getByRole('button').count(), 0);
+    assert.equal(await page.getByText(/is out/).count(), 0);
+  });
+
   report.status = report.results.every((r) => r.status === 'pass') ? 'pass' : 'fail';
 } catch (e) {
   Object.assign(report, { status: 'fail', error: String(e?.stack || e) });
