@@ -338,6 +338,7 @@ class ActivityFromRecords(unittest.TestCase):
         self.assertEqual(got['review-831']['status'], 'asking')  # herdr's blocked
         self.assertIsNone(got['review-831']['progress'])  # its name matches a progress file, but no record names it
         self.assertEqual(got['build-801']['status'], 'finished')  # kf-wait-agent says so
+        self.assertEqual((got['build-801']['commit'], got['build-812']['commit']), ('abc1234', None))  # its report's DONE line (#656)
         self.assertEqual((got['build-812']['branch'], got['review-831']['branch']), ('board-812', 'main'))
         self.assertEqual(got['build-801']['report'], os.path.join(self.notes, 'build-800', 'report-801.md'))
         self.assertEqual(got['notes-tidy']['status'], 'idle')

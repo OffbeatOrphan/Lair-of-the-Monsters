@@ -7,7 +7,7 @@
     python3 -I tools/brain/sidequest.py save <n> "<what is left>"    # in its worktree: push it, give up the claim
 
 `look` prints the status board's facts, read afresh: the Road's open steps and what each needs, who is at work, the open PRs,
-the running check, the allowance and the side quests. What can be taken is what the status board's Side quests box offers,
+the running check, the allowance and the side quests, a free one with the number the box shows beside it (`1. #850 ...`). What can be taken is what the status board's Side quests box offers,
 read afresh: off the Road and off a paused Milestone, waiting on nothing open (a paused or finished Milestone's step does not
 count), with no other live session on it. `--anyway`, only once the owner said to start it, takes one that waits too. `take` assigns it and says where a saved one stands, kept on the
 ticket as `Picked up: branch ...` in place of `Saved: branch ...`, so a session cut short loses nothing.
@@ -182,7 +182,7 @@ def look(snap):
                                 f"{r['download']['limit']} downloads left" for r in allow['rows']], 'No switched-on indexer has limits.')
         if allow['everyday']['why']:
             out.append(f"The everyday KaijuFlow's use is not counted: {allow['everyday']['why']}.")
-    part('Side quests:', [line(q, f"Saved: {q['saved']}" if q.get('saved') else '', q['why'], q['on']) for q in snap['side_quests']],
+    part('Side quests:', [(f"{q['place']}. " if q['place'] else '') + line(q, f"Saved: {q['saved']}" if q.get('saved') else '', q['why'], q['on']) for q in snap['side_quests']],
          'There is no side quest yet.')
     return '\n'.join(out)
 
