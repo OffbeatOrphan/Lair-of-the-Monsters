@@ -17,6 +17,8 @@ const __dirname = path.dirname(__filename);
 export const CONFIG_FILE = path.join(__dirname, '..', '..', 'config', 'config.json');
 /** The Installer's helper's file, beside config.json: the laptop's facts it leaves for KaijuFlow (src/setup/helperFile.ts). */
 export const HELPER_FILE = path.join(path.dirname(CONFIG_FILE), 'helper.json');
+/** The Kaiju Version Helper's file naming the newest Version, beside config.json (src/setup/newestVersion.ts, #576). */
+export const NEWEST_VERSION_FILE = path.join(path.dirname(CONFIG_FILE), 'newest-version.json');
 /** The "playing" file, beside config.json: there while a video is being sent (src/play/playingFile.ts, #569). */
 export const PLAYING_FILE = path.join(path.dirname(CONFIG_FILE), 'playing');
 

@@ -7,6 +7,7 @@ import { NotFoundPage } from '@/pages/Stub';
 import { ResultsPage } from '@/pages/results/ResultsPage';
 import { StatusPage } from '@/pages/status/StatusPage';
 import { AuthProvider } from '@/auth/auth';
+import { NewestVersionProvider } from '@/version/newest';
 import { Home } from '@/setup/Home';
 import { CreateLoginStep } from '@/setup/CreateLogin';
 import { ConnectStep } from '@/setup/Connect';
@@ -39,20 +40,22 @@ export function App() {
   return (
     <BrowserRouter>
       <AuthProvider>
-        <Shell>
-          <Routes>
-            <Route path="/" element={<Home />} />
-            {pages.map((p) => (
-              <Route key={p.path} path={p.path} element={built[p.id](p)} />
-            ))}
-            <Route path="/setup" element={<Navigate to={setupSteps[0].path} replace />} />
-            {setupSteps.map((s) => {
-              const Step = builtSteps[s.path];
-              return <Route key={s.path} path={s.path} element={<Step />} />;
-            })}
-            <Route path="*" element={<NotFoundPage />} />
-          </Routes>
-        </Shell>
+        <NewestVersionProvider>
+          <Shell>
+            <Routes>
+              <Route path="/" element={<Home />} />
+              {pages.map((p) => (
+                <Route key={p.path} path={p.path} element={built[p.id](p)} />
+              ))}
+              <Route path="/setup" element={<Navigate to={setupSteps[0].path} replace />} />
+              {setupSteps.map((s) => {
+                const Step = builtSteps[s.path];
+                return <Route key={s.path} path={s.path} element={<Step />} />;
+              })}
+              <Route path="*" element={<NotFoundPage />} />
+            </Routes>
+          </Shell>
+        </NewestVersionProvider>
       </AuthProvider>
     </BrowserRouter>
   );
