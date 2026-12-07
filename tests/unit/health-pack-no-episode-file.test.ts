@@ -1,4 +1,4 @@
-// #461 (owner's decision of 2026-12-02, "Tighten both"): the Health check blocks, for the asked episode only, a
+// #461 (owner's decision of 2026-12-02: both rules tighter): the Health check blocks, for the asked episode only, a
 // release in which AltMount v0.4.0's matcher finds no file for it (Casebook check-passed-pack-lacking-episode):
 // - one video file whose name gives other episodes of the season (#346's test without its "a single file is not a
 //   pack" exemption): iVy's Star Wars Clone Wars S01, a RAR5 set holding one file named S01E01-E10, which AltMount

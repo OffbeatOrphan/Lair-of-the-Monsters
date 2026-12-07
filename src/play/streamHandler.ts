@@ -55,8 +55,8 @@ const STREAM_LOG_STATE_TTL_MS = 3_600_000; // 1 hour — evict stale entries to 
 // ready next time. Only applies when the Play entry gives a next candidate.
 // PTP 1.0.2.1 gives up on a source at ~42 s (30 s soft + 12 s hard), so 25 s
 // leaves room for the backup. 0 disables.
-// The one exception to "the next Source is prepared only when the one being
-// played fails" (#192, owner's decision on #192, 2026-11-20: keep it): a first
+// The one exception to the rule that the next Source is prepared only when the
+// one being played fails (#192, owner's decision on #192, 2026-11-20: keep it): a first
 // Source still loading after 25 s gets the next one beside it, and whichever is
 // ready first plays.
 // A tuning number (PLAY_FIRST_SOURCE_SWITCH_MS, #556): set with the dev switch on.

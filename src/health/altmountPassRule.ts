@@ -178,7 +178,7 @@ export type LackedBy = 'pack-of-other-episodes' | 'file-of-other-episodes' | 'ex
 /**
  * Why the asked episode is not in this release (`names`: its video files, loose in the NZB or inside its
  * archive when the list read is the whole release's, `listsWholeRelease`), and which rule says so, or null: AltMount would import it and its matcher find no file for the episode.
- * Refused only on clear evidence (#346, owner's decision of 2026-11-30; tightened by #461, "Tighten both", 2026-12-02):
+ * Refused only on clear evidence (#346, owner's decision of 2026-11-30; tightened by #461, the owner's decision of 2026-12-02):
  * - its files, even a single one, name episodes of the asked season in a form AltMount reads (SxxEyy, NxNN) and none
  *   is the asked one: the 2026 Soul Mate's BLOOM pack, S01E01 to S01E08, for the 2005 telenovela's S01E71; iVy's
  *   Star Wars Clone Wars S01, one file `S01E01-E10` (AltMount reads E01 and E10), for S01E04;

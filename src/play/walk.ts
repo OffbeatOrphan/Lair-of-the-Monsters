@@ -39,8 +39,8 @@
 
 import { shiftPlaces } from './lateSources.js';
 
-/** How long a ready Source waits for a better one's NZB, from when that NZB was asked for (#658; owner: "fifteen thirty",
- *  30 s being the NZB's own limit, nzbGrab.ts). */
+/** How long a ready Source waits for a better one's NZB, from when that NZB was asked for (#658; the owner set 15 s for
+ *  it, 30 s being the NZB's own limit, nzbGrab.ts). */
 export const NZB_WAIT_MS = 15_000;
 
 /** About twice the deepest Walk measured (16 grabs, The Twilight Zone S02E06, #14 played), #228. */

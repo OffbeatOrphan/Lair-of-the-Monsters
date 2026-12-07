@@ -490,7 +490,7 @@ function isSubtitleName(name: string, title: FlowTitle): boolean {
  * with the names it proves with, its subtitle names left out (#535: a number after one proves nothing). With
  * `subtitles`, each with only the subtitle names left out, for the why of a maybe. A cour's own number keeps its cour's
  * name either way, though that name is the show's name with more words ("Spy x Family Part 2"): it is that cour's, not
- * one of the title's names (owner, 2026-12-03, on #530's review: "Keep the exception"; #535).
+ * one of the title's names (the owner kept this exception on 2026-12-03, on #530's review; #535).
  */
 function proofNumbers(title: FlowTitle, subtitles = false): FlowNumber[] {
   return (title.numbers ?? []).filter(n => !n.counted)
