@@ -3121,12 +3121,12 @@ async function assertPlaysAtOnce(w, type, id, [top, below]) {
 }
 
 /** Offer, for S01E02 of a new show of 10 episodes, a single episode of 8 GB on top, then a season pack of `packGb`.
- *  `counted` false: Cinemeta knows none of its episodes, so the pack's size per episode is not known. `remade`: TVDB
+ *  `byId`: the indexer returns the pack to the ID search, so nothing worked out its size per episode. `remade`: TVDB
  *  (withTvdb) knows another show of its name, so the pack, which names no year, may be that one's and is listed last. */
-function offerEpisodeThenPack(w, word, packGb, { counted = true, remade = false } = {}) {
+function offerEpisodeThenPack(w, word, packGb, { byId = false, remade = false } = {}) {
   const show = `tt${nextImdb++}`, name = `KaijuFlow Twin ${word}`;
   const numbers = [...Array(10).keys()].map(i => i + 1);
-  w.cinemeta.addShow(show, { name, year: '2026', episodes: counted ? numbers.map(episode => ({ season: 1, episode })) : [] });
+  w.cinemeta.addShow(show, { name, year: '2026', episodes: numbers.map(episode => ({ season: 1, episode })) });
   if (remade) {
     w.tvdb.addShow(show, name, numbers.map(episode => ({ season: 1, episode, aired: `2026-06-${String(episode).padStart(2, '0')}` })));
     w.tvdb.addNamesake(name, '1994');
@@ -3137,8 +3137,8 @@ function offerEpisodeThenPack(w, word, packGb, { counted = true, remade = false 
   const episodes = numbers.map(episode => ({ season: 1, episode, media: mediaFor(`twin-${word}-e${episode}`) }));
   const pack = { ...named('S01', 'pack'), size: packGb * GB, media: episodes[1].media };
   pack.link = w.backend.addSeries(pack.tag, pack.title, episodes);
-  w.indexer.offer(show, [single]);
-  w.indexer.offerByName(`${name} S01`, [pack]);
+  w.indexer.offer(show, byId ? [single, pack] : [single]);
+  if (!byId) w.indexer.offerByName(`${name} S01`, [pack]);
   return { id: `${show}:1:2`, single, pack };
 }
 
@@ -3175,17 +3175,18 @@ export const stuckNzbScenarios = [
       await assertPlaysAtOnce(w, 'movie', id, sources);
     },
   },
-  ...geminiPairs.map(({ what, top, below }) => ({
+  // Tags that say nothing: they are in the release names the rules read.
+  ...geminiPairs.map(({ what, top, below }, i) => ({
     id: `a-ready-gemini-${what}-plays-at-once`,
     async run(w) {
-      const { id, sources } = offerMovie(w, [{ tag: `${what}-top`, ...top }, { tag: `${what}-below`, ...below }]);
+      const { id, sources } = offerMovie(w, [{ tag: `alike${i}a`, ...top }, { tag: `alike${i}b`, ...below }]);
       await assertPlaysAtOnce(w, 'movie', id, sources);
     },
   })),
-  ...noGeminiPairs.map(({ what, top, below }) => ({
+  ...noGeminiPairs.map(({ what, top, below }, i) => ({
     id: `a-ready-source-${what}-is-no-gemini-and-waits`,
     async run(w) {
-      const { id, sources } = offerMovie(w, [{ tag: `${what}-top`, ...top }, { tag: `${what}-below`, ...below }]);
+      const { id, sources } = offerMovie(w, [{ tag: `apart${i}a`, ...top }, { tag: `apart${i}b`, ...below }]);
       await assertWaits(w, 'movie', id, sources);
     },
   })),
@@ -3206,10 +3207,10 @@ export const stuckNzbScenarios = [
     },
   },
   {
-    // A pack of 7 GB, its episodes not counted: 7 GB is no episode's size, so it is not compared with the 8 GB episode.
-    id: 'a-ready-season-pack-whose-episodes-are-not-counted-is-no-gemini-and-waits',
+    // A pack of 7 GB whose size per episode nobody worked out: 7 GB is no episode's size, so no Gemini of the 8 GB one.
+    id: 'a-ready-season-pack-whose-size-per-episode-is-not-known-is-no-gemini-and-waits',
     async run(w) {
-      const { id, single, pack } = offerEpisodeThenPack(w, 'Uncounted', 7, { counted: false });
+      const { id, single, pack } = offerEpisodeThenPack(w, 'Whole', 7, { byId: true });
       await assertWaits(w, 'series', id, [single, pack]);
     },
   },
