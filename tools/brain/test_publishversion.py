@@ -37,9 +37,10 @@ import test_install  # noqa: E402  its stand-in laptop
 with open(os.path.join(INSTALLER, 'kaijuflow.py')) as _f:
     PROGRAM = _f.read()  # the repo's own program: the made-up checkout carries it as the tagged commit's
 # The Release page's two lines, as the owner copies them: each downloads that Version's program from its own Release
-# with Python (already on Ubuntu, and all the program needs), then runs it with sudo.
+# with Python (already on Ubuntu, and all the program needs), then runs it with sudo, and with -I, so root imports nothing
+# from the terminal's folder (#706).
 LINE = ('python3 -c "import urllib.request; urllib.request.urlretrieve(\'https://github.com/ReyesPascal/KaijuFlow/releases/'
-        'download/{tag}/kaijuflow.py\', \'kaijuflow.py\')" && sudo python3 kaijuflow.py {command}')
+        'download/{tag}/kaijuflow.py\', \'kaijuflow.py\')" && sudo python3 -I kaijuflow.py {command}')
 
 # The development compose file's lines the Version's compose file is made from (a cut-down docker-compose.yml)
 DEV_COMPOSE = f"""# KaijuFlow with its built-in AltMount: `docker compose up -d`, then open http://<this machine>:1337.
@@ -401,9 +402,9 @@ class DraftTest(PublishCase):
         self.assertEqual(made['assets']['kaijuflow.py'], PROGRAM)
         self.assertEqual(install_lines(made['body']), [
             'python3 -c "import urllib.request; urllib.request.urlretrieve(\'https://github.com/ReyesPascal/KaijuFlow/'
-            'releases/download/v0.1.0/kaijuflow.py\', \'kaijuflow.py\')" && sudo python3 kaijuflow.py install v0.1.0',
+            'releases/download/v0.1.0/kaijuflow.py\', \'kaijuflow.py\')" && sudo python3 -I kaijuflow.py install v0.1.0',
             'python3 -c "import urllib.request; urllib.request.urlretrieve(\'https://github.com/ReyesPascal/KaijuFlow/'
-            'releases/download/v0.1.0/kaijuflow.py\', \'kaijuflow.py\')" && sudo python3 kaijuflow.py remove'])
+            'releases/download/v0.1.0/kaijuflow.py\', \'kaijuflow.py\')" && sudo python3 -I kaijuflow.py remove'])
         self.assertNotIn(publishversion.INSTALLER_PLACE, made['body'])
 
     def test_a_test_versions_lines_carry_its_test_tag(self):
@@ -423,7 +424,7 @@ class DraftTest(PublishCase):
         self.assertEqual(again['assets']['kaijuflow.py'], newer)
         self.assertEqual(install_lines(again['body']), [LINE.format(tag='v0.1.0-test.1', command='install v0.1.0-test.1'),
                                                         LINE.format(tag='v0.1.0-test.1', command='remove')])
-        self.assertEqual(again['body'].count('sudo python3 kaijuflow.py'), 2)
+        self.assertEqual(again['body'].count('sudo python3 -I kaijuflow.py'), 2)
 
     def test_the_lines_install_and_remove_this_version_from_its_own_release(self):
         """The owner's terminal: the line's download, run against the draft's files, then the program it fetched, run on
@@ -443,7 +444,7 @@ class DraftTest(PublishCase):
         laptop.downloads = dict(release_files)
         for line, command in ((install, ['install', tag]), (remove, ['remove'])):
             words = shlex.split(line)
-            self.assertEqual(words[:2] + words[3:], ['python3', '-c', '&&', 'sudo', 'python3', 'kaijuflow.py', *command])
+            self.assertEqual(words[:2] + words[3:], ['python3', '-c', '&&', 'sudo', 'python3', '-I', 'kaijuflow.py', *command])
             terminal = tempfile.mkdtemp(prefix='publishversion-terminal-')
             self.addCleanup(shutil.rmtree, terminal, True)
 
@@ -456,7 +457,7 @@ class DraftTest(PublishCase):
                 self.assertEqual(f.read(), PROGRAM)  # the Installer's program is this one: `kaijuflow` below
             said = io.StringIO()
             with contextlib.redirect_stdout(said), contextlib.redirect_stderr(said):
-                code = kaijuflow.main(words[7:], laptop)
+                code = kaijuflow.main(words[8:], laptop)
             self.assertEqual(code, 0, said.getvalue())
             if command[0] == 'install':
                 with open(os.path.join(home, 'kaijuflow', 'docker-compose.yml')) as f:

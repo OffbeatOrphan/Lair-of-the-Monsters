@@ -1,7 +1,7 @@
 """KaijuFlow's Installer (spec #565, ADR 0016): one small program, Python 3's standard library only, shipped as a file on
 each Version's Release and run by the Release page's line with sudo.
 
-    sudo python3 kaijuflow.py install v0.1.0
+    sudo python3 -I kaijuflow.py install v0.1.0
 
 Commands: install (#566); remove, the Release page's second line (#570); run, the helper's loop, as its system service
 starts it (#567, #569). Laptop holds what the tests replace with stand-ins: who runs it, the programs it runs, the
@@ -27,8 +27,8 @@ import time
 import typing
 import urllib.request
 
-USAGE = ('usage: sudo python3 kaijuflow.py install <version tag, such as v0.1.0>\n'
-         '       sudo python3 kaijuflow.py remove   (keeps ~/kaijuflow with the settings)\n'
+USAGE = ('usage: sudo python3 -I kaijuflow.py install <version tag, such as v0.1.0>\n'
+         '       sudo python3 -I kaijuflow.py remove   (keeps ~/kaijuflow with the settings)\n'
          '       kaijuflow.py run <the kaijuflow folder> <port>   (the helper, as its service starts it)')
 TAG = re.compile(r'^v\d+\.\d+\.\d+(-test\.\d+)?$')  # a Version's tag, or a Test Version's (ADR 0018)
 PAGES = 'https://github.com/ReyesPascal/KaijuFlow/releases'
