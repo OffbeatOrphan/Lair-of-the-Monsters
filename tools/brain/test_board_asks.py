@@ -76,14 +76,11 @@ class SideQuestsAndChores(unittest.TestCase):
         return text_of(re.search(r'<section id="side".*?</section>', ba.section(s.snapshot(side_quests=list(quests)))).group(0))
 
     def test_with_none_to_start_the_box_says_how_to_get_one(self):
-        pr, free, done = s.SIDE_QUESTS
-        free = dict(free, place=1)
-        fix = "Fix PR #831 : it conflicts with main and its checks failed, so it can't merge. An agent does it. Say: fix PR #831"
+        free, done = s.SIDE_QUESTS
         self.assertEqual(self.side(), 'Side quests ' + self.IDEAS)
-        self.assertEqual(self.side(pr), f'Side quests Available 1 {fix} Type /side-quest 1 in a new session to accept it. {self.IDEAS}')
         self.assertEqual(self.side(done), f'Side quests #851 Spell the wick sizes one way {self.IDEAS}')
         self.assertEqual(self.side(free), 'Side quests Available 1 #850 Tidy the lamp test names Type /side-quest 1 in a new session to accept it.')
-        self.assertNotIn('#493', self.side(pr, done) + self.side())
+        self.assertNotIn('#493', self.side(done) + self.side())
 
     def test_a_done_side_quest_stays_gold_with_nothing_to_say(self):
         html = ba.section(s.snapshot())
@@ -92,8 +89,17 @@ class SideQuestsAndChores(unittest.TestCase):
         self.assertEqual(text_of(done), '#851 Spell the wick sizes one way')
         self.assertIn('.compact li[data-done]{color:var(--gold)}', ba.CSS)
 
+    def test_a_stuck_pr_has_a_box_of_its_own_only_while_there_is_one(self):  # #711
+        html = ba.section(s.snapshot())
+        fixes = re.search(r'<section id="fixes" class="box">.*?</section>', html).group(0)
+        self.assertEqual(text_of(fixes), 'Fixes not in yet PR #831 Wicks: merge the two lists Stuck: it conflicts with main and its checks failed. '
+                                         'No one is on it. An agent does it. Say: fix PR #831')
+        self.assertIn('var(--red)', fixes)
+        self.assertNotIn('#831', re.search(r'<section id="side".*?</section>', html).group(0))
+        self.assertNotIn('id="fixes"', ba.section(s.snapshot(stuck_prs=[])))
+
     def test_three_framed_cards_with_small_headings_magenta_only_when_something_waits(self):
-        quiet = ba.waits_html(s.snapshot(now=None, quest=s.NO_MILESTONE, agents=[])) + ba.section(s.snapshot())
+        quiet = ba.waits_html(s.snapshot(now=None, quest=s.NO_MILESTONE, agents=[])) + ba.section(s.snapshot(stuck_prs=[]))
         self.assertNotIn('<h2', quiet)
         self.assertEqual(re.findall(r'<section id="(\w+)" class="box"><div class="kicker">([^<]+)</div>', quiet),
                          [('waits', 'Waits on you'), ('side', 'Side quests'), ('chores', 'When you have a minute')])
@@ -107,7 +113,7 @@ class SideQuestsAndChores(unittest.TestCase):
         self.assertEqual(waits, 'Waits on you Nothing right now.')
         side = text_of(re.search(r'<section id="side".*?</section>', row).group(0))
         self.assertNotIn('lamp shop', side)
-        self.assertNotIn('#832', side)  # a draft with pending checks is not stuck
+        self.assertNotIn('#832', text_of(row))  # a draft with pending checks is not stuck
         chores = text_of(re.search(r'<section id="chores".*?</section>', row).group(0))
         self.assertEqual(chores, 'When you have a minute Delete the merged branches Say in any session: delete the 37 merged branches (#860) '
                                  'Answer the lamp shop check-in Say in any session: the lamp shop check-in is fine (#861)')
@@ -122,7 +128,7 @@ class OffTheRoad(unittest.TestCase):
     def box(self, *above, closes=(574,), title='The updater', subs=(), open_issues=(), maps=MAPS):
         pr = s.pr_node(dict(s.PRS[0], number=586, title=title, head='updater', closes=[
             {'number': n, 'title': 'x', 'parent': s.under(*above)} for n in closes]))
-        return Board(list(subs), open_issues, prs=[pr], maps=maps).box('side')
+        return Board(list(subs), open_issues, prs=[pr], maps=maps).fixes()
 
     def test_a_broken_pr_of_the_road_or_of_a_paused_milestone_is_left_out_and_one_off_both_is_in(self):
         for above, shown in (((800,), False), ((530, 800), False), ((700,), False), ((530, 531, 700), False),
@@ -135,7 +141,7 @@ class OffTheRoad(unittest.TestCase):
 
     def test_one_ticket_of_several_on_the_road_is_enough(self):
         node = s.pr_node(dict(s.PRS[0], closes=[{'number': 1, 'title': 'x', 'parent': None}, {'number': 2, 'title': 'x', 'parent': s.under(800)}]))
-        self.assertNotIn('#831', Board([], prs=[node], maps=self.MAPS).box('side'))
+        self.assertNotIn('#831', Board([], prs=[node], maps=self.MAPS).fixes())
 
     def test_a_step_drawn_on_the_road_that_is_on_no_map(self):
         step = s.issue_node(821, 'Lamp colours', blocked_by=[s.issue_node(574, 'The lamp file')])
@@ -284,7 +290,7 @@ class SideQuests(unittest.TestCase):
         self.assertEqual(self.lines(box), [[852, 853], [854], [855]])
         for q in s.ALL_SIDE_QUESTS:
             self.assertEqual(box.count(f'href="{q["url"]}"'), 1)
-        done = text_of(ba.section(s.snapshot(side_quests=[s.SIDE_QUESTS[2]])))
+        done = text_of(ba.section(s.snapshot(side_quests=[s.SIDE_QUESTS[1]])))
         self.assertNotRegex(done, 'Accepted|Available')
 
     SAVED = 'Tidy the names.\r\n\r\nSaved: branch side-850, the `tests` are left.\r\n\r\nMore words.'
@@ -359,16 +365,17 @@ class Tracker(unittest.TestCase):
         node = s.issue_answer(862, 'Look at the lamp', 'No words here.')
         self.assertEqual(ba.read_chores({'chores': {'nodes': [node]}})[0]['say'], '')
 
-    def test_side_quests_stuck_prs_first_then_open_issues_then_done_ones(self):
-        self.assertEqual(ba.read_side_quests(s.GRAPHQL['data']['asks'], s.PRS), s.SIDE_QUESTS)
+    def test_side_quests_open_issues_then_done_ones_and_stuck_prs_apart(self):
+        self.assertEqual(ba.read_side_quests(s.GRAPHQL['data']['asks']), s.SIDE_QUESTS)
+        self.assertEqual(ba.read_stuck_prs(s.GRAPHQL['data']['asks'], s.PRS), s.STUCK_PRS)
 
     def test_a_pr_is_stuck_when_it_conflicts_or_its_checks_failed(self):
         ok = dict(s.PRS[0], mergeable='MERGEABLE', ci='SUCCESS')
         prs = [ok, dict(ok, number=1, ci='FAILURE'), dict(ok, number=2, ci='ERROR', base='lamps'),
                dict(ok, number=3, mergeable='CONFLICTING', base='lamps'), dict(ok, number=4, mergeable='CONFLICTING', ci='FAILURE'),
                dict(ok, number=5, mergeable='UNKNOWN', ci='PENDING'), dict(ok, number=6, ci=None)]
-        got = ba.read_side_quests(dict(s.GRAPHQL['data']['asks'], sideQuests={'nodes': []}, doneSideQuests={'nodes': []}), prs)
-        self.assertEqual([(q['number'], q['why'], q['say']) for q in got], [
+        got = ba.read_stuck_prs(s.GRAPHQL['data']['asks'], prs)
+        self.assertEqual([(p['number'], p['words'].removeprefix('Stuck: ').removesuffix('. No one is on it.'), p['say']) for p in got], [
             (1, 'its checks failed', 'fix PR #1'), (2, 'its checks failed', 'fix PR #2'),
             (3, 'it conflicts with lamps', 'fix PR #3'), (4, 'it conflicts with main and its checks failed', 'fix PR #4')])
 

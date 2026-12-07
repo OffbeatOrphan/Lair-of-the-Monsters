@@ -66,6 +66,11 @@ class Board:
     def box(self, name):
         return text_of(re.search(rf'<section id="{name}".*?</section>', self.page, re.S).group(0))
 
+    def fixes(self):
+        """The stuck PRs' box, drawn only while there is one ('' without); the Side quests box never holds one (#711)."""
+        assert 'PR #' not in self.box('side'), self.box('side')
+        return self.box('fixes') if '<section id="fixes"' in self.page else ''
+
 
 SPEC = s.issue_node(530, 'Stream stored sets', labels=['spec'], body='Stored sets play.')
 
@@ -103,8 +108,8 @@ class Steps(unittest.TestCase):
         b = Board(steps, [open_node(535, 530)], leads, [agent('b530-535', 535)], prs)
         self.assertEqual({n: b.step(n)['state'] for n in (530, 467, 565, 574, 461)},
                          {530: bs.WORKING, 467: bs.CLAIMED, 565: bs.WORKING, 574: bs.WORKING, 461: bs.FREE})
-        self.assertNotIn('fix PR #586', b.box('side'))
-        self.assertIn('Say: fix PR #90', b.box('side'))
+        self.assertNotIn('fix PR #586', b.fixes())
+        self.assertIn('Say: fix PR #90', b.fixes())
 
 
 class Claimed(unittest.TestCase):
@@ -147,48 +152,77 @@ class Claimed(unittest.TestCase):
 
 
 class StuckPrs(unittest.TestCase):
-    """A stuck PR someone is on is drawn as worked on, with who, and nothing to say (#588)."""
+    """A stuck PR someone is on is being fixed, by whom, with nothing to say and never called stuck (#588, #711)."""
 
     def pr(self, **more):
         return s.pr_node(dict(s.PRS[0], number=586, head='updater-574', ci='SUCCESS',
                               closes=[{'number': 574, 'title': 'The updater'}], **more))
 
     def side(self, **more):
-        return Board([SPEC], prs=[self.pr()], **more).box('side')
+        return Board([SPEC], prs=[self.pr()], **more).fixes()
 
     def test_by_a_leads_ticket_an_agents_ticket_one_under_it_or_the_branch(self):
-        on = 'Fix PR #586 : it conflicts with main. Being worked on: '
+        on = 'PR #586 Wicks: merge the two lists Being fixed by '
         self.assertIn(on + 'lead-7.', self.side(leads=[lead('lead-7', 574)]))
         self.assertIn(on + 'a1.', self.side(agents=[agent('a1', 574)]))
         self.assertIn(on + 'a2 (#577).', self.side(agents=[agent('a2', 577)], open_issues=[open_node(577, 574)]))
         self.assertIn(on + 'a3.', self.side(agents=[agent('a3', None, branch='updater-574')]))
-        self.assertNotIn('Say: fix PR', self.side(leads=[lead('lead-7', 574)]))
+        self.assertNotRegex(self.side(leads=[lead('lead-7', 574)]), '[Ss]tuck|conflicts|Say: fix PR')
         self.assertIn(on + 'lead-8.', self.side(leads=[lead('lead-8', None, next='push updater-574, watch it')]))
-        self.assertNotIn('Being worked on', self.side(leads=[lead('lead-8', None, next='push updater-574-old')]))
+        self.assertNotIn('Being fixed', self.side(leads=[lead('lead-8', None, next='push updater-574-old')]))
 
     def test_with_no_one_on_it_it_reads_as_before(self):
         for agents in ([], [agent('a3', 574, 'finished', branch='updater-574')], [agent('a4', 574, 'stopped')]):
-            self.assertIn("Fix PR #586 : it conflicts with main, so it can't merge. An agent does it. Say: fix PR #586",
+            self.assertIn('Stuck: it conflicts with main. No one is on it. An agent does it. Say: fix PR #586',
                           self.side(agents=agents))
+
+    NO_ONE = 'Stuck: it conflicts with main. No one is on it.'
+
+    def test_by_the_ticket_its_title_names_or_its_own_number(self):  # #711 review: PRs titled "(#656)" close nothing
+        node = self.pr()
+        node.update(title='Wicks (#574)', closingIssuesReferences={'nodes': []})
+        for more in ({'leads': [lead('a1', 574)]}, {'agents': [agent('a1', 574)]}, {'agents': [agent('a1', 586)]}, {'leads': [lead('a1', 586)]}):
+            self.assertIn('Being fixed by a1.', Board([SPEC], prs=[node], **more).fixes())
+
+    def test_a_reviewer_fixes_nothing(self):
+        for name in ('rev574-spec', 'review-586'):
+            for status in ('working', 'asking', 'idle'):
+                self.assertIn(self.NO_ONE, self.side(agents=[agent(name, 574, status, branch='updater-574')]))
+
+    def test_one_that_waits_on_the_owner_is_not_fixing_it(self):
+        for more in ({'agents': [agent('a1', 574, 'asking')]}, {'leads': [lead('a1', 574, waits_on='owner')]}, {'leads': [lead('a1', 574, paused='The lamps')]}):
+            box = self.side(**more)
+            self.assertIn('Stuck: it conflicts with main. On it, but waiting on you: a1.', box)
+            self.assertNotIn('Say: fix PR', box)
+        self.assertIn('Being fixed by a2.', self.side(agents=[agent('a1', 574, 'asking'), agent('a2', 574)]))
+
+    def test_one_that_went_quiet_or_left_something_is_said(self):
+        for status, words in (('quiet', 'a1 is quiet too long.'), ('missing', 'a1 says finished, but something is missing.'), ('idle', 'a1 was on it and is idle.')):
+            self.assertIn('Stuck: it conflicts with main. ' + words, self.side(agents=[agent('a1', 574, status)]))
+
+    def test_with_the_sessions_not_read_it_does_not_say_no_one(self):
+        for leads, agents in ((None, ()), ((), None)):
+            got, = ba.read_stuck_prs(s.GRAPHQL['data']['asks'], s.PRS, leads, agents)
+            self.assertEqual((got['words'], got['say']), ('Stuck: it conflicts with main and its checks failed. Who is on it could not be read.', ''))
 
     def checks(self, *runs, ci='FAILURE', mergeable='MERGEABLE'):
         """One check suite with these attempts, as GitHub lists them (fixtures/2026-12-03-rerun-check)."""
         node = self.pr(mergeable=mergeable)
         node['commits']['nodes'][0]['commit'] = {'statusCheckRollup': {'state': ci}, 'checkSuites': {'nodes': [{'checkRuns': {'nodes': [
             {'name': n, 'status': st, 'conclusion': c, 'startedAt': f'2026-12-03T15:0{i}:00Z'} for i, (n, st, c) in enumerate(runs)]}}]}}
-        return Board([SPEC], prs=[node]).box('side')
+        return Board([SPEC], prs=[node]).fixes()
 
     def test_the_real_answer_of_a_rerun(self):
         with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'fixtures', '2026-12-03-rerun-check', 'commit.json')) as f:
             commit = json.load(f)
         node = self.pr(mergeable='MERGEABLE')
         node['commits']['nodes'][0]['commit'] = commit
-        self.assertNotIn('#586', Board([SPEC], prs=[node]).box('side'))  # run again and passed
+        self.assertNotIn('#586', Board([SPEC], prs=[node]).fixes())  # run again and passed
         newest = commit['checkSuites']['nodes'][2]['checkRuns']['nodes'][0]
         for status, started in (('IN_PROGRESS', newest['startedAt']), ('QUEUED', None)):  # as it was while it ran
             newest.update(status=status, conclusion=None, startedAt=started)
             commit['statusCheckRollup']['state'] = 'PENDING'
-            self.assertIn('Fix PR #586 : its checks are running again.', Board([SPEC], prs=[node]).box('side'))
+            self.assertIn('lists GitHub is running its checks again.', Board([SPEC], prs=[node]).fixes())
         self.assertIn('checkRuns(first:50,filterBy:{checkType:ALL})', ba.graphql('o/r'))
 
     def test_the_same_check_of_another_workflow_run_is_no_rerun(self):
@@ -197,12 +231,12 @@ class StuckPrs(unittest.TestCase):
                 {'name': 'A4 test', 'status': 'IN_PROGRESS', 'conclusion': None, 'startedAt': '2'}]
         node['commits']['nodes'][0]['commit'] = {'statusCheckRollup': {'state': 'FAILURE'}, 'checkSuites': {
             'nodes': [{'checkRuns': {'nodes': [r]}} for r in runs]}}
-        self.assertIn('its checks failed', Board([SPEC], prs=[node]).box('side'))
+        self.assertIn('its checks failed', Board([SPEC], prs=[node]).fixes())
 
     def test_a_failed_check_running_again_is_said_and_is_not_failed(self):
         for ci in ('FAILURE', 'PENDING'):
             box = self.checks(('A4 test', 'COMPLETED', 'FAILURE'), ('A4 test', 'IN_PROGRESS', None), ci=ci)
-            self.assertIn('Fix PR #586 : its checks are running again.', box)
+            self.assertIn('lists GitHub is running its checks again.', box)
             self.assertNotIn('its checks failed', box)
             self.assertNotIn('Say: fix PR', box)
 
@@ -210,16 +244,16 @@ class StuckPrs(unittest.TestCase):
         node = s.pr_node(dict(s.PRS[0], number=90, closes=[{'number': 575, 'title': 'x'}]))
         for above, on in ((574, True), (800, False), (183, False)):  # a lead on the whole map is on no PR of its own
             b = Board([SPEC], [open_node(575, above), open_node(800, labels=['milestone:current'])], leads=[lead('lead-7', above)], prs=[node])
-            self.assertEqual('Being worked on: lead-7.' in b.box('side'), on, above)
+            self.assertEqual('Being fixed by lead-7.' in b.fixes(), on, above)
 
     def test_a_lead_in_the_prs_worktree_is_named_once(self):
         row = agent('old', None, 'leading', branch='updater-574')
         for status in ('leading', 'working'):
-            self.assertIn('Being worked on: old.', self.side(leads=[lead('old', 574)], agents=[dict(row, status=status)]))
+            self.assertIn('Being fixed by old.', self.side(leads=[lead('old', 574)], agents=[dict(row, status=status)]))
 
     def test_a_branch_called_a_plain_word_is_not_found_in_prose(self):
         node = s.pr_node(dict(s.PRS[0], number=90, head='docs', closes=[]))
-        self.assertIn('Say: fix PR #90', Board([SPEC], leads=[lead('l', None, doing='Writing the docs')], prs=[node]).box('side'))
+        self.assertIn('Say: fix PR #90', Board([SPEC], leads=[lead('l', None, doing='Writing the docs')], prs=[node]).fixes())
 
     def test_one_failed_check_not_rerun_is_still_failed(self):
         box = self.checks(('A4 test', 'COMPLETED', 'FAILURE'), ('A4 test', 'QUEUED', None), ('Small tests', 'COMPLETED', 'FAILURE'))
