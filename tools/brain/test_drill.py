@@ -15,13 +15,14 @@ import unittest
 from unittest import mock
 
 import batchgo
+import brainreport as br
 import brainrun
 import casebook
 import diagnosis
 import drill
 import evidence
+import indexer_standin
 import pool
-import quickcheck
 from test_diagnosis import HHWEB, READ_ERROR, casebook_copy, stored_check
 from test_evidence import WITCHER, FailedPlayWorld, run_failed_check
 from test_quickcheck import CheckWorld, check_cfg, read
@@ -385,29 +386,55 @@ class AcceptsNothingToPlayTest(unittest.TestCase):
                 self.assertEqual(self.marks()['unscramble-read-error']['result'], 'reopened')
 
 
+NO_HITS = b'<rss><channel><newznab:response offset="0" total="0"/></channel></rss>'
+
+
+class EmptyListWorld(CheckWorld):
+    """The Witcher's list comes back empty: `searches` are (indexer, whether KaijuFlow's page line is ok, the answer's
+    status and body), logged by KaijuFlow and in the stand-in's request log; `kept` is what KaijuFlow's filters kept."""
+
+    def __init__(self, case, searches, kept=0, request_log=True):
+        super().__init__(drawn=[WITCHER])
+        self.root, self.searches, self.kept, self.request_log = tempdir(case), searches, kept, request_log
+
+    def open_check_store(self, run_dir):
+        self.store = self.root
+
+    def check_answers(self):
+        return os.path.join(self.root, 'check') if self.store else None
+
+    def check_visit(self, kind, vid, pause_s, step=None):
+        self.takes(2.0)
+        t, ms = br.iso(self.clock), int(self.clock.timestamp() * 1000)
+        lines = [{'step': 'indexer_page', 'source': name, 'ok': ok, 'page': 1} for name, ok, *_ in self.searches]
+        for line in [*lines, {'step': 'list_filter', 'ok': True, 'results': self.kept, 'kept': self.kept}]:
+            self.log.append(f'{t} [KF-STEP] ' + json.dumps({**line, 'ms': 1, 'ref': vid, 't': t}))
+        with open(os.path.join(self.root, indexer_standin.REQUEST_LOG), 'w') as f:
+            for name, _, status, body in self.searches if self.request_log else ():
+                f.write(json.dumps(indexer_standin.request_line(name.lower(), [('t', 'search'), ('q', 'x')], 'api q=x&t=search',
+                                                                status, body, True, False, False, ms, ms, '172.18.0.3')) + '\n')
+        return brainrun.check_visit_answer((200, {}, b'{"streams": []}', {'ready': 2.0, 'total': 2.0}), None, pause_s,
+                                           self.sleep, step)
+
+
 class AcceptsNoSourceListedTest(unittest.TestCase):
     """A fix meant to leave the list empty (#469, seen on #409): the drill's only failure is a list that held no Source,
     so an entry that accepts it is proved fixed; one that accepts nothing, or only every Source failing its check, is
-    reopened, and so is an empty list that an indexer's silence may have caused."""
+    reopened, and so is an empty list that a search with no real answer may have caused."""
     OTHER = 'unchecked-dead-season-pack'  # a fix and a confirming test that runs, no `accepts`
+    ANSWERED = [('NinjaCentral', True, 200, NO_HITS), ('DrunkenSlug', True, 200, NO_HITS)]
 
-    def drill(self, accepts='no Source listed', down=()):
+    def drill(self, searches=None, accepts='no Source listed', world=None, **kw):
         book = casebook_copy(self)
         root = earlier_check(self, book)
         accept(book, 'unscramble-read-error', accepts)
-        world = CheckWorld(drawn=[WITCHER], plays={WITCHER[1]: None})
-        judge = quickcheck.judge
-        filtered = {'step': 'list_filter', 'results': 0, 'kept': 0}
-        pages = [{'step': 'indexer_page', 'source': s, 'ok': s not in down} for s in ('NinjaCentral', 'DrunkenSlug')]
-
-        def empty(visit, names=lambda: (), indexers=()):  # the real judging, of a visit whose list came back empty
-            return judge({**visit, 'sources': 0, 'best': False, 'play': None, 'steps': [*pages, filtered]}, names,
-                         ['ninjacentral', 'drunkenslug'])
-
-        with mock.patch.object(quickcheck, 'judge', empty):
-            run_drill(drill_cfg(self, root, book, drill_entries=[self.OTHER]), world)
+        cfg = drill_cfg(self, root, book, drill_entries=[self.OTHER], indexers=['ninjacentral', 'drunkenslug'])
+        run_drill(cfg, world or EmptyListWorld(self, searches or self.ANSWERED, **kw))
         folder = os.path.join(root, '2026-11-25T100000Z-drill-down')
         return book, folder, {m['entry']: m for m in json.loads(read(folder, diagnosis.STORED))['drill']['marks']}
+
+    def result(self, *args, **kw):
+        return self.drill(*args, **kw)[2]['unscramble-read-error']['result']
 
     def test_an_empty_list_proves_fixed_an_entry_that_accepts_it_and_reopens_one_that_does_not(self):
         book, folder, marks = self.drill()
@@ -425,21 +452,27 @@ class AcceptsNoSourceListedTest(unittest.TestCase):
         self.assertEqual(casebook.problems(book), [])
 
     def test_each_acceptance_counts_only_its_own_case(self):
-        self.assertEqual(self.drill('nothing to play')[2]['unscramble-read-error']['result'], 'reopened')
-        book = casebook_copy(self)
-        root = earlier_check(self, book)
-        accept(book, 'unscramble-read-error', 'no Source listed')
-        run_drill(drill_cfg(self, root, book), CheckWorld(drawn=[WITCHER], plays={WITCHER[1]: None}))  # every check failed
-        [mark] = json.loads(read(os.path.join(root, '2026-11-25T100000Z-drill-down'), diagnosis.STORED))['drill']['marks']
-        self.assertEqual(mark['result'], 'reopened')
+        self.assertEqual(self.result(accepts='nothing to play'), 'reopened')
+        every_check_failed = CheckWorld(drawn=[WITCHER], plays={WITCHER[1]: None})
+        self.assertEqual(self.result(world=every_check_failed), 'reopened')
 
-    def test_an_empty_list_with_an_indexer_down_proves_no_fix(self):
-        for down in (['DrunkenSlug'], ['NinjaCentral', 'DrunkenSlug']):
-            with self.subTest(down):
-                self.assertEqual(self.drill(down=down)[2]['unscramble-read-error']['result'], 'reopened')
+    def test_an_empty_list_after_a_search_with_no_real_answer_proves_no_fix(self):
+        ninja, slug = self.ANSWERED
+        refused = b'<?xml version="1.0"?><error code="100" description="Incorrect user credentials"/>'
+        for case, searches, kw in (
+                ('an indexer down', [ninja, ('DrunkenSlug', False, 503, b'')], {}),
+                ('an indexer never asked', [ninja], {}),
+                ('one search of an indexer failed', [ninja, slug, ('DrunkenSlug', False, 503, b'')], {}),
+                ('KaijuFlow gave up on an answer that came', [ninja, slug, ('DrunkenSlug', False, 200, NO_HITS)], {}),
+                ('an error sent as HTTP 200', [ninja, ('DrunkenSlug', True, 200, refused)], {}),
+                ('a maintenance page sent as HTTP 200', [ninja, ('DrunkenSlug', True, 200, b'<html>Back soon</html>')], {}),
+                ('no request log', self.ANSWERED, {'request_log': False}),
+                ('the filters kept Sources the list lost', self.ANSWERED, {'kept': 3})):
+            with self.subTest(case):
+                self.assertEqual(self.result(searches, **kw), 'reopened')
 
     def test_an_empty_list_with_any_other_failure_still_reopens_it(self):
-        book, folder, marks = self.drill()
+        book, folder, _ = self.drill()
         ev_path = os.path.join(folder, 'evidence', '01-the-witcher-s01e01', 'evidence.json')
         with open(ev_path) as f:
             clean = json.load(f)
@@ -455,6 +488,19 @@ class AcceptsNoSourceListedTest(unittest.TestCase):
                     json.dump({**clean, **change}, f)
                 again = drill.mark(folder, [{'entry': 'unscramble-read-error', 'from': 'named'}], book)
                 self.assertEqual(again['marks'][0]['result'], 'reopened')
+
+    def test_another_kaijuflow_cause_proved_on_the_empty_list_reopens_it_and_an_indexers_does_not(self):
+        book, folder, _ = self.drill()
+        said_path = os.path.join(folder, 'evidence', '01-the-witcher-s01e01', diagnosis.STORED)
+        with open(said_path) as f:
+            said = json.load(f)
+        for whose, want in (('KaijuFlow', 'reopened'), ('indexer', 'proved fixed')):
+            with self.subTest(whose):
+                said['failures'][0]['leads'] = [{'id': 'posted-under-native-name', 'whose': whose, 'result': 'proved', 'clues': []}]
+                with open(said_path, 'w') as f:
+                    json.dump(said, f)
+                again = drill.mark(folder, [{'entry': 'unscramble-read-error', 'from': 'named'}], book)
+                self.assertEqual(again['marks'][0]['result'], want)
 
 
 class MarkedBeforeTheFieldTest(unittest.TestCase):
