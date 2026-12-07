@@ -6,7 +6,8 @@ Snapshot facts: `side_quests`, `chores` and `prs` (board_snapshot.py); Waits on 
 `now`, the objective (board_now.objective) and `feeds` (a fix only the owner can make, #511). The tracker gives
 the open PRs (a stuck one off the Road is a side quest), the `side-quest` issues (done ones stay, gold, until the next
 Milestone is set) and the open `chore` issues, each ending "Say: `<words>`". A saved side quest's ticket has no assignee
-and a line `Saved: branch side-<n>, <what is left>` in its text (stands); picking it up assigns it again (#653).
+and a line `Saved: branch side-<n>, <what is left>` in its text (stands); picking it up assigns it again (#653). One the
+owner picked to run after another has the line PICKED there (#656).
 """
 import json
 import re
@@ -46,6 +47,10 @@ def stands(number):
     return re.compile(rf'^(Saved|Picked up): (branch side-{number}(?:-\S+)?, .*)$', re.M)
 
 
+PICKED = 'In line: the owner picked it'  # the line sidequest.py keeps in the text of a picked side quest until it starts (#656)
+IN_LINE = re.compile(rf'^{PICKED}[ \t]*\r?$', re.M)
+
+
 def graphql(repo):
     """This part's fields of the tracker's one GraphQL query (statusboard.tracker_query), under its alias `asks`."""
     owner, name = repo.split('/')
@@ -83,7 +88,7 @@ def read_prs(repository):
     return prs
 
 
-IDEAS = 'Type `/side-quest`, then ask for ideas or say what you want.'  # with no side quest to start
+IDEAS = 'Type `/side-quest` to see what fits now, or put your own idea after it.'  # with no side quest to start
 
 
 def _say(body):
@@ -164,6 +169,18 @@ def in_order(quests, waits):
     return out + [q for q in quests if q not in out]
 
 
+def put_in_line(quests, waits, picked):
+    """The quests the owner picked (`picked`, their numbers) that wait only on quests picked too, or started: next in line, with
+    nothing to type (#656). One behind a quest that waits on other work, was saved or was never picked is only blocked."""
+    def coming(n):
+        q = next((q for q in quests if q['number'] == n), None)
+        return q and (q['state'] in (bs.WORKING, bs.CLAIMED, bs.NEXT) or q['state'] == bs.FREE and n in picked)
+    for _ in quests:  # one behind another: each round may put one more in line
+        for q in quests:
+            if q['number'] in picked and q['state'] == bs.HELD and all(map(coming, waits[q['number']])):
+                q.update(state=bs.NEXT, on=f"Next in line, {board_quest.after(waits[q['number']])}.", say='')
+
+
 def read_side_quests(repository, prs, leads=(), agents=(), issues=None, road=None):
     """Side quests, only what is off the Road and off a paused Milestone (#653; `road` the Quest): the stuck open PRs, then
     the open `side-quest` issues in the order to start them, then the done ones (read_done). What someone is on
@@ -192,7 +209,7 @@ def read_side_quests(repository, prs, leads=(), agents=(), issues=None, road=Non
     def quest_of(i):
         return {'kind': 'issue', 'number': i['number'], 'title': i['title'], 'url': i['url'], 'why': '', 'on': '', 'saved': '',
                 'state': bs.DONE, 'say': ''}
-    quests, waits = [], {}
+    quests, waits, picked = [], {}, set()
     for i in repository['sideQuests']['nodes']:
         n, q = i['number'], quest_of(i)
         if is_on(n):
@@ -203,6 +220,8 @@ def read_side_quests(repository, prs, leads=(), agents=(), issues=None, road=Non
         waiting = 'Waits on ' + '; '.join(f"#{b['number']} {board_quest.clean(b['title'])}" for b in blockers) + '.' if blockers else ''
         words, claimed, saved = f'/side-quest #{n}', bool(i['assignees']['nodes']), [
             where for word, where in stands(n).findall(i['body'] or '') if word == 'Saved']
+        if IN_LINE.search(i['body'] or '') and not claimed:
+            picked.add(n)
         busy, left = on([n])
         idle = next((a for a in left if a['status'] == 'idle'), None)
         if saved and not claimed:  # saving gives up the claim, while the session that did it may still be open
@@ -217,6 +236,7 @@ def read_side_quests(repository, prs, leads=(), agents=(), issues=None, road=Non
             q.update(state=bs.CLAIMED, on='Claimed, but no session is on it now.', say=words)
         else:
             q.update(state=bs.FREE, say=words)
+    put_in_line(quests, waits, picked)
     return stuck + in_order(quests, waits) + [quest_of(i) for i in read_done(repository) if not is_on(i['number'])]
 
 
@@ -244,14 +264,14 @@ def waits(snap):
             out.append({'what': f"{s['name']} cannot be read: {s.get('error') or 'it needs you'}", 'say': s['owner_fix']})
     leads = board_now.leads_of(snap)
     for now in leads:
-        which = f" {now['session']}" if len(leads) > 1 else ''
+        which = f" {board_who.called(now)}" if len(leads) > 1 else ''
         if now.get('paused'):
             out.append({'what': f"{now['paused']}: paused by you: say go to carry on", 'say': f'Say `go` in the lead session{which}.'})
         if now.get('waits_on') == 'owner':
             out.append({'what': f"The lead session{which} waits on you: {now['doing']}", 'say': now['how']})
     for a in snap.get('agents') or []:
         if a['status'] == 'asking':
-            out.append({'what': f"Agent {a['name']} is asking you: {a['doing']}",
+            out.append({'what': f"Agent {board_who.called(a)} is asking you: {a['doing']}",
                         'say': f"Type `herdr agent focus {a['name']}` in a terminal to open its pane, and answer it there."})
     o = board_now.objective(snap)
     if o and o['needs_owner'] and not o['lead']:

@@ -1,0 +1,30 @@
+# Tells the owner when AltMount has a new version (#640): once a day, one `chore` issue per new version. It changes
+# nothing else; tools/brain/altmountwatch.py does the work and is tested with a fake GitHub (npm run check:brain).
+name: AltMount watch
+
+on:
+  schedule:
+    - cron: '17 15 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write  # the chore issue
+
+concurrency:
+  group: altmount-watch
+  cancel-in-progress: false
+
+jobs:
+  watch:
+    name: Look for a new AltMount version
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Tell the owner about a new version, once
+        run: python3 tools/brain/altmountwatch.py

@@ -16,6 +16,7 @@ from unittest import mock
 
 import board_samples as s
 import kf_now
+import kf_state
 import sidequest
 import statusboard as sb
 from test_statusboard import section, text_of
@@ -116,7 +117,8 @@ class SideQuests(unittest.TestCase):
     def herdr(self):
         if isinstance(self.live, Exception):
             raise self.live
-        return {'result': {'agents': [{'name': n, 'agent_status': 'working', 'cwd': self.tree} for n in self.live]}}
+        return {'id': 'cli:agent:list', 'result': {'agents': [s.herdr_agent(*n, cwd=self.tree) if isinstance(n, tuple) else s.herdr_agent(n, cwd=self.tree) if ':' in n else s.herdr_agent(f'w7:pB{i}', n, cwd=self.tree)
+                                                             for i, n in enumerate(self.live)]}}
 
     def gather(self):
         return sb.Gatherer(run_gh=self.gh, clock=lambda: 1796264040.0, list_agents=self.herdr, list_worktrees=lambda: {self.tree: 'side-850'},
@@ -131,6 +133,34 @@ class SideQuests(unittest.TestCase):
 
     def box(self, name='side'):
         return text_of(section(sb.page(self.gather()), name))
+
+
+class TheBoardReadsAgain(SideQuests):
+    """Each command has the board read GitHub again at once, as milestone.py does (#656: "My sidequest didn't update")."""
+    COMMANDS = (('take', '850'), ('save', '850', 'the tests are left'), ('look',))
+
+    def asked(self):
+        return kf_state.board_asked(self.notes)
+
+    def test_after_each_command_also_one_cut_short(self):
+        for argv in self.COMMANDS:
+            with self.subTest(argv):
+                self.assertEqual(self.run_it(*argv)[0], 0)
+                self.assertTrue(self.asked())
+                os.remove(kf_state.path_of(os.path.join(self.notes, 'board'), 'read-again'))
+        self.gh.cut = True
+        with self.assertRaises(Cut):
+            self.run_it('take', '850')
+        self.assertTrue(self.asked())
+
+    def test_a_board_that_cannot_be_told_fails_no_command(self):
+        with open(os.path.join(self.notes, 'board'), 'w'):  # a file where the folder goes
+            pass
+        for argv in self.COMMANDS:
+            with self.subTest(argv):
+                code, out, err = self.run_it(*argv)
+                self.assertEqual((code, bool(out)), (0, True))
+                self.assertIn('the board shows it within 2 minutes', err)
 
 
 class Save(SideQuests):
@@ -290,6 +320,25 @@ class Take(SideQuests):
         self.lead('lead-7', 850)
         self.refused('Being worked on: lead-7')
 
+    def test_a_session_with_no_name_holds_its_quest_and_takes_it_again(self):  # #656: one the owner opened by hand
+        self.gh.issues[850].update(assignees=[ME], body='')
+        self.live = ['lead-9', 'w7:pAR']
+        self.lead('w7:pAR', 850)
+        self.assertIn('#850 Tidy the lamp names Being worked on: "Work on the lamps".', self.box())
+        self.assertIn('w7:pAR on #850: Work', self.run_it('look')[1])
+        self.refused('Being worked on: "Work on the lamps"')
+        self.session = 'w7:pAR'
+        self.assertEqual(self.run_it('take', '850')[0], 0)
+        self.run_it('save', '850', 'the tests are left')
+        self.assertIsNone(kf_now.read(self.notes, 'w7:pAR'))
+
+    def test_a_session_named_since_it_took_its_quest_takes_it_again(self):
+        self.gh.issues[850].update(assignees=[ME], body='')
+        self.live, self.session = [('w7:pAR', 'side-quests')], 'side-quests'
+        self.lead('w7:pAR', 850)
+        self.assertIn('Being worked on: side-quests.', self.box())
+        self.assertEqual(self.run_it('take', '850')[0], 0)
+
     def test_one_that_waits_on_another_is_refused_saved_or_not(self):
         self.gh.issues[850]['blocked_by'] = [(851, 'First', 'OPEN')]
         self.refused('Waits on #851 First')
@@ -331,6 +380,68 @@ class Take(SideQuests):
         self.refused('herdr')
         self.live, self.gh.down = [], True
         self.refused('GitHub')
+
+
+class Pick(SideQuests):
+    """The owner picked several to run in a row: those whose turn comes later are marked in their text (#656)."""
+    IN_LINE = 'Tidy them.\r\n\r\nMore words.\n\nIn line: the owner picked it'
+
+    def setUp(self):
+        super().setUp()
+        self.gh.issues[850].update(assignees=[], blocked_by=[(854, 'First', 'OPEN')])
+        self.gh.add(854, 'First')
+
+    def test_it_is_in_line_unclaimed_and_the_owner_is_told_to_start_nothing(self):
+        self.gh.issues[854]['assignees'] = [ME]
+        self.assertEqual(self.run_it('pick', '850')[0], 0)
+        self.assertEqual((self.gh.issues[850]['assignees'], self.gh.issues[850]['body']), ([], self.IN_LINE))
+        self.assertIn('#850 Tidy the lamp names Next in line, after #854.', self.box())
+        self.assertNotIn('/side-quest #850', self.box())
+        self.assertIn('#850 Tidy the lamp names [next in line] Next in line, after #854.', self.run_it('look')[1])
+        self.assertEqual((self.run_it('pick', '850')[0], self.gh.writes), (0, 1))  # again: nothing to write
+
+    def test_a_claim_made_meanwhile_is_kept(self):
+        real = sidequest.read
+
+        def then_claimed(number, run_gh):
+            got = real(number, run_gh)
+            self.gh.issues[number]['assignees'] = [ME]
+            return got
+        with mock.patch.object(sidequest, 'read', then_claimed):
+            self.run_it('pick', '850')
+        self.assertEqual(self.gh.issues[850]['assignees'], [ME])
+
+    def test_it_ends_when_the_quest_starts_is_saved_or_is_dropped(self):
+        for argv in (('take', '850', '--anyway'), ('save', '850', 'half is left'), ('unpick', '850')):
+            with self.subTest(argv):
+                self.gh.issues[850].update(body=self.IN_LINE, assignees=[])
+                self.assertEqual(self.run_it(*argv)[0], 0)
+                self.assertNotIn('In line', self.gh.issues[850]['body'])
+                self.assertTrue(self.gh.issues[850]['body'].startswith('Tidy them.\r\n\r\nMore words.'))
+
+    def test_unpick_with_one_refused_changes_none(self):
+        self.gh.issues[850]['body'] = self.IN_LINE
+        self.gh.add(852, 'Done', state='CLOSED')
+        held = copy.deepcopy(self.gh.issues)
+        code, _, err = self.run_it('unpick', '850', '852')
+        self.assertEqual((code, self.gh.issues), (1, held))
+        self.assertIn('#852 is closed', err)
+
+    def test_it_is_taken_out_of_turn_only_on_the_owners_word(self):
+        self.run_it('pick', '854', '850')
+        held = copy.deepcopy(self.gh.issues)
+        code, _, err = self.run_it('take', '850')
+        self.assertEqual((code, self.gh.issues), (1, held))
+        self.assertIn('Next in line, after #854. Start it only on the owner\'s word: take 850 --anyway', err)
+
+    def test_one_started_or_not_a_side_quest_is_refused_and_none_is_marked(self):
+        self.gh.add(851, 'A step', labels=['ready-for-agent'])
+        self.gh.add(852, 'Started', assignees=[ME])
+        for n, said in ((851, '#851 is not labelled side-quest'), (852, '#852 is started already')):
+            held = copy.deepcopy(self.gh.issues)
+            code, _, err = self.run_it('pick', '850', str(n))
+            self.assertEqual((code, self.gh.issues), (1, held))
+            self.assertIn(said, err)
 
 
 class Look(SideQuests):

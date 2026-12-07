@@ -161,7 +161,7 @@ class PageFromSnapshot(unittest.TestCase):
     def test_four_paths_and_every_state(self):
         quest = section(sb.page(s.snapshot(quest=s.FOUR_PATHS)), 'quest')
         self.assertEqual(re.findall(r'data-path="(\d+)"', quest), ['1', '2', '3', '4'])
-        self.assertEqual(set(re.findall(r'data-state="([a-z-]+)"', quest)) - {'objective'}, set(bs.STATES))
+        self.assertEqual(set(re.findall(r'data-state="([a-z-]+)"', quest)) - {'objective'}, set(bs.STATES) - {bs.NEXT})  # a side quest's only
 
 
 class FakeGh:

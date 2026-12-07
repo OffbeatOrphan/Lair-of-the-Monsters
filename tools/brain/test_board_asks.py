@@ -70,7 +70,7 @@ class LeftForTheOwner(unittest.TestCase):
 
 
 class SideQuestsAndChores(unittest.TestCase):
-    IDEAS = 'Type /side-quest , then ask for ideas or say what you want.'
+    IDEAS = 'Type /side-quest to see what fits now, or put your own idea after it.'
 
     def side(self, *quests):
         return text_of(re.search(r'<section id="side".*?</section>', ba.section(s.snapshot(side_quests=list(quests)))).group(0))
@@ -172,6 +172,40 @@ class SideQuests(unittest.TestCase):
         self.assertEqual(self.rows(self.board(*chain)), [
             ('free', '#854 First Say: /side-quest #854'), ('held', '#853 Second Waits on #854 First.'),
             ('held', '#852 Third Waits on #853 Second.'), ('free', '#855 Alone Say: /side-quest #855')])
+
+    PICKED = 'Free work.\r\n\r\nIn line: the owner picked it\r\n\r\nMore words.'
+
+    def test_a_picked_one_behind_a_picked_one_is_next_in_line(self):  # #656: "shouldn't it at least have the hourglass"
+        second = s.issue_answer(853, 'Second', self.PICKED, blocked_by=[(854, 'First', 'OPEN')])
+        third = s.issue_answer(852, 'Third', self.PICKED, blocked_by=[(853, 'Second', 'OPEN')])
+        in_line = [('claimed', '#853 Second Next in line, after #854.'), ('claimed', '#852 Third Next in line, after #853.')]
+        for first, agents in ((s.issue_answer(854, 'First', self.PICKED), []),  # picked, about to start
+                              (s.issue_answer(854, 'First', '', assignees=['x']), [agent('a1', 854)]),  # started: its mark is off
+                              (s.issue_answer(854, 'First', '', assignees=['x']), [])):
+            self.assertEqual(self.rows(self.board(second, third, first, agents=agents))[1:], in_line)
+
+    def test_one_that_is_only_blocked_keeps_the_skull(self):
+        first, free = s.issue_answer(854, 'First', '', assignees=['x']), s.issue_answer(854, 'First', '')
+        saved = s.issue_answer(854, 'First', 'Saved: branch side-854, half is left')
+        step, loop = (812, 'The token bucket', 'OPEN'), s.issue_answer(854, 'First', self.PICKED, blocked_by=[(853, 'Second', 'OPEN')])
+        for before, body, more in ((first, '', ()),  # not picked
+                                   (free, self.PICKED, ()), (saved, self.PICKED, ()),  # what it waits on is not picked, or was stopped
+                                   (first, self.PICKED, [step]), (loop, self.PICKED, ())):
+            row = dict((w[:4], (st, w)) for st, w in self.rows(self.board(
+                before, s.issue_answer(853, 'Second', body, blocked_by=[(854, 'First', 'OPEN'), *more]))))['#853']
+            self.assertEqual(row, ('held', '#853 Second Waits on #854 First' + ('; #812 The token bucket.' if more else '.')))
+
+    def test_a_picked_one_that_waits_on_nothing_or_is_in_hand_shows_as_any_other(self):
+        self.assertEqual(self.rows(self.board(s.issue_answer(853, 'Second', self.PICKED, blocked_by=[(854, 'First', 'CLOSED')]))),
+                         [('free', '#853 Second Say: /side-quest #853')])  # its turn: with the session gone, the owner can go on
+        node = s.issue_answer(853, 'Second', self.PICKED, assignees=['x'])
+        self.assertEqual(self.rows(self.board(node, agents=[agent('a1', 853)])), [('working', '#853 Second Being worked on: a1.')])
+
+    def test_a_saved_one_picked_again_says_where_it_stands_and_its_place(self):
+        first = s.issue_answer(854, 'First', '', assignees=['x'])
+        node = s.issue_answer(850, 'Names', 'Saved: branch side-850, the tests are left\n\nIn line: the owner picked it', blocked_by=[(854, 'First', 'OPEN')])
+        self.assertEqual(self.rows(self.board(first, node))[1:], [
+            ('claimed', '#850 Names Saved: branch side-850, the tests are left. Next in line, after #854.')])
 
     def test_one_that_waits_on_work_not_in_the_box_says_so_too(self):
         node = s.issue_answer(852, 'Wicks', '', blocked_by=[(812, 'The token bucket (spec #800)', 'OPEN'), (813, 'Retry', 'OPEN')])
