@@ -350,10 +350,12 @@ def look(name, report, parts, review, since, known):
     agent = herdr_agent(name)
     if agent:
         known.update(sid=(agent.get('agent_session') or {}).get('value'), cwd=agent.get('cwd'))
+    record = kf_agent_record.read(kf_state.NOTES, name) or {}
+    known.setdefault('sid', record.get('session'))  # kept when kf-close-panes closed its pane
     status = (agent or {}).get('agent_status')
     talk, now = transcript(known.get('sid')), time.time()
     running, tests = background(known.get('sid'))
-    cwd = (kf_agent_record.read(kf_state.NOTES, name) or {}).get('cwd') or known.get('cwd') or kf_state.REPO_DIR
+    cwd = record.get('cwd') or known.get('cwd') or kf_state.REPO_DIR
 
     text = read(report)
     written = os.path.getmtime(report) if text else 0

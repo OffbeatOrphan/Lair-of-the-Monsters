@@ -28,7 +28,7 @@ its way (the helper's pane waits). With the lead gone, or its pane too small for
 with a `kf-alert` when it asks something.
 
 What was passed on and where, and how to bring a closed one back, as commands to paste: ~/.local/share/kf-run/closed-panes.log,
-written before it closes.
+written before it closes. Its record keeps its session, so that `kf-wait-agent` still finds its transcript.
 """
 import argparse
 import functools
@@ -420,6 +420,7 @@ def main(argv=None):
                 if post:
                     put_on_board(name, *post, asking)
                 note_down(agent, argv, passed)
+                kf_agent_record.write(kf_state.NOTES, {**kf_agent_record.read(kf_state.NOTES, name), 'session': agent['agent_session']['value']})
                 kf_compact.herdr('pane', 'close', agent['pane_id'])
             print(f"{name}: {'would close' if a.dry else 'closed'}. {passed}")
         except (Open, kf_compact.Refused) as why:

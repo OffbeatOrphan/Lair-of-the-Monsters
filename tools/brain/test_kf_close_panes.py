@@ -242,6 +242,12 @@ class Builder(Case):
         self.lead((0, 'end', ''))
         self.closes()
 
+    def test_a_wait_on_it_after_its_pane_closed_still_finds_it_finished(self):  # a new lead's, after a handoff
+        self.closes()
+        done = subprocess.run([f'{HERE}/kf-wait-agent', 'fix-812', '--now'], env=self.env, cwd=self.home, capture_output=True, text=True, timeout=30)
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        self.assertIn('FINISHED AND CHECKED', done.stdout)
+
     def test_merged_but_its_lead_is_still_in_the_turn_that_may_send_it_on(self):  # #671's second part, 2026-12-06
         self.lead((41, 'end', ''), (39, 'user', 'merged'), (38, 'asked', 'herdr agent prompt fix-812 "Part 2"'))
         self.stays('its lead has not ended a turn since')

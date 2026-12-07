@@ -253,9 +253,15 @@ class OpenQuestionTest(NudgeCase):
             self.stop(125_000)
         self.assertEqual(self.waiters, [])
 
-    def test_kf_compacts_own_message_goes_alone(self):
+    def test_a_tools_own_message_goes_alone(self):
         self.write(usage(125_000))
-        self.assertIsNone(self.owner_types('kf-compact: no answer for 50 minutes'))
+        for text in ('kf-compact: no answer for 50 minutes', 'kf-close-panes: fix-812 has words for the owner.'):
+            sent = os.path.join(kf_compact.KEEP, 'session', 'sent')
+            os.makedirs(os.path.dirname(sent), exist_ok=True)
+            with open(sent, 'w') as f:
+                f.write(text.replace(' ', '') + '\n')
+            self.assertIsNone(self.owner_types(text))
+            self.assertIsNotNone(self.owner_types(text + ' no, make it blue'))  # the owner's words got into it
 
     def test_the_owners_answer_brings_the_reminder_again_in_the_same_step(self):
         self.assertIsNotNone(self.stop(129_000)[1])
