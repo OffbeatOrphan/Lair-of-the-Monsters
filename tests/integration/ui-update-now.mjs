@@ -72,7 +72,7 @@ try {
     fs.chmodSync(helper.config, 0o555);
     try {
       await line.getByRole('button', { name: 'Update now' }).click();
-      await line.getByRole('alert').filter({ hasText: 'Not started' }).waitFor();
+      await line.getByRole('alert').filter({ hasText: "Not started: KaijuFlow couldn't write in its settings folder. Check that the laptop's disk is not full, then try again." }).waitFor();
     } finally {
       fs.chmodSync(helper.config, 0o755);
     }
