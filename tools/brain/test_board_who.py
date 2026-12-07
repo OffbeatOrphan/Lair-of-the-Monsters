@@ -44,14 +44,14 @@ def lead(session, ticket, **more):
 class Board:
     """The quest and asks parts run as the gatherer runs them, on one made-up tracker answer."""
 
-    def __init__(self, subs, open_issues=(), leads=(), agents=(), prs=(), side=(), maps=(), done=(), run_gh=None, **of_map):
+    def __init__(self, subs, open_issues=(), leads=(), agents=(), prs=(), side=(), maps=(), done=(), run_gh=None, landed=None, **of_map):
         node = dict(s.MAP_NODE, **{'body': '', 'subIssues': {'nodes': subs}, **of_map})
         self.ctx = types.SimpleNamespace(
             tracker={'quest': {'issues': {'nodes': [node]}},
                      'open': {'issues': {'pageInfo': {'hasNextPage': False}, 'nodes': list(open_issues)}},
                      'asks': {'pullRequests': {'nodes': list(prs)}, 'chores': {'nodes': []}, 'sideQuests': {'nodes': list(side)},
                               'milestones': {'nodes': list(maps) or s.MILESTONE_NODES}, 'doneSideQuests': {'nodes': list(done)}}},
-            read_at=1.0, repo='o/r', kept={}, run_gh=run_gh,
+            read_at=1.0, repo='o/r', kept={}, run_gh=run_gh, landed=landed,
             last={board_now: ({'now': leads[0] if leads else None, 'leads': list(leads)}, 1.0),
                   board_agents: ({'agents': list(agents)}, 1.0)})
         got = bq.gather(self.ctx)

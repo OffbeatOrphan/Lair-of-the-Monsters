@@ -9,6 +9,7 @@ in gather (ctx.tracker).
 import datetime
 import json
 import re
+import subprocess
 
 import board_agents
 import board_now
@@ -180,6 +181,30 @@ def paths(steps, links, done=(), first=None):
     return [after_its_holders(container([k for k in ks if k not in parent])) for ks in ordered]
 
 
+def in_order(keys, waits):
+    """The keys in the order to start them: each after the ones it waits on (`waits` {key: the keys}), a chain together; a
+    loop of links as it comes."""
+    out = []
+
+    def add(k):
+        if k not in out and all(x in out for x in keys if x in waits.get(k, ())):
+            out.append(k)
+            for x in keys:
+                if k in waits.get(x, ()):
+                    add(x)
+    for k in keys:
+        add(k)
+    return out + [k for k in keys if k not in out]
+
+
+def joined(keys, waits):
+    """One path's keys as rows that show what is really linked (#656; a spec's own paths, the Accepted side quests): [(key,
+    whether the next row waits on it, the others it waits on)], in_order."""
+    rows = in_order(sorted(keys), waits)
+    return [(k, k in waits.get(below, ()), sorted(x for x in waits.get(k, ()) if x != above))
+            for above, k, below in zip([None, *rows], rows, [*rows[1:], None])]
+
+
 def clean(title):
     """A title without its "(spec #n)" or "(map #n)" part (a step never seems held back by itself)."""
     return ' '.join(re.sub(r'\s*\((?:spec|map) #\d+\)', '', title or '', flags=re.I).split())
@@ -299,40 +324,62 @@ def named_tickets(issues, leads, agents, step_of=lambda n: None):
 
 
 # the lead's comment on a ticket once its work is merged and pushed (rules.md, "Merging into an integration branch")
-MERGED = re.compile(r'\s*merged into `[^`\s]+` at [0-9a-f]{7,40}\b', re.I)
+MERGED = re.compile(r'(?!.*\bnot\b).*?\bmerged into `([^`\s]+)` at [0-9a-f]{7,40}\b', re.I)
 
 
-def is_built(ticket):
-    """Whether an open ticket of a spec is in its integration branch: the lead's own comment says so (#656). It stays open on
-    GitHub until the whole spec merges."""
-    return any(c['authorAssociation'] == 'OWNER' and MERGED.match(c['body']) for c in (ticket.get('comments') or {}).get('nodes', []))
+def landed(commit, branch, repo=kf_state.REPO_DIR):
+    """Whether a commit is in a branch on GitHub, as this checkout last saw it; False when git cannot tell."""
+    try:
+        return subprocess.run(['git', '-C', repo, 'merge-base', '--is-ancestor', commit, f'refs/remotes/origin/{branch}'],
+                              capture_output=True, timeout=10).returncode == 0
+    except (OSError, subprocess.TimeoutExpired):
+        return False
 
 
-def read_tickets(step, nodes, road, finished, agents, leads, issues):
+def in_branch(specs, agents, landed=landed):
+    """The specs' tickets whose work is in their integration branch (#656; they stay open on GitHub until the whole spec
+    merges): the lead's own comment says so, and the commit of every finished agent on it is in that branch too (a second
+    part may be finished and not merged)."""
+    out = set()
+    for t in (t for tickets in specs.values() for t in tickets):
+        said = [m[1] for c in t['comments']['nodes'] if c['authorAssociation'] == 'OWNER' for m in [MERGED.match(c['body'].strip())] if m]
+        if said and all(landed(a['commit'], said[-1]) for a in agents if a['ticket'] == t['number'] and a['status'] == 'finished' and a.get('commit')):
+            out.add(t['number'])
+    return out
+
+
+def read_tickets(step, nodes, road, finished, agents, leads, issues, built):
     """A spec's tickets as paths of their own (#656), read as a small map by read_quest: {'built', 'of', 'paths'}; None when
-    it has none. `step` its step, `nodes` its tickets, `road` the Road's steps, `finished` whether the Milestone is."""
+    it has none. `step` its step, `nodes` its tickets, `road` the Road's steps, `finished` whether the Milestone is,
+    `built` in_branch's. A path's items are its steps alone, as `joined` has them: no barriers."""
     nodes = [t for t in nodes if t.get('stateReason') not in ('NOT_PLANNED', 'DUPLICATE')]  # a dropped one is no part of it
     if not nodes:
         return None
     small = {'number': step['number'], 'title': step['title'], 'url': step['url'], 'subIssues': {'nodes': nodes},
              'labels': {'nodes': [{'name': kf_state.FINISHED}] if finished else []}}
-    got = read_quest([small], agents=agents, leads=leads, issues=issues, road=road)['paths']
+    got = read_quest([small], agents=agents, leads=leads, issues=issues, road=road, built=built)['paths']
     steps = {st['number']: st for p in got for st in bs.steps(p['items'])}
     for st in steps.values():  # nothing under a step that waits is free to start
         if st['state'] == bs.FREE and step['waits_on'] and step['state'] != bs.WORKING:
             st.update(state=bs.HELD, waits_on=step['waits_on'])
+    waits = {n: {b['number'] for b in (i.get('blockedBy') or {}).get('nodes', []) if b['number'] in steps}
+             for n, i in {**{n: (issues or {}).get(n) or {} for n in steps}, **{t['number']: t for t in nodes}}.items()}
+    for p in got:
+        rows = joined([st['number'] for st in bs.steps(p['items'])], waits)
+        p['items'] = [dict(steps[n], linked=linked, after=others) for n, linked, others in rows]
     return {'built': sum(steps[t['number']]['state'] == bs.DONE for t in nodes), 'of': len(nodes),
             'paths': [dict(p, n=chr(96 + p['n']) if p['n'] <= 26 else f"-{p['n']}") for p in got]}
 
 
-def read_quest(maps, extra=None, now=None, agents=(), leads=None, issues=None, specs=None, road=None):
+def read_quest(maps, extra=None, now=None, agents=(), leads=None, issues=None, specs=None, road=None, built=()):
     """The Quest from the tracker's answer: `maps` the open issues labelled `milestone:current` (the lowest number is
     the milestone), `extra` {n: issue} the tickets its pieces wait on that are on no path, `now` the lead's now-file,
     `leads` every live lead's (default: `now` alone), `agents` the agents, `issues` the open issues by number
     (board_who.open_issues). A step is being worked on while someone is on it or on an open ticket under it
     (board_who.on); assigned, or left by an agent, with no one on it, it is claimed. `specs` {n: its tickets} of the open
-    steps with tickets under them. `road` (the Road's steps) only when the map is such a spec (read_tickets): a ticket in its
-    integration branch is done, unless someone is on it again, and what is on the Road already is not drawn again."""
+    steps with tickets under them, `built` those in their integration branch (in_branch). `road` (the Road's steps) only when
+    the map is such a spec (read_tickets): a built ticket is done, unless someone is on it again or left it, and what is on the
+    Road already is not drawn again."""
     leads, issues = ([now] if now else []) if leads is None else leads, issues or {}
     if not maps:
         return {'milestone': None, 'paths': [], 'objective': None, 'tickets': named_tickets(issues, leads, agents)}
@@ -376,9 +423,8 @@ def read_quest(maps, extra=None, now=None, agents=(), leads=None, issues=None, s
 
     below = {n: board_who.under(n, issues) for n in nodes}  # its open tickets (a spec's: #538)
     who = {n: board_who.on({n, *below[n]}, leads, agents) for n in nodes}
-    built = {n for n, node in nodes.items() if road is not None and n not in done and is_built(node) and not (
-        who[n]['leads'] or who[n]['agents'])}
-    done |= built
+    merged = {n for n in nodes if road is not None and n not in done and n in built and not any(who[n].values())}
+    done |= merged
     # claimed (assigned: rules.md "Ticket first, order in the tracker") with no one on it now (#540, #620)
     claimed = {n for n, node in nodes.items() if node['assignees']['nodes'] or board_who.claimed(below[n], issues)}
 
@@ -427,7 +473,7 @@ def read_quest(maps, extra=None, now=None, agents=(), leads=None, issues=None, s
         done_bl = [b['number'] for b in bl if not b['open']]
         on = any(sub['number'] == key for sub in m['subIssues']['nodes'])
         story = (on_map + (f', {after(done_bl)}' if done_bl else '') + '.') if on else ''
-        if key in built:
+        if key in merged:
             story = f"Built: it goes into KaijuFlow with the rest of #{m['number']}."
         return {'kind': 'step', 'number': key, 'title': title(key), 'purpose': purpose(node.get('body')),
                 'url': node.get('url') or '', 'state': st, 'what_to_do': todo, 'story': story, 'waits_on': waits,
@@ -492,7 +538,7 @@ def read_quest(maps, extra=None, now=None, agents=(), leads=None, issues=None, s
         return out
     first = None if road is not None else next((st for n in leads for st in [step_of(n.get('ticket'))] if st), pick)
     for n in specs or {}:
-        tickets = n in steps and n not in done and read_tickets(steps[n], specs[n], nodes, finished is not None, agents, leads, issues)
+        tickets = n in steps and n not in done and read_tickets(steps[n], specs[n], nodes, finished is not None, agents, leads, issues, built)
         if tickets:
             steps[n]['tickets'] = tickets
     return {'milestone': {'number': m['number'], 'title': name, 'url': m['url'], 'done': done_list(m.get('body')), 'finished': finished},
@@ -574,8 +620,9 @@ def gather(ctx):
     maps = sorted(ctx.tracker['quest']['issues']['nodes'], key=lambda m: m['number'])
     issues, more = board_who.open_issues(ctx.tracker)
     now = read_before(ctx, board_now, 'now')
-    extra = _extra(ctx, maps)
-    out = {'quest': read_quest(maps, extra, specs=_specs(ctx, maps, extra), now=now, agents=read_before(ctx, board_agents, 'agents') or (),
+    extra, agents = _extra(ctx, maps), read_before(ctx, board_agents, 'agents') or ()
+    specs = _specs(ctx, maps, extra)
+    out = {'quest': read_quest(maps, extra, specs=specs, built=in_branch(specs, agents, getattr(ctx, 'landed', landed)), now=now, agents=agents,
                                leads=read_before(ctx, board_now, 'leads'), issues=issues),
            'errors': [board_who.MORE] if more else []}
     if len(maps) > 1:

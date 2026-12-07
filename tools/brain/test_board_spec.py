@@ -5,6 +5,8 @@ board_quest_page.py, through the gatherer's parts and the page.
 """
 import json
 import re
+import subprocess
+import tempfile
 import unittest
 
 import board_quest as bq
@@ -56,6 +58,24 @@ class Read(Spec):
         self.assertEqual(self.states(b), {832: bs.DONE, 833: bs.FREE, 834: bs.HELD, 835: bs.FREE})  # #647, closed and outside, is left out
         self.assertEqual((got['built'], got['of']), (1, 4))
 
+    def test_a_line_joins_only_what_waits_on_the_one_above(self):  # #664's ten, with their real links
+        links = {665: [647], 666: [665], 667: [666], 668: [663], 669: [663], 670: [668], 671: [647], 672: [663], 673: [672, 668], 674: [663]}
+        b = self.board([s.ticket_node(n, f'Part {n}', blocked_by=[blocker(x, 'CLOSED' if x < 665 else 'OPEN') for x in by]) for n, by in links.items()])
+        drawn = [[(st['number'], st['linked'], st['after']) for st in p['items']] for p in b.step(830)['tickets']['paths']]
+        self.assertEqual(drawn, [
+            [(665, True, []), (666, True, []), (667, False, [])],
+            [(668, True, []), (670, False, []), (672, True, []), (673, False, [668])],
+            [(669, False, [])], [(671, False, [])], [(674, False, [])]])
+        fold = self.fold(b)
+        self.assertEqual(re.findall(r'<li class="step \w+ linked"[^>]*data-number="(\d+)"', fold), ['665', '666', '668', '672'])
+        self.assertEqual(re.findall(r'After [^<]*', fold), ['After #668.'])
+
+    def test_one_that_waits_on_another_path_names_it(self):
+        b = self.board([s.ticket_node(n, f'Part {n}', blocked_by=[blocker(x) for x in by]) for n, by in (
+            (841, []), (842, [841]), (843, []), (844, [843]), (845, [842, 844]))])
+        self.assertEqual(text_of(self.fold(b)).count('After #842 (Path 1a).'), 1)
+        self.assertNotIn('Also waits on', text_of(self.fold(b)))
+
     def test_one_call_for_all_specs_once_a_tracker_read(self):
         b = self.board()
         bq.gather(b.ctx)
@@ -75,7 +95,7 @@ class Read(Spec):
 
     def test_built_is_the_owners_comment_of_its_merge_or_closed(self):
         for said, who, built in (('Merged into `wicks-830` at ad91a7e (check green)', 'OWNER', True), (MERGED[0][0], 'NONE', False),
-                                 ('Not yet merged into `wicks-830` at ad91a7e9', 'OWNER', False), ('merged into `wicks-830`', 'OWNER', False)):
+                                 ('Not yet merged into `wicks-830` at ad91a7e9', 'OWNER', False), ('The second part merged into `wicks-830` at ad91a7e9', 'OWNER', True), ('merged into `wicks-830`', 'OWNER', False)):
             got = self.states(self.board([s.ticket_node(832, 'Cut', comments=[(said, who)])]))
             self.assertEqual(got[832] == bs.DONE, built, said)
         self.assertEqual(self.states(self.board([s.ticket_node(832, 'Cut', 'CLOSED', reason='COMPLETED'), self.TICKETS[3]]))[832], bs.DONE)
@@ -87,7 +107,30 @@ class Read(Spec):
     def test_an_agent_at_work_on_a_built_ticket_wins(self):  # #674's second part
         b = self.board(agents=[agent('b830-832b', 832)])
         self.assertEqual((self.states(b)[832], self.states(b)[833], b.step(830)['tickets']['built']), (bs.WORKING, bs.HELD, 0))
-        self.assertEqual(self.states(self.board(agents=[agent('b830-832b', 832, 'finished')]))[832], bs.DONE)
+        self.assertEqual(self.states(self.board(agents=[agent('rev-832', 832, 'finished')]))[832], bs.DONE)  # a reviewer: no commit
+
+    def test_a_second_part_left_unfinished_or_not_merged_is_not_built(self):  # not sure means not built
+        for status in ('stopped', 'quiet', 'idle', 'missing'):
+            b = self.board(agents=[agent('b830-832b', 832, status)])
+            self.assertEqual((self.states(b)[832], b.step(830)['tickets']['built']), (bs.CLAIMED, 0), status)
+        second = dict(agent('b830-832b', 832, 'finished'), commit='be5b90f7')
+        for landed, state in ((True, bs.DONE), (False, bs.FREE)):
+            asked = []
+            b = self.board(agents=[second], landed=lambda *a: asked.append(a) or landed)
+            self.assertEqual((self.states(b)[832], asked[0]), (state, ('be5b90f7', 'wicks-830')))
+
+    def test_landed_asks_git_and_what_git_does_not_know_is_not_in(self):
+        with tempfile.TemporaryDirectory() as repo:
+            def git(*args):
+                return subprocess.run(['git', '-c', 'user.name=t', '-c', 'user.email=t@t', *args], cwd=repo, check=True, capture_output=True,
+                                      text=True).stdout.strip()
+            git('init', '-q')
+            git('commit', '-q', '--allow-empty', '-m', 'in')
+            git('update-ref', 'refs/remotes/origin/wicks-830', 'HEAD')
+            first = git('rev-parse', 'HEAD')
+            git('commit', '-q', '--allow-empty', '-m', 'not in')
+            self.assertEqual([bq.landed(c, b, repo) for c, b in ((first, 'wicks-830'), (git('rev-parse', 'HEAD'), 'wicks-830'), ('be5b90f7', 'wicks-830'),
+                                                                (first, 'gone'))], [True, False, False, False])
 
     def test_an_open_ticket_outside_the_spec_is_drawn_and_not_counted(self):
         b = self.board([s.ticket_node(835, 'Name', blocked_by=[blocker(870)])])
@@ -121,9 +164,9 @@ class Drawn(Spec):
         html = bqp.section(s.snapshot(quest=s.SPEC_QUEST))
         fold = re.search(r'<details class="mini".*?</details>', html, re.S).group(0)
         words = text_of(re.sub(r'<div class="tip".*?</div></div>', '', fold))
-        self.assertTrue(words.startswith('2 of 4 built Hide the tickets Show the tickets Path 3a #832 Cut the wicks #834 Dip the wicks'), words)
-        self.assertIn('Barrier · lifts when #834 Dip the wicks is done #835 Pack the wicks Then: an agent does it.', words)
-        self.assertNotIn('Barrier lifted', words)  # picture A: the gold line says it
+        self.assertTrue(words.startswith('2 of 5 built Hide the tickets Show the tickets Path 3a #832 Cut the wicks #834 Dip the wicks'), words)
+        self.assertIn('#835 Pack the wicks Then: an agent does it. #836 Weigh the wicks Then: an agent does it. After #834.', words)
+        self.assertNotIn('Barrier', words)  # as picture A: the icon, the line and "After" say it; a free ticket is never behind one
         self.assertIn(bqp.ICON[bs.WORKING], fold)
         self.assertIn('Waits on: #834 Dip the wicks.', text_of(fold))
 

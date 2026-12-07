@@ -222,6 +222,26 @@ class SideQuests(unittest.TestCase):
         self.assertEqual(self.lines(side), [[854, 853, 852], [860], [845], [846]])
         self.assertIn('1 #861 Free', text_of(side.split('>Available<')[1]))
 
+    def test_side_by_side_ones_have_no_line_between_them(self):  # the owner's own: #643, then #640, then #624 and #451
+        def after(n, *by):
+            return s.issue_answer(n, 'x', self.PICKED, blocked_by=[(b, 'x', 'OPEN') for b in by])
+        b = self.board(after(451, 640), after(624, 640), after(640, 643), s.issue_answer(643, 'x', '', assignees=['x']), agents=[agent('a1', 643)])
+        self.assertEqual(self.lines(b.page[b.page.index('id="side"'):]), [[643, 640, 451], [624]])
+        self.assertIn('#624 x Next in line, after #640.', b.box('side'))
+        two = [s.issue_answer(n, 'x', '', assignees=['x']) for n in (852, 853)]
+        b = self.board(*two, after(854, 852, 853), agents=[agent('a1', 852), agent('a2', 853)])
+        self.assertEqual(self.lines(b.page[b.page.index('id="side"'):]), [[852], [853, 854]])
+
+    def test_one_started_before_its_turn_says_what_it_comes_after(self):
+        first, second = (s.issue_answer(n, 'x', '', assignees=['x'], blocked_by=by) for n, by in ((852, ()), (853, [(852, 'x', 'OPEN')])))
+        third = s.issue_answer(854, 'x', '', assignees=['x'], blocked_by=[(852, 'x', 'OPEN')])
+        self.assertIn('#854 x Being worked on: a3. After #852.', self.board(
+            first, second, third, agents=[agent(f'a{i}', 851 + i) for i in (1, 2, 3)]).box('side'))
+
+    def test_a_claimed_one_that_waits_is_accepted_too(self):  # taken with --anyway, its session gone
+        node = s.issue_answer(852, 'Wicks', '', assignees=['x'], blocked_by=[(812, 'The token bucket', 'OPEN')])
+        self.assertEqual(self.board(node).box('side').split(' Type ')[0], 'Side quests Accepted #852 Wicks Waits on #812 The token bucket.')
+
     def test_one_whose_turn_has_come_is_still_accepted_and_one_only_blocked_is_not(self):
         turn, held = s.issue_answer(853, 'Second', self.PICKED), s.issue_answer(852, 'Third', self.PICKED, blocked_by=[(812, 'The token bucket', 'OPEN')])
         box = self.board(turn, held).box('side')

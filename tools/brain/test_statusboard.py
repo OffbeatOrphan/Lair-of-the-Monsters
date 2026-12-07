@@ -508,3 +508,13 @@ class InPlaceUpdate(unittest.TestCase):
         self.assertFalse(got['reloaded'])
         self.assertEqual(got['second'], False)  # the same stamp again: nothing swapped
         self.assertEqual(got['asked'], ['/stamp', '/board', '/stamp'])
+
+    def test_clicking_a_specs_fold_puts_no_tip_over_it(self):  # #656: the click focuses the summary
+        script = re.findall(r'<script>(.*?)</script>', sb.page(s.snapshot()), re.S)[1]
+        hook = r"""
+const vm = require('vm'), on = {}, T = {style: {}}, step = {querySelector: () => ({innerHTML: 'tip'}), getBoundingClientRect: () => ({left: 0, top: 0})};
+vm.runInNewContext(require('fs').readFileSync(0, 'utf8'), {document: {getElementById: () => T}, addEventListener: (k, f) => on[k] = f, innerWidth: 9, innerHeight: 9});
+const focus = summary => { on.focusin({target: {closest: q => q === 'summary' ? summary : step}}); return T.style.display; };
+console.log(focus(null), focus({}));"""
+        done = subprocess.run(['node', '-e', hook], input=script, capture_output=True, text=True, timeout=30)
+        self.assertEqual(done.stdout.split(), ['block', 'none'], done.stderr)

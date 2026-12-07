@@ -114,11 +114,17 @@ def _tip(st, waiters):
 
 def _also(st, path_of, here):
     """"Also waits on #n (Path k)." for what a step waits on that sits on another path (#512, item 1)."""
-    other = [w for w in st['waits_on'] if w['number'] in path_of and path_of[w['number']] != here]
+    other = [w for w in st['waits_on'] if w['number'] in path_of and path_of[w['number']] != here and w['number'] not in st.get('after', ())]
     if not other or st['state'] not in (bs.HELD, bs.NOT_A_TICKET):
         return ''
     said = ', '.join(f'#{w["number"]} (Path {path_of[w["number"]]})' for w in other)
     return f'<div class="sub">Also waits on {e(said)}.</div>'
+
+
+def _after(st, path_of, here):
+    """In a spec's own paths, "After #n." for what a ticket waits on that is not the row above it (#656)."""
+    said = [f'#{n}' + (f' (Path {path_of[n]})' if path_of[n] != here else '') for n in st.get('after', ())]
+    return f'<div class="sub">After {e(", ".join(said))}.</div>' if said else ''
 
 
 def _step(st, waiters, path_of, here):
@@ -141,9 +147,9 @@ def _step(st, waiters, path_of, here):
             sub = f'<div class="sub">{e(bs.STATES.get(st["state"], st["state"]) + since)}</div>'
         if words:
             sub += f'<div class="how">{"<b>Then:</b>" if held else "▸"} {say(words)}</div>'
-    return (f'<li class="step {CLS.get(st["state"], "")}" data-state="{e(st["state"])}" data-number="{st["number"] or "none"}" '
+    return (f'<li class="step {CLS.get(st["state"], "")}{" linked" if st.get("linked") else ""}" data-state="{e(st["state"])}" data-number="{st["number"] or "none"}" '
             f'tabindex="0"><span class="seat">{ICON.get(st["state"], "")}</span><div class="ttl">{e(num)}{title}</div>'
-            + sub + _also(st, path_of, here) + _tickets_html(st, path_of, here) + _tip(st, waiters) + '</li>')
+            + sub + _after(st, path_of, here) + _also(st, path_of, here) + _tickets_html(st, path_of, here) + _tip(st, waiters) + '</li>')
 
 
 def _links_of(paths, over=''):
@@ -160,13 +166,14 @@ def _links_of(paths, over=''):
 
 def _tickets_html(st, path_of, here):
     """A spec's tickets as paths of their own under its step (#656, the owner's picture A): open while someone is on the spec
-    or one of its tickets, else folded; a click changes it (statusboard.SCRIPT keeps it)."""
+    or one of its tickets, else folded; a click changes it (statusboard.SCRIPT keeps it). A line joins two tickets only when
+    the lower one waits on the upper one."""
     t = st.get('tickets')
     if not t:
         return ''
     waiters, inner = _links_of(t['paths'], here)
     paths = ''.join(f'<div class="mp"><div class="tn">Path {here}{p["n"]}</div><ul class="tpath">'
-                    f'{_items(p["items"], waiters, {**path_of, **inner}, here + p["n"], small=True)}</ul></div>' for p in t['paths'])
+                    f'{_items(p["items"], waiters, {**path_of, **inner}, here + p["n"])}</ul></div>' for p in t['paths'])
     return (f'<details class="mini" data-fold="{st["number"]}"{" open" if st["state"] == bs.WORKING else ""}><summary><b>{t["built"]} of {t["of"]} '
             f'built</b> <span class="o">Hide the tickets</span><span class="c">Show the tickets</span></summary>{paths}</details>')
 
@@ -177,7 +184,6 @@ _STEEL, _IRON = ('url(#steel)', '#3d434b'), ('url(#iron)', '#22272e')
 _GOLD = ('url(#goldm)', '#7a5200')
 LINE_X = 16  # the path's line: the seats' centre (CSS .seat, .tpath>li::before)
 PAD = 14  # the column's side padding (CSS .path), which the band spans too
-MINI_LINE = 24  # the same in a spec's own paths (CSS .mp)
 
 
 def _links(x0, y, n, fill, edge, angle=0):
@@ -211,11 +217,11 @@ def _lock(fill, edge, open_):
             f'<circle cx="0" cy="24.4" r="2.6" fill="{edge}"/><path d="M0 25.2l-1.6 5h3.2z" fill="{edge}"/>')
 
 
-def barrier_art(lifted, line=LINE_X + PAD):
+def barrier_art(lifted):
     """The barrier's band (#512, item 10), drawn across the column's whole width (its padding too): a post at each
-    edge, the chain strung between them, the lock hung on it where it crosses the path's line (`line`, from the column's
-    border). Lifted (owner-1): the
+    edge, the chain strung between them, the lock hung on it where it crosses the path's line. Lifted (owner-1): the
     same band turned gold, the chain whole, the lock gold and open, hanging crooked off the chain."""
+    line = LINE_X + PAD  # the path's line in the band, which starts at the column's border
     # lifted, it is the same chain turned gold, whole, its lock gold and open, hanging crooked off the chain (owner-1)
     fill, edge = _GOLD if lifted else _STEEL
     chain = _links(4, 12, 64, fill, edge)  # past the widest column; the band cuts it at the right post
@@ -229,21 +235,20 @@ def barrier_art(lifted, line=LINE_X + PAD):
     return f'<svg class="chain" aria-hidden="true"><g transform="translate(0 14)">{band}</g></svg>'
 
 
-def _barrier(it, small=False):
+def _barrier(it):
     h, lifted = it['holder'], it['lifted']
     words = (f'<b>Barrier lifted</b> · #{h["number"]} {e(h["title"])} is done' if lifted
              else f'<b>Barrier</b> · lifts when #{h["number"]} {e(h["title"])} is done')
-    return (f'<li class="barrier{" open" if lifted else ""}" data-holder="{h["number"]}">{barrier_art(lifted, MINI_LINE) if small else barrier_art(lifted)}'
+    return (f'<li class="barrier{" open" if lifted else ""}" data-holder="{h["number"]}">{barrier_art(lifted)}'
             f'<div class="gl">{words}</div></li>')
 
 
-def _items(items, waiters, path_of, here, small=False):
-    """A path's items as one trail, top to bottom: a barrier comes just before the steps behind it; in a spec's own paths
-    (`small`) only a closed one is drawn, as in picture A."""
+def _items(items, waiters, path_of, here):
+    """A path's items as one trail, top to bottom: a barrier comes just before the steps behind it."""
     out = []
     for it in items:
         if it['kind'] == 'barrier':
-            out.append(('' if small and it['lifted'] else _barrier(it, small)) + _items(it['items'], waiters, path_of, here, small))
+            out.append(_barrier(it) + _items(it['items'], waiters, path_of, here))
         else:
             out.append(_step(it, waiters, path_of, here))
     return ''.join(out)
@@ -340,6 +345,6 @@ CSS = '''
 .mini[open] .c,.mini:not([open]) .o{display:none}
 .mp{border-top:1.5px solid var(--rule);padding:8px 12px 0}.mp .tpath>li{padding:0 0 12px 34px;min-height:34px}.mp .ttl{font-size:16px}
 .mp .seat{width:24px;height:24px;background:var(--panel)}.mp .seat .ic{width:22px;height:22px}.mp .tpath>li::before{left:10px;top:12px;bottom:-12px}
-.mp .tpath>li.barrier{padding:60px 0 12px}.mp .chain{left:-12px;width:calc(100% + 24px)}.mp .barrier .gl{margin-left:34px;font-size:15px}
+.mp .tpath>li:not(.linked)::before{display:none}
 @media(max-width:600px){.paths{grid-template-columns:1fr}.converge{display:none}}
 '''

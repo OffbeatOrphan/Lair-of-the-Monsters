@@ -154,22 +154,6 @@ def read_done(repository):
                    and i['stateReason'] not in ('NOT_PLANNED', 'DUPLICATE')), key=lambda i: i['closedAt'], reverse=True)
 
 
-def in_order(quests, waits):
-    """The side quests in the order to start them: each after the ones it waits on (`waits` {n: the numbers}), a chain
-    together; a loop of links as it comes."""
-    out = []
-
-    def add(q):
-        if q not in out and all(x in out for x in quests if x['number'] in waits[q['number']]):
-            out.append(q)
-            for x in quests:
-                if q['number'] in waits[x['number']]:
-                    add(x)
-    for q in quests:
-        add(q)
-    return out + [q for q in quests if q not in out]
-
-
 def put_in_line(quests, waits, picked):
     """The quests the owner picked (`picked`, their numbers) that wait only on quests picked too, or started: next in line, with
     nothing to type (#656). One behind a quest that waits on other work, was saved or was never picked is only blocked."""
@@ -184,21 +168,27 @@ def put_in_line(quests, waits, picked):
 
 def in_the_box(quests, waits, picked):
     """The open side quests and stuck PRs in the box's order (#656). Accepted first: what is started, next in line, saved, or
-    picked with its turn come, drawn as the Road's paths are (board_quest.paths): those in order are one path (`linked`: the
-    next one is on its path too), those side by side a path each; the path being worked on first, then one in line. Then
+    picked with its turn come, what is linked together (board_quest.paths), a line joining two rows only when the lower one waits
+    on the upper one (`linked`); the path being worked on first, then one in line. Then
     Available: the free ones, each with its number (`place`) to accept it by, then those that only wait."""
     mine = {}
     for q in quests:
-        q['accepted'] = q['state'] in (bs.WORKING, bs.CLAIMED, bs.NEXT) or bool(q['saved']) or q['state'] == bs.FREE and q['number'] in picked
+        q['accepted'] = q['accepted'] or q['state'] in (bs.WORKING, bs.CLAIMED, bs.NEXT) or bool(q['saved']) or q['state'] == bs.FREE and q['number'] in picked
         if q['accepted']:
             mine[q['number']] = q
 
     def turn(path):
         return min(0 if q['state'] == bs.WORKING else 1 if q['state'] == bs.NEXT or q['number'] in picked else 2 for q in path)
     links = [(b, n) for n in mine for b in waits.get(n, ()) if b in mine]
-    lines = sorted(([mine[n] for n in board_quest.keys_of(p)] for p in board_quest.paths(mine, links)), key=turn)
-    for q in (q for line in lines for q in line[:-1]):
-        q['linked'] = True
+    behind = {n: {b for b, held in links if held == n} for n in mine}
+    lines = []
+    for path in board_quest.paths(mine, links):
+        rows = board_quest.joined(list(board_quest.keys_of(path)), behind)
+        lines.append([mine[n] for n, _, _ in rows])
+        for n, linked, others in rows:
+            unsaid = [x for x in others if not re.search(rf'#{x}\b', mine[n]['on'])]
+            mine[n].update(linked=linked, on=' '.join(w for w in (mine[n]['on'], f'A{board_quest.after(unsaid)[1:]}.' if unsaid else '') if w))
+    lines.sort(key=turn)
     rest = [q for q in quests if not q['accepted']]
     free = [q for q in rest if q['state'] == bs.FREE]
     for place, q in enumerate(free, 1):
@@ -247,6 +237,7 @@ def read_side_quests(repository, prs, leads=(), agents=(), issues=None, road=Non
             where for word, where in stands(n).findall(i['body'] or '') if word == 'Saved']
         if IN_LINE.search(i['body'] or '') and not claimed:
             picked.add(n)
+        q['accepted'] = claimed
         busy, left = on([n])
         idle = next((a for a in left if a['status'] == 'idle'), None)
         if saved and not claimed:  # saving gives up the claim, while the session that did it may still be open
@@ -262,7 +253,9 @@ def read_side_quests(repository, prs, leads=(), agents=(), issues=None, road=Non
         else:
             q.update(state=bs.FREE, say=words)
     put_in_line(quests, waits, picked)
-    return in_the_box(stuck + in_order(quests, waits), waits, picked) + [quest_of(i) for i in read_done(repository) if not is_on(i['number'])]
+    ordered = board_quest.in_order([q['number'] for q in quests], waits)
+    quests.sort(key=lambda q: ordered.index(q['number']))
+    return in_the_box(stuck + quests, waits, picked) + [quest_of(i) for i in read_done(repository) if not is_on(i['number'])]
 
 
 def gather(ctx):

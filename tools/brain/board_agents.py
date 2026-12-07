@@ -209,7 +209,8 @@ def agent(a, record, branch=None, check=None, later=()):
     return {'name': kf_now.session_of(a) or '', 'called': board_now.window_title(a), 'ticket': ticket, 'doing': doing, 'status': status, 'report': report,
             'progress': max(filter(None, map(read_progress, reports)), key=lambda p: p['updated'], default=None),
             'cwd': a.get('cwd') or '',
-            'branch': branch, 'why': why}
+            'branch': branch, 'why': why,
+            'commit': (kf_agent_record.says(kf_wait_agent.read(report)) or (None,) * 3)[2] if status == 'finished' else None}
 
 
 def gather(ctx):
