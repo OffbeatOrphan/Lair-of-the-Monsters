@@ -1,6 +1,8 @@
 """Wait for a pull request's CI and say once whether it is ready to merge (#231).
 
     python3 -I tools/brain/prwatch.py <pr> [--sha COMMIT] [--interval S] [--timeout S]
+    python3 -I tools/brain/prwatch.py <pr> --now [--sha COMMIT]     one look, one line, no waiting
+    python3 -I tools/brain/prwatch.py --waiting                     every open PR that needs a quick check first (#666)
 
 Run it with the shell's background mode: it prints one line at once (how many checks, how many still running, the head
 commit), then polls every --interval seconds (default 5) and exits on the first final state with one line:
@@ -9,6 +11,21 @@ commit), then polls every --interval seconds (default 5) and exits on the first 
     PR #230 RED at b025f27: a4-isolated   exit 1: the checks that failed, said as soon as one fails (with
                                           "(n checks still running)" when the others have not finished)
     PR #230 TIMEOUT at b025f27: ...       exit 3: still running after --timeout seconds (default 1800)
+    PR #230 CONFLICT at b025f27: ...      exit 4: GitHub says it clashes with its base (main), whatever its checks say; it
+                                          starts no checks on such a push, so there is nothing to wait for (#665)
+
+    PR #230 needs a quick check first at b025f27: ...
+                                          exit 5: its tests passed, but it changes playing, Health check or search code and
+                                          no passed quick check held this commit, or the title it fixes failed with it
+                                          (#666; needscheck.py says what counts)
+
+"Every check" is every one the base branch's lock asks for (GitHub branch protection, read once), not only those GitHub
+lists at that moment: it leaves a check out while its job is rerun, which once gave a GREEN too early (#590). One left
+out counts as running. An open PR is not GREEN either while GitHub is still working out whether it clashes.
+
+`--now` says GREEN, RED, CONFLICT or "needs a quick check first" as above, or "PR #230 STILL RUNNING at b025f27: 2 of 3 checks passed, none failed; waiting for
+a4-isolated" with exit 0: Claude Code shows any other exit as an error, as it did `gh pr checks`'s 8 (#683). When
+GitHub's head is not the commit asked about, it says NOT JUDGED and names both (exit 0).
 
 It judges only the commit it was told to wait for (#392): GitHub can take seconds to move a PR's head after a push, and
 a watch started at once used to say GREEN for the commit before. `--sha COMMIT` (7 or more hex digits) names that
@@ -18,15 +35,20 @@ Until the PR's head is that commit it says once that it waits, and TIMEOUT if it
     PR #230 TIMEOUT at b025f27: c0ffee1 never became the head after 1800 s
 
 A new push while it waits starts the count again (one line says so). A gh failure is printed and exits 2, so a broken
-watch never looks like "still running". It reads `gh pr view <pr> --json headRefName,headRefOid,isDraft,statusCheckRollup` (written for gh 2.46, which had no
-`gh pr checks --json`).
+watch never looks like "still running". It reads `gh pr view <pr> --json` (FIELDS below),
+`gh api .../branches/<base>/protection/required_status_checks` and, once the tests passed, `gh api .../pulls/<pr>/files`.
 """
 import json
+import os
 import subprocess
 import sys
 import time
+from urllib.parse import quote
 
-FIELDS = 'headRefName,headRefOid,isDraft,statusCheckRollup'
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # python3 -I leaves it off sys.path
+import needscheck  # noqa: E402
+
+FIELDS = 'baseRefName,headRefName,headRefOid,isDraft,mergeable,state,statusCheckRollup'
 PASSED = ('SUCCESS', 'NEUTRAL', 'SKIPPED')
 
 
@@ -82,9 +104,27 @@ def name(check):
     return check.get('name') or check.get('context') or '?'
 
 
+def expected_checks(base, run_gh):
+    """The checks `base`'s lock (GitHub branch protection) asks for before a merge; none when the branch has no lock.
+    Any other failure is raised: a bare "Not Found" means the lock could not be read, not that there is none."""
+    try:
+        lock = json.loads(run_gh(['api', f"repos/{{owner}}/{{repo}}/branches/{quote(base, safe='')}/protection/required_status_checks"]))
+    except GhError as e:
+        if 'Branch not protected' in str(e) or 'Branch not found' in str(e):
+            return []
+        raise
+    return lock['contexts']
+
+
+def left_out(checks, expected):
+    """The expected checks GitHub does not list: it leaves one out for a moment while its job is rerun (#590)."""
+    listed = {name(c) for c in checks}
+    return [n for n in expected if n not in listed]
+
+
 def verdict(answer):
     """('red', [failed names], n still running) as soon as any check failed, even while others run; else ('running',
-    n running, n checks) while any check runs or none has started; else ('green',)."""
+    n running, n checks) while any check runs or none has started; else ('green',): all the checks in the answer passed."""
     checks = answer.get('statusCheckRollup') or []
     if not checks:
         return 'running', 0, 0
@@ -96,8 +136,78 @@ def verdict(answer):
     return ('running', running, len(got)) if running else ('green',)
 
 
-def main(argv, run_gh=gh, sleep=time.sleep, clock=time.monotonic, run_git=git):
-    args = list(argv)
+def judge(answer, locks, run_gh):
+    """(verdict, the checks it judged, the expected ones GitHub left out) of a PR's answer, held to its base's lock, which is
+    asked for once and kept in `locks`. A failed check, or no check yet, needs no lock."""
+    v, checks = verdict(answer), answer.get('statusCheckRollup') or []
+    if v[0] == 'red' or not checks:
+        return v, checks, []
+    base = answer.get('baseRefName') or 'main'
+    if base not in locks:
+        locks[base] = expected_checks(base, run_gh)
+    missing = left_out(checks, locks[base])
+    checks = checks + [{'name': f'{n} (not listed by GitHub yet)', 'status': 'EXPECTED'} for n in missing]
+    return verdict(dict(answer, statusCheckRollup=checks)), checks, missing
+
+
+def waiting(run_gh=gh, runs_root=needscheck.RUNS, repo=needscheck.REPO):
+    """Every open PR that needs a quick check first (needscheck.py), worked out now, oldest first: (those whose tests
+    passed, those not ready for a check yet). Each is {'pr', 'title', 'sha', 'branch', 'base', 'draft', 'why' (what it
+    changes), 'not_yet' (why it is not ready, None in the first list)}. Any failure is raised, so a list is never short."""
+    ready, later, locks = [], [], {}
+    for pr in sorted(json.loads(run_gh(['pr', 'list', '--state', 'open', '--limit', '1000', '--json', 'number,title'])), key=lambda p: p['number']):
+        n = pr['number']
+        for left in (2, 1, 0):
+            answer = json.loads(run_gh(['pr', 'view', str(n), '--json', FIELDS]))
+            try:
+                why = needscheck.needs(n, answer['headRefOid'], run_gh, runs_root, repo)
+                break
+            except needscheck.Moved as e:  # pushed to during the look
+                if not left:
+                    raise GhError(f'PR #{n} got a new push at every look; try again') from e
+        if not why:
+            continue
+        v, base = judge(answer, locks, run_gh)[0], answer['baseRefName']
+        not_yet = (f'it clashes with {base}' if answer['mergeable'] == 'CONFLICTING' else f"its tests failed: {', '.join(v[1])}" if v[0] == 'red'
+                   else 'its tests are still running' if v[0] == 'running' else None)
+        (later if not_yet else ready).append({'pr': n, 'title': pr['title'], 'sha': answer['headRefOid'], 'branch': answer['headRefName'],
+                                              'base': base, 'draft': answer['isDraft'], 'why': why, 'not_yet': not_yet})
+    return ready, later
+
+
+def print_waiting(run_gh, runs_root, repo):
+    """`--waiting`: the list, one line a PR; exit code 0, or 2 when it cannot be worked out."""
+    try:
+        ready, later = waiting(run_gh, runs_root, repo)
+    except (GhError, ValueError, KeyError, TypeError) as e:
+        print(f'Cannot tell which changes need a quick check: {e}', flush=True)
+        return 2
+    for head, changes in (('Needs a quick check first', ready), ('Needs one too, but not ready for it', later)):
+        if changes:
+            print(f'{head} ({len(changes)}):')
+        for c in changes:
+            print(f"  PR #{c['pr']} at {c['sha'][:7]}{' (draft)' if c['draft'] else ''}: {c['title']} ({c['not_yet'] or c['why']})")
+    if not ready and not later:
+        print('No change needs a quick check.')
+    return 0
+
+
+def all_passed(pr, answer, sha, draft, run_gh, runs_root, repo):
+    """The last line and the exit code for a PR whose every expected check passed and that clashes with nothing. The one
+    place that says GREEN: a reason such a PR is not ready yet is said here instead, with its own exit code (#666)."""
+    why = needscheck.needs(pr, answer['headRefOid'], run_gh, runs_root, repo)
+    if why:
+        but = why if why.startswith(needscheck.TITLE_FAILED) else f'no passed quick check held this commit ({why})'
+        return f'PR #{pr} needs a quick check first at {sha}{draft}: its tests passed, but {but}', 5
+    return f'PR #{pr} GREEN at {sha}{draft}', 0
+
+
+def main(argv, run_gh=gh, sleep=time.sleep, clock=time.monotonic, run_git=git, runs_root=needscheck.RUNS,
+         repo=needscheck.REPO):
+    if argv == ['--waiting']:
+        return print_waiting(run_gh, runs_root, repo)
+    args = [a for a in argv if a != '--now']
+    now = len(args) < len(argv)
     opts = {'--interval': 5.0, '--timeout': 1800.0, '--sha': None}
     try:
         for flag in opts:
@@ -112,10 +222,11 @@ def main(argv, run_gh=gh, sleep=time.sleep, clock=time.monotonic, run_git=git):
     except (ValueError, IndexError):
         pr = None
     if pr is None:
-        print('Usage: prwatch.py <pr number> [--sha COMMIT] [--interval S] [--timeout S]', file=sys.stderr)
+        print('Usage: prwatch.py <pr number> [--now] [--sha COMMIT] [--interval S] [--timeout S]\n       prwatch.py --waiting', file=sys.stderr)
         return 2
     want = want.lower() if want else None
-    start, head, first, arrived, said_wait = clock(), None, True, False, False
+    start, head, first, arrived, said_wait, said_unknown = clock(), None, True, False, False, False
+    locks = {}  # each base branch's expected checks, asked for once
     while True:
         try:
             answer = json.loads(run_gh(['pr', 'view', str(pr), '--json', FIELDS]))
@@ -129,6 +240,9 @@ def main(argv, run_gh=gh, sleep=time.sleep, clock=time.monotonic, run_git=git):
             if want is None and head is None:
                 want = local_head(answer.get('headRefName'), run_git)
             if want and not full.startswith(want):
+                if now:
+                    print(f'PR #{pr} NOT JUDGED: GitHub has {sha}, not {want[:7]} (not pushed, just pushed, or this checkout is behind)', flush=True)
+                    return 0
                 if not said_wait:
                     print(f'PR #{pr}: head still at {sha}, waiting for {want[:7]} to arrive', flush=True)
                     said_wait = True
@@ -139,24 +253,65 @@ def main(argv, run_gh=gh, sleep=time.sleep, clock=time.monotonic, run_git=git):
                 sleep(opts['--interval'])
                 continue
             arrived, head, start = True, sha, clock()
-        v = verdict(answer)
+        if answer.get('mergeable') == 'CONFLICTING':  # before the checks: GitHub starts none on a clashing push (#665)
+            base = answer.get('baseRefName') or 'its base'
+            print(f'PR #{pr} CONFLICT at {sha}{draft}: it clashes with {base}; merge {base} into the branch, fix the clash and push', flush=True)
+            return 4
+        try:
+            v, checks, missing = judge(answer, locks, run_gh)
+        except (GhError, ValueError, KeyError, TypeError) as e:
+            print(f"PR #{pr}: cannot read which checks {answer.get('baseRefName') or 'main'}'s lock expects: {e}", flush=True)
+            return 2
         if head is not None and sha != head:
             print(f'PR #{pr}: new push, now at {sha}; waiting for its checks again', flush=True)
             start = clock()
         head = sha
+        if v[0] == 'green' and answer.get('mergeable') == 'UNKNOWN' and answer.get('state') == 'OPEN':
+            # GitHub works this out anew after each merge to the base, asked by this very look; a merged PR stays UNKNOWN
+            base, n = answer.get('baseRefName') or 'its base', len(checks)
+            if now:
+                print(f'PR #{pr} STILL RUNNING at {sha}{draft}: {n} of {n} checks passed; GitHub has not said yet whether it clashes with {base}', flush=True)
+                return 0
+            if clock() - start >= opts['--timeout']:
+                print(f"PR #{pr} TIMEOUT at {sha}{draft}: {n} of {n} checks passed, but GitHub did not say within {opts['--timeout']:.0f} s "
+                      f'whether it clashes with {base}', flush=True)
+                return 3
+            if not said_unknown:
+                print(f'PR #{pr}: {n} checks passed at {sha}{draft}, waiting for GitHub to say whether it clashes with {base}', flush=True)
+                said_unknown = True
+            sleep(opts['--interval'])
+            continue
         if v[0] == 'green':
-            print(f'PR #{pr} GREEN at {sha}{draft}', flush=True)
-            return 0
+            try:
+                line, code = all_passed(pr, answer, sha, draft, run_gh, runs_root, repo)
+            except needscheck.Moved as e:
+                if now:
+                    print(f'PR #{pr} NOT JUDGED: a new push came during this look, GitHub now has {str(e)[:7]}, not {sha}', flush=True)
+                    return 0
+                sleep(opts['--interval'])
+                continue
+            except (GhError, ValueError, KeyError, TypeError) as e:
+                print(f'PR #{pr}: its tests passed, but cannot read which files it changes: {e}', flush=True)
+                return 2
+            print(line, flush=True)
+            return code
         if v[0] == 'red':
             still = f" ({v[2]} check{'s' if v[2] != 1 else ''} still running)" if v[2] else ''
             print(f"PR #{pr} RED at {sha}{draft}: {', '.join(v[1])}{still}", flush=True)
             return 1
+        if now:
+            waiting = ', '.join(name(c) for c in checks if outcome(c) == 'running')
+            print(f'PR #{pr} STILL RUNNING at {sha}{draft}: '
+                  + (f'{v[2] - v[1]} of {v[2]} checks passed, none failed; waiting for {waiting}' if v[2] else 'no check has started yet'),
+                  flush=True)
+            return 0
         if first:
             print(f'PR #{pr}: watching {v[2]} checks at {sha}{draft}, {v[1]} still running' if v[2]
                   else f'PR #{pr}: watching at {sha}{draft}, no check has started yet', flush=True)
             first = False
         if clock() - start >= opts['--timeout']:
-            print(f"PR #{pr} TIMEOUT at {sha}{draft}: {v[1]} of {v[2]} checks still running after {opts['--timeout']:.0f} s", flush=True)
+            print(f"PR #{pr} TIMEOUT at {sha}{draft}: {v[1]} of {v[2]} checks still running after {opts['--timeout']:.0f} s"
+                  + (f"; not listed by GitHub: {', '.join(missing)}" if missing else ''), flush=True)
             return 3
         sleep(opts['--interval'])
 

@@ -8,10 +8,10 @@ Rules name no indexer: which indexers are switched on, and their daily limits, a
 
 ### Suites take turns
 
-Up to four test suites run at once, each in one of the suite lock's four slots and its own 6G scope (`kf-suite-lock "<command>"`, never a bare `flock` on `suite.lock`, which takes slot 1 only), on trial until `kf-suite-trial` says PASS (back to three on its FAIL), and no builder works while a full check plays.
+Up to three test suites run at once, each in one of the suite lock's three slots and its own 6G scope (`kf-suite-lock "<command>"`, never a bare `flock` on `suite.lock`, which takes slot 1 only), and no builder works while a full check plays.
 
-- **Why:** "can we go ahad and do 4 slots and make sure they are being used" (owner, 2026-11-30; three slots ran with about 6.5 GB still free and runs peaking at about 0.3–0.5 GB; the trial fails on a run killed for memory, under 1 GB available while four run, or a run red only while four ran, and passes after 10 four-wide runs with none). Before: "CPU and memory are good should we try 3 slots", then "yes trial" (owner, 2026-11-30; the trial fails on a run killed for memory, under 1 GB available while three run, or a run red only while three ran, and passes after 10 three-wide runs with none). Before: "should we allow more to run instead of queue", then "yes" to two slots (owner, 2026-11-30; one at a time had about ten runs queued across two parallel builds, and the machine's 15 GB fits two 6G-capped runs, not three). Before: #279's and #286's build plans (parallel builders' suites and builds load the machine a check measures on).
-- **Enforced by:** `~/.local/bin/kf-suite-lock` (slot 1 is the old `suite.lock`, then `suite2.lock`, `suite3.lock`, `suite4.lock`; it logs every run to `~/.local/share/kf-run/suite-runs.log`, which `~/.local/bin/kf-suite-trial` judges; `~/.local/share/kf-run/implementer-brief.md` gives it); no builder by hand.
+- **Why:** "Yes to all" (owner, 2026-12-06, to keeping the queue at three and correcting this rule, then "update any old rules yes srule"; the trial of four failed and went back to three on 2026-12-03: `kf-suite-trial` found runs red only while four ran). Before: "can we go ahad and do 4 slots and make sure they are being used" (owner, 2026-11-30; three slots ran with about 6.5 GB still free and runs peaking at about 0.3–0.5 GB; the trial fails on a run killed for memory, under 1 GB available while four run, or a run red only while four ran, and passes after 10 four-wide runs with none). Before: "CPU and memory are good should we try 3 slots", then "yes trial" (owner, 2026-11-30; the trial fails on a run killed for memory, under 1 GB available while three run, or a run red only while three ran, and passes after 10 three-wide runs with none). Before: "should we allow more to run instead of queue", then "yes" to two slots (owner, 2026-11-30; one at a time had about ten runs queued across two parallel builds, and the machine's 15 GB fits two 6G-capped runs, not three). Before: #279's and #286's build plans (parallel builders' suites and builds load the machine a check measures on).
+- **Enforced by:** `~/.local/bin/kf-suite-lock`, a link to `tools/brain/kf-suite-lock` (slot 1 is the old `suite.lock`, then `suite2.lock`, `suite3.lock`; it logs every run, with the commit it tested, to `~/.local/share/kf-run/suite-runs.log`, which `~/.local/bin/kf-suite-trial` judges; `~/.local/share/kf-run/implementer-brief.md` gives it); no builder by hand.
 
 ### The test image holds the commit's code
 
@@ -86,10 +86,10 @@ A check resets the two test copies once, after drawing its titles and before its
 
 ### When to check, and who says go
 
-A quick check runs after any change to playing, health checks or search before it merges, and a full check before work is called done, after an indexer is added or when the owner asks; quick checks and drill-downs have a standing go, and so does a diagnosing agent's Stand-in replay of a Case log's title, a full check needs the owner's go each time or a standing go that names it (`--standing-go`), and any other live step needs the owner's go.
+Any change in `src/`, and any other change to playing, health checks or search, needs a passed quick check before it goes in, and a full check runs before work is called done, after an indexer is added or when the owner asks; a quick check asks the owner first each time the everyday KaijuFlow has to stop for it and has a standing go otherwise, drill-downs have a standing go, and so does a diagnosing agent's Stand-in replay of a Case log's title, a full check needs the owner's go each time or a standing go that names it (`--standing-go`), and any other live step needs the owner's go.
 
-- **Why:** "Diagnosing agents may run Stand-in replays and drill-downs without asking; it keeps diagnosis moving and drill-downs already have a standing go." (owner, 2026-12-02; Case log `regeneration-first-byte-b1ab7eb0`, #462); ADR 0010 (owner, 2026-11-24); the owner's "yes" to the standing go (#268); a check spends real indexer requests.
-- **Enforced by:** by hand (`brainrun.py check --full` asks for no go itself; without `--standing-go` its preflight waits for an idle machine); a diagnosing agent's replay: no tool; by hand.
+- **Why:** "Uh go with your recommendations for both." (owner, 2026-12-06, asked to have this rule say, as a srule, that a quick check asks them first each time the everyday KaijuFlow has to stop for it, and that any change in `src/` needs a passed quick check before it goes in; #664). Before: "Diagnosing agents may run Stand-in replays and drill-downs without asking; it keeps diagnosis moving and drill-downs already have a standing go." (owner, 2026-12-02; Case log `regeneration-first-byte-b1ab7eb0`, #462); ADR 0010 (owner, 2026-11-24); the owner's "yes" to the standing go (#268); a check spends real indexer requests.
+- **Enforced by:** a quick check before the merge: `prwatch.py` says "needs a quick check first" in place of GREEN (`needscheck.py`, `test_needscheck.py`, #666); the owner's go before a check of the waiting batch stops the everyday KaijuFlow: `batchcheck.py`, and `batchgo.py` at the stop, where an unused go runs out after an hour (`test_batchcheck.py`, #667); a quick check outside the batch stops it only with `--stop-everyday-kaijuflow`, the question first by hand; the rest by hand (`brainrun.py check --full` asks for no go itself); a diagnosing agent's replay: no tool; by hand.
 
 ### New titles every time
 
@@ -116,29 +116,29 @@ A full check plays 20 titles (5 popular films, 5 popular episodes, 3 rare or old
 
 Between its plays a full check opens 2 other titles' lists and leaves them, finds 1 title by its name on TMDB and opens the top hit's list, plays 2 other titles and stops each 15 s into its video to play the next, and plays the next episode after 3 of its TV plays (none after one that had nothing to play or failed, as a viewer would not watch on), each reported apart, reports whether each list it left had its Head start stopped by the next list (one left running is a finding, not a fail; one whose Walk ended on its own before it is not left running), and a hard-case title (foreign, anime, remake, daily) with nothing to play is replaced by a new one of its kind, twice at most.
 
-- **Why:** a check browses, searches, picks the next episode and changes its mind as a viewer does, so the Head start is started and stopped as in real use, and hard cases are never set up to fail (#268 stories 5, 12 and 14); the 2 browsed, 1 by name, 2 stopped at 15 s, 3 next episodes and 2 replacement tries, and a full check of about 75–90 min, are the owner's picks (2026-11-30), as #271 built them.
+- **Why:** a check browses, searches, picks the next episode and changes its mind as a viewer does, so the Head start is started and stopped as in real use, and hard cases are never set up to fail (#268 stories 5, 12 and 14); the 2 browsed, 1 by name, 2 stopped at 15 s, 3 next episodes and 2 replacement tries are the owner's picks (2026-11-30), as #271 built them; a full check takes about 50 min, and a daily show's episode is one that aired 2 to 21 days ago (an older one only when no new show has one): "yes to all 3" (owner, 2026-12-06, #612).
 - **Enforced by:** `fullcheck.viewer_plan`, `replacement`, `REPLACE_TRIES`, `head_start`; `brainrun.full_check_all`, `play_check`, `run_viewer_step`, `head_starts_after` (`test_fullcheck.py`).
 
 ### What is a fail
 
-A title fails when no video came while some Source passed, was tried or was left unchecked, when no list or no Play entry came, when the video is the wrong title or episode or its release is not named, or in a full check when it froze or broke on the skip, and a new allowed word joins the match only once a release a check played shows it, through review, in both copies of the rule and the shared table.
+A title fails when no video came while some Source passed, was tried or was left unchecked, when no list or no Play entry came, when the video is the wrong title or episode or its release is not named, or when the video is far too short to be the title, or in a full check when it froze or broke on the skip, and a new allowed word joins the match only once a release a check played shows it, through review, in both copies of the rule and the shared table.
 
-- **Why:** "a fail is a fail" (owner, 2026-11-24); a wrong title tests KaijuFlow's name search, Kaiju Search (ADR 0010, #285).
-- **Enforced by:** `quickcheck.judge`, `right_title`, `FILM_TAGS`, `SHOW_TAGS`, `odd_word`, `freeze_text`, `clues.release_of` (a maybe film, #359) (`test_quickcheck.py`, `test_fullcheck.py`, the shared table `tests/fixtures/release-names/table.tsv`); allowed words by review.
+- **Why:** "yes to all 3" (owner, 2026-12-06), to a video under a tenth of the title's length being a fail and to this wording (#611: a check passed UNABOMBER, which had played its sample); "a fail is a fail" (owner, 2026-11-24); a wrong title tests KaijuFlow's name search, Kaiju Search (ADR 0010, #285).
+- **Enforced by:** `quickcheck.judge`, `right_title`, `too_short`, `FILM_TAGS`, `SHOW_TAGS`, `odd_word`, `freeze_text`, `clues.release_of` (a maybe film, #359) (`test_quickcheck.py`, `test_fullcheck.py`, the shared table `tests/fixtures/release-names/table.tsv`); allowed words by review.
 
 ### What is reported but is not a fail
 
-A slow play (right video after 60 s), a check miss (a Source the health check passed that AltMount refused, or that froze while watched), a Regeneration, a next-episode play's speed (on its own line, apart from the typical title to video) and nothing to play (every Source checked said no, or every switched-on indexer down) are reported and never fail a title, a title one indexer missed is judged on the list the others gave, and no extra test second-guesses a Source's reason.
+A slow play (right video after 60 s), a start over 20 s, with what it waited on, a check miss (a Source the health check passed that AltMount refused, or that froze while watched), a Regeneration, a next-episode play's speed (on its own line, apart from the typical title to video) and nothing to play (every Source checked said no, or every switched-on indexer down) are reported and never fail a title, a title one indexer missed is judged on the list the others gave, and no extra test second-guesses a Source's reason.
 
-- **Why:** "a slow play is not a fail intnernallty but externally to a user it is a given up" (owner, 2026-11-24); "really no Source" is shown, not assumed (#268 story 13); one indexer's outage is not blamed on a title that had Sources (spec #298, #304).
-- **Enforced by:** `quickcheck.judge`, `_empty_list`, `SLOW_PLAY_S`, `typical_line`; `fullcheck.next_episode_line` (`test_quickcheck.py`, `test_fullcheck.py`).
+- **Why:** "yes to all 3" (owner, 2026-12-06), to listing a start over 20 s here (#612); "a slow play is not a fail intnernallty but externally to a user it is a given up" (owner, 2026-11-24); "really no Source" is shown, not assumed (#268 story 13); one indexer's outage is not blamed on a title that had Sources (spec #298, #304).
+- **Enforced by:** `quickcheck.judge`, `_empty_list`, `SLOW_PLAY_S`, `SLOW_START_S`, `slow_start_text`, `typical_line`; `fullcheck.next_episode_line` (`test_quickcheck.py`, `test_fullcheck.py`).
 
 ### The verdict and the report
 
 A check passes on zero fails, one stopped by the cap rule, by hand or by a failure has no verdict, and its `report.md` gives verdict and fails first, then totals and the indexer table, with no per-title table and no comparison with an earlier check.
 
 - **Why:** "the top prioirty is zero failed plays because thats the whole point of the health checking systems" (owner, 2026-11-24); titles differ from check to check, so speed differences are noise (ADR 0010).
-- **Enforced by:** `quickcheck.verdict`, `render_report`, `fullcheck.report_lines`; `brainrun.quick_check_command` (exit codes; `test_quickcheck.py`, `test_fullcheck.py`).
+- **Enforced by:** `quickcheck.verdict`, `headline`, `render_report`, `fullcheck.report_lines`; `brainrun.quick_check_command` (exit codes; `test_quickcheck.py`, `test_fullcheck.py`).
 
 ### After a check
 
@@ -149,10 +149,10 @@ After a check, its ticket texts are filed (one per fail and per check miss), `di
 
 ### A fix is proved by a drill-down
 
-A fix is proved by `brainrun.py drill` on that one title, live, once the fix is merged, which marks each suspected cause proved fixed (no failure at all, or only nothing to play, every Source failing its check, for an entry whose fix's acceptance counts that a pass: `accepts: nothing to play`, #362), reopened (any failure) or not marked, and a cause proved on a play that froze is proved fixed only by a drill that watched (`--full`), the command its tickets give.
+A fix is proved by one `brainrun.py drill` on that one title, live, with the fix in: in the waiting batch's temporary copy before the merge, which counts once the fix is in main as it was played and is not repeated, or after the merge for a fix that did not go through a batch, which marks each suspected cause proved fixed (no failure at all, or only nothing to play, every Source failing its check, for an entry whose fix's acceptance counts that a pass: `accepts: nothing to play`, #362), reopened (any failure after the merge; one in the batch proves nothing) or not marked, and a cause proved on a play that froze is proved fixed only by a drill that watched (`--full`), the command its tickets give.
 
-- **Why:** "Its fix is proven by drilling down on that title alone, played again live, not by a new full check" (ADR 0010); a fix that moves the problem does not count.
-- **Enforced by:** `brainrun.drill_all`, `drill.py`, `diagnosis.py` (`test_drill.py`); `fixing.drill_command`, `quickcheck.ticket_texts` (`test_fixing.py`, `test_fullcheck.py`).
+- **Why:** "Yes, it's good. One's enough." (owner, 2026-12-06, #667, asked whether the one play in the batch's copy before the merge is enough proof, or the title is played again after it). "Its fix is proven by drilling down on that title alone, played again live, not by a new full check" (ADR 0010); a fix that moves the problem does not count.
+- **Enforced by:** `brainrun.drill_all`, `drill.py`, `diagnosis.py`, `batchgo.went_in` (`test_drill.py`); `fixing.drill_command`, `quickcheck.ticket_texts` (`test_fixing.py`, `test_fullcheck.py`).
 
 ### Diagnosis keeps its records only through its tools
 
@@ -186,10 +186,10 @@ A command of the replayed Recording, archived by #273, runs only when the owner 
 
 ### The test commands
 
-Briefs and merge checks run `npm run check` (CI's command), then `npm run test:integration` and `npm run test:a4`, one suite at a time while working and the full run before DONE.
+Briefs and merge checks run `npm run check` (CI's command), `npm run test:a4` and only the integration suites that fit the change (`npm run test:integration -- <suite> ...`), and the full integration run is GitHub's Big app test, which main's lock asks for before any merge and which a change to only notes, rules or brain tools skips.
 
-- **Why:** "Do all 7" (owner, 2026-12-01, the retro of #323): fix323-core's change broke two A4 cases that only PR #343's CI caught, since no brief named `test:a4`; plain `tsc` skips the test files; CI runs `npm run check`.
-- **Enforced by:** CI (`npm run check` in `.github/workflows/ci.yml`).
+- **Why:** "I don't want things to break, but I also don't want to do tests for no reason." (owner, 2026-12-06, then "sounds good" to one full run, on GitHub, with the lock; #514: the full run took 11 to 15 minutes on the laptop and again on GitHub, for every change). Before: "Do all 7" (owner, 2026-12-01, the retro of #323): fix323-core's change broke two A4 cases that only PR #343's CI caught, since no brief named `test:a4`; plain `tsc` skips the test files; CI runs `npm run check`.
+- **Enforced by:** GitHub's lock on main (branch protection: `Small tests`, `A4 test` and each `Big app test` lane must pass); `scripts/big-test.mjs` (`tests/unit/big-test.test.ts`); which suites fit: by hand.
 
 ### The test runners' conditions
 
@@ -259,7 +259,7 @@ A setting only the owner tunes for checks (the wait times and the like) lives in
 A building agent's report ends with one line `DONE <branch> <sha>` naming a pushed commit that passed the brief's test commands, its branch carries no mutation-testing commits, and it never force-pushes.
 
 - **Why:** "Do all 7" (owner, 2026-12-01, the retro of #323): fix323-ui wrote its report with placeholders while its tests still ran, which woke the lead's watcher; it pushed b238085 before `npm run check`, which the byte guard failed; and it left WIP and MUTATION commits, then force-pushed its branch to fold them.
-- **Enforced by:** `~/.local/bin/kf-wait-agent` (waits for the DONE or BLOCKED line), `guard.py` (refuses a force push; `test_guard.py`); the rest by hand.
+- **Enforced by:** `kf-wait-agent` (`tools/brain/kf_wait_agent.py`, `test_kf_wait_agent.py`: it asks GitHub, the worktree and `kf-suite-lock`'s record of the runs whether the named commit is pushed, clean and passed `npm run check` and `npm run test:a4`, and says what is missing or cannot be checked; `--check` asks the same before the DONE), `guard.py` (refuses a force push; `test_guard.py`); which integration suites fit, and no mutation commits, by hand.
 
 ### Long agents keep a progress file
 
@@ -293,17 +293,17 @@ A fix to a flaky test goes to main in its own small PR as soon as it is found, h
 
 ### Ticket first, order in the tracker
 
-Work gets a ticket before it starts, a Road ticket or spec as a sub-issue of the current Milestone's map (#484 now) so the status board draws it, other work as a sub-issue of #183, with its order as native blocked-by links, never a list in the body, and a claimed ticket is assigned as the session's first write.
+Work gets a ticket before it starts, a Road ticket or spec (in the list the owner approved, or Critical) as a sub-issue of the current Milestone's map so the status board draws it, other work as a sub-issue of a map of the work off the Road ([issue-tracker.md](../../../docs/agents/issue-tracker.md), "Map"), with its order as native blocked-by links, never a list in the body, and a claimed ticket is assigned as the session's first write.
 
-- **Why:** "yes to all except don't delete the old docs archive them somewhere and make note, on 9 okay" (owner, 2026-12-03), the yes to question 1 of the sort of open work (`~/kaijuflow-notes/wayfinder-beta/sort-2026-12-03.md`): the board draws the Road from #484's sub-issues and showed no open Road step while every ticket sat under #183. Before that: an order agreed only in chat is lost, and `frontier.py` reads only the tracker.
-- **Enforced by:** `frontier.py` (warns on a "Blocked by" body; `test_frontier.py`); which map a ticket hangs under: no tool; by hand.
+- **Why:** "when I say critical I mean that it breaks the way the milestone would function not just something I like or don't like or how would I decide because I right I don't want it to go on forever" and "I'd like to change the milestone to something else" (owner, 2026-12-06, the grilling of #647: the map changes with the Milestone, so the rule names none). Before: "yes to all except don't delete the old docs archive them somewhere and make note, on 9 okay" (owner, 2026-12-03), the yes to question 1 of the sort of open work (`~/kaijuflow-notes/wayfinder-beta/sort-2026-12-03.md`): the board draws the Road from #484's sub-issues and showed no open Road step while every ticket sat under #183. Before that: an order agreed only in chat is lost, and `frontier.py` reads only the tracker.
+- **Enforced by:** `frontier.py` (warns on a "Blocked by" body; `test_frontier.py`); it names the open tickets no map leads to when the owner asks what is next (#619); which map a ticket hangs under: by hand; `kf-now --ticket` claims an open ticket nobody holds (#620; `test_board_now.py`).
 
 ### One home per rule
 
 A rule is written only in this file, as one sentence, why and enforced by, and every other doc (the runbook, the handoff note, GLOSSARY.md, the ADRs) links it by name.
 
 - **Why:** the 2026-11-24 audit found most rules in three to five places, and one gone stale made an agent ask the owner for a step ADR 0010 had retired (spec #298 stories 42–45).
-- **Enforced by:** the rules check (`rulescheck.py`, `test_rules_check.py`: every rule names its enforcer, a tool or test as code or "by hand"; no rule or runbook line names an indexer or a retired command); `/srule` writes a new rule here (#310).
+- **Enforced by:** the rules check (`rulescheck.py`, `test_rules_check.py`: every rule names its enforcer, a tool or test as code or "by hand"; no rule or runbook line names an indexer or a retired command; no page names a rule this file does not have); `/srule` writes a new rule here (#310).
 
 ### Check before claiming
 
@@ -316,8 +316,8 @@ Before a behaviour change goes into a ticket or to the owner, it is checked in t
 
 CI state is read with `prwatch.py`: right after a push `prwatch.py <n>` runs in the background on the pushed commit (`--sha <commit>`, or run from a checkout of the PR's branch, #392), and on GREEN a PR the plan names is merged at once (`gh pr merge <n> --merge`) and the owner told in one line, on RED fixed or reported.
 
-- **Why:** "make sure it knows when things are ready to merge i had to ask" (owner, 2026-11-23); "dont even wait for me to say go to merge just do it if green and part of plan" (owner, 2026-11-20); on 2026-12-02, in a GitHub outage, `gh api .../actions/runs?head_sha=...` showed 0 runs while the PR's check runs had passed, and PR #394 was closed and reopened for nothing (retro of #394).
-- **Enforced by:** `prwatch.py` (`test_prwatch.py`); the guard refuses CI read by commit (`test_guard.py`, `CiStateTest`).
+- **Why:** "if its not a fail why say it", then "can we make that permanent" (owner, 2026-12-06, #683: `gh pr checks` ends in an error while a check still runs); "make sure it knows when things are ready to merge i had to ask" (owner, 2026-11-23); "dont even wait for me to say go to merge just do it if green and part of plan" (owner, 2026-11-20); on 2026-12-02, in a GitHub outage, `gh api .../actions/runs?head_sha=...` showed 0 runs while the PR's check runs had passed, and PR #394 was closed and reopened for nothing (retro of #394).
+- **Enforced by:** `prwatch.py` (`test_prwatch.py`); the guard refuses CI read by commit and `gh pr checks` (one look: `prwatch.py <n> --now`) (`test_guard.py`, `CiStateTest`).
 
 ### Merging into an integration branch
 
@@ -328,17 +328,17 @@ A build merges each ticket's branch into its integration branch (one draft PR to
 
 ### Close when done
 
-A ticket is closed in the session its work is done, with a done comment, and a parent whose last sub-issue closes is closed in the same session with a summary.
+A ticket is closed in the session its work is done, with a done comment, and a parent whose last sub-issue closes is closed in the same session with a summary, except a Milestone's map, which only the owner's yes to "is it finished?" finishes and no session closes by hand.
 
-- **Why:** written in issue-tracker.md without its incident; an open ticket whose work is done stays on the frontier (`frontier.py`).
-- **Enforced by:** by hand (a PR's closing keywords).
+- **Why:** "Yes, it can tell it's finished, but it should ask me, I guess, to confirm. Uh typing that milestone finished could be confusing because it might not know which one finished, right?" (owner, 2026-12-06, the grilling of #647: the rule as it was let a session close a Milestone with its last ticket, without the owner's yes). Before: written in issue-tracker.md without its incident; an open ticket whose work is done stays on the frontier (`frontier.py`).
+- **Enforced by:** by hand (a PR's closing keywords); `milestone.py finish` refuses a Milestone whose Done list is not met, and the next switch closes its map (`test_milestone.py`).
 
 ### Only the owner sets the Milestone
 
-Only the owner sets or changes the current Milestone, and only when they say so explicitly: no session, agent or tool picks it or moves the `milestone:current` label.
+Only the owner sets, changes or finishes a Milestone, by typing `/milestone` and saying what they want or by their yes to "is it finished?": no session, agent or tool starts `/milestone`, picks a Milestone, changes an approved Done list or moves a milestone label by itself.
 
-- **Why:** "No, you don't get to change the milestone. I'm the one who has to do that explicitly." (owner, 2026-12-02, after a session labelled map #484 as the current milestone while writing spec #501; the label was taken off).
-- **Enforced by:** no tool; by hand.
+- **Why:** "No, I'll initiate the the milestone skill and then I'll t say everything I was just saying out loud and then it will know and then follow that workflow." (owner, 2026-12-06, the grilling of #647). Before: "No, you don't get to change the milestone. I'm the one who has to do that explicitly." (owner, 2026-12-02, after a session labelled map #484 as the current milestone while writing spec #501; the label was taken off).
+- **Enforced by:** Claude Code starts the skill only for a typed line (`disable-model-invocation` in `tools/brain/skills/milestone/SKILL.md`); typing it through `kf-next --raw` or herdr, and running `milestone.py` without the owner's word: by hand.
 
 ### Only the owner publishes a Version
 
@@ -355,6 +355,13 @@ Nothing shows the test folder's key files or a test copy's config, settings are 
 
 - **Why:** the key files hold the indexer keys and the provider login.
 - **Enforced by:** `tools/brain/guard.py`, run by `.claude/settings.json` on Bash, Read and Grep (`failed_nzb`; `test_guard.py`).
+
+### After the guard refuses
+
+After the guard refuses a command, an agent uses the tool the refusal names or asks the owner, saying in plain words what it wants to do and what it recommends, and never reaches the same thing another way.
+
+- **Why:** "how do I know if if which tool it should use? I'm not a developer", then, told that the agent finds the safe way or asks in plain words: "Yeah, there's nine your suggestion" (owner, 2026-12-06; first suggested in #615).
+- **Enforced by:** no tool; by hand.
 
 ### Secrets stay out of both repos
 
@@ -374,38 +381,31 @@ Downloads and extracted archives go in their own folder and are read as untruste
 
 ### Resuming a session
 
-A session starts with the steps of [resume.md](../../../docs/agents/resume.md) and ends its first report with what to type next.
+A lead session started in the main checkout is handed one short page at its start (the Milestone, each open lead's "Next command" with its file, what waits on the owner, how far the checkout is behind main), does what [resume.md](../../../docs/agents/resume.md) says is left after it, reads the full ticket list only when the owner asks what is next, and ends its first report, when it has no task, with what to type next (a ticket in plain words, such as `work on #493`).
 
-- **Why:** [resume.md](../../../docs/agents/resume.md): the written records carry the work from one session to the next.
-- **Enforced by:** by hand (the `/kf` skill brings the session there).
+- **Why:** "i want to get rid of /kf now and also review all the other changes we made to save context update any old rules yes srule" (owner, 2026-12-06); "I think we should just get rid of uh KF altogether because the new status board and all that milestones and all the things we're doing pretty much replaces it, right?" (owner, 2026-12-06; the old start's steps cost a session about 14k tokens). Before: the written records carry the work from one session to the next.
+- **Enforced by:** `session_page.py`, a SessionStart hook (`test_session_page.py`, #663), hands over the page; the rest by hand.
 
 ### The handoff note holds state only
 
-`~/kaijuflow-notes/NEXT_SESSION.md` is the one state note, replaced not appended, holding only the current state (no rules) and pushed straight to the notes repo's `main` after every check and merge, stopped checks too, and every session that leads a spec or a side job keeps its own lines there until its work is complete (what is left issue by issue, where each piece is saved by branch and sha, progress file or patch, and the exact resume steps), committing and pushing all its work, or saving it as a patch in the notes repo, before a pause or a closed pane.
+The handoff note is `~/kaijuflow-notes/NEXT_SESSION.md`, a short index (Goal, one "Next command" line per open lead, state no lead owns), plus one file per open lead, `~/kaijuflow-notes/leads/<ticket>.md`, each replaced, not appended, and holding only the current state (no rules); a session reads its start page and only its own lead's file; the note is pushed straight to the notes repo's `main` after every check and merge, stopped checks too, pulling first; every session that leads a spec or a side job keeps its state in its own lead file, and only there, until its work is complete (what is left issue by issue, where each piece is saved by branch and sha, progress file or patch, and the exact resume steps), commits and pushes all its work, or saves it as a patch in the notes repo, before a pause or a closed pane, and when the work is complete removes its file and its "Next command" line.
 
-- **Why:** "save everything I need to save to resume everything in the handoff note for each new session until they done"; "YES SRULE UNTIL THEY COMPLETE" (owner, 2026-12-02: a pause until the allowance reset found a fix commit never pushed (#416) and a builder's edits uncommitted (#354)). Earlier: #117; a note pushed after every merge lets a stopped session resume (#279); rules kept in the note went stale beside this file (spec #298 story 45).
-- **Enforced by:** `unreported.py` (checks the note misses); `kf-next` refuses a note not pushed; each session's lines and saved work by hand.
+- **Why:** "Two questions for me one yes, two yes." (owner, 2026-12-06, one: change "reads the index" to "reads its start page", which gives the index in short, #669). Before: "update any old rules yes srule" (owner, 2026-12-06), for the split of the note: "why not do all 4?" (owner, 2026-12-03; a fresh session started near 75k tokens, partly because every lead read every other lead's section, 93 lines, about 9k tokens). Before: "save everything I need to save to resume everything in the handoff note for each new session until they done"; "YES SRULE UNTIL THEY COMPLETE" (owner, 2026-12-02: a pause until the allowance reset found a fix commit never pushed (#416) and a builder's edits uncommitted (#354)). Earlier: #117; a note pushed after every merge lets a stopped session resume (#279); rules kept in the note went stale beside this file (spec #298 story 45).
+- **Enforced by:** `unreported.py` (checks the note misses, dated by the index or any lead file); `kf-next` refuses an index or own lead file not pushed or over 4,000 characters (`test_kf_next.py`); `kf-save-notes` pushes only the files a session names, taking in what origin has first (`test_kf_save_notes.py`, #665); each session's lines and saved work by hand.
 
 ### Fresh sessions at stopping points
 
-At a stopping point the session updates "Next command", pushes the note and runs `kf-next "<task>"`, never mid-check, mid-merge, with a question or alert open or in a parallel build whose plan does not say so, and when the next step needs the owner it stops and `kf-alert`s instead.
+A session carries on with the next job until its context passes about 100k tokens; then at the next good pause it compacts with `kf-compact` when the same job goes on, or, when the job is finished, updates its own lead file and its "Next command" line in the index, pulls, pushes the note and runs `kf-next "<task>"`; from 150k it does so at the first safe moment; past 100k with a question left 50 minutes without an answer it saves the question, compacts and asks it again; never mid-check, mid-merge or while the owner is typing, never with a question or alert open except in that 50-minute case, no handoff in a parallel build whose plan does not say so, and when the next step needs the owner it stops and `kf-alert`s instead.
 
-- **Why:** "i want it to give me logical places it clears and starts a new session automatically"; "i dont want to have to type or hit enter" (owner, 2026-11-23).
-- **Enforced by:** `~/.local/bin/kf-next` (refuses uncommitted changes or an unpushed note).
+- **Why:** "Yes." (owner, 2026-12-06, asked to put the smart compact's numbers in as a srule: 100k, 150k and 50 minutes; #673). Before: "if we have slow context and we're able to do sessions longer then yeah switching less often makes sense as long as maybe you can do some type of smart compact hook", then "update any old rules yes srule" (owner, 2026-12-06: "we're using so much just going to new sessions"). Before: "i want it to give me logical places it clears and starts a new session automatically"; "i dont want to have to type or hit enter" (owner, 2026-11-23).
+- **Enforced by:** `kf-next` (refuses uncommitted changes, an index or own lead file not pushed or too long, a live check, a merge, an open question or typed text); `ctx_nudge.py` has a lead compact or hand off (from 100k tokens at a good pause, from 150k at the first safe moment, #673); carrying on until then, by hand.
 
 ### Alerts and questions
 
-A question goes through AskUserQuestion (in a grilling, the chat: [A grilling asks in chat](#a-grilling-asks-in-chat)) plus `kf-ask "<question>"`, cleared with `kf-ask clear` once answered, and the voice alert `~/.local/bin/kf-alert "<what to type next>"` is raised only when a long run or build stops for the owner, never for a question in a conversation the owner is having.
+Every question to the owner, in any session (a grilling, the Wayfinder, a retro or any other), is put in the chat, never in AskUserQuestion's boxes, at most four at a time, its facts checked first and explained in enough detail for someone who is not a developer to choose well, with `kf-ask "<question>"` beside it, cleared with `kf-ask clear` once answered, and the voice alert `~/.local/bin/kf-alert "<what to type next>"` is raised only when a long run or build stops for the owner, never for a question in a conversation the owner is having.
 
-- **Why:** "Sending me alerts for the voice about Wayfinder questions", then "No voice when I'm here" (owner, 2026-12-02, during the Wayfinder's grilling); before that, the owner may be away from the screen (#183: a blocked pane is answered, otherwise `kf-alert`).
-- **Enforced by:** no tool; by hand.
-
-### A grilling asks in chat
-
-Every grilling puts its questions in the chat, never in AskUserQuestion's boxes, so the owner answers them all in one voice-to-text message.
-
-- **Why:** "I want to talk here in one long voice to text"; "12, yes. Every grilling questions in chat." (owner, 2026-12-02, the Wayfinder's grilling).
-- **Enforced by:** no tool; by hand.
+- **Why:** "I always want to be asked in the chat for any session, like grilling, wayfinder, retro, whatever, and I want it to give me detailed information since I'm not a developer. so I can make an accurate choice." and "Number 3, make it an S rule." (owner, 2026-12-06, the Beta retro, #595: rounds of 7 to 12 questions lost answers, and an open question box held up the Installer's lead for 22 minutes). Before, for grillings alone: "I want to talk here in one long voice to text"; "12, yes. Every grilling questions in chat." (owner, 2026-12-02, the Wayfinder's grilling). On alerts: "Sending me alerts for the voice about Wayfinder questions", then "No voice when I'm here" (owner, 2026-12-02, during the Wayfinder's grilling); before that, the owner may be away from the screen (#183: a blocked pane is answered, otherwise `kf-alert`).
+- **Enforced by:** `guard.py` refuses AskUserQuestion (`test_guard.py`); the rest by hand.
 
 ### An owner's answer is written as given
 
@@ -428,12 +428,12 @@ A grilling's answers file (`grill-*.md`) is kept in the notes repo (`~/kaijuflow
 - **Why:** "Yes" (owner, 2026-12-02, item 5 of the retro of #394: four grilling files at the repo root rode on `title-lookup-369` to one merge from main, and fix-up 3 moved them to the notes repo).
 - **Enforced by:** `grillcheck.py` (`test_grill_check.py`, in `npm run check:brain`; #480).
 
-### Finished agents' panes close at the handoff
+### Finished agents' panes close at once
 
-A finished agent's pane, its report saved, stays open until the session hands off, and the handoff closes the finished agents' panes.
+A finished agent's pane closes at once when its work is merged (a spec's builder: into the integration branch, and pushed), everything is saved and nobody needs the agent any more, and none stays open to be read: what it has for the owner first goes to its lead, which tells them, or, with that lead gone, on the status board, with a `kf-alert` when it is a question.
 
-- **Why:** "it was okay that they closed, because sometimes I don't ever know whether if a pane can be closed or not, and I always have to ask, and it has to figure it out. But it was closing so fast that I didn't have a chance to read it" and "yeah, I guess we can go with A for now. I can always change that in the future." (owner, 2026-12-02, the retro of #394).
-- **Enforced by:** no tool; by hand.
+- **Why:** "Closing it at once is the new S rule, but have the agent before it closes give any relevant information to the lead uh agent that doesn't close so I know what it said so I have information. Or have it tell me something somewhere else so I can read it. But I don't want all these agents open." (owner, 2026-12-06). Before, the same day, with one to read left open under a red line: "I think it should close the agents not 30 minutes but immediately uh after it's merged and everything saved and whatever it doesn't need them anymore. Um unless it needs me to read something. And if it does need me to read something, it should ad alert me or make a red thing or something." and "I'm tired of always having to wonder w if agents can be closed or not." (owner, 2026-12-06, with 20 helpers open and 2 working; then "Yeah, S rule, yes."). Before, 30 minutes after the merge: "yes to all srule" (owner, 2026-12-06, asked whether a helper's window should close 30 minutes after its work is merged; #663). Before, at the handoff: "it was okay that they closed, because sometimes I don't ever know whether if a pane can be closed or not, and I always have to ask, and it has to figure it out. But it was closing so fast that I didn't have a chance to read it" and "yeah, I guess we can go with A for now. I can always change that in the future." (owner, 2026-12-02, the retro of #394).
+- **Enforced by:** `kf-close-panes` (`tools/brain/kf_close_panes.py`, `test_kf_close_panes.py`), run every minute by the systemd user timer `kf-close-panes.timer`; a pane it cannot judge stays open and is closed by hand (`kf-close-panes --dry` says why).
 
 ### The Wayfinder runs on Opus high
 
@@ -447,7 +447,7 @@ A session that runs `/mattpocock-skills:wayfinder` runs on Opus 5.5 at high effo
 When the owner says "note to self", what they say after it is an idea for the app's future: it becomes one GitHub issue labelled `idea`, on no map and with no triage label, its body quoting the owner's words with the date, and it is not worked on until the owner picks it up.
 
 - **Why:** "I'll be able to say note to self, and then after I say note to self, whatever I say after that goes into ideas I have for future things for the app." and, for where: "A GitHub issue each" (owner, 2026-12-02, picked over a line on map #484 and a notes file, since GitHub already holds the plans for after the Beta).
-- **Enforced by:** the status board shows only the current milestone's steps and `side-quest` and `chore` issues, so an `idea` issue is in none of its work (#501); `frontier.py` lists only the map's sub-issues; writing the issue, by hand.
+- **Enforced by:** the status board shows only the current milestone's steps and `side-quest` and `chore` issues, so an `idea` issue is in none of its work (#501); `frontier.py` lists only the maps' sub-issues and leaves `idea` issues out of its loose ends; writing the issue, by hand.
 
 ### The lead session says what it is doing
 

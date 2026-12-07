@@ -11,7 +11,7 @@
 
 import type { ArchiveInfo } from '../archive/index.js';
 import { hasVideoContent } from '../archive/index.js';
-import { VIDEO_EXTENSIONS } from './fileClassifier.js';
+import { VIDEO_EXTENSIONS, type ArchiveRelease } from './fileClassifier.js';
 
 /** The NZB's archive files, as the health check names them: the part whose header it read, and every archive file. */
 export interface ArchiveNames {
@@ -46,9 +46,9 @@ function isPlainPiece(name: string): boolean {
 /**
  * Why AltMount can't stream this archive, or null when it can. `info` is the
  * archive inspection (null when no provider could read the header); `names`
- * the NZB's archive files; `password` is the NZB's password, if it has one.
+ * the NZB's archive files; `release` the release they are; `password` is the NZB's password, if it has one.
  */
-export function whyAltMountCannotStream(info: ArchiveInfo | null, names: ArchiveNames, password?: string): string | null {
+export function whyAltMountCannotStream(info: ArchiveInfo | null, names: ArchiveNames, release: ArchiveRelease, password?: string): string | null {
   if (!info) return 'Archive header unreadable';
   // Encrypted with or without a password: not seen to play.
   if (info.encrypted) return password ? 'Encrypted archive (password in NZB)' : 'Encrypted archive (no password)';
@@ -62,7 +62,7 @@ export function whyAltMountCannotStream(info: ArchiveInfo | null, names: Archive
   if (info.format === 'unknown' || info.files.length === 0) return 'Archive header unreadable';
   // AltMount: "Only uncompressed files are supported".
   if (info.compression !== 'stored') return 'Compressed archive';
-  if (!hasVideoContent(info)) return 'No video files in archive';
+  if (!hasVideoContent(info, release)) return 'No video files in archive';
   return null;
 }
 
@@ -176,8 +176,8 @@ function isExtra(path: string): boolean {
 export type LackedBy = 'pack-of-other-episodes' | 'file-of-other-episodes' | 'extras';
 
 /**
- * Why the asked episode is not in this release (`names`: its video files, loose in the NZB or inside its one archive
- * set), and which rule says so, or null: AltMount would import it and its matcher find no file for the episode.
+ * Why the asked episode is not in this release (`names`: its video files, loose in the NZB or inside its
+ * archive when the list read is the whole release's, `listsWholeRelease`), and which rule says so, or null: AltMount would import it and its matcher find no file for the episode.
  * Refused only on clear evidence (#346, owner's decision of 2026-11-30; tightened by #461, "Tighten both", 2026-12-02):
  * - its files, even a single one, name episodes of the asked season in a form AltMount reads (SxxEyy, NxNN) and none
  *   is the asked one: the 2026 Soul Mate's BLOOM pack, S01E01 to S01E08, for the 2005 telenovela's S01E71; iVy's
@@ -203,7 +203,12 @@ export function whyReleaseLacksEpisode(names: string[], season: number, episode:
     : { reason: `${lacks}: its files name ${span}`, by: 'pack-of-other-episodes' };
 }
 
-/** The video files inside an archive (paths as the archive lists them), for `whyReleaseLacksEpisode`. */
+/** The video files inside an archive, as its header lists them. */
+export function archiveVideos(info: ArchiveInfo | null): ArchiveInfo['files'] {
+  return (info?.files ?? []).filter(f => VIDEO_EXTENSIONS.some(ext => f.name.toLowerCase().endsWith(ext)));
+}
+
+/** Their paths, for `whyReleaseLacksEpisode`. */
 export function archiveVideoNames(info: ArchiveInfo | null): string[] {
-  return (info?.files ?? []).map(f => f.name).filter(n => VIDEO_EXTENSIONS.some(ext => n.toLowerCase().endsWith(ext)));
+  return archiveVideos(info).map(f => f.name);
 }

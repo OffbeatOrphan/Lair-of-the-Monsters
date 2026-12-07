@@ -147,20 +147,21 @@ def table(limits, used):
     return lines
 
 
-def _compute(cfg, now):
-    """(limits, used, problem): the key file's limits read and the counts added up."""
+def _compute(cfg, now, more=()):
+    """(limits, used, problem): the key file's limits read and the counts added up, the requests in `more` too."""
     limits, problem = load_limits(limits_path(cfg))
     if problem:
         return None, None, problem
     standin = standin_requests(cfg['runs_root']) if cfg.get('runs_root') else []
-    return limits, usage(limits, standin, now), None
+    return limits, usage(limits, standin + list(more), now), None
 
 
-def rows(cfg, now=None):
+def rows(cfg, now=None, more=()):
     """([{'slug', 'name', 'search': {'used', 'limit', 'left'}, 'download': {...}, 'reset', 'timezone', 'since', 'oldest'}],
     None) for every indexer of the key file with limits, as the `usage` command counts them (`oldest`: usage's), or (None,
-    the problem sentence). The status board's allowance section (#496)."""
-    limits, used, problem = _compute(cfg, now or datetime.datetime.now(datetime.timezone.utc))
+    the problem sentence). `more`: requests counted besides the stand-in's, as requests_in gives them (the everyday
+    KaijuFlow's, #650). The status board's allowance section (#496)."""
+    limits, used, problem = _compute(cfg, now or datetime.datetime.now(datetime.timezone.utc), more)
     if problem:
         return None, problem
     return [{'slug': slug, 'name': lim['name'], 'reset': lim['reset'], 'timezone': lim['timezone'], 'since': used[slug]['since'],

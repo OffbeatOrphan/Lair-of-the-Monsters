@@ -160,22 +160,25 @@ try {
   });
 
   await check('two new passwords that differ, or one too short, say so and send nothing', async () => {
-    const { ctx, page } = await open({ token: user.token });
-    const asked = [];
-    page.on('request', (r) => { if (r.url().endsWith('/api/account/password')) asked.push(r.method()); });
-    const f = form(page);
-    await f.current.fill(user.password);
-    await f.next.fill('synthetic-password-5');
-    await f.again.fill('synthetic-password-6');
-    await f.save.click();
-    await page.getByText('The two new passwords differ.').waitFor();
-    await f.next.fill('abc');
-    await f.again.fill('abc');
-    await f.save.click();
-    await page.getByText('Use at least 4 characters, or leave it empty to keep the password.').waitFor();
-    assert.deepEqual(asked, []);
-    assert.equal(await f.next.inputValue(), 'abc');
-    await ctx.close();
+    // Each case in a form of its own (#589): after a failed Save, react-hook-form focuses the wrong field once more from
+    // a timer. Run late, between `fill`'s focus and its typing, it put the next password in the other field.
+    for (const { next, again, says } of [
+      { next: 'synthetic-password-5', again: 'synthetic-password-6', says: 'The two new passwords differ.' },
+      { next: 'abc', again: 'abc', says: 'Use at least 4 characters, or leave it empty to keep the password.' },
+    ]) {
+      const { ctx, page } = await open({ token: user.token });
+      const sent = [];
+      page.on('request', (r) => { if (r.method() === 'POST' && r.url().includes('/api/account/')) sent.push(r.url()); });
+      const f = form(page);
+      await f.current.fill(user.password);
+      await f.next.fill(next);
+      await f.again.fill(again);
+      await f.save.click();
+      await page.getByText(says).waitFor();
+      assert.deepEqual(sent, [], `"${says}" sends nothing`);
+      assert.equal(await f.next.inputValue(), next, 'what was typed stays');
+      await ctx.close();
+    }
   });
 
   await check('signed out, the page asks to sign in there, then offers the change; the credits show either way', async () => {

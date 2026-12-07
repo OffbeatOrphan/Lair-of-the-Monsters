@@ -67,13 +67,13 @@ export async function createFakeAltmount(listen) {
    * With a fake news server: an NZB naming one file, 3 segments, its articles on
    * the news server unless `dead` (articles missing, as on Newshosting in #189).
    */
-  const checkableNzb = (tag, fileName, { dead = false } = {}) => {
+  const checkableNzb = (tag, fileName, { dead = false, articleBytes = 750000 } = {}) => {
     const ids = [1, 2, 3].map(n => `${tag}-s${n}@fake`);
     if (!dead) for (const id of ids) news.articles.set(id, Buffer.alloc(200, 0x41));
     const subject = `[1/1] - &quot;${fileName.replace(/&/g, '&amp;')}&quot; yEnc (1/3)`;
     return `<?xml version="1.0" encoding="UTF-8"?>\n<nzb xmlns="http://www.newzbin.com/DTD/2003/nzb"><head><meta type="kf-tag">${tag}</meta></head>\n` +
       `<file poster="kf@fake" date="1700000000" subject="${subject}"><groups><group>alt.binaries.synthetic</group></groups><segments>` +
-      ids.map((id, i) => `<segment bytes="750000" number="${i + 1}">${id}</segment>`).join('') + `</segments></file>\n</nzb>\n`;
+      ids.map((id, i) => `<segment bytes="${articleBytes}" number="${i + 1}">${id}</segment>`).join('') + `</segments></file>\n</nzb>\n`;
   };
 
   /**
@@ -211,10 +211,10 @@ export async function createFakeAltmount(listen) {
       if (noMatch || src.noEpisodeFile) return json(200, { streams: [], _queue_item_id: src.queueId, _queue_status: 'completed', _cached: cached });
       // Pinned v0.4.0 StremioStreamsResponse: the queue fields sit next to `streams`.
       return json(200, {
-        streams: [{
-          url: `${base}/api/files/stream?path=${encodeURIComponent(offered)}&download_key=${DOWNLOAD_KEY}`,
+        streams: [offered, ...(src.beside ?? []).map(f => f.path)].sort().map(p => ({
+          url: `${base}/api/files/stream?path=${encodeURIComponent(p)}&download_key=${DOWNLOAD_KEY}`,
           title: src.title, name: 'AltMount',
-        }],
+        })),
         _queue_item_id: src.queueId, _queue_status: src.queueStatus ?? (cached ? 'completed' : 'streamable'), _cached: cached,
       });
     }
@@ -224,8 +224,9 @@ export async function createFakeAltmount(listen) {
       const asked = u.searchParams.get('path');
       const done = [...sources.values()].filter(s => s.completed);
       if (done.some(s => s.files.some(f => f.folder && f.folder === asked))) { res.writeHead(400, { 'Content-Type': 'text/plain' }); res.end('Cannot stream directory.'); return; }
-      const owner = done.find(s => s.files.some(f => f.path === asked));
-      const file = owner?.files.find(f => f.path === asked);
+      const filesOf = s => [...s.files, ...(s.beside ?? [])];
+      const owner = done.find(s => filesOf(s).some(f => f.path === asked));
+      const file = owner && filesOf(owner).find(f => f.path === asked);
       if (file && owner.fault) { fault(owner.fault, res, req); return; }
       // A stream that breaks mid-play (addMidStreamDrops): not the first-byte probe (bytes=0-0), which it answers.
       if (file && owner.midStreamDrops > 0 && req.method === 'GET' && req.headers.range !== 'bytes=0-0') {
@@ -258,6 +259,14 @@ export async function createFakeAltmount(listen) {
       sources.set(tag, { tag, title, files: [{ media, path: `/movies/${title}/${opts.file ?? `${tag}.mkv`}` }], queueId: nextQueueId++, submits: 0, completed: false });
       if (news) sources.get(tag).nzb = checkableNzb(tag, opts.file ?? `${title}.mkv`, opts);
       return `${base}/${tag}.nzb`;
+    },
+    /** Register a movie Source with a second video beside the film (`file`, `besideFile`: their names). As real AltMount
+     *  v0.4.0 does (`listStremioMediaFiles`), the reply offers both, sorted by name (#614). */
+    addMovieBeside(tag, title, media, file, besideFile, besideMedia) {
+      // A film's size by the NZB's count: real AltMount drops a file named as a sample up to 200 MiB (#624).
+      const nzb = this.addMovie(tag, title, media, { file, articleBytes: 1_000_000_000 });
+      sources.get(tag).beside = [{ media: besideMedia, path: `/movies/${title}/${besideFile}` }];
+      return nzb;
     },
     /**
      * Register a TV Source: one episode, or a season pack when several. episodes: [{season, episode, media, name?}]

@@ -1,0 +1,25 @@
+{
+ "t": "2026-12-03T19:28:30.224Z",
+ "clues": {
+  "articles-missing": {
+   "The.Lion.King.2019.2160p.UHD.BluRay.Remux.HEVC.HDR.TrueHD.Atmos7.1-4K4U": {
+    "answer": "yes",
+    "facts": [
+     "STAT of 40 of 75173 articles of 140 files (par2 left out): 11 missing (430 when asked twice), 0 other answers; the sweep stopped once 10 had not answered 223",
+     "281824d9aca1eb9dd82ce336b000ce3c.10: 11 of the 40 articles asked missing"
+    ]
+   }
+  },
+  "segment-crc-bad": {
+   "The.Lion.King.2019.2160p.UHD.BluRay.Remux.HEVC.HDR.TrueHD.Atmos7.1-4K4U": {
+    "answer": "can't tell",
+    "facts": [
+     "BODY of articles 1, 271, 541 of 281824d9aca1eb9dd82ce336b000ce3c.10 (541 articles), checked in memory and dropped",
+     "281824d9aca1eb9dd82ce336b000ce3c.10 article 1: size and CRC32 match its trailer",
+     "281824d9aca1eb9dd82ce336b000ce3c.10 article 271: answer 430, not read",
+     "281824d9aca1eb9dd82ce336b000ce3c.10 article 541: size and CRC32 match its trailer"
+    ]
+   }
+  }
+ }
+}

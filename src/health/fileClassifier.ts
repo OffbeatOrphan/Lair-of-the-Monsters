@@ -26,6 +26,12 @@ export function extractFilename(subject: string): string {
   if (bracketMatch) {
     return bracketMatch[1];
   }
+  // A RAR set's part past .r99 (.s00, .s01 ...), only where nothing else names the file, [name.s00]-[6/13] - "" (#617):
+  // a bracket can also hold the release's season ([Show.S01]).
+  const sNN = subject.match(/\[([^\]]+\.s\d{2})\]\s*-\s*\[\d+\/\d+\]\s*-\s*""/i);
+  if (sNN) {
+    return sNN[1];
+  }
 
   // No quotes or brackets - clean up the subject line
   // Remove leading brackets like [01/47] and trailing segment info like (1/96)
@@ -41,49 +47,94 @@ export function extractFilename(subject: string): string {
 /** Supported video container extensions (shared across health check and archive inspection). */
 export const VIDEO_EXTENSIONS = ['.mkv', '.mp4', '.avi', '.m4v', '.ts', '.m2ts', '.wmv', '.webm', '.mov', '.mpg', '.mpeg'];
 
+const hasVideoExtension = (name: string): boolean => VIDEO_EXTENSIONS.some(ext => name.toLowerCase().endsWith(ext));
+const samplesIn = (name: string): number => name.toLowerCase().split('sample').length - 1;
+const namesSample = (name: string): boolean => samplesIn(name) > 0;
+const baseName = (path: string): string => path.slice(path.lastIndexOf('/') + 1);
+
+/** The whole word "sample", as AltMount v0.4.0 matches it (`sampleProofPattern`): not "samples" or "samplemovie". */
+const SAMPLE_WORD = /(^|[^a-z0-9])sample([^a-z0-9]|$)/i;
+/** AltMount v0.4.0 drops a file with that word in its name up to this size (`isSampleOrProof`). */
+const ALTMOUNT_SAMPLE_BYTES = 200 * 1024 * 1024;
+/** The NZB counts a file's bytes as posted, a few percent more than the file has. */
+const POSTED = 1.05;
+/** A video named as a sample is a clip when something else in the release is more than this many times its size. */
+const CLIP_PART = 3;
+/** A file name's episode: S01E05, S0105, 1x05. */
+const EPISODE_MARK = /(?:^|[^a-z0-9])(s\d{1,2}e?\d{2,3}|\d{1,2}x\d{2,3})(?![0-9])/i;
+const episodeMark = (name: string): string | undefined => EPISODE_MARK.exec(name)?.[1].toLowerCase().replace(/(?<=s\d{2})e/, '');
+
+const altMountKeeps = (name: string, bytes: number): boolean =>
+  !SAMPLE_WORD.test(baseName(name)) || bytes > ALTMOUNT_SAMPLE_BYTES;
+
 /**
- * Check if a file is a video file based on extension
- * Excludes sample files which are preview clips, not the actual content
+ * Check if a file is a video file based on its name alone: one named as a sample is not
+ * (`videoFilesOf` tells a film or episode with "Sample" in its own title from a clip).
  */
 export function isVideoFile(subject: string): boolean {
-  const filename = extractFilename(subject).toLowerCase();
+  const filename = extractFilename(subject);
+  return hasVideoExtension(filename) && !namesSample(filename);
+}
 
-  // Skip sample files - these are preview clips, not the actual episode/movie
-  if (filename.includes('sample')) {
-    return false;
-  }
+/** A file named "sample" more often than its release is the release's clip: `The.Sample.2026-sample.mkv` (#624). */
+const ownTitle = (path: string, releaseName: string): boolean => samplesIn(baseName(path)) <= samplesIn(releaseName);
 
-  // Check if filename ends with a video extension
-  return VIDEO_EXTENSIONS.some(ext => filename.endsWith(ext));
+/**
+ * The NZB's loose video files, without the samples. One with "sample" in its name counts only as a film or episode of
+ * that title (#624): the release is named so too, or it is an episode of a pack that no other video there names. It must
+ * also be no small clip beside the rest of the release, and one AltMount keeps.
+ */
+export function videoFilesOf<T extends { subject: string; segments: Array<{ bytes: number }> }>(files: T[], releaseName = ''): T[] {
+  const nameOf = (f: T) => extractFilename(f.subject);
+  const videos = files.filter(f => hasVideoExtension(nameOf(f)));
+  const plain = videos.filter(f => !namesSample(nameOf(f)));
+  if (plain.length === videos.length) return videos;
+  const marks = plain.map(f => episodeMark(nameOf(f)));
+  const ownEpisode = (name: string) => marks.some(Boolean) && !!episodeMark(name) && !marks.includes(episodeMark(name));
+  const titled = videos.filter(f => !plain.includes(f) && (namesSample(releaseName) ? ownTitle(nameOf(f), releaseName) : ownEpisode(nameOf(f))));
+  if (titled.length === 0) return plain;
+  const largest = Math.max(postedBytes(files.filter(f => isCompressedArchive(f.subject))), ...files.map(f => postedBytes([f])));
+  const kept = titled.filter(f => postedBytes([f]) * CLIP_PART >= largest && altMountKeeps(nameOf(f), postedBytes([f]) / POSTED));
+  return videos.filter(f => plain.includes(f) || kept.includes(f));
+}
+
+/** The files' bytes by the NZB's count. */
+export function postedBytes(files: Array<{ segments: Array<{ bytes: number }> }>): number {
+  return files.reduce((sum, f) => sum + f.segments.reduce((s, seg) => s + seg.bytes, 0), 0);
 }
 
 /**
- * Extract the video container type from an NZB subject line.
- * Returns the extension uppercased (e.g. 'MKV', 'MP4') or undefined if not a video file.
+ * The video to play of those AltMount offers, by their names alone: the first that is no sample (#614). In a release with
+ * "Sample" in its own name, the first not named so more often than the release, nor, with a choice left, starting or
+ * ending in the word (#624). Only the whole word counts, as for AltMount; with nothing else offered, the first.
  */
-export function getVideoContainerType(subject: string): string | undefined {
-  const filename = extractFilename(subject).toLowerCase();
-  if (filename.includes('sample')) return undefined;
-  for (const ext of VIDEO_EXTENSIONS) {
-    if (filename.endsWith(ext)) return ext.slice(1).toUpperCase();
-  }
-  return undefined;
+export function videoOverSample(offered: string[], releaseName: string): string | undefined {
+  const words = (name: string) => name.split(/[^a-z0-9]+/i).filter(w => w.toLowerCase() === 'sample').length;
+  const orAll = (some: string[], all: string[]) => (some.length > 0 ? some : all);
+  const named = orAll(offered.filter(p => words(baseName(p)) <= words(releaseName)), offered);
+  return orAll(named.filter(p => !/^sample[^a-z0-9]|[^a-z0-9]sample\.[^.]+$/i.test(baseName(p))), named)[0];
 }
 
+/** The release an archive is from: its name, and the archive files' bytes by the NZB's count. */
+export interface ArchiveRelease { name?: string; bytes: number }
+
 /**
- * Extract the video container type from archive file listings.
- * Returns the first video file's extension uppercased, or undefined if none found.
+ * The videos an archive lists, without the samples. One with "sample" in its name counts when the release is named so too
+ * and AltMount keeps it (#624); the 7z parser gives no sizes, so there the archive's own size stands in.
  */
-export function getContainerFromArchiveFiles(files: { name: string }[]): string | undefined {
-  for (const file of files) {
-    const lower = file.name.toLowerCase();
-    if (lower.includes('sample')) continue;
-    for (const ext of VIDEO_EXTENSIONS) {
-      if (lower.endsWith(ext)) return ext.slice(1).toUpperCase();
-    }
-  }
-  return undefined;
+export function videosInArchive<T extends { name: string; size: number }>(listed: T[], release: ArchiveRelease): T[] {
+  return listed.filter(f => hasVideoExtension(f.name)
+    && (!namesSample(f.name) || (ownTitle(f.name, release.name ?? '') && altMountKeeps(f.name, f.size || release.bytes / POSTED))));
 }
+
+/** The container type a video file's name gives: its extension uppercased (e.g. 'MKV', 'MP4'), undefined with none. */
+export function containerTypeOf(name: string | undefined): string | undefined {
+  return VIDEO_EXTENSIONS.find(ext => name?.toLowerCase().endsWith(ext))?.slice(1).toUpperCase();
+}
+
+/** A random (lower-cased) file name's stem, hex or alphanumeric. */
+export const RANDOM_STEM = '[a-z0-9]{16,}';
+const RANDOM_ARCHIVE = new RegExp(`^${RANDOM_STEM}(?:\\.\\d+)?$`);
 
 /**
  * Check if a file is a compressed archive
@@ -131,13 +182,8 @@ export function isCompressedArchive(subject: string): boolean {
     return true;
   }
 
-  // Obfuscated hash filenames with numeric extensions (hex or alphanumeric)
-  if (/^[a-z0-9]{16,}\.\d+$/.test(filename)) {
-    return true;
-  }
-
-  // Fully obfuscated hash filenames with no extension (hex or alphanumeric)
-  if (/^[a-z0-9]{16,}$/.test(filename)) {
+  // Obfuscated hash filenames with a numeric extension or none
+  if (RANDOM_ARCHIVE.test(filename)) {
     return true;
   }
 

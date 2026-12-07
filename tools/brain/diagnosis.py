@@ -20,6 +20,7 @@ import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # python3 -I leaves it off sys.path
+import batchgo  # noqa: E402
 import brainreport as br  # noqa: E402
 import casebook  # noqa: E402
 import caselog  # noqa: E402
@@ -82,11 +83,14 @@ def _reason(ev, release, step):
     return best[1] if best else ''
 
 
+TOO_SHORT = 'too short for the title'  # how the why of a play whose video cannot be the title starts (quickcheck.too_short)
+
+
 def failures(ev):
     """The failures of one play: one per Source that failed for it (AltMount refused it, or it failed after its check),
     in the order they failed, and one for the play itself when no Source failed (nothing to play, a fail before any
-    Source, a slow play) or when the wrong title played (story 71: its refused Sources are their own failures, check
-    misses or Regenerations, as video came). Each: release, kind, step (the failing step line or None), where, reason."""
+    Source, a slow play) or when the wrong title played, or a video too short to be the title (#611; story 71: its
+    refused Sources are their own failures, check misses or Regenerations, as video came). Each: release, kind, step (the failing step line or None), where, reason."""
     o = ev.meta.get('outcome') or {}
     if not ev.meta.get('kept_because'):
         return []  # a play that went fine (a Drill-down keeps its folder too, #272) has no failure
@@ -96,22 +100,25 @@ def failures(ev):
         play_kind = 'nothing to play'
     else:
         play_kind = None
+    wrong_video = play_kind == 'wrong title' or (play_kind == 'fail' and (o.get('why') or '').startswith(TOO_SHORT))
     out = []
     for f in ev.meta.get('failed_sources') or []:
         if f.get('failed') not in ('play', 'import'):
             continue  # a Source its Play-time check stopped is the check working, not a failure
         release = f['release']
         step = _failing_step(ev, release)
-        kind = play_kind if play_kind in ('fail', 'nothing to play') else \
+        kind = play_kind if play_kind in ('fail', 'nothing to play') and not wrong_video else \
             ('check miss' if _checked(ev, release) else 'regeneration')
         out.append({'release': release, 'kind': kind, 'step': step, 'where': _line(step) if step else 'none',
                     'reason': _reason(ev, release, step)})
-    if out and play_kind != 'wrong title':
+    if out and not wrong_video:
         return out
     steps = [s for s in ev.steps if br.step_name(s) not in LIST_OWN + EVENTS + SEARCH_LINES]  # the last step line
     step = steps[-1] if steps else None
     kind = play_kind or ('slow play' if o.get('slow') else br.current_name(ev.meta.get('kept_because')) or 'fail')
     reason = o.get('why') or '' if play_kind else ''
+    if reason.startswith(TOO_SHORT):  # one cause, one fingerprint: judged by its length or by its size
+        reason = TOO_SHORT
     if kind == 'slow play':
         step, reason = _slow(ev, steps) or (step, reason)
     return out + [{'release': None, 'kind': kind, 'step': step, 'where': _line(step) if step else 'none', 'reason': reason}]
@@ -310,12 +317,41 @@ def diagnose_stored(folder, entries=None, library=None, rules=None):
     return dict(result, earlier=earlier)
 
 
+def explained(f):
+    """Whether a failure's cause is known: found by its own confirming test, or `solved` in its Case log (mark_solved)."""
+    return f['verdict'] == 'found' or bool(f.get('solved'))
+
+
+def mark_solved(summary, run_dir, solved):
+    """Puts `solved` (the Casebook entry) on each failure of a check's summary that Diagnosis did not find and its Case
+    log solved (caselog.solved), and counts it so; the failures of an earlier check solved since too (#612)."""
+    for p in summary.get('plays') or []:
+        for f in p['failures']:
+            entry = solved.get((os.path.abspath(os.path.join(run_dir, p['evidence'])), f.get('release')))
+            if entry and f['verdict'] != 'found':
+                f['solved'], f['says'] = entry, f'solved before: {entry} (its Case log proved it on this failure)'
+    fs = [f for p in summary.get('plays') or [] for f in p['failures']]
+    if summary.get('counts'):
+        summary['counts'].update(unexplained=sum(1 for f in fs if not explained(f)), solved=sum(1 for f in fs if f.get('solved')))
+    return summary
+
+
+def solved_failures(cases, book, library):
+    """caselog.solved over the Casebook's entries whose confirming test runs (an entry with none is only suspected)."""
+    import drill  # noqa: PLC0415  (it imports this module)
+    if cases is None:
+        return {}
+    library = clues.CLUES if library is None else library
+    return caselog.solved(cases, {i for i, e in casebook.load(book)[0].items() if drill.runnable(e, library)})
+
+
 def counts(plays):
     """The report's numbers over a check's answers (story 57)."""
     fs = [f for p in plays for f in p.get('failures') or []]
     return {'failures': len(fs), 'new': sum(1 for f in fs if not f['leads']), 'matched': sum(1 for f in fs if f['leads']),
             'proved': sum(1 for f in fs if f['verdict'] == 'found'),
-            'unexplained': sum(1 for f in fs if f['verdict'] != 'found'),
+            'unexplained': sum(1 for f in fs if not explained(f)),
+            'solved': sum(1 for f in fs if f.get('solved')),
             'suspected': sum(1 for f in fs if f['verdict'] == 'suspected'),
             'unreadable': sum(1 for p in plays if p.get('error'))}
 
@@ -491,7 +527,7 @@ def _start_agent(summary, run_dir, cases, agent, alert):
     except Exception as e:  # noqa: BLE001  (the check's report comes first; the line says so)
         started, error = None, br.scrub_text(f'{type(e).__name__}: {e}')
     summary['agent'] = {'started': started, 'error': error, 'cases': waiting}
-    n = sum(1 for p in summary['plays'] for f in p['failures'] if f['verdict'] != 'found')
+    n = sum(1 for p in summary['plays'] for f in p['failures'] if not explained(f))
     logs = f"Case log{'s' if len(waiting) > 1 else ''} {', '.join(waiting)}"
     line = f"Diagnosis: {br.plural(n, 'failure')} in {os.path.basename(os.path.normpath(run_dir))} " \
            f"{'has' if n == 1 else 'have'} no proved cause; "
@@ -543,6 +579,7 @@ def after_check(run_dir, runs_root, entries=None, library=None, rules=None, usen
     summary['fixes'] = fixing.after_check(run_dir, stored_plays(run_dir), book, tracker)
     if cases is not None:
         summary['cases'] = open_cases(run_dir, cases, library)
+        mark_solved(summary, run_dir, solved_failures(cases, book, library))
         summary['open_cases'] = caselog.count_open(cases)
         _start_agent(summary, run_dir, cases, agent, alert)
     summary['scoreboard'] = score(run_dir, runs_root, summary, library, book, cases)
@@ -553,12 +590,12 @@ def after_check(run_dir, runs_root, entries=None, library=None, rules=None, usen
 def score(run_dir, runs_root, summary, library, book, cases):
     """The scoreboard's four extra numbers (story 58, scoreboard.score) for a check just diagnosed."""
     name = os.path.basename(os.path.normpath(run_dir))
-    earlier = []
+    earlier, solved = [], solved_failures(cases, book, library)
     for d in stored_checks(runs_root):
         other = os.path.basename(os.path.normpath(d))
         s = br.read_json(os.path.join(d, STORED)) if other < name else None
         if s is not None:
-            earlier.append((other, s))
+            earlier.append((other, mark_solved(s, d, solved)))
     earlier.sort(key=lambda e: e[0])
     return scoreboard.score(name, summary, stored_plays(run_dir), clues.CLUES if library is None else library, earlier,
                             casebook.load(book)[0], None if cases is None else caselog.logs(cases))
@@ -576,7 +613,7 @@ def report_section(summary, error=None):
     c = summary['counts']
     open_ = summary.get('open_cases')
     lines.append(f"{br.plural(c['failures'], 'failure')}: {c['new']} new, {c['matched']} matched, {c['proved']} proved, "
-                 f"{c['unexplained']} unexplained; open Case logs: {'not kept' if open_ is None else open_}.")
+                 + (f"{c['solved']} solved before, " if c.get('solved') else '') + f"{c['unexplained']} unexplained; open Case logs: {'not kept' if open_ is None else open_}.")
     lines.append('')
     for p in summary['plays']:
         if p.get('error'):
@@ -640,10 +677,21 @@ def record(run_dir, folder=casebook.FOLDER):
     """Puts a diagnosed check on the Casebook: every proved lead's occurrence in its entry's `seen` (with the rules
     version), every ruled-out lead in its entry's Ruled out, then the index written again. An occurrence or line already
     there is not added twice. Returns {entry id: {'seen': n, 'ruled_out': n}}. The check's own run leaves the Casebook
-    alone (the repository stays clean for the next check's preflight): run this, then commit the entries."""
+    alone (the repository stays clean for the next check's preflight): run this, then commit the entries. A fix proved by its
+    play in a batch (#667) is written once it is in main as it was played; before that batchgo.NotYet, and nothing is written."""
     entries, problems = casebook.load(folder)
     if problems:
         raise casebook.FormatError('\n'.join(problems))
+    summary = br.read_json(os.path.join(run_dir, STORED)) or {}
+    marked = summary.get('drill')
+    if marked and 'marks' in marked and not marked.get('error'):
+        # marked again with the Casebook as it is now (#362): an entry may have learnt since what its fix accepts
+        import drill  # drill imports this module
+        suspects = marked.get('suspects') or []
+        marked = drill.mark(run_dir, suspects, folder)
+        if marked.get('batch') and any(m['result'] == 'proved fixed' for m in marked['marks']):
+            why = batchgo.went_in(marked['batch']['fixes'])
+            marked = drill.mark(run_dir, suspects, folder, no_proof=why) if why else marked
     texts = {}
     for i, e in entries.items():
         with open(os.path.join(folder, e['file'])) as f:
@@ -677,12 +725,6 @@ def record(run_dir, folder=casebook.FOLDER):
         if slot['seen'] or slot['ruled_out']:
             _add_to_entry(os.path.join(folder, entries[i]['file']), slot['seen'], slot['ruled_out'])
             out[i] = {'seen': len(slot['seen']), 'ruled_out': len(slot['ruled_out'])}
-    summary = br.read_json(os.path.join(run_dir, STORED)) or {}
-    marked = summary.get('drill')
-    if marked and 'marks' in marked and not marked.get('error'):
-        # marked again with the Casebook as it is now (#362): an entry may have learnt since what its fix accepts
-        import drill  # drill imports this module
-        marked = drill.mark(run_dir, marked.get('suspects') or [], folder)
     # a Drill-down's marks first (#272): a comeback it reopened is then not reopened again by its fix
     for i, changed in fixing.record_drill(marked, folder).items():
         out.setdefault(i, {'seen': 0, 'ruled_out': 0})['drill'] = changed
@@ -737,9 +779,16 @@ def main(argv):
         for line in fixing.report_lines(fixes) or ['No proved cause: nothing to fix.']:
             print(line)
         return 0
+    use = __doc__.strip().split('\n\n')[1]
+    if '-h' in argv[1:] or '--help' in argv[1:]:
+        print(use)
+        return 0
     if len(argv) < 2 or argv[1] not in ('diagnose', 'record', 'refingerprint') or \
             len(argv) > 3 or (argv[1] != 'refingerprint' and len(argv) != 3):
-        print(__doc__.strip().split('\n\n')[1], file=sys.stderr)
+        print(use, file=sys.stderr)
+        return 2
+    if len(argv) == 3 and not os.path.isdir(argv[2]):  # a mistyped flag too
+        print(f'No such folder: {argv[2]}\n{use}', file=sys.stderr)
         return 2
     if argv[1] == 'refingerprint':
         root = argv[2] if len(argv) == 3 else os.path.expanduser('~/kaijuflow-notes/brain-runs')
@@ -751,7 +800,12 @@ def main(argv):
         return 0
     folder = argv[2]
     if argv[1] == 'record':
-        for i, n in record(folder).items():
+        try:
+            recorded = record(folder)
+        except batchgo.NotYet as e:
+            print(f'Nothing was written: {e}. This play proves its fix once that is in main with no new commit; run this again then.')
+            return 1
+        for i, n in recorded.items():
             print(f"{i}: {br.plural(n['seen'], 'occurrence')} added, {br.plural(n['ruled_out'], 'ruled-out line')} added"
                   + ''.join(f"; {what}: {', '.join(n[k])}" for k, what in (('drill', 'Drill-down'), ('fixes', 'fixes'))
                             if n.get(k)))

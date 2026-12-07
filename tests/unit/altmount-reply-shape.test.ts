@@ -28,3 +28,42 @@ test('queue fields inside a stream entry are not the contract', () => {
   const old = JSON.stringify({ streams: [{ url: url('/m.mkv'), _queue_status: 'completed', _cached: true }] });
   assert.equal(readyMediaOf(old, BASE), null);
 });
+
+// AltMount lists a release's videos by name and keeps a sample over 200 MiB, so a sample can come first (#614).
+const offering = (folder: string, ...names: string[]) => JSON.stringify({
+  streams: names.map(n => ({ url: url(`/complete/kaijuflow/${folder}/${n}`), title: n, name: 'AltMount' })),
+  _queue_item_id: 7, _queue_status: 'streamable', _cached: false,
+});
+const picked = (release: string, ...names: string[]) =>
+  readyMediaOf(offering(release, ...names), BASE, release)?.videoPath.split('/').pop();
+
+test('a film is picked over the sample listed before it', () => {
+  assert.equal(picked('Unabomber.2026.2160p.MULTI.WEB-DL.SDR.H265-AOC', 'Sample.mkv', 'Unabomber.2026.2160p.MULTI.WEB-DL.SDR.H265-AOC.mkv'),
+    'Unabomber.2026.2160p.MULTI.WEB-DL.SDR.H265-AOC.mkv');
+});
+
+test('an episode is picked over the sample listed before it', () => {
+  assert.equal(picked('show.s01e02', 'show.s01e02-sample.mkv', 'show.s01e02.mkv'), 'show.s01e02.mkv');
+});
+
+test('a sample is picked when nothing else is offered', () => {
+  assert.equal(picked('Movie.2026.1080p', 'Sample.mkv'), 'Sample.mkv');
+  assert.equal(picked('Movie.2026.1080p', 'a-sample.mkv', 'b-sample.mkv'), 'a-sample.mkv');
+});
+
+test('a release with "Sample" in its own name is picked from as before', () => {
+  assert.equal(picked('The.Sample.2026.1080p', 'The.Sample.2026.1080p.mkv', 'Trailer.mkv'), 'The.Sample.2026.1080p.mkv');
+});
+
+test('a release with "Sample" in its own name is not played from its own sample (#624)', () => {
+  const film = 'The.Sample.2026.1080p-GRP';
+  assert.equal(picked(film, `${film}-sample.mkv`, `${film}.mkv`), `${film}.mkv`);
+  assert.equal(picked(film, 'grp-sample.mkv', `${film}.mkv`), `${film}.mkv`);
+  assert.equal(picked(film, 'The.Sample-sample.mkv', 'The.Sample.mkv'), 'The.Sample.mkv');
+});
+
+test('only the whole word is a sample, and only in the file\'s own name', () => {
+  assert.equal(picked('Movie.2026.1080p', 'Free.Samples.mkv', 'Other.mkv'), 'Free.Samples.mkv');
+  assert.equal(picked('Movie.2026.1080p', 'movie_SAMPLE_clip.mkv', 'movie_full.mkv'), 'movie_full.mkv');
+  assert.equal(readyMediaOf(offering('sample', 'a.mkv', 'b.mkv'), BASE, 'Movie.2026.1080p')?.videoPath, '/complete/kaijuflow/sample/a.mkv');
+});

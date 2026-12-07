@@ -5,7 +5,10 @@ the server. Each part has its own tests (test_board_*.py).
     python3 -I -m unittest discover -s tools/brain -p 'test_statusboard.py'
 """
 import colorsys
+import contextlib
+import copy
 import html
+import io
 import json
 import os
 import re
@@ -24,6 +27,8 @@ import board_samples as s
 import board_snapshot as bs
 import board_feeds
 import kf_agent_record
+import kf_state
+import milestone
 import statusboard as sb
 
 
@@ -57,11 +62,11 @@ class PageFromSnapshot(unittest.TestCase):
         for said in ('Main quest', 'The Lantern release', 'Path 1', 'Path 2', 'The token bucket', 'Retry on a busy answer',
                      'Barrier · lifts when #812 The token bucket is done',
                      'Barrier lifted · #801 A cache for the lookups is done', 'The lamp fixes the release needs',
-                     'Then: an agent does it.', '/kf #821',
+                     'Then: an agent does it.', 'work on #821',
                      'Building the token bucket',  # the now-file's objective
                      'The cache layer merged this morning, so the token bucket could start.'):
             self.assertIn(said, quest)
-        self.assertIn('<code>/kf #821</code>', section(self.page, 'quest'))
+        self.assertIn('<code>work on #821</code>', section(self.page, 'quest'))
         agents = text_of(section(self.page, 'agents'))
         for said in ('build-812', 'Building #812: the token bucket', 'working', 'review-831', 'asking you', 'build-801',
                      'finished', 'Slice 2 of 4: the refill test passes'):
@@ -72,9 +77,9 @@ class PageFromSnapshot(unittest.TestCase):
                      '#851 Spell the wick sizes one way'):
             self.assertIn(said, side)
         chores = text_of(section(self.page, 'chores'))
-        self.assertIn('Delete the merged branches Say in any session: delete the 37 merged branches', chores)
+        self.assertIn('Delete the merged branches Say in any session: delete the 37 merged branches (#860)', chores)
         checks = text_of(section(self.page, 'checks'))
-        for said in ('Full check', '2 of 20 titles done', 'Film 3', 'lampindexer', 'Quick check ✓ Fits now',
+        for said in ('Full check', '2 of 20 titles done', 'Film 3', 'lampindexer', "Quick check ✕ Can't start now A check is running.",
                      'lampindexer 127 searches, up to 100 downloads 673 searches, 0 downloads', '102 searches short'):
             self.assertIn(said, checks)
 
@@ -84,7 +89,7 @@ class PageFromSnapshot(unittest.TestCase):
         self.assertNotIn('#820', waits)  # a lead session is on #812: the objective is #812, which needs nobody's go
         no_lead = text_of(section(sb.page(s.snapshot(now=None)), 'waits'))
         self.assertIn('#820 Which lamps the release needs', no_lead)  # no lead: the paths' objective, which needs the owner
-        self.assertIn('/kf #820', no_lead)
+        self.assertIn('work on #820', no_lead)
         strip = re.search(r'<div class="strip"[^>]*>(.*?)</div><!--strip-->', self.page, re.S)
         self.assertIsNotNone(strip)
         self.assertLess(self.page.index('class="strip"'), self.page.index('id="quest"'))  # at the very top
@@ -144,19 +149,19 @@ class PageFromSnapshot(unittest.TestCase):
         page = sb.page(s.snapshot())  # the sample: GitHub not read since 8:02 PM
         said = "Couldn't read GitHub since 8:02 PM: HTTP 502. Showing what it said at 8:00 PM."
         self.assertIn(said, text_of(section(page, 'quest')))
-        self.assertIn(said, text_of(section(page, 'waits')))
+        self.assertIn(said, text_of(section(page, 'side')))
         self.assertNotIn(said, text_of(section(page, 'agents')))
         self.assertNotIn("Couldn't read", text_of(sb.page(s.snapshot(feeds={}))))
         self.assertIn('could not read (x)', text_of(sb.page(s.snapshot(errors=['Running check: could not read (x)']))))
 
     def test_no_milestone_and_a_quest_not_read_yet(self):
-        self.assertIn('No milestone is set', text_of(section(sb.page(s.snapshot(quest=s.NO_MILESTONE, now=None)), 'quest')))
+        self.assertIn('No Milestone is set', text_of(section(sb.page(s.snapshot(quest=s.NO_MILESTONE, now=None)), 'quest')))
         self.assertIn('not read yet', text_of(section(sb.page(s.snapshot(quest=None, now=None)), 'quest')))
 
     def test_four_paths_and_every_state(self):
         quest = section(sb.page(s.snapshot(quest=s.FOUR_PATHS)), 'quest')
         self.assertEqual(re.findall(r'data-path="(\d+)"', quest), ['1', '2', '3', '4'])
-        self.assertEqual(set(re.findall(r'data-state="([a-z-]+)"', quest)) - {'objective'}, set(bs.STATES))
+        self.assertEqual(set(re.findall(r'data-state="([a-z-]+)"', quest)) - {'objective'}, set(bs.STATES) - {bs.NEXT})  # a side quest's only
 
 
 class FakeGh:
@@ -164,7 +169,7 @@ class FakeGh:
     call fail as gh does when GitHub answers 502. `queries` keeps each GraphQL query asked."""
 
     def __init__(self):
-        self.calls, self.fail, self.queries = 0, False, []
+        self.calls, self.fail, self.queries, self.answer = 0, False, [], s.GRAPHQL
 
     def __call__(self, args):
         self.calls += 1
@@ -176,7 +181,7 @@ class FakeGh:
         self.queries.append(next(a[len('query='):] for a in args if a.startswith('query=')))
         if 'i880: ' in self.queries[-1]:  # the ticket a map piece waits on, off every path (board_quest)
             return json.dumps({'data': {'i880': {'issue': s.MAP_EXTRA[880]}}})
-        return json.dumps(s.GRAPHQL)
+        return json.dumps(self.answer)
 
 
 class GatherTheWholeBoard(unittest.TestCase):
@@ -207,7 +212,7 @@ class GatherTheWholeBoard(unittest.TestCase):
         self.herdr_fails = 0  # herdr's next answers that fail
         self.started = []  # the fixing agents started (#511)
         self.gather = sb.Gatherer(run_gh=self.gh, clock=lambda: self.clock[0], list_agents=self.herdr,
-                                  list_worktrees=lambda: [wt],
+                                  list_worktrees=lambda: {wt: 'review-1'},
                                   test_dir=os.path.join(d, 'td'), notes=d, runs=os.path.join(d, 'runs'),
                                   proc=os.path.join(d, 'proc'), fixes=os.path.join(d, 'state', 'fixes.json'),
                                   start_agent=lambda p: self.started.append(p) or 'started it')
@@ -253,10 +258,10 @@ class GatherTheWholeBoard(unittest.TestCase):
         self.assertNotIn('no AI usage', page)
         self.assertEqual(snap['side_quests'], s.SIDE_QUESTS)
         self.assertEqual(snap['chores'], s.CHORES)
-        self.assertIn("Fix PR #831 : it conflicts with main and its checks failed, so it can't merge. An agent does it. Say: fix PR #831 #850 Tidy the lamp test "
-                      'names Say: start side quest #850 #851 Spell the wick sizes one way', text_of(section(page, 'side')))
-        self.assertIn('Delete the merged branches Say in any session: delete the 37 merged branches Answer the lamp shop '
-                      'check-in Say in any session: the lamp shop check-in is fine', text_of(section(page, 'chores')))
+        self.assertIn("Fix PR #831 : it conflicts with main and its checks failed, so it can't merge. An agent does it. Say: fix PR #831 2 #850 Tidy the lamp test "
+                      'names Type /side-quest 1 2 in a new session to accept some. #851 Spell the wick sizes one way', text_of(section(page, 'side')))
+        self.assertIn('Delete the merged branches Say in any session: delete the 37 merged branches (#860) Answer the lamp shop '
+                      'check-in Say in any session: the lamp shop check-in is fine (#861)', text_of(section(page, 'chores')))
 
     def test_gh_is_asked_once_every_two_minutes_and_a_failure_keeps_the_last_facts(self):
         first = self.gather()
@@ -276,8 +281,53 @@ class GatherTheWholeBoard(unittest.TestCase):
         page = sb.page(snap)
         said = "Couldn't read GitHub since 8:17 PM: HTTP 502. Showing what it said at 8:14 PM."
         self.assertIn(said, text_of(section(page, 'quest')))
-        self.assertIn(said, text_of(section(page, 'waits')))
+        self.assertIn(said, text_of(section(page, 'side')))
         self.assertEqual(self.started, [])  # GitHub's own trouble: waited out, no agent
+
+    def test_a_milestone_command_makes_the_board_read_github_again_at_once(self):
+        # #656 (the owner: "there is no path"): milestone.py itself run, then the board's next reads, 10 s apart
+        def asked(after):
+            self.clock[0] += after
+            before = len(self.gh.queries)
+            self.gather()
+            return len(self.gh.queries) > before
+
+        def no_maps(args):
+            return json.dumps({'data': {'repository': {'l0': None, 'l1': None, 'l2': None, 'issues': {'nodes': []}}}})
+        self.gather()
+        self.assertFalse(asked(10))
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(milestone.main(['list'], run_gh=no_maps, notes=self.gather.notes), 0)
+        wrote = self.clock[0] + 5
+        os.utime(kf_state.path_of(os.path.join(self.gather.notes, 'board'), 'read-again'), (wrote, wrote))
+        # read at once, and again until a read began 20 s after it: GitHub's answer can lag behind a write
+        self.assertEqual([asked(10) for _ in range(5)], [True, True, True, False, False])
+        self.assertTrue(asked(sb.TRACKER_EVERY))
+        ahead = self.clock[0] + 3600  # written while the clock was wrong: never a reason to ask without end (#656 review)
+        os.utime(kf_state.path_of(os.path.join(self.gather.notes, 'board'), 'read-again'), (ahead, ahead))
+        self.assertEqual([asked(10) for _ in range(5)], [False] * 5)
+
+    def test_a_pr_whose_conflicts_github_does_not_know_yet_keeps_what_the_board_last_knew(self):
+        # #653 (the audit's PR #586 came and went): after a merge to main GitHub says UNKNOWN until it has worked it out
+        box = 'Fix PR #831 : it conflicts with main'
+
+        def read(mergeable, after=sb.TRACKER_EVERY, head='a1'):
+            self.clock[0] += after
+            answer = copy.deepcopy(s.GRAPHQL)
+            answer['data']['asks']['pullRequests']['nodes'][0].update(mergeable=mergeable, headRefOid=head)
+            answer['data']['asks']['pullRequests']['nodes'][0]['commits']['nodes'][0]['commit']['statusCheckRollup']['state'] = 'SUCCESS'
+            self.gh.answer = answer
+            return text_of(section(sb.page(self.gather()), 'side'))
+        self.assertNotIn(box, read('UNKNOWN'))  # nothing known yet
+        self.assertIn(box, read('CONFLICTING'))
+        self.assertIn(box, read('UNKNOWN'))
+        self.assertIn(box, read('UNKNOWN', after=10))  # the same answer read again
+        self.assertIn(box, read('UNKNOWN'))
+        self.assertNotIn(box, read('UNKNOWN', head='b2'))  # a push may have fixed it (#647 review)
+        self.assertNotIn(box, read('UNKNOWN', head='b2'))
+        self.assertIn(box, read('CONFLICTING', head='b2'))
+        self.assertNotIn(box, read('MERGEABLE'))
+        self.assertNotIn(box, read('UNKNOWN'))
 
     def test_a_gh_login_running_out_goes_to_the_strip(self):
         self.gather()
@@ -420,16 +470,21 @@ const asked = [], scrolls = [], board = {innerHTML: 'old contents'};
 let reloaded = false;
 const win = {scrollX: 0, scrollY: 1234, scrollTo: (x, y) => scrolls.push([x, y]),
   location: {reload: () => { reloaded = true; }}};
-const ctx = {window: win, location: win.location, scrollTo: win.scrollTo, setInterval: () => 0, Date, isNaN, String, Math, JSON,
-  document: {getElementById: id => id === 'board' ? board : null, querySelectorAll: () => []},
+// two specs' folds: the owner clicks #830's shut, then new contents come with both open again
+const clicks = [], fold = (n, open) => ({dataset: {fold: n}, open});
+let folds = [fold('830', true), fold('840', true)];
+const ctx = {window: win, addEventListener: (kind, f) => clicks.push(f), location: win.location, scrollTo: win.scrollTo, setInterval: () => 0, Date, isNaN, String, Math, JSON,
+  document: {getElementById: id => id === 'board' ? board : null, querySelectorAll: q => q.startsWith('details') ? folds : []},
   fetch: async url => { asked.push(url); const a = answers[url]; return {ok: true, json: async () => a, text: async () => a}; }};
 vm.createContext(ctx);
 vm.runInContext(script, ctx);
 (async () => {
+  clicks.forEach(f => f({target: {closest: q => q === 'details.mini>summary' ? {parentElement: folds[0]} : null}}));
+  folds = [fold('830', true), fold('840', true)];
   const first = await win.kfNews();
   const html1 = board.innerHTML;
   const second = await win.kfNews();
-  process.stdout.write(JSON.stringify({first, second, html1, asked, scrolls, reloaded}));
+  process.stdout.write(JSON.stringify({first, second, html1, asked, scrolls, reloaded, open: folds.map(f => f.open)}));
 })();
 """
 
@@ -449,6 +504,17 @@ class InPlaceUpdate(unittest.TestCase):
         self.assertEqual(got['first'], True)
         self.assertEqual(got['html1'], '<p>new contents</p>')
         self.assertEqual(got['scrolls'], [[0, 1234]])  # the scroll kept
+        self.assertEqual(got['open'], [False, True])  # a spec's fold the owner clicked stays so (#656)
         self.assertFalse(got['reloaded'])
         self.assertEqual(got['second'], False)  # the same stamp again: nothing swapped
         self.assertEqual(got['asked'], ['/stamp', '/board', '/stamp'])
+
+    def test_clicking_a_specs_fold_puts_no_tip_over_it(self):  # #656: the click focuses the summary
+        script = re.findall(r'<script>(.*?)</script>', sb.page(s.snapshot()), re.S)[1]
+        hook = r"""
+const vm = require('vm'), on = {}, T = {style: {}}, step = {querySelector: () => ({innerHTML: 'tip'}), getBoundingClientRect: () => ({left: 0, top: 0})};
+vm.runInNewContext(require('fs').readFileSync(0, 'utf8'), {document: {getElementById: () => T}, addEventListener: (k, f) => on[k] = f, innerWidth: 9, innerHeight: 9});
+const focus = summary => { on.focusin({target: {closest: q => q === 'summary' ? summary : step}}); return T.style.display; };
+console.log(focus(null), focus({}));"""
+        done = subprocess.run(['node', '-e', hook], input=script, capture_output=True, text=True, timeout=30)
+        self.assertEqual(done.stdout.split(), ['block', 'none'], done.stderr)

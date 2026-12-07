@@ -1,5 +1,9 @@
-name: Post-A4 single discovery-to-stream integration
-# Runs on every PR to main (and pushes to main), plus on demand.
+name: Big app test
+# The integration suites (tests/integration): a pretend KaijuFlow, clicked through and played. Every PR to main and push to
+# main, plus on demand. A change to only notes, rules or brain tools passes without running them (scripts/big-test.mjs, #514).
+# main's lock (branch protection) asks for each lane by its name: change the lanes or the name there too
+# (docs/agents/testing.md). No job waits for another (`needs`): GitHub lists a waiting job late, and prwatch.py knows to
+# wait for it only when main's lock names it.
 on:
   pull_request:
     branches: [main]
@@ -10,11 +14,21 @@ on:
 permissions:
   contents: read
 
+# A new push to a PR stops the run of the commit before; runs on main always finish.
+concurrency:
+  group: big-app-test-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
 jobs:
-  discovery-stream:
+  big-app-test:
+    name: Big app test (${{ matrix.lane }} of 4)
     if: github.repository == 'ReyesPascal/KaijuFlow'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        lane: [1, 2, 3, 4]
     env:
       NODE_ENV: test
     steps:
@@ -22,33 +36,45 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
+      # A PR's checkout is its merge with main, so its first parent is main; a push is compared with main before it.
+      - name: Does this change need the Big app test?
+        id: scope
+        env:
+          BASE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || github.event.before }}
+        run: |
+          needed="$(node scripts/big-test.mjs needed "$BASE" HEAD)"
+          echo "needed=$needed" | tee -a "$GITHUB_OUTPUT"
       - uses: actions/setup-node@v4
+        if: steps.scope.outputs.needed != 'no'
         with:
-          node-version: '20'
+          node-version: '24'
           cache: npm
       # Dependency retrieval/build occur BEFORE the sandbox and do not execute application modules.
       - name: Install locked build dependencies (no lifecycle scripts)
+        if: steps.scope.outputs.needed != 'no'
         run: npm ci --ignore-scripts --no-audit --no-fund
-      - name: Compile original application without starting it
+      - name: Compile the application without starting it
+        if: steps.scope.outputs.needed != 'no'
         run: npm run build
       # The browser suites (ui-*.mjs, #324) load the built settings app and run Playwright's Chromium.
       - name: Build the settings app
+        if: steps.scope.outputs.needed != 'no'
         run: |
           npm ci --prefix ui --no-audit --no-fund
           npm run build:ui
       - name: Install Playwright's Chromium and its system libraries
+        if: steps.scope.outputs.needed != 'no'
         run: npx playwright install --with-deps chromium-headless-shell
-      - name: Isolation proof, negative gate injection, and synthetic behavior
-        id: a4
-        continue-on-error: true
-        run: bash tests/integration/run-ci.sh
+      - name: Run this lane's suites, isolated from the network
+        if: steps.scope.outputs.needed != 'no'
+        run: |
+          suites="$(node scripts/big-test.mjs lane ${{ matrix.lane }} 4)"
+          echo "$suites"
+          bash tests/integration/run-ci.sh $suites
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: always() && steps.scope.outputs.needed != 'no'
         with:
-          name: integration-reports
+          name: integration-reports-${{ matrix.lane }}
           path: integration-results-*.json
           if-no-files-found: warn
           retention-days: 14
-      - name: Preserve gate and assertion failures as CI failures
-        if: steps.a4.outcome != 'success'
-        run: exit 1

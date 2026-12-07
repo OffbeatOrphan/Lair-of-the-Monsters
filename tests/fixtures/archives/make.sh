@@ -8,7 +8,8 @@
 # releases with no file for the asked episode (#461, made-up bytes; the names as the Health check and AltMount
 # listed them in brain-runs/2026-12-02T135955Z-full-check): iVy's Star Wars Clone Wars S01 RAR5 set, one file
 # S01E01-E10 in its folder, and TrashEnthusiast's Rent-a-Girlfriend S01 7z, only the NCED and NCOP under Extras; and
-# a made-up episode, Show.S01E01, as a 7z and a RAR5 set, the first archive of a season pack of one per episode.
+# a made-up episode, Show.S01E01, as a 7z and a RAR5 set, the first archive of a season pack of one per episode; and
+# a season pack of 4 episodes in one RAR5 set (#617).
 # Run from this folder: bash make.sh
 set -euo pipefail
 RAR=${RAR:-$HOME/.local/share/rarlab/rar/rar}
@@ -26,10 +27,11 @@ for e in 01.The.Gravity.of.Fate 02.Can.We.Save.Our.Souls 03.Deep.in.the.Hearts.M
 done
 ivy='Star Wars Clone Wars (2003) S01 1080p WEBRip 10bit EAC3 2 0 x265-iVy'
 mkdir "$work/$ivy" "$work/Extras"
-head -c 3000 /dev/urandom > "$work/$ivy/Star.Wars.Clone.Wars.S01E01-E10.Chapter.I.-Chapter.X.1080p.WEBRip.10bit.EAC3.2.0.x265-iVy.mkv"
+head -c 30000 /dev/urandom > "$work/$ivy/Star.Wars.Clone.Wars.S01E01-E10.Chapter.I.-Chapter.X.1080p.WEBRip.10bit.EAC3.2.0.x265-iVy.mkv"
 head -c 300 /dev/urandom > "$work/Extras/[TrashEnthusiast] Rent-a-Girlfriend - NCED (BD Remux 1080p FLAC) [7FAEAD98].mkv"
 head -c 300 /dev/urandom > "$work/Extras/[TrashEnthusiast] Rent-a-Girlfriend - NCOP (BD Remux 1080p FLAC) [1BD7D6C4].mkv"
 head -c 1500 /dev/urandom > "$work/Show.S01E01.1080p.WEB.H264-GRP.mkv"
+for e in 1 2 3 4; do head -c 3000 /dev/urandom > "$work/Show.S01E0$e.2160p.WEB.H265-GRP.mkv"; done
 rm -f ./*.7z ./*.7z.0* ./*.zip ./*.rar ./*.r0?
 here=$PWD
 (
@@ -50,8 +52,9 @@ here=$PWD
   "$RAR" a -idq -ma5 -m0 -psecret "$here/rar5-encrypted.rar" Movie.mkv     # data encrypted, names readable
   "$RAR" a -idq -ma5 -m0 -hpsecret "$here/rar5-encrypted-names.rar" Movie.mkv # headers encrypted too
   "$RAR" a -idq -ma5 -m0 "$here/rar5-nested.rar" Movie.rar
-  "$RAR" a -idq -ma5 -m0 -v1k "$here/star-wars-ivy.rar" "$ivy"     # .part1.rar ...: a folder of 1 file (#461)
+  "$RAR" a -idq -ma5 -m0 -v6k "$here/star-wars-ivy.rar" "$ivy"     # .part1.rar ...: a folder of 1 file, which fills the set as a real one does (#461, #617)
   "$RAR" a -idq -ma5 -m0 -v1k "$here/show-s01e01.rar" Show.S01E01.1080p.WEB.H264-GRP.mkv # .part1.rar, .part2.rar (#461 review)
+  "$RAR" a -idq -ma5 -m0 -v2k "$here/show-s01-pack.rar" Show.S01E0[1-4].2160p.WEB.H265-GRP.mkv # 4 episodes in one set; a part's header names one (#617)
   "$RAR4" a -idq -ma4 -m0 -v1k -vn "$here/rar4-stored.rar" Movie.mkv # old style: .rar, .r00, .r01 ...
   "$RAR4" a -idq -ma4 -m0 "$here/rar4-stored-single.rar" Movie.mkv     # one part, no volumes (#536)
   "$RAR4" a -idq -ma4 -m3 "$here/rar4-compressed.rar" Packable.mkv

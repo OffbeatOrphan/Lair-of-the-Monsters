@@ -39,7 +39,7 @@ def barrier(number, title, items, lifted=False, closed_at=None):
             'items': items}
 
 
-MILESTONE = {'number': 800, 'title': 'The Lantern release', 'url': url(800)}
+MILESTONE = {'number': 800, 'title': 'The Lantern release', 'url': url(800), 'done': [], 'finished': None}
 PATH_1 = {'n': 1, 'items': [
     step(801, 'A cache for the lookups', bs.DONE, story='Grilled on Monday.', closed_at='2026-12-01T15:00:00Z',
          purpose='Lookups are kept for a day.'),
@@ -53,9 +53,9 @@ PATH_1 = {'n': 1, 'items': [
     ]),
 ]}
 PATH_2 = {'n': 2, 'items': [
-    step(820, 'Which lamps the release needs', bs.NEEDS_YOU, what_to_do='Type in a new session: `/kf #820` (a grilling)',
+    step(820, 'Which lamps the release needs', bs.NEEDS_YOU, what_to_do='Type in a new session: `work on #820` (a grilling)',
          story='Opened from the map.', purpose='The lamps are sorted into must and later.'),
-    step(821, 'Lamp colours read from the file', bs.FREE, what_to_do='Type in a new session: `/kf #821`',
+    step(821, 'Lamp colours read from the file', bs.FREE, what_to_do='Type in a new session: `work on #821`',
          purpose='Each lamp keeps its colour.'),
     barrier(820, 'Which lamps the release needs', items=[
         step(None, 'The lamp fixes the release needs', bs.NOT_A_TICKET, what_to_do='The map gets a ticket for it.',
@@ -64,12 +64,24 @@ PATH_2 = {'n': 2, 'items': [
 ]}
 QUEST = {'milestone': MILESTONE, 'paths': [PATH_1, PATH_2],
          'objective': step(820, 'Which lamps the release needs', bs.NEEDS_YOU,
-                           what_to_do='Type in a new session: `/kf #820` (a grilling)', story='Opened from the map.')}
+                           what_to_do='Type in a new session: `work on #820` (a grilling)', story='Opened from the map.')}
 FOUR_PATHS = dict(QUEST, paths=[PATH_1, PATH_2,
                                 {'n': 3, 'items': [step(830, 'A stuck merge of the wicks', bs.STUCK,
                                                         what_to_do='Say: `fix PR #831`')]},
-                                {'n': 4, 'items': [step(840, 'Old lamp notes', bs.DONE, closed_at='2026-11-20T10:00:00Z')]}])
-NO_MILESTONE = {'milestone': None, 'paths': [], 'objective': None}
+                                {'n': 4, 'items': [step(840, 'Old lamp notes', bs.DONE, closed_at='2026-11-20T10:00:00Z'),
+                                                   dict(step(841, 'New lamp notes', bs.CLAIMED, what_to_do='Waits on #812 The token bucket.'),
+                                                        since='2026-12-02T17:09:00Z')]}])
+# a spec on the Road with its tickets' own paths (#656): two built, one being worked on and two held by it
+SPEC_STEP = dict(step(830, 'Spec: the wicks', bs.WORKING, what_to_do='On it: build-834 (#834).', purpose='New wicks for every lamp.'),
+                 tickets={'built': 2, 'of': 5, 'paths': [
+                     {'n': 'a', 'items': [
+                         dict(step(832, 'Cut the wicks', bs.DONE, purpose='Wicks come cut.'), linked=True, after=[]),
+                         dict(step(834, 'Dip the wicks', bs.WORKING, what_to_do='On it: build-834.', purpose='Wicks come dipped.'), linked=True, after=[]),
+                         dict(step(835, 'Pack the wicks', bs.HELD, what_to_do='An agent does it.', waits_on=[(834, 'Dip the wicks')]), linked=False, after=[]),
+                         dict(step(836, 'Weigh the wicks', bs.HELD, what_to_do='An agent does it.', waits_on=[(834, 'Dip the wicks')]), linked=False, after=[834])]},
+                     {'n': 'b', 'items': [dict(step(833, 'Name the wicks', bs.DONE, purpose='Each wick has a name.'), linked=False, after=[])]}]})
+SPEC_QUEST = dict(QUEST, paths=[PATH_1, PATH_2, {'n': 3, 'items': [SPEC_STEP]}])
+NO_MILESTONE = {'milestone': None, 'paths': [], 'objective': None, 'tickets': {}}
 
 
 def issue_node(number, title, state='OPEN', labels=(), body='', closed_at=None, blocked_by=(), assignees=()):
@@ -77,6 +89,12 @@ def issue_node(number, title, state='OPEN', labels=(), body='', closed_at=None, 
     return {'number': number, 'title': title, 'url': url(number), 'state': state, 'closedAt': closed_at, 'body': body,
             'labels': {'nodes': [{'name': n} for n in labels]}, 'assignees': {'nodes': [{'login': a} for a in assignees]},
             'blockedBy': {'nodes': list(blocked_by)}}
+
+
+def ticket_node(number, title, state='OPEN', blocked_by=(), comments=(), reason=None):
+    """A spec's ticket as board_quest._specs' answer gives it; `comments` (body, authorAssociation) each."""
+    return {'number': number, 'title': title, 'url': url(number), 'state': state, 'stateReason': reason, 'closedAt': None, 'body': '',
+            'blockedBy': {'nodes': list(blocked_by)}, 'comments': {'nodes': [{'body': b, 'authorAssociation': a} for b, a in comments]}}
 
 
 # the map labelled `milestone:current` as the tracker gives it: a done step and two held behind it; a grilling with a
@@ -106,12 +124,12 @@ AGENTS = [
     {'name': 'build-812', 'ticket': 812, 'doing': 'Building #812: the token bucket', 'status': 'working',
      'report': '/notes/build-800/report-812.md', 'progress': {'updated': '2026-12-03T02:12:00Z',
                                                              'last': 'Slice 2 of 4: the refill test passes'},
-     'cwd': '/code/wt-812'},
+     'cwd': '/code/wt-812', 'branch': 'bucket-812', 'why': ''},
     {'name': 'review-831', 'ticket': 831, 'doing': 'Reviewing PR #831 a second time', 'status': 'asking',
-     'report': None, 'progress': None, 'cwd': '/code/wt-831'},
+     'report': None, 'progress': None, 'cwd': '/code/wt-831', 'branch': None, 'why': ''},
     {'name': 'build-801', 'ticket': 801, 'doing': 'Building #801: a cache for the lookups', 'status': 'finished',
      'report': '/notes/build-800/report-801.md', 'progress': {'updated': '2026-12-01T14:50:00Z', 'last': 'DONE board-801 abc1234'},
-     'cwd': '/code/wt-801'},
+     'cwd': '/code/wt-801', 'branch': 'board-801', 'why': ''},
 ]
 
 
@@ -119,29 +137,50 @@ AGENTS = [
 
 PRS = [
     {'number': 831, 'title': 'Wicks: merge the two lists', 'draft': False, 'head': 'wicks-830', 'base': 'main',
-     'mergeable': 'CONFLICTING', 'ci': 'FAILURE', 'updated': '2026-12-02T22:00:00Z', 'purpose': 'One list of wicks.',
+     'mergeable': 'CONFLICTING', 'ci': 'FAILURE', 'rerun': False, 'updated': '2026-12-02T22:00:00Z', 'purpose': 'One list of wicks.',
      'closes': [{'number': 830, 'title': 'A stuck merge of the wicks'}], 'url': f'https://github.com/{REPO}/pull/831'},
     {'number': 832, 'title': 'Lamp colours', 'draft': True, 'head': 'colours-821', 'base': 'main', 'mergeable': 'MERGEABLE',
-     'ci': 'PENDING', 'updated': '2026-12-03T01:00:00Z', 'purpose': '', 'closes': [],
+     'ci': 'PENDING', 'rerun': False, 'updated': '2026-12-03T01:00:00Z', 'purpose': '', 'closes': [],
      'url': f'https://github.com/{REPO}/pull/832'},
 ]
+def side_quest(number, title, state, on='', say='', **more):
+    return {'kind': 'issue', 'number': number, 'title': title, 'url': url(number), 'why': '', 'on': on, 'saved': '', 'state': state,
+            'say': say, 'accepted': False, 'linked': False, 'place': None, **more}
+
+
 SIDE_QUESTS = [
-    {'kind': 'pr', 'number': 831, 'title': 'Wicks: merge the two lists', 'url': PRS[0]['url'],
-     'why': 'it conflicts with main and its checks failed', 'say': 'fix PR #831', 'done': False},
-    {'kind': 'issue', 'number': 850, 'title': 'Tidy the lamp test names', 'url': url(850), 'why': '',
-     'say': 'start side quest #850', 'done': False},
-    {'kind': 'issue', 'number': 851, 'title': 'Spell the wick sizes one way', 'url': url(851), 'why': '', 'say': '',
-     'done': True},
+    side_quest(831, 'Wicks: merge the two lists', bs.FREE, say='fix PR #831', place=1, kind='pr', url=PRS[0]['url'],
+               why='it conflicts with main and its checks failed'),
+    side_quest(850, 'Tidy the lamp test names', bs.FREE, say='/side-quest #850', place=2),
+    side_quest(851, 'Spell the wick sizes one way', bs.DONE),
+]
+# the box with every kind (#656): two accepted in order, one beside them, one saved; two free to start and one that waits
+ALL_SIDE_QUESTS = [
+    side_quest(852, 'Lamp sizes in the list', bs.WORKING, 'Being worked on: lead-7.', accepted=True, linked=True),
+    side_quest(853, 'Lamp sizes on the box', bs.NEXT, 'Next in line, after #852.', accepted=True),
+    side_quest(854, 'A hook for the ladder', bs.WORKING, 'Being worked on: build-854.', accepted=True),
+    side_quest(855, 'A map of the shop', bs.FREE, say='/side-quest #855', saved='branch side-855, the drawing is left.', accepted=True),
+    *SIDE_QUESTS[:2],
+    side_quest(856, 'Sort the old wicks', bs.HELD, 'Waits on #812 The token bucket.'),
+    SIDE_QUESTS[2],
 ]
 CHORES = [
-    {'number': 860, 'title': 'Delete the merged branches', 'url': url(860), 'say': 'delete the 37 merged branches'},
-    {'number': 861, 'title': 'Answer the lamp shop check-in', 'url': url(861), 'say': 'the lamp shop check-in is fine'},
+    {'number': 860, 'title': 'Delete the merged branches', 'url': url(860), 'say': 'delete the 37 merged branches (#860)'},
+    {'number': 861, 'title': 'Answer the lamp shop check-in', 'url': url(861), 'say': 'the lamp shop check-in is fine (#861)'},
 ]
 
 
-def issue_answer(number, title, body, state='OPEN'):
-    """A `chore` or `side-quest` issue as the tracker's GraphQL answer gives it (board_asks reads it back)."""
-    return {'number': number, 'title': title, 'url': url(number), 'body': body, 'state': state}
+def under(*numbers):
+    """A ticket's `parent` in that answer: the tickets above it, the nearest first."""
+    return {'number': numbers[0], 'parent': under(*numbers[1:])} if numbers else None
+
+
+def issue_answer(number, title, body, state='OPEN', blocked_by=(), assignees=(), above=(), closed_at=None, reason=None):
+    """A `chore` or `side-quest` issue as the tracker's GraphQL answer gives it (board_asks reads it back); `blocked_by`
+    (number, title, state, then the tickets above it) each, `above` the tickets above it."""
+    return {'number': number, 'title': title, 'url': url(number), 'body': body, 'state': state, 'parent': under(*above),
+            'assignees': {'nodes': [{'login': a} for a in assignees]}, 'closedAt': closed_at, 'stateReason': reason,
+            'blockedBy': {'nodes': [{'number': n, 'title': t, 'state': st, 'parent': under(*up)} for n, t, st, *up in blocked_by]}}
 
 
 CHORE_NODES = [
@@ -151,9 +190,21 @@ CHORE_NODES = [
                  'Say (example): `the lamp shop has it wrong`. Say: `the lamp shop check-in is fine`'),
 ]
 SIDE_QUEST_NODES = [
-    issue_answer(850, 'Tidy the lamp test names', 'Free work.\n\nSay: `start side quest #850`'),
-    issue_answer(851, 'Spell the wick sizes one way', 'Done already.', state='CLOSED'),
+    issue_answer(850, 'Tidy the lamp test names', 'Free work.'),
 ]
+DONE_SIDE_QUEST_NODES = [
+    issue_answer(851, 'Spell the wick sizes one way', 'Done already.', state='CLOSED', closed_at='2026-12-02T18:00:00Z', reason='COMPLETED'),
+    issue_answer(849, 'Dust the old lamps', 'Done before this Milestone.', state='CLOSED', closed_at='2026-11-20T18:00:00Z', reason='COMPLETED'),
+]
+
+
+def milestone_node(number, *labels, set_at=()):
+    """A Milestone's map as board_asks' query gives it: its labels, and each time it was made the current one."""
+    return {'number': number, 'labels': {'nodes': [{'name': n} for n in labels]}, 'timelineItems': {'nodes': [
+        {'createdAt': at, 'label': {'name': 'milestone:current'}} for at in set_at]}}
+
+
+MILESTONE_NODES = [milestone_node(800, 'wayfinder:map', 'milestone:current', set_at=['2026-12-01T09:00:00Z'])]
 
 
 def pr_node(p):
@@ -167,7 +218,9 @@ def pr_node(p):
 # ------------------------------------------------------------------ the tracker's answer, each part's alias
 
 GRAPHQL = {'data': {'asks': {'pullRequests': {'nodes': [pr_node(p) for p in PRS]},
-                             'chores': {'nodes': CHORE_NODES}, 'sideQuests': {'nodes': SIDE_QUEST_NODES}},
+                             'chores': {'nodes': CHORE_NODES}, 'sideQuests': {'nodes': SIDE_QUEST_NODES},
+                             'doneSideQuests': {'nodes': DONE_SIDE_QUEST_NODES},
+                             'milestones': {'nodes': MILESTONE_NODES}},
                     'quest': {'issues': {'nodes': [MAP_NODE]}},
                     'rateLimit': {'cost': 1, 'remaining': 4999}}}
 
@@ -179,7 +232,7 @@ CHECK = {'state': 'running', 'kind': checkkinds.FULL, 'folder': '2026-12-03T0130
          'title': 'Film 3', 'step': 'watch', 'step_at': '2026-12-03T02:12:00Z', 'result': None, 'exit': None,
          'ended': None, 'ended_at': None, 'by_owner': False,
          'lines': ['02:05:00 [3/25] Film 12: video list 2.0 s start 3.0 s; watched 120 s']}
-ALLOWANCE = {'switched': True, 'problem': None, 'rows': [
+ALLOWANCE = {'switched': True, 'problem': None, 'everyday': {'running': False, 'why': None, 'search': 0, 'download': 0}, 'rows': [
     {'slug': 'lampindexer', 'name': 'lampindexer', 'reset': 'rolling: the last 24 hours',
      'frees': {'search': '2026-12-03T20:00:00Z', 'download': None}, 'backup': False,
      'search': {'used': 200, 'limit': 1000, 'left': 800}, 'download': {'used': 0, 'limit': 100, 'left': 100}}],
@@ -206,6 +259,14 @@ FEEDS = {'GitHub': {'name': 'GitHub', 'ok': False, 'read_at': '2026-12-03T02:00:
 
 SNAPSHOT = dict(bs.empty(TAKEN, REPO), now=NOW, quest=QUEST, agents=AGENTS, side_quests=SIDE_QUESTS, chores=CHORES,
                 prs=PRS, check=CHECK, allowance=ALLOWANCE, feeds=FEEDS)
+
+
+def herdr_agent(pane, name=None, title='Work on the lamps', cwd='/x', status='working'):
+    """One agent as `herdr agent list` gives it (herdr 0.9.5, read 2026-12-06): a session opened by hand has no `name` key."""
+    return {'agent': 'claude', 'agent_session': {'agent': 'claude', 'kind': 'id', 'source': 'herdr:claude', 'value': f'id-{pane}'},
+            'agent_status': status, 'completion_seq': 1222, 'cwd': cwd, 'focused': False, 'foreground_cwd': cwd, **({'name': name} if name else {}),
+            'pane_id': pane, 'revision': 9, 'state_change_seq': 1222, 'tab_id': 'w7:t1F', 'terminal_id': f'term_{pane}',
+            'terminal_title': f'\u2733 {title}', 'terminal_title_stripped': title, 'workspace_id': 'w7'}
 
 
 def snapshot(**facts):

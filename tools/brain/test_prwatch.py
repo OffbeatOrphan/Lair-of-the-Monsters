@@ -11,6 +11,9 @@ import prwatch
 GREEN = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'fixtures', '2026-11-23-prwatch',
                                     'pr-230-green.json')))  # PR #230 as gh 2.46 printed it, all three checks passed
 GREEN['headRefName'] = 'retro-218-fixes-229'  # PR #230's branch; asked for since #392, after the capture
+GREEN.update(baseRefName='main', mergeable='MERGEABLE', state='OPEN')  # asked for since #665
+CONFLICT = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'fixtures', '2026-12-06-prwatch',
+                                       'pr-586-conflict.json')))  # PR #586 as gh 2.106 printed it, clashing with main
 
 
 def with_checks(answer, **changes):
@@ -26,16 +29,28 @@ RED = with_checks(GREEN, **{'discovery-stream': {'conclusion': 'FAILURE'}})
 
 
 class FakeGh:
-    """Answers `gh pr view` with the next answer in turn (the last one repeats); an Exception in the list is raised."""
+    """Answers `gh pr view` with the next answer in turn (the last one repeats); an Exception in the list is raised.
+    `gh api .../required_status_checks` (main's lock) answers `lock`: by default PR #230's three checks. The PR changes
+    docs only, so it needs no quick check (#666; test_needscheck.py has those that do)."""
 
-    def __init__(self, *answers):
-        self.answers, self.calls = list(answers), []
+    def __init__(self, *answers, lock=tuple(c['name'] for c in GREEN['statusCheckRollup'])):
+        self.answers, self.calls, self.lock, self.lock_calls = list(answers), [], lock, []
 
     def __call__(self, args):
+        if args[0] == 'api' and '/files' in args[-1]:
+            return json.dumps([[{'filename': 'docs/a.md'}]])
+        if args[-1] == 'headRefOid,changedFiles':
+            return json.dumps({'headRefOid': self.head, 'changedFiles': 1})
+        if args[0] == 'api':
+            self.lock_calls.append(args)
+            if isinstance(self.lock, Exception):
+                raise self.lock
+            return json.dumps({'strict': False, 'contexts': list(self.lock)})
         self.calls.append(args)
         a = self.answers.pop(0) if len(self.answers) > 1 else self.answers[0]
         if isinstance(a, Exception):
             raise a
+        self.head = a['headRefOid'] if isinstance(a, dict) else None
         return a if isinstance(a, str) else json.dumps(a)
 
 
@@ -67,15 +82,28 @@ class PrWatchTest(unittest.TestCase):
         code, lines = run(['230'], FakeGh(GREEN))
         self.assertEqual((code, lines), (0, ['PR #230 GREEN at b025f27']))
 
-    def test_reads_the_fields_gh_2_46_has(self):
+    def test_reads_only_the_fields_it_needs(self):
         fake = FakeGh(GREEN)
         run(['230'], fake)
-        self.assertEqual(fake.calls[0], ['pr', 'view', '230', '--json', 'headRefName,headRefOid,isDraft,statusCheckRollup'])
+        self.assertEqual(fake.calls[0], ['pr', 'view', '230', '--json', 'baseRefName,headRefName,headRefOid,isDraft,mergeable,state,statusCheckRollup'])
 
     def test_running_prints_one_line_at_once_then_the_verdict_when_done(self):
         code, lines = run(['230'], FakeGh(RUNNING, RUNNING, RUNNING, GREEN))
         self.assertEqual(code, 0)
         self.assertEqual(lines, ['PR #230: watching 3 checks at b025f27, 1 still running', 'PR #230 GREEN at b025f27'])
+
+    def test_now_is_one_look_and_running_is_no_error(self):  # #683: Claude Code shows any exit but 0 as an error
+        for answer, git, said in (
+                (RUNNING, no_git, 'PR #230 STILL RUNNING at b025f27: 2 of 3 checks passed, none failed; waiting for a4-isolated'),
+                (dict(GREEN, statusCheckRollup=[]), no_git, 'PR #230 STILL RUNNING at b025f27: no check has started yet'),
+                (GREEN, git_on('retro-218-fixes-229', 'c0ffee1' + '0' * 33),
+                 'PR #230 NOT JUDGED: GitHub has b025f27, not c0ffee1'),
+                (GREEN, no_git, 'PR #230 GREEN at b025f27')):
+            slept = []
+            code, lines = run(['230', '--now'], FakeGh(answer), slept, git)
+            self.assertEqual((code, len(lines), slept), (0, 1, []), lines)
+            self.assertTrue(lines[0].startswith(said), lines)
+        self.assertEqual(run(['--now', '230'], FakeGh(RED)), (1, ['PR #230 RED at b025f27: discovery-stream']))
 
     def test_the_last_check_finishing_is_seen_within_5_s(self):
         slept = []
@@ -94,6 +122,71 @@ class PrWatchTest(unittest.TestCase):
         code, lines = run(['230'], fake)
         self.assertEqual((code, lines), (1, ['PR #230 RED at b025f27: discovery-stream (1 check still running)']))
         self.assertEqual(len(fake.calls), 1)
+
+    def test_a_pr_that_clashes_with_main_is_conflict_at_once_with_its_own_exit_code(self):  # #665
+        said = f"PR #586 CONFLICT at {CONFLICT['headRefOid'][:7]}"
+        for answer in (CONFLICT, dict(CONFLICT, statusCheckRollup=[]),  # GitHub starts no checks on a clashing push
+                       dict(CONFLICT, statusCheckRollup=RUNNING['statusCheckRollup']),
+                       dict(CONFLICT, statusCheckRollup=RED['statusCheckRollup'])):
+            for argv in (['586'], ['586', '--now']):
+                slept = []
+                code, lines = run(argv, FakeGh(answer), slept)
+                self.assertEqual((code, len(lines), slept), (4, 1, []), lines)
+                self.assertTrue(lines[0].startswith(said), lines)
+                self.assertIn('clashes with main', lines[0])
+
+    def test_a_clash_that_comes_while_watching_ends_the_watch(self):
+        code, lines = run(['230'], FakeGh(RUNNING, dict(RUNNING, mergeable='CONFLICTING')))
+        self.assertEqual((code, len(lines)), (4, 2), lines)
+
+    # #590: on 2026-12-03 PR #584's failed discovery-stream was rerun; GitHub left it out of the rollup for a moment, and
+    # prwatch said GREEN on the two checks it still listed.
+    LEFT_OUT = dict(GREEN, statusCheckRollup=[c for c in GREEN['statusCheckRollup'] if c['name'] != 'discovery-stream'])
+
+    def test_a_rerun_check_left_out_of_the_rollup_is_waited_for(self):
+        fake = FakeGh(self.LEFT_OUT, self.LEFT_OUT, with_checks(GREEN, **{'discovery-stream': {'status': 'IN_PROGRESS', 'conclusion': ''}}), GREEN)
+        self.assertEqual(run(['230'], fake), (0, ['PR #230: watching 3 checks at b025f27, 1 still running', 'PR #230 GREEN at b025f27']))
+        self.assertEqual(len(fake.calls), 4)
+        self.assertEqual(fake.lock_calls, [['api', 'repos/{owner}/{repo}/branches/main/protection/required_status_checks']])  # once
+
+    def test_a_check_left_out_is_named_by_now_and_by_the_timeout(self):
+        self.assertEqual(run(['230', '--now'], FakeGh(self.LEFT_OUT)), (0, [
+            'PR #230 STILL RUNNING at b025f27: 2 of 3 checks passed, none failed; waiting for discovery-stream (not listed by GitHub yet)']))
+        code, lines = run(['230', '--timeout', '30'], FakeGh(self.LEFT_OUT))
+        self.assertEqual((code, lines[-1]), (3, 'PR #230 TIMEOUT at b025f27: 1 of 3 checks still running after 30 s; '
+                                                'not listed by GitHub: discovery-stream'))
+
+    def test_a_failed_check_is_red_while_another_is_left_out(self):
+        red = with_checks(self.LEFT_OUT, **{'a4-isolated': {'conclusion': 'FAILURE'}})
+        for lock in (('a4-isolated', 'discovery-stream'), prwatch.GhError('HTTP 502')):
+            code, lines = run(['230'], FakeGh(red, lock=lock))
+            self.assertEqual((code, lines), (1, ['PR #230 RED at b025f27: a4-isolated']))
+
+    def test_a_base_without_a_lock_is_judged_on_the_checks_listed(self):
+        for said in ('gh: Branch not protected (HTTP 404)', 'gh: Branch not found (HTTP 404)'):  # both seen from gh 2.106, 2026-12-06
+            self.assertEqual(run(['230'], FakeGh(GREEN, lock=prwatch.GhError(said))), (0, ['PR #230 GREEN at b025f27']))
+
+    def test_a_lock_that_cannot_be_read_is_never_green(self):
+        code, lines = run(['230'], FakeGh(GREEN, lock=prwatch.GhError('gh: Bad gateway (HTTP 502)')))
+        self.assertEqual(code, 2)
+        self.assertIn('HTTP 502', lines[0])
+
+    # After each merge to main GitHub works out anew whether an open PR clashes, and says UNKNOWN until it has.
+    UNKNOWN = dict(GREEN, mergeable='UNKNOWN')
+
+    def test_not_green_until_github_knows_whether_it_clashes(self):
+        for last, code in ((GREEN, 0), (dict(GREEN, mergeable='CONFLICTING'), 4)):
+            got, lines = run(['230'], FakeGh(self.UNKNOWN, self.UNKNOWN, last))
+            self.assertEqual(got, code, lines)
+            self.assertEqual(lines[0], 'PR #230: 3 checks passed at b025f27, waiting for GitHub to say whether it clashes with main')
+            self.assertEqual(len(lines), 2, lines)
+        self.assertEqual(run(['230', '--now'], FakeGh(self.UNKNOWN)), (0, [
+            'PR #230 STILL RUNNING at b025f27: 3 of 3 checks passed; GitHub has not said yet whether it clashes with main']))
+        code, lines = run(['230', '--timeout', '30'], FakeGh(self.UNKNOWN))
+        self.assertEqual((code, lines[-1]), (3, 'PR #230 TIMEOUT at b025f27: 3 of 3 checks passed, but GitHub did not say within 30 s whether it clashes with main'))
+
+    def test_a_merged_pr_stays_unknown_and_is_judged_on_its_checks(self):  # as PR #686 answered, 2026-12-06
+        self.assertEqual(run(['230'], FakeGh(dict(self.UNKNOWN, state='MERGED'))), (0, ['PR #230 GREEN at b025f27']))
 
     def test_a_draft_is_named_so(self):
         draft = dict(GREEN, isDraft=True)

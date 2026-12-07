@@ -87,8 +87,10 @@ A Version (GLOSSARY) is made in four steps, and only the owner takes the first a
 
 A number is spent only once it is published. When a candidate fails and is fixed, the owner types the same line again once the fix is on `main`: the tag moves to the fixed commit, and the workflow replaces the draft and its image. A published number is never built again.
 
+**0.1.0 went out in another order** (#587; the owner's choice for that Version, "yes to everything"): the owner published the draft as a pre-release before its check and made the image package public (once); the lead installed it on `brain` from the Release page's line, set it up through its pages and played titles on it; the full check ran on the same image with the installed copy stopped meanwhile (`--stop-everyday-kaijuflow`, on the owner's word); the owner ruled on its one fail, then made it the full release, which built nothing. So a pre-release is not always a Test Version: the number tells them apart. Published as a pre-release, a number is spent too. Which order the next Version takes is the owner's to say, on its ticket.
+
 ## Working on it
 
 - [CLAUDE.md](CLAUDE.md) points at everything an agent needs; [docs/agents/resume.md](docs/agents/resume.md) is how a session resumes.
-- What can start now: `python3 -I tools/brain/frontier.py` (the tickets of spec #58 with no open blocker).
+- What can start now: `python3 -I tools/brain/frontier.py` (the current Milestone's tickets, then #183's, with no open blocker).
 - Decisions: [docs/adr](docs/adr/).

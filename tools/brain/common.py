@@ -70,10 +70,11 @@ def listed_size(text):
     return found.group(1) if found else None
 
 
-def play_stream(stream, timeout=120):
+def play_stream(stream, timeout=120, measure=lambda body: None):
     """One 64 KiB read at the start of a Stream: does it play, and how fast (waited on for `timeout` seconds). `title`
     keeps the first 140 characters of the Stream's list text; `listed_size` is read from the whole text first, so a long
-    release name cannot cut it off."""
+    release name cannot cut it off. `length_s` is what `measure` reads of the video's length in those first bytes (a
+    check's, videolength.seconds, #611; passed in, as the integration suites borrow this file alone)."""
     text = ' '.join((stream.get('name', '') + ' ' + stream.get('title', '')).split())
     url = stream.get('url', '')
     if not url:
@@ -93,7 +94,7 @@ def play_stream(stream, timeout=120):
         note = f'{len(body)} bytes'
     return {'plays': ok, 'status': st, 'ready_s': round(t['ready'], 2), 'first_byte_s': round(t.get('first_byte', t['ready']), 2),
             'total_s': round(t.get('total', t['ready']), 2), 'size': size, 'ctype': ctype, 'note': note,
-            'sha': hashlib.sha256(body).hexdigest()[:16] if ok else None,
+            'sha': hashlib.sha256(body).hexdigest()[:16] if ok else None, 'length_s': measure(body) if ok else None,
             'title': text[:140], 'listed_size': listed_size(text)}
 
 

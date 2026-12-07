@@ -10,9 +10,11 @@ import contextlib
 import io
 import json
 import os
+import subprocess
 import unittest
 from unittest import mock
 
+import batchgo
 import brainrun
 import casebook
 import diagnosis
@@ -67,7 +69,7 @@ class ProvedFixedTest(unittest.TestCase):
 
     def test_it_plays_the_one_title_cold_and_live_with_the_quick_checks_verdict_and_draws_nothing(self):
         self.assertEqual(self.code, 0, self.out)
-        self.assertIn('Pass: 0 fails in 1 title.', self.out)
+        self.assertIn('Pass: 0 fails in 1 title (1 gave the right video, 0 had nothing to show).', self.out)
         self.assertEqual(self.world.calls[:4], [('preflight',), ('reset', tuple(brainrun.ALL_TESTBED)),
                                                 ('open-store',), ('standin', 'record')])
         self.assertNotIn('draw', [c[0] for c in self.world.calls])
@@ -102,6 +104,95 @@ class ProvedFixedTest(unittest.TestCase):
         diagnosis.record(self.folder, self.book)  # nothing is written twice
         self.assertEqual(read(self.book, 'unscramble-read-error.md'), before)
 
+
+
+class InABatchTest(unittest.TestCase):
+    """(#667) The title played before its fix is merged, in the batch's temporary copy: that one play is the proof, once the
+    fix is in main as it was played."""
+    SHA, OTHER = 'a' * 40, 'b' * 40
+
+    def setUp(self):
+        self.book, self.batches = casebook_copy(self), tempdir(self)
+        self.root = earlier_check(self, self.book)
+        self.folder = os.path.join(self.root, '2026-11-25T100000Z-drill-down')
+        self.pr, self.main_holds, self.asked = {'state': 'MERGED', 'headRefOid': self.SHA}, True, []
+
+    def play(self, world=None, title=('--title', 'tt5180504', '--episode', 'S01E01')):
+        world = world or CheckWorld(drawn=[WITCHER])
+        batchgo.write({'id': 'abc', 'commit': world.git_info()[0], 'changes': [{'pr': 1, 'sha': self.SHA}, {'pr': 2, 'sha': self.OTHER}],
+                       'titles': [{'argv': list(title), 'words': 'x', 'fixes': [{'pr': 1, 'sha': self.SHA}]}]}, self.batches)
+        return run_drill(drill_cfg(self, self.root, self.book, batches=self.batches), world)
+
+    def command(self, argv, **kw):
+        """gh and git, as they answer about PR #1 and main."""
+        self.asked.append(argv)
+        if argv[0] == 'gh':
+            return subprocess.CompletedProcess(argv, 0 if self.pr else 1, json.dumps(self.pr), 'no network')
+        return subprocess.CompletedProcess(argv, 1 if 'merge-base' in argv and not self.main_holds else 0, '', '')
+
+    def record(self):
+        with mock.patch.object(batchgo.subprocess, 'run', self.command):
+            return diagnosis.record(self.folder, self.book)
+
+    def status(self):
+        return entry(self.book, 'unscramble-read-error')[0]['status']
+
+    def test_one_play_in_the_copy_proves_the_fix_once_it_is_in_main_as_played(self):
+        code, out = self.play()
+        self.assertEqual(code, 0, out)
+        self.assertEqual(json.loads(read(self.folder, batchgo.PLAYED))['fixes'], [{'pr': 1, 'sha': self.SHA}])
+        self.assertIn('in main', read(self.folder, 'report.md').split('## Drill-down')[-1])
+        self.record()
+        self.assertEqual(self.status(), 'proved fixed')
+        self.assertIn('proved fixed by the Drill-down 2026-11-25T100000Z-drill-down', entry(self.book, 'unscramble-read-error')[1]['History'])
+
+    def test_before_the_fix_is_in_main_nothing_is_written(self):
+        self.play()
+        before = {f: read(self.book, f) for f in os.listdir(self.book)}
+        for pr, main_holds in (({'state': 'OPEN', 'headRefOid': self.SHA}, False), ({'state': 'MERGED', 'headRefOid': self.SHA}, False), (None, True)):
+            with self.subTest(pr=pr):
+                self.pr, self.main_holds = pr, main_holds
+                with self.assertRaises(batchgo.NotYet):
+                    self.record()
+                self.assertEqual({f: read(self.book, f) for f in os.listdir(self.book)}, before)
+        out, record = io.StringIO(), diagnosis.record
+        with mock.patch.object(batchgo.subprocess, 'run', self.command), contextlib.redirect_stdout(out), \
+                mock.patch.object(diagnosis, 'record', lambda folder: record(folder, self.book)):
+            self.assertEqual(diagnosis.main(['diagnosis.py', 'record', self.folder]), 1)  # the command says so, with no traceback
+        self.assertIn('Nothing was written', out.getvalue())
+
+    def test_a_fix_that_changed_after_its_play_is_not_proved_by_it(self):
+        for state in ('OPEN', 'MERGED', 'CLOSED'):
+            with self.subTest(state=state):
+                self.setUp()
+                self.play()
+                self.pr = {'state': state, 'headRefOid': self.SHA if state == 'CLOSED' else self.OTHER}
+                self.record()
+                self.assertEqual(self.status(), 'fixed awaiting proof')
+                self.assertIn('did not mark it proved fixed', entry(self.book, 'unscramble-read-error')[1]['History'])
+
+    def test_a_failed_play_proves_nothing_and_reopens_nothing(self):
+        world = FailedPlayWorld()
+        world.case, world.cases = self, tempdir(self)
+        self.assertEqual(self.play(world)[0], brainrun.EXIT_FAILS)
+        self.folder = os.path.join(self.root, '2026-11-23T191000Z-drill-down')
+        [mark] = json.loads(read(self.folder, diagnosis.STORED))['drill']['marks']
+        self.assertEqual((mark['result'], mark['would']), ('not marked', 'reopened'))
+        self.record()
+        self.assertEqual(self.status(), 'fixed awaiting proof')
+        self.assertEqual(self.asked, [])  # nothing to prove: GitHub is not asked
+
+    def test_a_batch_file_that_cannot_be_read_proves_nothing(self):
+        self.play()
+        with open(os.path.join(self.folder, batchgo.PLAYED), 'w') as f:
+            f.write('{')
+        self.record()
+        self.assertEqual(self.status(), 'fixed awaiting proof')
+
+    def test_a_title_no_change_in_the_batch_fixes_proves_nothing(self):
+        self.play(title=('--title', 'tt0111161'))
+        self.record()
+        self.assertEqual(self.status(), 'fixed awaiting proof')
 
 
 class WatchedDrillTest(unittest.TestCase):
@@ -171,7 +262,7 @@ class ReopenedTest(unittest.TestCase):
         folder = os.path.join(self.root, '2026-11-23T191000Z-drill-down')
         # the quick check's verdict: the captured build predates the `played` line, so the right episode cannot be told
         self.assertEqual(code, brainrun.EXIT_FAILS, out)
-        self.assertIn('Fail: 1 of 1 title failed (The Witcher S01E01).', out)
+        self.assertIn('Fail: 1 of 1 title failed (The Witcher S01E01); 0 gave the right video, 0 had nothing to show.', out)
 
         [mark] = json.loads(read(folder, diagnosis.STORED))['drill']['marks']
         self.assertEqual((mark['entry'], mark['result']), ('unscramble-read-error', 'reopened'))

@@ -1,0 +1,89 @@
+{
+ "format": 1,
+ "check": "2026-12-03T184203Z-full-check",
+ "kind": "full check",
+ "title": [
+  "series",
+  "tt0241383:1:35",
+  "Doctors S01E35",
+  "popular-episode",
+  "2000-05-11"
+ ],
+ "label": "Doctors S01E35",
+ "id": "tt0241383:1:35",
+ "kept_because": "nothing to play",
+ "outcome": {
+  "label": "Doctors S01E35",
+  "id": "tt0241383:1:35",
+  "kind": "popular-episode",
+  "sources": 3,
+  "release": null,
+  "video": false,
+  "checked": [
+   {
+    "release": "Doctors.S01.1080p.JIO.WEB-DL.DDP5.1.H.264-Spidey",
+    "ok": false,
+    "status": "blocked"
+   },
+   {
+    "release": "Doctors.S01.1080p.WebRip.EAC3.5.1.x265-Lootera",
+    "ok": false,
+    "status": "blocked"
+   },
+   {
+    "release": "Doctors.S01.2160p.JIO.WEB-DL.DDP5.1.H.264-WADU",
+    "ok": false,
+    "status": "blocked"
+   }
+  ],
+  "regenerations": 0,
+  "check_misses": [],
+  "start_s": null,
+  "title_to_video": null,
+  "slow": false,
+  "allowed_word": null,
+  "role": null,
+  "outcome": "nothing to play",
+  "why": "every Source KaijuFlow looked at failed its check (3 of 3)"
+ },
+ "t_start": "2026-12-03T18:42:31.907Z",
+ "t_end": "2026-12-03T18:42:40.931Z",
+ "commit": "69bc4106db568eb4acd1103fa3ca37e2c5711a69",
+ "head": "69bc4106db568eb4acd1103fa3ca37e2c5711a69",
+ "dirty": false,
+ "altmount": {
+  "image": "ghcr.io/kipsilabs/altmount:v0.4.0@sha256:2cf1660dcd19a453608a5111edb9dcbe3f7071c4f2d8b018bc3c685f9e89bcf3",
+  "id": "sha256:2cf1660dcd19a453608a5111edb9dcbe3f7071c4f2d8b018bc3c685f9e89bcf3"
+ },
+ "dev_switch": {
+  "setting": true,
+  "step_lines": 36,
+  "of": 36
+ },
+ "failed_sources": [
+  {
+   "release": "Doctors.S01.1080p.JIO.WEB-DL.DDP5.1.H.264-Spidey",
+   "failed": "check",
+   "status": "blocked",
+   "nzb": "nzbs/Doctors.S01.1080p.JIO.WEB-DL.DDP5.1.H.264-Spidey.nzb"
+  },
+  {
+   "release": "Doctors.S01.1080p.WebRip.EAC3.5.1.x265-Lootera",
+   "failed": "check",
+   "status": "blocked",
+   "nzb": "nzbs/Doctors.S01.1080p.WebRip.EAC3.5.1.x265-Lootera.nzb"
+  },
+  {
+   "release": "Doctors.S01.2160p.JIO.WEB-DL.DDP5.1.H.264-WADU",
+   "failed": "check",
+   "status": "blocked",
+   "nzb": "nzbs/Doctors.S01.2160p.JIO.WEB-DL.DDP5.1.H.264-WADU.nzb"
+  }
+ ],
+ "altmount_nzbs": [],
+ "answers": {
+  "list": "answers",
+  "kept": 17,
+  "not_stored": []
+ }
+}

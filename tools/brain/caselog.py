@@ -472,6 +472,19 @@ def written_up(log):
     return _status(log) != OPEN and all(c.get('entry') for c in log['conclusions'])
 
 
+def solved(cases, entries):
+    """{(evidence folder, release): entry id} of the failures the Case logs solved (#612): under a cause whose own recipe
+    passed on that very failure (`passed_on`), written up as one of `entries` (ids). One that is under a log's only cause
+    because its recipe could not tell is not solved: an empty list can have any cause."""
+    out = {}
+    for cid, log in logs(cases).items():
+        for c in log['conclusions']:
+            for o in log['occurrences']:
+                if c.get('entry') in entries and o['n'] in (c.get('passed_on') or []):
+                    out[os.path.abspath(evidence_folder(os.path.join(cases, cid), o)), o['release']] = c['entry']
+    return out
+
+
 def count_open(cases):
     return sum(1 for log in logs(cases).values() if not written_up(log))
 
@@ -1012,9 +1025,10 @@ def _json(r):
 
 
 def start_agent(cases, ids, run_dir, run=subprocess.run, popen=subprocess.Popen, env=None, name=None, cwd=REPO):
-    """Starts the diagnosing agent and returns where it runs. Inside herdr (HERDR_ENV=1): a claude agent in a new pane
-    of the workspace's `agents` tab (made when missing), prompted with the routine; outside it, `claude -p` detached,
-    its output in <cases>/<name>.log."""
+    """Starts the diagnosing agent and returns where it runs. Inside herdr (HERDR_ENV=1): a claude agent in a tab of its
+    own in the `agents` workspace (made when missing), as kf-agent's are, prompted with the routine; outside it,
+    `claude -p` detached, its output in <cases>/<name>.log. Either way it has KF_AGENT=<name>, as kf-agent's agents do:
+    it is no lead, so the lead's hooks (session_page.py, ctx_nudge.py) leave it alone."""
     env = os.environ if env is None else env
     name = name or 'diag-' + datetime.datetime.now().strftime('%m%d-%H%M%S')
     text = prompt(cases, ids, run_dir)
@@ -1025,17 +1039,15 @@ def start_agent(cases, ids, run_dir, run=subprocess.run, popen=subprocess.Popen,
                 raise OSError(f"herdr {' '.join(args[:2])} failed: {(r.stderr or r.stdout or '').strip()[:200]}")
             return _json(r)
 
-        def agents_tab():
-            return next((t['tab_id'] for t in herdr('tab', 'list').get('tabs') or [] if t.get('label') == 'agents'), None)
-        tab = agents_tab()
-        if tab is None:
-            herdr('tab', 'create', '--label', 'agents', '--cwd', cwd, '--no-focus')
-            tab = agents_tab()
-        pane = next((p['pane_id'] for p in herdr('pane', 'list').get('panes') or [] if p.get('tab_id') == tab), None)
-        if pane is None:
-            raise OSError('herdr has no pane in the agents tab')
-        new = herdr('pane', 'split', pane, '--direction', 'down', '--cwd', cwd)['pane']['pane_id']
-        herdr('agent', 'start', name, '--kind', 'claude', '--pane', new, '--', '--dangerously-skip-permissions')
+        new = ('--cwd', cwd, '--env', f'KF_AGENT={name}', '--no-focus')
+        space = next((w['workspace_id'] for w in herdr('workspace', 'list').get('workspaces') or [] if w.get('label') == 'agents'), None)
+        if space:
+            made = herdr('tab', 'create', '--workspace', space, '--label', name, *new)
+        else:
+            made = herdr('workspace', 'create', '--label', 'agents', *new)
+            run(['herdr', 'tab', 'rename', made['tab']['tab_id'], name], capture_output=True, text=True, timeout=60, check=False)
+        pane = made['root_pane']['pane_id']
+        herdr('agent', 'start', name, '--kind', 'claude', '--pane', pane, '--', '--dangerously-skip-permissions')
         herdr('agent', 'prompt', name, text)  # no --wait: that waits out the agent's whole turn
 
         def took():  # the agent took the prompt: it is working on it (or asks, or is done already)
@@ -1047,12 +1059,12 @@ def start_agent(cases, ids, run_dir, run=subprocess.run, popen=subprocess.Popen,
             if not took():
                 raise OSError(f'herdr agent {name} did not take the prompt (not working {int(TOOK_MS) // 1000} s after '
                               'it, nor after Enter)')
-        return f'herdr agent {name} in pane {new}'
+        return f'herdr agent {name} in pane {pane}'
     os.makedirs(cases, exist_ok=True)
     out = os.path.join(cases, name + '.log')
     with open(out, 'w') as f:
         p = popen(['claude', '-p', text, '--dangerously-skip-permissions'], cwd=cwd, stdout=f, stderr=subprocess.STDOUT,
-                  stdin=subprocess.DEVNULL, start_new_session=True)
+                  env={**env, 'KF_AGENT': name}, stdin=subprocess.DEVNULL, start_new_session=True)
     return f'claude -p (pid {p.pid}), its output in {out}'
 
 

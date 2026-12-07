@@ -1,8 +1,9 @@
 """The status board (#479, rebuilt by #501): a page on this laptop, open in a browser tab, that is a quest log for the
-current Milestone: the main quest (the current objective and the milestone's paths and barriers), then one row of
-Waits on you, Side quests and When you have a minute, then Agent activity and Checks. A plain script keeps it up to
-date: it reads herdr, the processes and the notes folder every 10 s and the tracker every two minutes (one GraphQL call,
-and a second small one when the map's pieces wait on tickets on no path, board_quest._extra); the open tab swaps in new
+current Milestone: the main quest (the current objective, Also going on and Waits on you side by side, then the
+milestone's paths and barriers), then one row of Side quests and When you have a minute, then Agent activity and Checks. A plain script keeps it up to
+date: it reads herdr, the processes and the notes folder every 10 s and the tracker every two minutes, and right after
+milestone.py ran (#656) (one GraphQL call,
+and at most two small ones: the tickets under the Road's specs, board_quest._specs, and the tickets its pieces wait on that are on no path, board_quest._extra); the open tab swaps in new
 contents in place, keeping its scroll. Its only AI use: when a feed fails for a cause it does not know, it starts one
 Sonnet fixing agent (`kf-agent`, a herdr pane) at most once a problem a day, recorded in
 ~/.local/state/kf-statusboard/fixes.json (board_feeds.py).
@@ -21,6 +22,7 @@ page builder (snapshot in, page out, no I/O), and one part per section and feed,
     board_agents.py      Agent activity                                              (#509)
     board_asks.py        the strip, Waits on you, Side quests, When you have a minute (#510)
     board_feeds.py       a feed that cannot be read, and fixing it                   (#511)
+    board_who.py         who is on a ticket or PR, the one answer every part asks     (#620)
     board_words.py       shared words: times (12-hour, US Central), escaping, what to say
 
 This file is the shell: the Gatherer runs each part's `gather` (through board_feeds.Keeper: a part that fails keeps its
@@ -47,13 +49,15 @@ import board_quest  # noqa: E402
 import board_quest_page  # noqa: E402
 import board_snapshot as bs  # noqa: E402
 import board_feeds  # noqa: E402
+import everydayuse  # noqa: E402
 from board_words import clock, e, iso  # noqa: E402
 from common import DEFAULT_TEST_DIR  # noqa: E402
 
-from kf_state import NOTES, REPO_DIR  # noqa: E402
+from kf_state import NOTES, REPO_DIR, board_asked  # noqa: E402
 RUNS = os.path.join(NOTES, 'brain-runs')
 PORT = 8479
 TRACKER_EVERY = 120  # seconds between gh calls (#501: GitHub every 2 minutes)
+SETTLE = 20  # seconds GitHub's answer may lag behind a write: after milestone.py or sidequest.py ran, gh is asked until a call began this long after it
 LOCAL_EVERY = 10  # seconds between reads of herdr, processes and notes (#501: every 10 seconds)
 SERVICE = os.path.expanduser('~/.config/systemd/user/kf-statusboard.service')
 
@@ -104,19 +108,22 @@ def read_tracker(repo, run_gh=gh, parts=PARTS):
 
 
 class Gatherer:
-    """gather(): one snapshot (board_snapshot.py) of everything the board shows. gh is asked at most once every
-    TRACKER_EVERY seconds. Every read goes through `keep` (board_feeds.Keeper, #511): a feed that fails keeps its
+    """gather(): one snapshot (board_snapshot.py) of everything the board shows. gh is asked once every
+    TRACKER_EVERY seconds, and right after milestone.py ran (SETTLE). Every read goes through `keep` (board_feeds.Keeper, #511): a feed that fails keeps its
     last good facts, is said with since when in the `feeds` fact, gets the board's own fix once, and an unknown
     cause a fixing agent (`start_agent`, its record in `fixes`; None: none). Each part's
     gather(ctx) reads this object: `tracker` (the last GraphQL answer, None before the first), `read_at` (when it
     was read), `clock`, `list_agents`,
-    `list_worktrees` (the KaijuFlow repo's checkouts), `notes`, `runs`, `proc`, `test_dir`, `read` (a feed of its own,
+    `list_worktrees` (the KaijuFlow repo's checkouts and their branches), `check_agent` (board_agents.Checker; None: no
+    agent is called finished), `docker` (everydayuse.docker, reads only; None: Docker can't be read), `transcripts` (Claude Code's), `notes`, `runs`, `proc`, `test_dir`, `read` (a feed of its own,
     kept and said, board_checks) and `kept` (a dict a part may keep its own last facts in)."""
 
     def __init__(self, run_gh=gh, clock=time.time, list_agents=None, notes=NOTES, runs=RUNS, proc='/proc',
-                 test_dir=DEFAULT_TEST_DIR, parts=PARTS, list_worktrees=None, fixes=None, start_agent=None):
+                 test_dir=DEFAULT_TEST_DIR, parts=PARTS, list_worktrees=None, fixes=None, start_agent=None, check_agent=None,
+                 docker=None, transcripts=board_agents.TRANSCRIPTS):
         self.run_gh, self.clock, self.list_agents = run_gh, clock, list_agents or board_agents.herdr_agents
         self.list_worktrees = list_worktrees or board_agents.worktrees
+        self.check_agent, self.docker, self.transcripts = check_agent, docker, transcripts
         self.notes, self.runs, self.proc, self.test_dir, self.parts = notes, runs, proc, test_dir, parts
         self.repo, self.tracker, self.tried_at, self.read_at = None, None, None, None
         self.kept, self.last = {}, {}
@@ -132,7 +139,9 @@ class Gatherer:
         return self.kept.get(name)
 
     def _tracker(self):
-        if self.tried_at is not None and self.clock() - self.tried_at < TRACKER_EVERY:
+        asked = board_asked(self.notes)
+        if (self.tried_at is not None and self.clock() - self.tried_at < TRACKER_EVERY
+                and (asked is None or asked > self.clock() or self.tried_at - asked >= SETTLE)):
             return
         self.tried_at = self.clock()
 
@@ -165,9 +174,11 @@ class Gatherer:
         return snap
 
 
-def service_gatherer():
-    """The Gatherer the service runs: fixing agents started through kf-agent, recorded in the board's own state."""
-    return Gatherer(fixes=board_feeds.FIXES, start_agent=board_feeds.kf_agent)
+def service_gatherer(wait=False):
+    """The Gatherer the service runs: fixing agents started through kf-agent, recorded in the board's own state, and
+    agents judged by kf-wait-agent (`wait`: for a page drawn once)."""
+    return Gatherer(fixes=board_feeds.FIXES, start_agent=board_feeds.kf_agent, check_agent=board_agents.Checker(wait=wait),
+                    docker=everydayuse.docker)
 
 
 # ---------------------------------------------------------------------------------------------------------- the page
@@ -205,7 +216,9 @@ th,td{text-align:left;padding:8px 14px 8px 0;border-bottom:1px solid var(--rule)
 th{font-size:14px;color:var(--muted)}td.n{font-variant-numeric:tabular-nums}
 .facts{font-size:14px;color:var(--muted);margin-top:30px}
 ''')
-PART_CSS = ''.join(p.CSS for p in (board_quest_page, board_now, board_asks, board_agents, board_checks, board_feeds))
+PART_CSS = ''.join(p.CSS for p in (board_quest_page, board_now, board_asks, board_agents, board_checks, board_feeds)) + '''
+@media (max-width:600px){td,th{padding-right:8px}table.agents td:nth-child(2){overflow-wrap:anywhere}table.agents td:first-child,.after .nw{white-space:normal}}
+'''  # a phone's width: no table is cut off (#649)
 
 # the gradients the icons and barriers fill with (page.html's defs), once on the page, outside the swapped contents
 DEFS = ('<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>'
@@ -219,14 +232,17 @@ DEFS = ('<svg width="0" height="0" style="position:absolute" aria-hidden="true">
         '<stop offset=".45" stop-color="#e8b923"/><stop offset="1" stop-color="#9c6b00"/></radialGradient></defs></svg>')
 
 # the page asks for news every 10 s and, when the facts changed, swaps the board's contents in place, keeping the
-# scroll (#501, story 24); window.kfNews is the hook the tests call. Nothing animates (#512, item 12)
+# scroll (#501, story 24) and each spec's fold as the owner clicked it (#656); window.kfNews is the hook the tests call. Nothing animates (#512, item 12)
 SCRIPT = '''<script>
 let stamp=%s;
 window.kfNews=async function(){try{const r=await fetch('/stamp',{cache:'no-store'});const s=await r.json();
 if(s.stamp===stamp)return false;const b=await fetch('/board',{cache:'no-store'});if(!b.ok)return false;const t=await b.text();
-const x=window.scrollX,y=window.scrollY;document.getElementById('board').innerHTML=t;window.scrollTo(x,y);stamp=s.stamp;tick();
+const x=window.scrollX,y=window.scrollY;document.getElementById('board').innerHTML=t;refold();window.scrollTo(x,y);stamp=s.stamp;tick();
 return true}catch(e){return false}};
 setInterval(window.kfNews,10000);
+const folds={};
+addEventListener('click',ev=>{const s=ev.target.closest('details.mini>summary');if(s)folds[s.parentElement.dataset.fold]=!s.parentElement.open});
+function refold(){document.querySelectorAll('details.mini').forEach(d=>{if(d.dataset.fold in folds)d.open=folds[d.dataset.fold]})}
 function dur(s){const p=n=>String(n).padStart(2,'0');return s<60?s+' s':s<3600?Math.floor(s/60)+' min '+p(s%%60)+' s':
 Math.floor(s/3600)+' h '+p(Math.floor(s%%3600/60))+' min'}
 function tick(){document.querySelectorAll('[data-since]').forEach(e=>{const t=Date.parse(e.dataset.since);
@@ -246,7 +262,7 @@ function place(x,y){const w=T.offsetWidth,h=T.offsetHeight;let a=x+16,b=y+16;if(
 if(b+h>innerHeight-8)b=y-h-16;T.style.left=Math.max(8,a)+'px';T.style.top=Math.max(8,b)+'px'}
 addEventListener('mouseover',ev=>show(ev.target.closest('.step,.reward')));
 addEventListener('mousemove',ev=>{if(T.style.display==='block')place(ev.clientX,ev.clientY)});
-addEventListener('focusin',ev=>{const el=ev.target.closest('.step,.reward');if(show(el)){const r=el.getBoundingClientRect();place(r.left+30,r.top+20)}});
+addEventListener('focusin',ev=>{const el=ev.target.closest('summary')?null:ev.target.closest('.step,.reward');if(show(el)){const r=el.getBoundingClientRect();place(r.left+30,r.top+20)}});
 addEventListener('focusout',()=>{T.style.display='none'});
 </script>'''
 
@@ -257,7 +273,7 @@ def board_html(snap):
     read, with since when (#511)."""
     said = board_feeds.said
     return (board_asks.strip_html(snap) + '<main class="wrap">' + board_feeds.errors_html(snap)
-            + '<div class="log">' + said(snap, ('GitHub', 'the now-file', 'the milestone'), board_quest_page.section(snap))
+            + '<div class="log">' + said(snap, ('GitHub', 'the now-file', 'the milestone'), board_quest_page.section(snap, board_asks.waits_html(snap)))
             + said(snap, ('GitHub', 'the PRs'), board_asks.section(snap)) + '</div>'
             + said(snap, ('herdr',), board_agents.section(snap)) + said(snap, ('the checks', *board_checks.FEEDS), board_checks.section(snap))
             + f'<p class="facts">Facts as of {e(clock(snap["taken"]))}: GitHub every 2 minutes; sessions, agents and checks '
@@ -370,7 +386,7 @@ def main(argv=None):
     if a.cmd == 'install':
         install(a.port)
         return 0
-    live = LivePage(service_gatherer())
+    live = LivePage(service_gatherer(wait=a.cmd == 'once'))
     live.refresh()
     if a.cmd == 'once':
         if a.out:

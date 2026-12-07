@@ -43,8 +43,8 @@ class Purpose(unittest.TestCase):
 
 class Say(unittest.TestCase):
     def test_words_to_say_show_their_command_in_code_and_are_escaped(self):
-        self.assertEqual(w.say('Type in a new session: `/kf #490` (a <grilling>)'),
-                         'Type in a new session: <code>/kf #490</code> (a &lt;grilling&gt;)')
+        self.assertEqual(w.say('Type in a new session: `work on #490` (a <grilling>)'),
+                         'Type in a new session: <code>work on #490</code> (a &lt;grilling&gt;)')
         self.assertEqual(w.say('`<b>`'), '<code>&lt;b&gt;</code>')
         self.assertEqual(w.say(None), '')
 

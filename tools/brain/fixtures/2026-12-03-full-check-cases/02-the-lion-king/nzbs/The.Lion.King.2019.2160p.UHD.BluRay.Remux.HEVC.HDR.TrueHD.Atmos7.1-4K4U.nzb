@@ -1,0 +1,1785 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE nzb PUBLIC "-//newzBin//DTD NZB 1.1//EN" "http://www.newzbin.com/DTD/nzb/nzb-1.1.dtd">
+<nzb xmlns="http://www.newzbin.com/DTD/2003/nzb">
+<file poster="poster@example.invalid" date="1604033906" subject="&quot;281824d9aca1eb9dd82ce336b000ce3c.10&quot; yEnc (1/541)">
+ <groups>
+  <group>alt.binaries.teevee</group>
+ </groups>
+ <segments>
+  <segment bytes="792476" number="1">f1-1@fixture</segment>
+  <segment bytes="792592" number="2">f1-2@fixture</segment>
+  <segment bytes="792675" number="271">f1-271@fixture</segment>
+  <segment bytes="792568" number="540">f1-540@fixture</segment>
+  <segment bytes="532794" number="541">f1-541@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1604034485" subject="&quot;281824d9aca1eb9dd82ce336b000ce3c.100&quot; yEnc (1/541)">
+ <groups>
+  <group>alt.binaries.teevee</group>
+ </groups>
+ <segments>
+  <segment bytes="792479" number="1">f2-1@fixture</segment>
+  <segment bytes="792446" number="2">f2-2@fixture</segment>
+  <segment bytes="792526" number="271">f2-271@fixture</segment>
+  <segment bytes="792661" number="540">f2-540@fixture</segment>
+  <segment bytes="532782" number="541">f2-541@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1604033339" subject="&quot;281824d9aca1eb9dd82ce336b000ce3c.101&quot; yEnc (1/541)">
+ <groups>
+  <group>alt.binaries.teevee</group>
+ </groups>
+ <segments>
+  <segment bytes="792592" number="1">f3-1@fixture</segment>
+  <segment bytes="792752" number="2">f3-2@fixture</segment>
+  <segment bytes="792755" number="271">f3-271@fixture</segment>
+  <segment bytes="792277" number="540">f3-540@fixture</segment>
+  <segment bytes="532664" number="541">f3-541@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1604033810" subject="&quot;281824d9aca1eb9dd82ce336b000ce3c.102&quot; yEnc (1/541)">
+ <groups>
+  <group>alt.binaries.teevee</group>
+ </groups>
+ <segments>
+  <segment bytes="792402" number="1">f4-1@fixture</segment>
+  <segment bytes="792780" number="2">f4-2@fixture</segment>
+  <segment bytes="792545" number="271">f4-271@fixture</segment>
+  <segment bytes="792711" number="540">f4-540@fixture</segment>
+  <segment bytes="532793" number="541">f4-541@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1604034506" subject="&quot;281824d9aca1eb9dd82ce336b000ce3c.103&quot; yEnc (1/541)">
+ <groups>
+  <group>alt.binaries.teevee</group>
+ </groups>
+ <segments>
+  <segment bytes="792756" number="1">f5-1@fixture</segment>
+  <segment bytes="792438" number="2">f5-2@fixture</segment>
+  <segment bytes="792662" number="271">f5-271@fixture</segment>
+  <segment bytes="792716" number="540">f5-540@fixture</segment>
+  <segment bytes="532784" number="541">f5-541@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1604034573" subject="&quot;281824d9aca1eb9dd82ce336b000ce3c.104&quot; yEnc (1/541)">
+ <groups>
+  <group>alt.binaries.teevee</group>
+ </groups>
+ <segments>
+  <segment bytes="792492" number="1">f6-1@fixture</segment>
+  <segment bytes="792549" number="2">f6-2@fixture</segment>
+  <segment bytes="792554" number="271">f6-271@fixture</segment>
+  <segment bytes="792235" number="540">f6-540@fixture</segment>
+  <segment bytes="532790" number="541">f6-541@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1604032971" subject="&quot;281824d9aca1eb9dd82ce336b000ce3c.105&quot; yEnc (1/541)">
+ <groups>
+  <group>alt.binaries.teevee</group>
+ </groups>
+ <segments>
+  <segment bytes="792557" number="1">f7-1@fixture</segment>
+  <segment bytes="792595" number="2">f7-2@fixture</segment>
+  <segment bytes="792390" number="271">f7-271@fixture</segment>
+  <segment bytes="792785" number="540">f7-540@fixture</segment>
+  <segment bytes="532749" number="541">f7-541@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1604034245" subject="&quot;281824d9aca1eb9dd82ce336b000ce3c.106&quot; yEnc (1/541)">
+ <groups>
+  <group>alt.binaries.teevee</group>
+ </groups>
+ <segments>
+  <segment bytes="792415" number="1">f8-1@fixture</segment>
+  <segment bytes="792737" number="2">f8-2@fixture</segment>
+  <segment bytes="792456" number="271">f8-271@fixture</segment>
+  <segment bytes="792502" number="540">f8-540@fixture</segment>
+  <segment bytes="532966" number="541">f8-541@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1604033684" subject="&quot;281824d9aca1eb9dd82ce336b000ce3c.107&quot; yEnc (1/541)">
+ <groups>
+  <group>alt.binaries.teevee</group>
+ </groups>
+ <segments>
+  <segment bytes="792360" number="1">f9-1@fixture</segment>
+  <segment bytes="792388" number="2">f9-2@fixture</segment>
+  <segment bytes="792602" number="271">f9-271@fixture</segment>
+  <segment bytes="792564" number="540">f9-540@fixture</segment>
+  <segment bytes="532737" number="541">f9-541@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1604034393" subject="&quot;281824d9aca1eb9dd82ce336b000ce3c.108&quot; yEnc (1/541)">
+ <groups>
+  <group>alt.binaries.teevee</group>
+ </groups>
+ <segments>
+  <segment bytes="792584" number="1">f10-1@fixture</segment>
+  <segment bytes="792439" number="2">f10-2@fixture</segment>
+  <segment bytes="792442" number="271">f10-271@fixture</segment>
+  <segment bytes="792523" number="540">f10-540@fixture</segment>
+  <segment bytes="532657" number="541">f10-541@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1604034182" subject="&quot;281824d9aca1eb9dd82ce336b000ce3c.109&quot; yEnc (1/541)">
+ <groups>
+  <group>alt.binaries.teevee</group>
+ </groups>
+ <segments>
+  <segment bytes="792674" number="1">f11-1@fixture</segment>
+  <segment bytes="792768" number="2">f11-2@fixture</segment>
+  <segment bytes="792520" number="271">f11-271@fixture</segment>
+  <segment bytes="792531" number="540">f11-540@fixture</segment>
+  <segment bytes="532564" number="541">f11-541@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1604033895" subject="&quot;281824d9aca1eb9dd82ce336b000ce3c.11&quot; yEnc (1/541)">
+ <groups>
+  <group>alt.binaries.teevee</group>
+ </groups>
+ <segments>
+  <segment bytes="792542" number="1">f12-1@fixture</segment>
+  <segment bytes="792351" number="2">f12-2@fixture</segment>
+  <segment bytes="792705" number="271">f12-271@fixture</segment>
+  <segment bytes="792784" number="540">f12-540@fixture</segment>
+  <segment bytes="532774" number="541">f12-541@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1604033364" subject="&quot;281824d9aca1eb9dd82ce336b000ce3c.110&quot; yEnc (1/541)">
+ <groups>
+  <group>alt.binaries.teevee</group>
+ </groups>
+ <segments>
+  <segment bytes="792522" number="1">f13-1@fixture</segment>
+  <segment bytes="792731" number="2">f13-2@fixture</segment>
+  <segment bytes="792681" number="271">f13-271@fixture</segment>
+  <segment bytes="792524" number="540">f13-540@fixture</segment>
+  <segment bytes="532557" number="541">f13-541@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1604033012" subject="&quot;281824d9aca1eb9dd82ce336b000ce3c.111&quot; yEnc (1/541)">
+ <groups>
+  <group>alt.binaries.teevee</group>
+ </groups>
+ <segments>
+  <segment bytes="792526" number="1">f14-1@fixture</segment>
+  <segment bytes="792967" number="2">f14-2@fixture</segment>
+  <segment bytes="792661" number="271">f14-271@fixture</segment>
+  <segment bytes="792504" number="540">f14-540@fixture</segment>
+  <segment bytes="532743" number="541">f14-541@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1604033456" subject="&quot;281824d9aca1eb9dd82ce336b000ce3c.112&quot; yEnc (1/541)">
+ <groups>
+  <group>alt.binaries.teevee</group>
+ </groups>
+ <segments>
+  <segment bytes="792755" number="1">f15-1@fixture</segment>
+  <segment bytes="792640" number="2">f15-2@fixture</segment>
+  <segment bytes="792592" number="271">f15-271@fixture</segment>
+  <segment bytes="792498" number="540">f15-540@fixture</segment>
+  <segment bytes="532846" number="541">f15-541@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1604033510" subject="&quot;281824d9aca1eb9dd82ce336b000ce3c.113&quot; yEnc (1/541)">
+ <groups>
+  <group>alt.binaries.teevee</group>
+ </groups>
+ <segments>
+  <segment bytes="792519" number="1">f16-1@fixture</segment>
+  <segment bytes="792718" number="2">f16-2@fixture</segment>
+  <segment bytes="792338" number="271">f16-271@fixture</segment>
+  <segment bytes="792817" number="540">f16-540@fixture</segment>
+  <segment bytes="532769" number="541">f16-541@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1604033023" subject="&quot;281824d9aca1eb9dd82ce336b000ce3c.114&quot; yEnc (1/541)">
+ <groups>
+  <group>alt.binaries.teevee</group>
+ </groups>
+ <segments>
+  <segment bytes="792491" number="1">f17-1@fixture</segment>
+  <segment bytes="792816" number="2">f17-2@fixture</segment>
+  <segment bytes="792566" number="271">f17-271@fixture</segment>
+  <segment bytes="792671" number="540">f17-540@fixture</segment>
+  <segment bytes="532627" number="541">f17-541@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1604032961" subject="&quot;281824d9aca1eb9dd82ce336b000ce3c.115&quot; yEnc (1/541)">
+ <groups>
+  <group>alt.binaries.teevee</group>
+ </groups>
+ <segments>
+  <segment bytes="792527" number="1">f18-1@fixture</segment>
+  <segment bytes="792713" number="2">f18-2@fixture</segment>
+  <segment bytes="792437" number="271">f18-271@fixture</segment>
+  <segment bytes="792780" number="540">f18-540@fixture</segment>
+  <segment bytes="532854" number="541">f18-541@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1604033842" subject="&quot;281824d9aca1eb9dd82ce336b000ce3c.116&quot; yEnc (1/541)">
+ <groups>
+  <group>alt.binaries.teevee</group>
+ </groups>
+ <segments>
+  <segment bytes="792642" number="1">f19-1@fixture</segment>
+  <segment bytes="792626" number="2">f19-2@fixture</segment>
+  <segment bytes="792714" number="271">f19-271@fixture</segment>
+  <segment bytes="792309" number="540">f19-540@fixture</segment>
+  <segment bytes="532649" number="541">f19-541@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1604033704" subject="&quot;281824d9aca1eb9dd82ce336b000ce3c.117&quot; yEnc (1/541)">
+ <groups>
+  <group>alt.binaries.teevee</group>
+ </groups>
+ <segments>
+  <segment bytes="792507" number="1">f20-1@fixture</segment>
+  <segment bytes="792690" number="2">f20-2@fixture</segment>
+  <segment bytes="792567" number="271">f20-271@fixture</segment>
+  <segment bytes="792488" number="540">f20-540@fixture</segment>
+  <segment bytes="532747" number="541">f20-541@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1604034382" subject="&quot;281824d9aca1eb9dd82ce336b000ce3c.118&quot; yEnc (1/541)">
+ <groups>
+  <group>alt.binaries.teevee</group>
+ </groups>
+ <segments>
+  <segment bytes="792704" number="1">f21-1@fixture</segment>
+  <segment bytes="792565" number="2">f21-2@fixture</segment>
+  <segment bytes="792614" number="271">f21-271@fixture</segment>
+  <segment bytes="792533" number="540">f21-540@fixture</segment>
+  <segment bytes="532837" number="541">f21-541@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1604033653" subject="&quot;281824d9aca1eb9dd82ce336b000ce3c.119&quot; yEnc (1/541)">
+ <groups>
+  <group>alt.binaries.teevee</group>
+ </groups>
+ <segments>
+  <segment bytes="792662" number="1">f22-1@fixture</segment>
+  <segment bytes="792446" number="2">f22-2@fixture</segment>
+  <segment bytes="792661" number="271">f22-271@fixture</segment>
+  <segment bytes="792642" number="540">f22-540@fixture</segment>
+  <segment bytes="532893" number="541">f22-541@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1604033766" subject="&quot;281824d9aca1eb9dd82ce336b000ce3c.12&quot; yEnc (1/541)">
+ <groups>
+  <group>alt.binaries.teevee</group>
+ </groups>
+ <segments>
+  <segment bytes="792530" number="1">f23-1@fixture</segment>
+  <segment bytes="792434" number="2">f23-2@fixture</segment>
+  <segment bytes="792719" number="271">f23-271@fixture</segment>
+  <segment bytes="792904" number="540">f23-540@fixture</segment>
+  <segment bytes="532842" number="541">f23-541@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1604033117" subject="&quot;281824d9aca1eb9dd82ce336b000ce3c.120&quot; yEnc (1/541)">
+ <groups>
+  <group>alt.binaries.teevee</group>
+ </groups>
+ <segments>
+  <segment bytes="792411" number="1">f24-1@fixture</segment>
+  <segment bytes="792825" number="2">f24-2@fixture</segment>
+  <segment bytes="792625" number="271">f24-271@fixture</segment>
+  <segment bytes="792639" number="540">f24-540@fixture</segment>
+  <segment bytes="532754" number="541">f24-541@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1604033520" subject="&quot;281824d9aca1eb9dd82ce336b000ce3c.121&quot; yEnc (1/541)">
+ <groups>
+  <group>alt.binaries.teevee</group>
+ </groups>
+ <segments>
+  <segment bytes="792678" number="1">f25-1@fixture</segment>
+  <segment bytes="792460" number="2">f25-2@fixture</segment>
+  <segment bytes="792265" number="271">f25-271@fixture</segment>
+  <segment bytes="792385" number="540">f25-540@fixture</segment>
+  <segment bytes="532789" number="541">f25-541@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1604033329" subject="&quot;281824d9aca1eb9dd82ce336b000ce3c.122&quot; yEnc (1/541)">
+ <groups>
+  <group>alt.binaries.teevee</group>
+ </groups>
+ <segments>
+  <segment bytes="792439" number="1">f26-1@fixture</segment>
+  <segment bytes="792651" number="2">f26-2@fixture</segment>
+  <segment bytes="792623" number="271">f26-271@fixture</segment>
+  <segment bytes="792508" number="540">f26-540@fixture</segment>
+  <segment bytes="532949" number="541">f26-541@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1604034351" subject="&quot;281824d9aca1eb9dd82ce336b000ce3c.123&quot; yEnc (1/541)">
+ <groups>
+  <group>alt.binaries.teevee</group>
+ </groups>
+ <segments>
+  <segment bytes="792548" number="1">f27-1@fixture</segment>
+  <segment bytes="792545" number="2">f27-2@fixture</segment>
+  <segment bytes="792454" number="271">f27-271@fixture</segment>
+  <segment bytes="792636" number="540">f27-540@fixture</segment>
+  <segment bytes="532728" number="541">f27-541@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1604033352" subject="&quot;281824d9aca1eb9dd82ce336b000ce3c.124&quot; yEnc (1/541)">
+ <groups>
+  <group>alt.binaries.teevee</group>
+ </groups>
+ <segments>
+  <segment bytes="792480" number="1">f28-1@fixture</segment>
+  <segment bytes="792574" number="2">f28-2@fixture</segment>
+  <segment bytes="792718" number="271">f28-271@fixture</segment>
+  <segment bytes="792811" number="540">f28-540@fixture</segment>
+  <segment bytes="532831" number="541">f28-541@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1604033189" subject="&quot;281824d9aca1eb9dd82ce336b000ce3c.125&quot; yEnc (1/541)">
+ <groups>
+  <group>alt.binaries.teevee</group>
+ </groups>
+ <segments>
+  <segment bytes="792592" number="1">f29-1@fixture</segment>
+  <segment bytes="792586" number="2">f29-2@fixture</segment>
+  <segment bytes="792727" number="271">f29-271@fixture</segment>
+  <segment bytes="792678" number="540">f29-540@fixture</segment>
+  <segment bytes="533004" number="541">f29-541@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1604033574" subject="&quot;281824d9aca1eb9dd82ce336b000ce3c.126&quot; yEnc (1/541)">
+ <groups>
+  <group>alt.binaries.teevee</group>
+ </groups>
+ <segments>
+  <segment bytes="792539" number="1">f30-1@fixture</segment>
+  <segment bytes="792509" number="2">f30-2@fixture</segment>
+  <segment bytes="792672" number="271">f30-271@fixture</segment>
+  <segment bytes="792437" number="540">f30-540@fixture</segment>
+  <segment bytes="532754" number="541">f30-541@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1604032981" subject="&quot;281824d9aca1eb9dd82ce336b000ce3c.127&quot; yEnc (1/541)">
+ <groups>
+  <group>alt.binaries.teevee</group>
+ </groups>
+ <segments>
+  <segment bytes="792418" number="1">f31-1@fixture</segment>
+  <segment bytes="792564" number="2">f31-2@fixture</segment>
+  <segment bytes="792505" number="271">f31-271@fixture</segment>
+  <segment bytes="792734" number="540">f31-540@fixture</segment>
+  <segment bytes="532917" number="541">f31-541@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1604034527" subject="&quot;281824d9aca1eb9dd82ce336b000ce3c.128&quot; yEnc (1/541)">
+ <groups>
+  <group>alt.binaries.teevee</group>
+ </groups>
+ <segments>
+  <segment bytes="792397" number="1">f32-1@fixture</segment>
+  <segment bytes="792697" number="2">f32-2@fixture</segment>
+  <segment bytes="792429" number="271">f32-271@fixture</segment>
+  <segment bytes="792527" number="540">f32-540@fixture</segment>
+  <segment bytes="532678" number="541">f32-541@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1604034517" subject="&quot;281824d9aca1eb9dd82ce336b000ce3c.129&quot; yEnc (1/541)">
+ <groups>
+  <group>alt.binaries.teevee</group>
+ </groups>
+ <segments>
+  <segment bytes="792505" number="1">f33-1@fixture</segment>
+  <segment bytes="792361" number="2">f33-2@fixture</segment>
+  <segment bytes="792867" number="271">f33-271@fixture</segment>
+  <segment bytes="792715" number="540">f33-540@fixture</segment>
+  <segment bytes="532578" number="541">f33-541@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1604034340" subject="&quot;281824d9aca1eb9dd82ce336b000ce3c.13&quot; yEnc (1/541)">
+ <groups>
+  <group>alt.binaries.teevee</group>
+ </groups>
+ <segments>
+  <segment bytes="792503" number="1">f34-1@fixture</segment>
+  <segment bytes="792819" number="2">f34-2@fixture</segment>
+  <segment bytes="792569" number="271">f34-271@fixture</segment>
+  <segment bytes="792688" number="540">f34-540@fixture</segment>
+  <segment bytes="532804" number="541">f34-541@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1604034277" subject="&quot;281824d9aca1eb9dd82ce336b000ce3c.130&quot; yEnc (1/541)">
+ <groups>
+  <group>alt.binaries.teevee</group>
+ </groups>
+ <segments>
+  <segment bytes="792515" number="1">f35-1@fixture</segment>
+  <segment bytes="792520" number="2">f35-2@fixture</segment>
+  <segment bytes="792482" number="271">f35-271@fixture</segment>
+  <segment bytes="792699" number="540">f35-540@fixture</segment>
+  <segment bytes="532748" number="541">f35-541@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1604034224" subject="&quot;281824d9aca1eb9dd82ce336b000ce3c.131&quot; yEnc (1/541)">
+ <groups>
+  <group>alt.binaries.teevee</group>
+ </groups>
+ <segments>
+  <segment bytes="792770" number="1">f36-1@fixture</segment>
+  <segment bytes="792611" number="2">f36-2@fixture</segment>
+  <segment bytes="792661" number="271">f36-271@fixture</segment>
+  <segment bytes="792686" number="540">f36-540@fixture</segment>
+  <segment bytes="532898" number="541">f36-541@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1604033498" subject="&quot;281824d9aca1eb9dd82ce336b000ce3c.132&quot; yEnc (1/541)">
+ <groups>
+  <group>alt.binaries.teevee</group>
+ </groups>
+ <segments>
+  <segment bytes="792630" number="1">f37-1@fixture</segment>
+  <segment bytes="792490" number="2">f37-2@fixture</segment>
+  <segment bytes="792867" number="271">f37-271@fixture</segment>
+  <segment bytes="792796" number="540">f37-540@fixture</segment>
+  <segment bytes="532795" number="541">f37-541@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1604033002" subject="&quot;281824d9aca1eb9dd82ce336b000ce3c.133&quot; yEnc (1/541)">
+ <groups>
+  <group>alt.binaries.teevee</group>
+ </groups>
+ <segments>
+  <segment bytes="792669" number="1">f38-1@fixture</segment>
+  <segment bytes="792701" number="2">f38-2@fixture</segment>
+  <segment bytes="792463" number="271">f38-271@fixture</segment>
+  <segment bytes="792504" number="540">f38-540@fixture</segment>
+  <segment bytes="532829" number="541">f38-541@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1604033095" subject="&quot;281824d9aca1eb9dd82ce336b000ce3c.134&quot; yEnc (1/541)">
+ <groups>
+  <group>alt.binaries.teevee</group>
+ </groups>
+ <segments>
+  <segment bytes="792529" number="1">f39-1@fixture</segment>
+  <segment bytes="792671" number="2">f39-2@fixture</segment>
+  <segment bytes="792643" number="271">f39-271@fixture</segment>
+  <segment bytes="792695" number="540">f39-540@fixture</segment>
+  <segment bytes="532774" number="541">f39-541@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1604034024" subject="&quot;281824d9aca1eb9dd82ce336b000ce3c.135&quot; yEnc (1/541)">
+ <groups>
+  <group>alt.binaries.teevee</group>
+ </groups>
+ <segments>
+  <segment bytes="792433" number="1">f40-1@fixture</segment>
+  <segment bytes="792704" number="2">f40-2@fixture</segment>
+  <segment bytes="792522" number="271">f40-271@fixture</segment>
+  <segment bytes="792889" number="540">f40-540@fixture</segment>
+  <segment bytes="532619" number="541">f40-541@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1604033488" subject="&quot;281824d9aca1eb9dd82ce336b000ce3c.136&quot; yEnc (1/541)">
+ <groups>
+  <group>alt.binaries.teevee</group>
+ </groups>
+ <segments>
+  <segment bytes="792568" number="1">f41-1@fixture</segment>
+  <segment bytes="792549" number="2">f41-2@fixture</segment>
+  <segment bytes="792654" number="271">f41-271@fixture</segment>
+  <segment bytes="792541" number="540">f41-540@fixture</segment>
+  <segment bytes="532860" number="541">f41-541@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1604033916" subject="&quot;281824d9aca1eb9dd82ce336b000ce3c.137&quot; yEnc (1/541)">
+ <groups>
+  <group>alt.binaries.teevee</group>
+ </groups>
+ <segments>
+  <segment bytes="792597" number="1">f42-1@fixture</segment>
+  <segment bytes="792691" number="2">f42-2@fixture</segment>
+  <segment bytes="792671" number="271">f42-271@fixture</segment>
+  <segment bytes="792754" number="540">f42-540@fixture</segment>
+  <segment bytes="532466" number="541">f42-541@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1604033154" subject="&quot;281824d9aca1eb9dd82ce336b000ce3c.138&quot; yEnc (1/541)">
+ <groups>
+  <group>alt.binaries.teevee</group>
+ </groups>
+ <segments>
+  <segment bytes="792546" number="1">f43-1@fixture</segment>
+  <segment bytes="792794" number="2">f43-2@fixture</segment>
+  <segment bytes="792423" number="271">f43-271@fixture</segment>
+  <segment bytes="792742" number="540">f43-540@fixture</segment>
+  <segment bytes="532756" number="541">f43-541@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1604033443" subject="&quot;281824d9aca1eb9dd82ce336b000ce3c.139&quot; yEnc (1/541)">
+ <groups>
+  <group>alt.binaries.teevee</group>
+ </groups>
+ <segments>
+  <segment bytes="792506" number="1">f44-1@fixture</segment>
+  <segment bytes="792549" number="2">f44-2@fixture</segment>
+  <segment bytes="792510" number="271">f44-271@fixture</segment>
+  <segment bytes="792559" number="540">f44-540@fixture</segment>
+  <segment bytes="532601" number="541">f44-541@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1604033863" subject="&quot;281824d9aca1eb9dd82ce336b000ce3c.14&quot; yEnc (1/541)">
+ <groups>
+  <group>alt.binaries.teevee</group>
+ </groups>
+ <segments>
+  <segment bytes="792674" number="1">f45-1@fixture</segment>
+  <segment bytes="792617" number="2">f45-2@fixture</segment>
+  <segment bytes="792546" number="271">f45-271@fixture</segment>
+  <segment bytes="792528" number="540">f45-540@fixture</segment>
+  <segment bytes="532772" number="541">f45-541@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1604034139" subject="&quot;281824d9aca1eb9dd82ce336b000ce3c.140&quot; yEnc (1/541)">
+ <groups>
+  <group>alt.binaries.teevee</group>
+ </groups>
+ <segments>
+  <segment bytes="792566" number="1">f46-1@fixture</segment>
+  <segment bytes="792785" number="2">f46-2@fixture</segment>
+  <segment bytes="792650" number="271">f46-271@fixture</segment>
+  <segment bytes="792404" number="540">f46-540@fixture</segment>
+  <segment bytes="532522" number="541">f46-541@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1604033142" subject="&quot;281824d9aca1eb9dd82ce336b000ce3c.141&quot; yEnc (1/541)">
+ <groups>
+  <group>alt.binaries.teevee</group>
+ </groups>
+ <segments>
+  <segment bytes="792562" number="1">f47-1@fixture</segment>
+  <segment bytes="792701" number="2">f47-2@fixture</segment>
+  <segment bytes="792436" number="271">f47-271@fixture</segment>
+  <segment bytes="792765" number="540">f47-540@fixture</segment>
+  <segment bytes="532462" number="541">f47-541@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1604033852" subject="&quot;281824d9aca1eb9dd82ce336b000ce3c.142&quot; yEnc (1/541)">
+ <groups>
+  <group>alt.binaries.teevee</group>
+ </groups>
+ <segments>
+  <segment bytes="792483" number="1">f48-1@fixture</segment>
+  <segment bytes="792671" number="2">f48-2@fixture</segment>
+  <segment bytes="792524" number="271">f48-271@fixture</segment>
+  <segment bytes="792362" number="540">f48-540@fixture</segment>
+  <segment bytes="532628" number="541">f48-541@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1604033468" subject="&quot;281824d9aca1eb9dd82ce336b000ce3c.143&quot; yEnc (1/541)">
+ <groups>
+  <group>alt.binaries.teevee</group>
+ </groups>
+ <segments>
+  <segment bytes="792634" number="1">f49-1@fixture</segment>
+  <segment bytes="792900" number="2">f49-2@fixture</segment>
+  <segment bytes="792490" number="271">f49-271@fixture</segment>
+  <segment bytes="792566" number="540">f49-540@fixture</segment>
+  <segment bytes="532733" number="541">f49-541@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1604033725" subject="&quot;281824d9aca1eb9dd82ce336b000ce3c.144&quot; yEnc (1/541)">
+ <groups>
+  <group>alt.binaries.teevee</group>
+ </groups>
+ <segments>
+  <segment bytes="792613" number="1">f50-1@fixture</segment>
+  <segment bytes="792465" number="2">f50-2@fixture</segment>
+  <segment bytes="792554" number="271">f50-271@fixture</segment>
+  <segment bytes="792447" number="540">f50-540@fixture</segment>
+  <segment bytes="532820" number="541">f50-541@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1604034329" subject="&quot;281824d9aca1eb9dd82ce336b000ce3c.145&quot; yEnc (1/541)">
+ <groups>
+  <group>alt.binaries.teevee</group>
+ </groups>
+ <segments>
+  <segment bytes="792460" number="1">f51-1@fixture</segment>
+  <segment bytes="792743" number="2">f51-2@fixture</segment>
+  <segment bytes="792765" number="271">f51-271@fixture</segment>
+  <segment bytes="792390" number="540">f51-540@fixture</segment>
+  <segment bytes="532702" number="541">f51-541@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1604033248" subject="&quot;281824d9aca1eb9dd82ce336b000ce3c.146&quot; yEnc (1/541)">
+ <groups>
+  <group>alt.binaries.teevee</group>
+ </groups>
+ <segments>
+  <segment bytes="792454" number="1">f52-1@fixture</segment>
+  <segment bytes="792365" number="2">f52-2@fixture</segment>
+  <segment bytes="792693" number="271">f52-271@fixture</segment>
+  <segment bytes="792600" number="540">f52-540@fixture</segment>
+  <segment bytes="532638" number="541">f52-541@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1604033282" subject="&quot;281824d9aca1eb9dd82ce336b000ce3c.147&quot; yEnc (1/541)">
+ <groups>
+  <group>alt.binaries.teevee</group>
+ </groups>
+ <segments>
+  <segment bytes="792387" number="1">f53-1@fixture</segment>
+  <segment bytes="792460" number="2">f53-2@fixture</segment>
+  <segment bytes="792689" number="271">f53-271@fixture</segment>
+  <segment bytes="792463" number="540">f53-540@fixture</segment>
+  <segment bytes="532710" number="541">f53-541@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1604034234" subject="&quot;281824d9aca1eb9dd82ce336b000ce3c.148&quot; yEnc (1/541)">
+ <groups>
+  <group>alt.binaries.teevee</group>
+ </groups>
+ <segments>
+  <segment bytes="792410" number="1">f54-1@fixture</segment>
+  <segment bytes="792692" number="2">f54-2@fixture</segment>
+  <segment bytes="792495" number="271">f54-271@fixture</segment>
+  <segment bytes="792915" number="540">f54-540@fixture</segment>
+  <segment bytes="532866" number="541">f54-541@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1604034214" subject="&quot;281824d9aca1eb9dd82ce336b000ce3c.15&quot; yEnc (1/541)">
+ <groups>
+  <group>alt.binaries.teevee</group>
+ </groups>
+ <segments>
+  <segment bytes="792487" number="1">f55-1@fixture</segment>
+  <segment bytes="792528" number="2">f55-2@fixture</segment>
+  <segment bytes="792404" number="271">f55-271@fixture</segment>
+  <segment bytes="792732" number="540">f55-540@fixture</segment>
+  <segment bytes="532699" number="541">f55-541@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1604034150" subject="&quot;281824d9aca1eb9dd82ce336b000ce3c.16&quot; yEnc (1/541)">
+ <groups>
+  <group>alt.binaries.teevee</group>
+ </groups>
+ <segments>
+  <segment bytes="792475" number="1">f56-1@fixture</segment>
+  <segment bytes="792550" number="2">f56-2@fixture</segment>
+  <segment bytes="792481" number="271">f56-271@fixture</segment>
+  <segment bytes="792791" number="540">f56-540@fixture</segment>
+  <segment bytes="532662" number="541">f56-541@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1604033615" subject="&quot;281824d9aca1eb9dd82ce336b000ce3c.17&quot; yEnc (1/541)">
+ <groups>
+  <group>alt.binaries.teevee</group>
+ </groups>
+ <segments>
+  <segment bytes="792590" number="1">f57-1@fixture</segment>
+  <segment bytes="792586" number="2">f57-2@fixture</segment>
+  <segment bytes="792741" number="271">f57-271@fixture</segment>
+  <segment bytes="792556" number="540">f57-540@fixture</segment>
+  <segment bytes="532804" number="541">f57-541@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1604033735" subject="&quot;281824d9aca1eb9dd82ce336b000ce3c.18&quot; yEnc (1/541)">
+ <groups>
+  <group>alt.binaries.teevee</group>
+ </groups>
+ <segments>
+  <segment bytes="792724" number="1">f58-1@fixture</segment>
+  <segment bytes="792355" number="2">f58-2@fixture</segment>
+  <segment bytes="792766" number="271">f58-271@fixture</segment>
+  <segment bytes="792623" number="540">f58-540@fixture</segment>
+  <segment bytes="532855" number="541">f58-541@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1604033420" subject="&quot;281824d9aca1eb9dd82ce336b000ce3c.19&quot; yEnc (1/541)">
+ <groups>
+  <group>alt.binaries.teevee</group>
+ </groups>
+ <segments>
+  <segment bytes="792513" number="1">f59-1@fixture</segment>
+  <segment bytes="792374" number="2">f59-2@fixture</segment>
+  <segment bytes="792559" number="271">f59-271@fixture</segment>
+  <segment bytes="792716" number="540">f59-540@fixture</segment>
+  <segment bytes="532936" number="541">f59-541@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1604033213" subject="&quot;281824d9aca1eb9dd82ce336b000ce3c.20&quot; yEnc (1/541)">
+ <groups>
+  <group>alt.binaries.teevee</group>
+ </groups>
+ <segments>
+  <segment bytes="792750" number="1">f60-1@fixture</segment>
+  <segment bytes="792509" number="2">f60-2@fixture</segment>
+  <segment bytes="792452" number="271">f60-271@fixture</segment>
+  <segment bytes="792741" number="540">f60-540@fixture</segment>
+  <segment bytes="532876" number="541">f60-541@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1604032930" subject="&quot;281824d9aca1eb9dd82ce336b000ce3c.21&quot; yEnc (1/541)">
+ <groups>
+  <group>alt.binaries.teevee</group>
+ </groups>
+ <segments>
+  <segment bytes="792842" number="1">f61-1@fixture</segment>
+  <segment bytes="792620" number="2">f61-2@fixture</segment>
+  <segment bytes="792830" number="271">f61-271@fixture</segment>
+  <segment bytes="792590" number="540">f61-540@fixture</segment>
+  <segment bytes="532814" number="541">f61-541@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1604034562" subject="&quot;281824d9aca1eb9dd82ce336b000ce3c.22&quot; yEnc (1/541)">
+ <groups>
+  <group>alt.binaries.teevee</group>
+ </groups>
+ <segments>
+  <segment bytes="792896" number="1">f62-1@fixture</segment>
+  <segment bytes="792437" number="2">f62-2@fixture</segment>
+  <segment bytes="792676" number="271">f62-271@fixture</segment>
+  <segment bytes="792682" number="540">f62-540@fixture</segment>
+  <segment bytes="532651" number="541">f62-541@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1604034548" subject="&quot;281824d9aca1eb9dd82ce336b000ce3c.23&quot; yEnc (1/541)">
+ <groups>
+  <group>alt.binaries.teevee</group>
+ </groups>
+ <segments>
+  <segment bytes="794351" number="1">f63-1@fixture</segment>
+  <segment bytes="793536" number="2">f63-2@fixture</segment>
+  <segment bytes="792501" number="271">f63-271@fixture</segment>
+  <segment bytes="792294" number="540">f63-540@fixture</segment>
+  <segment bytes="532799" number="541">f63-541@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1604033306" subject="&quot;281824d9aca1eb9dd82ce336b000ce3c.24&quot; yEnc (1/541)">
+ <groups>
+  <group>alt.binaries.teevee</group>
+ </groups>
+ <segments>
+  <segment bytes="792569" number="1">f64-1@fixture</segment>
+  <segment bytes="792261" number="2">f64-2@fixture</segment>
+  <segment bytes="792393" number="271">f64-271@fixture</segment>
+  <segment bytes="792618" number="540">f64-540@fixture</segment>
+  <segment bytes="532923" number="541">f64-541@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1604033386" subject="&quot;281824d9aca1eb9dd82ce336b000ce3c.25&quot; yEnc (1/541)">
+ <groups>
+  <group>alt.binaries.teevee</group>
+ </groups>
+ <segments>
+  <segment bytes="792387" number="1">f65-1@fixture</segment>
+  <segment bytes="792788" number="2">f65-2@fixture</segment>
+  <segment bytes="792743" number="271">f65-271@fixture</segment>
+  <segment bytes="792688" number="540">f65-540@fixture</segment>
+  <segment bytes="532912" number="541">f65-541@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1604034298" subject="&quot;281824d9aca1eb9dd82ce336b000ce3c.26&quot; yEnc (1/541)">
+ <groups>
+  <group>alt.binaries.teevee</group>
+ </groups>
+ <segments>
+  <segment bytes="792699" number="1">f66-1@fixture</segment>
+  <segment bytes="792805" number="2">f66-2@fixture</segment>
+  <segment bytes="792521" number="271">f66-271@fixture</segment>
+  <segment bytes="792646" number="540">f66-540@fixture</segment>
+  <segment bytes="532845" number="541">f66-541@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1604032940" subject="&quot;281824d9aca1eb9dd82ce336b000ce3c.27&quot; yEnc (1/541)">
+ <groups>
+  <group>alt.binaries.teevee</group>
+ </groups>
+ <segments>
+  <segment bytes="792794" number="1">f67-1@fixture</segment>
+  <segment bytes="792679" number="2">f67-2@fixture</segment>
+  <segment bytes="792594" number="271">f67-271@fixture</segment>
+  <segment bytes="792693" number="540">f67-540@fixture</segment>
+  <segment bytes="533001" number="541">f67-541@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1604034267" subject="&quot;281824d9aca1eb9dd82ce336b000ce3c.28&quot; yEnc (1/541)">
+ <groups>
+  <group>alt.binaries.teevee</group>
+ </groups>
+ <segments>
+  <segment bytes="792567" number="1">f68-1@fixture</segment>
+  <segment bytes="792451" number="2">f68-2@fixture</segment>
+  <segment bytes="792442" number="271">f68-271@fixture</segment>
+  <segment bytes="792527" number="540">f68-540@fixture</segment>
+  <segment bytes="532564" number="541">f68-541@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1604033927" subject="&quot;281824d9aca1eb9dd82ce336b000ce3c.29&quot; yEnc (1/541)">
+ <groups>
+  <group>alt.binaries.teevee</group>
+ </groups>
+ <segments>
+  <segment bytes="792508" number="1">f69-1@fixture</segment>
+  <segment bytes="792575" number="2">f69-2@fixture</segment>
+  <segment bytes="792643" number="271">f69-271@fixture</segment>
+  <segment bytes="792559" number="540">f69-540@fixture</segment>
+  <segment bytes="532663" number="541">f69-541@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1604034171" subject="&quot;281824d9aca1eb9dd82ce336b000ce3c.30&quot; yEnc (1/541)">
+ <groups>
+  <group>alt.binaries.teevee</group>
+ </groups>
+ <segments>
+  <segment bytes="792669" number="1">f70-1@fixture</segment>
+  <segment bytes="792696" number="2">f70-2@fixture</segment>
+  <segment bytes="792537" number="271">f70-271@fixture</segment>
+  <segment bytes="792608" number="540">f70-540@fixture</segment>
+  <segment bytes="532779" number="541">f70-541@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1604034414" subject="&quot;281824d9aca1eb9dd82ce336b000ce3c.31&quot; yEnc (1/541)">
+ <groups>
+  <group>alt.binaries.teevee</group>
+ </groups>
+ <segments>
+  <segment bytes="792780" number="1">f71-1@fixture</segment>
+  <segment bytes="792669" number="2">f71-2@fixture</segment>
+  <segment bytes="792696" number="271">f71-271@fixture</segment>
+  <segment bytes="792496" number="540">f71-540@fixture</segment>
+  <segment bytes="532877" number="541">f71-541@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1604033993" subject="&quot;281824d9aca1eb9dd82ce336b000ce3c.32&quot; yEnc (1/541)">
+ <groups>
+  <group>alt.binaries.teevee</group>
+ </groups>
+ <segments>
+  <segment bytes="792498" number="1">f72-1@fixture</segment>
+  <segment bytes="792512" number="2">f72-2@fixture</segment>
+  <segment bytes="792584" number="271">f72-271@fixture</segment>
+  <segment bytes="792905" number="540">f72-540@fixture</segment>
+  <segment bytes="532575" number="541">f72-541@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1604033479" subject="&quot;281824d9aca1eb9dd82ce336b000ce3c.33&quot; yEnc (1/541)">
+ <groups>
+  <group>alt.binaries.teevee</group>
+ </groups>
+ <segments>
+  <segment bytes="792616" number="1">f73-1@fixture</segment>
+  <segment bytes="792449" number="2">f73-2@fixture</segment>
+  <segment bytes="792825" number="271">f73-271@fixture</segment>
+  <segment bytes="792577" number="540">f73-540@fixture</segment>
+  <segment bytes="532626" number="541">f73-541@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1604033409" subject="&quot;281824d9aca1eb9dd82ce336b000ce3c.34&quot; yEnc (1/541)">
+ <groups>
+  <group>alt.binaries.teevee</group>
+ </groups>
+ <segments>
+  <segment bytes="792580" number="1">f74-1@fixture</segment>
+  <segment bytes="792476" number="2">f74-2@fixture</segment>
+  <segment bytes="792525" number="271">f74-271@fixture</segment>
+  <segment bytes="792557" number="540">f74-540@fixture</segment>
+  <segment bytes="532898" number="541">f74-541@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1604034319" subject="&quot;281824d9aca1eb9dd82ce336b000ce3c.35&quot; yEnc (1/541)">
+ <groups>
+  <group>alt.binaries.teevee</group>
+ </groups>
+ <segments>
+  <segment bytes="792731" number="1">f75-1@fixture</segment>
+  <segment bytes="792659" number="2">f75-2@fixture</segment>
+  <segment bytes="792690" number="271">f75-271@fixture</segment>
+  <segment bytes="792659" number="540">f75-540@fixture</segment>
+  <segment bytes="532667" number="541">f75-541@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1604034203" subject="&quot;281824d9aca1eb9dd82ce336b000ce3c.36&quot; yEnc (1/541)">
+ <groups>
+  <group>alt.binaries.teevee</group>
+ </groups>
+ <segments>
+  <segment bytes="792293" number="1">f76-1@fixture</segment>
+  <segment bytes="792425" number="2">f76-2@fixture</segment>
+  <segment bytes="792685" number="271">f76-271@fixture</segment>
+  <segment bytes="792563" number="540">f76-540@fixture</segment>
+  <segment bytes="532592" number="541">f76-541@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1604033374" subject="&quot;281824d9aca1eb9dd82ce336b000ce3c.37&quot; yEnc (1/541)">
+ <groups>
+  <group>alt.binaries.teevee</group>
+ </groups>
+ <segments>
+  <segment bytes="792695" number="1">f77-1@fixture</segment>
+  <segment bytes="792674" number="2">f77-2@fixture</segment>
+  <segment bytes="792684" number="271">f77-271@fixture</segment>
+  <segment bytes="792716" number="540">f77-540@fixture</segment>
+  <segment bytes="532590" number="541">f77-541@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1604033603" subject="&quot;281824d9aca1eb9dd82ce336b000ce3c.38&quot; yEnc (1/541)">
+ <groups>
+  <group>alt.binaries.teevee</group>
+ </groups>
+ <segments>
+  <segment bytes="792510" number="1">f78-1@fixture</segment>
+  <segment bytes="792798" number="2">f78-2@fixture</segment>
+  <segment bytes="792371" number="271">f78-271@fixture</segment>
+  <segment bytes="792730" number="540">f78-540@fixture</segment>
+  <segment bytes="532676" number="541">f78-541@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1604033831" subject="&quot;281824d9aca1eb9dd82ce336b000ce3c.39&quot; yEnc (1/541)">
+ <groups>
+  <group>alt.binaries.teevee</group>
+ </groups>
+ <segments>
+  <segment bytes="792698" number="1">f79-1@fixture</segment>
+  <segment bytes="792830" number="2">f79-2@fixture</segment>
+  <segment bytes="792832" number="271">f79-271@fixture</segment>
+  <segment bytes="792678" number="540">f79-540@fixture</segment>
+  <segment bytes="532743" number="541">f79-541@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1604033043" subject="&quot;281824d9aca1eb9dd82ce336b000ce3c.40&quot; yEnc (1/541)">
+ <groups>
+  <group>alt.binaries.teevee</group>
+ </groups>
+ <segments>
+  <segment bytes="792498" number="1">f80-1@fixture</segment>
+  <segment bytes="792610" number="2">f80-2@fixture</segment>
+  <segment bytes="792551" number="271">f80-271@fixture</segment>
+  <segment bytes="792388" number="540">f80-540@fixture</segment>
+  <segment bytes="532711" number="541">f80-541@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1604033432" subject="&quot;281824d9aca1eb9dd82ce336b000ce3c.41&quot; yEnc (1/541)">
+ <groups>
+  <group>alt.binaries.teevee</group>
+ </groups>
+ <segments>
+  <segment bytes="792487" number="1">f81-1@fixture</segment>
+  <segment bytes="792900" number="2">f81-2@fixture</segment>
+  <segment bytes="792535" number="271">f81-271@fixture</segment>
+  <segment bytes="792600" number="540">f81-540@fixture</segment>
+  <segment bytes="532768" number="541">f81-541@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1604034474" subject="&quot;281824d9aca1eb9dd82ce336b000ce3c.42&quot; yEnc (1/541)">
+ <groups>
+  <group>alt.binaries.teevee</group>
+ </groups>
+ <segments>
+  <segment bytes="792737" number="1">f82-1@fixture</segment>
+  <segment bytes="792788" number="2">f82-2@fixture</segment>
+  <segment bytes="792672" number="271">f82-271@fixture</segment>
+  <segment bytes="792551" number="540">f82-540@fixture</segment>
+  <segment bytes="532630" number="541">f82-541@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1604034496" subject="&quot;281824d9aca1eb9dd82ce336b000ce3c.43&quot; yEnc (1/541)">
+ <groups>
+  <group>alt.binaries.teevee</group>
+ </groups>
+ <segments>
+  <segment bytes="792661" number="1">f83-1@fixture</segment>
+  <segment bytes="792465" number="2">f83-2@fixture</segment>
+  <segment bytes="792746" number="271">f83-271@fixture</segment>
+  <segment bytes="792585" number="540">f83-540@fixture</segment>
+  <segment bytes="532575" number="541">f83-541@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1604033130" subject="&quot;281824d9aca1eb9dd82ce336b000ce3c.44&quot; yEnc (1/541)">
+ <groups>
+  <group>alt.binaries.teevee</group>
+ </groups>
+ <segments>
+  <segment bytes="792442" number="1">f84-1@fixture</segment>
+  <segment bytes="792575" number="2">f84-2@fixture</segment>
+  <segment bytes="792388" number="271">f84-271@fixture</segment>
+  <segment bytes="792556" number="540">f84-540@fixture</segment>
+  <segment bytes="532705" number="541">f84-541@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1604033085" subject="&quot;281824d9aca1eb9dd82ce336b000ce3c.45&quot; yEnc (1/541)">
+ <groups>
+  <group>alt.binaries.teevee</group>
+ </groups>
+ <segments>
+  <segment bytes="792663" number="1">f85-1@fixture</segment>
+  <segment bytes="792611" number="2">f85-2@fixture</segment>
+  <segment bytes="792623" number="271">f85-271@fixture</segment>
+  <segment bytes="792696" number="540">f85-540@fixture</segment>
+  <segment bytes="532696" number="541">f85-541@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1604033033" subject="&quot;281824d9aca1eb9dd82ce336b000ce3c.46&quot; yEnc (1/541)">
+ <groups>
+  <group>alt.binaries.teevee</group>
+ </groups>
+ <segments>
+  <segment bytes="792616" number="1">f86-1@fixture</segment>
+  <segment bytes="792450" number="2">f86-2@fixture</segment>
+  <segment bytes="792768" number="271">f86-271@fixture</segment>
+  <segment bytes="792585" number="540">f86-540@fixture</segment>
+  <segment bytes="532681" number="541">f86-541@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1604032951" subject="&quot;281824d9aca1eb9dd82ce336b000ce3c.47&quot; yEnc (1/514)">
+ <groups>
+  <group>alt.binaries.teevee</group>
+ </groups>
+ <segments>
+  <segment bytes="792406" number="1">f87-1@fixture</segment>
+  <segment bytes="792601" number="2">f87-2@fixture</segment>
+  <segment bytes="792876" number="258">f87-258@fixture</segment>
+  <segment bytes="795884" number="513">f87-513@fixture</segment>
+  <segment bytes="443033" number="514">f87-514@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1604033745" subject="&quot;281824d9aca1eb9dd82ce336b000ce3c.48&quot; yEnc (1/541)">
+ <groups>
+  <group>alt.binaries.teevee</group>
+ </groups>
+ <segments>
+  <segment bytes="792533" number="1">f88-1@fixture</segment>
+  <segment bytes="792688" number="2">f88-2@fixture</segment>
+  <segment bytes="792588" number="271">f88-271@fixture</segment>
+  <segment bytes="792759" number="540">f88-540@fixture</segment>
+  <segment bytes="532933" number="541">f88-541@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1604034442" subject="&quot;281824d9aca1eb9dd82ce336b000ce3c.49&quot; yEnc (1/541)">
+ <groups>
+  <group>alt.binaries.teevee</group>
+ </groups>
+ <segments>
+  <segment bytes="792674" number="1">f89-1@fixture</segment>
+  <segment bytes="792422" number="2">f89-2@fixture</segment>
+  <segment bytes="792525" number="271">f89-271@fixture</segment>
+  <segment bytes="792612" number="540">f89-540@fixture</segment>
+  <segment bytes="532761" number="541">f89-541@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1604034128" subject="&quot;281824d9aca1eb9dd82ce336b000ce3c.50&quot; yEnc (1/541)">
+ <groups>
+  <group>alt.binaries.teevee</group>
+ </groups>
+ <segments>
+  <segment bytes="792471" number="1">f90-1@fixture</segment>
+  <segment bytes="792626" number="2">f90-2@fixture</segment>
+  <segment bytes="792558" number="271">f90-271@fixture</segment>
+  <segment bytes="792559" number="540">f90-540@fixture</segment>
+  <segment bytes="532677" number="541">f90-541@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1604033398" subject="&quot;281824d9aca1eb9dd82ce336b000ce3c.51&quot; yEnc (1/541)">
+ <groups>
+  <group>alt.binaries.teevee</group>
+ </groups>
+ <segments>
+  <segment bytes="792690" number="1">f91-1@fixture</segment>
+  <segment bytes="792535" number="2">f91-2@fixture</segment>
+  <segment bytes="792396" number="271">f91-271@fixture</segment>
+  <segment bytes="792726" number="540">f91-540@fixture</segment>
+  <segment bytes="532805" number="541">f91-541@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1604033982" subject="&quot;281824d9aca1eb9dd82ce336b000ce3c.52&quot; yEnc (1/541)">
+ <groups>
+  <group>alt.binaries.teevee</group>
+ </groups>
+ <segments>
+  <segment bytes="792680" number="1">f92-1@fixture</segment>
+  <segment bytes="792484" number="2">f92-2@fixture</segment>
+  <segment bytes="792692" number="271">f92-271@fixture</segment>
+  <segment bytes="792684" number="540">f92-540@fixture</segment>
+  <segment bytes="532857" number="541">f92-541@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1604033636" subject="&quot;281824d9aca1eb9dd82ce336b000ce3c.53&quot; yEnc (1/541)">
+ <groups>
+  <group>alt.binaries.teevee</group>
+ </groups>
+ <segments>
+  <segment bytes="792610" number="1">f93-1@fixture</segment>
+  <segment bytes="792594" number="2">f93-2@fixture</segment>
+  <segment bytes="792622" number="271">f93-271@fixture</segment>
+  <segment bytes="792693" number="540">f93-540@fixture</segment>
+  <segment bytes="532624" number="541">f93-541@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1604034453" subject="&quot;281824d9aca1eb9dd82ce336b000ce3c.54&quot; yEnc (1/541)">
+ <groups>
+  <group>alt.binaries.teevee</group>
+ </groups>
+ <segments>
+  <segment bytes="792388" number="1">f94-1@fixture</segment>
+  <segment bytes="792730" number="2">f94-2@fixture</segment>
+  <segment bytes="792660" number="271">f94-271@fixture</segment>
+  <segment bytes="792478" number="540">f94-540@fixture</segment>
+  <segment bytes="532496" number="541">f94-541@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1604034256" subject="&quot;281824d9aca1eb9dd82ce336b000ce3c.55&quot; yEnc (1/541)">
+ <groups>
+  <group>alt.binaries.teevee</group>
+ </groups>
+ <segments>
+  <segment bytes="792569" number="1">f95-1@fixture</segment>
+  <segment bytes="792809" number="2">f95-2@fixture</segment>
+  <segment bytes="792497" number="271">f95-271@fixture</segment>
+  <segment bytes="792734" number="540">f95-540@fixture</segment>
+  <segment bytes="532629" number="541">f95-541@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1604033165" subject="&quot;281824d9aca1eb9dd82ce336b000ce3c.56&quot; yEnc (1/541)">
+ <groups>
+  <group>alt.binaries.teevee</group>
+ </groups>
+ <segments>
+  <segment bytes="792416" number="1">f96-1@fixture</segment>
+  <segment bytes="792477" number="2">f96-2@fixture</segment>
+  <segment bytes="792414" number="271">f96-271@fixture</segment>
+  <segment bytes="792365" number="540">f96-540@fixture</segment>
+  <segment bytes="532857" number="541">f96-541@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1604034160" subject="&quot;281824d9aca1eb9dd82ce336b000ce3c.57&quot; yEnc (1/541)">
+ <groups>
+  <group>alt.binaries.teevee</group>
+ </groups>
+ <segments>
+  <segment bytes="792597" number="1">f97-1@fixture</segment>
+  <segment bytes="792519" number="2">f97-2@fixture</segment>
+  <segment bytes="792616" number="271">f97-271@fixture</segment>
+  <segment bytes="792688" number="540">f97-540@fixture</segment>
+  <segment bytes="532540" number="541">f97-541@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1604033054" subject="&quot;281824d9aca1eb9dd82ce336b000ce3c.58&quot; yEnc (1/541)">
+ <groups>
+  <group>alt.binaries.teevee</group>
+ </groups>
+ <segments>
+  <segment bytes="792619" number="1">f98-1@fixture</segment>
+  <segment bytes="792458" number="2">f98-2@fixture</segment>
+  <segment bytes="792513" number="271">f98-271@fixture</segment>
+  <segment bytes="792671" number="540">f98-540@fixture</segment>
+  <segment bytes="532769" number="541">f98-541@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1604033294" subject="&quot;281824d9aca1eb9dd82ce336b000ce3c.59&quot; yEnc (1/541)">
+ <groups>
+  <group>alt.binaries.teevee</group>
+ </groups>
+ <segments>
+  <segment bytes="792711" number="1">f99-1@fixture</segment>
+  <segment bytes="792740" number="2">f99-2@fixture</segment>
+  <segment bytes="792611" number="271">f99-271@fixture</segment>
+  <segment bytes="792557" number="540">f99-540@fixture</segment>
+  <segment bytes="532752" number="541">f99-541@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1604034371" subject="&quot;281824d9aca1eb9dd82ce336b000ce3c.60&quot; yEnc (1/541)">
+ <groups>
+  <group>alt.binaries.teevee</group>
+ </groups>
+ <segments>
+  <segment bytes="792494" number="1">f100-1@fixture</segment>
+  <segment bytes="792634" number="2">f100-2@fixture</segment>
+  <segment bytes="792650" number="271">f100-271@fixture</segment>
+  <segment bytes="792715" number="540">f100-540@fixture</segment>
+  <segment bytes="532647" number="541">f100-541@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1604034003" subject="&quot;281824d9aca1eb9dd82ce336b000ce3c.61&quot; yEnc (1/541)">
+ <groups>
+  <group>alt.binaries.teevee</group>
+ </groups>
+ <segments>
+  <segment bytes="792366" number="1">f101-1@fixture</segment>
+  <segment bytes="792678" number="2">f101-2@fixture</segment>
+  <segment bytes="792471" number="271">f101-271@fixture</segment>
+  <segment bytes="792504" number="540">f101-540@fixture</segment>
+  <segment bytes="532871" number="541">f101-541@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1604033884" subject="&quot;281824d9aca1eb9dd82ce336b000ce3c.62&quot; yEnc (1/541)">
+ <groups>
+  <group>alt.binaries.teevee</group>
+ </groups>
+ <segments>
+  <segment bytes="792640" number="1">f102-1@fixture</segment>
+  <segment bytes="792650" number="2">f102-2@fixture</segment>
+  <segment bytes="792472" number="271">f102-271@fixture</segment>
+  <segment bytes="792560" number="540">f102-540@fixture</segment>
+  <segment bytes="532777" number="541">f102-541@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1604033663" subject="&quot;281824d9aca1eb9dd82ce336b000ce3c.63&quot; yEnc (1/541)">
+ <groups>
+  <group>alt.binaries.teevee</group>
+ </groups>
+ <segments>
+  <segment bytes="792611" number="1">f103-1@fixture</segment>
+  <segment bytes="792736" number="2">f103-2@fixture</segment>
+  <segment bytes="792721" number="271">f103-271@fixture</segment>
+  <segment bytes="792524" number="540">f103-540@fixture</segment>
+  <segment bytes="532564" number="541">f103-541@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1604034538" subject="&quot;281824d9aca1eb9dd82ce336b000ce3c.64&quot; yEnc (1/541)">
+ <groups>
+  <group>alt.binaries.teevee</group>
+ </groups>
+ <segments>
+  <segment bytes="792427" number="1">f104-1@fixture</segment>
+  <segment bytes="792695" number="2">f104-2@fixture</segment>
+  <segment bytes="792728" number="271">f104-271@fixture</segment>
+  <segment bytes="792461" number="540">f104-540@fixture</segment>
+  <segment bytes="532892" number="541">f104-541@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1604034463" subject="&quot;281824d9aca1eb9dd82ce336b000ce3c.65&quot; yEnc (1/541)">
+ <groups>
+  <group>alt.binaries.teevee</group>
+ </groups>
+ <segments>
+  <segment bytes="792757" number="1">f105-1@fixture</segment>
+  <segment bytes="792413" number="2">f105-2@fixture</segment>
+  <segment bytes="792625" number="271">f105-271@fixture</segment>
+  <segment bytes="792497" number="540">f105-540@fixture</segment>
+  <segment bytes="532648" number="541">f105-541@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1604033236" subject="&quot;281824d9aca1eb9dd82ce336b000ce3c.66&quot; yEnc (1/541)">
+ <groups>
+  <group>alt.binaries.teevee</group>
+ </groups>
+ <segments>
+  <segment bytes="792398" number="1">f106-1@fixture</segment>
+  <segment bytes="792624" number="2">f106-2@fixture</segment>
+  <segment bytes="792557" number="271">f106-271@fixture</segment>
+  <segment bytes="792740" number="540">f106-540@fixture</segment>
+  <segment bytes="532818" number="541">f106-541@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1604033715" subject="&quot;281824d9aca1eb9dd82ce336b000ce3c.67&quot; yEnc (1/541)">
+ <groups>
+  <group>alt.binaries.teevee</group>
+ </groups>
+ <segments>
+  <segment bytes="792704" number="1">f107-1@fixture</segment>
+  <segment bytes="792551" number="2">f107-2@fixture</segment>
+  <segment bytes="792856" number="271">f107-271@fixture</segment>
+  <segment bytes="792625" number="540">f107-540@fixture</segment>
+  <segment bytes="532637" number="541">f107-541@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1604034403" subject="&quot;281824d9aca1eb9dd82ce336b000ce3c.68&quot; yEnc (1/541)">
+ <groups>
+  <group>alt.binaries.teevee</group>
+ </groups>
+ <segments>
+  <segment bytes="792528" number="1">f108-1@fixture</segment>
+  <segment bytes="792688" number="2">f108-2@fixture</segment>
+  <segment bytes="792662" number="271">f108-271@fixture</segment>
+  <segment bytes="792617" number="540">f108-540@fixture</segment>
+  <segment bytes="532867" number="541">f108-541@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1604033786" subject="&quot;281824d9aca1eb9dd82ce336b000ce3c.69&quot; yEnc (1/541)">
+ <groups>
+  <group>alt.binaries.teevee</group>
+ </groups>
+ <segments>
+  <segment bytes="792623" number="1">f109-1@fixture</segment>
+  <segment bytes="792583" number="2">f109-2@fixture</segment>
+  <segment bytes="792161" number="271">f109-271@fixture</segment>
+  <segment bytes="792774" number="540">f109-540@fixture</segment>
+  <segment bytes="532633" number="541">f109-541@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1604034288" subject="&quot;281824d9aca1eb9dd82ce336b000ce3c.70&quot; yEnc (1/541)">
+ <groups>
+  <group>alt.binaries.teevee</group>
+ </groups>
+ <segments>
+  <segment bytes="792513" number="1">f110-1@fixture</segment>
+  <segment bytes="792407" number="2">f110-2@fixture</segment>
+  <segment bytes="792624" number="271">f110-271@fixture</segment>
+  <segment bytes="792299" number="540">f110-540@fixture</segment>
+  <segment bytes="532880" number="541">f110-541@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1604033756" subject="&quot;281824d9aca1eb9dd82ce336b000ce3c.71&quot; yEnc (1/541)">
+ <groups>
+  <group>alt.binaries.teevee</group>
+ </groups>
+ <segments>
+  <segment bytes="792569" number="1">f111-1@fixture</segment>
+  <segment bytes="792431" number="2">f111-2@fixture</segment>
+  <segment bytes="792493" number="271">f111-271@fixture</segment>
+  <segment bytes="792669" number="540">f111-540@fixture</segment>
+  <segment bytes="532725" number="541">f111-541@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1604034361" subject="&quot;281824d9aca1eb9dd82ce336b000ce3c.72&quot; yEnc (1/541)">
+ <groups>
+  <group>alt.binaries.teevee</group>
+ </groups>
+ <segments>
+  <segment bytes="792471" number="1">f112-1@fixture</segment>
+  <segment bytes="792599" number="2">f112-2@fixture</segment>
+  <segment bytes="792708" number="271">f112-271@fixture</segment>
+  <segment bytes="792728" number="540">f112-540@fixture</segment>
+  <segment bytes="532772" number="541">f112-541@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1604033593" subject="&quot;281824d9aca1eb9dd82ce336b000ce3c.73&quot; yEnc (1/541)">
+ <groups>
+  <group>alt.binaries.teevee</group>
+ </groups>
+ <segments>
+  <segment bytes="792502" number="1">f113-1@fixture</segment>
+  <segment bytes="792502" number="2">f113-2@fixture</segment>
+  <segment bytes="792525" number="271">f113-271@fixture</segment>
+  <segment bytes="792567" number="540">f113-540@fixture</segment>
+  <segment bytes="533018" number="541">f113-541@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1604033873" subject="&quot;281824d9aca1eb9dd82ce336b000ce3c.74&quot; yEnc (1/541)">
+ <groups>
+  <group>alt.binaries.teevee</group>
+ </groups>
+ <segments>
+  <segment bytes="792790" number="1">f114-1@fixture</segment>
+  <segment bytes="792627" number="2">f114-2@fixture</segment>
+  <segment bytes="792281" number="271">f114-271@fixture</segment>
+  <segment bytes="792572" number="540">f114-540@fixture</segment>
+  <segment bytes="532808" number="541">f114-541@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1604033540" subject="&quot;281824d9aca1eb9dd82ce336b000ce3c.75&quot; yEnc (1/541)">
+ <groups>
+  <group>alt.binaries.teevee</group>
+ </groups>
+ <segments>
+  <segment bytes="792222" number="1">f115-1@fixture</segment>
+  <segment bytes="792674" number="2">f115-2@fixture</segment>
+  <segment bytes="792426" number="271">f115-271@fixture</segment>
+  <segment bytes="792810" number="540">f115-540@fixture</segment>
+  <segment bytes="532689" number="541">f115-541@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1604034066" subject="&quot;281824d9aca1eb9dd82ce336b000ce3c.76&quot; yEnc (1/541)">
+ <groups>
+  <group>alt.binaries.teevee</group>
+ </groups>
+ <segments>
+  <segment bytes="792458" number="1">f116-1@fixture</segment>
+  <segment bytes="792498" number="2">f116-2@fixture</segment>
+  <segment bytes="792173" number="271">f116-271@fixture</segment>
+  <segment bytes="792630" number="540">f116-540@fixture</segment>
+  <segment bytes="532705" number="541">f116-541@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1604033106" subject="&quot;281824d9aca1eb9dd82ce336b000ce3c.77&quot; yEnc (1/541)">
+ <groups>
+  <group>alt.binaries.teevee</group>
+ </groups>
+ <segments>
+  <segment bytes="792480" number="1">f117-1@fixture</segment>
+  <segment bytes="792719" number="2">f117-2@fixture</segment>
+  <segment bytes="792554" number="271">f117-271@fixture</segment>
+  <segment bytes="792550" number="540">f117-540@fixture</segment>
+  <segment bytes="532819" number="541">f117-541@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1604034309" subject="&quot;281824d9aca1eb9dd82ce336b000ce3c.78&quot; yEnc (1/541)">
+ <groups>
+  <group>alt.binaries.teevee</group>
+ </groups>
+ <segments>
+  <segment bytes="792672" number="1">f118-1@fixture</segment>
+  <segment bytes="792315" number="2">f118-2@fixture</segment>
+  <segment bytes="792670" number="271">f118-271@fixture</segment>
+  <segment bytes="792548" number="540">f118-540@fixture</segment>
+  <segment bytes="532731" number="541">f118-541@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1604033260" subject="&quot;281824d9aca1eb9dd82ce336b000ce3c.79&quot; yEnc (1/541)">
+ <groups>
+  <group>alt.binaries.teevee</group>
+ </groups>
+ <segments>
+  <segment bytes="792555" number="1">f119-1@fixture</segment>
+  <segment bytes="792543" number="2">f119-2@fixture</segment>
+  <segment bytes="792492" number="271">f119-271@fixture</segment>
+  <segment bytes="792568" number="540">f119-540@fixture</segment>
+  <segment bytes="532827" number="541">f119-541@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1604034014" subject="&quot;281824d9aca1eb9dd82ce336b000ce3c.80&quot; yEnc (1/541)">
+ <groups>
+  <group>alt.binaries.teevee</group>
+ </groups>
+ <segments>
+  <segment bytes="792505" number="1">f120-1@fixture</segment>
+  <segment bytes="792666" number="2">f120-2@fixture</segment>
+  <segment bytes="792808" number="271">f120-271@fixture</segment>
+  <segment bytes="792443" number="540">f120-540@fixture</segment>
+  <segment bytes="532700" number="541">f120-541@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1604033225" subject="&quot;281824d9aca1eb9dd82ce336b000ce3c.81&quot; yEnc (1/541)">
+ <groups>
+  <group>alt.binaries.teevee</group>
+ </groups>
+ <segments>
+  <segment bytes="792599" number="1">f121-1@fixture</segment>
+  <segment bytes="792575" number="2">f121-2@fixture</segment>
+  <segment bytes="792608" number="271">f121-271@fixture</segment>
+  <segment bytes="792467" number="540">f121-540@fixture</segment>
+  <segment bytes="532912" number="541">f121-541@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1604032992" subject="&quot;281824d9aca1eb9dd82ce336b000ce3c.82&quot; yEnc (1/541)">
+ <groups>
+  <group>alt.binaries.teevee</group>
+ </groups>
+ <segments>
+  <segment bytes="792321" number="1">f122-1@fixture</segment>
+  <segment bytes="792644" number="2">f122-2@fixture</segment>
+  <segment bytes="792635" number="271">f122-271@fixture</segment>
+  <segment bytes="792742" number="540">f122-540@fixture</segment>
+  <segment bytes="532803" number="541">f122-541@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1604033694" subject="&quot;281824d9aca1eb9dd82ce336b000ce3c.83&quot; yEnc (1/541)">
+ <groups>
+  <group>alt.binaries.teevee</group>
+ </groups>
+ <segments>
+  <segment bytes="792773" number="1">f123-1@fixture</segment>
+  <segment bytes="792786" number="2">f123-2@fixture</segment>
+  <segment bytes="792539" number="271">f123-271@fixture</segment>
+  <segment bytes="792388" number="540">f123-540@fixture</segment>
+  <segment bytes="532712" number="541">f123-541@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1604033177" subject="&quot;281824d9aca1eb9dd82ce336b000ce3c.84&quot; yEnc (1/541)">
+ <groups>
+  <group>alt.binaries.teevee</group>
+ </groups>
+ <segments>
+  <segment bytes="792781" number="1">f124-1@fixture</segment>
+  <segment bytes="792509" number="2">f124-2@fixture</segment>
+  <segment bytes="792677" number="271">f124-271@fixture</segment>
+  <segment bytes="792469" number="540">f124-540@fixture</segment>
+  <segment bytes="532775" number="541">f124-541@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1604034425" subject="&quot;281824d9aca1eb9dd82ce336b000ce3c.85&quot; yEnc (1/541)">
+ <groups>
+  <group>alt.binaries.teevee</group>
+ </groups>
+ <segments>
+  <segment bytes="792558" number="1">f125-1@fixture</segment>
+  <segment bytes="792500" number="2">f125-2@fixture</segment>
+  <segment bytes="792735" number="271">f125-271@fixture</segment>
+  <segment bytes="792387" number="540">f125-540@fixture</segment>
+  <segment bytes="532790" number="541">f125-541@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1604033074" subject="&quot;281824d9aca1eb9dd82ce336b000ce3c.86&quot; yEnc (1/541)">
+ <groups>
+  <group>alt.binaries.teevee</group>
+ </groups>
+ <segments>
+  <segment bytes="792718" number="1">f126-1@fixture</segment>
+  <segment bytes="792562" number="2">f126-2@fixture</segment>
+  <segment bytes="792619" number="271">f126-271@fixture</segment>
+  <segment bytes="792604" number="540">f126-540@fixture</segment>
+  <segment bytes="532596" number="541">f126-541@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1604034193" subject="&quot;281824d9aca1eb9dd82ce336b000ce3c.87&quot; yEnc (1/541)">
+ <groups>
+  <group>alt.binaries.teevee</group>
+ </groups>
+ <segments>
+  <segment bytes="792767" number="1">f127-1@fixture</segment>
+  <segment bytes="792341" number="2">f127-2@fixture</segment>
+  <segment bytes="792607" number="271">f127-271@fixture</segment>
+  <segment bytes="792701" number="540">f127-540@fixture</segment>
+  <segment bytes="532653" number="541">f127-541@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1604033271" subject="&quot;281824d9aca1eb9dd82ce336b000ce3c.88&quot; yEnc (1/541)">
+ <groups>
+  <group>alt.binaries.teevee</group>
+ </groups>
+ <segments>
+  <segment bytes="792650" number="1">f128-1@fixture</segment>
+  <segment bytes="792418" number="2">f128-2@fixture</segment>
+  <segment bytes="792581" number="271">f128-271@fixture</segment>
+  <segment bytes="792661" number="540">f128-540@fixture</segment>
+  <segment bytes="532700" number="541">f128-541@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1604033317" subject="&quot;281824d9aca1eb9dd82ce336b000ce3c.89&quot; yEnc (1/541)">
+ <groups>
+  <group>alt.binaries.teevee</group>
+ </groups>
+ <segments>
+  <segment bytes="792535" number="1">f129-1@fixture</segment>
+  <segment bytes="792759" number="2">f129-2@fixture</segment>
+  <segment bytes="792384" number="271">f129-271@fixture</segment>
+  <segment bytes="792819" number="540">f129-540@fixture</segment>
+  <segment bytes="532668" number="541">f129-541@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1604034055" subject="&quot;281824d9aca1eb9dd82ce336b000ce3c.90&quot; yEnc (1/541)">
+ <groups>
+  <group>alt.binaries.teevee</group>
+ </groups>
+ <segments>
+  <segment bytes="792747" number="1">f130-1@fixture</segment>
+  <segment bytes="792730" number="2">f130-2@fixture</segment>
+  <segment bytes="792523" number="271">f130-271@fixture</segment>
+  <segment bytes="792364" number="540">f130-540@fixture</segment>
+  <segment bytes="532566" number="541">f130-541@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1604033201" subject="&quot;281824d9aca1eb9dd82ce336b000ce3c.91&quot; yEnc (1/541)">
+ <groups>
+  <group>alt.binaries.teevee</group>
+ </groups>
+ <segments>
+  <segment bytes="792406" number="1">f131-1@fixture</segment>
+  <segment bytes="792567" number="2">f131-2@fixture</segment>
+  <segment bytes="792600" number="271">f131-271@fixture</segment>
+  <segment bytes="792330" number="540">f131-540@fixture</segment>
+  <segment bytes="532499" number="541">f131-541@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1604033064" subject="&quot;281824d9aca1eb9dd82ce336b000ce3c.92&quot; yEnc (1/541)">
+ <groups>
+  <group>alt.binaries.teevee</group>
+ </groups>
+ <segments>
+  <segment bytes="792609" number="1">f132-1@fixture</segment>
+  <segment bytes="792561" number="2">f132-2@fixture</segment>
+  <segment bytes="792316" number="271">f132-271@fixture</segment>
+  <segment bytes="792512" number="540">f132-540@fixture</segment>
+  <segment bytes="532878" number="541">f132-541@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1604033674" subject="&quot;281824d9aca1eb9dd82ce336b000ce3c.93&quot; yEnc (1/541)">
+ <groups>
+  <group>alt.binaries.teevee</group>
+ </groups>
+ <segments>
+  <segment bytes="792530" number="1">f133-1@fixture</segment>
+  <segment bytes="792375" number="2">f133-2@fixture</segment>
+  <segment bytes="792657" number="271">f133-271@fixture</segment>
+  <segment bytes="792400" number="540">f133-540@fixture</segment>
+  <segment bytes="532597" number="541">f133-541@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1604033821" subject="&quot;281824d9aca1eb9dd82ce336b000ce3c.94&quot; yEnc (1/541)">
+ <groups>
+  <group>alt.binaries.teevee</group>
+ </groups>
+ <segments>
+  <segment bytes="792526" number="1">f134-1@fixture</segment>
+  <segment bytes="792660" number="2">f134-2@fixture</segment>
+  <segment bytes="792707" number="271">f134-271@fixture</segment>
+  <segment bytes="792701" number="540">f134-540@fixture</segment>
+  <segment bytes="532744" number="541">f134-541@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1604034045" subject="&quot;281824d9aca1eb9dd82ce336b000ce3c.95&quot; yEnc (1/541)">
+ <groups>
+  <group>alt.binaries.teevee</group>
+ </groups>
+ <segments>
+  <segment bytes="792649" number="1">f135-1@fixture</segment>
+  <segment bytes="792871" number="2">f135-2@fixture</segment>
+  <segment bytes="792716" number="271">f135-271@fixture</segment>
+  <segment bytes="792460" number="540">f135-540@fixture</segment>
+  <segment bytes="532775" number="541">f135-541@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1604033776" subject="&quot;281824d9aca1eb9dd82ce336b000ce3c.96&quot; yEnc (1/541)">
+ <groups>
+  <group>alt.binaries.teevee</group>
+ </groups>
+ <segments>
+  <segment bytes="792687" number="1">f136-1@fixture</segment>
+  <segment bytes="792536" number="2">f136-2@fixture</segment>
+  <segment bytes="792830" number="271">f136-271@fixture</segment>
+  <segment bytes="792659" number="540">f136-540@fixture</segment>
+  <segment bytes="532708" number="541">f136-541@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1604033530" subject="&quot;281824d9aca1eb9dd82ce336b000ce3c.97&quot; yEnc (1/541)">
+ <groups>
+  <group>alt.binaries.teevee</group>
+ </groups>
+ <segments>
+  <segment bytes="792572" number="1">f137-1@fixture</segment>
+  <segment bytes="792667" number="2">f137-2@fixture</segment>
+  <segment bytes="792611" number="271">f137-271@fixture</segment>
+  <segment bytes="792630" number="540">f137-540@fixture</segment>
+  <segment bytes="532730" number="541">f137-541@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1604033584" subject="&quot;281824d9aca1eb9dd82ce336b000ce3c.98&quot; yEnc (1/541)">
+ <groups>
+  <group>alt.binaries.teevee</group>
+ </groups>
+ <segments>
+  <segment bytes="792513" number="1">f138-1@fixture</segment>
+  <segment bytes="792306" number="2">f138-2@fixture</segment>
+  <segment bytes="792513" number="271">f138-271@fixture</segment>
+  <segment bytes="792597" number="540">f138-540@fixture</segment>
+  <segment bytes="532722" number="541">f138-541@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1604034035" subject="&quot;281824d9aca1eb9dd82ce336b000ce3c.99&quot; yEnc (1/541)">
+ <groups>
+  <group>alt.binaries.teevee</group>
+ </groups>
+ <segments>
+  <segment bytes="792659" number="1">f139-1@fixture</segment>
+  <segment bytes="792583" number="2">f139-2@fixture</segment>
+  <segment bytes="792692" number="271">f139-271@fixture</segment>
+  <segment bytes="792601" number="540">f139-540@fixture</segment>
+  <segment bytes="532707" number="541">f139-541@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1604034128" subject="&quot;281824d9aca1eb9dd82ce336b000ce3c.par2&quot; yEnc (1/1)">
+ <groups>
+  <group>alt.binaries.teevee</group>
+ </groups>
+ <segments>
+  <segment bytes="113844" number="1">f140-1@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1604033420" subject="&quot;281824d9aca1eb9dd82ce336b000ce3c.txt&quot; yEnc (1/1)">
+ <groups>
+  <group>alt.binaries.teevee</group>
+ </groups>
+ <segments>
+  <segment bytes="409" number="1">f141-1@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1604033351" subject="&quot;281824d9aca1eb9dd82ce336b000ce3c.vol000+002.par2&quot; yEnc (1/42)">
+ <groups>
+  <group>alt.binaries.teevee</group>
+ </groups>
+ <segments>
+  <segment bytes="792654" number="1">f142-1@fixture</segment>
+  <segment bytes="792690" number="2">f142-2@fixture</segment>
+  <segment bytes="793016" number="22">f142-22@fixture</segment>
+  <segment bytes="792723" number="41">f142-41@fixture</segment>
+  <segment bytes="82503" number="42">f142-42@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1604033508" subject="&quot;281824d9aca1eb9dd82ce336b000ce3c.vol002+004.par2&quot; yEnc (1/83)">
+ <groups>
+  <group>alt.binaries.teevee</group>
+ </groups>
+ <segments>
+  <segment bytes="792613" number="1">f143-1@fixture</segment>
+  <segment bytes="792676" number="2">f143-2@fixture</segment>
+  <segment bytes="792559" number="42">f143-42@fixture</segment>
+  <segment bytes="792723" number="82">f143-82@fixture</segment>
+  <segment bytes="164554" number="83">f143-83@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1604034559" subject="&quot;281824d9aca1eb9dd82ce336b000ce3c.vol006+008.par2&quot; yEnc (1/165)">
+ <groups>
+  <group>alt.binaries.teevee</group>
+ </groups>
+ <segments>
+  <segment bytes="792899" number="1">f144-1@fixture</segment>
+  <segment bytes="793011" number="2">f144-2@fixture</segment>
+  <segment bytes="792546" number="83">f144-83@fixture</segment>
+  <segment bytes="792781" number="164">f144-164@fixture</segment>
+  <segment bytes="215127" number="165">f144-165@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1604034435" subject="&quot;281824d9aca1eb9dd82ce336b000ce3c.vol014+016.par2&quot; yEnc (1/329)">
+ <groups>
+  <group>alt.binaries.teevee</group>
+ </groups>
+ <segments>
+  <segment bytes="792739" number="1">f145-1@fixture</segment>
+  <segment bytes="792767" number="2">f145-2@fixture</segment>
+  <segment bytes="792678" number="165">f145-165@fixture</segment>
+  <segment bytes="792727" number="328">f145-328@fixture</segment>
+  <segment bytes="202662" number="329">f145-329@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1604033797" subject="&quot;281824d9aca1eb9dd82ce336b000ce3c.vol030+032.par2&quot; yEnc (1/657)">
+ <groups>
+  <group>alt.binaries.teevee</group>
+ </groups>
+ <segments>
+  <segment bytes="792610" number="1">f146-1@fixture</segment>
+  <segment bytes="792773" number="2">f146-2@fixture</segment>
+  <segment bytes="792552" number="329">f146-329@fixture</segment>
+  <segment bytes="792737" number="656">f146-656@fixture</segment>
+  <segment bytes="63852" number="657">f146-657@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1604033549" subject="&quot;281824d9aca1eb9dd82ce336b000ce3c.vol062+064.par2&quot; yEnc (1/1312)">
+ <groups>
+  <group>alt.binaries.teevee</group>
+ </groups>
+ <segments>
+  <segment bytes="792712" number="1">f147-1@fixture</segment>
+  <segment bytes="792684" number="2">f147-2@fixture</segment>
+  <segment bytes="792898" number="657">f147-657@fixture</segment>
+  <segment bytes="792558" number="1311">f147-1311@fixture</segment>
+  <segment bytes="464805" number="1312">f147-1312@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1604034076" subject="&quot;281824d9aca1eb9dd82ce336b000ce3c.vol126+128.par2&quot; yEnc (1/2623)">
+ <groups>
+  <group>alt.binaries.teevee</group>
+ </groups>
+ <segments>
+  <segment bytes="792660" number="1">f148-1@fixture</segment>
+  <segment bytes="792883" number="2">f148-2@fixture</segment>
+  <segment bytes="792709" number="1312">f148-1312@fixture</segment>
+  <segment bytes="792683" number="2622">f148-2622@fixture</segment>
+  <segment bytes="361365" number="2623">f148-2623@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1604033937" subject="&quot;281824d9aca1eb9dd82ce336b000ce3c.vol254+113.par2&quot; yEnc (1/2316)">
+ <groups>
+  <group>alt.binaries.teevee</group>
+ </groups>
+ <segments>
+  <segment bytes="792808" number="1">f149-1@fixture</segment>
+  <segment bytes="792803" number="2">f149-2@fixture</segment>
+  <segment bytes="792871" number="1159">f149-1159@fixture</segment>
+  <segment bytes="792915" number="2315">f149-2315@fixture</segment>
+  <segment bytes="88058" number="2316">f149-2316@fixture</segment>
+ </segments>
+</file>
+<!-- newznab 2022-09-08 16:50:06 -->
+</nzb>

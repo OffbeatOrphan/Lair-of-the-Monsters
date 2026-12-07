@@ -987,14 +987,13 @@ class AgentStartsByItselfTest(unittest.TestCase):
         self.assertEqual(summary['agent'], {'started': None, 'error': 'OSError: herdr is not running', 'cases': [cid]})
 
 
-# What herdr answered on Brain, 2026-11-24 (tab list, pane list cut to its fields).
-TABS = ('{"id":"cli:tab:list","result":{"tabs":[{"agent_status":"done","focused":false,"label":"1","number":1,'
-        '"pane_count":1,"tab_id":"w5:t1","workspace_id":"w5"},{"agent_status":"working","focused":true,"label":"agents",'
-        '"number":3,"pane_count":5,"tab_id":"w5:t3","workspace_id":"w5"}],"type":"tab_list"}}')
-PANES = ('{"id":"cli:pane:list","result":{"panes":[{"agent":"claude","agent_status":"done","cwd":"/home/brain/code/'
-         'KaijuFlow","focused":false,"pane_id":"w5:p0","tab_id":"w5:t1","workspace_id":"w5"},{"agent":"claude",'
-         '"agent_status":"idle","cwd":"/home/brain/code/KaijuFlow","focused":true,"pane_id":"w5:pV","tab_id":"w5:t3",'
-         '"workspace_id":"w5"}]}}')
+# What herdr answered on Brain, 2026-12-06 (workspace list; workspace create and tab create, both cut to what they share).
+SPACES = ('{"id":"cli:workspace:list","result":{"type":"workspace_list","workspaces":[{"active_tab_id":"w7:t1J",'
+          '"agent_status":"done","focused":true,"label":"KaijuFlow","number":1,"pane_count":4,"tab_count":4,"workspace_id":'
+          '"w7"},{"active_tab_id":"w8:t2","agent_status":"done","focused":false,"label":"agents","number":2,"pane_count":20,'
+          '"tab_count":20,"workspace_id":"w8"}]}}')
+MADE = ('{"result":{"root_pane":{"agent_status":"unknown","focused":false,"pane_id":"w5:p12","tab_id":"w5:t12"},'
+        '"tab":{"focused":false,"label":"1","pane_count":1,"tab_id":"w5:t12"}}}')
 # What herdr answered on Brain, 2026-11-24, to the rest (fixtures/2026-11-24-herdr/README.md): a claude agent started
 # in a new pane, prompted without --wait, waited on, sent Enter; and the errors of a wait that timed out, of an agent
 # that exited (Claude Code refused a folder it does not trust), of a name not found or taken.
@@ -1015,13 +1014,13 @@ def herdr_answer(what, name=None, pane='w5:p12', status=None):
 
 
 class FakeHerdr:
-    """herdr as the launcher meets it, every answer one it gave on Brain: its list and split answers, and an agent with
+    """herdr as the launcher meets it, every answer one it gave on Brain: its list and create answers, and an agent with
     a state. A started agent is idle; a prompt makes it working, unless it sits in the input box until Enter (`stall`)
     or the agent exits (`exits`: Claude Code refused the folder). `--wait` without `--until` waits for the turn's end,
     which a diagnosing agent's turn never reaches within the timeout; `wait --until` answers when the agent is in one of
     those states, else times out."""
-    def __init__(self, tabs=TABS, stall=False, never_works=False, exits=False):
-        self.calls, self.tabs, self.stall, self.never_works, self.exits = [], tabs, stall, never_works, exits
+    def __init__(self, spaces=SPACES, stall=False, never_works=False, exits=False):
+        self.calls, self.spaces, self.stall, self.never_works, self.exits = [], spaces, stall, never_works, exits
         self.status, self.names = None, set()
 
     def __call__(self, cmd, capture_output=True, text=True, timeout=None, check=False):
@@ -1057,24 +1056,23 @@ class FakeHerdr:
             if self.status not in until:
                 return herdr_answer('agent wait, timeout', cmd[3])
             return herdr_answer('agent wait, working', cmd[3], status=self.status)
-        if what == ('pane', 'split'):
-            return herdr_answer('pane split')
-        out = {('tab', 'list'): self.tabs, ('pane', 'list'): PANES,
-               ('tab', 'create'): '{"id":"cli:tab:create","result":{}}'}.get(what, '{"result":{}}')
-        if what == ('tab', 'create'):
-            self.tabs = TABS
+        out = {('workspace', 'list'): self.spaces, ('workspace', 'create'): MADE,
+               ('tab', 'create'): MADE}.get(what, '{"result":{}}')
         return mock.Mock(returncode=0, stdout=out, stderr='')
 
 
 class LauncherTest(unittest.TestCase):
-    def test_inside_herdr_the_agent_starts_in_a_new_pane_of_the_agents_tab(self):
+    def test_inside_herdr_the_agent_starts_in_a_tab_of_its_own_in_the_agents_space(self):
         herdr = FakeHerdr()
         said = caselog.start_agent('/n/cases', ['fail-indexer-page-e5f2211b'], '/n/runs/check', run=herdr,
                                    env={'HERDR_ENV': '1'}, name='diag-1124')
         self.assertEqual(said, 'herdr agent diag-1124 in pane w5:p12')
-        self.assertEqual(herdr.calls[2][:4], ['herdr', 'pane', 'split', 'w5:pV'])
-        self.assertEqual(herdr.calls[3][:7], ['herdr', 'agent', 'start', 'diag-1124', '--kind', 'claude', '--pane'])
-        prompt = herdr.calls[4]
+        tab = herdr.calls[1]
+        self.assertEqual(tab[:7], ['herdr', 'tab', 'create', '--workspace', 'w8', '--label', 'diag-1124'])
+        self.assertIn('--no-focus', tab)
+        self.assertEqual(tab[tab.index('--env') + 1], 'KF_AGENT=diag-1124')  # no lead: no start page, no nudge (#663)
+        self.assertEqual(herdr.calls[2][:8], ['herdr', 'agent', 'start', 'diag-1124', '--kind', 'claude', '--pane', 'w5:p12'])
+        prompt = herdr.calls[3]
         self.assertEqual(prompt[:4], ['herdr', 'agent', 'prompt', 'diag-1124'])
         self.assertIn('fail-indexer-page-e5f2211b', prompt[4])
         self.assertIn('tools/brain/docs/diagnosing-agent.md', prompt[4])
@@ -1110,19 +1108,34 @@ class LauncherTest(unittest.TestCase):
         for write in caselog.WRITES:
             self.assertIn(f'| `{write}` |', routine)
 
-    def test_with_no_agents_tab_it_makes_one(self):
-        herdr = FakeHerdr(tabs=TABS.replace('"agents"', '"other"'))
+    def test_with_no_agents_space_it_makes_one(self):
+        herdr = FakeHerdr(spaces=SPACES.replace('"agents"', '"other"'))
         caselog.start_agent('/n/cases', ['x'], '/n/runs/check', run=herdr, env={'HERDR_ENV': '1'}, name='diag-1124')
-        self.assertEqual(herdr.calls[1][:5], ['herdr', 'tab', 'create', '--label', 'agents'])
+        space = herdr.calls[1]
+        self.assertEqual(space[:5], ['herdr', 'workspace', 'create', '--label', 'agents'])
+        self.assertIn('--no-focus', space)
+        self.assertEqual(space[space.index('--env') + 1], 'KF_AGENT=diag-1124')
+        self.assertEqual(herdr.calls[2], ['herdr', 'tab', 'rename', 'w5:t12', 'diag-1124'])
+
+    def test_a_tab_that_keeps_its_old_name_does_not_stop_the_agent(self):
+        herdr = FakeHerdr(spaces=SPACES.replace('"agents"', '"other"'))
+
+        def run(cmd, **kw):
+            if cmd[1:3] == ['tab', 'rename']:
+                return mock.Mock(returncode=1, stdout='', stderr='no such tab')
+            return herdr(cmd, **kw)
+        said = caselog.start_agent('/n/cases', ['x'], '/n/runs/check', run=run, env={'HERDR_ENV': '1'}, name='diag-1124')
+        self.assertEqual(said, 'herdr agent diag-1124 in pane w5:p12')
 
     def test_outside_herdr_it_runs_claude_detached_with_its_output_beside_the_case_logs(self):
         cases = tempdir(self)
         started = []
-        said = caselog.start_agent(cases, ['x'], '/n/runs/check', env={}, name='diag-1124',
+        said = caselog.start_agent(cases, ['x'], '/n/runs/check', env={'PATH': '/bin'}, name='diag-1124',
                                    popen=lambda cmd, **kw: started.append((cmd, kw)) or mock.Mock(pid=42))
         [(cmd, kw)] = started
         self.assertEqual(cmd[:2], ['claude', '-p'])
         self.assertTrue(kw['start_new_session'])
+        self.assertEqual(kw['env'], {'PATH': '/bin', 'KF_AGENT': 'diag-1124'})
         self.assertEqual(said, f"claude -p (pid 42), its output in {os.path.join(cases, 'diag-1124.log')}")
 
 

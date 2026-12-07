@@ -19,7 +19,7 @@ One numbered KaijuFlow, checked against the bar the owner sets for it alone and 
 _Avoid_: release (a Release is one upload of a title), build, drop
 
 **Test Version**:
-A Version marked as a test (a GitHub pre-release), published only to prove the Installer and the Updater on a blank test machine, and never offered by the Updater to an everyday KaijuFlow (from #492).
+A Version numbered as a test (`0.1.0-test.1`) and published as a GitHub pre-release, only to prove the Installer and the Updater on a blank test machine, and never offered by the Updater to an everyday KaijuFlow (from #492).
 _Avoid_: beta (that is the first real Version), preview, nightly
 
 **Dev switch**:
@@ -43,15 +43,23 @@ The first Version the owner installs from GitHub with the Installer and uses eve
 _Avoid_: release candidate, v1, "beta" for a test image
 
 **Milestone**:
-The destination the owner has picked for now, such as the Beta: one at a time, and the next is picked once it is reached.
+A destination the owner picks for KaijuFlow, such as the Beta. One is current at a time; the owner can switch at any moment, by their yes to one plan, which pauses an unfinished one. It is finished when its Done list is met and the owner confirms it, even with tickets left over.
 _Avoid_: goal, target, release (a Release is one upload of a title)
 
+**Done list**:
+What must be true for a Milestone to be finished, each line something that can be checked; only the owner changes it once approved.
+_Avoid_: bar (a Version has a bar), definition of done, acceptance criteria (a ticket has those)
+
+**Critical**:
+Said of a problem that is proved to stop a line of the current Milestone's Done list from being met. Once the owner has approved the Road, only a Critical problem is added to it; the owner is told at once, and its fix waits for their go.
+_Avoid_: "critical" for a matter of taste, or for a fault that breaks no line of the Done list
+
 **Road**:
-The work, in build order, that takes KaijuFlow from today to the current Milestone: drawn by the Wayfinder map, shown first on the status board (from #484).
+The work, in build order, that takes KaijuFlow from today to the current Milestone: drawn by its map, shown first on the status board (from #484).
 _Avoid_: roadmap, plan, backlog
 
 **Path**:
-One line of work on the Road: steps linked by what waits on what. The Road can have several Paths, worked side by side, and each ends at the Milestone.
+One line of work on the Road: steps linked by what waits on what. The Road can have several Paths, worked side by side, and each ends at the Milestone. A spec's step opens into its tickets' own Paths ("Path 2a"), which end when the spec is built.
 _Avoid_: track, lane
 
 **Barrier**:
@@ -59,14 +67,20 @@ The point on a Path where the steps after it wait for one step to be done; it li
 _Avoid_: gate, frontier
 
 **Side quest**:
-A ticket that is not on the Road, is free to start, and conflicts with nothing on the Road, picked up while the Road waits at a Barrier.
+A ticket that is not on the Road, is free to start, and conflicts with nothing on the Road; it starts only when the owner picks it. Several picked as one group run to the group's end, those whose turn comes later **next in line**. It stops and is saved when it gets in the Road's way.
 _Avoid_: side work, side project, filler
+
+**Available**:
+A side quest the status board offers and the owner has not accepted: free to start, with a number to accept it by, or waiting on other work. `/side-quest`'s search puts it there; that starts nothing.
+
+**Accepted**:
+A side quest the owner picked: being worked on, next in line, claimed or saved.
 
 **Main quest**:
 The Road as the status board draws it: the current Milestone, its Paths and Barriers, and the current objective.
 
 **Current objective**:
-The one step the status board puts first: the lead session's ticket, else the first step that needs the owner, else the first an agent can do.
+The one step of the Road the status board puts first: the one a lead session is on, else the first that needs the owner, else the first an agent can do. Work off the Road is never the current objective; it is "also going on".
 
 **Step**:
 One ticket, or one piece of the map not a ticket yet, on a Path.
@@ -226,7 +240,7 @@ The first Source in a side's list for a title. Two top picks are the same Source
 _Avoid_: first result, winner
 
 **Fail**:
-A showing that gives no video: the viewer presses Pulse Hunt or an entry and gets an error, the failure video or a refusal. A video of the wrong title or episode is a fail too, and in a full check so is video that freezes or breaks on a seek (a jump into the middle) while it is watched. Video after a Regeneration is a start, not a fail, and so is slow video (a Slow showing). Speed never makes up for a fail; fails come first, then fast. Fails are counted as showings, and a count names the titles too ("2 titles failed · 4 of 40 showings"); the rule is in `tools/brain/docs/rules.md` ("What is a fail"; a check passes on zero fails, "The verdict and the report").
+A showing that gives no video: the viewer presses Pulse Hunt or an entry and gets an error, the failure video or a refusal. A video of the wrong title or episode is a fail too, so is one far too short to be the title (a sample), and in a full check so is video that freezes or breaks on a seek (a jump into the middle) while it is watched. Video after a Regeneration is a start, not a fail, and so is slow video (a Slow showing). Speed never makes up for a fail; fails come first, then fast. Fails are counted as showings, and a count names the titles too ("2 titles failed · 4 of 40 showings"); the rule is in `tools/brain/docs/rules.md` ("What is a fail"; a check passes on zero fails, "The verdict and the report").
 _Avoid_: miss (a check miss is a Source the Health check passed that the Backend then refused, counted apart), error
 
 **Nothing to show**:
@@ -246,7 +260,7 @@ A real-use check of 20 new titles (half popular, half rare or older, about half 
 _Avoid_: long run, soak test
 
 **Drill-down**:
-Playing one failed title again, live, after a fix, to prove the fix: a single title, not a new check. It plays the title as a Quick check plays one, keeps its evidence folder however it went, runs the suspected cause's confirming test on it, and marks the Casebook entry *proved fixed* (it played with no failure) or *reopened* (a failure appeared). The command a fix ticket names: `brainrun.py drill --title <imdb id> [--episode S01E02]`.
+Playing one failed title again, live, with its fix in, to prove the fix: a single title, not a new check. It is played once: before the fix is merged, right after the Quick check of every change that waits for one, or after the merge for a fix that went in without that (#667). It plays the title as a Quick check plays one, keeps its evidence folder however it went, runs the suspected cause's confirming test on it, and marks the Casebook entry *proved fixed* (it played with no failure) or *reopened* (a failure appeared). The command a fix ticket names: `brainrun.py drill --title <imdb id> [--episode S01E02]`.
 _Avoid_: rerun, tuning test
 
 **Check miss**:

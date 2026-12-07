@@ -58,7 +58,7 @@ export async function checkSource(source: SourceToCheck, pool?: NntpConnectionPo
       ? { status: 'error', message: 'No health-check provider: a Source is checked before it is played', playable: false }
       : await performHealthCheck(
         source.nzbUrl, providers, userAgent(),
-        { archiveInspection: true, sampleCount: 3, episodePattern: source.episodePattern },
+        { archiveInspection: true, sampleCount: 3, episodePattern: source.episodePattern, releaseName: source.title },
         pool, source.indexerName, source.searchExitIp,
       );
   } catch (err) {
