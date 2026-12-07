@@ -6,7 +6,7 @@
  */
 
 import type { ArchiveInfo } from './types.js';
-import { VIDEO_EXTENSIONS } from '../health/fileClassifier.js';
+import { videosInArchive, type ArchiveRelease } from '../health/fileClassifier.js';
 
 /**
  * Read variable-length integer (RAR5 vint encoding)
@@ -104,23 +104,7 @@ export function checkFileContentType(filename: string, info: ArchiveInfo): void 
 /**
  * Determine if archive contents are likely video files based on inspection
  */
-export function hasVideoContent(info: ArchiveInfo): boolean {
-  if (info.files.length === 0) {
-    // Can't determine - assume might have video
-    return true;
-  }
-
-  for (const file of info.files) {
-    const lowerName = file.name.toLowerCase();
-
-    // Skip sample files
-    if (lowerName.includes('sample')) continue;
-
-    // Check for video extension
-    if (VIDEO_EXTENSIONS.some(ext => lowerName.endsWith(ext))) {
-      return true;
-    }
-  }
-
-  return false;
+export function hasVideoContent(info: ArchiveInfo, release: ArchiveRelease): boolean {
+  // No list: can't determine - assume might have video
+  return info.files.length === 0 || videosInArchive(info.files, release).length > 0;
 }

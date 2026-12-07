@@ -7,13 +7,16 @@ import contextlib
 import copy
 import io
 import json
+import os
 import re
 import tempfile
 import unittest
 
+import board_samples
 import frontier
 import kf_agent_record
 import kf_now
+import kf_state
 import milestone
 
 CURRENT, PAUSED, FINISHED = 'milestone:current', 'milestone:paused', 'milestone:finished'
@@ -146,7 +149,8 @@ class Milestones(unittest.TestCase):
     def herdr(self):
         if isinstance(self.live, Exception):
             raise self.live
-        return {'result': {'agents': [{'name': n} for n in self.live]}}
+        return {'id': 'cli:agent:list', 'result': {'agents': [
+            board_samples.herdr_agent(*n) if isinstance(n, tuple) else board_samples.herdr_agent(n) if ':' in n else board_samples.herdr_agent(f'w7:pB{i}', n) for i, n in enumerate(self.live)]}}
 
     def run_it(self, *argv):
         out, err = io.StringIO(), io.StringIO()
@@ -163,6 +167,20 @@ class Milestones(unittest.TestCase):
 
 
 class Start(Milestones):
+    def test_a_run_cut_short_after_a_write_still_tells_the_board(self):
+        self.gh.cut = (1, 'after')
+        with self.assertRaises(Cut):
+            self.run_it('start', 'Better sound')
+        self.assertTrue(kf_state.read(os.path.join(self.notes.name, 'board'), 'read-again'))
+
+    def test_a_board_that_cannot_be_told_does_not_fail_the_command(self):
+        with open(os.path.join(self.notes.name, 'board'), 'w'):  # a file where the folder goes
+            pass
+        code, out, err = self.run_it('start', 'Better sound')
+        self.assertEqual(code, 0, err)
+        self.assertIn('Better sound', out)
+        self.assertIn('the board shows it within 2 minutes', err)
+
     def test_a_name_makes_a_map_that_is_current_and_the_old_one_is_paused_with_its_tickets(self):
         self.gh.add(574, 'The Updater', ['ready-for-agent'], 484, ['ReyesPascal'])
         code, out, _ = self.run_it('start', 'Better search')
@@ -242,6 +260,32 @@ class GoBack(Milestones):
         kf_now.write(self.notes.name, 'lead-574', {'session': 'lead-574', 'at': '2026-12-06T10:00:00Z', 'ticket': 574})
         self.run_it('back', 'the Beta')
         self.assertEqual(self.claimed(), [572, 574, 575, 590, 648])
+
+    def test_a_ticket_a_live_session_with_no_name_is_on_stays_claimed(self):  # #656: one the owner opened by hand
+        self.live = ['w7:pAR', 'b1']
+        for pane, ticket in (('w7:pAR', 574), ('w7:pA9', 573)):  # w7:pA9 is closed
+            kf_now.write(self.notes.name, pane, {'session': pane, 'at': '2026-12-06T10:00:00Z', 'ticket': ticket})
+        code, out, _ = self.run_it('back', 'the Beta')
+        self.assertEqual((code, self.claimed()), (0, [572, 574, 575, 590, 648]))
+        self.assertIn('Still claimed, a live session is on it: #574, #575 ("Work on the lamps")\n', out)
+
+    def test_a_named_session_is_live_by_its_panes_id_too_and_only_its_newer_now_file_counts(self):
+        # #656 review: renamed after its last kf-now; or named, but its kf-now could not read herdr and filed under the pane
+        def says(session, ticket, at):
+            kf_now.write(self.notes.name, session, {'session': session, 'at': f'2026-12-06T{at}:00Z', 'ticket': ticket})
+        self.live = [('w7:pAR', 'side-quests')]
+        for pane, name, kept in (((574, '10:00'), None, [574, 575]), ((574, '10:00'), (573, '09:00'), [574, 575]),
+                                 ((573, '09:00'), (574, '10:00'), [574, 575])):
+            with self.subTest(pane=pane, name=name):
+                self.gh.issues[484]['labels'], self.gh.issues[647]['labels'] = {'spec', PAUSED}, {'spec', CURRENT}
+                for n in (573, 574, 575):
+                    self.gh.issues[n]['assignees'] = {'ReyesPascal'}
+                says('w7:pAR', *pane)
+                if name:
+                    says('side-quests', *name)
+                out = self.run_it('back', 'the Beta')[1]
+                self.assertEqual(self.claimed(), [572, *kept, 590, 648])
+                self.assertIn('Still claimed, a live session is on it: #574, #575 (side-quests)\n', out)
 
     def test_a_lead_on_the_map_itself_keeps_no_ticket(self):
         self.live = ['lead']
@@ -558,7 +602,7 @@ class SessionStart(Milestones):
                 if archived:
                     self.run_it('start', 'Better search')
                 offered, out, err = self.start_list()
-                said = 'Left over from the Beta, which is finished, and waiting for the next sort (start or move none of them):\n'
+                said = "Left over from the Beta, which is finished: for a side quest or a later Milestone (only the owner's /side-quest or /milestone moves or starts one):\n"
                 self.assertIn(said + '  #570 A lamp\n  #571 Under a done one\n  #573 The proof\n  #574 The Updater\n', out)
                 self.assertEqual(offered, [])
                 self.assertNotIn('#575', out)  # it comes with its spec

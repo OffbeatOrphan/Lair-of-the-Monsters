@@ -4,7 +4,7 @@
 
 ### Where things stand
 
-A lead session is handed one short page at its start; what to do after it: `docs/agents/resume.md` (handoff note: the index `~/kaijuflow-notes/NEXT_SESSION.md` plus your lead's `leads/<ticket>.md`). Before any real-use check: runbook `tools/brain/RUNBOOK.md`.
+A lead session is handed one short page at its start; what to do after it: `docs/agents/resume.md` (handoff note: your lead's `~/kaijuflow-notes/leads/<ticket>.md`; the page is its index, `NEXT_SESSION.md`, in short). Before any real-use check: runbook `tools/brain/RUNBOOK.md`.
 
 ### Issue tracker
 
@@ -28,7 +28,7 @@ Two written rules for reviewing a change: a test reaches the code that uses it, 
 
 ### Briefs
 
-Every builder's brief starts from `docs/agents/builder-brief.md`, every reviewer's from `docs/agents/review-brief.md` (it also says which review a change needs): point the agent there and write only what is special to the job, never a copy of an old brief.
+Every builder's brief starts from `docs/agents/builder-brief.md`, every reviewer's from `docs/agents/review-brief.md` (it also says which review a change needs): point the agent there and write only what is special to the job, never a copy of an old brief. Before a grilling, one helper gathers the facts on one page: `docs/agents/facts-brief.md`.
 
 ### A page the owner will look at
 
@@ -40,4 +40,4 @@ Single-context: one `GLOSSARY.md` + `docs/adr/` at the repo root. See `docs/agen
 
 ## Compact Instructions
 
-When compacting, keep: the current task and its next step, open PRs and branches, herdr panes and agents by name, running watchers, and open alerts or questions to the owner. Point to the handoff note (the index `~/kaijuflow-notes/NEXT_SESSION.md` plus your lead's `leads/<ticket>.md`) for the rest. Drop file contents, diffs, logs and command output.
+When compacting, keep: every decision of the owner's, in their words; the current task and its next step, open PRs and branches, herdr panes and agents by name, running watchers, and open alerts or questions to the owner. Point to the handoff note (the index `~/kaijuflow-notes/NEXT_SESSION.md` plus your lead's `leads/<ticket>.md`) for the rest. Drop file contents, diffs, logs and command output.

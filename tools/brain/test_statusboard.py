@@ -5,8 +5,10 @@ the server. Each part has its own tests (test_board_*.py).
     python3 -I -m unittest discover -s tools/brain -p 'test_statusboard.py'
 """
 import colorsys
+import contextlib
 import copy
 import html
+import io
 import json
 import os
 import re
@@ -25,6 +27,8 @@ import board_samples as s
 import board_snapshot as bs
 import board_feeds
 import kf_agent_record
+import kf_state
+import milestone
 import statusboard as sb
 
 
@@ -157,7 +161,7 @@ class PageFromSnapshot(unittest.TestCase):
     def test_four_paths_and_every_state(self):
         quest = section(sb.page(s.snapshot(quest=s.FOUR_PATHS)), 'quest')
         self.assertEqual(re.findall(r'data-path="(\d+)"', quest), ['1', '2', '3', '4'])
-        self.assertEqual(set(re.findall(r'data-state="([a-z-]+)"', quest)) - {'objective'}, set(bs.STATES))
+        self.assertEqual(set(re.findall(r'data-state="([a-z-]+)"', quest)) - {'objective'}, set(bs.STATES) - {bs.NEXT})  # a side quest's only
 
 
 class FakeGh:
@@ -254,8 +258,8 @@ class GatherTheWholeBoard(unittest.TestCase):
         self.assertNotIn('no AI usage', page)
         self.assertEqual(snap['side_quests'], s.SIDE_QUESTS)
         self.assertEqual(snap['chores'], s.CHORES)
-        self.assertIn("Fix PR #831 : it conflicts with main and its checks failed, so it can't merge. An agent does it. Say: fix PR #831 #850 Tidy the lamp test "
-                      'names Say: /side-quest #850 #851 Spell the wick sizes one way', text_of(section(page, 'side')))
+        self.assertIn("Fix PR #831 : it conflicts with main and its checks failed, so it can't merge. An agent does it. Say: fix PR #831 2 #850 Tidy the lamp test "
+                      'names Type /side-quest 1 2 in a new session to accept some. #851 Spell the wick sizes one way', text_of(section(page, 'side')))
         self.assertIn('Delete the merged branches Say in any session: delete the 37 merged branches (#860) Answer the lamp shop '
                       'check-in Say in any session: the lamp shop check-in is fine (#861)', text_of(section(page, 'chores')))
 
@@ -279,6 +283,29 @@ class GatherTheWholeBoard(unittest.TestCase):
         self.assertIn(said, text_of(section(page, 'quest')))
         self.assertIn(said, text_of(section(page, 'side')))
         self.assertEqual(self.started, [])  # GitHub's own trouble: waited out, no agent
+
+    def test_a_milestone_command_makes_the_board_read_github_again_at_once(self):
+        # #656 (the owner: "there is no path"): milestone.py itself run, then the board's next reads, 10 s apart
+        def asked(after):
+            self.clock[0] += after
+            before = len(self.gh.queries)
+            self.gather()
+            return len(self.gh.queries) > before
+
+        def no_maps(args):
+            return json.dumps({'data': {'repository': {'l0': None, 'l1': None, 'l2': None, 'issues': {'nodes': []}}}})
+        self.gather()
+        self.assertFalse(asked(10))
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(milestone.main(['list'], run_gh=no_maps, notes=self.gather.notes), 0)
+        wrote = self.clock[0] + 5
+        os.utime(kf_state.path_of(os.path.join(self.gather.notes, 'board'), 'read-again'), (wrote, wrote))
+        # read at once, and again until a read began 20 s after it: GitHub's answer can lag behind a write
+        self.assertEqual([asked(10) for _ in range(5)], [True, True, True, False, False])
+        self.assertTrue(asked(sb.TRACKER_EVERY))
+        ahead = self.clock[0] + 3600  # written while the clock was wrong: never a reason to ask without end (#656 review)
+        os.utime(kf_state.path_of(os.path.join(self.gather.notes, 'board'), 'read-again'), (ahead, ahead))
+        self.assertEqual([asked(10) for _ in range(5)], [False] * 5)
 
     def test_a_pr_whose_conflicts_github_does_not_know_yet_keeps_what_the_board_last_knew(self):
         # #653 (the audit's PR #586 came and went): after a merge to main GitHub says UNKNOWN until it has worked it out
@@ -443,16 +470,21 @@ const asked = [], scrolls = [], board = {innerHTML: 'old contents'};
 let reloaded = false;
 const win = {scrollX: 0, scrollY: 1234, scrollTo: (x, y) => scrolls.push([x, y]),
   location: {reload: () => { reloaded = true; }}};
-const ctx = {window: win, location: win.location, scrollTo: win.scrollTo, setInterval: () => 0, Date, isNaN, String, Math, JSON,
-  document: {getElementById: id => id === 'board' ? board : null, querySelectorAll: () => []},
+// two specs' folds: the owner clicks #830's shut, then new contents come with both open again
+const clicks = [], fold = (n, open) => ({dataset: {fold: n}, open});
+let folds = [fold('830', true), fold('840', true)];
+const ctx = {window: win, addEventListener: (kind, f) => clicks.push(f), location: win.location, scrollTo: win.scrollTo, setInterval: () => 0, Date, isNaN, String, Math, JSON,
+  document: {getElementById: id => id === 'board' ? board : null, querySelectorAll: q => q.startsWith('details') ? folds : []},
   fetch: async url => { asked.push(url); const a = answers[url]; return {ok: true, json: async () => a, text: async () => a}; }};
 vm.createContext(ctx);
 vm.runInContext(script, ctx);
 (async () => {
+  clicks.forEach(f => f({target: {closest: q => q === 'details.mini>summary' ? {parentElement: folds[0]} : null}}));
+  folds = [fold('830', true), fold('840', true)];
   const first = await win.kfNews();
   const html1 = board.innerHTML;
   const second = await win.kfNews();
-  process.stdout.write(JSON.stringify({first, second, html1, asked, scrolls, reloaded}));
+  process.stdout.write(JSON.stringify({first, second, html1, asked, scrolls, reloaded, open: folds.map(f => f.open)}));
 })();
 """
 
@@ -472,6 +504,17 @@ class InPlaceUpdate(unittest.TestCase):
         self.assertEqual(got['first'], True)
         self.assertEqual(got['html1'], '<p>new contents</p>')
         self.assertEqual(got['scrolls'], [[0, 1234]])  # the scroll kept
+        self.assertEqual(got['open'], [False, True])  # a spec's fold the owner clicked stays so (#656)
         self.assertFalse(got['reloaded'])
         self.assertEqual(got['second'], False)  # the same stamp again: nothing swapped
         self.assertEqual(got['asked'], ['/stamp', '/board', '/stamp'])
+
+    def test_clicking_a_specs_fold_puts_no_tip_over_it(self):  # #656: the click focuses the summary
+        script = re.findall(r'<script>(.*?)</script>', sb.page(s.snapshot()), re.S)[1]
+        hook = r"""
+const vm = require('vm'), on = {}, T = {style: {}}, step = {querySelector: () => ({innerHTML: 'tip'}), getBoundingClientRect: () => ({left: 0, top: 0})};
+vm.runInNewContext(require('fs').readFileSync(0, 'utf8'), {document: {getElementById: () => T}, addEventListener: (k, f) => on[k] = f, innerWidth: 9, innerHeight: 9});
+const focus = summary => { on.focusin({target: {closest: q => q === 'summary' ? summary : step}}); return T.style.display; };
+console.log(focus(null), focus({}));"""
+        done = subprocess.run(['node', '-e', hook], input=script, capture_output=True, text=True, timeout=30)
+        self.assertEqual(done.stdout.split(), ['block', 'none'], done.stderr)

@@ -1,17 +1,21 @@
 #!/usr/bin/env bash
-# kf-agent <name> [--workspace LABEL] [--tab LABEL] [--cwd DIR] --job JOB [--model M] [--effort E] [--ticket N] [--report PATH] [--watch REPORT [--hours H]] "<prompt>"
+# kf-agent <name> [--workspace LABEL] [--cwd DIR] --job JOB [--full] [--model M] [--effort E] [--ticket N] [--report PATH] [--watch REPORT [--hours H]] "<prompt>"
 #
 # ~/.local/bin/kf-agent is a link to this file in the main checkout (tools/brain/kf-agent).
 # Start one Claude Code agent in its own herdr pane and return once its first turn has started (retro of #394, item 6:
 # the lead hand-wrote pane split, agent start, prompt and stall check four times in one session). For agents only; the
 # owner never types it.
-#   --workspace LABEL  the herdr workspace to put it in (default: the one kf-agent runs in); needed outside herdr,
-#                  as from the status board's service (#512: it starts its fixing agent in the KaijuFlow workspace)
-#   --tab LABEL    the herdr tab to put it in (default: agents), made if missing
+#   --workspace LABEL  the herdr workspace to put it in (default: agents), made if missing. Each agent gets a tab of its own
+#                  there, called after it, and the owner's focus stays where it is: stacked in one tab, 20 agents left most
+#                  of them no row to show (owner's screencast, 2026-12-06). Works outside herdr too (the status board's service)
 #   --cwd DIR      the agent's working directory (default: the current one); a KaijuFlow worktree for a builder
 #   --job JOB      what it is for, which sets its effort: build, fix, review, audit or talk (a grilling, the Wayfinder, a
 #                  spec) run on high, read (reading and gathering) and other on medium (owner, 2026-12-06, the effort
 #                  audit). Needed unless --effort is given, so no agent starts on high, or a reviewer on medium, by accident
+#   --full         a builder (--job build or fix) starts slim (#671): four tools (Bash, Read, Edit, Write), no MCP servers,
+#                  and worker-system.md in place of Claude Code's own system prompt: about 8k tokens at its start, not 31k.
+#                  The guard, CLAUDE.md and the memory index still load; a skill is read as a file. --full gives it every
+#                  tool, for a job that needs the web, an MCP server or agents of its own. Every other agent has them anyway
 #   --model M      claude's --model (default: opus);  --effort E  claude's --effort, over the job's
 #   --ticket N     the ticket it works on;  --report PATH  the report its brief gives it (default: --watch's REPORT,
 #                  else the prompt's "Report: <path>.md" and "ticket #n"). Recorded with its name in
@@ -25,10 +29,11 @@
 set -uo pipefail
 die() { echo "kf-agent: $*" >&2; exit 1; }
 name="${1:-}"; shift || true
-[ -n "$name" ] && [[ "$name" != -* ]] || die 'usage: kf-agent <name> [--workspace LABEL] [--tab LABEL] [--cwd DIR] --job JOB [--model M] [--effort E] [--ticket N] [--report PATH] [--watch REPORT [--hours H]] "<prompt>"'
-workspace=""; tab=agents; cwd="$PWD"; model=opus; effort=""; job=""; watch=""; hours=8; prompt=""; ticket=""; report=""
+[ -n "$name" ] && [[ "$name" != -* ]] || die 'usage: kf-agent <name> [--workspace LABEL] [--cwd DIR] --job JOB [--full] [--model M] [--effort E] [--ticket N] [--report PATH] [--watch REPORT [--hours H]] "<prompt>"'
+workspace=agents; cwd="$PWD"; model=opus; effort=""; job=""; watch=""; hours=8; prompt=""; ticket=""; report=""; full=""; slim=()
+here=$(dirname "$(readlink -f "$0")")
 while [ $# -gt 0 ]; do case "$1" in
-  --job) job="$2"; shift 2;; --workspace) workspace="$2"; shift 2;; --tab) tab="$2"; shift 2;; --cwd) cwd="$2"; shift 2;; --model) model="$2"; shift 2;; --effort) effort="$2"; shift 2;;
+  --full) full=1; shift;; --job) job="$2"; shift 2;; --workspace) workspace="$2"; shift 2;; --cwd) cwd="$2"; shift 2;; --model) model="$2"; shift 2;; --effort) effort="$2"; shift 2;;
   --watch) watch="$2"; shift 2;; --hours) hours="$2"; shift 2;; --ticket) ticket="$2"; shift 2;; --report) report="$2"; shift 2;;
   -*) die "unknown option $1";; *) [ -z "$prompt" ] || die "one prompt only (quote it)"; prompt="$1"; shift;; esac; done
 [ -n "$prompt" ] || die "no prompt given"
@@ -37,7 +42,8 @@ case "$job" in
   read|other) effort="${effort:-medium}";;
   *) [ -z "$job" ] && [ -n "$effort" ] || die "say what it is for: --job build|fix|review|audit|talk (Opus high) or read|other (Opus medium); nothing started";;
 esac
-[ -n "$workspace" ] || [ "${HERDR_ENV:-}" = 1 ] || die "not inside herdr (HERDR_ENV unset): name the workspace with --workspace LABEL"
+[[ -z "$full" && ( "$job" == build || "$job" == fix ) ]] \
+  && slim=(--tools Bash,Read,Edit,Write --strict-mcp-config --system-prompt-file "$here/worker-system.md")
 [ -d "$cwd" ] || die "no directory $cwd"
 cwd=$(cd "$cwd" && pwd -P)
 herdr agent get "$name" >/dev/null 2>&1 && die "an agent called $name already exists (herdr agent get $name)"
@@ -51,29 +57,25 @@ if grep -qs '"name": "kaijuflow"' "$cwd/package.json" && [ -f "$cwd/ui/package-l
 fi
 py() { python3 -I -c "import json,sys; d=json.load(sys.stdin); $1"; }
 
-if [ -n "$workspace" ]; then
-  ws=$(herdr workspace list | py "print(next((w['workspace_id'] for w in d['result']['workspaces'] if w['label']=='$workspace'), ''))") \
+# two started at once make one workspace; without the lock they go on, at worst with a spare one
+{ exec 9>"${XDG_RUNTIME_DIR:-/tmp}/kf-agent-space.lock" && flock -w 10 9; } 2>/dev/null
+new=(--cwd "$cwd" --env "KF_AGENT=$name" --no-focus)
+for _ in 1 2; do  # looked at again once: a workspace goes away with its last pane
+  ws=$(herdr workspace list | py "print(next((w['workspace_id'] for w in d['result']['workspaces'] if w['label']=='$workspace'), ''))" 2>/dev/null) \
     || die "herdr workspace list failed"
-  [ -n "$ws" ] || die "no herdr workspace called $workspace"
-else
-  ws=$(herdr pane current | py "print(d['result']['pane']['workspace_id'])") || die "herdr pane current failed"
-fi
-tab_id=$(herdr tab list | py "print(next((t['tab_id'] for t in d['result']['tabs'] if t['label']=='$tab' and t['workspace_id']=='$ws'), ''))")
-if [ -z "$tab_id" ]; then
-  pane=$(herdr tab create --workspace "$ws" --cwd "$cwd" --env "KF_AGENT=$name" --label "$tab" | py "print(d['result']['root_pane']['pane_id'])") \
-    || die "herdr tab create $tab failed"
-else
-  last=$(herdr pane list | py "print([p['pane_id'] for p in d['result']['panes'] if p['tab_id']=='$tab_id'][-1])") \
-    || die "no pane in tab $tab"
-  pane=$(herdr pane split --pane "$last" --direction down --cwd "$cwd" --env "KF_AGENT=$name" --no-focus | py "print(d['result']['pane']['pane_id'])") \
-    || die "herdr pane split failed"
-fi
+  if [ -n "$ws" ]; then made=$(herdr tab create --workspace "$ws" --label "$name" "${new[@]}") && break
+  else made=$(herdr workspace create --label "$workspace" "${new[@]}") && break; fi
+  made=""
+done
+{ exec 9>&-; } 2>/dev/null
+[ -n "$made" ] || die "herdr made no tab in workspace $workspace"
+read -r pane tab_id < <(echo "$made" | py "print(d['result']['root_pane']['pane_id'], d['result']['tab']['tab_id'])") || die "herdr named no new pane"
+[ -n "$ws" ] || herdr tab rename "$tab_id" "$name" >/dev/null 2>&1  # a new workspace's first tab is called 1
 fail() { herdr pane close "$pane" >/dev/null 2>&1; die "$*"; }
-herdr agent start "$name" --kind claude --pane "$pane" -- --model "$model" --effort "$effort" --dangerously-skip-permissions \
+herdr agent start "$name" --kind claude --pane "$pane" -- --model "$model" --effort "$effort" --dangerously-skip-permissions "${slim[@]}" \
   >/dev/null 2>&1 || { herdr pane read "$pane" 2>/dev/null | grep -qi 'trust' \
     && fail "claude stopped at the folder-trust question in $cwd: start agents in a folder Claude trusts (a KaijuFlow worktree under ~/code)"; \
     fail "claude did not start in pane $pane"; }
-here=$(dirname "$(readlink -f "$0")")
 printf '%s' "$prompt" | python3 -I "$here/kf_agent_record.py" "$name" --cwd "$cwd" ${ticket:+--ticket "$ticket"} \
   ${report:+--report "$report"} ${watch:+--watch "$watch"} \
   || echo "kf-agent: could not write $name's record; the status board will show it without its progress" >&2
@@ -85,5 +87,5 @@ if echo "$sent" | grep -q agent_prompt_stalled; then
 fi
 echo "$sent" | grep -q -e '"result"' -e '"code":"timeout"' \
   || { echo "kf-agent: $name in pane $pane did not start its turn ($(echo "$sent" | head -c 160)); left it open" >&2; exit 1; }
-echo "kf-agent: $name is working in pane $pane (tab $tab, $cwd, $model/$effort)"
+echo "kf-agent: $name is working in pane $pane (workspace $workspace, $cwd, $model/$effort)"
 [ -z "$watch" ] || exec kf-wait-agent "$name" "$watch" "$hours"

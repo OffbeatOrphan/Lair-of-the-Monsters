@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# kf-close-panes: close the panes of finished helpers once their work is merged (tools/brain/kf_close_panes.py has the usage).
+# ~/.local/bin/kf-close-panes is a link to this file in the main checkout.
+exec python3 -I "$(dirname "$(readlink -f "$0")")/kf_close_panes.py" "$@"

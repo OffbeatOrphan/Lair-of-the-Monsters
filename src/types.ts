@@ -110,23 +110,12 @@ export interface Config {
   filters?: FilterConfig;       // Sorting and filtering options (default/fallback)
   healthChecks?: HealthCheckConfig; // Health check settings for NZB verification
   play?: PlayConfig; // How KaijuFlow plays: the Play entry, the Head start, walking on
-  autoPlay?: AutoPlayConfig;   // Auto-play / binge group settings
   entryStyle?: EntryStyle;     // How each stream list entry reads (#337; absent: Detailed)
   altmountUrl?: string;
   altmountApiKey?: string;
   altmountCategory: string;                   // Accessor default 'kaijuflow'
   altmountPrepareTimeout: number;             // Seconds, accessor default 300; env only (ALTMOUNT_PREPARE_TIMEOUT, #332), a tuning number (#556)
   searchTimeoutOverride?: number; // SEARCH_TIMEOUT env var override (seconds, 1-120)
-}
-
-// Auto-play / binge group configuration
-export type AutoPlayMethod = 'matchingFile' | 'matchingIndex' | 'firstFile';
-export type AutoPlayAttribute = 'resolution' | 'quality' | 'encode' | 'visualTag' | 'audioTag' | 'releaseGroup' | 'indexer' | 'edition';
-
-export interface AutoPlayConfig {
-  enabled: boolean;
-  method: AutoPlayMethod;
-  attributes: AutoPlayAttribute[];
 }
 
 // Sorting and filtering configuration

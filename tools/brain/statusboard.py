@@ -1,8 +1,9 @@
 """The status board (#479, rebuilt by #501): a page on this laptop, open in a browser tab, that is a quest log for the
 current Milestone: the main quest (the current objective, Also going on and Waits on you side by side, then the
 milestone's paths and barriers), then one row of Side quests and When you have a minute, then Agent activity and Checks. A plain script keeps it up to
-date: it reads herdr, the processes and the notes folder every 10 s and the tracker every two minutes (one GraphQL call,
-and a second small one when the map's pieces wait on tickets on no path, board_quest._extra); the open tab swaps in new
+date: it reads herdr, the processes and the notes folder every 10 s and the tracker every two minutes, and right after
+milestone.py ran (#656) (one GraphQL call,
+and at most two small ones: the tickets under the Road's specs, board_quest._specs, and the tickets its pieces wait on that are on no path, board_quest._extra); the open tab swaps in new
 contents in place, keeping its scroll. Its only AI use: when a feed fails for a cause it does not know, it starts one
 Sonnet fixing agent (`kf-agent`, a herdr pane) at most once a problem a day, recorded in
 ~/.local/state/kf-statusboard/fixes.json (board_feeds.py).
@@ -52,10 +53,11 @@ import everydayuse  # noqa: E402
 from board_words import clock, e, iso  # noqa: E402
 from common import DEFAULT_TEST_DIR  # noqa: E402
 
-from kf_state import NOTES, REPO_DIR  # noqa: E402
+from kf_state import NOTES, REPO_DIR, board_asked  # noqa: E402
 RUNS = os.path.join(NOTES, 'brain-runs')
 PORT = 8479
 TRACKER_EVERY = 120  # seconds between gh calls (#501: GitHub every 2 minutes)
+SETTLE = 20  # seconds GitHub's answer may lag behind a write: after milestone.py or sidequest.py ran, gh is asked until a call began this long after it
 LOCAL_EVERY = 10  # seconds between reads of herdr, processes and notes (#501: every 10 seconds)
 SERVICE = os.path.expanduser('~/.config/systemd/user/kf-statusboard.service')
 
@@ -106,8 +108,8 @@ def read_tracker(repo, run_gh=gh, parts=PARTS):
 
 
 class Gatherer:
-    """gather(): one snapshot (board_snapshot.py) of everything the board shows. gh is asked at most once every
-    TRACKER_EVERY seconds. Every read goes through `keep` (board_feeds.Keeper, #511): a feed that fails keeps its
+    """gather(): one snapshot (board_snapshot.py) of everything the board shows. gh is asked once every
+    TRACKER_EVERY seconds, and right after milestone.py ran (SETTLE). Every read goes through `keep` (board_feeds.Keeper, #511): a feed that fails keeps its
     last good facts, is said with since when in the `feeds` fact, gets the board's own fix once, and an unknown
     cause a fixing agent (`start_agent`, its record in `fixes`; None: none). Each part's
     gather(ctx) reads this object: `tracker` (the last GraphQL answer, None before the first), `read_at` (when it
@@ -137,7 +139,9 @@ class Gatherer:
         return self.kept.get(name)
 
     def _tracker(self):
-        if self.tried_at is not None and self.clock() - self.tried_at < TRACKER_EVERY:
+        asked = board_asked(self.notes)
+        if (self.tried_at is not None and self.clock() - self.tried_at < TRACKER_EVERY
+                and (asked is None or asked > self.clock() or self.tried_at - asked >= SETTLE)):
             return
         self.tried_at = self.clock()
 
@@ -228,14 +232,17 @@ DEFS = ('<svg width="0" height="0" style="position:absolute" aria-hidden="true">
         '<stop offset=".45" stop-color="#e8b923"/><stop offset="1" stop-color="#9c6b00"/></radialGradient></defs></svg>')
 
 # the page asks for news every 10 s and, when the facts changed, swaps the board's contents in place, keeping the
-# scroll (#501, story 24); window.kfNews is the hook the tests call. Nothing animates (#512, item 12)
+# scroll (#501, story 24) and each spec's fold as the owner clicked it (#656); window.kfNews is the hook the tests call. Nothing animates (#512, item 12)
 SCRIPT = '''<script>
 let stamp=%s;
 window.kfNews=async function(){try{const r=await fetch('/stamp',{cache:'no-store'});const s=await r.json();
 if(s.stamp===stamp)return false;const b=await fetch('/board',{cache:'no-store'});if(!b.ok)return false;const t=await b.text();
-const x=window.scrollX,y=window.scrollY;document.getElementById('board').innerHTML=t;window.scrollTo(x,y);stamp=s.stamp;tick();
+const x=window.scrollX,y=window.scrollY;document.getElementById('board').innerHTML=t;refold();window.scrollTo(x,y);stamp=s.stamp;tick();
 return true}catch(e){return false}};
 setInterval(window.kfNews,10000);
+const folds={};
+addEventListener('click',ev=>{const s=ev.target.closest('details.mini>summary');if(s)folds[s.parentElement.dataset.fold]=!s.parentElement.open});
+function refold(){document.querySelectorAll('details.mini').forEach(d=>{if(d.dataset.fold in folds)d.open=folds[d.dataset.fold]})}
 function dur(s){const p=n=>String(n).padStart(2,'0');return s<60?s+' s':s<3600?Math.floor(s/60)+' min '+p(s%%60)+' s':
 Math.floor(s/3600)+' h '+p(Math.floor(s%%3600/60))+' min'}
 function tick(){document.querySelectorAll('[data-since]').forEach(e=>{const t=Date.parse(e.dataset.since);
@@ -255,7 +262,7 @@ function place(x,y){const w=T.offsetWidth,h=T.offsetHeight;let a=x+16,b=y+16;if(
 if(b+h>innerHeight-8)b=y-h-16;T.style.left=Math.max(8,a)+'px';T.style.top=Math.max(8,b)+'px'}
 addEventListener('mouseover',ev=>show(ev.target.closest('.step,.reward')));
 addEventListener('mousemove',ev=>{if(T.style.display==='block')place(ev.clientX,ev.clientY)});
-addEventListener('focusin',ev=>{const el=ev.target.closest('.step,.reward');if(show(el)){const r=el.getBoundingClientRect();place(r.left+30,r.top+20)}});
+addEventListener('focusin',ev=>{const el=ev.target.closest('summary')?null:ev.target.closest('.step,.reward');if(show(el)){const r=el.getBoundingClientRect();place(r.left+30,r.top+20)}});
 addEventListener('focusout',()=>{T.style.display='none'});
 </script>'''
 

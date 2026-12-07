@@ -18,6 +18,10 @@ confirming recipe of Clues runs on every failure of the drill's play (diagnosis.
   `reopened` claim proof, casebook/README.md), or its failure was a freeze and the drill did not watch the play (only
   `--full` watches, so only it can prove a freeze fixed); its History still gets the Drill-down's line.
 
+Played from a batch's temporary copy, before its fix is merged (#667, batchcheck.py; the folder holds `batch.json`), it proves
+the same, once the fix is in main as it was played (batchgo.went_in, asked by `diagnosis.py record`). A failure there proves
+nothing: the entry is not marked reopened, since the fix never went in.
+
 A drill with no verdict (the cap rule, a stop, a failure) marks nothing. The marks go into the drill folder's
 `diagnosis.json` (`drill`); `diagnosis.py record <drill folder>` marks the drill again with the Casebook as it is then
 and writes the marks onto the entries (fixing.record_drill), as a check's fixes are, so the repository stays clean for
@@ -30,6 +34,7 @@ import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # python3 -I leaves it off sys.path
+import batchgo  # noqa: E402
 import brainreport as br  # noqa: E402
 import casebook  # noqa: E402
 import checkkinds  # noqa: E402
@@ -196,17 +201,23 @@ def _only_nothing_to_play(ev, fails):
             and bool(o.get('checked')) and not any(c.get('ok') for c in o['checked']))
 
 
-def mark(run_dir, suspected, book=None, library=None):
+def mark(run_dir, suspected, book=None, library=None, no_proof=None):
     """Marks each suspected entry from the drill's own evidence folder (its first), after Diagnosis ran on it: the
     entry's recipe run on every failure of the play, and `result` proved fixed, reopened or not marked (module doc).
-    Returns {'evidence', 'check', 'date', 'label', 'marks'}; also kept in the drill folder's diagnosis.json (`drill`)."""
+    `no_proof`: why a play in a batch's copy that went well proves nothing after all (record's).
+    Returns {'evidence', 'check', 'date', 'label', 'marks', and 'batch' for one played in a batch}; also kept in the drill folder's diagnosis.json (`drill`)."""
     book = casebook.FOLDER if book is None else book
     library = clues.CLUES if library is None else library
     folders = diagnosis.evidence_folders(run_dir)
+    batch = (br.read_json(os.path.join(run_dir, batchgo.PLAYED)) or {}) if os.path.exists(os.path.join(run_dir, batchgo.PLAYED)) else None
+    if batch is not None and not batch.get('fixes'):
+        no_proof = 'no change in its batch is known to fix this title'
     out = {'check': os.path.basename(os.path.normpath(run_dir)), 'suspects': suspected, 'marks': []}
     if not folders:
         out['error'] = 'the play left no evidence folder'
         return _keep(run_dir, out)
+    if batch is not None:
+        out['batch'] = batch
     folder = folders[0]
     ev = evidence.read(folder)
     rel = os.path.relpath(folder, run_dir)
@@ -229,7 +240,7 @@ def mark(run_dir, suspected, book=None, library=None):
         if not fails:
             would, why = 'proved fixed', f"{out['label']} played with no failure ({rel})"
             if s.get('froze') and not (ev.meta.get('outcome') or {}).get('watch'):
-                out['marks'].append(dict(row, result='not marked', would=would, why=why + '; its failure was a freeze and '
+                out['marks'].append(dict(row, result='not marked', would=would, unwatched=True, why=why + '; its failure was a freeze and '
                                          'this Drill-down did not watch the play (run it with --full)'))
                 continue
         else:
@@ -251,6 +262,10 @@ def mark(run_dir, suspected, book=None, library=None):
         elif not runnable(fields, library):
             row.update(result='not marked', would=would,
                        why=why + f"; {would} claims proof, and it has no confirming test that runs")
+        elif batch is not None and would == 'reopened':
+            row.update(result='not marked', would=would, why=why + '; it was played before its fix went in, which proves nothing')
+        elif no_proof:
+            row.update(result='not marked', would=would, why=f'{why}; {no_proof}')
         else:
             row.update(result=would, would=None, why=why)
         out['marks'].append(row)
@@ -282,7 +297,13 @@ def report_lines(drill, error=None):
             lines.append(f"- {m['entry']}: not marked{' ' + m['would'] if m.get('would') else ''}: {m['why']}.")
         else:
             lines.append(f"- {m['entry']}: {m['result']}: {m['why']}.")
-    lines += ['', "`python3 -I tools/brain/diagnosis.py record <this folder>` writes the marks on the entries; commit them."]
+    record = '`python3 -I tools/brain/diagnosis.py record <this folder>` writes the marks on the entries'
+    if 'batch' in drill:
+        prs = ', '.join(f"PR #{f['pr']}" for f in drill['batch'].get('fixes') or []) or 'no known PR'
+        return lines + ['', f'Played in a batch, with the fix ({prs}) not merged yet. Once it is in main with no new commit, {record}, in '
+                            'a new worktree of main; commit them there. The title is not played again.'
+                        if any(m['result'] == 'proved fixed' for m in drill['marks']) else 'Played in a batch, before its fix was merged: this play proves nothing.']
+    lines += ['', f'{record}; commit them.']
     if any(m['result'] == 'reopened' and any(r['result'] == 'proved' for r in m['recipe']) for m in drill['marks']):
         lines.append('Then `python3 -I tools/brain/diagnosis.py fix <this folder>` files the new fix ticket of a KaijuFlow '
                      'cause reopened here (its cause proved again).')

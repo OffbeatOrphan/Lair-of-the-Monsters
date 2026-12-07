@@ -13,23 +13,30 @@
  * the rest of the NZB text is kept byte for byte.
  */
 
-import { extractFilename, isVideoFile } from '../health/fileClassifier.js';
+import { extractFilename, videoFilesOf } from '../health/fileClassifier.js';
 import { altMountEpisodeNames } from '../health/altmountPassRule.js';
 import { xmlEscape, xmlUnescape } from './unscramble.js';
 
 /**
  * The NZB with its loose video files' episode names written as AltMount v0.4.0
  * reads them for season `season`, episode `episode`; `renamed`: how many file
- * names changed (0: the NZB comes back as it was).
+ * names changed (0: the NZB comes back as it was). The videos are the health check's (`videoFilesOf`, with the release's
+ * name), so a file it judged by its new name gets that name.
  */
-export function renameEpisodeFiles(nzb: string, season: number, episode: number): { nzb: string; renamed: number } {
-  const videos: { start: number; end: number; raw: string; name: string }[] = [];
-  for (const m of nzb.matchAll(/<file\b[^>]*?\bsubject\s*=\s*"([^"]*)"[^>]*>/dg)) {
+export function renameEpisodeFiles(nzb: string, season: number, episode: number, releaseName: string | undefined): { nzb: string; renamed: number } {
+  const files = [...nzb.matchAll(/<file\b[^>]*?\bsubject\s*=\s*"([^"]*)"[^>]*>/dg)].map(m => {
     const subject = xmlUnescape(m[1]);
-    if (!isVideoFile(subject)) continue;
     const [start, end] = m.indices![1];
-    videos.push({ start, end, raw: m[1], name: extractFilename(subject) });
-  }
+    return {
+      start, end, raw: m[1], subject, name: extractFilename(subject),
+      // Read only when a video is named as a sample: a big NZB has tens of thousands of segments.
+      get segments() {
+        const close = nzb.indexOf('</file>', end);
+        return [...nzb.slice(end, close < 0 ? undefined : close).matchAll(/<segment\b[^>]*?\bbytes\s*=\s*"(\d+)"/g)].map(seg => ({ bytes: Number(seg[1]) }));
+      },
+    };
+  });
+  const videos = videoFilesOf(files, releaseName);
   const names = altMountEpisodeNames(videos.map(v => v.name), season, episode);
   let out = nzb;
   let renamed = 0;
