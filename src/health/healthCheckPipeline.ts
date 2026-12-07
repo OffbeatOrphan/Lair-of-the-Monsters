@@ -16,7 +16,7 @@ import { downloadArchiveHeader, inspectArchive, download7zEndMetadata, isDiscIma
 import type { UsenetProvider } from '../types.js';
 import type { HealthCheckResult, HealthCheckOptions } from './types.js';
 import { downloadAndParseNzb, CircuitChangedError } from './nzbParser.js';
-import { extractFilename, videoFilesOf, isCompressedArchive, containerTypeOf, videosInArchive } from './fileClassifier.js';
+import { extractFilename, videoFilesOf, isCompressedArchive, containerTypeOf, videosInArchive, postedBytes } from './fileClassifier.js';
 import { findFirstArchivePart, selectMultiPartSamples, collectAllArchiveSegments, listsWholeRelease } from './archiveGrouper.js';
 import { NntpConnectionPool } from './nntpConnection.js';
 import { noteFirstArticle } from '../archive/unscramble.js';
@@ -111,7 +111,7 @@ async function checkNzb(
     // Check if there are video files
     const videoFiles = videoFilesOf(files, options.releaseName);
     const archiveFiles = files.filter(f => isCompressedArchive(f.subject));
-    const release = { name: options.releaseName, bytes: archiveFiles.reduce((sum, f) => sum + f.segments.reduce((s, seg) => s + seg.bytes, 0), 0) };
+    const release = { name: options.releaseName, bytes: postedBytes(archiveFiles) };
 
     // Extract container type from the first video file subject
     let containerType: string | undefined;

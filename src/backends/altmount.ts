@@ -16,7 +16,7 @@ import { kindOfStatus, kindOfFetchError, firstByteKeptError, logFirstByteFailure
 import { grabSourceNzb } from './sourceNzb.js';
 import { renameEpisodeFiles } from '../archive/episodeRename.js';
 import { timeStep } from '../utils/stepTiming.js';
-import { SAMPLE_WORD, VIDEO_EXTENSIONS } from '../health/fileClassifier.js';
+import { videoOverSample, VIDEO_EXTENSIONS } from '../health/fileClassifier.js';
 import { PrepareCancelledError, isSourceFailure, sourceFailure, type Backend, type BackendStatus, type MediaRequest, type PreparedVideo } from './types.js';
 
 const TEST_CONNECTION_TIMEOUT_MS = 15_000;
@@ -120,17 +120,14 @@ function virtualPathOf(entryUrl: string, base: string): string | null {
  * reply is streamable or completed, or a reused completed item; the file is
  * the first entry whose URL carries a virtual path. AltMount lists the videos
  * by name and keeps a sample over 200 MiB, so a file named as a sample is
- * passed over while another is offered (#614), unless the release's own name
- * has the word.
+ * passed over while another is offered (`videoOverSample`).
  */
 export function readyMediaOf(raw: string, base: string, releaseName = ''): { queueId: string; videoPath: string; cached: boolean; status: string } | null {
   let reply: StreamsReply;
   try { reply = JSON.parse(raw) as StreamsReply; } catch { return null; }
   const ready = reply._cached === true || reply._queue_status === 'streamable' || reply._queue_status === 'completed';
   if (!ready) return null;
-  const offered = offeredPathsOf(raw, base);
-  const isSample = (path: string) => SAMPLE_WORD.test(path.slice(path.lastIndexOf('/') + 1));
-  const videoPath = (SAMPLE_WORD.test(releaseName) ? undefined : offered.find(p => !isSample(p))) ?? offered[0];
+  const videoPath = videoOverSample(offeredPathsOf(raw, base), releaseName);
   if (!videoPath) return null;
   return { queueId: String(reply._queue_item_id ?? ''), videoPath, cached: reply._cached === true, status: reply._queue_status ?? '' };
 }

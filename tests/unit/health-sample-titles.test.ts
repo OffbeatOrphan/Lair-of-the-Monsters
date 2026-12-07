@@ -77,6 +77,30 @@ test('a big sample beside an archive is skipped: the archive is checked, whateve
   }
 });
 
+// The review of #624: a release not named so is checked as before, on its film or episode, however big its sample.
+for (const [what, title, files, real, episode] of [
+  ['a film', 'Movie.2026.1080p', [file('movie-sample.mkv', 300), file('movie.mkv', 1100)], 'movie.mkv'],
+  ['a film hardly bigger than its sample', 'Movie.2026.1080p', [file('movie-sample.mkv', 300), file('movie.mkv', 400)], 'movie.mkv'],
+  ['an episode', 'Show.S01', [file('Show.S01E05-sample.mkv', 300), file('Show.S01E05.mkv', 400), file('Show.S01E06.mkv', 400)], 'Show.S01E05.mkv', [1, 5]],
+  ['an episode with a random name', 'Show.S01E05', [file('abc.mkv', 900), file('Show.S01E04-sample.mkv', 250)], 'abc.mkv', [1, 5]],
+] as Array<[string, string, F[], string, [number, number]?]>) {
+  test(`${what} is checked, not its big sample`, async () => {
+    const result = await check(title, files, episode);
+    assert.equal(result.status, 'verified', result.message);
+    assert.equal(result.videoName, real);
+  });
+}
+
+test('the clip beside The Sample as a disc image does not pass for it', async () => {
+  const result = await check(FILM, [file(`${FILM}.iso`, 40000), file('the.sample.mkv', 300)]);
+  assert.equal(result.message, 'Disc image');
+});
+
+test('a pack of a show called The Sample goes up renamed too', () => {
+  const nzb = ['S0104', 'S0105'].map(e => `<file subject="&quot;The.Sample.${e}.mkv&quot; yEnc (1/1)"><segments><segment bytes="${900 * MIB}" number="1">x@y</segment></segments></file>`).join('');
+  assert.match(renameEpisodeFiles(nzb, 1, 5, 'The.Sample.S01.1080p').nzb, /The\.Sample\.S01E05\.mkv/);
+});
+
 test('the rename for AltMount takes the same files as the check: The Sample named S0105 goes up as S01E05, a clip stays', () => {
   const xml = (name: string, bytes: number) => `<file subject="&quot;${name}&quot; yEnc (1/1)"><segments><segment bytes="${bytes}" number="1">x@y</segment></segments></file>`;
   const nzb = `<nzb>${xml('Show.S0104.Other.mkv', 1100 * MIB)}${xml('Show.S0105.The.Sample.mkv', 900 * MIB)}${xml('Show.S0105-sample.mkv', 30 * MIB)}</nzb>`;

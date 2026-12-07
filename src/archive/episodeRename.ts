@@ -23,7 +23,7 @@ import { xmlEscape, xmlUnescape } from './unscramble.js';
  * names changed (0: the NZB comes back as it was). The videos are the health check's (`videoFilesOf`, with the release's
  * name), so a file it judged by its new name gets that name.
  */
-export function renameEpisodeFiles(nzb: string, season: number, episode: number, releaseName?: string): { nzb: string; renamed: number } {
+export function renameEpisodeFiles(nzb: string, season: number, episode: number, releaseName: string | undefined): { nzb: string; renamed: number } {
   const files = [...nzb.matchAll(/<file\b[^>]*?\bsubject\s*=\s*"([^"]*)"[^>]*>/dg)].map(m => {
     const subject = xmlUnescape(m[1]);
     const [start, end] = m.indices![1];
