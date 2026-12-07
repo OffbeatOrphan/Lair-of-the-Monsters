@@ -2890,7 +2890,7 @@ export const scrambledSetScenarios = [
       // The list request's Head start checks the set (and prepares it): its run ends before the next scenario.
       await withLogs(async lines => { await w.list('movie', top.id); await playEntryDone(lines, top.id); });
       const sampled = w.news.state.stats.filter(id => nameOf.has(id)).map(id => nameOf.get(id));
-      assert.equal(sampled.length, 3, `three samples, each a part's first article (${sampled.join(', ')})`);
+      assert.equal(sampled.length, 7, `seven parts' first articles are sampled (#599) (${sampled.join(', ')})`);
       assert.ok(sampled.some(name => /\.\d{2}$/.test(name)), `a two-digit part is sampled (${sampled.join(', ')})`);
     },
   },
