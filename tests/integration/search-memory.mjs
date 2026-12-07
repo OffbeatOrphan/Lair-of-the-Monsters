@@ -40,9 +40,9 @@ const GB = 1024 ** 3;
 const pad = n => String(n).padStart(2, '0');
 
 /** A playable Source of Frieren's episode named by `name` (the fake AltMount holds it, `dead`: its articles missing).
- *  Its size in GB sets its place in the list (the bigger first). */
-function episodeSource(w, name, episode, tag, gb, { dead = false } = {}) {
-  const title = `${name.replaceAll(' ', '.')}.S01E${pad(episode)}.1080p.WEB.H264-${tag}`;
+ *  Its size in GB sets its place in the list (the bigger first); `sound` is its name's audio tag. */
+function episodeSource(w, name, episode, tag, gb, { dead = false, sound = '' } = {}) {
+  const title = `${name.replaceAll(' ', '.')}.S01E${pad(episode)}.1080p.WEB.${sound}H264-${tag}`;
   const media = mediaFor(tag);
   const link = w.backend.addSeries(tag, title, [{ season: 1, episode, media }], { dead });
   return { tag, title, media, link, size: gb * GB };
@@ -115,12 +115,13 @@ async function playsFromFourth(w, episode, tag) {
 const scenarios = [
   {
     // After an episode plays from a fourth-ranked name, the next episode asks by it (it takes one of the 3 slots) and
-    // tries its find first, before a bigger Source by the main name listed above it. Found-by names Search memory.
+    // tries its find first, before a bigger Source by the main name listed above it, which has lesser sound: not its
+    // Gemini (#658), so it waits for it. Found-by names Search memory.
     name: 'after an episode plays from a fourth-ranked name, the next episode asks by it and tries its find first',
     run: async w => withKeys(w, async () => {
       const first = await playsFromFourth(w, 11, 'KFSM11');
       const main = episodeSource(w, MAIN, 12, 'KFSM12M', 9);
-      const remembered = episodeSource(w, FOURTH, 12, 'KFSM12F', 2);
+      const remembered = episodeSource(w, FOURTH, 12, 'KFSM12F', 2, { sound: 'AAC2.0.' });
       w.indexer.offer(FRIEREN, [main]);
       w.indexer.offerByName(`${FOURTH} S01E12`, [remembered]);
       const next = await listAndPlay(w, 12);

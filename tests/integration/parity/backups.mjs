@@ -14,7 +14,8 @@ export const listed = streams => streams.filter(s => !isPlayEntry(s)).map(entryT
  * Films numbered from `firstImdb` on. offerFilm(w, name, firstSpecs, backupSpecs): a new film `KaijuFlow Backup <name>`
  * (2026), its Sources on the suite's indexer (`first`) and on the second one (`backup`). Each spec: { tag, dead? }; a
  * tag ending in `-CE` makes a maybe (`CE` between the name and the year), any other a sure Source; `dead`: its articles
- * are missing, so its Health check blocks it. Sizes go down in the order given, the first indexer's first. Returns
+ * are missing, so its Health check blocks it. Sizes go down in the order given, the first indexer's
+ * first, each too small to be the Gemini of the one above (#658). Returns
  * { id, first: [...], backup: [...] }, each { tag, title, media, link, size }.
  */
 export function filmOffers(firstImdb) {
@@ -27,7 +28,7 @@ export function filmOffers(firstImdb) {
       const group = spec.tag.endsWith('-CE') ? `${name}-CE` : name;
       const title = `KaijuFlow.Backup.${group}.2026.2160p.WEB-DL.H265-${spec.tag.replace(/-/g, '')}`;
       const media = mediaFor(spec.tag);
-      return { tag: spec.tag, title, media, link: w.backend.addMovie(spec.tag, title, media, { dead: spec.dead === true }), size: (20 - i++) * GB };
+      return { tag: spec.tag, title, media, link: w.backend.addMovie(spec.tag, title, media, { dead: spec.dead === true }), size: Math.round(20 * 0.7 ** i++ * GB) };
     };
     const first = firstSpecs.map(make), backup = backupSpecs.map(make);
     w.indexer.offer(id, first);

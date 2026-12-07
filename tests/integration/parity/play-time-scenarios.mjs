@@ -12,6 +12,9 @@ import { IVY_PARTS } from './archive-releases.mjs';
 
 const mediaFor = tag => Buffer.from(`KaijuFlow play-time bytes for ${tag}: 0123456789abcdefghijklmnopqrstuvwxyz`);
 const GB = 1024 ** 3;
+/** The i-th size of a list from `gb` GB down, each too small to be the Gemini of the one above (#658), so a ready Source
+ *  waits for the ones above it and the first healthy in list order plays. */
+const sizeDown = (gb, i) => Math.round(gb * 0.7 ** i * GB);
 let nextImdb = 1000001;
 
 /**
@@ -35,7 +38,7 @@ function offerMovie({ backend, indexer }, specs) {
       : kind === 'first-byte-400' ? backend.addFirstByteFault(spec.tag, title, media, 'bad-request')
       : kind === 'mid-stream-drops' ? backend.addMidStreamDrops(spec.tag, title, media, spec.drops)
       : backend.addRefused(spec.tag, title, kind);
-    return { tag: spec.tag, title, media, link, size: (spec.gb ?? 20 - i) * GB };
+    return { tag: spec.tag, title, media, link, size: spec.gb ? Math.round(spec.gb * GB) : sizeDown(20, i) };
   });
   indexer.offer(id, items);
   return { id, sources: items };
@@ -48,7 +51,7 @@ function offerEpisode({ backend, indexer }, specs) {
     const title = `KaijuFlow.PlayTime.Show.S01E02.2160p.WEB-DL.H265-${spec.tag}`;
     const media = mediaFor(spec.tag);
     const link = backend.addSeries(spec.tag, title, [{ season: 1, episode: 2, media }], { dead: spec.dead });
-    return { tag: spec.tag, title, media, link, size: (8 - i) * GB };
+    return { tag: spec.tag, title, media, link, size: sizeDown(8, i) };
   });
   indexer.offer(show, items);
   return { id: `${show}:1:2`, sources: items };
@@ -373,7 +376,7 @@ function offerFastAndSlow(w, name, fastSpecs, slowSpecs) {
     const title = `KaijuFlow.PlayTime.${group}.2026.${spec.resolution ?? '2160p'}.WEB-DL.H265-${spec.tag.replace(/-/g, '')}`;
     const media = mediaFor(spec.tag);
     const link = w.backend.addMovie(spec.tag, title, media, spec.kind === 'dead' ? { dead: true } : spec.file ? { file: spec.file } : {});
-    return { tag: spec.tag, title, media, link, size: (20 - i++) * GB };
+    return { tag: spec.tag, title, media, link, size: sizeDown(20, i++) };
   };
   const fast = fastSpecs.map(make), slow = slowSpecs.map(make);
   w.indexer.offer(id, fast);
@@ -419,7 +422,7 @@ function offerReleases({ backend, indexer, second }, specs) {
   const first = [], other = [];
   const releases = specs.map((spec, i) => {
     const title = `KaijuFlow.PlayTime.${spec.tag}.2026.2160p.WEB-DL.H265-GRP`;
-    const size = (20 - i) * GB;
+    const size = sizeDown(20, i);
     const media = mediaFor(spec.tag);
     const link = backend.addMovie(spec.tag, title, media, spec.dead ? { dead: true } : {});
     const copy = second.copy(`${spec.tag}-second`, link, { refuse: spec.refused });
@@ -1423,7 +1426,7 @@ export const playTimeScenarios = [
   },
   {
     // The Play entry hands AltMount the first healthy Source in list order, whatever the preference mode says: a later
-    // Source whose check finishes first waits for the earlier one (owner, 2026-11-20).
+    // Source whose check finishes first waits for the earlier one (owner, 2026-11-20), unless it is its Gemini (#658).
     id: 'play-entry-plays-the-earlier-healthy-source-when-a-later-check-finishes-first',
     async run(w) {
       await withSettings(w, { preferenceMode: 'speed' }, async () => {

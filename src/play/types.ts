@@ -31,6 +31,8 @@ export interface RegenerationCandidate {
   indexerName: string;
   size?: number;
   isSeasonPack?: boolean;
+  /** A season pack's size per episode, as the sort reads it (#658, Gemini). Absent when its episodes are not counted. */
+  episodeSize?: number;
   /** Proxy exit IP captured at search time. verifyProxyCircuit compares against
    *  this when grabbing the NZB, so a rotation+new-search between search and
    *  grab cannot silently pass verification. Persisted with the group (it's a
