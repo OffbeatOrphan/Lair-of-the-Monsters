@@ -4,6 +4,7 @@
 // gone back to. The real KaijuFlow server is started the way a check starts it, without the helper's files first.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import http from 'node:http';
 import os from 'node:os';
 import { chromium } from 'playwright';
 import { AxeBuilder } from '@axe-core/playwright';
@@ -131,6 +132,29 @@ try {
     await button.waitFor();
   });
 
+  await check('clicked on a page that was open for over 15 minutes, it does not say that KaijuFlow is not back', async () => {
+    const open = await ctx.newPage();
+    await open.clock.install();
+    await open.goto(world.base + '/account');
+    const late = open.getByRole('button', { name: 'Go back to 0.1.1', exact: true });
+    await late.waitFor();
+    for (let i = 0; i < 20; i++) await open.clock.fastForward(60_000);
+    await late.click();
+    const state = open.getByRole('region', { name: 'Update', exact: true });
+    await state.getByText(WORKING, { exact: true }).waitFor();
+    const taken = helper.take();
+    helper.tell(taken, 'going back', '0.1.2', '0.1.1');
+    await world.kill();
+    for (let i = 0; i < 3; i++) { await open.clock.fastForward(4000); await wait(100); }
+    assert.deepEqual([await state.count(), await open.getByRole('region', { name: 'KaijuFlow is not back' }).count()], [1, 0]);
+    helper.tell(taken, 'nothing changed', '0.1.2', '0.1.1', 'KaijuFlow 0.1.1 did not start.');
+    await world.restart();
+    await open.close();
+    await visit();
+    await going.getByRole('button', { name: 'Close' }).click();
+    await button.waitFor();
+  });
+
   await check('it worked: the page is the old Version\'s and says so; the old click and the old Not now in its settings start and offer nothing', async () => {
     await page.evaluate(() => { window.before = true; });
     await button.click();
@@ -172,6 +196,56 @@ try {
     helper.tell(taken, 'updating', '0.1.1', '0.1.2');
     helper.tell(taken, 'updated', '0.1.1', '0.1.2');
     await says('KaijuFlow was updated to 0.1.2. Your settings are kept.');
+  });
+  await check('with sign-in off, another website open in the browser can start neither; KaijuFlow\'s own page can, by another name and behind a proxy', async () => {
+    const off = await fetch(world.base + '/api/account/sign-in', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ on: false, currentPassword: 'synthetic-password' }) });
+    assert.equal(off.status, 200, await off.text());
+    await going.getByRole('button', { name: 'Close' }).click();
+    await going.waitFor({ state: 'detached' });
+    env.KAIJUFLOW_VERSION = '0.1.2';
+    helper.put('helper.json', { address: '192.168.1.20', port: 1337, before: '0.1.1' });
+    helper.found('0.1.3');
+    await world.restart();
+    const { port } = new URL(world.base);
+    // A proxy that hands on nothing of the address the browser used.
+    const proxy = http.createServer((req, res) => {
+      req.pipe(http.request({ host: '127.0.0.1', port, path: req.url, method: req.method, headers: { ...req.headers, host: `127.0.0.1:${port}` } }, (r) => {
+        res.writeHead(r.statusCode, r.headers);
+        r.pipe(res);
+      }));
+    });
+    const website = http.createServer((_req, res) => res.writeHead(200, { 'Content-Type': 'text/html' }).end('<p>Another website</p>'));
+    try {
+      for (const s of [proxy, website]) await new Promise((r) => s.listen(0, '127.0.0.1', r));
+      const visitor = await browser.newContext();
+      const other = await visitor.newPage();
+      await other.goto(`http://127.0.0.1:${website.address().port}/`);
+      const tried = await other.evaluate(async (base) => {
+        const say = (path, init) => fetch(base + path, init).then((r) => r.type + r.status, () => 'refused');
+        const all = [await say('/health'), await say('/api/version')];
+        for (const [what, version] of [['go-back', '0.1.1'], ['update', '0.1.3']]) {
+          const body = JSON.stringify({ version, anyway: true });
+          for (const path of [`/api/version/${what}`, `/API/Version/${what}/`]) all.push(await say(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body }));
+          await say(`/api/version/${what}`, { method: 'POST', mode: 'no-cors', body });
+        }
+        return all;
+      }, world.base);
+      assert.deepEqual(tried, ['cors200', 'refused', 'refused', 'refused', 'refused', 'refused']);
+      assert.equal(helper.request(), null);
+      for (const address of [`http://localhost:${port}`, `http://localhost:${proxy.address().port}`]) {
+        await other.goto(address + '/account');
+        await other.getByRole('button', { name: 'Go back to 0.1.1', exact: true }).click();
+        await other.getByText(WORKING, { exact: true }).waitFor();
+        assert.equal(helper.request(), 'go back\n');
+        helper.tell(helper.take(), 'nothing changed', '0.1.2', '0.1.1', 'made up');
+        await other.getByRole('region', { name: 'Update', exact: true }).getByRole('button', { name: 'Close' }).click();
+        await other.getByRole('region', { name: 'Update', exact: true }).waitFor({ state: 'detached' });
+      }
+      await visitor.close();
+    } finally {
+      for (const s of [proxy, website]) { s.closeAllConnections(); s.close(); }
+    }
   });
   report.status = report.results.every((r) => r.status === 'pass') ? 'pass' : 'fail';
 } catch (e) {
