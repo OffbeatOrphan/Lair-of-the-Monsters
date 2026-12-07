@@ -3,7 +3,8 @@
     kf-compact <ticket>                a lead runs it, with its lead file saved and pushed, and then ends its turn
     kf-compact <ticket> --ask-again    the same with a question to the owner open, only when kf-compact told it to
     kf-compact --check                 changes nothing: is this a safe moment (14 to 19 below)? `kf-next` asks it first, and
-                                       with --since <epoch> before it closes the pane: nothing typed, or said since then
+                                       with --since <epoch>, before it closes the pane, waits for the turn's
+                                       end: nothing typed, or said or queued since then
 
 1. The notes: `leads/<ticket>.md` has a filled-in part for each of PARTS, was written after the last message typed to this
    session (nothing new to write? look it through and `touch` it), and is the same on the notes' origin/main.
@@ -371,10 +372,17 @@ def safe(s):
 
 
 def unspoken(s, since):
-    """Refuses when the owner has typed or said anything in the session since then."""
+    """Waits for the turn's end; refuses when the owner has typed or said anything in the session since then. What they send
+    during a turn is only queued at first, and keeps that time when the session is given it later: the order counts too."""
+    wait_for_turn_end(s)
     line_free(s)
-    if any(at >= since for at, _ in messages(s['transcript'])):
-        raise Refused('typing', 'the owner has spoken since')
+    tools, later = by_tools(s['transcript']), False
+    for at, entry in entries(s['transcript']):
+        later = later or at >= since
+        queued = entry.get('operation') == 'enqueue'
+        text = kf_wait_agent.typed({'type': 'user', 'message': entry} if queued else entry)
+        if later and text and not tools(text):
+            raise Refused('typing', 'the owner has spoken since')
 
 
 def check(s):

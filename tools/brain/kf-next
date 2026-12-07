@@ -14,7 +14,7 @@
 #    Run in a Claude Code session whose pane it will close, it also refuses during a live check or a merge, with a question
 #    to the owner open, and while something is typed in the input line or that line cannot be seen (`kf-compact --check`, #673).
 # 3. Prints the new pane, then closes the calling pane 20 s later (detached), so this session can say so first. The pane
-#    stays open when the owner has typed or said anything in it by then.
+#    waits for this session's turn to end, and stays open when the owner has typed or said anything in it by then.
 #    `kf-next --stay "<task>"` keeps the calling pane open (for a test).
 #    `kf-next --raw "<line>"` sends <line> as typed instead of that line, e.g. a skill hidden from agents
 #    (owner, 2026-11-24: "you say you cant type things for me sometimes but find a way"; "you have power to do anything you need").

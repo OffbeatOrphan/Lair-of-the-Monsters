@@ -25,7 +25,7 @@ if sys.argv[1:3] == ['pane', 'read']:
     sys.exit(print('output', '\u2500' * 40, '\u276f\xa0' + typed, '\u2500' * 40, '  footer', sep='\\r\\n'))
 if sys.argv[1:3] == ['pane', 'get']:
     tokens = {'ask': '? go'} if os.path.exists(home + '/question') else {}
-    sys.exit(print(json.dumps({'result': {'pane': {'pane_id': 'p1', 'agent_status': 'working', 'tokens': tokens,
+    sys.exit(print(json.dumps({'result': {'pane': {'pane_id': 'p1', 'agent_status': open(home + '/status').read() if os.path.exists(home + '/status') else 'done', 'tokens': tokens,
                                                    'agent_session': {'value': 'sid-1'}, 'scroll': {'offset_from_bottom': 0}}}})))
 print(json.dumps({'result': {'pane': {'pane_id': 'p2'}}}))
 '''
@@ -152,15 +152,18 @@ class KfNext(unittest.TestCase):
         self.says('carry on', '2026-12-06T10:00:00Z')
 
     def says(self, text, at):
+        self.entry(type='user', timestamp=at, message={'content': text})
+
+    def entry(self, **entry):
         path = os.path.join(self.home, '.claude/projects/p/sid-1.jsonl')
         os.makedirs(os.path.dirname(path), exist_ok=True)
         with open(path, 'a') as f:
-            f.write(json.dumps({'type': 'user', 'timestamp': at, 'message': {'content': text}}) + '\n')
+            f.write(json.dumps(entry) + '\n')
 
     def closing(self):
         return subprocess.run([os.path.join(HERE, 'kf-next'), 'work on #830'], env=self.env, capture_output=True, text=True, timeout=60)
 
-    def closed(self, seconds=6):
+    def closed(self, seconds=9):
         end = time.time() + seconds
         while time.time() < end:
             if ['pane', 'close', 'p1'] in self.calls():
@@ -203,6 +206,28 @@ class KfNext(unittest.TestCase):
         self.assertEqual(self.closing().returncode, 0)
         self.says('one more thing', '2099-01-01T00:00:00Z')
         self.assertFalse(self.closed())
+
+    def test_a_message_queued_while_the_old_lead_still_answers_keeps_its_pane_open(self):
+        for operation, at in (({'type': 'queue-operation', 'operation': 'enqueue', 'content': 'wait, one more thing'}, '2099-01-01T00:00:00Z'),
+                              # queued just before kf-next ran and given after it: it keeps the time it was typed at
+                              ({'type': 'attachment', 'attachment': {'type': 'queued_command', 'prompt': 'wait, one more thing'}}, '2026-12-06T10:00:01Z')):
+            with self.subTest(operation['type']):
+                self.in_a_session()
+                self.env['KF_NEXT_CLOSE_AFTER'] = '2'
+                self.assertEqual(self.closing().returncode, 0)
+                self.entry(type='user', timestamp='2099-01-01T00:00:00Z', message={'content': [{'type': 'tool_result', 'content': 'kf-next: running'}]})
+                self.entry(**operation, timestamp=at)
+                self.assertFalse(self.closed())
+                os.remove(os.path.join(self.home, '.claude/projects/p/sid-1.jsonl'))
+
+    def test_the_pane_closes_only_once_the_old_leads_turn_has_ended(self):
+        self.in_a_session()
+        status = self.write('status', 'working')
+        self.assertEqual(self.closing().returncode, 0)
+        self.entry(type='queue-operation', operation='enqueue', content='<task-notification>a wait ended', timestamp='2099-01-01T00:00:00Z')
+        self.assertFalse(self.closed())
+        os.remove(status)
+        self.assertTrue(self.closed(20))
 
     def test_help_prints_the_whole_head_comment(self):
         done = self.run_it('--help')
