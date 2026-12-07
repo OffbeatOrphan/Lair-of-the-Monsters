@@ -56,6 +56,7 @@ import { playerAddressOf } from './setup/installAddress.js';
 import { createInstallRoutes } from './routes/install.js';
 import { testUsenetLogin } from './health/usenetLoginTest.js';
 import { startStartupCheck } from './setup/startupCheck.js';
+import { HelperRepair } from './setup/helperRepair.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -187,6 +188,10 @@ app.use('/api/install', createInstallRoutes({
   playerAddress: () => configData.playerAddress,
 }));
 
+// The Kaiju Version Helper's repair (#704): the line to paste in a terminal when nothing else helped, else null.
+const helperRepair = new HelperRepair(path.dirname(CONFIG_FILE), KAIJUFLOW_VERSION);
+app.get('/api/helper', (_req, res) => { res.json({ line: helperRepair.line() }); });
+
 app.use('/api/lookups', createTitleLookupRoutes({
   getSearchConfig: () => config.searchConfig ?? {},
   saveSearchConfig: (keys) => {
@@ -294,6 +299,7 @@ process.on('SIGINT', () => {
     },
     testLogin: testUsenetLogin,
   });
+  helperRepair.start();
 
   try {
     await initAnimeDatabase();
