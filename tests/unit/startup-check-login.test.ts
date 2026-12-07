@@ -9,6 +9,7 @@ import path from 'node:path';
 import { test } from 'node:test';
 import { testUsenetLogin, type LoginResult } from '../../src/health/usenetLoginTest.js';
 import { startStartupCheck } from '../../src/setup/startupCheck.js';
+import { captureLogs } from './capture-logs.ts';
 
 /** The provider's real answer to one login that ends in `line`. */
 async function answered(line: string): Promise<LoginResult> {
@@ -33,15 +34,18 @@ async function start(t: { mock: typeof import('node:test').mock }, ...lines: str
   try {
     const sent: number[] = [];
     let over = false;
-    void startStartupCheck({
-      configDir, version: '0.1.2', altmount: async () => ({ ok: true, message: '' }),
-      providerLogin: () => ({ host: 'news.example', port: 563, useTLS: true, username: 'made-up', password: 'made-up' }),
-      testLogin: async () => { sent.push(Date.now() / 1000); return answers[Math.min(sent.length, answers.length) - 1]; },
-    }).then(() => { over = true; });
-    for (let s = 0; s < 400 && !over; s++) {
-      for (let i = 0; i < 20; i++) await Promise.resolve();
-      t.mock.timers.tick(1000);
-    }
+    // Its log lines stay off stdout, or Node's test runner can fail to read this file's results (#354).
+    await captureLogs(async () => {
+      void startStartupCheck({
+        configDir, version: '0.1.2', altmount: async () => ({ ok: true, message: '' }),
+        providerLogin: () => ({ host: 'news.example', port: 563, useTLS: true, username: 'made-up', password: 'made-up' }),
+        testLogin: async () => { sent.push(Date.now() / 1000); return answers[Math.min(sent.length, answers.length) - 1]; },
+      }).then(() => { over = true; });
+      for (let s = 0; s < 400 && !over; s++) {
+        for (let i = 0; i < 20; i++) await Promise.resolve();
+        t.mock.timers.tick(1000);
+      }
+    });
     return { sent, provider: JSON.parse(fs.readFileSync(path.join(configDir, 'startup-check.json'), 'utf8')).provider };
   } finally {
     t.mock.timers.reset();
