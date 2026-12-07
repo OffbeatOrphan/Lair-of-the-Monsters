@@ -122,7 +122,7 @@ async function startFakeUsenetLogin() {
 
 /**
  * Start the fakes, write KaijuFlow's config.json pointing at them (with `config` merged over it) and start the real
- * server. Returns { base, backend, news, indexer, tmdb, tvdb, usenet, altmount, setupUser(), restart(), stop(), log() }.
+ * server. Returns { base, backend, news, indexer, tmdb, tvdb, usenet, altmount, setupUser(), kill(), restart(), stop(), log() }.
  * - `usenet`: a provider that checks the login (USENET_LOGIN); not in the config.
  * - `altmountBuiltIn: true` (#326): KaijuFlow runs as with the compose file's ALTMOUNT_BUILT_IN, against `altmount`,
  *   the stateful fake of AltMount's setup API (`altmount.state.providers` holds what KaijuFlow wrote).
@@ -187,7 +187,7 @@ export async function createUiWorld({ root, config = {}, altmountBuiltIn = false
     }
   };
   const kill = async () => {
-    if (app.exitCode === null) {
+    if (app.exitCode === null && app.signalCode === null) {
       const gone = new Promise((r) => app.once('exit', r));
       app.kill('SIGKILL');
       await gone;
@@ -205,6 +205,8 @@ export async function createUiWorld({ root, config = {}, altmountBuiltIn = false
       return { token: j.token, manifestKey: j.manifests[0].id, username, password };
     },
     log: () => out,
+    /** Stop KaijuFlow alone; restart() starts it again. */
+    kill,
     /** Restart KaijuFlow with its config folder kept (#448): what it saved must survive. */
     async restart() {
       await kill();

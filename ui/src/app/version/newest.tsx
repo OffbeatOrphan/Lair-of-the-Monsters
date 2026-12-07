@@ -1,7 +1,10 @@
-// The Version that is out (#576, spec #574): KaijuFlow's word on it (/api/version), asked again as each page opens, for
-// the line on every page and the Account page's Version part. Null without a newer Version, signed out, or without the
-// Kaiju Version Helper (development and the test copies).
-import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+// The Version that is out (#576, spec #574) and the update to it (#578): KaijuFlow's word on both (/api/version), asked
+// again as each page opens, for the line on every page and the Account page's Version part. Nothing without a newer
+// Version, signed out, or without the Kaiju Version Helper (development and the test copies). While an update is under
+// way KaijuFlow is asked every few seconds; it answers during the download, then not for about a minute. Once the
+// update has ended and another Version answers, the page is loaded again, so that it is that Version's own. When
+// KaijuFlow is not back after 15 minutes, the open page has the line to paste (#579).
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useLocation } from 'react-router';
 import { useAuth } from '@/auth/auth';
 import { api } from '@/lib/api';
@@ -14,33 +17,95 @@ export interface Newest {
   line: boolean;
 }
 
-interface NewestVersion {
-  newest: Newest | null;
-  /** Hide the line until a higher number is out; returns what went wrong, in words. */
-  notNow: () => Promise<string | undefined>;
+/** How an update goes ("asks": the second try waits while a video plays), in words (src/setup/updating.ts). */
+export interface Update {
+  phase: 'working' | 'asks' | 'done';
+  ok?: boolean;
+  words: string;
+  failed?: string;
+  repairLine?: string;
 }
 
-const Ctx = createContext<NewestVersion>({ newest: null, notNow: async () => undefined });
+export interface LastUpdate {
+  at: string;
+  ok: boolean;
+  words: string;
+  failed: string;
+}
+
+interface Answer {
+  newest?: Newest | null;
+  running?: string;
+  update?: Update | null;
+  last?: LastUpdate | null;
+  message?: string;
+  playing?: boolean;
+}
+
+interface NewestVersion {
+  newest: Newest | null;
+  update: Update | null;
+  last: LastUpdate | null;
+  /** The line to paste in a terminal: KaijuFlow is not back from the update. */
+  notBack: string | null;
+  /** A click's call to /api/version/<what>; returns what went wrong, in words, or that a video is playing. */
+  send: (what: 'not-now' | 'update' | 'close', body?: object) => Promise<{ wrong?: string; playing?: boolean }>;
+}
+
+const ASK_MS = 3000;
+const NOT_BACK_MS = 15 * 60_000;
+export const isUnderWay = (update?: Update | null) => update?.phase === 'working' || update?.phase === 'asks';
+const Ctx = createContext<NewestVersion>({ newest: null, update: null, last: null, notBack: null, send: async () => ({}) });
 
 export function NewestVersionProvider({ children }: { children: ReactNode }) {
   const { status } = useAuth();
   const { pathname } = useLocation();
-  const [newest, setNewest] = useState<Newest | null>(null);
+  const [said, setSaid] = useState<Answer>({});
   const asked = useRef(0); // only the last question's answer counts
-  useEffect(() => {
+  const loaded = useRef<string>(undefined); // the Version this page is of
+  const take = useCallback((a: Answer) => {
+    loaded.current ??= a.running;
+    if (a.running !== loaded.current && !isUnderWay(a.update)) return window.location.reload();
+    setSaid(a);
+  }, []);
+  const answered = useRef(0); // by the clock that stands still while this computer sleeps
+  const [away, setAway] = useState(false);
+  const ask = useCallback(async () => {
     const mine = ++asked.current;
-    if (status !== 'authenticated') return setNewest(null);
-    void api<{ newest?: Newest | null }>('/api/version').then((r) => {
-      if (r.status === 200 && mine === asked.current) setNewest(r.body.newest ?? null);
-    });
-  }, [status, pathname]);
-  const notNow = async () => {
-    const r = await api<{ newest?: Newest | null; message?: string }>('/api/version/not-now', { method: 'POST', body: { version: newest?.version } });
-    if (r.status !== 200) return r.body.message ?? `Not saved: KaijuFlow answered ${r.status}.`;
+    const r = await api<Answer>('/api/version');
+    if (r.status && r.status < 500) answered.current = performance.now();
+    setAway(performance.now() - answered.current >= NOT_BACK_MS);
+    if (r.status === 200 && mine === asked.current) take(r.body);
+  }, [take]);
+  useEffect(() => {
+    if (status === 'authenticated') return void ask();
+    asked.current++;
+    setSaid({});
+  }, [status, pathname, ask]);
+  const working = isUnderWay(said.update);
+  useEffect(() => {
+    if (!working) return;
+    let next: ReturnType<typeof setTimeout>;
+    let over = false;
+    const round = async () => {
+      await ask();
+      if (!over) next = setTimeout(round, ASK_MS);
+    };
+    next = setTimeout(round, ASK_MS);
+    return () => {
+      over = true;
+      clearTimeout(next);
+    };
+  }, [working, ask]);
+  const send: NewestVersion['send'] = async (what, body = {}) => {
+    const r = await api<Answer>(`/api/version/${what}`, { method: 'POST', body });
+    if (r.body.playing) return { playing: true };
+    if (r.status !== 200) return { wrong: r.body.message ?? `Not done: KaijuFlow answered ${r.status}.` };
     asked.current++; // an answer still on its way is from before this
-    setNewest(r.body.newest ?? null);
+    take(r.body);
+    return {};
   };
-  return <Ctx.Provider value={{ newest, notNow }}>{children}</Ctx.Provider>;
+  return <Ctx.Provider value={{ newest: said.newest ?? null, update: said.update ?? null, last: said.last ?? null, notBack: (working && away && said.update?.repairLine) || null, send }}>{children}</Ctx.Provider>;
 }
 
 export const useNewestVersion = () => useContext(Ctx);

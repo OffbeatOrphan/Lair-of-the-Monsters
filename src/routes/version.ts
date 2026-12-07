@@ -2,14 +2,26 @@
  * Version routes — /api/version (#576, spec #574), behind the login.
  *   GET /api/version — { newest: { version, notes, line } } when the Kaiju Version Helper found a Version above the one
  *     KaijuFlow runs, else { newest: null }. `line` says whether every page shows "KaijuFlow <number> is out".
+ *     Also how an update goes (#578, src/setup/updating.ts): `update`, under way or ended and not closed yet, for every
+ *     page; `last`, how the last one went, for the Account page; `running`, the Version that answers. The page of the
+ *     Version before reads this answer too, as an update ends under it: only ever add to it.
+ *   POST /api/version/update { version, anyway } — leave the request to update to the Version that is out. While a video
+ *     plays it answers 409 { playing: true } and leaves nothing, unless `anyway`.
+ *     `anyway` is also the answer to the second try's question (`update.phase` "asks", #579).
+ *   POST /api/version/close — how the update ended has been read; "Not now" to the second try's question.
  *   POST /api/version/not-now { version } — hide the line until a higher number is out; answers as the GET does. Only
  *     for a number that is out, so it never hides a later Version: there is no "never".
  */
 
 import { Router } from 'express';
 import { isNewer, isVersion, type NewestVersion } from '../setup/newestVersion.js';
+import type { Updating } from '../setup/updating.js';
 
 interface VersionDeps {
+  running: string;
+  updating: Pick<Updating, 'updateTo' | 'goOn' | 'view' | 'last' | 'close'>;
+  /** Whether a video is playing (#569). */
+  playing: () => boolean;
   /** The Version above this one in the helper's file, read fresh. */
   newest: () => NewestVersion | null;
   /** The highest Version the owner said Not now to (config's `notNowVersion`). */
@@ -22,9 +34,43 @@ export function createVersionRoutes(deps: VersionDeps): Router {
   const answer = () => {
     const newest = deps.newest();
     const notNow = deps.notNow();
-    return { newest: newest && { ...newest, line: !isVersion(notNow) || isNewer(newest.version, notNow) } };
+    return { newest: newest && { ...newest, line: !isVersion(notNow) || isNewer(newest.version, notNow) },
+      running: deps.running, update: deps.updating.view(), last: deps.updating.last() };
   };
   router.get('/', (_req, res) => {
+    res.json(answer());
+  });
+  router.post('/update', (req, res) => {
+    const version: unknown = req.body?.version;
+    const phase = deps.updating.view()?.phase;
+    if (phase === 'working' || phase === 'asks') {
+      if (phase === 'asks' && req.body.anyway === true) deps.updating.goOn();
+      res.json(answer());
+      return;
+    }
+    if (!isVersion(version) || deps.newest()?.version !== version) {
+      res.status(400).json({ message: 'Not started: that Version is not the newest one. Reload this page.' });
+      return;
+    }
+    if (req.body.anyway !== true && deps.playing()) {
+      res.status(409).json({ playing: true, message: 'A video is playing.' });
+      return;
+    }
+    try {
+      deps.updating.updateTo(version);
+    } catch {
+      res.status(500).json({ message: "Not started: KaijuFlow couldn't write in its settings folder." });
+      return;
+    }
+    res.json(answer());
+  });
+  router.post('/close', (_req, res) => {
+    try {
+      deps.updating.close();
+    } catch {
+      res.status(500).json({ message: "Not closed: KaijuFlow couldn't write in its settings folder." });
+      return;
+    }
     res.json(answer());
   });
   router.post('/not-now', (req, res) => {

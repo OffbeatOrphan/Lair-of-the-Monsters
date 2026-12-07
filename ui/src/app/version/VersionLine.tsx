@@ -1,28 +1,114 @@
 // The line at the top of every page while a newer Version is out (#576, spec #574): "KaijuFlow 0.1.2 is out", What
-// changed, Update now, Not now.
+// changed, Update now, Not now. While an update is under way, and until Close once it ended, how it goes stands in its
+// place (#578).
 import { useState } from 'react';
 import { Button, StateLine } from '@/components/form';
+import { Dialog } from '@/components/Dialog';
+import { cn } from '@/lib/utils';
 import { useRepairLine } from '@/shell/repairLine';
-import { useNewestVersion } from './newest';
+import { isUnderWay, useNewestVersion, type Update } from './newest';
 import { WhatChanged } from './Notes';
 
+/** To the page, when the button that was clicked is gone. */
+const toMain = () => document.getElementById('main')?.focus({ preventScroll: true });
+
+function Wrong({ children }: { children?: string }) {
+  if (!children) return null;
+  return (
+    <p role="alert" className="m-0">
+      <StateLine tone="danger">{children}</StateLine>
+    </p>
+  );
+}
+
 /**
- * Starts the update. It does nothing yet: the click is #578's. While the Kaiju Version Helper needs a repair by hand
- * (#704's panel) no update can work, so words stand in the button's place until the helper answers.
+ * Starts the update at once, and asks first only while a video plays. While the Kaiju Version Helper needs a repair by
+ * hand (#704's panel) no update can work, so words stand in the button's place until the helper answers.
  */
 export function UpdateNow({ kind = 'primary' }: { kind?: 'primary' | 'secondary' }) {
-  if (useRepairLine()) return <span className="inline-flex min-h-8 items-center text-text-muted">Repair updates first</span>;
-  return <Button kind={kind}>Update now</Button>;
+  const { newest, update, send } = useNewestVersion();
+  const repair = useRepairLine();
+  const [asks, setAsks] = useState(false);
+  const [wrong, setWrong] = useState<string>();
+  const [busy, setBusy] = useState(false);
+  if (!newest) return null;
+  if (isUnderWay(update)) return <span className="inline-flex min-h-8 items-center text-text-muted">An update is under way</span>;
+  if (repair) return <span className="inline-flex min-h-8 items-center text-text-muted">Repair updates first</span>;
+  const start = async (anyway: boolean) => {
+    setBusy(true);
+    const r = await send('update', { version: newest.version, anyway });
+    setBusy(false);
+    setAsks(r.playing === true);
+    setWrong(r.wrong);
+    if (!r.playing && !r.wrong) toMain();
+  };
+  return (
+    <>
+      <Button kind={kind} disabled={busy} onClick={() => start(false)}>
+        Update now
+      </Button>
+      <Wrong>{wrong}</Wrong>
+      <Dialog open={asks} onClose={() => setAsks(false)} title={`Update to KaijuFlow ${newest.version}`}>
+        <p className="m-0">A video is playing; it will stop for about a minute. Update anyway?</p>
+        <div className="mt-5 flex flex-wrap gap-3">
+          <Button kind="primary" disabled={busy} onClick={() => start(true)}>
+            Update anyway
+          </Button>
+          <Button onClick={() => setAsks(false)}>Cancel</Button>
+        </div>
+      </Dialog>
+    </>
+  );
+}
+
+/** How the update goes, or how it ended; the second try's question while a video plays (#579). */
+function UpdateLine({ update }: { update: Update }) {
+  const { send } = useNewestVersion();
+  const [wrong, setWrong] = useState<string>();
+  const click = async (what: 'close' | 'update') => {
+    const r = await send(what, { anyway: true });
+    setWrong(r.wrong);
+    if (!r.wrong) toMain();
+  };
+  const done = update.phase === 'done';
+  const asks = update.phase === 'asks';
+  const bad = done && !update.ok;
+  return (
+    <section
+      aria-label="Update"
+      className={cn(
+        'flex flex-wrap items-center gap-x-4 gap-y-2 rounded-md border border-l-4 border-border py-2 pr-3 pl-4',
+        bad || asks ? 'border-l-warn bg-warn-soft' : 'border-l-accent bg-accent-soft',
+      )}
+    >
+      <div role="status" className="flex min-h-8 min-w-0 flex-col justify-center gap-1 [overflow-wrap:anywhere]">
+        <StateLine tone={bad || asks ? 'warn' : done ? 'ok' : 'checking'}>{update.words}</StateLine>
+        {update.failed && <p className="m-0">What failed: {update.failed}</p>}
+      </div>
+      {asks && (
+        <Button kind="primary" onClick={() => click('update')}>
+          Update anyway
+        </Button>
+      )}
+      {(done || asks) && (
+        <Button kind="quiet" onClick={() => click('close')}>
+          {asks ? 'Not now' : 'Close'}
+        </Button>
+      )}
+      <Wrong>{wrong}</Wrong>
+    </section>
+  );
 }
 
 export function VersionLine() {
-  const { newest, notNow } = useNewestVersion();
+  const { newest, update, send } = useNewestVersion();
   const [error, setError] = useState<string>();
+  if (update) return <UpdateLine update={update} />;
   if (!newest?.line) return null;
   const hide = async () => {
-    const wrong = await notNow();
+    const { wrong } = await send('not-now', { version: newest.version });
     setError(wrong);
-    if (!wrong) document.getElementById('main')?.focus({ preventScroll: true }); // the button is gone
+    if (!wrong) toMain(); // the button is gone
   };
   return (
     <section aria-label="New Version" className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-md border border-l-4 border-border border-l-accent bg-accent-soft py-2 pr-3 pl-4">
@@ -34,11 +120,7 @@ export function VersionLine() {
           Not now
         </Button>
       </div>
-      {error && (
-        <p role="alert" className="m-0">
-          <StateLine tone="danger">{error}</StateLine>
-        </p>
-      )}
+      <Wrong>{error}</Wrong>
     </section>
   );
 }
