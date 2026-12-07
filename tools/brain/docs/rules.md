@@ -1,6 +1,6 @@
 # Rules
 
-This file is the one home of every standing rule for KaijuFlow's work: how checks run and are judged, the test setup, building, the tracker, secrets and sessions. Every rule is a heading (its name), one sentence, then **Why** (the owner's words with the date, or the incident and its ticket) and **Enforced by** (a tool or test, or "by hand"). History is in git and the tickets; how the code does it is in its docstrings. Other docs give the steps and link a rule here by its name; they do not restate it.
+This file is the one home of every standing rule for KaijuFlow's work: how checks run and are judged, the test setup, building, the tracker, secrets and sessions. Every rule is a heading (its name), one sentence, then **Why** (the owner's reason in plain words with the date, or the incident and its ticket; a quote here is from before 2026-12-06, [The owner's words stay private](#the-owners-words-stay-private)) and **Enforced by** (a tool or test, or "by hand"). History is in git and the tickets; how the code does it is in its docstrings. Other docs give the steps and link a rule here by its name; they do not restate it.
 
 Rules name no indexer: which indexers are switched on, and their daily limits, are the key file's (`python3 -I tools/brain/testbed.py indexer list`). The rules of the replayed Recording, retired by ADR 0010, are archived in [archive/rules-retired.md](../archive/rules-retired.md). Words are defined in [GLOSSARY.md](../../../GLOSSARY.md), "Measuring". Back to the [runbook](../RUNBOOK.md) or the [index](../README.md).
 
@@ -342,7 +342,7 @@ Only the owner sets, changes or finishes a Milestone, by typing `/milestone` and
 
 ### Only the owner publishes a Version
 
-Only the owner publishes a Version, against the bar the owner sets for that Version alone in their own words on its ticket, and with no bar there is no Version: no session, agent or tool sets a bar, reuses an earlier Version's bar or publishes.
+Only the owner publishes a Version, against the bar the owner alone sets for that Version, written on its ticket, and with no bar there is no Version: no session, agent or tool sets a bar, reuses an earlier Version's bar or publishes.
 
 - **Why:** "For each version, I decide what the bar is independently of any other version, and I'm the only person who ever publishes." and, to one ticket per Version with the owner's bar on it and no bar meaning no Version: "Yes." (owner, 2026-12-03, the grilling of #492; ADR 0018).
 - **Enforced by:** `guard.py` refuses pushing or moving a Version tag, publishing a GitHub release, starting the publishing workflow, "Publish a Version" (`.github/workflows/publish-version.yml`), and pushing KaijuFlow's image from this machine, which only that workflow does (`test_guard.py`, `PublishVersionTest`); the workflow runs only for the repo's owner (`publishversion.py`, `test_publishversion.py`); setting or reusing a bar, and the guard's known limits, by hand.
@@ -376,6 +376,13 @@ Keys and logins live only in `~/kaijuflow-test` and the owner's password manager
 
 - **Why:** a dead laptop must not lose the signing keys, and the two files are locked (owner, 2026-12-06, #703). Before: the check folders are pushed to GitHub (#114).
 - **Enforced by:** `backup.sh` (refuses to push a key value); `brainrun.load_expected_settings` (refuses a secret name); `indexer_standin.py` (stores no key); `testbed.read_settings`, `brainrun.read_pinned`.
+
+### The owner's words stay private
+
+The owner's exact words are never written anywhere public (a ticket, pull request, comment, commit, release, code or doc of the KaijuFlow repo), which gives what the owner decided in plain words with the date, and the quote is kept only in the private notes repo: the grilling's or lead's file, else `~/kaijuflow-notes/owner-words.md`.
+
+- **Why:** the owner talks freely to the agents and does not want strangers reading it (owner, 2026-12-06, the grilling on the public repo's cleanup). Quotes already public wait for the repo's split.
+- **Enforced by:** no tool; by hand.
 
 ### Downloads are untrusted
 
@@ -416,7 +423,7 @@ Every question to the owner, in any session (a grilling, the Wayfinder, a retro 
 
 ### An owner's answer is written as given
 
-With more than one question open, a bare "yes" or "no" is asked about before anything is written, and an owner's decision in the tracker quotes the owner's words.
+With more than one question open, a bare "yes" or "no" is asked about before anything is written, and an owner's decision in the tracker says only what the owner decided, with the date.
 
 - **Why:** "Do all 7" (owner, 2026-12-01, the retro of #323): the lead took a "yes" as the answer to the other open question and posted owner confirmations on #338 and #323 the owner had not given.
 - **Enforced by:** no tool; by hand.
@@ -451,7 +458,7 @@ A session that runs `/mattpocock-skills:wayfinder` runs on Opus 5.5 at high effo
 
 ### Note to self is an idea for later
 
-When the owner says "note to self", what they say after it is an idea for the app's future: it becomes one GitHub issue labelled `idea`, on no map and with no triage label, its body quoting the owner's words with the date, and it is not worked on until the owner picks it up.
+When the owner says "note to self", what they say after it is an idea for the app's future: it becomes one GitHub issue labelled `idea`, on no map and with no triage label, its body giving the idea in plain words with the date, and it is not worked on until the owner picks it up.
 
 - **Why:** "I'll be able to say note to self, and then after I say note to self, whatever I say after that goes into ideas I have for future things for the app." and, for where: "A GitHub issue each" (owner, 2026-12-02, picked over a line on map #484 and a notes file, since GitHub already holds the plans for after the Beta).
 - **Enforced by:** the status board shows only the current milestone's steps and `side-quest` and `chore` issues, so an `idea` issue is in none of its work (#501); `frontier.py` lists only the maps' sub-issues and leaves `idea` issues out of its loose ends; writing the issue, by hand.
