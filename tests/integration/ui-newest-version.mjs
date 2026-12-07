@@ -158,8 +158,8 @@ try {
     await world.restart();
   });
 
-  await check('with the line, no axe violations, no sideways scroll and one left edge, in light and dark', async () => {
-    helperFound('0.1.2');
+  await check('with the line, no axe violations, no sideways scroll and one left edge, in light and dark; long notes scroll by keyboard', async () => {
+    helperFound('0.1.2', { notes: NOTES + '\n- #2 Another made-up change'.repeat(200) });
     for (const [width, colorScheme] of [[1440, 'light'], [1440, 'dark'], [390, 'light'], [390, 'dark']]) {
       const o = await open({ width, colorScheme });
       for (const path of ['/status', '/account']) {
@@ -173,6 +173,11 @@ try {
         assert.equal(new Set(m.xs).size, 1, `${path} ${width}: left edges ${m.xs}`);
         await line(o.page).getByRole('button', { name: 'What changed' }).click();
         await o.page.getByRole('dialog').waitFor();
+        await o.page.keyboard.press('Tab');
+        if (await o.page.evaluate(() => document.activeElement?.textContent === 'Close')) await o.page.keyboard.press('Tab');
+        assert.equal(await o.page.evaluate(() => document.activeElement?.getAttribute('aria-label')), 'Notes', 'Tab reaches the notes');
+        await o.page.keyboard.press('End');
+        await o.page.waitForFunction(() => document.activeElement.parentElement.scrollTop > 0, null, { timeout: 5000 });
         const inDialog = (await new AxeBuilder({ page: o.page }).analyze()).violations;
         await o.page.keyboard.press('Escape');
         await o.page.getByRole('dialog').waitFor({ state: 'detached' });

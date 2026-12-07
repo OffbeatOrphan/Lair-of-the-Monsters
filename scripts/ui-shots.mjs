@@ -85,7 +85,8 @@ try {
     await page.waitForFunction(() => getComputedStyle(document.querySelector('[role=dialog]')).opacity === '1'); // its fade-in
   };
   const states = {
-    '/status': { 'new-version': newVersion, 'what-changed': whatChanged },
+    '/status': { 'new-version': async (page) => { await signIn(page); await newVersion(page); }, // signed out, there is no line
+      'what-changed': whatChanged },
     // The login (owner, 2026-12-01): the recovery key after a change, "Forgot your login?" signed out, and sign-in off.
     '/account': {
       'new-key': async (page) => {
