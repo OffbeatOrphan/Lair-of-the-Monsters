@@ -5,7 +5,7 @@
  * Handles URL construction for every kind of result:
  *   - Indexer results (play URL to the stream handler, with Regeneration groups)
  *
- * Also handles Regeneration group creation and binge/auto-play group computation.
+ * Also handles Regeneration group creation and the binge tag.
  */
 
 import crypto from 'crypto';
@@ -215,7 +215,7 @@ export function buildStreams(ctx: StreamBuildContext): StreamBuildOutput {
       url: playUrl,
       behaviorHints: {
         notWebReady: false,
-        // As the entries': auto-play can go on to the next episode through the Play entry.
+        // As a series' entries': auto-play can go on to the next episode through the Play entry.
         bingeGroup: BINGE_GROUP,
       },
     });

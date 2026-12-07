@@ -138,6 +138,7 @@ try {
   // #451: auto-play is always on, every entry and the Play entry with the same binge tag, whatever an old config says.
   for (const autoPlay of [{ enabled: false, method: 'firstFile', attributes: [] }, { enabled: true, method: 'matchingFile', attributes: ['resolution'] }]) {
     const r = await search({ ...fresh, autoPlay });
+    assert.deepEqual(r.streams, before.streams, 'the player gets the same stream list');
     assert.ok(r.streams.length > 1 && /Play/.test(r.streams[0][0]), 'the Play entry above the entries');
     assert.deepEqual(r.binge, r.streams.map(() => 'kaijuflow'), JSON.stringify(autoPlay));
     assert.equal('autoPlay' in diskConfig(), false, 'gone from disk');

@@ -52,7 +52,7 @@ const DELETED_TOP = ['useTextSearch', 'indexerPriority', 'includeSeasonPacks', '
   // The old Dashboard's "Addon" switch (r2 of spec #323): its card went with #341 and nothing sets it again, so an old
   // false would empty every list for good. The addon is always on. Its card order went with the same Dashboard.
   'addonEnabled', 'cardOrder',
-  // Auto-play (#451): always on, every entry with the same binge tag.
+  // Auto-play (#451): always on, a series' entries with the same binge tag.
   'autoPlay'];
 
 /**
