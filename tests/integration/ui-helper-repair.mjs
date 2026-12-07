@@ -100,11 +100,23 @@ try {
   await check('when that did not help, a page shows the one line to paste, for the newest Version', async () => {
     const want = `python3 -c "import urllib.request; urllib.request.urlretrieve('https://github.com/ReyesPascal/KaijuFlow/releases/download/v0.1.3/kaijuflow.py', 'kaijuflow.py')" && sudo python3 -I kaijuflow.py repair v0.1.3`;
     await until('the line', async () => (await line()) !== null);
+    // A newer Version is out too (#576).
+    fs.writeFileSync(config + '/newest-version.json', JSON.stringify({ version: '0.1.3', notes: 'Made-up notes.', lookedAt: '2026-12-06T10:00:00Z',
+      place: 'https://api.github.com/repos/ReyesPascal/KaijuFlow/releases' }));
     for (const at of ['/status', '/account']) {
       await page.goto(world.base + at);
       await page.getByRole('heading', { name: 'Updates need a repair' }).waitFor();
       assert.equal(await page.getByLabel('Repair line').inputValue(), want);
-      await page.getByText('Your settings are kept.').waitFor();
+      const panel = page.getByRole('region', { name: 'Updates need a repair' });
+      for (const words of ['Films still play, but the laptop can fall asleep during one.',
+        'type the laptop\'s password when asked. Your settings are kept. This box goes away a few minutes later.']) await panel.getByText(words).waitFor({ timeout: 5000 });
+      const newer = page.getByRole('region', { name: 'New Version' });
+      await newer.waitFor();
+      const [a, b, c] = await Promise.all([newer, panel, page.getByRole('search')].map((x) => x.boundingBox()));
+      assert.ok(a.y < b.y && b.y < c.y && a.width === b.width, `the newer Version, the repair, the search box: ${JSON.stringify([a, b, c])}`);
+      assert.equal(await page.getByRole('button', { name: 'Update now' }).count(), 0, 'an update cannot work before the repair');
+      assert.equal(await page.getByText('Repair updates first', { exact: true }).count(), at === '/account' ? 2 : 1);
+      assert.deepEqual(await newer.getByRole('button').allTextContents(), ['What changed', 'Not now']);
     }
     assert.deepEqual((await new AxeBuilder({ page }).analyze()).violations.map((v) => v.id), []);
     for (const width of [390, 1440]) {
@@ -114,15 +126,34 @@ try {
     assert.equal((await fetch(world.base + '/api/helper')).status, 401, 'behind the login');
   });
 
+  await check('Copy line says what happened; only a copy that worked has the tick', async () => {
+    const said = page.getByRole('region', { name: 'Updates need a repair' }).getByRole('status');
+    for (const [works, words, ticks] of [[false, 'Selected: press Ctrl+C to copy it.', 0], [true, 'Copied.', 1]]) {
+      await page.evaluate((ok) => Object.defineProperty(navigator, 'clipboard', { configurable: true,
+        value: { writeText: () => (ok ? Promise.resolve() : Promise.reject(new Error('no clipboard'))) } }), works);
+      await page.getByRole('button', { name: 'Copy line' }).click();
+      await said.getByText(words, { exact: true }).waitFor({ timeout: 5000 });
+      assert.equal(await said.locator('svg').count(), ticks, words);
+    }
+  });
+
   await check('KaijuFlow restarted the same day fetches nothing again and still shows the line', async () => {
     await world.restart();
     await until('the line', async () => (await line()) !== null);
     assert.equal(listAsked, 1);
   });
 
-  await check('the helper is back: the line goes', async () => {
+  await check('the helper is back: the line goes, and Update now comes back by itself on a page left open', async () => {
+    const open = await ctx.newPage();
+    await open.clock.install();
+    await open.goto(world.base + '/status');
+    await open.getByText('Repair updates first', { exact: true }).waitFor({ timeout: 5000 });
     renew();
     await until('no line', async () => { renew(); return (await line()) === null; });
+    await open.clock.fastForward(61_000); // the page asks once a minute
+    await open.getByRole('button', { name: 'Update now' }).waitFor({ timeout: 5000 });
+    assert.equal(await open.getByLabel('Repair line').count(), 0);
+    await open.close();
     await page.goto(world.base + '/account');
     await page.getByRole('heading', { name: 'Account', exact: true }).waitFor();
     assert.equal(await page.getByLabel('Repair line').count(), 0);

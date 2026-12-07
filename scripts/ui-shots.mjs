@@ -85,6 +85,13 @@ try {
     return page.route('**/api/helper', (r) => r.fulfill({ json: {
       line: `python3 -c "import urllib.request; urllib.request.urlretrieve('${url}', 'kaijuflow.py')" && sudo python3 -I kaijuflow.py repair v0.1.2` } }));
   };
+  /** The line and the repair panel on one page; the next load has neither. */
+  const both = async (page) => {
+    await brokenHelper(page);
+    await newVersion(page);
+    await page.getByLabel('Repair line').waitFor();
+    await page.unroute('**/api/helper');
+  };
   const whatChanged = async (page) => {
     await page.getByRole('region', { name: 'New Version' }).getByRole('button', { name: 'What changed' }).click();
     await page.getByRole('dialog').waitFor();
@@ -93,7 +100,14 @@ try {
   const states = {
     '/status': { 'new-version': async (page) => { await signIn(page); await newVersion(page); }, // signed out, there is no line
       'what-changed': whatChanged,
-      'new-version-and-repair': async (page) => { await brokenHelper(page); await newVersion(page); await page.getByLabel('Repair line').waitFor(); } },
+      'new-version-and-repair': both,
+      'not-now-fails': async (page) => {
+        await newVersion(page);
+        await page.route('**/api/version/not-now', (r) => r.fulfill({ status: 500, json: { message: "Not saved: KaijuFlow couldn't write its settings." } }));
+        await page.getByRole('button', { name: 'Not now' }).click();
+        await page.getByText('Not saved').waitFor();
+      } },
+    '/setup/connect': { 'new-version': newVersion },
     // The login (owner, 2026-12-01): the recovery key after a change, "Forgot your login?" signed out, and sign-in off.
     '/account': {
       'new-key': async (page) => {
@@ -104,6 +118,14 @@ try {
         login.token = await page.evaluate(() => localStorage.getItem('auth_token'));
       },
       'new-version': newVersion,
+      'new-version-and-repair': both,
+      'after-not-now': async (page) => {
+        await page.route('**/api/version', (r) => r.fulfill({ json: { newest: { version: '9.0.0', notes: 'Made-up notes.', line: false } } }));
+        await page.reload();
+        await page.getByText('KaijuFlow 9.0.0 is out').waitFor();
+        await page.waitForLoadState('networkidle');
+        await page.unroute('**/api/version');
+      },
       forgot: async (page) => {
         await page.evaluate(() => localStorage.removeItem('auth_token'));
         await page.reload();
@@ -132,6 +154,11 @@ try {
         await brokenHelper(page);
         await page.reload();
         await page.getByLabel('Repair line').waitFor();
+      },
+      'copy-fails': async (page) => {
+        await page.evaluate(() => Object.defineProperty(navigator, 'clipboard', { value: { writeText: () => Promise.reject(new Error('no clipboard')) } }));
+        await page.getByRole('button', { name: 'Copy line' }).click();
+        await page.getByText('Selected: press Ctrl+C').waitFor();
       },
     },
     '/indexers': {
