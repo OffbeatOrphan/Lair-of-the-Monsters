@@ -5,7 +5,7 @@ each Version's Release and run by the Release page's line with sudo.
 
 Commands: install (#566); remove, the Release page's second line (#570); repair, the line KaijuFlow shows when its helper
 cannot be repaired otherwise (#704); run, the helper's loop, as its system service
-starts it (#567, #569, #712, #580, #578). Laptop holds what the tests replace with stand-ins: who runs it, the programs it runs, the
+starts it (#567, #569, #712, #580, #578, #579). Laptop holds what the tests replace with stand-ins: who runs it, the programs it runs, the
 downloads, the ports and network cards, the clocks, the sleep lock, the laptop's own places and the change of owner.
 Files are written directly, in the user's folders never through a link (folder_fd, swap_in).
 """
@@ -1037,11 +1037,15 @@ def remove(laptop):
         raise Stop('\n'.join(left))
 
 
-def project_containers(laptop, every=True):
-    """[(name, state, the folder compose ran in)] of the project's containers; every=False: the running ones only."""
+def project_containers(laptop, every=True, sure=False):
+    """[(name, state, the folder compose ran in)] of the project's containers; every=False: the running ones only. `sure`:
+    stops when Docker does not answer, rather than finding none."""
     argv = ['docker', 'ps', *(['-a'] if every else []), '--filter', PROJECT_LABEL,
             '--format', '{{.Names}}\t{{.State}}\t{{.Label "com.docker.compose.project.working_dir"}}']
-    return [tuple((line.split('\t') + ['', ''])[:3]) for line in laptop.run(argv)[1].splitlines() if line.strip()]
+    code, out, errors = laptop.run(argv)
+    if sure and code != 0:
+        raise Stop(f'Docker did not answer: {one_line(errors)}')
+    return [tuple((line.split('\t') + ['', ''])[:3]) for line in out.splitlines() if line.strip()]
 
 
 def remove_containers(laptop):
@@ -1622,12 +1626,13 @@ class HandOver:
         first, self.carried_on = self.carried_on is None, self.laptop.now()
         if mark is not None and mark.get('why') == 'repair':  # the rescue program's alone
             mark = None
-        if first and mark and mark.get('failed') and not (read_mark(self.laptop, BEGUN) or {}).get('passed'):
+        may_put_back = mark is not None and not mark.get('putBack')
+        if first and may_put_back and mark.get('failed') and not (read_mark(self.laptop, BEGUN) or {}).get('passed'):
             self.put_helper_back(mark, mark['failed'])
         try:
             carry_on(self.laptop, self.folder, self.port, mark, self.alive, first)
         except NotBackYet as e:
-            if mark is not None:
+            if may_put_back:
                 self.put_helper_back(mark, str(e))
         except WentBack as e:
             if mark is not None:
@@ -1696,11 +1701,7 @@ class HandOver:
 
     def ended(self, mark, why):
         """Says how a hand-over that did not work ended. That it was gone back from is in the result of this very update."""
-        told = {}
-        with contextlib.suppress(OSError), settings_folder(self.folder) as config:
-            told = read_facts(config, RESULT_FILE)
-        if told.get('state') in ('going back', 'went back') and told.get('again') is (mark.get('again') is True) and \
-                all(told.get(k) == mark.get(k) for k in ('to', 'clickedAt')):
+        if told_back(self.folder, mark):
             log(self.laptop, self.folder, f"Went back to KaijuFlow {mark.get('from')}: {why}")
             self.tell(mark, 'went back', why)
         else:
@@ -1717,10 +1718,13 @@ class HandOver:
                 told = read_facts(config, RESULT_FILE)
                 if told.get('state') == 'updating' and told.get('to') == installed_number(self.laptop):
                     self.tell(told, 'updated')  # the update's last word did not get onto a full disk
+                elif told.get('state') == 'going back':  # nor did this one
+                    mark = {k: v for k, v in told.items() if isinstance(v, (str, bool))}
+                    self.ended(mark, one_line(mark.get('failed', '')))
                 elif told.get('state') == 'updating':  # cut off before the hand-over
                     self.nothing_changed({k: v for k, v in told.items() if isinstance(v, (str, bool))}, CUT_OFF)
         elif mark.get('started') or mark.get('helper') != fingerprint(self.read(HELPER_PLACE, PROGRAM_FILE)):
-            self.end(mark, mark.get('failed') or (NOT_WORKING if mark.get('putBack') else CUT_OFF))
+            self.end(mark, why_ended(self.folder, mark, CUT_OFF))
         else:
             self.take_over(mark)
 
@@ -1843,6 +1847,23 @@ def tell_result(laptop, folder, mark, state, failed=''):
         print(f'Could not write {RESULT_FILE} in {folder}/config: {e}', file=sys.stderr, flush=True)
 
 
+def told_back(folder, mark):
+    """What the result says when it says that this very update is, or was, gone back from; else {}."""
+    told = {}
+    with contextlib.suppress(OSError), settings_folder(folder) as config:
+        told = read_facts(config, RESULT_FILE)
+    this = told.get('state') in ('going back', 'went back') and told.get('again') is (mark.get('again') is True) and \
+        all(told.get(k) == mark.get(k) for k in ('to', 'clickedAt'))
+    return told if this else {}
+
+
+def why_ended(folder, mark, else_):
+    """Why an update ended: in its mark, or in the result when the mark could not be written; or `else_`."""
+    told = told_back(folder, mark).get('failed')
+    return mark.get('failed') or (one_line(told) if isinstance(told, str) else '') or \
+        (NOT_WORKING if mark.get('putBack') else else_)
+
+
 def put_also(laptop, source, place, name):
     """Puts `name` of one of root's folders in another too. On a full disk as a second name for that file, which needs no
     room: both folders' files are only ever replaced, never written through."""
@@ -1863,8 +1884,8 @@ def put_also(laptop, source, place, name):
 # one that runs. Everything that can fail early does so while A still runs: B's files are fetched, both images are there, and
 # the next before/ and now/ stand ready beside the old ones. Then begun.json is written. From there to B's good check a
 # failure or a power cut is gone back from (#579): B's helper does that, as only it knows what it changed; when it cannot, or
-# dies, the last working helper does, and tries until A answers. With `passed` in begun.json, B has passed, and what is left is only
-# finished, by whichever helper finds it: renames and removals, which need no room on the disk.
+# dies, the last working helper does, and tries until A answers. With `passed` in begun.json, B has passed, and what is left
+# is only finished, by whichever helper finds it: renames and removals, which need no room on the disk.
 UPDATE_LOG = 'update.log'  # in ~/kaijuflow, for the user to read
 STARTUP_CHECK = 'startup-check.json'  # in KaijuFlow's settings folder (src/setup/startupCheck.ts, #577)
 COPIES_KEPT = 3  # of the copies updates made
@@ -1913,15 +1934,15 @@ def carry_on(laptop, folder, port, mark, alive, first):
     begun, mark = read_mark(laptop, BEGUN) or {}, mark or {}
     with kept_awake(laptop):
         if begun.get('passed') is not True:
-            why = mark.get('failed') or (NOT_WORKING if mark.get('putBack') else 'The update was cut off.')
-            go_back(laptop, why, lambda: Update(laptop, folder, port, {**begun, **mark}, alive, quiet=not first))
+            why = why_ended(folder, {**begun, **mark}, 'The update was cut off.')
+            undo(why, lambda: Update(laptop, folder, port, {**begun, **mark}, alive, quiet=not first))
         try:
             Update(laptop, folder, port, {**begun, **mark}, alive, quiet=not first).finish()
         except (Stop, OSError) as e:
             print(f'The update could not be finished yet: {e}', file=sys.stderr, flush=True)
 
 
-def go_back(laptop, why, begun_update):
+def undo(why, begun_update):
     """Always ends with WentBack or NotBackYet: a mistake here must not stop the helper, whose next start would make it
     again."""
     try:
@@ -1956,7 +1977,7 @@ class Update:
         except (Stop, OSError) as e:
             why = str(e)
         if why is not None:
-            go_back(self.laptop, why, lambda: self)
+            undo(why, lambda: self)
         try:
             self.finish()
         except (Stop, OSError) as e:  # HandOver.look tries again
@@ -2031,7 +2052,7 @@ class Update:
         """By Compose's label, not by the folder's compose file, which is the user's. A stopped container stays stopped when
         the laptop starts. A second click's request, left meanwhile, goes: it was for this update."""
         with self.step('Stopping KaijuFlow', STOP_LIMIT):
-            running = [c[0] for c in project_containers(self.laptop, every=False)]
+            running = [c[0] for c in project_containers(self.laptop, every=False, sure=True)]
             if running:
                 code, _, errors = self.laptop.run(['docker', 'stop', '-t', str(STOP_WAIT), *running], limit=STOP_LIMIT)
                 if code != 0:
@@ -2062,11 +2083,12 @@ class Update:
 
     def put_in_place(self, files, number):
         """The folder's own values (.env) stay as they are. Compose is told its file and its project, so nothing else in the
-        user's folder adds to what it starts."""
+        user's folder adds to what it starts. A file that is right already is not written: the disk may be full."""
         with self.step(f'Starting KaijuFlow {number}', START_LIMIT):
             with users_folder(self.laptop, self.owner, FOLDER) as folder:
                 for name in (COMPOSE_FILE, VERSION_FILE):
-                    swap_in(self.laptop, folder, name, files[name], self.owner.uid, self.owner.gid, sync=True)
+                    if not holds(folder, name, files[name]):
+                        swap_in(self.laptop, folder, name, files[name], self.owner.uid, self.owner.gid, sync=True)
             this = [*compose(self.folder), '-p', PROJECT, '-f', os.path.join(self.folder, COMPOSE_FILE)]
             code, _, errors = self.laptop.run([*this, 'up', '-d', '--remove-orphans'], cwd=self.folder, limit=START_LIMIT)
         if code != 0:
@@ -2106,38 +2128,49 @@ class Update:
         """Puts A back with its settings, and returns why and how A does. Anything raised: A does not answer yet."""
         begun, files = read_mark(self.laptop, BEGUN) or {}, files_in(self.laptop, NOW)
         old = number_in(files[VERSION_FILE])
+        if begun.pop('passed', None):  # writing that failed halfway: from here on no helper may take B for good
+            write_as_root(self.laptop, HELPER_PLACE, BEGUN, as_line(begun))
         self.keep_why(why)
         self.say_going_back(why)
         if self.has_copy(begun.get('copy')):
             self.stop()
             self.put_settings_back(begun['copy'])
             self.say_going_back(why)
+            with contextlib.suppress(OSError):  # they are put back once: what A changes from now on stays
+                write_as_root(self.laptop, HELPER_PLACE, BEGUN, as_line({**begun, 'copy': None}))
         how = self.start_again(files, old)
-        self.remove_images(f'.{NOW}.new', (NOW, BEFORE))
+        with self.alive.while_waiting(FINISH_LIMIT):
+            self.remove_images(f'.{NOW}.new', (NOW, BEFORE))
         for name in (BEFORE, NOW):
             shutil.rmtree(os.path.join(self.laptop.system_path(HELPER_PLACE), f'.{name}.new'), ignore_errors=True)
         self.remove(BEGUN)
         return f'{why} {how}'
 
     def has_copy(self, name):
-        """Whether the copy begun.json names is there, whole. If not, B was never started: the settings stay as they are."""
+        """Whether the copy begun.json names is there, whole, and not put back yet. If not, B was never started, or A has its
+        settings: they stay as they are. Half a copy goes, which makes room."""
         if not isinstance(name, str) or not COPY_NAME.fullmatch(name):
             return False
         try:
-            with folder_fd(self.folder, (COPIES, name)):
-                return True
-        except FileNotFoundError:
-            return False
+            with folder_fd(self.folder, (COPIES,)) as copies:
+                with contextlib.suppress(OSError):
+                    take_away(copies, f'.{name}.part')
+                with open_entry(copies, name, os.O_DIRECTORY):
+                    return True
+        except OSError as e:
+            if e.errno in (errno.ENOENT, errno.ENOTDIR, errno.ELOOP):  # none, or a link, which no copy is made in
+                return False
+            raise
 
     def start_again(self, files, old):
         """Starts A, and says how it does. A that answers is back, whatever its start-up check says: the provider may be
         down. Stops when it does not answer: that is tried again."""
-        if not project_containers(self.laptop, every=False):
-            with settings_folder(self.folder) as config:
+        if not project_containers(self.laptop, every=False, sure=True):
+            with contextlib.suppress(OSError), settings_folder(self.folder) as config:
                 take_away(config, STARTUP_CHECK)  # of an earlier start
         try:
             self.put_in_place(files, old)
-        except Stop:
+        except (Stop, OSError):
             if self.no_answer(old):
                 raise
         try:
@@ -2160,23 +2193,33 @@ class Update:
 
     def put_settings_back(self, name):
         """Puts the copy's settings folders in place of B's. They are copied beside those and forced onto the disk first, so
-        a power cut leaves the one or the other."""
+        a power cut leaves the one or the other. Without room for that, the copy's own folders are moved there, and the
+        copy goes: one that lacks a folder was cut off in this."""
+        lefts = (PUT_BACK, *(f'.{settings}.old' for settings in SETTINGS))
         with self.step(f'Putting the settings back from {COPIES}/{name}', COPY_LIMIT), \
-                users_folder(self.laptop, self.owner, FOLDER) as folder, folder_fd(self.folder, (COPIES, name)) as copy:
-            for left in (PUT_BACK, *(f'.{settings}.old' for settings in SETTINGS)):
+                users_folder(self.laptop, self.owner, FOLDER) as folder, folder_fd(self.folder, (COPIES,)) as copies, \
+                open_entry(copies, name, os.O_DIRECTORY) as copy:
+            for left in lefts:
                 take_away(folder, left)
-            os.mkdir(PUT_BACK, 0o700, dir_fd=folder)
-            with open_entry(folder, PUT_BACK, os.O_DIRECTORY) as ready:
-                for settings in SETTINGS:
-                    copy_entry(self.laptop, self.owner, copy, ready, settings)
-                self.laptop.sync()
-                for settings in SETTINGS:
-                    with contextlib.suppress(FileNotFoundError):  # the power went between these two
-                        os.rename(settings, f'.{settings}.old', src_dir_fd=folder, dst_dir_fd=folder)
-                    os.rename(settings, settings, src_dir_fd=ready, dst_dir_fd=folder)
-            os.fsync(folder)
-            for left in (PUT_BACK, *(f'.{settings}.old' for settings in SETTINGS)):
-                take_away(folder, left)
+            try:
+                os.mkdir(PUT_BACK, 0o700, dir_fd=folder)
+                with open_entry(folder, PUT_BACK, os.O_DIRECTORY) as ready:
+                    for settings in SETTINGS:
+                        copy_entry(self.laptop, self.owner, copy, ready, settings)
+                    self.laptop.sync()
+                    put_folders(ready, folder)
+            except (OSError, Stop) as e:
+                print(f'The copy itself is put back: {e}', file=sys.stderr, flush=True)
+                take_away(folder, PUT_BACK)
+                put_folders(copy, folder)
+                take_away(copies, name)
+            for left in lefts:
+                with contextlib.suppress(OSError):
+                    take_away(folder, left)
+            with open_entry(folder, 'config', os.O_DIRECTORY) as config:  # what was on its way as the copy was made
+                for left in (REQUEST_FILE, NEW_HELPER):
+                    with contextlib.suppress(OSError):
+                        take_away(config, left)
 
     def finish(self):
         """B passed: A becomes the Version before, B the one that runs, and B's helper the last working one. Every step can be
@@ -2219,6 +2262,25 @@ class Update:
     def remove(self, mark):
         with contextlib.suppress(FileNotFoundError):
             os.remove(os.path.join(self.laptop.system_path(HELPER_PLACE), mark))
+
+
+def holds(folder, name, data):
+    """Whether `name` in the open folder is a plain file with exactly these bytes."""
+    try:
+        with open_entry(folder, name) as fd, open(fd, 'rb', closefd=False) as f:
+            return stat.S_ISREG(os.fstat(fd).st_mode) and f.read(len(data) + 1) == data
+    except OSError:
+        return False
+
+
+def put_folders(source, folder):
+    """Moves the settings folders in the open folder `source` into `folder`; the ones there stay beside them."""
+    for settings in SETTINGS:
+        if os.access(settings, os.F_OK, dir_fd=source, follow_symlinks=False):
+            with contextlib.suppress(FileNotFoundError):  # the power went between these two
+                os.rename(settings, f'.{settings}.old', src_dir_fd=folder, dst_dir_fd=folder)
+            os.rename(settings, settings, src_dir_fd=source, dst_dir_fd=folder)
+    os.fsync(folder)
 
 
 def take_away(folder, name):
