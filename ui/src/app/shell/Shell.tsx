@@ -145,10 +145,10 @@ export function Shell({ children }: { children: ReactNode }) {
         <PhoneBar failing={failing} />
         <div className="mx-auto flex w-full max-w-[1120px] flex-col gap-6 px-4 pt-5 pb-28 sm:px-8 sm:pt-6">
           <VersionLine />
+          <HelperBroken />
           <div role="search" className="w-full sm:max-w-[420px]">
             <SearchBox />
           </div>
-          <HelperBroken />
           <main id="main" tabIndex={-1} className="min-w-0 outline-none">
             {children}
           </main>

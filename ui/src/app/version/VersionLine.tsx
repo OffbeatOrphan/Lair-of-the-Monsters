@@ -2,12 +2,17 @@
 // changed, Update now, Not now.
 import { useState } from 'react';
 import { Button, StateLine } from '@/components/form';
+import { useRepairLine } from '@/shell/repairLine';
 import { useNewestVersion } from './newest';
 import { WhatChanged } from './Notes';
 
-/** Starts the update. It does nothing yet: the click is #578's. */
-export function UpdateNow() {
-  return <Button kind="primary">Update now</Button>;
+/**
+ * Starts the update. It does nothing yet: the click is #578's. While the Kaiju Version Helper needs a repair by hand
+ * (#704's panel) no update can work, so words stand in the button's place until the helper answers.
+ */
+export function UpdateNow({ kind = 'primary' }: { kind?: 'primary' | 'secondary' }) {
+  if (useRepairLine()) return <span className="inline-flex min-h-8 items-center text-text-muted">Repair updates first</span>;
+  return <Button kind={kind}>Update now</Button>;
 }
 
 export function VersionLine() {

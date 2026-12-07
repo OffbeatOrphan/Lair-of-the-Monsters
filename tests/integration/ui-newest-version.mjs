@@ -126,7 +126,9 @@ try {
       return page.getByRole('dialog').getByRole('group', { name: 'Notes' }).innerText();
     };
     const unwanted = /What you need|made-up computer|Install$|Copy this line|shell lines|sudo|Removing it|To remove|pull request|#1 /m;
-    assert.doesNotMatch(await read(), unwanted);
+    const text = await read();
+    assert.doesNotMatch(text, unwanted);
+    assert.match(text, /^A made-up Version\./, 'the first heading, which says what the dialog\'s title says, is left out');
     // At another level: up to the next heading of the same or a higher level, and a fold in the middle ends where it ends.
     helperFound('0.1.2', { notes: ['<details>', '<summary>Every pull request in this Version (1)</summary>', '', '- #1 A made-up change', '</details>', 'After the fold.',
       '## Install', 'Copy this line', '### What is in the box', 'sudo', '# Higher', 'Kept.', '## What you need ##', 'A made-up computer'].join('\n') });
@@ -253,6 +255,9 @@ try {
   const part = (p = page) => p.getByRole('region', { name: 'Version', exact: true });
   await check('the Account page shows the running Version, and the newest with its notes, also after Not now', async () => {
     await shows('0.1.3', '/account');
+    const colour = (where) => where.getByRole('button', { name: 'Update now' }).evaluate((b) => getComputedStyle(b).backgroundColor);
+    const strong = await colour(line());
+    assert.notEqual(await colour(part()), strong, 'one strong Update now on the page: the line\'s');
     await line().getByRole('button', { name: 'Not now' }).click();
     await line().waitFor({ state: 'detached' });
     await visit('/account');
@@ -260,6 +265,7 @@ try {
     await part().getByText('This KaijuFlow runs 0.1.1', { exact: true }).waitFor({ timeout: 5000 });
     await part().getByText('KaijuFlow 0.1.3 is out', { exact: true }).waitFor();
     assert.deepEqual(await part().getByRole('button').allTextContents(), ['What changed', 'Update now']);
+    assert.equal(await colour(part()), strong, 'without the line, the Account page\'s is the strong one');
     await part().getByRole('button', { name: 'What changed' }).click();
     await page.getByRole('dialog', { name: 'What changed in KaijuFlow 0.1.3' }).getByText('A second thing').waitFor();
     await page.keyboard.press('Escape');
