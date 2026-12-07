@@ -36,8 +36,6 @@ if [[ "$wants_browser" -eq 1 ]]; then
   mkdir -p "$A4_RUN_DIR/browsers" && cp -a "$PLAYWRIGHT_SRC/chromium_headless_shell-$shell_rev" "$A4_RUN_DIR/browsers/"
   chown -R nobody:nogroup "$A4_RUN_DIR/browsers"
 fi
-# The brain tools' reader of KaijuFlow's step lines, so a scenario checks what a run reads (brainreport.read_play).
-mkdir -p "$A4_RUN_DIR/work/brain" && cp "$A4_ROOT/tools/brain/brainreport.py" "$A4_ROOT/tools/brain/common.py" "$A4_RUN_DIR/work/brain/"
 mkdir -p "$A4_RUN_DIR/work/config"
 chown -R nobody:nogroup "$A4_RUN_DIR/work"
 printf 'integration isolation PASS\n' > "$A4_RUN_DIR/app-import.started"

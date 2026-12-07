@@ -69,7 +69,6 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # python3 -I leaves it off sys.path
 import common  # noqa: E402
 import shellread  # noqa: E402
-import versionfile  # noqa: E402
 
 HOME_SPELLINGS = r'(?:~|\$HOME|\$\{HOME\}|/home/[^/\s]+)'
 KEY_FILE = r'(?<![\w.-])(?:indexers|limits|provider|metadata-keys|admin-login|[\w-]*-secrets)\.json\b|(?<![\w.-])db\.sqlite\b'
@@ -390,10 +389,11 @@ def _runs_publishing_workflow(words):
                                or os.path.basename(workflow[0]) in PUBLISHING_WORKFLOW_FILES)
 
 
-# KaijuFlow's image (versionfile.IMAGE), by any registry spelling and in any letter case: the publishing workflow is
+# KaijuFlow's image (versionfile.IMAGE, the app's; written out, so that the guard works with no app beside it: without it
+# python stops and Claude Code lets the command through), by any registry spelling and in any letter case: the publishing workflow is
 # the only one that pushes it (spec #554, story 43), so a push from this machine never replaces a published number's image.
 KAIJUFLOW_IMAGE = re.compile(r'(?<![\w.-])(?:(?:ghcr\.io|(?:index\.)?docker\.io)/)?'
-                             + re.escape(versionfile.IMAGE.split('/', 1)[1]) + r'(?![\w.-]|/)', re.I)
+                             + 'reyespascal/kaijuflow' + r'(?![\w.-]|/)', re.I)
 DOCKER_VALUE_OPTIONS = {'-c', '--context', '-H', '--host', '--config', '-l', '--log-level', '--tlscacert', '--tlscert',
                         '--tlskey'}
 DOCKER_BUILDS = (['build'], ['image', 'build'], ['builder', 'build'], ['buildx', 'build'], ['buildx', 'b'])

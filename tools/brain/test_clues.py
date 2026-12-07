@@ -16,6 +16,7 @@ from unittest import mock
 from urllib.parse import parse_qs, urlparse
 
 import allowance
+import apprepo
 import brainrun
 import clues
 import diagnosis
@@ -729,6 +730,7 @@ class AfterACheckTest(unittest.TestCase):
 
 YEARLESS = os.path.join(HERE, 'fixtures', '2026-12-01-yearless')
 ANSWERS = os.path.join(YEARLESS, 'live-answers')  # the live answers of 2026-12-01, trimmed (README.md)
+APP_ANSWERS = os.path.join(apprepo.APP, 'tests', 'fixtures', 'indexer-answers')  # DrunkenSlug's is the app's, whose tests read it too
 SHRIDHUU = '[Shridhuu] Battle Through the Heavens Movie - Battle of the Two Emperors [1080p HEVC + DDP2.0, AAC2.0]'
 
 
@@ -750,7 +752,8 @@ class FakeIndexers(http.server.BaseHTTPRequestHandler):
         if slug in self.wrong:
             body = captured(WRONG_KEY)
         else:
-            with open(os.path.join(ANSWERS, self.answers[(q.get('apikey'), q.get('q'))]), 'rb') as f:
+            name = self.answers[(q.get('apikey'), q.get('q'))]
+            with open(os.path.join(APP_ANSWERS if slug == 'drunkenslug' else ANSWERS, name), 'rb') as f:
                 body = f.read()
         self.send_response(200)
         self.send_header('Content-Type', 'text/xml;charset=UTF-8')

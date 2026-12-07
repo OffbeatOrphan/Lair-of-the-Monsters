@@ -22,7 +22,7 @@ concurrency:
 jobs:
   big-app-test:
     name: Big app test (${{ matrix.lane }} of 4)
-    if: github.repository == 'ReyesPascal/KaijuFlow'
+    if: github.repository_owner == 'ReyesPascal'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     strategy:

@@ -225,7 +225,7 @@ class FilesTest(Case):
             self.hub.pr(1, sha, 'docs/a.md', path)
             self.assert_waits(1, path)
         for path in ('docs/adr/0001.md', 'README.md', 'tests/unit/a.test.ts', 'tests/integration/parity/fake-nntp.mjs', 'tools/brain/brainrun.py',
-                     'tools/brain/compose.test.yaml', 'tools/audit/validate_index.py', 'ui/src/app/a.tsx', 'installer/kaijuflow.py',
+                     'tools/brain/compose.test.yaml', 'tools/audit/validate_index.py', 'ui/src/app/a.tsx', 'installer/kaijuflow.py', 'release/publishversion.py',
                      '.github/workflows/ci.yml', '.claude/settings.json', 'scripts/big-test.mjs', 'LICENSE', 'tsconfig.test.json'):
             self.hub.pr(1, sha, path)
             self.assert_green(1, path)

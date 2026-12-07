@@ -4,7 +4,7 @@
 // KaijuFlow renames such a pack's episode files to SxxEyy before upload (part 2),
 // so the Play-time check passes it, judged on the names AltMount will get and
 // sampled on the asked episode's file. Built from The Wire's capture
-// (tools/brain/fixtures/2026-12-01-episode-match/04-the-wire-s04e07): the file
+// (tests/fixtures/altmount-log/): the file
 // names AltMount listed for the CtrlHD pack. Goes through the Play-time check's
 // call (checkSource) and the fake news server.
 // Run: npm run test:unit
@@ -22,7 +22,7 @@ after(() => { configData.healthChecks = savedHealthChecks; });
 
 // The CtrlHD pack's video files, as AltMount listed them when it found none for S4E7.
 const altmountLog = readFileSync(new URL(
-  '../../tools/brain/fixtures/2026-12-01-episode-match/04-the-wire-s04e07/logs/altmount-kf-test.log', import.meta.url), 'utf8');
+  '../fixtures/altmount-log/the-wire-s04e07-no-episode-matched.txt', import.meta.url), 'utf8');
 const CTRLHD = /available_files="\[([^\]]+)\]"/.exec(altmountLog)![1].split(' ');
 
 /** The Play-time check of an NZB of these video files, every article on the fake news server. */

@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import { syncBuiltinESMExports } from 'node:module';
+import { fileURLToPath } from 'node:url';
 import { assertBytes } from './bytes.mjs';
 import { scrambledRarSet, capturedScrambledSet, isWaiting } from './fake-nntp.mjs';
 import { IVY_PARTS } from './archive-releases.mjs';
@@ -306,13 +307,13 @@ async function timedLines(fn) {
 const stepsOf = lines => lines.filter(l => l.includes('[KF-STEP] ')).map(l => JSON.parse(l.split('[KF-STEP] ')[1]));
 
 /**
- * What the brain tools read of one visit's play from KaijuFlow's lines: the real reader, brainreport.read_play, as
- * brainrun.collect_visit calls it (tools/brain, copied next to the scenarios by in-namespace.sh). visit: { id, t_start }.
+ * What the brain tools read of one visit's play from KaijuFlow's lines: the real reader, steplines.read_play
+ * (steplines.py beside this file), as brainrun.collect_visit calls it. visit: { id, t_start }.
  */
 function brainRead(lines, visit) {
-  const code = 'import json, sys; sys.path.insert(0, sys.argv[1]); import brainreport; a = json.load(sys.stdin); '
-    + 'print(json.dumps(brainreport.read_play(a["text"], a["visit"])))';
-  const r = spawnSync('python3', ['-I', '-c', code, `${process.env.A4_APP_ROOT}/brain`],
+  const code = 'import json, sys; sys.path.insert(0, sys.argv[1]); import steplines; a = json.load(sys.stdin); '
+    + 'print(json.dumps(steplines.read_play(a["text"], a["visit"])))';
+  const r = spawnSync('python3', ['-I', '-c', code, fileURLToPath(new URL('.', import.meta.url))],
     { input: JSON.stringify({ text: lines.join('\n') + '\n', visit }), encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr);
   return JSON.parse(r.stdout);
@@ -1217,7 +1218,7 @@ export const playTimeScenarios = [
     // The brain tools read a visit from KaijuFlow's step lines only (tools/brain/docs/formats.md), from its list request
     // on: one play_check line per Source the Play entry checked, the dead one too, and one `played` line when the press serves the
     // Source's video; the other healthy Source it checked is never prepared (#192). The real reader
-    // (brainreport.read_play) reads them. The scenario's lines go out in its result (`capture`); scrubbed, they are
+    // (steplines.read_play) reads them. The scenario's lines go out in its result (`capture`); scrubbed, they are
     // tools/brain/fixtures/2026-11-23-step-lines/kaijuflow-best-dead-first.txt (captured before #340), which the brain tests read.
     id: 'play-entry-press-log-lines-the-brain-tools-read',
     async run(w) {

@@ -23,7 +23,7 @@ from unittest import mock
 import kaijuflow
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, os.path.join(REPO, 'tools', 'brain'))
+sys.path.insert(0, os.path.join(REPO, 'release'))
 import publishversion  # noqa: E402  the publishing script, which makes a Version's compose file (#559)
 TAG = 'v0.1.0'
 USER, UID, GID = 'owner', 1234, 1235  # the made-up user behind sudo

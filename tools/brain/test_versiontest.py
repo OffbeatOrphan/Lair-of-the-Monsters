@@ -20,8 +20,10 @@ import urllib.error
 import urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-INSTALLER = os.path.normpath(os.path.join(HERE, '..', '..', 'installer'))
-sys.path.insert(0, INSTALLER)
+sys.path.insert(0, HERE)
+import apprepo  # noqa: E402
+
+apprepo.use('release', 'installer')
 import test_signature  # noqa: E402  its throwaway keys
 import versionfile  # noqa: E402
 
@@ -244,9 +246,10 @@ class VersionTestCase(unittest.TestCase):
         self.addCleanup(shutil.rmtree, self.top, True)
         self.addCleanup(self.end_programs)
         self.home = self.path('home')
-        for folder in ('home/kf-test-machine', 'releases', 'bin', 'inside', 'repo/tools/brain', 'repo/installer'):
+        for folder in ('home/kf-test-machine', 'releases', 'bin', 'inside', 'repo/tools/brain', 'repo/installer', 'repo/release'):
             os.makedirs(self.path(folder))
-        for name in ('signversion.py', 'versionfile.py', 'versiontest.py', 'versiontest_inside.py'):
+        shutil.copy(os.path.join(apprepo.APP, 'release', 'versionfile.py'), self.path('repo/release'))
+        for name in ('signversion.py', 'apprepo.py', 'versiontest.py', 'versiontest_inside.py'):
             shutil.copy(os.path.join(HERE, name), self.path('repo/tools/brain'))
         self.key = test_signature.ThrowawayKey()
         self.rescue = test_signature.rescue_program(self.key.public)

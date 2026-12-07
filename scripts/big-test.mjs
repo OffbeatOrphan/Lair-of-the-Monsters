@@ -1,14 +1,12 @@
 // The Big app test on GitHub (tests/integration, #514; .github/workflows/integration-isolated.yml):
-//   node scripts/big-test.mjs needed <base> <head>   prints "no" when the change touches only notes, rules or brain
-//                                                    tools, else "yes"; in doubt (no base, git fails, nothing changed) "yes"
+//   node scripts/big-test.mjs needed <base> <head>   prints "no" when the change touches only notes, rules, brain tools
+//                                                    or what publishes a Version, else "yes"; in doubt (no base, git fails, nothing changed) "yes"
 //   node scripts/big-test.mjs lane <n> <of>          prints the suites lane n of <of> runs; the lanes together run each once
 import { spawnSync } from 'node:child_process';
 import { readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
-/** Brain tools the suites run (tests/integration/in-namespace.sh copies them in). */
-const BORROWED = ['tools/brain/brainreport.py', 'tools/brain/common.py'];
-const cannotBreakTheApp = path => !BORROWED.includes(path) && (/^(docs|tools\/brain)\//.test(path) || /^[^/]+\.md$/.test(path));
+const cannotBreakTheApp = path => /^(docs|release|tools\/brain)\//.test(path) || /^[^/]+\.md$/.test(path);
 
 function needed(base, head) {
   if (!base || !head) return true;

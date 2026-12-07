@@ -19,6 +19,7 @@ import time
 import unittest
 import unittest.mock
 
+import apprepo
 import common
 import guard
 
@@ -573,9 +574,25 @@ class PublishVersionTest(GuardCase):
                              'gh workflow list', 'gh run list --workflow publish-version.yml', 'gh workflow disable publish.yml'))
 
     def test_the_guard_knows_the_workflow_by_its_real_name_and_file(self):
-        with open(os.path.join(HERE, '..', '..', '.github', 'workflows', 'publish-version.yml')) as f:
+        with open(os.path.join(apprepo.APP, '.github', 'workflows', 'publish-version.yml')) as f:
             self.assertIn(f'\nname: {guard.PUBLISHING_WORKFLOW_NAME}\n', f.read())
         self.assertIn('publish-version.yml', guard.PUBLISHING_WORKFLOW_FILES)
+
+    def test_the_guard_knows_the_image_by_its_real_name(self):
+        apprepo.use('release')
+        import versionfile
+        self.assert_refused((f'docker push {versionfile.IMAGE}:0.1.0',))
+
+    def test_the_guard_works_with_no_app_beside_it(self):
+        """After the split (#718) the app is another checkout: a guard that could not start would let every command through."""
+        alone = os.path.join(self.home, 'alone')
+        os.makedirs(alone)
+        for name in ('guard.py', 'common.py', 'shellread.py'):
+            shutil.copy(os.path.join(HERE, name), alone)
+        for command, code in (('git push --tags', 2), ('git status', 0)):
+            r = subprocess.run([sys.executable, '-I', os.path.join(alone, 'guard.py')], capture_output=True, text=True,
+                               input=json.dumps({'tool_name': 'Bash', 'tool_input': {'command': command}, 'cwd': self.home}))
+            self.assertEqual(r.returncode, code, r.stderr)
 
     def test_pushing_kaijuflows_image_is_refused(self):
         """Only the publishing workflow pushes KaijuFlow's image (spec #554, story 43; #554 review): a push from this machine

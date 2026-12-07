@@ -14,7 +14,12 @@ import statistics
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # python3 -I leaves it off sys.path
+import apprepo  # noqa: E402
 import common  # noqa: E402
+
+apprepo.use('tests/integration/parity')
+# the app's own reader of its step lines, used by the other brain tools from here
+from steplines import PLAY_STEPS, parse_step_lines, parse_ts, read_play, read_step_lines, scrub_text  # noqa: E402, F401
 
 # A run plays KaijuFlow, and with --one-page its one-page side (#185). Upstream and AltMount direct are the sides of
 # the runs before #185, named here only so an earlier or archived run still reads as it was (#187).
@@ -127,18 +132,6 @@ TAGGED_TITLE_COLS = ['Title', 'List', 'Side', 'Run', 'Top pick', 'Size', 'Source
 TS_RE = re.compile(r'^(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?Z?)\s')
 
 
-def parse_ts(s):
-    s = s.strip()
-    m = re.match(r'(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d)(\.\d+)?', s)
-    if not m:
-        raise ValueError('bad time: ' + s)
-    frac = (m.group(2) or '')[:7]
-    d = datetime.datetime.strptime(m.group(1), '%Y-%m-%dT%H:%M:%S')
-    if frac:
-        d = d.replace(microsecond=int(float('0' + frac) * 1e6))
-    return d.replace(tzinfo=datetime.timezone.utc)
-
-
 def read_json(path):
     """A JSON file's data, or None when it is missing or not JSON."""
     try:
@@ -160,37 +153,6 @@ def plural(n, word, many=None):
 
 def iso(d):
     return d.astimezone(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%S.') + '%03dZ' % (d.microsecond // 1000)
-
-
-# Docker's own timestamp (RFC 3339, nanoseconds) and a space, as `docker logs --timestamps` puts it in a line it split
-DOCKER_TS_RE = re.compile(r'\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{9}Z ')
-
-
-def read_step_lines(text):
-    """KaijuFlow's step lines in a log (`[KF-STEP] ` and a JSON object) and how many could not be read (#419). Docker
-    stores a line over 16 KiB in parts, and `docker logs --timestamps` puts its timestamp before each part, inside the
-    JSON: a line that does not read is read again with those timestamps taken out. One that still does not read is
-    counted, never silently dropped; the biggest search lines are the ones Docker splits. Lines end at a newline only:
-    str.splitlines() also ends one at U+0085 and U+2028, which a release name can hold and JSON leaves as it is."""
-    out, unread = [], 0
-    for line in text.split('\n'):
-        if '[KF-STEP] ' not in line:
-            continue
-        body = line.split('[KF-STEP] ', 1)[1]
-        for attempt in (body, DOCKER_TS_RE.sub('', body)):
-            try:
-                out.append(json.loads(attempt))
-                break
-            except ValueError:
-                continue
-        else:
-            unread += 1
-    return out, unread
-
-
-def parse_step_lines(text):
-    """The step lines read_step_lines reads, without the count of those it could not."""
-    return read_step_lines(text)[0]
 
 
 def _lines(text):
@@ -243,11 +205,6 @@ LIMIT_RE = re.compile(
     r'|Failed to download NZB from .+: 429\b'
     r'|Request failed with status code 429'
     r'|retry in \d+ minutes?')
-
-
-def scrub_text(s):
-    s = re.sub(r'(?i)((?:api_?key|key|token|password|pass)=)[^&\s"]+', r'\1***', s)
-    return re.sub(r'://[^/@\s]+@', '://***@', s)
 
 
 def limit_event(text, indexers):
@@ -428,36 +385,6 @@ def visit_metrics(v):
 
 def _norm(text):
     return re.sub(r'[^a-z0-9]+', '', str(text).lower())
-
-
-PLAY_STEPS = ('played', 'play_failed')  # a play's two events, step lines KaijuFlow writes since #242
-
-
-def read_play(text, visit):
-    """What KaijuFlow's step lines say of one visit's play (#242), the only reading of KaijuFlow's log for it:
-    {'played_source', 'cause'}, the fields collect_visit stores in raw.json (a run from before #242 is read from its stored
-    raw.json, never again from its log).
-
-    played_source: the release name of the visit's top pick, the first Source KaijuFlow tried for the play: the title of
-    the first `played` line (its video was served) or `play_failed` line (it failed and the play went on, or showed the
-    failure video), whichever comes first. A Head start writes the lines of its prepare before the press (#206), so they
-    count as a press-started Best's do. None when there is no such line.
-    cause: the reason on the first `play_failed` line, in KaijuFlow's words; '' when there is none.
-
-    The lines are the visit's from its start on (a second before, as attribute_steps); a line naming another title's
-    `ref` is that title's."""
-    lo = parse_ts(visit['t_start']) - datetime.timedelta(seconds=1)
-
-    def mine(s):
-        try:
-            return s.get('step') in PLAY_STEPS and s.get('title') and s.get('ref') in (None, visit.get('id')) \
-                and parse_ts(s['t']) >= lo
-        except (KeyError, ValueError, AttributeError):
-            return False
-    lines = [s for s in parse_step_lines(text) if mine(s)]
-    failed = next((s for s in lines if s['step'] == 'play_failed'), None)
-    return {'played_source': lines[0]['title'] if lines else None,
-            'cause': scrub_text(str(failed.get('reason') or '')) if failed else ''}
 
 
 def top_pick(v):

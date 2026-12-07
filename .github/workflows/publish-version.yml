@@ -1,7 +1,7 @@
 # Publish a Version (#559, spec #554, ADR 0018; DEVELOPING.md, "How a Version is made"). Only the owner publishes a
 # Version (tools/brain/docs/rules.md): this runs on the owner's Version tag and on the owner's publish of its draft
 # Release, never by hand, and refuses anyone else. It only checks out, builds, pushes and calls
-# tools/brain/publishversion.py, which does the rest and is tested on brain with a fake GitHub (npm run check:brain).
+# release/publishversion.py, which does the rest and is tested with a fake GitHub (npm run check:release).
 name: Publish a Version
 
 on:
@@ -33,7 +33,7 @@ jobs:
           persist-credentials: false
       - name: Refuse a tag that must not make a Version, or say what to build
         id: version
-        run: python3 tools/brain/publishversion.py tag
+        run: python3 release/publishversion.py tag
       - uses: docker/setup-buildx-action@v3
       - uses: docker/login-action@v3
         with:
@@ -53,7 +53,7 @@ jobs:
           provenance: false
           push: true
       - name: Make the draft Release (the Version file, the compose file, the Installer's and the rescue program, draft notes)
-        run: python3 tools/brain/publishversion.py draft
+        run: python3 release/publishversion.py draft
 
   publish:
     name: Tag the published Version's image with its number
@@ -72,4 +72,4 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ github.token }}
       - name: Add the Version's number as a tag to the image its Release names (nothing is built)
-        run: python3 tools/brain/publishversion.py publish
+        run: python3 release/publishversion.py publish

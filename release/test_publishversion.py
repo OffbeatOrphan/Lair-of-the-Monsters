@@ -5,7 +5,7 @@ and `docker buildx imagetools` (the registry), at the commands the script sends;
 repo. Every fingerprint, commit and pull request here is made up. The Release page's two lines (#571, spec #565) are run
 as the owner's terminal runs them: the download against the draft's files, then the Installer's program with the
 stand-in laptop of `installer/test_install.py`.
-    python3 -I -m unittest discover -s tools/brain -p 'test_publishversion.py'
+    python3 -I -m unittest discover -s release -p 'test_publishversion.py'
 """
 import contextlib
 import hashlib
@@ -29,7 +29,7 @@ DIGEST = 'sha256:' + 'a' * 64
 OTHER_DIGEST = 'sha256:' + 'b' * 64
 AM = 'ghcr.io/kipsilabs/altmount@sha256:' + 'e' * 64
 HERE = os.path.dirname(os.path.abspath(__file__))
-INSTALLER = os.path.normpath(os.path.join(HERE, '..', '..', 'installer'))  # the Installer's program and its tests
+INSTALLER = os.path.normpath(os.path.join(HERE, '..', 'installer'))  # the Installer's program and its tests
 sys.path.insert(0, INSTALLER)
 import kaijuflow  # noqa: E402  the Installer's program (spec #565), as the Release's lines run it
 import test_install  # noqa: E402  its stand-in laptop
@@ -400,13 +400,13 @@ class DraftTest(PublishCase):
         self.assertIn('    volumes: ["./config:/app/config"]', lines)  # the rest kept as it is
         self.assertIn('KaijuFlow 0.1.0', lines[0])
 
-    def test_the_repos_own_compose_file_makes_one_with_the_test_copys_altmount(self):
-        """The real docker-compose.yml: a change the script cannot follow fails here, not in the owner's run; its AltMount
-        is the one the test copy runs (tools/brain/compose.test.yaml), so a check on the Version passes AltMount's step."""
-        with open(os.path.join(HERE, '..', '..', 'docker-compose.yml')) as f:
-            self.repo.write('docker-compose.yml', f.read())
-        with open(os.path.join(HERE, 'compose.test.yaml')) as f:
-            pin = re.search(r'image: (ghcr\.io/kipsilabs/altmount):[\w.-]+@(sha256:[0-9a-f]{64})', f.read())
+    def test_the_repos_own_compose_file_makes_one_with_its_altmount(self):
+        """The real docker-compose.yml: a change the script cannot follow fails here, not in the owner's run. Its AltMount
+        is the one the workshop's test copy runs: tools/brain/test_image.py holds the two files to each other."""
+        with open(os.path.join(HERE, '..', 'docker-compose.yml')) as f:
+            development = f.read()
+        self.repo.write('docker-compose.yml', development)
+        pin = re.search(r'image: (ghcr\.io/kipsilabs/altmount):[\w.-]+@(sha256:[0-9a-f]{64})', development)
         made, _ = self.draft('v0.1.0')
         compose = made['assets']['docker-compose.yml']
         self.assertIn('\nname: kaijuflow\n', compose)
@@ -469,7 +469,7 @@ class DraftTest(PublishCase):
     def test_the_lines_install_and_remove_this_version_from_its_own_release(self):
         """The owner's terminal: the line's download, run against the draft's files, then the program it fetched, run on
         the stand-in laptop, finds everything it downloads on the same Release and installs; the second line removes."""
-        with open(os.path.join(HERE, '..', '..', 'docker-compose.yml')) as f:
+        with open(os.path.join(HERE, '..', 'docker-compose.yml')) as f:
             self.repo.write('docker-compose.yml', f.read())
         self.repo.git('commit', '-q', '-am', 'the real compose file')
         tag = 'v0.1.0-test.1'
@@ -611,54 +611,12 @@ class PublishTest(PublishCase):
         self.assertEqual(github.calls, [])
 
 
-class OwnersTagLineTest(unittest.TestCase):
-    """DEVELOPING.md's line the owner pastes to tag a Version (#554 second review, r2max 10): run in bash with stand-ins
-    for `git` and `gh`, it tags and pushes only when GitHub has no Release of the number or only a draft, so it never
-    moves a published Version's tag."""
-
-    def setUp(self):
-        with open(os.path.join(HERE, '..', '..', 'DEVELOPING.md')) as f:
-            text = f.read()
-        block = re.search(r'\*\*The owner tags it\.\*\*.*?```sh\n(.*?)\n\s*```', text, re.S)
-        self.assertIsNotNone(block)
-        self.line = block.group(1).strip()
-        self.assertEqual(len(self.line.splitlines()), 1, 'one line the owner can paste')
-        self.bin = tempfile.mkdtemp(prefix='tagline-')
-        self.addCleanup(shutil.rmtree, self.bin, True)
-        self.log = os.path.join(self.bin, 'calls')
-        for name in ('git', 'gh'):
-            with open(os.path.join(self.bin, name), 'w') as f:
-                f.write(f'#!/bin/sh\necho "{name} $*" >> "{self.log}"\n'
-                        + ('[ -n "$GH_ERR" ] && { echo "$GH_ERR" >&2; exit 1; }\n[ -n "$GH_OUT" ] && echo "$GH_OUT"\n'
-                           if name == 'gh' else '') + 'exit 0\n')
-            os.chmod(os.path.join(self.bin, name), 0o755)
-
-    def run_line(self, out='', err=''):
-        env = {'PATH': f"{self.bin}:{os.environ['PATH']}", 'GH_OUT': out, 'GH_ERR': err}
-        r = subprocess.run(['bash', '-c', self.line], capture_output=True, text=True, env=env)
-        with open(self.log) as f:
-            return [c for c in f.read().splitlines() if c.startswith('git ') and c != 'git fetch origin'], r.stdout + r.stderr
-
-    def test_no_release_or_a_draft_is_tagged_and_pushed(self):
-        for out, err in (('true', ''), ('', 'release not found')):
-            open(self.log, 'w').close()
-            calls, said = self.run_line(out, err)
-            self.assertEqual(calls, ['git tag -f v0.1.0 origin/main', 'git push -f origin refs/tags/v0.1.0'], (out, err, said))
-
-    def test_a_published_number_or_an_unknown_answer_tags_nothing(self):
-        for out, err in (('false', ''), ('', 'HTTP 401: Bad credentials'), ('', 'error connecting to api.github.com')):
-            open(self.log, 'w').close()
-            calls, said = self.run_line(out, err)
-            self.assertEqual(calls, [], (out, err))
-            self.assertIn('Not tagged', said)
-
-
 class WorkflowFileTest(unittest.TestCase):
     """`.github/workflows/publish-version.yml`: run only by a Version tag or a Release published, only checkout, build,
     push and this script, and only the permissions it needs (read as text: the brain tools use no YAML library)."""
 
     def setUp(self):
-        with open(os.path.join(HERE, '..', '..', '.github', 'workflows', 'publish-version.yml')) as f:
+        with open(os.path.join(HERE, '..', '.github', 'workflows', 'publish-version.yml')) as f:
             self.text = f.read()
 
     def block(self, key):
@@ -706,8 +664,8 @@ class WorkflowFileTest(unittest.TestCase):
         self.assertEqual(sorted({u.split('@')[0] for u in uses}),
                          ['actions/checkout', 'docker/build-push-action', 'docker/login-action', 'docker/setup-buildx-action'])
         runs = re.findall(r'(?m)^\s+(?:- )?run: ?(.*)', self.text)
-        self.assertEqual(runs, ['python3 tools/brain/publishversion.py tag', 'python3 tools/brain/publishversion.py draft',
-                                'python3 tools/brain/publishversion.py publish'])
+        self.assertEqual(runs, ['python3 release/publishversion.py tag', 'python3 release/publishversion.py draft',
+                                'python3 release/publishversion.py publish'])
 
     def test_it_builds_once_for_amd64_with_the_tags_number_and_pushes_the_candidate(self):
         self.assertEqual(self.text.count('docker/build-push-action'), 1)

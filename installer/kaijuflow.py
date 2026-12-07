@@ -579,7 +579,7 @@ def like(laptop, owner, old, new):
 
 
 def kept_version(folder):
-    """The Version of the kept folder's compose file, as its first line says it (tools/brain/publishversion.py), or None."""
+    """The Version of the kept folder's compose file, as its first line says it (release/publishversion.py), or None."""
     try:
         with open_entry(folder, COMPOSE_FILE) as fd, open(fd, 'rb', closefd=False) as f:
             found = re.match(rb"# KaijuFlow (\d+\.\d+\.\d+(?:-test\.\d+)?)'s compose file", f.read(200))

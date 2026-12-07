@@ -1,10 +1,10 @@
 """The publishing workflow's script (#559, spec #554, ADR 0018): everything `.github/workflows/publish-version.yml` does
 but check out, build and push the image. The workflow runs on the owner's Version tag and on a Release being published.
 
-    python3 tools/brain/publishversion.py tag       # on a tag, before the build: refuse it, or say what to build
-    python3 tools/brain/publishversion.py draft     # on a tag, after the push: the draft Release, with the Installer's
+    python3 release/publishversion.py tag       # on a tag, before the build: refuse it, or say what to build
+    python3 release/publishversion.py draft     # on a tag, after the push: the draft Release, with the Installer's
                                                     # program, its two lines and the rescue program (DEVELOPING.md)
-    python3 tools/brain/publishversion.py publish   # on a Release published: the Version's number on the same image
+    python3 release/publishversion.py publish   # on a Release published: the Version's number on the same image
 
 It reads the workflow's own env (GITHUB_REF_NAME, GITHUB_SHA, GITHUB_ACTOR, ...), talks to GitHub through `gh` and to
 the registry through `docker buildx imagetools`, and writes step outputs to GITHUB_OUTPUT. Standard library only: it
@@ -24,7 +24,7 @@ import tempfile
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # python3 -I leaves it off sys.path
 import versionfile  # noqa: E402  (the Version file's format, its one home; brainrun.py's too)
 
-ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'))
+ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
 IMAGE = versionfile.IMAGE  # where a Version's KaijuFlow image is pushed
 COMPOSE_FILE = versionfile.PARTS['compose']  # the Version's compose file, made from the development one (the repo's own)
 # The marked place in a Version's draft notes for the Installer's two lines, the install line and the removal line: filled
@@ -150,7 +150,7 @@ def _one(pattern, text, what):
     found = list(re.finditer(pattern, text, re.M))
     if len(found) != 1:
         raise Failed(f'the development compose file ({COMPOSE_FILE}) has {len(found)} {what}, not one: teach '
-                     'tools/brain/publishversion.py its new form')
+                     'release/publishversion.py its new form')
     return found[0]
 
 
