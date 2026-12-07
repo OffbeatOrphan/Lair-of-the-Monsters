@@ -143,6 +143,10 @@ class ProvedKaijuFlowCauseTest(unittest.TestCase):
         self.assertEqual(tracker.filed, [])
         t = fixes(summary)['unscramble-read-error']['ticket']
         self.assertEqual((t['filed'], t['already']), ('#299', True))
+        # that ticket gets what this check found (#680); `diagnosis.py fix` run again finds the ticket it filed with this text
+        self.assertIn('- unscramble-read-error (KaijuFlow): fix ticket #299 is open already: add the text of '
+                      "`fix-tickets/unscramble-read-error.md` (in this check's folder) to it as a comment, unless it has that "
+                      'text already.\n', '\n'.join(diagnosis.report_section(summary)))
 
     def test_a_ticket_that_may_be_the_same_is_shown_and_nothing_filed(self):
         """A bug filed by hand before its Casebook entry names the release, the entry or the Case log, not the title's

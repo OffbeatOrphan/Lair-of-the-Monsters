@@ -194,7 +194,8 @@ def report_lines(fixes):
         else:
             t = f['ticket']
             if t['filed'] and t.get('already'):
-                said += f"fix ticket {t['filed']} is open already (`{t['file']}`)"
+                said += (f"fix ticket {t['filed']} is open already: add the text of `{t['file']}` (in this check's folder) to "
+                         "it as a comment, unless it has that text already")
             elif t['filed']:
                 said += f"fix ticket {t['filed']} filed (`{t['file']}`)" + (f"; {t['error']}" if t.get('error') else '')
             elif t.get('twin'):
