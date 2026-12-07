@@ -5,7 +5,7 @@ each Version's Release and run by the Release page's line with sudo.
 
 Commands: install (#566); remove, the Release page's second line (#570); repair, the line KaijuFlow shows when its helper
 cannot be repaired otherwise (#704); run, the helper's loop, as its system service
-starts it (#567, #569, #712, #580, #578, #579). Laptop holds what the tests replace with stand-ins: who runs it, the programs it runs, the
+starts it (#567, #569, #712, #580, #578, #579, #581). Laptop holds what the tests replace with stand-ins: who runs it, the programs it runs, the
 downloads, the ports and network cards, the clocks, the sleep lock, the laptop's own places and the change of owner.
 Files are written directly, in the user's folders never through a link (folder_fd, swap_in).
 """
@@ -1139,7 +1139,8 @@ def remove_helper(laptop):
 
 # --- run: the helper's loop (ADR 0017), run as root by its service. It reads only fixed files, as data, and never runs
 # or opens anything a file names. Its jobs: the laptop's address once a round (#567); keeping the laptop awake while a
-# video plays, at each look (#569); looking for a newer Version (#712); taking a request (#580): to update (#578), or to go back (#581).
+# video plays, at each look (#569); looking for a newer Version (#712); taking a request (#580),
+# to update (#578) or to go back (#581).
 ROUND = 60  # seconds between rounds
 LOOK = 15  # seconds between looks at the "playing" file
 ASK = 5  # seconds between looks for a request to update
@@ -1965,6 +1966,9 @@ def put_also(laptop, source, place, name):
 # failure or a power cut is gone back from (#579): B's helper does that, as only it knows what it changed; when it cannot, or
 # dies, the last working helper does, and tries until A answers. With `passed` in begun.json, B has passed, and what is left
 # is only finished, by whichever helper finds it: renames and removals, which need no room on the disk.
+# Going back by hand (#581) is the same with the two Versions the other way round, done by the helper that runs: `from` is
+# then above `to` in every mark and in the result (by_hand). Until A passed, now/ is still B's, so what goes back from a
+# failed update returns to B.
 UPDATE_LOG = 'update.log'  # in ~/kaijuflow, for the user to read
 STARTUP_CHECK = 'startup-check.json'  # in KaijuFlow's settings folder (src/setup/startupCheck.ts, #577)
 COPIES_KEPT = 3  # of the copies updates made
@@ -2356,8 +2360,8 @@ class Update:
         tell_before(self.laptop, self.folder, before)
 
     def put_settings_back(self, name):
-        """Puts the copy's settings folders in place of the ones there. They are copied beside those and forced onto the disk first, so
-        a power cut leaves the one or the other. Without room for that, the copy's own folders are moved there, and the
+        """Puts the copy's settings folders in place of the ones there. They are copied beside those and forced onto the disk
+        first, so a power cut leaves the one or the other. Without room for that, the copy's own folders are moved there, and the
         copy goes: one that lacks a folder was cut off in this."""
         lefts = (PUT_BACK, *(f'.{settings}.old' for settings in SETTINGS))
         with self.step(f'Putting the settings back from {COPIES}/{name}', COPY_LIMIT), \
