@@ -1665,17 +1665,26 @@ class HandOver:
     def put_its_helper_in(self):
         """The last step of a going back by hand, when nothing of it is left to undo or finish: the helper of the Version gone
         back to, from now/, goes in and starts, which ends this one. With a repair's mark, which every helper leaves alone:
-        the rescue program makes it the last working one once it is alive, or puts this one back."""
-        new = files_in(self.laptop, NOW)
-        own = ((UNIT_PLACE, HELPER_UNIT), (HELPER_PLACE, PROGRAM_FILE))
-        self.keep_as_last_working()
-        with contextlib.suppress(FileNotFoundError):  # this helper's sign of life is not the next one's
-            os.remove(os.path.join(self.laptop.system_path(RUN_PLACE), RUN_ALIVE))
-        number = installed_number(self.laptop)
-        self.leave({'from': number, 'to': number, 'why': 'repair', 'when': iso(self.laptop.wall_clock()), 'started': False,
-                    'wasAlive': False, 'helper': fingerprint(new[PROGRAM_FILE])})
-        for place, name in own:
-            put_also(self.laptop, f'{HELPER_PLACE}/{NOW}', place, name)
+        the rescue program makes it the last working one once it is alive, or puts this one back. When it cannot be put in
+        (a full disk), this one works on."""
+        wheres = ((UNIT_PLACE, HELPER_UNIT), (HELPER_PLACE, PROGRAM_FILE))
+        try:
+            new = {name: self.read(f'{HELPER_PLACE}/{NOW}', name) for _, name in wheres}
+            if all(self.holds(place, name, new[name]) for place, name in wheres):
+                return
+            self.keep_as_last_working()
+            with contextlib.suppress(FileNotFoundError):  # this helper's sign of life is not the next one's
+                os.remove(os.path.join(self.laptop.system_path(RUN_PLACE), RUN_ALIVE))
+            version = installed_number(self.laptop)
+            self.leave({'from': version, 'to': version, 'why': 'repair', 'when': iso(self.laptop.wall_clock()),
+                        'started': False, 'wasAlive': False, 'helper': fingerprint(new[PROGRAM_FILE])})
+            for place, name in wheres:
+                put_also(self.laptop, f'{HELPER_PLACE}/{NOW}', place, name)
+        except OSError as e:
+            print(f'The helper of the Version gone back to is not put in: {e}', file=sys.stderr, flush=True)
+            if (read_mark(self.laptop) or {}).get('why') == 'repair':
+                self.remove_mark()
+            return
         self.restart()
 
     def carry_on(self, mark):
@@ -1697,7 +1706,7 @@ class HandOver:
                 self.put_helper_back(mark, str(e))
         except WentBack as e:
             if mark is not None:
-                self.end(mark, str(e))
+                self.end(e.mark, str(e))  # begun.json's facts too: the mark may not be readable
             else:
                 self.ended(e.mark, str(e))
 
@@ -2405,7 +2414,9 @@ class Update:
         with self.step(f'KaijuFlow {self.to} works. Finishing', FINISH_LIMIT):
             swap_folder(self.laptop, NOW)
             files = files_in(self.laptop, NOW)
-            update_rescue(self.laptop, self.folder, *(files[n] for n in (RESCUE_FILE, VERSION_FILE, SIGNATURE_FILE)))
+            # one installed before its Release had the signature is not found right
+            if not update_rescue(self.laptop, self.folder, files[RESCUE_FILE], files[VERSION_FILE], files.get(SIGNATURE_FILE, b'')):
+                log(self.laptop, self.folder, f"KaijuFlow {self.to}'s rescue program does not work, so the one in place stays")
             self.remove_images(f'.{NOW}.old', (NOW,))
             for name in (f'.{NOW}.old', BEFORE):
                 shutil.rmtree(os.path.join(place, name), ignore_errors=True)

@@ -2,17 +2,21 @@
 laptop: KaijuFlow's "go back", left after a real update there from A to B, with the helpers and the rescue program running.
     python3 -I -m unittest discover -s installer -p 'test_go_back.py'
 """
+import contextlib
 import json
 import os
 import shutil
 import unittest
 from unittest import mock
 
-from test_hand_over import A, HELPERS, OTHER_UNIT, UNIT, helper
+from test_hand_over import A, HELPERS, OTHER_UNIT, UNIT, Killed, helper
 from test_install import stored, tree
+from test_rescue import full_disk
+import test_update
 from test_update import COMPOSE, GOOD, SIGNATURE, VERSION_FILE, Update, compose_file, images
 
 B = helper(OTHER_UNIT, then='# the helper of 0.1.2')
+NO_ROOM = test_update.GoingBackWithTrouble.NO_ROOM
 MINE = ('.env', 'config/config.json', 'altmount/altmount.db')
 
 
@@ -24,6 +28,7 @@ class GoBack(Update):
 
     def setUp(self):
         super().setUp()
+        self.PROGRAM = type(self).PROGRAM
         with open(os.path.join(self.laptop.root, HELPERS, 'now', SIGNATURE), 'wb') as f:  # A too is signed by the owner
             f.write(self.key.sign(self.at(f'now/{VERSION_FILE}')))
         self.a_now = self.inside('now')
@@ -34,8 +39,20 @@ class GoBack(Update):
         self.mine('altmount/altmount.db', 'moved forward by B')
         self.bs_unit = self.laptop.read(UNIT)
         self.bs_folder, self.bs_helpers = self.settings(), self.inside()
+        self.laptop.images -= {stored(i) for i in images('0.1.0')}
         for seen in (self.laptop.steps, self.laptop.ran, self.laptop.ran_helpers):
             seen.clear()
+
+    def instead(self, program):
+        """B's helper is this one."""
+        self.PROGRAM = program
+        for place in ('', 'last-working/'):
+            self.put(f'{HELPERS}/{place}kaijuflow.py', program.decode())
+        self.bs_helpers = self.inside()
+
+    def inside(self, place=''):
+        """Without what a power cut or a full disk left half written, which the next write there clears."""
+        return {k: v for k, v in super().inside(place).items() if not k.split('/')[0].endswith('.new')}
 
     def settings(self):
         return {k: v for k, v in self.folder_now().items() if k in (*MINE, COMPOSE, VERSION_FILE, 'config/new-in-b')}
@@ -184,9 +201,8 @@ class Failing(GoBack):
         self.assertEqual(self.laptop.runs(), '0.1.2')
         self.assertEqual(self.settings(), self.bs_folder)
         self.assertEqual((self.inside(), self.laptop.read(UNIT)), (self.bs_helpers, self.bs_unit), self.said)
-        self.assertEqual({n for n in os.listdir(self.folder) if n.startswith('.')}, {'.env'})
-        self.assertLessEqual({stored(i) for n in ('0.1.1', '0.1.2') for i in images(n) if stored(i) in self.laptop.registry},
-                             self.laptop.images)
+        self.assertEqual({n for n in os.listdir(self.folder) if n.startswith('.') and not n.endswith('.new')}, {'.env'})
+        self.assertLessEqual({stored(i) for i in images('0.1.2')}, self.laptop.images)
         self.assertFalse(self.laptop.ruined)
         self.assertEqual(self.facts().get('before'), '0.1.1' if can_go_back else None)
         for w in words:
@@ -211,6 +227,7 @@ class GoingBackThatFails(Failing):
                 self.setUp()
                 self.fails(words, 'KaijuFlow 0.1.2 works again.', **laptop)
                 self.assertEqual(self.names(), ['stop', 'start 0.1.1', 'stop', 'start 0.1.2'])
+                self.assertLessEqual({stored(i) for i in images('0.1.1')}, self.laptop.images)
 
     def test_it_can_be_tried_again_by_hand(self):
         self.fails('did not answer', silent=('0.1.1',))
@@ -237,6 +254,216 @@ class GoingBackThatFails(Failing):
         self.fails(silent=('0.1.1',))
         self.assertIn('Did not go back to KaijuFlow 0.1.1: KaijuFlow 0.1.1 did not answer. KaijuFlow 0.1.2 works again.',
                       self.log().splitlines()[-1])
+
+
+class LittleRoom(Failing):
+    def b(self, program=B, **more):
+        super().b(helper(OTHER_UNIT, then=f'# 0.1.2\n{NO_ROOM}'), **more)
+
+    def test_the_copy_itself_goes_back_and_a_runs(self):
+        self.PROGRAM = self.at('kaijuflow.py')
+        self.go_back()
+        self.is_back()
+        self.assertNotIn(self.AS_COPY.split('/')[1], self.copies())
+
+    def test_an_a_that_fails_then_still_ends_with_b_and_its_settings(self):
+        """Both copies are used up, so A cannot be gone back to any more, and KaijuFlow shows no button."""
+        self.laptop.silent = ('0.1.1',)
+        self.go_back(14)
+        self.still_b('did not answer', can_go_back=False)
+        self.assertEqual(self.copies(), [])
+
+    def test_a_power_cut_between_the_two_folders(self):
+        renames = [0]
+
+        def rename(source, *a, _real=os.rename, **k):
+            _real(source, *a, **k)
+            renames[0] += source in ('config', 'altmount')
+            if renames[0] == 2:
+                raise Killed
+        with mock.patch('os.rename', rename):
+            self.go_back(14)
+        self.still_b('Going back was cut off.', can_go_back=False)
+
+
+class FullDisk(Failing):
+    def test_without_room_for_the_result_a_is_not_started(self):
+        """By the click its old settings hold, its KaijuFlow could update to B again."""
+        self.b(self.PROGRAM)
+        self.put(f'{HELPERS}/kaijuflow.py', helper(OTHER_UNIT, then='''
+def put(self, name, _real=Update.put_settings_back):
+    _real(self, name)
+    self.laptop.full = name.endswith('-0.1.1')
+Update.put_settings_back = put
+def swap_in(laptop, folder, name, *a, _real=swap_in, **k):
+    if name == RESULT_FILE and getattr(laptop, 'full', False):
+        raise OSError(28, 'No space left on device')
+    _real(laptop, folder, name, *a, **k)''').decode())
+        self.bs_helpers = {**self.inside(), 'last-working/kaijuflow.py': self.at('kaijuflow.py')}
+        self.fails('No space left')
+        self.assertEqual([n for n in self.names() if 'start' in n], ['start 0.1.2'])
+
+    def test_a_disk_that_is_full_from_the_start_changes_nothing(self):
+        with full_disk(self.laptop):
+            self.go_back()
+        self.assertEqual((self.laptop.runs(), self.names(), self.settings()), ('0.1.2', [], self.bs_folder))
+        self.assertEqual((self.inside(), self.ran(B=B)), (self.bs_helpers, ['B+']))
+
+    def test_one_that_is_full_once_a_passed_keeps_a_under_bs_helper(self):
+        full = full_disk(self.laptop)
+        self.laptop.fill = full.__enter__
+        program = helper(OTHER_UNIT, then="def back(self, _real=Update.finish_back):\n    self.laptop.fill()\n    return _real(self)\n"
+                                          "Update.finish_back = back")
+        self.put(f'{HELPERS}/kaijuflow.py', program.decode())
+        self.go_back()
+        full.__exit__(None, None, None)
+        self.assertEqual((self.laptop.runs(), self.mark(), self.at('kaijuflow.py') == program), ('0.1.1', None, True), self.said)
+        self.assertEqual((len(self.laptop.ran_helpers), 'begun.json' in self.inside()), (1, False))
+        self.go(2)  # with room again, at its next start
+        self.assertEqual((self.told()['state'], self.told()['failed'], self.facts().get('before')), ('went back', '', None))
+
+
+class AsHelper(GoBack):
+    """A passed, so it keeps running, whatever its helper does."""
+
+    def old(self, program):
+        """A's helper, as the laptop kept it in before/."""
+        self.put(f'{HELPERS}/before/kaijuflow.py', program.decode())
+        self.a_now['kaijuflow.py'] = program
+
+    def test_one_that_does_not_start_or_hangs_is_replaced_by_bs(self):
+        for program in (b'broken(', helper(then='def run(laptop, *_):\n    while True:\n        laptop.sleep(60)')):
+            with self.subTest(program[:10]):
+                self.setUp()
+                self.old(program)
+                self.go_back(12)
+                self.is_back(self.PROGRAM)
+                self.assertEqual(self.ran(B=self.PROGRAM)[-1], 'B+')
+
+    def test_one_that_is_in_place_already_stays(self):
+        """B's died once B had passed."""
+        for place, unit in ((HELPERS, UNIT), (f'{HELPERS}/last-working', f'{HELPERS}/last-working/kaijuflow-helper.service')):
+            self.put(f'{place}/kaijuflow.py', A.decode())
+            self.put(unit, self.unit.decode())
+        self.laptop.loaded = self.unit
+        self.go_back()
+        self.is_back()
+        self.assertEqual(self.ran(), ['A'])
+
+    def test_a_rescue_program_that_does_not_work_or_is_not_signed_is_not_put_back(self):
+        os.remove(os.path.join(self.laptop.root, HELPERS, 'before', SIGNATURE))
+        del self.a_now[SIGNATURE]
+        self.go_back()
+        self.is_back()
+        self.assertTrue(self.at('rescue.py').endswith(b'# of 0.1.2\n'))
+        self.assertIn("rescue program does not work", self.log())
+
+
+class CutOff(Failing, test_update.CutOffLater):
+    """Wherever the power goes, or B's helper stops or hangs: B with its settings, or A with its own once it passed."""
+
+    def either(self):
+        self.assertIn(self.told()['state'], ('went back', 'nothing changed'), self.said)
+        if self.told()['state'] == 'went back':
+            self.is_back(A if self.at('kaijuflow.py') == A else self.PROGRAM)
+        else:
+            self.still_b()
+        return self.told()['state'], self.at('kaijuflow.py') == A
+
+    def is_back(self, helper_=A):
+        with contextlib.suppress(AssertionError):  # cut off between the two files, B's helper runs by A's service file
+            if helper_ != A and self.laptop.read(UNIT) == self.unit:
+                self.put(UNIT, self.bs_unit.decode())
+        super().is_back(helper_)
+
+    def test_before_each_change_on_the_disk(self):
+        ends = []
+        for count in range(1, 120):
+            with self.subTest(before=count):
+                self.setUp()
+                self.instead(self.cut(count, self.power_cut, 'run_back'))
+                self.go_back(9)
+                ends.append(self.either())
+                if self.laptop.left > 0:
+                    break
+        # cut off as A's helper goes in, B's stays
+        self.assertEqual(sorted(set(ends)), [('nothing changed', False), ('went back', False), ('went back', True)])
+        self.assertEqual([state for state, _ in ends], sorted(state for state, _ in ends))
+        self.assertEqual((ends[-1], count > 30), (('went back', True), True))
+
+    def test_bs_helper_that_hangs_or_makes_a_mistake_once(self):
+        ways = {'hangs': 'while True:\n            self.laptop.sleep(60)', 'makes a mistake': 'raise RuntimeError'}
+        for part in ('pull', 'begin', 'stop', 'copy', 'put_settings_back', 'put_in_place', 'check', 'finish_back'):
+            for way, does in ways.items():
+                # before that part, and after it; after finish_back nothing is left to end
+                for real in ('', 'done = _real(self, *a)\n    ')[:1 if part == 'finish_back' else 2]:
+                    with self.subTest(part=part, way=way, after=bool(real)):
+                        self.setUp()
+                        self.laptop.images -= {stored(i) for i in images('0.1.1')}
+                        self.instead(helper(OTHER_UNIT, then=f'''# 0.1.2
+def broken(self, *a, _real=Update.{part}):
+    {real}if not hasattr(self.laptop, 'broke'):
+        self.laptop.broke = True
+        {does}
+    return {'done' if real else '_real(self, *a)'}
+Update.{part} = broken'''))
+                        self.go_back(14)
+                        self.assertEqual(self.either(), ('went back', True) if part == 'finish_back' else ('nothing changed', False))
+
+
+    def test_a_hand_over_mark_that_is_gone_or_is_a_repairs(self):
+        """begun.json alone tells it from an update."""
+        for mark in (None, '{"why": "repair", "helper": ""}', 'not JSON'):
+            with self.subTest(mark):
+                self.setUp()
+                self.instead(helper(OTHER_UNIT, then=f'''
+def cut(self, number, _real=Update.check):
+    if number != '0.1.1':
+        return _real(self, number)
+    with open(os.path.join(self.laptop.root, '{HELPERS}/hand-over.json'), 'w') as f:
+        f.write({mark!r} or '')
+    if {mark!r} is None:
+        os.remove(f.name)
+    sys.exit(1)
+Update.check = cut'''))
+                self.go_back(12)
+                self.still_b('Going back was cut off. KaijuFlow 0.1.2 works again.')
+
+
+class FailingAndCutOff(CutOff):
+    test_a_hand_over_mark_that_is_gone_or_is_a_repairs = None
+    test_bs_helper_that_hangs_or_makes_a_mistake_once = None
+
+    def test_before_each_change_on_the_disk(self):
+        """While B is put back after an A that failed. Every other one: going back by itself has tests for all of them."""
+        for count in range(1, 60, 2):
+            with self.subTest(before=count):
+                self.setUp()
+                self.instead(self.cut(count, self.power_cut, 'go_back'))
+                self.laptop.silent = ('0.1.1',)
+                self.go_back(14)
+                self.still_b()
+                if self.laptop.left > 0:
+                    break
+        self.assertGreater(count, 15)
+
+
+class AnUpdateNotEndedYet(Update):
+    def test_the_last_working_helper_it_still_needs_is_kept(self):
+        """An update to B failed, and the disk is too full to put A's helper back: going back to 0.1.0 waits for that."""
+        for name in ('config/config.json', 'altmount/altmount.db', 'MADE-BY-AN-UPDATE.txt'):
+            self.mine(f'copies/2026-12-01-120000-0.1.0/{name}', '')
+        full = full_disk(self.laptop, links=False)
+        self.laptop.fill = full.__enter__
+        self.b(helper(OTHER_UNIT, then='def update(laptop, *_):\n    laptop.fill()\n    raise OSError("the disk is full")'))
+        seen = []
+        self.in_a_minute(lambda: self.ask('go back\n'), 300)
+        self.in_a_minute(lambda: seen.append((self.told()['state'], self.told()['to'], self.names())), 330)
+        self.in_a_minute(lambda: full.__exit__(None, None, None), 600)
+        self.click(15)
+        self.assertEqual(seen, [('nothing changed', '0.1.0', [])], self.said)
+        self.assertIn('The last update could not be ended yet', self.told()['failed'])
+        self.assertEqual((self.ran()[-1], self.mark(), self.laptop.runs(), self.names()), ('A', None, '0.1.1', []), self.said)
 
 
 def full():
