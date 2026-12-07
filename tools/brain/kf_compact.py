@@ -43,6 +43,7 @@ import sys
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # python3 -I leaves it off sys.path
+import apprepo  # noqa: E402
 import kf_now  # noqa: E402
 import kf_state  # noqa: E402
 import kf_wait_agent  # noqa: E402
@@ -346,6 +347,12 @@ def notes_saved(s):
         raise Refused('pushed', f"{name} is not pushed to the notes' origin/main")
 
 
+def checkouts(s):
+    """Where a merge can be half done: the repo, the app's too when it has its own (apprepo.py), and the notes."""
+    repo = s.get('repo') or REPO
+    return [repo, *(r for r in apprepo.REPOS if os.path.realpath(repo) == os.path.realpath(apprepo.WORKSHOP) and r != apprepo.WORKSHOP), s['notes']]
+
+
 def nothing_live(s):
     import brainrun  # here: the hook imports this file too, and has no use for it
     running = [command for _, command in brainrun.processes(PROC)]
@@ -359,7 +366,7 @@ def nothing_live(s):
             raise Refused('check', "a batch's live check is running")
         if MERGING.match(command):
             raise Refused('merge', f'a merge is running: {command[:60]}')
-    for repo in (s.get('repo') or REPO, s['notes']):
+    for repo in checkouts(s):
         code, common = git(repo, 'rev-parse', '--path-format=absolute', '--git-common-dir')
         if code:
             raise Refused('unknown', f'git cannot read {repo}')

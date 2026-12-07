@@ -49,6 +49,10 @@ class WhereTheAppIsTest(unittest.TestCase):
         self.app('workshop')
         self.assertEqual(self.where(KF_APP='elsewhere'), [self.path('elsewhere'), f"{self.path('workshop')} {self.path('elsewhere')}"])
 
+    def test_this_checkout_named_through_a_link_is_still_one_repo(self):
+        os.symlink(self.path('workshop'), self.path('link'))
+        self.assertEqual(self.where(KF_APP=self.path('link')), [self.path('workshop')] * 2)
+
     def test_the_apps_python_files_are_imported_from_it(self):
         self.app('workshop')
         self.app('elsewhere')

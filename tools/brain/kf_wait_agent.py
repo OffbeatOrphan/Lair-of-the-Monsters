@@ -220,7 +220,7 @@ def work_missing(cwd, branch, sha):
     tested what is in main."""
     gone = not os.path.isdir(cwd)
     if gone:
-        cwd, folder = kf_state.REPO_DIR, cwd
+        cwd, folder = kf_state.repo_holding(sha), cwd
     ok, full = git(cwd, 'rev-parse', '--verify', '--quiet', f'{sha}^{{commit}}')
     where = functools.cache(lambda commit: merged(cwd, branch, commit))  # asks GitHub: only when something is missing
     if gone and not (ok and where(full)):

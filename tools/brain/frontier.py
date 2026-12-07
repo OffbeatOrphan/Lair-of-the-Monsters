@@ -27,6 +27,7 @@ import sys
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # python3 -I leaves it off sys.path
+import apprepo  # noqa: E402
 import caselog  # noqa: E402
 import kf_state  # noqa: E402
 from board_quest import milestone_name  # noqa: E402
@@ -55,7 +56,7 @@ class GhError(Exception):
 def gh(args):
     """stdout of `gh <args>`; GhError with gh's message when it fails."""
     try:
-        done = subprocess.run(['gh', *args], capture_output=True, text=True, timeout=60)
+        done = subprocess.run(['gh', *args], capture_output=True, text=True, timeout=60, cwd=apprepo.WORKSHOP)
     except (OSError, subprocess.TimeoutExpired) as e:
         raise GhError(str(e)) from e
     if done.returncode:

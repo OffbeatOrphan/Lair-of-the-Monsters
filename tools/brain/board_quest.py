@@ -327,8 +327,9 @@ def named_tickets(issues, leads, agents, step_of=lambda n: None):
 MERGED = re.compile(r'(?!.*\bnot\b).*?\bmerged into `([^`\s]+)` at [0-9a-f]{7,40}\b', re.I)
 
 
-def landed(commit, branch, repo=kf_state.REPO_DIR):
-    """Whether a commit is in a branch on GitHub, as this checkout last saw it; False when git cannot tell."""
+def landed(commit, branch, repo=None):
+    """Whether a commit is in a branch on GitHub, as its checkout last saw it; False when git cannot tell."""
+    repo = repo or kf_state.repo_holding(commit)
     try:
         return subprocess.run(['git', '-C', repo, 'merge-base', '--is-ancestor', commit, f'refs/remotes/origin/{branch}'],
                               capture_output=True, timeout=10).returncode == 0

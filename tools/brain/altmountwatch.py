@@ -2,7 +2,9 @@
 
     python3 tools/brain/altmountwatch.py
 
-It holds AltMount's published versions against the one `docker-compose.yml` pins. Each higher one gets one `chore`
+It holds AltMount's published versions against the one KaijuFlow uses, as the test copy's
+compose file (`compose.test.yaml`) pins it: test_image.py holds that to the app's `docker-compose.yml`, and it is here on
+GitHub's runner when the app has a repo of its own (#718). Each higher one gets one `chore`
 issue, which the status board shows under "When you have a minute" and GitHub sends to the owner. A version is told
 once, also after its issue is closed or has another label: the issues the workflow's account made carry its mark. It only tells: the pin moves after a check passes on the new version (ADR 0011).
 Of AltMount's release only its number goes in the issue, never its text. Standard library only, as on GitHub's runner.
@@ -13,7 +15,7 @@ import re
 import subprocess
 import sys
 
-ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'))
+ROOT = os.path.dirname(os.path.abspath(__file__))
 ALTMOUNT = 'kipsilabs/altmount'
 VERSION = r'v?[0-9]+(?:\.[0-9]+)+'
 
@@ -38,11 +40,11 @@ def order(version):
 
 
 def pinned(root):
-    """The AltMount version KaijuFlow's compose file pins: `v0.4.0`."""
-    with open(os.path.join(root, 'docker-compose.yml')) as f:
+    """The AltMount version the test copy's compose file pins: `v0.4.0`."""
+    with open(os.path.join(root, 'compose.test.yaml')) as f:
         pins = re.findall(rf'^\s+image: ghcr\.io/{ALTMOUNT}:({VERSION})(?:@\S+)?\s*$', f.read(), re.M)
     if len(pins) != 1:
-        raise Failed(f'docker-compose.yml names {len(pins)} AltMount versions, not one')
+        raise Failed(f'compose.test.yaml names {len(pins)} AltMount versions, not one')
     return pins[0]
 
 

@@ -46,6 +46,7 @@ import time
 from urllib.parse import quote
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # python3 -I leaves it off sys.path
+import apprepo  # noqa: E402
 import needscheck  # noqa: E402
 
 FIELDS = 'baseRefName,headRefName,headRefOid,isDraft,mergeable,state,statusCheckRollup'
@@ -61,9 +62,10 @@ class GitError(Exception):
 
 
 def gh(args):
-    """stdout of `gh <args>`; GhError with gh's message when it fails."""
+    """stdout of `gh <args>`, asked of the app's repo (a ticket: of the workshop's); GhError with gh's message when it fails."""
     try:
-        done = subprocess.run(['gh', *args], capture_output=True, text=True, timeout=60)
+        done = subprocess.run(['gh', *args], capture_output=True, text=True, timeout=60,
+                              cwd=apprepo.WORKSHOP if args[0] == 'issue' else apprepo.APP)
     except (OSError, subprocess.TimeoutExpired) as e:
         raise GhError(str(e)) from e
     if done.returncode:
