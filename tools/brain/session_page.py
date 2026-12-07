@@ -105,7 +105,7 @@ def milestone(answer):
         finished = kf_state.FINISHED in [x['name'] for x in first['labels']]
         return clip(f"#{first['number']} {first['title']}", 120) + (
             ': finished, the owner sets the next one with `/milestone`' if finished else
-            '' if done_list(first['body']) else ': no Done list yet, the owner plans it with `/milestone`')
+            '' if done_list(first['body']) else ': no Done list yet (approved, being written; if that was cut off, the owner types `/milestone`)')
     except (TypeError, ValueError, KeyError):
         return 'GitHub did not answer (offline?)'
 

@@ -43,7 +43,7 @@ The first Version the owner installs from GitHub with the Installer and uses eve
 _Avoid_: release candidate, v1, "beta" for a test image
 
 **Milestone**:
-A destination the owner picks for KaijuFlow, such as the Beta. One is current at a time; the owner can switch at any moment, which pauses an unfinished one. It is finished when its Done list is met and the owner confirms it, even with tickets left over.
+A destination the owner picks for KaijuFlow, such as the Beta. One is current at a time; the owner can switch at any moment, by their yes to one plan, which pauses an unfinished one. It is finished when its Done list is met and the owner confirms it, even with tickets left over.
 _Avoid_: goal, target, release (a Release is one upload of a title)
 
 **Done list**:
