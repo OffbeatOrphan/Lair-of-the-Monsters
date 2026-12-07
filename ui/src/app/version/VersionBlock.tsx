@@ -1,10 +1,10 @@
 // The Account page's Version part (#576, spec #574): the Version KaijuFlow runs, and the newer one with its notes, also
-// after Not now; and how the last update went (#578).
+// after Not now; Go back to the Version before (#581); and how the last update went (#578).
 import { Block } from '@/components/layout';
 import { useVersion } from '@/shell/useVersion';
 import { useNewestVersion } from './newest';
 import { WhatChanged } from './Notes';
-import { UpdateNow } from './VersionLine';
+import { GoBack, UpdateNow } from './VersionLine';
 
 /** "6 December, 21:40" of this browser's clock. */
 const when = (at: string) => new Date(at).toLocaleString('en-GB', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
@@ -26,6 +26,7 @@ export function VersionBlock() {
             </div>
           </div>
         )}
+        <GoBack running={running} />
         {last && (
           <div className="flex flex-col gap-1 text-text-muted [overflow-wrap:anywhere]">
             <p className="m-0">
