@@ -182,8 +182,9 @@ def keys(s, *names):
     herdr('pane', 'send-keys', s['pane'], *names)  # all in one call, so no key of the owner's gets in between
 
 
-def type_in(s, text):
-    """Type `text` into the session and press Enter, only if the line holds that text and nothing else."""
+def type_in(s, text, ready=lambda: None):
+    """Type `text` into the session and press Enter, only if the line holds that text and nothing else. `ready` is asked right
+    before, and raises when this is no moment for it."""
     line_free(s)
     if text != COMMAND:
         with open(os.open(os.path.join(home_of(s), SENT), os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600), 'a') as f:
@@ -191,6 +192,7 @@ def type_in(s, text):
     sleep(1.5)
     if status(s) not in ('idle', 'done'):
         raise Refused('typing', 'the session started on something else')
+    ready()
     line_free(s)
     herdr('pane', 'send-text', s['pane'], text)
     for _ in range(20):

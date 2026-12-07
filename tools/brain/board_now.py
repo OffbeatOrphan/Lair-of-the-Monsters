@@ -64,7 +64,7 @@ def read_leads(notes, live):
 
 def read_left(notes):
     """What closed helpers left for the owner and they have not read yet, oldest first (kf-close-panes, #674)."""
-    folder = os.path.join(notes, 'for-owner')
+    folder = os.path.join(notes, kf_state.FOR_OWNER)
     found = [kf_state.read(folder, os.path.basename(p)[:-len('.json')]) for p in glob.glob(os.path.join(glob.escape(folder), '*.json'))]
     return sorted((x for x in found if x and not x['read']), key=lambda x: x['at'])
 

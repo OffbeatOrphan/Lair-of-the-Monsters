@@ -15,6 +15,7 @@ NOTES = os.path.expanduser('~/kaijuflow-notes')
 OFF_ROAD, LOOSE = 183, 646
 # the labels a Milestone's map carries: one open map is current; milestone.py moves them, on the owner's word only (#648)
 CURRENT, PAUSED, FINISHED = MILESTONE_LABELS = 'milestone:current', 'milestone:paused', 'milestone:finished'
+FOR_OWNER = 'for-owner'  # the folder of the notes with what closed helpers left for the owner
 REPO_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))  # this checkout
 
 
