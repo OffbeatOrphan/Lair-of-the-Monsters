@@ -8,13 +8,14 @@
  * Its rules, all here:
  * - At most `inFlight` Sources are walked at once (candidateCount); one that fails is replaced once, by the next
  *   Source of the list not remembered dead (#228: a failed grab used to be replaced twice).
- * - Only a Source the check found healthy is handed to the Backend, one at a time, the first in list order that waits
- *   for none above it. Only the Source being played is prepared (#192).
- * - A ready Source waits for one still grabbed or checked above it (#190) unless it is its Gemini (gemini.ts), and no
- *   longer than NZB_WAIT_MS from when the one above was asked for while its NZB has not come (`slow`). A maybe waits for
- *   every sure Source (#658).
- * - A library hit (a Source the Backend already holds) plays without a grab: it waits the same way for a Source still
- *   grabbed above it, and for any being prepared; once one plays, the other library hits are kept beside it as backups.
+ * - Only a Source the check found healthy is handed to the Backend, one at a time: the first in list order that goes
+ *   before every one still walked above it. Only the Source being played is prepared (#192).
+ * - A ready Source goes before one above it, ready or not, when it is its Gemini (gemini.ts), or when the NZB above has
+ *   not come NZB_WAIT_MS after it was asked for (`slow`); else it waits (#190, #658). A maybe waits for every sure
+ *   Source, and a remade show's yearless pack (`isListedLast`) for every Source that is not one, however slow.
+ * - A library hit (a Source the Backend already holds) plays without a grab. It waits by the same rule, but only for a
+ *   Source still grabbed above it, not for one being checked or found healthy, and for any being prepared. Once one
+ *   plays, the other library hits are kept beside it as backups. AltMount gives none (`findPrepared`).
  * - The limits on asking indexers are WalkLimits' (below), the same for a clicked list entry's walk-on (#255): a Walk
  *   makes at most WALK_MAX_GRABS grabs (30), then ends as if the list had run out, and says so once (#228); an indexer
  *   that refuses a grab (429, 5xx, 401/403, an error payload not 300, a network error, a timeout) is skipped for the
@@ -108,9 +109,10 @@ export type WalkEnd = 'ran-out' | 'ceiling' | 'stopped';
 export type WalkDecision =
   | { type: 'grab'; index: number }
   | { type: 'check'; index: number }
-  | { type: 'prepare'; index: number }
+  /** `before`: the Sources above it that it goes before, and why (#658). */
+  | { type: 'prepare'; index: number; before?: { index: number; why: 'gemini' | 'slow' }[] }
   | { type: 'cancel'; index: number }
-  /** A library hit waits: a Source above it is still grabbed or prepared. */
+  /** A library hit waits: for a Source still grabbed above it, or for any being prepared. */
   | { type: 'park'; index: number }
   /** The Source to play: prepared by the Backend, or a library hit. */
   | { type: 'settle'; index: number; via: 'prepare' | 'library' }
@@ -144,6 +146,8 @@ export interface WalkOptions {
   isMaybe?: (index: number) => boolean;
   /** The Source at `ready` is the Gemini of the one at `above` (gemini.ts): it plays without waiting for it. */
   isGemini?: (ready: number, above: number) => boolean;
+  /** A season pack the remake filter lists last (`listedLast`): it goes before no Source that is not. */
+  isListedLast?: (index: number) => boolean;
   /** The title's backup indexers were not needed (#537): asked once, when no sure Source is left. */
   backups?: boolean;
 }
@@ -408,17 +412,19 @@ export class Walk {
     return true;
   }
 
-  /** A ready Source waits for `above`, still grabbed or checked (#658): a maybe for every sure one; any other unless it
-   *  is its Gemini, or the NZB above was asked for NZB_WAIT_MS ago and has not come. */
-  private waitsFor(ready: WalkMember, above: WalkMember): boolean {
-    if (ready.maybe && !above.maybe) return true;
-    if (above.grab === 'grabbing' && above.slow) return false;
-    return !this.opts.isGemini?.(ready.index, above.index);
+  /** Why a ready Source goes before `above` (#658), or undefined: it waits. It is its Gemini, or the NZB above was asked
+   *  for NZB_WAIT_MS ago and has not come. A maybe goes before no sure Source, a pack listed last before none that is not. */
+  private goesBefore(ready: WalkMember, above: WalkMember): 'gemini' | 'slow' | undefined {
+    if (ready.maybe && !above.maybe) return undefined;
+    if (this.opts.isListedLast?.(ready.index) && !this.opts.isListedLast(above.index)) return undefined;
+    if (above.grab === 'grabbing' && above.slow) return 'slow';
+    return this.opts.isGemini?.(ready.index, above.index) ? 'gemini' : undefined;
   }
 
-  /** A library hit plays only once none is being prepared and it waits for no Source still grabbed above it. */
+  /** A library hit plays only once none is being prepared and it goes before every Source still grabbed above it; one
+   *  above that is checked, or found healthy, does not hold it. */
   private tryLibrary(m: WalkMember, out: WalkDecision[], entering: boolean): void {
-    const blocked = this.members.some(x => x.prepare === 'preparing' || (x.index < m.index && x.grab === 'grabbing' && this.waitsFor(m, x)));
+    const blocked = this.members.some(x => x.prepare === 'preparing' || (x.index < m.index && x.grab === 'grabbing' && !this.goesBefore(m, x)));
     if (blocked) { if (entering) out.push({ type: 'park', index: m.index }); return; }
     this.settle(m, 'library', this.hits.get(m.index)!, out);
   }
@@ -431,21 +437,23 @@ export class Walk {
     }
   }
 
-  /** Hand the Backend the first healthy Source in list order, the sure ones before the maybes, that waits for none
-   *  still grabbed or checked above it, when none is being prepared. While the list is open a maybe waits (a sure one
-   *  may still come). */
+  /** Hand the Backend the first healthy Source in list order, the sure ones before the maybes, that goes before every
+   *  one still walked above it, ready or not, when none is being prepared. While the list is open a maybe waits (a sure
+   *  one may still come). */
   private handOver(out: WalkDecision[]): void {
     if (this.members.some(m => m.prepare === 'preparing')) return;
-    const unready: WalkMember[] = [];
+    const above: WalkMember[] = [];
     for (const m of [...this.members.filter(x => !x.maybe), ...this.members.filter(x => x.maybe)]) {
       if (this.finished(m)) continue;
       if (m.maybe && this.open) return;
-      if (m.library === 'parked') continue; // ready too: tryLibrary plays it
-      if (m.check !== 'healthy') { unready.push(m); continue; }
-      if (m.prepare !== 'idle' || unready.some(x => this.waitsFor(m, x))) continue;
-      m.prepare = 'preparing';
-      out.push({ type: 'prepare', index: m.index });
-      return;
+      const ready = m.check === 'healthy' && m.prepare === 'idle';
+      const before = ready ? above.flatMap(x => { const why = this.goesBefore(m, x); return why ? [{ index: x.index, why }] : []; }) : [];
+      if (ready && before.length === above.length) {
+        m.prepare = 'preparing';
+        out.push({ type: 'prepare', index: m.index, ...(before.length > 0 ? { before } : {}) });
+        return;
+      }
+      above.push(m);
     }
   }
 

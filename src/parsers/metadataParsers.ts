@@ -33,6 +33,8 @@ export interface ParsedMetadata {
   visualTag: string;
   audioTag: string;
   language: string;
+  /** The languages the name gives, as the library codes them (`de`, and its `multi audio`, `dual audio`, `multi subs`). */
+  languages: string[];
   edition: string;
   releaseGroup: string;
   cleanTitle: string;
@@ -55,6 +57,7 @@ export function parseMetadata(title: string): ParsedMetadata {
     visualTag: parseVisualFromLib(parsed, title),
     audioTag: parseAudioFromLib(parsed, title),
     language: parseLanguageFromLib(parsed),
+    languages: parsed.languages ?? [],
     edition: parseEditionFromLib(parsed, title),
     releaseGroup: parsed.group ?? 'Unknown',
     cleanTitle: buildCleanTitle(parsed),

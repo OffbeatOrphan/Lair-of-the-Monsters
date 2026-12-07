@@ -26,7 +26,7 @@ import type { RegenerationCandidate, ReleaseSource, StreamData } from './types.j
 import type { PlayConfig } from '../types.js';
 import { formatBytes } from '../parsers/metadataParsers.js';
 import { checkSource, isHealthy, enabledHealthCheckProviders } from './playTimeCheck.js';
-import { Walk, WALK_MAX_GRABS, NZB_WAIT_MS, type WalkDecision, type WalkEvent, type WalkMember } from './walk.js';
+import { Walk, WALK_MAX_GRABS, NZB_WAIT_MS, type WalkDecision, type WalkEvent } from './walk.js';
 import { isGemini } from './gemini.js';
 import { episodeOf, type PlayContext } from './playContext.js';
 import { sureFirst, videoProof } from '../parsers/searchFlow.js';
@@ -382,6 +382,7 @@ export async function playEntryFromCandidates(
       open: more !== undefined,
       isMaybe: index => list[index].flow === 'maybe',
       isGemini: (ready, above) => isGemini(list[ready], list[above]),
+      isListedLast: index => list[index].listedLast === true,
       backups: backups !== undefined,
     });
     const runs = new Map<number, SourceRun>();
@@ -513,10 +514,8 @@ export async function playEntryFromCandidates(
           check(d.index);
           return;
         case 'prepare': {
-          // The Sources above it that it does not wait for, and why (#658).
-          const why = (m: WalkMember) => (m.grab === 'grabbing' && m.slow ? `its NZB not here after ${NZB_WAIT_MS / 1000} s` : isGemini(list[d.index], list[m.index]) ? 'its Gemini' : 'a maybe');
-          const passed = walk.snapshot().filter(m => m.index < d.index && (m.grab === 'grabbing' || m.check === 'checking'));
-          if (passed.length > 0) console.log(`${tag} ⏩ #${d.index + 1} does not wait for ${passed.map(m => `#${m.index + 1} (${why(m)})`).join(', ')}`);
+          const why = { gemini: 'its Gemini', slow: `its NZB not here after ${NZB_WAIT_MS / 1000} s` };
+          if (d.before) console.log(`${tag} ⏩ #${d.index + 1} goes before ${d.before.map(b => `#${b.index + 1} (${why[b.why]})`).join(', ')}`);
           console.log(`${tag} 🚀 Submitting ${name(d.index)} [${played(d.index).indexerName}] to the Backend`);
           void prepare(d.index);
           return;
