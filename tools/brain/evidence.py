@@ -20,6 +20,7 @@ import nzbfile  # noqa: E402
 FORMAT = 1  # the evidence folder's format version; a reader refuses a version it does not know
 DIR = 'evidence'  # in the check's run folder: <run folder>/evidence/<NN>-<label>/
 LIVE = 'live.json'  # the live Clues' answers, asked once right after the check (#284): diagnosis.live_clues writes it
+POOL = 'pool.jsonl'  # AltMount's pool reads during the play (#468)
 ANSWERS = 'answers'  # the kept indexer answers, a stand-in list: --store <evidence folder> --list answers replays them
 _SECOND = datetime.timedelta(seconds=1)
 MIN_SECRET = 6  # a secret value shorter than this is not scrubbed by value (it would blank ordinary words)
@@ -166,6 +167,7 @@ def save(run_dir, n, play, io):
     """Write the evidence folder of the n-th play (1-based) of a check into `run_dir`/evidence/ and return its path
     relative to `run_dir`. `play` holds: 'check' (the run folder's name), 'kind' ('quick check'), 'visit' (as raw.json
     keeps it), 'outcome' (quickcheck.judge's), 'kf_text' and 'be_text' (both containers' lines for the play, unscrubbed),
+    'pool' (AltMount's pool reads, peaks.Poller.samples; those from the visit's start to its end are kept),
     'settings', 'commit', 'head', 'dirty', 'altmount' (its test copy's image), and 'until' (the end of the play's window: the next play's start, or its end
     plus the grace). `io` gives check_answers() (the folder of the check's stored answers, or None), standin_lines(),
     altmount_file(container path) (bytes or None) and secret_values()."""
@@ -175,6 +177,10 @@ def save(run_dir, n, play, io):
     secrets = io.secret_values()
     steps = play_steps(play['kf_text'], visit['id'], br.iso(br.parse_ts(visit['t_start']) - _SECOND))
     _write(os.path.join(out, 'steps.jsonl'), ''.join(json.dumps(s) + '\n' for s in steps))
+    start, end = br.parse_ts(visit['t_start']), br.parse_ts(visit['t_end'])
+    reads = [r for r in play.get('pool') or [] if start <= br.parse_ts(r['t']) <= end]
+    if reads:
+        _write(os.path.join(out, POOL), ''.join(json.dumps(r) + '\n' for r in reads))
     _write(os.path.join(out, 'logs', 'kaijuflow-test.log'), scrub(play['kf_text'], secrets))
     _write(os.path.join(out, 'logs', 'altmount-kf-test.log'), scrub(play['be_text'], secrets))
     _write(os.path.join(out, 'settings.json'), json.dumps(play['settings'], indent=1, sort_keys=True))
@@ -300,7 +306,8 @@ class FormatUnknown(Exception):
 class Saved:
     """One evidence folder as Diagnosis and the Clues read it: `meta` (evidence.json), `steps` (steps.jsonl), `kf_lines`
     and `am_lines` (both containers' log lines), `settings`, `live` (live.json: the live Clues' answers, {} when none ran),
-    and `nzb(release)` (the bytes of a failed Source's NZB, or None). Reading rewrites `meta['failed_sources']` in memory
+    `pool` (pool.jsonl: AltMount's pool reads, [] when none were kept, as in a folder from before #468), and
+    `nzb(release)` (the bytes of a failed Source's NZB, or None). Reading rewrites `meta['failed_sources']` in memory
     by today's rule (_failed_sources_now), so `meta` can differ from evidence.json on disk, which is never written."""
 
     def __init__(self, folder):
@@ -314,6 +321,11 @@ class Saved:
             self.steps = [json.loads(line) for line in f if line.strip()]
         if self.meta.get('failed_sources'):
             self.meta['failed_sources'] = _failed_sources_now(self.meta['failed_sources'], self.steps)
+        try:
+            with open(os.path.join(folder, POOL)) as f:
+                self.pool = [json.loads(line) for line in f if line.strip()]
+        except (OSError, ValueError):
+            self.pool = []
         self.kf_lines = self._lines('kaijuflow-test.log')
         self.am_lines = self._lines('altmount-kf-test.log')
         try:
