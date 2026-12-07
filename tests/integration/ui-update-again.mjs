@@ -62,6 +62,7 @@ try {
   const says = (words) => going.getByText(words, { exact: true }).waitFor();
   const FAILED = 'KaijuFlow 0.1.2 did not log in to the Usenet provider.';
   const WENT_BACK = "The update to 0.1.2 didn't work, so KaijuFlow went back to 0.1.1. Your settings are kept.";
+  const ASKS = "The first try to update to 0.1.2 didn't work. A video is playing; it will stop for about a minute. Update anyway?";
   const ONCE_MORE = "The first try didn't work. Updating to 0.1.2 once more: this can take a few minutes.";
   /** A KaijuFlow with no update behind it, and a click on Update now on the Account page. */
   const click = async () => {
@@ -179,7 +180,7 @@ try {
     await click();
     helper.renew('playing');
     tried('went back');
-    await says('A video is playing; it will stop for about a minute. Update anyway?');
+    await says(ASKS);
     await nothingMore('not while a video plays');
     assert.deepEqual((await new AxeBuilder({ page }).analyze()).violations.map((v) => v.id), []);
     await going.getByRole('button', { name: 'Update anyway' }).click();
@@ -192,7 +193,7 @@ try {
       await click();
       helper.renew('playing');
       tried('went back');
-      await says('A video is playing; it will stop for about a minute. Update anyway?');
+      await says(ASKS);
       if (end === 'Not now') await going.getByRole('button', { name: 'Not now' }).click();
       else helper.ahead(3700);
       await part.getByText(/^Last update, .*didn't work/).waitFor();
@@ -207,7 +208,7 @@ try {
     await click();
     helper.renew('playing');
     tried('went back');
-    await says('A video is playing; it will stop for about a minute. Update anyway?');
+    await says(ASKS);
     helper.remove('playing'); // between two episodes
     await nothingMore('not at once');
     helper.ahead(125);
@@ -264,6 +265,7 @@ try {
     const panel = open.getByRole('region', { name: 'KaijuFlow is not back' });
     await panel.waitFor({ timeout: 5000 });
     assert.equal(await open.getByLabel('Repair line').inputValue(), LINE);
+    assert.equal(await state.count(), 0, 'nothing says it will be back in a minute');
     assert.deepEqual((await new AxeBuilder({ page: open }).analyze()).violations.map((v) => v.id), []);
     helper.tell(taken, 'went back', '0.1.1', '0.1.2', FAILED);
     helper.ahead(3700);

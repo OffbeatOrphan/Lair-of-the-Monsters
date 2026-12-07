@@ -97,6 +97,59 @@ try {
     await page.getByRole('dialog').waitFor();
     await page.waitForFunction(() => getComputedStyle(document.querySelector('[role=dialog]')).opacity === '1'); // its fade-in
   };
+  /**
+   * An update's states (#578, #579, #581), in the words src/setup/updating.ts gives: `running` is KaijuFlow's number,
+   * `answer` what /api/version says besides. Each stays until the next one, as a page with an update under way keeps asking.
+   */
+  const PASTE = `python3 -c "import urllib.request; urllib.request.urlretrieve('https://github.com/ReyesPascal/KaijuFlow/releases/download/v0.1.2/kaijuflow.py', 'kaijuflow.py')" && sudo python3 -I kaijuflow.py repair v0.1.2`;
+  const newer = { version: '0.1.2', notes: 'Made-up notes.', line: true };
+  const updateSays = (running, answer, then = async () => {}) => async (page) => {
+    await page.unrouteAll();
+    await page.route('**/health', (r) => r.fulfill({ json: { version: running } }));
+    await page.route('**/api/version', (r) => r.fulfill({ json: { newest: null, before: null, update: null, last: null, running, ...answer } }));
+    await page.route('**/api/helper', (r) => r.fulfill({ json: { line: answer.helperLine ?? null } }));
+    await page.reload();
+    await page.getByText(`This KaijuFlow runs ${running}`).or(page.getByRole('region', { name: 'Update', exact: true })).first().waitFor();
+    await page.waitForLoadState('networkidle');
+    await then(page);
+  };
+  const working = (words) => ({ update: { phase: 'working', words, repairLine: PASTE } });
+  const ended = (ok, words, failed = '') => ({ update: { phase: 'done', ok, words, failed }, last: { at: '2026-12-06T20:40:00Z', ok, words, failed } });
+  const playingDialog = (button, call) => async (page) => {
+    await page.route(`**/api/version/${call}`, (r) => r.fulfill({ status: 409, json: { playing: true, message: 'A video is playing.' } }));
+    await page.getByRole('button', { name: button }).first().click();
+    await page.getByRole('dialog').waitFor();
+    await page.waitForFunction(() => getComputedStyle(document.querySelector('[role=dialog]')).opacity === '1'); // its fade-in
+  };
+  const NO_LOGIN = 'KaijuFlow 0.1.2 did not log in to the Usenet provider.';
+  const updateStates = {
+    'update-asks-playing': updateSays('0.1.1', { newest: newer }, playingDialog('Update now', 'update')),
+    'update-not-started': updateSays('0.1.1', { newest: newer }, async (page) => {
+      await page.route('**/api/version/update', (r) => r.fulfill({ status: 500, json: { message: "Not started: KaijuFlow couldn't write in its settings folder." } }));
+      await page.getByRole('region', { name: 'New Version' }).getByRole('button', { name: 'Update now' }).click();
+      await page.getByText('Not started').waitFor();
+    }),
+    'update-working': updateSays('0.1.1', { newest: newer, ...working('Updating to 0.1.2: KaijuFlow will be back in about a minute.') }),
+    'update-going-back': updateSays('0.1.1', { newest: newer, ...working("The update to 0.1.2 didn't work. Going back to 0.1.1: KaijuFlow will be back in about a minute.") }),
+    'update-once-more': updateSays('0.1.1', { newest: newer, ...working("The first try didn't work. Updating to 0.1.2 once more: this can take a few minutes.") }),
+    'update-fresh-helper': updateSays('0.1.1', { newest: newer, ...working('The Kaiju Version Helper did not answer, so KaijuFlow fetched a fresh one. Updating to 0.1.2: this can take a few minutes.') }),
+    'update-second-try-asks': updateSays('0.1.1', { newest: newer, update: { phase: 'asks', words: "The first try to update to 0.1.2 didn't work. A video is playing; it will stop for about a minute. Update anyway?" } }),
+    'update-worked': updateSays('0.1.2', { before: '0.1.1', ...ended(true, 'KaijuFlow was updated to 0.1.2. Your settings are kept.') }),
+    'update-went-back': updateSays('0.1.1', { newest: { ...newer, line: false }, ...ended(false, "The update to 0.1.2 didn't work, so KaijuFlow went back to 0.1.1. Your settings are kept.", NO_LOGIN) }),
+    'update-nothing-changed': updateSays('0.1.1', { newest: newer, ...ended(false, "The update to 0.1.2 didn't work. Nothing was changed.", 'The download failed.') }),
+    'update-no-answer': updateSays('0.1.1', { newest: newer, helperLine: PASTE, ...ended(false, "The update to 0.1.2 didn't work. Nothing was changed.", 'The Kaiju Version Helper on the laptop did not answer.') }),
+    'update-not-back': updateSays('0.1.1', { newest: newer, ...working('Updating to 0.1.2: KaijuFlow will be back in about a minute.') }, async (page) => {
+      await page.evaluate(() => { const now = performance.now.bind(performance); performance.now = () => now() + 16 * 60_000; });
+      await page.route('**/api/version', (r) => r.abort());
+      await page.getByRole('region', { name: 'KaijuFlow is not back' }).waitFor();
+    }),
+    'go-back': updateSays('0.1.2', { before: '0.1.1', last: ended(true, 'KaijuFlow was updated to 0.1.2. Your settings are kept.').last }),
+    'go-back-asks-playing': updateSays('0.1.2', { before: '0.1.1' }, playingDialog('Go back to 0.1.1', 'go-back')),
+    'go-back-working': updateSays('0.1.2', { before: '0.1.1', ...working('Going back to 0.1.1: KaijuFlow will be back in about a minute.') }),
+    'go-back-worked': updateSays('0.1.1', { newest: { ...newer, line: false }, ...ended(true, 'KaijuFlow went back to 0.1.1, with the settings from before the update to 0.1.2.') }),
+    'go-back-failed': updateSays('0.1.2', { before: '0.1.1', ...ended(false, "Going back to 0.1.1 didn't work. KaijuFlow still runs 0.1.2, with your settings.", 'KaijuFlow 0.1.1 did not start.') }),
+    'go-back-repair-first': updateSays('0.1.2', { before: '0.1.1', helperLine: PASTE }),
+  };
   const states = {
     '/status': { 'new-version': async (page) => { await signIn(page); await newVersion(page); }, // signed out, there is no line
       'what-changed': whatChanged,
@@ -126,7 +179,9 @@ try {
         await page.waitForLoadState('networkidle');
         await page.unroute('**/api/version');
       },
+      ...updateStates,
       forgot: async (page) => {
+        await page.unrouteAll();
         await page.evaluate(() => localStorage.removeItem('auth_token'));
         await page.reload();
         await page.getByRole('button', { name: 'Forgot your login?' }).click();

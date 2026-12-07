@@ -200,6 +200,7 @@ app.get('/api/helper', (_req, res) => { res.json({ line: helperRepair.line() ?? 
 const saveNotNow = (version: string) => changeConfig(() => { configData.notNowVersion = version; saveConfigFile(configData); });
 const updating = new Updating({
   configDir: path.dirname(CONFIG_FILE),
+  running: KAIJUFLOW_VERSION,
   playing: videoPlaying,
   fetchFreshHelper: () => helperRepair.fetchFreshHelper(),
   repairLine: (to) => helperRepair.repairLine(to),
@@ -207,6 +208,7 @@ const updating = new Updating({
 });
 app.use('/api/version', createVersionRoutes({
   running: KAIJUFLOW_VERSION,
+  before: () => readHelperFile(HELPER_FILE).before,
   updating,
   playing: videoPlaying,
   newest: () => readNewestVersion(NEWEST_VERSION_FILE, KAIJUFLOW_VERSION),
