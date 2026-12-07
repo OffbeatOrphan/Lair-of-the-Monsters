@@ -13,13 +13,14 @@ another machine pushed is merged in first, without touching a file someone is ed
     exit 2   refused before anything was done: a wrong file name, no message, the notes repo not on main
 
 Two sessions naming the same file (the index, NEXT_SESSION.md) share it: it is saved with both their edits. Check folders
-(brain-runs/) go in with tools/brain/backup.sh, which looks for keys in them first. `KF_NOTES` overrides the folder.
+(brain-runs/) go in with tools/brain/backup.sh, which looks for keys in them first and takes this command's lock. `KF_NOTES` overrides the folder.
 """
 import fcntl
 import os
 import subprocess
 import sys
 
+TIMEOUT = 90  # seconds for one git command
 USAGE = 'Usage: kf-save-notes "<message>" <file> [<file> ...]'
 
 
@@ -30,7 +31,7 @@ class GitError(Exception):
 def git(notes, *args):
     """stdout of git in the notes folder, file names taken literally; GitError with git's words when it fails."""
     try:
-        done = subprocess.run(['git', '--literal-pathspecs', *args], cwd=notes, capture_output=True, text=True, timeout=90,
+        done = subprocess.run(['git', '--literal-pathspecs', *args], cwd=notes, capture_output=True, text=True, timeout=TIMEOUT,
                               stdin=subprocess.DEVNULL, env=dict(os.environ, GIT_TERMINAL_PROMPT='0'))
     except (OSError, subprocess.TimeoutExpired) as e:
         raise GitError(str(e)) from e

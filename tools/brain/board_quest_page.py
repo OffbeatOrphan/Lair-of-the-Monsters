@@ -114,11 +114,17 @@ def _tip(st, waiters):
 
 def _also(st, path_of, here):
     """"Also waits on #n (Path k)." for what a step waits on that sits on another path (#512, item 1)."""
-    other = [w for w in st['waits_on'] if w['number'] in path_of and path_of[w['number']] != here]
+    other = [w for w in st['waits_on'] if w['number'] in path_of and path_of[w['number']] != here and w['number'] not in st.get('after', ())]
     if not other or st['state'] not in (bs.HELD, bs.NOT_A_TICKET):
         return ''
     said = ', '.join(f'#{w["number"]} (Path {path_of[w["number"]]})' for w in other)
     return f'<div class="sub">Also waits on {e(said)}.</div>'
+
+
+def _after(st, path_of, here):
+    """In a spec's own paths, "After #n." for what a ticket waits on that is not the row above it (#656)."""
+    said = [f'#{n}' + (f' (Path {path_of[n]})' if path_of[n] != here else '') for n in st.get('after', ())]
+    return f'<div class="sub">After {e(", ".join(said))}.</div>' if said else ''
 
 
 def _step(st, waiters, path_of, here):
@@ -129,7 +135,7 @@ def _step(st, waiters, path_of, here):
     title = f'<a href="{e(st["url"])}" target="_blank" rel="noopener">{e(st["title"])}</a>' if st['url'] else e(st['title'])
     sub = ''
     if st.get('left_over'):
-        sub = '<div class="sub">Left over: waits for the next sort.</div>'
+        sub = '<div class="sub">Left over: for a side quest or a later Milestone.</div>'
     elif st['state'] == bs.NOT_A_TICKET:
         sub = f'<div class="sub">{e(st["purpose"] or bs.STATES[bs.NOT_A_TICKET])}</div>'
     elif st['state'] != bs.DONE:
@@ -141,9 +147,35 @@ def _step(st, waiters, path_of, here):
             sub = f'<div class="sub">{e(bs.STATES.get(st["state"], st["state"]) + since)}</div>'
         if words:
             sub += f'<div class="how">{"<b>Then:</b>" if held else "▸"} {say(words)}</div>'
-    return (f'<li class="step {CLS.get(st["state"], "")}" data-state="{e(st["state"])}" data-number="{st["number"] or "none"}" '
+    return (f'<li class="step {CLS.get(st["state"], "")}{" linked" if st.get("linked") else ""}" data-state="{e(st["state"])}" data-number="{st["number"] or "none"}" '
             f'tabindex="0"><span class="seat">{ICON.get(st["state"], "")}</span><div class="ttl">{e(num)}{title}</div>'
-            + sub + _also(st, path_of, here) + _tip(st, waiters) + '</li>')
+            + sub + _after(st, path_of, here) + _also(st, path_of, here) + _tickets_html(st, path_of, here) + _tip(st, waiters) + '</li>')
+
+
+def _links_of(paths, over=''):
+    """The steps that wait on each step, by its number, and the path each step is on."""
+    waiters, path_of = {}, {}
+    for p in paths:
+        for st in bs.steps(p['items']):
+            path_of[st['number']] = f'{over}{p["n"]}'
+            for w in st['waits_on'] if st['state'] != bs.DONE else ():  # a done step waits on nothing (owner-2)
+                waiters.setdefault(w['number'], []).append(st)
+    path_of.pop(None, None)
+    return waiters, path_of
+
+
+def _tickets_html(st, path_of, here):
+    """A spec's tickets as paths of their own under its step (#656, the owner's picture A): open while someone is on the spec
+    or one of its tickets, else folded; a click changes it (statusboard.SCRIPT keeps it). A line joins two tickets only when
+    the lower one waits on the upper one."""
+    t = st.get('tickets')
+    if not t:
+        return ''
+    waiters, inner = _links_of(t['paths'], here)
+    paths = ''.join(f'<div class="mp"><div class="tn">Path {here}{p["n"]}</div><ul class="tpath">'
+                    f'{_items(p["items"], waiters, {**path_of, **inner}, here + p["n"])}</ul></div>' for p in t['paths'])
+    return (f'<details class="mini" data-fold="{st["number"]}"{" open" if st["state"] == bs.WORKING else ""}><summary><b>{t["built"]} of {t["of"]} '
+            f'built</b> <span class="o">Hide the tickets</span><span class="c">Show the tickets</span></summary>{paths}</details>')
 
 
 # ------------------------------------------------------------------------------------------------ the barrier
@@ -252,15 +284,9 @@ def section(snap, waits=''):
     if not q['milestone']:
         return head + top + f'<p class="quiet">{say(board_quest.NO_MILESTONE_SAY)}</p>' + tail
     m = q['milestone']
-    waiters, path_of = {}, {}  # a step's number: the steps that wait on it; and the path it is on
-    for p in q['paths']:
-        for st in bs.steps(p['items']):
-            path_of[st['number']] = p['n']
-            for w in st['waits_on'] if st['state'] != bs.DONE else ():  # a done step waits on nothing (owner-2)
-                waiters.setdefault(w['number'], []).append(st)
-    path_of.pop(None, None)
+    waiters, path_of = _links_of(q['paths'])
     columns = ''.join(f'<div class="path" data-path="{p["n"]}"><div class="tn">Path {p["n"]}</div>'
-                     f'<ul class="tpath">{_items(p["items"], waiters, path_of, p["n"])}</ul></div>' for p in q['paths'])
+                     f'<ul class="tpath">{_items(p["items"], waiters, path_of, str(p["n"]))}</ul></div>' for p in q['paths'])
     n = max(1, min(len(q['paths']), 4))  # up to four paths a row; more wrap
     return (head + f'<div class="qname"><a href="{e(m["url"])}" target="_blank" rel="noopener">{e(m["title"])}</a></div>'
             + _done_html(m) + top + (
@@ -293,14 +319,14 @@ CSS = '''
 .tpath>li.done::before,.tpath>li.barrier.open::before{background:#d9a62a}
 .tpath>li:last-child::before{display:none}
 .tpath .ttl{font-weight:700;line-height:1.3}
-.tpath .done .ttl{font-weight:600}
-.tpath .held .ttl,.tpath .pending .ttl{color:var(--muted)}
+.tpath .done>.ttl{font-weight:600}
+.tpath .held>.ttl,.tpath .pending>.ttl{color:var(--muted)}
 .tpath .sub{font-size:15px;color:var(--muted);margin-top:2px}
 .tpath .how{font-size:15px;margin-top:4px}
 .how code{background:var(--panel);border:1px solid var(--rule);border-radius:5px;padding:0 5px;font-size:14px;display:inline-block;max-width:100%}
 .seat{position:absolute;left:0;top:0;width:32px;height:32px;border-radius:50%;background:var(--bg);display:grid;place-items:center;z-index:1}
 .seat .ic{width:28px;height:28px}
-.step{cursor:help}.step:focus{outline:none}.step:focus-visible .seat{outline:3px solid var(--blue);outline-offset:2px}
+.step{cursor:help}.step:focus{outline:none}.step:focus-visible>.seat{outline:3px solid var(--blue);outline-offset:2px}
 .step>.tip,.reward>.tip{display:none}.reward{cursor:help}
 .tpath>li.barrier{padding:0 0 16px 0;padding-top:60px;min-height:0}
 .tpath>li.barrier:not(.open)::before{display:block;top:0;bottom:auto;height:34px;background:var(--rule)}
@@ -314,4 +340,11 @@ CSS = '''
 .reward .muted{font-size:16px;font-weight:400}
 .ic{display:inline-block;width:28px;height:28px;flex:none;vertical-align:middle}
 .ic.sm{width:20px;height:20px}.ic.xl{width:52px;height:52px}
+.mini{margin:12px 0 0 -46px;border:1.5px solid var(--rule);border-radius:10px;background:var(--panel)}
+.mini summary{cursor:pointer;padding:10px 12px;font-size:17px;min-height:44px}.mini summary span{font-size:15px;color:var(--muted);text-decoration:underline;margin-left:6px}
+.mini[open] .c,.mini:not([open]) .o{display:none}
+.mp{border-top:1.5px solid var(--rule);padding:8px 12px 0}.mp .tpath>li{padding:0 0 12px 34px;min-height:34px}.mp .ttl{font-size:16px}
+.mp .seat{width:24px;height:24px;background:var(--panel)}.mp .seat .ic{width:22px;height:22px}.mp .tpath>li::before{left:10px;top:12px;bottom:-12px}
+.mp .tpath>li:not(.linked)::before{display:none}
+@media(max-width:600px){.paths{grid-template-columns:1fr}.converge{display:none}}
 '''

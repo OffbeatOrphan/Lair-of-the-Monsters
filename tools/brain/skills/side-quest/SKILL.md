@@ -1,12 +1,12 @@
 ---
 name: side-quest
-description: Searches the open work off the Road for what fits now and starts only what you pick; or your own idea after it; `/side-quest #n` picks one up.
+description: Searches the open work off the Road for what fits now and starts only what you pick; or your own idea after it; `/side-quest 1 3` accepts those numbers of the status board's box; `/side-quest #n` picks one up.
 disable-model-invocation: true
 ---
 
 # /side-quest
 
-The owner typed this to get a side quest going (GLOSSARY.md, "Side quest"). **The Road wins** unless the owner says otherwise, and **the owner picks**: until they have, read only; no ticket is written, claimed, labelled, moved or linked. The owner is not a developer and often talks by voice: plain words, questions as `tools/brain/docs/rules.md`, "Alerts and questions", says.
+The owner typed this to get a side quest going (GLOSSARY.md, "Side quest"). **The Road wins** unless the owner says otherwise, and **the owner picks**: until they have, read only, but for one thing: the search puts what it found under Available on the board ([Offer](#search), step 4: the label `side-quest`, and a finished Milestone's leftover moved under #646). Offering is not accepting: nothing is claimed, linked, picked or started. [Their own](#their-own) and [Accept](#accept) write nothing before the owner's yes. The owner is not a developer and often talks by voice: plain words, questions as `tools/brain/docs/rules.md`, "Alerts and questions", says.
 
 Run everything from `~/code/KaijuFlow` until the quest has its own worktree. `sq` below is `python3 -I tools/brain/sidequest.py`; `sq --help` and its docstring say what each command writes.
 
@@ -14,7 +14,8 @@ Which branch:
 
 - **Nothing after it** (or "ideas") → [Search](#search), at once, with no question first.
 - **Their own words** ("fix the colours") → [Their own](#their-own).
-- **`#n`** → [Clash check](#clash-check) on that ticket, then [Start](#start). Typing its number is the owner's word for it. The check may find that its work is already done: then say so and ask whether to close it.
+- **Numbers** (`1 4 3`, "accept quests one, four and three", a single bare `1`, or several tickets, `#624 #451`) → [Accept](#accept).
+- **One `#n`** → [Clash check](#clash-check) on that ticket, then [Start](#start). Typing its number is the owner's word for it. The check may find that its work is already done: then say so and ask whether to close it.
 
 ## Clash check
 
@@ -35,7 +36,13 @@ Something `sq look` could not read counts as a clash of its kind until it can be
    - **together**: they share one costly step, such as the same check;
    - **side by side**: they touch different parts, so they can be built at the same time;
    - **in order**: one builds on the other.
-4. **Show one numbered list**, best first, single quests and groups mixed: what each gets the owner, about how big it is, and what it needs of them (a go for a check, a decision); for a group its quests, how they run and why. Under it: tickets that look done already, to close on their word. Then ask which number. A quest in a group can be picked alone.
+4. **Offer** what can start now, at most about six, best first, those already under Available that still fit among them: the single quests, and of a group every member that waits on nothing.
+   - Put it there: its place and label (Start, step 2), nothing else. One behind another in an order stays as it is.
+   - Take `side-quest` off a free one already there (one with a number in `sq look`) that is done or clashes now: `gh issue edit <n> --remove-label side-quest`. One that only falls outside the six stays.
+   - Then `sq look`: the board shows them, each with its number. If one offered just now is missing, run it again some seconds later.
+5. **Show one list** with the box's numbers, in the box's order, and say which you would take first: what each gets the owner, about how big it is, and what it needs of them (a go for a check, a decision). Under it the groups, by those numbers (one not in the box by its `#n`): how they run and why. Then the tickets that look done already, to close on their word. Ask which numbers they accept, here or later with `/side-quest 1 3`. A quest in a group can be picked alone.
+
+If `sq look` cannot read GitHub, say so and stop: nothing is offered.
 
 *Done when* every ticket gathered is in the list, dropped for a reason you can name, or left out by step 1, and the owner has the list.
 
@@ -44,6 +51,17 @@ Something `sq look` could not read counts as a clash of its kind until it can be
 1. Each picked ticket gets its place and label (Start, step 2).
 2. Quests that run **in order** are one line, each linked behind the one right before it, the third behind the second: `gh issue edit <n> --add-blocked-by <the one before>`. Then `sq pick <n> ...` with all but the first. The board shows them "Next in line" until their turn. One the owner drops since: `sq unpick <n>`, take its link off (`--remove-blocked-by`), and link the one behind it to the one before it.
 3. [Start](#start): a single quest, the first of an order, or every quest of a group that runs side by side or together. A picked stuck PR is repaired on its own branch, with no ticket to take.
+
+## Accept
+
+The owner picked by the numbers beside the Available quests in the board's Side quests box.
+
+1. **What they are:** `sq look` prints the same numbers (`1. #850 ...`). If it cannot read GitHub, say so and stop. A number written with `#`, or a bare one of 100 or more, is a ticket. A bare one under 100 is always the box's; one the box does not have is "not in the box any more", never a ticket. A ticket that is not in the box: read it as in Search, step 2.
+2. **Clash check** each, and work out how they run (together, side by side, in order) as in Search, step 3. One that clashes, is gone, is started already or waits on work that is not among them drops out; the rest go on.
+3. **Say it back**, since the box may have changed since they looked: each quest by its name, how they run and why, and each one that dropped out, with the reason. Then ask for one yes. Nothing is written before it.
+4. On their yes, [**They pick**](#search), steps 1 to 3, with those. The board shows them under Accepted, a line joining those that run in order.
+
+*Done when* every number they typed is started, in line, or dropped with its reason said.
 
 ## Their own
 

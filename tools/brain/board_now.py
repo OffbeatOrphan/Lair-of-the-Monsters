@@ -64,7 +64,7 @@ def read_leads(notes, live):
 
 def read_left(notes):
     """What closed helpers left for the owner and they have not read yet, oldest first (kf-close-panes, #674)."""
-    folder = os.path.join(notes, 'for-owner')
+    folder = os.path.join(notes, kf_state.FOR_OWNER)
     found = [kf_state.read(folder, os.path.basename(p)[:-len('.json')]) for p in glob.glob(os.path.join(glob.escape(folder), '*.json'))]
     return sorted((x for x in found if x and not x['read']), key=lambda x: x['at'])
 
@@ -195,7 +195,7 @@ def _finished_html(snap):
     steps = [st for p in snap['quest']['paths'] for st in bs.steps(p['items'])]
     done = sum(st['state'] == bs.DONE for st in steps)
     day = datetime.date.fromisoformat(m['finished']) if m['finished'] else None
-    said = ([] if not steps else [f'{done} of its {len(steps)} steps are done; what is left waits for the next sort.'] if done < len(steps)
+    said = ([] if not steps else [f'{done} of its {len(steps)} steps are done; what is left is for a side quest or a later Milestone.'] if done < len(steps)
             else ['Its one step is done.' if done == 1 else f'All {done} steps are done.']) + (
         [f'Finished {day:%B} {day.day}.'] if day else [])
     return ('<div class="objective gold" data-state="objective"><div class="kicker">Milestone finished</div>'

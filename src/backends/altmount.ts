@@ -16,7 +16,7 @@ import { kindOfStatus, kindOfFetchError, firstByteKeptError, logFirstByteFailure
 import { grabSourceNzb } from './sourceNzb.js';
 import { renameEpisodeFiles } from '../archive/episodeRename.js';
 import { timeStep } from '../utils/stepTiming.js';
-import { VIDEO_EXTENSIONS } from '../health/fileClassifier.js';
+import { videoOverSample, VIDEO_EXTENSIONS } from '../health/fileClassifier.js';
 import { PrepareCancelledError, isSourceFailure, sourceFailure, type Backend, type BackendStatus, type MediaRequest, type PreparedVideo } from './types.js';
 
 const TEST_CONNECTION_TIMEOUT_MS = 15_000;
@@ -115,25 +115,19 @@ function virtualPathOf(entryUrl: string, base: string): string | null {
   }
 }
 
-/** The whole word "sample", as AltMount v0.4.0 matches it (`sampleProofPattern`): not "samples" or "samplemovie". */
-const SAMPLE_WORD = /(^|[^a-z0-9])sample([^a-z0-9]|$)/i;
-
 /**
  * The media AltMount says is ready, from the raw reply body. Ready means the
  * reply is streamable or completed, or a reused completed item; the file is
  * the first entry whose URL carries a virtual path. AltMount lists the videos
  * by name and keeps a sample over 200 MiB, so a file named as a sample is
- * passed over while another is offered (#614), unless the release's own name
- * has the word.
+ * passed over while another is offered (`videoOverSample`).
  */
 export function readyMediaOf(raw: string, base: string, releaseName = ''): { queueId: string; videoPath: string; cached: boolean; status: string } | null {
   let reply: StreamsReply;
   try { reply = JSON.parse(raw) as StreamsReply; } catch { return null; }
   const ready = reply._cached === true || reply._queue_status === 'streamable' || reply._queue_status === 'completed';
   if (!ready) return null;
-  const offered = offeredPathsOf(raw, base);
-  const isSample = (path: string) => SAMPLE_WORD.test(path.slice(path.lastIndexOf('/') + 1));
-  const videoPath = (SAMPLE_WORD.test(releaseName) ? undefined : offered.find(p => !isSample(p))) ?? offered[0];
+  const videoPath = videoOverSample(offeredPathsOf(raw, base), releaseName);
   if (!videoPath) return null;
   return { queueId: String(reply._queue_item_id ?? ''), videoPath, cached: reply._cached === true, status: reply._queue_status ?? '' };
 }
@@ -266,7 +260,7 @@ export function createAltmountBackend(settings: AltmountSettings): Backend {
       const se = seasonEpisodeOf(source.episodePattern);
       // A pack naming the episode only as S0407 goes up with its files named S04E07, which AltMount v0.4.0's matcher
       // reads (#315, kipsilabs/altmount#1096); the health check passed it on those names.
-      const renamed = se ? renameEpisodeFiles(grabbed.nzb, se.season, se.episode) : { nzb: grabbed.nzb, renamed: 0 };
+      const renamed = se ? renameEpisodeFiles(grabbed.nzb, se.season, se.episode, source.title) : { nzb: grabbed.nzb, renamed: 0 };
       if (renamed.renamed > 0) console.log(`${logPrefix}  \u270F\uFE0F Renamed ${renamed.renamed} episode file(s) SxxEyy for AltMount v0.4.0 (named with no E)`);
       const nzb = renamed.nzb;
       // The setting is the ceiling; a shorter attempt budget from the caller wins.

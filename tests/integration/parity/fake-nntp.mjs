@@ -31,12 +31,12 @@ export function rar5FirstArticle(volume, fillerBytes = 300) {
  * volume holds a piece of), then filler for its packed data. The health check
  * reads the file header; Unscramble reads only the volume number.
  */
-export function rar5VideoFirstArticle(volume, name = 'synthetic.mkv') {
+export function rar5VideoFirstArticle(volume, name = 'synthetic.mkv', size = 9000000) {
   const plain = rar5FirstArticle(volume);
   const nameBytes = [...Buffer.from(name, 'utf8')];
   // Type 2 (file), header flags 0x02 (data area follows), data size, file flags 0,
   // unpacked size, attributes 0, compression info 0 (stored), host OS 0, name.
-  const body = [...vint(2), ...vint(0x02), ...vint(750000), ...vint(0), ...vint(9000000), ...vint(0), ...vint(0), ...vint(0), ...vint(nameBytes.length), ...nameBytes];
+  const body = [...vint(2), ...vint(0x02), ...vint(750000), ...vint(0), ...vint(size), ...vint(0), ...vint(0), ...vint(0), ...vint(nameBytes.length), ...nameBytes];
   const fileHeader = Buffer.from([0, 0, 0, 0, ...vint(body.length), ...body]); // CRC32 not checked
   const mainEnd = plain.length - 300; // signature + main header; the rest is filler
   return Buffer.concat([plain.subarray(0, mainEnd), fileHeader, plain.subarray(mainEnd)]);

@@ -52,7 +52,7 @@ export const scenarios = [
   },
   {
     // AltMount offers a release's videos by name, so a big sample can come before the film (#614: UNABOMBER, The Sheep
-    // Detectives). The film plays, and so does a film with "Sample" in its own title (its NZB gets a neutral name: the health check, #624).
+    // Detectives). The film plays, and so does a film with "Sample" in its own title (#624).
     id: 'film-plays-not-its-sample',
     needs: 'addMovieBeside',
     async run({ kaijuflow, backend }) {

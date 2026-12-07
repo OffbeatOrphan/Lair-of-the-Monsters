@@ -25,7 +25,7 @@ if sys.argv[1:3] == ['pane', 'read']:
     sys.exit(print('output', '\u2500' * 40, '\u276f\xa0' + typed, '\u2500' * 40, '  footer', sep='\\r\\n'))
 if sys.argv[1:3] == ['pane', 'get']:
     tokens = {'ask': '? go'} if os.path.exists(home + '/question') else {}
-    sys.exit(print(json.dumps({'result': {'pane': {'pane_id': 'p1', 'agent_status': 'working', 'tokens': tokens,
+    sys.exit(print(json.dumps({'result': {'pane': {'pane_id': 'p1', 'agent_status': open(home + '/status').read() if os.path.exists(home + '/status') else 'done', 'tokens': tokens,
                                                    'agent_session': {'value': 'sid-1'}, 'scroll': {'offset_from_bottom': 0}}}})))
 print(json.dumps({'result': {'pane': {'pane_id': 'p2'}}}))
 '''
@@ -144,6 +144,34 @@ class KfNext(unittest.TestCase):
         self.write('kaijuflow-notes/leads/820.md', 'changed')
         self.assertIn('not committed and pushed', self.refused('work on #830'))
 
+    def notes_git(self, *args):
+        return subprocess.run(['git', '-C', f'{self.home}/kaijuflow-notes', *args], env=self.env, check=True, capture_output=True, text=True).stdout
+
+    def test_another_leads_unsaved_file_never_stops_it_and_is_not_saved_for_them(self):
+        self.write('kaijuflow-notes/leads/820.md', 'half writ')
+        self.write('kaijuflow-notes/leads/840.md', 'a new lead')
+        said = self.starts('work on #812 (leads/812.md)')
+        self.assertIn("warning: leads/820.md is not committed and pushed", said)
+        self.assertEqual(self.notes_git('status', '--porcelain'), ' M leads/820.md\n?? leads/840.md\n')
+
+    def test_your_own_lead_file_or_the_index_not_saved_stops_it(self):
+        def commit():
+            self.notes_git('commit', '-qam', 'only here')
+        for name, then in (('leads/812.md', None), ('leads/812.md', commit), ('NEXT_SESSION.md', None), ('leads/850.md', None)):
+            with self.subTest(name, committed=bool(then)):
+                self.write(f'kaijuflow-notes/{name}', INDEX + 'x')
+                if then:
+                    then()
+                task = 'the lamp (leads/850.md)' if '850' in name else 'the lamp (leads/812.md)'
+                self.assertIn(f'kf-next: {name} is not committed and pushed', self.refused(task))
+                self.note()
+        os.remove(f'{self.home}/kaijuflow-notes/leads/812.md')  # its removal counts too
+        self.assertIn('leads/812.md is not committed and pushed', self.refused('the lamp (leads/812.md)'))
+
+    def test_a_task_that_names_no_lead_is_held_to_every_unsaved_file(self):
+        self.write('kaijuflow-notes/leads/820.md', 'half writ')
+        self.assertIn('name your own in the task', self.refused('carry on with the lamps'))
+
     def in_a_session(self):
         """kf-next runs in a Claude Code session, as a lead's does, and closes its pane after a second."""
         self.env.update(CLAUDE_CODE_SESSION_ID='sid-1', KF_NEXT_CLOSE_AFTER='1', KF_PROC=os.path.join(self.home, 'proc'))
@@ -152,15 +180,18 @@ class KfNext(unittest.TestCase):
         self.says('carry on', '2026-12-06T10:00:00Z')
 
     def says(self, text, at):
+        self.entry(type='user', timestamp=at, message={'content': text})
+
+    def entry(self, **entry):
         path = os.path.join(self.home, '.claude/projects/p/sid-1.jsonl')
         os.makedirs(os.path.dirname(path), exist_ok=True)
         with open(path, 'a') as f:
-            f.write(json.dumps({'type': 'user', 'timestamp': at, 'message': {'content': text}}) + '\n')
+            f.write(json.dumps(entry) + '\n')
 
     def closing(self):
         return subprocess.run([os.path.join(HERE, 'kf-next'), 'work on #830'], env=self.env, capture_output=True, text=True, timeout=60)
 
-    def closed(self, seconds=6):
+    def closed(self, seconds=9):
         end = time.time() + seconds
         while time.time() < end:
             if ['pane', 'close', 'p1'] in self.calls():
@@ -203,6 +234,28 @@ class KfNext(unittest.TestCase):
         self.assertEqual(self.closing().returncode, 0)
         self.says('one more thing', '2099-01-01T00:00:00Z')
         self.assertFalse(self.closed())
+
+    def test_a_message_queued_while_the_old_lead_still_answers_keeps_its_pane_open(self):
+        for operation, at in (({'type': 'queue-operation', 'operation': 'enqueue', 'content': 'wait, one more thing'}, '2099-01-01T00:00:00Z'),
+                              # queued just before kf-next ran and given after it: it keeps the time it was typed at
+                              ({'type': 'attachment', 'attachment': {'type': 'queued_command', 'prompt': 'wait, one more thing'}}, '2026-12-06T10:00:01Z')):
+            with self.subTest(operation['type']):
+                self.in_a_session()
+                self.env['KF_NEXT_CLOSE_AFTER'] = '2'
+                self.assertEqual(self.closing().returncode, 0)
+                self.entry(type='user', timestamp='2099-01-01T00:00:00Z', message={'content': [{'type': 'tool_result', 'content': 'kf-next: running'}]})
+                self.entry(**operation, timestamp=at)
+                self.assertFalse(self.closed())
+                os.remove(os.path.join(self.home, '.claude/projects/p/sid-1.jsonl'))
+
+    def test_the_pane_closes_only_once_the_old_leads_turn_has_ended(self):
+        self.in_a_session()
+        status = self.write('status', 'working')
+        self.assertEqual(self.closing().returncode, 0)
+        self.entry(type='queue-operation', operation='enqueue', content='<task-notification>a wait ended', timestamp='2099-01-01T00:00:00Z')
+        self.assertFalse(self.closed())
+        os.remove(status)
+        self.assertTrue(self.closed(20))
 
     def test_help_prints_the_whole_head_comment(self):
         done = self.run_it('--help')

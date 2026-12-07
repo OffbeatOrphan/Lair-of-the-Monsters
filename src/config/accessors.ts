@@ -9,7 +9,7 @@
  *   env var > config.json > hardcoded default
  */
 
-import type { Config, SearchConfig, HealthCheckConfig, AutoPlayConfig, PlayConfig, FilterConfig } from '../types.js';
+import type { Config, SearchConfig, HealthCheckConfig, PlayConfig, FilterConfig } from '../types.js';
 import { PREFER_DEFAULT } from './resultsSettings.js';
 import { DEFAULT_ENTRY_STYLE, type EntryStyle } from './entryStyle.js';
 import { DEFAULT_INDEXER_TIMEOUT_SECONDS } from '../types.js';
@@ -148,13 +148,6 @@ export const config: Config = {
     }
 
     return result;
-  },
-  get autoPlay(): AutoPlayConfig {
-    return configData.autoPlay || {
-      enabled: true,
-      method: 'firstFile',
-      attributes: ['resolution', 'quality', 'edition'],
-    };
   },
   get entryStyle(): EntryStyle {
     return configData.entryStyle ?? DEFAULT_ENTRY_STYLE;

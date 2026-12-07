@@ -4,6 +4,7 @@ transcripts, a real process for each pane and a real git repo whose "GitHub" is 
 
     python3 -I -m unittest discover -s tools/brain -p 'test_kf_close_panes.py'
 """
+import fcntl
 import json
 import os
 import shutil
@@ -14,6 +15,7 @@ import unittest
 import uuid
 
 import kf_agent_record
+import kf_now
 import kf_state
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -49,6 +51,14 @@ else:
         print(looks[0])
         if looks[1:]:
             looks.pop(0)
+    elif what == ['pane', 'send-text'] and pane.get('tiny'):  # it shows only the end of a long text, under another rule
+        pane['typed'], pane['empty'], rule = arg[1], pane['screens'], chr(0x2500) * 60
+        pane['screens'] = [chr(0x2500) * 3 + ' ' + chr(0x2191) + ' 1 more ' + rule + '\\r\\n  ' + arg[1][-30:] + '\\r\\n' + rule]
+        with open(home + '/tries', 'a') as f:
+            print(pane['pane_id'], file=f)
+    elif what == ['pane', 'send-keys'] and pane.get('tiny'):
+        assert arg[1:] == ['backspace'] * len(pane['typed']), arg
+        pane['screens'] = pane['empty']
     elif what == ['pane', 'send-text']:
         pane['typed'], pane['screens'] = arg[1], [shown.replace(chr(160), chr(160) + arg[1]) for shown in pane['screens']]
     elif what == ['pane', 'send-keys']:
@@ -232,6 +242,12 @@ class Builder(Case):
         self.lead((0, 'end', ''))
         self.closes()
 
+    def test_a_wait_on_it_after_its_pane_closed_still_finds_it_finished(self):  # a new lead's, after a handoff
+        self.closes()
+        done = subprocess.run([f'{HERE}/kf-wait-agent', 'fix-812', '--now'], env=self.env, cwd=self.home, capture_output=True, text=True, timeout=30)
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        self.assertIn('FINISHED AND CHECKED', done.stdout)
+
     def test_merged_but_its_lead_is_still_in_the_turn_that_may_send_it_on(self):  # #671's second part, 2026-12-06
         self.lead((41, 'end', ''), (39, 'user', 'merged'), (38, 'asked', 'herdr agent prompt fix-812 "Part 2"'))
         self.stays('its lead has not ended a turn since')
@@ -338,6 +354,42 @@ class ForTheOwner(Case):
         self.panes[1].update(agent_status='idle', screens=[screen('wait, one m')])
         self.assertEqual(self.run_it(), [], self.out)
         self.assertEqual(self.there('sent'), '')
+
+    def test_a_lead_that_waits_on_the_owner_or_has_them_in_its_pane_is_told_later(self):
+        def now(session='lead', **facts):
+            kf_now.write(self.notes, session, {'session': session, 'waits_on': None, 'paused': None, **facts})
+        pane = dict(self.panes[1])
+        for why, change in (('question', lambda: self.panes[1].update(tokens={'ask': '❓ go?'})),
+                            ('waits on the owner', lambda: now(waits_on='owner')),
+                            ('paused', lambda: now(paused='the lamp')),
+                            ('paused', lambda: now('w7:p1', paused='the lamp')),  # filed before it had a name
+                            ('the owner is in its lead', lambda: self.panes[1].update(focused=True))):
+            with self.subTest(why):
+                change()
+                self.stays(why)
+                self.assertEqual(self.there('sent'), '')
+                self.panes[1] = dict(pane)
+                shutil.rmtree(f'{self.notes}/now', ignore_errors=True)
+        self.stays('told its lead')
+
+    def test_a_lead_whose_compact_is_on_its_way_is_told_later(self):
+        lock = self.write(f'.local/share/kf-run/compacts/{LEAD}/lock', '')
+        with open(lock) as f:
+            fcntl.flock(f, fcntl.LOCK_EX)
+            self.stays('a compact of this session is already on its way')
+        self.assertEqual(self.there('sent'), '')
+        self.stays('told its lead')
+
+    def test_a_lead_pane_too_small_for_the_message_is_tried_once_and_the_words_go_on_the_board(self):
+        self.panes[1]['tiny'] = True
+        self.stays('on the status board')
+        self.assertEqual([x['text'] for x in self.left()], [self.WORDS])
+        self.assertEqual(self.there('alerts').count('\n'), 1)
+        self.run_it('--read', 'fix-812')
+        self.closes()
+        self.assertTrue(self.left()[0]['read'])  # what the owner has read does not come back
+        self.assertEqual((self.there('tries'), self.there('sent'), self.there('alerts').count('\n')), ('w7:p1\n', '', 1))
+        self.assertIn('on the status board', self.log())
 
     def test_what_its_lead_is_told_to_run_prints_it_whole(self):
         self.panes[0]['tokens'] = {'ask': '❓ a brass foot?'}

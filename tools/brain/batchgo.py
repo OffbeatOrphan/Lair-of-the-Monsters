@@ -8,11 +8,13 @@ the fix's proof (rules.md, "A fix is proved by a drill-down"), once the fix is i
 import json
 import os
 import subprocess
+import time
 
 import kf_state
 
 BATCHES = os.path.join(kf_state.NOTES, 'batches')
 PLAYED = 'batch.json'  # in the check's folder
+GO_LASTS = 60 * 60  # seconds an unused go counts (the owner, 2026-12-06)
 
 
 class NotYet(Exception):
@@ -36,6 +38,11 @@ def write(batch, where=BATCHES):
     kf_state.write(where, batch['commit'], batch)
 
 
+def ran_out(batch, now):
+    """Whether the owner's go for a batch is too old for its first stop."""
+    return not batch.get('used') and bool(batch.get('said_at')) and now - batch['said_at'] > GO_LASTS
+
+
 def use(commit, where=BATCHES):
     """Right before a check of the code at `commit` stops the everyday KaijuFlow: None when it may (no batch's copy, or one
     with an open go, which this stop uses up), else why not."""
@@ -47,6 +54,8 @@ def use(commit, where=BATCHES):
         if not go or go['stops'] < 1:
             return (f"This is the temporary copy of batch {batch['id']}, and there is no go from the owner for this stop of the everyday "
                     'KaijuFlow: run it only through batchcheck.py (tools/brain/RUNBOOK.md, "The waiting batch").')
+        if ran_out(batch, time.time()):
+            return f"The owner's go for batch {batch['id']} ran out, unused for over an hour: ask again with batchcheck.py ask."
         write(dict(batch, used=True, go=dict(go, stops=go['stops'] - 1)), where)
     except (OSError, ValueError, KeyError, TypeError, AttributeError) as e:
         return (f"The batch file {path(commit, where)} cannot be used ({type(e).__name__}), so nothing shows the owner's go to stop the "

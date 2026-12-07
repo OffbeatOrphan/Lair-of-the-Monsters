@@ -23,10 +23,12 @@ No pane stays open to be read (the owner, 2026-12-06). What a helper has for the
 (kf_wait_agent.for_owner), its last message when that asks something, and a red line (`kf-ask`) on its pane. Passed on means
 each line of it stands in what its lead was given (`kf-wait-agent`'s answer, the report, --for-owner), and the lead ended a
 turn after it. A lead that was not given it gets a short message to run --for-owner, typed only into a quiet session's empty
-input line. With the lead gone it goes on the status board, with a `kf-alert` when it asks something.
+input line; never while a question to the owner is open there, the owner paused it or is in its pane, or a compact of it is on
+its way (the helper's pane waits). With the lead gone, or its pane too small for that message, it goes on the status board,
+with a `kf-alert` when it asks something.
 
 What was passed on and where, and how to bring a closed one back, as commands to paste: ~/.local/share/kf-run/closed-panes.log,
-written before it closes.
+written before it closes. Its record keeps its session, so that `kf-wait-agent` still finds its transcript.
 """
 import argparse
 import functools
@@ -51,8 +53,8 @@ from kf_wait_agent import git  # noqa: E402
 
 LOG = os.path.expanduser('~/.local/share/kf-run/closed-panes.log')
 ALERT = os.path.expanduser('~/.local/bin/kf-alert')
-BOARD = 'for-owner'  # the folder of the notes the status board reads (board_now.py)
-OURS = kf_compact.TOOLS[1]  # how its message to a lead starts
+BOARD = kf_state.FOR_OWNER
+OURS = kf_compact.CLOSES  # how its message to a lead starts
 AGAIN = 10 * 60  # seconds before a lead that ended a turn without doing what it says gets it again
 PAUSE = float(os.environ.get('KF_CLOSE_PAUSE', 2))  # seconds between the two looks at the pane
 ROWS = 10  # a pane of fewer may not show its input line
@@ -259,20 +261,39 @@ def was_given(sid, words, since):
     return False
 
 
+def undisturbed(lead):
+    """Raises unless a lead may be typed to: nothing of the owner's is open there, and they are not in its pane."""
+    for key in (lead.get('name'), lead['pane_id']):  # kf-now files it under either
+        why = kf_compact.waits({'pane': lead['pane_id'], 'notes': kf_state.NOTES, 'name': key}) if key else None
+        if why:
+            raise Open(f'its lead is told later: {why}')
+    if kf_compact.pane_of({'pane': lead['pane_id']}).get('focused') is not False:
+        raise Open('its lead is told later: the owner is in its lead\'s pane')
+
+
 def tell(lead, name):
     """Have a live lead read what a helper has for the owner: one short message (a small pane shows no long one)."""
     sid = lead['agent_session']['value']
     told = max((at for at, entry in entries(sid) if (kf_wait_agent.typed(entry) or '').startswith(f'{OURS}{name} ')), default=0)
     if told and (time.time() - told < AGAIN or ended(sid) < told):
         raise Open('its lead has been told to pass on what it has for the owner')
-    kf_compact.type_in({'pane': lead['pane_id'], 'session': sid},
-                       f'{OURS}{name} has words for the owner. Run `kf-close-panes --for-owner {name}` and tell the owner in full.')
+    undisturbed(lead)
+    s = {'pane': lead['pane_id'], 'session': sid}
+    with kf_compact.locked(kf_compact.home_of(s), 'lock'):  # no compact of it is on its way
+        kf_compact.type_in(s, f'{OURS}{name} has words for the owner. Run `kf-close-panes --for-owner {name}` and tell the owner in full.',
+                           ready=lambda: undisturbed(lead))
     raise Open('told its lead to pass on what it has for the owner')
 
 
-def put_on_board(name, record, words):
-    kf_state.write(os.path.join(kf_state.NOTES, BOARD), f'{name}-{hashlib.sha256(words.encode()).hexdigest()[:8]}', {
+def board_key(name, words):
+    return f'{name}-{hashlib.sha256(words.encode()).hexdigest()[:8]}'
+
+
+def put_on_board(name, record, words, asking):
+    """Leave a helper's words on the status board; one that asks something joins `asking`, for the voice alert."""
+    kf_state.write(os.path.join(kf_state.NOTES, BOARD), board_key(name, words), {
         'name': name, 'ticket': record.get('ticket'), 'at': kf_state.iso(time.time()), 'text': words, 'read': None})
+    asking += [name] if '?' in words else []
 
 
 def mark_read(name):
@@ -309,7 +330,7 @@ def report_of(agent, record):
     return ([record['report']] + board_agents.asked(agent, record, board_agents.TRANSCRIPTS))[-1]
 
 
-def check(agent, github, agents, dry):
+def check(agent, github, agents, dry, asking):
     """(the claude arguments of a helper whose pane may close now, what of it was passed on, the words that go on the status
     board first); raises Open with why it stays open."""
     name, notes = agent.get('name'), kf_state.NOTES
@@ -345,12 +366,18 @@ def check(agent, github, agents, dry):
         others = [a for a in agents if gone and not kf_agent_record.read(notes, a.get('name') or '')]  # a lead that took over
         if any(was_given(s, words, started) for s in [record['lead'], *(a['agent_session']['value'] for a in others)]):
             passed = 'What it had for the owner was given to its lead'
+        elif kf_state.read(os.path.join(notes, BOARD), board_key(name, words)):
+            passed = 'What it had for the owner is on the status board'
         elif gone:
             passed, post = 'What it had for the owner is on the status board (its lead is gone)', words
         elif dry:
             raise Open('its lead is first told to pass on what it has for the owner')
         else:
-            tell(next(a for a in agents if (a.get('agent_session') or {}).get('value') == record['lead']), name)
+            try:
+                tell(next(a for a in agents if (a.get('agent_session') or {}).get('value') == record['lead']), name)
+            except kf_compact.TooSmall as why:  # it would be typed and taken out again every minute
+                put_on_board(name, record, words, asking)
+                raise Open("its lead's pane is too small to be told, so what it has for the owner is on the status board") from why
     if not dry:
         if small:
             make_room(agent)
@@ -388,13 +415,13 @@ def main(argv=None):
     for agent in agents:
         name = agent.get('name') or agent.get('pane_id')
         try:
-            argv, passed, post = check(agent, github, agents, a.dry)
+            argv, passed, post = check(agent, github, agents, a.dry, asking)
             if not a.dry:
                 if post:
-                    put_on_board(name, *post)
+                    put_on_board(name, *post, asking)
                 note_down(agent, argv, passed)
+                kf_agent_record.write(kf_state.NOTES, {**kf_agent_record.read(kf_state.NOTES, name), 'session': agent['agent_session']['value']})
                 kf_compact.herdr('pane', 'close', agent['pane_id'])
-                asking += [name] if post and '?' in post[1] else []
             print(f"{name}: {'would close' if a.dry else 'closed'}. {passed}")
         except (Open, kf_compact.Refused) as why:
             print(f'{name}: stays open: {why}')

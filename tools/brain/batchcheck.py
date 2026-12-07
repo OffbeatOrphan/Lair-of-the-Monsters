@@ -6,10 +6,12 @@
 `ask` works out the waiting changes afresh (prwatch.waiting), merges those that are ready with GitHub's main into a
 temporary copy, and prints the question for the chat with the lines that put it in herdr's sidebar and on the board. It
 stops and plays nothing. Changes that do not merge together are named and left out; so are drafts (`--with` adds one).
-Nothing is asked when a batch that failed would be played again with every change in it, unless `--cause` says why it failed.
+A change that failed a quick check in a batch, at the same commit, is asked about again only without one of the others it
+failed with, to find the suspect; else `--cause` must say why they failed, for the suspect left alone too.
 
 `check` takes the batch the owner answered, the newest one asked. If any of its changes was pushed to, closed, merged or
-cleared since, it needs a new question and a new go; a change that came after the question waits for the next. Then the
+cleared since, it needs a new question and a new go; a change that came after the question waits for the next. So it does
+when the go was not used within batchgo.GO_LASTS of its first try. Then the
 copy's own brainrun.py plays it, in a checkout of its own that is removed after, with the go open (batchgo.py): one stop of
 the everyday KaijuFlow for the quick check and, after a pass, one for each title a change fixes (a Drill-down). That play is the fix's
 proof (rules.md, "A fix is proved by a drill-down"); the title is not played again after the merge.
@@ -146,8 +148,8 @@ def question(batch, left):
     """The question as the owner reads it in the chat."""
     n = len(batch['changes'])
     lines = [f"{n} change{'s wait' if n > 1 else ' waits'} for a quick check before going in:", *[f'- {named(c)}' for c in batch['changes']]]
-    if batch['cause']:
-        lines.append(f"They failed a quick check together before. Why: {batch['cause']}")
+    if batch['cause'] and batch['failed']:
+        lines.append(f"{' and '.join(f'PR #{n}' for n in batch['failed'])} failed a quick check before. Why: {batch['cause']}")
     lines.append(f"May I stop your everyday KaijuFlow for about 80 seconds, to play 5 new titles with {'all of them together' if n > 1 else 'it'}?")
     if batch['titles']:
         lines.append('If that passes, it stops once more for each title a change fixes (about 45 seconds, or about 4 minutes for one that '
@@ -179,10 +181,12 @@ def ask(a, run_gh, git, runs_root, batches, clock):
                 titles.append(same := dict(t, fixes=[]))
             same['fixes'].append({'pr': c['pr'], 'sha': c['sha']})
     batch = {'id': copy[:7], 'commit': copy, 'asked': at, 'changes': inside, 'titles': titles, 'cause': a.cause, 'go': None, 'used': False}
-    failed = next((b for b in all_batches(batches) if b.get('result') == 4 and pairs(b) <= pairs(batch)), None)
-    if failed and not a.cause:
-        raise Refused(f"These changes failed a quick check together ({failed['folder']}), and none goes in until the cause is known. Leave the "
-                      f'suspect out ({TOOL} ask --without <PR>), or, when the cause is known and was none of them, say it: --cause "<why>".')
+    out = {(c['pr'], c['sha']) for c, _ in left}
+    held = [b for b in all_batches(batches) if b.get('result') == 4 and pairs(b) & pairs(batch) and not pairs(b) & out]
+    batch['failed'] = sorted({pr for b in held for pr, _ in pairs(b) & pairs(batch)})
+    if held and not a.cause:
+        raise Refused(f"{' and '.join(f'PR #{n}' for n in batch['failed'])} failed a quick check ({held[-1]['folder']}), and none goes in until the "
+                      f'cause is known. Leave the suspect out ({TOOL} ask --without <PR>), or, when the cause is known, say it: --cause "<why>".')
     git.run('update-ref', REFS + copy, copy)
     batchgo.write(batch, batches)
     doing = 'may I stop your everyday KaijuFlow for about 80 seconds' + (' (and once more for each title a change fixes)' if titles else '') + \
@@ -227,6 +231,11 @@ def check(a, run_gh, git, runs_root, batches, play, clock):
         raise Refused(f"Batch {a.batch} is not the newest question ({batch['id'] if batch else 'none was asked'}), and a go counts only for that one.")
     if batch['used']:
         raise Refused(f'The go for batch {a.batch} was used: ask again ({TOOL} ask), since the owner is asked before every stop.')
+    if batchgo.ran_out(batch, clock()):
+        raise Refused(f'The go for batch {a.batch} ran out, unused for over an hour. Nothing was stopped; ask again ({TOOL} ask).')
+    if not batch.get('said_at'):
+        batch = dict(batch, said=a.owner_said, said_at=clock())
+        batchgo.write(batch, batches)
     ready, later = prwatch.waiting(run_gh, runs_root, git.repo)
     now = {c['pr']: c['sha'] for c in ready + later}
     changed = [c for c in batch['changes'] if now.get(c['pr']) != c['sha']]
@@ -264,12 +273,15 @@ def check(a, run_gh, git, runs_root, batches, play, clock):
         git.run('worktree', 'remove', '--force', where)
     print()
     if code == 0:
-        cleared = [c for c in batch['changes'] if needscheck.covered(c['sha'], runs_root, git.repo)]
-        waits = [c for c in batch['changes'] if c not in cleared]
+        unfixed = [c for c in batch['changes'] if needscheck.failed_title(c['sha'], runs_root, git.repo)]
+        cleared = [c for c in batch['changes'] if c not in unfixed and needscheck.covered(c['sha'], runs_root, git.repo)]
+        waits = [c for c in batch['changes'] if c not in cleared + unfixed]
         if cleared:
             print('Passed. These can go in now, once prwatch.py says GREEN:', *[f'- {named(c)}' for c in cleared], sep='\n')
         if waits:
             print('These still wait, since the check showed nothing of them:', *[f'- {named(c)}' for c in waits], sep='\n')
+        if unfixed:
+            print('These still wait, until the title they fix passes or they change:', *[f'- {named(c)}' for c in unfixed], sep='\n')
         for t, _, its in good:
             print(title_line(t, its))
         for t, _, its in failed:
@@ -283,7 +295,7 @@ def check(a, run_gh, git, runs_root, batches, play, clock):
     else:
         again = batchgo.read(batch['commit'], batches)['used']
         print('No verdict: every change still waits. ' + (f'The go is used, so ask again: {TOOL} ask' if again else
-              'Nothing was stopped, so the same go still counts: fix what the lines above say and run this command again.'))
+              'Nothing was stopped, so the same go still counts for an hour after its first try: fix what the lines above say and run this command again.'))
     return code
 
 
@@ -295,7 +307,7 @@ def parse(argv):
     q.add_argument('--with', dest='with_', type=int, action='append', default=[], metavar='PR', help='take this draft in')
     q.add_argument('--say', action='append', default=[], metavar='PR=WORDS', help='what a change does, in plainer words than its PR')
     q.add_argument('--title', action='append', default=[], metavar='PR=tt123[:S01E02]', help='a title that change fixes, when its ticket names no drill-down')
-    q.add_argument('--cause', help='why the same changes failed together before, once it is known')
+    q.add_argument('--cause', help='why changes of this batch failed a quick check before, once it is known')
     c = sub.add_parser('check', help="on the owner's go: play the batch")
     c.add_argument('batch', help='the batch the owner said go to')
     c.add_argument('--owner-said', required=True, help="the owner's own words")

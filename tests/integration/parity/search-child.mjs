@@ -1,6 +1,6 @@
 // One KaijuFlow process for search-old-config.mjs: it loads root/config/config.json as the parent wrote it (startup's
 // migrations run on load), asks for one episode's stream list through the addon, and prints what the player got as
-// its last line ({ streams: [[name, title]] }). TVDB and Cinemeta are sent to the parent's fakes on loopback.
+// its last line ({ streams: [[name, title]], binge: [bingeGroup] }). TVDB and Cinemeta are sent to the parent's fakes on loopback.
 // Env: A4_APP_ROOT, FAKE_TVDB, FAKE_CINEMETA, EPISODE (a Stremio id, e.g. tt7000001:1:1).
 const root = process.env.A4_APP_ROOT;
 const { default: axios } = await import(root + '/node_modules/axios/index.js');
@@ -13,5 +13,5 @@ const { default: addon } = await import(root + '/dist/addon/index.js');
 const { requestContext } = await import(root + '/dist/requestContext.js');
 const out = await requestContext.run({ baseUrl: 'http://127.0.0.1:1', pathPrefix: '/stremio', manifestKey: 'synthetic-manifest' },
   () => addon.get('stream', 'series', process.env.EPISODE));
-console.log('SEARCH CHILD RESULT ' + JSON.stringify({ streams: out.streams.map(s => [s.name, s.title]) }));
+console.log('SEARCH CHILD RESULT ' + JSON.stringify({ streams: out.streams.map(s => [s.name, s.title]), binge: out.streams.map(s => s.behaviorHints?.bingeGroup) }));
 process.exit(0);

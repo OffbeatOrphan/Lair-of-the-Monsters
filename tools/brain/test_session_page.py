@@ -112,7 +112,7 @@ class WhatItSaysTest(PageCase):
         for labels, body, said in (
                 (['milestone:current', 'milestone:finished'], '## Done list\n\n- [x] Lit\n  Proof: seen\n',
                  '#800 Map: the Road to the lamp: finished, the owner sets the next one with `/milestone`\n'),
-                (['milestone:current'], None, '#800 Map: the Road to the lamp: no Done list yet, the owner plans it with `/milestone`\n'),
+                (['milestone:current'], None, '#800 Map: the Road to the lamp: no Done list yet (approved, being written; if that was cut off, the owner types `/milestone`)\n'),
                 (['milestone:current'], '## Done list\n\n- [ ] Lit\n', '#800 Map: the Road to the lamp\n')):
             with self.subTest(said):
                 self.write('maps.json', json.dumps([{'number': 800, 'title': 'Map: the Road to the lamp', 'body': body,

@@ -62,6 +62,7 @@ merge #668
 ## Open questions
 none
 """
+TOLD = 'kf-close-panes: fix-812 has words for the owner. Run `kf-close-panes --for-owner fix-812` and tell the owner in full.'
 RULE = '─' * 60
 HINT = '  <optional custom summarization instructions>'  # what Claude Code shows after a cancelled /compact
 GIT = {'GIT_AUTHOR_NAME': 't', 'GIT_AUTHOR_EMAIL': 't@example.com', 'GIT_COMMITTER_NAME': 't',
@@ -252,9 +253,20 @@ class Refuses(Case):
         self.refused(12, 'older than the last message')
 
     def test_its_own_messages_do_not_make_the_notes_old(self):
-        self.world.says('kf-compact: no compact: x')
-        self.world.says('kf-close-panes: fix-812 has words for the owner.')  # another tool's (#674)
+        for text in ('kf-compact: no compact: x', TOLD):  # another tool's too (#674)
+            kf_compact.type_in(kf_compact.this_session(self.notes), text)
+        self.world.sent.clear()
         self.assertEqual(self.run_it()[0], 0)
+
+    def test_a_tools_message_with_words_of_the_owners_in_it_is_the_owners(self):
+        kf_compact.type_in(kf_compact.this_session(self.notes), TOLD)
+        self.world.sent.clear()
+        for text in (TOLD + ' no, make it blue', TOLD.replace('Run', 'no, blue. Run'), 'kf-compact: no compact: make it blue. Say so, ask any open question again, carry on.'):
+            with self.subTest(text):
+                self.save(NOTE)
+                self.world.says(text)
+                self.refused(12, 'older than the last message')
+                self.assertEqual(kf_compact.messages(self.world.transcript)[-1][1], text)
 
     def test_notes_not_pushed(self):
         self.save(NOTE + 'more', push=False)
@@ -346,6 +358,10 @@ class Compacts(Case):
     def test_its_messages_are_short_enough_for_a_small_pane(self):
         self.world.compact = 'x' * 500
         self.worker()
+        self.assertLessEqual(len(self.world.sent[-1]), 170)
+        kf_compact.note_state(self.launched[-1], ask_again=True)
+        kf_compact.worker(self.launched[-1])
+        self.assertIn('your question again', self.world.sent[-1])
         self.assertLessEqual(len(self.world.sent[-1]), 170)
 
     def test_a_message_the_pane_cannot_show_whole_is_taken_out_again(self):
@@ -484,10 +500,56 @@ class WaitsForTheOwner(Case):
         self.gone_after(200)
         self.assertEqual(len(self.wait()), 1)  # not again before the owner has spoken
 
-    def test_the_50_minutes_start_again_at_each_turn(self):
-        self.world.later(40 * 60, self.big)
+    def runs(self, command):
+        self.world.entry(type='assistant', message={'content': [{'type': 'tool_use', 'name': 'Bash', 'input': {'command': command}}]})
+
+    def works_on(self, minutes):
+        """A turn every five minutes, until then."""
+        for at in range(5, minutes, 5):
+            self.world.later(at * 60, self.big)
+
+    def test_after_50_minutes_the_session_is_told_while_it_works_on_too(self):
+        self.works_on(200)
+        self.assertRegex(self.wait()[0], '50 minutes')
+        self.assertTrue(50 * 60 <= self.world.time < 53 * 60, self.world.time)
+
+    def test_the_50_minutes_count_from_the_question(self):
+        for at, command in ((5, 'kf-ask "Ship it?"'), (10, 'kf-ask clear; kf-now "the lamp" --waits-on agent'),  # it answered that itself
+                            (30, 'cd /x && kf-ask "Teal or blue?"'), (31, 'kf-now "the lamp" --waits-on owner'), (40, 'grep kf-ask notes')):
+            self.world.later(at * 60, lambda command=command: self.runs(command))
         self.wait()
-        self.assertGreater(self.world.time, 90 * 60)
+        self.assertTrue(80 * 60 <= self.world.time < 83 * 60, self.world.time)
+
+    def test_a_word_of_the_owners_starts_the_50_minutes_again(self):
+        self.runs('kf-ask "Teal or blue?"')
+        self.world.later(30 * 60, lambda: self.world.says('what is blue?'))
+        self.wait()
+        self.assertTrue(80 * 60 <= self.world.time < 83 * 60, self.world.time)
+
+    def test_a_session_that_works_on_and_is_still_big_is_told_again_after_another_50_minutes(self):
+        self.wait()
+        told = self.world.time
+        self.works_on(200)
+        self.assertEqual(len(self.wait()), 2)
+        self.assertTrue(50 * 60 <= self.world.time - told < 58 * 60, self.world.time - told)
+
+    def test_another_tools_message_after_it_does_not_stop_the_compact(self):
+        self.wait()
+        self.note()
+        kf_compact.type_in(kf_compact.this_session(self.notes), TOLD)
+        self.assertEqual(self.again(), (0, ''))
+
+    def test_the_words_handed_back_are_those_of_the_last_question(self):
+        self.wait()
+        self.world.says('teal')
+        self.world.entry(type='assistant', message={'usage': {'input_tokens': 120_000}, 'content': [{'type': 'text', 'text': 'And the switch, left or right?'}]})
+        self.wait()
+        self.note()
+        self.assertEqual(self.again(), (0, ''))
+        kf_compact.worker(self.launched[-1])
+        back = kf_compact.hand_back('sid-1')
+        self.assertIn('left or right?', back)
+        self.assertNotIn('Should the lamp', back)
 
     def test_an_answered_question_or_a_small_session_is_left_alone(self):
         self.gone_after(200)
@@ -536,7 +598,7 @@ class WaitsForTheOwner(Case):
         self.assertEqual(self.again(), (0, ''))
         kf_compact.worker(self.launched[-1])
         self.assertEqual(self.world.sent[1], '/compact')
-        self.assertRegex(self.world.sent[2], '^kf-compact: compacted.*question.*again.*wait')
+        self.assertRegex(self.world.sent[2], '^kf-compact: compacted.*question.*again.*start nothing that waits on it')
         self.assertLessEqual(len(self.world.sent[2]), 170)
         back = kf_compact.hand_back('sid-1')
         self.assertIn('Should the lamp be teal or blue?', back)  # word for word, whatever the lead file made of it
@@ -548,7 +610,7 @@ class WaitsForTheOwner(Case):
         self.world.compact = 'cancelled'
         self.again()
         kf_compact.worker(self.launched[-1])
-        self.assertRegex(self.world.sent[-1], '^kf-compact: no compact.*question again.*wait')
+        self.assertRegex(self.world.sent[-1], '^kf-compact: no compact.*question again.*start nothing that waits on it')
         self.assertNotIn('carry on', self.world.sent[-1])
 
     def test_ask_again_is_only_for_the_50_minutes(self):

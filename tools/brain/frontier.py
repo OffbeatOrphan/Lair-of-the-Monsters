@@ -13,7 +13,7 @@ heading or line) gets a warning on stderr: the tracker's blocked-by links are th
 GitHub's limit of 100 sub-issues.
 Without a parent it also warns on stderr about loose ends: open tickets no map leads to (no parent, or a closed one; not
 `idea`, `chore`, `side-quest` or `wontfix`, nor a paused or finished Milestone's map), and paused Case logs (caselog.py) no open ticket names.
-A finished Milestone's open tickets are offered to nobody and are no loose ends: they are named as waiting for the next sort.
+A finished Milestone's open tickets are offered to nobody and are no loose ends: they are named as left over, for a side quest or a later Milestone.
 Exits 0; 1 when gh fails or prints something that is not JSON;
 2 when the parent is not an issue number. Every failure is one line on stderr.
 The repo is the clone's own: gh fills `{owner}/{repo}` from the current directory's git remote.
@@ -129,16 +129,16 @@ def left_over(issue):
 
 
 def show_left_over(issues):
-    """The open tickets of a finished Milestone (archived or not): the next sort's; a session starts or moves one only when the owner
-    picks it with /side-quest (#652, #656)."""
+    """The open tickets of a finished Milestone (archived or not): the next sort's; no session starts or moves one by itself, only
+    the owner's /side-quest or /milestone does (#652, #656)."""
     found = {}
     for i in sorted(issues, key=lambda i: i['number']):
         title = left_over(i)[1]
         if title:
             found.setdefault(title, []).append(f"  #{i['number']} {i['title']}")
     for title, lines in found.items():
-        print('\n'.join([f'Left over from {in_words(milestone_name(title))}, which is finished, and waiting for the next sort (start or '
-                         'move one only when the owner picks it, /side-quest):', *lines]))
+        print('\n'.join([f'Left over from {in_words(milestone_name(title))}, which is finished: for a side quest or a later Milestone '
+                         "(only the owner's /side-quest or /milestone moves or starts one):", *lines]))
 
 
 def paused_cases(cases, issues):

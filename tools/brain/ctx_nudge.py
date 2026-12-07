@@ -11,8 +11,8 @@ notes saved first, or hands a finished job on with `kf-next`. One set of numbers
   job is finished). What a good pause is, the lead judges.
 - **Stop, past NOW (150k):** no good pause needed: it blocks every safe stop until the session is smaller (once only for
   a session with no lead file, which cannot compact).
-- **Stop, past PAUSE with a question to the owner open:** no block; kf_compact.py waits, and after 50 minutes without an
-  answer has the session save the question, compact and ask it again.
+- **Stop, past PAUSE with a question to the owner open:** no block; kf_compact.py waits, and once it has been open for 50
+  minutes has the session save the question, compact and ask it again, also while the lead works on.
 - **UserPromptSubmit, past PAUSE:** each message of the owner's reaches the lead with one line beside it. It costs no turn
   and the owner does not see it.
 
@@ -116,8 +116,11 @@ def stop_reading(payload):
 
 def after_owner(payload):
     """The line the lead gets beside the owner's message, or None."""
-    if str(payload.get('prompt')).startswith('kf-compact: '):  # kf-compact's own message (kf_compact.OURS)
-        return None
+    prompt = str(payload.get('prompt'))
+    if prompt.startswith('kf-'):  # may be a tool's own message
+        import kf_compact
+        if kf_compact.by_tools(payload.get('transcript_path') or '')(prompt):
+            return None
     tokens = context_size(payload.get('transcript_path') or '')
     step = step_of(tokens)
     when = 'at the first safe moment' if step else 'at the next good pause'
