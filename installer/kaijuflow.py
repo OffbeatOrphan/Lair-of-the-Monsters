@@ -1028,9 +1028,11 @@ def playing_now(laptop, folder):
 # not signed by the owner, or whose Version file names another number, is passed over for the next highest. When the list
 # or one of those files does not answer, what KaijuFlow was told stays until the next look. Until the list has answered
 # once since the helper started, that is 5 minutes later: Wi-Fi may connect only after login (#705).
+# Where that list is (#705): each Version file names it in `place`. The signed one with the highest number ever seen is
+# followed, once the list there holds that Version or a higher one; from then on the place before is never asked again.
 NEWEST_FILE = 'newest-version.json'  # in KaijuFlow's settings folder: what KaijuFlow is told
-PLACE = 'https://api.github.com/repos/ReyesPascal/KaijuFlow/releases'  # GitHub's list, public
-# Root's own word on another list, which beats PLACE: the blank test machine's way to a draft's exact files (#707). Nothing
+PLACE = 'https://api.github.com/repos/ReyesPascal/KaijuFlow/releases'  # GitHub's list, public: the first place
+# Root's own word on another list, which beats every other: the blank test machine's way to a draft's exact files (#707). Nothing
 # here writes it, and KaijuFlow cannot reach it; what it leads to must be signed all the same.
 ROOTS_PLACE = '/etc/kaijuflow/place'
 PLACES_FILE = 'place.json'  # in the helper's own folder: Places, below
@@ -1076,17 +1078,50 @@ class Looking:
             print(f'Could not look for a newer KaijuFlow: {e or type(e).__name__}', file=sys.stderr, flush=True)
 
     def find(self):
-        self.until = self.laptop.now() + LOOK_LIMIT
+        start = self.laptop.now()
         installed = installed_number(self.laptop)
         if installed is None:
             raise Stop(f'{HELPER_PLACE}/{NOW}/{VERSION_FILE} does not say which Version runs')
-        place = roots_place(self.laptop) or self.places.says or self.places.place
+        self.hear_installed(installed)
+        roots = roots_place(self.laptop)
+        self.until = start + LOOK_LIMIT / 2  # so a new place that hangs leaves the old one its time
+        moved = not roots and self.move(installed)
+        place = roots or self.places.place
+        if not moved:
+            self.until = start + LOOK_LIMIT
+            releases = self.releases(place)
+            self.answered = True
+            self.newest = self.first_signed(newer(releases, installed))
+        self.tell(place)
+
+    def move(self, installed):
+        """Whether the place a signed Version named took over now: its list holds a signed Release of that number or higher,
+        and is the one looked at. A wrong address, or a repo not moved yet, so cuts no laptop off (#705)."""
+        place, version, says = self.places
+        if says in (None, place):
+            return False
+        try:
+            found = self.first_signed(newer(self.releases(says), installed, least=version))
+            if found is None:
+                raise Stop(f'it has no signed KaijuFlow {version} or newer')
+        except Exception as e:  # whatever it answers, the old place is looked at
+            print(f'{says}, where KaijuFlow {version} says to look from now on, is not ready: {e or type(e).__name__}',
+                  file=sys.stderr, flush=True)
+            return False
+        self.keep(self.places._replace(place=says))
+        print(f'Looking for a newer KaijuFlow at {says} from now on', flush=True)
+        self.answered = True
+        self.newest = found if number(found.number) > number(installed) else None
+        return True
+
+    def releases(self, place):
         releases = json.loads(self.fetch(place, LIST_SIZE))
         if not isinstance(releases, list) or not all(isinstance(r, dict) for r in releases):
             raise Stop(f'{place} did not answer with a list of Releases')
-        self.answered = True
-        self.newest = next((n for n in newer(releases, installed) if self.is_signed(n)), None)
-        self.tell(place)
+        return releases
+
+    def first_signed(self, found):
+        return next((n for n in found if self.is_signed(n)), None)
 
     def fetch(self, address, biggest):
         """The first `biggest` bytes at the address. In a thread, left behind when the look's time is over: a name looked
@@ -1123,20 +1158,40 @@ class Looking:
                 files[name] = self.fetch(address, SMALL)
             except NotThere:
                 return f'its {name} is not there'
-        with tempfile.TemporaryDirectory(prefix='kaijuflow-') as place:  # root's alone
-            for name, data in files.items():
-                with open(os.path.join(place, name), 'wb') as f:
-                    f.write(data)
-            rescue = os.path.join(self.laptop.system_path(HELPER_PLACE), RESCUE_FILE)
-            paths = [os.path.join(place, name) for name in (VERSION_FILE, SIGNATURE_FILE)]
-            code = self.laptop.run([PYTHON, '-I', rescue, 'check', *paths])[0]
-        if code != 0:
+        if not self.owner_signed(files):
             return 'its Version file was not found to be signed by the owner'
         named = number_in(files[VERSION_FILE])
         if named != found.number:
             return f'its Version file names {named}'
         self.hear(files[VERSION_FILE])
         return None
+
+    def owner_signed(self, files):
+        """Whether the rescue program finds the signature right for the Version file, both given as bytes by name."""
+        with tempfile.TemporaryDirectory(prefix='kaijuflow-') as place:  # root's alone
+            paths = [os.path.join(place, name) for name in (VERSION_FILE, SIGNATURE_FILE)]
+            for path, name in zip(paths, (VERSION_FILE, SIGNATURE_FILE)):
+                with open(path, 'wb') as f:
+                    f.write(files[name])
+            rescue = os.path.join(self.laptop.system_path(HELPER_PLACE), RESCUE_FILE)
+            return self.laptop.run([PYTHON, '-I', rescue, 'check', *paths])[0] == 0
+
+    def hear_installed(self, installed):
+        """The Version that runs says where to look too: it may have come from a new place by hand, or have been put in
+        before the new place was ready. The install does not ask for its signature, so it is checked here."""
+        if self.places.version is not None and number(installed) <= number(self.places.version):
+            return
+        files = {}
+        try:
+            for name in (VERSION_FILE, SIGNATURE_FILE):
+                with open(os.path.join(self.laptop.system_path(HELPER_PLACE), NOW, name), 'rb') as f:
+                    files[name] = f.read()
+            if self.owner_signed(files):
+                return self.hear(files[VERSION_FILE])
+        except OSError:
+            pass
+        print(f'Where KaijuFlow {installed}, which runs, says to look for Versions is ignored: it was not found to be signed '
+              'by the owner', file=sys.stderr, flush=True)
 
     def hear(self, version_file):
         """Keeps where a signed Version file says to look from now on, when its number is the highest yet."""
@@ -1223,15 +1278,17 @@ def installed_number(laptop):
         return None
 
 
-def newer(releases, installed):
-    """The list's Releases this laptop may be offered, as Newest, the highest number first."""
+def newer(releases, installed, least=None):
+    """The list's Releases this laptop may be offered, as Newest, the highest number first: those above the installed
+    number or, given `least`, from that number up."""
     found = []
     for r in releases:
         tag = r.get('tag_name')
         if not isinstance(tag, str) or tag[:1] != 'v' or not NUMBER.fullmatch(tag[1:]) or r.get('draft') is not False:
             continue
         this, test = tag[1:], '-test.' in installed
-        if number(this) <= number(installed) or not test and ('-test.' in this or r.get('prerelease') is not False):
+        too_low = number(this) < number(least) if least else number(this) <= number(installed)
+        if too_low or not test and ('-test.' in this or r.get('prerelease') is not False):
             continue
         assets = r.get('assets') if isinstance(r.get('assets'), list) else []
         files = {a['name']: a.get('browser_download_url') for a in assets

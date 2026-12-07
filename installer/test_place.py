@@ -4,9 +4,14 @@ Version Helper looks for Versions. Through the helper's run command, on test_loo
 """
 import json
 import os
+import shutil
+import threading
+import time
 import unittest
+from unittest import mock
 
-from test_looking import HELPERS, HOUR, LIST, Looking
+import kaijuflow
+from test_looking import HELPERS, LIST, Looking
 
 NEW = 'https://api.example/repos/someone/new-home/releases'
 NEWER = 'https://api.example/repos/someone/newer-home/releases'
@@ -22,8 +27,8 @@ class Moving(Looking):
 
     def installed_signed(self, number, says, key=None, signature=None):
         """The Version that runs, as an install or an update leaves its files."""
-        files = self.release(number, says=says, key=key, signature=signature)['assets']
-        for asset in files:
+        shutil.rmtree(os.path.join(self.laptop.root, HELPERS, 'now'))
+        for asset in self.release(number, says=says, key=key, signature=signature)['assets']:
             path = self.put(f"{HELPERS}/now/{asset['name']}", '')
             with open(path, 'wb') as f:
                 f.write(self.laptop.downloads[asset['browser_download_url']])
@@ -97,6 +102,102 @@ class TheMove(Moving):
         self.looks(NEWER, '0.1.4')
         self.assertEqual(self.laptop.asked[0], NEWER)
         self.assertNotIn(NEW, self.laptop.asked)
+
+
+class NotReadyYet(Moving):
+    """A new place takes over only once its list holds a signed Release of the number that named it, or a higher one. A
+    wrong address, or a repo not moved yet, then cuts no laptop off: the old place still answers for a Version that says
+    it right."""
+
+    def setUp(self):
+        super().setUp()
+        self.releases(self.release('0.1.5', says=NEW))
+        self.looks(LIST, '0.1.5')
+
+    def test_the_old_place_is_looked_at_until_the_new_one_has_that_version(self):
+        for found in (None, b'<html>Not here</html>', b'{}', b'[]', [self.release('0.1.4')], [self.release('0.1.5', draft=True)],
+                      [self.release('0.1.5', prerelease=True)], [self.release('0.1.6', key=self.stranger)]):
+            with self.subTest(found):
+                self.laptop.downloads.pop(NEW, None)
+                if found is not None:
+                    self.laptop.downloads[NEW] = found if isinstance(found, bytes) else json.dumps(found).encode()
+                self.release('0.1.5', says=NEW)  # its files as they were
+                self.assertIn(NEW, self.looks(LIST, '0.1.5'))
+                self.assertEqual([a for a in self.laptop.asked if a in (NEW, LIST)], [NEW, LIST])
+        self.releases(self.release('0.1.7'), place=NEW)
+        self.looks(NEW, '0.1.7')
+
+    def test_a_later_version_at_the_old_place_puts_a_wrong_address_right(self):
+        self.releases(self.release('0.1.6', says=NEWER), self.release('0.1.5', says=NEW))
+        self.releases(self.release('0.1.6', says=NEWER), place=NEWER)
+        self.looks(LIST, '0.1.6')
+        self.looks(NEWER, '0.1.6')
+
+    def test_once_moved_the_old_place_is_never_asked_again(self):
+        """Someone else could have its name by then, and the notes are not signed."""
+        self.releases(self.release('0.1.5', says=NEW), place=NEW)
+        self.looks(NEW, '0.1.5')
+        told = self.told()
+        del self.laptop.downloads[NEW]
+        self.releases(self.release('0.1.9', says=LIST))
+        self.looks(NEW, '0.1.5')
+        self.assertEqual(self.told(), told)
+        self.assertNotIn(LIST, self.laptop.asked)
+        self.releases(place=NEW)
+        self.looks(NEW, None)
+
+    def test_a_new_place_that_hangs_leaves_the_old_one_its_time(self):
+        never = threading.Event()
+        self.addCleanup(never.set)
+        download = self.laptop.download
+
+        def hangs(url, timeout, biggest=None):
+            if url == NEW:
+                never.wait(60)
+            return download(url, timeout, biggest)
+        self.laptop.download = hangs
+        self.releases(self.release('0.1.6', says=NEW))
+        with mock.patch.object(kaijuflow, 'LOOK_LIMIT', 2), mock.patch.object(self.laptop, 'now', time.monotonic):
+            self.run_helper()
+        self.assertEqual((self.told()['place'], self.told()['version']), (LIST, '0.1.6'))
+
+    def test_the_list_has_answered_only_when_the_one_in_use_has(self):
+        """So with the old place out of reach as the helper starts, the next look is 5 minutes later."""
+        del self.laptop.downloads[LIST]
+        self.releases(place=NEW)
+        self.laptop.asked.clear()
+        self.laptop.at[120] = lambda: self.releases(self.release('0.1.6', says=NEW))
+        self.run_helper(hours=0.2)
+        self.assertEqual(self.told()['version'], '0.1.6')
+        self.assertEqual(self.laptop.asked.count(LIST), 2)
+
+
+class TheVersionThatRuns(Moving):
+    """Its own files say it too: installed from the new place by hand, or updated before the new place was ready."""
+
+    def test_it_moves_the_helper_when_signed(self):
+        self.installed_signed('0.1.5', says=NEW)
+        self.releases(self.release('0.1.5', says=NEW), place=NEW)
+        del self.laptop.downloads[LIST]
+        self.looks(NEW, None)
+        self.releases(self.release('0.1.6', says=NEW), self.release('0.1.5', says=NEW), place=NEW)
+        self.looks(NEW, '0.1.6')
+
+    def test_it_does_not_when_not_signed_by_the_owner(self):
+        self.releases(self.release('0.1.6'), place=NEW)
+        self.releases(self.release('0.1.6'))
+        for bad in (dict(key=self.stranger), dict(signature=b'')):
+            self.installed_signed('0.1.5', says=NEW, **bad)
+            self.assertIn('0.1.5', self.looks(LIST, '0.1.6'))
+            self.assertNotIn(NEW, self.laptop.asked)
+
+    def test_after_going_back_the_version_left_still_says_where(self):
+        self.installed_signed('0.1.5', says=NEW)
+        self.releases(self.release('0.1.5', says=NEW), place=NEW)
+        self.looks(NEW, None)
+        self.installed_signed('0.1.4', says=LIST)
+        self.releases(self.release('0.1.5', says=NEW), place=NEW)
+        self.looks(NEW, '0.1.5')
 
 
 if __name__ == '__main__':
