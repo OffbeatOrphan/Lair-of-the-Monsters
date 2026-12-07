@@ -11,6 +11,7 @@ look (#704): a timer of the service manager starts it once a minute, so it is ne
 It uses nothing of the helper's program: that one may be the broken one.
 """
 import base64
+import contextlib
 import hashlib
 import json
 import os
@@ -83,6 +84,7 @@ LAST_WORKING = f'{PLACE}/last-working'
 HAND_OVER, BEGUN = 'hand-over.json', 'begun.json'
 RUN = '/run/kaijuflow'  # emptied when the laptop starts
 ALIVE, SEEN = 'alive', 'seen.json'
+STOPPED = 'stopped'  # there while this program has the helper stopped: a look that is cut off is mended by the next
 NEW_HELPER = 'new-helper'  # in KaijuFlow's settings folder
 LIMITS = {PROGRAM: 5 << 20, VERSION_FILE: 64 << 10, SIGNATURE_FILE: 4 << 10}  # bytes
 DEAD = 180  # seconds without a sign of life after which a helper counts as dead
@@ -115,93 +117,146 @@ class Laptop:
 
 
 class Refused(Exception):
-    """A fetched helper that is not put in; the message says why."""
+    """A fetched helper that is not put in and goes; the message says why."""
+
+
+class NotYet(Exception):
+    """A fetched helper that stays in new-helper/ for a later look; the message says why."""
 
 
 def look(laptop, folder):
+    if exists(laptop, RUN, STOPPED):
+        remove(laptop, RUN, ALIVE)
+        start_helper(laptop)
     mark = read_json(laptop, PLACE, HAND_OVER)
-    dead = helper_dead(laptop)
-    if mark is not None:
-        if dead and not mark.get('putBack'):
-            put_last_working_back(laptop, mark)
-        elif mark.get('why') == 'repair' and exists(laptop, RUN, ALIVE):  # removed before the new helper was started
-            if not mark.get('wasAlive'):
-                keep_as_last_working(laptop)
-            remove(laptop, PLACE, HAND_OVER)
-            say(f"The fetched helper of KaijuFlow {mark.get('to')} works")
-    take_new_helper(laptop, folder, dead)
+    dead, alive = signs_of_life(laptop)
+    if mark is not None and dead and not mark.get('putBack'):
+        put_last_working_back(laptop, mark)
+        return
+    try:
+        config = open_folder(os.path.dirname(folder), os.path.basename(folder), 'config')
+    except OSError:
+        config = None
+    try:
+        if mark is not None and mark.get('why') == 'repair' and exists(laptop, RUN, ALIVE):
+            end_repair(laptop, config, mark)
+        if config is not None and has_new_helper(config):
+            take_new_helper(laptop, config, dead, alive)
+    finally:
+        if config is not None:
+            os.close(config)
 
 
-def helper_dead(laptop):
-    """Whether the helper gave no sign of life for DEAD seconds. Only a change of the alive file's time counts, held
-    against the time since the laptop started, kept in /run between looks; a new hand-over starts the count again."""
-    sign = [changed(laptop, RUN, ALIVE), changed(laptop, PLACE, HAND_OVER)]
+def signs_of_life(laptop):
+    """(dead, alive). Only a change of the alive file's time counts, held against the time since the laptop started and
+    kept in /run between looks. Dead: none for DEAD seconds; a hand-over that comes or goes starts the count again. Alive:
+    there was one in the last DEAD seconds. Neither: it cannot be told yet."""
     seen, now = read_json(laptop, RUN, SEEN) or {}, laptop.now()
-    if seen.get('sign') != sign or not isinstance(seen.get('since'), (int, float)):
-        seen = {'sign': sign, 'since': now}
-        write(laptop, RUN, SEEN, as_json(seen))
-    return now - max(seen['since'], SLOW_START) >= DEAD
+    new = {}
+    for name, time_ in (('alive', changed(laptop, RUN, ALIVE)), ('mark', changed(laptop, PLACE, HAND_OVER))):
+        before = seen.get(name)
+        new[name] = before if before and before[0] == time_ else [time_, now]  # [its time, since when]
+    if new != seen:
+        write(laptop, RUN, SEEN, as_json(new))
+    (sign, since), (_, mark_since) = new['alive'], new['mark']
+    return now - max(since, mark_since, SLOW_START) >= DEAD, sign is not None and now - since < DEAD
 
 
 def put_last_working_back(laptop, mark):
     """The helper put back finds an update's mark as "started": it goes back when the update had begun, and else ends it
-    with nothing changed (#579). A repair's mark goes, as nothing is left to end."""
+    with nothing changed (#579). A repair's mark goes, as nothing is left to end. Either is done before that helper starts,
+    which may be at once; and after it is in place, as a power cut must not leave the new one there with "putBack"."""
     say('The new helper does not work: putting the last working one back')
+
+    def leave_mark(in_place):
+        if not in_place:
+            return  # tried again after another DEAD seconds
+        if mark.get('why') == 'repair':
+            remove(laptop, PLACE, HAND_OVER)
+        else:
+            write(laptop, PLACE, HAND_OVER, as_json({**mark, 'started': True, 'putBack': True}))
     try:
         files = last_working(laptop)
     except OSError as e:
         say(f'There is no last working helper to put back: {e}')
         files = {}
-    if not restart_with(laptop, files):
-        return  # tried again after another DEAD seconds
-    if mark.get('why') == 'repair':
-        remove(laptop, PLACE, HAND_OVER)
-    else:
-        write(laptop, PLACE, HAND_OVER, as_json({**mark, 'started': True, 'putBack': True}))
-
-
-def take_new_helper(laptop, folder, dead):
     try:
-        config = open_folder(os.path.dirname(folder), os.path.basename(folder), 'config')
-    except OSError:
-        return
-    try:
-        if not os.access(NEW_HELPER, os.F_OK, dir_fd=config, follow_symlinks=False):
-            return
+        ready = make_ready(laptop, files)
+    except OSError:  # a full disk
         try:
-            number, files = leave_repair_mark(laptop, config, dead)
-        finally:
-            empty(config)  # once the mark is there: the helper takes no request while it finds one of the two (#580)
+            ready = [link_beside(laptop, LAST_WORKING, place_of(name), name) for name in files]
+        except OSError as e:
+            say(f'It cannot be put back yet: {e}')
+            return
+    restart_with(laptop, ready, leave_mark)
+
+
+def end_repair(laptop, config, mark):
+    """A repair's mark goes once a helper is alive after it, on a full disk too: no request is taken before. When the power
+    went before the fetched one was in place, that is the one before: new-helper/ is still there then, and is taken again."""
+    if mark.get('helper') == fingerprint(laptop):
+        say(f"The fetched helper of KaijuFlow {mark.get('to')} works")
+        if not mark.get('wasAlive'):
+            try:
+                keep_as_last_working(laptop)
+            except OSError as e:
+                say(f'It could not be kept as the last working one: {e}')
+        if config is not None:
+            empty(config)  # still there when the power went after the fetched one was in place
+    remove(laptop, PLACE, HAND_OVER)
+
+
+def take_new_helper(laptop, config, dead, alive):
+    """Puts in the helper in new-helper/. That goes once the helper is in place, with the mark there before: the helper
+    takes no request while it finds one of the two (#580). One that is refused goes at once; a good one stays for the next
+    look only while the helper in place is not alive, so no request ever waits for it."""
+    try:
+        try:
+            number, ready = leave_repair_mark(laptop, config, dead, alive)
+        except (NotYet, OSError) as e:  # an OSError: a full disk
+            if alive:
+                raise Refused(e) from e
+            say(f'A helper KaijuFlow fetched is not put in yet: {e}')
+            return
     except Refused as e:
         say(f'A helper KaijuFlow fetched was not put in: {e}')
+        empty(config)
         return
-    finally:
-        os.close(config)
     say(f'Putting in the helper of KaijuFlow {number}, which KaijuFlow fetched')
-    restart_with(laptop, files)
+    restart_with(laptop, ready, lambda _: empty(config))
 
 
-def leave_repair_mark(laptop, config, dead):
-    """(Version number, files to put in) of the helper in new-helper/, with everything ready to put it in."""
+def leave_repair_mark(laptop, config, dead, alive):
+    """(Version number, what make_ready made ready) of the helper in new-helper/, with everything left as the next helper
+    or look must find it. Only a helper that is alive becomes the last working one here."""
     program, number = checked(laptop, config)
+    mark = read_json(laptop, PLACE, HAND_OVER)
+    update = mark is not None and mark.get('why') != 'repair'  # what a repair that was cut off left is done again
+    if (update or exists(laptop, PLACE, BEGUN)) and not dead:
+        raise NotYet('an update is under way')
     files = {PROGRAM: program}
-    if dead:  # its service file may be what is broken
-        try:
+    if not alive:  # its service file may be what is broken
+        with contextlib.suppress(OSError):
             files = {**last_working(laptop), **files}
-        except OSError:
-            pass
-    else:
-        keep_as_last_working(laptop)
-    write(laptop, PLACE, HAND_OVER, as_json({
-        'from': running_version(laptop), 'to': number, 'why': 'repair', 'started': False, 'wasAlive': not dead,
-        'when': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(laptop.wall_clock()))}))
-    return number, files
+    ready = make_ready(laptop, files)
+    try:
+        if update:  # the helper put back is dead too: this one ends the update, and is the one it puts back then
+            write(laptop, LAST_WORKING, PROGRAM, program)
+            return number, ready
+        if alive:
+            keep_as_last_working(laptop)
+        write(laptop, PLACE, HAND_OVER, as_json({
+            'from': running_version(laptop), 'to': number, 'why': 'repair', 'started': False,
+            'wasAlive': alive or (mark or {}).get('wasAlive') is True, 'helper': sha256(program),
+            'when': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(laptop.wall_clock()))}))
+    except OSError:
+        not_ready(ready)
+        raise
+    return number, ready
 
 
 def checked(laptop, config):
     """(program, Version number) of the helper in new-helper/, when it may be put in."""
-    if exists(laptop, PLACE, HAND_OVER) or exists(laptop, PLACE, BEGUN):
-        raise Refused('an update is under way')
     try:
         folder = os.open(NEW_HELPER, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=config)
         try:
@@ -211,6 +266,8 @@ def checked(laptop, config):
     except OSError as e:
         raise Refused(f'it could not be read ({e})') from e
     if not signed(files[VERSION_FILE], files[SIGNATURE_FILE]):
+        with tempfile.TemporaryFile() as f:  # an OSError here: the disk is full, so nothing could be checked
+            f.write(files[VERSION_FILE])
         raise Refused('its Version file is not signed by the owner')
     try:
         version = json.loads(files[VERSION_FILE])
@@ -218,7 +275,7 @@ def checked(laptop, config):
         new = order(number)
     except (ValueError, KeyError, TypeError) as e:
         raise Refused('its Version file names no Version and helper') from e
-    if helper != 'sha256:' + hashlib.sha256(files[PROGRAM]).hexdigest():
+    if helper != sha256(files[PROGRAM]):
         raise Refused('it does not match its fingerprint in the Version file')
     try:
         runs = running_version(laptop)
@@ -242,7 +299,22 @@ def order(number):
 
 
 def running_version(laptop):
-    return (read_json(laptop, f'{PLACE}/now', VERSION_FILE) or {}).get('version')
+    version = read_json(laptop, f'{PLACE}/now', VERSION_FILE)
+    if version is None:  # the power went while the helper was replacing now/
+        version = read_json(laptop, f'{PLACE}/.now.new', VERSION_FILE) or {}
+    return version.get('version')
+
+
+def sha256(data):
+    return 'sha256:' + hashlib.sha256(data).hexdigest()
+
+
+def fingerprint(laptop):
+    """Of the helper's program in place; '' without one."""
+    try:
+        return sha256(read(laptop, PLACE, PROGRAM))
+    except OSError:
+        return ''
 
 
 def last_working(laptop):
@@ -251,25 +323,68 @@ def last_working(laptop):
 
 def keep_as_last_working(laptop):
     """The helper now in place, and its service file, as the ones to come back to."""
+    for name in (UNIT, PROGRAM):
+        data = read(laptop, place_of(name), name)
+        try:
+            write(laptop, LAST_WORKING, name, data)
+        except OSError:  # a full disk
+            swap(*link_beside(laptop, place_of(name), LAST_WORKING, name))
+
+
+def place_of(name):
+    return UNIT_PLACE if name == UNIT else PLACE
+
+
+def make_ready(laptop, files):
+    """Writes the program and service file in `files` beside the ones in place, so that only renames are left for when the
+    helper is stopped: [(new, its place), ...]. One that is in place already is passed over."""
+    ready = []
     try:
-        files = {PROGRAM: read(laptop, PLACE, PROGRAM), UNIT: read(laptop, UNIT_PLACE, UNIT)}
-    except OSError as e:
-        say(f'Kept the last working helper as it was: {e}')
-        return
-    for name, data in files.items():
-        write(laptop, LAST_WORKING, name, data)
+        for name, data in files.items():
+            with contextlib.suppress(OSError):
+                if read(laptop, place_of(name), name) == data:
+                    continue
+            ready.append(write_beside(laptop, place_of(name), name, data))
+    except OSError:
+        not_ready(ready)
+        raise
+    return ready
 
 
-def restart_with(laptop, files):
-    """Puts the program and service file in `files` in place while the helper is stopped, and starts it. The alive file
-    goes in between, so one found later is the new helper's."""
+def not_ready(ready):
+    for new, _ in ready:
+        with contextlib.suppress(OSError):
+            os.remove(new)
+
+
+def restart_with(laptop, ready, before_start):
+    """Puts what make_ready made ready in place while the helper is stopped, calls `before_start` with whether that went
+    well, and starts the helper, whatever went wrong. The alive file goes in between, so one found later is the new
+    helper's."""
+    write(laptop, RUN, STOPPED, b'')
     systemctl(laptop, 'stop', UNIT)
-    remove(laptop, RUN, ALIVE)
-    for name, data in files.items():
-        write(laptop, UNIT_PLACE if name == UNIT else PLACE, name, data)
+    try:
+        remove(laptop, RUN, ALIVE)
+        for new in ready:
+            swap(*new)
+        in_place = True
+    except OSError as e:
+        say(f'It could not be put in place: {e}')
+        in_place = False
+    try:
+        before_start(in_place)
+    except OSError as e:
+        say(f'{HAND_OVER} could not be changed: {e}')
     systemctl(laptop, 'daemon-reload')
     systemctl(laptop, 'enable', UNIT)
-    return systemctl(laptop, 'start', UNIT)
+    start_helper(laptop)
+
+
+def start_helper(laptop):
+    """When it cannot be started, the next look tries again."""
+    if systemctl(laptop, 'start', UNIT):
+        remove(laptop, RUN, STOPPED)
+        remove(laptop, RUN, SEEN)  # its time to show it works starts now
 
 
 def systemctl(laptop, *step):
@@ -317,16 +432,50 @@ def as_json(value):
 
 def write(laptop, place, name, data):
     """Swapped in whole, and on the disk before it is: a power cut leaves the old file or the new one."""
+    swap(*write_beside(laptop, place, name, data))
+
+
+def beside(laptop, place, name):
+    """(the place to write a new `name` at, with nothing there; where it goes)."""
     folder = laptop.system_path(place)
     os.makedirs(folder, mode=0o755, exist_ok=True)
     new = os.path.join(folder, f'.{name}.new')
-    with open(new, 'wb') as f:
-        os.fchmod(f.fileno(), 0o644)
-        laptop.chown(f.fileno(), 0, 0)
-        f.write(data)
-        f.flush()
-        os.fsync(f.fileno())
-    os.replace(new, os.path.join(folder, name))
+    with contextlib.suppress(FileNotFoundError):  # never written through: it may be a second name of a file in use
+        os.unlink(new)
+    return new, os.path.join(folder, name)
+
+
+def write_beside(laptop, place, name, data):
+    new, where = beside(laptop, place, name)
+    try:
+        with open(new, 'xb') as f:
+            os.fchmod(f.fileno(), 0o644)
+            laptop.chown(f.fileno(), 0, 0)
+            f.write(data)
+            f.flush()
+            os.fsync(f.fileno())
+    except OSError:
+        not_ready([(new, where)])  # it takes room on a full disk
+        raise
+    return new, where
+
+
+def link_beside(laptop, source, place, name):
+    """As write_beside, with a second name for the file in `source`, which needs no room on a full disk. Both folders' files
+    are only ever replaced, never written through."""
+    new, where = beside(laptop, place, name)
+    os.link(os.path.join(laptop.system_path(source), name), new)
+    return new, where
+
+
+def swap(new, where):
+    """The swap is on the disk too before anything after it."""
+    os.replace(new, where)
+    folder = os.open(os.path.dirname(where), os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        os.fsync(folder)
+    finally:
+        os.close(folder)
 
 
 def remove(laptop, place, name):
@@ -349,6 +498,10 @@ def open_folder(top, *names):
     return fd
 
 
+def has_new_helper(config):
+    return os.access(NEW_HELPER, os.F_OK, dir_fd=config, follow_symlinks=False)
+
+
 def read_outside(folder, name, limit):
     """A plain file of at most `limit` bytes in the open folder; OSError for anything else."""
     fd = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=folder)
@@ -363,6 +516,8 @@ def read_outside(folder, name, limit):
 
 def empty(config):
     """Takes new-helper away, whatever it is; a link goes itself, never what it points at."""
+    if not has_new_helper(config):
+        return
     try:
         if stat.S_ISDIR(os.stat(NEW_HELPER, dir_fd=config, follow_symlinks=False).st_mode):
             shutil.rmtree(f'/proc/self/fd/{config}/{NEW_HELPER}')

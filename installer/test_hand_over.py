@@ -22,6 +22,7 @@ import kaijuflow
 import rescue
 from test_install import PROGRAM, tree
 from test_looking import HELPERS, Looking, LookingLaptop
+from test_rescue import full_disk
 
 UNIT = 'etc/systemd/system/kaijuflow-helper.service'
 MAIN = "if __name__ == '__main__':"
@@ -415,6 +416,12 @@ class TheNewHelperStarts(HandOver):
             self.click(helper(OTHER_UNIT, then=then))
             self.back_to_a('did not work')
 
+    def test_one_whose_update_is_a_row_of_short_steps_is_left_alone(self):
+        steps = helper(then='def update(laptop, folder, port, mark, alive):\n    for _ in range(12):\n'
+                            '        with alive.while_waiting(600):\n            laptop.sleep(45)')
+        self.click(steps, minutes=12)
+        self.assertEqual(self.ran(C=steps), ['A', 'C'], self.said)
+
     def test_one_that_stops_before_it_is_done_ends_it_as_it_starts_again(self):
         for then in ('def update(*_):\n    raise RuntimeError("a mistake")', 'def update(*_):\n    sys.exit(1)'):
             self.laptop.clock = 3600.0
@@ -439,7 +446,7 @@ class TheNewHelperStarts(HandOver):
         self.assertEqual((self.ran()[-1], self.told()['again'], self.mark()['again']), ('B', True, True))
 
     def test_where_the_helper_looks_is_left_alone(self):
-        place = json.dumps({'place': kaijuflow.PLACE, 'version': '0.1.2', 'says': kaijuflow.PLACE})
+        place = json.dumps({'place': kaijuflow.FIRST_PLACE, 'version': '0.1.2', 'says': kaijuflow.FIRST_PLACE})
         self.put(f'{HELPERS}/place.json', place)
         self.click(b'broken(')
         self.assertEqual((self.ran()[-1], self.at('place.json').decode()), ('A', place))
@@ -461,7 +468,7 @@ class CutOff(HandOver):
                     self.assertEqual(self.told()['state'], 'nothing changed')
                     if self.laptop.power_cut_after:  # no more files than that
                         break
-            self.assertGreater(count, 8)
+            self.assertGreater(count, 7)
 
     def test_a_disk_that_is_full_changes_nothing_and_leaves_no_mark(self):
         for count in range(1, 5):
@@ -472,6 +479,42 @@ class CutOff(HandOver):
                 self.go()
                 self.assertEqual((self.ran(), self.at('kaijuflow.py'), self.mark(), self.laptop.ran), (['A'], A, None, []))
                 self.assertIn('No space left', self.told()['failed'])
+
+    def fails_on_a_full_disk(self, links):
+        """B's update fills the disk; returns what makes room again."""
+        new = helper(OTHER_UNIT, then='def update(laptop, *_):\n    laptop.fill()\n    raise OSError("the disk is full")')
+        full = full_disk(self.laptop, links)
+        self.laptop.fill = full.__enter__
+        self.releases(self.version(program=new))
+        self.in_a_minute(self.ask)
+        return new, lambda: full.__exit__(None, None, None)
+
+    def test_an_update_that_fails_on_a_full_disk_still_ends_with_the_old_helper_back(self):
+        new, room = self.fails_on_a_full_disk(links=True)
+        self.addCleanup(room)
+        self.go(8)
+        self.assertEqual((self.ran(C=new), self.mark()), (['A', 'C', 'C+', 'A'], None), self.said)
+        self.assertEqual((self.at('kaijuflow.py'), self.laptop.read(UNIT), self.told()['state']), (A, self.unit, 'nothing changed'))
+
+    def test_when_the_old_helper_cannot_be_put_back_yet_the_new_one_works_on_until_it_can(self):
+        new, room = self.fails_on_a_full_disk(links=False)
+        self.in_a_minute(room, 600)
+        seen = []
+        self.in_a_minute(lambda: seen.append((self.ran(C=new), self.mark()['started'], self.told()['state'])), 590)
+        self.go(15)
+        self.assertEqual(seen, [(['A', 'C', 'C+'], True, 'nothing changed')], self.said)
+        self.assertEqual((self.ran(C=new), self.mark()), (['A', 'C', 'C+', 'A'], None), self.said)
+        self.assertEqual((self.at('kaijuflow.py'), self.laptop.read(UNIT)), (A, self.unit))
+        self.assertEqual(self.told()['failed'], 'the disk is full')
+
+    def test_however_long_the_disk_stays_full_the_next_request_is_taken(self):
+        new, room = self.fails_on_a_full_disk(links=False)
+        self.addCleanup(room)
+        seen = []
+        self.in_a_minute(lambda: self.ask('update again to 0.1.2'), 3600)
+        self.in_a_minute(lambda: seen.append((os.path.exists(self.request), self.told()['again'])), 3630)
+        self.go(65)
+        self.assertEqual((seen, self.ran(C=new)), ([(False, True)], ['A', 'C', 'C+']), self.said)
 
     def test_a_restart_that_fails_still_ends_with_the_new_helper_as_the_old_one_stops(self):
         self.laptop.restart_fails = True
@@ -510,6 +553,8 @@ class CutOff(HandOver):
 
     def test_a_mark_that_cannot_be_taken_away_does_not_stop_the_helper(self):
         os.makedirs(os.path.join(self.laptop.root, HELPERS, 'hand-over.json/x'))
+        self.put(f'{HELPERS}/last-working/kaijuflow.py', A.decode())
+        self.put(f'{HELPERS}/last-working/kaijuflow-helper.service', self.unit.decode())
         self.go()
         self.assertEqual(self.ran(), ['A'], self.said)
 

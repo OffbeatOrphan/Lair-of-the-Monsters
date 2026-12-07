@@ -13,6 +13,7 @@ from unittest import mock
 import kaijuflow
 import rescue
 from test_install import TAG, GID, UID, DockerWorld, Enough, tree
+from test_rescue import PowerCut, full_disk
 from test_signature import ThrowawayKey, rescue_program
 
 PLACE = 'usr/local/lib/kaijuflow'
@@ -48,7 +49,29 @@ class SetUp(DockerWorld):
         return [a[1:] for a in self.laptop.ran if a[0] == 'systemctl' and 'is-enabled' not in a]
 
 
+    @contextlib.contextmanager
+    def forced_onto_the_disk(self):
+        """Every file of the helper's own folder, and the services, was forced onto the disk in here as it is now."""
+        fsync, done = os.fsync, set()
+
+        def seen(fd):
+            st = os.fstat(fd)
+            done.add((st.st_ino, st.st_mtime_ns))
+            fsync(fd)
+        with mock.patch.object(os, 'fsync', seen):
+            yield
+        for top in (PLACE, UNITS):
+            for folder, _, names in os.walk(self.at(top)):
+                for name in names:
+                    st = os.stat(os.path.join(folder, name))
+                    self.assertIn((st.st_ino, st.st_mtime_ns), done, name)
+
+
 class TheInstall(SetUp):
+    def test_a_power_cut_after_it_leaves_no_file_of_the_helpers_empty(self):
+        with self.forced_onto_the_disk():
+            self.installed()
+
     def test_the_rescue_program_is_the_checked_one_and_a_timer_starts_it_every_minute(self):
         self.installed()
         self.assertEqual(self.read(f'{PLACE}/rescue.py'), self.read(f'{PLACE}/now/rescue.py'))
@@ -140,6 +163,82 @@ class TheRepairLine(SetUp):
         os.remove(self.at(f'{PLACE}/now/kaijuflow-version.json'))
         self.assertEqual(self.kaijuflow('repair', TAG)[0], 0)
         self.assertEqual(json.loads(self.read(f'{PLACE}/now/kaijuflow-version.json'))['version'], TAG[1:])
+
+    def test_a_now_that_cannot_be_read_is_filled_again_and_everything_is_forced_onto_the_disk(self):
+        self.installed()
+        self.put(f'{PLACE}/now/kaijuflow-version.json', b'')  # as a power cut can leave a file
+        with self.forced_onto_the_disk():
+            self.assertEqual(self.kaijuflow('repair', TAG)[0], 0)
+        self.assertEqual(json.loads(self.read(f'{PLACE}/now/kaijuflow-version.json'))['version'], TAG[1:])
+
+    def test_wherever_the_power_goes_while_now_is_filled_again_the_helper_finds_a_whole_one(self):
+        for count in range(1, 5):
+            with self.subTest(rename=count):
+                self.setUp()
+                self.installed()
+                whole = tree(self.at(f'{PLACE}/now'))
+                self.put(f'{PLACE}/now/kaijuflow-version.json', b'')
+                rename, left = os.rename, [count]
+
+                def cut(*args, **more):
+                    left[0] -= 1
+                    if not left[0]:
+                        raise PowerCut
+                    rename(*args, **more)
+                with mock.patch.object(os, 'rename', cut):
+                    try:
+                        self.kaijuflow('repair', TAG)
+                    except PowerCut:
+                        pass
+                    else:
+                        break
+                self.laptop.rounds, self.laptop.clock = [], 3600.0  # on a whole minute, as the stand-in's rounds end
+                with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()), \
+                        self.assertRaises(Enough):
+                    kaijuflow.main(['run', self.folder, '1337'], self.laptop)
+                if count == 1:  # nothing was changed yet
+                    self.assertEqual(tree(self.at(f'{PLACE}/now')).keys(), whole.keys())
+                else:
+                    self.assertEqual(tree(self.at(f'{PLACE}/now')), whole)
+        self.assertEqual(count, 3)
+
+    def test_a_version_older_than_the_one_that_runs_is_refused(self):
+        self.installed()
+        for now in (b'{"version": "0.1.1"}', b'{"version": "0.1.1-test.1"}', None):
+            if now:
+                self.put(f'{PLACE}/now/kaijuflow-version.json', now)
+            else:  # lost: the compose file says it too
+                os.remove(self.at(f'{PLACE}/now/kaijuflow-version.json'))
+                with open(os.path.join(self.folder, 'docker-compose.yml'), 'r+b') as f:
+                    text = f.read().replace(b'KaijuFlow 0.1.0', b'KaijuFlow 0.1.1')
+                    f.seek(0)
+                    f.write(text)
+            before = tree(self.laptop.root), tree(self.home)
+            self.laptop.ran.clear()
+            code, out = self.kaijuflow('repair', TAG)
+            self.assertEqual((code, self.laptop.ran, (tree(self.laptop.root), tree(self.home))), (1, [], before), out)
+            self.assertIn('older than KaijuFlow 0.1.1', out)
+
+    def test_on_a_full_disk_it_says_so_and_starts_what_it_had_stopped(self):
+        self.installed()
+        self.put(f'{PLACE}/kaijuflow.py', b'broken')
+        before = tree(self.laptop.root)
+        self.laptop.ran.clear()
+        with full_disk(self.laptop):
+            code, out = self.kaijuflow('repair', TAG)
+        self.assertEqual(code, 1)
+        for words in ('No space left', 'settings were not touched', 'copy the line again'):
+            self.assertIn(words, out)
+        after = {k: v for k, v in tree(self.laptop.root).items() if not k.endswith('.new')}
+        self.assertEqual(after, {k: v for k, v in before.items() if not k.startswith('run')})
+        self.assertEqual(self.services()[-2:], [['start', 'kaijuflow-helper.service'], ['start', 'kaijuflow-rescue.timer']])
+
+    def test_stopped_by_hand_it_starts_what_it_had_stopped(self):
+        self.installed()
+        self.laptop.ran.clear()
+        with mock.patch.object(kaijuflow, 'write_as_root', side_effect=KeyboardInterrupt), self.assertRaises(KeyboardInterrupt):
+            self.kaijuflow('repair', TAG)
+        self.assertEqual(self.services()[-2:], [['start', 'kaijuflow-helper.service'], ['start', 'kaijuflow-rescue.timer']])
 
     def test_without_an_installed_kaijuflow_or_a_download_it_changes_nothing(self):
         code, out = self.kaijuflow('repair', TAG)
