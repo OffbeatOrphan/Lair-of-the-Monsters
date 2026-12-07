@@ -1,4 +1,0 @@
-#!/usr/bin/env bash
-# kf-sign: the owner's keys, and the owner's signature on a Version (tools/brain/signversion.py has the usage).
-# ~/.local/bin/kf-sign is a link to this file in the main checkout.
-exec python3 -I "$(dirname "$(readlink -f "$0")")/signversion.py" "$@"
