@@ -11,7 +11,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const TESTS = path.resolve('tests');
-// tests/a4 is frozen audit evidence (docs/kaijuflow/audit/A4-*.md) and only
+// tests/a4 is frozen audit evidence (its notes are in git history) and only
 // compares a few bytes; it is not rewritten.
 const FROZEN = [path.resolve('tests/a4')];
 const BYTES_HINT = /\b(body|bytes|media|delivered|buf|buffer)\b|Buffer\.|arrayBuffer\(|subarray\(/i;
