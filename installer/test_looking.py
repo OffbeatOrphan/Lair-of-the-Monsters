@@ -66,10 +66,12 @@ class Looking(unittest.TestCase):
     def installed(self, number):
         self.put(f'{HELPERS}/now/kaijuflow-version.json', json.dumps({'version': number}))
 
-    def release(self, number, names=None, key=None, signature=None, **fields):
+    def release(self, number, names=None, key=None, signature=None, says=None, **fields):
         """One entry of the list, in GitHub's form, its files put up for download: the Version file names `names` (the
-        Release's own number) and is signed by `key` (the owner's), unless `signature` is given (b'': there is none)."""
-        files = {'kaijuflow-version.json': json.dumps({'version': names or number, 'later': 'a field not known yet'}).encode()}
+        Release's own number), with `says` as its `place`, and is signed by `key` (the owner's), unless `signature` is
+        given (b'': there is none)."""
+        version = {'version': names or number, 'later': 'a field not known yet', **({'place': says} if says else {})}
+        files = {'kaijuflow-version.json': json.dumps(version).encode()}
         files['kaijuflow-version.json.sig'] = (
             (key or self.key).sign(files['kaijuflow-version.json']) if signature is None else signature)
         assets = []

@@ -1033,6 +1033,7 @@ PLACE = 'https://api.github.com/repos/ReyesPascal/KaijuFlow/releases'  # GitHub'
 # Root's own word on another list, which beats PLACE: the blank test machine's way to a draft's exact files (#707). Nothing
 # here writes it, and KaijuFlow cannot reach it; what it leads to must be signed all the same.
 ROOTS_PLACE = '/etc/kaijuflow/place'
+PLACES_FILE = 'place.json'  # in the helper's own folder: Places, below
 LOOK_FOR_VERSION = 6 * 3600  # seconds between looks
 LOOK_AGAIN = 300  # seconds between looks while the list has not answered since the helper started (#705)
 LOOK_LIMIT = 60  # seconds a look's downloads may keep the helper's other jobs waiting
@@ -1048,9 +1049,17 @@ class Newest(typing.NamedTuple):
     files: dict
 
 
+class Places(typing.NamedTuple):
+    """Where the helper looks, and the last word on it: the highest signed Version seen that names a place, and that."""
+    place: str = PLACE
+    version: str = None
+    says: str = None
+
+
 class Looking:
     def __init__(self, laptop, folder):
         self.laptop, self.folder = laptop, folder
+        self.places = kept_places(laptop)
         self.looked = None  # when, by the laptop's clock
         self.answered = False  # whether the list has, since the helper started
         self.newest = None  # the Newest found by the last look that got an answer; None: nothing newer
@@ -1071,7 +1080,7 @@ class Looking:
         installed = installed_number(self.laptop)
         if installed is None:
             raise Stop(f'{HELPER_PLACE}/{NOW}/{VERSION_FILE} does not say which Version runs')
-        place = roots_place(self.laptop) or PLACE
+        place = roots_place(self.laptop) or self.places.says or self.places.place
         releases = json.loads(self.fetch(place, LIST_SIZE))
         if not isinstance(releases, list) or not all(isinstance(r, dict) for r in releases):
             raise Stop(f'{place} did not answer with a list of Releases')
@@ -1124,7 +1133,23 @@ class Looking:
         if code != 0:
             return 'its Version file was not found to be signed by the owner'
         named = number_in(files[VERSION_FILE])
-        return None if named == found.number else f'its Version file names {named}'
+        if named != found.number:
+            return f'its Version file names {named}'
+        self.hear(files[VERSION_FILE])
+        return None
+
+    def hear(self, version_file):
+        """Keeps where a signed Version file says to look from now on, when its number is the highest yet."""
+        version, says = number_in(version_file), json.loads(version_file).get('place')
+        if is_address(says) and (self.places.version is None or number(version) > number(self.places.version)):
+            self.keep(self.places._replace(version=version, says=says))
+
+    def keep(self, places):
+        self.places = places
+        try:
+            write_as_root(self.laptop, HELPER_PLACE, PLACES_FILE, (json.dumps(places._asdict(), indent=2) + '\n').encode())
+        except OSError as e:  # known until the helper stops; what is signed is seen again
+            print(f'{HELPER_PLACE}/{PLACES_FILE} could not be written: {e}', file=sys.stderr, flush=True)
 
     def tell(self, place):
         newest, notes, _ = self.newest or (None, '', None)
@@ -1137,6 +1162,19 @@ class Looking:
                         owner.st_gid)
         except OSError as e:
             raise Stop(f"{os.path.join(self.folder, 'config', NEWEST_FILE)} could not be written ({e})") from e
+
+
+def kept_places(laptop):
+    """The Places kept in the helper's own folder, or the first ones: nothing kept yet, or not readable."""
+    try:
+        with open(os.path.join(laptop.system_path(HELPER_PLACE), PLACES_FILE), 'rb') as f:
+            kept = json.loads(f.read())
+        places = Places(kept['place'], kept['version'], kept['says'])
+        if is_address(places.place) and is_address(places.says) and NUMBER.fullmatch(places.version):
+            return places
+    except (OSError, ValueError, LookupError, TypeError, RecursionError):
+        pass
+    return Places()
 
 
 def roots_place(laptop):
