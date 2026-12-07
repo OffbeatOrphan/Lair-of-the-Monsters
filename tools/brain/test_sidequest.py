@@ -191,7 +191,7 @@ class Save(SideQuests):
 
     def test_the_tickets_own_words_are_not_the_tools(self):
         self.gh.issues[850].update(body=self.OWN, assignees=[])
-        self.assertIn('#850 Tidy the lamp names Say: /side-quest #850', self.box())  # not saved yet
+        self.assertIn('2 #850 Tidy the lamp names Type /side-quest', self.box())  # not saved yet
         self.assertEqual(self.run_it('take', '850')[:2], (0, '#850 Tidy the lamp names is yours.\n'))
         self.assertEqual(self.gh.issues[850]['body'], self.OWN)
         self.run_it('save', '850', self.LEFT)
@@ -481,6 +481,13 @@ class Look(SideQuests):
         self.assertIn('not known', self.look(allowance=None))
         unknown = dict(s.ALLOWANCE, everyday={'running': True, 'why': 'its log is gone', 'search': None, 'download': None})
         self.assertIn("The everyday KaijuFlow's use is not counted", self.look(allowance=unknown))
+
+    def test_each_number_is_the_one_in_the_box(self):  # #656: the owner types it
+        for n, more in ((850, {}), (852, {'blocked_by': [(812, 'The token bucket', 'OPEN')]}), (854, {'assignees': [ME]}), (856, {})):
+            self.gh.add(n, f'Quest {n}', **more)
+        said = re.findall(r'^  (\d+)\. #(\d+) ', self.run_it('look')[1], re.M)
+        self.assertEqual(said[-1][1], '856')
+        self.assertEqual(said, re.findall(r'(?<=\s)(\d) (?:Fix PR )?#(\d+)', self.box().split('Available')[1].split('Type /side-quest')[0]))
 
     def test_no_milestone_is_said(self):
         self.assertIn('No Milestone is set.', self.look(quest=s.NO_MILESTONE))

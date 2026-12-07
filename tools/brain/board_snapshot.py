@@ -45,7 +45,10 @@ Item:   a Step ({'kind': 'step', ...}) or a Barrier ({'kind': 'barrier', ...}), 
 Step:   kind 'step'; number (int, or None for a piece not a ticket yet); title (no "(spec #n)"); purpose; url;
         state (one of STATES); what_to_do ("What to do", its own words: a held step's is said "Then: …" by the
         page; commands in backticks: board_words.say); story ("How you got here"); waits_on [{'number', 'title'}]; closed_at (ISO or None);
-        since (ISO or None: when a claimed step was assigned); left_over (True: not done when its Milestone was finished)
+        since (ISO or None: when a claimed step was assigned); left_over (True: not done when its Milestone was finished);
+        tickets (an open step with tickets under it only, #656): {'built', 'of', 'paths'}, its tickets as paths of their own,
+        'n' a letter ("Path 1a"), their items steps alone, each with linked (the next one waits on it) and after (the numbers
+        of the others it waits on); a ticket is DONE once it is closed or in the spec's integration branch
 Barrier: kind 'barrier'; holder {'number', 'title'} (the step whose being done lifts it); lifted (bool);
         closed_at (ISO or None: when the holder closed, for the one-time animation within 24 hours); items [Item]
 
@@ -54,13 +57,14 @@ never the newest lead session, whose now-file is `now`):
     name (or its pane's id); called (the title of one with no name, or ''); ticket (int or None: from its kf-agent record only, never its title); doing (what it is doing); status (one of AGENT_STATUS: 'working' and
     'asking' (blocked) from herdr; an agent with a report is else judged by kf_wait_agent.py (#607, #620): 'finished',
     'missing', 'stopped', 'quiet', 'working' between turns, 'checking' until judged; one without is 'idle'; another live
-    lead is 'leading'); why (the first reason of that answer in plain words, or ''); branch (its worktree's, or None); report (its report
+    lead is 'leading'); why (the first reason of that answer in plain words, or ''); branch (its worktree's, or None); commit (a finished one's, from its report's DONE line, or None); report (its report
     path: the last it was asked for, or None); progress ({'updated': ISO, 'last': str}, the newest `<report>-progress.md` of those it was asked for, or None); cwd
 
 SideQuest (#510, #653; off the Road and off a paused Milestone): kind ('pr' or 'issue'); number; title; url; why (a stuck
     PR's reason, or ''); state (FREE, HELD: it waits on another, NEXT: picked by the owner and it waits on another picked one (#656), WORKING, CLAIMED: no session is on it, or DONE: since the
     Milestone was set); on (who is on it or what it waits on, in words, or ''; board_who.py); say (the words that start it or
-    pick it up, or ''); an issue's also saved (where a saved one stands, or '')
+    pick it up, or ''); saved (where a saved one stands, or ''); accepted (started, in line, saved or picked: the box's first
+    part, #656); linked (the next one waits on it); place (the number a free one is accepted by, or None). In the box's order
 
 Chore (#510, a `chore` issue): number; title; url; say (the body's "Say: `<words>`", with its number)
 

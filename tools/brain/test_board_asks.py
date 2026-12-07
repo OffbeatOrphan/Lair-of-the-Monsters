@@ -50,11 +50,12 @@ class SideQuestsAndChores(unittest.TestCase):
 
     def test_with_none_to_start_the_box_says_how_to_get_one(self):
         pr, free, done = s.SIDE_QUESTS
+        free = dict(free, place=1)
         fix = "Fix PR #831 : it conflicts with main and its checks failed, so it can't merge. An agent does it. Say: fix PR #831"
         self.assertEqual(self.side(), 'Side quests ' + self.IDEAS)
-        self.assertEqual(self.side(pr), f'Side quests {fix} {self.IDEAS}')
+        self.assertEqual(self.side(pr), f'Side quests Available 1 {fix} Type /side-quest 1 in a new session to accept it. {self.IDEAS}')
         self.assertEqual(self.side(done), f'Side quests #851 Spell the wick sizes one way {self.IDEAS}')
-        self.assertEqual(self.side(free), 'Side quests #850 Tidy the lamp test names Say: /side-quest #850')
+        self.assertEqual(self.side(free), 'Side quests Available 1 #850 Tidy the lamp test names Type /side-quest 1 in a new session to accept it.')
         self.assertNotIn('#493', self.side(pr, done) + self.side())
 
     def test_a_done_side_quest_stays_gold_with_nothing_to_say(self):
@@ -136,15 +137,15 @@ class SideQuests(unittest.TestCase):
         box = re.search(r'<section id="side".*?</section>', board.page, re.S).group(0)
         icons = {re.sub(r'\s', '', svg): state for state, svg in bqp.ICON.items()}
         return [(icons[re.sub(r'\s', '', re.search(r'<svg.*?</svg>', row, re.S).group(0))], text_of(row))
-                for row in re.findall(r'<li class="q".*?</li>', box, re.S)]
+                for row in re.findall(r'<li class="q[ "].*?</li>', box, re.S)]
 
     def test_one_that_waits_on_another_says_so_and_comes_after_it(self):
         chain = [s.issue_answer(852, 'Third', '', blocked_by=[(853, 'Second', 'OPEN')]),
                  s.issue_answer(853, 'Second', '', blocked_by=[(854, 'First', 'OPEN'), (840, 'Old', 'CLOSED')]),
                  s.issue_answer(854, 'First', '', blocked_by=[(840, 'Old', 'CLOSED')]), s.issue_answer(855, 'Alone', '')]
         self.assertEqual(self.rows(self.board(*chain)), [
-            ('free', '#854 First Say: /side-quest #854'), ('held', '#853 Second Waits on #854 First.'),
-            ('held', '#852 Third Waits on #853 Second.'), ('free', '#855 Alone Say: /side-quest #855')])
+            ('free', '1 #854 First'), ('free', '2 #855 Alone'), ('held', '#853 Second Waits on #854 First.'),
+            ('held', '#852 Third Waits on #853 Second.')])
 
     PICKED = 'Free work.\r\n\r\nIn line: the owner picked it\r\n\r\nMore words.'
 
@@ -187,7 +188,7 @@ class SideQuests(unittest.TestCase):
     def test_a_step_of_a_paused_or_finished_milestone_holds_nothing(self):  # #647 review: it may never close
         paused, finished = s.milestone_node(700, 'milestone:paused'), s.milestone_node(600, 'milestone:finished')
         over = s.milestone_node(800, 'milestone:current', 'milestone:finished')
-        free, held = ('free', '#852 Wicks Say: /side-quest #852'), ('held', '#852 Wicks Waits on #812 The token bucket.')
+        free, held = ('free', '1 #852 Wicks'), ('held', '#852 Wicks Waits on #812 The token bucket.')
         for above, maps, row in (((700,), [paused, *s.MILESTONE_NODES], free), ((530, 600), [finished, *s.MILESTONE_NODES], free),
                                  ((800,), [over], free), ((530, 800), [paused, *s.MILESTONE_NODES], held), ((646, 183), [paused], held)):
             with self.subTest(above):
@@ -202,6 +203,62 @@ class SideQuests(unittest.TestCase):
         step = s.issue_node(821, 'Lamp colours', blocked_by=[s.issue_node(574, 'The lamp file')])
         node = s.issue_answer(852, 'Wicks', '', blocked_by=[(574, 'The lamp file', 'OPEN', 700)])
         self.assertEqual(self.rows(Board([step], side=[node], maps=OffTheRoad.MAPS)), [('held', '#852 Wicks Waits on #574 The lamp file.')])
+
+    def lines(self, box):
+        """The Accepted quests as the box draws them: the numbers of each path."""
+        out, linked = [], False
+        for link, number in re.findall(r'<li class="q( linked)?".*?>#(\d+) ', box.split('>Available<')[0]):
+            out = [*out[:-1], [*out[-1], int(number)]] if linked else [*out, [int(number)]]
+            linked = bool(link)
+        return out
+
+    def test_accepted_is_drawn_as_paths_the_worked_on_ones_first(self):  # #656
+        in_order = [s.issue_answer(852, 'Third', self.PICKED, blocked_by=[(853, 'Second', 'OPEN')]),
+                    s.issue_answer(853, 'Second', self.PICKED, blocked_by=[(854, 'First', 'OPEN')]), s.issue_answer(854, 'First', '', assignees=['x'])]
+        saved, claimed = s.issue_answer(845, 'Saved', 'Saved: branch side-845, half is left'), s.issue_answer(846, 'Claimed', '', assignees=['x'])
+        beside = s.issue_answer(860, 'Beside', '', assignees=['x'])
+        b = self.board(saved, claimed, *in_order, beside, s.issue_answer(861, 'Free', ''), agents=[agent('a1', 854), agent('a2', 860)])
+        side = re.search(r'<section id="side".*?</section>', b.page, re.S).group(0)
+        self.assertEqual(self.lines(side), [[854, 853, 852], [860], [845], [846]])
+        self.assertIn('1 #861 Free', text_of(side.split('>Available<')[1]))
+
+    def test_side_by_side_ones_have_no_line_between_them(self):  # the owner's own: #643, then #640, then #624 and #451
+        def after(n, *by):
+            return s.issue_answer(n, 'x', self.PICKED, blocked_by=[(b, 'x', 'OPEN') for b in by])
+        b = self.board(after(451, 640), after(624, 640), after(640, 643), s.issue_answer(643, 'x', '', assignees=['x']), agents=[agent('a1', 643)])
+        self.assertEqual(self.lines(b.page[b.page.index('id="side"'):]), [[643, 640, 451], [624]])
+        self.assertIn('#624 x Next in line, after #640.', b.box('side'))
+        two = [s.issue_answer(n, 'x', '', assignees=['x']) for n in (852, 853)]
+        b = self.board(*two, after(854, 852, 853), agents=[agent('a1', 852), agent('a2', 853)])
+        self.assertEqual(self.lines(b.page[b.page.index('id="side"'):]), [[852], [853, 854]])
+
+    def test_one_started_before_its_turn_says_what_it_comes_after(self):
+        first, second = (s.issue_answer(n, 'x', '', assignees=['x'], blocked_by=by) for n, by in ((852, ()), (853, [(852, 'x', 'OPEN')])))
+        third = s.issue_answer(854, 'x', '', assignees=['x'], blocked_by=[(852, 'x', 'OPEN')])
+        self.assertIn('#854 x Being worked on: a3. After #852.', self.board(
+            first, second, third, agents=[agent(f'a{i}', 851 + i) for i in (1, 2, 3)]).box('side'))
+
+    def test_a_claimed_one_that_waits_is_accepted_too(self):  # taken with --anyway, its session gone
+        node = s.issue_answer(852, 'Wicks', '', assignees=['x'], blocked_by=[(812, 'The token bucket', 'OPEN')])
+        self.assertEqual(self.board(node).box('side').split(' Type ')[0], 'Side quests Accepted #852 Wicks Waits on #812 The token bucket.')
+
+    def test_one_whose_turn_has_come_is_still_accepted_and_one_only_blocked_is_not(self):
+        turn, held = s.issue_answer(853, 'Second', self.PICKED), s.issue_answer(852, 'Third', self.PICKED, blocked_by=[(812, 'The token bucket', 'OPEN')])
+        box = self.board(turn, held).box('side')
+        self.assertEqual(box, 'Side quests Accepted #853 Second Say: /side-quest #853 Available #852 Third Waits on #812 The token bucket.')
+
+    def test_the_words_to_type_name_numbers_that_are_there(self):
+        for n, words in ((1, '/side-quest 1 in a new session to accept it.'), (2, '/side-quest 1 2 in a new session to accept some.'),
+                         (4, '/side-quest 1 3 in a new session to accept some.')):
+            self.assertIn('Type ' + words, self.board(*(s.issue_answer(850 + i, 'x', '') for i in range(n))).box('side'))
+
+    def test_every_quest_is_in_the_box_once_and_an_empty_heading_is_not_drawn(self):
+        box = re.search(r'<section id="side".*?</section>', ba.section(s.snapshot(side_quests=s.ALL_SIDE_QUESTS))).group(0)
+        self.assertEqual(self.lines(box), [[852, 853], [854], [855]])
+        for q in s.ALL_SIDE_QUESTS:
+            self.assertEqual(box.count(f'href="{q["url"]}"'), 1)
+        done = text_of(ba.section(s.snapshot(side_quests=[s.SIDE_QUESTS[2]])))
+        self.assertNotRegex(done, 'Accepted|Available')
 
     SAVED = 'Tidy the names.\r\n\r\nSaved: branch side-850, the `tests` are left.\r\n\r\nMore words.'
 
@@ -248,7 +305,7 @@ class SideQuests(unittest.TestCase):
         self.assertIn('timelineItems(itemTypes:[LABELED_EVENT],last:20)', q)
         node = [s.issue_answer(n, 'x', '', 'CLOSED', closed_at='2026-12-02T10:00:00Z') for n in range(900, 1000)]
         rows = self.rows(self.board(s.issue_answer(850, 'Open', ''), done=node))
-        self.assertEqual((rows[0], len(rows)), (('free', '#850 Open Say: /side-quest #850'), 101))
+        self.assertEqual((rows[0], len(rows)), (('free', '1 #850 Open'), 101))
 
     def test_a_loop_of_links_hides_none(self):
         loop = [s.issue_answer(852, 'A', '', blocked_by=[(853, 'B', 'OPEN')]), s.issue_answer(853, 'B', '', blocked_by=[(852, 'A', 'OPEN')])]
@@ -257,7 +314,7 @@ class SideQuests(unittest.TestCase):
     def test_one_on_the_road_or_on_a_paused_milestone_is_no_side_quest(self):
         maps = OffTheRoad.MAPS
         nodes = [s.issue_answer(852, 'Road', '', above=[800]), s.issue_answer(853, 'Paused', '', above=[530, 700]), s.issue_answer(854, 'Off', '', above=[646, 183])]
-        self.assertEqual([w for _, w in self.rows(self.board(*nodes, maps=maps))], ['#854 Off Say: /side-quest #854'])
+        self.assertEqual([w for _, w in self.rows(self.board(*nodes, maps=maps))], ['1 #854 Off'])
 
 
 class Tracker(unittest.TestCase):
