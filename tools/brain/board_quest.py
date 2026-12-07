@@ -20,7 +20,8 @@ from board_words import NEXT_SAY, in_words, purpose, section_of
 # what the main quest says with no map labelled `milestone:current`, and with one that has no step yet (only the owner sets
 # the Milestone, with /milestone: rules.md "Only the owner sets the Milestone"; commands in backticks, board_words.say)
 NO_MILESTONE_SAY = f'No Milestone is set. {NEXT_SAY}'
-PLANNED_SAY = 'This Milestone is being planned. Its steps show here once you approve them. To carry on, type `/milestone`.'
+PLANNED_SAY = ('You approved this Milestone, and its steps are being put in. Still empty in a few minutes? Type `/milestone`: '
+               'it carries on.')
 OWNER_LABELS = {'wayfinder:grilling', 'ready-for-human', 'needs-info'}  # a step the owner starts in a session
 AGENT_LABELS = {'ready-for-agent'}  # a step an agent does
 

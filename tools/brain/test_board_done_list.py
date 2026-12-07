@@ -78,8 +78,8 @@ class DoneList(unittest.TestCase):
         b = self.board(met('It plays'), day='Finished: 2026-12-02\n\n', title='Map: the Road to the Beta', **self.FINISHED)
         words, box = self.top(b)
         self.assertEqual(words, 'Milestone finished The Beta is finished All 2 steps are done. Finished December 2. What to do: Type '
-                                '/milestone, then say what you want next. Waits on you Pick your next Milestone Type /milestone, then '
-                                'say what you want next.')
+                                '/milestone and what you want next, or /milestone alone for ideas. Waits on you Pick your next '
+                                'Milestone Type /milestone and what you want next, or /milestone alone for ideas.')
         self.assertIn('class="objective gold"', box)
         self.assertNotIn('class="strip"', b.page)
         self.assertIn('Done when (1 of 1)', text_of(b.page))

@@ -24,7 +24,13 @@ Each `kf-now "<doing>"` says the whole state (what it leaves out is empty). `--s
 
 ## When the Milestone is switched
 
-The owner switched with `/milestone`, and its session told you. Is your ticket under the Milestone before, at any depth (`gh issue view <n> --json parent`)? If not, carry on; a side quest holds itself against the new Road at once (`tools/brain/skills/side-quest/SKILL.md`, "Clash check"). If it is:
+The owner said yes to a plan in `/milestone`, and its session told you, with your word from that plan. **First, whatever your word is, commit and push what you and your agents have now**, half-done work too (`wip: ...`; with a PR open on the branch, to a branch of its own, `git push origin HEAD:refs/heads/wip-<branch>`, so nothing half-done is merged): the new Milestone's first piece starts only once that is on GitHub. Then:
+
+- **carries on:** carry on; a side quest holds itself against the new Road at once (`tools/brain/skills/side-quest/SKILL.md`, "Clash check").
+- **finishes its ticket, then stops:** steps 1 to 4.
+- **waits:** stop your agents and test runs, do steps 2 to 4, and link your ticket behind the step it clashes with (`gh issue edit <n> --add-blocked-by <step>`). A side quest does its skill's "Save" instead.
+- **stops**, or "stop it now": stop at once (the end of step 1), then steps 2 to 4.
+- **No word given:** your ticket is under the Milestone before, at any depth (`gh issue view <n> --json parent`): finish it, then stop. If not, carry on.
 
 1. **Finish the ticket you are on**, to its merge; in a build, the tickets your builders have started, merged into the integration branch. Start no other ticket of that Milestone, and hand none to `kf-next`. **Told "stop it now":** finish nothing; stop your agents and test runs at once (a running check as the runbook says, "Stopping a check on purpose").
 2. **Save everything:** each branch committed and pushed, half-done work too (`wip: ...`), and your lead file. Your index line keeps its `Paused with ...` words.
@@ -41,7 +47,7 @@ When a session hands off to a fresh one: rules.md, [Fresh sessions at stopping p
 - a `/retro`'s fixes are merged;
 - in an `implement-spec` build whose plan says so (the spec's "Building it", for example #279's): after a wave of tickets has merged into the integration branch and the handoff note is pushed, and after a review round's fix-up is pushed. The task is the plan's resume command (`kf-next --raw "/mattpocock-skills:implement-spec #<spec> (resume from the handoff note)"`); the builder panes carry on across the handoff, and the new session re-arms `panewatch.py` and finds them by the names in the note.
 
-**Never at:** the middle of a check or a drill-down; the middle of a merge; a question to the owner or a `kf-alert` still open; a parallel build (`implement-spec`) whose plan does not say so, since its watcher and merges live in that session; between grilling, `/to-spec` and `/to-tickets`.
+**Never at:** the middle of a check or a drill-down; the middle of a merge; a question to the owner or a `kf-alert` still open; a parallel build (`implement-spec`) whose plan does not say so, since its watcher and merges live in that session; between grilling, `/to-spec` and `/to-tickets`; a `/milestone` plan before its first piece starts (it carries on in its own conversation).
 
 **The nudge:** the hook `tools/brain/ctx_nudge.py` tells the lead its context size: it blocks a stop once past 120k tokens and once per 40k more, and past 120k it adds a line to each message of the owner's. It is a reason to look for the next stopping point, never to override "Never at": mid-check, carry on; with a question open (`kf-ask`), it waits for `kf-ask clear`.
 

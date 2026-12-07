@@ -1,128 +1,117 @@
 ---
 name: milestone
-description: Say what you want next and it becomes your Milestone; or go back to a paused one, carry on planning, or see them all.
+description: Name a spec or ticket (`642`), or say what you want, and it becomes your Milestone after one plan and your yes; "go back to" a paused one; alone, it shows them all and what could come next.
 disable-model-invocation: true
 ---
 
 # /milestone
 
-The owner typed this to set, plan or change their **Milestone** (GLOSSARY.md: Milestone, Done list, Critical, Road, Side quest). They say what they want; everything else is your work. They are not a developer and often talk by voice: plain words, and questions as `tools/brain/docs/rules.md`, "Alerts and questions", says.
+The owner typed this to set or change their **Milestone** (GLOSSARY.md: Milestone, Done list, Road). They are not a developer and often talk by voice: plain words, questions as `tools/brain/docs/rules.md`, "Alerts and questions", says.
 
-Run everything from `~/code/KaijuFlow`. `ms` below is `python3 -I tools/brain/milestone.py`; its docstring says what each command writes. It makes every write to a Milestone's labels, Done list and state; run again, it carries on where it stopped. `<n>` is the number of the Milestone's map.
+**Nothing changes before the yes.** Until the owner has said a plain yes to the whole plan, you read, talk and write the plan's own notes: every label, ticket, branch, session and Milestone stays as it is. The one exception is the new question tickets of [Too big for one sitting](#too-big-for-one-sitting).
 
-Start with `ms list`, then take the branch their words ask for:
+Run everything from `~/code/KaijuFlow`. `ms` below is `python3 -I tools/brain/milestone.py` (its docstring says what each command writes; run again, it carries on where it stopped), `sq` is `python3 -I tools/brain/sidequest.py`. Start with `ms list`, then:
 
-- **Something new** → [Name and switch](#1-name-and-switch), then every step after it.
+- **A number** (`#642`, `642`, `spec 642`, several) → [They name work](#they-name-work).
+- **What they want, in words** → [They say what they want](#they-say-what-they-want).
+- **Both** ("642 and a working updater") → each part its own way, in one plan: only the wish gets the search and the questions.
 - **"Go back to the Beta"** → [Go back](#go-back).
-- **"Stop it now"** → [Stop it now](#stop-it-now), after the switch if they ask for one too.
-- **They answer "is it finished?"** → yes: `ms finish "<name>"`. No: ask what is missing; it is a change to the Done list (next line).
-- **A change to the current one** (its Done list, what is on its Road) → [Grill](#3-grill) on that change alone, then on from there. Another name: `gh issue edit <n> --title "Map: the Road to <name>"`.
-- **Nothing after it** → show `ms list` in plain words: current with its Done list, paused, finished with the date. When a plan is half-way (`~/kaijuflow-notes/leads/<n>.md` of the current one), say where it stopped. Ask what they want: carry on, go back to a paused one, or something new. Carry on → the step that file names; with no file, Grill when there is no Done list, [Gaps](#4-done-list-and-gaps) when a line not met has no open step.
+- **Nothing after it** → [Nothing after it](#nothing-after-it).
+- **A change to the current one** (its Done list, its Road, its name) → [The plan](#the-plan) with only the lines that change, then on their yes [on-the-yes.md](on-the-yes.md), "Write it". Its name: `gh issue edit <n> --title "Map: the Road to <name>"`.
+- **"Stop it now"**, alone → [on-the-yes.md](on-the-yes.md), "Stop it now". Said with a new Milestone, it is a line of that plan.
+- **"It is finished"**, or their yes to "is it finished?" → every line met: `ms finish "<name>"`. Else name each line not met and ask; their word that it is met is its proof (`ms tick`).
 
-## The plan's two files
+## The plan's notes
 
-Planning can stop at any moment, and the next `/milestone` picks it up from these, in `~/kaijuflow-notes`. Pull before writing; commit and push to `main` after each step and each round of answers.
+In `~/kaijuflow-notes`, named by a short `<slug>` of the plan's name (`next-version`): the map, and so its number, comes only after the yes. Pull before writing; commit and push to `main` after each step and each round of answers.
 
-- `leads/<n>.md`: the step you are at and what is left of it.
-- `grill-milestone-<n>.md`: the owner's words as given, with the date, each round's questions and answers, and later the list they approve.
+- `leads/milestone-<slug>.md`: the step you are at and what is left of it.
+- `grill-milestone-<slug>.md`: the owner's words as given, with the date, each round's questions and answers, and the plan as it stands.
+- Their line under "Next command" in `NEXT_SESSION.md`: ``- **Planning <name>** (only the owner starts it): type `/milestone`: `leads/milestone-<slug>.md`.``
 
-Their line under "Next command" in the index, for as long as the plan is open: ``- **#<n>, planning <name>** (only the owner starts it): type `/milestone`: `leads/<n>.md`.`` Only the owner types it: never `kf-next`. At a big context, stop after a pushed step and ask them to type `/milestone` in a new session.
+Say where you are with `kf-now "Planning <name>" --how "Answer the questions in this session."` at each step; a session that already leads other work adds that work's `--ticket`.
 
-## 1. Name and switch
+**Getting full:** push the notes and carry on in this conversation. After a compact, read this page and both files again. `/milestone` is the owner's alone to type, so a plan is never handed to `kf-next`; if this session is lost, `/milestone` alone in a new one picks the plan up from the notes, with nothing to repeat.
 
-Switching comes first and takes a moment.
+## They name work
 
-1. **Name it** from their words: a short plain name; theirs if they gave one. `ms start` with a paused one's name goes back to that one: if they mean a new one, pick another name.
-2. **The one before.** If their words say it is finished, that is the yes: tick each line not met with their words as the proof, then `ms finish "<name>"`. It has no Done list: ask which lines made it done, and write them first (`ms done-list`). If they did not say, and `ms list` says every line is met, ask by name ("Is the Beta finished?") before switching. Otherwise it is paused by the switch, with everything kept.
-3. `ms start "<name>"`. Tell the owner in two lines: the name, and what became of the one before.
-4. [Tell everyone](#tell-everyone).
-5. Write the plan's two files and its index line. If this session already leads other work, stop here: ask the owner to type `/milestone` in a new session.
-6. `kf-now "Planning <name>" --how "Answer the questions in this session."`, with no `--ticket`; again at each step, with `--waits-on owner` when you ask.
+No sort, no grilling.
 
-*Done when* `ms list` shows it current, every live lead is told, and the notes are pushed.
+1. Read each one with its comments, its tickets under it and what it waits on (`gh issue view <t> --json title,body,state,labels,parent,assignees,comments`; `gh api repos/{owner}/{repo}/issues/<t>/sub_issues`). Follow `parent` to the top.
+2. Check what is built already, in the code and the merged PRs: a ticket's own text may be out of date.
+3. **Say so and ask**, before any plan, when it is closed, done already, a PR, on the current Road, a paused Milestone's (go back to that one, or move only this?), or says too little to build from. A Milestone's own map: the current one → [Nothing after it](#nothing-after-it); a paused one → [Go back](#go-back).
 
-## 2. Sort
+*Done when* you can say of each named ticket what is built, what is left and what it waits on. Then [The plan](#the-plan).
 
-One agent sorts all the open work, so the grilling knows what exists. It changes nothing, and neither do you before the owner's yes in step 5.
+## They say what they want
 
-```sh
-kf-agent sort-<n> --job audit --report ~/kaijuflow-notes/milestone-<n>/sort.md "Follow ~/code/KaijuFlow/tools/brain/skills/milestone/sort-brief.md for the Milestone #<n>, <name>. The owner's words: ~/kaijuflow-notes/grill-milestone-<n>.md. Report: ~/kaijuflow-notes/milestone-<n>/sort.md"
-```
+1. **Look first.** Save their words in the grilling's file, make the folder `~/kaijuflow-notes/milestone-<slug>/`, tell the owner the questions come after the search, and start it:
+   ```sh
+   kf-agent sort-<slug> --job audit --report ~/kaijuflow-notes/milestone-<slug>/sort.md "Follow ~/code/KaijuFlow/tools/brain/skills/milestone/sort-brief.md for the Milestone <name>. The owner's words: ~/kaijuflow-notes/grill-milestone-<slug>.md. Report: ~/kaijuflow-notes/milestone-<slug>/sort.md"
+   ```
+   Wait with `kf-wait-agent sort-<slug> ~/kaijuflow-notes/milestone-<slug>/sort.md --review` in the background. Read its summary, `## Decided already`, `## No ticket yet` and `## Ask the owner`; the ticket lists are for the plan.
+2. **Then ask, in this same conversation.** Run the skills `mattpocock-skills:grilling` and `mattpocock-skills:domain-modeling` on what the search could not find out: what they want, and how they will know it is done. Four questions a round at most, whatever the grilling skill says; each with what the answer changes for them, and your suggestion. Nothing left to ask: go straight to the plan. A new or changed word waits in the grilling's file until the yes, then goes into GLOSSARY.md by a PR.
 
-Make the report's folder first. Wait with `kf-wait-agent sort-<n> ~/kaijuflow-notes/milestone-<n>/sort.md --review` in the background, and tell the owner the questions come after it.
+*Done when* every question that could change the plan is answered. Then [The plan](#the-plan).
 
-*Done when* you have read the whole report.
+### Too big for one sitting
 
-## 3. Grill
+Questions are still open when the owner has had enough, or one waits on research or a prototype. You switch to the Wayfinder's way yourself, as the Beta's plan was made (#484), and tell the owner in a line; they choose nothing.
 
-Run the skills `mattpocock-skills:grilling` and `mattpocock-skills:domain-modeling`, with the sort in hand (a change to a planned Milestone needs no new one). Two things to find out: **what they want, and how they will know it is done**. Four questions a round at most, whatever the grilling skill says; each with what the answer changes for them, and your suggestion.
+1. **The map of questions**, off the Road and off the board: `gh issue create --parent 646 --label spec --title "Questions for <name>"`, its text "Destination" (their words), "Decisions so far", "Not yet specified" (what cannot be asked sharply yet) and the path of the plan's lead file.
+2. **One ticket a question** under it, labelled only `wayfinder:grilling`, `wayfinder:research` or `wayfinder:prototype`: the question, what hangs on it, and "Settled by `tools/brain/skills/milestone/SKILL.md`, Too big for one sitting". What waits on another answer is linked `--add-blocked-by`.
+3. **Settle them one at a time**, the first that waits on nothing: claim it; research goes to an agent (`kf-agent ... --job read`, kept in `~/kaijuflow-notes/research/`), the others are talked through here. Then the answer as a comment, the ticket closed, its line in "Decisions so far", and any question that has become sharp gets its ticket.
 
-A changed word goes into GLOSSARY.md in a worktree (`~/code/KF-wt-milestone-<n>`, branch `milestone-<n>`) and in by a PR; the main checkout stays clean.
+*Done when* every question is closed and "Not yet specified" is empty. Then [The plan](#the-plan). After its yes, or when the owner drops the plan, close the map of questions with a comment saying which.
 
-**Too big for one sitting** (questions are still open when the owner has had enough, or one waits on research or a prototype): settle what can be settled and go on with that. Each open question becomes a new ticket in the list of step 5, labelled `wayfinder:grilling` and `ready-for-human`: the question, what hangs on it, and "Answered in a grilling with the owner, by steps 3 to 6 of `tools/brain/skills/milestone/SKILL.md`". What waits on the answer is linked as blocked by it.
+## The safety check
 
-*Done when* the owner agrees you have understood them, and every question is answered or is one of those tickets.
+What happens to everything open and at work, the current Milestone first. Run it before the plan is shown, and again right after the yes.
 
-## 4. Done list and gaps
+1. **Gather:**
+   - `sq look`: the live sessions and their agents, side quests, open PRs, the running check, the allowance;
+   - `herdr agent list`: sessions and agents `sq look` does not name, where the `cwd` is KaijuFlow's or one of its worktrees (the owner's other projects are left alone);
+   - work that is only on this laptop:
+     ```sh
+     git worktree list --porcelain | sed -n 's/^worktree //p' | while read -r w; do c=$(git -C "$w" status --porcelain 2>&1 | wc -l); u=$(git -C "$w" log --oneline HEAD --not --remotes 2>&1 | wc -l); [ "$c$u" = 00 ] || echo "$w ($(git -C "$w" branch --show-current 2>&1)): $c files not committed, $u commits not pushed"; done
+     ```
+2. **The current Milestone.** The default: finished only when its Done list is met and the owner says so (all met and not said: the plan asks "Is the Beta finished?"); else paused, with everything kept. Work on it finishes the ticket it is on, then stops.
+3. **Clashes.** Run `/side-quest`'s clash check (`tools/brain/skills/side-quest/SKILL.md`, "Clash check") on each thing at work, with the new Road's pieces, the first one above all, as the Road it is held against.
+4. **One word and a reason each**, the default unless what you found says otherwise:
+   - **carries on**: on the new Road, or off it with no clash;
+   - **finishes its ticket, then stops**: the current Milestone's. If it clashes with the new first piece, that piece waits for it;
+   - **waits**: off the new Road and in its way: saved now, and linked behind the step it clashes with;
+   - **stops**: only when the owner said so, or the plan drops its work.
 
-1. **Write the Done list**: about three to six lines, each something a check, a log, a test or the owner's own look can prove ("A film starts on the TV within 10 seconds", not "playback is good").
-2. **Trace each line.** Name the tickets that get it there, and the one whose work proves it. Read those tickets, not only the sort's line about them. What the line needs and no ticket holds is a **gap**.
-3. **Close each gap**, one of three ways: ask (it is the owner's choice), write the ticket's text (it is clear), or tell them (nothing to build, such as something to buy or wait for).
+   Unsaved work nobody is on gets a line too: saved on the yes, or left, and why.
 
-Keep the table (line, tickets, proof, gaps and how each was closed) in the grilling's file. *Done when* every line has its tickets and its proof, and every gap was asked, ticketed or told.
+*Done when* everything gathered has its word, and you can name what the first piece waits for, or say nothing. What could not be read counts as a clash until it can be.
 
-## 5. One list, one yes
+## The plan
 
-Show one list in the chat, one line each with a plain reason: every ticket the sort gave a word, once (for a change to a planned Milestone, only what changes).
+One plan in the chat, short enough to take in by ear, for both ways:
 
-1. The Done list.
-2. **On the Road**, in build order: tickets there are, **new** ones, and each **move** from a paused Milestone, which names the one that loses it.
-3. **Drop** and **merge** (into which).
-4. **Side quests**, then **later**.
+1. **The name.** One spec or ticket: its own title, made short. Plain words, nothing in brackets, and no paused Milestone's name (`ms start` would go back to that one).
+2. **What is in, in build order**, one line each: tickets there are, **new** ones, and each **move** from another Milestone, naming the one that loses it. Say what is built already, and which piece starts first.
+3. **What is left out**: what they might expect in it, each with its reason; each ticket to **drop** or **merge** (into which); the rest as a count.
+4. **What done means, as a proposal**: about three to six lines, each something a check, a log, a test or the owner's own look can prove ("A film starts on the TV within 10 seconds", not "playback is good"). Trace each first: the tickets that get it there, and the one whose work proves it. What no ticket holds becomes a new ticket, a question to the owner, or something to tell them. With a Version in it, its bar is asked for, never proposed (rules.md, "Only the owner publishes a Version").
+5. **What happens to the current Milestone and to everything at work**: the safety check's words and reasons, with whatever goes differently from the default first.
 
-Save it in the grilling's file as checkbox lines with the exact write each needs, push, then ask: "Is this the list?" Change what they say and show the changed lines. *Done when* they said yes to the list as it now stands, quoted in the file.
+Save it in the grilling's file, each line with the exact write it needs, and push. Then ask: **is this what done means, and is there anything to add, cut or change?** Any line can change, those of the safety check too. Show the changed lines again, as often as they like; a change to what is in, or to its order, runs the safety check's step 3 again.
 
-## 6. Write it
+*Done when* they said a plain yes to the plan as it now stands, quoted in the file with the date. A yes with a change in it is a change.
 
-Work down the saved list, ticking each line as GitHub shows it done. Picked up half-way, look at the tracker before each write: a new ticket may be there already.
+## On the yes
 
-- **The Done list:** `ms done-list "<name>" "<line>" ...`, the whole list.
-- **On the Road:** `gh issue edit <t> --parent <n>`; a new one `gh issue create --parent <n> --label ready-for-agent` (or `ready-for-human`), with criteria that can be checked. Take `side-quest` off. Their order is blocked-by links. A spec moves whole, with its tickets under it.
-- **Side quest:** label `side-quest`, and not under a Milestone's map: one left over from a finished Milestone goes under #646. One that follows another is blocked by it.
-- **Later:** take `side-quest` off; a leftover of a finished Milestone goes under #646, the rest stay where they are.
-- **Drop:** `gh issue close <t> --reason "not planned" --comment "<why, and the owner's yes quoted with the date>"`.
-- **Merge:** copy what only it holds into the other ticket, then `gh issue close <t> --duplicate-of <other> --comment "<the same>"`.
-
-A ticket a live session is on keeps its claim and its worktree; tell that session where its ticket went.
-
-Then end the plan: the index's Goal says the Milestone and that its Road is approved, `Paused with` comes off the lines of work that has a new place, `leads/<n>.md` and its index line are removed, the notes are pushed, `kf-now clear`. Run `ms list` after the last ticket is moved: the board reads GitHub again and shows the path within a minute. Then tell the owner what is on the board and, in a code block, the words that start the first step (`work on #<t>`).
-
-*Done when* every line of the list is ticked, `ms list` shows the Done list, and `python3 -I tools/brain/frontier.py` offers the first step and names nothing as waiting for the next sort.
+Follow [on-the-yes.md](on-the-yes.md) to its end: look again, switch and tell everyone, write it, start the first piece. The owner types nothing more.
 
 ## Go back
 
-1. The one before: as in step 1.2.
-2. `ms back "<name>"`. It frees that Milestone's tickets and names any a live session is still on.
-3. [Tell everyone](#tell-everyone).
-4. Tell the owner what is current, its Done list, and the words that start its next step. It comes back as they left it: no new sort. A half-way plan (`leads/<n>.md`) carries on from its step if they want to.
+Read the paused Milestone's map, its open tickets and its leads' files. It comes back as they left it, with no sort and no questions. Then [The plan](#the-plan) in short: its Done list as it stands, its next piece, what happens to the current one, and the safety check's findings. One yes, then [On the yes](#on-the-yes) with `ms back <n>`; it frees that Milestone's tickets and names any a live session is still on. Of step 3 only what the owner changed.
 
-## Tell everyone
+## Nothing after it
 
-After every switch:
-
-1. **The index** (`~/kaijuflow-notes/NEXT_SESSION.md`): its Goal names the new Milestone and what became of the one before. Each "Next command" line of the one before's open work (its plan's line too) stays, its bold name now starting `Paused with <name>: `, as in ``- **Paused with the Beta: #574, the Updater**: `...`: `leads/574.md`.``: the start page then offers it to no new session. Going back takes those words off again; so does step 6 for work the owner gave a new place. Work is a Milestone's when its ticket is under that map, at any depth (`gh issue view <t> --json parent`). Lead files stay as they are. Push.
-2. **Each live lead** (`python3 -I tools/brain/sidequest.py look`, "At work"; not this session), each session in `herdr agent list` with no name whose `cwd` is `~/code/KaijuFlow` (by its `pane_id`), and each agent at work on the one before that no live lead leads:
-   ```sh
-   herdr agent prompt <session> "The owner switched the Milestone to <name>; <the one before> is <paused|finished>. Do what ~/code/KaijuFlow/docs/agents/resume.md says under 'When the Milestone is switched'."
-   ```
-   One that is at a question refuses it (`agent_blocked`): tell the owner which session, and that it has not heard.
-
-## Stop it now
-
-Work on a paused Milestone finishes the ticket it is on. On "stop it now" it stops at once, with its work saved:
-
-1. Send each session on it the same message, ending "The owner says: stop it now."
-2. Wait until each is saved: its branches pushed, its tickets saying where the work is and held by nobody. One that cannot answer (its pane gone, a usage limit, at a question): do it for it, from its worktree, by the same steps.
-3. Tell the owner what stopped and where each piece is.
-
-*Done when* `sidequest.py look` shows nobody at work on the paused Milestone and none of its open tickets has an assignee.
+1. A plan is half-way (`leads/milestone-*.md`, or the current Milestone has no Done list or no step yet): say where it stopped. A live session is on it (`sq look`, `herdr agent list`): say which, and leave it there. Its file quotes the owner's yes to the whole plan: carry on with [on-the-yes.md](on-the-yes.md) at once. Else offer first to carry on planning.
+2. Say where they are, from `ms list`: the current one with its Done list, the paused ones, the finished ones with their dates.
+3. Offer **two or three things that could come next**, numbered, each with its reason: what the current Done list still needs and no open step holds, a paused one worth going back to, a spec that is ready (`python3 -I tools/brain/frontier.py`, the open specs, the index's "Next command" lines, `owner-todo.md`). Read a ticket before you offer it.
+4. Ask which, or what else they want. Their pick is the start of a plan, not its yes: take its way from the top of this page.
