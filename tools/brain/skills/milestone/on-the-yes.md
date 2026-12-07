@@ -1,6 +1,6 @@
 # On the yes
 
-The owner said a plain yes to the whole plan of [SKILL.md](SKILL.md), and it is quoted in the grilling's file; without that, go back there. You do all of this; the owner types nothing more. `ms`, `sq` and `<slug>` are as there. Tick each line of the saved plan as it is done. Picked up half-way, look at the tracker before each write, and carry on without asking for the yes again.
+The owner said [the yes](SKILL.md#the-yes), and it is quoted in the grilling's file; without that, go back there. You do all of this; the owner types nothing more. `ms`, `sq` and `<slug>` are as in SKILL.md. Tick each line of the saved plan as it is done. Picked up half-way, look at the tracker before each write. If the owner says "wait", stop: [A half-way plan](SKILL.md#a-half-way-plan).
 
 ## 1. Look again
 
@@ -21,6 +21,8 @@ Run [the safety check](SKILL.md#the-safety-check) once more, and `ms list`. Some
 
 - **The Done list:** `ms done-list "<name>" "<line>" ...`, the whole list; `ms tick` what is proved already.
 - **On the Road:** `gh issue edit <t> --parent <n>`; a new one `gh issue create --parent <n> --label ready-for-agent` (or `ready-for-human`), with criteria that can be checked. Take `side-quest` off. Their order is blocked-by links. A spec moves whole, with its tickets under it.
+- **The first piece is a spec with no tickets:** make them now, as sub-issues of it, by steps 1 to 3 and 5 of the file `ls ~/.claude/plugins/cache/*/mattpocock-skills/*/skills/*/to-tickets/SKILL.md | sort -V | tail -1` names. The yes stands for its step 4; ask the owner only what the spec leaves open.
+- **It builds on top of unmerged work:** say so on its ticket, with the branch it starts from.
 - **Later:** a leftover of a finished Milestone that the sort put there goes under #646; the rest stay where they are.
 - **Drop:** `gh issue close <t> --reason "not planned" --comment "<why, and the owner's yes quoted with the date>"`.
 - **Merge:** copy what only it holds into the other ticket, then `gh issue close <t> --duplicate-of <other> --comment "<the same>"`.
@@ -31,19 +33,19 @@ A ticket a live session is on keeps its claim and its worktree; tell that sessio
 
 ## 4. Start the first piece
 
-1. **Saved?** Run the safety check's worktree list again. Every piece of the old work is on GitHub: a session still finishing its ticket has pushed since you told it, and one that stopped or waits has nothing left on the list. Save what nobody is on, where the plan says so: look at what it holds first (no secrets; not in `main` already), commit it as `wip: ...` and push its branch (one with no branch: `git switch -c saved-<folder>`).
-2. **Clashes?** Hold the first piece against what is still at work. If it must wait, link it (`gh issue edit <t> --add-blocked-by <x>`), tell the owner what it waits for, and wait in the background until that ticket is closed or nobody holds it, then do this step again from 1:
+1. **Saved?** Run the safety check's worktree list again. Every piece of the old work is on GitHub: each session you told has pushed since, its half-done files on a `wip-...` branch. One that has not heard counts as unsaved: the first piece waits, and the owner is told which session needs their answer. Save what nobody is on, where the plan says so, if it is not in `main` already: `docs/agents/resume.md`, "Save half-done work".
+2. **Clashes?** Hold the first piece against what is still at work. If it must wait, link it (`gh issue edit <t> --add-blocked-by <x>`), tell the owner what it waits for, and wait in the background until that ticket is closed or nobody holds it, then do this step again from 1. What the plan says to finish first must be in `main`: leave out the `or (...)`, so that only its closing ends the wait.
    ```sh
    until [ "$(gh issue view <x> --json state,assignees -q '.state == "CLOSED" or (.assignees | length == 0)')" = true ]; do sleep 60; done
    ```
    Work with no ticket, or one nobody claimed: wait for its agent (`kf-wait-agent <agent>`) instead.
-   Given up but not closed: its work is saved, so take the link off.
+   Given up but not closed: its work is not in `main`. Hold the piece against its branch again: no clash, take the link off; a clash the plan did not settle goes to the owner, with the two choices of the safety check.
 3. **End the plan's notes:** `leads/milestone-<slug>.md` and its index line go; the first piece gets its own "Next command" line, and the Goal says the Road is approved. Push.
 4. **Start it**, and tell the owner which piece started and where:
    - a live session is on it already: it carries on there;
    - it needs the owner (`ready-for-human`, a grilling): begin it here, with them;
    - a ticket: `kf-now clear`, then `kf-next "work on #<t>"`;
-   - a spec with tickets: the same with `kf-next --raw "/mattpocock-skills:implement-spec #<t>"`. A spec without any: `kf-next --raw "/mattpocock-skills:to-tickets #<t>"` comes first.
+   - a spec: the same with `kf-next --raw "/mattpocock-skills:implement-spec #<t>"`.
 
    `kf-next` closes this pane: add `--stay`, and leave out `kf-now clear`, when this session still leads other work. If it refuses, put right what it names and run it again.
 

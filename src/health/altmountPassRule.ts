@@ -11,7 +11,7 @@
 
 import type { ArchiveInfo } from '../archive/index.js';
 import { hasVideoContent } from '../archive/index.js';
-import { VIDEO_EXTENSIONS } from './fileClassifier.js';
+import { VIDEO_EXTENSIONS, type ArchiveRelease } from './fileClassifier.js';
 
 /** The NZB's archive files, as the health check names them: the part whose header it read, and every archive file. */
 export interface ArchiveNames {
@@ -46,9 +46,9 @@ function isPlainPiece(name: string): boolean {
 /**
  * Why AltMount can't stream this archive, or null when it can. `info` is the
  * archive inspection (null when no provider could read the header); `names`
- * the NZB's archive files; `password` is the NZB's password, if it has one.
+ * the NZB's archive files; `release` the release they are; `password` is the NZB's password, if it has one.
  */
-export function whyAltMountCannotStream(info: ArchiveInfo | null, names: ArchiveNames, password?: string): string | null {
+export function whyAltMountCannotStream(info: ArchiveInfo | null, names: ArchiveNames, release: ArchiveRelease, password?: string): string | null {
   if (!info) return 'Archive header unreadable';
   // Encrypted with or without a password: not seen to play.
   if (info.encrypted) return password ? 'Encrypted archive (password in NZB)' : 'Encrypted archive (no password)';
@@ -62,7 +62,7 @@ export function whyAltMountCannotStream(info: ArchiveInfo | null, names: Archive
   if (info.format === 'unknown' || info.files.length === 0) return 'Archive header unreadable';
   // AltMount: "Only uncompressed files are supported".
   if (info.compression !== 'stored') return 'Compressed archive';
-  if (!hasVideoContent(info)) return 'No video files in archive';
+  if (!hasVideoContent(info, release)) return 'No video files in archive';
   return null;
 }
 

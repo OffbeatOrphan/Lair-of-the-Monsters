@@ -129,7 +129,7 @@ def _step(st, waiters, path_of, here):
     title = f'<a href="{e(st["url"])}" target="_blank" rel="noopener">{e(st["title"])}</a>' if st['url'] else e(st['title'])
     sub = ''
     if st.get('left_over'):
-        sub = '<div class="sub">Left over: waits for the next sort.</div>'
+        sub = '<div class="sub">Left over: for a side quest or a later Milestone.</div>'
     elif st['state'] == bs.NOT_A_TICKET:
         sub = f'<div class="sub">{e(st["purpose"] or bs.STATES[bs.NOT_A_TICKET])}</div>'
     elif st['state'] != bs.DONE:
