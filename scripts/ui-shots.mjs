@@ -71,13 +71,19 @@ try {
   const newVersion = async (page) => {
     const file = path.join(root, 'config/newest-version.json');
     fs.writeFileSync(file, JSON.stringify({ version: '9.0.0', lookedAt: new Date().toISOString(), place: 'https://releases.invalid/list', notes: [
-      '## KaijuFlow 9.0.0', '', 'Made-up notes for the shots.', '', '### What is in it', '', '- **Faster lists:** a slow indexer no longer holds up the others.',
+      '## KaijuFlow 9.0.0', '', 'Made-up notes for the shots.', '', '### What you need', '', '- A made-up computer', '', '### Install', '', 'A made-up line.', '', '### What is in it', '', '- **Faster lists:** a slow indexer no longer holds up the others.',
       '- **Playback:** a film that stopped halfway now goes on with the next Source.', '', '<details><summary>Every pull request in this Version (2)</summary>', '',
       '- #1 A made-up change', '- #2 Another made-up change', '', '</details>'].join('\n') }));
     await page.reload();
     await page.getByRole('region', { name: 'New Version' }).waitFor();
     fs.rmSync(file);
     await page.waitForLoadState('networkidle');
+  };
+  /** The Kaiju Version Helper cannot be repaired (#704), from the page's next load. */
+  const brokenHelper = (page) => {
+    const url = 'https://github.com/ReyesPascal/KaijuFlow/releases/download/v0.1.2/kaijuflow.py';
+    return page.route('**/api/helper', (r) => r.fulfill({ json: {
+      line: `python3 -c "import urllib.request; urllib.request.urlretrieve('${url}', 'kaijuflow.py')" && sudo python3 -I kaijuflow.py repair v0.1.2` } }));
   };
   const whatChanged = async (page) => {
     await page.getByRole('region', { name: 'New Version' }).getByRole('button', { name: 'What changed' }).click();
@@ -86,7 +92,8 @@ try {
   };
   const states = {
     '/status': { 'new-version': async (page) => { await signIn(page); await newVersion(page); }, // signed out, there is no line
-      'what-changed': whatChanged },
+      'what-changed': whatChanged,
+      'new-version-and-repair': async (page) => { await brokenHelper(page); await newVersion(page); await page.getByLabel('Repair line').waitFor(); } },
     // The login (owner, 2026-12-01): the recovery key after a change, "Forgot your login?" signed out, and sign-in off.
     '/account': {
       'new-key': async (page) => {
@@ -122,9 +129,7 @@ try {
     // The line to paste when the Kaiju Version Helper cannot be repaired (#704), which every page shows.
     '/usenet': {
       'helper-broken': async (page) => {
-        const url = 'https://github.com/ReyesPascal/KaijuFlow/releases/download/v0.1.2/kaijuflow.py';
-        await page.route('**/api/helper', (r) => r.fulfill({ json: {
-          line: `python3 -c "import urllib.request; urllib.request.urlretrieve('${url}', 'kaijuflow.py')" && sudo python3 -I kaijuflow.py repair v0.1.2` } }));
+        await brokenHelper(page);
         await page.reload();
         await page.getByLabel('Repair line').waitFor();
       },

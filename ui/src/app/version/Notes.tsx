@@ -1,6 +1,7 @@
 // A Version's notes (#576). They are not signed, so they are text and never a page's code: React writes every piece as
-// text, and no link, picture or tag in them becomes one. Only the marks GitHub's page would not show are left out
-// (headings, bullets, bold, code, remarks, the fold around the list of pull requests), so they read as on that page.
+// text, and no link, picture or tag in them becomes one. The marks GitHub's page would not show are left out (headings,
+// bullets, bold, code, remarks, folds), and so is what a person who already has KaijuFlow does not need: the sections
+// What you need and Install, and the folded list of every pull request.
 import { useState } from 'react';
 import { Button } from '@/components/form';
 import { Dialog } from '@/components/Dialog';
@@ -8,26 +9,57 @@ import type { Newest } from './newest';
 
 const plain = (s: string) => s.replace(/\*\*([^*]+)\*\*/g, '$1').replace(/`([^`]+)`/g, '$1');
 
+/** The sections a person who already has KaijuFlow does not need (DEVELOPING.md, "How a Version is made"). */
+const LEFT_OUT = /^(what you need|install)$/i;
+
+interface Piece {
+  as: 'head' | 'bullet' | 'text';
+  text: string;
+}
+
+/** The notes' lines as text, without the LEFT_OUT sections and the folded list of every pull request. */
+function pieces(notes: string): Piece[] {
+  const out: Piece[] = [];
+  let code = false; // between ``` lines, where # starts no heading
+  let leftOut = 0; // the level of the heading whose section is being left out
+  let pullRequests = false;
+  for (const l of notes.replace(/<!--[\s\S]*?-->/g, '').replace(/^<details>\s*<summary>/gm, '<details><summary>').split(/\r?\n/)) {
+    if (/^\s*```\w*\s*$/.test(l)) {
+      code = !code;
+      continue;
+    }
+    const fold = code ? null : /^<details><summary>(.*)<\/summary>\s*$/.exec(l);
+    const head = code ? null : /^(#{1,6})\s+(.*?)(?:\s+#+)?\s*$/.exec(l);
+    if (!code && l.trim() === '</details>') {
+      pullRequests = false;
+      continue;
+    }
+    if (fold && /^every pull request\b/i.test(fold[1])) pullRequests = true;
+    if (head && !pullRequests && (!leftOut || head[1].length <= leftOut)) leftOut = LEFT_OUT.test(plain(head[2])) ? head[1].length : 0;
+    if (leftOut || pullRequests || !l.trim()) continue;
+    const bullet = code ? null : /^\s*[-*]\s+(.*)$/.exec(l);
+    if (head || fold) out.push({ as: 'head', text: plain(head?.[2] ?? fold![1]) });
+    else if (bullet) out.push({ as: 'bullet', text: plain(bullet[1]) });
+    else out.push({ as: 'text', text: code ? l : plain(l) });
+  }
+  return out;
+}
+
 function Notes({ text }: { text: string }) {
-  const lines = text.replace(/<!--[\s\S]*?-->/g, '').split(/\r?\n/)
-    .filter((l) => l.trim() && !/^\s*(```\w*|<\/details>)\s*$/.test(l));
-  if (lines.length === 0) return <p className="m-0">This Version came without notes.</p>;
+  const shown = pieces(text);
+  if (shown.length === 0) return <p className="m-0">This Version came without notes.</p>;
   return (
     // Takes focus, so the keyboard scrolls long notes.
     <div role="group" aria-label="Notes" tabIndex={0} className="flex flex-col gap-2 [overflow-wrap:anywhere]">
-      {lines.map((l, i) => {
-        const head = /^#{1,6}\s+(.*)$/.exec(l) ?? /^<details><summary>(.*)<\/summary>$/.exec(l.trim());
-        if (head) return <h3 key={i} className="m-0 mt-3 text-[14px] leading-5 font-bold first:mt-0">{plain(head[1])}</h3>;
-        const bullet = /^\s*[-*]\s+(.*)$/.exec(l);
-        if (bullet) {
-          return (
-            <p key={i} className="m-0 flex gap-2">
-              <span aria-hidden>•</span>
-              <span className="min-w-0">{plain(bullet[1])}</span>
-            </p>
-          );
-        }
-        return <p key={i} className="m-0">{plain(l)}</p>;
+      {shown.map((p, i) => {
+        if (p.as === 'head') return <h3 key={i} className="m-0 mt-3 text-[14px] leading-5 font-bold first:mt-0">{p.text}</h3>;
+        if (p.as === 'text') return <p key={i} className="m-0">{p.text}</p>;
+        return (
+          <p key={i} className="m-0 flex gap-2">
+            <span aria-hidden>•</span>
+            <span className="min-w-0">{p.text}</span>
+          </p>
+        );
       })}
     </div>
   );
