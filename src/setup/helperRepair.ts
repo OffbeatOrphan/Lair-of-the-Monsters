@@ -13,11 +13,9 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
-import { isNewer, isVersion, readJson } from './newestVersion.js';
+import { ALIVE_FILE, NEW_HELPER, isNewer, isVersion, readJson } from './newestVersion.js';
 
-const ALIVE_FILE = 'helper-alive';
 const NEWEST_FILE = 'newest-version.json';
-const NEW_HELPER = 'new-helper';
 /** When a helper was last fetched, or tried to be: { at, left, tag? }. */
 const STATE_FILE = 'helper-repair.json';
 const LOOK_MS = 60_000;
