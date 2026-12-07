@@ -55,6 +55,13 @@ test('a release with "Sample" in its own name is picked from as before', () => {
   assert.equal(picked('The.Sample.2026.1080p', 'The.Sample.2026.1080p.mkv', 'Trailer.mkv'), 'The.Sample.2026.1080p.mkv');
 });
 
+test('a release with "Sample" in its own name is not played from its own sample (#624)', () => {
+  const film = 'The.Sample.2026.1080p-GRP';
+  assert.equal(picked(film, `${film}-sample.mkv`, `${film}.mkv`), `${film}.mkv`);
+  assert.equal(picked(film, 'grp-sample.mkv', `${film}.mkv`), `${film}.mkv`);
+  assert.equal(picked(film, 'The.Sample-sample.mkv', 'The.Sample.mkv'), 'The.Sample.mkv');
+});
+
 test('only the whole word is a sample, and only in the file\'s own name', () => {
   assert.equal(picked('Movie.2026.1080p', 'Free.Samples.mkv', 'Other.mkv'), 'Free.Samples.mkv');
   assert.equal(picked('Movie.2026.1080p', 'movie_SAMPLE_clip.mkv', 'movie_full.mkv'), 'movie_full.mkv');
