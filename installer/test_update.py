@@ -460,7 +460,7 @@ class GoingBack(Update):
         self.fails_and_goes_back('could not be stopped: cannot stop', stop_fails='cannot stop')
         self.assertNotIn('copies/', self.folder_now())
         self.setUp()
-        self.fails_and_goes_back('KaijuFlow 0.1.2 did not start: unhealthy', up_fails_for={'0.1.2': 'unhealthy'})
+        self.fails_and_goes_back('KaijuFlow 0.1.2 did not start: unhealthy. KaijuFlow 0.1.1 works again.', up_fails_for={'0.1.2': 'unhealthy'})
 
     def test_a_copy_that_fails_leaves_the_settings_untouched_and_no_half_copy(self):
         self.b(helper(then="def copy_entry(*a, _real=copy_entry):\n    _real(*a)\n    if a[-1] == 'config.json':\n"

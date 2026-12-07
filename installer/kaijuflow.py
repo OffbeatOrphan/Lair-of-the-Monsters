@@ -2307,7 +2307,7 @@ class Update:
         for name in (BEFORE, NOW):
             shutil.rmtree(os.path.join(self.laptop.system_path(HELPER_PLACE), f'.{name}.new'), ignore_errors=True)
         self.remove(BEGUN)
-        return f'{why} {how}'
+        return f"{why if why.endswith(('.', '!', '?', '…')) else f'{why}.'} {how}"  # Docker's words may end without a full stop
 
     def has_copy(self, name):
         """Whether the copy begun.json names is there, whole, and not put back yet. If not, B was never started, or A has its
