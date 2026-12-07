@@ -1,6 +1,6 @@
 ---
 name: side-quest
-description: Searches the open work off the Road for what fits now and starts only what you pick; or your own idea after it; `/side-quest #n` picks one up.
+description: Searches the open work off the Road for what fits now and starts only what you pick; or your own idea after it; `/side-quest 1 3` accepts those numbers of the status board's box; `/side-quest #n` picks one up.
 disable-model-invocation: true
 ---
 
@@ -14,7 +14,8 @@ Which branch:
 
 - **Nothing after it** (or "ideas") → [Search](#search), at once, with no question first.
 - **Their own words** ("fix the colours") → [Their own](#their-own).
-- **`#n`** → [Clash check](#clash-check) on that ticket, then [Start](#start). Typing its number is the owner's word for it. The check may find that its work is already done: then say so and ask whether to close it.
+- **Numbers** (`1 4 3`, "accept quests one, four and three", a single bare `1`, or several tickets, `#624 #451`) → [Accept](#accept).
+- **One `#n`** → [Clash check](#clash-check) on that ticket, then [Start](#start). Typing its number is the owner's word for it. The check may find that its work is already done: then say so and ask whether to close it.
 
 ## Clash check
 
@@ -44,6 +45,17 @@ Something `sq look` could not read counts as a clash of its kind until it can be
 1. Each picked ticket gets its place and label (Start, step 2).
 2. Quests that run **in order** are one line, each linked behind the one right before it, the third behind the second: `gh issue edit <n> --add-blocked-by <the one before>`. Then `sq pick <n> ...` with all but the first. The board shows them "Next in line" until their turn. One the owner drops since: `sq unpick <n>`, take its link off (`--remove-blocked-by`), and link the one behind it to the one before it.
 3. [Start](#start): a single quest, the first of an order, or every quest of a group that runs side by side or together. A picked stuck PR is repaired on its own branch, with no ticket to take.
+
+## Accept
+
+The owner picked by the numbers beside the Available quests in the board's Side quests box.
+
+1. **What they are:** `sq look` prints the same numbers (`1. #850 ...`). A number written with `#`, or higher than the box's last one, is a ticket; any other is the box's. A ticket that is not in the box: read it as in Search, step 2.
+2. **Clash check** each, and work out how they run (together, side by side, in order) as in Search, step 3. One that clashes, is gone, is started already or waits on work that is not among them drops out; the rest go on.
+3. **Say it back**, since the box may have changed since they looked: each quest by its name, how they run and why, and each one that dropped out, with the reason. Then ask for one yes. Nothing is written before it.
+4. On their yes, [**They pick**](#search), steps 1 to 3, with those. The board shows them under Accepted: in order as one path, side by side as a path each.
+
+*Done when* every number they typed is started, in line, or dropped with its reason said.
 
 ## Their own
 

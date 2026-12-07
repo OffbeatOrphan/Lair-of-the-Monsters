@@ -258,8 +258,8 @@ class GatherTheWholeBoard(unittest.TestCase):
         self.assertNotIn('no AI usage', page)
         self.assertEqual(snap['side_quests'], s.SIDE_QUESTS)
         self.assertEqual(snap['chores'], s.CHORES)
-        self.assertIn("Fix PR #831 : it conflicts with main and its checks failed, so it can't merge. An agent does it. Say: fix PR #831 #850 Tidy the lamp test "
-                      'names Say: /side-quest #850 #851 Spell the wick sizes one way', text_of(section(page, 'side')))
+        self.assertIn("Fix PR #831 : it conflicts with main and its checks failed, so it can't merge. An agent does it. Say: fix PR #831 2 #850 Tidy the lamp test "
+                      'names Type /side-quest 1 2 in a new session to accept some. #851 Spell the wick sizes one way', text_of(section(page, 'side')))
         self.assertIn('Delete the merged branches Say in any session: delete the 37 merged branches (#860) Answer the lamp shop '
                       'check-in Say in any session: the lamp shop check-in is fine (#861)', text_of(section(page, 'chores')))
 

@@ -54,11 +54,11 @@ def _acyclic(links):
     return kept, held_by
 
 
-def _keys(items):
+def keys_of(items):
     """Every step key of a path's items, barriers opened, in order."""
     for it in items:
         if it['kind'] == 'barrier':
-            yield from _keys(it['items'])
+            yield from keys_of(it['items'])
         else:
             yield it['key']
 
@@ -128,7 +128,7 @@ def paths(steps, links, done=(), first=None):
             above += [it for it in inner if it['kind'] == 'barrier' and it['holder'] in ks]
             rest = [it for it in inner if it not in above]
             items += above
-            if any(key not in done for key in _keys(rest)):
+            if any(key not in done for key in keys_of(rest)):
                 items.append({'kind': 'barrier', 'holder': k, 'lifted': False, 'items': rest})
             else:
                 items += rest
@@ -137,11 +137,11 @@ def paths(steps, links, done=(), first=None):
     def after_its_holders(items):
         """A step whose holders on its path are all done comes after every one of them (owner-2): moved, with its own
         barrier, to just after the last of them drawn."""
-        for k in list(_keys(items)):
-            hs = [h for h in held_by.get(k, []) if h in set(_keys(items))]
+        for k in list(keys_of(items)):
+            hs = [h for h in held_by.get(k, []) if h in set(keys_of(items))]
             if len(hs) < 2 or any(h not in done for h in hs):
                 continue
-            order = list(_keys(items))
+            order = list(keys_of(items))
             last = max(hs, key=order.index)
             if order.index(k) > order.index(last):
                 continue
@@ -439,7 +439,7 @@ def read_quest(maps, extra=None, now=None, agents=(), leads=None, issues=None, s
         if st['state'] not in (bs.DONE, bs.WORKING):
             st.update(state=bs.HELD if st['number'] else bs.NOT_A_TICKET, what_to_do='', waits_on=[], left_over=True)
 
-    order = [k for path in paths(keys, links, done) for k in _keys(path)]
+    order = [k for path in paths(keys, links, done) for k in keys_of(path)]
     def labelled(ks, labels):
         return [k for k in ks if _labels(nodes[k]) & labels]
     free = [k for k in order if steps[k]['state'] == bs.FREE]

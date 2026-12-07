@@ -236,8 +236,8 @@ class StuckPrs(unittest.TestCase):
     def test_a_side_quest_someone_is_on_has_nothing_to_say(self):
         side = [s.issue_answer(850, 'Tidy the lamp names', '')]
         self.assertIn('Being worked on: a1.', Board([SPEC], side=side, agents=[agent('a1', 850)]).box('side'))
-        self.assertNotIn('/side-quest #850', Board([SPEC], side=side, agents=[agent('a1', 850)]).box('side'))
-        self.assertIn('/side-quest #850', Board([SPEC], side=side).box('side'))
+        self.assertNotIn('in a new session to accept', Board([SPEC], side=side, agents=[agent('a1', 850)]).box('side'))
+        self.assertIn('/side-quest 1', Board([SPEC], side=side).box('side'))
 
 
 class ALeadOffTheRoad(unittest.TestCase):

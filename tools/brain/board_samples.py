@@ -144,13 +144,26 @@ PRS = [
      'ci': 'PENDING', 'rerun': False, 'updated': '2026-12-03T01:00:00Z', 'purpose': '', 'closes': [],
      'url': f'https://github.com/{REPO}/pull/832'},
 ]
+def side_quest(number, title, state, on='', say='', **more):
+    return {'kind': 'issue', 'number': number, 'title': title, 'url': url(number), 'why': '', 'on': on, 'saved': '', 'state': state,
+            'say': say, 'accepted': False, 'linked': False, 'place': None, **more}
+
+
 SIDE_QUESTS = [
-    {'kind': 'pr', 'number': 831, 'title': 'Wicks: merge the two lists', 'url': PRS[0]['url'],
-     'why': 'it conflicts with main and its checks failed', 'on': '', 'state': bs.FREE, 'say': 'fix PR #831'},
-    {'kind': 'issue', 'number': 850, 'title': 'Tidy the lamp test names', 'url': url(850), 'why': '', 'on': '', 'saved': '',
-     'state': bs.FREE, 'say': '/side-quest #850'},
-    {'kind': 'issue', 'number': 851, 'title': 'Spell the wick sizes one way', 'url': url(851), 'why': '', 'on': '', 'saved': '',
-     'state': bs.DONE, 'say': ''},
+    side_quest(831, 'Wicks: merge the two lists', bs.FREE, say='fix PR #831', place=1, kind='pr', url=PRS[0]['url'],
+               why='it conflicts with main and its checks failed'),
+    side_quest(850, 'Tidy the lamp test names', bs.FREE, say='/side-quest #850', place=2),
+    side_quest(851, 'Spell the wick sizes one way', bs.DONE),
+]
+# the box with every kind (#656): two accepted in order, one beside them, one saved; two free to start and one that waits
+ALL_SIDE_QUESTS = [
+    side_quest(852, 'Lamp sizes in the list', bs.WORKING, 'Being worked on: lead-7.', accepted=True, linked=True),
+    side_quest(853, 'Lamp sizes on the box', bs.NEXT, 'Next in line, after #852.', accepted=True),
+    side_quest(854, 'A hook for the ladder', bs.WORKING, 'Being worked on: build-854.', accepted=True),
+    side_quest(855, 'A map of the shop', bs.FREE, say='/side-quest #855', saved='branch side-855, the drawing is left.', accepted=True),
+    *SIDE_QUESTS[:2],
+    side_quest(856, 'Sort the old wicks', bs.HELD, 'Waits on #812 The token bucket.'),
+    SIDE_QUESTS[2],
 ]
 CHORES = [
     {'number': 860, 'title': 'Delete the merged branches', 'url': url(860), 'say': 'delete the 37 merged branches (#860)'},
