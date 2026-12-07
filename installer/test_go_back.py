@@ -122,10 +122,11 @@ class AGoodGoingBack(GoBack):
         self.assertEqual(copy, self.bs_folder)
         self.assertEqual(self.folder_now()[self.AS_COPY + 'config/config.json'], '{"made": "up"}')
 
-    def test_the_newest_copy_an_update_made_of_a_is_the_one(self):
-        self.mine('copies/2026-01-01-120000-0.1.1/config/config.json', 'of an update to B that failed')
-        self.mine('copies/2026-01-01-120000-0.1.1/MADE-BY-AN-UPDATE.txt', '')
-        self.mine('copies/2031-01-01-120000-0.1.1/config/config.json', 'the one the install made')
+    def test_the_copy_this_update_made_is_the_one_also_when_its_user_keeps_it_for_good(self):
+        for name in ('2026-01-01-120000-0.1.1', '2031-01-01-120000-0.1.1'):  # the clock was ahead
+            for file in ('config/config.json', 'altmount/altmount.db', 'MADE-BY-AN-UPDATE.txt'):
+                self.mine(f'copies/{name}/{file}', 'of an update to B that failed')
+        os.remove(os.path.join(self.folder, self.AS_COPY, 'MADE-BY-AN-UPDATE.txt'))  # as that file says
         self.go_back()
         self.is_back()
 
@@ -151,7 +152,9 @@ class AGoodGoingBack(GoBack):
             self.assertEqual(json.load(f)['version'], '0.1.2')
         self.click()
         self.assertEqual((self.told()['state'], self.laptop.runs(), self.facts()['before']), ('updated', '0.1.2', '0.1.1'), self.said)
-        self.assertEqual(self.inside('before'), {**self.a_now, 'kaijuflow-helper.service': self.unit})
+        self.assertEqual(self.inside('before'), {
+            **self.a_now, 'kaijuflow-helper.service': self.unit, 'copy': self.at('before/copy')})
+        self.assertIn(self.at('before/copy').decode(), self.copies())
         self.go_back()
         self.is_back()
 
@@ -167,9 +170,11 @@ class TheVersionBefore(GoBack):
         self.assertEqual(self.facts()['port'], 1400)
 
     def test_without_a_whole_copy_of_it_there_is_none_and_a_request_changes_nothing(self):
-        for gone in ('altmount', 'MADE-BY-AN-UPDATE.txt', ''):
+        for gone in ('altmount', ''):
             with self.subTest(gone=gone):
                 self.setUp()
+                for name in ('config/config.json', 'altmount/altmount.db', 'MADE-BY-AN-UPDATE.txt'):
+                    self.mine(f'copies/2026-01-01-120000-0.1.1/{name}', 'of an update to B that failed')
                 copy = os.path.join(self.folder, self.AS_COPY)
                 os.rename(os.path.join(copy, gone), os.path.join(self.home, 'elsewhere'))
                 self.go_back(3)
@@ -452,7 +457,7 @@ class AnUpdateNotEndedYet(Update):
     def test_the_last_working_helper_it_still_needs_is_kept(self):
         """An update to B failed, and the disk is too full to put A's helper back: going back to 0.1.0 waits for that."""
         for name in ('config/config.json', 'altmount/altmount.db', 'MADE-BY-AN-UPDATE.txt'):
-            self.mine(f'copies/2026-12-01-120000-0.1.0/{name}', '')
+            self.mine(f'copies/{self.COPY_BEFORE}/{name}', '')
         full = full_disk(self.laptop, links=False)
         self.laptop.fill = full.__enter__
         self.b(helper(OTHER_UNIT, then='def update(laptop, *_):\n    laptop.fill()\n    raise OSError("the disk is full")'))

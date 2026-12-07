@@ -188,6 +188,9 @@ class FakeLaptop(kaijuflow.Laptop):
             raise kaijuflow.NotThere('Not Found')
         return self.downloads[url][:biggest]
 
+    def ask_kaijuflow(self, port, page, limit, biggest):
+        return self.download(f'http://localhost:{port}{page}', limit, biggest)
+
     def kaijuflow_answers(self, url):
         port = int(url.split(':')[2].split('/')[0])
         if self.answers_after is None or port != self.started_port():

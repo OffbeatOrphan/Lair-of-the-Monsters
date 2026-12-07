@@ -221,6 +221,35 @@ class Laptop:
             missing = isinstance(e, urllib.error.HTTPError) and e.code == 404
             raise (NotThere if missing else Unreachable)(str(getattr(e, 'reason', None) or e)) from e
 
+    def ask_kaijuflow(self, port, page, limit, biggest):
+        """The first `biggest` bytes of one of KaijuFlow's own pages on this laptop, all within about `limit` seconds. What
+        answers may be anything, and root asks: nothing it says leads elsewhere, and one that drips is cut off."""
+        asking, late = http.client.HTTPConnection('localhost', port, timeout=limit), threading.Event()
+        try:
+            asking.connect()
+            connected = asking.sock  # http.client lets go of it once the headers are read
+
+            def cut_off():
+                late.set()
+                with contextlib.suppress(OSError):  # closed already
+                    connected.shutdown(socket.SHUT_RDWR)
+            timer = threading.Timer(limit, cut_off)
+            timer.daemon = True
+            timer.start()
+            try:
+                asking.request('GET', page)
+                with asking.getresponse() as r:
+                    answer = r.read(biggest)
+            finally:
+                timer.cancel()
+        except (OSError, ValueError, http.client.HTTPException) as e:
+            raise Unreachable(str(e)) from e
+        finally:
+            asking.close()
+        if late.is_set() or r.status != 200:
+            raise Unreachable('it took too long' if late.is_set() else f'it answered {r.status}')
+        return answer
+
 
 def install(laptop, tag):
     owner = owner_behind_sudo(laptop, 'installs')
@@ -900,16 +929,16 @@ def start(laptop, folder, port):
         raise Stop(f'KaijuFlow did not start:\n  {errors.strip()}\n' + not_running(laptop, folder))
     print(f'Waiting for KaijuFlow to answer on port {port}')
     until = laptop.now() + WAIT
-    while not answers(laptop, f'http://localhost:{port}/health'):
+    while not answers(laptop, port):
         if laptop.now() >= until:
             raise Stop(f'KaijuFlow did not answer on port {port} within {WAIT // 60} minutes.\n'
                        + not_running(laptop, folder))
         laptop.sleep(EVERY)
 
 
-def answers(laptop, url):
+def answers(laptop, port):
     try:
-        laptop.download(url, timeout=5)
+        laptop.ask_kaijuflow(port, '/health', 5, SMALL)
     except Unreachable:
         return False
     return True
@@ -938,6 +967,7 @@ def not_running(laptop, folder):
 # --- 7. The icon: a desktop entry for the user, with KaijuFlow's icon as the image serves it, opening KaijuFlow.
 # Both in the user's home folder, as its folders' names.
 ICON = ('.local', 'share', 'icons', 'kaijuflow.png')
+ICON_SIZE = 5 << 20  # the most bytes read of it
 DESKTOP_ENTRY = ('.local', 'share', 'applications', 'kaijuflow.desktop')
 
 
@@ -945,7 +975,7 @@ def add_icon(laptop, owner, port):
     lines = ['[Desktop Entry]', 'Type=Application', 'Name=KaijuFlow', 'Comment=Open KaijuFlow in the browser',
              f'Exec=xdg-open http://localhost:{port}', 'Terminal=false', 'Categories=AudioVideo;Video;']
     try:
-        png = laptop.download(f'http://localhost:{port}/icon-512.png', timeout=10)
+        png = laptop.ask_kaijuflow(port, '/icon-512.png', 10, ICON_SIZE)
     except Unreachable:
         png = None  # the entry still opens KaijuFlow, with the desktop's own icon
     try:
@@ -1972,6 +2002,7 @@ def put_also(laptop, source, place, name):
 UPDATE_LOG = 'update.log'  # in ~/kaijuflow, for the user to read
 STARTUP_CHECK = 'startup-check.json'  # in KaijuFlow's settings folder (src/setup/startupCheck.ts, #577)
 COPIES_KEPT = 3  # of the copies updates made
+COPY_OF_BEFORE = 'copy'  # in before/: the name of the copy of that Version's settings, made by the update from it
 PULL_LIMIT = 1800  # seconds one image's download may take, A still running
 STOP_LIMIT, COPY_LIMIT, START_LIMIT, FINISH_LIMIT = 120, 600, 300, 900  # seconds these steps may take
 STOP_WAIT = 30  # seconds KaijuFlow and AltMount get to stop by themselves
@@ -2010,19 +2041,27 @@ def by_hand(mark):
 
 
 def way_back(laptop, folder):
-    """(the Version before, the copy to go back to: the newest one an update made of it). None for the copy when there is none
-    or it is not whole: an older one would lose more than the button says. Both None without a Version before."""
+    """(the Version before, the copy to go back to: the one the update from it made). None for the copy when it is gone or
+    not whole: another one would lose more than the button says. Both None without a Version before."""
     before, now = (installed_number(laptop, place) for place in (BEFORE, NOW))
     if not by_hand({'from': now, 'to': before}):
         return None, None
-    with contextlib.suppress(OSError), folder_fd(folder, (COPIES,)) as copies:
-        for name in updates_copies(copies, before)[-1:]:
-            with open_entry(copies, name, os.O_DIRECTORY) as copy:
-                for settings in SETTINGS:
-                    with open_entry(copy, settings, os.O_DIRECTORY):
-                        pass
-            return before, name
+    name = copy_before(laptop)
+    with contextlib.suppress(OSError), folder_fd(folder, (COPIES, name or '')) as copy:
+        for settings in SETTINGS:
+            with open_entry(copy, settings, os.O_DIRECTORY):
+                pass
+        return before, name
     return before, None
+
+
+def copy_before(laptop):
+    """The name of the copy kept with the Version before, or None."""
+    with contextlib.suppress(OSError, ValueError):
+        with open(os.path.join(laptop.system_path(HELPER_PLACE), BEFORE, COPY_OF_BEFORE)) as f:
+            name = f.read()
+        return name if COPY_NAME.fullmatch(name) else None
+    return None
 
 
 def can_go_back_to(laptop, folder):
@@ -2030,10 +2069,9 @@ def can_go_back_to(laptop, folder):
     return before if copy else None
 
 
-def updates_copies(copies, version=None):
-    """The copies updates made in the open folder, the oldest first; with `version`, the ones of that Version."""
+def updates_copies(copies):
+    """The copies updates made in the open folder, the oldest first."""
     return sorted(n for n in os.listdir(copies) if COPY_NAME.fullmatch(n)
-                  and version in (None, COPY_NAME.fullmatch(n).group(2))
                   and os.access(f'{n}/{UPDATES_COPY}', os.F_OK, dir_fd=copies, follow_symlinks=False))
 
 
@@ -2116,6 +2154,7 @@ class Update:
         As an update, the other way round: a failure is gone back from to B, with the copy just made of its settings."""
         log(self.laptop, self.folder, f"Going back from KaijuFlow {self.mark.get('from')} to {self.to}")
         files = files_in(self.laptop, BEFORE)
+        files.pop(COPY_OF_BEFORE, None)
         for ref in image_refs(files[COMPOSE_FILE].decode()):
             if self.laptop.run(['docker', 'image', 'inspect', '--format', '{{.Id}}', ref])[0] != 0:
                 self.pull(ref)
@@ -2201,7 +2240,8 @@ class Update:
         try:
             if not self.by_hand:
                 with open(os.path.join(place, LAST_WORKING, HELPER_UNIT), 'rb') as f:
-                    make_beside(self.laptop, BEFORE, {**files_in(self.laptop, NOW), HELPER_UNIT: f.read()})
+                    make_beside(self.laptop, BEFORE, {**files_in(self.laptop, NOW), HELPER_UNIT: f.read(),
+                                                      COPY_OF_BEFORE: begun['copy'].encode()})
             make_beside(self.laptop, NOW, files)
             write_as_root(self.laptop, HELPER_PLACE, BEGUN, as_line(begun))
         except OSError:
@@ -2234,13 +2274,12 @@ class Update:
             self.remove_old_copies(name)
 
     def remove_old_copies(self, new):
-        """Keeps the last COPIES_KEPT copies updates made, `new` among them, and the newest one of the Version in before/,
-        which Go back needs (#581). What cannot be removed is left."""
+        """Keeps the last COPIES_KEPT copies updates made, `new` among them, and the one kept with the Version in
+        before/, which Go back needs (#581). What cannot be removed is left."""
         with contextlib.suppress(OSError, Stop), users_folder(self.laptop, self.owner, FOLDER, COPIES) as copies:
             made = [n for n in updates_copies(copies) if n != new]
-            before = [n for n in made if COPY_NAME.fullmatch(n).group(2) == installed_number(self.laptop, BEFORE)]
             for name in made[:1 - COPIES_KEPT]:
-                if name not in before[-1:]:
+                if name != copy_before(self.laptop):
                     shutil.rmtree(f'/proc/self/fd/{copies}/{name}', ignore_errors=True)  # a link is refused
 
     def put_in_place(self, files, number):
@@ -2268,7 +2307,7 @@ class Update:
     def no_answer(self, number):
         """Plain words when KaijuFlow `number` does not answer, else None."""
         try:
-            answer = self.laptop.download(f'http://localhost:{self.port}/health', 5, SMALL)
+            answer = self.laptop.ask_kaijuflow(self.port, '/health', 5, SMALL)
         except Unreachable:
             return f'KaijuFlow {number} did not answer.'
         return None if number_in(answer) == number else f'KaijuFlow answered, but not as {number}.'
@@ -2556,21 +2595,18 @@ def tell_kaijuflow(laptop, folder, name, told):
 
 
 def read_facts(config, name=HELPER_FILE):
-    """The helper's file, or its result's, as data: a JSON object, else {} (missing, not JSON, a link, not a plain file,
-    too big)."""
+    """The helper's file, its result's or the start-up check's, as data: a JSON object, else {} (missing, not JSON, a link,
+    not a plain file, too big). Only its plain facts: a deeply nested one could not be written out again."""
     try:
-        fd = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=config)
-    except OSError:
-        return {}
-    with os.fdopen(fd, 'rb') as f:
-        if not stat.S_ISREG(os.fstat(fd).st_mode):
-            return {}
-        data = f.read(65536 + 1)
-    try:
+        with open_entry(config, name) as fd:
+            if not stat.S_ISREG(os.fstat(fd).st_mode):
+                return {}
+            with open(fd, 'rb', closefd=False) as f:
+                data = f.read(65536 + 1)
         facts = json.loads(data) if len(data) <= 65536 else {}
-    except (ValueError, RecursionError):
+    except (OSError, ValueError, RecursionError):
         return {}
-    return facts if isinstance(facts, dict) else {}
+    return {k: v for k, v in facts.items() if isinstance(v, (str, int, float))} if isinstance(facts, dict) else {}
 
 
 def write_facts(laptop, config, facts, uid, gid):

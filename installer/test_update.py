@@ -5,10 +5,13 @@ KaijuFlow answers with its Version's number and writes the start-up check as Kai
     python3 -I -m unittest discover -s installer -p 'test_update.py'
 """
 import contextlib
+import functools
 import hashlib
+import http.server
 import io
 import json
 import os
+import threading
 import time
 import unittest
 from unittest import mock
@@ -153,6 +156,7 @@ class Update(test_hand_over.HandOver):
     """A laptop that runs 0.1.1 (A) on port 1400, updated from 0.1.0 before, with 0.1.2 (B) out."""
 
     COPY = 'copies/2027-01-15-090105-0.1.1/'  # the one the update makes
+    COPY_BEFORE = '2026-12-01-120000-0.1.0'  # the one the update from 0.1.0 made
 
     def setUp(self):
         with mock.patch('test_hand_over.ServiceLaptop', UpdateLaptop):
@@ -165,6 +169,7 @@ class Update(test_hand_over.HandOver):
                                (VERSION_FILE, json.dumps({'version': number})), (SIGNATURE, f'of {number}')):
                 self.put(f'{HELPERS}/{place}/{name}', text)
         self.put(f'{HELPERS}/before/kaijuflow-helper.service', 'of 0.1.0')
+        self.put(f'{HELPERS}/before/copy', self.COPY_BEFORE)
         for name, text in ((COMPOSE, compose_file('0.1.1')), (VERSION_FILE, '{"version": "0.1.1"}'),
                            ('.env', 'KAIJUFLOW_PORT=1400\nKAIJUFLOW_UID=1234\nKAIJUFLOW_GID=1235\nMINE=1\n'),
                            ('config/config.json', '{"made": "up"}'), ('altmount/altmount.db', 'made up')):
@@ -274,7 +279,7 @@ class AGoodUpdate(Update):
         was = self.inside('now')
         self.b(helper(OTHER_UNIT, then='# 0.1.2'))
         self.click()
-        self.assertEqual(self.inside('before'), {**was, 'kaijuflow-helper.service': self.unit})
+        self.assertEqual(self.inside('before'), {**was, 'kaijuflow-helper.service': self.unit, 'copy': self.COPY.split('/')[1].encode()})
         self.assertEqual(self.inside('now'), {
             name: self.laptop.downloads[f'https://files.example/0.1.2/{name}']
             for name in (COMPOSE, VERSION_FILE, SIGNATURE, 'kaijuflow.py', 'rescue.py')})
@@ -452,6 +457,83 @@ class TheCheck(Update):
     def test_good_only_after_3_minutes_is_too_late(self):
         self.fails('could not log in', (5, {**GOOD, 'provider': 'failed'}), (200, GOOD))
 
+    def test_an_answer_that_leads_elsewhere_is_no_answer_and_is_not_followed(self):
+        """The helper is root's: a page in a container must not choose what it asks of the laptop's own localhost."""
+        asked, b_answers = [], json.dumps({'version': '0.1.2'}).encode()
+        with serving(lambda page: (asked.append(page.path), page.answer(200, b_answers))) as elsewhere, \
+                serving(lambda page: page.answer(302, b_answers, Location=f'http://127.0.0.1:{elsewhere}/admin')) as port:
+            real = functools.partial(kaijuflow.Laptop.ask_kaijuflow, self.laptop, port)
+
+            def ask(_, *page):
+                try:
+                    return real(*page)
+                except kaijuflow.Unreachable as e:
+                    raise self.laptop.program.Unreachable(str(e)) from e
+            self.laptop.ask_kaijuflow = ask
+            self.click()
+        self.assertEqual(asked, [])
+        self.assertEqual((self.told()['state'], self.told()['failed']), ('going back', 'KaijuFlow 0.1.2 did not answer.'))
+
+
+class AskingKaijuFlow(unittest.TestCase):
+    ask = staticmethod(kaijuflow.Laptop().ask_kaijuflow)
+
+    def test_the_answer_up_to_the_most_bytes_asked_for_and_never_by_a_proxy(self):
+        with serving(lambda page: page.answer(200, b'0123456789')) as port, \
+                mock.patch.dict(os.environ, http_proxy='http://127.0.0.1:9'):
+            self.assertEqual(self.ask(port, '/health', 5, 5), b'01234')
+            self.assertEqual(self.ask(port, '/health', 5, 50), b'0123456789')
+
+    def test_an_error_nothing_there_or_something_else_there_is_unreachable(self):
+        with serving(lambda page: page.answer(503, b'{}')) as port, self.assertRaises(kaijuflow.Unreachable):
+            self.ask(port, '/health', 5, 50)
+        with self.assertRaises(kaijuflow.Unreachable):
+            self.ask(port, '/health', 5, 50)
+        with serving(lambda page: page.wfile.write(b'SSH-2.0-what\r\n')) as port, self.assertRaises(kaijuflow.Unreachable):
+            self.ask(port, '/health', 5, 50)
+
+    def test_an_answer_that_drips_ends_at_the_limit(self):
+        def drip(start):
+            def answer(page):
+                page.wfile.write(start)
+                with contextlib.suppress(OSError):
+                    while not over.wait(0.05):
+                        page.wfile.write(b'x')
+            return answer
+        for start in (b'HTTP/1.0 200 OK\r\n\r\n', b'HTTP/1.0 200 OK\r\nX: '):  # in its body, in its headers
+            over = threading.Event()
+            threading.Timer(5, over.set).start()
+            with serving(drip(start)) as port, self.assertRaises(kaijuflow.Unreachable):
+                self.ask(port, '/health', 0.5, 65536)
+            self.assertFalse(over.is_set())
+            over.set()
+
+
+@contextlib.contextmanager
+def serving(answer):
+    """A real web server on the laptop's localhost that answers each question with `answer`: its port."""
+    class Page(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            answer(self)
+
+        def answer(self, code, body, **headers):
+            self.send_response(code)
+            for header in headers.items():
+                self.send_header(*header)
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *_):
+            pass
+    with http.server.ThreadingHTTPServer(('127.0.0.1', 0), Page) as server:
+        thread = threading.Thread(target=server.serve_forever, args=(0.01,))
+        thread.start()
+        try:
+            yield server.server_port
+        finally:
+            server.shutdown()
+            thread.join()
+
 
 class GoingBack(Update):
     """After KaijuFlow was stopped, whatever fails ends with A running, its settings back and A's helper in place."""
@@ -505,6 +587,24 @@ class GoingBackWithTrouble(Update):
             with mock.patch('os.rename', rename):
                 self.fails_and_goes_back('did not answer', silent=('0.1.2',))
             self.assertEqual(os.listdir(os.path.join(self.folder, 'copies')), [])
+
+    def test_files_of_kaijuflows_that_the_helper_cannot_use_do_not_stop_it(self):
+        """Deeply nested ones, which Python up to 3.13 reads but cannot write out again; or a folder in a file's place."""
+        nested = '{"a": ' + '[' * 2000 + ']' * 2000 + '}'
+        with mock.patch('json.encoder.c_make_encoder', None):  # as those Pythons write with an indent
+            self.mine('config/helper.json', nested)
+            self.fails_and_goes_back('0.1.1 works again', silent=('0.1.2',))
+            self.setUp()
+            self.mine('config/update-result.json', nested.replace('a', 'clickedAt').replace('{', '{"state": "updating", "to": "0.1.1", '))
+            self.go(2)
+            self.assertEqual((self.told()['state'], len(self.ran())), ('updated', 1), self.said)
+        for name in ('helper.json', 'startup-check.json'):
+            with self.subTest(name):
+                self.setUp()
+                self.laptop.start_up_check = lambda *_: None
+                os.makedirs(os.path.join(self.folder, 'config', name))
+                self.click(16)
+                self.assertEqual((self.told()['state'], self.laptop.runs(), self.ran()[-1], self.mark()), ('went back', '0.1.1', 'A', None), self.said)
 
     def test_a_copy_cut_off_halfway_goes_and_the_settings_stay(self):
         self.b(helper(then="def copy_entry(*a, _real=copy_entry):\n    _real(*a)\n    if a[-1] == 'config.json':\n"
@@ -654,7 +754,7 @@ class OneMoreTry(Update):
 
 
 class CopiesKept(Update):
-    """Of the copies updates made the last 3 stay, and the newest one of the Version that can be gone back to. The install's
+    """Of the copies updates made the last 3 stay, and the one Go back puts back. The install's
     are never removed or counted."""
 
     def copy(self, name, updates=True):
@@ -675,14 +775,14 @@ class CopiesKept(Update):
         self.assertEqual(self.copies(), [*(f'2026-11-0{d}-120000-0.1.0' for d in (1, 2, 3, 4, 5)), '2026-12-03-120000-0.0.9',
                                          '2026-12-04-120000-0.0.9', self.COPY.split('/')[1], 'mine'])
 
-    def test_the_newest_copy_of_the_version_before_stays_after_failed_updates(self):
-        self.copy('2026-12-01-120000-0.1.0')
+    def test_the_copy_go_back_puts_back_stays_after_failed_updates(self):
+        self.copy(self.COPY_BEFORE)
         self.copy('2026-12-02-120000-0.1.0')
         for day in (3, 4, 5):
             self.copy(f'2026-12-0{day}-120000-0.1.1')  # of updates to B that failed
         self.laptop.silent = ('0.1.2',)
         self.click()
-        self.assertEqual(self.copies(), ['2026-12-02-120000-0.1.0', '2026-12-04-120000-0.1.1', '2026-12-05-120000-0.1.1',
+        self.assertEqual(self.copies(), [self.COPY_BEFORE, '2026-12-04-120000-0.1.1', '2026-12-05-120000-0.1.1',
                                          self.COPY.split('/')[1]])
 
     def test_the_new_copy_stays_when_the_clock_was_ahead_before(self):
