@@ -3,7 +3,8 @@ each Version's Release and run by the Release page's line with sudo.
 
     sudo python3 -I kaijuflow.py install v0.1.0
 
-Commands: install (#566); remove, the Release page's second line (#570); run, the helper's loop, as its system service
+Commands: install (#566); remove, the Release page's second line (#570); repair, the line KaijuFlow shows when its helper
+cannot be repaired otherwise (#704); run, the helper's loop, as its system service
 starts it (#567, #569). Laptop holds what the tests replace with stand-ins: who runs it, the programs it runs, the
 downloads, the ports and network cards, the clocks, the sleep lock, the laptop's own places and the change of owner.
 Files are written directly, in the user's folders never through a link (folder_fd, swap_in).
@@ -24,6 +25,7 @@ import stat
 import struct
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 import typing
@@ -32,6 +34,7 @@ import urllib.request
 
 USAGE = ('usage: sudo python3 -I kaijuflow.py install <version tag, such as v0.1.0>\n'
          '       sudo python3 -I kaijuflow.py remove   (keeps ~/kaijuflow with the settings)\n'
+         '       sudo python3 -I kaijuflow.py repair <version tag>   (sets the helper up again; touches no settings)\n'
          '       kaijuflow.py run <the kaijuflow folder> <port>   (the helper, as its service starts it)')
 TAG = re.compile(r'^v\d+\.\d+\.\d+(-test\.\d+)?$')  # a Version's tag, or a Test Version's (ADR 0018)
 PAGES = 'https://github.com/ReyesPascal/KaijuFlow/releases'
@@ -225,7 +228,7 @@ def install(laptop, tag):
         make_folder(laptop, owner, files, port)
         sleep_note = desktop_sleep(laptop, owner)  # written before the helper starts writing the same file
         keep_version(laptop, files)
-        set_up_helper(laptop, folder, port)
+        set_up_helper(laptop, owner, port, now_programs(laptop), afresh=True)
         start(laptop, folder, port)
         add_icon(laptop, owner, port)
     except (Stop, OSError) as e:  # an OSError: a full disk, a file that cannot be changed
@@ -618,27 +621,138 @@ UNIT_PLACE = '/etc/systemd/system'
 PYTHON = '/usr/bin/python3'  # Ubuntu's own, never a python the user could change
 
 
-def set_up_helper(laptop, folder, port):
+def set_up_helper(laptop, owner, port, programs, afresh):
+    """Puts in and starts the helper and the rescue program from `programs` ({name: checked bytes}), that helper being the
+    last working one too. `afresh`, the install: nothing an earlier install began is left. Else, the repair line: an
+    update's marks and before/ stay, and the helper ends what was begun."""
     print('Setting up the helper, which tells KaijuFlow this laptop\'s address and keeps it awake while a video plays')
-    with open(os.path.abspath(__file__), 'rb') as f:
-        write_as_root(laptop, HELPER_PLACE, 'kaijuflow.py', f.read())
-    program = f'{HELPER_PLACE}/kaijuflow.py'
-    write_as_root(laptop, UNIT_PLACE, HELPER_UNIT, (
+    for unit in (RESCUE_TIMER, RESCUE_UNIT, HELPER_UNIT):  # none may act on the marks meanwhile; a missing one is fine
+        laptop.run(['systemctl', 'stop', unit])
+    place = laptop.system_path(HELPER_PLACE)
+    if afresh:
+        for mark in (HAND_OVER, BEGUN):
+            with contextlib.suppress(FileNotFoundError):
+                os.remove(os.path.join(place, mark))
+        for left in (BEFORE, LAST_WORKING):
+            if os.path.lexists(os.path.join(place, left)):
+                shutil.rmtree(os.path.join(place, left))
+    else:
+        end_hand_over(laptop)
+    shutil.rmtree(laptop.system_path(RUN_PLACE), ignore_errors=True)  # an earlier helper's sign of life
+    unit = helper_unit(owner.folder, port)
+    for folder in (HELPER_PLACE, f'{HELPER_PLACE}/{LAST_WORKING}'):
+        write_as_root(laptop, folder, PROGRAM_FILE, programs[PROGRAM_FILE])
+    for folder in (UNIT_PLACE, f'{HELPER_PLACE}/{LAST_WORKING}'):
+        write_as_root(laptop, folder, HELPER_UNIT, unit)
+    write(laptop, owner, (FOLDER, 'config', ALIVE_FILE), b'')  # from here on KaijuFlow watches the helper
+    systemctl(laptop, ['daemon-reload'], ['enable', HELPER_UNIT], ['restart', HELPER_UNIT])
+    set_up_rescue(laptop, owner.folder, programs[RESCUE_FILE])
+    print('Set up the helper')
+
+
+def helper_unit(folder, port):
+    return (
         '[Unit]\n'
         "Description=KaijuFlow's helper: tells KaijuFlow this laptop's address, keeps it awake while a video plays (spec #565, ADR 0017)\n"
         'After=docker.service network-online.target\n'
         'Wants=network-online.target\n\n'
         '[Service]\n'
-        f'ExecStart={PYTHON} -I {program} run {unit_arg(folder)} {port}\n'
+        f'ExecStart={PYTHON} -I {HELPER_PLACE}/{PROGRAM_FILE} run {unit_arg(folder)} {port}\n'
         'Restart=always\n'
         'RestartSec=10\n\n'
         '[Install]\n'
-        'WantedBy=multi-user.target\n').encode())
-    for step in (['daemon-reload'], ['enable', HELPER_UNIT], ['restart', HELPER_UNIT]):
+        'WantedBy=multi-user.target\n').encode()
+
+
+def systemctl(laptop, *steps):
+    for step in steps:
         code, _, errors = laptop.run(['systemctl', *step])
         if code != 0:
             raise Stop(f"Could not set up KaijuFlow's helper (systemctl {' '.join(step)}):\n  {errors.strip()}")
-    print('Set up the helper')
+
+
+# The rescue program (#704, ADR 0017): beside the helper, started once a minute by a timer of the service manager.
+RESCUE_UNIT, RESCUE_TIMER = 'kaijuflow-rescue.service', 'kaijuflow-rescue.timer'
+# In the helper's own folder: the marks of a hand-over and of an update that began, the Version before, and the helper to
+# come back to (spec #574, "The fixed forms").
+HAND_OVER, BEGUN, BEFORE, LAST_WORKING = 'hand-over.json', 'begun.json', 'before', 'last-working'
+
+
+def set_up_rescue(laptop, folder, program):
+    """The program and its timer. Its starts are kept out of the laptop's log; what it says is in it."""
+    write_as_root(laptop, HELPER_PLACE, RESCUE_FILE, program)
+    write_as_root(laptop, UNIT_PLACE, RESCUE_UNIT, (
+        '[Unit]\n'
+        "Description=KaijuFlow's rescue program: puts a working helper back (spec #574, ADR 0017)\n\n"
+        '[Service]\n'
+        'Type=oneshot\n'
+        f'ExecStart={PYTHON} -I {HELPER_PLACE}/{RESCUE_FILE} look {unit_arg(folder)}\n'
+        'TimeoutStartSec=300\n'
+        'SyslogLevel=notice\n'
+        'LogLevelMax=notice\n').encode())
+    write_as_root(laptop, UNIT_PLACE, RESCUE_TIMER, (
+        '[Unit]\n'
+        "Description=Starts KaijuFlow's rescue program every minute (spec #574, ADR 0017)\n\n"
+        '[Timer]\n'
+        'OnCalendar=minutely\n'
+        'AccuracySec=5s\n\n'
+        '[Install]\n'
+        'WantedBy=timers.target\n').encode())
+    systemctl(laptop, ['daemon-reload'], ['enable', RESCUE_TIMER], ['restart', RESCUE_TIMER])
+
+
+def update_rescue(laptop, folder, program, version_file, signature):
+    """Puts in a new Version's rescue program, once it ran and found its own Version's signature right; whether it did.
+    For an update that passed its check (#578): one that does not run is not used, and the update still passes."""
+    try:
+        with tempfile.TemporaryDirectory(prefix='kaijuflow-') as place:  # root's alone
+            paths = [os.path.join(place, name) for name in (RESCUE_FILE, VERSION_FILE, SIGNATURE_FILE)]
+            for path, data in zip(paths, (program, version_file, signature)):
+                with open(path, 'wb') as f:
+                    f.write(data)
+            code, _, errors = laptop.run([PYTHON, '-I', paths[0], 'check', *paths[1:]])
+        if code != 0:
+            raise Stop(errors.strip())
+        set_up_rescue(laptop, folder, program)
+    except (Stop, OSError) as e:
+        print(f"The new Version's rescue program was not put in: {e}", file=sys.stderr, flush=True)
+        return False
+    return True
+
+
+# repair (#704): the line KaijuFlow's pages show when the helper cannot be repaired by itself. It is the newest Version's
+# program, so now/, the files of the Version that runs, stays as it is.
+def repair(laptop, tag):
+    owner = owner_behind_sudo(laptop, 'repairs its helper')
+    if not all(os.path.isfile(os.path.join(owner.folder, f)) for f in (COMPOSE_FILE, '.env')) or \
+            not os.path.isdir(os.path.join(owner.folder, 'config')):
+        raise Stop(f'There is no KaijuFlow in {owner.folder} to repair. Nothing was changed.\n'
+                   'To install it, copy the install line on its Release page.')
+    files = download_version(laptop, tag)
+    if not os.path.isfile(os.path.join(laptop.system_path(HELPER_PLACE), NOW, VERSION_FILE)):
+        with folder_fd(owner.home, (FOLDER,)) as folder:
+            if kept_version(folder) == tag[1:]:
+                keep_version(laptop, files)
+    set_up_helper(laptop, owner, kept_port(owner.folder) or PORT, files, afresh=False)
+    print("\nKaijuFlow's helper is repaired. Your settings were not touched.")
+
+
+def end_hand_over(laptop):
+    """Leaves the hand-over's mark as the rescue program does after putting a helper back: an update's as started, so
+    this helper ends it rather than carrying it on (#579); a repair's goes."""
+    path = os.path.join(laptop.system_path(HELPER_PLACE), HAND_OVER)
+    try:
+        with open(path, 'rb') as f:
+            mark = json.loads(f.read())
+    except FileNotFoundError:
+        return
+    except ValueError:
+        mark = None
+    mark = mark if isinstance(mark, dict) else {}
+    if mark.get('why') == 'repair':
+        os.remove(path)
+    else:
+        write_as_root(laptop, HELPER_PLACE, HAND_OVER, (json.dumps({**mark, 'started': True, 'putBack': True}) + '\n').encode())
 
 
 # The files of the Version that runs (#575), in the helper's own folder under now/, before the helper starts: the Updater
@@ -664,6 +778,16 @@ def keep_version(laptop, files):
         if os.path.lexists(now):
             shutil.rmtree(now)
         os.rename(new, NOW, src_dir_fd=folder, dst_dir_fd=folder)
+
+
+def now_programs(laptop):
+    """Both programs from now/: the bytes held against the Version file are the ones put in."""
+    with folder_fd(laptop.system_path(HELPER_PLACE), (NOW,)) as now:
+        programs = {}
+        for name in (PROGRAM_FILE, RESCUE_FILE):
+            with open_entry(now, name) as fd, open(fd, 'rb', closefd=False) as f:
+                programs[name] = f.read()
+    return programs
 
 
 def unit_arg(text):
@@ -907,17 +1031,21 @@ def remove_icon(owner):
 
 
 def remove_helper(laptop):
-    unit = os.path.join(laptop.system_path(UNIT_PLACE), HELPER_UNIT)
+    """The rescue program goes first, so it cannot put the helper back."""
+    units = [u for u in (RESCUE_TIMER, RESCUE_UNIT, HELPER_UNIT)
+             if os.path.lexists(os.path.join(laptop.system_path(UNIT_PLACE), u))]
     place = laptop.system_path(HELPER_PLACE)
-    if not os.path.lexists(unit) and not os.path.lexists(place):
+    if not units and not os.path.lexists(place):
         print("KaijuFlow's helper was already gone")
         return
-    if os.path.lexists(unit):
-        laptop.run(['systemctl', 'disable', '--now', HELPER_UNIT])
-        os.remove(unit)
+    for unit in units:
+        laptop.run(['systemctl', 'stop', unit] if unit == RESCUE_UNIT else ['systemctl', 'disable', '--now', unit])
+        os.remove(os.path.join(laptop.system_path(UNIT_PLACE), unit))
+    if units:
         laptop.run(['systemctl', 'daemon-reload'])
     shutil.rmtree(place, ignore_errors=True)
-    print("Removed KaijuFlow's helper")
+    shutil.rmtree(laptop.system_path(RUN_PLACE), ignore_errors=True)
+    print("Removed KaijuFlow's helper and its rescue program")
 
 
 # --- run: the helper's loop (ADR 0017), run as root by its service. It reads only fixed files, as data, and never runs
@@ -1096,12 +1224,14 @@ def main(argv=None, laptop=None):
     if len(argv) == 3 and argv[0] == 'run' and argv[2].isdigit() and os.path.isabs(argv[1]):
         run(laptop, os.path.normpath(argv[1]), int(argv[2]))
         return 0
-    if argv != ['remove'] and (len(argv) != 2 or argv[0] != 'install' or not TAG.match(argv[1])):
+    if argv != ['remove'] and (len(argv) != 2 or argv[0] not in ('install', 'repair') or not TAG.match(argv[1])):
         print(USAGE, file=sys.stderr)
         return 2
     try:
         if argv == ['remove']:
             remove(laptop)
+        elif argv[0] == 'repair':
+            repair(laptop, argv[1])
         else:
             install(laptop, argv[1])
     except Stop as stop:

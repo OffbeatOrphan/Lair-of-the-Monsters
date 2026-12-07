@@ -39,7 +39,7 @@ The small service the Installer sets up on the laptop, outside Docker, run as ro
 _Avoid_: daemon, sidecar (it is not a container), updater (the Updater is the whole feature)
 
 **Rescue program**:
-The second small program on the laptop, beside the Kaiju Version Helper, which does no internet work: it puts the last working helper back when a new one does not work, and swaps in a helper KaijuFlow fetched when the owner's signature is right (ADR 0017; from #704).
+The second small program on the laptop, beside the Kaiju Version Helper, which does no internet work: it puts the last working helper back when a new one does not work, and swaps in a helper KaijuFlow fetched when the owner's signature is right (ADR 0017).
 _Avoid_: second helper, watchdog
 
 **Beta**:
