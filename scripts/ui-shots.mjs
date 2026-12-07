@@ -99,6 +99,16 @@ try {
         await page.getByLabel("This machine's address", { exact: true }).waitFor();
       },
     },
+    // The line to paste when the Kaiju Version Helper cannot be repaired (#704), which every page shows.
+    '/usenet': {
+      'helper-broken': async (page) => {
+        const url = 'https://github.com/ReyesPascal/KaijuFlow/releases/download/v0.1.2/kaijuflow.py';
+        await page.route('**/api/helper', (r) => r.fulfill({ json: {
+          line: `python3 -c "import urllib.request; urllib.request.urlretrieve('${url}', 'kaijuflow.py')" && sudo python3 -I kaijuflow.py repair v0.1.2` } }));
+        await page.reload();
+        await page.getByLabel('Repair line').waitFor();
+      },
+    },
     '/indexers': {
       failing: async (page) => {
         if (!refusing) {
