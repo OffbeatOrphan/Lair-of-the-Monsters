@@ -518,7 +518,7 @@
       "kind": "wrong title",
       "step": "search",
       "whose": "KaijuFlow",
-      "status": "open",
+      "status": "fix in progress",
       "match": [
         {
           "rules": 2,
@@ -531,7 +531,7 @@
           "answer": "yes"
         }
       ],
-      "occurrences": 1,
+      "occurrences": 2,
       "first_seen": "2026-12-08",
       "last_seen": "2026-12-08"
     },
