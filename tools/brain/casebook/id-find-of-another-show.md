@@ -39,7 +39,7 @@ DrunkenSlug files Casualty.1900s.S01E02 under Casualty's IDs, air date and episo
 
 ## How it was proved
 
-The confirming test is a recipe of Clues: played-id-find-of-longer-named-show answers yes. It passed on 2026-12-08T204249Z-full-check (check). Probable, not proved: it was not repeated at will (no Drill-down or replay has played it again).
+The confirming test is a recipe of Clues: played-id-find-of-longer-named-show answers yes. The Clue says yes only when the show an indexer names for the release is in `OTHER_SHOWS` (`clues.py`): pairs of shows looked up by hand on TVDB, today only Casualty and Casualty 1900s. For any other name it can't tell, because a subtitle of the right show looks the same (Spartacus: Blood and Sand), so such a failure is suspected and files no ticket. It passed on 2026-12-08T204249Z-full-check (check). Probable, not proved: it was not repeated at will (no Drill-down or replay has played it again).
 Written up from Case log `wrong-title-first-byte-ae394b9f` (the notes repo, `diagnosis/cases/wrong-title-first-byte-ae394b9f/`).
 
 ## Ruled out
@@ -54,3 +54,4 @@ None yet.
 ## History
 
 - 2026-12-08: written up from Case log `wrong-title-first-byte-ae394b9f` (probable) by the diagnosing agent (#287).
+- 2026-12-08: the Clue no longer says yes on a longer name alone: a right episode under a subtitle got one too (the review of PR #743).
