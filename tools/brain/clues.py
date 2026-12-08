@@ -410,6 +410,66 @@ def played_maybe_is_the_film(evidence, failure):
     return NO, [_played_text(played), f'the yearless film rule does not pass it: {why}']
 
 
+def _shows_named(evidence, release):
+    """[(indexer slug, show)] each indexer's kept answers (answers/<slug>/) give for `release` as its `tvtitle`."""
+    import html
+    root, out = os.path.join(evidence.folder, 'answers'), []
+    for slug in sorted(os.listdir(root)) if os.path.isdir(root) else []:
+        folder = os.path.join(root, slug)
+        for name in sorted(os.listdir(folder)) if os.path.isdir(folder) else []:
+            if not name.endswith('.body'):
+                continue
+            with open(os.path.join(folder, name), 'rb') as f:
+                items = [raw.decode('utf-8', 'replace') for raw in ITEM.findall(f.read())]
+            for item in items:
+                title = re.search(TAG.format('title'), item, re.DOTALL)
+                if title and html.unescape(title.group(1)).strip() == release:
+                    out += [(slug, html.unescape(v)) for k, v in ATTR.findall(item) if k == 'tvtitle' and v.strip()]
+    return list(dict.fromkeys(out))
+
+
+@clue('played-id-find-of-longer-named-show', 'Is the played release an episode only an ID search kept, as a maybe neither '
+      "name rule fits, and does an indexer give its show as the drawn show's name with more words after it?")
+def played_id_find_of_longer_named_show(evidence, failure):
+    """A real wrong title (#287, Case log wrong-title-first-byte-ae394b9f): DrunkenSlug files Casualty 1900s (2008) under
+    Casualty (1986)'s IDs, and no name rule drops an ID find (Search Flow), so with nothing sure on the list it played.
+    Yes when the played line says maybe, only ID searches kept the release, and an indexer's kept answer names its show
+    (`tvtitle`) as the drawn name and more words, none of the names KaijuFlow searched by; no when one of these is not
+    so; can't tell when no kept answer names its show. An indexer reads `tvtitle` from the release name, so a yes does
+    not prove two shows: a subtitle of the drawn show looks the same. TVDB or TMDB says which it is, by hand."""
+    played, title = _played(evidence), _drawn(evidence)
+    if played is None:
+        return CANT, ['no played line: no release played to judge']
+    facts = [_played_text(played)]
+    if title is None:
+        return CANT, facts + ['the evidence names no drawn title']
+    if title[0] != 'series':
+        return NO, facts + [f'the drawn title is a {title[0]}, not an episode']
+    if 'flow' not in played:
+        return CANT, facts + ['the played line names no flow (a build before it)']
+    if played['flow'] != 'maybe':
+        return NO, facts + [f"KaijuFlow kept it as {played['flow']}, not maybe"]
+    kept = [(s.get('source'), s['way'], r.get('why') or '') for s in evidence.steps if s.get('step') == 'search' and s.get('way')
+            for r in s.get('results') or [] if r.get('release') == played['title'] and r.get('flow') != 'dropped']
+    if not kept:
+        return CANT, facts + ['no search line names it as kept']
+    facts += [f'kept by {source} {way}: {why}' for source, way, why in kept]
+    if not all(way.startswith('id') and 'the loose rule does not fit it either' in why for _, way, why in kept):
+        return NO, facts + ['a name search or a name rule kept it too']
+    shows = _shows_named(evidence, played['title'])
+    if not shows:
+        return CANT, facts + ["no kept answer of the play's searches names its show (tvtitle)"]
+    name = re.sub(r' S\d+E\d+$', '', title[2])
+    drawn = re.findall(r'\w+', name.lower())
+    own = {name_norm(n) for n in [name, *(searched_names(evidence.steps) or [])]}
+    for slug, show in shows:
+        said = re.findall(r'\w+', show.lower())
+        if len(said) > len(drawn) and said[:len(drawn)] == drawn and name_norm(show) not in own:
+            return YES, facts + [f'{slug} gives its show as "{show}", the drawn show is "{name}"']
+    return NO, facts + [f'{slug} gives its show as "{show}"' for slug, show in shows] + [
+        f'none is "{name}" with more words that KaijuFlow did not search by']
+
+
 SHORT_COUNT = re.compile(r'only (\d+) of (\d+) Sources were checked')
 
 

@@ -62,6 +62,7 @@ FALLON = os.path.join(DEC03, '21-the-tonight-show-s03e41')  # the right episode,
 MONTY = os.path.join(DEC03, '24-monty-python-and-the-holy-grail')  # a split 7z opened without a part whose last article is gone
 MONTY_7Z = 'Monty.Python.and.the.Holy.Grail.1975.UHD.BluRay.2160p.TrueHD.Atmos.7.1.DV.HEVC.REMUX-FraMeSToR'
 BATTLE_DRILL = os.path.join(DEC03, '01-battle-through-the-heavens-drill')  # the right film, a yearless maybe (before #359)
+CASUALTY = os.path.join(HERE, 'fixtures', '2026-12-08-full-check-case', '15-casualty-s01e02')  # another show, filed under the drawn one's IDs
 
 
 def answers(folder):
@@ -250,6 +251,7 @@ CLUE_CAPTURES = [
     ('altmount-dropped-damaged-file', MONTY, MONTY_7Z, READ_ERROR, HHWEB),  # HHWEB: only par2 files went unsized
     ('right-by-search-name', FALLON, None, LION_KING, LION_4K4U),  # the HDH Lion King played fits the label's own name
     ('played-maybe-is-the-film', BATTLE_DRILL, None, FALLON, None),  # Fallon's is an episode, kept as sure
+    ('played-id-find-of-longer-named-show', CASUALTY, None, FALLON, None),  # Fallon's was kept as sure
 ]
 # Clues with a real cause-present capture and no real capture of the cause absent yet: (Clue, its yes capture, its failed
 # Source, a real capture with the cause absent that can only answer can't tell, why no capture answers no).
@@ -281,6 +283,7 @@ RECIPE_CAPTURES = [
     ('damaged-7z-post-part-dropped', MONTY, MONTY_7Z, IRON_GIANT, POF),
     ('yearless-maybe-film-judged-strictly', BATTLE_DRILL, None, FALLON, None),  # Fallon's is an episode, kept as sure
     ('check-misses-searched-short-name', FALLON, None, LION_KING, LION_4K4U),  # HDH fits the label's own name
+    ('id-find-of-another-show', CASUALTY, None, FALLON, None),  # Fallon's was kept as sure
 ]
 # A confirming recipe that runs but has no capture to rule it out yet (its Clue is in NO_ABSENT_CAPTURE_YET): (cause, the
 # capture it is proved on, its Source, a capture where it can only say can't tell, why none rules it out).
@@ -373,6 +376,32 @@ class Dec03CasesTest(unittest.TestCase):
                                ('01-battle-through-the-heavens-drill', 'right-by-search-name'): "can't tell",
                                ('21-the-tonight-show-s03e41', 'played-maybe-is-the-film'): 'no',
                                ('21-the-tonight-show-s03e41', 'right-by-search-name'): 'yes'})
+
+    def longer_named(self, **change):
+        return clues.run('played-id-find-of-longer-named-show', *failure_of(edited_copy(self, CASUALTY, **change), None))
+
+    def test_the_longer_named_show_is_named_by_an_indexer(self):
+        got = self.longer_named()
+        self.assertEqual(got['answer'], 'yes', got['facts'])
+        self.assertIn('ninjacentral gives its show as "Casualty 1900s"', got['facts'][-1])
+
+    def test_a_find_a_name_search_kept_too_is_not_an_id_find_alone(self):
+        def kept_by_name(lines):
+            line = next(s for s in lines if s.get('way') == 'name' and s.get('source') == 'NinjaCentral')
+            next(r for r in line['results'] if r['release'] == played_lines(lines)[0]['title'])['flow'] = 'maybe'
+        got = self.longer_named(steps=kept_by_name)
+        self.assertEqual(got['answer'], 'no', got['facts'])
+
+    def test_a_longer_name_kaijuflow_searched_by_is_the_shows_own(self):
+        def searched_by(lines):
+            next(s for s in lines if 'other_names' in s)['other_names'] = [{'name': 'Casualty 1900s', 'from': 'tvdb', 'ask': 'asked'}]
+        got = self.longer_named(steps=searched_by)
+        self.assertEqual(got['answer'], 'no', got['facts'])
+
+    def test_with_no_indexer_naming_the_show_the_clue_cannot_tell(self):
+        body = 'answers/ninjacentral/3a93007b2f7ba051767ca99d6fee9d600bff2f722382fcc7c5a56a904c2ed13f.body'
+        got = self.longer_named(files={body: ('name="tvtitle"', 'name="other"')})
+        self.assertEqual(got['answer'], "can't tell", got['facts'])
 
     def test_every_pack_blocked_does_not_prove_that_no_indexer_holds_the_episode(self):
         # the Clues read the Sources KaijuFlow tried, not what the indexers hold: a missed search looks the same (#595, D5)
