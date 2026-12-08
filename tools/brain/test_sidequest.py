@@ -486,7 +486,7 @@ class Look(SideQuests):
         self.assertIn('No check is running.', self.look(check=None))
         self.assertIn('not known: no key file', self.look(allowance=dict(s.ALLOWANCE, problem='no key file', rows=[])))
         self.assertIn('not known', self.look(allowance=None))
-        unknown = dict(s.ALLOWANCE, everyday={'running': True, 'why': 'its log is gone', 'search': None, 'download': None})
+        unknown = dict(s.ALLOWANCE, everyday={'why': 'its log is gone', 'search': None, 'download': None})
         self.assertIn("The everyday KaijuFlow's use is not counted", self.look(allowance=unknown))
 
     def test_each_number_is_the_one_in_the_box(self):  # #656: the owner types it
