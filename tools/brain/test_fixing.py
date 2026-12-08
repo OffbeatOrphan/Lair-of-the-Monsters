@@ -17,7 +17,8 @@ import casebook
 import diagnosis
 import fixing
 from test_evidence import run_failed_check
-from test_diagnosis import DEAD_PACK, HHWEB, INDEXER_DOWN, READ_ERROR, casebook_copy, stored_check
+from test_diagnosis import (CASUALTY, DEAD_PACK, HHWEB, INDEXER_DOWN, READ_ERROR, SPARTACUS, casebook_copy, renamed,
+                            stored_check)
 from test_quickcheck import read
 from test_settings import tempdir
 
@@ -95,6 +96,17 @@ class FrozenPlayTicketTest(unittest.TestCase):
         text = read(run_dir, fixes(summary)['unscramble-read-error']['ticket']['file'])
         self.assertIn('    python3 -I tools/brain/brainrun.py drill --title tt5180504 --episode S01E01 --full\n', text)
         self.assertIn('the play froze while watched, so the Drill-down watches it as the full check does (--full)', text)
+
+
+class RightEpisodeUnderASubtitleTest(unittest.TestCase):
+    def test_it_files_no_ticket_and_its_new_case_log_starts_the_diagnosing_agent(self):
+        root, run_dir = stored_check(self, plays=(renamed(self, CASUALTY, *SPARTACUS),))
+        tracker, started = FakeTracker(), []
+        summary = diagnosis.after_check(run_dir, root, book=casebook_copy(self), tracker=tracker,
+                                        cases=os.path.join(tempdir(self), 'cases'),
+                                        agent=lambda cases, ids, run: started.append(ids) or 'started')
+        self.assertEqual((tracker.filed, summary['fixes'], summary['counts']['unexplained']), ([], [], 1))
+        self.assertEqual(([c['status'] for c in summary['cases']], started), (['open'], [[summary['cases'][0]['id']]]))
 
 
 class ProvedKaijuFlowCauseTest(unittest.TestCase):

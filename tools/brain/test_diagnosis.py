@@ -62,6 +62,7 @@ FALLON = os.path.join(DEC03, '21-the-tonight-show-s03e41')  # the right episode,
 MONTY = os.path.join(DEC03, '24-monty-python-and-the-holy-grail')  # a split 7z opened without a part whose last article is gone
 MONTY_7Z = 'Monty.Python.and.the.Holy.Grail.1975.UHD.BluRay.2160p.TrueHD.Atmos.7.1.DV.HEVC.REMUX-FraMeSToR'
 BATTLE_DRILL = os.path.join(DEC03, '01-battle-through-the-heavens-drill')  # the right film, a yearless maybe (before #359)
+CASUALTY = os.path.join(HERE, 'fixtures', '2026-12-08-full-check-case', '15-casualty-s01e02')  # another show, filed under the drawn one's IDs
 
 
 def answers(folder):
@@ -250,6 +251,7 @@ CLUE_CAPTURES = [
     ('altmount-dropped-damaged-file', MONTY, MONTY_7Z, READ_ERROR, HHWEB),  # HHWEB: only par2 files went unsized
     ('right-by-search-name', FALLON, None, LION_KING, LION_4K4U),  # the HDH Lion King played fits the label's own name
     ('played-maybe-is-the-film', BATTLE_DRILL, None, FALLON, None),  # Fallon's is an episode, kept as sure
+    ('played-id-find-of-longer-named-show', CASUALTY, None, FALLON, None),  # Fallon's was kept as sure
 ]
 # Clues with a real cause-present capture and no real capture of the cause absent yet: (Clue, its yes capture, its failed
 # Source, a real capture with the cause absent that can only answer can't tell, why no capture answers no).
@@ -281,6 +283,7 @@ RECIPE_CAPTURES = [
     ('damaged-7z-post-part-dropped', MONTY, MONTY_7Z, IRON_GIANT, POF),
     ('yearless-maybe-film-judged-strictly', BATTLE_DRILL, None, FALLON, None),  # Fallon's is an episode, kept as sure
     ('check-misses-searched-short-name', FALLON, None, LION_KING, LION_4K4U),  # HDH fits the label's own name
+    ('id-find-of-another-show', CASUALTY, None, FALLON, None),  # Fallon's was kept as sure
 ]
 # A confirming recipe that runs but has no capture to rule it out yet (its Clue is in NO_ABSENT_CAPTURE_YET): (cause, the
 # capture it is proved on, its Source, a capture where it can only say can't tell, why none rules it out).
@@ -316,6 +319,32 @@ def edited_copy(case, folder, steps=None, files=None):
         with open(path, 'w') as f:
             f.write(text.replace(old, new))
     return copy
+
+
+def renamed(case, folder, *swaps):
+    """A copy of a capture with each (old text, new text) of `swaps` changed, in order, in every file that holds it."""
+    copy = os.path.join(tempdir(case), os.path.basename(folder))
+    shutil.copytree(folder, copy)
+    found = set()
+    for at, _, names in os.walk(copy):
+        for name in names:
+            path = os.path.join(at, name)
+            with open(path) as f:
+                text = f.read()
+            for swap in swaps:
+                if swap[0] in text:
+                    found.add(swap)
+                    text = text.replace(*swap)
+            with open(path, 'w') as f:
+                f.write(text)
+    case.assertEqual(found, set(swaps))
+    return copy
+
+
+# The Casualty play told as a right episode posted under its show's subtitle, which no list of the show's names holds.
+SPARTACUS = (('Casualty.1900s', 'Spartacus.Blood.and.Sand'), ('Casualty 1900s', 'Spartacus Blood and Sand'), ('Casualty', 'Spartacus'))
+MONSTER = (('Casualty.1900s', 'Monster.The.Jeffrey.Dahmer.Story'), ('Casualty 1900s', 'Monster The Jeffrey Dahmer Story'),
+           ('Casualty', 'Monster'))
 
 
 def played_lines(lines):
@@ -413,6 +442,74 @@ class Dec03CasesTest(unittest.TestCase):
         got = clues.run('played-maybe-is-the-film', *failure_of(edited_copy(self, BATTLE_DRILL, steps=episode), None))
         self.assertEqual(got['answer'], 'no', got['facts'])
         self.assertIn('the yearless film rule does not pass it', got['facts'][-1])
+
+
+class Dec08CaseTest(unittest.TestCase):
+    """The Clue built for 2026-12-08T204249Z-full-check's Case log (#287): another show, filed under the drawn show's IDs."""
+
+    def longer_named(self, **change):
+        return clues.run('played-id-find-of-longer-named-show', *failure_of(edited_copy(self, CASUALTY, **change), None))
+
+    def test_the_longer_named_show_is_named_by_an_indexer(self):
+        got = self.longer_named()
+        self.assertEqual(got['answer'], 'yes', got['facts'])
+        self.assertIn('ninjacentral gives its show as "Casualty 1900s", the drawn show is "Casualty"', got['facts'])
+        self.assertIn('TVDB 99341', got['facts'][-1])
+
+    def test_a_find_a_name_search_kept_too_is_not_an_id_find_alone(self):
+        def kept_by_name(lines):
+            line = next(s for s in lines if s.get('way') == 'name' and s.get('source') == 'NinjaCentral')
+            next(r for r in line['results'] if r['release'] == played_lines(lines)[0]['title'])['flow'] = 'maybe'
+        got = self.longer_named(steps=kept_by_name)
+        self.assertEqual(got['answer'], 'no', got['facts'])
+
+    def test_a_longer_name_kaijuflow_searched_by_is_the_shows_own(self):
+        def searched_by(lines):
+            next(s for s in lines if 'other_names' in s)['other_names'] = [{'name': 'Casualty 1900s', 'from': 'tvdb', 'ask': 'asked'}]
+        got = self.longer_named(steps=searched_by)
+        self.assertEqual(got['answer'], 'no', got['facts'])
+
+    def test_with_no_indexer_naming_the_show_the_clue_cannot_tell(self):
+        body = 'answers/ninjacentral/3a93007b2f7ba051767ca99d6fee9d600bff2f722382fcc7c5a56a904c2ed13f.body'
+        got = self.longer_named(files={body: ('name="tvtitle"', 'name="other"')})
+        self.assertEqual(got['answer'], "can't tell", got['facts'])
+
+    def answer(self, *swaps):
+        return clues.run('played-id-find-of-longer-named-show', *failure_of(renamed(self, CASUALTY, *swaps), None))
+
+    def test_a_right_episode_under_a_subtitle_is_suspected_never_found(self):
+        for swaps in (SPARTACUS, MONSTER):
+            with self.subTest(show=swaps[-1][1]):
+                [f] = answers(renamed(self, CASUALTY, *swaps))
+                self.assertEqual((f['verdict'], f['cause'], f['proved_by']), ('suspected', 'id-find-of-another-show', []))
+
+    def test_casualty_itself_is_found(self):
+        [f] = answers(CASUALTY)
+        self.assertEqual((f['verdict'], f['cause']), ('found', 'id-find-of-another-show'))
+
+    def test_a_show_looked_up_for_one_drawn_show_says_nothing_about_another(self):
+        self.assertEqual(self.answer(('tt0096555', 'tt0000001'))['answer'], "can't tell")
+
+    def test_a_play_whose_video_names_the_drawn_episode_is_no_wrong_title(self):
+        # the check passes a release by its video's name, so a play that failed for another reason (a freeze) gets no yes
+        got = self.answer(('Casualty.1900s.S01E02.WEBRip.x264-ION10.mp4', 'Casualty.S01E02.WEBRip.x264-ION10.mp4'))
+        self.assertEqual(got['answer'], 'no', got['facts'])
+
+    def test_an_and_or_an_accent_never_rules_another_show_out(self):
+        for drawn, show in (('Law & Order', 'Law and Order SVU'), ('Pok\u00e9mon', 'Pokemon Horizons')):
+            with self.subTest(drawn=drawn):
+                got = self.answer(('"Casualty S01E02"', json.dumps(f'{drawn} S01E02')), ('Casualty 1900s', show))
+                self.assertEqual(got['answer'], "can't tell", got['facts'])
+
+    def test_an_indexer_that_gives_the_drawn_name_names_no_other_show(self):
+        for drawn, show in (('Casualty', 'Casualty'), ('Law & Order', 'Law and Order'), ('Pok\u00e9mon', 'Pokemon')):
+            with self.subTest(drawn=drawn):
+                got = self.answer(('"Casualty S01E02"', json.dumps(f'{drawn} S01E02')), ('Casualty 1900s', show))
+                self.assertEqual(got['answer'], 'no', got['facts'])
+
+    def test_two_indexers_that_disagree_on_the_show_cannot_tell(self):
+        got = self.answer(('<newznab:attr name="traktid" value="1016"/>', '<newznab:attr name="tvtitle" value="Casualty"/>'))
+        self.assertEqual(got['answer'], "can't tell", got['facts'])
 
 
 class SameNameRefusalTest(unittest.TestCase):

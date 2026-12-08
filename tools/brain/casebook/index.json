@@ -512,6 +512,30 @@
       "last_seen": "2026-11-23"
     },
     {
+      "id": "id-find-of-another-show",
+      "file": "id-find-of-another-show.md",
+      "title": "KaijuFlow plays another show an indexer files under the drawn show's IDs, because no name rule drops an ID find",
+      "kind": "wrong title",
+      "step": "search",
+      "whose": "KaijuFlow",
+      "status": "open",
+      "match": [
+        {
+          "rules": 2,
+          "sign": "wrong title | first_byte ok | the wrong title played: <release> (the name \"<title>\" is not followed by a season or episode)"
+        }
+      ],
+      "confirm": [
+        {
+          "clue": "played-id-find-of-longer-named-show",
+          "answer": "yes"
+        }
+      ],
+      "occurrences": 1,
+      "first_seen": "2026-12-08",
+      "last_seen": "2026-12-08"
+    },
+    {
       "id": "indexer-download-limit",
       "file": "indexer-download-limit.md",
       "title": "An indexer at its download limit refused the NZB of a good Source.",
