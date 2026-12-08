@@ -233,7 +233,7 @@ CHECK = {'state': 'running', 'kind': checkkinds.FULL, 'folder': '2026-12-03T0130
          'title': 'Film 3', 'step': 'watch', 'step_at': '2026-12-03T02:12:00Z', 'result': None, 'exit': None,
          'ended': None, 'ended_at': None, 'by_owner': False,
          'lines': ['02:05:00 [3/25] Film 12: video list 2.0 s start 3.0 s; watched 120 s']}
-ALLOWANCE = {'switched': True, 'problem': None, 'everyday': {'running': False, 'why': None, 'search': 0, 'download': 0}, 'rows': [
+ALLOWANCE = {'switched': True, 'problem': None, 'everyday': {'why': None, 'search': 0, 'download': 0}, 'rows': [
     {'slug': 'lampindexer', 'name': 'lampindexer', 'reset': 'rolling: the last 24 hours',
      'frees': {'search': '2026-12-03T20:00:00Z', 'download': None}, 'backup': False,
      'search': {'used': 200, 'limit': 1000, 'left': 800}, 'download': {'used': 0, 'limit': 100, 'left': 100}}],

@@ -2,9 +2,9 @@
 (working, asking you, finished), from herdr's agent list joined with `kf-agent`'s record (kf_agent_record.py). Whether an
 agent has finished is kf_wait_agent.py's answer (#607), never the word DONE in its report (#620).
 
-Only agents whose folder is the KaijuFlow repo, one of its worktrees or the notes show; the newest lead session does not (its
-now-file is the objective), any other live lead shows with what its now-file says. An agent's progress is read beside the report its record names
-(`<report>-progress.md`) and those its later prompts ask for (repairs, #651), the newest; never matched by the agent's name.
+Only agents whose folder is the KaijuFlow repo, one of its worktrees or the notes show; every live lead too, the newest included,
+with what its now-file says: without it the list said "No agents running" while the lead worked (owner, 2026-12-08). An
+agent's progress is read beside the report its record names (`<report>-progress.md`) and those its later prompts ask for (repairs, #651), the newest; never matched by the agent's name.
 
 Snapshot fact: `agents`, a list of Agent (board_snapshot.py).
 """
@@ -217,7 +217,6 @@ def gather(ctx):
     trees = ctx.list_worktrees()
     dirs = [*trees, ctx.notes]
     got = (getattr(ctx, 'last', {}) or {}).get(board_now)
-    lead = ((got[0].get('now') if got else None) or {}).get('session')
     leads = {n['session']: n for n in (got[0].get('leads') if got else None) or ()}
     out = []
     for a in (ctx.list_agents().get('result') or {}).get('agents', []):
@@ -225,11 +224,11 @@ def gather(ctx):
         record = kf_agent_record.read(ctx.notes, a['name']) if a.get('name') and not now else None
         # a worktree removed after its merge is no checkout any more: its agent stays, known by its record (#651)
         tidied = record and not os.path.isdir(record['cwd'])
-        if not (tidied or is_kaijuflow(a.get('cwd') or '', dirs)) or (lead and kf_now.session_of(a) == lead):
+        if not (tidied or is_kaijuflow(a.get('cwd') or '', dirs)):
             continue
         row = agent(a, record, branch_of(a.get('cwd') or '', trees), ctx.check_agent,
                     asked(a, record, ctx.transcripts) if record else ())
-        if now:  # another lead: its ticket is its now-file's, which board_who reads
+        if now:  # a lead: its ticket is its now-file's, which board_who reads
             row.update(doing=now['doing'], said=now['at'], status='leading' if row['status'] == 'idle' else row['status'])
         out.append(row)
     return {'agents': out}

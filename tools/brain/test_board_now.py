@@ -162,7 +162,12 @@ class NowFiles(unittest.TestCase):
         self.assertIn('Also going on The lamp shop opens', text_of(section(page, 'quest')))
         self.assertIn('The lead session "Issue #812" waits on you: You try it', text_of(section(page, 'waits')))
         rows = text_of(section(page, 'agents'))
-        self.assertNotIn('Issue #812', rows)  # the newest lead has no row
+        self.assertIn('"Issue #812" You try it', rows)  # the newest lead too
+        for x in snap['agents']:
+            x['status'] = 'asking'
+        waits = text_of(section(sb.page(snap), 'waits'))
+        self.assertNotIn('Agent "Issue #812" is asking you', waits)  # a lead that waits on the owner is said once
+        self.assertIn('Agent lead-8 is asking you', waits)
         self.assertIn('"The lamp shop" The lamp shop opens', rows)
         self.assertIn('lead-8 Its name came later', rows)
         self.assertNotIn('w7:p', text_of(page))
