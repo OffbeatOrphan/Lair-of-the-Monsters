@@ -340,7 +340,7 @@ CSS = '''
 .reward .muted{font-size:16px;font-weight:400}
 .ic{display:inline-block;width:28px;height:28px;flex:none;vertical-align:middle}
 .ic.sm{width:20px;height:20px}.ic.xl{width:52px;height:52px}
-.mini{margin:12px 0 0 -46px;border:1.5px solid var(--rule);border-radius:10px;background:var(--panel)}
+.mini{position:relative;z-index:1;margin:12px 0 0 -46px;border:1.5px solid var(--rule);border-radius:10px;background:var(--panel)}
 .mini summary{cursor:pointer;padding:10px 12px;font-size:17px;min-height:44px}.mini summary span{font-size:15px;color:var(--muted);text-decoration:underline;margin-left:6px}
 .mini[open] .c,.mini:not([open]) .o{display:none}
 .mp{border-top:1.5px solid var(--rule);padding:8px 12px 0}.mp .tpath>li{padding:0 0 12px 34px;min-height:34px}.mp .ttl{font-size:16px}
