@@ -4,18 +4,23 @@ title: KaijuFlow plays another show an indexer files under the drawn show's IDs,
 kind: wrong title
 step: search
 whose: KaijuFlow
-status: open
+status: fix in progress
 match:
   - rules: 2
     sign: "wrong title | first_byte ok | the wrong title played: <release> (the name \"<title>\" is not followed by a season or episode)"
 confirm:
   - clue: played-id-find-of-longer-named-show
     answer: yes
-fix: none yet
+fix: "#746 (fix ticket filed by Diagnosis)"
 seen:
   - check: 2026-12-08T204249Z-full-check
     title: Casualty S01E02
     play: evidence/15-casualty-s01e02
+    date: 2026-12-08
+    rules: 2
+  - check: 2026-12-08T223150Z-drill-down
+    title: Casualty S01E02
+    play: evidence/01-casualty-s01e02
     date: 2026-12-08
     rules: 2
 ---
@@ -39,7 +44,7 @@ DrunkenSlug files Casualty.1900s.S01E02 under Casualty's IDs, air date and episo
 
 ## How it was proved
 
-The confirming test is a recipe of Clues: played-id-find-of-longer-named-show answers yes. The Clue says yes only when the show an indexer names for the release is in `OTHER_SHOWS` (`clues.py`): pairs of shows looked up by hand on TVDB, today only Casualty and Casualty 1900s. For any other name it can't tell, because a subtitle of the right show looks the same (Spartacus: Blood and Sand), so such a failure is suspected and files no ticket. It passed on 2026-12-08T204249Z-full-check (check). Probable, not proved: it was not repeated at will (no Drill-down or replay has played it again).
+The confirming test is a recipe of Clues: played-id-find-of-longer-named-show answers yes. The Clue says yes only when the show an indexer names for the release is in `OTHER_SHOWS` (`clues.py`): pairs of shows looked up by hand on TVDB, today only Casualty and Casualty 1900s. For any other name it can't tell, because a subtitle of the right show looks the same (Spartacus: Blood and Sand), so such a failure is suspected and files no ticket. It passed on 2026-12-08T204249Z-full-check (check). Proved: the Drill-down 2026-12-08T223150Z-drill-down played the same release again.
 Written up from Case log `wrong-title-first-byte-ae394b9f` (the notes repo, `diagnosis/cases/wrong-title-first-byte-ae394b9f/`).
 
 ## Ruled out
@@ -55,3 +60,4 @@ None yet.
 
 - 2026-12-08: written up from Case log `wrong-title-first-byte-ae394b9f` (probable) by the diagnosing agent (#287).
 - 2026-12-08: the Clue no longer says yes on a longer name alone: a right episode under a subtitle got one too (the review of PR #743).
+- 2026-12-08: fix ticket #746 filed by Diagnosis, proved in 2026-12-08T223150Z-drill-down, Casualty S01E02 (evidence/01-casualty-s01e02). (Diagnosis, #288)
