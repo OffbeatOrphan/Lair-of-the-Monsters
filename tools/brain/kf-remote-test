@@ -70,8 +70,7 @@ exec 4<&0   # the SSH channel: a background job's own stdin would be /dev/null
 sha=$1; id=$2; cmd=$3; slots=$4; iffree=$5; memory=$6
 export NVM_DIR="$HOME/.nvm"; . "$NVM_DIR/nvm.sh" >/dev/null
 export PATH="$HOME/.local/bin:$PATH"
-dir="$HOME/runs/$id"
-cleanup() { cd /; sudo -n rm -rf "$dir"; git --git-dir="$HOME/kf.git" update-ref -d "refs/runs/$id" 2>/dev/null; }
+cleanup() { git --git-dir="$HOME/kf.git" update-ref -d "refs/runs/$id" 2>/dev/null; }
 trap cleanup EXIT
 said=0
 while :; do  # the first free slot; its lock stays held (fd 9) until this run and all it started have ended
@@ -81,20 +80,27 @@ while :; do  # the first free slot; its lock stays held (fd 9) until this run an
   sleep 3
 done
 systemd-run --user --scope -q -p MemoryMax="$memory" true || { echo "kf-remote-test: no scope for the run in the VM" >&2; exit 70; }
-git init -q "$dir" && echo "$HOME/kf.git/objects" > "$dir/.git/objects/info/alternates" &&
-  git -C "$dir" -c advice.detachedHead=false checkout -q "$sha" || { echo "kf-remote-test: checkout of $sha failed in the VM" >&2; exit 70; }
+# The slot's own checkout, kept between runs (#794), with its installed packages.
+dir="$HOME/slots/${l#.}"; dir=${dir%.lock}; installed="$dir.installed"
+{ [ -d "$dir/.git" ] || { mkdir -p "$HOME/slots" && git init -q "$dir" && echo "$HOME/kf.git/objects" > "$dir/.git/objects/info/alternates"; }; } &&
+  git -C "$dir" -c advice.detachedHead=false checkout -q -f --detach "$sha" || { echo "kf-remote-test: checkout of $sha failed in the VM" >&2; exit 70; }
 cd "$dir"
+# The packages (root and ui/, and Playwright's browser) are installed again only when what they are installed from changed.
+key=$(sha256sum package-lock.json ui/package-lock.json 2>/dev/null; node --version)
+install=0
+[ -f package-lock.json ] && [ "$(cat "$installed" 2>/dev/null)" != "$key" ] && install=1
 echo "kf-remote-test: $(git log -1 --format='%h %s' | cut -c1-80) on $(hostname) (${l#.}), $(nproc) threads" >&2
 # The command and its package installs in a session of their own, so a dropped connection can stop them all:
 # stdin is the SSH channel, which ends when the caller goes away. Each run in its own memory scope, as kf-suite-lock's.
 setsid systemd-run --user --scope -q -p MemoryMax="$memory" -p MemorySwapMax=0 bash -c '
   set -o pipefail
-  if [ -f package-lock.json ]; then
+  if [ "$2" = 1 ]; then
     npm ci --no-audit --no-fund --loglevel=error >/dev/null || { echo "kf-remote-test: npm ci failed in the VM" >&2; exit 70; }
     if [ -f ui/package-lock.json ]; then npm --prefix ui ci --no-audit --no-fund --loglevel=error >/dev/null || { echo "kf-remote-test: npm ci in ui/ failed in the VM" >&2; exit 70; }; fi
     if [ -x node_modules/.bin/playwright ]; then npx playwright install chromium-headless-shell >/dev/null || { echo "kf-remote-test: Playwright install failed in the VM" >&2; exit 70; }; fi
+    printf "%s\n" "$4" > "$3"
   fi
-  exec bash -o pipefail -c "$1"' kf-run "$cmd" </dev/null &
+  exec bash -o pipefail -c "$1"' kf-run "$cmd" "$install" "$installed" "$key" </dev/null &
 pid=$!
 ( cat <&4 >/dev/null; kill -TERM -- -"$pid" 2>/dev/null; sleep 10; kill -KILL -- -"$pid" 2>/dev/null ) &
 watcher=$!
