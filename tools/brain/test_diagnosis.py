@@ -512,6 +512,41 @@ class Dec08CaseTest(unittest.TestCase):
         self.assertEqual(got['answer'], "can't tell", got['facts'])
 
 
+# The video proxy's lines (#770) as the Kuruluş Osman play of 2026-12-09T073005Z-full-check wrote them after its first
+# byte (its video's name made Casualty's), and a reconnect as play.ts writes one.
+CASUALTY_VIDEO = 'Casualty.1900s.S01E02.WEBRip.x264-ION10.mp4'
+STREAM_END_DONE = [
+    {'step': 'stream_end', 'ms': 4, 'ok': True, 't': '2026-12-08T21:11:24.200Z', 'why': 'done', 'used': 0, 'limit': 30,
+     'reconnects': 0, 'bytes': 65536, 'video': CASUALTY_VIDEO, 'dev': True},
+    {'step': 'stream_end', 'ms': 581, 'ok': True, 't': '2026-12-08T21:11:24.800Z', 'why': 'done', 'used': 0, 'limit': 30,
+     'reconnects': 0, 'bytes': 12372790, 'video': CASUALTY_VIDEO, 'dev': True}]
+STREAM_RECONNECT = {'step': 'stream_reconnect', 'ms': 120, 'ok': True, 't': '2026-12-08T21:12:00.000Z', 'why': 'quiet',
+                    'counted': True, 'used': 1, 'limit': 30, 'ran_ms': 30000, 'bytes': 20000000, 'video': CASUALTY_VIDEO,
+                    'dev': True}
+STREAM_END_LEFT = {'step': 'stream_end', 'ms': 65000, 'ok': True, 't': '2026-12-08T21:13:50.000Z', 'why': 'viewer_left',
+                   'used': 0, 'limit': 30, 'reconnects': 1, 'bytes': 90000000, 'video': CASUALTY_VIDEO, 'dev': True}
+
+
+def streamed(case, folder, lines):
+    """A copy of a captured play with the video proxy's `lines` written after its own."""
+    copy = os.path.join(tempdir(case), os.path.basename(folder))
+    shutil.copytree(folder, copy)
+    with open(os.path.join(copy, 'steps.jsonl'), 'a') as f:
+        f.writelines(json.dumps(line) + '\n' for line in lines)
+    return copy
+
+
+class StreamLinesTest(unittest.TestCase):
+    """Since #770 the video proxy writes `stream_reconnect` and `stream_end` lines after a play's first byte (#778)."""
+
+    def test_a_stream_that_ended_well_leaves_a_play_level_fingerprint_as_it_was(self):
+        [before] = answers(CASUALTY)
+        [f] = answers(streamed(self, CASUALTY, STREAM_END_DONE + [STREAM_RECONNECT, STREAM_END_LEFT]))
+        self.assertEqual(f['where'], 'first_byte ok')
+        self.assertEqual(f['fingerprint'], before['fingerprint'])
+        self.assertEqual((f['verdict'], f['cause']), ('found', 'id-find-of-another-show'))
+
+
 class SameNameRefusalTest(unittest.TestCase):
     """Several Sources can share one release name: a refusal by AltMount of one is a failure even when another of the
     same name failed its Health check first (Case log check-miss-import-wait-ba6c483f)."""
