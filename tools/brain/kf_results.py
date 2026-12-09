@@ -26,7 +26,7 @@ STATE = os.path.expanduser('~/.local/share/kf-run')
 RESULTS = os.path.join(STATE, 'results')
 RUNS = os.path.join(STATE, 'suite-runs.log')
 FIELDS = ('start', 'code', 'where', 'commit', 'took', 'folder', 'output', 'command')
-WHERE = {'local': 'on this computer', 'remote': 'on the test machine'}
+WHERE = {'local': 'on this computer', 'remote': 'on the test machine', 'split': 'split between the test machine and this computer'}
 
 
 def git(folder, *args):

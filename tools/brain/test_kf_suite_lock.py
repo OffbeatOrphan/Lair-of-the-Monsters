@@ -419,5 +419,20 @@ class SuiteLock(unittest.TestCase):
                                         ('local', 'npm run test:integration -- beta gamma', '0'),
                                         ('split', 'npm run test:integration', '0')])
 
+    def test_each_half_and_the_whole_are_kept(self):
+        self.suites('alpha', 'beta', 'gamma', 'delta')  # never timed: alpha delta there, beta gamma here
+        self.ran('npm run test:integration')
+        said = self.read('npm run test:integration')
+        self.assertIn('split between the test machine and this computer', said)
+        whole = subprocess.run(['zcat', re.search(r'its output: (\S+\.gz)', said)[1]], capture_output=True, text=True).stdout
+        self.assertIn('test machine | ran there: npm run test:integration -- alpha delta\n', whole)
+        self.assertIn('here | ran here: test:integration beta gamma\n', whole)
+        self.assertIn('kf-suite-lock: npm run test:integration passed: both halves', whole)
+        for half, where in (('alpha delta', 'on the test machine'), ('beta gamma', 'on this computer')):
+            said = self.read(f'npm run test:integration -- {half}')
+            self.assertIn(where, said)
+            alone = subprocess.run(['zcat', re.search(r'its output: (\S+\.gz)', said)[1]], capture_output=True, text=True).stdout
+            self.assertNotIn(' | ', alone)  # a half's own output, as if it ran alone
+
 if __name__ == '__main__':
     unittest.main()
