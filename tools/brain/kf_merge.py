@@ -6,7 +6,7 @@ It merges the pull request's newest commit with main's newest here, runs every t
 a clean folder of its own, so that they can run at once, and in a slot of kf-suite-lock), and pushes that very commit to
 main. A change to only notes, rules or our own tools skips test:integration, by the list GitHub's Big app test goes by
 (scripts/big-test.mjs, as main has it); a change it does not place gets every test. A change to only pages that no test
-but `npm run check:rules` reads (ONLY_THE_RULES_CHECK_READS: rules.md, the agents' pages, #790) runs only that. GitHub then shows the pull request as merged. One kf-merge runs at a time; the next one waits.
+but the upstream guard and `npm run check:brain` read (ONLY_THE_RULES_CHECK_READS: rules.md, the agents' pages, #790) runs only that. GitHub then shows the pull request as merged. One kf-merge runs at a time; the next one waits.
 
     PR #12 MERGED at b025f27: ...        exit 0
     PR #12 NOT MERGED: ...               exit 1: a test failed, something changed after its tests (the pull request, main or
@@ -36,7 +36,7 @@ import needscheck  # noqa: E402
 import prwatch  # noqa: E402
 
 TESTS = ('check', 'test:a4', 'test:integration')  # npm run <test>; with no suite named, test:integration runs them all
-RULES_ONLY = ('check:rules',)  # the brain tools' tests (the rules check among them) and the upstream guard
+RULES_ONLY = ('check:upstream', 'check:brain')  # the upstream guard (no build: it finds no built files) and the brain tools' tests, the rules check among them
 # The pages no test reads but RULES_ONLY's: here, as the app's copy of scripts/big-test.mjs names none of the Lair's.
 # Known limit (#790's review): nothing stops a later test outside tools/brain from reading one of them; add it here then.
 ONLY_THE_RULES_CHECK_READS = re.compile(r'(CLAUDE|GLOSSARY)\.md|(docs/agents|docs/adr|tools/brain/docs)/[^/]+\.md')
@@ -160,7 +160,7 @@ def merge(pr):
             if test != TESTS[0]:  # the merge's own folder
                 git('worktree', 'add', '-q', '--detach', folders[test], commit)
         print(f"PR #{pr}: testing {commit[:7]}, its commit {answer['headRefOid'][:7]} merged with main's {base[:7]}"
-              + ('' if tests == TESTS else '; only npm run check:rules, as it changes only pages no other test reads' if tests == RULES_ONLY
+              + ('' if tests == TESTS else '; only npm run check:upstream and check:brain, as it changes only pages no other test reads' if tests == RULES_ONLY
                  else '; test:integration is skipped, as it changes only notes, rules or our own tools'), flush=True)
         shutil.rmtree(LOGS, ignore_errors=True)
         os.makedirs(LOGS)

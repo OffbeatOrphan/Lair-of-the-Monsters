@@ -13,7 +13,6 @@
     "test:unit": "node --import tsx --test --test-force-exit tests/unit/*.test.ts",
     "typecheck:tests": "tsc -p tsconfig.test.json",
     "check:brain": "bash tools/brain/check.sh",
-    "check:rules": "node scripts/upstream-guard.mjs && npm run check:brain",
     "check:release": "bash release/check.sh",
     "check:upstream": "node scripts/upstream-guard.mjs && node scripts/upstream-guard.mjs --built",
     "check": "npm run build && npm run build:ui && npm run check:upstream && npm run test:unit && npm run typecheck:tests && npm run check:release && npm run check:brain",
