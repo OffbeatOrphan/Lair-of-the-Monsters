@@ -257,6 +257,14 @@ class FilesAndTextTest(SearchCase):
                 self.assertIn('the old name', ''.join(self.found(name, data)))
         self.assertEqual(self.found('a.html', '<h1>Mothra</h1>\n<p>The wing is</p>'), [])
 
+    def test_a_word_with_accents_or_letters_of_another_alphabet_is_found(self):
+        """#761: ä for a, a Cyrillic о or a Greek α for o and a: they look the same to a reader."""
+        for text in ('Mothrä Wing', 'Mоthra Wing', 'Mothrα Wіng', 'MOTHRA WΙNG'):
+            with self.subTest(text):
+                self.assertIn('the notes:1: the old name', ''.join(search(Text('the notes', text))))
+        self.assertIn('the notes:1: a private name', search(Text('the notes', 'Joséphine Blöggs')))
+        self.assertEqual(search(Text('the notes', 'Città, Ведьма, Ελλάδα, naïve')), [])
+
     def test_a_word_inside_an_archive_is_found(self):
         zipped = io.BytesIO()
         with zipfile.ZipFile(zipped, 'w', zipfile.ZIP_DEFLATED) as z:

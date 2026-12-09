@@ -234,10 +234,17 @@ def quotes(path, text):
 
 # --------------------------------------------------------------------------- looking
 
+# Letters of other alphabets that look like a Latin one (#761): Cyrillic, then Greek
+LOOK_ALIKE = str.maketrans('АаВЕеКкМНОоРрСсТуХхІіЈјЅѕҮԁһӏԚԛԜԝ' 'ΑΒΕΖΗΙΚΜΝΟοΡΤΥΧαικνρυχ',
+                           'AaBEeKkMHOoPpCcTyXxIiJjSsYdhlQqWw' 'ABEZHIKMNOoPTYXaikvpux')
+
+
 def _plain(text):
-    """The text as a reader sees it: %20 and &#45; written out, look-alike letters and signs made plain, unseen ones gone."""
+    """The text as a reader sees it: %20 and &#45; written out, look-alike letters and signs made plain, accents and unseen signs gone."""
     text = unicodedata.normalize('NFKC', html.unescape(urllib.parse.unquote(text)))
-    return ''.join(c for c in text if unicodedata.category(c) != 'Cf') if not text.isascii() else text
+    if text.isascii():
+        return text
+    return ''.join(c for c in unicodedata.normalize('NFKD', text) if unicodedata.category(c) not in ('Cf', 'Mn')).translate(LOOK_ALIKE)
 
 
 def _opened(data):
