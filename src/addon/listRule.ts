@@ -13,6 +13,7 @@ import { logStep } from '../utils/stepTiming.js';
 import { deduplicateAndPreFilter, applyUserFilters } from './resultProcessor.js';
 import { markSources, flowTitleOf, oddNameQuery, type FlowTitle } from '../parsers/searchFlow.js';
 import { TITLE_LOOKUP_CAP_MS, serviceNameLookup, type NameAnswer, type NameLookup } from '../lookups/nameLookup.js';
+import { config } from '../config/index.js';
 import { releaseSourcesOf } from './kaijuSearch.js';
 import { candidatesOf } from './streamBuilder.js';
 import { recall } from '../play/sourceMemory.js';
@@ -39,7 +40,8 @@ export interface ListRule {
   /** The Hunt's candidates of what the list keeps. */
   candidates(found: any[]): RegenerationCandidate[];
   /** Look up the odd names among these Releases (the name lookup, #746), waiting at most `capMs` for the answers;
-   *  what the list keeps reads them. A later answer is still read by the list's later passes (late Sources). */
+   *  what the list keeps reads them. A later answer is still read by the list's later passes (late Sources). Nothing
+   *  when odd names are looked up at play (`PlayConfig.oddNamesLookedUp`). */
   lookUp(found: any[], capMs?: number): Promise<void>;
 }
 
@@ -88,6 +90,8 @@ function listRule(facts: ListFacts, play: PlayContext, imdbId: string, names: Na
   const answers = new Map<string, NameAnswer>();
   const mark = (sources: any[]) => markSources(sources, facts.flow, release => answers.get(release));
   const lookUp = async (found: any[], capMs = TITLE_LOOKUP_CAP_MS): Promise<void> => {
+    // Looked up at play (the Playback setting): the list goes out at once, every odd name unsure; the Hunt looks them up
+    if (config.play?.oddNamesLookedUp === 'at-play') return;
     const flow = facts.flow;
     const asked = { imdbId, names: [flow.name, ...(flow.otherNames ?? []), ...(flow.knownNames ?? [])] };
     const queries = new Map<string, Promise<NameAnswer>>();

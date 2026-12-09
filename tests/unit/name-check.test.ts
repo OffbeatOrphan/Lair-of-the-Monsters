@@ -10,6 +10,7 @@ import { sureFirst, type FlowTitle } from '../../src/parsers/searchFlow.ts';
 import { buildStreams } from '../../src/addon/streamBuilder.ts';
 import type { NameLookup, NameQuery, NameAnswer } from '../../src/lookups/nameLookup.ts';
 import { captureLogs } from './capture-logs.ts';
+import { configData } from '../../src/config/index.ts';
 
 /** A Release as Kaiju Search hands it to the list: one indexer's Source, the ways that found it. */
 function found(title: string, size: number, foundBy: string[], indexerName = 'DrunkenSlug') {
@@ -108,4 +109,20 @@ test("when the title's own name is not known, nothing is looked up and nothing i
   assert.deepEqual(names.asked, []);
   assert.equal(kept.length, 2);
   assert.deepEqual(kept.map(r => r.nameCheck), [undefined, undefined], 'no mark either');
+});
+
+test('with odd names looked up at play, the list asks nothing and keeps Casualty 1900s, unsure and marked', async () => {
+  const saved = configData.play;
+  configData.play = { ...saved, oddNamesLookedUp: 'at-play' };
+  try {
+    const names = standIn({ 'Casualty 1900s': { verdict: 'another', other: 'Casualty 1900s', service: 'TVDB' } });
+    const rule = ruleOf('tt0096555', casualty, names);
+    const list = [found('Casualty.1900s.S01E02.WEBRip.x264-ION10', 668514675, ['id:imdb', 'id:tmdb', 'id:tvdb', 'id:tvmaze'])];
+    let kept: any[] = [];
+    await captureLogs(async () => { await rule.lookUp(list); kept = rule.keeps(list); });
+    assert.deepEqual(names.asked, [], 'the list does not wait for the lookup');
+    assert.deepEqual(kept.map(r => [r.title, r.flow, r.nameCheck]), [['Casualty.1900s.S01E02.WEBRip.x264-ION10', 'maybe', 'unsure']]);
+  } finally {
+    configData.play = saved;
+  }
 });
