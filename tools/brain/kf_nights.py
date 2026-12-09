@@ -6,7 +6,8 @@ that fails now and then before it holds up a merge.
     kf-nights --rounds N   stop after N rounds (a round: each test once), the night or not
 
 Night: nobody has used the ThinkPad itself (its keyboard, mouse) for KF_NIGHTS_IDLE_H hours (6, the owner's, 2026-12-09); it
-ends as soon as someone uses it again, and its runs then stop at once. The ThinkPad off or not answering: not night. Its idle
+ends as soon as someone uses it again, and its runs then stop at once. The ThinkPad off or not answering: not night (a
+night's runs stop once it has not answered for 5 minutes, KF_NIGHTS_NO_ANSWER_S). Its idle
 time is GNOME's own (Mutter's IdleMonitor, of the desktop session on its seat), read over the ThinkPad's root key by one fixed
 command that only reads (IDLE_READ); logind's IdleHint is never set there, as the screen never blanks.
 
@@ -50,6 +51,9 @@ IDLE_H = float(os.environ.get('KF_NIGHTS_IDLE_H') or 6)
 POLL_S = float(os.environ.get('KF_NIGHTS_POLL_S') or 60)  # a night's look at the ThinkPad; a wait for a free slot
 SUMMARY_LOCK = threading.Lock()  # a run's end and a look to tell both write the summary
 SOMEONE_HERE_S = 300  # this laptop used in the last 5 minutes: someone is here to be told
+# A night's runs stop when the ThinkPad has not answered this long: its SSH refuses this laptop for 15 s to 10 minutes after
+# bursts of connections that end before they log in (OpenSSH's PerSourcePenalties), and a run is not stopped for that.
+NO_ANSWER_S = float(os.environ.get('KF_NIGHTS_NO_ANSWER_S') or 300)
 SAME_NIGHT_S = 600  # two looks that put the ThinkPad's last use this close together see the same night
 NO_SLOT, NO_ANSWER = 73, 75  # kf-remote-test: no run, so no result
 NOT_FINISHED = (70, 255)  # kf-remote-test: the test machine could not finish the run; logged, not a result of the test
@@ -347,6 +351,7 @@ def main(argv=None):
     workers = [threading.Thread(target=night.worker, daemon=True) for _ in range(AT_ONCE)]
     for w in workers:
         w.start()
+    answered = time.monotonic()
     while any(w.is_alive() for w in workers):
         workers[0].join(POLL_S) if workers[0].is_alive() else workers[-1].join(POLL_S)
         if not any(w.is_alive() for w in workers) or night.stop.is_set():
@@ -356,8 +361,11 @@ def main(argv=None):
             continue
         idle = thinkpad_idle_s()
         if idle is None:
-            night.end('the ThinkPad does not answer')
-        elif idle < IDLE_H * 3600:
+            if time.monotonic() - answered >= NO_ANSWER_S:
+                night.end('the ThinkPad does not answer')
+            continue
+        answered = time.monotonic()
+        if idle < IDLE_H * 3600:
             night.end('someone used the ThinkPad')
             end_night()
         tell()

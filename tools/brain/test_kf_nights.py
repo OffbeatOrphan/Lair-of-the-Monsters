@@ -235,6 +235,26 @@ class Nights(unittest.TestCase):
         out.seek(0)
         self.assertIn('the night is over', out.read())
 
+    def test_a_night_outlasts_a_short_silence_of_the_thinkpad_and_ends_on_a_long_one(self):
+        """Its SSH refuses the laptop for a while after others' bursts of connections (OpenSSH's penalties): not the end."""
+        self.idle(7 * HOURS)
+        self.write('vm/hold-check', '')
+        proc, out = self.start(KF_NIGHTS_NO_ANSWER_S='3')
+        self.wait_for(lambda: os.path.exists(f'{self.vm}/held-check'))
+        pid = int(self.read(f'{self.vm}/held-check'))
+        self.write('thinkpad/off', '')
+        time.sleep(1.5)
+        os.remove(f'{self.tp}/off')
+        time.sleep(1)
+        self.assertIsNone(proc.poll(), 'a short silence: the night goes on')
+        self.assertTrue(os.path.exists(f'/proc/{pid}'), 'and its run')
+        self.write('thinkpad/off', '')
+        self.assertEqual(proc.wait(timeout=30), 0)
+        self.wait_for(lambda: not os.path.exists(f'/proc/{pid}'), timeout=20)
+        out.seek(0)
+        self.assertIn('stopped: the ThinkPad does not answer', out.read())
+        self.assertTrue(os.path.exists(f'{self.nights}/current.json'), 'not known to be used: the same night when it answers')
+
     def test_the_same_night_goes_on_in_one_log_and_a_new_night_gets_its_own(self):
         self.idle(7 * HOURS)
         self.nights_run('--rounds', '1')
