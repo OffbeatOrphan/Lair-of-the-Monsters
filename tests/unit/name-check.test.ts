@@ -89,11 +89,23 @@ test('an odd name with no lookup answer within the cap plays last, after the may
     ['Pans Labyrinth 720p HDTV x264 (2006) NL Subs', 'maybe'],
     ['Hellboy I (2004) 1080p', 'maybe'],
   ]);
-  const { streams } = buildStreams({ allResults: kept, play, now: Date.now() });
-  const marked = streams.filter(s => s.title?.includes('CAUTION: May Be A Different Title')).map(s => s.title!.split('\n')[0]);
-  assert.deepEqual(marked, ['🎬 Hellboy I (2004)'], streams.map(s => s.title).join('\n---\n'));
-  const hellboy = streams.find(s => s.title?.startsWith('🎬 Hellboy'))!;
-  assert.equal(hellboy.title!.split('\n').at(-1), 'CAUTION: May Be A Different Title', "its last line: the mark in the owner's words, no symbol");
+  // The mark is the top line of the entry's text, a line of its own, in every entry style; no other entry has it.
+  const MARK = 'CAUTION: Possible Imposter Title';
+  const savedStyle = configData.entryStyle;
+  try {
+    for (const style of ['detailed', 'compact', 'releaseName'] as const) {
+      configData.entryStyle = style;
+      const { streams } = buildStreams({ allResults: kept, play, now: Date.now() });
+      const marked = streams.filter(s => s.title!.split('\n')[0] === MARK);
+      assert.equal(marked.length, 1, `${style}: one entry marked: ${streams.map(s => s.title).join('\n---\n')}`);
+      const release = JSON.parse(Buffer.from(new URL(marked[0].url!).searchParams.get('t')!, 'base64url').toString()).title;
+      assert.equal(release, 'Hellboy I (2004) 1080p', `${style}: the marked entry is Hellboy's`);
+      assert.ok(marked[0].title!.split('\n').length > 1, `${style}: the mark is a line of its own, above the entry's own lines`);
+      assert.equal(streams.filter(s => s.title!.includes(MARK)).length, 1, `${style}: no other entry carries it`);
+    }
+  } finally {
+    configData.entryStyle = savedStyle;
+  }
 });
 
 test("when the title's own name is not known, nothing is looked up and nothing is dropped (Babe)", async () => {

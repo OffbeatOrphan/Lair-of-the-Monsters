@@ -93,7 +93,7 @@ const scenarios = [
       assert.ok(!w.tvdb.searched.slice(searched).includes('Codename Kaiju Clinic 1900s'), 'the list does not look the odd name up');
       const entry = streams.find(s => !isPlayEntry(s));
       assert.equal(entryTitle(entry), other.title, 'the list shows it');
-      assert.equal(entry.title.split('\n').at(-1), 'CAUTION: May Be A Different Title', 'with the mark');
+      assert.equal(entry.title.split('\n')[0], 'CAUTION: Possible Imposter Title', 'with the mark');
       const { result: r, lines } = await withLogs(() => play(streams.find(isPlayEntry).url));
       assertFailureVideo(r);
       assert.equal(grabbed(w, other.tag), 0, 'its NZB is never fetched');
@@ -109,10 +109,10 @@ const scenarios = [
       ]);
       w.tvdb.addTranslation(id.split(':')[0], 'deu', 'Kaiju Hafen');
       const streams = await w.list('series', id);
-      const marks = Object.fromEntries(streams.filter(s => !isPlayEntry(s)).map(s => [entryTitle(s), s.title.split('\n').at(-1)]));
-      assert.equal(marks[odd.title], 'CAUTION: May Be A Different Title', 'unconfirmed in the list');
+      const marks = Object.fromEntries(streams.filter(s => !isPlayEntry(s)).map(s => [entryTitle(s), s.title.split('\n')[0]]));
+      assert.equal(marks[odd.title], 'CAUTION: Possible Imposter Title', 'unconfirmed in the list');
       assert.ok(maybe.title in marks, `the maybe is listed: ${JSON.stringify(marks)}`);
-      assert.notEqual(marks[maybe.title], 'CAUTION: May Be A Different Title', 'the maybe fits the show: no mark');
+      assert.notEqual(marks[maybe.title], 'CAUTION: Possible Imposter Title', 'the maybe fits the show: no mark');
       const { result: r, lines } = await withLogs(() => play(streams.find(isPlayEntry).url));
       assert.equal(r.status, 200);
       assert.deepEqual(r.body, odd.media, 'the confirmed odd name plays, as a sure Source would');
