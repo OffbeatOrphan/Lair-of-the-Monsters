@@ -524,6 +524,7 @@ export async function playEntryFromCandidates(
         delete c.nameCheck;
         runOf(index).namedSure = true;
         console.log(`${tag} ✔️ #${index + 1} sure by the name lookup: ${why}`);
+        post({ type: 'madeSure', index });
         return;
       }
       console.log(`${tag} ❔ ${name(index)}: its name stays unsure (no lookup placed it), tried last`);
