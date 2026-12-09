@@ -2,12 +2,12 @@
  * First-time setup's state (spec #323, #326): which parts have passed, whether Install is unlocked, and the address
  * of the first unfinished step, so a reload or a later visit resumes there.
  *
- * It is read from what KaijuFlow keeps, not stored apart: the settings app saves a connection (provider, TMDB key,
+ * It is read from what Codename Kaiju keeps, not stored apart: the settings app saves a connection (provider, TMDB key,
  * indexer, TVDB key) only after its test passes, so a saved one is a passed one. An install from before #326 has
  * everything saved and no `setupFinished`, so it counts as set up.
  */
 
-import { configData, saveConfigFile, kaijuFlowProvider } from '../config/index.js';
+import { configData, saveConfigFile, appProvider } from '../config/index.js';
 
 export type SetupPart = 'login' | 'provider' | 'tmdb' | 'indexer' | 'tvdb';
 /** The parts Install waits for, in the order Connect asks for them. */
@@ -24,9 +24,9 @@ export interface SetupState {
   next: string;
 }
 
-/** KaijuFlow has its one Usenet provider (`kaijuFlowProvider`; the built-in AltMount gets the same one). */
+/** Codename Kaiju has its one Usenet provider (`appProvider`; the built-in AltMount gets the same one). */
 export function hasMainProvider(): boolean {
-  return !!kaijuFlowProvider(configData.healthChecks?.providers ?? []);
+  return !!appProvider(configData.healthChecks?.providers ?? []);
 }
 
 export function getSetupState(hasLogin: boolean): SetupState {

@@ -13,7 +13,7 @@ const REPO = fileURLToPath(new URL('../..', import.meta.url));
 const CHECK = join(REPO, 'ui/scripts/check-colours.mjs');
 
 function checkTree(files: Record<string, string>) {
-  const dir = mkdtempSync(join(tmpdir(), 'kf-colour-check-'));
+  const dir = mkdtempSync(join(tmpdir(), 'ck-colour-check-'));
   try {
     for (const [name, text] of Object.entries(files)) {
       mkdirSync(join(dir, name, '..'), { recursive: true });

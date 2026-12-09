@@ -7,7 +7,7 @@ import http from 'node:http';
 import { createFakeAltmount, API_KEY } from './parity/fake-altmount.mjs';
 const root = process.env.A4_APP_ROOT, output = process.env.INTEGRATION_RESULTS;
 assert.ok(root && output && fs.existsSync(root + '/../app-import.started'));
-assert.match(root, /kaijuflow-a4-[^/]+\/positive\/work$/);
+assert.match(root, /codename-kaiju-a4-[^/]+\/positive\/work$/);
 assert.deepEqual(Object.keys(os.networkInterfaces()), ['lo']);
 const report = { id: 'INT-ALTMOUNT-REVIEW-001', backend: 'altmount', boundaries: ['Fake AltMount', 'Synthetic media bytes'] };
 const servers = [];

@@ -11,7 +11,7 @@ import { assertBytes } from './bytes.mjs';
 import { scrambledRarSet, capturedScrambledSet, isWaiting } from './fake-nntp.mjs';
 import { IVY_PARTS } from './archive-releases.mjs';
 
-const mediaFor = tag => Buffer.from(`KaijuFlow play-time bytes for ${tag}: 0123456789abcdefghijklmnopqrstuvwxyz`);
+const mediaFor = tag => Buffer.from(`Codename Kaiju play-time bytes for ${tag}: 0123456789abcdefghijklmnopqrstuvwxyz`);
 const GB = 1024 ** 3;
 /** The i-th size of a list from `gb` GB down, each too small to be the Gemini of the one above (#658), so a ready Source
  *  waits for the ones above it and the first healthy in list order plays. */
@@ -19,7 +19,7 @@ const sizeDown = (gb, i) => Math.round(gb * 0.7 ** i * GB);
 let nextImdb = 1000001;
 
 /**
- * Offer movie Sources for a new title, in list order (same quality, sizes going down, so KaijuFlow's sort keeps
+ * Offer movie Sources for a new title, in list order (same quality, sizes going down, so Codename Kaiju's sort keeps
  * this order). Each spec: { tag, release? (its name after the year), gb? (its size), file? (its video file's name, a healthy one's), kind: 'healthy' | 'dead' | 'gone' | 'rejected' | 'never-ready' | 'first-byte-400' | 'mid-stream-drops' | 'scrambled-rar4' | 'disc-image' }
  * ('gone': the indexer answers 404 to every grab of it; 'first-byte-400': AltMount answers 400 to its first byte;
  * 'mid-stream-drops': its stream breaks halfway through each of its first `drops` reads).
@@ -28,7 +28,7 @@ let nextImdb = 1000001;
 function offerMovie({ backend, indexer }, specs) {
   const id = `tt${nextImdb++}`;
   const items = specs.map((spec, i) => {
-    const title = `KaijuFlow.PlayTime.${spec.tag}.2026.${spec.release ?? '2160p.WEB-DL.H265-GRP'}`;
+    const title = `Codename.Kaiju.PlayTime.${spec.tag}.2026.${spec.release ?? '2160p.WEB-DL.H265-GRP'}`;
     const media = mediaFor(spec.tag);
     const kind = spec.kind ?? 'healthy';
     const link = kind === 'healthy' ? backend.addMovie(spec.tag, title, media, spec.file ? { file: spec.file } : {})
@@ -49,7 +49,7 @@ function offerMovie({ backend, indexer }, specs) {
 function offerEpisode({ backend, indexer }, specs) {
   const show = `tt${nextImdb++}`;
   const items = specs.map((spec, i) => {
-    const title = `KaijuFlow.PlayTime.Show.S01E02.2160p.WEB-DL.H265-${spec.tag}`;
+    const title = `Codename.Kaiju.PlayTime.Show.S01E02.2160p.WEB-DL.H265-${spec.tag}`;
     const media = mediaFor(spec.tag);
     const link = backend.addSeries(spec.tag, title, [{ season: 1, episode: 2, media }], { dead: spec.dead });
     return { tag: spec.tag, title, media, link, size: sizeDown(8, i) };
@@ -65,11 +65,11 @@ function offerEpisode({ backend, indexer }, specs) {
  */
 function offerPackThenEpisode({ backend, indexer }, tag, deadEpisodes) {
   const show = `tt${nextImdb++}`;
-  const packTitle = `KaijuFlow.PlayTime.Pack.S01.2160p.WEB-DL.H265-${tag}`;
+  const packTitle = `Codename.Kaiju.PlayTime.Pack.S01.2160p.WEB-DL.H265-${tag}`;
   const episodes = [1, 2, 3].map(episode => ({ season: 1, episode, media: mediaFor(`${tag}-e${episode}`) }));
   const pack = { tag: `${tag}-pack`, title: packTitle, media: episodes[1].media, size: 30 * GB };
   pack.link = backend.addSeries(pack.tag, packTitle, episodes, { deadEpisodes });
-  const single = { tag: `${tag}-single`, title: `KaijuFlow.PlayTime.Pack.S01E02.2160p.WEB-DL.H265-${tag}`, media: mediaFor(`${tag}-single`), size: 8 * GB };
+  const single = { tag: `${tag}-single`, title: `Codename.Kaiju.PlayTime.Pack.S01E02.2160p.WEB-DL.H265-${tag}`, media: mediaFor(`${tag}-single`), size: 8 * GB };
   single.link = backend.addSeries(single.tag, single.title, [{ season: 1, episode: 2, media: single.media }]);
   indexer.offer(show, [pack, single]);
   return { id: `${show}:1:2`, pack, single };
@@ -83,12 +83,12 @@ function offerPackThenEpisode({ backend, indexer }, tag, deadEpisodes) {
 function offerDailyPackThenEpisode({ backend, indexer, tvdb }, tag) {
   const show = `tt${nextImdb++}`;
   const aired = ['2026-11-02', '2026-11-03', '2026-11-04'];
-  tvdb.addShow(show, `KaijuFlow Daily ${tag}`, aired.map((a, i) => ({ season: 1, episode: i + 1, aired: a })));
-  const packTitle = `KaijuFlow.PlayTime.Daily.S01.1080p.WEB-DL.H264-${tag}`;
-  const episodes = aired.map((a, i) => ({ season: 1, episode: i + 1, media: mediaFor(`${tag}-e${i + 1}`), name: `KaijuFlow.PlayTime.Daily.${a.replace(/-/g, '.')}.1080p.WEB-DL.H264-${tag}` }));
+  tvdb.addShow(show, `Codename Kaiju Daily ${tag}`, aired.map((a, i) => ({ season: 1, episode: i + 1, aired: a })));
+  const packTitle = `Codename.Kaiju.PlayTime.Daily.S01.1080p.WEB-DL.H264-${tag}`;
+  const episodes = aired.map((a, i) => ({ season: 1, episode: i + 1, media: mediaFor(`${tag}-e${i + 1}`), name: `Codename.Kaiju.PlayTime.Daily.${a.replace(/-/g, '.')}.1080p.WEB-DL.H264-${tag}` }));
   const pack = { tag: `${tag}-pack`, title: packTitle, media: episodes[1].media, size: 30 * GB };
   pack.link = backend.addSeries(pack.tag, packTitle, episodes, { deadEpisodes: [2] });
-  const single = { tag: `${tag}-single`, title: `KaijuFlow.PlayTime.Daily.S01E02.1080p.WEB-DL.H264-${tag}`, media: mediaFor(`${tag}-single`), size: 2 * GB };
+  const single = { tag: `${tag}-single`, title: `Codename.Kaiju.PlayTime.Daily.S01E02.1080p.WEB-DL.H264-${tag}`, media: mediaFor(`${tag}-single`), size: 2 * GB };
   single.link = backend.addSeries(single.tag, single.title, [{ season: 1, episode: 2, media: single.media }]);
   indexer.offer(show, [pack, single]);
   return { id: `${show}:1:2`, pack, single };
@@ -105,9 +105,9 @@ function offerSseePackThenNamedPack({ backend, indexer }, tag) {
   const pack = (name, size, group) => {
     // The tag in the group keeps each scenario's titles and file names (fake AltMount's paths) its own.
     group = `${group}${tag}`;
-    const title = `KaijuFlow.PlayTime.Wire.S04.1080p.BluRay.DD5.1.x264-${group}`;
+    const title = `Codename.Kaiju.PlayTime.Wire.S04.1080p.BluRay.DD5.1.x264-${group}`;
     const episodes = [6, 7, 8].map(episode => ({ season: 4, episode, media: mediaFor(`${tag}-${group}-e${episode}`),
-      name: `KaijuFlow.PlayTime.Wire.${name(episode)}.1080p.BluRay.DD5.1.x264-${group}` }));
+      name: `Codename.Kaiju.PlayTime.Wire.${name(episode)}.1080p.BluRay.DD5.1.x264-${group}` }));
     const p = { tag: `${tag}-${group}`, title, media: episodes[1].media, size };
     p.link = backend.addSeries(p.tag, title, episodes, { matchNames: true });
     return p;
@@ -126,10 +126,10 @@ function offerSseePackThenNamedPack({ backend, indexer }, tag) {
 const RELEASES_WITH_NO_EPISODE_FILE = {
   // iVy's Star Wars Clone Wars S01 RAR5 set, for S01E04.
   ivy: { what: 'one file AltMount reads as other episodes (S01E01-E10)', episode: 4,
-    parts: tag => IVY_PARTS.map((fixture, i) => ({ fixture, name: `KaijuFlow.PlayTime.CloneWars.S01-${tag}.part0${i + 1}.rar` })) },
+    parts: tag => IVY_PARTS.map((fixture, i) => ({ fixture, name: `Codename.Kaiju.PlayTime.CloneWars.S01-${tag}.part0${i + 1}.rar` })) },
   // TrashEnthusiast's Rent-a-Girlfriend S01 7z, only an NCED and an NCOP under Extras, for S01E41.
   extras: { what: 'only extras (an NCED and an NCOP)', episode: 41,
-    parts: tag => [{ fixture: 'rent-a-girlfriend-extras.7z', name: `KaijuFlow.PlayTime.Rental.S01-${tag}.7z` }] },
+    parts: tag => [{ fixture: 'rent-a-girlfriend-extras.7z', name: `Codename.Kaiju.PlayTime.Rental.S01-${tag}.7z` }] },
 };
 
 /**
@@ -139,10 +139,10 @@ const RELEASES_WITH_NO_EPISODE_FILE = {
  */
 function offerReleaseWithNoEpisodeFile({ backend, indexer }, tag, { episode, parts }) {
   const show = `tt${nextImdb++}`;
-  const pack = { tag: `${tag}-pack`, title: `KaijuFlow.PlayTime.NoEpisodeFile.S01.2160p.WEB-DL.H265-${tag}`, media: mediaFor(`${tag}-pack`), size: 30 * GB };
+  const pack = { tag: `${tag}-pack`, title: `Codename.Kaiju.PlayTime.NoEpisodeFile.S01.2160p.WEB-DL.H265-${tag}`, media: mediaFor(`${tag}-pack`), size: 30 * GB };
   pack.link = backend.addArchive(pack.tag, pack.title, pack.media, parts(tag), { noEpisodeFile: true });
   const e = String(episode).padStart(2, '0');
-  const single = { tag: `${tag}-single`, title: `KaijuFlow.PlayTime.NoEpisodeFile.S01E${e}.2160p.WEB-DL.H265-${tag}`, media: mediaFor(`${tag}-single`), size: 8 * GB };
+  const single = { tag: `${tag}-single`, title: `Codename.Kaiju.PlayTime.NoEpisodeFile.S01E${e}.2160p.WEB-DL.H265-${tag}`, media: mediaFor(`${tag}-single`), size: 8 * GB };
   single.link = backend.addSeries(single.tag, single.title, [{ season: 1, episode, media: single.media }]);
   indexer.offer(show, [pack, single]);
   return { id: `${show}:1:${episode}`, pack, single };
@@ -187,7 +187,7 @@ async function play(url, range, timeoutMs = 30000) {
   return { status: res.status, headers: res.headers, body: Buffer.from(await res.arrayBuffer()) };
 }
 
-/** Run fn(lines) and collect what KaijuFlow logs meanwhile (its console.log lines). */
+/** Run fn(lines) and collect what Codename Kaiju logs meanwhile (its console.log lines). */
 async function withLogs(fn) {
   const lines = [];
   const saved = console.log;
@@ -283,7 +283,7 @@ function mostAtOnce(times) {
 
 /**
  * A run's visit as the brain tools read it: the list request, a Browse pause long enough for the Head start, then a
- * press of the Play entry. Returns KaijuFlow's lines, each after its time as `docker logs --timestamps` writes it, and the play.
+ * press of the Play entry. Returns Codename Kaiju's lines, each after its time as `docker logs --timestamps` writes it, and the play.
  */
 async function capturedVisit(w, id) {
   const visit = { id, t_start: new Date().toISOString() };
@@ -295,7 +295,7 @@ async function capturedVisit(w, id) {
   return { lines, visit, r };
 }
 
-/** Run fn(lines) and collect KaijuFlow's lines meanwhile, each after its time as `docker logs --timestamps` writes it. */
+/** Run fn(lines) and collect Codename Kaiju's lines meanwhile, each after its time as `docker logs --timestamps` writes it. */
 async function timedLines(fn) {
   const lines = [];
   const saved = console.log;
@@ -303,11 +303,11 @@ async function timedLines(fn) {
   try { return { r: await fn(lines), lines }; } finally { console.log = saved; }
 }
 
-/** The step lines among KaijuFlow's lines, parsed. */
+/** The step lines among Codename Kaiju's lines, parsed. */
 const stepsOf = lines => lines.filter(l => l.includes('[KF-STEP] ')).map(l => JSON.parse(l.split('[KF-STEP] ')[1]));
 
 /**
- * What the brain tools read of one visit's play from KaijuFlow's lines: the real reader, steplines.read_play
+ * What the brain tools read of one visit's play from Codename Kaiju's lines: the real reader, steplines.read_play
  * (steplines.py beside this file), as brainrun.collect_visit calls it. visit: { id, t_start }.
  */
 function brainRead(lines, visit) {
@@ -319,13 +319,13 @@ function brainRead(lines, visit) {
   return JSON.parse(r.stdout);
 }
 
-/** Why a Source whose first byte AltMount answers 400 failed, in KaijuFlow's words without the file path. */
+/** Why a Source whose first byte AltMount answers 400 failed, in Codename Kaiju's words without the file path. */
 const FIRST_BYTE_400 = 'First byte failed (status 400); the Source is kept';
 
 // Found by its address, not its name (#333's fix-up: the name carries U+FE0E so players draw ▶ as text).
 const isPlayEntry = s => String(s.url).includes('/play/stream/play-entry');
-/** The Play entry's name: ▶ then U+FE0E, the text presentation selector (owner, 2026-12-01). */
-const PLAY_ENTRY_NAME = 'KaijuFlow \u25B6\uFE0E Play';
+/** The Play entry's name in a player. */
+const PLAY_ENTRY_NAME = 'Pulse Hunt';
 /** The release name a list entry plays (from its tile envelope). */
 const entryTitle = s => JSON.parse(Buffer.from(new URL(s.url).searchParams.get('t'), 'base64url').toString()).title;
 
@@ -352,17 +352,17 @@ function hold(indexer) {
   return () => { clearTimeout(backstop); indexer.slow(0); };
 }
 
-/** Let a slow (or held) indexer answer, and wait until KaijuFlow has taken its late answer for title `id` (its "Late
+/** Let a slow (or held) indexer answer, and wait until Codename Kaiju has taken its late answer for title `id` (its "Late
  *  answer" line), which the list's Regeneration group holds from then on: an event, not a wait past its time (#354). */
 async function lateAnswerTaken(slow, id) {
   await withLogs(async lines => {
     slow.slow(0);
-    await until(() => lines.some(l => l.includes(`Late answer for movie ${id}:`)), `KaijuFlow's late answer for ${id}`);
+    await until(() => lines.some(l => l.includes(`Late answer for movie ${id}:`)), `Codename Kaiju's late answer for ${id}`);
   });
 }
 
 /**
- * Offer movie Sources for a new title named `KaijuFlow PlayTime <name>` (2026) on the suite's indexer (fast) and on the
+ * Offer movie Sources for a new title named `Codename Kaiju PlayTime <name>` (2026) on the suite's indexer (fast) and on the
  * second one, which answers SLOW_INDEXER_MS late (#301). Each spec: { tag, kind?: 'healthy' | 'dead', file? (the NZB's
  * video file name) }. A tag that
  * ends in `-CE` makes a maybe (`CE` between the name and the year), any other a sure Source. Sizes go down in the
@@ -370,11 +370,11 @@ async function lateAnswerTaken(slow, id) {
  */
 function offerFastAndSlow(w, name, fastSpecs, slowSpecs) {
   const id = `tt${nextImdb++}`;
-  w.cinemeta.add(id, { name: `KaijuFlow PlayTime ${name}`, year: '2026' });
+  w.cinemeta.add(id, { name: `Codename Kaiju PlayTime ${name}`, year: '2026' });
   let i = 0;
   const make = spec => {
     const group = spec.tag.endsWith('-CE') ? `${name}-CE` : name;
-    const title = `KaijuFlow.PlayTime.${group}.2026.${spec.resolution ?? '2160p'}.WEB-DL.H265-${spec.tag.replace(/-/g, '')}`;
+    const title = `Codename.Kaiju.PlayTime.${group}.2026.${spec.resolution ?? '2160p'}.WEB-DL.H265-${spec.tag.replace(/-/g, '')}`;
     const media = mediaFor(spec.tag);
     const link = w.backend.addMovie(spec.tag, title, media, spec.kind === 'dead' ? { dead: true } : spec.file ? { file: spec.file } : {});
     return { tag: spec.tag, title, media, link, size: sizeDown(20, i++) };
@@ -394,8 +394,8 @@ function offerFastAndSlow(w, name, fastSpecs, slowSpecs) {
 function offerLateCopy(w, name) {
   w.stats.resetAllStats();
   const id = `tt${nextImdb++}`;
-  w.cinemeta.add(id, { name: `KaijuFlow PlayTime ${name}`, year: '2026' });
-  const title = group => `KaijuFlow.PlayTime.${name}.2026.2160p.WEB-DL.H265-${group}`;
+  w.cinemeta.add(id, { name: `Codename Kaiju PlayTime ${name}`, year: '2026' });
+  const title = group => `Codename.Kaiju.PlayTime.${name}.2026.2160p.WEB-DL.H265-${group}`;
   const dead = { tag: `${name}-dead`, title: title('DEAD'), size: 20 * GB };
   dead.link = w.second.copy(`${dead.tag}-second`, w.backend.addMovie(dead.tag, dead.title, mediaFor(dead.tag), { dead: true }));
   const rel = { tag: `${name}-rel`, title: title('REL'), size: 19 * GB, media: mediaFor(`${name}-rel`) };
@@ -422,7 +422,7 @@ function offerReleases({ backend, indexer, second }, specs) {
   const id = `tt${nextImdb++}`;
   const first = [], other = [];
   const releases = specs.map((spec, i) => {
-    const title = `KaijuFlow.PlayTime.${spec.tag}.2026.2160p.WEB-DL.H265-GRP`;
+    const title = `Codename.Kaiju.PlayTime.${spec.tag}.2026.2160p.WEB-DL.H265-GRP`;
     const size = sizeDown(20, i);
     const media = mediaFor(spec.tag);
     const link = backend.addMovie(spec.tag, title, media, spec.dead ? { dead: true } : {});
@@ -445,7 +445,7 @@ const fetchedFrom = (w, tag) => ({
 /** The Play-time checks of a release name (its `play_check` step lines). */
 const checksOf = (lines, title) => stepsOf(lines).filter(s => s.step === 'play_check' && s.title === title).length;
 
-/** List a title, press the Play entry and check it plays this Release's video. Returns KaijuFlow's lines meanwhile. */
+/** List a title, press the Play entry and check it plays this Release's video. Returns Codename Kaiju's lines meanwhile. */
 async function playEntryPlays(w, id, release) {
   const { result: r, lines } = await withLogs(async () => play((await w.list('movie', id))[0].url));
   assert.equal(r.status, 200, `The Play entry plays ${release.tag}`);
@@ -691,7 +691,7 @@ export const playTimeScenarios = [
   {
     // One rule for what the list keeps (#449): for one title, the fresh list, the list served again from the cache, the
     // early list (it goes out without the slow indexer: the fast one's answer holds a sure Source the list keeps) and
-    // the late Sources keep the same Sources. A Source KaijuFlow knows is dead is out of every one, on either indexer.
+    // the late Sources keep the same Sources. A Source Codename Kaiju knows is dead is out of every one, on either indexer.
     id: 'one-title-keeps-the-same-sources-on-every-list-path',
     run: w => withSettings(w, { whenToResolve: 'on-tile-selection' }, async () => {
       const { id, fast: [fastDead, fastSure, fastMaybe], slow: [slowDead, slowSure] } = offerFastAndSlow(w, 'same',
@@ -783,7 +783,7 @@ export const playTimeScenarios = [
   },
   {
     // The list deadline (#301) asks the list's one rule (#449): the fast indexer's only sure Source carries a dead mark
-    // KaijuFlow saved, so the list would keep no sure Source of its answer. It waits for the slow indexer and lists its
+    // Codename Kaiju saved, so the list would keep no sure Source of its answer. It waits for the slow indexer and lists its
     // sure Source beside the fast one's maybe; Search Flow's marks alone would have sent it out with the dead one.
     id: 'the-list-waits-for-the-slow-indexer-when-the-fast-ones-only-sure-source-is-dead',
     async run(w) {
@@ -814,7 +814,7 @@ export const playTimeScenarios = [
     // The Walk hands it over at once, in its place: The Play entry plays it, not the slow indexer's sure Source that comes later.
     id: 'a-maybe-proven-sure-while-the-list-grows-plays-before-a-late-sure-source',
     run: w => withSettings(w, { candidateCount: 2 }, async () => {
-      const file = 'KaijuFlow.PlayTime.growproof.2026.2160p.WEB-DL.H265-GRP.mkv';
+      const file = 'Codename.Kaiju.PlayTime.growproof.2026.2160p.WEB-DL.H265-GRP.mkv';
       const { id, fast: [, maybe], slow: [late] } = offerFastAndSlow(w, 'growproof',
         [{ tag: 'growproof-dead', kind: 'dead' }, { tag: 'growproof-CE', file }], [{ tag: 'growproof-late' }]);
       try {
@@ -859,8 +859,8 @@ export const playTimeScenarios = [
     run: w => withIndexer(w, w.second.entry, async () => {
       w.stats.resetAllStats();
       const id = `tt${nextImdb++}`;
-      w.cinemeta.add(id, { name: 'KaijuFlow PlayTime lategone', year: '2026' });
-      const rel = { tag: 'lategone-rel', title: 'KaijuFlow.PlayTime.lategone.2026.2160p.WEB-DL.H265-REL', size: 19 * GB, media: mediaFor('lategone-rel') };
+      w.cinemeta.add(id, { name: 'Codename Kaiju PlayTime lategone', year: '2026' });
+      const rel = { tag: 'lategone-rel', title: 'Codename.Kaiju.PlayTime.lategone.2026.2160p.WEB-DL.H265-REL', size: 19 * GB, media: mediaFor('lategone-rel') };
       const upload = w.backend.addMovie(rel.tag, rel.title, rel.media);
       w.second.offer(id, [{ title: rel.title, size: rel.size, link: w.second.copy(`${rel.tag}-second`, upload, { refuse: { status: 404 } }) }]);
       w.indexer.offer(id, [{ title: rel.title, size: rel.size, link: upload }]);
@@ -919,14 +919,14 @@ export const playTimeScenarios = [
     },
   },
   {
-    // The Play entry (GLOSSARY, #333): the stream list's first entry reads "KaijuFlow ▶ Play", with the line saying
-    // what a press does; its ▶ carries U+FE0E so a player draws it as text, never as an emoji (owner, 2026-12-01).
-    id: 'the-play-entry-is-first-and-reads-kaijuflow-play',
+    // The Play entry (GLOSSARY, #333): the stream list's first entry reads "Pulse Hunt", with the line saying
+    // what a press does.
+    id: 'the-play-entry-is-first-and-reads-pulse-hunt',
     async run(w) {
       const { id } = offerMovie(w, [{ tag: 'pe-a' }, { tag: 'pe-b' }]);
       const streams = await withLogs(async lines => { const out = await w.list('movie', id); await playEntryDone(lines, id); return out; }).then(r => r.result);
       assert.equal(streams[0].name, PLAY_ENTRY_NAME);
-      assert.equal(streams[0].title, 'Plays the first release that is checked and ready');
+      assert.equal(streams[0].title, 'Codename Kaiju plays the first Source with a pulse');
       assert.equal(streams.filter(isPlayEntry).length, 1, 'one Play entry');
     },
   },
@@ -1043,8 +1043,8 @@ export const playTimeScenarios = [
   },
   {
     // Head start, one title at a time (#206), stopped mid-import: a list request for another title while the first
-    // title's import is under way stops its run. AltMount ends an import it has begun on its own (KaijuFlow cannot
-    // stop it), but KaijuFlow hands it nothing more for the first title: that import fails and no next Source follows.
+    // title's import is under way stops its run. AltMount ends an import it has begun on its own (Codename Kaiju cannot
+    // stop it), but Codename Kaiju hands it nothing more for the first title: that import fails and no next Source follows.
     id: 'a-newer-list-request-stops-the-head-start-mid-import',
     async run(w) {
       const a = offerMovie(w, [{ tag: 'stopimp-a1', kind: 'never-ready' }, { tag: 'stopimp-a2' }]);
@@ -1215,11 +1215,11 @@ export const playTimeScenarios = [
     },
   },
   {
-    // The brain tools read a visit from KaijuFlow's step lines only (tools/brain/docs/formats.md), from its list request
+    // The brain tools read a visit from Codename Kaiju's step lines only (tools/brain/docs/formats.md), from its list request
     // on: one play_check line per Source the Play entry checked, the dead one too, and one `played` line when the press serves the
     // Source's video; the other healthy Source it checked is never prepared (#192). The real reader
     // (steplines.read_play) reads them. The scenario's lines go out in its result (`capture`); scrubbed, they are
-    // tools/brain/fixtures/2026-11-23-step-lines/kaijuflow-best-dead-first.txt (captured before #340), which the brain tests read.
+    // tools/brain/fixtures/2026-11-23-step-lines/*-best-dead-first.txt (captured before #340), which the brain tests read.
     id: 'play-entry-press-log-lines-the-brain-tools-read',
     async run(w) {
       const { id, sources } = offerMovie(w, [{ tag: 'log-dead', kind: 'dead' }, { tag: 'log-ok' }, { tag: 'log-backup' }]);
@@ -1290,7 +1290,7 @@ export const playTimeScenarios = [
     // A refusal during a Head start (#206): AltMount refuses the first healthy Source before the press, so the
     // Head start prepares the next one, and the press plays it with no new import. The Head start writes a play_failed
     // line for the refused Source, so the brain tools name it the top pick and count a Regeneration, as for a press-started
-    // The Play entry. Scrubbed, the lines are tools/brain/fixtures/2026-11-23-step-lines/kaijuflow-head-start-refused-first.txt.
+    // The Play entry. Scrubbed, the lines are tools/brain/fixtures/2026-11-23-step-lines/*-head-start-refused-first.txt.
     id: 'head-start-refusal-log-lines-the-brain-tools-read',
     async run(w) {
       const { id, sources } = offerMovie(w, [{ tag: 'hsr-refused', kind: 'rejected' }, { tag: 'hsr-ok' }, { tag: 'hsr-other' }]);
@@ -1304,7 +1304,7 @@ export const playTimeScenarios = [
       assert.ok(failed >= 0 && failed < hit, 'the Head start wrote the refusal before the press');
       const read = brainRead(lines, visit);
       assert.equal(read.played_source, sources[0].title, 'the top pick is the refused Source');
-      assert.ok(read.cause, 'the refusal in KaijuFlow\'s words');
+      assert.ok(read.cause, 'the refusal in Codename Kaiju\'s words');
       assert.deepEqual(stepsOf(lines).filter(s => s.step === 'played').map(s => s.title), [sources[1].title], 'the press names the Source it played');
       return { capture: lines };
     },
@@ -1312,8 +1312,8 @@ export const playTimeScenarios = [
   {
     // A failed press of the Play entry: its one Source is checked healthy, but AltMount answers 400 at the first byte, so the
     // press shows the failure video. The brain tools read the top pick and why it failed from the play_failed line,
-    // in KaijuFlow's words without the file path. Scrubbed, the lines are
-    // tools/brain/fixtures/2026-11-23-step-lines/kaijuflow-best-first-byte-failed.txt.
+    // in Codename Kaiju's words without the file path. Scrubbed, the lines are
+    // tools/brain/fixtures/2026-11-23-step-lines/*-best-first-byte-failed.txt.
     id: 'failed-play-entry-press-log-lines-the-brain-tools-read',
     async run(w) {
       const { id, sources } = offerMovie(w, [{ tag: 'fbf-400', kind: 'first-byte-400' }]);
@@ -1455,7 +1455,7 @@ export const playTimeScenarios = [
     id: 'play-entry-tries-a-sure-source-before-a-maybe-above-it',
     async run(w) {
       const { id, sources } = offerMovie(w, [{ tag: 'flow-sure-CE' }, { tag: 'flow-sure' }]);
-      w.cinemeta.add(id, { name: 'KaijuFlow PlayTime flow-sure', year: '2026' });
+      w.cinemeta.add(id, { name: 'Codename Kaiju PlayTime flow-sure', year: '2026' });
       const before = w.backend.submitted.length;
       const streams = await w.list('movie', id);
       assert.equal(streams.slice(1).map(entryTitle).join(' | '), sources.map(s => s.title).join(' | '), 'both Sources listed, the maybe on top');
@@ -1471,9 +1471,9 @@ export const playTimeScenarios = [
     // name fits the title; with the dev switch on, the played line says it was made sure by it and names the file.
     id: 'a-maybe-whose-nzb-video-file-fits-is-sure',
     async run(w) {
-      const file = 'KaijuFlow.PlayTime.flow-proof.2026.2160p.WEB-DL.H265-GRP.mkv';
+      const file = 'Codename.Kaiju.PlayTime.flow-proof.2026.2160p.WEB-DL.H265-GRP.mkv';
       const { id, sources } = offerMovie(w, [{ tag: 'flow-proof-CE', file }]);
-      w.cinemeta.add(id, { name: 'KaijuFlow PlayTime flow-proof', year: '2026' });
+      w.cinemeta.add(id, { name: 'Codename Kaiju PlayTime flow-proof', year: '2026' });
       const saved = w.configData.devDiagnostics;
       w.configData.devDiagnostics = true;
       try {
@@ -1495,7 +1495,7 @@ export const playTimeScenarios = [
   },
   {
     // Connection peaks (#379, spec #369 story 38): with the dev switch on, each play_check line carries `conns`, the most
-    // health-check connections KaijuFlow held at once while that check ran (every check counted, the limiter's count), and
+    // health-check connections Codename Kaiju held at once while that check ran (every check counted, the limiter's count), and
     // `conns_cap`, the limiter's cap; the brain tools keep the largest per play. With 2 allowed and 3 slow Sources checked
     // at a time, the peak is 2, as many as the fake news server saw open at once. With the switch off, the line is a release's.
     id: 'play-check-lines-carry-the-checks-connection-peak',
@@ -1541,15 +1541,15 @@ export const playTimeScenarios = [
         const title = `${name.replaceAll(' ', '.')}.S01E02.2160p.WEB-DL.H265-${tag}`;
         return { title, link: w.backend.addSeries(tag, title, [{ season: 1, episode: 2, media: mediaFor(tag) }]), size: 8 * GB };
       };
-      w.tvdb.addShow(both, 'KaijuFlow Ways Main', [{ season: 1, episode: 2, aired: '2026-11-02' }]);
-      w.cinemeta.addShow(both, { name: 'KaijuFlow Ways Main', year: '2026', episodes: [{ season: 1, episode: 2 }] });
-      const twice = release('ways-twice', 'KaijuFlow Ways Main');
+      w.tvdb.addShow(both, 'Codename Kaiju Ways Main', [{ season: 1, episode: 2, aired: '2026-11-02' }]);
+      w.cinemeta.addShow(both, { name: 'Codename Kaiju Ways Main', year: '2026', episodes: [{ season: 1, episode: 2 }] });
+      const twice = release('ways-twice', 'Codename Kaiju Ways Main');
       w.indexer.offer(both, [twice]);
-      w.indexer.offerByName('KaijuFlow Ways Main S01E02', [twice]);
-      w.tvdb.addShow(other, 'KaijuFlow Ways Telly', [{ season: 1, episode: 2, aired: '2026-11-02' }]);
-      w.cinemeta.addShow(other, { name: 'KaijuFlow Ways Show', year: '2026', episodes: [{ season: 1, episode: 2 }] });
-      const byOther = release('ways-other', 'KaijuFlow Ways Show');
-      w.indexer.offerByName('KaijuFlow Ways Show S01E02', [byOther]);
+      w.indexer.offerByName('Codename Kaiju Ways Main S01E02', [twice]);
+      w.tvdb.addShow(other, 'Codename Kaiju Ways Telly', [{ season: 1, episode: 2, aired: '2026-11-02' }]);
+      w.cinemeta.addShow(other, { name: 'Codename Kaiju Ways Show', year: '2026', episodes: [{ season: 1, episode: 2 }] });
+      const byOther = release('ways-other', 'Codename Kaiju Ways Show');
+      w.indexer.offerByName('Codename Kaiju Ways Show S01E02', [byOther]);
       const saved = w.configData.devDiagnostics;
       w.configData.devDiagnostics = true;
       try {
@@ -1560,13 +1560,13 @@ export const playTimeScenarios = [
               .map(s => [s.way, s.results.filter(r => r.flow !== 'dropped').map(r => r.release)]);
             return { streams, found };
           };
-          const first = await ways(both, 'KaijuFlow Ways Main');
+          const first = await ways(both, 'Codename Kaiju Ways Main');
           assert.ok(first.streams.slice(1).some(s => entryTitle(s) === twice.title), 'the Source is listed');
           assert.deepEqual(first.found, [['id:imdb', [twice.title]], ['name:main:season', [twice.title]]],
             'one line per way, the Source on both: by its IMDb id and by the main name in its season');
-          const second = await ways(other, 'KaijuFlow Ways Telly');
+          const second = await ways(other, 'Codename Kaiju Ways Telly');
           assert.ok(second.streams.slice(1).some(s => entryTitle(s) === byOther.title), 'the Source the other name found is listed');
-          assert.deepEqual(second.found, [['id:imdb', []], ['name:cinemeta:season "KaijuFlow Ways Show"', [byOther.title]]],
+          assert.deepEqual(second.found, [['id:imdb', []], ['name:cinemeta:season "Codename Kaiju Ways Show"', [byOther.title]]],
             'found only by the Cinemeta name, in its season');
         });
       } finally {
@@ -1906,7 +1906,7 @@ export const playTimeScenarios = [
     id: 'a-stored-7z-set-is-skipped-by-unscramble-and-plays',
     async run(w) {
       const id = `tt${nextImdb++}`;
-      const title = 'KaijuFlow.PlayTime.SevenZip.2026.2160p.WEB-DL.H265-GRP';
+      const title = 'Codename.Kaiju.PlayTime.SevenZip.2026.2160p.WEB-DL.H265-GRP';
       const media = mediaFor('sevenzip');
       const link = w.backend.addSevenZip('sevenzip', title, media);
       w.indexer.offer(id, [{ tag: 'sevenzip', title, media, link, size: 20 * GB }]);
@@ -2100,7 +2100,7 @@ export const playTimeScenarios = [
         assert.deepEqual(nextAsks.filter(a => a.seq > stopped && a.seq < retryDropped).map(a => a.id), [], `its check asks nothing while the retry reads ${order}`);
         assert.ok(nextAsks.some(a => a.seq > retryDropped), 'its check runs again after the retry');
         assert.equal(w.backend.grabs.filter(g => g.tag === 'retrybad-next').length, 1, 'its check runs again, the Source is not grabbed again');
-        // The tools read KaijuFlow only through step lines (#239): the stopped check writes no verdict, only its run
+        // The tools read Codename Kaiju only through step lines (#239): the stopped check writes no verdict, only its run
         // after the retry does.
         const checks = stepsOf(lines)
           .filter(s => s.step === 'play_check' && s.title === next.title).map(s => s.status);
@@ -2531,7 +2531,7 @@ export const scrambledSetScenarios = [
     // The failed read named (#404): part .19's first article is asked and no answer ever comes. Unscramble's time limit
     // (15 s) ends it, and its step line, with the dev switch on, names the read still under way: the part, the provider,
     // and how long it had waited for the answer. Before, the line said only `timeout`, and diagnosis could not tell a
-    // provider that stopped answering from a KaijuFlow-side stall.
+    // provider that stopped answering from a Codename Kaiju-side stall.
     id: 'a-first-article-read-that-times-out-is-named-on-the-step-line',
     async run(w) {
       const top = offerCaptured(w, 'pans-hang');
@@ -2947,10 +2947,10 @@ function assertRefusingIndexerSkipped(w, refuser, prefix, candidateCount = 1, { 
   const settings = listEntry ? { candidateCount, whenToResolve: 'on-tile-selection' } : { candidateCount };
   return withSettings(w, settings, () => withIndexer(w, refuser.entry, async () => {
     const id = `tt${nextImdb++}`;
-    const refused = [1, 2, 3, 4].map(i => ({ tag: `${prefix}-${i}`, title: `KaijuFlow.PlayTime.${prefix}-${i}.2026.2160p.WEB-DL.H265-GRP`, size: (30 - i) * GB }));
+    const refused = [1, 2, 3, 4].map(i => ({ tag: `${prefix}-${i}`, title: `Codename.Kaiju.PlayTime.${prefix}-${i}.2026.2160p.WEB-DL.H265-GRP`, size: (30 - i) * GB }));
     for (const s of refused) s.link = refuser.nzbLink(s.tag);
     refuser.offer(id, refused);
-    const ok = { tag: `${prefix}-other-ok`, title: `KaijuFlow.PlayTime.${prefix}-other-ok.2026.2160p.WEB-DL.H265-GRP`, media: mediaFor(`${prefix}-other-ok`), size: 10 * GB };
+    const ok = { tag: `${prefix}-other-ok`, title: `Codename.Kaiju.PlayTime.${prefix}-other-ok.2026.2160p.WEB-DL.H265-GRP`, media: mediaFor(`${prefix}-other-ok`), size: 10 * GB };
     ok.link = w.backend.addMovie(ok.tag, ok.title, ok.media);
     w.indexer.offer(id, [ok]);
     const before = refuser.grabbedTags.length;
@@ -2972,8 +2972,8 @@ function assertRefusingIndexerSkipped(w, refuser, prefix, candidateCount = 1, { 
 }
 
 /**
- * How many times KaijuFlow writes its Regeneration groups file (config/regeneration-groups.json) while fn runs: fs.writeFileSync
- * is counted for the time (synced into KaijuFlow's `import * as fs` with syncBuiltinESMExports), then put back.
+ * How many times Codename Kaiju writes its Regeneration groups file (config/regeneration-groups.json) while fn runs: fs.writeFileSync
+ * is counted for the time (synced into Codename Kaiju's `import * as fs` with syncBuiltinESMExports), then put back.
  */
 async function groupFileWrites(fn) {
   const real = fs.writeFileSync;
@@ -3000,7 +3000,7 @@ async function withIndexer(w, entry, fn) {
  */
 function offerScrambled(w, tag) {
   const id = `tt${nextImdb++}`;
-  const title = `KaijuFlow.PlayTime.${tag}.2026.2160p.WEB-DL.H265-GRP`;
+  const title = `Codename.Kaiju.PlayTime.${tag}.2026.2160p.WEB-DL.H265-GRP`;
   const media = mediaFor(tag);
   const set = scrambledRarSet({ base: `${tag}0a1b2c3d4e5f`, parts: 12, startAt: 10, tag });
   for (const [articleId, bytes] of set.articles) w.news.articles.set(articleId, bytes);
@@ -3015,7 +3015,7 @@ function offerScrambled(w, tag) {
  */
 function offerCaptured(w, tag) {
   const id = `tt${nextImdb++}`;
-  const title = `KaijuFlow.PlayTime.${tag}.2026.2160p.WEB-DL.H265-GRP`;
+  const title = `Codename.Kaiju.PlayTime.${tag}.2026.2160p.WEB-DL.H265-GRP`;
   const media = mediaFor(tag);
   const set = capturedScrambledSet(w.nzbFixture('scrambled-set-framestor.nzb'), { tag });
   for (const [articleId, bytes] of set.articles) w.news.articles.set(articleId, bytes);
@@ -3026,7 +3026,7 @@ function offerCaptured(w, tag) {
 
 /** A Healthy Source to offer below, `sizeGb` big. */
 function healthyBelow(w, tag, sizeGb) {
-  const title = `KaijuFlow.PlayTime.${tag}.2026.2160p.WEB-DL.H265-GRP`;
+  const title = `Codename.Kaiju.PlayTime.${tag}.2026.2160p.WEB-DL.H265-GRP`;
   const media = mediaFor(tag);
   return { tag, title, media, link: w.backend.addMovie(tag, title, media), size: sizeGb * GB };
 }
@@ -3129,14 +3129,14 @@ async function assertPlaysAtOnce(w, type, id, [top, below]) {
  *  `byId`: the indexer returns the pack to the ID search, so nothing worked out its size per episode. `remade`: TVDB
  *  (withTvdb) knows another show of its name, so the pack, which names no year, may be that one's and is listed last. */
 function offerEpisodeThenPack(w, word, packGb, { byId = false, remade = false } = {}) {
-  const show = `tt${nextImdb++}`, name = `KaijuFlow Twin ${word}`;
+  const show = `tt${nextImdb++}`, name = `Codename Kaiju Twin ${word}`;
   const numbers = [...Array(10).keys()].map(i => i + 1);
   w.cinemeta.addShow(show, { name, year: '2026', episodes: numbers.map(episode => ({ season: 1, episode })) });
   if (remade) {
     w.tvdb.addShow(show, name, numbers.map(episode => ({ season: 1, episode, aired: `2026-06-${String(episode).padStart(2, '0')}` })));
     w.tvdb.addNamesake(name, '1994');
   }
-  const named = (s, tag) => ({ tag: `twin-${word}-${tag}`, title: `KaijuFlow.Twin.${word}.${s}.2160p.WEB-DL.H265-GRP` });
+  const named = (s, tag) => ({ tag: `twin-${word}-${tag}`, title: `Codename.Kaiju.Twin.${word}.${s}.2160p.WEB-DL.H265-GRP` });
   const single = { ...named(remade ? '2026.S01E02' : 'S01E02', 'single'), size: 8 * GB, media: mediaFor(`twin-${word}-single`) };
   single.link = w.backend.addSeries(single.tag, single.title, [{ season: 1, episode: 2, media: single.media }]);
   const episodes = numbers.map(episode => ({ season: 1, episode, media: mediaFor(`twin-${word}-e${episode}`) }));
@@ -3242,11 +3242,11 @@ export const stuckNzbScenarios = [
     id: 'a-ready-maybe-is-no-sure-sources-gemini-and-waits',
     async run(w) {
       const id = `tt${nextImdb++}`;
-      w.cinemeta.add(id, { name: 'KaijuFlow PlayTime Twin', year: '2026' });
+      w.cinemeta.add(id, { name: 'Codename Kaiju PlayTime Twin', year: '2026' });
       const source = (tag, title, size) => ({ tag, title, media: mediaFor(tag), size, link: w.backend.addMovie(tag, title, mediaFor(tag), { file: `${tag}.mkv` }) });
       const sources = [
-        source('twin-sure', 'KaijuFlow.PlayTime.Twin.2026.2160p.WEB-DL.H265-GRP', 20 * GB),
-        source('twin-maybe', 'KaijuFlow.PlayTime.Twin.CE.2026.2160p.WEB-DL.H265-GRP', 19 * GB),
+        source('twin-sure', 'Codename.Kaiju.PlayTime.Twin.2026.2160p.WEB-DL.H265-GRP', 20 * GB),
+        source('twin-maybe', 'Codename.Kaiju.PlayTime.Twin.CE.2026.2160p.WEB-DL.H265-GRP', 19 * GB),
       ];
       w.indexer.offer(id, sources);
       await assertWaits(w, 'movie', id, sources);
@@ -3311,10 +3311,10 @@ async function episodePrepareWait(w, tag) {
 /** Play a new show's S01E02 through the Play entry from a season pack, found as a season pack (by the show's Cinemeta
  *  name and season: `<name> S01`), and return the prepare wait. `word` names the show. */
 async function seasonPackPrepareWait(w, tag, word) {
-  const show = `tt${nextImdb++}`, name = `KaijuFlow Tune ${word}`;
+  const show = `tt${nextImdb++}`, name = `Codename Kaiju Tune ${word}`;
   w.cinemeta.addShow(show, { name, year: '2026', episodes: [1, 2, 3].map(episode => ({ season: 1, episode })) });
   const episodes = [1, 2, 3].map(episode => ({ season: 1, episode, media: mediaFor(`${tag}-e${episode}`) }));
-  const title = `KaijuFlow.Tune.${word}.S01.2160p.WEB-DL.H265-GRP`;
+  const title = `Codename.Kaiju.Tune.${word}.S01.2160p.WEB-DL.H265-GRP`;
   w.indexer.offerByName(`${name} S01`, [{ title, link: w.backend.addSeries(tag, title, episodes), size: 30 * GB }]);
   const r = await play((await w.list('series', `${show}:1:2`))[0].url);
   assertBytes(r.body, episodes[1].media, 'The Play entry plays the episode from the season pack');
@@ -3325,7 +3325,7 @@ async function seasonPackPrepareWait(w, tag, word) {
  * The owner's tuning numbers follow the dev switch (#556, spec #554, ADR 0018), one scenario per number, each through
  * the code that uses it, in its own suite (dev-switch-tuning.mjs). The world's dev switch is off, as in a Version; with
  * it off a number set by env gives its default, and with it on (withTuning, as a test copy has it) it works as before.
- * The Sources checked at once and the startup line are proved there too, on KaijuFlow started as a check starts it.
+ * The Sources checked at once and the startup line are proved there too, on Codename Kaiju started as a check starts it.
  */
 export const tuningScenarios = [
   {
@@ -3425,7 +3425,7 @@ export const tuningScenarios = [
       const tuned = (e, fn) => withTuning(w, e, fn);
       for (const [i, name] of ['PLAY_STREAM_MAX_RECONNECTS', 'STREAM_MAX_RECONNECTS'].entries()) {
         const env = { [name]: 1 };
-        assert.equal(await played(`tune-rc-off${i}`, env, withEnv), 'whole', `switch off: ${name} is ignored, KaijuFlow reconnects past three breaks`);
+        assert.equal(await played(`tune-rc-off${i}`, env, withEnv), 'whole', `switch off: ${name} is ignored, Codename Kaiju reconnects past three breaks`);
         assert.equal(await played(`tune-rc-on${i}`, env, tuned), 'broken', `switch on: ${name}=1, the play ends at the second break`);
       }
     },
@@ -3454,7 +3454,7 @@ export async function sourcesCheckedAtOnce(w) {
 
 /** Run these play-time scenarios (all of playTimeScenarios unless told). Returns per-scenario results. */
 /**
- * The "playing" file (spec #565, #569): KaijuFlow keeps config/playing while any play's video is being sent, renewed
+ * The "playing" file (spec #565, #569): Codename Kaiju keeps config/playing while any play's video is being sent, renewed
  * about every half minute, and removes it when the last play ends; the Installer's helper keeps the laptop awake while
  * it is fresh. The video is held open by fake AltMount (holdStreams), as a player reading a film as it plays holds it.
  */

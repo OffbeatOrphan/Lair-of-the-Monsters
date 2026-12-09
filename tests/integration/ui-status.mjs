@@ -1,4 +1,4 @@
-// The Status page through a real browser (seam 1 of spec #323, #329): the real KaijuFlow server serves the built UI
+// The Status page through a real browser (seam 1 of spec #323, #329): the real Codename Kaiju server serves the built UI
 // with its fakes on loopback (ui-world/world.mjs), plus one more indexer of this suite's own that refuses every request
 // as a wrong API key does. Headless Chromium, signed in, reads the verdict and its one action, the connections, real
 // plays made through the play route (one that plays, one that does not), Today, and Clear cache.
@@ -12,7 +12,7 @@ import { createUiWorld, UI_WORLD_BOUNDARIES } from './ui-world/world.mjs';
 
 const root = process.env.A4_APP_ROOT, output = process.env.INTEGRATION_RESULTS;
 assert.ok(root && output && fs.existsSync(root + '/../app-import.started'));
-assert.match(root, /kaijuflow-a4-[^/]+\/positive\/work$/);
+assert.match(root, /codename-kaiju-a4-[^/]+\/positive\/work$/);
 assert.deepEqual(Object.keys(os.networkInterfaces()), ['lo']);
 const report = {
   id: 'INT-UI-STATUS-001',
@@ -107,8 +107,8 @@ try {
     assert.equal(r.status, 200, `${tag} answers with a video`);
     ac.abort();
   };
-  const GOOD = 'KaijuFlow.Status.Good.2026.1080p.WEB-DL.H264-GRP';
-  const DEAD = 'KaijuFlow.Status.Dead.2026.1080p.WEB-DL.H264-GRP';
+  const GOOD = 'Codename.Kaiju.Status.Good.2026.1080p.WEB-DL.H264-GRP';
+  const DEAD = 'Codename.Kaiju.Status.Dead.2026.1080p.WEB-DL.H264-GRP';
 
   await check('recent plays show a play that played in N s and a failed play with its reason; Today counts them', async () => {
     await press('status-good', GOOD);
@@ -133,7 +133,7 @@ try {
   await check('Clear cache says what it cleared, and a second press finds it empty', async () => {
     const { ctx, page } = await open();
     await page.goto(base + '/status');
-    const rail = page.getByRole('region', { name: 'This KaijuFlow' });
+    const rail = page.getByRole('region', { name: 'Codename: Kaiju' });
     await rail.getByRole('button', { name: 'Clear cache' }).click();
     // The play above left its Source remembered ready.
     await rail.getByText(/^Cleared \d+ saved search(es)? and [1-9]\d* Sources? from Source memory\. Settings stay\.$/).waitFor();

@@ -2,7 +2,7 @@
  * A Release's NZB (#300; GLOSSARY: Release): which indexer it is fetched from, and the Walk's grab of it. One path for
  * The Play entry's Walk (playEntry.ts) and a clicked list entry's walk-on (streamHandler.ts), so both grab a Release alike.
  *
- * - The NZB is fetched from the indexer whose recent NZB downloads were fastest (KaijuFlow's stats), a tie going to
+ * - The NZB is fetched from the indexer whose recent NZB downloads were fastest (Codename Kaiju's stats), a tie going to
  *   the indexer listed first (`nzbOrder`).
  * - When that fetch fails, the Release's Source on the next indexer is fetched. An indexer that refuses (ADR 0004: a
  *   limit, an outage, refused credentials) is named in the answer, so the Walk skips it for the rest of the walk; a link
@@ -43,8 +43,8 @@ export function nzbOrder<T extends { indexerName?: string }>(sources: readonly T
     .map(x => x.s);
 }
 
-/** KaijuFlow's own order: its stats and its indexer list. */
-const kaijuflowOrder = (): NzbOrderBy => ({
+/** Codename Kaiju's own order: its stats and its indexer list. */
+const appOrder = (): NzbOrderBy => ({
   downloadMs: recentNzbDownloadMs,
   listed: (globalConfig.indexers ?? []).map(i => i.name),
 });
@@ -90,7 +90,7 @@ export async function grabRelease(
 ): Promise<ReleaseGrabbed> {
   const { play, skips, logPrefix = '', stop } = opts;
   const all = sourcesOf(release).map(s => ({ ...s, indexerName: s.indexerName ?? '', searchExitIp: s.searchExitIp ?? release.searchExitIp }));
-  const order = nzbOrder(all, kaijuflowOrder());
+  const order = nzbOrder(all, appOrder());
   const refused: string[] = [];
   let passedBy = false;
   let badNzb = false;

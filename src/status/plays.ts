@@ -6,7 +6,7 @@
  * carry a redirect count or a list position, so they join the press already open for the title). The play route says
  * when the video went out (`played`, beside its `played` step line) and when the press ended on the failure video
  * (`didNotPlay`). The reason a play did not play is read from the play step lines: the newest `play_failed` line of one
- * of the press's Sources, which says KaijuFlow's reason (stepTiming.logPlayFailed). Its seconds are title to video
+ * of the press's Sources, which says Codename Kaiju's reason (stepTiming.logPlayFailed). Its seconds are title to video
  * (GLOSSARY): the list's own time, when this title's list was asked for before the press, plus press to video; the pause
  * between them is not counted.
  *
@@ -42,7 +42,7 @@ export interface PlayRecord {
   indexer?: string;
   /** How many of the press's Sources failed before it played or ended. */
   failedSources: number;
-  /** Why it did not play, in KaijuFlow's words. */
+  /** Why it did not play, in Codename Kaiju's words. */
   reason?: string;
   /** Whose showing it was when not a Player's: `try-it`, setup's Try it (#391). */
   by?: ShowingBy;

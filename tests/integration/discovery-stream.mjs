@@ -9,15 +9,15 @@ import { useFakeNews } from './parity/fake-nntp.mjs';
 import {createHash} from 'node:crypto';
 const root=process.env.A4_APP_ROOT, output=process.env.INTEGRATION_RESULTS;
 assert.ok(root && output && fs.existsSync(root+'/../app-import.started'));
-assert.match(root,/kaijuflow-a4-[^/]+\/positive\/work$/);
+assert.match(root,/codename-kaiju-a4-[^/]+\/positive\/work$/);
 assert.deepEqual(Object.keys(os.networkInterfaces()),['lo']);
 const load=p=>import(root+'/dist/'+p+'.js');
 const report={id:'INT-DISCOVERY-STREAM-001',source_commit:'c83a3c733b6394eb140a1c0a1dc500010a9f22e5',stages:[],boundaries:['Fake indexer (search + NZB link), fake news server (the play-time health check) and fake AltMount, which prepares at once','Original modules composed by harness; full server/search orchestrator and manifest authentication are outside this scenario','Synthetic bytes are not a decodable video; no playback or timing claim']};
 const servers=[]; const requests=[];
 const listen=async handler=>{const s=http.createServer(handler);await new Promise(r=>s.listen(0,'127.0.0.1',r));servers.push(s);return 'http://127.0.0.1:'+s.address().port;};
-const media=Buffer.from('KaijuFlow synthetic media bytes: 0123456789ABCDEFGHIJKLMNOPQRSTU');
+const media=Buffer.from('Codename Kaiju synthetic media bytes: 0123456789ABCDEFGHIJKLMNOPQRSTU');
 assert.equal(media.length,64);
-const title='KaijuFlow.Fixture.2026.2160p.WEB-DL.H265';
+const title='Codename.Kaiju.Fixture.2026.2160p.WEB-DL.H265';
 const advertisedSize=128*1024*1024;
 try {
   // The Backend: fake AltMount. The indexer's NZB link is the one the fake serves for this Source.

@@ -20,7 +20,7 @@ export interface KeyTest { ok: boolean; message: string }
 const unreachable = (who: string, e: unknown) => {
   const cause = (e as { cause?: { code?: string } })?.cause?.code;
   const why = (e as Error)?.name === 'TimeoutError' ? 'no answer in 10 seconds' : cause ?? (e as Error)?.message ?? 'no answer';
-  return `Couldn't reach ${who} (${why}). Check this KaijuFlow can reach the internet, then try again.`;
+  return `Couldn't reach ${who} (${why}). Check Codename Kaiju can reach the internet, then try again.`;
 };
 
 export async function testTmdbKey(key: string): Promise<KeyTest> {

@@ -1,11 +1,11 @@
-// AltMount is KaijuFlow's only Backend (#188): an old config naming NzbDAV is read as AltMount,
+// AltMount is Codename Kaiju's only Backend (#188): an old config naming NzbDAV is read as AltMount,
 // its nzbdav* play settings load with no streaming-mode key (#200) and lose the delivery, buffers, User-Agents, search cache
 // and Source memory settings (#334),
 // the list-time health-check settings (#191), Auto-queue's setting (#226) and the backup settings (#192) are dropped
 // from an old config and from a save by an old page, an old config on the Play entry on a press gets the Head start once (#206),
 // the old Regeneration settings are dropped and an old config with its main switch off plays with the
 // Play entry on (#332), AltMount "test connection"; the config the UI reads and a page's save hold only the Results
-// settings and the Head start (spec #323's reduced shape: AltMount's settings are KaijuFlow's own, ADR 0011).
+// settings and the Head start (spec #323's reduced shape: AltMount's settings are Codename Kaiju's own, ADR 0011).
 // Real config/settings/test routes over HTTP; the Backend is a fake AltMount on loopback.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -13,7 +13,7 @@ import os from 'node:os';
 import http from 'node:http';
 const root = process.env.A4_APP_ROOT, output = process.env.INTEGRATION_RESULTS;
 assert.ok(root && output && fs.existsSync(root + '/../app-import.started'));
-assert.match(root, /kaijuflow-a4-[^/]+\/positive\/work$/);
+assert.match(root, /codename-kaiju-a4-[^/]+\/positive\/work$/);
 assert.deepEqual(Object.keys(os.networkInterfaces()), ['lo']);
 const report = { id: 'INT-BACKEND-SETTING-001', boundaries: ['Fake AltMount answers only POST /api/nzb/streams', 'Fabricated keys'] };
 const servers = [];

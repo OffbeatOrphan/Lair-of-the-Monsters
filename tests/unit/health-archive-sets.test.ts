@@ -94,7 +94,7 @@ test('a RAR4 file over 4 GB counts at its whole size: the one wrong episode in t
   await blocked([{ name: 'show.rar', data, bytes: 9.3 * GB }], 1, 4, /^No file of the pack is S01E04: its file names S01E05$/);
 });
 
-// The saved NZBs (~/kaijuflow-notes/brain-runs) that counted as several sets before #617 and have a side archive, by
+// The saved NZBs of earlier checks that counted as several sets before #617 and have a side archive, by
 // their names over iVy's parts; those with random names (Parasite, Your Name, Amélie, Pan's Labyrinth) are above.
 test("iVy's set named as the saved NZBs with a subs or proof archive is one set: blocked for S01E04", async () => {
   for (const [base, side] of [['the.wire.s04e07.1080p.bluray.x264-rovers', 'subs'], ['stars-spy.x.family.e14.1080p', 'subs'],

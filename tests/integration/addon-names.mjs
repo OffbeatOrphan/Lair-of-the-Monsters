@@ -1,6 +1,6 @@
-// The addon carries KaijuFlow's names (seam 2 of spec #323, #340). Through the real server over HTTP (ui-world/world.mjs):
-//  - the addon manifest is KaijuFlow's: its name, id and icon;
-//  - the stream list's Play entry and the entries of a series share the binge group `kaijuflow`.
+// The addon carries Codename Kaiju's names (seam 2 of spec #323, #340). Through the real server over HTTP (ui-world/world.mjs):
+//  - the addon manifest is Codename Kaiju's: its name, id and icon;
+//  - the stream list's Play entry and the entries of a series share the binge group `codename-kaiju`.
 // Upstream's old names in a config or env are no longer read (#444); the upstream guard refuses upstream's names in
 // every file the manifest and the stream list are built from (`npm run check:upstream`, the built output too).
 import assert from 'node:assert/strict';
@@ -11,7 +11,7 @@ import { createUiWorld, UI_WORLD_BOUNDARIES } from './ui-world/world.mjs';
 
 const root = process.env.A4_APP_ROOT, output = process.env.INTEGRATION_RESULTS;
 assert.ok(root && output && fs.existsSync(root + '/../app-import.started'));
-assert.match(root, /kaijuflow-a4-[^/]+\/positive\/work$/);
+assert.match(root, /codename-kaiju-a4-[^/]+\/positive\/work$/);
 assert.deepEqual(Object.keys(os.networkInterfaces()), ['lo']);
 const report = { id: 'INT-ADDON-NAMES-001', boundaries: ['A Newznab indexer on loopback that finds one release', ...UI_WORLD_BOUNDARIES], results: [] };
 
@@ -51,14 +51,14 @@ try {
   try {
     const user = await world.setupUser();
 
-    await step('the addon manifest is KaijuFlow\'s: its name, id and icon', async () => {
+    await step('the addon manifest is Codename Kaiju\'s: its name, id and icon', async () => {
       const r = await fetch(`${world.base}/${user.manifestKey}/manifest.json`);
       assert.equal(r.status, 200);
       const m = await r.json();
       report.manifest = m;
       assert.equal(m.name, 'Codename: Kaiju');
       assert.equal(m.id, 'com.codenamekaiju.addon');
-      assert.match(m.logo, /\/icon-512\.png$/, 'KaijuFlow\'s icon, not upstream\'s');
+      assert.match(m.logo, /\/icon-512\.png$/, 'Codename Kaiju\'s icon, not upstream\'s');
       const logo = await fetch(m.logo);
       assert.equal(logo.status, 200);
       assert.equal(logo.headers.get('content-type'), 'image/png');

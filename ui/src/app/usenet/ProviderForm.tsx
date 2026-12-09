@@ -1,5 +1,5 @@
 // The Usenet provider form (#326), used by setup's Connect step and the Usenet page (#331): server, port, TLS,
-// username, password and connections, then one Save and test. KaijuFlow logs in to the provider and says what happened
+// username, password and connections, then one Save and test. Codename Kaiju logs in to the provider and says what happened
 // in words beside the button; only a login that works is saved (for the Play-time check, and in the built-in AltMount).
 // What was typed stays in the form when the test fails, so only the wrong part needs fixing.
 // The Usenet page (#331) also shows Advanced: "Verify TLS certificates", with its warning when off, tested and saved
@@ -91,7 +91,7 @@ function Advanced({
         {tls && !verify && (
           <p className="m-0 text-[13px]">
             <StateLine tone="warn">
-              Anyone between KaijuFlow and your provider could pose as it and read your login. Turn this off only for a
+              Anyone between Codename Kaiju and your provider could pose as it and read your login. Turn this off only for a
               server you trust whose certificate fails the check, and only until it is fixed.
             </StateLine>
           </p>

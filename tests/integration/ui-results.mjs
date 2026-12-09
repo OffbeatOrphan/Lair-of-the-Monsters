@@ -1,4 +1,4 @@
-// The Results page through a real browser (seam 1 of spec #323, #336): the real KaijuFlow server serves the built UI
+// The Results page through a real browser (seam 1 of spec #323, #336): the real Codename Kaiju server serves the built UI
 // with its fakes on loopback (ui-world/world.mjs), and headless Chromium, as a logged-in viewer, edits the three
 // Results settings as a draft. Changing two shows "Unsaved changes"; Save applies both (the settings API has them, and
 // a reload shows them); leaving without saving, or Discard, keeps the saved ones. The prefer order moves by keyboard
@@ -13,7 +13,7 @@ import { createUiWorld, UI_WORLD_BOUNDARIES } from './ui-world/world.mjs';
 
 const root = process.env.A4_APP_ROOT, output = process.env.INTEGRATION_RESULTS;
 assert.ok(root && output && fs.existsSync(root + '/../app-import.started'));
-assert.match(root, /kaijuflow-a4-[^/]+\/positive\/work$/);
+assert.match(root, /codename-kaiju-a4-[^/]+\/positive\/work$/);
 assert.deepEqual(Object.keys(os.networkInterfaces()), ['lo']);
 const report = { id: 'INT-UI-RESULTS-001', boundaries: UI_WORLD_BOUNDARIES, results: [] };
 

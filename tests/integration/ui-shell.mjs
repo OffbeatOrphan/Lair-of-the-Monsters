@@ -1,4 +1,4 @@
-// The settings app's foundation through a real browser (seam 1 of spec #323, #324): the real KaijuFlow server serves
+// The settings app's foundation through a real browser (seam 1 of spec #323, #324): the real Codename Kaiju server serves
 // the built UI with its fakes on loopback (ui-world/world.mjs), and headless Chromium, as the viewer, loads every page
 // address directly, follows links and Back, and on every page checks: zero axe violations in light and dark, every
 // control reached by Tab with a visible focus ring, no horizontal overflow and one content x per width at 1280, 1366,
@@ -13,7 +13,7 @@ import { createUiWorld, UI_WORLD_BOUNDARIES } from './ui-world/world.mjs';
 
 const root = process.env.A4_APP_ROOT, output = process.env.INTEGRATION_RESULTS;
 assert.ok(root && output && fs.existsSync(root + '/../app-import.started'));
-assert.match(root, /kaijuflow-a4-[^/]+\/positive\/work$/);
+assert.match(root, /codename-kaiju-a4-[^/]+\/positive\/work$/);
 assert.deepEqual(Object.keys(os.networkInterfaces()), ['lo']);
 const report = { id: 'INT-UI-SHELL-001', boundaries: UI_WORLD_BOUNDARIES, results: [] };
 

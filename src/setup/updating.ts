@@ -1,16 +1,16 @@
 /**
- * KaijuFlow's side of an update (#578, #579, #581, spec #574, ADR 0017). Update now leaves one line in `update-request`, in
- * KaijuFlow's settings folder; the Kaiju Version Helper, outside Docker, does the work and tells how it goes in
+ * Codename Kaiju's side of an update (#578, #579, #581, spec #574, ADR 0017). Update now leaves one line in `update-request`, in
+ * Codename Kaiju's settings folder; the Kaiju Version Helper, outside Docker, does the work and tells how it goes in
  * `update-result.json`:
  *
  *   { "state": "updating" | "going back" | "updated" | "went back" | "nothing changed", "from": "0.1.1", "to": "0.1.2",
  *     "failed": "<plain words>", "again": true or false, "clickedAt": <the request file's time>, "at": <when told> }
  *
- * The result is data from outside KaijuFlow: one of another form counts as none, and its words are only shown as text.
- * KaijuFlow keeps the click in `update-click.json`, its own file, as an update restarts it. A result answers a request
+ * The result is data from outside Codename Kaiju: one of another form counts as none, and its words are only shown as text.
+ * Codename Kaiju keeps the click in `update-click.json`, its own file, as an update restarts it. A result answers a request
  * when it names that request file's time and the same `again`; the helper can write one ending twice.
  *
- * One more try (#579): when the request is not taken within a minute, or the first try did not work, KaijuFlow fetches a
+ * One more try (#579): when the request is not taken within a minute, or the first try did not work, Codename Kaiju fetches a
  * fresh helper for the rescue program (src/setup/helperRepair.ts) and leaves "update again to <number>". Only within an
  * hour of the click, and not while a video plays: then the page asks, and the try waits for the answer, or until no video
  * has played for QUIET_MS (the gap between two episodes does not count). After it everything stops. A second request
@@ -35,7 +35,7 @@ const SAME_MS = 2000;
 const MINUTE_MS = 60_000;
 /** The second try starts only this long after the click. */
 const HOUR_MS = 60 * MINUTE_MS;
-/** As old as a request may be for the helper to take it (installer/kaijuflow.py, REQUEST_AGE). */
+/** As old as a request may be for the helper to take it (installer/codename_kaiju.py, REQUEST_AGE). */
 const REQUEST_MS = 10 * MINUTE_MS;
 const QUIET_MS = 2 * MINUTE_MS;
 /** How long the helper may be between taking a request and telling so. */
@@ -60,7 +60,7 @@ interface Click {
   to: string;
   /** Not ended yet. */
   open: boolean;
-  /** When Update now was clicked, and when the last request was left, by KaijuFlow's clock. */
+  /** When Update now was clicked, and when the last request was left, by Codename Kaiju's clock. */
   at: number;
   askedAt: number;
   /** The last request file's own time, and the first one's. */
@@ -70,7 +70,7 @@ interface Click {
   again: boolean;
   /** The first request was not taken, and is taken back. */
   untaken?: boolean;
-  /** When KaijuFlow stopped waiting for a helper that did not answer. */
+  /** When Codename Kaiju stopped waiting for a helper that did not answer. */
   noAnswer?: number;
   /** The helper is back since. */
   answered?: boolean;
@@ -87,7 +87,7 @@ export interface UpdateView {
   note?: string;
   /** What did not work, for the page to say where it can be tried again. */
   retry?: { what: 'update' | 'go-back'; to: string };
-  /** The line to paste, for a page KaijuFlow stops answering. */
+  /** The line to paste, for a page Codename Kaiju stops answering. */
   repairLine?: string;
 }
 
@@ -167,7 +167,7 @@ export class Updating {
         note: 'Without an answer, the update starts by itself once no video has played for 2 minutes, up to an hour after your click.' };
       const mine = r && this.answers(r, c) ? r : null;
       if (byHand(c) || mine?.state === 'going back') return this.working(c, goingBack(c));
-      if (c.untaken) return this.working(c, `The Kaiju Version Helper did not answer, so KaijuFlow fetched a fresh one. Updating to ${c.to}: this can take a few minutes.`);
+      if (c.untaken) return this.working(c, `The Kaiju Version Helper did not answer, so Codename Kaiju fetched a fresh one. Updating to ${c.to}: this can take a few minutes.`);
       if (c.again || this.fetching) return this.working(c, `The first try didn't work. Updating to ${c.to} once more: this can take a few minutes.`);
       return this.working(c);
     }
@@ -196,7 +196,7 @@ export class Updating {
     return c?.noAnswer && !c.answered ? this.deps.repairLine(higher(c)) : null;
   }
 
-  private working(u: Move, words = `Updating to ${u.to}: KaijuFlow will be back in about a minute.`): UpdateView {
+  private working(u: Move, words = `Updating to ${u.to}: Codename Kaiju will be back in about a minute.`): UpdateView {
     return { phase: 'working', words, repairLine: this.deps.repairLine(higher(u)) };
   }
 
@@ -205,7 +205,7 @@ export class Updating {
     return Math.abs(r.clickedAt - c.asked) < SAME_MS && r.again === c.again;
   }
 
-  /** How the last update ended: in the helper's result, or KaijuFlow's own word when no helper answered the click. */
+  /** How the last update ended: in the helper's result, or Codename Kaiju's own word when no helper answered the click. */
   private ending(): (LastUpdate & { key: string; retry?: UpdateView['retry'] }) | null {
     const c = this.click;
     const r = this.result();
@@ -310,7 +310,7 @@ export class Updating {
     }
   }
 
-  /** Whether the helper gave a sign of life after `since`, and the one KaijuFlow fetched is no longer waiting. */
+  /** Whether the helper gave a sign of life after `since`, and the one Codename Kaiju fetched is no longer waiting. */
   private helperIsBack(since: number): boolean {
     const alive = fs.lstatSync(this.file(ALIVE_FILE), { throwIfNoEntry: false });
     return !!alive && alive.mtimeMs > since && !fs.lstatSync(this.file(NEW_HELPER), { throwIfNoEntry: false });
@@ -362,19 +362,19 @@ const byHand = (m: Move) => isNewer(m.from, m.to);
 const higher = (m: Move) => (m.from !== null && byHand(m) ? m.from : m.to);
 
 const nothingChanged = (m: Move) => (byHand(m)
-  ? `Going back to ${m.to} didn't work. KaijuFlow still runs ${m.from}, with your settings.`
+  ? `Going back to ${m.to} didn't work. Codename Kaiju still runs ${m.from}, with your settings.`
   : `The update to ${m.to} didn't work. Nothing was changed.`);
 const goingBack = (m: Move) => (byHand(m)
-  ? `Going back to ${m.to}: KaijuFlow will be back in about a minute.`
-  : `The update to ${m.to} didn't work. Going back${m.from ? ` to ${m.from}` : ''}: KaijuFlow will be back in about a minute.`);
+  ? `Going back to ${m.to}: Codename Kaiju will be back in about a minute.`
+  : `The update to ${m.to} didn't work. Going back${m.from ? ` to ${m.from}` : ''}: Codename Kaiju will be back in about a minute.`);
 
 const retry = (m: Move): UpdateView['retry'] => ({ what: byHand(m) ? 'go-back' : 'update', to: m.to });
 
 function ended(r: Result): { ok: boolean; words: string; failed: string; retry?: UpdateView['retry'] } {
-  if (r.state === 'updated') return { ok: true, words: `KaijuFlow was updated to ${r.to}. Your settings are kept.`, failed: '' };
-  if (r.state === 'went back' && byHand(r)) return { ok: true, words: `KaijuFlow went back to ${r.to}, with the settings from before the update to ${r.from}.`, failed: '' };
+  if (r.state === 'updated') return { ok: true, words: `Codename Kaiju was updated to ${r.to}. Your settings are kept.`, failed: '' };
+  if (r.state === 'went back' && byHand(r)) return { ok: true, words: `Codename Kaiju went back to ${r.to}, with the settings from before the update to ${r.from}.`, failed: '' };
   const words = r.state === 'went back'
-    ? `The update to ${r.to} didn't work, so KaijuFlow went back${r.from ? ` to ${r.from}` : ''}. Your settings are kept.`
+    ? `The update to ${r.to} didn't work, so Codename Kaiju went back${r.from ? ` to ${r.from}` : ''}. Your settings are kept.`
     : nothingChanged(r);
   return { ok: false, words, failed: r.failed, retry: retry(r) };
 }

@@ -41,7 +41,7 @@ function applySettings(settings: {
     foldResultsSettings(results);
     validateResultsSettings(results.filters);
   }
-  // The entry style (#337): an old page's layout is saved as its nearest style; a style KaijuFlow doesn't have is refused.
+  // The entry style (#337): an old page's layout is saved as its nearest style; a style Codename Kaiju doesn't have is refused.
   const display: Record<string, unknown> = { entryStyle: settings.entryStyle, streamDisplayConfig: settings.streamDisplayConfig };
   if (settings.streamDisplayConfig === undefined) delete display.streamDisplayConfig;
   foldEntryStyle(display);
@@ -53,7 +53,7 @@ function applySettings(settings: {
     configData.altmountApiKey = settings.altmountApiKey;
   }
   if (settings.altmountCategory !== undefined) {
-    configData.altmountCategory = settings.altmountCategory.trim() || 'kaijuflow';
+    configData.altmountCategory = settings.altmountCategory.trim() || 'codename-kaiju';
   }
   // Proxy mode / URL changes invalidate the searchExitIp baseline (each
   // proxy configuration has its own exit IP). Cached search results carry
@@ -137,7 +137,7 @@ function applySettings(settings: {
   saveConfigFile(configData);
 }
 
-/** Save settings all or nothing: a save whose write fails leaves KaijuFlow's settings as they were (changeConfig). */
+/** Save settings all or nothing: a save whose write fails leaves Codename Kaiju's settings as they were (changeConfig). */
 export function updateSettings(settings: Parameters<typeof applySettings>[0]): void {
   changeConfig(() => applySettings(settings));
 }

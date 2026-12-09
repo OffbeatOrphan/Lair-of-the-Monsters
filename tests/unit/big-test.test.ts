@@ -19,7 +19,7 @@ function run(cwd: string, ...args: string[]) {
 
 /** What `needed` answers for a commit that does `change` to a repo holding src/a.ts and docs/a.md. */
 function neededAfter(change: (dir: string) => void, base = 'HEAD^1') {
-  const dir = mkdtempSync(join(tmpdir(), 'kf-big-test-'));
+  const dir = mkdtempSync(join(tmpdir(), 'ck-big-test-'));
   try {
     const git = (...a: string[]) => execFileSync('git', ['-c', 'user.email=t@t', '-c', 'user.name=t', ...a], { cwd: dir, stdio: 'ignore' });
     put(dir, 'src/a.ts'); put(dir, 'docs/a.md');

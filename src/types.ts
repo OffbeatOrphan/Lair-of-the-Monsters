@@ -109,11 +109,11 @@ export interface Config {
   searchConfig?: SearchConfig; // The title lookups' keys
   filters?: FilterConfig;       // Sorting and filtering options (default/fallback)
   healthChecks?: HealthCheckConfig; // Health check settings for NZB verification
-  play?: PlayConfig; // How KaijuFlow plays: the Play entry, the Head start, walking on
+  play?: PlayConfig; // How Codename Kaiju plays: the Play entry, the Head start, walking on
   entryStyle?: EntryStyle;     // How each stream list entry reads (#337; absent: Detailed)
   altmountUrl?: string;
   altmountApiKey?: string;
-  altmountCategory: string;                   // Accessor default 'kaijuflow'
+  altmountCategory: string;                   // Accessor default 'codename-kaiju'
   altmountPrepareTimeout: number;             // Seconds, accessor default 300; env only (ALTMOUNT_PREPARE_TIMEOUT, #332), a tuning number (#556)
   searchTimeoutOverride?: number; // SEARCH_TIMEOUT env var override (seconds, 1-120)
 }
@@ -187,7 +187,7 @@ export interface User {
 export interface UsersData {
   jwtSecret: string;
   users: User[];
-  /** False when this KaijuFlow has no sign-in (setup's "No sign-in", or turned off on Account). Absent: on. */
+  /** False when Codename Kaiju has no sign-in (setup's "No sign-in", or turned off on Account). Absent: on. */
   signIn?: boolean;
 }
 

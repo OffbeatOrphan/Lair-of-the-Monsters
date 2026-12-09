@@ -27,7 +27,7 @@ export function createSetupRoutes(deps: {
   // One Try at a time: a second ask while one runs (a reload, a double click, the page asking again once it is still
   // waiting) gets the same answer. Until the Slow showing's 60 s an ask waits for the answer; past them it says Try it
   // is still waiting. Then a POST (the page opened again) is told so at once, and the page's GET waits for the video
-  // (a showing has no time limit of KaijuFlow's).
+  // (a showing has no time limit of Codename Kaiju's).
   let running: { startedAt: number; done: Promise<TryResult> } | null = null;
   let last: TryResult | null = null;
   const answerOf = async (run: { startedAt: number; done: Promise<TryResult> }, follow: boolean): Promise<TryResult> => {

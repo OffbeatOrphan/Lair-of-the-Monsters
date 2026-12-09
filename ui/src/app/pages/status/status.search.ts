@@ -2,6 +2,6 @@
 import type { SearchEntry } from '@/search/entries';
 
 export const entries: SearchEntry[] = [
-  { id: 'action-clear-cache', group: 'Actions', label: 'Clear cache', detail: 'Status, This KaijuFlow', words: 'saved searches source memory unstick', to: '/status', target: 'clear-cache' },
+  { id: 'action-clear-cache', group: 'Actions', label: 'Clear cache', detail: 'Status, Codename: Kaiju', words: 'saved searches source memory unstick', to: '/status', target: 'clear-cache' },
   { id: 'action-check-connections', group: 'Actions', label: 'Check connections again', detail: 'Status, Connections', words: 'altmount usenet provider tmdb tvdb recheck', to: '/status', target: 'check-connections' },
 ];

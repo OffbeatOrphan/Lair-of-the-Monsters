@@ -1,6 +1,6 @@
 // A Version's notes (#576). They are not signed, so they are text and never a page's code: React writes every piece as
 // text, and no link, picture or tag in them becomes one. The marks GitHub's page would not show are left out (headings,
-// bullets, bold, code, remarks, folds), and so is what a person who already has KaijuFlow does not need: the sections
+// bullets, bold, code, remarks, folds), and so is what a person who already has Codename Kaiju does not need: the sections
 // What you need and Install, the folded list of every pull request, and a first heading that repeats the title.
 import { useState } from 'react';
 import { Button } from '@/components/form';
@@ -9,7 +9,7 @@ import type { Newest } from './newest';
 
 const plain = (s: string) => s.replace(/\*\*([^*]+)\*\*/g, '$1').replace(/`([^`]+)`/g, '$1');
 
-/** The sections a person who already has KaijuFlow does not need (DEVELOPING.md, "How a Version is made"). */
+/** The sections a person who already has Codename Kaiju does not need (DEVELOPING.md, "How a Version is made"). */
 const LEFT_OUT = /^(what you need|install)$/i;
 
 interface Piece {
@@ -43,7 +43,7 @@ function pieces(notes: string): Piece[] {
     else out.push({ as: 'text', text: code ? l : plain(l) });
   }
   // The notes open with the Version's name, which the dialog's title already says.
-  return out[0]?.as === 'head' && /^KaijuFlow \d/.test(out[0].text) ? out.slice(1) : out;
+  return out[0]?.as === 'head' && /^Codename Kaiju \d/.test(out[0].text) ? out.slice(1) : out;
 }
 
 function Notes({ text }: { text: string }) {
@@ -74,7 +74,7 @@ export function WhatChanged({ newest }: { newest: Newest }) {
       <Button kind="quiet" onClick={() => setOpen(true)}>
         What changed
       </Button>
-      <Dialog wide open={open} onClose={() => setOpen(false)} title={`What changed in KaijuFlow ${newest.version}`}>
+      <Dialog wide open={open} onClose={() => setOpen(false)} title={`What changed in Codename Kaiju ${newest.version}`}>
         <Notes text={newest.notes} />
       </Dialog>
     </>

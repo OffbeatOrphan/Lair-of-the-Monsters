@@ -21,7 +21,7 @@ const MIN = 4;
 const link = 'font-medium text-accent-text underline decoration-1 underline-offset-[3px] hover:decoration-2';
 
 type Reply = { token?: string; username?: string; recoveryKey?: string; signIn?: boolean; field?: string; error?: string; message?: string };
-const said = (r: { status: number; body: Reply }) => r.body.error ?? r.body.message ?? `Not changed: KaijuFlow answered ${r.status}.`;
+const said = (r: { status: number; body: Reply }) => r.body.error ?? r.body.message ?? `Not changed: Codename Kaiju answered ${r.status}.`;
 
 const loginSchema = z
   .object({
@@ -239,7 +239,7 @@ function Login() {
       <p role="status" className="m-0 p-4">
         {status === 'loading' ? <StateLine tone="checking">Checking who is signed in…</StateLine>
           : status === 'setup_required' ? 'No login made yet: setup makes it first.'
-          : "KaijuFlow didn't answer. Check it is running, then reload this page."}
+          : "Codename Kaiju didn't answer. Check it is running, then reload this page."}
       </p>
     </Block>
   );
@@ -254,7 +254,7 @@ function Credits() {
           <a href="https://www.themoviedb.org" className="self-start rounded-sm">
             <img src={tmdbLogo} alt="TMDB" width={108} height={14} className="block h-[14px] w-auto" />
           </a>
-          <p className="m-0">KaijuFlow uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB.</p>
+          <p className="m-0">Codename Kaiju uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB.</p>
         </div>
         <p className="m-0">
           Metadata provided by <a href="https://thetvdb.com" className={link}>TheTVDB.com</a>.
@@ -267,7 +267,7 @@ function Credits() {
 export function AccountPage() {
   return (
     <div className="flex flex-col gap-6">
-      <PageHead title="Account" sub="Your login, the Version KaijuFlow runs, and the credits it owes." />
+      <PageHead title="Account" sub="Your login, the Version Codename Kaiju runs, and the credits it owes." />
       <MainAndRail main={<Login />} rail={<><VersionBlock /><Credits /></>} />
     </div>
   );

@@ -10667,7 +10667,7 @@
  {
   "query": "query ($search: String) { Page(perPage: 10) { media(search: $search, type: ANIME) { id idMal type format status episodes season seasonYear startDate { year month day } title { romaji english native } synonyms countryOfOrigin isAdult relations { edges { relationType node { id type format seasonYear startDate { year month day } title { romaji english native } } } } } } }",
   "variables": {
-   "search": "zzkaijuflownosuchanime"
+   "search": "zznosuchanime"
   },
   "status": 200,
   "body": {
@@ -10681,7 +10681,7 @@
  {
   "query": "query ($search: String) { Media(search: $search, type: ANIME) { id idMal type format status episodes season seasonYear startDate { year month day } title { romaji english native } synonyms countryOfOrigin isAdult relations { edges { relationType node { id type format seasonYear startDate { year month day } title { romaji english native } } } } } }",
   "variables": {
-   "search": "zzkaijuflownosuchanime"
+   "search": "zznosuchanime"
   },
   "status": 404,
   "body": {

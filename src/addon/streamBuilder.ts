@@ -26,12 +26,11 @@ import { configuredBaseUrl } from '../utils/urlHelpers.js';
 const PLAY_ENTRY_PATH = 'play-entry';
 
 /**
- * The Play entry's name chip and detail text (GLOSSARY: Play entry; spec #323, #333). The ▶ carries U+FE0E, the text
- * presentation selector, so players draw it as text, never as an emoji (owner, 2026-12-01). Tools find the entry by its
+ * The Play entry's name chip and detail text (GLOSSARY: Pulse Hunt; spec #323, #333). Tools find the entry by its
  * address (PLAY_ENTRY_PATH), not this name.
  */
 function playEntryDisplay(): { name: string; title: string } {
-  return { name: 'KaijuFlow \u25B6\uFE0E Play', title: 'Plays the first release that is checked and ready' };
+  return { name: 'Pulse Hunt', title: 'Codename Kaiju plays the first Source with a pulse' };
 }
 
 
@@ -75,7 +74,7 @@ export function candidatesOf(allResults: any[]): RegenerationCandidate[] {
 }
 
 /** Auto-play, always on (#451): Stremio plays the next episode by itself from an entry with the same binge tag. */
-const BINGE_GROUP = 'kaijuflow';
+const BINGE_GROUP = 'codename-kaiju';
 
 /**
  * Build Stremio Stream objects from processed search results.

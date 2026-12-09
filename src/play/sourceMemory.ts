@@ -1,5 +1,5 @@
 /**
- * The Source memory (GLOSSARY: Source memory, #247): the ready and the dead Sources KaijuFlow remembers, behind two
+ * The Source memory (GLOSSARY: Source memory, #247): the ready and the dead Sources Codename Kaiju remembers, behind two
  * operations. `remember(outcome)` keeps what a play learned about a Source (its video is ready, or it is a bad Source,
  * ADR 0004); `recall(Source, play context)` says what is remembered of it for that play. The keys, the URL
  * normalising, a dead mark's scope (the Source's, or one episode's), the TTLs and the storage limit live here, and no

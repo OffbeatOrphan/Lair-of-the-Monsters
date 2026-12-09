@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "project": "KaijuFlow",
+  "project": "Codename Kaiju",
   "source_commit": "c83a3c733b6394eb140a1c0a1dc500010a9f22e5",
   "stage": "A4",
   "status": "isolation-passed-3-bounded-synthetic-tests-passed-1-safety-regression; remaining-cases-planned",

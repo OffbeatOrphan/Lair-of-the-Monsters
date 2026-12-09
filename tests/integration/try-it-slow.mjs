@@ -10,7 +10,7 @@ import { offerMario, tryItIn } from './parity/try-it-title.mjs';
 
 const root = process.env.A4_APP_ROOT, output = process.env.INTEGRATION_RESULTS;
 assert.ok(root && output && fs.existsSync(root + '/../app-import.started'));
-assert.match(root, /kaijuflow-a4-[^/]+\/positive\/work$/);
+assert.match(root, /codename-kaiju-a4-[^/]+\/positive\/work$/);
 assert.deepEqual(Object.keys(os.networkInterfaces()), ['lo']);
 const report = { id: 'INT-TRY-IT-SLOW-001', backend: 'altmount', boundaries: [...PLAY_TIME_BOUNDARIES, 'Setup\'s Try it route, mounted as server.ts mounts it'] };
 const servers = [];
@@ -23,7 +23,7 @@ const results = [];
 try {
   const w = tryItIn(await createPlayTimeWorld({ root, listen }));
   // AltMount is given time for the slow import (env only, #332; tuning numbers, so with the dev switch on, #556): the
-  // movies' wait (0: no limit of KaijuFlow's; else 30 s) and AltMount's own prepare timeout (the fake's setup sets 20 s).
+  // movies' wait (0: no limit of Codename Kaiju's; else 30 s) and AltMount's own prepare timeout (the fake's setup sets 20 s).
   w.configData.devDiagnostics = true;
   process.env.PLAY_MOVIES_TIMEOUT = '0';
   process.env.ALTMOUNT_PREPARE_TIMEOUT = '120';
@@ -44,7 +44,7 @@ try {
     assert.equal(then.json.ok, true, JSON.stringify(then.json));
     assert.equal(then.json.slow, true, JSON.stringify(then.json));
     assert.equal(then.json.played?.title, slow.title, JSON.stringify(then.json));
-    assert.match(then.json.message, /^KaijuFlow played The Super Mario Bros\. Movie \(2023\): video in 6\d s, a slow showing, from the 1st Source\.$/, then.json.message);
+    assert.match(then.json.message, /^Codename Kaiju played The Super Mario Bros\. Movie \(2023\): video in 6\d s, a slow showing, from the 1st Source\.$/, then.json.message);
     results.push({ id: 'a video that then arrives passes, named slow', status: 'pass', ms: Date.now() - started });
   } catch (e) {
     results.push({ id: 'past 60 s Try it says it is still waiting; a video that then arrives passes, named slow', status: 'fail', error: String(e?.stack || e).slice(0, 3000) });
