@@ -421,6 +421,95 @@ class ImageTest(World):
         self.assertIn(name, said)
 
 
+class LastLookTest(World):
+    def setUp(self):
+        super().setUp()
+        self.save()
+        self.github.asked.clear()
+
+    def look(self):
+        return self.run_it('lastlook', self.saved)
+
+    def stops(self, *words):
+        code, said = self.look()
+        self.assertEqual(code, 1, said)
+        for w in words:
+            self.assertIn(w, said)
+        return said
+
+    def test_nothing_in_the_way_says_so(self):
+        code, said = self.look()
+        self.assertEqual(code, 0, said)
+        self.assertIn(f'{splitsave.NEW_ACCOUNT} is still free', said)
+
+    def test_the_new_name_taken_stops_the_day(self):
+        del self.github.down[f'/users/{splitsave.NEW_ACCOUNT}']
+        self.github.page(f'/users/{splitsave.NEW_ACCOUNT}', {'login': splitsave.NEW_ACCOUNT})
+        self.stops(splitsave.NEW_ACCOUNT, 'taken')
+
+    def test_another_agent_at_work_stops_the_day_but_not_the_one_looking(self):
+        me = {'name': 'lead', 'agent_status': 'working', 'pane_id': 'p1', 'cwd': self.lair}
+        with mock.patch.dict(os.environ, {'HERDR_PANE_ID': 'p1'}):
+            self.herdr([me, {'name': 'old-one', 'agent_status': 'done', 'pane_id': 'p2'}])
+            self.assertEqual(self.look()[0], 0)
+            self.herdr([me, {'name': 'fix-1', 'agent_status': 'working', 'pane_id': 'p3'},
+                        {'name': 'asks', 'agent_status': 'blocked', 'pane_id': 'p4'}])
+            said = self.stops('fix-1', 'asks')
+        self.assertNotIn('lead', said)
+
+    def test_agents_that_cannot_be_listed_cannot_be_told(self):
+        self.program('herdr', 'exit 3')
+        self.assertEqual(self.look()[0], 2)
+
+    def test_a_check_at_work_stops_the_day(self):
+        with mock.patch.object(splitsave.board_checks, 'read_check', return_value={'state': 'running', 'kind': 'full check'}):
+            self.stops('full check')
+
+    def test_another_open_pull_request_stops_the_day_and_the_kept_one_does_not(self):
+        self.github.pages[f'{R}/pulls'][0].append({'number': 9, 'state': 'open', 'base': {'ref': 'main'}, 'title': 'A fix'})
+        said = self.stops('#9')
+        self.assertNotIn(f'#{splitsave.KEPT_PR} ', said)
+
+    def test_an_uncommitted_file_in_the_main_checkout_stops_the_day(self):
+        self.write(os.path.join(self.lair, 'a.txt'), 'changed\n')
+        self.stops('a.txt')
+
+    def test_github_changed_since_the_save_says_save_again(self):
+        self.commit('e.txt', 'later\n')
+        self.git('push', '-q', self.public, 'main')
+        self.stops('save again')
+
+    def test_a_ticket_changed_since_the_save_says_save_again(self):
+        self.github.pages[f'{R}/issues'][0][1]['updated_at'] = '2026-12-09T00:00:00Z'
+        self.stops('save again')
+
+    def test_a_release_or_an_image_tag_since_the_save_says_save_again(self):
+        self.github.pages[f'{R}/releases'][0][0]['body'] = 'Changed notes'
+        self.stops('save again', 'Releases')
+        self.github.pages[f'{R}/releases'][0][0]['body'] = 'The notes'
+        self.github.page(f'{IMG}/tags/list', {'name': splitsave.IMAGE, 'tags': ['0.1.0', '0.1.1', '0.1.2']})
+        self.github.pages[f'{IMG}/manifests/0.1.2'] = self.github.pages[f'{IMG}/manifests/0.1.1']
+        self.stops('save again', 'image')
+
+    def test_a_save_that_no_longer_matches_stops_the_day(self):
+        with open(self.at('releases', 'v0.1.0', 'install.sh'), 'a') as f:
+            f.write('x')
+        self.stops('install.sh')
+
+    def test_github_not_answering_cannot_be_told(self):
+        self.github.down[f'/users/{splitsave.NEW_ACCOUNT}'] = 502
+        code, said = self.look()
+        self.assertEqual(code, 2)
+        self.assertNotIn('free', said)
+
+    def test_the_email_setting_is_said_as_far_as_it_can_be_read(self):
+        self.assertIn('email setting cannot be read', self.look()[1])
+        self.github.page('/user/emails', [{'email': 'x@example.com', 'primary': True, 'visibility': 'private'}])
+        said = self.look()[1]
+        self.assertIn('Keep my email addresses private: on', said)
+        self.assertNotIn('x@example.com', said)
+
+
 class VerifyTest(World):
     def test_a_fresh_save_matches_its_fingerprints(self):
         self.save()

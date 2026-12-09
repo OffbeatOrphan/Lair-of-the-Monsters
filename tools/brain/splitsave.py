@@ -58,7 +58,11 @@ RUNS = board_checks.RUNS
 
 
 class CannotTell(Exception):
-    """GitHub, git or Docker did not answer: never read as "all is well"."""
+    """GitHub, git or Docker did not answer: never read as "all is well". `code`: the HTTP status GitHub gave, if any."""
+
+    def __init__(self, text, code=None):
+        super().__init__(text)
+        self.code = code
 
 
 def git(*args, cwd=None, env=None, raw=False):
@@ -110,7 +114,7 @@ def fetch(address, headers=None, with_login=False):
             return r.read(), r.headers
     except urllib.error.HTTPError as e:
         e.close()
-        raise CannotTell(f'GitHub answered {e.code} for {address.split("?")[0]}') from None
+        raise CannotTell(f'GitHub answered {e.code} for {address.split("?")[0]}', e.code) from None
     except (OSError, http.client.HTTPException, ValueError) as e:
         raise CannotTell(f'GitHub did not answer for {address.split("?")[0]} ({type(e).__name__})') from None
 
@@ -439,6 +443,132 @@ def verify(to, load=False):
     return tell(finds, f'{to} still matches its fingerprints.')
 
 
+def registry_tags():
+    """{tag: the fingerprint of its manifest}, asked of the registry as a stranger."""
+    data, _ = fetch(f'{REGISTRY}/token?scope=repository:{IMAGE}:pull&service=ghcr.io')
+    try:
+        auth = {'Authorization': f"Bearer {json.loads(data)['token']}"}
+        data, _ = fetch(f'{REGISTRY}/v2/{IMAGE}/tags/list', auth)
+        tags = json.loads(data)['tags'] or []
+    except (ValueError, KeyError, TypeError):
+        raise CannotTell('The registry gave no real answer') from None
+    out = {}
+    for tag in tags:
+        data, headers = fetch(f'{REGISTRY}/v2/{IMAGE}/manifests/{tag}', {**auth, 'Accept': ', '.join(MANIFESTS)})
+        out[tag] = headers.get('Docker-Content-Digest') or 'sha256:' + hashlib.sha256(data).hexdigest()
+    return out
+
+
+def read_saved(to, *path):
+    try:
+        with open(os.path.join(to, *path)) as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        raise CannotTell(f'{os.path.join(*path)} cannot be read in {to}') from None
+
+
+def kept_parts(releases):
+    """What of a Release counts for the save (not its downloads' count, which changes every day)."""
+    return [(r.get('tag_name'), r.get('name'), r.get('body'), r.get('draft'), r.get('prerelease'),
+             [(a.get('name'), a.get('digest'), a.get('size')) for a in r.get('assets') or []]) for r in releases]
+
+
+def newest(items):
+    return max((i.get('updated_at') or '' for i in items), default='')
+
+
+def look_name():
+    try:
+        fetch(f'{API}/users/{NEW_ACCOUNT}', with_login=True)
+    except CannotTell as e:
+        if e.code == 404:
+            return None, f'{NEW_ACCOUNT} is still free'
+        raise
+    return f'{NEW_ACCOUNT} is taken: the rename (go 2) cannot happen as planned', None
+
+
+def look_at_work():
+    try:
+        r = subprocess.run(['herdr', 'agent', 'list'], capture_output=True, text=True, timeout=30)
+        agents = json.loads(r.stdout)['result']['agents'] if not r.returncode else None
+    except (OSError, subprocess.TimeoutExpired, ValueError, KeyError, TypeError):
+        agents = None
+    if agents is None:
+        raise CannotTell('herdr did not list the agents')
+    me = os.environ.get('HERDR_PANE_ID')
+    busy = [f"{a.get('name')} ({'asking' if a.get('agent_status') == 'blocked' else 'working'})" for a in agents
+            if a.get('agent_status') in ('working', 'blocked') and a.get('pane_id') != me]
+    check = board_checks.read_check(RUNS)
+    if check and check.get('state') in ('starting', 'running'):
+        busy.append(f"a {check.get('kind') or 'check'} ({check['state']})")
+    if busy:
+        return f"At work: {', '.join(busy)}", None
+    return None, 'No other agent and no check at work'
+
+
+def look_main():
+    stops = []
+    trees = git('worktree', 'list', '--porcelain', cwd=LAIR)
+    main_tree = trees.split('\n', 1)[0].removeprefix('worktree ')
+    changed = [ln[3:] for ln in git('status', '--porcelain', cwd=main_tree).splitlines()]
+    if changed:
+        stops.append(f"The main checkout {main_tree} has uncommitted files: {', '.join(changed[:10])}")
+    pulls = [p for p in ask(f'/repos/{REPO}/pulls') if p.get('state') == 'open' and p['number'] != KEPT_PR]
+    if pulls:
+        stops.append('Open pull requests: ' + ', '.join(f"#{p['number']} {p.get('title') or ''}".strip() for p in pulls))
+    return stops, (None if stops else f'Nothing open on main (#{KEPT_PR} stays open, saved as a patch)')
+
+
+def look_saved(to):
+    """The save still whole, and nothing on GitHub newer than it."""
+    stops = []
+    check_sums(to, stops)
+    check_image(to, stops)
+    if refs(GIT) != refs(os.path.join(to, 'repo', 'github.bundle')):
+        stops.append('The repo on GitHub has changed since the save: save again')
+    if newest(ask(f'/repos/{REPO}/issues')) != newest(read_saved(to, 'github', 'issues.json')):
+        stops.append('A ticket or pull request has changed since the save: save again')
+    if kept_parts(ask(f'/repos/{REPO}/releases')) != kept_parts(read_saved(to, 'github', 'releases.json')):
+        stops.append('The Releases have changed since the save: save again')
+    saved = {m['annotations']['org.opencontainers.image.ref.name']: m['digest'] for m in read_saved(to, 'image', 'index.json')['manifests']}
+    if registry_tags() != saved:
+        stops.append(f'The image {IMAGE} has changed since the save: save again')
+    return stops, (None if stops else f'The save in {to} is whole and nothing on GitHub is newer')
+
+
+def look_email():
+    """The owner's email setting (step 6), as far as this login may read it; never a stop, never an address shown."""
+    try:
+        data, _ = fetch(f'{API}/user/emails', with_login=True)
+        primary = next(e for e in json.loads(data) if e.get('primary'))
+    except (CannotTell, ValueError, StopIteration, TypeError, AttributeError):
+        return "The owner's email setting cannot be read with this login: it is the owner's to look at (GitHub, Settings, Emails)"
+    on = 'on' if primary.get('visibility') == 'private' else 'off'
+    return (f'Keep my email addresses private: {on}. "Block command line pushes that expose my email" cannot be read by any login: '
+            'the owner looks')
+
+
+def last_look(to):
+    stops, cannot = [], []
+    for look in (look_name, look_at_work, look_main, lambda: look_saved(to)):
+        try:
+            stop, fine = look()
+        except CannotTell as e:
+            cannot.append(str(e))
+            continue
+        stops += [stop] if isinstance(stop, str) else stop or []
+        if fine:
+            print(f'Fine: {fine}')
+    print(look_email())
+    for s in stops:
+        print(f'Stops the day: {s}')
+    for c in cannot:
+        print(f'Cannot tell: {c}')
+    if not stops and not cannot:
+        print('Nothing stops the day.')
+    return 1 if stops else 2 if cannot else 0
+
+
 def main(argv=None):
     p = argparse.ArgumentParser(prog='splitsave.py', description=__doc__.split('\n\n')[0])
     sub = p.add_subparsers(dest='what', required=True)
@@ -447,12 +577,16 @@ def main(argv=None):
     v = sub.add_parser('verify')
     v.add_argument('dir')
     v.add_argument('--load', action='store_true')
+    k = sub.add_parser('lastlook')
+    k.add_argument('dir')
     a = p.parse_args(argv)
     try:
         if a.what == 'save':
             return save(os.path.abspath(os.path.expanduser(a.to)))
         if a.what == 'verify':
             return verify(os.path.abspath(a.dir), a.load)
+        if a.what == 'lastlook':
+            return last_look(os.path.abspath(a.dir))
     except CannotTell as e:
         print(f'Cannot tell: {e}', file=sys.stderr)
         return 2
