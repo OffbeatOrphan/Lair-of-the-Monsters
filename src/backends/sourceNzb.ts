@@ -3,9 +3,8 @@
  *
  * Every Backend's prepare gets the chosen Source's NZB here, never by calling
  * grabNzb itself. The step grabs (cache, proxy exit-IP check, validation,
- * grab tracking; ADR 0003), then Unscrambles a Scrambled RAR set (ADR 0005,
- * #44). Unscramble runs after the grab, so the NZB cache shared with health
- * checks keeps the original. Every Backend gets the same NZB.
+ * grab tracking), then Unscrambles a Scrambled RAR set. Unscramble runs
+ * after the grab, so the NZB cache shared with health checks keeps the original. Every Backend gets the same NZB.
  */
 
 import { config } from '../config/index.js';
@@ -50,7 +49,7 @@ export async function grabSourceNzb(
   const afterGrab = Date.now();
   let r = await unscramble(nzb, budgetMs, logPrefix, source, false, stop);
   if (r?.reason === 'read-error') {
-    // ADR 0005 (amended 2026-11-23): a read-error is retried once, with the Walk's other checks stopped, so the
+    // A read-error is retried once, with the Walk's other checks stopped, so the
     // retry has the connection cap to itself. A retry that gets a read-error too is not uploaded (AltMount always
     // rejects a Scrambled RAR set): a plain error, so the Source is not marked dead.
     console.log(`${logPrefix}  \u{1F9E9} Unscramble read-error (${r.why}): retrying once${stopChecks ? ', the Walk\'s other checks stopped' : ''}`);
@@ -67,7 +66,7 @@ export async function grabSourceNzb(
   }
   if (r?.reason === 'missing-article') {
     console.log(`${logPrefix}  \u{1F9E9} Unscramble: a part's first article is missing (${r.why}): not uploaded`);
-    // ADR 0005 (amended for #403): a part's first article is on no provider, so the set can never be put in order and
+    // A part's first article is on no provider, so the set can never be put in order and
     // AltMount refuses its original as it does every Scrambled RAR set. Nothing is uploaded. A missing article is a fact
     // about the post: a Source failure, the same dead mark AltMount's refusal gave it after a wasted import.
     throw sourceFailure('Unscramble found a part\'s first article missing (missing-article): not uploaded', false, true);

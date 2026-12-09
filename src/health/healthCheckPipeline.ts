@@ -28,7 +28,7 @@ import { seasonEpisodeOf } from '../backends/altmount.js';
  * The index of the video file the episode selector picks: in a season pack of loose
  * videos, the episode AltMount will play rather than whichever comes first in
  * NZB order. Matched on the file name AltMount gets (`names`), case-insensitive (as Codename Kaiju's own
- * file picker matched it before #188); -1 with no selector or no match.
+ * file picker once matched it); -1 with no selector or no match.
  */
 function wantedVideoIndex(names: string[], episodePattern?: string): number {
   if (!episodePattern) return -1;
@@ -309,7 +309,7 @@ async function checkNzb(
         return { status: 'blocked', message: lacks, playable: false, password, containerType, episodeOnly: true };
       }
       // The part's first article the header read took is remembered for Unscramble, so the prepare does not read
-      // it again. The check reads no other part's first article (ADR 0005 amended): a Scrambled RAR set's are read
+      // it again. The check reads no other part's first article: a Scrambled RAR set's are read
       // once, by Unscramble, for the Source being prepared, which refuses the set when one is missing.
       if (archiveInfo?.format === 'rar5' && inspectedHeader) noteFirstArticle(fileToCheck.segments[0].messageId, inspectedHeader);
     }

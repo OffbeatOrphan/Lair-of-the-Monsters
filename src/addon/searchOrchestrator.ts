@@ -56,7 +56,7 @@ export interface SearchContext {
   tvdbPriorSeasonsCount?: number;
   /** The title's Other names (the Title lookup's, with Search memory's name among them): one ordered list, each
    *  name tagged with where it came from (what found a Source names it, Kaiju Search's FoundBy) and how it is
-   *  asked: one of the at most 3 asked (from the start when `atOnce`: an anime's, a foreign title's, #386; else when
+   *  asked: one of the at most 3 asked (from the start when `atOnce`: an anime's, a foreign title's; else when
    *  the main name finds nothing), a short name of TVDB's asked when nothing was found (by its air date for a dated
    *  episode), or only Search Flow's proof (a release that fits one is kept and sure). None: no other name. */
   otherNames?: OtherNames;
@@ -103,7 +103,7 @@ function memoryAsk(ctx: SearchContext, fromStart: boolean): { name: string; numb
  *  indexer is a backup, or every one is: all are asked at once. */
 export type BackupAsked = { backup: 'not needed' } | { backup: 'asked'; why: 'no sure Source' | 'nothing found' | 'no answer' | 'every sure Source failed' };
 
-/** The backups asked by the hunt once every sure Source of it failed (ADR 0014's note of 2026-12-03). */
+/** The backups asked by the hunt once every sure Source of it failed. */
 const ASKED_LATE: BackupAsked = { backup: 'asked', why: 'every sure Source failed' };
 
 /** A step line's fields saying whether the backups were asked (`backup`) and why (`backup_why`, only when asked). */
@@ -112,7 +112,7 @@ export const backupFields = (b: BackupAsked): BackupFields => ({ backup: b.backu
 
 export interface IndexerSearchOptions {
   onAnswer?: OnAnswer;
-  /** Whether these Sources hold a sure one the list keeps (the list's rule, listRule.ts, #449; Kaiju Search's list
+  /** Whether these Sources hold a sure one the list keeps (the list's rule, listRule.ts; Kaiju Search's list
    *  deadline): the backups are asked only when the others' do not. */
   holdsSure: (sources: any[]) => boolean;
   /** Told once whether the backups were asked, as soon as it is known. */
@@ -222,7 +222,7 @@ export interface KaijuListAnswer extends KaijuAnswer { late?: Promise<KaijuAnswe
  * while others are still to answer; their Sources come in `late`, merged into the Releases. Otherwise it waits for
  * every indexer, each bounded by its own timeout. The same test decides whether the backup indexers are asked.
  * The test is the list's (`rule`, from listRule.ts): whether the list would keep a sure Source of the
- * Releases so far (spec #298's review P7), so a sure Source the list drops does not send it out early. Kaiju Search
+ * Releases so far, so a sure Source the list drops does not send it out early. Kaiju Search
  * holds no rule of its own for what the list keeps.
  */
 export async function kaijuSearch(ctx: SearchContext, rule: Pick<ListRule, 'holdsSure'>): Promise<KaijuListAnswer> {
@@ -296,8 +296,8 @@ async function askIndexers(ctx: SearchContext, enabledIndexers: UsenetIndexer[],
   const additionalTitles = namesAsked(ctx.otherNames, 'asked'), searchAliases = namesAsked(ctx.otherNames, 'short');
   // The other names asked from the start, beside the main name: an anime's, and a foreign title's.
   const askAll = !!ctx.otherNames?.atOnce;
-  // A title no place names in Latin letters has no name ingredient: only its IDs are asked (rules.md "Names are searched
-  // in Latin letters only").
+  // A title no place names in Latin letters has no name ingredient: only its IDs are asked: names are
+  // searched in Latin letters only.
   const byName = !ctx.otherNames?.nameless;
 
   const waysFor = (i: typeof enabledIndexers[number]) => waysOf(kind, i.caps).filter(m => byName || m !== 'text');

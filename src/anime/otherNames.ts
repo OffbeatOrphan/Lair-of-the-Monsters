@@ -96,8 +96,8 @@ const spellsMain = (name: string, main: string): boolean => {
   return n === m || (n.startsWith(m) && /^(19|20)\d\d$/.test(n.slice(m.length)));
 };
 
-/** Whether every letter of a name is Latin, once accents are off (rules.md "Names are searched in Latin letters
- *  only": "Papírový dům" is, "주간 합창" and "Мой ёжик" are not). */
+/** Whether every letter of a name is Latin, once accents are off (names are searched in Latin letters
+ *  only: "Papírový dům" is, "주간 합창" and "Мой ёжик" are not). */
 export const inLatinLetters = (name: string): boolean => (unaccented(name).match(/\p{L}/gu) ?? []).every(c => /[a-z]/i.test(c));
 
 /** Whether a release can be named by it: every letter Latin, once accents are off, and 4 or more letters or digits. */

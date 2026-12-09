@@ -10,7 +10,7 @@
  *  - An old stream display layout → its nearest entry style
  *  - The removed search services' settings dropped, not saved
  *  - Deleted settings dropped (deletedSettingsMigration.ts), the search methods, the search switches and Zyclops among them,
- *    and the settings fixed in #334 (delivery, buffers, User-Agents, search cache, Source memory)
+ *    and the settings now fixed (delivery, buffers, User-Agents, search cache, Source memory)
  */
 
 import 'dotenv/config';

@@ -4,13 +4,13 @@
  * Handles NNTP authentication, TLS/plain connections, timeout handling,
  * and connection pooling for reusing authenticated sockets within a batch.
  *
- * Every health-check connection takes a slot from one process-wide limit
- * (Codename Kaiju finding 6), so health checks never hold more Usenet connections
+ * Every health-check connection takes a slot from one process-wide limit,
+ * so health checks never hold more Usenet connections
  * than the cap across all workers, batches and providers combined. That
  * leaves the rest of the provider's connection limit for playback.
  *
- * TLS certificates are checked by default (finding 7). The "Verify TLS
- * Certificates" setting can turn the check off for a server the owner trusts.
+ * TLS certificates are checked by default. The "Verify TLS
+ * Certificates" setting can turn the check off for a server the user trusts.
  */
 
 import * as net from 'net';

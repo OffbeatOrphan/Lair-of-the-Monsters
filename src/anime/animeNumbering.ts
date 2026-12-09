@@ -25,7 +25,7 @@ export interface AnimeNumbers {
 export interface Absolute { number: number; counted: boolean }
 
 /**
- * The episode counted straight through, the one place it is worked out (#384's ask from the start, the absolute
+ * The episode counted straight through, the one place it is worked out (the ask from the start, the absolute
  * fallback, Search memory's way): TVDB's own absolute number, else a count, the episodes of the seasons before it
  * (TVDB's count, then Cinemeta's) plus the episode, a first season's episode itself when no count is known. A count
  * misses what TVDB files in season 0 (One Piece's 2013 special is absolute 590, so every One Piece episode after it

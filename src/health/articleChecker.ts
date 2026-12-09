@@ -67,8 +67,8 @@ export async function checkArticlesDetailed(
           missing.push(currentId);
           checked++;
         }
-        // 480: the server wants a login for every read (a provider kept with no login; spec #323's second review,
-        // item 3). Nothing was checked, so this is an error, not missing articles.
+        // 480: the server wants a login for every read (a provider kept with no login). Nothing was
+        // checked, so this is an error, not missing articles.
         else if (line.startsWith('480')) {
           if (!resolved) {
             resolved = true;

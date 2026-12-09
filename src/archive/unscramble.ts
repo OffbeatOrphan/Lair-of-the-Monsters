@@ -53,8 +53,8 @@ export interface UnscrambleResult {
   /** Set when unchanged. */
   reason?: UnscrambleReason;
   /** When a part's first article could not be read (missing-article, read-error, not-rar5): which part, the provider,
-   *  and its answer or the error, e.g. `<hash>.19: Newshosting: 430 no such article`. On a timeout, the
-   *  read still under way the longest: `<hash>.19: Newshosting: no answer in 14873 ms` (or `no connection in`, while
+   *  and its answer or the error, e.g. `<hash>.19: news.example: 430 no such article`. On a timeout, the
+   *  read still under way the longest: `<hash>.19: news.example: no answer in 14873 ms` (or `no connection in`, while
    *  it waited for one), and how many more were under way. */
   why?: string;
   /** Parts renamed when `changed`; else parts in number-named groups (0 when there is none). */
@@ -572,7 +572,7 @@ class FirstArticleReader {
   /**
    * A new connection to `provider` in place of the held one, after the pause: the held one is closed and the new
    * one opened in its slot under the cap during the pause (NntpConnectionPool.replace), so a check waiting for a slot
-   * does not take it and the reader does not wait behind one (ADR 0005, #411: the prepare of the Source being played
+   * does not take it and the reader does not wait behind one (the prepare of the Source being played
    * goes first). It never waits for a slot while it holds one.
    */
   private async anotherConnection(provider: UsenetProvider, held: Held): Promise<net.Socket | tls.TLSSocket> {

@@ -42,8 +42,7 @@ function apiLimitsOf(channel: any): ApiLimits | undefined {
 
 /**
  * A Newznab error reply, `<error code="100" description="Incorrect user credentials"/>`. Indexers send one with HTTP 200
- * for a wrong or reset key, a reached limit and the like, so it is a failed request, never "no results" (spec #323's
- * second review, item 4).
+ * for a wrong or reset key, a reached limit and the like, so it is a failed request, never "no results".
  */
 export class NewznabErrorReply extends Error {
   constructor(readonly code: string, readonly description: string) {

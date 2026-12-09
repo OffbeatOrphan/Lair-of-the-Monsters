@@ -20,7 +20,7 @@ const DELETED: Record<string, string[]> = {
     'enabled', 'userPickFallback', 'preferenceMode', 'candidateCount', 'sampleCount', 'archiveInspection',
     'priorityMoviesTimeoutSeconds', 'priorityTvTimeoutSeconds', 'prioritySeasonPackTimeoutSeconds',
     'speedMoviesTimeoutSeconds', 'speedTvTimeoutSeconds', 'speedSeasonPackTimeoutSeconds'],
-  // The old global search methods (Kaiju Search, #285: every indexer is asked by ID and by name at once).
+  // The old global search methods (Kaiju Search asks every indexer by ID and by name at once).
   // The priority dedup (an upload on several indexers is one Release).
   searchConfig: ['movieSearchMethod', 'tvSearchMethod', 'useTextSearchForAnime', 'indexerPriorityDedup',
     // The search switches, fixed at today's defaults (searchSwitches.ts), and the dead anime title switch.
@@ -42,30 +42,30 @@ const DELETED_PER_INDEXER: Record<'indexers', string[]> = {
  *  dedup's order of indexers, the legacy season-pack switch and Zyclops's address. */
 const DELETED_TOP = ['useTextSearch', 'indexerPriority', 'includeSeasonPacks', 'zyclopsEndpoint',
   // Fixed values: one delivery (pipe, direct and both buffers deleted), one User-Agent, a fixed search cache and
-  // Source memory. The play settings' names before #200 go too, with the old proxy switch and the streaming mode.
+  // Source memory. The play settings' older names go too, with the old proxy switch and the streaming mode.
   'playDeliveryMethod', 'playStreamBufferMB', 'playPipeBufferMB', 'playCacheTimeouts', 'userAgents',
   'cacheEnabled', 'cacheTTL', 'filterDeadNzbs', 'healthyNzbDbMode', 'healthyNzbDbTTL', 'healthyNzbDbMaxSizeMB',
   'deadNzbDbMode', 'deadNzbDbTTL', 'deadNzbDbMaxSizeMB',
   'streamingMode', 'nzbdavProxyEnabled', 'nzbdavStreamingMethod', 'nzbdavStreamBufferMB', 'nzbdavPipeBufferMB', 'nzbdavCacheTimeouts',
   // The AltMount prepare cap: env only (ALTMOUNT_PREPARE_TIMEOUT).
   'altmountPrepareTimeout',
-  // The old Dashboard's "Addon" switch (r2 of spec #323): its card went with #341 and nothing sets it again, so an old
+  // The old Dashboard's "Addon" switch: its card is gone and nothing sets it again, so an old
   // false would empty every list for good. The addon is always on. Its card order went with the same Dashboard.
   'addonEnabled', 'cardOrder',
   // Auto-play: always on, a series' entries with the same binge tag.
   'autoPlay'];
 
 /**
- * Top-level settings of the search services Codename Kaiju no longer has (ADR 0013: it searches only the owner's own
+ * Top-level settings of the search services Codename Kaiju no longer has (it searches only the user's own
  * indexers). The only place their names stay, so an old config that still holds them loads without them.
  */
 const REMOVED_SERVICES = [
-  // The index managers removed in #439: the choice of one, Prowlarr's and NZBHydra's settings, and the indexers synced
+  // The index managers, removed: the choice of one, Prowlarr's and NZBHydra's settings, and the indexers synced
   // from either.
   'indexManager', 'prowlarrUrl', 'prowlarrApiKey', 'prowlarrTimeoutEnabled', 'prowlarrTimeout',
   'nzbhydraUrl', 'nzbhydraApiKey', 'nzbhydraUsername', 'nzbhydraPassword', 'nzbhydraTimeoutEnabled', 'nzbhydraTimeout',
   'syncedIndexers',
-  // The search service removed in #438.
+  // A search service, removed.
   'easynewsEnabled', 'easynewsUsername', 'easynewsPassword', 'easynewsPagination', 'easynewsMaxPages',
   'easynewsTimeoutEnabled', 'easynewsTimeout', 'easynewsMode', 'easynewsHealthCheck'];
 
@@ -84,7 +84,7 @@ export const DELETED_ENV = ['HEALTH_CHECK_ENABLED',
   // Remake detection and multi-episode files, fixed on.
   'ENABLE_REMAKE_DETECTION', 'ALLOW_MULTI_EPISODE_FILES'];
 
-/** Env vars of the settings fixed in #334 (and their names before #200): set, they are ignored (startup says so). */
+/** Env vars of the settings now fixed (and their older names): set, they are ignored (startup says so). */
 export const FIXED_ENV = ['PLAY_DELIVERY_METHOD', 'PLAY_STREAM_BUFFER_MB', 'STREAM_BUFFER_MB', 'PLAY_PIPE_BUFFER_MB',
   'CACHE_TTL', 'FILTER_DEAD_NZBS', 'INCLUDE_TIMEOUTS_AS_DEAD_NZBS',
   'STREAMING_MODE', 'NZBDAV_PROXY_ENABLED', 'NZBDAV_STREAMING_METHOD', 'NZBDAV_STREAM_BUFFER_MB', 'NZBDAV_PIPE_BUFFER_MB'];

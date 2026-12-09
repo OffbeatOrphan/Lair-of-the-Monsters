@@ -1,6 +1,6 @@
 /**
  * The owner's tuning numbers: the env-only values that change how Codename Kaiju plays. They live in
- * this one list and work only with the dev switch on (`devDiagnostics`: on in the test copies, off in a Version). With
+ * this one list and work only with the dev switch on (`devDiagnostics`: on in development, off in a Version). With
  * it off each gives its default, and one startup line names those set and ignored. DEVELOPING.md explains each.
  *
  * The user settings env can set (SEARCH_TIMEOUT, the proxy, the health-check provider, AltMount's address,

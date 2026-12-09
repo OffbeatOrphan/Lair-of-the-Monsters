@@ -198,7 +198,7 @@ export function buildStreams(ctx: StreamBuildContext): StreamBuildOutput {
     // Pack sk + fbg into a single base64url-encoded JSON envelope so the URL
     // carries no `&`. iOS / Infuse handoff truncates URLs at the first `&`,
     // which previously dropped fbg from the request once a second param was
-    // added (commit d5d9a42). When auto-resolve-on-search is off, no session
+    // added. When auto-resolve-on-search is off, no session
     // is pre-populated for the sk and the lobby cannot fall back to a cached
     // resolution; the truncated fbg leaves the Play entry unable to look up the group at
     // all.

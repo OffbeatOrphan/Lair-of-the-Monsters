@@ -4,7 +4,7 @@
 //  - what to prefer, in order: `sortOrder`, the five keys below
 //  - how many entries per resolution: `maxStreamsPerResolution` (absent: no limit)
 // Everything else an old config or an old page's save holds goes: the movie and TV overrides, the regex rules and the
-// SEL scoring (on the archive tag named in #336's report), the other filters, sorts and priority lists, and the
+// SEL scoring (on an archive tag), the other filters, sorts and priority lists, and the
 // remake, multi-episode, packs and editions switches (fixed at today's behaviour). Runs at startup and on every save.
 
 /** What to prefer, by its key in `sortOrder`, in today's default order. */

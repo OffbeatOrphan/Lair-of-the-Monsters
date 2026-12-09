@@ -1,5 +1,5 @@
 /**
- * What the list keeps (grilled in round 1 of `grill-arch-c23.md`): one fixed order, asked by every
+ * What the list keeps: one fixed order, asked by every
  * place that needs it. The full list, the list served again from the saved search, the early list (Kaiju Search's
  * list deadline), the backup indexers' test, the late Sources and setup's Try it all ask this module;
  * Kaiju Search holds no rule of its own.

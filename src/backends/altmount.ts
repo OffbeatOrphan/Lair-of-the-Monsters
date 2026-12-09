@@ -1,10 +1,10 @@
 /**
- * AltMount Backend. #18: settings and reachability check.
- * #19: movie Sources. The selected NZB goes to AltMount's stream route
+ * AltMount Backend: settings and reachability check.
+ * Movie Sources: the selected NZB goes to AltMount's stream route
  * (POST /api/nzb/streams, as an uploaded file); its answer names the media's virtual path,
  * which is the media identity (`videoPath`) everywhere in Codename Kaiju. Media is
  * fetched from AltMount's file route with the download key kept server side.
- * #21: TV. Season and episode go to AltMount as form fields, so a season pack
+ * TV: season and episode go to AltMount as form fields, so a season pack
  * plays the requested episode.
  * Not yet: cancel.
  */
@@ -161,7 +161,7 @@ export function seasonEpisodeOf(episodePattern?: string): { season: number; epis
  * Name AltMount gets for the upload (its file name, without ".nzb"). AltMount
  * files a release under a folder named like the upload, and when that name ends
  * in a video extension its reply offers only the folder (answers 400 "Cannot
- * stream directory"; captured in #84). So a release name ending in .mkv, .mp4
+ * stream directory"). So a release name ending in .mkv, .mp4
  * and the like goes up without that extension. The NZB itself is unchanged.
  */
 export function altmountUploadName(releaseName: string): string {

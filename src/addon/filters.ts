@@ -70,7 +70,7 @@ export function applyRemakeFilter(allResults: any[], hasRemake?: boolean, episod
 
 /**
  * A disc image by its name: a full Blu-ray (COMPLETE BLURAY, BDMV, BD25/50/66/100) or an ISO or IMG image. The Backend
- * can't play one, so it is never listed (the owner's decision on #336; it was a rule of the owner's filters before).
+ * can't play one, so it is never listed.
  */
 const DISC_IMAGE = /\bCOMPLETE[. _-](UHD[. _-])?BLU-?RAY\b|\bBDMV\b|\bBD(25|50|66|100)\b|\b(UHD|BD)[. _-]?ISO\b|(^|[. _-])(ISO|IMG)([. _-]|$)/i;
 

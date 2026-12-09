@@ -1,10 +1,10 @@
 /**
- * Episode rename for AltMount (the owner's pick of 2026-11-30).
+ * Episode rename for AltMount.
  *
  * AltMount v0.4.0's Stremio episode matcher reads `S0407` as season 40, so a
  * season pack of loose videos that names the asked episode only as SSEE / SSEEE
- * (no E) is imported and serves nothing (Casebook altmount-ssee-episode-names,
- * kipsilabs/altmount#1096). AltMount names a cleanly named loose video from its
+ * (no E) is imported and serves nothing
+ * (kipsilabs/altmount#1096). AltMount names a cleanly named loose video from its
  * NZB subject (a PAR2 name wins only when a file's subject name is obfuscated or
  * has no extension; v0.4.0's importer/parser), so before upload the pack's
  * episode files are renamed SxxEyy in their subjects (`altMountEpisodeNames`).

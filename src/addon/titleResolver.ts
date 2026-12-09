@@ -426,8 +426,8 @@ export async function resolveTitle(
     // Normal case: Cinemeta differs from resolved, keep it as fallback
     additionalTitles = [cinemetaTitle];
   }
-  // When force-English replaced a non-English TVDB title, the native-language name is never asked (rules.md "Names
-  // are searched in Latin letters only"): it is only Search Flow's proof, among the known names below.
+  // When force-English replaced a non-English TVDB title, the native-language name is never asked (names
+  // are searched in Latin letters only): it is only Search Flow's proof, among the known names below.
   if (resolvedTitle && resolvedTitle !== cinemetaTitle && title === resolvedTitle) {
     if (isAnime && additionalTitles?.length) {
       console.log(`🎯 Anime search titles: "${resolvedTitle}" + "${cinemetaTitle}"`);
@@ -447,8 +447,8 @@ export async function resolveTitle(
   }
 
   // Detect remakes — check if another show shares the same title (for text search filtering). TVDB's search by the
-  // name is asked once the name is known, within what is left of the lookup's one 2 s (owner's pick of
-  // 2026-12-02): a slow search costs the list nothing past the limit, and its late answer is kept for the title's next
+  // name is asked once the name is known, within what is left of the lookup's one 2 s: a slow
+  // search costs the list nothing past the limit, and its late answer is kept for the title's next
   // request, as every source's.
   // Empty/whitespace title can happen when both Cinemeta and TVDB fail to
   // resolve; without the trim guard, detectRemake('') hits TMDB with an empty

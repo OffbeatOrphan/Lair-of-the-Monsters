@@ -24,7 +24,7 @@ export const PLAYING_FILE = path.join(path.dirname(CONFIG_FILE), 'playing');
 
 export interface ConfigData {
   /**
-   * The dev switch: off by default, on in the test copies only.
+   * The dev switch: off by default, on only in development.
    * Every diagnostic line and field goes behind it; with it off, Codename Kaiju logs exactly what a release logs.
    */
   devDiagnostics?: boolean;
@@ -39,12 +39,12 @@ export interface ConfigData {
   altmountBuiltIn?: { username: string; password: string; providerId?: string; providerSig?: string };
   /**
    * First-time setup: false from the moment a fresh install's login is made until setup ends. An install
-   * from before #326 never has it, so it counts as set up.
+   * made before this setting never has it, so it counts as set up.
    */
   setupFinished?: boolean;
   /**
    * The address other devices reach Codename Kaiju at, saved on the Install page when it couldn't tell (opened at localhost
-   * in a container with no BASE_URL; owner, 2026-12-01). It counts as BASE_URL does; BASE_URL wins when both are set.
+   * in a container with no BASE_URL). It counts as BASE_URL does; BASE_URL wins when both are set.
    */
   baseUrl?: string;
   /**
@@ -52,7 +52,7 @@ export interface ConfigData {
    * "http://192.168.1.20:1337"; never localhost. The address warning compares it with the Install page's link.
    */
   playerAddress?: string;
-  /** The highest Version the owner said Not now to, or that was gone back from: the line on every page comes back only for a higher one. */
+  /** The highest Version the user said Not now to, or that was gone back from: the line on every page comes back only for a higher one. */
   notNowVersion?: string;
   proxyMode?: 'disabled' | 'http';
   proxyUrl?: string;
@@ -61,7 +61,7 @@ export interface ConfigData {
   entryStyle?: EntryStyle;
   filters?: FilterConfig;
   // The list-time check settings (enabled, mode, sample count, Smart/Fixed, hideBlocked,
-  // maxConnections, healthCheckIndexers) were deleted in #191; an old config loses them at startup.
+  // maxConnections, healthCheckIndexers) were deleted; an old config loses them at startup.
   healthChecks?: {
     providers: UsenetProvider[];
     // Legacy single-provider fields (auto-migrated to providers array)
@@ -74,7 +74,7 @@ export interface ConfigData {
     verifyTlsCertificates?: boolean;
   };
   // The old group's other settings (main switch, presets, preference mode, wait times, Sources checked at once,
-  // articles to sample, archive switch) were deleted in #332; an old config loses them at startup.
+  // articles to sample, archive switch) were deleted; an old config loses them at startup.
   play?: {
     whenToResolve?: 'on-results' | 'on-tile-selection';
     healthCheckIndexers?: Record<string, boolean>;
@@ -107,7 +107,7 @@ function loadConfigFile(): ConfigData {
 
 // Save config to file (atomic: write to .tmp, then rename). The .tmp name is per process: the unit test files run in
 // parallel processes on one config file, and a shared name let one process rename another's .tmp away (ENOENT).
-// The save keeps the owner of the file it replaces: a root test container otherwise left the test copy's
+// The save keeps the owner of the file it replaces: a container run as root otherwise left a
 // config.json root-owned, and a tool run by its user could no longer write it.
 export function saveConfigFile(data: ConfigData): void {
   const tmpFile = `${CONFIG_FILE}.${process.pid}.tmp`;
@@ -125,7 +125,7 @@ export function saveConfigFile(data: ConfigData): void {
 /**
  * Make a change to configData that ends in saveConfigFile all or nothing: when anything in it throws (the write to a
  * read-only or full config folder), configData is put back, in place, as it was before, so a save the caller is told
- * failed is never left live until a restart (the review round of spec #323, second review #8's class).
+ * failed is never left live until a restart.
  */
 export function changeConfig<T>(change: () => T): T {
   const before = structuredClone(configData);

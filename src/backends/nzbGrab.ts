@@ -14,8 +14,8 @@ import { sourceFailure, isSourceFailure } from './types.js';
 
 /**
  * The indexer took the link down: a 404 or other 4xx, or an error payload with code 300 (no such item). A Source
- * failure (isSourceFailure) of that indexer's Source alone: the same upload may still be on another indexer (#300;
- * spec #298's review, P5). A bad NZB body is not this: it is the upload's own (sourceFailure).
+ * failure (isSourceFailure) of that indexer's Source alone: the same upload may still be on another indexer. A bad NZB
+ * body is not this: it is the upload's own (sourceFailure).
  */
 export class LinkGoneError extends Error {
   readonly isBadSource = true;

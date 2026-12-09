@@ -358,7 +358,7 @@ async function streamList(type: string, id: string, listLine: ListLine): Promise
       return { streams, regenerationCandidates, regenerationGroupId };
     };
 
-    // Check cache first (always on, a fixed time: #334)
+    // Check cache first (always on, a fixed time)
     {
       const cached = cache.get<SavedSearch>(cacheKey);
       if (cached) {
@@ -416,7 +416,7 @@ async function streamList(type: string, id: string, listLine: ListLine): Promise
     };
 
     // Kaiju Search: every indexer by ID and by name at once. The list goes out as soon as an indexer's answer
-    // holds a sure Source the list keeps (spec #298's review P7), and the backup indexers are asked only when the
+    // holds a sure Source the list keeps, and the backup indexers are asked only when the
     // others' answers hold none: both ask the list's rule; a slower indexer's Sources come later (`late`).
     const titleRule = ruleFor(facts);
     const { play, rule } = titleRule;

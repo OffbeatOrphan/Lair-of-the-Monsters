@@ -217,7 +217,7 @@ export interface AskedIndexer { source: string; ids: SearchWay[]; byName?: false
 
 type Marked = { title: string; size?: number; flow: 'sure' | 'maybe'; flowWhy: string; proof?: string; indexerName?: string; foundBy?: FoundBy[] };
 
-/** A result as its search line names it, with its size when known (the quick check's indexer table matches Releases by
+/** A result as its search line names it, with its size when known (a tool reading the log matches Releases by
  *  name and size); a sure one extra proof made sure says which proof. */
 const entry = (r: Marked) => ({ release: r.title, ...(r.size ? { size: r.size } : {}), flow: r.flow, ...(r.proof ? { proof: r.proof } : {}), why: r.flowWhy });
 
@@ -265,7 +265,7 @@ function line(log: (fields: Record<string, unknown>) => void, source: string, wa
 }
 
 /** Write a `search` line when the strict rule alone would have left nothing: the search kept Sources and the strict
- *  rule passes none of them (a Source extra proof made sure is not the strict rule's, #286; dev switch only, the
+ *  rule passes none of them (a Source extra proof made sure is not the strict rule's; dev switch only, the
  *  caller checks it). `sure` counts the Sources extra proof made sure. */
 export function logStrictAlone(log: (fields: Record<string, unknown>) => void, marked: Marked[]): void {
   if (marked.length === 0 || marked.some(r => r.flow === 'sure' && !r.proof)) return;
