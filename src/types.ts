@@ -103,7 +103,7 @@ export interface SearchConfig {
 
 // Our app configuration
 export interface Config {
-  /** The dev switch: diagnostic lines and fields, for the owner's test copies only; off in a release. */
+  /** The dev switch: diagnostic lines and fields, for development only; off in a release. */
   devDiagnostics: boolean;
   indexers: UsenetIndexer[];
   proxyMode?: 'disabled' | 'http';  // Proxy mode for indexer requests
@@ -146,17 +146,17 @@ export interface UsenetProvider {
 }
 
 // Health check configuration for verifying NZB availability. The check runs when a
-// Source is played (Play-time check); the list-time Smart and Fixed settings were deleted in #191.
+// Source is played (Play-time check); the list-time Smart and Fixed settings were deleted.
 export interface HealthCheckConfig {
   providers: UsenetProvider[];   // Usenet providers for article checking
-  maxTotalConnections: number;   // Total Usenet connections health checks may hold at once, all checks and providers combined (finding 6)
-  verifyTlsCertificates: boolean; // Reject NNTP servers with invalid TLS certificates (finding 7; default on)
+  maxTotalConnections: number;   // Total Usenet connections health checks may hold at once, all checks and providers combined
+  verifyTlsCertificates: boolean; // Reject NNTP servers with invalid TLS certificates (default on)
 }
 
-/** How the Play entry, the Head start and walking on play (always on since #332). Only `whenToResolve` and
+/** How the Play entry, the Head start and walking on play (always on). Only `whenToResolve` and
  *  `healthCheckIndexers` are saved settings; the rest is env only, for the owner's tuning. */
 export interface PlayConfig {
-  whenToResolve: 'on-results' | 'on-tile-selection';   // When the Play entry's Walk begins — on the list request (the Head start, default since #206) or on a press of the Play entry
+  whenToResolve: 'on-results' | 'on-tile-selection';   // When the Play entry's Walk begins — on the list request (the Head start, the default) or on a press of the Play entry
   candidateCount: number;              // Sources the Play-time check checks at once, top down (1-10, default 3; env only)
   waitTimes: { movies: number; tv: number; seasonPack: number };  // Backend prepare wait times (0-90s, 0 = wait forever; env only)
   healthCheckIndexers?: Record<string, boolean>;

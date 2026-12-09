@@ -3,7 +3,7 @@
  * of the first unfinished step, so a reload or a later visit resumes there.
  *
  * It is read from what Codename Kaiju keeps, not stored apart: the settings app saves a connection (provider, TMDB key,
- * indexer, TVDB key) only after its test passes, so a saved one is a passed one. An install from before #326 has
+ * indexer, TVDB key) only after its test passes, so a saved one is a passed one. An install made before setup had steps has
  * everything saved and no `setupFinished`, so it counts as set up.
  */
 
@@ -40,8 +40,7 @@ export function getSetupState(hasLogin: boolean): SetupState {
   const needed = REQUIRED.filter(p => !passed[p]);
   const finished = hasLogin && configData.setupFinished !== false;
   // Locked only while setup runs. An install that is set up already plays, though it may have no TMDB key
-  // (an upgrade): its Install page must give the link (second review #10; #340's new addon id means old installs
-  // reinstall from there).
+  // (an upgrade): its Install page must give the link.
   const installUnlocked = hasLogin && (needed.length === 0 || finished);
   const next = !hasLogin ? '/setup/login'
     : finished ? '/status'

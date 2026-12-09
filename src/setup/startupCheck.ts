@@ -26,7 +26,7 @@ import path from 'node:path';
 import type { LoginResult, UsenetLogin } from '../health/usenetLoginTest.js';
 
 export const STARTUP_CHECK_FILE_NAME = 'startup-check.json';
-/** How long AltMount and the provider are asked again after a start: past the helper's own wait (about 3 minutes, spec #574 step 8). */
+/** How long AltMount and the provider are asked again after a start: past the helper's own wait (about 3 minutes). */
 export const ATTEMPT_FOR_MS = 5 * 60_000;
 /** Time for a provider to let go of the old AltMount's connections, within the helper's wait. */
 const REJECTED_AGAIN_MS = 60_000;

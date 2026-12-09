@@ -193,7 +193,7 @@ export function resetAllStats(): void {
 }
 
 // One-time cleanup for the stale "WebDAV Library" indexer row written by the
-// pre-dfb5016 route-level grab tracker. Returns the grab count it removed (0
+// old route-level grab tracker. Returns the grab count it removed (0
 // if the row was already gone); caller owns logging.
 export function clearStaleLibraryIndexerStats(): number {
   const entry = statsData.indexers['WebDAV Library'];

@@ -1,5 +1,5 @@
 /**
- * Setup's Try it (GLOSSARY Try it): a showing with no Player, as a press of Pulse Hunt would be. Codename Kaiju
+ * Setup's Try it: a showing with no Player, as a press of Pulse Hunt would be. Codename Kaiju
  * searches a well-known title by itself, as a Player's list would (the list's own rule), and hunts down that list
  * with Pulse Hunt's own hunt (`playEntryFromCandidates`, the same code, not a copy): a few Sources at a time, sure first,
  * the same 30 grabs and refusing-indexer skip; the first healthy Source is handed to AltMount and Try it waits for its
@@ -29,8 +29,7 @@ const TRY_TITLE_SHOWN = `${TRY_TITLE.name} (${TRY_TITLE.year})`;
  *  key, Try it's own, never a Player's manifest. */
 const TRY_IT: ShowingBy = 'try-it';
 
-/** The Slow showing's 60 s (GLOSSARY Slow showing): a
- *  showing whose video comes later is slow, not failed. Past it the page says Try it is still waiting. */
+/** The Slow showing's 60 s: a showing whose video comes later is slow, not failed. Past it the page says Try it is still waiting. */
 export const SLOW_SHOWING_MS = 60_000;
 
 export interface TryResult {
@@ -65,7 +64,7 @@ export function stillWaiting(): TryResult {
   };
 }
 
-const sources = (n: number) => `${n} Source${n === 1 ? '' : 's'}`; // GLOSSARY: one indexer's NZB is a Source
+const sources = (n: number) => `${n} Source${n === 1 ? '' : 's'}`; // one indexer's NZB is a Source
 const ordinal = (n: number) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] ?? 'th'}`;
 const sentence = (s: string) => (/[.!?]$/.test(s) ? s : `${s}.`);
 

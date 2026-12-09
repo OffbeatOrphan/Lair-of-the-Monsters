@@ -92,7 +92,7 @@ export function createUsenetProviderRoutes(deps: UsenetProviderDeps): Router {
   });
 
   // The built-in AltMount is said in Codename Kaiju's words, with what the viewer can do (they never open AltMount itself).
-  // An AltMount of the viewer's own (from before ADR 0011) gets its check's message as it is.
+  // An AltMount of the viewer's own (not the built-in one) gets its check's message as it is.
   router.get('/altmount', async (_req, res) => {
     const a = await deps.altmount();
     const { builtIn } = a;

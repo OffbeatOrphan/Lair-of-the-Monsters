@@ -4,8 +4,7 @@
  *     { url, address, from: 'base-url' | 'saved' | 'helper' | 'browser' | 'lan' }, or { url: null, why, askAddress: true } when no
  *     address other devices reach is known (src/setup/installAddress.ts). With `tvAddress` when the TV still uses another
  *     address (the address warning: the Install page and the Status page warn and show this link).
- *   POST /api/install/address { address } — the address typed on the Install page when it couldn't tell (owner,
- *     2026-12-01): checked, tested (Codename Kaiju must answer its /health there) and only then saved as the base URL.
+ *   POST /api/install/address { address } — the address typed on the Install page when it couldn't tell: checked, tested (Codename Kaiju must answer its /health there) and only then saved as the base URL.
  *     The result is said in words.
  */
 

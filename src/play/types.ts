@@ -48,11 +48,11 @@ export interface RegenerationCandidate {
   flowWhy?: string;
   /** The extra proof that made a maybe sure: at list time, or the Play-time check's (the NZB's video file). */
   proof?: string;
-  /** The Release's Sources, one per indexer, in search order. Absent in a group saved before #300: then the
+  /** The Release's Sources, one per indexer, in search order. Absent in a group saved by an older Version: then the
    *  candidate is its only Source. */
   sources?: ReleaseSource[];
   /** The ways that found it (Kaiju Search's FoundBy): Search memory remembers the way a played Source was found
-   *  and the Walk tries what its way found first. Absent in a group saved before #387. */
+   *  and the Walk tries what its way found first. Absent in a group saved by an older Version. */
   foundBy?: string[];
 }
 

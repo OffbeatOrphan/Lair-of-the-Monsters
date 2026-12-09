@@ -1,10 +1,10 @@
 /**
  * The helper's file: `helper.json` in Codename Kaiju's settings folder, written on an installed laptop
  * by the Installer's helper, which runs outside Docker and so sees the laptop's network (installer/codename_kaiju.py).
- * Development and the test copies have none, and then nothing here changes anything.
+ * Development and the tests' copies have none, and then nothing here changes anything.
  *
  *   { "address": "192.168.1.20", "port": 1337,   the laptop's address and Codename Kaiju's port
- *     "desktopSleepsWhenPluggedIn": false,        the install's check of the desktop's sleep setting (read by #569)
+ *     "desktopSleepsWhenPluggedIn": false,        the install's check of the desktop's sleep setting
  *     "before": "0.1.1" }                         the Version that can be gone back to
  *
  * The file is data from outside Codename Kaiju: each fact is used only when it has its expected form.

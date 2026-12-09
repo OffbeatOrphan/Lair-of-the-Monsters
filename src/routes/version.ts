@@ -28,7 +28,7 @@ interface VersionDeps {
   playing: () => boolean;
   /** The Version above this one in the helper's file, read fresh. */
   newest: () => NewestVersion | null;
-  /** The highest Version the owner said Not now to (config's `notNowVersion`). */
+  /** The highest Version the user said Not now to (config's `notNowVersion`). */
   notNow: () => string | undefined;
   saveNotNow: (version: string) => void;
 }

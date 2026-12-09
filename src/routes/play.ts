@@ -1,5 +1,5 @@
 /**
- * Backend and play routes (#200 renamed them from their old Backend's name);
+ * Backend and play routes;
  * the Backend is AltMount.
  *
  * POST   /api/play/test   — Test the AltMount connection (saved or unsaved settings)
@@ -66,7 +66,7 @@ export function createPlayStreamRoutes(deps: PlayDeps): Router {
   // Stream endpoint (key-protected)
   // :filename? is cosmetic — external video players display the URL path as the stream name
   router.get('/stream/:filename?', async (req, res) => {
-    // One-liner for external-player regression diagnosis. Throttled so Range
+    // One-liner for finding an external player's regressions. Throttled so Range
     // probes from an active player don't flood the log.
     const kind = req.params.filename === 'play-entry' ? 'play_entry'
       : req.query.t ? 'user_pick'

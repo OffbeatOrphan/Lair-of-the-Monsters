@@ -32,18 +32,18 @@
  * - Each Source of the list is a Release: one grab, one check, one dead mark, whichever of its
  *   indexers' NZBs the grab fetched (releaseGrab.ts). A Release is passed by for refusals only when every indexer that
  *   has it refused; one grab counts once against the 30, however many of its indexers it asked.
- * - Dead marks follow ADR 0004: a grab the indexer says is gone (404, other 4xx, error payload 300) or bad, a check that blocks a
+ * - Dead marks: a grab the indexer says is gone (404, other 4xx, error payload 300) or bad, a check that blocks a
  *   Source, or a prepare that fails for the Source's own reason, marks it dead; a refused grab, a check that cannot
  *   answer, or a Backend failure leaves it alive.
  */
 
 import { shiftPlaces } from './lateSources.js';
 
-/** How long a ready Source waits for a better one's NZB, from when that NZB was asked for (the owner set 15 s for
- *  it, 30 s being the NZB's own limit, nzbGrab.ts). */
+/** How long a ready Source waits for a better one's NZB, from when that NZB was asked for (15 s,
+ *  30 s being the NZB's own limit, nzbGrab.ts). */
 export const NZB_WAIT_MS = 15_000;
 
-/** About twice the deepest Walk measured (16 grabs, The Twilight Zone S02E06, #14 played), #228. */
+/** About twice the deepest Walk measured (16 grabs, for one episode). */
 export const WALK_MAX_GRABS = 30;
 
 /**
@@ -126,7 +126,7 @@ export type WalkDecision =
   | { type: 'backup'; index: number }
   /** No sure Source is left: ask the backup indexers. Their Sources come as `more`, then `closed`. */
   | { type: 'askBackups' }
-  /** ADR 0004: a bad Source. `cause` says which mark: a gone grab, a blocked check (for this episode only, or the Source) or a prepare. */
+  /** A bad Source. `cause` says which mark: a gone grab, a blocked check (for this episode only, or the Source) or a prepare. */
   | { type: 'markDead'; index: number; cause: 'grab' | 'check' | 'check-episode' | 'prepare' };
 
 export interface WalkOptions {

@@ -5,7 +5,7 @@
  * fetches the newest Version's helper and leaves it in `new-helper/`. The rescue program on the laptop checks the
  * owner's signature and swaps it in (installer/rescue.py); nothing here is trusted by it. At most one helper is left a
  * day; a fetch that failed is tried again after an hour. When the helper still does not answer, the settings pages
- * show one line to paste in a terminal. Without `helper-alive` (development, the test copies, 0.1.0) nothing happens.
+ * show one line to paste in a terminal. Without `helper-alive` (development, the tests' copies, an older Version) nothing happens.
  *
  * Which Version: the published Release with the highest number, never older than the one that runs. A Version takes
  * Versions no longer marked a pre-release; a Test Version takes any. A Release without a signature is passed over.

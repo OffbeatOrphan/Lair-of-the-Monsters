@@ -3,14 +3,14 @@
  * adds, so it must be one that device reaches.
  *
  * 1. The configured base URL (BASE_URL), when one is set; else the address saved on the Install page (below); else, on
- *    an installed laptop, the laptop's address and Codename Kaiju's port as the Installer's helper wrote them (#567,
- *    src/setup/helperFile.ts): the helper runs outside Docker, so it sees the network Codename Kaiju's container cannot.
+ *    an installed laptop, the laptop's address and Codename Kaiju's port as the Installer's helper wrote them
+ *    (src/setup/helperFile.ts): the helper runs outside Docker, so it sees the network Codename Kaiju's container cannot.
  * 2. Else the address the viewer opened these settings at, when that is a network address: the browser reached it, and
  *    the port is the one published to the network (the compose file may map Codename Kaiju's 1337 to another).
  * 3. Else, opened at localhost on the machine itself, the machine's LAN address with that port.
  * Never localhost, and never a container-internal address: inside a container Codename Kaiju's own addresses are the
  * container network's, so when the browser gives no network address the answer is that it cannot tell, in words,
- * and the Install page asks for the address (owner, 2026-12-01): `typedAddress` checks it, the route tests that
+ * and the Install page asks for the address: `typedAddress` checks it, the route tests that
  * Codename Kaiju answers there and saves it as config's `baseUrl`.
  */
 
