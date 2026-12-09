@@ -33,3 +33,15 @@ export function serveHalfThenDrop(req, res, media) {
   const half = start + Math.ceil((end - start + 1) / 2);
   res.write(media.subarray(start, half), () => setTimeout(() => req.socket.destroy(), 20));
 }
+
+/** Answer as serveHalfThenDrop does, but drop the connection before any of the bytes asked for: a stream that sends no
+ *  more film (#770: only such reconnects count toward the limit). */
+export function serveNothingThenDrop(req, res, media) {
+  const m = /^bytes=(\d+)-(\d*)$/.exec(req.headers.range ?? '');
+  const start = m ? Number(m[1]) : 0;
+  const end = m && m[2] !== '' ? Math.min(Number(m[2]), media.length - 1) : media.length - 1;
+  const base = { 'Content-Type': 'video/x-matroska', 'Accept-Ranges': 'bytes', 'Content-Length': end - start + 1 };
+  res.writeHead(m ? 206 : 200, m ? { ...base, 'Content-Range': `bytes ${start}-${end}/${media.length}` } : base);
+  res.flushHeaders();
+  setTimeout(() => req.socket.destroy(), 20);
+}
