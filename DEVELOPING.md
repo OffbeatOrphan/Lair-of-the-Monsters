@@ -38,8 +38,8 @@ Use fabricated credentials and synthetic fixtures for testing. The things the sc
 
 One setting, `devDiagnostics` in `config/config.json`, turns on what only development needs (GLOSSARY: Dev switch):
 
-- Diagnosis's recording and the extra log lines and fields: with it on, every step line ends with `dev: true`, so evidence made without it is never read as complete (#280);
-- the owner's tuning numbers below (#556).
+- the extra log lines and fields: with it on, every step line ends with `dev: true`, so a log made without it is never read as complete;
+- the owner's tuning numbers below.
 
 It is off by default, so it is off in a Version. It is on in the test copies: [tools/brain/expected-settings.json](tools/brain/expected-settings.json) holds it, and a check's preflight stops when a copy does not have it. It has no switch in the settings app; set it in `config.json`:
 
@@ -49,7 +49,7 @@ It is off by default, so it is off in a Version. It is on in the test copies: [t
 
 ## The owner's tuning numbers
 
-The owner's tuning numbers are env-only values that change how Codename Kaiju plays (#332). They live in one list, [src/config/tuning.ts](src/config/tuning.ts), and work only with the dev switch on: with it off each gives its default, and one startup line names those that were set and ignored (`Tuning numbers set but ignored, since the dev switch is off: …`). With it on the startup line names those in use. They are left out of `.env.example`, since a user who set one would change how Codename Kaiju plays.
+The owner's tuning numbers are env-only values that change how Codename Kaiju plays. They live in one list, [src/config/tuning.ts](src/config/tuning.ts), and work only with the dev switch on: with it off each gives its default, and one startup line names those that were set and ignored (`Tuning numbers set but ignored, since the dev switch is off: …`). With it on the startup line names those in use. They are left out of `.env.example`, since a user who set one would change how Codename Kaiju plays.
 
 | Env | What it sets | Default |
 |---|---|---|
@@ -59,8 +59,8 @@ The owner's tuning numbers are env-only values that change how Codename Kaiju pl
 | `PLAY_CANDIDATE_COUNT` | The Sources the Play-time check checks at once, from the top of the list down (1 to 10) | 3 |
 | `PLAY_WHEN_TO_RESOLVE` | When the Play entry begins: `on-results` (the Head start: as soon as a player asks for the list) or `on-tile-selection` (on a press of the Play entry). It overrides the Playback page's Head start setting; with the dev switch off that setting applies | the saved setting, else `on-results` |
 | `ALTMOUNT_PREPARE_TIMEOUT` | The AltMount prepare cap: how long AltMount may take to prepare a Source, in seconds (at least 1) | 300 |
-| `PLAY_FIRST_SOURCE_SWITCH_MS` | The switch to the next Source: a clicked list entry still loading after this long gets the next Source prepared beside it, and whichever is ready first plays (#192), in milliseconds (0 turns it off) | 25000 |
-| `PLAY_STREAM_MAX_RECONNECTS` | The reconnect limit of a play: how many reconnects in a row with no film between them Codename Kaiju makes to the Backend before it gives up a stream (#770: one after film came through does not count; `STREAM_MAX_RECONNECTS` is its older name) | 30 |
+| `PLAY_FIRST_SOURCE_SWITCH_MS` | The switch to the next Source: a clicked list entry still loading after this long gets the next Source prepared beside it, and whichever is ready first plays, in milliseconds (0 turns it off) | 25000 |
+| `PLAY_STREAM_MAX_RECONNECTS` | The reconnect limit of a play: how many reconnects in a row with no film between them Codename Kaiju makes to the Backend before it gives up a stream (one after film came through does not count; `STREAM_MAX_RECONNECTS` is its older name) | 30 |
 | `PLAY_MAX_SELF_REDIRECTS` | The self-redirect limit of a play: how often Codename Kaiju answers a waiting player with a redirect to itself before it stops redirecting | 500 |
 
 The settings env can set for a user are not tuning numbers and work with the dev switch off: the indexers' search timeout (`SEARCH_TIMEOUT`), the proxy (`PROXY_MODE`, `PROXY_URL`), the health-check provider (`HEALTH_CHECK_NNTP_*`), AltMount's address (`ALTMOUNT_URL`, `ALTMOUNT_API_KEY`, `ALTMOUNT_CATEGORY`) and the User-Agent override (`CODENAME_KAIJU_USER_AGENT`). They are in [.env.example](.env.example).

@@ -72,7 +72,7 @@ class FakeLaptop(codename_kaiju.Laptop):
         self.at_boot, self.sleep_type, self.sleep_timeout = 'enabled', "'nothing'", 'uint32 0'
         self.openssl = (0, 'OpenSSL 3.0.13 30 Jan 2024 (Library: OpenSSL 3.0.13 30 Jan 2024)\n', '')
         self.listening, self.published = set(), []  # ports something listens on; `docker ps` Ports lines
-        self.other_copy = {}  # port: what another container's /health answers there (an earlier copy of the app, or another app)
+        self.other_copy = {}  # port: what another container's /health answers there (another copy of the app, or another app)
         self.answers_after = 3  # health asks before Codename Kaiju answers; None: it never does
         self.up_fails = None  # compose up's error, when it fails
         self.up_too_slow = None  # compose up runs out of time: 'downloading', or 'starting', once its containers are made
@@ -398,7 +398,7 @@ class WhoRunsIt(Install):
 
 
 class DockerChecks(Install):
-    """Each stops with upstream's auto-installers' words, made for Linux, and makes nothing (ADR 0016: never installs or
+    """Each stops with upstream's auto-installers' words, made for Linux, and makes nothing (never installs or
     changes Docker)."""
 
     def stops(self, words):
@@ -485,10 +485,10 @@ class Port(Install):
         self.assertEqual(port, 1341)
         self.assertIn('Port 1337 is taken, so Codename Kaiju uses port 1341.', out)
 
-    def test_an_earlier_copy_of_the_app_still_running_stops_the_install_before_anything_changes(self):
-        """#718's review: the earlier copy on 1337 and this one on 1338 would both use the one Usenet account."""
+    def test_another_copy_of_the_app_running_stops_the_install_before_anything_changes(self):
+        """The copy on 1337 and this one on another port would both use the one Usenet account."""
         self.laptop.published = ['0.0.0.0:1337->1337/tcp, [::]:1337->1337/tcp']
-        self.laptop.other_copy = {1337: b'{"status":"ok","indexers":3,"animeDbLoaded":true,"animeDbLastRefresh":null,"animeDbMappings":0,"version":"0.1.1"}'}
+        self.laptop.other_copy = {1337: b'{"status":"ok","indexers":3,"animeDbLoaded":true,"animeDbLastRefresh":null,"animeDbMappings":0,"version":"0.2.0"}'}
         code, out = self.install()
         self.assertEqual(code, 1, out)
         self.assertIn('Another copy of this app is running on this laptop, on port 1337', out)
@@ -540,8 +540,8 @@ class ComposeReadsTheFolder(Install):
 
 class TheImagesStart(unittest.TestCase):
     """scripts/docker-entrypoint.sh, the image's first step, run on a throwaway settings folder: as the
-    folder's user what Codename Kaiju writes is readable by that user only; as root (the development and test copies, whose
-    files the checks read) it is as before."""
+    folder's user what Codename Kaiju writes is readable by that user only; as root (the development copy and the tests'
+    copies) it is as before."""
 
     def start(self, uid):
         """(the mode of the config.json it makes, the mode of a file Codename Kaiju then writes)"""
@@ -897,7 +897,7 @@ class Remove(DockerWorld):
         self.assertIn('sudo systemctl start docker', out)
 
     def test_an_image_another_container_uses_is_kept_and_said_and_the_line_ends_well(self):
-        """#594: the development copy (codename-kaiju-dev) runs the same pinned AltMount; so may a container of the user's."""
+        """The development copy (codename-kaiju-dev) runs the same pinned AltMount; so may a container of the user's."""
         for name, project, state in (('codename-kaiju-dev-altmount-1', 'codename-kaiju-dev', 'exited'), ('mine-1', 'mine', 'running')):
             with self.subTest(name=name):
                 self.installed()
@@ -954,7 +954,7 @@ class SecondInstall(DockerWorld):
         code, out = self.install()
         self.assertEqual(code, 1)
         self.assertIn(f'Codename Kaiju is already installed and running, in {self.folder}', out)
-        self.assertIn('the second line on the Release page you copied this one from', out)  # 0.1.0's own lacks #594's fix
+        self.assertIn('the second line on the Release page you copied this one from', out)  # an older Version's own may lack it
         self.assertEqual((tree(self.home), tree(self.laptop.root), self.laptop.containers, self.laptop.networks,
                           self.laptop.images), before)
         self.assertEqual(self.laptop.asked, [])  # not even the Release asked
@@ -1199,8 +1199,8 @@ class SettingsCopiedFirst(DockerWorld):
             self.assertEqual(self.remove()[0], 0)
             self.laptop.clock += 60
 
-    def test_files_0_1_0_left_roots_are_given_to_the_user_and_readable_by_the_user_only_before_it_starts(self):
-        """#593: 0.1.0's Codename Kaiju ran as root; the next one runs as the user, and must be able to write its settings."""
+    def test_files_an_older_version_left_roots_are_given_to_the_user_and_readable_by_the_user_only_before_it_starts(self):
+        """An older Version may have run as root; this one runs as the user, and must be able to write its settings."""
         kept = self.used_and_removed()
         at_up = {}
         compose_up = self.laptop.compose_up
@@ -1236,8 +1236,8 @@ class SettingsCopiedFirst(DockerWorld):
 
 
 class LinksInTheFolder(DockerWorld):
-    """The program runs as root, and Codename Kaiju's and AltMount's containers can write config/ and altmount/ (0.1.0's
-    Codename Kaiju as root): a link planted in the folder never makes the install write, or give the user, a file outside it (story 37,
+    """The program runs as root, and Codename Kaiju's and AltMount's containers can write config/ and altmount/ (an
+    older Version as root): a link planted in the folder never makes the install write, or give the user, a file outside it (story 37,
     "a flaw in Codename Kaiju cannot become control of my laptop")."""
 
     def setUp(self):

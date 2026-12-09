@@ -135,9 +135,9 @@ class Kept(test_install.DockerWorld):
         self.made_nothing()
 
     def test_the_way_back_by_hand_leaves_no_version_file_of_the_version_left(self):
-        """0.1.0's own program writes none, so the newer Version's would stay beside 0.1.0's compose file."""
+        """An older Version's own program may write none, so the newer Version's would stay beside the older compose file."""
         self.installed()
-        os.remove(os.path.join(self.folder, VERSION_FILE))  # as 0.1.0's program leaves the folder
+        os.remove(os.path.join(self.folder, VERSION_FILE))  # as such a program leaves the folder
         self.assertEqual(self.remove()[0], 0)
         code, out = self.install()
         self.assertEqual(code, 0, out)

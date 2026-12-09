@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// The upstream guard (the owner's widened guard, 2026-12-01): nothing of Usenet Ultimate is left.
+// The upstream guard: nothing of Usenet Ultimate is left.
 //
 //   node scripts/upstream-guard.mjs [repo]           every tracked file: its name, its text, and its bytes
 //   node scripts/upstream-guard.mjs --built [repo]   what ships: every file under dist/ and ui/dist/
@@ -73,7 +73,7 @@ export function findIn(path, buf) {
       if (allowed.some(a => a.line.test(text))) continue;
       out.push(`${path}:${i + 1}: ${what}: ${text.trim().slice(0, 160)}`);
     }
-    // A name split over this line and the next (#444: "Ultimate\n * Fallback" in a comment slipped past): joined
+    // A name split over this line and the next (such as "Ultimate\n * Fallback" in a comment): joined
     // without the next line's comment marker, it is found where neither line has it alone.
     if (i + 1 >= lines.length) return;
     const next = lines[i + 1];

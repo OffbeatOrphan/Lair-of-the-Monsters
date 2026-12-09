@@ -331,7 +331,7 @@ def not_running_already(laptop, folder):
 
 
 def no_other_copy(laptop):
-    """Stops when another copy of this app, an earlier install of it too, answers on a port a container publishes: two copies at
+    """Stops when another copy of this app, an older Version of it too, answers on a port a container publishes: two copies at
     once would share the one Usenet account. Its /health page tells it from another app's."""
     for port in sorted(published_ports(laptop)):
         try:
@@ -391,7 +391,7 @@ def is_named(version, files, name):
 
 # --- 3. The folder: the compose file and the Version file untouched, the folder's own values the compose file reads, empty
 # settings folders, all belonging to the user behind sudo. The settings folders are open to that user only (they hold the provider's
-# password and the indexers' keys), and what a kept one holds is given to the user: 0.1.0's Codename Kaiju ran as root, and
+# password and the indexers' keys), and what a kept one holds is given to the user: an older Version may have run as root, and
 # left its files root's.
 def make_folder(laptop, owner, files, port):
     print(f'Making {owner.folder}')
@@ -406,7 +406,7 @@ def make_folder(laptop, owner, files, port):
 
 
 # Everything the program changes in the user's home folder, it changes as root in folders the user, and Codename Kaiju's and
-# AltMount's containers (config/, altmount/; 0.1.0's Codename Kaiju as root), can write. So it opens each folder down from the home
+# AltMount's containers (config/, altmount/; as root, in an older Version), can write. So it opens each folder down from the home
 # folder without following a link, and swaps each file in whole: a link planted there is replaced, never written through.
 class folder_fd:
     """An open descriptor of <top>/<names...>, opened without following a link at any of the names. With `make`

@@ -21,7 +21,7 @@ All 192 original file contents, sizes, and executable permissions must match the
 
 ## Attribution and rollback
 
-Upstream is MIT licensed: Copyright (c) 2026 Usenet Ultimate Contributors. Root `LICENSE` keeps that notice and adds Codename Kaiju's own copyright line (#444); the original is Git blob `5bc411160a82a757d004b351a290be3913320707`.
+Upstream is MIT licensed: Copyright (c) 2026 Usenet Ultimate Contributors. Root `LICENSE` keeps that notice and adds Codename Kaiju's own copyright line; the original is Git blob `5bc411160a82a757d004b351a290be3913320707`.
 
 The previous root MIT license, Copyright (c) 2026 ReyesPascal, remains byte-for-byte at `docs/kaijuflow/LICENSE.ReyesPascal`, Git blob `e105fc9452829c8f8308ca1407626209ac892da9`.
 

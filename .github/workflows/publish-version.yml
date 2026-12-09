@@ -6,7 +6,7 @@ name: Publish a Version
 
 on:
   push:
-    tags: ['v[0-9]+.[0-9]+.[0-9]+', 'v[0-9]+.[0-9]+.[0-9]+-test.[0-9]+']  # a Version's tag, a Test Version's (spec #554 (b))
+    tags: ['v[0-9]+.[0-9]+.[0-9]+', 'v[0-9]+.[0-9]+.[0-9]+-test.[0-9]+']  # a Version's tag, a Test Version's
   release:
     types: [published]
 

@@ -1,12 +1,12 @@
 #!/usr/bin/env node
 // The settings app's design check: screenshots of every page in light and dark,
 // at desktop and phone width, with axe and the overflow check beside them, for reading against
-// docs/agents/ui-design-check.md. Not a pass/fail test; the browser suite (tests/integration/ui-shell.mjs) is.
+// a design check by eye. Not a pass/fail test; the browser suite (tests/integration/ui-shell.mjs) is.
 //
 // Usage: npm run ui:shots [-- --out <folder>] [-- <path> ...]
 //   Builds nothing: run `npm run build && npm run build:ui` first. Starts the real server from a throwaway copy of
 //   dist/ and ui/dist/ on its own config, with the browser suites' fakes on loopback (tests/integration/ui/world.mjs),
-//   so it never touches config/ or a test copy. Shots go to ui/.shots/ (gitignored) unless --out says otherwise.
+//   so it never touches config/ or another copy. Shots go to ui/.shots/ (gitignored) unless --out says otherwise.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -55,7 +55,7 @@ try {
     await page.goto(world.base + '/status');
     await page.evaluate((t) => localStorage.setItem('auth_token', t), login.token);
   };
-  // #338: Account's password form is for a signed-in viewer; /account is shot last, after Create login.
+  // Account's password form is for a signed-in viewer; /account is shot last, after Create login.
   // The Usenet page shows the saved provider to a signed-in viewer.
   // Install shows its link (or asks for this machine's address, as at 127.0.0.1 here) once setup's parts passed: the
   // world has the provider and an indexer, so the fake TMDB key is saved first.
@@ -81,9 +81,9 @@ try {
   };
   /** The Kaiju Version Helper cannot be repaired, from the page's next load. */
   const brokenHelper = (page) => {
-    const url = 'https://github.com/OffbeatOrphan/Codename-Kaiju/releases/download/v0.1.2/codename_kaiju.py';
+    const url = 'https://github.com/OffbeatOrphan/Codename-Kaiju/releases/download/v0.2.1/codename_kaiju.py';
     return page.route('**/api/helper', (r) => r.fulfill({ json: {
-      line: `python3 -I -c "import urllib.request; urllib.request.urlretrieve('${url}', 'codename_kaiju.py')" && sudo python3 -I codename_kaiju.py repair v0.1.2` } }));
+      line: `python3 -I -c "import urllib.request; urllib.request.urlretrieve('${url}', 'codename_kaiju.py')" && sudo python3 -I codename_kaiju.py repair v0.2.1` } }));
   };
   /** The line and the repair panel on one page; the next load has neither. */
   const both = async (page) => {
@@ -101,7 +101,7 @@ try {
    * An update's states, in the words src/setup/updating.ts gives: `running` is Codename Kaiju's number,
    * `answer` what /api/version says besides. Each stays until the next one, as a page with an update under way keeps asking.
    */
-  const PASTE = `python3 -I -c "import urllib.request; urllib.request.urlretrieve('https://github.com/OffbeatOrphan/Codename-Kaiju/releases/download/v0.1.2/codename_kaiju.py', 'codename_kaiju.py')" && sudo python3 -I codename_kaiju.py repair v0.1.2`;
+  const PASTE = `python3 -I -c "import urllib.request; urllib.request.urlretrieve('https://github.com/OffbeatOrphan/Codename-Kaiju/releases/download/v0.2.1/codename_kaiju.py', 'codename_kaiju.py')" && sudo python3 -I codename_kaiju.py repair v0.2.1`;
   const newer = { version: '0.1.2', notes: 'Made-up notes.', line: true };
   const updateSays = (running, answer, then = async () => {}) => async (page) => {
     await page.unrouteAll();
@@ -166,7 +166,7 @@ try {
         await page.getByText('Not saved').waitFor();
       } },
     '/setup/connect': { 'new-version': newVersion },
-    // The login (owner, 2026-12-01): the recovery key after a change, "Forgot your login?" signed out, and sign-in off.
+    // The login: the recovery key after a change, "Forgot your login?" signed out, and sign-in off.
     '/account': {
       'new-key': async (page) => {
         const form = page.locator('form[data-search-target="password"]');

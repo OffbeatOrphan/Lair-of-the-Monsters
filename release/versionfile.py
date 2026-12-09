@@ -1,9 +1,8 @@
 """The Version file's format, its one home: a JSON asset of a Version's GitHub Release,
 draft or published, naming the Version's number, its commit and the fingerprints of Codename Kaiju's and AltMount's images;
-since #575 also the Release's other files by fingerprint (PARTS) and where to look for Versions from then on (`place`).
-Programs already on laptops read it, so its fields' meaning never changes: a later Version only adds. The one break
-was the split: 0.2.0 started the file's name, the image's field and the helper's file name anew under the new name, as no
-program left running then reads the old ones ("The one break"). Never rename them back.
+also the Release's other files by fingerprint (PARTS) and where to look for Versions from then on (`place`).
+Programs already on laptops read it, so its fields' meaning never changes: a later Version only adds. The file's name,
+the image's field and the helper's file name are never renamed.
 
 The publishing workflow writes it (`publishversion.py draft`) and reads it back to publish (`publishversion.py publish`);
 a check on a Version reads it (`--version`), so do the install and

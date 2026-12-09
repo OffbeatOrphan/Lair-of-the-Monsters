@@ -9,7 +9,7 @@ but check out, build and push the image. The workflow runs on the owner's Versio
 It reads the workflow's own env (GITHUB_REF_NAME, GITHUB_SHA, GITHUB_ACTOR, ...), talks to GitHub through `gh` and to
 the registry through `docker buildx imagetools`, and writes step outputs to GITHUB_OUTPUT. Standard library only: it
 runs on GitHub's runner and on a laptop, where `test_publishversion.py` drives it with a fake GitHub.
-Only the owner publishes a Version: no agent runs this script or the workflow.
+Only the repo's owner publishes a Version: the workflow runs for nobody else.
 """
 import argparse
 import base64
@@ -156,7 +156,7 @@ def _one(pattern, text, what):
 def version_compose(dev, number, codename_kaiju):
     """(the Version's compose file, AltMount's image by fingerprint), made from the development compose file `dev`:
     project `codename-kaiju` (the everyday Codename Kaiju), no build line, its own image and AltMount's by
-    fingerprint (AltMount's pin copied: the AltMount the test copy runs), its development header and its development-only
+    fingerprint (AltMount's pin copied: the AltMount the development copy runs), its development header and its development-only
     comment lines (`# dev: ...`) left out, and the rest as it is."""
     name = _one(r'^name: codename-kaiju-dev$', dev, 'lines `name: codename-kaiju-dev`')
     header = dev[:name.start()].splitlines(keepends=True)
@@ -267,7 +267,7 @@ def step_publish(env, root, command):
     number, _ = version_of_tag(env['GITHUB_REF_NAME'], root)
     image = published_image(number, env, command)
     # --prefer-index=false: a carbon copy, so the number tag names the checked fingerprint itself; buildx's default
-    # would wrap the single image in a new index with another fingerprint (spec #554: "the same fingerprint")
+    # would wrap the single image in a new index with another fingerprint
     r = command(['docker', 'buildx', 'imagetools', 'create', '--prefer-index=false', '--tag', f'{IMAGE}:{number}', image])
     if r.returncode != 0:
         raise Failed(f'the registry could not tag {image} as {IMAGE}:{number}: {r.stderr.strip()}')

@@ -151,7 +151,7 @@ if ((configData as any).gluetunUrl !== undefined || configData.proxyMode === 'gl
 {
   if (migrateLegacyCaps(configData as unknown as Record<string, unknown>)) {
     saveConfigFile(configData);
-    console.log('✅ Indexer caps saved before #279 read again: an empty list is unknown (asked by IMDb)');
+    console.log('✅ Indexer caps saved without their read mark read again: an empty list is unknown (asked by IMDb)');
   }
 }
 

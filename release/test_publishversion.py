@@ -371,7 +371,7 @@ class DraftTest(PublishCase):
                           'altmount': AM})
 
     def test_the_version_file_names_every_file_of_the_release_by_fingerprint_and_where_to_look_for_versions(self):
-        """#575: the fingerprints are of the files as they are on the draft, byte for byte."""
+        """The fingerprints are of the files as they are on the draft, byte for byte."""
         made, _ = self.draft('v0.1.0')
         v = json.loads(made['assets']['codename-kaiju-version.json'])
         for part, name in (('compose', 'docker-compose.yml'), ('helper', 'codename_kaiju.py'), ('rescue', 'rescue.py')):
@@ -405,8 +405,8 @@ class DraftTest(PublishCase):
         self.assertIn('Codename Kaiju 0.1.0', lines[0])
 
     def test_the_repos_own_compose_file_makes_one_with_its_altmount(self):
-        """The real docker-compose.yml: a change the script cannot follow fails here, not in the owner's run. Its AltMount
-        is the one the test copy runs: another test holds the two files to each other."""
+        """The real docker-compose.yml: a change the script cannot follow fails here, not when a Version is
+        made. Its AltMount is the one the development copy runs."""
         with open(os.path.join(HERE, '..', 'docker-compose.yml')) as f:
             development = f.read()
         self.repo.write('docker-compose.yml', development)
@@ -422,7 +422,7 @@ class DraftTest(PublishCase):
         self.assertIn("# AltMount's official image", compose)  # the user's comments stay
 
     def test_the_notes_are_the_written_text_and_nothing_of_the_commits(self):
-        """#754: the Version's name, the text of release/notes, then the Installer's two lines."""
+        """The Version's name, the text of release/notes, then the Installer's two lines."""
         self.repo.git('commit', '-q', '--allow-empty', '-m', 'Merge pull request #12 from someone/fix-12\n\nA private title')
         for tag, name in (('v0.1.0', 'Codename Kaiju 0.1.0'), ('v0.1.0-test.1', 'Codename Kaiju 0.1.0-test.1 (Test Version)')):
             notes = self.draft(tag)[0]['body']
@@ -560,7 +560,7 @@ class PublishTest(PublishCase):
         self.assertEqual(code, 0, said)
         self.assertEqual(github.registry['0.1.0'], DIGEST)
 
-    def test_0_1_0s_version_file_and_one_naming_every_part_are_both_accepted(self):
+    def test_a_version_file_naming_no_part_and_one_naming_every_part_are_both_accepted(self):
         part = 'sha256:' + 'c' * 64
         for more in ({}, {'compose': part, 'helper': part, 'rescue': part, 'place': 'https://example.invalid/releases'}):
             github = self.published('v0.1.0', {**self.version_file('0.1.0'), **more}, {'0.1.0-candidate': DIGEST})
