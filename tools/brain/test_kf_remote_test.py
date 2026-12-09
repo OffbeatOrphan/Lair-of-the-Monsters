@@ -174,6 +174,21 @@ class RemoteTest(unittest.TestCase):
         self.assertRegex(first, r'^kf-remote-test: [0-9a-f]{7,} first on \S+ \(kf-remote\.lock\), \d+ threads, packages installed again$')
         self.assertTrue(line(self.run_there('true')).endswith(', packages kept'))
 
+    def test_a_slots_checkout_outlives_a_cleanup_of_the_vms_repo(self):
+        """The slot's last commit is reachable from no ref there once its run ends, so a gc of the VM's repo may remove it."""
+        self.run_there('true')
+        self.git('checkout', '-q', '--orphan', 'other')
+        self.write('code/wt/app.txt', 'two\n')
+        self.commit('unrelated')
+        kf = ['git', '--git-dir', f'{self.vm}/kf.git']
+        subprocess.run([*kf, 'gc', '-q', '--prune=now'], env=self.env, check=True)
+        self.assertEqual(subprocess.run([*kf, 'count-objects', '-v'], env=self.env, capture_output=True, text=True).stdout
+                         .splitlines()[:3:2], ['count: 0', 'in-pack: 0'])
+        run = self.run_there('cat app.txt')
+        self.assertEqual((run.returncode, run.stdout), (0, 'two\n'), run.stderr)
+        self.assertEqual(subprocess.run(['git', '--git-dir', f'{self.vm}/kf.git', 'for-each-ref', '--format=%(refname)',
+                                         'refs/runs'], env=self.env, capture_output=True, text=True).stdout, '')
+
 
 if __name__ == '__main__':
     unittest.main()
