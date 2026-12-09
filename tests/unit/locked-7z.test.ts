@@ -35,6 +35,7 @@ test('a stored 7z whose header is encrypted and packed is read with the right pa
   assert.deepEqual(info?.files.map(f => f.name).sort(), ['Extra01.txt', 'Movie.mkv']);
   assert.equal(info?.compression, 'stored');
   assert.equal(info?.encrypted, true);
+  assert.equal(info?.passwordProven, true, 'the header\'s checksum proves the password');
 });
 
 test('a stored 7z whose header is encrypted but not packed is read with the right password', async () => {
@@ -42,4 +43,28 @@ test('a stored 7z whose header is encrypted but not packed is read with the righ
   assert.deepEqual(info?.files.map(f => f.name).sort(), ['Extra01.txt', 'Movie.mkv']);
   assert.equal(info?.compression, 'stored');
   assert.equal(info?.encrypted, true);
+  assert.equal(info?.passwordProven, true, 'the header\'s checksum proves the password');
 });
+
+test('a compressed 7z whose header is encrypted is read with the right password, and says compressed', async () => {
+  const info = await readLocked('locked-compressed.7z', 'secret');
+  assert.deepEqual(info?.files.map(f => f.name).sort(), ['Extra01.txt', 'Packable.mkv']);
+  assert.equal(info?.compression, 'compressed');
+  assert.equal(info?.encrypted, true);
+  assert.equal(info?.passwordProven, true, 'the header\'s checksum proves the password');
+});
+
+for (const [fixture, password, why] of [
+  ['locked-packed-header.7z', 'not-it', 'its first byte is not LZMA\'s'],
+  // "wrong172" was found by trying passwords: its decryption of this header starts with 0x01, as a header's
+  // does, so only the header's checksum shows it is wrong.
+  ['locked-plain-header.7z', 'wrong172', 'its first byte is a header\'s, but not its checksum'],
+  ['locked-plain-header.7z', undefined, 'no password'],
+] as const) {
+  test(`a locked 7z header is not read with a wrong password or none (${fixture}: ${why})`, async () => {
+    const info = await readLocked(fixture, password);
+    assert.deepEqual(info?.files, []);
+    assert.equal(info?.encrypted, true);
+    assert.notEqual(info?.passwordProven, true);
+  });
+}

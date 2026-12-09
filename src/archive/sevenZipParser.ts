@@ -24,6 +24,7 @@
 import * as net from 'net';
 import * as tls from 'tls';
 import * as crypto from 'crypto';
+import { crc32 } from 'zlib';
 import { connectToUsenet } from '../health/nntpConnection.js';
 import { decompressLZMA1 } from './lzmaDecoder.js';
 import { decompressLZMA2 } from './lzma2Decoder.js';
@@ -301,8 +302,12 @@ export async function download7zEndMetadata(
                   ? decompressLZMA2(packedData, encInfo.coderProps[0], encInfo.unpackSize)
                   : decompressLZMA1(packedData, encInfo.coderProps, encInfo.unpackSize);
               const firstByte = decompressed.length > 0 ? decompressed[0] : -1;
-
-              if (decompressed.length > 0) {
+              // An encrypted header's checksum proves the password and the header both (an unencrypted one's is
+              // not checked, as before).
+              const checksumMatches = encInfo.unpackCRC !== undefined && crc32(decompressed) === encInfo.unpackCRC;
+              if (encInfo.encrypted && encInfo.unpackCRC !== undefined && !checksumMatches) {
+                console.warn(`  [7z] Header checksum mismatch after decryption — likely wrong password`);
+              } else if (decompressed.length > 0) {
                 let result: ArchiveInfo;
                 if (firstByte === 0x01) {
                   result = parse7zEndHeader(decompressed, decompressed.length);
@@ -318,7 +323,10 @@ export async function download7zEndMetadata(
                   parse7zHeaderProperties(decompressed, 0, result);
                   if (result.compression === 'unknown') result.compression = 'compressed';
                 }
-                if (encInfo.encrypted) result.encrypted = true;
+                if (encInfo.encrypted) {
+                  result.encrypted = true;
+                  if (checksumMatches) result.passwordProven = true;
+                }
                 return result;
               }
             } catch (err) {
@@ -513,6 +521,7 @@ function parseEncodedHeaderInfo(data: Buffer): EncodedHeaderInfo | null {
     let codecType: 'none' | 'lzma1' | 'lzma2' = 'none';
     let encrypted = false;
     let aesRawProps: Buffer | undefined;
+    let unpackCRC: number | undefined;
 
     while (offset < data.length) {
       const propId = data.readUInt8(offset);
@@ -670,10 +679,12 @@ function parseEncodedHeaderInfo(data: Buffer): EncodedHeaderInfo | null {
               unpackSize = s.value; // keeps overwriting — last one wins
               offset += s.length;
             }
-          } else if (subId === 0x0A) { // kCRC
+          } else if (subId === 0x0A) { // kCRC: the first folder's, the unpacked header's
             const allDefined = data.readUInt8(offset);
             offset++;
-            if (allDefined) {
+            const defined = allDefined || (data.readUInt8(offset++) & 0x80) !== 0;
+            if (defined) {
+              unpackCRC = data.readUInt32LE(offset);
               offset += 4; // 1 folder = 1 CRC
             }
           }
@@ -701,7 +712,7 @@ function parseEncodedHeaderInfo(data: Buffer): EncodedHeaderInfo | null {
     if (packSize > MAX_METADATA_SIZE || unpackSize > MAX_METADATA_SIZE) return null;
 
     const aesProps = aesRawProps ? parseAESProps(aesRawProps) : undefined;
-    return { packPos, packSize, unpackSize, coderProps, codecType, encrypted, aesProps: aesProps ?? undefined };
+    return { packPos, packSize, unpackSize, coderProps, codecType, encrypted, aesProps: aesProps ?? undefined, unpackCRC };
   } catch (err) {
     // RangeErrors are expected when findEndHeaderInTail tests a random 0x17
     // byte inside encrypted noise — the parser hits Buffer OOB and bails.
