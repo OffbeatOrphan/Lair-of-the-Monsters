@@ -483,6 +483,43 @@ def played_id_find_of_longer_named_show(evidence, failure):
                           '(another show goes into OTHER_SHOWS)']
 
 
+@clue('played-name-mis-encoded', "Does the played release fit the drawn title only by a Latin name of the title whose UTF-8 "
+      "was read as Windows-1252 or Latin-1 (Kuruluş as KuruluÅŸ, KuruluAY), which the check's title rule did not read "
+      "before #776?")
+def played_name_mis_encoded(evidence, failure):
+    """A false wrong title of the check before #776 (#287, Case log wrong-title-stream-end-914d833e): a poster wrote the
+    show's native name Kuruluş Osman in UTF-8 that was then read as Windows-1252, and with its accents off the release is
+    named `KuruluAY.Osman.S06E30...`. The indexer gave it for the drawn show's own TVDB id, but the check's title rule
+    read `kuruluay`, not `kurulus`, and failed it. Since #776 the rule reads a name's mis-decoded spellings too
+    (namefold.spellings, Latin names only), so this Clue asks what the rule before it could not see. Yes when the
+    release fits the drawn title by the label's name, a name KaijuFlow searched by or a native one (the rule as it is,
+    with the drawn episode, air date or year), and no plain spelling of any of them (namefold.plain_spellings) is in its
+    name: it fits only mis-decoded. No when it does not fit, or a plain spelling of a name is in it."""
+    import namefold
+    import quickcheck  # the judge's own title rule (it imports this module)
+    played, title = _played(evidence), _drawn(evidence)
+    if played is None:
+        return CANT, ['no played line: no release played to judge']
+    facts = [_played_text(played)]
+    if title is None:
+        return CANT, facts + ['the evidence names no drawn title']
+    label = quickcheck.EPISODE_LABEL.match(title[2]) if title[0] == 'series' else None
+    names = list(dict.fromkeys([label.group(1) if label else title[2], *(searched_names(evidence.steps) or []),
+                                *(native_names(evidence) or [])]))
+    ok, why = quickcheck.right_title(played['title'], title, names)
+    if not ok:
+        return NO, facts + [f"it does not fit the drawn title by any spelling of its names ({why})"]
+    rel = quickcheck.words(played['title'])
+
+    def held(spelling):
+        return bool(quickcheck._after(rel, re.findall(r'[a-z0-9]+', spelling)))
+    plain = [(n, s) for n in names for s in namefold.plain_spellings(n) if held(s)]
+    if plain:
+        return NO, facts + [f'it holds "{n}" as spelt plain: "{s}"' for n, s in plain]
+    mis = [(n, s) for n in names for s in namefold.spellings(n) if s not in namefold.plain_spellings(n) and held(s)]
+    return YES, facts + [f'it fits only by "{n}" mis-decoded: "{s}"' for n, s in mis]
+
+
 SHORT_COUNT = re.compile(r'only (\d+) of (\d+) Sources were checked')
 
 

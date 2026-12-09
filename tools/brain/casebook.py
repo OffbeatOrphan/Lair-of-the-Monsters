@@ -28,10 +28,10 @@ ORDER = FIELDS[:FIELDS.index('fix') + 1] + ('accepts',) + FIELDS[FIELDS.index('f
 SECTIONS = ('What the viewer saw', 'Signs', 'Cause', 'How it was proved', 'Ruled out', 'Fix', 'History')
 KINDS = ('fail', 'regeneration', 'check miss', 'slow play', 'wrong title', 'nothing to play')
 # Where a play went wrong: KaijuFlow's step-line names (tools/brain/docs/formats.md, "Step lines"), `search` (#279)
-# and the list-time check's old `health_batch`.
+# and the list-time check's old `health_batch`; the video proxy's `stream_reconnect` and `stream_end` (#770).
 STEPS = ('search', 'indexer_page', 'list', 'list_filter', 'list_sort', 'regeneration_group', 'list_build', 'head_start',
          'health_batch', 'play_check', 'nzb_fetch', 'unscramble', 'upload', 'import_wait', 'first_byte', 'played',
-         'play_failed')
+         'play_failed', 'stream_reconnect', 'stream_end')
 WHOSE = ('KaijuFlow', 'AltMount', 'indexer', 'Usenet', 'test-only', 'unknown')
 STATUSES = ('open', 'fix in progress', 'fixed awaiting proof', 'proved fixed', 'reopened')
 PROVED = ('proved fixed', 'reopened')

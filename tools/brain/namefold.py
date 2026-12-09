@@ -68,6 +68,13 @@ def _latin(name):
     return all(c.isascii() or unicodedata.name(c, '').startswith('LATIN') for c in name if c.isalpha())
 
 
+def plain_spellings(name):
+    """The spellings a name has in a release that kept its letters right: the name repaired and made plain, then its
+    German spelling (spellings' first ones, without the mis-decoded ones), each once."""
+    name = repair(str(name or ''))
+    return list(dict.fromkeys([_fold(name), _fold(''.join(UMLAUTS.get(c, c) for c in name))]))
+
+
 def spellings(name):
     """The plain spellings a name may take in a release name, each once: first the name itself, repaired and made plain
     (`KuruluÅŸ Osman` -> `kurulus osman`), then its German spelling (`einzelgaenger`), then the name mis-decoded, as
@@ -76,7 +83,7 @@ def spellings(name):
     letters gets the mis-decoded ones: another script's name, mis-decoded and made plain, is a letter or two (`שטיסל`
     as `oe`) that a release of another title can hold."""
     name = repair(str(name or ''))
-    out = [_fold(name), _fold(''.join(UMLAUTS.get(c, c) for c in name))]
+    out = plain_spellings(name)
     if _latin(name):
         out += [_fold(_misread(name, True)), _fold(_misread(name, False))]
     return list(dict.fromkeys(out))

@@ -14,6 +14,7 @@ from unittest import mock
 
 import casebook
 import clues
+import namefold
 import diagnosis
 import evidence
 from test_evidence import run_failed_check
@@ -63,6 +64,7 @@ MONTY = os.path.join(DEC03, '24-monty-python-and-the-holy-grail')  # a split 7z 
 MONTY_7Z = 'Monty.Python.and.the.Holy.Grail.1975.UHD.BluRay.2160p.TrueHD.Atmos.7.1.DV.HEVC.REMUX-FraMeSToR'
 BATTLE_DRILL = os.path.join(DEC03, '01-battle-through-the-heavens-drill')  # the right film, a yearless maybe (before #359)
 CASUALTY = os.path.join(HERE, 'fixtures', '2026-12-08-full-check-case', '15-casualty-s01e02')  # another show, filed under the drawn one's IDs
+KURULUS = os.path.join(HERE, 'fixtures', '2026-12-09-full-check-case', '01-kurulu-osman-s06e30')  # the right episode, its ş mis-encoded
 
 
 def answers(folder):
@@ -252,6 +254,7 @@ CLUE_CAPTURES = [
     ('right-by-search-name', FALLON, None, LION_KING, LION_4K4U),  # the HDH Lion King played fits the label's own name
     ('played-maybe-is-the-film', BATTLE_DRILL, None, FALLON, None),  # Fallon's is an episode, kept as sure
     ('played-id-find-of-longer-named-show', CASUALTY, None, FALLON, None),  # Fallon's was kept as sure
+    ('played-name-mis-encoded', KURULUS, None, CASUALTY, None),  # Casualty 1900s is another show, no name mis-encoded
 ]
 # Clues with a real cause-present capture and no real capture of the cause absent yet: (Clue, its yes capture, its failed
 # Source, a real capture with the cause absent that can only answer can't tell, why no capture answers no).
@@ -284,6 +287,7 @@ RECIPE_CAPTURES = [
     ('yearless-maybe-film-judged-strictly', BATTLE_DRILL, None, FALLON, None),  # Fallon's is an episode, kept as sure
     ('check-misses-searched-short-name', FALLON, None, LION_KING, LION_4K4U),  # HDH fits the label's own name
     ('id-find-of-another-show', CASUALTY, None, FALLON, None),  # Fallon's was kept as sure
+    ('check-misses-mis-encoded-native-name', KURULUS, None, CASUALTY, None),  # Casualty 1900s: no name mis-encoded
 ]
 # A confirming recipe that runs but has no capture to rule it out yet (its Clue is in NO_ABSENT_CAPTURE_YET): (cause, the
 # capture it is proved on, its Source, a capture where it can only say can't tell, why none rules it out).
@@ -510,6 +514,61 @@ class Dec08CaseTest(unittest.TestCase):
     def test_two_indexers_that_disagree_on_the_show_cannot_tell(self):
         got = self.answer(('<newznab:attr name="traktid" value="1016"/>', '<newznab:attr name="tvtitle" value="Casualty"/>'))
         self.assertEqual(got['answer'], "can't tell", got['facts'])
+
+
+class Dec09CaseTest(unittest.TestCase):
+    """The Clue built for 2026-12-09T073005Z-full-check's Case log (#287): the right episode, its show's native name
+    Kuruluş written in UTF-8 that was read as Windows-1252 (KuruluAY)."""
+
+    def answer(self, folder):
+        return clues.run('played-name-mis-encoded', evidence.read(folder), {'release': None})
+
+    def test_the_native_name_mis_encoded_fits_the_release(self):
+        got = self.answer(KURULUS)
+        self.assertEqual(got['answer'], 'yes', got['facts'])
+        self.assertIn('it fits only by "Kuruluş Osman" mis-decoded: "kuruluay osman"', got['facts'])
+
+    def test_the_release_under_its_right_name_fits_as_named(self):
+        got = self.answer(renamed(self, KURULUS, ('KuruluAY.Osman', 'Kurulus.Osman')))
+        self.assertEqual(got['answer'], 'no', got['facts'])
+        self.assertIn('it holds "Kuruluş Osman" as spelt plain: "kurulus osman"', got['facts'])
+
+    def test_another_episode_under_the_mis_encoded_name_does_not_fit(self):
+        got = self.answer(renamed(self, KURULUS, ('KuruluAY.Osman.S06E30', 'KuruluAY.Osman.S06E31')))
+        self.assertEqual(got['answer'], 'no', got['facts'])
+
+    def test_the_native_name_from_the_search_line_is_tried_when_the_label_is_in_english(self):
+        label = (('"label": "Kurulu\\u015f Osman S06E30"', '"label": "Founder: Osman S06E30"'),
+                 ('"Kurulu\\u015f Osman S06E30",\n  "popular-episode"', '"Founder: Osman S06E30",\n  "popular-episode"'))
+        got = self.answer(renamed(self, KURULUS, *label))
+        self.assertEqual(got['answer'], 'yes', got['facts'])
+        without_native = self.answer(renamed(self, KURULUS, *label, ('"name": "Kurulu\\u015f Osman"', '"name": "Ottoman Founder"')))
+        self.assertEqual(without_native['answer'], 'no', without_native['facts'])
+
+    def test_another_show_under_a_latin_name_is_no(self):
+        got = self.answer(renamed(self, KURULUS, ('KuruluAY.Osman', 'KuruluAY.Orhan')))
+        self.assertEqual(got['answer'], 'no', got['facts'])
+
+    def test_a_non_latin_name_mis_encoded_to_a_short_word_never_says_yes(self):
+        # Cyrillic or Japanese garbles to a letter or two, which another show's name may well be (PR #779's review)
+        for native in ('\\u041c\\u0438\\u0440', '\\u306e\\u3042'):
+            name = json.loads(f'"{native}"')
+            for cp1252 in (True, False):
+                garbage = '.'.join(re.findall(r'[a-z0-9]+', namefold._fold(namefold._misread(name, cp1252))))
+                with self.subTest(native=name, cp1252=cp1252):
+                    self.assertTrue(garbage)
+                    got = self.answer(renamed(self, KURULUS, ('"name": "Kurulu\\u015f Osman"', f'"name": "{native}"'),
+                                              ('KuruluAY.Osman', garbage)))
+                    self.assertEqual(got['answer'], 'no', got['facts'])
+
+    def test_the_fact_names_the_reading_and_quotes_no_control_character(self):
+        got = self.answer(KURULUS)
+        self.assertFalse([f for f in got['facts'] if re.search('[\x80-\x9f]', f)], got['facts'])
+
+    def test_diagnosis_finds_the_entry_by_its_first_byte_sign(self):
+        # the stream lines that ended well are left out of the step since #778
+        [f] = answers(KURULUS)
+        self.assertEqual((f['where'], f['verdict'], f['cause']), ('first_byte ok', 'found', 'check-misses-mis-encoded-native-name'))
 
 
 # The video proxy's lines (#770) as the Kuruluş Osman play of 2026-12-09T073005Z-full-check wrote them after its first

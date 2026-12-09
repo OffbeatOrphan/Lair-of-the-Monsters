@@ -229,6 +229,14 @@ class FormatTest(unittest.TestCase):
         entries, _ = casebook.load(folder)
         self.assertEqual(entries['unscramble-read-error']['accepts'], 'nothing to play')
 
+    def test_a_sign_may_name_the_video_proxys_step_lines(self):
+        # #770's stream_reconnect and stream_end are step lines (formats.md), and a play's last one since #770
+        for step in ('stream_end ok', 'stream_end not ok', 'stream_reconnect ok'):
+            with self.subTest(step):
+                folder = casebook_with({'unscramble-read-error.md': ENTRY.replace('import_wait not ok', step)})
+                self.addCleanup(shutil.rmtree, folder, True)
+                self.assertEqual(casebook.problems(folder, clues=set()), [])
+
     def test_an_entry_without_evidence_says_so_in_confirm(self):
         text = ENTRY.replace('confirm:\n  - clue: unscramble-read-error\n    answer: yes\n'
                              '  - clue: altmount-missing-volumes\n    answer: yes\n',
