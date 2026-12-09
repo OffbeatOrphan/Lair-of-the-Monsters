@@ -1400,7 +1400,7 @@ def playing_now(laptop, folder):
 # followed, once the list there holds that Version or a higher one; from then on the place before is never asked again.
 NEWEST_FILE = 'newest-version.json'  # in Codename Kaiju's settings folder: what Codename Kaiju is told
 FIRST_PLACE = 'https://api.github.com/repos/OffbeatOrphan/Codename-Kaiju/releases'  # GitHub's list, public: the first place
-# Root's own word on another list, which beats every other: the blank test machine's way to a draft's exact files.
+# Root's own word on another list, which beats every other: a test machine's way to a draft's exact files.
 # Nothing here writes it, and Codename Kaiju cannot reach it; what it leads to must be signed all the same.
 ROOTS_PLACE = '/etc/codename-kaiju/place'
 PLACES_FILE = 'place.json'  # in the helper's own folder: Places, below

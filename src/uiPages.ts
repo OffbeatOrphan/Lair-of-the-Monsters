@@ -8,5 +8,5 @@ export const UI_PAGE_SEGMENTS = ['status', 'indexers', 'usenet', 'results', 'pla
 /** A path the new app answers: one of its pages, or below one (the setup steps). */
 export const UI_PAGE_PATH = new RegExp(`^/(?:${UI_PAGE_SEGMENTS.join('|')})(?:/.*)?$`);
 
-/** The retired old app's address: answered with the new app, which says there is no page there. */
+/** The old settings page's address: answered with the settings app, which says there is no page there. */
 export const OLD_UI_PATH = /^\/old(?:\/.*)?$/;

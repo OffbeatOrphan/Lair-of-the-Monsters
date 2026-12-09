@@ -336,7 +336,7 @@ export function createPlayStreamRoutes(deps: PlayDeps): Router {
     });
   }
 
-  /** Why a stream reconnected or ended (the formats page, "Step lines"): `quiet`, AltMount sent no data for the
+  /** Why a stream reconnected or ended (its step lines): `quiet`, AltMount sent no data for the
    *  quiet timeout; `altmount_error`, AltMount's connection broke or it refused; `viewer_left`, the player closed it;
    *  `replaced`, Codename Kaiju closed it for the player's newer request of the same file; `done`, the film was all
    *  sent. */

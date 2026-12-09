@@ -330,7 +330,7 @@ class NoAnswer(Looking):
 
 
 class AnotherPlace(Looking):
-    """/etc/codename-kaiju/place, root's alone, points the helper at another list: the blank test machine's way to a draft's
+    """/etc/codename-kaiju/place, root's alone, points the helper at another list: a test machine's way to a draft's
     exact files."""
 
     PLACE = 'http://10.0.2.2:8099/releases'

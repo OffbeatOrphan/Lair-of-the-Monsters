@@ -1,4 +1,4 @@
-// The page for an address that isn't one of the settings app's pages (also the retired old app's /old/).
+// The page for an address that isn't one of the settings app's pages (also the old settings page's /old/).
 import { Link } from 'react-router';
 import { PageHead } from '@/components/layout';
 

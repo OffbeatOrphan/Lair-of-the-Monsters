@@ -10,7 +10,7 @@
  * - **By name**: the title's name and its other names (the searchers' name queries, packs and fallbacks).
  *
  * There is no setting: the per-indexer search methods were removed (an old config loses them,
- * `src/config/deletedSettingsMigration.ts`). No limit handling is added for asking twice (Q29).
+ * `src/config/deletedSettingsMigration.ts`). No limit handling is added for asking twice.
  */
 
 import { AsyncLocalStorage } from 'node:async_hooks';
