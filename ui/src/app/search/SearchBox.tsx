@@ -1,4 +1,4 @@
-// The search box at the top of the content (from prototype K). Click it, press `/` or
+// The search box at the top of the content. Click it, press `/` or
 // Ctrl+K; results drop down grouped (Pages, Indexers, Settings, Actions); ↑ ↓ move, Enter or a click goes to the page
 // and focuses the setting. Escape closes the results; a second Escape clears the box and gives focus back to where it
 // was before `/` or Ctrl+K. No key hints are shown, and there are no other shortcuts.

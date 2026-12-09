@@ -1,6 +1,6 @@
 // The Version that is out and the update to it: Codename Kaiju's word on both (/api/version), asked
 // again as each page opens, for the line on every page and the Account page's Version part. Nothing without a newer
-// Version, signed out, or without the Kaiju Version Helper (development and the test copies). While an update is under
+// Version, signed out, or without the Kaiju Version Helper (development and the tests' copies). While an update is under
 // way Codename Kaiju is asked every few seconds; it answers during the download, then not for about a minute. Once the
 // update has ended and another Version answers, the page is loaded again, so that it is that Version's own. When
 // Codename Kaiju is not back after 15 minutes, the open page has the line to paste.

@@ -1,4 +1,4 @@
-// The bar a draft page saves from (spec #323 "Saving": Results is a draft with an "Unsaved changes" bar). It sticks to
+// The bar a draft page saves from (Results is a draft with an "Unsaved changes" bar). It sticks to
 // the bottom of the window while the page has changes, says so in words, and holds the page's one primary button.
 // Its words sit in a live region that is always there, so "Unsaved changes", "Saving…", "Saved" and a refused save
 // are each heard when they appear. Closed (no changes, or "Saved"), it is a plain line in the page: nothing sticky is

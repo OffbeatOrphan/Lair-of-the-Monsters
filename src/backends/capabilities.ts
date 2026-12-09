@@ -5,7 +5,7 @@
  */
 
 export interface BackendCapabilities {
-  /** Can run the Play entry (play-time grab, parallel health checks, hand-off): the Play-time check's engine. On for AltMount since #190. */
+  /** Can run the Play entry (play-time grab, parallel health checks, hand-off): the Play-time check's engine. On for AltMount. */
   readonly playEntry: boolean;
 }
 

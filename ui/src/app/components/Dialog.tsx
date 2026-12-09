@@ -1,4 +1,4 @@
-// A dialog from prototype K's Modal (Base UI Dialog, restyled with role tokens): it opens over the page, Escape or
+// A dialog (Base UI Dialog, restyled with role tokens): it opens over the page, Escape or
 // Close closes it, and focus goes back to what opened it. Its own file, so pages share it without editing one file.
 import type { ReactNode, RefObject } from 'react';
 import { Dialog as D } from '@base-ui/react/dialog';

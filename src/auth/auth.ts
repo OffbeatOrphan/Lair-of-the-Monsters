@@ -315,7 +315,7 @@ export function verifyToken(token: string): { userId: string; username: string }
     const user = usersData.users.find(u => u.id === payload.userId);
     if (!user || !signInOn()) return null;
     if ((payload.v ?? 0) !== (user.loginVersion ?? 0)) return null; // issued before the login changed, even in the same second
-    if (user.passwordChangedAt && (payload.iat ?? 0) < user.passwordChangedAt) return null; // #338's tokens, before loginVersion
+    if (user.passwordChangedAt && (payload.iat ?? 0) < user.passwordChangedAt) return null; // tokens made before loginVersion
     return { userId: payload.userId, username: user.username };
   } catch {
     return null;

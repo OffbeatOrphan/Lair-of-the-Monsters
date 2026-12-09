@@ -1,4 +1,4 @@
-// "Forgot your login?" on the sign-in page (owner, 2026-12-01): a box over the page (never confirm()) that says it
+// "Forgot your login?" on the sign-in page: a box over the page (never confirm()) that says it
 // resets the sign-in and keeps the settings, takes a proof (the recovery key, or the password of any Usenet provider
 // Codename Kaiju holds; "Lost both?" has Codename Kaiju write a one-time code to its config folder), then lets the viewer set a
 // new username and password or turn sign-in off, and signs them in. Wrong answers are said in words by the field.

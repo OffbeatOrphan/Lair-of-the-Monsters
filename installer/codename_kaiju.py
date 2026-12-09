@@ -705,7 +705,7 @@ PYTHON = '/usr/bin/python3'  # Ubuntu's own, never a python the user could chang
 
 def set_up_helper(laptop, owner, port, programs, afresh):
     """Puts in and starts the helper and the rescue program from `programs` ({name: checked bytes}), that helper being the
-    last working one too. `afresh`, the install: nothing an earlier install began is left. Else, the repair line: an
+    last working one too. `afresh`, the install: nothing a previous install began is left. Else, the repair line: an
     update's marks and before/ stay, and the helper ends what was begun."""
     print('Setting up the helper, which tells Codename Kaiju this laptop\'s address and keeps it awake while a video plays')
     stop_helper(laptop)  # nothing may act on the marks meanwhile

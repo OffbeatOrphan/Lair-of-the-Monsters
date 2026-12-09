@@ -1,4 +1,4 @@
-// A switch that saves at once (spec #323 "Saving": "A switch saves at once and shows Saved beside it"). It shows what
+// A switch that saves at once and shows Saved beside it. It shows what
 // Codename Kaiju has saved: a change is sent, and only a save that comes back moves the switch; a failed one leaves it where
 // it was and says why in words. The result is in a polite status region beside the switch. Its own file, so page
 // tickets share it without editing one file together.

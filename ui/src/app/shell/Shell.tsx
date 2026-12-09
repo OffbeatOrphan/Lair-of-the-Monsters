@@ -1,4 +1,4 @@
-// The app shell from prototype K: a 232px left sidebar (wordmark, the pages, a failing count beside Indexers, the
+// The app shell: a 232px left sidebar (wordmark, the pages, a failing count beside Indexers, the
 // version at the bottom) that folds into one bar with a Pages menu below 1024px; the content column with one max width
 // (1120px) and one left edge on every page; the search box at its top.
 import type { ReactNode } from 'react';

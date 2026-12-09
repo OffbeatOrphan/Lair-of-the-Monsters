@@ -1,6 +1,6 @@
 /**
  * Built-in AltMount. With ALTMOUNT_BUILT_IN on, Codename Kaiju's compose file runs AltMount beside it
- * and Codename Kaiju sets it up through AltMount's own HTTP API (calls proved against a real v0.4.0 in #325):
+ * and Codename Kaiju sets it up through AltMount's own HTTP API (calls proved against a real v0.4.0):
  * - registers AltMount's only user (`POST /api/auth/register`, public while AltMount has no users) with a password
  *   Codename Kaiju generates and keeps in config.json (`altmountBuiltIn`);
  * - logs in (`POST /api/auth/login`; the token comes only as a `JWT` cookie) and keeps the user's API key

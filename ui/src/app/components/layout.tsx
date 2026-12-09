@@ -1,4 +1,4 @@
-// Page layout from prototype K: a page head (22px title, one-line summary), then one grid on every page: the main
+// Page layout: a page head (22px title, one-line summary), then one grid on every page: the main
 // column and a 320px rail beside it from 1280px (below that the rail goes under the main column), 40px apart.
 // Section heads are one line (17px title, then a short summary); boxes share one radius and border.
 import { useEffect, useId, useRef, type ReactNode } from 'react';

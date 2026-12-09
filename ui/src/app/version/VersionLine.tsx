@@ -23,7 +23,7 @@ function Wrong({ children }: { children?: string }) {
 
 /**
  * A click that stops Codename Kaiju for about a minute: it starts at once, and asks first only while a video plays. While the
- * Kaiju Version Helper needs a repair by hand (#704's panel) it cannot work, so words stand in the button's place until
+ * Kaiju Version Helper needs a repair by hand (its panel) it cannot work, so words stand in the button's place until
  * the helper answers.
  */
 function StartButton({ what, version, kind, describedBy, loses = '' }: {
