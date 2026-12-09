@@ -248,6 +248,16 @@ class FilesAndTextTest(SearchCase):
             with self.subTest(text):
                 self.assertEqual(search(Text('the notes', text)), [])
 
+    def test_a_key_shaped_as_a_uuid_or_a_random_run_is_found_but_not_a_key_written_in_words(self):
+        """A TVDB key is a UUID, and other services' keys are random runs of letters and digits, not hex alone."""
+        for text in ("apikey=3f2504e0-4f89-41d3-9a0c-0305e82c3301", "token: 'Xk29aLm4Qp7Rt2Vw9Yz3Bc8D'", 'API_KEY="Rt2Vw9Yz3Bc8DXk29aLm4Qp7f"'):
+            with self.subTest(text):
+                self.assertIn('a key in', ''.join(search(Text('the notes', text))))
+        for text in ("apiKey: 'synthetic-indexer-key'", 'API_KEY=your-altmount-api-key', 'apikey=abc123', "token: 'abcdefghijklmnopqrstuvwxyz'",
+                     "token: '" + 'a' * 23 + "1'", 'apikey=00000000-0000-0000-0000-000000000000'):
+            with self.subTest(text):
+                self.assertEqual(search(Text('the notes', text)), [])
+
     def test_the_private_list_is_read_from_its_fixed_place_outside_every_repo(self):
         """#718's review: not from a build's work folder, which is pruned."""
         with open(os.path.join(self.home, '.config/kf-private/private-words.txt'), 'a') as f:
@@ -452,3 +462,17 @@ class WordListTest(SearchCase):
             with self.subTest(text):
                 self.assertTrue(search(Text('a', text)))
         self.assertEqual(search(Text('a', '/getnzb/ab12.nzb&amp;i={USER}&amp;r={KEY}, ?id=123456, &t=search, pi=3.14, x=1&ii=22')), [])
+
+    def test_a_clock_time_with_a_zone_offset_is_found_but_not_one_in_utc(self):
+        """An offset other than UTC tells the computer's time zone: a capture's times are written in UTC."""
+        for text in ('time=2026-11-30T18:41:51.584-06:00 level=WARN', 'at 2026-12-01 09:00:00+0530', '"2026-12-01T07:13:00-05:00"'):
+            with self.subTest(text):
+                self.assertTrue(search(Text('a', text)))
+        self.assertEqual(search(Text('a', '2026-12-01T00:41:51.584Z, 00:41:51+00:00, 00:41:51-0000, 12:00:00, v1.2.3-06, 2026-12-01')), [])
+
+    def test_an_account_number_inside_a_base64_link_is_found(self):
+        """The recording proxy's links hold the indexer's link in base64: the barrier reads inside them."""
+        packed = base64.urlsafe_b64encode(b'https://indexer.example/getnzb/ab12.nzb&i=123456&r={KEY}').decode().rstrip('=')
+        self.assertIn('in base64: an indexer account number', ''.join(search(Text('a', f'<link>@@STANDIN@@/nzb/{packed}</link>'))))
+        clean = base64.urlsafe_b64encode(b'https://indexer.example/getnzb/ab12.nzb&i={USER}&r={KEY}').decode().rstrip('=')
+        self.assertEqual(search(Text('a', f'<link>@@STANDIN@@/nzb/{clean}</link>')), [])

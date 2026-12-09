@@ -181,7 +181,10 @@ def _secrets():
 KEYS = (('a private key', re.compile(rb'-----BEGIN [A-Z ]*PRIVATE KEY')),
         ('a GitHub token', re.compile(rb'\b(?:gh[opsru]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,})')),
         ("another service's key", re.compile(rb'\b(?:sk-[A-Za-z0-9_-]{20,}|AKIA[0-9A-Z]{16}|xox[abpr]-[A-Za-z0-9-]{10,}|AIza[0-9A-Za-z_-]{35})')),
-        ('a key in an address or a setting', re.compile(rb'(?i)(?:api_?key|r|token|secret|passw(?:or)?d)["\']?\s*[=:]\s*["\']?([0-9a-f]{32}|[0-9a-f]{40})\b')),
+        # hex (a Newznab key), a UUID (a TVDB key) or a random run of letters and digits (a key written in words is a test's)
+        ('a key in an address or a setting', re.compile(rb'(?i)(?:api_?key|r|token|secret|passw(?:or)?d)["\']?\s*[=:]\s*["\']?([0-9a-f]{32}|[0-9a-f]{40}'
+                                                         rb'|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}'
+                                                         rb'|(?=[a-z0-9]*[0-9])(?=[a-z0-9]*[a-z])[a-z0-9]{24,})\b')),
         ('a login token', re.compile(rb'\beyJ[\w-]{15,}\.eyJ[\w-]{15,}\.[\w-]{20,}')))
 KNOWN = {'tests/unit/fixtures/self-signed-key.pem': 'a private key'}  # made for that test, which starts a server with it
 MADE_UP = re.compile(rb'(?i)(.)\1{7,}|0123456789|deadbeef')  # a test's own key: one character over and over, or a row of them
@@ -455,7 +458,7 @@ class _Look:
                         self.found(where(m.start()), 'a part of a private name')
         for what, rx in KEYS:
             for m in rx.finditer(data):
-                if not made_up(m[0]) and KNOWN.get(path) != what:
+                if not made_up(m[m.lastindex or 0]) and KNOWN.get(path) != what:  # the key itself, not the name before it
                     self.found(where(m.start()), what)
 
     def file(self, place, path, data, others=(), theirs=False, depth=0):
