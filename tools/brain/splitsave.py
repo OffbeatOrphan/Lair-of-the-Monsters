@@ -18,11 +18,13 @@ on this laptop only, and in no Git repo.
 import argparse
 import hashlib
 import http.client
+import io
 import json
 import os
 import re
 import subprocess
 import sys
+import tarfile
 import tempfile
 import time
 import urllib.error
@@ -40,7 +42,12 @@ GIT = f'https://github.com/{REPO}.git'
 API = 'https://api.github.com'
 REGISTRY = 'https://ghcr.io'
 IMAGE = 'reyespascal/kaijuflow'  # the image the old copy runs; going back needs it once it is deleted (step 9)
+IMAGE_NAME = f'ghcr.io/{IMAGE}'  # what `docker load` names it, as the old copy's docker-compose.yml asks for it
 OCI_MANIFEST = 'application/vnd.oci.image.manifest.v1+json'
+OCI_INDEX = 'application/vnd.oci.image.index.v1+json'
+MANIFESTS = (OCI_INDEX, OCI_MANIFEST, 'application/vnd.docker.distribution.manifest.list.v2+json',
+             'application/vnd.docker.distribution.manifest.v2+json')
+CHECK_NAME = 'kf-saved-check'  # verify --load loads the saved images under this name, and removes it
 KEPT_PR = 715  # stays open, untouched; saved as a patch
 NEW_ACCOUNT = versionfile.REPO.partition('/')[0]  # must still be free right before the day
 SETTINGS = '~/kaijuflow'  # the everyday copy's settings
@@ -176,6 +183,96 @@ def save_releases(to, finds):
                 finds.append(f"{tag}/{name} does not match GitHub's fingerprint")
 
 
+def save_image(to, finds):
+    """Every tag of the image, from the registry as a stranger, in an OCI image layout that `docker load` reads: each part named by
+    its fingerprint, the manifests byte for byte, so the old copy's docker-compose.yml finds its image by the same fingerprint."""
+    folder = os.path.join(to, 'image')
+    blobs = os.path.join(folder, 'blobs', 'sha256')
+    os.makedirs(blobs)
+    data, _ = fetch(f'{REGISTRY}/token?scope=repository:{IMAGE}:pull&service=ghcr.io')
+    try:
+        auth = {'Authorization': f"Bearer {json.loads(data)['token']}"}  # a stranger's token: it may only read
+        data, _ = fetch(f'{REGISTRY}/v2/{IMAGE}/tags/list', auth)
+        tags = json.loads(data)['tags'] or []
+    except (ValueError, KeyError, TypeError):
+        raise CannotTell('The registry gave no real answer') from None
+    if not tags:
+        finds.append(f'The registry has no tag of {IMAGE}: nothing of the image is saved')
+
+    def part(digest, data=None):
+        """Saves the part named `digest` (asked for unless given); False when its bytes are not that fingerprint."""
+        path = os.path.join(blobs, digest.removeprefix('sha256:'))
+        if not os.path.exists(path):
+            if data is None:
+                data, _ = fetch(f'{REGISTRY}/v2/{IMAGE}/blobs/{digest}', auth)
+            if 'sha256:' + hashlib.sha256(data).hexdigest() != digest:
+                finds.append(f'A part of {IMAGE}, {digest}, does not match its fingerprint')
+                return False
+            with open(path, 'wb') as f:
+                f.write(data)
+        return True
+
+    def manifest(ref):
+        data, headers = fetch(f'{REGISTRY}/v2/{IMAGE}/manifests/{ref}', {**auth, 'Accept': ', '.join(MANIFESTS)})
+        digest = headers.get('Docker-Content-Digest') or 'sha256:' + hashlib.sha256(data).hexdigest()
+        kind = (headers.get('Content-Type') or '').split(';')[0]
+        if part(digest, data):
+            body = json.loads(data)
+            for child in body.get('manifests') or []:
+                manifest(child['digest'])
+            for p in [body['config']] if body.get('config') else []:
+                part(p['digest'])
+            for p in body.get('layers') or []:
+                part(p['digest'])
+        return {'mediaType': kind, 'digest': digest, 'size': len(data)}
+
+    index = []
+    for tag in tags:
+        m = manifest(tag)
+        m['annotations'] = {'io.containerd.image.name': f'{IMAGE_NAME}:{tag}', 'org.opencontainers.image.ref.name': tag}
+        index.append(m)
+    write_json(os.path.join(folder, 'oci-layout'), {'imageLayoutVersion': '1.0.0'})
+    write_json(os.path.join(folder, 'index.json'), {'schemaVersion': 2, 'mediaType': OCI_INDEX, 'manifests': index})
+
+
+def check_image(to, finds, load=False):
+    """Each saved part against its own name; with `load`, Docker loads them all under CHECK_NAME, and they are removed."""
+    folder = os.path.join(to, 'image')
+    blobs = os.path.join(folder, 'blobs', 'sha256')
+    for name in sorted(os.listdir(blobs)) if os.path.isdir(blobs) else ():
+        if hash_file(os.path.join(blobs, name)) != name:
+            finds.append(f'image/blobs/sha256/{name} does not match its name')
+    if not load:
+        return
+    try:
+        with open(os.path.join(folder, 'index.json')) as f:
+            index = json.load(f)
+    except (OSError, ValueError):
+        finds.append('image/index.json cannot be read: no image to load')
+        return
+    names = {}
+    for m in index['manifests']:
+        tag = m['annotations']['org.opencontainers.image.ref.name']
+        names[tag] = f'{CHECK_NAME}:{tag}'
+        m['annotations'] = {'io.containerd.image.name': names[tag], 'org.opencontainers.image.ref.name': tag}
+    with tempfile.TemporaryFile() as tar:
+        with tarfile.open(fileobj=tar, mode='w') as t:
+            t.add(os.path.join(folder, 'oci-layout'), 'oci-layout')
+            data = json.dumps(index).encode()
+            info = tarfile.TarInfo('index.json')
+            info.size = len(data)
+            t.addfile(info, io.BytesIO(data))
+            t.add(os.path.join(folder, 'blobs'), 'blobs')
+        tar.seek(0)
+        r = subprocess.run(['docker', 'load'], stdin=tar, capture_output=True, text=True, timeout=1800)
+    said = r.stdout + r.stderr
+    for tag, name in names.items():
+        if r.returncode or not re.search(rf'Loaded image: (\S+/)?{re.escape(name)}$', said, re.M):
+            finds.append(f'The saved image {tag} did not load: {said.strip()[-200:] or "Docker said nothing"}')
+    for name in names.values():
+        subprocess.run(['docker', 'image', 'rm', name], capture_output=True, timeout=300)
+
+
 def refs(where):
     """{ref: commit} of a repo, a bundle or an address."""
     if where.endswith('.bundle'):
@@ -263,13 +360,15 @@ def save(to):
     save_repo(to, finds)
     save_texts(to, finds)
     save_releases(to, finds)
+    save_image(to, finds)
     write_sums(to)
     return tell(finds, f'Saved in {to}; every fingerprint matches.')
 
 
-def verify(to):
+def verify(to, load=False):
     finds = []
     check_sums(to, finds)
+    check_image(to, finds, load)
     return tell(finds, f'{to} still matches its fingerprints.')
 
 
@@ -280,12 +379,13 @@ def main(argv=None):
     s.add_argument('--to', default=os.path.join('~', 'kaijuflow-saved', time.strftime('%Y-%m-%dT%H%MZ', time.gmtime())))
     v = sub.add_parser('verify')
     v.add_argument('dir')
+    v.add_argument('--load', action='store_true')
     a = p.parse_args(argv)
     try:
         if a.what == 'save':
             return save(os.path.abspath(os.path.expanduser(a.to)))
         if a.what == 'verify':
-            return verify(os.path.abspath(a.dir))
+            return verify(os.path.abspath(a.dir), a.load)
     except CannotTell as e:
         print(f'Cannot tell: {e}', file=sys.stderr)
         return 2
