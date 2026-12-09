@@ -74,6 +74,12 @@ class TheOneWayTest(AppGuardCase):
         self.assertTrue(appguard.is_app(GITHUB))
         self.assertEqual(appguard.CLONE, cleancopy.FOLDER)
 
+    def test_a_git_or_push_option_that_changes_what_runs(self):
+        """#761: another Git's programs (--exec-path) or another program at the other end run after the hook has passed."""
+        self.refuses(f'git --exec-path={self.top} -C ~/code/Codename-Kaiju push origin main', 'git -C ~/code/Codename-Kaiju --no-replace-objects push origin main',
+                     'git -C ~/code/Codename-Kaiju push --receive-pack=x origin main', 'git -C ~/code/Codename-Kaiju push --exec=x origin main', why='a setting')
+        self.allows('git -C ~/code/Codename-Kaiju push -q origin main', 'git -C ~/code/Codename-Kaiju push --dry-run origin main')
+
     def test_a_hook_that_is_gone_or_changed(self):
         hook = f'{self.app}/.git/hooks/pre-push'
         os.chmod(hook, 0o644)
@@ -243,9 +249,54 @@ class GhTest(AppGuardCase):
         self.refuses('gh issue comment 5 -R "$(cat repo)" -b x', 'gh issue comment 5 -R "$repo" -b x', 'gh api -X POST "repos/$repo/issues" -f title=x', 'gh api -X PUT repositories/123/contents/a.md -f content=x',
                      f"gh alias set z 'api -X PUT repos/{APP}/contents/a.md'", why='written out')
 
+    def test_the_accounts_page_and_gists_get_the_clean_test(self):
+        """#761: the account's name, bio and links, and its gists (a secret one too: its address is enough), are public beside the app."""
+        for name, text in (('bad.md', f'It was {OLD}.'), ('good.md', 'Better now.')):
+            with open(f'{self.lair}/{name}', 'w') as f:
+                f.write(text)
+        self.refuses(f'gh api -X PATCH user -f bio={OLD}', f'gh api user/social_accounts -f account_urls[]=https://x.example/{OLD}', 'gh gist create --public bad.md',
+                     'gh gist create bad.md', 'gh gist edit abc -a bad.md', f'gh gist create -d {OLD} good.md', 'gh api gists -F files[a.md][content]=@bad.md',
+                     f'gh api -X PATCH gists/abc -f description={OLD}', why='clean test says no')
+        self.allows('gh gist create good.md', 'gh api -X PATCH user -f bio=Better', 'gh gist list', 'gh gist view abc', 'gh api user', 'gh api gists/abc')
+
+    def test_a_text_file_that_is_no_plain_file_is_refused(self):
+        """#761: a link to stdin or a named pipe reads what a heredoc gives it, which the clean test never saw."""
+        os.symlink('/dev/stdin', f'{self.lair}/in.md')
+        os.mkfifo(f'{self.lair}/pipe.md')
+        self.refuses(f'gh issue comment 5 -R {APP} -F in.md', f"gh issue comment 5 -R {APP} -F pipe.md <<'E'\n{OLD}\nE", f'gh api repos/{APP}/issues -F body=@in.md',
+                     why='cannot be read')
+        os.makedirs(f'{self.lair}/docs')
+        self.allows(f'gh label create docs -R {APP}')  # a word that is also a folder's name
+
     def test_a_clean_test_that_cannot_run_says_no(self):
         os.remove(f'{self.home}/{cleansearch.PRIVATE_WORDS[2:]}')
         self.refuses(f'gh issue comment 5 -R {APP} -b x', why='could not run')
+
+
+class AnotherRepoMadePublicTest(AppGuardCase):
+    """#761: the Lair made public, or pushed into a new public repo, shows everything old under the new account in one command."""
+    LAIR = 'OffbeatOrphan/Lair-of-the-Monsters'
+
+    def test_no_other_repo_is_made_public(self):
+        lair = self.LAIR
+        self.refuses(f'gh repo edit {lair} --visibility public --accept-visibility-change-consequences', 'gh repo edit --visibility=public --accept-visibility-change-consequences',
+                     f'gh api -X PATCH repos/{lair} -F private=false', 'gh api -X PATCH repos/{owner}/{repo} -f visibility=public', f'gh api --method PATCH /repos/{lair} -F private=0',
+                     'gh repo create OffbeatOrphan/spare --public --source=. --push', 'gh repo create spare --public', 'gh api user/repos -f name=spare',
+                     'gh api -X POST orgs/x/repos -f name=spare -F private=false', f'gh api repos/{lair}/generate -f owner=x -f name=spare',
+                     "gh api graphql -f query='mutation { createRepository(input: {name: \"spare\", visibility: PUBLIC}) { clientMutationId } }'", why='public')
+
+    def test_private_stays_fine_and_the_app_may_go_public(self):
+        lair = self.LAIR
+        self.allows(f'gh repo edit {lair} --visibility private', 'gh repo create OffbeatOrphan/spare --private', 'gh api user/repos -f name=spare -F private=true',
+                    f'gh api -X PATCH repos/{lair} -f description=x', f'gh api repos/{lair}/generate -f owner=x -f name=spare -F private=true',
+                    f'gh repo edit {APP} --visibility public --accept-visibility-change-consequences', f'gh api -X PATCH repos/{APP} -F private=false',
+                    f'gh api repos/{lair}/issues/5/comments -f body="{OLD} goes to {APP} as Codename-Kaiju"')
+
+    def test_another_repo_never_takes_the_apps_name(self):
+        """Renamed, made from a template or moved to the app's name, the Lair would be at the app's address."""
+        lair = self.LAIR
+        self.refuses(f'gh api -X PATCH repos/{lair} -f name=Codename-Kaiju', f'gh api repos/{lair}/generate -f owner=OffbeatOrphan -f name=Codename-Kaiju -F private=true',
+                     f'gh api repos/{lair}/transfer -f new_owner=OffbeatOrphan -f new_name=codename-kaiju', why='without the check before a push')
 
 
 class HookTest(AppGuardCase):

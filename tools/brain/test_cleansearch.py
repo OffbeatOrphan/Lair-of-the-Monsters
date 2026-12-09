@@ -1,5 +1,6 @@
 """cleansearch.py, the clean test (#752): a planted word of every kind is found, wherever it is; a search that cannot run says no.
 The words here are made up; only WordListTest reads the real list."""
+import base64
 import bz2
 import gzip
 import io
@@ -7,12 +8,14 @@ import json
 import lzma
 import os
 import shutil
+import struct
 import subprocess
 import sys
 import tarfile
 import tempfile
 import unittest
 import zipfile
+import zlib
 from unittest import mock
 
 import cleansearch
@@ -234,6 +237,17 @@ class FilesAndTextTest(SearchCase):
             with self.subTest(text):
                 self.assertEqual(self.found(name, text), [])
 
+    def test_a_real_key_with_a_made_up_row_beside_it_is_found(self):
+        """#761: a test's own key is one sign over and over or a row of them; a real key with such a row added is still a key."""
+        real = 'Ab3dE6gH9jK2mN5pQ8sT1vW4yZ7bC0eF3hJ6'
+        for text, what in (('ghp_' + real + 'deadbeef', 'a GitHub token'), ('sk-' + real[:24] + '0123456789', "another service's key"),
+                           ('apikey=' + '3f9a1cb7d204e6b7d204e6aaaaaaaa5a', 'a key in')):
+            with self.subTest(text):
+                self.assertIn(what, ''.join(search(Text('the notes', text))))
+        for text in ('ghp_' + 'x' * 36, 'sk-0123456789' + 'a' * 14, 'apikey=' + 'deadbeef' * 4, 'token: ' + '0' * 40):
+            with self.subTest(text):
+                self.assertEqual(search(Text('the notes', text)), [])
+
     def test_a_private_name_of_three_words_is_looked_for_only_whole(self):
         """A project's name, of ordinary words that are on every page (#754). A person's, of two words, is looked for word by word."""
         with open(os.path.join(self.home, cleansearch.PRIVATE_WORDS[2:]), 'a') as f:
@@ -243,9 +257,42 @@ class FilesAndTextTest(SearchCase):
         self.one(search(Text('the notes', 'for Hale')), 'a part of a private name')
 
     def test_a_word_written_another_way_is_found(self):
-        for text in ('mothra%20wing', 'mothra&#45;wing', 'mothra​wing', 'ｍｏｔｈｒａwing', 'mothra\n// wing', "'mothra' + 'wing'"):
+        for text in ('mothra%20wing', 'mothra&#45;wing', 'mothra​wing', 'ｍｏｔｈｒａwing', 'mothra\n// wing', "'mothra' + 'wing'",
+                     'mothra%2520wing', 'Mothra\\u0057ing', 'Mothra\\x57ing', 'Mothra\\u{57}ing', '\\u004dothra\\u0020\\u0057ing'):  # #761: escapes
             with self.subTest(text):
                 self.assertIn('the notes:1: the old name', ''.join(search(Text('the notes', text))))
+
+    def test_a_word_split_by_a_long_space_or_by_markup_is_found(self):
+        """#761: a wordmark in a picture's text parts, a table's padding, a list over indented lines."""
+        for text in ('Mothra        Wing', '["Mothra",\n            "Wing"]'):
+            with self.subTest(text):
+                self.assertIn('the notes:1: the old name', ''.join(search(Text('the notes', text))))
+        for name, data in (('a.svg', '<text><tspan x="0">Mothra</tspan><tspan class="b">Wing</tspan></text>'), ('a.html', 'Mothra<b>Wing</b>')):
+            with self.subTest(data):
+                self.assertIn('the old name', ''.join(self.found(name, data)))
+        self.assertEqual(self.found('a.html', '<h1>Mothra</h1>\n<p>The wing is</p>'), [])
+
+    def test_a_word_with_accents_or_letters_of_another_alphabet_is_found(self):
+        """#761: ä for a, a Cyrillic о or a Greek α for o and a: they look the same to a reader."""
+        for text in ('Mothrä Wing', 'Mоthra Wing', 'Mothrα Wіng', 'MOTHRA WΙNG'):
+            with self.subTest(text):
+                self.assertIn('the notes:1: the old name', ''.join(search(Text('the notes', text))))
+        self.assertIn('the notes:1: a private name', search(Text('the notes', 'Joséphine Blöggs')))
+        self.assertEqual(search(Text('the notes', 'Città, Ведьма, Ελλάδα, naïve')), [])
+
+    def test_a_word_in_base64_is_found(self):
+        """#761: a picture written into a style sheet as a data: address, an address or a key packed the same way."""
+        svg = base64.b64encode(b'<svg><text>MothraWing</text></svg>').decode()
+        self.assertIn('the old name', ''.join(self.found('src/a.css', f'a {{ background: url("data:image/svg+xml;base64,{svg}") }}')))
+        for words, what in (('kim@gojira.net', 'an email address'), (KEY, 'a key or a login of the test folder'),
+                            ('for Josephine Bloggs', 'a private name'), ('MothraWing', 'the old name')):
+            with self.subTest(words):
+                for packed in (base64.b64encode(words.encode()), base64.urlsafe_b64encode(b'..' + words.encode()), base64.b64encode(b'.' + words.encode())):
+                    finds = search(Text('the notes', f'x = "{packed.decode()}";'))
+                    self.assertIn(what, ''.join(finds))
+                    self.assertNotIn('gojira', ''.join(finds))
+        lock = '"integrity": "sha512-' + base64.b64encode(bytes(range(7, 71))).decode() + '"\n'
+        self.assertEqual(search(Text('package-lock.json', lock * 3 + 'aGVsbG8gd29ybGQsIGhlbGxvIHRoZXJl')), [])
 
     def test_a_word_inside_an_archive_is_found(self):
         zipped = io.BytesIO()
@@ -257,6 +304,35 @@ class FilesAndTextTest(SearchCase):
             with self.subTest(name):
                 self.assertTrue(any('the old name' in f for f in self.found(name, data)))
         self.one(self.found('a.gz', gzip.compress(word)[:-12]), 'a.gz: could not be looked into')
+
+    @unittest.skipUnless(shutil.which('7z'), '7z is not on this computer')
+    def test_a_word_inside_a_7z_or_rar_that_opens_is_found(self):
+        """#761: a 7z or rar is opened with 7z when it opens; one that does not (a part of a set, a locked one) is read as bytes, as before."""
+        os.makedirs(f'{self.top}/in')
+        with open(f'{self.top}/in/notes.txt', 'w') as f:
+            f.write('MothraWing ' * 50)
+        subprocess.run(['7z', 'a', '-mx=9', f'{self.top}/a.7z', f'{self.top}/in/notes.txt'], check=True, capture_output=True)
+        with open(f'{self.top}/a.7z', 'rb') as f:
+            packed = f.read()
+        self.assertNotIn(b'Mothra', packed)
+        self.assertIn("a.7z: notes.txt:1: the old name", ''.join(self.found('a.7z', packed)))
+        self.assertEqual(self.found('a.7z', packed[:len(packed) // 2]), [])
+
+    def test_text_packed_in_a_picture_or_a_pdf_is_found(self):
+        """#761: a picture's packed notes (zTXt, iTXt), as a drawing program writes the author or a comment, and a PDF's pages."""
+        def chunk(kind, body):
+            return struct.pack('>I', len(body)) + kind + body + struct.pack('>I', zlib.crc32(kind + body))
+
+        def png(*chunks):
+            return b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', struct.pack('>IIBBBBB', 1, 1, 8, 0, 0, 0, 0)) + b''.join(chunks) + chunk(b'IEND', b'')
+        for name, data, what in (('a.png', png(chunk(b'zTXt', b'Comment\0\0' + zlib.compress(b'MothraWing'))), 'the old name'),
+                                 ('a.png', png(chunk(b'iTXt', b'Author\0\1\0en\0Author\0' + zlib.compress(b'kim@gojira.net'))), 'an email address'),
+                                 ('a.pdf', b'%PDF-1.4\n1 0 obj <</Filter /FlateDecode /Length 29>> stream\n' + zlib.compress(b'BT (MothraWing) Tj ET')
+                                  + b'\nendstream\nendobj\n', 'the old name')):
+            with self.subTest(name):
+                self.assertIn(what, ''.join(self.found(name, data)))
+        self.assertEqual(self.found('a.png', png(chunk(b'iTXt', b'Title\0\0\0\0\0An app'), chunk(b'IDAT', zlib.compress(b'\0\0')))), [])
+        self.one(self.found('a.png', png(chunk(b'zTXt', b'Comment\0\0' + zlib.compress(b'MothraWing')[:-3]))), 'could not be looked into')
 
     def test_in_other_peoples_files_only_unmistakable_words_count(self):
         theirs = '// the owner said "make it quick", Josephine, mw-x -----BEGIN PRIVATE KEY'

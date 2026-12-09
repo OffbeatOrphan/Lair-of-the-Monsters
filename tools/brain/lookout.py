@@ -11,7 +11,8 @@ Exit 0: all of it was looked at, and nothing was found. 1: finds; the owner is a
 `due`, and the owner is alerted when a day has gone by without a whole look. Until it is switched on it never alerts.
 
 It looks at every branch, tag and pull request with all their commits and files; the texts and comments of the repo, its pull
-requests, tickets, commits and Releases; the Releases' files; and the account's own page. Not at the image (searched before a
+requests, tickets, commits and Releases; its labels and milestones; the Releases' files; and the account's own page and gists with
+their files. Another public repo of the account is a find: it cannot read them all, and anything old there leads to the app (#761). Not at the image (searched before a
 Version is published), the logs of GitHub's tests, or a commit no branch holds any more. A wiki, discussions, projects or a website
 it cannot read: that one is on is a find.
 """
@@ -43,7 +44,7 @@ DAY = 24 * 3600
 FEW = 4  # tries, an hour of them: a laptop that just woke up has no wifi yet
 CUT_OFF = 'the look was cut off before its end'
 
-# 15 minutes: a look asks GitHub about ten things, and without a login it answers 60 an hour
+# 15 minutes: a look asks GitHub about a dozen things, and without a login it answers 60 an hour
 TIMER = '''[Unit]
 Description=Run kf-lookout every 15 minutes
 
@@ -154,6 +155,10 @@ def pages(tmp):
         comments.append('pulls/comments')
     if repo.get('has_pull_requests', True) or repo.get('has_issues'):
         comments.append('issues/comments')
+    for label in ask(f'/repos/{REPO}/labels', list):
+        yield from texts(f"the label {label.get('name')}", label)
+    for milestone in ask(f'/repos/{REPO}/milestones', list):
+        yield from texts(f"the milestone {milestone.get('number')}", milestone)
     for ticket in ask(f'/repos/{REPO}/issues', list):
         if 'pull_request' not in ticket:
             yield from texts(f"ticket #{ticket['number']}", ticket)
@@ -179,11 +184,32 @@ def releases(tmp):
                 f.write(data)
 
 
+def account(tmp):
+    """The account's other public repos, a find each as it cannot read them, and its gists with their files (#761)."""
+    owner = REPO.split('/')[0]
+    for repo in ask(f'/users/{owner}/repos', list):
+        if repo['full_name'].lower() != REPO.lower():
+            yield f"{repo['full_name']}: another public repo of the account. The lookout does not read it, and anything old there leads to the app"
+    top = os.path.join(tmp, 'gists')
+    for gist in ask(f'/users/{owner}/gists', list):
+        yield from texts(f"the gist {gist['id']}", gist)
+        for file in gist['files'].values():
+            data, _ = fetch(file['raw_url'])
+            if 'size' in file and len(data) != file['size']:
+                raise CannotTell(f"GitHub gave only a part of {file['filename']} of the gist {gist['id']}")
+            folder = os.path.join(top, f"gist {gist['id']}")
+            if not os.path.isdir(top):
+                yield cleansearch.Files(top)  # searched later, with all that is in it by then
+            os.makedirs(folder, exist_ok=True)
+            with open(os.path.join(folder, file['filename'].replace('/', '_')), 'xb') as f:
+                f.write(data)
+
+
 def look():
     """(every find in what is public, why a part of it could not be read). What could be read is searched either way."""
     things, finds, why = [], [], []
     with tempfile.TemporaryDirectory(prefix='kf-lookout-') as tmp:
-        for part in (code, pages, releases):
+        for part in (code, pages, releases, account):
             try:
                 for thing in part(tmp):
                     (finds if isinstance(thing, str) else things).append(thing)

@@ -23,9 +23,12 @@ private notes); every key and login the test folder holds; anything shaped like 
 address; and the owner's words in quotes. Those
 sources are read at each search, and one that is missing means it cannot run. A key, an address or a private name is never shown.
 
-It opens tar, zip, gzip, bzip2, xz and zstd files, one inside the other. Of a rar, a 7z or a picture it reads the bytes as they are.
+It opens tar, zip, gzip, bzip2, xz and zstd files, one inside the other, and a 7z or rar when 7z opens it (else it reads its bytes as
+they are: a part of a set, a locked one). Of a picture it reads the bytes as they are, and the text a PNG or a PDF holds packed.
+In a text of ours it also reads what is written in base64 (a run of 12 or more signs, not of letters alone).
 """
 import argparse
+import base64
 import bz2
 import dataclasses
 import fnmatch
@@ -37,13 +40,16 @@ import lzma
 import os
 import re
 import stat
+import struct
 import subprocess
 import sys
 import tarfile
+import tempfile
 import tokenize
 import unicodedata
 import urllib.parse
 import zipfile
+import zlib
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 LAIR = os.path.dirname(os.path.dirname(HERE))
@@ -53,10 +59,13 @@ TEST_DIR = '~/kaijuflow-test'  # never another one: an agent's TEST_DIR must not
 KEY_FILE = 'indexers.json'
 STAND_IN = ('OffbeatOrphan', '282180860+OffbeatOrphan@users.noreply.github.com')  # the public commits' author: no find
 
-GAP = '[^a-z0-9]{0,6}'
+# Between a name's parts: up to six signs, each a run of spaces and line ends however long, a markup tag (<tspan x="0">), or another
+# sign. Possessive, so that a long run of spaces is never tried in all its ways (#761).
+GAP = r'(?:\s++|<[^<>]{0,100}+>|[^a-z0-9\s]){0,6}+'
 SHORTEST_KEY = 10  # as backup.sh: a shorter value is a setting or a common word
 SHORT, RUN = 6, 8  # in a binary file, a match under SHORT letters counts only in RUN readable ones: else it is there by chance
 DEEPEST = 8
+BASE64 = re.compile(rb'[A-Za-z0-9+/]{12,}={0,2}|[A-Za-z0-9_-]{12,}={0,2}')  # a run long enough to hold the old name
 
 
 @dataclasses.dataclass(frozen=True)
@@ -173,7 +182,12 @@ KEYS = (('a private key', re.compile(rb'-----BEGIN [A-Z ]*PRIVATE KEY')),
         ('a key in an address or a setting', re.compile(rb'(?i)(?:api_?key|r|token|secret|passw(?:or)?d)["\']?\s*[=:]\s*["\']?([0-9a-f]{32}|[0-9a-f]{40})\b')),
         ('a login token', re.compile(rb'\beyJ[\w-]{15,}\.eyJ[\w-]{15,}\.[\w-]{20,}')))
 KNOWN = {'tests/unit/fixtures/self-signed-key.pem': 'a private key'}  # made for that test, which starts a server with it
-MADE_UP = re.compile(rb'(?i)(.)\1{7}|0123456789|deadbeef')  # a test's own key: one character over and over, or a row of them
+MADE_UP = re.compile(rb'(?i)(.)\1{7,}|0123456789|deadbeef')  # a test's own key: one character over and over, or a row of them
+
+
+def made_up(key):
+    """Whether a key is a test's own: such rows are half of it or more. A real key with a row added stays a key (#761)."""
+    return 2 * sum(len(m[0]) for m in MADE_UP.finditer(key)) >= len(key)
 
 # Anybody's email address. What comes before the @ is read apart (`emails`): a pattern for it would take forever on a long line.
 EMAIL = re.compile(rb"(?<=[a-z0-9._%+'-])@((?:[a-z0-9](?:[a-z0-9-]{0,62}\.))+(?:xn--[a-z0-9-]{2,}|[a-z]{2,24}))(?![a-z0-9])([a-z0-9.-]*)")
@@ -232,10 +246,31 @@ def quotes(path, text):
 
 # --------------------------------------------------------------------------- looking
 
+# Letters of other alphabets that look like a Latin one (#761): Cyrillic, then Greek
+LOOK_ALIKE = str.maketrans('АаВЕеКкМНОоРрСсТуХхІіЈјЅѕҮԁһӏԚԛԜԝ' 'ΑΒΕΖΗΙΚΜΝΟοΡΤΥΧαικνρυχ',
+                           'AaBEeKkMHOoPpCcTyXxIiJjSsYdhlQqWw' 'ABEZHIKMNOoPTYXaikvpux')
+
+
+ESCAPE = re.compile(r'\\u\{([0-9a-fA-F]{1,6})\}|\\u([0-9a-fA-F]{4})|\\x([0-9a-fA-F]{2})')  # \u0057, \u{57}, \x57
+
+
+def _unescaped(text):
+    """%20, %2520, &#45; and \\u0057 written out (#761: also twice packed, and code's escapes)."""
+    for _ in range(3):
+        before = text
+        text = ESCAPE.sub(lambda m: chr(min(int(m[1] or m[2] or m[3], 16), 0x10FFFF)), html.unescape(urllib.parse.unquote(text)))
+        if text == before:
+            break
+    return text
+
+
 def _plain(text):
-    """The text as a reader sees it: %20 and &#45; written out, look-alike letters and signs made plain, unseen ones gone."""
-    text = unicodedata.normalize('NFKC', html.unescape(urllib.parse.unquote(text)))
-    return ''.join(c for c in text if unicodedata.category(c) != 'Cf') if not text.isascii() else text
+    """The text as a reader sees it: %20, &#45; and \\u0057 written out, look-alike letters and signs made plain, accents and unseen
+    signs gone."""
+    text = unicodedata.normalize('NFKC', _unescaped(text))
+    if text.isascii():
+        return text
+    return ''.join(c for c in unicodedata.normalize('NFKD', text) if unicodedata.category(c) not in ('Cf', 'Mn')).translate(LOOK_ALIKE)
 
 
 def _opened(data):
@@ -249,12 +284,62 @@ def _opened(data):
     if data.startswith(b'\x28\xb5\x2f\xfd'):
         from compression import zstd  # Python 3.14; without it the file cannot be looked into
         return [(None, zstd.decompress(data))]
+    if data.startswith((b'Rar!\x1a\x07', b'7z\xbc\xaf\x27\x1c')):
+        return _seven(data)
     if data[257:262] == b'ustar':
         return _tar(io.BytesIO(data))
     if zipfile.is_zipfile(io.BytesIO(data)):
         with zipfile.ZipFile(io.BytesIO(data)) as z:
             return [(i.filename, z.read(i)) for i in z.infolist()]
     return None
+
+
+def _seven(data):
+    """[(name, bytes)] of a 7z or rar, opened by 7z (#761); None when it does not open (a part of a set, a locked or broken one,
+    no 7z here): then its bytes are read as they are."""
+    with tempfile.TemporaryDirectory(prefix='cleansearch-7z-') as tmp:
+        with open(os.path.join(tmp, 'packed'), 'wb') as f:
+            f.write(data)
+        out = os.path.join(tmp, 'out')
+        try:
+            done = subprocess.run(['7z', 'x', f'-o{out}', '-p-', '-y', '-bso0', '-bsp0', '--', os.path.join(tmp, 'packed')],
+                                  capture_output=True, stdin=subprocess.DEVNULL, timeout=300)
+        except (OSError, subprocess.TimeoutExpired):
+            return None
+        if done.returncode:
+            return None
+        held = []
+        for folder, _, names in os.walk(out):
+            for name in names:
+                path = os.path.join(folder, name)
+                if stat.S_ISREG(os.lstat(path).st_mode):
+                    with open(path, 'rb') as f:
+                        held.append((os.path.relpath(path, out), f.read()))
+                else:
+                    held.append((os.path.relpath(path, out), os.fsencode(os.readlink(path)) if os.path.islink(path) else b''))
+        return held
+
+
+def _packed(data):
+    """[bytes] of the text a picture or a PDF holds packed (#761): a PNG's zTXt and iTXt notes, a PDF's FlateDecode streams. A PNG
+    note that does not unpack raises; a PDF stream that is no zlib is a picture or a font, and is left."""
+    out = []
+    if data.startswith(b'\x89PNG\r\n\x1a\n'):
+        at = 8
+        while at + 8 <= len(data):
+            size, kind = struct.unpack('>I4s', data[at:at + 8])
+            body, at = data[at + 8:at + 8 + size], at + 12 + size
+            if kind == b'zTXt':
+                out.append(zlib.decompress(body.split(b'\0', 1)[1][1:]))
+            elif kind == b'iTXt' and body.split(b'\0', 1)[1][:1] == b'\1':
+                out.append(zlib.decompress(body.split(b'\0', 1)[1][2:].split(b'\0', 2)[2]))
+    elif data.startswith(b'%PDF'):
+        for m in re.finditer(rb'(?<![a-z])stream\r?\n', data):
+            try:
+                out.append(zlib.decompressobj().decompress(data[m.end():], 1 << 26))
+            except zlib.error:
+                pass
+    return out
 
 
 def _tar(file):
@@ -290,8 +375,9 @@ class _Look:
             shown = shown[:at] + b'***' + shown[at + length:]
         self.finds[f"{shown.decode('utf-8', 'replace')}: {what}"] = None
 
-    def bytes(self, place, path, data, others=False):
-        """Look through `data` as it is, as a reader sees it, and, of a binary file, without its empty bytes (two-byte text)."""
+    def bytes(self, place, path, data, others=False, packed=False):
+        """Look through `data` as it is, as a reader sees it, and, of a binary file, without its empty bytes (two-byte text). Of a
+        text, what is written in base64 in it too (`packed`: this is such a part already)."""
         try:
             text = None if b'\0' in data else data.decode()
         except UnicodeDecodeError:
@@ -299,13 +385,32 @@ class _Look:
         views = [data]
         if text is None:
             views += [data.replace(b'\0', b'')] if b'\0' in data else []
-        elif not text.isascii() or '%' in text or '&' in text:
+        elif not text.isascii() or '%' in text or '&' in text or '\\' in text:
             views.append(_plain(text).encode('utf-8', 'surrogatepass'))
         for view in views:
             self.view(place, path, view, text is None, others)
+        if text and not packed and not others:  # other people's files: only theirs, and many
+            self.base64(place, path, data, others)
         if text and not others and not captured(path):
             for n, what in quotes(path, text):
                 self.found(f'{place}:{n}', what)
+
+    def base64(self, place, path, data, others):
+        """What runs of base64 in a text hold: a picture in a data: address, an address or a key packed so (#761). Read from each of
+        the first four signs, as a run may start inside a longer one."""
+        line, at = 1, 0
+        for m in BASE64.finditer(data):
+            if m[0].isalpha():
+                continue  # a long word or name in code: base64 of text holds a sign or a number, and reading each costs much
+            line, at = line + data.count(b'\n', at, m.start()), m.start()
+            run, decode = m[0].rstrip(b'='), base64.urlsafe_b64decode if re.search(rb'[-_]', m[0]) else base64.b64decode
+            for skip in range(4):
+                part = run[skip:len(run) - ((len(run) - skip) % 4 == 1)]
+                part += b'=' * (-len(part) % 4)
+                try:
+                    self.bytes(f'{place}:{line}, in base64', path, decode(part), others, packed=True)
+                except ValueError:
+                    pass
 
     def view(self, place, path, data, binary, others):
         low = data.lower()
@@ -347,7 +452,7 @@ class _Look:
                         self.found(where(m.start()), 'a part of a private name')
         for what, rx in KEYS:
             for m in rx.finditer(data):
-                if not MADE_UP.search(m[0]) and KNOWN.get(path) != what:
+                if not made_up(m[0]) and KNOWN.get(path) != what:
                     self.found(where(m.start()), what)
 
     def file(self, place, path, data, others=(), theirs=False, depth=0):
@@ -363,6 +468,8 @@ class _Look:
                 raise ValueError
             for name, held in inside or ():
                 self.member(place, path, name, held, others, theirs, depth + 1)
+            for held in _packed(data):
+                self.member(place, path, None, held, others, theirs, depth + 1)
         except Exception as e:  # noqa: BLE001  a broken or locked archive, or one this Python cannot open
             self.found(place, f'could not be looked into ({type(e).__name__})')
         self.bytes(place, path, data, theirs or mixed)
