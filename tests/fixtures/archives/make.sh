@@ -51,6 +51,7 @@ here=$PWD
   7z a -bd -mx0 "$here/rent-a-girlfriend-extras.7z" Extras         # Copy, one file: a folder of 2 extras
   7z a -bd -mx0 "$here/show-s01e01.7z" Show.S01E01.1080p.WEB.H264-GRP.mkv # one episode
   zip -q -0 "$here/stored.zip" Movie.mkv
+  zip -q -0 -P secret "$here/encrypted.zip" Movie.mkv                # ZipCrypto
   "$RAR" a -idq -ma5 -m0 -v1k "$here/rar5-stored.rar" Movie.mkv     # .part1.rar ... .part4.rar
   "$RAR" a -idq -ma5 -m3 "$here/rar5-compressed.rar" Packable.mkv
   "$RAR" a -idq -ma5 -m0 -psecret "$here/rar5-encrypted.rar" Movie.mkv     # data encrypted, names readable

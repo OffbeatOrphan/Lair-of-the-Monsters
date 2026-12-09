@@ -85,7 +85,7 @@ async function checkNzb(
 
   try {
     // Download and parse NZB
-    const { files, password } = await downloadAndParseNzb(nzbUrl, userAgent, indexerName, searchExitIp);
+    const { files, password, passwordFrom } = await downloadAndParseNzb(nzbUrl, userAgent, indexerName, searchExitIp);
 
     if (files.length === 0) {
       return {
@@ -287,7 +287,7 @@ async function checkNzb(
     // Pass only what AltMount streams; decided before any segment is sampled
     if (fileType === 'archive') {
       const names = { checked: extractFilename(fileToCheck.subject), parts: archiveFiles.map(f => extractFilename(f.subject)) };
-      const blockedBecause = whyAltMountCannotStream(archiveInfo, names, release, password);
+      const blockedBecause = whyAltMountCannotStream(archiveInfo, names, release, passwordFrom);
       if (blockedBecause) {
         log(`→ Blocked: ${blockedBecause}`);
         return {

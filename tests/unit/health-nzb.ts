@@ -42,7 +42,7 @@ let n = 0;
  * articles are missing. Returns the NZB URL, the news provider and the server
  * state (`reads`: ids whose bodies were read; `stats`: ids sampled with STAT).
  */
-export async function nzbWithNews(files: F[], { served = true, password, missing = [] }: { served?: boolean; password?: string; missing?: string[] } = {}) {
+export async function nzbWithNews(files: F[], { served = true, password, missing = [], url: urlOf = tag => `http://indexer.invalid/${tag}.nzb` }: { served?: boolean; password?: string; missing?: string[]; /** the NZB's URL, from a tag unique to this NZB */ url?: (tag: string) => string } = {}) {
   const tag = `t${++n}`;
   const articles = new Map<string, Buffer>();
   if (served) {
@@ -53,7 +53,7 @@ export async function nzbWithNews(files: F[], { served = true, password, missing
   }
   const news = await startFakeNntp({ articles });
   servers.push(news);
-  const url = `http://indexer.invalid/${tag}.nzb`;
+  const url = urlOf(tag);
   cacheNzbContent(url, nzbXml(files, tag, password));
   return { url, provider: news.provider(), state: news.state };
 }

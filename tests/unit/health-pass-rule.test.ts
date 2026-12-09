@@ -11,7 +11,7 @@ import assert from 'node:assert/strict';
 import { performHealthCheck } from '../../src/health/index.ts';
 import { archiveFixture, nzbWithNews, type F } from './health-nzb.ts';
 
-type Opts = { served?: boolean; password?: string; missing?: string[]; archiveInspection?: boolean };
+type Opts = { served?: boolean; password?: string; missing?: string[]; archiveInspection?: boolean; url?: (tag: string) => string };
 
 /** Health-check one NZB. */
 async function check(files: F[], { archiveInspection = true, ...opts }: Opts = {}) {
@@ -34,7 +34,7 @@ const plainPieces = (ext: string): F[] => [0, 1, 2].map(i => ({ name: `Movie.${e
 /** Number-named parts in an order that is not the volume order (a Scrambled set). */
 const scrambled = (parts: string[]): F[] => [2, 0, 3, 1].map((v, i) => fx(parts[v], `Movie.${10 + i}`));
 
-const verified: Array<[string, F[]]> = [
+const verified: Array<[string, F[], Opts?]> = [
   ['a stored RAR5 set in volume order', rar5Parts.map(p => fx(p))],
   ['a hash-named stored RAR5 set', rar5Parts.map((p, i) => fx(p, `a1b2c3d4e5f60718aa${i}`))],
   ['a Scrambled stored RAR5 set', scrambled(rar5Parts)],
@@ -48,11 +48,14 @@ const verified: Array<[string, F[]]> = [
   ['a hash-named stored RAR4 set named .partNNN.rar', rar4As(i => `1696c6a0b9e3f2d4c5.part00${i + 1}.rar`)],
   ['a stored RAR4 archive in one .rar', [fx('rar4-stored-single.rar', 'Movie.rar')]],
   ['a stored RAR4 set named old style in capitals', rar4As(i => (i ? `MOVIE.R0${i - 1}` : 'MOVIE.RAR'))],
+  // AltMount v0.4.0 streamed stored 7z with a locked header, taking the password from the NZB (#744).
+  ['a stored 7z with a locked, packed header and its password in the NZB', [fx('locked-packed-header.7z')], { password: 'secret' }],
+  ['a stored 7z with a locked header not packed and its password in the NZB', [fx('locked-plain-header.7z')], { password: 'secret' }],
 ];
 
-for (const [what, files] of verified) {
+for (const [what, files, opts] of verified) {
   test(`${what} is verified as a stored archive`, async () => {
-    const { result, stats } = await check(files);
+    const { result, stats } = await check(files, opts);
     assert.equal(result.status, 'verified_stored', result.message);
     assert.equal(result.playable, true);
     assert.equal(result.containerType, 'MKV');
@@ -73,6 +76,13 @@ const blocked: Array<[string, F[], string, Opts?]> = [
   ['an encrypted 7z', [fx('encrypted.7z')], 'Encrypted archive (no password)'],
   ['an encrypted 7z with its password in the NZB', [fx('encrypted.7z')], 'Encrypted archive (password in NZB)', { password: 'secret' }],
   ['a 7z with encrypted names', [fx('encrypted-names.7z')], 'Encrypted archive (no password)'],
+  ['a stored 7z with a locked header and no password', [fx('locked-packed-header.7z')], 'Encrypted archive (no password)'],
+  ['a stored 7z with a locked header and a wrong password in the NZB', [fx('locked-packed-header.7z')], 'Encrypted archive (password in NZB)', { password: 'not-it' }],
+  // AltMount reads the password from the NZB itself, not from its URL.
+  ['a stored 7z with a locked header and its password only in the URL (password=)', [fx('locked-packed-header.7z')], 'Encrypted archive (password only in the NZB URL)', { url: tag => `http://indexer.invalid/${tag}.nzb?password=secret` }],
+  ['a stored 7z with a locked header and its password only in the URL ({{…}})', [fx('locked-plain-header.7z')], 'Encrypted archive (password only in the NZB URL)', { url: tag => `http://indexer.invalid/${tag}{{secret}}.nzb` }],
+  ['a compressed 7z with a locked header and its password in the NZB', [fx('locked-compressed.7z')], 'Compressed archive', { password: 'secret' }],
+  ['an encrypted ZIP with its password in the NZB', [fx('encrypted.zip')], 'Encrypted archive (password in NZB)', { password: 'secret' }],
   ['an encrypted RAR5', [fx('rar5-encrypted.rar')], 'Encrypted archive (no password)'],
   ['an encrypted RAR5 with its password in the NZB', [fx('rar5-encrypted.rar')], 'Encrypted archive (password in NZB)', { password: 'secret' }],
   ['a RAR5 with encrypted names', [fx('rar5-encrypted-names.rar')], 'Encrypted archive (no password)'],

@@ -8,7 +8,7 @@
 
 import { parseStringPromise } from 'xml2js';
 import { proxyFetch, verifyProxyCircuit, ProxyCircuitAbortError } from '../proxy.js';
-import type { NzbFile, NzbParseResult } from './types.js';
+import type { NzbFile, NzbParseResult, PasswordSource } from './types.js';
 import { cacheNzbContent, getCachedNzbContent } from './nzbContentCache.js';
 
 /** Thrown when proxy IP changed between search and grab — grab must be skipped */
@@ -59,12 +59,14 @@ export async function downloadAndParseNzb(nzbUrl: string, userAgent: string, ind
 
   // Extract password from NZB <head> metadata
   let password: string | undefined;
+  let passwordFrom: PasswordSource | undefined;
   const headMeta = parsed.nzb?.head?.[0]?.meta;
   if (Array.isArray(headMeta)) {
     for (const meta of headMeta) {
       if (meta.$?.type === 'password' || meta.$?.name === 'password') {
         password = typeof meta === 'string' ? meta : (meta._ || '');
         if (password) {
+          passwordFrom = 'nzb';
           console.log(`  [health-check] NZB contains password metadata`);
         }
       }
@@ -76,6 +78,7 @@ export async function downloadAndParseNzb(nzbUrl: string, userAgent: string, ind
     const braceMatch = nzbUrl.match(/\{\{(.+?)\}\}/);
     if (braceMatch) {
       password = braceMatch[1];
+      passwordFrom = 'url';
       console.log(`  [health-check] NZB URL contains password pattern`);
     } else {
       try {
@@ -83,6 +86,7 @@ export async function downloadAndParseNzb(nzbUrl: string, userAgent: string, ind
         const urlPassword = urlObj.searchParams.get('password');
         if (urlPassword) {
           password = urlPassword;
+          passwordFrom = 'url';
           console.log(`  [health-check] NZB URL contains password parameter`);
         }
       } catch { /* ignore invalid URLs */ }
@@ -112,5 +116,5 @@ export async function downloadAndParseNzb(nzbUrl: string, userAgent: string, ind
     }
   }
 
-  return { files, password };
+  return { files, password, passwordFrom };
 }
