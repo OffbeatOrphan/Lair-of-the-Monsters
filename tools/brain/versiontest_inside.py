@@ -35,6 +35,7 @@ ROOT = os.environ.get('KF_STAND_IN_ROOT', '')  # only the tests set these two
 MINUTE = float(os.environ.get('KF_STAND_IN_MINUTE', 60))  # seconds
 PLACE = ROOT + '/etc/kaijuflow/place'
 HELPER = ROOT + '/usr/local/lib/kaijuflow/kaijuflow.py'
+RESCUE = os.path.join(os.path.dirname(HELPER), 'rescue.py')
 HELPER_UNIT = 'kaijuflow-helper.service'
 MARK = 'blank-machine-test'  # a file of this test's in both settings folders
 LOGIN = {'username': 'tester', 'password': 'the blank machine test'}  # made up, and gone with the machine's disk
@@ -143,6 +144,11 @@ def start_stand_in():
         say('The Releases list KaijuFlow will see: ' + ', '.join(rel['tag_name'] for rel in json.load(r)))
 
 
+def fingerprint(path):
+    with open(path, 'rb') as f:
+        return 'sha256:' + hashlib.sha256(f.read()).hexdigest()
+
+
 # --- The older Version, installed as on any laptop
 def get_docker():
     say('Getting Docker, from Ubuntu')
@@ -216,13 +222,13 @@ class Laptop:
     def wrong(self, version):
         """What is not as it must be with `version` (a Version file) running and the settings kept; '' when all is right."""
         runs = set(self.containers().values())
-        with open(HELPER, 'rb') as f:
-            helper = 'sha256:' + hashlib.sha256(f.read()).hexdigest()
         number = version['version']
         return '; '.join(words for words, right in (
             (f"{number}'s KaijuFlow and AltMount are not what runs",
              runs == {version[part].rpartition('@')[2] for part in ('kaijuflow', 'altmount')}),
-            (f"the Kaiju Version Helper is not {number}'s", helper == version['helper']),
+            (f"the Kaiju Version Helper is not {number}'s", fingerprint(HELPER) == version['helper']),
+            # its KEYS too: an update whose rescue program does not run passes on a laptop, and keeps the old one
+            (f"the rescue program is not {number}'s", fingerprint(RESCUE) == version['rescue']),
             ('a settings folder was not kept', all(os.path.exists(p) and read(p) == 'before' for p in self.marks())),
             ("KaijuFlow does not take the login made before the update", self.ask('login')),
             (f"there is no copy of {self.older['version']}'s settings",

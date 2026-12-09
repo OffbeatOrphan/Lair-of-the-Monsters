@@ -80,10 +80,10 @@ import searchrecord  # noqa: E402
 import starts  # noqa: E402
 import testbed  # noqa: E402
 import videolength  # noqa: E402
-import apprepo  # noqa: E402
 from common import DEFAULT_TEST_DIR  # noqa: E402
 
-apprepo.use('release')
+REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.append(os.path.join(REPO, 'release'))
 import versionfile  # noqa: E402
 
 DEFAULT_RUNS_ROOT = os.path.expanduser('~/kaijuflow-notes/brain-runs')
@@ -424,8 +424,8 @@ class RealIO:
         return searchrecord.tmdb_facts(pool.tmdb_getter(self.cfg['test_dir']), title)
 
     def search_flow_version(self, commit):
-        """Search Flow's rule version at the image's commit, read from the app's repo (searchrecord.search_flow_version)."""
-        return searchrecord.search_flow_version(self.repo, commit)
+        """Search Flow's rule version at the image's commit, read from this repo (searchrecord.search_flow_version)."""
+        return searchrecord.search_flow_version(os.path.dirname(os.path.abspath(__file__)), commit)
 
     def search_memory(self):
         """KaijuFlow's Search memory in its test copy after the check (config/search-memory.json), None when it has none."""
@@ -775,7 +775,6 @@ def list_base(cfg):
 
 IMAGE = 'kaijuflow:test'
 IMAGE_LABEL = 'kaijuflow.commit'
-REPO = apprepo.APP
 # The build inputs: every path the Dockerfile copies into the image (test_preflight.py holds the two in line), the Dockerfile,
 # and the two files that can change what a build gets to see (the image is built from `git archive HEAD`, see build_image).
 BUILD_INPUTS = ('Dockerfile', '.dockerignore', '.gitattributes', 'package.json', 'package-lock.json', 'tsconfig.json',
@@ -1458,7 +1457,7 @@ def copies_problems(cfg, io, rep, readable):
 
     # 5. every test copy has the sort and filter settings of the expected settings file
     path = cfg.get('expected_settings') or EXPECTED_SETTINGS_FILE
-    shown = os.path.relpath(path, apprepo.WORKSHOP) if os.path.abspath(path).startswith(apprepo.WORKSHOP + os.sep) else path
+    shown = os.path.relpath(path, REPO) if os.path.abspath(path).startswith(REPO + os.sep) else path
     try:
         expected = load_expected_settings(path)
         for side in testbed.SETTINGS_SIDES:  # per copy, so each sentence carries the apply command of its copy
@@ -1852,11 +1851,11 @@ def collect_check_visit(cfg, io, title, logbuf, plays=None, secrets=(), after=No
     once it holds the visit's search lines, for a bounded time (#416). A full
     check's play is then watched (`watch`, fullcheck.WATCHED or STOPPED_EARLY: RealIO.check_visit).
     While it runs, AltMount's pool metrics are read (`pool`, peaks.Poller, every cfg['altmount_poll_s']) and the visit
-    keeps their peak (`altmount_pool`, #379; None with no pool). `step(name)` is told each step of the visit as it starts
-    (#496): `list` and the log wait here, the others by io.check_visit (check_visit_answer, RealIO.check_visit)."""
+    keeps their peak (`altmount_pool`, #379; None with no pool), `plays` each read (`pool`, #468). `step(name)` is told
+    each step of the visit as it starts (#496): `list` and the log wait here, the others by io.check_visit (check_visit_answer, RealIO.check_visit)."""
     kind, vid, label = title[:3]
     t0 = io.now()
-    poller = peaks.Poller(pool, cfg.get('altmount_poll_s', peaks.POLL_S)).start() if pool else None
+    poller = peaks.Poller(pool, io.now, cfg.get('altmount_poll_s', peaks.POLL_S)).start() if pool else None
     try:
         step(VISIT_STEPS['list'])
         http = io.check_visit(kind, vid, cfg['browse_pause'], *([watch] if watch else []), step=step)
@@ -1873,7 +1872,7 @@ def collect_check_visit(cfg, io, title, logbuf, plays=None, secrets=(), after=No
     for c, text in ((KF_CONTAINER, kf_text), (ALTMOUNT_CONTAINER, be_text)):
         logbuf.setdefault(c, []).append(f'--- {label} {br.iso(t0)}\n{evidence.scrub(text, secrets)}')
     if plays is not None:
-        plays.append({'kf_text': kf_text, 'be_text': be_text})
+        plays.append({'kf_text': kf_text, 'be_text': be_text, 'pool': poller.samples if poller else []})
     hi = t1 + datetime.timedelta(seconds=GRACE_S)
     steps, unread = br.read_step_lines(kf_text)
     start_s, waited = http['play'].get('first_byte_s') if (http.get('play') or {}).get('plays') else None, None
@@ -1971,7 +1970,7 @@ def play_check(cfg, io, kind, steps):
              'machine': seen.get('machine'), 'tvdb': seen.get('tvdb'), 'stage': 'the draw', 'playing': None, 'viewer': [], 'replaced': [],
              'version': seen.get('version')}  # the Version the preflight judged the test image by (#558)
     logbuf, handle, failure, restore_signals = {}, None, None, lambda: None
-    check['plays'] = []  # both containers' lines per visit, for the evidence folders (never in raw.json)
+    check['plays'] = []  # both containers' lines and AltMount's pool reads per visit, for the evidence folders (never in raw.json)
     say = check_say(io, check)
     try:  # every exit from here on starts again what the preflight stopped (#560), a stop in the last seconds too
         say(f'{kind} {STARTED}')

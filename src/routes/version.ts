@@ -1,5 +1,6 @@
 /**
- * Version routes — /api/version (#576, spec #574), behind the login.
+ * Version routes — /api/version (#576, spec #574), behind the login, and only for KaijuFlow's own page (src/server.ts).
+ * What starts something must need a JSON body: that is what keeps another website's form from sending it.
  *   GET /api/version — { newest: { version, notes, line } } when the Kaiju Version Helper found a Version above the one
  *     KaijuFlow runs, else { newest: null }. `line` says whether every page shows "KaijuFlow <number> is out".
  *     Also how an update goes (#578, src/setup/updating.ts): `update`, under way or ended and not closed yet, for every
@@ -66,7 +67,7 @@ export function createVersionRoutes(deps: VersionDeps): Router {
     const version: unknown = req.body?.version;
     const phase = deps.updating.view()?.phase;
     if (phase === 'working' || phase === 'asks') {
-      if (phase === 'asks' && req.body.anyway === true) deps.updating.goOn();
+      if (phase === 'asks' && req.body?.anyway === true) deps.updating.goOn();
       res.json(answer());
       return;
     }

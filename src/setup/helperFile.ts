@@ -10,9 +10,8 @@
  * The file is data from outside KaijuFlow: each fact is used only when it has its expected form.
  */
 
-import fs from 'node:fs';
 import { privateV4 } from './installAddress.js';
-import { isVersion } from './newestVersion.js';
+import { isVersion, readJson } from './newestVersion.js';
 
 /** What the helper's file says, each fact only when it has its form; {} without the file. */
 export interface HelperFacts {
@@ -28,16 +27,7 @@ const ipv4 = new RegExp(`^${octet}\\.${octet}\\.${octet}\\.${octet}$`);
 
 /** Read the helper's file at `file`, fresh each time (the helper rewrites it when the laptop's address changes). */
 export function readHelperFile(file: string): HelperFacts {
-  let raw: unknown;
-  try {
-    const st = fs.lstatSync(file);
-    if (!st.isFile() || st.size > MAX_BYTES) return {};
-    raw = JSON.parse(fs.readFileSync(file, 'utf8'));
-  } catch {
-    return {};
-  }
-  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
-  const f = raw as Record<string, unknown>;
+  const f = readJson(file, MAX_BYTES);
   const facts: HelperFacts = {};
   if (typeof f.address === 'string' && ipv4.test(f.address) && privateV4(f.address)
     && Number.isInteger(f.port) && (f.port as number) >= 1 && (f.port as number) <= 65535) {

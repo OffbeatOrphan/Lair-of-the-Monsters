@@ -19,7 +19,6 @@ import time
 import unittest
 import unittest.mock
 
-import apprepo
 import common
 import guard
 
@@ -574,17 +573,17 @@ class PublishVersionTest(GuardCase):
                              'gh workflow list', 'gh run list --workflow publish-version.yml', 'gh workflow disable publish.yml'))
 
     def test_the_guard_knows_the_workflow_by_its_real_name_and_file(self):
-        with open(os.path.join(apprepo.APP, '.github', 'workflows', 'publish-version.yml')) as f:
+        with open(os.path.join(HERE, '..', '..', '.github', 'workflows', 'publish-version.yml')) as f:
             self.assertIn(f'\nname: {guard.PUBLISHING_WORKFLOW_NAME}\n', f.read())
         self.assertIn('publish-version.yml', guard.PUBLISHING_WORKFLOW_FILES)
 
     def test_the_guard_knows_the_image_by_its_real_name(self):
-        apprepo.use('release')
-        import versionfile
-        self.assert_refused((f'docker push {versionfile.IMAGE}:0.1.0',))
+        with open(os.path.join(HERE, '..', '..', 'release', 'versionfile.py')) as f:
+            image = re.search(r"^IMAGE = '(.+)'$", f.read(), re.M)[1]
+        self.assert_refused((f'docker push {image}:0.1.0',))
 
-    def test_the_guard_works_with_no_app_beside_it(self):
-        """After the split (#718) the app is another checkout: a guard that could not start would let every command through."""
+    def test_the_guard_starts_without_the_apps_files(self):
+        """A guard that could not start would let every command through, so it needs only its own three files."""
         alone = os.path.join(self.home, 'alone')
         os.makedirs(alone)
         for name in ('guard.py', 'common.py', 'shellread.py'):
@@ -593,20 +592,6 @@ class PublishVersionTest(GuardCase):
             r = subprocess.run([sys.executable, '-I', os.path.join(alone, 'guard.py')], capture_output=True, text=True,
                                input=json.dumps({'tool_name': 'Bash', 'tool_input': {'command': command}, 'cwd': self.home}))
             self.assertEqual(r.returncode, code, r.stderr)
-
-    def test_the_owners_own_settings_start_it_for_the_apps_checkouts_only(self):
-        """`guard.py --app`, in ~/.claude/settings.json once the app has a repo of its own (#718): its public checkouts hold no
-        .claude folder. A checkout with the guard in it starts its own, and other projects are left alone."""
-        app, both, other = (os.path.join(self.home, d) for d in ('app', 'both', 'other'))
-        for path in ('app/release/versionfile.py', 'app/src/play/x.ts', 'both/release/versionfile.py', 'both/tools/brain/guard.py', 'other/x'):
-            os.makedirs(os.path.dirname(os.path.join(self.home, path)), exist_ok=True)
-            open(os.path.join(self.home, path), 'w').close()
-        for project, cwd, code in ((app, app, 2), (app, '/tmp', 2), (other, app + '/src/play', 2), (both, both, 0), (other, other, 0), (None, app, 2)):
-            for command, want in (('git push --tags', code), ('git status', 0)):
-                env = {'HOME': self.home, 'PATH': os.environ['PATH'], **({'CLAUDE_PROJECT_DIR': project} if project else {})}
-                r = subprocess.run([sys.executable, '-I', os.path.join(HERE, 'guard.py'), '--app'], capture_output=True, text=True, env=env,
-                                   input=json.dumps({'tool_name': 'Bash', 'tool_input': {'command': command}, 'cwd': cwd}))
-                self.assertEqual(r.returncode, want, (project, cwd, command, r.stderr))
 
     def test_pushing_kaijuflows_image_is_refused(self):
         """Only the publishing workflow pushes KaijuFlow's image (spec #554, story 43; #554 review): a push from this machine

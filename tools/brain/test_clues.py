@@ -16,7 +16,6 @@ from unittest import mock
 from urllib.parse import parse_qs, urlparse
 
 import allowance
-import apprepo
 import brainrun
 import clues
 import diagnosis
@@ -730,7 +729,7 @@ class AfterACheckTest(unittest.TestCase):
 
 YEARLESS = os.path.join(HERE, 'fixtures', '2026-12-01-yearless')
 ANSWERS = os.path.join(YEARLESS, 'live-answers')  # the live answers of 2026-12-01, trimmed (README.md)
-APP_ANSWERS = os.path.join(apprepo.APP, 'tests', 'fixtures', 'indexer-answers')  # DrunkenSlug's is the app's, whose tests read it too
+APP_ANSWERS = os.path.join(os.path.dirname(os.path.dirname(HERE)), 'tests', 'fixtures', 'indexer-answers')  # DrunkenSlug's is the app's, whose tests read it too
 SHRIDHUU = '[Shridhuu] Battle Through the Heavens Movie - Battle of the Two Emperors [1080p HEVC + DDP2.0, AAC2.0]'
 
 

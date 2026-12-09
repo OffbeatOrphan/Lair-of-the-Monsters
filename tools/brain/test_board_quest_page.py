@@ -240,6 +240,10 @@ class Barriers(unittest.TestCase):
         closed = bqp.barrier_art(False).split('<g class="lock"')[1]
         self.assertNotIn('5.6', closed)
 
+    def test_the_path_s_line_passes_behind_a_spec_s_open_tickets(self):
+        mini = re.search(r'\.mini\{([^}]*)\}', ' '.join(bqp.CSS.split())).group(1)
+        self.assertIn('position:relative;z-index:1', mini)  # the line is z-index 0: it was drawn over the box's words
+
     def test_the_band_spans_the_column_and_the_path_stops_at_a_closed_one(self):
         css = ' '.join(bqp.CSS.split())
         chain = re.search(r'\.chain\{([^}]*)\}', css).group(1)

@@ -8,9 +8,6 @@ import datetime
 import json
 import os
 import re
-import subprocess
-
-import apprepo
 
 NOTES = os.path.expanduser('~/kaijuflow-notes')
 # the maps of the work off the Road: #183 (since 2026-11-20; #159 before, #58 before that), and #646 for the loose tickets it
@@ -19,22 +16,7 @@ OFF_ROAD, LOOSE = 183, 646
 # the labels a Milestone's map carries: one open map is current; milestone.py moves them, on the owner's word only (#648)
 CURRENT, PAUSED, FINISHED = MILESTONE_LABELS = 'milestone:current', 'milestone:paused', 'milestone:finished'
 FOR_OWNER = 'for-owner'  # the folder of the notes with what closed helpers left for the owner
-REPO_DIR = apprepo.WORKSHOP  # this checkout
-
-
-def repos():
-    """The checkouts a commit, a branch or a worktree can be in: this one, and the app's when it has its own (apprepo.py)."""
-    return apprepo.REPOS if REPO_DIR == apprepo.WORKSHOP else [REPO_DIR]  # else a test's
-
-
-def repo_holding(commit):
-    """The one of them that has `commit`; this one when none has."""
-    def has(repo):
-        try:
-            return not subprocess.run(['git', '-C', repo, 'cat-file', '-e', f'{commit}^{{commit}}'], capture_output=True, timeout=30).returncode
-        except (OSError, subprocess.TimeoutExpired):
-            return False
-    return next(filter(has, repos()), REPO_DIR) if len(repos()) > 1 else REPO_DIR
+REPO_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))  # this checkout
 
 
 def iso(epoch):

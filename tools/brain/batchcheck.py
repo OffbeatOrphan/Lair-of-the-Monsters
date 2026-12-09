@@ -33,7 +33,6 @@ import sys
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # python3 -I leaves it off sys.path
-import apprepo  # noqa: E402
 import batchgo  # noqa: E402
 import brainrun  # noqa: E402
 import kf_state  # noqa: E402
@@ -45,9 +44,6 @@ REFS = 'refs/kf-batch/'
 TOOL = 'python3 -I tools/brain/batchcheck.py'
 DRILL = re.compile(r'brainrun\.py drill (--title tt\d+(?: --(?:episode S\d+E\d+|entry [\w-]+|full)\b)*)')
 TITLE = re.compile(r'(\d+)=(tt\d+)(?::(S\d+E\d+))?')
-
-
-BRAINRUN = os.path.join('tools', 'brain', 'brainrun.py')
 
 
 class Refused(Exception):
@@ -138,7 +134,7 @@ def describe(change, say, run_gh):
     pr = json.loads(run_gh(['pr', 'view', str(change['pr']), '--json', 'title,body,closingIssuesReferences']))
     words = say.get(change['pr']) or purpose(pr['body']) or pr['title']
     titles = []
-    for n in sorted(set(apprepo.tickets_of(pr))):
+    for n in sorted({i['number'] for i in pr['closingIssuesReferences']}):
         issue = json.loads(run_gh(['issue', 'view', str(n), '--json', 'title,body']))
         titles += [{'argv': shlex.split(d), 'words': f"{issue['title']} (#{n})"} for d in dict.fromkeys(DRILL.findall(issue['body'] or ''))]
     return dict(change, words=' '.join(words.split()).rstrip('.'), titles=titles)
@@ -247,12 +243,10 @@ def check(a, run_gh, git, runs_root, batches, play, clock):
         raise Refused('The batch changed since the question, so the go no longer counts: ' + ', '.join(
             f"PR #{c['pr']} {'got a new push' if c['pr'] in now else 'no longer waits'}" for c in changed) + f'. Nothing was stopped; ask again ({TOOL} ask).')
     where = os.path.join(os.path.dirname(git.repo), f"KF-wt-batch-{batch['id']}")
-    # with one repo the batch's own tools play it; with two (apprepo.py), the workshop's do
-    script, agents = (os.path.join(apprepo.WORKSHOP, BRAINRUN), apprepo.WORKSHOP) if len(apprepo.REPOS) > 1 else (BRAINRUN, git.repo)
-    env = {**os.environ, 'KF_APP': where, brainrun.AGENT_DIR: agents}
+    env = {**os.environ, brainrun.AGENT_DIR: git.repo}
 
     def run(*args):
-        return play([sys.executable, '-I', script, *args, '--rebuild-image', brainrun.EVERYDAY_FLAG], where, env)
+        return play([sys.executable, '-I', 'tools/brain/brainrun.py', *args, '--rebuild-image', brainrun.EVERYDAY_FLAG], where, env)
 
     def save(**more):
         batchgo.write({**batchgo.read(batch['commit'], batches), **more}, batches)

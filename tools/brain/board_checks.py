@@ -7,7 +7,6 @@ Snapshot facts: `check` (read_check) and `allowance` (read_allowance); board_sna
 import datetime
 import os
 import re
-import subprocess
 import time
 
 import allowance
@@ -174,27 +173,22 @@ EVERYDAY_EVERY = 120  # seconds between reads of the everyday KaijuFlow's whole 
 
 
 def read_everyday(cfg, now, docker, kept):
-    """(the everyday KaijuFlow's facts, its requests to the indexers) (#650): `running` (None: Docker can't be read, and
-    the preflight refuses then too), `why` its use is not known (None: counted), and the `search` and `download` requests
-    counted. No `docker`: as if it can't be read. `kept` keeps its requests for EVERYDAY_EVERY; whether it runs is read
-    every time."""
+    """(the everyday KaijuFlow's facts, its requests to the indexers) (#650): `why` its use is not known (None:
+    counted), and the `search` and `download` requests counted. No `docker`: as if it can't be read. `kept` keeps its
+    requests for EVERYDAY_EVERY."""
     def cannot(argv, timeout=60):
         raise OSError('no docker')
     docker = docker or cannot
-    try:
-        running = bool(brainrun.everyday_containers(docker))
-    except (brainrun.EverydayUnknown, OSError, subprocess.SubprocessError):
-        running = None
     limits, _ = allowance.load_limits(allowance.limits_path(cfg))
     if not limits:  # no allowance to count it against: the key file's problem is said instead
-        return {'running': running, 'why': 'there are no limits', 'search': 0, 'download': 0}, []
+        return {'why': 'there are no limits', 'search': 0, 'download': 0}, []
     at, use = kept.get('everyday use', (None, None))
     if at is None or not 0 <= (now - at).total_seconds() < EVERYDAY_EVERY:
         use = everydayuse.read_use(docker, min(allowance.last_reset(lim, now) for lim in limits.values()), limits)
         kept['everyday use'] = (now, use)
     requests, why = use
     counted = [kind for slug, kind, when_ in requests or [] if allowance.last_reset(limits[slug], now) <= when_]
-    return {'running': running, 'why': why, **{kind: counted.count(kind) for kind in allowance.KINDS}}, requests or []
+    return {'why': why, **{kind: counted.count(kind) for kind in allowance.KINDS}}, requests or []
 
 
 def read_allowance(test_dir=DEFAULT_TEST_DIR, runs=RUNS, now=None, docker=None, kept=None):
@@ -342,29 +336,18 @@ def _short_words(why, rows, taken, counted=True):
             + (f', freeing up {frees}' if frees.startswith('from') else f', {frees}' if frees and frees != 'not known' else ''))
 
 
-def _in_the_way(m):
-    """What stops any check from starting now, whatever the allowance (#650): a check that runs, the everyday KaijuFlow
-    (brainrun.everyday_problems). The preflight's other refusals (the test setup, the network, the power) are its own."""
-    out, running = [], m['allowance']['everyday']['running']
-    if (m.get('check') or {}).get('state') in ('starting', 'running'):
-        out.append('A check is running.')
-    if running:
-        out.append('Your everyday KaijuFlow is running: a check needs it stopped first.')
-    elif running is None:
-        out.append("Docker can't be read, so nothing says whether your everyday KaijuFlow is running.")
-    return out
-
-
-def _card_html(n, rows, in_the_way, taken, counted):
-    """A quick or a full check's card (the prototype's .fit, compact: review-all-1): whether it could start now (what is
-    in the way and one short reason of the allowance when not), and #508's table: what it may use of each indexer and what would be left of each after it."""
+def _card_html(n, rows, taken, counted):
+    """A quick or a full check's card (the prototype's .fit, compact: review-all-1): whether the indexers have
+    enough usage left for it (one short reason when not), and #508's table: what it may use of each indexer and what would
+    be left of each after it. Not whether it could start this minute: a running check or everyday KaijuFlow is the
+    preflight's to refuse (owner, 2026-12-08)."""
     name = checkkinds.NAMES[n['kind']]
-    why = in_the_way + [_short_words(w, rows, taken, counted) for w in n['why']]
+    why = [_short_words(w, rows, taken, counted) for w in n['why']]
     if why:
-        fits = (f'<div class="y no">✕ {"Can&#x27;t start now" if in_the_way else "Does not fit now"}</div>'
+        fits = ('<div class="y no">✕ Not enough usage left</div>'
                 + ''.join(f'<div class="why">{_e(w)}</div>' for w in why))
     else:
-        fits = f'<div class="y">✓ Fits now{"" if counted else ", going by what is counted"}</div>'
+        fits = f'<div class="y">✓ Enough usage left{"" if counted else ", going by what is counted"}</div>'
     body = ''
     for u in n.get('use') or []:
         s_, d = u['search'], u['download']
@@ -408,8 +391,7 @@ def _allowance_html(m):
         + f'<td class="muted">{_e(_frees_words(r, m["taken"], counted))}</td></tr>' for r in a['rows'])
     table = ('<table class="allow"><tr><th>Indexer</th><th>Searches left</th><th>Downloads left</th><th>Frees up</th></tr>'
              f'{rows}</table>' if rows else '<p class="muted">No switched-on indexer has limits.</p>')
-    in_the_way = _in_the_way(m)
-    cards = ''.join(_card_html(n, a['rows'], in_the_way, m['taken'], counted) for n in a['needs'])
+    cards = ''.join(_card_html(n, a['rows'], m['taken'], counted) for n in a['needs'])
     return f'<div id="allowance">{table}{_everyday_html(a["everyday"])}<div class="fitcards">{cards}</div></div>'
 
 

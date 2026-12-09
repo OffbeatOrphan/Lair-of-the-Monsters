@@ -13,11 +13,11 @@ import re
 import statistics
 import sys
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # python3 -I leaves it off sys.path
-import apprepo  # noqa: E402
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)  # python3 -I leaves it off sys.path
+sys.path.append(os.path.normpath(os.path.join(HERE, '..', '..', 'tests', 'integration', 'parity')))  # steplines.py
 import common  # noqa: E402
 
-apprepo.use('tests/integration/parity')
 # the app's own reader of its step lines, used by the other brain tools from here
 from steplines import PLAY_STEPS, parse_step_lines, parse_ts, read_play, read_step_lines, scrub_text  # noqa: E402, F401
 

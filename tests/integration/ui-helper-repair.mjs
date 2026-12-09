@@ -98,7 +98,7 @@ try {
   });
 
   await check('when that did not help, a page shows the one line to paste, for the newest Version', async () => {
-    const want = `python3 -c "import urllib.request; urllib.request.urlretrieve('https://github.com/ReyesPascal/KaijuFlow/releases/download/v0.1.3/kaijuflow.py', 'kaijuflow.py')" && sudo python3 -I kaijuflow.py repair v0.1.3`;
+    const want = `python3 -I -c "import urllib.request; urllib.request.urlretrieve('https://github.com/ReyesPascal/KaijuFlow/releases/download/v0.1.3/kaijuflow.py', 'kaijuflow.py')" && sudo python3 -I kaijuflow.py repair v0.1.3`;
     await until('the line', async () => (await line()) !== null);
     // A newer Version is out too (#576).
     fs.writeFileSync(config + '/newest-version.json', JSON.stringify({ version: '0.1.3', notes: 'Made-up notes.', lookedAt: '2026-12-06T10:00:00Z',

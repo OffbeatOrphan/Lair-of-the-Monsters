@@ -35,7 +35,7 @@ What tells the owner a newer Version is out and, when the owner clicks, moves Ka
 _Avoid_: upgrade script, auto-update (when it asks first)
 
 **Kaiju Version Helper**:
-The small service the Installer sets up on the laptop, outside Docker, run as root from a program only an administrator can change; "the helper" for short. It tells KaijuFlow the laptop's address, keeps the laptop awake while a video plays, and looks for a newer Version when it starts and every 6 hours, reading only the few fixed files KaijuFlow leaves for it, as data (ADR 0016, ADR 0017). Every Version carries its own, which does the update to that Version, tested on a blank machine before the Version is published (from #574).
+The small service the Installer sets up on the laptop, outside Docker, run as root from a program only an administrator can change; "the helper" for short. It tells KaijuFlow the laptop's address, keeps the laptop awake while a video plays, and looks for a newer Version when it starts and every 6 hours, reading only the few fixed files KaijuFlow leaves for it, as data (ADR 0016, ADR 0017). Every Version carries its own, which does the update to that Version, tested on a blank machine before the Version is published.
 _Avoid_: daemon, sidecar (it is not a container), updater (the Updater is the whole feature)
 
 **Rescue program**:
@@ -268,7 +268,7 @@ A real-use check of 20 new titles (half popular, half rare or older, about half 
 _Avoid_: long run, soak test
 
 **Drill-down**:
-Playing one failed title again, live, with its fix in, to prove the fix: a single title, not a new check. It is played once: before the fix is merged, right after the Quick check of every change that waits for one, or after the merge for a fix that went in without that (#667). It plays the title as a Quick check plays one, keeps its evidence folder however it went, runs the suspected cause's confirming test on it, and marks the Casebook entry *proved fixed* (it played with no failure) or *reopened* (a failure appeared). The command a fix ticket names: `brainrun.py drill --title <imdb id> [--episode S01E02]`.
+Playing one failed title again, live, with its fix in, to prove the fix: a single title, not a new check. It is played once: before the fix is merged, right after the Quick check of every change that waits for one, or after the merge for a fix that went in without that (#667). It plays the title as a Quick check plays one, keeps its evidence folder however it went, runs the suspected cause's confirming test on it, and marks the Casebook entry *proved fixed* (it played with no failure, or had nothing to play where the entry counts that as a pass) or *reopened* (a failure appeared). The command a fix ticket names: `brainrun.py drill --title <imdb id> [--episode S01E02]`.
 _Avoid_: rerun, tuning test
 
 **Check miss**:

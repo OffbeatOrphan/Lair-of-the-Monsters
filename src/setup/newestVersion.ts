@@ -19,6 +19,9 @@ export interface NewestVersion {
 
 /** Past GitHub's longest notes (125,000 characters), each written as a six-byte JSON escape. */
 const MAX_BYTES = 1024 * 1024;
+/** The helper's sign of life, and where a helper KaijuFlow fetched is left for it, both in the settings folder (#704). */
+export const ALIVE_FILE = 'helper-alive';
+export const NEW_HELPER = 'new-helper';
 const NUMBER = /^(\d{1,9})\.(\d{1,9})\.(\d{1,9})(?:-test\.(\d{1,9}))?$/;
 
 /** A Version's number in its parts, a Test Version's below its Version's; null when it is not one (ADR 0018). */
@@ -39,13 +42,13 @@ export function isNewer(a: unknown, b: unknown): boolean {
 }
 
 /** A small JSON object in the settings folder, as data from outside KaijuFlow; {} for anything else. */
-export function readJson(file: string): Record<string, unknown> {
+export function readJson(file: string, most = MAX_BYTES): Record<string, unknown> {
   let fd: number | undefined;
   try {
     // Not blocking: opening a pipe left there must not stop KaijuFlow.
     fd = fs.openSync(file, fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW | fs.constants.O_NONBLOCK);
     const st = fs.fstatSync(fd);
-    const raw: unknown = st.isFile() && st.size <= MAX_BYTES ? JSON.parse(fs.readFileSync(fd, 'utf8')) : null;
+    const raw: unknown = st.isFile() && st.size <= most ? JSON.parse(fs.readFileSync(fd, 'utf8')) : null;
     return raw && typeof raw === 'object' && !Array.isArray(raw) ? raw as Record<string, unknown> : {};
   } catch {
     return {};

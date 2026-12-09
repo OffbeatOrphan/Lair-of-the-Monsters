@@ -1,5 +1,6 @@
 """The rescue program (spec #574, ADR 0017): the second small program on the laptop, beside the Kaiju Version Helper. Root
-runs it, it does no internet work, and it needs only Python 3's standard library and `openssl`, which every Ubuntu has.
+runs it, it does no internet work, and it needs only Python 3's standard library and OpenSSL 3, which Ubuntu has from 22.04 on:
+with an older one no signature can be checked, so nothing is ever taken for signed.
 
     python3 -I rescue.py check <Version file> <signature file>
     python3 -I rescue.py look <the kaijuflow folder>
@@ -69,11 +70,21 @@ def check(version_path, signature_path):
         return 1
     if signed(*contents):
         return 0
-    if not os.access(OPENSSL, os.X_OK):
-        print(f'Not checked: this laptop has no {OPENSSL}, which checks the signature.', file=sys.stderr)
+    if not has_openssl_3():
+        print(f'Not checked: this laptop has no {OPENSSL} of OpenSSL 3 or newer, which checks the signature.', file=sys.stderr)
     else:
         print(f"Not signed: {signature_path} is not the owner's signature of {version_path}.", file=sys.stderr)
     return 1
+
+
+def has_openssl_3():
+    """Only for the words: an older one knows no -rawin, so it finds no signature right."""
+    try:
+        says = subprocess.run([OPENSSL, 'version'], env={}, timeout=30, stdin=subprocess.DEVNULL, capture_output=True).stdout
+    except (OSError, subprocess.SubprocessError):
+        return False
+    found = re.match(rb'OpenSSL (\d+)\.', says)
+    return found is not None and int(found[1]) >= 3
 
 
 # --- look (#704). Two jobs: put the last working helper back when a new one does not work, and swap in a helper KaijuFlow
@@ -91,7 +102,7 @@ NEW_HELPER = 'new-helper'  # in KaijuFlow's settings folder
 LIMITS = {PROGRAM: 5 << 20, VERSION_FILE: 64 << 10, SIGNATURE_FILE: 4 << 10}  # bytes
 DEAD = 180  # seconds without a sign of life after which a helper counts as dead
 SLOW_START = 180  # seconds the laptop's own start may take: the helper waits for the network and Docker
-NUMBER = re.compile(r'(\d{1,6})\.(\d{1,6})\.(\d{1,6})(?:-test\.(\d{1,6}))?', re.ASCII)
+NUMBER = re.compile(r'(\d{1,9})\.(\d{1,9})\.(\d{1,9})(?:-test\.(\d{1,9}))?', re.ASCII)  # as kaijuflow.py's
 
 
 class Laptop:
@@ -211,7 +222,8 @@ def end_repair(laptop, config, mark):
 def take_new_helper(laptop, config, dead, alive):
     """Puts in the helper in new-helper/. That goes once the helper is in place, with the mark there before: the helper
     takes no request while it finds one of the two (#580). One that is refused goes at once; a good one stays for the next
-    look only while the helper in place is not alive, so no request ever waits for it."""
+    look only while the helper in place is not alive, so no request ever waits for it. One that could not be swapped in goes
+    too: it would stop and start the helper every minute. KaijuFlow fetches it again when the helper stays silent."""
     try:
         try:
             number, ready = leave_repair_mark(laptop, config, dead, alive)

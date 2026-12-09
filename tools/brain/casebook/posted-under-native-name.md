@@ -43,6 +43,12 @@ Not seen yet. The confirming test is the live search Clue `posted-under-native-n
 - 2026-12-03, 2026-12-03T061151Z-full-check, The Jeremy Kyle Show S04E201 (evidence/22-the-jeremy-kyle-show-s04e201): matched `nothing to play | * | *` (rules 2), but its confirming test said no: posted-under-native-name answered no (wanted yes). (Diagnosis, #283)
 - 2026-12-03, 2026-12-03T061151Z-full-check, The Dr. Oz Show S05E32 (evidence/23-the-dr-oz-show-s05e32): matched `nothing to play | * | *` (rules 2), but its confirming test said no: posted-under-native-name answered no (wanted yes). (Diagnosis, #283)
 - 2026-12-03, 2026-12-03T061151Z-full-check, Good Morning America S51E21 (evidence/24-good-morning-america-s51e21): matched `nothing to play | * | *` (rules 2), but its confirming test said no: posted-under-native-name answered no (wanted yes). (Diagnosis, #283)
+- 2026-12-08, 2026-12-08T204249Z-full-check, Future Card Buddyfight S04E11 (evidence/05-future-card-buddyfight-s04e11): matched `nothing to play | * | *` (rules 2), but its confirming test said no: posted-under-native-name answered no (wanted yes). (Diagnosis, #283)
+- 2026-12-08, 2026-12-08T204249Z-full-check, Alles was zählt S12E227 (evidence/08-alles-was-z-hlt-s12e227): matched `nothing to play | * | *` (rules 2), but its confirming test said no: posted-under-native-name answered no (wanted yes). (Diagnosis, #283)
+- 2026-12-08, 2026-12-08T204249Z-full-check, Coronation Street S54E194 (evidence/13-coronation-street-s54e194): matched `nothing to play | * | *` (rules 2), but its confirming test said no: posted-under-native-name answered no (wanted yes). (Diagnosis, #283)
+- 2026-12-08, 2026-12-08T204249Z-full-check, LIVE with Kelly and Mark S39E55 (evidence/23-live-with-kelly-and-mark-s39e55): matched `nothing to play | * | *` (rules 2), but its confirming test said no: posted-under-native-name answered no (wanted yes). (Diagnosis, #283)
+- 2026-12-08, 2026-12-08T204249Z-full-check, Stick to Football S01E158 (evidence/24-stick-to-football-s01e158): matched `nothing to play | * | *` (rules 2), but its confirming test said no: posted-under-native-name answered no (wanted yes). (Diagnosis, #283)
+- 2026-12-08, 2026-12-08T204249Z-full-check, The Drew Barrymore Show S07E107 (evidence/25-the-drew-barrymore-show-s07e107): matched `nothing to play | * | *` (rules 2), but its confirming test said no: posted-under-native-name answered no (wanted yes). (Diagnosis, #283)
 
 ## Fix
 

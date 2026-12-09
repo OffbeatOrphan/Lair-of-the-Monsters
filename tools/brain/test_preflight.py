@@ -15,7 +15,6 @@ import subprocess
 import unittest
 from unittest import mock
 
-import apprepo
 import brainrun
 from test_settings import HOST_IP, SECRET, make_copies, put_altmount_users, rules, tempdir
 
@@ -101,7 +100,7 @@ class FakeWorld(brainrun.RealIO):
         return {s: self.pings[s] if s in self.pings else (200, SEARCH_ANSWER) if s in known else (404, b'unknown indexer') for s in slugs}
 
 
-with open(os.path.join(apprepo.APP, 'tests', 'fixtures', 'indexer-answers',
+with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'tests', 'fixtures', 'indexer-answers',
                        'ninjacentral-search-girlfriends-s04e04.xml'), 'rb') as _f:
     SEARCH_ANSWER = _f.read()  # a real indexer's search answer
 

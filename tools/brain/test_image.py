@@ -121,7 +121,7 @@ class NodeTest(unittest.TestCase):
 
 
 DEV_COMPOSE = os.path.join(brainrun.REPO, 'docker-compose.yml')
-TEST_COMPOSE = os.path.join(os.path.dirname(brainrun.__file__), 'compose.test.yaml')
+TEST_COMPOSE = os.path.join(brainrun.REPO, 'tools', 'brain', 'compose.test.yaml')
 # AltMount named by tag and fingerprint: a Version's compose file copies an exact AltMount (spec #554, ADR 0017).
 PINNED_ALTMOUNT = re.compile(r'^ghcr\.io/kipsilabs/altmount:v\d+\.\d+\.\d+@sha256:[0-9a-f]{64}$')
 

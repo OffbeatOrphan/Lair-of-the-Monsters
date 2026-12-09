@@ -410,6 +410,79 @@ def played_maybe_is_the_film(evidence, failure):
     return NO, [_played_text(played), f'the yearless film rule does not pass it: {why}']
 
 
+def _shows_named(evidence, release):
+    """[(indexer slug, show)] each indexer's kept answers (answers/<slug>/) give for `release` as its `tvtitle`."""
+    root, out = os.path.join(evidence.folder, 'answers'), []
+    for slug in sorted(os.listdir(root)) if os.path.isdir(root) else []:
+        folder = os.path.join(root, slug)
+        for name in sorted(os.listdir(folder)) if os.path.isdir(folder) else []:
+            if name.endswith('.body'):
+                with open(os.path.join(folder, name), 'rb') as f:
+                    out += [(slug, h['show']) for h in hits(f.read()) if h['title'] == release and h['show']]
+    return list(dict.fromkeys(out))
+
+
+# Shows looked up by hand on TVDB and found to be another show than the drawn one whose name theirs holds: {(the drawn
+# show's IMDb ID, the other show's name as name_norm writes it): what TVDB says}. A release name cannot tell another show
+# from a subtitle of the drawn one, so only a pair in here gets played-id-find-of-longer-named-show's yes.
+OTHER_SHOWS = {
+    ('tt0096555', 'casualty1900s'): 'Casualty 1900s is TVDB 99341 (2008), Casualty is TVDB 71756 (1986)',
+}
+
+
+@clue('played-id-find-of-longer-named-show', 'Is the played release an episode only an ID search kept, as a maybe neither '
+      'name rule fits, and is the show an indexer names for it known from TVDB to be another than the drawn one?')
+def played_id_find_of_longer_named_show(evidence, failure):
+    """A real wrong title (#287, Case log wrong-title-first-byte-ae394b9f): DrunkenSlug files Casualty 1900s (2008) under
+    Casualty (1986)'s IDs, and no name rule drops an ID find (Search Flow), so with nothing sure on the list it played.
+    Yes when the played line says maybe, only ID searches kept the release, and the show the indexers' kept answers name
+    for it (`tvtitle`) is in OTHER_SHOWS for the drawn show. No when the release or its video fits the drawn title by the
+    check's own rule, a name search or a name rule kept it too, or every `tvtitle` is a name of the drawn show. Can't tell
+    when no kept answer names its show, the indexers disagree, or nobody has looked the show up: an indexer reads
+    `tvtitle` from the release name, so a subtitle of the drawn show looks the same."""
+    import quickcheck  # the judge's own title rule (it imports this module)
+    played, title = _played(evidence), _drawn(evidence)
+    if played is None:
+        return CANT, ['no played line: no release played to judge']
+    facts = [_played_text(played)]
+    if title is None:
+        return CANT, facts + ['the evidence names no drawn title']
+    if title[0] != 'series':
+        return NO, facts + [f'the drawn title is a {title[0]}, not an episode']
+    if 'flow' not in played:
+        return CANT, facts + ['the played line names no flow (a build before it)']
+    if played['flow'] != 'maybe':
+        return NO, facts + [f"KaijuFlow kept it as {played['flow']}, not maybe"]
+    searched = searched_names(evidence.steps) or []
+    fits = next((n for n in (played['title'], played.get('video')) if n and quickcheck.right_title(n, title, searched)[0]), None)
+    if fits:
+        return NO, facts + [f'it fits the drawn title: {fits}']
+    kept = [(s.get('source'), s['way'], r.get('why') or '') for s in evidence.steps if s.get('step') == 'search' and s.get('way')
+            for r in s.get('results') or [] if r.get('release') == played['title'] and r.get('flow') != 'dropped']
+    if not kept:
+        return CANT, facts + ['no search line names it as kept']
+    facts += [f'kept by {source} {way}: {why}' for source, way, why in kept]
+    if not all(way.startswith('id') and 'the loose rule does not fit it either' in why for _, way, why in kept):
+        return NO, facts + ['a name search or a name rule kept it too']
+    shows = _shows_named(evidence, played['title'])
+    if not shows:
+        return CANT, facts + ["no kept answer of the play's searches names its show (tvtitle)"]
+    label = quickcheck.EPISODE_LABEL.match(title[2])
+    name = label.group(1) if label else title[2]
+    facts += [f'{slug} gives its show as "{show}", the drawn show is "{name}"' for slug, show in shows]
+    own = {name_norm(n) for n in [name, *searched]} - {''}  # '' is a name with no Latin letter or digit
+    others = [show for _, show in shows if name_norm(show) not in own]
+    if not others:
+        return NO, facts + ['every indexer that names its show gives a name of the drawn one']
+    if len(others) < len(shows):
+        return CANT, facts + ['the indexers disagree on its show']
+    known = [OTHER_SHOWS.get((title[1].split(':')[0], name_norm(show))) for show in others]
+    if all(known):
+        return YES, facts + list(dict.fromkeys(known))
+    return CANT, facts + ['not looked up yet: TVDB or TMDB says whether that is another show or a subtitle of the drawn one '
+                          '(another show goes into OTHER_SHOWS)']
+
+
 SHORT_COUNT = re.compile(r'only (\d+) of (\d+) Sources were checked')
 
 
@@ -1289,8 +1362,8 @@ def kept_answer(evidence, slug, params):
 
 
 def hits(body):
-    """[{'title', 'categories' (the <category> text, then each newznab category), 'size' (bytes or None), 'imdb'}] of a
-    newznab search answer's items."""
+    """[{'title', 'categories' (the <category> text, then each newznab category), 'size' (bytes or None), 'imdb', 'show'
+    (its `tvtitle`)}] of a newznab search answer's items."""
     import html
     out = []
     for raw in ITEM.findall(body):
@@ -1303,7 +1376,8 @@ def hits(body):
                     'categories': ([html.unescape(text.group(1).strip())] if text and text.group(1).strip() else [])
                     + [v for k, v in attrs if k == 'category'],
                     'size': int(size) if size and size.isdigit() else None,
-                    'imdb': next((v for k, v in attrs if k == 'imdb'), None)})
+                    'imdb': next((v for k, v in attrs if k == 'imdb'), None),
+                    'show': next((v for k, v in attrs if k == 'tvtitle' and v.strip()), None)})
     return out
 
 

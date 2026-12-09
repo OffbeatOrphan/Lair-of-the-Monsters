@@ -12,7 +12,7 @@ from unittest import mock
 
 import kaijuflow
 import rescue
-from test_install import TAG, GID, UID, DockerWorld, Enough, tree
+from test_install import RELEASE, TAG, GID, UID, DockerWorld, Enough, release_files, tree, version_compose
 from test_rescue import PowerCut, full_disk
 from test_signature import ThrowawayKey, rescue_program
 
@@ -170,6 +170,28 @@ class TheRepairLine(SetUp):
         with self.forced_onto_the_disk():
             self.assertEqual(self.kaijuflow('repair', TAG)[0], 0)
         self.assertEqual(json.loads(self.read(f'{PLACE}/now/kaijuflow-version.json'))['version'], TAG[1:])
+
+    def test_by_a_newer_versions_line_now_is_filled_again_with_the_files_of_the_one_that_runs(self):
+        for there in (True, False):  # whether that one's Release still has them all
+            with self.subTest(there=there):
+                self.setUp()
+                self.installed()
+                whole = tree(self.at(f'{PLACE}/now'))
+                os.remove(self.at(f'{PLACE}/now/kaijuflow-version.json'))
+                self.laptop.downloads.update(release_files('v0.1.1', version_compose()))
+                if not there:
+                    del self.laptop.downloads[RELEASE + 'rescue.py']
+                self.put(f'{PLACE}/kaijuflow.py', b'broken')
+                code, out = self.kaijuflow('repair', 'v0.1.1')
+                self.assertEqual((code, self.read(f'{PLACE}/kaijuflow.py') != b'broken'), (0, True), out)
+                self.assertEqual((tree(self.at(f'{PLACE}/now')) == whole, 'offers no newer Version' in out), (there, not there), out)
+
+    def test_in_the_middle_of_an_update_now_is_not_filled_by_what_the_compose_file_says(self):
+        self.installed()
+        os.remove(self.at(f'{PLACE}/now/kaijuflow-version.json'))
+        self.put(f'{PLACE}/begun.json', b'{}')
+        code, out = self.kaijuflow('repair', TAG)
+        self.assertEqual((code, os.path.exists(self.at(f'{PLACE}/now/kaijuflow-version.json'))), (0, False), out)
 
     def test_wherever_the_power_goes_while_now_is_filled_again_the_helper_finds_a_whole_one(self):
         for count in range(1, 5):

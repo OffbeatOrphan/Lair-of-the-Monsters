@@ -37,7 +37,8 @@ USAGE = ('usage: sudo python3 -I kaijuflow.py install <version tag, such as v0.1
          '       sudo python3 -I kaijuflow.py remove   (keeps ~/kaijuflow with the settings)\n'
          '       sudo python3 -I kaijuflow.py repair <version tag>   (sets the helper up again; touches no settings)\n'
          '       kaijuflow.py run <the kaijuflow folder> <port>   (the helper, as its service starts it)')
-TAG = re.compile(r'^v\d+\.\d+\.\d+(-test\.\d+)?$')  # a Version's tag, or a Test Version's (ADR 0018)
+NUMBER = re.compile(r'\d{1,9}\.\d{1,9}\.\d{1,9}(?:-test\.\d{1,9})?', re.ASCII)  # 0.1.2, or a Test Version's 0.1.2-test.1
+TAG = re.compile(f'v{NUMBER.pattern}', re.ASCII)  # a Version's tag, or a Test Version's (ADR 0018)
 PAGES = 'https://github.com/ReyesPascal/KaijuFlow/releases'
 RELEASES = f'{PAGES}/download'
 # The Version's files, by their names on its Release (made by the publishing script, #559, #575). The Version file names
@@ -221,6 +222,35 @@ class Laptop:
             missing = isinstance(e, urllib.error.HTTPError) and e.code == 404
             raise (NotThere if missing else Unreachable)(str(getattr(e, 'reason', None) or e)) from e
 
+    def ask_kaijuflow(self, port, page, limit, biggest):
+        """The first `biggest` bytes of one of KaijuFlow's own pages on this laptop, all within about `limit` seconds. What
+        answers may be anything, and root asks: nothing it says leads elsewhere, and one that drips is cut off."""
+        asking, late = http.client.HTTPConnection('localhost', port, timeout=limit), threading.Event()
+        try:
+            asking.connect()
+            connected = asking.sock  # http.client lets go of it once the headers are read
+
+            def cut_off():
+                late.set()
+                with contextlib.suppress(OSError):  # closed already
+                    connected.shutdown(socket.SHUT_RDWR)
+            timer = threading.Timer(limit, cut_off)
+            timer.daemon = True
+            timer.start()
+            try:
+                asking.request('GET', page)
+                with asking.getresponse() as r:
+                    answer = r.read(biggest)
+            finally:
+                timer.cancel()
+        except (OSError, ValueError, http.client.HTTPException) as e:
+            raise Unreachable(str(e)) from e
+        finally:
+            asking.close()
+        if late.is_set() or r.status != 200:
+            raise Unreachable('it took too long' if late.is_set() else f'it answered {r.status}')
+        return answer
+
 
 def install(laptop, tag):
     owner = owner_behind_sudo(laptop, 'installs')
@@ -247,7 +277,7 @@ def install(laptop, tag):
     tv_note = None if kept in (None, port) else (
         "The TV's link to KaijuFlow changed with the port: add KaijuFlow on the TV again, with the link KaijuFlow's\n"
         'Install page shows.')
-    notes = [tv_note, docker_at_boot(laptop), sleep_note, way_back]
+    notes = [tv_note, docker_at_boot(laptop), can_check_signatures(laptop), sleep_note, way_back]
     address = laptop_address(laptop)  # as the helper finds it and tells KaijuFlow (#567)
     tv = (f'http://{address}:{port} (KaijuFlow\'s Install page gives the link to add on the TV)' if address else
           'no address yet: this laptop is on no home network now. Once it is, KaijuFlow\'s Install page shows the link')
@@ -301,8 +331,8 @@ def not_running_already(laptop, folder):
 # --- 2. The Version's files, from the Version's own Release (the tag is in the line): the Version file, and the compose
 # file, the rescue program and this program itself held against it, before anything changes (#575). The first install
 # trusts GitHub (ADR 0017), so the signature is kept for the Updater when the Release has one, and not asked for.
-def download_version(laptop, tag):
-    """{name: bytes} of the Version's files, this program among them."""
+def download_version(laptop, tag, own=True):
+    """{name: bytes} of the Version's files. Its program is this one, or with own=False downloaded too."""
     print(f'Downloading KaijuFlow {tag}')
     files = {VERSION_FILE: download_file(laptop, tag, VERSION_FILE, 'Version file')}
     try:
@@ -312,12 +342,13 @@ def download_version(laptop, tag):
     if not isinstance(version, dict) or version.get('version') != tag[1:]:
         raise Stop(f"KaijuFlow {tag}'s Version file cannot be used: it does not name Version {tag[1:]}. Nothing was changed.\n"
                    'Copy the line again from the Release page.')
-    with open(os.path.abspath(__file__), 'rb') as f:
-        files[PROGRAM_FILE] = f.read()
-    if not is_named(version, files, PROGRAM_FILE):
-        raise Stop(f"This program is not KaijuFlow {tag}'s own. Nothing was changed.\n"
-                   'On its Release page, copy the whole install line, which downloads the right one first.')
-    for name, what in ((COMPOSE_FILE, 'compose file'), (RESCUE_FILE, 'rescue program')):
+    if own:
+        with open(os.path.abspath(__file__), 'rb') as f:
+            files[PROGRAM_FILE] = f.read()
+        if not is_named(version, files, PROGRAM_FILE):
+            raise Stop(f"This program is not KaijuFlow {tag}'s own. Nothing was changed.\n"
+                       'On its Release page, copy the whole install line, which downloads the right one first.')
+    for name, what in ((COMPOSE_FILE, 'compose file'), (RESCUE_FILE, 'rescue program'), *([] if own else [(PROGRAM_FILE, 'helper')])):
         files[name] = download_file(laptop, tag, name, what)
         if not is_named(version, files, name):
             raise Stop(f"KaijuFlow {tag}'s {what} is not the one its Version file names. Nothing was changed.\n"
@@ -463,9 +494,10 @@ def copy_name(laptop, version):
     return time.strftime('%Y-%m-%d-%H%M%S', time.gmtime(laptop.wall_clock())) + f"-{version or 'unknown'}"
 
 
-def make_copy(laptop, owner, name, notes=None):
-    """Makes the copy `name`, with the files `notes` ({name: bytes}) in it too, and returns every copy's name. A copy that
-    has its name is whole, and on the disk; one that fails or is cut off leaves none with that name."""
+def make_copy(laptop, owner, name, notes=None, moved=lambda: None):
+    """Makes the copy `name`, with the files `notes` ({name: bytes}) in it too, and returns every copy's name. `moved` is
+    called as it goes on, as copy_entry does. A copy that has its name is whole, and on the disk; one that fails or is cut
+    off leaves none with that name."""
     for settings in SETTINGS:
         with users_folder(laptop, owner, FOLDER, settings):
             pass
@@ -479,7 +511,7 @@ def make_copy(laptop, owner, name, notes=None):
             os.mkdir(part, 0o700, dir_fd=copies)
             with folder_fd(f'/proc/self/fd/{copies}', (part,)) as copy:
                 for settings in SETTINGS:
-                    copy_entry(laptop, owner, folder, copy, settings)
+                    copy_entry(laptop, owner, folder, copy, settings, moved)
                 for file in (COMPOSE_FILE, VERSION_FILE, '.env'):
                     if os.access(file, os.F_OK, dir_fd=folder, follow_symlinks=False):
                         copy_entry(laptop, owner, folder, copy, file)
@@ -513,9 +545,11 @@ def number(version):
     return [int(n) for n in base.split('.')], int(test) if test else float('inf')  # a Test Version comes before it
 
 
-def copy_entry(laptop, owner, source, copy, name):
+def copy_entry(laptop, owner, source, copy, name, moved=lambda: None):
     """Copies `name`, a file or a whole folder, from one open folder into another, for the user only. A link is copied as
-    a link, never followed; anything else that is no file or folder (a socket, a pipe) is left out."""
+    a link, never followed; anything else that is no file or folder (a socket, a pipe) is left out. `moved` is called at
+    each file, folder and megabyte: a large copy on a slow disk is not stuck."""
+    moved()
     kind = os.stat(name, dir_fd=source, follow_symlinks=False).st_mode
     if stat.S_ISLNK(kind):
         os.symlink(os.readlink(name, dir_fd=source), name, dir_fd=copy)
@@ -523,14 +557,16 @@ def copy_entry(laptop, owner, source, copy, name):
         os.mkdir(name, 0o700, dir_fd=copy)
         with open_entry(source, name, os.O_DIRECTORY) as old, open_entry(copy, name, os.O_DIRECTORY) as new:
             for entry in os.listdir(old):
-                copy_entry(laptop, owner, old, new, entry)
+                copy_entry(laptop, owner, old, new, entry, moved)
             like(laptop, owner, old, new)
     elif stat.S_ISREG(kind):
         with open_entry(source, name) as old, \
                 open_entry(copy, name, os.O_WRONLY | os.O_CREAT | os.O_EXCL) as new:
             users_alone(owner, old, name)
             with open(old, 'rb', closefd=False) as data, open(new, 'wb', closefd=False) as f:
-                shutil.copyfileobj(data, f, 1 << 20)
+                while part := data.read(1 << 20):
+                    f.write(part)
+                    moved()
             like(laptop, owner, old, new)
 
 
@@ -657,8 +693,7 @@ def set_up_helper(laptop, owner, port, programs, afresh):
     last working one too. `afresh`, the install: nothing an earlier install began is left. Else, the repair line: an
     update's marks and before/ stay, and the helper ends what was begun."""
     print('Setting up the helper, which tells KaijuFlow this laptop\'s address and keeps it awake while a video plays')
-    for unit in (RESCUE_TIMER, RESCUE_UNIT, HELPER_UNIT):  # none may act on the marks meanwhile; a missing one is fine
-        laptop.run(['systemctl', 'stop', unit])
+    stop_helper(laptop)  # nothing may act on the marks meanwhile
     place = laptop.system_path(HELPER_PLACE)
     if afresh:
         for mark in (HAND_OVER, BEGUN):
@@ -679,6 +714,12 @@ def set_up_helper(laptop, owner, port, programs, afresh):
     systemctl(laptop, ['daemon-reload'], ['enable', HELPER_UNIT], ['restart', HELPER_UNIT])
     set_up_rescue(laptop, owner.folder, programs[RESCUE_FILE])
     print('Set up the helper')
+
+
+def stop_helper(laptop):
+    """Stops the rescue program, so it cannot start the helper again, and then the helper; a missing one is fine."""
+    for unit in (RESCUE_TIMER, RESCUE_UNIT, HELPER_UNIT):
+        laptop.run(['systemctl', 'stop', unit])
 
 
 def helper_unit(folder, port):
@@ -752,7 +793,8 @@ def update_rescue(laptop, folder, program, version_file, signature):
 
 
 # repair (#704): the line KaijuFlow's pages show when the helper cannot be repaired by itself. It is the newest Version's
-# program, so now/, the files of the Version that runs, stays as it is. Like the install it trusts GitHub (ADR 0017).
+# program, so now/, the files of the Version that runs, stays as it is; one that cannot be read is filled again with that
+# Version's files, as without it no Version is found and no helper handed over to. Like the install it trusts GitHub (ADR 0017).
 def repair(laptop, tag):
     owner = owner_behind_sudo(laptop, 'repairs its helper')
     if not all(os.path.isfile(os.path.join(owner.folder, f)) for f in (COMPOSE_FILE, '.env')) or \
@@ -767,9 +809,11 @@ def repair(laptop, tag):
         raise Stop(f'KaijuFlow {tag[1:]} is older than KaijuFlow {runs}, which runs. Nothing was changed.\n'
                    "Copy the line again from KaijuFlow's page.")
     files = download_version(laptop, tag)
+    lost = now is None and not os.path.lexists(os.path.join(laptop.system_path(HELPER_PLACE), BEGUN))
+    old = files if runs == tag[1:] else lost and runs and files_of(laptop, runs)
     try:
-        if now is None and runs == tag[1:]:
-            keep_version(laptop, files)
+        if lost and old:
+            keep_version(laptop, old)
         set_up_helper(laptop, owner, kept_port(owner.folder) or PORT, files, afresh=False)
     except BaseException as e:  # Ctrl-C too: the helper and its rescue program never stay stopped
         for step in (['daemon-reload'], ['start', HELPER_UNIT], ['start', RESCUE_TIMER]):
@@ -779,6 +823,18 @@ def repair(laptop, tag):
         raise Stop(f"KaijuFlow's helper could not be repaired:\n  {e}\n"
                    'Your settings were not touched. Once that is solved, copy the line again.') from e
     print("\nKaijuFlow's helper is repaired. Your settings were not touched.")
+    if now is None and not (lost and old):
+        print('\nThe files that say which Version runs are lost, so KaijuFlow offers no newer Version. To mend that, copy the\n'
+              f'removal line and then the install line on its Release page, which keeps your settings:\n  {PAGES}')
+
+
+def files_of(laptop, version):
+    """The files of a Version that is not this program's, or None: the helper is repaired without them too."""
+    try:
+        return download_version(laptop, f'v{version}', own=False)
+    except Stop as e:
+        print(f"KaijuFlow {version}'s files are not all there: {str(e).splitlines()[0]}")
+        return None
 
 
 def end_hand_over(laptop):
@@ -790,7 +846,7 @@ def end_hand_over(laptop):
     if mark.get('why') == 'repair':
         os.remove(os.path.join(laptop.system_path(HELPER_PLACE), HAND_OVER))
     else:
-        write_as_root(laptop, HELPER_PLACE, HAND_OVER, (json.dumps({**mark, 'started': True, 'putBack': True}) + '\n').encode())
+        write_as_root(laptop, HELPER_PLACE, HAND_OVER, as_line({**mark, 'started': True, 'putBack': True}))
 
 
 # The files of the Version that runs (#575), in the helper's own folder under now/, before the helper starts: the Updater
@@ -900,16 +956,16 @@ def start(laptop, folder, port):
         raise Stop(f'KaijuFlow did not start:\n  {errors.strip()}\n' + not_running(laptop, folder))
     print(f'Waiting for KaijuFlow to answer on port {port}')
     until = laptop.now() + WAIT
-    while not answers(laptop, f'http://localhost:{port}/health'):
+    while not answers(laptop, port):
         if laptop.now() >= until:
             raise Stop(f'KaijuFlow did not answer on port {port} within {WAIT // 60} minutes.\n'
                        + not_running(laptop, folder))
         laptop.sleep(EVERY)
 
 
-def answers(laptop, url):
+def answers(laptop, port):
     try:
-        laptop.download(url, timeout=5)
+        laptop.ask_kaijuflow(port, '/health', 5, SMALL)
     except Unreachable:
         return False
     return True
@@ -938,6 +994,7 @@ def not_running(laptop, folder):
 # --- 7. The icon: a desktop entry for the user, with KaijuFlow's icon as the image serves it, opening KaijuFlow.
 # Both in the user's home folder, as its folders' names.
 ICON = ('.local', 'share', 'icons', 'kaijuflow.png')
+ICON_SIZE = 5 << 20  # the most bytes read of it
 DESKTOP_ENTRY = ('.local', 'share', 'applications', 'kaijuflow.desktop')
 
 
@@ -945,7 +1002,7 @@ def add_icon(laptop, owner, port):
     lines = ['[Desktop Entry]', 'Type=Application', 'Name=KaijuFlow', 'Comment=Open KaijuFlow in the browser',
              f'Exec=xdg-open http://localhost:{port}', 'Terminal=false', 'Categories=AudioVideo;Video;']
     try:
-        png = laptop.download(f'http://localhost:{port}/icon-512.png', timeout=10)
+        png = laptop.ask_kaijuflow(port, '/icon-512.png', 10, ICON_SIZE)
     except Unreachable:
         png = None  # the entry still opens KaijuFlow, with the desktop's own icon
     try:
@@ -960,12 +1017,25 @@ def add_icon(laptop, owner, port):
     print('Added a KaijuFlow icon to your apps')
 
 
-# --- 8. Two checks that change nothing (ADR 0016): each says what to do, and neither is changed.
+# --- 8. Three checks that change nothing (ADR 0016): each says what to do, and neither is changed.
 def docker_at_boot(laptop):
     if laptop.run(['systemctl', 'is-enabled', 'docker.service'])[1].strip() == 'enabled':
         return None
     return ('Docker does not start when the laptop starts, so KaijuFlow will not come back by itself after a restart.\n'
             'To turn it on, run:\n  sudo systemctl enable docker.service containerd.service')
+
+
+OPENSSL = '/usr/bin/openssl'  # as the rescue program runs it
+
+
+def can_check_signatures(laptop):
+    code, says, _ = laptop.run([OPENSSL, 'version'])
+    found = re.match(r'OpenSSL (\d+)\.', says)
+    if code == 0 and found and int(found[1]) >= 3:
+        return None
+    return ("KaijuFlow cannot update itself on this laptop: checking that a new Version is KaijuFlow's own needs OpenSSL 3 or\n"
+            'newer, which Ubuntu has from 22.04 on. Everything else works. For a newer KaijuFlow, look at its Release page:\n'
+            f'  {PAGES}')
 
 
 SLEEP_SCHEMA = 'org.gnome.settings-daemon.plugins.power'
@@ -1005,8 +1075,9 @@ def desktop_sleeps(laptop, owner):
 
 
 # --- remove: the Release page's second line (#570). It takes off the compose project kaijuflow (its containers and
-# network, found by Compose's own labels, so no other project's), the two images the folder's compose file names by
-# fingerprint, the icon and the helper, and keeps ~/kaijuflow with the settings. Each step goes on when its piece is
+# network, found by Compose's own labels, so no other project's), the images the compose files of the Version that runs and
+# of the one before name by fingerprint, the icon and the helper, and keeps ~/kaijuflow with the settings. The helper is
+# stopped first: in the middle of an update it would start KaijuFlow again. Each step goes on when its piece is
 # already gone, and says so; nothing else of Docker's is touched.
 PROJECT = 'kaijuflow'  # the everyday KaijuFlow's compose project (#554); the development copy is kaijuflow-dev
 PROJECT_LABEL = f'label=com.docker.compose.project={PROJECT}'
@@ -1016,6 +1087,7 @@ def remove(laptop):
     owner = owner_behind_sudo(laptop, 'removes')
     folder = owner.folder
     print('Removing KaijuFlow')
+    stop_helper(laptop)
     left = []  # what could not be removed, said at the end; the line then fails
     if not laptop.which('docker'):
         print('Docker is not installed, so there are no KaijuFlow containers or images to remove')
@@ -1068,14 +1140,18 @@ def docker_remove(laptop, rm, names, what, was):
 
 
 def remove_images(laptop, folder):
-    """Removes the images the folder's compose file names by fingerprint."""
-    try:
-        with open(os.path.join(folder, COMPOSE_FILE)) as f:
-            refs = image_refs(f.read())
-    except OSError:
+    """Removes the images named by fingerprint in the folder's compose file and in those the helper keeps: the Version
+    before's, and those of an update that was under way."""
+    kept = [f'{dot}{name}{end}' for name in (NOW, BEFORE) for dot, end in (('', ''), ('.', '.new'), ('.', '.old'))]
+    refs, found = {}, False
+    for place in (folder, *(os.path.join(laptop.system_path(HELPER_PLACE), name) for name in kept)):
+        with contextlib.suppress(OSError), open(os.path.join(place, COMPOSE_FILE), errors='replace') as f:
+            for ref in image_refs(f.read()):
+                refs.setdefault(ref.split('@')[1], ref)
+            found = True
+    if not found:
         print(f'There is no compose file in {folder} naming KaijuFlow\'s images, so no image was removed')
-        return []
-    return remove_these_images(laptop, refs)
+    return remove_these_images(laptop, refs.values())
 
 
 def image_refs(compose_text):
@@ -1205,17 +1281,21 @@ class Alive:
     def while_waiting(self, limit):
         """Stays alive through a step that keeps the loop waiting (a download, Docker): as it begins, so that a row of short
         steps counts too, and every round, for at most `limit` seconds: a step stuck past its own limit is then seen as
-        dead."""
-        done, until = threading.Event(), self.laptop.now() + limit
+        dead. Gives a function that starts those seconds again, for a step that can tell it goes on."""
+        done, until = threading.Event(), [0]
+
+        def moved():
+            until[0] = self.laptop.now() + limit
+        moved()
         self.renew()
 
         def keep():
-            while not done.wait(ROUND) and self.laptop.now() < until:
+            while not done.wait(ROUND) and self.laptop.now() < until[0]:
                 self.renew()
         thread = threading.Thread(target=keep, daemon=True)
         thread.start()
         try:
-            yield
+            yield moved
         finally:
             done.set()
             thread.join()
@@ -1313,7 +1393,6 @@ LOOK_AGAIN = 300  # seconds between looks while the list has not answered since 
 LOOK_LIMIT = 60  # seconds a look's downloads may keep the helper's other jobs waiting
 LIST_SIZE, SMALL = 10 << 20, 64 << 10  # the most bytes read of the list, and of a Version file or a signature
 NOTES = 80_000  # the most letters of notes told: KaijuFlow reads at most 1 MB of the file, and one can take twelve bytes
-NUMBER = re.compile(r'\d{1,9}\.\d{1,9}\.\d{1,9}(-test\.\d{1,9})?', re.ASCII)  # 0.1.2, or a Test Version's 0.1.2-test.1
 
 
 class Newest(typing.NamedTuple):
@@ -1889,7 +1968,7 @@ class HandOver:
         tell_result(self.laptop, self.folder, mark, state, failed)
 
     def leave(self, mark):
-        self.keep(HELPER_PLACE, HAND_OVER, (json.dumps(mark) + '\n').encode())
+        self.keep(HELPER_PLACE, HAND_OVER, as_line(mark))
 
     def keep(self, place, name, data):
         write_as_root(self.laptop, place, name, data)
@@ -1972,8 +2051,9 @@ def put_also(laptop, source, place, name):
 UPDATE_LOG = 'update.log'  # in ~/kaijuflow, for the user to read
 STARTUP_CHECK = 'startup-check.json'  # in KaijuFlow's settings folder (src/setup/startupCheck.ts, #577)
 COPIES_KEPT = 3  # of the copies updates made
+COPY_OF_BEFORE = 'copy'  # in before/: the name of the copy of that Version's settings, made by the update from it
 PULL_LIMIT = 1800  # seconds one image's download may take, A still running
-STOP_LIMIT, COPY_LIMIT, START_LIMIT, FINISH_LIMIT = 120, 600, 300, 900  # seconds these steps may take
+STOP_LIMIT, COPY_LIMIT, START_LIMIT, FINISH_LIMIT = 120, 600, 300, 900  # seconds these steps may take; a copy, without going on
 STOP_WAIT = 30  # seconds KaijuFlow and AltMount get to stop by themselves
 PUT_BACK = '.going-back'  # in ~/kaijuflow: the settings to put back, until they are whole
 
@@ -2010,19 +2090,27 @@ def by_hand(mark):
 
 
 def way_back(laptop, folder):
-    """(the Version before, the copy to go back to: the newest one an update made of it). None for the copy when there is none
-    or it is not whole: an older one would lose more than the button says. Both None without a Version before."""
+    """(the Version before, the copy to go back to: the one the update from it made). None for the copy when it is gone or
+    not whole: another one would lose more than the button says. Both None without a Version before."""
     before, now = (installed_number(laptop, place) for place in (BEFORE, NOW))
     if not by_hand({'from': now, 'to': before}):
         return None, None
-    with contextlib.suppress(OSError), folder_fd(folder, (COPIES,)) as copies:
-        for name in updates_copies(copies, before)[-1:]:
-            with open_entry(copies, name, os.O_DIRECTORY) as copy:
-                for settings in SETTINGS:
-                    with open_entry(copy, settings, os.O_DIRECTORY):
-                        pass
-            return before, name
+    name = copy_before(laptop)
+    with contextlib.suppress(OSError), folder_fd(folder, (COPIES, name or '')) as copy:
+        for settings in SETTINGS:
+            with open_entry(copy, settings, os.O_DIRECTORY):
+                pass
+        return before, name
     return before, None
+
+
+def copy_before(laptop):
+    """The name of the copy kept with the Version before, or None."""
+    with contextlib.suppress(OSError, ValueError):
+        with open(os.path.join(laptop.system_path(HELPER_PLACE), BEFORE, COPY_OF_BEFORE)) as f:
+            name = f.read()
+        return name if COPY_NAME.fullmatch(name) else None
+    return None
 
 
 def can_go_back_to(laptop, folder):
@@ -2030,10 +2118,9 @@ def can_go_back_to(laptop, folder):
     return before if copy else None
 
 
-def updates_copies(copies, version=None):
-    """The copies updates made in the open folder, the oldest first; with `version`, the ones of that Version."""
+def updates_copies(copies):
+    """The copies updates made in the open folder, the oldest first."""
     return sorted(n for n in os.listdir(copies) if COPY_NAME.fullmatch(n)
-                  and version in (None, COPY_NAME.fullmatch(n).group(2))
                   and os.access(f'{n}/{UPDATES_COPY}', os.F_OK, dir_fd=copies, follow_symlinks=False))
 
 
@@ -2116,6 +2203,7 @@ class Update:
         As an update, the other way round: a failure is gone back from to B, with the copy just made of its settings."""
         log(self.laptop, self.folder, f"Going back from KaijuFlow {self.mark.get('from')} to {self.to}")
         files = files_in(self.laptop, BEFORE)
+        files.pop(COPY_OF_BEFORE, None)
         for ref in image_refs(files[COMPOSE_FILE].decode()):
             if self.laptop.run(['docker', 'image', 'inspect', '--format', '{{.Id}}', ref])[0] != 0:
                 self.pull(ref)
@@ -2132,6 +2220,7 @@ class Update:
                 self.tell_again(None)
                 # A must not start without it: by what else its settings hold, KaijuFlow could update to B again
                 tell_kaijuflow(self.laptop, self.folder, RESULT_FILE, result(self.laptop, self.mark, 'going back'))
+            self.keep_spares()
             self.put_in_place(files, self.to)
             self.check(self.to)
             write_as_root(self.laptop, HELPER_PLACE, BEGUN, as_line({**begun, 'passed': True}))
@@ -2152,8 +2241,8 @@ class Update:
             print(words, flush=True)
         else:
             log(self.laptop, self.folder, words)
-        with self.alive.while_waiting(limit + ROUND):
-            yield
+        with self.alive.while_waiting(limit + ROUND) as moved:
+            yield moved
 
     def fetch(self):
         """{name: bytes} of B's five files: this helper's own program, and the others as the signed Version file names them."""
@@ -2201,7 +2290,8 @@ class Update:
         try:
             if not self.by_hand:
                 with open(os.path.join(place, LAST_WORKING, HELPER_UNIT), 'rb') as f:
-                    make_beside(self.laptop, BEFORE, {**files_in(self.laptop, NOW), HELPER_UNIT: f.read()})
+                    make_beside(self.laptop, BEFORE, {**files_in(self.laptop, NOW), HELPER_UNIT: f.read(),
+                                                      COPY_OF_BEFORE: begun['copy'].encode()})
             make_beside(self.laptop, NOW, files)
             write_as_root(self.laptop, HELPER_PLACE, BEGUN, as_line(begun))
         except OSError:
@@ -2224,33 +2314,51 @@ class Update:
             os.unlink(REQUEST_FILE, dir_fd=config)
 
     def copy(self, name):
-        with self.step(f'Copying the settings to {COPIES}/{name}', COPY_LIMIT):
+        with self.step(f'Copying the settings to {COPIES}/{name}', COPY_LIMIT) as moved:
             try:
                 make_copy(self.laptop, self.owner, name, {UPDATES_COPY: (
                     f'An update of KaijuFlow made this copy. Updates keep the last {COPIES_KEPT} they made and remove older\n'
-                    'ones. To keep this one for good, remove this file.\n').encode()})
+                    'ones. To keep this one for good, remove this file.\n').encode()}, moved)
             except (OSError, Stop) as e:
                 raise Stop(f'The settings could not be copied: {one_line(e)}') from e
             self.remove_old_copies(name)
 
     def remove_old_copies(self, new):
-        """Keeps the last COPIES_KEPT copies updates made, `new` among them, and the newest one of the Version in before/,
-        which Go back needs (#581). What cannot be removed is left."""
+        """Keeps the last COPIES_KEPT copies updates made, `new` among them, and the one kept with the Version in
+        before/, which Go back needs (#581). What cannot be removed is left."""
         with contextlib.suppress(OSError, Stop), users_folder(self.laptop, self.owner, FOLDER, COPIES) as copies:
             made = [n for n in updates_copies(copies) if n != new]
-            before = [n for n in made if COPY_NAME.fullmatch(n).group(2) == installed_number(self.laptop, BEFORE)]
             for name in made[:1 - COPIES_KEPT]:
-                if name not in before[-1:]:
+                if name != copy_before(self.laptop):
                     shutil.rmtree(f'/proc/self/fd/{copies}/{name}', ignore_errors=True)  # a link is refused
+
+    def keep_spares(self):
+        """The two files in the user's folder of the Version to go back to, beside where they go, while there is room."""
+        files = files_in(self.laptop, NOW)
+        with users_folder(self.laptop, self.owner, FOLDER) as folder:
+            for name in (COMPOSE_FILE, VERSION_FILE):
+                swap_in(self.laptop, folder, f'.{name}.old', files[name], self.owner.uid, self.owner.gid, sync=True)
+
+    def remove_spares(self):
+        with contextlib.suppress(OSError, Stop), users_folder(self.laptop, self.owner, FOLDER) as folder:
+            for name in (COMPOSE_FILE, VERSION_FILE):
+                take_away(folder, f'.{name}.old')
 
     def put_in_place(self, files, number):
         """The folder's own values (.env) stay as they are. Compose is told its file and its project, so nothing else in the
-        user's folder adds to what it starts. A file that is right already is not written: the disk may be full."""
+        user's folder adds to what it starts. The disk may be full: a file that is right already is not written, and a spare
+        that is right takes the place of one that cannot be."""
         with self.step(f'Starting KaijuFlow {number}', START_LIMIT):
             with users_folder(self.laptop, self.owner, FOLDER) as folder:
                 for name in (COMPOSE_FILE, VERSION_FILE):
                     if not holds(folder, name, files[name]):
-                        swap_in(self.laptop, folder, name, files[name], self.owner.uid, self.owner.gid, sync=True)
+                        try:
+                            swap_in(self.laptop, folder, name, files[name], self.owner.uid, self.owner.gid, sync=True)
+                        except OSError:
+                            if not holds(folder, f'.{name}.old', files[name]):
+                                raise
+                            os.replace(f'.{name}.old', name, src_dir_fd=folder, dst_dir_fd=folder)
+                            os.fsync(folder)
             this = [*compose(self.folder), '-p', PROJECT, '-f', os.path.join(self.folder, COMPOSE_FILE)]
             code, _, errors = self.laptop.run([*this, 'up', '-d', '--remove-orphans'], cwd=self.folder, limit=START_LIMIT)
         if code != 0:
@@ -2268,7 +2376,7 @@ class Update:
     def no_answer(self, number):
         """Plain words when KaijuFlow `number` does not answer, else None."""
         try:
-            answer = self.laptop.download(f'http://localhost:{self.port}/health', 5, SMALL)
+            answer = self.laptop.ask_kaijuflow(self.port, '/health', 5, SMALL)
         except Unreachable:
             return f'KaijuFlow {number} did not answer.'
         return None if number_in(answer) == number else f'KaijuFlow answered, but not as {number}.'
@@ -2306,6 +2414,7 @@ class Update:
             self.remove_images(f'.{NOW}.new', (NOW, BEFORE))
         for name in (BEFORE, NOW):
             shutil.rmtree(os.path.join(self.laptop.system_path(HELPER_PLACE), f'.{name}.new'), ignore_errors=True)
+        self.remove_spares()
         self.remove(BEGUN)
         return f"{why if why.endswith(('.', '!', '?', '…')) else f'{why}.'} {how}"  # Docker's words may end without a full stop
 
@@ -2341,7 +2450,7 @@ class Update:
         except Stop as e:
             if self.no_answer(old):
                 raise
-            return f'KaijuFlow {old} runs again, but: {e}'
+            return f'KaijuFlow {old} runs again, but: {e}'  # the pages look for these words (VersionLine.tsx, inShort)
         return f'KaijuFlow {old} works again.'
 
     def keep_why(self, why):
@@ -2364,7 +2473,7 @@ class Update:
         first, so a power cut leaves the one or the other. Without room for that, the copy's own folders are moved there, and the
         copy goes: one that lacks a folder was cut off in this."""
         lefts = (PUT_BACK, *(f'.{settings}.old' for settings in SETTINGS))
-        with self.step(f'Putting the settings back from {COPIES}/{name}', COPY_LIMIT), \
+        with self.step(f'Putting the settings back from {COPIES}/{name}', COPY_LIMIT) as moved, \
                 users_folder(self.laptop, self.owner, FOLDER) as folder, folder_fd(self.folder, (COPIES,)) as copies, \
                 open_entry(copies, name, os.O_DIRECTORY) as copy:
             for left in lefts:
@@ -2373,7 +2482,7 @@ class Update:
                 os.mkdir(PUT_BACK, 0o700, dir_fd=folder)
                 with open_entry(folder, PUT_BACK, os.O_DIRECTORY) as ready:
                     for settings in SETTINGS:
-                        copy_entry(self.laptop, self.owner, copy, ready, settings)
+                        copy_entry(self.laptop, self.owner, copy, ready, settings, moved)
                     self.laptop.sync()
                     put_folders(ready, folder)
             except (OSError, Stop) as e:
@@ -2392,6 +2501,7 @@ class Update:
     def finish(self):
         """B passed: A becomes the Version before, B the one that runs, and B's helper the last working one. Every step can be
         done again, so a helper that starts in the middle does them all. Returns whether it was a going back by hand."""
+        self.remove_spares()
         if self.by_hand:
             return self.finish_back()
         with self.step(f'KaijuFlow {self.to} works. Finishing', FINISH_LIMIT):
@@ -2556,21 +2666,18 @@ def tell_kaijuflow(laptop, folder, name, told):
 
 
 def read_facts(config, name=HELPER_FILE):
-    """The helper's file, or its result's, as data: a JSON object, else {} (missing, not JSON, a link, not a plain file,
-    too big)."""
+    """The helper's file, its result's or the start-up check's, as data: a JSON object, else {} (missing, not JSON, a link,
+    not a plain file, too big). Only its plain facts: a deeply nested one could not be written out again."""
     try:
-        fd = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=config)
-    except OSError:
-        return {}
-    with os.fdopen(fd, 'rb') as f:
-        if not stat.S_ISREG(os.fstat(fd).st_mode):
-            return {}
-        data = f.read(65536 + 1)
-    try:
+        with open_entry(config, name) as fd:
+            if not stat.S_ISREG(os.fstat(fd).st_mode):
+                return {}
+            with open(fd, 'rb', closefd=False) as f:
+                data = f.read(65536 + 1)
         facts = json.loads(data) if len(data) <= 65536 else {}
-    except (ValueError, RecursionError):
+    except (OSError, ValueError, RecursionError):
         return {}
-    return facts if isinstance(facts, dict) else {}
+    return {k: v for k, v in facts.items() if isinstance(v, (str, int, float))} if isinstance(facts, dict) else {}
 
 
 def write_facts(laptop, config, facts, uid, gid):
@@ -2584,7 +2691,7 @@ def main(argv=None, laptop=None):
     if len(argv) == 3 and argv[0] == 'run' and argv[2].isdigit() and os.path.isabs(argv[1]):
         run(laptop, os.path.normpath(argv[1]), int(argv[2]))
         return 0
-    if argv != ['remove'] and (len(argv) != 2 or argv[0] not in ('install', 'repair') or not TAG.match(argv[1])):
+    if argv != ['remove'] and (len(argv) != 2 or argv[0] not in ('install', 'repair') or not TAG.fullmatch(argv[1])):
         print(USAGE, file=sys.stderr)
         return 2
     try:

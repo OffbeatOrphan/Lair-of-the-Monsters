@@ -97,9 +97,6 @@ class Case(test_needscheck.Case):
         self.lead, self.batches = os.path.join(self.tmp, 'lead'), os.path.join(self.tmp, 'batches')
         subprocess.run(['git', 'clone', '-q', self.repo, self.lead], check=True)
         self.now, self.played = [1000.0], []
-        one_repo = mock.patch.object(batchcheck.apprepo, 'REPOS', [self.lead])
-        one_repo.start()
-        self.addCleanup(one_repo.stop)
         self.result = lambda argv, cwd: 'pass'
 
     def in_lead(self, *args, ok=True):
@@ -296,14 +293,6 @@ class CheckTest(Case):
         self.assertEqual(played['env'][brainrun.AGENT_DIR], self.lead)  # a diagnosing agent never works in the copy
         self.assertFalse(os.path.exists(played['cwd']))
         self.assertEqual(batchgo.read(batch['commit'], self.batches)['said'], 'yes go')
-
-    def test_with_the_app_in_its_own_repo_the_workshops_tools_play_the_copy(self):
-        batch = self.ask()
-        with mock.patch.object(batchcheck.apprepo, 'REPOS', ['/the/workshop', self.lead]), mock.patch.object(batchcheck.apprepo, 'WORKSHOP', '/the/workshop'):
-            self.assertEqual(self.go(batch), 0, self.out)
-        [played] = self.played
-        self.assertEqual(played['argv'][2], '/the/workshop/tools/brain/brainrun.py')
-        self.assertEqual((played['env']['KF_APP'], played['env'][brainrun.AGENT_DIR]), (played['cwd'], '/the/workshop'))
 
     def test_a_pass_clears_exactly_the_changes_in_the_copy(self):
         batch = self.ask()

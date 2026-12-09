@@ -17,7 +17,6 @@ calls it after.
 """
 import base64
 import getpass
-import hashlib
 import json
 import os
 import signal
@@ -27,10 +26,7 @@ import tempfile
 import warnings
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, HERE)  # python3 -I leaves it off
-import apprepo  # noqa: E402
-
-apprepo.use('release', 'installer')
+sys.path[:0] = [HERE, *(os.path.normpath(os.path.join(HERE, '..', '..', d)) for d in ('release', 'installer'))]  # python3 -I leaves them off
 import rescue  # noqa: E402  the laptop's own check, with the keys it accepts
 import versionfile  # noqa: E402
 
@@ -209,7 +205,7 @@ def kept_signature(number, data):
 def tested(number, data):
     """What the blank machine's test (versiontest.py, #707) passed with exactly this Version file: {'versionFile', 'passed':
     [the steps], 'done': whether that was all of them}. A draft built again starts from nothing."""
-    fresh = {'versionFile': 'sha256:' + hashlib.sha256(data).hexdigest(), 'passed': [], 'done': False}
+    fresh = {'versionFile': versionfile.fingerprint(data), 'passed': [], 'done': False}
     try:
         with open(kept(number, TESTED_FILE), encoding='utf-8') as f:
             record = json.load(f)

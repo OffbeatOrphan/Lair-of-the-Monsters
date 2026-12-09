@@ -12,7 +12,6 @@ import unittest
 
 from unittest import mock
 
-import apprepo
 import allowance
 import brainreport as br
 import brainrun
@@ -45,7 +44,7 @@ def names():
 
 def shared_release_names():
     """The shared release-name table (tests/fixtures/release-names/table.tsv, #282): one dict per row."""
-    head, *lines = read(apprepo.APP, 'tests', 'fixtures', 'release-names', 'table.tsv').rstrip('\n').split('\n')
+    head, *lines = read(HERE, '..', '..', 'tests', 'fixtures', 'release-names', 'table.tsv').rstrip('\n').split('\n')
     return [dict(zip(head.split('\t'), line.split('\t'))) for line in lines]
 
 
@@ -433,7 +432,7 @@ class ReleaseRuleTest(unittest.TestCase):
     (mergeReleases, tests/unit/release-rule.test.ts) is tested against."""
 
     def test_each_row_of_the_shared_table(self):
-        head, *lines = read(apprepo.APP, 'tests', 'fixtures', 'release-rule', 'table.tsv').rstrip('\n').split('\n')
+        head, *lines = read(HERE, '..', '..', 'tests', 'fixtures', 'release-rule', 'table.tsv').rstrip('\n').split('\n')
         for row in [dict(zip(head.split('\t'), line.split('\t'))) for line in lines]:
             size = (lambda v: int(v) if v else None)
             with self.subTest(a=row['a'], b=row['b']):

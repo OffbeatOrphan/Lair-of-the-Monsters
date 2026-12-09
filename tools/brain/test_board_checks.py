@@ -376,8 +376,8 @@ class Allowance(AllowanceWorld):
         for said in ('Indexer Searches left Downloads left Frees up',  # the prototype's words (#512, item 7)
                      f'drunkenslug 800 of 1,000 100 of 100 from {late}, bit by bit (the last 24 hours count)',
                      f'ninjacentral 1,996 of 2,000 449 of 450 from {early}, bit by bit (the last 24 hours count)',
-                     'Quick check ✓ Fits now Indexer May use Left after',
-                     f'Full check ✕ Does not fit now Needs 902 searches from drunkenslug; 800 left, freeing up from {late}'):
+                     'Quick check ✓ Enough usage left Indexer May use Left after',
+                     f'Full check ✕ Not enough usage left Needs 902 searches from drunkenslug; 800 left, freeing up from {late}'):
             self.assertIn(said, words)
         for gone in ('counts this machine only', 'brainrun.py usage counts it', 'The indexers switched on'):
             self.assertNotIn(gone, words)  # no explanation (owner, grill round 8; #512, item 7)
@@ -396,11 +396,11 @@ class Allowance(AllowanceWorld):
             ('drunkenslug', {'use': 902, 'left': 800, 'after': -102}, {'use': 100, 'left': 100, 'after': 0})])
         cards = section(sb.page(s.snapshot(taken='2026-12-02T23:50:00Z', allowance=self.read(), check=None)), 'checks')
         quick_card, full_card = cards.split('data-card="quick check"')[1].split('data-card="full check"')
-        self.assertIn('Fits now', text_of(quick_card))
+        self.assertIn('Enough usage left', text_of(quick_card))
         for said in ('Indexer May use Left after', 'ninjacentral 127 searches, up to 150 downloads 1,869 searches, 299 downloads',
                      'drunkenslug 127 searches, up to 100 downloads 673 searches, 0 downloads'):
             self.assertIn(said, text_of(quick_card))
-        self.assertIn('Does not fit now', text_of(full_card))
+        self.assertIn('Not enough usage left', text_of(full_card))
         self.assertIn('drunkenslug 902 searches, up to 100 downloads 102 searches short',
                       text_of(full_card))
         self.assertIn('<span class="nw">1,869 searches,</span> <span class="nw">299 downloads</span>', quick_card)  # a number never wraps from its unit
@@ -444,7 +444,7 @@ OLD = line('2026-12-01T09:00:00', 'up')  # the everyday KaijuFlow's log goes bac
 
 class EverydayKaijuFlow(AllowanceWorld):
     """#650 (spec #647, stories 53 and 54): the allowance counts the everyday KaijuFlow's use or says it is not counted,
-    and a check's card says what is in the way."""
+    and a check's card says whether enough usage is left."""
 
     def setUp(self):
         super().setUp()
@@ -461,9 +461,9 @@ class EverydayKaijuFlow(AllowanceWorld):
         for said in (f"ninjacentral 1,997 of 2,000 449 of 450 from {clock('2026-12-03T10:00:00Z')} tomorrow, bit by bit",
                      'drunkenslug 1,000 of 1,000 100 of 100 nothing counted: all of it is free',
                      'Your everyday KaijuFlow is counted too: 3 searches, 1 download.',
-                     "Quick check ✕ Can't start now Your everyday KaijuFlow is running: a check needs it stopped first"):
+                     'Quick check ✓ Enough usage left Indexer'):  # it runs, and the cards go by the usage alone
             self.assertIn(said, words)
-        self.assertNotIn('Fits now', words)
+        self.assertNotIn('is running', words)
         self.assertEqual(self.got['needs'][0]['use'][0]['search'], {'use': 127, 'left': 1997, 'after': 1870})
 
     def test_not_known_is_never_all_free(self):
@@ -475,13 +475,13 @@ class EverydayKaijuFlow(AllowanceWorld):
     def test_not_running_still_counts_what_it_used_and_a_check_fits(self):
         words = self.page(EverydayDocker(state='exited', log=OLD + search('2026-12-02T10:00:00')))
         self.assertIn('Your everyday KaijuFlow is counted too: 1 search, 0 downloads.', words)
-        self.assertIn('Quick check ✓ Fits now', words)
+        self.assertIn('Quick check ✓ Enough usage left', words)
         self.assertNotIn('is running', words)
 
     def test_not_running_and_not_known_fits_by_what_is_counted(self):
         words = self.page(EverydayDocker(state=None))
         self.assertIn('Your everyday KaijuFlow is not counted: Docker has no log of it.', words)
-        self.assertIn('Quick check ✓ Fits now, going by what is counted', words)
+        self.assertIn('Quick check ✓ Enough usage left, going by what is counted', words)
         self.assertNotIn('free', words)
 
     def test_not_counted_the_cards_give_no_number_as_sure(self):  # the look of #647's review
@@ -495,30 +495,25 @@ class EverydayKaijuFlow(AllowanceWorld):
         self.assertIn('The indexers have up to 100 downloads left now between them (lampindexer up to 100), and the check may need 180',
                       text_of(section(sb.page(s.snapshot(check=None, allowance=a)), 'checks')))
 
-    def test_docker_that_cannot_be_read_is_in_the_way_as_the_preflight_says(self):
+    def test_docker_that_cannot_be_read_goes_by_what_is_counted(self):
         for docker in (EverydayDocker(gone=True), EverydayDocker(fail={'ps': 'Cannot connect'})):
             words = self.page(docker)
-            self.assertIn("Quick check ✕ Can't start now Docker can't be read, so nothing says whether your everyday "
-                          'KaijuFlow is running', words)
-            self.assertNotIn('Fits now', words)
+            self.assertIn('Quick check ✓ Enough usage left, going by what is counted', words)
             self.assertNotIn('free', words)
 
-    def test_a_check_that_is_running_is_in_the_way_of_the_next(self):
-        words = self.page(EverydayDocker(state='exited'), check=dict(s.CHECK, state='running'))
-        self.assertIn("Quick check ✕ Can't start now A check is running.", words)
-        self.assertIn('Quick check ✓ Fits now', self.page(EverydayDocker(state='exited'), check=dict(s.CHECK, state='cut off')))
+    def test_a_running_check_does_not_change_what_the_cards_say(self):  # the owner, 2026-12-08: the usage alone
+        words = self.page(EverydayDocker(state='exited', log=OLD), check=dict(s.CHECK, state='running'))
+        self.assertIn('Quick check ✓ Enough usage left Indexer', words)
 
-    def test_what_is_in_the_way_comes_before_what_does_not_fit(self):
+    def test_what_the_everyday_one_used_can_leave_too_little(self):
         words = self.page(EverydayDocker(log=OLD + search('2026-12-02T10:00:00', 'DrunkenSlug') * 200))
-        full = words.split('Full check')[1]
-        self.assertIn("✕ Can't start now Your everyday KaijuFlow is running", full)
-        self.assertIn('Needs 902 searches from drunkenslug; 800 left', full)
+        self.assertIn('✕ Not enough usage left Needs 902 searches from drunkenslug; 800 left', words.split('Full check')[1])
 
     def test_the_board_itself_reads_it(self):
         docker = EverydayDocker(log=OLD + search('2026-12-02T10:00:00'))
         gather = sb.Gatherer(run_gh=None, clock=lambda: epoch('2026-12-02T23:50:00Z'), test_dir=self.td, runs=self.runs,
                              proc=self.runs, docker=docker)
-        self.assertTrue(bc.gather(gather)['allowance']['everyday']['running'])
+        self.assertEqual(bc.gather(gather)['allowance']['everyday'], {'why': None, 'search': 1, 'download': 0})
         self.assertIs(sb.service_gatherer().docker, everydayuse.docker)
 
 
