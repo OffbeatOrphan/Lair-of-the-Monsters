@@ -157,6 +157,15 @@ class RemoteTest(unittest.TestCase):
                 self.assertEqual((run.returncode, run.stdout), (0, '{"root": 1}\n'), run.stderr)
                 self.assertEqual(self.installs(), self.INSTALL)
 
+    def test_packages_a_run_removed_are_installed_again(self):
+        for gone in ('node_modules', 'ui/node_modules'):
+            with self.subTest(gone):
+                self.run_there(f'rm -rf {gone}')
+                self.installs()
+                run = self.run_there('cat node_modules/installed ui/node_modules/installed')
+                self.assertEqual((run.returncode, run.stdout), (0, '{"root": 1}\n{"ui": 1}\n'), run.stderr)
+                self.assertEqual(self.installs(), self.INSTALL)
+
 
 if __name__ == '__main__':
     unittest.main()

@@ -92,7 +92,10 @@ git clean -q -ffdx "${keep[@]}" 2>/dev/null || sudo -n git -c safe.directory="$d
 # The packages (root and ui/, and Playwright's browser) are installed again only when what they are installed from changed.
 key=$(sha256sum package-lock.json ui/package-lock.json 2>/dev/null; node --version)
 install=0
-[ -f package-lock.json ] && [ "$(cat "$installed" 2>/dev/null)" != "$key" ] && install=1
+if [ -f package-lock.json ]; then
+  [ "$(cat "$installed" 2>/dev/null)" = "$key" ] && [ -d node_modules ] && { [ ! -f ui/package-lock.json ] || [ -d ui/node_modules ]; } ||
+    install=1
+fi
 echo "kf-remote-test: $(git log -1 --format='%h %s' | cut -c1-80) on $(hostname) (${l#.}), $(nproc) threads" >&2
 # The command and its package installs in a session of their own, so a dropped connection can stop them all:
 # stdin is the SSH channel, which ends when the caller goes away. Each run in its own memory scope, as kf-suite-lock's.
