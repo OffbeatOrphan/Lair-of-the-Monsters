@@ -1,5 +1,5 @@
 """Tests for the update itself, done by the new Version's Kaiju Version Helper,
-and for going back by itself when it fails, on test_hand_over.py's stand-in laptop: a request from Codename: Kaiju, A's
+and for going back by itself when it fails, on test_hand_over.py's stand-in computer: a request from Codename: Kaiju, A's
 helper handing over, B's (this repo's program) doing the update and the real rescue program looking every minute. Docker is a stand-in that holds containers and images; its
 Codename: Kaiju answers with its Version's number and writes the start-up check as Codename: Kaiju does.
     python3 -I -m unittest discover -s installer -p 'test_update.py'
@@ -48,7 +48,7 @@ def fingerprint(data):
 
 
 class UpdateLaptop(test_hand_over.ServiceLaptop):
-    """The stand-in laptop with a registry to pull from and a Codename: Kaiju that starts."""
+    """The stand-in computer with a registry to pull from and a Codename: Kaiju that starts."""
 
     def __init__(self, home):
         super().__init__(home)
@@ -153,7 +153,7 @@ class UpdateLaptop(test_hand_over.ServiceLaptop):
 
 
 class Update(test_hand_over.HandOver):
-    """A laptop that runs 0.1.1 (A) on port 1400, updated from 0.1.0 before, with 0.1.2 (B) out."""
+    """A computer that runs 0.1.1 (A) on port 1400, updated from 0.1.0 before, with 0.1.2 (B) out."""
 
     COPY = 'copies/2027-01-15-090105-0.1.1/'  # the one the update makes
     COPY_BEFORE = '2026-12-01-120000-0.1.0'  # the one the update from 0.1.0 made
@@ -501,7 +501,7 @@ class TheCheck(Update):
         self.fails('could not log in', (5, {**GOOD, 'provider': 'failed'}), (200, GOOD))
 
     def test_an_answer_that_leads_elsewhere_is_no_answer_and_is_not_followed(self):
-        """The helper is root's: a page in a container must not choose what it asks of the laptop's own localhost."""
+        """The helper is root's: a page in a container must not choose what it asks of the computer's own localhost."""
         asked, b_answers = [], json.dumps({'version': '0.1.2'}).encode()
         with serving(lambda page: (asked.append(page.path), page.answer(200, b_answers))) as elsewhere, \
                 serving(lambda page: page.answer(302, b_answers, Location=f'http://127.0.0.1:{elsewhere}/admin')) as port:
@@ -554,7 +554,7 @@ class AskingCodenameKaiju(unittest.TestCase):
 
 @contextlib.contextmanager
 def serving(answer):
-    """A real web server on the laptop's localhost that answers each question with `answer`: its port."""
+    """A real web server on the computer's localhost that answers each question with `answer`: its port."""
     class Page(http.server.BaseHTTPRequestHandler):
         def do_GET(self):
             answer(self)

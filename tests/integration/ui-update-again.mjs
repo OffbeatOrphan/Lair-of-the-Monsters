@@ -1,8 +1,8 @@
 // The one more try, through a real browser and the settings folder: when the Kaiju Version
 // Helper does not take a click within a minute, or the first try did not work, Codename: Kaiju fetches a fresh helper, leaves it
 // in config/new-helper/ for the rescue program, and asks "update again to <number>". Once, within an hour of the click,
-// and never while a video plays. Then it stops and says what failed. The real Codename: Kaiju server is started the way a check
-// starts it; the test writes the helper's files and stands in for GitHub.
+// and never while a video plays. Then it stops and says what failed. The real Codename: Kaiju server is started as an installed
+// one is; the test writes the helper's files and stands in for GitHub.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import http from 'node:http';
@@ -260,7 +260,7 @@ try {
     assert.equal(helper.request(), 'update again to 0.1.2\n');
     helper.ahead(110);
     await says("The update to 0.1.2 didn't work. Nothing was changed.");
-    await going.getByText('What failed: The Kaiju Version Helper on the laptop did not answer.', { exact: true }).waitFor();
+    await going.getByText('What failed: The Kaiju Version Helper on the computer did not answer.', { exact: true }).waitFor();
     await repair.waitFor();
     assert.equal(await repair.inputValue(), LINE);
     assert.equal(helper.request(), null, 'a helper repaired later starts nothing');

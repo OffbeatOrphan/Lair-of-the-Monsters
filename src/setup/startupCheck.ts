@@ -1,6 +1,6 @@
 /**
  * Codename: Kaiju's start-up check: each time Codename: Kaiju starts, it says in a file in its settings
- * folder whether it really works, so the helper on the laptop can check an update without anything new listening on
+ * folder whether it really works, so the helper on the computer can check an update without anything new listening on
  * the network. It uses the checks the Usenet page runs (AltMount's reachability check, the provider's Save and test
  * login) and never searches an indexer or plays a title.
  *

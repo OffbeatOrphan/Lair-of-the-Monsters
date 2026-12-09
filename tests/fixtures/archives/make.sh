@@ -3,11 +3,11 @@
 # Real archives from 7-Zip (p7zip 16.02), RAR 7.23 for RAR5 and RAR 6.24 for
 # RAR4 (RAR 7 no longer writes RAR4; both from rarlab.com, looked for under
 # ~/.local/share/rarlab, or set RAR / RAR4) and Info-ZIP, holding a small
-# made-up "Movie.mkv", and the BLOOM Soul Mate S01 pack's 8 episode names in its folder (made-up bytes; the
-# names as AltMount listed them in Soul Mate S01E71, 2026-12-01), and two
+# made-up "Movie.mkv", and a real pack's 8 episode names in its folder (made-up bytes; the
+# names as AltMount lists them), and two
 # releases with no file for the asked episode (made-up bytes; the names as the Health check and AltMount
-# listed them in a play of 2026-12-02): iVy's Star Wars Clone Wars S01 RAR5 set, one file
-# S01E01-E10 in its folder, and TrashEnthusiast's Rent-a-Girlfriend S01 7z, only the NCED and NCOP under Extras; and
+# list them): a RAR5 set with one file
+# S01E01-E10 in its folder, and a 7z with only the NCED and NCOP under Extras; and
 # a made-up episode, Show.S01E01, as a 7z and a RAR5 set, the first archive of a season pack of one per episode; and
 # a season pack of 4 episodes in one RAR5 set.
 # Run from this folder: bash make.sh

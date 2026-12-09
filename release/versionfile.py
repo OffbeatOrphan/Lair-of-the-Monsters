@@ -1,7 +1,7 @@
 """The Version file's format, its one home: a JSON asset of a Version's GitHub Release,
 draft or published, naming the Version's number, its commit and the fingerprints of Codename: Kaiju's and AltMount's images;
 also the Release's other files by fingerprint (PARTS) and where to look for Versions from then on (`place`).
-Programs already on laptops read it, so its fields' meaning never changes: a later Version only adds. The file's name,
+Programs already on computers read it, so its fields' meaning never changes: a later Version only adds. The file's name,
 the image's field and the helper's file name are never renamed.
 
 The publishing workflow writes it (`publishversion.py draft`) and reads it back to publish (`publishversion.py publish`);

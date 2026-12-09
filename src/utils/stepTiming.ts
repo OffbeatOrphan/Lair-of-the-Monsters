@@ -118,8 +118,8 @@ export function timeStepSync<T>(fields: StepFields, fn: () => T, after?: (result
 
 /**
  * A play's two events, lines with `ms` 0: `played`, a Source's video is served to the player now; `play_failed`,
- * a Source failed for the play, with Codename: Kaiju's reason. Tools that read the log learn a play's top pick and why it
- * failed only from these lines, so the console lines beside them can be reworded freely.
+ * a Source failed for the play, with Codename: Kaiju's reason. A play's top pick and why it failed are read only from these
+ * lines, so the console lines beside them can be reworded freely.
  */
 export function logPlayed(title: string, source: string | undefined, dev: { flow?: string; proof?: string; video?: string; numbers?: unknown[] } = {}): void {
   // With the dev switch on, Search Flow's mark of the Source played and the name of its video file,

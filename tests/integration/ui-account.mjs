@@ -121,7 +121,7 @@ try {
   });
 
   await check('a change Codename: Kaiju cannot save says "Not changed" and changes nothing: the old password still signs in and the session stays', async () => {
-    // The change once went live in memory before the write failed, so "Not changed" signed the viewer out.
+    // The change never goes live in memory before the write succeeds, so "Not changed" never signs the viewer out.
     const { ctx, page } = await open({ token: user.token });
     const f = form(page);
     await f.current.fill(user.password);

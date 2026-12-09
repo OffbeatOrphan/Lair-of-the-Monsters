@@ -4,7 +4,7 @@ Driven as the workflow calls it (`main` with the workflow's env), with a fake Gi
 and `docker buildx imagetools` (the registry), at the commands the script sends, on a small made-up repo. Every
 fingerprint and commit here is made up. The Release page's two lines are run
 as the owner's terminal runs them: the download against the draft's files, then the Installer's program with the
-stand-in laptop of `installer/test_install.py`.
+stand-in computer of `installer/test_install.py`.
     python3 -I -m unittest discover -s release -p 'test_publishversion.py'
 """
 import contextlib
@@ -32,7 +32,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 INSTALLER = os.path.normpath(os.path.join(HERE, '..', 'installer'))  # the Installer's program and its tests
 sys.path.insert(0, INSTALLER)
 import codename_kaiju  # noqa: E402  the Installer's program, as the Release's lines run it
-import test_install  # noqa: E402  its stand-in laptop
+import test_install  # noqa: E402  its stand-in computer
 import test_signature  # noqa: E402  throwaway keys for the owner's signature
 
 with open(os.path.join(INSTALLER, 'codename_kaiju.py')) as _f:
@@ -275,7 +275,7 @@ class TagTest(PublishCase):
             self.assertEqual(outputs, {}, tag)
 
     def test_a_tag_without_the_owners_two_keys_is_refused(self):
-        """A Version whose rescue program lacks them would leave its laptops taking no update ever again."""
+        """A Version whose rescue program lacks them would leave its computers taking no update ever again."""
         rsa = test_signature.ThrowawayKey('RSA').public
         for keys in ((), KEYS[:1], (KEYS[0], KEYS[0]), (KEYS[0], ''), (KEYS[0], KEYS[1][:-4]), (KEYS[0], 'é'), (KEYS[0], rsa),
                      (*KEYS, 'x')):
@@ -512,7 +512,7 @@ class DraftTest(PublishCase):
 
     def test_the_lines_install_and_remove_this_version_from_its_own_release(self):
         """The owner's terminal: the line's download, run against the draft's files, then the program it fetched, run on
-        the stand-in laptop, finds everything it downloads on the same Release and installs; the second line removes."""
+        the stand-in computer, finds everything it downloads on the same Release and installs; the second line removes."""
         with open(os.path.join(HERE, '..', 'docker-compose.yml')) as f:
             self.repo.write('docker-compose.yml', f.read())
         self.repo.git('commit', '-q', '-am', 'the real compose file')

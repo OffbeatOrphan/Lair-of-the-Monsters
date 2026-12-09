@@ -1,5 +1,5 @@
-// An indexer's error answer to a search, over HTTP: UsenetSearcher once
-// swallowed indexer errors. Newznab answers a wrong or reset key with an error sent with HTTP 200, and
+// An indexer's error answer to a search, over HTTP: UsenetSearcher must
+// not swallow indexer errors. Newznab answers a wrong or reset key with an error sent with HTTP 200, and
 // indexers answer a caps request without checking the key, so only a search shows a reset key. After a player asks for a list, Status and the Indexers page must
 // say such an indexer is failing, and why; once its key is fixed on the Indexers page, it answers again at once.
 // The real Codename: Kaiju server on the UI world, with three Newznab indexers of this suite's own.

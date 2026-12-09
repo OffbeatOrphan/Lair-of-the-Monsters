@@ -3,7 +3,7 @@
  * adds, so it must be one that device reaches.
  *
  * 1. The configured base URL (BASE_URL), when one is set; else the address saved on the Install page (below); else, on
- *    an installed laptop, the laptop's address and Codename: Kaiju's port as the Installer's helper wrote them
+ *    an installed computer, the computer's address and Codename: Kaiju's port as the Installer's helper wrote them
  *    (src/setup/helperFile.ts): the helper runs outside Docker, so it sees the network Codename: Kaiju's container cannot.
  * 2. Else the address the viewer opened these settings at, when that is a network address: the browser reached it, and
  *    the port is the one published to the network (the compose file may map Codename: Kaiju's 1337 to another).
@@ -104,7 +104,7 @@ export function playerAddressOf(hostHeader: string | undefined, protocol: string
 }
 
 /**
- * The address warning: on an installed laptop (the helper's file names its address), when the address the
+ * The address warning: on an installed computer (the helper's file names its address), when the address the
  * Install page's link is built from is not the one a player last reached the add-on at, the TV's link points to
  * nothing. Returns the address the TV still uses then. None before any player has used Codename: Kaiju, and none without
  * the helper. A link built from an address saved by hand is compared the same way: it is the link the TV must add.

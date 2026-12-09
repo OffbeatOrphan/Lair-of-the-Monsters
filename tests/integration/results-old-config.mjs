@@ -165,8 +165,8 @@ try {
     await world.stop();
   }
 
-  // The old settings app's "Max Streams Per Resolution" had no top; the Results page offers 1 to 50. An old 100 used to be
-  // kept, then refused on every save, so no Results change could be saved at all.
+  // The old settings app's "Max Streams Per Resolution" had no top; the Results page offers 1 to 50. A saved 100 loads
+  // as 50, so it never makes a Results change unsavable.
   const big = await createUiWorld({ root, config: { filters: { sortOrder: MAIN.sortOrder, enabledPriorities: { resolution: {} }, maxStreamsPerResolution: 100 } } });
   try {
     await step('an old limit above 50 loads as 50, and a save from the Results page then goes through', async () => {

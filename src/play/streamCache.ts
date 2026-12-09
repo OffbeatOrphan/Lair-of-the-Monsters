@@ -66,7 +66,7 @@ type PrepareFn = (source: PlaySource, play: PlayContext | undefined, logPrefix: 
 let prepareFn: PrepareFn | null = null;
 
 /** The console line that says a Source goes to the Backend now, the same for every prepare (a clicked list entry,
- *  The Play entry). For people reading the log: tools that read it use the `played` and `play_failed` step lines. */
+ *  The Play entry). For people reading the log; a play is read from the `played` and `play_failed` step lines. */
 export function logPrepareStart(logPrefix: string, title: string): void {
   console.log(`${logPrefix}\u{1F195} Starting new stream preparation: ${title}`);
 }

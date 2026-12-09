@@ -1,4 +1,4 @@
-"""The rescue program: the second small program on the laptop, beside the Kaiju Version Helper. Root
+"""The rescue program: the second small program on the computer, beside the Kaiju Version Helper. Root
 runs it, it does no internet work, and it needs only Python 3's standard library and OpenSSL 3, which Ubuntu has from 22.04 on:
 with an older one no signature can be checked, so nothing is ever taken for signed.
 
@@ -71,7 +71,7 @@ def check(version_path, signature_path):
     if signed(*contents):
         return 0
     if not has_openssl_3():
-        print(f'Not checked: this laptop has no {OPENSSL} of OpenSSL 3 or newer, which checks the signature.', file=sys.stderr)
+        print(f'Not checked: this computer has no {OPENSSL} of OpenSSL 3 or newer, which checks the signature.', file=sys.stderr)
     else:
         print(f"Not signed: {signature_path} is not the owner's signature of {version_path}.", file=sys.stderr)
     return 1
@@ -95,18 +95,18 @@ UNIT_PLACE, UNIT = '/etc/systemd/system', 'codename-kaiju-helper.service'
 PROGRAM, VERSION_FILE, SIGNATURE_FILE = 'codename_kaiju.py', 'codename-kaiju-version.json', 'codename-kaiju-version.json.sig'
 LAST_WORKING = f'{PLACE}/last-working'
 HAND_OVER, BEGUN = 'hand-over.json', 'begun.json'
-RUN = '/run/codename-kaiju'  # emptied when the laptop starts
+RUN = '/run/codename-kaiju'  # emptied when the computer starts
 ALIVE, SEEN = 'alive', 'seen.json'
 STOPPED = 'stopped'  # there while this program has the helper stopped: a look that is cut off is mended by the next
 NEW_HELPER = 'new-helper'  # in Codename: Kaiju's settings folder
 LIMITS = {PROGRAM: 5 << 20, VERSION_FILE: 64 << 10, SIGNATURE_FILE: 4 << 10}  # bytes
 DEAD = 180  # seconds without a sign of life after which a helper counts as dead
-SLOW_START = 180  # seconds the laptop's own start may take: the helper waits for the network and Docker
+SLOW_START = 180  # seconds the computer's own start may take: the helper waits for the network and Docker
 NUMBER = re.compile(r'(\d{1,9})\.(\d{1,9})\.(\d{1,9})(?:-test\.(\d{1,9}))?', re.ASCII)  # as codename_kaiju.py's
 
 
 class Laptop:
-    """What the program asks of the laptop, which the tests answer by hand (as codename_kaiju.py's Laptop)."""
+    """What the program asks of the computer, which the tests answer by hand (as codename_kaiju.py's Laptop)."""
 
     def run(self, argv):
         try:
@@ -122,7 +122,7 @@ class Laptop:
         return path
 
     def now(self):
-        """Seconds since the laptop started, its sleep not counted: a set clock or a night's sleep changes nothing."""
+        """Seconds since the computer started, its sleep not counted: a set clock or a night's sleep changes nothing."""
         return time.monotonic()
 
     def wall_clock(self):
@@ -161,7 +161,7 @@ def look(laptop, folder):
 
 
 def signs_of_life(laptop):
-    """(dead, alive). Only a change of the alive file's time counts, held against the time since the laptop started and
+    """(dead, alive). Only a change of the alive file's time counts, held against the time since the computer started and
     kept in /run between looks. Dead: none for DEAD seconds; a hand-over that comes or goes starts the count again. Alive:
     there was one in the last DEAD seconds. Neither: it cannot be told yet."""
     seen, now = read_json(laptop, RUN, SEEN) or {}, laptop.now()
@@ -295,7 +295,7 @@ def checked(laptop, config):
         runs = running_version(laptop)
         old = order(runs)
     except (ValueError, TypeError) as e:
-        raise Refused('the laptop does not say which Version runs') from e
+        raise Refused('the computer does not say which Version runs') from e
     if new < old:
         raise Refused(f'{number} is older than {runs}, which runs')
     if '-test.' in number and '-test.' not in runs:
@@ -412,7 +412,7 @@ def say(words):
     print(words, flush=True)
 
 
-# --- Files. Root's own, in the laptop's folders:
+# --- Files. Root's own, in the computer's folders:
 def exists(laptop, place, name):
     return os.path.lexists(os.path.join(laptop.system_path(place), name))
 

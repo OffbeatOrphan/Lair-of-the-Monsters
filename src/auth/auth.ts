@@ -150,7 +150,7 @@ export function hasAnyUsers(): boolean {
   return usersData.users.length > 0;
 }
 
-/** Whether opening the settings needs a sign-in. Off after setup's "No sign-in" or Account turning it off; old setups with a login keep it on. */
+/** Whether opening the settings needs a sign-in. Off after setup's "No sign-in" or Account turning it off; a setup with a login and no such choice keeps it on. */
 export function signInOn(): boolean {
   return usersData.signIn !== false;
 }

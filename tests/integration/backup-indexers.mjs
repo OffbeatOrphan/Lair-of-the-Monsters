@@ -115,7 +115,7 @@ const scenarios = [
     },
   },
   {
-    // No indexer a backup (today's setup) or every one: both are asked at once. The first indexer's answer is held
+    // No indexer a backup (the default) or every one: both are asked at once. The first indexer's answer is held
     // until the second one has been asked; the list line says nothing of backups.
     name: 'no indexer a backup, or every one: both are asked at once, as before',
     run: async w => {

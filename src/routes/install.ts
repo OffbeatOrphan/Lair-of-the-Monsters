@@ -17,7 +17,7 @@ interface InstallDeps {
   /** The address saved on this page (config's `baseUrl`). */
   savedAddress: () => string | undefined;
   saveAddress: (base: string) => void;
-  /** The laptop's address and port from the Installer's helper (its file, read fresh), when there is one. */
+  /** The computer's address and port from the Installer's helper (its file, read fresh), when there is one. */
   helperAddress: () => string | undefined;
   /** The address a player last reached the add-on at, when one has. */
   playerAddress: () => string | undefined;

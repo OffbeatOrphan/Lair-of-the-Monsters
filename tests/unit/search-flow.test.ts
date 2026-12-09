@@ -100,7 +100,7 @@ async function fakeIndexer(byName: string[], byId: string[]) {
 }
 
 test('a list from an indexer asked by name and by ID keeps every loose match, marks each sure or maybe with why, and the Play entry tries sure first', async () => {
-  // Release names of Joker (2019) from the store's recordings, and two of other films an answer may hold.
+  // Real release names of Joker (2019), and two of other films an answer may hold.
   const geneMige = 'Joker 2019 1080p BluRay x264-GeneMige';
   const nlSubs = 'Joker 1080p WEB-DL DD5.1 H264 (2019) NL Subs'; // the obscure one: the year after the video tags
   const cobolJob = 'Inception.The.Cobol.Job.2010.1080p.BDRip.x264.AC3-ViSiON';
@@ -163,7 +163,7 @@ test('a maybe that fits another TMDB/TVDB name of the title is sure; without tha
 
 test('a maybe the size of a sure Source in the list (the same upload under another name) is sure; another size stays a maybe', () => {
   const joker = row('Joker 1080p WEB-DL DD5.1 H264 (2019) NL Subs', 'Joker');
-  // A real release name of the store's recordings, as another indexer lists it.
+  // A real release name, as another indexer lists it.
   const sure = { title: 'Joker 2019 1080p BluRay x264-GeneMige', indexerName: 'Other', size: 2_147_483_648 };
   const [, same] = markSources([sure, source(joker, { size: 2_147_483_648 })], titleOf(joker));
   assert.deepEqual([same.flow, same.proof, same.flowWhy], ['sure', 'size',
@@ -208,7 +208,7 @@ const goddess = {
   },
   animeNumbers: { absolute: 18 },
 };
-/** The second series' episode 18, the wrong-season release of a play of 2026-12-03. */
+/** The second series' episode 18, a wrong-season release. */
 const darkflix = 'Ah.My.Goddess.Flights.Of.Fancy.E18.iNTERNAL.DVDRip.x264-DARKFLiX';
 
 test('a release whose number follows only a subtitle name of the title is kept, as a maybe whose why names that name', () => {

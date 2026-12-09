@@ -2,7 +2,7 @@
  * Every route's failure is answered in words, and none ends Codename: Kaiju.
  *
  * Express 4 calls a route and drops the promise an async one returns, so a throw after an `await` (an indexer removed
- * during its Update test search, a config that can't be written) was an unhandled rejection, and Node ended Codename: Kaiju,
+ * during its Update test search, a config that can't be written) would be an unhandled rejection, and Node would end Codename: Kaiju,
  * plays in flight and all. `answerRouteErrors(app)`, called once after the last route, hands every route's rejected
  * promise to Express's error path, as Express 5 does itself, and answers it with `{ ok: false, message }`, the shape the
  * settings app reads. No route is wrapped by hand, so a new one is covered too. A route that knows what went wrong still

@@ -106,9 +106,8 @@ for (const [code, description] of [['100', 'Incorrect user credentials'], ['102'
 }
 
 test('stored dead marks from an unavailable indexer are recognised, bad-Source ones are not', () => {
-  // Messages as earlier builds wrote them into dead-nzbs.json (the first three as
-  // a config held them: 45 × 429, 30 × 500, 5 × fetch failed; the 500's
-  // indexer, a search service Codename: Kaiju no longer has, named NZBgeek here).
+  // Messages as a saved dead-nzbs.json may hold them (the 500's indexer named
+  // NZBgeek here).
   for (const m of [
     'Failed to download NZB from altHUB: 429 Too Many Requests',
     'Failed to download NZB from NZBgeek: 500 Internal Server Error',

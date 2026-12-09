@@ -43,7 +43,7 @@ const TAKING_MS = 30_000;
 
 const FINAL = ['updated', 'went back', 'nothing changed'];
 const STATES = ['updating', 'going back', ...FINAL];
-const NO_ANSWER = 'The Kaiju Version Helper on the laptop did not answer.';
+const NO_ANSWER = 'The Kaiju Version Helper on the computer did not answer.';
 
 interface Result {
   state: string;

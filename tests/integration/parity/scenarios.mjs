@@ -51,8 +51,7 @@ export const scenarios = [
     },
   },
   {
-    // AltMount offers a release's videos by name, so a big sample can come before the film (UNABOMBER, The Sheep
-    // Detectives). The film plays, and so does a film with "Sample" in its own title.
+    // AltMount offers a release's videos by name, so a big sample can come before the film. The film plays, and so does a film with "Sample" in its own title.
     id: 'film-plays-not-its-sample',
     needs: 'addMovieBeside',
     async run({ kaiju, backend }) {
@@ -140,7 +139,7 @@ export const scenarios = [
   },
   {
     // Scrambled RAR set: RAR5 parts named only by numbers,
-    // shuffled, starting at .10 like a real Interstellar NOSiViD set. Codename: Kaiju
+    // shuffled, starting at .10 like a real set. Codename: Kaiju
     // Unscrambles it from the first articles on the fake news server, so every
     // Backend gets <name>.partNN.rar in real volume order and it plays.
     id: 'scrambled-rar-set-plays',

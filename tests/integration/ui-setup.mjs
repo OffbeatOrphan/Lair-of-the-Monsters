@@ -1,7 +1,7 @@
 // First-time setup through a real browser, plus the setup state over HTTP.
 // The real Codename: Kaiju server serves the built UI on a fresh install (no user, no provider, no indexer, no TMDB key),
 // runs as with the compose file's built-in AltMount against the stateful fake of AltMount's setup API, and has a fake
-// Usenet provider that checks the login. Headless Chromium, as the stranger, creates the login, enters the provider
+// Usenet provider that checks the login. Headless Chromium, as a first-time viewer, creates the login, enters the provider
 // once, gets a wrong password refused with the reason and a right one connected, and reloads and comes back later to
 // land on the first unfinished step. A second server on an existing install (an upgrade) checks setup counts as done.
 import assert from 'node:assert/strict';

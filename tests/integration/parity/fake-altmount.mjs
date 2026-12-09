@@ -316,7 +316,7 @@ export async function createFakeAltmount(listen) {
      * Register a Source of real archive files (tests/fixtures/archives), posted as `parts` [{ fixture, name }] in that
      * order, each part's bytes cut into three articles, every article on the news server. opts { noEpisodeFile: true }:
      * AltMount imports it and its matcher finds no file for the asked episode, so it answers with no stream, as real
-     * AltMount v0.4.0 did for iVy's Star Wars Clone Wars set and TrashEnthusiast's Rent-a-Girlfriend 7z.
+     * AltMount v0.4.0 does.
      */
     addArchive(tag, title, media, parts, opts = {}) {
       if (!news) throw new Error('an archive Source needs the news server (useNews)');

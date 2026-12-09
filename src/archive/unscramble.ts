@@ -102,8 +102,8 @@ export const UNSCRAMBLE_TIME_LIMIT_MS = 15000;
 
 /**
  * How long Unscramble waits, after a provider answered a first article 430 (or no data) twice, before it asks once more
- * on another connection. A news server's 430 can last a moment (An Officer and a Spy: 430 twice back to back,
- * then every read intact 45 minutes later). The new connection is opened during the pause, so a really missing article
+ * on another connection. A news server's 430 can last a moment (430 twice back to back,
+ * then every read intact later). The new connection is opened during the pause, so a really missing article
  * costs the pause, or the connection's opening when that takes longer, and one more ask.
  */
 export const MISSING_ASK_AGAIN_PAUSE_MS = 1000;

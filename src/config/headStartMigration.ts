@@ -2,8 +2,8 @@
 // so it can be tested without loading a config from disk.
 
 /**
- * An older default `whenToResolve` was 'on-tile-selection' (the Play entry begins on a press), and a
- * config that saved it would get no Head start. Once, it moves to 'on-results', the default; the
+ * A config may hold `whenToResolve` 'on-tile-selection' (the Play entry begins on a press), which
+ * gets no Head start. Once, it moves to 'on-results', the default; the
  * marker `headStartMigrated` keeps a later choice of 'on-tile-selection'. True when anything changed.
  */
 export function migrateToHeadStart(c: Record<string, unknown>): boolean {

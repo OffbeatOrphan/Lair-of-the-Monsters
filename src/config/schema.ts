@@ -15,7 +15,7 @@ import type { EntryStyle } from './entryStyle.js';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 export const CONFIG_FILE = path.join(__dirname, '..', '..', 'config', 'config.json');
-/** The Installer's helper's file, beside config.json: the laptop's facts it leaves for Codename: Kaiju (src/setup/helperFile.ts). */
+/** The Installer's helper's file, beside config.json: the computer's facts it leaves for Codename: Kaiju (src/setup/helperFile.ts). */
 export const HELPER_FILE = path.join(path.dirname(CONFIG_FILE), 'helper.json');
 /** The Kaiju Version Helper's file naming the newest Version, beside config.json (src/setup/newestVersion.ts). */
 export const NEWEST_VERSION_FILE = path.join(path.dirname(CONFIG_FILE), 'newest-version.json');
@@ -39,7 +39,7 @@ export interface ConfigData {
   altmountBuiltIn?: { username: string; password: string; providerId?: string; providerSig?: string };
   /**
    * First-time setup: false from the moment a fresh install's login is made until setup ends. An install
-   * made before this setting never has it, so it counts as set up.
+   * without it counts as set up.
    */
   setupFinished?: boolean;
   /**
@@ -107,8 +107,8 @@ function loadConfigFile(): ConfigData {
 
 // Save config to file (atomic: write to .tmp, then rename). The .tmp name is per process: the unit test files run in
 // parallel processes on one config file, and a shared name let one process rename another's .tmp away (ENOENT).
-// The save keeps the owner of the file it replaces: a container run as root otherwise left a
-// config.json root-owned, and a tool run by its user could no longer write it.
+// The save keeps the owner of the file it replaces: otherwise a container run as root would leave
+// config.json root-owned, and its user could no longer write it.
 export function saveConfigFile(data: ConfigData): void {
   const tmpFile = `${CONFIG_FILE}.${process.pid}.tmp`;
   try {

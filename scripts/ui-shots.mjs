@@ -127,7 +127,7 @@ try {
   const updateStates = {
     'update-asks-playing': updateSays('0.1.1', { newest: newer }, playingDialog('Update now', 'update')),
     'update-not-started': updateSays('0.1.1', { newest: newer }, async (page) => {
-      await page.route('**/api/version/update', (r) => r.fulfill({ status: 500, json: { message: "Not started: Codename: Kaiju couldn't write in its settings folder. Check that the laptop's disk is not full, then try again." } }));
+      await page.route('**/api/version/update', (r) => r.fulfill({ status: 500, json: { message: "Not started: Codename: Kaiju couldn't write in its settings folder. Check that the computer's disk is not full, then try again." } }));
       await page.getByRole('region', { name: 'New Version' }).getByRole('button', { name: 'Update now' }).click();
       await page.getByText('Not started').waitFor();
     }),
@@ -142,7 +142,7 @@ try {
     'update-went-back-long': updateSays('0.1.1', { newest: { ...newer, line: false }, ...ended(false, "The update to 0.1.2 didn't work, so Codename: Kaiju went back to 0.1.1. Your settings are kept.", `Codename: Kaiju 0.1.2 did not start: ${DOCKER} Codename: Kaiju 0.1.1 works again.`, { what: 'update', to: '0.1.2' }) }),
     'update-nothing-changed': updateSays('0.1.1', { newest: newer, ...ended(false, "The update to 0.1.2 didn't work. Nothing was changed.", 'Downloading Codename: Kaiju 0.1.2 took more than 30 minutes.', { what: 'update', to: '0.1.2' }) }),
     'update-nothing-changed-long': updateSays('0.1.1', { newest: newer, ...ended(false, "The update to 0.1.2 didn't work. Nothing was changed.", `Codename: Kaiju 0.1.2 could not be downloaded: ${DOCKER}`, { what: 'update', to: '0.1.2' }) }),
-    'update-no-answer': updateSays('0.1.1', { newest: newer, helperLine: PASTE, ...ended(false, "The update to 0.1.2 didn't work. Nothing was changed.", 'The Kaiju Version Helper on the laptop did not answer.', { what: 'update', to: '0.1.2' }) }),
+    'update-no-answer': updateSays('0.1.1', { newest: newer, helperLine: PASTE, ...ended(false, "The update to 0.1.2 didn't work. Nothing was changed.", 'The Kaiju Version Helper on the computer did not answer.', { what: 'update', to: '0.1.2' }) }),
     'update-not-back': updateSays('0.1.1', { newest: newer, ...working('Updating to 0.1.2: Codename: Kaiju will be back in about a minute.') }, async (page) => {
       await page.evaluate(() => { const now = performance.now.bind(performance); performance.now = () => now() + 16 * 60_000; });
       await page.route('**/api/version', (r) => r.abort());

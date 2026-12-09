@@ -8,7 +8,7 @@ but check out, build and push the image. The workflow runs on the owner's Versio
 
 It reads the workflow's own env (GITHUB_REF_NAME, GITHUB_SHA, GITHUB_ACTOR, ...), talks to GitHub through `gh` and to
 the registry through `docker buildx imagetools`, and writes step outputs to GITHUB_OUTPUT. Standard library only: it
-runs on GitHub's runner and on a laptop, where `test_publishversion.py` drives it with a fake GitHub.
+runs on GitHub's runner and on a computer, where `test_publishversion.py` drives it with a fake GitHub.
 Only the repo's owner publishes a Version: the workflow runs for nobody else.
 """
 import argparse
@@ -92,11 +92,11 @@ def is_public_key(line):
 
 def refuse_without_keys(root):
     """Refused unless the tagged rescue program holds the owner's main and spare key, each one that can be used: without
-    them a laptop with this Version would take no later one."""
+    them a computer with this Version would take no later one."""
     path = os.path.join(root, RESCUE)
     keys = runpy.run_path(path)['KEYS'] if os.path.isfile(path) else ()
     if len(set(keys)) < 2 or not all(map(is_public_key, keys)):
-        raise Refused(f"the owner's main and spare key are not both in {RESCUE} (KEYS), so a laptop with this Version could "
+        raise Refused(f"the owner's main and spare key are not both in {RESCUE} (KEYS), so a computer with this Version could "
                       'never check the next one. The owner makes them; their public lines go in first.')
 
 

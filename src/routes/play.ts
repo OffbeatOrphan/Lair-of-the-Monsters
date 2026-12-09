@@ -372,7 +372,7 @@ export function createPlayStreamRoutes(deps: PlayDeps): Router {
       currentUpstream?.destroy();
       if (!res.writableFinished) res.destroy();
     });
-    // The "playing" file is there while any video is being sent: the laptop stays awake meanwhile.
+    // The "playing" file is there while any video is being sent: the computer stays awake meanwhile.
     const sent = videoSending();
     // The stream's own record, for its step lines: its reconnects, the bytes sent, and why it ended.
     const startedAt = Date.now();

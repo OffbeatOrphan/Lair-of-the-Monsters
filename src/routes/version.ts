@@ -55,7 +55,7 @@ export function createVersionRoutes(deps: VersionDeps): Router {
     try {
       leave();
     } catch {
-      res.status(500).json({ message: "Not started: Codename: Kaiju couldn't write in its settings folder. Check that the laptop's disk is not full, then try again." });
+      res.status(500).json({ message: "Not started: Codename: Kaiju couldn't write in its settings folder. Check that the computer's disk is not full, then try again." });
       return;
     }
     res.json(answer());

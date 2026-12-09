@@ -1,5 +1,5 @@
 """Tests for the Kaiju Version Helper's look for a newer Version: the helper's run command on
-test_install.py's stand-in laptop, with a stand-in for GitHub's list of Releases and throwaway keys. The signature is
+test_install.py's stand-in computer, with a stand-in for GitHub's list of Releases and throwaway keys. The signature is
 checked by the real rescue program, holding those keys.
     python3 -I -m unittest discover -s installer -p 'test_looking.py'
 """
@@ -24,9 +24,9 @@ HOUR = 3600
 
 
 class LookingLaptop(FakeLaptop):
-    """The stand-in laptop, on which the rescue program's check really runs."""
+    """The stand-in computer, on which the rescue program's check really runs."""
 
-    not_roots = ()  # of the laptop's own files and folders, those that belong to someone else
+    not_roots = ()  # of the computer's own files and folders, those that belong to someone else
 
     def owner_of(self, fd):
         return 1234 if os.path.relpath(os.readlink(f'/proc/self/fd/{fd}'), self.root) in self.not_roots else 0
@@ -56,7 +56,7 @@ class Looking(unittest.TestCase):
         self.releases()
 
     def put(self, path, text):
-        """A file in the laptop's own folders."""
+        """A file in the computer's own folders."""
         path = os.path.join(self.laptop.root, path)
         os.makedirs(os.path.dirname(path), exist_ok=True)
         with open(path, 'w') as f:
@@ -132,7 +132,7 @@ class ANewerVersion(Looking):
         self.assertEqual(self.laptop.asked.count(LIST), 3)
 
     def test_until_the_list_has_answered_once_it_looks_again_every_5_minutes(self):
-        """A laptop whose Wi-Fi connects only after the helper started."""
+        """A computer whose Wi-Fi connects only after the helper started."""
         for answer in (None, b'<html>Log in to the hotel</html>'):
             with self.subTest(answer):
                 self.laptop.clock = 0.0
@@ -333,7 +333,7 @@ class AnotherPlace(Looking):
     """/etc/codename-kaiju/place, root's alone, points the helper at another list: a test machine's way to a draft's
     exact files."""
 
-    PLACE = 'http://10.0.2.2:8099/releases'
+    PLACE = 'http://192.0.2.10:8099/releases'
 
     def setUp(self):
         super().setUp()

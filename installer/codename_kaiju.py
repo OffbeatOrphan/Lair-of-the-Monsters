@@ -6,7 +6,7 @@ each Version's Release and run by the Release page's line with sudo.
 Commands: install; remove, the Release page's second line; repair, the line Codename: Kaiju shows when its helper
 cannot be repaired otherwise; run, the helper's loop, as its system service
 starts it. Laptop holds what the tests replace with stand-ins: who runs it, the programs it runs, the
-downloads, the ports and network cards, the clocks, the sleep lock, the laptop's own places and the change of owner.
+downloads, the ports and network cards, the clocks, the sleep lock, the computer's own places and the change of owner.
 Files are written directly, in the user's folders never through a link (folder_fd, swap_in).
 """
 import contextlib
@@ -86,10 +86,10 @@ class NotThere(Unreachable):
 
 
 class Laptop:
-    """What the program asks of the laptop it runs on, which the tests answer by hand (files are written directly)."""
+    """What the program asks of the computer it runs on, which the tests answer by hand (files are written directly)."""
 
     proc = '/proc'
-    root = '/'  # where the laptop's own folders (/usr, /etc) are
+    root = '/'  # where the computer's own folders (/usr, /etc) are
 
     def euid(self):
         return os.geteuid()
@@ -134,7 +134,7 @@ class Laptop:
         os.sync()
 
     def system_path(self, path):
-        """A path of the laptop's own folders, such as /etc/systemd/system."""
+        """A path of the computer's own folders, such as /etc/systemd/system."""
         return os.path.join(self.root, path.lstrip('/'))
 
     def now(self):
@@ -148,7 +148,7 @@ class Laptop:
         time.sleep(seconds)
 
     def listening_ports(self):
-        """The TCP ports something on the laptop listens on, from the kernel's own tables."""
+        """The TCP ports something on the computer listens on, from the kernel's own tables."""
         ports = set()
         for table in ('tcp', 'tcp6'):
             try:
@@ -165,7 +165,7 @@ class Laptop:
     sys_net = '/sys/class/net'
 
     def network_cards(self):
-        """{name: IPv4 address or None} of the laptop's real network cards, in the order to choose from: the card the
+        """{name: IPv4 address or None} of the computer's real network cards, in the order to choose from: the card the
         default route goes out on first, then by name. A real card has a device behind it in /sys/class/net; loopback,
         Docker's and other bridges, veths, VPN tunnels and virtual machines' networks have none."""
         try:
@@ -224,7 +224,7 @@ class Laptop:
             raise (NotThere if missing else Unreachable)(str(getattr(e, 'reason', None) or e)) from e
 
     def ask_codename_kaiju(self, port, page, limit, biggest):
-        """The first `biggest` bytes of one of Codename: Kaiju's own pages on this laptop, all within about `limit` seconds. What
+        """The first `biggest` bytes of one of Codename: Kaiju's own pages on this computer, all within about `limit` seconds. What
         answers may be anything, and root asks: nothing it says leads elsewhere, and one that drips is cut off."""
         asking, late = http.client.HTTPConnection('localhost', port, timeout=limit), threading.Event()
         try:
@@ -282,9 +282,9 @@ def install(laptop, tag):
     notes = [tv_note, docker_at_boot(laptop), can_check_signatures(laptop), sleep_note, way_back]
     address = laptop_address(laptop)  # as the helper finds it and tells Codename: Kaiju
     tv = (f'http://{address}:{port} (Codename: Kaiju\'s Install page gives the link to add on the TV)' if address else
-          'no address yet: this laptop is on no home network now. Once it is, Codename: Kaiju\'s Install page shows the link')
+          'no address yet: this computer is on no home network now. Once it is, Codename: Kaiju\'s Install page shows the link')
     print(f'\nCodename: Kaiju is running.\n'
-          f'  On this laptop: http://localhost:{port} (or the Codename: Kaiju icon among your apps), where first-time setup starts\n'
+          f'  On this computer: http://localhost:{port} (or the Codename: Kaiju icon among your apps), where first-time setup starts\n'
           f'  For the TV: {tv}\n'
           f'  Port: {port}\n'
           f'  Settings: {folder}\n'
@@ -339,7 +339,7 @@ def no_other_copy(laptop):
         except (Unreachable, ValueError):
             continue
         if isinstance(health, dict) and health.get('status') == 'ok' and {'indexers', 'animeDbLoaded'} <= set(health):
-            raise Stop(f'Another copy of this app is running on this laptop, on port {port}: two at once would share one Usenet account.\n'
+            raise Stop(f'Another copy of this app is running on this computer, on port {port}: two at once would share one Usenet account.\n'
                        'Turn that copy off first, then copy this line again. Nothing was changed.')
 
 
@@ -381,7 +381,7 @@ def download_file(laptop, tag, name, what):
         if name == SIGNATURE_FILE and isinstance(e, NotThere):
             return None
         raise Stop(f"Could not download Codename: Kaiju {tag}'s {what} from its Release page ({e}):\n  {url}\n"
-                   'Nothing was changed. Check the laptop is online and the line was copied whole, then copy it again.') from e
+                   'Nothing was changed. Check the computer is online and the line was copied whole, then copy it again.') from e
 
 
 def is_named(version, files, name):
@@ -604,10 +604,10 @@ def give_to_user(laptop, owner, folder):
 
 def users_alone(owner, file, name):
     """Stops at an open file that is not the user's and has a second name (a hard link), which may be a file of the
-    laptop's own: giving it, or a copy of it, to the user would give that file away."""
+    computer's own: giving it, or a copy of it, to the user would give that file away."""
     st = os.fstat(file)
     if st.st_nlink > 1 and st.st_uid != owner.uid:
-        raise Stop(f'{name} is also a file somewhere else on this laptop (a hard link) and is not yours: move it away,\n'
+        raise Stop(f'{name} is also a file somewhere else on this computer (a hard link) and is not yours: move it away,\n'
                    'then copy the line again.')
 
 
@@ -707,7 +707,7 @@ def set_up_helper(laptop, owner, port, programs, afresh):
     """Puts in and starts the helper and the rescue program from `programs` ({name: checked bytes}), that helper being the
     last working one too. `afresh`, the install: nothing a previous install began is left. Else, the repair line: an
     update's marks and before/ stay, and the helper ends what was begun."""
-    print('Setting up the helper, which tells Codename: Kaiju this laptop\'s address and keeps it awake while a video plays')
+    print('Setting up the helper, which tells Codename: Kaiju this computer\'s address and keeps it awake while a video plays')
     stop_helper(laptop)  # nothing may act on the marks meanwhile
     place = laptop.system_path(HELPER_PLACE)
     if afresh:
@@ -740,7 +740,7 @@ def stop_helper(laptop):
 def helper_unit(folder, port):
     return (
         '[Unit]\n'
-        "Description=Codename: Kaiju's helper: tells Codename: Kaiju this laptop's address, keeps it awake while a video plays\n"
+        "Description=Codename: Kaiju's helper: tells Codename: Kaiju this computer's address, keeps it awake while a video plays\n"
         'After=docker.service network-online.target\n'
         'Wants=network-online.target\n\n'
         '[Service]\n'
@@ -766,7 +766,7 @@ HAND_OVER, BEGUN, BEFORE, LAST_WORKING = 'hand-over.json', 'begun.json', 'before
 
 
 def set_up_rescue(laptop, folder, program):
-    """The program and its timer. Its starts are kept out of the laptop's log; what it says is in it."""
+    """The program and its timer. Its starts are kept out of the computer's log; what it says is in it."""
     write_as_root(laptop, HELPER_PLACE, RESCUE_FILE, program)
     write_as_root(laptop, UNIT_PLACE, RESCUE_UNIT, (
         '[Unit]\n'
@@ -943,7 +943,7 @@ def unit_arg(text):
 
 
 def write_as_root(laptop, place, name, data):
-    """A file only root can change, in one of the laptop's own folders, swapped in whole so a running helper never reads
+    """A file only root can change, in one of the computer's own folders, swapped in whole so a running helper never reads
     half of it, and a power cut leaves the old one or the new one."""
     path = laptop.system_path(place)
     os.makedirs(path, exist_ok=True)
@@ -1036,7 +1036,7 @@ def add_icon(laptop, owner, port):
 def docker_at_boot(laptop):
     if laptop.run(['systemctl', 'is-enabled', 'docker.service'])[1].strip() == 'enabled':
         return None
-    return ('Docker does not start when the laptop starts, so Codename: Kaiju will not come back by itself after a restart.\n'
+    return ('Docker does not start when the computer starts, so Codename: Kaiju will not come back by itself after a restart.\n'
             'To turn it on, run:\n  sudo systemctl enable docker.service containerd.service')
 
 
@@ -1048,14 +1048,14 @@ def can_check_signatures(laptop):
     found = re.match(r'OpenSSL (\d+)\.', says)
     if code == 0 and found and int(found[1]) >= 3:
         return None
-    return ("Codename: Kaiju cannot update itself on this laptop: checking that a new Version is Codename: Kaiju's own needs\n"
+    return ("Codename: Kaiju cannot update itself on this computer: checking that a new Version is Codename: Kaiju's own needs\n"
             'OpenSSL 3 or newer, which Ubuntu has from 22.04 on. Everything else works. For a newer Codename: Kaiju, look at its\n'
             'Release page:\n'
             f'  {PAGES}')
 
 
 SLEEP_SCHEMA = 'org.gnome.settings-daemon.plugins.power'
-HELPER_FILE = 'helper.json'  # in Codename: Kaiju's settings folder: the laptop's facts Codename: Kaiju reads
+HELPER_FILE = 'helper.json'  # in Codename: Kaiju's settings folder: the computer's facts Codename: Kaiju reads
 
 
 def desktop_sleep(laptop, owner):
@@ -1063,7 +1063,7 @@ def desktop_sleep(laptop, owner):
     where Codename: Kaiju's first-time setup reads it."""
     sleeps = desktop_sleeps(laptop, owner)
     if sleeps is None:
-        return ('Could not tell whether this laptop sleeps by itself when plugged in. If it does, the TV loses Codename: Kaiju\n'
+        return ('Could not tell whether this computer sleeps by itself when plugged in. If it does, the TV loses Codename: Kaiju\n'
                 'while it sleeps: look in Settings → Power, under Automatic Suspend.')
     with users_folder(laptop, owner, FOLDER, 'config') as config:
         facts = read_facts(config)
@@ -1071,7 +1071,7 @@ def desktop_sleep(laptop, owner):
         write_facts(laptop, config, facts, owner.uid, owner.gid)
     if not sleeps:
         return None
-    return ('This laptop goes to sleep by itself when plugged in, and the TV loses Codename: Kaiju while it sleeps.\n'
+    return ('This computer goes to sleep by itself when plugged in, and the TV loses Codename: Kaiju while it sleeps.\n'
             'To turn it off: Settings → Power → Automatic Suspend, and turn off "When Plugged In".')
 
 
@@ -1230,7 +1230,7 @@ def remove_helper(laptop):
 
 
 # --- run: the helper's loop, run as root by its service. It reads only fixed files, as data, and never runs
-# or opens anything a file names. Its jobs: the laptop's address once a round; keeping the laptop awake while a
+# or opens anything a file names. Its jobs: the computer's address once a round; keeping the computer awake while a
 # video plays, at each look; looking for a newer Version; taking a request,
 # to update or to go back.
 ROUND = 60  # seconds between rounds
@@ -1317,7 +1317,7 @@ class Alive:
             thread.join()
 
 
-# The laptop's address: a private IPv4 on a real network card, never a bridge's (as Codename: Kaiju finds it outside a
+# The computer's address: a private IPv4 on a real network card, never a bridge's (as Codename: Kaiju finds it outside a
 # container, src/setup/installAddress.ts), written with the port into the helper's file whenever the file's differ.
 # With no address (the network down), the last one written stays.
 PRIVATE = [ipaddress.ip_network(n) for n in ('10.0.0.0/8', '172.16.0.0/12', '192.168.0.0/16')]
@@ -1345,9 +1345,9 @@ def tell_address(laptop, folder, port):
             facts.update(address=address, port=port)
             owner = os.fstat(config)  # the file belongs to the settings folder's owner
             write_facts(laptop, config, facts, owner.st_uid, owner.st_gid)
-        print(f'Codename: Kaiju\'s address on this laptop is {address}:{port}', flush=True)
+        print(f'Codename: Kaiju\'s address on this computer is {address}:{port}', flush=True)
     except OSError as e:
-        print(f"Could not write the laptop's address into {os.path.join(folder, 'config', HELPER_FILE)}: {e}",
+        print(f"Could not write the computer's address into {os.path.join(folder, 'config', HELPER_FILE)}: {e}",
               file=sys.stderr, flush=True)
 
 
@@ -1356,7 +1356,7 @@ def tell_address(laptop, folder, port):
 # sleep" lock; when it is gone, more than about two minutes old or unreadable, it lets go. Only the file's time is read.
 PLAYING_FILE = 'playing'
 FRESH = 120  # seconds a renewal counts for
-AHEAD = 60  # seconds a file may be dated ahead of the clock and count (Codename: Kaiju's clock is the laptop's)
+AHEAD = 60  # seconds a file may be dated ahead of the clock and count (Codename: Kaiju's clock is the computer's)
 
 
 class Awake:
@@ -1370,13 +1370,13 @@ class Awake:
         if playing and self.lock is None:
             try:
                 self.lock = self.laptop.hold_sleep_lock()
-                print('A video is playing: keeping this laptop awake', flush=True)
+                print('A video is playing: keeping this computer awake', flush=True)
             except OSError as e:
-                print(f'A video is playing, but the laptop could not be kept awake: {e}', file=sys.stderr, flush=True)
+                print(f'A video is playing, but the computer could not be kept awake: {e}', file=sys.stderr, flush=True)
         elif not playing and self.lock is not None:
             self.laptop.let_go_sleep_lock(self.lock)
             self.lock = None
-            print('No video is playing: this laptop may sleep again', flush=True)
+            print('No video is playing: this computer may sleep again', flush=True)
 
 
 def playing_now(laptop, folder):
@@ -1390,7 +1390,7 @@ def playing_now(laptop, folder):
     return stat.S_ISREG(st.st_mode) and -AHEAD <= age <= FRESH
 
 
-# Looking for a newer Version, as the helper starts and every 6 hours by the laptop's clock, so the hours
+# Looking for a newer Version, as the helper starts and every 6 hours by the computer's clock, so the hours
 # it slept count: the list of the repo's Releases, and of them the highest number above the Version that runs. A Version
 # is offered only Versions no longer marked a pre-release; a Test Version is offered both, pre-releases too. One
 # not signed by the owner, or whose Version file names another number, is passed over for the next highest. When the list
@@ -1429,7 +1429,7 @@ class Looking:
     def __init__(self, laptop, folder):
         self.laptop, self.folder = laptop, folder
         self.places = kept_places(laptop)
-        self.looked = None  # when, by the laptop's clock
+        self.looked = None  # when, by the computer's clock
         self.answered = False  # whether the list has, since the helper started
         self.newest = None  # the Newest found by the last look that got an answer; None: nothing newer
 
@@ -1463,7 +1463,7 @@ class Looking:
 
     def move(self, installed):
         """Whether the place a signed Version named took over now: its list holds a signed Release of that number or higher,
-        and is the one looked at. A wrong address, or a repo not moved yet, so cuts no laptop off."""
+        and is the one looked at. A wrong address, or a repo not moved yet, so cuts no computer off."""
         place, version, says = self.places
         if says in (None, place):
             return False
@@ -1618,7 +1618,7 @@ def roots_place(laptop):
 
 
 def is_address(address):
-    """Whether it is one web address: the downloads would open a file of the laptop's own too (file://)."""
+    """Whether it is one web address: the downloads would open a file of the computer's own too (file://)."""
     return isinstance(address, str) and re.fullmatch(r'https?://[!-~]+', address) is not None
 
 
@@ -1643,7 +1643,7 @@ def installed_number(laptop, place=NOW):
 
 
 def newer(releases, installed, least=None):
-    """The list's Releases this laptop may be offered, as Newest, the highest number first: those above the installed
+    """The list's Releases this computer may be offered, as Newest, the highest number first: those above the installed
     number or, given `least`, from that number up."""
     found = []
     for r in releases:
@@ -1663,7 +1663,7 @@ def newer(releases, installed, least=None):
 
 
 # Handing over: the first step of every update, done by the helper already on
-# the laptop. It takes Codename: Kaiju's request, fetches the new Version's helper, checks it and puts it in place; that one
+# the computer. It takes Codename: Kaiju's request, fetches the new Version's helper, checks it and puts it in place; that one
 # does the rest. A mistake here cannot be mended by an update, so it is kept small. Until the new Version's update passed,
 # the helper before is in last-working/, and the mark (hand-over.json) has the rescue program put it back when the new one
 # gives no sign of life. Beside those fields the mark holds the new helper's fingerprint (`helper`), so that only
@@ -1714,7 +1714,7 @@ class HandOver:
         try:
             in_place = self.hand_over(mark)
         except Exception as e:  # whatever was downloaded, the helper's other jobs go on
-            self.nothing_changed(mark, str(e) if isinstance(e, Stop) else f'The laptop could not hand over ({e}).')
+            self.nothing_changed(mark, str(e) if isinstance(e, Stop) else f'The computer could not hand over ({e}).')
             return
         if in_place:
             self.unended = None
@@ -1816,7 +1816,7 @@ class HandOver:
         """Puts the new Version's helper in and starts it, which ends this one; True when it is this one already."""
         newest = self.looking.newest
         if newest is None or newest.number != mark['to']:
-            raise Stop(f"The laptop did not find Codename: Kaiju {mark['to']} as the newest Version.")
+            raise Stop(f"The computer did not find Codename: Kaiju {mark['to']} as the newest Version.")
         self.tell(mark, 'updating')
         own, unit = self.read(HELPER_PLACE, PROGRAM_FILE), self.read(UNIT_PLACE, HELPER_UNIT)
         program = self.fetch(newest, own)
@@ -2158,12 +2158,12 @@ def tell_before(laptop, folder, before):
 
 @contextlib.contextmanager
 def kept_awake(laptop):
-    """The loop that keeps the laptop awake for a video waits meanwhile, and a video may play on during the download."""
+    """The loop that keeps the computer awake for a video waits meanwhile, and a video may play on during the download."""
     lock = None
     try:
         lock = laptop.hold_sleep_lock()
     except OSError as e:
-        print(f'The laptop could not be kept awake for the update: {e}', file=sys.stderr, flush=True)
+        print(f'The computer could not be kept awake for the update: {e}', file=sys.stderr, flush=True)
     try:
         yield
     finally:
@@ -2319,7 +2319,7 @@ class Update:
 
     def stop(self):
         """By Compose's label, not by the folder's compose file, which is the user's. A stopped container stays stopped when
-        the laptop starts. A second click's request, left meanwhile, goes: it was for this update."""
+        the computer starts. A second click's request, left meanwhile, goes: it was for this update."""
         with self.step('Stopping Codename: Kaiju', STOP_LIMIT):
             running = [c[0] for c in project_containers(self.laptop, every=False, sure=True)]
             if running:

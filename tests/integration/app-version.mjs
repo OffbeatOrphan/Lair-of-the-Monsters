@@ -2,7 +2,7 @@
 // carries it (CODENAME_KAIJU_VERSION, set by the Dockerfile from its VERSION build argument; a Test Version's is
 // 0.2.0-test.N), and without one Codename: Kaiju says the package's. Indexers see `Codename-Kaiju/<number>`, and the add-on
 // manifest and the server's version answers (/health, Status) say the same number.
-// Started as on a real laptop: the real server process (dist/server.js) for its answers, then the play-time world
+// Started as on a real computer: the real server process (dist/server.js) for its answers, then the play-time world
 // (parity/play-time-world.mjs) with the fake indexer for what an indexer sees. The image's number is read once, at
 // startup, so the image's stage runs this file again as a new process (CODENAME_KAIJU_VERSION_STAGE=image), as an image
 // started with the number would be.
@@ -33,7 +33,7 @@ const until = async (what, ok, ms = 60_000) => {
 const IMAGE_NUMBER = '0.2.0-test.1';
 const expected = stage === 'image' ? IMAGE_NUMBER : '0.2.0';
 
-/** The server's own answers, from the real server process started as on a real laptop (env as this stage's). */
+/** The server's own answers, from the real server process started as on a real computer (env as this stage's). */
 async function serverAnswers() {
   const SECRET = 'synthetic-secret';
   const user = { id: 'u1', username: 'synthetic', passwordHash: 'x', manifests: [{ id: 'synthetic-manifest', name: 'Main', createdAt: '2026-11-30T00:00:00Z' }], createdAt: '2026-11-30T00:00:00Z' };

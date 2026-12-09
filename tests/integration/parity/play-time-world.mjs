@@ -1,4 +1,4 @@
-// The world the Play-time check's suites play in: Codename: Kaiju with Regeneration on, the everyday setup.
+// The world the Play-time check's suites play in: Codename: Kaiju with Regeneration on, the default setup.
 // The stream list is asked for through the addon's stream route and a fake indexer (as in discovery-stream),
 // then played through the real play routes against fake AltMount; the fake news server is the only
 // health-check provider. Application modules are real; indexer, news server and Backend are fake.
@@ -172,7 +172,7 @@ export async function createPlayTimeWorld({ root, listen }) {
   limited.entry = indexerEntry('Limited', limited.url);
   Object.assign(configData, {
     indexers: [indexerEntry('Parity', indexer.url)],
-    // The everyday setup: health checks on; everything else default. The Play entry
+    // The default setup: health checks on; everything else default. The Play entry
     // has no switch.
     healthChecks: { ...configData.healthChecks, enabled: true },
   });

@@ -1117,7 +1117,7 @@ export const playTimeScenarios = [
   {
     // A Walk ends when another title's list is asked for: once a press's video has arrived, its Walk's
     // leftover checks (here of a lower Source) are stopped as the next title's list request arrives, before its
-    // search starts, so they don't compete with it for connections (Night Moves into Upstream Color). The video
+    // search starts, so they don't compete with it for connections. The video
     // already playing goes on being served.
     id: 'a-newer-list-request-stops-a-played-walks-leftover-checks',
     async run(w) {
@@ -1657,7 +1657,7 @@ export const playTimeScenarios = [
   },
   {
     // A list entry AltMount refuses falls back to the next Source (fresh title, nothing remembered: the Head start
-    // off, so no the Play entry run has met the refusal first).
+    // off, so no run of the Play entry has met the refusal first).
     id: 'list-entry-refused-falls-back-to-next',
     run: w => withSettings(w, { whenToResolve: 'on-tile-selection' }, async () => {
       const { id, sources } = offerMovie(w, [{ tag: 'entry-refused', kind: 'rejected' }, { tag: 'entry-next' }]);
@@ -1925,7 +1925,7 @@ export const playTimeScenarios = [
     },
   },
   {
-    // A the Play entry run that ends before checking anything settles its session: here the Head start found every
+    // A run of the Play entry that ends before checking anything settles its session: here the Head start found every
     // Source dead, so the press's own run finds them all remembered dead and ends at once. The press goes on to the
     // failure video at once, not after the lobby's wait for a session that never answers.
     id: 'a-press-whose-play-entry-run-ends-early-goes-on-at-once',
@@ -2443,7 +2443,7 @@ export const goBackReadyScenarios = [
 ];
 
 /**
- * A Scrambled RAR set's first articles: one missing (as in a real play of Pan's Labyrinth), what the Play-time check
+ * A Scrambled RAR set's first articles: one missing, what the Play-time check
  * reads of them and how Unscramble reads them, played through the Play entry on the set captured
  * there (tests/fixtures/nzbs/scrambled-set-framestor.nzb: 139 parts `.10` to `.148`). They run in a suite of their own
  * (parity-scrambled-set.mjs), since the Play-time check's suite is near its 120 s.
@@ -2527,7 +2527,7 @@ export const scrambledSetScenarios = [
   {
     // The failed read named: part .19's first article is asked and no answer ever comes. Unscramble's time limit
     // (15 s) ends it, and its step line, with the dev switch on, names the read still under way: the part, the provider,
-    // and how long it had waited for the answer. Before, the line said only `timeout`, and a reader could not tell a
+    // and how long it had waited for the answer, so a reader can tell a
     // provider that stopped answering from a Codename: Kaiju-side stall.
     id: 'a-first-article-read-that-times-out-is-named-on-the-step-line',
     async run(w) {
@@ -2553,7 +2553,7 @@ export const scrambledSetScenarios = [
     },
   },
   {
-    // The real play's own case: part .19's first article answers a STAT (223) but not a BODY (430), as on a real
+    // Part .19's first article answers a STAT (223) but not a BODY (430), as on a real
     // provider, where AltMount said "first article is missing" and the live STAT of every article found all. The
     // check reads no part's first article (reading them all cost every Scrambled RAR set's check up to its 15 s),
     // so it passes the set on its samples; Unscramble, which reads every part's first article to put the set in order,
@@ -2600,7 +2600,7 @@ export const scrambledSetScenarios = [
     },
   },
   {
-    // A 430 that lasts a moment (An Officer and a Spy, a real play): part .133's
+    // A 430 that lasts a moment (a real case): part .133's
     // first article answered 430 twice back to back on one connection, Unscramble called it missing and dropped the
     // Source, and 45 minutes later it read intact. Here part .19's first article answers 430 on its first two asks and is
     // served after. Before calling it missing, Unscramble asks once more after a short pause
@@ -2638,8 +2638,7 @@ export const scrambledSetScenarios = [
     // first article answers 430 on its first two asks, and its reads are held until two checks of the Sources below hold
     // their slots and the cap is full (an event, not a margin of seconds), so checks wait at the cap when the
     // reader asks it once more on another connection. The reader closes its own connection and opens the new one in the
-    // same slot: no waiting check takes it, and the reader does not wait behind one. Before, the closed connection's slot
-    // went to the first check in line, and the reader waited for a slot until the checks gave theirs back.
+    // same slot: no waiting check takes it, and the reader does not wait behind one.
     id: 'the-extra-ask-keeps-the-reader-s-slot-while-the-walk-s-checks-wait-at-the-cap',
     async run(w) {
       const { MISSING_ASK_AGAIN_PAUSE_MS: pause } = await w.load('archive/unscramble');
@@ -2699,8 +2698,7 @@ export const scrambledSetScenarios = [
   ...['502 service unavailable', 'cut'].map(third => ({
     // The extra ask fails another way: part .19's first article answers 430
     // twice, then the third ask is answered 502, or its connection is cut, and 430 again after. The part ends as it did before the extra ask: missing,
-    // with the two 430s' reason, so the set is dead at once and the next Healthy Source plays. Before, the third ask's
-    // failure made it a read-error, retried with the Walk's other checks stopped, and only the retry found it missing.
+    // with the two 430s' reason, so the set is dead at once and the next Healthy Source plays.
     id: `a-first-article-430-twice-then-${third.split(' ')[0]}-on-the-extra-ask-is-still-missing`,
     async run(w) {
       const tag = `pans-third-${third.split(' ')[0]}`;
@@ -2755,8 +2753,8 @@ export const scrambledSetScenarios = [
     // A healthy Scrambled RAR set checks fast: the Play-time check reads no part's first
     // article but the one its header read takes (part .10's), and passes the set on its STAT samples. Unscramble, in
     // the prepare, reads each other part's first article once (the check's is remembered), puts the parts in real order,
-    // and the set plays. When the check read them all itself, in a real play of Pan's Labyrinth, 4K4U's check ran
-    // into the reads' 15 s with 59 of 133 read, 17.2 s where it had taken 1.4 s.
+    // and the set plays. When the check read them all itself, a check could run
+    // into the reads' 15 s with fewer than half read.
     id: 'a-healthy-scrambled-set-is-checked-without-reading-its-first-articles-and-plays',
     async run(w) {
       const top = offerCaptured(w, 'pans-ok');
@@ -2812,8 +2810,8 @@ export const scrambledSetScenarios = [
   {
     // A missing first article ends Unscramble's read at once: the reads still under way beside it are cut off,
     // not waited for. Waiting cost the time those reads took, and when they ran past Unscramble's time limit (15 s, or
-    // the prepare's budget) the limit answered as if nothing had been found, as the check's read had answered in a real
-    // play of Pan's Labyrinth. Here part .19's first article is missing (430, after 300 ms) and the reads of the 12 parts
+    // the prepare's budget) the limit answered as if nothing had been found, as the check's read had answered.
+    // Here part .19's first article is missing (430, after 300 ms) and the reads of the 12 parts
     // after it, taken while .19's is asked, hang for 4 s.
     id: 'a-missing-first-article-ends-unscramble-s-read-at-once',
     async run(w) {
@@ -2849,8 +2847,8 @@ export const scrambledSetScenarios = [
     // Unscramble keeps each of its connections from part to part. While the Walk's checks of the two Sources
     // below hold connections (their STATs hang 3 s), Unscramble's readers outnumber the slots left under the cap, and a
     // connection given back while anyone waits for one is closed (nntpConnection.ts): each part's read had opened a new
-    // connection and logged in again. In a real play of Pan's Labyrinth that made a first article about 1.3 s a read,
-    // while the 7z check's tail, read on one connection kept from read to read, took about 0.08 s an article. Now each
+    // connection and logged in again. That made a first article over a second a read,
+    // while the 7z check's tail, read on one connection kept from read to read, took a tenth of that an article. Now each
     // reader opens one connection for the whole set.
     id: 'unscramble-keeps-its-connections-from-part-to-part-while-checks-hold-slots',
     async run(w) {
@@ -2881,8 +2879,8 @@ export const scrambledSetScenarios = [
     },
   },
   {
-    // The check's samples spread over the whole set, its two-digit parts (.10 to .99, 90 of 139) too; before,
-    // only the three-digit names (.100 to .148) made a group, so the samples never touched the two-digit volumes.
+    // The check's samples spread over the whole set, its two-digit parts (.10 to .99, 90 of 139) too, not
+    // only the three-digit names (.100 to .148).
     id: 'the-check-samples-a-scrambled-set-across-its-two-digit-parts-too',
     async run(w) {
       const top = offerCaptured(w, 'pans-c');
@@ -2940,7 +2938,7 @@ async function askOnce(url, timeoutMs = 30000) {
  * The skip is logged once, the Play entry plays Healthy, and no refused Source is dead.
  */
 function assertRefusingIndexerSkipped(w, refuser, prefix, candidateCount = 1, { listEntry = false } = {}) {
-  // A clicked list entry walks on alone: the Head start off, so no the Play entry run meets the refusal first.
+  // A clicked list entry walks on alone: the Head start off, so no run of the Play entry meets the refusal first.
   const settings = listEntry ? { candidateCount, whenToResolve: 'on-tile-selection' } : { candidateCount };
   return withSettings(w, settings, () => withIndexer(w, refuser.entry, async () => {
     const id = `tt${nextImdb++}`;
@@ -3006,7 +3004,7 @@ function offerScrambled(w, tag) {
 }
 
 /**
- * The Scrambled RAR set captured from a real play (Pan's Labyrinth, FraMeSToR: 139 parts `.10` to `.148`, the
+ * The Scrambled RAR set captured from a real one (139 parts `.10` to `.148`, the
  * header read from `.10`), for a new movie title, every article on the news server; to offer on top of the list.
  * `firstIdOf(suffix)`: the first article of the part whose name ends so (`.19`).
  */
@@ -3322,7 +3320,7 @@ async function seasonPackPrepareWait(w, tag, word) {
  * The tuning numbers follow the dev switch, one scenario per number, each through
  * the code that uses it, in its own suite (dev-switch-tuning.mjs). The world's dev switch is off, as in a Version; with
  * it off a number set by env gives its default, and with it on (withTuning, as development has it) it works as before.
- * The Sources checked at once and the startup line are proved there too, on Codename: Kaiju started as on a real laptop.
+ * The Sources checked at once and the startup line are proved there too, on Codename: Kaiju started as on a real computer.
  */
 export const tuningScenarios = [
   {
@@ -3453,7 +3451,7 @@ export async function sourcesCheckedAtOnce(w) {
 /** Run these play-time scenarios (all of playTimeScenarios unless told). Returns per-scenario results. */
 /**
  * The "playing" file: Codename: Kaiju keeps config/playing while any play's video is being sent, renewed
- * about every half minute, and removes it when the last play ends; the Installer's helper keeps the laptop awake while
+ * about every half minute, and removes it when the last play ends; the Installer's helper keeps the computer awake while
  * it is fresh. The video is held open by fake AltMount (holdStreams), as a player reading a film as it plays holds it.
  */
 const playingFile = w => `${w.root}/config/playing`;

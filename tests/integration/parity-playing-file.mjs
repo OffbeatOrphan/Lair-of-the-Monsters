@@ -1,6 +1,6 @@
 // The "playing" file in the play-time world (parity/play-time-world.mjs): Codename: Kaiju keeps
 // config/playing while any play's video is being sent, renewed about every half minute, and removes it when the last
-// play ends; the Installer's helper keeps the laptop awake while it is fresh (installer/codename_kaiju.py). Its first
+// play ends; the Installer's helper keeps the computer awake while it is fresh (installer/codename_kaiju.py). Its first
 // scenario waits out a renewal, so it runs in a process of its own (each suite has 120 s). Application modules are real;
 // indexer, news server and Backend are fake.
 import assert from 'node:assert/strict';

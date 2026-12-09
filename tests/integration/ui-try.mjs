@@ -1,6 +1,6 @@
 // Setup's last step, Try it and install, and the Install page, through a real browser,
 // plus the manifest link over HTTP. The real Codename: Kaiju server serves the built UI on a fresh install with
-// nothing connected. Headless Chromium, as the stranger, finds the step locked with its reason in words while the
+// nothing connected. Headless Chromium, as a first-time viewer, finds the step locked with its reason in words while the
 // Usenet provider, the TMDB key and an indexer are added one by one (over the same test-then-save calls Connect uses),
 // then sees it open: Try it plays The Super Mario Bros. Movie by itself as a showing with no Player: it searches
 // the fake indexer, hunts down the list as Pulse Hunt does (the top Source's articles are missing on the fake news
@@ -79,11 +79,11 @@ try {
   // `healthy`, the one Try it plays (from the second check on, the one above it is dead to the list).
   backend.useNews(news);
   const gone = { title: 'The.Super.Mario.Bros.Movie.2023.2160p.UHD.BluRay.REMUX.x265-CKGONE', size: 60 * GB };
-  gone.link = backend.addMovie('kfgone', gone.title, Buffer.from('synthetic try-it bytes kfgone'), { dead: true });
+  gone.link = backend.addMovie('ckgone', gone.title, Buffer.from('synthetic try-it bytes ckgone'), { dead: true });
   const healthy = { title: 'The.Super.Mario.Bros.Movie.2023.2160p.UHD.BluRay.x265-CKTOP', size: 20 * GB };
-  healthy.link = backend.addMovie('kftop', healthy.title, Buffer.from('synthetic try-it bytes kftop'));
+  healthy.link = backend.addMovie('cktop', healthy.title, Buffer.from('synthetic try-it bytes cktop'));
   const second = { title: 'The.Super.Mario.Bros.Movie.2023.1080p.BluRay.x264-CKTWO', size: 8 * GB };
-  second.link = backend.addMovie('kftwo', second.title, Buffer.from('synthetic try-it bytes kftwo'));
+  second.link = backend.addMovie('cktwo', second.title, Buffer.from('synthetic try-it bytes cktwo'));
   indexer.offer([gone, healthy]);
 
   const user = await world.setupUser();
@@ -147,21 +147,21 @@ try {
     // healthy one to AltMount: a real video. The one whose articles are missing never reached AltMount.
     assert.ok(indexer.searches.some((s) => s.imdbid === '6718170' || /Mario/i.test(s.q ?? '')), JSON.stringify(indexer.searches));
     const asked = [...news.state.reads, ...news.state.stats].slice(readsBefore);
-    assert.ok(asked.some((id) => id.startsWith('kfgone')), 'the top Source was checked: ' + JSON.stringify(asked));
-    assert.ok(backend.submitsFor('kftop') >= 1, 'the second Source was handed to AltMount');
-    assert.equal(backend.submitsFor('kfgone'), 0, 'the Source that failed its check never reached AltMount');
+    assert.ok(asked.some((id) => id.startsWith('ckgone')), 'the top Source was checked: ' + JSON.stringify(asked));
+    assert.ok(backend.submitsFor('cktop') >= 1, 'the second Source was handed to AltMount');
+    assert.equal(backend.submitsFor('ckgone'), 0, 'the Source that failed its check never reached AltMount');
     await page.getByRole('button', { name: 'Finish setup' }).waitFor();
   });
 
   await check('AltMount refuses the first healthy Source and the next plays: Try it says played', async () => {
     const refused = { title: 'The.Super.Mario.Bros.Movie.2023.2160p.UHD.BluRay.x265-CKREFUSED', size: 30 * GB };
-    refused.link = backend.addRejected('kfrefused', refused.title);
+    refused.link = backend.addRejected('ckrefused', refused.title);
     indexer.offer([refused, healthy]);
     try {
       await page.getByRole('region', { name: 'Try it' }).getByRole('button', { name: 'Try again' }).click();
       await page.getByRole('region', { name: 'Try it' }).getByRole('status')
         .getByText(/^Codename: Kaiju played The Super Mario Bros\. Movie \(2023\): video in \d+ s, from the 2nd Source; 1 was skipped\.$/).waitFor({ timeout: 30_000 });
-      assert.ok(backend.submitsFor('kfrefused') >= 1, 'the first healthy Source was handed to AltMount, which refused it');
+      assert.ok(backend.submitsFor('ckrefused') >= 1, 'the first healthy Source was handed to AltMount, which refused it');
     } finally { indexer.offer([gone, healthy]); }
   });
 
@@ -169,9 +169,9 @@ try {
   // the page shows the sentence of Try it's showing.
   await check('every Source failing fails: the page says so, with the reason of Try it\'s showing on the Status page', async () => {
     const lost = { title: 'The.Super.Mario.Bros.Movie.2023.1080p.WEB-DL.x264-CKLOST', size: 6 * GB };
-    lost.link = backend.addMovie('kflost', lost.title, Buffer.from('synthetic try-it bytes kflost'), { dead: true });
+    lost.link = backend.addMovie('cklost', lost.title, Buffer.from('synthetic try-it bytes cklost'), { dead: true });
     const balked = { title: 'The.Super.Mario.Bros.Movie.2023.1080p.WEB-DL.x264-CKBALKED', size: 5 * GB };
-    balked.link = backend.addRejected('kfbalked', balked.title);
+    balked.link = backend.addRejected('ckbalked', balked.title);
     indexer.offer([lost, balked]);
     try {
       const tryIt = page.getByRole('region', { name: 'Try it' });
@@ -189,7 +189,7 @@ try {
     // A third Release the list would rank first, whose NZB Codename: Kaiju remembers dead: a mark it saved, read again at its
     // restart. Its articles are all there, so only the dead mark keeps it out.
     const dead = { title: 'The.Super.Mario.Bros.Movie.2023.2160p.UHD.BluRay.REMUX.x265-CKDEAD', size: 70 * GB };
-    dead.link = backend.addMovie('kfdead', dead.title, Buffer.from('synthetic try-it bytes kfdead'));
+    dead.link = backend.addMovie('ckdead', dead.title, Buffer.from('synthetic try-it bytes ckdead'));
     indexer.offer([dead, gone, healthy, second]);
     const marks = root + '/config/dead-nzbs.json';
     const saved = fs.existsSync(marks) ? JSON.parse(fs.readFileSync(marks, 'utf8')) : {};
@@ -208,14 +208,14 @@ try {
     assert.equal(r.json.played?.title, healthy.title, 'the Source the list keeps on top plays, not the dead one: ' + JSON.stringify(r.json));
     assert.equal(r.json.played?.place, 1, JSON.stringify(r.json));
     const asked = [...news.state.reads, ...news.state.stats].slice(readsBefore);
-    assert.ok(!asked.some((id) => id.startsWith('kfdead')), 'the dead Source is never checked: ' + JSON.stringify(asked));
+    assert.ok(!asked.some((id) => id.startsWith('ckdead')), 'the dead Source is never checked: ' + JSON.stringify(asked));
   });
 
   await check('Try it asks the backup indexer when the others\' sure Sources are all dead or hidden, as the list does', async () => {
     // The release indexer offers two sure Sources the list keeps neither of: the one Codename: Kaiju remembers dead (the
     // check before this one) and one in a resolution the viewer hides. The backup indexer offers a live sure Source.
     const hidden = { title: 'The.Super.Mario.Bros.Movie.2023.720p.BluRay.x264-CKHID', size: 4 * GB };
-    hidden.link = backend.addMovie('kfhid', hidden.title, Buffer.from('synthetic try-it bytes kfhid'));
+    hidden.link = backend.addMovie('ckhid', hidden.title, Buffer.from('synthetic try-it bytes ckhid'));
     const dead = indexer.offered.find((i) => i.title.endsWith('-CKDEAD'));
     indexer.offer([dead, hidden]);
     const backupIndexer = await createReleaseIndexer(listen);

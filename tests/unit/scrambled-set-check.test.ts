@@ -2,7 +2,7 @@
 // reading them all cost every such set's check up to its 15 s. Unscramble, in the prepare,
 // reads every part's first article to put the set in order, and refuses the set when one is missing. Through
 // checkSource, the check the Walk and a clicked list entry call, and grabSourceNzb, the prepare's grab step after it, on
-// a set captured from a real play of Pan's Labyrinth (tests/fixtures/nzbs/scrambled-set-framestor.nzb, 139 parts .10 to
+// a set captured from a real release (tests/fixtures/nzbs/scrambled-set-framestor.nzb, 139 parts .10 to
 // .148).
 // Run: npm run test:unit
 import { test, after } from 'node:test';

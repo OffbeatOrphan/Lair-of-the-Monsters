@@ -1,6 +1,6 @@
 // What the fake Backends need to know about an uploaded NZB.
 // rarVolumeCheck copies real AltMount v0.4.0's two RAR volume rules, checked on a
-// real one: Interstellar NOSiViD named .10-.103 failed ("missing" .00-.09), a
+// real one: a set named .10-.103 failed ("missing" .00-.09), a
 // set named part01..part94 in name order failed with "bad volume number", and
 // the same set named in its real volume order was streamable.
 

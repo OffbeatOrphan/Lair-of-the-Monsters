@@ -3,8 +3,8 @@
  * of the first unfinished step, so a reload or a later visit resumes there.
  *
  * It is read from what Codename: Kaiju keeps, not stored apart: the settings app saves a connection (provider, TMDB key,
- * indexer, TVDB key) only after its test passes, so a saved one is a passed one. An install made before setup had steps has
- * everything saved and no `setupFinished`, so it counts as set up.
+ * indexer, TVDB key) only after its test passes, so a saved one is a passed one. An install with
+ * everything saved and no `setupFinished` counts as set up.
  */
 
 import { configData, saveConfigFile, appProvider } from '../config/index.js';

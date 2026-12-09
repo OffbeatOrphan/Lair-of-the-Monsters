@@ -1,5 +1,5 @@
 // Setup's Try it past the Slow showing's 60 s, through a real browser: the
-// stranger's page says Try it is still waiting for the video (a reload then says so too), and once the video arrives it
+// viewer's page says Try it is still waiting for the video (a reload then says so too), and once the video arrives it
 // says Codename: Kaiju played the title, named slow. Its own suite: it waits out the 60 s in real time (each suite has the
 // runner's 120 s).
 import assert from 'node:assert/strict';
@@ -49,8 +49,8 @@ try {
   const { base, backend, news } = world;
   backend.useNews(news);
   const slow = { title: 'The.Super.Mario.Bros.Movie.2023.2160p.UHD.BluRay.x265-CKSLOW', size: 20 * GB };
-  slow.link = backend.addMovie('kfslow', slow.title, Buffer.from('synthetic try-it bytes kfslow'));
-  backend.slowImports('kfslow', IMPORT_MS);
+  slow.link = backend.addMovie('ckslow', slow.title, Buffer.from('synthetic try-it bytes ckslow'));
+  backend.slowImports('ckslow', IMPORT_MS);
   indexer.offer([slow]);
 
   const { token } = await world.setupUser();

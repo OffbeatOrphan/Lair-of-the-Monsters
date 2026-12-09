@@ -5,7 +5,7 @@
  * caller composes a key: the list entry, the Walk and the prepare all go through these two, so a Source remembered as
  * one play makes it is found again as another asks for it, for every episode, dated or not.
  *
- * Saved to `config/healthy-nzbs.json` (ready) and `config/dead-nzbs.json` (dead), in the layout earlier builds wrote,
+ * Saved to `config/healthy-nzbs.json` (ready) and `config/dead-nzbs.json` (dead), in one fixed layout,
  * so a saved memory loads across builds. A dead mark is keyed by the Source.
  *
  * Releases: a Source given with its Release's `sources` is the Release. A dead mark on it is
@@ -188,8 +188,8 @@ function loadFromDisk(): void {
       (error as any).isBadSource = entry.error.isBadSource ?? entry.error.isNzbdavFailure ?? false;
       (error as any).isTimeout = entry.error.isTimeout ?? false;
       const linkOnly = entry.linkOnly === true || entry.error.isLinkOnly === true ? { linkOnly: true } : {};
-      // Writers before the episode scope stored episode-keyed marks with isEpisodeSpecific=false, which made them
-      // bans of the whole Source: any of the stored flag, the key's shape or the old multi-episode message makes a
+      // A saved episode-keyed mark may say isEpisodeSpecific=false, which would make it a
+      // ban of the whole Source: any of the stored flag, the key's shape or the old multi-episode message makes a
       // mark the episode's. `||` is required: ?? would stop at the false boolean.
       (error as any).isEpisodeSpecific = entry.error.isEpisodeSpecific === true || key.includes('::') || entry.error.message === MULTI_EPISODE_BLOCKED_ERROR;
       if (entry.title) {

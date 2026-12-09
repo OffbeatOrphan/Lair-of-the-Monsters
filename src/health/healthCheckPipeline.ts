@@ -27,8 +27,7 @@ import { seasonEpisodeOf } from '../backends/altmount.js';
 /**
  * The index of the video file the episode selector picks: in a season pack of loose
  * videos, the episode AltMount will play rather than whichever comes first in
- * NZB order. Matched on the file name AltMount gets (`names`), case-insensitive (as Codename: Kaiju's own
- * file picker once matched it); -1 with no selector or no match.
+ * NZB order. Matched on the file name AltMount gets (`names`), case-insensitive; -1 with no selector or no match.
  */
 function wantedVideoIndex(names: string[], episodePattern?: string): number {
   if (!episodePattern) return -1;

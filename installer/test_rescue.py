@@ -1,7 +1,7 @@
 """Tests for the rescue program.
 
 Each test drives `rescue.main(['look', <folder>])`, as the service manager's timer starts it every minute, on the stand-in
-laptop of test_install.py. The helper is a stand-in too: the service manager's start runs what the helper's program on
+computer of test_install.py. The helper is a stand-in too: the service manager's start runs what the helper's program on
 disk says, so a test sees which helper runs and whether it is alive. Every key is a throwaway.
     python3 -I -m unittest discover -s installer -p 'test_rescue.py'
 """
@@ -25,7 +25,7 @@ UNIT_A, UNIT_B = b'[Service]\n# 0.1.1\n', b'[Service]\n# 0.1.2\n'
 
 
 class ServiceLaptop(FakeLaptop):
-    """The stand-in laptop with a service manager that runs the helper: `broken` programs never get through a round."""
+    """The stand-in computer with a service manager that runs the helper: `broken` programs never get through a round."""
 
     def __init__(self, home):
         super().__init__(home)
@@ -76,7 +76,7 @@ def full_disk(laptop, links=True):
 
 
 class PowerCut(BaseException):
-    """The laptop goes off."""
+    """The computer goes off."""
 
 
 def read(path):
@@ -108,7 +108,7 @@ class Rescue(unittest.TestCase):
         os.makedirs(os.path.dirname(self.new_helper))
         self.laptop = ServiceLaptop(self.home)
         self.addCleanup(shutil.rmtree, self.laptop.root)
-        self.laptop.clock = 3600.0  # the laptop has been on for an hour
+        self.laptop.clock = 3600.0  # the computer has been on for an hour
         self.place = self.laptop.system_path('/usr/local/lib/codename-kaiju')
         self.unit = self.laptop.system_path('/etc/systemd/system/codename-kaiju-helper.service')
         self.runs(A, UNIT_A)
@@ -288,7 +288,7 @@ class AHelperCodenameKaijuFetched(Rescue):
         self.assertEqual(read(f'{self.place}/last-working/codename_kaiju.py'), A)
 
     def test_a_broken_helper_not_yet_counted_as_dead_never_becomes_the_last_working_one(self):
-        """No sign of life yet is no proof of one: after the laptop's start, and after a helper that was alive stopped."""
+        """No sign of life yet is no proof of one: after the computer's start, and after a helper that was alive stopped."""
         def laptop_starts():
             shutil.rmtree(self.laptop.system_path('/run'), ignore_errors=True)
             self.laptop.clock = 0.0

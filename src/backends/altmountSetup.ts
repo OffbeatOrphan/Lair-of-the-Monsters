@@ -24,8 +24,8 @@ export const ALTMOUNT_DEFAULT_CONNECTIONS = 20;
 
 /**
  * AltMount's max_connections: the plan's connections less what Codename: Kaiju's own checks may hold at once (their cap, 8
- * unless set), so the two together stay within the plan. Never under 1. A plan no bigger than the cap can't keep the rule; how
- * to split one is not decided here.
+ * unless set), so the two together stay within the plan. Never under 1. A plan no bigger than the cap can't keep the rule: AltMount
+ * then gets 1.
  */
 function altmountConnections(plan: number | undefined): number {
   return Math.max(1, (plan && plan > 0 ? plan : ALTMOUNT_DEFAULT_CONNECTIONS) - healthCheckConnectionCap());

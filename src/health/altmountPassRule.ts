@@ -54,8 +54,7 @@ export function whyAltMountCannotStream(info: ArchiveInfo | null, names: Archive
   if (info.encrypted) return password ? 'Encrypted archive (password in NZB)' : 'Encrypted archive (no password)';
   if (info.hasNestedArchive) return 'Nested archive';
   if (info.format === 'zip') return 'ZIP archive';
-  // AltMount v0.4.0 streamed a stored RAR4 set named `.partNN.rar` and one named `.rar` + `.rNN` (tried
-  // on a real one), and refused a Scrambled one ("all files failed validation"); Unscramble reads RAR5 only.
+  // AltMount v0.4.0 streams a stored RAR4 set named `.partNN.rar` and one named `.rar` + `.rNN`, and refuses a Scrambled one ("all files failed validation"); Unscramble reads RAR5 only.
   if (info.format === 'rar4' && !properlyNamedRarSet(names.parts)) return 'RAR4 archive';
   // AltMount v0.4.0 refused a video cut into `.mkv.001`, `.002` ... at once ("no files with allowed extensions found").
   if (info.format === 'unknown' && isPlainPiece(names.checked)) return 'Video cut into plain pieces: AltMount refuses them';
@@ -72,8 +71,7 @@ export function whyAltMountCannotStream(info: ArchiveInfo | null, names: Archive
  * the asked episode's file out of a pack. It reads an explicit SxxEyy marker or
  * NxNN; with neither, a season token plus an episode token. A name that gives the
  * episode as SSEE / SSEEE with no E (`The.Wire.S0407...mkv`) is read as season 40
- * with no episode, so the file is never served (seen on a real
- * play). Reported upstream as kipsilabs/altmount#1096: this refusal is lifted only
+ * with no episode, so the file is never served. Reported upstream as kipsilabs/altmount#1096: this refusal is lifted only
  * when a later AltMount is seen reading SSEE: what AltMount streams changes only
  * on evidence.
  */
@@ -179,10 +177,9 @@ export type LackedBy = 'pack-of-other-episodes' | 'file-of-other-episodes' | 'ex
  * archive when the list read is the whole release's, `listsWholeRelease`), and which rule says so, or null: AltMount would import it and its matcher find no file for the episode.
  * Refused only on clear evidence:
  * - its files, even a single one, name episodes of the asked season in a form AltMount reads (SxxEyy, NxNN) and none
- *   is the asked one: the 2026 Soul Mate's BLOOM pack, S01E01 to S01E08, for the 2005 telenovela's S01E71; iVy's
- *   Star Wars Clone Wars S01, one file `S01E01-E10` (AltMount reads E01 and E10), for S01E04;
- * - every one is an extra (`isExtra`): TrashEnthusiast's Rent-a-Girlfriend S01, only `Extras/... NCED` and `... NCOP`,
- *   for S01E41.
+ *   is the asked one: a pack of S01E01 to S01E08 for S01E71 of another show of the same name; a season with one file
+ *   `S01E01-E10` (AltMount reads E01 and E10) for S01E04;
+ * - every one is an extra (`isExtra`): a season of only `Extras/... NCED` and `... NCOP` for S01E41.
  * Files with no episode marker that are not extras (obfuscated names), or naming only other seasons, pass as before.
  */
 export function whyReleaseLacksEpisode(names: string[], season: number, episode: number): { reason: string; by: LackedBy } | null {

@@ -16,7 +16,7 @@ const report = { id: 'INT-TITLE-LOOKUP-001', backend: 'altmount', boundaries: PL
 const servers = [];
 const listen = async handler => { const s = http.createServer(handler); await new Promise(r => s.listen(0, '127.0.0.1', r)); servers.push(s); return 'http://127.0.0.1:' + s.address().port; };
 
-/** Run `fn` with the TMDB key set, as an everyday setup has it. */
+/** Run `fn` with the TMDB key set, as a usual setup has it. */
 async function withTmdb(w, fn) {
   const saved = w.configData.searchConfig;
   w.configData.searchConfig = { ...saved, tmdbApiKey: w.tmdb.key };
@@ -800,7 +800,7 @@ const scenarios = [
     // The 3 slots go to other names, the most common first, the names fansubs post it under:
     // a spelling of the main name is none (Spy x Family's "SPY × FAMILY", `×` for `x`), and among names as many places
     // give, the shortest does not win (Dragon Ball Super's "db s6", One Piece's "OneP" and "OP TV": abbreviations
-    // Manami alone gives). With the TMDB and TVDB keys, as an everyday setup has them.
+    // Manami alone gives). With the TMDB and TVDB keys, as a usual setup has them.
     name: 'an anime\'s other names are no spellings of its main name, and a tie is not won by the shortest',
     run: async w => withTmdb(w, () => withTvdb(w, async () => {
       const spy = namesAsked((await asked(w, 'series', 'tt13706018:1:17')).names);

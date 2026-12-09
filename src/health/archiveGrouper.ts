@@ -79,7 +79,7 @@ interface ArchiveSet { files: NzbFile[]; /** files with a random name each: thei
 
 /**
  * The archive sets the NZB's archive files make: a split set is one, each single archive one, and all files with a
- * random name of their own together one (Parasite's 96 parts; their par2 files can be among them). Subtitle, proof and
+ * random name of their own together one (a 96-part set; its par2 files can be among them). Subtitle, proof and
  * sample sets, told by their names, are left out when together they are small beside the rest.
  */
 function archiveSets(archiveFiles: NzbFile[]): ArchiveSet[] {

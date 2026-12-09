@@ -106,7 +106,7 @@ class TheMove(Moving):
 
 class NotReadyYet(Moving):
     """A new place takes over only once its list holds a signed Release of the number that named it, or a higher one. A
-    wrong address, or a repo not moved yet, then cuts no laptop off: the old place still answers for a Version that says
+    wrong address, or a repo not moved yet, then cuts no computer off: the old place still answers for a Version that says
     it right."""
 
     def setUp(self):

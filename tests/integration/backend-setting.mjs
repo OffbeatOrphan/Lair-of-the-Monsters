@@ -95,8 +95,8 @@ try {
     for (const k of Object.keys(NZBDAV_KEYS)) assert.equal(json[k], undefined, k);
   });
 
-  // The settings API holds the reduced settings shape; it once still sent the browser hidden
-  // credentials (AltMount's among them) and the old card order.
+  // The settings API holds the reduced settings shape: it never sends the browser hidden
+  // credentials (AltMount's among them) or the old card order.
   await check('the config the UI reads holds only what the pages show: the Results settings and the Head start', async () => {
     const { json } = await call('GET', '/api/config');
     assert.deepEqual(Object.keys(json).sort(), ['entryStyle', 'filters', 'headStartDownloads', 'play']);

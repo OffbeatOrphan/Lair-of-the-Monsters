@@ -1,6 +1,6 @@
 """Tests for the Version's files at the install: the install line downloads the Version file,
 the compose file and the rescue program, holds them and itself against the Version file's fingerprints before anything
-changes, and keeps them. Driven as test_install.py drives it, on its stand-in laptop.
+changes, and keeps them. Driven as test_install.py drives it, on its stand-in computer.
     python3 -I -m unittest discover -s installer -p 'test_version_files.py'
 """
 import json
@@ -68,7 +68,7 @@ class HeldAgainstTheVersionFile(test_install.Install):
 
 
 class Kept(test_install.DockerWorld):
-    """An installed laptop keeps the files of the Version it runs: the Version file beside the compose file, and all of
+    """An installed computer keeps the files of the Version it runs: the Version file beside the compose file, and all of
     them in the helper's own folder, under now/, where only root can change them."""
 
     NOW = '/usr/local/lib/codename-kaiju/now'

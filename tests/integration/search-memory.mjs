@@ -21,7 +21,7 @@ const report = { id: 'INT-SEARCH-MEMORY-001', backend: 'altmount', stage, bounda
 const servers = [];
 const listen = async handler => { const s = http.createServer(handler); await new Promise(r => s.listen(0, '127.0.0.1', r)); servers.push(s); return 'http://127.0.0.1:' + s.address().port; };
 
-/** Run `fn` with the TMDB and TVDB keys set, as an everyday setup has them: Frieren's other names come from both. */
+/** Run `fn` with the TMDB and TVDB keys set, as a usual setup has them: Frieren's other names come from both. */
 async function withKeys(w, fn) {
   const saved = w.configData.searchConfig;
   w.configData.searchConfig = { ...saved, tmdbApiKey: w.tmdb.key, tvdbApiKey: w.tvdb.key };

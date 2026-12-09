@@ -1,5 +1,5 @@
 """Tests for setting up the rescue program beside the helper, its removal, its replacement by an update, and the repair
-line, on test_install.py's stand-in laptop, with throwaway keys.
+line, on test_install.py's stand-in computer, with throwaway keys.
     python3 -I -m unittest discover -s installer -p 'test_rescue_setup.py'
 """
 import configparser
@@ -306,7 +306,7 @@ class AnUpdateBringsItsRescueProgram(SetUp):
 
 class BothPrograms(SetUp):
     def test_a_broken_installed_helper_is_replaced_by_the_one_codename_kaiju_fetched_which_then_works(self):
-        """The real rescue program and the real helper's loop, on one laptop after a real install."""
+        """The real rescue program and the real helper's loop, on one computer after a real install."""
         self.installed()
         self.laptop.clock = 3600.0  # on a whole minute, as the stand-in's rounds end
         key = ThrowawayKey()

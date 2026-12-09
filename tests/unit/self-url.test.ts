@@ -38,9 +38,8 @@ test('a server listening on IPv4 only is reachable at getSelfUrl', async () => {
 });
 
 test('self-request call sites use getSelfUrl, not localhost', () => {
-  // healthCheckCoordinator.ts (now verifiedMarks.ts) made self-requests for the list-time check and Auto-queue; both are deleted.
-  // The list path's own links went with a removed search service; the stream list's fallback base
-  // URL is what is left.
+  // No self-request is left in the health check (verifiedMarks.ts).
+  // The stream list's fallback base URL is what is left.
   const files = [
     'src/addon/streamBuilder.ts',
   ];

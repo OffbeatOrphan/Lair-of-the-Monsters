@@ -121,8 +121,6 @@ try {
   } finally { await s.close(); }
 } catch(e) { record('A4-SDK-002','fail',{error:String(e)},'SDK routing fixture failed, or manifest key setup unavailable'); }
 
-// A4-DELETE-003 and A4-DELETEALL-007 (library delete routes) were removed with NzbDAV.
-
 try {
   const { createSettingsRoutes } = await src('routes/settings.js');
   const app=express();

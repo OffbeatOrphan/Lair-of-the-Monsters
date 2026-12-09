@@ -109,7 +109,7 @@ test('no built file is allowed: the old-name migration is gone, so its compiled 
   assert.match(r.out, /dist\/play\/ultimateFallback\.js: upstream's play feature in the file's name/);
 });
 
-test('a name split over two lines is refused, a comment\'s continuation marker included (src/play/types.ts:2 slipped past)', () => {
+test('a name split over two lines is refused, a comment\'s continuation marker included', () => {
   for (const [name, body] of [
     ['src/a.ts', '/**\n * shared by the caches and Ultimate\n * Fallback.\n */\n'],
     ['src/b.ts', '// the Usenet\n// Ultimate addon\n'],

@@ -1,6 +1,6 @@
 /**
  * The newest Version, as the Kaiju Version Helper found it:
- * `newest-version.json` in Codename: Kaiju's settings folder, written on an installed laptop. Development and the tests' copies
+ * `newest-version.json` in Codename: Kaiju's settings folder, written on an installed computer. Development and the tests' copies
  * have none, and then nothing is shown.
  *
  *   { "version": "0.1.2" or null, "notes": "…", "lookedAt": "<ISO time>", "place": "<address>" }

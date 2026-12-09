@@ -95,7 +95,7 @@ export class WebDav404Error extends Error {
 /**
  * True for a dead-mark message written when the indexer did not hand over the
  * NZB (rate limit, server error, refused credentials, network error, download
- * timeout), or for any error payload in the words earlier builds wrote for
+ * timeout), or for any error payload in the words a saved mark may hold for
  * every code, a refusal included ("Indexer returned error: "). Such a mark
  * says nothing about the Source; the dead cache drops it on
  * load. Bad-content messages (invalid NZB, a code-300 error payload) stay.

@@ -5,8 +5,8 @@
 //   reads as E01 and E10, offered for S01E04;
 // - only extras: TrashEnthusiast's Rent-a-Girlfriend S01, a 7z holding only Extras/... NCED and NCOP, offered for
 //   S01E41.
-// The fixtures hold those files' real names (as the Health check and AltMount listed them in a
-// play of 2026-12-02) over made-up bytes (tests/fixtures/archives/make.sh). Goes through the Health
+// The fixtures hold those files' real names (as the Health check and AltMount list them) over
+// made-up bytes (tests/fixtures/archives/make.sh). Goes through the Health
 // check's call (checkSource), the archive inspection and the fake news server.
 // The marks of an extra: NCOP / NCED (NC OP, NCED2 ...), Creditless, or a folder named Extras, Extra, Bonus,
 // Featurettes, Trailers, Deleted Scenes or Behind the Scenes; a file whose name gives an episode AltMount reads is

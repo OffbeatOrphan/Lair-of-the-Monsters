@@ -2,7 +2,7 @@
 // The helper renews config/helper-alive every minute. When it stays old for 10 minutes while Codename: Kaiju runs, Codename: Kaiju
 // fetches the newest Version's helper and leaves it in config/new-helper/ for the rescue program, at most once a day.
 // When that does not help, every settings page shows one line to paste in a terminal. The real Codename: Kaiju server is
-// started as on a real laptop: first without helper-alive, as in
+// started as on a real computer: first without helper-alive, as in
 // development and the tests' copies. GitHub's Releases list is a stand-in on loopback, and Codename: Kaiju's one-minute timers
 // run every 50 ms, so 10 minutes are half a second.
 import assert from 'node:assert/strict';
@@ -108,8 +108,8 @@ try {
       await page.getByRole('heading', { name: 'Updates need a repair' }).waitFor();
       assert.equal(await page.getByLabel('Repair line').inputValue(), want);
       const panel = page.getByRole('region', { name: 'Updates need a repair' });
-      for (const words of ['Films still play, but the laptop can fall asleep during one.',
-        'type the laptop\'s password when asked. Your settings are kept. This box goes away a few minutes later.']) await panel.getByText(words).waitFor({ timeout: 5000 });
+      for (const words of ['Films still play, but the computer can fall asleep during one.',
+        'type the computer\'s password when asked. Your settings are kept. This box goes away a few minutes later.']) await panel.getByText(words).waitFor({ timeout: 5000 });
       const newer = page.getByRole('region', { name: 'New Version' });
       await newer.waitFor();
       const [a, b, c] = await Promise.all([newer, panel, page.getByRole('search')].map((x) => x.boundingBox()));

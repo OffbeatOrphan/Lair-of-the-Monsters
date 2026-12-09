@@ -1,9 +1,9 @@
 /**
- * The helper's file: `helper.json` in Codename: Kaiju's settings folder, written on an installed laptop
- * by the Installer's helper, which runs outside Docker and so sees the laptop's network (installer/codename_kaiju.py).
+ * The helper's file: `helper.json` in Codename: Kaiju's settings folder, written on an installed computer
+ * by the Installer's helper, which runs outside Docker and so sees the computer's network (installer/codename_kaiju.py).
  * Development and the tests' copies have none, and then nothing here changes anything.
  *
- *   { "address": "192.168.1.20", "port": 1337,   the laptop's address and Codename: Kaiju's port
+ *   { "address": "192.168.1.20", "port": 1337,   the computer's address and Codename: Kaiju's port
  *     "desktopSleepsWhenPluggedIn": false,        the install's check of the desktop's sleep setting
  *     "before": "0.1.1" }                         the Version that can be gone back to
  *
@@ -25,7 +25,7 @@ const MAX_BYTES = 64 * 1024;
 const octet = '(25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)';
 const ipv4 = new RegExp(`^${octet}\\.${octet}\\.${octet}\\.${octet}$`);
 
-/** Read the helper's file at `file`, fresh each time (the helper rewrites it when the laptop's address changes). */
+/** Read the helper's file at `file`, fresh each time (the helper rewrites it when the computer's address changes). */
 export function readHelperFile(file: string): HelperFacts {
   const f = readJson(file, MAX_BYTES);
   const facts: HelperFacts = {};
