@@ -427,6 +427,12 @@ class App:
                 # what it runs comes from stdin, `xargs` or a variable: on a line that names ck-owner, it may be it
                 if (kind == 'stdin' or kind == 'text' and (given is None or given == '{}' or BLIND.search(given))) and OWNERS_KEY.search(whole):
                     return True
+        # its locked key, which gpg's own passphrase box would open with no word of what it runs, and a copy or link of it
+        name = os.path.basename(plain[0]) if plain else call.name
+        if re.fullmatch(r'gpg\d?', name) and 'ck-owner' in ' '.join([*head, call.cwd]):
+            return True
+        if (name in ('ln', 'cp') or name == 'hash' and '-p' in plain) and any(names_it(w) for w in plain[1:] if not w.startswith('-')):
+            return True
         return bool(head and BLIND.search(head[0]) and self.may_be_it(head[0], whole))
 
     @staticmethod
@@ -454,7 +460,9 @@ class App:
                     return []  # it only says where the command is
                 if BLIND.search(words[0]) or names_it(word):
                     break
-                if not (word.startswith('-') or before in VALUE_OPTIONS or re.search(r'[\d=/{]', word)):
+                lock = name == 'flock' and not before.startswith('/')  # flock's lock file, then the command
+                if not (word.startswith('-') or before in VALUE_OPTIONS or ASSIGNMENT.fullmatch(word) or lock and '/' in word
+                        or re.fullmatch(r'0x[\da-fA-F]+|[\d.,:-]+[smhd]?|\{\}', word)):
                     break
                 before, words = word, words[1:]
         return words

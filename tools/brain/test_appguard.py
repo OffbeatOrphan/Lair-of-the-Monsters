@@ -435,6 +435,13 @@ class OwnersKeyTest(AppGuardCase):
         self.allows('echo true | bash', 'bash tools/brain/x.sh; grep ck-owner x', 'bash --version; grep ck-owner x', 'xargs -I{} grep ck-owner {} < /dev/null',
                     "fish -c 'cat ~/.local/bin/ck-owner'")
 
+    def test_its_locked_key_or_a_copy_of_it(self):
+        self.refuses('gpg --decrypt ~/.config/ck-owner/token.gpg', f'GH_TOKEN=$(gpg -d ~/.config/ck-owner/token.gpg) gh release list -R {APP}',
+                     'gpg -d < "$HOME/.config/ck-owner/token.gpg"', 'cd ~/.config/ck-owner && gpg -d token.gpg', 'env gpg2 -d ~/.config/ck-owner/token.gpg',
+                     'ln -sf ~/.local/bin/ck-owner /tmp/x && /tmp/x true', 'cp ~/.local/bin/ck-owner /tmp/y; /tmp/y true', 'hash -p ~/.local/bin/ck-owner x; x true',
+                     'cp -r ~/.config/ck-owner /tmp/k', 'sudo /usr/bin/gpg -d ~/.config/ck-owner/token.gpg', 'flock /tmp/l "$(which ck-owner)" true', why='Only the owner types `ck-owner`')
+        self.allows('ls -la ~/.config/ck-owner/', 'stat ~/.config/ck-owner/token.gpg', 'gpg --list-keys', 'cp README.md /tmp/x # ck-owner', 'ln -s a b; grep ck-owner x')
+
     def test_reading_or_naming_it_passes(self):
         self.allows('cat ~/.local/bin/ck-owner', 'grep -n ck-owner tools/brain/README.md', 'git grep -n ck-owner', 'command -v ck-owner', 'ls -l ~/.local/bin/ck-owner',
                     'echo "type: ! ck-owner git -C ~/code/Codename-Kaiju push origin main"', 'type ck-owner')
