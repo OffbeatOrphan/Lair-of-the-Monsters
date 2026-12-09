@@ -1,8 +1,8 @@
 # ============================================================================
-# KaijuFlow - Multi-stage Docker Build
+# Codename Kaiju - Multi-stage Docker Build
 # ============================================================================
 
-# KaijuFlow's number (#555): the publishing workflow passes the tag's (--build-arg VERSION=0.1.0, or 0.1.0-test.N).
+# Codename Kaiju's number (#555): the publishing workflow passes the tag's (--build-arg VERSION=0.1.0, or 0.1.0-test.N).
 # Without one the image says the package's number (src/version.ts).
 ARG VERSION=
 
@@ -26,10 +26,10 @@ RUN npm run build
 # Stage 3: Production runtime
 FROM node:24-alpine AS runtime
 ARG VERSION=
-LABEL org.opencontainers.image.title="KaijuFlow"
+LABEL org.opencontainers.image.title="Codename: Kaiju"
 LABEL org.opencontainers.image.description="Self-hosted Usenet streaming for Stremio and other players"
 LABEL org.opencontainers.image.version="${VERSION}"
-LABEL org.opencontainers.image.source="https://github.com/ReyesPascal/KaijuFlow"
+LABEL org.opencontainers.image.source="https://github.com/OffbeatOrphan/Codename-Kaiju"
 WORKDIR /app
 
 COPY package.json package-lock.json* ./
@@ -51,8 +51,8 @@ RUN chmod +x /app/docker-entrypoint.sh
 # Default environment
 ENV NODE_ENV=production
 ENV PORT=1337
-# The number KaijuFlow says it is (src/version.ts reads it): empty without a VERSION build argument.
-ENV KAIJUFLOW_VERSION=${VERSION}
+# The number Codename Kaiju says it is (src/version.ts reads it): empty without a VERSION build argument.
+ENV CODENAME_KAIJU_VERSION=${VERSION}
 
 EXPOSE 1337
 

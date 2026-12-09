@@ -3,10 +3,10 @@ runs it, it does no internet work, and it needs only Python 3's standard library
 with an older one no signature can be checked, so nothing is ever taken for signed.
 
     python3 -I rescue.py check <Version file> <signature file>
-    python3 -I rescue.py look <the kaijuflow folder>
+    python3 -I rescue.py look <the codename-kaiju folder>
 
 check (#703): ends 0 only when the signature is the owner's, over exactly that Version file; 1 when not, and it says so;
-2 when asked in another form. The files are the caller's own: what comes from KaijuFlow's folder is read once, and those
+2 when asked in another form. The files are the caller's own: what comes from Codename Kaiju's folder is read once, and those
 bytes are given to `signed` and then used.
 look (#704): a timer of the service manager starts it once a minute, so it is never stuck and always runs the copy on disk.
 It uses nothing of the helper's program: that one may be the broken one.
@@ -25,9 +25,9 @@ import tempfile
 import time
 
 USAGE = ('usage: python3 -I rescue.py check <Version file> <signature file>\n'
-         '       python3 -I rescue.py look <the kaijuflow folder>   (as its timer starts it)')
-# The owner's public keys, main and spare: either one's signature is accepted. Each is one line of text, as `kf-sign make`
-# leaves it in a .public file (tools/brain/signversion.py). Not secret. No Version is tagged before both are in (#703).
+         '       python3 -I rescue.py look <the codename-kaiju folder>   (as its timer starts it)')
+# The owner's public keys, main and spare: either one's signature is accepted. Each is one line of text, as the
+# owner's signing tool leaves it in a .public file. Not secret. No Version is tagged before both are in (#703).
 KEYS = (
     'MCowBQYDK2VwAyEAG+CXYb0JGZvyyyXXFKuVsJaJzZESMGi5o+6e9OaFP3U=',  # main
     'MCowBQYDK2VwAyEADD9fYYwNRVaakpUI09iPiDHew+IiITcQitJq8Xkn81Q=',  # spare
@@ -47,7 +47,7 @@ def signed(version_file, signature, keys=KEYS):
 
 def signed_by(key, version_file, signature):
     try:
-        with tempfile.TemporaryDirectory(prefix='kaijuflow-') as folder:  # its user's alone; openssl reads files
+        with tempfile.TemporaryDirectory(prefix='codename-kaiju-') as folder:  # its user's alone; openssl reads files
             for name, content in (('key', base64.b64decode(key)), ('version', version_file), ('signature', signature)):
                 with open(os.path.join(folder, name), 'wb') as f:
                     f.write(content)
@@ -87,26 +87,26 @@ def has_openssl_3():
     return found is not None and int(found[1]) >= 3
 
 
-# --- look (#704). Two jobs: put the last working helper back when a new one does not work, and swap in a helper KaijuFlow
+# --- look (#704). Two jobs: put the last working helper back when a new one does not work, and swap in a helper Codename Kaiju
 # fetched. The marks and both programs are root's alone; everything in the user's folder is data from outside, read with
 # no link followed and with a size limit, and the bytes checked are the bytes put in.
-PLACE = '/usr/local/lib/kaijuflow'  # the helper's own folder
-UNIT_PLACE, UNIT = '/etc/systemd/system', 'kaijuflow-helper.service'
-PROGRAM, VERSION_FILE, SIGNATURE_FILE = 'kaijuflow.py', 'kaijuflow-version.json', 'kaijuflow-version.json.sig'
+PLACE = '/usr/local/lib/codename-kaiju'  # the helper's own folder
+UNIT_PLACE, UNIT = '/etc/systemd/system', 'codename-kaiju-helper.service'
+PROGRAM, VERSION_FILE, SIGNATURE_FILE = 'codename_kaiju.py', 'codename-kaiju-version.json', 'codename-kaiju-version.json.sig'
 LAST_WORKING = f'{PLACE}/last-working'
 HAND_OVER, BEGUN = 'hand-over.json', 'begun.json'
-RUN = '/run/kaijuflow'  # emptied when the laptop starts
+RUN = '/run/codename-kaiju'  # emptied when the laptop starts
 ALIVE, SEEN = 'alive', 'seen.json'
 STOPPED = 'stopped'  # there while this program has the helper stopped: a look that is cut off is mended by the next
-NEW_HELPER = 'new-helper'  # in KaijuFlow's settings folder
+NEW_HELPER = 'new-helper'  # in Codename Kaiju's settings folder
 LIMITS = {PROGRAM: 5 << 20, VERSION_FILE: 64 << 10, SIGNATURE_FILE: 4 << 10}  # bytes
 DEAD = 180  # seconds without a sign of life after which a helper counts as dead
 SLOW_START = 180  # seconds the laptop's own start may take: the helper waits for the network and Docker
-NUMBER = re.compile(r'(\d{1,9})\.(\d{1,9})\.(\d{1,9})(?:-test\.(\d{1,9}))?', re.ASCII)  # as kaijuflow.py's
+NUMBER = re.compile(r'(\d{1,9})\.(\d{1,9})\.(\d{1,9})(?:-test\.(\d{1,9}))?', re.ASCII)  # as codename_kaiju.py's
 
 
 class Laptop:
-    """What the program asks of the laptop, which the tests answer by hand (as kaijuflow.py's Laptop)."""
+    """What the program asks of the laptop, which the tests answer by hand (as codename_kaiju.py's Laptop)."""
 
     def run(self, argv):
         try:
@@ -208,7 +208,7 @@ def end_repair(laptop, config, mark):
     """A repair's mark goes once a helper is alive after it, on a full disk too: no request is taken before. When the power
     went before the fetched one was in place, that is the one before: new-helper/ is still there then, and is taken again."""
     if mark.get('helper') == fingerprint(laptop):
-        say(f"The fetched helper of KaijuFlow {mark.get('to')} works")
+        say(f"The fetched helper of Codename Kaiju {mark.get('to')} works")
         if not mark.get('wasAlive'):
             try:
                 keep_as_last_working(laptop)
@@ -223,20 +223,20 @@ def take_new_helper(laptop, config, dead, alive):
     """Puts in the helper in new-helper/. That goes once the helper is in place, with the mark there before: the helper
     takes no request while it finds one of the two (#580). One that is refused goes at once; a good one stays for the next
     look only while the helper in place is not alive, so no request ever waits for it. One that could not be swapped in goes
-    too: it would stop and start the helper every minute. KaijuFlow fetches it again when the helper stays silent."""
+    too: it would stop and start the helper every minute. Codename Kaiju fetches it again when the helper stays silent."""
     try:
         try:
             number, ready = leave_repair_mark(laptop, config, dead, alive)
         except (NotYet, OSError) as e:  # an OSError: a full disk
             if alive:
                 raise Refused(e) from e
-            say(f'A helper KaijuFlow fetched is not put in yet: {e}')
+            say(f'A helper Codename Kaiju fetched is not put in yet: {e}')
             return
     except Refused as e:
-        say(f'A helper KaijuFlow fetched was not put in: {e}')
+        say(f'A helper Codename Kaiju fetched was not put in: {e}')
         empty(config)
         return
-    say(f'Putting in the helper of KaijuFlow {number}, which KaijuFlow fetched')
+    say(f'Putting in the helper of Codename Kaiju {number}, which Codename Kaiju fetched')
     restart_with(laptop, ready, lambda _: empty(config))
 
 
@@ -499,7 +499,7 @@ def remove(laptop, place, name):
         pass
 
 
-# The user's, which KaijuFlow's container writes too:
+# The user's, which Codename Kaiju's container writes too:
 def open_folder(top, *names):
     """A descriptor of <top>/<names...>, with no link followed at any of the names."""
     fd = os.open(top, os.O_RDONLY | os.O_DIRECTORY)

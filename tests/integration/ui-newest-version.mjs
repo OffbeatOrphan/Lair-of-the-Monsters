@@ -57,7 +57,7 @@ const helperFound = (version, more) => put(JSON.stringify(found(version, more)))
 let world, browser;
 try {
   fs.rmSync(file, { force: true });
-  const env = { KAIJUFLOW_VERSION: '0.1.1' };
+  const env = { CODENAME_KAIJU_VERSION: '0.1.1' };
   world = await createUiWorld({ root, env, config: { searchConfig: { tmdbApiKey: TMDB_KEY } } });
   const { token } = await world.setupUser();
   browser = await chromium.launch();
@@ -172,7 +172,7 @@ try {
   });
 
   await check('a Test Version is older than its Version and newer than the Test Version before it', async () => {
-    env.KAIJUFLOW_VERSION = '0.1.1-test.2';
+    env.CODENAME_KAIJU_VERSION = '0.1.1-test.2';
     await world.restart();
     helperFound('0.1.1-test.1');
     await showsNone('0.1.1-test.1 is older than 0.1.1-test.2');
@@ -180,7 +180,7 @@ try {
     await shows('0.1.1-test.10');
     helperFound('0.1.1');
     await shows('0.1.1');
-    env.KAIJUFLOW_VERSION = '0.1.1';
+    env.CODENAME_KAIJU_VERSION = '0.1.1';
     await world.restart();
   });
 

@@ -29,7 +29,7 @@ import { initAnimeDatabase, startDailyRefresh, stopDailyRefresh, getDatabaseStat
 import path from 'path';
 import { fileURLToPath } from 'url';
 
-import { KAIJUFLOW_VERSION } from './version.js';
+import { CODENAME_KAIJU_VERSION } from './version.js';
 
 // Route modules
 import { createAuthRoutes, createAccountRoutes } from './routes/auth.js';
@@ -104,7 +104,7 @@ app.get('/health', (req, res) => {
     animeDbLoaded: animeDb.loaded,
     animeDbLastRefresh: animeDb.lastRefresh,
     animeDbMappings: animeDb.totalMappings,
-    version: KAIJUFLOW_VERSION,
+    version: CODENAME_KAIJU_VERSION,
   });
 });
 
@@ -198,25 +198,25 @@ app.use('/api/install', createInstallRoutes({
 }));
 
 // The Kaiju Version Helper's repair (#704): the line to paste in a terminal when nothing else helped, else null.
-const helperRepair = new HelperRepair(path.dirname(CONFIG_FILE), KAIJUFLOW_VERSION);
+const helperRepair = new HelperRepair(path.dirname(CONFIG_FILE), CODENAME_KAIJU_VERSION);
 app.get('/api/helper', (_req, res) => { res.json({ line: helperRepair.line() ?? updating.repairLine() }); });
 
 // The Version that is out (#576), from the Kaiju Version Helper's file, and the update to it (#578).
 const saveNotNow = (version: string) => changeConfig(() => { configData.notNowVersion = version; saveConfigFile(configData); });
 const updating = new Updating({
   configDir: path.dirname(CONFIG_FILE),
-  running: KAIJUFLOW_VERSION,
+  running: CODENAME_KAIJU_VERSION,
   playing: videoPlaying,
   fetchFreshHelper: () => helperRepair.fetchFreshHelper(),
   repairLine: (to) => helperRepair.repairLine(to),
   hideInLine: (version) => { if (!isVersion(configData.notNowVersion) || isNewer(version, configData.notNowVersion)) saveNotNow(version); },
 });
 app.use('/api/version', createVersionRoutes({
-  running: KAIJUFLOW_VERSION,
+  running: CODENAME_KAIJU_VERSION,
   before: () => readHelperFile(HELPER_FILE).before,
   updating,
   playing: videoPlaying,
-  newest: () => readNewestVersion(NEWEST_VERSION_FILE, KAIJUFLOW_VERSION),
+  newest: () => readNewestVersion(NEWEST_VERSION_FILE, CODENAME_KAIJU_VERSION),
   notNow: () => configData.notNowVersion,
   saveNotNow,
 }));
@@ -234,7 +234,7 @@ app.use('/api/lookups', createTitleLookupRoutes({
 
 // The Status page (#329): Clear cache forgets saved searches and remembered Sources (ready and dead); settings stay.
 app.use('/api/status', createStatusRoutes({
-  version: KAIJUFLOW_VERSION,
+  version: CODENAME_KAIJU_VERSION,
   clearCache: () => ({ searches: clearSearchCache(), sources: clearReadyCache() + forgetDeadSources() }),
 }));
 
@@ -319,7 +319,7 @@ process.on('SIGINT', () => {
   // AltMount and the provider are checked in the background. It searches no indexer and plays nothing.
   void startStartupCheck({
     configDir: path.dirname(CONFIG_FILE),
-    version: KAIJUFLOW_VERSION,
+    version: CODENAME_KAIJU_VERSION,
     altmount: altmountState,
     providerLogin: () => {
       const p = appProvider(getProviders());

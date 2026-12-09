@@ -4,7 +4,7 @@
  * it off each gives its default, and one startup line names those set and ignored. DEVELOPING.md explains each.
  *
  * The user settings env can set (SEARCH_TIMEOUT, the proxy, the health-check provider, AltMount's address,
- * KAIJUFLOW_USER_AGENT) are not tuning numbers and are not here.
+ * CODENAME_KAIJU_USER_AGENT) are not tuning numbers and are not here.
  */
 import { devSwitchOn } from '../utils/stepTiming.js';
 

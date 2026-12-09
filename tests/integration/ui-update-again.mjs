@@ -50,7 +50,7 @@ const LINE = `python3 -I -c "import urllib.request; urllib.request.urlretrieve('
 let world, browser;
 try {
   const helper = helperFiles(root);
-  world = await createUiWorld({ root, env: { KAIJUFLOW_VERSION: '0.1.1', ...helper.env }, config: { searchConfig: { tmdbApiKey: TMDB_KEY } }, redirects: { 'https://api.github.com': gh } });
+  world = await createUiWorld({ root, env: { CODENAME_KAIJU_VERSION: '0.1.1', ...helper.env }, config: { searchConfig: { tmdbApiKey: TMDB_KEY } }, redirects: { 'https://api.github.com': gh } });
   const { token } = await world.setupUser();
   browser = await chromium.launch();
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });

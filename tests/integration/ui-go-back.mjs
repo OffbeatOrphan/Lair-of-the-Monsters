@@ -35,7 +35,7 @@ const check = async (id, fn) => {
 let world, browser;
 try {
   const helper = helperFiles(root);
-  const env = { KAIJUFLOW_VERSION: '0.1.2', ...helper.env };
+  const env = { CODENAME_KAIJU_VERSION: '0.1.2', ...helper.env };
   world = await createUiWorld({ root, env, config: { searchConfig: { tmdbApiKey: TMDB_KEY } } });
   const { token } = await world.setupUser();
   browser = await chromium.launch();
@@ -170,7 +170,7 @@ try {
     helper.put('update-click.json', { click: { to: '0.1.2', from: '0.1.1', open: true, again: false, at: click.at - 1_800_000, askedAt: click.askedAt - 1_800_000, asked: old, first: old } });
     helper.put('helper.json', { address: '192.168.1.20', port: 1337 });
     helper.found('0.1.2');
-    env.KAIJUFLOW_VERSION = '0.1.1';
+    env.CODENAME_KAIJU_VERSION = '0.1.1';
     await world.restart();
     await wait(700);
     assert.deepEqual([helper.request(), helper.has('new-helper')], [null, false], 'an old click starts nothing');
@@ -204,7 +204,7 @@ try {
     assert.equal(off.status, 200, await off.text());
     await going.getByRole('button', { name: 'Close' }).click();
     await going.waitFor({ state: 'detached' });
-    env.KAIJUFLOW_VERSION = '0.1.2';
+    env.CODENAME_KAIJU_VERSION = '0.1.2';
     helper.put('helper.json', { address: '192.168.1.20', port: 1337, before: '0.1.1' });
     helper.found('0.1.3');
     await world.restart();

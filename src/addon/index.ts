@@ -18,7 +18,7 @@
  */
 
 import { addonBuilder } from 'stremio-addon-sdk';
-import { KAIJUFLOW_VERSION } from '../version.js';
+import { CODENAME_KAIJU_VERSION } from '../version.js';
 import NodeCache from 'node-cache';
 import { withStepRef, logStep, timeStepSync } from '../utils/stepTiming.js';
 import { startProcessTrace } from '../utils/processTrace.js';
@@ -73,7 +73,7 @@ export function clearSearchCache(): number {
 // Define addon manifest - tells Stremio what we support
 const manifest = {
   id: 'com.codenamekaiju.addon',
-  version: KAIJUFLOW_VERSION,
+  version: CODENAME_KAIJU_VERSION,
   name: 'Codename: Kaiju',
   description: 'Your own Usenet streams: Codename Kaiju searches your indexers, checks each release before it plays, and streams it through AltMount. "Pulse Hunt" plays the first release that is checked and ready.',
   logo: '/icon-512.png',

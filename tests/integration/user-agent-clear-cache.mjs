@@ -1,6 +1,6 @@
 // The fixed User-Agent and Clear cache (#334), through the real server process (dist/server.js) on its own config.
 // Codename Kaiju sends one fixed User-Agent to an indexer, its own name, whatever an old config's User-Agent page held; the
-// env override KAIJUFLOW_USER_AGENT replaces it. The search cache is always on with a fixed time (no setting): a second
+// env override CODENAME_KAIJU_USER_AGENT replaces it. The search cache is always on with a fixed time (no setting): a second
 // list of a title is served from the cache, and Status's Clear cache (POST /api/status/clear-cache) makes the next list search again.
 // The indexer is fake, on loopback.
 import assert from 'node:assert/strict';
@@ -94,12 +94,12 @@ try {
   asked.length = 0;
   writeConfig(indexerPort);
   port = await freePort();
-  startServer(port, { KAIJUFLOW_USER_AGENT: 'Synthetic-Agent/9.9' });
+  startServer(port, { CODENAME_KAIJU_USER_AGENT: 'Synthetic-Agent/9.9' });
   await until('the server to listen', () => /is running/.test(out));
   assert.equal(await list('tt0111161'), 200);
   assert.ok(searches().length > 0, 'the list asked the indexer');
   for (const a of asked) assert.equal(a.ua, 'Synthetic-Agent/9.9', `${a.t} request: the env's User-Agent`);
-  report.results.push({ id: 'KAIJUFLOW_USER_AGENT sets the User-Agent sent to an indexer', status: 'pass' });
+  report.results.push({ id: 'CODENAME_KAIJU_USER_AGENT sets the User-Agent sent to an indexer', status: 'pass' });
   report.status = 'pass';
 } catch (e) {
   Object.assign(report, { status: 'fail', error: String(e?.stack || e), asked, server_output: out.slice(-4000) });

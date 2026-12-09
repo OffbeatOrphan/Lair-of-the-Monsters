@@ -34,7 +34,7 @@ const check = async (id, fn) => {
 let world, browser;
 try {
   const helper = helperFiles(root);
-  const env = { KAIJUFLOW_VERSION: '0.1.1', ...helper.env };
+  const env = { CODENAME_KAIJU_VERSION: '0.1.1', ...helper.env };
   world = await createUiWorld({ root, env, config: { searchConfig: { tmdbApiKey: TMDB_KEY } } });
   const { token } = await world.setupUser();
   browser = await chromium.launch();
@@ -124,7 +124,7 @@ try {
   });
 
   await check('the new Version answers: the page waits for the helper\'s word, then loads the new one\'s pages and says "updated"', async () => {
-    env.KAIJUFLOW_VERSION = '0.1.2';
+    env.CODENAME_KAIJU_VERSION = '0.1.2';
     await page.evaluate(() => { window.before = true; });
     await world.restart();
     await page.waitForTimeout(3500);

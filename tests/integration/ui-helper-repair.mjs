@@ -58,10 +58,10 @@ let minute = 0;
 const renew = () => { fs.writeFileSync(alive, ''); fs.utimesSync(alive, 1_800_000_000, 1_800_000_000 + 60 * ++minute); };
 const leftFrom = () => fs.readdirSync(left).sort().map((f) => fs.readFileSync(`${left}/${f}`, 'utf8'));
 /** The rescue program empties the folder; the day's one try is free again (or `tried` is kept), and Codename Kaiju starts with `version`. */
-const env = { KAIJUFLOW_VERSION: '0.1.1',
+const env = { CODENAME_KAIJU_VERSION: '0.1.1',
   NODE_OPTIONS: '--import=data:text/javascript,' + encodeURIComponent('const s=globalThis.setInterval;globalThis.setInterval=(f,ms,...a)=>s(f,ms===60000?50:ms,...a);') };
 const again = async (version, tried) => {
-  env.KAIJUFLOW_VERSION = version;
+  env.CODENAME_KAIJU_VERSION = version;
   for (const f of [left, state]) fs.rmSync(f, { recursive: true, force: true });
   if (tried) fs.writeFileSync(state, JSON.stringify(tried));
   await world.restart();
