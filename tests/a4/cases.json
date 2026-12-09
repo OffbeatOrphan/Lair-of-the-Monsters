@@ -1,7 +1,6 @@
 {
   "schema_version": 1,
   "project": "Codename Kaiju",
-  "source_commit": "c83a3c733b6394eb140a1c0a1dc500010a9f22e5",
   "stage": "A4",
   "status": "isolation-passed-3-bounded-synthetic-tests-passed-1-safety-regression; remaining-cases-planned",
   "isolation_gate": "A4-ISO-000",
@@ -14,8 +13,7 @@
       "assertion": "no app process launched on isolation failure",
       "requires": [],
       "data_policy": "synthetic-only",
-      "actual_observation": "Gate: DNS and IPv4/6 TCP denied, localhost worked, injected negative 77 stopped before import; run 42366142956",
-      "ci_run": 42366142956
+      "actual_observation": "Gate: DNS and IPv4/6 TCP denied, localhost worked, injected negative 77 stopped before import"
     },
     {
       "id": "A4-HTTP-001",
@@ -27,8 +25,7 @@
         "A4-ISO-000"
       ],
       "data_policy": "synthetic-only",
-      "actual_observation": "Synthetic original JWT/router run 42366142956; setup, valid/invalid auth; full server not booted",
-      "ci_run": 42366142956
+      "actual_observation": "Synthetic original JWT/router run; setup, valid/invalid auth; full server not booted"
     },
     {
       "id": "A4-SDK-002",
@@ -40,8 +37,7 @@
         "A4-ISO-000"
       ],
       "data_policy": "synthetic-only",
-      "actual_observation": "Locked SDK getRouter both manifest prefixes+extra, invalid key and CORS; synthetic stream handler",
-      "ci_run": 42366142956
+      "actual_observation": "Locked SDK getRouter both manifest prefixes+extra, invalid key and CORS; synthetic stream handler"
     },
     {
       "id": "A4-DELETE-003",
@@ -53,8 +49,7 @@
         "A4-ISO-000"
       ],
       "data_policy": "synthetic-only",
-      "actual_observation": "Removed with NzbDAV (#188): the library delete routes no longer exist. Earlier: HEAD led to WebDAV DELETE, failed 503 deletion was deduped",
-      "ci_run": 42366142956
+      "actual_observation": "Removed with NzbDAV: the library delete routes no longer exist. Earlier: HEAD led to WebDAV DELETE, failed 503 deletion was deduped"
     },
     {
       "id": "A4-AUTOSAVE-004",
@@ -66,8 +61,7 @@
         "A4-ISO-000"
       ],
       "data_policy": "synthetic-only",
-      "actual_observation": "Sequential original settings PUT persisted; malformed 400 and oversized 413; React debounce, races, 500 not tested",
-      "ci_run": 42366142956
+      "actual_observation": "Sequential original settings PUT persisted; malformed 400 and oversized 413; React debounce, races, 500 not tested"
     },
     {
       "id": "A4-PROVIDER-005",

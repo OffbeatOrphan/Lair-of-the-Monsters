@@ -19,7 +19,7 @@ const express = require('express');
 const cors = require('cors');
 const sdk = require('stremio-addon-sdk');
 const src = name => import(pathToFileURL(path.join(ROOT, 'dist', name)).href);
-const report = { schema_version: 1, gate: 'A4-ISO-000 PASS', source_commit: 'c83a3c733b6394eb140a1c0a1dc500010a9f22e5', environment: 'disposable netns/no non-loopback interface/no credentials', cases: [] };
+const report = { schema_version: 1, gate: 'A4-ISO-000 PASS', environment: 'disposable netns/no non-loopback interface/no credentials', cases: [] };
 let failures = 0;
 const record = (id, status, measurements, notes) => {
   report.cases.push({ id, status, measurements, notes });
@@ -135,7 +135,7 @@ try {
   }));
   const s=await serve(app);
   try {
-    // A page's setting (spec #323's reduced settings shape: the Results settings and the Head start only).
+    // A page's setting (the reduced settings shape: the Results settings and the Head start only).
     const one=await request(s.port,'/api/settings',jsonReq('PUT',{entryStyle:'compact'},jwt));
     assert.equal(one.status,200);
     assert.equal(one.json?.entryStyle,'compact');

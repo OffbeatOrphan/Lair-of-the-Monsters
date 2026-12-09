@@ -1,6 +1,6 @@
 # The shared release-name table
 
-`table.tsv`: real release names, each with the title it is matched against and the answers the name rules give it. Both copies of Search Flow's strict rule read it, so they cannot drift: Codename Kaiju's (`src/parsers/searchFlow.ts`, `tests/unit/search-flow.test.ts`) and the quick check's (`right_title`). A change to either rule that changes an answer here must change the other copy too.
+`table.tsv`: real release names, each with the title it is matched against and the answers the name rules give it. Search Flow's strict rule (`src/parsers/searchFlow.ts`, `tests/unit/search-flow.test.ts`) is tested on it, and so is any copy of the rule in a tool that reads the log, so they cannot drift: a change that changes an answer here changes every copy.
 
 Tab-separated, one header line, then one row per release and title:
 
@@ -8,17 +8,17 @@ Tab-separated, one header line, then one row per release and title:
 |---|---|
 | `release` | The release name as the indexer sent it. |
 | `type` | `movie` or `series`. |
-| `label` | The title as the quick check's draw names it: a film's name, or a show's name and `S01E02`. |
+| `label` | The title as it is searched for: a film's name, or a show's name and `S01E02`. |
 | `date` | A film's release date, or an episode's air date (YYYY-MM-DD). |
 | `other` | The title's other names (TMDB's), `\|`-separated; empty when none is needed. |
 | `right` | `yes` when the release really is that title, `no` when it is another (judged by hand from the name). |
-| `strict` | The strict rule's answer: `pass`, or its why. Both copies must give it word for word. |
+| `strict` | The strict rule's answer: `pass`, or its why, word for word. |
 | `loose` | The loose rule's answer (Codename Kaiju's inherited `isTextSearchMatch`): `keep` or `drop`. Codename Kaiju only. |
 
 A row with `right` `yes`, `strict` not `pass` and `loose` `keep` is an obscure real release: Search Flow keeps it as a maybe, never drops it.
 
 Where the names come from, all taken on 2026-11-24, holding no key or login:
-- The first 38 rows: the names of #278's right-title tests (2026-11-24), with the titles those tests match them against.
+- The first 38 rows: the names of the first right-title tests (2026-11-24), with the titles those tests match them against.
 - The next 19: the release names of `film-tags.tsv` in the same folder not already above, with their film.
 - The last 10: names from recorded indexer answers, of right films the strict rule does not pass (a German title around the name, `CE`, `SD`, `Remuxed`, `AKA`, a year after the video tags) and of wrong films that contain the name (a sequel, a film of the same name from another year).
 
