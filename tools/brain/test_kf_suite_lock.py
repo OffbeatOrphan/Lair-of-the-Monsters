@@ -367,5 +367,30 @@ class SuiteLock(unittest.TestCase):
         self.assertIn('the test machine runs alpha beta (about 170 s); this computer runs delta epsilon gamma (about 168 s)',
                       run.stderr)
 
+    def test_the_whole_passes_only_when_both_halves_pass(self):
+        self.suites('alpha', 'beta', 'gamma', 'delta')  # never timed: alpha delta there, beta gamma here
+        for where, said in (('there', "the test machine's half FAILED (exit 1) in N s; its failed suites: alpha"),
+                            ('here', "this computer's half FAILED (exit 1) in N s; its failed suites: gamma")):
+            with self.subTest(where):
+                if where == 'there':
+                    self.write('remote-code', '1')
+                    self.write('remote-says', 'INTEGRATION SCENARIO alpha exit=1 took=1s\nINTEGRATION SCENARIO delta exit=0 took=1s\n')
+                else:
+                    os.remove(f'{self.home}/remote-code')
+                    os.remove(f'{self.home}/remote-says')
+                    self.write('code/wt/red.sh', 'echo ran here: test:integration "$@"\necho INTEGRATION SCENARIO beta exit=0 took=1s\n'
+                                                 'echo INTEGRATION SCENARIO gamma exit=1 took=1s\nexit 1\n')
+                    self.write('code/wt/package.json', '{"scripts": {"test:integration": "bash red.sh"}}')
+                    self.git('add', '-A')
+                    self.git('commit', '-q', '-m', 'a red suite here')
+                run = self.lock('npm run test:integration')
+                self.assertEqual(run.returncode, 1, run.stderr)
+                self.halves(run)
+                self.assertIn(said, re.sub(r'in \d+ s', 'in N s', run.stderr))
+                self.assertIn('npm run test:integration FAILED (exit 1)', run.stderr)
+                whole = self.log()[-1]
+                self.assertEqual((whole[1], whole[4], whole[9]), ('split', '1', 'npm run test:integration'))
+                self.asked()
+
 if __name__ == '__main__':
     unittest.main()

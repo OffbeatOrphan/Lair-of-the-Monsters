@@ -203,7 +203,7 @@ half() { # which label code seconds suites: one line on how a half ended
   if [ "$3" -eq 0 ]; then say "$1 passed in $4 s ($5)"; return; fi
   bad=$(sed -n -E "s/^$2 \| INTEGRATION SCENARIO (\S+) exit=[1-9].*/\1/p" "$whole" | tr '\n' ' ')
   say "$1 FAILED (exit $3) in $4 s; $([ -n "$bad" ] && echo "its failed suites: ${bad% }" || echo 'no suite named as failed')"
-  failed+="${failed:+; }$1 (${bad% })"
+  failed+="${failed:+; }$1${bad:+ (${bad% })}"
 }
 
 tested=$(commit)
