@@ -1,4 +1,4 @@
-// The owner's tuning numbers follow the dev switch: Codename Kaiju started as a check starts it
+// The owner's tuning numbers follow the dev switch: Codename Kaiju started as on a real laptop
 // (parity/dev-switch-child.mjs: config.json first, the env set before it loads), in the play-time world with the fake
 // indexer and the fake news server. With the switch off a tuning number gives its default and one startup line names
 // those set and ignored; with it on, it works as before.

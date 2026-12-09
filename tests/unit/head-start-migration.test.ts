@@ -9,7 +9,7 @@ test('an old config on the old default moves to the Head start, once', () => {
   const c: Record<string, unknown> = { play: { enabled: true, whenToResolve: 'on-tile-selection' } };
   assert.equal(migrateToHeadStart(c), true);
   assert.deepEqual(c, { play: { enabled: true, whenToResolve: 'on-results' }, headStartMigrated: true });
-  (c.play as Record<string, unknown>).whenToResolve = 'on-tile-selection'; // the owner's later choice
+  (c.play as Record<string, unknown>).whenToResolve = 'on-tile-selection'; // a later choice
   assert.equal(migrateToHeadStart(c), false);
   assert.equal((c.play as Record<string, unknown>).whenToResolve, 'on-tile-selection');
 });

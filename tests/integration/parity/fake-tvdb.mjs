@@ -94,7 +94,7 @@ export async function createFakeTvdb(listen, captures = {}) {
       return json(200, { status: 'success', data: show ? [{ series: seriesRecord(show) }] : [] });
     }
     // A search by name (Codename Kaiju's remake detection): the added shows of that name and their namesakes, as TVDB's
-    // SearchResult (its documented layout: no capture holds one, as the key is the owner's); none for any other name.
+    // SearchResult (its documented layout: no capture holds one, as the key is private); none for any other name.
     if (path === '/v4/search') {
       if (searchHoldMs > 0) await new Promise(r => setTimeout(r, searchHoldMs));
       const query = (u.searchParams.get('query') ?? '').toLowerCase();

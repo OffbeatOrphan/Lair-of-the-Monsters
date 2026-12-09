@@ -46,7 +46,7 @@ export function createVersionRoutes(deps: VersionDeps): Router {
     return { newest: newest && { ...newest, line: !isVersion(notNow) || isNewer(newest.version, notNow) },
       running: deps.running, before: before() ?? null, update, last: deps.updating.last() };
   };
-  /** Leaves the request, unless a video plays and the owner was not asked yet. */
+  /** Leaves the request, unless a video plays and the user was not asked yet. */
   const begin = (req: Request, res: Response, leave: () => void) => {
     if (req.body.anyway !== true && deps.playing()) {
       res.status(409).json({ playing: true, message: 'A video is playing.' });

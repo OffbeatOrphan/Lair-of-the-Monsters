@@ -32,8 +32,8 @@ export const PLAY_TIME_BOUNDARIES = ['Fake indexer answers every search with the
  * `refuseSearches(how)` answers every search so from then on (`{ status: 500 }`, or `{ status: 200, body }` with a
  * Newznab error payload, such as "limit reached"), still counting it in `searches`; undefined answers again.
  * `answerCaps(xml)` answers `t=caps` with these caps (not counted as a search); without it a caps request is a search.
- * `down(on)` drops every request with no answer while on, as an address nothing listens on yet does (a check starts
- * Codename Kaiju before its stand-in).
+ * `down(on)` drops every request with no answer while on, as an address nothing listens on yet does (Codename
+ * Kaiju may start before an indexer).
  */
 async function createFakeIndexer(listen, { refuseGrabs } = {}) {
   const offers = new Map(); // imdb id without "tt" -> [{ title, link, size }]

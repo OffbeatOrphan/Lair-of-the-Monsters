@@ -33,7 +33,7 @@ const until = async (what, ok, ms = 60_000) => {
 const IMAGE_NUMBER = '0.2.0-test.1';
 const expected = stage === 'image' ? IMAGE_NUMBER : '0.2.0';
 
-/** The server's own answers, from the real server process started as a check starts it (env as this stage's). */
+/** The server's own answers, from the real server process started as on a real laptop (env as this stage's). */
 async function serverAnswers() {
   const SECRET = 'synthetic-secret';
   const user = { id: 'u1', username: 'synthetic', passwordHash: 'x', manifests: [{ id: 'synthetic-manifest', name: 'Main', createdAt: '2026-11-30T00:00:00Z' }], createdAt: '2026-11-30T00:00:00Z' };

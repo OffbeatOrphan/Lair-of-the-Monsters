@@ -2285,7 +2285,7 @@ export const playTimeScenarios = [
     },
   },
   {
-    // The first-Source switch (kept by the owner): a list entry still loading after 25 s gets the next Source
+    // The first-Source switch: a list entry still loading after 25 s gets the next Source
     // prepared beside it, and the one ready first plays. The first is not dead: it keeps preparing.
     id: 'a-list-entry-still-loading-after-25-s-plays-the-next-source',
     async run(w) {
@@ -3324,7 +3324,7 @@ async function seasonPackPrepareWait(w, tag, word) {
  * The owner's tuning numbers follow the dev switch, one scenario per number, each through
  * the code that uses it, in its own suite (dev-switch-tuning.mjs). The world's dev switch is off, as in a Version; with
  * it off a number set by env gives its default, and with it on (withTuning, as development has it) it works as before.
- * The Sources checked at once and the startup line are proved there too, on Codename Kaiju started as a check starts it.
+ * The Sources checked at once and the startup line are proved there too, on Codename Kaiju started as on a real laptop.
  */
 export const tuningScenarios = [
   {
