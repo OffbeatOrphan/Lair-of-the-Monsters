@@ -65,6 +65,7 @@ class RemoteTest(unittest.TestCase):
         self.write('code/wt/package-lock.json', '{"root": 1}\n')
         self.write('code/wt/ui/package-lock.json', '{"ui": 1}\n')
         self.write('code/wt/app.txt', 'one\n')
+        self.write('code/wt/.gitignore', 'node_modules/\ndist/\n')  # as the repo's own
         self.git('init', '-q', '-b', 'work')
         self.commit('first')
 
@@ -110,6 +111,16 @@ class RemoteTest(unittest.TestCase):
         second = self.run_there('cat app.txt node_modules/installed ui/node_modules/installed')
         self.assertEqual(second.returncode, 0, second.stderr)
         self.assertEqual(second.stdout.splitlines()[0], 'one')
+        self.assertEqual(self.installs(), [])
+
+    def test_a_run_finds_its_commit_clean_but_for_the_installed_packages(self):
+        self.run_there('echo changed > app.txt; mkdir -p dist; touch dist/server.js left.txt node_modules/kept ui/node_modules/kept')
+        self.installs()
+        self.write('code/wt/app.txt', 'two\n')
+        self.commit('second')
+        run = self.run_there('cat app.txt; git status --porcelain --ignored; ls node_modules/kept ui/node_modules/kept')
+        self.assertEqual((run.returncode, run.stdout), (0, 'two\n!! node_modules/\n!! ui/node_modules/\nnode_modules/kept\nui/node_modules/kept\n'),
+                         run.stderr)
         self.assertEqual(self.installs(), [])
 
 

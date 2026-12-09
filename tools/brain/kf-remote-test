@@ -85,6 +85,10 @@ dir="$HOME/slots/${l#.}"; dir=${dir%.lock}; installed="$dir.installed"
 { [ -d "$dir/.git" ] || { mkdir -p "$HOME/slots" && git init -q "$dir" && echo "$HOME/kf.git/objects" > "$dir/.git/objects/info/alternates"; }; } &&
   git -C "$dir" -c advice.detachedHead=false checkout -q -f --detach "$sha" || { echo "kf-remote-test: checkout of $sha failed in the VM" >&2; exit 70; }
 cd "$dir"
+# Clean: every file not in the commit goes, but for the installed packages; a file a test left as root goes by sudo.
+keep=(-e /node_modules/ -e /ui/node_modules/)
+git clean -q -ffdx "${keep[@]}" 2>/dev/null || sudo -n git -c safe.directory="$dir" clean -q -ffdx "${keep[@]}" ||
+  { echo "kf-remote-test: could not clean the checkout of $sha in the VM" >&2; exit 70; }
 # The packages (root and ui/, and Playwright's browser) are installed again only when what they are installed from changed.
 key=$(sha256sum package-lock.json ui/package-lock.json 2>/dev/null; node --version)
 install=0
