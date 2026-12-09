@@ -216,6 +216,18 @@ class RightTitleTest(unittest.TestCase):
         self.assertFalse(qc.right_title('Late.Night.Talk.2026.11.19.Guest.Name.1080p.WEB.h264', title)[0])
 
 
+class GarbledNameTest(unittest.TestCase):
+    """A release name in other letters than the title's (#776): written plain, with accents, or mis-decoded (its UTF-8
+    read as Windows-1252 or Latin-1, then maybe stripped of accents) still names the right title."""
+
+    def test_the_full_checks_kurulus_osman_played_the_right_title(self):
+        # 2026-12-09T073005Z-full-check: KuruluAY.Osman.S06E30 was failed as the wrong title
+        visit = json.loads(read(HERE, 'fixtures', '2026-12-09-kurulus-osman', 'visit.json'))
+        o = qc.judge(visit, names=lambda: ['Founder: Osman', 'Establishment: Osman'])
+        self.assertEqual((o['outcome'], o['why'], o['release']),
+                         ('played', '', 'KuruluAY.Osman.S06E30.1080p.ATR.WEB-DL.AAC2.0.H.264-AJ'))
+
+
 class TmdbNamesTest(unittest.TestCase):
     def test_a_films_other_names_from_tmdbs_real_answers(self):
         answers = json.loads(read(HERE, 'fixtures', '2026-11-24-release-names', 'tmdb-amelie.json'))
