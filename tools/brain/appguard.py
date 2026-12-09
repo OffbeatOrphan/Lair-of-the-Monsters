@@ -265,8 +265,8 @@ class App:
         command, args = (args[0], args[1:]) if args else ('', [])
         if command == 'config' and any(w.lower().startswith('alias.') for w in args) and re.search(r'push|send-pack', ' '.join(args)):
             return REFUSE_UNSEEN
-        if command in ('rebase', 'submodule'):  # each runs a command for every commit or folder
-            for text in (w for w in args if re.search(r'\bpush\b', w) and ' ' in w):
+        if command in ('rebase', 'submodule', 'bisect'):  # each runs a command for every commit or folder
+            for text in [' '.join(args[1:])] if args[:1] == ['run'] else [w for w in args if re.search(r'\bpush\b', w) and ' ' in w]:
                 inner = _Call(text, text, call.cwd)
                 inner.wrapped = True
                 refused = self.judge(inner, whole, depth + 1)
@@ -480,7 +480,7 @@ class App:
     def texts(self, call, words):
         """The clean test over everything a `gh` command sends to the app's repo: each word, and each file it names."""
         self.sent = True
-        if self.before or call.blind or call.piped or any(re.search(r'(?:^|[=@F])-$', w) or BLIND.search(w) for w in words):
+        if self.before or call.blind or call.piped or any(re.search(r'(?:^|[=@F])-$|/dev/|/proc/', w) or BLIND.search(w) for w in words):
             return REFUSE_TEXT.format('it cannot be read here: it comes from a pipe, `$( )` or a variable, or another command stands before it in this call')
         if call.wrapped or call.writes:
             return REFUSE_TEXT.format('a wrapper, or a file to write to, stands with it')

@@ -40,6 +40,8 @@ class AppGuardCase(PushCase):
         self.git('config', '--global', 'push.default', 'current')
         self.git('remote', 'add', 'origin', self.lair_public, cwd=self.lair)
         self.commit(f'{OLD} 1', OLD, cwd=self.lair)
+        self.commit(f'{OLD} 2', OLD, 'b.md', cwd=self.lair)
+        self.commit(f'{OLD} 3', OLD, 'c.md', cwd=self.lair)
         self.git('push', '-q', 'origin', 'fix-9', cwd=self.lair)
 
     def judge(self, command, cwd=None):
@@ -126,7 +128,7 @@ class AroundTheHookTest(AppGuardCase):
             f'd={self.top}/copy; git -C "$d" push origin HEAD:main', f'cd $(echo {self.top}/copy) && git push origin HEAD:main',
             f'git -C $(echo {self.top}/copy) push origin HEAD:main', f'cp -r {self.top}/copy {self.top}/copy2 && cd {self.top}/copy2 && git push origin HEAD:main; rm -rf {self.top}/copy2',
             f'git clone -q {self.public} {self.top}/new; git -C {self.top}/new pull -q {self.lair} fix-9; git -C {self.top}/new push origin HEAD:main; rm -rf {self.top}/new',
-            f'git push --repo={self.public} --all', f"git rebase -q --exec 'git push {self.public} HEAD:refs/heads/main' --root")]
+            f'git push --repo={self.public} --all', f'git bisect start HEAD HEAD~2; git bisect run git push {self.public} HEAD:refs/heads/main; git bisect reset', f"git rebase -q --exec 'git push {self.public} HEAD:refs/heads/main' --root")]
         return app + lair + [(f'{self.top}/copy', c) for c in ('git push', 'git push origin HEAD:main', 'git push second HEAD:main')]
 
     def test_each_way_around_the_hook_works_without_the_guard_and_is_refused_by_it(self):
@@ -237,7 +239,7 @@ class GhTest(AppGuardCase):
 
     def test_text_that_cannot_be_read_is_refused(self):
         self.refuses(f'gh issue comment 5 -R {APP} --body "$(cat bad.md)"', f'cat bad.md | gh issue comment 5 -R {APP} -F -', f'gh issue comment 5 -R {APP} -F - <<< x', f'gh issue comment 5 -R {APP} -b "$text"',
-                     f'echo {OLD} > b.md; gh issue comment 5 -R {APP} -F b.md', f'gh api repos/{APP}/issues --input -', why='cannot be read')
+                     f'gh issue comment 5 -R {APP} -F /dev/stdin < bad.md', f'echo {OLD} > b.md; gh issue comment 5 -R {APP} -F b.md', f'gh api repos/{APP}/issues --input -', why='cannot be read')
         self.refuses('gh issue comment 5 -R "$(cat repo)" -b x', 'gh issue comment 5 -R "$repo" -b x', 'gh api -X POST "repos/$repo/issues" -f title=x', 'gh api -X PUT repositories/123/contents/a.md -f content=x',
                      f"gh alias set z 'api -X PUT repos/{APP}/contents/a.md'", why='written out')
 
