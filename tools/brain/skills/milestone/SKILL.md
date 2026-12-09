@@ -10,7 +10,7 @@ The owner typed this to set or change their **Milestone** (GLOSSARY.md: Mileston
 
 **Nothing changes before the yes.** Until the owner has said [the yes](#the-yes), you read, talk and write the plan's own notes: every label, ticket, branch, session and Milestone stays as it is. The one exception is the new question tickets of [Too big for one sitting](#too-big-for-one-sitting).
 
-Run everything from `~/code/KaijuFlow`. `ms` below is `python3 -I tools/brain/milestone.py` (its docstring says what each command writes; run again, it carries on where it stopped), `sq` is `python3 -I tools/brain/sidequest.py`. Start with `ms list` and [A half-way plan](#a-half-way-plan), then:
+Run everything from `~/code/KaijuFlow`. `ms` below is `python3 -I tools/brain/milestone.py` (its docstring says what each command writes; run again, it carries on where it stopped; `ms start` also clears the side quests that are only offered, and prints which), `sq` is `python3 -I tools/brain/sidequest.py`. Start with `ms list` and [A half-way plan](#a-half-way-plan), then:
 
 - **A number** (`#642`, `642`, `spec 642`, several) → [They name work](#they-name-work).
 - **What they want, in words** → [They say what they want](#they-say-what-they-want).

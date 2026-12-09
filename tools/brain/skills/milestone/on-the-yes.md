@@ -9,7 +9,7 @@ Run [the safety check](SKILL.md#the-safety-check) once more, and `ms list`. Some
 ## 2. Switch and tell everyone
 
 1. The one before is finished by the plan: `ms tick` the lines the owner's word proves, then `ms finish "<name>"`. Without a Done list, write the one the plan shows first (`ms done-list`).
-2. `ms start "<name>"`, or `ms back <n>`. `<n>` from here on is the number of its map.
+2. `ms start "<name>"`, or `ms back <n>`. `<n>` from here on is the number of its map. `ms start` also takes the label `side-quest` off the side quests that are only offered (Available) and prints which; accepted ones keep it, and the tickets stay open. Tell the owner which.
 3. **The index** (`NEXT_SESSION.md`): its Goal names the new Milestone and what became of the one before. Each "Next command" line of a paused one's open work stays, its bold name now starting `Paused with <name>: `, as in ``- **Paused with the Beta: #574, the Updater**: `...`: `leads/574.md`.``: the start page then offers it to no new session. Going back to it, or giving that work a new place, takes those words off again. Work is a Milestone's when its ticket is under that map, at any depth. `kf-save-notes "<what changed>" NEXT_SESSION.md`.
 4. **Each session and agent of the safety check**, but this one; a lead tells its own agents. One with no name goes by its `pane_id`:
    ```sh
