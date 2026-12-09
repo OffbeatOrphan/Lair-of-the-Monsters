@@ -57,7 +57,8 @@ REQUIRED = ('check', 'test:a4')  # rules.md, "The test commands"; which integrat
 PLACEHOLDER = re.compile(r'\b(TBD|TODO|FIXME|PLACEHOLDER)\b|<(sha|branch|result)>|\((pending|still running)\)'
                          r'|: *([Pp]ending|([Ss]till )?[Rr]unning)\W*$')
 FIELDS = ('start', 'slot', 'waited', 'took', 'code', 'busy', 'memory', 'oom', 'folder', 'command', 'peak', 'where',
-          'commit')  # a run; `where` (local or remote, #773) is missing in a line from before it was recorded
+          'commit')  # a run; `where` (local or remote, #773; read: a kept pass of the same files, #793) is missing in a line
+          # from before it was recorded
 TEST = re.compile(r'npm run(?: +-\S+)* +((?:check|test)(?::[\w-]+)?)(?![\w:-])(?: +-- +([^;&|<>()]+))?')  # any mention
 REDIRECT = re.compile(r'((?<!\S)\d|&)?>>? *(&\d|[^\s;&|<>()]+)')
 PLAIN = re.compile(r'npm run (check|test)(:[\w-]+)?( +-- +[\w-]+( +[\w-]+)*)?'  # the test, its suites,
