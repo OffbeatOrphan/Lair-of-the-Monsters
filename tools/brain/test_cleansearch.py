@@ -445,3 +445,10 @@ class WordListTest(SearchCase):
         os.makedirs(self.app)
         self.write('dist/app.js', 'var kf=1,b=kf(2);\n')
         self.assertEqual(search(Files(self.app)), [])
+
+    def test_an_indexer_account_number_in_a_link_is_found_but_not_its_stand_in(self):
+        for text in ('<link>https://indexer.example/getnzb/ab12.nzb&amp;i=123456&amp;r=***</link>', '/getnzb/ab12.nzb&i=4521&r=x',
+                     'https://indexer.example/api?i=98765&t=get'):
+            with self.subTest(text):
+                self.assertTrue(search(Text('a', text)))
+        self.assertEqual(search(Text('a', '/getnzb/ab12.nzb&amp;i={USER}&amp;r={KEY}, ?id=123456, &t=search, pi=3.14, x=1&ii=22')), [])

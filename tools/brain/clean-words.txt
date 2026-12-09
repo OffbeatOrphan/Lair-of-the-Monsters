@@ -15,6 +15,7 @@ everywhere | the old account name | reyes~pascal
 everywhere | Manifexus | manifexus
 everywhere | the Lair's name | lair~of~the~monsters
 everywhere | the notes' name | (?<![a-z])lair~notes
+everywhere | an indexer account number in a link (its stand-in is {USER}) | (?:[?&]|&amp;)i=\d
 ours | the Lair | (?<![a-z])the~lair(?![a-z])
 ours | a kf name | (?<![a-z0-9])kf[-_]
 written | kf alone, the old app's short name | (?<![a-z0-9+=])(?<![a-z0-9+=]/)kf(?![a-z0-9+/=])
