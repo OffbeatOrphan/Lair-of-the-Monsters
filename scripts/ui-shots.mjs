@@ -160,8 +160,12 @@ try {
     '/playback': {
       'names-at-play': async (page) => {
         await page.route('**/api/settings', (r) => r.fulfill({ json: { play: { whenToResolve: 'on-results', oddNamesLookedUp: 'at-play' }, headStartDownloads: 3 } }));
-        await page.getByRole('switch', { name: 'Check Source names before showing the list' }).click();
+        const sw = page.getByRole('switch', { name: 'Check Source names before showing the list' });
+        await sw.click();
         await page.getByRole('status').filter({ hasText: 'Saved' }).waitFor();
+        // Drawn off before the shot: its state gone and its transitions (the track's colour, the thumb) finished.
+        await page.waitForFunction((el) => el.getAttribute('aria-checked') === 'false' && !el.hasAttribute('data-checked')
+          && el.getAnimations({ subtree: true }).every((a) => a.playState === 'finished'), await sw.elementHandle());
       },
     },
     '/status': { 'new-version': async (page) => { await signIn(page); await newVersion(page); }, // signed out, there is no line
