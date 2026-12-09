@@ -83,7 +83,7 @@ function offerPackThenEpisode({ backend, indexer }, tag, deadEpisodes) {
 function offerDailyPackThenEpisode({ backend, indexer, tvdb }, tag) {
   const show = `tt${nextImdb++}`;
   const aired = ['2026-11-02', '2026-11-03', '2026-11-04'];
-  tvdb.addShow(show, `Codename: Kaiju Daily ${tag}`, aired.map((a, i) => ({ season: 1, episode: i + 1, aired: a })));
+  tvdb.addShow(show, `Codename Kaiju Daily ${tag}`, aired.map((a, i) => ({ season: 1, episode: i + 1, aired: a })));
   const packTitle = `Codename.Kaiju.PlayTime.Daily.S01.1080p.WEB-DL.H264-${tag}`;
   const episodes = aired.map((a, i) => ({ season: 1, episode: i + 1, media: mediaFor(`${tag}-e${i + 1}`), name: `Codename.Kaiju.PlayTime.Daily.${a.replace(/-/g, '.')}.1080p.WEB-DL.H264-${tag}` }));
   const pack = { tag: `${tag}-pack`, title: packTitle, media: episodes[1].media, size: 30 * GB };
@@ -362,7 +362,7 @@ async function lateAnswerTaken(slow, id) {
 }
 
 /**
- * Offer movie Sources for a new title named `Codename: Kaiju PlayTime <name>` (2026) on the suite's indexer (fast) and on the
+ * Offer movie Sources for a new title named `Codename Kaiju PlayTime <name>` (2026) on the suite's indexer (fast) and on the
  * second one, which answers SLOW_INDEXER_MS late. Each spec: { tag, kind?: 'healthy' | 'dead', file? (the NZB's
  * video file name) }. A tag that
  * ends in `-CE` makes a maybe (`CE` between the name and the year), any other a sure Source. Sizes go down in the
@@ -370,7 +370,7 @@ async function lateAnswerTaken(slow, id) {
  */
 function offerFastAndSlow(w, name, fastSpecs, slowSpecs) {
   const id = `tt${nextImdb++}`;
-  w.cinemeta.add(id, { name: `Codename: Kaiju PlayTime ${name}`, year: '2026' });
+  w.cinemeta.add(id, { name: `Codename Kaiju PlayTime ${name}`, year: '2026' });
   let i = 0;
   const make = spec => {
     const group = spec.tag.endsWith('-CE') ? `${name}-CE` : name;
@@ -394,7 +394,7 @@ function offerFastAndSlow(w, name, fastSpecs, slowSpecs) {
 function offerLateCopy(w, name) {
   w.stats.resetAllStats();
   const id = `tt${nextImdb++}`;
-  w.cinemeta.add(id, { name: `Codename: Kaiju PlayTime ${name}`, year: '2026' });
+  w.cinemeta.add(id, { name: `Codename Kaiju PlayTime ${name}`, year: '2026' });
   const title = group => `Codename.Kaiju.PlayTime.${name}.2026.2160p.WEB-DL.H265-${group}`;
   const dead = { tag: `${name}-dead`, title: title('DEAD'), size: 20 * GB };
   dead.link = w.second.copy(`${dead.tag}-second`, w.backend.addMovie(dead.tag, dead.title, mediaFor(dead.tag), { dead: true }));
@@ -859,7 +859,7 @@ export const playTimeScenarios = [
     run: w => withIndexer(w, w.second.entry, async () => {
       w.stats.resetAllStats();
       const id = `tt${nextImdb++}`;
-      w.cinemeta.add(id, { name: 'Codename: Kaiju PlayTime lategone', year: '2026' });
+      w.cinemeta.add(id, { name: 'Codename Kaiju PlayTime lategone', year: '2026' });
       const rel = { tag: 'lategone-rel', title: 'Codename.Kaiju.PlayTime.lategone.2026.2160p.WEB-DL.H265-REL', size: 19 * GB, media: mediaFor('lategone-rel') };
       const upload = w.backend.addMovie(rel.tag, rel.title, rel.media);
       w.second.offer(id, [{ title: rel.title, size: rel.size, link: w.second.copy(`${rel.tag}-second`, upload, { refuse: { status: 404 } }) }]);
@@ -1455,7 +1455,7 @@ export const playTimeScenarios = [
     id: 'play-entry-tries-a-sure-source-before-a-maybe-above-it',
     async run(w) {
       const { id, sources } = offerMovie(w, [{ tag: 'flow-sure-CE' }, { tag: 'flow-sure' }]);
-      w.cinemeta.add(id, { name: 'Codename: Kaiju PlayTime flow-sure', year: '2026' });
+      w.cinemeta.add(id, { name: 'Codename Kaiju PlayTime flow-sure', year: '2026' });
       const before = w.backend.submitted.length;
       const streams = await w.list('movie', id);
       assert.equal(streams.slice(1).map(entryTitle).join(' | '), sources.map(s => s.title).join(' | '), 'both Sources listed, the maybe on top');
@@ -1473,7 +1473,7 @@ export const playTimeScenarios = [
     async run(w) {
       const file = 'Codename.Kaiju.PlayTime.flow-proof.2026.2160p.WEB-DL.H265-GRP.mkv';
       const { id, sources } = offerMovie(w, [{ tag: 'flow-proof-CE', file }]);
-      w.cinemeta.add(id, { name: 'Codename: Kaiju PlayTime flow-proof', year: '2026' });
+      w.cinemeta.add(id, { name: 'Codename Kaiju PlayTime flow-proof', year: '2026' });
       const saved = w.configData.devDiagnostics;
       w.configData.devDiagnostics = true;
       try {
@@ -1541,15 +1541,15 @@ export const playTimeScenarios = [
         const title = `${name.replaceAll(' ', '.')}.S01E02.2160p.WEB-DL.H265-${tag}`;
         return { title, link: w.backend.addSeries(tag, title, [{ season: 1, episode: 2, media: mediaFor(tag) }]), size: 8 * GB };
       };
-      w.tvdb.addShow(both, 'Codename: Kaiju Ways Main', [{ season: 1, episode: 2, aired: '2026-11-02' }]);
-      w.cinemeta.addShow(both, { name: 'Codename: Kaiju Ways Main', year: '2026', episodes: [{ season: 1, episode: 2 }] });
-      const twice = release('ways-twice', 'Codename: Kaiju Ways Main');
+      w.tvdb.addShow(both, 'Codename Kaiju Ways Main', [{ season: 1, episode: 2, aired: '2026-11-02' }]);
+      w.cinemeta.addShow(both, { name: 'Codename Kaiju Ways Main', year: '2026', episodes: [{ season: 1, episode: 2 }] });
+      const twice = release('ways-twice', 'Codename Kaiju Ways Main');
       w.indexer.offer(both, [twice]);
-      w.indexer.offerByName('Codename: Kaiju Ways Main S01E02', [twice]);
-      w.tvdb.addShow(other, 'Codename: Kaiju Ways Telly', [{ season: 1, episode: 2, aired: '2026-11-02' }]);
-      w.cinemeta.addShow(other, { name: 'Codename: Kaiju Ways Show', year: '2026', episodes: [{ season: 1, episode: 2 }] });
-      const byOther = release('ways-other', 'Codename: Kaiju Ways Show');
-      w.indexer.offerByName('Codename: Kaiju Ways Show S01E02', [byOther]);
+      w.indexer.offerByName('Codename Kaiju Ways Main S01E02', [twice]);
+      w.tvdb.addShow(other, 'Codename Kaiju Ways Telly', [{ season: 1, episode: 2, aired: '2026-11-02' }]);
+      w.cinemeta.addShow(other, { name: 'Codename Kaiju Ways Show', year: '2026', episodes: [{ season: 1, episode: 2 }] });
+      const byOther = release('ways-other', 'Codename Kaiju Ways Show');
+      w.indexer.offerByName('Codename Kaiju Ways Show S01E02', [byOther]);
       const saved = w.configData.devDiagnostics;
       w.configData.devDiagnostics = true;
       try {
@@ -1560,13 +1560,13 @@ export const playTimeScenarios = [
               .map(s => [s.way, s.results.filter(r => r.flow !== 'dropped').map(r => r.release)]);
             return { streams, found };
           };
-          const first = await ways(both, 'Codename: Kaiju Ways Main');
+          const first = await ways(both, 'Codename Kaiju Ways Main');
           assert.ok(first.streams.slice(1).some(s => entryTitle(s) === twice.title), 'the Source is listed');
           assert.deepEqual(first.found, [['id:imdb', [twice.title]], ['name:main:season', [twice.title]]],
             'one line per way, the Source on both: by its IMDb id and by the main name in its season');
-          const second = await ways(other, 'Codename: Kaiju Ways Telly');
+          const second = await ways(other, 'Codename Kaiju Ways Telly');
           assert.ok(second.streams.slice(1).some(s => entryTitle(s) === byOther.title), 'the Source the other name found is listed');
-          assert.deepEqual(second.found, [['id:imdb', []], ['name:cinemeta:season "Codename: Kaiju Ways Show"', [byOther.title]]],
+          assert.deepEqual(second.found, [['id:imdb', []], ['name:cinemeta:season "Codename Kaiju Ways Show"', [byOther.title]]],
             'found only by the Cinemeta name, in its season');
         });
       } finally {
@@ -3128,7 +3128,7 @@ async function assertPlaysAtOnce(w, type, id, [top, below]) {
  *  `byId`: the indexer returns the pack to the ID search, so nothing worked out its size per episode. `remade`: TVDB
  *  (withTvdb) knows another show of its name, so the pack, which names no year, may be that one's and is listed last. */
 function offerEpisodeThenPack(w, word, packGb, { byId = false, remade = false } = {}) {
-  const show = `tt${nextImdb++}`, name = `Codename: Kaiju Twin ${word}`;
+  const show = `tt${nextImdb++}`, name = `Codename Kaiju Twin ${word}`;
   const numbers = [...Array(10).keys()].map(i => i + 1);
   w.cinemeta.addShow(show, { name, year: '2026', episodes: numbers.map(episode => ({ season: 1, episode })) });
   if (remade) {
@@ -3241,7 +3241,7 @@ export const stuckNzbScenarios = [
     id: 'a-ready-maybe-is-no-sure-sources-gemini-and-waits',
     async run(w) {
       const id = `tt${nextImdb++}`;
-      w.cinemeta.add(id, { name: 'Codename: Kaiju PlayTime Twin', year: '2026' });
+      w.cinemeta.add(id, { name: 'Codename Kaiju PlayTime Twin', year: '2026' });
       const source = (tag, title, size) => ({ tag, title, media: mediaFor(tag), size, link: w.backend.addMovie(tag, title, mediaFor(tag), { file: `${tag}.mkv` }) });
       const sources = [
         source('twin-sure', 'Codename.Kaiju.PlayTime.Twin.2026.2160p.WEB-DL.H265-GRP', 20 * GB),
@@ -3310,7 +3310,7 @@ async function episodePrepareWait(w, tag) {
 /** Play a new show's S01E02 through the Play entry from a season pack, found as a season pack (by the show's Cinemeta
  *  name and season: `<name> S01`), and return the prepare wait. `word` names the show. */
 async function seasonPackPrepareWait(w, tag, word) {
-  const show = `tt${nextImdb++}`, name = `Codename: Kaiju Tune ${word}`;
+  const show = `tt${nextImdb++}`, name = `Codename Kaiju Tune ${word}`;
   w.cinemeta.addShow(show, { name, year: '2026', episodes: [1, 2, 3].map(episode => ({ season: 1, episode })) });
   const episodes = [1, 2, 3].map(episode => ({ season: 1, episode, media: mediaFor(`${tag}-e${episode}`) }));
   const title = `Codename.Kaiju.Tune.${word}.S01.2160p.WEB-DL.H265-GRP`;

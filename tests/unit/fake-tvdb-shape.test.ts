@@ -22,7 +22,7 @@ const listen = async (handler: http.RequestListener) => {
 test.after(() => { for (const s of servers) s.close(); });
 
 const fake = await createFakeTvdb(listen);
-fake.addShow('tt0115147', 'Codename: Kaiju Daily Shape', [{ season: 1, episode: 1, aired: '2026-11-02' }, { season: 1, episode: 2, aired: '2026-11-03' }]);
+fake.addShow('tt0115147', 'Codename Kaiju Daily Shape', [{ season: 1, episode: 1, aired: '2026-11-02' }, { season: 1, episode: 2, aired: '2026-11-03' }]);
 
 async function ask(path: string, { token, body }: { token?: string; body?: unknown } = {}): Promise<Capture> {
   const res = await fetch(`${fake.url}${path}`, {

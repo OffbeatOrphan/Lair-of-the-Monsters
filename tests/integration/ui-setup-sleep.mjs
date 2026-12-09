@@ -62,7 +62,7 @@ try {
     assert.equal(s.finished, false, JSON.stringify(s));
   });
 
-  await check('without the helper\'s file (development, the tests' copies) the Install step has no sleep line', async () => {
+  await check('without the helper\'s file (development, test runs) the Install step has no sleep line', async () => {
     assert.equal(await installStepSaysSleep(), false);
     assert.equal((await state()).desktopSleepsWhenPluggedIn, false);
   });

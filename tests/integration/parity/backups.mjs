@@ -11,7 +11,7 @@ export const entryTitle = s => JSON.parse(Buffer.from(new URL(s.url).searchParam
 export const listed = streams => streams.filter(s => !isPlayEntry(s)).map(entryTitle).sort();
 
 /**
- * Films numbered from `firstImdb` on. offerFilm(w, name, firstSpecs, backupSpecs): a new film `Codename: Kaiju Backup <name>`
+ * Films numbered from `firstImdb` on. offerFilm(w, name, firstSpecs, backupSpecs): a new film `Codename Kaiju Backup <name>`
  * (2026), its Sources on the suite's indexer (`first`) and on the second one (`backup`). Each spec: { tag, dead? }; a
  * tag ending in `-CE` makes a maybe (`CE` between the name and the year), any other a sure Source; `dead`: its articles
  * are missing, so its Health check blocks it. Sizes go down in the order given, the first indexer's
@@ -22,7 +22,7 @@ export function filmOffers(firstImdb) {
   let nextImdb = firstImdb;
   return function offerFilm(w, name, firstSpecs, backupSpecs) {
     const id = `tt${nextImdb++}`;
-    w.cinemeta.add(id, { name: `Codename: Kaiju Backup ${name}`, year: '2026' });
+    w.cinemeta.add(id, { name: `Codename Kaiju Backup ${name}`, year: '2026' });
     let i = 0;
     const make = spec => {
       const group = spec.tag.endsWith('-CE') ? `${name}-CE` : name;

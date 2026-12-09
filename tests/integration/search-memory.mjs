@@ -241,7 +241,7 @@ const scenarios = [
     // by Search memory; and a number counted from the seasons before (no TVDB) is no proof at all.
     name: 'a show remembered by its number counted straight through: a find numbered as another episode, or a counted number, is never sure',
     run: async w => withKeys(w, async () => {
-      const show = 'tt0387201', name = 'Codename: Kaiju Memory Dock';
+      const show = 'tt0387201', name = 'Codename Kaiju Memory Dock';
       const episodes = [[1, 1], [1, 2], [1, 3], [2, 1], [2, 2], [2, 3]];
       w.cinemeta.addShow(show, { name, year: '2026', episodes: episodes.map(([season, episode]) => ({ season, episode })) });
       w.tvdb.addShow(show, name, episodes.map(([season, episode], i) => ({ season, episode, aired: `2026-03-${pad(i + 1)}`, absolute: i + 1 })));

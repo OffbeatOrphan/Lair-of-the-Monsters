@@ -79,7 +79,7 @@ try {
   releases = [release('v0.1.2'), release('v0.1.3'), release('v0.1.0'), release('v0.1.4', { files: FILES.slice(0, 2) }),
     release('v0.1.5', { prerelease: true }), release('v0.1.6-test.1'), release('v0.1.7', { draft: true }), release('../v9.9.9')];
 
-  await check('without helper-alive (development, the tests' copies) nothing is fetched or shown', async () => {
+  await check('without helper-alive (development, test runs) nothing is fetched or shown', async () => {
     await wait(1500);
     assert.deepEqual([listAsked, fs.existsSync(left), await line()], [0, false, null]);
   });

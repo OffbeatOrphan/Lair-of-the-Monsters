@@ -63,7 +63,7 @@ async function serverAnswers() {
 
 /** The User-Agents the fake indexer saw while the world listed a film. */
 async function indexerSees(w, id) {
-  w.cinemeta.add(id, { name: `Codename: Kaiju Version ${id}`, year: '2026' });
+  w.cinemeta.add(id, { name: `Codename Kaiju Version ${id}`, year: '2026' });
   const from = w.indexer.searches.length;
   await w.list('movie', id);
   const seen = w.indexer.searches.slice(from).map(s => s.ua);
