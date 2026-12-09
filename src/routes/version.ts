@@ -1,8 +1,8 @@
 /**
- * Version routes — /api/version (#576, spec #574), behind the login, and only for KaijuFlow's own page (src/server.ts).
+ * Version routes — /api/version (#576, spec #574), behind the login, and only for Codename Kaiju's own page (src/server.ts).
  * What starts something must need a JSON body: that is what keeps another website's form from sending it.
  *   GET /api/version — { newest: { version, notes, line } } when the Kaiju Version Helper found a Version above the one
- *     KaijuFlow runs, else { newest: null }. `line` says whether every page shows "KaijuFlow <number> is out".
+ *     Codename Kaiju runs, else { newest: null }. `line` says whether every page shows "Codename Kaiju <number> is out".
  *     Also how an update goes (#578, src/setup/updating.ts): `update`, under way or ended and not closed yet, for every
  *     page; `last`, how the last one went, for the Account page; `running`, the Version that answers; `before`, the one that can be gone back to (#581). The page of the
  *     Version before reads this answer too, as an update ends under it: only ever add to it.
@@ -55,7 +55,7 @@ export function createVersionRoutes(deps: VersionDeps): Router {
     try {
       leave();
     } catch {
-      res.status(500).json({ message: "Not started: KaijuFlow couldn't write in its settings folder. Check that the laptop's disk is not full, then try again." });
+      res.status(500).json({ message: "Not started: Codename Kaiju couldn't write in its settings folder. Check that the laptop's disk is not full, then try again." });
       return;
     }
     res.json(answer());
@@ -85,7 +85,7 @@ export function createVersionRoutes(deps: VersionDeps): Router {
       return;
     }
     if (!isVersion(version) || before() !== version) {
-      res.status(400).json({ message: "Not started: KaijuFlow can't go back to that Version. Reload this page." });
+      res.status(400).json({ message: "Not started: Codename Kaiju can't go back to that Version. Reload this page." });
       return;
     }
     begin(req, res, () => deps.updating.goBackTo(version));
@@ -94,7 +94,7 @@ export function createVersionRoutes(deps: VersionDeps): Router {
     try {
       deps.updating.close();
     } catch {
-      res.status(500).json({ message: "Not closed: KaijuFlow couldn't write in its settings folder." });
+      res.status(500).json({ message: "Not closed: Codename Kaiju couldn't write in its settings folder." });
       return;
     }
     res.json(answer());
@@ -111,7 +111,7 @@ export function createVersionRoutes(deps: VersionDeps): Router {
       try {
         deps.saveNotNow(version);
       } catch {
-        res.status(500).json({ message: "Not saved: KaijuFlow couldn't write its settings." });
+        res.status(500).json({ message: "Not saved: Codename Kaiju couldn't write its settings." });
         return;
       }
     }

@@ -1,10 +1,10 @@
 // The login through a real browser (seam 1 of spec #323, the review round's fix-up of #338, owner 2026-12-01): a
 // sign-in is optional, changing the login keeps the viewer in, and a locked-out viewer gets back in from the sign-in
-// page. The real KaijuFlow server serves the built UI with its fakes on loopback (ui-world/world.mjs); headless
+// page. The real Codename Kaiju server serves the built UI with its fakes on loopback (ui-world/world.mjs); headless
 // Chromium is the viewer. Checked: setup's "No sign-in" opens every settings page and API without a session while the
 // addon routes still need their manifest key; Account turns sign-in on (a login and its recovery key) and off (the
 // current password confirms); "Forgot your login?" takes the recovery key, a Usenet provider's password or the one-time
-// code KaijuFlow writes to config/reset-code.txt, says a wrong answer in words (no limit on tries, owner 2026-12-01),
+// code Codename Kaiju writes to config/reset-code.txt, says a wrong answer in words (no limit on tries, owner 2026-12-01),
 // and leaves the settings untouched.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -14,7 +14,7 @@ import { createUiWorld, UI_WORLD_BOUNDARIES } from './ui-world/world.mjs';
 
 const root = process.env.A4_APP_ROOT, output = process.env.INTEGRATION_RESULTS;
 assert.ok(root && output && fs.existsSync(root + '/../app-import.started'));
-assert.match(root, /kaijuflow-a4-[^/]+\/positive\/work$/);
+assert.match(root, /codename-kaiju-a4-[^/]+\/positive\/work$/);
 assert.deepEqual(Object.keys(os.networkInterfaces()), ['lo']);
 const report = { id: 'INT-UI-LOGIN-001', boundaries: UI_WORLD_BOUNDARIES, results: [] };
 
@@ -44,7 +44,7 @@ try {
   browser = await chromium.launch();
   const open = async (path, { width = 1440, token } = {}) => {
     const ctx = await browser.newContext({ viewport: { width, height: width > 600 ? 900 : 844 }, reducedMotion: 'reduce' });
-    if (token) await ctx.addInitScript((t) => { if (!sessionStorage.getItem('kf-test-seeded')) { localStorage.setItem('auth_token', t); sessionStorage.setItem('kf-test-seeded', '1'); } }, token);
+    if (token) await ctx.addInitScript((t) => { if (!sessionStorage.getItem('ck-test-seeded')) { localStorage.setItem('auth_token', t); sessionStorage.setItem('ck-test-seeded', '1'); } }, token);
     const page = await ctx.newPage();
     await page.goto(base + path);
     await page.locator('main h1').waitFor();
@@ -180,7 +180,7 @@ try {
     await box.getByRole('radio', { name: /Usenet provider's password/ }).check();
     await box.getByLabel('Usenet provider password', { exact: true }).fill('not-a-provider-password');
     await box.getByRole('button', { name: 'Check' }).click();
-    await box.getByText(/^That isn't the password of any Usenet provider KaijuFlow holds\.$/).waitFor();
+    await box.getByText(/^That isn't the password of any Usenet provider Codename Kaiju holds\.$/).waitFor();
     await box.getByLabel('Usenet provider password', { exact: true }).fill(BLOCK_PASSWORD);
     await box.getByRole('button', { name: 'Check' }).click();
     await box.getByRole('radio', { name: 'Turn sign-in off' }).check();
@@ -223,7 +223,7 @@ try {
     await page.getByRole('button', { name: 'Forgot your login?' }).click();
     const box = page.getByRole('dialog', { name: 'Forgot your login?' });
     await box.getByRole('button', { name: 'Lost both?' }).click();
-    await box.getByText('KaijuFlow wrote a one-time code', { exact: false }).waitFor();
+    await box.getByText('Codename Kaiju wrote a one-time code', { exact: false }).waitFor();
     const file = fs.readFileSync(root + '/config/reset-code.txt', 'utf8');
     const code = file.match(/reset code: ([A-Z0-9]{4}-[A-Z0-9]{4})/)[1];
     assert.match(world.log(), new RegExp(`Login reset code: ${code}`), 'the code is in the log too');
@@ -266,7 +266,7 @@ try {
     assert.equal(r.status, 200, 'the right key still works');
     assert.equal(r.body.ok, true);
     for (let i = 0; i < 6; i++) r = await recover({ kind: 'provider-password', value: 'not-a-provider-password' });
-    assert.equal(r.body.error, "That isn't the password of any Usenet provider KaijuFlow holds.");
+    assert.equal(r.body.error, "That isn't the password of any Usenet provider Codename Kaiju holds.");
     r = await recover({ kind: 'provider-password', value: BLOCK_PASSWORD });
     assert.equal(r.status, 200, 'the right password still works');
     assert.equal(r.body.ok, true);

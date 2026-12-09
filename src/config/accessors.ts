@@ -68,7 +68,7 @@ export const config: Config = {
     return envStr('ALTMOUNT_API_KEY') || configData.altmountApiKey;
   },
   get altmountCategory() {
-    return envStr('ALTMOUNT_CATEGORY') || configData.altmountCategory || 'kaijuflow';
+    return envStr('ALTMOUNT_CATEGORY') || configData.altmountCategory || 'codename-kaiju';
   },
   get altmountPrepareTimeout() {
     // A tuning number (#332, #556): env only, with the dev switch on.

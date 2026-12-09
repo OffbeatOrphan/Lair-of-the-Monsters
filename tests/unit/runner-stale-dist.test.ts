@@ -16,7 +16,7 @@ const OLD = new Date('2020-01-01T00:00:00Z');
 const NEW = new Date('2026-01-01T00:00:00Z');
 
 function runIn(runner: string, distTime: Date, srcTime: Date) {
-  const dir = mkdtempSync(join(tmpdir(), 'kf-stale-dist-'));
+  const dir = mkdtempSync(join(tmpdir(), 'ck-stale-dist-'));
   try {
     mkdirSync(join(dir, 'tests/integration'), { recursive: true });
     mkdirSync(join(dir, 'tests/a4'), { recursive: true });

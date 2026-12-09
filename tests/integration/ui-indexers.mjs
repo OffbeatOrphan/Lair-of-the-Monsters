@@ -1,5 +1,5 @@
 // The Indexers page through a real browser (seam 1 of spec #323, #330), plus its server calls over HTTP (seam 2). The
-// real KaijuFlow server serves the built UI with the world's fakes on loopback, plus two indexers of this suite's own:
+// real Codename Kaiju server serves the built UI with the world's fakes on loopback, plus two indexers of this suite's own:
 // one that reports its daily limits in every search reply (Newznab's <newznab:apilimits>), and one that refuses every
 // key but one, as an indexer does after its key was reset. Headless Chromium, signed in, finds the failing indexer
 // first with its reason and fixes its key; switches an indexer off (Saved); makes one a backup (#448), which survives a
@@ -15,7 +15,7 @@ import { createUiWorld, UI_WORLD_BOUNDARIES, TMDB_KEY, INDEXER_KEY, TVDB_SUBSCRI
 
 const root = process.env.A4_APP_ROOT, output = process.env.INTEGRATION_RESULTS;
 assert.ok(root && output && fs.existsSync(root + '/../app-import.started'));
-assert.match(root, /kaijuflow-a4-[^/]+\/positive\/work$/);
+assert.match(root, /codename-kaiju-a4-[^/]+\/positive\/work$/);
 assert.deepEqual(Object.keys(os.networkInterfaces()), ['lo']);
 const report = {
   id: 'INT-UI-INDEXERS-001',

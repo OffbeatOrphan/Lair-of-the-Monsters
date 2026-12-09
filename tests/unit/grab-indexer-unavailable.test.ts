@@ -108,7 +108,7 @@ for (const [code, description] of [['100', 'Incorrect user credentials'], ['102'
 test('stored dead marks from an unavailable indexer are recognised, bad-Source ones are not', () => {
   // Messages as earlier builds wrote them into dead-nzbs.json (the first three are
   // the owner's config on 2026-11-09: 45 × 429, 30 × 500, 5 × fetch failed; the 500's
-  // indexer, a search service KaijuFlow no longer has, ADR 0013, named NZBgeek here).
+  // indexer, a search service Codename Kaiju no longer has, ADR 0013, named NZBgeek here).
   for (const m of [
     'Failed to download NZB from altHUB: 429 Too Many Requests',
     'Failed to download NZB from NZBgeek: 500 Internal Server Error',

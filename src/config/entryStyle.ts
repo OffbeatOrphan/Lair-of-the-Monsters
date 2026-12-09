@@ -55,7 +55,7 @@ export function foldEntryStyle(c: Record<string, unknown>): EntryStyle | null {
   return c.entryStyle as EntryStyle;
 }
 
-/** Refuse, in words, a style KaijuFlow doesn't have. */
+/** Refuse, in words, a style Codename Kaiju doesn't have. */
 export function validateEntryStyle(v: unknown): asserts v is EntryStyle {
   if (!ENTRY_STYLES.includes(v as EntryStyle)) {
     const names = ENTRY_STYLES.map((s) => ENTRY_STYLE_NAMES[s]);

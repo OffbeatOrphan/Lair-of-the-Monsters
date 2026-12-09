@@ -5,7 +5,7 @@ set -euo pipefail
 only="$*"
 cd "$(git rev-parse --show-toplevel)"
 ROOT="$PWD"
-# KaijuFlow: fixes are allowed now, so test the committed app source (HEAD)
+# Codename Kaiju: fixes are allowed now, so test the committed app source (HEAD)
 # instead of requiring the untouched v1.4.1 import. Uncommitted edits are refused.
 git diff --quiet HEAD -- src ui/src || { echo "SOURCE-DIFF: uncommitted app changes; commit first"; exit 10; }
 # dist/ is what the scenarios copy and run: refuse one older than src/ (use the npm scripts, they build first).
@@ -23,7 +23,7 @@ parent_ns="$(readlink /proc/self/ns/net)"
 sudo -n true
 # The scenarios run node as user nobody (in-namespace.sh), so node must be reachable outside /home (docs/agents/testing.md).
 sudo -n runuser -u nobody -- env -i PATH="$PATH" node --version >/dev/null 2>&1 || { echo "NODE-UNREACHABLE: user nobody cannot run node from PATH (yours: $(command -v node)); see docs/agents/testing.md"; exit 17; }
-sandbox="$(mktemp -d -t kaijuflow-a4-XXXXXXXX)"
+sandbox="$(mktemp -d -t codename-kaiju-a4-XXXXXXXX)"
 chmod 755 "$sandbox"
 trap 'sudo rm -rf "$sandbox"; rm -f "$before" "$after"' EXIT
 echo "A4: parent network namespace = $parent_ns"

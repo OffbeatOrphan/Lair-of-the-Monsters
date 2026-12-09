@@ -58,10 +58,10 @@ function Sidebar({ failing, version }: { failing: number; version: string | null
   const { list, setup } = useNavList(failing);
   return (
     <div className="hidden w-[232px] shrink-0 border-r border-border bg-surface lg:block">
-      <aside className="sticky top-0 flex h-screen flex-col px-3 pt-5 pb-4" aria-label="KaijuFlow">
+      <aside className="sticky top-0 flex h-screen flex-col px-3 pt-5 pb-4" aria-label="Codename: Kaiju">
         <Link to="/status" className="mb-5 flex min-h-11 items-center self-start rounded-sm px-3 pt-1 text-text no-underline">
           <Wordmark size={30} />
-          <span className="sr-only">KaijuFlow, Status</span>
+          <span className="sr-only">Codename: Kaiju, Status</span>
         </Link>
         <nav aria-label="Pages" className="flex flex-col gap-0.5">
           {setup && (
@@ -92,7 +92,7 @@ function PhoneBar({ failing }: { failing: number }) {
     <header className="flex items-center justify-between gap-4 border-b border-border bg-surface px-4 py-2 lg:hidden">
       <Link to="/status" className="flex min-h-11 items-center rounded-sm pt-1 text-text no-underline">
         <Wordmark size={28} />
-        <span className="sr-only">KaijuFlow, Status</span>
+        <span className="sr-only">Codename: Kaiju, Status</span>
       </Link>
       <DropdownMenu>
         <DropdownMenuTrigger aria-label={current ? `Pages, on ${current.label}` : 'Pages'}>

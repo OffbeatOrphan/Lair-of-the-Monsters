@@ -80,7 +80,7 @@ const xmlEscape = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>
  * A Scrambled RAR set: `parts` RAR5 volumes named `<base>.<n>` with n from
  * `startAt`, volumes shuffled across the names. Every part has 3 segments
  * listed out of order (first article = segment number 1). Also an .nfo and a
- * .par2 that must stay untouched. `tag` goes in a kf-tag meta so the fake
+ * .par2 that must stay untouched. `tag` goes in a source-tag meta so the fake
  * Backends know the Source; `head` = extra <meta> elements. Each first article
  * holds a stored video's file header, as a real set's do, so the Play-time
  * check passes the set (a clicked Source is always checked, #191).
@@ -95,7 +95,7 @@ export function scrambledRarSet({ base, parts, startAt = 10, width = 2, seed = 7
     articles.set(firstId, firstArticle(volume));
     return { name, volume, firstId };
   });
-  const file = (name, ids) => `<file poster="kf@fake" date="1700000000" subject="${xmlEscape(`[1/${parts + 2}] - "${name}" yEnc (1/${ids.length})`)}">` +
+  const file = (name, ids) => `<file poster="poster@fake" date="1700000000" subject="${xmlEscape(`[1/${parts + 2}] - "${name}" yEnc (1/${ids.length})`)}">` +
     `<groups><group>alt.binaries.synthetic</group></groups><segments>` +
     ids.map(([n, id]) => `<segment bytes="750000" number="${n}">${id}</segment>`).join('') + `</segments></file>`;
   const files = [
@@ -104,21 +104,21 @@ export function scrambledRarSet({ base, parts, startAt = 10, width = 2, seed = 7
     file(`${base}.par2`, [[1, `${tag}-par2@fake`]]),
   ];
   const nzb = `<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE nzb PUBLIC "-//newzBin//DTD NZB 1.1//EN" "http://www.newzbin.com/DTD/nzb/nzb-1.1.dtd">\n` +
-    `<nzb xmlns="http://www.newzbin.com/DTD/2003/nzb"><head><meta type="name">${xmlEscape(base)}</meta><meta type="kf-tag">${xmlEscape(tag)}</meta>${head}</head>\n${files.join('\n')}\n</nzb>\n`;
+    `<nzb xmlns="http://www.newzbin.com/DTD/2003/nzb"><head><meta type="name">${xmlEscape(base)}</meta><meta type="source-tag">${xmlEscape(tag)}</meta>${head}</head>\n${files.join('\n')}\n</nzb>\n`;
   return { nzb, articles, parts: list };
 }
 
 /**
  * A Scrambled RAR set captured on Brain (`xml`: an NZB from tests/fixtures/nzbs, scrubbed by scrub.py there), made
  * servable for one scenario (#403): its message ids get `tag` in front, so two scenarios never share an article; a
- * kf-tag meta names it for the fake Backends; each number-named part gets a real RAR5 volume number (shuffled with
+ * source-tag meta names it for the fake Backends; each number-named part gets a real RAR5 volume number (shuffled with
  * `seed`: the capture keeps no article) and a stored video's file header in its first article; every other article
  * is filler. Returns what scrambledRarSet returns: { nzb, articles, parts: [{ name, volume, firstId }] }.
  */
 export function capturedScrambledSet(xml, { tag, seed = 7 }) {
   const nzb = xml
     .replace(/(<segment\b[^>]*>)([^<]+@fixture)(<\/segment>)/g, `$1${tag}-$2$3`)
-    .replace(/(<nzb\b[^>]*>)/, `$1<head><meta type="kf-tag">${xmlEscape(tag)}</meta></head>`);
+    .replace(/(<nzb\b[^>]*>)/, `$1<head><meta type="source-tag">${xmlEscape(tag)}</meta></head>`);
   const files = [...nzb.matchAll(/<file\b[^>]*\bsubject="([^"]*)"[^>]*>([\s\S]*?)<\/file>/g)].map(m => {
     const subject = m[1].replace(/&quot;/g, '"').replace(/&amp;/g, '&');
     const segs = [...m[2].matchAll(/<segment\b[^>]*\bnumber="(\d+)"[^>]*>([^<]+)<\/segment>/g)]
@@ -137,8 +137,8 @@ export function capturedScrambledSet(xml, { tag, seed = 7 }) {
 }
 
 /**
- * Start a fake news server and make it KaijuFlow's only health-check provider
- * (Parity harnesses). `config` is KaijuFlow's config accessor (for defaults).
+ * Start a fake news server and make it Codename Kaiju's only health-check provider
+ * (Parity harnesses). `config` is Codename Kaiju's config accessor (for defaults).
  */
 export async function useFakeNews(configData, config) {
   const news = await startFakeNntp();
@@ -270,7 +270,7 @@ export async function startFakeNntp({ articles = new Map(), delayMs = 0 } = {}) 
     refuseLogins(on = true) { refusingLogins = on; },
     /** The next logins' answers to their password, in order (null: the connection is cut); later ones as before. */
     answerLogins(...answers) { nextLogins.push(...answers); },
-    /** Hold back the greeting of the next `times` connections (0 = hold none): each stays open and silent until KaijuFlow closes it. */
+    /** Hold back the greeting of the next `times` connections (0 = hold none): each stays open and silent until Codename Kaiju closes it. */
     hold(times) { toHold = times; },
     /** Close the connection, unanswered, on the next `times` BODY asks for ids starting with `prefix` (0 = stop dropping). */
     drop(prefix, times = Infinity) { if (times > 0) dropped.set(prefix, times); else dropped.delete(prefix); },
@@ -287,7 +287,7 @@ export async function startFakeNntp({ articles = new Map(), delayMs = 0 } = {}) 
       else bodies.set(prefix, { answers: [answer].flat(), left: times });
     },
     /**
-     * A KaijuFlow health-check provider pointing at this server.
+     * A Codename Kaiju health-check provider pointing at this server.
      * @param {string} [name]
      * @returns {import('../../../src/types.js').UsenetProvider}
      */

@@ -1,6 +1,6 @@
 // The Usenet page (#331): the viewer's Usenet provider, changed and tested with one Save and test and written to
-// KaijuFlow and the built-in AltMount together, with "Verify TLS certificates" under Advanced. The rail says AltMount's
-// state in one line ("Connected, built in"): KaijuFlow runs it and sets it up, so there is nothing to manage there.
+// Codename Kaiju and the built-in AltMount together, with "Verify TLS certificates" under Advanced. The rail says AltMount's
+// state in one line ("Connected, built in"): Codename Kaiju runs it and sets it up, so there is nothing to manage there.
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router';
 import { Block, MainAndRail, PageHead, box } from '@/components/layout';
@@ -19,7 +19,7 @@ function AltmountLine() {
   }, []);
   useEffect(check, [check]);
   return (
-    <Block title="AltMount" note="Streams each Source KaijuFlow plays">
+    <Block title="AltMount" note="Streams each Source">
       <div className="flex flex-col gap-1.5 px-4 py-3" role="status" aria-live="polite">
         {!s ? (
           <StateLine tone="checking">Checking AltMount…</StateLine>
@@ -28,10 +28,10 @@ function AltmountLine() {
             <StateLine tone={s.ok ? 'ok' : 'danger'}>{s.state}</StateLine>
             <p className="m-0 text-[13px] text-text-muted">
               {!s.ok
-                ? (s.detail ?? 'KaijuFlow could not reach it.')
+                ? (s.detail ?? 'Codename Kaiju could not reach it.')
                 : s.builtIn
-                  ? 'KaijuFlow sets it up and gives it your provider; there is nothing to manage.'
-                  : 'Your own AltMount, at the address KaijuFlow was given.'}
+                  ? 'Codename Kaiju sets it up and gives it your provider; there is nothing to manage.'
+                  : 'Your own AltMount, at the address Codename Kaiju was given.'}
             </p>
             {!s.ok && (
               <Button kind="quiet" className="self-start" onClick={check}>
@@ -64,7 +64,7 @@ export function UsenetPage() {
       <PageHead title="Usenet" sub="Your Usenet provider, and AltMount, which streams from it." />
       {status === 'setup_required' ? (
         <p className="m-0">
-          This KaijuFlow has no login yet.{' '}
+          Codename Kaiju has no login yet.{' '}
           <Link to="/setup/login" className="font-medium text-accent-text underline decoration-1 underline-offset-[3px] hover:decoration-2">
             Start setup
           </Link>{' '}
@@ -74,13 +74,13 @@ export function UsenetPage() {
         <MainAndRail
           main={
             <section aria-label="Sign in" className={cn(box, 'overflow-hidden')}>
-              <p className="m-0 px-4 pt-4">Sign in with this KaijuFlow's login to see your Usenet provider.</p>
+              <p className="m-0 px-4 pt-4">Sign in with Codename Kaiju's login to see your Usenet provider.</p>
               <SignInForm />
             </section>
           }
         />
       ) : status === 'unreachable' ? (
-        <StateLine tone="danger">KaijuFlow didn't answer. Check it is running, then reload this page.</StateLine>
+        <StateLine tone="danger">Codename Kaiju didn't answer. Check it is running, then reload this page.</StateLine>
       ) : status === 'loading' ? null : (
         <MainAndRail
           main={

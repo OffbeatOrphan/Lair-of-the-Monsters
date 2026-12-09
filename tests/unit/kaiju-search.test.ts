@@ -36,7 +36,7 @@ function fakeIndexer(name: string, supports: string[], byId: Record<string, stri
   const server = http.createServer((req, res) => {
     const p = new URL(req.url ?? '', 'http://x').searchParams;
     const t = p.get('t') ?? '';
-    // KaijuFlow asks an indexer with unknown caps for them in the background (#297): this one's cannot be read, so it stays asked by IMDb
+    // Codename Kaiju asks an indexer with unknown caps for them in the background (#297): this one's cannot be read, so it stays asked by IMDb
     if (t === 'caps') { res.writeHead(200, { 'Content-Type': 'application/xml' }); res.end(ERROR); return; }
     const ids = Object.fromEntries([...p].filter(([k]) => /^(imdb|tmdb|tvdb|tvmaze)id$/.test(k)));
     asked.push({ indexer: name, t, ids, q: p.get('q') ?? undefined });

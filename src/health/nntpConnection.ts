@@ -5,7 +5,7 @@
  * and connection pooling for reusing authenticated sockets within a batch.
  *
  * Every health-check connection takes a slot from one process-wide limit
- * (KaijuFlow finding 6), so health checks never hold more Usenet connections
+ * (Codename Kaiju finding 6), so health checks never hold more Usenet connections
  * than the cap across all workers, batches and providers combined. That
  * leaves the rest of the provider's connection limit for playback.
  *
@@ -137,7 +137,7 @@ export function bindHealthCheckConnectionCap(read: () => number | undefined): vo
   readCap = read;
 }
 
-/** The most connections KaijuFlow's own checks hold at once, as the limiter applies it (the built-in AltMount gets
+/** The most connections Codename Kaiju's own checks hold at once, as the limiter applies it (the built-in AltMount gets
  *  the rest of the plan, altmountSetup.ts). */
 export function healthCheckConnectionCap(): number {
   return capOf(readCap() ?? DEFAULT_HEALTH_CHECK_CONNECTION_CAP);
@@ -203,16 +203,16 @@ function isCertificateError(err: unknown): boolean {
 }
 
 /**
- * A greeting alone doesn't show that KaijuFlow may read: real providers greet anyone, then answer 480 ("authentication
- * required") to every read until AUTHINFO. So where KaijuFlow must know without reading an article, a connection with
+ * A greeting alone doesn't show that Codename Kaiju may read: real providers greet anyone, then answer 480 ("authentication
+ * required") to every read until AUTHINFO. So where Codename Kaiju must know without reading an article, a connection with
  * no login reads once, the health check's own STAT, for an article no server holds: only an answer about the article
  * (223 or 430) shows the server serves without a login (spec #323's second review, item 3). Save and test
  * (usenetLoginTest.ts) and Status's provider check (`proveRead`) ask it. A health check doesn't: its own STATs show it,
  * and articleChecker.ts reads a 480 there as a login the server needs, not a missing article.
  */
-export const NO_LOGIN_READ = 'STAT <kaijuflow-no-login-read@invalid>';
+export const NO_LOGIN_READ = 'STAT <codename-kaiju-no-login-read@invalid>';
 
-/** A server that wants a login KaijuFlow doesn't send, in words (Status shows it as "Login failed"). */
+/** A server that wants a login Codename Kaiju doesn't send, in words (Status shows it as "Login failed"). */
 export const NEEDS_LOGIN = 'the server needs a login: it asks for a username and password';
 
 /** The answer to NO_LOGIN_READ: the server `reads` without a login, `needs-login` (480), or `refused` the read. */

@@ -1,10 +1,10 @@
 // The Install page with the Installer's helper (spec #565, #567), through a real browser (seam 1 of spec #323) and the
 // manifest link over HTTP (seam 2). On an installed laptop the helper, outside Docker, writes the laptop's address and
-// KaijuFlow's port into config/helper.json; KaijuFlow in its container builds the TV's link from them, with nothing
-// typed. The real KaijuFlow server is started the way a check starts it (rule "KaijuFlow is tested in a check's
+// Codename Kaiju's port into config/helper.json; Codename Kaiju in its container builds the TV's link from them, with nothing
+// typed. The real Codename Kaiju server is started the way a check starts it (rule "Codename Kaiju is tested in a check's
 // order"): first with no helper's file (development and the test copies: as today), then the file written by the test
-// while KaijuFlow runs, as the helper writes it at its own pace, then KaijuFlow restarted with its config folder kept.
-// The sandbox has loopback only, so KaijuFlow itself can tell no network address.
+// while Codename Kaiju runs, as the helper writes it at its own pace, then Codename Kaiju restarted with its config folder kept.
+// The sandbox has loopback only, so Codename Kaiju itself can tell no network address.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import http from 'node:http';
@@ -14,7 +14,7 @@ import { createUiWorld, UI_WORLD_BOUNDARIES, TMDB_KEY } from './ui-world/world.m
 
 const root = process.env.A4_APP_ROOT, output = process.env.INTEGRATION_RESULTS;
 assert.ok(root && output && fs.existsSync(root + '/../app-import.started'));
-assert.match(root, /kaijuflow-a4-[^/]+\/positive\/work$/);
+assert.match(root, /codename-kaiju-a4-[^/]+\/positive\/work$/);
 assert.deepEqual(Object.keys(os.networkInterfaces()), ['lo']);
 const report = {
   id: 'INT-UI-INSTALL-HELPER-001',
@@ -35,7 +35,7 @@ const check = async (id, fn) => {
   }
 };
 
-/** GET a path with a chosen Host header, as a browser that reached KaijuFlow at that address sends. */
+/** GET a path with a chosen Host header, as a browser that reached Codename Kaiju at that address sends. */
 const getWithHost = (base, path, host, token) => new Promise((resolve, reject) => {
   const u = new URL(base + path);
   const req = http.request({ hostname: u.hostname, port: u.port, path: u.pathname, headers: { Host: host, Authorization: `Bearer ${token}` } }, (res) => {
@@ -58,7 +58,7 @@ try {
   world = await createUiWorld({ root, config: { searchConfig: { tmdbApiKey: TMDB_KEY } }, selfAliases: ['http://192.168.1.21:1338'] });
   const { manifestKey, token } = await world.setupUser();
   const port = () => new URL(world.base).port;
-  browser = await chromium.launch({ args: ['--host-resolver-rules=MAP kaijuflow.lan 127.0.0.1'] });
+  browser = await chromium.launch({ args: ['--host-resolver-rules=MAP codename-kaiju.lan 127.0.0.1'] });
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
   await ctx.addInitScript((t) => localStorage.setItem('auth_token', t), token);
   const page = await ctx.newPage();
@@ -72,15 +72,15 @@ try {
     const box = page.getByRole('textbox', { name: 'Manifest link' });
     await box.waitFor();
     assert.equal(await box.inputValue(), link());
-    await page.getByText("Built from this laptop's address on your network, which KaijuFlow's helper found, http://192.168.1.20:1338", { exact: false }).waitFor();
+    await page.getByText("Built from this laptop's address on your network, which Codename Kaiju's helper found, http://192.168.1.20:1338", { exact: false }).waitFor();
     assert.equal(await page.getByLabel("This machine's address", { exact: true }).count(), 0, 'nothing to type');
   };
 
   await check('without the helper\'s file the Install page is as today: opened at localhost it asks for the address, opened at a network address it uses that', async () => {
     await installAtLocalhost();
     await page.getByLabel("This machine's address", { exact: true }).waitFor();
-    const lan = await getWithHost(world.base, '/api/install/link', `kaijuflow.lan:${port()}`, token);
-    assert.deepEqual(lan.json, { url: link(`kaijuflow.lan:${port()}`), address: `http://kaijuflow.lan:${port()}`, from: 'browser' });
+    const lan = await getWithHost(world.base, '/api/install/link', `codename-kaiju.lan:${port()}`, token);
+    assert.deepEqual(lan.json, { url: link(`codename-kaiju.lan:${port()}`), address: `http://codename-kaiju.lan:${port()}`, from: 'browser' });
   });
 
   await check('a helper\'s file with only the install\'s sleep fact changes nothing', async () => {
@@ -90,21 +90,21 @@ try {
     assert.equal(local.json.askAddress, true, local.body);
   });
 
-  await check('with the helper\'s address written while KaijuFlow runs, the Install page opened at localhost links to the helper\'s address and port, with nothing typed', async () => {
+  await check('with the helper\'s address written while Codename Kaiju runs, the Install page opened at localhost links to the helper\'s address and port, with nothing typed', async () => {
     writeHelperFile({ desktopSleepsWhenPluggedIn: false, address: '192.168.1.20', port: 1338 });
     await showsHelpersLink();
     // The helper's address comes before the browser's: a viewer at any address gets the same link.
-    const lan = await getWithHost(world.base, '/api/install/link', `kaijuflow.lan:${port()}`, token);
+    const lan = await getWithHost(world.base, '/api/install/link', `codename-kaiju.lan:${port()}`, token);
     assert.deepEqual(lan.json, { url: link(), address: 'http://192.168.1.20:1338', from: 'helper' });
   });
 
-  await check('KaijuFlow restarted with its config folder kept still links to the helper\'s address', async () => {
+  await check('Codename Kaiju restarted with its config folder kept still links to the helper\'s address', async () => {
     await world.restart();
     await showsHelpersLink();
   });
 
   await check('a helper\'s file naming no private network address and port is not used', async () => {
-    for (const facts of [{ address: 'kaijuflow.example.org', port: 1338 }, { address: '203.0.113.7', port: 1338 },
+    for (const facts of [{ address: 'codename-kaiju.example.org', port: 1338 }, { address: '203.0.113.7', port: 1338 },
       { address: '127.0.0.1', port: 1338 }, { address: '192.168.1.20', port: 70000 }, { address: '192.168.1.20', port: '1338' },
       { address: '192.168.1.20/x?', port: 1338 }, ['192.168.1.20', 1338]]) {
       writeHelperFile(facts);

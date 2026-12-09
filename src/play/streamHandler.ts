@@ -49,7 +49,7 @@ setPrepareFn(prepareStream);
 
 const STREAM_LOG_INTERVAL_MS = 30_000;   // 30 seconds
 const STREAM_LOG_STATE_TTL_MS = 3_600_000; // 1 hour — evict stale entries to prevent unbounded growth
-// KaijuFlow (AUDIT.md finding 5): on a fresh play request, stop waiting for the
+// Codename Kaiju (AUDIT.md finding 5): on a fresh play request, stop waiting for the
 // first source after this long and try the next one. The first source is NOT
 // cancelled or marked dead: it keeps preparing in the stream cache, so it is
 // ready next time. Only applies when the Play entry gives a next candidate.
@@ -175,7 +175,7 @@ const playedLogged = new Set<string>();
 const PLAYED_LOG_TTL_MS = 15_000;
 
 /** The press's `played` step line (#242): this Source's video is served now, with (dev switch) the episode's numbers
- *  KaijuFlow asked it by, so the check's verdict can judge a release named by its number (spec #369). Search memory
+ *  Codename Kaiju asked it by, so the check's verdict can judge a release named by its number (spec #369). Search memory
  *  learns the way that found it (#387). */
 function logPlayedOnce(req: Request, source: PlayedSource, videoPath: string | undefined, press: Press | undefined, play: PlayContext | undefined): void {
   showingPlayed(source, videoPath, press, play, `${req.params.filename ?? '-'}::${typeof req.query.t === 'string' ? req.query.t : ''}::${source.title}`);
@@ -300,7 +300,7 @@ export async function prepareStream(playSource: PlaySource, play?: PlayContext, 
     }
   }
 
-  // Steps 1-3: hand the Source to the Backend and wait for its video, with no time limit of KaijuFlow's
+  // Steps 1-3: hand the Source to the Backend and wait for its video, with no time limit of Codename Kaiju's
   // (AltMount's prepare timeout is the limit; keep-alive answers the player meanwhile).
   // The grab sorts the indexer's answer as the Play entry's Walk does (ADR 0004); the check and the Backend use its NZB.
   // A Release (#300): the Source whose NZB was fetched is the one checked and handed over.

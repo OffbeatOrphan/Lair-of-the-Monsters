@@ -11,13 +11,13 @@ import { assertBytes } from './parity/bytes.mjs';
 import { useFakeNews } from './parity/fake-nntp.mjs';
 const root = process.env.A4_APP_ROOT, output = process.env.INTEGRATION_RESULTS;
 assert.ok(root && output && fs.existsSync(root + '/../app-import.started'));
-assert.match(root, /kaijuflow-a4-[^/]+\/positive\/work$/);
+assert.match(root, /codename-kaiju-a4-[^/]+\/positive\/work$/);
 assert.deepEqual(Object.keys(os.networkInterfaces()), ['lo']);
 const load = p => import(root + '/dist/' + p + '.js');
 const report = { id: 'INT-BACKEND-SWITCH-READY-001', boundaries: ['Fake AltMount, synthetic media bytes', 'Saved NzbDAV ready entries written as fixtures'] };
 const servers = [];
 const listen = async handler => { const s = http.createServer(handler); await new Promise(r => s.listen(0, '127.0.0.1', r)); servers.push(s); return 'http://127.0.0.1:' + s.address().port; };
-const media = Buffer.from('KaijuFlow backend switch bytes 0123456789abcdefghijklmnopqrstuvwxyz');
+const media = Buffer.from('Codename Kaiju backend switch bytes 0123456789abcdefghijklmnopqrstuvwxyz');
 try {
   const alt = await createFakeAltmount(listen);
   // The config loads before the play modules (which read the ready cache written below).
@@ -25,8 +25,8 @@ try {
   alt.configure(configData);
   // Every Source is checked when it is played (#191): the fake news server holds their articles.
   alt.useNews(await useFakeNews(configData, config));
-  const old = { title: 'KaijuFlow.Old.Movie.2026.1080p.WEB-DL.H264', tag: 'old' };
-  const tagged = { title: 'KaijuFlow.Tagged.Movie.2026.1080p.WEB-DL.H264', tag: 'tagged' };
+  const old = { title: 'Codename.Kaiju.Old.Movie.2026.1080p.WEB-DL.H264', tag: 'old' };
+  const tagged = { title: 'Codename.Kaiju.Tagged.Movie.2026.1080p.WEB-DL.H264', tag: 'tagged' };
   for (const s of [old, tagged]) s.nzb = alt.addMovie(s.tag, s.title, media);
   // What NzbDAV left on disk: WebDAV paths AltMount never had.
   const entry = (s, backend) => ({ data: { nzoId: 'nzbdav-job', videoPath: `/content/Movies/${s.title}/${s.tag}.mkv`, videoSize: media.length },
@@ -45,10 +45,10 @@ try {
   const { createPlayStreamRoutes } = await load('routes/play');
   const app = express();
   app.use('/stremio/:manifestKey/play', createPlayStreamRoutes({ config, handleStream }));
-  const kaijuflow = await listen(app);
+  const kaiju = await listen(app);
   const play = async s => {
     const t = Buffer.from(JSON.stringify({ url: s.nzb, title: s.title, indexer: 'Switch', ty: 'movie' })).toString('base64url');
-    const res = await fetch(`${kaijuflow}/stremio/synthetic-manifest/play/stream/movie.mkv?t=${t}`, { signal: AbortSignal.timeout(20000) });
+    const res = await fetch(`${kaiju}/stremio/synthetic-manifest/play/stream/movie.mkv?t=${t}`, { signal: AbortSignal.timeout(20000) });
     return { status: res.status, body: Buffer.from(await res.arrayBuffer()) };
   };
 

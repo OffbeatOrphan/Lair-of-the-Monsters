@@ -1,5 +1,5 @@
 // Setup's Connect step, parts 2–4 (#327), through a real browser (seam 1 of spec #323), plus the TVDB login over HTTP
-// (seam 2). The real KaijuFlow server serves the built UI on an install whose login and Usenet provider are made, with
+// (seam 2). The real Codename Kaiju server serves the built UI on an install whose login and Usenet provider are made, with
 // no TMDB key, no indexer and no TVDB key. TMDB and TVDB are fakes; NZBGeek's real address goes to a fake indexer that
 // checks the key. Headless Chromium, as the stranger, gets a bad TMDB key refused with the reason and a good one
 // passed; searches the indexer presets, has a wrong indexer key refused with the indexer's reason, adds NZBGeek with
@@ -14,7 +14,7 @@ import { createUiWorld, UI_WORLD_BOUNDARIES, TMDB_KEY, TVDB_KEY, TVDB_SUBSCRIBER
 
 const root = process.env.A4_APP_ROOT, output = process.env.INTEGRATION_RESULTS;
 assert.ok(root && output && fs.existsSync(root + '/../app-import.started'));
-assert.match(root, /kaijuflow-a4-[^/]+\/positive\/work$/);
+assert.match(root, /codename-kaiju-a4-[^/]+\/positive\/work$/);
 assert.deepEqual(Object.keys(os.networkInterfaces()), ['lo']);
 const report = { id: 'INT-UI-CONNECT-001', boundaries: UI_WORLD_BOUNDARIES, results: [] };
 

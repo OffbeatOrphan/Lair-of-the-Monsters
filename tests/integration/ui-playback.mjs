@@ -1,8 +1,8 @@
-// The Playback page through a real browser (seam 1 of spec #323, #333): the real KaijuFlow server serves the built UI
+// The Playback page through a real browser (seam 1 of spec #323, #333): the real Codename Kaiju server serves the built UI
 // with its fakes on loopback (ui-world/world.mjs), and headless Chromium, as a signed-in viewer, switches the Head
 // start off and on. Checked: the switch's cost line names the NZBs a Head start grabs (the server's Sources checked at
-// once, set here to 4 by its env with the dev switch on), each change saves at once and says Saved, reaches KaijuFlow's config and survives a
-// reload; a save that doesn't reach KaijuFlow says so in words and the switch goes back; the page shows the Play entry
+// once, set here to 4 by its env with the dev switch on), each change saves at once and says Saved, reaches Codename Kaiju's config and survives a
+// reload; a save that doesn't reach Codename Kaiju says so in words and the switch goes back; the page shows the Play entry
 // as a player lists it; signed out it asks to sign in, in place; the search box finds the switch. Plus axe, keyboard and overflow on this page, signed in.
 // What a list request does with the switch off or on is seam 2, in parity/play-time-scenarios.mjs.
 import assert from 'node:assert/strict';
@@ -14,7 +14,7 @@ import { createUiWorld, UI_WORLD_BOUNDARIES } from './ui-world/world.mjs';
 
 const root = process.env.A4_APP_ROOT, output = process.env.INTEGRATION_RESULTS;
 assert.ok(root && output && fs.existsSync(root + '/../app-import.started'));
-assert.match(root, /kaijuflow-a4-[^/]+\/positive\/work$/);
+assert.match(root, /codename-kaiju-a4-[^/]+\/positive\/work$/);
 assert.deepEqual(Object.keys(os.networkInterfaces()), ['lo']);
 const report = { id: 'INT-UI-PLAYBACK-001', boundaries: UI_WORLD_BOUNDARIES, results: [] };
 
@@ -61,7 +61,7 @@ try {
     await ctx.close();
   });
 
-  await check('switching the Head start off and on saves at once, says Saved, and reaches KaijuFlow', async () => {
+  await check('switching the Head start off and on saves at once, says Saved, and reaches Codename Kaiju', async () => {
     const { ctx, page } = await open();
     const sw = headStart(page);
     await sw.click();
@@ -99,7 +99,7 @@ try {
     await ctx.close();
   });
 
-  await check('a save that does not reach KaijuFlow says so in words and the switch goes back', async () => {
+  await check('a save that does not reach Codename Kaiju says so in words and the switch goes back', async () => {
     const { ctx, page } = await open();
     await page.route('**/api/settings', (r) => r.abort('connectionrefused'));
     const sw = headStart(page);
@@ -114,8 +114,8 @@ try {
 
   await check('the page shows the Play entry as a player lists it', async () => {
     const { ctx, page } = await open();
-    await page.getByText('KaijuFlow ▶\uFE0E Play', { exact: true }).waitFor(); // drawn as text, never as an emoji
-    await page.getByText('Plays the first release that is checked and ready', { exact: true }).waitFor();
+    await page.getByText('Pulse Hunt', { exact: true }).waitFor();
+    await page.getByText('Codename Kaiju plays the first Source with a pulse', { exact: true }).waitFor();
     await ctx.close();
   });
 

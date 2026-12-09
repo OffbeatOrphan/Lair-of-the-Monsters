@@ -1,5 +1,5 @@
 /**
- * KaijuFlow's settings app (spec #323): React 19, Tailwind 4, built into dist/.
+ * Codename Kaiju's settings app (spec #323): React 19, Tailwind 4, built into dist/.
  * Dev server on port 3000, proxying the API, health and manifest-key routes to the backend on 1337.
  */
 import { defineConfig } from 'vite';

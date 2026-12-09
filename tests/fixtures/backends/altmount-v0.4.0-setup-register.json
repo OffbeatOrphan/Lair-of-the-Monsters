@@ -3,8 +3,8 @@
   "reply": {
     "data": {
       "user": {
-        "id": "kaijuflow",
-        "name": "kaijuflow",
+        "id": "codename-kaiju",
+        "name": "codename-kaiju",
         "provider": "direct",
         "api_key": "REDACTED",
         "is_admin": true

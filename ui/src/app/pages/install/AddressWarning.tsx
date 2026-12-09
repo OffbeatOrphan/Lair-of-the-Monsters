@@ -1,7 +1,7 @@
-// The address warning (spec #565, #568): on an installed laptop, when the laptop's address (as KaijuFlow's helper
-// found it) is not the one a player last reached KaijuFlow at, the TV's link points to nothing. The Install page and
+// The address warning (spec #565, #568): on an installed laptop, when the laptop's address (as Codename Kaiju's helper
+// found it) is not the one a player last reached Codename Kaiju at, the TV's link points to nothing. The Install page and
 // the Status page say so in plain words, with the new link to add on the TV. The server decides (`tvAddress` on
-// /api/install/link, src/routes/install.ts); it says nothing before any player has used KaijuFlow or without the helper.
+// /api/install/link, src/routes/install.ts); it says nothing before any player has used Codename Kaiju or without the helper.
 import { Link } from 'react-router';
 import { StateLine } from '@/components/form';
 import { api } from '@/lib/api';
@@ -10,8 +10,8 @@ import { useEffect, useState } from 'react';
 export function AddressWarning({ tvAddress }: { tvAddress: string }) {
   return (
     <div className="flex flex-col gap-1">
-      <StateLine tone="warn">This laptop's address changed, so the TV's link no longer reaches KaijuFlow.</StateLine>
-      <p className="m-0 [overflow-wrap:anywhere]">The TV still opens KaijuFlow at {tvAddress}. Add the new link on the TV in place of the old one.</p>
+      <StateLine tone="warn">This laptop's address changed, so the TV's link no longer reaches Codename Kaiju.</StateLine>
+      <p className="m-0 [overflow-wrap:anywhere]">The TV still opens Codename Kaiju at {tvAddress}. Add the new link on the TV in place of the old one.</p>
     </div>
   );
 }

@@ -22,11 +22,11 @@ import { foldResultsSettings } from './resultsSettings.js';
 import { foldEntryStyle, ENTRY_STYLE_NAMES } from './entryStyle.js';
 import { migrateToHeadStart } from './headStartMigration.js';
 
-// The search services KaijuFlow no longer has (ADR 0013): an old config's settings of them are dropped on load and
+// The search services Codename Kaiju no longer has (ADR 0013): an old config's settings of them are dropped on load and
 // not written back here (a later save writes the config without them).
 {
   const dropped = dropRemovedServices(configData as unknown as Record<string, unknown>);
-  if (dropped.length > 0) console.log(`🧹 Dropped the settings of search services KaijuFlow no longer has (ADR 0013): ${dropped.join(', ')}`);
+  if (dropped.length > 0) console.log(`🧹 Dropped the settings of search services Codename Kaiju no longer has (ADR 0013): ${dropped.join(', ')}`);
 }
 
 // Migrate from .env if config is empty and .env has indexers
@@ -143,7 +143,7 @@ if ((configData as any).gluetunUrl !== undefined || configData.proxyMode === 'gl
   }
   const fixed = FIXED_ENV.filter(name => process.env[name] !== undefined && process.env[name] !== '');
   if (fixed.length > 0) {
-    console.warn(`⚠️  Deprecated env vars set but ignored: ${fixed.join(', ')}. KaijuFlow has one delivery, and fixed search cache and Source memory limits (#334).`);
+    console.warn(`⚠️  Deprecated env vars set but ignored: ${fixed.join(', ')}. Codename Kaiju has one delivery, and fixed search cache and Source memory limits (#334).`);
   }
 }
 

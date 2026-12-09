@@ -1,8 +1,8 @@
-// "KaijuFlow <number> is out" on every settings page (#576, spec #574, ADR 0017), through a real browser. On an
-// installed laptop the Kaiju Version Helper writes config/newest-version.json; KaijuFlow only reads it, as data. The
-// real KaijuFlow server is started the way a check starts it (rule "KaijuFlow is tested in a check's order"): first
-// with no file (development and the test copies: nothing is shown), then the file written by the test while KaijuFlow
-// runs, as the helper writes it at its own pace, then KaijuFlow restarted with its config folder kept.
+// "Codename Kaiju <number> is out" on every settings page (#576, spec #574, ADR 0017), through a real browser. On an
+// installed laptop the Kaiju Version Helper writes config/newest-version.json; Codename Kaiju only reads it, as data. The
+// real Codename Kaiju server is started the way a check starts it (rule "Codename Kaiju is tested in a check's order"): first
+// with no file (development and the test copies: nothing is shown), then the file written by the test while Codename Kaiju
+// runs, as the helper writes it at its own pace, then Codename Kaiju restarted with its config folder kept.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -12,7 +12,7 @@ import { createUiWorld, UI_WORLD_BOUNDARIES, TMDB_KEY } from './ui-world/world.m
 
 const root = process.env.A4_APP_ROOT, output = process.env.INTEGRATION_RESULTS;
 assert.ok(root && output && fs.existsSync(root + '/../app-import.started'));
-assert.match(root, /kaijuflow-a4-[^/]+\/positive\/work$/);
+assert.match(root, /codename-kaiju-a4-[^/]+\/positive\/work$/);
 assert.deepEqual(Object.keys(os.networkInterfaces()), ['lo']);
 const report = {
   id: 'INT-UI-NEWEST-VERSION-001',
@@ -39,11 +39,11 @@ const file = root + '/config/newest-version.json';
 const put = (text) => { fs.rmSync(file, { recursive: true, force: true }); fs.writeFileSync(file, text); };
 /** Laid out as v0.1.0's Release. */
 const NOTES = [
-  '## KaijuFlow 0.1.2', '', 'A made-up Version.', '',
+  '## Codename Kaiju 0.1.2', '', 'A made-up Version.', '',
   '### What you need', '', '- A made-up computer', '',
   '### Install', '', '<!-- INSTALLER LINES (spec #565): keep both lines as they are when rewriting the notes. -->',
-  'Copy this line into a terminal:', '', '```sh', '# a remark in the shell lines', 'sudo python3 -I kaijuflow.py install v0.1.2', '```', '',
-  '#### Removing it', '', 'To remove KaijuFlow, copy another line.', '',
+  'Copy this line into a terminal:', '', '```sh', '# a remark in the shell lines', 'sudo python3 -I codename_kaiju.py install v0.1.2', '```', '',
+  '#### Removing it', '', 'To remove Codename Kaiju, copy another line.', '',
   '### What is new', '', '- **Faster lists** on `slow` indexers', '- A second thing', '',
   '### Installing on a second laptop', '', 'A section of another name stays.', '',
   '<details><summary>A made-up fold</summary>', '', 'What the fold holds.', '', '</details>', '',
@@ -68,7 +68,7 @@ try {
   };
   const { page } = await open();
   const line = (p = page) => p.getByRole('region', { name: 'New Version' });
-  /** Open a page and wait until KaijuFlow has said which Version is out. */
+  /** Open a page and wait until Codename Kaiju has said which Version is out. */
   const visit = async (path, p = page) => {
     const said = p.waitForResponse((r) => new URL(r.url()).pathname === '/api/version', { timeout: 5000 });
     await p.goto(world.base + path);
@@ -78,7 +78,7 @@ try {
   };
   const shows = async (number, path = '/status') => {
     await visit(path);
-    await line().getByText(`KaijuFlow ${number} is out`, { exact: true }).waitFor({ timeout: 5000 });
+    await line().getByText(`Codename Kaiju ${number} is out`, { exact: true }).waitFor({ timeout: 5000 });
   };
   const showsNone = async (why, path = '/status') => {
     await visit(path);
@@ -102,10 +102,10 @@ try {
     page.on('request', (r) => asked.push(r.url()));
     await shows('0.1.2');
     await line().getByRole('button', { name: 'What changed' }).click();
-    const dialog = page.getByRole('dialog', { name: 'What changed in KaijuFlow 0.1.2' });
+    const dialog = page.getByRole('dialog', { name: 'What changed in Codename Kaiju 0.1.2' });
     await dialog.waitFor();
     const text = await dialog.innerText();
-    for (const part of ['KaijuFlow 0.1.2', 'A made-up Version.', 'What is new', 'Faster lists on slow indexers', 'A second thing',
+    for (const part of ['Codename Kaiju 0.1.2', 'A made-up Version.', 'What is new', 'Faster lists on slow indexers', 'A second thing',
       'Installing on a second laptop', 'A section of another name stays.', 'A made-up fold', 'What the fold holds.',
       '<img src="/made-up.png" onerror="window.ranNotes = true"><script>window.ranNotes = true</script>']) {
       assert.ok(text.includes(part), `${part} in: ${text}`);
@@ -119,7 +119,7 @@ try {
     assert.equal(await page.evaluate(() => document.activeElement?.textContent), 'What changed', 'focus goes back to what opened it');
   });
 
-  await check('What changed leaves out what a person who has KaijuFlow does not need: What you need, Install and the list of pull requests', async () => {
+  await check('What changed leaves out what a person who has Codename Kaiju does not need: What you need, Install and the list of pull requests', async () => {
     const read = async () => {
       await shows('0.1.2');
       await line().getByRole('button', { name: 'What changed' }).click();
@@ -136,7 +136,7 @@ try {
     helperFound('0.1.2');
   });
 
-  await check('signed out, no line: what KaijuFlow runs and offers is behind the login', async () => {
+  await check('signed out, no line: what Codename Kaiju runs and offers is behind the login', async () => {
     const out = await open({ signedIn: false });
     await out.page.goto(world.base + '/status');
     await out.page.getByRole('button', { name: 'Sign in' }).waitFor();
@@ -229,7 +229,7 @@ try {
     await shows('0.1.3');
   });
 
-  await check('a Not now KaijuFlow cannot save says so and keeps the line', async () => {
+  await check('a Not now Codename Kaiju cannot save says so and keeps the line', async () => {
     const config = root + '/config';
     fs.chmodSync(config, 0o555);
     try {
@@ -262,19 +262,19 @@ try {
     await line().waitFor({ state: 'detached' });
     await visit('/account');
     assert.equal(await line().count(), 0);
-    await part().getByText('This KaijuFlow runs 0.1.1', { exact: true }).waitFor({ timeout: 5000 });
-    await part().getByText('KaijuFlow 0.1.3 is out', { exact: true }).waitFor();
+    await part().getByText('Codename Kaiju runs 0.1.1', { exact: true }).waitFor({ timeout: 5000 });
+    await part().getByText('Codename Kaiju 0.1.3 is out', { exact: true }).waitFor();
     assert.deepEqual(await part().getByRole('button').allTextContents(), ['What changed', 'Update now']);
     assert.equal(await colour(part()), strong, 'without the line, the Account page\'s is the strong one');
     await part().getByRole('button', { name: 'What changed' }).click();
-    await page.getByRole('dialog', { name: 'What changed in KaijuFlow 0.1.3' }).getByText('A second thing').waitFor();
+    await page.getByRole('dialog', { name: 'What changed in Codename Kaiju 0.1.3' }).getByText('A second thing').waitFor();
     await page.keyboard.press('Escape');
   });
 
   await check('without the file the Account page shows only the running Version', async () => {
     fs.rmSync(file);
     await visit('/account');
-    await part().getByText('This KaijuFlow runs 0.1.1', { exact: true }).waitFor();
+    await part().getByText('Codename Kaiju runs 0.1.1', { exact: true }).waitFor();
     assert.equal(await part().getByRole('button').count(), 0);
     assert.equal(await page.getByText(/is out/).count(), 0);
   });

@@ -58,7 +58,7 @@ function readLogin(body: any, passwordField = 'password'): { username: string; p
 }
 
 const couldNotSave = (res: Response) =>
-  res.status(500).json({ error: 'Not changed: KaijuFlow could not save the login. Check its config folder can be written, then try again.' });
+  res.status(500).json({ error: 'Not changed: Codename Kaiju could not save the login. Check its config folder can be written, then try again.' });
 
 export function createAuthRoutes(deps: AuthDeps): Router {
   const router = Router();
@@ -143,12 +143,12 @@ export function createAuthRoutes(deps: AuthDeps): Router {
   });
 
   router.post('/auth/recovery/code', (_req, res) => {
-    if (!L.resetTarget()) return res.status(409).json({ error: 'This KaijuFlow has no login yet: setup makes it.' });
+    if (!L.resetTarget()) return res.status(409).json({ error: 'Codename Kaiju has no login yet: setup makes it.' });
     try {
       L.recovery.issueCode();
       res.json({ ok: true, file: 'config/reset-code.txt' });
     } catch {
-      res.status(500).json({ error: 'KaijuFlow could not write config/reset-code.txt. Check its config folder can be written.' });
+      res.status(500).json({ error: 'Codename Kaiju could not write config/reset-code.txt. Check its config folder can be written.' });
     }
   });
 
@@ -156,7 +156,7 @@ export function createAuthRoutes(deps: AuthDeps): Router {
     const body = req.body ?? {};
     const proof = body.proof as Proof;
     const target = L.resetTarget();
-    if (!target) return res.status(409).json({ error: 'This KaijuFlow has no login yet: setup makes it.' });
+    if (!target) return res.status(409).json({ error: 'Codename Kaiju has no login yet: setup makes it.' });
     const checked = await L.recovery.check(proof);
     if (!checked.ok) return res.status(checked.status).json({ error: checked.error, field: 'proof' });
     const wantsOff = body.signInOff === true;

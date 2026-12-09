@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 const root = process.env.A4_APP_ROOT, output = process.env.INTEGRATION_RESULTS;
 assert.ok(root && output && fs.existsSync(root + '/../app-import.started'));
-assert.match(root, /kaijuflow-a4-[^/]+\/positive\/work$/);
+assert.match(root, /codename-kaiju-a4-[^/]+\/positive\/work$/);
 assert.deepEqual(Object.keys(os.networkInterfaces()), ['lo']);
 const load = p => import(root + '/dist/' + p + '.js');
 const report = { id: 'INT-SOURCE-MEMORY-001', boundaries: ['Source memory only: no Backend, indexer or player', 'Saved ready and dead files written as the previous build wrote them'], results: [] };

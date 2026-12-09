@@ -36,7 +36,7 @@ export interface Said {
 }
 
 const words = (status: number, body: { message?: string; error?: string } | null) =>
-  body?.message ?? body?.error ?? `KaijuFlow answered ${status}.`;
+  body?.message ?? body?.error ?? `Codename Kaiju answered ${status}.`;
 
 export async function loadTable(fresh = false): Promise<IndexerTable | { error: string; signedOut: boolean }> {
   const r = await api<IndexerTable & { message?: string }>(`/api/indexers/table${fresh ? '?fresh=1' : ''}`);

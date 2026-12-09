@@ -3,7 +3,7 @@
   "reply": {
     "streams": [
       {
-        "url": "http://altmount:8080/api/files/stream?path=%2Fcomplete%2Fkaijuflow%2FInterstellar.2014.2160p.WEB-DL.DTS-HD.MA.5.1.DV.HEVC-NOSiViD.ordertest%2FInterstellar.2014.2160p.WEB-DL.DTS-HD.MA.5.1.DV.HEVC-NOSiViD.ordertest.mkv&download_key=REDACTED",
+        "url": "http://altmount:8080/api/files/stream?path=%2Fcomplete%2Fcodename-kaiju%2FInterstellar.2014.2160p.WEB-DL.DTS-HD.MA.5.1.DV.HEVC-NOSiViD.ordertest%2FInterstellar.2014.2160p.WEB-DL.DTS-HD.MA.5.1.DV.HEVC-NOSiViD.ordertest.mkv&download_key=REDACTED",
         "title": "Interstellar.2014.2160p.WEB-DL.DTS-HD.MA.5.1.DV.HEVC-NOSiViD.ordertest.mkv",
         "name": "Interstellar.2014.2160p.WEB-DL.DTS-HD.MA.5.1.DV.HEVC-NOSiViD.ordertest.mkv"
       }

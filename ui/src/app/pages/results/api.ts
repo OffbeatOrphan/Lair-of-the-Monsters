@@ -38,10 +38,10 @@ function fromConfig(f: Partial<ResultsSettings> | undefined, style: unknown): Re
 
 type Answer = { filters?: Partial<ResultsSettings>; entryStyle?: string; error?: string; message?: string };
 
-/** The answer's settings, or its words when KaijuFlow refused or didn't answer. */
+/** The answer's settings, or its words when Codename Kaiju refused or didn't answer. */
 function settingsOf(r: { status: number; body: Answer }): ResultsSettings {
   if (r.status === 200) return fromConfig(r.body.filters, r.body.entryStyle);
-  throw new Error(r.status === 401 ? 'You are signed out. Sign in again, then save.' : (r.body.error ?? r.body.message ?? `KaijuFlow answered ${r.status}.`));
+  throw new Error(r.status === 401 ? 'You are signed out. Sign in again, then save.' : (r.body.error ?? r.body.message ?? `Codename Kaiju answered ${r.status}.`));
 }
 
 export async function loadResults(): Promise<ResultsSettings> {
@@ -57,5 +57,5 @@ export async function saveResults(s: ResultsSettings): Promise<ResultsSettings> 
 export async function loadEntryPreviews(): Promise<Record<EntryStyle, EntryPreview[]>> {
   const r = await api<{ previews?: Record<EntryStyle, EntryPreview[]>; error?: string; message?: string }>('/api/entry-styles');
   if (r.status === 200 && r.body.previews) return r.body.previews;
-  throw new Error(r.body.error ?? r.body.message ?? `KaijuFlow answered ${r.status}.`);
+  throw new Error(r.body.error ?? r.body.message ?? `Codename Kaiju answered ${r.status}.`);
 }

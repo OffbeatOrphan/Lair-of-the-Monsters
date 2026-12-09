@@ -56,7 +56,7 @@ const DELETED_TOP = ['useTextSearch', 'indexerPriority', 'includeSeasonPacks', '
   'autoPlay'];
 
 /**
- * Top-level settings of the search services KaijuFlow no longer has (ADR 0013: it searches only the owner's own
+ * Top-level settings of the search services Codename Kaiju no longer has (ADR 0013: it searches only the owner's own
  * indexers). The only place their names stay, so an old config that still holds them loads without them.
  */
 const REMOVED_SERVICES = [
