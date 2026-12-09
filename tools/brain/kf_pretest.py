@@ -10,6 +10,7 @@ when scripts/big-test.mjs says so), on the commit kf-merge would test, the branc
 `run` sends one test to the test machine (`kf-remote-test --if-free`) and keeps its answer as kf-suite-lock does, so that
 kf-suite-lock and kf-merge read it. Everything it does goes to LOG.
 """
+import fcntl
 import json
 import os
 import signal
@@ -28,6 +29,7 @@ STATE = os.path.join(kf_results.STATE, 'pretest')
 LOG = os.path.join(kf_results.STATE, 'pretest.log')
 NOT_RUN = (2, 70, 73, 75, 255)  # kf-remote-test's codes for a run that did not start there, or whose end is unknown
 LEAVE_FREE = 1  # the test machine's slots left free for runs someone asked for
+TRIES = 3  # a test that could not start there this often (npm ci failed in the VM, a lost connection) is given up
 
 
 def git(folder, *args):
@@ -77,7 +79,6 @@ def running(run):
     """Whether a run started by `tick` still goes: its lock is held."""
     try:
         with open(run['lock']) as f:
-            import fcntl
             try:
                 fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
             except BlockingIOError:
@@ -91,7 +92,6 @@ def launch(state, folder, commit, tree, command):
     """Starts one run in the background, in a scope of its own, holding its lock until it ends."""
     os.makedirs(os.path.join(STATE, 'runs'), exist_ok=True)
     fd, lock = tempfile.mkstemp(prefix='run-', suffix='.lock', dir=os.path.join(STATE, 'runs'))
-    import fcntl
     fcntl.flock(fd, fcntl.LOCK_EX)
     name = os.path.basename(lock)[:-len('.lock')]
     child = subprocess.Popen(['systemd-run', '--user', '--scope', '-q', '--collect', f'--unit=kf-pretest-{name[4:]}',
@@ -132,6 +132,26 @@ def target(branch, head, base):
     return (commit, f'its merge with main {base[:7]}') if commit else (head, 'as it is, since its merge could not be made')
 
 
+def ended(state, run):
+    """A run's end: one that could not start there (but for all slots taken meanwhile) counts as a try of its test."""
+    try:
+        with open(f"{run['lock']}.end") as f:
+            end = f.read().strip()
+    except FileNotFoundError:
+        end = 'unknown'  # it was killed before it could say
+    for path in (run['lock'], f"{run['lock']}.end"):
+        if os.path.exists(path):
+            os.remove(path)
+    known = state['worktrees'].get(run['worktree'])
+    if end == 'stopped' or end == '73' or not known or known['tree'] != run['tree']:
+        return
+    if end == 'unknown' or int(end) < 0 or int(end) in NOT_RUN:
+        tries = known.setdefault('tries', {})
+        tries[run['command']] = tries.get(run['command'], 0) + 1
+        if tries[run['command']] == TRIES:
+            log(f"{run['worktree']}: {run['command']} on {run['commit'][:7]} could not run there {TRIES} times, so it is given up")
+
+
 def tick():
     state = load() or {'worktrees': {}, 'runs': {}}
     os.chdir(REPO)
@@ -139,7 +159,7 @@ def tick():
     base = git(REPO, 'rev-parse', 'refs/remotes/origin/main')
     for name, run in list(state['runs'].items()):
         if not running(run):
-            os.remove(run['lock']) if os.path.exists(run['lock']) else None
+            ended(state, run)
             del state['runs'][name]
     for folder, branch, head in worktrees():
         known = state['worktrees'].get(folder)
@@ -165,6 +185,8 @@ def tick():
         for command in known['commands']:
             if any((r['tree'], r['command']) == (known['tree'], command) for r in state['runs'].values()):
                 continue  # going already, for these files
+            if known.get('tries', {}).get(command, 0) >= TRIES:
+                continue
             if known['tree'] and not kf_results.kept(known['tree'], command):
                 waiting.append((known['since'], folder, known['commit'], known['tree'], command))
     if waiting:
@@ -180,22 +202,29 @@ def tick():
 
 
 def run(fd, folder, commit, command):
-    """One test on the test machine; its answer kept unless it did not start there or was stopped."""
+    """One test on the test machine; its answer kept unless it did not start there or was stopped. Its end (its code, or
+    `stopped`) is left beside its lock, for the next `tick`, and the lock let go before the last line is logged."""
     stopped = []
     signal.signal(signal.SIGTERM, lambda *_: stopped.append(1))
+    lock = os.readlink(f'/proc/self/fd/{fd}')
+    here = folder if os.path.isdir(folder) else REPO  # a worktree removed meanwhile: the repo has the same commits
     os.makedirs(kf_results.RESULTS, exist_ok=True)
     out_fd, out = tempfile.mkstemp(prefix='.out-', dir=kf_results.RESULTS)
     start = int(time.time())
     with os.fdopen(out_fd, 'wb') as f:
-        code = subprocess.run(['kf-remote-test', '--if-free', commit, '--', command], cwd=folder if os.path.isdir(folder) else REPO,
-                              stdin=subprocess.DEVNULL, stdout=f, stderr=subprocess.STDOUT).returncode
+        code = subprocess.run(['kf-remote-test', '--if-free', commit, '--', command], cwd=here, stdin=subprocess.DEVNULL,
+                              stdout=f, stderr=subprocess.STDOUT).returncode
     took = int(time.time()) - start
     if stopped or code < 0 or code in NOT_RUN:
         os.remove(out)
-        log(f'{folder}: {command} on {commit[:7]} ' + ('stopped' if stopped else f'did not run there ({code})'))
-        return 0
-    kept = kf_results.keep('remote', start, took, code, commit, out, command, folder=folder if os.path.isdir(folder) else REPO)
-    log(f'{folder}: {command} on {commit[:7]} ' + ('passed' if code == 0 else f'failed ({code})') + f' in {took} s; {kept}')
+        said = 'stopped' if stopped else f'did not run there ({code})'
+    else:
+        kept = kf_results.keep('remote', start, took, code, commit, out, command, folder=here)
+        said = ('passed' if code == 0 else f'failed ({code})') + f' in {took} s; {kept}'
+    with open(f'{lock}.end', 'w') as f:
+        f.write('stopped' if stopped else str(code))
+    os.close(fd)
+    log(f'{folder}: {command} on {commit[:7]} {said}')
     return 0
 
 

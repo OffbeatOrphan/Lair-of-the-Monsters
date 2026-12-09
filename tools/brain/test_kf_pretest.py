@@ -301,6 +301,38 @@ class Pretest(unittest.TestCase):
         self.assertNotIn('stopped', self.logged())
         self.assertEqual(len([a for a in self.asked() if a.endswith('npm run check')]), 1)
 
+    def test_a_run_that_could_not_start_there_is_not_kept_and_is_tried_again_three_times(self):
+        self.tick()
+        sha = self.commit(self.wt, 'src/app.txt', 'new\n')
+        self.write('remote-state', 'taken')  # all its slots taken meanwhile: tried again, as often as it takes
+        for n in (1, 2, 3, 4):
+            self.tick()
+            self.wait_log('did not run there (73)', n)
+        self.write('remote-state', 'noci')
+        for n in (1, 2, 3):
+            self.tick()
+            self.wait_log('did not run there (70)', n)
+        self.tick()
+        self.wait_log('given up')
+        self.tick()
+        self.assertEqual([a for a in self.asked() if a != '--state'], [f'--if-free {sha} -- npm run check'] * 7
+                         + [f'--if-free {sha} -- npm run test:a4'])
+        self.assertEqual(self.kept_trees(), [])
+
+    def test_a_failing_test_is_kept_too_and_not_tried_again_by_the_job(self):
+        self.tick()
+        sha = self.commit(self.wt, 'src/app.txt', 'new\n')
+        self.write('remote-code', '1')
+        self.tick()
+        self.wait_log('failed (1)')
+        os.remove(f'{self.home}/remote-code')
+        self.tick()
+        self.wait_log('passed')
+        self.assertEqual([a for a in self.asked() if a != '--state'],
+                         [f'--if-free {sha} -- npm run check', f'--if-free {sha} -- npm run test:a4'])
+        run = self.lock('npm run check', self.wt)  # a fail is never read: the builder's own run runs it
+        self.assertEqual(run.stdout, 'ran there: npm run check\n')
+
 
 if __name__ == '__main__':
     unittest.main()
