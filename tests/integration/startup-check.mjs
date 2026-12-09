@@ -52,7 +52,7 @@ const startServer = async env => {
   kf = `http://127.0.0.1:${kfPort}`;
   startedAt = Date.now();
   app = spawn(process.execPath, [root + '/dist/server.js'], { cwd: root,
-    env: { ...process.env, PORT: String(kfPort), KAIJUFLOW_VERSION: VERSION, ...env }, stdio: ['ignore', 'pipe', 'pipe'] });
+    env: { ...process.env, PORT: String(kfPort), CODENAME_KAIJU_VERSION: VERSION, ...env }, stdio: ['ignore', 'pipe', 'pipe'] });
   app.stdout.on('data', d => { out += d; });
   app.stderr.on('data', d => { out += d; });
   await until('the server to listen', () => /is running/.test(out));

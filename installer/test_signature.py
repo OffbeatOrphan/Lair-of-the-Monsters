@@ -33,7 +33,7 @@ class ThrowawayKey:
         self.public = base64.b64encode(der).decode()
 
     def sign(self, data):
-        with tempfile.TemporaryDirectory(prefix='kf-sign-') as folder:
+        with tempfile.TemporaryDirectory(prefix='ck-sign-') as folder:
             for name, content in (('key', self.private), ('data', data)):
                 with open(os.path.join(folder, name), 'wb') as f:
                     f.write(content)
@@ -57,7 +57,7 @@ class CheckTest(unittest.TestCase):
         cls.main, cls.spare, cls.stranger = ThrowawayKey(), ThrowawayKey(), ThrowawayKey()
 
     def setUp(self):
-        self.folder = tempfile.mkdtemp(prefix='kf-signature-')
+        self.folder = tempfile.mkdtemp(prefix='ck-signature-')
         self.addCleanup(shutil.rmtree, self.folder, True)
 
     def check(self, version_file, signature, keys=None, env=None):

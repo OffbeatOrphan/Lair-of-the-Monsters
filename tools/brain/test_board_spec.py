@@ -1,4 +1,4 @@
-"""Tests for a spec's step on the status board opening into its tickets' own paths (#656): read by board_quest.py, drawn by
+"""Tests for a spec's step on the status board opening into its tickets, in steps (#656, #767): read by board_quest.py, drawn by
 board_quest_page.py, through the gatherer's parts and the page.
 
     python3 -I -m unittest discover -s tools/brain -p 'test_board_spec.py'
@@ -14,6 +14,7 @@ import board_quest_page as bqp
 import board_samples as s
 import board_snapshot as bs
 import statusboard as sb
+from test_board_quest_page import step_words
 from test_board_who import Board, agent, lead, open_node
 from test_statusboard import text_of
 
@@ -44,37 +45,43 @@ class Spec(unittest.TestCase):
         return Board([step, *others], flat, run_gh=run_gh, **more)
 
     def states(self, board):
-        return {st['number']: st['state'] for p in board.step(830)['tickets']['paths'] for st in bs.steps(p['items'])}
+        return {st['number']: st['state'] for g in board.step(830)['tickets']['steps'] for st in g['items']}
+
+    def drawn(self, board):
+        """The steps as the page draws them: [(its heading, its tickets' numbers)]."""
+        return [(text_of(head), [int(n) for n in re.findall(r'<li class="step[^>]*data-number="(\d+)"', rows)]) for head, rows in
+                re.findall(r'<div class="tn">(.*?)</div><ul class="tpath">(.*?)</ul>', self.fold(board), re.S)]
 
     def fold(self, board):
         return re.search(r'<details class="mini".*?</details>', board.page, re.S).group(0)
 
 
 class Read(Spec):
-    def test_its_tickets_are_paths_of_their_own_from_their_links(self):
+    def test_its_tickets_are_in_steps_from_their_links(self):
         b = self.board()
-        got = b.step(830)['tickets']
-        self.assertEqual([(p['n'], [st['number'] for st in bs.steps(p['items'])]) for p in got['paths']], [('a', [832, 833, 834]), ('b', [835])])
+        self.assertEqual(self.drawn(b), [('Step 1 at the same time', [832, 835]), ('Step 2', [833]), ('Step 3', [834])])
         self.assertEqual(self.states(b), {832: bs.DONE, 833: bs.FREE, 834: bs.HELD, 835: bs.FREE})  # #647, closed and outside, is left out
-        self.assertEqual((got['built'], got['of']), (1, 4))
+        self.assertEqual((b.step(830)['tickets']['built'], b.step(830)['tickets']['of']), (1, 4))
 
-    def test_a_line_joins_only_what_waits_on_the_one_above(self):  # #664's ten, with their real links
-        links = {665: [647], 666: [665], 667: [666], 668: [663], 669: [663], 670: [668], 671: [647], 672: [663], 673: [672, 668], 674: [663]}
-        b = self.board([s.ticket_node(n, f'Part {n}', blocked_by=[blocker(x, 'CLOSED' if x < 665 else 'OPEN') for x in by]) for n, by in links.items()])
-        drawn = [[(st['number'], st['linked'], st['after']) for st in p['items']] for p in b.step(830)['tickets']['paths']]
-        self.assertEqual(drawn, [
-            [(665, True, []), (666, True, []), (667, False, [])],
-            [(668, True, []), (670, False, []), (672, True, []), (673, False, [668])],
-            [(669, False, [])], [(671, False, [])], [(674, False, [])]])
-        fold = self.fold(b)
-        self.assertEqual(re.findall(r'<li class="step \w+ linked"[^>]*data-number="(\d+)"', fold), ['665', '666', '668', '672'])
-        self.assertEqual(re.findall(r'After [^<]*', fold), ['After #668.'])
+    def test_a_step_is_one_more_than_the_highest_it_waits_on_and_each_ticket_says_what_it_waits_on(self):  # #767
+        links = {841: [], 842: [841], 843: [], 844: [842, 843], 845: [843]}
+        b = self.board([s.ticket_node(n, f'Part {n}', blocked_by=[blocker(x) for x in by]) for n, by in links.items()])
+        self.assertEqual(self.drawn(b), [('Step 1 at the same time', [841, 843]), ('Step 2 at the same time', [842, 845]), ('Step 3', [844])])
+        self.assertEqual(re.findall(r'After [^<]*', self.fold(b)), ['After #841.', 'After #843.', 'After #842, #843.'])
+        self.assertNotRegex(self.fold(b), r'\blinked\b|Path 1')
 
-    def test_one_that_waits_on_another_path_names_it(self):
-        b = self.board([s.ticket_node(n, f'Part {n}', blocked_by=[blocker(x) for x in by]) for n, by in (
-            (841, []), (842, [841]), (843, []), (844, [843]), (845, [842, 844]))])
-        self.assertEqual(text_of(self.fold(b)).count('After #842 (Path 1a).'), 1)
-        self.assertNotIn('Also waits on', text_of(self.fold(b)))
+    def test_steps_keep_their_numbers_as_tickets_close_or_are_dropped(self):
+        for reason, first in (('COMPLETED', [('Step 1', [841])]), ('NOT_PLANNED', [])):
+            b = self.board([s.ticket_node(841, 'One', 'CLOSED', reason=reason), s.ticket_node(842, 'Two', blocked_by=[blocker(841, 'CLOSED')])])
+            self.assertEqual(self.drawn(b), [*first, ('Step 2', [842])])
+
+    def test_many_links_do_not_hang_the_board(self):
+        b = self.board([s.ticket_node(n, 'Part', blocked_by=[blocker(x) for x in range(900, n)]) for n in range(900, 940)])
+        self.assertEqual(self.drawn(b)[-1], ('Step 40', [939]))
+
+    def test_a_loop_of_links_does_not_hang_the_board(self):
+        b = self.board([s.ticket_node(841, 'One', blocked_by=[blocker(842)]), s.ticket_node(842, 'Two', blocked_by=[blocker(841)])])
+        self.assertEqual(sorted(n for _, ns in self.drawn(b) for n in ns), [841, 842])
 
     def test_one_call_for_all_specs_once_a_tracker_read(self):
         b = self.board()
@@ -102,7 +109,7 @@ class Read(Spec):
 
     def test_a_dropped_ticket_is_no_part_of_it(self):
         got = self.board([s.ticket_node(832, 'Cut', 'CLOSED', reason='NOT_PLANNED'), self.TICKETS[3]]).step(830)['tickets']
-        self.assertEqual((got['built'], got['of'], len(got['paths'])), (0, 1, 1))
+        self.assertEqual((got['built'], got['of'], len(got['steps'])), (0, 1, 1))
 
     def test_an_agent_at_work_on_a_built_ticket_wins(self):  # #674's second part
         b = self.board(agents=[agent('b830-832b', 832)])
@@ -132,10 +139,10 @@ class Read(Spec):
             self.assertEqual([bq.landed(c, b, repo) for c, b in ((first, 'wicks-830'), (git('rev-parse', 'HEAD'), 'wicks-830'), ('be5b90f7', 'wicks-830'),
                                                                 (first, 'gone'))], [True, False, False, False])
 
-    def test_an_open_ticket_outside_the_spec_is_drawn_and_not_counted(self):
+    def test_an_open_ticket_outside_the_spec_is_named_not_drawn(self):  # drawn, its closing would move the steps' numbers (#767)
         b = self.board([s.ticket_node(835, 'Name', blocked_by=[blocker(870)])])
-        self.assertEqual(self.states(b), {870: bs.FREE, 835: bs.HELD})
-        self.assertEqual(b.step(830)['tickets']['of'], 1)
+        self.assertEqual((self.states(b), self.drawn(b)), ({835: bs.HELD}, [('Step 1', [835])]))
+        self.assertIn('Also waits on #870.', text_of(self.fold(b)))
 
     def test_one_that_is_on_the_road_already_is_named_with_its_path_not_drawn_twice(self):
         b = self.board([s.ticket_node(835, 'Name', blocked_by=[blocker(821)])], others=[s.issue_node(821, 'Lamp colours')])
@@ -155,18 +162,67 @@ class Read(Spec):
         self.assertNotIn('An agent does it', text_of(self.fold(b)))
 
 
+class BeingBuilt(Spec):
+    """A session builds the spec (#767): what it has not started yet starts by itself."""
+
+    def build(self, tickets=None, labels=None, assigned=(), blocked_by=(), **more):
+        tickets = tickets or self.TICKETS
+        flat = [open_node(830, 800, ['spec'])] + [
+            open_node(t['number'], 830, (labels or {}).get(t['number'], ['ready-for-agent']), ['me'] if t['number'] in assigned else ()) for t in tickets]
+        step = dict(s.issue_node(830, 'Spec: the wicks', labels=['spec'], blocked_by=blocked_by), subIssuesSummary={'total': len(tickets)})
+        return Board([step], flat, run_gh=lambda args: json.dumps({'data': {'i830': {'issue': {'subIssues': {'nodes': tickets}}}}}),
+                     **{'leads': [lead('lead-8', 830)], **more})
+
+    def test_a_ticket_not_started_starts_by_itself_free_or_held(self):
+        for more in ({}, {'leads': [], 'agents': [agent('b830-840', 840)]}):
+            b = self.build([*self.TICKETS, s.ticket_node(840, 'Wax')], **more)
+            self.assertEqual(step_words(b.page, 835), '#835 Name starts by itself')
+            self.assertEqual(step_words(b.page, 834), '#834 Pack starts by itself After #833.')
+            self.assertNotIn('free to start', text_of(self.fold(b)))
+            self.assertNotIn('work on #', text_of(self.fold(b)))
+
+    def test_with_no_session_on_the_spec_it_is_free_to_start(self):
+        self.assertEqual(step_words(self.build(leads=[]).page, 835), '#835 Name free to start ▸ An agent does it.')
+
+    def test_one_with_no_label_starts_by_itself_too(self):
+        self.assertNotIn('work on #', text_of(self.fold(self.build(labels={835: [], 834: []}))))
+
+    def test_one_that_needs_the_owner_says_what_to_type_only_at_its_turn(self):
+        b = self.build(labels={834: ['ready-for-human'], 835: ['ready-for-human']})
+        self.assertEqual(step_words(b.page, 834), '#834 Pack needs you when its turn comes After #833.')
+        self.assertNotIn('work on #834', text_of(self.fold(b)))
+        self.assertEqual(step_words(b.page, 835), '#835 Name free to start ▸ Type in a new session: work on #835')
+
+    def test_a_claimed_one_is_the_sessions_to_carry_on(self):
+        b = self.build(assigned=(834, 835))
+        self.assertIn('▸ The session on #830 carries on with it.', step_words(b.page, 835))
+        self.assertIn('▸ Waits on #833 Ticket 833.', step_words(b.page, 834))
+        for status in ('idle', 'stopped'):  # left before its turn
+            b = self.build(assigned=(834,), agents=[agent('b830-834', 834, status)])
+            self.assertNotIn('work on #', text_of(self.fold(b)), status)
+        for status in ('idle', 'stopped'):  # left at its turn: the session on the spec sees to it
+            b = self.build(assigned=(835,), agents=[agent('b830-835', 835, status)])
+            self.assertIn('The session on #830 carries on with it.', step_words(b.page, 835))
+            self.assertNotIn('work on #', text_of(self.fold(b)), status)
+
+    def test_one_that_needs_the_owner_waits_with_its_spec(self):
+        b = self.build(labels={835: ['ready-for-human']}, leads=[], agents=[agent('b830-833', 833)], blocked_by=[s.issue_node(821, 'Lamp colours')])
+        self.assertEqual(step_words(b.page, 835), '#835 Name needs you when its turn comes Also waits on #821 (Path 1).')
+        self.assertNotIn('work on #', text_of(self.fold(b)))
+
+
 class Drawn(Spec):
     def test_open_while_someone_is_on_the_spec_or_a_ticket_else_folded(self):
         for more, is_open in (({}, False), ({'leads': [lead('lead-8', 830)]}, True), ({'agents': [agent('a1', 835)]}, True)):
             self.assertEqual(self.fold(self.board(**more)).startswith('<details class="mini" data-fold="830" open>'), is_open)
 
-    def test_the_count_the_paths_and_each_tickets_words_and_icon(self):
+    def test_the_count_the_steps_and_each_tickets_words_and_icon(self):
         html = bqp.section(s.snapshot(quest=s.SPEC_QUEST))
         fold = re.search(r'<details class="mini".*?</details>', html, re.S).group(0)
         words = text_of(re.sub(r'<div class="tip".*?</div></div>', '', fold))
-        self.assertTrue(words.startswith('2 of 5 built Hide the tickets Show the tickets Path 3a #832 Cut the wicks #834 Dip the wicks'), words)
-        self.assertIn('#835 Pack the wicks Then: an agent does it. #836 Weigh the wicks Then: an agent does it. After #834.', words)
-        self.assertNotIn('Barrier', words)  # as picture A: the icon, the line and "After" say it; a free ticket is never behind one
+        self.assertTrue(words.startswith('2 of 5 built Hide the tickets Show the tickets Step 1 at the same time #832 Cut the wicks #833 Name the wicks Step 2 #834 Dip the wicks'), words)
+        self.assertIn('#835 Pack the wicks starts by itself After #834. #836 Weigh the wicks starts by itself After #834.', words)
+        self.assertNotIn('Barrier', words)  # the icon and "After" say it
         self.assertIn(bqp.ICON[bs.WORKING], fold)
         self.assertIn('Waits on: #834 Dip the wicks.', text_of(fold))
 
