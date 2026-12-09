@@ -83,6 +83,7 @@ VALUE_OPTIONS = set('''-u -U -g -C -D -h -p -r -t -T -n -s -k -L -P -d -a -I -E 
 TAKES_TEXT = {'env', 'eval', 'watch', 'flock', 'script', 'parallel', 'kf-suite-lock', *SHELLS}  # a command line as one word
 OWNERS_KEY = re.compile(r'(?<![\w.-])ck-owner(?![\w.-])')
 SOURCES = {'source', '.', *SHELLS}  # each runs a file it is given
+COPIES = {'ln', 'cp', 'install', 'rsync'}  # each makes a copy or a link that runs as ck-owner does
 AFTER = {'tail', 'head', 'cat', 'grep', 'echo', 'true', 'cd'}  # what may stand after a push to the app's repo: none of them writes a file
 
 GIT_VALUES = {'-C', '-c', '--git-dir', '--work-tree', '--namespace', '--config-env', '--attr-source'}
@@ -427,11 +428,12 @@ class App:
                 # what it runs comes from stdin, `xargs` or a variable: on a line that names ck-owner, it may be it
                 if (kind == 'stdin' or kind == 'text' and (given is None or given == '{}' or BLIND.search(given))) and OWNERS_KEY.search(whole):
                     return True
-        # its locked key, which gpg's own passphrase box would open with no word of what it runs, and a copy or link of it
+        # its locked key, which gpg's own passphrase box would open with no word of what it runs (also from a pipe on a line that
+        # names its folder), and a copy or link of it
         name = os.path.basename(plain[0]) if plain else call.name
-        if re.fullmatch(r'gpg\d?', name) and 'ck-owner' in ' '.join([*head, call.cwd]):
+        if re.fullmatch(r'gpg\d?', name) and ('ck-owner' in ' '.join([*head, call.cwd]) or re.search(r'\.config/+ck-owner', whole)):
             return True
-        if (name in ('ln', 'cp') or name == 'hash' and '-p' in plain) and any(names_it(w) for w in plain[1:] if not w.startswith('-')):
+        if (name in COPIES or name == 'hash' and '-p' in plain) and any(names_it(w) for w in plain[1:] if not w.startswith('-')):
             return True
         return bool(head and BLIND.search(head[0]) and self.may_be_it(head[0], whole))
 

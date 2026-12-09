@@ -439,7 +439,8 @@ class OwnersKeyTest(AppGuardCase):
         self.refuses('gpg --decrypt ~/.config/ck-owner/token.gpg', f'GH_TOKEN=$(gpg -d ~/.config/ck-owner/token.gpg) gh release list -R {APP}',
                      'gpg -d < "$HOME/.config/ck-owner/token.gpg"', 'cd ~/.config/ck-owner && gpg -d token.gpg', 'env gpg2 -d ~/.config/ck-owner/token.gpg',
                      'ln -sf ~/.local/bin/ck-owner /tmp/x && /tmp/x true', 'cp ~/.local/bin/ck-owner /tmp/y; /tmp/y true', 'hash -p ~/.local/bin/ck-owner x; x true',
-                     'cp -r ~/.config/ck-owner /tmp/k', 'sudo /usr/bin/gpg -d ~/.config/ck-owner/token.gpg', 'flock /tmp/l "$(which ck-owner)" true', why='Only the owner types `ck-owner`')
+                     'cp -r ~/.config/ck-owner /tmp/k', 'sudo /usr/bin/gpg -d ~/.config/ck-owner/token.gpg', 'flock /tmp/l "$(which ck-owner)" true',
+                     'cat ~/.config/ck-owner/token.gpg | gpg -d', 'install ~/.local/bin/ck-owner /tmp/x', 'rsync -a ~/.local/bin/ck-owner /tmp/', why='Only the owner types `ck-owner`')
         self.allows('ls -la ~/.config/ck-owner/', 'stat ~/.config/ck-owner/token.gpg', 'gpg --list-keys', 'cp README.md /tmp/x # ck-owner', 'ln -s a b; grep ck-owner x')
 
     def test_reading_or_naming_it_passes(self):
