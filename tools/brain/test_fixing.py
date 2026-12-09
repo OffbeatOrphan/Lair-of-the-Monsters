@@ -240,7 +240,7 @@ class OwnersDecisionTest(unittest.TestCase):
         self.assertEqual(tracker.labels, ['ready-for-human'])
         self.assertIn('`ready-for-human`', body)
         self.assertNotIn('ready-for-agent', body)
-        self.assertIn('nothing in KaijuFlow changes until the owner says yes', body)
+        self.assertIn('nothing in Codename: Kaiju changes until the owner says yes', body)
         self.assertIn('`posted-under-native-name` answered yes (wanted yes): nc: 주간 합창.S01E02', body)
         self.assertEqual(row['ticket']['filed'], ref)
 
@@ -261,7 +261,7 @@ class NotOursTest(unittest.TestCase):
                 self.assertEqual((f['action'], f['whose'], f.get('ticket'), f['fix']), ('workaround', whose, None, workaround))
                 self.assertEqual(tracker.filed, [])
                 self.assertFalse(os.path.exists(os.path.join(run_dir, fixing.DIR)))
-                self.assertIn(f'- unchecked-dead-season-pack ({whose}): not KaijuFlow\'s, no ticket; {workaround}.',
+                self.assertIn(f'- unchecked-dead-season-pack ({whose}): not Codename: Kaiju\'s, no ticket; {workaround}.',
                               '\n'.join(diagnosis.report_section(summary)))
 
     def test_a_failure_with_no_proved_cause_makes_no_fix(self):

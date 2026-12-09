@@ -24,13 +24,13 @@ from steplines import PLAY_STEPS, STEP_TAG, parse_step_lines, parse_ts, read_pla
 # A run plays KaijuFlow, and with --one-page its one-page side (#185). Upstream and AltMount direct are the sides of
 # the runs before #185, named here only so an earlier or archived run still reads as it was (#187).
 SIDE_NAMES = {
-    'kaijuflow': 'KaijuFlow',
+    'kaijuflow': 'Codename: Kaiju',
     'uu': 'Upstream',
     'altmount-addon': "AltMount direct",
-    'kaijuflow-1page': 'KaijuFlow, one page per indexer',
+    'kaijuflow-1page': 'Codename: Kaiju, one page per indexer',
 }
-SHORT_NAMES = {'kaijuflow': 'KaijuFlow',
-               'kaijuflow-1page': 'KaijuFlow with one page per indexer'}  # the sides as a short run's text names them (GLOSSARY)
+SHORT_NAMES = {'kaijuflow': 'Codename: Kaiju',
+               'kaijuflow-1page': 'Codename: Kaiju with one page per indexer'}  # the sides as a short run's text names them (GLOSSARY)
 RUN_ORDER = [('cold', 1), ('warm', 1), ('cold', 2), ('warm', 2)]
 CAUSES = [('indexer_limit', 'Indexer limit'), ('backend_rejection', 'Backend rejection'),
           ('failure_video', 'Failure video'), ('other', 'Other'), ('not_recorded', 'Not recorded')]
@@ -67,24 +67,24 @@ def judged_regenerations(outcome):
 PLAY_CHECK = 'play_check'  # one line per Source the Play-time check checked (#190): Best checks several, a list entry one
 
 COLUMN_HELP = {
-    'Side': 'KaijuFlow, or KaijuFlow with one page per indexer (`--one-page`).',
+    'Side': 'Codename: Kaiju, or Codename: Kaiju with one page per indexer (`--one-page`).',
     'Run': 'Cold 1 and Cold 2 start from an empty Backend (nothing imported yet); Warm 1 and Warm 2 follow right after, '
            'so the Backend already knows the titles. The number is the first or second time the whole round was done.',
-    'Search': 'seconds from asking for the Stream list of a title until the list arrived, KaijuFlow\'s health checks '
+    'Search': 'seconds from asking for the Stream list of a title until the list arrived, Codename: Kaiju\'s health checks '
               'included.',
-    'NZB fetch': 'seconds to download the chosen Source\'s NZB file from the indexer stand-in, from KaijuFlow\'s own '
+    'NZB fetch': 'seconds to download the chosen Source\'s NZB file from the indexer stand-in, from Codename: Kaiju\'s own '
                  'step lines; "-" when they show none.',
-    'Import': 'seconds the Backend needed to take the NZB in and make the video ready: KaijuFlow\'s own timing, to the '
+    'Import': 'seconds the Backend needed to take the NZB in and make the video ready: Codename: Kaiju\'s own timing, to the '
               'millisecond. "-" means it showed no figure.',
     'First byte': 'seconds from pressing play on the top pick until the first piece of video arrived. This is the '
                   'whole start and includes the NZB fetch and the import.',
-    'Indexer wait': 'KaijuFlow only: seconds spent waiting for indexers during the search (the slowest indexer, its '
+    'Indexer wait': 'Codename: Kaiju only: seconds spent waiting for indexers during the search (the slowest indexer, its '
                     'pages added up; indexers are asked at the same time).',
     'Health checks': 'seconds spent checking whether Sources look downloadable (the checks of one list added up; '
                      'if they overlap, the real wait was shorter), plus the wait for the Play-time checks after the press '
-                     '(#190; checks run together count once). KaijuFlow only.',
-    'Unscramble': 'KaijuFlow only: seconds spent putting scrambled RAR parts in order before the import.',
-    'Backend probe': 'KaijuFlow only: seconds KaijuFlow waited for the Backend to deliver the first byte after the import.',
+                     '(#190; checks run together count once). Codename: Kaiju only.',
+    'Unscramble': 'Codename: Kaiju only: seconds spent putting scrambled RAR parts in order before the import.',
+    'Backend probe': 'Codename: Kaiju only: seconds Codename: Kaiju waited for the Backend to deliver the first byte after the import.',
     'Indexers': 'seconds of the search time that were the indexers\' answering time (for a replayed answer, the time the real '
                 'indexer took when it was recorded; indexers are asked at the same time, so the slowest one counts). '
                 '"-" means no stand-in log line was matched to the visit; 0 means the replay wait was off.',
@@ -103,12 +103,12 @@ COLUMN_HELP = {
     'Not recorded': 'failures where a miss can be the cause: the list came back empty after a request the recording does not hold, '
                     'or the NZB file of the top pick was not recorded. This says nothing about the side or the Source: top up the recording.',
     'Title': 'the film or episode asked for.',
-    'Top pick': 'the first Source in the side\'s list, the one that was played: its release name where KaijuFlow\'s own log '
+    'Top pick': 'the first Source in the side\'s list, the one that was played: its release name where Codename: Kaiju\'s own log '
                 'gives it, otherwise the text the side showed for it in its list. "-" means there was none: the side listed no Source.',
     'Size': 'the size of the top pick\'s file as the Backend served it, in GB of 1000 x 1000 x 1000 bytes. For a top pick that '
             'did not play it is the size the side states in its list, marked "listed": the indexer\'s figure for the post, '
-            'not the measured size of the file (KaijuFlow counts it in GB of 1024 x 1024 x 1024 bytes).',
-    'Sources': 'how many Sources the side listed (KaijuFlow\'s Best entry is none, #190).',
+            'not the measured size of the file (Codename: Kaiju counts it in GB of 1024 x 1024 x 1024 bytes).',
+    'Sources': 'how many Sources the side listed (Codename: Kaiju\'s Best entry is none, #190).',
     'Result': '"plays" when the top pick delivered video on the first try; "played after N Regenerations, S s extra" when video '
               'arrived only after N imports failed, the top pick\'s own among them, and S seconds is what those imports took; '
               'otherwise the failure kind and a short note.',
@@ -781,7 +781,7 @@ def diff_runs(prev, cur, nulls=None):
     out += lines[:60] + ([f'... and {len(lines) - 60} more setting differences'] if len(lines) > 60 else [])
     if (prev.get('commit'), prev.get('dirty')) != (cur.get('commit'), cur.get('dirty')):
         dirty = ' (uncommitted changes)' if cur.get('dirty') else ''
-        out.append(f"KaijuFlow code: {prev.get('commit')} -> {cur.get('commit')}{dirty}")
+        out.append(f"Codename: Kaiju code: {prev.get('commit')} -> {cur.get('commit')}{dirty}")
     for key, label in (('titles', 'Titles'), ('indexers', 'Indexers'), ('sides', 'Sides')):
         a, b = prev.get(key, []), cur.get(key, [])
         if [x for x in b if x not in a]:
@@ -793,7 +793,7 @@ def diff_runs(prev, cur, nulls=None):
     if compared:
         out += top_pick_changes(picks_before, picks_now)
     if not out:
-        out.append(f"Nothing changed in the settings, KaijuFlow code, titles, indexers{', sides or top picks' if compared else ' or sides'}.")
+        out.append(f"Nothing changed in the settings, Codename: Kaiju code, titles, indexers{', sides or top picks' if compared else ' or sides'}.")
     try:  # the time of day of both runs is always listed (indexers can answer differently by time of day)
         out.append(f"Time of day: previous run {_stamp(parse_ts(prev['started']))}, this run {_stamp(parse_ts(cur['started']))}")
     except (KeyError, ValueError):
@@ -1040,7 +1040,7 @@ def render_report(run, changes, opening=None):
     g = _groups(run)
     lists = tagged(run['visits'])
     lines = [opening or answer_sentence(run), '',
-             f"Run: {run['name']}. KaijuFlow code {run.get('commit')}{' (with uncommitted changes)' if run.get('dirty') else ''}. "
+             f"Run: {run['name']}. Codename: Kaiju code {run.get('commit')}{' (with uncommitted changes)' if run.get('dirty') else ''}. "
              f"Started {run.get('started')}. {machine_sentence(run)}All times are medians over the titles of one round, in seconds; "
              "\"-\" means that side does not show the step from outside.", '',
              '## What changed since the last run', ''] + [f'- {c}' for c in changes] + ['']
@@ -1112,7 +1112,7 @@ def _cpu_field(field):
 LIST_WORK = [
     ('List (ms)', 'the list time as the runner saw it: from asking for the Stream list until it had arrived.',
      lambda v: None if v.get('list_s') is None else round(v['list_s'] * 1000)),
-    ('KaijuFlow (ms)', 'the list request inside KaijuFlow, from its `list` step line: from the request reaching the handler '
+    ('Codename: Kaiju (ms)', 'the list request inside Codename: Kaiju, from its `list` step line: from the request reaching the handler '
                        'until the answer was handed back.', _step_field('list')),
     ('Filters', 'dead marks and the user\'s filters (`list_filter`), the sort left out.', _step_field('list_filter')),
     ('Sort', 'the sort (`list_sort`).', _step_field('list_sort')),
@@ -1121,14 +1121,14 @@ LIST_WORK = [
                     '`fallback_group` before #443).', _step_field('regeneration_group')),
     ('Groups held', 'how many Regeneration groups that write saved.', _step_field('regeneration_group', 'groups')),
     ('Head start', 'starting the Head start, the part that runs before the answer (`head_start`).', _step_field('head_start')),
-    ('CPU', 'KaijuFlow\'s process CPU time during the request, its other work at the same time included (`list` line).',
+    ('CPU', 'Codename: Kaiju\'s process CPU time during the request, its other work at the same time included (`list` line).',
      _step_field('list', 'cpu_ms')),
     ('GC', 'garbage-collection pauses during the request (`list` line).', _step_field('list', 'gc_ms')),
     ('Loop delay', 'the longest event-loop delay during the request (`list` line): other work holding the loop.',
      _step_field('list', 'loop_max_ms')),
     ('Busy', 'the share of the request\'s time the event loop was busy, 0 to 1 (`list` line).', _step_field('list', 'elu')),
-    ('Heap (MB)', 'KaijuFlow\'s heap in use as the request ended (`list` line).', _step_field('list', 'heap_mb')),
-    ('KaijuFlow container CPU', 'CPU the KaijuFlow container used while the list was asked for, by its cgroup, read by the runner.',
+    ('Heap (MB)', 'Codename: Kaiju\'s heap in use as the request ended (`list` line).', _step_field('list', 'heap_mb')),
+    ('Codename: Kaiju container CPU', 'CPU the Codename: Kaiju container used while the list was asked for, by its cgroup, read by the runner.',
      _cpu_field('kaijuflow_ms')),
     ('AltMount CPU', 'CPU the AltMount container used in the same time.', _cpu_field('altmount_ms')),
     ('Machine CPU', 'CPU the whole machine used in the same time, every core added up (/proc/stat).', _cpu_field('machine_ms')),
@@ -1153,8 +1153,8 @@ def list_work_section(run):
                 rows.append([SIDE_NAMES[side], _run_label(phase, rnd)]
                             + [_work_cell(median([x for x in (read(v) for v in vs) if x is not None])) for _, _, read in LIST_WORK])
     out = ['## The list\'s own work', '',
-           'Where a Stream list\'s time goes inside KaijuFlow, and what its process and the machine did meanwhile, from '
-           'KaijuFlow\'s list step lines and the runner\'s CPU readings (#249). Milliseconds, medians over the titles of a round.', '']
+           'Where a Stream list\'s time goes inside Codename: Kaiju, and what its process and the machine did meanwhile, from '
+           'Codename: Kaiju\'s list step lines and the runner\'s CPU readings (#249). Milliseconds, medians over the titles of a round.', '']
     out += _table(['Side', 'Run'] + cols, rows) + ['']
     warm = [v for v in visits if v['phase'] == 'warm']
     if warm:
@@ -1298,7 +1298,7 @@ def time_section(run):
     out += _table(['Pass', 'Round', 'Started (UTC)', 'Reset before it (s)', 'Plays', 'Round (s)', 'Round (minutes)'],
                   _round_rows(rounds, resets))
     out += ['',
-            '- **Pass**: KaijuFlow is played title by title in one pass; the one-page side has its own pass after it.',
+            '- **Pass**: Codename: Kaiju is played title by title in one pass; the one-page side has its own pass after it.',
             '- **Round**: the cold or warm round of every side of the pass, played together, from the first play to the end '
             'of the pause after the last play. The reset before a cold round is not part of it.', '']
     return out

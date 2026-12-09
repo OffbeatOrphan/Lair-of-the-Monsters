@@ -64,19 +64,19 @@ def mark(version):
 
 
 def tell(env, command, new, ours):
-    body = (f"@{env['GITHUB_REPOSITORY_OWNER']} AltMount {new} is out. KaijuFlow uses {ours} and stays on it: nothing "
+    body = (f"@{env['GITHUB_REPOSITORY_OWNER']} AltMount {new} is out. Codename: Kaiju uses {ours} and stays on it: nothing "
             f'has changed by itself.\n\nWhat is new in it: https://github.com/{ALTMOUNT}/releases/tag/{new}\n\n'
-            'Say the words below in any KaijuFlow session when you want it tried. The session first asks your go for '
-            'the full check; KaijuFlow moves to the new AltMount only after that check passes (ADR 0011). To skip this '
-            f'version, close this issue: it is not told again.\n\nSay: `test KaijuFlow with AltMount {new}`\n\n{mark(new)}\n')
+            'Say the words below in any Codename: Kaiju session when you want it tried. The session first asks your go for '
+            'the full check; Codename: Kaiju moves to the new AltMount only after that check passes (ADR 0011). To skip this '
+            f'version, close this issue: it is not told again.\n\nSay: `test Codename: Kaiju with AltMount {new}`\n\n{mark(new)}\n')
     url = gh(command, 'issue', 'create', '--repo', env['GITHUB_REPOSITORY'], '--label', 'chore',
-             '--title', f'AltMount {new} is out (KaijuFlow uses {ours})', '--body', body)
+             '--title', f'AltMount {new} is out (Codename: Kaiju uses {ours})', '--body', body)
     print(f'AltMount {new} is out: told in {url.strip()}')
 
 
 def watch(env, root, command):
     ours, versions = pinned(root), published(command)
-    print(f'KaijuFlow uses AltMount {ours}; the newest is {versions[-1]}.')
+    print(f'Codename: Kaiju uses AltMount {ours}; the newest is {versions[-1]}.')
     # Not `gh issue list --label`: it asks GitHub's search, which can miss an issue made just now
     told = [i['body'] or '' for i in
             pages(command, f"repos/{env['GITHUB_REPOSITORY']}/issues?state=all&per_page=100&creator=github-actions%5Bbot%5D")]

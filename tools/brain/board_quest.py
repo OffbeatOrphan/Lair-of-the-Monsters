@@ -492,7 +492,7 @@ def read_quest(maps, extra=None, now=None, agents=(), leads=None, issues=None, s
         on = any(sub['number'] == key for sub in m['subIssues']['nodes'])
         story = (on_map + (f', {after(done_bl)}' if done_bl else '') + '.') if on else ''
         if key in merged:
-            story = f"Built: it goes into KaijuFlow with the rest of #{m['number']}."
+            story = f"Built: it goes into Codename: Kaiju with the rest of #{m['number']}."
         return {'kind': 'step', 'number': key, 'title': title(key), 'purpose': purpose(node.get('body')),
                 'url': node.get('url') or '', 'state': st, 'what_to_do': todo, 'story': story, 'waits_on': waits, 'turn': turn,
                 'closed_at': node.get('closedAt'), 'since': board_who.since(key, issues) if st == bs.CLAIMED else None}

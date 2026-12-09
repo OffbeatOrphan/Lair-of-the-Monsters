@@ -325,6 +325,6 @@ def report_lines(drill, error=None):
                         if any(m['result'] == 'proved fixed' for m in drill['marks']) else 'Played in a batch, before its fix was merged: this play proves nothing.']
     lines += ['', f'{record}; commit them.']
     if any(m['result'] == 'reopened' and any(r['result'] == 'proved' for r in m['recipe']) for m in drill['marks']):
-        lines.append('Then `python3 -I tools/brain/diagnosis.py fix <this folder>` files the new fix ticket of a KaijuFlow '
+        lines.append('Then `python3 -I tools/brain/diagnosis.py fix <this folder>` files the new fix ticket of a Codename: Kaiju '
                      'cause reopened here (its cause proved again).')
     return lines

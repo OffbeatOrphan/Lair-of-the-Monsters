@@ -23,7 +23,7 @@ class NoNodeModulesTest(unittest.TestCase):
         with unittest.mock.patch.object(kaijuflow_code, 'REPO', repo):
             with self.assertRaises(RuntimeError) as caught:
                 kaijuflow_code.call(MODULE, 'altMountReadsEpisode', [['Show.S01E02.1080p.mkv', 1, 2]])
-        self.assertEqual(str(caught.exception), "KaijuFlow's altMountReadsEpisode could not run: tsx could not load; "
+        self.assertEqual(str(caught.exception), "Codename: Kaiju's altMountReadsEpisode could not run: tsx could not load; "
                                                 f"run `npm ci` in {repo} first (tsx is a dev dependency)")
 
 

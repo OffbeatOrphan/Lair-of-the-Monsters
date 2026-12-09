@@ -114,7 +114,7 @@ class EverydayPreflightTest(unittest.TestCase):
         world = EverydayWorld(self.cfg)
         code, text = run_command(self.cfg, world)
         self.assertEqual(code, 1, text)
-        self.assertIn('The everyday KaijuFlow (kaijuflow-altmount, kaijuflow-app) is running', text)
+        self.assertIn('The everyday Codename: Kaiju (kaijuflow-altmount, kaijuflow-app) is running', text)
         self.assertIn(FLAG, text)
         self.assertIn("only on the owner's word", text)
         self.assertEqual(world.docker.verbs('stop', 'start'), [])
@@ -159,7 +159,7 @@ class EverydayPreflightTest(unittest.TestCase):
         world = EverydayWorld(cfg)
         code, text = run_command(cfg, world)
         self.assertEqual(code, 0, text)
-        self.assertIn('The everyday KaijuFlow (kaijuflow-altmount, kaijuflow-app) is running: '
+        self.assertIn('The everyday Codename: Kaiju (kaijuflow-altmount, kaijuflow-app) is running: '
                       'a check with ' + FLAG + ' stops it', text)
         self.assertEqual(world.docker.verbs('stop', 'start'), [])
 
@@ -167,7 +167,7 @@ class EverydayPreflightTest(unittest.TestCase):
         world = EverydayWorld(self.cfg, docker=FakeDocker(fail={'ps': 'Cannot connect to the Docker daemon'}))
         code, text = run_command(self.cfg, world)
         self.assertEqual(code, 1, text)
-        self.assertIn('Docker could not be asked whether the everyday KaijuFlow runs (docker: Cannot connect to the Docker '
+        self.assertIn('Docker could not be asked whether the everyday Codename: Kaiju runs (docker: Cannot connect to the Docker '
                       'daemon)', text)
 
 
@@ -258,7 +258,7 @@ class EverydayCheckTest(unittest.TestCase):
         self.assertEqual(set(world.during_plays), {()})  # and stopped through every play
         self.assertEqual(sorted(world.docker.verbs('stop')[0][2:]), ['kaijuflow-altmount', 'kaijuflow-app'])
         note = self.note()
-        self.assertIn('the everyday KaijuFlow (kaijuflow-altmount, kaijuflow-app) stopped by the '
+        self.assertIn('the everyday Codename: Kaiju (kaijuflow-altmount, kaijuflow-app) stopped by the '
                       f'check ({FLAG})', note)
         self.assertIn('started again', note)
         self.assert_started_again(world)
@@ -306,7 +306,7 @@ class EverydayCheckTest(unittest.TestCase):
             code, out = run_check(self.cfg, world)
         self.assertEqual(code, brainrun.EXIT_INTERRUPTED, out)
         self.assert_started_again(world)
-        self.assertIn('The everyday KaijuFlow was started again', out)
+        self.assertIn('The everyday Codename: Kaiju was started again', out)
         meta = json.loads(read(os.path.join(self.folder, 'meta.json')))
         self.assertEqual((meta['status'], meta['stopped']['signal']), ('stopped', 'SIGTERM'))
 
@@ -352,7 +352,7 @@ class EverydayCheckTest(unittest.TestCase):
         code, out = run_check(self.cfg, world)
         self.assertEqual(code, 1, out)
         self.assertNotIn('Traceback', out)
-        self.assertIn('The everyday KaijuFlow could not be stopped (docker: Error response from daemon: cannot stop '
+        self.assertIn('The everyday Codename: Kaiju could not be stopped (docker: Error response from daemon: cannot stop '
                       'container)', out)
         self.assertEqual((world.during_plays, world.setup.pinged), ([], []))  # no play, and no indexer searched
         self.assertFalse(os.path.exists(self.folder))  # a refused preflight makes no check folder
@@ -369,7 +369,7 @@ class EverydayCheckTest(unittest.TestCase):
         self.assertFalse(os.path.exists(self.folder))
         self.assertEqual(world.docker.running('kaijuflow'), ['kaijuflow-altmount', 'kaijuflow-app'])
         self.assertEqual([sorted(c[2:]) for c in world.docker.verbs('start')], [['kaijuflow-altmount', 'kaijuflow-app']])
-        self.assertIn('The everyday KaijuFlow was started again (kaijuflow-altmount, kaijuflow-app)', out)
+        self.assertIn('The everyday Codename: Kaiju was started again (kaijuflow-altmount, kaijuflow-app)', out)
         self.assertEqual(world.during_plays, [])
 
     def test_a_preflight_that_refuses_before_the_stop_stops_nothing(self):

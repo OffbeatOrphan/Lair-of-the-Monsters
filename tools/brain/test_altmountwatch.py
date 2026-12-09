@@ -80,7 +80,7 @@ class AltMountWatch(unittest.TestCase):
         github = FakeGitHub([release('v0.5.0')] + REAL)
         self.assertEqual(self.watch(github)[0], 0)
         self.assertEqual(self.watch(github)[0], 0)  # the next day
-        self.assertEqual([i['title'] for i in github.issues], ['AltMount v0.5.0 is out (KaijuFlow uses v0.4.0)'])
+        self.assertEqual([i['title'] for i in github.issues], ['AltMount v0.5.0 is out (Codename: Kaiju uses v0.4.0)'])
         body = github.issues[0]['body']
         self.assertIn('@OffbeatOrphan', body)
         self.assertIn('https://github.com/kipsilabs/altmount/releases/tag/v0.5.0', body)

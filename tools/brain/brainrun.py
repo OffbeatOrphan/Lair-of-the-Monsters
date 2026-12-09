@@ -638,7 +638,7 @@ def docker_verb(verb, names, command):
 
 def everyday_text(names, the='The'):
     """The everyday KaijuFlow named with its running containers, as a sentence starts (or `the='the'` within one)."""
-    return f"{the} everyday KaijuFlow ({', '.join(names)})"
+    return f"{the} everyday Codename: Kaiju ({', '.join(names)})"
 
 
 def build_inputs_changed(repo, since, run=subprocess.run, to='HEAD'):
@@ -1344,7 +1344,7 @@ def version_problems(number, io, seen=None):
     if not holds_fingerprint(v['codename_kaiju'], io.test_image_fingerprints()):
         error = io.download_image(v['codename_kaiju'])
         if error:
-            return [f"KaijuFlow's image of Version {number} ({v['codename_kaiju']}) could not be downloaded (docker: {error}): "
+            return [f"Codename: Kaiju's image of Version {number} ({v['codename_kaiju']}) could not be downloaded (docker: {error}): "
                     'check that the network is up and that the image can be read (docker login ghcr.io, or the package '
                     'made public).']
         got = io.test_image_fingerprints()
@@ -1388,7 +1388,7 @@ def everyday_problems(cfg, io, seen=None, stop=None):
     try:
         names = io.everyday_containers()
     except EverydayUnknown as e:
-        return [f'Docker could not be asked whether the everyday KaijuFlow runs (docker: {e}): check that Docker is up '
+        return [f'Docker could not be asked whether the everyday Codename: Kaiju runs (docker: {e}): check that Docker is up '
                 '(docker ps) and run the preflight again.']
     if not names:
         return []
@@ -1400,7 +1400,7 @@ def everyday_problems(cfg, io, seen=None, stop=None):
             return [refused]
         error = stop(names) if stop else None
         if error:
-            return [f'The everyday KaijuFlow could not be stopped (docker: {error}), so the check played nothing: stop it '
+            return [f'The everyday Codename: Kaiju could not be stopped (docker: {error}), so the check played nothing: stop it '
                     f"yourself (docker stop {' '.join(names)}) and run the check again."]
         return []
     return [f"{everyday_text(names)} is running, and a check beside it would share the Usenet provider's connections and "
@@ -1453,7 +1453,7 @@ def copies_problems(cfg, io, rep, readable):
         for r in rep['indexers'][s]:
             if testbed.standin_slug(r['url'], port) is None:
                 problems.append(f'{r["name"]} in {titles[s]} points at {r["url"]}, not the indexer stand-in{what}: change the address '
-                                f"in KaijuFlow's indexer settings to http://{testbed.STANDIN_HOST}:{port}/<indexer> so no test can reach a "
+                                f"in Codename: Kaiju's indexer settings to http://{testbed.STANDIN_HOST}:{port}/<indexer> so no test can reach a "
                                 'real indexer.')
                 what = ''
 
@@ -1515,7 +1515,7 @@ def machine_problems(cfg, io):
         mine, unread = io.machine_addresses(), None
     except LookupFailed as e:
         mine, unread = [], str(e)
-        problems.append(f"This machine's addresses cannot be read ({unread}), so HOST_IP in {env} and KaijuFlow's altmountUrl cannot "
+        problems.append(f"This machine's addresses cannot be read ({unread}), so HOST_IP in {env} and Codename: Kaiju's altmountUrl cannot "
                         'be checked: check that ip -j addr show works.')
     others = [str(a) for a in mine if not a.is_loopback and not a.is_link_local]
     shown = _list(others) if others else 'only loopback and link-local ones'
@@ -1527,12 +1527,12 @@ def machine_problems(cfg, io):
                         f'set it to the current one, then start the test copies again ({TESTBED} up).')
     host = pinned['altmount_host']
     if pinned['altmount_url'] == 'missing':
-        problems.append("KaijuFlow's config has no altmountUrl, so it cannot reach its AltMount: set it, with the owner's go.")
+        problems.append("Codename: Kaiju's config has no altmountUrl, so it cannot reach its AltMount: set it, with the owner's go.")
     elif pinned['altmount_url'] == 'no host':
-        problems.append("KaijuFlow's altmountUrl names no host (it needs the form http://<address>:<port>), so it cannot reach its "
+        problems.append("Codename: Kaiju's altmountUrl names no host (it needs the form http://<address>:<port>), so it cannot reach its "
                         "AltMount: fix it, with the owner's go.")
     elif not unread and _address(host) and _address(host) not in mine:
-        problems.append(f"KaijuFlow's altmountUrl points at {host}, which is not an address this machine has now ({shown}), so "
+        problems.append(f"Codename: Kaiju's altmountUrl points at {host}, which is not an address this machine has now ({shown}), so "
                         "every play would fail: change it to the current address, with the owner's go.")
 
     # 9. the router answers Newshosting's name with a real address, not its sinkhole (#217)
@@ -1670,7 +1670,7 @@ def preflight_command(cfg, io):
 
 def version_line(v):
     """The preflight's line naming the Version a check runs on (#558): its number, commit and both fingerprints."""
-    return (f"The test image is Version {v['version']}'s (commit {v['commit'][:7]}): KaijuFlow {v['codename_kaiju']}, "
+    return (f"The test image is Version {v['version']}'s (commit {v['commit'][:7]}): Codename: Kaiju {v['codename_kaiju']}, "
             f"with AltMount {v['altmount']} in the test copy.")
 
 
@@ -2041,7 +2041,7 @@ def play_check(cfg, io, kind, steps):
                     if not role:  # a drawn title's play (or its replacement's), not a next episode's or one stopped early
                         check['titles_done'] += 1
                         say(titles_line(check))
-                    _check_cap(io, {'limit': v['limit'], 'side': 'KaijuFlow', 'title': title[2], 't_end': v['t_end']}, since=started)
+                    _check_cap(io, {'limit': v['limit'], 'side': 'Codename: Kaiju', 'title': title[2], 't_end': v['t_end']}, since=started)
                     return v
 
                 left = []  # the lists a viewer's step left, judged once the next list was asked for
@@ -2164,14 +2164,14 @@ def start_everyday_after_check(io, check, say):
     error = io.start_everyday(names)
     at = br.iso(io.now())
     if error:
-        line = (f'The everyday KaijuFlow could not be started again (docker: {error}): start it with docker start '
+        line = (f'The everyday Codename: Kaiju could not be started again (docker: {error}): start it with docker start '
                 f"{' '.join(names)}.")
         try:
             io.alert(f"{line} The check {check['folder'] or 'refused by its preflight'} stopped it.")
         except Exception:  # noqa: BLE001  (the line below says it anyway)
             pass
     else:
-        line = f"The everyday KaijuFlow was started again ({', '.join(names)})."
+        line = f"The everyday Codename: Kaiju was started again ({', '.join(names)})."
     if check.get('dir'):
         _append(os.path.join(check['dir'], EVERYDAY_NOTE), f'{line} ({at})\n')
     say(line)
@@ -2495,14 +2495,14 @@ def build_parser():
     ap.add_argument('--cases', default=caselog.CASES,
                     help='check --quick and drill: the Case logs of failures with no proved cause (default %(default)s, #287)')
     ap.add_argument('--tickets-dry-run', action='store_true',
-                    help='check --quick and drill: write the fix tickets of proved KaijuFlow causes into the check folder, file none (#288)')
+                    help='check --quick and drill: write the fix tickets of proved Codename: Kaiju causes into the check folder, file none (#288)')
     ap.add_argument('--ledger', help='check --quick only: the titles already played (default <runs root>/titles-played.json)')
     ap.add_argument('--version', help="check, drill and preflight: run on this Version's image (#558, ADR 0018), 0.1.0 or "
                     '0.1.0-test.1: its Version file read from its GitHub Release (draft or published), its image downloaded by '
                     "its fingerprint and made the test image, never built here; refused when the test copy's AltMount is not "
                     "the Version's")
     ap.add_argument('--stop-everyday-kaijuflow', dest='stop_everyday', action='store_true',
-                    help="check, drill and preflight, only on the owner's word: the check stops the everyday KaijuFlow "
+                    help="check, drill and preflight, only on the owner's word: the check stops the everyday Codename: Kaiju "
                     'when it runs, writes so in its folder, and starts it again when the check '
                     "ends, however it ends (#560, ADR 0018); never one of --fix's fixes. The preflight alone stops nothing")
     return ap
@@ -2554,7 +2554,7 @@ def main(argv):
             ap.error('--rebuild-image builds the test image from a commit, and --version downloads a Version\'s image, '
                      'never built here: use one of them')
     if a.stop_everyday and a.cmd in ('usage', 'stop'):
-        ap.error(f'{EVERYDAY_FLAG} goes with a check, a drill-down or the preflight: {a.cmd} never stops the everyday KaijuFlow')
+        ap.error(f'{EVERYDAY_FLAG} goes with a check, a drill-down or the preflight: {a.cmd} never stops the everyday Codename: Kaiju')
     if a.cmd == 'stop':
         if not a.by_owner:
             ap.error('stop needs --by-owner: it marks the check stopped by the owner on purpose, and the status board leaves it out')

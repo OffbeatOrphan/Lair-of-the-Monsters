@@ -136,7 +136,7 @@ class KfNext(unittest.TestCase):
     def test_the_new_lead_is_sent_to_its_lead_file_not_to_the_index_its_page_gave_it(self):
         self.starts('work on #830')
         line = next(c for c in self.calls() if c[:2] == ['agent', 'prompt'])[3]
-        self.assertTrue(line.startswith('KaijuFlow task: work on #830. '), line)
+        self.assertTrue(line.startswith('Codename: Kaiju task: work on #830. '), line)
         self.assertIn('read only your own lead file', line)
         self.assertIn('no start page: ~/kaijuflow-notes/NEXT_SESSION.md first', line)
 

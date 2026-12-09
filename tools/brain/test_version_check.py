@@ -177,7 +177,7 @@ class VersionPreflightTest(unittest.TestCase):
                 self.assertEqual([c for c in world.commands if c[0] == 'docker'], [])
     def test_an_image_that_cannot_be_downloaded_is_refused_with_dockers_words(self):
         world = VersionWorld(self.cfg, docker=FakeDocker(images={'kaijuflow:test': []}))
-        self.assert_refused(world, f"KaijuFlow's image of Version {NUMBER} ({KF}) could not be downloaded (docker: Error "
+        self.assert_refused(world, f"Codename: Kaiju's image of Version {NUMBER} ({KF}) could not be downloaded (docker: Error "
                                    'response from daemon: manifest unknown', 'docker login ghcr.io')
         self.assertEqual(world.docker.images['kaijuflow:test'], [])  # the image built here is left as it was
 
@@ -270,7 +270,7 @@ class VersionCheckTest(unittest.TestCase):
         self.assertEqual(meta['version'], {'version': NUMBER, 'commit': VERSION_COMMIT, 'codename_kaiju': KF, 'altmount': AM})
         self.assertEqual(meta['commit'], VERSION_COMMIT)  # the Version's commit, not a label of an image built here
         report = read(os.path.join(self.folder, 'report.md'))
-        self.assertIn(f'Version {NUMBER}, commit {VERSION_COMMIT}: KaijuFlow {KF}, AltMount {AM}.', report)
+        self.assertIn(f'Version {NUMBER}, commit {VERSION_COMMIT}: Codename: Kaiju {KF}, AltMount {AM}.', report)
 
     def test_a_check_without_a_version_records_none(self):
         cfg = check_cfg(self)

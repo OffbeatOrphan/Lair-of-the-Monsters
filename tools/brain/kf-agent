@@ -74,7 +74,7 @@ read -r pane tab_id < <(echo "$made" | py "print(d['result']['root_pane']['pane_
 fail() { herdr pane close "$pane" >/dev/null 2>&1; die "$*"; }
 herdr agent start "$name" --kind claude --pane "$pane" -- --model "$model" --effort "$effort" --dangerously-skip-permissions "${slim[@]}" \
   >/dev/null 2>&1 || { herdr pane read "$pane" 2>/dev/null | grep -qi 'trust' \
-    && fail "claude stopped at the folder-trust question in $cwd: start agents in a folder Claude trusts (a KaijuFlow worktree under ~/code)"; \
+    && fail "claude stopped at the folder-trust question in $cwd: start agents in a folder Claude trusts (a worktree of the Lair under ~/code)"; \
     fail "claude did not start in pane $pane"; }
 printf '%s' "$prompt" | python3 -I "$here/kf_agent_record.py" "$name" --cwd "$cwd" ${ticket:+--ticket "$ticket"} \
   ${report:+--report "$report"} ${watch:+--watch "$watch"} \

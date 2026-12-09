@@ -350,7 +350,7 @@ class JudgeTest(unittest.TestCase):
     def test_nothing_to_play_needs_every_source_said_no(self):
         counted = qc.judge(visit(sources=0, best=False, steps=[{'step': 'list_filter', 'results': 12, 'kept': 0}]))
         self.assertEqual((counted['outcome'], counted['why']),
-                         ('nothing to play', "the list held no Source: KaijuFlow's search kept 12 Sources and its filters kept none"))
+                         ('nothing to play', "the list held no Source: Codename: Kaiju's search kept 12 Sources and its filters kept none"))
         dead = [{'step': 'play_check', 'title': f'Rel.{i}.2026', 'ok': False, 'status': 'blocked'} for i in range(3)]
         o = qc.judge(visit(sources=3, plays=False, steps=dead))
         self.assertEqual((o['outcome'], o['why']), ('nothing to play', 'every Source KaijuFlow looked at failed its check (3 of 3)'))
@@ -371,7 +371,7 @@ class JudgeTest(unittest.TestCase):
         o = qc.judge(visit(title=inception, sources=0, best=False, steps=[drunkenslug, *kept]),
                      indexers=['drunkenslug', 'ninjacentral'])
         self.assertEqual((o['outcome'], o['why']),
-                         ('nothing to play', "the list held no Source: KaijuFlow's search kept 0 Sources and its filters kept none; "
+                         ('nothing to play', "the list held no Source: Codename: Kaiju's search kept 0 Sources and its filters kept none; "
                                              'NinjaCentral did not answer its search'))
         o = qc.judge(visit(title=inception, sources=0, best=False, steps=[drunkenslug, *kept]),
                      indexers=['drunkenslug', 'ninjacentral', 'nzbgeek'])  # one more switched on and never asked: down too
@@ -386,14 +386,14 @@ class JudgeTest(unittest.TestCase):
         answered = [dict(kept[0], ok=True), kept[1]]
         o = qc.judge(visit(sources=0, best=False, steps=answered), indexers=['ninjacentral'])
         self.assertEqual((o['outcome'], o['why']),
-                         ('nothing to play', "the list held no Source: KaijuFlow's search kept 0 Sources and its filters kept none"))
+                         ('nothing to play', "the list held no Source: Codename: Kaiju's search kept 0 Sources and its filters kept none"))
         o = qc.judge(visit(sources=0, best=False, steps=answered[:1]), indexers=['ninjacentral'])  # no list_filter line
         self.assertEqual(o['outcome'], 'fail')
         self.assertIn('no list_filter line', o['why'])
 
     def test_a_list_that_did_not_come_or_has_no_best_entry_is_a_fail(self):
         o = qc.judge(visit(status=None, sources=0, best=False, note='timed out'))
-        self.assertEqual((o['outcome'], o['why']), ('fail', "KaijuFlow's list did not come: timed out"))
+        self.assertEqual((o['outcome'], o['why']), ('fail', "Codename: Kaiju's list did not come: timed out"))
         o = qc.judge(visit(best=False))
         self.assertEqual((o['outcome'], o['why']), ('fail', 'the list had no Best entry to press'))
 
@@ -754,7 +754,7 @@ class DrillDownJudgeTest(unittest.TestCase):
     def test_two_sources_of_one_name_both_blocked_are_nothing_to_play(self):
         # Soul Mate S01E71: two NZBs of the BLOOM pack, two play_check lines, both blocked (#346)
         o = self.judge(SOUL_MATE)
-        self.assertEqual((o['outcome'], o['why']), ('nothing to play', 'every Source KaijuFlow looked at failed its check (2 of 2)'))
+        self.assertEqual((o['outcome'], o['why']), ('nothing to play', 'every Source Codename: Kaiju looked at failed its check (2 of 2)'))
 
     def test_one_of_two_sources_of_one_name_checked_is_still_a_fail(self):
         def one_check(steps):
@@ -979,7 +979,7 @@ class AllowedWordTest(unittest.TestCase):
         text = qc.render_report(check_record(), [outcome('Pulp Fiction', release=self.PULP_CE, allowed_word=offer), outcome('B')])
         self.assertIn('## Allowed words offered\n\n'
                       '- `ce` (between the name and the year), offered by Pulp Fiction: Pulp.Fiction.CE.1994.INTERNAL.DVDRip.XviD-SChiZO '
-                      'played the right title (its video file Pulp.Fiction.1994.INTERNAL.DVDRip.XviD-SChiZO.avi fits; KaijuFlow made it '
+                      'played the right title (its video file Pulp.Fiction.1994.INTERNAL.DVDRip.XviD-SChiZO.avi fits; Codename: Kaiju made it '
                       'sure by: nzb video). Added through normal review: the tag lists of both copies of the strict rule '
                       '(tools/brain/quickcheck.py, src/parsers/searchFlow.ts) and a row in tests/fixtures/release-names/table.tsv.', text)
         none = qc.render_report(check_record(), [outcome('A'), outcome('B')])
@@ -1596,7 +1596,7 @@ class QuickCheckRunTest(unittest.TestCase):
         self.assertEqual(code, brainrun.EXIT_FAILS, out)
         self.assertIn('Fail: 1 of 5 titles failed (Second Film); 3 gave the right video, 1 had nothing to show.', out)
         report = read(os.path.join(cfg['runs_root'], '2026-11-25T100000Z-quick-check', 'report.md'))
-        self.assertIn('- Old Film: every Source KaijuFlow looked at failed its check (2 of 2).\n  - A: blocked\n  - B: blocked', report)
+        self.assertIn('- Old Film: every Source Codename: Kaiju looked at failed its check (2 of 2).\n  - A: blocked\n  - B: blocked', report)
         self.assertIn('### Quick check fail: Second Film', report)
         self.assertIn('| quick-check | FAIL |', read(os.path.join(cfg['runs_root'], 'INDEX.md')))
 
@@ -1617,7 +1617,7 @@ class QuickCheckRunTest(unittest.TestCase):
         self.assertEqual(code, brainrun.EXIT_FAILS, out)
         raw = json.loads(read(os.path.join(cfg['runs_root'], '2026-11-25T100000Z-quick-check', 'raw.json')))
         self.assertEqual(raw['outcomes'][3]['why'],
-                         "video came, but KaijuFlow's log names no release played, so the right title cannot be told")
+                         "video came, but Codename: Kaiju's log names no release played, so the right title cannot be told")
         waits = [c[1] for c in world.calls if c[0] == 'sleep' and c[1] != 5]
         self.assertAlmostEqual(sum(waits), brainrun.PLAYED_WAIT_S)  # the wait is bounded, then the log is read as it is
         self.assertEqual([c[1] for c in world.calls if c[0] == 'visit'], [t[1] for t in DRAWN])  # the check goes on
@@ -1808,7 +1808,7 @@ class QuickCheckRunTest(unittest.TestCase):
         code, out = run_check(cfg, world)
         self.assertEqual(code, brainrun.EXIT_INTERRUPTED, out)
         self.assertIn('No verdict: the check was stopped', out)
-        self.assertIn('2 of 5 plays had finished, and it stopped during the next one (KaijuFlow, cold, Old Film)', out)
+        self.assertIn('2 of 5 plays had finished, and it stopped during the next one (Codename: Kaiju, cold, Old Film)', out)
         raw = json.loads(read(os.path.join(cfg['runs_root'], '2026-11-25T100000Z-quick-check', 'raw.json')))
         self.assertEqual(len(raw['outcomes']), 2)
         self.assertRegex(progress_lines(os.path.join(cfg['runs_root'], '2026-11-25T100000Z-quick-check'))[-1],
@@ -2068,7 +2068,7 @@ class IndexerRuleTest(unittest.TestCase):
         have = {'kaijuflow': {'indexers[NinjaCentral].name': 'NinjaCentral', 'indexers[NinjaCentral].timeout': 15,
                               'indexers[altHUB].name': 'altHUB', 'indexers[altHUB].timeout': 8}}
         self.assertEqual(brainrun.setting_differences(expected, have), [
-            'KaijuFlow has indexers[altHUB].timeout set to 8, but the expected settings file says 15'
+            'Codename: Kaiju has indexers[altHUB].timeout set to 8, but the expected settings file says 15'
             ": change the test copy's config, or the file if the copy's value is the intended one."])
         have['kaijuflow']['indexers[altHUB].timeout'] = 15
         self.assertEqual(brainrun.setting_differences(expected, have), [])
@@ -2089,7 +2089,7 @@ class IndexerRuleTest(unittest.TestCase):
         with open(path, 'w') as f:
             json.dump(data, f)
         problems = brainrun.preflight(cfg, FakeWorld(cfg, allowance=PLENTY))
-        self.assertEqual([p.split(',')[0] for p in problems if '.timeout' in p], ['KaijuFlow has no indexers[NinjaCentral].timeout setting'])
+        self.assertEqual([p.split(',')[0] for p in problems if '.timeout' in p], ['Codename: Kaiju has no indexers[NinjaCentral].timeout setting'])
 
     def test_apply_writes_the_setting_into_every_indexer(self):
         td = make_copies(self)
@@ -2104,7 +2104,7 @@ class IndexerRuleTest(unittest.TestCase):
         with open(expected, 'w') as f:
             json.dump({'expected': [{'copies': ['kaijuflow'], 'settings': {'indexers[*].timeout': 15}}]}, f)
         lines = testbed.apply_expected(td, 'kaijuflow', expected, stamp='20261125T100000Z')
-        self.assertIn('KaijuFlow: 3 settings changed in config/config.json.', lines)
+        self.assertIn('Codename: Kaiju: 3 settings changed in config/config.json.', lines)
         with open(os.path.join(td, 'config', 'config.json')) as f:
             config = json.load(f)
         self.assertEqual([ix['timeout'] for ix in config['indexers']], [15] * 3)

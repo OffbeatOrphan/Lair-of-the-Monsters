@@ -67,7 +67,7 @@ def tmdb_getter(test_dir, http=real_http):
     except (OSError, ValueError):
         key = ''
     if not key:
-        raise TmdbError(f"There is no TMDB key in KaijuFlow's test copy ({test_dir}/config/config.json, "
+        raise TmdbError(f"There is no TMDB key in Codename: Kaiju's test copy ({test_dir}/config/config.json, "
                         'searchConfig.tmdbApiKey), so no ID can be checked.')
     bearer = len(key) > 40 or key.startswith('eyJ')  # a v4 read token, as src/idResolver.ts tells them apart
 
@@ -79,7 +79,7 @@ def tmdb_getter(test_dir, http=real_http):
         except ValueError:
             data = None
         if status == 401:
-            raise TmdbError('TMDB refused the key of KaijuFlow\'s test copy (HTTP 401), so no ID can be checked.')
+            raise TmdbError('TMDB refused the key of Codename: Kaiju\'s test copy (HTTP 401), so no ID can be checked.')
         return status, data
     return get
 

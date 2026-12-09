@@ -219,9 +219,9 @@ class IndexerCommandTest(unittest.TestCase):
         code, text = self.run_cmd('list')
         self.assertEqual(code, 0, text)
         self.assertEqual(text.splitlines(), [
-            'althub: not in the key file, KaijuFlow off; no daily limits.',
-            'drunkenslug: key file on, KaijuFlow on; no daily limits.',
-            'ninjacentral: key file on, KaijuFlow on; 2000 searches and 450 downloads a day (reset rolling-24h).'])
+            'althub: not in the key file, Codename: Kaiju off; no daily limits.',
+            'drunkenslug: key file on, Codename: Kaiju on; no daily limits.',
+            'ninjacentral: key file on, Codename: Kaiju on; 2000 searches and 450 downloads a day (reset rolling-24h).'])
 
     def test_agents_may_run_it(self):
         import guard

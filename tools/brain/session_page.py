@@ -33,7 +33,7 @@ from board_quest import done_list  # noqa: E402
 LIMIT = 2900
 NETWORK, LOCAL = 4, 1.5  # seconds a command gets; with the registered timeout of 10 s the page always gets out
 MILESTONE = ['gh', 'api', 'repos/{owner}/{repo}/issues?labels=milestone:current&state=open&per_page=100']
-HEAD = ('Where KaijuFlow stands, for this lead session (docs/agents/resume.md says what to do with it). This page is the '
+HEAD = ('Where Codename: Kaiju stands, for this lead session (docs/agents/resume.md says what to do with it). This page is the '
         "handoff note's index in short: do not read NEXT_SESSION.md as well, only the lead file of your own task. "
         'Start nothing from this page without the owner or a plan that gives the go.')
 LEAD_FILE = re.compile(r'leads/[\w.-]+\.md')

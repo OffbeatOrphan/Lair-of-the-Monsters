@@ -10,7 +10,7 @@
 #    kaijuflow-notes' origin/main, at most 4,000 characters each (notesize.py says what to save or trim; #669). Another
 #    lead's file never stops it: that lead saves it.
 # 2. Splits a pane beside the calling one in the repo, starts `claude --dangerously-skip-permissions` there and sends
-#    `KaijuFlow task: <task>`, pointing at the handoff note; presses Enter itself if herdr says the prompt stalled; checks the new session is working.
+#    `Codename: Kaiju task: <task>`, pointing at the handoff note; presses Enter itself if herdr says the prompt stalled; checks the new session is working.
 #    Run in a Claude Code session whose pane it will close, it also refuses during a live check or a merge, with a question
 #    to the owner open, and while something is typed in the input line or that line cannot be seen (`kf-compact --check`, #673).
 # 3. Prints the new pane, then closes the calling pane 20 s later (detached), so this session can say so first. The pane
@@ -61,7 +61,7 @@ herdr agent start "$name" --kind claude --pane "$pane" -- "${cargs[@]}" --settin
 # herdr's answer says whether the turn started: a result (activity seen, then settled: a short task already done) or
 # "timeout" (activity seen, still working) both mean it did; "agent_prompt_stalled" means the text sits in the input box.
 started() { echo "$1" | grep -q '"result"' || echo "$1" | grep -q '"code":"timeout"'; }
-line="KaijuFlow task: $task. Your start page lists the open leads: read only your own lead file in ~/kaijuflow-notes/leads/ (no start page: ~/kaijuflow-notes/NEXT_SESSION.md first). Read more only when the task needs it."; [ "$raw" = 1 ] && line="$task"
+line="Codename: Kaiju task: $task. Your start page lists the open leads: read only your own lead file in ~/kaijuflow-notes/leads/ (no start page: ~/kaijuflow-notes/NEXT_SESSION.md first). Read more only when the task needs it."; [ "$raw" = 1 ] && line="$task"
 sent=$(herdr agent prompt "$name" "$line" --wait --timeout 20000 2>&1)
 if ! started "$sent" && echo "$sent" | grep -q agent_prompt_stalled; then
   herdr agent send-keys "$name" enter >/dev/null 2>&1

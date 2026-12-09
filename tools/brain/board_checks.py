@@ -373,7 +373,7 @@ def _everyday_html(d):
     """Whether the allowance counts the everyday KaijuFlow (#650), as one line under its table."""
     said = (f'is not counted: {d["why"]}.' if d['why'] else
             f'is counted too: {_count(d["search"], "search", "searches")}, {_count(d["download"], "download", "downloads")}.')
-    return f'<p class="muted everyday">Your everyday KaijuFlow {_e(said)}</p>'
+    return f'<p class="muted everyday">Your everyday Codename: Kaiju {_e(said)}</p>'
 
 
 def _allowance_html(m):

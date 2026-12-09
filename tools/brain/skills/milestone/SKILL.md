@@ -83,7 +83,7 @@ What happens to everything open and at work, the current Milestone first. Run it
 
 1. **Gather:**
    - `sq look`: the live sessions and their agents, side quests, open PRs, the running check, the allowance;
-   - `herdr agent list`: sessions and agents `sq look` does not name, where the `cwd` is KaijuFlow's or one of its worktrees (the owner's other projects are left alone);
+   - `herdr agent list`: sessions and agents `sq look` does not name, where the `cwd` is the Lair's clone or one of its worktrees (the owner's other projects are left alone);
    - work that is not in `main` yet, whether someone is on it or not: the open PRs and the integration branches (`git fetch`, then `git for-each-ref --no-merged origin/main --sort=-committerdate --format='%(committerdate:short) %(refname:short)' refs/remotes/origin`);
    - work that is only on this laptop:
      ```sh

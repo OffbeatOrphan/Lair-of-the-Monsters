@@ -683,7 +683,7 @@ class FullCheckRunTest(unittest.TestCase):
         self.assertIn(spare, json.loads(read(folder, 'titles.json')))
         report = read(folder, 'report.md')
         self.assertIn(f'- {DAILY[2]} (daily): nothing to play; replaced by {spare[2]}.', report)
-        self.assertIn(f'- {DAILY[2]}: every Source KaijuFlow looked at failed its check', report)
+        self.assertIn(f'- {DAILY[2]}: every Source Codename: Kaiju looked at failed its check', report)
         # the check is of 2026-11-25: the draw found no new daily show with a recent episode (#612)
         self.assertIn('- Late Show S03E120 (daily) aired 2020-02-02: no new daily show had an episode of the last 21 days, so an '
                       'older one was drawn.', report)

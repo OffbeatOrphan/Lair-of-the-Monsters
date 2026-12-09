@@ -287,7 +287,7 @@ PRESS = '/stream hit'
 CUT_GAP_S = 2  # how soon after the press's /stream hit the visit ended, for a copy cut there to be a read too early
 
 
-@clue('log-cut-at-press', "Was KaijuFlow's log copied before it held the press's played line (video came, and the copy "
+@clue('log-cut-at-press', "Was Codename: Kaiju's log copied before it held the press's played line (video came, and the copy "
       'ends at the /stream hit)?')
 def log_cut_at_press(evidence, failure):
     """A race of the check (#287): KaijuFlow writes its played line just before it serves, but Docker stores a line a few
@@ -302,7 +302,7 @@ def log_cut_at_press(evidence, failure):
         return CANT, ['no video came, so no played line was due']
     hits = [line for line in evidence.kf_lines if PRESS in line and _ts(line)]
     if not hits:
-        return CANT, ["KaijuFlow's log holds no /stream hit: the press is not in the copy"]
+        return CANT, ["Codename: Kaiju's log holds no /stream hit: the press is not in the copy"]
     hit = hits[-1]
     at = _ts(hit)
     after = [line for line in evidence.kf_lines if (_ts(line) or at) > at]
@@ -313,7 +313,7 @@ def log_cut_at_press(evidence, failure):
     except (KeyError, TypeError, ValueError):
         return CANT, [hit, 'the evidence names no end of the visit (t_end)']
     gap_ms = round((end - at).total_seconds() * 1000)
-    facts = [hit, f'no KaijuFlow line is stamped after it; the visit ended (t_end {evidence.meta["t_end"]}) {gap_ms} ms '
+    facts = [hit, f'no Codename: Kaiju line is stamped after it; the visit ended (t_end {evidence.meta["t_end"]}) {gap_ms} ms '
                   'after it']
     if 0 <= gap_ms <= CUT_GAP_S * 1000:
         return YES, facts
@@ -354,7 +354,7 @@ def _played_text(played):
     return step_text(played) + ''.join(f', {k}={played[k]}' for k in ('flow', 'proof', 'video') if k in played)
 
 
-@clue('right-by-search-name', 'Does the played release fit the drawn title only by another name KaijuFlow searched the '
+@clue('right-by-search-name', 'Does the played release fit the drawn title only by another name Codename: Kaiju searched the '
       "title by (its search line's other_names), which the check's title rule did not try before #611?")
 def right_by_search_name(evidence, failure):
     """A false wrong title of the check (#287, Case log wrong-title-first-byte-6f7606e1): before #611 the judge tried the
@@ -374,16 +374,16 @@ def right_by_search_name(evidence, failure):
     names = searched_names(evidence.steps)
     if names is None:
         return CANT, [_played_text(played), f"the label's name does not fit it ({why}), and no search line names the "
-                                            'other names KaijuFlow searched by (a build before other_names)']
+                                            'other names Codename: Kaiju searched by (a build before other_names)']
     fits = [n for n in names if quickcheck.right_title(played['title'], title, [n])[0]]
     if fits:
         return YES, [_played_text(played), f"the label's name does not fit it ({why})",
-                     f"it fits by a name KaijuFlow searched by: {', '.join(fits)}"]
-    return NO, [_played_text(played), f"neither the label's name ({why}) nor a name KaijuFlow searched by "
+                     f"it fits by a name Codename: Kaiju searched by: {', '.join(fits)}"]
+    return NO, [_played_text(played), f"neither the label's name ({why}) nor a name Codename: Kaiju searched by "
                                       f"({', '.join(names) or 'none'}) fits it"]
 
 
-@clue('played-maybe-is-the-film', 'Is the played release a film KaijuFlow kept as maybe, and does the yearless film rule '
+@clue('played-maybe-is-the-film', 'Is the played release a film Codename: Kaiju kept as maybe, and does the yearless film rule '
       '(release_of) say it is the drawn film?')
 def played_maybe_is_the_film(evidence, failure):
     """A false wrong title of the check before #359 (Case log wrong-title-first-byte-6f7606e1, Battle Through the
@@ -403,7 +403,7 @@ def played_maybe_is_the_film(evidence, failure):
     if 'flow' not in played:
         return CANT, [_played_text(played), 'the played line names no flow (a build before it)']
     if played['flow'] != 'maybe':
-        return NO, [_played_text(played), f"KaijuFlow kept it as {played['flow']}, not maybe"]
+        return NO, [_played_text(played), f"Codename: Kaiju kept it as {played['flow']}, not maybe"]
     ok, why = release_of(played['title'], title[2], [title[2], *(searched_names(evidence.steps) or [])], (title[4] or '')[:4])
     if ok:
         return YES, [_played_text(played), f'the yearless film rule says it is "{title[2]}"']
@@ -452,7 +452,7 @@ def played_id_find_of_longer_named_show(evidence, failure):
     if 'flow' not in played:
         return CANT, facts + ['the played line names no flow (a build before it)']
     if played['flow'] != 'maybe':
-        return NO, facts + [f"KaijuFlow kept it as {played['flow']}, not maybe"]
+        return NO, facts + [f"Codename: Kaiju kept it as {played['flow']}, not maybe"]
     searched = searched_names(evidence.steps) or []
     fits = next((n for n in (played['title'], played.get('video')) if n and quickcheck.right_title(n, title, searched)[0]), None)
     if fits:
@@ -523,7 +523,7 @@ def played_name_mis_encoded(evidence, failure):
 SHORT_COUNT = re.compile(r'only (\d+) of (\d+) Sources were checked')
 
 
-@clue('sources-counted-by-name', 'Did the check say fewer Sources were checked than KaijuFlow checked, because Sources of '
+@clue('sources-counted-by-name', 'Did the check say fewer Sources were checked than Codename: Kaiju checked, because Sources of '
       'one release name were counted as one?')
 def sources_counted_by_name(evidence, failure):
     """A miscount of the check (#287): `quickcheck.judge` counts the checked Sources by distinct release name, so two
@@ -540,7 +540,7 @@ def sources_counted_by_name(evidence, failure):
     checked = outcome.get('checked') or []
     lines = [s for s in evidence.steps if s.get('step') == 'play_check']
     facts = [f'the check says: {why}', f"its outcome lists {len(checked)} checked Source(s) of "
-             f"{len({c.get('release') for c in checked})} release name(s); KaijuFlow wrote {len(lines)} play_check "
+             f"{len({c.get('release') for c in checked})} release name(s); Codename: Kaiju wrote {len(lines)} play_check "
              f'line(s)'] + [step_text(s) for s in lines]
     if len(checked) >= total > looked and len(lines) >= total:
         return YES, facts
@@ -586,7 +586,7 @@ def title_lines(evidence):
     return (title_part, own_lines(evidence.kf_lines, title_part)) if title_part else (None, [])
 
 
-@clue('grab-past-standin', 'Did KaijuFlow fetch an NZB from the real indexer, past the stand-in, and the indexer refuse '
+@clue('grab-past-standin', 'Did Codename: Kaiju fetch an NZB from the real indexer, past the stand-in, and the indexer refuse '
       'the key the link carried?')
 def grab_past_standin(evidence, failure):
     """A fault of the test machine (#287): the stand-in points every NZB link of an answer back at itself
@@ -600,7 +600,7 @@ def grab_past_standin(evidence, failure):
         return CANT, ['the evidence names no title, so no grab line can be tied to this play']
     grabs = [line for line in mine if GRAB.search(line)]
     if not grabs:
-        return CANT, [f'KaijuFlow fetched no NZB from an indexer for this title (session key …{title_part})']
+        return CANT, [f'Codename: Kaiju fetched no NZB from an indexer for this title (session key …{title_part})']
     past = [line for line in grabs if not STANDIN_LINK.match(GRAB.search(line).group(1))]
     if not past:
         return NO, [grabs[0], f'all {len(grabs)} NZB fetches went to the stand-in']
@@ -671,7 +671,7 @@ def empty_name_kept_bare_episode(evidence, failure):
     facts = [f"{release} was kept by the way {absolute[0].get('way')}, its title part empty to the name rule once the "
              'episode tag is stripped']
     if not asked:
-        return CANT, facts + ["KaijuFlow's log holds no absolute fallback line naming what it asked"]
+        return CANT, facts + ["Codename: Kaiju's log holds no absolute fallback line naming what it asked"]
     empty = [line for line in asked if not name_norm(ABS_FALLBACK.search(line).group(2))]
     if not empty:
         return NO, facts + [asked[0], 'every name asked by an absolute fallback keeps a Latin letter or digit']
@@ -766,7 +766,7 @@ def altmount_refused_import(evidence, failure):
     facts = []
     answer = kaijuflow_answer(evidence, release)
     if answer:
-        facts.append(f'AltMount answered KaijuFlow {answer[0]}: {answer[1]}')
+        facts.append(f'AltMount answered Codename: Kaiju {answer[0]}: {answer[1]}')
     if item['ended'] is None:
         return CANT, facts + [f"queue item {item['queue_id']}: no end line while {release} was prepared"]
     facts.append(f"queue item {item['queue_id']}: {item['ended']}" + (f": {item['error']}" if item['error'] else ''))
@@ -795,7 +795,7 @@ def _stalled(evidence, release, gave_up):
     queued = [i for i, line in enumerate(lines) if QUEUED in line and release + '.nzb' in line
               and _ts(line) is not None and start_t <= _ts(line) <= end_t]
     if not queued:
-        return CANT, [step_text(gave_up), f"AltMount's log has no queue line for {release} before KaijuFlow gave up"]
+        return CANT, [step_text(gave_up), f"AltMount's log has no queue line for {release} before Codename: Kaiju gave up"]
     at = queued[-1]
     qid = QUEUE_ID.search(lines[at]).group(1)
     stall, end, probing = [], None, True
@@ -817,21 +817,21 @@ def _stalled(evidence, release, gave_up):
     late = (_ts(end) - end_t).total_seconds()
     took = (_ts(end) - _ts(lines[at])).total_seconds()
     if late <= 0:
-        return NO, facts + [end, f'AltMount finished {-late:.1f} s before KaijuFlow gave up: not a slow import']
+        return NO, facts + [end, f'AltMount finished {-late:.1f} s before Codename: Kaiju gave up: not a slow import']
     if not stall:
-        return NO, facts + [end, f'queued {took:.1f} s in all, {late:.1f} s after KaijuFlow gave up, with no fast-fail '
+        return NO, facts + [end, f'queued {took:.1f} s in all, {late:.1f} s after Codename: Kaiju gave up, with no fast-fail '
                                  "STAT retry or unverified straggler in its probe: slow for another reason"]
-    return YES, facts + stall[:2] + [end, f'AltMount finished {late:.1f} s after KaijuFlow gave up (queued {took:.1f} s '
+    return YES, facts + stall[:2] + [end, f'AltMount finished {late:.1f} s after Codename: Kaiju gave up (queued {took:.1f} s '
                                           f'in all); its fast-fail STATs waited on the provider ({br.plural(len(stall), "line")})']
 
 
-@clue('altmount-import-stalled-on-stats', "Did AltMount's import of a Source KaijuFlow gave up on (its import_wait "
-      'timed out) stall in its fast-fail STATs, the provider slow to answer, and finish after KaijuFlow gave up?')
+@clue('altmount-import-stalled-on-stats', "Did AltMount's import of a Source Codename: Kaiju gave up on (its import_wait "
+      'timed out) stall in its fast-fail STATs, the provider slow to answer, and finish after Codename: Kaiju gave up?')
 def altmount_import_stalled_on_stats(evidence, failure):
     sources = _gave_up_on(evidence, failure)
     if not sources:
         who = failure.get('release') or 'the play'
-        return CANT, [f'no failed import_wait line for {who}: KaijuFlow gave up on no import']
+        return CANT, [f'no failed import_wait line for {who}: Codename: Kaiju gave up on no import']
     answers = [(release, *_stalled(evidence, release, line)) for release, line in sources]
     for want in (YES, NO):
         hit = next((a for a in answers if a[1] == want), None)
@@ -1012,19 +1012,19 @@ def _pack_lacks_episode_by_health_check(evidence):
             if m:
                 seen.setdefault(m.group(1), line)
     if not blocked:
-        return CANT, [f'the failure names no Source, and KaijuFlow blocked no Source of this play (session key …{key}) as '
+        return CANT, [f'the failure names no Source, and Codename: Kaiju blocked no Source of this play (session key …{key}) as '
                       'a pack without the episode']
     if not taken:
         return CANT, [next(iter(blocked.values())), "the play's Walk wrote no summary of the Sources it took"]
     stopped_otherwise = [line for n, line in taken.items() if n not in blocked]
     if stopped_otherwise:
         return CANT, [next(iter(blocked.values())), stopped_otherwise[0],
-                      f"KaijuFlow blocked {len(set(blocked) & set(taken))} of the {len(taken)} Sources this play's Walk "
+                      f"Codename: Kaiju blocked {len(set(blocked) & set(taken))} of the {len(taken)} Sources this play's Walk "
                       'took as a pack without the episode']
     return YES, list(blocked.values())[:3]
 
 
-@clue('pack-lacks-episode', "Did AltMount find no file for the requested episode, or KaijuFlow's Health check block the "
+@clue('pack-lacks-episode', "Did AltMount find no file for the requested episode, or Codename: Kaiju's Health check block the "
       "pack, because none of the release's files is that episode, in any naming?")
 def pack_lacks_episode(evidence, failure):
     if not failure.get('release') and failure.get('kind') == NOTHING:
@@ -1607,7 +1607,7 @@ def native_release_of(release, native, label):
 
 
 @live_search_clue('posted-under-native-name',
-                  'Did a search by the native name, which KaijuFlow never asks by, find a release of the right episode '
+                  'Did a search by the native name, which Codename: Kaiju never asks by, find a release of the right episode '
                   "that the play's own searches did not?")
 def posted_under_native_name(evidence, failure, search):
     """One `t=search&q=<native name>` (composed, NFC; no category, up to SEARCH_LIMIT results) of each indexer the
