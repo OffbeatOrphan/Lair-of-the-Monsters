@@ -1,6 +1,6 @@
 #!/bin/bash
 # ============================================================================
-# Codename Kaiju — Docker Cleanup Script
+# Codename: Kaiju — Docker Cleanup Script
 # ============================================================================
 #
 # Cleans up Docker resources related to this project.

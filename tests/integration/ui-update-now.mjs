@@ -1,6 +1,6 @@
 // Update now (#578, spec #574, ADR 0017), through a real browser and the settings folder. The click leaves one line in
 // config/update-request; the Kaiju Version Helper does the rest and tells how it goes in config/update-result.json. The
-// real Codename Kaiju server is started the way a check starts it (rule "Codename Kaiju is tested in a check's order"), without
+// real Codename: Kaiju server is started the way a check starts it (rule "Codename: Kaiju is tested in a check's order"), without
 // the helper's files, as in development and the test copies; then the test writes them as the helper does.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -16,7 +16,7 @@ assert.match(root, /codename-kaiju-a4-[^/]+\/positive\/work$/);
 assert.deepEqual(Object.keys(os.networkInterfaces()), ['lo']);
 const report = {
   id: 'INT-UI-UPDATE-NOW-001',
-  boundaries: [...UI_WORLD_BOUNDARIES, "The helper's files written by the test, as the Kaiju Version Helper writes them", "Codename Kaiju's 5-second look at the update comes every 50 ms"],
+  boundaries: [...UI_WORLD_BOUNDARIES, "The helper's files written by the test, as the Kaiju Version Helper writes them", "Codename: Kaiju's 5-second look at the update comes every 50 ms"],
   results: [],
 };
 let failed = false;
@@ -72,7 +72,7 @@ try {
     fs.chmodSync(helper.config, 0o555);
     try {
       await line.getByRole('button', { name: 'Update now' }).click();
-      await line.getByRole('alert').filter({ hasText: "Not started: Codename Kaiju couldn't write in its settings folder. Check that the laptop's disk is not full, then try again." }).waitFor();
+      await line.getByRole('alert').filter({ hasText: "Not started: Codename: Kaiju couldn't write in its settings folder. Check that the laptop's disk is not full, then try again." }).waitFor();
     } finally {
       fs.chmodSync(helper.config, 0o755);
     }
@@ -84,7 +84,7 @@ try {
     for (const where of [line, part]) {
       await page.goto(world.base + '/account');
       await where.getByRole('button', { name: 'Update now' }).click();
-      const asks = page.getByRole('dialog', { name: 'Update to Codename Kaiju 0.1.2' });
+      const asks = page.getByRole('dialog', { name: 'Update to Codename: Kaiju 0.1.2' });
       await asks.getByText('A video is playing; it will stop for about a minute. Update anyway?', { exact: true }).waitFor();
       assert.equal(helper.request(), null);
       await asks.getByRole('button', { name: 'Cancel' }).click();
@@ -95,7 +95,7 @@ try {
     await page.getByRole('button', { name: 'Update anyway' }).click();
     await until('the request', () => helper.request() !== null);
     assert.equal(helper.request(), 'update to 0.1.2\n');
-    await says('Updating to 0.1.2: Codename Kaiju will be back in about a minute.');
+    await says('Updating to 0.1.2: Codename: Kaiju will be back in about a minute.');
     helper.remove('update-click.json', 'update-request', 'playing'); // as before the click
     await world.restart();
   });
@@ -105,21 +105,21 @@ try {
     helper.renew('playing', 130);
     await page.goto(world.base + '/status');
     await line.getByRole('button', { name: 'Update now' }).click();
-    await says('Updating to 0.1.2: Codename Kaiju will be back in about a minute.');
+    await says('Updating to 0.1.2: Codename: Kaiju will be back in about a minute.');
     assert.equal(helper.request(), 'update to 0.1.2\n');
     assert.deepEqual([await line.count(), await page.getByRole('dialog').count()], [0, 0]);
     await clean();
     assert.equal((await update({ version: '0.1.2' })).status, 200, 'a second click changes nothing');
   });
 
-  await check('the page waits while Codename Kaiju still answers, on every page, and no button starts another', async () => {
+  await check('the page waits while Codename: Kaiju still answers, on every page, and no button starts another', async () => {
     taken = helper.take();
     helper.tell(taken, 'updating', '0.1.1', '0.1.2');
     await page.goto(world.base + '/account');
-    await says('Updating to 0.1.2: Codename Kaiju will be back in about a minute.');
+    await says('Updating to 0.1.2: Codename: Kaiju will be back in about a minute.');
     assert.equal(await page.getByRole('button', { name: 'Update now' }).count(), 0);
     await page.waitForTimeout(3500);
-    await says('Updating to 0.1.2: Codename Kaiju will be back in about a minute.');
+    await says('Updating to 0.1.2: Codename: Kaiju will be back in about a minute.');
     assert.equal(helper.request(), null);
   });
 
@@ -128,13 +128,13 @@ try {
     await page.evaluate(() => { window.before = true; });
     await world.restart();
     await page.waitForTimeout(3500);
-    await says('Updating to 0.1.2: Codename Kaiju will be back in about a minute.');
+    await says('Updating to 0.1.2: Codename: Kaiju will be back in about a minute.');
     assert.equal(await page.evaluate(() => window.before), true);
     helper.tell(taken, 'updated', '0.1.1', '0.1.2');
-    await says('Codename Kaiju was updated to 0.1.2. Your settings are kept.');
+    await says('Codename: Kaiju was updated to 0.1.2. Your settings are kept.');
     assert.equal(await page.evaluate(() => window.before), undefined, 'loaded again');
-    await part.getByText('Codename Kaiju runs 0.1.2', { exact: true }).waitFor();
-    await part.getByText(/^Last update, .*: Codename Kaiju was updated to 0\.1\.2\./).waitFor();
+    await part.getByText('Codename: Kaiju runs 0.1.2', { exact: true }).waitFor();
+    await part.getByText(/^Last update, .*: Codename: Kaiju was updated to 0\.1\.2\./).waitFor();
     await clean();
   });
 

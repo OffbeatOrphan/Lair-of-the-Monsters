@@ -1,6 +1,6 @@
 // "Forgot your login?" on the sign-in page (owner, 2026-12-01): a box over the page (never confirm()) that says it
 // resets the sign-in and keeps the settings, takes a proof (the recovery key, or the password of any Usenet provider
-// Codename Kaiju holds; "Lost both?" has Codename Kaiju write a one-time code to its config folder), then lets the viewer set a
+// Codename: Kaiju holds; "Lost both?" has Codename: Kaiju write a one-time code to its config folder), then lets the viewer set a
 // new username and password or turn sign-in off, and signs them in. Wrong answers are said in words by the field.
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Dialog } from '@/components/Dialog';
@@ -65,7 +65,7 @@ function ForgotBody({ onFinished }: { onFinished: (after: () => void) => void })
       setCodeSent('sent');
       pick('code');
       setTimeout(() => proofField.current?.focus());
-    } else setCodeSent(r.body.error ?? r.body.message ?? `Codename Kaiju answered ${r.status}.`);
+    } else setCodeSent(r.body.error ?? r.body.message ?? `Codename: Kaiju answered ${r.status}.`);
   };
 
   const checkProof = async (e: FormEvent) => {
@@ -76,7 +76,7 @@ function ForgotBody({ onFinished }: { onFinished: (after: () => void) => void })
     const r = await api<Reply>('/api/auth/recovery', { method: 'POST', body: { proof: { kind, value: proof } } });
     setBusy(false);
     if (r.status === 200 && r.body.ok) return setStep('login');
-    setProofError(r.body.error ?? r.body.message ?? `Codename Kaiju answered ${r.status}.`);
+    setProofError(r.body.error ?? r.body.message ?? `Codename: Kaiju answered ${r.status}.`);
   };
 
   const reset = async (e: FormEvent) => {
@@ -104,7 +104,7 @@ function ForgotBody({ onFinished }: { onFinished: (after: () => void) => void })
       return setProofError(r.body.error);
     }
     const field = r.body.field === 'username' || r.body.field === 'password' ? r.body.field : 'form';
-    setLoginErrors({ [field]: r.body.error ?? r.body.message ?? `Codename Kaiju answered ${r.status}.` });
+    setLoginErrors({ [field]: r.body.error ?? r.body.message ?? `Codename: Kaiju answered ${r.status}.` });
   };
 
   if (step === 'key' && made) {
@@ -121,7 +121,7 @@ function ForgotBody({ onFinished }: { onFinished: (after: () => void) => void })
   if (step === 'login') {
     return (
       <form noValidate onSubmit={reset} className="flex flex-col gap-4">
-        <StateLine tone="ok">That's right. Now choose how Codename Kaiju opens.</StateLine>
+        <StateLine tone="ok">That's right. Now choose how Codename: Kaiju opens.</StateLine>
         <fieldset className="m-0 flex flex-col gap-3 border-0 p-0">
           <legend className="mb-2 p-0 text-[13px] font-semibold">Sign-in</legend>
           <Choice name="after" value="login" checked={!off} onPick={() => setOff(false)} label="Set a new login" />
@@ -150,21 +150,21 @@ function ForgotBody({ onFinished }: { onFinished: (after: () => void) => void })
     <form noValidate onSubmit={checkProof} className="flex flex-col gap-4">
       <p className="m-0">
         This resets the sign-in: you set a new username and password, or turn sign-in off. Your settings stay as they
-        are. First, prove this copy of Codename Kaiju is yours.
+        are. First, prove this copy of Codename: Kaiju is yours.
       </p>
       {kind !== 'code' && (
         <fieldset className="m-0 flex flex-col gap-3 border-0 p-0">
           <legend className="mb-2 p-0 text-[13px] font-semibold">Prove it with</legend>
           <Choice name="proof" value="recovery-key" checked={kind === 'recovery-key'} onPick={() => pick('recovery-key')} label="Your recovery key" note="Shown when the login was made" />
           {offersPassword && (
-            <Choice name="proof" value="provider-password" checked={kind === 'provider-password'} onPick={() => pick('provider-password')} label="Your Usenet provider's password" note="The password of any provider Codename Kaiju holds" />
+            <Choice name="proof" value="provider-password" checked={kind === 'provider-password'} onPick={() => pick('provider-password')} label="Your Usenet provider's password" note="The password of any provider Codename: Kaiju holds" />
           )}
         </fieldset>
       )}
       {kind === 'code' && (
         <p role="status" className="m-0">
           <StateLine tone="ok">
-            Codename Kaiju wrote a one-time code to reset-code.txt in its config folder, and to its log. It works once, for 15
+            Codename: Kaiju wrote a one-time code to reset-code.txt in its config folder, and to its log. It works once, for 15
             minutes.
           </StateLine>
         </p>
@@ -190,7 +190,7 @@ function ForgotBody({ onFinished }: { onFinished: (after: () => void) => void })
           {kind === 'code' ? 'Write a new code' : 'Lost both?'}
         </Button>
         <p className="m-0 text-[13px] text-text-muted">
-          Codename Kaiju writes a one-time code into its config folder. Only someone who can open that folder can use it.
+          Codename: Kaiju writes a one-time code into its config folder. Only someone who can open that folder can use it.
         </p>
         {codeSent !== 'no' && codeSent !== 'sent' && (
           <p role="alert" className="m-0">

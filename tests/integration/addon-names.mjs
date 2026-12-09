@@ -1,5 +1,5 @@
-// The addon carries Codename Kaiju's names (seam 2 of spec #323, #340). Through the real server over HTTP (ui-world/world.mjs):
-//  - the addon manifest is Codename Kaiju's: its name, id and icon;
+// The addon carries Codename: Kaiju's names (seam 2 of spec #323, #340). Through the real server over HTTP (ui-world/world.mjs):
+//  - the addon manifest is Codename: Kaiju's: its name, id and icon;
 //  - the stream list's Play entry and the entries of a series share the binge group `codename-kaiju`.
 // Upstream's old names in a config or env are no longer read (#444); the upstream guard refuses upstream's names in
 // every file the manifest and the stream list are built from (`npm run check:upstream`, the built output too).
@@ -51,14 +51,14 @@ try {
   try {
     const user = await world.setupUser();
 
-    await step('the addon manifest is Codename Kaiju\'s: its name, id and icon', async () => {
+    await step('the addon manifest is Codename: Kaiju\'s: its name, id and icon', async () => {
       const r = await fetch(`${world.base}/${user.manifestKey}/manifest.json`);
       assert.equal(r.status, 200);
       const m = await r.json();
       report.manifest = m;
       assert.equal(m.name, 'Codename: Kaiju');
       assert.equal(m.id, 'com.codenamekaiju.addon');
-      assert.match(m.logo, /\/icon-512\.png$/, 'Codename Kaiju\'s icon, not upstream\'s');
+      assert.match(m.logo, /\/icon-512\.png$/, 'Codename: Kaiju\'s icon, not upstream\'s');
       const logo = await fetch(m.logo);
       assert.equal(logo.status, 200);
       assert.equal(logo.headers.get('content-type'), 'image/png');
@@ -71,7 +71,7 @@ try {
       report.streams = streams;
       assert.ok(streams.length >= 2, 'the Play entry above the episode: ' + JSON.stringify(streams));
       assert.equal(streams[0].name, 'Pulse Hunt');
-      assert.equal(streams[0].title, 'Codename Kaiju plays the first Source with a pulse');
+      assert.equal(streams[0].title, 'Codename: Kaiju plays the first Source with a pulse');
       for (const s of streams) assert.equal(s.behaviorHints?.bingeGroup, 'codename-kaiju', `${s.name}: ${JSON.stringify(s.behaviorHints)}`);
     });
 

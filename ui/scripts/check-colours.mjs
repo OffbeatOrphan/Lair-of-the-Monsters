@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// The colour check (spec #323 "Tokens", #324): components use only Codename Kaiju's role tokens. It refuses, in every
+// The colour check (spec #323 "Tokens", #324): components use only Codename: Kaiju's role tokens. It refuses, in every
 // .ts/.tsx/.css file of the settings app (src/app/, or the folder given), a Tailwind palette class (`text-red-500`,
 // `bg-white`), a raw colour (`#c62a2f`, `rgb(…)`, `hsl(…)`, `oklch(…)`) and a named CSS colour in a style. tokens.css is
 // the one file that holds raw colours. Comments are skipped, so an issue number such as #323 is not a colour.

@@ -47,10 +47,10 @@ LINE = ('python3 -I -c "import urllib.request; urllib.request.urlretrieve(\'http
 NOTES = '### What is new\n\n- The play starts sooner.\n'  # a Version's written notes (#754)
 
 # The development compose file's lines the Version's compose file is made from (a cut-down docker-compose.yml)
-DEV_COMPOSE = f"""# Codename Kaiju with its built-in AltMount: `docker compose up -d`, then open http://<this machine>:1337.
-# Settings live in ./config (Codename Kaiju) and ./altmount (AltMount); keep both folders when you upgrade.
+DEV_COMPOSE = f"""# Codename: Kaiju with its built-in AltMount: `docker compose up -d`, then open http://<this machine>:1337.
+# Settings live in ./config (Codename: Kaiju) and ./altmount (AltMount); keep both folders when you upgrade.
 # This is the development copy, built from this folder: project codename-kaiju-dev, image codename-kaiju:dev, so it is never taken for
-# the everyday Codename Kaiju (project codename-kaiju, ADR 0016), whose compose file comes with a Version (#557).
+# the everyday Codename: Kaiju (project codename-kaiju, ADR 0016), whose compose file comes with a Version (#557).
 name: codename-kaiju-dev
 
 services:
@@ -191,7 +191,7 @@ def release(rid, tag, draft=False, prerelease=False, assets=None):
 
 
 class Repo:
-    """A made-up checkout of Codename Kaiju: package.json, the development compose file, the two programs and the written notes."""
+    """A made-up checkout of Codename: Kaiju, with package.json, the development compose file, the two programs and the written notes."""
 
     def __init__(self, number='0.1.0'):
         self.root = tempfile.mkdtemp(prefix='publishversion-')
@@ -260,7 +260,7 @@ class TagTest(PublishCase):
         for tag in ('v0.2.0', 'v0.1.1-test.1', 'v1.0.0'):
             code, said, outputs = self.run_step('tag', tag, FakeGitHub())
             self.assertEqual(code, 1, tag)
-            self.assertIn("Codename Kaiju's own number (package.json) is 0.1.0", said)
+            self.assertIn("Codename: Kaiju's own number (package.json) is 0.1.0", said)
             self.assertEqual(outputs, {}, tag)
 
     def test_a_number_with_a_published_release_is_refused(self):
@@ -402,7 +402,7 @@ class DraftTest(PublishCase):
         images = [line.strip() for line in lines if line.strip().startswith('image:')]
         self.assertEqual(images, [f'image: {IMAGE}@{DIGEST}', f"image: ghcr.io/kipsilabs/altmount:v0.4.0@{AM.split('@')[1]}"])
         self.assertIn('    volumes: ["./config:/app/config"]', lines)  # the rest kept as it is
-        self.assertIn('Codename Kaiju 0.1.0', lines[0])
+        self.assertIn('Codename: Kaiju 0.1.0', lines[0])
 
     def test_the_repos_own_compose_file_makes_one_with_its_altmount(self):
         """The real docker-compose.yml: a change the script cannot follow fails here, not in the owner's run. Its AltMount
@@ -424,12 +424,12 @@ class DraftTest(PublishCase):
     def test_the_notes_are_the_written_text_and_nothing_of_the_commits(self):
         """#754: the Version's name, the text of release/notes, then the Installer's two lines."""
         self.repo.git('commit', '-q', '--allow-empty', '-m', 'Merge pull request #12 from someone/fix-12\n\nA private title')
-        for tag, name in (('v0.1.0', 'Codename Kaiju 0.1.0'), ('v0.1.0-test.1', 'Codename Kaiju 0.1.0-test.1 (Test Version)')):
+        for tag, name in (('v0.1.0', 'Codename: Kaiju 0.1.0'), ('v0.1.0-test.1', 'Codename: Kaiju 0.1.0-test.1 (Test Version)')):
             notes = self.draft(tag)[0]['body']
             self.assertTrue(notes.startswith(f'## {name}\n\n### What is new\n\n- The play starts sooner.\n\n### Install\n\n'), notes)
             for word in ('#12', 'private title', 'DRAFT', 'ull request'):
                 self.assertNotIn(word, notes)
-            self.assertIn('To remove Codename Kaiju, copy this line. It keeps `~/codename-kaiju` with your settings, so', notes)
+            self.assertIn('To remove Codename: Kaiju, copy this line. It keeps `~/codename-kaiju` with your settings, so', notes)
             self.assertEqual(install_lines(notes), [LINE.format(tag=tag, command=f'install {tag}'), LINE.format(tag=tag, command='remove')])
 
     def test_a_version_tag_carries_the_tagged_commits_program_and_both_lines(self):
@@ -581,7 +581,7 @@ class PublishTest(PublishCase):
                                'its rescue is not a fingerprint'),
                               ({'codename-kaiju-version.json': json.dumps({**self.version_file('0.1.0'),
                                                                       'codename_kaiju': 'ghcr.io/someone/codename-kaiju@' + DIGEST})},
-                               "is not Codename Kaiju's image in " + IMAGE)):
+                               "is not Codename: Kaiju's image in " + IMAGE)):
             github = FakeGitHub([release(5, 'v0.1.0', assets=assets)], {'0.1.0-candidate': DIGEST})
             code, said, _ = self.run_step('publish', 'v0.1.0', github, event='release')
             self.assertEqual(code, 1, assets)

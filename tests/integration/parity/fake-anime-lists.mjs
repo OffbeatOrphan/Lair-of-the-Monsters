@@ -1,4 +1,4 @@
-// The offline anime lists Codename Kaiju downloads from GitHub (src/anime/animeDatabase.ts: Fribb, Kitsu-IMDB, Anitrakt
+// The offline anime lists Codename: Kaiju downloads from GitHub (src/anime/animeDatabase.ts: Fribb, Kitsu-IMDB, Anitrakt
 // films and TV, Anime-Lists, and Manami through its latest GitHub release), served from files on loopback for the
 // integration world (spec #369, #378). tests/fixtures/anime-lists/ holds the real lists downloaded on 2026-12-01,
 // trimmed to the 10 anime proof titles' entries, Manami's latest-release reply, and GitHub's not-found answers, which

@@ -1,8 +1,8 @@
 // A route that fails after an `await`, over HTTP (seam 2; spec #323's second review, item 2). Express 4 doesn't catch
-// the promise an async route returns, so such a failure was an unhandled rejection and Node ended Codename Kaiju, plays in
+// the promise an async route returns, so such a failure was an unhandled rejection and Node ended Codename: Kaiju, plays in
 // flight and all. Each check starts its own server and makes one route fail after its await, through the settings
 // app's own calls: an indexer removed during its Update test search, and a TMDB key or a Usenet provider whose test
-// passes while Codename Kaiju can't write its config. The route must answer in words, and Codename Kaiju keep running.
+// passes while Codename: Kaiju can't write its config. The route must answer in words, and Codename: Kaiju keep running.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -15,7 +15,7 @@ assert.match(root, /codename-kaiju-a4-[^/]+\/positive\/work$/);
 assert.deepEqual(Object.keys(os.networkInterfaces()), ['lo']);
 const report = {
   id: 'INT-ROUTE-ERRORS-001',
-  boundaries: [...UI_WORLD_BOUNDARIES, 'A fake Newznab indexer that answers searches after 1.5 s', 'Codename Kaiju\'s config folder made read-only for one save'],
+  boundaries: [...UI_WORLD_BOUNDARIES, 'A fake Newznab indexer that answers searches after 1.5 s', 'Codename: Kaiju\'s config folder made read-only for one save'],
   results: [],
 };
 
@@ -52,7 +52,7 @@ async function withServer(options, fn) {
     };
     await fn({ world, api });
     const alive = await fetch(world.base + '/health').then((r) => r.status, (e) => String(e.cause?.code ?? e));
-    assert.equal(alive, 200, 'Codename Kaiju still answers');
+    assert.equal(alive, 200, 'Codename: Kaiju still answers');
   } catch (e) {
     e.message += `\nserver output:\n${world.log().slice(-2500)}`;
     throw e;
@@ -62,7 +62,7 @@ async function withServer(options, fn) {
   }
 }
 
-/** Codename Kaiju can't write its config folder while `fn` runs (a full disk, a read-only volume, the wrong owner). */
+/** Codename: Kaiju can't write its config folder while `fn` runs (a full disk, a read-only volume, the wrong owner). */
 async function configReadOnly(fn) {
   fs.chmodSync(root + '/config', 0o555);
   try { return await fn(); } finally { fs.chmodSync(root + '/config', 0o755); }
@@ -78,7 +78,7 @@ const check = async (id, fn) => {
 };
 
 try {
-  await check('an indexer removed during its Update test search: the update says so in words, and Codename Kaiju keeps running', async () => {
+  await check('an indexer removed during its Update test search: the update says so in words, and Codename: Kaiju keeps running', async () => {
     const slow = await slowIndexer();
     await withServer({ config: { indexers: [{ name: 'Slow indexer', url: slow.url, apiKey: 'synthetic-slow-key', enabled: true, caps: CAPS }] } }, async ({ api }) => {
       const name = encodeURIComponent('Slow indexer');
@@ -89,33 +89,33 @@ try {
     });
   });
 
-  await check('a TMDB key that passes its test while the config can\'t be written: the save answers in words, and Codename Kaiju keeps running', async () => {
+  await check('a TMDB key that passes its test while the config can\'t be written: the save answers in words, and Codename: Kaiju keeps running', async () => {
     await withServer({}, async ({ api }) => {
       const r = await configReadOnly(() => api('/api/lookups/tmdb', { method: 'POST', body: JSON.stringify({ key: TMDB_KEY }) }));
       assert.equal(r.status, 500, JSON.stringify(r.json));
       assert.deepEqual([r.json.ok, typeof r.json.message], [false, 'string']);
-      assert.match(r.json.message, /^Codename Kaiju hit an error: Failed to save configuration\. Try again/);
+      assert.match(r.json.message, /^Codename: Kaiju hit an error: Failed to save configuration\. Try again/);
     });
   });
 
-  await check('a Usenet provider that passes its test while the config can\'t be written: the save answers in words, and Codename Kaiju keeps running', async () => {
+  await check('a Usenet provider that passes its test while the config can\'t be written: the save answers in words, and Codename: Kaiju keeps running', async () => {
     await withServer({}, async ({ world, api }) => {
       const body = { host: world.usenet.host, port: world.usenet.port, useTLS: false, ...USENET_LOGIN, connections: 20 };
       const r = await configReadOnly(() => api('/api/usenet/provider', { method: 'POST', body: JSON.stringify(body) }));
       assert.deepEqual(world.usenet.logins, [{ username: USENET_LOGIN.username, ok: true }], 'the login test passed first');
       assert.equal(r.status, 500, JSON.stringify(r.json));
-      assert.match(r.json.message, /^Codename Kaiju hit an error: Failed to save configuration\. Try again/);
+      assert.match(r.json.message, /^Codename: Kaiju hit an error: Failed to save configuration\. Try again/);
     });
   });
 
-  await check('a request Codename Kaiju can\'t read keeps its own answer: a body that isn\'t JSON gets 400, a too-large one 413, both in words', async () => {
+  await check('a request Codename: Kaiju can\'t read keeps its own answer: a body that isn\'t JSON gets 400, a too-large one 413, both in words', async () => {
     await withServer({}, async ({ api }) => {
       const broken = await api('/api/settings', { method: 'PUT', body: '{broken-json' });
       assert.equal(broken.status, 400, JSON.stringify(broken.json));
-      assert.match(broken.json.message, /^Codename Kaiju couldn't take that request: /);
+      assert.match(broken.json.message, /^Codename: Kaiju couldn't take that request: /);
       const large = await api('/api/settings', { method: 'PUT', body: JSON.stringify({ extra: 'A'.repeat(5 * 1024 * 1024 + 100) }) });
       assert.equal(large.status, 413, JSON.stringify(large.json));
-      assert.match(large.json.message, /^Codename Kaiju couldn't take that request: /);
+      assert.match(large.json.message, /^Codename: Kaiju couldn't take that request: /);
     });
   });
 

@@ -64,7 +64,7 @@ export async function createFakeTvdb(listen, captures = {}) {
   let nextId = 900001;
   let searchHoldMs = 0; // holdSearch
   const url = await listen(async (req, res) => {
-    // Codename Kaiju can go away mid-request (a suite stops it with SIGKILL): an unanswered read must not end the suite.
+    // Codename: Kaiju can go away mid-request (a suite stops it with SIGKILL): an unanswered read must not end the suite.
     const chunks = [];
     try { for await (const c of req) chunks.push(c); } catch { return; }
     const u = new URL(req.url, 'http://127.0.0.1'), path = u.pathname;
@@ -93,7 +93,7 @@ export async function createFakeTvdb(listen, captures = {}) {
       const show = shows.get(decodeURIComponent(remote[1]));
       return json(200, { status: 'success', data: show ? [{ series: seriesRecord(show) }] : [] });
     }
-    // A search by name (Codename Kaiju's remake detection, #336): the added shows of that name and their namesakes, as TVDB's
+    // A search by name (Codename: Kaiju's remake detection, #336): the added shows of that name and their namesakes, as TVDB's
     // SearchResult (its documented layout: no capture holds one, as the key is the owner's); none for any other name.
     if (path === '/v4/search') {
       if (searchHoldMs > 0) await new Promise(r => setTimeout(r, searchHoldMs));

@@ -2,13 +2,13 @@
 with the files it needs and starts it as root, with sudo; it refuses to run on any other computer.
 
     versiontest_inside.py update <plan>     the older Version installed, then updated to the new one
-    versiontest_inside.py failure <plan>    the same, but the new Version's Codename Kaiju is killed each time it starts
-    versiontest_inside.py stand-in          only the stand-in for the Releases list, for a Codename Kaiju that is installed
+    versiontest_inside.py failure <plan>    the same, but the new Version's Codename: Kaiju is killed each time it starts
+    versiontest_inside.py stand-in          only the stand-in for the Releases list, for a Codename: Kaiju that is installed
     versiontest_inside.py serve             the stand-in's own loop, started by the others
 
 The stand-in gives the Releases in the folder `releases` beside this file in the form of GitHub's list, each as a published
-one. It reads the folder anew for each question, so a file changed there is changed for Codename Kaiju. /etc/codename-kaiju/place, which
-only root can write, points the Kaiju Version Helper at it. It listens on the machine's own address, as Codename Kaiju, in its
+one. It reads the folder anew for each question, so a file changed there is changed for Codename: Kaiju. /etc/codename-kaiju/place, which
+only root can write, points the Kaiju Version Helper at it. It listens on the machine's own address, as Codename: Kaiju, in its
 container, reads the list too.
 
 What is asked and read goes by spec #574's fixed forms: the request file, the result file and the helper's folder.
@@ -114,7 +114,7 @@ class List(http.server.BaseHTTPRequestHandler):
 
 
 def own_address():
-    """The machine's own address, which Codename Kaiju's container reaches too. Nothing is sent."""
+    """The machine's own address, which Codename: Kaiju's container reaches too. Nothing is sent."""
     if ROOT:
         return '127.0.0.1'
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
@@ -141,7 +141,7 @@ def start_stand_in():
                          stderr=log, start_new_session=True)
     wait(5, lambda: os.path.exists(PLACE), lambda: 'the stand-in for the Releases list did not start')
     with urllib.request.urlopen(read(PLACE).strip(), timeout=10) as r:
-        say('The Releases list Codename Kaiju will see: ' + ', '.join(rel['tag_name'] for rel in json.load(r)))
+        say('The Releases list Codename: Kaiju will see: ' + ', '.join(rel['tag_name'] for rel in json.load(r)))
 
 
 def fingerprint(path):
@@ -165,7 +165,7 @@ def get_docker():
 
 
 class Laptop:
-    """The machine with Codename Kaiju on it: what the user would see there."""
+    """The machine with Codename: Kaiju on it: what the user would see there."""
 
     def __init__(self, plan):
         self.older, self.new = plan['older'], plan['new']  # both Version files, read
@@ -176,15 +176,15 @@ class Laptop:
 
     def install(self):
         number = self.older['version']
-        say(f'Installing Codename Kaiju {number}')
+        say(f'Installing Codename: Kaiju {number}')
         r = run(sys.executable, '-I', os.path.join(HERE, 'codename_kaiju.py'), 'install', 'v' + number, cwd=self.home)
         if r.returncode != 0:
-            raise Stop(f'Codename Kaiju {number} could not be installed:\n{r.stdout[-2000:]}')
-        wait(10, lambda: self.ask('setup'), lambda: f'Codename Kaiju {number} did not take a login')
+            raise Stop(f'Codename: Kaiju {number} could not be installed:\n{r.stdout[-2000:]}')
+        wait(10, lambda: self.ask('setup'), lambda: f'Codename: Kaiju {number} did not take a login')
         self.mark('before')
 
     def ask(self, what):
-        """Whether Codename Kaiju takes the test's login: `setup` makes it, `login` signs in with it."""
+        """Whether Codename: Kaiju takes the test's login: `setup` makes it, `login` signs in with it."""
         port = re.search(r'^CODENAME_KAIJU_PORT=(\d+)$', read(os.path.join(self.folder, '.env')), re.M).group(1)
         request = urllib.request.Request(f'http://127.0.0.1:{port}/api/auth/{what}', json.dumps(LOGIN).encode(),
                                          {'Content-Type': 'application/json'})
@@ -209,7 +209,7 @@ class Laptop:
         return dict(re.findall(r'^(\S+) \S*@(sha256:[0-9a-f]{64})$', '\n'.join(lines), re.M))
 
     def kill_the_new(self):
-        """The forced failure: each time the new Version's Codename Kaiju starts it is killed, and the settings are changed as a
+        """The forced failure: each time the new Version's Codename: Kaiju starts it is killed, and the settings are changed as a
         Version that went wrong might, so that only a real going back brings them back."""
         while True:
             for name, image in self.containers().items():
@@ -224,13 +224,13 @@ class Laptop:
         runs = set(self.containers().values())
         number = version['version']
         return '; '.join(words for words, right in (
-            (f"{number}'s Codename Kaiju and AltMount are not what runs",
+            (f"{number}'s Codename: Kaiju and AltMount are not what runs",
              runs == {version[part].rpartition('@')[2] for part in ('codename_kaiju', 'altmount')}),
             (f"the Kaiju Version Helper is not {number}'s", fingerprint(HELPER) == version['helper']),
             # its KEYS too: an update whose rescue program does not run passes on a laptop, and keeps the old one
             (f"the rescue program is not {number}'s", fingerprint(RESCUE) == version['rescue']),
             ('a settings folder was not kept', all(os.path.exists(p) and read(p) == 'before' for p in self.marks())),
-            ("Codename Kaiju does not take the login made before the update", self.ask('login')),
+            ("Codename: Kaiju does not take the login made before the update", self.ask('login')),
             (f"there is no copy of {self.older['version']}'s settings",
              glob.glob(os.path.join(glob.escape(self.folder), 'copies', f"*-{self.older['version']}")))) if not right)
 
@@ -250,7 +250,7 @@ class Laptop:
         return self.last_result()
 
     def last_result(self):
-        """The result once nothing more comes: Codename Kaiju tries a failed update once more by itself, which starts within
+        """The result once nothing more comes: Codename: Kaiju tries a failed update once more by itself, which starts within
         a few minutes (spec #574, "One more try")."""
         seen, since = {}, time.monotonic()
 
@@ -282,7 +282,7 @@ def test(kind, plan):
             raise Stop('the update worked only at the second try')
     elif ended != 'went back' or not laptop.killed:
         raise Stop(f'the forced failure ended with "{ended}" ({failed}), not with "went back"; '
-                   f"the new Version's Codename Kaiju was killed {laptop.killed} times")
+                   f"the new Version's Codename: Kaiju was killed {laptop.killed} times")
     version = plan['new' if kind == 'update' else 'older']
     wait(5, lambda: not laptop.wrong(version), lambda: f'after "{ended}": {laptop.wrong(version)}')
 

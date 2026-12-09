@@ -14,7 +14,7 @@ export interface KeyReply {
 
 export async function loadLookups(): Promise<LookupsView | { error: string }> {
   const r = await api<Partial<LookupsView> & { message?: string; error?: string }>('/api/lookups');
-  if (r.status !== 200 || !r.body.tmdb || !r.body.tvdb) return { error: r.body?.message ?? r.body?.error ?? `Codename Kaiju answered ${r.status}.` };
+  if (r.status !== 200 || !r.body.tmdb || !r.body.tvdb) return { error: r.body?.message ?? r.body?.error ?? `Codename: Kaiju answered ${r.status}.` };
   return { tmdb: r.body.tmdb, tvdb: r.body.tvdb };
 }
 
@@ -23,7 +23,7 @@ export async function saveKey(which: 'tmdb' | 'tvdb', body: { key: string; pin?:
   const r = await api<Partial<KeyReply> & { error?: string }>(`/api/lookups/${which}`, { method: 'POST', body });
   return {
     ok: r.status === 200 && r.body?.ok === true,
-    message: r.body?.message ?? r.body?.error ?? `Codename Kaiju answered ${r.status}.`,
+    message: r.body?.message ?? r.body?.error ?? `Codename: Kaiju answered ${r.status}.`,
   };
 }
 

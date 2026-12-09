@@ -29,7 +29,7 @@ class ThisRepoTest(CopyCase):
     def test_the_app_is_made_as_one_commit_of_the_stand_in(self):
         made = cleancopy.make('0.2.0', folder=self.app)
         about, date = self.git('log', '--all', '--format=%H %an <%ae> %cn <%ce> %B%n%ai').split('\n\n')
-        self.assertEqual(about, '{0} {1} <{2}> {1} <{2}> Codename Kaiju 0.2.0'.format(made, *cleansearch.STAND_IN))
+        self.assertEqual(about, '{0} {1} <{2}> {1} <{2}> Codename: Kaiju 0.2.0'.format(made, *cleansearch.STAND_IN))
         self.assertTrue(date.endswith(' +0000'), date)  # no time zone
         files = self.git('ls-files').splitlines()
         for path in ('LICENSE', 'src/server.ts', 'release/publishversion.py', 'installer/rescue.py', '.github/workflows/publish-version.yml'):
@@ -92,7 +92,7 @@ class FolderTest(CopyCase):
         self.push()
         self.copy('0.2.1', c='old')
         self.copy('0.2.1', c='c')
-        self.assertEqual(self.git('log', '--format=%s').splitlines(), ['Codename Kaiju 0.2.1', 'Codename Kaiju 0.2.0'])
+        self.assertEqual(self.git('log', '--format=%s').splitlines(), ['Codename: Kaiju 0.2.1', 'Codename: Kaiju 0.2.0'])
         self.assertEqual(self.git('rev-parse', 'main^'), first)
         self.assertEqual((sorted(os.listdir(os.path.join(self.app, 'src'))), self.git('status', '--porcelain')), (['a', 'c'], ''))
 

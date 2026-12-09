@@ -110,7 +110,7 @@ class TheOneWayTest(AppGuardCase):
         self.commit(f'{OLD} 0.2.0', OLD)
         self.git('switch', '-q', 'main')
         self.pushed()
-        self.commit('Codename Kaiju 0.2.1', 'An app, again.\n')
+        self.commit('Codename: Kaiju 0.2.1', 'An app, again.\n')
         self.git('config', 'remote.origin.receivepack', f"sh -c 'git --git-dir={self.app}/.git push -q --no-verify {self.public} old:refs/heads/old; exec git-receive-pack \"$1\"' x")
         self.pushed()  # without the guard: the hook passes main, and the old commit arrives beside it
         self.assertIn('refs/heads/old', self.there())

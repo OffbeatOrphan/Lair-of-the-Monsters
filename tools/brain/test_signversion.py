@@ -297,7 +297,7 @@ class VersionTest(SignCase):
         for number in ('0.1.1', 'v0.1.1'):  # a second signing replaces the first
             code, said = self.sign(number, typed=[MAIN])
             self.assertEqual(code, 0, said)
-            self.assertIn('Codename Kaiju 0.1.1', said)
+            self.assertIn('Codename: Kaiju 0.1.1', said)
             self.assertIn('ccccccc', said)
             self.assertTrue(self.right(draft, self.kept('0.1.1')))
             self.assertTrue(self.right(self.kept('0.1.1'), self.kept('0.1.1')))

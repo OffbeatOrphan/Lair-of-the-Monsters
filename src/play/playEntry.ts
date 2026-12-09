@@ -521,7 +521,7 @@ export async function playEntryFromCandidates(
           return;
         }
         case 'cancel': {
-          // Stopped: AltMount cannot stop an import it has begun, but Codename Kaiju hands it nothing more.
+          // Stopped: AltMount cannot stop an import it has begun, but Codename: Kaiju hands it nothing more.
           const r = runOf(d.index);
           r.cancelled = true;
           if (r.nzoId) backend.cancel(r.nzoId, 'stopped').catch(() => {});

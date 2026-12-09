@@ -50,7 +50,7 @@ const words = (err: unknown) => (err instanceof Error ? err.message : String(err
 
 async function checkAltmount(): Promise<Connections['altmount']> {
   const builtIn = isAltmountBuiltIn();
-  if (!config.altmountUrl) return { tone: 'off', state: 'Not set up', detail: 'Codename Kaiju has no AltMount address yet.' };
+  if (!config.altmountUrl) return { tone: 'off', state: 'Not set up', detail: 'Codename: Kaiju has no AltMount address yet.' };
   const s = await getActiveBackend().status().catch((err) => ({ ok: false, message: words(err) }));
   if (s.ok) return { tone: 'ok', state: builtIn ? 'Connected, built in' : 'Connected', detail: config.altmountUrl };
   return { tone: 'danger', state: /not reachable/i.test(s.message) ? 'Not answering' : 'Not working', detail: s.message };
@@ -58,7 +58,7 @@ async function checkAltmount(): Promise<Connections['altmount']> {
 
 async function checkProvider(): Promise<Connections['provider']> {
   const p = appProvider(config.healthChecks?.providers ?? []);
-  if (!p) return { tone: 'off', state: 'Not set up', detail: 'Codename Kaiju needs your Usenet provider to read releases.' };
+  if (!p) return { tone: 'off', state: 'Not set up', detail: 'Codename: Kaiju needs your Usenet provider to read releases.' };
   try {
     const socket = await connectToUsenet(p, AbortSignal.timeout(PROVIDER_TIMEOUT_MS), { proveRead: true });
     closeGracefully(socket);
@@ -104,7 +104,7 @@ async function checkIndexers(): Promise<Connections['indexers']> {
   const on = all.filter((i) => i.enabled !== false);
   const off = all.length - on.length;
   if (on.length === 0) {
-    return { tone: all.length ? 'danger' : 'off', state: all.length ? 'All switched off' : 'None yet', detail: 'An indexer is where Codename Kaiju finds releases.', list: [], off };
+    return { tone: all.length ? 'danger' : 'off', state: all.length ? 'All switched off' : 'None yet', detail: 'An indexer is where Codename: Kaiju finds releases.', list: [], off };
   }
   const list = await Promise.all(on.map(checkIndexer));
   const failing = list.filter((i) => i.tone === 'danger');

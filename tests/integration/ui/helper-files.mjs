@@ -1,5 +1,5 @@
 // The Kaiju Version Helper's files as the Updater's browser suites write them (spec #574 "The fixed forms"): what it
-// tells Codename Kaiju, and how it takes a request. Codename Kaiju's clock runs ahead by what `ahead()` adds, so an hour passes at
+// tells Codename: Kaiju, and how it takes a request. Codename: Kaiju's clock runs ahead by what `ahead()` adds, so an hour passes at
 // once; its looks at the update (every 5 seconds) come every 50 ms.
 import fs from 'node:fs';
 
@@ -14,7 +14,7 @@ export function helperFiles(root) {
     fs.writeFileSync(at(`.${name}.test`), typeof value === 'string' ? value : JSON.stringify(value));
     fs.renameSync(at(`.${name}.test`), at(name));
   };
-  /** A file whose time counts, dated by Codename Kaiju's clock. */
+  /** A file whose time counts, dated by Codename: Kaiju's clock. */
   const renew = (name, age = 0) => {
     const t = (Date.now() + jump) / 1000 - age;
     fs.writeFileSync(at(name), '');
@@ -28,7 +28,7 @@ export function helperFiles(root) {
       const ahead = () => Number(fs.readFileSync(process.env.APP_CLOCK, 'utf8'));
       Date.now = () => now() + ahead();
       globalThis.setInterval = (f, ms, ...a) => every(f, ms === 5000 ? 50 : ms, ...a);`) },
-    /** Codename Kaiju's clock goes `seconds` further. */
+    /** Codename: Kaiju's clock goes `seconds` further. */
     ahead(seconds) {
       jump += seconds * 1000;
       fs.writeFileSync(clock + '.new', String(jump));

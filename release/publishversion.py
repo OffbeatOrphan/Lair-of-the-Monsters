@@ -25,7 +25,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # python3 -I lea
 import versionfile  # noqa: E402  (the Version file's format, its one home)
 
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
-IMAGE = versionfile.IMAGE  # where a Version's Codename Kaiju image is pushed
+IMAGE = versionfile.IMAGE  # where a Version's Codename: Kaiju image is pushed
 COMPOSE_FILE = versionfile.PARTS['compose']  # the Version's compose file, made from the development one (the repo's own)
 # The Installer's program, also the Kaiju Version Helper (spec #565, ADR 0016), and the rescue program (ADR 0017): shipped on
 # each Version's Release from the tagged commit's installer/
@@ -61,7 +61,7 @@ def version_of_tag(tag, root):
                       'Delete the tag and tag the Version again.')
     number, own = m.group(1), package_number(root)
     if number != own:
-        raise Refused(f"{tag} names {number}, but Codename Kaiju's own number (package.json) is {own}, so the image would say "
+        raise Refused(f"{tag} names {number}, but Codename: Kaiju's own number (package.json) is {own}, so the image would say "
                       f"one number and run another. Raise the number in a pull request first, or tag v{own}.")
     return tag[1:], bool(m.group(2))
 
@@ -119,8 +119,8 @@ def candidate(number):
     return f'{IMAGE}:{number}-candidate'
 
 
-def version_title(number, test, app='Codename Kaiju'):
-    """A Version's name, at the head of its notes: `Codename Kaiju 0.2.0-test.1 (Test Version)`. What changed in the app looks
+def version_title(number, test, app='Codename: Kaiju'):
+    """A Version's name, at the head of its notes: `Codename: Kaiju 0.2.0-test.1 (Test Version)`. What changed in the app looks
     for that head (ui/src/app/version/Notes.tsx). The Release's title has the colon (`app`)."""
     return f"{app} {number}{' (Test Version)' if test else ''}"
 
@@ -135,7 +135,7 @@ def step_tag(env, root, command):
 
 
 def candidate_fingerprint(number, command):
-    """Codename Kaiju's image as the registry gives back its candidate tag: `ghcr.io/offbeatorphan/codename-kaiju@sha256:...`."""
+    """Codename: Kaiju's image as the registry gives back its candidate tag: `ghcr.io/offbeatorphan/codename-kaiju@sha256:...`."""
     ref = candidate(number)
     r = command(['docker', 'buildx', 'imagetools', 'inspect', ref, '--format', '{{json .Manifest}}'])
     digest = json.loads(r.stdout).get('digest', '') if r.returncode == 0 and r.stdout.strip() else ''
@@ -155,14 +155,14 @@ def _one(pattern, text, what):
 
 def version_compose(dev, number, codename_kaiju):
     """(the Version's compose file, AltMount's image by fingerprint), made from the development compose file `dev`:
-    project `codename-kaiju` (the everyday Codename Kaiju, ADR 0016), no build line, its own image and AltMount's by
+    project `codename-kaiju` (the everyday Codename: Kaiju, ADR 0016), no build line, its own image and AltMount's by
     fingerprint (AltMount's pin copied: the AltMount the test copy runs), its development header and its development-only
     comment lines (`# dev: ...`) left out, and the rest as it is."""
     name = _one(r'^name: codename-kaiju-dev$', dev, 'lines `name: codename-kaiju-dev`')
     header = dev[:name.start()].splitlines(keepends=True)
     cut = next((i for i, line in enumerate(header) if line.startswith('# This is the development copy')), len(header))
-    head = (f"# Codename Kaiju {number}'s compose file, made by the publishing workflow from the development one:\n"
-            "# Codename Kaiju's and AltMount's images named by fingerprint, exactly the ones this Version's check ran on (ADR 0018).\n")
+    head = (f"# Codename: Kaiju {number}'s compose file, made by the publishing workflow from the development one:\n"
+            "# Codename: Kaiju's and AltMount's images named by fingerprint, exactly the ones this Version's check ran on (ADR 0018).\n")
     body = 'name: codename-kaiju' + re.sub(r'(?m)^[ \t]*# dev:.*\n', '', dev[name.end():])
     build = _one(r'^[ \t]+build:.*\n', body, 'build lines')
     body = body[:build.start()] + body[build.end():]
@@ -204,8 +204,8 @@ def installer_lines(repo, tag):
         "<!-- INSTALLER LINES (spec #565): keep both lines as they are when changing the notes. -->",
         'On Linux with Docker already installed, copy this line into a terminal and type your password when asked:', '',
         '```sh', f'{fetch} && sudo python3 -I {PROGRAM_FILE} install {tag}', '```', '',
-        'To remove Codename Kaiju, copy this line. It keeps `~/codename-kaiju` with your settings, so the install line puts '
-        'Codename Kaiju back as it was:', '',
+        'To remove Codename: Kaiju, copy this line. It keeps `~/codename-kaiju` with your settings, so the install line puts '
+        'Codename: Kaiju back as it was:', '',
         '```sh', f'{fetch} && sudo python3 -I {PROGRAM_FILE} remove', '```'])
 
 
@@ -245,7 +245,7 @@ def step_draft(env, root, command):
 
 
 def published_image(number, env, command):
-    """Codename Kaiju's image named by the published Release's Version file: `ghcr.io/offbeatorphan/codename-kaiju@sha256:...`."""
+    """Codename: Kaiju's image named by the published Release's Version file: `ghcr.io/offbeatorphan/codename-kaiju@sha256:...`."""
     tag, name = versionfile.tag(number), versionfile.FILE
     r = command(['gh', 'release', 'download', tag, '--repo', env['GITHUB_REPOSITORY'], '--pattern', name, '--output', '-'])
     if r.returncode != 0:
@@ -259,7 +259,7 @@ def published_image(number, env, command):
         raise Failed(f'the Release of {tag} holds a {name} that cannot be used: {why}')
     image = v['codename_kaiju']
     if versionfile.FINGERPRINT.match(image).group(1) != IMAGE:
-        raise Failed(f"the Release of {tag} holds a {name} whose codename_kaiju ({image}) is not Codename Kaiju's image in {IMAGE}")
+        raise Failed(f"the Release of {tag} holds a {name} whose codename_kaiju ({image}) is not Codename: Kaiju's image in {IMAGE}")
     return image
 
 

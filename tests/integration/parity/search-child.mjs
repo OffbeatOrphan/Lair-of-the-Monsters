@@ -1,4 +1,4 @@
-// One Codename Kaiju process for search-old-config.mjs: it loads root/config/config.json as the parent wrote it (startup's
+// One Codename: Kaiju process for search-old-config.mjs: it loads root/config/config.json as the parent wrote it (startup's
 // migrations run on load), asks for one episode's stream list through the addon, and prints what the player got as
 // its last line ({ streams: [[name, title]], binge: [bingeGroup] }). TVDB and Cinemeta are sent to the parent's fakes on loopback.
 // Env: A4_APP_ROOT, FAKE_TVDB, FAKE_CINEMETA, EPISODE (a Stremio id, e.g. tt7000001:1:1).

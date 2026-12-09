@@ -1,4 +1,4 @@
-// Who is looking (#326): Codename Kaiju's own word on it (/api/auth/status): no login made yet (a fresh install), a login
+// Who is looking (#326): Codename: Kaiju's own word on it (/api/auth/status): no login made yet (a fresh install), a login
 // that isn't signed in, or signed in. Setup and every page that reads settings ask here first. With sign-in off
 // (setup's "No sign-in", or Account), everyone counts as signed in and `signIn` is false.
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';

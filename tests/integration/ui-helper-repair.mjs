@@ -1,9 +1,9 @@
-// Codename Kaiju repairs the Kaiju Version Helper (#704, spec #574, ADR 0017), through a real browser and the settings folder.
-// The helper renews config/helper-alive every minute. When it stays old for 10 minutes while Codename Kaiju runs, Codename Kaiju
+// Codename: Kaiju repairs the Kaiju Version Helper (#704, spec #574, ADR 0017), through a real browser and the settings folder.
+// The helper renews config/helper-alive every minute. When it stays old for 10 minutes while Codename: Kaiju runs, Codename: Kaiju
 // fetches the newest Version's helper and leaves it in config/new-helper/ for the rescue program, at most once a day.
-// When that does not help, every settings page shows one line to paste in a terminal. The real Codename Kaiju server is
-// started the way a check starts it (rule "Codename Kaiju is tested in a check's order"): first without helper-alive, as in
-// development and the test copies. GitHub's Releases list is a stand-in on loopback, and Codename Kaiju's one-minute timers
+// When that does not help, every settings page shows one line to paste in a terminal. The real Codename: Kaiju server is
+// started the way a check starts it (rule "Codename: Kaiju is tested in a check's order"): first without helper-alive, as in
+// development and the test copies. GitHub's Releases list is a stand-in on loopback, and Codename: Kaiju's one-minute timers
 // run every 50 ms, so 10 minutes are half a second.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -20,7 +20,7 @@ assert.deepEqual(Object.keys(os.networkInterfaces()), ['lo']);
 const report = {
   id: 'INT-UI-HELPER-REPAIR-001',
   boundaries: [...UI_WORLD_BOUNDARIES, "config/helper-alive written by the test, as the Kaiju Version Helper renews it",
-    "A stand-in for GitHub's Releases list and downloads", 'One-minute timers in Codename Kaiju run every 50 ms'],
+    "A stand-in for GitHub's Releases list and downloads", 'One-minute timers in Codename: Kaiju run every 50 ms'],
   results: [],
 };
 let failed = false;
@@ -57,7 +57,7 @@ const config = root + '/config', alive = config + '/helper-alive', left = config
 let minute = 0;
 const renew = () => { fs.writeFileSync(alive, ''); fs.utimesSync(alive, 1_800_000_000, 1_800_000_000 + 60 * ++minute); };
 const leftFrom = () => fs.readdirSync(left).sort().map((f) => fs.readFileSync(`${left}/${f}`, 'utf8'));
-/** The rescue program empties the folder; the day's one try is free again (or `tried` is kept), and Codename Kaiju starts with `version`. */
+/** The rescue program empties the folder; the day's one try is free again (or `tried` is kept), and Codename: Kaiju starts with `version`. */
 const env = { CODENAME_KAIJU_VERSION: '0.1.1',
   NODE_OPTIONS: '--import=data:text/javascript,' + encodeURIComponent('const s=globalThis.setInterval;globalThis.setInterval=(f,ms,...a)=>s(f,ms===60000?50:ms,...a);') };
 const again = async (version, tried) => {
@@ -137,7 +137,7 @@ try {
     }
   });
 
-  await check('Codename Kaiju restarted the same day fetches nothing again and still shows the line', async () => {
+  await check('Codename: Kaiju restarted the same day fetches nothing again and still shows the line', async () => {
     await world.restart();
     await until('the line', async () => (await line()) !== null);
     assert.equal(listAsked, 1);

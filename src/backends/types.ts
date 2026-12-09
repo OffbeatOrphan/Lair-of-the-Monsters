@@ -1,10 +1,10 @@
 /**
  * Backend slot (spec #16, ADR 0001).
  *
- * A Backend turns one chosen Source into a Stream Codename Kaiju can serve. Every
+ * A Backend turns one chosen Source into a Stream Codename: Kaiju can serve. Every
  * caller (stream handling, the Play entry, dashboard status)
  * talks to the Backend through this interface and never calls a Backend's own
- * code directly. AltMount is Codename Kaiju's only Backend (#188).
+ * code directly. AltMount is Codename: Kaiju's only Backend (#188).
  */
 
 import type { StreamData } from '../play/types.js';

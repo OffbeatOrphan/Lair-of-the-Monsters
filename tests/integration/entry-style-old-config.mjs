@@ -4,7 +4,7 @@
 //  - any other becomes Detailed or Compact, whichever shows more nearly the same details.
 // Through the real server over HTTP (ui-world/world.mjs): an old config loads with its style and without the old
 // layout, on /api/config and on disk, and the stream list's entries read in that style; an old page's save of a
-// layout is saved as its style; a style Codename Kaiju doesn't have is refused in words with nothing changed.
+// layout is saved as its style; a style Codename: Kaiju doesn't have is refused in words with nothing changed.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -119,7 +119,7 @@ try {
       }
     });
 
-    await step('a style Codename Kaiju doesn\'t have is refused in words, with nothing changed', async () => {
+    await step('a style Codename: Kaiju doesn\'t have is refused in words, with nothing changed', async () => {
       const before = diskConfig();
       const r = await put({ entryStyle: 'fancy', filters: before.filters ?? { sortOrder: ['quality', 'videoTag', 'size', 'visualTag', 'audioTag'], enabledPriorities: { resolution: {} } } });
       assert.equal(r.status, 400);

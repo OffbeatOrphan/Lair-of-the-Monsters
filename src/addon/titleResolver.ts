@@ -1,7 +1,7 @@
 /**
  * Title lookup (GLOSSARY: Title lookup; spec #369, #382)
  *
- * What Codename Kaiju learns about a requested title before Kaiju Search asks the indexers, from its IMDb or TVDB id: its
+ * What Codename: Kaiju learns about a requested title before Kaiju Search asks the indexers, from its IMDb or TVDB id: its
  * name and other names, year, episode counts and numbers, and whether it is anime. Cinemeta, TVDB and TMDB are asked
  * at once, each within a fixed 2 s, each fact from the best source that answered; for an anime, AniList too, once TMDB
  * names its original title (#385).

@@ -1,5 +1,5 @@
 // Setup step 3, Try it and install (#328): locked with its reason in words until the provider, the TMDB key and an
-// indexer have passed. Once open, Try it plays a well-known title as a showing with no Player (#391): Codename Kaiju searches
+// indexer have passed. Once open, Try it plays a well-known title as a showing with no Player (#391): Codename: Kaiju searches
 // it, hunts down its list as Pulse Hunt does and waits for the video, then says what it proved. Past the Slow showing's
 // 60 s the server says it is still waiting and the page asks again for the end. Finish setup ends on the Install page.
 // On an installed laptop whose desktop sleeps by itself when plugged in (the install found it, #569), its Install
@@ -61,7 +61,7 @@ function TryIt({ run, again }: { run: Run; again: () => void }) {
   const r = run.phase === 'done' ? run.result : null;
   const waiting = run.phase === 'busy' ? run.waiting : undefined;
   return (
-    <Block title="Try it" note="Codename Kaiju plays a well-known title by itself">
+    <Block title="Try it" note="Codename: Kaiju plays a well-known title by itself">
       <dl className="m-0">
         <Line label="Searched">{r?.title ?? waiting?.title ?? 'The Super Mario Bros. Movie (2023)'}</Line>
         <Line label="Found">{r?.found !== undefined ? `${r.found} Source${r.found === 1 ? '' : 's'}` : '…'}</Line>
@@ -109,7 +109,7 @@ export function TryItStep() {
     setRun({ phase: 'busy' });
     // Still waiting past the Slow showing's 60 s: say so, and ask for the end of the same Try it.
     const answered = (reply: { status: number; body: TryResult & { message?: string } }): void => {
-      if (reply.status !== 200) setRun({ phase: 'failed', text: reply.body?.message ?? `Codename Kaiju answered ${reply.status}. Try again.` });
+      if (reply.status !== 200) setRun({ phase: 'failed', text: reply.body?.message ?? `Codename: Kaiju answered ${reply.status}. Try again.` });
       else if (reply.body.waiting) {
         setRun({ phase: 'busy', waiting: reply.body });
         void api<TryResult & { message?: string }>('/api/setup/try').then(answered);
@@ -126,7 +126,7 @@ export function TryItStep() {
     setFinishing('busy');
     void api<{ message?: string }>('/api/setup/finish', { method: 'POST' }).then((reply) => {
       if (reply.status === 200) navigate('/install');
-      else setFinishing(reply.body?.message ?? `Codename Kaiju answered ${reply.status}. Try again.`);
+      else setFinishing(reply.body?.message ?? `Codename: Kaiju answered ${reply.status}. Try again.`);
     });
   };
 
@@ -134,16 +134,16 @@ export function TryItStep() {
   const reason = state && lockReason(state);
   return (
     <div className="flex flex-col gap-6">
-      <PageHead title="Try it and install" sub="Setup, step 3 of 3. See Codename Kaiju find and check a release, then add it to your player." />
+      <PageHead title="Try it and install" sub="Setup, step 3 of 3. See Codename: Kaiju find and check a release, then add it to your player." />
       <MainAndRail
         main={
           status === 'login_required' ? (
             <section aria-label="Sign in" className={cn(box, 'overflow-hidden')}>
-              <p className="m-0 px-4 pt-4">Sign in with Codename Kaiju's login to go on with setup.</p>
+              <p className="m-0 px-4 pt-4">Sign in with Codename: Kaiju's login to go on with setup.</p>
               <SignInForm />
             </section>
           ) : status === 'unreachable' ? (
-            <StateLine tone="danger">Codename Kaiju didn't answer. Check it is running, then reload this page.</StateLine>
+            <StateLine tone="danger">Codename: Kaiju didn't answer. Check it is running, then reload this page.</StateLine>
           ) : error ? (
             <StateLine tone="danger">{error}</StateLine>
           ) : !state ? null : reason ? (
@@ -158,14 +158,14 @@ export function TryItStep() {
               {run && <TryIt run={run} again={go} />}
               <Block title="Install" note="The last step">
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
-                  <p className="m-0 min-w-0 flex-1">The Install page gives you the link to add Codename Kaiju to your player.</p>
+                  <p className="m-0 min-w-0 flex-1">The Install page gives you the link to add Codename: Kaiju to your player.</p>
                   <Button kind="primary" disabled={finishing === 'busy' || run?.phase === 'busy'} onClick={finish}>
                     Finish setup
                   </Button>
                 </div>
                 {state.desktopSleepsWhenPluggedIn && (
                   <p className="m-0 border-t border-border px-4 py-3">
-                    This laptop goes to sleep by itself when plugged in, and the TV loses Codename Kaiju while it sleeps. To
+                    This laptop goes to sleep by itself when plugged in, and the TV loses Codename: Kaiju while it sleeps. To
                     turn it off: Settings → Power → Automatic Suspend, and turn off "When Plugged In".
                   </p>
                 )}

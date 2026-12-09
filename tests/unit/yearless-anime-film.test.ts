@@ -26,7 +26,7 @@ const ERROR = `<?xml version="1.0"?><error code="201" description="Incorrect par
 
 /** DrunkenSlug as its recorded answer shows it: a name search keeps the hits whose name holds every word of `q`, in the
  *  categories `cat` asks (a parent category, 2000 or 5000, holds its own); an IMDb search finds none (no hit has an
- *  IMDb id). With `everything`, every name search gets every recorded hit, so only Codename Kaiju's own name filters choose. */
+ *  IMDb id). With `everything`, every name search gets every recorded hit, so only Codename: Kaiju's own name filters choose. */
 function drunkenSlug(asked: string[], everything = false, items = ITEMS) {
   return http.createServer((req, res) => {
     const p = new URL(req.url ?? '', 'http://x').searchParams;

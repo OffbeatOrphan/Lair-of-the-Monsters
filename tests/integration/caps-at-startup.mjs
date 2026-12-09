@@ -1,7 +1,7 @@
-// Codename Kaiju at startup (#297, src/server.ts): each enabled Newznab indexer with no caps saved is asked `t=caps` before
+// Codename: Kaiju at startup (#297, src/server.ts): each enabled Newznab indexer with no caps saved is asked `t=caps` before
 // any search, and its caps are saved in config.json (the caps keeper's default keep), so the first search can ask it by
-// every ID they list. Then a check's order: Codename Kaiju starts while nothing listens on the indexer's address (the check
-// resets the test copies before its stand-in is up), the indexer comes up, and the first search makes Codename Kaiju fetch
+// every ID they list. Then a check's order: Codename: Kaiju starts while nothing listens on the indexer's address (the check
+// resets the test copies before its stand-in is up), the indexer comes up, and the first search makes Codename: Kaiju fetch
 // and keep the caps: a fetch that got no answer starts no wait. The real server process runs on its own config; the
 // indexer is fake.
 import assert from 'node:assert/strict';
@@ -73,7 +73,7 @@ try {
   report.results.push({ id: 'caps fetched and saved at startup', status: 'pass' });
   await stopServer();
 
-  // A check's order: nothing listens on the indexer's address while Codename Kaiju starts.
+  // A check's order: nothing listens on the indexer's address while Codename: Kaiju starts.
   const laterPort = await freePort();
   const laterAsked = [];
   fs.writeFileSync(configFile, JSON.stringify({ cacheEnabled: true, cacheTTL: 9000, indexers: [
@@ -105,7 +105,7 @@ try {
   await until('the "Caps of Later fetched and kept" line', () => /Caps of Later fetched and kept/.test(out));
   assert.ok(laterAsked.includes('caps'), 'the search fetched the caps');
   assert.ok(laterAsked.includes('movie'), 'and asked the indexer for the title');
-  report.results.push({ id: 'caps fetched and saved by the first search when the indexer came up after Codename Kaiju', status: 'pass', list: listed });
+  report.results.push({ id: 'caps fetched and saved by the first search when the indexer came up after Codename: Kaiju', status: 'pass', list: listed });
   report.status = 'pass';
 } catch (e) {
   Object.assign(report, { status: 'fail', error: String(e?.stack || e), server_output: out.slice(-4000) });

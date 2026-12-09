@@ -1,7 +1,7 @@
 // The Results settings with an old config (seam 2 of spec #323, #336). An old config holds movie and TV overrides,
 // regex and SEL rules and every other filter setting beside its main three (which resolutions to show, what to prefer
 // in order, entries per resolution), and the old remake and multi-episode switches:
-//  - the stream list it gets through the addon follows the main three only (Codename Kaiju in a child process per config,
+//  - the stream list it gets through the addon follows the main three only (Codename: Kaiju in a child process per config,
 //    parity/search-child.mjs, against a fake indexer and fake TVDB on loopback);
 //  - through the real server over HTTP (ui-world/world.mjs), it loads with the main three kept and the rest gone from
 //    /api/config and from disk, an old page's save carrying all of them keeps the three and loses the rest, a save
@@ -18,7 +18,7 @@ const root = process.env.A4_APP_ROOT, output = process.env.INTEGRATION_RESULTS;
 assert.ok(root && output && fs.existsSync(root + '/../app-import.started'));
 assert.match(root, /codename-kaiju-a4-[^/]+\/positive\/work$/);
 assert.deepEqual(Object.keys(os.networkInterfaces()), ['lo']);
-const report = { id: 'INT-RESULTS-OLD-CONFIG-001', boundaries: ['Codename Kaiju modules (dist/) in a child process, the stream list asked through the addon; fake Newznab indexer, fake TVDB and a Cinemeta that names nothing, on loopback', ...UI_WORLD_BOUNDARIES], results: [] };
+const report = { id: 'INT-RESULTS-OLD-CONFIG-001', boundaries: ['Codename: Kaiju modules (dist/) in a child process, the stream list asked through the addon; fake Newznab indexer, fake TVDB and a Cinemeta that names nothing, on loopback', ...UI_WORLD_BOUNDARIES], results: [] };
 
 const servers = [];
 const listen = async handler => {

@@ -20,7 +20,7 @@ function table(): Row[] {
   return lines.map(line => Object.fromEntries(line.split('\t').map((v, i) => [cols[i], v])) as unknown as Row);
 }
 
-/** A row's title as Codename Kaiju knows it: a film's name and year, an episode's show, season, episode and air date. */
+/** A row's title as Codename: Kaiju knows it: a film's name and year, an episode's show, season, episode and air date. */
 function titleOf(row: Row): FlowTitle {
   const otherNames = row.other ? row.other.split('|') : [];
   if (row.type === 'movie') return { type: 'movie', name: row.label, otherNames, year: row.date.slice(0, 4) };

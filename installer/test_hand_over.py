@@ -176,7 +176,7 @@ class HandOver(Looking):
         return release
 
     def ask(self, words='update to 0.1.2\n', age=0):
-        """Leaves a request, `age` seconds ago, as Codename Kaiju does: written beside it and renamed."""
+        """Leaves a request, `age` seconds ago, as Codename: Kaiju does: written beside it and renamed."""
         with open(self.request + '.new', 'w') as f:
             f.write(words)
         when = self.laptop.wall_clock() - age
@@ -227,7 +227,7 @@ class AGoodRequest(HandOver):
             'clickedAt': '2027-01-15T09:01:05Z', 'at': '2027-01-15T09:01:05Z'})
         self.assertFalse(os.path.exists(self.request))
         self.assertEqual({k: v for k, v in tree(self.folder).items() if not k.startswith('config')}, outside)
-        self.assertEqual({a[0] for a in self.laptop.ran}, {'systemctl'})  # Codename Kaiju untouched
+        self.assertEqual({a[0] for a in self.laptop.ran}, {'systemctl'})  # Codename: Kaiju untouched
 
     def test_it_is_taken_within_seconds(self):
         self.in_a_minute(self.ask)
@@ -330,7 +330,7 @@ class NoSuchRequest(HandOver):
         self.starts_nothing(self.ask)
 
     def test_one_over_10_minutes_old_or_from_the_future_is_thrown_away_without_a_word(self):
-        """Codename Kaiju tries again after a result: one here could start an update out of nowhere."""
+        """Codename: Kaiju tries again after a result: one here could start an update out of nowhere."""
         for age in (601, 86400, -3600):
             self.starts_nothing(lambda: self.ask(age=age))
             self.assertFalse(os.path.exists(self.result))
@@ -537,7 +537,7 @@ class CutOff(HandOver):
             self.assertEqual((self.ran()[-1], self.mark()), ('A', None))
 
     def test_whatever_the_result_file_holds_the_helper_starts(self):
-        """Codename Kaiju can write it too."""
+        """Codename: Kaiju can write it too."""
         deep = '[' * 900 + ']' * 900
         for text in ('[' * 60_000, '[]', '{"state": "updating", "to": %s}' % deep, '{"state": "updating", "to": "\\ud800\\nx"}',
                      '{"state": "updating", "clickedAt": {"a": %s}}' % deep):
@@ -560,10 +560,10 @@ class CutOff(HandOver):
 
 
 class WhileARepairIsUnderWay(HandOver):
-    """The rescue program swaps a helper Codename Kaiju fetched in: no request is taken before that is over, and none is lost."""
+    """The rescue program swaps a helper Codename: Kaiju fetched in: no request is taken before that is over, and none is lost."""
 
     def leave_new_helper(self, program):
-        """As Codename Kaiju leaves one, from the Release."""
+        """As Codename: Kaiju leaves one, from the Release."""
         self.version(program=program)
         new = os.path.join(self.folder, 'config', 'new-helper')
         os.makedirs(new + '.part')

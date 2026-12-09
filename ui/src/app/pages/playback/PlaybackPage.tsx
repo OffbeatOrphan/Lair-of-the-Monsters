@@ -44,7 +44,7 @@ function PlayEntry() {
     <Block title="In your player" note="First in every title's list">
       <div className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 px-4 py-3">
         <span className="font-semibold whitespace-nowrap">Pulse Hunt</span>
-        <span className="text-text-muted">Codename Kaiju plays the first Source with a pulse</span>
+        <span className="text-text-muted">Codename: Kaiju plays the first Source with a pulse</span>
       </div>
     </Block>
   );
@@ -55,8 +55,8 @@ export function PlaybackPage() {
   const [load, setLoad] = useState<Load>({ state: 'loading' });
   useEffect(() => {
     if (status === 'loading') return;
-    if (status === 'unreachable') return setLoad({ state: 'failed', why: "Codename Kaiju didn't answer. Check it is running, then reload." });
-    if (status === 'setup_required') return setLoad({ state: 'failed', why: 'Codename Kaiju has no login yet. Finish setup first.' });
+    if (status === 'unreachable') return setLoad({ state: 'failed', why: "Codename: Kaiju didn't answer. Check it is running, then reload." });
+    if (status === 'setup_required') return setLoad({ state: 'failed', why: 'Codename: Kaiju has no login yet. Finish setup first.' });
     if (status !== 'authenticated') return setLoad({ state: 'signed-out' });
     setLoad({ state: 'loading' });
     loadPlayback().then(
@@ -66,7 +66,7 @@ export function PlaybackPage() {
   }, [status]);
   return (
     <div className="flex flex-col gap-6">
-      <PageHead title="Playback" sub="How Codename Kaiju starts a play." />
+      <PageHead title="Playback" sub="How Codename: Kaiju starts a play." />
       <MainAndRail
         main={
           <Block title="Starting a play" note="Saves at once">

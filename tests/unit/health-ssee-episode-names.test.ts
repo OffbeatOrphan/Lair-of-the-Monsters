@@ -1,7 +1,7 @@
 // #315: AltMount v0.4.0's Stremio episode matcher reads `S0407` as season 40,
 // so a season pack that names the asked episode only as SSEE / SSEEE (no E)
 // never serves it (Casebook altmount-ssee-episode-names, kipsilabs/altmount#1096).
-// Codename Kaiju renames such a pack's episode files to SxxEyy before upload (part 2),
+// Codename: Kaiju renames such a pack's episode files to SxxEyy before upload (part 2),
 // so the Play-time check passes it, judged on the names AltMount will get and
 // sampled on the asked episode's file. Built from The Wire's capture
 // (tests/fixtures/altmount-log/): the file

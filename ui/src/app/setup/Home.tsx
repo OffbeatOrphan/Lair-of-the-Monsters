@@ -12,11 +12,11 @@ export function Home() {
   if (status === 'setup_required') return <Navigate to="/setup/login" replace />;
   if (status === 'login_required') return <SignInPage />;
   if (status === 'unreachable' || error)
-    return <StateLine tone="danger">{error ?? "Codename Kaiju didn't answer. Check it is running, then reload this page."}</StateLine>;
+    return <StateLine tone="danger">{error ?? "Codename: Kaiju didn't answer. Check it is running, then reload this page."}</StateLine>;
   if (status === 'authenticated' && state) return <Navigate to={state.next} replace />;
   return (
     <p role="status" className="m-0 text-text-muted">
-      Opening Codename Kaiju…
+      Opening Codename: Kaiju…
     </p>
   );
 }
