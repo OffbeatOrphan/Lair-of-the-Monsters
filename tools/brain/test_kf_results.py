@@ -70,14 +70,14 @@ class Store(unittest.TestCase):
         self.assertIsNone(self.read())
         self.assertFalse(os.path.exists(f'{self.home}/.local/share/kf-run/suite-runs.log'))  # no answer, no line
 
-    def test_only_the_newest_result_of_a_version_counts(self):
+    def test_only_the_newest_result_of_the_same_files_counts(self):
         self.keep()
         self.keep(code=1, start=1796845100)
         self.assertIsNone(self.read())
         self.keep(start=1796845200)
         self.assertIsNotNone(self.read())
 
-    def test_the_version_is_the_files_so_suites_are_sorted_and_commits_alike(self):
+    def test_the_key_is_the_files_and_command_so_suites_are_sorted_and_commits_alike(self):
         self.keep(command='npm run test:integration -- ui-shell parity-altmount')
         self.git('commit', '-q', '--allow-empty', '-m', 'same files')
         self.assertIn(f'passed on {self.sha[:7]}', self.read('npm run test:integration --  parity-altmount ui-shell'))

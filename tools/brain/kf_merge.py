@@ -14,7 +14,7 @@ main. A change to only notes, rules or our own tools skips test:integration, by 
     PR #12 NOT MERGED: cannot tell ...   exit 2: GitHub or git did not answer, or the repo is public (main has its lock there:
                                          prwatch.py and `gh pr merge`)
 
-A test that passed on a version with the same files (kf_results.py, #793: a branch's commit that is the merge's files, or
+A test that passed on the same files (kf_results.py, #793: a branch's commit that is the merge's files, or
 an earlier kf-merge's) is not run again, nor are its packages installed: its kept answer is said instead
 (KF_RESULTS=0 runs every test). What each test printed is kept until the next kf-merge, in LOGS. The guard refuses the other ways onto main
 (mainguard.py).

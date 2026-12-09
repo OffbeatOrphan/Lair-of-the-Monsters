@@ -55,7 +55,7 @@ class SuiteLock(unittest.TestCase):
         self.env = dict(os.environ, HOME=self.home, PATH=':'.join([f'{self.home}/bin', *path]), GIT_CONFIG_GLOBAL='/dev/null',
                         **{f'GIT_{who}_{what}': 'test@example.invalid' for who in ('AUTHOR', 'COMMITTER') for what in ('NAME', 'EMAIL')})
         self.env.pop('KF_REMOTE', None)
-        self.env['KF_RESULTS'] = '0'  # the same version runs again and again here; the kept answers' own tests turn it on
+        self.env['KF_RESULTS'] = '0'  # the same files run again and again here; the kept answers' own tests turn it on
         for name, text in (('systemd-run', SYSTEMD_RUN), ('journalctl', '#!/bin/sh\n'), ('kf-remote-test', REMOTE)):
             os.chmod(self.write(f'bin/{name}', text), 0o755)
         self.wt = f'{self.home}/code/wt'
@@ -203,8 +203,8 @@ class SuiteLock(unittest.TestCase):
                 self.here(said=said)
                 self.assertEqual(self.asked(), ['--state', f'--if-free {self.sha} -- npm run check'])
 
-    # Kept answers (#793): a pass is kept by the version it tested (the commit's files plus the command), and a later run
-    # of the same version reads it instead of running again. Runs go to the test machine unless KF_REMOTE=0 says here.
+    # Kept answers (#793): a pass is kept by the files it tested (the commit's tree) plus the command, and a later run
+    # of the same files reads it instead of running again. Runs go to the test machine unless KF_REMOTE=0 says here.
 
     def read(self, command='npm run check', env=None):
         """The run answered from what was kept: one line, nothing run anywhere, a `read` line in the log."""
@@ -218,10 +218,10 @@ class SuiteLock(unittest.TestCase):
         self.assertEqual(len(row), 13)
         return said
 
-    def test_the_second_run_of_a_version_reads_the_first_ones_pass(self):
+    def test_the_second_run_on_the_same_files_reads_the_first_ones_pass(self):
         for env, where in (({}, 'on the test machine'), ({'KF_REMOTE': '0'}, 'on this computer')):
             with self.subTest(where):
-                self.write(f'code/wt/{where}.txt', where)  # a new version
+                self.write(f'code/wt/{where}.txt', where)  # new files
                 self.git('add', '-A')
                 self.git('commit', '-q', '-m', where)
                 self.lock('npm run check', env)
@@ -234,7 +234,7 @@ class SuiteLock(unittest.TestCase):
                 self.assertIn(f"ran {'there' if env == {} else 'here'}: ", subprocess.run(['zcat', out], capture_output=True,
                                                                                           text=True).stdout)
 
-    def new_version(self, name, text='x'):
+    def new_files(self, name, text='x'):
         self.write(f'code/wt/{name}', text)
         self.git('add', '-A')
         self.git('commit', '-q', '-m', name)
@@ -248,8 +248,8 @@ class SuiteLock(unittest.TestCase):
         self.asked()
         return run
 
-    def test_another_commit_with_the_same_files_is_the_same_version(self):
-        first = self.new_version('a.txt')
+    def test_another_commit_with_the_same_files_reads_the_same_answer(self):
+        first = self.new_files('a.txt')
         self.ran()
         self.git('commit', '-q', '--allow-empty', '-m', 'the same files')
         self.git('switch', '-q', '-c', 'merged', 'HEAD~1')
@@ -269,7 +269,7 @@ class SuiteLock(unittest.TestCase):
         os.remove(f'{self.home}/remote-code')
         self.assertEqual(self.ran().returncode, 0)
         self.read()
-        with self.subTest('a fail after a pass of the same version: the newest answer counts'):
+        with self.subTest('a fail after a pass on the same files: the newest answer counts'):
             self.write('remote-code', '1')
             self.assertEqual(self.ran(env={'KF_RESULTS': '0'}).returncode, 1)
             os.remove(f'{self.home}/remote-code')
@@ -292,7 +292,7 @@ class SuiteLock(unittest.TestCase):
         os.remove(f'{self.wt}/new.ts')
         with self.subTest('changed while it ran'):
             self.write('code/wt/package.json', '{"scripts": {"test:unit": "echo ran here: test:unit; touch made.ts"}}')
-            self.new_version('b.txt')
+            self.new_files('b.txt')
             self.ran('npm run test:unit', env={'KF_REMOTE': '0'})
             os.remove(f'{self.wt}/made.ts')
             self.ran('npm run test:unit', env={'KF_REMOTE': '0'})

@@ -191,7 +191,7 @@ class MergeTest(unittest.TestCase):
         self.assertEqual(self.on_github(), late)
         self.assertIn('NOT MERGED: main changed after the tests', self.out)
 
-    def test_a_merge_with_the_same_files_as_a_passed_version_runs_nothing(self):  # #793
+    def test_a_merge_with_the_same_files_as_a_passed_merge_runs_nothing(self):  # #793
         late = self.git('commit-tree', '-p', self.main, '-m', 'late', f'{self.main}^{{tree}}')
         self.during(f'cd {self.repo} && git push -q origin {late}:refs/heads/main')
         self.assertEqual(self.merge(), 1, self.out)  # every test passed, but main changed after them

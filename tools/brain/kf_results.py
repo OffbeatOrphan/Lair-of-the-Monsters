@@ -1,18 +1,18 @@
-"""The kept answers of the test runs (#793): a test run's result is kept by the version it tested, so that a later run of
-the same version reads the answer instead of running again.
+"""The kept answers of the test runs (#793): a test run's result is kept by the files it tested, so that a later run of
+the same files reads the answer instead of running again.
 
     kf_results.py keep <where> <start> <took> <code> <commit> <output> -- <command>   from the tested folder
     kf_results.py read -- <command>                                                   from the folder to test
 
-The version is the tested commit's files (`git rev-parse <commit>^{tree}`): a merge commit with the same files as a
-branch's tested commit is the same version. With the command (the integration suites named sorted) it is the key.
+The files are the tested commit's tree (`git rev-parse <commit>^{tree}`): a merge commit with the same files as a
+branch's tested commit is the same test. With the command (the integration suites named sorted) it is the key.
 `keep` writes one line per result (pass or fail, when, where, which commit, how long) and moves the run's output there,
 gzipped. `read` answers only from a pass, and only when the newest result of the key is one: a fail always runs again.
 It prints one line, leaves a `read` line in suite-runs.log (kf-suite-lock's log; kf-wait-agent counts it as a pass of the
 commit it names) and exits 0; else it exits 1. KF_RESULTS=0, or anything uncommitted in the folder, and it exits 1.
 kf-suite-lock keeps and reads only a suite known to need nothing but the commit (its ONLY_THE_COMMIT); kf-merge reads.
 
-Kept in RESULTS: a folder per version, in it per command `<key>.tsv` (its results) and one `<key>-<start>-<pid>.gz` per run.
+Kept in RESULTS: a folder per tree, in it per command `<key>.tsv` (its results) and one `<key>-<start>-<pid>.gz` per run.
 """
 import gzip
 import hashlib
@@ -45,7 +45,7 @@ def key(command):
 
 
 def place(tree, command):
-    """The kept results of a version and command: (its folder, the file name's start)."""
+    """The kept results of a tree and command: (its folder, the file name's start)."""
     return os.path.join(RESULTS, tree), hashlib.sha256(key(command).encode()).hexdigest()[:16]
 
 
@@ -70,7 +70,7 @@ def keep(where, start, took, code, commit, output, command, folder=None):
     return kept
 
 
-def version(folder):
+def tested(folder):
     """(the commit, its files) when nothing is uncommitted in `folder`, else None."""
     if git(folder, 'status', '--porcelain') != '':
         return None
@@ -79,7 +79,7 @@ def version(folder):
 
 
 def kept_pass(tree, command):
-    """The newest result of the version and command, as a dict, when it is a pass."""
+    """The newest result of the tree and command, as a dict, when it is a pass."""
     home, name = place(tree, command)
     try:
         with open(os.path.join(home, f'{name}.tsv')) as f:
@@ -94,7 +94,7 @@ def answer(folder, command):
     """The line that answers `command` in `folder` from a kept pass, with a `read` line left in suite-runs.log; else None."""
     if os.environ.get('KF_RESULTS', '1') == '0':
         return None
-    now = version(folder)
+    now = tested(folder)
     if not now:
         return None
     got = kept_pass(now[1], command)

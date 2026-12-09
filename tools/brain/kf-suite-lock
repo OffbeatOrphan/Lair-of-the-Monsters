@@ -10,7 +10,7 @@
 # only that (#607); the field before it says where it ran, `local` or `remote` (#773). A pipe does not hide a failure (pipefail): `... | head` that closes the pipe before the command ended
 # gives 141, not 0, since nobody knows how it would have ended. The log keeps the command on one line.
 # Kept answers (#793): a suite known to need nothing but the commit (ONLY_THE_COMMIT, below), run on a clean commit, has its
-# result and output kept by the version it tested (kf_results.py, beside this file); a later run of the same version and
+# result and output kept by the files it tested (kf_results.py, beside this file); a later run of the same files and
 # command reads a kept pass instead of running: one line, a `read` line in the log, exit 0. A fail always runs again;
 # KF_RESULTS=0 runs it anyway (and keeps that result too).
 # ~/.local/bin/kf-suite-lock is a link to this file in the main checkout.
