@@ -7,7 +7,7 @@ whose: test-only
 status: open
 match:
   - rules: 2
-    sign: "wrong title | stream_end ok | the wrong title played: <release> (the name \"<title>\" is not in it)"
+    sign: "wrong title | first_byte ok | the wrong title played: <release> (the name \"<title>\" is not in it)"
 confirm:
   - clue: played-name-mis-encoded
     answer: yes
@@ -26,7 +26,7 @@ Kuruluş Osman S06E30 played from KuruluAY.Osman.S06E30.1080p.ATR.WEB-DL.AAC2.0.
 
 ## Signs
 
-The fingerprint: `wrong title | stream_end ok | the wrong title played: <release> (the name "<title>" is not in it)`
+The fingerprint: `wrong title | first_byte ok | the wrong title played: <release> (the name "<title>" is not in it)`
 
 - Clue played-name-mis-encoded, 2026-12-09T073005Z-full-check: "with its UTF-8 read as Windows-1252"
 - `logs/standin.log`, 2026-12-09T073005Z-full-check: "ep=30&extended=1&season=6&t=tvsearch&tvdbid=386436 -> 200"
@@ -56,3 +56,4 @@ Workaround: a wrong title whose played release fits the drawn title by a Latin n
 ## History
 
 - 2026-12-09: written up from Case log `wrong-title-stream-end-914d833e` (probable) by the diagnosing agent (#287).
+- 2026-12-09: its sign moved from `stream_end ok` (the Case log's fingerprint) to `first_byte ok`: since #778 a play-level failure's step leaves out stream lines that ended well.

@@ -148,7 +148,7 @@
       "match": [
         {
           "rules": 2,
-          "sign": "wrong title | stream_end ok | the wrong title played: <release> (the name \"<title>\" is not in it)"
+          "sign": "wrong title | first_byte ok | the wrong title played: <release> (the name \"<title>\" is not in it)"
         }
       ],
       "confirm": [

@@ -565,9 +565,59 @@ class Dec09CaseTest(unittest.TestCase):
         got = self.answer(KURULUS)
         self.assertFalse([f for f in got['facts'] if re.search('[\x80-\x9f]', f)], got['facts'])
 
-    def test_diagnosis_finds_the_entry_by_its_stream_end_sign(self):
+    def test_diagnosis_finds_the_entry_by_its_first_byte_sign(self):
+        # the stream lines that ended well are left out of the step since #778
         [f] = answers(KURULUS)
-        self.assertEqual((f['where'], f['cause']), ('stream_end ok', 'check-misses-mis-encoded-native-name'))
+        self.assertEqual((f['where'], f['verdict'], f['cause']), ('first_byte ok', 'found', 'check-misses-mis-encoded-native-name'))
+
+
+# The video proxy's lines (#770) as the Kuruluş Osman play of 2026-12-09T073005Z-full-check wrote them after its first
+# byte (its video's name made Casualty's), and a reconnect as play.ts writes one.
+CASUALTY_VIDEO = 'Casualty.1900s.S01E02.WEBRip.x264-ION10.mp4'
+STREAM_END_DONE = [
+    {'step': 'stream_end', 'ms': 4, 'ok': True, 't': '2026-12-08T21:11:24.200Z', 'why': 'done', 'used': 0, 'limit': 30,
+     'reconnects': 0, 'bytes': 65536, 'video': CASUALTY_VIDEO, 'dev': True},
+    {'step': 'stream_end', 'ms': 581, 'ok': True, 't': '2026-12-08T21:11:24.800Z', 'why': 'done', 'used': 0, 'limit': 30,
+     'reconnects': 0, 'bytes': 12372790, 'video': CASUALTY_VIDEO, 'dev': True}]
+STREAM_RECONNECT = {'step': 'stream_reconnect', 'ms': 120, 'ok': True, 't': '2026-12-08T21:12:00.000Z', 'why': 'quiet',
+                    'counted': True, 'used': 1, 'limit': 30, 'ran_ms': 30000, 'bytes': 20000000, 'video': CASUALTY_VIDEO,
+                    'dev': True}
+STREAM_END_LEFT = {'step': 'stream_end', 'ms': 65000, 'ok': True, 't': '2026-12-08T21:13:50.000Z', 'why': 'viewer_left',
+                   'used': 0, 'limit': 30, 'reconnects': 1, 'bytes': 90000000, 'video': CASUALTY_VIDEO, 'dev': True}
+
+
+def streamed(case, folder, lines):
+    """A copy of a captured play with the video proxy's `lines` written after its own."""
+    copy = os.path.join(tempdir(case), os.path.basename(folder))
+    shutil.copytree(folder, copy)
+    with open(os.path.join(copy, 'steps.jsonl'), 'a') as f:
+        f.writelines(json.dumps(line) + '\n' for line in lines)
+    return copy
+
+
+class StreamLinesTest(unittest.TestCase):
+    """Since #770 the video proxy writes `stream_reconnect` and `stream_end` lines after a play's first byte (#778)."""
+
+    def test_a_stream_that_ended_well_leaves_a_play_level_fingerprint_as_it_was(self):
+        [before] = answers(CASUALTY)
+        [f] = answers(streamed(self, CASUALTY, STREAM_END_DONE + [STREAM_RECONNECT, STREAM_END_LEFT]))
+        self.assertEqual(f['where'], 'first_byte ok')
+        self.assertEqual(f['fingerprint'], before['fingerprint'])
+        self.assertEqual((f['verdict'], f['cause']), ('found', 'id-find-of-another-show'))
+
+    def test_a_wrong_title_told_as_the_kurulus_one_is_led_to_the_first_byte_signs(self):
+        # Kuruluş Osman's reason (#778's Case log came in new, with no leads): the entries signed on its first byte lead
+        why = 'the wrong title played: Casualty.1900s.S01E02.WEBRip.x264-ION10 (the name "Casualty" is not in it)'
+        [f] = answers(streamed(self, variant(self, CASUALTY, {'why': why}), STREAM_END_DONE))
+        self.assertEqual(f['fingerprint'], 'wrong title | first_byte ok | the wrong title played: <release> (the name '
+                                           '"<title>" is not in it)')
+        self.assertLessEqual({'check-misses-searched-short-name', 'yearless-maybe-film-judged-strictly'},
+                             {t['id'] for t in f['leads']})
+
+    def test_a_stream_that_ended_failing_is_where_the_play_failed(self):
+        quiet = dict(STREAM_END_DONE[0], ok=False, why='quiet', t='2026-12-08T21:12:00.000Z', used=31, reconnects=31)
+        [f] = answers(streamed(self, CASUALTY, STREAM_END_DONE[:1] + [STREAM_RECONNECT, quiet]))
+        self.assertEqual(f['where'], 'stream_end not ok')
 
 
 class SameNameRefusalTest(unittest.TestCase):
