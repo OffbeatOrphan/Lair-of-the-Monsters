@@ -7,6 +7,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { listRuleForTitle } from '../../src/addon/listRule.ts';
 import type { FlowTitle } from '../../src/parsers/searchFlow.ts';
+import type { NameLookup, NameQuery, NameAnswer } from '../../src/lookups/nameLookup.ts';
 import { captureLogs } from './capture-logs.ts';
 
 /** A Release as Kaiju Search hands it to the list: one indexer's Source, the ways that found it. */
@@ -14,10 +15,19 @@ function found(title: string, size: number, foundBy: string[], indexerName = 'Dr
   return { title, size, link: `https://indexer.test/getnzb/${encodeURIComponent(title)}-${size}`, indexerName, foundBy };
 }
 
-/** The list's rule for a title as its title lookup knows it, for a viewer's play of it. */
-function ruleOf(imdbId: string, flow: FlowTitle) {
-  return listRuleForTitle({ manifestKey: 'unit-test', type: flow.type, imdbId, season: flow.season, episode: flow.episode }, { flow }).rule;
+/** The list's rule for a title as its title lookup knows it, for a viewer's play of it; `names` stands in for the
+ *  name lookup (TMDB and TVDB). */
+function ruleOf(imdbId: string, flow: FlowTitle, names?: NameLookup) {
+  return listRuleForTitle({ manifestKey: 'unit-test', type: flow.type, imdbId, season: flow.season, episode: flow.episode }, { flow }, { names }).rule;
 }
+
+/** A stand-in name lookup: its answer for each name, as the services would give it; every name it was asked. */
+function standIn(answers: Record<string, NameAnswer>): NameLookup & { asked: NameQuery[] } {
+  const asked: NameQuery[] = [];
+  return { asked, lookUp: async q => { asked.push(q); return answers[q.name] ?? { verdict: 'unsure' }; } };
+}
+
+const casualty: FlowTitle = { type: 'series', name: 'Casualty', season: 1, episode: 2 };
 
 const pansLabyrinth: FlowTitle = { type: 'movie', name: "Pan's Labyrinth", year: '2006' };
 
@@ -33,4 +43,15 @@ test("an odd name the size of a sure Source is not made sure by its size alone (
   assert.ok(hellboy, 'the list keeps it (the lookup has not said it is another title)');
   assert.equal(hellboy.flow, 'maybe');
   assert.equal(hellboy.proof, undefined);
+});
+
+test('Casualty S01E02 with only Casualty 1900s, another show the lookup knows, keeps nothing, and the list says why', async () => {
+  const names = standIn({ 'Casualty 1900s': { verdict: 'another', other: 'Casualty 1900s', service: 'TVDB' } });
+  const rule = ruleOf('tt0096555', casualty, names);
+  const list = [found('Casualty.1900s.S01E02.WEBRip.x264-ION10', 668514675, ['id:imdb', 'id:tmdb', 'id:tvdb', 'id:tvmaze'])];
+  let kept: any[] = [];
+  const logs = await captureLogs(async () => { await rule.lookUp(list); kept = rule.keeps(list, { logged: true }); });
+  assert.deepEqual(kept, []);
+  assert.deepEqual(names.asked.map(q => [q.name, q.kind]), [['Casualty 1900s', 'series']]);
+  assert.match(logs, /Casualty\.1900s\.S01E02\.WEBRip\.x264-ION10.*its name is another title's, "Casualty 1900s" \(TVDB\)/);
 });

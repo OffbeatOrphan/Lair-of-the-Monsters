@@ -16,6 +16,7 @@ import { isTextSearchMatch } from './titleMatching.js';
 import { absoluteOf } from '../anime/animeNumbering.js';
 import { namesAsked, originsOf, type OtherNames } from '../anime/otherNames.js';
 import { isMemoryWay, type RememberedWay, type NameFrom, type Numbering } from '../addon/kaijuSearch.js';
+import type { NameAnswer } from '../lookups/nameLookup.js';
 
 /** A title as Search Flow judges a release against it. */
 export interface FlowTitle {
@@ -416,7 +417,7 @@ function numbersOf(ctx: Parameters<typeof flowTitleOf>[0], otherNames: string[],
 /** The kinds of extra proof that make a maybe sure: the ID search returned it too, the video file inside its NZB
  *  fits, its size fits, it fits another TMDB/TVDB name of the title, or an anime's number follows its
  *  name. */
-export type FlowProof = 'id' | 'nzb video' | 'size' | 'other name' | 'episode number' | 'search memory';
+export type FlowProof = 'id' | 'nzb video' | 'size' | 'other name' | 'episode number' | 'search memory' | 'name lookup';
 
 /** A Source of a title's list as Search Flow marks it: its release name, and what Kaiju Search knows of it: the ways
  *  that found it and its size (bytes). */
@@ -435,8 +436,12 @@ const isOddName = (source: FlowSource, loose: boolean): boolean => !loose && fou
 const MIN_PROOF_SIZE = 100 * 1024 ** 2;
 const sameSize = (a: number, b: number) => a >= MIN_PROOF_SIZE && b >= MIN_PROOF_SIZE && Math.abs(a - b) <= Math.max(a, b) * 0.001;
 
-/** A marked Source: sure or maybe with why, and the extra proof that made it sure, when one did. */
-export type Marked<T> = T & { flow: FlowMark['flow']; flowWhy: string; proof?: FlowProof };
+/** A marked Source: sure or maybe with why, and the extra proof that made it sure, when one did. An odd name the name
+ *  lookup did not make sure carries what it said (`nameCheck`): another title's name (the list drops it), or unsure. */
+export type Marked<T> = T & { flow: FlowMark['flow']; flowWhy: string; proof?: FlowProof; nameCheck?: 'another' | 'unsure' };
+
+/** The name lookup's answer for a release, when it has one (`NameLookup`, read by the list's rule). */
+export type NameAnswers = (release: string) => NameAnswer | undefined;
 
 /** The other TMDB/TVDB name of the title (`knownNames`) the release fits by the strict rule, if one. */
 function fitsKnownName(release: string, title: FlowTitle): string | undefined {
@@ -569,10 +574,12 @@ function listProof(source: FlowSource, title: FlowTitle, loose: boolean, against
  * searchers dropped what Search Flow drops (`nameKeeps`), and a result found by ID, which no name rule drops, is marked
  * too; one neither rule fits by its name is a maybe that says so. A maybe with extra proof is sure, with the
  * proof (`proof`) and why, and its name's why after it, except one only a film's last search keeps (the yearless film
- * rule): it stays a maybe. A maybe whose number follows only a subtitle name says so. New objects; the
- * list's order is kept.
+ * rule): it stays a maybe. A maybe whose number follows only a subtitle name says so. An odd name (`isOddName`) with no
+ * other proof takes the name lookup's answer (`names`, #746): sure when a service gives its name for the title, marked
+ * another title's (`nameCheck`, the list drops it) or unsure (it plays last, with a mark); none of this when the
+ * title's own name is not known. New objects; the list's order is kept.
  */
-export function markSources<T extends FlowSource>(sources: T[], title: FlowTitle): Marked<T>[] {
+export function markSources<T extends FlowSource>(sources: T[], title: FlowTitle, names?: NameAnswers): Marked<T>[] {
   const verdicts = sources.map(source => ({ source, v: searchFlow(source.title, title), against: saysAnother(source.title, title) }));
   const sure = verdicts.filter(x => x.v.flow === 'sure').map(x => x.source);
   return verdicts.map(({ source, v, against }) => {
@@ -585,8 +592,20 @@ export function markSources<T extends FlowSource>(sources: T[], title: FlowTitle
     }
     const proved = listProof(source, title, loose, against, sure);
     if (proved) return { ...source, flow: 'sure' as const, flowWhy: `${proved.why}; by its name alone: ${why}`, proof: proved.proof };
+    const odd = !!title.name && isOddName(source, loose); // no check when the title's own name is not known (Babe)
+    if (odd) {
+      // An odd name: the name lookup's answer, when it has one
+      const answer = names?.(source.title);
+      if (answer?.verdict === 'asked') {
+        return { ...source, flow: 'sure' as const, flowWhy: `${answer.service} gives its name, "${answer.name}", for the title; by its name alone: ${why}`, proof: 'name lookup' as const };
+      }
+      if (answer?.verdict === 'another') {
+        return { ...source, flow: 'maybe' as const, flowWhy: `its name is another title's, "${answer.other}" (${answer.service}); by its name alone: ${why}`, nameCheck: 'another' as const };
+      }
+    }
     const subtitle = subtitleBefore(source, title, against);
-    return { ...source, flow: 'maybe' as const, flowWhy: subtitle ? `${why}; its number follows "${subtitle}", a subtitle name, which proves nothing` : why };
+    const flowWhy = subtitle ? `${why}; its number follows "${subtitle}", a subtitle name, which proves nothing` : why;
+    return { ...source, flow: 'maybe' as const, flowWhy, ...(odd ? { nameCheck: 'unsure' as const } : {}) };
   });
 }
 
@@ -601,6 +620,36 @@ export function videoProof<T extends { title: string; flow?: FlowMark['flow']; f
   if (source.flow !== 'maybe' || !videoName || !strictMatch(videoName, title).ok) return undefined;
   const why = `the video file inside its NZB fits, ${videoName}`;
   return { ...source, flow: 'sure', proof: 'nzb video', flowWhy: `${why}; by its name alone: ${source.flowWhy ?? ''}` };
+}
+
+/** A year in a release name: 1920 to 2039, not a resolution (`2160p`) nor part of a longer number. */
+const RELEASE_YEAR = /(?<!\d)(?:19[2-9]\d|20[0-3]\d)(?![\dp])/g;
+/** An episode marker in a release name: S01E02. */
+const RELEASE_EPISODE = /(?<![a-z0-9])s\d{1,3}e\d{1,4}/i;
+/** What makes the words before a year or marker no name to look up: a bracket, a site, a hash, a counter, an ID. */
+const NOT_A_NAME = /[[\]<>{}"|@?=#/+()]|www|\d{5,}|tt\d|^\W/i;
+
+/**
+ * The name an odd name's release gives, as the name lookup asks it (#746): the words before a film's year (the one
+ * at most a year off the title's, when one is) or before an episode's marker, dots and underscores read as spaces. None
+ * when it has no year or marker after a name, or what stands before it is no plain name (`[1/2]`, a site, a hash):
+ * such a Source stays unsure.
+ */
+export function oddNameQuery(release: string, title: FlowTitle): { name: string; kind: 'movie' | 'series'; year?: number } | undefined {
+  const text = release.trim();
+  let at: number | undefined, year: number | undefined;
+  if (title.type === 'movie') {
+    const years = [...text.matchAll(RELEASE_YEAR)].filter(m => m.index! > 0);
+    const wanted = Number(title.year);
+    const m = years.find(y => wanted && Math.abs(Number(y[0]) - wanted) <= 1) ?? years[0];
+    if (m) { at = m.index; year = Number(m[0]); }
+  } else {
+    at = RELEASE_EPISODE.exec(text)?.index;
+  }
+  if (!at) return undefined;
+  const name = text.slice(0, at).replace(/[._]/g, ' ').replace(/\s+/g, ' ').replace(/^[\s\-([]+|[\s\-([]+$/g, '');
+  if (!name || name.length > 90 || NOT_A_NAME.test(name)) return undefined;
+  return { name, kind: title.type, ...(year !== undefined ? { year } : {}) };
 }
 
 /** The Play entry's Walk order: the sure Sources first, those Search memory's way found before the rest, then the
