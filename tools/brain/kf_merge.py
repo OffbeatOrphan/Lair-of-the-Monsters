@@ -14,7 +14,9 @@ main. A change to only notes, rules or our own tools skips test:integration, by 
     PR #12 NOT MERGED: cannot tell ...   exit 2: GitHub or git did not answer, or the repo is public (main has its lock there:
                                          prwatch.py and `gh pr merge`)
 
-What each test printed is kept until the next kf-merge, in LOGS. The guard refuses the other ways onto main
+A test that passed on the same files (kf_results.py, #793: a branch's commit that is the merge's files, or
+an earlier kf-merge's) is not run again, nor are its packages installed: its kept answer is said instead
+(KF_RESULTS=0 runs every test). What each test printed is kept until the next kf-merge, in LOGS. The guard refuses the other ways onto main
 (mainguard.py).
 """
 import concurrent.futures
@@ -27,6 +29,7 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)  # python3 -I leaves it off sys.path
+import kf_results  # noqa: E402
 import needscheck  # noqa: E402
 import prwatch  # noqa: E402
 
@@ -114,6 +117,12 @@ def tests_for(base, commit):
 def failed(test, commit, folder):
     """Runs one test in `folder`, on `commit`: why it does not count as passed, or None."""
     log = os.path.join(LOGS, test.replace(':', '-') + '.log')
+    said = kf_results.answer(folder, f'npm run {test}')
+    if said:
+        with open(log, 'w') as out:
+            out.write(said + '\n')
+        print(said, flush=True)
+        return None
     with open(log, 'w') as out:
         for what, command in (('npm ci', ['npm', 'ci']), ('npm --prefix ui ci', ['npm', '--prefix', 'ui', 'ci']),
                               (f'npm run {test}', [os.path.join(HERE, 'kf-suite-lock'), f'npm run {test}'])):

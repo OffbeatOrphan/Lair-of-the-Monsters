@@ -465,6 +465,20 @@ class Builder(Case):
         self.done()
         self.missing('npm run check ran only with uncommitted changes', 'npm run test:a4 ran only with uncommitted changes')
 
+    def test_tests_answered_from_a_kept_pass_count_on_a_commit_with_the_same_files(self):  # #793
+        def lock(command):
+            return subprocess.run([f'{HERE}/kf-suite-lock', command], env=self.env, cwd=self.wt, capture_output=True,
+                                  text=True)
+        self.assertEqual([lock('npm run check').returncode, lock('npm run test:a4').returncode], [0, 0])
+        first = self.sha
+        self.commit()  # the same files
+        said = [lock('npm run check'), lock('npm run test:a4')]
+        self.assertEqual([(r.returncode, f'passed on {first[:7]}' in r.stdout) for r in said], [(0, True), (0, True)])
+        with open(f'{self.home}/.local/share/kf-run/suite-runs.log') as f:
+            self.assertEqual([line.split('\t')[1] for line in f], ['suite.lock', 'suite.lock', 'read', 'read'])
+        self.done()
+        self.assertEqual(self.wait(), FINISHED, self.out)
+
 
 class Review(Case):
     """A review or write-up is finished when its report is whole."""
