@@ -29,6 +29,7 @@ STATE = os.path.join(kf_results.STATE, 'pretest')
 LOG = os.path.join(kf_results.STATE, 'pretest.log')
 NOT_RUN = (2, 70, 73, 75, 255)  # kf-remote-test's codes for a run that did not start there, or whose end is unknown
 LEAVE_FREE = 1  # the test machine's slots left free for runs someone asked for
+OFF = ('pretest.off', 'remote.off')  # in kf_results.STATE: either file, or KF_PRETEST=0, and it starts nothing
 TRIES = 3  # a test that could not start there this often (npm ci failed in the VM, a lost connection) is given up
 
 
@@ -153,7 +154,22 @@ def ended(state, run):
 
 
 def tick():
-    state = load() or {'worktrees': {}, 'runs': {}}
+    """One look, unless it is turned off or another look is going."""
+    if os.environ.get('KF_PRETEST', '1') == '0' or any(os.path.exists(os.path.join(kf_results.STATE, off)) for off in OFF):
+        return 0
+    os.makedirs(STATE, exist_ok=True)
+    with open(os.path.join(STATE, 'tick.lock'), 'w') as held:
+        try:
+            fcntl.flock(held, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            return 0
+        return look()
+
+
+def look():
+    state = load()
+    first = state is None  # the commits already there when it first looks are taken as seen, not tested
+    state = state or {'worktrees': {}, 'runs': {}}
     os.chdir(REPO)
     subprocess.run(['git', 'fetch', '-q', '--no-write-fetch-head', 'origin', 'main'], capture_output=True, timeout=60)
     base = git(REPO, 'rev-parse', 'refs/remotes/origin/main')
@@ -164,6 +180,10 @@ def tick():
     for folder, branch, head in worktrees():
         known = state['worktrees'].get(folder)
         if known and known['head'] == head:
+            continue
+        if first:
+            state['worktrees'][folder] = {'head': head, 'branch': branch, 'commit': head, 'tree': None, 'since': time.time(),
+                                          'commands': []}
             continue
         if not os.path.isdir(folder) or git(folder, 'status', '--porcelain') != '':
             continue  # looked at again once all of it is committed
@@ -180,6 +200,8 @@ def tick():
         state['worktrees'][folder] = {'head': head, 'branch': branch, 'commit': commit, 'tree': tree, 'since': time.time(),
                                       'commands': [f'npm run {t}' for t in tests]}
         log(f'{folder}: {branch} at {head[:7]}: {", ".join(tests)} to test on {commit[:7]}, {how}')
+    if first:
+        log(f"first look: the newest commits of {len(state['worktrees'])} worktrees are taken as seen; from now on each new one is tested")
     waiting = []
     for folder, known in state['worktrees'].items():
         for command in known['commands']:

@@ -333,6 +333,39 @@ class Pretest(unittest.TestCase):
         run = self.lock('npm run check', self.wt)  # a fail is never read: the builder's own run runs it
         self.assertEqual(run.stdout, 'ran there: npm run check\n')
 
+    def test_kf_pretest_0_or_a_file_pretest_off_turns_it_off_as_remote_off_does(self):
+        self.tick()
+        self.commit(self.wt, 'src/app.txt', 'new\n')
+        self.tick({'KF_PRETEST': '0'})
+        for off in ('pretest.off', 'remote.off'):
+            self.write(f'.local/share/kf-run/{off}', '')
+            self.tick()
+            os.remove(f'{self.home}/.local/share/kf-run/{off}')
+        self.assertEqual(self.asked(), [])
+        self.tick()
+        self.wait_log('passed')
+
+    def test_the_first_look_takes_the_commits_already_there_as_seen(self):
+        self.commit(self.wt, 'src/app.txt', 'old\n')
+        self.tick()
+        self.assertEqual(self.asked(), [])
+        self.assertIn('first look', self.logged())
+        sha = self.commit(self.wt, 'src/app.txt', 'new\n')
+        self.tick()
+        self.wait_log('passed')
+        self.assertEqual(self.asked(), ['--state', f'--if-free {sha} -- npm run check'])
+
+    def test_one_look_at_a_time(self):
+        self.tick()
+        self.commit(self.wt, 'src/app.txt', 'new\n')
+        with open(f'{self.home}/.local/share/kf-run/pretest/tick.lock', 'w') as held:
+            import fcntl
+            fcntl.flock(held, fcntl.LOCK_EX)
+            self.tick()
+        self.assertEqual(self.asked(), [])
+        self.tick()
+        self.wait_log('passed')
+
 
 if __name__ == '__main__':
     unittest.main()
