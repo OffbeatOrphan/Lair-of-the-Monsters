@@ -1,0 +1,132 @@
+// A long test (#798): a 4-hour film read at TV speed, with pauses longer than the upstream timeout, is never cut off
+// (#770's grilling). The full-scale twin of the first test in tests/unit/video-proxy-reconnects.test.ts: nothing
+// scaled down here. The proxy's own numbers (the 30 s quiet timeout, the 128 MB buffer, the reconnect limit of 30) and a
+// TV reading 1 MiB a second, as the TV did when its film was cut off (diagnosis 2026-12-08: 0.9 to 1.0 MB/s), in
+// refills of 64 MiB with a pause after each, so it runs for the film's whole length: 4 hours.
+// AltMount drops a link left quiet for twice the quiet timeout, so every pause costs a reconnect: about 220 of them,
+// far past the limit; none may count, and the TV must get every byte, in order.
+// Driven through the route as server.ts mounts it, against a fake AltMount on loopback that makes the film's bytes as it
+// sends them (each 8-byte word its own offset), so memory stays small.
+// Long tests run on the test machine: tools/brain/kf-long-test video-proxy-4h-film [<commit>].
+// Run here: node --import tsx --test --test-force-exit tests/long/video-proxy-4h-film.test.ts
+// A shorter try: LONG_FILM_MINUTES=5 LONG_FILM_LIMIT=2 (minutes of film, the reconnect limit), which proves nothing on
+// its own: a short film is not a long one.
+import { test, after } from 'node:test';
+import assert from 'node:assert/strict';
+import http from 'node:http';
+import type { AddressInfo } from 'node:net';
+import express from 'express';
+import { configData } from '../../src/config/index.ts';
+import { createPlayStreamRoutes } from '../../src/routes/play.ts';
+import { parseStepLine } from '../../src/utils/stepTiming.ts';
+import { captureLogs } from '../unit/capture-logs.ts';
+import { assertBytes } from '../integration/parity/bytes.mjs';
+
+const MIB = 1024 * 1024;
+const MINUTES = Number(process.env.LONG_FILM_MINUTES ?? 240);
+const LIMIT = Number(process.env.LONG_FILM_LIMIT ?? 30);
+const RATE = 1 * MIB;             // the TV's film speed, bytes a second
+const REFILL = 64 * MIB;          // what the TV reads at once before it pauses
+const QUIET_MS = 30_000;          // the proxy's own quiet timeout (play.ts), for AltMount's drop below
+const SIZE = MINUTES * 60 * RATE; // the film: its length at the TV's speed
+
+const saved = { url: configData.altmountUrl, key: configData.altmountApiKey, dev: configData.devDiagnostics, env: process.env.PLAY_STREAM_MAX_RECONNECTS };
+after(() => {
+  Object.assign(configData, { altmountUrl: saved.url, altmountApiKey: saved.key, devDiagnostics: saved.dev });
+  if (saved.env === undefined) delete process.env.PLAY_STREAM_MAX_RECONNECTS; else process.env.PLAY_STREAM_MAX_RECONNECTS = saved.env;
+});
+
+/** The film's bytes from `offset`, `length` of them: each 8-byte word (from the film's start) holds its own offset. */
+function filmBytes(offset: number, length: number): Buffer {
+  const first = Math.floor(offset / 8) * 8;
+  const words = Buffer.allocUnsafe(Math.ceil((offset + length - first) / 8) * 8);
+  for (let p = 0; p < words.length; p += 8) words.writeBigUInt64LE(BigInt(first + p), p);
+  return words.subarray(offset - first, offset - first + length);
+}
+
+/** A fake AltMount's stream route serving the film as a media server does (Range honoured), which hangs up a link left
+ *  quiet (nothing read) for twice the quiet timeout, as a link left idle a long time can be dropped. */
+async function fakeAltmount() {
+  const asked: string[] = [];
+  const server = http.createServer((req, res) => {
+    asked.push(req.headers.range ?? '');
+    const m = /^bytes=(\d+)-(\d*)$/.exec(req.headers.range ?? '');
+    const start = m ? Number(m[1]) : 0;
+    const end = m && m[2] !== '' ? Math.min(Number(m[2]), SIZE - 1) : SIZE - 1;
+    const headers = { 'Content-Type': 'video/x-matroska', 'Accept-Ranges': 'bytes', 'Content-Length': end - start + 1 };
+    res.writeHead(m ? 206 : 200, m ? { ...headers, 'Content-Range': `bytes ${start}-${end}/${SIZE}` } : headers);
+    let at = start, lastRead = Date.now();
+    const send = () => {
+      while (at <= end) {
+        const part = filmBytes(at, Math.min(256 * 1024, end + 1 - at));
+        at += part.length;
+        if (!res.write(part)) { res.once('drain', () => { lastRead = Date.now(); send(); }); return; }
+      }
+      res.end();
+    };
+    const idle = setInterval(() => { if (Date.now() - lastRead > 2 * QUIET_MS) req.socket.destroy(); }, 1000);
+    res.on('close', () => clearInterval(idle));
+    send();
+  });
+  await new Promise<void>(r => server.listen(0, '127.0.0.1', r));
+  return { url: `http://127.0.0.1:${(server.address() as AddressInfo).port}`, asked, close: () => { server.closeAllConnections(); server.close(); } };
+}
+
+/** Codename: Kaiju's play routes, mounted as server.ts mounts them, with the proxy's own numbers. */
+async function codenameKaiju() {
+  const app = express();
+  app.use('/play', createPlayStreamRoutes({ config: configData as any, handleStream: async () => {}, isStreamCached: () => false }));
+  const server = http.createServer(app);
+  await new Promise<void>(r => server.listen(0, '127.0.0.1', r));
+  return { url: `http://127.0.0.1:${(server.address() as AddressInfo).port}`, close: () => { server.closeAllConnections(); server.close(); } };
+}
+
+/** A TV playing the film at RATE: it reads REFILL bytes at once, then nothing until the film's time has caught up with
+ *  what it read. Checks every byte against the film as it comes, and says how far it got every 10 minutes (on stderr,
+ *  which the log capture leaves alone, so a run's output shows it is alive). */
+function watch(url: string): Promise<{ got: number; complete: boolean }> {
+  return new Promise((resolve, reject) => {
+    const started = Date.now();
+    const said = setInterval(() => process.stderr.write(`# ${Math.round((Date.now() - started) / 60_000)} min: the TV has ${Math.round(got / MIB)} of ${SIZE / MIB} MiB\n`), 600_000);
+    let got = 0, sinceRefill = 0;
+    http.get(`${url}/play/v?path=${encodeURIComponent('/movies/Long.Film.2024/Long.Film.2024.mkv')}`, res => {
+      res.on('data', (chunk: Buffer) => {
+        assertBytes(chunk, filmBytes(got, chunk.length), `the film's bytes at ${got}`);
+        got += chunk.length;
+        sinceRefill += chunk.length;
+        if (sinceRefill >= REFILL) {
+          sinceRefill = 0;
+          res.pause();
+          setTimeout(() => res.resume(), Math.max(0, (got / RATE) * 1000 - (Date.now() - started)));
+        }
+      });
+      const done = () => { clearInterval(said); resolve({ got, complete: res.complete && got === Number(res.headers['content-length']) }); };
+      res.on('end', done);
+      res.on('error', done);
+    }).on('error', e => { clearInterval(said); reject(e); });
+  });
+}
+
+const steps = (logs: string, name: string) =>
+  logs.split('\n').map(l => parseStepLine(l)).filter((s): s is NonNullable<typeof s> => s?.step === name);
+
+test(`a ${MINUTES}-minute film read at TV speed, over a link AltMount drops whenever it is left quiet, is never cut off`, { timeout: (MINUTES + 30) * 60_000 }, async () => {
+  const altmount = await fakeAltmount();
+  Object.assign(configData, { altmountUrl: altmount.url, altmountApiKey: 'test-key', devDiagnostics: true });
+  process.env.PLAY_STREAM_MAX_RECONNECTS = String(LIMIT);
+  const kaiju = await codenameKaiju();
+  try {
+    let seen!: { got: number; complete: boolean };
+    const logs = await captureLogs(async () => { seen = await watch(kaiju.url); });
+    const reconnects = steps(logs, 'stream_reconnect');
+    process.stderr.write(`# the TV got ${seen.got} of ${SIZE} bytes; AltMount was asked ${altmount.asked.length} times; ${reconnects.length} reconnects, ${reconnects.filter(r => r.counted !== false).length} counted\n`);
+    assert.equal(seen.complete, true, `the stream ran to the film's end (got ${seen.got} of ${SIZE} bytes; ${steps(logs, 'stream_end').map(l => JSON.stringify(l))})`);
+    assert.ok(altmount.asked.length > LIMIT + 1, `AltMount dropped the link more often than the limit of ${LIMIT} (asked ${altmount.asked.length} times)`);
+    assert.ok(reconnects.every(r => r.counted === false && r.why === 'altmount_error'), 'no reconnect counted');
+    const end = steps(logs, 'stream_end');
+    assert.deepEqual([end.length, end[0]?.why, end[0]?.bytes], [1, 'done', SIZE], 'one stream_end line: done, the whole film sent');
+  } finally {
+    kaiju.close();
+    altmount.close();
+  }
+});
