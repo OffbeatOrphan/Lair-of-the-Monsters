@@ -54,7 +54,7 @@ async function timed(w, type, id) {
   return { ...seen, ms: Date.now() - at };
 }
 
-/** Run `fn` with the dev switch on, its console lines caught: { result, steps } (the `[KF-STEP]` lines as objects). */
+/** Run `fn` with the dev switch on, its console lines caught: { result, steps } (the `[KAIJU-STEP]` lines as objects). */
 async function withSteps(w, fn) {
   const lines = [], saved = { log: console.log, dev: w.configData.devDiagnostics };
   console.log = (...a) => { lines.push(a.map(x => (typeof x === 'string' ? x : JSON.stringify(x))).join(' ')); };
@@ -62,7 +62,7 @@ async function withSteps(w, fn) {
   try {
     const result = await fn();
     await new Promise(r => setImmediate(r));
-    return { result, steps: lines.filter(l => l.includes('[KF-STEP] ')).map(l => JSON.parse(l.split('[KF-STEP] ')[1])) };
+    return { result, steps: lines.filter(l => l.includes('[KAIJU-STEP] ')).map(l => JSON.parse(l.split('[KAIJU-STEP] ')[1])) };
   } finally { console.log = saved.log; w.configData.devDiagnostics = saved.dev; }
 }
 
@@ -89,7 +89,7 @@ async function withSearchLines(w, fn) {
   console.log = (...a) => { lines.push(a.map(x => (typeof x === 'string' ? x : JSON.stringify(x))).join(' ')); };
   try {
     const result = await fn();
-    const search = lines.filter(l => l.includes('[KF-STEP] ')).map(l => JSON.parse(l.split('[KF-STEP] ')[1])).filter(s => s.step === 'search');
+    const search = lines.filter(l => l.includes('[KAIJU-STEP] ')).map(l => JSON.parse(l.split('[KAIJU-STEP] ')[1])).filter(s => s.step === 'search');
     return { result, search };
   } finally {
     console.log = saved.log;

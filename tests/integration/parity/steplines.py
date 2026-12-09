@@ -1,4 +1,4 @@
-"""What a play's step lines say (`[KF-STEP] `, src/utils/stepTiming.ts): the one reader of them for a visit's play (#242).
+"""What a play's step lines say (`[KAIJU-STEP] `, src/utils/stepTiming.ts): the one reader of them for a visit's play (#242).
 
 The brain tools import it from here (brainreport.py), and the play-time scenarios run it on the lines a play
 wrote (play-time-scenarios.mjs, brainRead), so what Codename Kaiju writes and what a check reads cannot drift apart.
@@ -25,17 +25,21 @@ def parse_ts(s):
 DOCKER_TS_RE = re.compile(r'\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{9}Z ')
 
 
+STEP_TAG = re.compile(r'\[[A-Z]+-STEP\] ')  # saved logs have an older word before -STEP
+
+
 def read_step_lines(text):
-    """Codename Kaiju's step lines in a log (`[KF-STEP] ` and a JSON object) and how many could not be read (#419). Docker
+    """Codename Kaiju's step lines in a log (`[KAIJU-STEP] ` and a JSON object) and how many could not be read (#419). Docker
     stores a line over 16 KiB in parts, and `docker logs --timestamps` puts its timestamp before each part, inside the
     JSON: a line that does not read is read again with those timestamps taken out. One that still does not read is
     counted, never silently dropped; the biggest search lines are the ones Docker splits. Lines end at a newline only:
     str.splitlines() also ends one at U+0085 and U+2028, which a release name can hold and JSON leaves as it is."""
     out, unread = [], 0
     for line in text.split('\n'):
-        if '[KF-STEP] ' not in line:
+        tag = STEP_TAG.search(line)
+        if not tag:
             continue
-        body = line.split('[KF-STEP] ', 1)[1]
+        body = line[tag.end():]
         for attempt in (body, DOCKER_TS_RE.sub('', body)):
             try:
                 out.append(json.loads(attempt))

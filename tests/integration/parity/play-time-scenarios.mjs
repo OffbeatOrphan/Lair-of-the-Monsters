@@ -304,7 +304,7 @@ async function timedLines(fn) {
 }
 
 /** The step lines among Codename Kaiju's lines, parsed. */
-const stepsOf = lines => lines.filter(l => l.includes('[KF-STEP] ')).map(l => JSON.parse(l.split('[KF-STEP] ')[1]));
+const stepsOf = lines => lines.filter(l => l.includes('[KAIJU-STEP] ')).map(l => JSON.parse(l.split('[KAIJU-STEP] ')[1]));
 
 /**
  * What the brain tools read of one visit's play from Codename Kaiju's lines: the real reader, steplines.read_play
@@ -1321,7 +1321,7 @@ export const playTimeScenarios = [
       assertFailureVideo(r);
       assert.equal(stepsOf(lines).filter(s => s.step === 'played').length, 0, 'no played line for a failure video');
       assert.deepEqual(brainRead(lines, visit), { played_source: sources[0].title, cause: FIRST_BYTE_400 });
-      assert.ok(!lines.filter(l => l.includes('[KF-STEP] ')).some(l => /\/\S+\.mkv|https?:/.test(l)), 'step lines carry no path or address');
+      assert.ok(!lines.filter(l => l.includes('[KAIJU-STEP] ')).some(l => /\/\S+\.mkv|https?:/.test(l)), 'step lines carry no path or address');
       return { capture: lines };
     },
   },

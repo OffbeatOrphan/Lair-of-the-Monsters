@@ -59,7 +59,7 @@ async function withSteps(w, fn) {
   try {
     const result = await fn();
     await new Promise(r => setImmediate(r));
-    return { result, lines, steps: lines.filter(l => l.includes('[KF-STEP] ')).map(l => JSON.parse(l.split('[KF-STEP] ')[1])) };
+    return { result, lines, steps: lines.filter(l => l.includes('[KAIJU-STEP] ')).map(l => JSON.parse(l.split('[KAIJU-STEP] ')[1])) };
   } finally { console.log = saved.log; w.configData.devDiagnostics = saved.dev; }
 }
 

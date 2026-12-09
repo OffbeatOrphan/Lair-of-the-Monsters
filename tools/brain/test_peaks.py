@@ -152,7 +152,7 @@ def with_altmount(world_cls):
                     t = self.clock
                 else:
                     t = t_start + datetime.timedelta(seconds=0.5)
-                self.log.append(f'{br.iso(t)} [KF-STEP] ' + json.dumps({
+                self.log.append(f'{br.iso(t)} [KAIJU-STEP] ' + json.dumps({
                     'step': 'play_check', 'ref': vid, 'title': 'Other.Source', 'ok': True, 'status': 'verified',
                     'conns': self.conns[vid], 'conns_cap': 8, 'ms': 400, 't': br.iso(t)}))
             return got

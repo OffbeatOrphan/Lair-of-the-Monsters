@@ -50,7 +50,7 @@ SEARCHES_OF_A_TITLE = {
 }
 # What one title can ask of an indexer at most, for the allowance check: its searches and the Walk's 30 grabs (#228).
 NEED_PER_TITLE = {'search': sum(SEARCHES_OF_A_TITLE.values()), 'download': 30}
-# the step lines a check keeps per visit (KaijuFlow's [KF-STEP]): each indexer page's answer, the search's filter count, the
+# the step lines a check keeps per visit (KaijuFlow's [KAIJU-STEP]): each indexer page's answer, the search's filter count, the
 # list going out, the Play-time check's, the play's
 KEPT_STEPS = ('indexer_page', 'list_filter', 'list', 'play_check', 'played', 'play_failed')
 

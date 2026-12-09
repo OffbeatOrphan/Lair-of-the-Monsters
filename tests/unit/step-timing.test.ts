@@ -5,13 +5,13 @@ import assert from 'node:assert/strict';
 import { logStep, timeStep, timeIndexerPage, withStepRef, parseStepLine, STEP_NAMES, logPlayFailed, timeStepSync } from '../../src/utils/stepTiming.ts';
 import { captureLogs } from './capture-logs.ts';
 
-const stepLines = (logs: string) => logs.split('\n').filter(l => l.includes('[KF-STEP]'));
+const stepLines = (logs: string) => logs.split('\n').filter(l => l.includes('[KAIJU-STEP]'));
 
 test('a step line carries tag, step, source, ms, ok and an end time, and parses back', async () => {
   const logs = await captureLogs(async () => { logStep({ step: 'nzb_fetch', source: 'NinjaCentral', ms: 412, title: 'Some.Movie.2024' }); });
   const lines = stepLines(logs);
   assert.equal(lines.length, 1);
-  assert.match(lines[0], /^\[KF-STEP\] \{"step":"nzb_fetch","source":"NinjaCentral","ms":412,"ok":true,/);
+  assert.match(lines[0], /^\[KAIJU-STEP\] \{"step":"nzb_fetch","source":"NinjaCentral","ms":412,"ok":true,/);
   const rec = parseStepLine(lines[0])!;
   assert.equal(rec.step, 'nzb_fetch');
   assert.equal(rec.source, 'NinjaCentral');

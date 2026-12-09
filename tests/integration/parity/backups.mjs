@@ -59,7 +59,7 @@ export async function caught(w, fn) {
     await new Promise(r => setImmediate(r)); // the list's own step line is written one turn after the answer
     await new Promise(r => setImmediate(r));
   } finally { console.log = saved.log; w.configData.devDiagnostics = saved.dev; }
-  const steps = lines.filter(l => l.includes('[KF-STEP] ')).map(l => JSON.parse(l.split('[KF-STEP] ')[1]));
+  const steps = lines.filter(l => l.includes('[KAIJU-STEP] ')).map(l => JSON.parse(l.split('[KAIJU-STEP] ')[1]));
   return { result, steps, lines };
 }
 

@@ -1,4 +1,4 @@
-"""What the everyday KaijuFlow (compose project `kaijuflow`, ADR 0016) used of the indexers (#650, spec #647), for the
+"""What the everyday KaijuFlow (ADR 0016; under its old and its new name, #757) used of the indexers (#650, spec #647), for the
 status board's allowance. Read from its log in Docker (`docker ps -a`, `docker logs`): nothing is asked of it or of an
 indexer, and it is never stopped.
 
@@ -17,10 +17,9 @@ from urllib.parse import urlsplit
 
 import allowance
 import brainrun
+from brainreport import STEP_TAG
 
 SERVICE = 'com.docker.compose.service'
-APP = 'kaijuflow'  # KaijuFlow's own service in the project; the other is AltMount's, which asks no indexer
-STEP = '[KF-STEP] '
 DOWNLOAD = re.compile(r'Downloading NZB from indexer: (\S+)')
 
 
@@ -39,10 +38,11 @@ def _at(line):
 
 def _request(line):
     """(indexer's name or its address's parts, kind) of a log line that is a request to an indexer, else None."""
-    if STEP in line:
+    tag = STEP_TAG.search(line)
+    if tag:
         if '"indexer_page"' not in line:
             return None
-        step = json.loads(line.split(STEP, 1)[1])
+        step = json.loads(line[tag.end():])
         return ([step.get('source')], 'search') if step.get('step') == 'indexer_page' else None
     m = DOWNLOAD.search(line)
     return ((urlsplit(m.group(1)).hostname or '').split('.'), 'download') if m else None
@@ -54,12 +54,8 @@ def read_use(command, since, slugs):
     indexers (allowance.norm), matched by the indexer's name there or a part of a download's address. Stopped now, its
     log still says what it used."""
     try:
-        r = command(['docker', 'ps', '-a', '--filter', f'label={brainrun.COMPOSE_PROJECT}={brainrun.EVERYDAY_PROJECT}',
-                     '--format', '{{.Names}}\\t{{.Label "%s"}}\\t{{.Label "%s"}}' % (brainrun.COMPOSE_PROJECT, SERVICE)])
-        if r.returncode != 0:
-            return None, "Docker can't be read"
-        rows = [ln.split('\t') for ln in r.stdout.splitlines()]
-        names = [p[0] for p in rows if p[1:] == [brainrun.EVERYDAY_PROJECT, APP]]
+        rows = brainrun.everyday_rows(command, all_of_them=True, labels=(brainrun.COMPOSE_PROJECT, SERVICE))
+        names = [name for name, project, service in rows if service == project]  # the other one is AltMount's, which asks no indexer
         if not names:
             return None, 'Docker has no log of it'
         out = []
@@ -83,7 +79,7 @@ def read_use(command, since, slugs):
                     return None, 'it used an indexer the key file has no limits for'
                 out.append((slug, got[1], at))
         return out, None
-    except (OSError, subprocess.SubprocessError):
+    except (OSError, subprocess.SubprocessError, brainrun.EverydayUnknown):
         return None, "Docker can't be read"
     except ValueError:  # a line cut short; never said with its text
         return None, "its log can't be read"
