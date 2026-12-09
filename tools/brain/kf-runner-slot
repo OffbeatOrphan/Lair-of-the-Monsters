@@ -1,0 +1,62 @@
+#!/usr/bin/env bash
+# kf-runner-slot take|give (#765): a GitHub job on the ThinkPad's test VM shares the VM's three slots with kf-remote-test
+# (the same locks in the VM's home). The runners call it as their job hooks (kf-vm-runner-setup writes them in .env):
+#   take   ACTIONS_RUNNER_HOOK_JOB_STARTED: waits for a free slot, then leaves a holder process that keeps its lock
+#          until `give`, or until the job's Runner.Worker has ended (a runner that stops mid-job frees it too).
+#   give   ACTIONS_RUNNER_HOOK_JOB_COMPLETED: frees this runner's slot at once; quiet when it holds none.
+# RUNNER_NAME (set by the runner) names the holder's file, ~/.kf-runner-slot-<name>.
+# For the tests: KF_RUNNER_SLOT_WORKER, the job's process; KF_RUNNER_SLOT_WAIT_S, seconds between tries (5).
+set -u
+SLOTS='.kf-remote.lock .kf-remote2.lock .kf-remote3.lock'  # kf-remote-test's, in this order
+WAIT_S=${KF_RUNNER_SLOT_WAIT_S:-5}
+state="$HOME/.kf-runner-slot-${RUNNER_NAME:?kf-runner-slot: RUNNER_NAME unset}"
+
+give() {
+  # The holder leads its own process group: its sleep holds the lock too.
+  [ -f "$state.pid" ] && kill -- "-$(cat "$state.pid")" 2>/dev/null
+  rm -f "$state.pid" "$state"
+  return 0
+}
+
+worker_pid() {  # the nearest Runner.Worker above this hook, else the hook's parent
+  [ -n "${KF_RUNNER_SLOT_WORKER:-}" ] && { echo "$KF_RUNNER_SLOT_WORKER"; return; }
+  local p=$PPID
+  while [ "${p:-0}" -gt 1 ]; do
+    [ "$(cat "/proc/$p/comm" 2>/dev/null)" = Runner.Worker ] && { echo "$p"; return; }
+    p=$(awk '{print $4}' "/proc/$p/stat" 2>/dev/null)
+  done
+  echo "$PPID"
+}
+
+case "${1:-}" in
+  give) give; exit 0;;
+  take) ;;
+  *) echo 'usage: kf-runner-slot take|give' >&2; exit 2;;
+esac
+
+give  # a holder left from this runner's last job
+worker=$(worker_pid)
+# The holder: its own session, no pipes to the runner (the runner waits for the hook's output to close).
+setsid bash -c '
+  echo $$ > "$1.pid"
+  while kill -0 "$2" 2>/dev/null; do
+    for l in $3; do
+      exec 9>>"$HOME/$l"
+      if flock -n 9; then
+        echo "$l" > "$1"
+        while kill -0 "$2" 2>/dev/null; do sleep 1; done
+        rm -f "$1" "$1.pid"
+        exit 0
+      fi
+      exec 9>&-
+    done
+    sleep "$4"
+  done
+  rm -f "$1.pid"' kf-runner-slot "$state" "$worker" "$SLOTS" "$WAIT_S" </dev/null >/dev/null 2>&1 &
+announced=''
+until [ -s "$state" ]; do
+  kill -0 $! 2>/dev/null || { echo 'kf-runner-slot: the job ended before a slot was free' >&2; exit 1; }
+  [ -z "$announced" ] && { echo 'kf-runner-slot: all three test slots are taken; waiting for one'; announced=1; }
+  sleep "$WAIT_S"
+done
+echo "kf-runner-slot: took the test slot $(cat "$state") for $RUNNER_NAME"

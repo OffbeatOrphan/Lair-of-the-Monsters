@@ -2,7 +2,7 @@ name: Big app test
 # The integration suites (tests/integration): a pretend Codename: Kaiju, clicked through and played. Every PR to main and push to
 # main, plus on demand. A change that cannot break the app passes without running them (scripts/big-test.mjs says which).
 # main's lock (branch protection) asks for each lane by its name: change the lanes or the name there too.
-# No job waits for another (`needs`): GitHub lists a waiting job late.
+# Each lane waits only for the pick of where it runs (`needs: pick`), a few seconds on GitHub.
 on:
   pull_request:
     branches: [main]
@@ -19,10 +19,16 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # The ThinkPad's runners when one is online, else GitHub's computers (#765, pick-runner.yml).
+  pick:
+    uses: ./.github/workflows/pick-runner.yml
+    secrets: inherit
+
   big-app-test:
     name: Big app test (${{ matrix.lane }} of 4)
     if: github.repository_owner == 'OffbeatOrphan'
-    runs-on: ubuntu-24.04
+    needs: pick
+    runs-on: ${{ needs.pick.outputs.thinkpad == 'yes' && fromJSON('["self-hosted","thinkpad"]') || 'ubuntu-24.04' }}
     timeout-minutes: 15
     strategy:
       fail-fast: false

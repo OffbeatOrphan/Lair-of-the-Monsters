@@ -1,0 +1,41 @@
+name: Pick where the tests run
+# Called first by each test workflow (#765): the ThinkPad's runners (in its test VM) when one is online, else GitHub's
+# own computers. GitHub's own token cannot see the runners, so the secret RUNNER_STATUS_TOKEN does: a fine-grained key
+# for this repo only, "Administration: read". Without it, or when GitHub does not answer, the tests run on GitHub.
+on:
+  workflow_call:
+    outputs:
+      thinkpad:
+        description: yes when the ThinkPad takes the run
+        value: ${{ jobs.pick.outputs.thinkpad }}
+    secrets:
+      RUNNER_STATUS_TOKEN:
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  pick:
+    name: Pick where the tests run
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    outputs:
+      thinkpad: ${{ steps.pick.outputs.thinkpad }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts/pick-runner.mjs
+          sparse-checkout-cone-mode: false
+      - name: Is a ThinkPad runner online?
+        id: pick
+        env:
+          TOKEN: ${{ secrets.RUNNER_STATUS_TOKEN }}
+        run: |
+          answer=''
+          if [ -n "$TOKEN" ]; then
+            answer="$(curl -fsS --max-time 10 -H "Authorization: Bearer $TOKEN" -H 'Accept: application/vnd.github+json' \
+              "https://api.github.com/repos/${GITHUB_REPOSITORY}/actions/runners?per_page=100" || true)"
+          fi
+          printf '%s' "$answer" | node scripts/pick-runner.mjs | tee -a "$GITHUB_OUTPUT"

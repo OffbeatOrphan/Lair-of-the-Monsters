@@ -1,0 +1,69 @@
+#!/usr/bin/env bash
+# kf-vm-runner-setup (#765): from this laptop, make the ThinkPad's test VM the Lair's GitHub runner: three runners
+# (thinkpad-1..3, label thinkpad), one per test slot, each a system service in the VM with a 6G memory limit, sharing
+# the slots with kf-remote-test (kf-runner-slot as their job hooks). Run again to update; it replaces what is there.
+#   kf-vm-runner-setup            install or update all three
+#   kf-vm-runner-setup --remove   stop and unregister them (GitHub then runs every test itself)
+# The workflows send runs here only while a runner is online (.github/workflows/pick-runner.yml). The Lair only: never
+# for the public repo, whose code anyone can change. The VM keeps the runners' own credentials, nothing else.
+set -euo pipefail
+REPO=OffbeatOrphan/Lair-of-the-Monsters
+VERSION=2.338.2
+SHA256=baebf204307bac6193480852732f0aba2ae97b6c5597c244f4d5558390147c40  # from the release's notes, linux-x64
+HOST=${KF_VM_HOST:-192.168.4.34}
+PORT=${KF_VM_PORT:-2222}
+SSH=(ssh -i "$HOME/.ssh/kf_vm_ed25519" -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=5
+     -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$HOME/.ssh/kf_vm_known_hosts" -p "$PORT" "brain@$HOST")
+here=$(dirname "$(readlink -f "$0")")
+
+if [ "${1:-}" = --remove ]; then
+  token=$(gh api -X POST "repos/$REPO/actions/runners/remove-token" -q .token)
+  printf '%s\n' "$token" | "${SSH[@]}" 'read -r t; for i in 1 2 3; do d=$HOME/actions-runner-$i; [ -d "$d" ] || continue
+    cd "$d"; sudo ./svc.sh stop || true; sudo ./svc.sh uninstall || true; ./config.sh remove --token "$t" || true; done'
+  exit 0
+fi
+
+"${SSH[@]}" 'mkdir -p ~/bin' && "${SSH[@]}" 'cat > ~/bin/kf-runner-slot && chmod +x ~/bin/kf-runner-slot' < "$here/kf-runner-slot"
+token=$(gh api -X POST "repos/$REPO/actions/runners/registration-token" -q .token)
+# The token goes in on stdin with the script, never on a command line.
+{ printf 'token=%q\n' "$token"; cat; } <<'VM' | "${SSH[@]}" "VERSION=$VERSION SHA256=$SHA256 REPO=$REPO bash -s"
+set -euo pipefail
+# Read whole before it runs: what it starts (sudo, the runner's scripts) then cannot eat the script on stdin.
+main() {
+printf '#!/bin/bash\nexec "$HOME/bin/kf-runner-slot" take\n' > ~/bin/kf-runner-slot-take.sh
+printf '#!/bin/bash\nexec "$HOME/bin/kf-runner-slot" give\n' > ~/bin/kf-runner-slot-give.sh
+chmod +x ~/bin/kf-runner-slot-take.sh ~/bin/kf-runner-slot-give.sh
+# One tool cache for the three, outside /home: the tests run node as user nobody.
+sudo install -d -o "$USER" -g "$USER" -m 755 /opt/hostedtoolcache
+tar=$HOME/.cache/actions-runner-$VERSION.tar.gz
+if ! echo "$SHA256  $tar" | sha256sum -c --quiet >/dev/null 2>&1; then
+  mkdir -p ~/.cache
+  curl -fsSL -o "$tar" "https://github.com/actions/runner/releases/download/v$VERSION/actions-runner-linux-x64-$VERSION.tar.gz"
+  echo "$SHA256  $tar" | sha256sum -c --quiet
+fi
+for i in 1 2 3; do
+  d=$HOME/actions-runner-$i
+  if [ -f "$d/.runner" ]; then (cd "$d" && sudo ./svc.sh stop >/dev/null || true); fi
+  mkdir -p "$d" && tar xzf "$tar" -C "$d"
+  cd "$d"
+  # Registered once; a run again keeps it and renews the rest (--remove first for a new registration).
+  [ -f .runner ] || ./config.sh --unattended --replace --url "https://github.com/$REPO" --token "$token" \
+    --name "thinkpad-$i" --labels thinkpad --work _work >/dev/null
+  cat > .env <<ENV
+LANG=C.UTF-8
+PATH=/usr/local/bin:/usr/bin:/bin:/usr/local/sbin:/usr/sbin:/sbin
+RUNNER_TOOL_CACHE=/opt/hostedtoolcache
+ACTIONS_RUNNER_HOOK_JOB_STARTED=$HOME/bin/kf-runner-slot-take.sh
+ACTIONS_RUNNER_HOOK_JOB_COMPLETED=$HOME/bin/kf-runner-slot-give.sh
+ENV
+  [ -f "$d/.service" ] || sudo ./svc.sh install "$USER" >/dev/null
+  unit=$(cat "$d/.service")
+  sudo mkdir -p "/etc/systemd/system/$unit.d"
+  printf '[Service]\nMemoryMax=6G\nMemorySwapMax=0\n' | sudo tee "/etc/systemd/system/$unit.d/kf-slot.conf" >/dev/null
+  sudo systemctl daemon-reload
+  sudo ./svc.sh start >/dev/null
+  echo "thinkpad-$i: $(systemctl is-active "$unit")"
+done
+}
+main </dev/null
+VM

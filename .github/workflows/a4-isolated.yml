@@ -16,10 +16,16 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # The ThinkPad's runners when one is online, else GitHub's computers (#765, pick-runner.yml).
+  pick:
+    uses: ./.github/workflows/pick-runner.yml
+    secrets: inherit
+
   a4-isolated:
     name: A4 test
     if: github.repository_owner == 'OffbeatOrphan'
-    runs-on: ubuntu-24.04
+    needs: pick
+    runs-on: ${{ needs.pick.outputs.thinkpad == 'yes' && fromJSON('["self-hosted","thinkpad"]') || 'ubuntu-24.04' }}
     timeout-minutes: 15
     env:
       NODE_ENV: test
