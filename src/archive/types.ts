@@ -12,7 +12,7 @@ export interface ArchiveInfo {
   hasNestedArchive: boolean;
   hasISO: boolean;
   /** The archive's encrypted header was decrypted with the password given and its checksum matched: the password
-   *  is the archive's (7z). Names readable while the contents are locked prove nothing, so leave it unset there. */
+   *  is the archive's (7z). Names readable while the contents are encrypted prove nothing, so leave it unset there. */
   passwordProven?: boolean;
 }
 

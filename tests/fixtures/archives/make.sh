@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Rebuilds the archive fixtures for tests/unit/health-pass-rule.test.ts (RAR4 sets that pass) and
-# tests/unit/locked-7z.test.ts (7z with an encrypted header).
-# Real archives from 7-Zip (those here: p7zip 16.02, the locked-*.7z 7-Zip 26.00; a rerun makes every one with the
+# tests/unit/encrypted-7z.test.ts (7z with an encrypted header).
+# Real archives from 7-Zip (those here: p7zip 16.02, the encrypted-*.7z 7-Zip 26.00; a rerun makes every one with the
 # 7z on the PATH), RAR 7.23 for RAR5 and RAR 6.24 for
 # RAR4 (RAR 7 no longer writes RAR4; both from rarlab.com, looked for under
 # ~/.local/share/rarlab, or set RAR / RAR4) and Info-ZIP, holding a small
@@ -12,8 +12,8 @@
 # S01E01-E10 in its folder, and a 7z with only the NCED and NCOP under Extras; and
 # a made-up episode, Show.S01E01, as a 7z and a RAR5 set, the first archive of a season pack of one per episode; and
 # a season pack of 4 episodes in one RAR5 set.
-# locked-iv-like-files-info.7z is kept, not remade: it was found by making
-#   7z a -mx0 -psecret -mhe=on locked-iv-like-files-info.7z Movie.mkv Extra01.txt
+# encrypted-iv-like-files-info.7z is kept, not remade: it was found by making
+#   7z a -mx0 -psecret -mhe=on encrypted-iv-like-files-info.7z Movie.mkv Extra01.txt
 # again and again until its data's IV, which 7-Zip picks at random, held 05 01 00 (as a file list starts), about 1
 # archive in 70.
 # Run from this folder: bash make.sh
@@ -38,7 +38,7 @@ head -c 300 /dev/urandom > "$work/Extras/[TrashEnthusiast] Rent-a-Girlfriend - N
 head -c 300 /dev/urandom > "$work/Extras/[TrashEnthusiast] Rent-a-Girlfriend - NCOP (BD Remux 1080p FLAC) [1BD7D6C4].mkv"
 head -c 1500 /dev/urandom > "$work/Show.S01E01.1080p.WEB.H264-GRP.mkv"
 for e in 1 2 3 4; do head -c 3000 /dev/urandom > "$work/Show.S01E0$e.2160p.WEB.H265-GRP.mkv"; done
-for f in ./*.7z ./*.7z.0* ./*.zip ./*.rar ./*.r0?; do [ "$f" = ./locked-iv-like-files-info.7z ] || rm -f "$f"; done
+for f in ./*.7z ./*.7z.0* ./*.zip ./*.rar ./*.r0?; do [ "$f" = ./encrypted-iv-like-files-info.7z ] || rm -f "$f"; done
 here=$PWD
 (
   cd "$work"
@@ -48,11 +48,11 @@ here=$PWD
   7z a -bd -mx5 "$here/compressed.7z" Movie.mkv                     # LZMA2
   7z a -bd -mx0 -psecret "$here/encrypted.7z" Movie.mkv             # Copy + AES, names readable
   7z a -bd -mx0 -psecret -mhe=on "$here/encrypted-names.7z" Movie.mkv # AES header too
-  # Locked 7z, the end header encrypted (made with 7-Zip 26.00; two files, so 7-Zip packs the header unless told not to):
-  7z a -bd -mx0 -psecret -mhe=on "$here/locked-packed-header.7z" Movie.mkv Extra01.txt             # AES + LZMA header
-  7z a -bd -mx0 -psecret -mhe=on -mhc=off "$here/locked-plain-header.7z" Movie.mkv Extra01.txt     # AES-only header
-  7z a -bd -mx5 -psecret -mhe=on "$here/locked-compressed.7z" Packable.mkv Extra01.txt             # LZMA2 + AES
-  7z a -bd -mx0 "-p secret" -mhe=on "$here/locked-space-password.7z" Movie.mkv Extra01.txt          # password " secret"
+  # 7z whose end header is encrypted (made with 7-Zip 26.00; two files, so 7-Zip packs the header unless told not to):
+  7z a -bd -mx0 -psecret -mhe=on "$here/encrypted-packed-header.7z" Movie.mkv Extra01.txt             # AES + LZMA header
+  7z a -bd -mx0 -psecret -mhe=on -mhc=off "$here/encrypted-plain-header.7z" Movie.mkv Extra01.txt     # AES-only header
+  7z a -bd -mx5 -psecret -mhe=on "$here/encrypted-compressed.7z" Packable.mkv Extra01.txt             # LZMA2 + AES
+  7z a -bd -mx0 "-p secret" -mhe=on "$here/encrypted-space-password.7z" Movie.mkv Extra01.txt          # password " secret"
   7z a -bd -mx0 "$here/nested.7z" Movie.rar                         # an archive inside
   7z a -bd -mx0 -v1k "$here/soul-mate-bloom.7z" "$bloom"           # Copy, split, a folder of 8 episodes
   7z a -bd -mx0 "$here/rent-a-girlfriend-extras.7z" Extras         # Copy, one file: a folder of 2 extras

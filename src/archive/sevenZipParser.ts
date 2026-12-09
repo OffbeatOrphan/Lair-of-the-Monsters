@@ -184,7 +184,7 @@ export async function download7zEndMetadata(
         }
 
         // Fetch the header's data, decrypt it if AES-encrypted and decompress it (LZMA1 or LZMA2). An
-        // AES-only chain (7-Zip writes it for a locked header it doesn't pack) is decrypted alone.
+        // AES-only chain (7-Zip writes it for an encrypted header it doesn't pack) is decrypted alone.
         const canDecompress = encInfo && (
           (encInfo.codecType === 'lzma1' && encInfo.coderProps.length === 5) ||
           (encInfo.codecType === 'lzma2' && encInfo.coderProps.length >= 1) ||
@@ -192,6 +192,7 @@ export async function download7zEndMetadata(
         );
 
         if (canDecompress && encInfo) {
+          const codecName = encInfo.codecType === 'none' ? 'AES-only' : encInfo.codecType;
           // Extract packed catalog data. 7z layout: [packed catalog][end header].
           // When the start header is intact we derive packed-data position from
           // NextHeaderOffset; when we recovered via tail scan NextHeaderOffset
@@ -210,7 +211,7 @@ export async function download7zEndMetadata(
             // Packed data is in our tail buffer — extract directly (no offset drift)
             const offsetInTail = tailData.length - packDataDistFromEnd;
             packedData = tailData.subarray(offsetInTail, offsetInTail + encInfo.packSize);
-            console.log(`  [7z] Decoding ${encInfo.codecType === 'none' ? 'AES-only' : encInfo.codecType} metadata (${encInfo.packSize} packed → ${encInfo.unpackSize} unpacked, from tail buffer)...`);
+            console.log(`  [7z] Decoding ${codecName} metadata (${encInfo.packSize} packed → ${encInfo.unpackSize} unpacked, from tail buffer)...`);
           } else if (endHeaderFoundViaScan && encInfo.packSize > 0) {
             // Start header was corrupted — extract packed data relative to where we found the end header
             // In 7z layout: [packed catalog][end header] — packed data sits right before the end header
@@ -218,7 +219,7 @@ export async function download7zEndMetadata(
             const packStartInTail = endHeaderPosInTail - encInfo.packSize;
             if (packStartInTail >= 0) {
               packedData = tailData.subarray(packStartInTail, packStartInTail + encInfo.packSize);
-              console.log(`  [7z] Decoding ${encInfo.codecType === 'none' ? 'AES-only' : encInfo.codecType} metadata (${encInfo.packSize} packed → ${encInfo.unpackSize} unpacked, relative to scanned end header)...`);
+              console.log(`  [7z] Decoding ${codecName} metadata (${encInfo.packSize} packed → ${encInfo.unpackSize} unpacked, relative to scanned end header)...`);
             }
           } else {
             // Packed data is NOT in tail — fall back to offset-based segment fetch
@@ -236,7 +237,7 @@ export async function download7zEndMetadata(
             );
             if (packSegments.length > 0) {
               const packToFetch = packSegments.slice(0, 10);
-              console.log(`  [7z] Decoding ${encInfo.codecType === 'none' ? 'AES-only' : encInfo.codecType} metadata (${encInfo.packSize} packed → ${encInfo.unpackSize} unpacked, ${packToFetch.length} segments, offset-based)...`);
+              console.log(`  [7z] Decoding ${codecName} metadata (${encInfo.packSize} packed → ${encInfo.unpackSize} unpacked, ${packToFetch.length} segments, offset-based)...`);
               const packChunks: Buffer[] = [];
               for (const seg of packToFetch) {
                 try { packChunks.push(await downloadSegment(socket, seg.messageId)); } catch { break; }
@@ -814,7 +815,7 @@ export function parse7zHeaderProperties(data: Buffer, startOffset: number, info:
       }
 
       // The file list (or the header's kEnd) follows the StreamsInfo. Searching for it instead can stop on bytes
-      // that only look like it, such as a locked folder's random AES salt and IV.
+      // that only look like it, such as an encrypted folder's random AES salt and IV.
       if (streams?.end !== undefined && (data[streams.end] === 0x05 || data[streams.end] === 0x00)) {
         offset = streams.end;
         continue;

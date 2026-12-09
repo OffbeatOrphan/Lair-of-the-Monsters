@@ -4,7 +4,7 @@
  * AltMount is Codename: Kaiju's one Backend, and the health check passes a Source
  * only when AltMount is shown to stream it: plain video, stored RAR5 (in
  * volume order, hash-named, or put in order by Unscramble at play time), a
- * stored RAR4 set whose parts are properly named and stored 7z (also one whose header is locked, when the
+ * stored RAR4 set whose parts are properly named and stored 7z (also one whose header is encrypted, when the
  * NZB's own password opened it).
  * Everything else is blocked, each case with its own message. Nothing that was
  * not seen to play passes: "proven only".
@@ -46,8 +46,8 @@ function isPlainPiece(name: string): boolean {
 }
 
 /**
- * Why the encrypted archive can't be streamed, or null when it can: AltMount v0.4.0 streamed stored 7z with a
- * locked header, taking the password from the NZB itself (ADR 0009, 2026-12-09). So a 7z passes on when its header
+ * Why the encrypted archive can't be streamed, or null when it can: AltMount v0.4.0 streamed stored 7z with an
+ * encrypted header, taking the password from the NZB itself (ADR 0009, 2026-12-09). So a 7z passes on when its header
  * was opened and its checksum matched with the password of the NZB's own metadata; the other rules still apply
  * (stored, a video). Every other encrypted archive was not seen to play.
  */
@@ -66,8 +66,10 @@ function whyEncryptedCannotStream(info: ArchiveInfo, passwordFrom?: PasswordSour
  */
 export function whyAltMountCannotStream(info: ArchiveInfo | null, names: ArchiveNames, release: ArchiveRelease, passwordFrom?: PasswordSource): string | null {
   if (!info) return 'Archive header unreadable';
-  const locked = info.encrypted && whyEncryptedCannotStream(info, passwordFrom);
-  if (locked) return locked;
+  if (info.encrypted) {
+    const whyEncrypted = whyEncryptedCannotStream(info, passwordFrom);
+    if (whyEncrypted) return whyEncrypted;
+  }
   if (info.hasNestedArchive) return 'Nested archive';
   if (info.format === 'zip') return 'ZIP archive';
   // AltMount v0.4.0 streams a stored RAR4 set named `.partNN.rar` and one named `.rar` + `.rNN`, and refuses a Scrambled one ("all files failed validation"); Unscramble reads RAR5 only.

@@ -33,9 +33,9 @@ const plainVideo = Buffer.concat([Buffer.from('1a45dfa3a34286810142f7810142f2810
 const plainPieces = (ext: string): F[] => [0, 1, 2].map(i => ({ name: `Movie.${ext}.00${i + 1}`, segs: 1, data: plainVideo.subarray(i * 1000, (i + 1) * 1000) }));
 /** Number-named parts in an order that is not the volume order (a Scrambled set). */
 const scrambled = (parts: string[]): F[] => [2, 0, 3, 1].map((v, i) => fx(parts[v], `Movie.${10 + i}`));
-/** stored.zip marked encrypted (general purpose flag bit 0, in its local and central headers), as a ZIP locked with a
- *  password is: a real locked ZIP is no fixture, as the clean-copy search cannot look inside one. */
-function lockedZip(): F {
+/** stored.zip marked encrypted (general purpose flag bit 0, in its local and central headers), as a ZIP encrypted with a
+ *  password is: a real encrypted ZIP is no fixture, as the clean-copy search cannot look inside one. */
+function encryptedZip(): F {
   const data = Buffer.from(archiveFixture('stored.zip'));
   for (const [signature, flagsAt] of [['504b0304', 6], ['504b0102', 8]] as const) {
     const header = Buffer.from(signature, 'hex');
@@ -58,12 +58,12 @@ const verified: Array<[string, F[], Opts?]> = [
   ['a hash-named stored RAR4 set named .partNNN.rar', rar4As(i => `1696c6a0b9e3f2d4c5.part00${i + 1}.rar`)],
   ['a stored RAR4 archive in one .rar', [fx('rar4-stored-single.rar', 'Movie.rar')]],
   ['a stored RAR4 set named old style in capitals', rar4As(i => (i ? `MOVIE.R0${i - 1}` : 'MOVIE.RAR'))],
-  // AltMount v0.4.0 streamed stored 7z with a locked header, taking the password from the NZB (#744).
-  ['a stored 7z with a locked, packed header and its password in the NZB', [fx('locked-packed-header.7z')], { password: 'secret' }],
-  ['a stored 7z with a locked header not packed and its password in the NZB', [fx('locked-plain-header.7z')], { password: 'secret' }],
+  // AltMount v0.4.0 streamed stored 7z with an encrypted header, taking the password from the NZB (#744).
+  ['a stored 7z with an encrypted, packed header and its password in the NZB', [fx('encrypted-packed-header.7z')], { password: 'secret' }],
+  ['a stored 7z with an encrypted header not packed and its password in the NZB', [fx('encrypted-plain-header.7z')], { password: 'secret' }],
   // AltMount v0.4.0 trims spaces off the NZB's password (parser.go, extractNzbPassword).
-  ['a stored 7z with a locked header and its password in the NZB with spaces around it', [fx('locked-packed-header.7z')], { password: ' secret\n\t' }],
-  ['a stored 7z with a locked header whose data IV holds bytes like a file list\'s start, and its password in the NZB', [fx('locked-iv-like-files-info.7z')], { password: 'secret' }],
+  ['a stored 7z with an encrypted header and its password in the NZB with spaces around it', [fx('encrypted-packed-header.7z')], { password: ' secret\n\t' }],
+  ['a stored 7z with an encrypted header whose data IV holds bytes like a file list\'s start, and its password in the NZB', [fx('encrypted-iv-like-files-info.7z')], { password: 'secret' }],
 ];
 
 for (const [what, files, opts] of verified) {
@@ -89,18 +89,18 @@ const blocked: Array<[string, F[], string, Opts?]> = [
   ['an encrypted 7z', [fx('encrypted.7z')], 'Encrypted archive (no password)'],
   ['an encrypted 7z with its password in the NZB', [fx('encrypted.7z')], 'Encrypted archive (password in NZB)', { password: 'secret' }],
   ['a 7z with encrypted names', [fx('encrypted-names.7z')], 'Encrypted archive (no password)'],
-  ['a stored 7z with a locked header and no password', [fx('locked-packed-header.7z')], 'Encrypted archive (no password)'],
-  ['a stored 7z with a locked header and a wrong password in the NZB', [fx('locked-packed-header.7z')], 'Encrypted archive (password in NZB)', { password: 'not-it' }],
+  ['a stored 7z with an encrypted header and no password', [fx('encrypted-packed-header.7z')], 'Encrypted archive (no password)'],
+  ['a stored 7z with an encrypted header and a wrong password in the NZB', [fx('encrypted-packed-header.7z')], 'Encrypted archive (password in NZB)', { password: 'not-it' }],
   // AltMount reads the password from the NZB itself, not from its URL.
-  ['a stored 7z with a locked header and its password only in the URL (password=)', [fx('locked-packed-header.7z')], 'Encrypted archive (password only in the NZB URL)', { url: tag => `http://indexer.invalid/${tag}.nzb?password=secret` }],
-  ['a stored 7z with a locked header and its password only in the URL ({{…}})', [fx('locked-plain-header.7z')], 'Encrypted archive (password only in the NZB URL)', { url: tag => `http://indexer.invalid/${tag}{{secret}}.nzb` }],
+  ['a stored 7z with an encrypted header and its password only in the URL (password=)', [fx('encrypted-packed-header.7z')], 'Encrypted archive (password only in the NZB URL)', { url: tag => `http://indexer.invalid/${tag}.nzb?password=secret` }],
+  ['a stored 7z with an encrypted header and its password only in the URL ({{…}})', [fx('encrypted-plain-header.7z')], 'Encrypted archive (password only in the NZB URL)', { url: tag => `http://indexer.invalid/${tag}{{secret}}.nzb` }],
   // Its password is " secret": AltMount trims the NZB's to "secret", which does not open it.
-  ['a stored 7z with a locked header whose password starts with a space', [fx('locked-space-password.7z')], 'Encrypted archive (password in NZB)', { password: ' secret' }],
+  ['a stored 7z with an encrypted header whose password starts with a space', [fx('encrypted-space-password.7z')], 'Encrypted archive (password in NZB)', { password: ' secret' }],
   // AltMount reads the last password meta, and one that is empty or only spaces is none.
-  ['a stored 7z with a locked header and an empty last password meta', [fx('locked-packed-header.7z')], 'Encrypted archive (no password)', { password: ['secret', ''] }],
-  ['a stored 7z with a locked header and a password meta of spaces', [fx('locked-packed-header.7z')], 'Encrypted archive (no password)', { password: '  ' }],
-  ['a compressed 7z with a locked header and its password in the NZB', [fx('locked-compressed.7z')], 'Compressed archive', { password: 'secret' }],
-  ['an encrypted ZIP with its password in the NZB', [lockedZip()], 'Encrypted archive (password in NZB)', { password: 'secret' }],
+  ['a stored 7z with an encrypted header and an empty last password meta', [fx('encrypted-packed-header.7z')], 'Encrypted archive (no password)', { password: ['secret', ''] }],
+  ['a stored 7z with an encrypted header and a password meta of spaces', [fx('encrypted-packed-header.7z')], 'Encrypted archive (no password)', { password: '  ' }],
+  ['a compressed 7z with an encrypted header and its password in the NZB', [fx('encrypted-compressed.7z')], 'Compressed archive', { password: 'secret' }],
+  ['an encrypted ZIP with its password in the NZB', [encryptedZip()], 'Encrypted archive (password in NZB)', { password: 'secret' }],
   ['an encrypted RAR5', [fx('rar5-encrypted.rar')], 'Encrypted archive (no password)'],
   ['an encrypted RAR5 with its password in the NZB', [fx('rar5-encrypted.rar')], 'Encrypted archive (password in NZB)', { password: 'secret' }],
   ['a RAR5 with encrypted names', [fx('rar5-encrypted-names.rar')], 'Encrypted archive (no password)'],
