@@ -18,7 +18,7 @@ Tab-separated, one header line, then one row per release and title:
 A row with `right` `yes`, `strict` not `pass` and `loose` `keep` is an obscure real release: Search Flow keeps it as a maybe, never drops it.
 
 Where the names come from, all taken on 2026-11-24, holding no key or login:
-- The first 38 rows: the names of 2026-11-24 (#278's right-title tests), with the titles those tests match them against.
+- The first 38 rows: the names of #278's right-title tests (2026-11-24), with the titles those tests match them against.
 - The next 19: the release names of `film-tags.tsv` in the same folder not already above, with their film.
 - The last 10: names from recorded indexer answers, of right films the strict rule does not pass (a German title around the name, `CE`, `SD`, `Remuxed`, `AKA`, a year after the video tags) and of wrong films that contain the name (a sequel, a film of the same name from another year).
 
