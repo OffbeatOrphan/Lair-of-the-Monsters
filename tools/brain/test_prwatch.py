@@ -14,6 +14,8 @@ GREEN['headRefName'] = 'retro-218-fixes-229'  # PR #230's branch; asked for sinc
 GREEN.update(baseRefName='main', mergeable='MERGEABLE', state='OPEN')  # asked for since #665
 CONFLICT = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'fixtures', '2026-12-06-prwatch',
                                        'pr-586-conflict.json')))  # PR #586 as gh 2.106 printed it, clashing with main
+REFUSED = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'fixtures', '2026-12-09-checks-refused',
+                            'pr-715-view.err')).read().strip()  # gh 2.106 asked for PR #715's checks with the agents' key (#810)
 
 
 def with_checks(answer, **changes):
@@ -31,10 +33,11 @@ RED = with_checks(GREEN, **{'discovery-stream': {'conclusion': 'FAILURE'}})
 class FakeGh:
     """Answers `gh pr view` with the next answer in turn (the last one repeats); an Exception in the list is raised.
     `gh api .../required_status_checks` (main's lock) answers `lock`: by default PR #230's three checks. The PR changes
-    docs only, so it needs no quick check (#666; test_needscheck.py has those that do)."""
+    docs only, so it needs no quick check (#666; test_needscheck.py has those that do). `refused`: the agents' key may not
+    read the checks (#810): a `gh pr view` that asks for them fails as gh did for PR #715; one without them gets the rest."""
 
-    def __init__(self, *answers, lock=tuple(c['name'] for c in GREEN['statusCheckRollup']), private=False):
-        self.private = private
+    def __init__(self, *answers, lock=tuple(c['name'] for c in GREEN['statusCheckRollup']), private=False, refused=False):
+        self.private, self.refused = private, refused
         self.answers, self.calls, self.lock, self.lock_calls = list(answers), [], lock, []
 
     def __call__(self, args):
@@ -52,9 +55,13 @@ class FakeGh:
                 raise self.lock
             return json.dumps({'strict': False, 'contexts': list(self.lock)})
         self.calls.append(args)
+        if self.refused and 'statusCheckRollup' in args[-1].split(','):
+            raise prwatch.GhError(REFUSED)
         a = self.answers.pop(0) if len(self.answers) > 1 else self.answers[0]
         if isinstance(a, Exception):
             raise a
+        if self.refused and isinstance(a, dict):
+            a = {k: v for k, v in a.items() if k in args[-1].split(',')}
         self.head = a['headRefOid'] if isinstance(a, dict) else None
         return a if isinstance(a, str) else json.dumps(a)
 
@@ -105,6 +112,26 @@ class PrWatchTest(unittest.TestCase):
 
     def test_a_repo_github_does_not_call_private_or_public_is_never_ready(self):
         self.assertEqual(run(['230'], FakeGh(dict(GREEN, statusCheckRollup=[]), private=prwatch.GhError('HTTP 502')))[0], 2)
+
+    # #810: the agents' key is fine-grained, and GitHub lets no such key read check runs.
+    def test_checks_the_key_may_not_read_are_cannot_tell_never_green(self):
+        no_lock = prwatch.GhError('Upgrade to GitHub Pro or make this repository public to enable this feature. (HTTP 403)')
+        for private, then in ((False, ''), (True, '; kf-merge runs its tests before it merges it (tools/brain/kf-merge 230)')):
+            for argv in (['230'], ['230', '--now']):
+                with self.subTest(private=private, argv=argv):
+                    slept = []
+                    self.assertEqual(run(argv, FakeGh(GREEN, refused=True, private=private, lock=no_lock), slept),
+                                     (6, [f'PR #230 CANNOT TELL at b025f27: this key may not read its check results on GitHub{then}']))
+                    self.assertEqual(slept, [])
+        self.assertEqual(run(['230'], FakeGh(dict(GREEN, isDraft=True), refused=True))[1],
+                         ['PR #230 CANNOT TELL at b025f27 (draft): this key may not read its check results on GitHub'])
+
+    def test_with_checks_it_may_not_read_the_rest_is_still_judged(self):
+        self.assertEqual(run(['230'], FakeGh(dict(GREEN, mergeable='CONFLICTING'), refused=True))[0], 4)
+        code, lines = run(['230', '--now', '--sha', 'c0ffee1'], FakeGh(GREEN, refused=True))
+        self.assertEqual((code, lines[0][:22]), (0, 'PR #230 NOT JUDGED: Gi'))
+        refused_else = prwatch.GhError('GraphQL: Resource not accessible by personal access token (repository.pullRequest)')
+        self.assertEqual(run(['230'], FakeGh(refused_else))[0], 2)  # the PR itself, not its checks: a failure
 
     def test_reads_only_the_fields_it_needs(self):
         fake = FakeGh(GREEN)
