@@ -126,8 +126,8 @@ def _word_list():
 
 
 def _private_words():
-    """(names, parts, fine): the owner's whole names and addresses; each part of a name alone; and what holds such a part but is
-    someone else (`ok:` lines, a film or an actor)."""
+    """(names, parts, fine): the owner's whole names and addresses; each part of a name of one or two words alone (a longer one is
+    a project's, of ordinary words); and what holds such a part but is someone else (`ok:` lines, a film or an actor)."""
     names, fine = set(), []
     for key in ('user.name', 'user.email'):
         found = git(LAIR, 'config', '--get-all', key, ok=(0, 1)).decode().split('\n')
@@ -144,7 +144,7 @@ def _private_words():
     if not listed:
         raise CannotRun(f'the list of private words ({PRIVATE_WORDS}) is missing or empty')
     names = {n.strip() for n in (*names, *listed)} - {'', *STAND_IN}
-    parts = {p for n in names if '@' not in n for p in n.split() if p.isalpha() and len(p) > 2}
+    parts = {p for n in names if '@' not in n and len(n.split()) < 3 for p in n.split() if p.isalpha() and len(p) > 2}
     whole = {n for n in names if n not in parts}
     whole |= {' '.join(reversed(n.split())) for n in whole if '@' not in n}
     return whole, parts, fine
