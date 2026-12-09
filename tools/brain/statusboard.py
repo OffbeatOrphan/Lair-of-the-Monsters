@@ -41,7 +41,6 @@ import threading
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # python3 -I leaves it off sys.path
-import apprepo  # noqa: E402
 import board_agents  # noqa: E402
 import board_asks  # noqa: E402
 import board_checks  # noqa: E402
@@ -76,9 +75,9 @@ class GhError(Exception):
     pass
 
 
-def gh(args, timeout=60, cwd=REPO_DIR):
+def gh(args, timeout=60):
     try:
-        done = subprocess.run(['gh', *args], capture_output=True, text=True, timeout=timeout, cwd=cwd)
+        done = subprocess.run(['gh', *args], capture_output=True, text=True, timeout=timeout, cwd=REPO_DIR)
     except (OSError, subprocess.TimeoutExpired) as ex:
         raise GhError(str(ex)) from ex
     if done.returncode:
@@ -91,26 +90,21 @@ def repo_name(run_gh=gh):
     return f"{d['owner']['login']}/{d['name']}"
 
 
-def app_name(repo):
-    """The app's repo, which has the pull requests: `repo` itself while one repo holds both (apprepo.py)."""
-    return repo_name(lambda args: gh(args, cwd=apprepo.APP)) if len(apprepo.REPOS) > 1 else repo
-
-
-def tracker_query(repo, parts=PARTS, app=None):
+def tracker_query(repo, parts=PARTS):
     """The tracker's one GraphQL query: each part's top-level fields (`graphql(repo)`, each under its own alias)."""
-    fields = ' '.join(f for p in parts if hasattr(p, 'graphql') for f in [p.graphql(repo, app) if p is board_asks else p.graphql(repo)] if f)
+    fields = ' '.join(f for p in parts if hasattr(p, 'graphql') for f in [p.graphql(repo)] if f)
     return f'query{{ {fields} rateLimit{{cost remaining}} }}'
 
 
-def read_tracker(repo, run_gh=gh, parts=PARTS, app=None):
+def read_tracker(repo, run_gh=gh, parts=PARTS):
     """The tracker's answer (its `data`), each part's fields under its alias, in one gh GraphQL call."""
     try:
-        answer = json.loads(run_gh(['api', 'graphql', '-f', f'query={tracker_query(repo, parts, app)}']))
+        answer = json.loads(run_gh(['api', 'graphql', '-f', f'query={tracker_query(repo, parts)}']))
     except json.JSONDecodeError as ex:
         raise GhError(f'gh did not print JSON ({ex})') from ex
     if answer.get('errors') and not answer.get('data'):
         raise GhError('; '.join(x.get('message', '?') for x in answer['errors'])[:200])
-    return board_asks.join_prs(answer['data'])
+    return answer['data']
 
 
 class Gatherer:
@@ -131,7 +125,7 @@ class Gatherer:
         self.list_worktrees = list_worktrees or board_agents.worktrees
         self.check_agent, self.docker, self.transcripts = check_agent, docker, transcripts
         self.notes, self.runs, self.proc, self.test_dir, self.parts = notes, runs, proc, test_dir, parts
-        self.repo, self.app, self.tracker, self.tried_at, self.read_at = None, None, None, None, None
+        self.repo, self.tracker, self.tried_at, self.read_at = None, None, None, None
         self.kept, self.last = {}, {}
         self.keep = board_feeds.Keeper(clock, state=fixes, start_agent=start_agent)
 
@@ -153,11 +147,10 @@ class Gatherer:
 
         def read():
             self.repo = self.repo or repo_name(self.run_gh)
-            self.app = self.app or app_name(self.repo)
-            return read_tracker(self.repo, self.run_gh, self.parts, self.app)
+            return read_tracker(self.repo, self.run_gh, self.parts)
 
         def restart():  # the board's own GitHub reader, afresh: the repository asked again
-            self.repo = self.app = None
+            self.repo = None
         try:
             self.tracker = self.keep.read('GitHub', read, restart, fix='restarted its GitHub reader', plain=(GhError,))
             self.read_at = self.tried_at

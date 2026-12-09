@@ -64,7 +64,7 @@ class FakeGitHub:
 class AltMountWatch(unittest.TestCase):
     def watch(self, github, compose=COMPOSE):
         with tempfile.TemporaryDirectory() as root:
-            with open(os.path.join(root, 'compose.test.yaml'), 'w') as f:
+            with open(os.path.join(root, 'docker-compose.yml'), 'w') as f:
                 f.write(compose)
             out = io.StringIO()
             with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
@@ -133,7 +133,7 @@ class AltMountWatch(unittest.TestCase):
                 self.assertEqual(github.issues, [])
 
     def test_the_workflow_runs_it_daily_and_may_only_write_issues(self):
-        with open(os.path.join(altmountwatch.ROOT, '..', '..', '.github', 'workflows', 'altmount-watch.yml')) as f:
+        with open(os.path.join(altmountwatch.ROOT, '.github', 'workflows', 'altmount-watch.yml')) as f:
             workflow = f.read()
         self.assertIn('run: python3 tools/brain/altmountwatch.py\n', workflow)
         self.assertRegex(workflow, r"- cron: '\d+ \d+ \* \* \*'")

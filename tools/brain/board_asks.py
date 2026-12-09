@@ -13,7 +13,6 @@ its numbers are in_the_box's.
 import json
 import re
 
-import apprepo
 import board_agents
 import board_now
 import board_quest
@@ -53,28 +52,10 @@ PICKED = 'In line: the owner picked it'  # the line sidequest.py keeps in the te
 IN_LINE = re.compile(rf'^{PICKED}[ \t]*\r?$', re.M)
 
 
-def _repository(repo):
+def graphql(repo):
+    """This part's fields of the tracker's one GraphQL query (statusboard.tracker_query), under its alias `asks`."""
     owner, name = repo.split('/')
-    return f'repository(owner:{json.dumps(owner)},name:{json.dumps(name)})'
-
-
-def graphql(repo, app=None):
-    """This part's fields of the tracker's one GraphQL query (statusboard.tracker_query), under its alias `asks`; the app's
-    PRs under `prs` when it has a repo of its own (apprepo.py)."""
-    if app in (None, repo):
-        return f'asks: {_repository(repo)}{{{PRS} {CHORES} {SIDE_QUESTS} {MILESTONES}}}'
-    return f'asks: {_repository(repo)}{{{CHORES} {SIDE_QUESTS} {MILESTONES}}} prs: {_repository(app)}{{{PRS}}}'
-
-
-def join_prs(data):
-    """The tracker's answer with the app's PRs where one repo's would be, each holding the workshop's tickets its text names in
-    place of the app's own. A ticket that is not open has no title here."""
-    if data.get('prs') and data.get('asks'):
-        issues = board_who.open_issues(data)[0]
-        data['asks']['pullRequests'] = {'nodes': [
-            dict(p, closingIssuesReferences={'nodes': [issues.get(n) or {'number': n, 'title': ''} for n in apprepo.tickets_named(p['body'])]})
-            for p in data.pop('prs')['pullRequests']['nodes']]}
-    return data
+    return f'asks: repository(owner:{json.dumps(owner)},name:{json.dumps(name)}){{{PRS} {CHORES} {SIDE_QUESTS} {MILESTONES}}}'
 
 
 FAILED = {'FAILURE', 'TIMED_OUT', 'STARTUP_FAILURE', 'CANCELLED', 'ACTION_REQUIRED'}

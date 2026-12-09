@@ -43,7 +43,6 @@ import sys
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # python3 -I leaves it off sys.path
-import apprepo  # noqa: E402
 import board_agents  # noqa: E402
 import kf_agent_record  # noqa: E402
 import kf_compact  # noqa: E402
@@ -107,7 +106,7 @@ class GitHub:
     @functools.cached_property
     def prs(self):
         done = subprocess.run(['gh', 'pr', 'list', '--state', 'open', '--base', 'main', '--limit', '100', '--json',
-                               'headRefName,body,closingIssuesReferences'], cwd=self.repo, capture_output=True, text=True, timeout=30)
+                               'headRefName,closingIssuesReferences'], cwd=self.repo, capture_output=True, text=True, timeout=30)
         if done.returncode:
             raise Open('GitHub did not say which PRs are open')
         return json.loads(done.stdout)
@@ -117,7 +116,7 @@ class GitHub:
         yield self.branch('main')
         for pr in self.prs if ticket else ():
             name = pr['headRefName']
-            if name != own and name in self.heads and ticket in apprepo.tickets_of(pr):
+            if name != own and name in self.heads and ticket in [t['number'] for t in pr['closingIssuesReferences']]:
                 yield self.branch(name)
 
 
@@ -154,8 +153,7 @@ def folders_saved(github, folders):
         ok, said = git(folder, '--no-optional-locks', 'status', '--porcelain')
         if not ok or said:
             raise Open(f'{folder} has work that is not committed' if ok else f'git cannot read {folder}')
-        main = github(kf_state.repo_holding(git(folder, 'rev-parse', 'HEAD')[1])).branch('main')
-        if git(folder, 'rev-list', '--count', 'HEAD', '--not', '--remotes=origin', main.tip) != (True, '0'):
+        if git(folder, 'rev-list', '--count', 'HEAD', '--not', '--remotes=origin', github.branch('main').tip) != (True, '0'):
             raise Open(f'{folder} has a commit that is not pushed')
 
 
@@ -356,9 +354,8 @@ def check(agent, github, agents, dry, asking):
     if running:
         raise Open(f'a command it started is still running: {running[0]}')
     _, branch, sha = kf_agent_record.says(kf_wait_agent.read(report))
-    gone = is_gone(record, agents)
+    github, gone = github(), is_gone(record, agents)
     folders_saved(github, (record['cwd'], agent.get('cwd'), agent.get('foreground_cwd')))
-    github = github(kf_state.repo_holding(sha or record.get('commit')))
     merged = merged_since(github, record.get('ticket'), branch, sha) if sha else belongs_since(github, record, gone)
     if not gone and ended(record['lead']) < max(merged, kf_wait_agent.transcript(sid)['active'], os.path.getmtime(report)):
         raise Open('its lead has not ended a turn since')
@@ -400,7 +397,7 @@ def main(argv=None):
     kf_state.REPO_DIR = a.repo
     if a.read:
         return mark_read(a.read)
-    github = functools.cache(GitHub)
+    github = functools.cache(lambda: GitHub(a.repo))
     try:
         agents = json.loads(kf_compact.herdr('agent', 'list'))['result']['agents']
     except kf_compact.Refused as why:

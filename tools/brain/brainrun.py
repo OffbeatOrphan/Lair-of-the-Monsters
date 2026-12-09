@@ -424,8 +424,8 @@ class RealIO:
         return searchrecord.tmdb_facts(pool.tmdb_getter(self.cfg['test_dir']), title)
 
     def search_flow_version(self, commit):
-        """Search Flow's rule version at the image's commit, read from the app's repo (searchrecord.search_flow_version)."""
-        return searchrecord.search_flow_version(self.repo, commit)
+        """Search Flow's rule version at the image's commit, read from this repo (searchrecord.search_flow_version)."""
+        return searchrecord.search_flow_version(os.path.dirname(os.path.abspath(__file__)), commit)
 
     def search_memory(self):
         """KaijuFlow's Search memory in its test copy after the check (config/search-memory.json), None when it has none."""

@@ -10,7 +10,6 @@ import os
 import subprocess
 import time
 
-import apprepo
 import kf_state
 
 BATCHES = os.path.join(kf_state.NOTES, 'batches')
@@ -83,7 +82,7 @@ def _episode(argv):
     return argv[argv.index('--episode') + 1].upper() if '--episode' in argv else ''
 
 
-def went_in(fixes, repo=apprepo.APP):
+def went_in(fixes, repo=kf_state.REPO_DIR):
     """None when each change of `fixes` is in main at the very commit that was played; why not when that can no longer be;
     NotYet while it still can, or when GitHub or git gave no answer."""
     def run(*argv):

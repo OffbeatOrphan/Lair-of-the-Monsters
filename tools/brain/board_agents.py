@@ -23,8 +23,8 @@ import board_snapshot as bs
 import board_who
 import kf_agent_record
 import kf_now
-import kf_state
 import kf_wait_agent
+from kf_state import REPO_DIR
 from board_words import ago, e, first_sentence, iso, plain
 
 HERDR_STATUS = {'working': 'working', 'blocked': 'asking'}  # any other: with a report, what Checker says; else idle
@@ -114,10 +114,8 @@ def worktrees_from(porcelain):
     return out
 
 
-def worktrees(repo=None):
-    """KaijuFlow's checkouts, the main ones and every worktree (the app's too, kf_state.repos), each with its branch."""
-    if repo is None:
-        return {folder: branch for r in kf_state.repos() for folder, branch in worktrees(r).items()}
+def worktrees(repo=REPO_DIR):
+    """The KaijuFlow repo's checkouts, the main one and every worktree, each with its branch."""
     done = subprocess.run(['git', '-C', repo, 'worktree', 'list', '--porcelain'], capture_output=True, text=True,
                           timeout=10)
     if done.returncode:

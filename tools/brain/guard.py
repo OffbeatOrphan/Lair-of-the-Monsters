@@ -3,9 +3,7 @@ a Version and question boxes.
 
 Claude Code runs it (`.claude/settings.json`, on Bash, Read, Grep and AskUserQuestion) with the tool call as JSON on stdin (captured
 samples: `fixtures/2026-11-15-hook-payloads/`). It exits 2 with the reason on stderr to refuse the call, 0 to allow it. Every
-refusal ends by saying not to reword the call to get it through (`DO_NOT_REWORD`, #615). The app's own public checkouts hold no
-`.claude` folder (#718): there the owner's `~/.claude/settings.json` starts it, as `guard.py --app`, which leaves every other
-folder alone.
+refusal ends by saying not to reword the call to get it through (`DO_NOT_REWORD`, #615).
 
 Refused: a shell command, Read or Grep that reaches into the test folder (`common.DEFAULT_TEST_DIR`, and TEST_DIR when
 set) outside `store/` and `backups/`, where the key files (`indexers.json`, `limits.json`, ...) and the test copies'
@@ -554,26 +552,11 @@ def _out_of_time(*_):
     raise TimeoutError
 
 
-def apps_checkout(cwd):
-    """Whether the session or its command is in a checkout of the app alone (apprepo.py), which has no guard of its own."""
-    for folder in filter(None, (os.environ.get('CLAUDE_PROJECT_DIR'), cwd)):
-        folder = os.path.realpath(folder)
-        while folder != os.path.dirname(folder):
-            if os.path.isfile(os.path.join(folder, 'release', 'versionfile.py')):
-                if not os.path.isfile(os.path.join(folder, 'tools', 'brain', 'guard.py')):
-                    return True
-                break
-            folder = os.path.dirname(folder)
-    return False
-
-
-def main(argv=()):
+def main():
     try:
         call = json.load(sys.stdin)
         tool, tool_input, cwd = call.get('tool_name'), call.get('tool_input') or {}, call.get('cwd')
     except (ValueError, AttributeError):
-        return 0
-    if '--app' in argv and not apps_checkout(cwd):
         return 0
     signal.signal(signal.SIGALRM, _out_of_time)
     signal.alarm(SECONDS)
@@ -590,4 +573,4 @@ def main(argv=()):
 
 
 if __name__ == '__main__':
-    sys.exit(main(sys.argv[1:]))
+    sys.exit(main())

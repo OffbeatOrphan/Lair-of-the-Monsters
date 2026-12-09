@@ -14,13 +14,12 @@ import threading
 import unittest
 from urllib.parse import parse_qs, urlparse
 
-import apprepo
 import allowance
 import brainrun
 from test_preflight import FakeWorld, make_cfg, run_command
 from test_settings import SECRET, make_copies, put_limits, tempdir
 
-FIXTURES = os.path.join(apprepo.APP, 'tests', 'fixtures')
+FIXTURES = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'tests', 'fixtures')
 SEARCH_ANSWER = 'indexer-answers/ninjacentral-search-girlfriends-s04e04.xml'
 WRONG_KEY = 'indexer-caps/drunkenslug-error-wrong-key.xml'
 UTC = datetime.timezone.utc
