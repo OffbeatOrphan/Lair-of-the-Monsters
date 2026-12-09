@@ -273,7 +273,10 @@ class Nights(unittest.TestCase):
         self.wait_for(lambda: ('test:integration', self.first) in self.ran())
         self.assertIsNone(proc.poll(), 'a short silence: the night goes on')
         self.assertTrue(os.path.exists(f'/proc/{pid}'), 'and its run')
+        time.sleep(3.5)  # answered since: a new silence is counted from its own start
         self.write('vm/off', '')
+        time.sleep(1)
+        self.assertIsNone(proc.poll(), 'another short silence: the night goes on')
         self.assertEqual(proc.wait(timeout=30), 0)
         self.wait_for(lambda: not os.path.exists(f'/proc/{pid}'), timeout=20)
         out.seek(0)
