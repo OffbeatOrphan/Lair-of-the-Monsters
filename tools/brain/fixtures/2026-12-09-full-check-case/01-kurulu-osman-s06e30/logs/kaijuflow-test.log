@@ -1,0 +1,349 @@
+2026-12-09T07:30:31.845914445Z    ✅ Manami: 41,537 entries
+2026-12-09T07:30:31.845951016Z 🎌 Anime databases loaded: 112,748 total entries
+2026-12-09T07:30:31.847300689Z 
+2026-12-09T07:30:31.847309686Z 🚀 Codename Kaiju is running!
+2026-12-09T07:30:31.847311467Z 
+2026-12-09T07:30:31.847312779Z 🎨 Configuration UI: http://localhost:1337
+2026-12-09T07:30:31.847314051Z 📋 Configured indexers: 3 Newznab
+2026-12-09T07:30:31.847315277Z 🔒 Auth: Configured
+2026-12-09T07:30:31.847316580Z 
+2026-12-09T07:30:32.687321835Z 
+2026-12-09T07:30:32.687349240Z 
+2026-12-09T07:30:32.687352791Z ╔══════════════════════════════════════════════════════════════════════
+2026-12-09T07:30:32.687358499Z ║  🔍 Searching for series tt11093718 S6E30
+2026-12-09T07:30:32.687361578Z ╚══════════════════════════════════════════════════════════════════════
+2026-12-09T07:30:32.687365112Z 
+2026-12-09T07:30:32.687367652Z ═══ Title Resolution ══════════════════════════════════════════
+2026-12-09T07:30:32.697014644Z 🔗 Requesting new TVDB token...
+2026-12-09T07:30:32.903829928Z 🎯 TMDB title resolved: tt11093718 → "Kuruluş Osman"
+2026-12-09T07:30:33.304280321Z 🔗 TVDB token obtained successfully
+2026-12-09T07:30:33.523312531Z 🌐 TVDB translation: series id=386436 "Kuruluş Osman" [tur] → "Founder: Osman" [eng]
+2026-12-09T07:30:33.523383943Z 🔗 TVDB remoteid result: series id=386436 name="Founder: Osman" (2019) aliases=3
+2026-12-09T07:30:33.523736986Z 🎯 TVDB title resolved: tt11093718 → "Founder: Osman"
+2026-12-09T07:30:33.545490787Z 🌐 TVDB translation: series id=386436 "Kuruluş Osman" [tur] → "Founder: Osman" [eng]
+2026-12-09T07:30:33.545547568Z 🔗 TVDB remoteid result: series id=386436 name="Founder: Osman" (2019) aliases=3
+2026-12-09T07:30:33.546688398Z 🔗 Using cached TVDB token
+2026-12-09T07:30:33.646580441Z 🔗 TVDB episode count: tt11093718 S06 → 30 episodes (130min) [194.Bölüm] [aired 2025-06-04]
+2026-12-09T07:30:33.647234368Z 🎯 Resolved tt11093718 → "Establishment: Osman" (2019, Turkey) [S6: 30 episodes] [Action, Adventure, Drama] [133min]
+2026-12-09T07:30:33.647551176Z 📌 Title: "Establishment: Osman" (2019) [Turkey] — 30 eps in season
+2026-12-09T07:30:33.650202668Z 🎯 Using resolved title "Founder: Osman" for search (Cinemeta: "Establishment: Osman")
+2026-12-09T07:30:33.650604767Z 🔗 Using cached TVDB token
+2026-12-09T07:30:33.747165818Z 
+2026-12-09T07:30:33.747245368Z ═══ Search Setup ══════════════════════════════════════════════
+2026-12-09T07:30:33.747253640Z 📋 Kaiju Search (Newznab): imdb, tvdb, tvmaze, text across 1 indexer(s)
+2026-12-09T07:30:33.747258553Z    NinjaCentral: imdb, tvdb, tvmaze, text
+2026-12-09T07:30:33.747749898Z 🔗 ID cache hit: tt11093718 → tvdb = 386436
+2026-12-09T07:30:34.662405363Z 🔗 Resolved tt11093718 → tvmaze = 44935
+2026-12-09T07:30:34.899746727Z [KAIJU-STEP] {"step":"indexer_page","source":"NinjaCentral","ms":227,"ok":true,"t":"2026-12-09T07:30:34.899Z","ref":"tt11093718:6:30","page":1,"dev":true}
+2026-12-09T07:30:34.902826301Z [KAIJU-STEP] {"step":"indexer_page","source":"NinjaCentral","ms":226,"ok":true,"t":"2026-12-09T07:30:34.902Z","ref":"tt11093718:6:30","page":1,"dev":true}
+2026-12-09T07:30:34.904619218Z [KAIJU-STEP] {"step":"indexer_page","source":"NinjaCentral","ms":229,"ok":true,"t":"2026-12-09T07:30:34.904Z","ref":"tt11093718:6:30","page":1,"dev":true}
+2026-12-09T07:30:34.906598086Z [KAIJU-STEP] {"step":"indexer_page","source":"NinjaCentral","ms":230,"ok":true,"t":"2026-12-09T07:30:34.906Z","ref":"tt11093718:6:30","page":1,"dev":true}
+2026-12-09T07:30:34.953930315Z [KAIJU-STEP] {"step":"indexer_page","source":"NinjaCentral","ms":279,"ok":true,"t":"2026-12-09T07:30:34.953Z","ref":"tt11093718:6:30","page":1,"dev":true}
+2026-12-09T07:30:34.954969175Z [KAIJU-STEP] {"step":"indexer_page","source":"NinjaCentral","ms":279,"ok":true,"t":"2026-12-09T07:30:34.954Z","ref":"tt11093718:6:30","page":1,"dev":true}
+2026-12-09T07:30:34.956127493Z 
+2026-12-09T07:30:34.956136406Z ═══ NinjaCentral ════════════════════════════════════════════════
+2026-12-09T07:30:34.956139885Z   ┌─ TV imdb search S6E30 
+2026-12-09T07:30:34.956141491Z   │ 🔍 TV search for IMDB: tt11093718 S06E30 [timeout=15s]
+2026-12-09T07:30:34.956142942Z   │ 🔍 Searching NinjaCentral: http://host.docker.internal:1340/ninjacentral/api
+2026-12-09T07:30:34.956144311Z   │ ✅ Response received (200), parsing...
+2026-12-09T07:30:34.956145736Z   │    📦 Found 0 results
+2026-12-09T07:30:34.956147072Z   └─
+2026-12-09T07:30:34.956155705Z   ┌─ TV tvdb search S6E30 
+2026-12-09T07:30:34.956157272Z   │ 🔍 TV search for tvdbid: 386436 S06E30 [timeout=15s]
+2026-12-09T07:30:34.956158683Z   │ 🔍 Searching NinjaCentral: http://host.docker.internal:1340/ninjacentral/api
+2026-12-09T07:30:34.956160122Z   │ ✅ Response received (200), parsing...
+2026-12-09T07:30:34.956161540Z   │    📦 Found 1 results (total: 1)
+2026-12-09T07:30:34.956162941Z   └─
+2026-12-09T07:30:34.956164300Z   ┌─ TV tvmaze search S6E30 
+2026-12-09T07:30:34.956165825Z   │ 🔍 TV search for tvmazeid: 44935 S06E30 [timeout=15s]
+2026-12-09T07:30:34.956167396Z   │ 🔍 Searching NinjaCentral: http://host.docker.internal:1340/ninjacentral/api
+2026-12-09T07:30:34.956168831Z   │ ✅ Response received (200), parsing...
+2026-12-09T07:30:34.956170310Z   │    📦 Found 0 results
+2026-12-09T07:30:34.956171709Z   └─
+2026-12-09T07:30:34.956173959Z   ┌─ TV text search S6E30 
+2026-12-09T07:30:34.956175653Z   │   ┌─ TV text search [NinjaCentral] "Founder Osman S06E30" 
+2026-12-09T07:30:34.956177258Z   │   │ 🔍 [NinjaCentral] TV text search for: Founder Osman S06E30
+2026-12-09T07:30:34.956178677Z   │   │ 🔍 Searching NinjaCentral: http://host.docker.internal:1340/ninjacentral/api [timeout=15s]
+2026-12-09T07:30:34.956180125Z   │   │    Query: "Founder Osman S06E30", Category: 5000
+2026-12-09T07:30:34.956186423Z   │   │ ✅ Response received (200), parsing...
+2026-12-09T07:30:34.956189475Z   │   │    📦 Found 0 results
+2026-12-09T07:30:34.956191206Z   │   └─
+2026-12-09T07:30:34.956192596Z   └─
+2026-12-09T07:30:34.956193976Z   ┌─ Pack queries 
+2026-12-09T07:30:34.956195435Z   │   ┌─ Season pack: Founder Osman S06 
+2026-12-09T07:30:34.956196888Z   │   │ 🔍 Searching NinjaCentral: http://host.docker.internal:1340/ninjacentral/api [timeout=15s]
+2026-12-09T07:30:34.956198604Z   │   │    Query: "Founder Osman S06", Category: 5000
+2026-12-09T07:30:34.956200153Z   │   │ ✅ Response received (200), parsing...
+2026-12-09T07:30:34.956201685Z   │   │    📦 Found 15 results (total: 15)
+2026-12-09T07:30:34.956203045Z   │   │    📦 [NinjaCentral] Season pack filter: 15 → 0 (removed 15 mismatches)
+2026-12-09T07:30:34.956204456Z   │   │       ✂️  Founder Osman - S06E13 - TBA - [x264-WEBDL-1080p AAC-2.0]
+2026-12-09T07:30:34.956206407Z   │   │       ✂️  Founder Osman - S06E07 - TBA - [x264-WEBDL-1080p AAC-2.0]
+2026-12-09T07:30:34.956209000Z   │   │       ✂️  Founder Osman - S06E12 - TBA - [x264-WEBDL-1080p AAC-2.0]
+2026-12-09T07:30:34.956210556Z   │   │       ✂️  Founder Osman - S06E02 - TBA - [x264-WEBDL-1080p AAC-2.0]
+2026-12-09T07:30:34.956212130Z   │   │       ✂️  Founder Osman - S06E06 - TBA - [x264-WEBDL-1080p AAC-2.0]
+2026-12-09T07:30:34.956216412Z   │   │       ✂️  Founder Osman - S06E03 - TBA - [x264-WEBDL-1080p AAC-2.0]
+2026-12-09T07:30:34.956218129Z   │   │       ✂️  Founder Osman - S06E04 - TBA - [x264-WEBDL-1080p AAC-2.0]
+2026-12-09T07:30:34.956219722Z   │   │       ✂️  Founder Osman - S06E01 - TBA - [x264-WEBDL-1080p AAC-2.0]
+2026-12-09T07:30:34.956221167Z   │   │       ✂️  Founder Osman - S06E08 - TBA - [x264-WEBDL-1080p AAC-2.0]
+2026-12-09T07:30:34.956222608Z   │   │       ✂️  Founder Osman - S06E10 - TBA - [x264-WEBDL-1080p AAC-2.0]
+2026-12-09T07:30:34.956224296Z   │   │       ✂️  Founder Osman - S06E15 - TBA - [x264-WEBDL-1080p AAC-2.0]
+2026-12-09T07:30:34.956225669Z   │   │       ✂️  Founder Osman - S06E11 - TBA - [x264-WEBDL-1080p AAC-2.0]
+2026-12-09T07:30:34.956227114Z   │   │       ✂️  Founder Osman - S06E09 - TBA - [x264-WEBDL-1080p AAC-2.0]
+2026-12-09T07:30:34.956228703Z   │   │       ✂️  Founder Osman - S06E14 - TBA - [x264-WEBDL-1080p AAC-2.0]
+2026-12-09T07:30:34.956230603Z   │   │       ✂️  Founder Osman - S06E05 - TBA - [x264-WEBDL-1080p AAC-2.0]
+2026-12-09T07:30:34.956232139Z   │   └─
+2026-12-09T07:30:34.956233725Z   │   ┌─ Multi-season fanout: Founder Osman S01 
+2026-12-09T07:30:34.956235374Z   │   │ 🔍 Searching NinjaCentral: http://host.docker.internal:1340/ninjacentral/api [timeout=15s]
+2026-12-09T07:30:34.956236983Z   │   │    Query: "Founder Osman S01", Category: 5000
+2026-12-09T07:30:34.956238493Z   │   │ ✅ Response received (200), parsing...
+2026-12-09T07:30:34.956239925Z   │   │    📦 Found 0 results
+2026-12-09T07:30:34.956241540Z   │   └─
+2026-12-09T07:30:34.956242941Z   │   ┌─ Series-pack keyword queries 
+2026-12-09T07:30:34.956244457Z   │   │ 📦 [NinjaCentral] Series-pack: skipped (no keywords selected)
+2026-12-09T07:30:34.956245989Z   │   └─
+2026-12-09T07:30:34.956247359Z   └─
+2026-12-09T07:30:34.956248795Z 
+2026-12-09T07:30:34.964105520Z 
+2026-12-09T07:30:34.964131951Z ═══ Search Setup ══════════════════════════════════════════════
+2026-12-09T07:30:34.964135542Z 📋 Kaiju Search (Newznab): imdb, tmdb, tvdb, tvmaze, text across 1 indexer(s)
+2026-12-09T07:30:34.964137287Z    DrunkenSlug: imdb, tmdb, tvdb, tvmaze, text
+2026-12-09T07:30:34.964140383Z 🔗 ID cache hit: tt11093718 → tmdb = 95603
+2026-12-09T07:30:34.964142183Z 🔗 ID cache hit: tt11093718 → tvdb = 386436
+2026-12-09T07:30:34.964158724Z 🔗 ID cache hit: tt11093718 → tvmaze = 44935
+2026-12-09T07:30:35.543439377Z [KAIJU-STEP] {"step":"indexer_page","source":"DrunkenSlug","ms":578,"ok":true,"t":"2026-12-09T07:30:35.543Z","ref":"tt11093718:6:30","page":1,"dev":true}
+2026-12-09T07:30:35.596225359Z [KAIJU-STEP] {"step":"indexer_page","source":"DrunkenSlug","ms":630,"ok":true,"t":"2026-12-09T07:30:35.596Z","ref":"tt11093718:6:30","page":1,"dev":true}
+2026-12-09T07:30:35.650584948Z [KAIJU-STEP] {"step":"indexer_page","source":"DrunkenSlug","ms":684,"ok":true,"t":"2026-12-09T07:30:35.650Z","ref":"tt11093718:6:30","page":1,"dev":true}
+2026-12-09T07:30:35.675668516Z [KAIJU-STEP] {"step":"indexer_page","source":"DrunkenSlug","ms":710,"ok":true,"t":"2026-12-09T07:30:35.675Z","ref":"tt11093718:6:30","page":1,"dev":true}
+2026-12-09T07:30:35.930322054Z [KAIJU-STEP] {"step":"indexer_page","source":"DrunkenSlug","ms":965,"ok":true,"t":"2026-12-09T07:30:35.930Z","ref":"tt11093718:6:30","page":1,"dev":true}
+2026-12-09T07:30:36.012114484Z [KAIJU-STEP] {"step":"indexer_page","source":"DrunkenSlug","ms":1047,"ok":true,"t":"2026-12-09T07:30:36.011Z","ref":"tt11093718:6:30","page":1,"dev":true}
+2026-12-09T07:30:36.061772358Z [KAIJU-STEP] {"step":"indexer_page","source":"DrunkenSlug","ms":1097,"ok":true,"t":"2026-12-09T07:30:36.061Z","ref":"tt11093718:6:30","page":1,"dev":true}
+2026-12-09T07:30:36.871414270Z [KAIJU-STEP] {"step":"indexer_page","source":"DrunkenSlug","ms":807,"ok":true,"t":"2026-12-09T07:30:36.869Z","ref":"tt11093718:6:30","page":1,"dev":true}
+2026-12-09T07:30:36.871460927Z 🔄 Newznab alt-title retry: "Establishment: Osman"
+2026-12-09T07:30:37.328427476Z [KAIJU-STEP] {"step":"indexer_page","source":"DrunkenSlug","ms":454,"ok":true,"t":"2026-12-09T07:30:37.327Z","ref":"tt11093718:6:30","page":1,"dev":true}
+2026-12-09T07:30:37.417003027Z [KAIJU-STEP] {"step":"indexer_page","source":"DrunkenSlug","ms":544,"ok":true,"t":"2026-12-09T07:30:37.416Z","ref":"tt11093718:6:30","page":1,"dev":true}
+2026-12-09T07:30:37.510086559Z [KAIJU-STEP] {"step":"indexer_page","source":"DrunkenSlug","ms":637,"ok":true,"t":"2026-12-09T07:30:37.509Z","ref":"tt11093718:6:30","page":1,"dev":true}
+2026-12-09T07:30:37.894883050Z [KAIJU-STEP] {"step":"indexer_page","source":"DrunkenSlug","ms":381,"ok":true,"t":"2026-12-09T07:30:37.894Z","ref":"tt11093718:6:30","page":1,"dev":true}
+2026-12-09T07:30:37.896403685Z 
+2026-12-09T07:30:37.896439147Z ═══ DrunkenSlug ═════════════════════════════════════════════════
+2026-12-09T07:30:37.896448341Z   ┌─ TV imdb search S6E30 
+2026-12-09T07:30:37.896453879Z   │ 🔍 TV search for IMDB: tt11093718 S06E30 [timeout=15s]
+2026-12-09T07:30:37.896459475Z   │ 🔍 Searching DrunkenSlug: http://host.docker.internal:1340/drunkenslug/api
+2026-12-09T07:30:37.896464665Z   │ ✅ Response received (200), parsing...
+2026-12-09T07:30:37.896469963Z   │    📦 Found 0 results
+2026-12-09T07:30:37.896493985Z   └─
+2026-12-09T07:30:37.896499349Z   ┌─ TV tmdb search S6E30 
+2026-12-09T07:30:37.896504434Z   │ 🔍 TV search for tmdbid: 95603 S06E30 [timeout=15s]
+2026-12-09T07:30:37.896539671Z   │ 🔍 Searching DrunkenSlug: http://host.docker.internal:1340/drunkenslug/api
+2026-12-09T07:30:37.896545531Z   │ ✅ Response received (200), parsing...
+2026-12-09T07:30:37.896561442Z   │    📦 Found 0 results
+2026-12-09T07:30:37.896566527Z   └─
+2026-12-09T07:30:37.896571181Z   ┌─ TV tvdb search S6E30 
+2026-12-09T07:30:37.896575996Z   │ 🔍 TV search for tvdbid: 386436 S06E30 [timeout=15s]
+2026-12-09T07:30:37.896581168Z   │ 🔍 Searching DrunkenSlug: http://host.docker.internal:1340/drunkenslug/api
+2026-12-09T07:30:37.896608303Z   │ ✅ Response received (200), parsing...
+2026-12-09T07:30:37.896613523Z   │    📦 Found 0 results
+2026-12-09T07:30:37.896854985Z   └─
+2026-12-09T07:30:37.896885752Z   ┌─ TV tvmaze search S6E30 
+2026-12-09T07:30:37.896895529Z   │ 🔍 TV search for tvmazeid: 44935 S06E30 [timeout=15s]
+2026-12-09T07:30:37.896924228Z   │ 🔍 Searching DrunkenSlug: http://host.docker.internal:1340/drunkenslug/api
+2026-12-09T07:30:37.896933909Z   │ ✅ Response received (200), parsing...
+2026-12-09T07:30:37.897153657Z   │    📦 Found 0 results
+2026-12-09T07:30:37.897205739Z   └─
+2026-12-09T07:30:37.897748648Z   ┌─ TV text search S6E30 
+2026-12-09T07:30:37.897775266Z   │   ┌─ TV text search [DrunkenSlug] "Founder Osman S06E30" 
+2026-12-09T07:30:37.897784416Z   │   │ 🔍 [DrunkenSlug] TV text search for: Founder Osman S06E30
+2026-12-09T07:30:37.897791292Z   │   │ 🔍 Searching DrunkenSlug: http://host.docker.internal:1340/drunkenslug/api [timeout=15s]
+2026-12-09T07:30:37.897798024Z   │   │    Query: "Founder Osman S06E30", Category: 5000
+2026-12-09T07:30:37.897805595Z   │   │ ✅ Response received (200), parsing...
+2026-12-09T07:30:37.897812931Z   │   │    📦 Found 0 results
+2026-12-09T07:30:37.897819636Z   │   └─
+2026-12-09T07:30:37.897826489Z   └─
+2026-12-09T07:30:37.897833601Z   ┌─ Pack queries 
+2026-12-09T07:30:37.897841030Z   │   ┌─ Season pack: Founder Osman S06 
+2026-12-09T07:30:37.897848653Z   │   │ 🔍 Searching DrunkenSlug: http://host.docker.internal:1340/drunkenslug/api [timeout=15s]
+2026-12-09T07:30:37.897856054Z   │   │    Query: "Founder Osman S06", Category: 5000
+2026-12-09T07:30:37.897864369Z   │   │ ✅ Response received (200), parsing...
+2026-12-09T07:30:37.897872723Z   │   │    📦 Found 0 results
+2026-12-09T07:30:37.897880765Z   │   └─
+2026-12-09T07:30:37.897888502Z   │   ┌─ Multi-season fanout: Founder Osman S01 
+2026-12-09T07:30:37.897896530Z   │   │ 🔍 Searching DrunkenSlug: http://host.docker.internal:1340/drunkenslug/api [timeout=15s]
+2026-12-09T07:30:37.897904154Z   │   │    Query: "Founder Osman S01", Category: 5000
+2026-12-09T07:30:37.897936344Z   │   │ ✅ Response received (200), parsing...
+2026-12-09T07:30:37.897944136Z   │   │    📦 Found 0 results
+2026-12-09T07:30:37.897951329Z   │   └─
+2026-12-09T07:30:37.897958487Z   │   ┌─ Series-pack keyword queries 
+2026-12-09T07:30:37.897966838Z   │   │ 📦 [DrunkenSlug] Series-pack: skipped (no keywords selected)
+2026-12-09T07:30:37.897975644Z   │   └─
+2026-12-09T07:30:37.897983141Z   └─
+2026-12-09T07:30:37.897987947Z   ┌─ Absolute fallback: "Founder: Osman E194" 
+2026-12-09T07:30:37.897993192Z   │   ┌─ TV text search [DrunkenSlug] "Founder Osman E194" 
+2026-12-09T07:30:37.897998479Z   │   │ 🔍 [DrunkenSlug] TV text search for: Founder Osman E194
+2026-12-09T07:30:37.898004120Z   │   │ 🔍 Searching DrunkenSlug: http://host.docker.internal:1340/drunkenslug/api [timeout=15s]
+2026-12-09T07:30:37.898009369Z   │   │    Query: "Founder Osman E194", Category: 5000
+2026-12-09T07:30:37.898014505Z   │   │ ✅ Response received (200), parsing...
+2026-12-09T07:30:37.898019384Z   │   │    📦 Found 0 results
+2026-12-09T07:30:37.898024148Z   │   └─
+2026-12-09T07:30:37.898035710Z   └─
+2026-12-09T07:30:37.898040663Z   ┌─ Alt-title retry: "Establishment: Osman" 
+2026-12-09T07:30:37.898045806Z   │   ┌─ TV text search [DrunkenSlug] "Establishment Osman S06E30" 
+2026-12-09T07:30:37.898051018Z   │   │ 🔍 [DrunkenSlug] TV text search for: Establishment Osman S06E30
+2026-12-09T07:30:37.898056111Z   │   │ 🔍 Searching DrunkenSlug: http://host.docker.internal:1340/drunkenslug/api [timeout=15s]
+2026-12-09T07:30:37.898061120Z   │   │    Query: "Establishment Osman S06E30", Category: 5000
+2026-12-09T07:30:37.898066236Z   │   │ ✅ Response received (200), parsing...
+2026-12-09T07:30:37.898071022Z   │   │    📦 Found 0 results
+2026-12-09T07:30:37.898075694Z   │   └─
+2026-12-09T07:30:37.898080136Z   │   ┌─ Season pack [DrunkenSlug]: Establishment Osman S06 
+2026-12-09T07:30:37.898085071Z   │   │ 🔍 [DrunkenSlug] Season pack search for: Establishment Osman S06
+2026-12-09T07:30:37.898090331Z   │   │ 🔍 Searching DrunkenSlug: http://host.docker.internal:1340/drunkenslug/api [timeout=15s]
+2026-12-09T07:30:37.898106141Z   │   │    Query: "Establishment Osman S06", Category: 5000
+2026-12-09T07:30:37.898111405Z   │   │ ✅ Response received (200), parsing...
+2026-12-09T07:30:37.898116271Z   │   │    📦 Found 0 results
+2026-12-09T07:30:37.898120972Z   │   └─
+2026-12-09T07:30:37.898125542Z   │   ┌─ Multi-season fanout [DrunkenSlug]: Establishment Osman S01 
+2026-12-09T07:30:37.898130660Z   │   │ 🔍 [DrunkenSlug] Multi-season fanout query: Establishment Osman S01
+2026-12-09T07:30:37.898144085Z   │   │ 🔍 Searching DrunkenSlug: http://host.docker.internal:1340/drunkenslug/api [timeout=15s]
+2026-12-09T07:30:37.898149601Z   │   │    Query: "Establishment Osman S01", Category: 5000
+2026-12-09T07:30:37.898154679Z   │   │ ✅ Response received (200), parsing...
+2026-12-09T07:30:37.898159627Z   │   │    📦 Found 0 results
+2026-12-09T07:30:37.898164358Z   │   └─
+2026-12-09T07:30:37.898168855Z   │   ┌─ Series-pack keyword queries [DrunkenSlug] 
+2026-12-09T07:30:37.898175856Z   │   │ 📦 [DrunkenSlug] Series-pack: skipped (no keywords selected)
+2026-12-09T07:30:37.898204871Z   │   └─
+2026-12-09T07:30:37.898226757Z   └─
+2026-12-09T07:30:37.898271340Z   ┌─ Alt-title absolute fallback: "Establishment: Osman E194" 
+2026-12-09T07:30:37.898301890Z   │   ┌─ TV text search [DrunkenSlug] "Establishment Osman E194" 
+2026-12-09T07:30:37.898449011Z   │   │ 🔍 [DrunkenSlug] TV text search for: Establishment Osman E194
+2026-12-09T07:30:37.898459922Z   │   │ 🔍 Searching DrunkenSlug: http://host.docker.internal:1340/drunkenslug/api [timeout=15s]
+2026-12-09T07:30:37.898479625Z   │   │    Query: "Establishment Osman E194", Category: 5000
+2026-12-09T07:30:37.898487771Z   │   │ ✅ Response received (200), parsing...
+2026-12-09T07:30:37.898509584Z   │   │    📦 Found 0 results
+2026-12-09T07:30:37.898516990Z   │   └─
+2026-12-09T07:30:37.898524740Z   └─
+2026-12-09T07:30:37.898543047Z 
+2026-12-09T07:30:37.899045719Z [KAIJU-STEP] {"step":"search","ms":0,"ok":true,"t":"2026-12-09T07:30:37.898Z","ref":"tt11093718:6:30","title":"Founder: Osman","other_names":[{"name":"Establishment: Osman","from":"cinemeta","ask":"asked"},{"name":"The Ottoman","from":"tvdb","ask":"proof"},{"name":"Establishment Osman","from":"tvdb","ask":"proof"},{"name":"Resurrection Osman","from":"tvdb","ask":"proof"},{"name":"Kuruluş Osman","from":"native","ask":"proof"}],"at_once":false,"dev":true}
+2026-12-09T07:30:37.902276969Z [KAIJU-STEP] {"step":"search","ms":0,"ok":true,"t":"2026-12-09T07:30:37.901Z","ref":"tt11093718:6:30","title":"Founder: Osman","backup":"asked","backup_why":"no sure Source","backups":["DrunkenSlug"],"dev":true}
+2026-12-09T07:30:37.905240325Z [KAIJU-STEP] {"step":"search","source":"NinjaCentral","ms":0,"ok":true,"t":"2026-12-09T07:30:37.902Z","ref":"tt11093718:6:30","title":"Founder: Osman","way":"id:imdb","asked":["imdb"],"count":0,"kept":0,"flow_sure":0,"flow_maybe":0,"results":[],"dev":true}
+2026-12-09T07:30:37.905268453Z [KAIJU-STEP] {"step":"search","source":"NinjaCentral","ms":0,"ok":true,"t":"2026-12-09T07:30:37.903Z","ref":"tt11093718:6:30","title":"Founder: Osman","way":"id:tvdb","asked":["tvdb"],"count":1,"kept":1,"flow_sure":0,"flow_maybe":1,"results":[{"release":"KuruluAY.Osman.S06E30.1080p.ATR.WEB-DL.AAC2.0.H.264-AJ","size":7478829442,"flow":"maybe","why":"the name \"Founder: Osman\" is not in it; the loose rule does not fit it either"}],"dev":true}
+2026-12-09T07:30:37.905298134Z [KAIJU-STEP] {"step":"search","source":"NinjaCentral","ms":0,"ok":true,"t":"2026-12-09T07:30:37.903Z","ref":"tt11093718:6:30","title":"Founder: Osman","way":"id:tvmaze","asked":["tvmaze"],"count":0,"kept":0,"flow_sure":0,"flow_maybe":0,"results":[],"dev":true}
+2026-12-09T07:30:37.905308127Z [KAIJU-STEP] {"step":"search","source":"NinjaCentral","ms":0,"ok":true,"t":"2026-12-09T07:30:37.903Z","ref":"tt11093718:6:30","title":"Founder: Osman","way":"name","asked":["name"],"count":0,"kept":0,"flow_sure":0,"flow_maybe":0,"results":[],"dev":true}
+2026-12-09T07:30:37.905317475Z [KAIJU-STEP] {"step":"search","source":"DrunkenSlug","ms":0,"ok":true,"t":"2026-12-09T07:30:37.903Z","ref":"tt11093718:6:30","title":"Founder: Osman","way":"id:imdb","asked":["imdb"],"count":0,"kept":0,"flow_sure":0,"flow_maybe":0,"results":[],"dev":true}
+2026-12-09T07:30:37.905326464Z [KAIJU-STEP] {"step":"search","source":"DrunkenSlug","ms":0,"ok":true,"t":"2026-12-09T07:30:37.903Z","ref":"tt11093718:6:30","title":"Founder: Osman","way":"id:tmdb","asked":["tmdb"],"count":0,"kept":0,"flow_sure":0,"flow_maybe":0,"results":[],"dev":true}
+2026-12-09T07:30:37.905335331Z [KAIJU-STEP] {"step":"search","source":"DrunkenSlug","ms":0,"ok":true,"t":"2026-12-09T07:30:37.903Z","ref":"tt11093718:6:30","title":"Founder: Osman","way":"id:tvdb","asked":["tvdb"],"count":0,"kept":0,"flow_sure":0,"flow_maybe":0,"results":[],"dev":true}
+2026-12-09T07:30:37.905345478Z [KAIJU-STEP] {"step":"search","source":"DrunkenSlug","ms":0,"ok":true,"t":"2026-12-09T07:30:37.903Z","ref":"tt11093718:6:30","title":"Founder: Osman","way":"id:tvmaze","asked":["tvmaze"],"count":0,"kept":0,"flow_sure":0,"flow_maybe":0,"results":[],"dev":true}
+2026-12-09T07:30:37.905354623Z [KAIJU-STEP] {"step":"search","source":"DrunkenSlug","ms":0,"ok":true,"t":"2026-12-09T07:30:37.904Z","ref":"tt11093718:6:30","title":"Founder: Osman","way":"name","asked":["name"],"count":0,"kept":0,"flow_sure":0,"flow_maybe":0,"results":[],"dev":true}
+2026-12-09T07:30:37.905724814Z [KAIJU-STEP] {"step":"search","ms":0,"ok":true,"t":"2026-12-09T07:30:37.905Z","ref":"tt11093718:6:30","title":"Founder: Osman","strict_alone":"nothing","kept":1,"sure":0,"maybe":1,"dev":true}
+2026-12-09T07:30:37.905851105Z 
+2026-12-09T07:30:37.905861581Z ═══ Results Processing ════════════════════════════════════════
+2026-12-09T07:30:37.905883706Z 📊 Found 1 Release(s) on the indexers
+2026-12-09T07:30:37.909363495Z 📊 Returning 1 streams after filtering
+2026-12-09T07:30:37.909383010Z 
+2026-12-09T07:30:37.909387021Z ═══ Final Results ═════════════════════════════════════════════
+2026-12-09T07:30:37.909391548Z 📊 Final results (after filtering + sorting):
+2026-12-09T07:30:37.909464890Z      1. 🎬 KuruluAY.Osman.S06E30.1080p.ATR.WEB-DL.AAC2.0.H.264-AJ [NinjaCentral]
+2026-12-09T07:30:37.909551971Z [KAIJU-STEP] {"step":"list_filter","ms":2,"ok":true,"t":"2026-12-09T07:30:37.909Z","ref":"tt11093718:6:30","results":1,"kept":1,"dev":true}
+2026-12-09T07:30:37.909587844Z [KAIJU-STEP] {"step":"list_sort","ms":1,"ok":true,"t":"2026-12-09T07:30:37.909Z","ref":"tt11093718:6:30","dev":true}
+2026-12-09T07:30:37.915525367Z [KAIJU-STEP] {"step":"regeneration_group","ms":4,"ok":true,"t":"2026-12-09T07:30:37.915Z","ref":"tt11093718:6:30","candidates":1,"groups":6,"dev":true}
+2026-12-09T07:30:37.915545581Z 🔄 Created Regeneration group c18f0618-ab4 with 1 candidates
+2026-12-09T07:30:37.917099249Z [KAIJU-STEP] {"step":"list_build","ms":7,"ok":true,"t":"2026-12-09T07:30:37.916Z","ref":"tt11093718:6:30","streams":2,"dev":true}
+2026-12-09T07:30:37.917459721Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt11093718:6:30] Head start: checking its Sources before a press
+2026-12-09T07:30:37.918592974Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt11093718:6:30] Starting — 1 candidate(s), pool size 3, sure first then list order, wait times: (movies=30s, tv=15s, pack=30s)
+2026-12-09T07:30:37.918768078Z [KAIJU-STEP] {"step":"head_start","ms":1,"ok":true,"t":"2026-12-09T07:30:37.918Z","ref":"tt11093718:6:30","dev":true}
+2026-12-09T07:30:37.920722000Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt11093718:6:30] [grab #1]   📥 Downloading NZB from indexer: http://host.docker.internal:1340/ninjacentral/nzb/aHR0cHM6Ly9uaW5qYWNlbnRyYWwuY2...
+2026-12-09T07:30:37.925764010Z [KAIJU-STEP] {"step":"list","ms":5235,"ok":true,"t":"2026-12-09T07:30:37.925Z","ref":"tt11093718:6:30","cache":"miss","streams":2,"backup":"asked","backup_why":"no sure Source","cpu_ms":576,"gc_ms":0,"gc_n":0,"loop_max_ms":50,"loop_p99_ms":2,"elu":0.07,"heap_mb":186,"dev":true}
+2026-12-09T07:30:38.811329552Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt11093718:6:30] [grab #1]   ✅ NZB downloaded (949559 bytes)
+2026-12-09T07:30:38.871130606Z   [health-check] NZB contains password metadata
+2026-12-09T07:30:38.875998310Z   [MZLs8H93AM01xX4bXpYKprTzv] 8 files (0 video, 3 archive)
+2026-12-09T07:30:38.876013248Z   [MZLs8H93AM01xX4bXpYKprTzv] Checking archive: MZLs8H93AM01xX4bXpYKprTzvIRaEuqU.7z.001
+2026-12-09T07:30:38.876015912Z   [MZLs8H93AM01xX4bXpYKprTzv] 🔍 Inspecting archive header...
+2026-12-09T07:30:39.461700094Z   [MZLs8H93AM01xX4bXpYKprTzv] [7z] Fetching end metadata (9323 segments across all parts)...
+2026-12-09T07:30:41.635804237Z   [7z] Tail fetched: 25/9323 segs, 17424218B decoded. nextHeaderOffset=6681308948, nextHeaderSize=38. endData first16=1706f16fae3c8e010980a500070b0100
+2026-12-09T07:30:41.636362556Z   [7z] Decoding lzma1 metadata (165 packed → 422 unpacked, from tail buffer)...
+2026-12-09T07:30:41.638168593Z   [MZLs8H93AM01xX4bXpYKprTzv] [7z] End metadata: 2 files, encrypted=false
+2026-12-09T07:30:41.638257244Z   [MZLs8H93AM01xX4bXpYKprTzv] Archive: 7z, encrypted=false, compression=stored, 2 files [MKV]
+2026-12-09T07:30:41.638280489Z   [MZLs8H93AM01xX4bXpYKprTzv]   files: KuruluAY.Osman.S06E30.1080p.ATR.WEB-DL.AAC2.0.H.264-AJ, KuruluAY.Osman.S06E30.1080p.ATR.WEB-DL.AAC2.0.H.264-AJ/KuruluAY.Osman.S06E30.1080p.ATR.WEB-DL.AAC2.0.H.264-AJ.mkv
+2026-12-09T07:30:41.639633934Z   [MZLs8H93AM01xX4bXpYKprTzv] Multi-part: sampling across 3 parts
+2026-12-09T07:30:41.639642323Z   [MZLs8H93AM01xX4bXpYKprTzv] Checking 3 segments across 1 provider(s)
+2026-12-09T07:30:41.674558327Z   [MZLs8H93AM01xX4bXpYKprTzv] Result: 3/3 found (Newshosting (3/3))
+2026-12-09T07:30:41.674617226Z   [MZLs8H93AM01xX4bXpYKprTzv] → Verified: stored archive
+2026-12-09T07:30:41.674943643Z [KAIJU-STEP] {"step":"play_check","source":"NinjaCentral","ms":2862,"ok":true,"t":"2026-12-09T07:30:41.674Z","ref":"tt11093718:6:30","title":"KuruluAY.Osman.S06E30.1080p.ATR.WEB-DL.AAC2.0.H.264-AJ","status":"verified_stored","conns":1,"conns_cap":12,"dev":true}
+2026-12-09T07:30:41.675655500Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt11093718:6:30] 🚀 Submitting #1 KuruluAY.Osman.S06E30.1080p.ATR.WEB-DL.AAC2.0.H.264-AJ [NinjaCentral] to the Backend
+2026-12-09T07:30:41.676088061Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt11093718:6:30] [prepare #1] 🆕 Starting new stream preparation: KuruluAY.Osman.S06E30.1080p.ATR.WEB-DL.AAC2.0.H.264-AJ
+2026-12-09T07:30:41.677350257Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt11093718:6:30] [prepare #1]   💾 Using cached NZB from health check (949559 bytes)
+2026-12-09T07:30:41.678286177Z [KAIJU-STEP] {"step":"nzb_fetch","source":"NinjaCentral","ms":0,"ok":true,"t":"2026-12-09T07:30:41.678Z","ref":"tt11093718:6:30","title":"KuruluAY.Osman.S06E30.1080p.ATR.WEB-DL.AAC2.0.H.264-AJ","dev":true}
+2026-12-09T07:30:41.692858434Z [KAIJU-STEP] {"step":"unscramble","source":"NinjaCentral","ms":13,"ok":true,"t":"2026-12-09T07:30:41.692Z","ref":"tt11093718:6:30","title":"KuruluAY.Osman.S06E30.1080p.ATR.WEB-DL.AAC2.0.H.264-AJ","wait_ms":0,"result":"not-scrambled","parts":0,"dev":true}
+2026-12-09T07:30:41.694999134Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt11093718:6:30] [prepare #1]   📤 Sending Source to AltMount (waits up to 15s)
+2026-12-09T07:30:42.928491053Z 🎟️ /stream hit: kind=play_entry filename=play-entry q=[t] ua=Python-urllib/3.14
+2026-12-09T07:30:42.933288709Z 🔄 Regeneration group loaded: 1 candidates
+2026-12-09T07:30:42.934302989Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt11093718:6:30] pressed: a play now, no newer list request stops it
+2026-12-09T07:30:43.903853076Z [KAIJU-STEP] {"step":"import_wait","source":"NinjaCentral","ms":2209,"ok":true,"t":"2026-12-09T07:30:43.903Z","ref":"tt11093718:6:30","title":"KuruluAY.Osman.S06E30.1080p.ATR.WEB-DL.AAC2.0.H.264-AJ","includes_upload":true,"job":"1","dev":true}
+2026-12-09T07:30:43.903867364Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt11093718:6:30] [prepare #1]   ✅ AltMount prepared the Source (streamable)
+2026-12-09T07:30:43.910302998Z [KAIJU-STEP] {"step":"first_byte","source":"NinjaCentral","ms":7,"ok":true,"t":"2026-12-09T07:30:43.910Z","ref":"tt11093718:6:30","title":"KuruluAY.Osman.S06E30.1080p.ATR.WEB-DL.AAC2.0.H.264-AJ","job":"1","dev":true}
+2026-12-09T07:30:43.910781697Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt11093718:6:30] [prepare #1] ✅ Stream ready: KuruluAY.Osman.S06E30.1080p.ATR.WEB-DL.AAC2.0.H.264-AJ
+2026-12-09T07:30:43.910996271Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt11093718:6:30] ✅ Resolved in 6.0s — KuruluAY.Osman.S06E30.1080p.ATR.WEB-DL.AAC2.0.H.264-AJ [NinjaCentral]
+2026-12-09T07:30:43.911260764Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt11093718:6:30] ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+2026-12-09T07:30:43.911278400Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt11093718:6:30]   1 checked · 1 healthy · 0 dead · 0 skipped · 1 grabbed · 6.0s
+2026-12-09T07:30:43.911292429Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt11093718:6:30]   ⚙️  pool: 3 · list order · only the Source played is prepared · at most 30 grabs
+2026-12-09T07:30:43.911295448Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt11093718:6:30] ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+2026-12-09T07:30:43.911315571Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt11093718:6:30]   #1 [MKV · 6.22 GB] KuruluAY.Osman.S06E30.1080p.ATR.WEB-DL.AAC2.0.H.264-AJ [NinjaCentral] → primary
+2026-12-09T07:30:43.914689296Z ▶️ Lobby: serving the Play entry's result for c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt11093718:6:30
+2026-12-09T07:30:43.915864269Z [KAIJU-STEP] {"step":"played","source":"NinjaCentral","ms":0,"ok":true,"t":"2026-12-09T07:30:43.915Z","title":"KuruluAY.Osman.S06E30.1080p.ATR.WEB-DL.AAC2.0.H.264-AJ","flow":"maybe","video":"KuruluAY.Osman.S06E30.1080p.ATR.WEB-DL.AAC2.0.H.264-AJ.mkv","dev":true}
+2026-12-09T07:30:43.915941411Z   📡 Dual-Stage Proxy 302 streaming: /complete/kaijuflow/KuruluAY.Osman.S06E30.1080p.ATR.WEB-DL.AAC2.0.H.264-AJ/KuruluAY.Osman.S06E30.1080p.ATR.WEB-DL.AAC2.0.H.264-AJ/KuruluAY.Osman.S06E30.1080p.ATR.WEB-DL.AAC2.0.H.264-AJ.mkv (6.22 GB)
+2026-12-09T07:30:43.923719930Z [KAIJU-STEP] {"step":"stream_end","ms":4,"ok":true,"t":"2026-12-09T07:30:43.923Z","why":"done","used":0,"limit":30,"reconnects":0,"bytes":65536,"video":"KuruluAY.Osman.S06E30.1080p.ATR.WEB-DL.AAC2.0.H.264-AJ.mkv","dev":true}
+2026-12-09T07:30:44.510751015Z [KAIJU-STEP] {"step":"stream_end","ms":581,"ok":true,"t":"2026-12-09T07:30:44.510Z","why":"done","used":0,"limit":30,"reconnects":0,"bytes":12372790,"video":"KuruluAY.Osman.S06E30.1080p.ATR.WEB-DL.AAC2.0.H.264-AJ.mkv","dev":true}
+2026-12-09T07:30:49.730203418Z [KAIJU-STEP] {"step":"stream_end","ms":794,"ok":true,"t":"2026-12-09T07:30:49.729Z","why":"done","used":0,"limit":30,"reconnects":0,"bytes":12372790,"video":"KuruluAY.Osman.S06E30.1080p.ATR.WEB-DL.AAC2.0.H.264-AJ.mkv","dev":true}
+2026-12-09T07:30:54.558574029Z [KAIJU-STEP] {"step":"stream_end","ms":622,"ok":true,"t":"2026-12-09T07:30:54.558Z","why":"done","used":0,"limit":30,"reconnects":0,"bytes":12372790,"video":"KuruluAY.Osman.S06E30.1080p.ATR.WEB-DL.AAC2.0.H.264-AJ.mkv","dev":true}
+2026-12-09T07:30:58.929622532Z 🎟️ /stream hit: kind=play_entry filename=play-entry q=[t] ua=Python-urllib/3.14
+2026-12-09T07:30:58.934636824Z ▶️ Lobby: cached resolve served (sk=c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt11093718:6:30)
+2026-12-09T07:30:58.935326090Z [KAIJU-STEP] {"step":"played","source":"NinjaCentral","ms":0,"ok":true,"t":"2026-12-09T07:30:58.935Z","title":"KuruluAY.Osman.S06E30.1080p.ATR.WEB-DL.AAC2.0.H.264-AJ","flow":"maybe","video":"KuruluAY.Osman.S06E30.1080p.ATR.WEB-DL.AAC2.0.H.264-AJ.mkv","dev":true}
+2026-12-09T07:30:59.539725912Z [KAIJU-STEP] {"step":"stream_end","ms":601,"ok":true,"t":"2026-12-09T07:30:59.539Z","why":"done","used":0,"limit":30,"reconnects":0,"bytes":12372790,"video":"KuruluAY.Osman.S06E30.1080p.ATR.WEB-DL.AAC2.0.H.264-AJ.mkv","dev":true}
+2026-12-09T07:31:04.472464962Z [KAIJU-STEP] {"step":"stream_end","ms":533,"ok":true,"t":"2026-12-09T07:31:04.472Z","why":"done","used":0,"limit":30,"reconnects":0,"bytes":12372790,"video":"KuruluAY.Osman.S06E30.1080p.ATR.WEB-DL.AAC2.0.H.264-AJ.mkv","dev":true}
+2026-12-09T07:31:09.463490000Z [KAIJU-STEP] {"step":"stream_end","ms":527,"ok":true,"t":"2026-12-09T07:31:09.462Z","why":"done","used":0,"limit":30,"reconnects":0,"bytes":12372790,"video":"KuruluAY.Osman.S06E30.1080p.ATR.WEB-DL.AAC2.0.H.264-AJ.mkv","dev":true}
+2026-12-09T07:31:13.928024534Z   📊 Streaming : 7 requests, 0 disconnects in last 30s
+2026-12-09T07:31:14.859396294Z [KAIJU-STEP] {"step":"stream_end","ms":922,"ok":true,"t":"2026-12-09T07:31:14.858Z","why":"done","used":0,"limit":30,"reconnects":0,"bytes":12372790,"video":"KuruluAY.Osman.S06E30.1080p.ATR.WEB-DL.AAC2.0.H.264-AJ.mkv","dev":true}
+2026-12-09T07:31:18.927576792Z 🎟️ /stream hit: kind=play_entry filename=play-entry q=[t] ua=Python-urllib/3.14
+2026-12-09T07:31:18.931712357Z ▶️ Lobby: cached resolve served (sk=c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt11093718:6:30)
+2026-12-09T07:31:18.931817447Z [KAIJU-STEP] {"step":"played","source":"NinjaCentral","ms":0,"ok":true,"t":"2026-12-09T07:31:18.931Z","title":"KuruluAY.Osman.S06E30.1080p.ATR.WEB-DL.AAC2.0.H.264-AJ","flow":"maybe","video":"KuruluAY.Osman.S06E30.1080p.ATR.WEB-DL.AAC2.0.H.264-AJ.mkv","dev":true}
+2026-12-09T07:31:19.509435602Z [KAIJU-STEP] {"step":"stream_end","ms":576,"ok":true,"t":"2026-12-09T07:31:19.509Z","why":"done","used":0,"limit":30,"reconnects":0,"bytes":12372790,"video":"KuruluAY.Osman.S06E30.1080p.ATR.WEB-DL.AAC2.0.H.264-AJ.mkv","dev":true}
+2026-12-09T07:31:24.438215573Z [KAIJU-STEP] {"step":"stream_end","ms":505,"ok":true,"t":"2026-12-09T07:31:24.437Z","why":"done","used":0,"limit":30,"reconnects":0,"bytes":12372790,"video":"KuruluAY.Osman.S06E30.1080p.ATR.WEB-DL.AAC2.0.H.264-AJ.mkv","dev":true}
+2026-12-09T07:31:29.374277886Z [KAIJU-STEP] {"step":"stream_end","ms":444,"ok":true,"t":"2026-12-09T07:31:29.373Z","why":"done","used":0,"limit":30,"reconnects":0,"bytes":12372790,"video":"KuruluAY.Osman.S06E30.1080p.ATR.WEB-DL.AAC2.0.H.264-AJ.mkv","dev":true}
+2026-12-09T07:31:33.927333583Z 🎟️ /stream hit: kind=play_entry filename=play-entry q=[t] ua=Python-urllib/3.14
+2026-12-09T07:31:33.935911634Z ▶️ Lobby: cached resolve served (sk=c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt11093718:6:30)
+2026-12-09T07:31:33.936221888Z [KAIJU-STEP] {"step":"played","source":"NinjaCentral","ms":0,"ok":true,"t":"2026-12-09T07:31:33.936Z","title":"KuruluAY.Osman.S06E30.1080p.ATR.WEB-DL.AAC2.0.H.264-AJ","flow":"maybe","video":"KuruluAY.Osman.S06E30.1080p.ATR.WEB-DL.AAC2.0.H.264-AJ.mkv","dev":true}
+2026-12-09T07:31:34.365889953Z [KAIJU-STEP] {"step":"stream_end","ms":426,"ok":true,"t":"2026-12-09T07:31:34.365Z","why":"done","used":0,"limit":30,"reconnects":0,"bytes":12372790,"video":"KuruluAY.Osman.S06E30.1080p.ATR.WEB-DL.AAC2.0.H.264-AJ.mkv","dev":true}
+2026-12-09T07:31:39.436479684Z [KAIJU-STEP] {"step":"stream_end","ms":495,"ok":true,"t":"2026-12-09T07:31:39.435Z","why":"done","used":0,"limit":30,"reconnects":0,"bytes":12372790,"video":"KuruluAY.Osman.S06E30.1080p.ATR.WEB-DL.AAC2.0.H.264-AJ.mkv","dev":true}
+2026-12-09T07:31:44.395134552Z [KAIJU-STEP] {"step":"stream_end","ms":456,"ok":true,"t":"2026-12-09T07:31:44.393Z","why":"done","used":0,"limit":30,"reconnects":0,"bytes":12372790,"video":"KuruluAY.Osman.S06E30.1080p.ATR.WEB-DL.AAC2.0.H.264-AJ.mkv","dev":true}
+2026-12-09T07:31:48.926422576Z   📊 Streaming : 7 requests, 0 disconnects in last 30s
+2026-12-09T07:31:49.442599825Z [KAIJU-STEP] {"step":"stream_end","ms":504,"ok":true,"t":"2026-12-09T07:31:49.442Z","why":"done","used":0,"limit":30,"reconnects":0,"bytes":12372790,"video":"KuruluAY.Osman.S06E30.1080p.ATR.WEB-DL.AAC2.0.H.264-AJ.mkv","dev":true}
+2026-12-09T07:31:53.926305730Z 🎟️ /stream hit: kind=play_entry filename=play-entry q=[t] ua=Python-urllib/3.14
+2026-12-09T07:31:53.932497002Z ▶️ Lobby: cached resolve served (sk=c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt11093718:6:30)
+2026-12-09T07:31:53.932620170Z [KAIJU-STEP] {"step":"played","source":"NinjaCentral","ms":0,"ok":true,"t":"2026-12-09T07:31:53.932Z","title":"KuruluAY.Osman.S06E30.1080p.ATR.WEB-DL.AAC2.0.H.264-AJ","flow":"maybe","video":"KuruluAY.Osman.S06E30.1080p.ATR.WEB-DL.AAC2.0.H.264-AJ.mkv","dev":true}
+2026-12-09T07:31:54.406555366Z [KAIJU-STEP] {"step":"stream_end","ms":473,"ok":true,"t":"2026-12-09T07:31:54.406Z","why":"done","used":0,"limit":30,"reconnects":0,"bytes":12372790,"video":"KuruluAY.Osman.S06E30.1080p.ATR.WEB-DL.AAC2.0.H.264-AJ.mkv","dev":true}
+2026-12-09T07:31:59.361411607Z [KAIJU-STEP] {"step":"stream_end","ms":425,"ok":true,"t":"2026-12-09T07:31:59.361Z","why":"done","used":0,"limit":30,"reconnects":0,"bytes":12372790,"video":"KuruluAY.Osman.S06E30.1080p.ATR.WEB-DL.AAC2.0.H.264-AJ.mkv","dev":true}
+2026-12-09T07:32:04.517232272Z [KAIJU-STEP] {"step":"stream_end","ms":578,"ok":true,"t":"2026-12-09T07:32:04.516Z","why":"done","used":0,"limit":30,"reconnects":0,"bytes":12372790,"video":"KuruluAY.Osman.S06E30.1080p.ATR.WEB-DL.AAC2.0.H.264-AJ.mkv","dev":true}
+2026-12-09T07:32:08.926449516Z 🎟️ /stream hit: kind=play_entry filename=play-entry q=[t] ua=Python-urllib/3.14
+2026-12-09T07:32:08.935636805Z ▶️ Lobby: cached resolve served (sk=c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt11093718:6:30)
+2026-12-09T07:32:08.936122683Z [KAIJU-STEP] {"step":"played","source":"NinjaCentral","ms":0,"ok":true,"t":"2026-12-09T07:32:08.935Z","title":"KuruluAY.Osman.S06E30.1080p.ATR.WEB-DL.AAC2.0.H.264-AJ","flow":"maybe","video":"KuruluAY.Osman.S06E30.1080p.ATR.WEB-DL.AAC2.0.H.264-AJ.mkv","dev":true}
+2026-12-09T07:32:09.297740720Z [KAIJU-STEP] {"step":"stream_end","ms":358,"ok":true,"t":"2026-12-09T07:32:09.297Z","why":"done","used":0,"limit":30,"reconnects":0,"bytes":12372790,"video":"KuruluAY.Osman.S06E30.1080p.ATR.WEB-DL.AAC2.0.H.264-AJ.mkv","dev":true}
+2026-12-09T07:32:14.424381307Z [KAIJU-STEP] {"step":"stream_end","ms":485,"ok":true,"t":"2026-12-09T07:32:14.423Z","why":"done","used":0,"limit":30,"reconnects":0,"bytes":12372790,"video":"KuruluAY.Osman.S06E30.1080p.ATR.WEB-DL.AAC2.0.H.264-AJ.mkv","dev":true}
+2026-12-09T07:32:18.926430414Z   📊 Streaming : 6 requests, 0 disconnects in last 30s
+2026-12-09T07:32:19.293821109Z [KAIJU-STEP] {"step":"stream_end","ms":357,"ok":true,"t":"2026-12-09T07:32:19.293Z","why":"done","used":0,"limit":30,"reconnects":0,"bytes":12372790,"video":"KuruluAY.Osman.S06E30.1080p.ATR.WEB-DL.AAC2.0.H.264-AJ.mkv","dev":true}
+2026-12-09T07:32:23.927999901Z 🎟️ /stream hit: kind=play_entry filename=play-entry q=[t] ua=Python-urllib/3.14
+2026-12-09T07:32:24.402485885Z [KAIJU-STEP] {"step":"stream_end","ms":465,"ok":true,"t":"2026-12-09T07:32:24.401Z","why":"done","used":0,"limit":30,"reconnects":0,"bytes":12372790,"video":"KuruluAY.Osman.S06E30.1080p.ATR.WEB-DL.AAC2.0.H.264-AJ.mkv","dev":true}
+2026-12-09T07:32:28.932417577Z ▶️ Lobby: cached resolve served (sk=c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt11093718:6:30)
+2026-12-09T07:32:28.932745335Z [KAIJU-STEP] {"step":"played","source":"NinjaCentral","ms":0,"ok":true,"t":"2026-12-09T07:32:28.932Z","title":"KuruluAY.Osman.S06E30.1080p.ATR.WEB-DL.AAC2.0.H.264-AJ","flow":"maybe","video":"KuruluAY.Osman.S06E30.1080p.ATR.WEB-DL.AAC2.0.H.264-AJ.mkv","dev":true}
+2026-12-09T07:32:29.358659159Z [KAIJU-STEP] {"step":"stream_end","ms":423,"ok":true,"t":"2026-12-09T07:32:29.358Z","why":"done","used":0,"limit":30,"reconnects":0,"bytes":12372790,"video":"KuruluAY.Osman.S06E30.1080p.ATR.WEB-DL.AAC2.0.H.264-AJ.mkv","dev":true}
+2026-12-09T07:32:34.319240933Z [KAIJU-STEP] {"step":"stream_end","ms":382,"ok":true,"t":"2026-12-09T07:32:34.317Z","why":"done","used":0,"limit":30,"reconnects":0,"bytes":12372790,"video":"KuruluAY.Osman.S06E30.1080p.ATR.WEB-DL.AAC2.0.H.264-AJ.mkv","dev":true}
+2026-12-09T07:32:39.309082621Z [KAIJU-STEP] {"step":"stream_end","ms":371,"ok":true,"t":"2026-12-09T07:32:39.308Z","why":"done","used":0,"limit":30,"reconnects":0,"bytes":12372790,"video":"KuruluAY.Osman.S06E30.1080p.ATR.WEB-DL.AAC2.0.H.264-AJ.mkv","dev":true}
+2026-12-09T07:32:43.926555907Z 🎟️ /stream hit: kind=play_entry filename=play-entry q=[t] ua=Python-urllib/3.14
+2026-12-09T07:32:44.319509864Z [KAIJU-STEP] {"step":"stream_end","ms":379,"ok":true,"t":"2026-12-09T07:32:44.318Z","why":"done","used":0,"limit":30,"reconnects":0,"bytes":12372790,"video":"KuruluAY.Osman.S06E30.1080p.ATR.WEB-DL.AAC2.0.H.264-AJ.mkv","dev":true}
+2026-12-09T07:32:48.928029067Z   📊 Streaming : 6 requests, 0 disconnects in last 30s
+2026-12-09T07:32:48.935965344Z ▶️ Lobby: cached resolve served (sk=c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt11093718:6:30)
+2026-12-09T07:32:48.936295083Z [KAIJU-STEP] {"step":"played","source":"NinjaCentral","ms":0,"ok":true,"t":"2026-12-09T07:32:48.936Z","title":"KuruluAY.Osman.S06E30.1080p.ATR.WEB-DL.AAC2.0.H.264-AJ","flow":"maybe","video":"KuruluAY.Osman.S06E30.1080p.ATR.WEB-DL.AAC2.0.H.264-AJ.mkv","dev":true}
+2026-12-09T07:32:49.312237999Z [KAIJU-STEP] {"step":"stream_end","ms":374,"ok":true,"t":"2026-12-09T07:32:49.312Z","why":"done","used":0,"limit":30,"reconnects":0,"bytes":12372790,"video":"KuruluAY.Osman.S06E30.1080p.ATR.WEB-DL.AAC2.0.H.264-AJ.mkv","dev":true}
+2026-12-09T07:32:54.323948111Z [KAIJU-STEP] {"step":"stream_end","ms":390,"ok":true,"t":"2026-12-09T07:32:54.323Z","why":"done","used":0,"limit":30,"reconnects":0,"bytes":12372790,"video":"KuruluAY.Osman.S06E30.1080p.ATR.WEB-DL.AAC2.0.H.264-AJ.mkv","dev":true}
+2026-12-09T07:32:58.926809447Z 🎟️ /stream hit: kind=play_entry filename=play-entry q=[t] ua=Python-urllib/3.14
+2026-12-09T07:32:59.289406036Z [KAIJU-STEP] {"step":"stream_end","ms":353,"ok":true,"t":"2026-12-09T07:32:59.289Z","why":"done","used":0,"limit":30,"reconnects":0,"bytes":12372790,"video":"KuruluAY.Osman.S06E30.1080p.ATR.WEB-DL.AAC2.0.H.264-AJ.mkv","dev":true}
+2026-12-09T07:33:04.287013708Z [KAIJU-STEP] {"step":"stream_end","ms":350,"ok":true,"t":"2026-12-09T07:33:04.286Z","why":"done","used":0,"limit":30,"reconnects":0,"bytes":12372790,"video":"KuruluAY.Osman.S06E30.1080p.ATR.WEB-DL.AAC2.0.H.264-AJ.mkv","dev":true}
+2026-12-09T07:33:08.934268389Z ▶️ Lobby: cached resolve served (sk=c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt11093718:6:30)
+2026-12-09T07:33:08.934684483Z [KAIJU-STEP] {"step":"played","source":"NinjaCentral","ms":0,"ok":true,"t":"2026-12-09T07:33:08.934Z","title":"KuruluAY.Osman.S06E30.1080p.ATR.WEB-DL.AAC2.0.H.264-AJ","flow":"maybe","video":"KuruluAY.Osman.S06E30.1080p.ATR.WEB-DL.AAC2.0.H.264-AJ.mkv","dev":true}
+2026-12-09T07:33:09.346250246Z [KAIJU-STEP] {"step":"stream_end","ms":388,"ok":true,"t":"2026-12-09T07:33:09.343Z","why":"done","used":0,"limit":30,"reconnects":0,"bytes":12372790,"video":"KuruluAY.Osman.S06E30.1080p.ATR.WEB-DL.AAC2.0.H.264-AJ.mkv","dev":true}

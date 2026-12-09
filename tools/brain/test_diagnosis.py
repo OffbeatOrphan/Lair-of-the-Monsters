@@ -63,6 +63,7 @@ MONTY = os.path.join(DEC03, '24-monty-python-and-the-holy-grail')  # a split 7z 
 MONTY_7Z = 'Monty.Python.and.the.Holy.Grail.1975.UHD.BluRay.2160p.TrueHD.Atmos.7.1.DV.HEVC.REMUX-FraMeSToR'
 BATTLE_DRILL = os.path.join(DEC03, '01-battle-through-the-heavens-drill')  # the right film, a yearless maybe (before #359)
 CASUALTY = os.path.join(HERE, 'fixtures', '2026-12-08-full-check-case', '15-casualty-s01e02')  # another show, filed under the drawn one's IDs
+KURULUS = os.path.join(HERE, 'fixtures', '2026-12-09-full-check-case', '01-kurulu-osman-s06e30')  # the right episode, its ş mis-encoded
 
 
 def answers(folder):
@@ -252,6 +253,7 @@ CLUE_CAPTURES = [
     ('right-by-search-name', FALLON, None, LION_KING, LION_4K4U),  # the HDH Lion King played fits the label's own name
     ('played-maybe-is-the-film', BATTLE_DRILL, None, FALLON, None),  # Fallon's is an episode, kept as sure
     ('played-id-find-of-longer-named-show', CASUALTY, None, FALLON, None),  # Fallon's was kept as sure
+    ('played-name-mis-encoded', KURULUS, None, CASUALTY, None),  # Casualty 1900s is another show, no name mis-encoded
 ]
 # Clues with a real cause-present capture and no real capture of the cause absent yet: (Clue, its yes capture, its failed
 # Source, a real capture with the cause absent that can only answer can't tell, why no capture answers no).
@@ -510,6 +512,36 @@ class Dec08CaseTest(unittest.TestCase):
     def test_two_indexers_that_disagree_on_the_show_cannot_tell(self):
         got = self.answer(('<newznab:attr name="traktid" value="1016"/>', '<newznab:attr name="tvtitle" value="Casualty"/>'))
         self.assertEqual(got['answer'], "can't tell", got['facts'])
+
+
+class Dec09CaseTest(unittest.TestCase):
+    """The Clue built for 2026-12-09T073005Z-full-check's Case log (#287): the right episode, its show's native name
+    Kuruluş written in UTF-8 that was read as Windows-1252 (KuruluAY)."""
+
+    def answer(self, folder):
+        return clues.run('played-name-mis-encoded', evidence.read(folder), {'release': None})
+
+    def test_the_native_name_mis_encoded_fits_the_release(self):
+        got = self.answer(KURULUS)
+        self.assertEqual(got['answer'], 'yes', got['facts'])
+        self.assertIn('it fits by "Kuruluş Osman" with its UTF-8 read as Windows-1252: "KuruluÅŸ Osman"', got['facts'])
+
+    def test_the_release_under_its_right_name_fits_as_named(self):
+        got = self.answer(renamed(self, KURULUS, ('KuruluAY.Osman', 'Kurulus.Osman')))
+        self.assertEqual(got['answer'], 'no', got['facts'])
+        self.assertIn('it fits the drawn title as it is named', got['facts'])
+
+    def test_another_episode_under_the_mis_encoded_name_does_not_fit(self):
+        got = self.answer(renamed(self, KURULUS, ('KuruluAY.Osman.S06E30', 'KuruluAY.Osman.S06E31')))
+        self.assertEqual(got['answer'], 'no', got['facts'])
+
+    def test_the_native_name_from_the_search_line_is_tried_when_the_label_is_in_english(self):
+        label = (('"label": "Kurulu\\u015f Osman S06E30"', '"label": "Founder: Osman S06E30"'),
+                 ('"Kurulu\\u015f Osman S06E30",\n  "popular-episode"', '"Founder: Osman S06E30",\n  "popular-episode"'))
+        got = self.answer(renamed(self, KURULUS, *label))
+        self.assertEqual(got['answer'], 'yes', got['facts'])
+        without_native = self.answer(renamed(self, KURULUS, *label, ('"name": "Kurulu\\u015f Osman"', '"name": "Ottoman Founder"')))
+        self.assertEqual(without_native['answer'], 'no', without_native['facts'])
 
 
 class SameNameRefusalTest(unittest.TestCase):
