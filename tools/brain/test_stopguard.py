@@ -6,7 +6,9 @@ test's own parent and PID 1 stand for another's. Nothing but the test's own chil
     python3 -I -m unittest discover -s tools/brain -p 'test_stopguard.py'
 """
 import os
+import shutil
 import subprocess
+import tempfile
 import unittest
 
 import guard
@@ -118,6 +120,63 @@ class ByNumberTest(StopCase):
     def test_job_specs_and_the_last_background_job_are_its_own(self):
         self.assertPasses('kill %1', 'kill -9 %2', 'kill %%', 'kill %+', 'kill %-', 'sleep 60 & kill $!', 'kill "$!"', 'kill ${!}',
                           'npm test & p=$!; sleep 5; kill $p', 'kill -l', 'kill -L', 'kill -l 9', 'kill --help')
+
+
+class FakeProcs:
+    """A /proc of made-up processes for the units' tests: {pid: (parent, its cgroup's unit)}."""
+
+    def __init__(self, case, processes):
+        self.path = tempfile.mkdtemp(prefix='stop-proc-')
+        case.addCleanup(shutil.rmtree, self.path, True)
+        for pid, (parent, unit) in processes.items():
+            os.makedirs(os.path.join(self.path, str(pid)))
+            with open(os.path.join(self.path, str(pid), 'stat'), 'w') as f:
+                f.write(f'{pid} (npm run check) S {parent} {pid} {pid} 0 -1\n')
+            with open(os.path.join(self.path, str(pid), 'cgroup'), 'w') as f:
+                f.write(f'0::/user.slice/user-1000.slice/user@1000.service/app.slice/{unit}\n')
+
+
+class UnitTest(StopCase):
+    """`systemctl stop|kill|restart` passes only for a unit whose every process is the session's own."""
+
+    def setUp(self):
+        super().setUp()
+        procs = FakeProcs(self, {100: (1, 'tmux.scope'), 200: (100, 'kf-suite-200-1.scope'), 201: (200, 'kf-suite-200-1.scope'),
+                                 300: (1, 'kf-suite-300-1.scope'), 400: (100, 'mixed.scope'), 401: (1, 'mixed.scope'),
+                                 500: (1, 'kf-statusboard.service')})
+        self.own = stopguard.Own(root=100, session='lead-session', proc=procs.path)
+
+    def test_stopping_a_unit_of_the_sessions_own_passes(self):
+        self.assertPasses('systemctl --user stop kf-suite-200-1.scope', 'systemctl --user kill -s KILL kf-suite-200-1.scope',
+                          'systemctl --user kill --signal=TERM kf-suite-200-1.scope', 'systemctl --user restart kf-suite-200-1.scope',
+                          'systemctl --user --no-block stop kf-suite-200-1.scope')
+
+    def test_stopping_another_unit_is_refused(self):
+        self.assertRefused('systemctl --user stop kf-suite-300-1.scope', 'systemctl --user stop mixed.scope',
+                           'systemctl --user stop kf-suite-200-1.scope kf-suite-300-1.scope', "systemctl --user stop 'kf-suite-*'",
+                           'systemctl --user kill kf-suite-300-1.scope', 'systemctl --user restart kf-statusboard',
+                           'systemctl --user stop kf-pretest.timer', 'systemctl --user stop kf-merge-9.scope',
+                           'systemctl --user disable --now kf-pretest.timer', 'systemctl --user mask --now kf-wake.timer',
+                           'systemctl --user try-restart kf-statusboard.service', 'systemctl --user reload-or-restart x.service',
+                           'systemctl --user freeze kf-suite-300-1.scope', 'systemctl --user stop', 'systemctl --user isolate default.target',
+                           'systemctl stop docker', 'sudo systemctl kill kf-suite-300-1.scope', 'systemctl --user stop "$unit"',
+                           'systemctl --user stop $(systemctl --user list-units --plain "kf-suite*" | cut -d" " -f1)',
+                           'systemctl -H thinkpad --user stop kf-suite-200-1.scope', 'systemctl --user exit', 'systemctl poweroff',
+                           'systemctl reboot', 'systemctl suspend', 'shutdown -h now', 'reboot', 'poweroff', 'halt',
+                           'loginctl terminate-user brain', 'loginctl kill-session 3', 'telinit 6', 'systemctl --user reload kf-statusboard')
+
+    def test_reading_units_passes(self):
+        self.assertPasses('systemctl --user status kf-suite-300-1.scope', 'systemctl --user list-units --type=scope',
+                          'systemctl --user is-active kf-pretest.timer', 'systemctl --user show -p ControlGroup kf-statusboard',
+                          'systemctl --user cat kf-pretest.timer', 'systemctl --user list-timers', 'journalctl --user -u kf-pretest',
+                          'loginctl list-sessions', 'shutdown --help', 'systemctl --user start kf-close-panes.service')
+
+
+class FuserTest(StopCase):
+    def test_fuser_that_stops_is_refused_and_one_that_reads_passes(self):
+        self.assertRefused('fuser -k 8479/tcp', 'fuser -km /mnt/x', 'fuser --kill -n tcp 8080', 'fuser -k -TERM ./x',
+                           'sudo fuser -ki 3000/tcp')
+        self.assertPasses('fuser 8479/tcp', 'fuser -v -n tcp 8080', 'fuser -m /mnt/x')
 
 
 if __name__ == '__main__':

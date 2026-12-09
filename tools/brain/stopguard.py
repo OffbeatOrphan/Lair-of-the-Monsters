@@ -12,6 +12,11 @@ Refused, through every wrapper and shell the guard reads:
   it runs (`kill $(pgrep x)`, `kill $pid` set by a `$( )` or a loop, `pgrep x | xargs kill`, a name, a glob). Its own
   without /proc: job specs (`kill %1`), the last background job (`$!`, a variable set to it on the line) and the shell
   itself (`$$`). `kill -l` lists signals.
+- `fuser -k`; `systemctl` (`--user` or not) `stop`, `kill`, `restart`, `reload` and their like, `freeze`, `disable|mask --now`,
+  of a unit that is not the session's own: one with processes, every one of them its own (a `kf-suite-...` scope its own
+  `kf-suite-lock` started); a pattern, a unit only known when it runs, or one on another machine (`-H`, `-M`) is not. And
+  what stops everything: `systemctl isolate|exit|poweroff|reboot|suspend|...`, `shutdown`, `reboot`, `poweroff`, `halt`,
+  `telinit`, `init <n>`, `loginctl kill-*|terminate-*`. Reading a unit (`status`, `show`, `list-units`) passes.
 """
 import os
 import re
@@ -28,6 +33,17 @@ KILL_LISTS = {'-l', '-L', '--list', '--table'}  # `kill -l`: the signals, nothin
 FED = {'xargs', 'parallel', 'find'}  # wrappers that give the command words only known when it runs (stdin, a file found)
 # What only the shell that runs the kill has, so is always its own: a job (`%1`, `%%`, `%vim`), the last background job, itself.
 SHELLS_OWN = re.compile(r'%(?:[%+-]|\d+|\??[^\s$`*?\[{]+)?|\$!|\$\{!\}|\$\$|\$\{\$\}|\$\{?BASHPID\}?')
+EVERYTHING = {'shutdown', 'reboot', 'poweroff', 'halt', 'telinit'}  # each stops every program on the Dell
+SYSTEMCTL_STOPS = {'stop', 'kill', 'restart', 'try-restart', 'reload', 'reload-or-restart', 'try-reload-or-restart', 'force-reload',
+                   'condrestart', 'condreload', 'condstop', 'freeze'}  # of the units named
+SYSTEMCTL_NOW = {'disable', 'mask'}  # with --now they stop the units too
+SYSTEMCTL_ALL = {'isolate', 'exit', 'poweroff', 'reboot', 'halt', 'kexec', 'soft-reboot', 'suspend', 'hibernate', 'hybrid-sleep',
+                 'suspend-then-hibernate', 'sleep', 'emergency', 'rescue', 'default', 'switch-root'}  # every unit, or the machine
+SYSTEMCTL_VALUES = {'-s', '--signal', '-H', '--host', '-M', '--machine', '-t', '--type', '-p', '--property', '--kill-whom',
+                    '--kill-value', '--what', '--root', '--image', '-n', '--lines', '-o', '--output', '--job-mode', '--state',
+                    '--preset-mode', '--message', '--when', '--drop-in', '--timestamp', '--check-inhibitors'}
+ELSEWHERE = re.compile(r'-[HM]|--(?:host|machine)(?:=.*)?', re.S)  # a unit on another machine or container
+UNIT_TYPES = ('.service', '.scope', '.socket', '.timer', '.target', '.slice', '.mount', '.automount', '.swap', '.path', '.device')
 HELP = {'--help', '-h', '--version', '-V'}  # a stopping command's help page or version: it stops nothing
 # A word on a line that may stop something: a shell fed from stdin, or a command only known when it runs, on such a line may be it.
 STOP_WORD = re.compile(r'(?<![\w.-])(?:pkill|killall5?|skill|snice|xkill|kill|fuser|systemctl|herdr)(?![\w.-])')
@@ -47,6 +63,26 @@ class Own:
                 return int(f.read().rpartition(')')[2].split()[1])  # the name, in ( ), may hold blanks and ')'
         except (OSError, ValueError, IndexError):
             return None
+
+    def unit_is_own(self, unit):
+        """Whether the systemd unit `unit` has processes now, every one of them the session's own (read from /proc)."""
+        if not re.fullmatch(r'[\w:.@-]+', unit):
+            return False  # a pattern, or a name only known when it runs
+        unit = unit if unit.endswith(UNIT_TYPES) else unit + '.service'
+        pids = []
+        try:
+            entries = [e for e in os.listdir(self.proc) if e.isdigit()]
+        except OSError:
+            return False
+        for pid in entries:
+            try:
+                with open(os.path.join(self.proc, pid, 'cgroup'), encoding='utf-8', errors='replace') as f:
+                    groups = f.read()
+            except OSError:
+                continue  # gone since
+            if any(unit in (line.split(':', 2) + ['', ''])[2].split('/') for line in groups.splitlines()):  # id:controllers:path
+                pids.append(int(pid))
+        return bool(pids) and all(self.is_own(pid) for pid in pids)
 
     def is_own(self, pid):
         """Whether the process `pid` descends from the session's Claude process (the Claude process itself does not)."""
@@ -113,6 +149,32 @@ class Stop:
             return REFUSE
         if name == 'kill':
             return self.kill(words[1:])
+        if name == 'fuser' and any(re.fullmatch(r'-[a-zA-Z]*k[a-zA-Z]*|--kill', w) for w in words[1:]):
+            return REFUSE
+        if name == 'systemctl':
+            return self.systemctl(words[1:])
+        if name in EVERYTHING or name == 'init' and words[1:]:
+            return REFUSE
+        if name == 'loginctl' and any(re.match(r'(?:kill|terminate)-|poweroff|reboot|halt|suspend|hibernate', w) for w in words[1:]):
+            return REFUSE
+        return None
+
+    def systemctl(self, args):
+        """`systemctl <args>`: a stop refused unless every unit it names is the session's own."""
+        options, words, i = [], [], 0
+        while i < len(args):
+            if args[i].startswith('-') and args[i] != '-':
+                options.append(args[i])
+                i += 1 if args[i] in SYSTEMCTL_VALUES else 0
+            else:
+                words.append(args[i])
+            i += 1
+        verb, units = (words[0], words[1:]) if words else ('', [])
+        if verb in SYSTEMCTL_ALL:
+            return REFUSE
+        if verb in SYSTEMCTL_STOPS or verb in SYSTEMCTL_NOW and '--now' in options:
+            if not units or any(ELSEWHERE.fullmatch(o) for o in options) or not all(self.own.unit_is_own(u) for u in units):
+                return REFUSE
         return None
 
     def kill(self, args):
