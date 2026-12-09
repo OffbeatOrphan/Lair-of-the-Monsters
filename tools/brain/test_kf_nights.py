@@ -257,6 +257,29 @@ class Nights(unittest.TestCase):
         self.assertIn("stopped: this laptop's idle time cannot be read", out.read())
         self.assertTrue(os.path.exists(f'{self.nights}/current.json'), 'not known to be used: the same night when it answers')
 
+    def test_a_night_outlasts_a_short_silence_of_the_test_machine_and_ends_on_a_long_one(self):
+        """The ThinkPad's SSH refuses this laptop for a while after others' bursts of connections (OpenSSH's penalties)."""
+        self.idle(7 * HOURS)
+        self.write('vm/hold-check', '')
+        self.write('vm/hold-test:a4', '')
+        proc, out = self.start(KF_NIGHTS_NO_ANSWER_S='3')
+        self.wait_for(lambda: os.path.exists(f'{self.vm}/held-test:a4') and os.path.exists(f'{self.vm}/held-check'))
+        pid = int(self.read(f'{self.vm}/held-test:a4'))
+        tries = self.read(f'{self.vm}/asked').count('\ntrue\n')
+        self.write('vm/off', '')
+        os.remove(f'{self.vm}/hold-check')  # check ends; integration's start finds the test machine silent
+        self.wait_for(lambda: self.read(f'{self.vm}/asked').count('\ntrue\n') >= tries + 2)
+        os.remove(f'{self.vm}/off')
+        self.wait_for(lambda: ('test:integration', self.first) in self.ran())
+        self.assertIsNone(proc.poll(), 'a short silence: the night goes on')
+        self.assertTrue(os.path.exists(f'/proc/{pid}'), 'and its run')
+        self.write('vm/off', '')
+        self.assertEqual(proc.wait(timeout=30), 0)
+        self.wait_for(lambda: not os.path.exists(f'/proc/{pid}'), timeout=20)
+        out.seek(0)
+        self.assertIn('stopped: the test machine does not answer', out.read())
+        self.assertTrue(os.path.exists(f'{self.nights}/current.json'), 'not known to be used: the same night when it answers')
+
     def test_the_same_night_goes_on_in_one_log_and_a_new_night_gets_its_own(self):
         self.idle(7 * HOURS)
         self.nights_run('--rounds', '1')

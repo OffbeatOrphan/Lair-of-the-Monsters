@@ -8,7 +8,9 @@ that fails now and then before it holds up a merge.
 Night: nobody has used this laptop (the Dell: its keyboard, mouse) for KF_NIGHTS_IDLE_H hours (4, the owner's, 2026-12-09);
 it ends as soon as someone uses it again, and its runs then stop at once. Its idle time is GNOME's own (Mutter's IdleMonitor:
 the time since the last keyboard or mouse input to the desktop session), asked over the user's session bus. Not read: not
-night (a night's runs stop once it has not been read for 5 minutes, KF_NIGHTS_NO_ANSWER_S).
+night. A night's runs stop once that has not been read, or the test machine has not answered, for 5 minutes
+(KF_NIGHTS_NO_ANSWER_S): the ThinkPad's SSH refuses this laptop for 15 s to 10 minutes after bursts of connections that end
+before they log in (OpenSSH's PerSourcePenalties), and a night is not ended for that.
 
 A night runs `npm run check`, `npm run test:a4` and `npm run test:integration` on origin/main's newest commit (fetched
 before each run), each through `kf-remote-test --if-free` (the test machine only; kept results are never read), at most
@@ -48,7 +50,7 @@ IDLE_H = float(os.environ.get('KF_NIGHTS_IDLE_H') or 4)
 POLL_S = float(os.environ.get('KF_NIGHTS_POLL_S') or 60)  # a night's look at this laptop's idle time; a wait for a free slot
 SUMMARY_LOCK = threading.Lock()  # a run's end and a look to tell both write the summary
 SOMEONE_HERE_S = 300  # this laptop used in the last 5 minutes: someone is here to be told
-# A night's runs stop when this laptop's idle time has not been read this long: a run is not stopped for a short gap.
+# A night's runs stop when this laptop's idle time has not been read, or the test machine has not answered, this long.
 NO_ANSWER_S = float(os.environ.get('KF_NIGHTS_NO_ANSWER_S') or 300)
 SAME_NIGHT_S = 600  # two looks that put this laptop's last use this close together see the same night
 NO_SLOT, NO_ANSWER = 73, 75  # kf-remote-test: no run, so no result
@@ -217,6 +219,7 @@ class Night:
         self.stop = threading.Event()
         self.started = {t: 0 for t in TESTS}
         self.running = set()
+        self.silent_since = None  # the first of the test machine's no-answers since it last answered
         self.why = None
         os.makedirs(f'{NIGHTS}/{night}', exist_ok=True)
 
@@ -254,12 +257,21 @@ class Night:
             finally:
                 with self.lock:
                     self.running.discard(t)
-            if code == NO_SLOT:
+            if code in (NO_SLOT, NO_ANSWER):
                 with self.lock:
                     self.started[t] -= 1
-                self.stop.wait(POLL_S)
-            elif code == NO_ANSWER:
-                self.end('the test machine does not answer')
+                    if code == NO_SLOT:
+                        self.silent_since = None
+                    elif self.silent_since is None:
+                        self.silent_since = time.monotonic()
+                    silent = self.silent_since is not None and time.monotonic() - self.silent_since >= NO_ANSWER_S
+                if silent:
+                    self.end('the test machine does not answer')
+                else:
+                    self.stop.wait(POLL_S)
+            elif code is not None:
+                with self.lock:
+                    self.silent_since = None
 
     def run(self, t):
         sha = main_sha()
