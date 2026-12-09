@@ -1,0 +1,15 @@
+# The words that never reach the app's public repo (cleansearch.py, #752). This file is only in the Lair, never in the clean copy.
+# The owner's name, addresses and keys are not here: cleansearch.py reads them at run time.
+#
+# One a line: where it counts | what a find is called | the pattern, in small letters (any capitals are found).
+#   everywhere   in other people's files too, such as the image's Linux and node_modules
+#   ours         not there: it is short, or a word others use as well
+#   ~            up to six signs, spaces or line ends, or none: kaiju~flow finds kaijuflow, Kaiju Flow, kaiju-flow and KAIJU_FLOW
+
+everywhere | the old app name | kaiju~flow
+everywhere | the old account name | reyes~pascal
+everywhere | Manifexus | manifexus
+everywhere | the Lair's name | lair~of~the~monsters
+everywhere | the notes' name | (?<![a-z])lair~notes
+ours | the Lair | (?<![a-z])the~lair(?![a-z])
+ours | a kf name | (?<![a-z0-9])kf[-_]
