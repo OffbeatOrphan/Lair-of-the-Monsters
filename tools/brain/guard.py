@@ -454,7 +454,7 @@ class _Judge:
     """Judges one Bash call. `tagged`: a Version tag was made earlier in it, so a push after it publishes the tag."""
 
     def __init__(self):
-        self.tagged, self.passed, self.main, self.app = False, set(), mainguard.Main(), appguard.App()
+        self.tagged, self.passed, self.app = False, set(), appguard.App()
 
     def line(self, text, cwd, whole=True):
         """The sentence that refuses the command line `text` run from `cwd`, or None. `whole`: lines that are commands only if
@@ -503,9 +503,6 @@ class _Judge:
             return REFUSE_PUBLISH  # before a force push's: a Version tag moved by force is the owner's to move
         if _force_push(words):
             return REFUSE_FORCE_PUSH
-        refused = self.main.refusal(words, cwd)
-        if refused:
-            return refused
         self.tagged = self.tagged or _makes_version_tag(words)
         if _ci_by_commit(words):
             return REFUSE_CI_BY_COMMIT

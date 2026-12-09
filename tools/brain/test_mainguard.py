@@ -123,6 +123,22 @@ class PrivateTest(MainGuardCase):
         self.refuses('git push', 'git push origin')
         self.allows('git push origin fix-9')
 
+    def test_a_branch_named_by_a_variable_or_an_alias_is_read(self):
+        """appguard's reading of the call: a variable set on the line, one only known when it runs, a git alias (#718's review)."""
+        self.refuses('b=main; git push origin HEAD:$b', 'b=main && git push origin "HEAD:${b}"', 'git push origin HEAD:${B:-main}',
+                     'git push origin HEAD:$(echo main)', 'git push origin HEAD:$B', 'git -c alias.p=push p origin HEAD:main')
+        self.refuses('GH_REPO=owner/den gh pr merge 12', 'export GH_REPO=owner/den; gh pr merge 12', 'r=owner/den; gh pr merge 12 -R $r', cwd=self.notes)
+        self.git('config', 'alias.up', 'push origin HEAD:main', cwd=self.fix)
+        self.refuses('git up')
+        with unittest.mock.patch.dict(os.environ, B='fix-9'):
+            self.allows('b=fix-9; git push origin HEAD:$b', 'git push origin HEAD:$B', 'git -c alias.p=push p origin fix-9')
+        self.allows('GH_REPO=owner/notes gh pr merge 3', cwd=self.notes)
+
+    def test_a_fault_in_appguards_reading_leaves_the_main_guard_on_the_words_as_written(self):
+        with unittest.mock.patch('appguard.App.judge', side_effect=KeyError):
+            self.refuses('git push origin HEAD:main', 'gh pr merge 12')
+            self.allows('git push origin fix-9')
+
     def test_merges_through_gh_are_refused(self):
         self.refuses(*GH_WAYS)
 

@@ -140,6 +140,7 @@ class App:
         self.before = []  # the commands so far but `cd`
         self.folders = []  # where the call has been
         self.lost = self.made = self.sent = False  # in a folder not known; a clone or remote made on this line; the app's repo written to
+        self.main = mainguard.Main()  # the main guard reads each git and gh call as this reads it: variables, wrappers and aliases (#718's review)
 
     def refusal(self, command, cwd):
         """The sentence that refuses `command` (a shellread.Command) run from `cwd`, or None."""
@@ -149,7 +150,9 @@ class App:
         except TimeoutError:
             raise
         except Exception as e:  # noqa: BLE001  a fault here never stops work on other repos, nor lets a push to the app's through
-            return REFUSE_FAILED.format(type(e).__name__) if self.may_be_the_apps(raw, command.reader.text, cwd) else None
+            if self.may_be_the_apps(raw, command.reader.text, cwd):
+                return REFUSE_FAILED.format(type(e).__name__)
+            return self.main.refusal(_Call(command.text, raw, cwd).words, cwd)  # the words as written; a fault in it refuses the call (guard.py)
 
     @staticmethod
     def may_be_the_apps(raw, whole, cwd):
@@ -216,6 +219,10 @@ class App:
         if name.startswith('git-'):
             call.words[:1] = ['git', name[4:]]
             name = 'git'
+        if name in ('git', 'gh'):
+            refused = self.main.refusal(call.words, call.cwd, {**os.environ, **self.set, **call.env}.get('GH_REPO'))
+            if refused:
+                return refused
         if name == 'git':
             return self.git(call, whole, depth)
         if name == 'gh':
