@@ -1,7 +1,7 @@
 // A switch that saves at once and shows Saved beside it. It shows what
 // Codename: Kaiju has saved: a change is sent, and only a save that comes back moves the switch; a failed one leaves it where
 // it was and says why in words. The result is in a polite status region beside the switch. Its own file, so
-// pages share it without editing one file together.
+// every page uses the same one.
 import { useId, useState } from 'react';
 import { Switch } from '@base-ui/react/switch';
 import { CircleCheck, CircleX, LoaderCircle } from 'lucide-react';

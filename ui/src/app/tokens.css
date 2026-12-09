@@ -1,6 +1,6 @@
 /* Codename: Kaiju's role tokens. The one file in the app that holds raw colours:
    components use only these roles, through the Tailwind names app.css maps them to (`bg-surface`, `text-text-muted`…),
-   and `scripts/check-colours.mjs` refuses a palette class or a raw colour anywhere else.
+   and `ui/scripts/check-colours.mjs` refuses a palette class or a raw colour anywhere else.
    The colours are cyan on blue-grey: Radix Colors steps where one is named beside the value, the rest picked to
    match, with the contrast measured.
    Light is the default; dark is its own block, rebuilt from the dark scales, not inverted, and follows the system.

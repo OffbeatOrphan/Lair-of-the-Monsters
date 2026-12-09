@@ -73,6 +73,14 @@ EDITS = (
     ('docs/upstream/UPSTREAM.md', re.compile(r'\nThe complete pre-import repository, .*\n'), ''),
     ('docs/upstream/UPSTREAM.md', 'Records from before #340\'s rename', DROP),
     ('docs/upstream/UPSTREAM.md', 'The old install pieces', DROP),
+    # The fixture tables are shared with the brain tools' own copies of the rules; the copy has only Codename: Kaiju's.
+    ('tests/fixtures/release-rule/README.md', ' A change to the rule changes this table and both copies.', ' A change to the rule changes this table.'),
+    ('tests/fixtures/release-names/README.md', '# The shared release-name table', '# The release-name table'),
+    ('tests/fixtures/release-names/README.md', ' `keep` or `drop`. Codename: Kaiju only. |', ' `keep` or `drop`. |'),
+    ('tests/fixtures/name-spellings/README.md', '# The shared name-spellings table', '# The name-spellings table'),
+    ('tests/fixtures/name-spellings/README.md', "Every title rule that decides such a match is tested on this one\ntable, so the rules cannot drift apart; Codename: Kaiju's strict rule (`src/parsers/searchFlow.ts`) is to be tested on it\ntoo.",
+     "A title rule that decides such a match, such as Codename: Kaiju's strict rule (`src/parsers/searchFlow.ts`), can be\ntested on it."),
+    ('tests/fixtures/indexer-answers/README.md', "the Release rule's shared table", "the Release rule's table"),
 )
 
 

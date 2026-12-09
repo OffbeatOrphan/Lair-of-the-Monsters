@@ -1,5 +1,5 @@
 // A dialog (Base UI Dialog, restyled with role tokens): it opens over the page, Escape or
-// Close closes it, and focus goes back to what opened it. Its own file, so pages share it without editing one file.
+// Close closes it, and focus goes back to what opened it. Its own file, so every page uses the same one.
 import type { ReactNode, RefObject } from 'react';
 import { Dialog as D } from '@base-ui/react/dialog';
 import { cn } from '@/lib/utils';

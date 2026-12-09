@@ -19,7 +19,7 @@ export const TUNING_NUMBERS = [
   'ALTMOUNT_PREPARE_TIMEOUT',
   // The 25 s switch to the next Source.
   'PLAY_FIRST_SOURCE_SWITCH_MS',
-  // The reconnect limit of a play (STREAM_MAX_RECONNECTS: its older name) and its self-redirect limit.
+  // The reconnect limit of a play (STREAM_MAX_RECONNECTS works too) and its self-redirect limit.
   'PLAY_STREAM_MAX_RECONNECTS', 'STREAM_MAX_RECONNECTS', 'PLAY_MAX_SELF_REDIRECTS',
 ] as const;
 

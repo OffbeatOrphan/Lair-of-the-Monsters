@@ -1,5 +1,5 @@
 // The Playback page: one Head start switch, worded by what it costs, saving at once. The rail shows the
-// Play entry as a player lists it. Auto play has no control here.
+// Play entry as a player lists it.
 import { useEffect, useState } from 'react';
 import { Block, MainAndRail, PageHead } from '@/components/layout';
 import { SavingSwitch } from '@/components/SavingSwitch';

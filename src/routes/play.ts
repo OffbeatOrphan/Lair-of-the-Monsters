@@ -101,7 +101,7 @@ export function createPlayStreamRoutes(deps: PlayDeps): Router {
   // On mid-stream upstream drops, transparently reconnects from the last byte sent
   // using Range requests — the player never sees the interruption.
   const MAX_PROXY_RETRIES = 3;
-  // The reconnect limit (30): a tuning number, STREAM_MAX_RECONNECTS its older name, set with the dev switch on.
+  // The reconnect limit (30): a tuning number (STREAM_MAX_RECONNECTS works too), set with the dev switch on.
   const upstreamMaxReconnects = (): number =>
     tuningInt('PLAY_STREAM_MAX_RECONNECTS', tuningInt('STREAM_MAX_RECONNECTS', 30, 1), 1);
   const RECONNECT_BASE_DELAY_MS = 50;
