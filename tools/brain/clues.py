@@ -483,42 +483,19 @@ def played_id_find_of_longer_named_show(evidence, failure):
                           '(another show goes into OTHER_SHOWS)']
 
 
-MIS_READINGS = (('cp1252', 'Windows-1252'), ('latin-1', 'Latin-1'))
-
-
-def _latin(name):
-    """Whether every letter of `name` is a Latin one (ş, é and ü are)."""
-    return all(unicodedata.name(c, '').startswith('LATIN') for c in name if c.isalpha())
-
-
-def mis_encoded(name):
-    """`name` as it reads when its UTF-8 bytes are read as Windows-1252, then as Latin-1 (`Kuruluş` -> `KuruluÅŸ`, which
-    the title rule's plain letters make `KuruluAY`; Latin-1 leaves 0x80-0x9F as control characters): each spelling
-    that differs from the name, once."""
-    return list(dict.fromkeys(s for s, _ in mis_readings(name)))
-
-
-def mis_readings(name):
-    """[(spelling, reading)] of mis_encoded, each spelling with the name of the reading that gave it first."""
-    raw, out = name.encode('utf-8'), {}
-    for codec, reading in MIS_READINGS:
-        spelt = raw.decode(codec, errors='ignore')
-        if spelt != name:
-            out.setdefault(spelt, reading)
-    return list(out.items())
-
-
-@clue('played-name-mis-encoded', "Does the played release fit the drawn title only by one of the title's names whose UTF-8 "
-      "was read as Windows-1252 (Kuruluş as KuruluÅŸ, KuruluAY), which the check's title rule does not read?")
+@clue('played-name-mis-encoded', "Does the played release fit the drawn title only by a Latin name of the title whose UTF-8 "
+      "was read as Windows-1252 or Latin-1 (Kuruluş as KuruluÅŸ, KuruluAY), which the check's title rule did not read "
+      "before #776?")
 def played_name_mis_encoded(evidence, failure):
-    """A false wrong title of the check (#287, Case log wrong-title-stream-end-914d833e): a poster wrote the show's native
-    name Kuruluş Osman in UTF-8 that was then read as Windows-1252, and with its accents off the release is named
-    `KuruluAY.Osman.S06E30...`. The indexer gave it for the drawn show's own TVDB id, but the check's title rule
-    (quickcheck.right_title) reads `kuruluay`, not `kurulus`, and failed it. Yes when neither the label's name nor the
-    names KaijuFlow searched by fit the played release, and the label's name, a name KaijuFlow searched by or a native one,
-    so mis-encoded, fits it (the same rule, with the drawn episode, air date or year); no when the release fits as it is,
-    or no mis-encoded name fits it. Only a name in Latin letters is tried: Cyrillic or Japanese garbles to a letter or two,
-    which another show's name may well be."""
+    """A false wrong title of the check before #776 (#287, Case log wrong-title-stream-end-914d833e): a poster wrote the
+    show's native name Kuruluş Osman in UTF-8 that was then read as Windows-1252, and with its accents off the release is
+    named `KuruluAY.Osman.S06E30...`. The indexer gave it for the drawn show's own TVDB id, but the check's title rule
+    read `kuruluay`, not `kurulus`, and failed it. Since #776 the rule reads a name's mis-decoded spellings too
+    (namefold.spellings, Latin names only), so this Clue asks what the rule before it could not see. Yes when the
+    release fits the drawn title by the label's name, a name KaijuFlow searched by or a native one (the rule as it is,
+    with the drawn episode, air date or year), and no plain spelling of any of them (namefold.plain_spellings) is in its
+    name: it fits only mis-decoded. No when it does not fit, or a plain spelling of a name is in it."""
+    import namefold
     import quickcheck  # the judge's own title rule (it imports this module)
     played, title = _played(evidence), _drawn(evidence)
     if played is None:
@@ -526,20 +503,21 @@ def played_name_mis_encoded(evidence, failure):
     facts = [_played_text(played)]
     if title is None:
         return CANT, facts + ['the evidence names no drawn title']
-    ok, why = quickcheck.right_title(played['title'], title, searched_names(evidence.steps) or [])
-    if ok:
-        return NO, facts + ['it fits the drawn title as it is named']
     label = quickcheck.EPISODE_LABEL.match(title[2]) if title[0] == 'series' else None
     names = list(dict.fromkeys([label.group(1) if label else title[2], *(searched_names(evidence.steps) or []),
                                 *(native_names(evidence) or [])]))
-    # only a Latin name: one in another script garbles to a letter or two, which another show's name may be (PR #779)
-    fits = [(n, m, reading) for n in names if _latin(n) for m, reading in mis_readings(n)
-            if quickcheck.right_title(played['title'], title, [m])[0]]
-    if fits:
-        return YES, facts + [f'it does not fit as named ({why})'] + [
-            f'it fits by "{n}" with its UTF-8 read as {reading}: "{" ".join(quickcheck.words(m))}"' for n, m, reading in fits]
-    return NO, facts + [f'it does not fit as named ({why}), nor by any Latin name of the title mis-encoded '
-                        f"({', '.join(names)})"]
+    ok, why = quickcheck.right_title(played['title'], title, names)
+    if not ok:
+        return NO, facts + [f"it does not fit the drawn title by any spelling of its names ({why})"]
+    rel = quickcheck.words(played['title'])
+
+    def held(spelling):
+        return bool(quickcheck._after(rel, re.findall(r'[a-z0-9]+', spelling)))
+    plain = [(n, s) for n in names for s in namefold.plain_spellings(n) if held(s)]
+    if plain:
+        return NO, facts + [f'it holds "{n}" as spelt plain: "{s}"' for n, s in plain]
+    mis = [(n, s) for n in names for s in namefold.spellings(n) if s not in namefold.plain_spellings(n) and held(s)]
+    return YES, facts + [f'it fits only by "{n}" mis-decoded: "{s}"' for n, s in mis]
 
 
 SHORT_COUNT = re.compile(r'only (\d+) of (\d+) Sources were checked')
