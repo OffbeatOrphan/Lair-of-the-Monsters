@@ -212,6 +212,14 @@ class FilesAndTextTest(SearchCase):
             with self.subTest(text):
                 self.assertEqual(self.found(name, text), [])
 
+    def test_a_small_word_in_a_private_name_is_not_looked_for_alone(self):
+        """A private name such as a project's can hold "the", which is on every line (#754)."""
+        with open(os.path.join(self.home, cleansearch.PRIVATE_WORDS[2:]), 'a') as f:
+            f.write('Gigan and The Zorb\n')
+        self.assertEqual(search(Text('the notes', 'The play starts sooner, and the list too')), [])
+        self.one(search(Text('the notes', 'for zorb')), 'a part of a private name')
+        self.assertIn('the notes:1: a private name', search(Text('the notes', 'gigan-and-the-zorb')))
+
     def test_a_word_written_another_way_is_found(self):
         for text in ('mothra%20wing', 'mothra&#45;wing', 'mothra​wing', 'ｍｏｔｈｒａwing', 'mothra\n// wing', "'mothra' + 'wing'"):
             with self.subTest(text):

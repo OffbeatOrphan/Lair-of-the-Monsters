@@ -56,6 +56,7 @@ GAP = '[^a-z0-9]{0,6}'
 SHORTEST_KEY = 10  # as backup.sh: a shorter value is a setting or a common word
 SHORT, RUN = 6, 8  # in a binary file, a match under SHORT letters counts only in RUN readable ones: else it is there by chance
 DEEPEST = 8
+SMALL = {'the', 'and', 'for', 'with', 'from'}  # in a private name of several words, never looked for alone
 
 
 @dataclasses.dataclass(frozen=True)
@@ -143,7 +144,7 @@ def _private_words():
     if not listed:
         raise CannotRun(f'the list of private words ({PRIVATE_WORDS}) is missing or empty')
     names = {n.strip() for n in (*names, *listed)} - {'', *STAND_IN}
-    parts = {p for n in names if '@' not in n for p in n.split() if p.isalpha() and len(p) > 2}
+    parts = {p for n in names if '@' not in n for p in n.split() if p.isalpha() and len(p) > 2 and p.lower() not in SMALL}
     whole = {n for n in names if n not in parts}
     whole |= {' '.join(reversed(n.split())) for n in whole if '@' not in n}
     return whole, parts, fine
