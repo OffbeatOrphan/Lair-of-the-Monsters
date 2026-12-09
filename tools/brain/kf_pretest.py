@@ -30,6 +30,7 @@ LOG = os.path.join(kf_results.STATE, 'pretest.log')
 NOT_RUN = (2, 70, 73, 75, 255)  # kf-remote-test's codes for a run that did not start there, or whose end is unknown
 LEAVE_FREE = 1  # the test machine's slots left free for runs someone asked for
 OFF = ('pretest.off', 'remote.off')  # in kf_results.STATE: either file, or KF_PRETEST=0, and it starts nothing
+START_S = 30  # a run's wait to start in its scope
 TRIES = 3  # a test that could not start there this often (npm ci failed in the VM, a lost connection) is given up
 
 
@@ -102,6 +103,14 @@ def launch(state, folder, commit, tree, command):
     os.close(fd)
     state['runs'][name] = {'worktree': folder, 'commit': commit, 'tree': tree, 'command': command, 'pid': child.pid,
                            'lock': lock}
+    # Not before the run has started, and so is in its own scope: the timer's service ends with this look, and all still
+    # in its own scope with it.
+    end = time.time() + START_S
+    while not os.path.getsize(lock) and child.poll() is None and time.time() < end:
+        time.sleep(0.05)
+    if not os.path.getsize(lock):
+        log(f'{folder}: {command} on {commit[:7]} did not start here (systemd-run: {child.poll()})')
+        return
     log(f'{folder}: {command} on {commit[:7]} sent to the test machine')
 
 
@@ -229,6 +238,7 @@ def run(fd, folder, commit, command):
     stopped = []
     signal.signal(signal.SIGTERM, lambda *_: stopped.append(1))
     lock = os.readlink(f'/proc/self/fd/{fd}')
+    os.write(fd, f'{os.getpid()}\n'.encode())  # started: `launch` waits for it
     here = folder if os.path.isdir(folder) else REPO  # a worktree removed meanwhile: the repo has the same commits
     os.makedirs(kf_results.RESULTS, exist_ok=True)
     out_fd, out = tempfile.mkstemp(prefix='.out-', dir=kf_results.RESULTS)

@@ -312,12 +312,15 @@ class Pretest(unittest.TestCase):
         for n in (1, 2, 3):
             self.tick()
             self.wait_log('did not run there (70)', n)
-        self.tick()
+        os.remove(f'{self.home}/remote-state')
+        self.tick()  # the third try's end: given up, and the next test goes
         self.wait_log('given up')
-        self.tick()
+        self.wait_log('passed')
         self.assertEqual([a for a in self.asked() if a != '--state'], [f'--if-free {sha} -- npm run check'] * 7
                          + [f'--if-free {sha} -- npm run test:a4'])
-        self.assertEqual(self.kept_trees(), [])
+        [tree] = self.kept_trees()
+        self.assertEqual(len([f for f in os.listdir(f'{self.home}/.local/share/kf-run/results/{tree}') if f.endswith('.tsv')]),
+                         1)  # test:a4's; of the check nothing
 
     def test_a_failing_test_is_kept_too_and_not_tried_again_by_the_job(self):
         self.tick()
