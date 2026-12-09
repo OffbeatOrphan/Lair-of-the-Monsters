@@ -21,9 +21,10 @@ import urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(HERE))
-sys.path[:0] = [os.path.join(REPO, 'release'), os.path.join(REPO, 'installer')]
+sys.path[:0] = [HERE, os.path.join(REPO, 'release'), os.path.join(REPO, 'installer')]
 import test_signature  # noqa: E402  its throwaway keys
 import versionfile  # noqa: E402
+from test_cleansearch import stand_in_home, stand_in_search  # noqa: E402  the clean test, which `attach` asks (#754)
 
 ALTMOUNT = 'ghcr.io/kipsilabs/altmount:v0.4.0@sha256:' + 'b' * 64
 
@@ -33,7 +34,7 @@ args, top = sys.argv[1:], os.environ['T'] + '/releases'
 assert args[args.index('--repo') + 1] == 'ReyesPascal/KaijuFlow', args
 def about(tag):
     with open(f'{top}/{tag}/.about') as f:
-        return {'tagName': tag, **json.load(f)}
+        return {'tagName': tag, 'assets': [{'name': n, 'label': ''} for n in os.listdir(f'{top}/{tag}') if n[0] != '.'], **json.load(f)}
 def fields(release):
     return {k: release[k] for k in args[args.index('--json') + 1].split(',')}
 if args[:2] == ['release', 'list']:
@@ -46,7 +47,8 @@ if not os.path.isdir(folder):
 if args[:2] == ['release', 'view']:
     print(json.dumps(fields(about(args[2]))))
 elif args[:2] == ['release', 'download']:
-    names = [n for n in os.listdir(folder) if fnmatch.fnmatch(n, args[args.index('--pattern') + 1])]
+    pattern = args[args.index('--pattern') + 1] if '--pattern' in args else '*'
+    names = [n for n in os.listdir(folder) if n[0] != '.' and fnmatch.fnmatch(n, pattern)]
     if not names:
         sys.exit('no assets match the file pattern')
     for name in names:
@@ -252,6 +254,8 @@ class VersionTestCase(unittest.TestCase):
         shutil.copy(os.path.join(REPO, 'release', 'versionfile.py'), self.path('repo/release'))
         for name in ('signversion.py', 'versiontest.py', 'versiontest_inside.py'):
             shutil.copy(os.path.join(HERE, name), self.path('repo/tools/brain'))
+        stand_in_search(self.path('repo'))
+        stand_in_home(self.home)
         self.key = test_signature.ThrowawayKey()
         self.rescue = test_signature.rescue_program(self.key.public)
         self.write('repo/installer/rescue.py', self.rescue)

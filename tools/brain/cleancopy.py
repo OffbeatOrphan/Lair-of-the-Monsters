@@ -5,7 +5,8 @@ pushes and asks GitHub nothing.
     python3 -I tools/brain/cleancopy.py VERSION [--commit C] [--folder F]     0.2.0 or 0.2.0-test.1; the folder is
                                                                               ~/code/Codename-Kaiju unless F names another
 
-Exit 0: made, and nothing old or private, and no broken link, is in it. 1: made, with finds. 2: not made.
+Exit 0: made, nothing old or private and no broken link is in it, and it has the Version's number and its written notes
+(release/notes/<X.Y.Z>.md). 1: made, with finds. 2: not made.
 
 One commit per Version, by the public stand-in author, with the Version's name as its text and the time in UTC. It goes on top of
 what was pushed (origin/main as the folder last saw it); a copy not pushed yet is replaced, so a copy with finds never stays in the
@@ -15,6 +16,7 @@ What goes in is in the lists below. A tracked file in neither list stops it, and
 """
 import argparse
 import io
+import json
 import os
 import re
 import subprocess
@@ -190,6 +192,22 @@ def broken_links(folder):
     return out
 
 
+def not_ready(folder, version):
+    """What the publishing workflow (release/publishversion.py) would refuse this Version for: no written notes, another number."""
+    number, out = version.split('-')[0], []
+    notes = f'release/notes/{number}.md'
+    try:
+        with open(os.path.join(folder, notes), encoding='utf-8') as f:
+            written = f.read().strip()
+    except FileNotFoundError:
+        written = ''
+    if not written:
+        out.append(f'{notes}: the notes of this Version are not written')
+    with open(os.path.join(folder, 'package.json'), encoding='utf-8') as f:
+        own = json.load(f)['version']
+    return out + ([f'package.json: the number there is {own}, not {number}'] if own != number else [])
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(prog='cleancopy.py', description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('version')
@@ -199,13 +217,13 @@ def main(argv=None):
     folder = os.path.abspath(os.path.expanduser(a.folder))
     try:
         made = make(a.version, a.commit, folder)
-        links = broken_links(folder)
+        more = broken_links(folder) + not_ready(folder, a.version)
     except (Stop, OSError) as e:
         print(f'cleancopy: {e}', file=sys.stderr)
         return 2
     print(f"Made {folder} from {git(REPO, 'rev-parse', a.commit).decode()[:10]}: {len(git(folder, 'ls-files').splitlines())} files, commit {made}.\n"
           f'  its tests, in {folder}: npm ci, npm --prefix ui ci, then kf-suite-lock "npm run check", "npm run test:a4" and "npm run test:integration"')
-    return cleansearch.say(cleansearch.search(cleansearch.Repo(folder)) + links)
+    return cleansearch.say(cleansearch.search(cleansearch.Repo(folder)) + more)
 
 
 if __name__ == '__main__':

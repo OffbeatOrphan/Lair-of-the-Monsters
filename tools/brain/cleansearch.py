@@ -125,8 +125,8 @@ def _word_list():
 
 
 def _private_words():
-    """(names, parts, fine): the owner's whole names and addresses; each part of a name alone; and what holds such a part but is
-    someone else (`ok:` lines, a film or an actor)."""
+    """(names, parts, fine): the owner's whole names and addresses; each part of a name of one or two words alone (a longer one is
+    a project's, of ordinary words); and what holds such a part but is someone else (`ok:` lines, a film or an actor)."""
     names, fine = set(), []
     for key in ('user.name', 'user.email'):
         found = git(LAIR, 'config', '--get-all', key, ok=(0, 1)).decode().split('\n')
@@ -143,7 +143,7 @@ def _private_words():
     if not listed:
         raise CannotRun(f'the list of private words ({PRIVATE_WORDS}) is missing or empty')
     names = {n.strip() for n in (*names, *listed)} - {'', *STAND_IN}
-    parts = {p for n in names if '@' not in n for p in n.split() if p.isalpha() and len(p) > 2}
+    parts = {p for n in names if '@' not in n and len(n.split()) < 3 for p in n.split() if p.isalpha() and len(p) > 2}
     whole = {n for n in names if n not in parts}
     whole |= {' '.join(reversed(n.split())) for n in whole if '@' not in n}
     return whole, parts, fine
@@ -175,11 +175,13 @@ KNOWN = {'tests/unit/fixtures/self-signed-key.pem': 'a private key'}  # made for
 MADE_UP = re.compile(rb'(?i)(.)\1{7}|0123456789|deadbeef')  # a test's own key: one character over and over, or a row of them
 
 # The owner named beside something in quotes, either way round, on one line or over two
-QUOTE = re.compile(r'\bowner\b[^"“”\n]{0,120}["“][^"“”]{3,}["”]|["“][^"“”\n]{3,}["”][^"“”\n]{0,40}\bowner\b', re.I)
+# (not tar's --no-same-owner, which is in every Node image)
+QUOTE = re.compile(r'\b(?<!-same-)owner\b[^"“”\n]{0,120}["“][^"“”]{3,}["”]|["“][^"“”\n]{3,}["”][^"“”\n]{0,40}\b(?<!-same-)owner\b', re.I)
 # What it finds that is no quote of the owner: (file, the words in quotes). Looked at by hand, 2026-12-07.
 NO_QUOTE = (('.github/workflows/publish-version.yml', 'How a Version is made'),  # a page's heading
             ('installer/test_signature.py', 'The signature'),  # a spec's heading
             ('scripts/ui-shots.mjs', 'Forgot your login?'), ('src/auth/recovery.ts', 'Forgot your login?'),  # the settings app's own words
+            ('app/dist/auth/recovery.js', 'Forgot your login?'),  # the same, in the image
             ('ui/src/app/auth/Forgot.tsx', 'Forgot your login?'), ('ui/src/app/setup/CreateLogin.tsx', 'No sign-in'))
 
 
@@ -332,15 +334,19 @@ class _Look:
     def file(self, place, path, data, others=(), theirs=False, depth=0):
         """A file's bytes and, of an archive, what is in it."""
         theirs = theirs or any(fnmatch.fnmatchcase(path, o) for o in others)
-        self.bytes(place, path, data, theirs)
+        mixed = False
         try:
             inside = _opened(data)
+            # An image's layer holds their files and ours: as a whole it is read as theirs, and then each file in it as what it is.
+            # Not a zip, which can have anything before it.
+            mixed = bool(others) and inside is not None and not zipfile.is_zipfile(io.BytesIO(data))
             if inside is not None and depth >= DEEPEST:
                 raise ValueError
             for name, held in inside or ():
                 self.member(place, path, name, held, others, theirs, depth + 1)
         except Exception as e:  # noqa: BLE001  a broken or locked archive, or one this Python cannot open
             self.found(place, f'could not be looked into ({type(e).__name__})')
+        self.bytes(place, path, data, theirs or mixed)
 
     def member(self, place, path, name, data, others, theirs, depth):
         if name is None:

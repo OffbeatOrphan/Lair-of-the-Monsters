@@ -2,8 +2,8 @@
 but check out, build and push the image. The workflow runs on the owner's Version tag and on a Release being published.
 
     python3 release/publishversion.py tag       # on a tag, before the build: refuse it, or say what to build
-    python3 release/publishversion.py draft     # on a tag, after the push: the draft Release, with the Installer's
-                                                    # program, its two lines and the rescue program (DEVELOPING.md)
+    python3 release/publishversion.py draft     # on a tag, after the push: the draft Release, with its written notes
+                                                # (release/notes), the Installer's program and the rescue program
     python3 release/publishversion.py publish   # on a Release published: the Version's number on the same image
 
 It reads the workflow's own env (GITHUB_REF_NAME, GITHUB_SHA, GITHUB_ACTOR, ...), talks to GitHub through `gh` and to
@@ -27,13 +27,11 @@ import versionfile  # noqa: E402  (the Version file's format, its one home; brai
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
 IMAGE = versionfile.IMAGE  # where a Version's KaijuFlow image is pushed
 COMPOSE_FILE = versionfile.PARTS['compose']  # the Version's compose file, made from the development one (the repo's own)
-# The marked place in a Version's draft notes for the Installer's two lines, the install line and the removal line: filled
-# by `installer_lines` in the same run, before the draft is made, so no Release ever shows it (spec #565, #571).
-INSTALLER_PLACE = "<!-- INSTALLER LINES: the install line and the removal line go here (ADR 0016) -->"
 # The Installer's program, also the Kaiju Version Helper (spec #565, ADR 0016), and the rescue program (ADR 0017): shipped on
 # each Version's Release from the tagged commit's installer/
 PROGRAM_FILE, RESCUE_FILE = versionfile.PARTS['helper'], versionfile.PARTS['rescue']
 
+NOTES = os.path.join('release', 'notes')  # each Version's written notes, <X.Y.Z>.md
 RESCUE = os.path.join('installer', 'rescue.py')  # the rescue program, with the owner's public keys (spec #574, ADR 0017)
 ED25519 = bytes.fromhex('302a300506032b6570032100')  # how a public key of the signature's kind starts; 32 bytes follow
 
@@ -130,6 +128,7 @@ def version_title(number, test):
 def step_tag(env, root, command):
     number, _ = version_of_tag(env['GITHUB_REF_NAME'], root)
     refuse_without_keys(root)
+    written_notes(number, root)
     refuse_published(number, github_releases(env, command))
     write_outputs(env, number=number, candidate=candidate(number))
     print(f'Version {number}: build {candidate(number)}')
@@ -174,53 +173,35 @@ def version_compose(dev, number, kaijuflow):
     return head + ''.join(header[:cut]) + body, f'{pin.group(1)}@{pin.group(2)}'
 
 
-def last_published_version(number, releases):
-    """The highest published Version (not a Test Version) below `number`'s X.Y.Z, or None."""
-    def key(n):
-        return tuple(int(p) for p in n.split('.'))
-    base = key(number.split('-')[0])
-    published = [r['tag_name'][1:] for r in releases if not r['draft'] and not r['prerelease']
-                 and re.fullmatch(r'v\d+\.\d+\.\d+', r['tag_name']) and key(r['tag_name'][1:]) < base]
-    return max(published, key=key, default=None)
+def written_notes(number, root):
+    """The notes written for Version `number` (a Test Version has its Version's), or Refused: they are never made from the
+    commits or the pull requests (#754)."""
+    name = os.path.join(NOTES, number.split('-')[0] + '.md')
+    try:
+        with open(os.path.join(root, name), encoding='utf-8') as f:
+            text = f.read().strip()
+    except FileNotFoundError:
+        text = ''
+    if not text:
+        raise Refused(f"the tagged commit has no {name}, this Version's written notes. Write them first, then tag it again.")
+    return text
 
 
-def merged_pull_requests(root, since, commit, command):
-    """[(number, title)] of the pull requests merged into the tagged line after Version `since` (its tag), oldest first:
-    the merge commits GitHub's merge button makes on the first-parent line."""
-    span = f'v{since}..{commit}' if since else commit
-    r = command(['git', '-C', root, 'log', '--first-parent', '--merges', '--reverse', '--format=%s%x1f%b%x1e', span])
-    if r.returncode != 0:
-        raise Failed(f'git could not list the merges {span} (is the checkout whole, with its tags?): {r.stderr.strip()}')
-    prs = []
-    for entry in r.stdout.split('\x1e'):
-        subject, _, body = entry.strip().partition('\x1f')
-        m = re.match(r'Merge pull request #(\d+) from (\S+)', subject)
-        if m:
-            prs.append((int(m.group(1)), (body.strip().splitlines() or [m.group(2)])[0]))
-    return prs
-
-
-def draft_notes(number, test, since, prs):
-    """The draft's notes: the merged pull requests, marked as a draft for the lead to rewrite, and the Installer's place."""
-    lines = ['<!-- DRAFT NOTES, made by the publishing workflow: the lead rewrites them before the owner publishes. -->',
-             f'## {version_title(number, test)}', '',
-             '> **DRAFT NOTES:** a first list of the work merged, made by the publishing workflow; the lead rewrites them in '
-             'plain words, and the owner reads them before publishing.', '',
-             '### Install', '', INSTALLER_PLACE, '',
-             f"### Pull requests merged since {since or 'the start'}", '']
-    lines += [f'- #{n} {title}' for n, title in prs] or ['- (none)']
-    return '\n'.join(lines) + '\n'
+def release_notes(number, test, written, repo):
+    """The draft's notes: the Version's name, its written text, and how to install it."""
+    return '\n'.join([f'## {version_title(number, test)}', '', written, '', '### Install', '',
+                      installer_lines(repo, versionfile.tag(number)), ''])
 
 
 def installer_lines(repo, tag):
-    """The install line and the removal line of Version tag `tag`, for its notes' marked place: each downloads that
+    """The install line and the removal line of Version tag `tag`, for its notes: each downloads that
     Version's program from its own Release with Python (on every Ubuntu, and all the program needs) and runs it with
     sudo, so a line installs exactly its Version (spec #565, "The two lines"). -I, as in the helper's service: neither
     part imports anything from the terminal's folder, whatever lies there (#706)."""
     url = f'https://github.com/{repo}/releases/download/{tag}/{PROGRAM_FILE}'
     fetch = f'python3 -I -c "import urllib.request; urllib.request.urlretrieve(\'{url}\', \'{PROGRAM_FILE}\')"'
     return '\n'.join([
-        "<!-- INSTALLER LINES (spec #565): keep both lines as they are when rewriting the notes. -->",
+        "<!-- INSTALLER LINES (spec #565): keep both lines as they are when changing the notes. -->",
         'On Linux with Docker already installed, copy this line into a terminal and type your password when asked:', '',
         '```sh', f'{fetch} && sudo python3 -I {PROGRAM_FILE} install {tag}', '```', '',
         'To remove KaijuFlow, copy this line. It keeps `~/kaijuflow` with your settings, so the install line puts '
@@ -236,10 +217,8 @@ def step_draft(env, root, command):
     with open(os.path.join(root, COMPOSE_FILE), encoding='utf-8') as f:
         compose, altmount = version_compose(f.read(), number, kaijuflow)
     commit = env['GITHUB_SHA']
-    since = last_published_version(number, releases)
     repo, tag = env['GITHUB_REPOSITORY'], 'v' + number
-    notes = draft_notes(number, test, since, merged_pull_requests(root, since, commit, command))
-    notes = notes.replace(INSTALLER_PLACE, installer_lines(repo, tag))
+    notes = release_notes(number, test, written_notes(number, root), repo)
     files = {COMPOSE_FILE: compose.encode()}  # the Release's files: the bytes fingerprinted are the bytes attached
     for name in (PROGRAM_FILE, RESCUE_FILE):
         try:
@@ -262,7 +241,7 @@ def step_draft(env, root, command):
                  *(os.path.join(folder, name) for name in files)])
     if r.returncode != 0:
         raise Failed(f'gh could not make the draft Release of {tag}: {r.stderr.strip()}')
-    print(f'Version {number}: draft Release made ({kaijuflow}); the lead rewrites its notes, the owner publishes it.')
+    print(f'Version {number}: draft Release made ({kaijuflow}), with its written notes.')
 
 
 def published_image(number, env, command):
