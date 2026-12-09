@@ -44,7 +44,7 @@ class ThisRepoTest(CopyCase):
 
     def test_the_copy_names_the_lairs_tools_only_where_its_code_needs_the_path(self):  # #718's review
         cleancopy.make('0.2.0', folder=self.app)
-        naming = subprocess.run(['git', '-C', self.app, 'grep', '-l', '-i', '-E', r'brain tools|brainreport|tools/brain'], capture_output=True, text=True).stdout.split()
+        naming = subprocess.run(['git', '-C', self.app, 'grep', '-l', '-i', '-E', r'brain tools|brainreport|tools\\?/brain'], capture_output=True, text=True).stdout.split()
         self.assertEqual(sorted(naming), ['release/test_publishversion.py', 'scripts/big-test.mjs', 'scripts/upstream-guard.mjs', 'tests/unit/big-test.test.ts'])
 
     def test_the_copy_holds_nothing_on_the_word_list_and_no_email_address(self):  # #757
