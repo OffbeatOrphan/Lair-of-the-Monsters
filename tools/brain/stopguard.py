@@ -17,9 +17,16 @@ Refused, through every wrapper and shell the guard reads:
   `kf-suite-lock` started); a pattern, a unit only known when it runs, or one on another machine (`-H`, `-M`) is not. And
   what stops everything: `systemctl isolate|exit|poweroff|reboot|suspend|...`, `shutdown`, `reboot`, `poweroff`, `halt`,
   `telinit`, `init <n>`, `loginctl kill-*|terminate-*`. Reading a unit (`status`, `show`, `list-units`) passes.
+- herdr: `pane close`, `tab close`, `agent send-keys` and `pane send-keys` (Escape or Ctrl-C stops an agent), and `pane run` of a
+  stop, aimed at a pane that is not the session's own: its own pane, or a helper's that it started (`kf-agent`'s record names
+  the session as its lead; rules.md, "Finished agents' panes close at once"); a tab, only when every pane in it is. herdr is
+  read when such a command comes; a pane it does not list, or herdr not read, is not its own. Always: `workspace close`,
+  `session stop|delete`, `server stop`, and a command for another herdr session or machine (`--session`, `--remote`).
 """
+import json
 import os
 import re
+import subprocess
 
 import appguard
 import shellread
@@ -44,6 +51,10 @@ SYSTEMCTL_VALUES = {'-s', '--signal', '-H', '--host', '-M', '--machine', '-t', '
                     '--preset-mode', '--message', '--when', '--drop-in', '--timestamp', '--check-inhibitors'}
 ELSEWHERE = re.compile(r'-[HM]|--(?:host|machine)(?:=.*)?', re.S)  # a unit on another machine or container
 UNIT_TYPES = ('.service', '.scope', '.socket', '.timer', '.target', '.slice', '.mount', '.automount', '.swap', '.path', '.device')
+HERDR_CLOSES = {('pane', 'close'), ('tab', 'close'), ('agent', 'send-keys'), ('pane', 'send-keys'), ('pane', 'run')}
+HERDR_ALL = {('workspace', 'close'), ('session', 'stop'), ('session', 'delete'), ('server', 'stop')}  # every session's panes
+RECORDS = '~/kaijuflow-notes/agents'  # kf_agent_record.py's folder, written out: a guard that cannot start lets every command through
+SECONDS = 5  # for one answer of herdr; the guard has 20 in all
 HELP = {'--help', '-h', '--version', '-V'}  # a stopping command's help page or version: it stops nothing
 # A word on a line that may stop something: a shell fed from stdin, or a command only known when it runs, on such a line may be it.
 STOP_WORD = re.compile(r'(?<![\w.-])(?:pkill|killall5?|skill|snice|xkill|kill|fuser|systemctl|herdr)(?![\w.-])')
@@ -53,8 +64,53 @@ class Own:
     """What is the session's own: `root`, the PID of the Claude process the hook runs for (what descends from it is the
     session's work; None: nothing is), and `session`, its session id. `proc` is where the processes are read."""
 
-    def __init__(self, root=None, session=None, proc='/proc'):
+    def __init__(self, root=None, session=None, proc='/proc', panes=None, leads=None):
+        """`panes` (herdr's, as herdr() gives them) and `leads` ({a helper's name: its lead's session}) are read when needed
+        unless given."""
         self.root, self.session, self.proc = root, session, proc
+        self.read_panes, self.leads = panes, leads
+
+    @staticmethod
+    def herdr():
+        """herdr's panes now: [{'pane_id', 'tab_id', 'session': its agent's session id, 'name': its agent's name}]; None
+        when herdr cannot be read."""
+        def ask(*command):
+            done = subprocess.run(['herdr', *command], capture_output=True, text=True, timeout=SECONDS, stdin=subprocess.DEVNULL)
+            return json.loads(done.stdout)['result'] if done.returncode == 0 else None
+        try:
+            panes, agents = ask('pane', 'list'), ask('agent', 'list')
+            names = {a['pane_id']: a.get('name') for a in agents['agents']}
+            return [{'pane_id': p['pane_id'], 'tab_id': p.get('tab_id'), 'session': (p.get('agent_session') or {}).get('value'),
+                     'name': names.get(p['pane_id'])} for p in panes['panes']]
+        except TimeoutError:  # the guard's own clock (an OSError too): it refuses the call
+            raise
+        except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError):
+            return None
+
+    def panes(self):
+        if self.read_panes is None:
+            self.read_panes = self.herdr() or []
+        return self.read_panes
+
+    def lead_of(self, name):
+        """The session that started the helper `name` with `kf-agent` (its record's lead), or None."""
+        if self.leads is not None:
+            return self.leads.get(name)
+        try:
+            with open(os.path.join(os.path.expanduser(RECORDS), re.sub(r'[^A-Za-z0-9._-]', '_', name) + '.json'), encoding='utf-8') as f:
+                return json.load(f).get('lead')
+        except (OSError, ValueError, AttributeError):
+            return None
+
+    def pane_is_own(self, target):
+        """Whether the herdr pane `target` (its id, or its agent's name) is the session's own or a helper's it started."""
+        found = [p for p in self.panes() if target in (p['pane_id'], p['name'])]
+        return bool(self.session and found) and all(
+            p['session'] == self.session or p['name'] and self.lead_of(p['name']) == self.session for p in found)
+
+    def tab_is_own(self, tab):
+        panes = [p['pane_id'] for p in self.panes() if p['tab_id'] == tab]
+        return bool(panes) and all(self.pane_is_own(p) for p in panes)
 
     def parent(self, pid):
         """The PID of `pid`'s parent, read now; None when it cannot be read."""
@@ -153,11 +209,36 @@ class Stop:
             return REFUSE
         if name == 'systemctl':
             return self.systemctl(words[1:])
+        if name == 'herdr':
+            return self.herdr(words[1:], cwd)
         if name in EVERYTHING or name == 'init' and words[1:]:
             return REFUSE
         if name == 'loginctl' and any(re.match(r'(?:kill|terminate)-|poweroff|reboot|halt|suspend|hibernate', w) for w in words[1:]):
             return REFUSE
         return None
+
+    def herdr(self, args, cwd):
+        """`herdr <args>`: closing or interrupting a pane refused unless it is the session's own (or its helper's)."""
+        elsewhere, rest = False, list(args)
+        while rest and rest[0].startswith('-'):
+            option = rest.pop(0)
+            if re.fullmatch(r'--(?:session|machine|remote)(?:=.*)?', option, re.S):
+                elsewhere = True
+                rest = rest[1:] if '=' not in option else rest
+        command = tuple(rest[:2])
+        if command in HERDR_ALL:
+            return REFUSE
+        if command not in HERDR_CLOSES or {'--help', '-h'} & set(rest):
+            return None
+        positionals = [w for w in rest[2:] if not w.startswith('-')]
+        target, text = (positionals or [''])[0], ' '.join(positionals[1:])
+        if command == ('pane', 'run') and not STOP_WORD.search(text):
+            return None
+        own = target and not elsewhere and not appguard.BLIND.search(target) and (
+            self.own.tab_is_own(target) if command == ('tab', 'close') else self.own.pane_is_own(target))
+        if not own:
+            return REFUSE
+        return self.line(text, cwd) if command == ('pane', 'run') else None
 
     def systemctl(self, args):
         """`systemctl <args>`: a stop refused unless every unit it names is the session's own."""

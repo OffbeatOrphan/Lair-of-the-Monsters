@@ -179,5 +179,45 @@ class FuserTest(StopCase):
         self.assertPasses('fuser 8479/tcp', 'fuser -v -n tcp 8080', 'fuser -m /mnt/x')
 
 
+def pane(pane_id, tab, session=None, name=None):
+    """One pane as stopguard.Own reads it from herdr: its agent's session and name, if any."""
+    return {'pane_id': pane_id, 'tab_id': tab, 'session': session, 'name': name}
+
+
+class HerdrTest(StopCase):
+    """A herdr command that closes or interrupts a pane passes only for the session's own pane or a helper it started."""
+
+    def setUp(self):
+        super().setUp()
+        panes = [pane('wH:p1', 'wH:t1', 'lead-session'), pane('wA:p2', 'wA:t2', 'helper-1', 'build-1'),
+                 pane('w7:p3', 'w7:t3', 'other-lead'), pane('wA:p4', 'wA:t4', 'helper-2', 'build-2'),
+                 pane('wA:p5', 'wA:t5', 'helper-3', 'build-3'), pane('wA:p6', 'wA:t5', 'other-lead'), pane('wA:p7', 'wA:t7')]
+        leads = {'build-1': 'lead-session', 'build-2': 'other-lead', 'build-3': 'lead-session'}
+        self.own = stopguard.Own(root=os.getpid(), session='lead-session', panes=panes, leads=leads)
+
+    def test_a_lead_closing_or_interrupting_its_own_helpers_passes(self):
+        self.assertPasses('herdr pane close wA:p2', 'herdr tab close wA:t2', 'herdr agent send-keys build-1 esc',
+                          'herdr agent send-keys wA:p2 C-c', 'herdr pane send-keys wA:p2 Enter', 'herdr pane close wH:p1',
+                          "herdr pane run wA:p2 'npm test'")
+
+    def test_closing_or_interrupting_another_sessions_pane_is_refused(self):
+        self.assertRefused('herdr pane close w7:p3', 'herdr pane close wA:p4', 'herdr pane close wA:p7', 'herdr pane close wZ:p9',
+                           'herdr tab close w7:t3', 'herdr tab close wA:t5', 'herdr agent send-keys build-2 esc',
+                           'herdr agent send-keys w7:p3 C-c', 'herdr pane send-keys wA:p4 C-c', 'herdr workspace close wA',
+                           'herdr session stop default', 'herdr session delete old', 'herdr server stop', 'herdr pane close "$p"',
+                           'herdr pane close', 'herdr --session other pane close wA:p2', "herdr pane run w7:p3 'pkill node'",
+                           'timeout 9 herdr pane close w7:p3', "bash -c 'herdr tab close w7:t3'")
+
+    def test_with_herdr_not_read_nothing_is_its_own(self):
+        self.own = stopguard.Own(root=os.getpid(), session='lead-session', panes=None, leads={})
+        self.own.herdr = lambda: None
+        self.assertRefused('herdr pane close wA:p2')
+
+    def test_reading_and_prompting_panes_passes(self):
+        self.assertPasses('herdr agent list', 'herdr pane list', 'herdr pane read w7:p3', 'herdr agent read build-2',
+                          'herdr agent wait build-2 --status idle', 'herdr tab list', 'herdr agent prompt build-2 "go on"',
+                          'herdr pane get w7:p3', 'herdr --help', "herdr pane run w7:p3 'ls'")
+
+
 if __name__ == '__main__':
     unittest.main()
