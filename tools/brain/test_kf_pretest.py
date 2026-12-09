@@ -209,6 +209,26 @@ class Pretest(unittest.TestCase):
         self.assertEqual(self.asked(), ['--state', f'--if-free {sha} -- npm run check'])
         self.assertIn('does not merge with main', self.logged())
 
+    def test_only_a_clean_branch_is_tested_and_never_mains_checkout_kf_merges_folders_or_a_detached_one(self):
+        merging = self.worktree('KF-merge/check', 'merging')
+        detached = self.worktree('KF-wt-detached', 'gone')
+        self.git(detached, 'switch', '-q', '--detach')
+        self.tick()
+        self.commit(self.main, 'src/app.txt', 'main, not pushed\n')
+        self.commit(merging, 'src/app.txt', 'merging\n')
+        self.commit(detached, 'src/app.txt', 'detached\n')
+        sha = self.commit(self.wt, 'src/app.txt', 'new\n')
+        self.write('code/KF-wt-work/notes.txt', 'not committed\n')
+        self.tick()
+        self.assertEqual(self.asked(), [])  # nothing to test: the machine was not even asked how busy it is
+        os.remove(f'{self.wt}/notes.txt')
+        self.tick()
+        self.wait_log('passed')
+        self.tick()
+        self.wait_log('passed', 2)
+        self.assertEqual(self.asked(), ['--state', f'--if-free {sha} -- npm run check', '--state',
+                                        f'--if-free {sha} -- npm run test:a4'])
+
 
 if __name__ == '__main__':
     unittest.main()

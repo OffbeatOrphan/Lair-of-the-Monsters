@@ -59,9 +59,12 @@ def save(state):
 def worktrees():
     """(folder, branch, newest commit) of each worktree of REPO on a branch."""
     found, here = [], {}
+    merging = os.path.join(os.path.dirname(os.path.realpath(REPO)), 'KF-merge') + os.sep  # kf-merge's own folders
     for line in (git(REPO, 'worktree', 'list', '--porcelain') or '').splitlines() + ['']:
         if not line:
-            if here.get('branch', '').startswith('refs/heads/'):
+            folder = os.path.realpath(here.get('worktree', REPO))
+            if (here.get('branch', '').startswith('refs/heads/') and folder != os.path.realpath(REPO)
+                    and not folder.startswith(merging)):
                 found.append((here['worktree'], here['branch'][len('refs/heads/'):], here['HEAD']))
             here = {}
         else:
@@ -132,6 +135,8 @@ def tick():
         known = state['worktrees'].get(folder)
         if known and known['head'] == head:
             continue
+        if not os.path.isdir(folder) or git(folder, 'status', '--porcelain') != '':
+            continue  # looked at again once all of it is committed
         if subprocess.run(['git', 'merge-base', '--is-ancestor', head, base], capture_output=True).returncode == 0:
             state['worktrees'][folder] = {'head': head, 'branch': branch, 'commit': head, 'since': time.time(), 'commands': []}
             continue  # main holds it already
