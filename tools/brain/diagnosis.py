@@ -34,6 +34,12 @@ RULES = os.path.join(HERE, 'masking-rules.json')
 LIST_OWN = ('list_filter', 'list_sort', 'regeneration_group', 'list_build', 'head_start', 'list')
 EVENTS = ('played', 'play_failed')
 SEARCH_LINES = ('search',)  # Kaiju Search's evidence lines (dev switch only, #285): no step, so never where it failed
+
+
+def _stream_went_on(s):
+    """A video proxy line (#770) that says the stream went on or ended well: never where a play failed (#778). A
+    `stream_end` that is not ok (`quiet`, `altmount_error`) is the stream failing, so it can be."""
+    return s.get('step') == 'stream_reconnect' or (s.get('step') == 'stream_end' and s.get('ok'))
 FAILED_LINE = re.compile(r'❌ (?:Failed: (?P<a>.*)|Stream failed \[\d+/\d+\] .*?: (?P<b>AltMount .*|.*))$')
 NEAR_S = 2  # a KaijuFlow failure line belongs to the failed step it is this near to (builds before play_failed)
 
@@ -113,7 +119,7 @@ def failures(ev):
                     'reason': _reason(ev, release, step)})
     if out and not wrong_video:
         return out
-    steps = [s for s in ev.steps if br.step_name(s) not in LIST_OWN + EVENTS + SEARCH_LINES]  # the last step line
+    steps = [s for s in ev.steps if br.step_name(s) not in LIST_OWN + EVENTS + SEARCH_LINES and not _stream_went_on(s)]
     step = steps[-1] if steps else None
     kind = play_kind or ('slow play' if o.get('slow') else br.current_name(ev.meta.get('kept_because')) or 'fail')
     reason = o.get('why') or '' if play_kind else ''
