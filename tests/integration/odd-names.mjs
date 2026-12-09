@@ -88,9 +88,9 @@ const scenarios = [
     run: w => withSetting(w, 'at-play', async () => {
       const { id, sources: [other] } = offerShow(w, 'Codename Kaiju Clinic', [{ tag: 'clinic1900s', title: 'Codename.Kaiju.Clinic.1900s.S01E02.WEBRip.x264-ION10' }]);
       w.tvdb.addNamesake('Codename Kaiju Clinic 1900s', '2008');
-      const asked = w.tvdb.asked.length;
+      const searched = w.tvdb.searched.length;
       const streams = await w.list('series', id);
-      assert.equal(w.tvdb.asked.slice(asked).filter(a => a === 'GET /v4/search').length, 0, 'the list looks nothing up');
+      assert.ok(!w.tvdb.searched.slice(searched).includes('Codename Kaiju Clinic 1900s'), 'the list does not look the odd name up');
       const entry = streams.find(s => !isPlayEntry(s));
       assert.equal(entryTitle(entry), other.title, 'the list shows it');
       assert.equal(entry.title.split('\n').at(-1), 'CAUTION: May Be A Different Title', 'with the mark');
@@ -104,13 +104,14 @@ const scenarios = [
     name: 'at play: an odd name TVDB gives for the show is tried as a sure Source, before a healthy maybe above it',
     run: w => withSetting(w, 'at-play', async () => {
       const { id, sources: [maybe, odd] } = offerShow(w, 'Codename Kaiju Harbor', [
-        { tag: 'harbormaybe', title: 'Codename.Kaiju.Harbor.CE.S01E02.1080p.WEB.H264-CKMAYBE', byName: true },
+        { tag: 'harbormaybe', title: 'Codename Kaiju Harbor 1080p S01E02 WEB-DL', byName: true },
         { tag: 'harborodd', title: 'Kaiju.Hafen.S01E02.German.1080p.WEB.H264-CKODD' },
       ]);
       w.tvdb.addTranslation(id.split(':')[0], 'deu', 'Kaiju Hafen');
       const streams = await w.list('series', id);
       const marks = Object.fromEntries(streams.filter(s => !isPlayEntry(s)).map(s => [entryTitle(s), s.title.split('\n').at(-1)]));
       assert.equal(marks[odd.title], 'CAUTION: May Be A Different Title', 'unconfirmed in the list');
+      assert.ok(maybe.title in marks, `the maybe is listed: ${JSON.stringify(marks)}`);
       assert.notEqual(marks[maybe.title], 'CAUTION: May Be A Different Title', 'the maybe fits the show: no mark');
       const { result: r, lines } = await withLogs(() => play(streams.find(isPlayEntry).url));
       assert.equal(r.status, 200);

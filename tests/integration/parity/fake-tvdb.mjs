@@ -11,7 +11,7 @@
 // Contract: { url, key, addShow(imdbId, name, episodes[{ season, episode, aired, absolute? }], native?), addTranslation(imdbId, language, name), addNamesake(name, year)
 // (TVDB's search by name finds another show of that name), holdSearch(ms) (its search by name answers that late; 0 at
 // once), hide(imdbId) (TVDB finds no show
-// under it, captured or added, until the returned undo), asked[], logins[] (each login's body) }. TVDB_SUBSCRIBER is a subscriber key that logs in only with its PIN.
+// under it, captured or added, until the returned undo), asked[], searched[] (each search by name's query), logins[] (each login's body) }. TVDB_SUBSCRIBER is a subscriber key that logs in only with its PIN.
 
 const TOKEN = 'synthetic-tvdb-token';
 export const TVDB_KEY = 'synthetic-tvdb-key';
@@ -60,6 +60,7 @@ export async function createFakeTvdb(listen, captures = {}) {
   const namesakes = []; // { id, name, year }: other shows a search by name finds (addNamesake)
   const byId = new Map();
   const asked = [];
+  const searched = []; // each search by name's query, as asked
   const logins = []; // each login's body, as sent
   let nextId = 900001;
   let searchHoldMs = 0; // holdSearch
@@ -97,6 +98,7 @@ export async function createFakeTvdb(listen, captures = {}) {
     // SearchResult (its documented layout: no capture holds one, as the key is private); none for any other name.
     if (path === '/v4/search') {
       if (searchHoldMs > 0) await new Promise(r => setTimeout(r, searchHoldMs));
+      searched.push(u.searchParams.get('query') ?? '');
       const query = (u.searchParams.get('query') ?? '').toLowerCase();
       // An added show is found by its name or one of its translations (addTranslation), listing those.
       const found = [...shows.values()].filter(s => s.name.toLowerCase() === query || Object.values(s.translations ?? {}).some(t => t.toLowerCase() === query))
@@ -128,6 +130,7 @@ export async function createFakeTvdb(listen, captures = {}) {
     url,
     key: TVDB_KEY,
     asked,
+    searched,
     logins,
     /** A show TVDB knows under this IMDB id, with its episodes ({ season, episode, aired: 'YYYY-MM-DD' }). */
     hide(imdbId) {
