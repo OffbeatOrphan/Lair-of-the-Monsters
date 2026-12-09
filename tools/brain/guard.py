@@ -27,8 +27,9 @@ not judged as commands but still may not name the test folder (as `python3 -c` m
 `$( )` and backticks in the body of a bare heredoc (`<<EOF`) run before the text is read, so they are judged; under a quoted
 marker (`<<'EOF'`) they are plain text. In a command that bash finds broken (a quote never closed, a heredoc never ended) each
 line from there on is judged alone as well. Each command is judged from the word it runs: env assignments, redirects and the
-plain wrappers `env`, `command`, `time`, `nohup`, `sudo` before it are skipped (`GIT_TRACE=1 git push --tags`), and the
-command string of `bash -c` (`sh -c`, ...) is judged as a command line of its own.
+plain wrappers `env`, `command`, `time`, `nohup`, `sudo` and `ck-owner` (the owner's key, which appguard.py refuses to agents
+anyway) before it are skipped (`GIT_TRACE=1 git push --tags`), and the command string of `bash -c` (`sh -c`, `fish -c`, ...,
+appguard.SHELLS) is judged as a command line of its own.
 A call the guard itself fails on (too deeply nested, over SECONDS, a bug) is refused: a crash would let it through.
 Known limits (a guardrail against slips, not a sandbox): paths and words built at run time (`$(...)` output, variables, an
 array run as a command, globs over the folder's name, symlinks inside the repo), `pushd`, a `cd` in a subshell taken as lasting,
@@ -40,8 +41,8 @@ commit (`gh api .../actions/runs?head_sha=...`, `gh run list --commit`) with `pr
 check runs (retro of #394), and `gh pr checks`, which ends in an error while a check runs (#683);
 `gh run view <id> --log` and a plain `gh run list` stay allowed. The `gh` calls it refused
 on gh 2.46 all work on gh 2.106.0 (2026-12-02, retro of #394), so it no longer refuses them.
-Also refused, naming the rule "Only the owner publishes a Version" (ADR 0018, #525; agents push with the owner's GitHub
-account, so GitHub does not stop them): a push of a Version tag (`v0.1.0`, `refs/tags/v*`, `tag v*`, deleting one too) or
+Also refused, naming the rule "Only the owner publishes a Version" (ADR 0018, #525; since the key lock the agents' GitHub key
+cannot write to the app's public repo, but it still writes to this one, so the guard is the door here): a push of a Version tag (`v0.1.0`, `refs/tags/v*`, `tag v*`, deleting one too) or
 of every tag (`--tags`, `--follow-tags`, `--mirror`, `push.followTags`), any push after `git tag v*` on the same line,
 `gh release create` without `--draft` (a pre-release is a Test Version, published too), `gh release edit --draft=false`
 or `--prerelease=false`, `gh workflow run` of the publishing workflow (`Publish a Version`, `publish-version.yml`, #559),
@@ -160,8 +161,9 @@ def _words(segment):
 ASSIGNMENT = re.compile(r'[A-Za-z_]\w*=')
 # The plain wrappers that run the command after them, each with its options that take a value.
 WRAPPERS = {'env': {'-u', '--unset', '-C', '--chdir', '-S', '--split-string'}, 'command': set(), 'nohup': set(),
-            'time': {'-f', '--format', '-o', '--output'}, 'sudo': {'-u', '-g', '-C', '-D', '-h', '-p', '-r', '-t', '-U', '-T'}}
-SHELL_C = {'bash', 'sh', 'zsh', 'dash', 'ksh'}  # `<shell> -c '<cmd>'` runs <cmd>
+            'time': {'-f', '--format', '-o', '--output'}, 'sudo': {'-u', '-g', '-C', '-D', '-h', '-p', '-r', '-t', '-U', '-T'},
+            'ck-owner': set()}  # the owner's key for the app's repo (appguard.py refuses it too): what it runs is judged
+SHELL_C = appguard.SHELLS  # `<shell> -c '<cmd>'` runs <cmd>
 
 
 def _command(words):
@@ -428,7 +430,7 @@ def _pushes_kaijuflow_image(words):
     return False
 
 
-SHELLS = {'bash', 'sh', 'zsh', 'dash', 'ksh', 'fish', 'ssh', 'eval', 'xargs', 'source', 'exec'}  # a heredoc they read runs
+SHELLS = {*appguard.SHELLS, 'ssh', 'eval', 'xargs', 'source', 'exec'}  # a heredoc they read runs
 DATA = {'cat', 'tee', 'git', 'gh'}  # a heredoc they read is stored, printed or sent as text (a commit message, a PR body)
 SCRIPTS = {'python', 'python3', 'node'}  # with `-`, a heredoc they read is a script
 
