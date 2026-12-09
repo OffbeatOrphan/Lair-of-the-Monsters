@@ -200,7 +200,7 @@ export function createPlayStreamRoutes(deps: PlayDeps): Router {
   }
 
   /** The code of an upstream request given up as quiet before it answered. */
-  const QUIET_CODE = 'KF_UPSTREAM_QUIET';
+  const QUIET_CODE = 'UPSTREAM_QUIET';
   /** Upstream answers given up as quiet (no data for UPSTREAM_QUIET_MS): their stream failed because the link was quiet. */
   const quietUpstreams = new WeakSet<http.IncomingMessage>();
 
