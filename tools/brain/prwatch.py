@@ -61,6 +61,7 @@ FIELDS = 'baseRefName,headRefName,headRefOid,isDraft,mergeable,state,statusCheck
 PASSED = ('SUCCESS', 'NEUTRAL', 'SKIPPED')
 REFUSED = 'Resource not accessible by personal access token'  # GitHub, to a key that may not read what was asked
 UNREADABLE = 'checksUnreadable'  # in read_pr's answer, for checks the key may not read (#810)
+UNREAD = 'this key may not read its check results on GitHub'
 
 
 class GhError(Exception):
@@ -192,7 +193,7 @@ def waiting(run_gh=gh, runs_root=needscheck.RUNS, repo=needscheck.REPO):
     for pr in sorted(json.loads(run_gh(['pr', 'list', '--state', 'open', '--limit', '1000', '--json', 'number,title'])), key=lambda p: p['number']):
         n = pr['number']
         for left in (2, 1, 0):
-            answer = json.loads(run_gh(['pr', 'view', str(n), '--json', FIELDS]))
+            answer = read_pr(n, run_gh)
             try:
                 why = needscheck.needs(n, answer['headRefOid'], run_gh, runs_root, repo)
                 break
@@ -203,7 +204,7 @@ def waiting(run_gh=gh, runs_root=needscheck.RUNS, repo=needscheck.REPO):
             continue
         v, base = judge(answer, locks, run_gh)[0], answer['baseRefName']
         not_yet = (f'it clashes with {base}' if answer['mergeable'] == 'CONFLICTING' else f"its tests failed: {', '.join(v[1])}" if v[0] == 'red'
-                   else 'its tests are still running' if v[0] == 'running' else None)
+                   else 'its tests are still running' if v[0] == 'running' else UNREAD if v[0] == 'unreadable' else None)
         (later if not_yet else ready).append({'pr': n, 'title': pr['title'], 'sha': answer['headRefOid'], 'branch': answer['headRefName'],
                                               'base': base, 'draft': answer['isDraft'], 'why': why, 'not_yet': not_yet})
     return ready, later
@@ -304,7 +305,7 @@ def main(argv, run_gh=gh, sleep=time.sleep, clock=time.monotonic, run_git=git, r
         head = sha
         if v[0] == 'unreadable':  # it never becomes readable: nothing to wait for
             then = f'; kf-merge runs its tests before it merges it (tools/brain/kf-merge {pr})' if locks.get(PRIVATE) is True else ''
-            print(f'PR #{pr} CANNOT TELL at {sha}{draft}: this key may not read its check results on GitHub{then}', flush=True)
+            print(f'PR #{pr} CANNOT TELL at {sha}{draft}: {UNREAD}{then}', flush=True)
             return 6
         if v[0] == 'green' and answer.get('mergeable') == 'UNKNOWN' and answer.get('state') == 'OPEN':
             # GitHub works this out anew after each merge to the base, asked by this very look; a merged PR stays UNKNOWN
