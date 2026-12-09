@@ -56,7 +56,6 @@ GAP = '[^a-z0-9]{0,6}'
 SHORTEST_KEY = 10  # as backup.sh: a shorter value is a setting or a common word
 SHORT, RUN = 6, 8  # in a binary file, a match under SHORT letters counts only in RUN readable ones: else it is there by chance
 DEEPEST = 8
-SMALL = {'the', 'and', 'for', 'with', 'from'}  # in a private name of several words, never looked for alone
 
 
 @dataclasses.dataclass(frozen=True)
@@ -126,8 +125,8 @@ def _word_list():
 
 
 def _private_words():
-    """(names, parts, fine): the owner's whole names and addresses; each part of a name alone; and what holds such a part but is
-    someone else (`ok:` lines, a film or an actor)."""
+    """(names, parts, fine): the owner's whole names and addresses; each part of a name of one or two words alone (a longer one is
+    a project's, of ordinary words); and what holds such a part but is someone else (`ok:` lines, a film or an actor)."""
     names, fine = set(), []
     for key in ('user.name', 'user.email'):
         found = git(LAIR, 'config', '--get-all', key, ok=(0, 1)).decode().split('\n')
@@ -144,7 +143,7 @@ def _private_words():
     if not listed:
         raise CannotRun(f'the list of private words ({PRIVATE_WORDS}) is missing or empty')
     names = {n.strip() for n in (*names, *listed)} - {'', *STAND_IN}
-    parts = {p for n in names if '@' not in n for p in n.split() if p.isalpha() and len(p) > 2 and p.lower() not in SMALL}
+    parts = {p for n in names if '@' not in n and len(n.split()) < 3 for p in n.split() if p.isalpha() and len(p) > 2}
     whole = {n for n in names if n not in parts}
     whole |= {' '.join(reversed(n.split())) for n in whole if '@' not in n}
     return whole, parts, fine

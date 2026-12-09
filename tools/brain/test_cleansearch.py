@@ -212,13 +212,13 @@ class FilesAndTextTest(SearchCase):
             with self.subTest(text):
                 self.assertEqual(self.found(name, text), [])
 
-    def test_a_small_word_in_a_private_name_is_not_looked_for_alone(self):
-        """A private name such as a project's can hold "the", which is on every line (#754)."""
+    def test_a_private_name_of_three_words_is_looked_for_only_whole(self):
+        """A project's name, of ordinary words that are on every page (#754). A person's, of two words, is looked for word by word."""
         with open(os.path.join(self.home, cleansearch.PRIVATE_WORDS[2:]), 'a') as f:
-            f.write('Gigan and The Zorb\n')
-        self.assertEqual(search(Text('the notes', 'The play starts sooner, and the list too')), [])
-        self.one(search(Text('the notes', 'for zorb')), 'a part of a private name')
-        self.assertIn('the notes:1: a private name', search(Text('the notes', 'gigan-and-the-zorb')))
+            f.write('The Humming Zorb\nGigan Hale\n')
+        self.assertEqual(search(Text('the notes', 'The play starts, humming')), [])
+        self.one(search(Text('the notes', 'the-humming-zorb')), 'the notes:1: a private name')
+        self.one(search(Text('the notes', 'for Hale')), 'a part of a private name')
 
     def test_a_word_written_another_way_is_found(self):
         for text in ('mothra%20wing', 'mothra&#45;wing', 'mothra​wing', 'ｍｏｔｈｒａwing', 'mothra\n// wing', "'mothra' + 'wing'"):
