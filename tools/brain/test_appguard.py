@@ -377,6 +377,93 @@ class AnotherRepoMadePublicTest(AppGuardCase):
                      f'gh api repos/{lair}/transfer -f new_owner=OffbeatOrphan -f new_name=codename-kaiju', why='without the check before a push')
 
 
+class OwnersKeyTest(AppGuardCase):
+    """The owner's own key for the app's public repo is locked with their passphrase; `ck-owner` unlocks it for one command. The
+    agents' key cannot write there, so only the owner types it, with `!` before it."""
+    CK = 'ck-owner git -C ~/code/Codename-Kaiju push origin main'
+
+    def test_the_owner_is_handed_the_push_through_their_key(self):
+        for said in (appguard.REFUSE_OWNER, appguard.ONE_WAY, self.judge(DO, self.app)):
+            with self.subTest(said):
+                self.assertIn(f'`! {self.CK}`', said)
+
+    def test_an_agent_never_runs_it_in_any_form(self):
+        ck, full = self.CK, os.path.expanduser('~/.local/bin/ck-owner')
+        self.refuses(ck, f'ck-owner gh release list -R {APP}', 'ck-owner true', f'{full} git status', '~/.local/bin/ck-owner true', '"$HOME/.local/bin/ck-owner" true',
+                     f'! {ck}', f'CK_OWNER_TOKEN_FILE=x {ck}', f'env {ck}', f'env -u X {ck}', f'sudo {ck}', f'command {ck}', f'exec {ck}', f'nohup {ck}', f'time {ck}',
+                     f'timeout 60 {ck}', f'eval {ck}', f"sh -c '{ck}'", f'bash -c "{ck}"', f'bash -lc "cd /tmp && {ck}"', f'bash {full} true', f'. {full} true',
+                     f'source {full} true', f'true; {ck}', f'cd /tmp && {ck}', f'false || {ck}', f'echo x | {ck}', f'echo "$({ck})"', f'if true; then {ck}; fi',
+                     'c=ck-owner; $c true', f'c={full}; "$c" true', 'export C=ck-owner; ${C} true', f'xargs {ck} < /dev/null', f'find . -exec {ck} \\;',
+                     '$(command -v ck-owner) true', 'ck-owner', why='Only the owner types `ck-owner`')
+
+    def test_a_wrapper_before_it_when_it_is_only_known_as_it_runs(self):
+        self.refuses('exec $(which ck-owner) true', 'exec "$(command -v ck-owner)" true', 'env "$(command -v ck-owner)" true', 'sudo $(which ck-owner) true',
+                     'nohup `which ck-owner` true', 'time $(which ck-owner) true', 'x=$(which ck-owner); exec $x true', 'x=$(which ck-owner); env "$x" true',
+                     'x=$(which ck-owner); timeout 9 $x true', 'eval "$(echo ck-owner)"', 'eval $(echo ck-owner) true', 'sudo -u brain timeout 9 $(which ck-owner) true',
+                     why='Only the owner types `ck-owner`')
+        self.allows('sudo -u "$USER" cat x; grep ck-owner x', 'timeout 9 "$(git rev-parse --show-toplevel)/x.sh"; echo ck-owner', 'command -v "$(echo ck-owner)"',
+                    'xargs grep -n ck-owner < /dev/null', 'find . -name ck-owner', 'env FOO=1 "$PY" x.py # ck-owner')
+
+    def test_a_name_with_a_wildcard_or_written_in_escapes(self):
+        full = os.path.expanduser('~/.local/bin')
+        self.refuses('~/.local/bin/ck-owne? true', '~/.local/bin/ck-[o]wner true', f'{full}/ck-owne* true', 'ck-own?r true', f'{full}/ck-o*r {DO}',
+                     'env ~/.local/bin/ck-own?r true', 'bash ~/.local/bin/ck-o*r true', "$'\\x63k-owner' true", "$'ck\\x2downer' true", "sudo $'\\143k-owner' true",
+                     'c=ck-o; c+=wner; $c true', why='Only the owner types `ck-owner`')
+        self.allows('ls ~/.local/bin/ck-*', 'cat ~/.local/bin/ck-o*r', "echo $'ck-owner\\n'", 'c=ck-o; c+=wner; echo $c')
+
+    def test_code_or_a_text_that_git_runs(self):
+        self.refuses('python3 -c \'import os; os.system("ck-owner true")\'', 'python3 -c \'import subprocess; subprocess.run(["ck-owner","true"])\'',
+                     f'python3 -c "import os; os.system(\'ck-owner gh release create v9 -R {APP}\')"', 'perl -e \'exec "ck-owner", "true"\'',
+                     'node -e \'require("child_process").execSync("ck-owner true")\'', 'python3 - <<\'E\'\nimport os\nos.system("ck-owner true")\nE',
+                     "awk 'BEGIN { system(\"ck-owner true\") }'", "git rebase -x 'ck-owner gh release list' HEAD~1", 'git rebase -x ck-owner HEAD~1',
+                     "git rebase --exec='ck-owner true' HEAD~1", "git submodule foreach 'ck-owner gh repo view'", why='Only the owner types `ck-owner`')
+        self.allows('python3 -c \'print(open("/home/x/.local/bin/ck-owner").read())\'', 'python3 -c \'print("ck-owner")\'', "awk '/ck-owner/' README.md",
+                    "git rebase -x 'npm test' HEAD~1", 'git log --grep ck-owner', 'python3 tools/brain/x.py ck-owner run',
+                    "python3 - <<'E'\nimport re\nprint(re.search(r'push|send-pack', open('x').read()), 'ck-owner')\nE",
+                    'python3 -c \'print({"command": "grep ck-owner x"})\'', "python3 - <<'E'\n# names `ck-owner`\nprint(1)\nE",
+                    "node -e 'console.log(`ck-owner`)'")
+
+    def test_a_git_alias_made_for_it(self):
+        self.refuses("git config alias.ko '!ck-owner'; git ko true", "git config --global alias.ko '!~/.local/bin/ck-owner git'",
+                     'git config alias.ko "!$(which ck-owner)"', why='Only the owner types `ck-owner`')
+        self.allows("git config alias.st status", 'git config --get alias.ko')
+
+    def test_a_shell_given_it_on_stdin_or_another_shell(self):
+        self.refuses("bash <<< 'ck-owner true'", 'bash -s <<< "ck-owner true"', 'echo ck-owner true | bash', 'echo ck-owner true | sh -s',
+                     "printf 'ck-owner true' | /bin/bash", "echo 'ck-owner true' | xargs -I{} sh -c {}", "echo 'ck-owner true' | xargs sh -c",
+                     "fish -c 'ck-owner true'", 'fish -c "true; ck-owner true"', why='Only the owner types `ck-owner`')
+        self.allows('echo true | bash', 'bash tools/brain/x.sh; grep ck-owner x', 'bash --version; grep ck-owner x', 'xargs -I{} grep ck-owner {} < /dev/null',
+                    "fish -c 'cat ~/.local/bin/ck-owner'")
+
+    def test_its_locked_key_or_a_copy_of_it(self):
+        self.refuses('gpg --decrypt ~/.config/ck-owner/token.gpg', f'GH_TOKEN=$(gpg -d ~/.config/ck-owner/token.gpg) gh release list -R {APP}',
+                     'gpg -d < "$HOME/.config/ck-owner/token.gpg"', 'cd ~/.config/ck-owner && gpg -d token.gpg', 'env gpg2 -d ~/.config/ck-owner/token.gpg',
+                     'ln -sf ~/.local/bin/ck-owner /tmp/x && /tmp/x true', 'cp ~/.local/bin/ck-owner /tmp/y; /tmp/y true', 'hash -p ~/.local/bin/ck-owner x; x true',
+                     'cp -r ~/.config/ck-owner /tmp/k', 'sudo /usr/bin/gpg -d ~/.config/ck-owner/token.gpg', 'flock /tmp/l "$(which ck-owner)" true',
+                     'cat ~/.config/ck-owner/token.gpg | gpg -d', 'install ~/.local/bin/ck-owner /tmp/x', 'rsync -a ~/.local/bin/ck-owner /tmp/', why='Only the owner types `ck-owner`')
+        self.allows('ls -la ~/.config/ck-owner/', 'stat ~/.config/ck-owner/token.gpg', 'gpg --list-keys', 'cp README.md /tmp/x # ck-owner', 'ln -s a b; grep ck-owner x')
+
+    def test_reading_or_naming_it_passes(self):
+        self.allows('cat ~/.local/bin/ck-owner', 'grep -n ck-owner tools/brain/README.md', 'git grep -n ck-owner', 'command -v ck-owner', 'ls -l ~/.local/bin/ck-owner',
+                    'echo "type: ! ck-owner git -C ~/code/Codename-Kaiju push origin main"', 'type ck-owner')
+
+    def test_a_shell_reading_it_or_given_its_name_passes(self):
+        self.allows("bash -c 'cat ~/.local/bin/ck-owner'", "sh -c 'head -5 ~/.local/bin/ck-owner'", "bash -lc 'ls -l ~/.local/bin/ck-owner'",
+                    "sh -c 'ls ~/.config/ck-owner'", 'bash -c "grep -n TOKEN ~/.local/bin/ck-owner"', 'bash -c "test -x ~/.local/bin/ck-owner"',
+                    'bash tools/brain/some.sh ck-owner')
+
+    def test_a_command_only_known_when_it_runs_is_judged_by_what_it_can_be(self):
+        """Naming ck-owner elsewhere on the line, in a grep, a message or a comment, does not refuse a command that starts with `$(`."""
+        self.allows('"$PY" -m unittest discover -s tools/brain -p \'test_appguard.py\'; grep -c ck-owner tools/brain/README.md',
+                    '$(git rev-parse --show-toplevel)/tools/brain/kf_wait_agent.py x; echo ck-owner',
+                    '`git rev-parse --show-toplevel`/node_modules/.bin/tsc --noEmit; grep ck-owner README.md', '$EDITOR README.md # ck-owner',
+                    '"$(git rev-parse --show-toplevel)/node_modules/.bin/tsx" x.ts; git grep -n ck-owner', '$(npm bin)/tsx x.ts && grep -rn ck-owner docs',
+                    'git commit -m "ck-owner"; "$(git rev-parse --show-toplevel)"/tools/run.sh', 'PY=python3; "$PY" x.py; grep ck-owner x.md')
+        self.refuses('x=$(which ck-owner); $x true', 'a=$(which ck-owner); b=$a; $b true', 'for c in ck-owner; do $c true; done', 'read c <<< ck-owner; $c true',
+                     'set -- ck-owner true; "$@"', 'a=(ck-owner true); "${a[@]}"', '"$(dirname x)/ck-owner" true', 'IFS=_; c=ck-owner_true; $c',
+                     why='Only the owner types `ck-owner`')
+
+
 class HookTest(AppGuardCase):
     def test_the_guard_as_claude_code_runs_it(self):
         for command, code in ((f'{DO} --no-verify', 2), (f'gh issue comment 5 -R {APP} -b {OLD}', 2), (f'gh issue comment 5 -R {APP} -b x', 0), ('git push origin fix-9', 0)):
