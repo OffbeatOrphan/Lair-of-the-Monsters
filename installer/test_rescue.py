@@ -41,7 +41,7 @@ class ServiceLaptop(FakeLaptop):
         elif argv[1] == 'start':
             if self.start_fails:
                 return 1, '', 'Failed to start\n'
-            self.running = read(self.system_path('/usr/local/lib/kaijuflow/kaijuflow.py'))
+            self.running = read(self.system_path('/usr/local/lib/codename-kaiju/codename_kaiju.py'))
             for do in self.starts:
                 do()
         return 0, '', ''
@@ -50,7 +50,7 @@ class ServiceLaptop(FakeLaptop):
         """A minute in which the running helper, when it works, gets through a round."""
         self.clock += 60
         if self.running is not None and self.running not in self.broken:
-            path = self.system_path('/run/kaijuflow/alive')
+            path = self.system_path('/run/codename-kaiju/alive')
             os.makedirs(os.path.dirname(path), exist_ok=True)
             put(path, b'')
             os.utime(path, (self.wall_clock(), self.wall_clock()))
@@ -101,26 +101,26 @@ class Rescue(unittest.TestCase):
         cls.owner, cls.stranger = ThrowawayKey(), ThrowawayKey()
 
     def setUp(self):
-        self.home = tempfile.mkdtemp(prefix='kf-rescue-')
+        self.home = tempfile.mkdtemp(prefix='ck-rescue-')
         self.addCleanup(shutil.rmtree, self.home)
-        self.folder = os.path.join(self.home, 'kaijuflow')
+        self.folder = os.path.join(self.home, 'codename-kaiju')
         self.new_helper = os.path.join(self.folder, 'config', 'new-helper')
         os.makedirs(os.path.dirname(self.new_helper))
         self.laptop = ServiceLaptop(self.home)
         self.addCleanup(shutil.rmtree, self.laptop.root)
         self.laptop.clock = 3600.0  # the laptop has been on for an hour
-        self.place = self.laptop.system_path('/usr/local/lib/kaijuflow')
-        self.unit = self.laptop.system_path('/etc/systemd/system/kaijuflow-helper.service')
+        self.place = self.laptop.system_path('/usr/local/lib/codename-kaiju')
+        self.unit = self.laptop.system_path('/etc/systemd/system/codename-kaiju-helper.service')
         self.runs(A, UNIT_A)
-        put(f'{self.place}/last-working/kaijuflow.py', A)
-        put(f'{self.place}/last-working/kaijuflow-helper.service', UNIT_A)
-        put(f'{self.place}/now/kaijuflow-version.json', version_file('0.1.1', A))
+        put(f'{self.place}/last-working/codename_kaiju.py', A)
+        put(f'{self.place}/last-working/codename-kaiju-helper.service', UNIT_A)
+        put(f'{self.place}/now/codename-kaiju-version.json', version_file('0.1.1', A))
         patch = mock.patch.object(rescue.signed, '__defaults__', ((self.owner.public,),))  # in place of KEYS
         patch.start()
         self.addCleanup(patch.stop)
 
     def runs(self, program, unit):
-        put(f'{self.place}/kaijuflow.py', program)
+        put(f'{self.place}/codename_kaiju.py', program)
         put(self.unit, unit)
         self.laptop.running = program
 
@@ -133,7 +133,7 @@ class Rescue(unittest.TestCase):
     def laptop_starts(self):
         """As after a power cut: /run is empty, and the helper that is in place is started."""
         shutil.rmtree(self.laptop.system_path('/run'), ignore_errors=True)
-        self.laptop.clock, self.laptop.running = 0.0, read(f'{self.place}/kaijuflow.py')
+        self.laptop.clock, self.laptop.running = 0.0, read(f'{self.place}/codename_kaiju.py')
 
     def look(self, minutes=1):
         """The timer's next `minutes` looks, a minute apart; returns what they said."""
@@ -158,7 +158,7 @@ class ANewHelperThatDoesNotWork(Rescue):
         self.look(3)
         self.assertEqual(self.laptop.running, B)  # it gets its 3 minutes
         out = self.look(1)
-        self.assertEqual((self.laptop.running, read(f'{self.place}/kaijuflow.py'), read(self.unit)), (A, A, UNIT_A))
+        self.assertEqual((self.laptop.running, read(f'{self.place}/codename_kaiju.py'), read(self.unit)), (A, A, UNIT_A))
         self.assertIn(['systemctl', 'daemon-reload'], self.laptop.ran)
         self.assertIn('last working', out)
         # the helper put back reads "started", so it ends the update rather than carrying it on (#579)
@@ -169,7 +169,7 @@ class ANewHelperThatDoesNotWork(Rescue):
         self.look(30)
         self.assertEqual((self.laptop.running, self.laptop.ran, self.mark()['started']), (B, [], False))
 
-    def test_without_a_hand_over_a_dead_helper_is_left_to_kaijuflows_repair(self):
+    def test_without_a_hand_over_a_dead_helper_is_left_to_codename_kaijus_repair(self):
         self.laptop.broken = {A}
         self.look(30)
         self.assertEqual(self.laptop.ran, [])
@@ -216,8 +216,8 @@ class ANewHelperThatDoesNotWork(Rescue):
         self.laptop.broken = {B}
         with full_disk(self.laptop):
             self.look(5)
-        self.assertEqual((self.laptop.running, read(f'{self.place}/kaijuflow.py'), read(self.unit)), (A, A, UNIT_A))
-        self.assertEqual(read(f'{self.place}/last-working/kaijuflow.py'), A)
+        self.assertEqual((self.laptop.running, read(f'{self.place}/codename_kaiju.py'), read(self.unit)), (A, A, UNIT_A))
+        self.assertEqual(read(f'{self.place}/last-working/codename_kaiju.py'), A)
 
     def test_one_that_cannot_be_put_back_yet_is_once_there_is_room(self):
         self.handed_over()
@@ -245,18 +245,18 @@ class ANewHelperThatDoesNotWork(Rescue):
         raise PowerCut
 
 
-class AHelperKaijuFlowFetched(Rescue):
+class AHelperCodenameKaijuFetched(Rescue):
     def leave(self, program=B, number='0.1.2', key=None, names=None):
-        put(f'{self.new_helper}/kaijuflow.py', program)
+        put(f'{self.new_helper}/codename_kaiju.py', program)
         version = version_file(number, names or program)
-        put(f'{self.new_helper}/kaijuflow-version.json', version)
-        put(f'{self.new_helper}/kaijuflow-version.json.sig', (key or self.owner).sign(version))
+        put(f'{self.new_helper}/codename-kaiju-version.json', version)
+        put(f'{self.new_helper}/codename-kaiju-version.json.sig', (key or self.owner).sign(version))
 
     def refused(self, words):
         out = self.look()
         self.assertIn(words, out)
         self.assertFalse(os.path.lexists(self.new_helper))
-        self.assertEqual((self.laptop.running, read(f'{self.place}/kaijuflow.py'), self.laptop.ran), (A, A, []))
+        self.assertEqual((self.laptop.running, read(f'{self.place}/codename_kaiju.py'), self.laptop.ran), (A, A, []))
 
     def test_a_signed_one_replaces_a_dead_helper_and_becomes_the_last_working_one_after_its_first_round(self):
         self.laptop.broken = {A}
@@ -265,10 +265,10 @@ class AHelperKaijuFlowFetched(Rescue):
         self.look()
         self.assertFalse(os.path.lexists(self.new_helper))
         self.assertEqual((self.laptop.running, self.mark()['why']), (B, 'repair'))
-        self.assertEqual(read(f'{self.place}/last-working/kaijuflow.py'), A)
+        self.assertEqual(read(f'{self.place}/last-working/codename_kaiju.py'), A)
         self.look()
         self.assertIsNone(self.mark())
-        self.assertEqual(read(f'{self.place}/last-working/kaijuflow.py'), B)
+        self.assertEqual(read(f'{self.place}/last-working/codename_kaiju.py'), B)
 
     def test_its_mark_is_there_before_new_helper_is_emptied(self):
         """The helper takes "update again" once new-helper is gone and no repair's mark is there: with neither, it would
@@ -280,12 +280,12 @@ class AHelperKaijuFlowFetched(Rescue):
         self.assertEqual((seen, self.laptop.running), (['repair'], B))
 
     def test_the_working_helper_it_replaces_stays_the_last_working_one(self):
-        put(f'{self.place}/last-working/kaijuflow.py', b'# an older one')
+        put(f'{self.place}/last-working/codename_kaiju.py', b'# an older one')
         self.look()
         self.leave()
         self.look(2)
         self.assertEqual((self.laptop.running, self.mark()), (B, None))
-        self.assertEqual(read(f'{self.place}/last-working/kaijuflow.py'), A)
+        self.assertEqual(read(f'{self.place}/last-working/codename_kaiju.py'), A)
 
     def test_a_broken_helper_not_yet_counted_as_dead_never_becomes_the_last_working_one(self):
         """No sign of life yet is no proof of one: after the laptop's start, and after a helper that was alive stopped."""
@@ -301,16 +301,16 @@ class AHelperKaijuFlowFetched(Rescue):
             self.look(3)  # its going starts the count for "dead" again
         for before in (laptop_starts, a_new_mark_was_there):
             with self.subTest(before.__name__):
-                put(f'{self.place}/last-working/kaijuflow.py', A)
+                put(f'{self.place}/last-working/codename_kaiju.py', A)
                 self.laptop.broken = {BROKEN} if before is laptop_starts else set()
                 self.runs(BROKEN, UNIT_B)
                 before()
                 self.assertEqual(self.laptop.running, BROKEN)
                 self.leave()
                 self.look()
-                self.assertEqual((self.laptop.running, read(f'{self.place}/last-working/kaijuflow.py')), (B, A))
+                self.assertEqual((self.laptop.running, read(f'{self.place}/last-working/codename_kaiju.py')), (B, A))
                 self.look()
-                self.assertEqual((self.mark(), read(f'{self.place}/last-working/kaijuflow.py')), (None, B))
+                self.assertEqual((self.mark(), read(f'{self.place}/last-working/codename_kaiju.py')), (None, B))
 
     def test_on_a_full_disk_a_working_helper_runs_on_and_no_request_waits_for_the_fetched_one(self):
         self.look()
@@ -322,7 +322,7 @@ class AHelperKaijuFlowFetched(Rescue):
         self.assertFalse(os.path.lexists(self.new_helper))
 
     def test_on_a_full_disk_the_one_for_a_dead_helper_is_kept_until_there_is_room(self):
-        """KaijuFlow fetches no other for a day."""
+        """Codename Kaiju fetches no other for a day."""
         self.laptop.broken = {A}
         self.look(5)
         self.leave()
@@ -349,7 +349,7 @@ class AHelperKaijuFlowFetched(Rescue):
                     self.laptop_starts()
                     self.look(10)
                     self.assertEqual((self.laptop.running, self.mark(), os.path.lexists(self.new_helper)), (B, None, False))
-                    self.assertIn(read(f'{self.place}/last-working/kaijuflow.py'), (A, B) if alive else (B,))
+                    self.assertIn(read(f'{self.place}/last-working/codename_kaiju.py'), (A, B) if alive else (B,))
             self.assertGreater(count, 5)
 
     def cut_at(self, count):
@@ -390,7 +390,7 @@ class AHelperKaijuFlowFetched(Rescue):
                 self.assertEqual(self.mark(), {'to': '0.1.2', 'why': 'update', 'started': True, 'again': True, 'putBack': True})
                 self.assertEqual(self.mark('begun.json'), {'to': '0.1.2'} if begun else None)
                 # the one to come back to is not the dead one: ending the update puts that in
-                self.assertEqual(read(f'{self.place}/last-working/kaijuflow.py'), B)
+                self.assertEqual(read(f'{self.place}/last-working/codename_kaiju.py'), B)
 
     def test_the_one_taken_then_gets_its_own_3_minutes(self):
         self.laptop.broken = {A, B}
@@ -417,7 +417,7 @@ class AHelperKaijuFlowFetched(Rescue):
                 with full_disk(self.laptop, links):
                     self.look()
                 self.assertEqual((self.laptop.running, self.mark()), (B, None))
-                self.assertEqual(read(f'{self.place}/last-working/kaijuflow.py'), last)
+                self.assertEqual(read(f'{self.place}/last-working/codename_kaiju.py'), last)
 
     def test_a_going_back_whose_helper_died_takes_the_fetched_one(self):
         """Going back by hand leaves begun.json alone (#581)."""
@@ -462,7 +462,7 @@ class AHelperKaijuFlowFetched(Rescue):
     def test_a_test_versions_is_refused_on_a_version_install_and_taken_on_a_test_version_install(self):
         self.leave(number='0.1.2-test.1')
         self.refused('Test Version')
-        put(f'{self.place}/now/kaijuflow-version.json', version_file('0.1.2-test.2', A))
+        put(f'{self.place}/now/codename-kaiju-version.json', version_file('0.1.2-test.2', A))
         self.leave(number='0.1.2-test.1')
         self.refused('older')
         self.leave(number='0.1.2')
@@ -479,7 +479,7 @@ class AHelperKaijuFlowFetched(Rescue):
     def test_a_power_cut_while_now_was_replaced_hides_no_number(self):
         """The helper mends it as it starts; a dead one does not."""
         os.rename(f'{self.place}/now', f'{self.place}/.now.old')
-        put(f'{self.place}/.now.new/kaijuflow-version.json', version_file('0.1.2', B))
+        put(f'{self.place}/.now.new/codename-kaiju-version.json', version_file('0.1.2', B))
         self.leave(number='0.1.1')
         self.refused('older than 0.1.2')
         self.leave()
@@ -487,19 +487,19 @@ class AHelperKaijuFlowFetched(Rescue):
         self.assertEqual(self.laptop.running, B)
 
     def test_without_the_running_versions_file_none_is_taken(self):
-        os.remove(f'{self.place}/now/kaijuflow-version.json')
+        os.remove(f'{self.place}/now/codename-kaiju-version.json')
         self.leave()
         self.refused('which Version runs')
 
     def test_links_pipes_and_files_too_big_are_refused_and_what_a_link_points_at_is_never_touched(self):
         outside = os.path.join(self.home, 'outside')
-        put(f'{outside}/kaijuflow.py', B)
-        program = f'{self.new_helper}/kaijuflow.py'
+        put(f'{outside}/codename_kaiju.py', B)
+        program = f'{self.new_helper}/codename_kaiju.py'
 
         def big():
             with open(program, 'wb') as f:
                 f.truncate(100 << 20)
-        for plant in (lambda: os.symlink(f'{outside}/kaijuflow.py', program), lambda: os.mkfifo(program), big,
+        for plant in (lambda: os.symlink(f'{outside}/codename_kaiju.py', program), lambda: os.mkfifo(program), big,
                       lambda: os.mkdir(program), lambda: None):
             self.leave()
             os.remove(program)

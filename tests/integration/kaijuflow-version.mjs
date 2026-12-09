@@ -1,10 +1,10 @@
 // KaijuFlow's number (#555, spec #554, ADR 0018): 0.1.1, read from one place. An image built with a number
-// carries it (KAIJUFLOW_VERSION, set by the Dockerfile from its VERSION build argument; a Test Version's is
+// carries it (CODENAME_KAIJU_VERSION, set by the Dockerfile from its VERSION build argument; a Test Version's is
 // 0.1.1-test.N), and without one KaijuFlow says the package's. Indexers see `KaijuFlow/<number>` (#489), and the add-on
 // manifest and the server's version answers (/health, Status) say the same number.
 // Started the way a check starts it: the real server process (dist/server.js) for its answers, then the play-time world
 // (parity/play-time-world.mjs) with the fake indexer for what an indexer sees. The image's number is read once, at
-// startup, so the image's stage runs this file again as a new process (KAIJUFLOW_VERSION_STAGE=image), as an image
+// startup, so the image's stage runs this file again as a new process (CODENAME_KAIJU_VERSION_STAGE=image), as an image
 // started with the number would be.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -18,7 +18,7 @@ const root = process.env.A4_APP_ROOT, output = process.env.INTEGRATION_RESULTS;
 assert.ok(root && output && fs.existsSync(root + '/../app-import.started'));
 assert.match(root, /kaijuflow-a4-[^/]+\/positive\/work$/);
 assert.deepEqual(Object.keys(os.networkInterfaces()), ['lo']);
-const stage = process.env.KAIJUFLOW_VERSION_STAGE ?? 'package';
+const stage = process.env.CODENAME_KAIJU_VERSION_STAGE ?? 'package';
 const report = { id: 'INT-KAIJUFLOW-VERSION-001', backend: 'altmount', stage,
   boundaries: ['The real server process (dist/server.js) on its own config.json and users.json', ...PLAY_TIME_BOUNDARIES] };
 const jwt = createRequire(root + '/package.json')('jsonwebtoken');
@@ -91,14 +91,14 @@ const scenarios = [
 ];
 if (stage === 'image') {
   scenarios.push({
-    name: 'KAIJUFLOW_USER_AGENT still replaces the whole User-Agent (#334)',
+    name: 'CODENAME_KAIJU_USER_AGENT still replaces the whole User-Agent (#334)',
     run: async w => {
-      process.env.KAIJUFLOW_USER_AGENT = 'Synthetic-Agent/9.9';
+      process.env.CODENAME_KAIJU_USER_AGENT = 'Synthetic-Agent/9.9';
       try {
         const seen = await indexerSees(w, 'tt0055503');
         assert.deepEqual(seen, ['Synthetic-Agent/9.9']);
         return seen;
-      } finally { delete process.env.KAIJUFLOW_USER_AGENT; }
+      } finally { delete process.env.CODENAME_KAIJU_USER_AGENT; }
     },
   });
 } else {
@@ -106,7 +106,7 @@ if (stage === 'image') {
     name: `an image built with the number ${IMAGE_NUMBER} says it everywhere`,
     run: async () => {
       const image = spawnSync(process.execPath, [fileURLToPath(import.meta.url)], {
-        env: { ...process.env, KAIJUFLOW_VERSION_STAGE: 'image', KAIJUFLOW_VERSION: IMAGE_NUMBER, INTEGRATION_RESULTS: `${output}.image` },
+        env: { ...process.env, CODENAME_KAIJU_VERSION_STAGE: 'image', CODENAME_KAIJU_VERSION: IMAGE_NUMBER, INTEGRATION_RESULTS: `${output}.image` },
         encoding: 'utf8', timeout: 90_000, maxBuffer: 256 * 1024 ** 2,
       });
       const line = (image.stdout ?? '').split('\n').find(l => l.startsWith('INTEGRATION RESULT '));
@@ -119,7 +119,7 @@ if (stage === 'image') {
 }
 
 try {
-  if (stage === 'package') delete process.env.KAIJUFLOW_VERSION;
+  if (stage === 'package') delete process.env.CODENAME_KAIJU_VERSION;
   let w;
   const results = [];
   for (const s of scenarios) {

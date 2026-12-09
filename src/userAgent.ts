@@ -1,13 +1,13 @@
 /**
  * The one User-Agent KaijuFlow sends (#334): its own name and Version (src/version.ts) on every request it makes (indexers, NZB grabs,
- * AltMount, the rest). The env var KAIJUFLOW_USER_AGENT replaces it. There is no setting.
+ * AltMount, the rest). The env var CODENAME_KAIJU_USER_AGENT replaces it. There is no setting.
  */
-import { KAIJUFLOW_VERSION } from './version.js';
+import { CODENAME_KAIJU_VERSION } from './version.js';
 
 /** KaijuFlow's own User-Agent. */
-export const DEFAULT_USER_AGENT = `KaijuFlow/${KAIJUFLOW_VERSION}`;
+export const DEFAULT_USER_AGENT = `KaijuFlow/${CODENAME_KAIJU_VERSION}`;
 
 /** The User-Agent of every request KaijuFlow makes, read afresh so the env override always applies. */
 export function userAgent(): string {
-  return process.env.KAIJUFLOW_USER_AGENT || DEFAULT_USER_AGENT;
+  return process.env.CODENAME_KAIJU_USER_AGENT || DEFAULT_USER_AGENT;
 }

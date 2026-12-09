@@ -5,16 +5,16 @@ Programs already on laptops read it, so its fields' meaning never changes: a lat
 
 The publishing workflow writes it (`publishversion.py draft`) and reads it back to publish (`publishversion.py publish`);
 a check on a Version reads it (`brainrun.py --version`), so do the install and
-the Updater (`installer/kaijuflow.py`, `installer/rescue.py`, ADR 0017). Standard library only:
+the Updater (`installer/codename_kaiju.py`, `installer/rescue.py`, ADR 0017). Standard library only:
 `publishversion.py` imports it on GitHub's runner as well as on `brain`.
 """
 import hashlib
 import json
 import re
 
-FILE = 'kaijuflow-version.json'
+FILE = 'codename-kaiju-version.json'
 # The fields naming the Release's other files, each `sha256:<64 hex>` of its bytes; 0.1.0's Version file has none of them
-PARTS = {'compose': 'docker-compose.yml', 'helper': 'kaijuflow.py', 'rescue': 'rescue.py'}
+PARTS = {'compose': 'docker-compose.yml', 'helper': 'codename_kaiju.py', 'rescue': 'rescue.py'}
 IMAGE = 'ghcr.io/reyespascal/kaijuflow'  # where a Version's KaijuFlow image is pushed (only by the publishing workflow)
 NUMBER = re.compile(r'^(\d+\.\d+\.\d+)(-test\.\d+)?$')  # 0.1.0, or a Test Version's 0.1.0-test.1: (X.Y.Z, -test.N)
 DIGEST = r'sha256:[0-9a-f]{64}'  # an image's fingerprint
