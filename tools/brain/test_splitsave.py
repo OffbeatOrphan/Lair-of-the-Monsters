@@ -406,6 +406,16 @@ class ImageTest(World):
             index = json.load(t.extractfile('index.json'))
             self.assertEqual([m['annotations']['io.containerd.image.name'] for m in index['manifests']], names)
             self.assertIn(f"blobs/sha256/{self.manifests['0.1.1'].split(':')[1]}", t.getnames())
+        for name in names:  # Docker keeps the name as written and finds only a full one again (`docker image rm` said No such image)
+            self.assertRegex(name, r'^[a-z0-9.-]+\.[a-z]+/')
+
+    def test_a_name_docker_does_not_remove_is_said(self):
+        self.save()
+        self.program('docker', 'if [ "$1" = load ]; then cat > "$HOME/loaded.tar"; python3 -I "$HOME/../names.py" "$HOME/loaded.tar"; '
+                               'else echo "No such image: $3" >&2; exit 1; fi')
+        code, said = self.run_it('verify', self.saved, '--load')
+        self.assertEqual(code, 1)
+        self.assertIn(f'{splitsave.CHECK_NAME}:0.1.1', said)
 
     def test_an_image_docker_does_not_load_is_said(self):
         self.save()

@@ -50,7 +50,8 @@ OCI_MANIFEST = 'application/vnd.oci.image.manifest.v1+json'
 OCI_INDEX = 'application/vnd.oci.image.index.v1+json'
 MANIFESTS = (OCI_INDEX, OCI_MANIFEST, 'application/vnd.docker.distribution.manifest.list.v2+json',
              'application/vnd.docker.distribution.manifest.v2+json')
-CHECK_NAME = 'kf-saved-check'  # verify --load loads the saved images under this name, and removes it
+CHECK_NAME = 'docker.io/library/kf-saved-check'  # verify --load loads the saved images under it, and removes it: a full name, as
+# Docker keeps a loaded name as written and finds only a full one again
 KEPT_PR = 715  # stays open, untouched; saved as a patch
 NEW_ACCOUNT = versionfile.REPO.partition('/')[0]  # must still be free right before the day
 SETTINGS = '~/kaijuflow'  # the everyday copy's settings
@@ -276,10 +277,13 @@ def check_image(to, finds, load=False):
         r = subprocess.run(['docker', 'load'], stdin=tar, capture_output=True, text=True, timeout=1800)
     said = r.stdout + r.stderr
     for tag, name in names.items():
-        if r.returncode or not re.search(rf'Loaded image: (\S+/)?{re.escape(name)}$', said, re.M):
+        short = name.removeprefix('docker.io/library/')
+        if r.returncode or not re.search(rf'^Loaded image: ({re.escape(name)}|{re.escape(short)})$', said, re.M):
             finds.append(f'The saved image {tag} did not load: {said.strip()[-200:] or "Docker said nothing"}')
     for name in names.values():
-        subprocess.run(['docker', 'image', 'rm', name], capture_output=True, timeout=300)
+        rm = subprocess.run(['docker', 'image', 'rm', name], capture_output=True, text=True, timeout=300)
+        if rm.returncode:
+            finds.append(f'{name} was loaded and is still there ({(rm.stderr or rm.stdout).strip()[-200:]})')
 
 
 def refs(where):
