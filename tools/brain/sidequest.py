@@ -7,7 +7,8 @@
     python3 -I tools/brain/sidequest.py save <n> "<what is left>"    # in its worktree: push it, give up the claim
 
 `look` prints the status board's facts, read afresh: the Road's open steps and what each needs, who is at work, the open PRs,
-the stuck ones off the Road (an agent fixes those; they are no side quests, #711), the running check, the allowance and the side quests, a free one with the number the box shows beside it (`1. #850 ...`). What can be taken is what the status board's Side quests box offers,
+the stuck ones off the Road (an agent fixes those; they are no side quests, #711; an open PR whose check results this key may not
+read says so, #810), the running check, the allowance and the side quests, a free one with the number the box shows beside it (`1. #850 ...`). What can be taken is what the status board's Side quests box offers,
 read afresh: off the Road and off a paused Milestone, waiting on nothing open (a paused or finished Milestone's step does not
 count), with no other live session on it. `--anyway`, only once the owner said to start it, takes one that waits too. `take` assigns it and says where a saved one stands, kept on the
 ticket as `Picked up: branch ...` in place of `Saved: branch ...`, so a session cut short loses nothing.
@@ -142,13 +143,46 @@ def save(number, left, run_gh, notes, cwd):
     return f'Saved #{number}: branch {branch} is pushed and the claim is given up. Pick it up: /side-quest #{number}'
 
 
-def board():
+def board(run_gh=gh):
     """The status board's facts, read once, afresh; it starts no fixing agent."""
-    return Gatherer(check_agent=board_agents.Checker(wait=True), docker=everydayuse.docker)()
+    return Gatherer(run_gh=run_gh, check_agent=board_agents.Checker(wait=True), docker=everydayuse.docker)()
 
 
-def look(snap):
-    """The facts a clash with the Road is judged from, as text."""
+REFUSED = 'Resource not accessible by personal access token'  # GitHub, to a key that may not read what was asked
+
+
+class Unread:
+    """run_gh, noting the open PRs whose check results GitHub would not let this key read (`prs`, their numbers): it reads
+    them only with `checks=read`, which the agents' fine-grained key cannot have (#810). Its GraphQL answer then has data
+    beside errors, a null where a check suite was. A PR with no checks (no rollup) has such a suite too: it is not noted."""
+
+    def __init__(self, run_gh):
+        self.run_gh, self.prs = run_gh, set()
+
+    def __call__(self, args):
+        out = self.run_gh(args)
+        try:
+            answer = json.loads(out)
+        except ValueError:
+            return out
+        for e in answer.get('errors') or [] if isinstance(answer, dict) else []:
+            path = e.get('path') or []
+            if REFUSED not in (e.get('message') or '') or 'pullRequests' not in path:
+                continue
+            node = answer.get('data')
+            try:
+                for key in path[:path.index('pullRequests') + 3]:  # to the PR's own node
+                    node = node[key]
+                rollup = [c['commit'].get('statusCheckRollup') for c in node['commits']['nodes']]
+            except (KeyError, IndexError, TypeError):
+                continue
+            if 'statusCheckRollup' in path or any(rollup):
+                self.prs.add(node['number'])
+        return out
+
+
+def look(snap, unread_checks=()):
+    """The facts a clash with the Road is judged from, as text; `unread_checks`, the PRs whose checks this key may not read."""
     quest, check, allow = snap['quest'], snap['check'] or {}, snap['allowance']
     failed = [f"{f['name']} ({f['error']})" for f in snap['feeds'].values() if not f['ok']]
     out = ['Could not be read, so a clash there cannot be ruled out: ' + '; '.join(failed)] if failed else []
@@ -173,7 +207,8 @@ def look(snap):
     part('At work:', [f"{n['session']} on {on(n['ticket'])}: {n['doing']}" for n in leads] + [
         f"{a['name']} on {on(a['ticket'])}: {a['doing']}" + (f" (branch {a['branch']})" if a['branch'] else '')
         for a in snap['agents'] if a['status'] in board_who.ACTIVE and a['name'] not in [n['session'] for n in leads]], 'No session is at work.')
-    part('Open PRs:', [f"#{p['number']} {p['title']} ({p['head']} into {p['base']})" for p in snap['prs']], 'No PR is open.')
+    part('Open PRs:', [f"#{p['number']} {p['title']} ({p['head']} into {p['base']})"
+                       + (', its checks cannot be read with this key' if p['number'] in unread_checks else '') for p in snap['prs']], 'No PR is open.')
     part('PRs off the Road that cannot merge yet:', [f"#{p['number']} {p['title']}. {p['words']}" for p in snap['stuck_prs']],
          'No PR off the Road is stuck.')
     out.append('A check is running.' if check.get('state') in ('starting', 'running') else 'No check is running.')
@@ -237,10 +272,11 @@ def parser():
 
 def main(argv=None, run_gh=gh, gather=board, notes=kf_state.NOTES, cwd=None, session=kf_now.herdr_session):
     a = parser().parse_args(argv)
+    seen = Unread(run_gh)
     try:
         print(save(a.number, a.left, run_gh, notes, cwd or os.getcwd()) if a.do == 'save' else
               pick(a.number, run_gh) if a.do == 'pick' else unpick(a.number, run_gh) if a.do == 'unpick' else
-              look(gather()) if a.do == 'look' else take(a.number, gather(), run_gh, session, a.anyway))
+              look(gather(seen), seen.prs) if a.do == 'look' else take(a.number, gather(seen), run_gh, session, a.anyway))
     except (GhError, Refused, ValueError) as ex:  # ValueError: gh printed no JSON
         print(f'sidequest.py: {ex}', file=sys.stderr)
         return 1
