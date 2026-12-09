@@ -486,3 +486,10 @@ The session leading KaijuFlow's work writes, at every step, what it is doing, wh
 
 - **Why:** "when it shows what's happening now, it makes it look like nothing's happening" (owner, 2026-12-03, of the board while a session ran #274's checks: `~/kaijuflow-notes/status-board-gaps-2026-12-03.md` rows 1, 2 and 13a); and, asked whether this is a standing rule: "Yes." (owner, 2026-12-02, the status board grilling, `~/kaijuflow-notes/grill-status-board.md` round 5).
 - **Enforced by:** `kf-now` (`tools/brain/kf_now.py`, #505) writes it, and the status board shows it as the current objective and in its strip; `docs/agents/resume.md` ("Say what you are doing") and the build brief have the lead run it at each step; running it, by hand.
+
+### Times are told in 12-hour US Central time
+
+Every time an agent tells the owner, in the chat, a question, an alert or a page the owner reads, is given on the 12-hour clock in US Central time (8:59 AM CST), never in UTC or on the 24-hour clock.
+
+- **Why:** the owner reads times on their own clock, and a UTC or 24-hour time has to be worked out before it means anything (owner, 2026-12-09, after a progress reply gave a run's start in UTC).
+- **Enforced by:** no tool; by hand.
