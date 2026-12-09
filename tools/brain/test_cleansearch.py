@@ -248,6 +248,13 @@ class FilesAndTextTest(SearchCase):
             with self.subTest(text):
                 self.assertEqual(search(Text('the notes', text)), [])
 
+    def test_the_private_list_is_read_from_its_fixed_place_outside_every_repo(self):
+        """#718's review: not from a build's work folder, which is pruned."""
+        with open(os.path.join(self.home, '.config/kf-private/private-words.txt'), 'a') as f:
+            f.write('Gigan Hale\n')
+        self.assertIn('the notes:1: a private name', search(Text('the notes', 'for Gigan Hale')))
+        self.assertNotIn('kaijuflow-notes', cleansearch.PRIVATE_WORDS)
+
     def test_a_private_name_of_three_words_is_looked_for_only_whole(self):
         """A project's name, of ordinary words that are on every page (#754). A person's, of two words, is looked for word by word."""
         with open(os.path.join(self.home, cleansearch.PRIVATE_WORDS[2:]), 'a') as f:

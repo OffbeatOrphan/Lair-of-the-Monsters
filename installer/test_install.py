@@ -72,6 +72,7 @@ class FakeLaptop(codename_kaiju.Laptop):
         self.at_boot, self.sleep_type, self.sleep_timeout = 'enabled', "'nothing'", 'uint32 0'
         self.openssl = (0, 'OpenSSL 3.0.13 30 Jan 2024 (Library: OpenSSL 3.0.13 30 Jan 2024)\n', '')
         self.listening, self.published = set(), []  # ports something listens on; `docker ps` Ports lines
+        self.other_copy = {}  # port: what another container's /health answers there (an earlier copy of the app, or another app)
         self.answers_after = 3  # health asks before Codename Kaiju answers; None: it never does
         self.up_fails = None  # compose up's error, when it fails
         self.up_too_slow = None  # compose up runs out of time: 'downloading', or 'starting', once its containers are made
@@ -194,11 +195,13 @@ class FakeLaptop(codename_kaiju.Laptop):
 
     def codename_kaiju_answers(self, url):
         port = int(url.split(':')[2].split('/')[0])
+        if port in self.other_copy and url.endswith('/health'):
+            return self.other_copy[port]
         if self.answers_after is None or port != self.started_port():
             raise codename_kaiju.Unreachable('Connection refused')
         if url.endswith('/icon-512.png'):
             return PNG
-        health = [u for u in self.asked if u.endswith('/health')]
+        health = [u for u in self.asked if u.endswith(f':{port}/health')]
         if len(health) <= self.answers_after:
             raise codename_kaiju.Unreachable('Connection refused')
         return b'{"status":"ok"}'
@@ -482,6 +485,22 @@ class Port(Install):
         self.assertEqual(port, 1341)
         self.assertIn('Port 1337 is taken, so Codename Kaiju uses port 1341.', out)
 
+    def test_an_earlier_copy_of_the_app_still_running_stops_the_install_before_anything_changes(self):
+        """#718's review: the earlier copy on 1337 and this one on 1338 would both use the one Usenet account."""
+        self.laptop.published = ['0.0.0.0:1337->1337/tcp, [::]:1337->1337/tcp']
+        self.laptop.other_copy = {1337: b'{"status":"ok","indexers":3,"animeDbLoaded":true,"animeDbLastRefresh":null,"animeDbMappings":0,"version":"0.1.1"}'}
+        code, out = self.install()
+        self.assertEqual(code, 1, out)
+        self.assertIn('Another copy of this app is running on this laptop, on port 1337', out)
+        self.assertIsNone(self.laptop.at_start)
+        self.made_nothing()
+
+    def test_another_apps_health_page_on_a_published_port_is_no_copy(self):
+        self.laptop.published = ['0.0.0.0:1337->8080/tcp']
+        self.laptop.other_copy = {1337: b'{"status":"ok"}'}
+        port, _ = self.port()
+        self.assertEqual(port, 1338)
+
 
 def interpolate(text, env):
     """Compose's interpolation of a compose file (${VAR}, ${VAR:-default}, $$), as `docker compose config` does it."""
@@ -522,7 +541,7 @@ class ComposeReadsTheFolder(Install):
 class TheImagesStart(unittest.TestCase):
     """scripts/docker-entrypoint.sh, the image's first step, run on a throwaway settings folder (#593, #616): as the
     folder's user what Codename Kaiju writes is readable by that user only; as root (the development and test copies, whose
-    files the brain tools read) it is as before."""
+    files the checks read) it is as before."""
 
     def start(self, uid):
         """(the mode of the config.json it makes, the mode of a file Codename Kaiju then writes)"""

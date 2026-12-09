@@ -1,7 +1,7 @@
 // Play-time check scenarios (#190, spec #183; GLOSSARY: Play-time check, Play entry, Unchecked Source).
 // Each scenario asks for a title's stream list through the fake indexer, then plays an entry of it,
 // and asserts only on what the player receives, what the fake news server was asked and what
-// reached the fake AltMount; one scenario asserts on the log lines the brain tools read.
+// reached the fake AltMount; one scenario asserts on the log lines the checks read.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -282,7 +282,7 @@ function mostAtOnce(times) {
 }
 
 /**
- * A run's visit as the brain tools read it: the list request, a Browse pause long enough for the Head start, then a
+ * A run's visit as the checks read it: the list request, a Browse pause long enough for the Head start, then a
  * press of the Play entry. Returns Codename Kaiju's lines, each after its time as `docker logs --timestamps` writes it, and the play.
  */
 async function capturedVisit(w, id) {
@@ -307,8 +307,8 @@ async function timedLines(fn) {
 const stepsOf = lines => lines.filter(l => l.includes('[KAIJU-STEP] ')).map(l => JSON.parse(l.split('[KAIJU-STEP] ')[1]));
 
 /**
- * What the brain tools read of one visit's play from Codename Kaiju's lines: the real reader, steplines.read_play
- * (steplines.py beside this file), as brainrun.collect_visit calls it. visit: { id, t_start }.
+ * What the checks read of one visit's play from Codename Kaiju's lines: the real reader, steplines.read_play
+ * (steplines.py beside this file), as a check calls it. visit: { id, t_start }.
  */
 function brainRead(lines, visit) {
   const code = 'import json, sys; sys.path.insert(0, sys.argv[1]); import steplines; a = json.load(sys.stdin); '
@@ -980,7 +980,7 @@ export const playTimeScenarios = [
   {
     // The list's step lines (#249): each list request writes its parts (filters, sort, build, Regeneration group,
     // Head start) and one `list` line for the whole request with a trace of the process meanwhile; the first list of
-    // a title searched, the second came from the search cache. The brain tools read a warm list's time from them.
+    // a title searched, the second came from the search cache. The checks read a warm list's time from them.
     id: 'a-list-writes-its-step-lines-and-process-trace',
     async run(w) {
       const { id } = offerMovie(w, [{ tag: 'ls-a' }, { tag: 'ls-b' }]);
@@ -1137,7 +1137,7 @@ export const playTimeScenarios = [
           assert.equal(seek.status, 206, 'the video goes on being served after the next title\'s list request');
           assertBytes(seek.body, a.sources[0].media.subarray(10, 30), 'the same video');
           await playEntryDone(lines, b.id);
-          // A stopped check answered nothing: no play_check line, so the brain tools don't count it in the next visit's wait.
+          // A stopped check answered nothing: no play_check line, so the checks don't count it in the next visit's wait.
           const steps = stepsOf(lines);
           assert.equal(steps.filter(s => s.step === 'play_check' && s.title === a.sources[1].title).length, 0, 'no play_check line for the stopped check');
         });
@@ -1215,11 +1215,11 @@ export const playTimeScenarios = [
     },
   },
   {
-    // The brain tools read a visit from Codename Kaiju's step lines only, from its list request
+    // The checks read a visit from Codename Kaiju's step lines only, from its list request
     // on: one play_check line per Source the Play entry checked, the dead one too, and one `played` line when the press serves the
     // Source's video; the other healthy Source it checked is never prepared (#192). The real reader
     // (steplines.read_play) reads them. The scenario's lines go out in its result (`capture`); scrubbed, they are
-    // *-best-dead-first.txt (captured before #340), which the brain tests read.
+    // *-best-dead-first.txt (captured before #340), which the checks' tests read.
     id: 'play-entry-press-log-lines-the-brain-tools-read',
     async run(w) {
       const { id, sources } = offerMovie(w, [{ tag: 'log-dead', kind: 'dead' }, { tag: 'log-ok' }, { tag: 'log-backup' }]);
@@ -1238,7 +1238,7 @@ export const playTimeScenarios = [
   },
   {
     // One `played` line per press (#242), not per request: the player's range probe and seek of the same entry within
-    // 15 s write no second line, for a press of the Play entry and for a list entry. The brain tools count one play per line.
+    // 15 s write no second line, for a press of the Play entry and for a list entry. The checks count one play per line.
     id: 'a-range-probe-or-seek-of-the-same-entry-writes-no-second-played-line',
     async run(w) {
       const { id, sources } = offerMovie(w, [{ tag: 'once-a' }, { tag: 'once-b' }]);
@@ -1257,7 +1257,7 @@ export const playTimeScenarios = [
   },
   {
     // A player that left while its list entry was preparing gets nothing, so nothing was played: no `played` line
-    // (the brain tools read a visit's played Source from it, story 29). No Head start, so only the list entry prepares.
+    // (the checks read a visit's played Source from it, story 29). No Head start, so only the list entry prepares.
     id: 'a-player-that-left-writes-no-played-line',
     run: w => withSettings(w, { whenToResolve: 'on-tile-selection' }, async () => {
       const { id, sources } = offerMovie(w, [{ tag: 'left-a' }]);
@@ -1289,7 +1289,7 @@ export const playTimeScenarios = [
   {
     // A refusal during a Head start (#206): AltMount refuses the first healthy Source before the press, so the
     // Head start prepares the next one, and the press plays it with no new import. The Head start writes a play_failed
-    // line for the refused Source, so the brain tools name it the top pick and count a Regeneration, as for a press-started
+    // line for the refused Source, so the checks name it the top pick and count a Regeneration, as for a press-started
     // The Play entry. Scrubbed, the lines are *-head-start-refused-first.txt.
     id: 'head-start-refusal-log-lines-the-brain-tools-read',
     async run(w) {
@@ -1311,7 +1311,7 @@ export const playTimeScenarios = [
   },
   {
     // A failed press of the Play entry: its one Source is checked healthy, but AltMount answers 400 at the first byte, so the
-    // press shows the failure video. The brain tools read the top pick and why it failed from the play_failed line,
+    // press shows the failure video. The checks read the top pick and why it failed from the play_failed line,
     // in Codename Kaiju's words without the file path. Scrubbed, the lines are
     // *-best-first-byte-failed.txt.
     id: 'failed-play-entry-press-log-lines-the-brain-tools-read',
@@ -1327,7 +1327,7 @@ export const playTimeScenarios = [
   },
   {
     // A clicked list entry (the Head start off): the entry fails at the first byte and the next Source plays, so the
-    // brain tools name the clicked entry the top pick, with its cause. A click of the same entry in a later list reuses
+    // checks name the clicked entry the top pick, with its cause. A click of the same entry in a later list reuses
     // the delivery (the Stremio dedup cache) and still names what it plays. A clicked entry that is the only Source
     // shows the failure video, read the same way.
     id: 'list-entry-log-lines-the-brain-tools-read',
@@ -1496,7 +1496,7 @@ export const playTimeScenarios = [
   {
     // Connection peaks (#379, spec #369 story 38): with the dev switch on, each play_check line carries `conns`, the most
     // health-check connections Codename Kaiju held at once while that check ran (every check counted, the limiter's count), and
-    // `conns_cap`, the limiter's cap; the brain tools keep the largest per play. With 2 allowed and 3 slow Sources checked
+    // `conns_cap`, the limiter's cap; the checks keep the largest per play. With 2 allowed and 3 slow Sources checked
     // at a time, the peak is 2, as many as the fake news server saw open at once. With the switch off, the line is a release's.
     id: 'play-check-lines-carry-the-checks-connection-peak',
     async run(w) {
@@ -3535,7 +3535,7 @@ export async function runPlayTimeParity(w, scenarios = playTimeScenarios) {
     const before = w.backend.requests.length;
     try {
       const out = await s.run(w);
-      // A scenario's captured log lines (`capture`) ride in its result, for the brain tools' fixtures.
+      // A scenario's captured log lines (`capture`) ride in its result, for the checks' fixtures.
       results.push({ id: s.id, status: 'pass', ...(out?.capture ? { capture: out.capture } : {}) });
     } catch (e) {
       results.push({ id: s.id, status: 'fail', error: String(e?.stack || e), requests: w.backend.requests.slice(before).slice(-15) });

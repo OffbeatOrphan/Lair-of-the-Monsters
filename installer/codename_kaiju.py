@@ -47,6 +47,7 @@ VERSION_FILE, SIGNATURE_FILE = 'codename-kaiju-version.json', 'codename-kaiju-ve
 COMPOSE_FILE, PROGRAM_FILE, RESCUE_FILE = 'docker-compose.yml', 'codename_kaiju.py', 'rescue.py'
 PARTS = {COMPOSE_FILE: 'compose', PROGRAM_FILE: 'helper', RESCUE_FILE: 'rescue'}
 FOLDER = 'codename-kaiju'  # in the home folder of the user behind sudo (ADR 0016)
+PORT_NAME = 'CODENAME_KAIJU_PORT'  # in the folder's .env: the port the TV's link has
 SETTINGS = ('config', 'altmount')  # its settings folders: Codename Kaiju's and AltMount's
 TIMED_OUT = 124  # Laptop.run's exit code for a program that ran out of time, as timeout(1) gives it
 
@@ -257,6 +258,7 @@ def install(laptop, tag):
     folder = owner.folder
     check_docker(laptop)
     not_running_already(laptop, folder)
+    no_other_copy(laptop)
     files = download_version(laptop, tag)
     kept = way_back = None
     if any(os.path.isdir(os.path.join(folder, d)) for d in SETTINGS):  # a put-back (#570)
@@ -328,6 +330,19 @@ def not_running_already(laptop, folder):
                    'which keeps your settings, then copy this line again.')
 
 
+def no_other_copy(laptop):
+    """Stops when another copy of this app, an earlier install of it too, answers on a port a container publishes: two copies at
+    once would share the one Usenet account. Its /health page tells it from another app's."""
+    for port in sorted(published_ports(laptop)):
+        try:
+            health = json.loads(laptop.ask_codename_kaiju(port, '/health', 5, SMALL))
+        except (Unreachable, ValueError):
+            continue
+        if isinstance(health, dict) and health.get('status') == 'ok' and {'indexers', 'animeDbLoaded'} <= set(health):
+            raise Stop(f'Another copy of this app is running on this laptop, on port {port}: two at once would share one Usenet account.\n'
+                       'Turn that copy off first, then copy this line again. Nothing was changed.')
+
+
 # --- 2. The Version's files, from the Version's own Release (the tag is in the line): the Version file, and the compose
 # file, the rescue program and this program itself held against it, before anything changes (#575). The first install
 # trusts GitHub (ADR 0017), so the signature is kept for the Updater when the Release has one, and not asked for.
@@ -387,7 +402,7 @@ def make_folder(laptop, owner, files, port):
         write(laptop, owner, (FOLDER, name), files[name])
     write(laptop, owner, (FOLDER, '.env'), (
         "# Codename Kaiju's own values for this folder, read by docker-compose.yml (written by the install line).\n"
-        f'CODENAME_KAIJU_PORT={port}\nCODENAME_KAIJU_UID={owner.uid}\nCODENAME_KAIJU_GID={owner.gid}\n').encode())
+        f'{PORT_NAME}={port}\nCODENAME_KAIJU_UID={owner.uid}\nCODENAME_KAIJU_GID={owner.gid}\n').encode())
 
 
 # Everything the program changes in the user's home folder, it changes as root in folders the user, and Codename Kaiju's and
@@ -666,7 +681,7 @@ def kept_port(folder):
     """The port in a kept folder's own values (.env), or None when it holds none."""
     try:
         with open(os.path.join(folder, '.env')) as f:
-            found = re.search(r'^CODENAME_KAIJU_PORT=(\d{1,5})\s*$', f.read(), re.M)
+            found = re.search(rf'^{PORT_NAME}=(\d{{1,5}})\s*$', f.read(), re.M)
     except OSError:
         found = None
     return int(found.group(1)) if found and 0 < int(found.group(1)) < 65536 else None

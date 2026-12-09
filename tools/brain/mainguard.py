@@ -1,14 +1,18 @@
 """The guard's part that keeps every way but kf-merge off main once the repo is private (#756): GitHub's free lock on main
-is only there while a repo is public. guard.py gives it each simple command.
+is only there while a repo is public. appguard.py gives it each `git` and `gh` call as it reads them: the line's variables in
+(`b=main; ... HEAD:$b`), and the wrapper (`sudo`, `bash -c`) and git alias (`-c alias.p=push`, a saved one) around them gone.
+When appguard.py fails on a call, it gives the words as written.
 
 Refused, when GitHub says the repo is private: a `git push` that reaches main (by name, `HEAD:main`, deleting it, `--all`, `:`,
-a pattern, or the branch one is on), `gh pr merge`, and the `gh api` calls that merge, move main or write a file on it.
-While the repo is public, or when GitHub does not say, nothing here is refused. GitHub is asked only about such a command.
+a pattern, the branch one is on, or a branch only known when it runs: `HEAD:${B:-main}`), `gh pr merge` (`-R`, GH_REPO), and the
+`gh api` calls that merge, move main or write a file on it (`-X`, `-iX`). While the repo is public, or when GitHub does not
+say, nothing here is refused. GitHub is asked only about such a command.
 
 "The repo" is the origin of the checkout this file is in, whatever an address calls it: GitHub is asked for its name, which
 it also gives for a name the repo had before. Another repo's main (the notes') is not looked after here.
-Known limits, with those in guard.py: a branch named at run time (`$b`), a git alias, `GH_REPO`, `GIT_DIR`, and a body in a
-file for `gh api graphql`.
+Known limits, with appguard.py's (a program or script that pushes, `python3 -c` too; a function, alias or variable a shell's
+start-up file gives git; the Edit or Write tool changing the guard): `GIT_DIR` and `GIT_WORK_TREE`, and a git alias that runs a
+shell (`!sh -c ...`). A graphql merge is refused by appguard.py for every repo, its body in a file too.
 """
 import json
 import os
@@ -20,6 +24,8 @@ SECONDS = 5  # for one answer of git or gh; the guard has 20 in all
 REFUSE = ('The repo is private, so GitHub has no lock on main: the only way onto it is `tools/brain/kf-merge <pr number>` (in the background), '
           'which runs every test on the exact commit first.')
 PUSH_VALUES = {'-o', '--push-option', '--repo', '--receive-pack', '--exec'}
+# `gh api`'s options that take a value; gh reads `-iX PUT` as `--include -X PUT`. appguard.py reads `gh api` with it too.
+API_OPTION = re.compile(r'(-i*[XfFHqtp]|--(?:method|raw-field|field|input|header|jq|template|preview|hostname|cache))(?:=?(.+))?', re.S)
 MUTATIONS = re.compile(r'\b(mergePullRequest|enablePullRequestAutoMerge|enqueuePullRequest|mergeBranch|createCommitOnBranch|updateRefs?|deleteRef)\b')
 
 
@@ -74,10 +80,11 @@ class Main:
                 self.said[repo] = None, False
         return self.said[repo]
 
-    def refusal(self, words, cwd):
-        """REFUSE when the command `words`, run from `cwd`, gets onto the private repo's main another way; else None."""
+    def refusal(self, words, cwd, gh_repo=''):
+        """REFUSE when the command `words`, run from `cwd`, gets onto the private repo's main another way; else None. `words` as
+        appguard.py reads them: the line's variables in, the wrapper and alias around them gone. `gh_repo`: GH_REPO as `gh` gets it."""
         name = os.path.basename(words[0]) if words else ''
-        repo = self.git(words[1:], cwd) if name == 'git' else self.gh(words[1:], cwd) if name == 'gh' else None
+        repo = self.git(words[1:], cwd) if name == 'git' else self.gh(words[1:], cwd, gh_repo or '') if name == 'gh' else None
         if not repo:
             return None
         ours, private = self.github(remote(HERE))
@@ -121,13 +128,16 @@ class Main:
 
     @staticmethod
     def is_main(ref, here):
+        source, colon, to = ref.lstrip('+').partition(':')
+        if re.search(r'[$`]', to if colon else source):
+            return True  # a branch only known when it runs (`HEAD:${B:-main}`) may be main
         to = ref.lstrip('+').rpartition(':')[2]
         if to in ('HEAD', '@'):
             to = here or ''
         to = re.sub(r'^(refs/)?heads/', '', to)
         return to in ('main', '') or '*' in to
 
-    def gh(self, args, cwd):
+    def gh(self, args, cwd, gh_repo=''):
         repo, rest = None, []
         args = list(args)
         while args:
@@ -144,7 +154,7 @@ class Main:
         command = [word for word in rest if not word.startswith('-')]
         if command[:2] != ['pr', 'merge'] or {'--help', '-h', '--disable-auto'} & set(rest):
             return None
-        return next((slug(word) for word in command[2:3] if slug(word)), None) or repo or remote(cwd)
+        return next((slug(word) for word in command[2:3] if slug(word)), None) or repo or slug(gh_repo) or gh_repo.lower() or remote(cwd)
 
     @staticmethod
     def api(args, cwd):
@@ -152,11 +162,11 @@ class Main:
         method, fields, body, words, args = None, {}, False, [], list(args)
         while args:
             word = args.pop(0)
-            found = re.fullmatch(r'(-[XfFHqtp]|--(?:method|raw-field|field|input|header|jq|template|preview|hostname|cache))(?:=?(.+))?', word, re.S)
+            found = API_OPTION.fullmatch(word)
             if not found:
                 words += [word] if not word.startswith('-') else []
                 continue
-            option, value = found[1], found[2] or (args.pop(0) if args else '')
+            option, value = re.sub(r'^-i+', '-', found[1]), found[2] or (args.pop(0) if args else '')
             if option in ('-X', '--method'):
                 method = value.upper()
             elif option in ('-f', '-F', '--raw-field', '--field'):

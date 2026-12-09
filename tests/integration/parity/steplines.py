@@ -1,6 +1,6 @@
 """What a play's step lines say (`[KAIJU-STEP] `, src/utils/stepTiming.ts): the one reader of them for a visit's play (#242).
 
-The brain tools import it from here (brainreport.py), and the play-time scenarios run it on the lines a play
+The checks import it from here, and the play-time scenarios run it on the lines a play
 wrote (play-time-scenarios.mjs, brainRead), so what Codename Kaiju writes and what a check reads cannot drift apart.
 Standard library only.
 """

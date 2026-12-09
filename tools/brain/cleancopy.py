@@ -29,7 +29,7 @@ sys.path.insert(0, os.path.join(REPO, 'tools', 'brain'))  # python3 -I leaves it
 import apppush  # noqa: E402
 import cleansearch  # noqa: E402
 
-FOLDER = '~/code/Codename-Kaiju'
+FOLDER = '~/code/' + apppush.APP.partition('/')[2]  # the app's clone, by its repo's name
 APP_NAME = 'Codename Kaiju'
 
 # A path ending in / is a whole folder. The longest entry that fits a file decides.
@@ -46,6 +46,7 @@ EDITS = (
     ('package.json', '    "check:brain": "bash tools/brain/check.sh",\n', ''),
     ('package.json', ' && npm run check:brain"', '"'),
     ('README.md', ' The decisions behind it are in [docs/adr](docs/adr/).', ''),
+    ('.gitignore', "# captured, scrubbed logs the brain tools' tests read\n!tools/brain/fixtures/**/*.log\n", ''),
     ('INSTALLATION.md', 'The full guide is #522. The old install guide and upstream\'s auto-installers are archived in '
                         '[docs/upstream/install/](docs/upstream/install/README.md).\n', ''),
     ('SETUP.md', 'The full guide is #522. The old setup walkthrough is archived in [docs/upstream/install/](docs/upstream/install/README.md).\n', ''),

@@ -16,7 +16,7 @@ yet, the install line of its Release page comes next; when it is installed, its 
 ~/codename-kaiju/left-<time> and it is started with the copied ones.
 `back` changes no settings of either: KaijuFlow comes back with what it had.
 
-Exit 0 done, 1 not done (it says why, and what is on and off).
+Exit 0 done, 1 not done (it says why, and what is on and off), 2 a wrong or missing command (it shows the usage).
 """
 import os
 import pwd
@@ -26,6 +26,9 @@ import sys
 import time
 import typing
 import urllib.request
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), 'installer'))  # -I leaves it off
+import codename_kaiju as installer  # noqa: E402  the new Installer: its names for what it sets up
 
 USAGE = __doc__.split('\n\n')[1]
 SETTINGS = ('config', 'altmount')  # the settings folders, the same in both copies
@@ -54,8 +57,8 @@ class Copy(typing.NamedTuple):
 
 OLD = Copy('KaijuFlow', 'kaijuflow', 'kaijuflow', 'kaijuflow-helper.service', 'kaijuflow-rescue.service',
            'kaijuflow-rescue.timer', 'KAIJUFLOW_PORT', '.kaijuflow-jwt-secret')
-NEW = Copy('Codename Kaiju', 'codename-kaiju', 'codename-kaiju', 'codename-kaiju-helper.service',
-           'codename-kaiju-rescue.service', 'codename-kaiju-rescue.timer', 'CODENAME_KAIJU_PORT', '.codename-kaiju-jwt-secret')
+NEW = Copy('Codename Kaiju', installer.FOLDER, installer.PROJECT, installer.HELPER_UNIT, installer.RESCUE_UNIT, installer.RESCUE_TIMER,
+           installer.PORT_NAME, '.codename-kaiju-jwt-secret')  # the secret's name is in docker-compose.yml
 
 
 class Stop(Exception):

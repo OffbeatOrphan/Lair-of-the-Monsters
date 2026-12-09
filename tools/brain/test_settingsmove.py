@@ -175,6 +175,8 @@ class Move(World):
         self.assertEqual(self.read(self.new, 'altmount', '.codename-kaiju-jwt-secret'), 'secret\n')
         self.assertFalse(os.path.exists(os.path.join(self.new, 'altmount', '.kaijuflow-jwt-secret')))
         self.assertEqual(self.read(self.old, 'altmount', '.kaijuflow-jwt-secret'), 'secret\n')
+        with open(os.path.join(REPO, 'docker-compose.yml')) as f:
+            self.assertIn(f'/config/{settingsmove.NEW.secret};', f.read())  # where Codename Kaiju's AltMount reads it
 
 
 class Back(World):

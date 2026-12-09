@@ -30,10 +30,11 @@ import urllib.error
 import urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, HERE)  # python3 -I leaves it off
+sys.path[:0] = [HERE, os.path.join(os.path.dirname(os.path.dirname(HERE)), 'release')]  # python3 -I leaves them off
 import cleansearch  # noqa: E402
+import versionfile  # noqa: E402
 
-REPO = 'OffbeatOrphan/Codename-Kaiju'
+REPO = versionfile.REPO
 API = 'https://api.github.com'
 GIT = f'https://github.com/{REPO}.git'
 COMMAND = '~/.local/bin/kf-lookout'

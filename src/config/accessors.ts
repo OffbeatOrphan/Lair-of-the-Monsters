@@ -12,7 +12,7 @@
 import type { Config, SearchConfig, HealthCheckConfig, PlayConfig, FilterConfig } from '../types.js';
 import { PREFER_DEFAULT } from './resultsSettings.js';
 import { DEFAULT_ENTRY_STYLE, type EntryStyle } from './entryStyle.js';
-import { DEFAULT_INDEXER_TIMEOUT_SECONDS } from '../types.js';
+import { DEFAULT_INDEXER_TIMEOUT_SECONDS, DEFAULT_ALTMOUNT_CATEGORY } from '../types.js';
 import { configData } from './schema.js';
 import { PLAY_WAIT_DEFAULTS } from '../play/timeoutDefaults.js';
 import { DEFAULT_HEALTH_CHECK_CONNECTION_CAP } from '../health/nntpConnection.js';
@@ -68,7 +68,7 @@ export const config: Config = {
     return envStr('ALTMOUNT_API_KEY') || configData.altmountApiKey;
   },
   get altmountCategory() {
-    return envStr('ALTMOUNT_CATEGORY') || configData.altmountCategory || 'codename-kaiju';
+    return envStr('ALTMOUNT_CATEGORY') || configData.altmountCategory || DEFAULT_ALTMOUNT_CATEGORY;
   },
   get altmountPrepareTimeout() {
     // A tuning number (#332, #556): env only, with the dev switch on.
