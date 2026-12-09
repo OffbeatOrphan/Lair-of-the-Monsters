@@ -136,7 +136,7 @@ class MergeTest(unittest.TestCase):
 
     def test_a_change_to_only_notes_rules_or_our_tools_skips_the_integration_run(self):
         self.with_the_list()
-        for name in ('docs/a.md', 'tools/brain/docs/rules.md', 'tools/brain/draw.py'):
+        for name in ('docs/a.md', 'tools/brain/README.md', 'tools/brain/draw.py'):
             self.git('fetch', '-q', 'origin')
             self.git('reset', '-q', '--hard', 'origin/main')
             self.git('commit', '-q', '--allow-empty', '-m', 'start')
@@ -164,6 +164,24 @@ class MergeTest(unittest.TestCase):
                 self.git('switch', '-q', 'main')
                 self.git('reset', '-q', '--hard', 'origin/main')
                 self.git('commit', '-q', '--allow-empty', '-m', 'next')
+
+    def test_a_change_to_only_pages_the_rules_check_reads_runs_only_it(self):  # #790
+        self.with_the_list()
+        for names, tests in ((['tools/brain/docs/rules.md'], ['run check:rules']),
+                             (['docs/agents/testing.md', 'CLAUDE.md', 'GLOSSARY.md', 'docs/adr/0019-a.md'], ['run check:rules']),
+                             (['tools/brain/docs/rules.md', 'tools/brain/draw.py'], TESTS[:2]),
+                             (['tools/brain/docs/rules.md', 'src/a.ts'], TESTS)):
+            with self.subTest(names):
+                self.git('fetch', '-q', 'origin')
+                self.git('reset', '-q', '--hard', 'origin/main')
+                self.git('commit', '-q', '--allow-empty', '-m', 'start')
+                for name in names:
+                    sha = self.commit(name, f"{names}\n")
+                self.git('push', '-qf', 'origin', f'{sha}:refs/pull/12/head')
+                self.assertEqual(self.merge(), 0, self.out)
+                self.assertEqual(self.ran_tests(), tests)
+                os.remove(f'{self.home}/npm.log')
+        self.assertIn('MERGED', self.out)
 
     def test_a_commit_with_a_failing_test_is_not_merged(self):
         for test in ('check', 'test-a4', 'test-integration'):

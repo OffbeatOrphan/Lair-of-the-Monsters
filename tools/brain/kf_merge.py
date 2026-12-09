@@ -5,7 +5,8 @@
 It merges the pull request's newest commit with main's newest here, runs every test on that merge commit (TESTS, each in
 a clean folder of its own, so that they can run at once, and in a slot of kf-suite-lock), and pushes that very commit to
 main. A change to only notes, rules or our own tools skips test:integration, by the list GitHub's Big app test goes by
-(scripts/big-test.mjs, as main has it); a change it does not place gets every test. GitHub then shows the pull request as merged. One kf-merge runs at a time; the next one waits.
+(scripts/big-test.mjs, as main has it); a change it does not place gets every test. A change to only pages that list
+says no test but `npm run check:rules` reads (rules.md, the agents' pages: #790) runs only that (RULES_ONLY). GitHub then shows the pull request as merged. One kf-merge runs at a time; the next one waits.
 
     PR #12 MERGED at b025f27: ...        exit 0
     PR #12 NOT MERGED: ...               exit 1: a test failed, something changed after its tests (the pull request, main or
@@ -34,6 +35,7 @@ import needscheck  # noqa: E402
 import prwatch  # noqa: E402
 
 TESTS = ('check', 'test:a4', 'test:integration')  # npm run <test>; with no suite named, test:integration runs them all
+RULES_ONLY = ('check:rules',)  # the brain tools' tests (the rules check among them) and the upstream guard
 STATE = os.path.expanduser('~/.local/share/kf-run')
 LOGS = os.path.join(STATE, 'merge')
 MAIN = 'refs/heads/main'
@@ -108,10 +110,15 @@ def merged(pr, answer, base, folder):
 
 
 def tests_for(base, commit):
-    """The TESTS that `commit` needs. main's own copy of the list says it, so a change to the list never excuses itself."""
+    """The tests that `commit` needs. main's own copy of the list says it, so a change to the list never excuses itself."""
     script = subprocess.run(['git', 'show', f'{base}:scripts/big-test.mjs'], capture_output=True)
-    says = subprocess.run(['node', '--input-type=module', '-', 'needed', base, commit], input=script.stdout, capture_output=True) if not script.returncode else script
-    return tuple(t for t in TESTS if t != 'test:integration') if (says.returncode, says.stdout.strip()) == (0, b'no') else TESTS
+
+    def says(question):
+        done = subprocess.run(['node', '--input-type=module', '-', question, base, commit], input=script.stdout, capture_output=True) if not script.returncode else script
+        return done.stdout.strip() if done.returncode == 0 else None
+    if says('only-pages') == b'yes':
+        return RULES_ONLY
+    return tuple(t for t in TESTS if t != 'test:integration') if says('needed') == b'no' else TESTS
 
 
 def failed(test, commit, folder):
@@ -138,16 +145,18 @@ def merge(pr):
     """Tests and merges: (the commit now on main, the tests it passed)."""
     answer, base = ready(pr), main_now()
     home = os.path.join(os.path.dirname(os.path.dirname(git('rev-parse', '--path-format=absolute', '--git-common-dir'))), 'KF-merge')
-    folders = {test: os.path.join(home, test.replace(':', '-')) for test in TESTS}
+    folders = {test: os.path.join(home, test.replace(':', '-')) for test in TESTS + RULES_ONLY}
     try:
         for folder in folders.values():  # left by a kf-merge that was killed
             remove(folder)
         commit = merged(pr, answer, base, folders[TESTS[0]])
         tests = tests_for(base, commit)
-        for test in tests[1:]:
-            git('worktree', 'add', '-q', '--detach', folders[test], commit)
+        for test in tests:
+            if test != TESTS[0]:  # the merge's own folder
+                git('worktree', 'add', '-q', '--detach', folders[test], commit)
         print(f"PR #{pr}: testing {commit[:7]}, its commit {answer['headRefOid'][:7]} merged with main's {base[:7]}"
-              + ('' if tests == TESTS else '; test:integration is skipped, as it changes only notes, rules or our own tools'), flush=True)
+              + ('' if tests == TESTS else '; only npm run check:rules, as it changes only pages no other test reads' if tests == RULES_ONLY
+                 else '; test:integration is skipped, as it changes only notes, rules or our own tools'), flush=True)
         shutil.rmtree(LOGS, ignore_errors=True)
         os.makedirs(LOGS)
         with concurrent.futures.ThreadPoolExecutor(len(tests)) as pool:
