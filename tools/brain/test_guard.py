@@ -534,6 +534,10 @@ class PublishVersionTest(GuardCase):
                              'git push origin :refs/tags/v0.1.0', 'cd x && git -C ../wt push -u origin v0.1.0',
                              'git -c push.followTags=true push', 'git push origin refs/tags/vnext'))
 
+    def test_a_version_published_through_the_owners_key_names_this_rule(self):
+        """`ck-owner` runs the command after it (appguard.py refuses it to agents too): the rule an agent reads is the publish one."""
+        self.assert_refused(('ck-owner git push origin v0.1.0', 'ck-owner gh release create v0.1.0 --title x'))
+
     def test_tagging_a_version_then_pushing_is_refused(self):
         self.assert_refused(('git tag v0.1.0 && git push', 'git tag -a v0.1.0 -m "Beta" && git push origin main',
                              'git tag -am "the Beta" v0.1.0; git push -u origin b', 'git -C ../wt tag -s v1.0.0 HEAD\ngit push',
