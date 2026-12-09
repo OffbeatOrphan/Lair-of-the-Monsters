@@ -40,10 +40,11 @@ function film(size: number): Buffer {
   return b;
 }
 
-type Answer = 'film' | 'nothing';
+type Answer = 'film' | 'half' | 'silent' | 'hang-up';
 
 /** A fake AltMount's stream route: answers each request in turn as `answer(n)` says (n from 1): `film` serves the
- *  bytes asked for, as a media server does; `nothing` sends the headers and then nothing, and hangs up after 20 ms. */
+ *  bytes asked for, as a media server does; `half` sends half of them and hangs up; `silent` sends the headers and then
+ *  nothing, holding the connection open; `hang-up` sends the headers and hangs up 20 ms later. */
 async function fakeAltmount(media: Buffer, answer: (n: number) => Answer = () => 'film') {
   const asked: string[] = [];
   const server = http.createServer((req, res) => {
@@ -53,7 +54,16 @@ async function fakeAltmount(media: Buffer, answer: (n: number) => Answer = () =>
     const end = m && m[2] !== '' ? Math.min(Number(m[2]), media.length - 1) : media.length - 1;
     const headers = { 'Content-Type': 'video/x-matroska', 'Accept-Ranges': 'bytes', 'Content-Length': end - start + 1 };
     res.writeHead(m ? 206 : 200, m ? { ...headers, 'Content-Range': `bytes ${start}-${end}/${media.length}` } : headers);
-    if (answer(asked.length) === 'nothing') { res.flushHeaders(); setTimeout(() => req.socket.destroy(), 20); return; }
+    const how = answer(asked.length);
+    if (how === 'silent' || how === 'hang-up') {
+      res.flushHeaders();
+      if (how === 'hang-up') setTimeout(() => req.socket.destroy(), 20);
+      return;
+    }
+    if (how === 'half') {
+      res.write(media.subarray(start, start + Math.ceil((end - start + 1) / 2)), () => setTimeout(() => req.socket.destroy(), 20));
+      return;
+    }
     res.end(media.subarray(start, end + 1));
   });
   await new Promise<void>(r => server.listen(0, '127.0.0.1', r));
@@ -68,6 +78,7 @@ async function kaijuflow() {
     videoProxy: { upstreamQuietMs: QUIET_MS, bufferBytes: 128 * 1024 },
   }));
   const server = http.createServer(app);
+  server.keepAliveTimeout = 100; // a cut-off stream's connection closes soon after, not after Node's 5 s
   await new Promise<void>(r => server.listen(0, '127.0.0.1', r));
   return { url: `http://127.0.0.1:${(server.address() as AddressInfo).port}`, close: () => { server.closeAllConnections(); server.close(); } };
 }
@@ -115,6 +126,63 @@ test('a long film read at TV speed, with pauses longer than the upstream timeout
     const end = steps(logs, 'stream_end');
     assert.equal(end.length, 1, 'one stream_end line');
     assert.equal(end[0].why, 'done');
+  } finally {
+    kf.close();
+    altmount.close();
+  }
+});
+
+for (const [how, why] of [['silent', 'quiet'], ['hang-up', 'altmount_error']] as const) {
+  test(`an AltMount that sends no more film still ends the stream once the limit is used up (${how}: ${why})`, async () => {
+    // Half the film comes, then every later request brings nothing: the first reconnect is free (film came through
+    // before it), the next LIMIT count, and the one after them is not made.
+    const media = film(512 * 1024);
+    const altmount = await fakeAltmount(media, n => (n === 1 ? 'half' : how));
+    useAltmount(altmount.url);
+    const kf = await kaijuflow();
+    try {
+      let seen!: { body: Buffer; complete: boolean };
+      const logs = await captureLogs(async () => { seen = await watch(kf.url, media.length, 0); });
+      assert.equal(seen.complete, false, 'the stream is cut off');
+      assertBytes(seen.body, media.subarray(0, media.length / 2), 'the TV got the half AltMount sent');
+      assert.equal(altmount.asked.length, LIMIT + 2, 'the first request, a free reconnect and LIMIT counted ones');
+      const reconnects = steps(logs, 'stream_reconnect');
+      assert.deepEqual(reconnects.map(r => [r.why, r.counted, r.used, r.limit, r.bytes]), [
+        ['altmount_error', false, 0, LIMIT, media.length / 2],
+        [why, true, 1, LIMIT, media.length / 2],
+        [why, true, 2, LIMIT, media.length / 2],
+        [why, true, 3, LIMIT, media.length / 2],
+      ]);
+      assert.ok(reconnects.every(r => r.video === 'Long.Film.2024.mkv' && r.ran_ms >= 0 && r.ok === true));
+      const end = steps(logs, 'stream_end');
+      assert.equal(end.length, 1, 'one stream_end line');
+      assert.deepEqual([end[0].why, end[0].ok, end[0].used, end[0].limit, end[0].reconnects, end[0].bytes],
+        [why, false, LIMIT, LIMIT, LIMIT + 1, media.length / 2]);
+    } finally {
+      kf.close();
+      altmount.close();
+    }
+  });
+}
+
+test('a viewer who leaves ends the stream with stream_end "viewer_left", not as a failure', async () => {
+  const media = film(32 * 1024 * 1024);
+  const altmount = await fakeAltmount(media);
+  useAltmount(altmount.url);
+  const kf = await kaijuflow();
+  try {
+    const logs = await captureLogs(async () => {
+      await new Promise<void>((resolve, reject) => {
+        http.get(`${kf.url}/play/v?path=${encodeURIComponent('/movies/Long.Film.2024/Long.Film.2024.mkv')}`, res => {
+          res.once('data', () => { res.destroy(); resolve(); });
+        }).on('error', reject);
+      });
+      await new Promise(r => setTimeout(r, 300)); // the proxy hears the close at once
+    });
+    const end = steps(logs, 'stream_end');
+    assert.equal(end.length, 1, 'one stream_end line');
+    assert.deepEqual([end[0].why, end[0].ok, end[0].used, end[0].reconnects], ['viewer_left', true, 0, 0]);
+    assert.ok(end[0].bytes > 0 && end[0].bytes < media.length, `bytes sent before the viewer left (${end[0].bytes})`);
   } finally {
     kf.close();
     altmount.close();
