@@ -5,6 +5,7 @@
 # suite.lock, so a bare `flock ~/.local/share/kf-run/suite.lock …` still shares slot 1.
 # Waits until a slot is free; exits with the command's exit code.
 # A suite that needs only the commit goes to the test machine first when it is free (#773; below).
+# A whole `npm run test:integration` then goes half there, half here, at once (#795; split, below).
 # Every run is logged (tab-separated) to ~/.local/share/kf-run/suite-runs.log for `kf-suite-trial`, its last field the
 # commit it tested (`<sha>`, or `<sha>+dirty` when anything was uncommitted or changed meanwhile): kf-wait-agent believes
 # only that (#607); the field before it says where it ran, `local` or `remote` (#773). A pipe does not hide a failure (pipefail): `... | head` that closes the pipe before the command ended
