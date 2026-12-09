@@ -138,6 +138,30 @@
       "last_seen": "2026-12-01"
     },
     {
+      "id": "check-misses-mis-encoded-native-name",
+      "file": "check-misses-mis-encoded-native-name.md",
+      "title": "The right episode played, but its release names the show by its native name with the UTF-8 read as Windows-1252 (KuruluAY for Kuruluş), which the check's title rule does not read, so it failed the release.",
+      "kind": "wrong title",
+      "step": "played",
+      "whose": "test-only",
+      "status": "open",
+      "match": [
+        {
+          "rules": 2,
+          "sign": "wrong title | first_byte ok | the wrong title played: <release> (the name \"<title>\" is not in it)"
+        }
+      ],
+      "confirm": [
+        {
+          "clue": "played-name-mis-encoded",
+          "answer": "yes"
+        }
+      ],
+      "occurrences": 1,
+      "first_seen": "2026-12-09",
+      "last_seen": "2026-12-09"
+    },
+    {
       "id": "check-misses-searched-short-name",
       "file": "check-misses-searched-short-name.md",
       "title": "The right episode played, but the check's title rule does not try the short name KaijuFlow searched the show by (TVDB's 'Jimmy Fallon'), so it failed the release.",
