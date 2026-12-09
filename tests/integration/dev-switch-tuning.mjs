@@ -17,7 +17,7 @@ const report = { id: 'INT-DEV-SWITCH-TUNING-001', backend: 'altmount', boundarie
 const servers = [];
 const listen = async handler => { const s = http.createServer(handler); await new Promise(r => s.listen(0, '127.0.0.1', r)); servers.push(s); return 'http://127.0.0.1:' + s.address().port; };
 
-/** Every tuning number (#332's env-only values), each set to a value other than its default. */
+/** Every tuning number (the env-only values), each set to a value other than its default. */
 const EVERY_TUNING_NUMBER = {
   PLAY_MOVIES_TIMEOUT: '7', PLAY_TV_TIMEOUT: '7', PLAY_SEASON_PACK_TIMEOUT: '7',
   PLAY_CANDIDATE_COUNT: '1', PLAY_WHEN_TO_RESOLVE: 'on-tile-selection',
@@ -55,7 +55,7 @@ const scenarios = [
     },
   },
   {
-    // The test copies (switch on) keep the owner's tuning.
+    // Development (switch on) keeps the owner's tuning.
     id: 'switch-on-the-sources-checked-at-once-follow-the-env',
     async run() {
       const r = await started('on', { PLAY_CANDIDATE_COUNT: '1' });

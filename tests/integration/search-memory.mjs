@@ -1,6 +1,6 @@
 // Search memory: per show, the other name and the numbering that found the
 // Source that played, kept on disk. The show's next episode always asks that way (one of the 3 name slots) and tries
-// what it finds first; one miss forgets it. Tested through the one seam of spec #369, the stream list for a title in the
+// what it finds first; one miss forgets it. Tested through the one seam, the stream list for a title in the
 // play-time world (parity/play-time-world.mjs), and the Play entry pressed on it; every outside service faked on loopback.
 // The last scenario restarts Codename Kaiju with its stores kept, in a check's order (rule "Codename Kaiju is tested in a check's
 // order"): this file runs again as a new process (SEARCH_MEMORY_STAGE=restarted) on the same config folder.

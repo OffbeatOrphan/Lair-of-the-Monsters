@@ -3,7 +3,7 @@
 // reply captured from Cinemeta (tests/fixtures/cinemeta/), the title's own fields replaced; any other ID gets 404
 // with Cinemeta's HTML page, so a title no scenario adds stays unnamed, as before there was a fake. A show is
 // answered from the captured show reply, its videos made the show's episodes in Cinemeta's layout.
-// It also answers the 15 proof titles of spec #369 (films and shows) with Cinemeta's own replies, captured for them
+// It also answers the 15 proof titles (films and shows) with Cinemeta's own replies, captured for them
 // (tests/fixtures/cinemeta/proof-titles.json, `{ path: reply }`), unless a scenario adds the same ID.
 
 /** `capture`: the captured film reply ({ meta }); `showCapture`: the captured show reply; `proofTitles`: Cinemeta's

@@ -1,6 +1,6 @@
 // Backup indexers: an indexer with its Backup switch on is asked
 // for a title only when the other indexers found no sure Source the list keeps (only maybes, nothing, an error or
-// "limit reached"). Tested through the one seam of spec #369, the stream list for a title in the play-time world
+// "limit reached"). Tested through the one seam, the stream list for a title in the play-time world
 // (parity/play-time-world.mjs), and the Play entry pressed on it; the fake indexers record what they were asked.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

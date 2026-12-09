@@ -9,8 +9,8 @@ import { scrambledRarSet } from './fake-nntp.mjs';
 
 // A release name ending in one of these is filed by real AltMount v0.4.0 as a folder holding the file.
 /**
- * What real AltMount v0.4.0 logged when it refused a Source (Test 2's cancelled
- * record, quoted in ADR 0008; the logs are gone). No text was kept for a bare
+ * What real AltMount v0.4.0 logged when it refused a Source (a cancelled
+ * record of a real run; the logs are gone). No text was kept for a bare
  * disc image, only that it failed.
  */
 const ALTMOUNT_REFUSALS = {
@@ -66,7 +66,7 @@ export async function createFakeAltmount(listen) {
 
   /**
    * With a fake news server: an NZB naming one file, 3 segments, its articles on
-   * the news server unless `dead` (articles missing, as on Newshosting in #189).
+   * the news server unless `dead` (articles missing, as on a real provider).
    */
   const checkableNzb = (tag, fileName, { dead = false, articleBytes = 750000 } = {}) => {
     const ids = [1, 2, 3].map(n => `${tag}-s${n}@fake`);
@@ -79,7 +79,7 @@ export async function createFakeAltmount(listen) {
 
   /**
    * With a fake news server: a season pack of loose videos laid out like the
-   * edge2020 pack captured in #189 (tests/fixtures/nzbs/season-pack-loose-edge2020.nzb):
+   * edge2020 pack captured (tests/fixtures/nzbs/season-pack-loose-edge2020.nzb):
    * an obfuscated par2 first, then one file per episode in episode order, 3
    * segments each. The articles of the episodes in `deadEpisodes` are missing.
    */
@@ -173,7 +173,7 @@ export async function createFakeAltmount(listen) {
       }
       src.submits++;
       submitted.push(tag);
-      // Real AltMount v0.4.0 (captured in #84): an upload named like a video file is filed as a FOLDER with that name
+      // Real AltMount v0.4.0 (as captured): an upload named like a video file is filed as a FOLDER with that name
       // holding the file of the same name. The reply offers the folder, which answers 400 "Cannot stream directory".
       let offered = file.path;
       if (src.files.length === 1 && uploadName && VIDEO_EXTS.some(e => uploadName.toLowerCase().endsWith(e))) {

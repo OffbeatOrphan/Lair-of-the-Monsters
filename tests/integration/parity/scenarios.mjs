@@ -81,7 +81,7 @@ export const scenarios = [
     },
   },
   {
-    // Owner decision 2026-11-09: a range past the end is NOT answered
+    // A range past the end is NOT answered
     // with 416. Codename Kaiju retries without Range and serves the whole file
     // from byte 0, so a player carrying a stale seek position across a Source
     // switch still recovers. Every Backend must match this.
@@ -140,7 +140,7 @@ export const scenarios = [
   },
   {
     // Scrambled RAR set: RAR5 parts named only by numbers,
-    // shuffled, starting at .10 like Interstellar NOSiViD on 1338. Codename Kaiju
+    // shuffled, starting at .10 like a real Interstellar NOSiViD set. Codename Kaiju
     // Unscrambles it from the first articles on the fake news server, so every
     // Backend gets <name>.partNN.rar in real volume order and it plays.
     id: 'scrambled-rar-set-plays',
@@ -155,7 +155,7 @@ export const scenarios = [
       const renamed = byVolume => set.parts.reduce((nzb, p, i) => nzb.replace(`&quot;${p.name}&quot;`, `&quot;${base}.part${String((byVolume ? p.volume : i) + 1).padStart(2, '0')}.rar&quot;`), set.nzb);
       const nzb = backend.addScrambled('scrambled', title, media, set);
       if (backend.rarVolumeCheck) {
-        // The fake AltMount behaves like real v0.4.0 on 1338: without Unscramble this Source fails.
+        // The fake AltMount behaves like real v0.4.0: without Unscramble this Source fails.
         assert.ok(backend.rarVolumeCheck(set.nzb), 'scrambled original must be rejected (Interstellar)');
         assert.ok(backend.rarVolumeCheck(renamed(false)), 'renamed in name order must be rejected (renametest)');
         assert.equal(backend.rarVolumeCheck(renamed(true)), null, 'renamed in real order must be accepted (ordertest)');
@@ -179,7 +179,7 @@ function assertFailureVideo(r, media) {
 
 const failureScenarios = [
   {
-    // #191: the list-time check is gone, so a clicked Source is checked before it is
+    // The list-time check is gone, so a clicked Source is checked before it is
     // played whatever the Regeneration setting (these harnesses run with it off). A dead
     // Source never reaches the Backend; the player gets the failure video.
     id: 'clicked-source-checked-with-regeneration-off',
@@ -299,7 +299,7 @@ const failureScenarios = [
     },
   },
   {
-    // Unscramble can't finish (ADR 0004 + 0005): a first article is
+    // Unscramble can't finish: a first article is
     // missing, so the original NZB goes up unchanged and the Backend decides.
     // A Backend that rejects number-named sets (AltMount v0.4.0) answers with
     // a failure: failure video, Source marked dead. One that reads the RAR
@@ -315,7 +315,7 @@ const failureScenarios = [
       const set = scrambledRarSet({ base: '7d2e9c4b1a6f', parts: 8, startAt: 10, tag: 'cantfinish', firstArticle: v => rar5VideoFirstArticle(v === 2 ? 1 : v) });
       for (const [id, bytes] of set.articles) news.articles.set(id, bytes);
       const nzb = backend.addScrambled('cantfinish', title, media, set);
-      // A fake with AltMount's RAR volume rules must reject this set, like real v0.4.0 on 1338.
+      // A fake with AltMount's RAR volume rules must reject this set, like real v0.4.0.
       const backendRejects = Boolean(backend.rarVolumeCheck);
       if (backendRejects) assert.ok(backend.rarVolumeCheck(set.nzb), 'fake AltMount should reject the number-named set with a gap');
       const r = await play(streamUrl(kaiju, nzb, title));
@@ -331,7 +331,7 @@ const failureScenarios = [
     },
   },
   {
-    // #61: every Backend logs the same shared steps, once each per play, one
+    // Every Backend logs the same shared steps, once each per play, one
     // parseable line per step. NzbDAV also logs the upload; AltMount's one
     // request covers upload and import, so its import_wait says so.
     id: 'step-timing-lines',

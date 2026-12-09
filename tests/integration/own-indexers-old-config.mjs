@@ -2,7 +2,7 @@
 // service Codename Kaiju no longer has is loaded through Codename Kaiju's start: it starts, logs one line naming
 // the fields it dropped, serves the stream list from its own indexer and asks nothing but the loopback fakes, and a
 // later save does not write the fields back (an old page that still sends them included).
-// Tested through the one seam of spec #369, the stream list in the play-time world (parity/play-time-world.mjs).
+// Tested through the one seam, the stream list in the play-time world (parity/play-time-world.mjs).
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -46,7 +46,7 @@ try {
   let w;
   try { w = await createPlayTimeWorld({ root, listen }); } finally { Object.assign(console, saved); }
 
-  const dropped = startLines.filter(l => /dropped/i.test(l) && /ADR 0013/.test(l));
+  const dropped = startLines.filter(l => /dropped/i.test(l) && /no longer has/.test(l));
   assert.equal(dropped.length, 1, `one start line names the dropped fields:\n${startLines.join('\n')}`);
   for (const k of Object.keys(OLD_SERVICE)) assert.ok(dropped[0].includes(k), `the line names ${k}: ${dropped[0]}`);
   assert.deepEqual(Object.keys(w.configData).filter(k => k in OLD_SERVICE), [], 'the live config has none of them');

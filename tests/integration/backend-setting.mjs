@@ -5,7 +5,7 @@
 // from an old config and from a save by an old page, an old config on the Play entry on a press gets the Head start once,
 // the old Regeneration settings are dropped and an old config with its main switch off plays with the
 // Play entry on, AltMount "test connection"; the config the UI reads and a page's save hold only the Results
-// settings and the Head start (spec #323's reduced shape: AltMount's settings are Codename Kaiju's own).
+// settings and the Head start (the reduced shape: AltMount's settings are Codename Kaiju's own).
 // Real config/settings/test routes over HTTP; the Backend is a fake AltMount on loopback.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -50,7 +50,7 @@ try {
     speedMoviesTimeoutSeconds: 10, speedTvTimeoutSeconds: 5, speedSeasonPackTimeoutSeconds: 10 };
   const oldPlayGroup = { ...OLD_GROUP, whenToResolve: 'on-tile-selection', desiredBackups: 1, backupProcessingLimit: 2, maxAttempts: 4 };
   const OLD_METHODS = { movieSearchMethod: ['imdb'], tvSearchMethod: ['imdb', 'text'], animeMovieSearchMethod: ['text'], animeTvSearchMethod: ['text'] };
-  // Its delivery, buffers, User-Agents, search cache and Source memory settings (fixed values since #334).
+  // Its delivery, buffers, User-Agents, search cache and Source memory settings (now fixed values).
   const FIXED = { playDeliveryMethod: 'pipe', playStreamBufferMB: 32, playPipeBufferMB: 2, playCacheTimeouts: false,
     userAgents: { indexerSearch: 'Custom/1.0', nzbDownload: 'Custom/1.0', webdavOperations: 'Custom/1.0', general: 'Custom/1.0' },
     cacheEnabled: false, cacheTTL: 60, filterDeadNzbs: false, healthyNzbDbMode: 'storage', healthyNzbDbTTL: 60, healthyNzbDbMaxSizeMB: 1,
@@ -95,7 +95,7 @@ try {
     for (const k of Object.keys(NZBDAV_KEYS)) assert.equal(json[k], undefined, k);
   });
 
-  // Spec #323 "Settings API: it holds the reduced settings shape"; review round: it still sent the browser hidden
+  // The settings API holds the reduced settings shape; it once still sent the browser hidden
   // credentials (AltMount's among them) and the old card order.
   await check('the config the UI reads holds only what the pages show: the Results settings and the Head start', async () => {
     const { json } = await call('GET', '/api/config');

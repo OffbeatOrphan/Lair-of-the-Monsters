@@ -1,7 +1,7 @@
 // Codename Kaiju at startup (src/server.ts): each enabled Newznab indexer with no caps saved is asked `t=caps` before
 // any search, and its caps are saved in config.json (the caps keeper's default keep), so the first search can ask it by
-// every ID they list. Then a check's order: Codename Kaiju starts while nothing listens on the indexer's address (the check
-// resets the test copies before its stand-in is up), the indexer comes up, and the first search makes Codename Kaiju fetch
+// every ID they list. Then a check's order: Codename Kaiju starts while nothing listens on the indexer's address (as when
+// the indexer starts later), the indexer comes up, and the first search makes Codename Kaiju fetch
 // and keep the caps: a fetch that got no answer starts no wait. The real server process runs on its own config; the
 // indexer is fake.
 import assert from 'node:assert/strict';

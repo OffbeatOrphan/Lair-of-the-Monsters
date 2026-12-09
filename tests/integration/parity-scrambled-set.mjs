@@ -1,6 +1,6 @@
-// Parity suite for a Scrambled RAR set's first articles (one missing; #411: what the check reads of them, how
+// Parity suite for a Scrambled RAR set's first articles (one missing: what the check reads of them, how
 // Unscramble reads them), in the play-time world
-// (parity/play-time-world.mjs), on the set captured in Pan's Labyrinth's drill-down (tests/fixtures/nzbs). Its own process
+// (parity/play-time-world.mjs), on a set captured from a real play of Pan's Labyrinth (tests/fixtures/nzbs). Its own process
 // (each suite has 120 s): the Play-time check's suite is near its limit. Application modules are real; indexer, news
 // server and Backend are fake.
 import assert from 'node:assert/strict';

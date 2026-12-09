@@ -4,7 +4,7 @@
 // and refuses what real TVDB refuses: a wrong API key at login and any other call without the token (401), an unknown
 // series (404). Its replies keep the layout of real TVDB's, captured in tests/fixtures/tvdb/
 // (tests/unit/fake-tvdb-shape.test.ts holds it to them).
-// Given `captures` (tests/fixtures/tvdb/proof-titles.json, `{ path: { status, body } }`, spec #369's 15 proof titles), it
+// Given `captures` (tests/fixtures/tvdb/proof-titles.json, `{ path: { status, body } }`, the 15 proof titles), it
 // also answers those as captured: search by IMDb id, a show's or film's extended record and translations, a show's
 // episodes pages; a show a scenario adds under the same IMDb id comes first. A request the captures do not hold for a
 // captured show or film answers 500 naming it: capture it.

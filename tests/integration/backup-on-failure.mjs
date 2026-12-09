@@ -1,5 +1,4 @@
-// The backups asked when every sure Source fails (GLOSSARY: Backup indexer; spec #530, #537, ADR 0014's note of
-// 2026-12-03): a title whose backup indexers Kaiju Search did not need, because the others found a sure Source, asks them
+// The backups asked when every sure Source fails: a title whose backup indexers Kaiju Search did not need, because the others found a sure Source, asks them
 // once all the same when every sure Source of its hunt has failed, and their sure Sources are hunted before the list's
 // maybes. Tested through the stream list for a title in the play-time world (parity/play-time-world.mjs), a press of
 // Pulse Hunt on it and a clicked list entry; the fake indexers record what they were asked, and the fake news server
@@ -251,10 +250,10 @@ const scenarios = [
     },
   },
   {
-    // A clicked entry's hunt whose clicked sure Source is still warming (the first-Source switch left it preparing,
-    // #192) when the hunt reaches its last sure Source: no sure Source has failed it yet, so the backup waits. The
+    // A clicked entry's hunt whose clicked sure Source is still warming (the first-Source switch left it
+    // preparing) when the hunt reaches its last sure Source: no sure Source has failed it yet, so the backup waits. The
     // warming one then fails its Health check: now every sure Source has failed, and the backup is asked before the
-    // maybe; its sure Source plays (spec finding 6).
+    // maybe; its sure Source plays.
     name: "a clicked entry's hunt asks the backup when its warming sure Source then fails, and plays the backup's sure Source",
     run: w => {
       const { id, first: [clicked], backup: [sure] } = offerFilm(w, 'warming', failingFirst('warming'), [{ tag: 'warming-backup' }]);

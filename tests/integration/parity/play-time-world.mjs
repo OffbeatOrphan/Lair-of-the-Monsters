@@ -1,4 +1,4 @@
-// The world the Play-time check's suites play in: Codename Kaiju with Regeneration on, the owner's setup.
+// The world the Play-time check's suites play in: Codename Kaiju with Regeneration on, the everyday setup.
 // The stream list is asked for through the addon's stream route and a fake indexer (as in discovery-stream),
 // then played through the real play routes against fake AltMount; the fake news server is the only
 // health-check provider. Application modules are real; indexer, news server and Backend are fake.
@@ -13,7 +13,7 @@ import { createFakeTmdb } from './fake-tmdb.mjs';
 import { createFakeAnilist } from './fake-anilist.mjs';
 import { createFakeAnimeLists } from './fake-anime-lists.mjs';
 
-export const PLAY_TIME_BOUNDARIES = ['Fake indexer answers every search with the Sources a scenario offers for that IMDB id or name query', 'Fake news server holds the articles of healthy Sources only', 'Fake TVDB knows the shows a scenario adds and the 15 proof titles of spec #369', 'Fake TMDB, AniList and the offline anime lists answer from replies captured for the 15 proof titles', 'Fake AltMount prepares at once unless a scenario slows an import', 'Synthetic media bytes, not decodable video'];
+export const PLAY_TIME_BOUNDARIES = ['Fake indexer answers every search with the Sources a scenario offers for that IMDB id or name query', 'Fake news server holds the articles of healthy Sources only', 'Fake TVDB knows the shows a scenario adds and the 15 proof titles', 'Fake TMDB, AniList and the offline anime lists answer from replies captured for the 15 proof titles', 'Fake AltMount prepares at once unless a scenario slows an import', 'Synthetic media bytes, not decodable video'];
 
 /**
  * A Newznab indexer that answers a search with the Sources offered for its IMDB id, and a name query with those
@@ -165,25 +165,25 @@ export async function createPlayTimeWorld({ root, listen }) {
   // fake for caps, which answers searches only; it answers a name query with nothing.
   const caps = { version: 2, movieSearchParams: ['q', 'imdbid'], tvSearchParams: ['q', 'imdbid'] };
   const indexerEntry = (name, url) => ({ name, url, apiKey: 'synthetic-indexer-key', enabled: true, caps });
-  // A second indexer that serves its own links as the suite's does (Releases, #299: the same upload on two indexers).
+  // A second indexer that serves its own links as the suite's does (Releases: the same upload on two indexers).
   const second = await createFakeIndexer(listen);
   second.entry = indexerEntry('Second', second.url);
   refusing.entry = indexerEntry('Refusing', refusing.url);
   limited.entry = indexerEntry('Limited', limited.url);
   Object.assign(configData, {
     indexers: [indexerEntry('Parity', indexer.url)],
-    // The owner's setup: health checks on; everything else default. The Play entry
+    // The everyday setup: health checks on; everything else default. The Play entry
     // has no switch.
     healthChecks: { ...configData.healthChecks, enabled: true },
   });
   const fixture = name => JSON.parse(fs.readFileSync(`${root}/fixtures/${name}`, 'utf8'));
   // TVDB answers on loopback (the network is lo only); a scenario turns it on with the TVDB key (withTvdb). It knows the
-  // shows a scenario adds and the 15 proof titles of spec #369 (their captured replies).
+  // shows a scenario adds and the 15 proof titles (their captured replies).
   // Each lookup source has its switch (sourceSwitch: `tvdb.source.hold(ms)`, `.down()`), as do Cinemeta and TMDB.
   const tvdbSource = sourceSwitch(listen);
   const tvdb = Object.assign(await createFakeTvdb(tvdbSource.listen, fixture('tvdb/proof-titles.json')), { source: tvdbSource });
   // Cinemeta on loopback too: it names the titles a scenario adds (cinemeta.add, a show cinemeta.addShow) and the 15
-  // proof titles of spec #369 (their captured replies); the rest stay unnamed.
+  // proof titles (their captured replies); the rest stay unnamed.
   const cinemetaSource = sourceSwitch(listen);
   const cinemeta = await createFakeCinemeta(cinemetaSource.listen, fixture('cinemeta/movie-tt7286456.json'), fixture('cinemeta/series-tt0804503.json'),
     fixture('cinemeta/proof-titles.json'));
@@ -209,7 +209,7 @@ export async function createPlayTimeWorld({ root, listen }) {
   const { handleStream } = await load('play/streamHandler');
   const { createPlayStreamRoutes } = await load('routes/play');
   app = express();
-  // The player's mount, as server.ts has it (Codename Kaiju makes no self-request since #191 and #226).
+  // The player's mount, as server.ts has it (Codename Kaiju makes no self-request).
   app.use('/stremio/:manifestKey/play', createPlayStreamRoutes({ config, handleStream }));
   // Setup's Try it: its route as server.ts mounts it, with Try it as server.ts runs it; setup's lock is open.
   const { createSetupRoutes } = await load('routes/setup');
@@ -224,7 +224,7 @@ export async function createPlayTimeWorld({ root, listen }) {
   };
   // Codename Kaiju's stats (config/stats.json): a scenario that sets which indexer's NZB downloads were fastest starts them fresh.
   const stats = await load('statsTracker');
-  // NZBs captured on Brain (tests/fixtures/nzbs, scrubbed), copied next to the scenarios by in-namespace.sh.
+  // Captured NZBs (tests/fixtures/nzbs, scrubbed), copied next to the scenarios by in-namespace.sh.
   const nzbFixture = name => fs.readFileSync(`${root}/fixtures/nzbs/${name}`, 'utf8');
   return { root, kaiju, backend, news, indexer, second, refusing, limited, tvdb, cinemeta, tmdb, anilist, animeLists, list, config, configData, stats, nzbFixture, load };
 }

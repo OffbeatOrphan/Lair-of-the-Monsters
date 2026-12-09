@@ -109,7 +109,7 @@ export function scrambledRarSet({ base, parts, startAt = 10, width = 2, seed = 7
 }
 
 /**
- * A Scrambled RAR set captured on Brain (`xml`: an NZB from tests/fixtures/nzbs, scrubbed by scrub.py there), made
+ * A captured Scrambled RAR set (`xml`: an NZB from tests/fixtures/nzbs, scrubbed by scrub.py there), made
  * servable for one scenario: its message ids get `tag` in front, so two scenarios never share an article; a
  * source-tag meta names it for the fake Backends; each number-named part gets a real RAR5 volume number (shuffled with
  * `seed`: the capture keeps no article) and a stored video's file header in its first article; every other article

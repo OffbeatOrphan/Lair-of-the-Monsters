@@ -1,5 +1,5 @@
 // Parity suite against fake AltMount. Application modules are real; the Backend is fake.
-// Without the Play entry (the owner's setup, with it, is parity-play-time-check), proxy delivery.
+// Without the Play entry (the everyday setup, with it, is parity-play-time-check), proxy delivery.
 // Every Source is checked when it is played, so each one gets an NZB the fake news server can answer for.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
