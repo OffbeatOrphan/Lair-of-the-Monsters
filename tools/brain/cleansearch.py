@@ -23,8 +23,8 @@ private notes); every key and login the test folder holds; anything shaped like 
 address; and the owner's words in quotes. Those
 sources are read at each search, and one that is missing means it cannot run. A key, an address or a private name is never shown.
 
-It opens tar, zip, gzip, bzip2, xz and zstd files, one inside the other. Of a rar, a 7z or a picture it reads the bytes as they are, and
-the text a PNG or a PDF holds packed.
+It opens tar, zip, gzip, bzip2, xz and zstd files, one inside the other, and a 7z or rar when 7z opens it (else it reads its bytes as
+they are: a part of a set, a locked one). Of a picture it reads the bytes as they are, and the text a PNG or a PDF holds packed.
 In a text of ours it also reads what is written in base64 (a run of 12 or more signs, not of letters alone).
 """
 import argparse
@@ -44,6 +44,7 @@ import struct
 import subprocess
 import sys
 import tarfile
+import tempfile
 import tokenize
 import unicodedata
 import urllib.parse
@@ -283,12 +284,40 @@ def _opened(data):
     if data.startswith(b'\x28\xb5\x2f\xfd'):
         from compression import zstd  # Python 3.14; without it the file cannot be looked into
         return [(None, zstd.decompress(data))]
+    if data.startswith((b'Rar!\x1a\x07', b'7z\xbc\xaf\x27\x1c')):
+        return _seven(data)
     if data[257:262] == b'ustar':
         return _tar(io.BytesIO(data))
     if zipfile.is_zipfile(io.BytesIO(data)):
         with zipfile.ZipFile(io.BytesIO(data)) as z:
             return [(i.filename, z.read(i)) for i in z.infolist()]
     return None
+
+
+def _seven(data):
+    """[(name, bytes)] of a 7z or rar, opened by 7z (#761); None when it does not open (a part of a set, a locked or broken one,
+    no 7z here): then its bytes are read as they are."""
+    with tempfile.TemporaryDirectory(prefix='cleansearch-7z-') as tmp:
+        with open(os.path.join(tmp, 'packed'), 'wb') as f:
+            f.write(data)
+        out = os.path.join(tmp, 'out')
+        try:
+            done = subprocess.run(['7z', 'x', f'-o{out}', '-p-', '-y', '-bso0', '-bsp0', '--', os.path.join(tmp, 'packed')],
+                                  capture_output=True, stdin=subprocess.DEVNULL, timeout=300)
+        except (OSError, subprocess.TimeoutExpired):
+            return None
+        if done.returncode:
+            return None
+        held = []
+        for folder, _, names in os.walk(out):
+            for name in names:
+                path = os.path.join(folder, name)
+                if stat.S_ISREG(os.lstat(path).st_mode):
+                    with open(path, 'rb') as f:
+                        held.append((os.path.relpath(path, out), f.read()))
+                else:
+                    held.append((os.path.relpath(path, out), os.fsencode(os.readlink(path)) if os.path.islink(path) else b''))
+        return held
 
 
 def _packed(data):

@@ -305,6 +305,19 @@ class FilesAndTextTest(SearchCase):
                 self.assertTrue(any('the old name' in f for f in self.found(name, data)))
         self.one(self.found('a.gz', gzip.compress(word)[:-12]), 'a.gz: could not be looked into')
 
+    @unittest.skipUnless(shutil.which('7z'), '7z is not on this computer')
+    def test_a_word_inside_a_7z_or_rar_that_opens_is_found(self):
+        """#761: a 7z or rar is opened with 7z when it opens; one that does not (a part of a set, a locked one) is read as bytes, as before."""
+        os.makedirs(f'{self.top}/in')
+        with open(f'{self.top}/in/notes.txt', 'w') as f:
+            f.write('MothraWing ' * 50)
+        subprocess.run(['7z', 'a', '-mx=9', f'{self.top}/a.7z', f'{self.top}/in/notes.txt'], check=True, capture_output=True)
+        with open(f'{self.top}/a.7z', 'rb') as f:
+            packed = f.read()
+        self.assertNotIn(b'Mothra', packed)
+        self.assertIn("a.7z: notes.txt:1: the old name", ''.join(self.found('a.7z', packed)))
+        self.assertEqual(self.found('a.7z', packed[:len(packed) // 2]), [])
+
     def test_text_packed_in_a_picture_or_a_pdf_is_found(self):
         """#761: a picture's packed notes (zTXt, iTXt), as a drawing program writes the author or a comment, and a PDF's pages."""
         def chunk(kind, body):
