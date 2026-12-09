@@ -292,7 +292,8 @@ class Refuses(Case):
         self.refused(19, 'processes')
 
     def test_a_merge_running(self):
-        for argv in (('gh', 'pr', 'merge', '675', '--merge'), ('/usr/bin/git', '-C', '/x', 'merge', 'b664-665')):
+        for argv in (('gh', 'pr', 'merge', '675', '--merge'), ('/usr/bin/git', '-C', '/x', 'merge', 'b664-665'),
+                     ('python3', '-I', '/x/tools/brain/kf_merge.py', '675')):
             self.process('78', *argv)
             self.refused(15, 'merge')
 

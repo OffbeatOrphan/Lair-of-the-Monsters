@@ -54,6 +54,7 @@ GitHub release or tag made through `gh api`, `gh run rerun` of a publishing run,
 pushed by `docker buildx bake` or `docker compose push` (the name is in a file), a push
 of a tag made in an earlier call (with push.followTags off, a plain push does not send it), and a branch named
 `v<digit>...`, refused as a Version tag (`git push -u origin v3`; push it as `HEAD:refs/heads/v3`).
+Also refused, only once the repo is private: every way onto its main but kf-merge (#756; `mainguard.py` says which).
 Also refused: AskUserQuestion, whatever it asks (rules.md, "Alerts and questions"; #608).
 
     python3 -I -m unittest discover -s tools/brain -p 'test_guard.py'
@@ -68,6 +69,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # python3 -I leaves it off sys.path
 import common  # noqa: E402
+import mainguard  # noqa: E402
 import shellread  # noqa: E402
 
 HOME_SPELLINGS = r'(?:~|\$HOME|\$\{HOME\}|/home/[^/\s]+)'
@@ -449,7 +451,7 @@ class _Judge:
     """Judges one Bash call. `tagged`: a Version tag was made earlier in it, so a push after it publishes the tag."""
 
     def __init__(self):
-        self.tagged, self.passed = False, set()
+        self.tagged, self.passed, self.main = False, set(), mainguard.Main()
 
     def line(self, text, cwd, whole=True):
         """The sentence that refuses the command line `text` run from `cwd`, or None. `whole`: lines that are commands only if
@@ -498,6 +500,9 @@ class _Judge:
             return REFUSE_PUBLISH  # before a force push's: a Version tag moved by force is the owner's to move
         if _force_push(words):
             return REFUSE_FORCE_PUSH
+        refused = self.main.refusal(words, cwd)
+        if refused:
+            return refused
         self.tagged = self.tagged or _makes_version_tag(words)
         if _ci_by_commit(words):
             return REFUSE_CI_BY_COMMIT
