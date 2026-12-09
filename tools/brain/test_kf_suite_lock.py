@@ -392,5 +392,32 @@ class SuiteLock(unittest.TestCase):
                 self.assertEqual((whole[1], whole[4], whole[9]), ('split', '1', 'npm run test:integration'))
                 self.asked()
 
+    def test_a_busy_test_machine_runs_the_whole_here(self):
+        self.suites('alpha', 'beta', 'gamma', 'delta')
+        self.write('remote-numbers', FREE.replace('slots=3', 'slots=0') + '\n')
+        self.assertEqual(self.here('npm run test:integration', said='all its slots are taken')[9], 'npm run test:integration')
+        self.assertEqual(self.asked(), ['--state'])
+        self.assertEqual(len(self.log()), 1)
+
+    def test_a_half_cut_off_on_the_test_machine_runs_here(self):
+        self.suites('alpha', 'beta', 'gamma', 'delta')  # never timed: alpha delta there, beta gamma here
+        for state, said in (('taken', 'all its slots were taken meanwhile, so its half runs here'),
+                            ('nosend', 'could not start on the test machine (75), so its half runs here'),
+                            ('noci', 'could not start on the test machine (70), so its half runs here'),
+                            ('lost', 'the connection was lost mid-run, so its half runs here')):
+            with self.subTest(state):
+                self.write('remote-state', state)
+                before = len(self.log()) if os.path.exists(f'{self.home}/.local/share/kf-run/suite-runs.log') else 0
+                run = self.lock('npm run test:integration')
+                self.assertEqual(run.returncode, 0, run.stderr)
+                self.assertIn(said, run.stderr)
+                here = re.findall(r'(?m)^[a-z ,]+ \| ran here: test:integration (.+)$', run.stdout)
+                self.assertEqual(sorted(here), ['alpha delta', 'beta gamma'])
+                self.assertEqual(self.asked(), ['--state', f'--if-free {self.sha} -- npm run test:integration -- alpha delta'])
+                rows = sorted((r[-2], r[9], r[4]) for r in self.log()[before:])
+                self.assertEqual(rows, [('local', 'npm run test:integration -- alpha delta', '0'),
+                                        ('local', 'npm run test:integration -- beta gamma', '0'),
+                                        ('split', 'npm run test:integration', '0')])
+
 if __name__ == '__main__':
     unittest.main()
