@@ -127,7 +127,7 @@ class StandIn(settingsmove.Laptop):
         return 0, ''
 
 
-class Move(unittest.TestCase):
+class World(unittest.TestCase):
     def setUp(self):
         self.home = tempfile.mkdtemp(prefix='settingsmove-')
         self.addCleanup(shutil.rmtree, self.home)
@@ -145,6 +145,8 @@ class Move(unittest.TestCase):
         with open(os.path.join(*path)) as f:
             return f.read()
 
+
+class Move(World):
     def test_the_settings_go_over_with_the_old_copy_and_its_helper_off(self):
         code, said = self.main('move')
         self.assertEqual(code, 0, said)
@@ -173,6 +175,76 @@ class Move(unittest.TestCase):
         self.assertEqual(self.read(self.new, 'altmount', '.codename-kaiju-jwt-secret'), 'secret\n')
         self.assertFalse(os.path.exists(os.path.join(self.new, 'altmount', '.kaijuflow-jwt-secret')))
         self.assertEqual(self.read(self.old, 'altmount', '.kaijuflow-jwt-secret'), 'secret\n')
+
+
+class Back(World):
+    def setUp(self):
+        super().setUp()
+        self.assertEqual(self.main('move')[0], 0)
+        self.laptop.install_new(port=1337)  # the install line, which keeps the port
+        with open(os.path.join(self.new, 'config', 'config.json'), 'w') as f:
+            f.write('{"login": "changed in Codename Kaiju"}\n')
+
+    def test_the_old_copy_is_on_again_with_its_own_settings(self):
+        code, said = self.main('back')
+        self.assertEqual(code, 0, said)
+        self.assertFalse(self.laptop.on('codename-kaiju', NEW_UNITS), said)
+        self.assertTrue(all(c['running'] for c in self.laptop.containers.values() if c['project'] == 'kaijuflow'), said)
+        self.assertEqual({u: s for u, s in self.laptop.units.items() if u in OLD_UNITS and u.endswith(('helper.service', 'timer'))},
+                         {u: {'active': True, 'enabled': True} for u in ('kaijuflow-helper.service', 'kaijuflow-rescue.timer')})
+        self.assertFalse(any(self.laptop.units[u]['enabled'] for u in NEW_UNITS), 'Codename Kaiju stays off at the next start')
+        self.assertEqual(self.read(self.old, 'config', 'config.json'), '{"login": "kept"}\n')
+        self.assertEqual(self.laptop.both_on, [])
+        self.assertIn('KaijuFlow answers on port 1337', said)
+
+    def test_never_both_on(self):
+        self.assertEqual(self.main('back')[0], 0)
+        self.assertEqual(self.main('move')[0], 0)
+        self.assertEqual(self.main('back')[0], 0)
+        self.assertEqual(self.laptop.both_on, [])
+
+    def test_a_second_move_puts_the_new_copys_own_settings_aside(self):
+        self.assertEqual(self.main('back')[0], 0)
+        code, said = self.main('move')
+        self.assertEqual(code, 0, said)
+        self.assertEqual(self.read(self.new, 'config', 'config.json'), '{"login": "kept"}\n')
+        aside = [d for d in os.listdir(self.new) if d.startswith('left-')]
+        self.assertEqual(len(aside), 1, said)
+        self.assertEqual(self.read(self.new, aside[0], 'config', 'config.json'), '{"login": "changed in Codename Kaiju"}\n')
+        self.assertTrue(self.laptop.answers(1337) and self.laptop.on('codename-kaiju', NEW_UNITS))
+        self.assertFalse(self.laptop.on('kaijuflow', OLD_UNITS))
+
+
+class NotDone(World):
+    def test_a_helper_that_does_not_stop_stops_the_move_before_anything_is_copied(self):
+        stop = self.laptop.systemctl
+        self.laptop.systemctl = lambda verb, names: (1, 'Failed to stop') if verb == 'stop' else stop(verb, names)
+        code, said = self.main('move')
+        self.assertEqual(code, 1)
+        self.assertIn("KaijuFlow's helper", said)
+        self.assertFalse(os.path.exists(self.new))
+
+    def test_a_container_left_running_keeps_the_other_copy_off(self):
+        self.assertEqual(self.main('move')[0], 0)
+        self.laptop.install_new(port=1337)
+        self.laptop.containers['new-app']['stuck'] = True
+        run = self.laptop.run
+
+        def stuck(argv):
+            if argv[:2] == ['docker', 'stop']:
+                argv = [a for a in argv if not self.laptop.containers.get(a, {}).get('stuck')]
+            return run(argv)
+        self.laptop.run = stuck
+        code, said = self.main('back')
+        self.assertEqual(code, 1)
+        self.assertIn('Codename Kaiju is still on: new-app', said)
+        self.assertFalse(self.laptop.on('kaijuflow', OLD_UNITS))
+        self.assertEqual(self.laptop.both_on, [])
+
+    def test_only_with_sudo(self):
+        self.laptop.euid = lambda: 1000
+        self.assertEqual(self.main('move'), (1, '\nNot done: It turns services on and off: run it with sudo.\n'))
+        self.assertTrue(self.laptop.on('kaijuflow', OLD_UNITS))
 
 
 if __name__ == '__main__':

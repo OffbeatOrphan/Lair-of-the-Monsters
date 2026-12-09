@@ -156,6 +156,27 @@ def turn_off(laptop, copy):
         raise Stop(f"{copy.name} is still on: {', '.join(left)}")
 
 
+def turn_on(laptop, copy, folder, other):
+    """Its helper as its Installer set it up, then its containers as they were; only with the other copy seen off."""
+    if is_on(laptop, other):
+        raise Stop(f'{other.name} is on, so {copy.name} stays off: both would use the Usenet connections.')
+    port = port_of(folder, copy)
+    print(f'Turning {copy.name} on')
+    systemctl(laptop, copy, 'enable', copy.helper, copy.timer)
+    systemctl(laptop, copy, 'start', copy.helper, copy.timer)
+    stopped = running_containers(laptop, copy, every=True)
+    code, out, errors = laptop.run(['docker', 'start', *stopped] if stopped else
+                                   ['docker', 'compose', '--project-directory', folder, 'up', '-d'])
+    if code != 0:
+        raise Stop(f"{copy.name}'s containers did not start: {errors.strip() or out.strip()}")
+    until = laptop.now() + WAIT
+    while not laptop.answers(port):
+        if laptop.now() >= until:
+            raise Stop(f'{copy.name} is on, but does not answer on port {port} after {WAIT // 60} minutes.')
+        laptop.sleep(EVERY)
+    print(f'{copy.name} answers on port {port}')
+
+
 def systemctl(laptop, copy, verb, *units):
     code, out, errors = laptop.run(['systemctl', verb, *units])
     if code != 0:
@@ -167,13 +188,38 @@ def move(laptop):
     owner = owner_behind_sudo(laptop)
     old, new = owner.folder(OLD), owner.folder(NEW)
     port = port_of(old, OLD)
+    turn_off(laptop, NEW)
     turn_off(laptop, OLD)
     make_folder(owner, new)
+    there = [name for name in SETTINGS if os.path.lexists(os.path.join(new, name))]
+    if there:
+        aside = os.path.join(new, time.strftime('left-%Y%m%d-%H%M%S'))
+        os.mkdir(aside, 0o700)
+        for name in there:
+            os.rename(os.path.join(new, name), os.path.join(aside, name))
+        print(f"{NEW.name}'s own {' and '.join(there)} are put aside in {aside}")
     for name in SETTINGS:
         copy(laptop, os.path.join(old, name), new, name)
     print(f'Copied {" and ".join(SETTINGS)} from {old} to {new}')
     if not installed(laptop, owner, NEW):
         write_env(owner, new, port)
+        print(f'{OLD.name} is off, with its helper. Next: the install line on {NEW.name}\'s Release page.\n'
+              f'The way back: sudo python3 -I {os.path.abspath(__file__)} back')
+        return
+    if port_of(new, NEW) != port:
+        print(f'{NEW.name} has port {port_of(new, NEW)}, {OLD.name} had {port}: add it on the TV again, with the link its Install '
+              'page shows.')
+    turn_on(laptop, NEW, new, OLD)
+
+
+def back(laptop):
+    """Codename Kaiju off, then KaijuFlow on with its own settings, which the move did not change."""
+    owner = owner_behind_sudo(laptop)
+    if not installed(laptop, owner, OLD):
+        raise Stop(f'{OLD.name} is not installed in {owner.folder(OLD)}: there is nothing to go back to.')
+    turn_off(laptop, NEW)
+    turn_on(laptop, OLD, owner.folder(OLD), NEW)
+    print(f'{OLD.name} is on again with its own settings; {NEW.name} is off, its folder kept.')
 
 
 def port_of(folder, copy):
@@ -230,7 +276,7 @@ def copy(laptop, source, folder, name):
     os.rename(beside, os.path.join(folder, name))
 
 
-COMMANDS = {'move': move}
+COMMANDS = {'move': move, 'back': back}
 
 
 def main(argv, laptop=None):
