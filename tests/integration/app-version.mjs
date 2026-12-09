@@ -1,6 +1,6 @@
-// Codename Kaiju's number (#555, spec #554, ADR 0018): 0.1.1, read from one place. An image built with a number
+// Codename Kaiju's number (#555, spec #554, ADR 0018): 0.2.0, read from one place. An image built with a number
 // carries it (CODENAME_KAIJU_VERSION, set by the Dockerfile from its VERSION build argument; a Test Version's is
-// 0.1.1-test.N), and without one Codename Kaiju says the package's. Indexers see `Codename-Kaiju/<number>` (#489), and the add-on
+// 0.2.0-test.N), and without one Codename Kaiju says the package's. Indexers see `Codename-Kaiju/<number>` (#489), and the add-on
 // manifest and the server's version answers (/health, Status) say the same number.
 // Started the way a check starts it: the real server process (dist/server.js) for its answers, then the play-time world
 // (parity/play-time-world.mjs) with the fake indexer for what an indexer sees. The image's number is read once, at
@@ -29,9 +29,9 @@ const until = async (what, ok, ms = 60_000) => {
   throw new Error(`timed out waiting for ${what}`);
 };
 
-/** The number this stage's Codename Kaiju must say: the package's, 0.1.1, or the image's Test Version number. */
-const IMAGE_NUMBER = '0.1.1-test.1';
-const expected = stage === 'image' ? IMAGE_NUMBER : '0.1.1';
+/** The number this stage's Codename Kaiju must say: the package's, 0.2.0, or the image's Test Version number. */
+const IMAGE_NUMBER = '0.2.0-test.1';
+const expected = stage === 'image' ? IMAGE_NUMBER : '0.2.0';
 
 /** The server's own answers, from the real server process started as a check starts it (env as this stage's). */
 async function serverAnswers() {
