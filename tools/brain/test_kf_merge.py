@@ -65,6 +65,7 @@ class MergeTest(unittest.TestCase):
         return subprocess.run(['git', *args], cwd=cwd or self.repo, env=self.env, check=True, capture_output=True, text=True).stdout.strip()
 
     def commit(self, name, text='x\n'):
+        os.makedirs(os.path.dirname(f'{self.repo}/{name}'), exist_ok=True)
         with open(f'{self.repo}/{name}', 'w') as f:
             f.write(text)
         self.git('add', '-A')
@@ -117,6 +118,50 @@ class MergeTest(unittest.TestCase):
         self.assertIn(f'PR #12 MERGED at {now[:7]}', self.out)
         self.assertIn('Merge pull request #12', self.git('log', '-1', '--format=%s', now, cwd=self.github))
         self.assertEqual(len(self.git('worktree', 'list').splitlines()), 1)  # its folders are gone again
+
+    def with_the_list(self, text=None):
+        """main holds scripts/big-test.mjs (the real one, or `text`), and the pull request starts anew from it."""
+        if text is None:
+            with open(os.path.join(HERE, '..', '..', 'scripts', 'big-test.mjs')) as f:
+                text = f.read()
+        self.git('switch', '-q', 'main')
+        self.main = self.commit('scripts/big-test.mjs', f"{text}\n// {self.git('rev-parse', 'HEAD')}\n")
+        self.git('push', '-q', 'origin', 'main')
+        self.git('switch', '-q', '-C', 'fix-10')
+
+    def ran_tests(self):
+        return sorted(what for sha, what in self.ran() if what.startswith('run'))
+
+    def test_a_change_to_only_notes_rules_or_our_tools_skips_the_integration_run(self):
+        self.with_the_list()
+        for name in ('docs/a.md', 'tools/brain/docs/rules.md', 'tools/brain/draw.py'):
+            self.git('fetch', '-q', 'origin')
+            self.git('reset', '-q', '--hard', 'origin/main')
+            self.git('commit', '-q', '--allow-empty', '-m', 'start')
+            sha = self.commit(name)
+            self.git('push', '-qf', 'origin', f'{sha}:refs/pull/12/head')
+            self.assertEqual(self.merge(), 0, self.out)
+            self.assertEqual(self.ran_tests(), TESTS[:2], name)
+            self.assertIn('skipped', self.out)
+            os.remove(f'{self.home}/npm.log')
+
+    def test_any_other_change_and_one_that_cannot_be_placed_gets_every_test(self):
+        cases = ((None, ['docs/a.md', 'src/a.ts']), (None, ['scripts/big-test.mjs']),  # its own new list would say no
+                 (None, ['new-folder/a.md']), ('process.exit(1)', ['docs/a.md']), ('console.log("no"); process.exit(1)', ['docs/a.md']),
+                 ('console.log("what")', ['docs/a.md']))
+        for text, names in cases:
+            with self.subTest(text=text, names=names):
+                self.with_the_list(text)
+                for name in names:
+                    sha = self.commit(name, f'console.log("no") // {len(self.ran())} {text}\n')
+                self.git('push', '-qf', 'origin', f'{sha}:refs/pull/12/head')
+                self.assertEqual(self.merge(), 0, self.out)
+                self.assertEqual(self.ran_tests(), TESTS)
+                os.remove(f'{self.home}/npm.log')
+                self.git('fetch', '-q', 'origin')
+                self.git('switch', '-q', 'main')
+                self.git('reset', '-q', '--hard', 'origin/main')
+                self.git('commit', '-q', '--allow-empty', '-m', 'next')
 
     def test_a_commit_with_a_failing_test_is_not_merged(self):
         for test in ('check', 'test-a4', 'test-integration'):
