@@ -44,6 +44,7 @@ class Case(unittest.TestCase):
                         GIT_CONFIG_GLOBAL='/dev/null', **{f'GIT_{who}_{what}': 'test@example.invalid'
                                                           for who in ('AUTHOR', 'COMMITTER') for what in ('NAME', 'EMAIL')})
         self.env.pop('CLAUDE_CODE_SESSION_ID', None)
+        self.env['KF_REMOTE'] = '0'  # kf-suite-lock runs here only: never on this computer's own test machine
         for name, text in (('herdr', HERDR), ('systemd-run', SYSTEMD_RUN), ('journalctl', '#!/bin/sh\n')):
             os.chmod(self.write(f'bin/{name}', text), 0o755)
         self.notes = f'{self.home}/kaijuflow-notes'
@@ -123,12 +124,13 @@ class Builder(Case):
         if push:
             self.git('push', '-q', 'origin', 'fix-812')
 
-    def ran(self, command, code=0, on=None):
-        """A run as kf-suite-lock logs it."""
+    def ran(self, command, code=0, on=None, where='local'):
+        """A run as kf-suite-lock logs it: where it ran last but one (#773), or nothing in a line from before."""
         os.makedirs(f'{self.home}/.local/share/kf-run', exist_ok=True)
+        slot = 'remote' if where == 'remote' else 'suite.lock'
         with open(f'{self.home}/.local/share/kf-run/suite-runs.log', 'a') as f:
-            f.write('\t'.join(['2026-12-06T17:08:27Z', 'suite.lock', '0', '20', str(code), '1', '6974', '0', self.wt, command,
-                               '403.8M', on or self.sha]) + '\n')
+            f.write('\t'.join(['2026-12-06T17:08:27Z', slot, '0', '20', str(code), '1', '6974', '0', self.wt, command,
+                               '403.8M', *([where] if where else []), on or self.sha]) + '\n')
 
     def done(self):
         self.say(f'Built it.\n\nDONE fix-812 {self.sha}\n')
@@ -437,6 +439,12 @@ class Builder(Case):
         self.ran('npm run test:a4')
         done = self.run_check()
         self.assertEqual((done.returncode, done.stdout.splitlines()[-1]), (FINISHED, f'DONE fix-812 {self.sha}'))
+
+    def test_a_run_on_the_test_machine_counts_and_so_does_one_logged_before_the_place_was(self):
+        self.ran('npm run check', where='remote')
+        self.ran('npm run test:a4', where=None)
+        self.done()
+        self.assertEqual(self.wait(), FINISHED, self.out)
 
     def test_the_suite_lock_records_the_commit_it_tested(self):
         def lock(command):

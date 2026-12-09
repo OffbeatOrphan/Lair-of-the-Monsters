@@ -10,7 +10,6 @@ import os
 import re
 import statistics
 import sys
-import unicodedata
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # python3 -I leaves it off sys.path
 import allowance  # noqa: E402
@@ -21,6 +20,7 @@ import diagnosis  # noqa: E402
 import drill  # noqa: E402
 import fixing  # noqa: E402
 import fullcheck  # noqa: E402  (it imports this module too; each uses the other only in its functions)
+import namefold  # noqa: E402
 import peaks  # noqa: E402
 import pool  # noqa: E402
 import searches  # noqa: E402
@@ -68,15 +68,21 @@ def need(titles, download_per_title=NEED_PER_TITLE['download']):
 # --------------------------------------------------------------------------- the right title
 
 def _plain(text):
-    """A name as lower-case ASCII, accents and apostrophes gone, `&` read as `and`: what `words` splits."""
-    text = unicodedata.normalize('NFKD', str(text or '')).encode('ascii', 'ignore').decode().lower()
-    return re.sub(r"['’`]", '', text).replace('&', ' and ')
+    """A name as plain lower-case ASCII (namefold, #776): mis-decoded text repaired, special letters plain, accents and
+    apostrophes gone, `&` read as `and`: what `words` splits."""
+    return namefold.spellings(text)[0]
 
 
 def words(text):
     """A name as lower-case words, accents, apostrophes and punctuation gone, `&` read as `and`:
     "Amélie's.Café.&.Bar.2001" -> ['amelies', 'cafe', 'and', 'bar', '2001']."""
     return re.findall(r'[a-z0-9]+', _plain(text))
+
+
+def name_words(name):
+    """Each plain spelling of a title's name as words (namefold.spellings): `Kuruluş Osman` -> ['kurulus', 'osman'],
+    ['kuruluay', 'osman'] (mis-decoded) and ['kurulua', 'osman']."""
+    return [re.findall(r'[a-z0-9]+', s) for s in namefold.spellings(name)]
 
 
 def _gaps(text):
@@ -141,7 +147,6 @@ FILM_TAGS = {'imax', '3d', '2d', 'hsbs', '3dbd', 'uhd', 'multi', 'german', 'en',
              'se', 'ue', 'special', 'extended', 'collector', 'collectors', 's', 'edition', 'theatrical',
              'cut', 'remastered'}
 VIDEO_TAG = re.compile(r'\d{3,4}p|4k')  # a resolution among them (`Avatar.720P.(2009)`, `IMAX.2160p.4k.2023`)
-UMLAUTS = str.maketrans({'ä': 'ae', 'ö': 'oe', 'ü': 'ue', 'Ä': 'Ae', 'Ö': 'Oe', 'Ü': 'Ue', 'ß': 'ss'})
 
 
 def _after(rel, name):
@@ -218,9 +223,7 @@ def right_title(release, title, names=()):
     rel = words(release)
     m = EPISODE_LABEL.match(label) if title_type == 'series' else None
     name = m.group(1) if m else label
-    tried = [name, *names]
-    tried += [n.translate(UMLAUTS) for n in tried if n.translate(UMLAUTS) != n]  # Einzelgänger as released: Einzelgaenger
-    names = [words(n) for n in tried]
+    names = [w for n in [name, *names] for w in name_words(n)]  # Einzelgaenger, KuruluAY: namefold.spellings (#776)
     found = [(j, n) for n in names for j in _after(rel, n)]
     if not found:
         return False, f'the name "{name}" is not in it'

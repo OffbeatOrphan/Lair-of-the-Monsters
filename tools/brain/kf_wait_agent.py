@@ -56,7 +56,8 @@ SUMMARY_CHARS = 3000  # a line can be a whole paragraph: about 1,200 tokens at m
 REQUIRED = ('check', 'test:a4')  # rules.md, "The test commands"; which integration suites fit stays by hand
 PLACEHOLDER = re.compile(r'\b(TBD|TODO|FIXME|PLACEHOLDER)\b|<(sha|branch|result)>|\((pending|still running)\)'
                          r'|: *([Pp]ending|([Ss]till )?[Rr]unning)\W*$')
-FIELDS = ('start', 'slot', 'waited', 'took', 'code', 'busy', 'memory', 'oom', 'folder', 'command', 'peak', 'commit')  # a run
+FIELDS = ('start', 'slot', 'waited', 'took', 'code', 'busy', 'memory', 'oom', 'folder', 'command', 'peak', 'where',
+          'commit')  # a run; `where` (local or remote, #773) is missing in a line from before it was recorded
 TEST = re.compile(r'npm run(?: +-\S+)* +((?:check|test)(?::[\w-]+)?)(?![\w:-])(?: +-- +([^;&|<>()]+))?')  # any mention
 REDIRECT = re.compile(r'((?<!\S)\d|&)?>>? *(&\d|[^\s;&|<>()]+)')
 PLAIN = re.compile(r'npm run (check|test)(:[\w-]+)?( +-- +[\w-]+( +[\w-]+)*)?'  # the test, its suites,
@@ -169,7 +170,8 @@ def results(sha):
     ended on a commit. A line that is not PLAIN can fail a test but not pass it."""
     got = {}
     for line in read(RUNS).splitlines():
-        run = dict(zip(FIELDS, line.split('\t')))
+        parts = line.split('\t')
+        run = dict(zip(FIELDS, parts[:-1] if len(parts) == len(FIELDS) else parts[:-1] + ['local']), commit=parts[-1])
         if not run.get('commit', '').startswith(sha):
             continue
         for test, suites in TEST.findall(REDIRECT.sub('', run['command'])):
