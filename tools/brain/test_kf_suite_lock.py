@@ -234,6 +234,77 @@ class SuiteLock(unittest.TestCase):
                 self.assertIn(f"ran {'there' if env == {} else 'here'}: ", subprocess.run(['zcat', out], capture_output=True,
                                                                                           text=True).stdout)
 
+    def new_version(self, name, text='x'):
+        self.write(f'code/wt/{name}', text)
+        self.git('add', '-A')
+        self.git('commit', '-q', '-m', name)
+        return self.git('rev-parse', 'HEAD')
+
+    def ran(self, command='npm run check', env=None):
+        """The run ran (here or there) instead of reading an answer."""
+        run = self.lock(command, {'KF_RESULTS': '1', **(env or {})})
+        self.assertIn('ran ', run.stdout)
+        self.assertNotEqual(self.log()[-1][1], 'read')
+        self.asked()
+        return run
+
+    def test_another_commit_with_the_same_files_is_the_same_version(self):
+        first = self.new_version('a.txt')
+        self.ran()
+        self.git('commit', '-q', '--allow-empty', '-m', 'the same files')
+        self.git('switch', '-q', '-c', 'merged', 'HEAD~1')
+        self.git('merge', '-q', '--no-ff', '-m', 'a merge with the same files', 'work')
+        self.assertIn(f'passed on {first[:7]}', self.read())
+
+    def test_the_command_is_the_key_its_suites_in_any_order(self):
+        self.ran('npm run test:integration -- ui-shell parity-altmount')
+        self.read('npm run test:integration -- parity-altmount ui-shell')
+        self.ran('npm run test:integration -- parity-altmount')
+        self.ran('npm run test:a4')
+
+    def test_a_fail_always_runs_again(self):
+        self.write('remote-code', '1')
+        self.assertEqual(self.ran().returncode, 1)
+        self.assertEqual(self.ran().returncode, 1)
+        os.remove(f'{self.home}/remote-code')
+        self.assertEqual(self.ran().returncode, 0)
+        self.read()
+        with self.subTest('a fail after a pass of the same version: the newest answer counts'):
+            self.write('remote-code', '1')
+            self.assertEqual(self.ran(env={'KF_RESULTS': '0'}).returncode, 1)
+            os.remove(f'{self.home}/remote-code')
+            self.ran()
+            self.read()
+
+    def test_kf_results_0_runs_it_anyway(self):
+        self.ran()
+        self.ran(env={'KF_RESULTS': '0'})
+        self.read()
+
+    def test_uncommitted_changes_are_never_kept_nor_read(self):
+        self.write('code/wt/new.ts', 'x')
+        self.ran()
+        self.ran()
+        os.remove(f'{self.wt}/new.ts')
+        self.ran()  # nothing of the dirty runs was kept
+        self.write('code/wt/new.ts', 'x')
+        self.ran()  # nor is the clean one's pass read
+        os.remove(f'{self.wt}/new.ts')
+        with self.subTest('changed while it ran'):
+            self.write('code/wt/package.json', '{"scripts": {"test:unit": "echo ran here: test:unit; touch made.ts"}}')
+            self.new_version('b.txt')
+            self.ran('npm run test:unit', env={'KF_REMOTE': '0'})
+            os.remove(f'{self.wt}/made.ts')
+            self.ran('npm run test:unit', env={'KF_REMOTE': '0'})
+
+    def test_only_a_suite_that_needs_only_the_commit_is_kept(self):
+        for command in ('npm run check | tail -3', 'npm run check && echo more', 'npm run live'):
+            with self.subTest(command):
+                self.ran(command)
+                self.ran(command)
+        kept = f'{self.home}/.local/share/kf-run/results'
+        self.assertEqual(os.listdir(kept) if os.path.exists(kept) else [], [])
+
 
 if __name__ == '__main__':
     unittest.main()
