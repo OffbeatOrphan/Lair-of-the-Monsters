@@ -35,11 +35,15 @@ export interface NzbFile {
  *  (`{{…}}` or `password=`). AltMount reads the password from the NZB itself. */
 export type PasswordSource = 'nzb' | 'url';
 
+/** The NZB's password, and where it was found. */
+export interface NzbPassword {
+  value: string;
+  from: PasswordSource;
+}
+
 export interface NzbParseResult {
   files: NzbFile[];
-  password?: string;
-  /** Set when there is a password. */
-  passwordFrom?: PasswordSource;
+  password?: NzbPassword;
 }
 
 export interface HealthCheckOptions {

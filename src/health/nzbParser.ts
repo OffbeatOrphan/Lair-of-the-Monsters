@@ -8,7 +8,7 @@
 
 import { parseStringPromise } from 'xml2js';
 import { proxyFetch, verifyProxyCircuit, ProxyCircuitAbortError } from '../proxy.js';
-import type { NzbFile, NzbParseResult, PasswordSource } from './types.js';
+import type { NzbFile, NzbParseResult, NzbPassword } from './types.js';
 import { cacheNzbContent, getCachedNzbContent } from './nzbContentCache.js';
 
 /** Thrown when proxy IP changed between search and grab — grab must be skipped */
@@ -58,35 +58,25 @@ export async function downloadAndParseNzb(nzbUrl: string, userAgent: string, ind
   const parsed = await parseStringPromise(nzbXml);
 
   // Extract password from NZB <head> metadata
-  let password: string | undefined;
-  let passwordFrom: PasswordSource | undefined;
-  const headMeta = parsed.nzb?.head?.[0]?.meta;
-  if (Array.isArray(headMeta)) {
-    for (const meta of headMeta) {
-      if (meta.$?.type === 'password' || meta.$?.name === 'password') {
-        password = typeof meta === 'string' ? meta : (meta._ || '');
-        if (password) {
-          passwordFrom = 'nzb';
-          console.log(`  [health-check] NZB contains password metadata`);
-        }
-      }
-    }
+  let password: NzbPassword | undefined;
+  const ownPassword = nzbOwnPassword(parsed.nzb?.head?.[0]?.meta);
+  if (ownPassword) {
+    password = { value: ownPassword, from: 'nzb' };
+    console.log(`  [health-check] NZB contains password metadata`);
   }
 
   // Check URL for password patterns: {{password}} or password=xxx
   if (!password) {
     const braceMatch = nzbUrl.match(/\{\{(.+?)\}\}/);
     if (braceMatch) {
-      password = braceMatch[1];
-      passwordFrom = 'url';
+      password = { value: braceMatch[1], from: 'url' };
       console.log(`  [health-check] NZB URL contains password pattern`);
     } else {
       try {
         const urlObj = new URL(nzbUrl);
         const urlPassword = urlObj.searchParams.get('password');
         if (urlPassword) {
-          password = urlPassword;
-          passwordFrom = 'url';
+          password = { value: urlPassword, from: 'url' };
           console.log(`  [health-check] NZB URL contains password parameter`);
         }
       } catch { /* ignore invalid URLs */ }
@@ -116,5 +106,22 @@ export async function downloadAndParseNzb(nzbUrl: string, userAgent: string, ind
     }
   }
 
-  return { files, password, passwordFrom };
+  return { files, password };
+}
+
+/** What Go's strings.TrimSpace cuts off both ends (unicode.IsSpace is Unicode's White_Space): AltMount trims the
+ *  NZB's password so. */
+const SPACE_AT_ENDS = /^\p{White_Space}+|\p{White_Space}+$/gu;
+
+/**
+ * The password of the NZB's own metadata, as AltMount v0.4.0 reads it (parser.go, extractNzbPassword): the last
+ * password meta, with the spaces around it cut off; one empty after that is none.
+ */
+function nzbOwnPassword(headMeta: unknown): string | undefined {
+  if (!Array.isArray(headMeta)) return undefined;
+  let value: string | undefined;
+  for (const meta of headMeta) {
+    if (meta.$?.type === 'password' || meta.$?.name === 'password') value = typeof meta === 'string' ? meta : (meta._ ?? '');
+  }
+  return value?.replace(SPACE_AT_ENDS, '') || undefined;
 }
