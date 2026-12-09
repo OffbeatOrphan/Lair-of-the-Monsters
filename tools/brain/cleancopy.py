@@ -44,6 +44,7 @@ LAIR = ('tools/', 'docs/', '.claude/', 'CLAUDE.md', 'GLOSSARY.md',
 DROP = object()
 EDITS = (
     ('package.json', '    "check:brain": "bash tools/brain/check.sh",\n', ''),
+    ('package.json', '    "check:rules": "node scripts/upstream-guard.mjs && npm run check:brain",\n', ''),  # kf-merge's (#790)
     ('package.json', ' && npm run check:brain"', '"'),
     ('scripts/upstream-guard.mjs', re.compile(r"  \{ path: 'tools/brain/test_testbed\.py'.*?\n  \{ path: 'tools/brain/compose\.test\.yaml'.*?\n.*?\n", re.S),
      ''),  # the Lair's own files, which are not in the app

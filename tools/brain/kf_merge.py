@@ -5,8 +5,8 @@
 It merges the pull request's newest commit with main's newest here, runs every test on that merge commit (TESTS, each in
 a clean folder of its own, so that they can run at once, and in a slot of kf-suite-lock), and pushes that very commit to
 main. A change to only notes, rules or our own tools skips test:integration, by the list GitHub's Big app test goes by
-(scripts/big-test.mjs, as main has it); a change it does not place gets every test. A change to only pages that list
-says no test but `npm run check:rules` reads (rules.md, the agents' pages: #790) runs only that (RULES_ONLY). GitHub then shows the pull request as merged. One kf-merge runs at a time; the next one waits.
+(scripts/big-test.mjs, as main has it); a change it does not place gets every test. A change to only pages that no test
+but `npm run check:rules` reads (ONLY_THE_RULES_CHECK_READS: rules.md, the agents' pages, #790) runs only that. GitHub then shows the pull request as merged. One kf-merge runs at a time; the next one waits.
 
     PR #12 MERGED at b025f27: ...        exit 0
     PR #12 NOT MERGED: ...               exit 1: a test failed, something changed after its tests (the pull request, main or
@@ -24,6 +24,7 @@ import concurrent.futures
 import fcntl
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -36,6 +37,8 @@ import prwatch  # noqa: E402
 
 TESTS = ('check', 'test:a4', 'test:integration')  # npm run <test>; with no suite named, test:integration runs them all
 RULES_ONLY = ('check:rules',)  # the brain tools' tests (the rules check among them) and the upstream guard
+# The pages no test reads but RULES_ONLY's: here, as the app's copy of scripts/big-test.mjs names none of the Lair's.
+ONLY_THE_RULES_CHECK_READS = re.compile(r'(CLAUDE|GLOSSARY)\.md|(docs/agents|docs/adr|tools/brain/docs)/[^/]+\.md')
 STATE = os.path.expanduser('~/.local/share/kf-run')
 LOGS = os.path.join(STATE, 'merge')
 MAIN = 'refs/heads/main'
@@ -111,14 +114,13 @@ def merged(pr, answer, base, folder):
 
 def tests_for(base, commit):
     """The tests that `commit` needs. main's own copy of the list says it, so a change to the list never excuses itself."""
-    script = subprocess.run(['git', 'show', f'{base}:scripts/big-test.mjs'], capture_output=True)
-
-    def says(question):
-        done = subprocess.run(['node', '--input-type=module', '-', question, base, commit], input=script.stdout, capture_output=True) if not script.returncode else script
-        return done.stdout.strip() if done.returncode == 0 else None
-    if says('only-pages') == b'yes':
+    diff = subprocess.run(['git', 'diff', '--name-only', '--no-renames', '-z', base, commit, '--'], capture_output=True)
+    paths = [p for p in diff.stdout.decode(errors='replace').split('\0') if p]
+    if not diff.returncode and paths and all(ONLY_THE_RULES_CHECK_READS.fullmatch(p) for p in paths):
         return RULES_ONLY
-    return tuple(t for t in TESTS if t != 'test:integration') if says('needed') == b'no' else TESTS
+    script = subprocess.run(['git', 'show', f'{base}:scripts/big-test.mjs'], capture_output=True)
+    says = subprocess.run(['node', '--input-type=module', '-', 'needed', base, commit], input=script.stdout, capture_output=True) if not script.returncode else script
+    return tuple(t for t in TESTS if t != 'test:integration') if (says.returncode, says.stdout.strip()) == (0, b'no') else TESTS
 
 
 def failed(test, commit, folder):

@@ -1,34 +1,19 @@
 // The Big app test on GitHub (tests/integration; .github/workflows/integration-isolated.yml):
 //   node scripts/big-test.mjs needed <base> <head>   prints "no" when the change touches only docs, our own tools
 //                                                    or what publishes a Version, else "yes"; in doubt (no base, git fails, nothing changed) "yes"
-//   node scripts/big-test.mjs only-pages <base> <head>   prints "yes" when every changed file is a page that only
-//                                                    `npm run check:rules` reads (kf-merge then runs only that, #790), else "no"
 //   node scripts/big-test.mjs lane <n> <of>          prints the suites lane n of <of> runs; the lanes together run each once
 import { spawnSync } from 'node:child_process';
 import { readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 const cannotBreakTheApp = path => /^(docs|release|tools)\//.test(path) || /^[^/]+\.md$/.test(path);
-// Pages no test reads but the brain tools' tests (the rules check among them) and the upstream guard: `npm run check:rules`.
-const onlyTheRulesCheckReads = path =>
-  ['CLAUDE.md', 'GLOSSARY.md'].includes(path) || /^(docs\/agents|docs\/adr|tools\/brain\/docs)\/[^/]+\.md$/.test(path);
-
-/** The changed files' paths; none when there is no base or git fails. */
-function changed(base, head) {
-  if (!base || !head) return [];
-  // --no-renames: a file moved out of src/ counts as a change to src/.
-  const diff = spawnSync('git', ['diff', '--name-only', '--no-renames', '-z', base, head, '--'], { encoding: 'utf8', maxBuffer: 1 << 28 });
-  return diff.status === 0 ? diff.stdout.split('\0').filter(Boolean) : [];
-}
 
 function needed(base, head) {
-  const paths = changed(base, head);
-  return paths.length === 0 || !paths.every(cannotBreakTheApp);
-}
-
-function onlyPages(base, head) {
-  const paths = changed(base, head);
-  return paths.length > 0 && paths.every(onlyTheRulesCheckReads);
+  if (!base || !head) return true;
+  // --no-renames: a file moved out of src/ counts as a change to src/.
+  const diff = spawnSync('git', ['diff', '--name-only', '--no-renames', '-z', base, head, '--'], { encoding: 'utf8', maxBuffer: 1 << 28 });
+  const changed = diff.status === 0 ? diff.stdout.split('\0').filter(Boolean) : [];
+  return changed.length === 0 || !changed.every(cannotBreakTheApp);
 }
 
 /** Seconds a slow suite takes on GitHub; any other counts as OTHER. Only the balance hangs on these. */
@@ -56,11 +41,9 @@ function lane(n, of) {
 const [command, a, b] = process.argv.slice(2);
 if (command === 'needed') {
   console.log(needed(a, b) ? 'yes' : 'no');
-} else if (command === 'only-pages') {
-  console.log(onlyPages(a, b) ? 'yes' : 'no');
 } else if (command === 'lane' && Number.isInteger(+a) && Number.isInteger(+b) && +a >= 1 && +a <= +b) {
   console.log(lane(+a, +b).join(' '));
 } else {
-  console.error('Usage: big-test.mjs needed <base> <head> | only-pages <base> <head> | lane <n> <of>');
+  console.error('Usage: big-test.mjs needed <base> <head> | lane <n> <of>');
   process.exit(2);
 }
