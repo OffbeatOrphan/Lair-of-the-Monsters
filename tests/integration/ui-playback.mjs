@@ -91,6 +91,28 @@ try {
     await ctx.close();
   });
 
+  await check('on a desktop neither switch moves when its result appears, and the line beside it does not wrap again', async () => {
+    for (const width of [1440, 1280]) {
+      const { ctx, page } = await open({ width });
+      for (const sw of [headStart(page), nameCheck(page)]) {
+        await sw.waitFor();
+        const costOf = () => sw.evaluate((e) => document.getElementById(e.getAttribute('aria-describedby').split(' ')[0]).getBoundingClientRect().height);
+        const box = sw.locator('xpath=ancestor::div[.//*[@role="status"]][1]'); // this switch's own SavingSwitch
+        const was = await sw.getAttribute('aria-checked');
+        const [before, costBefore] = [await sw.boundingBox(), await costOf()];
+        await sw.click();
+        await box.getByRole('status').filter({ hasText: 'Saved' }).waitFor();
+        const [after, costAfter] = [await sw.boundingBox(), await costOf()];
+        assert.deepEqual([after.x, after.y], [before.x, before.y], `${width}: the switch stayed put (${before.x} -> ${after.x})`);
+        assert.equal(costAfter, costBefore, `${width}: the line beside it kept its lines`);
+        await sw.click(); // back as it was
+        await page.waitForFunction(([el, v]) => el.getAttribute('aria-checked') === v && !el.hasAttribute('data-disabled'), [await sw.elementHandle(), was]);
+        await box.getByRole('status').filter({ hasText: 'Saved' }).waitFor();
+      }
+      await ctx.close();
+    }
+  });
+
   await check('a name check value Codename: Kaiju does not have is refused in words, and nothing changes', async () => {
     const r = await fetch(base + '/api/settings', { method: 'PUT', headers: { Authorization: `Bearer ${user.token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ play: { oddNamesLookedUp: 'sometimes' } }) });
     assert.equal(r.status, 400);
