@@ -20,10 +20,8 @@ import time
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, HERE)
-import apprepo  # noqa: E402
-
-apprepo.use('release', 'installer')
+REPO = os.path.dirname(os.path.dirname(HERE))
+sys.path[:0] = [os.path.join(REPO, 'release'), os.path.join(REPO, 'installer')]
 import rescue  # noqa: E402
 import test_signature  # noqa: E402  its throwaway keys
 import versionfile  # noqa: E402
@@ -66,8 +64,8 @@ class SignCase(unittest.TestCase):
         self.keys = os.path.join(self.home, 'kaijuflow-test', 'signing-keys')
         for folder in (self.home, self.releases, self.path('bin'), self.path('repo/tools/brain'), self.path('repo/installer'), self.path('repo/release')):
             os.makedirs(folder)
-        shutil.copy(os.path.join(apprepo.APP, 'release', 'versionfile.py'), self.path('repo/release'))
-        for name in ('kf-sign', 'signversion.py', 'apprepo.py'):
+        shutil.copy(os.path.join(REPO, 'release', 'versionfile.py'), self.path('repo/release'))
+        for name in ('kf-sign', 'signversion.py'):
             shutil.copy(os.path.join(HERE, name), self.path('repo/tools/brain'))
         self.put_keys_in()
         with open(self.path('bin/gh'), 'w') as f:

@@ -1,13 +1,12 @@
 """KaijuFlow's own code, run for a brain tool (ADR 0015: the tools read what KaijuFlow wrote, or run its own code;
-never a Python copy of one of its rules). One `node` per call, from the app's checkout (apprepo.py), its TypeScript run by tsx (a
+never a Python copy of one of its rules). One `node` per call, from the repository, its TypeScript run by tsx (a
 dev dependency: `npm ci` at the root first), so the answer is the checked-out commit's rule.
 """
 import json
+import os
 import subprocess
 
-import apprepo
-
-REPO = apprepo.APP
+REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 
 def call(module, function, calls):

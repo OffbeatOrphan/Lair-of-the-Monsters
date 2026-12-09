@@ -26,10 +26,7 @@ import tempfile
 import warnings
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, HERE)  # python3 -I leaves it off
-import apprepo  # noqa: E402
-
-apprepo.use('release', 'installer')
+sys.path[:0] = [HERE, *(os.path.normpath(os.path.join(HERE, '..', '..', d)) for d in ('release', 'installer'))]  # python3 -I leaves them off
 import rescue  # noqa: E402  the laptop's own check, with the keys it accepts
 import versionfile  # noqa: E402
 

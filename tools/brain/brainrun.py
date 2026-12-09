@@ -80,10 +80,10 @@ import searchrecord  # noqa: E402
 import starts  # noqa: E402
 import testbed  # noqa: E402
 import videolength  # noqa: E402
-import apprepo  # noqa: E402
 from common import DEFAULT_TEST_DIR  # noqa: E402
 
-apprepo.use('release')
+REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.append(os.path.join(REPO, 'release'))
 import versionfile  # noqa: E402
 
 DEFAULT_RUNS_ROOT = os.path.expanduser('~/kaijuflow-notes/brain-runs')
@@ -775,7 +775,6 @@ def list_base(cfg):
 
 IMAGE = 'kaijuflow:test'
 IMAGE_LABEL = 'kaijuflow.commit'
-REPO = apprepo.APP
 # The build inputs: every path the Dockerfile copies into the image (test_preflight.py holds the two in line), the Dockerfile,
 # and the two files that can change what a build gets to see (the image is built from `git archive HEAD`, see build_image).
 BUILD_INPUTS = ('Dockerfile', '.dockerignore', '.gitattributes', 'package.json', 'package-lock.json', 'tsconfig.json',
@@ -1458,7 +1457,7 @@ def copies_problems(cfg, io, rep, readable):
 
     # 5. every test copy has the sort and filter settings of the expected settings file
     path = cfg.get('expected_settings') or EXPECTED_SETTINGS_FILE
-    shown = os.path.relpath(path, apprepo.WORKSHOP) if os.path.abspath(path).startswith(apprepo.WORKSHOP + os.sep) else path
+    shown = os.path.relpath(path, REPO) if os.path.abspath(path).startswith(REPO + os.sep) else path
     try:
         expected = load_expected_settings(path)
         for side in testbed.SETTINGS_SIDES:  # per copy, so each sentence carries the apply command of its copy
