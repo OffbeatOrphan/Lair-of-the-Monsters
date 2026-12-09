@@ -74,7 +74,7 @@ export function candidatesOf(allResults: any[]): RegenerationCandidate[] {
 }
 
 /** The mark on the list entry of an odd name the name lookup left unsure (#746): it may be another title. */
-export const NAME_MARK = '⚠️ May be another title';
+export const NAME_MARK = 'May be another title';
 
 /** Auto-play, always on: Stremio plays the next episode by itself from an entry with the same binge tag. */
 const BINGE_GROUP = 'codename-kaiju';
