@@ -45,6 +45,8 @@ DROP = object()
 EDITS = (
     ('package.json', '    "check:brain": "bash tools/brain/check.sh",\n', ''),
     ('package.json', ' && npm run check:brain"', '"'),
+    ('scripts/upstream-guard.mjs', re.compile(r"  \{ path: 'tools/brain/test_testbed\.py'.*?\n  \{ path: 'tools/brain/compose\.test\.yaml'.*?\n.*?\n", re.S),
+     ''),  # the Lair's own files, which are not in the app
     ('README.md', ' The decisions behind it are in [docs/adr](docs/adr/).', ''),
     ('.gitignore', "# captured, scrubbed logs the brain tools' tests read\n!tools/brain/fixtures/**/*.log\n", ''),
     ('INSTALLATION.md', 'The full guide is #522. The old install guide and upstream\'s auto-installers are archived in '

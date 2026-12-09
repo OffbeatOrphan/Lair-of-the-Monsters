@@ -48,7 +48,7 @@ try {
   });
   const { base, backend, news } = world;
   backend.useNews(news);
-  const slow = { title: 'The.Super.Mario.Bros.Movie.2023.2160p.UHD.BluRay.x265-KFSLOW', size: 20 * GB };
+  const slow = { title: 'The.Super.Mario.Bros.Movie.2023.2160p.UHD.BluRay.x265-CKSLOW', size: 20 * GB };
   slow.link = backend.addMovie('kfslow', slow.title, Buffer.from('synthetic try-it bytes kfslow'));
   backend.slowImports('kfslow', IMPORT_MS);
   indexer.offer([slow]);
@@ -60,7 +60,7 @@ try {
   };
   // Setup's three parts pass, as on Connect: the provider, the TMDB key and the indexer.
   for (const [path, body] of [
-    ['/api/usenet/provider', { host: news.host, port: news.port, useTLS: false, username: 'kf', password: 'kf', connections: 4 }],
+    ['/api/usenet/provider', { host: news.host, port: news.port, useTLS: false, username: 'kaiju', password: 'kaiju', connections: 4 }],
     ['/api/lookups/tmdb', { key: TMDB_KEY }],
     ['/api/indexers/add', { name: 'Release indexer', url: indexer.url, apiKey: 'synthetic-indexer-key' }],
   ]) {

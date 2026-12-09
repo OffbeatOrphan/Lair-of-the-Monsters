@@ -417,8 +417,8 @@ class DraftTest(PublishCase):
         self.assertNotRegex(compose, r'(?m)^\s+build:')
         self.assertEqual(re.findall(r'(?m)^\s+image: (\S+)$', compose), [f'{IMAGE}@{DIGEST}', pin[0][len('image: '):]])
         self.assertEqual(json.loads(made['assets']['codename-kaiju-version.json'])['altmount'], f'{pin[1]}@{pin[2]}')
-        # no development comment reaches a user (#554 second review, r2max 17): the dev line's marker, test files, tickets
-        self.assertNotRegex(compose, r'# dev:|tools/brain|compose\.test\.yaml|#\d{3}')
+        # no development comment reaches a user: the dev line's marker, test files and tools, ticket numbers
+        self.assertNotRegex(compose, r'# dev:|tools/|compose\.test\.yaml|#\d{3}')
         self.assertIn("# AltMount's official image", compose)  # the user's comments stay
 
     def test_the_notes_are_the_written_text_and_nothing_of_the_commits(self):

@@ -33,11 +33,11 @@ const until = async (what, ok, ms = 60_000) => {
 const configFile = root + '/config/config.json';
 const saved = () => { try { return JSON.parse(fs.readFileSync(configFile, 'utf8')); } catch { return null; } };
 
-let app, out = '', kf = '';
+let app, out = '', kaiju = '';
 const startServer = async env => {
   out = '';
   const port = await freePort();
-  kf = `http://127.0.0.1:${port}`;
+  kaiju = `http://127.0.0.1:${port}`;
   app = spawn(process.execPath, [root + '/dist/server.js'], { cwd: root, env: { ...process.env, PORT: String(port), ...env }, stdio: ['ignore', 'pipe', 'pipe'] });
   app.stdout.on('data', d => { out += d; });
   app.stderr.on('data', d => { out += d; });
@@ -52,7 +52,7 @@ const stopServer = async () => {
 };
 let token = '';
 const call = async (method, path, body) => {
-  const r = await fetch(kf + path, { method, headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: body ? JSON.stringify(body) : undefined });
+  const r = await fetch(kaiju + path, { method, headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: body ? JSON.stringify(body) : undefined });
   const text = await r.text();
   let json; try { json = JSON.parse(text); } catch { json = text; }
   return { status: r.status, json };

@@ -133,10 +133,10 @@ test('a long film read at TV speed, over a link AltMount drops whenever it is le
   const media = film(96 * 1024 * 1024); // more than the loopback's socket buffers hold, so each pause reaches AltMount
   const altmount = await fakeAltmount(media, () => 'drops-when-idle');
   useAltmount(altmount.url);
-  const kf = await codenameKaiju();
+  const kaiju = await codenameKaiju();
   try {
     let seen!: { body: Buffer; complete: boolean };
-    const logs = await captureLogs(async () => { seen = await watch(kf.url, media.length / 20, QUIET_MS * 3); });
+    const logs = await captureLogs(async () => { seen = await watch(kaiju.url, media.length / 20, QUIET_MS * 3); });
     assert.equal(seen.complete, true, `the stream ran to the film's end (got ${seen.body.length} bytes; ${steps(logs, 'stream_end').map(l => JSON.stringify(l))})`);
     assert.ok(altmount.asked.length > LIMIT + 2, `AltMount dropped the link more often than the limit (asked ${altmount.asked.length} times)`);
     assert.ok(steps(logs, 'stream_reconnect').every(r => r.counted === false && r.why === 'altmount_error'), 'no reconnect counted');
@@ -145,7 +145,7 @@ test('a long film read at TV speed, over a link AltMount drops whenever it is le
     assert.equal(end.length, 1, 'one stream_end line');
     assert.equal(end[0].why, 'done');
   } finally {
-    kf.close();
+    kaiju.close();
     altmount.close();
   }
 });
@@ -157,10 +157,10 @@ for (const [how, why] of [['silent', 'quiet'], ['hang-up', 'altmount_error']] as
     const media = film(512 * 1024);
     const altmount = await fakeAltmount(media, n => (n === 1 ? 'half' : how));
     useAltmount(altmount.url);
-    const kf = await codenameKaiju();
+    const kaiju = await codenameKaiju();
     try {
       let seen!: { body: Buffer; complete: boolean };
-      const logs = await captureLogs(async () => { seen = await watch(kf.url, media.length, 0); });
+      const logs = await captureLogs(async () => { seen = await watch(kaiju.url, media.length, 0); });
       assert.equal(seen.complete, false, 'the stream is cut off');
       assertBytes(seen.body, media.subarray(0, media.length / 2), 'the TV got the half AltMount sent');
       assert.equal(altmount.asked.length, LIMIT + 2, 'the first request, a free reconnect and LIMIT counted ones');
@@ -180,7 +180,7 @@ for (const [how, why] of [['silent', 'quiet'], ['hang-up', 'altmount_error']] as
         [why, false, LIMIT, LIMIT, LIMIT + 1]);
       assert.equal(end[0].bytes, half, 'stream_end says the half was sent');
     } finally {
-      kf.close();
+      kaiju.close();
       altmount.close();
     }
   });
@@ -190,11 +190,11 @@ test('a viewer who leaves ends the stream with stream_end "viewer_left", not as 
   const media = film(32 * 1024 * 1024);
   const altmount = await fakeAltmount(media);
   useAltmount(altmount.url);
-  const kf = await codenameKaiju();
+  const kaiju = await codenameKaiju();
   try {
     const logs = await captureLogs(async () => {
       await new Promise<void>((resolve, reject) => {
-        http.get(`${kf.url}/play/v?path=${encodeURIComponent('/movies/Long.Film.2024/Long.Film.2024.mkv')}`, res => {
+        http.get(`${kaiju.url}/play/v?path=${encodeURIComponent('/movies/Long.Film.2024/Long.Film.2024.mkv')}`, res => {
           res.once('data', () => { res.destroy(); resolve(); });
         }).on('error', reject);
       });
@@ -205,7 +205,7 @@ test('a viewer who leaves ends the stream with stream_end "viewer_left", not as 
     assert.deepEqual([end[0].why, end[0].ok, end[0].used, end[0].reconnects], ['viewer_left', true, 0, 0]);
     assert.ok(end[0].bytes > 0 && end[0].bytes < media.length, `bytes sent before the viewer left (${end[0].bytes})`);
   } finally {
-    kf.close();
+    kaiju.close();
     altmount.close();
   }
 });
@@ -215,11 +215,11 @@ test('a viewer pausing far longer than the upstream timeout, over a healthy AltM
   const media = film(32 * 1024 * 1024);
   const altmount = await fakeAltmount(media);
   useAltmount(altmount.url);
-  const kf = await codenameKaiju();
+  const kaiju = await codenameKaiju();
   try {
     let seen!: { body: Buffer; complete: boolean };
     // A few refills, each followed by a pause of 25 quiet timeouts.
-    const logs = await captureLogs(async () => { seen = await watch(kf.url, media.length / 4, QUIET_MS * 25); });
+    const logs = await captureLogs(async () => { seen = await watch(kaiju.url, media.length / 4, QUIET_MS * 25); });
     assert.equal(seen.complete, true, 'the stream ran to the film\'s end');
     assertBytes(seen.body, media, 'the TV got the whole film, in order');
     assert.deepEqual(steps(logs, 'stream_reconnect'), [], 'no reconnect');
@@ -227,7 +227,7 @@ test('a viewer pausing far longer than the upstream timeout, over a healthy AltM
     const end = steps(logs, 'stream_end');
     assert.deepEqual([end[0]?.why, end[0]?.reconnects], ['done', 0]);
   } finally {
-    kf.close();
+    kaiju.close();
     altmount.close();
   }
 });

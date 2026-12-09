@@ -16,8 +16,8 @@ const container: Ifaces = { ...lo, eth0: [v4('172.18.0.3')] };
 const facts = { protocol: 'http', port: 1337, interfaces: lan, inContainer: false };
 
 test('the configured base URL wins, without a trailing slash', () => {
-  assert.deepEqual(installAddress({ ...facts, baseUrl: 'https://kf.example.org/', requestHost: '192.168.1.20:1337' }),
-    { base: 'https://kf.example.org', from: 'base-url' });
+  assert.deepEqual(installAddress({ ...facts, baseUrl: 'https://kaiju.example.org/', requestHost: '192.168.1.20:1337' }),
+    { base: 'https://kaiju.example.org', from: 'base-url' });
 });
 
 test("the Installer's helper's address (#567) comes after BASE_URL and a saved address, and before the browser's", () => {
@@ -27,8 +27,8 @@ test("the Installer's helper's address (#567) comes after BASE_URL and a saved a
   assert.deepEqual(installAddress({ ...facts, helperUrl, requestHost: 'brain.local:1338' }), { base: helperUrl, from: 'helper' });
   assert.deepEqual(installAddress({ ...facts, helperUrl, savedUrl: 'http://192.168.1.21:1338' }),
     { base: 'http://192.168.1.21:1338', from: 'saved' });
-  assert.deepEqual(installAddress({ ...facts, helperUrl, baseUrl: 'https://kf.example.org' }),
-    { base: 'https://kf.example.org', from: 'base-url' });
+  assert.deepEqual(installAddress({ ...facts, helperUrl, baseUrl: 'https://kaiju.example.org' }),
+    { base: 'https://kaiju.example.org', from: 'base-url' });
 });
 
 test('opened at a network address, the link uses that address and port', () => {

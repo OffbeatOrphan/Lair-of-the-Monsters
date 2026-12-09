@@ -6,7 +6,7 @@ import { spawnSync } from 'node:child_process';
 import { readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
-const cannotBreakTheApp = path => /^(docs|release|tools\/brain)\//.test(path) || /^[^/]+\.md$/.test(path);
+const cannotBreakTheApp = path => /^(docs|release|tools)\//.test(path) || /^[^/]+\.md$/.test(path);
 
 function needed(base, head) {
   if (!base || !head) return true;

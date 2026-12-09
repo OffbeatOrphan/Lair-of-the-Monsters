@@ -44,15 +44,15 @@ const listening = () => new Set(['/proc/net/tcp', '/proc/net/tcp6'].flatMap(f =>
   try { return fs.readFileSync(f, 'utf8').trim().split('\n').slice(1); } catch { return []; }
 }).map(l => l.trim().split(/\s+/)).filter(c => c[3] === '0A').map(c => parseInt(c[1].split(':').pop(), 16)));
 
-let app, out = '', kf = '', kfPort = 0, startedAt = 0;
+let app, out = '', kaiju = '', kaijuPort = 0, startedAt = 0;
 const VERSION = '0.1.1-test.2';
 const startServer = async env => {
   out = '';
-  kfPort = await freePort();
-  kf = `http://127.0.0.1:${kfPort}`;
+  kaijuPort = await freePort();
+  kaiju = `http://127.0.0.1:${kaijuPort}`;
   startedAt = Date.now();
   app = spawn(process.execPath, [root + '/dist/server.js'], { cwd: root,
-    env: { ...process.env, PORT: String(kfPort), CODENAME_KAIJU_VERSION: VERSION, ...env }, stdio: ['ignore', 'pipe', 'pipe'] });
+    env: { ...process.env, PORT: String(kaijuPort), CODENAME_KAIJU_VERSION: VERSION, ...env }, stdio: ['ignore', 'pipe', 'pipe'] });
   app.stdout.on('data', d => { out += d; });
   app.stderr.on('data', d => { out += d; });
   await until('the server to listen', () => /is running/.test(out));
@@ -97,13 +97,13 @@ try {
     await until('the file to say AltMount was reached', () => startupCheck()?.altmount === 'reached');
     const file = startupCheck();
     assert.equal(file.version, VERSION, 'its own Version');
-    assert.equal((await (await fetch(kf + '/health')).json()).version, file.version, 'the number Codename Kaiju answers with');
+    assert.equal((await (await fetch(kaiju + '/health')).json()).version, file.version, 'the number Codename Kaiju answers with');
     assert.equal(file.provider, 'logged in', JSON.stringify(file));
     assert.ok(news.state.logins >= 1, 'it logged in to the provider');
     assert.ok(Date.parse(file.checkedAt) >= startedAt - 1000, `checked at this start: ${file.checkedAt}`);
     assert.ok(Date.parse(file.startedAt) >= startedAt - 1000, `this start's time: ${file.startedAt}`);
     // Nothing new listens: Codename Kaiju's port is the only one beside the fakes'.
-    assert.deepEqual([...listening()].filter(p => !preListening.has(p) && p !== amPort), [kfPort], 'only Codename Kaiju\'s own port listens');
+    assert.deepEqual([...listening()].filter(p => !preListening.has(p) && p !== amPort), [kaijuPort], 'only Codename Kaiju\'s own port listens');
   });
 
   await step('the check never searches an indexer or plays a title', async () => {

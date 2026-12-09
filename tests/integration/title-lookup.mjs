@@ -195,7 +195,7 @@ const scenarios = [
     name: 'an anime is asked by TMDB\'s name, and found-by says it came from TMDB',
     run: async w => withTmdb(w, async () => {
       const id = 'tt22248376', episode = 9;
-      const english = episodeRelease(w, 'Frieren Beyond Journeys End', episode, 'KFO4', 1700);
+      const english = episodeRelease(w, 'Frieren Beyond Journeys End', episode, 'CKO4', 1700);
       w.indexer.offerByName('Frieren Beyond Journeys End S01E09', [english]);
       w.cinemeta.source.down();
       let seen;
@@ -238,11 +238,11 @@ const scenarios = [
       const show = 'tt0382103', id = `${show}:1:1`;
       w.cinemeta.addShow(show, { name: 'Codename Kaiju Replay Harbor', year: '2026', episodes: [1, 2].map(e => ({ season: 1, episode: e })) });
       w.tvdb.addShow(show, 'Codename Kaiju Replay Harbor Lights', [1, 2].map(e => ({ season: 1, episode: e, aired: `2026-05-0${e}` })));
-      w.indexer.offerByName('Codename Kaiju Replay Harbor Lights S01E01', [episodeRelease(w, 'Codename Kaiju Replay Harbor Lights', 1, 'KFRP1', 1250)]);
+      w.indexer.offerByName('Codename Kaiju Replay Harbor Lights S01E01', [episodeRelease(w, 'Codename Kaiju Replay Harbor Lights', 1, 'CKRP1', 1250)]);
       const listAsked = async () => {
         const names = w.indexer.names.length;
         const streams = await w.list('series', id);
-        return { names: w.indexer.names.slice(names).map(n => n.q), listed: streams.some(s => JSON.stringify(s).includes('KFRP1')) };
+        return { names: w.indexer.names.slice(names).map(n => n.q), listed: streams.some(s => JSON.stringify(s).includes('CKRP1')) };
       };
       w.tvdb.source.hold(4000);
       let first;
@@ -268,7 +268,7 @@ const scenarios = [
       w.cinemeta.addShow(show, { name, year: '2026', episodes: [1, 2].map(e => ({ season: 1, episode: e })) });
       w.tvdb.addShow(show, name, [1, 2].map(e => ({ season: 1, episode: e, aired: `2026-06-0${e}` })));
       w.tvdb.addNamesake(name, '1994');
-      const versions = e => [`Codename.Kaiju.Remake.Harbor.2026.S01E0${e}.1080p.WEB.H264-KFRM${e}A`, `Codename.Kaiju.Remake.Harbor.1994.S01E0${e}.1080p.WEB.H264-KFRM${e}B`];
+      const versions = e => [`Codename.Kaiju.Remake.Harbor.2026.S01E0${e}.1080p.WEB.H264-CKRM${e}A`, `Codename.Kaiju.Remake.Harbor.1994.S01E0${e}.1080p.WEB.H264-CKRM${e}B`];
       for (const e of [1, 2]) offerNamed(w, `${name} S01E0${e}`, versions(e));
       w.cinemeta.source.hold(1800);
       w.tvdb.holdSearch(3000);
@@ -278,8 +278,8 @@ const scenarios = [
       assert.ok(ms < LIMIT_MS + SEARCH_MS, `the list took ${ms} ms with TVDB's search by name held 3 s`);
       await new Promise(r => setTimeout(r, 3000 - (Date.now() - at) + 500)); // the search's late answer
       const listed = (await w.list('series', `${show}:1:2`)).map(s => JSON.stringify(s));
-      assert.ok(listed.some(s => s.includes('KFRM2A')), `this version's episode is listed: ${JSON.stringify(listed)}`);
-      assert.ok(!listed.some(s => s.includes('KFRM2B')), `the 1994 version's episode is left out: ${JSON.stringify(listed)}`);
+      assert.ok(listed.some(s => s.includes('CKRM2A')), `this version's episode is listed: ${JSON.stringify(listed)}`);
+      assert.ok(!listed.some(s => s.includes('CKRM2B')), `the 1994 version's episode is left out: ${JSON.stringify(listed)}`);
       return { ms, next: listed.length };
     }),
   },
@@ -315,12 +315,12 @@ const scenarios = [
       const show = 'tt0382104', name = 'Codename Kaiju Year Harbor';
       w.cinemeta.addShow(show, { name, year: '2019', episodes: [1, 2].map(e => ({ season: 1, episode: e })) });
       w.tvdb.addShow(show, name, [1, 2].map(e => ({ season: 1, episode: e, aired: `2026-07-0${e}` })));
-      const tvdbDated = 'Codename.Kaiju.Year.Harbor.2026.1080p.WEB.H264-KFYR1';
+      const tvdbDated = 'Codename.Kaiju.Year.Harbor.2026.1080p.WEB.H264-CKYR1';
       offerNamed(w, `${name} S01E01`, [tvdbDated]);
       const byTvdb = await searched(w, 'series', `${show}:1:1`);
       assert.deepEqual(byTvdb.ways['name:main:season'], [[tvdbDated, 'maybe', null]], `kept by TVDB's year: ${JSON.stringify(byTvdb.ways)}`);
       w.cinemeta.addShow('tt6468322', { name: 'Codename Kaiju Cinemeta Heist', year: '2015', episodes: [1, 2, 3, 4].map(e => ({ season: 1, episode: e })) });
-      const tmdbDated = 'Money.Heist.2017.1080p.WEB.H264-KFYR2';
+      const tmdbDated = 'Money.Heist.2017.1080p.WEB.H264-CKYR2';
       offerNamed(w, 'Money Heist S01E04', [tmdbDated]);
       const unhide = w.tvdb.hide('tt6468322');
       let byTmdb;
@@ -405,9 +405,9 @@ const scenarios = [
     name: 'an anime is asked by exactly its top 3 other names, and a release named by an other name is sure',
     run: async w => withTmdb(w, () => withTvdb(w, async () => {
       const id = 'tt22248376', episode = 7;
-      const asked3 = episodeRelease(w, 'Frieren', episode, 'KFO1', 1400);
-      const unasked = episodeRelease(w, 'Soso no Furiren', episode, 'KFO2', 1500);
-      const otherEpisode = episodeRelease(w, 'Soso no Furiren', 8, 'KFO3', 1600);
+      const asked3 = episodeRelease(w, 'Frieren', episode, 'CKO1', 1400);
+      const unasked = episodeRelease(w, 'Soso no Furiren', episode, 'CKO2', 1500);
+      const otherEpisode = episodeRelease(w, 'Soso no Furiren', 8, 'CKO3', 1600);
       w.indexer.offerByName('Frieren S01E07', [asked3]);
       w.indexer.offer(id, [unasked, otherEpisode]);
       const { result, search } = await withSearchLines(w, () => asked(w, 'series', `${id}:1:${episode}`));
@@ -431,15 +431,15 @@ const scenarios = [
     // counted 1179), and a release numbered so is sure.
     name: 'a long-running anime episode is asked by its absolute number in the first search, and only TVDB\'s own number is proof',
     run: async w => {
-      offerNamed(w, 'One Piece S23E24', ['One.Piece.S23E24.1080p.WEB.H264-KFAbs']);
-      const counted = '[KFSubs] One Piece - 1178 (1080p) [C3D4E5F6].mkv';
+      offerNamed(w, 'One Piece S23E24', ['One.Piece.S23E24.1080p.WEB.H264-CKAbs']);
+      const counted = '[CKSubs] One Piece - 1178 (1080p) [C3D4E5F6].mkv';
       offerNamed(w, 'One Piece 1178', [counted]);
       const seen = await searched(w, 'series', 'tt0388629:23:24');
       assert.ok(seen.names.includes('One Piece S23E24'), JSON.stringify(seen.names));
       assert.ok(seen.names.includes('One Piece 1178'), `asked by its counted number: ${JSON.stringify(seen.names)}`);
       assert.ok(!seen.names.some(n => /\bE1178\b/.test(n)), 'no zero-result fallback for anime');
       assert.deepEqual(seen.ways['name:main:absolute'], [[counted, 'maybe', null]], `found by the main name counted straight through, and no proof: ${JSON.stringify(seen.ways)}`);
-      const own = '[KFSubs] One Piece - 1180 (1080p) [D4E5F6A7].mkv';
+      const own = '[CKSubs] One Piece - 1180 (1080p) [D4E5F6A7].mkv';
       offerNamed(w, 'One Piece 1180', [own]);
       const tvdb = await withTvdb(w, () => searched(w, 'series', 'tt0388629:23:25'));
       assert.ok(tvdb.names.includes('One Piece 1180') && !tvdb.names.includes('One Piece 1179'), `asked by TVDB's own number: ${JSON.stringify(tvdb.names)}`);
@@ -474,8 +474,8 @@ const scenarios = [
     run: async w => withTvdb(w, async () => {
       const right = '[SubsPlease] Spy x Family - 15 (1080p) [A1B2C3D4].mkv', wrong = '[SubsPlease] Spy x Family - 16 (1080p) [B2C3D4E5].mkv';
       offerNamed(w, 'Spy x Family 15', [right, wrong]);
-      const cour = '[KFSubs] Spy x Family Part 2 - 03 [1080p].mkv', courWrong = '[KFSubs] Spy x Family Part 2 - 04 [1080p].mkv';
-      const main = '[KFSubs] Spy x Family - 03 [1080p].mkv'; // the first cour's episode 3, not this one
+      const cour = '[CKSubs] Spy x Family Part 2 - 03 [1080p].mkv', courWrong = '[CKSubs] Spy x Family Part 2 - 04 [1080p].mkv';
+      const main = '[CKSubs] Spy x Family - 03 [1080p].mkv'; // the first cour's episode 3, not this one
       offerNamed(w, 'Spy x Family Part 2 03', [cour, courWrong, main]);
       const seen = await searched(w, 'series', 'tt13706018:1:15');
       const marks = Object.values(seen.ways).flat();
@@ -493,7 +493,7 @@ const scenarios = [
     // number too. Spy x Family S01E16, TVDB's own absolute 16: "Spy x Family - 16 [S02E04]" is season 2's fourth episode.
     name: 'a release whose name says another episode after its number is never sure by its number',
     run: async w => withTvdb(w, async () => {
-      const right = '[KFSubs] Spy x Family - 16 [1080p] [E1F2A3B4].mkv', other = '[KFSubs] Spy x Family - 16 [S02E04] [1080p] [F2A3B4C5].mkv';
+      const right = '[CKSubs] Spy x Family - 16 [1080p] [E1F2A3B4].mkv', other = '[CKSubs] Spy x Family - 16 [S02E04] [1080p] [F2A3B4C5].mkv';
       offerNamed(w, 'Spy x Family 16', [right, other]);
       const seen = await searched(w, 'series', 'tt13706018:1:16');
       const marks = Object.values(seen.ways).flat();
@@ -522,7 +522,7 @@ const scenarios = [
     run: async w => {
       const show = 'tt0384101';
       w.cinemeta.addShow(show, { name: 'Codename Kaiju Absolute Harbor', year: '2026', episodes: [1, 2, 3].map(e => ({ season: 1, episode: e })).concat([1, 2].map(e => ({ season: 2, episode: e }))) });
-      offerNamed(w, 'Codename Kaiju Absolute Harbor S02E01', ['Codename.Kaiju.Absolute.Harbor.S02E01.1080p.WEB.H264-KFAbs']);
+      offerNamed(w, 'Codename Kaiju Absolute Harbor S02E01', ['Codename.Kaiju.Absolute.Harbor.S02E01.1080p.WEB.H264-CKAbs']);
       const found = await searched(w, 'series', `${show}:2:1`);
       assert.ok(!found.names.some(n => /Harbor (E)?0?4$/.test(n)), `found by SxxEyy, no absolute ask: ${JSON.stringify(found.names)}`);
       const none = await searched(w, 'series', `${show}:2:2`);
@@ -542,8 +542,8 @@ const scenarios = [
       const episodes = [1, 2].map(e => ({ season: 1, episode: e, aired: `2026-02-0${e}` }));
       w.cinemeta.addShow(show, { name: 'Codename Kaiju Weekly Stage', year: '2026', episodes });
       w.tvdb.addShow(show, 'Codename Kaiju Weekly Stage', episodes, { name: '주간 무대', language: 'kor' });
-      const bare = { title: 'E02', link: w.indexer.nzbLink('KFBare-2'), size: 700 * 1024 ** 2 };
-      const other = { title: '다른 쇼 E02 1080p WEB-DL', link: w.indexer.nzbLink('KFOther-2'), size: 1300 * 1024 ** 2 };
+      const bare = { title: 'E02', link: w.indexer.nzbLink('CKBare-2'), size: 700 * 1024 ** 2 };
+      const other = { title: '다른 쇼 E02 1080p WEB-DL', link: w.indexer.nzbLink('CKOther-2'), size: 1300 * 1024 ** 2 };
       // Offered composed, as Codename Kaiju sends it (#412), and decomposed, so this rule is tested whichever form goes out.
       for (const q of ['주간 무대 E02', '주간 무대 E02'.normalize('NFD')]) w.indexer.offerByName(q, [bare, other]);
       const names = w.indexer.names.length;
@@ -655,8 +655,8 @@ const scenarios = [
     run: async w => {
       const show = 'tt0413001';
       w.cinemeta.addShow(show, { name: 'QI', year: '2026', episodes: [1, 2, 3].map(e => ({ season: 1, episode: e })).concat([1, 2].map(e => ({ season: 2, episode: e }))) });
-      const bare = { title: 'E05', link: w.indexer.nzbLink('KFQIBare-5'), size: 700 * 1024 ** 2 };
-      const right = { title: 'QI.E05.1080p.WEB.H264-KFQI', link: w.indexer.nzbLink('KFQI-5'), size: 1300 * 1024 ** 2 };
+      const bare = { title: 'E05', link: w.indexer.nzbLink('CKQIBare-5'), size: 700 * 1024 ** 2 };
+      const right = { title: 'QI.E05.1080p.WEB.H264-CKQI', link: w.indexer.nzbLink('CKQI-5'), size: 1300 * 1024 ** 2 };
       w.indexer.offerByName('QI E05', [bare, right]);
       const names = w.indexer.names.length;
       const streams = await w.list('series', `${show}:2:2`);
@@ -677,7 +677,7 @@ const scenarios = [
     name: 'a foreign film is asked by TMDB\'s original title and alternative titles, and found-by names each',
     run: async w => withTmdb(w, async () => {
       const id = 'tt0457430';
-      const original = { title: 'El.Laberinto.Del.Fauno.2006.1080p.BluRay.x264-KFF1', link: w.indexer.nzbLink('KFF1'), size: 9100 * 1024 ** 2 };
+      const original = { title: 'El.Laberinto.Del.Fauno.2006.1080p.BluRay.x264-CKF1', link: w.indexer.nzbLink('CKF1'), size: 9100 * 1024 ** 2 };
       w.indexer.offerByName('El laberinto del fauno 2006', [original]);
       const { result, search } = await withSearchLines(w, () => asked(w, 'movie', id));
       assert.equal(result.names[0], 'Pans Labyrinth 2006', JSON.stringify(result.names));
@@ -695,7 +695,7 @@ const scenarios = [
     name: 'a foreign show with TVDB off is asked by TMDB\'s original title, and found-by names it',
     run: async w => withTmdb(w, async () => {
       const id = 'tt6468322', episode = 2;
-      const original = episodeRelease(w, 'La casa de papel', episode, 'KFF2', 1800);
+      const original = episodeRelease(w, 'La casa de papel', episode, 'CKF2', 1800);
       w.indexer.offerByName('La casa de papel S01E02', [original]);
       const { result, search } = await withSearchLines(w, () => asked(w, 'series', `${id}:1:${episode}`));
       const names = namesAsked(result.names);
@@ -739,15 +739,15 @@ const scenarios = [
     name: 'an anime AniList finds no match or more than one for is asked without AniList, and its list still comes',
     run: async w => withTmdb(w, async () => {
       const anilistWays = ways => Object.keys(ways).filter(k => k.startsWith('name:anilist'));
-      const dbs = 'Dragon.Ball.Super.S01E02.1080p.WEB.H264-KFNone';
+      const dbs = 'Dragon.Ball.Super.S01E02.1080p.WEB.H264-CKNone';
       offerNamed(w, 'Dragon Ball Super S01E02', [dbs]);
       const missing = await searched(w, 'series', 'tt4644488:1:2');
       assert.deepEqual(anilistWays(missing.ways), [], JSON.stringify(missing.ways));
       assert.ok(missing.ways['name:main:season']?.some(([r]) => r === dbs), `the list still comes: ${JSON.stringify(missing.ways)}`);
       w.anilist.copy(151807, 990001);
       const undo = w.anilist.answerSearch('俺だけレベルアップな件', [151807, 990001, 176496]);
-      const solo = 'Solo.Leveling.S02E03.1080p.WEB.H264-KFTwo';
-      w.indexer.offer('tt21209876', [{ title: solo, link: w.indexer.nzbLink('KFTwo-3'), size: 1900 * 1024 ** 2 }]);
+      const solo = 'Solo.Leveling.S02E03.1080p.WEB.H264-CKTwo';
+      w.indexer.offer('tt21209876', [{ title: solo, link: w.indexer.nzbLink('CKTwo-3'), size: 1900 * 1024 ** 2 }]);
       const asked = w.anilist.asked.length;
       let ambiguous;
       try { ambiguous = await searched(w, 'series', 'tt21209876:2:3'); } finally { undo(); }
@@ -787,7 +787,7 @@ const scenarios = [
     // Poland), which no other place gives, is asked by, and what it finds is sure, found-by naming TMDB.
     name: 'an anime\'s TMDB alternative titles are among its other names',
     run: async w => withTmdb(w, async () => {
-      const release = episodeRelease(w, 'Chenso Man', 6, 'KFTA6', 1350);
+      const release = episodeRelease(w, 'Chenso Man', 6, 'CKTA6', 1350);
       w.indexer.offerByName('Chenso Man S01E06', [release]);
       const { result, search } = await withSearchLines(w, () => asked(w, 'series', 'tt13616990:1:6'));
       assert.ok(namesAsked(result.names).includes('Chenso Man'), `asked by TMDB's alternative title: ${JSON.stringify(result.names)}`);
@@ -820,7 +820,7 @@ const scenarios = [
     // AniList's captured Chainsaw Man replies, copied under names of its own.
     name: 'a new anime the offline lists do not know is recognised, and asked by AniList\'s name and its number',
     run: async w => withTmdb(w, async () => {
-      const id = 'tt0410101', name = 'Codename Kaiju Seasonal Blade', romaji = 'Kaijuu Flow no Yaiba', native = 'カイジュウフローの刃';
+      const id = 'tt0410101', name = 'Codename Kaiju Seasonal Blade', romaji = 'Kaijuu Kisetsu no Yaiba', native = 'カイジュウキセツの刃';
       w.cinemeta.addShow(id, { name, year: '2026', country: 'Japan', genres: ['Animation', 'Action'], episodes: [1, 2, 3, 4].map(e => ({ season: 1, episode: e })) });
       w.tmdb.addShow(id, { like: 'tt13616990', id: 990101, name, original: native, firstAired: '2026-10-05' });
       w.anilist.copy(127230, 990101, { title: { romaji, english: name, native }, startDate: { year: 2026, month: 10, day: 5 }, seasonYear: 2026, synonyms: [], relations: { edges: [] } });
@@ -842,7 +842,7 @@ const scenarios = [
     // agree. With no year from TMDB (its first air date empty), nothing agrees on the year: no AniList names.
     name: 'an anime whose TMDB answer has no year gets no AniList names',
     run: async w => withTmdb(w, async () => {
-      const id = 'tt0410102', name = 'Codename Kaiju Yearless Blade', romaji = 'Kaijuu Flow no Nendo', native = 'カイジュウフローの年度';
+      const id = 'tt0410102', name = 'Codename Kaiju Yearless Blade', romaji = 'Kaijuu Minato no Nendo', native = 'カイジュウミナトの年度';
       w.cinemeta.addShow(id, { name, year: '2026', country: 'Japan', genres: ['Animation', 'Action'], episodes: [1, 2].map(e => ({ season: 1, episode: e })) });
       w.tmdb.addShow(id, { like: 'tt13616990', id: 990102, name, original: native, firstAired: '' });
       w.anilist.copy(127230, 990102, { title: { romaji, english: name, native }, startDate: { year: 2026, month: 10, day: 5 }, seasonYear: 2026, synonyms: [], relations: { edges: [] } });

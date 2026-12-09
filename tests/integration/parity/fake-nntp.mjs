@@ -292,7 +292,7 @@ export async function startFakeNntp({ articles = new Map(), delayMs = 0 } = {}) 
      * @returns {import('../../../src/types.js').UsenetProvider}
      */
     provider(name = 'Fake News') {
-      return { id: `fake-${port}`, name, host: '127.0.0.1', port, useTLS: false, username: 'kf', password: 'kf', enabled: true, type: 'pool' };
+      return { id: `fake-${port}`, name, host: '127.0.0.1', port, useTLS: false, username: 'kaiju', password: 'kaiju', enabled: true, type: 'pool' };
     },
     async close() {
       for (const s of sockets) s.destroy();

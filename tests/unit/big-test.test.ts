@@ -1,5 +1,6 @@
-// The Big app test on GitHub (#514): it runs unless a change touches only notes, rules or brain tools, and its suites are
-// shared over lanes that together run every suite once. The workflow (integration-isolated.yml) calls scripts/big-test.mjs.
+// The Big app test on GitHub: it runs unless a change touches only notes, our own tools or what publishes a Version, and
+// its suites are shared over lanes that together run every suite once. The workflow (integration-isolated.yml) calls
+// scripts/big-test.mjs.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync, execFileSync } from 'node:child_process';
@@ -39,8 +40,8 @@ function put(dir: string, path: string) {
   writeFileSync(join(dir, path), `${path}\n`);
 }
 
-test('a change to only notes, rules, brain tools or what publishes a Version skips the Big app test', () => {
-  const files = ['GLOSSARY.md', 'docs/adr/0001-x.md', 'tools/brain/docs/rules.md', 'tools/brain/draw.py', 'release/publishversion.py', 'tools/brain/fixtures/a b.json'];
+test('a change to only notes, our own tools or what publishes a Version skips the Big app test', () => {
+  const files = ['NOTES.md', 'docs/a-decision.md', 'tools/docs/how.md', 'tools/draw.py', 'release/publishversion.py', 'tools/fixtures/a b.json'];
   assert.equal(neededAfter(dir => files.forEach(f => put(dir, f))), 'no');
 });
 
@@ -63,9 +64,9 @@ test('in doubt it runs: no base, a base git does not know, no changed file', () 
   assert.equal(neededAfter(() => {}), 'yes');
 });
 
-test('the suites borrow no file of the brain tools or of what publishes a Version, whose changes skip them', () => {
+test('the suites borrow no file of our own tools or of what publishes a Version, whose changes skip them', () => {
   for (const script of ['in-namespace.sh', 'run-ci.sh']) {
-    const borrowed = readFileSync(join(REPO, 'tests/integration', script), 'utf8').match(/(?:tools\/brain|release)\/[\w./-]+/g) ?? [];
+    const borrowed = readFileSync(join(REPO, 'tests/integration', script), 'utf8').match(/(?:tools|release)\/[\w./-]+/g) ?? [];
     assert.deepEqual(borrowed, [], script);
   }
 });

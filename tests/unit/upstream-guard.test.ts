@@ -56,7 +56,7 @@ test('the spellings the first guard let through are refused too: spaced, undersc
 });
 
 test('the guard runs from a checkout path with a space in it, and still refuses (r2 #2: it exited 0 having checked nothing)', () => {
-  const dir = mkdtempSync(join(tmpdir(), 'kf guard with space-'));
+  const dir = mkdtempSync(join(tmpdir(), 'ck guard with space-'));
   try {
     const copy = join(dir, 'upstream-guard.mjs');
     writeFileSync(copy, readFileSync(GUARD));

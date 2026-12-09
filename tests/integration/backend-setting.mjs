@@ -73,9 +73,9 @@ try {
   app.use(express.json());
   app.use('/api', createSettingsRoutes({ config, updateSettings }));
   app.use('/api/play', createPlayApiRoutes({ config }));
-  const kf = await listen(app);
+  const kaiju = await listen(app);
   const call = async (method, path, body) => {
-    const r = await fetch(kf + path, { method, headers: { 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
+    const r = await fetch(kaiju + path, { method, headers: { 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
     return { status: r.status, json: await r.json() };
   };
 
@@ -179,8 +179,8 @@ try {
   await check('an old config with the main switch off plays with the Play entry on (#332)', async () => {
     const { requestContext } = await import(root + '/dist/requestContext.js');
     const { buildStreams } = await import(root + '/dist/addon/streamBuilder.js');
-    const result = { title: 'Synthetic.Movie.2026.1080p.WEB-DL.x264-KF', link: 'http://indexer.example/nzb/1', indexerName: 'Direct', size: 2e9 };
-    const built = requestContext.run({ baseUrl: 'http://kf.example', pathPrefix: '', manifestKey: 'm' },
+    const result = { title: 'Synthetic.Movie.2026.1080p.WEB-DL.x264-CK', link: 'http://indexer.example/nzb/1', indexerName: 'Direct', size: 2e9 };
+    const built = requestContext.run({ baseUrl: 'http://kaiju.example', pathPrefix: '', manifestKey: 'm' },
       () => buildStreams({ allResults: [result], play: { sessionKey: 'sk-332', type: 'movie' }, now: Date.now() }));
     assert.equal(built.streams.length, 2, 'the Play entry above the one list entry');
     assert.match(new URL(built.streams[0].url).pathname, /\/play\/stream\/play-entry$/, 'the first entry is the Play entry');
@@ -240,7 +240,7 @@ try {
   await check('the NZB database card is gone, and so are its cache routes (#188)', async () => {
     for (const [method, path] of [['GET', '/api/play/cache'], ['DELETE', '/api/play/cache'], ['GET', '/api/play/cache/entries'],
       ['DELETE', '/api/play/cache/ready'], ['DELETE', '/api/play/cache/failed'], ['DELETE', '/api/play/cache/entry?key=x']]) {
-      const r = await fetch(kf + path, { method });
+      const r = await fetch(kaiju + path, { method });
       await r.arrayBuffer();
       assert.equal(r.status, 404, `${method} ${path}`);
     }
