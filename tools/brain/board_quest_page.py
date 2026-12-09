@@ -113,18 +113,19 @@ def _tip(st, waiters):
 
 
 def _also(st, path_of, here):
-    """"Also waits on #n (Path k)." for what a step waits on that sits on another path (#512, item 1)."""
-    other = [w for w in st['waits_on'] if w['number'] in path_of and path_of[w['number']] != here and w['number'] not in st.get('after', ())]
+    """"Also waits on #n (Path k)." for what a step waits on that sits on another path (#512, item 1), or,
+    for a spec's ticket, outside the spec."""
+    other = [w for w in st['waits_on'] if (w['number'] not in st['after'] if 'after' in st else path_of.get(w['number'], here) != here)]
     if not other or st['state'] not in (bs.HELD, bs.NOT_A_TICKET):
         return ''
-    said = ', '.join(f'#{w["number"]} (Path {path_of[w["number"]]})' for w in other)
+    said = ', '.join(f'#{w["number"]}' + (f' (Path {path_of[w["number"]]})' if w['number'] in path_of else '') for w in other)
     return f'<div class="sub">Also waits on {e(said)}.</div>'
 
 
-def _after(st, path_of, here):
-    """In a spec's own paths, "After #n." for what a ticket waits on that is not the row above it (#656)."""
-    said = [f'#{n}' + (f' (Path {path_of[n]})' if path_of[n] != here else '') for n in st.get('after', ())]
-    return f'<div class="sub">After {e(", ".join(said))}.</div>' if said else ''
+def _after(st):
+    """In a spec's steps, "After #n." for the spec's tickets that one not done waits on (#656, #767)."""
+    said = ', '.join(f'#{n}' for n in st.get('after', ()))
+    return f'<div class="sub">After {said}.</div>' if said and st['state'] != bs.DONE else ''
 
 
 def _step(st, waiters, path_of, here):
@@ -136,6 +137,8 @@ def _step(st, waiters, path_of, here):
     sub = ''
     if st.get('left_over'):
         sub = '<div class="sub">Left over: for a side quest or a later Milestone.</div>'
+    elif st.get('turn'):  # a ticket the session building its spec has not started (#767)
+        sub = f'<div class="sub">{e(st["turn"])}</div>'
     elif st['state'] == bs.NOT_A_TICKET:
         sub = f'<div class="sub">{e(st["purpose"] or bs.STATES[bs.NOT_A_TICKET])}</div>'
     elif st['state'] != bs.DONE:
@@ -147,35 +150,35 @@ def _step(st, waiters, path_of, here):
             sub = f'<div class="sub">{e(bs.STATES.get(st["state"], st["state"]) + since)}</div>'
         if words:
             sub += f'<div class="how">{"<b>Then:</b>" if held else "▸"} {say(words)}</div>'
-    return (f'<li class="step {CLS.get(st["state"], "")}{" linked" if st.get("linked") else ""}" data-state="{e(st["state"])}" data-number="{st["number"] or "none"}" '
+    return (f'<li class="step {CLS.get(st["state"], "")}" data-state="{e(st["state"])}" data-number="{st["number"] or "none"}" '
             f'tabindex="0"><span class="seat">{ICON.get(st["state"], "")}</span><div class="ttl">{e(num)}{title}</div>'
-            + sub + _after(st, path_of, here) + _also(st, path_of, here) + _tickets_html(st, path_of, here) + _tip(st, waiters) + '</li>')
+            + sub + _after(st) + _also(st, path_of, here) + _tickets_html(st, path_of) + _tip(st, waiters) + '</li>')
 
 
-def _links_of(paths, over=''):
+def _links_of(paths):
     """The steps that wait on each step, by its number, and the path each step is on."""
     waiters, path_of = {}, {}
     for p in paths:
         for st in bs.steps(p['items']):
-            path_of[st['number']] = f'{over}{p["n"]}'
+            path_of[st['number']] = str(p['n'])
             for w in st['waits_on'] if st['state'] != bs.DONE else ():  # a done step waits on nothing (owner-2)
                 waiters.setdefault(w['number'], []).append(st)
     path_of.pop(None, None)
     return waiters, path_of
 
 
-def _tickets_html(st, path_of, here):
-    """A spec's tickets as paths of their own under its step (#656, the owner's picture A): open while someone is on the spec
-    or one of its tickets, else folded; a click changes it (statusboard.SCRIPT keeps it). A line joins two tickets only when
-    the lower one waits on the upper one."""
+def _tickets_html(st, path_of):
+    """A spec's tickets under its step, one list in steps (#656, #767): open while someone is on the spec or one of its
+    tickets, else folded; a click changes it (statusboard.SCRIPT keeps it). No line joins two tickets: those of one step go
+    side by side."""
     t = st.get('tickets')
     if not t:
         return ''
-    waiters, inner = _links_of(t['paths'], here)
-    paths = ''.join(f'<div class="mp"><div class="tn">Path {here}{p["n"]}</div><ul class="tpath">'
-                    f'{_items(p["items"], waiters, {**path_of, **inner}, here + p["n"])}</ul></div>' for p in t['paths'])
+    waiters, _ = _links_of(t['steps'])
+    steps = ''.join(f'<div class="mp"><div class="tn">Step {g["n"]}{" <span>at the same time</span>" if len(g["items"]) > 1 else ""}</div>'
+                    f'<ul class="tpath">{_items(g["items"], waiters, path_of, "")}</ul></div>' for g in t['steps'])
     return (f'<details class="mini" data-fold="{st["number"]}"{" open" if st["state"] == bs.WORKING else ""}><summary><b>{t["built"]} of {t["of"]} '
-            f'built</b> <span class="o">Hide the tickets</span><span class="c">Show the tickets</span></summary>{paths}</details>')
+            f'built</b> <span class="o">Hide the tickets</span><span class="c">Show the tickets</span></summary>{steps}</details>')
 
 
 # ------------------------------------------------------------------------------------------------ the barrier
@@ -345,6 +348,6 @@ CSS = '''
 .mini[open] .c,.mini:not([open]) .o{display:none}
 .mp{border-top:1.5px solid var(--rule);padding:8px 12px 0}.mp .tpath>li{padding:0 0 12px 34px;min-height:34px}.mp .ttl{font-size:16px}
 .mp .seat{width:24px;height:24px;background:var(--panel)}.mp .seat .ic{width:22px;height:22px}.mp .tpath>li::before{left:10px;top:12px;bottom:-12px}
-.mp .tpath>li:not(.linked)::before{display:none}
+.mp .tpath>li::before{display:none}.mp .tn span{font-size:15px;font-weight:400;letter-spacing:0;text-transform:none;margin-left:6px}
 @media(max-width:600px){.paths{grid-template-columns:1fr}.converge{display:none}}
 '''
