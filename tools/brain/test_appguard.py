@@ -249,6 +249,16 @@ class GhTest(AppGuardCase):
         self.refuses('gh issue comment 5 -R "$(cat repo)" -b x', 'gh issue comment 5 -R "$repo" -b x', 'gh api -X POST "repos/$repo/issues" -f title=x', 'gh api -X PUT repositories/123/contents/a.md -f content=x',
                      f"gh alias set z 'api -X PUT repos/{APP}/contents/a.md'", why='written out')
 
+    def test_the_accounts_page_and_gists_get_the_clean_test(self):
+        """#761: the account's name, bio and links, and its gists (a secret one too: its address is enough), are public beside the app."""
+        for name, text in (('bad.md', f'It was {OLD}.'), ('good.md', 'Better now.')):
+            with open(f'{self.lair}/{name}', 'w') as f:
+                f.write(text)
+        self.refuses(f'gh api -X PATCH user -f bio={OLD}', f'gh api user/social_accounts -f account_urls[]=https://x.example/{OLD}', 'gh gist create --public bad.md',
+                     'gh gist create bad.md', 'gh gist edit abc -a bad.md', f'gh gist create -d {OLD} good.md', 'gh api gists -F files[a.md][content]=@bad.md',
+                     f'gh api -X PATCH gists/abc -f description={OLD}', why='clean test says no')
+        self.allows('gh gist create good.md', 'gh api -X PATCH user -f bio=Better', 'gh gist list', 'gh gist view abc', 'gh api user', 'gh api gists/abc')
+
     def test_a_text_file_that_is_no_plain_file_is_refused(self):
         """#761: a link to stdin or a named pipe reads what a heredoc gives it, which the clean test never saw."""
         os.symlink('/dev/stdin', f'{self.lair}/in.md')

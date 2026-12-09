@@ -10,14 +10,18 @@ To the app's repo (APP, by any address, remote, setting or alias that leads to i
   readable here: text from a pipe, `$( )` or a variable is refused, and the command stands alone in its call.
 For every repo: a push or a `gh` write whose repo or folder cannot be read (`git push "$url"`) is refused, with the way to write it. A
 variable set on the same line is read. So are `gh api graphql` changes to code, which name their repo by a number only.
+Since #761 also: any repo but the app's made public or made anew as public, and another repo renamed, made from a template or moved
+to the app's name; an option that runs other programs once the hook has passed (--exec-path, --receive-pack); a text from a file that
+is a pipe or a link to stdin; and the account's own page and gists go through the clean test.
 
 Everything else passes unseen, and reads always do. GitHub is never asked. When this part itself fails, only a push or a write that
 could be the app's is refused.
 
 Known limits: a program or script that pushes (`python3 -c`, a file, `... | bash`), a push on another computer (ssh), a command in an
-array or a shell function's arguments, another program called git, a text changed through graphql by its number, text in a gist or
-a project, another name GitHub forwards to the app's repo, and sessions started outside this repo, which have no guard: door 1
-and the lookout stay.
+array or a shell function's arguments, another program called git, a text changed through graphql by its number, text in a project,
+another name GitHub forwards to the app's repo, a function, alias or variable a shell's start-up file gives git, the guard's own
+files and the main checkout's door 1 changed by the Edit or Write tool (the guard sees only Bash, Read and Grep), and sessions
+started outside this repo, which have no guard: door 1 and the lookout stay.
 """
 import glob
 import json
@@ -40,7 +44,7 @@ ONE_WAY = ("The app's public repo only gets clean copies, through the check befo
            "and on the owner's go `git -C ~/code/Codename-Kaiju push origin main`, alone in its call.")
 REFUSE_PUSH = 'This push to the app\'s public repo is refused: {}. ' + ONE_WAY
 REFUSE_CODE = 'This would change code or move things in the app\'s public repo without the check before a push. ' + ONE_WAY
-REFUSE_TEXT = ("The clean test says no to this text for the app's public repo: {}. Nothing old or private goes there: write it without that. "
+REFUSE_TEXT = ("The clean test says no to this text for the app's public repo or its account: {}. Nothing old or private goes there: write it without that. "
                'A text that could not be read goes in a file (the Write tool), given with --body-file, --notes-file or --input, the command alone in its call.')
 REFUSE_UNSEEN = ("The guard cannot see which repo this goes to, and the app's public repo is closed. The way: the same command with the folder and the "
                  'remote or repo written out (`git -C /folder push origin branch`, `gh ... -R owner/name`), in a call of its own.')
@@ -412,6 +416,8 @@ class App:
                     places.append(word)
             before = word
         group, what = (command + ['', ''])[:2]
+        if group == 'gist' and what in ('create', 'new', 'edit') and '--help' not in words:
+            return self.texts(call, words[2:])  # the account's: public beside the app, a secret one to whoever has its address (#761)
         if group == 'alias' and what in ('set', 'import') and re.search(rf'api|!|{NAME}', ' '.join(words[2:]), re.I):
             return REFUSE_UNSEEN
         if not group or group in GH_ELSEWHERE or what in GH_READS or '--help' in words:
@@ -500,6 +506,8 @@ class App:
         both = re.match(r'repos/(?:\{owner\}|:owner)/(?:\{repo\}|:repo)(?=/|$)', path)
         path = re.sub(r'\{owner\}|:owner(?=/)', OWNER, re.sub(r'\{repo\}|:repo(?=/|$)', NAME, path))
         repo = re.match(r'repos/([^/]+/[^/]+)(?:/(.*))?$', path, re.S)
+        if not repo and re.fullmatch(r'user|user/social_accounts|gists(?:/[^/]+)?', path):
+            return self.texts(call, args)  # the account's own page and gists, public beside the app (#761)
         if not repo:
             return REFUSE_UNSEEN if call.blind or call.piped or BLIND.search(path) else None
         to = self.base(call) if both else THEIRS if is_app(repo[1]) else UNSEEN if BLIND.search(repo[1]) else OTHER
