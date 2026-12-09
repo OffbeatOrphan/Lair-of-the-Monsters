@@ -461,6 +461,7 @@ class DraftTest(PublishCase):
             self.assertEqual(notes.count('```sh'), 2)
             self.assertNotIn('<!-- install line -->', notes)
             self.assertNotIn('<!-- removal line -->', notes)
+            self.assertNotRegex(notes, r'#\d{3}')  # no ticket number reaches a user
 
     def test_the_repos_own_notes_of_0_2_0_put_each_line_in_its_section(self):
         """The real release/notes/0.2.0.md, as the tag of 0.2.0 and of its Test Version read it: the install line in its

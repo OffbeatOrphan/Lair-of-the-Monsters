@@ -197,7 +197,7 @@ def release_notes(number, test, written, repo):
     otherwise an Install section with both ends the notes."""
     install, remove = program_lines(repo, versionfile.tag(number))
     if INSTALL_PLACE in written:
-        keep = '<!-- INSTALLER LINE (spec #565): keep it as it is when changing the notes. -->'
+        keep = '<!-- INSTALLER LINE: keep it as it is when changing the notes. -->'
         body = (written.replace(INSTALL_PLACE, '\n'.join([keep, '```sh', install, '```']))
                 .replace(REMOVAL_PLACE, '\n'.join([keep, '```sh', remove, '```'])))
         return '\n'.join([f'## {version_title(number, test)}', '', body, ''])

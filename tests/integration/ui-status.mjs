@@ -56,7 +56,7 @@ try {
   const added = await api('/api/indexers', { method: 'POST', body: JSON.stringify({ name: 'Refusing indexer', url: refusing.url, apiKey: 'wrong-key', enabled: true }) });
   assert.ok(added.ok, `indexer added: ${added.status} ${await added.text()}`);
   browser = await chromium.launch();
-  /** A signed-in viewer (the token the old app's sign-in keeps). */
+  /** A signed-in viewer (the token the old settings app's sign-in keeps). */
   const open = async (width = 1440, colorScheme = 'light') => {
     const ctx = await browser.newContext({ viewport: { width, height: width > 600 ? 900 : 844 }, colorScheme, reducedMotion: 'reduce' });
     await ctx.addInitScript((token) => localStorage.setItem('auth_token', token), user.token);

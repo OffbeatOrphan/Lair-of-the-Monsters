@@ -307,7 +307,7 @@ export async function createFakeAltmount(listen) {
      * Register a stored 7z set Source: a real stored 7z split in volumes (tests/fixtures/archives,
      * stored-split.7z.001 to .004, from make.sh), posted as `<title>.7z.001` ... in volume order, each
      * part's real bytes cut into three articles (a 7z keeps its header at the end), every article on
-     * the news server. Real AltMount v0.4.0 streams a stored 7z (Test 1), so it plays; a
+     * the news server. Real AltMount v0.4.0 streams a stored 7z (as in a real run), so it plays; a
      * compressed one is refused (addRefused).
      */
     addSevenZip(tag, title, media) {

@@ -3,7 +3,7 @@
 // /account and then signs in through the API with the old and the new one (the username change, sign-in on and off and
 // the resets are ui-login.mjs). Also: a wrong current password or two new passwords that differ say so by the form and
 // keep what was typed; a change Codename: Kaiju can't save changes nothing; a session signed in before the change, even in
-// the same second, is signed out; signed in, no overflow at the spec's five widths; signed out, the page asks to sign in (the app's sign-in) and then offers the change; the credits TMDB's and TVDB's terms require show once, on Account only; and the
+// the same second, is signed out; signed in, no overflow at five widths; signed out, the page asks to sign in (the app's sign-in) and then offers the change; the credits TMDB's and TVDB's terms require show once, on Account only; and the
 // signed-in page has zero axe violations and every control reached by Tab.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -42,7 +42,7 @@ try {
   const login = (username, password) => fetch(base + '/api/auth/login', {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username, password }),
   });
-  /** A browser signed in the way the settings app keeps a sign-in (the old app's `auth_token`, same origin). */
+  /** A browser signed in the way the settings app keeps a sign-in (the old settings app's `auth_token`, same origin). */
   const open = async ({ width = 1440, colorScheme = 'light', token } = {}) => {
     const ctx = await browser.newContext({ viewport: { width, height: width > 600 ? 900 : 844 }, colorScheme, reducedMotion: 'reduce' });
     if (token) await ctx.addInitScript((t) => { if (!sessionStorage.getItem('ck-test-seeded')) { localStorage.setItem('auth_token', t); sessionStorage.setItem('ck-test-seeded', '1'); } }, token);

@@ -9,7 +9,7 @@ import { bindHealthCheckConnectionCap, DEFAULT_HEALTH_CHECK_CONNECTION_CAP } fro
 import { scrambledRarSet, startFakeNntp, rar5FirstArticle, rar4FirstArticle } from '../integration/parity/fake-nntp.mjs';
 import { archiveFixture, sevenZipSet } from './health-nzb.ts';
 
-const LIMIT_MS = 15000; // the spec's ceiling; these tests never get near it
+const LIMIT_MS = 15000; // the ceiling; these tests never get near it
 const servers: Array<{ close(): Promise<void> }> = [];
 after(async () => { for (const s of servers) await s.close(); });
 

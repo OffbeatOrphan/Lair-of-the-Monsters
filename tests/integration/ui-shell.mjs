@@ -2,8 +2,8 @@
 // the built UI with its fakes on loopback (ui-world/world.mjs), and headless Chromium, as the viewer, loads every page
 // address directly, follows links and Back, and on every page checks: zero axe violations in light and dark, every
 // control reached by Tab with a visible focus ring, no horizontal overflow and one content x per width at 1280, 1366,
-// 1440, 1920 and 390 wide. Also: light and dark follow the system with the spec's token values, the manifest and play routes
-// answer as before, and the old app's address /old/ answers the new app's "No page here".
+// 1440, 1920 and 390 wide. Also: light and dark follow the system with the token values, the manifest and play routes
+// answer as before, and the old settings app's address /old/ answers the settings app's "No page here".
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -81,7 +81,7 @@ try {
       assert.match(r.headers.get('content-type') ?? '', /text\/html/, path);
       const html = await r.text();
       assert.match(html, /<div id="root"><\/div>/, path);
-      assert.match(html, /src="\/assets\/index-[^"]+\.js"/, `${path} is the new app`);
+      assert.match(html, /src="\/assets\/index-[^"]+\.js"/, `${path} is the settings app`);
     }
   });
 
@@ -124,7 +124,7 @@ try {
     await ctx.close();
   });
 
-  await check('light and dark follow the system, with the spec\'s token values', async () => {
+  await check('light and dark follow the system, with the token values', async () => {
     for (const scheme of ['light', 'dark']) {
       const { ctx, page } = await open(1440, scheme);
       await page.goto(base + '/status');
@@ -254,12 +254,12 @@ try {
     }
   });
 
-  await check('the old app is gone: its address /old/ answers the new app, which says there is no page there', async () => {
+  await check('the old settings app is gone: its address /old/ answers the settings app, which says there is no page there', async () => {
     for (const path of ['/old', '/old/', '/old/index.html']) {
       const r = await fetch(base + path);
       assert.equal(r.status, 200, path);
       const html = await r.text();
-      assert.match(html, /src="\/assets\/index-[^"]+\.js"/, `${path} is the new app`);
+      assert.match(html, /src="\/assets\/index-[^"]+\.js"/, `${path} is the settings app`);
     }
     const { ctx, page } = await open();
     await page.goto(base + '/old/');

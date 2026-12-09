@@ -18,7 +18,7 @@ test('the deleted settings are dropped; providers, the connection cap, TLS and t
       providers: [provider], maxTotalConnections: 8, verifyTlsCertificates: true, autoQueueMode: 'top',
     },
     play: { whenToResolve: 'on-results', desiredBackups: 1, backupProcessingLimit: 2, maxAttempts: 4 },
-    // The old Dashboard's card order and its Addon switch, gone with the old app (r2).
+    // The old Dashboard's card order and its Addon switch, gone with the old settings app.
     cardOrder: ['health', 'play'], addonEnabled: false,
   };
   assert.equal(dropDeletedSettings(c), true);
@@ -149,7 +149,7 @@ test('the old Regeneration settings and the AltMount prepare cap are dropped; th
   assert.equal(dropDeletedSettings(c), false, 'a second startup finds nothing to drop');
 });
 
-// The indexer logos: they pointed at the old app's favicon proxy, deleted with it; the new app shows none.
+// The indexer logos: they pointed at the old settings app's favicon proxy, deleted with it; the settings app shows none.
 test('the indexer logos are dropped from the indexers; the rest of each stays', () => {
   const c: Record<string, unknown> = {
     indexers: [{ name: 'Geek', url: 'https://api.nzbgeek.info/api', apiKey: 'k', enabled: true, logo: '/api/favicon?url=https://nzbgeek.info/favicon.ico' }],

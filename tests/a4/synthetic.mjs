@@ -466,7 +466,7 @@ try {
 
 
 try {
-  // Original indexer router (POST and GET; the rest went with the old app) with in-memory dependencies.
+  // Original indexer router (POST and GET; the rest was removed) with in-memory dependencies.
   // No proxyFetch or caps call is allowed to reach an external host.
   const { createIndexerRoutes } = await src('routes/indexers.js');
   let indexers=[];

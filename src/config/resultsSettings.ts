@@ -34,7 +34,7 @@ function reduce(f: Filters): Record<string, unknown> {
   const hidden = Object.fromEntries(Object.entries(f.enabledPriorities?.resolution ?? {}).filter(([r, v]) => v === false && RESOLUTIONS.includes(r)));
   const out: Record<string, unknown> = { sortOrder, enabledPriorities: { resolution: hidden } };
   const n = f.maxStreamsPerResolution;
-  // The old app's field had no top (r2): a number above the page's 50 becomes 50, so the startup fold and a save agree;
+  // The old settings app's field had no top: a number above the page's 50 becomes 50, so the startup fold and a save agree;
   // anything below 1 or not a number means no limit.
   if (typeof n === 'number' && n >= 1) out.maxStreamsPerResolution = Math.min(Math.floor(n), MAX_PER_RESOLUTION);
   return out;

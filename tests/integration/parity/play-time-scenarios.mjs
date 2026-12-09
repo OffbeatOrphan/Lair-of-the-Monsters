@@ -755,7 +755,7 @@ export const playTimeScenarios = [
     },
   },
   {
-    // The list deadline decides on the Sources the list holds (P7): the fast indexer's only
+    // The list deadline decides on the Sources the list holds: the fast indexer's only
     // sure Source is in a resolution the user hides (the size cap this used went with the other filters), so the
     // list holds none of its sure ones, waits for the slow indexer and lists its sure Source.
     id: 'the-list-waits-for-the-slow-indexer-when-the-users-filters-drop-the-fast-ones-sure-source',
@@ -2100,7 +2100,7 @@ export const playTimeScenarios = [
         assert.deepEqual(nextAsks.filter(a => a.seq > stopped && a.seq < retryDropped).map(a => a.id), [], `its check asks nothing while the retry reads ${order}`);
         assert.ok(nextAsks.some(a => a.seq > retryDropped), 'its check runs again after the retry');
         assert.equal(w.backend.grabs.filter(g => g.tag === 'retrybad-next').length, 1, 'its check runs again, the Source is not grabbed again');
-        // The tools read Codename: Kaiju only through step lines: the stopped check writes no verdict, only its run
+        // A log reader reads Codename: Kaiju only through step lines: the stopped check writes no verdict, only its run
         // after the retry does.
         const checks = stepsOf(lines)
           .filter(s => s.step === 'play_check' && s.title === next.title).map(s => s.status);
@@ -2123,7 +2123,7 @@ export const playTimeScenarios = [
     run: w => assertRefusingIndexerSkipped(w, w.refusing, 'refused'),
   },
   {
-    // The Source memory through the real routes, for a dated episode (review rule 4): The Witcher S01E01, aired
+    // The Source memory through the real routes, for a dated episode: The Witcher S01E01, aired
     // 2019-12-20 (TVDB), so its play context carries the aired date and the file pattern AltMount is sent names it.
     // A press of the Play entry walks and remembers the ready Source; a click on the same Source's list entry then recalls it.
     // AltMount gets the Source once: the second play's video came from the memory, not from a new upload that
@@ -3055,7 +3055,7 @@ function assertWalkStoppedAt30(w, lines, prefix, tags) {
 const REMUX = 'UHD.BluRay.2160p.REMUX.DV.HDR.TrueHD.7.1.Atmos-GRP';
 const ENCODE = 'UHD.BluRay.2160p.DV.HDR.TrueHD.7.1.Atmos.x265-GRP';
 
-/** Gemini's six, "for now": pairs alike but for one thing (a size apart by 1 GB, where the sort needs it to put
+/** Gemini's six things: pairs alike but for one thing (a size apart by 1 GB, where the sort needs it to put
  *  `top` first, is within Gemini's three quarters). HDR and sound are one of the six, with a pair each. */
 const noGeminiPairs = [
   { what: 'in-a-lower-resolution', top: { release: '2160p.WEB-DL.H265-GRP', gb: 20 }, below: { release: '1080p.WEB-DL.H265-GRP', gb: 20 } },

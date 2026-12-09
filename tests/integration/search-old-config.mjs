@@ -127,7 +127,7 @@ try {
   assert.equal(d.indexers[0].url, indexer + '/api');
   report.results.push({ id: 'the old config loses the search switches and Zyclops on disk', status: 'pass' });
 
-  // r2: the old Dashboard's "Addon" switch is gone and nothing in the app sets it again, so an old config with the
+  // The old Dashboard's "Addon" switch is gone and nothing in the app sets it again, so an old config with the
   // addon switched off would empty every list for good. The setting goes like the other deleted ones.
   const off = await search({ ...fresh, addonEnabled: false });
   assert.deepEqual(off.streams, before.streams, 'the player gets the same stream list');

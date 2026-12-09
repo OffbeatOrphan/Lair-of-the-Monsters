@@ -30,7 +30,7 @@ const step = async (id, fn) => { await fn(); report.results.push({ id, status: '
 
 const RELEASE = 'Neon.Horizon.2025.2160p.BluRay.REMUX.HEVC.HDR10+.TrueHD.Atmos-GALAXY';
 
-/** The old app's own default layout (ui/src/constants), with `change` applied. */
+/** The old settings app's own default layout (ui/src/constants), with `change` applied. */
 const oldLayout = (change = {}) => {
   const on = (id, prefix = '') => ({ id, label: id, enabled: true, prefix });
   const layout = {

@@ -67,7 +67,7 @@ const save = (filters: Record<string, unknown>) => {
 };
 
 test('a save is folded before it is checked: a partial order is completed, an unknown resolution and an old limit above 50 are mended, and only hiding every resolution is refused', () => {
-  // r2: these two were asserted as refusals on the check alone, which no save reaches; the fold mends them first.
+  // These two were asserted as refusals on the check alone, which no save reaches; the fold mends them first.
   assert.deepEqual((save({ sortOrder: ['size'] }) as { sortOrder: string[] }).sortOrder, ['size', ...PREFER_DEFAULT.filter((k) => k !== 'size')]);
   assert.deepEqual(save({ sortOrder: PREFER_DEFAULT, enabledPriorities: { resolution: { '8k': false, '720p': 'no' } } }),
     { sortOrder: PREFER_DEFAULT, enabledPriorities: { resolution: {} } });
