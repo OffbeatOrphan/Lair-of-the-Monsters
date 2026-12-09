@@ -29,7 +29,7 @@ async function news(opts: Parameters<typeof startFakeNntp>[0]) {
 const sevenZip = Buffer.concat([Buffer.from([0x37, 0x7a, 0xbc, 0xaf, 0x27, 0x1c]), Buffer.alloc(64)]);
 
 test('three sets prepared at once: the first one started is Unscrambled inside its limit, the next gets its own full limit after its wait', async () => {
-  // Inception's three picks from a real run, at test scale: every
+  // Three picks of one film, at test scale: every
   // read takes 40 ms on a shared 12-connection cap. Alone, the 210-part set
   // takes about 0.75 s and the 197-part set about 0.7 s; sharing the
   // connections, both would need about 1.5 s. The limit is 1.2 s (15 s in a prepare).

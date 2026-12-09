@@ -4,7 +4,7 @@ How Codename: Kaiju is built, tested and checked, the settings only development 
 
 ## Building it
 
-Use an isolated development environment with the Node.js version the [Dockerfile](Dockerfile) builds on, from the preserved lockfiles.
+Use an isolated development environment with the Node.js version the [Dockerfile](Dockerfile) builds on, from the committed lockfiles.
 
 ```sh
 npm ci
@@ -20,7 +20,7 @@ npm run build
 npm run check              # what CI runs: build, the upstream guard, unit tests, typecheck of the tests, the Installer, the brain tools
 npm run test:unit
 npm run test:integration   # commit first: it rebuilds dist/ from committed code
-npm run test:a4
+npm run test:a4            # the built app in a sealed network namespace, on synthetic data only, and its cache across a restart
 npm run check:release      # the Installer and what publishes a Version: compile, lint, tests
 npm run check:brain        # the speed-check tools: the same
 ```

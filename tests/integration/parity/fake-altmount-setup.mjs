@@ -68,7 +68,7 @@ export function createAltmountSetupFake() {
       const token = crypto.randomBytes(16).toString('hex');
       tokens.set(token, username);
       return ok(res, { user: userReply(user), message: 'Login successful' },
-        { 'Set-Cookie': `JWT=${token}; expires=Wed, 02 Dec 2026 02:18:19 GMT; domain=localhost; path=/; HttpOnly; SameSite=Lax` });
+        { 'Set-Cookie': `JWT=${token}; expires=Thu, 01 Jan 2099 00:00:00 GMT; domain=localhost; path=/; HttpOnly; SameSite=Lax` });
     }
     if (req.method === 'POST' && path === '/api/nzb/streams') {
       req.resume();

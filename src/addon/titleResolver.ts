@@ -175,7 +175,7 @@ async function askTmdb(type: string, imdbId: string): Promise<TmdbFacts | null> 
   if (type !== 'movie') {
     const named = await resolveTitleFromTmdb(imdbId, 'series');
     // A foreign show's alternative titles, in case TVDB gives no answer, and an anime's, among its other names
-    // (TMDB's names are no longer skipped for anime; an anime's original language is Japanese).
+    // (TMDB's names are not skipped for anime: an anime's original language is Japanese).
     if (!named || !isForeign(named.original)) return named;
     return { ...named, alternativeTitles: await resolveTvAlternativeTitlesFromTmdb(imdbId) };
   }
