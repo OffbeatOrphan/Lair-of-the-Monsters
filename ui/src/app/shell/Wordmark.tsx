@@ -1,12 +1,12 @@
-/** KaijuFlow's wordmark (prototype K): condensed heavy Bricolage; the i's dot is a play triangle in the accent. */
+/** Codename: Kaiju's wordmark (prototype K): condensed heavy Bricolage; the i's dot is a play triangle in the accent. */
 export function Wordmark({ size = 30 }: { size?: number }) {
   return (
     <span
       aria-hidden
-      className="font-display relative inline-flex items-baseline leading-none font-extrabold tracking-[-0.02em]"
+      className="font-display relative inline-flex items-baseline leading-none font-extrabold tracking-[-0.02em] whitespace-nowrap"
       style={{ fontSize: size, fontStretch: '75%' }}
     >
-      Ka
+      Codename:<span className="ml-[0.2em]">Ka</span>
       <span className="relative">
         ı
         <svg
@@ -17,7 +17,7 @@ export function Wordmark({ size = 30 }: { size?: number }) {
           <path d="M1 0.6 L9.4 5 L1 9.4 Z" />
         </svg>
       </span>
-      ju<span className="ml-[0.04em]">Flow</span>
+      ju
     </span>
   );
 }

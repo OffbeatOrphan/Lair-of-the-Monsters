@@ -1,4 +1,4 @@
-// Fake AltMount Backend for the Parity suite (contract: docs/kaijuflow/research/ALTMOUNT_INTEGRATION.md, v0.4.0).
+// Fake AltMount Backend for the Parity suite (contract: AltMount v0.4.0, replies in tests/fixtures/backends).
 // POST /api/nzb/streams (multipart, nzb_url) + GET/HEAD /api/files/stream. Synthetic NZBs and media only.
 // Contract: { name, requests[], addMovie(tag,title,media)->nzbUrl, submitsFor(tag), configure(configData) }.
 import crypto from 'node:crypto';
@@ -61,7 +61,7 @@ export async function createFakeAltmount(listen) {
   let nextQueueId = 1; // real AltMount queue ids are integers
   const uploads = new Map(); // tag -> uploaded NZB texts
   const volumeOf = new Map(); // first-article id -> real RAR5 volume, for Scrambled RAR sets
-  let news = null; // fake news server (useNews): Sources then get NZBs KaijuFlow's health check can read
+  let news = null; // fake news server (useNews): Sources then get NZBs Codename Kaiju's health check can read
   let fixture = () => { throw new Error('useNews was given no archive fixtures'); };
 
   /**
@@ -72,8 +72,8 @@ export async function createFakeAltmount(listen) {
     const ids = [1, 2, 3].map(n => `${tag}-s${n}@fake`);
     if (!dead) for (const id of ids) news.articles.set(id, Buffer.alloc(200, 0x41));
     const subject = `[1/1] - &quot;${fileName.replace(/&/g, '&amp;')}&quot; yEnc (1/3)`;
-    return `<?xml version="1.0" encoding="UTF-8"?>\n<nzb xmlns="http://www.newzbin.com/DTD/2003/nzb"><head><meta type="kf-tag">${tag}</meta></head>\n` +
-      `<file poster="kf@fake" date="1700000000" subject="${subject}"><groups><group>alt.binaries.synthetic</group></groups><segments>` +
+    return `<?xml version="1.0" encoding="UTF-8"?>\n<nzb xmlns="http://www.newzbin.com/DTD/2003/nzb"><head><meta type="source-tag">${tag}</meta></head>\n` +
+      `<file poster="poster@fake" date="1700000000" subject="${subject}"><groups><group>alt.binaries.synthetic</group></groups><segments>` +
       ids.map((id, i) => `<segment bytes="${articleBytes}" number="${i + 1}">${id}</segment>`).join('') + `</segments></file>\n</nzb>\n`;
   };
 
@@ -88,11 +88,11 @@ export async function createFakeAltmount(listen) {
       const ids = [1, 2, 3].map(n => `${tag}-${idBase}-s${n}@fake`);
       if (!dead) for (const id of ids) news.articles.set(id, Buffer.alloc(200, 0x41));
       const subject = `[${i}/${total}] - &quot;${name.replace(/&/g, '&amp;')}&quot; yEnc (1/3)`;
-      return `<file poster="kf@fake" date="1700000000" subject="${subject}"><groups><group>alt.binaries.synthetic</group></groups><segments>` +
+      return `<file poster="poster@fake" date="1700000000" subject="${subject}"><groups><group>alt.binaries.synthetic</group></groups><segments>` +
         ids.map((id, n) => `<segment bytes="750000" number="${n + 1}">${id}</segment>`).join('') + `</segments></file>\n`;
     };
     const total = files.length + 1;
-    return `<?xml version="1.0" encoding="UTF-8"?>\n<nzb xmlns="http://www.newzbin.com/DTD/2003/nzb"><head><meta type="kf-tag">${tag}</meta></head>\n` +
+    return `<?xml version="1.0" encoding="UTF-8"?>\n<nzb xmlns="http://www.newzbin.com/DTD/2003/nzb"><head><meta type="source-tag">${tag}</meta></head>\n` +
       fileXml(`${crypto.createHash('md5').update(tag).digest('hex')}.par2`, 'par2', false, 1, total) +
       files.map((f, i) => fileXml(f.path.split('/').pop(), `e${f.episode}`, deadEpisodes.includes(f.episode), i + 2, total)).join('') + `</nzb>\n`;
   };
@@ -127,13 +127,13 @@ export async function createFakeAltmount(listen) {
     if (down) { req.destroy(); return; }
 
     if (req.method === 'POST' && path === '/api/nzb/streams') {
-      // KaijuFlow can go away mid-upload (a suite stops it with SIGKILL): an unanswered read must not end the suite.
+      // Codename Kaiju can go away mid-upload (a suite stops it with SIGKILL): an unanswered read must not end the suite.
       const chunks = [];
       try { for await (const c of req) chunks.push(c); } catch { return; }
       const body = Buffer.concat(chunks).toString('latin1');
       const field = name => new RegExp(`name="${name}"\\r\\n\\r\\n([^\\r]*)\\r\\n`).exec(body)?.[1];
       if (req.headers['x-api-key'] !== API_KEY) return json(401, { error: 'unauthorized' });
-      // Accept a `file` upload or an `nzb_url`; record which one KaijuFlow used.
+      // Accept a `file` upload or an `nzb_url`; record which one Codename Kaiju used.
       const fileMatch = /name="file"; filename="[^"]*"\r\nContent-Type: [^\r]*\r\n\r\n([\s\S]*?)\r\n--/.exec(body);
       const nzbUrl = field('nzb_url');
       if (!fileMatch && !nzbUrl) return json(400, { error: 'No file provided' });
@@ -177,7 +177,7 @@ export async function createFakeAltmount(listen) {
       // holding the file of the same name. The reply offers the folder, which answers 400 "Cannot stream directory".
       let offered = file.path;
       if (src.files.length === 1 && uploadName && VIDEO_EXTS.some(e => uploadName.toLowerCase().endsWith(e))) {
-        offered = `/complete/kaijuflow/${uploadName}`;
+        offered = `/complete/codename-kaiju/${uploadName}`;
         file.folder = offered;
         file.path = `${offered}/${uploadName}`;
       }
@@ -327,21 +327,21 @@ export async function createFakeAltmount(listen) {
         const segs = [0, 1, 2].map(i => ({ id: `${tag}-p${p + 1}-s${i + 1}@fake`, bytes: data.subarray(i * size, (i + 1) * size) }));
         for (const s of segs) news.articles.set(s.id, s.bytes);
         const subject = `[${p + 1}/${parts.length}] - &quot;${posted.replace(/&/g, '&amp;')}&quot; yEnc (1/3)`;
-        return `<file poster="kf@fake" date="1700000000" subject="${subject}"><groups><group>alt.binaries.synthetic</group></groups><segments>` +
+        return `<file poster="poster@fake" date="1700000000" subject="${subject}"><groups><group>alt.binaries.synthetic</group></groups><segments>` +
           segs.map((s, i) => `<segment bytes="${s.bytes.length}" number="${i + 1}">${s.id}</segment>`).join('') + `</segments></file>\n`;
       });
-      sources.get(tag).nzb = `<?xml version="1.0" encoding="UTF-8"?>\n<nzb xmlns="http://www.newzbin.com/DTD/2003/nzb"><head><meta type="kf-tag">${tag}</meta></head>\n` +
+      sources.get(tag).nzb = `<?xml version="1.0" encoding="UTF-8"?>\n<nzb xmlns="http://www.newzbin.com/DTD/2003/nzb"><head><meta type="source-tag">${tag}</meta></head>\n` +
         files.join('') + `</nzb>\n`;
       sources.get(tag).noEpisodeFile = opts.noEpisodeFile === true;
       return nzb;
     },
     /** Why real AltMount v0.4.0 would fail this NZB's RAR set, or null if it would accept it. */
     rarVolumeCheck(nzbText) { return rarVolumeCheck(nzbText, volumeOf); },
-    /** The NZB texts KaijuFlow uploaded for a Source, in order. */
+    /** The NZB texts Codename Kaiju uploaded for a Source, in order. */
     uploadedNzbs(tag) { return uploads.get(tag) ?? []; },
     /** Register a Source whose queue item fails. */
     addRejected(tag, title) {
-      // With a news server its articles are all there: it passes KaijuFlow's health check and AltMount still fails it.
+      // With a news server its articles are all there: it passes Codename Kaiju's health check and AltMount still fails it.
       const nzb = this.addMovie(tag, title, Buffer.from('unused'));
       sources.get(tag).rejected = true;
       return nzb;
@@ -401,7 +401,7 @@ export async function createFakeAltmount(listen) {
     },
     setFirstByteFault(tag, mode) { sources.get(tag).fault = mode; },
     /** Register a movie Source whose stream breaks halfway through each of its first `drops` reads (a player's read
-     *  or KaijuFlow's reconnect), then serves the rest. */
+     *  or Codename Kaiju's reconnect), then serves the rest. */
     addMidStreamDrops(tag, title, media, drops) {
       const nzb = this.addMovie(tag, title, media);
       sources.get(tag).midStreamDrops = drops;
@@ -431,23 +431,23 @@ export async function createFakeAltmount(listen) {
     /** Make the import of every Source whose tag starts with prefix take ms from its first upload (0 = at once). */
     slowImports(prefix, ms) { if (ms > 0) slowImports.set(prefix, ms); else slowImports.delete(prefix); },
     /**
-     * Give every Source registered from now on an NZB KaijuFlow's health check can
+     * Give every Source registered from now on an NZB Codename Kaiju's health check can
      * read, its articles on this fake news server (startFakeNntp). addMovie and
      * addSeries take { dead: true } for a Source whose articles are missing.
      * archiveFixture(name): the bytes of a real archive from tests/fixtures/archives.
      */
     useNews(server, { archiveFixture } = {}) { news = server; if (archiveFixture) fixture = archiveFixture; },
-    /** Tags of the Sources KaijuFlow submitted, in submit order. */
+    /** Tags of the Sources Codename Kaiju submitted, in submit order. */
     submitted,
     /** Make the Backend unreachable (true) or reachable again (false). */
     setDown(v) { down = v; },
     /** Make the indexer answer this HTTP status for every NZB link (0 = serve the NZB again). */
     setIndexerDown(status) { indexerDown = status; },
     submitsFor(tag) { return sources.get(tag)?.submits ?? 0; },
-    /** KaijuFlow settings that point the AltMount Backend at this fake. */
+    /** Codename Kaiju settings that point the AltMount Backend at this fake. */
     configure(configData) {
       Object.assign(configData, {
-        altmountUrl: base, altmountApiKey: API_KEY, altmountCategory: 'kaijuflow',
+        altmountUrl: base, altmountApiKey: API_KEY, altmountCategory: 'codename-kaiju',
       });
       // The prepare cap is env only (#332), a tuning number: it works only where the dev switch is on (#556).
       process.env.ALTMOUNT_PREPARE_TIMEOUT = '20';

@@ -7,7 +7,7 @@ import { spawnSync } from 'node:child_process';
 const root=process.env.A4_APP_ROOT, output=process.env.A4_CACHE_RESULTS;
 if(!root||!output||!fs.existsSync(path.join(path.dirname(root),'app-import.started'))) throw Error('FAIL CLOSED: isolation gate missing');
 assert.deepEqual(Object.keys(os.networkInterfaces()),['lo']);
-assert.match(root,/kaijuflow-a4-[^/]+\/positive\/work$/);
+assert.match(root,/codename-kaiju-a4-[^/]+\/positive\/work$/);
 const childScript=`
 import {pathToFileURL} from 'node:url';
 import path from 'node:path';

@@ -26,7 +26,7 @@ const ERROR = `<?xml version="1.0"?><error code="201" description="Incorrect par
 
 /** DrunkenSlug as its recorded answer shows it: a name search keeps the hits whose name holds every word of `q`, in the
  *  categories `cat` asks (a parent category, 2000 or 5000, holds its own); an IMDb search finds none (no hit has an
- *  IMDb id). With `everything`, every name search gets every recorded hit, so only KaijuFlow's own name filters choose. */
+ *  IMDb id). With `everything`, every name search gets every recorded hit, so only Codename Kaiju's own name filters choose. */
 function drunkenSlug(asked: string[], everything = false, items = ITEMS) {
   return http.createServer((req, res) => {
     const p = new URL(req.url ?? '', 'http://x').searchParams;
@@ -67,7 +67,7 @@ beforeEach(() => {
   configData.devDiagnostics = false;
 });
 
-// The title as the play's search had it (evidence/02-..., kaijuflow-test.log): TMDB's name, Cinemeta's as the other.
+// The title as the play's search had it (evidence/02-..., the app's log): TMDB's name, Cinemeta's as the other.
 const HEAVENS: SearchContext = {
   type: 'movie', imdbId: 'tt51165610', title: 'Battle Through the Heavens: The Battle of Two Emperors', year: '2026',
   country: 'China', isAnime: false,

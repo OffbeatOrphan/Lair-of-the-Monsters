@@ -1,12 +1,12 @@
 // Setup's last step, Try it and install, and the Install page (#328), through a real browser (seam 1 of spec #323),
-// plus the manifest link over HTTP (seam 2). The real KaijuFlow server serves the built UI on a fresh install with
+// plus the manifest link over HTTP (seam 2). The real Codename Kaiju server serves the built UI on a fresh install with
 // nothing connected. Headless Chromium, as the stranger, finds the step locked with its reason in words while the
 // Usenet provider, the TMDB key and an indexer are added one by one (over the same test-then-save calls Connect uses),
 // then sees it open: Try it plays The Super Mario Bros. Movie by itself as a showing with no Player (#391): it searches
 // the fake indexer, hunts down the list as Pulse Hunt does (the top Source's articles are missing on the fake news
 // server, so its check fails and the second plays), hands the Source to fake AltMount and says what it proved; the
 // Status page shows its showing. Finish setup ends on the Install page with the manifest link. The browser reaches
-// KaijuFlow at a network name (kaijuflow.lan, mapped to loopback), as a viewer on the LAN does.
+// Codename Kaiju at a network name (codename-kaiju.lan, mapped to loopback), as a viewer on the LAN does.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import http from 'node:http';
@@ -20,7 +20,7 @@ import { sentence } from './parity/try-it-title.mjs';
 
 const root = process.env.A4_APP_ROOT, output = process.env.INTEGRATION_RESULTS;
 assert.ok(root && output && fs.existsSync(root + '/../app-import.started'));
-assert.match(root, /kaijuflow-a4-[^/]+\/positive\/work$/);
+assert.match(root, /codename-kaiju-a4-[^/]+\/positive\/work$/);
 assert.deepEqual(Object.keys(os.networkInterfaces()), ['lo']);
 const report = {
   id: 'INT-UI-TRY-001',
@@ -49,7 +49,7 @@ const listen = async (handler) => {
   return 'http://127.0.0.1:' + s.address().port;
 };
 
-/** GET a path with a chosen Host header, as a browser that reached KaijuFlow at that address sends. */
+/** GET a path with a chosen Host header, as a browser that reached Codename Kaiju at that address sends. */
 const getWithHost = (base, path, host, token) => new Promise((resolve, reject) => {
   const u = new URL(base + path);
   const req = http.request({ hostname: u.hostname, port: u.port, path: u.pathname, headers: { Host: host, Authorization: `Bearer ${token}` } }, (res) => {
@@ -89,8 +89,8 @@ try {
   const user = await world.setupUser();
   const { token, manifestKey } = user;
   const port = new URL(base).port;
-  const lanBase = `http://kaijuflow.lan:${port}`;
-  browser = await chromium.launch({ args: ['--host-resolver-rules=MAP kaijuflow.lan 127.0.0.1'] });
+  const lanBase = `http://codename-kaiju.lan:${port}`;
+  browser = await chromium.launch({ args: ['--host-resolver-rules=MAP codename-kaiju.lan 127.0.0.1'] });
   const open = async (width = 1440, colorScheme = 'light') => {
     const ctx = await browser.newContext({ viewport: { width, height: width > 600 ? 900 : 844 }, colorScheme, reducedMotion: 'reduce' });
     await ctx.addInitScript((t) => localStorage.setItem('auth_token', t), token);
@@ -139,11 +139,11 @@ try {
     await page.goto(lanBase + '/setup/try');
     const tryIt = page.getByRole('region', { name: 'Try it' });
     await tryIt.getByText('The Super Mario Bros. Movie (2023)').first().waitFor();
-    await tryIt.getByRole('status').getByText(/^KaijuFlow played The Super Mario Bros\. Movie \(2023\): video in \d+ s, from the 2nd Source; 1 was skipped\.$/).waitFor({ timeout: 30_000 });
+    await tryIt.getByRole('status').getByText(/^Codename Kaiju played The Super Mario Bros\. Movie \(2023\): video in \d+ s, from the 2nd Source; 1 was skipped\.$/).waitFor({ timeout: 30_000 });
     await tryIt.getByText(healthy.title).waitFor();
     await tryIt.getByText('2 Sources', { exact: true }).waitFor();
     assert.equal(await page.getByRole('region', { name: 'Locked' }).count(), 0);
-    // KaijuFlow searched the title by itself, checked both Sources' articles on the news server, and handed the
+    // Codename Kaiju searched the title by itself, checked both Sources' articles on the news server, and handed the
     // healthy one to AltMount: a real video. The one whose articles are missing never reached AltMount.
     assert.ok(indexer.searches.some((s) => s.imdbid === '6718170' || /Mario/i.test(s.q ?? '')), JSON.stringify(indexer.searches));
     const asked = [...news.state.reads, ...news.state.stats].slice(readsBefore);
@@ -160,7 +160,7 @@ try {
     try {
       await page.getByRole('region', { name: 'Try it' }).getByRole('button', { name: 'Try again' }).click();
       await page.getByRole('region', { name: 'Try it' }).getByRole('status')
-        .getByText(/^KaijuFlow played The Super Mario Bros\. Movie \(2023\): video in \d+ s, from the 2nd Source; 1 was skipped\.$/).waitFor({ timeout: 30_000 });
+        .getByText(/^Codename Kaiju played The Super Mario Bros\. Movie \(2023\): video in \d+ s, from the 2nd Source; 1 was skipped\.$/).waitFor({ timeout: 30_000 });
       assert.ok(backend.submitsFor('kfrefused') >= 1, 'the first healthy Source was handed to AltMount, which refused it');
     } finally { indexer.offer([gone, healthy]); }
   });
@@ -176,17 +176,17 @@ try {
     try {
       const tryIt = page.getByRole('region', { name: 'Try it' });
       await tryIt.getByRole('button', { name: 'Try again' }).click();
-      const said = tryIt.getByRole('status').getByText(/^Found 2 Sources, but KaijuFlow could not play The Super Mario Bros\. Movie \(2023\): /);
+      const said = tryIt.getByRole('status').getByText(/^Found 2 Sources, but Codename Kaiju could not play The Super Mario Bros\. Movie \(2023\): /);
       await said.waitFor({ timeout: 30_000 });
       const showing = (await api('/api/status')).json.plays[0];
       assert.equal(showing.result, 'failed', JSON.stringify(showing));
       assert.equal(showing.by, 'try-it', JSON.stringify(showing));
-      assert.equal(await said.textContent(), `Found 2 Sources, but KaijuFlow could not play The Super Mario Bros. Movie (2023): ${sentence(showing.reason)}`);
+      assert.equal(await said.textContent(), `Found 2 Sources, but Codename Kaiju could not play The Super Mario Bros. Movie (2023): ${sentence(showing.reason)}`);
     } finally { indexer.offer([gone, healthy]); }
   });
 
-  await check('Try it skips a Source KaijuFlow knows is dead, as the list does (#449)', async () => {
-    // A third Release the list would rank first, whose NZB KaijuFlow remembers dead: a mark it saved, read again at its
+  await check('Try it skips a Source Codename Kaiju knows is dead, as the list does (#449)', async () => {
+    // A third Release the list would rank first, whose NZB Codename Kaiju remembers dead: a mark it saved, read again at its
     // restart. Its articles are all there, so only the dead mark keeps it out.
     const dead = { title: 'The.Super.Mario.Bros.Movie.2023.2160p.UHD.BluRay.REMUX.x265-KFDEAD', size: 70 * GB };
     dead.link = backend.addMovie('kfdead', dead.title, Buffer.from('synthetic try-it bytes kfdead'));
@@ -212,7 +212,7 @@ try {
   });
 
   await check('Try it asks the backup indexer when the others\' sure Sources are all dead or hidden, as the list does (#449, #448)', async () => {
-    // The release indexer offers two sure Sources the list keeps neither of: the one KaijuFlow remembers dead (the
+    // The release indexer offers two sure Sources the list keeps neither of: the one Codename Kaiju remembers dead (the
     // check before this one) and one in a resolution the viewer hides. The backup indexer offers a live sure Source.
     const hidden = { title: 'The.Super.Mario.Bros.Movie.2023.720p.BluRay.x264-KFHID', size: 4 * GB };
     hidden.link = backend.addMovie('kfhid', hidden.title, Buffer.from('synthetic try-it bytes kfhid'));
@@ -258,7 +258,7 @@ try {
     await page.locator('main h1').filter({ hasText: 'Install' }).waitFor();
     const link = page.getByRole('textbox', { name: 'Manifest link' });
     assert.equal(await link.inputValue(), `${lanBase}/stremio/${manifestKey}/manifest.json`);
-    await page.getByText(`Built from the address you opened KaijuFlow at, ${lanBase}`, { exact: false }).waitFor();
+    await page.getByText(`Built from the address you opened Codename Kaiju at, ${lanBase}`, { exact: false }).waitFor();
     await page.getByRole('button', { name: 'Copy link' }).waitFor();
     const state = (await api('/api/setup/state')).json;
     assert.equal(state.finished, true);
@@ -296,7 +296,7 @@ try {
         for (const path of ['/setup/try', '/install']) {
           await p.goto(lanBase + path);
           await p.locator('main h1').waitFor();
-          if (path === '/setup/try') await p.getByRole('region', { name: 'Try it' }).getByRole('status').getByText(/^KaijuFlow played/).waitFor({ timeout: 30_000 });
+          if (path === '/setup/try') await p.getByRole('region', { name: 'Try it' }).getByRole('status').getByText(/^Codename Kaiju played/).waitFor({ timeout: 30_000 });
           else await p.getByRole('textbox', { name: 'Manifest link' }).waitFor();
           const axe = await new AxeBuilder({ page: p }).analyze();
           assert.deepEqual(axe.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(' ')}`), [], `${path} ${colorScheme} ${width}`);
@@ -307,7 +307,7 @@ try {
       }
     }
   });
-  await check('opened at localhost with no address to tell, Install asks for this machine\'s address: prefilled from the browser, a local or silent address refused in words, one KaijuFlow answers at saved as the base URL, and the link shows', async () => {
+  await check('opened at localhost with no address to tell, Install asks for this machine\'s address: prefilled from the browser, a local or silent address refused in words, one Codename Kaiju answers at saved as the base URL, and the link shows', async () => {
     const { ctx, page: p } = await open();
     await p.goto(`http://localhost:${port}/install`);
     const box = p.getByLabel("This machine's address", { exact: true });
@@ -317,7 +317,7 @@ try {
     await p.getByText('That address only works on this machine.', { exact: false }).waitFor();
     await box.fill('192.168.1.21:1337');
     await save.click();
-    await p.getByText("Not saved: KaijuFlow didn't answer at http://192.168.1.21:1337.", { exact: false }).waitFor();
+    await p.getByText("Not saved: Codename Kaiju didn't answer at http://192.168.1.21:1337.", { exact: false }).waitFor();
     assert.equal(JSON.parse(fs.readFileSync(root + '/config/config.json', 'utf8')).baseUrl, undefined, 'nothing saved');
     await box.fill('http://192.168.1.20:1337/');
     await save.click();
@@ -336,14 +336,14 @@ try {
     // The same install restarted with BASE_URL (one server at a time: they share config/ and users.json).
     await world.stop();
     world = null;
-    baseUrlWorld = await createUiWorld({ root, env: { BASE_URL: 'https://kaijuflow.example.org/' } });
+    baseUrlWorld = await createUiWorld({ root, env: { BASE_URL: 'https://codename-kaiju.example.org/' } });
     const login = await fetch(baseUrlWorld.base + '/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ username: user.username, password: user.password }) }).then((r) => r.json());
     const u = { token: login.token, manifestKey: login.manifests[0].id };
     assert.equal(u.manifestKey, manifestKey);
     for (const host of ['192.168.1.20:1337', `127.0.0.1:${new URL(baseUrlWorld.base).port}`]) {
       const r = await getWithHost(baseUrlWorld.base, '/api/install/link', host, u.token);
-      assert.deepEqual(r.json, { url: `https://kaijuflow.example.org/stremio/${u.manifestKey}/manifest.json`, address: 'https://kaijuflow.example.org', from: 'base-url' });
+      assert.deepEqual(r.json, { url: `https://codename-kaiju.example.org/stremio/${u.manifestKey}/manifest.json`, address: 'https://codename-kaiju.example.org', from: 'base-url' });
     }
   });
 

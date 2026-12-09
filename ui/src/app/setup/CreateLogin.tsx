@@ -1,4 +1,4 @@
-// Setup step 1, Create login (#326): the login for this KaijuFlow, made with KaijuFlow's own account creation, and
+// Setup step 1, Create login (#326): the login for Codename Kaiju, made with Codename Kaiju's own account creation, and
 // shown its recovery key once; or "No sign-in" beside it (owner, 2026-12-01): anyone on the network then opens the
 // settings, and Account can turn a sign-in on later.
 import { useState } from 'react';
@@ -57,7 +57,7 @@ function CreateLoginForm() {
     setResult({
       phase: 'done',
       ok: false,
-      text: r.body.error ?? r.body.message ?? `KaijuFlow answered ${r.status}.`,
+      text: r.body.error ?? r.body.message ?? `Codename Kaiju answered ${r.status}.`,
     });
   });
   const noSignIn = async () => {
@@ -68,7 +68,7 @@ function CreateLoginForm() {
       navigate('/setup/connect');
       return;
     }
-    setResult({ phase: 'done', ok: false, text: r.body.error ?? r.body.message ?? `KaijuFlow answered ${r.status}.` });
+    setResult({ phase: 'done', ok: false, text: r.body.error ?? r.body.message ?? `Codename Kaiju answered ${r.status}.` });
   };
   if (made) {
     return (
@@ -111,7 +111,7 @@ function AlreadyMade() {
   return (
     <Block title="Your login" note="Already made">
       <div className="flex flex-col gap-3 px-4 pt-3">
-        <StateLine tone="ok">{signIn ? 'This KaijuFlow already has its login.' : 'This KaijuFlow is set up with no sign-in.'}</StateLine>
+        <StateLine tone="ok">{signIn ? 'Codename Kaiju already has its login.' : 'Codename Kaiju is set up with no sign-in.'}</StateLine>
         {status === 'authenticated' && (
           <Link
             to={state?.next ?? '/setup/connect'}
@@ -134,7 +134,7 @@ export function CreateLoginStep() {
     <div className="flex flex-col gap-6">
       <PageHead
         title="Create login"
-        sub="Setup, step 1 of 3. This is the login for this KaijuFlow: you sign in with it to open these settings from any browser; your player doesn't need it."
+        sub="Setup, step 1 of 3. This is the login for Codename Kaiju: you sign in with it to open these settings from any browser; your player doesn't need it."
       />
       <MainAndRail
         main={
@@ -145,7 +145,7 @@ export function CreateLoginStep() {
                 <CreateLoginForm />
               </Block>
             ) : status === 'unreachable' ? (
-              <StateLine tone="danger">KaijuFlow didn't answer. Check it is running, then reload this page.</StateLine>
+              <StateLine tone="danger">Codename Kaiju didn't answer. Check it is running, then reload this page.</StateLine>
             ) : (
               <AlreadyMade />
             )}

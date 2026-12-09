@@ -3,7 +3,7 @@
 // indexers answer a caps request without checking the key (rules.md, "Every switched-on indexer answers before titles
 // are drawn"), so only a search shows a reset key. After a player asks for a list, Status and the Indexers page must
 // say such an indexer is failing, and why; once its key is fixed on the Indexers page, it answers again at once.
-// The real KaijuFlow server on the UI world, with three Newznab indexers of this suite's own.
+// The real Codename Kaiju server on the UI world, with three Newznab indexers of this suite's own.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -12,7 +12,7 @@ import { createUiWorld, UI_WORLD_BOUNDARIES, TMDB_KEY } from './ui-world/world.m
 
 const root = process.env.A4_APP_ROOT, output = process.env.INTEGRATION_RESULTS;
 assert.ok(root && output && fs.existsSync(root + '/../app-import.started'));
-assert.match(root, /kaijuflow-a4-[^/]+\/positive\/work$/);
+assert.match(root, /codename-kaiju-a4-[^/]+\/positive\/work$/);
 assert.deepEqual(Object.keys(os.networkInterfaces()), ['lo']);
 const report = {
   id: 'INT-INDEXER-ERRORS-001',

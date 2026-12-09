@@ -1,13 +1,13 @@
 /**
- * The helper's file (spec #565, ADR 0017): `helper.json` in KaijuFlow's settings folder, written on an installed laptop
- * by the Installer's helper, which runs outside Docker and so sees the laptop's network (installer/kaijuflow.py).
+ * The helper's file (spec #565, ADR 0017): `helper.json` in Codename Kaiju's settings folder, written on an installed laptop
+ * by the Installer's helper, which runs outside Docker and so sees the laptop's network (installer/codename_kaiju.py).
  * Development and the test copies have none, and then nothing here changes anything.
  *
- *   { "address": "192.168.1.20", "port": 1337,   the laptop's address and KaijuFlow's port (#567)
+ *   { "address": "192.168.1.20", "port": 1337,   the laptop's address and Codename Kaiju's port (#567)
  *     "desktopSleepsWhenPluggedIn": false,        the install's check of the desktop's sleep setting (#566, read by #569)
  *     "before": "0.1.1" }                         the Version that can be gone back to (#581)
  *
- * The file is data from outside KaijuFlow: each fact is used only when it has its expected form.
+ * The file is data from outside Codename Kaiju: each fact is used only when it has its expected form.
  */
 
 import { privateV4 } from './installAddress.js';
@@ -15,7 +15,7 @@ import { isVersion, readJson } from './newestVersion.js';
 
 /** What the helper's file says, each fact only when it has its form; {} without the file. */
 export interface HelperFacts {
-  /** The base URL the TV reaches KaijuFlow at, from the helper's address and port, such as "http://192.168.1.20:1337". */
+  /** The base URL the TV reaches Codename Kaiju at, from the helper's address and port, such as "http://192.168.1.20:1337". */
   addressUrl?: string;
   desktopSleepsWhenPluggedIn?: boolean;
   before?: string;

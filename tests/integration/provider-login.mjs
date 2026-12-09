@@ -1,7 +1,7 @@
 // The Usenet provider's login with no username (spec #323's second review, item 3), over HTTP (seam 2): Save and test
-// and Status's provider check both have to show that KaijuFlow can read without a login, not just that the server
+// and Status's provider check both have to show that Codename Kaiju can read without a login, not just that the server
 // greets. Real providers greet anyone and answer 480 ("authentication required") to every read until AUTHINFO; a few
-// servers need no login. The real KaijuFlow server on the UI world, plus two news servers of this suite's own.
+// servers need no login. The real Codename Kaiju server on the UI world, plus two news servers of this suite's own.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -10,7 +10,7 @@ import { createUiWorld, UI_WORLD_BOUNDARIES } from './ui-world/world.mjs';
 
 const root = process.env.A4_APP_ROOT, output = process.env.INTEGRATION_RESULTS;
 assert.ok(root && output && fs.existsSync(root + '/../app-import.started'));
-assert.match(root, /kaijuflow-a4-[^/]+\/positive\/work$/);
+assert.match(root, /codename-kaiju-a4-[^/]+\/positive\/work$/);
 assert.deepEqual(Object.keys(os.networkInterfaces()), ['lo']);
 const report = {
   id: 'INT-PROVIDER-LOGIN-001',
@@ -98,7 +98,7 @@ try {
     assert.equal(r.status, 422, JSON.stringify(r.json));
     assert.equal(r.json.ok, false);
     assert.match(r.json.message, /needs a login.*username and password/);
-    assert.ok(locked.heard.slice(before).some((c) => c.startsWith('STAT')), 'KaijuFlow tried a read, not just the greeting');
+    assert.ok(locked.heard.slice(before).some((c) => c.startsWith('STAT')), 'Codename Kaiju tried a read, not just the greeting');
     const kept = JSON.parse(fs.readFileSync(root + '/config/config.json', 'utf8')).healthChecks.providers;
     assert.deepEqual(kept.map((p) => [p.host, p.port, p.username]), [[locked.host, locked.port, '']], 'nothing new was saved');
   });

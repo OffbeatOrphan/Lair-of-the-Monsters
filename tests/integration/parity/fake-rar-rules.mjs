@@ -7,9 +7,9 @@
 
 const unescape = s => s.replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
 
-/** Which registered Source an NZB is: its kf-tag meta, else its first subject. */
+/** Which registered Source an NZB is: its source-tag meta, else its first subject. */
 export function nzbTag(nzbText) {
-  return /<meta type="kf-tag">([^<]+)<\/meta>/.exec(nzbText)?.[1] ?? /subject="([^"]+)"/.exec(nzbText)?.[1];
+  return /<meta type="source-tag">([^<]+)<\/meta>/.exec(nzbText)?.[1] ?? /subject="([^"]+)"/.exec(nzbText)?.[1];
 }
 
 function files(nzbText) {

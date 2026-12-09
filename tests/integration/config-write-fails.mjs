@@ -1,7 +1,7 @@
-// A save KaijuFlow cannot write changes nothing (the review round of spec #323: second review #8's class, found again by
-// fix323-core). The real KaijuFlow server on the UI world (ui-world/world.mjs) runs with its config folder made
+// A save Codename Kaiju cannot write changes nothing (the review round of spec #323: second review #8's class, found again by
+// fix323-core). The real Codename Kaiju server on the UI world (ui-world/world.mjs) runs with its config folder made
 // read-only, as on a wrong volume owner or a full disk: a settings save, an indexer added and a provider changed each
-// answer that they failed, and afterwards KaijuFlow still holds what it held before, so a "failed" answer never leaves
+// answer that they failed, and afterwards Codename Kaiju still holds what it held before, so a "failed" answer never leaves
 // the change live until a restart. With the folder writable again, the same save goes through.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -10,7 +10,7 @@ import { createUiWorld, UI_WORLD_BOUNDARIES } from './ui-world/world.mjs';
 
 const root = process.env.A4_APP_ROOT, output = process.env.INTEGRATION_RESULTS;
 assert.ok(root && output && fs.existsSync(root + '/../app-import.started'));
-assert.match(root, /kaijuflow-a4-[^/]+\/positive\/work$/);
+assert.match(root, /codename-kaiju-a4-[^/]+\/positive\/work$/);
 assert.deepEqual(Object.keys(os.networkInterfaces()), ['lo']);
 const report = { id: 'INT-CONFIG-WRITE-FAILS-001', boundaries: UI_WORLD_BOUNDARIES.filter((b) => !/Chromium/.test(b)), results: [] };
 
@@ -34,7 +34,7 @@ try {
     return { status: r.status, json: await r.json().catch(() => null) };
   };
   const dir = root + '/config';
-  /** Run `fn` with the config folder read-only (KaijuFlow writes config.json through a temp file beside it). */
+  /** Run `fn` with the config folder read-only (Codename Kaiju writes config.json through a temp file beside it). */
   const readOnly = async (fn) => {
     fs.chmodSync(dir, 0o555);
     try { return await fn(); } finally { fs.chmodSync(dir, 0o755); }

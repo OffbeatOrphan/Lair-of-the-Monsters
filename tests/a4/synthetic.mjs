@@ -13,7 +13,7 @@ if (!ROOT || !process.env.A4_RESULTS || !fs.existsSync(path.join(path.dirname(RO
   throw new Error('FAIL CLOSED: A4 gate sentinel or disposable root missing');
 }
 assert.deepEqual(Object.keys(os.networkInterfaces()), ['lo']);
-assert.match(ROOT, /kaijuflow-a4-[^/]+\/positive\/work$/);
+assert.match(ROOT, /codename-kaiju-a4-[^/]+\/positive\/work$/);
 const require = createRequire(path.join(ROOT, 'package.json'));
 const express = require('express');
 const cors = require('cors');
@@ -87,7 +87,7 @@ try {
   assert.ok(manifestKey,'auth fixture required');
   const { addonBuilder, getRouter } = sdk;
   const builder=new addonBuilder({
-    id:'org.kaijuflow.a4.fixture', version:'0.0.1', name:'A4 Synthetic',
+    id:'org.codenamekaiju.a4.fixture', version:'0.0.1', name:'A4 Synthetic',
     description:'Disposable Stremio fixture', resources:['stream'], types:['movie'],
     catalogs:[], idPrefixes:['tt']
   });

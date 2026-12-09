@@ -11,7 +11,7 @@ import { assertBytes } from './parity/bytes.mjs';
 import { filmOffers, withIndexers, parity, listFilm, listed, playEntryPlays as pressPlays } from './parity/backups.mjs';
 const root = process.env.A4_APP_ROOT, output = process.env.INTEGRATION_RESULTS;
 assert.ok(root && output && fs.existsSync(root + '/../app-import.started'));
-assert.match(root, /kaijuflow-a4-[^/]+\/positive\/work$/);
+assert.match(root, /codename-kaiju-a4-[^/]+\/positive\/work$/);
 assert.deepEqual(Object.keys(os.networkInterfaces()), ['lo']);
 const report = { id: 'INT-BACKUP-INDEXERS-001', backend: 'altmount', boundaries: PLAY_TIME_BOUNDARIES };
 const servers = [];
@@ -76,7 +76,7 @@ const scenarios = [
     run: w => backupAskedAndPlays(w, 'limit', [], { refusal: LIMIT_REACHED, why: 'no answer' }),
   },
   {
-    // A check's order (rules.md "KaijuFlow is tested in a check's order", #297): KaijuFlow starts while nothing answers
+    // A check's order (rules.md "Codename Kaiju is tested in a check's order", #297): Codename Kaiju starts while nothing answers
     // on the backup's address, so its caps fetch at startup fails; then the backup comes up. The first title is found
     // sure by the first indexer, so the backup is not asked; its caps are fetched and kept all the same, as every
     // switched-on indexer's are, and the next title that asks the backup asks it the ways its caps list. Its caps list

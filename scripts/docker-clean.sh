@@ -1,6 +1,6 @@
 #!/bin/bash
 # ============================================================================
-# KaijuFlow — Docker Cleanup Script
+# Codename Kaiju — Docker Cleanup Script
 # ============================================================================
 #
 # Cleans up Docker resources related to this project.
@@ -17,9 +17,9 @@ set -euo pipefail
 # ── Defaults ────────────────────────────────────────────────────────────────
 FORCE=false
 CLEAN_ALL=false
-IMAGE_NAME="kaijuflow"
-CONTAINER_NAME="kaijuflow"
-BUILDER_NAME="kaijuflow-builder"
+IMAGE_NAME="codename-kaiju"
+CONTAINER_NAME="codename-kaiju"
+BUILDER_NAME="codename-kaiju-builder"
 
 # ── Colors ──────────────────────────────────────────────────────────────────
 RED='\033[0;31m'

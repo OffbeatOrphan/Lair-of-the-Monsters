@@ -46,7 +46,7 @@ async function listen(server: http.Server): Promise<string> {
 }
 after(() => servers.forEach(s => { s.closeAllConnections(); s.close(); }));
 
-/** Run fn with KaijuFlow's console lines kept out of the test's output. */
+/** Run fn with Codename Kaiju's console lines kept out of the test's output. */
 export async function quiet<T>(fn: () => Promise<T>): Promise<T> {
   let out: T | undefined;
   await captureLogs(async () => { out = await fn(); });

@@ -2,7 +2,7 @@
 // Source that played, kept on disk. The show's next episode always asks that way (one of the 3 name slots) and tries
 // what it finds first; one miss forgets it. Tested through the one seam of spec #369, the stream list for a title in the
 // play-time world (parity/play-time-world.mjs), and the Play entry pressed on it; every outside service faked on loopback.
-// The last scenario restarts KaijuFlow with its stores kept, in a check's order (rule "KaijuFlow is tested in a check's
+// The last scenario restarts Codename Kaiju with its stores kept, in a check's order (rule "Codename Kaiju is tested in a check's
 // order"): this file runs again as a new process (SEARCH_MEMORY_STAGE=restarted) on the same config folder.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -14,7 +14,7 @@ import { createPlayTimeWorld, PLAY_TIME_BOUNDARIES } from './parity/play-time-wo
 import { assertBytes } from './parity/bytes.mjs';
 const root = process.env.A4_APP_ROOT, output = process.env.INTEGRATION_RESULTS;
 assert.ok(root && output && fs.existsSync(root + '/../app-import.started'));
-assert.match(root, /kaijuflow-a4-[^/]+\/positive\/work$/);
+assert.match(root, /codename-kaiju-a4-[^/]+\/positive\/work$/);
 assert.deepEqual(Object.keys(os.networkInterfaces()), ['lo']);
 const stage = process.env.SEARCH_MEMORY_STAGE ?? 'first';
 const report = { id: 'INT-SEARCH-MEMORY-001', backend: 'altmount', stage, boundaries: PLAY_TIME_BOUNDARIES };
@@ -35,7 +35,7 @@ const FRIEREN = 'tt22248376';
 const MAIN = 'Sousou no Frieren', TOP3 = ['Frieren Beyond Journeys End', 'Frieren of the Funeral', 'Frieren'];
 const FOURTH = 'Soso no Furiren', FOURTH_FROM = 'tmdb';
 
-const mediaFor = tag => Buffer.from(`KaijuFlow search memory bytes for ${tag}: 0123456789abcdefghijklmnopqrstuvwxyz`);
+const mediaFor = tag => Buffer.from(`Codename Kaiju search memory bytes for ${tag}: 0123456789abcdefghijklmnopqrstuvwxyz`);
 const GB = 1024 ** 3;
 const pad = n => String(n).padStart(2, '0');
 
@@ -241,13 +241,13 @@ const scenarios = [
     // by Search memory; and a number counted from the seasons before (no TVDB) is no proof at all.
     name: 'a show remembered by its number counted straight through: a find numbered as another episode, or a counted number, is never sure',
     run: async w => withKeys(w, async () => {
-      const show = 'tt0387201', name = 'KaijuFlow Memory Dock';
+      const show = 'tt0387201', name = 'Codename Kaiju Memory Dock';
       const episodes = [[1, 1], [1, 2], [1, 3], [2, 1], [2, 2], [2, 3]];
       w.cinemeta.addShow(show, { name, year: '2026', episodes: episodes.map(([season, episode]) => ({ season, episode })) });
       w.tvdb.addShow(show, name, episodes.map(([season, episode], i) => ({ season, episode, aired: `2026-03-${pad(i + 1)}`, absolute: i + 1 })));
       // A release numbered `n` straight through, its file season 2's episode `file`.
       const dock = (n, file, tag, gb) => {
-        const title = `KaijuFlow.Memory.Dock.E${pad(n)}.1080p.WEB.H264-${tag}`, media = mediaFor(tag);
+        const title = `Codename.Kaiju.Memory.Dock.E${pad(n)}.1080p.WEB.H264-${tag}`, media = mediaFor(tag);
         return { tag, title, media, link: w.backend.addSeries(tag, title, [{ season: 2, episode: file, media }]), size: gb * GB };
       };
       // S02E01 is found only by its number counted straight through, the absolute fallback once its name found nothing.
@@ -277,7 +277,7 @@ const scenarios = [
   },
   {
     // Spec review a1: the check's verdict (tools/brain/quickcheck.py, right_number) judges a release named by the
-    // episode's number from the played line, which names the numbers KaijuFlow asked the episode by (dev switch on).
+    // episode's number from the played line, which names the numbers Codename Kaiju asked the episode by (dev switch on).
     // Frieren S01E20 plays "Sousou.no.Frieren.20...", TVDB's own number 20, found by the main name counted straight through.
     name: 'the played line names the episode\'s numbers, so the verdict can judge a release named by its number',
     run: async w => withKeys(w, async () => {
@@ -333,16 +333,16 @@ const scenarios = [
     }),
   },
   {
-    // In a check's order: an episode plays from the fourth-ranked name, KaijuFlow is restarted with its stores kept
+    // In a check's order: an episode plays from the fourth-ranked name, Codename Kaiju is restarted with its stores kept
     // (a new process on the same config folder), then the next episode still asks by it.
-    name: 'restarted with its stores kept, KaijuFlow still asks the next episode the remembered way',
+    name: 'restarted with its stores kept, Codename Kaiju still asks the next episode the remembered way',
     run: async w => withKeys(w, async () => {
       await playsFromFourth(w, 18, 'KFSM18');
       const restarted = spawnSync(process.execPath, [fileURLToPath(import.meta.url)], {
         env: { ...process.env, SEARCH_MEMORY_STAGE: 'restarted', INTEGRATION_RESULTS: `${output}.restarted` }, encoding: 'utf8', timeout: 60000, maxBuffer: 256 * 1024 ** 2,
       });
       const line = (restarted.stdout ?? '').split('\n').find(l => l.startsWith('INTEGRATION RESULT '));
-      assert.ok(line, `the restarted KaijuFlow answered (exit ${restarted.status}): ${(restarted.stderr ?? '').slice(-2000)}`);
+      assert.ok(line, `the restarted Codename Kaiju answered (exit ${restarted.status}): ${(restarted.stderr ?? '').slice(-2000)}`);
       const seen = JSON.parse(line.slice('INTEGRATION RESULT '.length));
       assert.equal(seen.status, 'pass', JSON.stringify(seen));
       return seen;

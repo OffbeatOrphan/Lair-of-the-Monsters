@@ -14,7 +14,7 @@ const GUARD = join(REPO, 'scripts/upstream-guard.mjs');
 
 /** Run the guard over a git repo holding `files` (`built`: over its dist/ and ui/dist/ instead). */
 function guard(files: Record<string, string | Buffer>, built = false) {
-  const dir = mkdtempSync(join(tmpdir(), 'kf-upstream-guard-'));
+  const dir = mkdtempSync(join(tmpdir(), 'ck-upstream-guard-'));
   try {
     const git = (...a: string[]) => spawnSync('git', a, { cwd: dir, encoding: 'utf8' });
     git('init', '-q');
@@ -31,7 +31,7 @@ function guard(files: Record<string, string | Buffer>, built = false) {
 }
 
 test('a clean tree passes', () => {
-  const r = guard({ 'README.md': '# KaijuFlow\n', 'src/a.ts': 'export const play = 1;\n' });
+  const r = guard({ 'README.md': '# Codename Kaiju\n', 'src/a.ts': 'export const play = 1;\n' });
   assert.equal(r.status, 0, r.out);
 });
 
@@ -95,7 +95,7 @@ test('the archive and the allow-list pass; an allowed file passes only its allow
 });
 
 test('the built output is checked too: a bundle carrying upstream\'s name fails', () => {
-  assert.equal(guard({ 'dist/server.js': 'console.log("KaijuFlow")\n', 'ui/dist/assets/a.js': 'x="KaijuFlow"\n' }, true).status, 0);
+  assert.equal(guard({ 'dist/server.js': 'console.log("Codename Kaiju")\n', 'ui/dist/assets/a.js': 'x="Codename Kaiju"\n' }, true).status, 0);
   const r = guard({ 'ui/dist/assets/a.js': 'x="https://discord.gg/abc"\n' }, true);
   assert.equal(r.status, 1, r.out);
   assert.match(r.out, /ui\/dist\/assets\/a\.js:1/);

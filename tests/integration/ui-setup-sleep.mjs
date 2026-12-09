@@ -1,8 +1,8 @@
 // The sleep line in first-time setup (spec #565, #569), through a real browser (seam 1 of spec #323) and the setup
 // state over HTTP (seam 2). On an installed laptop the install's check writes into the helper's file
 // (config/helper.json) whether the owner's desktop sleeps by itself when plugged in; when it does, setup's Install step
-// says in one plain line how to turn that off. The real KaijuFlow server is started the way a check starts it (rule
-// "KaijuFlow is tested in a check's order"), with no helper's file, then the file written by the test while KaijuFlow
+// says in one plain line how to turn that off. The real Codename Kaiju server is started the way a check starts it (rule
+// "Codename Kaiju is tested in a check's order"), with no helper's file, then the file written by the test while Codename Kaiju
 // runs, as the Installer writes it.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -12,7 +12,7 @@ import { createUiWorld, UI_WORLD_BOUNDARIES, TMDB_KEY } from './ui-world/world.m
 
 const root = process.env.A4_APP_ROOT, output = process.env.INTEGRATION_RESULTS;
 assert.ok(root && output && fs.existsSync(root + '/../app-import.started'));
-assert.match(root, /kaijuflow-a4-[^/]+\/positive\/work$/);
+assert.match(root, /codename-kaiju-a4-[^/]+\/positive\/work$/);
 assert.deepEqual(Object.keys(os.networkInterfaces()), ['lo']);
 const report = {
   id: 'INT-UI-SETUP-SLEEP-001',
@@ -35,7 +35,7 @@ const check = async (id, fn) => {
 
 const helperFile = root + '/config/helper.json';
 const writeHelperFile = (facts) => fs.writeFileSync(helperFile, JSON.stringify(facts, null, 2) + '\n');
-const SLEEP_LINE = 'This laptop goes to sleep by itself when plugged in, and the TV loses KaijuFlow while it sleeps. '
+const SLEEP_LINE = 'This laptop goes to sleep by itself when plugged in, and the TV loses Codename Kaiju while it sleeps. '
   + 'To turn it off: Settings → Power → Automatic Suspend, and turn off "When Plugged In".';
 
 let world, browser;

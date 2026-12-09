@@ -117,7 +117,7 @@ export function timeStepSync<T>(fields: StepFields, fn: () => T, after?: (result
 
 /**
  * A play's two events (#242), lines with `ms` 0: `played`, a Source's video is served to the player now; `play_failed`,
- * a Source failed for the play, with KaijuFlow's reason. The brain tools learn a visit's top pick and why it failed
+ * a Source failed for the play, with Codename Kaiju's reason. The brain tools learn a visit's top pick and why it failed
  * only from these lines (brainreport.read_play), so the console lines beside them can be reworded freely.
  */
 export function logPlayed(title: string, source: string | undefined, dev: { flow?: string; proof?: string; video?: string; numbers?: unknown[] } = {}): void {

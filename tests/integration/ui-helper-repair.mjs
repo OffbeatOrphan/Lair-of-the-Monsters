@@ -1,9 +1,9 @@
-// KaijuFlow repairs the Kaiju Version Helper (#704, spec #574, ADR 0017), through a real browser and the settings folder.
-// The helper renews config/helper-alive every minute. When it stays old for 10 minutes while KaijuFlow runs, KaijuFlow
+// Codename Kaiju repairs the Kaiju Version Helper (#704, spec #574, ADR 0017), through a real browser and the settings folder.
+// The helper renews config/helper-alive every minute. When it stays old for 10 minutes while Codename Kaiju runs, Codename Kaiju
 // fetches the newest Version's helper and leaves it in config/new-helper/ for the rescue program, at most once a day.
-// When that does not help, every settings page shows one line to paste in a terminal. The real KaijuFlow server is
-// started the way a check starts it (rule "KaijuFlow is tested in a check's order"): first without helper-alive, as in
-// development and the test copies. GitHub's Releases list is a stand-in on loopback, and KaijuFlow's one-minute timers
+// When that does not help, every settings page shows one line to paste in a terminal. The real Codename Kaiju server is
+// started the way a check starts it (rule "Codename Kaiju is tested in a check's order"): first without helper-alive, as in
+// development and the test copies. GitHub's Releases list is a stand-in on loopback, and Codename Kaiju's one-minute timers
 // run every 50 ms, so 10 minutes are half a second.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -15,12 +15,12 @@ import { createUiWorld, UI_WORLD_BOUNDARIES, TMDB_KEY } from './ui-world/world.m
 
 const root = process.env.A4_APP_ROOT, output = process.env.INTEGRATION_RESULTS;
 assert.ok(root && output && fs.existsSync(root + '/../app-import.started'));
-assert.match(root, /kaijuflow-a4-[^/]+\/positive\/work$/);
+assert.match(root, /codename-kaiju-a4-[^/]+\/positive\/work$/);
 assert.deepEqual(Object.keys(os.networkInterfaces()), ['lo']);
 const report = {
   id: 'INT-UI-HELPER-REPAIR-001',
   boundaries: [...UI_WORLD_BOUNDARIES, "config/helper-alive written by the test, as the Kaiju Version Helper renews it",
-    "A stand-in for GitHub's Releases list and downloads", 'One-minute timers in KaijuFlow run every 50 ms'],
+    "A stand-in for GitHub's Releases list and downloads", 'One-minute timers in Codename Kaiju run every 50 ms'],
   results: [],
 };
 let failed = false;
@@ -40,7 +40,7 @@ const until = async (what, ok, ms = 15_000) => {
   throw new Error(`timed out waiting for ${what}`);
 };
 
-const FILES = ['kaijuflow.py', 'kaijuflow-version.json', 'kaijuflow-version.json.sig'];
+const FILES = ['codename_kaiju.py', 'codename-kaiju-version.json', 'codename-kaiju-version.json.sig'];
 let releases = [], listUp = true, listAsked = 0;
 const github = http.createServer((req, res) => {
   if (req.url.endsWith('/releases')) {
@@ -57,7 +57,7 @@ const config = root + '/config', alive = config + '/helper-alive', left = config
 let minute = 0;
 const renew = () => { fs.writeFileSync(alive, ''); fs.utimesSync(alive, 1_800_000_000, 1_800_000_000 + 60 * ++minute); };
 const leftFrom = () => fs.readdirSync(left).sort().map((f) => fs.readFileSync(`${left}/${f}`, 'utf8'));
-/** The rescue program empties the folder; the day's one try is free again (or `tried` is kept), and KaijuFlow starts with `version`. */
+/** The rescue program empties the folder; the day's one try is free again (or `tried` is kept), and Codename Kaiju starts with `version`. */
 const env = { CODENAME_KAIJU_VERSION: '0.1.1',
   NODE_OPTIONS: '--import=data:text/javascript,' + encodeURIComponent('const s=globalThis.setInterval;globalThis.setInterval=(f,ms,...a)=>s(f,ms===60000?50:ms,...a);') };
 const again = async (version, tried) => {
@@ -98,11 +98,11 @@ try {
   });
 
   await check('when that did not help, a page shows the one line to paste, for the newest Version', async () => {
-    const want = `python3 -I -c "import urllib.request; urllib.request.urlretrieve('https://github.com/ReyesPascal/KaijuFlow/releases/download/v0.1.3/kaijuflow.py', 'kaijuflow.py')" && sudo python3 -I kaijuflow.py repair v0.1.3`;
+    const want = `python3 -I -c "import urllib.request; urllib.request.urlretrieve('https://github.com/OffbeatOrphan/Codename-Kaiju/releases/download/v0.1.3/codename_kaiju.py', 'codename_kaiju.py')" && sudo python3 -I codename_kaiju.py repair v0.1.3`;
     await until('the line', async () => (await line()) !== null);
     // A newer Version is out too (#576).
     fs.writeFileSync(config + '/newest-version.json', JSON.stringify({ version: '0.1.3', notes: 'Made-up notes.', lookedAt: '2026-12-06T10:00:00Z',
-      place: 'https://api.github.com/repos/ReyesPascal/KaijuFlow/releases' }));
+      place: 'https://api.github.com/repos/OffbeatOrphan/Codename-Kaiju/releases' }));
     for (const at of ['/status', '/account']) {
       await page.goto(world.base + at);
       await page.getByRole('heading', { name: 'Updates need a repair' }).waitFor();
@@ -137,7 +137,7 @@ try {
     }
   });
 
-  await check('KaijuFlow restarted the same day fetches nothing again and still shows the line', async () => {
+  await check('Codename Kaiju restarted the same day fetches nothing again and still shows the line', async () => {
     await world.restart();
     await until('the line', async () => (await line()) !== null);
     assert.equal(listAsked, 1);

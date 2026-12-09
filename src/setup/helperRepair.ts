@@ -1,7 +1,7 @@
 /**
- * KaijuFlow repairs the Kaiju Version Helper (#704, spec #574, ADR 0017), with no button. The helper renews
- * `helper-alive` in KaijuFlow's settings folder every minute; only the file's time counts. KaijuFlow looks once a
- * minute, and after DEAD_LOOKS looks with the same time (so only while KaijuFlow ran and the laptop was awake) it
+ * Codename Kaiju repairs the Kaiju Version Helper (#704, spec #574, ADR 0017), with no button. The helper renews
+ * `helper-alive` in Codename Kaiju's settings folder every minute; only the file's time counts. Codename Kaiju looks once a
+ * minute, and after DEAD_LOOKS looks with the same time (so only while Codename Kaiju ran and the laptop was awake) it
  * fetches the newest Version's helper and leaves it in `new-helper/`. The rescue program on the laptop checks the
  * owner's signature and swaps it in (installer/rescue.py); nothing here is trusted by it. At most one helper is left a
  * day; a fetch that failed is tried again after an hour. When the helper still does not answer, the settings pages
@@ -22,9 +22,9 @@ const LOOK_MS = 60_000;
 const DEAD_LOOKS = 10;
 const HOUR_MS = 3_600_000;
 
-const RELEASES_LIST = 'https://api.github.com/repos/ReyesPascal/KaijuFlow/releases';
+const RELEASES_LIST = 'https://api.github.com/repos/OffbeatOrphan/Codename-Kaiju/releases';
 /** The helper's three files, with the most bytes each may have (as installer/rescue.py's LIMITS). */
-const FILES = { 'kaijuflow.py': 5 << 20, 'kaijuflow-version.json': 64 << 10, 'kaijuflow-version.json.sig': 4 << 10 };
+const FILES = { 'codename_kaiju.py': 5 << 20, 'codename-kaiju-version.json': 64 << 10, 'codename-kaiju-version.json.sig': 4 << 10 };
 const LIST_BYTES = 10 << 20;
 
 const words = (err: unknown) => (err instanceof Error ? err.message : String(err));
@@ -75,9 +75,9 @@ export class HelperRepair {
     const { tag } = this.tried;
     const fetched = typeof tag === 'string' && tag.startsWith('v') ? tag.slice(1) : undefined;
     const known = 'v' + [fetched, to].reduce<string>((best, v) => (v !== undefined && isNewer(v, best) ? v : best), this.version);
-    const repo = /^https:\/\/api\.github\.com\/repos\/([A-Za-z0-9-]+\/[A-Za-z0-9_.-]+)\/releases$/.exec(this.place())?.[1] ?? 'ReyesPascal/KaijuFlow';
-    const url = `https://github.com/${repo}/releases/download/${known}/kaijuflow.py`;
-    return `python3 -I -c "import urllib.request; urllib.request.urlretrieve('${url}', 'kaijuflow.py')" && sudo python3 -I kaijuflow.py repair ${known}`;
+    const repo = /^https:\/\/api\.github\.com\/repos\/([A-Za-z0-9-]+\/[A-Za-z0-9_.-]+)\/releases$/.exec(this.place())?.[1] ?? 'OffbeatOrphan/Codename-Kaiju';
+    const url = `https://github.com/${repo}/releases/download/${known}/codename_kaiju.py`;
+    return `python3 -I -c "import urllib.request; urllib.request.urlretrieve('${url}', 'codename_kaiju.py')" && sudo python3 -I codename_kaiju.py repair ${known}`;
   }
 
   /** Fetches the newest Version's helper and leaves it for the rescue program; returns its tag. One fetch at a time. */

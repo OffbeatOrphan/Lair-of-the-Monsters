@@ -8,7 +8,7 @@ import { cn } from '@/lib/utils';
 export function PageHead({ title, sub }: { title: string; sub?: ReactNode }) {
   const h1 = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
-    document.title = `${title} · KaijuFlow`;
+    document.title = `${title} · Codename: Kaiju`;
     if (window.history.state?.idx > 0) h1.current?.focus();
   }, [title]);
   return (

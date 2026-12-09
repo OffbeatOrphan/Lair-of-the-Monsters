@@ -1,5 +1,5 @@
 // The fixed User-Agent and Clear cache (#334), through the real server process (dist/server.js) on its own config.
-// KaijuFlow sends one fixed User-Agent to an indexer, its own name, whatever an old config's User-Agent page held; the
+// Codename Kaiju sends one fixed User-Agent to an indexer, its own name, whatever an old config's User-Agent page held; the
 // env override CODENAME_KAIJU_USER_AGENT replaces it. The search cache is always on with a fixed time (no setting): a second
 // list of a title is served from the cache, and Status's Clear cache (POST /api/status/clear-cache) makes the next list search again.
 // The indexer is fake, on loopback.
@@ -11,7 +11,7 @@ import { createRequire } from 'node:module';
 import { spawn } from 'node:child_process';
 const root = process.env.A4_APP_ROOT, output = process.env.INTEGRATION_RESULTS;
 assert.ok(root && output && fs.existsSync(root + '/../app-import.started'));
-assert.match(root, /kaijuflow-a4-[^/]+\/positive\/work$/);
+assert.match(root, /codename-kaiju-a4-[^/]+\/positive\/work$/);
 assert.deepEqual(Object.keys(os.networkInterfaces()), ['lo']);
 const report = { id: 'INT-USER-AGENT-CLEAR-CACHE-001', boundaries: ['The real server process (dist/server.js) on its own config.json and users.json', 'Fake Newznab indexer answering t=caps and searches with nothing found; stream lists asked through the addon'], results: [] };
 const jwt = createRequire(root + '/package.json')('jsonwebtoken');
@@ -63,7 +63,7 @@ try {
   fs.writeFileSync(root + '/config/users.json', JSON.stringify({ jwtSecret: SECRET, users: [user] }, null, 2));
   const searches = () => asked.filter(a => a.t === 'movie');
 
-  // An old config's User-Agents are dropped; the indexer gets KaijuFlow's own.
+  // An old config's User-Agents are dropped; the indexer gets Codename Kaiju's own.
   writeConfig(indexerPort);
   let port = await freePort();
   startServer(port);
@@ -72,10 +72,10 @@ try {
     .then(async r => { await r.arrayBuffer(); return r.status; });
   assert.equal(await list('tt0133093'), 200);
   assert.ok(searches().length > 0, 'the list asked the indexer');
-  for (const a of asked) assert.match(a.ua, /^KaijuFlow\/\d+\.\d+\.\d+$/, `${a.t} request: KaijuFlow's own User-Agent`);
+  for (const a of asked) assert.match(a.ua, /^Codename-Kaiju\/\d+\.\d+\.\d+$/, `${a.t} request: Codename Kaiju's own User-Agent`);
   assert.equal('userAgents' in saved(), false, 'the old User-Agents are gone from the config');
   for (const k of ['cacheEnabled', 'cacheTTL']) assert.equal(k in saved(), false, `${k} is gone from the config`);
-  report.results.push({ id: 'an old config\'s User-Agents are dropped and the indexer gets KaijuFlow\'s own', status: 'pass' });
+  report.results.push({ id: 'an old config\'s User-Agents are dropped and the indexer gets Codename Kaiju\'s own', status: 'pass' });
 
   // The search cache is on whatever the old config said, and Clear cache empties it.
   const before = searches().length;
@@ -90,7 +90,7 @@ try {
   report.results.push({ id: 'the search cache is on, and Clear cache makes the next list search again', status: 'pass' });
   await stopServer();
 
-  // The env override replaces KaijuFlow's User-Agent on every indexer request.
+  // The env override replaces Codename Kaiju's User-Agent on every indexer request.
   asked.length = 0;
   writeConfig(indexerPort);
   port = await freePort();

@@ -3,7 +3,7 @@
 // through it) loads, loses them on disk, and searches the same fakes with the same results as a config that never
 // had them: the indexer is asked directly, with the same queries, and the player gets the same stream list. An old
 // config with the addon switched off (the old Dashboard's switch, gone with #341) lists the same too.
-// Each config runs in its own KaijuFlow process (parity/search-child.mjs), as a config is loaded once per start.
+// Each config runs in its own Codename Kaiju process (parity/search-child.mjs), as a config is loaded once per start.
 // The indexer, TVDB, Cinemeta and Zyclops are fakes on loopback.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -13,9 +13,9 @@ import { spawn } from 'node:child_process';
 import { createFakeTvdb, TVDB_KEY } from './parity/fake-tvdb.mjs';
 const root = process.env.A4_APP_ROOT, output = process.env.INTEGRATION_RESULTS;
 assert.ok(root && output && fs.existsSync(root + '/../app-import.started'));
-assert.match(root, /kaijuflow-a4-[^/]+\/positive\/work$/);
+assert.match(root, /codename-kaiju-a4-[^/]+\/positive\/work$/);
 assert.deepEqual(Object.keys(os.networkInterfaces()), ['lo']);
-const report = { id: 'INT-SEARCH-OLD-CONFIG-001', boundaries: ['KaijuFlow modules (dist/) in a child process per config, the stream list asked through the addon', 'Fake Newznab indexer, fake TVDB, fake Zyclops and a Cinemeta that names nothing, on loopback'], results: [] };
+const report = { id: 'INT-SEARCH-OLD-CONFIG-001', boundaries: ['Codename Kaiju modules (dist/) in a child process per config, the stream list asked through the addon', 'Fake Newznab indexer, fake TVDB, fake Zyclops and a Cinemeta that names nothing, on loopback'], results: [] };
 
 const servers = [];
 const listen = async handler => {
@@ -79,7 +79,7 @@ try {
   const old = { ...base, includeSeasonPacks: false, zyclopsEndpoint: zyclops, searchConfig: { tvdbApiKey: TVDB_KEY, ...OLD_SWITCHES },
     indexers: [{ ...fresh.indexers[0], zyclops: ZYCLOPS }] };
 
-  /** Start KaijuFlow on this config, ask for the episode's stream list; what the indexer was asked and what came back. */
+  /** Start Codename Kaiju on this config, ask for the episode's stream list; what the indexer was asked and what came back. */
   const search = async config => {
     fs.mkdirSync(root + '/config', { recursive: true });
     fs.rmSync(root + '/config', { recursive: true, force: true });
@@ -139,8 +139,8 @@ try {
   for (const autoPlay of [{ enabled: false, method: 'firstFile', attributes: [] }, { enabled: true, method: 'matchingFile', attributes: ['resolution'] }]) {
     const r = await search({ ...fresh, autoPlay });
     assert.deepEqual(r.streams, before.streams, 'the player gets the same stream list');
-    assert.ok(r.streams.length > 1 && /Play/.test(r.streams[0][0]), 'the Play entry above the entries');
-    assert.deepEqual(r.binge, r.streams.map(() => 'kaijuflow'), JSON.stringify(autoPlay));
+    assert.ok(r.streams.length > 1 && r.streams[0][0] === 'Pulse Hunt', 'the Play entry above the entries');
+    assert.deepEqual(r.binge, r.streams.map(() => 'codename-kaiju'), JSON.stringify(autoPlay));
     assert.equal('autoPlay' in diskConfig(), false, 'gone from disk');
   }
   report.results.push({ id: 'an old config with auto-play off or another method gets the one binge tag and loses the setting', status: 'pass' });

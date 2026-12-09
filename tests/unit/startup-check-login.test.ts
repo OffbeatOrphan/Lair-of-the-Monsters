@@ -1,5 +1,5 @@
 // The start-up check's login when the provider refuses it (#577, #616, #574's review): a 481 or 482 can mean "still in
-// use" in words KaijuFlow does not know, so it is sent once more, a minute later; one that speaks of a wrong or failed
+// use" in words Codename Kaiju does not know, so it is sent once more, a minute later; one that speaks of a wrong or failed
 // login is sent once only, as more could lock the account.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -29,7 +29,7 @@ async function answered(line: string): Promise<LoginResult> {
 /** When each login was sent, in seconds after the start, and what the file says in the end. */
 async function start(t: { mock: typeof import('node:test').mock }, ...lines: string[]) {
   const answers = await Promise.all(lines.map(answered));
-  const configDir = fs.mkdtempSync(path.join(os.tmpdir(), 'kf-startup-'));
+  const configDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ck-startup-'));
   t.mock.timers.enable({ apis: ['setTimeout', 'Date'] });
   try {
     const sent: number[] = [];

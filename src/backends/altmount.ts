@@ -2,7 +2,7 @@
  * AltMount Backend (spec #16). #18: settings and reachability check.
  * #19: movie Sources. The selected NZB goes to AltMount's stream route
  * (POST /api/nzb/streams, as an uploaded file); its answer names the media's virtual path,
- * which is the media identity (`videoPath`) everywhere in KaijuFlow. Media is
+ * which is the media identity (`videoPath`) everywhere in Codename Kaiju. Media is
  * fetched from AltMount's file route with the download key kept server side.
  * #21: TV. Season and episode go to AltMount as form fields, so a season pack
  * plays the requested episode.
@@ -23,7 +23,7 @@ const TEST_CONNECTION_TIMEOUT_MS = 15_000;
 const PROBE_TIMEOUT_MS = 10_000;
 const PROBE_RETRY_DELAY_MS = 2_000;
 const PROBE_MAX_ATTEMPTS = 2;
-/** Extra time past AltMount's own wait before KaijuFlow gives up on the HTTP call. */
+/** Extra time past AltMount's own wait before Codename Kaiju gives up on the HTTP call. */
 const SUBMIT_GRACE_MS = 30_000;
 
 export interface AltmountSettings {
@@ -62,7 +62,7 @@ async function testAltmountConnection(settings: AltmountSettings): Promise<Backe
   }
   try {
     const form = new FormData();
-    form.append('category', category || 'kaijuflow');
+    form.append('category', category || 'codename-kaiju');
     const res = await fetch(target, {
       method: 'POST',
       headers: { 'X-Api-Key': apiKey },
@@ -227,7 +227,7 @@ export function createAltmountBackend(settings: AltmountSettings): Backend {
     label: 'AltMount',
     capabilities: ALTMOUNT_CAPABILITIES,
 
-    // AltMount keeps no library KaijuFlow can look up: always prepare.
+    // AltMount keeps no library Codename Kaiju can look up: always prepare.
     findPrepared: async () => null,
 
     async stillPrepared(mediaPath) {
@@ -246,7 +246,7 @@ export function createAltmountBackend(settings: AltmountSettings): Backend {
       const isCancelled = () => opts.isCancelled?.() === true || stop?.aborted === true;
       if (!settings.apiKey) throw configError('API key');
       const apiKey = settings.apiKey;
-      // KaijuFlow grabs the NZB itself (proxy exit-IP check, validation, grab
+      // Codename Kaiju grabs the NZB itself (proxy exit-IP check, validation, grab
       // tracking) through the shared step, and uploads it.
       let grabbed: Awaited<ReturnType<typeof grabSourceNzb>>;
       try {
@@ -268,7 +268,7 @@ export function createAltmountBackend(settings: AltmountSettings): Backend {
       const waitSec = remainingMs > 0 ? Math.min(settingSec, Math.max(1, Math.ceil(remainingMs / 1000))) : settingSec;
       const form = new FormData();
       form.append('file', new Blob([nzb], { type: 'application/x-nzb' }), `${altmountUploadName(source.title)}.nzb`);
-      form.append('category', settings.category || 'kaijuflow');
+      form.append('category', settings.category || 'codename-kaiju');
       form.append('timeout', String(waitSec));
       if (se) {
         form.append('season', String(se.season));
@@ -296,7 +296,7 @@ export function createAltmountBackend(settings: AltmountSettings): Backend {
         const raw = await res.text().catch(() => '');
         const text = raw.slice(0, 300);
         if (res.status === 408) {
-          // AltMount keeps working on it; KaijuFlow just stopped waiting.
+          // AltMount keeps working on it; Codename Kaiju just stopped waiting.
           throw sourceFailure(`AltMount did not finish preparing within ${waitSec}s`, true, false);
         }
         if (res.status === 400 || res.status === 422) {
