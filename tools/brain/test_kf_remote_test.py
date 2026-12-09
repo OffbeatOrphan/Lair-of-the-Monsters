@@ -166,6 +166,14 @@ class RemoteTest(unittest.TestCase):
                 self.assertEqual((run.returncode, run.stdout), (0, '{"root": 1}\n{"ui": 1}\n'), run.stderr)
                 self.assertEqual(self.installs(), self.INSTALL)
 
+    def test_the_runs_line_says_whether_the_packages_were_kept(self):
+        def line(run):
+            [said] = [x for x in run.stderr.splitlines() if x.startswith('kf-remote-test:')]
+            return said
+        first = line(self.run_there('true'))
+        self.assertRegex(first, r'^kf-remote-test: [0-9a-f]{7,} first on \S+ \(kf-remote\.lock\), \d+ threads, packages installed again$')
+        self.assertTrue(line(self.run_there('true')).endswith(', packages kept'))
+
 
 if __name__ == '__main__':
     unittest.main()

@@ -96,7 +96,8 @@ if [ -f package-lock.json ]; then
   [ "$(cat "$installed" 2>/dev/null)" = "$key" ] && [ -d node_modules ] && { [ ! -f ui/package-lock.json ] || [ -d ui/node_modules ]; } ||
     install=1
 fi
-echo "kf-remote-test: $(git log -1 --format='%h %s' | cut -c1-80) on $(hostname) (${l#.}), $(nproc) threads" >&2
+packages=$([ "$install" = 1 ] && echo 'packages installed again' || echo 'packages kept')
+echo "kf-remote-test: $(git log -1 --format='%h %s' | cut -c1-80) on $(hostname) (${l#.}), $(nproc) threads, $packages" >&2
 # The command and its package installs in a session of their own, so a dropped connection can stop them all:
 # stdin is the SSH channel, which ends when the caller goes away. Each run in its own memory scope, as kf-suite-lock's.
 setsid systemd-run --user --scope -q -p MemoryMax="$memory" -p MemorySwapMax=0 bash -c '
