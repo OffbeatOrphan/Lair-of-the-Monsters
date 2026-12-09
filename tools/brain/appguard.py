@@ -48,7 +48,11 @@ CLONE = '~/code/Codename-Kaiju'  # cleancopy.FOLDER, written out: a guard that c
 SECONDS = 5
 
 ONE_WAY = ("The app's public repo only gets clean copies, through the check before the push. The one way: `tools/brain/cleancopy.py` makes the copy, "
-           "and on the owner's go `git -C ~/code/Codename-Kaiju push origin main`, alone in its call.")
+           "and the owner pushes it themselves, typing `! git -C ~/code/Codename-Kaiju push origin main` in the session.")
+# Only the owner puts anything into the app's public repo (rules.md, "Only the owner pushes to the app's public repo"): a push that
+# passes every other check is still not an agent's, so it is handed to the owner, whose `!` line runs without the guard.
+REFUSE_OWNER = ("Only the owner pushes to the app's public repo, never an agent, even with their yes. This push passes the other checks: "
+                "ask the owner to type `! git -C ~/code/Codename-Kaiju push origin main` (or the push you meant, with `!` before it).")
 REFUSE_PUSH = 'This push to the app\'s public repo is refused: {}. ' + ONE_WAY
 REFUSE_CODE = 'This would change code or move things in the app\'s public repo without the check before a push. ' + ONE_WAY
 REFUSE_TEXT = ("The clean test says no to this text for the app's public repo or its account: {}. Nothing old or private goes there: write it without that. "
@@ -413,7 +417,7 @@ class App:
         return OTHER if plain and '::' not in to and not BLIND.search(to) else UNSEEN
 
     def to_the_app(self, call, command, args, given, folder):
-        """Why a push to the app's repo is refused; None for the one way."""
+        """Why a push to the app's repo is refused: REFUSE_OWNER for the one way, which only the owner takes."""
         self.sent = True
         why = None
         if command != 'push':
@@ -426,7 +430,7 @@ class App:
             why = 'a setting, a variable, a wrapper or a file to write to stands with it'
         elif call.blind or BLIND.search(' '.join(args)):
             why = 'part of it is only known when it runs'
-        return REFUSE_PUSH.format(why) if why else self.door(folder, given)
+        return REFUSE_PUSH.format(why) if why else self.door(folder, given) or REFUSE_OWNER
 
     @staticmethod
     def runs_another(call, command, args):
@@ -503,9 +507,7 @@ class App:
         if group not in GH_REPO_COMMANDS or (group, what) in GH_CODE or (group, what) == ('repo', 'create') and any(re.match(r'--push|--source|-s|--template|-p', w) for w in words):
             return REFUSE_CODE
         if (group, what) == ('pr', 'create') and not any(re.match(r'--head|-H', w) for w in words):  # it pushes the branch itself
-            refused = self.door(call.cwd)
-            if refused:
-                return refused
+            return self.door(call.cwd) or REFUSE_OWNER
         return self.texts(call, [w for w in words if w not in repos])
 
     @staticmethod

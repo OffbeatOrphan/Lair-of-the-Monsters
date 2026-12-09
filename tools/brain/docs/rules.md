@@ -30,6 +30,13 @@ KaijuFlow's health-check cap plus its AltMount's 25 connections stay at or under
 - **Why:** the Newshosting plan (owner, 2026-11-09, `testbed.PROVIDER_LIMIT`); 25 is the 2026-11-13 baseline's setting.
 - **Enforced by:** `brainrun.preflight` check 4 (the sum); AltMount's 25 by hand (`expected-settings.json` names no AltMount setting).
 
+### The Dell and the ThinkPad
+
+The owner's two laptops are named the Dell, where sessions and agents run, and the ThinkPad, which hosts the test machine's VM; anything that says where something runs names one of them and never says "the laptop".
+
+- **Why:** both machines are laptops, so "the laptop" does not say which one (owner, 2026-12-09, #718).
+- **Enforced by:** by hand until #786 builds its check.
+
 ## Indexers and allowance
 
 ### Indexers change only through the indexer command
@@ -356,6 +363,13 @@ No Version is published before its Kaiju Version Helper passed on the blank test
 
 - **Why:** no Version goes out to people until its updater has worked on an empty computer (owner, 2026-12-06, #707).
 - **Enforced by:** `signversion.attach` puts the owner's signature on a draft only after `versiontest.py` passed with that exact draft, and installed KaijuFlows take no Version without it (`test_signversion.py`); the order before publishing (DEVELOPING.md, "How a Version is made", step 4) by hand.
+
+### Only the owner pushes to the app's public repo
+
+Only the owner puts anything into the app's public repo (pushes of branches and tags, and the pull requests that push them): agents build and check the clean copy in the Lair and hand the owner the command, which the owner types with `!` in the session.
+
+- **Why:** the owner alone decides and does what goes public; agents get it ready but never send it, even with the owner's yes (owner, 2026-12-09, after the app's first push, #718).
+- **Enforced by:** `appguard.py` refuses an agent's push to the app's repo even when it passes every other check, and a `gh pr create` that would push there (`test_appguard.py`, `owner_only`); a GitHub key that cannot write there for agents is planned after the split (#718, go 4); the guard's known limits, by hand.
 
 ## Secrets and the guard
 

@@ -56,6 +56,12 @@ class AppGuardCase(PushCase):
                 self.assertIsNotNone(said)
                 self.assertRegex(said, f"app's public repo[\\s\\S]*{why}|{why}[\\s\\S]*app's public repo")
 
+    def owner_only(self, *commands, cwd=None):
+        """Passes every other check, so it is the owner's to type: no agent pushes to the app's repo."""
+        for command in commands:
+            with self.subTest(command):
+                self.assertEqual(self.judge(command, cwd), appguard.REFUSE_OWNER)
+
     def allows(self, *commands, cwd=None):
         for command in commands:
             with self.subTest(command):
@@ -64,11 +70,12 @@ class AppGuardCase(PushCase):
 
 class TheOneWayTest(AppGuardCase):
     def test_a_plain_push_from_the_clone_passes_and_meets_the_hook(self):
-        self.allows(DO, f'{DO} 2>&1 | tail -5', f'cd {self.app} && git push -u origin main', f'{DO}; echo "exit $?"', f'{DO} > /dev/null 2>&1')
-        self.allows('git push', 'git push origin main', cwd=self.app)
+        self.owner_only(DO, f'{DO} 2>&1 | tail -5', f'cd {self.app} && git push -u origin main', f'{DO}; echo "exit $?"', f'{DO} > /dev/null 2>&1')
+        self.owner_only('git push', 'git push origin main', cwd=self.app)
+        self.assertRegex(self.judge('git push origin v0.2.1', self.app), 'Only the owner publishes a Version')  # a Version tag: guard.py's own refusal
         side = f'{self.top}/side'
         self.git('worktree', 'add', '-q', '-b', 'side', side)
-        self.allows('git push origin side', cwd=side)
+        self.owner_only('git push origin side', cwd=side)
         self.commit('Two', OLD)
         self.refused('one clean copy')
 
@@ -84,7 +91,7 @@ class TheOneWayTest(AppGuardCase):
         """#761: another Git's programs (--exec-path) or another program at the other end run after the hook has passed."""
         self.refuses(f'git --exec-path={self.top} -C ~/code/Codename-Kaiju push origin main', 'git -C ~/code/Codename-Kaiju --no-replace-objects push origin main',
                      'git -C ~/code/Codename-Kaiju push --receive-pack=x origin main', 'git -C ~/code/Codename-Kaiju push --exec=x origin main', why='a setting')
-        self.allows('git -C ~/code/Codename-Kaiju push -q origin main', 'git -C ~/code/Codename-Kaiju push --dry-run origin main')
+        self.owner_only('git -C ~/code/Codename-Kaiju push -q origin main', 'git -C ~/code/Codename-Kaiju push --dry-run origin main')
 
     def test_a_hook_that_is_gone_or_changed(self):
         hook = f'{self.app}/.git/hooks/pre-push'
@@ -97,7 +104,7 @@ class TheOneWayTest(AppGuardCase):
         os.chmod(hook, 0o755)
         self.refuses(DO, why='not in place')
         apppush.install(self.app)
-        self.allows(DO)
+        self.owner_only(DO)
         self.git('config', 'core.hooksPath', f'{self.top}/none')
         self.refuses(DO, why='not in place')
         self.git('config', '--unset', 'core.hooksPath')
@@ -137,7 +144,7 @@ class TheOneWayTest(AppGuardCase):
         for value in ('', '!/usr/bin/gh auth git-credential'):  # what `gh auth setup-git` writes on the laptop
             self.git('config', '--global', '--add', 'credential.https://github.com.helper', value)
         self.git('config', '--local', 'core.fsmonitor', 'false')
-        self.allows(DO)
+        self.owner_only(DO)
 
 
 
@@ -300,7 +307,8 @@ class GhTest(AppGuardCase):
         self.allows(f'gh issue comment 5 -R {APP} --body "Better now."', f'gh issue comment 5 -R {APP} -F good.md', f'gh issue close 5 -R {APP}', f'gh repo create {APP} --private',
                     f'gh api -X PATCH repos/{APP} -F has_wiki=false', f'gh api -X PUT repos/{APP}/branches/main/protection --input good.md', f'gh pr view 5 -R {APP}', f'gh release list -R {APP}',
                     f'gh api repos/{APP}/contents/a.md', f'gh release view -R {APP} | cat', f'gh pr merge --help -R {APP}')
-        self.allows('gh issue list', 'gh issue comment 5 -b "Better now."', 'gh pr create -t One -b Two', cwd=self.app)
+        self.allows('gh issue list', 'gh issue comment 5 -b "Better now."', cwd=self.app)
+        self.owner_only('gh pr create -t One -b Two', cwd=self.app)  # it pushes the branch to the app's repo
         self.refuses(f'gh pr create -R {APP} -t One -b Two')  # it would push the branch one is on
 
     def test_text_that_cannot_be_read_is_refused(self):
