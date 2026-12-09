@@ -73,8 +73,8 @@ export function candidatesOf(allResults: any[]): RegenerationCandidate[] {
     });
 }
 
-/** The mark on the list entry of an odd name the name lookup left unsure (#746): it may be another title. The owner's
- *  words, the top line of the entry in every style. */
+/** The mark on the list entry of an odd name the name lookup left unsure (#746): it may be another title. The chosen
+ *  mark, the top line of the entry in every style. */
 export const NAME_MARK = 'CAUTION: Possible Imposter Title';
 
 /** Auto-play, always on: Stremio plays the next episode by itself from an entry with the same binge tag. */

@@ -1,11 +1,11 @@
-// The Playback page: the Head start switch and the name check switch (#746), each worded by what it costs, saving at
+// The Playback page: the Head start switch and the name lookup's switch (#746), each worded by what it costs, saving at
 // once. The rail shows the Play entry as a player lists it.
 import { useEffect, useState } from 'react';
 import { Block, MainAndRail, PageHead } from '@/components/layout';
 import { SavingSwitch } from '@/components/SavingSwitch';
 import { useAuth } from '@/auth/auth';
 import { SignInForm } from '@/auth/SignIn';
-import { loadPlayback, saveHeadStart, saveNamesFirst, type Playback } from './api';
+import { loadPlayback, saveHeadStart, saveOddNamesLookedUp, type Playback } from './api';
 
 type Load = { state: 'loading' } | { state: 'signed-out' } | { state: 'failed'; why: string } | { state: 'ready'; playback: Playback };
 
@@ -39,22 +39,22 @@ function HeadStart({ load, setPlayback }: { load: Load; setPlayback: (p: Playbac
   );
 }
 
-/** When odd Source names are checked (#746): before the list goes out (on, the default) or when a Source is about to
- *  play. Shown once the settings are in: the Head start's block says loading, signed out or failed. */
-function NameCheck({ playback, setPlayback }: { playback: Playback; setPlayback: (p: Playback) => void }) {
+/** When odd Source names are looked up (the name lookup, #746): before the list goes out (on, the default) or when a
+ *  Source is about to play. Shown once the settings are in: the Head start's block says loading, signed out or failed. */
+function NameLookup({ playback, setPlayback }: { playback: Playback; setPlayback: (p: Playback) => void }) {
   return (
-    <div data-search-target="name-check" className="flex flex-col gap-2 px-4 py-3">
+    <div data-search-target="name-lookup" className="flex flex-col gap-2 px-4 py-3">
       <SavingSwitch
         label="Check Source names before showing the list"
-        cost="The list can take up to 2 seconds longer the first time a title is opened"
-        checked={playback.namesFirst}
-        save={async (on) => setPlayback(await saveNamesFirst(on))}
+        cost="The list can take up to 2 seconds longer when a title is first opened each day, or while TMDB or TVDB doesn't answer"
+        checked={playback.oddNamesLookedUp === 'before-list'}
+        save={async (on) => setPlayback(await saveOddNamesLookedUp(on ? 'before-list' : 'at-play'))}
         describedBy="name-check-means"
       />
       <p id="name-check-means" className="m-0 text-[13px] text-text-muted">
-        {playback.namesFirst
+        {playback.oddNamesLookedUp === 'before-list'
           ? "Sources named as a different film or show are left out. Sources whose name can't be confirmed are marked “CAUTION: Possible Imposter Title” and tried last."
-          : "The list shows at once. Names are checked when a Source is about to play: one named as a different film or show is skipped, and one whose name can't be confirmed is tried last."}
+          : "The list shows at once, and every Source whose name doesn't fit the title shows “CAUTION: Possible Imposter Title”. Names are checked when a Source is about to play: one named as a different film or show is skipped, and one whose name can't be confirmed is tried last."}
       </p>
     </div>
   );
@@ -96,7 +96,7 @@ export function PlaybackPage() {
             </Block>
             {load.state === 'ready' && (
               <Block title="Checking names" note="Saves at once">
-                <NameCheck playback={load.playback} setPlayback={(playback) => setLoad({ state: 'ready', playback })} />
+                <NameLookup playback={load.playback} setPlayback={(playback) => setLoad({ state: 'ready', playback })} />
               </Block>
             )}
           </>

@@ -1,7 +1,7 @@
 /**
  * Settings routes — /api/settings, /api/config, /api/entry-styles
  *
- * GET  /api/config              — The settings the pages show (the Results settings, the Head start, the name check)
+ * GET  /api/config              — The settings the pages show (the Results settings, the Head start, the name lookup's setting)
  * PUT  /api/settings            — Save those (nothing else a body carries is saved)
  * POST /api/settings            — Update settings (backwards compatibility)
  * GET  /api/entry-styles        — Each entry style's preview
@@ -24,7 +24,7 @@ function buildConfigResponse(config: Config) {
   return {
     filters: config.filters,
     entryStyle: config.entryStyle,
-    // Only the saved settings: the wait times and the Sources checked at once are env only. The name check (#746): when
+    // Only the saved settings: the wait times and the Sources checked at once are env only. The name lookup (#746): when
     // odd Source names are looked up, before the list or at play.
     play: { whenToResolve: config.play?.whenToResolve, oddNamesLookedUp: config.play?.oddNamesLookedUp },
     // What the Head start costs, for the Playback page's switch: the NZBs it grabs a title, the Sources checked
@@ -38,7 +38,7 @@ const ODD_NAMES_LOOKED_UP = ['before-list', 'at-play'];
 
 /**
  * What a page's save may change: the Results settings (an old page's layout too, folded into an entry style), the
- * Head start and the name check. Anything else an old page sends is not saved. Refused in words when the Head start's value isn't one Codename: Kaiju has.
+ * Head start and the name lookup's setting. Anything else an old page sends is not saved. Refused in words when the Head start's value isn't one Codename: Kaiju has.
  */
 function pageSave(body: unknown): Record<string, unknown> {
   const b: Record<string, unknown> = body && typeof body === 'object' ? { ...(body as Record<string, unknown>) } : {};
