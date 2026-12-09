@@ -1,7 +1,7 @@
 // The Install page with the Installer's helper, through a real browser and the manifest link over HTTP (seam 2). On an
 // installed laptop the helper, outside Docker, writes the laptop's address and Codename Kaiju's port into
 // config/helper.json; Codename Kaiju in its container builds the TV's link from them, with nothing typed. The real
-// Codename Kaiju server is started as on a real laptop: first with no helper's file (development and the test copies:
+// Codename Kaiju server is started as on a real laptop: first with no helper's file (development and the tests' copies:
 // as today), then the file written by the test while Codename Kaiju runs, as the helper writes it at its own pace, then
 // Codename Kaiju restarted with its config folder kept. The sandbox has loopback only, so Codename Kaiju itself can
 // tell no network address.

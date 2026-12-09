@@ -1,4 +1,4 @@
-// Setup's Try it waits the Slow showing's 60 s (GLOSSARY Try it, Slow showing), in the play-time world
+// Setup's Try it waits the Slow showing's 60 s, in the play-time world
 // through setup's own route: past 60 s it answers that it is still waiting for the video, and a video that then
 // arrives passes, named slow. Its own suite: it waits out the 60 s in real time (each suite process has 120 s).
 import assert from 'node:assert/strict';

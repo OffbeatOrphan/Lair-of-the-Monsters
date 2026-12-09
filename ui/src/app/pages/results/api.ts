@@ -1,6 +1,6 @@
 // The Results settings over the settings API: read from GET /api/config, saved with PUT /api/settings
 // { filters, entryStyle },
-// through the app's one API helper (lib/api.ts, #326: the login's token, and a 401 signs the page out).
+// through the app's one API helper (lib/api.ts: the login's token, and a 401 signs the page out).
 import { api } from '@/lib/api';
 
 /** What the page edits, under the server's names (src/config/resultsSettings.ts). */

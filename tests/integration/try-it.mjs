@@ -1,4 +1,4 @@
-// Setup's Try it is a showing with no Player (GLOSSARY Try it, Pulse Hunt): in the play-time world
+// Setup's Try it is a showing with no Player, as a press of Pulse Hunt would be: in the play-time world
 // (parity/play-time-world.mjs), through setup's own route (`POST /api/setup/try`, mounted as server.ts mounts it), Try it
 // searches The Super Mario Bros. Movie (2023) on the fake indexer, hunts down the list the Player would get as a press of
 // Pulse Hunt does, hands the first healthy Source to fake AltMount and waits for its video. Each scenario offers its own

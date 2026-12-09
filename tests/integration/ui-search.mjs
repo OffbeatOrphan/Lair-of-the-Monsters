@@ -114,7 +114,7 @@ try {
     await box(page).click();
     await page.keyboard.type('index');
     await results(page).waitFor();
-    // #330 added the Indexers page's own entries; their detail ("Indexers, Title lookups") counts as words.
+    // The Indexers page has entries of its own; their detail ("Indexers, Title lookups") counts as words.
     assert.deepEqual(await groups(page), [['Pages', ['Indexers']], ['Settings', ['Indexer proxy', 'TMDB key', 'TVDB key and PIN']], ['Actions', ['Add indexer']]]);
     const selected = () => results(page).locator('[role=option][aria-selected=true] [data-label]').textContent();
     assert.equal(await selected(), 'Indexers', 'the first result is chosen');

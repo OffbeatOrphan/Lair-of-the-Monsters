@@ -3,7 +3,7 @@
 // fetches the newest Version's helper and leaves it in config/new-helper/ for the rescue program, at most once a day.
 // When that does not help, every settings page shows one line to paste in a terminal. The real Codename Kaiju server is
 // started as on a real laptop: first without helper-alive, as in
-// development and the test copies. GitHub's Releases list is a stand-in on loopback, and Codename Kaiju's one-minute timers
+// development and the tests' copies. GitHub's Releases list is a stand-in on loopback, and Codename Kaiju's one-minute timers
 // run every 50 ms, so 10 minutes are half a second.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -79,7 +79,7 @@ try {
   releases = [release('v0.1.2'), release('v0.1.3'), release('v0.1.0'), release('v0.1.4', { files: FILES.slice(0, 2) }),
     release('v0.1.5', { prerelease: true }), release('v0.1.6-test.1'), release('v0.1.7', { draft: true }), release('../v9.9.9')];
 
-  await check('without helper-alive (development, the test copies) nothing is fetched or shown', async () => {
+  await check('without helper-alive (development, the tests' copies) nothing is fetched or shown', async () => {
     await wait(1500);
     assert.deepEqual([listAsked, fs.existsSync(left), await line()], [0, false, null]);
   });

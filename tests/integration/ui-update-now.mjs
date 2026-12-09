@@ -1,7 +1,7 @@
 // Update now, through a real browser and the settings folder. The click leaves one line in
 // config/update-request; the Kaiju Version Helper does the rest and tells how it goes in config/update-result.json. The
 // real Codename Kaiju server is started as on a real laptop, without
-// the helper's files, as in development and the test copies; then the test writes them as the helper does.
+// the helper's files, as in development and the tests' copies; then the test writes them as the helper does.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';

@@ -1,4 +1,4 @@
-// #120: the health check blocks a Source whose only real content is a bare disc image.
+// The health check blocks a Source whose only real content is a bare disc image.
 // Run: npm run test:unit
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

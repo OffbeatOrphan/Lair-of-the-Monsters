@@ -34,7 +34,7 @@ const diskWhen = () => JSON.parse(fs.readFileSync(root + '/config/config.json', 
 let world, browser;
 try {
   // The server's Sources checked at once (env only): not the default 3, so the cost line is seen to come from it.
-  // A tuning number: it works with the dev switch on, as in a test copy.
+  // A tuning number: it works with the dev switch on, as in development.
   process.env.PLAY_CANDIDATE_COUNT = '4';
   world = await createUiWorld({ root, config: { devDiagnostics: true } });
   const { base } = world;

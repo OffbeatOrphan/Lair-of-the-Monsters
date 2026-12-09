@@ -42,7 +42,7 @@ const FOUND = [
   { title: 'Kelp.Town.S01E01.1080p.WEB-DL.H264-SMALL', size: 2 * GB },
   { title: 'Kelp.Town.S01E01.720p.WEB-DL.H264-HD', size: 1 * GB },
   { title: 'Kelp.Town.S01E01E02.1080p.WEB-DL.H264-DOUBLE', size: 3 * GB },
-  // Disc images, the biggest of all: always dropped (a fixed filter, owner's decision on #336), never listed.
+  // Disc images, the biggest of all: always dropped (a fixed filter), never listed.
   { title: 'Kelp.Town.S01E01.COMPLETE.UHD.BLURAY-DISCA', size: 60 * GB },
   { title: 'Kelp.Town.S01E01.2160p.BDMV.HEVC-DISCB', size: 50 * GB },
   { title: 'Kelp.Town.S01E01.1080p.BD50.AVC-DISCC', size: 45 * GB },

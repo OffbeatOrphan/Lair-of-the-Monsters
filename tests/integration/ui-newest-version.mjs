@@ -1,7 +1,7 @@
 // "Codename Kaiju <number> is out" on every settings page, through a real browser. On an
 // installed laptop the Kaiju Version Helper writes config/newest-version.json; Codename Kaiju only reads it, as data. The
 // real Codename Kaiju server is started as on a real laptop: first
-// with no file (development and the test copies: nothing is shown), then the file written by the test while Codename Kaiju
+// with no file (development and the tests' copies: nothing is shown), then the file written by the test while Codename Kaiju
 // runs, as the helper writes it at its own pace, then Codename Kaiju restarted with its config folder kept.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

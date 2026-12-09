@@ -24,7 +24,7 @@ const PAGES = [
 const SETUP = [['/setup/login', 'Create login'], ['/setup/connect', 'Connect'], ['/setup/try', 'Try it and install']];
 const EVERY = [...PAGES, ...SETUP];
 const WIDTHS = [1280, 1366, 1440, 1920, 390];
-// Spec #323 "Tokens", the cyan values.
+// The tokens' cyan values.
 const TOKENS = {
   light: { '--bg': '#f9f9fb', '--surface': '#fcfcfd', '--raised': '#f0f0f3', '--sunken': '#e8e8ec', '--text': '#1c2024',
     '--text-muted': '#60646c', '--border': '#d9d9e0', '--border-strong': '#8b8d98', '--accent': '#00a2c7', '--accent-soft': '#def7f9',
@@ -185,7 +185,7 @@ try {
     for (const width of [1440, 390]) {
       const { ctx, page } = await open(width);
       // CI's runner answers slower than a desk: /indexers and /status render their controls after their API call, so a
-      // walk that starts at the h1 lists controls that are then replaced (#343's red integration job). Every API answer
+      // walk that starts at the h1 lists controls that are then replaced (a failure seen on CI). Every API answer
       // here comes 250 ms late, as on a slow runner, and the walk waits for the page's content (settled), not the h1.
       await page.route('**/api/**', async (r) => { await new Promise((ok) => setTimeout(ok, 250)); await r.continue(); });
       for (const [path] of EVERY) {

@@ -75,7 +75,7 @@ try {
     await page.getByLabel('Password', { exact: true }).fill(LOGIN.password);
     await page.getByLabel('Password again', { exact: true }).fill(LOGIN.password);
     await page.getByRole('button', { name: 'Create login' }).click();
-    // Its recovery key shows once, to keep, before setup goes on (owner, 2026-12-01).
+    // Its recovery key shows once, to keep, before setup goes on.
     assert.match(await page.getByLabel('Recovery key', { exact: true }).textContent(), /^[A-Z0-9]{5}(-[A-Z0-9]{5}){4}$/);
     await page.getByRole('button', { name: 'I kept it, go on' }).click();
     await at('/setup/connect', 'Connect');
@@ -133,7 +133,7 @@ try {
       { host: usenet.host, port: usenet.port, useTLS: false, ...USENET_LOGIN, connections: 30, enabled: true, type: 'pool' });
     assert.equal(altmount.state.providers.length, 1, 'AltMount holds one provider');
     const a = altmount.state.providers[0];
-    // rules.md "Connection caps": the plan's 30 less the 8 Codename Kaiju's own checks may hold.
+    // Connection caps: the plan's 30 less the 8 Codename Kaiju's own checks may hold.
     assert.deepEqual({ host: a.host, port: a.port, username: a.username, password: a.password, max_connections: a.max_connections, tls: a.tls },
       { host: usenet.host, port: usenet.port, ...USENET_LOGIN, max_connections: 22, tls: false });
   });
@@ -192,7 +192,7 @@ try {
   await ctx.close();
 
   await check('seam 2: an existing install (an upgrade, no setup record) counts as set up, and / opens Status', async () => {
-    // The same users.json, and a config.json written as before #326: provider, indexer and TMDB key, no setup record.
+    // The same users.json, and a config.json written before setup had steps: provider, indexer and TMDB key, no setup record.
     await world.stop();
     world = null;
     upgraded = await createUiWorld({ root, config: { searchConfig: { tmdbApiKey: TMDB_KEY } } });
@@ -217,7 +217,7 @@ try {
     await c.close();
   });
 
-  await check('seam 2: an upgraded install with no TMDB key and no indexer still gets its Install page (second review #10)', async () => {
+  await check('seam 2: an upgraded install with no TMDB key and no indexer still gets its Install page', async () => {
     await upgraded.stop();
     upgraded = await createUiWorld({ root, config: { indexers: [] } });
     const { token } = await (await fetch(upgraded.base + '/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(LOGIN) })).json();
