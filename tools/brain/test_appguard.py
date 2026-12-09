@@ -404,6 +404,13 @@ class OwnersKeyTest(AppGuardCase):
         self.allows('sudo -u "$USER" cat x; grep ck-owner x', 'timeout 9 "$(git rev-parse --show-toplevel)/x.sh"; echo ck-owner', 'command -v "$(echo ck-owner)"',
                     'xargs grep -n ck-owner < /dev/null', 'find . -name ck-owner', 'env FOO=1 "$PY" x.py # ck-owner')
 
+    def test_a_name_with_a_wildcard_or_written_in_escapes(self):
+        full = os.path.expanduser('~/.local/bin')
+        self.refuses('~/.local/bin/ck-owne? true', '~/.local/bin/ck-[o]wner true', f'{full}/ck-owne* true', 'ck-own?r true', f'{full}/ck-o*r {DO}',
+                     'env ~/.local/bin/ck-own?r true', 'bash ~/.local/bin/ck-o*r true', "$'\\x63k-owner' true", "$'ck\\x2downer' true", "sudo $'\\143k-owner' true",
+                     'c=ck-o; c+=wner; $c true', why='Only the owner types `ck-owner`')
+        self.allows('ls ~/.local/bin/ck-*', 'cat ~/.local/bin/ck-o*r', "echo $'ck-owner\\n'", 'c=ck-o; c+=wner; echo $c')
+
     def test_reading_or_naming_it_passes(self):
         self.allows('cat ~/.local/bin/ck-owner', 'grep -n ck-owner tools/brain/README.md', 'git grep -n ck-owner', 'command -v ck-owner', 'ls -l ~/.local/bin/ck-owner',
                     'echo "type: ! ck-owner git -C ~/code/Codename-Kaiju push origin main"', 'type ck-owner')

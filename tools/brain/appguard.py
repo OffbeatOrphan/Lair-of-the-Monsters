@@ -30,6 +30,7 @@ Known limits (each one an agent's way around doors 1 and 2 on purpose; door 1, d
   tool: the guard sees only Bash, Read and Grep, and a guard an agent can edit is no sandbox;
 - sessions started outside this repo, which have no guard.
 """
+import fnmatch
 import glob
 import json
 import os
@@ -202,6 +203,29 @@ def raw_words(text):
     return words + ([word] if word else [])
 
 
+def names_it(word):
+    """Whether the file `word` runs is ck-owner: by its name, or a wildcard that matches it (`~/.local/bin/ck-own?r`)."""
+    name = os.path.basename(word)
+    return bool(OWNERS_KEY.fullmatch(name) or re.search(r'[*?[]', name) and fnmatch.fnmatchcase('ck-owner', name))
+
+
+ANSI_C = {'a': '\a', 'b': '\b', 'e': '\x1b', 'E': '\x1b', 'f': '\f', 'n': '\n', 'r': '\r', 't': '\t', 'v': '\v'}
+
+
+def ansi_c(text):
+    """The text of a `$'...'` as bash gives it: `\\x63k-owner` is `ck-owner`."""
+    def one(m):
+        escape = m[1]
+        if escape[0] in 'xuU':
+            return chr(min(int(escape[1:], 16), 0x10ffff)) if len(escape) > 1 else m[0]
+        if escape[0] in '01234567':
+            return chr(int(escape, 8) & 0xff)
+        if escape[0] == 'c':
+            return chr(ord(escape[1:] or '@') & 0x1f)
+        return ANSI_C.get(escape, escape)
+    return re.sub(r'\\(x[0-9a-fA-F]{0,2}|u[0-9a-fA-F]{0,4}|U[0-9a-fA-F]{0,8}|[0-7]{1,3}|c.?|.)', one, text, flags=re.S)
+
+
 def unquote(word):
     """`word` as the shell gives it to the command, its quotes taken away; what is only known when it runs is left as written."""
     out, i = '', 0
@@ -213,6 +237,8 @@ def unquote(word):
             out, i = out + word[i + 1:end], end
         elif word[i] == "'":
             out, i = out + word[i + 1:end - 1], end
+        elif word[i:i + 2] == "$'":
+            out, i = out + ansi_c(word[i + 2:end - 1]), end
         elif word[i] == '"':
             out, i = out + re.sub(r'\\([$`"\\])', r'\1', word[i + 1:end - 1]), end
         else:
@@ -231,6 +257,7 @@ class _Call:
         self.cwd, self.text, self.raw, self.env, self.words, self.writes = cwd, text, raw, {}, [], False
         self.blind = bool(re.search(r'\$\(|`|\$\{[ \t\n|]|<\(', raw))  # something in it is only known when it runs
         self.wrapped = self.piped = False
+        self.appends = set()  # the variables it adds to (`c+=x`)
         self.stdin = ''  # the heredocs it reads
         while words:
             word = words.pop(0)
@@ -240,6 +267,7 @@ class _Call:
                 self.writes = self.writes or '>' in redirect[1] and not (redirect[1].endswith('&') and re.fullmatch(r'\d+|-', to)) and to != '/dev/null'
             elif setting and not self.words:
                 self.env[setting[1]] = None if self.blind and not setting[2] else setting[2]
+                self.appends.update([setting[1]] if word.startswith(f'{setting[1]}+=') else [])
             else:
                 self.words.append(word)
 
@@ -309,9 +337,13 @@ class App:
         call.words = [self.expand(w) for w in call.words]
         name = call.name
         if not call.words or name in SETTERS:
-            for setting in filter(None, map(ASSIGNMENT.fullmatch, call.words[1:])):
-                call.env[setting[1]] = None if call.blind and not setting[2] else setting[2]
-            self.set.update({k: None if v is None else self.expand(v) for k, v in call.env.items()})
+            for word, setting in ((w, ASSIGNMENT.fullmatch(w)) for w in call.words[1:]):
+                if setting:
+                    call.env[setting[1]] = None if call.blind and not setting[2] else setting[2]
+                    call.appends.update([setting[1]] if word.startswith(f'{setting[1]}+=') else [])
+            for k, v in call.env.items():
+                old = self.set[k] if k in self.set else os.environ.get(k, '')
+                self.set[k] = None if v is None or k in call.appends and old is None else (old if k in call.appends else '') + self.expand(v)
             for k in call.env:
                 self.said[k] = self.said.get(k, ()) + (call.raw or call.text,)
         if name in ('cd', 'pushd', 'popd') and not call.writes:
@@ -367,11 +399,11 @@ class App:
         may be it (`$(command -v ck-owner) ...`, `x=$(which ck-owner); $x ...`). Wrappers come here with the words after them."""
         head = self.head(call)
         for words in (call.words, [unquote(w) for w in head]):
-            if words and OWNERS_KEY.fullmatch(os.path.basename(words[0])):
+            if words and names_it(words[0]):
                 return True
             if words and os.path.basename(words[0]) in SOURCES:
                 kind, given = shell_input([os.path.basename(words[0]), *words[1:]])
-                if kind == 'file' and OWNERS_KEY.fullmatch(os.path.basename(given)):
+                if kind == 'file' and names_it(given):
                     return True
         return bool(head and BLIND.search(head[0]) and self.may_be_it(head[0], whole))
 
@@ -398,7 +430,7 @@ class App:
                 word = unquote(words[0])
                 if name == 'command' and word in ('-v', '-V'):
                     return []  # it only says where the command is
-                if BLIND.search(words[0]) or OWNERS_KEY.fullmatch(os.path.basename(word)):
+                if BLIND.search(words[0]) or names_it(word):
                     break
                 if not (word.startswith('-') or before.startswith('-') or re.search(r'[\d=/{]', word)):
                     break
@@ -459,9 +491,9 @@ class App:
         before = ''
         for i, word in enumerate(words):
             base = os.path.basename(word)
-            if OWNERS_KEY.fullmatch(base) and call.name == 'command' and {'-v', '-V'} & set(words[:i]):
+            if names_it(base) and call.name == 'command' and {'-v', '-V'} & set(words[:i]):
                 return None  # it only says where the command is
-            if base in {'git', 'gh', 'ck-owner', *WEB} or base.startswith('git-'):
+            if base in {'git', 'gh', *WEB} or base.startswith('git-') or names_it(base):
                 inner = _Call('', '', call.cwd)
                 inner.words, inner.text, inner.blind, inner.writes = words[i:], call.text, call.blind, call.writes
                 inner.env = {**call.env, **{m[1]: m[2] for m in map(ASSIGNMENT.fullmatch, words[:i]) if m}}
