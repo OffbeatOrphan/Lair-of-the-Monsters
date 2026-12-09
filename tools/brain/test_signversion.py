@@ -23,6 +23,7 @@ import unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(HERE))
 sys.path[:0] = [HERE, os.path.join(REPO, 'release'), os.path.join(REPO, 'installer')]
+import cleansearch  # noqa: E402
 import rescue  # noqa: E402
 import test_signature  # noqa: E402  its throwaway keys
 import versionfile  # noqa: E402
@@ -424,7 +425,7 @@ class VersionTest(SignCase):
         self.assertEqual(code, 1, said)
         self.assertIn('rescue.py is not the one its Version file names', said)
         self.put(os.path.join(folder, 'rescue.py'), b'# clean\n')
-        shutil.rmtree(os.path.join(self.home, 'kaijuflow-notes'))
+        os.remove(os.path.join(self.home, cleansearch.PRIVATE_WORDS[2:]))
         code, said = self.sign('0.2.0')
         self.assertEqual(code, 1, said)
         self.assertIn('The search could not run', said)

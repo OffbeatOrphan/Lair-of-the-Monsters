@@ -18,8 +18,8 @@ The same from a shell; exit 0 only when nothing was found:
     python3 -I tools/brain/cleansearch.py files PATH ...
     python3 -I tools/brain/cleansearch.py text [LABEL] < words
 
-What it looks for: the words in clean-words.txt; the owner's names and addresses (Git's settings and PRIVATE_WORDS, a list in the
-private notes); every key and login the test folder holds; anything shaped like a key; any email
+What it looks for: the words in clean-words.txt; the owner's names and addresses (Git's settings and PRIVATE_WORDS, a list kept
+outside every repo, in ~/.config/kf-private/); every key and login the test folder holds; anything shaped like a key; any email
 address; and the owner's words in quotes. Those
 sources are read at each search, and one that is missing means it cannot run. A key, an address or a private name is never shown.
 
@@ -54,7 +54,7 @@ import zlib
 HERE = os.path.dirname(os.path.abspath(__file__))
 LAIR = os.path.dirname(os.path.dirname(HERE))
 WORDS = os.path.join(HERE, 'clean-words.txt')
-PRIVATE_WORDS = '~/kaijuflow-notes/build-718/private-words.txt'
+PRIVATE_WORDS = '~/.config/kf-private/private-words.txt'  # a fixed place outside every repo and every build's folder (#718's review)
 TEST_DIR = '~/kaijuflow-test'  # never another one: an agent's TEST_DIR must not choose which keys are looked for
 KEY_FILE = 'indexers.json'
 STAND_IN = ('OffbeatOrphan', '282180860+OffbeatOrphan@users.noreply.github.com')  # the public commits' author: no find
