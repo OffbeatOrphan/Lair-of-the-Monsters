@@ -427,6 +427,10 @@ const foundById = (source: FlowSource): boolean => !!source.foundBy?.some(w => w
 /** Whether the way Search memory holds for the show found the Source (a way `memory:`). */
 const foundByMemory = (source: { foundBy?: readonly string[] }): boolean => !!source.foundBy?.some(isMemoryWay);
 
+/** An odd name: a Source an ID search found whose name fits none of the title's names, not even by the loose rule
+ *  (`loose` false), so nothing but the ID search keeps it in the list (#746). */
+const isOddName = (source: FlowSource, loose: boolean): boolean => !loose && foundById(source);
+
 /** Two sizes are one upload's within 0.1 % (indexers round a size), of a Source big enough to be a film or episode. */
 const MIN_PROOF_SIZE = 100 * 1024 ** 2;
 const sameSize = (a: number, b: number) => a >= MIN_PROOF_SIZE && b >= MIN_PROOF_SIZE && Math.abs(a - b) <= Math.max(a, b) * 0.001;
@@ -544,13 +548,14 @@ function subtitleBefore(source: FlowSource, title: FlowTitle, against: boolean):
 /**
  * The extra proof a maybe has in its list, with why; none when it has none. The ID search backs only a name the loose
  * rule keeps (an indexer files a release under a wrong ID); another TMDB/TVDB
- * name and the size of a sure Source (`sure`, the list's) are proof on their own. A name that says another year, season
+ * name and the size of a sure Source (`sure`, the list's) are proof on their own, but a size never proves an odd name
+ * (`isOddName`: another title's upload can have its size by chance, #747). A name that says another year, season
  * or episode (`against`) has none but another name.
  */
 function listProof(source: FlowSource, title: FlowTitle, loose: boolean, against: boolean, sure: FlowSource[]): { proof: FlowProof; why: string } | undefined {
   if (memoryProves(source, title, against)) return { proof: 'search memory', why: 'the way that found the show\'s last played Source found it (Search memory)' };
   if (!against && loose && foundById(source)) return { proof: 'id', why: 'the ID search returned it too' };
-  const twin = against || !source.size ? undefined : sure.find(s => s.size && sameSize(s.size, source.size!));
+  const twin = against || !source.size || isOddName(source, loose) ? undefined : sure.find(s => s.size && sameSize(s.size, source.size!));
   if (twin) return { proof: 'size', why: `it is the size of a sure Source, ${twin.title}` };
   const other = fitsKnownName(source.title, title);
   if (other) return { proof: 'other name', why: `it fits another name of the title, "${other}"` };
