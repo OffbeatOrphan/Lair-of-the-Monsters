@@ -15,6 +15,8 @@ requests, tickets, commits and Releases; the Releases' files; and the account's 
 Version is published), the logs of GitHub's tests, or a commit no branch holds any more. A wiki, discussions, projects or a website
 it cannot read: that one is on is a find.
 """
+import fcntl
+import hashlib
 import http.client
 import json
 import os
@@ -33,11 +35,47 @@ import cleansearch  # noqa: E402
 REPO = 'OffbeatOrphan/Codename-Kaiju'
 API = 'https://api.github.com'
 GIT = f'https://github.com/{REPO}.git'
-TIMER = '~/.config/systemd/user/kf-lookout.timer'  # it is there: the lookout is switched on
+COMMAND = '~/.local/bin/kf-lookout'
+ALERT = '~/.local/bin/kf-alert'
+STATE = '~/.local/share/kf-run/lookout.json'
+UNITS = '~/.config/systemd/user'
+DAY = 24 * 3600
+FEW = 4  # tries, an hour of them: a laptop that just woke up has no wifi yet
+CUT_OFF = 'the look was cut off before its end'
+
+# 15 minutes: a look asks GitHub about ten things, and without a login it answers 60 an hour
+TIMER = '''[Unit]
+Description=Run kf-lookout every 15 minutes
+
+[Timer]
+OnBootSec=5min
+OnUnitActiveSec=15min
+
+[Install]
+WantedBy=timers.target
+'''
+SERVICE = '''[Unit]
+Description=kf-lookout: look for anything old or private in the app's public repo after a push and once a day (#755)
+
+[Service]
+Type=oneshot
+Environment=PATH=%h/.local/bin:/usr/local/bin:/usr/bin:/bin
+ExecStart=%h/.local/bin/kf-lookout due
+Nice=19
+TimeoutStartSec=30min
+MemoryMax=4G
+MemorySwapMax=0
+# kf-alert speaks on after this has ended
+KillMode=process
+'''
 
 
 class CannotTell(Exception):
-    """Why, as one sentence's end."""
+    """Why, in one sentence."""
+
+
+class NoRepo(CannotTell):
+    """GitHub answers a stranger 404 for a private repo too."""
 
 
 def git(*args):
@@ -62,6 +100,8 @@ def fetch(address):
             return r.read(), more and more[1]
     except urllib.error.HTTPError as e:
         e.close()
+        if e.code == 404 and address == f'{API}/repos/{REPO}':
+            raise NoRepo(f'There is no public repo {REPO} on GitHub') from None
         raise CannotTell(f'GitHub answered {e.code} for {address}') from None
     except (OSError, http.client.HTTPException, ValueError) as e:
         raise CannotTell(f'GitHub did not answer for {address} ({type(e).__name__})') from None
@@ -147,6 +187,9 @@ def look():
             try:
                 for thing in part(tmp):
                     (finds if isinstance(thing, str) else things).append(thing)
+            except NoRepo as e:
+                why = [str(e)]
+                break
             except CannotTell as e:
                 why.append(str(e))
             except (OSError, LookupError, TypeError, AttributeError) as e:  # an answer unlike GitHub's
@@ -154,28 +197,159 @@ def look():
         return finds + (cleansearch.search(*things) if things else []), why
 
 
+# --------------------------------------------------------------------------- what is known, and telling the owner
+
+def load():
+    try:
+        with open(os.path.expanduser(STATE), encoding='utf-8') as f:
+            state = json.load(f)
+    except (OSError, ValueError):
+        state = None
+    return state if isinstance(state, dict) else {}
+
+
+def save(state):
+    path = os.path.expanduser(STATE)
+    with open(path + '.new', 'w', encoding='utf-8') as f:
+        json.dump(state, f)
+    os.replace(path + '.new', path)
+
+
+def unit(name):
+    return os.path.expanduser(f'{UNITS}/kf-lookout.{name}')
+
+
+def is_on():
+    return os.path.exists(unit('timer'))
+
+
 def alert(text):
-    subprocess.run([os.path.expanduser('~/.local/bin/kf-alert'), text], timeout=30, check=True)
+    try:
+        subprocess.run([os.path.expanduser(ALERT), text], timeout=30, check=True, stdout=subprocess.DEVNULL)
+    except (OSError, subprocess.SubprocessError) as e:
+        raise CannotTell(f'The alert did not go out ({type(e).__name__})') from None
 
 
-def look_and_tell():
-    finds, _ = look()
-    if finds and os.path.exists(os.path.expanduser(TIMER)):
-        alert(f"The lookout found something old or private in the app's public repo. {finds[0]}")
-    return cleansearch.say(finds)
+def tell_finds(state, finds):
+    """Alerts the owner, about the same finds once a day."""
+    if finds and is_on() and (state.get('told') != finds or time.time() - state.get('told_at', 0) >= DAY):
+        more = f', and {len(finds) - 1} more' if len(finds) > 1 else ''
+        alert(f"The lookout found something in the app's public repo: {finds[0][:200]}{more}. The command kf-lookout shows all of it.")
+        state.update(told=finds, told_at=time.time())
+
+
+def tell_overdue(state):
+    """Alerts the owner, once a day, when there was no whole look for a day."""
+    now = time.time()
+    if is_on() and state['tries'] >= FEW and now - state.get('looked', 0) >= DAY and now - state.get('overdue_told', 0) >= DAY:
+        alert(f"The lookout could not look at all of the app's public repo for more than a day, so nobody knows whether it is clean. {state['why'][:200]}")
+        state['overdue_told'] = now
+
+
+def refs():
+    """What every branch, tag and pull request points at now, as one short text; None when GitHub did not answer."""
+    try:
+        return hashlib.sha256(git('ls-remote', GIT).encode()).hexdigest()
+    except CannotTell:
+        return None
+
+
+def look_and_tell(only_due=False):
+    """The exit code; everything is said on the way."""
+    state, now_there = load(), refs()  # asked before the look: a push during it is seen by the next one
+    if only_due and now_there and state.get('refs') == now_there and time.time() - state.get('looked', 0) < DAY:
+        print(f"No push since the last look ({time.strftime('%Y-%m-%d %H:%M', time.localtime(state['looked']))}), which found this:")
+        return cleansearch.say(state['finds'])
+    state.setdefault('tries', 0)
+    if state['tries'] and state['why'] == CUT_OFF:
+        tell_overdue(state)
+    state.update(tries=state['tries'] + 1, why=CUT_OFF)
+    save(state)
+    finds, why = look()
+    state['why'] = '; '.join(why)
+    if finds or not why:
+        cleansearch.say(finds)
+    if why:
+        print(f"Cannot tell{' about the rest' if finds else ''}: {state['why']}. This does not mean that nothing is there.")
+    if not is_on():
+        print('The lookout is not switched on: it raises no alert and does not look by itself (kf-lookout on).')
+    try:
+        tell_finds(state, finds)
+        if why:
+            tell_overdue(state)
+        else:
+            state.update(refs=now_there, looked=time.time(), finds=finds, tries=0)
+    finally:
+        save(state)
+    return 1 if finds else 2 if why else 0
+
+
+# --------------------------------------------------------------------------- the switch
+
+def systemctl(*args):
+    try:
+        subprocess.run(['systemctl', '--user', *args], check=True)
+    except (OSError, subprocess.SubprocessError):
+        raise CannotTell(f"systemctl --user {' '.join(args)} failed") from None
+
+
+def remove_units():
+    for name in ('timer', 'service'):
+        if os.path.exists(unit(name)):
+            os.remove(unit(name))
 
 
 def switch_on():
-    look()
-    timer = os.path.expanduser(TIMER)
-    os.makedirs(os.path.dirname(timer), exist_ok=True)
-    with open(timer, 'w'):
-        pass
+    if not os.path.exists(os.path.expanduser(COMMAND)):
+        raise CannotTell(f'Not switched on: {COMMAND} is not there. In the main checkout: ln -s "$PWD/tools/brain/kf-lookout" {COMMAND} ; then kf-lookout on')
+    was_on = is_on()
+    code = look_and_tell()
+    if load()['tries']:
+        print('Not switched on: the first look must be a whole one.' if not was_on else 'It was switched on already, and stays so.')
+        return 2
+    os.makedirs(os.path.dirname(unit('timer')), exist_ok=True)
+    for name, text in (('service', SERVICE), ('timer', TIMER)):
+        with open(unit(name), 'w') as f:
+            f.write(text)
+    try:
+        systemctl('daemon-reload')
+        systemctl('enable', '--now', 'kf-lookout.timer')
+    except CannotTell as e:
+        remove_units()
+        raise CannotTell(f'Not switched on: {e}') from None
+    print('The lookout is switched on: it looks within 15 minutes of a push, and once a day.')
+    state = load()
+    try:
+        tell_finds(state, state['finds'])
+    finally:
+        save(state)
+    return code
+
+
+def switch_off():
+    if is_on():
+        systemctl('disable', '--now', 'kf-lookout.timer')
+        remove_units()
+        systemctl('daemon-reload')
+    print('The lookout is switched off.')
     return 0
 
 
 def main(argv):
-    return switch_on() if argv == ['on'] else look_and_tell()
+    do = {(): look_and_tell, ('due',): lambda: look_and_tell(only_due=True), ('on',): switch_on, ('off',): switch_off}.get(tuple(argv))
+    if not do:
+        print(__doc__)
+        return 2
+    os.makedirs(os.path.dirname(os.path.expanduser(STATE)), exist_ok=True)
+    with open(os.path.expanduser(STATE) + '.lock', 'w') as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        try:
+            return do()
+        except CannotTell as e:
+            print(f'{e}.')
+        except OSError as e:
+            print(f'Cannot tell: {e}.')
+        return 2
 
 
 if __name__ == '__main__':
