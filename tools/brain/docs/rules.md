@@ -187,9 +187,9 @@ Live Clues read Usenet over one read-only connection (STAT, BODY checked in memo
 
 ### What AltMount streams changes only on evidence
 
-The health check's pass list changes only when a check, a Drill-down or a probe on the AltMount test copy shows AltMount streaming or refusing a kind, a change made on a probe is then proved by a Drill-down and taken back if that fails, and an unproven kind (number-named RAR4 set, encrypted archive with password, ZIP) is probed on the AltMount test copy only when titles fail for lack of a playable Source.
+The health check's pass list changes only when a check, a Drill-down or a probe on the AltMount test copy shows AltMount streaming or refusing a kind, a change made on a probe is then proved by a Drill-down and taken back if that fails, and a kind not yet shown either way is probed on the AltMount test copy only when titles fail for lack of a playable Source.
 
-- **Why:** "Number 1, yes." and "4 yes." (owner, 2026-12-03, grilling of spec #530, round 1: Q1 asked whether the probe counts as evidence, the change made on it, a Drill-down proving it and the change taken back if it fails; Q4 asked for ADR 0009's amendment and this rule's wording; #536, after the probe of stored RAR4 sets on the test copy); "proven only" (owner, 2026-11-20, ADR 0009).
+- **Why:** "Number 1, yes." and "4 yes." (owner, 2026-12-03, grilling of spec #530, round 1: Q1 asked whether the probe counts as evidence, the change made on it, a Drill-down proving it and the change taken back if it fails; Q4 asked for ADR 0009's amendment and this rule's wording; #536, after the probe of stored RAR4 sets on the test copy); "proven only" (owner, 2026-11-20, ADR 0009). The list of unproven kinds that stood here was taken out on 2026-12-09 (#744), the owner's pick: it went stale each time a kind was proven, as the stored 7z with a locked header was.
 - **Enforced by:** no tool; by hand.
 
 ### Retired commands stay retired
