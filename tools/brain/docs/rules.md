@@ -493,3 +493,10 @@ Every time an agent tells the owner, in the chat, a question, an alert or a page
 
 - **Why:** the owner reads times on their own clock, and a UTC or 24-hour time has to be worked out before it means anything (owner, 2026-12-09, after a progress reply gave a run's start in UTC).
 - **Enforced by:** no tool; by hand.
+
+### The owner is told what is being done, not a tool's name
+
+Whatever an agent tells the owner, in the chat, a question, an alert or a page the owner reads, says in plain words what is actually being done (the tools' own tests run, a film is played through the provider) and never names it by a tool's or a command's name such as "brain check", "brain tests" or "check:brain".
+
+- **Why:** a tool's name means nothing to the owner, who is not a developer, and they had to ask what one meant (owner, 2026-12-09, during go 3 of the split, #718).
+- **Enforced by:** no tool; by hand.
