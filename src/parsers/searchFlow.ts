@@ -3,13 +3,12 @@
  *
  * - The loose rule, the inherited `isTextSearchMatch`, decides what stays: the searchers drop what neither it nor the
  *   strict rule fits (`nameKeeps`), so a release the strict rule passes is never dropped.
- * - The strict rule, ported from the quick check's right-title rule (`right_title`,
- *   #278), only sorts, never removes: a Source that passes it is **sure**, one only the loose rule keeps is **maybe**.
+ * - The strict rule only sorts, never removes: a Source that passes it is **sure**, one only the loose rule keeps is **maybe**.
  *   Results found by ID (which no name rule drops) are marked the same way.
  * - the Play entry's Walk tries sure Sources before maybe ones (`sureFirst`, run by `playEntryFromCandidates`).
  *
- * The two copies of the strict rule (this one and the quick check's) are tested on one shared table of real release
- * names, `tests/fixtures/release-names/table.tsv`, so they cannot drift: change both or neither.
+ * The strict rule is tested on a shared table of real release names, `tests/fixtures/release-names/table.tsv`, so a
+ * tool that reads the log with a copy of the rule cannot drift from it: change both or neither.
  */
 
 import { AsyncLocalStorage } from 'node:async_hooks';
@@ -62,7 +61,7 @@ export interface FlowMark {
 /** Search Flow's answer for one release: kept and sure, kept and maybe, or dropped, with the reason. */
 export type FlowVerdict = FlowMark | { flow: 'dropped'; why: string };
 
-// --------------------------------------------------------------------------- the strict rule (quickcheck.right_title)
+// --------------------------------------------------------------------------- the strict rule
 
 /** A name as lower-case ASCII, accents and apostrophes gone, `&` read as `and`: what `words` splits. */
 function plain(text: string): string {
@@ -138,7 +137,7 @@ function markers(tokens: string[]): { episodes: [number, number][]; seasons: Set
 }
 
 // The words a release may put between an episode's show name and its marker, and between a film's name and its year:
-// quickcheck.py's SHOW_TAGS and FILM_TAGS (each seen there in a real release name; see the reasons there).
+// each seen in a real release name.
 const SHOW_TAGS = new Set(['us', 'uk', 'au', 'tv', 'complete']);
 const FILM_TAGS = new Set(['imax', '3d', '2d', 'hsbs', '3dbd', 'uhd', 'multi', 'german', 'en', 'nl', 'eng', 'ukr', 'subs', 'anime',
   'se', 'ue', 'special', 'extended', 'collector', 'collectors', 's', 'edition', 'theatrical', 'cut', 'remastered']);
@@ -205,7 +204,7 @@ const two = (n: number) => String(n).padStart(2, '0');
  * longer one (`startsOwn`). A film's name is followed by a year within one of
  * its year, past only edition, language and video tags; an episode's show name by its marker (its episode, its season
  * when the release is a season pack, or its air date), past only show tags, years and TVDB numbers. The title's other
- * names are tried when its name does not fit. Answers word for word as quickcheck.right_title does (`ok` and `why`);
+ * names are tried when its name does not fit. Answers `ok` and `why`;
  * `fits` says what fits when it passes; `against`, that the name says another year, season or episode (no extra proof
  * makes it sure).
  */
@@ -245,13 +244,12 @@ export function strictMatch(release: string, title: FlowTitle): { ok: boolean; w
 // --------------------------------------------------------------------------- the yearless film rule
 
 /** A film's main name: its name before a subtitle (`Battle Through the Heavens: The Battle of Two Emperors` →
- *  `Battle Through the Heavens`), what a release names first, the subtitle often in other words. The Clue
- *  search-missed-yearless-release's `main_name`. */
+ *  `Battle Through the Heavens`), what a release names first, the subtitle often in other words. */
 export function mainName(name: string): string {
   return name.split(/:\s| - /)[0].trim();
 }
 
-// The Clue's own patterns (EPISODE, YEAR, TAG_WORDS, FILLER): an episode, season or part marker,
+// The patterns (EPISODE, YEAR, TAG_WORDS, FILLER): an episode, season or part marker,
 // a year, the words where a release name's own words end and its tags begin, and the words a film's release may add.
 const EPISODE_MARK = /(?<![A-Za-z0-9])(?:S\d{1,2}[ ._-]*E\d{1,4}|S\d{1,2}|E\d{2,4}|ep\.?[ ._-]*\d+|episode|season|\d{1,2}x\d{2,3})(?![A-Za-z0-9])|\s-\s\d{1,4}(?=\s|$|\[|\()/gi;
 const ANY_YEAR = /(?<![A-Za-z0-9])((?:19|20)\d\d)(?![A-Za-z0-9])/g;
@@ -262,12 +260,12 @@ const TAG_WORDS = new Set(['480p', '576p', '720p', '1080p', '1080i', '2160p', '4
 const FILLER = new Set(['movie', 'film', 'the', 'of', 'a', 'an', 'and']);
 
 /**
- * The yearless film rule (owner's decision 2026-11-30): whether a release is the film when it is named as anime
+ * The yearless film rule: whether a release is the film when it is named as anime
  * groups name a film, `[Group] <main name> Movie - <subtitle> [tags]`, with no year. After any leading `[group]` tags
  * the name begins with the film's main name, every word after it up to its first tag (a resolution, a source, a codec,
  * a year, a bracket) is a word of the title's names or `movie`, `film`, `the`, `of`, `a`, `an`, `and`; it holds no
  * episode, season or part marker (S05E217, S01, E12, `- 219`), and no year but the film's (a marker or a number that is
- * a word of the title's names is the title's own). The Clue search-missed-yearless-release's `release_of`.
+ * a word of the title's names is the title's own).
  *
  * It keeps only the last search's results (`yearlessFilmKeeps`), and a Source only it keeps is a maybe, never sure
  * (`markSources`): the strict rule and its quick-check copy are unchanged.
@@ -389,7 +387,7 @@ export function flowTitleOf(ctx: {
 
 /** The way Search memory holds for the show, as the search asks it: a way by number with the number its query
  *  asks, this episode's own cour's for an own way (`ownCourWay` names any own query Search memory's), else the number
- *  counted straight through (`absoluteOf`, the one memoryAsk and #384's ask take). */
+ *  counted straight through (`absoluteOf`, the one memoryAsk and the ask from the start take). */
 function rememberedOf(ctx: Parameters<typeof flowTitleOf>[0]): Pick<FlowTitle, 'remembered'> {
   const way = ctx.remembered?.way;
   if (!way) return {};
@@ -490,7 +488,7 @@ function isSubtitleName(name: string, title: FlowTitle): boolean {
  * with the names it proves with, its subtitle names left out (a number after one proves nothing). With
  * `subtitles`, each with only the subtitle names left out, for the why of a maybe. A cour's own number keeps its cour's
  * name either way, though that name is the show's name with more words ("Spy x Family Part 2"): it is that cour's, not
- * one of the title's names (the owner kept this exception on 2026-12-03, on #530's review).
+ * one of the title's names.
  */
 function proofNumbers(title: FlowTitle, subtitles = false): FlowNumber[] {
   return (title.numbers ?? []).filter(n => !n.counted)
@@ -501,7 +499,7 @@ function proofNumbers(title: FlowTitle, subtitles = false): FlowNumber[] {
  * Whether a release's name says another season or episode than the title's, so that no proof makes it sure: the
  * strict rule's `against`, the name Search memory holds for the show one of the title's names for it (a show
  * that is not anime asks by a remembered name it does not otherwise ask by); or, for an episode, an episode marker
- * anywhere in it none of which is the episode, after a fansub's number too (`Show - 14 [S02E02]`, r2-12: the strict
+ * anywhere in it none of which is the episode, after a fansub's number too (`Show - 14 [S02E02]`: the strict
  * rule reads the markers only when one follows a name).
  */
 function saysAnother(release: string, title: FlowTitle): boolean {

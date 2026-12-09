@@ -120,8 +120,8 @@ export class UsenetSearcher {
   }
 
   async search(query: string, category?: string, paginationOverride?: { enabled: boolean; maxPages: number }): Promise<NZBSearchResult[]> {
-    // Every name query leaves for the indexer here, and only in Latin letters (rules.md "Names are searched in Latin
-    // letters only"): one with another script's letter is dropped, with a step line naming it.
+    // Every name query leaves for the indexer here, and only in Latin letters: one
+    // with another script's letter is dropped, with a step line naming it.
     if (!inLatinLetters(query)) {
       logStep({ step: 'search', ms: 0, source: this.indexer.name, never_asked: query, why: 'not in Latin letters' });
       return [];

@@ -289,7 +289,7 @@ function isTextSearchMatchSingle(expectedTitle: string, releaseTitle: string, ye
 // Range patterns are season-independent so we pre-compile once at module load.
 // Hyphen/underscore form keeps the optional second S (covers S01-08 too); the
 // dot/space form REQUIRES both endpoints to start with S so quality markers
-// like "S02.1080p" cannot misread as a range (commit b40cfd9 closed that hole).
+// like "S02.1080p" cannot misread as a range.
 const HYPHEN_RANGE_REGEX = /S(\d{1,2})[-_]S?(\d{1,2})/gi;
 const DOT_RANGE_REGEX = /S(\d{1,2})[._\s]+S(\d{1,2})/gi;
 
