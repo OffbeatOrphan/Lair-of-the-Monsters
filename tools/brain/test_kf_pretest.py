@@ -229,6 +229,29 @@ class Pretest(unittest.TestCase):
         self.assertEqual(self.asked(), ['--state', f'--if-free {sha} -- npm run check', '--state',
                                         f'--if-free {sha} -- npm run test:a4'])
 
+    def test_one_slot_stays_free_and_a_busy_test_machine_gets_nothing_as_kf_suite_lock_judges_it(self):
+        self.tick()
+        sha = self.commit(self.wt, 'src/app.txt', 'new\n')
+        for numbers, why in (('slots=1 vmcpus=6 vmload=0.20 vmmem=18500 hostload=1.10 hostmem=9000', 'only 1 of its slots are free'),
+                             ('slots=3 vmcpus=6 vmload=0.20 vmmem=18500 hostload=9.50 hostmem=9000', 'working hard'),
+                             ('slots=3 vmcpus=6 vmload=0.20 vmmem=4000 hostload=1.10 hostmem=9000', 'short of memory')):
+            with self.subTest(why):
+                self.write('remote-numbers', numbers + '\n')
+                self.tick()
+                self.tick()
+                self.assertEqual(self.asked(), ['--state', '--state'])
+                self.assertEqual(self.logged().count(why), 1)  # said once, not each minute
+        self.write('remote-state', 'down')
+        self.tick()
+        self.assertEqual(self.asked(), ['--state'])
+        self.assertIn('it does not answer', self.logged())
+        self.assertNotIn('ran here', self.logged())
+        os.remove(f'{self.home}/remote-state')
+        self.write('remote-numbers', 'slots=2 vmcpus=6 vmload=0.20 vmmem=18500 hostload=1.10 hostmem=9000\n')
+        self.tick()
+        self.wait_log('passed')
+        self.assertEqual(self.asked(), ['--state', f'--if-free {sha} -- npm run check'])
+
 
 if __name__ == '__main__':
     unittest.main()

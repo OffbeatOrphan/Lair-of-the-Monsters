@@ -155,9 +155,10 @@ def tick():
                 waiting.append((known['since'], folder, known['commit'], command))
     if waiting:
         why = busy()
-        if why:
+        if why and why.split(':')[0] != state.get('busy'):  # once while it stays busy for one reason; its numbers move
             log(f'the test machine is busy ({why}), so nothing starts')
-        else:
+        state['busy'] = why.split(':')[0]
+        if not why:
             _, folder, commit, command = sorted(waiting, key=lambda w: -w[0])[0]
             launch(state, folder, commit, command)
     save(state)

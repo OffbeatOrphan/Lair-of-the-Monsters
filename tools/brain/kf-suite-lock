@@ -69,14 +69,14 @@ remote_busy() { # why the test machine cannot take a run now; nothing when it ca
   [ $rc -ne 124 ] && [ $rc -ne 137 ] || { echo "no answer within $REMOTE_ANSWER_S s"; return; }
   [ $rc -eq 0 ] || { echo "it does not answer"; return; }
   # The VM's own runs show in the host's load as at most one thread per VM thread busy; they do not count.
-  awk -v most="$REMOTE_LOAD_MAX" -v run="$REMOTE_RUN_MB" -v low="$REMOTE_HOST_LOW_MB" -v want="$wanted" '
+  awk -v most="$REMOTE_LOAD_MAX" -v run="$REMOTE_RUN_MB" -v low="$REMOTE_HOST_LOW_MB" -v need="$wanted" '
     { for (i = 1; i <= NF; i++) if (split($i, kv, "=") == 2) n[kv[1]] = kv[2] + 0 }
     END {
       split("slots vmcpus vmload vmmem hostload hostmem", want, " ")
       for (i in want) if (!(want[i] in n)) { print "its answer was not understood"; exit }
       own = n["vmload"] < n["vmcpus"] ? n["vmload"] : n["vmcpus"]
       if (n["slots"] < 1) print "all its slots are taken"
-      else if (n["slots"] < want) printf "only %d of its slots are free\n", n["slots"]
+      else if (n["slots"] < need) printf "only %d of its slots are free\n", n["slots"]
       else if (n["hostload"] - own > most) printf "working hard: load %.1f from other programs\n", n["hostload"] - own
       else if (n["vmmem"] < run) printf "short of memory: %d MB in the VM\n", n["vmmem"]
       else if (n["hostmem"] < low) printf "short of memory: %d MB on the host\n", n["hostmem"]
