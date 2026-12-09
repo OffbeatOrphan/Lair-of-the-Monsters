@@ -51,9 +51,9 @@ Step:   kind 'step'; number (int, or None for a piece not a ticket yet); title (
         state (one of STATES); what_to_do ("What to do", its own words: a held step's is said "Then: …" by the
         page; commands in backticks: board_words.say); story ("How you got here"); waits_on [{'number', 'title'}]; closed_at (ISO or None);
         since (ISO or None: when a claimed step was assigned); left_over (True: not done when its Milestone was finished);
-        tickets (an open step with tickets under it only, #656): {'built', 'of', 'paths'}, its tickets as paths of their own,
-        'n' a letter ("Path 1a"), their items steps alone, each with linked (the next one waits on it) and after (the numbers
-        of the others it waits on); a ticket is DONE once it is closed or in the spec's integration branch
+        tickets (an open step with tickets under it only, #656): {'built', 'of', 'steps'}, its tickets in steps
+        [{'n', 'items'}] (#767), each with after (the numbers of the spec's tickets it waits on) and, one not started while a
+        session builds the spec, turn (how it starts, in place of its state and what to do); a ticket is DONE once it is closed or in the spec's integration branch
 Barrier: kind 'barrier'; holder {'number', 'title'} (the step whose being done lifts it); lifted (bool);
         closed_at (ISO or None: when the holder closed, for the one-time animation within 24 hours); items [Item]
 

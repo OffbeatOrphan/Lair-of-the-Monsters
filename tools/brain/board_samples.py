@@ -71,15 +71,14 @@ FOUR_PATHS = dict(QUEST, paths=[PATH_1, PATH_2,
                                 {'n': 4, 'items': [step(840, 'Old lamp notes', bs.DONE, closed_at='2026-11-20T10:00:00Z'),
                                                    dict(step(841, 'New lamp notes', bs.CLAIMED, what_to_do='Waits on #812 The token bucket.'),
                                                         since='2026-12-02T17:09:00Z')]}])
-# a spec on the Road with its tickets' own paths (#656): two built, one being worked on and two held by it
+# a spec on the Road with its tickets in steps (#656, #767): two built, one being worked on and two held by it
 SPEC_STEP = dict(step(830, 'Spec: the wicks', bs.WORKING, what_to_do='On it: build-834 (#834).', purpose='New wicks for every lamp.'),
-                 tickets={'built': 2, 'of': 5, 'paths': [
-                     {'n': 'a', 'items': [
-                         dict(step(832, 'Cut the wicks', bs.DONE, purpose='Wicks come cut.'), linked=True, after=[]),
-                         dict(step(834, 'Dip the wicks', bs.WORKING, what_to_do='On it: build-834.', purpose='Wicks come dipped.'), linked=True, after=[]),
-                         dict(step(835, 'Pack the wicks', bs.HELD, what_to_do='An agent does it.', waits_on=[(834, 'Dip the wicks')]), linked=False, after=[]),
-                         dict(step(836, 'Weigh the wicks', bs.HELD, what_to_do='An agent does it.', waits_on=[(834, 'Dip the wicks')]), linked=False, after=[834])]},
-                     {'n': 'b', 'items': [dict(step(833, 'Name the wicks', bs.DONE, purpose='Each wick has a name.'), linked=False, after=[])]}]})
+                 tickets={'built': 2, 'of': 5, 'steps': [
+                     {'n': 1, 'items': [dict(step(832, 'Cut the wicks', bs.DONE, purpose='Wicks come cut.'), after=[]),
+                                        dict(step(833, 'Name the wicks', bs.DONE, purpose='Each wick has a name.'), after=[])]},
+                     {'n': 2, 'items': [dict(step(834, 'Dip the wicks', bs.WORKING, what_to_do='On it: build-834.', purpose='Wicks come dipped.'), after=[832])]},
+                     {'n': 3, 'items': [dict(step(n, title, bs.HELD, waits_on=[(834, 'Dip the wicks')]), after=[834], turn='starts by itself')
+                                        for n, title in ((835, 'Pack the wicks'), (836, 'Weigh the wicks'))]}]})
 SPEC_QUEST = dict(QUEST, paths=[PATH_1, PATH_2, {'n': 3, 'items': [SPEC_STEP]}])
 NO_MILESTONE = {'milestone': None, 'paths': [], 'objective': None, 'tickets': {}}
 
