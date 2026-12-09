@@ -17,7 +17,7 @@ import cleansearch
 import guard
 import lookout
 import versionfile
-from test_apppush import OLD, PushCase
+from test_apppush import OLD, TOOL, PushCase
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 APP = apppush.APP
@@ -28,6 +28,16 @@ DO = 'git -C ~/code/Codename-Kaiju push origin main'
 class AppGuardCase(PushCase):
     def setUp(self):
         super().setUp()
+        # The hook runs apppush.py in its own process, where no mock reaches: a stand-in runs it with FIRST_COMMIT as it was
+        # before the real first push, since these stand-in repos start empty (test_apppush tests the number once written down).
+        stand_in = f'{self.top}/apppush_before_first.py'
+        with open(stand_in, 'w') as f:
+            f.write(f'import sys\nsys.path.insert(0, {os.path.dirname(TOOL)!r})\nimport apppush\n'
+                    'apppush.FIRST_COMMIT = None\nsys.exit(apppush.main(sys.argv[1:]))\n')
+        patch = mock.patch.object(apppush, 'TOOL', stand_in)
+        patch.start()
+        self.addCleanup(patch.stop)
+        apppush.install(self.app)
         os.makedirs(f'{self.top}/bin')
         with open(f'{self.top}/bin/gh', 'w') as f:
             f.write('#!/bin/sh\nexit 1\n')  # mainguard.py asks it; GitHub does not answer
