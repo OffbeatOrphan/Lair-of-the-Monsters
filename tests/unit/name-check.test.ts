@@ -90,10 +90,10 @@ test('an odd name with no lookup answer within the cap plays last, after the may
     ['Hellboy I (2004) 1080p', 'maybe'],
   ]);
   const { streams } = buildStreams({ allResults: kept, play, now: Date.now() });
-  const marked = streams.filter(s => s.title?.includes('May be another title')).map(s => s.title!.split('\n')[0]);
+  const marked = streams.filter(s => s.title?.includes('MAY BE ANOTHER TITLE!')).map(s => s.title!.split('\n')[0]);
   assert.deepEqual(marked, ['🎬 Hellboy I (2004)'], streams.map(s => s.title).join('\n---\n'));
   const hellboy = streams.find(s => s.title?.startsWith('🎬 Hellboy'))!;
-  assert.equal(hellboy.title!.split('\n').at(-1), 'May be another title', 'its last line: the mark in plain words, no symbol');
+  assert.equal(hellboy.title!.split('\n').at(-1), 'MAY BE ANOTHER TITLE!', "its last line: the mark in the owner's words, no symbol");
 });
 
 test("when the title's own name is not known, nothing is looked up and nothing is dropped (Babe)", async () => {
