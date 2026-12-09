@@ -72,5 +72,53 @@ class ByNameTest(StopCase):
                           'killall --version', 'which pkill', 'command -v pkill', 'type kill', "rg 'kill \\$' tools")
 
 
+class ByNumberTest(StopCase):
+    """`kill <pid>` passes only when every PID it names descends from the session's Claude process, read from /proc."""
+
+    def setUp(self):
+        super().setUp()
+        claude = subprocess.Popen(['bash', '-c', 'sleep 60 & echo $!; wait'], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                                  text=True)
+        self.addCleanup(claude.wait)
+        self.addCleanup(claude.stdout.close)
+        self.addCleanup(claude.kill)
+        self.claude, self.its_child = claude.pid, int(claude.stdout.readline())
+        self.addCleanup(lambda: subprocess.run(['kill', str(self.its_child)], stderr=subprocess.DEVNULL))
+        self.sibling = self.child().pid  # the test's child too, beside that Claude, not under it
+        self.own = stopguard.Own(root=self.claude, session='lead-session')
+
+    def test_kill_of_the_sessions_own_process_passes(self):
+        pid = self.its_child
+        self.assertPasses(f'kill {pid}', f'kill -9 {pid}', f'kill -s TERM {pid}', f'kill -TERM {pid}', f'kill -SIGKILL {pid}',
+                          f'kill -n 9 {pid}', f'kill -- {pid}', f'kill -9 -- {pid}', f'/bin/kill {pid}', f'/usr/bin/kill -s KILL {pid}',
+                          f'timeout 5 kill {pid}', f"bash -c 'kill {pid}'", f'p={pid}; kill $p', f'kill "{pid}" {pid}',
+                          f'sleep 9; kill {pid} 2>/dev/null || true')
+
+    def test_kill_of_a_sibling_another_sessions_or_a_gone_process_is_refused(self):
+        gone = subprocess.Popen(['true'])
+        gone.wait()
+        self.assertRefused(f'kill {self.sibling}', f'kill -9 {self.sibling}', f'kill {self.its_child} {self.sibling}',
+                           f'kill {self.claude}', f'kill {os.getpid()}', 'kill 1', f'kill {gone.pid}', f'p={self.sibling}; kill $p',
+                           f"bash -c 'kill -9 {self.sibling}'", f'sudo kill {self.sibling}', 'kill 99999999')
+
+    def test_with_no_claude_process_found_no_pid_is_its_own(self):
+        self.own = stopguard.Own(root=None)
+        self.assertRefused(f'kill {self.its_child}')
+
+    def test_every_process_group_and_kill_0_is_refused(self):
+        self.assertRefused('kill -1', 'kill -- -1', 'kill -9 -1', 'kill -s KILL -1', f'kill -- -{self.its_child}',
+                           f'kill -9 -{self.its_child}', f'kill -TERM -- -{self.claude}', 'kill 0', 'kill -9 0', 'kill')
+
+    def test_a_pid_only_known_when_it_runs_is_refused(self):
+        self.assertRefused('kill $(pgrep -f vitest)', 'kill -9 `pgrep node`', 'kill $PID', 'kill "$pid"', 'kill $(cat run.pid)',
+                           'pgrep -f vitest | xargs kill', 'pgrep node | xargs -r kill -9', 'xargs kill < pids.txt',
+                           'xargs -I{} kill {} < pids', 'pid=$(pgrep node); kill $pid', 'kill node', 'kill -9 %$x',
+                           'for p in $(pgrep node); do kill $p; done', 'kill ${PIDS[@]}', 'kill {1..9}', 'kill 12*')
+
+    def test_job_specs_and_the_last_background_job_are_its_own(self):
+        self.assertPasses('kill %1', 'kill -9 %2', 'kill %%', 'kill %+', 'kill %-', 'sleep 60 & kill $!', 'kill "$!"', 'kill ${!}',
+                          'npm test & p=$!; sleep 5; kill $p', 'kill -l', 'kill -L', 'kill -l 9', 'kill --help')
+
+
 if __name__ == '__main__':
     unittest.main()

@@ -6,6 +6,12 @@ variables, the wrappers before a command (`sudo`, `timeout`, `xargs`, `env`, `ev
 
 Refused, through every wrapper and shell the guard reads:
 - A stop by name or pattern: `pkill`, `killall`, `killall5`, `skill`, `snice`, `xkill`.
+- `kill` (bash's, `/bin/kill`) of a PID that is not the session's own: a descendant of the Claude process the hook runs for,
+  read from /proc at that moment (Own). A PID that cannot be read (gone, or no Claude process found above the hook) is not
+  its own. Also `kill 0`, `kill -1`, any process group (`kill -- -<pgid>`), a kill with no PID, and a PID only known when
+  it runs (`kill $(pgrep x)`, `kill $pid` set by a `$( )` or a loop, `pgrep x | xargs kill`, a name, a glob). Its own
+  without /proc: job specs (`kill %1`), the last background job (`$!`, a variable set to it on the line) and the shell
+  itself (`$$`). `kill -l` lists signals.
 """
 import os
 import re
@@ -18,6 +24,10 @@ REFUSE = ("This could stop another session's program as well as your own: an age
           '`kill $!`) or by its background task; for anything else, ask the owner.')
 
 BY_NAME = {'pkill', 'killall', 'killall5', 'skill', 'snice', 'xkill'}  # each stops whatever its name or pattern matches
+KILL_LISTS = {'-l', '-L', '--list', '--table'}  # `kill -l`: the signals, nothing stopped
+FED = {'xargs', 'parallel', 'find'}  # wrappers that give the command words only known when it runs (stdin, a file found)
+# What only the shell that runs the kill has, so is always its own: a job (`%1`, `%%`, `%vim`), the last background job, itself.
+SHELLS_OWN = re.compile(r'%(?:[%+-]|\d+|\??[^\s$`*?\[{]+)?|\$!|\$\{!\}|\$\$|\$\{\$\}|\$\{?BASHPID\}?')
 HELP = {'--help', '-h', '--version', '-V'}  # a stopping command's help page or version: it stops nothing
 # A word on a line that may stop something: a shell fed from stdin, or a command only known when it runs, on such a line may be it.
 STOP_WORD = re.compile(r'(?<![\w.-])(?:pkill|killall5?|skill|snice|xkill|kill|fuser|systemctl|herdr)(?![\w.-])')
@@ -29,6 +39,28 @@ class Own:
 
     def __init__(self, root=None, session=None, proc='/proc'):
         self.root, self.session, self.proc = root, session, proc
+
+    def parent(self, pid):
+        """The PID of `pid`'s parent, read now; None when it cannot be read."""
+        try:
+            with open(os.path.join(self.proc, str(pid), 'stat'), encoding='utf-8', errors='replace') as f:
+                return int(f.read().rpartition(')')[2].split()[1])  # the name, in ( ), may hold blanks and ')'
+        except (OSError, ValueError, IndexError):
+            return None
+
+    def is_own(self, pid):
+        """Whether the process `pid` descends from the session's Claude process (the Claude process itself does not)."""
+        if not self.root or pid <= 1 or pid == self.root:
+            return False
+        seen = set()
+        while pid > 1 and pid not in seen:
+            seen.add(pid)
+            pid = self.parent(pid)
+            if pid is None:
+                return False
+            if pid == self.root:
+                return True
+        return False
 
 
 class Stop:
@@ -48,6 +80,9 @@ class Stop:
         words = [self.app.expand(appguard.unquote(w)) for w in without_redirects(head)]
         if head and appguard.BLIND.search(head[0]) and STOP_WORD.search(whole):
             return REFUSE  # a command only known when it runs, on a line that may stop something
+        fed = bool(FED & {os.path.basename(w) for w in wrappers})
+        if fed and any(STOP_WORD.fullmatch(os.path.basename(appguard.unquote(w))) for w in written):
+            return REFUSE  # `xargs [options] kill`: the PIDs come when it runs, whatever options the guard misreads
         for text in [w for w in wrappers if spaced(w)] + ([' '.join(words)] if words and spaced(words[0]) else []):
             refused = self.line(text, cwd)  # `env -S '<cmd>'`, `eval '<cmd>'`, `kf-suite-lock "<cmd>"`, `watch '<cmd>'`
             if refused:
@@ -76,6 +111,22 @@ class Stop:
             return None
         if name in BY_NAME:
             return REFUSE
+        if name == 'kill':
+            return self.kill(words[1:])
+        return None
+
+    def kill(self, args):
+        """`kill <args>`: refused unless every PID it names is the session's own."""
+        pids = kill_targets(args)
+        if pids is None:
+            return None  # a list of the signals
+        if not pids:
+            return REFUSE
+        for pid in pids:
+            if SHELLS_OWN.fullmatch(pid):
+                continue
+            if not (re.fullmatch(r'\d+', pid) and self.own.is_own(int(pid))):
+                return REFUSE
         return None
 
 
@@ -100,3 +151,16 @@ def spaced(word):
         end = appguard._end(word, i) if word[i] == '`' or word[i:i + 2] in ('$(', '${') else None
         out, i = (out, end) if end else (out + word[i], i + 1)
     return bool(re.search(r'\s', out))
+
+
+def kill_targets(args):
+    """The PIDs and job specs `kill <args>` names, as written (a process group as `-<n>`); None for `kill -l`."""
+    if not args:
+        return []
+    first = args[0]
+    if first in KILL_LISTS or first.startswith('--list='):
+        return None
+    if first == '--':
+        return args[1:]
+    rest = args[2:] if first in ('-s', '-n', '--signal', '-q', '--queue') else args[1:] if first.startswith('-') else args
+    return rest[1:] if rest[:1] == ['--'] else rest
