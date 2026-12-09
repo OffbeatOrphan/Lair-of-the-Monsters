@@ -36,7 +36,7 @@ export function deduplicateAndPreFilter(allResults: any[], hasRemake?: boolean, 
 
 /**
  * User-preference-dependent processing: junk filter, dedup-by-url, the Results settings (hidden resolutions, the
- * prefer order, entries per resolution; one set for movies and TV, #336).
+ * prefer order, entries per resolution; one set for movies and TV).
  * Runs on every request (including cache hits) to reflect current settings.
  * Deprioritized packs (yearless remake season packs) are filtered separately
  * and appended after sorting but before the limit.

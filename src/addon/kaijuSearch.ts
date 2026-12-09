@@ -24,7 +24,7 @@ import { originsOf, type OtherNames } from '../anime/otherNames.js';
 export type SearchWay = 'imdb' | 'tmdb' | 'tvdb' | 'tvmaze' | 'text';
 /** Where a name the search asks by came from: the title's main name, or the place that gave the other name
  *  (`kitsu`: the Kitsu title of the offline anime lists, when the stylized-title rule searched by another;
- *  `tmdb-original`, `tmdb-alternative`: a foreign title's original and alternative titles on TMDB, #386). */
+ *  `tmdb-original`, `tmdb-alternative`: a foreign title's original and alternative titles on TMDB). */
 export type NameFrom = 'main' | 'cinemeta' | 'tvdb' | 'tmdb' | 'tmdb-original' | 'tmdb-alternative' | 'kitsu' | 'manami' | 'anilist' | 'native';
 /** How an episode was numbered in a name query: in its season (SxxEyy), counted straight through (absolute), by its
  *  air date, or in an anime's own cour or season (`own`, the Anime-Lists offsets). */
@@ -32,7 +32,7 @@ export type Numbering = 'season' | 'absolute' | 'date' | 'own';
 /**
  * The exact way that found a Source: `id:<kind>` (the ID it was asked by), or
  * `name:<from>` (a film by a name, with where that name came from), `name:<from>:<numbering>` (an episode). An other
- * name's way names the name too, after a space and in double quotes (#383: `name:manami:season "Frieren"`), so each
+ * name's way names the name too, after a space and in double quotes (`name:manami:season "Frieren"`), so each
  * other name of a title counts on its own; the main name's does not (`name:main:season`). A bare `name` is a name
  * query whose way is not known (a result nothing tagged). The search step lines name each, so a check report counts,
  * per way, the played Sources only it found.
@@ -67,7 +67,7 @@ const naming = new AsyncLocalStorage<Naming>();
 interface Answering { allAnswered(): boolean }
 
 /** What a title's search tells Search memory: whether a query asked the remembered way, and whether every
- *  request of the search was answered, so that the way finding nothing is a miss (r2-3: an indexer that timed out or
+ *  request of the search was answered, so that the way finding nothing is a miss (an indexer that timed out or
  *  failed was not asked at all). */
 export interface MemoryAsked { asked: () => boolean; answered: () => boolean }
 
@@ -100,8 +100,8 @@ export function nameWay(name: string, numbering?: Numbering): FoundBy {
   return from ? `${way} "${name}"` : way;
 }
 
-/** The way of asking by an anime's own cour's name in that cour's numbering (#384, its Manami name; a later season's
- *  AniList name, #385), or Search memory's when it remembered that numbering for the show. */
+/** The way of asking by an anime's own cour's name in that cour's numbering (its Manami name; a later season's
+ *  AniList name), or Search memory's when it remembered that numbering for the show. */
 export function ownCourWay(name: string, from: 'manami' | 'anilist' = 'manami'): FoundBy {
   const n = naming.getStore();
   if (n?.remembered?.numbering === 'own') {

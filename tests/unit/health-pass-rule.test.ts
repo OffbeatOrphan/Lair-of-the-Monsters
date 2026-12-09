@@ -1,7 +1,7 @@
 // #184, ADR 0009: Codename Kaiju's health check passes only what AltMount streams:
 // plain video, stored RAR5 (in volume order, hash-named, or Scrambled, which
 // Unscramble puts in order), a stored RAR4 set whose parts are properly named
-// (#536: `.partNN.rar`, or `.rar` + `.rNN`, or one `.rar`) and stored 7z. It
+// (`.partNN.rar`, or `.rar` + `.rNN`, or one `.rar`) and stored 7z. It
 // blocks the rest before sampling a segment. Goes through the health-check pipeline the Play-time check calls
 // (the list-time batch was deleted in #191), on real archives
 // (tests/fixtures/archives/make.sh); the Parity suite covers it end to end.

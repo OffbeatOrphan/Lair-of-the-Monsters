@@ -35,7 +35,7 @@ export function serveHalfThenDrop(req, res, media) {
 }
 
 /** Answer as serveHalfThenDrop does, but drop the connection before any of the bytes asked for: a stream that sends no
- *  more film (#770: only such reconnects count toward the limit). */
+ *  more film (only such reconnects count toward the limit). */
 export function serveNothingThenDrop(req, res, media) {
   const m = /^bytes=(\d+)-(\d*)$/.exec(req.headers.range ?? '');
   const start = m ? Number(m[1]) : 0;

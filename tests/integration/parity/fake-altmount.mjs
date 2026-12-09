@@ -403,7 +403,7 @@ export async function createFakeAltmount(listen) {
     setFirstByteFault(tag, mode) { sources.get(tag).fault = mode; },
     /** Register a movie Source whose stream breaks halfway through its first read, then breaks before any byte on its
      *  next `drops - 1` reads (a player's read or Codename Kaiju's reconnect: no film comes through, so each counts
-     *  toward the reconnect limit, #770), then serves the rest. */
+     *  toward the reconnect limit), then serves the rest. */
     addMidStreamDrops(tag, title, media, drops) {
       const nzb = this.addMovie(tag, title, media);
       sources.get(tag).midStreamDrops = drops;

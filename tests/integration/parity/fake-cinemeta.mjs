@@ -1,5 +1,5 @@
 // A fake Cinemeta (Stremio's title metadata) on loopback, so a scenario's title has a name and a year, as a real list
-// has (#282: Search Flow judges each release against them). It answers only the titles a scenario adds, with the
+// has (Search Flow judges each release against them). It answers only the titles a scenario adds, with the
 // reply captured from Cinemeta (tests/fixtures/cinemeta/), the title's own fields replaced; any other ID gets 404
 // with Cinemeta's HTML page, so a title no scenario adds stays unnamed, as before there was a fake. A show is
 // answered from the captured show reply, its videos made the show's episodes in Cinemeta's layout.

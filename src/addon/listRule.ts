@@ -1,7 +1,7 @@
 /**
  * What the list keeps (grilled in round 1 of `grill-arch-c23.md`): one fixed order, asked by every
  * place that needs it. The full list, the list served again from the saved search, the early list (Kaiju Search's
- * list deadline, #301), the backup indexers' test, the late Sources and setup's Try it all ask this module;
+ * list deadline), the backup indexers' test, the late Sources and setup's Try it all ask this module;
  * Kaiju Search holds no rule of its own.
  *
  * The order: every Source tagged with its origin, dedup and pre-filter (the remake filter), Search Flow's marks (sure or
@@ -60,7 +60,7 @@ export function titleFactsOf(
  *  show (Search memory's, `showOf`). */
 export interface AskedTitle { manifestKey: string; type: string; imdbId: string; season?: number; episode?: number; show?: string }
 
-/** The list's rule for a title, with what it was made of: the title's facts and its play context (#246: whose dead marks
+/** The list's rule for a title, with what it was made of: the title's facts and its play context (whose dead marks
  *  count; the list's Regeneration group keeps it, every play of the list reads it). */
 export interface TitleRule { facts: TitleFacts; play: PlayContext; rule: ListRule }
 

@@ -325,7 +325,7 @@ async function streamList(type: string, id: string, listLine: ListLine): Promise
       if (headStartOn()) timeStepSync({ step: 'head_start' }, () => headStart(play, regenerationCandidates ?? [], config.play!, more));
     };
 
-    // === SHARED: what the list keeps (#449: one rule, `listRuleForTitle`), and the list built from it ===
+    // === SHARED: what the list keeps (one rule, `listRuleForTitle`), and the list built from it ===
     // The list's rule for this title, with its play context: made here, stored with the list's Regeneration
     // group, read by every play of it.
     const ruleFor = (facts: TitleFacts): TitleRule => listRuleForTitle({
@@ -395,7 +395,7 @@ async function streamList(type: string, id: string, listLine: ListLine): Promise
 
     const facts = titleFactsOf(titleInfo, searchCtx);
     // A source of the title lookup that missed its limit is kept for the title's next request, a replay of this
-    // episode too (story 15, r2-5): once its facts are in, this list, asked without them, leaves the cache and is not
+    // episode too: once its facts are in, this list, asked without them, leaves the cache and is not
     // cached again (an empty one would stay 2.5 h).
     let lateFactsIn = false;
     void titleInfo.lateFacts?.then(got => {
@@ -404,7 +404,7 @@ async function streamList(type: string, id: string, listLine: ListLine): Promise
       cache.del(cacheKey);
       console.log(`⏱️  Title lookup: a late answer came for ${type} ${id}; its list is searched again when asked`);
     });
-    // Save what Kaiju Search found with the title's facts (#449: a hit runs the list's whole order again).
+    // Save what Kaiju Search found with the title's facts (a hit runs the list's whole order again).
     const cacheList = (found: Releases) => {
       if (lateFactsIn) return;
       const skipEmptyCache = !SEARCH_SWITCHES.cacheEmptyResults && found.length === 0;
@@ -476,7 +476,7 @@ async function streamList(type: string, id: string, listLine: ListLine): Promise
 
 /**
  * A title's Sources as its list ranks them, top first (setup's Try it): the list's own search and the list's
- * rule (#449: dedup and pre-filter, Search Flow's marks, dead marks, the viewer's Results filters and sort), waiting for
+ * rule (dedup and pre-filter, Search Flow's marks, dead marks, the viewer's Results filters and sort), waiting for
  * every indexer, and the play context a showing of them hunts in, whose list it is (`manifestKey`). It builds no list,
  * keeps nothing in the search cache and starts no Head start: the caller's hunt follows, offered the backups' later ask.
  */

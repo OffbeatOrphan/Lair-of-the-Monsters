@@ -739,7 +739,7 @@ class HelpersService(Install):
         service = [a for a in self.laptop.ran if a[0] == 'systemctl' and a[1] not in ('is-enabled', 'stop')]
         self.assertEqual(service[:3], [['systemctl', 'daemon-reload'], ['systemctl', 'enable', 'codename-kaiju-helper.service'],
                                    ['systemctl', 'restart', 'codename-kaiju-helper.service']])
-        # set up before Codename Kaiju starts (spec, install step 5), so its address is there when Codename Kaiju first answers
+        # set up before Codename Kaiju starts (install step 5), so its address is there when Codename Kaiju first answers
         self.assertLess(self.laptop.ran.index(service[-1]), [i for i, a in enumerate(self.laptop.ran) if 'up' in a][0])
         self.assertIn('Set up the helper', out)
 
@@ -757,7 +757,7 @@ class TheEnd(Install):
         self.assertIn('Port: 1338', end)
         self.assertIn(f"Settings: {os.path.join(self.home, 'codename-kaiju')}", end)
         self.assertIn('To remove Codename Kaiju, copy the second line on its Release page', end)
-        # the address the TV will use (spec, install step 9; story 16): the laptop's own on a real card, with the port
+        # the address the TV will use (install step 9): the laptop's own on a real card, with the port
         self.assertIn('For the TV: http://192.168.1.20:1338', end)
 
     def test_with_no_address_on_a_home_network_the_closing_words_say_so_plainly(self):

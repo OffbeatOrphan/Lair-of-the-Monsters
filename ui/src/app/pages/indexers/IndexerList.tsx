@@ -1,6 +1,6 @@
 // The Indexers page's table: failing first, each indexer with its state in words, today's use of
 // its limits as the indexer reports it, what Kaiju Search asks it by, an on/off switch that saves at once and says
-// Saved, a Backup switch (#448: asked only when the others find nothing sure), and Edit / Remove. A failing indexer's row adds its message and "Update API key". Removing leaves a row saying
+// Saved, a Backup switch (asked only when the others find nothing sure), and Edit / Remove. A failing indexer's row adds its message and "Update API key". Removing leaves a row saying
 // "Removed <name>." with Undo in its place, never an "Are you sure?" box.
 import { useState } from 'react';
 import { Switch } from '@base-ui/react/switch';

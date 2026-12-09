@@ -69,7 +69,7 @@ export interface Recalled {
 // ── Keys ──────────────────────────────────────────────────────────────
 // Ready: `<url>::<title>`, plus `:<episode pattern>` for an episode. Dead: `<url>`, plus `::<episode pattern>` for a
 // mark of one episode. The episode pattern is the play's SxxExx (episodeOf), never the file pattern, which for a dated
-// episode also names its aired date (#247: written under one and read under the other, a ready Source was never found).
+// episode also names its aired date (written under one and read under the other, a ready Source was never found).
 
 /** Collapse the `.nzb&` malformation some Newznab indexers emit. */
 function normalizeUrl(url: string): string {

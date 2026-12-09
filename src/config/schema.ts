@@ -48,7 +48,7 @@ export interface ConfigData {
    */
   baseUrl?: string;
   /**
-   * The address a player last reached Codename Kaiju's add-on at (#568: the manifest, the stream lists, the plays), such as
+   * The address a player last reached Codename Kaiju's add-on at (the manifest, the stream lists, the plays), such as
    * "http://192.168.1.20:1337"; never localhost. The address warning compares it with the Install page's link.
    */
   playerAddress?: string;

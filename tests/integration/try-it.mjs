@@ -189,7 +189,7 @@ const scenarios = [
       const refused = offerMario({ backend: w.backend, indexer: w.refusing }, [{ kind: 'refused' }, { kind: 'refused' }], { top: 60 });
       const [played] = offerMario(w, [{ kind: 'healthy' }]);
       const before = w.refusing.grabbedTags.length;
-      // One Source at a time, a tuning number (#556: env, with the dev switch on): the second refused one is passed by.
+      // One Source at a time, a tuning number (env, with the dev switch on): the second refused one is passed by.
       const dev = w.configData.devDiagnostics;
       w.configData.devDiagnostics = true;
       process.env.PLAY_CANDIDATE_COUNT = '1';

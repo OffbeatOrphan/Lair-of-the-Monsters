@@ -156,7 +156,7 @@ export function isCompressedArchive(subject: string): boolean {
   }
 
   // Check for multi-part RAR files: .r00, .r01, .r02, etc., and past .r99 .s00, .s01 ... (so the pass rule sees every
-  // part of such a set, #530 review)
+  // part of such a set)
   if (/\.r\d{2,3}$/.test(filename) || /\.s\d{2}$/.test(filename)) {
     return true;
   }

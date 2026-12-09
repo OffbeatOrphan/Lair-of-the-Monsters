@@ -178,7 +178,7 @@ export function createPlayStreamRoutes(deps: PlayDeps): Router {
     };
   }
 
-  /** The buffer of the one delivery (#334: fixed, no setting): 128 MB, half of it each stage's. */
+  /** The buffer of the one delivery (fixed, no setting): 128 MB, half of it each stage's. */
   const STREAM_BUFFER_BYTES = deps.videoProxy?.bufferBytes ?? 128 * 1024 * 1024;
   /** How long an upstream request may go without data before it is given up as quiet. */
   const UPSTREAM_QUIET_MS = deps.videoProxy?.upstreamQuietMs ?? 30_000;

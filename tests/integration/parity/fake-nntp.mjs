@@ -169,7 +169,7 @@ export async function startFakeNntp({ articles = new Map(), delayMs = 0 } = {}) 
   let refusingLogins = false; // see `refuseLogins`
   const nextLogins = []; // see `answerLogins`
   // The order the server saw its events in: every event's place (the `*Seq` fields, `seq`) comes from one count, so two
-  // events in the same millisecond still have an order (`Date.now()` alone ties them, #354, #585).
+  // events in the same millisecond still have an order (`Date.now()` alone ties them).
   let seq = 0;
   const slowed = new Map(); // id prefix -> ms (Infinity: held, see `slow`)
   let held = []; // { id, reply } of asks held until their prefix is slowed less

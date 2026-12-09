@@ -70,7 +70,7 @@ export function deduplicateByIndexerContent(allResults: any[]): any[] {
 }
 
 /** One release of one indexer, whatever link or date format it came with (deduplicateByIndexerContent's key; Kaiju
- *  Search's merge uses it too, #285). */
+ *  Search's merge uses it too). */
 export function indexerContentKey(r: { indexerName?: string; title?: string; size?: number; pubDate?: string }): string {
   const pubMs = r.pubDate ? Date.parse(r.pubDate) : 0;
   const pubKey = isNaN(pubMs) ? (r.pubDate || '') : pubMs;

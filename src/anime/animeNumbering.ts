@@ -30,7 +30,7 @@ export interface Absolute { number: number; counted: boolean }
  * (TVDB's count, then Cinemeta's) plus the episode, a first season's episode itself when no count is known. A count
  * misses what TVDB files in season 0 (One Piece's 2013 special is absolute 590, so every One Piece episode after it
  * counts one short: S23E24 counts 1178, TVDB and fansubs say 1179), so a counted number is asked but is no proof that a
- * release is the episode (r2-1).
+ * release is the episode.
  */
 export function absoluteOf(n: { season?: number; episode?: number; absoluteEpisodeNumber?: number; tvdbPriorSeasonsCount?: number; priorSeasonsEpisodeCount?: number }): Absolute | undefined {
   if (n.season === undefined || n.episode === undefined) return undefined;

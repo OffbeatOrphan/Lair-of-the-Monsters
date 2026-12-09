@@ -27,7 +27,7 @@ test('a trace around work that holds the loop shows its CPU, the loop delay and 
   assert.ok(t.heap_mb > 0);
 });
 
-// A busy machine really does hold an idle process up (#625: elu 1 and 55 ms of loop delay around a plain wait), so an
+// A busy machine really does hold an idle process up (elu 1 and 55 ms of loop delay around a plain wait), so an
 // idle trace has no fixed limits. The same meters are read just outside and just inside the trace instead: its numbers
 // lie between the two however late the process ran.
 test('a trace around idle waiting shows the CPU and loop use of that wait only', async () => {

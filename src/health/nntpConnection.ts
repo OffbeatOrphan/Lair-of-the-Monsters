@@ -147,7 +147,7 @@ const limiter = new ConnectionLimiter();
 
 /**
  * Keep the most health-check connections held at once (every check's, Unscramble's too, idle pooled ones included: the
- * limiter's count) from now until `close()`, which gives that peak and the cap (#379, spec #369: the Connection split
+ * limiter's count) from now until `close()`, which gives that peak and the cap (the Connection split
  * starts from what the checks really use). Measuring only: it changes no slot.
  */
 export function connectionPeak(): { close: () => { peak: number; cap: number } } {

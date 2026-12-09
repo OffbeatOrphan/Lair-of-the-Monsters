@@ -13,7 +13,7 @@
  * An earlier start's file is removed before Codename Kaiju listens, so a file there always stands for this start. Compose
  * starts AltMount beside Codename Kaiju, and the built-in AltMount takes Codename Kaiju's streams only once Codename Kaiju has set it
  * up, so AltMount is asked again (after 1 s, then twice as long each time, at most 15 s apart) until it is reached or
- * for ATTEMPT_FOR_MS; the file is rewritten after each try. The provider is tried again the same way (#616: a short
+ * for ATTEMPT_FOR_MS; the file is rewritten after each try. The provider is tried again the same way (a short
  * network fault, or a provider still counting the old AltMount's connections, must not undo a good update), except a
  * username or password it rejected, which is sent once; or once more after REJECTED_AGAIN_MS, when its words do not say
  * that the login is wrong ("481 Already logged in"). No more than that: a provider could lock the account. So "failed"

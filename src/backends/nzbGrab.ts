@@ -52,7 +52,7 @@ export async function grabNzb(
   let nzbContent = getCachedNzbContent(nzbUrl);
   let freshlyDownloaded = false;
   let downloadStart = 0;
-  let downloadMs: number | undefined; // the indexer's download time, kept with the grab (#300: the fastest indexer)
+  let downloadMs: number | undefined; // the indexer's download time, kept with the grab (the fastest indexer)
   if (nzbContent) {
     console.log(`${logPrefix}  \u{1F4BE} Using cached NZB from health check (${nzbContent.length} bytes)`);
   } else {

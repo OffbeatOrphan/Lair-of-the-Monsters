@@ -113,7 +113,7 @@ export const backupFields = (b: BackupAsked): BackupFields => ({ backup: b.backu
 export interface IndexerSearchOptions {
   onAnswer?: OnAnswer;
   /** Whether these Sources hold a sure one the list keeps (the list's rule, listRule.ts, #449; Kaiju Search's list
-   *  deadline, #301): the backups are asked only when the others' do not. */
+   *  deadline): the backups are asked only when the others' do not. */
   holdsSure: (sources: any[]) => boolean;
   /** Told once whether the backups were asked, as soon as it is known. */
   onBackup?: (asked: BackupAsked) => void;
@@ -175,7 +175,7 @@ export function indexerSearch(ctx: SearchContext, opts: IndexerSearchOptions): P
       }
     }
     // One miss forgets it: the remembered way was asked, answered, and found nothing. A search an indexer did not
-    // answer (a timeout, an error) is no miss (r2-3).
+    // answer (a timeout, an error) is no miss.
     if (ctx.remembered && memory.asked() && memory.answered() && !results.some(r => (r.foundBy ?? []).some(isMemoryWay))) {
       forgetSearchWay(ctx.remembered.show, 'it found nothing');
     }

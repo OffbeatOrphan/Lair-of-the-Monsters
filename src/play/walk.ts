@@ -7,7 +7,7 @@
  *
  * Its rules, all here:
  * - At most `inFlight` Sources are walked at once (candidateCount); one that fails is replaced once, by the next
- *   Source of the list not remembered dead (#228: a failed grab used to be replaced twice).
+ *   Source of the list not remembered dead (a failed grab used to be replaced twice).
  * - Only a Source the check found healthy is handed to the Backend, one at a time: the first in list order that goes
  *   before every one still walked above it. Only the Source being played is prepared.
  * - A ready Source goes before one above it, ready or not, when it is its Gemini (gemini.ts), or when the NZB above has
@@ -39,7 +39,7 @@
 
 import { shiftPlaces } from './lateSources.js';
 
-/** How long a ready Source waits for a better one's NZB, from when that NZB was asked for (#658; the owner set 15 s for
+/** How long a ready Source waits for a better one's NZB, from when that NZB was asked for (the owner set 15 s for
  *  it, 30 s being the NZB's own limit, nzbGrab.ts). */
 export const NZB_WAIT_MS = 15_000;
 

@@ -147,7 +147,7 @@ const scenarios = [
     run: async w => withTmdb(w, async () => {
       assert.deepEqual([...w.animeLists.asked].sort(), [...LIST_DOWNLOADS].sort(), 'every offline list came from the fake lists');
       // Frieren S01E05: the lists' Kitsu title, "Sousou no Frieren", names it, its top 3 other names after it:
-      // TMDB's English name, then the names given most (r2-6): the two romanisations both TMDB (for one country
+      // TMDB's English name, then the names given most: the two romanisations both TMDB (for one country
       // each) and Manami give.
       const anime = await asked(w, 'series', 'tt22248376:1:5');
       const frierenNames = ['Sousou no Frieren', 'Frieren Beyond Journeys End', 'Soso no Frieren', 'Soso no Furiren'];
@@ -356,7 +356,7 @@ const scenarios = [
         try { return await timed(w, type, id); } finally { source.up(); }
       };
       // Cinemeta down: Money Heist named by TMDB, the one place left that knows it: TVDB's capture is hidden, and
-      // the offline anime lists do not know it (they name Dragon Ball Super by its Kitsu title whatever TMDB says, r2-9).
+      // the offline anime lists do not know it (they name Dragon Ball Super by its Kitsu title whatever TMDB says).
       const unhide = w.tvdb.hide('tt6468322');
       let noCinemeta;
       try { noCinemeta = await down(w.cinemeta.source, 'series', 'tt6468322:1:3'); } finally { unhide(); }
@@ -397,7 +397,7 @@ const scenarios = [
   {
     // #383: an anime is asked by its main name (the lists' Kitsu title) and at most 3 other names, the most common first:
     // the English name (TVDB's here), the romaji (the main name already), then the names given most, among as many in
-    // the places' order (r2-6): TVDB's aliases "Frieren of the Funeral" (TMDB's too) and "Frieren" (Manami's too), given
+    // the places' order: TVDB's aliases "Frieren of the Funeral" (TMDB's too) and "Frieren" (Manami's too), given
     // as often as TMDB's and Manami's romanisations ("Sósó no Frieren", "Sōsō no Furīren"), which rank after them. A
     // release named by any other name of the title is sure, by the name asked by or, found by its IMDb id, by one not
     // asked by ("Soso no Furiren", a name no asked one is part of); one naming another episode is not. Found-by names
@@ -424,7 +424,7 @@ const scenarios = [
   },
   {
     // #384: an anime episode is asked by its number counted straight through from the first search, beside SxxEyy,
-    // even when SxxEyy found a Source. Only TVDB's own absolute number is proof (r2-1): a number counted from the seasons
+    // even when SxxEyy found a Source. Only TVDB's own absolute number is proof: a number counted from the seasons
     // before misses what TVDB files in season 0 (One Piece's 2013 special is absolute 590), so One Piece S23E24, 1154
     // episodes before season 23 on Cinemeta and TVDB, counts 1178 where TVDB and fansubs say 1179. Without TVDB the
     // counted 1178 is asked and a release numbered so stays a maybe; with TVDB, S23E25 is asked by TVDB's 1180 (not the
@@ -468,7 +468,7 @@ const scenarios = [
   },
   {
     // #384: Search Flow's extra proof by the number. A fansub release whose number is the absolute episode (TVDB's own:
-    // a counted one is no proof, r2-1), or its cour's own episode under the cour's name, is sure; one whose number is
+    // a counted one is no proof), or its cour's own episode under the cour's name, is sure; one whose number is
     // another episode is not.
     name: 'a release with the right absolute number is sure, a wrong one is not',
     run: async w => withTvdb(w, async () => {
@@ -782,7 +782,7 @@ const scenarios = [
     }),
   },
   {
-    // Spec review a2 (#383: "TVDB's and TMDB's names are no longer skipped for anime"): an anime's TMDB alternative
+    // Spec review a2 ("TVDB's and TMDB's names are no longer skipped for anime"): an anime's TMDB alternative
     // titles are among its other names. Chainsaw Man (S01E06, the TMDB key): TMDB's romanised "Chensō Man" (Japan,
     // Poland), which no other place gives, is asked by, and what it finds is sure, found-by naming TMDB.
     name: 'an anime\'s TMDB alternative titles are among its other names',
@@ -797,7 +797,7 @@ const scenarios = [
     }),
   },
   {
-    // r2-6: the 3 slots go to other names, the most common first ("the names fansubs actually post it under", story 1):
+    // r2-6: the 3 slots go to other names, the most common first ("the names fansubs actually post it under"):
     // a spelling of the main name is none (Spy x Family's "SPY × FAMILY", `×` for `x`), and among names as many places
     // give, the shortest does not win (Dragon Ball Super's "db s6", One Piece's "OneP" and "OP TV": abbreviations
     // Manami alone gives). With the TMDB and TVDB keys, as the owner's setup has them.

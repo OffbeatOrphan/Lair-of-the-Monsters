@@ -39,14 +39,14 @@ export interface FlowTitle {
   knownNames?: string[];
   /** An anime episode's numbers, each with the names it goes with: its number counted straight through with the
    *  title's names, its own cour's with that cour's name. A release whose name is followed by its number is kept, and
-   *  sure (extra proof) unless the number was `counted` from the seasons before it rather than TVDB's own (r2-1), or
+   *  sure (extra proof) unless the number was `counted` from the seasons before it rather than TVDB's own, or
    *  the name is a subtitle name of the title (`isSubtitleName`). */
   numbers?: FlowNumber[];
   /** Where each other name came from (the title lookup's Other names): Search memory keeps it with the name. */
   origins?: Record<string, NameFrom>;
   /** The way Search memory holds for the show, as this search asks it: its name and numbering, and for a way by
    *  number the number asked (`episode`; `counted` when not TVDB's own). Its finds are sure unless their name says
-   *  another season or episode, the remembered name one of the title's names for that (r2-2). */
+   *  another season or episode, the remembered name one of the title's names for that. */
   remembered?: { name: string; numbering: Numbering; episode?: number; counted?: true };
 }
 
@@ -157,7 +157,7 @@ function after(rel: string[], name: string[]): number[] {
 const AKAS = [[], ['aka'], ['a', 'k', 'a']]; // what may join two of a title's names
 
 /**
- * Whether a name that starts at release word i starts a name of its own, not the end of a longer one (#417: `Call.Me.by
+ * Whether a name that starts at release word i starts a name of its own, not the end of a longer one (`Call.Me.by
  * .Your.Name.2017` is not Your Name, `Taxi.Whats.Your.Name.2016` neither). It does when it is the first word, comes
  * after a bracket or quote (`[pcela] Your Name.`, `}Akira`), after a dash with a space beside it (`req 96401 -
  * Pushing.Daisies`), after a one-word group tag joined by a dash (`MegaMTBB-Kimi no Na wa`, `4kdvs-the.hitcher`), or
@@ -207,7 +207,7 @@ const two = (n: number) => String(n).padStart(2, '0');
  * when the release is a season pack, or its air date), past only show tags, years and TVDB numbers. The title's other
  * names are tried when its name does not fit. Answers word for word as quickcheck.right_title does (`ok` and `why`);
  * `fits` says what fits when it passes; `against`, that the name says another year, season or episode (no extra proof
- * makes it sure, #286).
+ * makes it sure).
  */
 export function strictMatch(release: string, title: FlowTitle): { ok: boolean; why: string; fits?: string; against?: true } {
   const rel = words(release);
@@ -405,7 +405,7 @@ function rememberedOf(ctx: Parameters<typeof flowTitleOf>[0]): Pick<FlowTitle, '
 }
 
 /** An anime episode's numbers with the names each goes with: counted straight through with every name of the
- *  title (`counted` when not TVDB's own, r2-1), its own cour's episode with the cour's name. */
+ *  title (`counted` when not TVDB's own), its own cour's episode with the cour's name. */
 function numbersOf(ctx: Parameters<typeof flowTitleOf>[0], otherNames: string[], knownNames: string[]): Pick<FlowTitle, 'numbers'> {
   const { absolute, counted, own } = ctx.animeNumbers ?? {};
   const numbers: FlowNumber[] = [
@@ -486,8 +486,8 @@ function isSubtitleName(name: string, title: FlowTitle): boolean {
 }
 
 /**
- * The title's numbers that prove a release is the episode: not one counted from the seasons before it (r2-1), each
- * with the names it proves with, its subtitle names left out (#535: a number after one proves nothing). With
+ * The title's numbers that prove a release is the episode: not one counted from the seasons before it, each
+ * with the names it proves with, its subtitle names left out (a number after one proves nothing). With
  * `subtitles`, each with only the subtitle names left out, for the why of a maybe. A cour's own number keeps its cour's
  * name either way, though that name is the show's name with more words ("Spy x Family Part 2"): it is that cour's, not
  * one of the title's names (the owner kept this exception on 2026-12-03, on #530's review).
@@ -499,7 +499,7 @@ function proofNumbers(title: FlowTitle, subtitles = false): FlowNumber[] {
 
 /**
  * Whether a release's name says another season or episode than the title's, so that no proof makes it sure: the
- * strict rule's `against`, the name Search memory holds for the show one of the title's names for it (r2-2: a show
+ * strict rule's `against`, the name Search memory holds for the show one of the title's names for it (a show
  * that is not anime asks by a remembered name it does not otherwise ask by); or, for an episode, an episode marker
  * anywhere in it none of which is the episode, after a fansub's number too (`Show - 14 [S02E02]`, r2-12: the strict
  * rule reads the markers only when one follows a name).
@@ -514,8 +514,8 @@ function saysAnother(release: string, title: FlowTitle): boolean {
 
 /**
  * Search memory's proof: the way it holds for the show found the Source, and the Source's name says no other
- * season or episode (`against`, r2-2). A way by number proves only a name followed by the number it asked, and never a
- * number counted from the seasons before (r2-1): the strict rule reads no `E05` or `- 05`.
+ * season or episode (`against`). A way by number proves only a name followed by the number it asked, and never a
+ * number counted from the seasons before: the strict rule reads no `E05` or `- 05`.
  */
 function memoryProves(source: FlowSource, title: FlowTitle, against: boolean): boolean {
   const m = title.remembered;
@@ -526,7 +526,7 @@ function memoryProves(source: FlowSource, title: FlowTitle, against: boolean): b
 
 /** The number Search memory's way by number asked, with the names it proves with: the remembered name and the
  *  title's, its subtitle names left out, or with `subtitles` only those. None for another way, or a number
- *  counted from the seasons before (r2-1). */
+ *  counted from the seasons before. */
 function memoryNumbers(title: FlowTitle, subtitles: boolean): FlowNumber[] {
   const m = title.remembered;
   if (!m || (m.numbering !== 'absolute' && m.numbering !== 'own') || m.episode === undefined || m.counted) return [];
@@ -566,7 +566,7 @@ function listProof(source: FlowSource, title: FlowTitle, loose: boolean, against
  * searchers dropped what Search Flow drops (`nameKeeps`), and a result found by ID, which no name rule drops, is marked
  * too; one neither rule fits by its name is a maybe that says so. A maybe with extra proof is sure, with the
  * proof (`proof`) and why, and its name's why after it, except one only a film's last search keeps (the yearless film
- * rule, #345): it stays a maybe. A maybe whose number follows only a subtitle name says so. New objects; the
+ * rule): it stays a maybe. A maybe whose number follows only a subtitle name says so. New objects; the
  * list's order is kept.
  */
 export function markSources<T extends FlowSource>(sources: T[], title: FlowTitle): Marked<T>[] {
@@ -609,7 +609,7 @@ export function sureFirst<T extends { flow?: FlowMark['flow']; foundBy?: readonl
 }
 
 /**
- * The name a release of an episode is posted under, when it is not the title's main name in its season (#387, Search
+ * The name a release of an episode is posted under, when it is not the title's main name in its season (Search
  * memory): another name of the title (asked by or not) in its season, or a name followed by the episode's number,
  * counted straight through or in its own cour. None for a film, or a release the main name in its season fits.
  */

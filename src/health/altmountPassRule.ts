@@ -55,7 +55,7 @@ export function whyAltMountCannotStream(info: ArchiveInfo | null, names: Archive
   if (info.hasNestedArchive) return 'Nested archive';
   if (info.format === 'zip') return 'ZIP archive';
   // AltMount v0.4.0 streamed a stored RAR4 set named `.partNN.rar` and one named `.rar` + `.rNN` (probe of 2026-12-03
-  // on its test copy, #536), and refused a Scrambled one ("all files failed validation"); Unscramble reads RAR5 only.
+  // on its test copy), and refused a Scrambled one ("all files failed validation"); Unscramble reads RAR5 only.
   if (info.format === 'rar4' && !properlyNamedRarSet(names.parts)) return 'RAR4 archive';
   // AltMount v0.4.0 refused a video cut into `.mkv.001`, `.002` ... at once ("no files with allowed extensions found").
   if (info.format === 'unknown' && isPlainPiece(names.checked)) return 'Video cut into plain pieces: AltMount refuses them';
@@ -73,7 +73,7 @@ export function whyAltMountCannotStream(info: ArchiveInfo | null, names: Archive
  * NxNN; with neither, a season token plus an episode token. A name that gives the
  * episode as SSEE / SSEEE with no E (`The.Wire.S0407...mkv`) is read as season 40
  * with no episode, so the file is never served (Casebook altmount-ssee-episode-names,
- * proved by the Drill-down 2026-12-01T021148Z-drill-down, #315). Reported upstream
+ * proved by the Drill-down 2026-12-01T021148Z-drill-down). Reported upstream
  * as kipsilabs/altmount#1096: this refusal is lifted only when a check or a
  * drill-down shows a later AltMount reading SSEE ("What AltMount streams changes
  * only on evidence", rules.md).

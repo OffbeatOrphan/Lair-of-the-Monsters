@@ -28,7 +28,7 @@ export const PLAY_TIME_BOUNDARIES = ['Fake indexer answers every search with the
  * `Infinity` holds every answer until it is slowed less, which sends the held ones at once, so a test orders events
  * by it rather than by the clock. Each search's `answered` says when its answer went out.
  * `names` lists each search by name as asked ({ t, q, season, ep }), so a scenario sees the names Codename Kaiju asked by.
- * Each search's `ua` is the User-Agent it came with (#555: indexers see `Codename-Kaiju/<version>`).
+ * Each search's `ua` is the User-Agent it came with (indexers see `Codename-Kaiju/<version>`).
  * `refuseSearches(how)` answers every search so from then on (`{ status: 500 }`, or `{ status: 200, body }` with a
  * Newznab error payload, such as "limit reached"), still counting it in `searches`; undefined answers again.
  * `answerCaps(xml)` answers `t=caps` with these caps (not counted as a search); without it a caps request is a search.

@@ -1,6 +1,6 @@
 // Unscramble: when it can't finish, the original NZB
 // comes back with the reason; properly named and non-RAR Sources (a 7z set
-// included, #193) cost no reads; the time limit and the health-check connection cap hold.
+// included) cost no reads; the time limit and the health-check connection cap hold.
 // Run: npm run test:unit
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';

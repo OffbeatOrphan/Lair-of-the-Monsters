@@ -101,7 +101,7 @@ test('what names no episode and is not marked an extra passes as before', async 
   }
 });
 
-// One archive's list is never the whole release's when the NZB holds several archive sets (#461 review, #346's "only on
+// One archive's list is never the whole release's when the NZB holds several archive sets (#346's "only on
 // clear evidence"; one set is not always enough either, #617, health-archive-sets.test.ts): a season pack posted as one archive per episode, or with an Extras archive first, is checked on the
 // first archive only, so it passes as before.
 /** A season pack of one RAR5 set or one 7z per episode, E01 first; each holds Show.S01E01...mkv (make.sh). */

@@ -54,8 +54,7 @@ export interface ResolvedTitleInfo {
   /** Air date of the targeted episode in `YYYY-MM-DD` form, when TVDB has it. Used by the alias fallback to send date-formatted queries (e.g. `Jimmy Fallon 2024.05.21`) for shows whose releases are dated rather than season/episode-numbered. */
   episodeAired?: string;
   /** When a source of this lookup missed its limit: resolves once each has answered or failed, true when one
-   *  brought facts, which are kept for the title's next request; a list asked without them is then searched again
-   *  (story 15, r2-5). */
+   *  brought facts, which are kept for the title's next request; a list asked without them is then searched again. */
   lateFacts?: Promise<boolean>;
 }
 
@@ -176,7 +175,7 @@ async function askTmdb(type: string, imdbId: string): Promise<TmdbFacts | null> 
   if (type !== 'movie') {
     const named = await resolveTitleFromTmdb(imdbId, 'series');
     // A foreign show's alternative titles, in case TVDB gives no answer, and an anime's, among its other names
-    // (#383: TMDB's names are no longer skipped for anime; an anime's original language is Japanese).
+    // (TMDB's names are no longer skipped for anime; an anime's original language is Japanese).
     if (!named || !isForeign(named.original)) return named;
     return { ...named, alternativeTitles: await resolveTvAlternativeTitlesFromTmdb(imdbId) };
   }
@@ -380,7 +379,7 @@ export async function resolveTitle(
       }
     }
   }
-  // The main name is in Latin letters (rules.md "Names are searched in Latin letters only"): when the best place named
+  // The main name is in Latin letters: when the best place named
   // the title only in another script (TVDB with no English translation), the first Latin name a place gives takes its
   // place, Cinemeta's, then TMDB's; the native one is only Search Flow's proof.
   if (resolvedTitle && !inLatinLetters(resolvedTitle)) {
@@ -448,7 +447,7 @@ export async function resolveTitle(
   }
 
   // Detect remakes — check if another show shares the same title (for text search filtering). TVDB's search by the
-  // name is asked once the name is known, within what is left of the lookup's one 2 s (story 12, owner's pick of
+  // name is asked once the name is known, within what is left of the lookup's one 2 s (owner's pick of
   // 2026-12-02): a slow search costs the list nothing past the limit, and its late answer is kept for the title's next
   // request, as every source's.
   // Empty/whitespace title can happen when both Cinemeta and TVDB fail to

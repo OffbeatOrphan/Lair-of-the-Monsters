@@ -329,7 +329,7 @@ export async function resolveTvAlternativeTitlesFromTmdb(imdbId: string): Promis
   }
 }
 
-/** A film's alternative titles on TMDB, recorded by resolveRuntimeFromTmdb, each as often as TMDB lists it (#386: the
+/** A film's alternative titles on TMDB, recorded by resolveRuntimeFromTmdb, each as often as TMDB lists it (the
  *  most given first); [] when it has none or was not asked. */
 export function getCachedAlternativeTitles(imdbId: string): string[] {
   return idCache.get<string[]>(`altTitles:tmdb:${imdbId}`) ?? [];

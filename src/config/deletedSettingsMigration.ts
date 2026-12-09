@@ -21,7 +21,7 @@ const DELETED: Record<string, string[]> = {
     'priorityMoviesTimeoutSeconds', 'priorityTvTimeoutSeconds', 'prioritySeasonPackTimeoutSeconds',
     'speedMoviesTimeoutSeconds', 'speedTvTimeoutSeconds', 'speedSeasonPackTimeoutSeconds'],
   // The old global search methods (Kaiju Search, #285: every indexer is asked by ID and by name at once).
-  // The priority dedup (#299: an upload on several indexers is one Release).
+  // The priority dedup (an upload on several indexers is one Release).
   searchConfig: ['movieSearchMethod', 'tvSearchMethod', 'useTextSearchForAnime', 'indexerPriorityDedup',
     // The search switches, fixed at today's defaults (searchSwitches.ts), and the dead anime title switch.
     'includeSeasonPacks', 'seasonPackPagination', 'seasonPackAdditionalPages', 'skipAnimeTitleResolve', 'urlDedup', 'junkFilter',

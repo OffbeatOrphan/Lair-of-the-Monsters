@@ -3,7 +3,7 @@
 // own Version into `config/startup-check.json`, for the helper to read after an update. The provider's login is
 // "logged in", "failed" or "not set up" (a pass). A file from an earlier start never stands for this one. It never
 // searches an indexer or plays a title, and nothing new listens on the network: the helper only reads the file.
-// In a check's order (rule "Codename Kaiju is tested in a check's order"): the real server process (dist/server.js) starts
+// In a check's order: the real server process (dist/server.js) starts
 // before anything listens on AltMount's address (compose starts both at once), with the fake AltMount and the fake
 // news server; its config folder is kept from one start to the next.
 import assert from 'node:assert/strict';

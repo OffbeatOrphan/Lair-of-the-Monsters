@@ -21,7 +21,7 @@
  * Its reads also find a part whose first article is missing, and the set is
  * then not uploaded: AltMount reads each volume's first article when it
  * imports, and a STAT cannot see one whose body is gone. The Play-time check
- * reads none of them but the one its header read takes (#411: reading them all
+ * reads none of them but the one its header read takes (reading them all
  * cost every Scrambled RAR set's check up to 15 s). Every volume read is kept
  * 10 minutes, so a retry reads only what is left.
  */
@@ -415,7 +415,7 @@ class FirstArticleReader {
 
   /**
    * Volume per part, or why a part couldn't be read (its `why` names the part). A fact about the post (a missing
-   * article, a part that isn't RAR5) is the answer at once: the reads under way are not waited for (#411; `stop()` cuts
+   * article, a part that isn't RAR5) is the answer at once: the reads under way are not waited for (`stop()` cuts
    * them off), since waiting cost their time and, past the time limit, the fact itself. After a read-error no new part
    * is read, but the reads under way finish, and a fact among them is the answer rather than the read-error, which says
    * nothing about the post.
@@ -453,7 +453,7 @@ class FirstArticleReader {
   /**
    * One first article's RAR5 volume number (a volume read in the last 10 minutes is not read again), each provider
    * asked in turn. Missing only when every provider said so, a 430 or no data, asked twice back to back and then
-   * once more after a pause on another connection (#463: a 430 can last a moment). A provider whose read failed (a
+   * once more after a pause on another connection (a 430 can last a moment). A provider whose read failed (a
    * connection error, or an answer other than 430) makes it a read-error, since that provider may still hold it. Read
    * on the reader's `held` connection to each provider.
    */

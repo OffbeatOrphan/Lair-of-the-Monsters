@@ -7,7 +7,7 @@
  * then the romaji (Manami's title), then the names given most (once by each place, by TMDB once per country that
  * gives it, as for a foreign title), among as many in the order the places give them (TVDB's aliases, TMDB's
  * alternative titles, Manami's synonyms), never the shortest first: that took Manami's abbreviations ("OneP", "db s6"),
- * which no release is named by (r2-6). A name is one spelling: two that differ only in
+ * which no release is named by. A name is one spelling: two that differ only in
  * accents, case or punctuation are one ("Sōsō no Frieren", "Soso no Frieren"), the first place that gave it its
  * origin; a spelling of the main name is not another name ("SPY × FAMILY" for "Spy x Family", TVDB's "One Piece
  * (1998)"). Only names in Latin letters of 4 or more count: a release is named in them ("葬送のフリーレン" or "sl" finds
@@ -35,12 +35,12 @@ export interface TaggedName extends OtherName { ask: NameAsk }
 export interface OtherNames {
   list: TaggedName[];
   /** Whether the asked names are asked from the start, beside the main name (an anime's; a foreign title's TMDB
-   *  names, #386), rather than only when the main name finds nothing. */
+   *  names), rather than only when the main name finds nothing. */
   atOnce: boolean;
   /** An anime's later season or cour as AniList names it: its entry's romaji and the episode in it, asked in
    *  that numbering ("Sousou no Frieren 2nd Season 05"). */
   anilistSeason?: { name: string; episode: number };
-  /** No place gives the title a name in Latin letters (rules.md "Names are searched in Latin letters only"): it has no
+  /** No place gives the title a name in Latin letters: it has no
    *  name ingredient, and is asked by every ID ingredient it has, at once. */
   nameless?: true;
 }
@@ -67,7 +67,7 @@ export function originsOf(names: OtherNames | undefined, main: string, remembere
  * only Search Flow's proof. The names as they are when it is the main name or asked already, when they are not asked
  * at once (Kaiju Search asks the remembered way on its own then), or when it is a cour's own numbering: the cour's
  * query is asked anyway, and its name is no name of the title's for its season or its number counted straight
- * through (review 4, spec c2: "Part 2 - 15" is the cour's 15th, not absolute 15).
+ * through ("Part 2 - 15" is the cour's 15th, not absolute 15).
  */
 export function withRemembered(names: OtherNames, main: string, way: RememberedWay | undefined): OtherNames {
   if (!way || way.name === main || !names.atOnce || way.numbering === 'own' || namesAsked(names, 'asked').includes(way.name)) return names;

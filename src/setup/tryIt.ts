@@ -1,6 +1,6 @@
 /**
  * Setup's Try it (GLOSSARY Try it): a showing with no Player, as a press of Pulse Hunt would be. Codename Kaiju
- * searches a well-known title by itself, as a Player's list would (#449: the list's own rule), and hunts down that list
+ * searches a well-known title by itself, as a Player's list would (the list's own rule), and hunts down that list
  * with Pulse Hunt's own hunt (`playEntryFromCandidates`, the same code, not a copy): a few Sources at a time, sure first,
  * the same 30 grabs and refusing-indexer skip; the first healthy Source is handed to AltMount and Try it waits for its
  * video's first bytes, hunting on when AltMount refuses one. Its dead and ready marks are kept as any showing's, the

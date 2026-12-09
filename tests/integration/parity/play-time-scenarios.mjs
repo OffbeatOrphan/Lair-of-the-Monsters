@@ -248,7 +248,7 @@ async function withEnv(vars, fn) {
 }
 
 /** Run fn with these tuning numbers set through their env and the dev switch on, as a test copy has it (they work only
- *  with it on, #556), then put the suite's back. */
+ *  with it on), then put the suite's back. */
 async function withTuning(w, vars, fn) {
   if (Object.keys(vars).length === 0) return fn();
   const savedDev = w.configData.devDiagnostics;
@@ -1117,7 +1117,7 @@ export const playTimeScenarios = [
   {
     // A Walk ends when another title's list is asked for: once a press's video has arrived, its Walk's
     // leftover checks (here of a lower Source) are stopped as the next title's list request arrives, before its
-    // search starts, so they don't compete with it for connections (#219: Night Moves into Upstream Color). The video
+    // search starts, so they don't compete with it for connections (Night Moves into Upstream Color). The video
     // already playing goes on being served.
     id: 'a-newer-list-request-stops-a-played-walks-leftover-checks',
     async run(w) {
@@ -1257,7 +1257,7 @@ export const playTimeScenarios = [
   },
   {
     // A player that left while its list entry was preparing gets nothing, so nothing was played: no `played` line
-    // (the checks read a visit's played Source from it, story 29). No Head start, so only the list entry prepares.
+    // (the checks read a visit's played Source from it). No Head start, so only the list entry prepares.
     id: 'a-player-that-left-writes-no-played-line',
     run: w => withSettings(w, { whenToResolve: 'on-tile-selection' }, async () => {
       const { id, sources } = offerMovie(w, [{ tag: 'left-a' }]);
@@ -2445,9 +2445,9 @@ export const goBackReadyScenarios = [
 ];
 
 /**
- * A Scrambled RAR set's first articles: one missing (#403: Pan's Labyrinth, drill-down
+ * A Scrambled RAR set's first articles: one missing (Pan's Labyrinth, drill-down
  * 2026-12-01T133841Z-before-381-pans-labyrinth), what the Play-time check reads of them and how Unscramble reads them
- * (#411: its drill-down after #403, 2026-12-01T152238Z-drill-down), played through the Play entry on the set captured
+ * (its drill-down after #403, 2026-12-01T152238Z-drill-down), played through the Play entry on the set captured
  * there (tests/fixtures/nzbs/scrambled-set-framestor.nzb: 139 parts `.10` to `.148`). They run in a suite of their own
  * (parity-scrambled-set.mjs), since the Play-time check's suite is near its 120 s.
  */
@@ -2558,7 +2558,7 @@ export const scrambledSetScenarios = [
   {
     // Lead D, the drill-down's own case: part .19's first article answers a STAT (223) but not a BODY (430), as on
     // Newshosting, where AltMount said "first article is missing" and the live STAT of every article found all. The
-    // check reads no part's first article (#411: reading them all cost every Scrambled RAR set's check up to its 15 s),
+    // check reads no part's first article (reading them all cost every Scrambled RAR set's check up to its 15 s),
     // so it passes the set on its samples; Unscramble, which reads every part's first article to put the set in order,
     // finds .19's missing, asked twice and once more after a pause on another connection: nothing is uploaded,
     // the set is dead, and the next Healthy Source plays. With the dev switch on, the unscramble line names the read, as
@@ -2603,7 +2603,7 @@ export const scrambledSetScenarios = [
     },
   },
   {
-    // A 430 that lasts a moment (#463: An Officer and a Spy, full check 2026-12-02T135955Z-full-check): part .133's
+    // A 430 that lasts a moment (An Officer and a Spy, full check 2026-12-02T135955Z-full-check): part .133's
     // first article answered 430 twice back to back on one connection, Unscramble called it missing and dropped the
     // Source, and 45 minutes later it read intact. Here part .19's first article answers 430 on its first two asks and is
     // served after. Before calling it missing, Unscramble asks once more after a short pause
@@ -2635,11 +2635,11 @@ export const scrambledSetScenarios = [
     },
   },
   {
-    // The extra ask keeps the reader's slot (#411: the prepare of the Source being played goes first).
+    // The extra ask keeps the reader's slot (the prepare of the Source being played goes first).
     // Five Sources are walked at once and the cap is 3: the four below are grabbed late (3 s), so their checks ask for
     // connections while Unscramble reads, and their STATs are held, so a check that gets a slot keeps it. Part .19's
     // first article answers 430 on its first two asks, and its reads are held until two checks of the Sources below hold
-    // their slots and the cap is full (#585: an event, not a margin of seconds), so checks wait at the cap when the
+    // their slots and the cap is full (an event, not a margin of seconds), so checks wait at the cap when the
     // reader asks it once more on another connection. The reader closes its own connection and opens the new one in the
     // same slot: no waiting check takes it, and the reader does not wait behind one. Before, the closed connection's slot
     // went to the first check in line, and the reader waited for a slot until the checks gave theirs back.
@@ -2700,7 +2700,7 @@ export const scrambledSetScenarios = [
     },
   },
   ...['502 service unavailable', 'cut'].map(third => ({
-    // The extra ask fails another way (#463: "any other failure behaves as today"): part .19's first article answers 430
+    // The extra ask fails another way ("any other failure behaves as today"): part .19's first article answers 430
     // twice, then the third ask is answered 502, or its connection is cut, and 430 again after. The part ends as it did before the extra ask: missing,
     // with the two 430s' reason, so the set is dead at once and the next Healthy Source plays. Before, the third ask's
     // failure made it a read-error, retried with the Walk's other checks stopped, and only the retry found it missing.
@@ -2786,7 +2786,7 @@ export const scrambledSetScenarios = [
   },
   {
     // Lead A after a failed read: Unscramble's read of part .19's first article loses its connection (a read-error, which
-    // says nothing about the Source, retried once with the Walk's other checks stopped, #245), and the retry finds the
+    // says nothing about the Source, retried once with the Walk's other checks stopped), and the retry finds the
     // article gone. Unscramble says missing-article: nothing is uploaded, the set is dead, the next Healthy Source plays.
     id: 'a-first-article-whose-read-fails-and-then-is-missing-is-not-uploaded',
     async run(w) {

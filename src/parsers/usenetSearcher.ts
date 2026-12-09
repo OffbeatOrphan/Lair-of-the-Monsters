@@ -46,7 +46,7 @@ function failureWords(error: any): string {
 
 export class UsenetSearcher {
   public timedOut = false;
-  /** A request of this search got no answer: it timed out or failed (Search memory, r2-3). */
+  /** A request of this search got no answer: it timed out or failed (Search memory). */
   private unanswered = false;
   /** Requests whose reply was read, and why the first failed request failed. */
   private answered = 0;
@@ -54,7 +54,7 @@ export class UsenetSearcher {
 
   constructor(private indexer: UsenetIndexer) {}
 
-  /** A request of this search got no answer (Search memory's miss, r2-3): true when it timed out, false when it failed. */
+  /** A request of this search got no answer (Search memory's miss): true when it timed out, false when it failed. */
   private missedAnswer(error: { code?: string }): boolean {
     this.unanswered = true;
     if (error?.code !== 'ECONNABORTED') return false;
@@ -63,7 +63,7 @@ export class UsenetSearcher {
   }
 
   /** Whether every request of this search was answered (none timed out or failed): only then did a way that found
-   *  nothing miss, so Search memory forgets it (r2-3). */
+   *  nothing miss, so Search memory forgets it. */
   allAnswered(): boolean {
     return !this.timedOut && !this.unanswered;
   }
