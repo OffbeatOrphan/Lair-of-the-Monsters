@@ -94,12 +94,13 @@ const LONG = 160;
 
 /**
  * What failed, for the line: the helper's sentences can hold up to 500 letters of Docker's own words after a ": ". A long
- * one is cut there, but for "Codename: Kaiju 0.1.1 runs again, but: …", which says that the old Version is not all right either.
+ * one is cut there (never at the ": " inside the app's name), but for "Codename: Kaiju 0.1.1 runs again, but: …", which says
+ * that the old Version is not all right either.
  */
 function inShort(failed: string): string {
   if (failed.length <= LONG) return failed;
   const but = /(Codename: Kaiju \S+ runs again, but): /.exec(failed);
-  let words = (but ? failed.slice(0, but.index) : failed).split(': ')[0].trim();
+  let words = (but ? failed.slice(0, but.index) : failed).split(/: (?!Kaiju\b)/)[0].trim();
   if (words.length > LONG) words = `${words.slice(0, LONG)}…`;
   else if (words && !words.endsWith('.')) words += '.';
   return [words, but && `${but[1]} not everything works.`, 'The details are on the Account page.'].filter(Boolean).join(' ');
