@@ -53,7 +53,7 @@
         "A4-ISO-000"
       ],
       "data_policy": "synthetic-only",
-      "actual_observation": "Removed with NzbDAV (#188): the library delete routes no longer exist. Earlier: HEAD led to WebDAV DELETE, failed 503 deletion was deduped; finding F-KF-A4-DELETE-001",
+      "actual_observation": "Removed with NzbDAV (#188): the library delete routes no longer exist. Earlier: HEAD led to WebDAV DELETE, failed 503 deletion was deduped",
       "ci_run": 42366142956
     },
     {
