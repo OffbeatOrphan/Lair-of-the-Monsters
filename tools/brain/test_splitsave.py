@@ -224,6 +224,32 @@ class SaveTest(World):
         self.assertIn('refs/heads/only-here', heads)
         self.assertIn('refs/tags/v0.1.0', heads)
 
+    def test_the_saved_folder_is_the_owners_alone(self):
+        self.save()
+        self.assertEqual(os.stat(self.saved).st_mode & 0o777, 0o700)
+
+
+class VerifyTest(World):
+    def test_a_fresh_save_matches_its_fingerprints(self):
+        self.save()
+        self.assertEqual(self.run_it('verify', self.saved)[0], 0)
+
+    def test_a_changed_missing_or_added_file_is_said_by_name(self):
+        self.save()
+        with open(self.at('repo', 'laptop.bundle'), 'r+b') as f:
+            f.seek(-5, 2)
+            f.write(b'xxxxx')
+        os.remove(self.at('repo', 'github.bundle'))
+        self.write(self.at('repo', 'stray.txt'), 'put here later\n')
+        code, said = self.run_it('verify', self.saved)
+        self.assertEqual(code, 1)
+        for name in ('repo/laptop.bundle', 'repo/github.bundle', 'repo/stray.txt'):
+            self.assertIn(name, said)
+
+    def test_a_folder_with_no_fingerprints_cannot_be_told(self):
+        os.makedirs(self.saved)
+        self.assertEqual(self.run_it('verify', self.saved)[0], 2)
+
 
 if __name__ == '__main__':
     unittest.main()

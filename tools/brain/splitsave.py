@@ -85,13 +85,70 @@ def save_repo(to, finds):
         finds.append("The saved laptop branches are not the laptop's: save again")
 
 
-def save(to):
-    finds = []
-    os.makedirs(to, mode=0o700)
-    save_repo(to, finds)
+SUMS = 'SHA256SUMS'  # `sha256sum -c SHA256SUMS` in DIR reads it too
+
+
+def hash_file(path):
+    h = hashlib.sha256()
+    with open(path, 'rb') as f:
+        for block in iter(lambda: f.read(1 << 20), b''):
+            h.update(block)
+    return h.hexdigest()
+
+
+def files(to):
+    """Every file saved, by its path in DIR, but the fingerprints' own file."""
+    for root, dirs, names in os.walk(to):
+        dirs.sort()
+        for n in sorted(names):
+            rel = os.path.relpath(os.path.join(root, n), to)
+            if rel != SUMS:
+                yield rel
+
+
+def write_sums(to):
+    with open(os.path.join(to, SUMS), 'w') as f:
+        for rel in files(to):
+            f.write(f'{hash_file(os.path.join(to, rel))}  {rel}\n')
+
+
+def check_sums(to, finds):
+    try:
+        with open(os.path.join(to, SUMS)) as f:
+            sums = dict(reversed(ln.rstrip('\n').split('  ', 1)) for ln in f if ln.strip())
+    except (OSError, ValueError) as e:
+        raise CannotTell(f'{to} has no readable {SUMS} ({type(e).__name__})') from None
+    there = set(files(to))
+    for rel in sorted(set(sums) | there):
+        if rel not in there:
+            finds.append(f'{rel} is gone')
+        elif rel not in sums:
+            finds.append(f'{rel} was not saved: it has no fingerprint')
+        elif hash_file(os.path.join(to, rel)) != sums[rel]:
+            finds.append(f'{rel} has changed since it was saved')
+
+
+def tell(finds, done):
     for f in finds:
         print(f)
+    if not finds:
+        print(done)
     return 1 if finds else 0
+
+
+def save(to):
+    finds = []
+    os.makedirs(to)
+    os.chmod(to, 0o700)
+    save_repo(to, finds)
+    write_sums(to)
+    return tell(finds, f'Saved in {to}; every fingerprint matches.')
+
+
+def verify(to):
+    finds = []
+    check_sums(to, finds)
+    return tell(finds, f'{to} still matches its fingerprints.')
 
 
 def main(argv=None):
@@ -99,10 +156,14 @@ def main(argv=None):
     sub = p.add_subparsers(dest='what', required=True)
     s = sub.add_parser('save')
     s.add_argument('--to', default=os.path.join('~', 'kaijuflow-saved', time.strftime('%Y-%m-%dT%H%MZ', time.gmtime())))
+    v = sub.add_parser('verify')
+    v.add_argument('dir')
     a = p.parse_args(argv)
     try:
         if a.what == 'save':
             return save(os.path.abspath(os.path.expanduser(a.to)))
+        if a.what == 'verify':
+            return verify(os.path.abspath(a.dir))
     except CannotTell as e:
         print(f'Cannot tell: {e}', file=sys.stderr)
         return 2
