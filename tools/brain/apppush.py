@@ -25,7 +25,7 @@ import versionfile  # noqa: E402
 from cleansearch import CannotRun, git  # noqa: E402
 
 APP = versionfile.REPO
-FIRST_COMMIT = None  # the public repo's first commit, its whole number: to fill in after the first push
+FIRST_COMMIT = '24d5c6152a2a4cf69936796b10898ac4d40a6fea'  # the public repo's first commit, its whole number (first push, 2026-12-09)
 TOOL = None  # tests name this checkout's file; None: the main checkout's, which no worktree takes away with it
 KEPT = ('SSH_AUTH_SOCK', 'DBUS_SESSION_BUS_ADDRESS', 'XDG_RUNTIME_DIR')  # what a login may need
 
