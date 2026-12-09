@@ -193,8 +193,7 @@ def emails(low):
 # (not tar's --no-same-owner, which is in every Node image)
 QUOTE = re.compile(r'\b(?<!-same-)owner\b[^"“”\n]{0,120}["“][^"“”]{3,}["”]|["“][^"“”\n]{3,}["”][^"“”\n]{0,40}\b(?<!-same-)owner\b', re.I)
 # What it finds that is no quote of the owner: (file, the words in quotes). Looked at by hand, 2026-12-07.
-NO_QUOTE = (('.github/workflows/publish-version.yml', 'How a Version is made'),  # a page's heading
-            ('installer/test_signature.py', 'The signature'),  # a spec's heading
+NO_QUOTE = (('installer/test_signature.py', 'The signature'),  # a spec's heading
             ('scripts/ui-shots.mjs', 'Forgot your login?'), ('src/auth/recovery.ts', 'Forgot your login?'),  # the settings app's own words
             ('app/dist/auth/recovery.js', 'Forgot your login?'),  # the same, in the image
             ('ui/src/app/auth/Forgot.tsx', 'Forgot your login?'), ('ui/src/app/setup/CreateLogin.tsx', 'No sign-in'))

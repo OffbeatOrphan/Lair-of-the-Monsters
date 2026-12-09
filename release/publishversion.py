@@ -57,8 +57,8 @@ def version_of_tag(tag, root):
     """(the Version's number, whether it is a Test Version) of the Version tag `tag`, or Refused."""
     m = versionfile.number_of_tag(tag)
     if not m:
-        raise Refused(f'{tag} is not a Version tag: a Version is tagged vX.Y.Z or vX.Y.Z-test.N for a Test Version '
-                      '(DEVELOPING.md, "How a Version is made"). Delete the tag and tag the Version again.')
+        raise Refused(f'{tag} is not a Version tag: a Version is tagged vX.Y.Z or vX.Y.Z-test.N for a Test Version. '
+                      'Delete the tag and tag the Version again.')
     number, own = m.group(1), package_number(root)
     if number != own:
         raise Refused(f"{tag} names {number}, but Codename Kaiju's own number (package.json) is {own}, so the image would say "
@@ -96,8 +96,7 @@ def refuse_without_keys(root):
     keys = runpy.run_path(path)['KEYS'] if os.path.isfile(path) else ()
     if len(set(keys)) < 2 or not all(map(is_public_key, keys)):
         raise Refused(f"the owner's main and spare key are not both in {RESCUE} (KEYS), so a laptop with this Version could "
-                      'never check the next one. The owner makes them first (DEVELOPING.md, "The owner\'s '
-                      'signature"); put their public lines in with a pull request first.')
+                      'never check the next one. The owner makes them; their public lines go in first.')
 
 
 def refuse_all_but_the_owner(env):
