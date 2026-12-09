@@ -107,6 +107,18 @@ def busy():
     return said.stdout.strip() if said.returncode else ''
 
 
+def target(branch, head, base):
+    """The commit kf-merge would test, the branch merged with main's newest, and how it was made: (sha, words)."""
+    if subprocess.run(['git', 'merge-base', '--is-ancestor', base, head], capture_output=True).returncode == 0:
+        return head, 'which holds main'
+    merged = subprocess.run(['git', 'merge-tree', '--write-tree', '--no-messages', base, head], capture_output=True, text=True)
+    tree = merged.stdout.split('\n', 1)[0].strip()
+    if merged.returncode != 0 or not tree:
+        return head, f'as it is, since it does not merge with main {base[:7]} cleanly'
+    commit = git(REPO, 'commit-tree', tree, '-p', base, '-p', head, '-m', f'kf-pretest: {branch} merged with main')
+    return (commit, f'its merge with main {base[:7]}') if commit else (head, 'as it is, since its merge could not be made')
+
+
 def tick():
     state = load() or {'worktrees': {}, 'runs': {}}
     os.chdir(REPO)
@@ -123,10 +135,11 @@ def tick():
         if subprocess.run(['git', 'merge-base', '--is-ancestor', head, base], capture_output=True).returncode == 0:
             state['worktrees'][folder] = {'head': head, 'branch': branch, 'commit': head, 'since': time.time(), 'commands': []}
             continue  # main holds it already
-        tests = kf_merge.tests_for(base, head)
-        state['worktrees'][folder] = {'head': head, 'branch': branch, 'commit': head, 'since': time.time(),
+        commit, how = target(branch, head, base)
+        tests = kf_merge.tests_for(base, commit)
+        state['worktrees'][folder] = {'head': head, 'branch': branch, 'commit': commit, 'since': time.time(),
                                       'commands': [f'npm run {t}' for t in tests]}
-        log(f'{folder}: {branch} at {head[:7]}: {", ".join(tests)} to test')
+        log(f'{folder}: {branch} at {head[:7]}: {", ".join(tests)} to test on {commit[:7]}, {how}')
     waiting = []
     for folder, known in state['worktrees'].items():
         tree = git(REPO, 'rev-parse', f'{known["commit"]}^{{tree}}')

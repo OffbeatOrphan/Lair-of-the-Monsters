@@ -173,6 +173,42 @@ class Pretest(unittest.TestCase):
         self.assertEqual(self.asked(), ['--state', f'--if-free {sha} -- npm run check', '--state',
                                         f'--if-free {sha} -- npm run test:a4'])
 
+    def main_moves(self, path, text):
+        """main gets a commit on GitHub (the stand-in origin), as kf-merge's push does; its sha."""
+        sha = self.commit(self.main, path, text)
+        self.git(self.main, 'push', '-q', 'origin', 'main')
+        return sha
+
+    def test_a_branch_behind_main_is_tested_merged_with_mains_newest_and_the_merge_reads_the_answer(self):
+        self.tick()
+        sha = self.commit(self.wt, 'src/app.txt', 'new\n')
+        base = self.main_moves('tools/tool.txt', 'main moved\n')
+        self.tick()
+        self.wait_log('passed')
+        [_, sent] = self.asked()
+        tested = sent.split()[1]
+        self.assertEqual(sent, f'--if-free {tested} -- npm run check')
+        self.assertEqual(self.git(self.wt, 'rev-parse', f'{tested}^1', f'{tested}^2').split(), [base, sha])
+        # The builder merges main in, as their brief says, and pushes: the same files, so their own run reads the answer.
+        self.git(self.wt, 'fetch', '-q', 'origin')
+        self.git(self.wt, 'merge', '-q', '--no-edit', 'origin/main')
+        self.assertEqual(self.git(self.wt, 'rev-parse', 'HEAD^{tree}'), self.git(self.wt, 'rev-parse', f'{tested}^{{tree}}'))
+        run = self.lock('npm run check', self.wt)
+        self.assertEqual(run.returncode, 0, run)
+        self.assertIn(f'npm run check passed on {tested[:7]} at ', run.stdout)
+        self.tick()  # its merge commit is the same files: the next test, not the check again
+        self.wait_log('passed', 2)
+        self.assertEqual(self.asked(), ['--state', f'--if-free {self.git(self.wt, "rev-parse", "HEAD")} -- npm run test:a4'])
+
+    def test_a_branch_that_clashes_with_main_is_tested_as_it_is(self):
+        self.tick()
+        sha = self.commit(self.wt, 'src/app.txt', 'mine\n')
+        self.main_moves('src/app.txt', 'theirs\n')
+        self.tick()
+        self.wait_log('passed')
+        self.assertEqual(self.asked(), ['--state', f'--if-free {sha} -- npm run check'])
+        self.assertIn('does not merge with main', self.logged())
+
 
 if __name__ == '__main__':
     unittest.main()
