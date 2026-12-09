@@ -414,7 +414,7 @@ class GitHubTrackerTest(unittest.TestCase):
         return fixing.GitHub(run=run), calls
 
     def test_it_files_a_ready_for_agent_ticket_under_the_map(self):
-        t, calls = self.gh([(['issue', 'create'], 'https://github.com/ReyesPascal/KaijuFlow/issues/312\n'),
+        t, calls = self.gh([(['issue', 'create'], 'https://github.com/OffbeatOrphan/Lair-of-the-Monsters/issues/312\n'),
                             (['api', 'repos/{owner}/{repo}/issues/312'], '3712345678\n'),
                             (['api', '--method', 'POST'], '{}')])
         self.assertEqual(t.file('Fix: x (Casebook y)', 'body'), ('#312', None))
@@ -426,14 +426,14 @@ class GitHubTrackerTest(unittest.TestCase):
                                     '-F', 'sub_issue_id=3712345678'])
 
     def test_a_ticket_filed_but_not_put_under_the_map_says_so(self):
-        t, _ = self.gh([(['issue', 'create'], 'https://github.com/ReyesPascal/KaijuFlow/issues/312\n')])
+        t, _ = self.gh([(['issue', 'create'], 'https://github.com/OffbeatOrphan/Lair-of-the-Monsters/issues/312\n')])
         ref, problem = t.file('Fix: x (Casebook y)', 'body')
         self.assertEqual(ref, '#312')
         self.assertIn('not put under a map (#646, #183)', problem)
 
     def test_a_full_map_is_passed_over_for_the_next(self):
         # GitHub takes 100 sub-issues at most: #183 had them on 2026-12-06, so a filed ticket was left under no map
-        t, calls = self.gh([(['issue', 'create'], 'https://github.com/ReyesPascal/KaijuFlow/issues/312\n'),
+        t, calls = self.gh([(['issue', 'create'], 'https://github.com/OffbeatOrphan/Lair-of-the-Monsters/issues/312\n'),
                             (['api', 'repos/{owner}/{repo}/issues/312'], '3712345678\n'),
                             (['api', '--method', 'POST', 'repos/{owner}/{repo}/issues/646/sub_issues'],
                              ('', 1, 'Parent cannot have more than 100 sub-issues')),

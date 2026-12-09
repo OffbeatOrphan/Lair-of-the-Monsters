@@ -1,7 +1,7 @@
 # A3 whole-application architecture inventory — static baseline v0.1
 
 **Status:** In progress; source-backed inventory, not runtime parity, performance, or a completed security audit.
-**Source baseline:** `ReyesPascal/KaijuFlow@c83a3c733b6394eb140a1c0a1dc500010a9f22e5` (`import/upstream-v1.4.1`), pinned to `the upstream repository@499efbdeb631b1b059f8aa70d07c12beaf504876`.
+**Source baseline:** `OffbeatOrphan/Lair-of-the-Monsters@c83a3c733b6394eb140a1c0a1dc500010a9f22e5` (`import/upstream-v1.4.1`), pinned to `the upstream repository@499efbdeb631b1b059f8aa70d07c12beaf504876`.
 **Audit branch:** `audit/node20-a3-baseline`; source code left unmodified. PR #1 remains the immutable import gate. All findings below are from GitHub source inspection, not observed on Brain.
 **Safety:** No production Brain commands, container/config/network changes, live credentials, private NZBs, or runtime traces were used.
 
