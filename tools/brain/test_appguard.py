@@ -419,12 +419,21 @@ class OwnersKeyTest(AppGuardCase):
                      "git rebase --exec='ck-owner true' HEAD~1", "git submodule foreach 'ck-owner gh repo view'", why='Only the owner types `ck-owner`')
         self.allows('python3 -c \'print(open("/home/x/.local/bin/ck-owner").read())\'', 'python3 -c \'print("ck-owner")\'', "awk '/ck-owner/' README.md",
                     "git rebase -x 'npm test' HEAD~1", 'git log --grep ck-owner', 'python3 tools/brain/x.py ck-owner run',
-                    "python3 - <<'E'\nimport re\nprint(re.search(r'push|send-pack', open('x').read()), 'ck-owner')\nE")
+                    "python3 - <<'E'\nimport re\nprint(re.search(r'push|send-pack', open('x').read()), 'ck-owner')\nE",
+                    'python3 -c \'print({"command": "grep ck-owner x"})\'', "python3 - <<'E'\n# names `ck-owner`\nprint(1)\nE",
+                    "node -e 'console.log(`ck-owner`)'")
 
     def test_a_git_alias_made_for_it(self):
         self.refuses("git config alias.ko '!ck-owner'; git ko true", "git config --global alias.ko '!~/.local/bin/ck-owner git'",
                      'git config alias.ko "!$(which ck-owner)"', why='Only the owner types `ck-owner`')
         self.allows("git config alias.st status", 'git config --get alias.ko')
+
+    def test_a_shell_given_it_on_stdin_or_another_shell(self):
+        self.refuses("bash <<< 'ck-owner true'", 'bash -s <<< "ck-owner true"', 'echo ck-owner true | bash', 'echo ck-owner true | sh -s',
+                     "printf 'ck-owner true' | /bin/bash", "echo 'ck-owner true' | xargs -I{} sh -c {}", "echo 'ck-owner true' | xargs sh -c",
+                     "fish -c 'ck-owner true'", 'fish -c "true; ck-owner true"', why='Only the owner types `ck-owner`')
+        self.allows('echo true | bash', 'bash tools/brain/x.sh; grep ck-owner x', 'bash --version; grep ck-owner x', 'xargs -I{} grep ck-owner {} < /dev/null',
+                    "fish -c 'cat ~/.local/bin/ck-owner'")
 
     def test_reading_or_naming_it_passes(self):
         self.allows('cat ~/.local/bin/ck-owner', 'grep -n ck-owner tools/brain/README.md', 'git grep -n ck-owner', 'command -v ck-owner', 'ls -l ~/.local/bin/ck-owner',

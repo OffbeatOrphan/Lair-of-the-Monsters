@@ -76,6 +76,10 @@ WRAPPERS = {'env', 'command', 'builtin', 'exec', 'eval', 'time', 'nohup', 'sudo'
             'setsid', 'flock', 'xargs', 'parallel', 'watch', 'script', 'strace', 'unshare', 'systemd-run', 'systemd-inhibit', 'busybox', 'chronic',
             'kf-suite-lock', 'find'}
 SHELLS = {'bash', 'sh', 'zsh', 'dash', 'ksh', 'fish'}  # each runs its `-c` text, a file it is given or what comes on stdin (guard.py's too)
+# The wrappers' options whose value is the next word (`sudo -u brain`, `xargs -I {}`, `timeout -s KILL`); `-I{}` holds its own.
+VALUE_OPTIONS = set('''-u -U -g -C -D -h -p -r -t -T -n -s -k -L -P -d -a -I -E -f -o -c -w -S --user --group --chdir --unset --split-string --signal
+    --kill-after --format --output --max-args --max-procs --max-lines --delimiter --arg-file --replace --adjustment --prompt --role --type
+    --close-from --host --other-user --working-directory --unit --property --setenv --uid --gid --nice --interval --timeout'''.split())
 TAKES_TEXT = {'env', 'eval', 'watch', 'flock', 'script', 'parallel', 'kf-suite-lock', *SHELLS}  # a command line as one word
 OWNERS_KEY = re.compile(r'(?<![\w.-])ck-owner(?![\w.-])')
 SOURCES = {'source', '.', *SHELLS}  # each runs a file it is given
@@ -102,10 +106,11 @@ API_CODE = re.compile(r'(?:contents|git|merges|merge-upstream|forks|generate|tra
 GRAPHQL_CODE = re.compile(mainguard.MUTATIONS.pattern + r'|\b(createRef|revertPullRequest|updatePullRequestBranch|transferIssue|cloneTemplateRepository)\b')
 # A program given its code on the line or in a heredoc (`python3 -c`, `node -e`, `python3 - <<E`): the guard cannot read what it runs.
 PROGRAMS = {'python', 'pypy', 'node', 'nodejs', 'perl', 'ruby', 'php', 'bun', 'deno', 'lua', 'tclsh', 'awk', 'gawk', 'mawk', 'pwsh', 'tsx', 'ts-node'}
-# What in a program's code runs another program (`os.system`, `subprocess`, `execSync`, perl's `exec` and backticks, awk's `system`,
-# a pipe beside a quote: perl's `open(F, "x |")`, awk's `print | "sh"`).
-RUNS_A_PROGRAM = re.compile(r'\b(?:system|exec\w*|spawn\w*|popen\d?|subprocess|child_process|shell_exec|passthru|proc_open|qx|getoutput|getline|Command)\b'
-                            r'|`|%x|\|\s*["\']', re.I)
+# What in a program's code runs another program (`os.system`, `subprocess`, `execSync`, perl's `exec`, awk's `system`, a pipe beside a
+# quote: perl's `open(F, "x |")`, awk's `print | "sh"`); in perl, ruby and php, backticks too (in node they are plain text).
+RUNS_A_PROGRAM = re.compile(r'\b(?:system|exec\w*|spawn\w*|[Pp]open\d?|subprocess|child_process|shell_exec|passthru|proc_open|qx|getoutput|getline|Command)\b'
+                            r'|\|\s*["\']')
+BACKTICKS = {'perl', 'ruby', 'php'}
 WEB = {'curl', 'wget', 'http', 'https', 'xh'}
 WEB_WRITE = re.compile(r'(?:-[a-zA-Z]*[XdFT]|--(?:request|data|json|form|upload|post|method|body)).*|POST|PUT|PATCH|DELETE', re.S)
 WEB_CONFIG_WRITE = re.compile(r'(?m)^\s*-{0,2}(?:request|data[\w-]*|json|form[\w-]*|upload-file|post[\w-]*|method|body[\w-]*|[XdFT])\b')
@@ -139,14 +144,17 @@ def ask(folder, *command, env=None):
 
 
 def shell_input(words):
-    """What a shell (`words[0]`, or `source`) runs: ('text', its `-c` text, None when none follows), ('file', the file) or
-    ('stdin', None): no file, or `-s`. Only the first word that is no option is the file; those after it are its arguments."""
+    """What a shell (`words[0]`, or `source`) runs: ('text', its `-c` text, None when none follows), ('file', the file),
+    ('stdin', None): no file, or `-s`, or ('none', None) for `--version`. Only the first word that is no option is the file; those
+    after it are its arguments."""
     args, i, stdin = words[1:], 0, False
     while i < len(args):
         arg = args[i]
         if arg == '--':
             i += 1
             break
+        if arg in ('--version', '--help'):
+            return 'none', None
         if re.fullmatch(r'[-+][oO]|--(?:rcfile|init-file|init-command)', arg):
             i += 2
             continue
@@ -401,13 +409,23 @@ class App:
     def owners_key(self, call, whole):
         """Whether `call` runs `ck-owner`: by its name or path, as a file a shell runs, or as a command only known when it runs that
         may be it (`$(command -v ck-owner) ...`, `x=$(which ck-owner); $x ...`). Wrappers come here with the words after them."""
-        head = self.head(call)
-        for words in (call.words, [unquote(w) for w in head]):
+        head, plain = self.head(call), []
+        rest = list(head)
+        while rest:
+            redirect, word = REDIRECT.fullmatch(rest[0]), rest.pop(0)
+            if redirect and not redirect[2] and rest:
+                rest.pop(0)
+            elif not redirect:
+                plain.append(unquote(word))
+        for words in (call.words, plain):
             if words and names_it(words[0]):
                 return True
             if words and os.path.basename(words[0]) in SOURCES:
                 kind, given = shell_input([os.path.basename(words[0]), *words[1:]])
                 if kind == 'file' and names_it(given):
+                    return True
+                # what it runs comes from stdin, `xargs` or a variable: on a line that names ck-owner, it may be it
+                if (kind == 'stdin' or kind == 'text' and (given is None or given == '{}' or BLIND.search(given))) and OWNERS_KEY.search(whole):
                     return True
         return bool(head and BLIND.search(head[0]) and self.may_be_it(head[0], whole))
 
@@ -436,7 +454,7 @@ class App:
                     return []  # it only says where the command is
                 if BLIND.search(words[0]) or names_it(word):
                     break
-                if not (word.startswith('-') or before.startswith('-') or re.search(r'[\d=/{]', word)):
+                if not (word.startswith('-') or before in VALUE_OPTIONS or re.search(r'[\d=/{]', word)):
                     break
                 before, words = word, words[1:]
         return words
@@ -508,15 +526,16 @@ class App:
                     elif option.startswith('--chdir='):
                         inner.cwd = os.path.join(call.cwd, option.partition('=')[2])
                 return self.one(inner, whole, depth + 1)
-            if not (word.startswith('-') or before.startswith('-') or word in WRAPPERS or re.search(r'[\d=/{]', word)):
+            if not (word.startswith('-') or before in VALUE_OPTIONS or word in WRAPPERS or re.search(r'[\d=/{]', word)):
                 return None  # `xargs grep git push`
             before = word
         return None
 
     def program(self, call):
-        """A push by a program's code, given on the line or in a heredoc, to the app's repo or from its clone (#718's review)."""
+        """A push by a program's code, given on the line or in a heredoc, to the app's repo or from its clone (#718's review), and
+        code that runs ck-owner."""
         code = '\n'.join([*call.words[1:], call.stdin])
-        if OWNERS_KEY.search(code) and RUNS_A_PROGRAM.search(code):
+        if OWNERS_KEY.search(code) and (RUNS_A_PROGRAM.search(code) or re.sub(r'[\d.]+$', '', call.name) in BACKTICKS and re.search(r'`|%x', code)):
             return REFUSE_OWNERS_KEY
         clone = os.path.realpath(os.path.expanduser(CLONE))
         near = any(os.path.realpath(f) == clone or os.path.realpath(f).startswith(clone + os.sep) for f in [call.cwd, *self.folders])
