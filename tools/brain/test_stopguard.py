@@ -50,6 +50,27 @@ class ByNameTest(StopCase):
     def test_the_line_that_stopped_every_sessions_check_on_2026_12_09_is_refused(self):
         self.assertRefused("""pkill -f 'kf-suite-lock npm run check' -u "$(id -u)\"""")
 
+    def test_every_stop_by_name_is_refused(self):
+        self.assertRefused('pkill -f kf-merge', 'pkill -9 node', 'killall node', 'killall5 -15', 'skill -KILL -u brain',
+                           'snice +5 -u brain', '/usr/bin/pkill node', 'busybox pkill node', 'pkill --signal TERM -x sleep')
+
+    def test_through_every_wrapper_and_shell_the_guard_reads(self):
+        self.assertRefused('sudo pkill node', 'env X=1 pkill node', 'timeout 5 pkill node', 'nohup killall node &',
+                           'command pkill node', 'exec pkill node', 'setsid pkill node', 'nice -n 5 pkill node',
+                           'echo node | xargs pkill', 'echo node | xargs -I{} pkill -f {}', 'find . -exec pkill {} \\;',
+                           "bash -c 'pkill node'", "timeout 5 bash -c 'pkill node'", "sudo -u brain sh -lc 'killall node'",
+                           "eval 'pkill node'", 'eval pkill node', 'kf-suite-lock "pkill -f vitest"', "env -S 'pkill node'",
+                           '"pk"ill node', '\\pkill node', 'p=pkill; $p node', 'ls && pkill node', '(pkill node)',
+                           'x=$(pkill node)', 'echo `pkill node`', "watch -n 1 'pkill node'", 'if true; then pkill node; fi',
+                           'bash <<EOF\npkill node\nEOF', "bash <<< 'pkill node'", "echo 'pkill node' | bash",
+                           "echo 'pkill node' | sh -s", "flock /tmp/x.lock pkill node", "$(echo pkill) node")
+
+    def test_reading_processes_passes(self):
+        self.assertPasses('ps aux', 'ps -ef | grep kf-suite-lock', 'pgrep -f kf-suite-lock', 'pgrep -a node', 'top -bn1',
+                          'htop --version', 'pstree -p', 'pidof node', 'cat /proc/1/stat', 'grep -n pkill tools/brain/guard.py',
+                          'git commit -m "never pkill or killall"', 'echo "kill it with pkill"', 'man pkill', 'pkill --help',
+                          'killall --version', 'which pkill', 'command -v pkill', 'type kill', "rg 'kill \\$' tools")
+
 
 if __name__ == '__main__':
     unittest.main()
