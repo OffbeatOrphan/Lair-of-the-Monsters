@@ -3,8 +3,8 @@
 # ThinkPad (#765).
 # The commit goes from the local checkout (the current directory's repo, else ~/code/KaijuFlow) to a bare repo in the VM
 # by git over SSH (never through GitHub); the VM checks it out clean and runs the command with bash -o pipefail -c, like
-# kf-suite-lock. Output streams here; the exit code is the command's. Up to four runs at once in the VM (#773: four
-# slots, a lock each, ~/.kf-remote.lock the first), each in its own 6G scope there; a fifth waits for a slot, or with
+# kf-suite-lock. Output streams here; the exit code is the command's. Up to five runs at once in the VM (#773: five
+# slots, a lock each, ~/.kf-remote.lock the first), each in its own 6G scope there; a sixth waits for a slot, or with
 # --if-free exits 73. Each slot keeps its own checkout between runs (~/slots/kf-remote... in the VM, #794): a run checks
 # its commit out there and removes every file not in it, except the installed packages (node_modules, ui/node_modules),
 # which are installed again (npm ci, root and ui/, and Playwright's headless Chromium) only when package-lock.json,
@@ -17,13 +17,14 @@
 # The ThinkPad off or unreachable: one line on stderr and exit 75, so the caller runs the tests here instead.
 # A lost connection mid-run: exit 255. Ctrl-C (or the connection dropping) stops the run in the VM too.
 # Every run is logged (tab-separated) to ~/.local/share/kf-run/remote-runs.log: start, seconds, exit code, sha, command.
-# The VM: notes build-765/report.md (6 vCPU, 20G, QEMU unit kf-vm.service on the ThinkPad). Key: ~/.ssh/kf_vm_ed25519.
+# The VM: notes build-765/report.md (8 vCPU, 26G since 2026-12-09, 6 and 20G before; QEMU unit kf-vm.service on the
+# ThinkPad). Key: ~/.ssh/kf_vm_ed25519.
 set -u
 HOST=${KF_VM_HOST:-192.168.4.34}
 PORT=${KF_VM_PORT:-2222}
 KEY="$HOME/.ssh/kf_vm_ed25519"
 HOST_KEY="$HOME/.ssh/thinkpad_ed25519"  # the ThinkPad itself: only --state reads its load and memory
-SLOTS='.kf-remote.lock .kf-remote2.lock .kf-remote3.lock .kf-remote4.lock'  # in the VM's home; four (owner, 2026-12-09; three before)
+SLOTS='.kf-remote.lock .kf-remote2.lock .kf-remote3.lock .kf-remote4.lock .kf-remote5.lock'  # in the VM's home; five (owner, 2026-12-09; three, then four before)
 RUN_MEMORY=6G  # each run's limit in the VM, as this laptop's slots
 ANSWER_S=4     # --state's wait for each answer
 SSH=(ssh -i "$KEY" -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=5 -o ServerAliveInterval=15
