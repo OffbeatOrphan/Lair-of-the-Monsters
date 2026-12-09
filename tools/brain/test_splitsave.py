@@ -8,7 +8,6 @@ import hashlib
 import io
 import json
 import os
-import shutil
 import sqlite3
 import tarfile
 import subprocess
@@ -301,6 +300,13 @@ class SaveTest(World):
         self.github.page('/elsewhere', [])
         self.save()
         self.assertIn(('/elsewhere', None), self.github.asked)
+
+    def test_the_folder_says_how_each_thing_comes_back(self):
+        self.save()
+        with open(self.at('README.md')) as f:
+            text = f.read()
+        for words in ('git clone --mirror repo/github.bundle', 'docker load', f'pr-{splitsave.KEPT_PR}.patch', 'settings/', 'sha256sum -c'):
+            self.assertIn(words, text)
 
     def test_the_saved_folder_is_the_owners_alone(self):
         self.save()

@@ -423,6 +423,24 @@ def tell(finds, done):
     return 1 if finds else 0
 
 
+README = """# Saved before the split ({when})
+
+Made by `tools/brain/splitsave.py save` ({repo}, step 5 of the split's plan). On this laptop only: `settings/` holds the
+everyday copy's keys. Check it first: `python3 -I tools/brain/splitsave.py verify DIR [--load]`, or `sha256sum -c SHA256SUMS` here.
+
+- `repo/github.bundle`: every ref GitHub had, pull requests' too. Back: `git clone --mirror repo/github.bundle repo.git`.
+  `repo/laptop.bundle`: the laptop clone's branches and tags, the same way.
+- `repo/pr-{pr}.patch`: pull request #{pr}'s change, on the base in `repo/pr-{pr}.json`: `git apply --index repo/pr-{pr}.patch`
+  in a checkout of that base.
+- `github/`: tickets, pull requests, their comments and reviews, labels, milestones, the Releases' texts and the repo's own page,
+  as GitHub's API gave them.
+- `releases/<tag>/`: each Release's files, matching GitHub's fingerprints when saved.
+- `image/`: every tag of {image} as an OCI image layout, each part named by its fingerprint. Back, under the names the old copy
+  asks for: `tar -C image -c oci-layout index.json blobs | docker load`.
+- `settings/`: the folder {settings}, file by file. Back (both apps off): `cp -a settings/. {settings}/`.
+"""
+
+
 def save(to):
     finds = []
     os.makedirs(to)
@@ -432,6 +450,9 @@ def save(to):
     save_releases(to, finds)
     save_image(to, finds)
     save_settings(to, finds)
+    with open(os.path.join(to, 'README.md'), 'w') as f:
+        f.write(README.format(when=time.strftime('%Y-%m-%d %H:%M UTC', time.gmtime()), repo=REPO, pr=KEPT_PR, image=IMAGE_NAME,
+                              settings=SETTINGS))
     write_sums(to)
     return tell(finds, f'Saved in {to}; every fingerprint matches.')
 
