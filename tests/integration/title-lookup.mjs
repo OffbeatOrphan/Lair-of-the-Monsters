@@ -1,7 +1,7 @@
 // Title lookup suite: the stream list for a title in the play-time world (parity/play-time-world.mjs),
 // with Cinemeta, TMDB, AniList and the offline anime lists faked on loopback from replies captured for the 15 proof
 // titles.
-// The one seam the spec's tickets test the title lookup through (#378 sets it up).
+// The one seam the title lookup is tested through.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -16,7 +16,7 @@ const report = { id: 'INT-TITLE-LOOKUP-001', backend: 'altmount', boundaries: PL
 const servers = [];
 const listen = async handler => { const s = http.createServer(handler); await new Promise(r => s.listen(0, '127.0.0.1', r)); servers.push(s); return 'http://127.0.0.1:' + s.address().port; };
 
-/** Run `fn` with the TMDB key set, as the owner's setup has it. */
+/** Run `fn` with the TMDB key set, as an everyday setup has it. */
 async function withTmdb(w, fn) {
   const saved = w.configData.searchConfig;
   w.configData.searchConfig = { ...saved, tmdbApiKey: w.tmdb.key };
@@ -140,7 +140,7 @@ const LIMIT_MS = 2000, SEARCH_MS = 800;
 
 const scenarios = [
   {
-    // #378: the seam every later ticket of spec #369 tests through. Codename Kaiju is unchanged: it downloads the lists
+    // The seam every title lookup test goes through. Codename Kaiju is unchanged: it downloads the lists
     // at startup, names the episode from Cinemeta and the film from TMDB; AniList is first asked when the title lookup
     // asks it.
     name: 'the stream lists of an anime episode and a foreign film are asked by the names the fakes hold',
@@ -166,7 +166,7 @@ const scenarios = [
     }),
   },
   {
-    // Spec #369, "Its result grows" (fix-up 3 of review 3, spec a1): the title's other names reach Kaiju Search as one
+    // The title's other names reach Kaiju Search as one
     // ordered list, each tagged with where it came from and how it is asked (the asked first, then the names only
     // proof), and whether they are asked at once: an anime's are; a show's Cinemeta name, beside TVDB's, is not.
     name: 'Kaiju Search receives the title\'s other names as one ordered list, each tagged',
@@ -189,7 +189,7 @@ const scenarios = [
     }),
   },
   {
-    // #383: TMDB's name is an anime's other name too (no longer skipped for anime): with Cinemeta down and no TVDB key,
+    // TMDB's name is an anime's other name too (no longer skipped for anime): with Cinemeta down and no TVDB key,
     // Frieren's English name is TMDB's, and what it finds says so. (Before any scenario asks TVDB of Frieren: its answer is
     // kept.)
     name: 'an anime is asked by TMDB\'s name, and found-by says it came from TMDB',
@@ -209,7 +209,7 @@ const scenarios = [
     }),
   },
   {
-    // #382: TVDB held past its 2 s does not hold the list; its late answer is kept, and the show's next episode is named
+    // TVDB held past its 2 s does not hold the list; its late answer is kept, and the show's next episode is named
     // by it at once.
     name: 'a source held past its 2 s leaves its facts out, and the next request uses its late answer at once',
     run: async w => withTmdb(w, () => withTvdb(w, async () => {
@@ -230,7 +230,7 @@ const scenarios = [
     })),
   },
   {
-    // r2-5, story 15: a late answer is kept for the title's next request, a replay of the same episode too. With TVDB
+    // A late answer is kept for the title's next request, a replay of the same episode too. With TVDB
     // held past its 2 s the list is asked by Cinemeta's name and finds nothing; once TVDB's answer is in, the same
     // episode asked again is searched again, by TVDB's name, and lists its Source (not the empty list, cached 2.5 h).
     name: 'a replay after a late answer is searched again with it',
@@ -258,7 +258,7 @@ const scenarios = [
     }),
   },
   {
-    // Story 12, owner's pick of 2026-12-02: remake detection (TVDB's search by the show's name) stays inside the
+    // Remake detection (TVDB's search by the show's name) stays inside the
     // lookup's one 2 s. With Cinemeta answering at 1.8 s and TVDB's search by name slow, the cold list of a remade show
     // ("Codename Kaiju Remake Harbor", 2026, beside a namesake of 1994) does not wait past the limit; the search's late
     // answer is kept, and the show's next episode leaves out the other version's.
@@ -284,7 +284,7 @@ const scenarios = [
     }),
   },
   {
-    // #382: each fact from the best source that answered. A film: TMDB before Cinemeta. A show: TVDB, then TMDB, then
+    // Each fact from the best source that answered. A film: TMDB before Cinemeta. A show: TVDB, then TMDB, then
     // Cinemeta. Cinemeta's names here are its own fake ones, so the name asked by says which source gave it.
     name: 'each fact comes from the best source that answered, for a show and for a film',
     run: async w => withTmdb(w, () => withTvdb(w, async () => {
@@ -306,7 +306,7 @@ const scenarios = [
     })),
   },
   {
-    // #382, r2-10: a show's year from the best place that answered, TVDB, then TMDB, then Cinemeta. A release dated the
+    // A show's year from the best place that answered, TVDB, then TMDB, then Cinemeta. A release dated the
     // show's year and with no episode marker is a maybe the loose rule keeps only by that year (it drops one dated more
     // than a year off): TVDB's 2026 over Cinemeta's 2019 for a show both know, TMDB's 2017 over Cinemeta's 2015 for
     // Money Heist with TVDB's capture hidden.
@@ -330,7 +330,7 @@ const scenarios = [
     })),
   },
   {
-    // #382, r2-10: an episode's facts from TVDB before Cinemeta. The number counted straight through that the absolute
+    // An episode's facts from TVDB before Cinemeta. The number counted straight through that the absolute
     // fallback asks when the name found nothing is TVDB's own (S02E02: TVDB numbers it 7), else TVDB's count of the
     // seasons before (S02E03, which TVDB has not numbered: 4 + 3), not Cinemeta's (3 episodes before season 2).
     name: 'an episode\'s number counted straight through comes from TVDB before Cinemeta',
@@ -348,7 +348,7 @@ const scenarios = [
     }),
   },
   {
-    // #382: each source down in turn; the list still comes, at once, from the others (Cinemeta the backstop with no key).
+    // Each source down in turn; the list still comes, at once, from the others (Cinemeta the backstop with no key).
     name: 'with each source down in turn the list still comes, from the others',
     run: async w => withTmdb(w, () => withTvdb(w, async () => {
       const down = async (source, type, id) => {
@@ -377,7 +377,7 @@ const scenarios = [
     })),
   },
   {
-    // #398: Fribb's list keeps an entry's IMDb ids in a list and its TVDB id as tvdb_id now. An anime asked by its IMDb
+    // Fribb's list keeps an entry's IMDb ids in a list and its TVDB id as tvdb_id now. An anime asked by its IMDb
     // or TVDB id is found there (its Kitsu title names it), and a kitsu: request, which takes the IMDb id from Fribb, no
     // longer crashes.
     name: 'an anime asked by its IMDb id, its Kitsu id or its TVDB id is found in Fribb\'s list',
@@ -395,7 +395,7 @@ const scenarios = [
     },
   },
   {
-    // #383: an anime is asked by its main name (the lists' Kitsu title) and at most 3 other names, the most common first:
+    // An anime is asked by its main name (the lists' Kitsu title) and at most 3 other names, the most common first:
     // the English name (TVDB's here), the romaji (the main name already), then the names given most, among as many in
     // the places' order: TVDB's aliases "Frieren of the Funeral" (TMDB's too) and "Frieren" (Manami's too), given
     // as often as TMDB's and Manami's romanisations ("Sósó no Frieren", "Sōsō no Furīren"), which rank after them. A
@@ -423,7 +423,7 @@ const scenarios = [
     })),
   },
   {
-    // #384: an anime episode is asked by its number counted straight through from the first search, beside SxxEyy,
+    // An anime episode is asked by its number counted straight through from the first search, beside SxxEyy,
     // even when SxxEyy found a Source. Only TVDB's own absolute number is proof: a number counted from the seasons
     // before misses what TVDB files in season 0 (One Piece's 2013 special is absolute 590), so One Piece S23E24, 1154
     // episodes before season 23 on Cinemeta and TVDB, counts 1178 where TVDB and fansubs say 1179. Without TVDB the
@@ -448,7 +448,7 @@ const scenarios = [
     },
   },
   {
-    // #384: a split cour maps to its own entry in the Anime-Lists offsets. Spy x Family S01E14 is episode 14 counted
+    // A split cour maps to its own entry in the Anime-Lists offsets. Spy x Family S01E14 is episode 14 counted
     // straight through, and episode 2 of "Spy x Family Part 2" (AniDB's second cour, offset 12; its Manami name);
     // Attack on Titan S04E18 is 77, and episode 2 of "The Final Season Part 2" (offset 16).
     name: 'a split-cour episode maps to its absolute number and its own cour\'s numbering',
@@ -467,7 +467,7 @@ const scenarios = [
     },
   },
   {
-    // #384: Search Flow's extra proof by the number. A fansub release whose number is the absolute episode (TVDB's own:
+    // Search Flow's extra proof by the number. A fansub release whose number is the absolute episode (TVDB's own:
     // a counted one is no proof), or its cour's own episode under the cour's name, is sure; one whose number is
     // another episode is not.
     name: 'a release with the right absolute number is sure, a wrong one is not',
@@ -489,7 +489,7 @@ const scenarios = [
     }),
   },
   {
-    // #384, r2-12: the number is no proof for a release whose name says another episode anywhere, a marker after its
+    // The number is no proof for a release whose name says another episode anywhere, a marker after its
     // number too. Spy x Family S01E16, TVDB's own absolute 16: "Spy x Family - 16 [S02E04]" is season 2's fourth episode.
     name: 'a release whose name says another episode after its number is never sure by its number',
     run: async w => withTvdb(w, async () => {
@@ -504,7 +504,7 @@ const scenarios = [
     }),
   },
   {
-    // #384 with #383: each other name is asked by the absolute number too, and what it finds names the other name and
+    // Each other name is asked by the absolute number too, and what it finds names the other name and
     // its origin with the numbering. Frieren S01E10 by TVDB's "Frieren": "[SubsPlease] Frieren - 10".
     name: 'an other name asked by the absolute number names itself in found-by',
     run: async w => withTmdb(w, () => withTvdb(w, async () => {
@@ -517,7 +517,7 @@ const scenarios = [
     })),
   },
   {
-    // #384: a show that is not anime keeps the absolute number for when its name search found nothing (Title E{n}).
+    // A show that is not anime keeps the absolute number for when its name search found nothing (Title E{n}).
     name: 'a show that is not anime is asked by its absolute number only when nothing was found',
     run: async w => {
       const show = 'tt0384101';
@@ -532,7 +532,7 @@ const scenarios = [
     },
   },
   {
-    // #409, rules.md "Names are searched in Latin letters only": a show whose TVDB name has no Latin letter or digit
+    // Names are searched in Latin letters only: a show whose TVDB name has no Latin letter or digit
     // (Weekly Idol, 주간 아이돌) is never asked by that name, counted straight through or otherwise, even when nothing
     // else was found. An indexer asked so matched on the episode tag alone; a release named only that tag, or another
     // show's name in the same script, is not the show (each name is empty to the Latin name rule).
@@ -555,11 +555,11 @@ const scenarios = [
     }),
   },
   {
-    // Rules.md "Names are searched in Latin letters only" (review 4 spec a3, the Latin-only grilling of 2026-12-02): a
+    // Names are searched in Latin letters only: a
     // show TVDB names in Hangul, Cyrillic or Greek, with an English translation that finds nothing, sends no query in
     // that script (it was asked as the last resort once the main name found nothing). Its native name stays among the
     // other names, from `native`, only Search Flow's proof. (The parallel alternate-title switch that asked it at once
-    // is fixed off, #335: no setting reaches it.)
+    // is fixed off: no setting reaches it.)
     name: 'a show TVDB names in another script is never asked by that name, which is only proof',
     run: async w => withTvdb(w, async () => {
       const seen = {};
@@ -648,7 +648,7 @@ const scenarios = [
     })),
   },
   {
-    // #413 (diagnosis): a show whose name is 1-3 letters (QI) asked counted straight through when nothing else was
+    // A show whose name is 1-3 letters (QI) asked counted straight through when nothing else was
     // found. The searcher strips the E-tag before the name rule, so a release named only that tag reaches the rule as an
     // empty name, which the 3-character tolerance accepts ("qi".startsWith("")). The right release must be the only one.
     name: 'a short-named show asked counted straight through keeps no release named only the episode tag',
@@ -670,7 +670,7 @@ const scenarios = [
     },
   },
   {
-    // #386: a foreign film (TMDB's original language not English) is asked by TMDB's original title from the start,
+    // A foreign film (TMDB's original language not English) is asked by TMDB's original title from the start,
     // beside its main name, and by its alternative titles within the cap of 3 other names; found-by names where each
     // came from. Pan's Labyrinth: "El laberinto del fauno" (Spanish), then its alternatives in Latin letters, the most
     // given first, the shortest first among as many ("Ha'mavokh shel Pan"; the Bulgarian one is not in Latin letters).
@@ -690,7 +690,7 @@ const scenarios = [
     }),
   },
   {
-    // #386: a foreign show with no TVDB answer (no key here) is asked by TMDB's original title too, and found-by says
+    // A foreign show with no TVDB answer (no key here) is asked by TMDB's original title too, and found-by says
     // so. Money Heist: "La casa de papel" (Spanish). A foreign show TVDB answers for is not.
     name: 'a foreign show with TVDB off is asked by TMDB\'s original title, and found-by names it',
     run: async w => withTmdb(w, async () => {
@@ -712,7 +712,7 @@ const scenarios = [
     }),
   },
   {
-    // #385: AniList is asked for every anime title: TMDB's original title against AniList's native title, the year (±1)
+    // AniList is asked for every anime title: TMDB's original title against AniList's native title, the year (±1)
     // and TV agreeing, for the show's first season; the requested season's entry reached by SEQUEL links over TV entries
     // (Frieren's season 2: one link, to "Sousou no Frieren 2nd Season", AniList 182255, past the mini-anime ONAs). That
     // entry's romaji is an other name, and it is asked in the entry's own numbering ("Sousou no Frieren 2nd Season 05",
@@ -732,7 +732,7 @@ const scenarios = [
     }),
   },
   {
-    // #385: no match, or more than one, leaves AniList out, and the list still comes. Dragon Ball Super: AniList finds
+    // No match, or more than one, leaves AniList out, and the list still comes. Dragon Ball Super: AniList finds
     // nothing for TMDB's original title "ドラゴンボール超（スーパー）" (captured). Solo Leveling: AniList made to answer two
     // TV entries named "俺だけレベルアップな件" of 2024 (its captured entry and a copy), so neither is taken, and its
     // season 2 is not asked by AniList's "Ore dake Level Up na Ken: Season 2 - Arise from the Shadow".
@@ -759,7 +759,7 @@ const scenarios = [
     }),
   },
   {
-    // #385: AniList is asked once per show and season. Jujutsu Kaisen S03E03: the show matched by its first season, then
+    // AniList is asked once per show and season. Jujutsu Kaisen S03E03: the show matched by its first season, then
     // two TV sequels to season 3's entry ("Jujutsu Kaisen: Shimetsu Kaiyuu - Zenpen", AniList 172463, the Anime-Lists'
     // third own entry). The next episode asks AniList nothing, and neither does Codename Kaiju started again with its stores
     // kept, in a real start's order: both still ask by the season's AniList name.
@@ -782,7 +782,7 @@ const scenarios = [
     }),
   },
   {
-    // Spec review a2 ("TVDB's and TMDB's names are no longer skipped for anime"): an anime's TMDB alternative
+    // TVDB's and TMDB's names are not skipped for anime: an anime's TMDB alternative
     // titles are among its other names. Chainsaw Man (S01E06, the TMDB key): TMDB's romanised "Chensō Man" (Japan,
     // Poland), which no other place gives, is asked by, and what it finds is sure, found-by naming TMDB.
     name: 'an anime\'s TMDB alternative titles are among its other names',
@@ -797,10 +797,10 @@ const scenarios = [
     }),
   },
   {
-    // r2-6: the 3 slots go to other names, the most common first ("the names fansubs actually post it under"):
+    // The 3 slots go to other names, the most common first ("the names fansubs actually post it under"):
     // a spelling of the main name is none (Spy x Family's "SPY × FAMILY", `×` for `x`), and among names as many places
     // give, the shortest does not win (Dragon Ball Super's "db s6", One Piece's "OneP" and "OP TV": abbreviations
-    // Manami alone gives). With the TMDB and TVDB keys, as the owner's setup has them.
+    // Manami alone gives). With the TMDB and TVDB keys, as an everyday setup has them.
     name: 'an anime\'s other names are no spellings of its main name, and a tie is not won by the shortest',
     run: async w => withTmdb(w, () => withTvdb(w, async () => {
       const spy = namesAsked((await asked(w, 'series', 'tt13706018:1:17')).names);
@@ -814,7 +814,7 @@ const scenarios = [
     })),
   },
   {
-    // Story 5 (spec review a3): a new seasonal anime the offline lists do not know yet is recognised (Cinemeta: Japan,
+    // A new seasonal anime the offline lists do not know yet is recognised (Cinemeta: Japan,
     // Animation) and searched by its current names: AniList is asked by TMDB's original title, its romaji is an other
     // name, and the episode is asked by its number from the start. "Codename Kaiju Seasonal Blade" (tt0410101): TMDB's and
     // AniList's captured Chainsaw Man replies, copied under names of its own.
@@ -838,7 +838,7 @@ const scenarios = [
     }),
   },
   {
-    // Story 21 (review 4, spec c3): AniList's entry is taken only when the Japanese title, the year (±1) and TV or film all
+    // AniList's entry is taken only when the Japanese title, the year (±1) and TV or film all
     // agree. With no year from TMDB (its first air date empty), nothing agrees on the year: no AniList names.
     name: 'an anime whose TMDB answer has no year gets no AniList names',
     run: async w => withTmdb(w, async () => {
@@ -855,7 +855,7 @@ const scenarios = [
     }),
   },
   {
-    // #388: the allowance charges a title the name queries
+    // The allowance charges a title the name queries
     // of the title that asks most: an anime episode past its first season, with 3 other names and a cour of its own,
     // that nothing is found for. Attack on Titan S04E19 (77 + 1 counted straight through, episode 3 of "The Final Season
     // Part 2"), asked by name: in its season and counted straight through by its main name and 3 other names (8), by its
