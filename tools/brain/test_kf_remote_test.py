@@ -45,7 +45,8 @@ echo "npx $*" >> "$HOME/installs"
 '''
 
 
-class RemoteTest(unittest.TestCase):
+class StandInVM(unittest.TestCase):
+    """A stand-in VM and a repo here (`self.wt`), for the tests of `kf-remote-test` and of the tools that call it."""
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
@@ -92,6 +93,8 @@ class RemoteTest(unittest.TestCase):
             out.seek(0), err.seek(0)
             return subprocess.CompletedProcess(command, code, out.read(), err.read())
 
+
+class RemoteTest(StandInVM):
     def installs(self):
         """What the stand-in VM installed since the last look."""
         path = f'{self.vm}/installs'
