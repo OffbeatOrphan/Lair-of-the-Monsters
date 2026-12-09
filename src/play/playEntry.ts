@@ -433,6 +433,7 @@ export async function playEntryFromCandidates(
           const proved = play.flow ? videoProof(list[index], result.videoName, play.flow) : undefined;
           if (proved) {
             Object.assign(list[index], { flow: proved.flow, flowWhy: proved.flowWhy, proof: proved.proof });
+            delete list[index].nameCheck; // an odd name proved so is sure from then on, not looked up again (#746)
             console.log(`${tag} ✔️ #${index + 1} sure by extra proof: ${proved.flowWhy}`);
           }
           // A check whose pool was stopped (its Walk ended) was not answered: no verdict to log.

@@ -6,7 +6,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { listRuleForTitle } from '../../src/addon/listRule.ts';
-import { sureFirst, type FlowTitle } from '../../src/parsers/searchFlow.ts';
+import { sureFirst, videoProof, type FlowTitle } from '../../src/parsers/searchFlow.ts';
 import { buildStreams } from '../../src/addon/streamBuilder.ts';
 import type { NameLookup, NameQuery, NameAnswer } from '../../src/lookups/nameLookup.ts';
 import { captureLogs } from './capture-logs.ts';
@@ -151,4 +151,15 @@ test("a show's odd name with no SxxEyy is looked up by the name before its seaso
   await captureLogs(async () => { await rule.lookUp(list); kept = rule.keeps(list); });
   assert.deepEqual([...new Set(names.asked.map(q => q.name))], ['Casualty 1900s']);
   assert.deepEqual(kept.map(r => r.title), []);
+});
+
+test("an odd name whose NZB holds a video file that fits the title is sure from then on, its odd mark gone; another title's file proves nothing", async () => {
+  const rule = ruleOf('tt0096555', casualty, standIn({}));
+  const list = [found('Casualty.1900s.S01E02.WEBRip.x264-ION10', 668514675, ['id:imdb'])];
+  let kept: any[] = [];
+  await captureLogs(async () => { await rule.lookUp(list); kept = rule.keeps(list); });
+  assert.equal(kept[0].nameCheck, 'unsure');
+  const proved = videoProof(kept[0], 'Casualty.S01E02.Hit.and.Run.1080p.mkv', casualty);
+  assert.deepEqual(proved && [proved.flow, proved.proof, proved.nameCheck], ['sure', 'nzb video', undefined]);
+  assert.equal(videoProof(kept[0], 'Casualty.1900s.S01E02.WEBRip.x264-ION10.mkv', casualty), undefined, "another title's file name proves nothing");
 });

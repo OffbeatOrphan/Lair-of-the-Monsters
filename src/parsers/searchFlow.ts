@@ -611,7 +611,7 @@ export function markSources<T extends FlowSource>(sources: T[], title: FlowTitle
 
 /**
  * The Play-time check's extra proof: a maybe whose NZB holds a video file (`videoName`, read when the check
- * fetches it) that fits the title by the strict rule is sure, with why. Undefined when it proves nothing: a sure Source,
+ * fetches it) that fits the title by the strict rule is sure, with why; an odd name too, its odd mark gone (#746). Undefined when it proves nothing: a sure Source,
  * no video file named (an archive), or a file that does not fit. A new object.
  */
 export function videoProof<T extends { title: string; flow?: FlowMark['flow']; flowWhy?: string }>(
@@ -619,7 +619,9 @@ export function videoProof<T extends { title: string; flow?: FlowMark['flow']; f
 ): Marked<T> | undefined {
   if (source.flow !== 'maybe' || !videoName || !strictMatch(videoName, title).ok) return undefined;
   const why = `the video file inside its NZB fits, ${videoName}`;
-  return { ...source, flow: 'sure', proof: 'nzb video', flowWhy: `${why}; by its name alone: ${source.flowWhy ?? ''}` };
+  // An odd name proved so is sure from then on: its odd mark goes (#746)
+  const { nameCheck: _odd, ...rest } = source as T & { nameCheck?: unknown };
+  return { ...(rest as T), flow: 'sure', proof: 'nzb video', flowWhy: `${why}; by its name alone: ${source.flowWhy ?? ''}` };
 }
 
 /** A year in a release name: 1920 to 2039, not a resolution (`2160p`) nor part of a longer number. */
