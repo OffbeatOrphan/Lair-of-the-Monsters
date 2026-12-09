@@ -2,8 +2,8 @@
 <!--
   PROTOTYPE, throwaway (#746). Not part of the app; never served by it.
   Question: which words should mark a stream list entry whose file may be another title?
-  12 wordings, each put at the end of the entry's top line (the 🎬 film-name line), on a TV stream list.
-  ?v=1..12 (12 is the default), ?v=all to compare.
+  13 wordings, each on a line of its own right under the entry's 🎬 title (year) line, on a TV stream list.
+  ?v=1..13 (13, the owner's own, is the default), ?v=all to compare.
   The entries' words follow the Detailed entry style of src/addon/streamDisplay.ts on branch names-746.
   The card is drawn to Nuvio TV's own sizes (NuvioMedia/NuvioTV, ui/screens/stream/StreamScreen.kt, StreamCard,
   commit 2aec00a): 1 CSS px here = 1 dp there. The owner's TV is 1280x720 at density 213, so about 960x540 dp.
@@ -89,11 +89,12 @@ const WORDINGS = [
   'Name not recognised',
   'CAUTION: May Be A Different Title',
   '<-- This Result Could Be Mismatched (Wrong Title)',
+  'CAUTION: Possible Imposter Title',
 ];
-const DEFAULT_V = 12;
+const DEFAULT_V = 13;
 
 // Each entry as buildStreamDisplay's Detailed style gives it: name = resolution and source; desc = the lines.
-// A marked entry carries the mark at the end of its first (🎬) line, two spaces after the name.
+// A marked entry carries the mark on its own line, right under the 🎬 title (year) line.
 const ENTRIES = [
   { name: 'Pulse Hunt', desc: 'Codename: Kaiju plays the first Source with a pulse' },
   { name: '4K\nWEB-DL', marked: true, film: 'Heat Wave (1995)', rest: '  ⚙️ HEVC  💾 21.8 GB\n  🎨 HDR10  🔊 DDP 5.1\n  🏴‍☠️ FLUX  🗂️ DrunkenSlug  📅 11d\n  📊 17.1 Mbps' },
@@ -103,7 +104,7 @@ const ENTRIES = [
   { name: '720p\nBluRay', film: 'Heat (1995)', rest: '  ⚙️ x264  💾 6.1 GB\n  🔊 AAC 5.1\n  🏴‍☠️ GalaxyRG  🗂️ DrunkenSlug  📅 1y\n  📊 4.8 Mbps' },
 ];
 
-const topLine = (e, mark) => `🎬 ${e.film}` + (e.marked && mark ? `  ${mark}` : '');
+const topLine = (e, mark) => `🎬 ${e.film}` + (e.marked && mark ? `\n${mark}` : '');
 const descOf = (e, mark) => e.film ? topLine(e, mark) + '\n' + e.rest : e.desc;
 
 const el = (tag, cls, text) => { const x = document.createElement(tag); if (cls) x.className = cls; if (text != null) x.textContent = text; return x; };
@@ -140,7 +141,7 @@ function drawTv(v) {
 
 function drawAll() {
   const s = el('div', 'sheet');
-  s.append(el('h2', null, 'All 12 wordings, on a short and a long film name, at the card’s width on the TV'));
+  s.append(el('h2', null, `All ${WORDINGS.length} wordings, on a short and a long film name, at the card’s width on the TV`));
   WORDINGS.forEach((w, i) => {
     const row = el('div', 'row');
     row.append(el('div', 'num', String(i + 1)), card(ENTRIES[1], w, false), card(ENTRIES[2], w, false));
