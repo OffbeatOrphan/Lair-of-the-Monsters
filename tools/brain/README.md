@@ -61,4 +61,6 @@ The app is worked on here, in one repo. Its public repo gets one clean copy of i
 
 - `cleancopy.py` makes the copy from a commit, as one commit in its own folder, and searches it. It never pushes.
 - `cleansearch.py` is the clean test: the one search for anything old or private, with one answer, the finds or nothing. Not able to run is a find. Whatever guards the public repo asks it; its docstring has the interface.
+- `apppush.py` is door 1 (#753): the check the app's clone runs before every push, from the pre-push hook `cleancopy.py` puts there. It refuses finds, another author, and any history that does not come only from the public repo's own first commit.
+- `appguard.py` is door 2 (#753), a part of `guard.py`: agents are refused the ways around door 1, and what `gh` sends to the public repo is searched. The one way to push, on the owner's go: `git -C ~/code/Codename-Kaiju push origin main`, alone in its call.
 - `clean-words.txt` is its word list. The owner's names, addresses and keys are in no file here: the search reads them at run time.

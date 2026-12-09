@@ -465,6 +465,8 @@ class App:
             if path is None:
                 sent.append(value)
                 continue
+            if os.path.basename(path) in ' '.join(self.before):  # made or changed on this line: not there yet to read
+                return REFUSE_UNSEEN
             try:
                 with open(os.path.join(call.cwd, os.path.expanduser(path if path != '-' else '')), encoding='utf-8') as f:
                     sent.append(f.read())

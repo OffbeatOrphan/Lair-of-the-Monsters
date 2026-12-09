@@ -210,6 +210,7 @@ class GhTest(AppGuardCase):
             with open(f'{self.lair}/{name}', 'w') as f:
                 f.write(text)
         self.refuses('gh api graphql --input code.json', 'gh api graphql -F query=@code.json', 'gh api graphql --input -', 'gh api graphql -f query="$(cat code.json)"')
+        self.refuses('cp code.json ask.json; gh api graphql --input ask.json')  # what is in it now is not what is sent
         self.allows('gh api graphql --input ask.json', 'gh api graphql -F query=@ask.json')
 
     def test_old_or_private_words_are_refused_wherever_they_stand(self):
