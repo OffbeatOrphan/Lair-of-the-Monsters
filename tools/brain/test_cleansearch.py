@@ -19,6 +19,8 @@ import cleansearch
 from cleansearch import Files, Repo, Text, search
 
 KEY = 'Zq7' + 'b7d204e6' * 3 + '5a'  # a made-up indexer key
+with open(os.path.join(cleansearch.LAIR, 'LICENSE')) as _f:
+    CREDIT = next(line for line in _f if line.startswith('Copyright'))  # the original app's
 WHO = ('OffbeatOrphan', 'x@example.org')
 
 
@@ -182,7 +184,7 @@ class FilesAndTextTest(SearchCase):
     def test_what_may_go_public_is_not_found(self):
         for name, text in (('src/a.py', 'say("the owner", "is in")\n'), ('src/a.ts', "// 15 s (the owner's decision of 2026-12-06)"),
                            ('src/a.json', '{"apikey": "' + 'a' * 32 + '"}'), ('tests/a.json', '{"cast": ["Josephine Tey"]}'),
-                           ('src/a.ts', '// Josephine Baker'), ('LICENSE', 'Copyright (c) 2026 Usenet Ultimate Contributors'),
+                           ('src/a.ts', '// Josephine Baker'), ('LICENSE', CREDIT),
                            ('src/a.ts', 'mothra has a wing; amw-x'), ('a.bin', b'\0\x01mw-\x02\0')):
             with self.subTest(text):
                 self.assertEqual(self.found(name, text), [])
@@ -279,4 +281,4 @@ class WordListTest(SearchCase):
             with self.subTest(text):
                 self.assertTrue(search(Text('a', text)))
         self.assertEqual(search(Text('a', 'Codename Kaiju, Codename: Kaiju, codename-kaiju, codename_kaiju, CODENAME_KAIJU_PORT, com.codenamekaiju.addon, '
-                                          f'github.com/OffbeatOrphan/Codename-Kaiju, {" ".join(cleansearch.STAND_IN)}, Copyright (c) 2026 Usenet Ultimate Contributors')), [])
+                                          f'github.com/OffbeatOrphan/Codename-Kaiju, {" ".join(cleansearch.STAND_IN)}\n{CREDIT}')), [])
