@@ -428,6 +428,14 @@ class WordListTest(SearchCase):
             with self.subTest(text):
                 self.assertTrue(search(Text('a', text)))
         self.assertEqual(search(Text('a', '"integrity": "sha512-Ab+kf/Zz9q==", Ab/kf=, pkf, kfc, 4kf, KFSM11')), [])
+
+    def test_a_review_rounds_label_a_story_a_seam_or_a_spec_review_is_found_where_people_write_it(self):
+        for text in ('(r2 nit 10)', '(r2: it did nothing)', 'R2 #3', 'a failed setup, r2)', '(story 37, ', '// Story 24: the backup',
+                     'over HTTP (seam 2)', "'seam 2: the setup state'", '// Spec review a1: the verdict'):
+            with self.subTest(text):
+                self.assertTrue(search(Text('a', text)))
+        self.assertEqual(search(Text('a', "{ id: 'r2', name: 'Small first' }, ar2, r22, the story of a seam, a review of the spec, "
+                                          'x264-R2D2')), [])
         os.makedirs(self.app)
         self.write('dist/app.js', 'var kf=1,b=kf(2);\n')
         self.assertEqual(search(Files(self.app)), [])
