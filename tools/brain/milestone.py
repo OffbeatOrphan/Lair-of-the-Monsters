@@ -20,7 +20,7 @@ current. Run again, it carries on where it stopped; with nothing left to do it w
 their claims: whoever is on one finishes it. Going back to it frees its open tickets to start (no assignee), but for those a
 live session is on, or on the spec above or a ticket below: those are named. `start` with a paused one's name goes back to it.
 `start` also takes the label `side-quest` off the side quests that are only offered (the board's Available) and names them; the
-accepted ones keep it, and the tickets stay open (#767). When it cannot tell which those are, it changes nothing.
+accepted ones keep it, a stopped one with its work on a branch too, and the tickets stay open (#767). When it cannot tell which those are, it changes nothing.
 The Done list is the map's "Done list" section: checkbox lines, a met one ticked with a `Proof:` line under it (ticked by hand
 with none, it is not met). With every line met nothing is finished yet: the owner is asked by name. `finish` refuses a list not
 met, writes the date and the label, and leaves the map open and current, so the board draws it as finished. The next switch
@@ -169,23 +169,50 @@ class Tracker:
         self._mutate([('removeAssigneesFromAssignable', {'assignableId': i['id'], 'assigneeIds': [a['id'] for a in i['assignees']['nodes']]})
                       for i in issues])
 
+    def side_quest_label(self, issues, on):
+        """Put the side quests' label on these tickets, or take it off, in one request."""
+        self._mutate([('addLabelsToLabelable' if on else 'removeLabelsFromLabelable', {'labelableId': i['id'], 'labelIds': [self.side]})
+                      for i in issues])
 
-    def stop_offering(self, issues):
-        """Take the side quests' label off these tickets, in one request."""
-        self._mutate([('removeLabelsFromLabelable', {'labelableId': i['id'], 'labelIds': [self.side]}) for i in issues])
+
+WORK_KEPT = re.compile(r'^(Saved|Picked up): branch ', re.M)  # in its text (sidequest.py) or a comment (resume.md, "Give up the claims")
+
+
+def accepted(issue):
+    """Whether a side quest's ticket itself says the owner accepted it: claimed, picked, or stopped with its work on a branch."""
+    texts = [issue['body'] or '', *(c['body'] for c in issue['comments']['nodes'])]
+    return bool(issue['assignees']['nodes'] or board_asks.IN_LINE.search(texts[0]) or any(map(WORK_KEPT.search, texts)))
 
 
 def only_offered(tracker, gather):
-    """The open side quests the owner has not accepted: the status board's Available, less one they picked that still waits."""
-    issues = {i['number']: i for i in frontier.open_issues(tracker.run_gh) if sidequest.LABEL in frontier.labels_of(i)}
-    if not issues:
+    """The numbers of the open side quests the owner has not accepted, as the status board has them (who is at work too). Their
+    tickets are looked at again at the write (clear_offered)."""
+    if not any(sidequest.LABEL in frontier.labels_of(i) for i in frontier.open_issues(tracker.run_gh)):
         return []
     snap = gather()
     unread = sidequest.unread(snap)
     if unread:
         raise Refused(f"cannot tell which side quests are only offered, so nothing is changed: could not read {'; '.join(unread)}")
-    return [issues[q['number']] for q in snap['side_quests'] if q['number'] in issues and not q['accepted']
-            and not board_asks.IN_LINE.search(issues[q['number']]['body'] or '')]
+    return [q['number'] for q in snap['side_quests'] if not q['accepted']]
+
+
+def clear_offered(tracker, numbers):
+    """Take the label off the side quests only offered. Their tickets are read just before, and again after: one accepted
+    meanwhile keeps the label or gets it back. The names are printed before the write: a run cut short after it has said them,
+    and the next one finds no label to name."""
+    def read(numbers):
+        return [i for i in frontier.open_issues(tracker.run_gh) if i['number'] in numbers]
+
+    def names(issues):
+        return '; '.join(f"#{i['number']} {i['title']}" for i in issues)
+    off = [i for i in read(numbers) if sidequest.LABEL in frontier.labels_of(i) and not accepted(i)] if numbers else []
+    if off:
+        print(f'No longer offered as side quests (the tickets stay open): {names(off)}', flush=True)
+        tracker.side_quest_label(off, on=False)
+        back = [i for i in read([i['number'] for i in off]) if accepted(i)]
+        tracker.side_quest_label(back, on=True)
+        if back:
+            print(f'Accepted just now, so still side quests: {names(back)}', flush=True)
 
 
 def unfinished(tracker, name):
@@ -349,8 +376,8 @@ def half_done(tracker):
 
 def go_to(tracker, m, list_agents, notes, offered=()):
     """Switch to a Milestone. A paused one's tickets are freed first: cut short between the two, it is still paused and the
-    next run carries on; once it is current its claims are never touched. So with the side quests only `offered`, which a new one clears (#767).
-    Returns what to say of both."""
+    next run carries on; once it is current its claims are never touched. So with the side quests only
+    `offered`, which a new one clears (#767). Returns what to say of the claims."""
     said = []
     if CURRENT not in m['labels']:
         issues = {i['number']: i for i in frontier.open_issues(tracker.run_gh)}
@@ -365,9 +392,7 @@ def go_to(tracker, m, list_agents, notes, offered=()):
         if kept:
             who = sorted({x for n in kept for x in map(board_who.called, (*on[n]['leads'], *on[n]['agents']))})
             said.append(f"Still claimed, a live session is on it: {', '.join(f'#{n}' for n in kept)} ({', '.join(who)})")
-    tracker.stop_offering(offered)
-    if offered:
-        said.append('No longer offered as side quests (the tickets stay open): ' + '; '.join(f"#{i['number']} {i['title']}" for i in offered))
+    clear_offered(tracker, offered)
     tracker.switch(m)
     return said
 

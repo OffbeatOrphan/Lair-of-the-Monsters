@@ -72,7 +72,7 @@ class Tracker:
                                            'title': self.issues[p]['title'],
                                            'labels': {'nodes': [{'name': x} for x in sorted(self.issues[p]['labels'])]}}
         return {'id': f'I{n}', 'number': n, 'title': i['title'], 'state': i['state'], 'body': i['body'],
-                'labels': {'nodes': [{'name': x} for x in sorted(i['labels'])]}, 'comments': {'nodes': []},
+                'labels': {'nodes': [{'name': x} for x in sorted(i['labels'])]}, 'comments': {'nodes': [{'body': c} for c in i.get('comments', ())]},
                 'assignees': {'nodes': [{'id': f'U_{a}', 'login': a} for a in sorted(i['assignees'])]}, 'parent': up(i['parent'])}
 
     def rest(self, n):
@@ -103,7 +103,7 @@ class Tracker:
         """The board's own read: the sample tracker with the side quests held here in it."""
         answer = copy.deepcopy(board_samples.GRAPHQL)
         answer['data']['asks']['sideQuests']['nodes'] = [
-            board_samples.issue_answer(n, i['title'], i['body'], assignees=sorted(i['assignees']), above=(484,) if i['parent'] == 484 else ())
+            board_samples.issue_answer(n, i['title'], i['body'], assignees=sorted(i['assignees']), blocked_by=i.get('blocked_by', ()), above=(484,) if i['parent'] == 484 else ())
             for n, i in self.issues.items() if 'side-quest' in i['labels'] and i['state'] == 'OPEN']
         answer['data']['asks']['milestones']['nodes'] = [board_samples.milestone_node(484, CURRENT)]
         return answer
@@ -250,7 +250,7 @@ class SideQuests(Milestones):
     def setUp(self):
         super().setUp()
         side = ['side-quest', 'ready-for-agent']
-        self.gh.add(590, 'Tidy the lamps', side, 646).add(591, 'Wax the wicks', side, 646).add(592, 'Claimed', side, 646, ['ReyesPascal'])
+        self.gh.add(590, 'Tidy the lamps', side, 646).add(591, 'Wax the wicks', side, 646).add(592, 'Claimed', side, 646, ['me'])
         self.gh.add(593, 'Saved', side, 646, body='Saved: branch side-593, the tests').add(594, 'Picked', side, 646, body='In line: the owner picked it')
         self.gh.add(595, 'An agent is on it', side, 646).add(596, "The Road's own", side, 484).add(597, 'Done', side, 646, state='CLOSED')
         self.live = ['b595']
@@ -263,6 +263,60 @@ class SideQuests(Milestones):
         self.assertIn('No longer offered as side quests (the tickets stay open): #590 Tidy the lamps; #591 Wax the wicks\n', out)
         for n in (590, 591):
             self.assertEqual(self.gh.issues[n], dict(before[n], labels={'ready-for-agent'}))
+
+    def cleared(self):
+        """The side quests `start` took the label off."""
+        before = set(self.gh.holding('side-quest'))
+        code, _, err = self.run_it('start', 'Better search')
+        self.assertEqual((code, err), (0, ''))
+        return sorted(before - set(self.gh.holding('side-quest')))
+
+    def test_a_picked_one_that_waits_on_other_work_keeps_it(self):  # the box lists it under Available
+        self.gh.issues[594]['blocked_by'] = [(646, 'Loose tickets', 'OPEN')]
+        self.assertEqual(self.cleared(), [590, 591])
+
+    def test_one_accepted_then_stopped_keeps_it(self):  # resume.md, "When the Milestone is switched": no claim, work on a branch
+        self.gh.issues[590]['body'] = 'Tidy them.\r\n\r\nPicked up: branch side-590, half the tests\r\n'
+        self.gh.issues[591]['comments'] = ['On it.', 'Saved: branch side-591 at ad91a7e9, half-done work on wip-side-591; the tests']
+        self.assertEqual(self.cleared(), [])
+
+    def test_one_accepted_after_the_boards_read_keeps_it(self):
+        read = self.gather
+
+        def then_accepted():
+            snap = read()
+            self.gh.issues[590]['assignees'] = {'me'}
+            self.gh.issues[591]['body'] = 'In line: the owner picked it'
+            return snap
+        self.gather = then_accepted
+        self.assertEqual(self.cleared(), [])
+
+    def test_one_accepted_as_the_label_goes_gets_it_back_and_is_named(self):
+        mutate = self.gh.mutate
+
+        def at_once(query):
+            if 'L_side-quest' in query and 'removeLabels' in query:
+                self.gh.issues[590]['assignees'] = {'me'}
+            return mutate(query)
+        self.gh.mutate = at_once
+        _, out, _ = self.run_it('start', 'Better search')
+        self.assertEqual(self.gh.holding('side-quest'), [590, 592, 593, 594, 595, 596, 597])
+        self.assertIn('Accepted just now, so still side quests: #590 Tidy the lamps\n', out)
+
+    def test_a_run_that_fails_after_the_labels_are_off_has_named_them(self):
+        for fails in ('L_side-quest', 'L_' + CURRENT):  # the answer to that write is lost: the next run finds no label to name
+            with self.subTest(fails):
+                self.setUp()
+                mutate = self.gh.mutate
+
+                def lost(query, mutate=mutate, fails=fails):
+                    mutate(query)
+                    if fails in query:
+                        raise milestone.GhError('HTTP 502')
+                self.gh.mutate = lost
+                code, out, _ = self.run_it('start', 'Better search')
+                self.assertEqual((code, self.gh.holding('side-quest')), (1, [592, 593, 594, 595, 596, 597]))
+                self.assertIn('#590 Tidy the lamps; #591 Wax the wicks\n', out)
 
     def test_back_and_a_start_of_the_current_one_leave_them(self):
         self.run_it('start', 'The Beta')
@@ -690,7 +744,7 @@ class CutShort(Milestones):
         self.gh = whole
 
     def test_start_with_side_quests_offered(self):
-        self.gh.add(590, 'Tidy the lamps', ['side-quest'], 646).add(591, 'Claimed', ['side-quest'], 646, ['ReyesPascal'])
+        self.gh.add(590, 'Tidy the lamps', ['side-quest'], 646).add(591, 'Claimed', ['side-quest'], 646, ['me'])
         self.cut_everywhere('start', 'Better search')
         self.assertEqual((self.gh.holding(CURRENT), self.gh.holding('side-quest')), ([647], [591]))
 

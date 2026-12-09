@@ -63,7 +63,7 @@ The work, in build order, that takes KaijuFlow from today to the current Milesto
 _Avoid_: roadmap, plan, backlog
 
 **Path**:
-One line of work on the Road: steps linked by what waits on what. The Road can have several Paths, worked side by side, and each ends at the Milestone. A spec's step opens into its tickets' own Paths ("Path 2a"), which end when the spec is built.
+One line of work on the Road: steps linked by what waits on what. The Road can have several Paths, worked side by side, and each ends at the Milestone. A spec's step opens into its tickets, one list in Steps.
 _Avoid_: track, lane
 
 **Barrier**:
@@ -75,10 +75,10 @@ A ticket that is not on the Road, is free to start, and conflicts with nothing o
 _Avoid_: side work, side project, filler
 
 **Available**:
-A side quest the status board offers and the owner has not accepted: free to start, with a number to accept it by, or waiting on other work. `/side-quest`'s search puts it there; that starts nothing.
+A side quest the status board offers and the owner has not accepted: free to start, with a number to accept it by, or waiting on other work. `/side-quest`'s search puts it there; that starts nothing. A new Milestone clears it from there; its ticket stays open.
 
 **Accepted**:
-A side quest the owner picked: being worked on, next in line, claimed or saved.
+A side quest the owner picked: being worked on, next in line, claimed or saved. A new Milestone leaves it.
 
 **Main quest**:
 The Road as the status board draws it: the current Milestone, its Paths and Barriers, and the current objective.
@@ -87,7 +87,7 @@ The Road as the status board draws it: the current Milestone, its Paths and Barr
 The one step of the Road the status board puts first: the one a lead session is on, else the first that needs the owner, else the first an agent can do. Work off the Road is never the current objective; it is "also going on".
 
 **Step**:
-One ticket, or one piece of the map not a ticket yet, on a Path.
+One ticket, or one piece of the map not a ticket yet, on a Path. Inside a spec, "Step 1", "Step 2" and so on are groups of its tickets: those of one Step can go at the same time, and each Step comes after the ones its tickets wait on.
 
 ### Finding and playing
 

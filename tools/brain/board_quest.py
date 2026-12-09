@@ -26,6 +26,7 @@ PLANNED_SAY = ('You approved this Milestone, and its steps are being put in. Sti
                'it carries on.')
 OWNER_LABELS = {'wayfinder:grilling', 'ready-for-human', 'needs-info'}  # a step the owner starts in a session
 AGENT_LABELS = {'ready-for-agent'}  # a step an agent does
+OWNERS_TURN = 'needs you when its turn comes'  # a held ticket for the owner, in a spec a session builds (#767)
 
 
 def _order(key):
@@ -369,8 +370,8 @@ def read_tickets(step, nodes, road, finished, agents, leads, issues, built):
     got = read_quest([small], agents=agents, leads=leads, issues=issues, road=road, built=built, building=step['state'] == bs.WORKING)['paths']
     steps = {st['number']: st for p in got for st in bs.steps(p['items'])}
     for st in steps.values():  # nothing under a step that waits is free to start
-        if st['state'] == bs.FREE and step['waits_on'] and step['state'] != bs.WORKING:
-            st.update(state=bs.HELD, waits_on=step['waits_on'])
+        if st['state'] == bs.FREE and step['waits_on'] and not st['turn']:  # `turn`: a session is on the spec and starts it
+            st.update(state=bs.HELD, waits_on=step['waits_on'], **({'turn': OWNERS_TURN, 'what_to_do': ''} if step['state'] == bs.WORKING else {}))
     rows = {}
     for t in nodes:
         after = sorted(b['number'] for b in t['blockedBy']['nodes'] if b['number'] in own)
@@ -386,8 +387,8 @@ def read_quest(maps, extra=None, now=None, agents=(), leads=None, issues=None, s
     (board_who.open_issues). A step is being worked on while someone is on it or on an open ticket under it
     (board_who.on); assigned, or left by an agent, with no one on it, it is claimed. `specs` {n: its tickets} of the open
     steps with tickets under them, `built` those in their integration branch (in_branch). `road` (the Road's steps) only when
-    the map is such a spec (read_tickets): a built ticket is done, unless someone is on it again or left it, and what is on the
-    Road already is not drawn again; `building` while a session is on that spec: it starts the tickets, not the owner (#767), who
+    the map is such a spec (read_tickets): a built ticket is done, unless someone is on it again or left it, and read_tickets
+    draws only the spec's own tickets; `building` while a session is on that spec: it starts the tickets, not the owner (#767), who
     is told what to type only for one labelled for them, at its turn."""
     leads, issues = ([now] if now else []) if leads is None else leads, issues or {}
     if not maps:
@@ -454,7 +455,7 @@ def read_quest(maps, extra=None, now=None, agents=(), leads=None, issues=None, s
         theirs = building and not _labels(nodes[key]) & OWNER_LABELS
         if theirs:
             to_type = f"The session on #{m['number']} carries on with it."
-        left = who[key]['left']
+        left = [a for a in who[key]['left'] if not (theirs and a['status'] == 'idle')]  # the session on the spec sees to an idle one
         if left and not (building and waits):
             idle = any(a['status'] == 'idle' for a in left)  # its words say what to do
             return ' '.join([*(board_who.left_words(a, key) for a in left), *([] if idle or waits else [to_type])])
@@ -485,7 +486,7 @@ def read_quest(maps, extra=None, now=None, agents=(), leads=None, issues=None, s
         turn = ''
         if building and st in (bs.FREE, bs.HELD):
             needs_owner = _labels(node) & OWNER_LABELS
-            turn = 'starts by itself' if not needs_owner else 'needs you when its turn comes' if st == bs.HELD else ''
+            turn = 'starts by itself' if not needs_owner else OWNERS_TURN if st == bs.HELD else ''
             todo = '' if turn else todo
         done_bl = [b['number'] for b in bl if not b['open']]
         on = any(sub['number'] == key for sub in m['subIssues']['nodes'])

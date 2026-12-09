@@ -150,8 +150,8 @@ def board():
 def look(snap):
     """The facts a clash with the Road is judged from, as text."""
     quest, check, allow = snap['quest'], snap['check'] or {}, snap['allowance']
-    unread = [f"{f['name']} ({f['error']})" for f in snap['feeds'].values() if not f['ok']]
-    out = ['Could not be read, so a clash there cannot be ruled out: ' + '; '.join(unread)] if unread else []
+    failed = [f"{f['name']} ({f['error']})" for f in snap['feeds'].values() if not f['ok']]
+    out = ['Could not be read, so a clash there cannot be ruled out: ' + '; '.join(failed)] if failed else []
     out += snap['errors']
 
     def part(head, lines, none):

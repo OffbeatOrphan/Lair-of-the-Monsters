@@ -165,11 +165,11 @@ class Read(Spec):
 class BeingBuilt(Spec):
     """A session builds the spec (#767): what it has not started yet starts by itself."""
 
-    def build(self, tickets=None, labels=None, assigned=(), **more):
+    def build(self, tickets=None, labels=None, assigned=(), blocked_by=(), **more):
         tickets = tickets or self.TICKETS
         flat = [open_node(830, 800, ['spec'])] + [
             open_node(t['number'], 830, (labels or {}).get(t['number'], ['ready-for-agent']), ['me'] if t['number'] in assigned else ()) for t in tickets]
-        step = dict(s.issue_node(830, 'Spec: the wicks', labels=['spec']), subIssuesSummary={'total': len(tickets)})
+        step = dict(s.issue_node(830, 'Spec: the wicks', labels=['spec'], blocked_by=blocked_by), subIssuesSummary={'total': len(tickets)})
         return Board([step], flat, run_gh=lambda args: json.dumps({'data': {'i830': {'issue': {'subIssues': {'nodes': tickets}}}}}),
                      **{'leads': [lead('lead-8', 830)], **more})
 
@@ -200,7 +200,14 @@ class BeingBuilt(Spec):
         for status in ('idle', 'stopped'):  # left before its turn
             b = self.build(assigned=(834,), agents=[agent('b830-834', 834, status)])
             self.assertNotIn('work on #', text_of(self.fold(b)), status)
-        b = self.build(assigned=(835,), agents=[agent('b830-835', 835, 'stopped')])
+        for status in ('idle', 'stopped'):  # left at its turn: the session on the spec sees to it
+            b = self.build(assigned=(835,), agents=[agent('b830-835', 835, status)])
+            self.assertIn('The session on #830 carries on with it.', step_words(b.page, 835))
+            self.assertNotIn('work on #', text_of(self.fold(b)), status)
+
+    def test_one_that_needs_the_owner_waits_with_its_spec(self):
+        b = self.build(labels={835: ['ready-for-human']}, leads=[], agents=[agent('b830-833', 833)], blocked_by=[s.issue_node(821, 'Lamp colours')])
+        self.assertEqual(step_words(b.page, 835), '#835 Name needs you when its turn comes Also waits on #821 (Path 1).')
         self.assertNotIn('work on #', text_of(self.fold(b)))
 
 
