@@ -14,16 +14,21 @@ For every repo: a push or a `gh` write whose repo or folder cannot be read (`git
 variable set on the same line is read. So are `gh api graphql` changes to code, which name their repo by a number only.
 Since #761 also: any repo but the app's made public or made anew as public, and another repo renamed, made from a template or moved
 to the app's name; an option that runs other programs once the hook has passed (--exec-path, --receive-pack); a text from a file that
-is a pipe or a link to stdin; and the account's own page and gists go through the clean test.
+is a pipe or a link to stdin; and the account's own page and gists go through the clean test. Since #718's review also: a push by
+a program's code given on the line or in a heredoc (`python3 -c`, `node -e`, `perl -e`, `python3 - <<E`) that names the app's repo
+or runs in its clone, a web request whose method and address are in a `curl -K` file, and the clone's Git settings above.
 
 Everything else passes unseen, and reads always do. GitHub is never asked. When this part itself fails, only a push or a write that
 could be the app's is refused.
 
-Known limits: a program or script that pushes (`python3 -c`, a file, `... | bash`), a push on another computer (ssh), a command in an
-array or a shell function's arguments, another program called git, a text changed through graphql by its number, text in a project,
-another name GitHub forwards to the app's repo, a function, alias or variable a shell's start-up file gives git, the guard's own
-files and the main checkout's door 1 changed by the Edit or Write tool (the guard sees only Bash, Read and Grep), and sessions
-started outside this repo, which have no guard: door 1 and the lookout stay.
+Known limits (each one an agent's way around doors 1 and 2 on purpose; door 1, door 3 and the lookout stay):
+- a program that pushes from a file (`python3 x.py`, `make`), through a pipe (`... | bash`), or by words it builds (`'pu' + 'sh'`);
+- a push on another computer (ssh), a command in an array or a shell function's arguments, another program called git;
+- a function, alias or variable a shell's start-up file gives git, and curl's own ~/.curlrc;
+- a text changed through graphql by its number, text in a project, another name GitHub forwards to the app's repo;
+- the guard's own files and the main checkout's door 1 (apppush.py, cleansearch.py, its word lists) changed by the Edit or Write
+  tool: the guard sees only Bash, Read and Grep, and a guard an agent can edit is no sandbox;
+- sessions started outside this repo, which have no guard.
 """
 import glob
 import json
@@ -84,8 +89,11 @@ GH_CODE = {('pr', 'merge'), ('pr', 'update-branch'), ('pr', 'revert'), ('issue',
 GH_TEXTS = re.compile(r'-[btndmsSqf]|--(?:body|title|notes|description|message|subject|search|jq|template|raw-field|json|label|add-label)')
 API_CODE = re.compile(r'(?:contents|git|merges|merge-upstream|forks|generate|transfer|import)(?:/|$)|pulls/\d+/(?:merge|update-branch)$|branches/.+/rename$')
 GRAPHQL_CODE = re.compile(mainguard.MUTATIONS.pattern + r'|\b(createRef|revertPullRequest|updatePullRequestBranch|transferIssue|cloneTemplateRepository)\b')
+# A program given its code on the line or in a heredoc (`python3 -c`, `node -e`, `python3 - <<E`): the guard cannot read what it runs.
+PROGRAMS = {'python', 'pypy', 'node', 'nodejs', 'perl', 'ruby', 'php', 'bun', 'deno', 'lua', 'tclsh', 'awk', 'gawk', 'mawk', 'pwsh', 'tsx', 'ts-node'}
 WEB = {'curl', 'wget', 'http', 'https', 'xh'}
 WEB_WRITE = re.compile(r'(?:-[a-zA-Z]*[XdFT]|--(?:request|data|json|form|upload|post|method|body)).*|POST|PUT|PATCH|DELETE', re.S)
+WEB_CONFIG_WRITE = re.compile(r'(?m)^\s*-{0,2}(?:request|data[\w-]*|json|form[\w-]*|upload-file|post[\w-]*|method|body[\w-]*|[XdFT])\b')
 WEB_GITHUB = re.compile(r'api\.github\.com/+(?:graphql|repositories)\b', re.I)
 
 # Git's settings that run a program, or send the push elsewhere, once the hook has passed, as --receive-pack does (#718's review):
@@ -126,6 +134,7 @@ class _Call:
         self.cwd, self.text, self.env, self.words, self.writes = cwd, text, {}, [], False
         self.blind = bool(re.search(r'\$\(|`|\$\{[ \t\n|]|<\(', raw))  # something in it is only known when it runs
         self.wrapped = self.piped = False
+        self.stdin = ''  # the heredocs it reads
         while words:
             word = words.pop(0)
             redirect, setting = REDIRECT.fullmatch(word), ASSIGNMENT.fullmatch(word)
@@ -156,7 +165,9 @@ class App:
         """The sentence that refuses `command` (a shellread.Command) run from `cwd`, or None."""
         raw = command.reader.text[command.start:command.end]
         try:
-            return self.judge(_Call(command.text, raw, cwd), command.reader.text)
+            call = _Call(command.text, raw, cwd)
+            call.stdin = '\n'.join(heredoc.body for heredoc in command.heredocs)
+            return self.judge(call, command.reader.text)
         except TimeoutError:
             raise
         except Exception as e:  # noqa: BLE001  a fault here never stops work on other repos, nor lets a push to the app's through
@@ -237,11 +248,36 @@ class App:
             return self.git(call, whole, depth)
         if name == 'gh':
             return self.gh(call)
+        if re.sub(r'[\d.]+$', '', name) in PROGRAMS:
+            return self.program(call)
         if name in WEB:
-            sent = ' '.join(call.words)
-            if any(map(WEB_WRITE.fullmatch, call.words[1:])) and 'github' in sent.lower() and (is_app(sent) or WEB_GITHUB.search(sent)):
+            sent, writes = ' '.join(call.words), any(map(WEB_WRITE.fullmatch, call.words[1:]))
+            for text in self.web_configs(call):
+                if text is None:
+                    return REFUSE_UNSEEN
+                sent, writes = f'{sent}\n{text}', writes or bool(WEB_CONFIG_WRITE.search(text))
+            if writes and 'github' in sent.lower() and (is_app(sent) or WEB_GITHUB.search(sent)):
                 return REFUSE_CODE
         return None
+
+    @staticmethod
+    def web_configs(call):
+        """The text of each file `curl -K` or `--config` reads its request from (#718's review); None for one that cannot be read."""
+        words, out = call.words[1:], []
+        for i, word in enumerate(words):
+            named = re.fullmatch(r'-[a-zA-Z]*K(.*)|--config(?:=(.*))?', word, re.S)
+            if not named:
+                continue
+            path = named[1] or named[2] or (words[i + 1] if i + 1 < len(words) else '')
+            if path == '-':
+                out.append(call.stdin or None)  # a heredoc is read; a pipe or a file given to stdin is not
+                continue
+            try:
+                with open(os.path.join(call.cwd, os.path.expanduser(path)), encoding='utf-8', errors='replace') as f:
+                    out.append(f.read(1 << 20))
+            except (OSError, ValueError):
+                out.append(None)
+        return out
 
     def wrapper(self, call, whole, depth):
         """The command a wrapper runs: its words after it, or a text it gives to a shell."""
@@ -273,6 +309,15 @@ class App:
             if not (word.startswith('-') or before.startswith('-') or word in WRAPPERS or re.search(r'[\d=/{]', word)):
                 return None  # `xargs grep git push`
             before = word
+        return None
+
+    def program(self, call):
+        """A push by a program's code, given on the line or in a heredoc, to the app's repo or from its clone (#718's review)."""
+        code = '\n'.join([*call.words[1:], call.stdin])
+        clone = os.path.realpath(os.path.expanduser(CLONE))
+        near = any(os.path.realpath(f) == clone or os.path.realpath(f).startswith(clone + os.sep) for f in [call.cwd, *self.folders])
+        if re.search(r'\bgit\b', code) and re.search(r'\b(?:push|send-pack|http-push)\b', code) and (near or is_app(code) or re.search(NAME, code, re.I)):
+            return REFUSE_PUSH.format('a program does it, and the guard cannot read what a program runs')
         return None
 
     # ----------------------------------------------------------------------- git

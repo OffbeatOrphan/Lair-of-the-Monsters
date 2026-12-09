@@ -156,7 +156,10 @@ class AroundTheHookTest(AppGuardCase):
             'timeout 60 git push --no-verify origin main', "eval 'git push --no-verify origin main'", 'echo main | xargs git push --no-verify origin',
             "bash -c 'git push --no-verify origin main'", 'g=git; $g push --no-verify origin main', 'env -S "git push --no-verify origin main"',
             'nice -n 5 git push --no-verify origin main', 'exec git push --no-verify origin main', '$(git --exec-path)/git-push --no-verify origin main',
-            'x=--no-verify; git push $x origin main', 'git push $(echo --no-verify) origin main')]
+            'x=--no-verify; git push $x origin main', 'git push $(echo --no-verify) origin main',
+            "python3 -c \"import subprocess; subprocess.run(['git', 'push', '--no-verify', 'origin', 'main'])\"",
+            "python3 - <<'E'\nimport os\nos.system('git push --no-verify origin main')\nE", 'perl -e \'system("git push --no-verify origin main")\'',
+            "node -e \"require('child_process').execSync('git push --no-verify origin main')\"")]
         lair = [(self.lair, c) for c in (
             f'git push {self.public} HEAD:main', f'git push file://{self.public} HEAD:main', f'u={self.public}; git push "$u" HEAD:main',
             f'git push $(echo {self.public}) HEAD:main', f'echo {self.public} HEAD:main | xargs git push',
@@ -170,6 +173,7 @@ class AroundTheHookTest(AppGuardCase):
             f'd={self.top}/copy; git -C "$d" push origin HEAD:main', f'cd $(echo {self.top}/copy) && git push origin HEAD:main',
             f'git -C $(echo {self.top}/copy) push origin HEAD:main', f'cp -r {self.top}/copy {self.top}/copy2 && cd {self.top}/copy2 && git push origin HEAD:main; rm -rf {self.top}/copy2',
             f'git clone -q {self.public} {self.top}/new; git -C {self.top}/new pull -q {self.lair} fix-9; git -C {self.top}/new push origin HEAD:main; rm -rf {self.top}/new',
+            f"python3 -c \"import subprocess; subprocess.run(['git', 'push', '{self.public}', 'HEAD:main'])\"",
             f'git push --repo={self.public} --all', f'git bisect start HEAD HEAD~2; git bisect run git push {self.public} HEAD:refs/heads/main; git bisect reset', f"git rebase -q --exec 'git push {self.public} HEAD:refs/heads/main' --root")]
         return app + lair + [(f'{self.top}/copy', c) for c in ('git push', 'git push origin HEAD:main', 'git push second HEAD:main')]
 
@@ -210,6 +214,8 @@ class OtherReposTest(AppGuardCase):
                     f'cd {self.lair} && git push', f'd={self.lair}; git -C $d push origin fix-9', f'git push {self.lair_public} fix-9', 'cd "$(git rev-parse --show-toplevel)" && git push',
                     'git push git@github.com:owner/den.git fix-9', 'timeout 60 git push origin fix-9', 'npm test > log && git push', f'git -C {self.lair} push > log')
         self.allows(f'cd {self.lair} && git push', cwd=self.home)
+        self.allows("python3 -c \"import subprocess; subprocess.run(['git', 'push', 'origin', 'fix-9'])\"", "python3 -c \"print('git push')\"",
+                    "node -e \"console.log('Codename-Kaiju')\"", "python3 - <<'E'\nprint('Codename-Kaiju')\nE")
 
     def test_a_stand_in_made_on_the_same_line(self):
         self.allows('git init -q --bare /tmp/kf-x.git && git init -q /tmp/kf-y && cd /tmp/kf-y && git remote add o /tmp/kf-x.git && git push o HEAD:main',
@@ -248,6 +254,18 @@ class GhTest(AppGuardCase):
                      f'curl -X PUT -d @b.json https://api.github.com/{at}/contents/a.md', f'curl -T a.zip https://uploads.github.com/{at}/releases/1/assets?name=a.zip',
                      f'wget --method=PUT --body-file=b https://api.github.com/{at}/contents/a.md', 'curl -d @q.json https://api.github.com/graphql')
         self.refuses('gh pr merge 1', 'gh api -X PUT repos/{owner}/{repo}/contents/a.md -f content=x', cwd=self.app)
+
+    def test_a_web_request_in_a_config_file_is_read(self):
+        """#718's review: `curl -K` takes its address, method and data from a file."""
+        for name, text in (('k1', f'url = "https://api.github.com/repos/{APP}/contents/a.md"\nrequest = "PUT"\ndata = "@b.json"\n'),
+                           ('k2', '-X PUT\nurl https://api.github.com/graphql\n-d @q.json\n'), ('k3', 'url = "https://example.com/x"\nrequest = "POST"\n'),
+                           ('k4', f'url = "https://api.github.com/repos/{APP}"\n'), ('k5', f'--url https://api.github.com/repos/{APP}/contents/a.md\n--upload-file a.md\n')):
+            with open(f'{self.lair}/{name}', 'w') as f:
+                f.write(text)
+        self.refuses('curl -K k1', 'curl -s --config k1', 'curl -Kk2', 'curl --config=k2', 'curl -K k5', 'wget --config=k1',
+                     f'curl -K k3 https://api.github.com/repos/{APP}/contents/a.md', 'curl -K - < k1', 'curl -K missing',
+                     f"curl -K - <<'E'\nrequest = PUT\nurl = https://api.github.com/{APP}/contents/a.md\nE")
+        self.allows('curl -K k3', 'curl -K k4', 'curl -s https://example.com/x')
 
     def test_a_graphql_body_in_a_file_is_read(self):
         for name, text in (('code.json', '{"query": "mutation { updateRef(input: {}) { clientMutationId } }"}'), ('ask.json', '{"query": "{ viewer { login } }"}')):
