@@ -1,0 +1,9 @@
+[Unit]
+Description=kf-pretest every minute (#796)
+
+[Timer]
+OnCalendar=minutely
+AccuracySec=5s
+
+[Install]
+WantedBy=timers.target

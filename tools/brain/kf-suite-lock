@@ -16,7 +16,9 @@
 # ~/.local/bin/kf-suite-lock is a link to this file in the main checkout.
 set -u
 case "${1:-}" in
-  ''|-h|--help) echo 'usage: kf-suite-lock "<command>"  (runs it in one of the suite-lock slots, in its own 6G scope; rules.md "Suites take turns")'; [ $# -eq 0 ] && exit 2; exit 0;;
+  ''|-h|--help) echo 'usage: kf-suite-lock "<command>"  (runs it in one of the suite-lock slots, in its own 6G scope; rules.md "Suites take turns")'
+               echo '       kf-suite-lock --remote-busy <n>  (why the test machine cannot take a run with <n> of its slots free; nothing when it can)'
+               [ $# -eq 0 ] && exit 2; exit 0;;
 esac
 dir="$HOME/.local/share/kf-run"
 mkdir -p "$dir"
@@ -56,6 +58,7 @@ REMOTE_ANSWER_S=5        # no answer this soon
 REMOTE_LOAD_MAX=3        # the host's load over the last minute from programs other than the VM, in threads, above this
 REMOTE_RUN_MB=6144       # memory available in the VM under a run's limit there (6G)
 REMOTE_HOST_LOW_MB=2048  # the host's own memory available under this
+wanted=1                 # free slots it needs; kf_pretest.py asks for 2, so that one stays free (#796)
 only_the_commit() { [[ $cmd =~ $ONLY_THE_COMMIT ]] && [[ $tested != *+dirty && $tested != - ]]; }
 remote_may() {
   [ "${KF_REMOTE:-1}" != 0 ] && [ ! -e "$dir/remote.off" ] && command -v kf-remote-test >/dev/null && only_the_commit
@@ -66,18 +69,26 @@ remote_busy() { # why the test machine cannot take a run now; nothing when it ca
   [ $rc -ne 124 ] && [ $rc -ne 137 ] || { echo "no answer within $REMOTE_ANSWER_S s"; return; }
   [ $rc -eq 0 ] || { echo "it does not answer"; return; }
   # The VM's own runs show in the host's load as at most one thread per VM thread busy; they do not count.
-  awk -v most="$REMOTE_LOAD_MAX" -v run="$REMOTE_RUN_MB" -v low="$REMOTE_HOST_LOW_MB" '
+  awk -v most="$REMOTE_LOAD_MAX" -v run="$REMOTE_RUN_MB" -v low="$REMOTE_HOST_LOW_MB" -v need="$wanted" '
     { for (i = 1; i <= NF; i++) if (split($i, kv, "=") == 2) n[kv[1]] = kv[2] + 0 }
     END {
       split("slots vmcpus vmload vmmem hostload hostmem", want, " ")
       for (i in want) if (!(want[i] in n)) { print "its answer was not understood"; exit }
       own = n["vmload"] < n["vmcpus"] ? n["vmload"] : n["vmcpus"]
       if (n["slots"] < 1) print "all its slots are taken"
+      else if (n["slots"] < need) printf "only %d of its slots are free\n", n["slots"]
       else if (n["hostload"] - own > most) printf "working hard: load %.1f from other programs\n", n["hostload"] - own
       else if (n["vmmem"] < run) printf "short of memory: %d MB in the VM\n", n["vmmem"]
       else if (n["hostmem"] < low) printf "short of memory: %d MB on the host\n", n["hostmem"]
     }' <<<"$said"
 }
+# kf-suite-lock --remote-busy <n> (#796, for kf_pretest.py): the same judge, with <n> free slots needed; exit 1 when busy.
+if [ "$1" = --remote-busy ]; then
+  [[ ${2:-} =~ ^[1-9]$ ]] || { echo 'usage: kf-suite-lock --remote-busy <n>' >&2; exit 2; }
+  wanted=$2; busy=$(remote_busy)
+  [ -z "$busy" ] || { echo "$busy"; exit 1; }
+  exit 0
+fi
 # What a run prints goes to the caller as always, and a copy to $out when its result is to be kept; its exit code in $rc.
 out=
 run() {

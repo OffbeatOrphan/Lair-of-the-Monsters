@@ -1,0 +1,11 @@
+[Unit]
+Description=kf-pretest: send each builder's new commit's tests to the test machine at once (#796; tools/brain/kf_pretest.py)
+
+[Service]
+Type=oneshot
+Environment=PATH=%h/.local/bin:/usr/local/bin:/usr/bin:/bin
+# node (nvm's) for scripts/big-test.mjs, as kf-merge reads it; each run goes on in a scope of its own after this ends.
+ExecStart=/bin/bash -c '. %h/.nvm/nvm.sh >/dev/null 2>&1; exec python3 -I %h/code/KaijuFlow/tools/brain/kf_pretest.py tick'
+Nice=10
+TimeoutStartSec=5min
+MemoryMax=1G
