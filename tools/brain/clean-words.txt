@@ -22,3 +22,4 @@ written | a review round's label | (?<![a-z0-9'"])r2(?![a-z0-9'"])
 written | a spec's numbered story | (?<![a-z])story\s+\d
 written | a numbered test seam | (?<![a-z])seam\s+\d
 written | a spec review | (?<![a-z])spec\s+review
+written | kf glued to a word, the old app's short name (not the 7z format's kFilesInfo and kFolder) | (?<![a-z0-9+/=])kf(?!ilesinfo|older)[a-z]

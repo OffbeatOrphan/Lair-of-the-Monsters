@@ -427,7 +427,13 @@ class WordListTest(SearchCase):
         for text in ('the KF app', "username: 'kf'", 'https://kf.example.org', 'Film.2023.1080p.x264-KF', 'const kf = 1;', '(Kf)'):
             with self.subTest(text):
                 self.assertTrue(search(Text('a', text)))
-        self.assertEqual(search(Text('a', '"integrity": "sha512-Ab+kf/Zz9q==", Ab/kf=, pkf, kfc, 4kf, KFSM11')), [])
+        self.assertEqual(search(Text('a', '"integrity": "sha512-Ab+kf/Zz9q==", Ab/kf=, pkf, 4kf')), [])
+
+    def test_kf_glued_to_a_word_is_found_but_not_the_7z_formats_own_names(self):
+        for text in ("addMovie('kfgone', t)", 'synthetic try-it bytes kfslow', "startsWith('kfdead')", 'KFTop', 'x264-KFSM11'):
+            with self.subTest(text):
+                self.assertTrue(search(Text('a', text)))
+        self.assertEqual(search(Text('a', 'kFilesInfo = 0x05, kFolder = 0x0B, kFilesInfoPropertyIds, Ab+kfZz9, ckfoo, 4kfx')), [])
 
     def test_a_review_rounds_label_a_story_a_seam_or_a_spec_review_is_found_where_people_write_it(self):
         for text in ('(r2 nit 10)', '(r2: it did nothing)', 'R2 #3', 'a failed setup, r2)', '(story 37, ', '// Story 24: the backup',
