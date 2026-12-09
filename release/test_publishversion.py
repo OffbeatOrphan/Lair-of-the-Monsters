@@ -47,10 +47,10 @@ LINE = ('python3 -I -c "import urllib.request; urllib.request.urlretrieve(\'http
 NOTES = '### What is new\n\n- The play starts sooner.\n'  # a Version's written notes
 
 # The development compose file's lines the Version's compose file is made from (a cut-down docker-compose.yml)
-DEV_COMPOSE = f"""# Codename Kaiju with its built-in AltMount: `docker compose up -d`, then open http://<this machine>:1337.
-# Settings live in ./config (Codename Kaiju) and ./altmount (AltMount); keep both folders when you upgrade.
+DEV_COMPOSE = f"""# Codename: Kaiju with its built-in AltMount: `docker compose up -d`, then open http://<this machine>:1337.
+# Settings live in ./config (Codename: Kaiju) and ./altmount (AltMount); keep both folders when you upgrade.
 # This is the development copy, built from this folder: project codename-kaiju-dev, image codename-kaiju:dev, so it is never taken for
-# the everyday Codename Kaiju (project codename-kaiju), whose compose file comes with a Version.
+# the everyday Codename: Kaiju (project codename-kaiju), whose compose file comes with a Version.
 name: codename-kaiju-dev
 
 services:
@@ -191,7 +191,7 @@ def release(rid, tag, draft=False, prerelease=False, assets=None):
 
 
 class Repo:
-    """A made-up checkout of Codename Kaiju: package.json, the development compose file, the two programs and the written notes."""
+    """A made-up checkout of Codename: Kaiju, with package.json, the development compose file, the two programs and the written notes."""
 
     def __init__(self, number='0.1.0'):
         self.root = tempfile.mkdtemp(prefix='publishversion-')
@@ -260,7 +260,7 @@ class TagTest(PublishCase):
         for tag in ('v0.2.0', 'v0.1.1-test.1', 'v1.0.0'):
             code, said, outputs = self.run_step('tag', tag, FakeGitHub())
             self.assertEqual(code, 1, tag)
-            self.assertIn("Codename Kaiju's own number (package.json) is 0.1.0", said)
+            self.assertIn("Codename: Kaiju's own number (package.json) is 0.1.0", said)
             self.assertEqual(outputs, {}, tag)
 
     def test_a_number_with_a_published_release_is_refused(self):
@@ -301,6 +301,18 @@ class TagTest(PublishCase):
                     self.assertEqual((code, outputs), (1, {}), said)
                     self.assertIn('release/notes/0.1.0.md', said)
                     self.assertEqual([r['id'] for r in github.releases], [7])
+
+    def test_notes_with_only_one_of_the_two_line_places_are_refused(self):
+        """A place for the install line without one for the removal line, or the other way round, would leave a line out
+        of the Release page: refused before the build."""
+        for place in ('<!-- install line -->', '<!-- removal line -->'):
+            self.repo.write('release/notes/0.1.0.md', f'### Install\n\nCopy this:\n\n{place}\n')
+            for step in ('tag', 'draft'):
+                github = FakeGitHub([release(7, 'v0.1.0', draft=True)], {'0.1.0-candidate': DIGEST})
+                code, said, outputs = self.run_step(step, 'v0.1.0', github)
+                self.assertEqual((code, outputs), (1, {}), said)
+                self.assertIn('install line', said)
+                self.assertIn('removal line', said)
 
     def test_drafts_and_other_numbers_do_not_refuse_a_tag(self):
         releases = [release(1, 'v0.1.0', draft=True), release(2, 'v0.1.0-test.1', prerelease=True),
@@ -402,7 +414,7 @@ class DraftTest(PublishCase):
         images = [line.strip() for line in lines if line.strip().startswith('image:')]
         self.assertEqual(images, [f'image: {IMAGE}@{DIGEST}', f"image: ghcr.io/kipsilabs/altmount:v0.4.0@{AM.split('@')[1]}"])
         self.assertIn('    volumes: ["./config:/app/config"]', lines)  # the rest kept as it is
-        self.assertIn('Codename Kaiju 0.1.0', lines[0])
+        self.assertIn('Codename: Kaiju 0.1.0', lines[0])
 
     def test_the_repos_own_compose_file_makes_one_with_its_altmount(self):
         """The real docker-compose.yml: a change the script cannot follow fails here, not when a Version is
@@ -424,13 +436,50 @@ class DraftTest(PublishCase):
     def test_the_notes_are_the_written_text_and_nothing_of_the_commits(self):
         """The Version's name, the text of release/notes, then the Installer's two lines."""
         self.repo.git('commit', '-q', '--allow-empty', '-m', 'Merge pull request #12 from someone/fix-12\n\nA private title')
-        for tag, name in (('v0.1.0', 'Codename Kaiju 0.1.0'), ('v0.1.0-test.1', 'Codename Kaiju 0.1.0-test.1 (Test Version)')):
+        for tag, name in (('v0.1.0', 'Codename: Kaiju 0.1.0'), ('v0.1.0-test.1', 'Codename: Kaiju 0.1.0-test.1 (Test Version)')):
             notes = self.draft(tag)[0]['body']
             self.assertTrue(notes.startswith(f'## {name}\n\n### What is new\n\n- The play starts sooner.\n\n### Install\n\n'), notes)
             for word in ('#12', 'private title', 'DRAFT', 'ull request'):
                 self.assertNotIn(word, notes)
-            self.assertIn('To remove Codename Kaiju, copy this line. It keeps `~/codename-kaiju` with your settings, so', notes)
+            self.assertIn('To remove Codename: Kaiju, copy this line. It keeps `~/codename-kaiju` with your settings, so', notes)
             self.assertEqual(install_lines(notes), [LINE.format(tag=tag, command=f'install {tag}'), LINE.format(tag=tag, command='remove')])
+
+    def test_each_line_goes_where_the_notes_put_its_place(self):
+        """The written notes may say where each line goes (`<!-- install line -->`, `<!-- removal line -->`): each is
+        put there in its own code box, and no Install section is added at the end."""
+        self.repo.write('release/notes/0.1.0.md', '### Install\n\nCopy this:\n\n<!-- install line -->\n\n'
+                                                  '### Removing it\n\nCopy this:\n\n<!-- removal line -->\n\n### Credits\n\nThanks.\n')
+        for tag in ('v0.1.0', 'v0.1.0-test.1'):
+            notes = self.draft(tag)[0]['body']
+            install = notes.index('```sh\n' + LINE.format(tag=tag, command=f'install {tag}') + '\n```')
+            remove = notes.index('```sh\n' + LINE.format(tag=tag, command='remove') + '\n```')
+            self.assertLess(notes.index('### Install'), install)
+            self.assertLess(install, notes.index('### Removing it'))
+            self.assertLess(notes.index('### Removing it'), remove)
+            self.assertLess(remove, notes.index('### Credits'))
+            self.assertEqual(notes.count('### Install'), 1)
+            self.assertEqual(notes.count('```sh'), 2)
+            self.assertNotIn('<!-- install line -->', notes)
+            self.assertNotIn('<!-- removal line -->', notes)
+
+    def test_the_repos_own_notes_of_0_2_0_put_each_line_in_its_section(self):
+        """The real release/notes/0.2.0.md, as the tag of 0.2.0 and of its Test Version read it: the install line in its
+        Install section and the removal line in Removing it; a line left out fails here, not on the owner's Release page."""
+        with open(os.path.join(HERE, 'notes', '0.2.0.md'), encoding='utf-8') as f:
+            written = f.read()
+        self.repo.write('package.json', json.dumps({'name': 'codename-kaiju', 'version': '0.2.0'}))
+        self.repo.write('release/notes/0.2.0.md', written)
+        self.repo.git('add', '-A')
+        self.repo.git('commit', '-q', '-m', '0.2.0')
+        for tag, name in (('v0.2.0', 'Codename: Kaiju 0.2.0'), ('v0.2.0-test.1', 'Codename: Kaiju 0.2.0-test.1 (Test Version)')):
+            notes = self.draft(tag)[0]['body']
+            self.assertTrue(notes.startswith(f'## {name}\n\n'), notes[:300])
+            self.assertEqual(re.findall(r'(?m)^```sh\n(.*)\n```$', notes),
+                             [LINE.format(tag=tag, command=f'install {tag}'), LINE.format(tag=tag, command='remove')])
+            install = re.search(r'(?ms)^### Install\n(.*?)(?=^### |\Z)', notes).group(1)
+            removing = re.search(r'(?ms)^### Removing it\n(.*?)(?=^### |\Z)', notes).group(1)
+            self.assertIn(LINE.format(tag=tag, command=f'install {tag}'), install)
+            self.assertIn(LINE.format(tag=tag, command='remove'), removing)
 
     def test_a_version_tag_carries_the_tagged_commits_program_and_both_lines(self):
         made, _ = self.draft('v0.1.0')
@@ -581,7 +630,7 @@ class PublishTest(PublishCase):
                                'its rescue is not a fingerprint'),
                               ({'codename-kaiju-version.json': json.dumps({**self.version_file('0.1.0'),
                                                                       'codename_kaiju': 'ghcr.io/someone/codename-kaiju@' + DIGEST})},
-                               "is not Codename Kaiju's image in " + IMAGE)):
+                               "is not Codename: Kaiju's image in " + IMAGE)):
             github = FakeGitHub([release(5, 'v0.1.0', assets=assets)], {'0.1.0-candidate': DIGEST})
             code, said, _ = self.run_step('publish', 'v0.1.0', github, event='release')
             self.assertEqual(code, 1, assets)

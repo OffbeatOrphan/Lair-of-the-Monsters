@@ -1,4 +1,4 @@
-// Codename Kaiju's Usenet provider, entered once: what the server keeps and how Save and test answers.
+// Codename: Kaiju's Usenet provider, entered once: what the server keeps and how Save and test answers.
 import { api } from '@/lib/api';
 
 export interface ProviderView {
@@ -8,7 +8,7 @@ export interface ProviderView {
   username: string;
   connections: number | null;
   hasPassword: boolean;
-  /** "Verify TLS certificates": one setting for Codename Kaiju's and the built-in AltMount's provider connections. */
+  /** "Verify TLS certificates": one setting for Codename: Kaiju's and the built-in AltMount's provider connections. */
   verifyTlsCertificates: boolean;
 }
 
@@ -39,17 +39,17 @@ export async function loadProvider(): Promise<{ provider: ProviderView | null } 
   }>('/api/usenet/provider');
   if (r.status !== 200)
     return {
-      error: r.body?.message ?? r.body?.error ?? `Codename Kaiju answered ${r.status}.`,
+      error: r.body?.message ?? r.body?.error ?? `Codename: Kaiju answered ${r.status}.`,
     };
   return { provider: r.body.provider ?? null };
 }
 
-/** Save and test: logs in to the provider; saves (Codename Kaiju and the built-in AltMount) only when that works. */
+/** Save and test: logs in to the provider; saves (Codename: Kaiju and the built-in AltMount) only when that works. */
 export async function saveProvider(input: ProviderInput): Promise<SaveReply> {
   const r = await api<Partial<SaveReply> & { error?: string }>('/api/usenet/provider', { method: 'POST', body: input });
   return {
     ok: r.status === 200 && r.body?.ok === true,
-    message: r.body?.message ?? r.body?.error ?? `Codename Kaiju answered ${r.status}.`,
+    message: r.body?.message ?? r.body?.error ?? `Codename: Kaiju answered ${r.status}.`,
     warning: r.body?.warning,
     provider: r.body?.provider,
   };
@@ -60,7 +60,7 @@ export interface AltmountState {
   /** "Connected, built in", "Not answering", "Not ready" or "Not set up". */
   state: string;
   detail?: string;
-  /** Codename Kaiju runs this AltMount. */
+  /** Codename: Kaiju runs this AltMount. */
   builtIn?: boolean;
 }
 
@@ -68,6 +68,6 @@ export interface AltmountState {
 export async function loadAltmount(): Promise<AltmountState> {
   const r = await api<Partial<AltmountState> & { message?: string; error?: string }>('/api/usenet/altmount');
   if (r.status !== 200 || typeof r.body?.state !== 'string')
-    return { ok: false, state: 'Unknown', detail: r.body?.message ?? r.body?.error ?? `Codename Kaiju answered ${r.status}.` };
+    return { ok: false, state: 'Unknown', detail: r.body?.message ?? r.body?.error ?? `Codename: Kaiju answered ${r.status}.` };
   return { ok: r.body.ok === true, state: r.body.state, detail: r.body.detail, builtIn: r.body.builtIn };
 }

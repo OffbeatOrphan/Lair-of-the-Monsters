@@ -1,4 +1,4 @@
-// Stateful fake of the AltMount v0.4.0 API that Codename Kaiju uses to set up its built-in AltMount:
+// Stateful fake of the AltMount v0.4.0 API that Codename: Kaiju uses to set up its built-in AltMount:
 // first-start registration, login, the Stremio switch, the Usenet providers, and the stream route's key check.
 // Replies keep the layout of the real v0.4.0 replies captured (tests/fixtures/backends/altmount-v0.4.0-setup-*.json):
 // every reply is `{ data, success: true }` or `{ error: { code, details, message }, success: false }`;

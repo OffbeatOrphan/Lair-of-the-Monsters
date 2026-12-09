@@ -1,5 +1,5 @@
 /**
- * Setup's Try it: a showing with no Player, as a press of Pulse Hunt would be. Codename Kaiju
+ * Setup's Try it: a showing with no Player, as a press of Pulse Hunt would be. Codename: Kaiju
  * searches a well-known title by itself, as a Player's list would (the list's own rule), and hunts down that list
  * with Pulse Hunt's own hunt (`playEntryFromCandidates`, the same code, not a copy): a few Sources at a time, sure first,
  * the same 30 grabs and refusing-indexer skip; the first healthy Source is handed to AltMount and Try it waits for its
@@ -37,7 +37,7 @@ export interface TryResult {
   title: string;
   /** Sources in the list; not yet known while Try it is still waiting. */
   found?: number;
-  /** True when the video arrived: Codename Kaiju played the title. */
+  /** True when the video arrived: Codename: Kaiju played the title. */
   ok: boolean;
   /** Past the Slow showing's 60 s with no video yet: ask again (GET) for the answer. */
   waiting?: boolean;
@@ -107,7 +107,7 @@ async function showing(): Promise<TryResult> {
       return { title, found: n, ok: false, message: `Try it ended with an error: ${sentence((err as Error).message)} Try again.` };
     }
     const reason = recorded?.reason ?? 'No Source in the list could play';
-    return { title, found: n, ok: false, message: `Found ${sources(n)}, but Codename Kaiju could not play ${title}: ${sentence(reason)}` };
+    return { title, found: n, ok: false, message: `Found ${sources(n)}, but Codename: Kaiju could not play ${title}: ${sentence(reason)}` };
   }
   const hunt = getSessionHunt(play.sessionKey);
   const source = hunt?.source ?? list.find(c => c.title === video.sourceTitle) ?? { title: video.sourceTitle ?? '', indexerName: undefined };
@@ -123,7 +123,7 @@ async function showing(): Promise<TryResult> {
   const slow = seconds * 1000 > SLOW_SHOWING_MS;
   return {
     title, found: n, ok: true, played: { title: source.title, indexer: source.indexerName, place }, skipped, seconds, slow,
-    message: `Codename Kaiju played ${title}: video in ${Math.round(seconds)} s${slow ? ', a slow showing' : ''}, from ${place ? `the ${ordinal(place)} Source` : 'a backup indexer\'s Source'}`
+    message: `Codename: Kaiju played ${title}: video in ${Math.round(seconds)} s${slow ? ', a slow showing' : ''}, from ${place ? `the ${ordinal(place)} Source` : 'a backup indexer\'s Source'}`
       + `${skipped > 0 ? `; ${skipped} ${skipped === 1 ? 'was' : 'were'} skipped` : ''}.`,
   };
 }

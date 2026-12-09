@@ -1,5 +1,5 @@
 // The start-up check's login when the provider refuses it: a 481 or 482 can mean "still in
-// use" in words Codename Kaiju does not know, so it is sent once more, a minute later; one that speaks of a wrong or failed
+// use" in words Codename: Kaiju does not know, so it is sent once more, a minute later; one that speaks of a wrong or failed
 // login is sent once only, as more could lock the account.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

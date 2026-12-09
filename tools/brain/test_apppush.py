@@ -34,7 +34,7 @@ class PushCase(unittest.TestCase):
             self.git('config', key, value)
         self.git('remote', 'add', 'origin', self.public)
         apppush.install(self.app)
-        self.first = self.commit('Codename Kaiju 0.2.0', 'An app.\n')
+        self.first = self.commit('Codename: Kaiju 0.2.0', 'An app.\n')
 
     def run_git(self, *args, cwd=None, **env):
         return subprocess.run(['git', *args], cwd=cwd or self.app, capture_output=True, text=True, env={**os.environ, **env})
@@ -69,9 +69,9 @@ class PushCase(unittest.TestCase):
 class CleanTest(PushCase):
     def test_a_clean_copy_then_the_next_and_a_tag_are_pushed(self):
         self.pushed()
-        second = self.commit('Codename Kaiju 0.2.1', 'An app, better.\n')
+        second = self.commit('Codename: Kaiju 0.2.1', 'An app, better.\n')
         self.git('tag', 'v0.2.1')
-        self.git('tag', '-a', 'v0.2.2', '-m', 'Codename Kaiju 0.2.2')
+        self.git('tag', '-a', 'v0.2.2', '-m', 'Codename: Kaiju 0.2.2')
         self.pushed()
         self.pushed('origin', 'v0.2.1', 'v0.2.2')
         self.assertIn(f'refs/heads/main {second}', self.there())

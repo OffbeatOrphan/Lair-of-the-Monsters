@@ -175,7 +175,7 @@ const playedLogged = new Set<string>();
 const PLAYED_LOG_TTL_MS = 15_000;
 
 /** The press's `played` step line: this Source's video is served now, with (dev switch) the episode's numbers
- *  Codename Kaiju asked it by, so the check's verdict can judge a release named by its number. Search memory
+ *  Codename: Kaiju asked it by, so the check's verdict can judge a release named by its number. Search memory
  *  learns the way that found it. */
 function logPlayedOnce(req: Request, source: PlayedSource, videoPath: string | undefined, press: Press | undefined, play: PlayContext | undefined): void {
   showingPlayed(source, videoPath, press, play, `${req.params.filename ?? '-'}::${typeof req.query.t === 'string' ? req.query.t : ''}::${source.title}`);
@@ -300,7 +300,7 @@ export async function prepareStream(playSource: PlaySource, play?: PlayContext, 
     }
   }
 
-  // Steps 1-3: hand the Source to the Backend and wait for its video, with no time limit of Codename Kaiju's
+  // Steps 1-3: hand the Source to the Backend and wait for its video, with no time limit of Codename: Kaiju's
   // (AltMount's prepare timeout is the limit; keep-alive answers the player meanwhile).
   // The grab sorts the indexer's answer as the Play entry's Walk does; the check and the Backend use its NZB.
   // A Release: the Source whose NZB was fetched is the one checked and handed over.

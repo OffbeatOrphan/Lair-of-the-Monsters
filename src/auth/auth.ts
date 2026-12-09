@@ -56,7 +56,7 @@ function loadUsersFile(): void {
   }
 }
 
-/** The config folder Codename Kaiju keeps its files in (users.json, config.json, reset-code.txt). */
+/** The config folder Codename: Kaiju keeps its files in (users.json, config.json, reset-code.txt). */
 export const CONFIG_DIR = path.dirname(USERS_FILE);
 
 function writeUsersFile(data: UsersData): void {
@@ -282,7 +282,7 @@ function applyLogin(userId: string, login: { username: string; passwordHash: str
   console.log(login ? `🔑 Sign-in on, login ${login.username}` : '🔓 Sign-in off: anyone on the network can open the settings');
 }
 
-/** The user a reset acts on: the one with a login, or the first (Codename Kaiju has one user). */
+/** The user a reset acts on: the one with a login, or the first (Codename: Kaiju has one user). */
 export function resetTarget(): User | null {
   return usersData.users[0] ?? null;
 }

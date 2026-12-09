@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 
-/** The version Codename Kaiju runs, from its public health route; null until it answers. */
+/** The version Codename: Kaiju runs, from its public health route; null until it answers. */
 export function useVersion(): string | null {
   const [version, setVersion] = useState<string | null>(null);
   useEffect(() => {

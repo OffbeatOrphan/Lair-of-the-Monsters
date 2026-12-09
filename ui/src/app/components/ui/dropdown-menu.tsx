@@ -1,5 +1,5 @@
 // Base UI's menu, copied in with the shadcn CLI (`shadcn add dropdown-menu`, style base-nova) and restyled with
-// Codename Kaiju's role tokens; only the parts the app uses are kept.
+// Codename: Kaiju's role tokens; only the parts the app uses are kept.
 import * as React from 'react';
 import { Menu as MenuPrimitive } from '@base-ui/react/menu';
 import { cn } from '@/lib/utils';

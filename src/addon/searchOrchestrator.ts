@@ -1,7 +1,7 @@
 /**
  * Search Orchestrator
  *
- * Runs the search of Codename Kaiju's own Newznab indexers, returning combined raw results.
+ * Runs the search of Codename: Kaiju's own Newznab indexers, returning combined raw results.
  */
 
 import { config } from '../config/index.js';
@@ -123,7 +123,7 @@ export interface IndexerSearchOptions {
 }
 
 /**
- * Search Codename Kaiju's own Newznab indexers. With backup indexers, the others are asked first, every way; the
+ * Search Codename: Kaiju's own Newznab indexers. With backup indexers, the others are asked first, every way; the
  * backups are asked the same ways only when the others' answers hold no sure Source the list keeps (`holdsSure`).
  */
 export function indexerSearch(ctx: SearchContext, opts: IndexerSearchOptions): Promise<any[]> {

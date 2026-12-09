@@ -13,7 +13,7 @@ Tab-separated, one header line, then one row per release and title:
 | `other` | The title's other names (TMDB's), `\|`-separated; empty when none is needed. |
 | `right` | `yes` when the release really is that title, `no` when it is another (judged by hand from the name). |
 | `strict` | The strict rule's answer: `pass`, or its why, word for word. |
-| `loose` | The loose rule's answer (Codename Kaiju's inherited `isTextSearchMatch`): `keep` or `drop`. Codename Kaiju only. |
+| `loose` | The loose rule's answer (Codename: Kaiju's inherited `isTextSearchMatch`): `keep` or `drop`. Codename: Kaiju only. |
 
 A row with `right` `yes`, `strict` not `pass` and `loose` `keep` is an obscure real release: Search Flow keeps it as a maybe, never drops it.
 

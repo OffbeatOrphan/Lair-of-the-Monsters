@@ -1,4 +1,4 @@
-// Codename Kaiju fetches an indexer's caps itself: a Newznab indexer with no caps saved is asked `t=caps` once, in the
+// Codename: Kaiju fetches an indexer's caps itself: a Newznab indexer with no caps saved is asked `t=caps` once, in the
 // background (a search never waits on it), the caps are kept, and Kaiju Search asks it by every ID they list; until
 // then, or after a failed fetch, it is asked by IMDb.
 // The caps replies are the captured ones (tests/fixtures/indexer-caps/README.md).
@@ -241,7 +241,7 @@ test("a caps fetch that gets no answer (nothing listens yet) is tried again by t
   const asked: Asked[] = [];
   const later = await notYetUp();
   configData.indexers = [indexer('Later', later.url)];
-  await quiet(() => prefetchIndexerCaps()); // Codename Kaiju starts while nothing listens on the indexer's address
+  await quiet(() => prefetchIndexerCaps()); // Codename: Kaiju starts while nothing listens on the indexer's address
   assert.deepEqual(kept, []);
 
   await later.comeUp(fakeIndexer(NINJA_CAPS, asked));

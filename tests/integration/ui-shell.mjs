@@ -1,4 +1,4 @@
-// The settings app's foundation through a real browser: the real Codename Kaiju server serves
+// The settings app's foundation through a real browser: the real Codename: Kaiju server serves
 // the built UI with its fakes on loopback (ui-world/world.mjs), and headless Chromium, as the viewer, loads every page
 // address directly, follows links and Back, and on every page checks: zero axe violations in light and dark, every
 // control reached by Tab with a visible focus ring, no horizontal overflow and one content x per width at 1280, 1366,

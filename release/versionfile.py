@@ -1,5 +1,5 @@
 """The Version file's format, its one home: a JSON asset of a Version's GitHub Release,
-draft or published, naming the Version's number, its commit and the fingerprints of Codename Kaiju's and AltMount's images;
+draft or published, naming the Version's number, its commit and the fingerprints of Codename: Kaiju's and AltMount's images;
 also the Release's other files by fingerprint (PARTS) and where to look for Versions from then on (`place`).
 Programs already on laptops read it, so its fields' meaning never changes: a later Version only adds. The file's name,
 the image's field and the helper's file name are never renamed.
@@ -17,7 +17,7 @@ FILE = 'codename-kaiju-version.json'
 # The fields naming the Release's other files, each `sha256:<64 hex>` of its bytes
 PARTS = {'compose': 'docker-compose.yml', 'helper': 'codename_kaiju.py', 'rescue': 'rescue.py'}
 REPO = 'OffbeatOrphan/Codename-Kaiju'  # where a Version's Release is
-IMAGE = 'ghcr.io/offbeatorphan/codename-kaiju'  # where a Version's Codename Kaiju image is pushed (only by the publishing workflow)
+IMAGE = 'ghcr.io/offbeatorphan/codename-kaiju'  # where a Version's Codename: Kaiju image is pushed (only by the publishing workflow)
 NUMBER = re.compile(r'^(\d+\.\d+\.\d+)(-test\.\d+)?$')  # 0.1.0, or a Test Version's 0.1.0-test.1: (X.Y.Z, -test.N)
 DIGEST = r'sha256:[0-9a-f]{64}'  # an image's fingerprint
 # An image named by its fingerprint: repository, an optional tag, and the digest (`ghcr.io/x/y:v1@sha256:<64 hex>`)

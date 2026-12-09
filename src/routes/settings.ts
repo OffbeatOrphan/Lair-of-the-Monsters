@@ -36,7 +36,7 @@ const WHEN_TO_RESOLVE = ['on-results', 'on-tile-selection'];
 
 /**
  * What a page's save may change: the Results settings (an old page's layout too, folded into an entry style) and the
- * Head start. Anything else an old page sends is not saved. Refused in words when the Head start's value isn't one Codename Kaiju has.
+ * Head start. Anything else an old page sends is not saved. Refused in words when the Head start's value isn't one Codename: Kaiju has.
  */
 function pageSave(body: unknown): Record<string, unknown> {
   const b: Record<string, unknown> = body && typeof body === 'object' ? { ...(body as Record<string, unknown>) } : {};

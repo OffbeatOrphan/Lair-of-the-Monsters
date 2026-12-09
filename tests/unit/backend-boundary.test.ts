@@ -1,4 +1,4 @@
-// Backend slot boundary. AltMount is Codename Kaiju's only Backend: every
+// Backend slot boundary. AltMount is Codename: Kaiju's only Backend: every
 // caller goes through getActiveBackend() (src/backends/), and the NzbDAV
 // client code (job API, WebDAV client, library search, history and delete)
 // is gone and must not come back. Its name is gone too: the play code

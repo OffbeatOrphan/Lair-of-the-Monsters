@@ -1,4 +1,4 @@
-// The Status page through a real browser: the real Codename Kaiju server serves the built UI
+// The Status page through a real browser: the real Codename: Kaiju server serves the built UI
 // with its fakes on loopback (ui-world/world.mjs), plus one more indexer of this suite's own that refuses every request
 // as a wrong API key does. Headless Chromium, signed in, reads the verdict and its one action, the connections, real
 // plays made through the play route (one that plays, one that does not), Today, and Clear cache.

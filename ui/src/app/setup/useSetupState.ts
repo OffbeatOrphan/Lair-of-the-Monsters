@@ -29,7 +29,7 @@ export function useSetupState(): {
       if (r.status === 200) {
         setState(r.body);
         setError(null);
-      } else if (r.status !== 401) setError(r.body?.message ?? `Codename Kaiju answered ${r.status}.`);
+      } else if (r.status !== 401) setError(r.body?.message ?? `Codename: Kaiju answered ${r.status}.`);
     });
   }, []);
   useEffect(() => {

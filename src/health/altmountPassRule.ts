@@ -1,7 +1,7 @@
 /**
  * What the health check passes.
  *
- * AltMount is Codename Kaiju's one Backend, and the health check passes a Source
+ * AltMount is Codename: Kaiju's one Backend, and the health check passes a Source
  * only when AltMount is shown to stream it: plain video, stored RAR5 (in
  * volume order, hash-named, or put in order by Unscramble at play time), a
  * stored RAR4 set whose parts are properly named and stored 7z.

@@ -40,7 +40,7 @@ mkdir -p "$A4_RUN_DIR/work/config"
 chown -R nobody:nogroup "$A4_RUN_DIR/work"
 printf 'integration isolation PASS\n' > "$A4_RUN_DIR/app-import.started"
 cd "$A4_RUN_DIR/work"
-# Codename Kaiju: run each scenario in a fresh process (module state, env and caches don't leak).
+# For Codename: Kaiju, run each scenario in a fresh process (module state, env and caches don't leak).
 # Each scenario gets its own memory cap so a runaway test fails alone instead of
 # letting the kernel OOM-kill whatever else runs on the machine.
 SCENARIO_MEMORY_MAX=4G

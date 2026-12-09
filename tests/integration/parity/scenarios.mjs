@@ -1,11 +1,11 @@
 // Parity scenarios: one shared set, run against every fake Backend.
-// Each scenario drives Codename Kaiju's real stream route over HTTP and asserts only
+// Each scenario drives Codename: Kaiju's real stream route over HTTP and asserts only
 // on what the player receives and on the fake Backend's recorded requests.
 import assert from 'node:assert/strict';
 import { assertBytes } from './bytes.mjs';
 import { scrambledRarSet, rar5VideoFirstArticle } from './fake-nntp.mjs';
 
-const mediaFor = tag => Buffer.from(`Codename Kaiju parity bytes for ${tag}: 0123456789abcdefghijklmnopqrstuvwxyz`);
+const mediaFor = tag => Buffer.from(`Codename: Kaiju parity bytes for ${tag}: 0123456789abcdefghijklmnopqrstuvwxyz`);
 
 function streamUrl(kaiju, nzbUrl, title) {
   const t = Buffer.from(JSON.stringify({ url: nzbUrl, title, indexer: 'Parity', ty: 'movie' })).toString('base64url');
@@ -33,8 +33,8 @@ export const scenarios = [
       assert.equal(r.status, 200, 'movie should play');
       assertBytes(r.body, media, 'delivered bytes should match the Backend media');
       assert.equal(backend.submitsFor('movie'), 1, 'NZB should be submitted once');
-      // AltMount: Codename Kaiju grabs the NZB itself and uploads it; it never hands over the link.
-      if (backend.submitKinds) assert.deepEqual(backend.submitKinds, ['file'], 'Codename Kaiju should send a file, never nzb_url');
+      // AltMount: Codename: Kaiju grabs the NZB itself and uploads it; it never hands over the link.
+      if (backend.submitKinds) assert.deepEqual(backend.submitKinds, ['file'], 'Codename: Kaiju should send a file, never nzb_url');
     },
   },
   {
@@ -82,7 +82,7 @@ export const scenarios = [
   },
   {
     // A range past the end is NOT answered
-    // with 416. Codename Kaiju retries without Range and serves the whole file
+    // with 416. Codename: Kaiju retries without Range and serves the whole file
     // from byte 0, so a player carrying a stale seek position across a Source
     // switch still recovers. Every Backend must match this.
     id: 'bad-range-full-file',
@@ -140,7 +140,7 @@ export const scenarios = [
   },
   {
     // Scrambled RAR set: RAR5 parts named only by numbers,
-    // shuffled, starting at .10 like a real Interstellar NOSiViD set. Codename Kaiju
+    // shuffled, starting at .10 like a real Interstellar NOSiViD set. Codename: Kaiju
     // Unscrambles it from the first articles on the fake news server, so every
     // Backend gets <name>.partNN.rar in real volume order and it plays.
     id: 'scrambled-rar-set-plays',
@@ -303,7 +303,7 @@ const failureScenarios = [
     // missing, so the original NZB goes up unchanged and the Backend decides.
     // A Backend that rejects number-named sets (AltMount v0.4.0) answers with
     // a failure: failure video, Source marked dead. One that reads the RAR
-    // headers (NzbDAV) plays it. Codename Kaiju never marks it dead itself.
+    // headers (NzbDAV) plays it. Codename: Kaiju never marks it dead itself.
     id: 'unscramble-cant-finish-original-uploaded',
     needs: 'addScrambled',
     async run({ kaiju, backend, news }) {

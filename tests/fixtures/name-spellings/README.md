@@ -2,7 +2,7 @@
 
 `table.tsv`: release names whose title's name is written in other letters than the title's own, each with the title
 it is matched against and whether it is that title. Every title rule that decides such a match is tested on this one
-table, so the rules cannot drift apart; Codename Kaiju's strict rule (`src/parsers/searchFlow.ts`) is to be tested on it
+table, so the rules cannot drift apart; Codename: Kaiju's strict rule (`src/parsers/searchFlow.ts`) is to be tested on it
 too.
 
 Tab-separated, one header line, then one row per release and title:

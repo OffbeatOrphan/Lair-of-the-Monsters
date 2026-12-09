@@ -1,11 +1,11 @@
 /**
  * The newest Version, as the Kaiju Version Helper found it:
- * `newest-version.json` in Codename Kaiju's settings folder, written on an installed laptop. Development and the tests' copies
+ * `newest-version.json` in Codename: Kaiju's settings folder, written on an installed laptop. Development and the tests' copies
  * have none, and then nothing is shown.
  *
  *   { "version": "0.1.2" or null, "notes": "…", "lookedAt": "<ISO time>", "place": "<address>" }
  *
- * The file is data from outside Codename Kaiju: no link is followed, its size has a limit, and a file of another form counts
+ * The file is data from outside Codename: Kaiju, so no link is followed, its size has a limit, and a file of another form counts
  * as none. What it has besides is passed over, since a later Version may add to it. The notes are not signed, so they
  * are only ever shown as text.
  */
@@ -19,7 +19,7 @@ export interface NewestVersion {
 
 /** Past GitHub's longest notes (125,000 characters), each written as a six-byte JSON escape. */
 const MAX_BYTES = 1024 * 1024;
-/** The helper's sign of life, and where a helper Codename Kaiju fetched is left for it, both in the settings folder. */
+/** The helper's sign of life, and where a helper Codename: Kaiju fetched is left for it, both in the settings folder. */
 export const ALIVE_FILE = 'helper-alive';
 export const NEW_HELPER = 'new-helper';
 const NUMBER = /^(\d{1,9})\.(\d{1,9})\.(\d{1,9})(?:-test\.(\d{1,9}))?$/;
@@ -41,11 +41,11 @@ export function isNewer(a: unknown, b: unknown): boolean {
   return at >= 0 && x[at] > y[at];
 }
 
-/** A small JSON object in the settings folder, as data from outside Codename Kaiju; {} for anything else. */
+/** A small JSON object in the settings folder, as data from outside Codename: Kaiju; {} for anything else. */
 export function readJson(file: string, most = MAX_BYTES): Record<string, unknown> {
   let fd: number | undefined;
   try {
-    // Not blocking: opening a pipe left there must not stop Codename Kaiju.
+    // Not blocking: opening a pipe left there must not stop Codename: Kaiju.
     fd = fs.openSync(file, fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW | fs.constants.O_NONBLOCK);
     const st = fs.fstatSync(fd);
     const raw: unknown = st.isFile() && st.size <= most ? JSON.parse(fs.readFileSync(fd, 'utf8')) : null;

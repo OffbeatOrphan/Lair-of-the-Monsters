@@ -1,5 +1,5 @@
 /**
- * Delivery: the one serve step of the play route. Codename Kaiju serves the video itself, through its
+ * Delivery: the one serve step of the play route. Codename: Kaiju serves the video itself, through its
  * buffer, by a 302 to its `/v` video route. There is no other way (pipe and direct are deleted; the inline path,
  * taken only with Regeneration off, went when the Play entry became always on).
  */

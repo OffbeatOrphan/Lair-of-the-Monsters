@@ -15,7 +15,7 @@ import type { EntryStyle } from './entryStyle.js';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 export const CONFIG_FILE = path.join(__dirname, '..', '..', 'config', 'config.json');
-/** The Installer's helper's file, beside config.json: the laptop's facts it leaves for Codename Kaiju (src/setup/helperFile.ts). */
+/** The Installer's helper's file, beside config.json: the laptop's facts it leaves for Codename: Kaiju (src/setup/helperFile.ts). */
 export const HELPER_FILE = path.join(path.dirname(CONFIG_FILE), 'helper.json');
 /** The Kaiju Version Helper's file naming the newest Version, beside config.json (src/setup/newestVersion.ts). */
 export const NEWEST_VERSION_FILE = path.join(path.dirname(CONFIG_FILE), 'newest-version.json');
@@ -25,7 +25,7 @@ export const PLAYING_FILE = path.join(path.dirname(CONFIG_FILE), 'playing');
 export interface ConfigData {
   /**
    * The dev switch: off by default, on only in development.
-   * Every diagnostic line and field goes behind it; with it off, Codename Kaiju logs exactly what a release logs.
+   * Every diagnostic line and field goes behind it; with it off, Codename: Kaiju logs exactly what a release logs.
    */
   devDiagnostics?: boolean;
   indexers: UsenetIndexer[];
@@ -33,7 +33,7 @@ export interface ConfigData {
   altmountApiKey?: string;
   altmountCategory?: string;
   /**
-   * The built-in AltMount's login Codename Kaiju made on first start, the id of the provider it wrote
+   * The built-in AltMount's login Codename: Kaiju made on first start, the id of the provider it wrote
    * there and a digest of what it wrote (AltMount never returns a provider's password). Never sent to the UI.
    */
   altmountBuiltIn?: { username: string; password: string; providerId?: string; providerSig?: string };
@@ -43,12 +43,12 @@ export interface ConfigData {
    */
   setupFinished?: boolean;
   /**
-   * The address other devices reach Codename Kaiju at, saved on the Install page when it couldn't tell (opened at localhost
+   * The address other devices reach Codename: Kaiju at, saved on the Install page when it couldn't tell (opened at localhost
    * in a container with no BASE_URL). It counts as BASE_URL does; BASE_URL wins when both are set.
    */
   baseUrl?: string;
   /**
-   * The address a player last reached Codename Kaiju's add-on at (the manifest, the stream lists, the plays), such as
+   * The address a player last reached Codename: Kaiju's add-on at (the manifest, the stream lists, the plays), such as
    * "http://192.168.1.20:1337"; never localhost. The address warning compares it with the Install page's link.
    */
   playerAddress?: string;

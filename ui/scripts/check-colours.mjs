@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// The colour check: components use only Codename Kaiju's role tokens. It refuses, in every
+// The colour check: components use only Codename: Kaiju's role tokens. It refuses, in every
 // .ts/.tsx/.css file of the settings app (src/app/, or the folder given), a Tailwind palette class (`text-red-500`,
 // `bg-white`), a raw colour (`#c62a2f`, `rgb(…)`, `hsl(…)`, `oklch(…)`) and a named CSS colour in a style. tokens.css is
 // the one file that holds raw colours. Comments are skipped, so a `#abc` written in one is not a colour.

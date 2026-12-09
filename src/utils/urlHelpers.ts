@@ -14,7 +14,7 @@ export function bindSavedBaseUrl(read: () => string | undefined): void {
 }
 
 /**
- * The base URL other devices reach Codename Kaiju at, when one is configured: BASE_URL, else the address saved on the
+ * The base URL other devices reach Codename: Kaiju at, when one is configured: BASE_URL, else the address saved on the
  * Install page when it couldn't tell the machine's address. No trailing slash.
  */
 export function configuredBaseUrl(): string | undefined {

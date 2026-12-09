@@ -56,8 +56,8 @@ export class CallError extends Error {
 async function call<T>(path: string, method = 'GET'): Promise<T> {
   const r = await api<T & { error?: string; message?: string }>(path, { method });
   if (r.status === 401) throw new CallError('Your sign-in has ended', true);
-  if (r.status === 0) throw new CallError(r.body.message ?? "Codename Kaiju didn't answer. Check it is running, then try again.");
-  if (r.status < 200 || r.status >= 300) throw new CallError(r.body.error ? `Codename Kaiju said: ${r.body.error}` : `Codename Kaiju answered ${r.status}`);
+  if (r.status === 0) throw new CallError(r.body.message ?? "Codename: Kaiju didn't answer. Check it is running, then try again.");
+  if (r.status < 200 || r.status >= 300) throw new CallError(r.body.error ? `Codename: Kaiju said: ${r.body.error}` : `Codename: Kaiju answered ${r.status}`);
   return r.body;
 }
 

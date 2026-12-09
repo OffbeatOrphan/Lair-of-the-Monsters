@@ -176,7 +176,7 @@ class Move(World):
         self.assertFalse(os.path.exists(os.path.join(self.new, 'altmount', '.kaijuflow-jwt-secret')))
         self.assertEqual(self.read(self.old, 'altmount', '.kaijuflow-jwt-secret'), 'secret\n')
         with open(os.path.join(REPO, 'docker-compose.yml')) as f:
-            self.assertIn(f'/config/{settingsmove.NEW.secret};', f.read())  # where Codename Kaiju's AltMount reads it
+            self.assertIn(f'/config/{settingsmove.NEW.secret};', f.read())  # where Codename: Kaiju's AltMount reads it
 
 
 class Back(World):
@@ -185,7 +185,7 @@ class Back(World):
         self.assertEqual(self.main('move')[0], 0)
         self.laptop.install_new(port=1337)  # the install line, which keeps the port
         with open(os.path.join(self.new, 'config', 'config.json'), 'w') as f:
-            f.write('{"login": "changed in Codename Kaiju"}\n')
+            f.write('{"login": "changed in Codename: Kaiju"}\n')
 
     def test_the_old_copy_is_on_again_with_its_own_settings(self):
         code, said = self.main('back')
@@ -194,7 +194,7 @@ class Back(World):
         self.assertTrue(all(c['running'] for c in self.laptop.containers.values() if c['project'] == 'kaijuflow'), said)
         self.assertEqual({u: s for u, s in self.laptop.units.items() if u in OLD_UNITS and u.endswith(('helper.service', 'timer'))},
                          {u: {'active': True, 'enabled': True} for u in ('kaijuflow-helper.service', 'kaijuflow-rescue.timer')})
-        self.assertFalse(any(self.laptop.units[u]['enabled'] for u in NEW_UNITS), 'Codename Kaiju stays off at the next start')
+        self.assertFalse(any(self.laptop.units[u]['enabled'] for u in NEW_UNITS), 'Codename: Kaiju stays off at the next start')
         self.assertEqual(self.read(self.old, 'config', 'config.json'), '{"login": "kept"}\n')
         self.assertEqual(self.laptop.both_on, [])
         self.assertIn('KaijuFlow answers on port 1337', said)
@@ -212,19 +212,19 @@ class Back(World):
         self.assertEqual(self.read(self.new, 'config', 'config.json'), '{"login": "kept"}\n')
         aside = [d for d in os.listdir(self.new) if d.startswith('left-')]
         self.assertEqual(len(aside), 1, said)
-        self.assertEqual(self.read(self.new, aside[0], 'config', 'config.json'), '{"login": "changed in Codename Kaiju"}\n')
+        self.assertEqual(self.read(self.new, aside[0], 'config', 'config.json'), '{"login": "changed in Codename: Kaiju"}\n')
         self.assertTrue(self.laptop.answers(1337) and self.laptop.on('codename-kaiju', NEW_UNITS))
         self.assertFalse(self.laptop.on('kaijuflow', OLD_UNITS))
 
 
 class Status(World):
     def test_says_which_is_installed_and_which_is_on(self):
-        self.assertEqual(self.main('status'), (0, 'KaijuFlow: installed in {0}/kaijuflow, on, port 1337\n'
-                                                   'Codename Kaiju: not installed\n'.format(self.home)))
+        self.assertEqual(self.main('status'), (0, 'KaijuFlow is installed in {0}/kaijuflow, on, port 1337\n'
+                                                   'Codename: Kaiju is not installed\n'.format(self.home)))
         self.main('move')
         self.laptop.install_new(port=1337)
-        self.assertEqual(self.main('status')[1], 'KaijuFlow: installed in {0}/kaijuflow, off, port 1337\n'
-                                                 'Codename Kaiju: installed in {0}/codename-kaiju, on, port 1337\n'.format(self.home))
+        self.assertEqual(self.main('status')[1], 'KaijuFlow is installed in {0}/kaijuflow, off, port 1337\n'
+                                                 'Codename: Kaiju is installed in {0}/codename-kaiju, on, port 1337\n'.format(self.home))
 
 
 class NotDone(World):
@@ -249,7 +249,7 @@ class NotDone(World):
         self.laptop.run = stuck
         code, said = self.main('back')
         self.assertEqual(code, 1)
-        self.assertIn('Codename Kaiju is still on: new-app', said)
+        self.assertIn('Codename: Kaiju is still on: new-app', said)
         self.assertFalse(self.laptop.on('kaijuflow', OLD_UNITS))
         self.assertEqual(self.laptop.both_on, [])
 

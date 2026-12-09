@@ -1,5 +1,5 @@
-// Codename Kaiju started again for title-lookup.mjs, as a real restart does with its stores kept: a play-time world of
-// its own in a new process, over the parent's Codename Kaiju folder (its config/ and the stores in it), with fakes of
+// Codename: Kaiju started again for title-lookup.mjs, as a real restart does with its stores kept: a play-time world of
+// its own in a new process, over the parent's Codename: Kaiju folder (its config/ and the stores in it), with fakes of
 // its own. It asks one episode's stream list with the TMDB key set and prints, as its last line, what the list asked: {
 // names (the indexer's name queries), anilist (AniList's requests) }. Env: A4_APP_ROOT, EPISODE (a Stremio id, e.g.
 // tt12343534:3:5).

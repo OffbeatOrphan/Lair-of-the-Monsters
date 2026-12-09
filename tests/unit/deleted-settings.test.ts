@@ -126,7 +126,7 @@ test('the delivery, buffer, User-Agent, search cache and Source memory settings 
   assert.deepEqual(c, { altmountUrl: 'http://altmount.example' });
 });
 
-// The old Regeneration settings: the Play entry, the Head start and walking on are just how Codename Kaiju plays.
+// The old Regeneration settings: the Play entry, the Head start and walking on are just how Codename: Kaiju plays.
 // Its main switch, "when a clicked entry fails", the preference mode and both sets of wait times, the sources checked
 // at once, the articles to sample and the archive switch go, and so does the AltMount prepare cap (env only now).
 // The Head start's own choice and the per-indexer opt-out stay.

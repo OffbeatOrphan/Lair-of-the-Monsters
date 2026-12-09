@@ -1,4 +1,4 @@
-// The line at the top of every page while a newer Version is out: "Codename Kaiju 0.1.2 is out", What
+// The line at the top of every page while a newer Version is out: "Codename: Kaiju 0.1.2 is out", What
 // changed, Update now, Not now. While an update is under way, and until Close once it ended, how it goes stands in its
 // place.
 import { useState } from 'react';
@@ -22,7 +22,7 @@ function Wrong({ children }: { children?: string }) {
 }
 
 /**
- * A click that stops Codename Kaiju for about a minute: it starts at once, and asks first only while a video plays. While the
+ * A click that stops Codename: Kaiju for about a minute: it starts at once, and asks first only while a video plays. While the
  * Kaiju Version Helper needs a repair by hand (its panel) it cannot work, so words stand in the button's place until
  * the helper answers.
  */
@@ -56,7 +56,7 @@ function StartButton({ what, version, kind, describedBy, loses = '' }: {
         {what === 'update' ? 'Update now' : `Go back to ${version}`}
       </Button>
       <Wrong>{wrong}</Wrong>
-      <Dialog open={asks} onClose={() => setAsks(false)} title={`${verb} to Codename Kaiju ${version}`}>
+      <Dialog open={asks} onClose={() => setAsks(false)} title={`${verb} to Codename: Kaiju ${version}`}>
         <p className="m-0">A video is playing; it will stop for about a minute. {loses && `${loses} `}{verb} anyway?</p>
         <div className="mt-5 flex flex-wrap gap-3">
           <Button kind="primary" disabled={busy} onClick={() => start(true)}>
@@ -94,11 +94,11 @@ const LONG = 160;
 
 /**
  * What failed, for the line: the helper's sentences can hold up to 500 letters of Docker's own words after a ": ". A long
- * one is cut there, but for "Codename Kaiju 0.1.1 runs again, but: …", which says that the old Version is not all right either.
+ * one is cut there, but for "Codename: Kaiju 0.1.1 runs again, but: …", which says that the old Version is not all right either.
  */
 function inShort(failed: string): string {
   if (failed.length <= LONG) return failed;
-  const but = /(Codename Kaiju \S+ runs again, but): /.exec(failed);
+  const but = /(Codename: Kaiju \S+ runs again, but): /.exec(failed);
   let words = (but ? failed.slice(0, but.index) : failed).split(': ')[0].trim();
   if (words.length > LONG) words = `${words.slice(0, LONG)}…`;
   else if (words && !words.endsWith('.')) words += '.';
@@ -171,7 +171,7 @@ export function VersionLine() {
   };
   return (
     <section aria-label="New Version" className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-md border border-l-4 border-border border-l-accent bg-accent-soft py-2 pr-3 pl-4">
-      <p className="m-0 font-semibold">Codename Kaiju {newest.version} is out</p>
+      <p className="m-0 font-semibold">Codename: Kaiju {newest.version} is out</p>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <WhatChanged newest={newest} />
         <UpdateNow />

@@ -10,9 +10,9 @@
 
 [![Codename: Kaiju CI](https://github.com/OffbeatOrphan/Codename-Kaiju/actions/workflows/ci.yml/badge.svg)](https://github.com/OffbeatOrphan/Codename-Kaiju/actions/workflows/ci.yml)
 
-Find a film or an episode on Usenet and play it in Stremio, or another player, at its original quality. Codename Kaiju runs on your own computer, with your own Usenet provider and indexers.
+Find a film or an episode on Usenet and play it in Stremio, or another player, at its original quality. Codename: Kaiju runs on your own computer, with your own Usenet provider and indexers.
 
-When you press play, Codename Kaiju checks a release before it plays it, and moves on to the next one when it is broken. It streams through [AltMount](https://github.com/kipsilabs/altmount), which is installed with it and set up for you.
+When you press play, Codename: Kaiju checks a release before it plays it, and moves on to the next one when it is broken. It streams through [AltMount](https://github.com/kipsilabs/altmount), which is installed with it and set up for you.
 
 ## What you need
 
@@ -25,19 +25,19 @@ When you press play, Codename Kaiju checks a release before it plays it, and mov
 
 1. Open the [latest release](https://github.com/OffbeatOrphan/Codename-Kaiju/releases/latest).
 2. Copy its install line into a terminal, and type your password when asked.
-3. Open Codename Kaiju from its new icon. First-time setup starts by itself.
+3. Open Codename: Kaiju from its new icon. First-time setup starts by itself.
 
 More: [installing, updating and removing](INSTALLATION.md), and [first-time setup](SETUP.md).
 
 ## Developing
 
-[DEVELOPING.md](DEVELOPING.md) says how Codename Kaiju is built and tested. The decisions behind it are in [docs/adr](docs/adr/).
+[DEVELOPING.md](DEVELOPING.md) says how Codename: Kaiju is built and tested. The decisions behind it are in [docs/adr](docs/adr/).
 
 Keep passwords, API keys, logs and your own settings out of Git.
 
 ## Where it came from
 
-Codename Kaiju started in November 2026 from v1.4.1 of an MIT-licensed project, and much of it has been rewritten since. [UPSTREAM.md](docs/upstream/UPSTREAM.md) names that project and gives its credit.
+Codename: Kaiju started in November 2026 from v1.4.1 of an MIT-licensed project, and much of it has been rewritten since. [UPSTREAM.md](docs/upstream/UPSTREAM.md) names that project and gives its credit.
 
 ## License
 

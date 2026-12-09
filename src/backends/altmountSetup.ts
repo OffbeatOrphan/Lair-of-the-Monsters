@@ -1,14 +1,14 @@
 /**
- * Built-in AltMount. With ALTMOUNT_BUILT_IN on, Codename Kaiju's compose file runs AltMount beside it
- * and Codename Kaiju sets it up through AltMount's own HTTP API (calls proved against a real v0.4.0):
+ * Built-in AltMount. With ALTMOUNT_BUILT_IN on, Codename: Kaiju's compose file runs AltMount beside it
+ * and Codename: Kaiju sets it up through AltMount's own HTTP API (calls proved against a real v0.4.0):
  * - registers AltMount's only user (`POST /api/auth/register`, public while AltMount has no users) with a password
- *   Codename Kaiju generates and keeps in config.json (`altmountBuiltIn`);
+ *   Codename: Kaiju generates and keeps in config.json (`altmountBuiltIn`);
  * - logs in (`POST /api/auth/login`; the token comes only as a `JWT` cookie) and keeps the user's API key
  *   (`altmountApiKey`), which the stream route checks;
  * - switches the Stremio integration on (`PATCH /api/config/stremio` with `{ stremio: { enabled: true } }`;
  *   it is off by default and the stream route answers 404 while it is);
- * - writes Codename Kaiju's Usenet provider (`POST /api/providers`, then `PUT /api/providers/:id` when it changes).
- *   AltMount never returns a provider's password, so Codename Kaiju keeps a digest of what it last wrote to tell a change.
+ * - writes Codename: Kaiju's Usenet provider (`POST /api/providers`, then `PUT /api/providers/:id` when it changes).
+ *   AltMount never returns a provider's password, so Codename: Kaiju keeps a digest of what it last wrote to tell a change.
  * Every step reads first and writes only what differs, so a second start changes nothing.
  */
 
@@ -19,11 +19,11 @@ import { healthCheckConnectionCap } from '../health/nntpConnection.js';
 const REQUEST_TIMEOUT_MS = 15_000;
 const FIRST_RETRY_MS = 1_000;
 const MAX_RETRY_MS = 30_000;
-/** The plan's connections when Codename Kaiju's provider names none (the Usenet form shows the same 20). */
+/** The plan's connections when Codename: Kaiju's provider names none (the Usenet form shows the same 20). */
 export const ALTMOUNT_DEFAULT_CONNECTIONS = 20;
 
 /**
- * AltMount's max_connections: the plan's connections less what Codename Kaiju's own checks may hold at once (their cap, 8
+ * AltMount's max_connections: the plan's connections less what Codename: Kaiju's own checks may hold at once (their cap, 8
  * unless set), so the two together stay within the plan. Never under 1. A plan no bigger than the cap can't keep the rule; how
  * to split one is not decided here.
  */
@@ -33,7 +33,7 @@ function altmountConnections(plan: number | undefined): number {
 
 const USERNAME = 'codename-kaiju';
 
-/** True when Codename Kaiju owns its AltMount (the compose file sets ALTMOUNT_BUILT_IN). */
+/** True when Codename: Kaiju owns its AltMount (the compose file sets ALTMOUNT_BUILT_IN). */
 export function isAltmountBuiltIn(): boolean {
   const v = (process.env.ALTMOUNT_BUILT_IN ?? '').toLowerCase();
   return v === 'true' || v === '1';
@@ -44,7 +44,7 @@ interface AltmountProviderBody {
   tls: boolean; insecure_tls: boolean; enabled: boolean; is_backup_provider: boolean;
 }
 
-/** What AltMount should hold: Codename Kaiju's provider (`appProvider`, the one the Usenet page shows), or nothing. */
+/** What AltMount should hold: Codename: Kaiju's provider (`appProvider`, the one the Usenet page shows), or nothing. */
 function wantedProvider(): AltmountProviderBody | null {
   const p = appProvider(configData.healthChecks?.providers ?? []);
   if (!p) return null;
@@ -103,18 +103,18 @@ async function setUpOnce(): Promise<void> {
   const reg = expectOk(await request(base, 'GET', '/api/auth/registration-status'), 'registration check');
   if (reg?.registration_enabled) {
     expectOk(await request(base, 'POST', '/api/auth/register', { body: { username: own.username, password: own.password } }), 'registration');
-    console.log('🧩 AltMount: Codename Kaiju registered its user');
+    console.log('🧩 AltMount: Codename: Kaiju registered its user');
   }
   const login = await request(base, 'POST', '/api/auth/login', { body: { username: own.username, password: own.password } });
   if (login.status === 401) {
-    throw new Error('AltMount already has a user Codename Kaiju did not make, and Codename Kaiju cannot log in to it. Remove AltMount\'s config volume to let Codename Kaiju set it up again.');
+    throw new Error('AltMount already has a user Codename: Kaiju did not make, and Codename: Kaiju cannot log in to it. Remove AltMount\'s config volume to let Codename: Kaiju set it up again.');
   }
   const user = expectOk(login, 'login')?.user;
   if (!login.cookie) throw new Error('AltMount login gave no token');
   if (user?.api_key && configData.altmountApiKey !== user.api_key) {
     configData.altmountApiKey = user.api_key;
     saveConfigFile(configData);
-    console.log('🧩 AltMount: Codename Kaiju keeps its API key');
+    console.log('🧩 AltMount: Codename: Kaiju keeps its API key');
   }
   const cookie = login.cookie;
   const am = expectOk(await request(base, 'GET', '/api/config', { cookie }), 'config read');

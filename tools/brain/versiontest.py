@@ -78,7 +78,7 @@ def part(number, version, name):
     """A file of PARTS, held against the Version file."""
     data = release_file(number, versionfile.PARTS[name])
     if version.get(name) != versionfile.fingerprint(data):
-        raise Stop(f"Codename Kaiju {number}'s {versionfile.PARTS[name]} is not the one its Version file names.")
+        raise Stop(f"Codename: Kaiju {number}'s {versionfile.PARTS[name]} is not the one its Version file names.")
     return data
 
 
@@ -174,7 +174,7 @@ def test_version(number):
             if step in record['passed']:
                 print(f'Passed before: {step}', flush=True)
                 continue
-            print(f'Codename Kaiju {number}: {step}', flush=True)
+            print(f'Codename: Kaiju {number}: {step}', flush=True)
             plan = json.dumps({'older': older[old], 'new': version}).encode()
             files = {**release, 'plan.json': plan, versionfile.PARTS['helper']: part(old, older[old], 'helper')}
             log_path = signversion.kept(number, re.sub(r'[^\w.-]+', '-', step) + '.log')
@@ -185,7 +185,7 @@ def test_version(number):
                 with open(log_path, 'w') as log:
                     code = inside(f'{kind} {FOLDER}/plan.json', log)
                 if code != 0:
-                    raise Stop(f'Codename Kaiju {number} did not pass: {step}. Do not publish it.\nWhat happened: {log_path}',
+                    raise Stop(f'Codename: Kaiju {number} did not pass: {step}. Do not publish it.\nWhat happened: {log_path}',
                                after="The signature stays here. The machine is off, its disk kept until the next run.")
             except BaseException:
                 try:
@@ -199,13 +199,13 @@ def test_version(number):
         machine('reset')
     keep_record(number, {**record, 'done': True})
     if is_test(number):
-        print(f'\nCodename Kaiju {number} passed. A Test Version has its signature already.')
+        print(f'\nCodename: Kaiju {number} passed. A Test Version has its signature already.')
         return
     try:
         signversion.attach(number)
     except Stop as e:
         raise Stop(str(e), after='It passed, but the signature is not on the draft. Run the same line again.') from None
-    print(f"\nCodename Kaiju {number} passed, and the owner's signature is on its draft. The owner can publish it.")
+    print(f"\nCodename: Kaiju {number} passed, and the owner's signature is on its draft. The owner can publish it.")
 
 
 def stand_in(number, how):

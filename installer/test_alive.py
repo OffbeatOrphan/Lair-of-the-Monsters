@@ -1,4 +1,4 @@
-"""Tests for the helper's signs of life: config/helper-alive, which Codename Kaiju reads, and
+"""Tests for the helper's signs of life: config/helper-alive, which Codename: Kaiju reads, and
 /run/codename-kaiju/alive, which the rescue program reads. Only their time counts.
     python3 -I -m unittest discover -s installer -p 'test_alive.py'
 """

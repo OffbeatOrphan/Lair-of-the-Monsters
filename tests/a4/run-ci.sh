@@ -2,7 +2,7 @@
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 ROOT="$PWD"
-# Codename Kaiju: the audit is closed and fixes are allowed, so test the committed
+# Codename: Kaiju's audit is closed and fixes are allowed, so test the committed
 # app source (HEAD) instead of requiring the untouched v1.4.1 import
 # (c83a3c733b6394eb140a1c0a1dc500010a9f22e5). Uncommitted edits are refused.
 git diff --quiet HEAD -- src ui/src || { echo "SOURCE-DIFF: uncommitted app changes; commit first"; exit 10; }

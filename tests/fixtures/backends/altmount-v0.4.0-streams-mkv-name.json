@@ -1,5 +1,5 @@
 {
-  "_source": "Real AltMount v0.4.0 (port 8087), captured 2026-11-10 from the Oppenheimer FLUX NZB whose release name ends in .mkv (NZB from the 2026-11-10 recording, uploaded the way Codename Kaiju does: POST /api/nzb/streams, category codename-kaiju). Host and download_key replaced. Note: the copy already held this item from an earlier run, so the streams reply is the reused one (_cached true, completed); a first import was not captured. Layout fixture for tests/unit/fake-backend-shape.test.ts.",
+  "_source": "Real AltMount v0.4.0 (port 8087), captured 2026-11-10 from the Oppenheimer FLUX NZB whose release name ends in .mkv (NZB from the 2026-11-10 recording, uploaded the way Codename: Kaiju does: POST /api/nzb/streams, category codename-kaiju). Host and download_key replaced. Note: the copy already held this item from an earlier run, so the streams reply is the reused one (_cached true, completed); a first import was not captured. Layout fixture for tests/unit/fake-backend-shape.test.ts.",
   "reply": {
     "streams": [
       {

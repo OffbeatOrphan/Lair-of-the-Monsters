@@ -1,8 +1,8 @@
-// The Account page through a real browser: the real Codename Kaiju server serves the built UI
+// The Account page through a real browser: the real Codename: Kaiju server serves the built UI
 // with its fakes on loopback (ui-world/world.mjs), and headless Chromium, as the viewer, changes the password on
 // /account and then signs in through the API with the old and the new one (the username change, sign-in on and off and
 // the resets are ui-login.mjs). Also: a wrong current password or two new passwords that differ say so by the form and
-// keep what was typed; a change Codename Kaiju can't save changes nothing; a session signed in before the change, even in
+// keep what was typed; a change Codename: Kaiju can't save changes nothing; a session signed in before the change, even in
 // the same second, is signed out; signed in, no overflow at the spec's five widths; signed out, the page asks to sign in (the app's sign-in) and then offers the change; the credits TMDB's and TVDB's terms require show once, on Account only; and the
 // signed-in page has zero axe violations and every control reached by Tab.
 import assert from 'node:assert/strict';
@@ -18,9 +18,9 @@ assert.match(root, /codename-kaiju-a4-[^/]+\/positive\/work$/);
 assert.deepEqual(Object.keys(os.networkInterfaces()), ['lo']);
 const report = { id: 'INT-UI-ACCOUNT-001', boundaries: UI_WORLD_BOUNDARIES, results: [] };
 
-// TMDB's API terms of use §3 (2023-10-20), with Codename Kaiju named; TheTVDB's API page asks for "attribution with a
+// TMDB's API terms of use §3 (2023-10-20), with Codename: Kaiju named; TheTVDB's API page asks for "attribution with a
 // direct link to TheTVDB.com".
-const TMDB_NOTICE = 'Codename Kaiju uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB.';
+const TMDB_NOTICE = 'Codename: Kaiju uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB.';
 const OTHER_PAGES = ['/status', '/indexers', '/usenet', '/results', '/playback', '/install', '/setup/login', '/setup/connect', '/setup/try'];
 
 const check = async (id, fn) => {
@@ -120,7 +120,7 @@ try {
     await ctx.close();
   });
 
-  await check('a change Codename Kaiju cannot save says "Not changed" and changes nothing: the old password still signs in and the session stays', async () => {
+  await check('a change Codename: Kaiju cannot save says "Not changed" and changes nothing: the old password still signs in and the session stays', async () => {
     // The change once went live in memory before the write failed, so "Not changed" signed the viewer out.
     const { ctx, page } = await open({ token: user.token });
     const f = form(page);
@@ -131,7 +131,7 @@ try {
     fs.chmodSync(file, 0o444); // a read-only config folder, as on a wrong volume owner
     try {
       await f.save.click();
-      await f.status.filter({ hasText: 'Not changed: Codename Kaiju could not save the login.' }).waitFor();
+      await f.status.filter({ hasText: 'Not changed: Codename: Kaiju could not save the login.' }).waitFor();
     } finally {
       fs.chmodSync(file, 0o644);
     }
@@ -207,10 +207,10 @@ try {
     assert.equal(await tvdb.count(), 1, 'a direct link to TheTVDB.com, once');
     assert.equal((await tvdb.textContent()).trim(), 'TheTVDB.com');
     assert.match(await tvdb.evaluate((a) => a.closest('p').textContent), /^Metadata provided by TheTVDB\.com\.?$/);
-    // The logo must be less prominent than Codename Kaiju's own mark (terms §3).
+    // The logo must be less prominent than Codename: Kaiju's own mark (terms §3).
     const h = await logo.evaluate((img) => img.getBoundingClientRect().height);
     const mark = await page.locator('aside a span[aria-hidden]').first().evaluate((w) => w.getBoundingClientRect().height);
-    assert.ok(h > 0 && h < mark, `TMDB's logo (${h}px) smaller than Codename Kaiju's wordmark (${mark}px)`);
+    assert.ok(h > 0 && h < mark, `TMDB's logo (${h}px) smaller than Codename: Kaiju's wordmark (${mark}px)`);
     for (const p of OTHER_PAGES) {
       await page.goto(base + p);
       await page.locator('main h1').waitFor();

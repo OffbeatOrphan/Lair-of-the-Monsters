@@ -33,16 +33,16 @@ export async function loadIndexerNames(): Promise<string[] | { error: string }> 
   const r = await api<{ name: string }[] | { message?: string; error?: string }>('/api/indexers');
   if (r.status !== 200 || !Array.isArray(r.body)) {
     const b = r.body as { message?: string; error?: string };
-    return { error: b?.message ?? b?.error ?? `Codename Kaiju answered ${r.status}.` };
+    return { error: b?.message ?? b?.error ?? `Codename: Kaiju answered ${r.status}.` };
   }
   return r.body.map((i) => i.name);
 }
 
-/** Add and run a test search: Codename Kaiju searches the indexer with the key and adds it only when that works. */
+/** Add and run a test search: Codename: Kaiju searches the indexer with the key and adds it only when that works. */
 export async function addIndexer(input: IndexerInput): Promise<AddReply> {
   const r = await api<Partial<AddReply> & { error?: string }>('/api/indexers/add', { method: 'POST', body: input });
   return {
     ok: r.status === 200 && r.body?.ok === true,
-    message: r.body?.message ?? r.body?.error ?? `Codename Kaiju answered ${r.status}.`,
+    message: r.body?.message ?? r.body?.error ?? `Codename: Kaiju answered ${r.status}.`,
   };
 }

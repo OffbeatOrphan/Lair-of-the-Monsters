@@ -6,7 +6,7 @@ with an older one no signature can be checked, so nothing is ever taken for sign
     python3 -I rescue.py look <the codename-kaiju folder>
 
 check: ends 0 only when the signature is the owner's, over exactly that Version file; 1 when not, and it says so;
-2 when asked in another form. The files are the caller's own: what comes from Codename Kaiju's folder is read once, and those
+2 when asked in another form. The files are the caller's own: what comes from Codename: Kaiju's folder is read once, and those
 bytes are given to `signed` and then used.
 look: a timer of the service manager starts it once a minute, so it is never stuck and always runs the copy on disk.
 It uses nothing of the helper's program: that one may be the broken one.
@@ -87,7 +87,7 @@ def has_openssl_3():
     return found is not None and int(found[1]) >= 3
 
 
-# --- look. Two jobs: put the last working helper back when a new one does not work, and swap in a helper Codename Kaiju
+# --- look. Two jobs: put the last working helper back when a new one does not work, and swap in a helper Codename: Kaiju
 # fetched. The marks and both programs are root's alone; everything in the user's folder is data from outside, read with
 # no link followed and with a size limit, and the bytes checked are the bytes put in.
 PLACE = '/usr/local/lib/codename-kaiju'  # the helper's own folder
@@ -98,7 +98,7 @@ HAND_OVER, BEGUN = 'hand-over.json', 'begun.json'
 RUN = '/run/codename-kaiju'  # emptied when the laptop starts
 ALIVE, SEEN = 'alive', 'seen.json'
 STOPPED = 'stopped'  # there while this program has the helper stopped: a look that is cut off is mended by the next
-NEW_HELPER = 'new-helper'  # in Codename Kaiju's settings folder
+NEW_HELPER = 'new-helper'  # in Codename: Kaiju's settings folder
 LIMITS = {PROGRAM: 5 << 20, VERSION_FILE: 64 << 10, SIGNATURE_FILE: 4 << 10}  # bytes
 DEAD = 180  # seconds without a sign of life after which a helper counts as dead
 SLOW_START = 180  # seconds the laptop's own start may take: the helper waits for the network and Docker
@@ -208,7 +208,7 @@ def end_repair(laptop, config, mark):
     """A repair's mark goes once a helper is alive after it, on a full disk too: no request is taken before. When the power
     went before the fetched one was in place, that is the one before: new-helper/ is still there then, and is taken again."""
     if mark.get('helper') == fingerprint(laptop):
-        say(f"The fetched helper of Codename Kaiju {mark.get('to')} works")
+        say(f"The fetched helper of Codename: Kaiju {mark.get('to')} works")
         if not mark.get('wasAlive'):
             try:
                 keep_as_last_working(laptop)
@@ -223,20 +223,20 @@ def take_new_helper(laptop, config, dead, alive):
     """Puts in the helper in new-helper/. That goes once the helper is in place, with the mark there before: the helper
     takes no request while it finds one of the two. One that is refused goes at once; a good one stays for the next
     look only while the helper in place is not alive, so no request ever waits for it. One that could not be swapped in goes
-    too: it would stop and start the helper every minute. Codename Kaiju fetches it again when the helper stays silent."""
+    too: it would stop and start the helper every minute. Codename: Kaiju fetches it again when the helper stays silent."""
     try:
         try:
             number, ready = leave_repair_mark(laptop, config, dead, alive)
         except (NotYet, OSError) as e:  # an OSError: a full disk
             if alive:
                 raise Refused(e) from e
-            say(f'A helper Codename Kaiju fetched is not put in yet: {e}')
+            say(f'A helper Codename: Kaiju fetched is not put in yet: {e}')
             return
     except Refused as e:
-        say(f'A helper Codename Kaiju fetched was not put in: {e}')
+        say(f'A helper Codename: Kaiju fetched was not put in: {e}')
         empty(config)
         return
-    say(f'Putting in the helper of Codename Kaiju {number}, which Codename Kaiju fetched')
+    say(f'Putting in the helper of Codename: Kaiju {number}, which Codename: Kaiju fetched')
     restart_with(laptop, ready, lambda _: empty(config))
 
 
@@ -499,7 +499,7 @@ def remove(laptop, place, name):
         pass
 
 
-# The user's, which Codename Kaiju's container writes too:
+# The user's, which Codename: Kaiju's container writes too:
 def open_folder(top, *names):
     """A descriptor of <top>/<names...>, with no link followed at any of the names."""
     fd = os.open(top, os.O_RDONLY | os.O_DIRECTORY)

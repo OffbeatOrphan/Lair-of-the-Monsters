@@ -17,7 +17,7 @@ const load = p => import(root + '/dist/' + p + '.js');
 const report = { id: 'INT-BACKEND-SWITCH-READY-001', boundaries: ['Fake AltMount, synthetic media bytes', 'Saved NzbDAV ready entries written as fixtures'] };
 const servers = [];
 const listen = async handler => { const s = http.createServer(handler); await new Promise(r => s.listen(0, '127.0.0.1', r)); servers.push(s); return 'http://127.0.0.1:' + s.address().port; };
-const media = Buffer.from('Codename Kaiju backend switch bytes 0123456789abcdefghijklmnopqrstuvwxyz');
+const media = Buffer.from('Codename: Kaiju backend switch bytes 0123456789abcdefghijklmnopqrstuvwxyz');
 try {
   const alt = await createFakeAltmount(listen);
   // The config loads before the play modules (which read the ready cache written below).

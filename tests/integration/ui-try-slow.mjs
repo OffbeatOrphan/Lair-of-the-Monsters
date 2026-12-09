@@ -1,6 +1,6 @@
 // Setup's Try it past the Slow showing's 60 s, through a real browser: the
 // stranger's page says Try it is still waiting for the video (a reload then says so too), and once the video arrives it
-// says Codename Kaiju played the title, named slow. Its own suite: it waits out the 60 s in real time (each suite has the
+// says Codename: Kaiju played the title, named slow. Its own suite: it waits out the 60 s in real time (each suite has the
 // runner's 120 s).
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -42,7 +42,7 @@ try {
     // The dev switch on: the wait times below are tuning numbers, set by env only with it on.
     config: { healthChecks: { providers: [] }, indexers: [], devDiagnostics: true },
     redirects: { 'https://v3-cinemeta.strem.io': cinemeta.url },
-    // AltMount is given time for the slow import (env only): the movies' wait (0: no limit of Codename Kaiju's) and
+    // AltMount is given time for the slow import (env only): the movies' wait (0: no limit of Codename: Kaiju's) and
     // AltMount's own prepare timeout (the fake's setup sets 20 s).
     env: { PLAY_MOVIES_TIMEOUT: '0', ALTMOUNT_PREPARE_TIMEOUT: '120' },
   });
@@ -86,7 +86,7 @@ try {
     await status.getByText('Still waiting for the video of The Super Mario Bros. Movie (2023) after 60 s. If it arrives, Try it passes, as a slow showing.', { exact: true })
       .waitFor({ timeout: 3_000 });
     report.results.push({ id: 'a reload past 60 s says Try it is still waiting, not "Searching…"', status: 'pass', ms: Date.now() - started });
-    await status.getByText(/^Codename Kaiju played The Super Mario Bros\. Movie \(2023\): video in 6\d s, a slow showing, from the 1st Source\.$/).waitFor({ timeout: 30_000 });
+    await status.getByText(/^Codename: Kaiju played The Super Mario Bros\. Movie \(2023\): video in 6\d s, a slow showing, from the 1st Source\.$/).waitFor({ timeout: 30_000 });
     await page.getByRole('region', { name: 'Try it' }).getByText(/^In 6\d s, slow$/).waitFor();
     report.results.push({ id: 'a video that then arrives passes, named slow', status: 'pass', ms: Date.now() - started });
   } catch (e) {

@@ -1,6 +1,6 @@
-# Developing Codename Kaiju
+# Developing Codename: Kaiju
 
-How Codename Kaiju is built, tested and checked, the settings only development uses (the dev switch and the owner's tuning numbers), and how a Version is made. Using Codename Kaiju is the [README](README.md)'s part.
+How Codename: Kaiju is built, tested and checked, the settings only development uses (the dev switch and the owner's tuning numbers), and how a Version is made. Using Codename: Kaiju is the [README](README.md)'s part.
 
 ## Building it
 
@@ -31,7 +31,7 @@ Use fabricated credentials and synthetic fixtures for testing. The things the sc
 
 - What a run is and how it is judged, and the words it uses: [tools/brain/docs/rules.md](tools/brain/docs/rules.md) and [GLOSSARY.md](GLOSSARY.md), "Measuring"; spec #183 replaced most of [ADR 0007](docs/adr/0007-speed-tests-play-as-at-home.md) (its amendment of 2026-11-20).
 - How a run is made: [tools/brain/RUNBOOK.md](tools/brain/RUNBOOK.md); the tools: [tools/brain/README.md](tools/brain/README.md).
-- The plan: spec [#58](https://github.com/ReyesPascal/KaijuFlow/issues/58); the speed-test build: spec [#159](https://github.com/ReyesPascal/KaijuFlow/issues/159); Codename Kaiju with AltMount, fast and lean: spec [#183](https://github.com/ReyesPascal/KaijuFlow/issues/183) (the map since 2026-11-20).
+- The plan: spec [#58](https://github.com/ReyesPascal/KaijuFlow/issues/58); the speed-test build: spec [#159](https://github.com/ReyesPascal/KaijuFlow/issues/159); Codename: Kaiju with AltMount, fast and lean: spec [#183](https://github.com/ReyesPascal/KaijuFlow/issues/183) (the map since 2026-11-20).
 - The latest results: the [Speed Check page](https://claude.ai/artifact/VUydiLAYH9gbJ63FtXk3qD).
 
 ## The dev switch
@@ -49,7 +49,7 @@ It is off by default, so it is off in a Version. It is on in the test copies: [t
 
 ## The owner's tuning numbers
 
-The owner's tuning numbers are env-only values that change how Codename Kaiju plays. They live in one list, [src/config/tuning.ts](src/config/tuning.ts), and work only with the dev switch on: with it off each gives its default, and one startup line names those that were set and ignored (`Tuning numbers set but ignored, since the dev switch is off: …`). With it on the startup line names those in use. They are left out of `.env.example`, since a user who set one would change how Codename Kaiju plays.
+The owner's tuning numbers are env-only values that change how Codename: Kaiju plays. They live in one list, [src/config/tuning.ts](src/config/tuning.ts), and work only with the dev switch on: with it off each gives its default, and one startup line names those that were set and ignored (`Tuning numbers set but ignored, since the dev switch is off: …`). With it on the startup line names those in use. They are left out of `.env.example`, since a user who set one would change how Codename: Kaiju plays.
 
 | Env | What it sets | Default |
 |---|---|---|
@@ -60,8 +60,8 @@ The owner's tuning numbers are env-only values that change how Codename Kaiju pl
 | `PLAY_WHEN_TO_RESOLVE` | When the Play entry begins: `on-results` (the Head start: as soon as a player asks for the list) or `on-tile-selection` (on a press of the Play entry). It overrides the Playback page's Head start setting; with the dev switch off that setting applies | the saved setting, else `on-results` |
 | `ALTMOUNT_PREPARE_TIMEOUT` | The AltMount prepare cap: how long AltMount may take to prepare a Source, in seconds (at least 1) | 300 |
 | `PLAY_FIRST_SOURCE_SWITCH_MS` | The switch to the next Source: a clicked list entry still loading after this long gets the next Source prepared beside it, and whichever is ready first plays, in milliseconds (0 turns it off) | 25000 |
-| `PLAY_STREAM_MAX_RECONNECTS` | The reconnect limit of a play: how many reconnects in a row with no film between them Codename Kaiju makes to the Backend before it gives up a stream (one after film came through does not count; `STREAM_MAX_RECONNECTS` is its older name) | 30 |
-| `PLAY_MAX_SELF_REDIRECTS` | The self-redirect limit of a play: how often Codename Kaiju answers a waiting player with a redirect to itself before it stops redirecting | 500 |
+| `PLAY_STREAM_MAX_RECONNECTS` | The reconnect limit of a play: how many reconnects in a row with no film between them Codename: Kaiju makes to the Backend before it gives up a stream (one after film came through does not count; `STREAM_MAX_RECONNECTS` is its older name) | 30 |
+| `PLAY_MAX_SELF_REDIRECTS` | The self-redirect limit of a play: how often Codename: Kaiju answers a waiting player with a redirect to itself before it stops redirecting | 500 |
 
 The settings env can set for a user are not tuning numbers and work with the dev switch off: the indexers' search timeout (`SEARCH_TIMEOUT`), the proxy (`PROXY_MODE`, `PROXY_URL`), the health-check provider (`HEALTH_CHECK_NNTP_*`), AltMount's address (`ALTMOUNT_URL`, `ALTMOUNT_API_KEY`, `ALTMOUNT_CATEGORY`) and the User-Agent override (`CODENAME_KAIJU_USER_AGENT`). They are in [.env.example](.env.example).
 
@@ -69,7 +69,7 @@ The settings env can set for a user are not tuning numbers and work with the dev
 
 A Version (GLOSSARY) is made in five steps, and only the owner takes the first and the last (ADR 0018; [rules.md](tools/brain/docs/rules.md), "Only the owner publishes a Version"). The lead gives the owner the tag line only when the Version's ticket holds the owner's bar for it: no bar, no Version.
 
-**Before the tag: a clean copy with its notes.** A Version is built in the app's public repo, from the clean copy of this one ([tools/brain/README.md](tools/brain/README.md), "The app's clean copy and the clean test"). With normal pull requests here, the lead raises `package.json`'s number and writes the Version's notes in plain words in `release/notes/<X.Y.Z>.md` (a Test Version uses its Version's), without the Version's name and the Install section, which the publishing workflow adds. They are never made from commits or pull requests. Codename Kaiju's What changed shows the notes to people who already have Codename Kaiju, so it leaves out the sections headed exactly "What you need" and "Install" (at any heading level, up to the next heading of the same or a higher level; `ui/src/app/version/Notes.tsx`): put nothing in them that an update needs said, and let the rest read well without them. Then the copy is made (`python3 -I tools/brain/cleancopy.py <number>`). It says when the notes or the number are missing, and when anything old or private is in the copy, the notes too. Only with nothing found is the owner asked for the go to push it.
+**Before the tag: a clean copy with its notes.** A Version is built in the app's public repo, from the clean copy of this one ([tools/brain/README.md](tools/brain/README.md), "The app's clean copy and the clean test"). With normal pull requests here, the lead raises `package.json`'s number and writes the Version's notes in plain words in `release/notes/<X.Y.Z>.md` (a Test Version uses its Version's), without the Version's name and the Install section, which the publishing workflow adds. They are never made from commits or pull requests. Codename: Kaiju's What changed shows the notes to people who already have Codename: Kaiju, so it leaves out the sections headed exactly "What you need" and "Install" (at any heading level, up to the next heading of the same or a higher level; `ui/src/app/version/Notes.tsx`): put nothing in them that an update needs said, and let the rest read well without them. Then the copy is made (`python3 -I tools/brain/cleancopy.py <number>`). It says when the notes or the number are missing, and when anything old or private is in the copy, the notes too. Only with nothing found is the owner asked for the go to push it.
 
 1. **The owner tags it.** The lead gives the owner this line, with the Version's number, to type in the copy's folder (`~/code/Codename-Kaiju`) in their own terminal (an agent's own Bash is refused):
 
@@ -77,10 +77,10 @@ A Version (GLOSSARY) is made in five steps, and only the owner takes the first a
    git fetch origin && s=$(gh release view v0.1.0 --json isDraft --jq .isDraft 2>&1); case "$s" in true|*"release not found"*) git tag -f v0.1.0 origin/main && git push -f origin refs/tags/v0.1.0 ;; *) echo "Not tagged: v0.1.0 is published, or GitHub could not say ($s)" ;; esac
    ```
 
-   It tags `main`'s tip, but only when GitHub has no Release of the number or only its draft: a published Version's tag is never moved (its Release's source archives would change). A Version is tagged `vX.Y.Z`, a Test Version `vX.Y.Z-test.N` (`v0.1.0-test.1`, `v0.1.0-test.2`, …). `X.Y.Z` must be Codename Kaiju's own number, in `package.json`.
+   It tags `main`'s tip, but only when GitHub has no Release of the number or only its draft: a published Version's tag is never moved (its Release's source archives would change). A Version is tagged `vX.Y.Z`, a Test Version `vX.Y.Z-test.N` (`v0.1.0-test.1`, `v0.1.0-test.2`, …). `X.Y.Z` must be Codename: Kaiju's own number, in `package.json`.
 2. **GitHub builds a draft.** The tag starts the publishing workflow, "Publish a Version" ([.github/workflows/publish-version.yml](.github/workflows/publish-version.yml)), which runs only for the repo's owner. It refuses a tag of another form or number, a number already published, a commit without the Version's written notes, and one whose `installer/rescue.py` lacks the owner's two public keys ("The owner's signature", below). It builds the image once from the tagged commit, for `linux/amd64` only (the Beta's), with the tag's number in it, pushes it to `ghcr.io/offbeatorphan/codename-kaiju` as `<number>-candidate`, and makes a hidden draft Release, marked as a pre-release for a Test Version, holding:
-   - `codename-kaiju-version.json`, the Version file: the number, the commit and the fingerprints of Codename Kaiju's and AltMount's images and of the three files below, and the address of the Releases list, where installed copies look for Versions from then on;
-   - `docker-compose.yml`, the Version's compose file: this repo's development one made project `codename-kaiju` (the everyday Codename Kaiju), with both images by fingerprint and no build line;
+   - `codename-kaiju-version.json`, the Version file: the number, the commit and the fingerprints of Codename: Kaiju's and AltMount's images and of the three files below, and the address of the Releases list, where installed copies look for Versions from then on;
+   - `docker-compose.yml`, the Version's compose file: this repo's development one made project `codename-kaiju` (the everyday Codename: Kaiju), with both images by fingerprint and no build line;
    - `codename_kaiju.py`, the Installer's program (`installer/codename_kaiju.py` of the tagged commit; spec #565, ADR 0016);
    - `rescue.py`, the rescue program (`installer/rescue.py` of the tagged commit; ADR 0017);
    - the notes: the Version's name, its text from `release/notes/`, and an Install section with the Installer's two lines for this tag, the install line and the removal line. Each downloads this Version's `codename_kaiju.py` from its own Release and runs it with `sudo`; both stay as they are when the notes are changed on the draft.
@@ -93,7 +93,7 @@ A Version (GLOSSARY) is made in five steps, and only the owner takes the first a
    python3 -I tools/brain/versiontest.py 0.1.2
    ```
 
-   It gives the blank test machine (`~/kf-test-machine`) the draft's exact files and the signature, as if they were published, and tries there the update from each older Version that has the Updater (with none, from the newest Test Version), then a forced failure, which must go back by itself with the settings kept. Each starts on a blank machine. When all passed, the tool puts the signature on the draft, and nothing else does: installed copies take no Version without it. What passed counts for that exact draft only: one built again is signed and tested again. Published too early, even as a pre-release, a Version can no longer get its signature this way, so no installed Codename Kaiju is offered it. When something did not pass, the tool names the step and its log. The machine needs 6 GB of free memory and does not start while a check plays.
+   It gives the blank test machine (`~/kf-test-machine`) the draft's exact files and the signature, as if they were published, and tries there the update from each older Version that has the Updater (with none, from the newest Test Version), then a forced failure, which must go back by itself with the settings kept. Each starts on a blank machine. When all passed, the tool puts the signature on the draft, and nothing else does: installed copies take no Version without it. What passed counts for that exact draft only: one built again is signed and tested again. Published too early, even as a pre-release, a Version can no longer get its signature this way, so no installed Codename: Kaiju is offered it. When something did not pass, the tool names the step and its log. The machine needs 6 GB of free memory and does not start while a check plays.
 5. **The owner reads the notes and publishes.** A last change to the words is made in `release/notes/` here and on the draft (`gh release edit v0.1.0 --notes-file notes.md`: editing a draft's notes is allowed), then searched again with `kf-sign search`. The owner reads them and publishes the draft with "Publish release" on GitHub's Releases page. That runs the workflow again: it adds the number as a tag to the same image (`ghcr.io/offbeatorphan/codename-kaiju:0.1.0`) and builds nothing. There is no `latest` tag: installs name fingerprints.
 
 A number is spent only once it is published. When a candidate fails and is fixed, the owner types the same line again once a new clean copy with the fix is pushed: the tag moves to the fixed commit, and the workflow replaces the draft and its image. A published number is never built again.

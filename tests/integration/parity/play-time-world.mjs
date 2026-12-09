@@ -1,4 +1,4 @@
-// The world the Play-time check's suites play in: Codename Kaiju with Regeneration on, the everyday setup.
+// The world the Play-time check's suites play in: Codename: Kaiju with Regeneration on, the everyday setup.
 // The stream list is asked for through the addon's stream route and a fake indexer (as in discovery-stream),
 // then played through the real play routes against fake AltMount; the fake news server is the only
 // health-check provider. Application modules are real; indexer, news server and Backend are fake.
@@ -27,12 +27,12 @@ export const PLAY_TIME_BOUNDARIES = ['Fake indexer answers every search with the
  * `slow(ms)` makes it answer every search that long after it was asked (0: at once), as a slower indexer does;
  * `Infinity` holds every answer until it is slowed less, which sends the held ones at once, so a test orders events
  * by it rather than by the clock. Each search's `answered` says when its answer went out.
- * `names` lists each search by name as asked ({ t, q, season, ep }), so a scenario sees the names Codename Kaiju asked by.
+ * `names` lists each search by name as asked ({ t, q, season, ep }), so a scenario sees the names Codename: Kaiju asked by.
  * Each search's `ua` is the User-Agent it came with (indexers see `Codename-Kaiju/<version>`).
  * `refuseSearches(how)` answers every search so from then on (`{ status: 500 }`, or `{ status: 200, body }` with a
  * Newznab error payload, such as "limit reached"), still counting it in `searches`; undefined answers again.
  * `answerCaps(xml)` answers `t=caps` with these caps (not counted as a search); without it a caps request is a search.
- * `down(on)` drops every request with no answer while on, as an address nothing listens on yet does (Codename
+ * `down(on)` drops every request with no answer while on, as an address nothing listens on yet does (Codename:
  * Kaiju may start before an indexer).
  */
 async function createFakeIndexer(listen, { refuseGrabs } = {}) {
@@ -140,14 +140,14 @@ function sourceSwitch(listen) {
 }
 
 /**
- * Start Codename Kaiju's real modules (from `root`/dist) with the fakes around them. Returns the world the scenarios take:
+ * Start Codename: Kaiju's real modules (from `root`/dist) with the fakes around them. Returns the world the scenarios take:
  * { root, kaiju, backend, news, indexer, second, refusing, limited, tvdb, cinemeta, tmdb, anilist, animeLists, list, config,
- * configData, stats, nzbFixture, load }; `load(path)` imports a module of Codename Kaiju's (`archive/unscramble`) for a
+ * configData, stats, nzbFixture, load }; `load(path)` imports a module of Codename: Kaiju's (`archive/unscramble`) for a
  * number it exports.
  */
 export async function createPlayTimeWorld({ root, listen }) {
   const load = p => import(root + '/dist/' + p + '.js');
-  // Codename Kaiju's address goes into the stream list's links (the request's baseUrl), so it listens first.
+  // Codename: Kaiju's address goes into the stream list's links (the request's baseUrl), so it listens first.
   let app;
   const kaiju = await listen((req, res) => app(req, res));
   const backend = await createFakeAltmount(listen);
@@ -161,7 +161,7 @@ export async function createPlayTimeWorld({ root, listen }) {
   // request limit). Each joins the settings only in the scenarios that use it.
   const refusing = await createFakeIndexer(listen, { refuseGrabs: { status: 429 } });
   const limited = await createFakeIndexer(listen, { refuseGrabs: { status: 200, body: '<?xml version="1.0" encoding="UTF-8"?>\n<error code="500" description="Request limit reached"/>' } });
-  // Caps saved as read, IMDb only: Kaiju Search asks each by IMDb and by name, and Codename Kaiju does not ask the
+  // Caps saved as read, IMDb only: Kaiju Search asks each by IMDb and by name, and Codename: Kaiju does not ask the
   // fake for caps, which answers searches only; it answers a name query with nothing.
   const caps = { version: 2, movieSearchParams: ['q', 'imdbid'], tvSearchParams: ['q', 'imdbid'] };
   const indexerEntry = (name, url) => ({ name, url, apiKey: 'synthetic-indexer-key', enabled: true, caps });
@@ -209,7 +209,7 @@ export async function createPlayTimeWorld({ root, listen }) {
   const { handleStream } = await load('play/streamHandler');
   const { createPlayStreamRoutes } = await load('routes/play');
   app = express();
-  // The player's mount, as server.ts has it (Codename Kaiju makes no self-request).
+  // The player's mount, as server.ts has it (Codename: Kaiju makes no self-request).
   app.use('/stremio/:manifestKey/play', createPlayStreamRoutes({ config, handleStream }));
   // Setup's Try it: its route as server.ts mounts it, with Try it as server.ts runs it; setup's lock is open.
   const { createSetupRoutes } = await load('routes/setup');
@@ -222,7 +222,7 @@ export async function createPlayTimeWorld({ root, listen }) {
     const out = await requestContext.run({ baseUrl: kaiju, pathPrefix: '/stremio', manifestKey: 'synthetic-manifest' }, () => addon.get('stream', type, id));
     return out.streams;
   };
-  // Codename Kaiju's stats (config/stats.json): a scenario that sets which indexer's NZB downloads were fastest starts them fresh.
+  // Codename: Kaiju's stats (config/stats.json): a scenario that sets which indexer's NZB downloads were fastest starts them fresh.
   const stats = await load('statsTracker');
   // Captured NZBs (tests/fixtures/nzbs, scrubbed), copied next to the scenarios by in-namespace.sh.
   const nzbFixture = name => fs.readFileSync(`${root}/fixtures/nzbs/${name}`, 'utf8');

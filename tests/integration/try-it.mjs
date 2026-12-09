@@ -31,7 +31,7 @@ const scenarios = [
       assert.equal(r.json.played?.title, second.title, JSON.stringify(r.json));
       assert.equal(r.json.played?.place, 2, JSON.stringify(r.json));
       assert.equal(r.json.skipped, 1, JSON.stringify(r.json));
-      assert.match(r.json.message, /^Codename Kaiju played The Super Mario Bros\. Movie \(2023\): video in \d+ s, from the 2nd Source; 1 was skipped\.$/, r.json.message);
+      assert.match(r.json.message, /^Codename: Kaiju played The Super Mario Bros\. Movie \(2023\): video in \d+ s, from the 2nd Source; 1 was skipped\.$/, r.json.message);
       // A real video: the second Source was handed to AltMount; the top one never was.
       assert.ok(w.backend.submitsFor(second.tag) >= 1, 'the second Source was handed to AltMount');
       assert.equal(w.backend.submitsFor(top.tag), 0, 'the top Source failed its check: never handed to AltMount');
@@ -59,7 +59,7 @@ const scenarios = [
       assert.equal(r.status, 200, JSON.stringify(r.json));
       assert.equal(r.json.ok, true, JSON.stringify(r.json));
       assert.equal(r.json.played?.title, next.title, JSON.stringify(r.json));
-      assert.match(r.json.message, /^Codename Kaiju played The Super Mario Bros\. Movie \(2023\): video in \d+ s, from the 2nd Source; 1 was skipped\.$/, r.json.message);
+      assert.match(r.json.message, /^Codename: Kaiju played The Super Mario Bros\. Movie \(2023\): video in \d+ s, from the 2nd Source; 1 was skipped\.$/, r.json.message);
       assert.ok(w.backend.submitsFor(refused.tag) >= 1, 'the first healthy Source was handed to AltMount, which refused it');
       assert.ok(w.backend.submitsFor(next.tag) >= 1, 'the next Source was handed to AltMount');
     },
@@ -85,7 +85,7 @@ const scenarios = [
       assert.equal(players.by, undefined, 'the Player\'s showing: ' + JSON.stringify(players));
       assert.equal(players.result, 'failed', JSON.stringify(players));
       assert.ok(players.reason, JSON.stringify(players));
-      assert.equal(r.json.message, `Found 2 Sources, but Codename Kaiju could not play The Super Mario Bros. Movie (2023): ${sentence(players.reason)}`);
+      assert.equal(r.json.message, `Found 2 Sources, but Codename: Kaiju could not play The Super Mario Bros. Movie (2023): ${sentence(players.reason)}`);
       (await w.load('addon/index')).clearSearchCache(); // the next scenarios' lists search again
     },
   },

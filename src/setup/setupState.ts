@@ -2,7 +2,7 @@
  * First-time setup's state: which parts have passed, whether Install is unlocked, and the address
  * of the first unfinished step, so a reload or a later visit resumes there.
  *
- * It is read from what Codename Kaiju keeps, not stored apart: the settings app saves a connection (provider, TMDB key,
+ * It is read from what Codename: Kaiju keeps, not stored apart: the settings app saves a connection (provider, TMDB key,
  * indexer, TVDB key) only after its test passes, so a saved one is a passed one. An install made before setup had steps has
  * everything saved and no `setupFinished`, so it counts as set up.
  */
@@ -24,7 +24,7 @@ export interface SetupState {
   next: string;
 }
 
-/** Codename Kaiju has its one Usenet provider (`appProvider`; the built-in AltMount gets the same one). */
+/** Codename: Kaiju has its one Usenet provider (`appProvider`; the built-in AltMount gets the same one). */
 export function hasMainProvider(): boolean {
   return !!appProvider(configData.healthChecks?.providers ?? []);
 }

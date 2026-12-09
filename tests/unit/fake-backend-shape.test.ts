@@ -97,7 +97,7 @@ test('fake AltMount files an .mkv-named upload as a folder, like the captured re
   await asFile.arrayBuffer();
 });
 
-// The setup fake answers Codename Kaiju's first-start calls in the layout of the replies captured from a real
+// The setup fake answers Codename: Kaiju's first-start calls in the layout of the replies captured from a real
 // v0.4.0 (tests/fixtures/backends/altmount-v0.4.0-setup-*.json).
 test('fake AltMount setup replies have the real v0.4.0 layout', async () => {
   const { createAltmountSetupFake } = await import('../integration/parity/fake-altmount-setup.mjs');

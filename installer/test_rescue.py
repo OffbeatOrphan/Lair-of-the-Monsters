@@ -322,7 +322,7 @@ class AHelperCodenameKaijuFetched(Rescue):
         self.assertFalse(os.path.lexists(self.new_helper))
 
     def test_on_a_full_disk_the_one_for_a_dead_helper_is_kept_until_there_is_room(self):
-        """Codename Kaiju fetches no other for a day."""
+        """Codename: Kaiju fetches no other for a day."""
         self.laptop.broken = {A}
         self.look(5)
         self.leave()

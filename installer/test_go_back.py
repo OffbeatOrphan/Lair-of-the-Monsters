@@ -1,5 +1,5 @@
 """Tests for going back by hand, the helper's side ("Going back by hand"), on test_update.py's stand-in
-laptop: Codename Kaiju's "go back", left after a real update there from A to B, with the helpers and the rescue program running.
+laptop: Codename: Kaiju's "go back", left after a real update there from A to B, with the helpers and the rescue program running.
     python3 -I -m unittest discover -s installer -p 'test_go_back.py'
 """
 import contextlib
@@ -95,7 +95,7 @@ class AGoodGoingBack(GoBack):
         self.assertEqual(self.ran(B=self.PROGRAM), ['B+', 'A'])
 
     def test_as_result_and_facts_are_this_going_backs_before_a_starts(self):
-        """The copy holds what Codename Kaiju was told as it was made: an old "updating" to B would have it update again."""
+        """The copy holds what Codename: Kaiju was told as it was made: an old "updating" to B would have it update again."""
         self.assertEqual(json.loads(self.folder_at('copies')[self.AS_COPY + 'config/update-result.json'])['state'], 'updating')
         self.go_back()
         start = dict(self.laptop.steps)['start 0.1.1']
@@ -109,7 +109,7 @@ class AGoodGoingBack(GoBack):
         self.mine(self.AS_COPY + 'config/startup-check.json', json.dumps({'version': '0.1.1', **GOOD}))
         self.laptop.a_says = []
         self.go_back(12)
-        self.assertIn('Codename Kaiju 0.1.1 did not say whether it works', self.told()['failed'])
+        self.assertIn('Codename: Kaiju 0.1.1 did not say whether it works', self.told()['failed'])
 
     def test_bs_settings_are_copied_first_and_the_copy_gone_back_to_stays_among_3(self):
         for day in (1, 2, 3):
@@ -141,9 +141,9 @@ class AGoodGoingBack(GoBack):
         lines = len(self.log().splitlines())
         self.go_back()
         for line, words in zip(self.log().splitlines()[lines:], (
-                'Going back from Codename Kaiju 0.1.2 to 0.1.1', 'Stopping Codename Kaiju', 'Copying the settings to copies/2027-01-15-',
-                f'Putting the settings back from {self.AS_COPY[:-1]}', 'Starting Codename Kaiju 0.1.1', 'Checking Codename Kaiju 0.1.1',
-                'Codename Kaiju 0.1.1 works', 'Went back to Codename Kaiju 0.1.1'), strict=True):
+                'Going back from Codename: Kaiju 0.1.2 to 0.1.1', 'Stopping Codename: Kaiju', 'Copying the settings to copies/2027-01-15-',
+                f'Putting the settings back from {self.AS_COPY[:-1]}', 'Starting Codename: Kaiju 0.1.1', 'Checking Codename: Kaiju 0.1.1',
+                'Codename: Kaiju 0.1.1 works', 'Went back to Codename: Kaiju 0.1.1'), strict=True):
             self.assertIn(words, line)
 
     def test_update_now_to_b_works_again_and_so_does_going_back(self):
@@ -163,7 +163,7 @@ class AGoodGoingBack(GoBack):
 
 
 class TheVersionBefore(GoBack):
-    """`before` in the helper's file: Codename Kaiju's button is there with it."""
+    """`before` in the helper's file: Codename: Kaiju's button is there with it."""
 
     def test_it_is_told_as_soon_as_the_update_is_done(self):
         self.assertEqual(self.facts()['before'], '0.1.1')
@@ -224,13 +224,13 @@ class Failing(GoBack):
 class GoingBackThatFails(Failing):
     def test_an_a_that_does_not_start_answer_or_work(self):
         for words, laptop in (
-                ('Codename Kaiju 0.1.1 did not start: unhealthy', {'up_fails_for': {'0.1.1': 'unhealthy'}}),
-                ('Codename Kaiju 0.1.1 did not answer.', {'silent': ('0.1.1',)}),
-                ('Codename Kaiju 0.1.1 could not log in to the Usenet provider: 481',
+                ('Codename: Kaiju 0.1.1 did not start: unhealthy', {'up_fails_for': {'0.1.1': 'unhealthy'}}),
+                ('Codename: Kaiju 0.1.1 did not answer.', {'silent': ('0.1.1',)}),
+                ('Codename: Kaiju 0.1.1 could not log in to the Usenet provider: 481',
                  {'a_says': [(5, {**GOOD, 'provider': 'failed', 'providerDetail': '481'})]})):
             with self.subTest(words):
                 self.setUp()
-                self.fails(words, 'Codename Kaiju 0.1.2 works again.', **laptop)
+                self.fails(words, 'Codename: Kaiju 0.1.2 works again.', **laptop)
                 self.assertEqual(self.names(), ['stop', 'start 0.1.1', 'stop', 'start 0.1.2'])
                 self.assertLessEqual({stored(i) for i in images('0.1.1')}, self.laptop.images)
 
@@ -243,7 +243,7 @@ class GoingBackThatFails(Failing):
     def test_an_image_that_is_gone_and_cannot_be_downloaded_leaves_b_running(self):
         self.laptop.images.discard(stored(images('0.1.1')[0]))
         self.laptop.registry.discard(stored(images('0.1.1')[0]))
-        self.fails('Codename Kaiju 0.1.1 could not be downloaded: Error response from daemon: manifest unknown')
+        self.fails('Codename: Kaiju 0.1.1 could not be downloaded: Error response from daemon: manifest unknown')
         self.assertEqual(self.names(), ['pull'])
 
     def test_a_codename_kaiju_that_cannot_be_stopped(self):
@@ -257,7 +257,7 @@ class GoingBackThatFails(Failing):
 
     def test_the_log_says_it(self):
         self.fails(silent=('0.1.1',))
-        self.assertIn('Did not go back to Codename Kaiju 0.1.1: Codename Kaiju 0.1.1 did not answer. Codename Kaiju 0.1.2 works again.',
+        self.assertIn('Did not go back to Codename: Kaiju 0.1.1: Codename: Kaiju 0.1.1 did not answer. Codename: Kaiju 0.1.2 works again.',
                       self.log().splitlines()[-1])
 
 
@@ -272,7 +272,7 @@ class LittleRoom(Failing):
         self.assertNotIn(self.AS_COPY.split('/')[1], self.copies())
 
     def test_an_a_that_fails_then_still_ends_with_b_and_its_settings(self):
-        """Both copies are used up, so A cannot be gone back to any more, and Codename Kaiju shows no button."""
+        """Both copies are used up, so A cannot be gone back to any more, and Codename: Kaiju shows no button."""
         self.laptop.silent = ('0.1.1',)
         self.go_back(14)
         self.still_b('did not answer', can_go_back=False)
@@ -293,7 +293,7 @@ class LittleRoom(Failing):
 
 class FullDisk(Failing):
     def test_without_room_for_the_result_a_is_not_started(self):
-        """By the click its old settings hold, its Codename Kaiju could update to B again."""
+        """By the click its old settings hold, its Codename: Kaiju could update to B again."""
         self.b(self.PROGRAM)
         self.put(f'{HELPERS}/codename_kaiju.py', helper(OTHER_UNIT, then='''
 def put(self, name, _real=Update.put_settings_back):
@@ -432,7 +432,7 @@ def cut(self, number, _real=Update.check):
     sys.exit(1)
 Update.check = cut'''))
                 self.go_back(12)
-                self.still_b('Going back was cut off. Codename Kaiju 0.1.2 works again.')
+                self.still_b('Going back was cut off. Codename: Kaiju 0.1.2 works again.')
 
 
 class FailingAndCutOff(CutOff):

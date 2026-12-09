@@ -76,7 +76,7 @@ const scenarios = [
     run: w => backupAskedAndPlays(w, 'limit', [], { refusal: LIMIT_REACHED, why: 'no answer' }),
   },
   {
-    // A real start's order: Codename Kaiju starts while nothing answers
+    // A real start's order: Codename: Kaiju starts while nothing answers
     // on the backup's address, so its caps fetch at startup fails; then the backup comes up. The first title is found
     // sure by the first indexer, so the backup is not asked; its caps are fetched and kept all the same, as every
     // switched-on indexer's are, and the next title that asks the backup asks it the ways its caps list. Its caps list

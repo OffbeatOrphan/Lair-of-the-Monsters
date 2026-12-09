@@ -267,7 +267,7 @@ export function createPlayStreamRoutes(deps: PlayDeps): Router {
 
       // --- Stage 1: upstream → buffer (pre-fetch) ---
       // The quiet clock runs only while the viewer waits for film: when the viewer stops reading, the buffer
-      // fills and Codename Kaiju stops reading AltMount, and the clock stops with it; it starts again when reading
+      // fills and Codename: Kaiju stops reading AltMount, and the clock stops with it; it starts again when reading
       // resumes.
       const onUpstreamData = (chunk: Buffer) => {
         if (!buffer.write(chunk)) {
@@ -338,7 +338,7 @@ export function createPlayStreamRoutes(deps: PlayDeps): Router {
 
   /** Why a stream reconnected or ended (its step lines): `quiet`, AltMount sent no data for the
    *  quiet timeout; `altmount_error`, AltMount's connection broke or it refused; `viewer_left`, the player closed it;
-   *  `replaced`, Codename Kaiju closed it for the player's newer request of the same file; `done`, the film was all
+   *  `replaced`, Codename: Kaiju closed it for the player's newer request of the same file; `done`, the film was all
    *  sent. */
   type StreamWhy = 'quiet' | 'altmount_error' | 'viewer_left' | 'replaced' | 'done';
 

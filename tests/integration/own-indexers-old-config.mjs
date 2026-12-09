@@ -1,5 +1,5 @@
-// Codename Kaiju searches only its own indexers. An old config that still holds settings of a search
-// service Codename Kaiju no longer has is loaded through Codename Kaiju's start: it starts, logs one line naming
+// Codename: Kaiju searches only its own indexers. An old config that still holds settings of a search
+// service Codename: Kaiju no longer has is loaded through Codename: Kaiju's start: it starts, logs one line naming
 // the fields it dropped, serves the stream list from its own indexer and asks nothing but the loopback fakes, and a
 // later save does not write the fields back (an old page that still sends them included).
 // Tested through the one seam, the stream list in the play-time world (parity/play-time-world.mjs).
@@ -34,12 +34,12 @@ const OLD_SERVICE = {
 
 try {
   fs.writeFileSync(configFile, JSON.stringify({ indexers: [], ...OLD_SERVICE }, null, 2));
-  // Every request Codename Kaiju makes, once the world has sent its fakes' ones to loopback (axios runs the interceptor added
+  // Every request Codename: Kaiju makes, once the world has sent its fakes' ones to loopback (axios runs the interceptor added
   // last first, so this one, added before the world's, sees the rewritten address).
   const { default: axios } = await import(root + '/node_modules/axios/index.js');
   const outside = [];
   axios.interceptors.request.use(cfg => { if (cfg.url && !/^https?:\/\/127\.0\.0\.1[:/]/.test(cfg.url)) outside.push(cfg.url); return cfg; });
-  // Codename Kaiju's start: the config is loaded (and its migrations run) when the world loads Codename Kaiju's modules.
+  // Codename: Kaiju's start: the config is loaded (and its migrations run) when the world loads Codename: Kaiju's modules.
   const startLines = [];
   const saved = { log: console.log, warn: console.warn };
   console.log = console.warn = (...a) => { startLines.push(a.map(String).join(' ')); };
@@ -54,7 +54,7 @@ try {
   // The stream list, from the own indexer only.
   const id = 'tt9438001';
   const title = 'Codename.Kaiju.Own.Indexers.2026.2160p.WEB-DL.H265-GRP';
-  const media = Buffer.from('Codename Kaiju own indexers bytes: 0123456789abcdefghijklmnopqrstuvwxyz');
+  const media = Buffer.from('Codename: Kaiju own indexers bytes: 0123456789abcdefghijklmnopqrstuvwxyz');
   const link = w.backend.addMovie('OWN438', title, media);
   w.indexer.offer(id, [{ tag: 'OWN438', title, media, link, size: 20 * 1024 ** 3 }]);
   const lines = [];

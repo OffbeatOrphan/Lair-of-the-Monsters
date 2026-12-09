@@ -1,7 +1,7 @@
 // The one more try, through a real browser and the settings folder: when the Kaiju Version
-// Helper does not take a click within a minute, or the first try did not work, Codename Kaiju fetches a fresh helper, leaves it
+// Helper does not take a click within a minute, or the first try did not work, Codename: Kaiju fetches a fresh helper, leaves it
 // in config/new-helper/ for the rescue program, and asks "update again to <number>". Once, within an hour of the click,
-// and never while a video plays. Then it stops and says what failed. The real Codename Kaiju server is started the way a check
+// and never while a video plays. Then it stops and says what failed. The real Codename: Kaiju server is started the way a check
 // starts it; the test writes the helper's files and stands in for GitHub.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -18,7 +18,7 @@ assert.match(root, /codename-kaiju-a4-[^/]+\/positive\/work$/);
 assert.deepEqual(Object.keys(os.networkInterfaces()), ['lo']);
 const report = {
   id: 'INT-UI-UPDATE-AGAIN-001',
-  boundaries: [...UI_WORLD_BOUNDARIES, "The helper's files written by the test, as the Kaiju Version Helper writes them", "Codename Kaiju's 5-second look at the update comes every 50 ms, and its clock jumps ahead", "A stand-in for GitHub's Releases list and downloads"],
+  boundaries: [...UI_WORLD_BOUNDARIES, "The helper's files written by the test, as the Kaiju Version Helper writes them", "Codename: Kaiju's 5-second look at the update comes every 50 ms, and its clock jumps ahead", "A stand-in for GitHub's Releases list and downloads"],
   results: [],
 };
 let failed = false;
@@ -60,11 +60,11 @@ try {
   const line = page.getByRole('region', { name: 'New Version' }), going = page.getByRole('region', { name: 'Update', exact: true });
   const part = page.getByRole('region', { name: 'Version', exact: true }), repair = page.getByLabel('Repair line');
   const says = (words) => going.getByText(words, { exact: true }).waitFor();
-  const FAILED = 'Codename Kaiju 0.1.2 did not log in to the Usenet provider.';
-  const WENT_BACK = "The update to 0.1.2 didn't work, so Codename Kaiju went back to 0.1.1. Your settings are kept.";
+  const FAILED = 'Codename: Kaiju 0.1.2 did not log in to the Usenet provider.';
+  const WENT_BACK = "The update to 0.1.2 didn't work, so Codename: Kaiju went back to 0.1.1. Your settings are kept.";
   const ASKS = "The first try to update to 0.1.2 didn't work. A video is playing; it will stop for about a minute. Update anyway?";
   const ONCE_MORE = "The first try didn't work. Updating to 0.1.2 once more: this can take a few minutes.";
-  /** A Codename Kaiju with no update behind it, and a click on Update now on the Account page. */
+  /** A Codename: Kaiju with no update behind it, and a click on Update now on the Account page. */
   const click = async () => {
     await world.kill();
     helper.remove('update-click.json', 'update-result.json', 'update-request', 'new-helper', 'playing');
@@ -101,7 +101,7 @@ try {
     await again();
     assert.deepEqual(fs.readdirSync(helper.config + '/new-helper').sort(), FILES.slice().sort());
     assert.equal(fs.readFileSync(helper.config + '/new-helper/codename_kaiju.py', 'utf8'), 'v0.1.2/codename_kaiju.py');
-    await says('The Kaiju Version Helper did not answer, so Codename Kaiju fetched a fresh one. Updating to 0.1.2: this can take a few minutes.');
+    await says('The Kaiju Version Helper did not answer, so Codename: Kaiju fetched a fresh one. Updating to 0.1.2: this can take a few minutes.');
     helper.remove('new-helper');
     const taken = helper.take();
     assert.equal(taken.again, true);
@@ -110,14 +110,14 @@ try {
     await wait(500);
     assert.deepEqual([helper.request(), await repair.count()], [null, 0], 'a long download is waited for');
     helper.tell(taken, 'updated', '0.1.1', '0.1.2');
-    await says('Codename Kaiju was updated to 0.1.2. Your settings are kept.');
+    await says('Codename: Kaiju was updated to 0.1.2. Your settings are kept.');
   });
 
-  await check('a first try that went back is tried once more, also when Codename Kaiju was restarted; the same ending told twice is one ending; a second is never tried again', async () => {
+  await check('a first try that went back is tried once more, also when Codename: Kaiju was restarted; the same ending told twice is one ending; a second is never tried again', async () => {
     await click();
     const first = helper.take();
     helper.tell(first, 'going back', '0.1.1', '0.1.2');
-    await says("The update to 0.1.2 didn't work. Going back to 0.1.1: Codename Kaiju will be back in about a minute.");
+    await says("The update to 0.1.2 didn't work. Going back to 0.1.1: Codename: Kaiju will be back in about a minute.");
     await world.kill();
     helper.tell(first, 'went back', '0.1.1', '0.1.2', FAILED);
     await world.restart();
@@ -134,7 +134,7 @@ try {
     await going.getByText(`What failed: ${FAILED}`, { exact: true }).waitFor();
     await going.getByText('To try 0.1.2 again, go to the Account page.', { exact: true }).waitFor();
     await part.getByRole('button', { name: 'Update now' }).waitFor(); // as that says
-    await part.getByText(/^Last update, .*: The update to 0\.1\.2 didn't work, so Codename Kaiju went back to 0\.1\.1\./).waitFor();
+    await part.getByText(/^Last update, .*: The update to 0\.1\.2 didn't work, so Codename: Kaiju went back to 0\.1\.1\./).waitFor();
     await nothingMore('a second try is the last');
     assert.deepEqual((await new AxeBuilder({ page }).analyze()).violations.map((v) => v.id), []);
   });
@@ -151,7 +151,7 @@ try {
     assert.equal(await line.count(), 0);
     helper.found('0.1.3');
     await page.reload();
-    await line.getByText('Codename Kaiju 0.1.3 is out').waitFor();
+    await line.getByText('Codename: Kaiju 0.1.3 is out').waitFor();
     helper.found('0.1.2');
   });
 
@@ -166,12 +166,12 @@ try {
     // The helper's sentences with Docker's own words in them: whole on the Account page, the plain part in the line.
     const docker = `Error response from daemon: ${'words: of Docker '.repeat(40)}`.slice(0, 500).trim(), more = 'The details are on the Account page.';
     for (const [whole, short] of [
-      [`Codename Kaiju 0.1.2 could not be downloaded: ${docker}`, `Codename Kaiju 0.1.2 could not be downloaded. ${more}`],
-      [`Codename Kaiju 0.1.2 did not start: ${docker} Codename Kaiju 0.1.1 works again.`, `Codename Kaiju 0.1.2 did not start. ${more}`],
-      [`Codename Kaiju 0.1.2 did not answer. Codename Kaiju 0.1.1 runs again, but: Codename Kaiju 0.1.1 did not reach AltMount: ${docker}`,
-        `Codename Kaiju 0.1.2 did not answer. Codename Kaiju 0.1.1 runs again, but not everything works. ${more}`],
+      [`Codename: Kaiju 0.1.2 could not be downloaded: ${docker}`, `Codename: Kaiju 0.1.2 could not be downloaded. ${more}`],
+      [`Codename: Kaiju 0.1.2 did not start: ${docker} Codename: Kaiju 0.1.1 works again.`, `Codename: Kaiju 0.1.2 did not start. ${more}`],
+      [`Codename: Kaiju 0.1.2 did not answer. Codename: Kaiju 0.1.1 runs again, but: Codename: Kaiju 0.1.1 did not reach AltMount: ${docker}`,
+        `Codename: Kaiju 0.1.2 did not answer. Codename: Kaiju 0.1.1 runs again, but not everything works. ${more}`],
       ['x'.repeat(300), `${'x'.repeat(160)}… ${more}`],
-      ['Codename Kaiju 0.1.2 did not start: a short error', 'Codename Kaiju 0.1.2 did not start: a short error'],
+      ['Codename: Kaiju 0.1.2 did not start: a short error', 'Codename: Kaiju 0.1.2 did not start: a short error'],
     ]) {
       helper.tell(taken, 'nothing changed', '0.1.1', '0.1.2', whole);
       await page.reload();
@@ -277,7 +277,7 @@ try {
     assert.equal(await repair.count(), 0);
   });
 
-  await check('Codename Kaiju not back after 15 minutes: the open page shows the line to paste, and goes on by itself once it is back', async () => {
+  await check('Codename: Kaiju not back after 15 minutes: the open page shows the line to paste, and goes on by itself once it is back', async () => {
     await click();
     const taken = helper.take();
     helper.tell(taken, 'updating', '0.1.1', '0.1.2');
@@ -290,7 +290,7 @@ try {
     for (let i = 0; i < 14; i++) { await open.clock.fastForward(60_000); await wait(60); }
     assert.equal(await open.getByLabel('Repair line').count(), 0, 'not before 15 minutes');
     for (let i = 0; i < 2; i++) { await open.clock.fastForward(60_000); await wait(60); }
-    const panel = open.getByRole('region', { name: 'Codename Kaiju is not back' });
+    const panel = open.getByRole('region', { name: 'Codename: Kaiju is not back' });
     await panel.waitFor({ timeout: 5000 });
     assert.equal(await open.getByLabel('Repair line').inputValue(), LINE);
     assert.equal(await state.count(), 0, 'nothing says it will be back in a minute');

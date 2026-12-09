@@ -49,7 +49,7 @@ export function ResultsPage({ page }: { page: Page }) {
       ) : status === 'loading' ? (
         <p className="m-0 text-text-muted" role="status">Loading…</p>
       ) : status === 'unreachable' ? (
-        <Problem>Codename Kaiju didn't answer. Check it is running, then reload the page.</Problem>
+        <Problem>Codename: Kaiju didn't answer. Check it is running, then reload the page.</Problem>
       ) : (
         <MainAndRail
           main={

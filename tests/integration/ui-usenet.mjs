@@ -1,7 +1,7 @@
 // The Usenet page through a real browser, plus what it saves over HTTP (seam 2).
-// The real Codename Kaiju server serves the built UI on a set-up install, runs as with the compose file's built-in AltMount
+// The real Codename: Kaiju server serves the built UI on a set-up install, runs as with the compose file's built-in AltMount
 // against the stateful fake of AltMount's setup API, and has a fake Usenet provider that checks the login. The viewer
-// already has a provider saved with an old password (Codename Kaiju and AltMount both hold it). Headless Chromium, as the
+// already has a provider saved with an old password (Codename: Kaiju and AltMount both hold it). Headless Chromium, as the
 // viewer, opens /usenet, gets a wrong password refused with the reason and nothing written, then saves the right one
 // and sees it reach the fake AltMount; turns "Verify TLS certificates" off under Advanced and reads its warning; and
 // sees AltMount's status line, "Connected, built in".
@@ -96,7 +96,7 @@ try {
     assert.equal(await provider().getByLabel('Password').inputValue(), 'not-the-password');
     assert.equal(await provider().getByLabel('Server address').inputValue(), usenet.host);
     assert.deepEqual(usenet.logins.at(-1), { username: USENET_LOGIN.username, ok: false }, 'the provider was asked');
-    assert.deepEqual(await kept(), before, 'Codename Kaiju kept the old provider');
+    assert.deepEqual(await kept(), before, 'Codename: Kaiju kept the old provider');
     assert.equal(inAltmount().password, OLD_PASSWORD, 'AltMount still holds the old password');
   });
 
@@ -122,9 +122,9 @@ try {
     await tls.click();
     await p.getByRole('button', { name: /Advanced/ }).click();
     assert.equal(await verify().getAttribute('aria-checked'), 'true');
-    assert.equal(await p.getByText(/Anyone between Codename Kaiju and your provider/).count(), 0, 'no warning while it is on');
+    assert.equal(await p.getByText(/Anyone between Codename: Kaiju and your provider/).count(), 0, 'no warning while it is on');
     await verify().click();
-    await p.getByText(/Anyone between Codename Kaiju and your provider/).waitFor();
+    await p.getByText(/Anyone between Codename: Kaiju and your provider/).waitFor();
     await p.getByText('Verify TLS certificates: Off').waitFor();
   });
 
@@ -133,11 +133,11 @@ try {
     await p.getByRole('switch', { name: /Encrypted connection/ }).click();
     await p.getByText('Verify TLS certificates: only with TLS').waitFor();
     await p.getByText(/only when Encrypted connection \(TLS\) is on/).waitFor();
-    assert.equal(await p.getByText(/Anyone between Codename Kaiju and your provider/).count(), 0);
+    assert.equal(await p.getByText(/Anyone between Codename: Kaiju and your provider/).count(), 0);
     assert.equal(await p.getByRole('switch', { name: 'Verify TLS certificates' }).getAttribute('aria-checked'), 'false', 'the setting itself is kept');
   });
 
-  await check('saving with the TLS check off saves it in Codename Kaiju and tells the built-in AltMount; a reload shows it off', async () => {
+  await check('saving with the TLS check off saves it in Codename: Kaiju and tells the built-in AltMount; a reload shows it off', async () => {
     await save();
     await result().getByText('Connected, 30 connections allowed').waitFor();
     assert.equal((await api('/api/usenet/provider')).body.provider.verifyTlsCertificates, false);
@@ -171,9 +171,9 @@ try {
     altmount.state.stremio.enabled = false;
     await openUsenet();
     const am = page.getByRole('region', { name: 'AltMount' });
-    // AltMount answers but refuses Codename Kaiju's streams: said in Codename Kaiju's words, with what to do, never AltMount's own.
+    // AltMount answers but refuses Codename: Kaiju's streams: said in Codename: Kaiju's words, with what to do, never AltMount's own.
     await am.getByText('Not ready').waitFor();
-    await am.getByText(/Restart Codename Kaiju so it sets AltMount up again/).waitFor();
+    await am.getByText(/Restart Codename: Kaiju so it sets AltMount up again/).waitFor();
     assert.equal(await am.getByText(/Stremio|AltMount settings/).count(), 0, 'no AltMount wording the viewer cannot act on');
     assert.equal(await am.getByText('Connected, built in').count(), 0);
     altmount.state.stremio.enabled = true;
@@ -181,7 +181,7 @@ try {
     await am.getByText('Connected, built in').waitFor();
   });
 
-  await check('when Codename Kaiju knows why AltMount is not set up, its line says that, not "restart" (r2: a restart repeats the same failed login)', async () => {
+  await check('when Codename: Kaiju knows why AltMount is not set up, its line says that, not "restart" (r2: a restart repeats the same failed login)', async () => {
     const u = altmount.state.users[0];
     const saved = { ...u };
     Object.assign(u, { password: 'changed-elsewhere-synthetic', api_key: 'changed-elsewhere-synthetic' });
@@ -192,7 +192,7 @@ try {
       const am = page.getByRole('region', { name: 'AltMount' });
       await am.getByText('Not set up').waitFor();
       await am.getByText(/Remove AltMount's config volume/).waitFor();
-      assert.equal(await am.getByText(/Restart Codename Kaiju/).count(), 0);
+      assert.equal(await am.getByText(/Restart Codename: Kaiju/).count(), 0);
     } finally {
       Object.assign(u, saved);
       const p = (await api('/api/usenet/provider')).body.provider;

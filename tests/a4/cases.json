@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "project": "Codename Kaiju",
+  "project": "Codename: Kaiju",
   "stage": "A4",
   "status": "isolation-passed-3-bounded-synthetic-tests-passed-1-safety-regression; remaining-cases-planned",
   "isolation_gate": "A4-ISO-000",

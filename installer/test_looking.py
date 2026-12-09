@@ -95,12 +95,12 @@ class Looking(unittest.TestCase):
         return out.getvalue()
 
     def told(self):
-        """What Codename Kaiju is told."""
+        """What Codename: Kaiju is told."""
         with open(self.file) as f:
             return json.load(f)
 
     def offered(self, *found):
-        """The number Codename Kaiju is told with these Releases in the list."""
+        """The number Codename: Kaiju is told with these Releases in the list."""
         self.releases(*found)
         self.said = self.run_helper()
         return self.told()['version']
@@ -241,7 +241,7 @@ class Signed(Looking):
 
 
 class NoAnswer(Looking):
-    """What Codename Kaiju was told stays, and the helper's other jobs go on."""
+    """What Codename: Kaiju was told stays, and the helper's other jobs go on."""
 
     def stays(self, change):
         """0.1.2 is told at the start; `change` comes before the next look, at 6 hours, and an address change after it."""
@@ -324,7 +324,7 @@ class NoAnswer(Looking):
         self.assertEqual(self.told()['notes'], '')
 
     def test_notes_far_too_long_are_cut_so_codename_kaiju_still_reads_the_file(self):
-        """Codename Kaiju reads at most 1 MB of it; each of these letters is written in twelve bytes."""
+        """Codename: Kaiju reads at most 1 MB of it; each of these letters is written in twelve bytes."""
         self.assertEqual(self.offered(self.release('0.1.2', body='\U0001f996' * 300_000)), '0.1.2')
         self.assertLess(os.path.getsize(self.file), 1 << 20)
 

@@ -1,9 +1,9 @@
-"""The settings' move (#760, the split's step 3): the owner's KaijuFlow settings go over to Codename Kaiju on the same laptop,
+"""The settings' move (#760, the split's step 3): the owner's KaijuFlow settings go over to Codename: Kaiju on the same laptop,
 and the way back. A tool of the Lair's alone, never in the public copy (cleancopy.py's LAIR list holds tools/).
 
     sudo python3 -I tools/brain/settingsmove.py status   which copy is installed and which is on
-    sudo python3 -I tools/brain/settingsmove.py move     KaijuFlow and its helper off, its settings copied to Codename Kaiju
-    sudo python3 -I tools/brain/settingsmove.py back     Codename Kaiju off, KaijuFlow on again with its own settings
+    sudo python3 -I tools/brain/settingsmove.py move     KaijuFlow and its helper off, its settings copied to Codename: Kaiju
+    sudo python3 -I tools/brain/settingsmove.py back     Codename: Kaiju off, KaijuFlow on again with its own settings
 
 The two are never on together (they would share the Usenet provider's connections): each command turns one copy off, and
 sees it off, before the other comes on. A copy that is off stays off when the laptop starts again: its helper's units are
@@ -11,7 +11,7 @@ disabled and its containers stopped (their compose file restarts them only "unle
 
 `move` copies `config` and `altmount` from ~/kaijuflow into ~/codename-kaiju, as they are, with AltMount's secret under its
 new name, and writes the old port into ~/codename-kaiju/.env as CODENAME_KAIJU_PORT: the new Installer reads only that
-name (#766), and keeps that port, so the TV's link stays. ~/kaijuflow is not changed. With Codename Kaiju not installed
+name (#766), and keeps that port, so the TV's link stays. ~/kaijuflow is not changed. With Codename: Kaiju not installed
 yet, the install line of its Release page comes next; when it is installed, its own settings are put aside in
 ~/codename-kaiju/left-<time> and it is started with the copied ones.
 `back` changes no settings of either: KaijuFlow comes back with what it had.
@@ -57,7 +57,7 @@ class Copy(typing.NamedTuple):
 
 OLD = Copy('KaijuFlow', 'kaijuflow', 'kaijuflow', 'kaijuflow-helper.service', 'kaijuflow-rescue.service',
            'kaijuflow-rescue.timer', 'KAIJUFLOW_PORT', '.kaijuflow-jwt-secret')
-NEW = Copy('Codename Kaiju', installer.FOLDER, installer.PROJECT, installer.HELPER_UNIT, installer.RESCUE_UNIT, installer.RESCUE_TIMER,
+NEW = Copy('Codename: Kaiju', installer.FOLDER, installer.PROJECT, installer.HELPER_UNIT, installer.RESCUE_UNIT, installer.RESCUE_TIMER,
            installer.PORT_NAME, '.codename-kaiju-jwt-secret')  # the secret's name is in docker-compose.yml
 
 
@@ -218,7 +218,7 @@ def move(laptop):
 
 
 def back(laptop):
-    """Codename Kaiju off, then KaijuFlow on with its own settings, which the move did not change."""
+    """Codename: Kaiju off, then KaijuFlow on with its own settings, which the move did not change."""
     owner = owner_behind_sudo(laptop)
     if not installed(laptop, owner, OLD):
         raise Stop(f'{OLD.name} is not installed in {owner.folder(OLD)}: there is nothing to go back to.')
@@ -246,11 +246,11 @@ def installed(laptop, owner, copy):
 
 
 def write_env(owner, folder, port):
-    """The folder's own values in the form Codename Kaiju's Installer writes them, the port under its new name: the
+    """The folder's own values in the form Codename: Kaiju's Installer writes them, the port under its new name: the
     Installer keeps that port (its put-back, #570), so the TV's link stays as it was."""
     path = os.path.join(folder, '.env')
     with open(path + '.new', 'w') as f:
-        f.write("# Codename Kaiju's own values for this folder, read by docker-compose.yml (written by the settings' move).\n"
+        f.write("# Codename: Kaiju's own values for this folder, read by docker-compose.yml (written by the settings' move).\n"
                 f'{NEW.port_name}={port}\nCODENAME_KAIJU_UID={owner.uid}\nCODENAME_KAIJU_GID={owner.gid}\n')
     os.chown(path + '.new', owner.uid, owner.gid)
     os.replace(path + '.new', path)
@@ -286,9 +286,9 @@ def status(laptop):
     for copy in (OLD, NEW):
         folder = owner.folder(copy)
         if not installed(laptop, owner, copy):
-            print(f'{copy.name}: not installed')
+            print(f'{copy.name} is not installed')
             continue
-        print(f"{copy.name}: installed in {folder}, {'on' if is_on(laptop, copy) else 'off'}, port {port_of(folder, copy)}")
+        print(f"{copy.name} is installed in {folder}, {'on' if is_on(laptop, copy) else 'off'}, port {port_of(folder, copy)}")
 
 
 COMMANDS = {'move': move, 'back': back, 'status': status}

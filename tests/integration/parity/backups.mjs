@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 
 const GB = 1024 ** 3;
-export const mediaFor = tag => Buffer.from(`Codename Kaiju backup indexer bytes for ${tag}: 0123456789abcdefghijklmnopqrstuvwxyz`);
+export const mediaFor = tag => Buffer.from(`Codename: Kaiju backup indexer bytes for ${tag}: 0123456789abcdefghijklmnopqrstuvwxyz`);
 export const isPlayEntry = s => String(s.url).includes('/play/stream/play-entry');
 export const entryTitle = s => JSON.parse(Buffer.from(new URL(s.url).searchParams.get('t'), 'base64url').toString()).title;
 
@@ -11,7 +11,7 @@ export const entryTitle = s => JSON.parse(Buffer.from(new URL(s.url).searchParam
 export const listed = streams => streams.filter(s => !isPlayEntry(s)).map(entryTitle).sort();
 
 /**
- * Films numbered from `firstImdb` on. offerFilm(w, name, firstSpecs, backupSpecs): a new film `Codename Kaiju Backup <name>`
+ * Films numbered from `firstImdb` on. offerFilm(w, name, firstSpecs, backupSpecs): a new film `Codename: Kaiju Backup <name>`
  * (2026), its Sources on the suite's indexer (`first`) and on the second one (`backup`). Each spec: { tag, dead? }; a
  * tag ending in `-CE` makes a maybe (`CE` between the name and the year), any other a sure Source; `dead`: its articles
  * are missing, so its Health check blocks it. Sizes go down in the order given, the first indexer's
@@ -22,7 +22,7 @@ export function filmOffers(firstImdb) {
   let nextImdb = firstImdb;
   return function offerFilm(w, name, firstSpecs, backupSpecs) {
     const id = `tt${nextImdb++}`;
-    w.cinemeta.add(id, { name: `Codename Kaiju Backup ${name}`, year: '2026' });
+    w.cinemeta.add(id, { name: `Codename: Kaiju Backup ${name}`, year: '2026' });
     let i = 0;
     const make = spec => {
       const group = spec.tag.endsWith('-CE') ? `${name}-CE` : name;
@@ -48,7 +48,7 @@ export async function withIndexers(w, list, fn) {
 /** The suite's own indexer's entry. */
 export const parity = w => w.configData.indexers[0];
 
-/** Run fn with the dev switch on and Codename Kaiju's lines caught. Returns { result, steps (the step lines), lines }. */
+/** Run fn with the dev switch on and Codename: Kaiju's lines caught. Returns { result, steps (the step lines), lines }. */
 export async function caught(w, fn) {
   const lines = [], saved = { log: console.log, dev: w.configData.devDiagnostics };
   console.log = (...a) => { lines.push(a.map(x => (typeof x === 'string' ? x : JSON.stringify(x))).join(' ')); };
@@ -63,7 +63,7 @@ export async function caught(w, fn) {
   return { result, steps, lines };
 }
 
-/** Ask for a film's list with the dev switch on, Codename Kaiju's lines caught. Returns { streams, steps, list (its `list`
+/** Ask for a film's list with the dev switch on, Codename: Kaiju's lines caught. Returns { streams, steps, list (its `list`
  *  step line), searched (the second indexer's searches meanwhile) }. */
 export async function listFilm(w, id) {
   const from = w.second.searches.length;

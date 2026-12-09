@@ -5,7 +5,7 @@
  * own SEQUEL links over TV entries (no ONAs, specials or mini-anime).
  *
  * The match: TMDB's original title against AniList's native title, the year ±1 and the format (TV, or a film) agreeing.
- * No match, or more than one, and AniList gives nothing: Codename Kaiju never guesses. Matches are kept per show and season
+ * No match, or more than one, and AniList gives nothing: Codename: Kaiju never guesses. Matches are kept per show and season
  * on disk with the offline anime lists (config/anime-db), so AniList is asked once per show and season, across restarts.
  * No key; fixed values, no setting.
  */

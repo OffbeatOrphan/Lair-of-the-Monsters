@@ -1,6 +1,6 @@
 #!/bin/sh
 
-# In an installed folder Codename Kaiju runs as the folder's user, and what it writes (the provider's password, the
+# In an installed folder Codename: Kaiju runs as the folder's user, and what it writes (the provider's password, the
 # indexers' keys) is readable by that user only. Run as root (the development copy), it keeps the default.
 [ "$(id -u)" = 0 ] || umask 077
 

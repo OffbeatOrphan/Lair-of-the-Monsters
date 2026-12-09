@@ -11,7 +11,7 @@ import { assertBytes } from './bytes.mjs';
 import { scrambledRarSet, capturedScrambledSet, isWaiting } from './fake-nntp.mjs';
 import { IVY_PARTS } from './archive-releases.mjs';
 
-const mediaFor = tag => Buffer.from(`Codename Kaiju play-time bytes for ${tag}: 0123456789abcdefghijklmnopqrstuvwxyz`);
+const mediaFor = tag => Buffer.from(`Codename: Kaiju play-time bytes for ${tag}: 0123456789abcdefghijklmnopqrstuvwxyz`);
 const GB = 1024 ** 3;
 /** The i-th size of a list from `gb` GB down, each too small to be the Gemini of the one above, so a ready Source
  *  waits for the ones above it and the first healthy in list order plays. */
@@ -19,7 +19,7 @@ const sizeDown = (gb, i) => Math.round(gb * 0.7 ** i * GB);
 let nextImdb = 1000001;
 
 /**
- * Offer movie Sources for a new title, in list order (same quality, sizes going down, so Codename Kaiju's sort keeps
+ * Offer movie Sources for a new title, in list order (same quality, sizes going down, so Codename: Kaiju's sort keeps
  * this order). Each spec: { tag, release? (its name after the year), gb? (its size), file? (its video file's name, a healthy one's), kind: 'healthy' | 'dead' | 'gone' | 'rejected' | 'never-ready' | 'first-byte-400' | 'mid-stream-drops' | 'scrambled-rar4' | 'disc-image' }
  * ('gone': the indexer answers 404 to every grab of it; 'first-byte-400': AltMount answers 400 to its first byte;
  * 'mid-stream-drops': its stream breaks halfway through its first read, then before any byte on its next `drops - 1`).
@@ -83,7 +83,7 @@ function offerPackThenEpisode({ backend, indexer }, tag, deadEpisodes) {
 function offerDailyPackThenEpisode({ backend, indexer, tvdb }, tag) {
   const show = `tt${nextImdb++}`;
   const aired = ['2026-11-02', '2026-11-03', '2026-11-04'];
-  tvdb.addShow(show, `Codename Kaiju Daily ${tag}`, aired.map((a, i) => ({ season: 1, episode: i + 1, aired: a })));
+  tvdb.addShow(show, `Codename: Kaiju Daily ${tag}`, aired.map((a, i) => ({ season: 1, episode: i + 1, aired: a })));
   const packTitle = `Codename.Kaiju.PlayTime.Daily.S01.1080p.WEB-DL.H264-${tag}`;
   const episodes = aired.map((a, i) => ({ season: 1, episode: i + 1, media: mediaFor(`${tag}-e${i + 1}`), name: `Codename.Kaiju.PlayTime.Daily.${a.replace(/-/g, '.')}.1080p.WEB-DL.H264-${tag}` }));
   const pack = { tag: `${tag}-pack`, title: packTitle, media: episodes[1].media, size: 30 * GB };
@@ -187,7 +187,7 @@ async function play(url, range, timeoutMs = 30000) {
   return { status: res.status, headers: res.headers, body: Buffer.from(await res.arrayBuffer()) };
 }
 
-/** Run fn(lines) and collect what Codename Kaiju logs meanwhile (its console.log lines). */
+/** Run fn(lines) and collect what Codename: Kaiju logs meanwhile (its console.log lines). */
 async function withLogs(fn) {
   const lines = [];
   const saved = console.log;
@@ -283,7 +283,7 @@ function mostAtOnce(times) {
 
 /**
  * A run's visit as a log reader reads it: the list request, a Browse pause long enough for the Head start, then a
- * press of the Play entry. Returns Codename Kaiju's lines, each after its time as `docker logs --timestamps` writes it, and the play.
+ * press of the Play entry. Returns Codename: Kaiju's lines, each after its time as `docker logs --timestamps` writes it, and the play.
  */
 async function capturedVisit(w, id) {
   const visit = { id, t_start: new Date().toISOString() };
@@ -295,7 +295,7 @@ async function capturedVisit(w, id) {
   return { lines, visit, r };
 }
 
-/** Run fn(lines) and collect Codename Kaiju's lines meanwhile, each after its time as `docker logs --timestamps` writes it. */
+/** Run fn(lines) and collect Codename: Kaiju's lines meanwhile, each after its time as `docker logs --timestamps` writes it. */
 async function timedLines(fn) {
   const lines = [];
   const saved = console.log;
@@ -303,11 +303,11 @@ async function timedLines(fn) {
   try { return { r: await fn(lines), lines }; } finally { console.log = saved; }
 }
 
-/** The step lines among Codename Kaiju's lines, parsed. */
+/** The step lines among Codename: Kaiju's lines, parsed. */
 const stepsOf = lines => lines.filter(l => l.includes('[KAIJU-STEP] ')).map(l => JSON.parse(l.split('[KAIJU-STEP] ')[1]));
 
 /**
- * What a log reader reads of one visit's play from Codename Kaiju's lines: the real reader, steplines.read_play
+ * What a log reader reads of one visit's play from Codename: Kaiju's lines: the real reader, steplines.read_play
  * (steplines.py beside this file), as such a tool calls it. visit: { id, t_start }.
  */
 function readPlay(lines, visit) {
@@ -319,7 +319,7 @@ function readPlay(lines, visit) {
   return JSON.parse(r.stdout);
 }
 
-/** Why a Source whose first byte AltMount answers 400 failed, in Codename Kaiju's words without the file path. */
+/** Why a Source whose first byte AltMount answers 400 failed, in Codename: Kaiju's words without the file path. */
 const FIRST_BYTE_400 = 'First byte failed (status 400); the Source is kept';
 
 // Found by its address, not its name.
@@ -352,17 +352,17 @@ function hold(indexer) {
   return () => { clearTimeout(backstop); indexer.slow(0); };
 }
 
-/** Let a slow (or held) indexer answer, and wait until Codename Kaiju has taken its late answer for title `id` (its "Late
+/** Let a slow (or held) indexer answer, and wait until Codename: Kaiju has taken its late answer for title `id` (its "Late
  *  answer" line), which the list's Regeneration group holds from then on: an event, not a wait past its time. */
 async function lateAnswerTaken(slow, id) {
   await withLogs(async lines => {
     slow.slow(0);
-    await until(() => lines.some(l => l.includes(`Late answer for movie ${id}:`)), `Codename Kaiju's late answer for ${id}`);
+    await until(() => lines.some(l => l.includes(`Late answer for movie ${id}:`)), `Codename: Kaiju's late answer for ${id}`);
   });
 }
 
 /**
- * Offer movie Sources for a new title named `Codename Kaiju PlayTime <name>` (2026) on the suite's indexer (fast) and on the
+ * Offer movie Sources for a new title named `Codename: Kaiju PlayTime <name>` (2026) on the suite's indexer (fast) and on the
  * second one, which answers SLOW_INDEXER_MS late. Each spec: { tag, kind?: 'healthy' | 'dead', file? (the NZB's
  * video file name) }. A tag that
  * ends in `-CE` makes a maybe (`CE` between the name and the year), any other a sure Source. Sizes go down in the
@@ -370,7 +370,7 @@ async function lateAnswerTaken(slow, id) {
  */
 function offerFastAndSlow(w, name, fastSpecs, slowSpecs) {
   const id = `tt${nextImdb++}`;
-  w.cinemeta.add(id, { name: `Codename Kaiju PlayTime ${name}`, year: '2026' });
+  w.cinemeta.add(id, { name: `Codename: Kaiju PlayTime ${name}`, year: '2026' });
   let i = 0;
   const make = spec => {
     const group = spec.tag.endsWith('-CE') ? `${name}-CE` : name;
@@ -394,7 +394,7 @@ function offerFastAndSlow(w, name, fastSpecs, slowSpecs) {
 function offerLateCopy(w, name) {
   w.stats.resetAllStats();
   const id = `tt${nextImdb++}`;
-  w.cinemeta.add(id, { name: `Codename Kaiju PlayTime ${name}`, year: '2026' });
+  w.cinemeta.add(id, { name: `Codename: Kaiju PlayTime ${name}`, year: '2026' });
   const title = group => `Codename.Kaiju.PlayTime.${name}.2026.2160p.WEB-DL.H265-${group}`;
   const dead = { tag: `${name}-dead`, title: title('DEAD'), size: 20 * GB };
   dead.link = w.second.copy(`${dead.tag}-second`, w.backend.addMovie(dead.tag, dead.title, mediaFor(dead.tag), { dead: true }));
@@ -445,7 +445,7 @@ const fetchedFrom = (w, tag) => ({
 /** The Play-time checks of a release name (its `play_check` step lines). */
 const checksOf = (lines, title) => stepsOf(lines).filter(s => s.step === 'play_check' && s.title === title).length;
 
-/** List a title, press the Play entry and check it plays this Release's video. Returns Codename Kaiju's lines meanwhile. */
+/** List a title, press the Play entry and check it plays this Release's video. Returns Codename: Kaiju's lines meanwhile. */
 async function playEntryPlays(w, id, release) {
   const { result: r, lines } = await withLogs(async () => play((await w.list('movie', id))[0].url));
   assert.equal(r.status, 200, `The Play entry plays ${release.tag}`);
@@ -691,7 +691,7 @@ export const playTimeScenarios = [
   {
     // One rule for what the list keeps: for one title, the fresh list, the list served again from the cache, the
     // early list (it goes out without the slow indexer: the fast one's answer holds a sure Source the list keeps) and
-    // the late Sources keep the same Sources. A Source Codename Kaiju knows is dead is out of every one, on either indexer.
+    // the late Sources keep the same Sources. A Source Codename: Kaiju knows is dead is out of every one, on either indexer.
     id: 'one-title-keeps-the-same-sources-on-every-list-path',
     run: w => withSettings(w, { whenToResolve: 'on-tile-selection' }, async () => {
       const { id, fast: [fastDead, fastSure, fastMaybe], slow: [slowDead, slowSure] } = offerFastAndSlow(w, 'same',
@@ -783,7 +783,7 @@ export const playTimeScenarios = [
   },
   {
     // The list deadline asks the list's one rule: the fast indexer's only sure Source carries a dead mark
-    // Codename Kaiju saved, so the list would keep no sure Source of its answer. It waits for the slow indexer and lists its
+    // Codename: Kaiju saved, so the list would keep no sure Source of its answer. It waits for the slow indexer and lists its
     // sure Source beside the fast one's maybe; Search Flow's marks alone would have sent it out with the dead one.
     id: 'the-list-waits-for-the-slow-indexer-when-the-fast-ones-only-sure-source-is-dead',
     async run(w) {
@@ -859,7 +859,7 @@ export const playTimeScenarios = [
     run: w => withIndexer(w, w.second.entry, async () => {
       w.stats.resetAllStats();
       const id = `tt${nextImdb++}`;
-      w.cinemeta.add(id, { name: 'Codename Kaiju PlayTime lategone', year: '2026' });
+      w.cinemeta.add(id, { name: 'Codename: Kaiju PlayTime lategone', year: '2026' });
       const rel = { tag: 'lategone-rel', title: 'Codename.Kaiju.PlayTime.lategone.2026.2160p.WEB-DL.H265-REL', size: 19 * GB, media: mediaFor('lategone-rel') };
       const upload = w.backend.addMovie(rel.tag, rel.title, rel.media);
       w.second.offer(id, [{ title: rel.title, size: rel.size, link: w.second.copy(`${rel.tag}-second`, upload, { refuse: { status: 404 } }) }]);
@@ -926,7 +926,7 @@ export const playTimeScenarios = [
       const { id } = offerMovie(w, [{ tag: 'pe-a' }, { tag: 'pe-b' }]);
       const streams = await withLogs(async lines => { const out = await w.list('movie', id); await playEntryDone(lines, id); return out; }).then(r => r.result);
       assert.equal(streams[0].name, PLAY_ENTRY_NAME);
-      assert.equal(streams[0].title, 'Codename Kaiju plays the first Source with a pulse');
+      assert.equal(streams[0].title, 'Codename: Kaiju plays the first Source with a pulse');
       assert.equal(streams.filter(isPlayEntry).length, 1, 'one Play entry');
     },
   },
@@ -1043,8 +1043,8 @@ export const playTimeScenarios = [
   },
   {
     // Head start, one title at a time, stopped mid-import: a list request for another title while the first
-    // title's import is under way stops its run. AltMount ends an import it has begun on its own (Codename Kaiju cannot
-    // stop it), but Codename Kaiju hands it nothing more for the first title: that import fails and no next Source follows.
+    // title's import is under way stops its run. AltMount ends an import it has begun on its own (Codename: Kaiju cannot
+    // stop it), but Codename: Kaiju hands it nothing more for the first title: that import fails and no next Source follows.
     id: 'a-newer-list-request-stops-the-head-start-mid-import',
     async run(w) {
       const a = offerMovie(w, [{ tag: 'stopimp-a1', kind: 'never-ready' }, { tag: 'stopimp-a2' }]);
@@ -1215,7 +1215,7 @@ export const playTimeScenarios = [
     },
   },
   {
-    // A log reader reads a visit from Codename Kaiju's step lines only, from its list request
+    // A log reader reads a visit from Codename: Kaiju's step lines only, from its list request
     // on: one play_check line per Source the Play entry checked, the dead one too, and one `played` line when the press serves the
     // Source's video; the other healthy Source it checked is never prepared. The real reader
     // (steplines.read_play) reads them. The scenario's lines go out in its result (`capture`); scrubbed, they are
@@ -1304,7 +1304,7 @@ export const playTimeScenarios = [
       assert.ok(failed >= 0 && failed < hit, 'the Head start wrote the refusal before the press');
       const read = readPlay(lines, visit);
       assert.equal(read.played_source, sources[0].title, 'the top pick is the refused Source');
-      assert.ok(read.cause, 'the refusal in Codename Kaiju\'s words');
+      assert.ok(read.cause, 'the refusal in Codename: Kaiju\'s words');
       assert.deepEqual(stepsOf(lines).filter(s => s.step === 'played').map(s => s.title), [sources[1].title], 'the press names the Source it played');
       return { capture: lines };
     },
@@ -1312,7 +1312,7 @@ export const playTimeScenarios = [
   {
     // A failed press of the Play entry: its one Source is checked healthy, but AltMount answers 400 at the first byte, so the
     // press shows the failure video. A log reader reads the top pick and why it failed from the play_failed line,
-    // in Codename Kaiju's words without the file path. Scrubbed, the lines are
+    // in Codename: Kaiju's words without the file path. Scrubbed, the lines are
     // *-best-first-byte-failed.txt.
     id: 'failed-play-entry-press-log-lines-a-log-reader-reads',
     async run(w) {
@@ -1455,7 +1455,7 @@ export const playTimeScenarios = [
     id: 'play-entry-tries-a-sure-source-before-a-maybe-above-it',
     async run(w) {
       const { id, sources } = offerMovie(w, [{ tag: 'flow-sure-CE' }, { tag: 'flow-sure' }]);
-      w.cinemeta.add(id, { name: 'Codename Kaiju PlayTime flow-sure', year: '2026' });
+      w.cinemeta.add(id, { name: 'Codename: Kaiju PlayTime flow-sure', year: '2026' });
       const before = w.backend.submitted.length;
       const streams = await w.list('movie', id);
       assert.equal(streams.slice(1).map(entryTitle).join(' | '), sources.map(s => s.title).join(' | '), 'both Sources listed, the maybe on top');
@@ -1473,7 +1473,7 @@ export const playTimeScenarios = [
     async run(w) {
       const file = 'Codename.Kaiju.PlayTime.flow-proof.2026.2160p.WEB-DL.H265-GRP.mkv';
       const { id, sources } = offerMovie(w, [{ tag: 'flow-proof-CE', file }]);
-      w.cinemeta.add(id, { name: 'Codename Kaiju PlayTime flow-proof', year: '2026' });
+      w.cinemeta.add(id, { name: 'Codename: Kaiju PlayTime flow-proof', year: '2026' });
       const saved = w.configData.devDiagnostics;
       w.configData.devDiagnostics = true;
       try {
@@ -1495,7 +1495,7 @@ export const playTimeScenarios = [
   },
   {
     // Connection peaks: with the dev switch on, each play_check line carries `conns`, the most
-    // health-check connections Codename Kaiju held at once while that check ran (every check counted, the limiter's count), and
+    // health-check connections Codename: Kaiju held at once while that check ran (every check counted, the limiter's count), and
     // `conns_cap`, the limiter's cap; the checks keep the largest per play. With 2 allowed and 3 slow Sources checked
     // at a time, the peak is 2, as many as the fake news server saw open at once. With the switch off, the line is a release's.
     id: 'play-check-lines-carry-the-checks-connection-peak',
@@ -1541,15 +1541,15 @@ export const playTimeScenarios = [
         const title = `${name.replaceAll(' ', '.')}.S01E02.2160p.WEB-DL.H265-${tag}`;
         return { title, link: w.backend.addSeries(tag, title, [{ season: 1, episode: 2, media: mediaFor(tag) }]), size: 8 * GB };
       };
-      w.tvdb.addShow(both, 'Codename Kaiju Ways Main', [{ season: 1, episode: 2, aired: '2026-11-02' }]);
-      w.cinemeta.addShow(both, { name: 'Codename Kaiju Ways Main', year: '2026', episodes: [{ season: 1, episode: 2 }] });
-      const twice = release('ways-twice', 'Codename Kaiju Ways Main');
+      w.tvdb.addShow(both, 'Codename: Kaiju Ways Main', [{ season: 1, episode: 2, aired: '2026-11-02' }]);
+      w.cinemeta.addShow(both, { name: 'Codename: Kaiju Ways Main', year: '2026', episodes: [{ season: 1, episode: 2 }] });
+      const twice = release('ways-twice', 'Codename: Kaiju Ways Main');
       w.indexer.offer(both, [twice]);
-      w.indexer.offerByName('Codename Kaiju Ways Main S01E02', [twice]);
-      w.tvdb.addShow(other, 'Codename Kaiju Ways Telly', [{ season: 1, episode: 2, aired: '2026-11-02' }]);
-      w.cinemeta.addShow(other, { name: 'Codename Kaiju Ways Show', year: '2026', episodes: [{ season: 1, episode: 2 }] });
-      const byOther = release('ways-other', 'Codename Kaiju Ways Show');
-      w.indexer.offerByName('Codename Kaiju Ways Show S01E02', [byOther]);
+      w.indexer.offerByName('Codename: Kaiju Ways Main S01E02', [twice]);
+      w.tvdb.addShow(other, 'Codename: Kaiju Ways Telly', [{ season: 1, episode: 2, aired: '2026-11-02' }]);
+      w.cinemeta.addShow(other, { name: 'Codename: Kaiju Ways Show', year: '2026', episodes: [{ season: 1, episode: 2 }] });
+      const byOther = release('ways-other', 'Codename: Kaiju Ways Show');
+      w.indexer.offerByName('Codename: Kaiju Ways Show S01E02', [byOther]);
       const saved = w.configData.devDiagnostics;
       w.configData.devDiagnostics = true;
       try {
@@ -1560,13 +1560,13 @@ export const playTimeScenarios = [
               .map(s => [s.way, s.results.filter(r => r.flow !== 'dropped').map(r => r.release)]);
             return { streams, found };
           };
-          const first = await ways(both, 'Codename Kaiju Ways Main');
+          const first = await ways(both, 'Codename: Kaiju Ways Main');
           assert.ok(first.streams.slice(1).some(s => entryTitle(s) === twice.title), 'the Source is listed');
           assert.deepEqual(first.found, [['id:imdb', [twice.title]], ['name:main:season', [twice.title]]],
             'one line per way, the Source on both: by its IMDb id and by the main name in its season');
-          const second = await ways(other, 'Codename Kaiju Ways Telly');
+          const second = await ways(other, 'Codename: Kaiju Ways Telly');
           assert.ok(second.streams.slice(1).some(s => entryTitle(s) === byOther.title), 'the Source the other name found is listed');
-          assert.deepEqual(second.found, [['id:imdb', []], ['name:cinemeta:season "Codename Kaiju Ways Show"', [byOther.title]]],
+          assert.deepEqual(second.found, [['id:imdb', []], ['name:cinemeta:season "Codename: Kaiju Ways Show"', [byOther.title]]],
             'found only by the Cinemeta name, in its season');
         });
       } finally {
@@ -2100,7 +2100,7 @@ export const playTimeScenarios = [
         assert.deepEqual(nextAsks.filter(a => a.seq > stopped && a.seq < retryDropped).map(a => a.id), [], `its check asks nothing while the retry reads ${order}`);
         assert.ok(nextAsks.some(a => a.seq > retryDropped), 'its check runs again after the retry');
         assert.equal(w.backend.grabs.filter(g => g.tag === 'retrybad-next').length, 1, 'its check runs again, the Source is not grabbed again');
-        // The tools read Codename Kaiju only through step lines: the stopped check writes no verdict, only its run
+        // The tools read Codename: Kaiju only through step lines: the stopped check writes no verdict, only its run
         // after the retry does.
         const checks = stepsOf(lines)
           .filter(s => s.step === 'play_check' && s.title === next.title).map(s => s.status);
@@ -2530,7 +2530,7 @@ export const scrambledSetScenarios = [
     // The failed read named: part .19's first article is asked and no answer ever comes. Unscramble's time limit
     // (15 s) ends it, and its step line, with the dev switch on, names the read still under way: the part, the provider,
     // and how long it had waited for the answer. Before, the line said only `timeout`, and a reader could not tell a
-    // provider that stopped answering from a Codename Kaiju-side stall.
+    // provider that stopped answering from a Codename: Kaiju-side stall.
     id: 'a-first-article-read-that-times-out-is-named-on-the-step-line',
     async run(w) {
       const top = offerCaptured(w, 'pans-hang');
@@ -2971,8 +2971,8 @@ function assertRefusingIndexerSkipped(w, refuser, prefix, candidateCount = 1, { 
 }
 
 /**
- * How many times Codename Kaiju writes its Regeneration groups file (config/regeneration-groups.json) while fn runs: fs.writeFileSync
- * is counted for the time (synced into Codename Kaiju's `import * as fs` with syncBuiltinESMExports), then put back.
+ * How many times Codename: Kaiju writes its Regeneration groups file (config/regeneration-groups.json) while fn runs: fs.writeFileSync
+ * is counted for the time (synced into Codename: Kaiju's `import * as fs` with syncBuiltinESMExports), then put back.
  */
 async function groupFileWrites(fn) {
   const real = fs.writeFileSync;
@@ -3128,7 +3128,7 @@ async function assertPlaysAtOnce(w, type, id, [top, below]) {
  *  `byId`: the indexer returns the pack to the ID search, so nothing worked out its size per episode. `remade`: TVDB
  *  (withTvdb) knows another show of its name, so the pack, which names no year, may be that one's and is listed last. */
 function offerEpisodeThenPack(w, word, packGb, { byId = false, remade = false } = {}) {
-  const show = `tt${nextImdb++}`, name = `Codename Kaiju Twin ${word}`;
+  const show = `tt${nextImdb++}`, name = `Codename: Kaiju Twin ${word}`;
   const numbers = [...Array(10).keys()].map(i => i + 1);
   w.cinemeta.addShow(show, { name, year: '2026', episodes: numbers.map(episode => ({ season: 1, episode })) });
   if (remade) {
@@ -3241,7 +3241,7 @@ export const stuckNzbScenarios = [
     id: 'a-ready-maybe-is-no-sure-sources-gemini-and-waits',
     async run(w) {
       const id = `tt${nextImdb++}`;
-      w.cinemeta.add(id, { name: 'Codename Kaiju PlayTime Twin', year: '2026' });
+      w.cinemeta.add(id, { name: 'Codename: Kaiju PlayTime Twin', year: '2026' });
       const source = (tag, title, size) => ({ tag, title, media: mediaFor(tag), size, link: w.backend.addMovie(tag, title, mediaFor(tag), { file: `${tag}.mkv` }) });
       const sources = [
         source('twin-sure', 'Codename.Kaiju.PlayTime.Twin.2026.2160p.WEB-DL.H265-GRP', 20 * GB),
@@ -3310,7 +3310,7 @@ async function episodePrepareWait(w, tag) {
 /** Play a new show's S01E02 through the Play entry from a season pack, found as a season pack (by the show's Cinemeta
  *  name and season: `<name> S01`), and return the prepare wait. `word` names the show. */
 async function seasonPackPrepareWait(w, tag, word) {
-  const show = `tt${nextImdb++}`, name = `Codename Kaiju Tune ${word}`;
+  const show = `tt${nextImdb++}`, name = `Codename: Kaiju Tune ${word}`;
   w.cinemeta.addShow(show, { name, year: '2026', episodes: [1, 2, 3].map(episode => ({ season: 1, episode })) });
   const episodes = [1, 2, 3].map(episode => ({ season: 1, episode, media: mediaFor(`${tag}-e${episode}`) }));
   const title = `Codename.Kaiju.Tune.${word}.S01.2160p.WEB-DL.H265-GRP`;
@@ -3324,7 +3324,7 @@ async function seasonPackPrepareWait(w, tag, word) {
  * The owner's tuning numbers follow the dev switch, one scenario per number, each through
  * the code that uses it, in its own suite (dev-switch-tuning.mjs). The world's dev switch is off, as in a Version; with
  * it off a number set by env gives its default, and with it on (withTuning, as development has it) it works as before.
- * The Sources checked at once and the startup line are proved there too, on Codename Kaiju started as on a real laptop.
+ * The Sources checked at once and the startup line are proved there too, on Codename: Kaiju started as on a real laptop.
  */
 export const tuningScenarios = [
   {
@@ -3425,7 +3425,7 @@ export const tuningScenarios = [
       const tuned = (e, fn) => withTuning(w, e, fn);
       for (const [i, name] of ['PLAY_STREAM_MAX_RECONNECTS', 'STREAM_MAX_RECONNECTS'].entries()) {
         const env = { [name]: 1 };
-        assert.equal(await played(`tune-rc-off${i}`, env, withEnv), 'whole', `switch off: ${name} is ignored, Codename Kaiju reconnects past three breaks`);
+        assert.equal(await played(`tune-rc-off${i}`, env, withEnv), 'whole', `switch off: ${name} is ignored, Codename: Kaiju reconnects past three breaks`);
         assert.equal(await played(`tune-rc-on${i}`, env, tuned), 'broken', `switch on: ${name}=1, the play ends at the third break (the second with no film since the one before)`);
       }
     },
@@ -3454,7 +3454,7 @@ export async function sourcesCheckedAtOnce(w) {
 
 /** Run these play-time scenarios (all of playTimeScenarios unless told). Returns per-scenario results. */
 /**
- * The "playing" file: Codename Kaiju keeps config/playing while any play's video is being sent, renewed
+ * The "playing" file: Codename: Kaiju keeps config/playing while any play's video is being sent, renewed
  * about every half minute, and removes it when the last play ends; the Installer's helper keeps the laptop awake while
  * it is fresh. The video is held open by fake AltMount (holdStreams), as a player reading a film as it plays holds it.
  */

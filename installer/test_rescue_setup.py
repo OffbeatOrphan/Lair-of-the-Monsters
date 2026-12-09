@@ -122,7 +122,7 @@ class TheInstall(SetUp):
 
 class TheRepairLine(SetUp):
     def test_it_sets_up_both_programs_again_and_touches_no_setting_and_no_container(self):
-        self.laptop.listening = {1337}  # so Codename Kaiju is on 1338
+        self.laptop.listening = {1337}  # so Codename: Kaiju is on 1338
         self.installed()
         settings = tree(self.folder)
         containers = [dict(c) for c in self.laptop.containers]
@@ -232,14 +232,14 @@ class TheRepairLine(SetUp):
             else:  # lost: the compose file says it too
                 os.remove(self.at(f'{PLACE}/now/codename-kaiju-version.json'))
                 with open(os.path.join(self.folder, 'docker-compose.yml'), 'r+b') as f:
-                    text = f.read().replace(b'Codename Kaiju 0.1.0', b'Codename Kaiju 0.1.1')
+                    text = f.read().replace(b'Codename: Kaiju 0.1.0', b'Codename: Kaiju 0.1.1')
                     f.seek(0)
                     f.write(text)
             before = tree(self.laptop.root), tree(self.home)
             self.laptop.ran.clear()
             code, out = self.run_program('repair', TAG)
             self.assertEqual((code, self.laptop.ran, (tree(self.laptop.root), tree(self.home))), (1, [], before), out)
-            self.assertIn('older than Codename Kaiju 0.1.1', out)
+            self.assertIn('older than Codename: Kaiju 0.1.1', out)
 
     def test_on_a_full_disk_it_says_so_and_starts_what_it_had_stopped(self):
         self.installed()
@@ -265,7 +265,7 @@ class TheRepairLine(SetUp):
     def test_without_an_installed_codename_kaiju_or_a_download_it_changes_nothing(self):
         code, out = self.run_program('repair', TAG)
         self.assertEqual((code, os.listdir(self.home), os.listdir(self.laptop.root)), (1, [], []))
-        self.assertIn('no Codename Kaiju', out)
+        self.assertIn('no Codename: Kaiju', out)
         self.installed()
         before = tree(self.laptop.root), tree(self.home)
         self.laptop.downloads.clear()

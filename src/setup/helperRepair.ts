@@ -1,7 +1,7 @@
 /**
- * Codename Kaiju repairs the Kaiju Version Helper, with no button. The helper renews
- * `helper-alive` in Codename Kaiju's settings folder every minute; only the file's time counts. Codename Kaiju looks once a
- * minute, and after DEAD_LOOKS looks with the same time (so only while Codename Kaiju ran and the laptop was awake) it
+ * Codename: Kaiju repairs the Kaiju Version Helper, with no button. The helper renews
+ * `helper-alive` in Codename: Kaiju's settings folder every minute; only the file's time counts. Codename: Kaiju looks once a
+ * minute, and after DEAD_LOOKS looks with the same time (so only while Codename: Kaiju ran and the laptop was awake) it
  * fetches the newest Version's helper and leaves it in `new-helper/`. The rescue program on the laptop checks the
  * owner's signature and swaps it in (installer/rescue.py); nothing here is trusted by it. At most one helper is left a
  * day; a fetch that failed is tried again after an hour. When the helper still does not answer, the settings pages

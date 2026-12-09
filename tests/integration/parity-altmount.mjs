@@ -26,7 +26,7 @@ try {
   const { handleStream } = await load('play/streamHandler');
   const { createPlayStreamRoutes } = await load('routes/play');
   const app = express();
-  // A play ends on Codename Kaiju's side when its answer closes, a moment after the player has its last byte.
+  // A play ends on Codename: Kaiju's side when its answer closes, a moment after the player has its last byte.
   let open = 0, wake = () => {};
   app.use((req, res, next) => { open++; res.once('close', () => { open--; wake(); }); next(); });
   const playsEnded = async () => { while (open) await new Promise(r => { wake = r; }); };

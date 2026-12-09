@@ -1,4 +1,4 @@
-// The one delivery against fake AltMount: Codename Kaiju serves the video itself. Pipe and direct are deleted:
+// The one delivery against fake AltMount: Codename: Kaiju serves the video itself. Pipe and direct are deleted:
 // an old config that chose one of them, with its buffer sizes, User-Agents and cache and Source memory settings,
 // loads without them and plays through the one delivery, and so does an old env naming a delivery. The Play entry has
 // no switch, so the delivery answers a list entry with a 302 to its video route (/v), which a player follows
@@ -22,7 +22,7 @@ const report = { id: 'INT-ALTMOUNT-DELIVERY-001', backend: 'altmount', boundarie
 const servers = [];
 const listen = async handler => { const s = http.createServer(handler); await new Promise(r => s.listen(0, '127.0.0.1', r)); servers.push(s); return 'http://127.0.0.1:' + s.address().port; };
 try {
-  // An old config, written before Codename Kaiju loads it: direct delivery, both buffers, the User-Agents, and the search
+  // An old config, written before Codename: Kaiju loads it: direct delivery, both buffers, the User-Agents, and the search
   // cache and Source memory settings, each off its old default. An old env asks for direct too.
   const OLD = { playDeliveryMethod: 'direct', playStreamBufferMB: 16, playPipeBufferMB: 2, playCacheTimeouts: false,
     userAgents: { indexerSearch: 'Custom/1.0', nzbDownload: 'Custom/1.0', webdavOperations: 'Custom/1.0', general: 'Custom/1.0' },
@@ -42,7 +42,7 @@ try {
   const app = express();
   app.use('/stremio/:manifestKey/play', createPlayStreamRoutes({ config, handleStream }));
   const kaiju = await listen(app);
-  const mediaFor = tag => Buffer.from(`Codename Kaiju delivery bytes for ${tag}: 0123456789abcdefghijklmnopqrstuvwxyz`);
+  const mediaFor = tag => Buffer.from(`Codename: Kaiju delivery bytes for ${tag}: 0123456789abcdefghijklmnopqrstuvwxyz`);
   const downloadKey = crypto.createHash('sha256').update(API_KEY).digest('hex');
   const tileUrl = (nzb, title) => `${kaiju}/stremio/synthetic-manifest/play/stream/movie.mkv?t=` + Buffer.from(JSON.stringify({ url: nzb, title, indexer: 'Delivery', ty: 'movie' })).toString('base64url');
   const leaks = text => text.includes(API_KEY) || text.includes(downloadKey) || /download_key/i.test(text);
@@ -50,13 +50,13 @@ try {
   const results = [];
   const check = async (id, fn) => { const before = backend.requests.length; try { await fn(); results.push({ id, status: 'pass' }); } catch (e) { results.push({ id, status: 'fail', error: String(e), requests: backend.requests.slice(before).slice(-15) }); } };
   const get = (url, range) => fetch(url, { headers: range ? { Range: range } : {}, redirect: 'manual', signal: AbortSignal.timeout(20000) });
-  /** What a player gets from Codename Kaiju's own delivery: the 302 to Codename Kaiju's video route, followed with the same Range. */
+  /** What a player gets from Codename: Kaiju's own delivery: the 302 to Codename: Kaiju's video route, followed with the same Range. */
   const playThrough = async (url, range) => {
     const r = await get(url, range);
-    assert.equal(r.status, 302, 'Codename Kaiju\'s own delivery redirects to its video route');
+    assert.equal(r.status, 302, 'Codename: Kaiju\'s own delivery redirects to its video route');
     await r.arrayBuffer();
     const loc = new URL(r.headers.get('location'), url);
-    assert.equal(loc.origin, new URL(url).origin, 'to Codename Kaiju, not the Backend');
+    assert.equal(loc.origin, new URL(url).origin, 'to Codename: Kaiju, not the Backend');
     assert.match(loc.pathname, /\/play\/v$/, 'to the video route');
     assert.ok(!leaks(loc.href), 'key must not appear in the redirect');
     return get(loc.href, range);
@@ -72,7 +72,7 @@ try {
     const media = mediaFor('one'), title = 'Codename.Kaiju.Delivery.one.2026.1080p.WEB-DL.H264';
     const url = tileUrl(backend.addMovie('one', title, media), title);
     const full = await playThrough(url);
-    assert.equal(full.status, 200, 'should play through Codename Kaiju, not AltMount');
+    assert.equal(full.status, 200, 'should play through Codename: Kaiju, not AltMount');
     assertBytes(Buffer.from(await full.arrayBuffer()), media);
     assert.ok(!leaks(headerText(full.headers)), 'key must not appear in headers the player receives');
     const seek = await playThrough(url, 'bytes=10-29');

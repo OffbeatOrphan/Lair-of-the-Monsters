@@ -86,7 +86,7 @@ async function fakeAltmount(media: Buffer, answer: (n: number) => Answer = () =>
   return { url: `http://127.0.0.1:${(server.address() as AddressInfo).port}`, asked, close: () => { server.closeAllConnections(); server.close(); } };
 }
 
-/** Codename Kaiju's play routes, mounted as server.ts mounts them, with the proxy scaled down. */
+/** Codename: Kaiju's play routes, mounted as server.ts mounts them, with the proxy scaled down. */
 async function codenameKaiju() {
   const app = express();
   app.use('/play', createPlayStreamRoutes({

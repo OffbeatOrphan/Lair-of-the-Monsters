@@ -1,4 +1,4 @@
-// Codename Kaiju's word on the Kaiju Version Helper (/api/helper, src/setup/helperRepair.ts), asked once a minute: the
+// Codename: Kaiju's word on the Kaiju Version Helper (/api/helper, src/setup/helperRepair.ts), asked once a minute: the
 // line to paste in a terminal while the helper needs a repair by hand, else null. The panel on every page shows it, and
 // Update now waits for it. Asked again as an update starts or ends: one no helper answered needs the line too.
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';

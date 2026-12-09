@@ -56,7 +56,7 @@ const DELETED_TOP = ['useTextSearch', 'indexerPriority', 'includeSeasonPacks', '
   'autoPlay'];
 
 /**
- * Top-level settings of the search services Codename Kaiju no longer has (it searches only the user's own
+ * Top-level settings of the search services Codename: Kaiju no longer has (it searches only the user's own
  * indexers). The only place their names stay, so an old config that still holds them loads without them.
  */
 const REMOVED_SERVICES = [

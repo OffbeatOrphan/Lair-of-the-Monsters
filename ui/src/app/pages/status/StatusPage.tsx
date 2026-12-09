@@ -67,13 +67,13 @@ function Strip({ verdict, checking, onCheck }: { verdict: Verdict | 'loading' | 
   } else if ('error' in verdict) {
     if (verdict.error.message === SETUP_REQUIRED) {
       tone = 'warn';
-      text = 'Codename Kaiju is not set up yet.';
+      text = 'Codename: Kaiju is not set up yet.';
       reason = 'Three short steps: create a login, connect, then install.';
       action = <Link to="/setup/login" className={primary}>Start setup</Link>;
     } else if (verdict.error.signedOut) {
       tone = 'warn';
       text = 'Sign in to see Status.';
-      reason = 'Status shows Codename Kaiju\'s connections and plays to its login only.';
+      reason = 'Status shows Codename: Kaiju\'s connections and plays to its login only.';
     } else {
       tone = 'danger';
       text = 'Status could not be loaded.';
@@ -171,7 +171,7 @@ function Connections({ data, now, checking, onCheck }: { data: StatusData | null
 
 function playDetail(p: PlayRecord): string {
   if (p.result === 'failed') return p.reason || 'No Source in the list could play';
-  // The title is the release name when Codename Kaiju did not know the title's own name: then only where it came from.
+  // The title is the release name when Codename: Kaiju did not know the title's own name: then only where it came from.
   const what = p.release && p.release !== p.title ? p.release : '';
   const from = [what, p.indexer ? `${what ? 'from' : 'From'} ${p.indexer}` : ''].filter(Boolean).join(' ') || 'Played';
   return p.failedSources ? `${from}, after ${p.failedSources} Source${p.failedSources === 1 ? '' : 's'} failed` : from;
@@ -327,7 +327,7 @@ export function StatusPage() {
       <Strip verdict={verdict} checking={checking} onCheck={recheck} />
       {status === 'authenticated' && <TvLinkWarning />}
       {load.phase === 'failed' && load.error.signedOut && status !== 'setup_required' && (
-        <Block title="Sign in" note="The login made when Codename Kaiju was set up" className="max-w-[640px]">
+        <Block title="Sign in" note="The login made when Codename: Kaiju was set up" className="max-w-[640px]">
           <SignInForm />
         </Block>
       )}

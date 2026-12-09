@@ -26,7 +26,7 @@
     "usenet",
     "nzb"
   ],
-  "author": "Codename Kaiju Contributors",
+  "author": "Codename: Kaiju Contributors",
   "license": "MIT",
   "dependencies": {
     "@viren070/parse-torrent-title": "^0.6.7",

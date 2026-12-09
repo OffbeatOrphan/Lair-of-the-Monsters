@@ -1,5 +1,5 @@
 // For an episode, the Play-time check samples the file AltMount will be
-// asked to play, chosen with the same episode selector Codename Kaiju sends AltMount,
+// asked to play, chosen with the same episode selector Codename: Kaiju sends AltMount,
 // not the first video file of the NZB. Goes through the Play-time check's call
 // (checkSource) on captured NZBs (tests/fixtures/nzbs)
 // and the fake news server.
