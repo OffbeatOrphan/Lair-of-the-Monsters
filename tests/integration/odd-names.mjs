@@ -53,7 +53,7 @@ function offerShow(w, name, specs) {
   w.tvdb.addShow(show, name, episodes);
   const sources = specs.map((spec, i) => {
     const media = mediaFor(spec.tag);
-    const link = w.backend.addSeries(spec.tag, spec.title, [{ season: 1, episode: 2, media }]);
+    const link = w.backend.addSeries(spec.tag, spec.title, [{ season: 1, episode: 2, media }], { dead: spec.dead });
     return { ...spec, media, link, size: (900 - i * 50) * 1024 ** 2 };
   });
   const item = ({ title, link, size }) => ({ title, link, size });
@@ -64,6 +64,17 @@ function offerShow(w, name, specs) {
 }
 
 const grabbed = (w, tag) => w.backend.grabs.filter(g => g.tag === tag).length;
+
+/** Run `fn` with the hunt checking one Source at a time (PLAY_CANDIDATE_COUNT, a tuning number: the dev switch on). */
+async function oneAtATime(w, fn) {
+  const saved = { dev: w.configData.devDiagnostics, env: process.env.PLAY_CANDIDATE_COUNT };
+  w.configData.devDiagnostics = true;
+  process.env.PLAY_CANDIDATE_COUNT = '1';
+  try { return await fn(); } finally {
+    w.configData.devDiagnostics = saved.dev;
+    if (saved.env === undefined) delete process.env.PLAY_CANDIDATE_COUNT; else process.env.PLAY_CANDIDATE_COUNT = saved.env;
+  }
+}
 
 /** The failure video: a long video/mp4, much bigger than the synthetic media. */
 function assertFailureVideo(r) {
@@ -146,6 +157,78 @@ const scenarios = [
         assert.ok(ms < 4500, `the press waited ${ms} ms: the lookup gave up at the title's 2 s, not TVDB's 5 s`);
         assert.ok(lines.some(l => l.includes(odd.title) && l.includes('stays unsure')), 'the hunt says it stays unsure');
       } finally { w.tvdb.holdSearch(0); }
+    }),
+  },
+  {
+    // Review spec 1: each odd name's lookup has its own 2 s. The first odd name's check takes 2.5 s (its articles
+    // slowed, then missing), so the second, another show's, is reached after it: it is still looked up, and skipped.
+    name: "at play: an odd name reached more than 2 s after the hunt's first lookup is still looked up, and skipped",
+    run: w => withSetting(w, 'at-play', () => oneAtATime(w, async () => {
+      const { id, sources: [slow, other] } = offerShow(w, 'Codename Kaiju Ward Two', [
+        { tag: 'wardtwoslow', title: 'Kaiju.Ward.Mystery.S01E02.1080p.WEB.H264-CKSLOW', dead: true },
+        { tag: 'wardtwo1900s', title: 'Codename.Kaiju.Ward.Two.1900s.S01E02.WEBRip.x264-ION10' },
+      ]);
+      w.tvdb.addNamesake('Codename Kaiju Ward Two 1900s', '2008');
+      w.news.slow('wardtwoslow-', 2500);
+      try {
+        const streams = await w.list('series', id);
+        const { result: r, lines } = await withLogs(() => play(streams.find(isPlayEntry).url));
+        assertFailureVideo(r);
+        assert.equal(grabbed(w, other.tag), 0, 'the other show\'s episode is never grabbed');
+        assert.ok(grabbed(w, slow.tag) >= 1, 'the first odd name was tried');
+        assert.ok(lines.some(l => l.includes('skipped') && l.includes('"Codename Kaiju Ward Two 1900s" (TVDB)')), 'the hunt says why');
+      } finally { w.news.slow('wardtwoslow-', 0); }
+    })),
+  },
+  {
+    // Review spec 6: before the list, an answer that comes after the list's 2 s still reaches the hunt, which looks the
+    // unsure name up again (the lookup remembers the request under way): another show's episode is skipped.
+    name: "before the list: an answer that comes after the list's 2 s reaches the hunt, which skips another show's episode",
+    run: w => withSetting(w, 'before-list', async () => {
+      const { id, sources: [other] } = offerShow(w, 'Codename Kaiju Late Ward', [{ tag: 'lateward1900s', title: 'Codename.Kaiju.Late.Ward.1900s.S01E02.WEBRip.x264-ION10' }]);
+      w.tvdb.addNamesake('Codename Kaiju Late Ward 1900s', '2008');
+      w.tvdb.holdSearch(3000);
+      try {
+        const { result: r, lines } = await withLogs(async () => {
+          const streams = await w.list('series', id);
+          assert.equal(entryTitle(streams.find(s => !isPlayEntry(s))), other.title, 'no answer in the list\'s 2 s: listed, unsure');
+          return play(streams.find(isPlayEntry).url);
+        });
+        assertFailureVideo(r);
+        assert.equal(grabbed(w, other.tag), 0, 'never grabbed');
+        assert.ok(lines.some(l => l.includes('skipped') && l.includes('"Codename Kaiju Late Ward 1900s" (TVDB)')), 'the hunt says why');
+      } finally { w.tvdb.holdSearch(0); }
+    }),
+  },
+  {
+    // Review spec 2: a clicked list entry that fails walks on down the list; at play, the other show's episode below it
+    // is looked up before it is tried, and skipped.
+    name: "at play: a clicked entry that fails walks on, and skips another show's episode below it: nothing plays",
+    run: w => withSetting(w, 'at-play', async () => {
+      const { id, sources: [right, other] } = offerShow(w, 'Codename Kaiju Pick Ward', [
+        { tag: 'pickright', title: 'Codename.Kaiju.Pick.Ward.S01E02.1080p.WEB.H264-CKRIGHT', dead: true },
+        { tag: 'pick1900s', title: 'Codename.Kaiju.Pick.Ward.1900s.S01E02.WEBRip.x264-ION10' },
+      ]);
+      w.tvdb.addNamesake('Codename Kaiju Pick Ward 1900s', '2008');
+      const streams = await w.list('series', id);
+      const entry = streams.find(s => !isPlayEntry(s) && entryTitle(s) === right.title);
+      const { result: r, lines } = await withLogs(() => play(entry.url));
+      assertFailureVideo(r);
+      assert.equal(grabbed(w, other.tag), 0, 'the other show\'s episode is never grabbed');
+      assert.ok(lines.some(l => l.includes('Skipped') && l.includes('"Codename Kaiju Pick Ward 1900s" (TVDB)')), `the walk says why: ${lines.filter(l => l.includes('1900s')).join('\n')}`);
+    }),
+  },
+  {
+    // Review spec 2: at play, a click on the other show's episode itself is looked up before it is tried.
+    name: "at play: a click on another show's episode itself is looked up first, and skipped: nothing plays",
+    run: w => withSetting(w, 'at-play', async () => {
+      const { id, sources: [other] } = offerShow(w, 'Codename Kaiju Click Ward', [{ tag: 'click1900s', title: 'Codename.Kaiju.Click.Ward.1900s.S01E02.WEBRip.x264-ION10' }]);
+      w.tvdb.addNamesake('Codename Kaiju Click Ward 1900s', '2008');
+      const streams = await w.list('series', id);
+      const entry = streams.find(s => !isPlayEntry(s));
+      const { result: r } = await withLogs(() => play(entry.url));
+      assertFailureVideo(r);
+      assert.equal(grabbed(w, other.tag), 0, 'never grabbed');
     }),
   },
 ];
