@@ -1,5 +1,5 @@
 # Publish a Version (#559, spec #554, ADR 0018; DEVELOPING.md, "How a Version is made"). Only the owner publishes a
-# Version (tools/brain/docs/rules.md): this runs on the owner's Version tag and on the owner's publish of its draft
+# Version: this runs on the owner's Version tag and on the owner's publish of its draft
 # Release, never by hand, and refuses anyone else. It only checks out, builds, pushes and calls
 # release/publishversion.py, which does the rest and is tested with a fake GitHub (npm run check:release).
 name: Publish a Version
@@ -12,7 +12,7 @@ on:
 
 permissions:
   contents: write  # the draft Release
-  packages: write  # the image in ghcr.io/reyespascal/kaijuflow
+  packages: write  # the image in ghcr.io/offbeatorphan/codename-kaiju
 
 concurrency:
   group: publish-a-version-${{ github.ref }}

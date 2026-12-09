@@ -8,8 +8,8 @@ but check out, build and push the image. The workflow runs on the owner's Versio
 
 It reads the workflow's own env (GITHUB_REF_NAME, GITHUB_SHA, GITHUB_ACTOR, ...), talks to GitHub through `gh` and to
 the registry through `docker buildx imagetools`, and writes step outputs to GITHUB_OUTPUT. Standard library only: it
-runs on GitHub's runner as well as on `brain`, where `test_publishversion.py` drives it with a fake GitHub.
-Only the owner publishes a Version (tools/brain/docs/rules.md): no agent runs this script or the workflow.
+runs on GitHub's runner and on a laptop, where `test_publishversion.py` drives it with a fake GitHub.
+Only the owner publishes a Version: no agent runs this script or the workflow.
 """
 import argparse
 import base64
@@ -25,7 +25,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # python3 -I lea
 import versionfile  # noqa: E402  (the Version file's format, its one home; brainrun.py's too)
 
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
-IMAGE = versionfile.IMAGE  # where a Version's KaijuFlow image is pushed
+IMAGE = versionfile.IMAGE  # where a Version's Codename Kaiju image is pushed
 COMPOSE_FILE = versionfile.PARTS['compose']  # the Version's compose file, made from the development one (the repo's own)
 # The Installer's program, also the Kaiju Version Helper (spec #565, ADR 0016), and the rescue program (ADR 0017): shipped on
 # each Version's Release from the tagged commit's installer/
@@ -61,7 +61,7 @@ def version_of_tag(tag, root):
                       '(DEVELOPING.md, "How a Version is made"). Delete the tag and tag the Version again.')
     number, own = m.group(1), package_number(root)
     if number != own:
-        raise Refused(f"{tag} names {number}, but KaijuFlow's own number (package.json) is {own}, so the image would say "
+        raise Refused(f"{tag} names {number}, but Codename Kaiju's own number (package.json) is {own}, so the image would say "
                       f"one number and run another. Raise the number in a pull request first, or tag v{own}.")
     return tag[1:], bool(m.group(2))
 
@@ -105,7 +105,7 @@ def refuse_all_but_the_owner(env):
     owner = env.get('GITHUB_REPOSITORY_OWNER')
     actors = {env.get('GITHUB_ACTOR'), env.get('GITHUB_TRIGGERING_ACTOR') or env.get('GITHUB_ACTOR')}
     if not owner or actors != {owner}:
-        raise Refused(f"Only the owner publishes a Version (tools/brain/docs/rules.md; ADR 0018): this run is "
+        raise Refused(f"Only the owner publishes a Version (ADR 0018): this run is "
                       f"{' and '.join(sorted(a or 'nobody' for a in actors))}'s, not the repo owner's ({owner}).")
 
 
@@ -120,9 +120,10 @@ def candidate(number):
     return f'{IMAGE}:{number}-candidate'
 
 
-def version_title(number, test):
-    """A Version's name, in its Release's title and at the head of its notes: `KaijuFlow 0.1.0-test.1 (Test Version)`."""
-    return f"KaijuFlow {number}{' (Test Version)' if test else ''}"
+def version_title(number, test, app='Codename Kaiju'):
+    """A Version's name, at the head of its notes: `Codename Kaiju 0.2.0-test.1 (Test Version)`. What changed in the app looks
+    for that head (ui/src/app/version/Notes.tsx). The Release's title has the colon (`app`)."""
+    return f"{app} {number}{' (Test Version)' if test else ''}"
 
 
 def step_tag(env, root, command):
@@ -135,7 +136,7 @@ def step_tag(env, root, command):
 
 
 def candidate_fingerprint(number, command):
-    """KaijuFlow's image as the registry gives back its candidate tag: `ghcr.io/reyespascal/kaijuflow@sha256:...`."""
+    """Codename Kaiju's image as the registry gives back its candidate tag: `ghcr.io/offbeatorphan/codename-kaiju@sha256:...`."""
     ref = candidate(number)
     r = command(['docker', 'buildx', 'imagetools', 'inspect', ref, '--format', '{{json .Manifest}}'])
     digest = json.loads(r.stdout).get('digest', '') if r.returncode == 0 and r.stdout.strip() else ''
@@ -153,7 +154,7 @@ def _one(pattern, text, what):
     return found[0]
 
 
-def version_compose(dev, number, kaijuflow):
+def version_compose(dev, number, codename_kaiju):
     """(the Version's compose file, AltMount's image by fingerprint), made from the development compose file `dev`:
     project `codename-kaiju` (the everyday Codename Kaiju, ADR 0016), no build line, its own image and AltMount's by
     fingerprint (AltMount's pin copied: the AltMount the test copy runs), its development header and its development-only
@@ -167,7 +168,7 @@ def version_compose(dev, number, kaijuflow):
     build = _one(r'^[ \t]+build:.*\n', body, 'build lines')
     body = body[:build.start()] + body[build.end():]
     image = _one(r'^([ \t]+image: )codename-kaiju:dev$', body, 'lines `image: codename-kaiju:dev`')
-    body = body[:image.start()] + image.group(1) + kaijuflow + body[image.end():]
+    body = body[:image.start()] + image.group(1) + codename_kaiju + body[image.end():]
     pin = _one(r'^[ \t]+image: (ghcr\.io/kipsilabs/altmount)(?::[\w.-]+)?@(sha256:[0-9a-f]{64})$', body,
                "AltMount images pinned by fingerprint")  # kept as it is: the pin is already by fingerprint
     return head + ''.join(header[:cut]) + body, f'{pin.group(1)}@{pin.group(2)}'
@@ -204,8 +205,8 @@ def installer_lines(repo, tag):
         "<!-- INSTALLER LINES (spec #565): keep both lines as they are when changing the notes. -->",
         'On Linux with Docker already installed, copy this line into a terminal and type your password when asked:', '',
         '```sh', f'{fetch} && sudo python3 -I {PROGRAM_FILE} install {tag}', '```', '',
-        'To remove KaijuFlow, copy this line. It keeps `~/kaijuflow` with your settings, so the install line puts '
-        'KaijuFlow back as it was:', '',
+        'To remove Codename Kaiju, copy this line. It keeps `~/codename-kaiju` with your settings, so the install line puts '
+        'Codename Kaiju back as it was:', '',
         '```sh', f'{fetch} && sudo python3 -I {PROGRAM_FILE} remove', '```'])
 
 
@@ -213,9 +214,9 @@ def step_draft(env, root, command):
     number, test = version_of_tag(env['GITHUB_REF_NAME'], root)
     releases = github_releases(env, command)
     refuse_published(number, releases)
-    kaijuflow = candidate_fingerprint(number, command)
+    codename_kaiju = candidate_fingerprint(number, command)
     with open(os.path.join(root, COMPOSE_FILE), encoding='utf-8') as f:
-        compose, altmount = version_compose(f.read(), number, kaijuflow)
+        compose, altmount = version_compose(f.read(), number, codename_kaiju)
     commit = env['GITHUB_SHA']
     repo, tag = env['GITHUB_REPOSITORY'], 'v' + number
     notes = release_notes(number, test, written_notes(number, root), repo)
@@ -227,7 +228,7 @@ def step_draft(env, root, command):
         except FileNotFoundError:
             raise Failed(f'the tagged commit has no installer/{name}, a program its Release must carry') from None
     place = f'https://api.github.com/repos/{repo}/releases'
-    files[versionfile.FILE] = versionfile.text(number, commit, kaijuflow, altmount, files, place).encode()
+    files[versionfile.FILE] = versionfile.text(number, commit, codename_kaiju, altmount, files, place).encode()
     folder = tempfile.mkdtemp(prefix='version-', dir=env.get('RUNNER_TEMP'))
     for name, data in {**files, 'notes.md': notes.encode()}.items():
         with open(os.path.join(folder, name), 'wb') as f:
@@ -237,15 +238,15 @@ def step_draft(env, root, command):
         if r.returncode != 0:
             raise Failed(f"gh could not delete the earlier draft of {tag} ({old['id']}): {r.stderr.strip()}")
     r = command(['gh', 'release', 'create', tag, '--repo', repo, '--draft', *(['--prerelease'] if test else []),
-                 '--verify-tag', '--title', version_title(number, test), '--notes-file', os.path.join(folder, 'notes.md'),
+                 '--verify-tag', '--title', version_title(number, test, 'Codename: Kaiju'), '--notes-file', os.path.join(folder, 'notes.md'),
                  *(os.path.join(folder, name) for name in files)])
     if r.returncode != 0:
         raise Failed(f'gh could not make the draft Release of {tag}: {r.stderr.strip()}')
-    print(f'Version {number}: draft Release made ({kaijuflow}), with its written notes.')
+    print(f'Version {number}: draft Release made ({codename_kaiju}), with its written notes.')
 
 
 def published_image(number, env, command):
-    """KaijuFlow's image named by the published Release's Version file: `ghcr.io/reyespascal/kaijuflow@sha256:...`."""
+    """Codename Kaiju's image named by the published Release's Version file: `ghcr.io/offbeatorphan/codename-kaiju@sha256:...`."""
     tag, name = versionfile.tag(number), versionfile.FILE
     r = command(['gh', 'release', 'download', tag, '--repo', env['GITHUB_REPOSITORY'], '--pattern', name, '--output', '-'])
     if r.returncode != 0:
@@ -257,9 +258,9 @@ def published_image(number, env, command):
     why = versionfile.fault(v, number)
     if why:
         raise Failed(f'the Release of {tag} holds a {name} that cannot be used: {why}')
-    image = v['kaijuflow']
+    image = v['codename_kaiju']
     if versionfile.FINGERPRINT.match(image).group(1) != IMAGE:
-        raise Failed(f"the Release of {tag} holds a {name} whose kaijuflow ({image}) is not KaijuFlow's image in {IMAGE}")
+        raise Failed(f"the Release of {tag} holds a {name} whose codename_kaiju ({image}) is not Codename Kaiju's image in {IMAGE}")
     return image
 
 
