@@ -49,14 +49,14 @@ setPrepareFn(prepareStream);
 
 const STREAM_LOG_INTERVAL_MS = 30_000;   // 30 seconds
 const STREAM_LOG_STATE_TTL_MS = 3_600_000; // 1 hour — evict stale entries to prevent unbounded growth
-// Codename Kaiju (AUDIT.md finding 5): on a fresh play request, stop waiting for the
+// On a fresh play request, stop waiting for the
 // first source after this long and try the next one. The first source is NOT
 // cancelled or marked dead: it keeps preparing in the stream cache, so it is
 // ready next time. Only applies when the Play entry gives a next candidate.
-// PTP 1.0.2.1 gives up on a source at ~42 s (30 s soft + 12 s hard), so 25 s
+// A player may give up on a source at about 42 s (30 s soft + 12 s hard), so 25 s
 // leaves room for the backup. 0 disables.
 // The one exception to the rule that the next Source is prepared only when the
-// one being played fails (owner's decision on #192, 2026-11-20: keep it): a first
+// one being played fails: a first
 // Source still loading after 25 s gets the next one beside it, and whichever is
 // ready first plays.
 // A tuning number (PLAY_FIRST_SOURCE_SWITCH_MS): set with the dev switch on.
@@ -224,7 +224,7 @@ class WalkLimitError extends Error {
 
 /**
  * The grab of a clicked list entry's walk-on ("The walk's grabs"): The Play entry's Walk's grab of a Release
- * (grabRelease, #300: its fastest indexer's NZB, another's when that fetch fails), under the walk's limits. A Release
+ * (grabRelease: its fastest indexer's NZB, another's when that fetch fails), under the walk's limits. A Release
  * every indexer of which refused earlier in the walk, or one past its 30 grabs, is not grabbed (WalkLimitError). Every
  * Source gone or bad is a Source failure (dead for every episode); a refusal skips the indexer for the rest of the walk,
  * said once, and leaves the Release alive. Returns the Source whose NZB was fetched.
@@ -307,7 +307,7 @@ export async function prepareStream(playSource: PlaySource, play?: PlayContext, 
   const grabbed = await grabForWalk(playSource, walk, play, logPrefix);
   const fetched: BackendSource = { ...source, nzbUrl: grabbed.nzbUrl, indexerName: grabbed.indexerName, searchExitIp: grabbed.searchExitIp ?? searchExitIp };
   // Play-time check: a Source is checked before the Backend gets it, never handed over unchecked.
-  // It is the only health check since #191, so it runs whatever the Regeneration setting.
+  // It is the only health check, so it runs whatever the Regeneration setting.
   await requireHealthySource(fetched, logPrefix);
 
   const video = await backend.prepare(fetched, { logPrefix });

@@ -21,7 +21,7 @@ export interface PlayContext {
    *  in a group saved before it and in a tile's envelope: no extra proof then. */
   flow?: FlowTitle;
   /** The show an episode is of, as Search memory keys it (its IMDb id, else `tvdb:<id>`). Absent for a film, and
-   *  in a group saved before #387 or a tile's envelope: a play then teaches Search memory nothing. */
+   *  in a group saved by an older Version or a tile's envelope: a play then teaches Search memory nothing. */
   show?: string;
 }
 

@@ -2,8 +2,8 @@
  * Play-time check.
  *
  * The health check runs when a Source is about to be played, never before the
- * stream list is sent (the list-time Smart and Fixed checks were deleted in
- * #191): the list goes out at once, unchecked, with the Play entry on top.
+ * stream list is sent (the list-time Smart and Fixed checks were deleted):
+ * the list goes out at once, unchecked, with the Play entry on top.
  * It is the Play entry's engine; a list entry is checked when it is clicked
  * (`prepareStream`). Codename Kaiju never hands the Backend an
  * Unchecked Source: a Source this check did not find healthy is not handed over.
@@ -45,7 +45,7 @@ export function isHealthy(result: HealthCheckResult): boolean {
  * enabled health-check provider nothing can be checked, so the answer is an
  * error and the Source is not played.
  * `pool`: share NNTP connections across the checks of one Play entry press. A check whose pool was stopped (its Walk
- * ended, GLOSSARY: Walk, or its checks were stopped for an Unscramble retry, ADR 0005) answered nothing: it writes no
+ * ended, or its checks were stopped for an Unscramble retry) answered nothing: it writes no
  * play_check line.
  */
 export async function checkSource(source: SourceToCheck, pool?: NntpConnectionPool): Promise<HealthCheckResult> {

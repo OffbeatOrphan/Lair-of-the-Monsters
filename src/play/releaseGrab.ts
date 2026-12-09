@@ -4,11 +4,10 @@
  *
  * - The NZB is fetched from the indexer whose recent NZB downloads were fastest (Codename Kaiju's stats), a tie going to
  *   the indexer listed first (`nzbOrder`).
- * - When that fetch fails, the Release's Source on the next indexer is fetched. An indexer that refuses (ADR 0004: a
+ * - When that fetch fails, the Release's Source on the next indexer is fetched. An indexer that refuses (a
  *   limit, an outage, refused credentials) is named in the answer, so the Walk skips it for the rest of the walk; a link
  *   the indexer took down (a 404 or code 300, LinkGoneError) is that Source's alone (a `linkOnly` dead mark,
- *   sourceMemory.ts). A bad NZB is the upload's: the Release is bad, and no other indexer is asked for it (spec #298's
- *   review, P5; owner, 2026-11-27).
+ *   sourceMemory.ts). A bad NZB is the upload's: the Release is bad, and no other indexer is asked for it.
  * - The grab counts once against the Walk's 30, however many indexers it asks: the caller counts it.
  */
 

@@ -1,7 +1,6 @@
 /**
  * The Source memory: the ready and the dead Sources Codename Kaiju remembers, behind two
- * operations. `remember(outcome)` keeps what a play learned about a Source (its video is ready, or it is a bad Source,
- * ADR 0004); `recall(Source, play context)` says what is remembered of it for that play. The keys, the URL
+ * operations. `remember(outcome)` keeps what a play learned about a Source (its video is ready, or it is a bad Source); `recall(Source, play context)` says what is remembered of it for that play. The keys, the URL
  * normalising, a dead mark's scope (the Source's, or one episode's), the TTLs and the storage limit live here, and no
  * caller composes a key: the list entry, the Walk and the prepare all go through these two, so a Source remembered as
  * one play makes it is found again as another asks for it, for every episode, dated or not.
@@ -155,8 +154,8 @@ interface SerializedDeadEntry {
   title?: string;
   indexerName?: string;
   size?: number;
-  // isNzbdavFailure: the flag's name in dead marks saved before #200; read on load, never written. isLinkOnly: where
-  // marks saved before spec #298's review kept `linkOnly`; read on load, never written.
+  // isNzbdavFailure: the flag's older name in saved dead marks; read on load, never written. isLinkOnly: where older
+  // marks kept `linkOnly`; read on load, never written.
   error: { message: string; isBadSource?: boolean; isNzbdavFailure?: boolean; isTimeout?: boolean; isEpisodeSpecific?: boolean; isLinkOnly?: boolean };
   linkOnly?: boolean;
   createdAt?: number;

@@ -4,7 +4,7 @@
  * The Walk decides; this file runs its decisions: the library pre-check (the Backend's findPrepared, no NZB download),
  * the NZB grab, the Play-time check (playTimeCheck.ts) and the hand-off to the Backend (prepare, probe), and tells the
  * Walk what each answered. It also keeps the Play entry's sessions (the promise a press of the Play entry waits on), the Head start and
- * the claim a press makes on it. Runs only when the Backend has the playEntry capability (AltMount: since #190).
+ * the claim a press makes on it. Runs only when the Backend has the playEntry capability (AltMount has it).
  */
 
 import * as fs from 'fs';
@@ -60,7 +60,7 @@ interface DeferredStream {
 }
 
 /** A showing's played Source, as its hunt played it (the indexer its grab fetched), and how many Sources above it the
- *  hunt skipped (Walk.skippedAbove: failed, or passed by): #391, Try it says so. */
+ *  hunt skipped (Walk.skippedAbove: failed, or passed by): Try it says so. */
 export interface HuntOutcome { source: RegenerationCandidate; skipped: number }
 const sessionPromises = new Map<string, DeferredStream>();
 const cleanupTimers = new Map<string, ReturnType<typeof setTimeout>>();
@@ -573,7 +573,7 @@ export async function playEntryFromCandidates(
           sessionReject(nothingToPlay('All candidates exhausted'));
           return;
         case 'markDead': {
-          // ADR 0004: a bad Source is remembered dead, so no later play grabs it again.
+          // A bad Source is remembered dead, so no later play grabs it again.
           const c = list[d.index];
           failedFor(play, c); // and a way Search memory holds that found it is forgotten
           // A gone link, or a Source the check blocked, is bad for every episode: the mark is the Source's.
