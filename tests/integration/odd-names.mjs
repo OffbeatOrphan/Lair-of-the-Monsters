@@ -7,6 +7,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import http from 'node:http';
 import { createPlayTimeWorld, PLAY_TIME_BOUNDARIES } from './parity/play-time-world.mjs';
+import { assertBytes } from './parity/bytes.mjs';
 const root = process.env.A4_APP_ROOT, output = process.env.INTEGRATION_RESULTS;
 assert.ok(root && output && fs.existsSync(root + '/../app-import.started'));
 assert.match(root, /codename-kaiju-a4-[^/]+\/positive\/work$/);
@@ -115,7 +116,7 @@ const scenarios = [
       assert.notEqual(marks[maybe.title], 'CAUTION: Possible Imposter Title', 'the maybe fits the show: no mark');
       const { result: r, lines } = await withLogs(() => play(streams.find(isPlayEntry).url));
       assert.equal(r.status, 200);
-      assert.deepEqual(r.body, odd.media, 'the confirmed odd name plays, as a sure Source would');
+      assertBytes(r.body, odd.media, 'the confirmed odd name plays, as a sure Source would');
       assert.ok(lines.some(l => l.includes('TVDB gives its name, "Kaiju Hafen", for the title')), 'the hunt says why it is sure');
     }),
   },
@@ -126,7 +127,7 @@ const scenarios = [
       const streams = await w.list('series', id);
       const { result: r, lines } = await withLogs(() => play(streams.find(isPlayEntry).url));
       assert.equal(r.status, 200);
-      assert.deepEqual(r.body, odd.media, 'it plays');
+      assertBytes(r.body, odd.media, 'it plays');
       assert.ok(lines.some(l => l.includes(odd.title) && l.includes('stays unsure')), 'the hunt says it stays unsure');
     }),
   },
@@ -141,7 +142,7 @@ const scenarios = [
         const { result: r, lines } = await withLogs(() => play(streams.find(isPlayEntry).url));
         const ms = Date.now() - at;
         assert.equal(r.status, 200);
-        assert.deepEqual(r.body, odd.media, 'it plays');
+        assertBytes(r.body, odd.media, 'it plays');
         assert.ok(ms < 4500, `the press waited ${ms} ms: the lookup gave up at the title's 2 s, not TVDB's 5 s`);
         assert.ok(lines.some(l => l.includes(odd.title) && l.includes('stays unsure')), 'the hunt says it stays unsure');
       } finally { w.tvdb.holdSearch(0); }
