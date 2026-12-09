@@ -2,10 +2,14 @@
 # kf-remote-test [--if-free] <commit-or-branch> -- <command>: run a test command on one commit in the test VM on the
 # ThinkPad (#765).
 # The commit goes from the local checkout (the current directory's repo, else ~/code/KaijuFlow) to a bare repo in the VM
-# by git over SSH (never through GitHub); the VM checks it out clean, installs the packages (npm ci, root and ui/, and
-# Playwright's headless Chromium) and runs the command with bash -o pipefail -c, like kf-suite-lock. Output streams here;
-# the exit code is the command's. Up to three runs at once in the VM (#773: three slots, a lock each, ~/.kf-remote.lock
-# the first), each in its own checkout and its own 6G scope there; a fourth waits for a slot, or with --if-free exits 73.
+# by git over SSH (never through GitHub); the VM checks it out clean and runs the command with bash -o pipefail -c, like
+# kf-suite-lock. Output streams here; the exit code is the command's. Up to three runs at once in the VM (#773: three
+# slots, a lock each, ~/.kf-remote.lock the first), each in its own 6G scope there; a fourth waits for a slot, or with
+# --if-free exits 73. Each slot keeps its own checkout between runs (~/slots/kf-remote... in the VM, #794): a run checks
+# its commit out there and removes every file not in it, except the installed packages (node_modules, ui/node_modules),
+# which are installed again (npm ci, root and ui/, and Playwright's headless Chromium) only when package-lock.json,
+# ui/package-lock.json or the VM's Node changed since the slot's last whole install, or that install failed or was cut
+# off (~/slots/<slot>.installed is written only once all of it is done). The run's first line says which.
 # kf-remote-test --state: one line of numbers at once, for kf-suite-lock to tell whether the machine is busy (#773):
 #   slots=<free slots> vmcpus=<VM threads> vmload=<VM load, 1 min> vmmem=<MB available in the VM>
 #   hostload=<the ThinkPad's load, 1 min> hostmem=<MB available on the ThinkPad>
