@@ -3,14 +3,15 @@
 // scaled down here. The proxy's own numbers (the 30 s quiet timeout, the 128 MB buffer, the reconnect limit of 30) and a
 // TV reading 1 MiB a second, as the TV did when its film was cut off (diagnosis 2026-12-08: 0.9 to 1.0 MB/s), in
 // refills of 64 MiB with a pause after each, so it runs for the film's whole length: 4 hours.
-// AltMount drops a link left quiet for twice the quiet timeout, so every pause costs a reconnect: about 220 of them,
-// far past the limit; none may count, and the TV must get every byte, in order.
+// AltMount drops a link left quiet for 45 s (past the 30 s quiet timeout, short of the TV's 64 s pause), and Codename:
+// Kaiju finds the drop once it has sent what it holds ahead: about one reconnect per 250 MiB, some 55 in the film, past
+// the limit of 30. None may count, and the TV must get every byte, in order.
 // Driven through the route as server.ts mounts it, against a fake AltMount on loopback that makes the film's bytes as it
 // sends them (each 8-byte word its own offset), so memory stays small.
 // Long tests run on the test machine: tools/brain/kf-long-test video-proxy-4h-film [<commit>].
 // Run here: node --import tsx --test --test-force-exit tests/long/video-proxy-4h-film.test.ts
-// A shorter try: LONG_FILM_MINUTES=5 LONG_FILM_LIMIT=2 (minutes of film, the reconnect limit), which proves nothing on
-// its own: a short film is not a long one.
+// A shorter try: LONG_FILM_MINUTES=10 LONG_FILM_LIMIT=1 (minutes of film, the reconnect limit; about 10 minutes, two
+// reconnects), which proves nothing on its own: a short film is not a long one.
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
@@ -27,7 +28,7 @@ const MINUTES = Number(process.env.LONG_FILM_MINUTES ?? 240);
 const LIMIT = Number(process.env.LONG_FILM_LIMIT ?? 30);
 const RATE = 1 * MIB;             // the TV's film speed, bytes a second
 const REFILL = 64 * MIB;          // what the TV reads at once before it pauses
-const QUIET_MS = 30_000;          // the proxy's own quiet timeout (play.ts), for AltMount's drop below
+const DROP_MS = 45_000;           // AltMount drops a link left quiet this long: past the proxy's own 30 s quiet timeout
 const SIZE = MINUTES * 60 * RATE; // the film: its length at the TV's speed
 
 const saved = { url: configData.altmountUrl, key: configData.altmountApiKey, dev: configData.devDiagnostics, env: process.env.PLAY_STREAM_MAX_RECONNECTS };
@@ -45,7 +46,7 @@ function filmBytes(offset: number, length: number): Buffer {
 }
 
 /** A fake AltMount's stream route serving the film as a media server does (Range honoured), which hangs up a link left
- *  quiet (nothing read) for twice the quiet timeout, as a link left idle a long time can be dropped. */
+ *  quiet (nothing read) for DROP_MS, as a link left idle a long time can be dropped. */
 async function fakeAltmount() {
   const asked: string[] = [];
   const server = http.createServer((req, res) => {
@@ -64,7 +65,7 @@ async function fakeAltmount() {
       }
       res.end();
     };
-    const idle = setInterval(() => { if (Date.now() - lastRead > 2 * QUIET_MS) req.socket.destroy(); }, 1000);
+    const idle = setInterval(() => { if (Date.now() - lastRead > DROP_MS) req.socket.destroy(); }, 1000);
     res.on('close', () => clearInterval(idle));
     send();
   });
