@@ -902,7 +902,7 @@ export function parse7zHeaderProperties(data: Buffer, startOffset: number, info:
  * after kMainStreamsInfo): skips kPackInfo, then reads kUnPackInfo's folders
  * (7-Zip's 7zFormat.txt). Returns null when the bytes don't follow that layout.
  */
-function readFolderCoders(data: Buffer, offset: number): Buffer[] | null {
+export function readFolderCoders(data: Buffer, offset: number): Buffer[] | null {
   const num = (): number => {
     const r = read7zNumber(data, offset);
     if (!r) throw new Error('short');
@@ -953,7 +953,7 @@ function readFolderCoders(data: Buffer, offset: number): Buffer[] | null {
         coders.push(Buffer.from(data.subarray(offset, offset + idSize)));
         offset += idSize;
         if (flags & 0x10) { inStreams += num(); outStreams += num(); } else { inStreams++; outStreams++; }
-        if (flags & 0x20) offset += num(); // coder properties
+        if (flags & 0x20) { const size = num(); offset += size; } // coder properties: `offset += num()` would add to the offset before num() moved it
       }
       const bindPairs = outStreams - 1;
       for (let b = 0; b < bindPairs; b++) { num(); num(); }
