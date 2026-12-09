@@ -266,10 +266,19 @@ export function createPlayStreamRoutes(deps: PlayDeps): Router {
       };
 
       // --- Stage 1: upstream → buffer (pre-fetch) ---
+      // The quiet clock runs only while the viewer waits for film (#770): when the viewer stops reading, the buffer
+      // fills and KaijuFlow stops reading AltMount, and the clock stops with it; it starts again when reading resumes.
       const onUpstreamData = (chunk: Buffer) => {
-        if (!buffer.write(chunk)) upstream.pause();
+        if (!buffer.write(chunk)) {
+          upstream.pause();
+          upstream.socket?.setTimeout(0);
+        }
       };
-      const onBufferDrain = () => { if (!settled) upstream.resume(); };
+      const onBufferDrain = () => {
+        if (settled) return;
+        upstream.socket?.setTimeout(UPSTREAM_QUIET_MS);
+        upstream.resume();
+      };
       const onUpstreamEnd = () => { buffer.end(); };
       const onUpstreamError = (err: Error) => {
         // Force-resume so queued data drains instantly to res (in-process memory

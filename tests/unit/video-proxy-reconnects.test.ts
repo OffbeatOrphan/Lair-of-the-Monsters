@@ -40,10 +40,11 @@ function film(size: number): Buffer {
   return b;
 }
 
-type Answer = 'film' | 'half' | 'silent' | 'hang-up';
+type Answer = 'film' | 'drops-when-idle' | 'half' | 'silent' | 'hang-up';
 
 /** A fake AltMount's stream route: answers each request in turn as `answer(n)` says (n from 1): `film` serves the
- *  bytes asked for, as a media server does; `half` sends half of them and hangs up; `silent` sends the headers and then
+ *  bytes asked for, as a media server does; `drops-when-idle` serves them too, but hangs up once its link has been left
+ *  quiet (nothing read) for twice the quiet timeout, as a link left idle a long time can be dropped; `half` sends half of them and hangs up; `silent` sends the headers and then
  *  nothing, holding the connection open; `hang-up` sends the headers and hangs up 20 ms later. */
 async function fakeAltmount(media: Buffer, answer: (n: number) => Answer = () => 'film') {
   const asked: string[] = [];
@@ -58,6 +59,21 @@ async function fakeAltmount(media: Buffer, answer: (n: number) => Answer = () =>
     if (how === 'silent' || how === 'hang-up') {
       res.flushHeaders();
       if (how === 'hang-up') setTimeout(() => req.socket.destroy(), 20);
+      return;
+    }
+    if (how === 'drops-when-idle') {
+      let at = start, lastRead = Date.now();
+      const send = () => {
+        while (at <= end) {
+          const part = media.subarray(at, Math.min(at + 64 * 1024, end + 1));
+          at += part.length;
+          if (!res.write(part)) { res.once('drain', () => { lastRead = Date.now(); send(); }); return; }
+        }
+        res.end();
+      };
+      const idle = setInterval(() => { if (Date.now() - lastRead > 2 * QUIET_MS) req.socket.destroy(); }, 10);
+      res.on('close', () => clearInterval(idle));
+      send();
       return;
     }
     if (how === 'half') {
@@ -110,18 +126,20 @@ function watch(url: string, refill: number, pauseMs: number): Promise<{ body: Bu
 const steps = (logs: string, name: string) =>
   logs.split('\n').map(l => parseStepLine(l)).filter((s): s is NonNullable<typeof s> => s?.step === name);
 
-test('a long film read at TV speed, with pauses longer than the upstream timeout, is never cut off', async () => {
-  // A 4-hour film on the owner's TV goes quiet about 110 times, almost four times the limit of 30: here 20 pauses
-  // against a limit of 3.
-  const media = film(24 * 1024 * 1024);
-  const altmount = await fakeAltmount(media);
+test('a long film read at TV speed, over a link AltMount drops whenever it is left quiet, is never cut off', async () => {
+  // A 4-hour film on the owner's TV paused its reading about 110 times, almost four times the limit of 30: here 20
+  // pauses against a limit of 3, each long enough for AltMount to drop the idle link. Film comes through between
+  // every two drops, so none of the reconnects counts.
+  const media = film(96 * 1024 * 1024); // more than the loopback's socket buffers hold, so each pause reaches AltMount
+  const altmount = await fakeAltmount(media, () => 'drops-when-idle');
   useAltmount(altmount.url);
   const kf = await kaijuflow();
   try {
     let seen!: { body: Buffer; complete: boolean };
     const logs = await captureLogs(async () => { seen = await watch(kf.url, media.length / 20, QUIET_MS * 3); });
     assert.equal(seen.complete, true, `the stream ran to the film's end (got ${seen.body.length} bytes; ${steps(logs, 'stream_end').map(l => JSON.stringify(l))})`);
-    assert.ok(altmount.asked.length > LIMIT + 2, `the upstream went quiet in every pause, more often than the limit (asked ${altmount.asked.length} times)`);
+    assert.ok(altmount.asked.length > LIMIT + 2, `AltMount dropped the link more often than the limit (asked ${altmount.asked.length} times)`);
+    assert.ok(steps(logs, 'stream_reconnect').every(r => r.counted === false && r.why === 'altmount_error'), 'no reconnect counted');
     assertBytes(seen.body, media, 'the TV got the whole film, in order');
     const end = steps(logs, 'stream_end');
     assert.equal(end.length, 1, 'one stream_end line');
@@ -183,6 +201,28 @@ test('a viewer who leaves ends the stream with stream_end "viewer_left", not as 
     assert.equal(end.length, 1, 'one stream_end line');
     assert.deepEqual([end[0].why, end[0].ok, end[0].used, end[0].reconnects], ['viewer_left', true, 0, 0]);
     assert.ok(end[0].bytes > 0 && end[0].bytes < media.length, `bytes sent before the viewer left (${end[0].bytes})`);
+  } finally {
+    kf.close();
+    altmount.close();
+  }
+});
+
+test('a viewer pausing far longer than the upstream timeout, over a healthy AltMount, causes no reconnect at all', async () => {
+  // The quiet clock runs only while the viewer waits for film: a pause stops it, and the next read starts it again.
+  const media = film(32 * 1024 * 1024);
+  const altmount = await fakeAltmount(media);
+  useAltmount(altmount.url);
+  const kf = await kaijuflow();
+  try {
+    let seen!: { body: Buffer; complete: boolean };
+    // A few refills, each followed by a pause of 25 quiet timeouts.
+    const logs = await captureLogs(async () => { seen = await watch(kf.url, media.length / 4, QUIET_MS * 25); });
+    assert.equal(seen.complete, true, 'the stream ran to the film\'s end');
+    assertBytes(seen.body, media, 'the TV got the whole film, in order');
+    assert.deepEqual(steps(logs, 'stream_reconnect'), [], 'no reconnect');
+    assert.equal(altmount.asked.length, 1, 'AltMount was asked once');
+    const end = steps(logs, 'stream_end');
+    assert.deepEqual([end[0]?.why, end[0]?.reconnects], ['done', 0]);
   } finally {
     kf.close();
     altmount.close();
