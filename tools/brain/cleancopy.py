@@ -81,6 +81,8 @@ EDITS = (
     ('tests/fixtures/name-spellings/README.md', "Every title rule that decides such a match is tested on this one\ntable, so the rules cannot drift apart; Codename: Kaiju's strict rule (`src/parsers/searchFlow.ts`) is to be tested on it\ntoo.",
      "A title rule that decides such a match, such as Codename: Kaiju's strict rule (`src/parsers/searchFlow.ts`), can be\ntested on it."),
     ('tests/fixtures/indexer-answers/README.md', "the Release rule's shared table", "the Release rule's table"),
+    ('tests/unit/release-rule.test.ts', "// The Release rule's shared table (tests/fixtures/release-rule/table.tsv): the same table any copy of the rule\n// is tested against, so they cannot drift apart.\n",
+     "// The Release rule's table (tests/fixtures/release-rule/table.tsv): the rule is tested against it, so they cannot drift\n// apart.\n"),
 )
 
 
