@@ -18,6 +18,10 @@ commit), then polls every --interval seconds (default 5) and exits on the first 
                                           exit 5: its tests passed, but it changes playing, Health check or search code and
                                           no passed quick check held this commit, or the title it fixes failed with it
                                           (#666; needscheck.py says what counts)
+    PR #230 CANNOT TELL at b025f27: this key may not read its check results on GitHub
+                                          exit 6: GitHub reads check runs only with `checks=read`, which the agents'
+                                          fine-grained key cannot have (#810); never GREEN or READY. In a private repo it
+                                          adds that kf-merge runs its tests before it merges, the gate there
 
 "Every check" is every one the base branch's lock asks for (GitHub branch protection, read once), not only those GitHub
 lists at that moment: it leaves a check out while its job is rerun, which once gave a GREEN too early (#590). One left
@@ -28,7 +32,7 @@ started by hand: kf-merge runs every test before it merges. In place of GREEN, e
 
     PR #230 READY at b025f27: the repo is private, so kf-merge runs its tests and merges it (tools/brain/kf-merge 230)
 
-`--now` says GREEN, RED, CONFLICT or "needs a quick check first" as above, or "PR #230 STILL RUNNING at b025f27: 2 of 3 checks passed, none failed; waiting for
+`--now` says GREEN, RED, CONFLICT, CANNOT TELL or "needs a quick check first" as above, or "PR #230 STILL RUNNING at b025f27: 2 of 3 checks passed, none failed; waiting for
 a4-isolated" with exit 0: Claude Code shows any other exit as an error, as it did `gh pr checks`'s 8 (#683). When
 GitHub's head is not the commit asked about, it says NOT JUDGED and names both (exit 0).
 
@@ -40,8 +44,8 @@ Until the PR's head is that commit it says once that it waits, and TIMEOUT if it
     PR #230 TIMEOUT at b025f27: c0ffee1 never became the head after 1800 s
 
 A new push while it waits starts the count again (one line says so). A gh failure is printed and exits 2, so a broken
-watch never looks like "still running". It reads `gh pr view <pr> --json` (FIELDS below),
-`gh repo view --json isPrivate`, `gh api .../branches/<base>/protection/required_status_checks` and, once the tests passed, `gh api .../pulls/<pr>/files`.
+watch never looks like "still running". It reads `gh pr view <pr> --json` (FIELDS below; when GitHub refuses this key the checks,
+again without them), `gh repo view --json isPrivate`, `gh api .../branches/<base>/protection/required_status_checks` and, once the tests passed, `gh api .../pulls/<pr>/files`.
 """
 import json
 import os
@@ -55,6 +59,8 @@ import needscheck  # noqa: E402
 
 FIELDS = 'baseRefName,headRefName,headRefOid,isDraft,mergeable,state,statusCheckRollup'
 PASSED = ('SUCCESS', 'NEUTRAL', 'SKIPPED')
+REFUSED = 'Resource not accessible by personal access token'  # GitHub, to a key that may not read what was asked
+UNREADABLE = 'checksUnreadable'  # in read_pr's answer, for checks the key may not read (#810)
 
 
 class GhError(Exception):
@@ -93,6 +99,18 @@ def local_head(branch, run_git):
         return run_git(['rev-parse', 'HEAD']) if branch and run_git(['rev-parse', '--abbrev-ref', 'HEAD']) == branch else None
     except GitError:
         return None
+
+
+def read_pr(pr, run_gh):
+    """`gh pr view <pr> --json FIELDS`, parsed. GitHub reads check runs only with `checks=read`, which no fine-grained key can
+    have (#810): when it refuses them, the PR is read again without them, and the answer says UNREADABLE in their place."""
+    try:
+        return json.loads(run_gh(['pr', 'view', str(pr), '--json', FIELDS]))
+    except GhError as e:
+        if REFUSED not in str(e) or 'statusCheckRollup' not in str(e):
+            raise
+    fields = ','.join(f for f in FIELDS.split(',') if f != 'statusCheckRollup')
+    return dict(json.loads(run_gh(['pr', 'view', str(pr), '--json', fields])), **{UNREADABLE: True})
 
 
 def outcome(check):
@@ -147,14 +165,15 @@ PRIVATE = ' the repo is private'  # in `locks`; no branch has a name with a spac
 def judge(answer, locks, run_gh):
     """(verdict, the checks it judged, the expected ones GitHub left out) of a PR's answer, held to its base's lock, which is
     asked for once and kept in `locks`. A failed check, or no check yet, needs no lock. In a private repo, asked once too,
-    there is no lock, and no check at all is green (`all_passed` says READY)."""
-    v, checks = verdict(answer), answer.get('statusCheckRollup') or []
+    there is no lock, and no check at all is green (`all_passed` says READY). Checks the key may not read are
+    ('unreadable',): cannot tell, never green (#810)."""
+    v, checks = (('unreadable',) if answer.get(UNREADABLE) else verdict(answer)), answer.get('statusCheckRollup') or []
     if v[0] == 'red':
         return v, checks, []
     if PRIVATE not in locks:
         locks[PRIVATE] = json.loads(run_gh(['repo', 'view', '--json', 'isPrivate']))['isPrivate']
     if locks[PRIVATE] is True:
-        return v if checks else ('green',), checks, []
+        return v if checks or v[0] == 'unreadable' else ('green',), checks, []
     if not checks:
         return v, checks, []
     base = answer.get('baseRefName') or 'main'
@@ -246,7 +265,7 @@ def main(argv, run_gh=gh, sleep=time.sleep, clock=time.monotonic, run_git=git, r
     locks = {}  # each base branch's expected checks, asked for once
     while True:
         try:
-            answer = json.loads(run_gh(['pr', 'view', str(pr), '--json', FIELDS]))
+            answer = read_pr(pr, run_gh)
         except (GhError, json.JSONDecodeError) as e:
             print(f'PR #{pr}: cannot read its checks: {e}', flush=True)
             return 2
@@ -283,6 +302,10 @@ def main(argv, run_gh=gh, sleep=time.sleep, clock=time.monotonic, run_git=git, r
             print(f'PR #{pr}: new push, now at {sha}; waiting for its checks again', flush=True)
             start = clock()
         head = sha
+        if v[0] == 'unreadable':  # it never becomes readable: nothing to wait for
+            then = f'; kf-merge runs its tests before it merges it (tools/brain/kf-merge {pr})' if locks.get(PRIVATE) is True else ''
+            print(f'PR #{pr} CANNOT TELL at {sha}{draft}: this key may not read its check results on GitHub{then}', flush=True)
+            return 6
         if v[0] == 'green' and answer.get('mergeable') == 'UNKNOWN' and answer.get('state') == 'OPEN':
             # GitHub works this out anew after each merge to the base, asked by this very look; a merged PR stays UNKNOWN
             base, n = answer.get('baseRefName') or 'its base', len(checks)
