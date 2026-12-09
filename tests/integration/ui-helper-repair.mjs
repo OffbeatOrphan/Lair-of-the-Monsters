@@ -2,7 +2,7 @@
 // The helper renews config/helper-alive every minute. When it stays old for 10 minutes while Codename Kaiju runs, Codename Kaiju
 // fetches the newest Version's helper and leaves it in config/new-helper/ for the rescue program, at most once a day.
 // When that does not help, every settings page shows one line to paste in a terminal. The real Codename Kaiju server is
-// started the way a check starts it: first without helper-alive, as in
+// started as on a real laptop: first without helper-alive, as in
 // development and the test copies. GitHub's Releases list is a stand-in on loopback, and Codename Kaiju's one-minute timers
 // run every 50 ms, so 10 minutes are half a second.
 import assert from 'node:assert/strict';

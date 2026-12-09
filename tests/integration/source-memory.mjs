@@ -24,7 +24,7 @@ const saved = {
   episode: { nzbUrl: 'http://127.0.0.1:1/api?t=get&id=saved-s01e01', title: 'The.Witcher.S01E01.2160p.NF.WEB-DL.H265-GRP' },
   dead: { nzbUrl: 'http://127.0.0.1:1/api?t=get&id=saved-dead', title: 'The.Witcher.S01.1080p.WEB.H264-BAD' },
   deadEpisode: { nzbUrl: 'http://127.0.0.1:1/api?t=get&id=saved-dead-e01', title: 'The.Witcher.S01.720p.WEB.H264-PACK' },
-  // Round 2 review of #239, memory-2: marks an earlier build wrote when the indexer answered a grab with a refusal payload.
+  // Marks an earlier build wrote when the indexer answered a grab with a refusal payload.
   refused: { nzbUrl: 'http://127.0.0.1:1/api?t=get&id=saved-refused', title: 'Saved.Movie.2026.2160p.WEB-DL.H265-LIMIT' },
   refusedEpisode: { nzbUrl: 'http://127.0.0.1:1/api?t=get&id=saved-refused-e01', title: 'The.Witcher.S01E01.1080p.WEB.H264-LIMIT' },
 };
@@ -64,7 +64,7 @@ try {
     assert.equal(recall(saved.deadEpisode, witcher(2)).dead, undefined, 'dead for S01E01 only');
   });
 
-  // Round 2 review of #239, memory-2: ADR 0004 sorts an error payload with any code but 300
+  // An error payload with any code but 300 is sorted
   // as a refusal, the Source kept. A mark an earlier build wrote for one is dropped when the memory loads, so the
   // Source is back in lists and Walks.
   await scenario('a-dead-mark-an-earlier-build-wrote-for-a-refusal-payload-is-dropped-on-load', () => {

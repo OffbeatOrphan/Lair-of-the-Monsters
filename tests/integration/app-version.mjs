@@ -2,7 +2,7 @@
 // carries it (CODENAME_KAIJU_VERSION, set by the Dockerfile from its VERSION build argument; a Test Version's is
 // 0.2.0-test.N), and without one Codename Kaiju says the package's. Indexers see `Codename-Kaiju/<number>`, and the add-on
 // manifest and the server's version answers (/health, Status) say the same number.
-// Started the way a check starts it: the real server process (dist/server.js) for its answers, then the play-time world
+// Started as on a real laptop: the real server process (dist/server.js) for its answers, then the play-time world
 // (parity/play-time-world.mjs) with the fake indexer for what an indexer sees. The image's number is read once, at
 // startup, so the image's stage runs this file again as a new process (CODENAME_KAIJU_VERSION_STAGE=image), as an image
 // started with the number would be.

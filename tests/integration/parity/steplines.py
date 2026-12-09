@@ -1,7 +1,7 @@
 """What a play's step lines say (`[KAIJU-STEP] `, src/utils/stepTiming.ts): the one reader of them for a visit's play.
 
-The checks import it from here, and the play-time scenarios run it on the lines a play
-wrote (play-time-scenarios.mjs, brainRead), so what Codename Kaiju writes and what a check reads cannot drift apart.
+A tool that reads the log imports it from here, and the play-time scenarios run it on the lines a play wrote
+(play-time-scenarios.mjs, readPlay), so what Codename Kaiju writes and what such a tool reads cannot drift apart.
 Standard library only.
 """
 import datetime
@@ -25,7 +25,7 @@ def parse_ts(s):
 DOCKER_TS_RE = re.compile(r'\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{9}Z ')
 
 
-STEP_TAG = re.compile(r'\[[A-Z]+-STEP\] ')  # saved logs have an older word before -STEP
+STEP_TAG = re.compile(r'\[[A-Z]+-STEP\] ')  # any word before -STEP
 
 
 def read_step_lines(text):
@@ -61,13 +61,12 @@ def scrub_text(s):
     return re.sub(r'://[^/@\s]+@', '://***@', s)
 
 
-PLAY_STEPS = ('played', 'play_failed')  # a play's two events, step lines Codename Kaiju writes since #242
+PLAY_STEPS = ('played', 'play_failed')  # a play's two events, step lines Codename Kaiju writes
 
 
 def read_play(text, visit):
     """What Codename Kaiju's step lines say of one visit's play, the only reading of Codename Kaiju's log for it:
-    {'played_source', 'cause'}, the fields collect_visit stores in raw.json (a run from before #242 is read from its stored
-    raw.json, never again from its log).
+    {'played_source', 'cause'}, the fields a tool stores for a visit.
 
     played_source: the release name of the visit's top pick, the first Source Codename Kaiju tried for the play: the title of
     the first `played` line (its video was served) or `play_failed` line (it failed and the play went on, or showed the

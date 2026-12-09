@@ -762,7 +762,7 @@ const scenarios = [
     // #385: AniList is asked once per show and season. Jujutsu Kaisen S03E03: the show matched by its first season, then
     // two TV sequels to season 3's entry ("Jujutsu Kaisen: Shimetsu Kaiyuu - Zenpen", AniList 172463, the Anime-Lists'
     // third own entry). The next episode asks AniList nothing, and neither does Codename Kaiju started again with its stores
-    // kept, in a check's order: both still ask by the season's AniList name.
+    // kept, in a real start's order: both still ask by the season's AniList name.
     name: 'AniList is asked once per show and season, and its match is kept across a restart',
     run: async w => withTmdb(w, async () => {
       const zenpen = n => names => names.some(q => q.endsWith(`Shimetsu Kaiyuu - Zenpen ${n}`));

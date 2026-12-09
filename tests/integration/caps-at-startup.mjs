@@ -1,6 +1,6 @@
 // Codename Kaiju at startup (src/server.ts): each enabled Newznab indexer with no caps saved is asked `t=caps` before
 // any search, and its caps are saved in config.json (the caps keeper's default keep), so the first search can ask it by
-// every ID they list. Then a check's order: Codename Kaiju starts while nothing listens on the indexer's address (as when
+// every ID they list. Then a real start's order: Codename Kaiju starts while nothing listens on the indexer's address (as when
 // the indexer starts later), the indexer comes up, and the first search makes Codename Kaiju fetch
 // and keep the caps: a fetch that got no answer starts no wait. The real server process runs on its own config; the
 // indexer is fake.
@@ -73,7 +73,7 @@ try {
   report.results.push({ id: 'caps fetched and saved at startup', status: 'pass' });
   await stopServer();
 
-  // A check's order: nothing listens on the indexer's address while Codename Kaiju starts.
+  // A real start's order: nothing listens on the indexer's address while Codename Kaiju starts.
   const laterPort = await freePort();
   const laterAsked = [];
   fs.writeFileSync(configFile, JSON.stringify({ cacheEnabled: true, cacheTTL: 9000, indexers: [

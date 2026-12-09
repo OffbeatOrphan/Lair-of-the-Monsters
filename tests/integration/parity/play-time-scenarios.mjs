@@ -310,7 +310,7 @@ const stepsOf = lines => lines.filter(l => l.includes('[KAIJU-STEP] ')).map(l =>
  * What the checks read of one visit's play from Codename Kaiju's lines: the real reader, steplines.read_play
  * (steplines.py beside this file), as a check calls it. visit: { id, t_start }.
  */
-function brainRead(lines, visit) {
+function readPlay(lines, visit) {
   const code = 'import json, sys; sys.path.insert(0, sys.argv[1]); import steplines; a = json.load(sys.stdin); '
     + 'print(json.dumps(steplines.read_play(a["text"], a["visit"])))';
   const r = spawnSync('python3', ['-I', '-c', code, fileURLToPath(new URL('.', import.meta.url))],
@@ -1231,7 +1231,7 @@ export const playTimeScenarios = [
       assert.deepEqual(check('log-dead').map(s => [s.ok, s.status]), [[false, 'blocked']], 'the dead Source\'s check is one line');
       assert.deepEqual(check('log-ok').map(s => [s.ok, s.status]), [[true, 'verified']], 'the played Source\'s check is one line');
       assert.deepEqual(steps.filter(s => s.step === 'played').map(s => [s.title, s.source]), [[sources[1].title, 'Parity']], 'the press writes one played line');
-      assert.deepEqual(brainRead(lines, visit), { played_source: sources[1].title, cause: '' });
+      assert.deepEqual(readPlay(lines, visit), { played_source: sources[1].title, cause: '' });
       assert.deepEqual(w.backend.submitted.slice(before), ['log-ok'], 'only the played Source is prepared: not the dead one, not the other healthy one');
       return { capture: lines };
     },
@@ -1302,7 +1302,7 @@ export const playTimeScenarios = [
       const hit = lines.findIndex(l => l.includes('/stream hit'));
       const failed = lines.findIndex(l => l.includes('"step":"play_failed"'));
       assert.ok(failed >= 0 && failed < hit, 'the Head start wrote the refusal before the press');
-      const read = brainRead(lines, visit);
+      const read = readPlay(lines, visit);
       assert.equal(read.played_source, sources[0].title, 'the top pick is the refused Source');
       assert.ok(read.cause, 'the refusal in Codename Kaiju\'s words');
       assert.deepEqual(stepsOf(lines).filter(s => s.step === 'played').map(s => s.title), [sources[1].title], 'the press names the Source it played');
@@ -1320,7 +1320,7 @@ export const playTimeScenarios = [
       const { lines, visit, r } = await capturedVisit(w, id);
       assertFailureVideo(r);
       assert.equal(stepsOf(lines).filter(s => s.step === 'played').length, 0, 'no played line for a failure video');
-      assert.deepEqual(brainRead(lines, visit), { played_source: sources[0].title, cause: FIRST_BYTE_400 });
+      assert.deepEqual(readPlay(lines, visit), { played_source: sources[0].title, cause: FIRST_BYTE_400 });
       assert.ok(!lines.filter(l => l.includes('[KAIJU-STEP] ')).some(l => /\/\S+\.mkv|https?:/.test(l)), 'step lines carry no path or address');
       return { capture: lines };
     },
@@ -1335,7 +1335,7 @@ export const playTimeScenarios = [
       const click = async id => {
         const t_start = new Date().toISOString();
         const { lines, r } = await timedLines(async () => play((await w.list('movie', id))[1].url));
-        return { r, read: brainRead(lines, { id, t_start }) };
+        return { r, read: readPlay(lines, { id, t_start }) };
       };
       const { id, sources } = offerMovie(w, [{ tag: 'lel-400', kind: 'first-byte-400' }, { tag: 'lel-ok' }]);
       const first = await click(id);

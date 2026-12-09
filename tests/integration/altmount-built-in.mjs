@@ -2,7 +2,7 @@
 // First start registers AltMount's one user with a generated password Codename Kaiju keeps, keeps the user's API key,
 // switches the Stremio integration on, and writes the Usenet provider once Codename Kaiju has one; a second start changes
 // nothing; a provider change, through the route the settings app saves with or made while Codename Kaiju was stopped,
-// reaches AltMount. In a check's order: Codename Kaiju starts before anything listens on AltMount's address (compose starts
+// reaches AltMount. In a real start's order: Codename Kaiju starts before anything listens on AltMount's address (compose starts
 // both at once). Without the switch Codename Kaiju never calls AltMount's setup routes (an AltMount of one's own).
 // The real server process (dist/server.js) on its own config; AltMount is a stateful fake on loopback.
 import assert from 'node:assert/strict';

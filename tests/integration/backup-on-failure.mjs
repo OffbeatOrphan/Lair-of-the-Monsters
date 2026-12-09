@@ -65,7 +65,7 @@ const CAPS = '<?xml version="1.0" encoding="UTF-8"?><caps><searching><search ava
 
 const scenarios = [
   {
-    // A check's order: Codename Kaiju is up, its startup's caps fetch
+    // A real start's order: Codename Kaiju is up, its startup's caps fetch
     // done, before the backup's stand-in answers. Then the list keeps the first indexer's two sure Sources, so the
     // backup is not needed; both fail their Health check in the Head start's hunt, and the backup is asked once, for
     // the sure Source a press of Pulse Hunt plays rather than the first indexer's maybe.

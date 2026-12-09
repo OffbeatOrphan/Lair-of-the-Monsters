@@ -76,12 +76,12 @@ const scenarios = [
     run: w => backupAskedAndPlays(w, 'limit', [], { refusal: LIMIT_REACHED, why: 'no answer' }),
   },
   {
-    // A check's order: Codename Kaiju starts while nothing answers
+    // A real start's order: Codename Kaiju starts while nothing answers
     // on the backup's address, so its caps fetch at startup fails; then the backup comes up. The first title is found
     // sure by the first indexer, so the backup is not asked; its caps are fetched and kept all the same, as every
     // switched-on indexer's are, and the next title that asks the backup asks it the ways its caps list. Its caps list
     // a name search only, so an ask by IMDb (the way an indexer whose caps are unknown is asked) shows they were unknown.
-    name: "a check's order: the backup's caps are fetched by the first search, not first by a title that asks it",
+    name: "a real start's order: the backup's caps are fetched by the first search, not first by a title that asks it",
     run: async w => {
       const CAPS = '<?xml version="1.0" encoding="UTF-8"?><caps><searching><search available="yes" supportedParams="q"/>'
         + '<tv-search available="yes" supportedParams="q"/><movie-search available="yes" supportedParams="q"/></searching></caps>';

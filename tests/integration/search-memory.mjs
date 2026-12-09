@@ -1,9 +1,9 @@
-// Search memory: per show, the other name and the numbering that found the
-// Source that played, kept on disk. The show's next episode always asks that way (one of the 3 name slots) and tries
-// what it finds first; one miss forgets it. Tested through the one seam, the stream list for a title in the
-// play-time world (parity/play-time-world.mjs), and the Play entry pressed on it; every outside service faked on loopback.
-// The last scenario restarts Codename Kaiju with its stores kept, in a check's order (rule "Codename Kaiju is tested in a check's
-// order"): this file runs again as a new process (SEARCH_MEMORY_STAGE=restarted) on the same config folder.
+// Search memory: per show, the other name and the numbering that found the Source that played, kept on disk. The show's
+// next episode always asks that way (one of the 3 name slots) and tries what it finds first; one miss forgets it.
+// Tested through the one seam, the stream list for a title in the play-time world (parity/play-time-world.mjs), and the
+// Play entry pressed on it; every outside service faked on loopback. The last scenario restarts Codename Kaiju with its
+// stores kept, in a real start's order: this file runs again as a new process (SEARCH_MEMORY_STAGE=restarted) on the
+// same config folder.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -21,7 +21,7 @@ const report = { id: 'INT-SEARCH-MEMORY-001', backend: 'altmount', stage, bounda
 const servers = [];
 const listen = async handler => { const s = http.createServer(handler); await new Promise(r => s.listen(0, '127.0.0.1', r)); servers.push(s); return 'http://127.0.0.1:' + s.address().port; };
 
-/** Run `fn` with the TMDB and TVDB keys set, as the owner's setup has them: Frieren's other names come from both. */
+/** Run `fn` with the TMDB and TVDB keys set, as an everyday setup has them: Frieren's other names come from both. */
 async function withKeys(w, fn) {
   const saved = w.configData.searchConfig;
   w.configData.searchConfig = { ...saved, tmdbApiKey: w.tmdb.key, tvdbApiKey: w.tvdb.key };
@@ -193,7 +193,7 @@ const scenarios = [
     }),
   },
   {
-    // r2-2: a find of the remembered way is sure only when its name says no other season or episode, the remembered name
+    // A find of the remembered way is sure only when its name says no other season or episode, the remembered name
     // one of the title's names. Money Heist's alias query for episode 5 also brings back episode 3 (the bigger, listed
     // first): a maybe, which the Walk does not try before episode 5's Source, so nothing fails and the memory stays.
     name: 'what the remembered way finds is never sure when its name says another episode, and the Walk does not try it first',
@@ -211,7 +211,7 @@ const scenarios = [
     }),
   },
   {
-    // r2-3: an indexer that does not answer is no miss. With the one indexer refusing connections (episode 6), then
+    // An indexer that does not answer is no miss. With the one indexer refusing connections (episode 6), then
     // timing out (episode 7), Money Heist's remembered alias finds nothing because nothing answered; episode 8 is still
     // asked by it.
     name: 'an indexer that does not answer leaves Search memory as it is',
@@ -236,7 +236,7 @@ const scenarios = [
     }),
   },
   {
-    // r2-2 with r2-1: a show that is not anime remembered by its number counted straight through ("Title E05", its
+    // A show that is not anime remembered by its number counted straight through ("Title E05", its
     // absolute fallback's way). The strict rule reads no E number, so a find numbered as another episode must not be sure
     // by Search memory; and a number counted from the seasons before (no TVDB) is no proof at all.
     name: 'a show remembered by its number counted straight through: a find numbered as another episode, or a counted number, is never sure',
@@ -294,7 +294,7 @@ const scenarios = [
     }),
   },
   {
-    // Spec #369 story 10, review 4 spec c2: Search memory of an anime's own cour (Spy x Family S01E14 plays "Part 2 -
+    // Search memory of an anime's own cour (Spy x Family S01E14 plays "Part 2 -
     // 02", found by the cour's Manami name in its own numbering). The next episode asks the cour's query again, and the
     // cour's name takes no other name's slot: it is not asked in the season or counted straight through, and a release
     // named by it and the episode's number counted straight through ("Part 2 - 15", the cour's 15th) is no proof of
@@ -333,7 +333,7 @@ const scenarios = [
     }),
   },
   {
-    // In a check's order: an episode plays from the fourth-ranked name, Codename Kaiju is restarted with its stores kept
+    // In a real start's order: an episode plays from the fourth-ranked name, Codename Kaiju is restarted with its stores kept
     // (a new process on the same config folder), then the next episode still asks by it.
     name: 'restarted with its stores kept, Codename Kaiju still asks the next episode the remembered way',
     run: async w => withKeys(w, async () => {

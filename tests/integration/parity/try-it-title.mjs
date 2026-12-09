@@ -1,7 +1,7 @@
 // Try it's title in the play-time world: its Sources offered on the fake indexer, and Try it asked through
 // setup's route. Shared by try-it.mjs and try-it-slow.mjs.
 
-/** Try it's title (GLOSSARY Try it). */
+/** Try it's title. */
 export const MARIO = { imdbId: 'tt6718170', name: 'The Super Mario Bros. Movie', year: '2023' };
 const GB = 1024 ** 3;
 
