@@ -400,6 +400,11 @@ class OwnersKeyTest(AppGuardCase):
         self.allows('cat ~/.local/bin/ck-owner', 'grep -n ck-owner tools/brain/README.md', 'git grep -n ck-owner', 'command -v ck-owner', 'ls -l ~/.local/bin/ck-owner',
                     'echo "type: ! ck-owner git -C ~/code/Codename-Kaiju push origin main"', 'type ck-owner')
 
+    def test_a_shell_reading_it_or_given_its_name_passes(self):
+        self.allows("bash -c 'cat ~/.local/bin/ck-owner'", "sh -c 'head -5 ~/.local/bin/ck-owner'", "bash -lc 'ls -l ~/.local/bin/ck-owner'",
+                    "sh -c 'ls ~/.config/ck-owner'", 'bash -c "grep -n TOKEN ~/.local/bin/ck-owner"', 'bash -c "test -x ~/.local/bin/ck-owner"',
+                    'bash tools/brain/some.sh ck-owner')
+
 
 class HookTest(AppGuardCase):
     def test_the_guard_as_claude_code_runs_it(self):

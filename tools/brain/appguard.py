@@ -74,9 +74,10 @@ SETTERS = {'export', 'declare', 'typeset', 'readonly', 'local'}
 WRAPPERS = {'env', 'command', 'builtin', 'exec', 'eval', 'time', 'nohup', 'sudo', 'doas', 'timeout', 'nice', 'ionice', 'chrt', 'taskset', 'stdbuf',
             'setsid', 'flock', 'xargs', 'parallel', 'watch', 'script', 'strace', 'unshare', 'systemd-run', 'systemd-inhibit', 'busybox', 'chronic',
             'kf-suite-lock', 'find'}
-TAKES_TEXT = {'env', 'eval', 'watch', 'flock', 'script', 'parallel', 'kf-suite-lock', 'bash', 'sh', 'zsh', 'dash', 'ksh', 'fish'}  # a command line as one word
+SHELLS = {'bash', 'sh', 'zsh', 'dash', 'ksh', 'fish'}  # each runs its `-c` text, a file it is given or what comes on stdin (guard.py's too)
+TAKES_TEXT = {'env', 'eval', 'watch', 'flock', 'script', 'parallel', 'kf-suite-lock', *SHELLS}  # a command line as one word
 OWNERS_KEY = re.compile(r'(?<![\w.-])ck-owner(?![\w.-])')
-SOURCES = {'source', '.', 'bash', 'sh', 'zsh', 'dash', 'ksh', 'fish'}  # each runs a file it is given
+SOURCES = {'source', '.', *SHELLS}  # each runs a file it is given
 AFTER = {'tail', 'head', 'cat', 'grep', 'echo', 'true', 'cd'}  # what may stand after a push to the app's repo: none of them writes a file
 
 GIT_VALUES = {'-C', '-c', '--git-dir', '--work-tree', '--namespace', '--config-env', '--attr-source'}
@@ -130,6 +131,27 @@ def ask(folder, *command, env=None):
     except (OSError, ValueError):
         return None
     return None if done.returncode else done.stdout
+
+
+def shell_input(words):
+    """What a shell (`words[0]`, or `source`) runs: ('text', its `-c` text, None when none follows), ('file', the file) or
+    ('stdin', None): no file, or `-s`. Only the first word that is no option is the file; those after it are its arguments."""
+    args, i, stdin = words[1:], 0, False
+    while i < len(args):
+        arg = args[i]
+        if arg == '--':
+            i += 1
+            break
+        if re.fullmatch(r'[-+][oO]|--(?:rcfile|init-file|init-command)', arg):
+            i += 2
+            continue
+        if not re.match(r'[-+].', arg):
+            break
+        if re.fullmatch(r'-[a-zA-Z]*c[a-zA-Z]*|--command', arg) and words[0] in SHELLS:
+            return 'text', args[i + 1] if i + 1 < len(args) else None
+        stdin = stdin or re.fullmatch(r'-[a-zA-Z]*s[a-zA-Z]*', arg) is not None
+        i += 1
+    return ('stdin', None) if stdin or i >= len(args) else ('file', args[i])
 
 
 class _Call:
@@ -278,8 +300,10 @@ class App:
         words = call.words
         if words and OWNERS_KEY.fullmatch(os.path.basename(words[0])):
             return True
-        if words and words[0] in SOURCES and any(OWNERS_KEY.fullmatch(os.path.basename(w)) for w in words[1:] if not w.startswith('-')):
-            return True
+        if words and words[0] in SOURCES:
+            kind, given = shell_input(words)
+            if kind == 'file' and OWNERS_KEY.fullmatch(os.path.basename(given)):
+                return True
         first = re.match(r'[\s;&|(!]*(?:[A-Za-z_]\w*=\S*\s+)*["\']?(?:\$\(|`)', call.raw or '')
         return bool(OWNERS_KEY.search(whole) and (first or words and BLIND.search(words[0])))
 
