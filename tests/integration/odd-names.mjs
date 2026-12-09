@@ -8,6 +8,8 @@ import os from 'node:os';
 import http from 'node:http';
 import { createPlayTimeWorld, PLAY_TIME_BOUNDARIES } from './parity/play-time-world.mjs';
 import { assertBytes } from './parity/bytes.mjs';
+import { withIndexers, parity } from './parity/backups.mjs';
+import { MARIO, offerMario, tryItIn } from './parity/try-it-title.mjs';
 const root = process.env.A4_APP_ROOT, output = process.env.INTEGRATION_RESULTS;
 assert.ok(root && output && fs.existsSync(root + '/../app-import.started'));
 assert.match(root, /codename-kaiju-a4-[^/]+\/positive\/work$/);
@@ -83,6 +85,18 @@ function assertFailureVideo(r) {
   assert.ok(r.body.length > 10_000, 'the failure video, not a Source');
 }
 
+/** Whether the hunt reached `title` and skipped it (its "skipped" line): a Source the list's rule dropped never
+ *  reaches it. */
+const huntSkipped = (lines, title) => lines.some(l => l.includes('skipped') && l.includes(title));
+
+/** Run `fn` with no TMDB or TVDB key (the name lookup asks Cinemeta) and odd names looked up before the list. */
+async function withNoKeys(w, fn) {
+  const saved = { search: w.configData.searchConfig, play: w.configData.play };
+  w.configData.searchConfig = { ...saved.search, tmdbApiKey: '', tvdbApiKey: '' };
+  w.configData.play = { ...saved.play, oddNamesLookedUp: 'before-list' };
+  try { return await fn(); } finally { w.configData.searchConfig = saved.search; w.configData.play = saved.play; }
+}
+
 const scenarios = [
   {
     name: "before the list: Casualty's case, only another show's episode, leaves the list empty, so nothing plays",
@@ -92,6 +106,9 @@ const scenarios = [
       const { result: streams, lines } = await withLogs(() => w.list('series', id));
       assert.deepEqual(streams.map(s => s.name), [], 'no entry, Pulse Hunt neither: nothing to press');
       assert.ok(lines.some(l => l.includes(other.title) && l.includes('"Codename Kaiju Ward 1900s" (TVDB)')), 'the list says why');
+      // Asked again, the list comes from the search cache (review standards 1: a new rule, which looks up again)
+      const again = await w.list('series', id);
+      assert.deepEqual(again.map(s => s.name), [], 'asked again: from the cache, still nothing');
       assert.equal(grabbed(w, other.tag), 0);
     }),
   },
@@ -229,6 +246,67 @@ const scenarios = [
       const { result: r } = await withLogs(() => play(entry.url));
       assertFailureVideo(r);
       assert.equal(grabbed(w, other.tag), 0, 'never grabbed');
+    }),
+  },
+  {
+    // Review standards 1: a slower indexer's late Sources are looked up before they join the hunt. Its only Source is
+    // another show's episode: dropped, it never reaches the hunt (which would skip it, saying so).
+    name: "before the list: another show's episode only in a slower indexer's late answer never joins the hunt",
+    run: w => withSetting(w, 'before-list', async () => {
+      const name = 'Codename Kaiju Slow Ward';
+      const { id, show } = offerShow(w, name, [{ tag: 'slowwardright', title: 'Codename.Kaiju.Slow.Ward.S01E02.1080p.WEB.H264-CKRIGHT', dead: true }]);
+      const title = 'Codename.Kaiju.Slow.Ward.1900s.S01E02.WEBRip.x264-ION10';
+      const link = w.backend.addSeries('slowward1900s', title, [{ season: 1, episode: 2, media: mediaFor('slowward1900s') }]);
+      w.second.offer(show, [{ title, link, size: 600 * 1024 ** 2 }]);
+      w.second.slow(1500);
+      w.tvdb.addNamesake(`${name} 1900s`, '2008');
+      try {
+        const { result: r, lines } = await withLogs(async () => {
+          const streams = await w.list('series', id);
+          assert.ok(!streams.some(s => !isPlayEntry(s) && entryTitle(s) === title), 'the list went out before the slow indexer answered');
+          return play(streams.find(isPlayEntry).url);
+        });
+        assertFailureVideo(r);
+        assert.ok(lines.some(l => l.includes('Late answer for series')), 'the late answer came');
+        assert.equal(grabbed(w, 'slowward1900s'), 0, 'never grabbed');
+        assert.ok(!huntSkipped(lines, title), 'dropped before it joined the hunt');
+      } finally { w.second.slow(0); w.second.offer(show, []); }
+    }),
+  },
+  {
+    // Review standards 1: the backups asked when every sure Source failed are looked up before their Sources join.
+    name: "before the list: another show's episode only on a backup indexer never joins the hunt",
+    run: w => withSetting(w, 'before-list', () => withIndexers(w, [{ entry: parity(w) }, { entry: w.second.entry, backup: true }], async () => {
+      const name = 'Codename Kaiju Backup Ward';
+      const { id, show } = offerShow(w, name, [{ tag: 'backupwardright', title: 'Codename.Kaiju.Backup.Ward.S01E02.1080p.WEB.H264-CKRIGHT', dead: true }]);
+      const title = 'Codename.Kaiju.Backup.Ward.1900s.S01E02.WEBRip.x264-ION10';
+      const link = w.backend.addSeries('backupward1900s', title, [{ season: 1, episode: 2, media: mediaFor('backupward1900s') }]);
+      w.second.offer(show, [{ title, link, size: 600 * 1024 ** 2 }]);
+      w.tvdb.addNamesake(`${name} 1900s`, '2008');
+      try {
+        const { result: r, lines } = await withLogs(async () => play((await w.list('series', id)).find(isPlayEntry).url));
+        assertFailureVideo(r);
+        assert.ok(lines.some(l => l.includes('asking the backup indexers')), 'the backups were asked');
+        assert.equal(grabbed(w, 'backupward1900s'), 0, 'never grabbed');
+        assert.ok(!huntSkipped(lines, title), 'dropped before it joined the hunt');
+      } finally { w.second.offer(show, []); }
+    })),
+  },
+  {
+    // Review standards 1: Try it's list is looked up too. No key is set, so Cinemeta answers: it knows a film of exactly
+    // the odd name from Try it's year, another film.
+    name: "Try it: another film found under the title's ID is dropped from its list, so it fails",
+    run: w => withNoKeys(w, async () => {
+      tryItIn(w);
+      w.cinemeta.add('tt7709901', { name: 'Codename Kaiju Plumber Brothers', year: '2023' });
+      const [dead, other] = offerMario(w, [{ kind: 'dead' }, { title: 'Codename.Kaiju.Plumber.Brothers.2023.2160p.WEB-DL.H265-TRYODD' }]);
+      const { result: r, lines } = await withLogs(() => w.tryIt());
+      assert.equal(r.status, 200, JSON.stringify(r.json));
+      assert.equal(r.json.ok, false, `nothing plays: ${JSON.stringify(r.json)}`);
+      assert.equal(w.backend.submitsFor(other.tag), 0, 'the other film was never handed to AltMount');
+      assert.equal(grabbed(w, other.tag), 0, 'never grabbed');
+      assert.ok(!huntSkipped(lines, other.title), 'dropped from the list, so never in its hunt');
+      assert.ok(w.backend.submitsFor(dead.tag) === 0, 'the dead one failed its check');
     }),
   },
 ];
