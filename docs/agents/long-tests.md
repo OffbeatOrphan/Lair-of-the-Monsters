@@ -1,6 +1,6 @@
 # Long tests
 
-A long test runs for hours, so it runs on the test machine, never in `npm run check` or on this laptop by itself (#773
+A long test (`tests/long/<name>.test.ts`) runs for hours, so it runs on the test machine, never in `npm run check` or on this laptop by itself (#773
 point 6, #798): `tools/brain/kf-long-test <name> <commit>` runs `tests/long/<name>.test.ts` of that commit there
 through `kf-remote-test`, and its output streams back here and is kept in `~/kaijuflow-notes/long-tests/`.
 `kf-long-test` with no arguments lists them. Each needs no real key: fakes on loopback only.

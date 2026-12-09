@@ -11,7 +11,7 @@
 # The exit code is kf-remote-test's: the test's own, 75 when the test machine is off (nothing ran: a long test is not run
 # on this laptop by itself), 255 when the connection was lost. 2: a wrong call.
 # A long test that needs a real key (an indexer, a provider, TMDB, the everyday Codename: Kaiju) is not one of these: it
-# stays on this laptop (tests/long/README.md).
+# stays on this laptop (docs/agents/long-tests.md).
 # The probe's commit is made without touching any branch, index or file here (git's own objects only); it goes to the
 # VM, never to GitHub.
 set -u

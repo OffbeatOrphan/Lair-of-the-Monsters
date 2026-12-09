@@ -11,8 +11,8 @@
 // order.
 // Driven through the route as server.ts mounts it, against a fake AltMount on loopback that makes the film's bytes as it
 // sends them (each 8-byte word its own offset), so memory stays small.
-// Long tests run on the test machine: tools/brain/kf-long-test video-proxy-long-film <commit>.
-// Run here: node --import tsx --test --test-force-exit tests/long/video-proxy-long-film.test.ts
+// A long test is never part of `npm run check`: it runs on a test machine of its own.
+// Run: node --import tsx --test --test-force-exit tests/long/video-proxy-long-film.test.ts
 // A shorter try: LONG_FILM_MINUTES=10 LONG_FILM_LIMIT=1 (minutes of film, the reconnect limit; about 10 minutes and the
 // pauses, a few reconnects), which proves nothing on its own: a short film is not a long one.
 import { test, after } from 'node:test';
