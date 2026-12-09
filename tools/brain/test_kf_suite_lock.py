@@ -234,6 +234,15 @@ class SuiteLock(unittest.TestCase):
                 self.assertIn(f"ran {'there' if env == {} else 'here'}: ", subprocess.run(['zcat', out], capture_output=True,
                                                                                           text=True).stdout)
 
+    def test_a_pass_whose_output_copy_was_deleted_is_read_and_says_so(self):
+        self.ran()
+        gz = re.search(r'its output: (\S+\.gz)', self.read())[1]
+        os.remove(gz)  # as kf_results.py prune does 30 days on (its own tests, test_kf_results.py)
+        said = self.read()
+        self.assertIn('npm run check passed on', said)
+        self.assertIn('its output copy was deleted after 30 days', said)
+        self.assertNotIn('.gz', said)
+
     def new_files(self, name, text='x'):
         self.write(f'code/wt/{name}', text)
         self.git('add', '-A')
