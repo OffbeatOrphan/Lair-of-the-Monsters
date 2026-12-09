@@ -14,7 +14,7 @@ const servers: Array<{ close(): Promise<void> }> = [];
 after(async () => { for (const s of servers) await s.close(); });
 
 /** The fixture's end header read as the health check reads it: the archive posted in 3 articles, the first one in hand. */
-async function readEncrypted(fixture: string, password?: string, data = archiveFixture(fixture)) {
+async function readEncrypted(fixture: string, password?: string, data: Buffer = archiveFixture(fixture)) {
   const size = Math.ceil(data.length / 3);
   const parts = [0, 1, 2].map(i => data.subarray(i * size, (i + 1) * size));
   const articles = new Map(parts.map((p, i) => [`${fixture}-${i + 1}@fake`, p]));
