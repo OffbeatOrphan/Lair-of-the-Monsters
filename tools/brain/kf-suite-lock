@@ -50,7 +50,8 @@ logline() { # command start slot waited took code busy memory oom peak where tes
   printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' \
     "$(date -u -d "@$1" +%FT%TZ)" "$2" "$3" "$4" "$5" "$6" "$7" "$8" "$PWD" "$line" "$9" "${10}" "${11}" >> "$log"
 }
-# The remote slots (#773, point 0): the test machine's three slots (`kf-remote-test`, outside the repo), tried first,
+
+# The remote slots (#773, point 0): the test machine's five slots (`kf-remote-test`, outside the repo), tried first,
 # only when it is free right now, else this computer's slots. Turned off by KF_REMOTE=0 or the file $dir/remote.off.
 # Only a suite known to need nothing but the commit goes there, written exactly so: no redirect, pipe, second command or
 # setting, since anything it writes or reads here (notes, keys, the test folder) is not there.
