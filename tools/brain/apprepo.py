@@ -48,6 +48,6 @@ def tickets_named(body):
     return [int(n) for line in TICKETS.findall(body or '') for n in line.split(',')]
 
 
-def tickets_of(pr, repos=None):
+def tickets_of(pr, two=len(REPOS) > 1):
     """The numbers of the tickets a pull request is for; `pr` as `gh --json body,closingIssuesReferences` gives it."""
-    return tickets_named(pr['body']) if len(repos or REPOS) > 1 else [i['number'] for i in pr['closingIssuesReferences']]
+    return tickets_named(pr['body']) if two else [i['number'] for i in pr['closingIssuesReferences']]

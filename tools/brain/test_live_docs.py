@@ -9,7 +9,6 @@ import re
 import subprocess
 import unittest
 
-import apprepo
 import retired
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -91,7 +90,7 @@ class OldInstallPiecesTest(unittest.TestCase):
     def test_the_two_pointers_send_a_reader_to_the_release_page(self):
         for rel in ('INSTALLATION.md', 'SETUP.md'):
             with self.subTest(rel=rel):
-                with open(os.path.join(apprepo.APP, rel)) as f:
+                with open(os.path.join(REPO, rel)) as f:
                     text = f.read()
                 for words in ('Release page', 'Linux', 'Docker already installed', 'install line', 'removal line'):
                     self.assertIn(words, text)

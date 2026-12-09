@@ -10,7 +10,6 @@ import re
 import subprocess
 import unittest
 
-import apprepo
 import rulescheck
 
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -27,8 +26,8 @@ class BriefsTest(unittest.TestCase):
         for rel in BRIEFS:
             self.assertIn(rel, read('CLAUDE.md'))
 
-    def test_they_name_only_npm_scripts_the_app_has(self):
-        scripts = json.loads(read(os.path.join(apprepo.APP, 'package.json')))['scripts']
+    def test_they_name_only_npm_scripts_this_repo_has(self):
+        scripts = json.loads(read('package.json'))['scripts']
         for rel in BRIEFS:
             text = read(rel)
             with self.subTest(rel):

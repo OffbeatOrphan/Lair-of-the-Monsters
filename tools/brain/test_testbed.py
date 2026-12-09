@@ -12,7 +12,6 @@ import sqlite3
 import tempfile
 import unittest
 
-import apprepo
 import testbed
 
 LIVE = ("usenet-ultimate", "nzbdav", "altmount-altmount-1", "ds-xml-proxy")
@@ -249,7 +248,7 @@ class CheckEmpty(unittest.TestCase):
 class KaijuFlowDefaultCap(unittest.TestCase):
     def test_the_settings_reader_assumes_kaijuflows_own_default_connection_cap(self):
         # a copy whose config names no cap runs on KaijuFlow's default: the reader must count the same number
-        src = os.path.join(apprepo.APP, "src", "health", "nntpConnection.ts")
+        src = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "src", "health", "nntpConnection.ts")
         with open(src, encoding="utf-8") as f:
             m = re.search(r"export const DEFAULT_HEALTH_CHECK_CONNECTION_CAP = (\d+);", f.read())
         self.assertIsNotNone(m, "KaijuFlow's default cap is no longer where the brain tools look for it")

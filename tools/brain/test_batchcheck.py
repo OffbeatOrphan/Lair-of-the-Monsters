@@ -97,9 +97,6 @@ class Case(test_needscheck.Case):
         self.lead, self.batches = os.path.join(self.tmp, 'lead'), os.path.join(self.tmp, 'batches')
         subprocess.run(['git', 'clone', '-q', self.repo, self.lead], check=True)
         self.now, self.played = [1000.0], []
-        one_repo = mock.patch.object(batchcheck.apprepo, 'REPOS', [self.lead])
-        one_repo.start()
-        self.addCleanup(one_repo.stop)
         self.result = lambda argv, cwd: 'pass'
 
     def in_lead(self, *args, ok=True):
