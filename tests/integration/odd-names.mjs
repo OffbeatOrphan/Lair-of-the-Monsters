@@ -268,7 +268,7 @@ const scenarios = [
           return play(streams.find(isPlayEntry).url);
         });
         assertFailureVideo(r);
-        assert.ok(lines.some(l => l.includes('Late answer for series')), 'the late answer came');
+        assert.ok(lines.some(l => l.includes('Late answer for series')), `the late answer came: ${lines.filter(l => /Late|Second|Slow\.Ward|Play entry \[[^\]]*${show}/.test(l)).slice(0, 40).join('\n')}`);
         assert.equal(grabbed(w, 'slowward1900s'), 0, 'never grabbed');
         assert.ok(!huntSkipped(lines, title), 'dropped before it joined the hunt');
       } finally { w.second.slow(0); w.news.slow('slowwardright-', 0); w.second.offer(show, []); }
