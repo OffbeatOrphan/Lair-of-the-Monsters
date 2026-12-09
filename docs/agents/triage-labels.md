@@ -19,7 +19,7 @@ Edit the "Label in our tracker" column to match whatever vocabulary you actually
 | Label  | Meaning                                |
 | ------ | -------------------------------------- |
 | `spec` | A spec: its sub-issues are the tickets |
-| `side-quest` | A side quest (GLOSSARY.md): shown in the status board's Side quests box, under Available until the owner accepts it with `/side-quest`; the label starts nothing; it keeps its triage label |
+| `side-quest` | A side quest (GLOSSARY.md): shown in the status board's Side quests box, under Available until the owner accepts it with `/side-quest` or a new Milestone starts (`milestone.py start` takes the label off); the label starts nothing; it keeps its triage label |
 | `chore` | A small thing only the owner can do: shown in the status board's "When you have a minute", with the words of its text's last `` Say: `<words>` `` line; on no map, no triage label |
 | `milestone:current` | The map of the Milestone the status board draws as the main quest: one open map at a time. The three milestone labels are moved only by `tools/brain/milestone.py`, on the owner's word |
 | `milestone:paused` | The map of a Milestone put aside with everything kept: nothing of it is started until the owner goes back to it with `/milestone` |

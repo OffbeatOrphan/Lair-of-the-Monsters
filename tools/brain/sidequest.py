@@ -150,8 +150,8 @@ def board():
 def look(snap):
     """The facts a clash with the Road is judged from, as text."""
     quest, check, allow = snap['quest'], snap['check'] or {}, snap['allowance']
-    unread = [f"{f['name']} ({f['error']})" for f in snap['feeds'].values() if not f['ok']]
-    out = ['Could not be read, so a clash there cannot be ruled out: ' + '; '.join(unread)] if unread else []
+    failed = [f"{f['name']} ({f['error']})" for f in snap['feeds'].values() if not f['ok']]
+    out = ['Could not be read, so a clash there cannot be ruled out: ' + '; '.join(failed)] if failed else []
     out += snap['errors']
 
     def part(head, lines, none):
@@ -189,10 +189,14 @@ def look(snap):
     return '\n'.join(out)
 
 
+def unread(snap):
+    """The feeds that say who is on what and could not be read, each with its error."""
+    return [f"{f['name']} ({f['error']})" for f in snap['feeds'].values() if not f['ok'] and f['name'] in CLAIMS]
+
+
 def take(number, snap, run_gh, session, anyway=False):
-    unread = [f"{f['name']} ({f['error']})" for f in snap['feeds'].values() if not f['ok'] and f['name'] in CLAIMS]
-    if unread:
-        raise Refused(f"cannot tell who is on #{number}: could not read {'; '.join(unread)}")
+    if unread(snap):
+        raise Refused(f"cannot tell who is on #{number}: could not read {'; '.join(unread(snap))}")
     q = next((q for q in snap['side_quests'] if q['number'] == number and q['state'] != bs.DONE), None)
     if not q:
         raise Refused(f'#{number} is not in the Side quests box: it needs the label {LABEL}, open, off the Road and off a paused '

@@ -18,6 +18,7 @@ import kf_agent_record
 import kf_now
 import kf_state
 import milestone
+import statusboard
 
 CURRENT, PAUSED, FINISHED = 'milestone:current', 'milestone:paused', 'milestone:finished'
 
@@ -35,7 +36,7 @@ class Tracker:
     the next mutation that moves labels, only the first n fields work."""
 
     def __init__(self):
-        self.labels, self.issues, self.writes, self.cut, self.half = {CURRENT, 'spec'}, {}, 0, None, None
+        self.labels, self.issues, self.writes, self.cut, self.half = {CURRENT, 'spec', 'side-quest'}, {}, 0, None, None
 
     def add(self, number, title, labels=(), parent=None, assignees=(), state='OPEN', body=''):
         self.issues[number] = {'title': title, 'labels': set(labels), 'parent': parent, 'assignees': set(assignees),
@@ -49,6 +50,8 @@ class Tracker:
         return copy.deepcopy((self.labels, self.issues))
 
     def __call__(self, args):
+        if args[:2] == ['repo', 'view']:
+            return json.dumps({'owner': {'login': 'o'}, 'name': 'r'})
         assert args[0] == 'api', args
         query = next((a[len('query='):] for a in args if a.startswith('query=')), '')
         if '--method' not in args and not query.startswith('mutation'):
@@ -69,7 +72,7 @@ class Tracker:
                                            'title': self.issues[p]['title'],
                                            'labels': {'nodes': [{'name': x} for x in sorted(self.issues[p]['labels'])]}}
         return {'id': f'I{n}', 'number': n, 'title': i['title'], 'state': i['state'], 'body': i['body'],
-                'labels': {'nodes': [{'name': x} for x in sorted(i['labels'])]}, 'comments': {'nodes': []},
+                'labels': {'nodes': [{'name': x} for x in sorted(i['labels'])]}, 'comments': {'nodes': [{'body': c} for c in i.get('comments', ())]},
                 'assignees': {'nodes': [{'id': f'U_{a}', 'login': a} for a in sorted(i['assignees'])]}, 'parent': up(i['parent'])}
 
     def rest(self, n):
@@ -79,6 +82,10 @@ class Tracker:
                 'issue_dependencies_summary': {'blocked_by': 0}}
 
     def read(self, args, query):
+        if 'sideQuests' in query:
+            return self.board()
+        if 'i880: ' in query:  # the ticket a map piece waits on (board_quest)
+            return {'data': {'i880': {'issue': board_samples.MAP_EXTRA[880]}}}
         if query:
             asked = re.search(r'issues\(labels:(\[[^\]]*\])', query)
             wanted = set(json.loads(asked[1])) if asked else None
@@ -91,6 +98,15 @@ class Tracker:
             return [self.rest(n) for n in self.holding(CURRENT) if self.issues[n]['state'] == 'OPEN']
         parent = int(re.search(r'issues/(\d+)/sub_issues', args[1])[1])
         return [self.rest(n) for n, i in sorted(self.issues.items()) if i['parent'] == parent]
+
+    def board(self):
+        """The board's own read: the sample tracker with the side quests held here in it."""
+        answer = copy.deepcopy(board_samples.GRAPHQL)
+        answer['data']['asks']['sideQuests']['nodes'] = [
+            board_samples.issue_answer(n, i['title'], i['body'], assignees=sorted(i['assignees']), blocked_by=i.get('blocked_by', ()), above=(484,) if i['parent'] == 484 else ())
+            for n, i in self.issues.items() if 'side-quest' in i['labels'] and i['state'] == 'OPEN']
+        answer['data']['asks']['milestones']['nodes'] = [board_samples.milestone_node(484, CURRENT)]
+        return answer
 
     def post(self, args):
         assert args[args.index('--method') + 1] == 'POST', args
@@ -152,10 +168,17 @@ class Milestones(unittest.TestCase):
         return {'id': 'cli:agent:list', 'result': {'agents': [
             board_samples.herdr_agent(*n) if isinstance(n, tuple) else board_samples.herdr_agent(n) if ':' in n else board_samples.herdr_agent(f'w7:pB{i}', n) for i, n in enumerate(self.live)]}}
 
+    def gather(self):
+        """The board's facts, by its own gatherer."""
+        at = {k: os.path.join(self.notes.name, k) for k in ('runs', 'proc', 'test_dir')}
+        for k in ('runs', 'proc'):
+            os.makedirs(at[k], exist_ok=True)
+        return statusboard.Gatherer(run_gh=self.gh, clock=lambda: 1796264040.0, list_agents=self.herdr, list_worktrees=dict, notes=self.notes.name, **at)()
+
     def run_it(self, *argv):
         out, err = io.StringIO(), io.StringIO()
         with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
-            code = milestone.main(list(argv), run_gh=self.gh, list_agents=self.herdr, notes=self.notes.name, today=self.today)
+            code = milestone.main(list(argv), run_gh=self.gh, list_agents=self.herdr, notes=self.notes.name, today=self.today, gather=self.gather)
         return code, out.getvalue(), err.getvalue()
 
     def start_list(self):
@@ -219,6 +242,94 @@ class Start(Milestones):
         self.gh = lambda args: '<html>Service unavailable</html>'
         code, out, err = self.run_it('list')
         self.assertEqual((code, out, len(err.splitlines())), (1, '', 1))
+
+
+class SideQuests(Milestones):
+    """A new Milestone clears the side quests that are only offered (#767)."""
+
+    def setUp(self):
+        super().setUp()
+        side = ['side-quest', 'ready-for-agent']
+        self.gh.add(590, 'Tidy the lamps', side, 646).add(591, 'Wax the wicks', side, 646).add(592, 'Claimed', side, 646, ['me'])
+        self.gh.add(593, 'Saved', side, 646, body='Saved: branch side-593, the tests').add(594, 'Picked', side, 646, body='In line: the owner picked it')
+        self.gh.add(595, 'An agent is on it', side, 646).add(596, "The Road's own", side, 484).add(597, 'Done', side, 646, state='CLOSED')
+        self.live = ['b595']
+        kf_agent_record.write(self.notes.name, {'name': 'b595', 'ticket': 595, 'cwd': '/code/wt', 'doing': 'Building', 'report': None, 'started': '2026-12-03T02:00:00Z'})
+
+    def test_start_takes_the_label_off_the_offered_ones_alone_and_names_them(self):
+        before = self.gh.holds()[1]
+        code, out, err = self.run_it('start', 'Better search')
+        self.assertEqual((code, err, self.gh.holding('side-quest')), (0, '', [592, 593, 594, 595, 596, 597]))
+        self.assertIn('No longer offered as side quests (the tickets stay open): #590 Tidy the lamps; #591 Wax the wicks\n', out)
+        for n in (590, 591):
+            self.assertEqual(self.gh.issues[n], dict(before[n], labels={'ready-for-agent'}))
+
+    def cleared(self):
+        """The side quests `start` took the label off."""
+        before = set(self.gh.holding('side-quest'))
+        code, _, err = self.run_it('start', 'Better search')
+        self.assertEqual((code, err), (0, ''))
+        return sorted(before - set(self.gh.holding('side-quest')))
+
+    def test_a_picked_one_that_waits_on_other_work_keeps_it(self):  # the box lists it under Available
+        self.gh.issues[594]['blocked_by'] = [(646, 'Loose tickets', 'OPEN')]
+        self.assertEqual(self.cleared(), [590, 591])
+
+    def test_one_accepted_then_stopped_keeps_it(self):  # resume.md, "When the Milestone is switched": no claim, work on a branch
+        self.gh.issues[590]['body'] = 'Tidy them.\r\n\r\nPicked up: branch side-590, half the tests\r\n'
+        self.gh.issues[591]['comments'] = ['On it.', 'Saved: branch side-591 at ad91a7e9, half-done work on wip-side-591; the tests']
+        self.assertEqual(self.cleared(), [])
+
+    def test_one_accepted_after_the_boards_read_keeps_it(self):
+        read = self.gather
+
+        def then_accepted():
+            snap = read()
+            self.gh.issues[590]['assignees'] = {'me'}
+            self.gh.issues[591]['body'] = 'In line: the owner picked it'
+            return snap
+        self.gather = then_accepted
+        self.assertEqual(self.cleared(), [])
+
+    def test_one_accepted_as_the_label_goes_gets_it_back_and_is_named(self):
+        mutate = self.gh.mutate
+
+        def at_once(query):
+            if 'L_side-quest' in query and 'removeLabels' in query:
+                self.gh.issues[590]['assignees'] = {'me'}
+            return mutate(query)
+        self.gh.mutate = at_once
+        _, out, _ = self.run_it('start', 'Better search')
+        self.assertEqual(self.gh.holding('side-quest'), [590, 592, 593, 594, 595, 596, 597])
+        self.assertIn('Accepted just now, so still side quests: #590 Tidy the lamps\n', out)
+
+    def test_a_run_that_fails_after_the_labels_are_off_has_named_them(self):
+        for fails in ('L_side-quest', 'L_' + CURRENT):  # the answer to that write is lost: the next run finds no label to name
+            with self.subTest(fails):
+                self.setUp()
+                mutate = self.gh.mutate
+
+                def lost(query, mutate=mutate, fails=fails):
+                    mutate(query)
+                    if fails in query:
+                        raise milestone.GhError('HTTP 502')
+                self.gh.mutate = lost
+                code, out, _ = self.run_it('start', 'Better search')
+                self.assertEqual((code, self.gh.holding('side-quest')), (1, [592, 593, 594, 595, 596, 597]))
+                self.assertIn('#590 Tidy the lamps; #591 Wax the wicks\n', out)
+
+    def test_back_and_a_start_of_the_current_one_leave_them(self):
+        self.run_it('start', 'The Beta')
+        self.gh.labels |= {PAUSED}
+        self.gh.add(700, 'Map: the Road to Better sound', ['spec', PAUSED])
+        self.assertEqual(self.run_it('back', '700')[0], 0)
+        self.assertEqual(len(self.gh.holding('side-quest')), 8)
+
+    def test_with_herdr_unreadable_nothing_is_written(self):
+        self.live = OSError('no herdr')
+        code, _, err = self.run_it('start', 'Better search')
+        self.assertEqual((code, self.gh.writes), (1, 0))
+        self.assertIn('cannot tell which side quests are only offered, so nothing is changed: could not read herdr', err)
 
 
 class GoBack(Milestones):
@@ -631,6 +742,11 @@ class CutShort(Milestones):
                 self.assertEqual(self.run_it(*argv)[0], 0)
                 self.assertEqual(self.gh.holds(), whole.holds())
         self.gh = whole
+
+    def test_start_with_side_quests_offered(self):
+        self.gh.add(590, 'Tidy the lamps', ['side-quest'], 646).add(591, 'Claimed', ['side-quest'], 646, ['me'])
+        self.cut_everywhere('start', 'Better search')
+        self.assertEqual((self.gh.holding(CURRENT), self.gh.holding('side-quest')), ([647], [591]))
 
     def test_start(self):
         self.cut_everywhere('start', 'Better search')
