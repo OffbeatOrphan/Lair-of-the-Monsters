@@ -160,7 +160,8 @@ def _words(segment):
 ASSIGNMENT = re.compile(r'[A-Za-z_]\w*=')
 # The plain wrappers that run the command after them, each with its options that take a value.
 WRAPPERS = {'env': {'-u', '--unset', '-C', '--chdir', '-S', '--split-string'}, 'command': set(), 'nohup': set(),
-            'time': {'-f', '--format', '-o', '--output'}, 'sudo': {'-u', '-g', '-C', '-D', '-h', '-p', '-r', '-t', '-U', '-T'}}
+            'time': {'-f', '--format', '-o', '--output'}, 'sudo': {'-u', '-g', '-C', '-D', '-h', '-p', '-r', '-t', '-U', '-T'},
+            'ck-owner': set()}  # the owner's key for the app's repo (appguard.py refuses it too): what it runs is judged
 SHELL_C = {'bash', 'sh', 'zsh', 'dash', 'ksh'}  # `<shell> -c '<cmd>'` runs <cmd>
 
 
