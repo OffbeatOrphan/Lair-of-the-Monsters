@@ -152,6 +152,27 @@ class Pretest(unittest.TestCase):
         self.assertIn('on the test machine', run.stdout)
         self.assertEqual(self.asked(), [])
 
+    def test_each_of_kf_merges_tests_goes_there_one_a_minute(self):
+        self.tick()
+        sha = self.commit(self.wt, 'src/app.txt', 'new\n')
+        for n in (1, 2, 3):
+            self.tick()
+            self.wait_log('passed', n)
+        self.tick()
+        self.assertEqual(self.asked(), ['--state', f'--if-free {sha} -- npm run check', '--state',
+                                        f'--if-free {sha} -- npm run test:a4', '--state',
+                                        f'--if-free {sha} -- npm run test:integration'])
+
+    def test_a_change_to_only_our_tools_skips_test_integration_as_kf_merge_does(self):
+        self.tick()
+        sha = self.commit(self.wt, 'tools/tool.txt', 'new\n')
+        for n in (1, 2):
+            self.tick()
+            self.wait_log('passed', n)
+        self.tick()
+        self.assertEqual(self.asked(), ['--state', f'--if-free {sha} -- npm run check', '--state',
+                                        f'--if-free {sha} -- npm run test:a4'])
+
 
 if __name__ == '__main__':
     unittest.main()
