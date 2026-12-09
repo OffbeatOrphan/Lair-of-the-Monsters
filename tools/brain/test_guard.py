@@ -615,6 +615,13 @@ class PublishVersionTest(GuardCase):
                              'docker manifest push ghcr.io/reyespascal/kaijuflow:0.1.0',
                              'cd x && docker push ghcr.io/reyespascal/kaijuflow:0.1.0', 'bash -c "docker push ghcr.io/reyespascal/kaijuflow:1"'))
 
+    def test_pushing_the_image_is_refused_under_its_new_name_and_account_too(self):
+        self.assert_refused(('docker push ghcr.io/offbeatorphan/codename-kaiju:0.2.0', 'docker push GHCR.IO/OffbeatOrphan/Codename-Kaiju',
+                             'docker buildx build --push -t ghcr.io/offbeatorphan/codename-kaiju:0.2.0 .',
+                             'docker push ghcr.io/offbeatorphan/kaijuflow:0.1.1'))
+        self.assert_allowed(('docker pull ghcr.io/offbeatorphan/codename-kaiju:0.2.0', 'docker push ghcr.io/offbeatorphan/other:1',
+                             'docker build -t codename-kaiju:dev .', 'docker push ghcr.io/someone/codename-kaiju:1'))
+
     def test_other_image_pushes_and_local_builds_pass(self):
         """A push of another image, a build kept on this machine (`kaijuflow:test`, the test copy's) and reading the registry."""
         self.assert_allowed(('docker build -t kaijuflow:test .', 'docker buildx build --load -t kaijuflow:test .',

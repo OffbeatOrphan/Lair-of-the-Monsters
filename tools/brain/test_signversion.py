@@ -36,7 +36,7 @@ import json, os, shutil, sys
 args = sys.argv[1:]
 with open(os.path.join(os.environ['GH_RELEASES'], 'calls'), 'a') as f:
     f.write(json.dumps(args) + '\\n')
-assert args[args.index('--repo') + 1] == 'ReyesPascal/KaijuFlow', args
+assert args[args.index('--repo') + 1] == 'OffbeatOrphan/Codename-Kaiju', args
 folder = os.path.join(os.environ['GH_RELEASES'], args[2])
 if not os.path.isdir(folder):
     sys.exit('release not found')
@@ -269,7 +269,7 @@ class VersionTest(SignCase):
         os.makedirs(os.path.join(self.releases, 'images'), exist_ok=True)
         with open(os.path.join(self.releases, 'images', digest), 'wb') as f:
             f.write(saved)
-        version = {'version': names or number, 'commit': 'c' * 40, 'kaijuflow': versionfile.IMAGE + '@sha256:' + digest,
+        version = {'version': names or number, 'commit': 'c' * 40, 'codename_kaiju': versionfile.IMAGE + '@sha256:' + digest,
                    'altmount': 'ghcr.io/kipsilabs/altmount@sha256:' + 'b' * 64, 'later': 'é',
                    **{part: versionfile.fingerprint(files[name]) for part, name in versionfile.PARTS.items()}}
         files[versionfile.FILE] = json.dumps(version, ensure_ascii=False).encode() + b'\r\n'  # signed byte for byte, whatever it holds
@@ -296,7 +296,7 @@ class VersionTest(SignCase):
         for number in ('0.1.1', 'v0.1.1'):  # a second signing replaces the first
             code, said = self.sign(number, typed=[MAIN])
             self.assertEqual(code, 0, said)
-            self.assertIn('KaijuFlow 0.1.1', said)
+            self.assertIn('Codename Kaiju 0.1.1', said)
             self.assertIn('ccccccc', said)
             self.assertTrue(self.right(draft, self.kept('0.1.1')))
             self.assertTrue(self.right(self.kept('0.1.1'), self.kept('0.1.1')))

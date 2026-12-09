@@ -537,13 +537,13 @@ def read_version_file(number, command):
     'ok' and the file's dict; 'no-release'; 'no-file' and whether the Release is a draft; 'unreadable' and why;
     'gh' and gh's own first line, when gh could not be asked."""
     tag = versionfile.tag(number)
-    r = command(['gh', 'release', 'view', tag, '--json', 'tagName,isDraft,assets'])
+    r = command(['gh', 'release', 'view', tag, '--repo', versionfile.REPO, '--json', 'tagName,isDraft,assets'])
     if r.returncode != 0:
         return ('no-release', None) if 'release not found' in (r.stderr or '') else ('gh', _first_line(r.stderr))
     release = json.loads(r.stdout)
     if versionfile.FILE not in [a.get('name') for a in release.get('assets') or []]:
         return 'no-file', bool(release.get('isDraft'))
-    r = command(['gh', 'release', 'download', tag, '--pattern', versionfile.FILE, '--output', '-'])
+    r = command(['gh', 'release', 'download', tag, '--repo', versionfile.REPO, '--pattern', versionfile.FILE, '--output', '-'])
     if r.returncode != 0:
         return 'gh', _first_line(r.stderr)
     try:
@@ -1341,16 +1341,16 @@ def version_problems(number, io, seen=None):
     if state == 'unreadable':
         return [f"Version {number}'s {versionfile.FILE} cannot be used: {v}. The publishing workflow writes it, so see that "
                 f"workflow's run for the tag {tag} on GitHub; the owner tags the number again to make its draft anew."]
-    if not holds_fingerprint(v['kaijuflow'], io.test_image_fingerprints()):
-        error = io.download_image(v['kaijuflow'])
+    if not holds_fingerprint(v['codename_kaiju'], io.test_image_fingerprints()):
+        error = io.download_image(v['codename_kaiju'])
         if error:
-            return [f"KaijuFlow's image of Version {number} ({v['kaijuflow']}) could not be downloaded (docker: {error}): "
+            return [f"KaijuFlow's image of Version {number} ({v['codename_kaiju']}) could not be downloaded (docker: {error}): "
                     'check that the network is up and that the image can be read (docker login ghcr.io, or the package '
                     'made public).']
         got = io.test_image_fingerprints()
-        if not holds_fingerprint(v['kaijuflow'], got):
+        if not holds_fingerprint(v['codename_kaiju'], got):
             has = has_fingerprints(got)
-            return [f"The test image {IMAGE} has {has}, not Version {number}'s {v['kaijuflow']}, so the check would not run "
+            return [f"The test image {IMAGE} has {has}, not Version {number}'s {v['codename_kaiju']}, so the check would not run "
                     f"the Version's image: remove it (docker image rm {IMAGE}) and run the preflight again, which downloads "
                     'it anew.']
     problem = altmount_version_problem(number, v, io)
@@ -1670,7 +1670,7 @@ def preflight_command(cfg, io):
 
 def version_line(v):
     """The preflight's line naming the Version a check runs on (#558): its number, commit and both fingerprints."""
-    return (f"The test image is Version {v['version']}'s (commit {v['commit'][:7]}): KaijuFlow {v['kaijuflow']}, "
+    return (f"The test image is Version {v['version']}'s (commit {v['commit'][:7]}): KaijuFlow {v['codename_kaiju']}, "
             f"with AltMount {v['altmount']} in the test copy.")
 
 

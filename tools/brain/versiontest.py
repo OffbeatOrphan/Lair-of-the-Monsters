@@ -1,5 +1,5 @@
 """The test before every publish (#707, spec #574, ADR 0017): a Version's draft is tried on the blank test machine, and only
-when that passed does the owner's signature go on the draft. Installed KaijuFlows take no Version without it.
+when that passed does the owner's signature go on the draft. Installed Codename Kaijus take no Version without it.
 
     python3 -I tools/brain/versiontest.py 0.1.2                             the whole test, then the signature
     python3 -I tools/brain/versiontest.py stand-in 0.1.2 [unsigned|changed] only the stand-in for the Releases list, on the
@@ -78,7 +78,7 @@ def part(number, version, name):
     """A file of PARTS, held against the Version file."""
     data = release_file(number, versionfile.PARTS[name])
     if version.get(name) != versionfile.fingerprint(data):
-        raise Stop(f"KaijuFlow {number}'s {versionfile.PARTS[name]} is not the one its Version file names.")
+        raise Stop(f"Codename Kaiju {number}'s {versionfile.PARTS[name]} is not the one its Version file names.")
     return data
 
 
@@ -174,9 +174,9 @@ def test_version(number):
             if step in record['passed']:
                 print(f'Passed before: {step}', flush=True)
                 continue
-            print(f'KaijuFlow {number}: {step}', flush=True)
+            print(f'Codename Kaiju {number}: {step}', flush=True)
             plan = json.dumps({'older': older[old], 'new': version}).encode()
-            files = {**release, 'plan.json': plan, 'kaijuflow.py': part(old, older[old], 'helper')}
+            files = {**release, 'plan.json': plan, versionfile.PARTS['helper']: part(old, older[old], 'helper')}
             log_path = signversion.kept(number, re.sub(r'[^\w.-]+', '-', step) + '.log')
             try:
                 machine('reset')
@@ -185,7 +185,7 @@ def test_version(number):
                 with open(log_path, 'w') as log:
                     code = inside(f'{kind} {FOLDER}/plan.json', log)
                 if code != 0:
-                    raise Stop(f'KaijuFlow {number} did not pass: {step}. Do not publish it.\nWhat happened: {log_path}',
+                    raise Stop(f'Codename Kaiju {number} did not pass: {step}. Do not publish it.\nWhat happened: {log_path}',
                                after="The signature stays here. The machine is off, its disk kept until the next run.")
             except BaseException:
                 try:
@@ -199,13 +199,13 @@ def test_version(number):
         machine('reset')
     keep_record(number, {**record, 'done': True})
     if is_test(number):
-        print(f'\nKaijuFlow {number} passed. A Test Version has its signature already.')
+        print(f'\nCodename Kaiju {number} passed. A Test Version has its signature already.')
         return
     try:
         signversion.attach(number)
     except Stop as e:
         raise Stop(str(e), after='It passed, but the signature is not on the draft. Run the same line again.') from None
-    print(f"\nKaijuFlow {number} passed, and the owner's signature is on its draft. The owner can publish it.")
+    print(f"\nCodename Kaiju {number} passed, and the owner's signature is on its draft. The owner can publish it.")
 
 
 def stand_in(number, how):

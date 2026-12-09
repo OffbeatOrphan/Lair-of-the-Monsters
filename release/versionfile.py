@@ -15,6 +15,7 @@ import re
 FILE = 'codename-kaiju-version.json'
 # The fields naming the Release's other files, each `sha256:<64 hex>` of its bytes
 PARTS = {'compose': 'docker-compose.yml', 'helper': 'codename_kaiju.py', 'rescue': 'rescue.py'}
+REPO = 'OffbeatOrphan/Codename-Kaiju'  # where a Version's Release is
 IMAGE = 'ghcr.io/offbeatorphan/codename-kaiju'  # where a Version's Codename Kaiju image is pushed (only by the publishing workflow)
 NUMBER = re.compile(r'^(\d+\.\d+\.\d+)(-test\.\d+)?$')  # 0.1.0, or a Test Version's 0.1.0-test.1: (X.Y.Z, -test.N)
 DIGEST = r'sha256:[0-9a-f]{64}'  # an image's fingerprint
