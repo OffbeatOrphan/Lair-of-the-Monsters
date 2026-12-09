@@ -55,3 +55,16 @@ test('Casualty S01E02 with only Casualty 1900s, another show the lookup knows, k
   assert.deepEqual(names.asked.map(q => [q.name, q.kind]), [['Casualty 1900s', 'series']]);
   assert.match(logs, /Casualty\.1900s\.S01E02\.WEBRip\.x264-ION10.*its name is another title's, "Casualty 1900s" \(TVDB\)/);
 });
+
+const exorcist: FlowTitle = { type: 'movie', name: 'The Exorcist', year: '1973' };
+
+test('an odd name the lookup also gives for the title asked for is kept, and sure', async () => {
+  const names = standIn({ 'Der Exorzist': { verdict: 'asked', name: 'Der Exorzist', service: 'TMDB' } });
+  const rule = ruleOf('tt0070047', exorcist, names);
+  const list = [found('Der.Exorzist.1973.German.1080p.BluRay.AC3.x264-OYHD', 15730469804, ['id:imdb'])];
+  let kept: any[] = [];
+  await captureLogs(async () => { await rule.lookUp(list); kept = rule.keeps(list); });
+  assert.deepEqual(names.asked.map(q => [q.name, q.kind, q.year]), [['Der Exorzist', 'movie', 1973]]);
+  assert.deepEqual(kept.map(r => [r.title, r.flow, r.proof]), [['Der.Exorzist.1973.German.1080p.BluRay.AC3.x264-OYHD', 'sure', 'name lookup']]);
+  assert.match(kept[0].flowWhy, /^TMDB gives its name, "Der Exorzist", for the title; by its name alone: /);
+});
