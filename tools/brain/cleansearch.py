@@ -293,8 +293,10 @@ class _Look:
         low = data.lower()
 
         def where(at):
+            if binary:
+                return place
             line = data.count(b'\n', 0, at) + 1
-            return place if binary else f'{place}:{line}'
+            return f'{place}:{line}'
 
         def by_chance(m):
             if not binary or len(m[0]) >= SHORT:
