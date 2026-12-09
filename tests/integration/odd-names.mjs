@@ -259,6 +259,7 @@ const scenarios = [
       const link = w.backend.addSeries('slowward1900s', title, [{ season: 1, episode: 2, media: mediaFor('slowward1900s') }]);
       w.second.offer(show, [{ title, link, size: 600 * 1024 ** 2 }]);
       w.second.slow(1500);
+      w.news.slow('slowwardright-', 3000); // the hunt is still on its sure Source when the late answer joins it
       w.tvdb.addNamesake(`${name} 1900s`, '2008');
       try {
         const { result: r, lines } = await withLogs(async () => {
@@ -270,7 +271,7 @@ const scenarios = [
         assert.ok(lines.some(l => l.includes('Late answer for series')), 'the late answer came');
         assert.equal(grabbed(w, 'slowward1900s'), 0, 'never grabbed');
         assert.ok(!huntSkipped(lines, title), 'dropped before it joined the hunt');
-      } finally { w.second.slow(0); w.second.offer(show, []); }
+      } finally { w.second.slow(0); w.news.slow('slowwardright-', 0); w.second.offer(show, []); }
     }),
   },
   {
