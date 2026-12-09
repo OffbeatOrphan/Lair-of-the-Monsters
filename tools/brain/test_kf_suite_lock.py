@@ -55,6 +55,7 @@ class SuiteLock(unittest.TestCase):
         self.env = dict(os.environ, HOME=self.home, PATH=':'.join([f'{self.home}/bin', *path]), GIT_CONFIG_GLOBAL='/dev/null',
                         **{f'GIT_{who}_{what}': 'test@example.invalid' for who in ('AUTHOR', 'COMMITTER') for what in ('NAME', 'EMAIL')})
         self.env.pop('KF_REMOTE', None)
+        self.env['KF_RESULTS'] = '0'  # the same files run again and again here; the kept answers' own tests turn it on
         for name, text in (('systemd-run', SYSTEMD_RUN), ('journalctl', '#!/bin/sh\n'), ('kf-remote-test', REMOTE)):
             os.chmod(self.write(f'bin/{name}', text), 0o755)
         self.wt = f'{self.home}/code/wt'
@@ -201,6 +202,117 @@ class SuiteLock(unittest.TestCase):
                 self.write('remote-state', state)
                 self.here(said=said)
                 self.assertEqual(self.asked(), ['--state', f'--if-free {self.sha} -- npm run check'])
+
+    # Kept answers (#793): a pass is kept by the files it tested (the commit's tree) plus the command, and a later run
+    # of the same files reads it instead of running again. Runs go to the test machine unless KF_REMOTE=0 says here.
+
+    def read(self, command='npm run check', env=None):
+        """The run answered from what was kept: one line, nothing run anywhere, a `read` line in the log."""
+        run = self.lock(command, {'KF_RESULTS': '1', **(env or {})})
+        self.assertEqual(run.returncode, 0, run.stderr)
+        self.assertNotIn('ran ', run.stdout)
+        self.assertEqual(self.asked(), [])
+        [said] = run.stdout.splitlines()
+        row = self.log()[-1]
+        self.assertEqual((row[1], row[4], row[9], row[-2], row[-1]), ('read', '0', command, 'read', self.git('rev-parse', 'HEAD')))
+        self.assertEqual(len(row), 13)
+        return said
+
+    def test_the_second_run_on_the_same_files_reads_the_first_ones_pass(self):
+        for env, where in (({}, 'on the test machine'), ({'KF_REMOTE': '0'}, 'on this computer')):
+            with self.subTest(where):
+                self.write(f'code/wt/{where}.txt', where)  # new files
+                self.git('add', '-A')
+                self.git('commit', '-q', '-m', where)
+                self.lock('npm run check', env)
+                self.asked()
+                said = self.read(env=env)
+                self.assertIn(f"npm run check passed on {self.git('rev-parse', '--short', 'HEAD')}", said)
+                self.assertIn(where, said)
+                self.assertRegex(said, r' at \d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ')
+                out = re.search(r'its output: (\S+\.gz)', said)[1]
+                self.assertIn(f"ran {'there' if env == {} else 'here'}: ", subprocess.run(['zcat', out], capture_output=True,
+                                                                                          text=True).stdout)
+
+    def test_a_pass_whose_output_copy_was_deleted_is_read_and_says_so(self):
+        self.ran()
+        gz = re.search(r'its output: (\S+\.gz)', self.read())[1]
+        os.remove(gz)  # as kf_results.py prune does 30 days on (its own tests, test_kf_results.py)
+        said = self.read()
+        self.assertIn('npm run check passed on', said)
+        self.assertIn('its output copy was deleted after 30 days', said)
+        self.assertNotIn('.gz', said)
+
+    def new_files(self, name, text='x'):
+        self.write(f'code/wt/{name}', text)
+        self.git('add', '-A')
+        self.git('commit', '-q', '-m', name)
+        return self.git('rev-parse', 'HEAD')
+
+    def ran(self, command='npm run check', env=None):
+        """The run ran (here or there) instead of reading an answer."""
+        run = self.lock(command, {'KF_RESULTS': '1', **(env or {})})
+        self.assertIn('ran ', run.stdout)
+        self.assertNotEqual(self.log()[-1][1], 'read')
+        self.asked()
+        return run
+
+    def test_another_commit_with_the_same_files_reads_the_same_answer(self):
+        first = self.new_files('a.txt')
+        self.ran()
+        self.git('commit', '-q', '--allow-empty', '-m', 'the same files')
+        self.git('switch', '-q', '-c', 'merged', 'HEAD~1')
+        self.git('merge', '-q', '--no-ff', '-m', 'a merge with the same files', 'work')
+        self.assertIn(f'passed on {first[:7]}', self.read())
+
+    def test_the_command_is_the_key_its_suites_in_any_order(self):
+        self.ran('npm run test:integration -- ui-shell parity-altmount')
+        self.read('npm run test:integration -- parity-altmount ui-shell')
+        self.ran('npm run test:integration -- parity-altmount')
+        self.ran('npm run test:a4')
+
+    def test_a_fail_always_runs_again(self):
+        self.write('remote-code', '1')
+        self.assertEqual(self.ran().returncode, 1)
+        self.assertEqual(self.ran().returncode, 1)
+        os.remove(f'{self.home}/remote-code')
+        self.assertEqual(self.ran().returncode, 0)
+        self.read()
+        with self.subTest('a fail after a pass on the same files: the newest answer counts'):
+            self.write('remote-code', '1')
+            self.assertEqual(self.ran(env={'KF_RESULTS': '0'}).returncode, 1)
+            os.remove(f'{self.home}/remote-code')
+            self.ran()
+            self.read()
+
+    def test_kf_results_0_runs_it_anyway(self):
+        self.ran()
+        self.ran(env={'KF_RESULTS': '0'})
+        self.read()
+
+    def test_uncommitted_changes_are_never_kept_nor_read(self):
+        self.write('code/wt/new.ts', 'x')
+        self.ran()
+        self.ran()
+        os.remove(f'{self.wt}/new.ts')
+        self.ran()  # nothing of the dirty runs was kept
+        self.write('code/wt/new.ts', 'x')
+        self.ran()  # nor is the clean one's pass read
+        os.remove(f'{self.wt}/new.ts')
+        with self.subTest('changed while it ran'):
+            self.write('code/wt/package.json', '{"scripts": {"test:unit": "echo ran here: test:unit; touch made.ts"}}')
+            self.new_files('b.txt')
+            self.ran('npm run test:unit', env={'KF_REMOTE': '0'})
+            os.remove(f'{self.wt}/made.ts')
+            self.ran('npm run test:unit', env={'KF_REMOTE': '0'})
+
+    def test_only_a_suite_that_needs_only_the_commit_is_kept(self):
+        for command in ('npm run check | tail -3', 'npm run check && echo more', 'npm run live'):
+            with self.subTest(command):
+                self.ran(command)
+                self.ran(command)
+        kept = f'{self.home}/.local/share/kf-run/results'
+        self.assertEqual(os.listdir(kept) if os.path.exists(kept) else [], [])
 
 
 if __name__ == '__main__':
