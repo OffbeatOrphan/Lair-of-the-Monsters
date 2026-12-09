@@ -32,6 +32,7 @@ COMPOSE_FILE = versionfile.PARTS['compose']  # the Version's compose file, made 
 PROGRAM_FILE, RESCUE_FILE = versionfile.PARTS['helper'], versionfile.PARTS['rescue']
 
 NOTES = os.path.join('release', 'notes')  # each Version's written notes, <X.Y.Z>.md
+INSTALL_PLACE, REMOVAL_PLACE = '<!-- install line -->', '<!-- removal line -->'  # where the notes want each line
 RESCUE = os.path.join('installer', 'rescue.py')  # the rescue program, with the owner's public keys (spec #574, ADR 0017)
 ED25519 = bytes.fromhex('302a300506032b6570032100')  # how a public key of the signature's kind starts; 32 bytes follow
 
@@ -184,13 +185,31 @@ def written_notes(number, root):
         text = ''
     if not text:
         raise Refused(f"the tagged commit has no {name}, this Version's written notes. Write them first, then tag it again.")
+    if (INSTALL_PLACE in text) != (REMOVAL_PLACE in text):
+        raise Refused(f'{name} says where one of the two lines goes but not the other: put both `{INSTALL_PLACE}` (the install '
+                      f'line) and `{REMOVAL_PLACE}` (the removal line) in it, or neither, then tag it again.')
     return text
 
 
 def release_notes(number, test, written, repo):
-    """The draft's notes: the Version's name, its written text, and how to install it."""
+    """The draft's notes: the Version's name, its written text, and how to install it. When the text says where the two
+    lines go (INSTALL_PLACE and REMOVAL_PLACE, both or neither: written_notes), each is put there in its own code box;
+    otherwise an Install section with both ends the notes."""
+    install, remove = program_lines(repo, versionfile.tag(number))
+    if INSTALL_PLACE in written:
+        keep = '<!-- INSTALLER LINE (spec #565): keep it as it is when changing the notes. -->'
+        body = (written.replace(INSTALL_PLACE, '\n'.join([keep, '```sh', install, '```']))
+                .replace(REMOVAL_PLACE, '\n'.join([keep, '```sh', remove, '```'])))
+        return '\n'.join([f'## {version_title(number, test)}', '', body, ''])
     return '\n'.join([f'## {version_title(number, test)}', '', written, '', '### Install', '',
                       installer_lines(repo, versionfile.tag(number)), ''])
+
+
+def program_lines(repo, tag):
+    """The install line and the removal line of Version tag `tag`, each a command alone (installer_lines says why so)."""
+    url = f'https://github.com/{repo}/releases/download/{tag}/{PROGRAM_FILE}'
+    fetch = f'python3 -I -c "import urllib.request; urllib.request.urlretrieve(\'{url}\', \'{PROGRAM_FILE}\')"'
+    return f'{fetch} && sudo python3 -I {PROGRAM_FILE} install {tag}', f'{fetch} && sudo python3 -I {PROGRAM_FILE} remove'
 
 
 def installer_lines(repo, tag):
@@ -198,15 +217,14 @@ def installer_lines(repo, tag):
     Version's program from its own Release with Python (on every Ubuntu, and all the program needs) and runs it with
     sudo, so a line installs exactly its Version (spec #565, "The two lines"). -I, as in the helper's service: neither
     part imports anything from the terminal's folder, whatever lies there (#706)."""
-    url = f'https://github.com/{repo}/releases/download/{tag}/{PROGRAM_FILE}'
-    fetch = f'python3 -I -c "import urllib.request; urllib.request.urlretrieve(\'{url}\', \'{PROGRAM_FILE}\')"'
+    install, remove = program_lines(repo, tag)
     return '\n'.join([
         "<!-- INSTALLER LINES (spec #565): keep both lines as they are when changing the notes. -->",
         'On Linux with Docker already installed, copy this line into a terminal and type your password when asked:', '',
-        '```sh', f'{fetch} && sudo python3 -I {PROGRAM_FILE} install {tag}', '```', '',
+        '```sh', install, '```', '',
         'To remove Codename: Kaiju, copy this line. It keeps `~/codename-kaiju` with your settings, so the install line puts '
         'Codename: Kaiju back as it was:', '',
-        '```sh', f'{fetch} && sudo python3 -I {PROGRAM_FILE} remove', '```'])
+        '```sh', remove, '```'])
 
 
 def step_draft(env, root, command):

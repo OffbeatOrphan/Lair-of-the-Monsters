@@ -302,6 +302,18 @@ class TagTest(PublishCase):
                     self.assertIn('release/notes/0.1.0.md', said)
                     self.assertEqual([r['id'] for r in github.releases], [7])
 
+    def test_notes_with_only_one_of_the_two_line_places_are_refused(self):
+        """A place for the install line without one for the removal line, or the other way round, would leave a line out
+        of the Release page: refused before the build."""
+        for place in ('<!-- install line -->', '<!-- removal line -->'):
+            self.repo.write('release/notes/0.1.0.md', f'### Install\n\nCopy this:\n\n{place}\n')
+            for step in ('tag', 'draft'):
+                github = FakeGitHub([release(7, 'v0.1.0', draft=True)], {'0.1.0-candidate': DIGEST})
+                code, said, outputs = self.run_step(step, 'v0.1.0', github)
+                self.assertEqual((code, outputs), (1, {}), said)
+                self.assertIn('install line', said)
+                self.assertIn('removal line', said)
+
     def test_drafts_and_other_numbers_do_not_refuse_a_tag(self):
         releases = [release(1, 'v0.1.0', draft=True), release(2, 'v0.1.0-test.1', prerelease=True),
                     release(3, 'v0.0.9')]
@@ -432,9 +444,27 @@ class DraftTest(PublishCase):
             self.assertIn('To remove Codename: Kaiju, copy this line. It keeps `~/codename-kaiju` with your settings, so', notes)
             self.assertEqual(install_lines(notes), [LINE.format(tag=tag, command=f'install {tag}'), LINE.format(tag=tag, command='remove')])
 
-    def test_the_repos_own_notes_of_0_2_0_make_its_draft_with_both_lines(self):
-        """The real release/notes/0.2.0.md, as the tag of 0.2.0 and of its Test Version read it: a heading of its own that
-        the Install section's reader would take for it fails here, not on the owner's Release page."""
+    def test_each_line_goes_where_the_notes_put_its_place(self):
+        """The written notes may say where each line goes (`<!-- install line -->`, `<!-- removal line -->`): each is
+        put there in its own code box, and no Install section is added at the end."""
+        self.repo.write('release/notes/0.1.0.md', '### Install\n\nCopy this:\n\n<!-- install line -->\n\n'
+                                                  '### Removing it\n\nCopy this:\n\n<!-- removal line -->\n\n### Credits\n\nThanks.\n')
+        for tag in ('v0.1.0', 'v0.1.0-test.1'):
+            notes = self.draft(tag)[0]['body']
+            install = notes.index('```sh\n' + LINE.format(tag=tag, command=f'install {tag}') + '\n```')
+            remove = notes.index('```sh\n' + LINE.format(tag=tag, command='remove') + '\n```')
+            self.assertLess(notes.index('### Install'), install)
+            self.assertLess(install, notes.index('### Removing it'))
+            self.assertLess(notes.index('### Removing it'), remove)
+            self.assertLess(remove, notes.index('### Credits'))
+            self.assertEqual(notes.count('### Install'), 1)
+            self.assertEqual(notes.count('```sh'), 2)
+            self.assertNotIn('<!-- install line -->', notes)
+            self.assertNotIn('<!-- removal line -->', notes)
+
+    def test_the_repos_own_notes_of_0_2_0_put_each_line_in_its_section(self):
+        """The real release/notes/0.2.0.md, as the tag of 0.2.0 and of its Test Version read it: the install line in its
+        Install section and the removal line in Removing it; a line left out fails here, not on the owner's Release page."""
         with open(os.path.join(HERE, 'notes', '0.2.0.md'), encoding='utf-8') as f:
             written = f.read()
         self.repo.write('package.json', json.dumps({'name': 'codename-kaiju', 'version': '0.2.0'}))
@@ -443,8 +473,13 @@ class DraftTest(PublishCase):
         self.repo.git('commit', '-q', '-m', '0.2.0')
         for tag, name in (('v0.2.0', 'Codename: Kaiju 0.2.0'), ('v0.2.0-test.1', 'Codename: Kaiju 0.2.0-test.1 (Test Version)')):
             notes = self.draft(tag)[0]['body']
-            self.assertTrue(notes.startswith(f'## {name}\n\n{written.strip()}\n\n### Install\n\n'), notes[:300])
-            self.assertEqual(install_lines(notes), [LINE.format(tag=tag, command=f'install {tag}'), LINE.format(tag=tag, command='remove')])
+            self.assertTrue(notes.startswith(f'## {name}\n\n'), notes[:300])
+            self.assertEqual(re.findall(r'(?m)^```sh\n(.*)\n```$', notes),
+                             [LINE.format(tag=tag, command=f'install {tag}'), LINE.format(tag=tag, command='remove')])
+            install = re.search(r'(?ms)^### Install\n(.*?)(?=^### |\Z)', notes).group(1)
+            removing = re.search(r'(?ms)^### Removing it\n(.*?)(?=^### |\Z)', notes).group(1)
+            self.assertIn(LINE.format(tag=tag, command=f'install {tag}'), install)
+            self.assertIn(LINE.format(tag=tag, command='remove'), removing)
 
     def test_a_version_tag_carries_the_tagged_commits_program_and_both_lines(self):
         made, _ = self.draft('v0.1.0')
