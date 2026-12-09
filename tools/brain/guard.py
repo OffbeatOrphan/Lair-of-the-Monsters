@@ -72,7 +72,6 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # python3 -I leaves it off sys.path
 import appguard  # noqa: E402
 import common  # noqa: E402
-import mainguard  # noqa: E402
 import shellread  # noqa: E402
 
 HOME_SPELLINGS = r'(?:~|\$HOME|\$\{HOME\}|/home/[^/\s]+)'
