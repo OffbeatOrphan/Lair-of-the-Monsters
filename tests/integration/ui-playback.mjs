@@ -34,7 +34,7 @@ const COST = 'Start checking when a title is opened: about 4 indexer downloads e
 const diskWhen = () => JSON.parse(fs.readFileSync(root + '/config/config.json', 'utf8')).play?.whenToResolve;
 // The name check (#746): when odd names are looked up, before the list (the switch on, the default) or at play.
 const NAME_CHECK = 'Check Source names before showing the list';
-const NAME_COST = 'The list can take up to 2 seconds longer the first time a title is opened';
+const NAME_COST = "The list can take up to 2 seconds longer when a title is first opened each day, or while TMDB or TVDB doesn't answer";
 const diskNames = () => JSON.parse(fs.readFileSync(root + '/config/config.json', 'utf8')).play?.oddNamesLookedUp;
 
 let world, browser;
@@ -81,7 +81,7 @@ try {
     assert.equal(diskNames(), 'at-play', 'looked up at play, on disk');
     assert.equal((await apiConfig()).play.oddNamesLookedUp, 'at-play', 'in the settings API');
     assert.equal(diskWhen(), headStartBefore, 'the Head start is as it was');
-    await page.getByText('The list shows at once. Names are checked when a Source is about to play', { exact: false }).waitFor();
+    await page.getByText("The list shows at once, and every Source whose name doesn't fit the title shows “CAUTION: Possible Imposter Title”.", { exact: false }).waitFor();
     await page.reload();
     await sw.waitFor();
     assert.equal(await sw.getAttribute('aria-checked'), 'false', 'still off after a reload');
