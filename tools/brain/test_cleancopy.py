@@ -6,6 +6,7 @@ import sys
 import tempfile
 import unittest
 
+import apppush
 import cleancopy
 import cleansearch
 from test_cleansearch import stand_in_home
@@ -34,7 +35,7 @@ class ThisRepoTest(CopyCase):
             self.assertIn(path, files)
         self.assertEqual([f for f in files if f.startswith(('tools/', '.claude/', 'docs/adr/', 'docs/agents/')) or f in ('CLAUDE.md', 'GLOSSARY.md')], [])
         self.assertNotIn('.github/workflows/altmount-watch.yml', files)
-        self.assertEqual((self.git('status', '--porcelain'), self.git('remote'), os.path.exists(os.path.join(self.app, '.git', 'hooks'))), ('', '', False))
+        self.assertEqual((self.git('status', '--porcelain'), self.git('remote'), os.listdir(os.path.join(self.app, '.git', 'hooks'))), ('', '', ['pre-push']))
         with open(os.path.join(self.app, 'package.json')) as f:
             self.assertNotIn('brain', f.read())
         self.assertEqual(cleancopy.broken_links(self.app), [])
@@ -79,6 +80,17 @@ class FolderTest(CopyCase):
         self.assertEqual(self.git('log', '--format=%s').splitlines(), ['Codename Kaiju 0.2.1', 'Codename Kaiju 0.2.0'])
         self.assertEqual(self.git('rev-parse', 'main^'), first)
         self.assertEqual((sorted(os.listdir(os.path.join(self.app, 'src'))), self.git('status', '--porcelain')), (['a', 'c'], ''))
+
+    def test_each_copy_puts_the_check_before_a_push_in_place(self):
+        """Door 1 (#753): a hook that was changed is made new."""
+        hook = os.path.join(self.app, '.git', 'hooks', 'pre-push')
+        for version in ('0.2.0', '0.2.1'):
+            self.copy(version)
+            with open(hook) as f:
+                self.assertEqual(f.read(), apppush.hook(self.app))
+            self.assertTrue(os.access(hook, os.X_OK))
+            with open(hook, 'w') as f:
+                f.write('#!/bin/sh\n')
 
     def test_a_folder_with_anything_else_in_it_is_left_alone(self):
         self.copy('0.2.0')

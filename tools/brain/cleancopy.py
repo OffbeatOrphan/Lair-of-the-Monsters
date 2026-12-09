@@ -1,5 +1,6 @@
 """Makes the app's clean copy (#718, #752): the app's files at a commit of this repo, as one new commit in the folder that goes
-to the public repo. Then it searches that folder (cleansearch.py). It never pushes and asks GitHub nothing.
+to the public repo. It puts the check before every push in that folder (apppush.py) and searches it (cleansearch.py). It never
+pushes and asks GitHub nothing.
 
     python3 -I tools/brain/cleancopy.py VERSION [--commit C] [--folder F]     0.2.0 or 0.2.0-test.1; the folder is
                                                                               ~/code/Codename-Kaiju unless F names another
@@ -25,6 +26,7 @@ import tempfile
 
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.join(REPO, 'tools', 'brain'))  # python3 -I leaves it off
+import apppush  # noqa: E402
 import cleansearch  # noqa: E402
 
 FOLDER = '~/code/Codename-Kaiju'
@@ -171,6 +173,7 @@ def make(version, commit='HEAD', folder=FOLDER, repo=REPO):
         git(folder, '-c', 'core.autocrlf=false', f'--work-tree={tmp}/app', 'add', '-A', '-f', f'{tmp}/app', env=env)
         tree = git(folder, 'write-tree', env=env).decode().strip()
         made = git(folder, 'commit-tree', tree, *(['-p', base] if base else []), '-m', f'{APP_NAME} {version}', env=env).decode().strip()
+    apppush.install(folder)
     git(folder, 'update-ref', 'refs/heads/main', made)
     git(folder, 'reset', '-q', '--hard')
     return made
