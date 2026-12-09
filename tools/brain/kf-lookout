@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# kf-lookout: look for anything old or private in the app's public repo, and alert the owner (tools/brain/lookout.py has the usage).
+# ~/.local/bin/kf-lookout is a link to this file in the main checkout.
+exec python3 -I "$(dirname "$(readlink -f "$0")")/lookout.py" "$@"
