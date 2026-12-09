@@ -136,5 +136,27 @@ class Store(unittest.TestCase):
         self.assertFalse(os.path.exists(f'{self.home}/.local/share/kf-run'))
 
 
+class DailyTimer(unittest.TestCase):
+    """The user timer that prunes (tools/brain/systemd/, installed by hand): daily, and it runs this store's prune."""
+
+    def unit(self, name):
+        with open(f'{HERE}/systemd/kf-results-prune.{name}') as f:
+            return dict(line.split('=', 1) for line in f.read().splitlines() if '=' in line and not line.startswith('#'))
+
+    def test_the_timer_is_daily_and_catches_up_a_missed_day(self):
+        timer = self.unit('timer')
+        self.assertEqual((timer['OnCalendar'], timer['Persistent'], timer['WantedBy']), ('daily', 'true', 'timers.target'))
+
+    def test_the_service_runs_prune_of_the_main_checkouts_store(self):
+        python, isolated, script, *args = self.unit('service')['ExecStart'].split()
+        self.assertEqual((python, isolated, script, args),
+                         ('/usr/bin/python3', '-I', '%h/code/KaijuFlow/tools/brain/kf_results.py', ['prune']))
+        home = tempfile.TemporaryDirectory()
+        self.addCleanup(home.cleanup)
+        done = subprocess.run([python, isolated, f'{HERE}/kf_results.py', *args], env={**os.environ, 'HOME': home.name},
+                              capture_output=True, text=True)
+        self.assertEqual((done.returncode, done.stderr), (0, ''))
+
+
 if __name__ == '__main__':
     unittest.main()
