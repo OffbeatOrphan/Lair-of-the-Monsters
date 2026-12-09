@@ -1,4 +1,4 @@
-// The start-up check's login when the provider refuses it (#577, #616, #574's review): a 481 or 482 can mean "still in
+// The start-up check's login when the provider refuses it: a 481 or 482 can mean "still in
 // use" in words Codename Kaiju does not know, so it is sent once more, a minute later; one that speaks of a wrong or failed
 // login is sent once only, as more could lock the account.
 import assert from 'node:assert/strict';
@@ -34,7 +34,7 @@ async function start(t: { mock: typeof import('node:test').mock }, ...lines: str
   try {
     const sent: number[] = [];
     let over = false;
-    // Its log lines stay off stdout, or Node's test runner can fail to read this file's results (#354).
+    // Its log lines stay off stdout, or Node's test runner can fail to read this file's results.
     await captureLogs(async () => {
       void startStartupCheck({
         configDir, version: '0.1.2', altmount: async () => ({ ok: true, message: '' }),

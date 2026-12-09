@@ -1,8 +1,8 @@
-// Setup step 3, Try it and install (#328): locked with its reason in words until the provider, the TMDB key and an
-// indexer have passed. Once open, Try it plays a well-known title as a showing with no Player (#391): Codename Kaiju searches
+// Setup step 3, Try it and install: locked with its reason in words until the provider, the TMDB key and an
+// indexer have passed. Once open, Try it plays a well-known title as a showing with no Player: Codename Kaiju searches
 // it, hunts down its list as Pulse Hunt does and waits for the video, then says what it proved. Past the Slow showing's
 // 60 s the server says it is still waiting and the page asks again for the end. Finish setup ends on the Install page.
-// On an installed laptop whose desktop sleeps by itself when plugged in (the install found it, #569), its Install
+// On an installed laptop whose desktop sleeps by itself when plugged in (the install found it), its Install
 // block says in one line how to turn that off.
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { Navigate, useNavigate } from 'react-router';

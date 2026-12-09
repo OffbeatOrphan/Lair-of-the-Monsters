@@ -22,7 +22,7 @@ const ALTMOUNT_REFUSALS = {
 /**
  * AltMount v0.4.0's Stremio episode matcher (`stremioEpisodeSelector.matches`, internal/api/nzb_stremio_handlers.go),
  * for a Source registered with `matchNames`: SxxEyy or NxNN, else a season token plus an episode token. It reads
- * `S0407` as season 40 (#315, kipsilabs/altmount#1096).
+ * `S0407` as season 40 (kipsilabs/altmount#1096).
  */
 function altmountMatches(name, season, episode) {
   let explicit = false;
@@ -55,7 +55,7 @@ export async function createFakeAltmount(listen) {
   let indexerDown = 0; // HTTP status the NZB link answers while the indexer is "down" (0 = serves the NZB)
   const grabs = []; // { tag, asked, answered, closed } per NZB link fetched: the indexer's side of a grab
   const slowGrabs = new Map(); // tag prefix -> ms every NZB link of it waits before answering
-  const stalledGrabs = new Map(); // tag -> a promise: its NZB stops halfway through the body until it resolves (#658)
+  const stalledGrabs = new Map(); // tag -> a promise: its NZB stops halfway through the body until it resolves
   const slowImports = new Map(); // tag prefix -> ms an import of it takes
   const readyAt = new Map(); // tag -> when its slow import is done (one queue item, whoever uploads it)
   let nextQueueId = 1; // real AltMount queue ids are integers
@@ -106,7 +106,7 @@ export async function createFakeAltmount(listen) {
     if (path.endsWith('.nzb')) {
       const tag = path.slice(1, -4);
       const grab = { tag, asked: Date.now(), answered: null };
-      // Another fake indexer fetching the NZB it serves as its own copy (#300) is not a grab of this link.
+      // Another fake indexer fetching the NZB it serves as its own copy is not a grab of this link.
       if (!req.headers['x-fake-copy']) grabs.push(grab);
       res.on('finish', () => { grab.answered = Date.now(); });
       res.on('close', () => { if (grab.answered === null) grab.closed = Date.now(); });
@@ -153,7 +153,7 @@ export async function createFakeAltmount(listen) {
       let file = src.files[0];
       let noMatch = false;
       if (src.files.length > 1 && src.matchNames && fileMatch) {
-        // Real AltMount picks the episode by the file names in the NZB it got (from the subjects, #315).
+        // Real AltMount picks the episode by the file names in the NZB it got (from the subjects).
         if (!season || !episode) return json(400, { error: 'Episode not specified' });
         let matched;
         for (const [, subject, body] of fileMatch[1].matchAll(/<file [^>]*subject="([^"]*)"[^>]*>([\s\S]*?)<\/file>/g)) {
@@ -184,7 +184,7 @@ export async function createFakeAltmount(listen) {
       // AltMount v0.4.0 RAR volume rules: a failed queue item, answered like any other.
       if (fileMatch && rarVolumeCheck(fileMatch[1], volumeOf)) return json(500, { error: 'NZB processing failed' });
       // Articles gone from the news server: real AltMount's import probe fails the queue item
-      // ("fast-fail segment check failed", #189), answered like any failed item.
+      // ("fast-fail segment check failed"), answered like any failed item.
       if (news && fileMatch && [...fileMatch[1].matchAll(/<segment\b[^>]*>([^<]+)<\/segment>/g)].some(m => !news.articles.has(m[1]))) {
         return json(500, { error: 'NZB processing failed' });
       }
@@ -266,9 +266,9 @@ export async function createFakeAltmount(listen) {
       return `${base}/${tag}.nzb`;
     },
     /** Register a movie Source with a second video beside the film (`file`, `besideFile`: their names). As real AltMount
-     *  v0.4.0 does (`listStremioMediaFiles`), the reply offers both, sorted by name (#614). */
+     *  v0.4.0 does (`listStremioMediaFiles`), the reply offers both, sorted by name. */
     addMovieBeside(tag, title, media, file, besideFile, besideMedia) {
-      // A film's size by the NZB's count: real AltMount drops a file named as a sample up to 200 MiB (#624).
+      // A film's size by the NZB's count: real AltMount drops a file named as a sample up to 200 MiB.
       const nzb = this.addMovie(tag, title, media, { file, articleBytes: 1_000_000_000 });
       sources.get(tag).beside = [{ media: besideMedia, path: `/movies/${title}/${besideFile}` }];
       return nzb;
@@ -304,10 +304,10 @@ export async function createFakeAltmount(listen) {
       return nzb;
     },
     /**
-     * Register a stored 7z set Source (#193): a real stored 7z split in volumes (tests/fixtures/archives,
+     * Register a stored 7z set Source: a real stored 7z split in volumes (tests/fixtures/archives,
      * stored-split.7z.001 to .004, from make.sh), posted as `<title>.7z.001` ... in volume order, each
      * part's real bytes cut into three articles (a 7z keeps its header at the end), every article on
-     * the news server. Real AltMount v0.4.0 streams a stored 7z (spec #183, Test 1), so it plays; a
+     * the news server. Real AltMount v0.4.0 streams a stored 7z (Test 1), so it plays; a
      * compressed one is refused (addRefused).
      */
     addSevenZip(tag, title, media) {
@@ -317,7 +317,7 @@ export async function createFakeAltmount(listen) {
      * Register a Source of real archive files (tests/fixtures/archives), posted as `parts` [{ fixture, name }] in that
      * order, each part's bytes cut into three articles, every article on the news server. opts { noEpisodeFile: true }:
      * AltMount imports it and its matcher finds no file for the asked episode, so it answers with no stream, as real
-     * AltMount v0.4.0 did for iVy's Star Wars Clone Wars set and TrashEnthusiast's Rent-a-Girlfriend 7z (#461).
+     * AltMount v0.4.0 did for iVy's Star Wars Clone Wars set and TrashEnthusiast's Rent-a-Girlfriend 7z.
      */
     addArchive(tag, title, media, parts, opts = {}) {
       if (!news) throw new Error('an archive Source needs the news server (useNews)');
@@ -348,7 +348,7 @@ export async function createFakeAltmount(listen) {
       return nzb;
     },
     /**
-     * Register a Source real AltMount v0.4.0 refuses (#184, ADR 0009): its queue
+     * Register a Source real AltMount v0.4.0 refuses: its queue
      * item fails. `kind`: 'compressed-7z', 'scrambled-rar4' or 'disc-image'.
      * `refusal(tag)` gives the reason AltMount logs.
      */
@@ -423,7 +423,7 @@ export async function createFakeAltmount(listen) {
     grabs,
     /** Make every NZB link whose tag starts with prefix wait ms before answering (0 = answer at once). */
     slowGrabs(prefix, ms) { if (ms > 0) slowGrabs.set(prefix, ms); else slowGrabs.delete(prefix); },
-    /** Stall this Source's NZB (#658): every grab gets the headers and half the body, and the rest only once the
+    /** Stall this Source's NZB: every grab gets the headers and half the body, and the rest only once the
      *  returned release() is called. */
     stallGrabs(tag) {
       let release;
@@ -451,7 +451,7 @@ export async function createFakeAltmount(listen) {
       Object.assign(configData, {
         altmountUrl: base, altmountApiKey: API_KEY, altmountCategory: 'codename-kaiju',
       });
-      // The prepare cap is env only (#332), a tuning number: it works only where the dev switch is on (#556).
+      // The prepare cap is env only, a tuning number: it works only where the dev switch is on.
       process.env.ALTMOUNT_PREPARE_TIMEOUT = '20';
     },
   };

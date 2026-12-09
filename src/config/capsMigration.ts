@@ -1,5 +1,5 @@
 /**
- * Caps marked as read (#285, review of #279): caps read since then carry `version` (CAPS_VERSION), and an empty list
+ * Caps marked as read: caps read since then carry `version` (CAPS_VERSION), and an empty list
  * in them is a kind the indexer said is not available (`available="no"`): it is asked by no ID for that kind. Caps saved
  * before hold no version, and the old parser stored caps it could not read (a Newznab <error> sent with HTTP 200, no
  * <searching> block, no supportedParams) as empty lists, so an empty list there means unknown: the indexer is asked by

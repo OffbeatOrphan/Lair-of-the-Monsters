@@ -1,7 +1,7 @@
 /**
  * Stream Count Limit
  *
- * The Results page's "entries per resolution" (#336), applied after sorting so the top-ranked entries of each
+ * The Results page's "entries per resolution", applied after sorting so the top-ranked entries of each
  * resolution stay.
  */
 

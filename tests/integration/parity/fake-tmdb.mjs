@@ -1,4 +1,4 @@
-// Fake TMDB (API v3) for the integration world (spec #369, #378): it answers from replies captured from
+// Fake TMDB (API v3) for the integration world: it answers from replies captured from
 // api.themoviedb.org for the 15 proof titles (tests/fixtures/tmdb/proof-titles.json, `{ path: [status, body] }`), and
 // like TMDB for anything else: an IMDb id it does not know is found nowhere (200, empty results), a title or path it
 // does not hold is TMDB's 404 (status_code 34), a wrong or missing key TMDB's 401 (status_code 7).

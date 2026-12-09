@@ -1,4 +1,4 @@
-"""The publishing workflow's script (#559, spec #554, ADR 0018): everything `.github/workflows/publish-version.yml` does
+"""The publishing workflow's script: everything `.github/workflows/publish-version.yml` does
 but check out, build and push the image. The workflow runs on the owner's Version tag and on a Release being published.
 
     python3 release/publishversion.py tag       # on a tag, before the build: refuse it, or say what to build
@@ -27,12 +27,12 @@ import versionfile  # noqa: E402  (the Version file's format, its one home)
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
 IMAGE = versionfile.IMAGE  # where a Version's Codename Kaiju image is pushed
 COMPOSE_FILE = versionfile.PARTS['compose']  # the Version's compose file, made from the development one (the repo's own)
-# The Installer's program, also the Kaiju Version Helper (spec #565, ADR 0016), and the rescue program (ADR 0017): shipped on
+# The Installer's program, also the Kaiju Version Helper, and the rescue program: shipped on
 # each Version's Release from the tagged commit's installer/
 PROGRAM_FILE, RESCUE_FILE = versionfile.PARTS['helper'], versionfile.PARTS['rescue']
 
 NOTES = os.path.join('release', 'notes')  # each Version's written notes, <X.Y.Z>.md
-RESCUE = os.path.join('installer', 'rescue.py')  # the rescue program, with the owner's public keys (spec #574, ADR 0017)
+RESCUE = os.path.join('installer', 'rescue.py')  # the rescue program, with the owner's public keys
 ED25519 = bytes.fromhex('302a300506032b6570032100')  # how a public key of the signature's kind starts; 32 bytes follow
 
 
@@ -75,7 +75,7 @@ def github_releases(env, command):
 
 
 def refuse_published(number, releases):
-    """Refused when Version `number` has a published Release: a number is spent once published (ADR 0018)."""
+    """Refused when Version `number` has a published Release: a number is spent once published."""
     if any(r['tag_name'] == 'v' + number and not r['draft'] for r in releases):
         raise Refused(f'Version {number} is already published, and a published number is never built again, so a '
                       'Version always means one image. Raise the number in a pull request and tag the new one.')
@@ -91,7 +91,7 @@ def is_public_key(line):
 
 def refuse_without_keys(root):
     """Refused unless the tagged rescue program holds the owner's main and spare key, each one that can be used: without
-    them a laptop with this Version would take no later one (#703)."""
+    them a laptop with this Version would take no later one."""
     path = os.path.join(root, RESCUE)
     keys = runpy.run_path(path)['KEYS'] if os.path.isfile(path) else ()
     if len(set(keys)) < 2 or not all(map(is_public_key, keys)):
@@ -104,7 +104,7 @@ def refuse_all_but_the_owner(env):
     owner = env.get('GITHUB_REPOSITORY_OWNER')
     actors = {env.get('GITHUB_ACTOR'), env.get('GITHUB_TRIGGERING_ACTOR') or env.get('GITHUB_ACTOR')}
     if not owner or actors != {owner}:
-        raise Refused(f"Only the owner publishes a Version (ADR 0018): this run is "
+        raise Refused(f"Only the owner publishes a Version: this run is "
                       f"{' and '.join(sorted(a or 'nobody' for a in actors))}'s, not the repo owner's ({owner}).")
 
 
@@ -155,14 +155,14 @@ def _one(pattern, text, what):
 
 def version_compose(dev, number, codename_kaiju):
     """(the Version's compose file, AltMount's image by fingerprint), made from the development compose file `dev`:
-    project `codename-kaiju` (the everyday Codename Kaiju, ADR 0016), no build line, its own image and AltMount's by
+    project `codename-kaiju` (the everyday Codename Kaiju), no build line, its own image and AltMount's by
     fingerprint (AltMount's pin copied: the AltMount the test copy runs), its development header and its development-only
     comment lines (`# dev: ...`) left out, and the rest as it is."""
     name = _one(r'^name: codename-kaiju-dev$', dev, 'lines `name: codename-kaiju-dev`')
     header = dev[:name.start()].splitlines(keepends=True)
     cut = next((i for i, line in enumerate(header) if line.startswith('# This is the development copy')), len(header))
     head = (f"# Codename Kaiju {number}'s compose file, made by the publishing workflow from the development one:\n"
-            "# Codename Kaiju's and AltMount's images named by fingerprint, exactly the ones this Version's check ran on (ADR 0018).\n")
+            "# Codename Kaiju's and AltMount's images named by fingerprint, exactly the ones this Version's check ran on.\n")
     body = 'name: codename-kaiju' + re.sub(r'(?m)^[ \t]*# dev:.*\n', '', dev[name.end():])
     build = _one(r'^[ \t]+build:.*\n', body, 'build lines')
     body = body[:build.start()] + body[build.end():]
@@ -175,7 +175,7 @@ def version_compose(dev, number, codename_kaiju):
 
 def written_notes(number, root):
     """The notes written for Version `number` (a Test Version has its Version's), or Refused: they are never made from the
-    commits or the pull requests (#754)."""
+    commits or the pull requests."""
     name = os.path.join(NOTES, number.split('-')[0] + '.md')
     try:
         with open(os.path.join(root, name), encoding='utf-8') as f:
@@ -196,12 +196,12 @@ def release_notes(number, test, written, repo):
 def installer_lines(repo, tag):
     """The install line and the removal line of Version tag `tag`, for its notes: each downloads that
     Version's program from its own Release with Python (on every Ubuntu, and all the program needs) and runs it with
-    sudo, so a line installs exactly its Version (spec #565, "The two lines"). -I, as in the helper's service: neither
-    part imports anything from the terminal's folder, whatever lies there (#706)."""
+    sudo, so a line installs exactly its Version ("The two lines"). -I, as in the helper's service: neither
+    part imports anything from the terminal's folder, whatever lies there."""
     url = f'https://github.com/{repo}/releases/download/{tag}/{PROGRAM_FILE}'
     fetch = f'python3 -I -c "import urllib.request; urllib.request.urlretrieve(\'{url}\', \'{PROGRAM_FILE}\')"'
     return '\n'.join([
-        "<!-- INSTALLER LINES (spec #565): keep both lines as they are when changing the notes. -->",
+        "<!-- INSTALLER LINES: keep both lines as they are when changing the notes. -->",
         'On Linux with Docker already installed, copy this line into a terminal and type your password when asked:', '',
         '```sh', f'{fetch} && sudo python3 -I {PROGRAM_FILE} install {tag}', '```', '',
         'To remove Codename Kaiju, copy this line. It keeps `~/codename-kaiju` with your settings, so the install line puts '

@@ -1,4 +1,4 @@
-// The address warning (spec #565, #568): on an installed laptop, when the laptop's address (as Codename Kaiju's helper
+// The address warning: on an installed laptop, when the laptop's address (as Codename Kaiju's helper
 // found it) is not the one a player last reached Codename Kaiju at, the TV's link points to nothing. The Install page and
 // the Status page say so in plain words, with the new link to add on the TV. The server decides (`tvAddress` on
 // /api/install/link, src/routes/install.ts); it says nothing before any player has used Codename Kaiju or without the helper.

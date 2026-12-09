@@ -1,4 +1,4 @@
-// Setup step 2, Connect (#326, #327): the Usenet provider (entered once), the TMDB key, the first indexer and the optional
+// Setup step 2, Connect: the Usenet provider (entered once), the TMDB key, the first indexer and the optional
 // TVDB key, each tested when it is saved. The rail says what this step still needs, from the server.
 import { useState } from 'react';
 import { Navigate } from 'react-router';

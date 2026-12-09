@@ -1,4 +1,4 @@
-// Fake AniList (GraphQL, graphql.anilist.co) for the integration world (spec #369, #378): it answers from calls
+// Fake AniList (GraphQL, graphql.anilist.co) for the integration world: it answers from calls
 // captured from AniList for the 10 anime proof titles (tests/fixtures/anilist/proof-titles.json, each
 // `{ query, variables, status, body }`), and like AniList for anything else.
 // What it serves: `Media(...)` and `Page(...) { media(...) }` with the arguments id, idMal, search, type, format,

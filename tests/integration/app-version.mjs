@@ -1,6 +1,6 @@
-// Codename Kaiju's number (#555, spec #554, ADR 0018): 0.2.0, read from one place. An image built with a number
+// Codename Kaiju's number: 0.2.0, read from one place. An image built with a number
 // carries it (CODENAME_KAIJU_VERSION, set by the Dockerfile from its VERSION build argument; a Test Version's is
-// 0.2.0-test.N), and without one Codename Kaiju says the package's. Indexers see `Codename-Kaiju/<number>` (#489), and the add-on
+// 0.2.0-test.N), and without one Codename Kaiju says the package's. Indexers see `Codename-Kaiju/<number>`, and the add-on
 // manifest and the server's version answers (/health, Status) say the same number.
 // Started the way a check starts it: the real server process (dist/server.js) for its answers, then the play-time world
 // (parity/play-time-world.mjs) with the fake indexer for what an indexer sees. The image's number is read once, at
@@ -91,7 +91,7 @@ const scenarios = [
 ];
 if (stage === 'image') {
   scenarios.push({
-    name: 'CODENAME_KAIJU_USER_AGENT still replaces the whole User-Agent (#334)',
+    name: 'CODENAME_KAIJU_USER_AGENT still replaces the whole User-Agent',
     run: async w => {
       process.env.CODENAME_KAIJU_USER_AGENT = 'Synthetic-Agent/9.9';
       try {

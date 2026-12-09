@@ -5,7 +5,7 @@
  *   - the password of any Usenet provider Codename Kaiju holds (main or block/backup, switched on or not);
  *   - the last resort: a one-time code Codename Kaiju writes to config/reset-code.txt and its log, valid 15 minutes and once,
  *     so it only works for someone who can open the config folder. A new press replaces it.
- * Wrong answers are said in words, with no limit on tries (owner, 2026-12-01, #338).
+ * Wrong answers are said in words, with no limit on tries (owner, 2026-12-01).
  */
 
 import fs from 'fs';

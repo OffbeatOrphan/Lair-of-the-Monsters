@@ -1,4 +1,4 @@
-// Backup indexers (GLOSSARY: Backup indexer; spec #437, #448, ADR 0014): an indexer with its Backup switch on is asked
+// Backup indexers: an indexer with its Backup switch on is asked
 // for a title only when the other indexers found no sure Source the list keeps (only maybes, nothing, an error or
 // "limit reached"). Tested through the one seam of spec #369, the stream list for a title in the play-time world
 // (parity/play-time-world.mjs), and the Play entry pressed on it; the fake indexers record what they were asked.
@@ -76,7 +76,7 @@ const scenarios = [
     run: w => backupAskedAndPlays(w, 'limit', [], { refusal: LIMIT_REACHED, why: 'no answer' }),
   },
   {
-    // A check's order (rules.md "Codename Kaiju is tested in a check's order", #297): Codename Kaiju starts while nothing answers
+    // A check's order (rules.md "Codename Kaiju is tested in a check's order"): Codename Kaiju starts while nothing answers
     // on the backup's address, so its caps fetch at startup fails; then the backup comes up. The first title is found
     // sure by the first indexer, so the backup is not asked; its caps are fetched and kept all the same, as every
     // switched-on indexer's are, and the next title that asks the backup asks it the ways its caps list. Its caps list

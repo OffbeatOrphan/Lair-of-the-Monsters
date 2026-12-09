@@ -20,7 +20,7 @@ test('the configured base URL wins, without a trailing slash', () => {
     { base: 'https://kaiju.example.org', from: 'base-url' });
 });
 
-test("the Installer's helper's address (#567) comes after BASE_URL and a saved address, and before the browser's", () => {
+test("the Installer's helper's address comes after BASE_URL and a saved address, and before the browser's", () => {
   const helperUrl = 'http://192.168.1.20:1338';
   assert.deepEqual(installAddress({ ...facts, inContainer: true, interfaces: container, helperUrl, requestHost: 'localhost:1338' }),
     { base: helperUrl, from: 'helper' });

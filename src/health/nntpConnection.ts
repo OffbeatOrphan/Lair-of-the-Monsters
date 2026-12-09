@@ -40,7 +40,7 @@ class ConnectionLimiter {
   private open = 0;
   private waiters: Array<{ grant: () => void; cancel: () => void }> = [];
   private idle = new Set<() => void>();
-  /** The open peak windows (#379): each keeps the most slots held at once since it opened. */
+  /** The open peak windows: each keeps the most slots held at once since it opened. */
   private windows = new Set<{ peak: number }>();
 
   /** Start keeping the most slots held at once, from what is held now; `close` ends it and gives that peak. */
@@ -206,7 +206,7 @@ function isCertificateError(err: unknown): boolean {
  * A greeting alone doesn't show that Codename Kaiju may read: real providers greet anyone, then answer 480 ("authentication
  * required") to every read until AUTHINFO. So where Codename Kaiju must know without reading an article, a connection with
  * no login reads once, the health check's own STAT, for an article no server holds: only an answer about the article
- * (223 or 430) shows the server serves without a login (spec #323's second review, item 3). Save and test
+ * (223 or 430) shows the server serves without a login. Save and test
  * (usenetLoginTest.ts) and Status's provider check (`proveRead`) ask it. A health check doesn't: its own STATs show it,
  * and articleChecker.ts reads a 480 there as a login the server needs, not a missing article.
  */
@@ -255,7 +255,7 @@ async function openInSlot(provider: NntpProvider, release: () => void, stop: Abo
 }
 
 /**
- * Close `socket` and open a new connection to `provider` in its slot (#463): the slot is never given up, so no one
+ * Close `socket` and open a new connection to `provider` in its slot: the slot is never given up, so no one
  * waiting for one takes it, and the caller never waits for a slot. A socket that already closed has no slot left: the
  * new connection then waits for one, as connectToUsenet's does.
  */
@@ -455,7 +455,7 @@ export class NntpConnectionPool {
 
   /**
    * Close `socket`, one this pool handed out, and hand out a new connection to `provider` in its slot under the cap
-   * (reconnectToUsenet, #463): its caller asks again on another connection without waiting behind anyone for a slot.
+   * (reconnectToUsenet): its caller asks again on another connection without waiting behind anyone for a slot.
    */
   async replace(provider: NntpProvider, socket: NntpSocket): Promise<NntpSocket> {
     this.inUse.delete(socket);
@@ -472,7 +472,7 @@ export class NntpConnectionPool {
   }
 
   /**
-   * Stop the work this pool serves (a Walk that ended, GLOSSARY: Walk): close every connection now, the ones mid-read
+   * Stop the work this pool serves (a Walk that ended): close every connection now, the ones mid-read
    * too, and open no more. A read under way fails; its caller's answer is not wanted.
    */
   stop(): void {

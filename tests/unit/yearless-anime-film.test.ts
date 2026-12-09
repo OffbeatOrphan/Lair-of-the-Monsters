@@ -63,7 +63,7 @@ async function quiet<T>(fn: () => Promise<T>): Promise<T> {
 const saved = { indexers: configData.indexers, searchConfig: configData.searchConfig, devDiagnostics: configData.devDiagnostics };
 after(() => Object.assign(configData, saved));
 beforeEach(() => {
-  configData.searchConfig = {}; // the search switches are fixed (#335); a film's search doesn't ask for packs
+  configData.searchConfig = {}; // the search switches are fixed; a film's search doesn't ask for packs
   configData.devDiagnostics = false;
 });
 

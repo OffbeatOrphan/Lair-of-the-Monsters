@@ -1,6 +1,6 @@
-// The line at the top of every page while a newer Version is out (#576, spec #574): "Codename Kaiju 0.1.2 is out", What
+// The line at the top of every page while a newer Version is out: "Codename Kaiju 0.1.2 is out", What
 // changed, Update now, Not now. While an update is under way, and until Close once it ended, how it goes stands in its
-// place (#578).
+// place.
 import { useState } from 'react';
 import { Button, StateLine } from '@/components/form';
 import { Dialog } from '@/components/Dialog';
@@ -74,7 +74,7 @@ export function UpdateNow({ kind = 'primary' }: { kind?: 'primary' | 'secondary'
   return newest && <StartButton what="update" version={newest.version} kind={kind} />;
 }
 
-/** Back to the Version before, with the settings copied before the update from it (#581). */
+/** Back to the Version before, with the settings copied before the update from it. */
 export function GoBack({ running }: { running: string | null }) {
   const { before, update } = useNewestVersion();
   const repair = useRepairLine();
@@ -115,7 +115,7 @@ function useTryAgain({ retry }: Update): string | null {
   return newest.line ? 'You can try again later with Update now.' : `To try ${retry.to} again, go to the Account page.`;
 }
 
-/** How the update goes, or how it ended; the second try's question while a video plays (#579). */
+/** How the update goes, or how it ended; the second try's question while a video plays. */
 function UpdateLine({ update }: { update: Update }) {
   const { send } = useNewestVersion();
   const more = useTryAgain(update) ?? update.note;

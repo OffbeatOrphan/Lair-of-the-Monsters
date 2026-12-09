@@ -25,7 +25,7 @@ const loose = (names: string[]): F[] => names.map(name => ({ name, segs: 3 }));
 const episodes = (form: (e: string) => string) => ['01', '02', '03', '04', '05', '06', '07', '08'].map(e => form(e));
 
 /** The Play-time check of an NZB of these files for SxxEyy, every article on the fake news server. */
-// Multi-episode files are listed, fixed (#336): there is no switch to run these under both ways.
+// Multi-episode files are listed, fixed: there is no switch to run these under both ways.
 async function check(files: F[], season: number, episode: number) {
   const { url, provider } = await nzbWithNews([...files, ...side()]);
   configData.healthChecks = { ...savedHealthChecks, providers: [provider] } as typeof savedHealthChecks;

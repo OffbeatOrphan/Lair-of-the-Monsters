@@ -1,4 +1,4 @@
-// The Walk's grab of a Release (#300, grabRelease) on a fake indexer: which failure is whose (spec #298's review, P5;
+// The Walk's grab of a Release (grabRelease) on a fake indexer: which failure is whose (spec #298's review, P5;
 // owner, 2026-11-27). A bad NZB is the upload's fault: the whole Release is bad, and no other indexer is asked for it.
 // A link the indexer took down (a 404, or an error payload with code 300) is that indexer's Source alone: the
 // Release's Source on the next indexer is fetched. A refusal (429) names the indexer, and the Source stays alive.

@@ -1,4 +1,4 @@
-// First-time setup through a real browser (seam 1 of spec #323, #326), plus the setup state over HTTP (seam 2).
+// First-time setup through a real browser, plus the setup state over HTTP (seam 2).
 // The real Codename Kaiju server serves the built UI on a fresh install (no user, no provider, no indexer, no TMDB key),
 // runs as with the compose file's built-in AltMount against the stateful fake of AltMount's setup API, and has a fake
 // Usenet provider that checks the login. Headless Chromium, as the stranger, creates the login, enters the provider
@@ -89,7 +89,7 @@ try {
     assert.deepEqual(setupState, {
       passed: { login: true, provider: false, tmdb: false, indexer: false, tvdb: false },
       needed: ['provider', 'tmdb', 'indexer'], installUnlocked: false, finished: false, next: '/setup/connect',
-      desktopSleepsWhenPluggedIn: false, // no Installer's helper's file here (#569)
+      desktopSleepsWhenPluggedIn: false, // no Installer's helper's file here
     });
     assert.equal((await fetch(base + '/api/setup/state')).status, 401, 'the state needs the login');
   });

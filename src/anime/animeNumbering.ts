@@ -1,5 +1,5 @@
 /**
- * An anime episode's numbers (spec #369, #384): the episode counted straight through (fansubs' "One Piece - 1071"), and,
+ * An anime episode's numbers: the episode counted straight through (fansubs' "One Piece - 1071"), and,
  * for a later cour or a season numbered on its own, the anime's own entry with the episode in it (AniDB's numbering:
  * "Spy x Family Part 2 - 02" for TVDB's S01E14), from the Anime-Lists offsets (already downloaded with the offline
  * anime lists). Kaiju Search asks an anime by both from its first search, and Search Flow takes a fit to either as
@@ -9,7 +9,7 @@
 import { getAnimeListsByTvdbId, getManamiByAnidbId } from './animeDatabase.js';
 
 /** An anime's own entry for the requested episode: AniDB's anime (a cour or season of its own), its name (Manami's),
- *  and the episode in it; or, when the Anime-Lists give none, AniList's season entry (`from: 'anilist'`, #385). */
+ *  and the episode in it; or, when the Anime-Lists give none, AniList's season entry (`from: 'anilist'`). */
 export interface OwnNumbering { anidbId?: number; name: string; episode: number; from?: 'manami' | 'anilist' }
 
 export interface AnimeNumbers {
@@ -74,7 +74,7 @@ export function animeNumbers(n: Parameters<typeof absoluteOf>[0] & { tvdbId?: nu
   };
 }
 
-/** An anime's own entry for an episode, as AniList's season pick needs it (#385): how many own entries (seasons and
+/** An anime's own entry for an episode, as AniList's season pick needs it: how many own entries (seasons and
  *  cours, TVDB's specials left out) come before it, and the episode in it. */
 export interface SeasonEntry { before: number; episode: number }
 

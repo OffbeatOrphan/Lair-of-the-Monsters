@@ -29,7 +29,7 @@ test('queue fields inside a stream entry are not the contract', () => {
   assert.equal(readyMediaOf(old, BASE), null);
 });
 
-// AltMount lists a release's videos by name and keeps a sample over 200 MiB, so a sample can come first (#614).
+// AltMount lists a release's videos by name and keeps a sample over 200 MiB, so a sample can come first.
 const offering = (folder: string, ...names: string[]) => JSON.stringify({
   streams: names.map(n => ({ url: url(`/complete/codename-kaiju/${folder}/${n}`), title: n, name: 'AltMount' })),
   _queue_item_id: 7, _queue_status: 'streamable', _cached: false,
@@ -55,7 +55,7 @@ test('a release with "Sample" in its own name is picked from as before', () => {
   assert.equal(picked('The.Sample.2026.1080p', 'The.Sample.2026.1080p.mkv', 'Trailer.mkv'), 'The.Sample.2026.1080p.mkv');
 });
 
-test('a release with "Sample" in its own name is not played from its own sample (#624)', () => {
+test('a release with "Sample" in its own name is not played from its own sample', () => {
   const film = 'The.Sample.2026.1080p-GRP';
   assert.equal(picked(film, `${film}-sample.mkv`, `${film}.mkv`), `${film}.mkv`);
   assert.equal(picked(film, 'grp-sample.mkv', `${film}.mkv`), `${film}.mkv`);

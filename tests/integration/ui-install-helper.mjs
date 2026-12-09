@@ -1,4 +1,4 @@
-// The Install page with the Installer's helper (spec #565, #567), through a real browser (seam 1 of spec #323) and the
+// The Install page with the Installer's helper, through a real browser and the
 // manifest link over HTTP (seam 2). On an installed laptop the helper, outside Docker, writes the laptop's address and
 // Codename Kaiju's port into config/helper.json; Codename Kaiju in its container builds the TV's link from them, with nothing
 // typed. The real Codename Kaiju server is started the way a check starts it (rule "Codename Kaiju is tested in a check's
@@ -48,7 +48,7 @@ const getWithHost = (base, path, host, token) => new Promise((resolve, reject) =
 });
 
 const helperFile = root + '/config/helper.json';
-/** The helper's file as the Installer writes it: the desktop's sleep fact (#566) and the laptop's address (#567). */
+/** The helper's file as the Installer writes it: the desktop's sleep fact and the laptop's address. */
 const writeHelperFile = (facts) => fs.writeFileSync(helperFile, JSON.stringify(facts, null, 2) + '\n');
 
 let world, browser;

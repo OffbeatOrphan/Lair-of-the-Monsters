@@ -17,14 +17,14 @@ const __dirname = path.dirname(__filename);
 export const CONFIG_FILE = path.join(__dirname, '..', '..', 'config', 'config.json');
 /** The Installer's helper's file, beside config.json: the laptop's facts it leaves for Codename Kaiju (src/setup/helperFile.ts). */
 export const HELPER_FILE = path.join(path.dirname(CONFIG_FILE), 'helper.json');
-/** The Kaiju Version Helper's file naming the newest Version, beside config.json (src/setup/newestVersion.ts, #576). */
+/** The Kaiju Version Helper's file naming the newest Version, beside config.json (src/setup/newestVersion.ts). */
 export const NEWEST_VERSION_FILE = path.join(path.dirname(CONFIG_FILE), 'newest-version.json');
-/** The "playing" file, beside config.json: there while a video is being sent (src/play/playingFile.ts, #569). */
+/** The "playing" file, beside config.json: there while a video is being sent (src/play/playingFile.ts). */
 export const PLAYING_FILE = path.join(path.dirname(CONFIG_FILE), 'playing');
 
 export interface ConfigData {
   /**
-   * The dev switch (#280, spec #279): off by default, on in the test copies only.
+   * The dev switch: off by default, on in the test copies only.
    * Every diagnostic line and field goes behind it; with it off, Codename Kaiju logs exactly what a release logs.
    */
   devDiagnostics?: boolean;
@@ -33,12 +33,12 @@ export interface ConfigData {
   altmountApiKey?: string;
   altmountCategory?: string;
   /**
-   * The built-in AltMount's login Codename Kaiju made on first start (#325, ADR 0011), the id of the provider it wrote
+   * The built-in AltMount's login Codename Kaiju made on first start, the id of the provider it wrote
    * there and a digest of what it wrote (AltMount never returns a provider's password). Never sent to the UI.
    */
   altmountBuiltIn?: { username: string; password: string; providerId?: string; providerSig?: string };
   /**
-   * First-time setup (#326): false from the moment a fresh install's login is made until setup ends (#328). An install
+   * First-time setup: false from the moment a fresh install's login is made until setup ends. An install
    * from before #326 never has it, so it counts as set up.
    */
   setupFinished?: boolean;
@@ -52,7 +52,7 @@ export interface ConfigData {
    * "http://192.168.1.20:1337"; never localhost. The address warning compares it with the Install page's link.
    */
   playerAddress?: string;
-  /** The highest Version the owner said Not now to (#576), or that was gone back from (#579): the line on every page comes back only for a higher one. */
+  /** The highest Version the owner said Not now to, or that was gone back from: the line on every page comes back only for a higher one. */
   notNowVersion?: string;
   proxyMode?: 'disabled' | 'http';
   proxyUrl?: string;
@@ -84,7 +84,7 @@ export interface ConfigData {
   // row and merges case-variant indexer rows. Bumps once on update; never
   // runs again.
   staleIndexerStatsCleanupVersion?: number;
-  /** The one-time move to the Head start's whenToResolve has run (#206, headStartMigration.ts). */
+  /** The one-time move to the Head start's whenToResolve has run (headStartMigration.ts). */
   headStartMigrated?: boolean;
 }
 
@@ -106,8 +106,8 @@ function loadConfigFile(): ConfigData {
 }
 
 // Save config to file (atomic: write to .tmp, then rename). The .tmp name is per process: the unit test files run in
-// parallel processes on one config file, and a shared name let one process rename another's .tmp away (ENOENT, #258).
-// The save keeps the owner of the file it replaces (#261): a root test container otherwise left the test copy's
+// parallel processes on one config file, and a shared name let one process rename another's .tmp away (ENOENT).
+// The save keeps the owner of the file it replaces: a root test container otherwise left the test copy's
 // config.json root-owned, and a tool run by its user could no longer write it.
 export function saveConfigFile(data: ConfigData): void {
   const tmpFile = `${CONFIG_FILE}.${process.pid}.tmp`;
@@ -176,7 +176,7 @@ if (!fs.existsSync(CONFIG_FILE)) {
 }
 
 // Log active environment variable overrides at startup: the user settings env can set. The owner's tuning numbers have
-// their own line (tuning.ts, config/index.ts), since they follow the dev switch (#556).
+// their own line (tuning.ts, config/index.ts), since they follow the dev switch.
 const ENV_OVERRIDES: readonly string[] = [
   'CODENAME_KAIJU_USER_AGENT',
   'SEARCH_TIMEOUT',

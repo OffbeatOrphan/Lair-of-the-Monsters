@@ -1,4 +1,4 @@
-// The Big app test on GitHub (tests/integration, #514; .github/workflows/integration-isolated.yml):
+// The Big app test on GitHub (tests/integration; .github/workflows/integration-isolated.yml):
 //   node scripts/big-test.mjs needed <base> <head>   prints "no" when the change touches only docs, our own tools
 //                                                    or what publishes a Version, else "yes"; in doubt (no base, git fails, nothing changed) "yes"
 //   node scripts/big-test.mjs lane <n> <of>          prints the suites lane n of <of> runs; the lanes together run each once

@@ -15,7 +15,7 @@ import { captureLogs } from './capture-logs.ts';
 const savedHealthChecks = configData.healthChecks;
 after(() => { configData.healthChecks = savedHealthChecks; });
 
-/** The Play-time check with its log lines kept off stdout (#354): Node 22's test runner reads a test file's results
+/** The Play-time check with its log lines kept off stdout: Node 22's test runner reads a test file's results
  *  and its plain stdout from one pipe, and plain text next to a result's header can make it fail to read the result
  *  ("Unable to deserialize cloned data"). */
 async function quietCheck(source: Parameters<typeof checkSource>[0]) {
@@ -68,7 +68,7 @@ for (const [what, fixture, video, episodePattern] of [
   });
 }
 
-// What a blocked verdict is remembered for (#203's review): a check that sampled the wanted episode's file of a pack
+// What a blocked verdict is remembered for: a check that sampled the wanted episode's file of a pack
 // of loose videos speaks for that episode only, so the pack is remembered dead for that episode, not for the others.
 test('a pack blocked on its wanted episode says its verdict holds for that episode only', async () => {
   const { result } = await check(PACK, { missing: [S02E06], episodePattern: wanted(2, 6) });

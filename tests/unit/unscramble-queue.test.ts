@@ -1,4 +1,4 @@
-// Unscramble one at a time (#119, ADR 0005): several Sources can be prepared
+// Unscramble one at a time: several Sources can be prepared
 // at once, so at most one Unscramble reads first articles at a time,
 // process-wide, first come first served. Each gets its own time limit from
 // the start of its turn; the prepare budget still covers the wait.
@@ -43,7 +43,7 @@ test('three sets prepared at once: the first one started is Unscrambled inside i
   const [a, b, c] = await Promise.all([top, second, notRar].map(set => unscrambleNzb(set.nzb, [n.provider()], LIMIT_MS, { connections: 12 })));
 
   // Inside its limit: Unscrambled, not timed out by its own limit (sharing the connections would take ~1.5 s). Not
-  // `a.ms < LIMIT_MS`: that clock also counts the time after the set was read, and failed 2 of 20 under load (#354).
+  // `a.ms < LIMIT_MS`: that clock also counts the time after the set was read, and failed 2 of 20 under load.
   assert.equal(a.changed, true, `the top pick should be Unscrambled inside its limit, got ${a.reason} after ${a.ms} ms`);
   assert.ok(a.waitMs < 100, `the first one started does not wait for another Unscramble; waited ${a.waitMs} ms`);
   assert.equal(b.changed, true, `the second pick should be Unscrambled, got ${b.reason} after ${b.ms} ms (waited ${b.waitMs} ms)`);

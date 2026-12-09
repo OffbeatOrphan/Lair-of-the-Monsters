@@ -1,5 +1,5 @@
 /**
- * Episode rename for AltMount (#315 part 2, the owner's pick of 2026-11-30).
+ * Episode rename for AltMount (the owner's pick of 2026-11-30).
  *
  * AltMount v0.4.0's Stremio episode matcher reads `S0407` as season 40, so a
  * season pack of loose videos that names the asked episode only as SSEE / SSEEE
@@ -9,7 +9,7 @@
  * has no extension; v0.4.0's importer/parser), so before upload the pack's
  * episode files are renamed SxxEyy in their subjects (`altMountEpisodeNames`).
  *
- * As with Unscramble (ADR 0005), only file names inside NZB subjects change:
+ * As with Unscramble, only file names inside NZB subjects change:
  * the rest of the NZB text is kept byte for byte.
  */
 

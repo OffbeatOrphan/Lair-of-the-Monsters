@@ -9,7 +9,7 @@ middle and last segment the health check samples.
 
 Run from the repo root: python3 -I tests/fixtures/nzbs/scrub.py <captured.nzb> <fixture.nzb>
 The fixtures here came from the indexer answers recorded on
-2026-11-20 (#189).
+2026-11-20.
 """
 import re
 import sys

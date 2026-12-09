@@ -12,7 +12,7 @@ const EMPTY = `<?xml version="1.0"?><rss version="2.0" xmlns:newznab="http://www
 /** A fake indexer that answers every name search with `body` (`@@STANDIN@@` becomes its own address, as the
  *  stand-in served it), `delayMs` after it was asked (`Infinity`: held until `release()`), and every other query with
  *  an empty answer at once. `answered()` says whether it has answered a name search yet, so a test orders events by
- *  it instead of by the clock (#354). */
+ *  it instead of by the clock. */
 function fakeIndexer(body: string, delayMs = 0) {
   const held: (() => void)[] = [];
   let answered = 0;
@@ -55,7 +55,7 @@ export async function quiet<T>(fn: () => Promise<T>): Promise<T> {
 
 const saved = { indexers: configData.indexers, searchConfig: configData.searchConfig, devDiagnostics: configData.devDiagnostics };
 after(() => Object.assign(configData, saved));
-/** The settings every Kaiju Search test starts from: Newznab, no title lookup keys (the search switches are fixed, #335). */
+/** The settings every Kaiju Search test starts from: Newznab, no title lookup keys (the search switches are fixed). */
 export function plainSettings(): void {
   configData.searchConfig = {};
   configData.devDiagnostics = false;

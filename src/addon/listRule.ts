@@ -1,7 +1,7 @@
 /**
- * What the list keeps (#449, spec #425; grilled in round 1 of `grill-arch-c23.md`): one fixed order, asked by every
+ * What the list keeps (grilled in round 1 of `grill-arch-c23.md`): one fixed order, asked by every
  * place that needs it. The full list, the list served again from the saved search, the early list (Kaiju Search's
- * list deadline, #301), the backup indexers' test (#448), the late Sources and setup's Try it all ask this module;
+ * list deadline, #301), the backup indexers' test, the late Sources and setup's Try it all ask this module;
  * Kaiju Search holds no rule of its own.
  *
  * The order: every Source tagged with its origin, dedup and pre-filter (the remake filter), Search Flow's marks (sure or
@@ -33,17 +33,17 @@ export interface ListFacts {
 export interface ListRule {
   /** The Releases the list keeps, in its order. `logged`: the list's own pass, with its step lines and logs. */
   keeps(found: any[], opts?: { logged?: boolean }): any[];
-  /** Whether the list would keep a sure Source of these: the early list's test and the backup indexers' (#301, #448). */
+  /** Whether the list would keep a sure Source of these: the early list's test and the backup indexers'. */
   holdsSure(found: any[]): boolean;
   /** The Hunt's candidates of what the list keeps. */
   candidates(found: any[]): RegenerationCandidate[];
 }
 
-/** A title's facts as its search keeps them (#449): what the list's order reads (`ListFacts`), and what the list's
+/** A title's facts as its search keeps them: what the list's order reads (`ListFacts`), and what the list's
  *  Streams and play context read. */
 export type TitleFacts = ListFacts & { episodesInSeason?: number; episodeAired?: string; runtime?: number };
 
-/** A title's facts (#449) from its title lookup and its search context: its Search Flow title, the remake filter's, and
+/** A title's facts from its title lookup and its search context: its Search Flow title, the remake filter's, and
  *  what the list's Streams read. */
 export function titleFactsOf(
   titleInfo: Pick<ResolvedTitleInfo, 'hasRemake' | 'episodeName' | 'year' | 'titleYear' | 'episodesInSeason' | 'episodeAired' | 'runtime'>,
@@ -64,7 +64,7 @@ export interface AskedTitle { manifestKey: string; type: string; imdbId: string;
  *  count; the list's Regeneration group keeps it, every play of the list reads it). */
 export interface TitleRule { facts: TitleFacts; play: PlayContext; rule: ListRule }
 
-/** The list's rule for a title (#449): the one maker the list path, Try it and the tests share. */
+/** The list's rule for a title: the one maker the list path, Try it and the tests share. */
 export function listRuleForTitle(asked: AskedTitle, facts: TitleFacts): TitleRule {
   const play = makePlayContext({
     manifestKey: asked.manifestKey, type: asked.type, imdbId: asked.imdbId, season: asked.season, episode: asked.episode,
@@ -87,7 +87,7 @@ function listRule(facts: ListFacts, play: PlayContext): ListRule {
     const live = withoutDead(main, play, logged), livePacks = withoutDead(packs, play, logged);
     const kept = applyUserFilters(live, livePacks, logged ? { timings } : { quiet: true });
     if (logged) {
-      // Step lines (#249): the filters (dead marks and the user's filters) and the sort, apart.
+      // Step lines: the filters (dead marks and the user's filters) and the sort, apart.
       logStep({ step: 'list_filter', ms: performance.now() - filterStart - timings.sortMs, results: main.length + packs.length, kept: kept.length });
       logStep({ step: 'list_sort', ms: timings.sortMs });
     }
@@ -100,7 +100,7 @@ function listRule(facts: ListFacts, play: PlayContext): ListRule {
   };
 }
 
-/** The Releases none of whose Sources carries the Release's dead mark (#300), for this play context. */
+/** The Releases none of whose Sources carries the Release's dead mark, for this play context. */
 function withoutDead(releases: any[], play: PlayContext, logged: boolean): any[] {
   const removed: { title: string; indexer: string }[] = [];
   const live = releases.filter(r => {

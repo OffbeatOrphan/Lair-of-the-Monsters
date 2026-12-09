@@ -45,7 +45,7 @@ function archivePartOf(filename: string): { set: string; order: number } | null 
   // .rar + .r00, .r01, .r02, etc. (old-style)
   const rNN = filename.match(/^(.+)\.r(\d{2,3})$/);
   if (rNN) return { set: rNN[1], order: parseInt(rNN[2]) + 1 }; // +1 so .rar is part 0
-  // Past .r99 the set goes on as .s00, .s01 ... (#617)
+  // Past .r99 the set goes on as .s00, .s01 ...
   const sNN = filename.match(/^(.+)\.s(\d{2})$/);
   if (sNN) return { set: sNN[1], order: parseInt(sNN[2]) + 101 };
   if (filename.endsWith('.rar')) return { set: filename.replace(/\.rar$/, ''), order: 0 };
@@ -59,14 +59,14 @@ function archivePartOf(filename: string): { set: string; order: number } | null 
   if (zipSplit) return { set: zipSplit[1], order: parseInt(zipSplit[2]) };
 
   // Generic split: .001, .002, etc. (including obfuscated hex names), and a Scrambled RAR set's two- and three-digit
-  // names (.10 to .148) as one set: with three digits only, its .10 to .99 made no group (#403)
+  // names (.10 to .148) as one set: with three digits only, its .10 to .99 made no group
   const generic = filename.match(/^(.+)\.(\d{2,3})$/);
   if (generic) return { set: generic[1], order: parseInt(generic[2]) };
 
   return null;
 }
 
-/** The end of a side set's name, beside the main one and with no episode in it: `name.subs.rar`, `name-proof.rar` (#617). */
+/** The end of a side set's name, beside the main one and with no episode in it: `name.subs.rar`, `name-proof.rar`. */
 const SIDE_SET = /[ ._-](?:subs?|vobsubs?|subtitles?|proof|sample)(?:\.(?:7z|zip))?$/;
 /** The most of the other sets' bytes the side sets may have together. A release's own name can end in Multi-Subs too. */
 const SIDE_PART = 1 / 20;
@@ -78,7 +78,7 @@ const bytesOf = (files: NzbFile[]) => files.reduce((sum, f) => sum + f.segments.
 interface ArchiveSet { files: NzbFile[]; /** files with a random name each: their names can't tell one set from several */ random?: boolean }
 
 /**
- * The archive sets the NZB's archive files make (#617): a split set is one, each single archive one, and all files with a
+ * The archive sets the NZB's archive files make: a split set is one, each single archive one, and all files with a
  * random name of their own together one (Parasite's 96 parts; their par2 files can be among them). Subtitle, proof and
  * sample sets, told by their names, are left out when together they are small beside the rest.
  */
@@ -99,8 +99,8 @@ function archiveSets(archiveFiles: NzbFile[]): ArchiveSet[] {
 }
 
 /**
- * True when the file list read from `checked`'s archive is the whole release's, so what it lacks the release lacks
- * (#461 review, #617). Never with several sets, nor when `checked` is a side set's. A 7z lists every file of its set. A
+ * True when the file list read from `checked`'s archive is the whole release's, so what it lacks the release lacks.
+ * Never with several sets, nor when `checked` is a side set's. A 7z lists every file of its set. A
  * RAR part's header names only the file or files that part begins with (64 KB are read), and random names don't say
  * which files are one set: there the list is whole only when the sizes leave no room for another episode, half the
  * smallest listed video's size.

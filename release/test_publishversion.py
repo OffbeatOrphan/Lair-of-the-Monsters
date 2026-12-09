@@ -1,8 +1,8 @@
-"""Tests for the publishing workflow's script (#559, spec #554, ADR 0018): `publishversion.py tag|draft|publish`.
+"""Tests for the publishing workflow's script: `publishversion.py tag|draft|publish`.
 
 Driven as the workflow calls it (`main` with the workflow's env), with a fake GitHub standing in for `gh` (Releases)
 and `docker buildx imagetools` (the registry), at the commands the script sends, on a small made-up repo. Every
-fingerprint and commit here is made up. The Release page's two lines (#571, spec #565) are run
+fingerprint and commit here is made up. The Release page's two lines are run
 as the owner's terminal runs them: the download against the draft's files, then the Installer's program with the
 stand-in laptop of `installer/test_install.py`.
     python3 -I -m unittest discover -s release -p 'test_publishversion.py'
@@ -31,26 +31,26 @@ AM = 'ghcr.io/kipsilabs/altmount@sha256:' + 'e' * 64
 HERE = os.path.dirname(os.path.abspath(__file__))
 INSTALLER = os.path.normpath(os.path.join(HERE, '..', 'installer'))  # the Installer's program and its tests
 sys.path.insert(0, INSTALLER)
-import codename_kaiju  # noqa: E402  the Installer's program (spec #565), as the Release's lines run it
+import codename_kaiju  # noqa: E402  the Installer's program, as the Release's lines run it
 import test_install  # noqa: E402  its stand-in laptop
-import test_signature  # noqa: E402  throwaway keys for the owner's signature (#703)
+import test_signature  # noqa: E402  throwaway keys for the owner's signature
 
 with open(os.path.join(INSTALLER, 'codename_kaiju.py')) as _f:
     PROGRAM = _f.read()  # the repo's own program: the made-up checkout carries it as the tagged commit's
 KEYS = [test_signature.ThrowawayKey().public for _ in range(2)]  # in the made-up checkout, as the owner's main and spare
 # The Release page's two lines, as the owner copies them: each downloads that Version's program from its own Release
 # with Python (already on Ubuntu, and all the program needs), then runs it with sudo, and with -I, so root imports nothing
-# from the terminal's folder (#706).
+# from the terminal's folder.
 LINE = ('python3 -I -c "import urllib.request; urllib.request.urlretrieve(\'https://github.com/OffbeatOrphan/Codename-Kaiju/releases/'
         'download/{tag}/codename_kaiju.py\', \'codename_kaiju.py\')" && sudo python3 -I codename_kaiju.py {command}')
 
-NOTES = '### What is new\n\n- The play starts sooner.\n'  # a Version's written notes (#754)
+NOTES = '### What is new\n\n- The play starts sooner.\n'  # a Version's written notes
 
 # The development compose file's lines the Version's compose file is made from (a cut-down docker-compose.yml)
 DEV_COMPOSE = f"""# Codename Kaiju with its built-in AltMount: `docker compose up -d`, then open http://<this machine>:1337.
 # Settings live in ./config (Codename Kaiju) and ./altmount (AltMount); keep both folders when you upgrade.
 # This is the development copy, built from this folder: project codename-kaiju-dev, image codename-kaiju:dev, so it is never taken for
-# the everyday Codename Kaiju (project codename-kaiju, ADR 0016), whose compose file comes with a Version (#557).
+# the everyday Codename Kaiju (project codename-kaiju), whose compose file comes with a Version.
 name: codename-kaiju-dev
 
 services:
@@ -275,7 +275,7 @@ class TagTest(PublishCase):
             self.assertEqual(outputs, {}, tag)
 
     def test_a_tag_without_the_owners_two_keys_is_refused(self):
-        """A Version whose rescue program lacks them would leave its laptops taking no update ever again (#703)."""
+        """A Version whose rescue program lacks them would leave its laptops taking no update ever again."""
         rsa = test_signature.ThrowawayKey('RSA').public
         for keys in ((), KEYS[:1], (KEYS[0], KEYS[0]), (KEYS[0], ''), (KEYS[0], KEYS[1][:-4]), (KEYS[0], 'é'), (KEYS[0], rsa),
                      (*KEYS, 'x')):
@@ -290,7 +290,7 @@ class TagTest(PublishCase):
         self.assertIn('installer/rescue.py', said)
 
     def test_a_tag_without_written_notes_is_refused(self):
-        """Before the build: the notes are never made from the commits (#754)."""
+        """Before the build: the notes are never made from the commits."""
         path = os.path.join(self.repo.root, 'release', 'notes', '0.1.0.md')
         for text in (' \n', None):
             os.remove(path) if text is None else self.repo.write('release/notes/0.1.0.md', text)
@@ -617,7 +617,7 @@ class WorkflowFileTest(unittest.TestCase):
 
     def test_its_tag_filter_takes_the_two_version_tag_forms_only(self):
         """GitHub's filter patterns (`[0-9]` a character of the range, `+` one or more of what is before it, `*` any run
-        but `/`, `?` one or none; the rest literal), read as GitHub reads them (#554 second review, r2max 12)."""
+        but `/`, `?` one or none; the rest literal), read as GitHub reads them."""
         line = self.block('on')[1]
         self.assertTrue(line.startswith('    tags: ['), line)
         patterns = [p.strip().strip("'\"") for p in line.split('[', 1)[1].rsplit(']', 1)[0].split(',')]

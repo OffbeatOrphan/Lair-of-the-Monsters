@@ -1,4 +1,4 @@
-// The one more try (#579, spec #574, ADR 0017), through a real browser and the settings folder: when the Kaiju Version
+// The one more try, through a real browser and the settings folder: when the Kaiju Version
 // Helper does not take a click within a minute, or the first try did not work, Codename Kaiju fetches a fresh helper, leaves it
 // in config/new-helper/ for the rescue program, and asks "update again to <number>". Once, within an hour of the click,
 // and never while a video plays. Then it stops and says what failed. The real Codename Kaiju server is started the way a check

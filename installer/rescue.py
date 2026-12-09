@@ -1,14 +1,14 @@
-"""The rescue program (spec #574, ADR 0017): the second small program on the laptop, beside the Kaiju Version Helper. Root
+"""The rescue program: the second small program on the laptop, beside the Kaiju Version Helper. Root
 runs it, it does no internet work, and it needs only Python 3's standard library and OpenSSL 3, which Ubuntu has from 22.04 on:
 with an older one no signature can be checked, so nothing is ever taken for signed.
 
     python3 -I rescue.py check <Version file> <signature file>
     python3 -I rescue.py look <the codename-kaiju folder>
 
-check (#703): ends 0 only when the signature is the owner's, over exactly that Version file; 1 when not, and it says so;
+check: ends 0 only when the signature is the owner's, over exactly that Version file; 1 when not, and it says so;
 2 when asked in another form. The files are the caller's own: what comes from Codename Kaiju's folder is read once, and those
 bytes are given to `signed` and then used.
-look (#704): a timer of the service manager starts it once a minute, so it is never stuck and always runs the copy on disk.
+look: a timer of the service manager starts it once a minute, so it is never stuck and always runs the copy on disk.
 It uses nothing of the helper's program: that one may be the broken one.
 """
 import base64
@@ -27,7 +27,7 @@ import time
 USAGE = ('usage: python3 -I rescue.py check <Version file> <signature file>\n'
          '       python3 -I rescue.py look <the codename-kaiju folder>   (as its timer starts it)')
 # The owner's public keys, main and spare: either one's signature is accepted. Each is one line of text, as the
-# owner's signing tool leaves it in a .public file. Not secret. No Version is tagged before both are in (#703).
+# owner's signing tool leaves it in a .public file. Not secret. No Version is tagged before both are in.
 KEYS = (
     'MCowBQYDK2VwAyEAG+CXYb0JGZvyyyXXFKuVsJaJzZESMGi5o+6e9OaFP3U=',  # main
     'MCowBQYDK2VwAyEADD9fYYwNRVaakpUI09iPiDHew+IiITcQitJq8Xkn81Q=',  # spare
@@ -87,7 +87,7 @@ def has_openssl_3():
     return found is not None and int(found[1]) >= 3
 
 
-# --- look (#704). Two jobs: put the last working helper back when a new one does not work, and swap in a helper Codename Kaiju
+# --- look. Two jobs: put the last working helper back when a new one does not work, and swap in a helper Codename Kaiju
 # fetched. The marks and both programs are root's alone; everything in the user's folder is data from outside, read with
 # no link followed and with a size limit, and the bytes checked are the bytes put in.
 PLACE = '/usr/local/lib/codename-kaiju'  # the helper's own folder
@@ -177,7 +177,7 @@ def signs_of_life(laptop):
 
 def put_last_working_back(laptop, mark):
     """The helper put back finds an update's mark as "started": it goes back when the update had begun, and else ends it
-    with nothing changed (#579). A repair's mark goes, as nothing is left to end. Either is done before that helper starts,
+    with nothing changed. A repair's mark goes, as nothing is left to end. Either is done before that helper starts,
     which may be at once; and after it is in place, as a power cut must not leave the new one there with "putBack"."""
     say('The new helper does not work: putting the last working one back')
 
@@ -221,7 +221,7 @@ def end_repair(laptop, config, mark):
 
 def take_new_helper(laptop, config, dead, alive):
     """Puts in the helper in new-helper/. That goes once the helper is in place, with the mark there before: the helper
-    takes no request while it finds one of the two (#580). One that is refused goes at once; a good one stays for the next
+    takes no request while it finds one of the two. One that is refused goes at once; a good one stays for the next
     look only while the helper in place is not alive, so no request ever waits for it. One that could not be swapped in goes
     too: it would stop and start the helper every minute. Codename Kaiju fetches it again when the helper stays silent."""
     try:

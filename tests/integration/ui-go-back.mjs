@@ -1,4 +1,4 @@
-// Go back to the Version before (#581, spec #574, ADR 0017), through a real browser and the settings folder. The Account
+// Go back to the Version before, through a real browser and the settings folder. The Account
 // page offers it while the Kaiju Version Helper names one (`before` in config/helper.json). The click leaves "go back"; the
 // helper puts the settings of before that update back, and tells how it goes with `from` the Version left and `to` the one
 // gone back to. The real Codename Kaiju server is started the way a check starts it, without the helper's files first.

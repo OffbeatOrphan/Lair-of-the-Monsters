@@ -1,5 +1,5 @@
 /**
- * Unscramble (ADR 0005, spec #42).
+ * Unscramble.
  *
  * A Scrambled RAR set is a RAR set whose parts are named only by numbers
  * (`<name>.NN` / `<name>.NNN`) in an order that need not match the real
@@ -12,14 +12,14 @@
  * Only file names inside NZB subjects change: the rest of the NZB text
  * (segments, article ids, sizes, other files, <head>) is kept byte for byte.
  * Unscramble never throws for a Source: anything it can't finish returns the
- * original NZB with a reason, and the Backend decides (ADR 0004).
+ * original NZB with a reason, and the Backend decides.
  *
  * At most one Unscramble reads first articles at a time, process-wide, first
- * come first served (#119): several Sources can be prepared at once, and
+ * come first served: several Sources can be prepared at once, and
  * sharing the connection cap made each one slower than its time limit.
  *
  * Its reads also find a part whose first article is missing, and the set is
- * then not uploaded (#403): AltMount reads each volume's first article when it
+ * then not uploaded: AltMount reads each volume's first article when it
  * imports, and a STAT cannot see one whose body is gone. The Play-time check
  * reads none of them but the one its header read takes (#411: reading them all
  * cost every Scrambled RAR set's check up to 15 s). Every volume read is kept
@@ -36,15 +36,15 @@ import { readRar5VolumeNumber } from './rar5Parser.js';
 
 /** Why the NZB came back unchanged. */
 export type UnscrambleReason =
-  | 'not-scrambled'     // no Scrambled RAR set in the NZB, from names alone (no reads made; a 7z set too, #193)
+  | 'not-scrambled'     // no Scrambled RAR set in the NZB, from names alone (no reads made; a 7z set too)
   | 'no-provider'       // no enabled health-check provider
-  | 'missing-article'   // a part's first article is on no provider: each answered 430 or sent no data, asked twice, then once more after a pause on another connection (#403, #463)
+  | 'missing-article'   // a part's first article is on no provider: each answered 430 or sent no data, asked twice, then once more after a pause on another connection
   | 'read-error'        // a first article couldn't be read (a connection error, or an answer other than 430)
   | 'not-rar5'          // a part isn't RAR5 (RAR4, a 7z set under a hash name, encrypted headers)
   | 'duplicate-volume'  // two parts claim the same volume number
   | 'volume-gap'        // the real volume numbers don't cover 0..N-1
   | 'timeout'           // the time limit ran out first
-  | 'stopped';          // the caller stopped it (its Walk ended, GLOSSARY: Walk): reads cut off, connections closed
+  | 'stopped';          // the caller stopped it (its Walk ended): reads cut off, connections closed
 
 export interface UnscrambleResult {
   /** NZB text to upload: Unscrambled when `changed`, else the original. */
@@ -53,9 +53,9 @@ export interface UnscrambleResult {
   /** Set when unchanged. */
   reason?: UnscrambleReason;
   /** When a part's first article could not be read (missing-article, read-error, not-rar5): which part, the provider,
-   *  and its answer or the error (#403, #404), e.g. `<hash>.19: Newshosting: 430 no such article`. On a timeout, the
+   *  and its answer or the error, e.g. `<hash>.19: Newshosting: 430 no such article`. On a timeout, the
    *  read still under way the longest: `<hash>.19: Newshosting: no answer in 14873 ms` (or `no connection in`, while
-   *  it waited for one), and how many more were under way (#404). */
+   *  it waited for one), and how many more were under way. */
   why?: string;
   /** Parts renamed when `changed`; else parts in number-named groups (0 when there is none). */
   parts: number;
@@ -97,12 +97,12 @@ interface ScrambledSet<P extends NamedFirst = Part> {
   parts: P[];
 }
 
-/** Most time one Unscramble may read, from the start of its turn (#119); the prepare budget still caps it. */
+/** Most time one Unscramble may read, from the start of its turn; the prepare budget still caps it. */
 export const UNSCRAMBLE_TIME_LIMIT_MS = 15000;
 
 /**
  * How long Unscramble waits, after a provider answered a first article 430 (or no data) twice, before it asks once more
- * on another connection (#463). A news server's 430 can last a moment (An Officer and a Spy: 430 twice back to back,
+ * on another connection. A news server's 430 can last a moment (An Officer and a Spy: 430 twice back to back,
  * then every read intact 45 minutes later). The new connection is opened during the pause, so a really missing article
  * costs the pause, or the connection's opening when that takes longer, and one more ask.
  */
@@ -110,14 +110,14 @@ export const MISSING_ASK_AGAIN_PAUSE_MS = 1000;
 
 type ReadFailure = 'missing-article' | 'read-error' | 'not-rar5';
 
-/** Why a first article gave no volume: the failure, and the news server's answer or the error (#403). */
+/** Why a first article gave no volume: the failure, and the news server's answer or the error. */
 interface ReadFailed {
   failure: ReadFailure;
   why: string;
 }
 
 const NUMBER_NAMED = /^(.+)\.(\d{2,3})$/;
-/** A 7z set's parts (`<name>.7z.001` ...): named as 7z, not by numbers alone, so never read (#193). */
+/** A 7z set's parts (`<name>.7z.001` ...): named as 7z, not by numbers alone, so never read. */
 const SEVEN_ZIP_BASE = /\.7z$/i;
 
 /**
@@ -174,7 +174,7 @@ export async function unscrambleNzb(
       for (const set of sets) {
         const outcome = await Promise.race([unscrambleSet(set, reader), timedOut, stopped]);
         if (outcome === 'timeout') {
-          // The read still under way the longest is named (#404): a provider that stopped answering, or one that gave no
+          // The read still under way the longest is named: a provider that stopped answering, or one that gave no
           // connection.
           const why = reader.timeoutWhy();
           return done({ nzb, changed: false, reason: outcome, ...(why ? { why } : {}), parts });
@@ -230,7 +230,7 @@ function takeTurn(maxWaitMs?: number): Promise<(() => void) | null> {
   });
 }
 
-/** Why one set stays as it is: the reason, and for a read that failed, which and how (#403). */
+/** Why one set stays as it is: the reason, and for a read that failed, which and how. */
 interface SetFailed {
   reason: UnscrambleReason;
   why?: string;
@@ -285,7 +285,7 @@ function articleKey(id: string): string {
 /**
  * The volume of a first article read (by an Unscramble, or by the Play-time check's header read), kept as long as the
  * check's NZB is (nzbContentCache, 10 minutes): a read-error's retry, or another prepare of the same Source, reads only
- * what is left (#403). An article never changes; the time limit is for one taken down since.
+ * what is left. An article never changes; the time limit is for one taken down since.
  */
 const VOLUME_MEMORY_MS = 10 * 60 * 1000;
 const VOLUME_MEMORY_MOST = 20000;
@@ -305,9 +305,9 @@ function rememberVolume(messageId: string, volume: number): void {
 }
 
 /**
- * The Play-time check read this first article already, for the archive header (#403): when it is a RAR5 volume, its
+ * The Play-time check read this first article already, for the archive header: when it is a RAR5 volume, its
  * volume serves Unscramble's read after it, so that part's first article is not read twice. The check reads no other
- * part's first article (#411).
+ * part's first article.
  */
 export function noteFirstArticle(messageId: string, data: Buffer): void {
   const volume = readRar5VolumeNumber(data);
@@ -347,7 +347,7 @@ type Answer = { data: Buffer } | { missing: string };
 /**
  * BODY of one article on `socket`, asked up to `times` times while the server says it is missing (430) or sends it with
  * no data (AltMount's "First segment has no data": no volume header to read): a news server's backends can disagree for
- * a moment (#403; AltMount asks a 430 twice too). Its bytes, or why it is missing (the last answer). Any other failure
+ * a moment (AltMount asks a 430 twice too). Its bytes, or why it is missing (the last answer). Any other failure
  * throws (an ArticleAnswerError when the server answered).
  */
 async function ask(socket: net.Socket | tls.TLSSocket, messageId: string, times: number): Promise<Answer> {
@@ -381,13 +381,13 @@ export function xmlEscape(s: string): string {
   return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
-/** One reader's connection, kept from part to part (#411): the provider it is to, and its socket. */
+/** One reader's connection, kept from part to part: the provider it is to, and its socket. */
 interface Held {
   provider?: UsenetProvider;
   socket?: net.Socket | tls.TLSSocket;
 }
 
-/** A read under way (#404): the part, the provider, whether it waits for a connection or for the answer, and since when. */
+/** A read under way: the part, the provider, whether it waits for a connection or for the answer, and since when. */
 interface UnderWay {
   part: string;
   provider: string;
@@ -405,9 +405,9 @@ interface UnderWay {
 class FirstArticleReader {
   private pool = new NntpConnectionPool();
   private inFlight = new Set<net.Socket | tls.TLSSocket>();
-  /** Ends of the pauses under way (#463), cut short by `stop()`. */
+  /** Ends of the pauses under way, cut short by `stop()`. */
   private pauses = new Set<() => void>();
-  /** The reads under way, by the reader (its held connection) that makes each (#404). */
+  /** The reads under way, by the reader (its held connection) that makes each. */
   private reading = new Map<Held, UnderWay>();
   private stopped = false;
 
@@ -418,7 +418,7 @@ class FirstArticleReader {
    * article, a part that isn't RAR5) is the answer at once: the reads under way are not waited for (#411; `stop()` cuts
    * them off), since waiting cost their time and, past the time limit, the fact itself. After a read-error no new part
    * is read, but the reads under way finish, and a fact among them is the answer rather than the read-error, which says
-   * nothing about the post (#403).
+   * nothing about the post.
    */
   async readAll<P extends NamedFirst>(parts: P[]): Promise<Map<P, number> | ReadFailed> {
     const result = new Map<P, number>();
@@ -428,7 +428,7 @@ class FirstArticleReader {
     const factAnswer = new Promise<ReadFailed>(resolve => { factFound = resolve; });
     let next = 0;
     const worker = async () => {
-      // The reader's connection, kept from part to part (#411): given back between parts, a connection is closed
+      // The reader's connection, kept from part to part: given back between parts, a connection is closed
       // whenever anyone waits for one (the Walk's checks, or this Unscramble's other readers), and each part's read then
       // opened a new one and logged in again.
       const held: Held = {};
@@ -452,7 +452,7 @@ class FirstArticleReader {
 
   /**
    * One first article's RAR5 volume number (a volume read in the last 10 minutes is not read again), each provider
-   * asked in turn. Missing only when every provider said so, a 430 or no data, asked twice back to back (#403) and then
+   * asked in turn. Missing only when every provider said so, a 430 or no data, asked twice back to back and then
    * once more after a pause on another connection (#463: a 430 can last a moment). A provider whose read failed (a
    * connection error, or an answer other than 430) makes it a read-error, since that provider may still hold it. Read
    * on the reader's `held` connection to each provider.
@@ -468,13 +468,13 @@ class FirstArticleReader {
     }
   }
 
-  /** The read under way for so long, by which reader (#404): it waits for a connection, then for the answer. */
+  /** The read under way for so long, by which reader: it waits for a connection, then for the answer. */
   private noteUnderWay(held: Held, part: string, provider: UsenetProvider, waits: UnderWay['waits']): void {
     this.reading.set(held, { part, provider: provider.name, waits, since: Date.now() });
   }
 
   /**
-   * The read under way the longest, for a timeout's `why` (#404): `<part>: <provider>: no answer in <ms> ms` (or `no
+   * The read under way the longest, for a timeout's `why`: `<part>: <provider>: no answer in <ms> ms` (or `no
    * connection in`), and how many more were under way. Undefined when none is.
    */
   timeoutWhy(): string | undefined {
@@ -532,7 +532,7 @@ class FirstArticleReader {
   }
 
   /**
-   * The extra ask (#463), after `provider` answered the article missing twice: once more after the pause, on another
+   * The extra ask, after `provider` answered the article missing twice: once more after the pause, on another
    * connection. Any other failure of it (no connection, a cut connection, an answer other than 430) leaves the two
    * asks' answer, the article missing, as before the extra ask ("any other failure behaves as today").
    */
@@ -570,7 +570,7 @@ class FirstArticleReader {
   }
 
   /**
-   * A new connection to `provider` in place of the held one, after the pause (#463): the held one is closed and the new
+   * A new connection to `provider` in place of the held one, after the pause: the held one is closed and the new
    * one opened in its slot under the cap during the pause (NntpConnectionPool.replace), so a check waiting for a slot
    * does not take it and the reader does not wait behind one (ADR 0005, #411: the prepare of the Source being played
    * goes first). It never waits for a slot while it holds one.

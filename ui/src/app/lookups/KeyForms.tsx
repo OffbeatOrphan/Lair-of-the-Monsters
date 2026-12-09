@@ -1,7 +1,7 @@
-// The TMDB and TVDB key forms (#327), for setup's Connect step and the Indexers page's Title lookups: numbered steps to
+// The TMDB and TVDB key forms, for setup's Connect step and the Indexers page's Title lookups: numbered steps to
 // get the key, the key (and for TVDB a subscriber PIN), then one Save and test. Codename Kaiju tests the key and says the
 // result in words beside the button; only a key that works is saved. What was typed stays when the test fails.
-// The key fields carry the search box's targets `tmdb-key` and `tvdb-key` (#339), for the Indexers page's entries.
+// The key fields carry the search box's targets `tmdb-key` and `tvdb-key`, for the Indexers page's entries.
 import { useEffect, useState, type FormEvent } from 'react';
 import { Button, FormFooter, StateLine, TextField, type SaveResult } from '@/components/form';
 import { Steps } from '@/components/Steps';

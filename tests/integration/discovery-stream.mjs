@@ -24,7 +24,7 @@ try {
   const alt=await createFakeAltmount(listen);
   const {config,configData}=await load('config/index');
   alt.configure(configData);
-  // The fake news server holds the Source's articles: it is checked when it is played (#191).
+  // The fake news server holds the Source's articles: it is checked when it is played.
   alt.useNews(await useFakeNews(configData,config));
   const nzbLink=alt.addMovie('fixture',title,media);
   // The indexer: a Newznab search answer naming that link.

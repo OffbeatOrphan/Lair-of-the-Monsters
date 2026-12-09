@@ -1,5 +1,5 @@
-// The Account page's Version part (#576, spec #574): the Version Codename Kaiju runs, and the newer one with its notes, also
-// after Not now; Go back to the Version before (#581); and how the last update went (#578).
+// The Account page's Version part: the Version Codename Kaiju runs, and the newer one with its notes, also
+// after Not now; Go back to the Version before; and how the last update went.
 import { Block } from '@/components/layout';
 import { useVersion } from '@/shell/useVersion';
 import { useNewestVersion } from './newest';

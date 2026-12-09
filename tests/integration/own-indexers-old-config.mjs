@@ -1,5 +1,5 @@
-// Codename Kaiju searches only its own indexers (ADR 0013, spec #437). An old config that still holds settings of a search
-// service Codename Kaiju no longer has (#438) is loaded through Codename Kaiju's start: it starts, logs one line naming
+// Codename Kaiju searches only its own indexers. An old config that still holds settings of a search
+// service Codename Kaiju no longer has is loaded through Codename Kaiju's start: it starts, logs one line naming
 // the fields it dropped, serves the stream list from its own indexer and asks nothing but the loopback fakes, and a
 // later save does not write the fields back (an old page that still sends them included).
 // Tested through the one seam of spec #369, the stream list in the play-time world (parity/play-time-world.mjs).
@@ -19,7 +19,7 @@ const listen = async handler => { const s = http.createServer(handler); await ne
 const configFile = root + '/config/config.json';
 const diskConfig = () => JSON.parse(fs.readFileSync(configFile, 'utf8'));
 // The removed services' settings an old config can hold, switched on with a login, so that an app that still read them would
-// search there: EasyNews (#438), and Prowlarr as the index manager with its synced indexers, NZBHydra's settings beside it (#439).
+// search there: EasyNews, and Prowlarr as the index manager with its synced indexers, NZBHydra's settings beside it.
 // Their addresses are outside loopback: an app that asked them would be caught below.
 const OLD_SERVICE = {
   indexManager: 'prowlarr',

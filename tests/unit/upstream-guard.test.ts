@@ -1,4 +1,4 @@
-// Nothing of Usenet Ultimate is left (#340, the owner's widened guard): the guard refuses upstream's names, links,
+// Nothing of Usenet Ultimate is left (the owner's widened guard): the guard refuses upstream's names, links,
 // support links and crown in any tracked file or file name, upstream's icons and PDFs by their bytes however they are
 // named, and the same in the built output; it lets through only its named allow-list and the archive (docs/upstream/).
 import test from 'node:test';
@@ -101,7 +101,7 @@ test('the built output is checked too: a bundle carrying upstream\'s name fails'
   assert.match(r.out, /ui\/dist\/assets\/a\.js:1/);
 });
 
-test('no built file is allowed: the old-name migration is gone (#444), so its compiled copy is refused too', () => {
+test('no built file is allowed: the old-name migration is gone, so its compiled copy is refused too', () => {
   const old = 'export const OLD_PLAY_KEY = "ultimateFallback";\n';
   const r = guard({ 'dist/config/upstreamNames.js': old, 'dist/play/ultimateFallback.js': old }, true);
   assert.equal(r.status, 1, r.out);

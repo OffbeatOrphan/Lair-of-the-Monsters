@@ -1,7 +1,7 @@
-// The entry style on the Results page (#337, spec #323): one of three ready-made styles for how each entry of the
+// The entry style on the Results page: one of three ready-made styles for how each entry of the
 // stream list reads in a player, picked in the main column as part of the page's draft, with a real-size preview in
 // the rail. The preview is a made-up list written by the server's own builder (GET /api/entry-styles), drawn in a
-// neutral player mock (prototype K): plain greys, not Codename Kaiju's colours and not any real player's look.
+// neutral player mock: plain greys, not Codename Kaiju's colours and not any real player's look.
 import { useEffect, useId, useState } from 'react';
 import { Block, row } from '@/components/layout';
 import { cn } from '@/lib/utils';

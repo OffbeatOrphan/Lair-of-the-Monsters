@@ -1,10 +1,10 @@
 /**
- * What the health check passes (ADR 0009, #184).
+ * What the health check passes.
  *
  * AltMount is Codename Kaiju's one Backend, and the health check passes a Source
  * only when AltMount is shown to stream it: plain video, stored RAR5 (in
  * volume order, hash-named, or put in order by Unscramble at play time), a
- * stored RAR4 set whose parts are properly named (#536) and stored 7z.
+ * stored RAR4 set whose parts are properly named and stored 7z.
  * Everything else is blocked, each case with its own message. Nothing that was
  * not seen to play passes: "proven only".
  */
@@ -23,9 +23,9 @@ const PART_RAR = /^(.+)\.part\d+\.rar$/;
 const OLD_STYLE_PART = /^(.+)\.r\d{2,3}$/;
 
 /**
- * True when the archive files are one RAR set properly named (#536): every one `name.partNN.rar` (any number of
+ * True when the archive files are one RAR set properly named: every one `name.partNN.rar` (any number of
  * digits), or one `name.rar` with the rest `name.rNN`, or a single `name.rar`. Case does not count. A set past `.r99`
- * goes on as `name.sNN`, which no probe covered: unproven, so not properly named here (#530 review).
+ * goes on as `name.sNN`, which no probe covered: unproven, so not properly named here.
  */
 function properlyNamedRarSet(parts: string[]): boolean {
   const names = parts.map(p => p.toLowerCase());
@@ -132,11 +132,11 @@ function withE(name: string, season: number): string {
 }
 
 /**
- * The names a pack's loose videos go up to AltMount with (#315 part 2, the owner's pick of 2026-11-30): when AltMount
+ * The names a pack's loose videos go up to AltMount with (the owner's pick of 2026-11-30): when AltMount
  * v0.4.0 can't find the asked episode in them because they name it only as SSEE / SSEEE (`whyAltMountCannotFindEpisode`),
  * every SSEE / SSEEE token of the asked season is written SxxEyy, and its matcher then reads them; otherwise the names
  * as they are. The Backend uploads the NZB with these names in its subjects (`renameEpisodeFiles`), and the health
- * check judges and samples the pack by them. Lifted with the block when a later AltMount reads SSEE (#1096).
+ * check judges and samples the pack by them. Lifted with the block when a later AltMount reads SSEE.
  */
 export function altMountEpisodeNames(names: string[], season: number, episode: number): string[] {
   if (!whyAltMountCannotFindEpisode(names, season, episode)) return names;
@@ -154,12 +154,12 @@ function episodesAltMountReads(name: string): [number, number][] {
   return out;
 }
 
-/** A folder that holds extras, not episodes: `Extras/...`, `Featurettes/...` (#461). */
+/** A folder that holds extras, not episodes: `Extras/...`, `Featurettes/...`. */
 const EXTRAS_FOLDER = /^(?:extras?|bonus|featurettes?|trailers?|deleted[ ._-]scenes|behind[ ._-]the[ ._-]scenes)$/i;
-/** A file named as an opening or ending without credits: `NCOP`, `NCED2`, `NC OP`, `Creditless` (#461). */
+/** A file named as an opening or ending without credits: `NCOP`, `NCED2`, `NC OP`, `Creditless`. */
 const EXTRA_MARK = /(?:^|[^a-z0-9])(?:nc[ ._-]?(?:op|ed)\d*|creditless)(?![a-z])/i;
 
-/** True when the video file (its path in the release) is named as an extra (#461): marked NCOP / NCED / Creditless, or
+/** True when the video file (its path in the release) is named as an extra: marked NCOP / NCED / Creditless, or
  *  in an extras folder, and naming no episode AltMount's matcher reads. */
 function isExtra(path: string): boolean {
   if (episodesAltMountReads(path).length > 0) return false;
@@ -178,7 +178,7 @@ export type LackedBy = 'pack-of-other-episodes' | 'file-of-other-episodes' | 'ex
 /**
  * Why the asked episode is not in this release (`names`: its video files, loose in the NZB or inside its
  * archive when the list read is the whole release's, `listsWholeRelease`), and which rule says so, or null: AltMount would import it and its matcher find no file for the episode.
- * Refused only on clear evidence (#346, owner's decision of 2026-11-30; tightened by #461, the owner's decision of 2026-12-02):
+ * Refused only on clear evidence (owner's decision of 2026-11-30; tightened by #461, the owner's decision of 2026-12-02):
  * - its files, even a single one, name episodes of the asked season in a form AltMount reads (SxxEyy, NxNN) and none
  *   is the asked one: the 2026 Soul Mate's BLOOM pack, S01E01 to S01E08, for the 2005 telenovela's S01E71; iVy's
  *   Star Wars Clone Wars S01, one file `S01E01-E10` (AltMount reads E01 and E10), for S01E04;

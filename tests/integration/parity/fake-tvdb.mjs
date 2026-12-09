@@ -11,11 +11,11 @@
 // Contract: { url, key, addShow(imdbId, name, episodes[{ season, episode, aired, absolute? }], native?), addNamesake(name, year)
 // (TVDB's search by name finds another show of that name), holdSearch(ms) (its search by name answers that late; 0 at
 // once), hide(imdbId) (TVDB finds no show
-// under it, captured or added, until the returned undo), asked[], logins[] (each login's body) }. TVDB_SUBSCRIBER is a subscriber key that logs in only with its PIN (#327).
+// under it, captured or added, until the returned undo), asked[], logins[] (each login's body) }. TVDB_SUBSCRIBER is a subscriber key that logs in only with its PIN.
 
 const TOKEN = 'synthetic-tvdb-token';
 export const TVDB_KEY = 'synthetic-tvdb-key';
-/** A subscriber ("user-supported") key (#327): TVDB logs it in only with its PIN. */
+/** A subscriber ("user-supported") key: TVDB logs it in only with its PIN. */
 export const TVDB_SUBSCRIBER = { key: 'synthetic-tvdb-subscriber-key', pin: '4242' };
 const PAGE_SIZE = 500;
 
@@ -93,7 +93,7 @@ export async function createFakeTvdb(listen, captures = {}) {
       const show = shows.get(decodeURIComponent(remote[1]));
       return json(200, { status: 'success', data: show ? [{ series: seriesRecord(show) }] : [] });
     }
-    // A search by name (Codename Kaiju's remake detection, #336): the added shows of that name and their namesakes, as TVDB's
+    // A search by name (Codename Kaiju's remake detection): the added shows of that name and their namesakes, as TVDB's
     // SearchResult (its documented layout: no capture holds one, as the key is the owner's); none for any other name.
     if (path === '/v4/search') {
       if (searchHoldMs > 0) await new Promise(r => setTimeout(r, searchHoldMs));

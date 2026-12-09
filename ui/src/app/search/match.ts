@@ -1,4 +1,4 @@
-// Which entries a query finds, and in what order (#339). Every word typed must appear in the entry's label, detail,
+// Which entries a query finds, and in what order. Every word typed must appear in the entry's label, detail,
 // other words or group name. An empty query lists all the pages and actions; a query shows at most MAX_RESULTS. Results come grouped in SEARCH_GROUPS order;
 // within a group, labels that start with the query come first, then the pages' own order.
 import { SEARCH_GROUPS, type SearchEntry, type SearchGroup } from './entries';

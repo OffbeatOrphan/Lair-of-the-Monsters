@@ -1,4 +1,4 @@
-// The fixed User-Agent and Clear cache (#334), through the real server process (dist/server.js) on its own config.
+// The fixed User-Agent and Clear cache, through the real server process (dist/server.js) on its own config.
 // Codename Kaiju sends one fixed User-Agent to an indexer, its own name, whatever an old config's User-Agent page held; the
 // env override CODENAME_KAIJU_USER_AGENT replaces it. The search cache is always on with a fixed time (no setting): a second
 // list of a title is served from the cache, and Status's Clear cache (POST /api/status/clear-cache) makes the next list search again.

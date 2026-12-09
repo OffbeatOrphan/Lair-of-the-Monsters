@@ -3,7 +3,7 @@
  *
  * Ties together the two processing stages:
  *  - deduplicateAndPreFilter: content-only passes (cacheable) — remake filter
- *    (the same upload on several indexers is already one Release, #299).
+ *    (the same upload on several indexers is already one Release).
  *  - applyUserFilters: user-preference passes (re-run on every request) —
  *    URL dedup, hidden resolutions, sort, the per-resolution limit.
  *
@@ -42,7 +42,7 @@ export function deduplicateAndPreFilter(allResults: any[], hasRemake?: boolean, 
  * and appended after sorting but before the limit.
  */
 export function applyUserFilters(results: any[], deprioritizedPacks?: any[], options?: { quiet?: boolean; timings?: { sortMs: number } }): any[] {
-  // The sort's time (#249), handed back so the list's step lines can show the filters and the sort apart.
+  // The sort's time, handed back so the list's step lines can show the filters and the sort apart.
   const sorted = (fn: () => any[]): any[] => {
     const t0 = performance.now();
     try { return fn(); } finally { if (options?.timings) options.timings.sortMs += performance.now() - t0; }
@@ -60,7 +60,7 @@ export function applyUserFilters(results: any[], deprioritizedPacks?: any[], opt
   results = sorted(() => sortResults(results, filterConfig));
   results = [...results, ...filteredDeprioritized];
   results = applyStreamLimits(results, filterConfig);
-  // Printed only for the list's own pass (listRule.ts's logged `keeps`, #449); its other asks are quiet.
+  // Printed only for the list's own pass (listRule.ts's logged `keeps`); its other asks are quiet.
   if (!options?.quiet) {
     console.log(`📊 Returning ${results.length} streams after filtering`);
     if (results.length > 0) {

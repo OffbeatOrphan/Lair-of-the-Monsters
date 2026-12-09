@@ -45,16 +45,16 @@ import { resolveEpisodeCountFromTvdbId, resolveTmdbExternalIds } from '../idReso
 const cache = new NodeCache({ stdTTL: 0 });
 
 /**
- * A slower indexer's answer still out (#301), by search cache key: the list cache holds the fast answer alone until
- * it comes, so a list served from the cache meanwhile takes the late Sources from here (spec #298's review, Codex 2).
+ * A slower indexer's answer still out, by search cache key: the list cache holds the fast answer alone until
+ * it comes, so a list served from the cache meanwhile takes the late Sources from here.
  * Resolves to every indexer's Releases (undefined when it failed); gone once it is cached.
  */
 const pendingLate = new Map<string, Promise<Releases | undefined>>();
 
-/** Releases as Kaiju Search answers them (#299, `mergeReleases`): each with its Source on every indexer that has it. */
+/** Releases as Kaiju Search answers them (`mergeReleases`): each with its Source on every indexer that has it. */
 type Releases = any[];
 
-/** A saved search (#449, answer 4): what Kaiju Search found and the title's facts; a hit runs the list's whole order
+/** A saved search: what Kaiju Search found and the title's facts; a hit runs the list's whole order
  *  again (`listRuleForTitle`), with the dead marks and the viewer's settings of its time. */
 interface SavedSearch { found: Releases; facts: TitleFacts }
 
@@ -171,17 +171,17 @@ async function resolveTitleAndBuildSearchCtx(args: {
     }
   }
 
-  // An anime episode's numbers (#384): counted straight through, and its own cour's (the Anime-Lists offsets of its
+  // An anime episode's numbers: counted straight through, and its own cour's (the Anime-Lists offsets of its
   // TVDB show).
   const showTvdbId = showTvdbIdOf(imdbId, tvdbIdFromRequest, animeResolved);
   const numbers = titleInfo.isAnime && type === 'series'
     ? animeNumbers({ season, episode, absoluteEpisodeNumber: titleInfo.absoluteEpisodeNumber, tvdbPriorSeasonsCount: titleInfo.tvdbPriorSeasonsCount, priorSeasonsEpisodeCount: titleInfo.priorSeasonsEpisodeCount, tvdbId: showTvdbId })
     : undefined;
-  // A later season the Anime-Lists give no own entry for: AniList's season entry in its own numbering (#385).
+  // A later season the Anime-Lists give no own entry for: AniList's season entry in its own numbering.
   const anilistSeason = titleInfo.otherNames.anilistSeason;
   if (numbers && !numbers.own && anilistSeason) numbers.own = { ...anilistSeason, from: 'anilist' };
 
-  // Search memory (#387): the way that found the show's last played Source, its name among the names asked.
+  // Search memory: the way that found the show's last played Source, its name among the names asked.
   const show = type === 'series' ? showOf(imdbId, showTvdbId) : undefined;
   const way = rememberedWay(show);
 
@@ -208,13 +208,13 @@ async function resolveTitleAndBuildSearchCtx(args: {
   return { titleInfo, searchCtx };
 }
 
-/** What the list's `list` step line says of the list (#249, #301): cached or searched, how many Streams, the
- *  indexers it went out without, and whether Kaiju Search asked the backup indexers and why (#448). */
+/** What the list's `list` step line says of the list: cached or searched, how many Streams, the
+ *  indexers it went out without, and whether Kaiju Search asked the backup indexers and why. */
 type ListLine = { cache?: 'hit' | 'miss'; streams?: number; not_waited_for?: string[] } & Partial<BackupFields>;
 
 // Stream handler - called when user wants to watch something
 builder.defineStreamHandler(({ type, id }) => withStepRef(id, async () => {
-  // The list's own step line (#249): the whole request with a trace of the process meanwhile, written after the
+  // The list's own step line: the whole request with a trace of the process meanwhile, written after the
   // answer is handed back (one turn later, so the trace counts the list's last collection and never delays the
   // answer). `cache` says whether the search was cached.
   const t0 = performance.now();
@@ -313,26 +313,26 @@ async function streamList(type: string, id: string, listLine: ListLine): Promise
     const requestManifestKey = requestContext.getStore()?.manifestKey || '';
     const cacheKey = buildSearchCacheKey(requestManifestKey, type, id, config);
 
-    // The Play entry's session for this title. Another title's unfinished Walk ends here, before this list's search (#244).
+    // The Play entry's session for this title. Another title's unfinished Walk ends here, before this list's search.
     listAsked(sessionKeyOf(requestManifestKey, type, imdbId, season, episode));
 
-    // === SHARED: the Head start (#206): the Play entry's check and prepare begin when the list is asked for ===
+    // === SHARED: the Head start: the Play entry's check and prepare begin when the list is asked for ===
     // On-tile-selection turns it off: the Play entry's Walk waits for its press (the lobby in streamHandler.ts).
     const headStartOn = () => isPlayEntryActive() && !!config.play && config.play.whenToResolve !== 'on-tile-selection';
-    // `more`: the whole list's candidates, when a slower indexer is still to answer (#301).
+    // `more`: the whole list's candidates, when a slower indexer is still to answer.
     const startHeadStart = (regenerationCandidates: any[] | undefined, play: PlayContext, more?: Promise<RegenerationCandidate[]>) => {
-      // Head start (#206): the list goes out now; the Play entry's check and prepare begin in the background.
+      // Head start: the list goes out now; the Play entry's check and prepare begin in the background.
       if (headStartOn()) timeStepSync({ step: 'head_start' }, () => headStart(play, regenerationCandidates ?? [], config.play!, more));
     };
 
     // === SHARED: what the list keeps (#449: one rule, `listRuleForTitle`), and the list built from it ===
-    // The list's rule for this title, with its play context (#246): made here, stored with the list's Regeneration
+    // The list's rule for this title, with its play context: made here, stored with the list's Regeneration
     // group, read by every play of it.
     const ruleFor = (facts: TitleFacts): TitleRule => listRuleForTitle({
       manifestKey: requestManifestKey, type, imdbId, season, episode,
       show: type === 'series' ? showOf(imdbId, showTvdbIdOf(imdbId, tvdbIdFromRequest, animeResolved)) : undefined,
     }, facts);
-    // A list's late Sources (#301): the whole answer's candidates, given to the list's Regeneration group (its entries keep
+    // A list's late Sources: the whole answer's candidates, given to the list's Regeneration group (its entries keep
     // their places) and returned for the running Walk. The list's own candidates when the answer failed.
     const lateCandidates = (late: Promise<Releases | undefined>, rule: ListRule,
       regenerationGroupId: string | undefined, regenerationCandidates: RegenerationCandidate[] | undefined): Promise<RegenerationCandidate[]> =>
@@ -344,8 +344,8 @@ async function streamList(type: string, id: string, listLine: ListLine): Promise
       });
 
     // The list's Streams of what Kaiju Search found: what the list keeps (its step lines and logs), built.
-    // No health check here (#191): the list goes out at once, unchecked; each Source is checked when it is about to be
-    // played (Play-time check, #190).
+    // No health check here: the list goes out at once, unchecked; each Source is checked when it is about to be
+    // played (Play-time check).
     const listFrom = (found: Releases, { facts, play, rule }: TitleRule) => {
       const allResults = rule.keeps(found, { logged: true });
       // Build streams (and the list's Regeneration group, written once)
@@ -364,11 +364,11 @@ async function streamList(type: string, id: string, listLine: ListLine): Promise
       if (cached) {
         console.log(`💾 Cache hit for ${type} ${imdbId}`);
 
-        // The list's whole order again, with the current dead marks and settings, and streams built (#449, answer 4)
+        // The list's whole order again, with the current dead marks and settings, and streams built
         const titleRule = ruleFor(cached.facts);
         const { streams, regenerationCandidates, regenerationGroupId } = listFrom(cached.found, titleRule);
 
-        // The cache holds only the fast indexer's answer while a slower one is still out (#301): its Sources join this
+        // The cache holds only the fast indexer's answer while a slower one is still out: its Sources join this
         // list's Regeneration group and its Walk when they come.
         const late = pendingLate.get(cacheKey);
         startHeadStart(regenerationCandidates, titleRule.play, late && lateCandidates(late, titleRule.rule, regenerationGroupId, regenerationCandidates));
@@ -394,7 +394,7 @@ async function streamList(type: string, id: string, listLine: ListLine): Promise
     });
 
     const facts = titleFactsOf(titleInfo, searchCtx);
-    // A source of the title lookup that missed its limit is kept for the title's next request (#382), a replay of this
+    // A source of the title lookup that missed its limit is kept for the title's next request, a replay of this
     // episode too (story 15, r2-5): once its facts are in, this list, asked without them, leaves the cache and is not
     // cached again (an empty one would stay 2.5 h).
     let lateFactsIn = false;
@@ -415,21 +415,21 @@ async function streamList(type: string, id: string, listLine: ListLine): Promise
       }
     };
 
-    // Kaiju Search (#285): every indexer by ID and by name at once. The list goes out as soon as an indexer's answer
-    // holds a sure Source the list keeps (#301, spec #298's review P7), and the backup indexers are asked only when the
-    // others' answers hold none (#448): both ask the list's rule (#449); a slower indexer's Sources come later (`late`).
+    // Kaiju Search: every indexer by ID and by name at once. The list goes out as soon as an indexer's answer
+    // holds a sure Source the list keeps (spec #298's review P7), and the backup indexers are asked only when the
+    // others' answers hold none: both ask the list's rule; a slower indexer's Sources come later (`late`).
     const titleRule = ruleFor(facts);
     const { play, rule } = titleRule;
     const answer = await kaijuSearch(searchCtx, rule);
 
-    // === STEP 3: WHAT THE LIST KEEPS, BUILT (no health check, #191) ===
+    // === STEP 3: WHAT THE LIST KEEPS, BUILT (no health check) ===
     console.log('');
     console.log('═══ Results Processing ' + '═'.repeat(40));
     console.log(`📊 Found ${answer.indexer.length} Release(s) on the indexers`);
     const { streams, regenerationCandidates, regenerationGroupId } = listFrom(answer.indexer, titleRule);
     cacheList(answer.indexer);
 
-    // The backups were not needed (#537): a hunt of this showing whose every sure Source failed asks them then, once.
+    // The backups were not needed: a hunt of this showing whose every sure Source failed asks them then, once.
     // Their answer is every indexer's, kept for the title's next list request and joined to the list's Regeneration group.
     const askBackups = answer.askBackups;
     if (askBackups) {
@@ -443,7 +443,7 @@ async function streamList(type: string, id: string, listLine: ListLine): Promise
     }
 
     if (answer.late) {
-      // Late Sources (#301): every indexer's answer, kept for the next list request of this title (cached; until then
+      // Late Sources: every indexer's answer, kept for the next list request of this title (cached; until then
       // pendingLate, for a list served from the cache meanwhile), given to the running Walk and to the list's Regeneration
       // group (the list's entries keep their places).
       const pending: Promise<Releases | undefined> = answer.late.then(late => {
@@ -460,8 +460,8 @@ async function streamList(type: string, id: string, listLine: ListLine): Promise
       startHeadStart(regenerationCandidates, play);
     }
 
-    // The indexers the list went out without (#301), by name: none when it waited for every one. Whether the backup
-    // indexers were asked, and why (#448): none said when no indexer is a backup, or every one is.
+    // The indexers the list went out without, by name: none when it waited for every one. Whether the backup
+    // indexers were asked, and why: none said when no indexer is a backup, or every one is.
     const backup = answer.backup;
     Object.assign(listLine, {
       cache: 'miss', streams: streams.length, ...(answer.notWaitedFor ? { not_waited_for: answer.notWaitedFor } : {}),
@@ -475,7 +475,7 @@ async function streamList(type: string, id: string, listLine: ListLine): Promise
 }
 
 /**
- * A title's Sources as its list ranks them, top first (setup's Try it, #328, #391): the list's own search and the list's
+ * A title's Sources as its list ranks them, top first (setup's Try it): the list's own search and the list's
  * rule (#449: dedup and pre-filter, Search Flow's marks, dead marks, the viewer's Results filters and sort), waiting for
  * every indexer, and the play context a showing of them hunts in, whose list it is (`manifestKey`). It builds no list,
  * keeps nothing in the search cache and starts no Head start: the caller's hunt follows, offered the backups' later ask.
@@ -487,7 +487,7 @@ export async function findSources(type: 'movie' | 'series', imdbId: string, mani
   const { rule, play } = listRuleForTitle({ manifestKey, type, imdbId }, titleFactsOf(titleInfo, searchCtx));
   const first = await kaijuSearch(searchCtx, rule);
   const answer = first.late ? await first.late : first;
-  // The backups were not needed (#537): the showing's hunt asks them once every sure Source failed, as a Player's does.
+  // The backups were not needed: the showing's hunt asks them once every sure Source failed, as a Player's does.
   const askBackups = answer.askBackups;
   if (askBackups) offerBackups(play.sessionKey, () => askBackups().then(whole => rule.candidates(whole.indexer)));
   return { title: titleInfo.title, year: titleInfo.year, sources: rule.candidates(answer.indexer), play };

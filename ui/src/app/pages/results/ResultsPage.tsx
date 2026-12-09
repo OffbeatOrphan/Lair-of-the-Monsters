@@ -1,6 +1,6 @@
-// The Results page (#336, spec #323): three settings edited as a draft and saved together from the Unsaved changes
+// The Results page: three settings edited as a draft and saved together from the Unsaved changes
 // bar: which resolutions to show, what to prefer in order (up/down buttons or dragging), and how many entries per
-// resolution; and the entry style, with its preview in the rail (#337). Leaving the page without saving keeps the saved
+// resolution; and the entry style, with its preview in the rail. Leaving the page without saving keeps the saved
 // ones.
 import { useEffect, useRef, useState } from 'react';
 import { ArrowDown, ArrowUp, CircleX, GripVertical } from 'lucide-react';

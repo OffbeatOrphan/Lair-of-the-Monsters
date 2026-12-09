@@ -2,7 +2,7 @@
 // ADR 0004, "The walk's grabs": an error payload with any code but 300 is the indexer refusing us, the Source kept.
 // Earlier builds wrote a dead mark for every error payload, as "Indexer returned error: <description>", whatever its
 // code. Those marks say nothing about the Source, so the Source memory drops them when it loads, as it drops the
-// marks an unavailable indexer caused (ADR 0004, Consequences).
+// marks an unavailable indexer caused (Consequences).
 // Run: npm run test:unit
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

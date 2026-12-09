@@ -1,5 +1,5 @@
 /**
- * Setup's Try it (#328, #391; GLOSSARY Try it): a showing with no Player, as a press of Pulse Hunt would be. Codename Kaiju
+ * Setup's Try it (GLOSSARY Try it): a showing with no Player, as a press of Pulse Hunt would be. Codename Kaiju
  * searches a well-known title by itself, as a Player's list would (#449: the list's own rule), and hunts down that list
  * with Pulse Hunt's own hunt (`playEntryFromCandidates`, the same code, not a copy): a few Sources at a time, sure first,
  * the same 30 grabs and refusing-indexer skip; the first healthy Source is handed to AltMount and Try it waits for its
@@ -20,7 +20,7 @@ import { pressOf } from '../status/plays.js';
 import { showingPlayed } from '../play/streamHandler.js';
 import { withStepMark, type ShowingBy } from '../utils/stepTiming.js';
 
-/** The title Try it shows (#391 answer 24): a family film with long lists on every general indexer. */
+/** The title Try it shows: a family film with long lists on every general indexer. */
 export const TRY_TITLE = { type: 'movie' as const, imdbId: 'tt6718170', name: 'The Super Mario Bros. Movie', year: '2023' };
 /** The title as Try it says it before the search names it: "The Super Mario Bros. Movie (2023)". */
 const TRY_TITLE_SHOWN = `${TRY_TITLE.name} (${TRY_TITLE.year})`;
@@ -43,7 +43,7 @@ export interface TryResult {
   /** Past the Slow showing's 60 s with no video yet: ask again (GET) for the answer. */
   waiting?: boolean;
   /** The Source whose video arrived: its release name, indexer, and place in the list the Player gets (1 = the top); no
-   *  place for a backup indexer's Source, asked once every sure Source failed (#537), which that list does not hold. */
+   *  place for a backup indexer's Source, asked once every sure Source failed, which that list does not hold. */
   played?: { title: string; indexer?: string; place?: number };
   /** Sources above it the hunt skipped: their grab failed, their Health check did not pass, AltMount refused them, or
    *  the hunt passed them by (their indexer refused a grab). A maybe it played after, or an opted-out indexer's Source,
@@ -56,7 +56,7 @@ export interface TryResult {
   message: string;
 }
 
-/** Try it's answer past the Slow showing's 60 s, while it still waits for the video (#391 answer 22). */
+/** Try it's answer past the Slow showing's 60 s, while it still waits for the video. */
 export function stillWaiting(): TryResult {
   const title = TRY_TITLE_SHOWN;
   return {
@@ -113,8 +113,8 @@ async function showing(): Promise<TryResult> {
   const hunt = getSessionHunt(play.sessionKey);
   const source = hunt?.source ?? list.find(c => c.title === video.sourceTitle) ?? { title: video.sourceTitle ?? '', indexerName: undefined };
   const recorded = showingPlayed(source, video.videoPath, press, play);
-  // Its place by its link, not its name: two uploads of one release name are two Sources (#617). A Release's Source can
-  // be another indexer's copy (#300). A hunt that did not say its Source is found by name.
+  // Its place by its link, not its name: two uploads of one release name are two Sources. A Release's Source can
+  // be another indexer's copy. A hunt that did not say its Source is found by name.
   const at = hunt
     ? list.findIndex(c => c.nzbUrl === hunt.source.nzbUrl || c.sources?.some(s => s.nzbUrl === hunt.source.nzbUrl))
     : list.findIndex(c => c.title === source.title);

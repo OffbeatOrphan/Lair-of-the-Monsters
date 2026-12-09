@@ -1,5 +1,5 @@
 """Tests for setting up the rescue program beside the helper, its removal, its replacement by an update, and the repair
-line (spec #574, ticket #704), on test_install.py's stand-in laptop, with throwaway keys.
+line, on test_install.py's stand-in laptop, with throwaway keys.
     python3 -I -m unittest discover -s installer -p 'test_rescue_setup.py'
 """
 import configparser
@@ -148,7 +148,7 @@ class TheRepairLine(SetUp):
         self.assertEqual(self.run_program('repair', TAG)[0], 0)
         for kept in ('now/codename-kaiju-version.json', 'before/codename_kaiju.py', 'begun.json'):
             self.assertEqual(self.read(f'{PLACE}/{kept}'), b'{"version": "0.0.9"}')
-        # as after the rescue program's put-back: the helper ends the update rather than carrying it on (#579)
+        # as after the rescue program's put-back: the helper ends the update rather than carrying it on
         mark = json.loads(self.read(f'{PLACE}/hand-over.json'))
         self.assertEqual(mark, {'to': '0.1.0', 'why': 'update', 'started': True, 'putBack': True})
 
@@ -279,7 +279,7 @@ class TheRepairLine(SetUp):
 
 
 class AnUpdateBringsItsRescueProgram(SetUp):
-    """What an update calls once the new Version passed its check (#578)."""
+    """What an update calls once the new Version passed its check."""
 
     def update(self, program, key):
         version = b'{"version": "0.1.2"}'

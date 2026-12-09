@@ -1,4 +1,4 @@
-// Parity suite for the Play-time check (#190, spec #183): Codename Kaiju with Regeneration on, the owner's setup,
+// Parity suite for the Play-time check: Codename Kaiju with Regeneration on, the owner's setup,
 // in the play-time world (parity/play-time-world.mjs). Application modules are real; indexer, news server and
 // Backend are fake.
 import assert from 'node:assert/strict';

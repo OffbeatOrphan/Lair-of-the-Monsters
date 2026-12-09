@@ -9,7 +9,7 @@ export type { RegenerationCandidate } from './types.js';
 // Regeneration groups
 export { createRegenerationGroup, addToRegenerationGroup, getRegenerationGroup, clearRegenerationGroups, regenerationGroupCount } from './regeneration.js';
 
-// Source memory (ready and dead Sources, #247)
+// Source memory (ready and dead Sources)
 export { remember, recall } from './sourceMemory.js';
 
 // Stream cache
@@ -21,7 +21,7 @@ export { getCacheStats, clearStreamCache, clearReadyCache, forgetDeadSources, de
 // The Play entry: its sessions and the adapter that runs its Walk
 export { headStart, listAsked, playEntryFromCandidates, cancelAllPlayEntryWalks, getSessionPromise, hasAnySessions, clearResolvedSessions } from './playEntry.js';
 
-// The backups asked when every sure Source fails (#537)
+// The backups asked when every sure Source fails
 export { offerBackups, backupsOf, clearBackupAsks } from './backupAsk.js';
 
 // Shared utilities

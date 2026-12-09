@@ -1,4 +1,4 @@
-// Process trace (#249): what the whole process did while a piece of work ran (CPU, GC, event loop, heap).
+// Process trace: what the whole process did while a piece of work ran (CPU, GC, event loop, heap).
 // Run: npm run test:unit
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -8,7 +8,7 @@ import { setFlagsFromString } from 'node:v8';
 import { runInNewContext } from 'node:vm';
 import { startProcessTrace } from '../../src/utils/processTrace.ts';
 
-// Hold the loop until the process has used `ms` of CPU (#354): a loop timed by the wall clock gets less CPU than its
+// Hold the loop until the process has used `ms` of CPU: a loop timed by the wall clock gets less CPU than its
 // time when other processes share the cores, and the trace measures CPU.
 const busy = (ms: number) => {
   const from = process.cpuUsage();

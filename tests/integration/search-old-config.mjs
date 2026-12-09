@@ -1,4 +1,4 @@
-// Search with nothing to set (#335): the search switches are fixed at today's defaults and Zyclops is deleted. An old
+// Search with nothing to set: the search switches are fixed at today's defaults and Zyclops is deleted. An old
 // config holding every search switch (each set off its default) and Zyclops (its endpoint and an indexer routed
 // through it) loads, loses them on disk, and searches the same fakes with the same results as a config that never
 // had them: the indexer is asked directly, with the same queries, and the player gets the same stream list. An old
@@ -127,7 +127,7 @@ try {
   assert.equal(d.indexers[0].url, indexer + '/api');
   report.results.push({ id: 'the old config loses the search switches and Zyclops on disk', status: 'pass' });
 
-  // r2: the old Dashboard's "Addon" switch is gone (#341) and nothing in the app sets it again, so an old config with the
+  // r2: the old Dashboard's "Addon" switch is gone and nothing in the app sets it again, so an old config with the
   // addon switched off would empty every list for good. The setting goes like the other deleted ones.
   const off = await search({ ...fresh, addonEnabled: false });
   assert.deepEqual(off.streams, before.streams, 'the player gets the same stream list');

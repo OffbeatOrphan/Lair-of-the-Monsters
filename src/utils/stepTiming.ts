@@ -1,11 +1,11 @@
 /**
- * Step timing (spec #58, ticket #61).
+ * Step timing.
  *
  * One structured log line per step, in one format a tool can parse from
  * `docker logs`: the tag `[KAIJU-STEP] ` followed by a single-line JSON object.
  * Fields: step, source, ms, ok, t (end time, ISO), then ref / title / extras.
  * Lines never carry URLs or keys: callers pass names and numbers only.
- * The dev switch (#280, the `devDiagnostics` setting, off in a release): with it on, every line ends with `dev: true`,
+ * The dev switch (the `devDiagnostics` setting, off in a release): with it on, every line ends with `dev: true`,
  * and diagnostic lines and fields are written only while `devSwitchOn()`; with it off, the lines are exactly a release's.
  */
 import { AsyncLocalStorage } from 'node:async_hooks';
@@ -14,11 +14,11 @@ export const STEP_LOG_TAG = '[KAIJU-STEP]';
 
 export const STEP_NAMES = [
   'indexer_page', 'play_check', 'nzb_fetch', 'unscramble', 'upload', 'import_wait', 'first_byte', 'played', 'play_failed',
-  // The stream list's own steps (#249): the whole request (`list`, with the process trace), then its parts.
+  // The stream list's own steps: the whole request (`list`, with the process trace), then its parts.
   'list', 'list_filter', 'list_sort', 'list_build', 'regeneration_group', 'head_start',
-  // Kaiju Search's lines, dev switch only (#285): one per indexer and way of asking, and one when strict alone leaves nothing.
+  // Kaiju Search's lines, dev switch only: one per indexer and way of asking, and one when strict alone leaves nothing.
   'search',
-  // The video proxy's lines (#770): one per reconnect to AltMount, and one when a video stream ends.
+  // The video proxy's lines: one per reconnect to AltMount, and one when a video stream ends.
   'stream_reconnect', 'stream_end',
 ] as const;
 export type StepName = (typeof STEP_NAMES)[number];
@@ -34,7 +34,7 @@ export interface StepFields {
 }
 
 const refStore = new AsyncLocalStorage<string>();
-/** Whose showing it is when not a Player's (#391): `try-it`, setup's Try it. Its step lines and its Status page entry
+/** Whose showing it is when not a Player's: `try-it`, setup's Try it. Its step lines and its Status page entry
  *  are marked so (`by`). */
 export type ShowingBy = 'try-it';
 
@@ -48,7 +48,7 @@ export function bindDevSwitch(read: () => boolean): void {
   devSwitch = read;
 }
 
-/** Whether the dev switch is on: every diagnostic line and field goes behind it (#280). */
+/** Whether the dev switch is on: every diagnostic line and field goes behind it. */
 export function devSwitchOn(): boolean {
   return devSwitch() === true;
 }
@@ -59,7 +59,7 @@ export function withStepRef<T>(ref: string, fn: () => T): T {
 }
 
 /** Run `fn` with every step line inside it marked as `by`'s (`by: "try-it"`): setup's Try it, a showing with no Player
- *  (#391), so a tool tells its lines from a Player's. */
+ *  , so a tool tells its lines from a Player's. */
 export function withStepMark<T>(by: ShowingBy, fn: () => T): T {
   return byStore.run(by, fn);
 }
@@ -67,7 +67,7 @@ export function withStepMark<T>(by: ShowingBy, fn: () => T): T {
 type StepListener = (rec: Record<string, unknown> & { step: StepName; ms: number }) => void;
 const listeners: StepListener[] = [];
 
-/** Hear every step line as it is written (the Status page's plays, #329). A listener never changes or stops the line. */
+/** Hear every step line as it is written (the Status page's plays). A listener never changes or stops the line. */
 export function onStepLine(listener: StepListener): void {
   listeners.push(listener);
 }
@@ -117,12 +117,12 @@ export function timeStepSync<T>(fields: StepFields, fn: () => T, after?: (result
 }
 
 /**
- * A play's two events (#242), lines with `ms` 0: `played`, a Source's video is served to the player now; `play_failed`,
+ * A play's two events, lines with `ms` 0: `played`, a Source's video is served to the player now; `play_failed`,
  * a Source failed for the play, with Codename Kaiju's reason. Tools that read the log learn a play's top pick and why it
  * failed only from these lines, so the console lines beside them can be reworded freely.
  */
 export function logPlayed(title: string, source: string | undefined, dev: { flow?: string; proof?: string; video?: string; numbers?: unknown[] } = {}): void {
-  // With the dev switch on (#280), Search Flow's mark of the Source played and the name of its video file (#286): the
+  // With the dev switch on, Search Flow's mark of the Source played and the name of its video file: the
   // quick check reads them to offer an allowed word; and an anime episode's numbers, each with its names (#384, #385:
   // counted straight through or in its own cour), by which the quick check judges a release named by its number.
   const extra = devSwitchOn() ? Object.fromEntries(Object.entries(dev).filter(([, v]) => v)) : {};

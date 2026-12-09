@@ -1,5 +1,5 @@
-"""Tests for the update itself, done by the new Version's Kaiju Version Helper (#578, spec #574, "The update", steps 5 to 10),
-and for going back by itself when it fails (#579), on test_hand_over.py's stand-in laptop: a request from Codename Kaiju, A's
+"""Tests for the update itself, done by the new Version's Kaiju Version Helper,
+and for going back by itself when it fails, on test_hand_over.py's stand-in laptop: a request from Codename Kaiju, A's
 helper handing over, B's (this repo's program) doing the update and the real rescue program looking every minute. Docker is a stand-in that holds containers and images; its
 Codename Kaiju answers with its Version's number and writes the start-up check as Codename Kaiju does.
     python3 -I -m unittest discover -s installer -p 'test_update.py'

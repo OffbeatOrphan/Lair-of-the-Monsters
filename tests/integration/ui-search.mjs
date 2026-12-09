@@ -1,4 +1,4 @@
-// The search box at the top of the content (#339, spec #323 "The search box") through a real browser (seam 1): the real
+// The search box at the top of the content through a real browser (seam 1): the real
 // Codename Kaiju server serves the built UI with its fakes on loopback (ui-world/world.mjs), and headless Chromium, as the
 // viewer, opens the box with `/`, Ctrl+K or a click, types, and goes to a result with Enter or a click. Results are
 // grouped (Pages, Indexers, Settings, Actions); a setting's result lands on that setting; a page that isn't built yet

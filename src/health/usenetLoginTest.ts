@@ -1,5 +1,5 @@
 /**
- * Logs in to a Usenet provider once and says what happened in words (#326), for the provider form's Save and test.
+ * Logs in to a Usenet provider once and says what happened in words, for the provider form's Save and test.
  * It opens one connection outside the health checks' connection cap, reads the greeting, sends AUTHINFO when a
  * username is given, and closes. With no username it reads once (NO_LOGIN_READ), since most servers greet anyone and
  * refuse every read until a login. TLS certificates are checked per "Verify TLS certificates".

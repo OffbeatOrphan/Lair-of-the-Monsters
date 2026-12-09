@@ -1,5 +1,5 @@
 /**
- * First-time setup's state (spec #323, #326): which parts have passed, whether Install is unlocked, and the address
+ * First-time setup's state: which parts have passed, whether Install is unlocked, and the address
  * of the first unfinished step, so a reload or a later visit resumes there.
  *
  * It is read from what Codename Kaiju keeps, not stored apart: the settings app saves a connection (provider, TMDB key,
@@ -50,7 +50,7 @@ export function getSetupState(hasLogin: boolean): SetupState {
   return { passed, needed, installUnlocked, finished, next };
 }
 
-/** Setup's last step was reached (#328): from now on `/` opens Status. */
+/** Setup's last step was reached: from now on `/` opens Status. */
 export function markSetupFinished(): void {
   configData.setupFinished = true;
   saveConfigFile(configData);

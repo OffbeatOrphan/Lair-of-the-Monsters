@@ -1,10 +1,10 @@
 /**
- * Title lookup (GLOSSARY: Title lookup; spec #369, #382)
+ * Title lookup
  *
  * What Codename Kaiju learns about a requested title before Kaiju Search asks the indexers, from its IMDb or TVDB id: its
  * name and other names, year, episode counts and numbers, and whether it is anime. Cinemeta, TVDB and TMDB are asked
  * at once, each within a fixed 2 s, each fact from the best source that answered; for an anime, AniList too, once TMDB
- * names its original title (#385).
+ * names its original title.
  */
 
 import axios from 'axios';
@@ -37,9 +37,9 @@ export interface ResolvedTitleInfo {
   absoluteEpisodeNumber?: number;
   /** Cumulative episode count across prior aired seasons from TVDB (excludes S0 specials). Tier-2 source when canonical isn't set. */
   tvdbPriorSeasonsCount?: number;
-  /** The title's Other names (GLOSSARY; spec #369, "Its result grows"): one ordered list, each name tagged with where
-   *  it came from (what found a Source names it, #380; Search memory keeps it with the name, #387) and how Kaiju Search
-   *  asks by it, and beside it whether they are asked at once and an anime's later season as AniList names it (#385). */
+  /** The title's Other names ("Its result grows"): one ordered list, each name tagged with where
+   *  it came from (what found a Source names it; Search memory keeps it with the name) and how Kaiju Search
+   *  asks by it, and beside it whether they are asked at once and an anime's later season as AniList names it. */
   otherNames: OtherNames;
   /** Whether this content is detected as anime (Animation + Japan) */
   isAnime: boolean;
@@ -53,13 +53,13 @@ export interface ResolvedTitleInfo {
   titleYear?: string;
   /** Air date of the targeted episode in `YYYY-MM-DD` form, when TVDB has it. Used by the alias fallback to send date-formatted queries (e.g. `Jimmy Fallon 2024.05.21`) for shows whose releases are dated rather than season/episode-numbered. */
   episodeAired?: string;
-  /** When a source of this lookup missed its limit (#382): resolves once each has answered or failed, true when one
+  /** When a source of this lookup missed its limit: resolves once each has answered or failed, true when one
    *  brought facts, which are kept for the title's next request; a list asked without them is then searched again
    *  (story 15, r2-5). */
   lateFacts?: Promise<boolean>;
 }
 
-/** The Title lookup's limit per source (spec #369, #382): a fixed value, no setting. */
+/** The Title lookup's limit per source: a fixed value, no setting. */
 const LOOKUP_LIMIT_MS = 2000;
 
 /** Answers that came after their limit, kept for the title's next request (24 h, as the lookups' own caches). */
@@ -90,7 +90,7 @@ function startAsk<T>(source: string, key: string, id: string, ask: () => Promise
   return started;
 }
 
-/** The sources of one title lookup that missed their limit (#382), and each one's answer: true when it brought facts. */
+/** The sources of one title lookup that missed their limit, and each one's answer: true when it brought facts. */
 interface Missed { sources: Set<string>; answers: Promise<boolean>[] }
 
 /**
@@ -159,23 +159,23 @@ function cinemetaFacts(meta: any, imdbId: string, season?: number): CinemetaFact
 }
 
 /** What TMDB gives a title: its name, year and original title, for a film its runtime and premiere year, and its
- *  alternative titles (a film's always; a show's when it is foreign, #386, an anime's too, #383). */
+ *  alternative titles (a film's always; a show's when it is foreign, an anime's too). */
 interface TmdbFacts { title?: string; year?: string; original?: TmdbOriginal; runtime?: number; premiereYear?: string; alternativeTitles?: string[] }
 
-/** Where each other name of an anime or a foreign title came from (#380), once its names are ranked (#383, #386): the
+/** Where each other name of an anime or a foreign title came from, once its names are ranked: the
  *  ranked names' places, the asked ones first, in place of every name before. */
 function rankedOrigins(origins: Record<string, NameFrom>, asked: OtherName[], known: OtherName[]): void {
   for (const name of Object.keys(origins)) delete origins[name];
   for (const n of [...asked, ...known]) if (!(n.name in origins)) origins[n.name] = n.from;
 }
 
-/** Whether TMDB's original title is in another language than English: the title is foreign (#386). */
+/** Whether TMDB's original title is in another language than English: the title is foreign. */
 const isForeign = (original: TmdbOriginal | undefined): boolean => !!original?.language && original.language !== 'en';
 
 async function askTmdb(type: string, imdbId: string): Promise<TmdbFacts | null> {
   if (type !== 'movie') {
     const named = await resolveTitleFromTmdb(imdbId, 'series');
-    // A foreign show's alternative titles, in case TVDB gives no answer (#386), and an anime's, among its other names
+    // A foreign show's alternative titles, in case TVDB gives no answer, and an anime's, among its other names
     // (#383: TMDB's names are no longer skipped for anime; an anime's original language is Japanese).
     if (!named || !isForeign(named.original)) return named;
     return { ...named, alternativeTitles: await resolveTvAlternativeTitlesFromTmdb(imdbId) };
@@ -190,7 +190,7 @@ function isAnimeMeta(meta: any): boolean {
   return !!(meta?.country?.includes?.('Japan') && Array.isArray(meta.genres) && meta.genres.some((g: unknown) => typeof g === 'string' && g.toLowerCase() === 'animation'));
 }
 
-/** A title's English names in the facts' precedence (#383): TVDB's, TMDB's, then Cinemeta's (`cinemeta`, '' for none). */
+/** A title's English names in the facts' precedence: TVDB's, TMDB's, then Cinemeta's (`cinemeta`, '' for none). */
 function englishNames(tvdb: { title?: string } | undefined, tmdb: TmdbFacts | undefined, cinemeta: string): OtherName[] {
   const names: OtherName[] = [];
   if (tvdb?.title) names.push({ name: tvdb.title, from: 'tvdb' });
@@ -200,7 +200,7 @@ function englishNames(tvdb: { title?: string } | undefined, tmdb: TmdbFacts | un
 }
 
 /**
- * The Title lookup (spec #369, #382): Cinemeta, TVDB and TMDB asked at once, each bounded by a fixed 2 s; each fact
+ * The Title lookup: Cinemeta, TVDB and TMDB asked at once, each bounded by a fixed 2 s; each fact
  * from the best source that answered (TV: TVDB, then TMDB, then Cinemeta; films: TMDB, then Cinemeta). Cinemeta is
  * the backstop that needs no key. Also resolves episode counts per season and detects anime content.
  */
@@ -232,13 +232,13 @@ export async function resolveTitle(
   let resolvedTitle: string | null = null;
   let tvdbAliases: string[] | undefined;
   let tvdbNativeTitle: string | undefined;
-  // Where the resolved title and the "Cinemeta" title came from (#380): on the tvdb: path both are TVDB's.
+  // Where the resolved title and the "Cinemeta" title came from: on the tvdb: path both are TVDB's.
   let resolvedFrom: NameFrom = 'tvdb';
   let cinemetaFrom: NameFrom = 'cinemeta';
   let tmdb: TmdbFacts | undefined;
-  // TVDB's names of the title, kept for an anime's other names (#383): its (English) name and its English aliases.
+  // TVDB's names of the title, kept for an anime's other names: its (English) name and its English aliases.
   let tvdbNames: { title?: string; aliases?: string[] } | undefined;
-  // AniList's entry for the requested season (#385), and the episode in it, with how many entries before it.
+  // AniList's entry for the requested season, and the episode in it, with how many entries before it.
   let anilist: AnilistEntry | undefined;
   let anilistAt: { before: number; episode: number } | undefined;
 
@@ -304,7 +304,7 @@ export async function resolveTitle(
     const series = type === 'series';
     const cinemetaAsk = askSource('Cinemeta', `${type}:${imdbId}`, deadline, () => fetchCinemetaMeta(type, imdbId), missed);
     const tmdbAsk = askSource('TMDB', `${type}:${imdbId}`, deadline, () => askTmdb(type, imdbId), missed);
-    // AniList, for an anime, as soon as TMDB names its original title (#385), within the same limit: an anime the
+    // AniList, for an anime, as soon as TMDB names its original title, within the same limit: an anime the
     // offline lists know is asked at once, another once Cinemeta says it is one.
     anilistAt = series ? seasonEntry(lookupByImdbId(imdbId)?.tvdbId, season ?? 1, episode ?? 1) : { before: 0, episode: 1 };
     const at = anilistAt;
@@ -454,7 +454,7 @@ export async function resolveTitle(
   // Empty/whitespace title can happen when both Cinemeta and TVDB fail to
   // resolve; without the trim guard, detectRemake('') hits TMDB with an empty
   // query and returns a 400.
-  // Remake detection is always on (fixed, #336).
+  // Remake detection is always on (fixed).
   const hasRemake = (type === 'series' && title?.trim())
     ? await askSource('TVDB remakes', title.toLowerCase(), deadline, () => detectRemake(title), missed)
     : undefined;
@@ -483,12 +483,12 @@ export async function resolveTitle(
     }
   }
 
-  // Search Flow's extra proof (#286): every other name TVDB and TMDB give the title, beside the names searched by.
+  // Search Flow's extra proof: every other name TVDB and TMDB give the title, beside the names searched by.
   const searched = new Set([title, ...(additionalTitles ?? []), ...(searchAliases ?? [])]);
   const known = [...(tvdbAliases ?? []), ...(type === 'movie' ? tmdb?.alternativeTitles ?? [] : [])];
   const knownNames: string[] = [...new Set([...known, ...(tvdbNativeTitle ? [tvdbNativeTitle] : [])])].filter(n => n && !searched.has(n));
 
-  // Where each other name came from (#380): the first place that gave it.
+  // Where each other name came from: the first place that gave it.
   const nameOrigins: Record<string, NameFrom> = {};
   const from = (name: string | null | undefined, origin: NameFrom) => {
     if (name && name !== title && !(name in nameOrigins)) nameOrigins[name] = origin;
@@ -497,20 +497,20 @@ export async function resolveTitle(
   from(cinemetaTitle, cinemetaFrom);
   from(tvdbNativeTitle, 'native');
   for (const alias of searchAliases ?? []) from(alias, 'tvdb');
-  // The names not asked by too (Search Flow's proof): Search memory keeps a played release's name with its origin (#387).
+  // The names not asked by too (Search Flow's proof): Search memory keeps a played release's name with its origin.
   for (const alias of tvdbAliases ?? []) from(alias, 'tvdb');
   if (type === 'movie') for (const alt of tmdb?.alternativeTitles ?? []) from(alt, 'tmdb');
-  // Kept for a foreign title's names before its TMDB names took their place (#386): they stay proof, from where they came.
+  // Kept for a foreign title's names before its TMDB names took their place: they stay proof, from where they came.
   const firstOrigins = { ...nameOrigins };
 
-  // An anime is asked by its top 3 other names, the rest only Search Flow's proof (#383): every place's names, TVDB's
+  // An anime is asked by its top 3 other names, the rest only Search Flow's proof: every place's names, TVDB's
   // and TMDB's too. They take the place of the other names above (and of TVDB's native name and aliases, which an
   // anime's ranking holds or leaves out).
   if (isAnime && title) {
     const fribb = tvdbIdHint !== undefined ? lookupByTvdbId(tvdbIdHint) : lookupByImdbId(imdbId);
     const manami = (fribb?.mal_id ? getManamiByMalId(fribb.mal_id) : undefined) ?? (fribb?.kitsu_id ? getManamiByKitsuId(fribb.kitsu_id) : undefined);
     const kitsu = resolvedFrom === 'kitsu' && resolvedTitle ? [{ name: resolvedTitle, from: 'kitsu' as const }] : [];
-    // AniList's season entry (#385): its English name after the others', its romaji first (a later season's own name),
+    // AniList's season entry: its English name after the others', its romaji first (a later season's own name),
     // its synonyms only Search Flow's proof (AniList lists every language's, and short ones like "AoT 4"). The other
     // names in the facts' precedence: TVDB's aliases, TMDB's alternative titles (spec review a2), Manami's synonyms.
     const { asked, known } = rankOtherNames(title,
@@ -531,7 +531,7 @@ export async function resolveTitle(
 
   // A foreign title (TMDB's original language not English: a film, or a show TVDB gave no answer for) is asked by
   // TMDB's original title and alternative titles from the start, within the cap of 3 other names, the rest only Search
-  // Flow's proof (#386). They take the place of the other names above, which become proof too.
+  // Flow's proof. They take the place of the other names above, which become proof too.
   let foreignAsked = false;
   if (!isAnime && title && tvdbIdHint === undefined && isForeign(tmdb?.original) && (type === 'movie' || !tvdbNames)) {
     const { asked, known } = rankForeignNames(title, tmdb!.original!.title, tmdb!.alternativeTitles ?? []);
@@ -547,7 +547,7 @@ export async function resolveTitle(
     }
   }
 
-  // The other names in one ordered list, each with where it came from and how it is asked (spec #369).
+  // The other names in one ordered list, each with where it came from and how it is asked.
   const tagged = (names: string[] | undefined, ask: NameAsk) => (names ?? []).map(name => ({ name, from: nameOrigins[name] ?? firstOrigins[name], ask }));
   const otherNames: OtherNames = {
     list: [...tagged(additionalTitles, 'asked'), ...tagged(searchAliases, 'short'), ...tagged(knownNames, 'proof')],

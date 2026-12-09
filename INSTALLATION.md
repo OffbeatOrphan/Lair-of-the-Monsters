@@ -1,6 +1,6 @@
 # Installing Codename Kaiju
 
-Codename Kaiju installs on a Linux computer with Docker already installed (Docker and Docker Compose, running). The Installer never installs or changes Docker (ADR 0016). Updating with one click also needs OpenSSL 3, which Ubuntu has from 22.04 on; without it everything else works.
+Codename Kaiju installs on a Linux computer with Docker already installed (Docker and Docker Compose, running). The Installer never installs or changes Docker. Updating with one click also needs OpenSSL 3, which Ubuntu has from 22.04 on; without it everything else works.
 
 1. Open the Release page of the Version you want, on [the repo's Releases](https://github.com/OffbeatOrphan/Codename-Kaiju/releases).
 2. Copy its install line into a terminal, once, and type your password when `sudo` asks.

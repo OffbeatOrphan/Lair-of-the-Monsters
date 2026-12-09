@@ -1,4 +1,4 @@
-// A provider kept with no login, at a server that needs one (spec #323's second review, item 3): real providers answer
+// A provider kept with no login, at a server that needs one: real providers answer
 // 480 ("authentication required") to every read until AUTHINFO. A health check there could not check anything, so it
 // must end as an error, never as missing articles: "blocked" makes a good Source look bad. Goes through the health-check
 // pipeline the Play-time check calls, against a fake news server on loopback.

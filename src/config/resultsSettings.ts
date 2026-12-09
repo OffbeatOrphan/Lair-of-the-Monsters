@@ -1,4 +1,4 @@
-// The Results settings (#336, spec #323): one set of three, kept in `filters` under their old names so an old config
+// The Results settings: one set of three, kept in `filters` under their old names so an old config
 // keeps them as they are:
 //  - which resolutions to show: `enabledPriorities.resolution` (a resolution set to false is hidden)
 //  - what to prefer, in order: `sortOrder`, the five keys below

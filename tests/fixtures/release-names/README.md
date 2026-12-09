@@ -1,4 +1,4 @@
-# The shared release-name table (#282, spec #279)
+# The shared release-name table
 
 `table.tsv`: real release names, each with the title it is matched against and the answers the name rules give it. Both copies of Search Flow's strict rule read it, so they cannot drift: Codename Kaiju's (`src/parsers/searchFlow.ts`, `tests/unit/search-flow.test.ts`) and the quick check's (`right_title`). A change to either rule that changes an answer here must change the other copy too.
 
@@ -22,4 +22,4 @@ Where the names come from, all taken on 2026-11-24, holding no key or login:
 - The next 19: the release names of `film-tags.tsv` in the same folder not already above, with their film.
 - The last 10: names from recorded indexer answers, of right films the strict rule does not pass (a German title around the name, `CE`, `SD`, `Remuxed`, `AKA`, a year after the video tags) and of wrong films that contain the name (a sequel, a film of the same name from another year).
 
-New rows go at the end. A maybe that played the right title (#286) adds its release here with the word it offers.
+New rows go at the end. A maybe that played the right title adds its release here with the word it offers.

@@ -36,10 +36,10 @@ Use fabricated credentials and synthetic fixtures for testing. The things the sc
 
 ## The dev switch
 
-One setting, `devDiagnostics` in `config/config.json`, turns on what only development needs (GLOSSARY: Dev switch):
+One setting, `devDiagnostics` in `config/config.json`, turns on what only development needs:
 
-- Diagnosis's recording and the extra log lines and fields: with it on, every step line ends with `dev: true`, so evidence made without it is never read as complete (#280);
-- the owner's tuning numbers below (#556).
+- Diagnosis's recording and the extra log lines and fields: with it on, every step line ends with `dev: true`, so evidence made without it is never read as complete;
+- the owner's tuning numbers below.
 
 It is off by default, so it is off in a Version. It is on in the test copies: [tools/brain/expected-settings.json](tools/brain/expected-settings.json) holds it, and a check's preflight stops when a copy does not have it. It has no switch in the settings app; set it in `config.json`:
 
@@ -49,7 +49,7 @@ It is off by default, so it is off in a Version. It is on in the test copies: [t
 
 ## The owner's tuning numbers
 
-The owner's tuning numbers are env-only values that change how Codename Kaiju plays (#332). They live in one list, [src/config/tuning.ts](src/config/tuning.ts), and work only with the dev switch on: with it off each gives its default, and one startup line names those that were set and ignored (`Tuning numbers set but ignored, since the dev switch is off: …`). With it on the startup line names those in use. They are left out of `.env.example`, since a user who set one would change how Codename Kaiju plays.
+The owner's tuning numbers are env-only values that change how Codename Kaiju plays. They live in one list, [src/config/tuning.ts](src/config/tuning.ts), and work only with the dev switch on: with it off each gives its default, and one startup line names those that were set and ignored (`Tuning numbers set but ignored, since the dev switch is off: …`). With it on the startup line names those in use. They are left out of `.env.example`, since a user who set one would change how Codename Kaiju plays.
 
 | Env | What it sets | Default |
 |---|---|---|
@@ -59,7 +59,7 @@ The owner's tuning numbers are env-only values that change how Codename Kaiju pl
 | `PLAY_CANDIDATE_COUNT` | The Sources the Play-time check checks at once, from the top of the list down (1 to 10) | 3 |
 | `PLAY_WHEN_TO_RESOLVE` | When the Play entry begins: `on-results` (the Head start: as soon as a player asks for the list) or `on-tile-selection` (on a press of the Play entry). It overrides the Playback page's Head start setting; with the dev switch off that setting applies | the saved setting, else `on-results` |
 | `ALTMOUNT_PREPARE_TIMEOUT` | The AltMount prepare cap: how long AltMount may take to prepare a Source, in seconds (at least 1) | 300 |
-| `PLAY_FIRST_SOURCE_SWITCH_MS` | The switch to the next Source: a clicked list entry still loading after this long gets the next Source prepared beside it, and whichever is ready first plays (#192), in milliseconds (0 turns it off) | 25000 |
+| `PLAY_FIRST_SOURCE_SWITCH_MS` | The switch to the next Source: a clicked list entry still loading after this long gets the next Source prepared beside it, and whichever is ready first plays, in milliseconds (0 turns it off) | 25000 |
 | `PLAY_STREAM_MAX_RECONNECTS` | The reconnect limit of a play: how many reconnects in a row with no film between them Codename Kaiju makes to the Backend before it gives up a stream (#770: one after film came through does not count; `STREAM_MAX_RECONNECTS` is its older name) | 30 |
 | `PLAY_MAX_SELF_REDIRECTS` | The self-redirect limit of a play: how often Codename Kaiju answers a waiting player with a redirect to itself before it stops redirecting | 500 |
 
@@ -67,7 +67,7 @@ The settings env can set for a user are not tuning numbers and work with the dev
 
 ## How a Version is made
 
-A Version (GLOSSARY) is made in five steps, and only the owner takes the first and the last (ADR 0018; [rules.md](tools/brain/docs/rules.md), "Only the owner publishes a Version"). The lead gives the owner the tag line only when the Version's ticket holds the owner's bar for it: no bar, no Version.
+A Version is made in five steps, and only the owner takes the first and the last (ADR 0018; [rules.md](tools/brain/docs/rules.md), "Only the owner publishes a Version"). The lead gives the owner the tag line only when the Version's ticket holds the owner's bar for it: no bar, no Version.
 
 **Before the tag: a clean copy with its notes.** A Version is built in the app's public repo, from the clean copy of this one ([tools/brain/README.md](tools/brain/README.md), "The app's clean copy and the clean test"). With normal pull requests here, the lead raises `package.json`'s number and writes the Version's notes in plain words in `release/notes/<X.Y.Z>.md` (a Test Version uses its Version's), without the Version's name and the Install section, which the publishing workflow adds. They are never made from commits or pull requests. Codename Kaiju's What changed shows the notes to people who already have Codename Kaiju, so it leaves out the sections headed exactly "What you need" and "Install" (at any heading level, up to the next heading of the same or a higher level; `ui/src/app/version/Notes.tsx`): put nothing in them that an update needs said, and let the rest read well without them. Then the copy is made (`python3 -I tools/brain/cleancopy.py <number>`). It says when the notes or the number are missing, and when anything old or private is in the copy, the notes too. Only with nothing found is the owner asked for the go to push it.
 
@@ -81,8 +81,8 @@ A Version (GLOSSARY) is made in five steps, and only the owner takes the first a
 2. **GitHub builds a draft.** The tag starts the publishing workflow, "Publish a Version" ([.github/workflows/publish-version.yml](.github/workflows/publish-version.yml)), which runs only for the repo's owner. It refuses a tag of another form or number, a number already published, a commit without the Version's written notes, and one whose `installer/rescue.py` lacks the owner's two public keys ("The owner's signature", below). It builds the image once from the tagged commit, for `linux/amd64` only (the Beta's), with the tag's number in it, pushes it to `ghcr.io/offbeatorphan/codename-kaiju` as `<number>-candidate`, and makes a hidden draft Release, marked as a pre-release for a Test Version, holding:
    - `codename-kaiju-version.json`, the Version file: the number, the commit and the fingerprints of Codename Kaiju's and AltMount's images and of the three files below, and the address of the Releases list, where installed copies look for Versions from then on;
    - `docker-compose.yml`, the Version's compose file: this repo's development one made project `codename-kaiju` (the everyday Codename Kaiju), with both images by fingerprint and no build line;
-   - `codename_kaiju.py`, the Installer's program (`installer/codename_kaiju.py` of the tagged commit; spec #565, ADR 0016);
-   - `rescue.py`, the rescue program (`installer/rescue.py` of the tagged commit; ADR 0017);
+   - `codename_kaiju.py`, the Installer's program (`installer/codename_kaiju.py` of the tagged commit);
+   - `rescue.py`, the rescue program (`installer/rescue.py` of the tagged commit);
    - the notes: the Version's name, its text from `release/notes/`, and an Install section with the Installer's two lines for this tag, the install line and the removal line. Each downloads this Version's `codename_kaiju.py` from its own Release and runs it with `sudo`; both stay as they are when the notes are changed on the draft.
 
    Everything but checkout, build and push is [release/publishversion.py](release/publishversion.py), tested with a fake GitHub in `npm run check:release`.
@@ -98,11 +98,11 @@ A Version (GLOSSARY) is made in five steps, and only the owner takes the first a
 
 A number is spent only once it is published. When a candidate fails and is fixed, the owner types the same line again once a new clean copy with the fix is pushed: the tag moves to the fixed commit, and the workflow replaces the draft and its image. A published number is never built again.
 
-**0.1.0 went out in another order** (#587; the owner's choice for that Version): the owner published the draft as a pre-release before its check and made the image package public (once); the lead installed it on `brain` from the Release page's line, set it up through its pages and played titles on it; the full check ran on the same image with the installed copy stopped meanwhile (`--stop-everyday-kaijuflow`, on the owner's word); the owner ruled on its one fail, then made it the full release, which built nothing. So a pre-release is not always a Test Version: the number tells them apart. Published as a pre-release, a number is spent too. Which order the next Version takes is the owner's to say, on its ticket.
+**0.1.0 went out in another order** (the owner's choice for that Version): the owner published the draft as a pre-release before its check and made the image package public (once); the lead installed it on `brain` from the Release page's line, set it up through its pages and played titles on it; the full check ran on the same image with the installed copy stopped meanwhile (`--stop-everyday-kaijuflow`, on the owner's word); the owner ruled on its one fail, then made it the full release, which built nothing. So a pre-release is not always a Test Version: the number tells them apart. Published as a pre-release, a number is spent too. Which order the next Version takes is the owner's to say, on its ticket.
 
 ### The owner's signature
 
-Installed copies take an update only when the owner signed its Version file (ADR 0017; spec #574). The owner signs between step 2 and step 4, a Test Version before its publish too, with `kf-sign` ([tools/brain/signversion.py](tools/brain/signversion.py)), in a terminal window of their own: it asks for a password, so it refuses inside Claude Code. The password is never typed in a chat.
+Installed copies take an update only when the owner signed its Version file. The owner signs between step 2 and step 4, a Test Version before its publish too, with `kf-sign` ([tools/brain/signversion.py](tools/brain/signversion.py)), in a terminal window of their own: it asks for a password, so it refuses inside Claude Code. The password is never typed in a chat.
 
 - **The keys, once:** `kf-sign make main`, then `kf-sign make spare`. Each makes one file, locked with its own password, and says where it is; the owner copies both files into their own cloud, never to GitHub. Either key signs. A session then runs `kf-sign public` and puts the two public lines (not secret) in `KEYS` in `installer/rescue.py`, as two quoted lines, with a pull request.
 - **Each Version:** `kf-sign 0.1.1` (`kf-sign 0.1.1 spare` with the spare key). First it looks for anything old or private (the clean test) in the draft's title, notes and files and in the whole image, which Docker downloads: one to two minutes. With a find, or when it could not look at all of it, it shows why, asks for no password and signs nothing. The lead runs the same search first (`kf-sign search 0.1.1`) and asks the owner to sign only when it found nothing. Then it signs the draft's Version file and checks the signature as a laptop will. A Test Version's signature goes on its draft at once. A Version's stays on `brain`, in `~/.local/share/kaijuflow-signed/`, until its test on the blank machine passed (step 4); the title, notes and files are searched again just before it goes on. A draft built again is signed again.
@@ -110,7 +110,7 @@ Installed copies take an update only when the owner signed its Version file (ADR
 
 ### Before the repo moves or goes private
 
-Installed copies look for Versions at one address, the list of Releases. Each signed Version file says in `place` where to look from then on, and the signed one with the highest number a laptop has seen counts (#705). The laptop goes over once the list there holds a signed Release of that number or a higher one; until then it keeps looking at the old place, and afterwards it never asks the old one again. So do this in order, while the repo is still public where it is:
+Installed copies look for Versions at one address, the list of Releases. Each signed Version file says in `place` where to look from then on, and the signed one with the highest number a laptop has seen counts. The laptop goes over once the list there holds a signed Release of that number or a higher one; until then it keeps looking at the old place, and afterwards it never asks the old one again. So do this in order, while the repo is still public where it is:
 
 1. **Have the new place first.** The new account or repo name must be the owner's before a Version names it: whoever has that address decides what laptops see there (never what they install, which is signed). It must be a list in GitHub's form that anyone can read without logging in: `https://api.github.com/repos/<owner>/<repo>/releases`. A private repo's list and files cannot be read, so if the code goes private, the Releases go to a public repo of their own.
 2. **Publish a Version that says so, at the old place.** In `step_draft` of [release/publishversion.py](release/publishversion.py), set `place` to the new address, with a pull request; then make, sign, test and publish the Version as always. Before signing, read `place` in the draft's `codename-kaiju-version.json`. Laptops with a Version follow only a Version no longer marked a pre-release; every later one published at the old place must say the new address too.

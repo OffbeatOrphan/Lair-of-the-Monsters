@@ -1,6 +1,6 @@
-// Advanced: the indexer proxy (#330, prototype K), closed by default. For an indexer that blocks your address:
+// Advanced: the indexer proxy, closed by default. For an indexer that blocks your address:
 // the proxy's address (empty: off) and the indexers whose searches go through it, saved with one button. Its trigger
-// is the search box's `indexer-proxy` target (#339).
+// is the search box's `indexer-proxy` target.
 import { useEffect, useId, useState, type FormEvent } from 'react';
 import { Collapsible } from '@base-ui/react/collapsible';
 import { ChevronRight } from 'lucide-react';

@@ -1,4 +1,4 @@
-// Rules.md "Names are searched in Latin letters only" (spec #369, the Latin-only grilling of 2026-12-02): the one guard
+// Rules.md "Names are searched in Latin letters only" (the Latin-only grilling of 2026-12-02): the one guard
 // every name query passes through on its way to an indexer (`UsenetSearcher.search`, `t=search&q=`). A query with a
 // letter outside Latin script, once accents are off, never leaves; it is dropped with one step line naming it. A Latin
 // query, accents and all, goes out as before.

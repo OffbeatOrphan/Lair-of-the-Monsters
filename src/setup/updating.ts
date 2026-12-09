@@ -1,5 +1,5 @@
 /**
- * Codename Kaiju's side of an update (#578, #579, #581, spec #574, ADR 0017). Update now leaves one line in `update-request`, in
+ * Codename Kaiju's side of an update. Update now leaves one line in `update-request`, in
  * Codename Kaiju's settings folder; the Kaiju Version Helper, outside Docker, does the work and tells how it goes in
  * `update-result.json`:
  *
@@ -10,14 +10,14 @@
  * Codename Kaiju keeps the click in `update-click.json`, its own file, as an update restarts it. A result answers a request
  * when it names that request file's time and the same `again`; the helper can write one ending twice.
  *
- * One more try (#579): when the request is not taken within a minute, or the first try did not work, Codename Kaiju fetches a
+ * One more try: when the request is not taken within a minute, or the first try did not work, Codename Kaiju fetches a
  * fresh helper for the rescue program (src/setup/helperRepair.ts) and leaves "update again to <number>". Only within an
  * hour of the click, and not while a video plays: then the page asks, and the try waits for the answer, or until no video
  * has played for QUIET_MS (the gap between two episodes does not count). After it everything stops. A second request
  * nobody takes is taken back after 10 minutes, when the helper would throw it away too; the pages then show the line to
  * paste in a terminal, until the helper is alive again and the fetched one was taken.
  *
- * Going back by hand (#581): "go back" in the same file. Its result has `from` the Version left and `to` the one gone
+ * Going back by hand: "go back" in the same file. Its result has `from` the Version left and `to` the one gone
  * back to, so `from` is higher; "went back" is then the good ending. It is never tried a second time. The settings that
  * come back hold the click of the update before: a click older than the result is over.
  */
@@ -103,7 +103,7 @@ interface UpdatingDeps {
   configDir: string;
   /** The Version that runs. */
   running: string;
-  /** Whether a video is playing (#569). */
+  /** Whether a video is playing. */
   playing: () => boolean;
   fetchFreshHelper: () => Promise<unknown>;
   repairLine: (to: string) => string;

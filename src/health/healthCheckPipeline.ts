@@ -5,7 +5,7 @@
  * classifies files, inspects archive headers, samples segments, and verifies
  * article availability across providers.
  *
- * It passes only what AltMount streams (ADR 0009, `altmountPassRule.ts`):
+ * It passes only what AltMount streams (`altmountPassRule.ts`):
  * plain video, stored RAR5, a stored RAR4 set properly named and stored 7z.
  * Everything else is blocked before a segment is sampled.
  */
@@ -25,7 +25,7 @@ import { whyAltMountCannotStream, whyAltMountCannotFindEpisode, altMountEpisodeN
 import { seasonEpisodeOf } from '../backends/altmount.js';
 
 /**
- * The index of the video file the episode selector picks (#203): in a season pack of loose
+ * The index of the video file the episode selector picks: in a season pack of loose
  * videos, the episode AltMount will play rather than whichever comes first in
  * NZB order. Matched on the file name AltMount gets (`names`), case-insensitive (as Codename Kaiju's own
  * file picker matched it before #188); -1 with no selector or no match.
@@ -55,7 +55,7 @@ export async function performHealthCheck(
   searchExitIp?: string,
   onCircuitAbort?: () => void
 ): Promise<HealthCheckResult> {
-  // The video file the check picked, named on every answer (Search Flow's extra proof reads it, #286).
+  // The video file the check picked, named on every answer (Search Flow's extra proof reads it).
   const seen: { videoName?: string } = {};
   const result = await checkNzb(nzbUrl, providers, userAgent, options, seen, pool, indexerName, searchExitIp, onCircuitAbort);
   return seen.videoName ? { ...result, videoName: seen.videoName } : result;
@@ -131,12 +131,12 @@ async function checkNzb(
 
     if (videoFiles.length > 0) {
       // The pack is judged by the names AltMount gets: a pack naming the asked episode only as S0407 (no E) goes up
-      // renamed S04E07 (#315 part 2, `renameEpisodeFiles`). One AltMount v0.4.0 still can't find the episode in is
-      // blocked for that episode before a segment is sampled (the backup, #315): AltMount would serve nothing.
+      // renamed S04E07 (`renameEpisodeFiles`). One AltMount v0.4.0 still can't find the episode in is
+      // blocked for that episode before a segment is sampled (the backup): AltMount would serve nothing.
       const asked = seasonEpisodeOf(options.episodePattern);
       const original = videoFiles.map(f => extractFilename(f.subject));
       const names = asked ? altMountEpisodeNames(original, asked.season, asked.episode) : original;
-      // Nor a pack whose files name other episodes of the season and not the asked one (#346).
+      // Nor a pack whose files name other episodes of the season and not the asked one.
       const notFound = asked && (whyAltMountCannotFindEpisode(names, asked.season, asked.episode) ?? whyReleaseLacksEpisode(names, asked.season, asked.episode)?.reason);
       if (notFound) {
         log(`→ Blocked: ${notFound}`);
@@ -151,7 +151,7 @@ async function checkNzb(
       fileToCheck = findFirstArchivePart(archiveFiles) || archiveFiles[0];
       fileType = 'archive';
     } else {
-      // No file named as video or archive: blocked (ADR 0009), a disc image with its own message.
+      // No file named as video or archive: blocked, a disc image with its own message.
       const largest = files.reduce((a, b) => {
         const aSize = a.segments.reduce((s, seg) => s + seg.bytes, 0);
         const bSize = b.segments.reduce((s, seg) => s + seg.bytes, 0);
@@ -180,9 +180,9 @@ async function checkNzb(
 
     // For archives, inspect the header to determine compression and contents
     // Try each enabled provider until one succeeds (pool providers first, then backups)
-    // Always on for an archive, whatever options.archiveInspection says: the pass rule needs it (ADR 0009)
+    // Always on for an archive, whatever options.archiveInspection says: the pass rule needs it
     let archiveInfo = null;
-    // The bytes the header was read from: the checked part's first article and the next ones (Unscramble reuses them, #403).
+    // The bytes the header was read from: the checked part's first article and the next ones (Unscramble reuses them).
     let inspectedHeader: Buffer | undefined;
     if (fileType === 'archive' && fileToCheck.segments.length > 0) {
       const inspectionProviders = [
@@ -285,7 +285,7 @@ async function checkNzb(
       }
     }
 
-    // Pass only what AltMount streams (ADR 0009); decided before any segment is sampled
+    // Pass only what AltMount streams; decided before any segment is sampled
     if (fileType === 'archive') {
       const names = { checked: extractFilename(fileToCheck.subject), parts: archiveFiles.map(f => extractFilename(f.subject)) };
       const blockedBecause = whyAltMountCannotStream(archiveInfo, names, release, password);
@@ -299,17 +299,17 @@ async function checkNzb(
           containerType,
         };
       }
-      // An archive whose files name other episodes of the season and not the asked one (#346), or are all extras
-      // (#461): blocked for that episode only, before a segment is sampled. Only when the list read is the whole
-      // release's (#617): not one of several archives' (one per episode, an Extras.7z), nor one part of a RAR pack's.
+      // An archive whose files name other episodes of the season and not the asked one, or are all extras:
+      // blocked for that episode only, before a segment is sampled. Only when the list read is the whole
+      // release's: not one of several archives' (one per episode, an Extras.7z), nor one part of a RAR pack's.
       const asked = seasonEpisodeOf(options.episodePattern);
       const lacks = asked && listsWholeRelease(archiveInfo, fileToCheck, archiveFiles) && whyReleaseLacksEpisode(archiveVideoNames(archiveInfo), asked.season, asked.episode)?.reason;
       if (lacks) {
         log(`→ Blocked: ${lacks}`);
         return { status: 'blocked', message: lacks, playable: false, password, containerType, episodeOnly: true };
       }
-      // The part's first article the header read took is remembered for Unscramble (#403), so the prepare does not read
-      // it again. The check reads no other part's first article (#411, ADR 0005 amended): a Scrambled RAR set's are read
+      // The part's first article the header read took is remembered for Unscramble, so the prepare does not read
+      // it again. The check reads no other part's first article (ADR 0005 amended): a Scrambled RAR set's are read
       // once, by Unscramble, for the Source being prepared, which refuses the set when one is missing.
       if (archiveInfo?.format === 'rar5' && inspectedHeader) noteFirstArticle(fileToCheck.segments[0].messageId, inspectedHeader);
     }

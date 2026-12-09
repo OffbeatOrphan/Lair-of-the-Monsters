@@ -1,7 +1,7 @@
-// Backend slot boundary. AltMount is Codename Kaiju's only Backend (#188): every
+// Backend slot boundary. AltMount is Codename Kaiju's only Backend: every
 // caller goes through getActiveBackend() (src/backends/), and the NzbDAV
 // client code (job API, WebDAV client, library search, history and delete)
-// is gone and must not come back. Its name is gone too (#200): the play code
+// is gone and must not come back. Its name is gone too: the play code
 // lives in src/play/ and the routes under /play and /api/play.
 // Run: npm run test:unit
 import { test } from 'node:test';
@@ -62,7 +62,7 @@ test('only the Backend slot and config compare Backend ids', () => {
   assert.deepEqual(violations, [], 'ask backendCapabilities() / backend.capabilities instead of comparing Backend ids');
 });
 
-// #43 (spec #42): the Backend's prepare gets its NZB through the one shared
+// #43: the Backend's prepare gets its NZB through the one shared
 // grab-then-hand-to-Backend step (src/backends/sourceNzb.ts), the single place
 // Unscramble plugs in. The Backend never calls grabNzb itself.
 const GRAB_OWNERS = ['backends/sourceNzb.ts', 'backends/nzbGrab.ts'];

@@ -1,5 +1,5 @@
 /**
- * AltMount Backend (spec #16). #18: settings and reachability check.
+ * AltMount Backend. #18: settings and reachability check.
  * #19: movie Sources. The selected NZB goes to AltMount's stream route
  * (POST /api/nzb/streams, as an uploaded file); its answer names the media's virtual path,
  * which is the media identity (`videoPath`) everywhere in Codename Kaiju. Media is
@@ -186,7 +186,7 @@ export function createAltmountBackend(settings: AltmountSettings): Backend {
   };
 
   // GET the first byte; the retries are part of the step.
-  // 404/410: bad Source. 400 or a refused/dropped connection: Source kept (ADR 0004).
+  // 404/410: bad Source. 400 or a refused/dropped connection: Source kept.
   const probeFirstByte = async (video: PreparedVideo, logPrefix: string): Promise<void> => {
     const { url, headers } = mediaRequest(video.videoPath);
     const offered = () => video.offered ?? [];
@@ -260,7 +260,7 @@ export function createAltmountBackend(settings: AltmountSettings): Backend {
       const { remainingMs } = grabbed;
       const se = seasonEpisodeOf(source.episodePattern);
       // A pack naming the episode only as S0407 goes up with its files named S04E07, which AltMount v0.4.0's matcher
-      // reads (#315, kipsilabs/altmount#1096); the health check passed it on those names.
+      // reads (kipsilabs/altmount#1096); the health check passed it on those names.
       const renamed = se ? renameEpisodeFiles(grabbed.nzb, se.season, se.episode, source.title) : { nzb: grabbed.nzb, renamed: 0 };
       if (renamed.renamed > 0) console.log(`${logPrefix}  \u270F\uFE0F Renamed ${renamed.renamed} episode file(s) SxxEyy for AltMount v0.4.0 (named with no E)`);
       const nzb = renamed.nzb;
@@ -328,7 +328,7 @@ export function createAltmountBackend(settings: AltmountSettings): Backend {
       () => probeFirstByte(video, opts.logPrefix ?? ''),
     ),
 
-    // Deliberately a no-op (checked against pinned AltMount source, #3). The only
+    // Deliberately a no-op (checked against pinned AltMount source). The only
     // API-key route, SAB `mode=queue&name=delete`, just deletes the import_queue
     // row; it does not stop a running worker (sabnzbd_handlers.go:708,
     // queue_repository.go:54). The REST DELETE refuses processing jobs for that

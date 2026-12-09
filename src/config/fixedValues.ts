@@ -1,5 +1,5 @@
 /**
- * Fixed values (#334): what the search cache and the Source memory once let the user set. The values are those
+ * Fixed values: what the search cache and the Source memory once let the user set. The values are those
  * settings' defaults. There is no setting and no env override: the one action left is Clear cache.
  */
 

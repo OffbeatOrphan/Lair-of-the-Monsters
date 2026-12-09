@@ -1,5 +1,5 @@
 /**
- * The address the Install page builds the manifest link from (spec #323, #328): the link a player on another device
+ * The address the Install page builds the manifest link from: the link a player on another device
  * adds, so it must be one that device reaches.
  *
  * 1. The configured base URL (BASE_URL), when one is set; else the address saved on the Install page (below); else, on
@@ -87,7 +87,7 @@ export function installAddress(f: AddressFacts): InstallAddress {
 }
 
 /**
- * The address a player reached Codename Kaiju's add-on at (#568), from an add-on request's Host header: such as
+ * The address a player reached Codename Kaiju's add-on at, from an add-on request's Host header: such as
  * "http://192.168.1.20:1337". None for a player on the machine itself (localhost): that is not the TV, and its address
  * is no link another device can use. None for a Host that is no address.
  */
@@ -104,7 +104,7 @@ export function playerAddressOf(hostHeader: string | undefined, protocol: string
 }
 
 /**
- * The address warning (#568): on an installed laptop (the helper's file names its address), when the address the
+ * The address warning: on an installed laptop (the helper's file names its address), when the address the
  * Install page's link is built from is not the one a player last reached the add-on at, the TV's link points to
  * nothing. Returns the address the TV still uses then. None before any player has used Codename Kaiju, and none without
  * the helper. A link built from an address saved by hand is compared the same way: it is the link the TV must add.

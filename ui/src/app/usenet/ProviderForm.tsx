@@ -1,8 +1,8 @@
-// The Usenet provider form (#326), used by setup's Connect step and the Usenet page (#331): server, port, TLS,
+// The Usenet provider form, used by setup's Connect step and the Usenet page: server, port, TLS,
 // username, password and connections, then one Save and test. Codename Kaiju logs in to the provider and says what happened
 // in words beside the button; only a login that works is saved (for the Play-time check, and in the built-in AltMount).
 // What was typed stays in the form when the test fails, so only the wrong part needs fixing.
-// The Usenet page (#331) also shows Advanced: "Verify TLS certificates", with its warning when off, tested and saved
+// The Usenet page also shows Advanced: "Verify TLS certificates", with its warning when off, tested and saved
 // by the same Save and test.
 import { useEffect, useState } from 'react';
 import { Collapsible } from '@base-ui/react/collapsible';

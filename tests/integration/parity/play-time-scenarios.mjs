@@ -1,4 +1,4 @@
-// Play-time check scenarios (#190, spec #183; GLOSSARY: Play-time check, Play entry, Unchecked Source).
+// Play-time check scenarios (Play entry, Unchecked Source).
 // Each scenario asks for a title's stream list through the fake indexer, then plays an entry of it,
 // and asserts only on what the player receives, what the fake news server was asked and what
 // reached the fake AltMount; one scenario asserts on the log lines the checks read.
@@ -13,7 +13,7 @@ import { IVY_PARTS } from './archive-releases.mjs';
 
 const mediaFor = tag => Buffer.from(`Codename Kaiju play-time bytes for ${tag}: 0123456789abcdefghijklmnopqrstuvwxyz`);
 const GB = 1024 ** 3;
-/** The i-th size of a list from `gb` GB down, each too small to be the Gemini of the one above (#658), so a ready Source
+/** The i-th size of a list from `gb` GB down, each too small to be the Gemini of the one above, so a ready Source
  *  waits for the ones above it and the first healthy in list order plays. */
 const sizeDown = (gb, i) => Math.round(gb * 0.7 ** i * GB);
 let nextImdb = 1000001;
@@ -95,7 +95,7 @@ function offerDailyPackThenEpisode({ backend, indexer, tvdb }, tag) {
 }
 
 /**
- * Offer, for S04E07 of a new show, The Wire's CtrlHD layout (#315): a season pack of loose videos naming its files
+ * Offer, for S04E07 of a new show, The Wire's CtrlHD layout: a season pack of loose videos naming its files
  * `S0406`, `S0407`, `S0408` (season and episode with no E) on top, then a pack naming them `S04E06` ... Fake AltMount
  * picks each pack's episode as real AltMount v0.4.0 does, by the names in the NZB it is sent (`matchNames`).
  * Returns { id, ssee, named }.
@@ -119,7 +119,7 @@ function offerSseePackThenNamedPack({ backend, indexer }, tag) {
 }
 
 /**
- * Releases in which AltMount v0.4.0's matcher finds no file for `episode` (#461): `what` they hold, and `parts(tag)`,
+ * Releases in which AltMount v0.4.0's matcher finds no file for `episode`: `what` they hold, and `parts(tag)`,
  * the archive fixtures as posted [{ fixture, name }]. The archives hold the real files' names
  * (tests/fixtures/archives/make.sh).
  */
@@ -173,7 +173,7 @@ async function assertPlayEntryPlaysTheAiredEpisode(w, { id, pack, single }, head
 }
 
 /**
- * A pack blocked on its wanted episode (S01E02, `id`) is remembered dead for that episode only (#203): S01E02's list no
+ * A pack blocked on its wanted episode (S01E02, `id`) is remembered dead for that episode only: S01E02's list no
  * longer offers it, S01E03's still does.
  */
 async function assertDeadForThisEpisodeOnly(w, id, pack) {
@@ -212,7 +212,7 @@ async function playEntryDone(lines, id = '') {
 }
 
 /**
- * A Walk ends when another title's list is asked for (GLOSSARY: Walk, #244): every check of the Sources tagged
+ * A Walk ends when another title's list is asked for: every check of the Sources tagged
  * `prefix` that was under way had its connection closed, unanswered, before that title's search reached the indexer.
  */
 function assertStoppedBeforeSearch(w, prefix, nextId) {
@@ -329,7 +329,7 @@ const PLAY_ENTRY_NAME = 'Pulse Hunt';
 /** The release name a list entry plays (from its tile envelope). */
 const entryTitle = s => JSON.parse(Buffer.from(new URL(s.url).searchParams.get('t'), 'base64url').toString()).title;
 
-/** How long the slow indexer takes to answer a search in the list deadline's scenarios (#301). */
+/** How long the slow indexer takes to answer a search in the list deadline's scenarios. */
 const SLOW_INDEXER_MS = 1500;
 // Unscramble's pause runs on Node's monotonic timer clock while the fake news server stamps its asks with Date.now()
 // in whole milliseconds, so a 1000 ms pause can measure 999 ms between two stamps (PR #545's CI). The pause asserts
@@ -337,7 +337,7 @@ const SLOW_INDEXER_MS = 1500;
 const CLOCK_SLACK_MS = 2;
 
 /** The searches an indexer was asked since `from` (its `searches.length` before), and whether any was answered: the
- *  order of the list and the slow indexer's answer, not their times (#354). */
+ *  order of the list and the slow indexer's answer, not their times. */
 function answeredSince(indexer, from) {
   const asked = indexer.searches.slice(from);
   assert.ok(asked.length > 0, 'the slow indexer was asked');
@@ -345,7 +345,7 @@ function answeredSince(indexer, from) {
 }
 
 /** Hold `indexer`'s searches until the test lets them go, or for 20 s at most (the file's `until`): a list that waits
- *  for it then fails its assert instead of hanging the suite (#354). Returns what lets them go. */
+ *  for it then fails its assert instead of hanging the suite. Returns what lets them go. */
 function hold(indexer) {
   indexer.slow(Infinity);
   const backstop = setTimeout(() => indexer.slow(0), 20000);
@@ -353,7 +353,7 @@ function hold(indexer) {
 }
 
 /** Let a slow (or held) indexer answer, and wait until Codename Kaiju has taken its late answer for title `id` (its "Late
- *  answer" line), which the list's Regeneration group holds from then on: an event, not a wait past its time (#354). */
+ *  answer" line), which the list's Regeneration group holds from then on: an event, not a wait past its time. */
 async function lateAnswerTaken(slow, id) {
   await withLogs(async lines => {
     slow.slow(0);
@@ -363,7 +363,7 @@ async function lateAnswerTaken(slow, id) {
 
 /**
  * Offer movie Sources for a new title named `Codename Kaiju PlayTime <name>` (2026) on the suite's indexer (fast) and on the
- * second one, which answers SLOW_INDEXER_MS late (#301). Each spec: { tag, kind?: 'healthy' | 'dead', file? (the NZB's
+ * second one, which answers SLOW_INDEXER_MS late. Each spec: { tag, kind?: 'healthy' | 'dead', file? (the NZB's
  * video file name) }. A tag that
  * ends in `-CE` makes a maybe (`CE` between the name and the year), any other a sure Source. Sizes go down in the
  * order given, fast ones first. Returns { id, fast: [...], slow: [...] }, each { tag, title, media, link, size }.
@@ -412,11 +412,11 @@ function endLateCopy(w, name) {
 }
 
 /**
- * Offer movie Releases for a new title on the suite's indexer and on the second one (#299), in list order (same
+ * Offer movie Releases for a new title on the suite's indexer and on the second one, in list order (same
  * quality, sizes going down). Each spec: { tag, on: 'both' | 'one' | 'second' (the second indexer only), apart? (the
  * second indexer's size, off by this fraction), dead? (its articles are missing: the check blocks it), refused? (the
  * second indexer refuses its grabs so, e.g. { status: 429 }) }. The second indexer's copy has its own link
- * (`<tag>-second`) and serves the same NZB (#300). Returns { id, releases: [{ tag, title, size, media, link, copy }] }.
+ * (`<tag>-second`) and serves the same NZB. Returns { id, releases: [{ tag, title, size, media, link, copy }] }.
  */
 function offerReleases({ backend, indexer, second }, specs) {
   const id = `tt${nextImdb++}`;
@@ -453,7 +453,7 @@ async function playEntryPlays(w, id, release) {
   return lines;
 }
 
-/** List a title and click the entry of this Release (the Head start off: the entry walks on alone, #255). */
+/** List a title and click the entry of this Release (the Head start off: the entry walks on alone). */
 async function entryPlays(w, id, clicked, release = clicked) {
   return withSettings(w, { whenToResolve: 'on-tile-selection' }, async () => {
     const { result: r, lines } = await withLogs(async () => {
@@ -472,7 +472,7 @@ const offered = async (w, id, release) => (await w.list('movie', id)).some(s => 
 
 export const playTimeScenarios = [
   {
-    // A Release (#300; GLOSSARY: Release) on two indexers is one entry of the Walk: The Play entry grabs its NZB from one
+    // A Release on two indexers is one entry of the Walk: The Play entry grabs its NZB from one
     // indexer, checks it once and hands it to AltMount once; its other Source is never fetched.
     id: 'a-release-on-two-indexers-is-grabbed-and-checked-once',
     run: w => withIndexer(w, w.second.entry, async () => {
@@ -487,7 +487,7 @@ export const playTimeScenarios = [
   {
     // #300: a Release's NZB is fetched from the indexer whose recent NZB downloads were fastest, a tie going to the
     // indexer listed first. When that indexer refuses (429, as at its download limit), the Walk takes the Release's
-    // Source on the other indexer: the Release still plays, is checked once, and stays alive (ADR 0004).
+    // Source on the other indexer: the Release still plays, is checked once, and stays alive.
     id: 'a-releases-nzb-comes-from-the-fastest-indexer-and-from-the-other-when-it-refuses',
     run: w => withIndexer(w, w.second.entry, async () => {
       w.stats.resetAllStats();
@@ -561,7 +561,7 @@ export const playTimeScenarios = [
   {
     // #300: a dead mark written on one indexer's Source, before the upload was found on the other indexer too, covers
     // the Release: its first Source (the suite's indexer's, never marked) is not grabbed, and a clicked list entry's
-    // walk-on (#255) passes the Release by and plays the one below.
+    // walk-on passes the Release by and plays the one below.
     id: 'a-list-entry-walk-on-passes-by-a-release-dead-on-one-indexer',
     run: w => withIndexer(w, w.second.entry, async () => {
       const { id, releases: [dead, ok] } = offerReleases(w, [{ tag: 'entrydead-a', on: 'second', dead: true }, { tag: 'entrydead-ok', on: 'one' }]);
@@ -580,7 +580,7 @@ export const playTimeScenarios = [
     }),
   },
   {
-    // #300: a clicked list entry's walk-on (#255) takes a Release's NZB the same way: the first indexer refuses (429),
+    // #300: a clicked list entry's walk-on takes a Release's NZB the same way: the first indexer refuses (429),
     // the Release's Source on the other indexer plays, checked once, and the Release stays alive.
     id: 'a-list-entry-plays-a-release-from-the-other-indexer-when-the-first-refuses',
     run: w => withIndexer(w, w.second.entry, async () => {
@@ -599,7 +599,7 @@ export const playTimeScenarios = [
     }),
   },
   {
-    // Releases (#299; GLOSSARY: Release): an upload the second indexer has too (its own link, a size 0.4 % off) is
+    // Releases: an upload the second indexer has too (its own link, a size 0.4 % off) is
     // listed once; one whose second copy is 2 % off in size is two uploads, listed twice.
     id: 'an-upload-on-two-indexers-is-listed-once',
     async run(w) {
@@ -613,7 +613,7 @@ export const playTimeScenarios = [
     },
   },
   {
-    // The entries-per-resolution limit counts Releases (#299): with a limit of 2 and the top two Releases on both
+    // The entries-per-resolution limit counts Releases: with a limit of 2 and the top two Releases on both
     // indexers, the list holds those two Releases, not one Release twice. (The per-quality and total limits went with
     // the other filter settings, #336.)
     id: 'the-stream-limits-count-releases',
@@ -632,13 +632,13 @@ export const playTimeScenarios = [
     },
   },
   {
-    // The list deadline (#301): the fast indexer's answer holds a sure Source, so the list goes out at its time, not
+    // The list deadline: the fast indexer's answer holds a sure Source, so the list goes out at its time, not
     // the slow one's. That Source is dead; the slow indexer's healthy Source arrives after the list and joins the
     // Head start's Walk, which waits for it instead of ending, and the Play entry plays it. The next list request shows it.
     id: 'a-late-source-joins-a-walk-whose-fast-sources-failed',
     async run(w) {
       const { id, fast: [dead], slow: [late] } = offerFastAndSlow(w, 'late', [{ tag: 'late-fast', kind: 'dead' }], [{ tag: 'late-slow' }]);
-      const letGo = hold(w.second); // held until the list is out (#354)
+      const letGo = hold(w.second); // held until the list is out
       try {
         await withIndexer(w, w.second.entry, async () => {
           const from = w.second.searches.length;
@@ -662,13 +662,13 @@ export const playTimeScenarios = [
     },
   },
   {
-    // The list deadline (#301) with the list cache on (spec #298's review, Codex 2): a second list request while the
+    // The list deadline with the list cache on: a second list request while the
     // slow indexer is still out is served from the cache, which holds the fast indexer's answer alone. Its Regeneration
     // group takes the late Sources too: its entry (On Click) is dead, and the walk-on plays the slow indexer's Source.
     id: 'a-list-served-from-the-cache-while-a-slow-indexer-is-out-takes-its-late-sources',
     run: w => withSettings(w, { whenToResolve: 'on-tile-selection' }, async () => {
       const { id, fast: [dead], slow: [late] } = offerFastAndSlow(w, 'latecache', [{ tag: 'latecache-fast', kind: 'dead' }], [{ tag: 'latecache-slow' }]);
-      const letGo = hold(w.second); // held until both lists are out (#354)
+      const letGo = hold(w.second); // held until both lists are out
       try {
         await withIndexer(w, w.second.entry, async () => {
           const from = w.second.searches.length;
@@ -689,7 +689,7 @@ export const playTimeScenarios = [
     }),
   },
   {
-    // One rule for what the list keeps (#449): for one title, the fresh list, the list served again from the cache, the
+    // One rule for what the list keeps: for one title, the fresh list, the list served again from the cache, the
     // early list (it goes out without the slow indexer: the fast one's answer holds a sure Source the list keeps) and
     // the late Sources keep the same Sources. A Source Codename Kaiju knows is dead is out of every one, on either indexer.
     id: 'one-title-keeps-the-same-sources-on-every-list-path',
@@ -704,7 +704,7 @@ export const playTimeScenarios = [
       const groupOf = streams => JSON.parse(Buffer.from(new URL(streams.find(s => !isPlayEntry(s)).url).searchParams.get('t'), 'base64url').toString()).fbg;
       const { getRegenerationGroup } = await w.load('play/regeneration');
       const candidates = fbg => getRegenerationGroup(fbg).candidates.map(c => c.title);
-      const letGo = hold(w.second); // held until both lists are out (#354)
+      const letGo = hold(w.second); // held until both lists are out
       try {
         await withIndexer(w, w.second.entry, async () => {
           const from = w.second.searches.length;
@@ -729,7 +729,7 @@ export const playTimeScenarios = [
     }),
   },
   {
-    // The list deadline (#301): the fast indexer's answer holds only a maybe, so the list waits for the slow one and
+    // The list deadline: the fast indexer's answer holds only a maybe, so the list waits for the slow one and
     // holds both indexers' Sources; The Play entry plays the slow indexer's sure Source, not the fast one's healthy maybe.
     id: 'the-list-waits-for-the-slow-indexer-when-the-fast-one-has-nothing-sure',
     async run(w) {
@@ -755,8 +755,8 @@ export const playTimeScenarios = [
     },
   },
   {
-    // The list deadline (#301) decides on the Sources the list holds (spec #298's review, P7): the fast indexer's only
-    // sure Source is in a resolution the user hides (the size cap this used went with the other filters, #336), so the
+    // The list deadline decides on the Sources the list holds (P7): the fast indexer's only
+    // sure Source is in a resolution the user hides (the size cap this used went with the other filters), so the
     // list holds none of its sure ones, waits for the slow indexer and lists its sure Source.
     id: 'the-list-waits-for-the-slow-indexer-when-the-users-filters-drop-the-fast-ones-sure-source',
     async run(w) {
@@ -782,7 +782,7 @@ export const playTimeScenarios = [
     },
   },
   {
-    // The list deadline (#301) asks the list's one rule (#449): the fast indexer's only sure Source carries a dead mark
+    // The list deadline asks the list's one rule: the fast indexer's only sure Source carries a dead mark
     // Codename Kaiju saved, so the list would keep no sure Source of its answer. It waits for the slow indexer and lists its
     // sure Source beside the fast one's maybe; Search Flow's marks alone would have sent it out with the dead one.
     id: 'the-list-waits-for-the-slow-indexer-when-the-fast-ones-only-sure-source-is-dead',
@@ -809,7 +809,7 @@ export const playTimeScenarios = [
     },
   },
   {
-    // Search Flow's extra proof (#286) while the list is still growing (#301; spec #298's review, Codex 3): the fast
+    // Search Flow's extra proof while the list is still growing: the fast
     // indexer's sure Source is dead and its maybe's NZB video file fits the title, so the check makes the maybe sure.
     // The Walk hands it over at once, in its place: The Play entry plays it, not the slow indexer's sure Source that comes later.
     id: 'a-maybe-proven-sure-while-the-list-grows-plays-before-a-late-sure-source',
@@ -851,7 +851,7 @@ export const playTimeScenarios = [
     })),
   },
   {
-    // #301 with #300 (spec #298's review, Codex 1): the fast indexer (here the second one) lists a Release whose link
+    // #301 with #300: the fast indexer (here the second one) lists a Release whose link
     // it has taken down (404), so the Play entry's first grab of it fails; the slow indexer's copy of the same upload joins the
     // Release later, and the Walk grabs it again from that copy and plays it. The gone link is that indexer's alone:
     // the next list still offers the Release.
@@ -919,7 +919,7 @@ export const playTimeScenarios = [
     },
   },
   {
-    // The Play entry (GLOSSARY, #333): the stream list's first entry reads "Pulse Hunt", with the line saying
+    // The Play entry: the stream list's first entry reads "Pulse Hunt", with the line saying
     // what a press does.
     id: 'the-play-entry-is-first-and-reads-pulse-hunt',
     async run(w) {
@@ -931,7 +931,7 @@ export const playTimeScenarios = [
     },
   },
   {
-    // The Head start switched off (Playback page, #333): a list request grabs no NZB and checks nothing before a
+    // The Head start switched off (Playback page): a list request grabs no NZB and checks nothing before a
     // press, and a press of the Play entry still plays (it walks on its own).
     id: 'head-start-off-a-list-grabs-nothing-before-a-press-and-the-press-plays',
     run: w => withSettings(w, { whenToResolve: 'on-tile-selection' }, async () => {
@@ -957,7 +957,7 @@ export const playTimeScenarios = [
     }),
   },
   {
-    // Head start (#206): a list request alone starts the Play entry's check and one AltMount import, the first healthy
+    // Head start: a list request alone starts the Play entry's check and one AltMount import, the first healthy
     // Source; a press of the Play entry then plays it with no new import.
     id: 'head-start-checks-and-prepares-play-entry-before-a-play',
     async run(w) {
@@ -978,7 +978,7 @@ export const playTimeScenarios = [
     },
   },
   {
-    // The list's step lines (#249): each list request writes its parts (filters, sort, build, Regeneration group,
+    // The list's step lines: each list request writes its parts (filters, sort, build, Regeneration group,
     // Head start) and one `list` line for the whole request with a trace of the process meanwhile; the first list of
     // a title searched, the second came from the search cache. The checks read a warm list's time from them.
     id: 'a-list-writes-its-step-lines-and-process-trace',
@@ -1007,8 +1007,8 @@ export const playTimeScenarios = [
     },
   },
   {
-    // Head start, one title at a time (#206): a list request for another title stops the unfinished check of the
-    // one before as it arrives, before its own search (#244), so none of its Sources reaches AltMount; a press of
+    // Head start, one title at a time: a list request for another title stops the unfinished check of the
+    // one before as it arrives, before its own search, so none of its Sources reaches AltMount; a press of
     // its Play entry later still plays, checked then.
     id: 'a-newer-list-request-stops-the-head-start-before-it',
     async run(w) {
@@ -1042,7 +1042,7 @@ export const playTimeScenarios = [
     },
   },
   {
-    // Head start, one title at a time (#206), stopped mid-import: a list request for another title while the first
+    // Head start, one title at a time, stopped mid-import: a list request for another title while the first
     // title's import is under way stops its run. AltMount ends an import it has begun on its own (Codename Kaiju cannot
     // stop it), but Codename Kaiju hands it nothing more for the first title: that import fails and no next Source follows.
     id: 'a-newer-list-request-stops-the-head-start-mid-import',
@@ -1087,7 +1087,7 @@ export const playTimeScenarios = [
   },
   {
     // A press of the Play entry makes its title's run a play: a list request for another title that comes while the press
-    // still waits for its video does not stop its Walk (Stremio asks for the next episode's list during a play, #244).
+    // still waits for its video does not stop its Walk (Stremio asks for the next episode's list during a play).
     id: 'a-newer-list-request-does-not-stop-a-pressed-play-entry',
     async run(w) {
       const a = offerMovie(w, [{ tag: 'claim-a' }]);
@@ -1115,7 +1115,7 @@ export const playTimeScenarios = [
     },
   },
   {
-    // A Walk ends when another title's list is asked for (#244): once a press's video has arrived, its Walk's
+    // A Walk ends when another title's list is asked for: once a press's video has arrived, its Walk's
     // leftover checks (here of a lower Source) are stopped as the next title's list request arrives, before its
     // search starts, so they don't compete with it for connections (#219: Night Moves into Upstream Color). The video
     // already playing goes on being served.
@@ -1148,7 +1148,7 @@ export const playTimeScenarios = [
     },
   },
   {
-    // The same for a grab (#244, #239 story 8): a played Walk's grab of a lower Source still waiting for the indexer
+    // The same for a grab: a played Walk's grab of a lower Source still waiting for the indexer
     // is cut off as the next title's list request arrives, before its search starts. The stop is not a failed grab:
     // no "Grab failed" line, and the Source is not dead (A's list still offers it).
     id: 'a-newer-list-request-cuts-off-a-played-walks-leftover-grab',
@@ -1180,7 +1180,7 @@ export const playTimeScenarios = [
     },
   },
   {
-    // The same for a connect under way (#239 story 8): with one health-check connection allowed, a Head start's check
+    // The same for a connect under way: with one health-check connection allowed, a Head start's check
     // stuck in a stalled news server's greeting holds the only one, and its other check waits for it. The next title's
     // list request stops the Walk: that connect is closed before its search and the waiting one never opens, so the
     // next title's check gets the connection at once, not after the stuck connect's 10 s timeout.
@@ -1217,7 +1217,7 @@ export const playTimeScenarios = [
   {
     // The checks read a visit from Codename Kaiju's step lines only, from its list request
     // on: one play_check line per Source the Play entry checked, the dead one too, and one `played` line when the press serves the
-    // Source's video; the other healthy Source it checked is never prepared (#192). The real reader
+    // Source's video; the other healthy Source it checked is never prepared. The real reader
     // (steplines.read_play) reads them. The scenario's lines go out in its result (`capture`); scrubbed, they are
     // *-best-dead-first.txt (captured before #340), which the checks' tests read.
     id: 'play-entry-press-log-lines-the-brain-tools-read',
@@ -1232,12 +1232,12 @@ export const playTimeScenarios = [
       assert.deepEqual(check('log-ok').map(s => [s.ok, s.status]), [[true, 'verified']], 'the played Source\'s check is one line');
       assert.deepEqual(steps.filter(s => s.step === 'played').map(s => [s.title, s.source]), [[sources[1].title, 'Parity']], 'the press writes one played line');
       assert.deepEqual(brainRead(lines, visit), { played_source: sources[1].title, cause: '' });
-      assert.deepEqual(w.backend.submitted.slice(before), ['log-ok'], 'only the played Source is prepared: not the dead one, not the other healthy one (#192)');
+      assert.deepEqual(w.backend.submitted.slice(before), ['log-ok'], 'only the played Source is prepared: not the dead one, not the other healthy one');
       return { capture: lines };
     },
   },
   {
-    // One `played` line per press (#242), not per request: the player's range probe and seek of the same entry within
+    // One `played` line per press, not per request: the player's range probe and seek of the same entry within
     // 15 s write no second line, for a press of the Play entry and for a list entry. The checks count one play per line.
     id: 'a-range-probe-or-seek-of-the-same-entry-writes-no-second-played-line',
     async run(w) {
@@ -1287,7 +1287,7 @@ export const playTimeScenarios = [
     },
   },
   {
-    // A refusal during a Head start (#206): AltMount refuses the first healthy Source before the press, so the
+    // A refusal during a Head start: AltMount refuses the first healthy Source before the press, so the
     // Head start prepares the next one, and the press plays it with no new import. The Head start writes a play_failed
     // line for the refused Source, so the checks name it the top pick and count a Regeneration, as for a press-started
     // The Play entry. Scrubbed, the lines are *-head-start-refused-first.txt.
@@ -1370,7 +1370,7 @@ export const playTimeScenarios = [
     },
   },
   {
-    // Prepare only the Source being played (#192): The Play entry checks the top 3, all healthy, and AltMount gets one
+    // Prepare only the Source being played: The Play entry checks the top 3, all healthy, and AltMount gets one
     // import, the one played; the other two healthy Sources are checked but never imported.
     id: 'one-play-makes-one-altmount-import',
     async run(w) {
@@ -1389,7 +1389,7 @@ export const playTimeScenarios = [
     },
   },
   {
-    // A failure makes the next import (#192): AltMount refuses the top Source, so the next healthy one is
+    // A failure makes the next import: AltMount refuses the top Source, so the next healthy one is
     // imported and played; the third, also healthy, is not imported.
     id: 'a-failure-makes-the-next-altmount-import',
     async run(w) {
@@ -1427,7 +1427,7 @@ export const playTimeScenarios = [
   },
   {
     // The Play entry hands AltMount the first healthy Source in list order, whatever the preference mode says: a later
-    // Source whose check finishes first waits for the earlier one (owner, 2026-11-20), unless it is its Gemini (#658).
+    // Source whose check finishes first waits for the earlier one (owner, 2026-11-20), unless it is its Gemini.
     id: 'play-entry-plays-the-earlier-healthy-source-when-a-later-check-finishes-first',
     async run(w) {
       await withSettings(w, { preferenceMode: 'speed' }, async () => {
@@ -1449,7 +1449,7 @@ export const playTimeScenarios = [
     },
   },
   {
-    // Search Flow (#282): The Play entry tries the sure Sources (the strict name rule passes them) before the maybe ones. The
+    // Search Flow: The Play entry tries the sure Sources (the strict name rule passes them) before the maybe ones. The
     // maybe stays in the list, above the sure one where the sort puts it (`CE` between the name and the year is no
     // tag the strict rule allows; the indexer found it by ID, which no name rule drops); The Play entry plays the sure one.
     id: 'play-entry-tries-a-sure-source-before-a-maybe-above-it',
@@ -1466,7 +1466,7 @@ export const playTimeScenarios = [
     },
   },
   {
-    // Search Flow's extra proof (#286): the video file name inside a maybe's NZB, read when the Play-time check fetches
+    // Search Flow's extra proof: the video file name inside a maybe's NZB, read when the Play-time check fetches
     // it, makes the maybe sure. The maybe (`CE` between the name and the year; found by ID) holds a video file whose
     // name fits the title; with the dev switch on, the played line says it was made sure by it and names the file.
     id: 'a-maybe-whose-nzb-video-file-fits-is-sure',
@@ -1494,7 +1494,7 @@ export const playTimeScenarios = [
     },
   },
   {
-    // Connection peaks (#379, spec #369 story 38): with the dev switch on, each play_check line carries `conns`, the most
+    // Connection peaks: with the dev switch on, each play_check line carries `conns`, the most
     // health-check connections Codename Kaiju held at once while that check ran (every check counted, the limiter's count), and
     // `conns_cap`, the limiter's cap; the checks keep the largest per play. With 2 allowed and 3 slow Sources checked
     // at a time, the peak is 2, as many as the fake news server saw open at once. With the switch off, the line is a release's.
@@ -1531,7 +1531,7 @@ export const playTimeScenarios = [
     },
   },
   {
-    // Found-by names the exact way (#380): with the dev switch on, a show's search lines name each way that found a
+    // Found-by names the exact way: with the dev switch on, a show's search lines name each way that found a
     // Source. One found by its IMDb id and by the show's main name (TVDB's) in its season is listed on both lines; a
     // show only its Cinemeta name finds (the other name, asked when the main name found nothing) is named by it.
     id: 'found-by-names-each-way-exactly',
@@ -1673,7 +1673,7 @@ export const playTimeScenarios = [
   },
   {
     // A failed list entry falls back to the next Source even when an older config still says "failure video"
-    // for a failed entry (the old default): with the Play-time check a failure falls back (#190).
+    // for a failed entry (the old default): with the Play-time check a failure falls back.
     id: 'list-entry-falls-back-whatever-an-old-config-says',
     async run(w) {
       const saved = w.configData.play;
@@ -1817,7 +1817,7 @@ export const playTimeScenarios = [
   },
   {
     // AltMount unreachable while the Play entry is pressed: the failure video, but the checked Source is not dead, so
-    // it plays once AltMount is back (ADR 0004).
+    // it plays once AltMount is back.
     id: 'play-entry-with-altmount-unreachable-not-dead',
     async run(w) {
       const { id, sources } = offerMovie(w, [{ tag: 'down-ok' }]);
@@ -1837,7 +1837,7 @@ export const playTimeScenarios = [
   },
   {
     // A clicked list entry whose check cannot answer (the indexer does not hand out the NZB): the failure video,
-    // nothing reaches AltMount, and the Source is not dead, so it plays once the indexer answers (ADR 0004).
+    // nothing reaches AltMount, and the Source is not dead, so it plays once the indexer answers.
     id: 'list-entry-check-that-cannot-answer-is-not-dead',
     async run(w) {
       const { id, sources } = offerMovie(w, [{ tag: 'unanswered-a' }, { tag: 'unanswered-b' }]);
@@ -1900,9 +1900,9 @@ export const playTimeScenarios = [
     },
   },
   {
-    // #193 (spec #183, Seam 1): a stored 7z set, its parts named `<name>.7z.001` ..., holds no RAR names, so
+    // #193 (Seam 1): a stored 7z set, its parts named `<name>.7z.001` ..., holds no RAR names, so
     // Unscramble skips it from the names alone, before reading any article, and it goes up as it is; the check
-    // passes it (stored 7z, ADR 0009) and it plays.
+    // passes it (stored 7z) and it plays.
     id: 'a-stored-7z-set-is-skipped-by-unscramble-and-plays',
     async run(w) {
       const id = `tt${nextImdb++}`;
@@ -1927,7 +1927,7 @@ export const playTimeScenarios = [
     },
   },
   {
-    // A the Play entry run that ends before checking anything settles its session (#206): here the Head start found every
+    // A the Play entry run that ends before checking anything settles its session: here the Head start found every
     // Source dead, so the press's own run finds them all remembered dead and ends at once. The press goes on to the
     // failure video at once, not after the lobby's wait for a session that never answers.
     id: 'a-press-whose-play-entry-run-ends-early-goes-on-at-once',
@@ -1944,7 +1944,7 @@ export const playTimeScenarios = [
     },
   },
   {
-    // #228 (GLOSSARY: Walk): 40 Sources the indexer says are gone, every grab answering 404. A failed grab is replaced
+    // #228: 40 Sources the indexer says are gone, every grab answering 404. A failed grab is replaced
     // once, so no more grabs are under way than the Play entry checks at a time (3); the Walk stops after 30 grabs, says so
     // once, and the press ends as when the list runs out: the failure video, no Source grabbed twice. With the Head
     // start off, so the press walks on its own.
@@ -1966,7 +1966,7 @@ export const playTimeScenarios = [
     }),
   },
   {
-    // The 30 grabs are one Walk's (GLOSSARY: Walk): a press that joins its title's Head start continues that Walk and
+    // The 30 grabs are one Walk's: a press that joins its title's Head start continues that Walk and
     // its count, so the Head start and the press together grab 30 of the 40 gone Sources, not 30 each.
     id: 'a-press-that-joins-a-head-start-continues-its-walk',
     async run(w) {
@@ -2005,7 +2005,7 @@ export const playTimeScenarios = [
     },
   },
   {
-    // #245 (ADR 0005, amended 2026-11-23): the news server drops one of Unscramble's connections, a read-error. It is
+    // #245 (amended 2026-11-23): the news server drops one of Unscramble's connections, a read-error. It is
     // retried once and the retry Unscrambles the set, so the Scrambled RAR set plays; AltMount gets only the renamed
     // NZB. The Walk's checks and Unscramble stay under the one connection cap (the default, 8) all along.
     id: 'an-unscramble-read-error-is-retried-and-the-source-plays',
@@ -2031,7 +2031,7 @@ export const playTimeScenarios = [
     },
   },
   {
-    // A Walk ends when another title's list is asked for (GLOSSARY: Walk, #244), its Unscramble under way too: a Head
+    // A Walk ends when another title's list is asked for, its Unscramble under way too: a Head
     // start's Scrambled RAR set is checked and handed over, and its Unscramble is reading (one part's first article,
     // which the check doesn't read, held 5 s) when another title's list is asked for. The read is cut off before that
     // title's search, so the search has the connections to itself, and the set never reaches AltMount.
@@ -2058,7 +2058,7 @@ export const playTimeScenarios = [
   },
   {
     // #245: the retry gets a read-error too. Nothing is uploaded for the Scrambled RAR set (AltMount always rejects
-    // the original) and the Walk moves on: the next Healthy Source plays. The set is not dead (ADR 0004), so its
+    // the original) and the Walk moves on: the next Healthy Source plays. The set is not dead, so its
     // title's next list still offers it. The retry runs with the Walk's other checks stopped: the next Source's check,
     // held unanswered so it is under way, asks nothing while the retry reads and is run again after it, not grabbed again.
     // #354: its answers are held until the retry has failed, not slowed 1500 ms, which a loaded machine outran.
@@ -2093,14 +2093,14 @@ export const playTimeScenarios = [
         const cut = nextAsks.filter(a => a.closed !== undefined);
         assert.ok(cut.length > 0, `the next Source's check was under way when the retry began: the stop closed its connection under its asks ${order}`);
         // By the news server's own order of events (`seq`), not its clock: the retry's drop and the check's next asks can
-        // fall in the same millisecond (#354).
+        // fall in the same millisecond.
         const stopped = Math.min(...cut.map(a => a.closedSeq));
         const retryDropped = drops[1].seq;
         assert.ok(stopped < retryDropped, `the checks stopped before the retry read ${order}`);
         assert.deepEqual(nextAsks.filter(a => a.seq > stopped && a.seq < retryDropped).map(a => a.id), [], `its check asks nothing while the retry reads ${order}`);
         assert.ok(nextAsks.some(a => a.seq > retryDropped), 'its check runs again after the retry');
         assert.equal(w.backend.grabs.filter(g => g.tag === 'retrybad-next').length, 1, 'its check runs again, the Source is not grabbed again');
-        // The tools read Codename Kaiju only through step lines (#239): the stopped check writes no verdict, only its run
+        // The tools read Codename Kaiju only through step lines: the stopped check writes no verdict, only its run
         // after the retry does.
         const checks = stepsOf(lines)
           .filter(s => s.step === 'play_check' && s.title === next.title).map(s => s.status);
@@ -2115,7 +2115,7 @@ export const playTimeScenarios = [
     },
   },
   {
-    // ADR 0004, "The walk's grabs" (#243): an indexer that refuses a grab (429, its download limit) says nothing about
+    // ADR 0004, "The walk's grabs": an indexer that refuses a grab (429, its download limit) says nothing about
     // its Sources. The Walk asks it once, passes its other Sources by for the rest of the Walk, says so once, and
     // plays a Healthy Source from another indexer; no refused Source is dead. The Play entry walks one Source at a time here,
     // so "once" is exact (at 3 at a time, the grabs already under way reach it too).
@@ -2123,7 +2123,7 @@ export const playTimeScenarios = [
     run: w => assertRefusingIndexerSkipped(w, w.refusing, 'refused'),
   },
   {
-    // The Source memory (#247) through the real routes, for a dated episode (review rule 4): The Witcher S01E01, aired
+    // The Source memory through the real routes, for a dated episode (review rule 4): The Witcher S01E01, aired
     // 2019-12-20 (TVDB), so its play context carries the aired date and the file pattern AltMount is sent names it.
     // A press of the Play entry walks and remembers the ready Source; a click on the same Source's list entry then recalls it.
     // AltMount gets the Source once: the second play's video came from the memory, not from a new upload that
@@ -2165,7 +2165,7 @@ export const playTimeScenarios = [
     run: w => assertRefusingIndexerSkipped(w, w.refusing, 'refused-three', 3),
   },
   {
-    // #255: a clicked list entry's walk-on is a Walk too (GLOSSARY: Walk). Its Sources are walked one at a time, so
+    // #255: a clicked list entry's walk-on is a Walk too. Its Sources are walked one at a time, so
     // an indexer refusing every grab (429) is asked once, then its other Sources are passed by for the rest of the
     // walk-on, said once; a Healthy Source from another indexer below still plays, and no refused Source is dead.
     id: 'a-list-entry-walk-on-asks-a-refusing-indexer-once-and-skips-it',
@@ -2217,7 +2217,7 @@ export const playTimeScenarios = [
     }),
   },
   {
-    // ADR 0004, "The walk's grabs" (#243): a link the indexer says is gone (404) is a Source failure. The Walk marks
+    // ADR 0004, "The walk's grabs": a link the indexer says is gone (404) is a Source failure. The Walk marks
     // each gone Source dead and walks on, so the next play's Walk does not grab them again. AltMount is down for the
     // first play, so that Walk ends without a play (its Healthy Source stays alive) and the next press walks again.
     id: 'gone-sources-are-dead-and-not-grabbed-again',
@@ -2242,7 +2242,7 @@ export const playTimeScenarios = [
     },
   },
   {
-    // Keep-alive (#248): a request that comes after a self-redirect answers within the ExoPlayer budget (8 s; more
+    // Keep-alive: a request that comes after a self-redirect answers within the ExoPlayer budget (8 s; more
     // and ExoPlayer on Android gives up). A list entry still preparing answers with another self-redirect, and the
     // player that follows it gets the video once it is ready.
     id: 'a-list-entry-after-a-self-redirect-answers-within-the-exoplayer-budget',
@@ -2264,7 +2264,7 @@ export const playTimeScenarios = [
     },
   },
   {
-    // Keep-alive (#248), one rule whatever the entry: a press of the Play entry after a self-redirect answers within the
+    // Keep-alive, one rule whatever the entry: a press of the Play entry after a self-redirect answers within the
     // ExoPlayer budget too, while its Walk's Source is still preparing.
     id: 'a-press-of-play-entry-after-a-self-redirect-answers-within-the-exoplayer-budget',
     async run(w) {
@@ -2285,7 +2285,7 @@ export const playTimeScenarios = [
     },
   },
   {
-    // The first-Source switch (#192, kept by the owner): a list entry still loading after 25 s gets the next Source
+    // The first-Source switch (kept by the owner): a list entry still loading after 25 s gets the next Source
     // prepared beside it, and the one ready first plays. The first is not dead: it keeps preparing.
     id: 'a-list-entry-still-loading-after-25-s-plays-the-next-source',
     async run(w) {
@@ -2312,12 +2312,12 @@ export const playTimeScenarios = [
 ];
 
 /**
- * Keep-alive scenarios that wait out a player's 60 s window (#248), in their own suite (parity-keep-alive.mjs):
+ * Keep-alive scenarios that wait out a player's 60 s window, in their own suite (parity-keep-alive.mjs):
  * each suite process has 120 s.
  */
 export const keepAliveScenarios = [
   {
-    // The first-Source switch (#192) left the first Source preparing, and the next one fails (AltMount rejects it):
+    // The first-Source switch left the first Source preparing, and the next one fails (AltMount rejects it):
     // the play goes back to the first and waits for it in the player's window, instead of the failure video (Codex's
     // review of #239). No Head start, so only the list entry prepares.
     id: 'after-the-25-s-switch-a-failed-next-source-goes-back-to-the-first',
@@ -2344,7 +2344,7 @@ export const keepAliveScenarios = [
     },
   },
   {
-    // Keep-alive (#248): one rule for the time left. A request still waiting near the end of the player's 60 s
+    // Keep-alive: one rule for the time left. A request still waiting near the end of the player's 60 s
     // window (at 55 s, 5 s to spare) answers with a self-redirect, whatever entry it plays: here a list entry whose
     // one Source is still preparing, which held the request until its video came. No Head start: its Walk gives
     // AltMount 30 s for a movie and marks a Source that takes longer dead, which is the Walk's rule, not the player's.
@@ -2371,7 +2371,7 @@ export const keepAliveScenarios = [
 ];
 
 /**
- * The go-back after the first-Source switch (#192) across a self-redirect, the first Source still preparing: in a
+ * The go-back after the first-Source switch across a self-redirect, the first Source still preparing: in a
  * suite of its own (parity-go-back-preparing.mjs), since it waits out a player's 60 s window.
  */
 export const goBackPreparingScenarios = [
@@ -2409,7 +2409,7 @@ export const goBackPreparingScenarios = [
 ];
 
 /**
- * The go-back after the first-Source switch (#192) across a self-redirect, the first Source ready meanwhile: in a
+ * The go-back after the first-Source switch across a self-redirect, the first Source ready meanwhile: in a
  * suite of its own (parity-go-back-ready.mjs), since it takes about 60 s and each suite process has 120 s.
  */
 export const goBackReadyScenarios = [
@@ -2455,7 +2455,7 @@ export const scrambledSetScenarios = [
   {
     // Lead A: a part's first article is on no provider, so the set can never be put in order and AltMount refuses it
     // (its names `.10` up leave volumes 1-9 missing). Nothing is uploaded for it: the Walk moves on and the next Healthy
-    // Source plays. A missing article is a fact about the post (ADR 0004), so the set is dead: its title's next list
+    // Source plays. A missing article is a fact about the post, so the set is dead: its title's next list
     // no longer offers it.
     id: 'a-scrambled-set-missing-a-first-article-is-not-uploaded-and-the-next-source-plays',
     async run(w) {
@@ -2475,7 +2475,7 @@ export const scrambledSetScenarios = [
   {
     // Lead B: only a 430 says an article is missing (RFC 3977). A news server that answers a part's first article with
     // another error ('403 internal fault') failed the read: a read-error, retried once with the Walk's other checks
-    // stopped, then nothing is uploaded (#245) and the set is not dead (ADR 0004), so its title's next list still
+    // stopped, then nothing is uploaded and the set is not dead, so its title's next list still
     // offers it. Each unscramble step line names the read that failed and the server's answer.
     id: 'a-first-article-answered-with-another-error-is-a-read-error-not-a-missing-article',
     async run(w) {
@@ -2485,7 +2485,7 @@ export const scrambledSetScenarios = [
       const failing = top.firstIdOf('.19');
       w.news.body(failing, '403 internal fault');
       const savedDev = w.configData.devDiagnostics;
-      w.configData.devDiagnostics = true; // `why` is a diagnostic field (#280): written with the dev switch on, as on Brain
+      w.configData.devDiagnostics = true; // `why` is a diagnostic field: written with the dev switch on, as on Brain
       try {
         const { result: r, lines } = await withLogs(async () => play((await w.list('movie', top.id))[0].url));
         assert.equal(r.status, 200, 'The Play entry plays');
@@ -2503,7 +2503,7 @@ export const scrambledSetScenarios = [
     },
   },
   {
-    // The failed read named (#404): a news server's other answers, here '502 service unavailable', fail the read as
+    // The failed read named: a news server's other answers, here '502 service unavailable', fail the read as
     // '403 internal fault' does (Lead B), and each unscramble step line names the part, the provider and the answer.
     id: 'a-first-article-answered-502-is-a-read-error-named-on-the-step-line',
     async run(w) {
@@ -2513,7 +2513,7 @@ export const scrambledSetScenarios = [
       const failing = top.firstIdOf('.19');
       w.news.body(failing, '502 service unavailable');
       const savedDev = w.configData.devDiagnostics;
-      w.configData.devDiagnostics = true; // `why` is a diagnostic field (#280): written with the dev switch on, as on Brain
+      w.configData.devDiagnostics = true; // `why` is a diagnostic field: written with the dev switch on, as on Brain
       try {
         const { result: r, lines } = await withLogs(async () => play((await w.list('movie', top.id))[0].url));
         assert.equal(r.status, 200, 'The Play entry plays');
@@ -2528,7 +2528,7 @@ export const scrambledSetScenarios = [
     },
   },
   {
-    // The failed read named (#404): part .19's first article is asked and no answer ever comes. Unscramble's time limit
+    // The failed read named: part .19's first article is asked and no answer ever comes. Unscramble's time limit
     // (15 s) ends it, and its step line, with the dev switch on, names the read still under way: the part, the provider,
     // and how long it had waited for the answer. Before, the line said only `timeout`, and diagnosis could not tell a
     // provider that stopped answering from a Codename Kaiju-side stall.
@@ -2540,7 +2540,7 @@ export const scrambledSetScenarios = [
       const hanging = top.firstIdOf('.19');
       w.news.body(hanging, 'no answer');
       const savedDev = w.configData.devDiagnostics;
-      w.configData.devDiagnostics = true; // `why` is a diagnostic field (#280): written with the dev switch on, as on Brain
+      w.configData.devDiagnostics = true; // `why` is a diagnostic field: written with the dev switch on, as on Brain
       try {
         const { result: r, lines } = await withLogs(async () => play((await w.list('movie', top.id))[0].url));
         assert.equal(r.status, 200, 'The Play entry plays');
@@ -2560,7 +2560,7 @@ export const scrambledSetScenarios = [
     // Newshosting, where AltMount said "first article is missing" and the live STAT of every article found all. The
     // check reads no part's first article (#411: reading them all cost every Scrambled RAR set's check up to its 15 s),
     // so it passes the set on its samples; Unscramble, which reads every part's first article to put the set in order,
-    // finds .19's missing, asked twice and once more after a pause on another connection (#463): nothing is uploaded,
+    // finds .19's missing, asked twice and once more after a pause on another connection: nothing is uploaded,
     // the set is dead, and the next Healthy Source plays. With the dev switch on, the unscramble line names the read, as
     // the drill-down's did.
     id: 'unscramble-refuses-a-scrambled-set-whose-first-article-answers-stat-but-not-body',
@@ -2572,7 +2572,7 @@ export const scrambledSetScenarios = [
       const failing = top.firstIdOf('.19');
       w.news.body(failing, '430 no such article');
       const savedDev = w.configData.devDiagnostics;
-      w.configData.devDiagnostics = true; // `why` is a diagnostic field (#280): written with the dev switch on, as on Brain
+      w.configData.devDiagnostics = true; // `why` is a diagnostic field: written with the dev switch on, as on Brain
       try {
         const { result: r, lines } = await withLogs(async () => play((await w.list('movie', top.id))[0].url));
         assert.equal(r.status, 200, 'The Play entry plays');
@@ -2584,7 +2584,7 @@ export const scrambledSetScenarios = [
         assert.match(String(unscrambles[0].why), /\.19: Fake News: 430 no such article$/, 'the step line names the read');
         assert.deepEqual(w.backend.uploadedNzbs(top.tag), [], 'nothing is uploaded for the set');
         // Before calling it missing, Unscramble asked once more after its pause (MISSING_ASK_AGAIN_PAUSE_MS) on another
-        // connection (#463); that is all the time a really missing article adds: the pause, then one ask. The bound
+        // connection; that is all the time a really missing article adds: the pause, then one ask. The bound
         // leaves room for a loaded machine (four suites at once) and stays well under the 15 s time limit.
         const asks = w.news.state.asks.filter(a => a.kind === 'BODY' && a.id === failing);
         assert.equal(asks.length, 3, `asked twice back to back, then once more (${asks.length} asks)`);
@@ -2635,7 +2635,7 @@ export const scrambledSetScenarios = [
     },
   },
   {
-    // The extra ask keeps the reader's slot (#463; ADR 0005, #411: the prepare of the Source being played goes first).
+    // The extra ask keeps the reader's slot (#411: the prepare of the Source being played goes first).
     // Five Sources are walked at once and the cap is 3: the four below are grabbed late (3 s), so their checks ask for
     // connections while Unscramble reads, and their STATs are held, so a check that gets a slot keeps it. Part .19's
     // first article answers 430 on its first two asks, and its reads are held until two checks of the Sources below hold
@@ -2681,7 +2681,7 @@ export const scrambledSetScenarios = [
         assert.equal(asks.length, 3, `asked three times (${asks.length})`);
         assert.notEqual(asks[2].conn, asks[1].conn, 'the third ask is on another connection');
         // Counted in the order the news server saw its events, not by their times: the reader closes its connection
-        // within a millisecond of that answer, and a tie left it out of the count (#585).
+        // within a millisecond of that answer, and a tie left it out of the count.
         const at = asks[1].answeredSeq;
         const open = w.news.state.connections.filter(c => c.openedSeq < at && (c.closedSeq === undefined || c.closedSeq > at)).length;
         assert.ok(open >= 3, `the cap was reached when .19 answered 430 the second time (${open} of 3 open)`);
@@ -2713,7 +2713,7 @@ export const scrambledSetScenarios = [
       const failing = top.firstIdOf('.19');
       w.news.body(failing, ['430 no such article', '430 no such article', third, '430 no such article']);
       const savedDev = w.configData.devDiagnostics;
-      w.configData.devDiagnostics = true; // `why` is a diagnostic field (#280): written with the dev switch on, as on Brain
+      w.configData.devDiagnostics = true; // `why` is a diagnostic field: written with the dev switch on, as on Brain
       try {
         const { result: r, lines } = await withLogs(async () => play((await w.list('movie', top.id))[0].url));
         assert.equal(r.status, 200, 'The Play entry plays');
@@ -2755,7 +2755,7 @@ export const scrambledSetScenarios = [
     },
   },
   {
-    // A healthy Scrambled RAR set checks as fast as before #403 (#411): the Play-time check reads no part's first
+    // A healthy Scrambled RAR set checks as fast as before #403: the Play-time check reads no part's first
     // article but the one its header read takes (part .10's), and passes the set on its STAT samples. Unscramble, in
     // the prepare, reads each other part's first article once (the check's is remembered), puts the parts in real order,
     // and the set plays. In Pan's Labyrinth's drill-down after #403 the check read them all itself: 4K4U's check ran
@@ -2813,7 +2813,7 @@ export const scrambledSetScenarios = [
     },
   },
   {
-    // A missing first article ends Unscramble's read at once (#411): the reads still under way beside it are cut off,
+    // A missing first article ends Unscramble's read at once: the reads still under way beside it are cut off,
     // not waited for. Waiting cost the time those reads took, and when they ran past Unscramble's time limit (15 s, or
     // the prepare's budget) the limit answered as if nothing had been found, as the check's read had answered in Pan's
     // Labyrinth's drill-down. Here part .19's first article is missing (430, after 300 ms) and the reads of the 12 parts
@@ -2849,7 +2849,7 @@ export const scrambledSetScenarios = [
     },
   },
   {
-    // Unscramble keeps each of its connections from part to part (#411). While the Walk's checks of the two Sources
+    // Unscramble keeps each of its connections from part to part. While the Walk's checks of the two Sources
     // below hold connections (their STATs hang 3 s), Unscramble's readers outnumber the slots left under the cap, and a
     // connection given back while anyone waits for one is closed (nntpConnection.ts): each part's read had opened a new
     // connection and logged in again. In Pan's Labyrinth's drill-down that made a first article about 1.3 s a read,
@@ -2922,7 +2922,7 @@ function assertWithinExoPlayerBudget(r) {
   assert.ok(r.at >= 7000 && r.at < 10500, `it answered after ${r.at} ms, within the 8 s ExoPlayer budget`);
 }
 
-/** Run fn with AltMount's prepare timeout (seconds) set through its env (a tuning number, #332, #556), then put the
+/** Run fn with AltMount's prepare timeout (seconds) set through its env (a tuning number), then put the
  *  suite's back. */
 async function withPrepareTimeout(w, sec, fn) {
   return withTuning(w, { ALTMOUNT_PREPARE_TIMEOUT: sec }, fn);
@@ -2943,7 +2943,7 @@ async function askOnce(url, timeoutMs = 30000) {
  * The skip is logged once, the Play entry plays Healthy, and no refused Source is dead.
  */
 function assertRefusingIndexerSkipped(w, refuser, prefix, candidateCount = 1, { listEntry = false } = {}) {
-  // A clicked list entry walks on alone: the Head start off, so no the Play entry run meets the refusal first (#255).
+  // A clicked list entry walks on alone: the Head start off, so no the Play entry run meets the refusal first.
   const settings = listEntry ? { candidateCount, whenToResolve: 'on-tile-selection' } : { candidateCount };
   return withSettings(w, settings, () => withIndexer(w, refuser.entry, async () => {
     const id = `tt${nextImdb++}`;
@@ -3038,7 +3038,7 @@ function unscrambleResults(lines, title) {
 }
 
 /**
- * One Walk over gone Sources (#228): 30 grabs reached the indexer, the top 30 of the list, none twice, never more than
+ * One Walk over gone Sources: 30 grabs reached the indexer, the top 30 of the list, none twice, never more than
  * 3 under way at once (a failed grab replaced once), and one log line saying the Walk stopped at 30.
  */
 function assertWalkStoppedAt30(w, lines, prefix, tags) {
@@ -3056,7 +3056,7 @@ function assertWalkStoppedAt30(w, lines, prefix, tags) {
 const REMUX = 'UHD.BluRay.2160p.REMUX.DV.HDR.TrueHD.7.1.Atmos-GRP';
 const ENCODE = 'UHD.BluRay.2160p.DV.HDR.TrueHD.7.1.Atmos.x265-GRP';
 
-/** Gemini's six, "for now" (#658): pairs alike but for one thing (a size apart by 1 GB, where the sort needs it to put
+/** Gemini's six, "for now": pairs alike but for one thing (a size apart by 1 GB, where the sort needs it to put
  *  `top` first, is within Gemini's three quarters). HDR and sound are one of the six, with a pair each. */
 const noGeminiPairs = [
   { what: 'in-a-lower-resolution', top: { release: '2160p.WEB-DL.H265-GRP', gb: 20 }, below: { release: '1080p.WEB-DL.H265-GRP', gb: 20 } },
@@ -3148,12 +3148,12 @@ function offerEpisodeThenPack(w, word, packGb, { byId = false, remade = false } 
 }
 
 /**
- * An NZB that stops coming (#658; GLOSSARY: Hunt, Gemini), in their own suite (parity-stuck-nzb.mjs): they wait out the
+ * An NZB that stops coming (Gemini), in their own suite (parity-stuck-nzb.mjs): they wait out the
  * Hunt's 15 s and the NZB's 30 s. Each stalls the top Source's NZB halfway through its body (`stallGrabs`).
  */
 export const stuckNzbScenarios = [
   {
-    // With nothing else ready an NZB has 30 s, its body too. Then its indexer has failed (ADR 0004), not the Source: the
+    // With nothing else ready an NZB has 30 s, its body too. Then its indexer has failed, not the Source: the
     // press shows the failure video, and the next one plays the Source.
     id: 'an-nzb-that-stops-halfway-is-given-up-at-30-s-and-its-source-kept',
     async run(w) {
@@ -3322,7 +3322,7 @@ async function seasonPackPrepareWait(w, tag, word) {
 }
 
 /**
- * The owner's tuning numbers follow the dev switch (#556, spec #554, ADR 0018), one scenario per number, each through
+ * The owner's tuning numbers follow the dev switch, one scenario per number, each through
  * the code that uses it, in its own suite (dev-switch-tuning.mjs). The world's dev switch is off, as in a Version; with
  * it off a number set by env gives its default, and with it on (withTuning, as a test copy has it) it works as before.
  * The Sources checked at once and the startup line are proved there too, on Codename Kaiju started as a check starts it.
@@ -3412,7 +3412,7 @@ export const tuningScenarios = [
   },
   {
     // The reconnect limit of a play (30 by default): the Source's stream breaks three times, the last two with no film
-    // between them (only those count, #770); the env sets the limit to 1.
+    // between them (only those count); the env sets the limit to 1.
     // STREAM_MAX_RECONNECTS, its older name, follows the switch the same way.
     id: 'the-reconnect-limit-follows-the-dev-switch',
     async run(w) {
@@ -3455,7 +3455,7 @@ export async function sourcesCheckedAtOnce(w) {
 
 /** Run these play-time scenarios (all of playTimeScenarios unless told). Returns per-scenario results. */
 /**
- * The "playing" file (spec #565, #569): Codename Kaiju keeps config/playing while any play's video is being sent, renewed
+ * The "playing" file: Codename Kaiju keeps config/playing while any play's video is being sent, renewed
  * about every half minute, and removes it when the last play ends; the Installer's helper keeps the laptop awake while
  * it is fresh. The video is held open by fake AltMount (holdStreams), as a player reading a film as it plays holds it.
  */

@@ -1,4 +1,4 @@
-// The Playback page's calls to Codename Kaiju's settings API (#333). The Head start is `play.whenToResolve`:
+// The Playback page's calls to Codename Kaiju's settings API. The Head start is `play.whenToResolve`:
 // 'on-results' starts checking when a title's list is asked for, 'on-tile-selection' only on a press of the Play entry.
 import { api } from '@/lib/api';
 

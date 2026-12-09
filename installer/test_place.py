@@ -1,4 +1,4 @@
-"""Tests for a signed "look here from now on" (#705, spec #574, "Looking"): the Version file's `place` moves where the Kaiju
+"""Tests for a signed "look here from now on": the Version file's `place` moves where the Kaiju
 Version Helper looks for Versions. Through the helper's run command, on test_looking.py's stand-ins.
     python3 -I -m unittest discover -s installer -p 'test_place.py'
 """

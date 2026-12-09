@@ -1,5 +1,5 @@
 /**
- * Which indexer a Release's NZB is fetched from first (#300): the one whose recent NZB downloads were fastest, a tie
+ * Which indexer a Release's NZB is fetched from first: the one whose recent NZB downloads were fastest, a tie
  * going to the indexer listed first. The Walk tests (tests/integration/parity/play-time-scenarios.mjs) play it through
  * the routes; these pin the order's edges.
  */

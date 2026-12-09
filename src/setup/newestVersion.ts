@@ -1,5 +1,5 @@
 /**
- * The newest Version, as the Kaiju Version Helper found it (#576, spec #574 "The fixed forms", ADR 0017):
+ * The newest Version, as the Kaiju Version Helper found it:
  * `newest-version.json` in Codename Kaiju's settings folder, written on an installed laptop. Development and the test copies
  * have none, and then nothing is shown.
  *
@@ -19,12 +19,12 @@ export interface NewestVersion {
 
 /** Past GitHub's longest notes (125,000 characters), each written as a six-byte JSON escape. */
 const MAX_BYTES = 1024 * 1024;
-/** The helper's sign of life, and where a helper Codename Kaiju fetched is left for it, both in the settings folder (#704). */
+/** The helper's sign of life, and where a helper Codename Kaiju fetched is left for it, both in the settings folder. */
 export const ALIVE_FILE = 'helper-alive';
 export const NEW_HELPER = 'new-helper';
 const NUMBER = /^(\d{1,9})\.(\d{1,9})\.(\d{1,9})(?:-test\.(\d{1,9}))?$/;
 
-/** A Version's number in its parts, a Test Version's below its Version's; null when it is not one (ADR 0018). */
+/** A Version's number in its parts, a Test Version's below its Version's; null when it is not one. */
 function parts(version: unknown): number[] | null {
   const m = typeof version === 'string' ? NUMBER.exec(version) : null;
   return m && [Number(m[1]), Number(m[2]), Number(m[3]), m[4] === undefined ? Infinity : Number(m[4])];

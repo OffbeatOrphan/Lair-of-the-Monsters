@@ -1,4 +1,4 @@
-// #617 (the Beta retro, #595): #461's review let an archive's file list refuse a release only when the NZB holds one
+// #617 (the Beta retro): #461's review let an archive's file list refuse a release only when the NZB holds one
 // archive set, but counted sets by file name alone: one set whose files have random names, or a subs.rar beside the main
 // set, counted as several, so a pack without the asked episode passed and AltMount refused it. The header read of a RAR
 // part also names only the episode that part holds, never the whole set, so a RAR list counts only when its files fill
@@ -36,9 +36,9 @@ async function passes(files: F[], season: number, episode: number) {
 const RANDOM = ['5baed1d96e67c3022da58e2ebe084361', '659589efe8ef46a95633340a18f1bdd7', '59caa24a1d92b61066d381ab708def85',
   '91184adf22a3ad9a505812cbc90f2302', 'ce7d92dab63419789b2354a6dfe79cbe', 'vHLSwwhjqTEOTYO4G9xkNI9UDS', 'k9sfEHA27CQ1VIvAG77ty2M6WH6NVC'];
 const bloom = [1, 2, 3].map(i => archiveFixture(`soul-mate-bloom.7z.00${i}`));
-/** The BLOOM pack, S01E01 to S01E08 in a 7z cut in three (#346). */
+/** The BLOOM pack, S01E01 to S01E08 in a 7z cut in three. */
 const bloom7z = (): F[] => bloom.map((data, i) => ({ name: `9jqZww61pQz9tbPciYW6fuWuMtgtzlXY.7z.00${i + 1}`, segs: 2, data }));
-/** iVy's RAR5 set, one file inside named S01E01-E10 (#461), its parts named by `name`. */
+/** iVy's RAR5 set, one file inside named S01E01-E10, its parts named by `name`. */
 const ivy = (name: (i: number) => string): F[] => IVY_PARTS.map((part, i) => ({ name: name(i), segs: 2, data: archiveFixture(part) }));
 /** S01E01 to S01E04 in one RAR5 set, its parts named by `name`. */
 const rarPack = (name: (i: number) => string): F[] => [1, 2, 3, 4, 5, 6, 7].map((p, i) => ({ name: name(i), segs: 2, data: archiveFixture(`show-s01-pack.part${p}.rar`) }));

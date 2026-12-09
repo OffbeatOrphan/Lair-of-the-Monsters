@@ -1,4 +1,4 @@
-// AltMount built in (#325, ADR 0011): with ALTMOUNT_BUILT_IN on, Codename Kaiju sets its AltMount up through AltMount's API.
+// AltMount built in: with ALTMOUNT_BUILT_IN on, Codename Kaiju sets its AltMount up through AltMount's API.
 // First start registers AltMount's one user with a generated password Codename Kaiju keeps, keeps the user's API key,
 // switches the Stremio integration on, and writes the Usenet provider once Codename Kaiju has one; a second start changes
 // nothing; a provider change, through the route the settings app saves with or made while Codename Kaiju was stopped,

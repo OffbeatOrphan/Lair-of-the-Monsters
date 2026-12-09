@@ -233,7 +233,7 @@ export async function resolveTitleFromTmdb(
  * The same request also pulls release_dates (append_to_response), so it records the
  * premiere year (earliest release, when earlier than the theatrical date) under
  * `premiereYear:tmdb:{imdbId}` for getCachedPremiereYear to read, and the film's alternative titles under
- * `altTitles:tmdb:{imdbId}` for getCachedAlternativeTitles (Search Flow's extra proof, #286): no request of their own.
+ * `altTitles:tmdb:{imdbId}` for getCachedAlternativeTitles (Search Flow's extra proof): no request of their own.
  */
 export async function resolveRuntimeFromTmdb(imdbId: string): Promise<number | undefined> {
   const cacheKey = `runtime:tmdb:${imdbId}`;
@@ -300,8 +300,8 @@ export async function resolveRuntimeFromTmdb(imdbId: string): Promise<number | u
 
 /**
  * A show's alternative titles on TMDB (`/tv/{id}/alternative_titles`), every one TMDB lists (a country may give a name
- * twice: as often as given, the most common counted so). Asked for a foreign show the title lookup may name by them
- * (#386); the show's TMDB id is the one its /find recorded. [] when TMDB has none, has no key or fails.
+ * twice: as often as given, the most common counted so). Asked for a foreign show the title lookup may name by them;
+ * the show's TMDB id is the one its /find recorded. [] when TMDB has none, has no key or fails.
  */
 export async function resolveTvAlternativeTitlesFromTmdb(imdbId: string): Promise<string[]> {
   const cacheKey = `tvAltTitles:tmdb:${imdbId}`;

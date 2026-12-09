@@ -121,7 +121,7 @@ try {
   } finally { await s.close(); }
 } catch(e) { record('A4-SDK-002','fail',{error:String(e)},'SDK routing fixture failed, or manifest key setup unavailable'); }
 
-// A4-DELETE-003 and A4-DELETEALL-007 (library delete routes) were removed with NzbDAV (#188).
+// A4-DELETE-003 and A4-DELETEALL-007 (library delete routes) were removed with NzbDAV.
 
 try {
   const { createSettingsRoutes } = await src('routes/settings.js');
@@ -466,7 +466,7 @@ try {
 
 
 try {
-  // Original indexer router (POST and GET; the rest went with the old app, #341) with in-memory dependencies.
+  // Original indexer router (POST and GET; the rest went with the old app) with in-memory dependencies.
   // No proxyFetch or caps call is allowed to reach an external host.
   const { createIndexerRoutes } = await src('routes/indexers.js');
   let indexers=[];

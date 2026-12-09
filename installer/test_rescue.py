@@ -1,4 +1,4 @@
-"""Tests for the rescue program (spec #574, ADR 0017, ticket #704).
+"""Tests for the rescue program.
 
 Each test drives `rescue.main(['look', <folder>])`, as the service manager's timer starts it every minute, on the stand-in
 laptop of test_install.py. The helper is a stand-in too: the service manager's start runs what the helper's program on
@@ -161,7 +161,7 @@ class ANewHelperThatDoesNotWork(Rescue):
         self.assertEqual((self.laptop.running, read(f'{self.place}/codename_kaiju.py'), read(self.unit)), (A, A, UNIT_A))
         self.assertIn(['systemctl', 'daemon-reload'], self.laptop.ran)
         self.assertIn('last working', out)
-        # the helper put back reads "started", so it ends the update rather than carrying it on (#579)
+        # the helper put back reads "started", so it ends the update rather than carrying it on
         self.assertEqual((self.mark()['started'], self.mark()['why'], self.mark()['to']), (True, 'update', '0.1.2'))
 
     def test_one_that_works_is_left_alone_however_long_the_update_takes(self):
@@ -272,7 +272,7 @@ class AHelperCodenameKaijuFetched(Rescue):
 
     def test_its_mark_is_there_before_new_helper_is_emptied(self):
         """The helper takes "update again" once new-helper is gone and no repair's mark is there: with neither, it would
-        take the request and be stopped a moment later, the request lost (#580)."""
+        take the request and be stopped a moment later, the request lost."""
         self.leave()
         empty, seen = rescue.empty, []
         with mock.patch.object(rescue, 'empty', lambda config: (seen.append(self.mark()['why']), empty(config))):
@@ -420,7 +420,7 @@ class AHelperCodenameKaijuFetched(Rescue):
                 self.assertEqual(read(f'{self.place}/last-working/codename_kaiju.py'), last)
 
     def test_a_going_back_whose_helper_died_takes_the_fetched_one(self):
-        """Going back by hand leaves begun.json alone (#581)."""
+        """Going back by hand leaves begun.json alone."""
         put(f'{self.place}/begun.json', b'{}')
         self.laptop.broken = {A}
         self.look(5)

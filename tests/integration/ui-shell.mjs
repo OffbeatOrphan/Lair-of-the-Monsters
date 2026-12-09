@@ -1,9 +1,9 @@
-// The settings app's foundation through a real browser (seam 1 of spec #323, #324): the real Codename Kaiju server serves
+// The settings app's foundation through a real browser: the real Codename Kaiju server serves
 // the built UI with its fakes on loopback (ui-world/world.mjs), and headless Chromium, as the viewer, loads every page
 // address directly, follows links and Back, and on every page checks: zero axe violations in light and dark, every
 // control reached by Tab with a visible focus ring, no horizontal overflow and one content x per width at 1280, 1366,
 // 1440, 1920 and 390 wide. Also: light and dark follow the system with the spec's token values, the manifest and play routes
-// answer as before, and the old app's address /old/ answers the new app's "No page here" (#341).
+// answer as before, and the old app's address /old/ answers the new app's "No page here".
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -24,7 +24,7 @@ const PAGES = [
 const SETUP = [['/setup/login', 'Create login'], ['/setup/connect', 'Connect'], ['/setup/try', 'Try it and install']];
 const EVERY = [...PAGES, ...SETUP];
 const WIDTHS = [1280, 1366, 1440, 1920, 390];
-// Spec #323 "Tokens", the cyan values (#396).
+// Spec #323 "Tokens", the cyan values.
 const TOKENS = {
   light: { '--bg': '#f9f9fb', '--surface': '#fcfcfd', '--raised': '#f0f0f3', '--sunken': '#e8e8ec', '--text': '#1c2024',
     '--text-muted': '#60646c', '--border': '#d9d9e0', '--border-strong': '#8b8d98', '--accent': '#00a2c7', '--accent-soft': '#def7f9',
@@ -94,7 +94,7 @@ try {
       assert.equal(await heading(page).textContent(), title, `${path} after reload`);
       assert.equal(new URL(page.url()).pathname, path);
     }
-    // `/` resumes setup or opens Status once it knows who is looking (#326, ui-setup.mjs); signed out, it asks first.
+    // `/` resumes setup or opens Status once it knows who is looking (ui-setup.mjs); signed out, it asks first.
     await page.goto(base + '/');
     await heading(page).filter({ hasText: 'Sign in' }).waitFor();
     assert.equal(new URL(page.url()).pathname, '/');

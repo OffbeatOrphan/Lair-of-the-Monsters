@@ -56,10 +56,10 @@ const STREAM_LOG_STATE_TTL_MS = 3_600_000; // 1 hour — evict stale entries to 
 // PTP 1.0.2.1 gives up on a source at ~42 s (30 s soft + 12 s hard), so 25 s
 // leaves room for the backup. 0 disables.
 // The one exception to the rule that the next Source is prepared only when the
-// one being played fails (#192, owner's decision on #192, 2026-11-20: keep it): a first
+// one being played fails (owner's decision on #192, 2026-11-20: keep it): a first
 // Source still loading after 25 s gets the next one beside it, and whichever is
 // ready first plays.
-// A tuning number (PLAY_FIRST_SOURCE_SWITCH_MS, #556): set with the dev switch on.
+// A tuning number (PLAY_FIRST_SOURCE_SWITCH_MS): set with the dev switch on.
 const firstSourceSwitchMs = (): number => tuningInt('PLAY_FIRST_SOURCE_SWITCH_MS', 25_000, 0);
 const DEDUP_CACHE_TTL_MS = 600_000;      // 10 min — covers a typical play session's seeks/probes without library-check overhead; eviction mid-session self-heals via the broken-path marker + live videoPathExists gate
 const LOBBY_LOG_THROTTLE_MS = 15_000; // Suppress repeat "Lobby: serving" lines for one video within this window (matches /stream hit throttle)
@@ -158,7 +158,7 @@ function isClientDisconnect(error: unknown): boolean {
 // short-circuit seeks in inline-proxy mode so they skip library check.
 // Completely outside the cache pipeline — doesn't interfere with library checks.
 
-// It holds the video only: every request is served by the one Delivery (#248, #334).
+// It holds the video only: every request is served by the one Delivery.
 interface CachedDelivery { streamData: StreamData; timestamp: number; played: RegenerationCandidate }
 const recentDeliveries = new Map<string, CachedDelivery>();
 
@@ -174,9 +174,9 @@ function cleanupRecentDeliveries(): void {
 const playedLogged = new Set<string>();
 const PLAYED_LOG_TTL_MS = 15_000;
 
-/** The press's `played` step line (#242): this Source's video is served now, with (dev switch) the episode's numbers
- *  Codename Kaiju asked it by, so the check's verdict can judge a release named by its number (spec #369). Search memory
- *  learns the way that found it (#387). */
+/** The press's `played` step line: this Source's video is served now, with (dev switch) the episode's numbers
+ *  Codename Kaiju asked it by, so the check's verdict can judge a release named by its number. Search memory
+ *  learns the way that found it. */
 function logPlayedOnce(req: Request, source: PlayedSource, videoPath: string | undefined, press: Press | undefined, play: PlayContext | undefined): void {
   showingPlayed(source, videoPath, press, play, `${req.params.filename ?? '-'}::${typeof req.query.t === 'string' ? req.query.t : ''}::${source.title}`);
 }
@@ -185,13 +185,13 @@ function logPlayedOnce(req: Request, source: PlayedSource, videoPath: string | u
 export type PlayedSource = { title: string; indexerName?: string; flow?: string; proof?: string; foundBy?: string[] };
 
 /**
- * A showing played (#242, #329, #387): its press ends on the Status page as played, Search memory learns the way that
+ * A showing played: its press ends on the Status page as played, Search memory learns the way that
  * found the Source, and the `played` step line goes out, naming the Source's flow, proof and (dev switch) numbers. The
- * one maker of it: a Player's press, and setup's Try it (#391). `once`: the entry whose line went out in the last 15 s
+ * one maker of it: a Player's press, and setup's Try it. `once`: the entry whose line went out in the last 15 s
  * is not written again (a Range probe or a seek). Returns what the Status page recorded.
  */
 export function showingPlayed(source: PlayedSource, videoPath: string | undefined, press: Press | undefined, play: PlayContext | undefined, once?: string): PlayRecord | undefined {
-  // The Status page's play (#329): this press played now (a repeat of an ended press is ignored there).
+  // The Status page's play: this press played now (a repeat of an ended press is ignored there).
   const recorded = press?.played(source.title, source.indexerName);
   playedFrom(play, source);
   if (once !== undefined) {
@@ -216,14 +216,14 @@ function logLobbyServe(sessionKey: string, videoPath: string): void {
 // Stream Preparation Pipeline
 // ============================================================================
 
-/** A Source the walk-on's limits hold back (GLOSSARY: Walk, #255): not tried, so not failed and not dead. */
+/** A Source the walk-on's limits hold back: not tried, so not failed and not dead. */
 class WalkLimitError extends Error {
   /** True when the walk made its 30 grabs: it ends as if the list had run out. Else the Source's indexer refused. */
   constructor(message: string, readonly ceiling: boolean) { super(message); this.name = 'WalkLimitError'; }
 }
 
 /**
- * The grab of a clicked list entry's walk-on (ADR 0004, "The walk's grabs", #255): The Play entry's Walk's grab of a Release
+ * The grab of a clicked list entry's walk-on ("The walk's grabs"): The Play entry's Walk's grab of a Release
  * (grabRelease, #300: its fastest indexer's NZB, another's when that fetch fails), under the walk's limits. A Release
  * every indexer of which refused earlier in the walk, or one past its 30 grabs, is not grabbed (WalkLimitError). Every
  * Source gone or bad is a Source failure (dead for every episode); a refusal skips the indexer for the rest of the walk,
@@ -239,7 +239,7 @@ async function grabForWalk(release: PlaySource, walk: WalkLimits | undefined, pl
   }
   const skipped = (refused: string[]) => {
     for (const indexer of refused) {
-      if (walk?.refused(indexer)) console.log(`${logPrefix}⏭️ ${indexer} refused a grab: skipped for the rest of the Walk, its Sources kept (ADR 0004)`);
+      if (walk?.refused(indexer)) console.log(`${logPrefix}⏭️ ${indexer} refused a grab: skipped for the rest of the Walk, its Sources kept`);
     }
   };
   try {
@@ -255,7 +255,7 @@ async function grabForWalk(release: PlaySource, walk: WalkLimits | undefined, pl
 /**
  * Complete stream preparation pipeline:
  * 0. Already prepared on the Backend, or remembered ready (and its first byte still served)?
- * 1. The grab, under the walk's limits (`walk`, a clicked list entry's walk-on, #255)
+ * 1. The grab, under the walk's limits (`walk`, a clicked list entry's walk-on)
  * 2. Play-time check: only a healthy Source goes on
  * 3. Hand the Source to the Backend and wait for its video
  * 4. Probe the first byte
@@ -302,11 +302,11 @@ export async function prepareStream(playSource: PlaySource, play?: PlayContext, 
 
   // Steps 1-3: hand the Source to the Backend and wait for its video, with no time limit of Codename Kaiju's
   // (AltMount's prepare timeout is the limit; keep-alive answers the player meanwhile).
-  // The grab sorts the indexer's answer as the Play entry's Walk does (ADR 0004); the check and the Backend use its NZB.
-  // A Release (#300): the Source whose NZB was fetched is the one checked and handed over.
+  // The grab sorts the indexer's answer as the Play entry's Walk does; the check and the Backend use its NZB.
+  // A Release: the Source whose NZB was fetched is the one checked and handed over.
   const grabbed = await grabForWalk(playSource, walk, play, logPrefix);
   const fetched: BackendSource = { ...source, nzbUrl: grabbed.nzbUrl, indexerName: grabbed.indexerName, searchExitIp: grabbed.searchExitIp ?? searchExitIp };
-  // Play-time check (#190): a Source is checked before the Backend gets it, never handed over unchecked.
+  // Play-time check: a Source is checked before the Backend gets it, never handed over unchecked.
   // It is the only health check since #191, so it runs whatever the Regeneration setting.
   await requireHealthySource(fetched, logPrefix);
 
@@ -400,7 +400,7 @@ async function sendFailureVideo(req: Request, res: ExpressResponse): Promise<voi
 // Express Handler
 // ============================================================================
 
-// ── A clicked list entry's walk-on (GLOSSARY: Walk, #255) ────────────
+// ── A clicked list entry's walk-on ────────────
 // Its limits (WalkLimits: 30 grabs, a refusing indexer skipped) are one Walk's across the requests of its play: a
 // self-redirect resumes the walk-on with them. Keyed as the Stremio dedup is, by the clicked Source as the play asks.
 
@@ -423,9 +423,9 @@ function endWalkOn(limits: WalkLimits): void {
 }
 
 /**
- * A clicked entry's hunt order (#255): from the clicked Source down the list to its end, then from the top to the Source
+ * A clicked entry's hunt order: from the clicked Source down the list to its end, then from the top to the Source
  * above it (all the list's Sources after `sentinel` when the clicked one is not in the list). The backups asked when
- * every sure Source failed (#537): their Sources, once they joined the list (`backupsFrom`), go after the order's last
+ * every sure Source failed: their Sources, once they joined the list (`backupsFrom`), go after the order's last
  * sure Source, never before the clicked one, and their maybes last. `askAt`: where the hunt asks them, before they have.
  */
 function walkOnOrder(group: RegenerationGroup, clicked: { nzbUrl: string; title: string }, sentinel?: RegenerationCandidate): { order: RegenerationCandidate[]; askAt: number } {
@@ -478,7 +478,7 @@ export async function handleStream(
   let indexerName: string;
   let regenerationGroupId: string | undefined;
   let contentType: string | undefined;
-  // What this play is for (#246): the play context the list made, from its Regeneration group, or what the tile carries.
+  // What this play is for: the play context the list made, from its Regeneration group, or what the tile carries.
   let play: PlayContext | undefined;
   let tPackSessionKey: string | undefined;
   let tPackSp: string | undefined;
@@ -490,7 +490,7 @@ export async function handleStream(
   // verifyProxyCircuit has a baseline when the FBG is missing (the Play entry off, no
   // `fbg` in URL, or group TTL expired).
   let tPackSearchExitIp: string | undefined;
-  // The clicked Release's Sources on every indexer (#300), from its Regeneration group.
+  // The clicked Release's Sources on every indexer, from its Regeneration group.
   let clickedSources: ReleaseSource[] | undefined;
   const isPlayEntryPath = req.params.filename === 'play-entry';
   const payload = parseTilePayload(typeof req.query.t === 'string' ? req.query.t : undefined);
@@ -557,7 +557,7 @@ export async function handleStream(
   // first request and then emits a compact summary every 30 s.
   const verbose = shouldLogStreamRequest(title, 'request');
 
-  // Where a clicked entry's hunt asks the backups the list's search did not need, once every sure Source failed (#537).
+  // Where a clicked entry's hunt asks the backups the list's search did not need, once every sure Source failed.
   let backupsAt: number | undefined;
   // Walk from clicked index through end of group, then wrap to top through clicked-1 — every untried candidate gets a
   // turn. Clicked NZB not found in group: the sentinel (skipped for Play entry requests) + all group candidates, so the
@@ -574,7 +574,7 @@ export async function handleStream(
     }
   }
 
-  // A failed list entry walks on down the whole list (#190), a Walk whose limits (30 grabs) bound it (#255).
+  // A failed list entry walks on down the whole list, a Walk whose limits (30 grabs) bound it.
   let maxCandidates = regenerationOn ? candidates.length : 1;
   // rc/ci are read first from the in-`t` envelope (so they survive iOS handoff
   // truncation). safeNum guards against NaN leaking from a malformed in-`t`
@@ -582,12 +582,12 @@ export async function handleStream(
   const safeNum = (n: number | undefined): number | undefined =>
     typeof n === 'number' && !Number.isNaN(n) && n >= 0 ? n : undefined;
   const redirectCount = safeNum(tPackRc) ?? 0;
-  // The time this request may keep the player waiting, and its self-redirect (#248).
+  // The time this request may keep the player waiting, and its self-redirect.
   const keep = keepAlive(req, redirectCount, streamStartTime);
   const candidateStart = maxCandidates > 0
     ? Math.min(Math.max(0, safeNum(tPackCi) ?? 0), maxCandidates - 1)
     : 0;
-  // The Status page's play (#329): this request's press, the one open for its title or a new one.
+  // The Status page's play: this request's press, the one open for its title or a new one.
   const press = pressOf({
     key: sessionKey || candidates[0]?.nzbUrl || nzbUrl || 'unknown',
     sessionKey: sessionKey || play?.sessionKey,
@@ -634,8 +634,8 @@ export async function handleStream(
   // When the Play entry is active and the user didn't explicitly pick a
   // stream tile (user_pick=1), await its session promise instead of starting
   // our own Backend submission. Self-redirect keeps ExoPlayer alive.
-  // Set when the Play entry's Walk ended with no Source to play (GLOSSARY: Walk): the press then shows the failure video, it
-  // does not walk the list a second time (#228).
+  // Set when the Play entry's Walk ended with no Source to play: the press then shows the failure video, it
+  // does not walk the list a second time.
   let walkFoundNoSource = false;
   if (!userPick && isPlayEntryActive() && sessionKey) {
     // No session for this title (no Head start: off, stopped by a newer list request, or a player that only
@@ -646,12 +646,12 @@ export async function handleStream(
         console.log(`▶️ Play entry pressed but no Regeneration group (sk=${sessionKey}, fbg=${regenerationGroupId}) — falling through`);
       } else {
         console.log(`▶️ Play entry walk began on the press [${sessionKey}]`);
-        // Its Walk reads the list's play context, so it looks for the episode the Head start would have (#246).
+        // Its Walk reads the list's play context, so it looks for the episode the Head start would have.
         playEntryFromCandidates(group.context, group.candidates, globalConfig.play!).catch(err => console.error('❌ Play entry error (on-tile-selection):', err));
       }
     }
     const sessionPromise = getSessionPromise(sessionKey);
-    // This press waits on the session: a newer list request no longer stops it (#206).
+    // This press waits on the session: a newer list request no longer stops it.
     claimSession(sessionKey);
     if (sessionPromise) {
       try {
@@ -766,7 +766,7 @@ export async function handleStream(
   const logDeadSkips = !deadSkipLoggedGroups.has(deadSkipKey);
 
   // Build candidate order.
-  // user_pick: a failed list entry walks on down the list, the only way (#190, #332).
+  // user_pick: a failed list entry walks on down the list, the only way.
   // Otherwise (Play entry click): prefer the Play entry's pre-vetted backups, then
   // resume sequential from after the last vetted URL.
   const sessionBackups = sessionKey ? getSessionBackups(sessionKey) : null;
@@ -812,18 +812,18 @@ export async function handleStream(
     await serveVideo(req, res, streamData);
   };
 
-  // The first Source the first-Source switch left preparing (#192), to go back to if every later one fails.
+  // The first Source the first-Source switch left preparing, to go back to if every later one fails.
   let warming: number | undefined;
   let circuitAborted = false;
 
-  // A failed list entry walks on as a Walk (GLOSSARY: Walk, #255): its limits go on across the play's self-redirects
+  // A failed list entry walks on as a Walk: its limits go on across the play's self-redirects
   // and end with it any other way (served, the failure video, the lobby, the player gone).
   const walk = candidates.length > 0 ? walkOnOf(dedupKey(backend, candidates[0], play)) : undefined;
   let walkGoesOn = false;
   const selfRedirect = (i: number) => { walkGoesOn = true; keep.redirect(res, i); };
   res.once('close', () => { if (!walkGoesOn && walk) endWalkOn(walk); });
 
-  // The go-back (#192): in walk-on mode, the first Source the first-Source switch left preparing (or ready meanwhile),
+  // The go-back: in walk-on mode, the first Source the first-Source switch left preparing (or ready meanwhile),
   // waited for in this request's time, else a self-redirect resumes at it. 'unusable' when it is dead, or neither
   // preparing nor ready; 'stopped' when it was served, the play redirected or the player left.
   let wentBack = false;
@@ -851,9 +851,9 @@ export async function handleStream(
     }
   };
 
-  // The backups asked when no sure Source is left (#537), before the maybes: their Sources join the list's group and this
+  // The backups asked when no sure Source is left, before the maybes: their Sources join the list's group and this
   // hunt's order from here on. A sure first Source still warming has not failed: the hunt goes back to it first, and
-  // asks only if it fails (#530 review). True when the hunt goes on in this request (else it played or self-redirected).
+  // asks only if it fails. True when the hunt goes on in this request (else it played or self-redirected).
   const askBackupsAt = async (i: number): Promise<boolean> => {
     backupsAt = undefined;
     const ask = play ? backupsOf(play.sessionKey) : undefined;
@@ -917,10 +917,10 @@ export async function handleStream(
         console.log(`🔄 Trying backup [${i + 1}/${maxCandidates}]: ${candidate.title} [${candidate.indexerName}]`);
       }
 
-      // The first-Source switch (#192): on a play's first request, the first Source with a next one behind it
+      // The first-Source switch: on a play's first request, the first Source with a next one behind it
       // (candidateOrder holds one entry when the user's mode doesn't walk on) is waited for up to
       // firstSourceSwitchMs, then the next is tried; the first keeps preparing in the stream cache.
-      // Only the hunt's own first Source: not the first of the order the backups' Sources rebuilt (#530 review).
+      // Only the hunt's own first Source: not the first of the order the backups' Sources rebuilt.
       const switchMs = firstSourceSwitchMs();
       const switchAtMs = redirectCount === 0 && switchMs > 0 && i === firstOfHunt && candidateOrder.length > 1
         ? Math.max(0, switchMs - (Date.now() - streamStartTime))
@@ -947,7 +947,7 @@ export async function handleStream(
       return;
 
     } catch (error) {
-      // The walk's limits held the Source back (#255): it was not tried. Past its 30 grabs the walk ends as if the
+      // The walk's limits held the Source back: it was not tried. Past its 30 grabs the walk ends as if the
       // list had run out; a Source of an indexer that refused is passed by.
       if (error instanceof WalkLimitError) {
         if (error.ceiling) break;

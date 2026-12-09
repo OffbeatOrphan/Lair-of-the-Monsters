@@ -1,4 +1,4 @@
-// Setup's Try it past the Slow showing's 60 s (#391 answer 22), through a real browser (seam 1 of spec #323): the
+// Setup's Try it past the Slow showing's 60 s, through a real browser: the
 // stranger's page says Try it is still waiting for the video (a reload then says so too), and once the video arrives it
 // says Codename Kaiju played the title, named slow. Its own suite: it waits out the 60 s in real time (each suite has the
 // runner's 120 s).
@@ -39,10 +39,10 @@ try {
   cinemeta.add('tt6718170', { name: 'The Super Mario Bros. Movie', year: '2023' });
   world = await createUiWorld({
     root,
-    // The dev switch on: the wait times below are tuning numbers, set by env only with it on (#556).
+    // The dev switch on: the wait times below are tuning numbers, set by env only with it on.
     config: { healthChecks: { providers: [] }, indexers: [], devDiagnostics: true },
     redirects: { 'https://v3-cinemeta.strem.io': cinemeta.url },
-    // AltMount is given time for the slow import (env only, #332): the movies' wait (0: no limit of Codename Kaiju's) and
+    // AltMount is given time for the slow import (env only): the movies' wait (0: no limit of Codename Kaiju's) and
     // AltMount's own prepare timeout (the fake's setup sets 20 s).
     env: { PLAY_MOVIES_TIMEOUT: '0', ALTMOUNT_PREPARE_TIMEOUT: '120' },
   });

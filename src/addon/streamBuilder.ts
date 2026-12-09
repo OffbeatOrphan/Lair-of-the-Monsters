@@ -22,11 +22,11 @@ import { buildStreamDisplay } from './streamDisplay.js';
 import { getSelfUrl } from '../utils/selfUrl.js';
 import { configuredBaseUrl } from '../utils/urlHelpers.js';
 
-// The Play entry (GLOSSARY): the Play-time check's way in (#190).
+// The Play entry: the Play-time check's way in.
 const PLAY_ENTRY_PATH = 'play-entry';
 
 /**
- * The Play entry's name chip and detail text (GLOSSARY: Pulse Hunt; spec #323, #333). Tools find the entry by its
+ * The Play entry's name chip and detail text. Tools find the entry by its
  * address (PLAY_ENTRY_PATH), not this name.
  */
 function playEntryDisplay(): { name: string; title: string } {
@@ -47,7 +47,7 @@ function getPathPrefix(): string {
 
 export interface StreamBuildContext {
   allResults: any[];
-  /** What a play of this list is for (#246): stored on the Regeneration group, and its episode packed into a season
+  /** What a play of this list is for: stored on the Regeneration group, and its episode packed into a season
    *  pack's tile envelope for when the group is gone. */
   play: PlayContext;
   now: number;
@@ -62,18 +62,18 @@ export interface StreamBuildOutput {
 
 /**
  * The Regeneration group's candidates of a filtered, sorted list (every result goes through the Backend), in list order.
- * Also the late Sources' (#301), made the same way.
+ * Also the late Sources', made the same way.
  */
 export function candidatesOf(allResults: any[]): RegenerationCandidate[] {
   return allResults
     .map(r => {
-      // A Release's Sources on every indexer (#299), for the Walk's NZB choice and its dead marks (#300).
+      // A Release's Sources on every indexer, for the Walk's NZB choice and its dead marks.
       const sources = releaseSourcesOf(r);
       return { nzbUrl: r.link, title: r.title, indexerName: r.indexerName, size: r.size, isSeasonPack: r.isSeasonPack || false, ...(r.estimatedEpisodeSize ? { episodeSize: r.estimatedEpisodeSize } : {}), ...(r._deprioritized ? { listedLast: true } : {}), searchExitIp: r.searchExitIp, flow: r.flow, flowWhy: r.flowWhy, proof: r.proof, ...(sources ? { sources } : {}), ...(r.foundBy?.length ? { foundBy: [...r.foundBy] } : {}) };
     });
 }
 
-/** Auto-play, always on (#451): Stremio plays the next episode by itself from an entry with the same binge tag. */
+/** Auto-play, always on: Stremio plays the next episode by itself from an entry with the same binge tag. */
 const BINGE_GROUP = 'codename-kaiju';
 
 /**
@@ -96,7 +96,7 @@ export function buildStreams(ctx: StreamBuildContext): StreamBuildOutput {
 
     regenerationCandidates = candidatesOf(allResults);
 
-    // One step line (#249): the group write saves every live group to disk, so it grows with the groups held.
+    // One step line: the group write saves every live group to disk, so it grows with the groups held.
     const group = regenerationCandidates;
     timeStepSync({ step: 'regeneration_group', candidates: group.length }, () => createRegenerationGroup(regenerationGroupId!, group, play),
       () => ({ groups: regenerationGroupCount() }));

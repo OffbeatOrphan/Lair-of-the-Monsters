@@ -1,4 +1,4 @@
-// Setup step 1, Create login (#326): the login for Codename Kaiju, made with Codename Kaiju's own account creation, and
+// Setup step 1, Create login: the login for Codename Kaiju, made with Codename Kaiju's own account creation, and
 // shown its recovery key once; or "No sign-in" beside it (owner, 2026-12-01): anyone on the network then opens the
 // settings, and Account can turn a sign-in on later.
 import { useState } from 'react';

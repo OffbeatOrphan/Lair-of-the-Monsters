@@ -1,5 +1,5 @@
 /**
- * Gemini (GLOSSARY: Gemini; #658): a ready Source no worse than one above it in the list, which the Hunt plays without
+ * Gemini: a ready Source no worse than one above it in the list, which the Hunt plays without
  * waiting for the one above. The six things it goes by are all here, and not for good (the owner, 2026-12-06: the
  * Wayfinder on sorting may change them), read with the sort's parsers and its HDR and audio order. What a name does not say is never
  * "the same": a wrong no costs a wait, a wrong yes plays a worse Source. A maybe is never a sure Source's Gemini, nor a

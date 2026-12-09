@@ -1,4 +1,4 @@
-// Search Flow's extra proof (#286): a film's other names come from TMDB's alternative titles, read from the reply to
+// Search Flow's extra proof: a film's other names come from TMDB's alternative titles, read from the reply to
 // the request Codename Kaiju makes (`/movie/{id}?append_to_response=release_dates,alternative_titles`), and reach the
 // search as other names that are only proof, through resolveTitle. The replies are real ones, captured on 2026-11-24
 // (tests/fixtures/tmdb/README.md, tests/fixtures/cinemeta/README.md); any other request is refused.

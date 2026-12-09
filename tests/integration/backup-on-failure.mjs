@@ -12,8 +12,8 @@ import { createPlayTimeWorld, PLAY_TIME_BOUNDARIES } from './parity/play-time-wo
 import { assertBytes } from './parity/bytes.mjs';
 import { filmOffers, withIndexers, parity, caught, listed, plays, playEntryPlays, isPlayEntry, entryTitle } from './parity/backups.mjs';
 const root = process.env.A4_APP_ROOT, output = process.env.INTEGRATION_RESULTS;
-// The first-Source switch (#192) at 2 s instead of 25 s, so a clicked Source still warming fits the suite's time. A
-// tuning number: it works with the dev switch on (#556), which `caught` turns on for each play.
+// The first-Source switch at 2 s instead of 25 s, so a clicked Source still warming fits the suite's time. A
+// tuning number: it works with the dev switch on, which `caught` turns on for each play.
 const SWITCH_MS = 2000;
 process.env.PLAY_FIRST_SOURCE_SWITCH_MS = String(SWITCH_MS);
 assert.ok(root && output && fs.existsSync(root + '/../app-import.started'));
@@ -168,7 +168,7 @@ const scenarios = [
     },
   },
   {
-    // A clicked list entry hunts on alone (#255; Pulse Hunt's Head start off): down the list from the entry, its two sure
+    // A clicked list entry hunts on alone (Pulse Hunt's Head start off): down the list from the entry, its two sure
     // Sources fail, and before the maybe the backup is asked; its sure Source plays.
     name: "a clicked entry's hunt asks the backup when every sure Source failed, and plays its sure Source",
     run: w => {
@@ -254,7 +254,7 @@ const scenarios = [
     // A clicked entry's hunt whose clicked sure Source is still warming (the first-Source switch left it preparing,
     // #192) when the hunt reaches its last sure Source: no sure Source has failed it yet, so the backup waits. The
     // warming one then fails its Health check: now every sure Source has failed, and the backup is asked before the
-    // maybe; its sure Source plays (#530 review, spec finding 6).
+    // maybe; its sure Source plays (spec finding 6).
     name: "a clicked entry's hunt asks the backup when its warming sure Source then fails, and plays the backup's sure Source",
     run: w => {
       const { id, first: [clicked], backup: [sure] } = offerFilm(w, 'warming', failingFirst('warming'), [{ tag: 'warming-backup' }]);

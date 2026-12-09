@@ -1,4 +1,4 @@
-// The Indexers page's table (#330, prototype K): failing first, each indexer with its state in words, today's use of
+// The Indexers page's table: failing first, each indexer with its state in words, today's use of
 // its limits as the indexer reports it, what Kaiju Search asks it by, an on/off switch that saves at once and says
 // Saved, a Backup switch (#448: asked only when the others find nothing sure), and Edit / Remove. A failing indexer's row adds its message and "Update API key". Removing leaves a row saying
 // "Removed <name>." with Undo in its place, never an "Are you sure?" box.
@@ -103,7 +103,7 @@ function OnSwitch({ ix, save, saving }: { ix: IndexerRow; save: (on: boolean) =>
   );
 }
 
-/** The Backup switch (#448, ADR 0014): a backup indexer is asked for a title only when the others found nothing sure.
+/** The Backup switch: a backup indexer is asked for a title only when the others found nothing sure.
  *  It saves at once and says Saved beside it, or why not. */
 function BackupSwitch({ ix, onBackup }: { ix: IndexerRow; onBackup: (on: boolean) => Promise<string | null> }) {
   const [saving, setSaving] = useState<Saving>({ phase: 'idle' });
@@ -172,7 +172,7 @@ export function IndexerItem({
   };
   const words = !ix.enabled ? 'Off' : failing ? 'Failing' : ix.state.message;
   return (
-    // On the light danger-soft the usual control edge is only 2.88:1, so this row's controls take a darker one (#679).
+    // On the light danger-soft the usual control edge is only 2.88:1, so this row's controls take a darker one.
     <li className={cn(rowGrid, failing && 'bg-danger-soft not-dark:[--border-strong:var(--text-muted)]')}>
       <div className="min-w-0">
         <h3

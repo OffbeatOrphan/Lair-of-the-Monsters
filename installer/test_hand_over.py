@@ -1,4 +1,4 @@
-"""Tests for the hand-over to a new Version's Kaiju Version Helper (#580, spec #574, "The update", steps 1 to 4), on
+"""Tests for the hand-over to a new Version's Kaiju Version Helper, on
 test_looking.py's stand-in laptop with its throwaway keys and its stand-in for GitHub.
 
 The service manager is a stand-in that really runs a helper: the program that is on the disk, by the start line of the

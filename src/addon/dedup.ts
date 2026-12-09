@@ -5,7 +5,7 @@
  *  - stripBareArchiveParts: drops non-release entries (par2/rar/nzb/etc.)
  *  - deduplicateByUrl: removes entries that share a download URL
  *
- * The same upload on several indexers is one Release, merged by Kaiju Search (`mergeReleases`, #299), which replaced
+ * The same upload on several indexers is one Release, merged by Kaiju Search (`mergeReleases`), which replaced
  * the priority dedup.
  */
 

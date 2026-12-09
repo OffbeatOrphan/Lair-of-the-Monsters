@@ -1,4 +1,4 @@
-// The dev switch (#280, spec #279): one setting, `devDiagnostics`, off by default and on in the test copies only. Every
+// The dev switch: one setting, `devDiagnostics`, off by default and on in the test copies only. Every
 // diagnostic line goes behind it. With it off a step line is exactly today's; with it on, every line says so (`dev: true`),
 // so evidence made without it is never read as complete. Driven through the loaded config, as the app sets it.
 // Run: npm run test:unit
@@ -41,7 +41,7 @@ test('with the dev switch on, every step line records it, and nothing else chang
   assert.deepEqual(await lines(), TODAY.map(l => l.replace(/\}$/, ',"dev":true}')));
 });
 
-// Search Flow's extra proof (#286): the `played` line names the Source's mark and its video file, with the switch on only.
+// Search Flow's extra proof: the `played` line names the Source's mark and its video file, with the switch on only.
 test('the played line carries Search Flow\'s mark and the video file played with the dev switch on, and nothing with it off', async () => {
   const played = async () => (await captureLogs(async () => {
     logPlayed('Joker 1080p WEB-DL DD5.1 H264 (2019) NL Subs', 'NinjaCentral', { flow: 'sure', proof: 'nzb video', video: 'Joker.2019.1080p.WEB-DL.DD5.1.H264.mkv' });

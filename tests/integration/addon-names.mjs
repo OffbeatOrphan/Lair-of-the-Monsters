@@ -1,7 +1,7 @@
-// The addon carries Codename Kaiju's names (seam 2 of spec #323, #340). Through the real server over HTTP (ui-world/world.mjs):
+// The addon carries Codename Kaiju's names. Through the real server over HTTP (ui-world/world.mjs):
 //  - the addon manifest is Codename Kaiju's: its name, id and icon;
 //  - the stream list's Play entry and the entries of a series share the binge group `codename-kaiju`.
-// Upstream's old names in a config or env are no longer read (#444); the upstream guard refuses upstream's names in
+// Upstream's old names in a config or env are no longer read; the upstream guard refuses upstream's names in
 // every file the manifest and the stream list are built from (`npm run check:upstream`, the built output too).
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

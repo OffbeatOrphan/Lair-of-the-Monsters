@@ -1,5 +1,5 @@
 /**
- * An anime's Other names (GLOSSARY; spec #369, #383): every name the title lookup's places give it besides its main
+ * An anime's Other names: every name the title lookup's places give it besides its main
  * one, ranked. Kaiju Search asks by the first 3 (a fixed cap, no setting); the rest are only Search Flow's extra proof
  * (a maybe that fits one is sure).
  *
@@ -24,11 +24,11 @@ export interface OtherName { name: string; from: NameFrom }
  *  only when the name searches found nothing (`short`, "Jimmy Fallon"), or not at all: Search Flow's proof (`proof`). */
 export type NameAsk = 'asked' | 'short' | 'proof';
 
-/** One of a title's other names: where it came from (#380) and how Kaiju Search asks by it. */
+/** One of a title's other names: where it came from and how Kaiju Search asks by it. */
 export interface TaggedName extends OtherName { ask: NameAsk }
 
 /**
- * A title's Other names as the Title lookup gives them to Kaiju Search (spec #369, "Its result grows"): one ordered
+ * A title's Other names as the Title lookup gives them to Kaiju Search ("Its result grows"): one ordered
  * list, the asked names first (the most common first), then TVDB's short names, then the names that are only proof,
  * each tagged with where it came from; and beside it the facts about asking by them that are not names.
  */
@@ -37,7 +37,7 @@ export interface OtherNames {
   /** Whether the asked names are asked from the start, beside the main name (an anime's; a foreign title's TMDB
    *  names, #386), rather than only when the main name finds nothing. */
   atOnce: boolean;
-  /** An anime's later season or cour as AniList names it (#385): its entry's romaji and the episode in it, asked in
+  /** An anime's later season or cour as AniList names it: its entry's romaji and the episode in it, asked in
    *  that numbering ("Sousou no Frieren 2nd Season 05"). */
   anilistSeason?: { name: string; episode: number };
   /** No place gives the title a name in Latin letters (rules.md "Names are searched in Latin letters only"): it has no
@@ -53,7 +53,7 @@ export const namesAsked = (names: OtherNames | undefined, ask: NameAsk): string[
   (names?.list ?? []).filter(n => n.ask === ask).map(n => n.name);
 
 /** Where each other name came from, the first place that gave it, and the name Search memory holds for the show from
- *  where it remembers (#387); the main name is in none. */
+ *  where it remembers; the main name is in none. */
 export function originsOf(names: OtherNames | undefined, main: string, remembered?: RememberedWay): Record<string, NameFrom> {
   const origins: Record<string, NameFrom> = {};
   for (const n of names?.list ?? []) if (!(n.name in origins)) origins[n.name] = n.from;
@@ -62,11 +62,11 @@ export function originsOf(names: OtherNames | undefined, main: string, remembere
 }
 
 /**
- * Search memory's name among the names asked (#387): it takes one of the 3 slots of a title whose names are asked at
+ * Search memory's name among the names asked: it takes one of the 3 slots of a title whose names are asked at
  * once (an anime, a foreign title), the last one's, even when outside this episode's top 3; the name it pushes out is
  * only Search Flow's proof. The names as they are when it is the main name or asked already, when they are not asked
  * at once (Kaiju Search asks the remembered way on its own then), or when it is a cour's own numbering: the cour's
- * query is asked anyway (#384), and its name is no name of the title's for its season or its number counted straight
+ * query is asked anyway, and its name is no name of the title's for its season or its number counted straight
  * through (review 4, spec c2: "Part 2 - 15" is the cour's 15th, not absolute 15).
  */
 export function withRemembered(names: OtherNames, main: string, way: RememberedWay | undefined): OtherNames {
@@ -80,7 +80,7 @@ export function withRemembered(names: OtherNames, main: string, way: RememberedW
   };
 }
 
-/** The fixed cap on the other names an anime or a foreign title is asked by (spec #369): no setting. */
+/** The fixed cap on the other names an anime or a foreign title is asked by: no setting. */
 export const ASKED_OTHER_NAMES = 3;
 
 /** A name with its accents taken off ("Sōsō no Furīren" → "Soso no Furiren"), as releases spell it. */
@@ -134,7 +134,7 @@ export function rankOtherNames(main: string, english: OtherName[], romaji: Other
 }
 
 /**
- * Rank a foreign title's other names (#386): TMDB's original title, then its alternative titles, the most given first
+ * Rank a foreign title's other names: TMDB's original title, then its alternative titles, the most given first
  * (TMDB lists a name once per country that gives it), the shortest first among as many. The same names count as for an
  * anime (Latin letters, 4 or more; one spelling once). `alternatives` as TMDB lists them, repeats kept. Returns the
  * names asked by (at most `ASKED_OTHER_NAMES`) and the rest, neither holding the main name.

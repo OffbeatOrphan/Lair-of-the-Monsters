@@ -21,7 +21,7 @@ All 192 original file contents, sizes, and executable permissions must match the
 
 ## Attribution and rollback
 
-Upstream is MIT licensed: Copyright (c) 2026 Usenet Ultimate Contributors. Root `LICENSE` keeps that notice and adds Codename Kaiju's own copyright line (#444); the original is Git blob `5bc411160a82a757d004b351a290be3913320707`.
+Upstream is MIT licensed: Copyright (c) 2026 Usenet Ultimate Contributors. Root `LICENSE` keeps that notice and adds Codename Kaiju's own copyright line; the original is Git blob `5bc411160a82a757d004b351a290be3913320707`.
 
 The previous root MIT license, Copyright (c) 2026 ReyesPascal, remains byte-for-byte at `docs/kaijuflow/LICENSE.ReyesPascal`, Git blob `e105fc9452829c8f8308ca1407626209ac892da9`.
 
@@ -29,8 +29,8 @@ The complete pre-import repository, including preliminary plans and helper, is p
 
 ## Records from before #340's rename
 
-#340 (spec #323) rewrote upstream's names in this project's own records too: the ADRs, the audit and research docs, `evidence/`, the Casebook, the brain tools' fixtures, page archive and retired archive. Each one it rewrote is kept here as it was at `70038a1` (the commit before #340), at its own path under `docs/upstream/` (for example `docs/upstream/tools/brain/casebook/index.json`), so a record still quotes its source word for word and the rewrite can be reverted (owner, 2026-12-01, #340): copy the file back over its path. Live docs and code are not archived; git history has them.
+#340 rewrote upstream's names in this project's own records too: the ADRs, the audit and research docs, `evidence/`, the Casebook, the brain tools' fixtures, page archive and retired archive. Each one it rewrote is kept here as it was at `70038a1` (the commit before #340), at its own path under `docs/upstream/` (for example `docs/upstream/tools/brain/casebook/index.json`), so a record still quotes its source word for word and the rewrite can be reverted (owner, 2026-12-01): copy the file back over its path. Live docs and code are not archived; git history has them.
 
 ## The old install pieces
 
-Upstream's install guide, first-time setup walkthrough and four auto-installers, kept at the repo's root until the Installer replaced them (ADR 0016, spec #565), are archived in [install/](install/README.md) by #572, each at its old path under that folder; its note says what each was and why it went. `INSTALLATION.md` and `SETUP.md` at the root are now pointers to a Version's Release page.
+Upstream's install guide, first-time setup walkthrough and four auto-installers, kept at the repo's root until the Installer replaced them, are archived in [install/](install/README.md) by #572, each at its old path under that folder; its note says what each was and why it went. `INSTALLATION.md` and `SETUP.md` at the root are now pointers to a Version's Release page.

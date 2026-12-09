@@ -1,4 +1,4 @@
-// The Head start (#206): a config that saved the old default `whenToResolve: 'on-tile-selection'` gets the
+// The Head start: a config that saved the old default `whenToResolve: 'on-tile-selection'` gets the
 // Head start once ('on-results'); a later choice of 'on-tile-selection' stays. The whole path (config on disk →
 // startup migration → /api/config) is INT-BACKEND-SETTING-001.
 import test from 'node:test';

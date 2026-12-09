@@ -1,4 +1,4 @@
-// The address warning (spec #565, #568), through a real browser (seam 1 of spec #323) and over HTTP. On an installed
+// The address warning, through a real browser and over HTTP. On an installed
 // laptop the Installer's helper writes the laptop's address and Codename Kaiju's port into config/helper.json; Codename Kaiju
 // remembers the address a player last reached its add-on at. When the laptop's address changes, the TV's link points
 // to nothing: the Status page and the Install page say so and show the new link, until a player reaches Codename Kaiju at

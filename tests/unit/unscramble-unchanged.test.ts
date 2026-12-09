@@ -1,4 +1,4 @@
-// Unscramble (#45, spec #42, ADR 0005): when it can't finish, the original NZB
+// Unscramble: when it can't finish, the original NZB
 // comes back with the reason; properly named and non-RAR Sources (a 7z set
 // included, #193) cost no reads; the time limit and the health-check connection cap hold.
 // Run: npm run test:unit
@@ -93,7 +93,7 @@ test('a RAR4 set: unchanged, not-rar5', async () => {
 
 test('a 7z set (<name>.7z.001 ...): unchanged from its names alone, no reads', async () => {
   // Each 7z set in the Test 1 run cost about a second reading first articles
-  // to answer not-rar5 (#193).
+  // to answer not-rar5.
   const set = sevenZipSet();
   const n = await news({ articles: set.articles });
   const r = await unscrambleNzb(set.nzb, [n.provider()], LIMIT_MS);

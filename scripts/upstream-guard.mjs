@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// The upstream guard (#340, spec #323; the owner's widened guard, 2026-12-01): nothing of Usenet Ultimate is left.
+// The upstream guard (the owner's widened guard, 2026-12-01): nothing of Usenet Ultimate is left.
 //
 //   node scripts/upstream-guard.mjs [repo]           every tracked file: its name, its text, and its bytes
 //   node scripts/upstream-guard.mjs --built [repo]   what ships: every file under dist/ and ui/dist/
@@ -113,7 +113,7 @@ function main(argv) {
   if (found.length) {
     console.error(`Upstream guard: ${found.length} trace(s) of Usenet Ultimate ${built ? 'in the built output' : 'in tracked files'}:`);
     for (const f of found) console.error('  ' + f);
-    console.error('Rename or remove them (spec #323, #340). An upstream name only a migration may keep goes in ALLOWED, with its reason.');
+    console.error('Rename or remove them. An upstream name only a migration may keep goes in ALLOWED, with its reason.');
     return 1;
   }
   console.log(`Upstream guard: ${files.length} ${built ? 'built' : 'tracked'} files, no trace of Usenet Ultimate.`);

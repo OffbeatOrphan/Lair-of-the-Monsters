@@ -1,4 +1,4 @@
-// The Results page's settings in the search box (#336, #339). Each `target` names the `data-search-target` on the
+// The Results page's settings in the search box. Each `target` names the `data-search-target` on the
 // page's control, which takes focus when the result is chosen.
 import type { SearchEntry } from '@/search/entries';
 

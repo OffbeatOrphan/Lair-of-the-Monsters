@@ -1,6 +1,6 @@
-// The Kaiju Version Helper does not answer and the one Codename Kaiju fetched did not help (#704, ADR 0017): every page shows
+// The Kaiju Version Helper does not answer and the one Codename Kaiju fetched did not help: every page shows
 // one line to paste in a terminal on the laptop, above the search box, in the Status page's warning look. A page left
-// open shows it too when Codename Kaiju is not back 15 minutes after an update stopped it (#579).
+// open shows it too when Codename Kaiju is not back 15 minutes after an update stopped it.
 import { useRef, useState } from 'react';
 import { Button, StateLine } from '@/components/form';
 import { useNewestVersion } from '@/version/newest';

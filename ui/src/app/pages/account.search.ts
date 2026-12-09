@@ -1,4 +1,4 @@
-// The Account page's search results (#338, through #339's search box). Each `target` names a `data-search-target` on
+// The Account page's search results (through #339's search box). Each `target` names a `data-search-target` on
 // the page: the login form (signed out, the sign-in stands there instead and the page's title takes focus), sign-in on
 // or off, the Version part and the credits.
 import type { SearchEntry } from '@/search/entries';

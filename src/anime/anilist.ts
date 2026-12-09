@@ -1,5 +1,5 @@
 /**
- * AniList in the Title lookup (spec #369, #385): an anime's own entry for the requested season, whose names join the
+ * AniList in the Title lookup: an anime's own entry for the requested season, whose names join the
  * anime's Other names. AniList keeps each season as an entry of its own, with its own year and names (Frieren: 2023,
  * "2nd Season" 2026), so the show is matched once, by its first season, and the season's entry is reached by AniList's
  * own SEQUEL links over TV entries (no ONAs, specials or mini-anime).

@@ -26,7 +26,7 @@ const altmountLog = readFileSync(new URL(
 const CTRLHD = /available_files="\[([^\]]+)\]"/.exec(altmountLog)![1].split(' ');
 
 /** The Play-time check of an NZB of these video files, every article on the fake news server. */
-// Multi-episode files are listed, fixed (#336): there is no switch to run these under both ways.
+// Multi-episode files are listed, fixed: there is no switch to run these under both ways.
 async function check(names: string[], season: number, episode: number, missing: string[] = []) {
   const { url, provider } = await nzbWithNews(names.map(name => ({ name, segs: 3 })), { missing });
   configData.healthChecks = { ...savedHealthChecks, providers: [provider] } as typeof savedHealthChecks;

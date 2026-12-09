@@ -1,5 +1,5 @@
 /**
- * An indexer's caps fetched by Codename Kaiju itself (#297): a Newznab indexer with no caps saved, or caps saved as unknown,
+ * An indexer's caps fetched by Codename Kaiju itself: a Newznab indexer with no caps saved, or caps saved as unknown,
  * is asked `t=caps` once and its caps are kept in the config, so Kaiju Search asks it by every ID they list
  * (`idWaysOf`). A search never waits on the fetch: it asks the indexer by IMDb until the caps are kept. A failed fetch
  * keeps nothing (the indexer stays asked by IMDb). One the indexer answered (an HTTP error, an error reply, caps that

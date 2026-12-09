@@ -214,7 +214,7 @@ const RAR5_SIGNATURE = Buffer.from([0x52, 0x61, 0x72, 0x21, 0x1a, 0x07, 0x01, 0x
  * the main archive header right after the signature. A first volume carries
  * no number field and counts as 0. Returns null when the bytes are not a
  * readable RAR5 main header (RAR4, other formats, encrypted headers, cut off).
- * Used by Unscramble (ADR 0005).
+ * Used by Unscramble.
  */
 export function readRar5VolumeNumber(data: Buffer): number | null {
   if (data.length < RAR5_SIGNATURE.length || !data.subarray(0, RAR5_SIGNATURE.length).equals(RAR5_SIGNATURE)) return null;

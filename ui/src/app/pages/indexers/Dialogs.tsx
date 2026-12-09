@@ -1,5 +1,5 @@
-// The Indexers page's dialogs (#330, prototype K): Edit an indexer (a new address or API key, saved only after a
-// passing test search), and a title lookup's key (setup's own TMDB and TVDB forms, #327).
+// The Indexers page's dialogs: Edit an indexer (a new address or API key, saved only after a
+// passing test search), and a title lookup's key (setup's own TMDB and TVDB forms).
 import { useRef, useState, type FormEvent } from 'react';
 import { Dialog } from '@/components/Dialog';
 import { Button, FormFooter, TextField, type SaveResult } from '@/components/form';

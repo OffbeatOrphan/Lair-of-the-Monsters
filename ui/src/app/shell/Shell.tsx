@@ -1,6 +1,6 @@
 // The app shell from prototype K: a 232px left sidebar (wordmark, the pages, a failing count beside Indexers, the
 // version at the bottom) that folds into one bar with a Pages menu below 1024px; the content column with one max width
-// (1120px) and one left edge on every page; the search box at its top (#339).
+// (1120px) and one left edge on every page; the search box at its top.
 import type { ReactNode } from 'react';
 import { Link, NavLink, useLocation } from 'react-router';
 import { ChevronDown } from 'lucide-react';
@@ -128,7 +128,7 @@ function PhoneBar({ failing }: { failing: number }) {
   );
 }
 
-/** The frame of every page, with the number of failing indexers beside Indexers (#330). */
+/** The frame of every page, with the number of failing indexers beside Indexers. */
 export function Shell({ children }: { children: ReactNode }) {
   const version = useVersion();
   const failing = useFailingIndexers();

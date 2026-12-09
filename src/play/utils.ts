@@ -13,7 +13,7 @@ import { backendCapabilities } from '../backends/capabilities.js';
 export function buildEpisodePattern(season: number, episode: number): string {
   const s = season.toString().padStart(2, '0');
   const e = episode.toString().padStart(2, '0');
-  // A multi-episode file (S01E01E02) holds the episode too: multi-episode files are always allowed (fixed, #336).
+  // A multi-episode file (S01E01E02) holds the episode too: multi-episode files are always allowed (fixed).
   return `S${s}(?:[. _-]?E\\d+|-\\d{1,2})*(?:[. _-]?E${e}|-${e})(?!\\d)`;
 }
 
@@ -35,7 +35,7 @@ export function buildDateEpisodePattern(episodeAired: string | undefined): strin
 }
 
 /**
- * The Play entry, the Head start and walking on are just how Codename Kaiju plays (#332): it has no switch,
+ * The Play entry, the Head start and walking on are just how Codename Kaiju plays: it has no switch,
  * and runs whenever the Backend has the playEntry capability (on for AltMount since #190). When on, it is the
  * Play-time check (playTimeCheck.ts).
  */
@@ -97,7 +97,7 @@ export class WebDav404Error extends Error {
  * NZB (rate limit, server error, refused credentials, network error, download
  * timeout), or for any error payload in the words earlier builds wrote for
  * every code, a refusal included ("Indexer returned error: "). Such a mark
- * says nothing about the Source (ADR 0004, #51); the dead cache drops it on
+ * says nothing about the Source; the dead cache drops it on
  * load. Bad-content messages (invalid NZB, a code-300 error payload) stay.
  */
 export function isIndexerUnavailableMessage(message: string): boolean {
@@ -111,7 +111,7 @@ export function isIndexerUnavailableMessage(message: string): boolean {
  * Split stored dead marks into the ones to keep and the ones an unavailable
  * indexer caused (429, 5xx, refused credentials, network error, timeout on the
  * NZB grab). Earlier builds wrote those as Source failures; they say nothing
- * about the Source, so they are dropped on load (ADR 0004, #51).
+ * about the Source, so they are dropped on load.
  */
 export function pruneIndexerUnavailableMarks<T extends { error?: { message?: string } }>(
   stored: Record<string, T>,

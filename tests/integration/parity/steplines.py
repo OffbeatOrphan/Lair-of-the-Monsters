@@ -1,4 +1,4 @@
-"""What a play's step lines say (`[KAIJU-STEP] `, src/utils/stepTiming.ts): the one reader of them for a visit's play (#242).
+"""What a play's step lines say (`[KAIJU-STEP] `, src/utils/stepTiming.ts): the one reader of them for a visit's play.
 
 The checks import it from here, and the play-time scenarios run it on the lines a play
 wrote (play-time-scenarios.mjs, brainRead), so what Codename Kaiju writes and what a check reads cannot drift apart.
@@ -29,7 +29,7 @@ STEP_TAG = re.compile(r'\[[A-Z]+-STEP\] ')  # saved logs have an older word befo
 
 
 def read_step_lines(text):
-    """Codename Kaiju's step lines in a log (`[KAIJU-STEP] ` and a JSON object) and how many could not be read (#419). Docker
+    """Codename Kaiju's step lines in a log (`[KAIJU-STEP] ` and a JSON object) and how many could not be read. Docker
     stores a line over 16 KiB in parts, and `docker logs --timestamps` puts its timestamp before each part, inside the
     JSON: a line that does not read is read again with those timestamps taken out. One that still does not read is
     counted, never silently dropped; the biggest search lines are the ones Docker splits. Lines end at a newline only:
@@ -65,13 +65,13 @@ PLAY_STEPS = ('played', 'play_failed')  # a play's two events, step lines Codena
 
 
 def read_play(text, visit):
-    """What Codename Kaiju's step lines say of one visit's play (#242), the only reading of Codename Kaiju's log for it:
+    """What Codename Kaiju's step lines say of one visit's play, the only reading of Codename Kaiju's log for it:
     {'played_source', 'cause'}, the fields collect_visit stores in raw.json (a run from before #242 is read from its stored
     raw.json, never again from its log).
 
     played_source: the release name of the visit's top pick, the first Source Codename Kaiju tried for the play: the title of
     the first `played` line (its video was served) or `play_failed` line (it failed and the play went on, or showed the
-    failure video), whichever comes first. A Head start writes the lines of its prepare before the press (#206), so they
+    failure video), whichever comes first. A Head start writes the lines of its prepare before the press, so they
     count as a press-started Best's do. None when there is no such line.
     cause: the reason on the first `play_failed` line, in Codename Kaiju's words; '' when there is none.
 

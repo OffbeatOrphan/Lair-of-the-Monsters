@@ -1,4 +1,4 @@
-// Search memory (GLOSSARY: Search memory; spec #369, #387): per show, the other name and the numbering that found the
+// Search memory: per show, the other name and the numbering that found the
 // Source that played, kept on disk. The show's next episode always asks that way (one of the 3 name slots) and tries
 // what it finds first; one miss forgets it. Tested through the one seam of spec #369, the stream list for a title in the
 // play-time world (parity/play-time-world.mjs), and the Play entry pressed on it; every outside service faked on loopback.
@@ -28,7 +28,7 @@ async function withKeys(w, fn) {
   try { return await fn(); } finally { w.configData.searchConfig = saved; }
 }
 
-/** Frieren (tt22248376): asked by its main name and its top 3 other names (#383, r2-6); "Soso no Furiren" (TMDB's
+/** Frieren (tt22248376): asked by its main name and its top 3 other names; "Soso no Furiren" (TMDB's
  *  "Sōsō no Furīren", Manami's too) ranks fifth, so it is never asked by unless Search memory holds it (no name asked
  *  is part of it: a release named by it is found by ID only). */
 const FRIEREN = 'tt22248376';
@@ -116,7 +116,7 @@ const scenarios = [
   {
     // After an episode plays from a fourth-ranked name, the next episode asks by it (it takes one of the 3 slots) and
     // tries its find first, before a bigger Source by the main name listed above it, which has lesser sound: not its
-    // Gemini (#658), so it waits for it. Found-by names Search memory.
+    // Gemini, so it waits for it. Found-by names Search memory.
     name: 'after an episode plays from a fourth-ranked name, the next episode asks by it and tries its find first',
     run: async w => withKeys(w, async () => {
       const first = await playsFromFourth(w, 11, 'CKSM11');

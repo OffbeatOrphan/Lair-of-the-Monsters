@@ -1,4 +1,4 @@
-// The backup indexers' suites (backup-indexers.mjs, #448; backup-on-failure.mjs, #537): films offered on the play-time
+// The backup indexers' suites (backup-indexers.mjs; backup-on-failure.mjs): films offered on the play-time
 // world's two indexers, the first one the suite's and the second one (`Second`) switched to a backup or not.
 import assert from 'node:assert/strict';
 
@@ -15,7 +15,7 @@ export const listed = streams => streams.filter(s => !isPlayEntry(s)).map(entryT
  * (2026), its Sources on the suite's indexer (`first`) and on the second one (`backup`). Each spec: { tag, dead? }; a
  * tag ending in `-CE` makes a maybe (`CE` between the name and the year), any other a sure Source; `dead`: its articles
  * are missing, so its Health check blocks it. Sizes go down in the order given, the first indexer's
- * first, each too small to be the Gemini of the one above (#658). Returns
+ * first, each too small to be the Gemini of the one above. Returns
  * { id, first: [...], backup: [...] }, each { tag, title, media, link, size }.
  */
 export function filmOffers(firstImdb) {

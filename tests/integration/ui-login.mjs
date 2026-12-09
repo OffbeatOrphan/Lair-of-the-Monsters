@@ -1,4 +1,4 @@
-// The login through a real browser (seam 1 of spec #323, the review round's fix-up of #338, owner 2026-12-01): a
+// The login through a real browser (the review round's fix-up of #338, owner 2026-12-01): a
 // sign-in is optional, changing the login keeps the viewer in, and a locked-out viewer gets back in from the sign-in
 // page. The real Codename Kaiju server serves the built UI with its fakes on loopback (ui-world/world.mjs); headless
 // Chromium is the viewer. Checked: setup's "No sign-in" opens every settings page and API without a session while the
@@ -248,7 +248,7 @@ try {
     await ctx.close();
   });
 
-  await check('wrong answers have no limit (owner, 2026-12-01, #338): after a 6th wrong code the right one works, after a 6th wrong key the right key works; each wrong one is said in words', async () => {
+  await check('wrong answers have no limit (owner, 2026-12-01): after a 6th wrong code the right one works, after a 6th wrong key the right key works; each wrong one is said in words', async () => {
     const recover = (proof) => call('/api/auth/recovery', { method: 'POST', body: { proof } });
     assert.equal((await call('/api/auth/recovery/code', { method: 'POST' })).status, 200);
     const code = fs.readFileSync(root + '/config/reset-code.txt', 'utf8').match(/reset code: (\S+)/)[1];

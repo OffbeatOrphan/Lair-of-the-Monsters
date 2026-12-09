@@ -32,7 +32,7 @@ interface AuthDeps {
   generateToken: (user: User) => string;
   verifyToken: (token: string) => { userId: string; username: string } | null;
   getUserById: (id: string) => User | null;
-  /** After a fresh install's first login is made: first-time setup has begun (#326). */
+  /** After a fresh install's first login is made: first-time setup has begun. */
   onFirstUserCreated?: () => void;
   /** Optional sign-in and "Forgot your login?" (the review round of #323); without them the routes act as before. */
   login?: LoginDeps;

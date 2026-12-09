@@ -1,4 +1,4 @@
-// The video proxy's reconnects (#770): the /v route between the viewer's player and AltMount. A TV reading at film
+// The video proxy's reconnects: the /v route between the viewer's player and AltMount. A TV reading at film
 // speed fills its buffer, then reads nothing for a while, so the proxy's upstream request goes quiet and is given up
 // after its timeout; each such give-up is a reconnect. A reconnect counts toward the limit only when no film came
 // through since the one before it, so a long film is never cut off, while an AltMount that sends nothing any more

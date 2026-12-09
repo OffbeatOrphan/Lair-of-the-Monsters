@@ -1,5 +1,5 @@
 /**
- * Every route's failure is answered in words, and none ends Codename Kaiju (spec #323's second review, item 2).
+ * Every route's failure is answered in words, and none ends Codename Kaiju.
  *
  * Express 4 calls a route and drops the promise an async one returns, so a throw after an `await` (an indexer removed
  * during its Update test search, a config that can't be written) was an unhandled rejection, and Node ended Codename Kaiju,

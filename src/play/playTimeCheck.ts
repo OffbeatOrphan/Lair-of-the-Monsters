@@ -1,5 +1,5 @@
 /**
- * Play-time check (GLOSSARY, spec #183, #190).
+ * Play-time check.
  *
  * The health check runs when a Source is about to be played, never before the
  * stream list is sent (the list-time Smart and Fixed checks were deleted in
@@ -30,7 +30,7 @@ export interface SourceToCheck {
   indexerName?: string;
   /** Proxy exit IP hash from search time, checked when grabbing the NZB. */
   searchExitIp?: string;
-  /** The episode selector AltMount is sent (#203): the check samples the file it picks. */
+  /** The episode selector AltMount is sent: the check samples the file it picks. */
   episodePattern?: string;
 }
 
@@ -41,7 +41,7 @@ export function isHealthy(result: HealthCheckResult): boolean {
 
 /**
  * Check one Source before it is played: the health check with the pass rule
- * (ADR 0009, archive inspection always on). No setting turns it off; with no
+ * (archive inspection always on). No setting turns it off; with no
  * enabled health-check provider nothing can be checked, so the answer is an
  * error and the Source is not played.
  * `pool`: share NNTP connections across the checks of one Play entry press. A check whose pool was stopped (its Walk
@@ -65,10 +65,10 @@ export async function checkSource(source: SourceToCheck, pool?: NntpConnectionPo
     peak.close();
     throw err;
   }
-  // With the dev switch on (#280), the line names the video file inside the NZB (`video`, Search Flow's extra proof, #286).
+  // With the dev switch on, the line names the video file inside the NZB (`video`, Search Flow's extra proof).
   const video = devSwitchOn() && result.videoName ? { video: result.videoName } : {};
   // With it on, the most health-check connections held at once while this check ran, every check's counted, and the cap
-  // (`conns`, `conns_cap`, #379): a tool reading the log keeps the largest per play.
+  // (`conns`, `conns_cap`): a tool reading the log keeps the largest per play.
   const { peak: conns, cap: conns_cap } = peak.close();
   const peaks = devSwitchOn() ? { conns, conns_cap } : {};
   if (!pool?.stopped) logStep({ step: 'play_check', source: source.indexerName, title: source.title, ok: isHealthy(result), status: result.status, ...video, ...peaks, ms: Date.now() - t0 });
@@ -78,7 +78,7 @@ export async function checkSource(source: SourceToCheck, pool?: NntpConnectionPo
 /**
  * Check a Source the player clicked, right before it is handed to the Backend.
  * Returns when it is healthy. Throws a Source failure (it is marked dead) when the
- * check blocks it, and a plain error (not dead, ADR 0004) when the check could not
+ * check blocks it, and a plain error (not dead) when the check could not
  * answer, for example the indexer or the news server did not.
  */
 export async function requireHealthySource(source: SourceToCheck, logPrefix = ''): Promise<void> {
@@ -88,7 +88,7 @@ export async function requireHealthySource(source: SourceToCheck, logPrefix = ''
     return;
   }
   console.log(`${logPrefix}❌ Play-time check: ${result.status} (${result.message}) — not handed to the Backend`);
-  // A pack blocked on its wanted episode is dead for that episode only (#203).
+  // A pack blocked on its wanted episode is dead for that episode only.
   if (result.status === 'blocked') throw sourceFailure(`Play-time check: ${result.message}`, false, result.episodeOnly === true);
   throw new Error(`Play-time check could not check the Source: ${result.message}`);
 }

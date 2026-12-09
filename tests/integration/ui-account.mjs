@@ -1,9 +1,9 @@
-// The Account page through a real browser (seam 1 of spec #323, #338): the real Codename Kaiju server serves the built UI
+// The Account page through a real browser: the real Codename Kaiju server serves the built UI
 // with its fakes on loopback (ui-world/world.mjs), and headless Chromium, as the viewer, changes the password on
 // /account and then signs in through the API with the old and the new one (the username change, sign-in on and off and
 // the resets are ui-login.mjs). Also: a wrong current password or two new passwords that differ say so by the form and
 // keep what was typed; a change Codename Kaiju can't save changes nothing; a session signed in before the change, even in
-// the same second, is signed out; signed in, no overflow at the spec's five widths; signed out, the page asks to sign in (the app's sign-in, #326) and then offers the change; the credits TMDB's and TVDB's terms require show once, on Account only; and the
+// the same second, is signed out; signed in, no overflow at the spec's five widths; signed out, the page asks to sign in (the app's sign-in) and then offers the change; the credits TMDB's and TVDB's terms require show once, on Account only; and the
 // signed-in page has zero axe violations and every control reached by Tab.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -160,7 +160,7 @@ try {
   });
 
   await check('two new passwords that differ, or one too short, say so and send nothing', async () => {
-    // Each case in a form of its own (#589): after a failed Save, react-hook-form focuses the wrong field once more from
+    // Each case in a form of its own: after a failed Save, react-hook-form focuses the wrong field once more from
     // a timer. Run late, between `fill`'s focus and its typing, it put the next password in the other field.
     for (const { next, again, says } of [
       { next: 'synthetic-password-5', again: 'synthetic-password-6', says: 'The two new passwords differ.' },

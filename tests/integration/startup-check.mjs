@@ -1,4 +1,4 @@
-// Codename Kaiju's start-up check file (#577, spec #574, ADR 0017): each time Codename Kaiju starts it checks that it reaches
+// Codename Kaiju's start-up check file: each time Codename Kaiju starts it checks that it reaches
 // AltMount and that the Usenet provider logs in, with the checks the Usenet page runs, and writes the result with its
 // own Version into `config/startup-check.json`, for the helper to read after an update. The provider's login is
 // "logged in", "failed" or "not set up" (a pass). A file from an earlier start never stands for this one. It never

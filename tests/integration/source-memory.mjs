@@ -1,4 +1,4 @@
-// The Source memory (GLOSSARY: Source memory, #247): ready and dead Sources remembered and recalled through its two
+// The Source memory: ready and dead Sources remembered and recalled through its two
 // operations, remember(outcome) and recall(Source, play context). No caller composes a key, so a Source remembered
 // as one play makes it is found again as another play asks for it, for every episode, dated or not.
 // Real config and Source memory; nothing else runs. The saved files are written in the previous build's layout.
@@ -94,7 +94,7 @@ try {
     assert.equal(recall(pack, witcher(6)).dead?.message, 'Import failed');
   });
 
-  // Fixed limits (#334): a ready Source is remembered for 3 days, and a dead mark, a timed-out play's too, has no end
+  // Fixed limits: a ready Source is remembered for 3 days, and a dead mark, a timed-out play's too, has no end
   // time (the 50 MB storage limit bounds the marks). There is no setting for either.
   await scenario('a-ready-source-is-kept-3-days-and-a-dead-mark-a-timed-out-one-too-has-no-end-time', () => {
     const DAYS_3 = 3 * 24 * 3600 * 1000;

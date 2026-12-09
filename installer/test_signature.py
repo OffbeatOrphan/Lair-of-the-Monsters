@@ -1,4 +1,4 @@
-"""Tests for the owner's signature on a Version, as a laptop checks it (#703, spec #574, "The signature"): `rescue.py check`
+"""Tests for the owner's signature on a Version, as a laptop checks it ("The signature"): `rescue.py check`
 is run the way the Kaiju Version Helper runs it, and `signed` is asked the way the rescue program asks it.
 
 Every key here is a throwaway, made by the test. For another ticket's tests: ThrowawayKey signs, and `rescue_program`

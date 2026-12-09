@@ -1,4 +1,4 @@
-// Search Flow (#282, spec #279; GLOSSARY: Search Flow): the loose rule (the inherited isTextSearchMatch) decides what
+// Search Flow: the loose rule (the inherited isTextSearchMatch) decides what
 // stays in a title's list, the strict rule (the quick check's right-title rule, ported) only sorts: a Source that
 // passes strict is sure, one the loose rule keeps alone is maybe. Both copies of the strict rule (this one and
 // the quick check's) are tested on one shared table of real release names, tests/fixtures/release-names/.
@@ -135,7 +135,7 @@ test('a list from an indexer asked by name and by ID keeps every loose match, ma
   }
 });
 
-// --------------------------------------------------------------------------- extra proof (#286)
+// --------------------------------------------------------------------------- extra proof
 
 /** A row of the table as a Source of a title's list, with what Kaiju Search knows of it. */
 function source(r: Row, more: Record<string, unknown> = {}) {
@@ -190,11 +190,11 @@ test('a maybe whose NZB holds a video file that fits the title is sure; a file t
   assert.equal(videoProof(sure, 'Joker.2019.1080p.WEB-DL.DD5.1.H264.mkv', titleOf(joker)), undefined, 'a sure Source needs no proof');
 });
 
-// --------------------------------------------------------------------------- a number after a subtitle name (#535)
+// --------------------------------------------------------------------------- a number after a subtitle name
 
 /** Ah! My Goddess (the 2005 series) S01E18 as Kaiju Search's search context holds it: TVDB holds the sequel (2006) as
  *  the show's season 2, so it gives the sequel's names, "Ah! My Goddess: Flights of Fancy" and "Aa! Megami-sama!
- *  Sorezore no Tsubasa", as the show's own other names, tagged as the title lookup tags them (spec #530). */
+ *  Sorezore no Tsubasa", as the show's own other names, tagged as the title lookup tags them. */
 const goddess = {
   type: 'series', title: 'Ah! My Goddess', season: 1, episode: 18, absoluteEpisodeNumber: 18,
   otherNames: {
@@ -208,10 +208,10 @@ const goddess = {
   },
   animeNumbers: { absolute: 18 },
 };
-/** The second series' episode 18, the wrong-season release of the full check of 2026-12-03 (spec #530). */
+/** The second series' episode 18, the wrong-season release of the full check of 2026-12-03. */
 const darkflix = 'Ah.My.Goddess.Flights.Of.Fancy.E18.iNTERNAL.DVDRip.x264-DARKFLiX';
 
-test('a release whose number follows only a subtitle name of the title is kept, as a maybe whose why names that name (#535)', () => {
+test('a release whose number follows only a subtitle name of the title is kept, as a maybe whose why names that name', () => {
   const title = flowTitleOf(goddess);
   assert.ok(withFlowTitle(title, () => nameKeeps(goddess.title, darkflix)), 'the searchers keep what a subtitle name and the number find');
   const [m] = markSources([{ title: darkflix, size: 203_427_316, foundBy: ['name:tvdb:absolute "Aa! Megami-sama! Sorezore no Tsubasa"'] }], title);
@@ -223,7 +223,7 @@ test('a release whose number follows only a subtitle name of the title is kept, 
   assert.match(t.flowWhy, /"Aa! Megami-sama! Sorezore no Tsubasa", a subtitle name/);
 });
 
-test('a number after a plain other name proves as before: a fansub name under it is sure (#535)', () => {
+test('a number after a plain other name proves as before: a fansub name under it is sure', () => {
   const [plain] = markSources([{ title: '[Group] Aa! Megami-sama! - 18 (DVD 480p)' }], flowTitleOf(goddess));
   assert.deepEqual([plain.flow, plain.proof], ['sure', 'episode number'], plain.flowWhy);
   // A main name with a subtitle is no other name: the plain romaji under it proves, and so does the main name, though it
@@ -244,7 +244,7 @@ test('a number after a plain other name proves as before: a fansub name under it
   assert.deepEqual([main.flow, main.proof], ['sure', 'episode number'], main.flowWhy);
 });
 
-test('Search memory\'s number proof under a subtitle name proves nothing; under a plain name it proves (#535)', () => {
+test('Search memory\'s number proof under a subtitle name proves nothing; under a plain name it proves', () => {
   const remembered = (name: string, from: 'tvdb' | 'manami') =>
     flowTitleOf({ ...goddess, remembered: { way: { name, from, numbering: 'absolute' as const } } });
   const bySubtitle = remembered('Ah! My Goddess: Flights of Fancy', 'tvdb');

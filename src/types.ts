@@ -43,12 +43,12 @@ export interface UsenetIndexer {
   apiKey: string;    // Your API key
   enabled: boolean;  // Can turn indexers on/off
   website?: string;  // Website URL for getting API key
-  caps?: IndexerCaps;  // Discovered capabilities from ?t=caps: the IDs Kaiju Search asks it by (#285)
+  caps?: IndexerCaps;  // Discovered capabilities from ?t=caps: the IDs Kaiju Search asks it by
   pagination?: boolean; // Enable paginated search (default false)
   maxPages?: number;    // Max extra pages to fetch when pagination enabled (1-10, default 3)
   timeoutEnabled?: boolean; // Enable request timeout (default true)
   timeout?: number;         // Request timeout in seconds, 0.5s steps (1-120, default 8)
-  /** A backup indexer (#448, ADR 0014): Kaiju Search asks it for a title only when the others found no sure Source the
+  /** A backup indexer: Kaiju Search asks it for a title only when the others found no sure Source the
    *  list keeps. Off when absent. */
   backup?: boolean;
 }
@@ -93,17 +93,17 @@ export interface RawResult {
   duration?: string;
 }
 
-// The title lookups' keys. The search switches that sat beside them are fixed (config/searchSwitches.ts, #335).
+// The title lookups' keys. The search switches that sat beside them are fixed (config/searchSwitches.ts).
 export interface SearchConfig {
   tmdbApiKey?: string;
   tvdbApiKey?: string;
-  /** The PIN of a TVDB subscriber ("user-supported") key, sent with the login when set (#327). */
+  /** The PIN of a TVDB subscriber ("user-supported") key, sent with the login when set. */
   tvdbPin?: string;
 }
 
 // Our app configuration
 export interface Config {
-  /** The dev switch (#280): diagnostic lines and fields, for the owner's test copies only; off in a release. */
+  /** The dev switch: diagnostic lines and fields, for the owner's test copies only; off in a release. */
   devDiagnostics: boolean;
   indexers: UsenetIndexer[];
   proxyMode?: 'disabled' | 'http';  // Proxy mode for indexer requests
@@ -113,16 +113,16 @@ export interface Config {
   filters?: FilterConfig;       // Sorting and filtering options (default/fallback)
   healthChecks?: HealthCheckConfig; // Health check settings for NZB verification
   play?: PlayConfig; // How Codename Kaiju plays: the Play entry, the Head start, walking on
-  entryStyle?: EntryStyle;     // How each stream list entry reads (#337; absent: Detailed)
+  entryStyle?: EntryStyle;     // How each stream list entry reads (absent: Detailed)
   altmountUrl?: string;
   altmountApiKey?: string;
   altmountCategory: string;                   // Accessor default DEFAULT_ALTMOUNT_CATEGORY
-  altmountPrepareTimeout: number;             // Seconds, accessor default 300; env only (ALTMOUNT_PREPARE_TIMEOUT, #332), a tuning number (#556)
+  altmountPrepareTimeout: number;             // Seconds, accessor default 300; env only (ALTMOUNT_PREPARE_TIMEOUT), a tuning number
   searchTimeoutOverride?: number; // SEARCH_TIMEOUT env var override (seconds, 1-120)
 }
 
 // Sorting and filtering configuration
-// The Results settings (#336): one set for movies and TV, kept under these old names (src/config/resultsSettings.ts).
+// The Results settings: one set for movies and TV, kept under these old names (src/config/resultsSettings.ts).
 export interface FilterConfig {
   sortOrder: string[];                       // What to prefer, in order: 'quality' (resolution), 'videoTag' (source), 'size', 'visualTag' (HDR), 'audioTag' (audio)
   enabledPriorities?: {
@@ -142,7 +142,7 @@ export interface UsenetProvider {
   password: string;              // Usenet account password
   enabled: boolean;              // Can turn providers on/off
   type: 'pool' | 'backup';      // Pool = primary, Backup = fallback for missing articles
-  connections?: number;          // Connections the account allows; the built-in AltMount gets them (#325)
+  connections?: number;          // Connections the account allows; the built-in AltMount gets them
 }
 
 // Health check configuration for verifying NZB availability. The check runs when a
@@ -178,7 +178,7 @@ export interface User {
   manifestKey?: string;   // Legacy — kept for rollback compatibility
   manifests: Manifest[];
   createdAt: string;
-  /** When the password last changed, in whole seconds (a JWT's `iat`): tokens issued before it no longer work (#338). */
+  /** When the password last changed, in whole seconds (a JWT's `iat`): tokens issued before it no longer work. */
   passwordChangedAt?: number;
   /** Counts login changes; a token carries the count it was issued at and stops working when it moves on. */
   loginVersion?: number;

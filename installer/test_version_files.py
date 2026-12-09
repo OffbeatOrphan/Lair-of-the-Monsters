@@ -1,4 +1,4 @@
-"""Tests for the Version's files at the install (#575, spec #574, ADR 0017): the install line downloads the Version file,
+"""Tests for the Version's files at the install: the install line downloads the Version file,
 the compose file and the rescue program, holds them and itself against the Version file's fingerprints before anything
 changes, and keeps them. Driven as test_install.py drives it, on its stand-in laptop.
     python3 -I -m unittest discover -s installer -p 'test_version_files.py'

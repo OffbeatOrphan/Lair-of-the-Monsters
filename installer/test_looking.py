@@ -1,4 +1,4 @@
-"""Tests for the Kaiju Version Helper's look for a newer Version (#712, spec #574, "Looking"): the helper's run command on
+"""Tests for the Kaiju Version Helper's look for a newer Version: the helper's run command on
 test_install.py's stand-in laptop, with a stand-in for GitHub's list of Releases and throwaway keys. The signature is
 checked by the real rescue program, holding those keys.
     python3 -I -m unittest discover -s installer -p 'test_looking.py'
@@ -132,7 +132,7 @@ class ANewerVersion(Looking):
         self.assertEqual(self.laptop.asked.count(LIST), 3)
 
     def test_until_the_list_has_answered_once_it_looks_again_every_5_minutes(self):
-        """A laptop whose Wi-Fi connects only after the helper started (#705)."""
+        """A laptop whose Wi-Fi connects only after the helper started."""
         for answer in (None, b'<html>Log in to the hotel</html>'):
             with self.subTest(answer):
                 self.laptop.clock = 0.0
@@ -331,7 +331,7 @@ class NoAnswer(Looking):
 
 class AnotherPlace(Looking):
     """/etc/codename-kaiju/place, root's alone, points the helper at another list: the blank test machine's way to a draft's
-    exact files (#707)."""
+    exact files."""
 
     PLACE = 'http://10.0.2.2:8099/releases'
 

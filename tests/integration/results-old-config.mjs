@@ -1,4 +1,4 @@
-// The Results settings with an old config (seam 2 of spec #323, #336). An old config holds movie and TV overrides,
+// The Results settings with an old config. An old config holds movie and TV overrides,
 // regex and SEL rules and every other filter setting beside its main three (which resolutions to show, what to prefer
 // in order, entries per resolution), and the old remake and multi-episode switches:
 //  - the stream list it gets through the addon follows the main three only (Codename Kaiju in a child process per config,

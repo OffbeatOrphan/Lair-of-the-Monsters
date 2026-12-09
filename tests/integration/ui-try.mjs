@@ -1,8 +1,8 @@
-// Setup's last step, Try it and install, and the Install page (#328), through a real browser (seam 1 of spec #323),
+// Setup's last step, Try it and install, and the Install page, through a real browser,
 // plus the manifest link over HTTP (seam 2). The real Codename Kaiju server serves the built UI on a fresh install with
 // nothing connected. Headless Chromium, as the stranger, finds the step locked with its reason in words while the
 // Usenet provider, the TMDB key and an indexer are added one by one (over the same test-then-save calls Connect uses),
-// then sees it open: Try it plays The Super Mario Bros. Movie by itself as a showing with no Player (#391): it searches
+// then sees it open: Try it plays The Super Mario Bros. Movie by itself as a showing with no Player: it searches
 // the fake indexer, hunts down the list as Pulse Hunt does (the top Source's articles are missing on the fake news
 // server, so its check fails and the second plays), hands the Source to fake AltMount and says what it proved; the
 // Status page shows its showing. Finish setup ends on the Install page with the manifest link. The browser reaches
@@ -185,7 +185,7 @@ try {
     } finally { indexer.offer([gone, healthy]); }
   });
 
-  await check('Try it skips a Source Codename Kaiju knows is dead, as the list does (#449)', async () => {
+  await check('Try it skips a Source Codename Kaiju knows is dead, as the list does', async () => {
     // A third Release the list would rank first, whose NZB Codename Kaiju remembers dead: a mark it saved, read again at its
     // restart. Its articles are all there, so only the dead mark keeps it out.
     const dead = { title: 'The.Super.Mario.Bros.Movie.2023.2160p.UHD.BluRay.REMUX.x265-CKDEAD', size: 70 * GB };
@@ -203,7 +203,7 @@ try {
     assert.equal(r.status, 200, JSON.stringify(r.json));
     assert.ok(indexer.searches.length > searched, 'Try it searched again');
     // Neither dead Source is counted: the one remembered dead, nor the one whose check failed in Try it's first
-    // showing (Try it's dead marks are any showing's, #391).
+    // showing (Try it's dead marks are any showing's).
     assert.equal(r.json.found, 2, 'the dead Sources are not counted: ' + JSON.stringify(r.json));
     assert.equal(r.json.played?.title, healthy.title, 'the Source the list keeps on top plays, not the dead one: ' + JSON.stringify(r.json));
     assert.equal(r.json.played?.place, 1, JSON.stringify(r.json));
@@ -211,7 +211,7 @@ try {
     assert.ok(!asked.some((id) => id.startsWith('kfdead')), 'the dead Source is never checked: ' + JSON.stringify(asked));
   });
 
-  await check('Try it asks the backup indexer when the others\' sure Sources are all dead or hidden, as the list does (#449, #448)', async () => {
+  await check('Try it asks the backup indexer when the others\' sure Sources are all dead or hidden, as the list does', async () => {
     // The release indexer offers two sure Sources the list keeps neither of: the one Codename Kaiju remembers dead (the
     // check before this one) and one in a resolution the viewer hides. The backup indexer offers a live sure Source.
     const hidden = { title: 'The.Super.Mario.Bros.Movie.2023.720p.BluRay.x264-CKHID', size: 4 * GB };

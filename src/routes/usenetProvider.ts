@@ -1,12 +1,12 @@
 /**
- * The Usenet provider, entered once (#326) — /api/usenet/*, behind the login. Setup's Connect step and the Usenet page
+ * The Usenet provider, entered once — /api/usenet/*, behind the login. Setup's Connect step and the Usenet page
  * use it.
  *   GET  /api/usenet/provider — Codename Kaiju's provider as the form shows it (never the password), or null
  *   POST /api/usenet/provider — Save and test: logs in to the provider and, only when that works, saves it for the
  *                               Play-time check and writes it to the built-in AltMount. The result is said in words.
- *                               `verifyTlsCertificates` (the Usenet page's Advanced, #331), when sent, is tested and
+ *                               `verifyTlsCertificates` (the Usenet page's Advanced), when sent, is tested and
  *                               saved with it; left out, the saved setting is used and kept.
- *   GET  /api/usenet/altmount — AltMount's state in words for the Usenet page's status line (#331).
+ *   GET  /api/usenet/altmount — AltMount's state in words for the Usenet page's status line.
  * Codename Kaiju's provider is `appProvider` (its first switched-on main provider with an address); a save changes
  * that one, or adds it when there is none.
  * A save with no password keeps the saved one, so the form never needs it back.

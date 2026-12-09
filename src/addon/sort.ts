@@ -1,7 +1,7 @@
 /**
  * Result Sorting
  *
- * The Results page's "what to prefer" (#336): `filterConfig.sortOrder` orders five keys (resolution `quality`,
+ * The Results page's "what to prefer": `filterConfig.sortOrder` orders five keys (resolution `quality`,
  * source `videoTag`, `size`, HDR `visualTag`, audio `audioTag`); the first that tells a pair apart decides its order.
  * Within each, the order is fixed (resolution best first, sources from REMUX down, the biggest first, and so on).
  */

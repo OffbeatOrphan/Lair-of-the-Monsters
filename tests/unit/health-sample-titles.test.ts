@@ -1,6 +1,6 @@
 // #624: a film or episode with "Sample" in its own title passes the Health check, plain and in an archive, and a real
 // sample is still skipped. AltMount v0.4.0 drops a file with the whole word in its name up to 200 MiB
-// (internal/importer/utils/file_validation.go), so such a file passes only above that (ADR 0009).
+// (internal/importer/utils/file_validation.go), so such a file passes only above that.
 // Goes through the Health check's call (checkSource) and the fake news server.
 // Run: npm run test:unit
 import { test, after } from 'node:test';

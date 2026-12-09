@@ -18,7 +18,7 @@ export interface NewznabParsedResponse {
   results: NZBSearchResult[];
   total?: number;    // from <newznab:response total="...">
   offset?: number;   // from <newznab:response offset="...">
-  apiLimits?: ApiLimits; // from <newznab:apilimits>, when the indexer reports its day's use (#330)
+  apiLimits?: ApiLimits; // from <newznab:apilimits>, when the indexer reports its day's use
 }
 
 /** The day's use an indexer reports in a search reply: searches (api) and NZB downloads (grab), each with its limit. */

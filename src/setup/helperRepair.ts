@@ -1,5 +1,5 @@
 /**
- * Codename Kaiju repairs the Kaiju Version Helper (#704, spec #574, ADR 0017), with no button. The helper renews
+ * Codename Kaiju repairs the Kaiju Version Helper, with no button. The helper renews
  * `helper-alive` in Codename Kaiju's settings folder every minute; only the file's time counts. Codename Kaiju looks once a
  * minute, and after DEAD_LOOKS looks with the same time (so only while Codename Kaiju ran and the laptop was awake) it
  * fetches the newest Version's helper and leaves it in `new-helper/`. The rescue program on the laptop checks the
@@ -68,8 +68,8 @@ export class HelperRepair {
   }
 
   /**
-   * The newest Version's program with `repair <tag>`: the last one fetched or the one being updated to (`to`, #579),
-   * whichever is higher, but never older than the one that runs. Only a tag and a repo name of the right form go into it, as it runs with sudo. It trusts GitHub, as the install does (ADR 0017).
+   * The newest Version's program with `repair <tag>`: the last one fetched or the one being updated to (`to`),
+   * whichever is higher, but never older than the one that runs. Only a tag and a repo name of the right form go into it, as it runs with sudo. It trusts GitHub, as the install does.
    */
   repairLine(to?: string): string {
     const { tag } = this.tried;

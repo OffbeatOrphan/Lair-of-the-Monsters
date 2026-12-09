@@ -1,4 +1,4 @@
-// What the fake Backends need to know about an uploaded NZB (#44).
+// What the fake Backends need to know about an uploaded NZB.
 // rarVolumeCheck copies real AltMount v0.4.0's two RAR volume rules, checked on
 // 1338 (2026-11-09): Interstellar NOSiViD named .10-.103 failed ("missing"
 // .00-.09), queue item `renametest` (part01..part94 in name order) failed with

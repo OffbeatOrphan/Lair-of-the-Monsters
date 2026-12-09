@@ -1,4 +1,4 @@
-// The list deadline (#301, spec #298 stories 34, 35, 37): Kaiju Search answers as soon as an indexer's answer holds a
+// The list deadline (spec #298 stories 34, 35, 37): Kaiju Search answers as soon as an indexer's answer holds a
 // sure Source (Search Flow's sure), without waiting for a slower indexer; the slower one's Sources come later
 // (`late`), merged into their Releases. When no answer so far holds a sure Source it waits for every indexer, each
 // bounded by its own timeout. Owner: NinjaCentral is the fast go-to, DrunkenSlug slower with rarer and older releases.

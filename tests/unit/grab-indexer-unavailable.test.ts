@@ -1,4 +1,4 @@
-// #51 (ADR 0004): an indexer that doesn't hand over the NZB (429, 5xx, network
+// #51: an indexer that doesn't hand over the NZB (429, 5xx, network
 // error) is not a bad Source. The grab throws a plain error for those, so the
 // player gets the failure video and the Source stays alive. Only bad NZB
 // content (an invalid body) or a link the indexer says is gone (404, or an

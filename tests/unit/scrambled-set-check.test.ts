@@ -1,6 +1,6 @@
 // The Play-time check of a Scrambled RAR set reads no part's first article but the one its header read takes (#411,
-// ADR 0005 amended): reading them all (#403) cost every such set's check up to its 15 s. Unscramble, in the prepare,
-// reads every part's first article to put the set in order, and refuses the set when one is missing (#403). Through
+// ADR 0005 amended): reading them all cost every such set's check up to its 15 s. Unscramble, in the prepare,
+// reads every part's first article to put the set in order, and refuses the set when one is missing. Through
 // checkSource, the check the Walk and a clicked list entry call, and grabSourceNzb, the prepare's grab step after it, on
 // the set captured in Pan's Labyrinth's drill-down (tests/fixtures/nzbs/scrambled-set-framestor.nzb, 139 parts .10 to
 // .148).
@@ -43,7 +43,7 @@ async function capturedSource() {
   return { set, news, source: { nzbUrl, title: `Scrambled ${tag}`, indexerName: 'Parity' }, firstReads, part };
 }
 
-test('the check reads no part\'s first article but its header\'s, and the prepare reads each other one once (#411)', async () => {
+test('the check reads no part\'s first article but its header\'s, and the prepare reads each other one once', async () => {
   const { set, news, source, firstReads, part } = await capturedSource();
   let result: Awaited<ReturnType<typeof checkSource>> | undefined;
   await captureLogs(async () => { result = await checkSource(source); });
@@ -60,7 +60,7 @@ test('the check reads no part\'s first article but its header\'s, and the prepar
   assert.ok(nzb.includes('83c110c85b7a10dbe552390d02f8a068.part001.rar'), 'its parts renamed in real volume order');
 });
 
-test('a part whose first article answers STAT but not BODY passes the check, and the prepare refuses the set (#403, #411)', async () => {
+test('a part whose first article answers STAT but not BODY passes the check, and the prepare refuses the set', async () => {
   const { news, source, part } = await capturedSource();
   news.body(part('.19').firstId, '430 no such article');
   let result: Awaited<ReturnType<typeof checkSource>> | undefined;

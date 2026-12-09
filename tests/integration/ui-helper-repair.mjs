@@ -1,4 +1,4 @@
-// Codename Kaiju repairs the Kaiju Version Helper (#704, spec #574, ADR 0017), through a real browser and the settings folder.
+// Codename Kaiju repairs the Kaiju Version Helper, through a real browser and the settings folder.
 // The helper renews config/helper-alive every minute. When it stays old for 10 minutes while Codename Kaiju runs, Codename Kaiju
 // fetches the newest Version's helper and leaves it in config/new-helper/ for the rescue program, at most once a day.
 // When that does not help, every settings page shows one line to paste in a terminal. The real Codename Kaiju server is
@@ -100,7 +100,7 @@ try {
   await check('when that did not help, a page shows the one line to paste, for the newest Version', async () => {
     const want = `python3 -I -c "import urllib.request; urllib.request.urlretrieve('https://github.com/OffbeatOrphan/Codename-Kaiju/releases/download/v0.1.3/codename_kaiju.py', 'codename_kaiju.py')" && sudo python3 -I codename_kaiju.py repair v0.1.3`;
     await until('the line', async () => (await line()) !== null);
-    // A newer Version is out too (#576).
+    // A newer Version is out too.
     fs.writeFileSync(config + '/newest-version.json', JSON.stringify({ version: '0.1.3', notes: 'Made-up notes.', lookedAt: '2026-12-06T10:00:00Z',
       place: 'https://api.github.com/repos/OffbeatOrphan/Codename-Kaiju/releases' }));
     for (const at of ['/status', '/account']) {

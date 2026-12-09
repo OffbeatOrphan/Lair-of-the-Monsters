@@ -1,4 +1,4 @@
-// "Codename Kaiju <number> is out" on every settings page (#576, spec #574, ADR 0017), through a real browser. On an
+// "Codename Kaiju <number> is out" on every settings page, through a real browser. On an
 // installed laptop the Kaiju Version Helper writes config/newest-version.json; Codename Kaiju only reads it, as data. The
 // real Codename Kaiju server is started the way a check starts it (rule "Codename Kaiju is tested in a check's order"): first
 // with no file (development and the test copies: nothing is shown), then the file written by the test while Codename Kaiju
@@ -41,7 +41,7 @@ const put = (text) => { fs.rmSync(file, { recursive: true, force: true }); fs.wr
 const NOTES = [
   '## Codename Kaiju 0.1.2', '', 'A made-up Version.', '',
   '### What you need', '', '- A made-up computer', '',
-  '### Install', '', '<!-- INSTALLER LINES (spec #565): keep both lines as they are when rewriting the notes. -->',
+  '### Install', '', '<!-- INSTALLER LINES: keep both lines as they are when rewriting the notes. -->',
   'Copy this line into a terminal:', '', '```sh', '# a remark in the shell lines', 'sudo python3 -I codename_kaiju.py install v0.1.2', '```', '',
   '#### Removing it', '', 'To remove Codename Kaiju, copy another line.', '',
   '### What is new', '', '- **Faster lists** on `slow` indexers', '- A second thing', '',

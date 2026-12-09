@@ -43,7 +43,7 @@ test('fake AltMount streams reply has the real v0.4.0 layout', async () => {
   assert.deepEqual(shapeOf(await res.json()), shapeOf(fixture('altmount-v0.4.0-streams.json')));
 });
 
-// Captured from a real AltMount for a release name ending in .mkv (ticket #84).
+// Captured from a real AltMount for a release name ending in .mkv.
 const capture = (name: string) => JSON.parse(readFileSync(new URL(`../fixtures/backends/${name}`, import.meta.url), 'utf8'));
 
 test('captured AltMount reply for an .mkv-named release: same layout as the existing streams reply, but offers the folder', () => {
@@ -97,7 +97,7 @@ test('fake AltMount files an .mkv-named upload as a folder, like the captured re
   await asFile.arrayBuffer();
 });
 
-// The setup fake (#325) answers Codename Kaiju's first-start calls in the layout of the replies captured from a real
+// The setup fake answers Codename Kaiju's first-start calls in the layout of the replies captured from a real
 // v0.4.0 in #325 (tests/fixtures/backends/altmount-v0.4.0-setup-*.json).
 test('fake AltMount setup replies have the real v0.4.0 layout', async () => {
   const { createAltmountSetupFake } = await import('../integration/parity/fake-altmount-setup.mjs');

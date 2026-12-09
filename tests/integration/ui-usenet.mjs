@@ -1,4 +1,4 @@
-// The Usenet page through a real browser (seam 1 of spec #323, #331), plus what it saves over HTTP (seam 2).
+// The Usenet page through a real browser, plus what it saves over HTTP (seam 2).
 // The real Codename Kaiju server serves the built UI on a set-up install, runs as with the compose file's built-in AltMount
 // against the stateful fake of AltMount's setup API, and has a fake Usenet provider that checks the login. The viewer
 // already has a provider saved with an old password (Codename Kaiju and AltMount both hold it). Headless Chromium, as the

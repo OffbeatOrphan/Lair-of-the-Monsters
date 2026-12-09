@@ -1,4 +1,4 @@
-// One-time move of an old config onto the Head start (#206), kept apart from migrations.ts
+// One-time move of an old config onto the Head start, kept apart from migrations.ts
 // so it can be tested without loading a config from disk.
 
 /**

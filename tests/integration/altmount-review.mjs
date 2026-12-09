@@ -1,4 +1,4 @@
-// AltMount Backend review fixes (#16): videoSize from the probe, prepare timeout vs attempt budget,
+// AltMount Backend review fixes: videoSize from the probe, prepare timeout vs attempt budget,
 // queue status, failure classification, test-connection answers. Real Backend module; fake AltMount on loopback.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -18,7 +18,7 @@ try {
   const fake = await createFakeAltmount(listen);
   const { configData } = await import(root + '/dist/config/index.js');
   fake.configure(configData);
-  // The fake's prepare cap (20 s) is a tuning number: it works with the dev switch on, as in a test copy (#556).
+  // The fake's prepare cap (20 s) is a tuning number: it works with the dev switch on, as in a test copy.
   configData.devDiagnostics = true;
   const { createAltmountBackend, buildAltmountSettings } = await import(root + '/dist/backends/altmount.js');
   const { isSourceFailure } = await import(root + '/dist/backends/types.js');

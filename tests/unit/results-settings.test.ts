@@ -1,4 +1,4 @@
-// The Results settings (#336, spec #323): one set of three, which resolutions to show, what to prefer in order, and how
+// The Results settings: one set of three, which resolutions to show, what to prefer in order, and how
 // many entries per resolution. Movie and TV overrides, regex rules and SEL scoring, and the other filter settings are
 // gone; remake detection, multi-episode files, packs and editions are fixed at today's behaviour.
 // An old config keeps its main settings and loses the rest (foldResultsSettings, run at startup and on every save);
@@ -90,7 +90,7 @@ const FOUND = [
   rel('Show.S01E01.1080p.3D.BluRay.H264-THREED', 9 * GB),
   rel('Show.S01E01E02.1080p.WEB-DL.H264-DOUBLE', 3 * GB),
   rel('Show.S01E01.1080p.WEB-DL.x265-HEVC', 4 * GB),
-  // Disc images: always dropped, a fixed filter like 3D (owner's decision, #336).
+  // Disc images: always dropped, a fixed filter like 3D (owner's decision).
   rel('Show.S01E01.COMPLETE.UHD.BLURAY-DISCA', 60 * GB),
   rel('Show.S01E01.2160p.BDMV.HEVC-DISCB', 50 * GB),
   rel('Show.S01E01.1080p.BD50.AVC-DISCC', 45 * GB),

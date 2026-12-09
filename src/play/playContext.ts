@@ -1,8 +1,8 @@
 /**
- * The play context (GLOSSARY: Play context, #246): what a play of a list is for (type, season, episode, aired date,
+ * The play context: what a play of a list is for (type, season, episode, aired date,
  * episodes in season, the Play entry's session). Made once when the list is built and stored on its Regeneration group; the Head
  * start, a press of the Play entry and a list-entry play all read it, so each looks for the same episode. It holds identity
- * only: how a Source is keyed for the play is the Source memory's (`sourceMemory.ts`, #247).
+ * only: how a Source is keyed for the play is the Source memory's (`sourceMemory.ts`).
  */
 
 import { buildEpisodePattern, buildDateEpisodePattern } from './utils.js';
@@ -17,10 +17,10 @@ export interface PlayContext {
   /** Aired date (YYYY-MM-DD), for a daily show whose files are named by date. */
   aired?: string;
   episodesInSeason?: number;
-  /** The title as Search Flow judges a release against it: the Play-time check's extra proof reads it (#286). Absent
+  /** The title as Search Flow judges a release against it: the Play-time check's extra proof reads it. Absent
    *  in a group saved before it and in a tile's envelope: no extra proof then. */
   flow?: FlowTitle;
-  /** The show an episode is of, as Search memory keys it (its IMDb id, else `tvdb:<id>`, #387). Absent for a film, and
+  /** The show an episode is of, as Search memory keys it (its IMDb id, else `tvdb:<id>`). Absent for a film, and
    *  in a group saved before #387 or a tile's envelope: a play then teaches Search memory nothing. */
   show?: string;
 }

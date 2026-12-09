@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # The check of the app's Python files, the same in CI and locally: what publishes a Version (release/), the Installer's
-# program (installer/, spec #565) and the step lines' reader (tests/integration/parity). Compile, lint (ruff 0.6.9), tests
+# program (installer/) and the step lines' reader (tests/integration/parity). Compile, lint (ruff 0.6.9), tests
 # (loopback fakes only, no Docker).
 #   npm run check:release
 # Uses `ruff` from PATH when it is 0.6.9, otherwise `pipx run ruff==0.6.9` (as CI does).
