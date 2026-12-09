@@ -178,3 +178,19 @@ test("when a service finds the asked title but not its record of names, its answ
   assert.deepEqual(kept, [], logs);
   assert.match(logs, /another title's, "Casualty 1920s" \(TVDB\)/);
 });
+
+test("a service that cannot place the title asked for never calls a name another title's: the Source stays unsure", async () => {
+  withKeys({ tmdb: true });
+  // TMDB finds nothing under the asked IMDb id, and its search for the release's name finds a show of exactly that
+  // name: the asked show itself, under its original name, which the title lookup did not give.
+  replies = {
+    'api.themoviedb.org/3/find/tt0096558?external_source=imdb_id': [200, { movie_results: [], tv_results: [] }],
+    'api.themoviedb.org/3/search/tv?include_adult=false&query=Holby+Notaufnahme': [200, { page: 1, results: [
+      { id: 1021, name: 'Casualty', original_name: 'Holby Notaufnahme', first_air_date: '1986' }] }],
+  };
+  const { rule } = listRuleForTitle({ manifestKey: 'unit-test', type: 'series', imdbId: 'tt0096558', season: 1, episode: 2 }, { flow: casualty });
+  const odd = { ...casualty1900s, title: 'Holby.Notaufnahme.S01E02.German.WEBRip.x264-ION10', link: 'https://indexer.test/getnzb/holby' };
+  let kept: any[] = [];
+  await captureLogs(async () => { await rule.lookUp([odd]); kept = rule.keeps([odd]); });
+  assert.deepEqual(kept.map(r => [r.flow, r.nameCheck]), [['maybe', 'unsure']]);
+});

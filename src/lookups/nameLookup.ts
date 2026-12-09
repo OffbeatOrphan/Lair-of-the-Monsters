@@ -155,12 +155,15 @@ export function comparable(name: string): string {
 
 /** One service's answer: `asked` when it gives the name for the title asked for (its own names of it, or those its
  *  search answer gives the title); else `another` when the name is exactly another title's main or original name (a
- *  film's year at most one off the release's); else `unsure`. */
+ *  film's year at most one off the release's), and only when the service placed the title asked for; else `unsure`. */
 function judge(query: NameQuery, service: Service['name'], found: Found[], there: AskedThere): NameAnswer {
   const name = comparable(query.name);
   const isAsked = (f: Found) => (there.id !== undefined && f.id === there.id) || !!f.imdb?.includes(query.asked.imdbId);
   const askedNames = new Set([...there.names, ...found.filter(isAsked).flatMap(f => [...f.names, ...f.also])].map(comparable));
   if (askedNames.has(name)) return { verdict: 'asked', name: query.name, service };
+  // A service that did not place the title asked for (no ID of it there, no hit with its IMDb id) cannot tell it from
+  // another title: its search may have found the title itself, under a name the title lookup does not know.
+  if (there.id === undefined && !found.some(isAsked)) return { verdict: 'unsure' };
   const other = found.find(f => !isAsked(f) && f.names.some(n => comparable(n) === name)
     && (query.kind === 'series' || (query.year !== undefined && f.years.some(y => Math.abs(y - query.year!) <= 1))));
   if (!other) return { verdict: 'unsure' };
