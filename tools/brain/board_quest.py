@@ -7,6 +7,7 @@ Its part of the tracker's one GraphQL call goes in graphql() (statusboard.tracke
 in gather (ctx.tracker).
 """
 import datetime
+import functools
 import json
 import re
 import subprocess
@@ -198,7 +199,7 @@ def in_order(keys, waits):
 
 
 def joined(keys, waits):
-    """One path's keys as rows that show what is really linked (#656; a spec's own paths, the Accepted side quests): [(key,
+    """One path's keys as rows that show what is really linked (#656; the Accepted side quests): [(key,
     whether the next row waits on it, the others it waits on)], in_order."""
     rows = in_order(sorted(keys), waits)
     return [(k, k in waits.get(below, ()), sorted(x for x in waits.get(k, ()) if x != above))
@@ -349,29 +350,36 @@ def in_branch(specs, agents, landed=landed):
 
 
 def read_tickets(step, nodes, road, finished, agents, leads, issues, built):
-    """A spec's tickets as paths of their own (#656), read as a small map by read_quest: {'built', 'of', 'paths'}; None when
-    it has none. `step` its step, `nodes` its tickets, `road` the Road's steps, `finished` whether the Milestone is,
-    `built` in_branch's. A path's items are its steps alone, as `joined` has them: no barriers."""
+    """A spec's tickets in steps (#656, #767), read as a small map by read_quest: {'built', 'of', 'steps'}; None when it has
+    none. A ticket's step is one more than the highest of the spec's tickets it waits on; closed and dropped ones count, and a
+    ticket outside the spec does not, so a step keeps its number. `step` its step, `nodes` its
+    tickets, `road` the Road's steps, `finished` whether the Milestone is, `built` in_branch's."""
+    known = {t['number'] for t in nodes}
+    _, held_by = _acyclic((b['number'], t['number']) for t in nodes for b in t['blockedBy']['nodes'] if b['number'] in known)
+
+    @functools.cache
+    def at(n):
+        return 1 + max(map(at, held_by.get(n, ())), default=0)
     nodes = [t for t in nodes if t.get('stateReason') not in ('NOT_PLANNED', 'DUPLICATE')]  # a dropped one is no part of it
     if not nodes:
         return None
+    own = {t['number'] for t in nodes}
     small = {'number': step['number'], 'title': step['title'], 'url': step['url'], 'subIssues': {'nodes': nodes},
              'labels': {'nodes': [{'name': kf_state.FINISHED}] if finished else []}}
-    got = read_quest([small], agents=agents, leads=leads, issues=issues, road=road, built=built)['paths']
+    got = read_quest([small], agents=agents, leads=leads, issues=issues, road=road, built=built, building=step['state'] == bs.WORKING)['paths']
     steps = {st['number']: st for p in got for st in bs.steps(p['items'])}
     for st in steps.values():  # nothing under a step that waits is free to start
         if st['state'] == bs.FREE and step['waits_on'] and step['state'] != bs.WORKING:
             st.update(state=bs.HELD, waits_on=step['waits_on'])
-    waits = {n: {b['number'] for b in (i.get('blockedBy') or {}).get('nodes', []) if b['number'] in steps}
-             for n, i in {**{n: (issues or {}).get(n) or {} for n in steps}, **{t['number']: t for t in nodes}}.items()}
-    for p in got:
-        rows = joined([st['number'] for st in bs.steps(p['items'])], waits)
-        p['items'] = [dict(steps[n], linked=linked, after=others) for n, linked, others in rows]
-    return {'built': sum(steps[t['number']]['state'] == bs.DONE for t in nodes), 'of': len(nodes),
-            'paths': [dict(p, n=chr(96 + p['n']) if p['n'] <= 26 else f"-{p['n']}") for p in got]}
+    rows = {}
+    for t in nodes:
+        after = sorted(b['number'] for b in t['blockedBy']['nodes'] if b['number'] in own)
+        rows.setdefault(at(t['number']), []).append(dict(steps[t['number']], after=after))
+    return {'built': sum(st['state'] == bs.DONE for items in rows.values() for st in items), 'of': len(nodes),
+            'steps': [{'n': n, 'items': sorted(rows[n], key=lambda st: st['number'])} for n in sorted(rows)]}
 
 
-def read_quest(maps, extra=None, now=None, agents=(), leads=None, issues=None, specs=None, road=None, built=()):
+def read_quest(maps, extra=None, now=None, agents=(), leads=None, issues=None, specs=None, road=None, built=(), building=False):
     """The Quest from the tracker's answer: `maps` the open issues labelled `milestone:current` (the lowest number is
     the milestone), `extra` {n: issue} the tickets its pieces wait on that are on no path, `now` the lead's now-file,
     `leads` every live lead's (default: `now` alone), `agents` the agents, `issues` the open issues by number
@@ -379,7 +387,8 @@ def read_quest(maps, extra=None, now=None, agents=(), leads=None, issues=None, s
     (board_who.on); assigned, or left by an agent, with no one on it, it is claimed. `specs` {n: its tickets} of the open
     steps with tickets under them, `built` those in their integration branch (in_branch). `road` (the Road's steps) only when
     the map is such a spec (read_tickets): a built ticket is done, unless someone is on it again or left it, and what is on the
-    Road already is not drawn again."""
+    Road already is not drawn again; `building` while a session is on that spec: it starts the tickets, not the owner (#767), who
+    is told what to type only for one labelled for them, at its turn."""
     leads, issues = ([now] if now else []) if leads is None else leads, issues or {}
     if not maps:
         return {'milestone': None, 'paths': [], 'objective': None, 'tickets': named_tickets(issues, leads, agents)}
@@ -442,13 +451,16 @@ def read_quest(maps, extra=None, now=None, agents=(), leads=None, issues=None, s
     def claimed_words(key, own, waits):
         """What a claimed step waits on: the agent that left it, a blocker, or a session."""
         to_type = f'Type in a new session: `work on #{key}`' if own == 'An agent does it.' else own
+        theirs = building and not _labels(nodes[key]) & OWNER_LABELS
+        if theirs:
+            to_type = f"The session on #{m['number']} carries on with it."
         left = who[key]['left']
-        if left:
+        if left and not (building and waits):
             idle = any(a['status'] == 'idle' for a in left)  # its words say what to do
             return ' '.join([*(board_who.left_words(a, key) for a in left), *([] if idle or waits else [to_type])])
         if waits:
             return 'Waits on ' + '; '.join(f"#{w['number']} {w['title']}" for w in waits) + '.'
-        return 'No session is on it now. ' + to_type
+        return to_type if theirs else 'No session is on it now. ' + to_type
 
     def make(key):
         st = state(key)
@@ -470,13 +482,18 @@ def read_quest(maps, extra=None, now=None, agents=(), leads=None, issues=None, s
                 f"On it: {board_who.names(who[key]['leads'], who[key]['agents'], {key})}.")
         elif st == bs.CLAIMED:
             todo = claimed_words(key, own, waits)
+        turn = ''
+        if building and st in (bs.FREE, bs.HELD):
+            needs_owner = _labels(node) & OWNER_LABELS
+            turn = 'starts by itself' if not needs_owner else 'needs you when its turn comes' if st == bs.HELD else ''
+            todo = '' if turn else todo
         done_bl = [b['number'] for b in bl if not b['open']]
         on = any(sub['number'] == key for sub in m['subIssues']['nodes'])
         story = (on_map + (f', {after(done_bl)}' if done_bl else '') + '.') if on else ''
         if key in merged:
             story = f"Built: it goes into KaijuFlow with the rest of #{m['number']}."
         return {'kind': 'step', 'number': key, 'title': title(key), 'purpose': purpose(node.get('body')),
-                'url': node.get('url') or '', 'state': st, 'what_to_do': todo, 'story': story, 'waits_on': waits,
+                'url': node.get('url') or '', 'state': st, 'what_to_do': todo, 'story': story, 'waits_on': waits, 'turn': turn,
                 'closed_at': node.get('closedAt'), 'since': board_who.since(key, issues) if st == bs.CLAIMED else None}
 
     keys = list(nodes) + [p['title'] for p in parts]
