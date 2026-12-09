@@ -1,0 +1,194 @@
+"""Tests for `kf-remote-test`'s runs in the test VM (#794: each slot keeps its checkout and its installed packages). The
+real command runs against a stand-in VM: a stand-in `ssh` on PATH runs what it is asked in a folder standing for the VM's
+home (no real ssh), with stand-ins for npm, npx, systemd-run and sudo there, and a real git repo here.
+
+    python3 -I -m unittest discover -s tools/brain -p 'test_kf_remote_test.py'
+"""
+import os
+import subprocess
+import tempfile
+import unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+# ssh [options] brain@host <command>: the command runs in the stand-in VM's home, as the VM's login shell would run it;
+# the VM's own paths (/home/brain/...) are that folder's. Every call's command is written to $VM/ssh-asked.
+SSH = '''#!/usr/bin/env bash
+while [ $# -gt 0 ]; do case $1 in -*) [ ${#1} -eq 2 ] && shift; shift;; *@*) shift; break;; *) shift;; esac; done
+cmd="$*"; cmd=${cmd//\\/home\\/brain\\//$KF_TEST_VM/}
+echo "$cmd" | head -c 200 >> "$KF_TEST_VM/ssh-asked"; echo >> "$KF_TEST_VM/ssh-asked"
+cd "$KF_TEST_VM" && HOME=$KF_TEST_VM exec bash -c "$cmd"
+'''
+# systemd-run --user --scope [-q] [-p X]... <command>: runs the command, without a scope.
+SYSTEMD_RUN = '''#!/usr/bin/env bash
+while [ $# -gt 0 ]; do case $1 in -p) shift 2;; -*) shift;; *) break;; esac; done
+exec "$@"
+'''
+SUDO = '''#!/usr/bin/env bash
+[ "$1" = -n ] && shift
+exec "$@"
+'''
+# npm ci, npm --prefix ui ci: writes each install to $HOME/installs and makes node_modules, holding a copy of the lock file it installed (with .bin/playwright for the
+# root). $HOME/npm-fail: fails; $HOME/npm-cut: the run is cut off mid-install (its whole session killed).
+NPM = '''#!/usr/bin/env bash
+dir=.; [ "$1" = --prefix ] && { dir=$2; shift 2; }
+[ "$1" = ci ] || { echo "stand-in npm: $*" >&2; exit 64; }
+echo "npm ci in $dir" >> "$HOME/installs"
+[ -e "$HOME/npm-fail" ] && { echo "npm ERR! stand-in failure" >&2; exit 1; }
+rm -rf "$dir/node_modules"; mkdir -p "$dir/node_modules/.bin"
+[ -e "$HOME/npm-cut" ] && { rm "$HOME/npm-cut"; kill -KILL 0; }
+cp "$dir/package-lock.json" "$dir/node_modules/installed"
+[ "$dir" = . ] && printf '#!/bin/sh\\n' > node_modules/.bin/playwright && chmod +x node_modules/.bin/playwright
+exit 0
+'''
+NPX = '''#!/usr/bin/env bash
+echo "npx $*" >> "$HOME/installs"
+'''
+
+
+class RemoteTest(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.home = os.path.realpath(tmp.name)
+        self.vm = f'{self.home}/vm'
+        path = [d for d in os.environ['PATH'].split(':') if d]
+        self.env = dict(os.environ, HOME=self.home, KF_TEST_VM=self.vm, PATH=':'.join([f'{self.home}/bin', *path]),
+                        GIT_CONFIG_GLOBAL='/dev/null',
+                        **{f'GIT_{who}_{what}': 'test@example.invalid' for who in ('AUTHOR', 'COMMITTER') for what in ('NAME', 'EMAIL')})
+        for name in ('KF_VM_HOST', 'KF_VM_PORT', 'GIT_SSH_COMMAND', 'GIT_SSH'):
+            self.env.pop(name, None)
+        for name, text in (('ssh', SSH), ('systemd-run', SYSTEMD_RUN), ('sudo', SUDO), ('npm', NPM), ('npx', NPX)):
+            os.chmod(self.write(f'bin/{name}', text), 0o755)
+        self.write('vm/.nvm/nvm.sh', '')
+        subprocess.run(['git', 'init', '-q', '--bare', f'{self.vm}/kf.git'], env=self.env, check=True)
+        self.wt = f'{self.home}/code/wt'
+        self.write('code/wt/package-lock.json', '{"root": 1}\n')
+        self.write('code/wt/ui/package-lock.json', '{"ui": 1}\n')
+        self.write('code/wt/app.txt', 'one\n')
+        self.write('code/wt/.gitignore', 'node_modules/\ndist/\n')  # as the repo's own
+        self.git('init', '-q', '-b', 'work')
+        self.commit('first')
+
+    def write(self, path, text):
+        path = os.path.join(self.home, path)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, 'w') as f:
+            f.write(text)
+        return path
+
+    def git(self, *argv):
+        return subprocess.run(['git', *argv], cwd=self.wt, env=self.env, check=True, capture_output=True,
+                              text=True).stdout.strip()
+
+    def commit(self, message):
+        self.git('add', '-A')
+        self.git('commit', '-q', '-m', message)
+        return self.git('rev-parse', 'HEAD')
+
+    def run_there(self, command, rev='HEAD'):
+        with tempfile.TemporaryFile('w+') as out, tempfile.TemporaryFile('w+') as err:
+            code = subprocess.run([f'{HERE}/kf-remote-test', rev, '--', command], env=self.env, cwd=self.wt, stdout=out,
+                                  stderr=err, stdin=subprocess.DEVNULL, timeout=60).returncode
+            out.seek(0), err.seek(0)
+            return subprocess.CompletedProcess(command, code, out.read(), err.read())
+
+    def installs(self):
+        """What the stand-in VM installed since the last look."""
+        path = f'{self.vm}/installs'
+        if not os.path.exists(path):
+            return []
+        with open(path) as f:
+            lines = f.read().splitlines()
+        os.remove(path)
+        return lines
+
+    INSTALL = ['npm ci in .', 'npm ci in ui', 'npx playwright install chromium-headless-shell']
+
+    def test_a_second_run_of_the_same_commit_installs_nothing(self):
+        first = self.run_there('cat app.txt node_modules/installed')
+        self.assertEqual((first.returncode, first.stdout), (0, 'one\n{"root": 1}\n'), first.stderr)
+        self.assertEqual(self.installs(), self.INSTALL)
+        second = self.run_there('cat app.txt node_modules/installed ui/node_modules/installed')
+        self.assertEqual(second.returncode, 0, second.stderr)
+        self.assertEqual(second.stdout.splitlines()[0], 'one')
+        self.assertEqual(self.installs(), [])
+
+    def test_a_run_finds_its_commit_clean_but_for_the_installed_packages(self):
+        self.run_there('echo changed > app.txt; mkdir -p dist; touch dist/server.js left.txt node_modules/kept ui/node_modules/kept')
+        self.installs()
+        self.write('code/wt/app.txt', 'two\n')
+        self.commit('second')
+        run = self.run_there('cat app.txt; git status --porcelain --ignored; ls node_modules/kept ui/node_modules/kept')
+        self.assertEqual((run.returncode, run.stdout), (0, 'two\n!! node_modules/\n!! ui/node_modules/\nnode_modules/kept\nui/node_modules/kept\n'),
+                         run.stderr)
+        self.assertEqual(self.installs(), [])
+
+    def test_a_changed_lock_file_installs_again(self):
+        self.run_there('true')
+        self.installs()
+        for lock in ('package-lock.json', 'ui/package-lock.json'):
+            with self.subTest(lock):
+                self.write(f'code/wt/{lock}', f'{{"changed": "{lock}"}}\n')
+                self.commit(f'{lock} changed')
+                run = self.run_there(f'cat {os.path.dirname(lock) or "."}/node_modules/installed')
+                self.assertEqual((run.returncode, run.stdout), (0, f'{{"changed": "{lock}"}}\n'), run.stderr)
+                self.assertEqual(self.installs(), self.INSTALL)
+        with self.subTest('back to an older commit: its packages again'):
+            run = self.run_there('cat node_modules/installed ui/node_modules/installed', 'HEAD~2')
+            self.assertEqual((run.returncode, run.stdout), (0, '{"root": 1}\n{"ui": 1}\n'), run.stderr)
+            self.assertEqual(self.installs(), self.INSTALL)
+
+    def test_an_install_that_failed_or_was_cut_off_is_done_again(self):
+        self.run_there('true')
+        self.installs()
+        self.write('code/wt/package-lock.json', '{"root": 2}\n')
+        self.commit('second')
+        for how, failed in (('failed', ('npm-fail', 70, 'npm ci failed in the VM')), ('cut off', ('npm-cut', 137, ''))):
+            with self.subTest(how):
+                self.write(f'vm/{failed[0]}', '')
+                run = self.run_there('echo ran')
+                self.assertEqual((run.returncode, run.stdout), (failed[1], ''), run.stderr)
+                self.assertIn(failed[2], run.stderr)
+                self.assertEqual(self.installs()[0], 'npm ci in .')
+                if os.path.exists(f'{self.vm}/npm-fail'):
+                    os.remove(f'{self.vm}/npm-fail')
+                # The commit whose packages were there before: the cut-off install changed them, so they come again.
+                run = self.run_there('cat node_modules/installed', 'HEAD~1')
+                self.assertEqual((run.returncode, run.stdout), (0, '{"root": 1}\n'), run.stderr)
+                self.assertEqual(self.installs(), self.INSTALL)
+
+    def test_packages_a_run_removed_are_installed_again(self):
+        for gone in ('node_modules', 'ui/node_modules'):
+            with self.subTest(gone):
+                self.run_there(f'rm -rf {gone}')
+                self.installs()
+                run = self.run_there('cat node_modules/installed ui/node_modules/installed')
+                self.assertEqual((run.returncode, run.stdout), (0, '{"root": 1}\n{"ui": 1}\n'), run.stderr)
+                self.assertEqual(self.installs(), self.INSTALL)
+
+    def test_the_runs_line_says_whether_the_packages_were_kept(self):
+        def line(run):
+            [said] = [x for x in run.stderr.splitlines() if x.startswith('kf-remote-test:')]
+            return said
+        first = line(self.run_there('true'))
+        self.assertRegex(first, r'^kf-remote-test: [0-9a-f]{7,} first on \S+ \(kf-remote\.lock\), \d+ threads, packages installed again$')
+        self.assertTrue(line(self.run_there('true')).endswith(', packages kept'))
+
+    def test_a_slots_checkout_outlives_a_cleanup_of_the_vms_repo(self):
+        """The slot's last commit is reachable from no ref there once its run ends, so a gc of the VM's repo may remove it."""
+        self.run_there('true')
+        self.git('checkout', '-q', '--orphan', 'other')
+        self.write('code/wt/app.txt', 'two\n')
+        self.commit('unrelated')
+        kf = ['git', '--git-dir', f'{self.vm}/kf.git']
+        subprocess.run([*kf, 'gc', '-q', '--prune=now'], env=self.env, check=True)
+        self.assertEqual(subprocess.run([*kf, 'count-objects', '-v'], env=self.env, capture_output=True, text=True).stdout
+                         .splitlines()[:3:2], ['count: 0', 'in-pack: 0'])
+        run = self.run_there('cat app.txt')
+        self.assertEqual((run.returncode, run.stdout), (0, 'two\n'), run.stderr)
+        self.assertEqual(subprocess.run(['git', '--git-dir', f'{self.vm}/kf.git', 'for-each-ref', '--format=%(refname)',
+                                         'refs/runs'], env=self.env, capture_output=True, text=True).stdout, '')
+
+
+if __name__ == '__main__':
+    unittest.main()
