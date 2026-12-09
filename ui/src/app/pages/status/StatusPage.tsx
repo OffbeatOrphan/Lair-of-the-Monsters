@@ -187,7 +187,7 @@ function RecentPlays({ data, now }: { data: StatusData | null; now: number }) {
           <StateLine tone="checking">Loading plays…</StateLine>
         </p>
       ) : plays.length === 0 ? (
-        <p className={cn(row, 'm-0 flex items-center text-text-muted')}>Nothing played yet. Choose Codename Kaiju in your player to play a title.</p>
+        <p className={cn(row, 'm-0 flex items-center text-text-muted')}>Nothing played yet. Choose Pulse Hunt in your player to play a title.</p>
       ) : (
         <ol className={list}>
           {plays.map((p) => (

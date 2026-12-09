@@ -81,7 +81,7 @@ def wait(minutes, look, why):
 
 # --- The stand-in for the Releases list
 def releases(address):
-    """The folder's Releases as GitHub's list gives them: the fields installed Codename Kaijus read, and a few more."""
+    """The folder's Releases as GitHub's list gives them: the fields installed copies read, and a few more."""
     found = []
     for tag in sorted(os.listdir(os.path.join(HERE, 'releases')), reverse=True):
         folder = os.path.join(HERE, 'releases', tag)

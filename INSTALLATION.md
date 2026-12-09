@@ -11,7 +11,7 @@ To remove Codename Kaiju, copy the removal line from the same Release page. It r
 
 ## To a newer Version by hand, and back
 
-0.1.0 has no Updater, so going from it to the next Version is done by hand: on the newer Version's Release page, copy the removal line, then the install line. (0.1.0's own removal line can end with "partly removed" when another container uses AltMount's image.)
+Update now does this for you. By hand: on the newer Version's Release page, copy the removal line, then the install line.
 
 An install over a kept `~/codename-kaiju` first copies your settings and AltMount's database to a dated folder in `~/codename-kaiju/copies`, named with the Version they come from, and says where. A copy that can't be made stops the install, with nothing changed. The copies hold your passwords, so only you can open them; the install never deletes one. An update by Update now makes such a copy too; updates keep the last 3 they made (and the one Go back needs), and write what they did to `~/codename-kaiju/update.log`. Go back on the Account page makes one too, of the settings you leave.
 

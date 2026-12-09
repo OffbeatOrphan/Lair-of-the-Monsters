@@ -14,8 +14,6 @@ Find a film or an episode on Usenet and play it in Stremio, or another player, a
 
 When you press play, Codename Kaiju checks a release before it plays it, and moves on to the next one when it is broken. It streams through [AltMount](https://github.com/kipsilabs/altmount), which is installed with it and set up for you.
 
-The first Version, 0.1.0, is the Beta.
-
 ## What you need
 
 - A Linux computer (64-bit Intel or AMD) with Docker and Docker Compose already installed

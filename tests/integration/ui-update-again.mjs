@@ -295,7 +295,7 @@ try {
     assert.equal(await open.getByLabel('Repair line').inputValue(), LINE);
     assert.equal(await state.count(), 0, 'nothing says it will be back in a minute');
     const about = open.getByRole('region', { name: 'Version', exact: true });
-    assert.deepEqual([await about.getByText('Codename Kaiju is not back', { exact: true }).count(), await about.getByText('An update is under way').count()], [1, 0]);
+    assert.deepEqual([await about.getByText('Not back yet', { exact: true }).count(), await about.getByText('An update is under way').count()], [1, 0]);
     assert.deepEqual((await new AxeBuilder({ page: open }).analyze()).violations.map((v) => v.id), []);
     helper.tell(taken, 'went back', '0.1.1', '0.1.2', FAILED);
     helper.ahead(3700);
