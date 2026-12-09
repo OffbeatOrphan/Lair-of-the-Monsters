@@ -252,6 +252,55 @@ class Pretest(unittest.TestCase):
         self.wait_log('passed')
         self.assertEqual(self.asked(), ['--state', f'--if-free {sha} -- npm run check'])
 
+    def kept_trees(self):
+        return sorted(os.listdir(f'{self.home}/.local/share/kf-run/results')) if os.path.isdir(
+            f'{self.home}/.local/share/kf-run/results') else []
+
+    def test_a_newer_commit_stops_the_run_going_on_the_older_one(self):
+        self.tick()
+        self.write('remote-wait', '')
+        old = self.commit(self.wt, 'src/app.txt', 'old\n')
+        self.tick()
+        self.wait_log('sent to the test machine')
+        new = self.commit(self.wt, 'src/app.txt', 'new\n')
+        self.tick()
+        self.wait_log('stopped')
+        os.remove(f'{self.home}/remote-wait')
+        self.wait_log('passed')
+        self.assertEqual([a for a in self.asked() if a != '--state'],
+                         [f'--if-free {old} -- npm run check', f'--if-free {new} -- npm run check'])
+        self.assertEqual(self.kept_trees(), [self.git(self.wt, 'rev-parse', 'HEAD^{tree}')])  # nothing kept of the old one
+        self.assertIn(f'npm run check on {old[:7]} stopped', self.logged())
+
+    def test_a_newer_commit_replaces_an_older_one_waiting(self):
+        self.tick()
+        self.write('remote-numbers', 'slots=1 vmcpus=6 vmload=0.20 vmmem=18500 hostload=1.10 hostmem=9000\n')
+        self.commit(self.wt, 'src/app.txt', 'old\n')
+        self.tick()
+        new = self.commit(self.wt, 'src/app.txt', 'new\n')
+        os.remove(f'{self.home}/remote-numbers')
+        self.tick()
+        self.wait_log('passed')
+        self.tick()
+        self.wait_log('passed', 2)
+        self.assertEqual([a for a in self.asked() if a != '--state'],
+                         [f'--if-free {new} -- npm run check', f'--if-free {new} -- npm run test:a4'])
+
+    def test_merging_main_in_while_its_merge_is_tested_stops_nothing_as_the_files_are_the_same(self):
+        self.tick()
+        self.write('remote-wait', '')
+        self.commit(self.wt, 'src/app.txt', 'new\n')
+        self.main_moves('tools/tool.txt', 'main moved\n')
+        self.tick()
+        self.wait_log('sent to the test machine')
+        self.git(self.wt, 'fetch', '-q', 'origin')
+        self.git(self.wt, 'merge', '-q', '--no-edit', 'origin/main')
+        self.tick()
+        os.remove(f'{self.home}/remote-wait')
+        self.wait_log('passed')
+        self.assertNotIn('stopped', self.logged())
+        self.assertEqual(len([a for a in self.asked() if a.endswith('npm run check')]), 1)
+
 
 if __name__ == '__main__':
     unittest.main()

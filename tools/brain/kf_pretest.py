@@ -87,7 +87,7 @@ def running(run):
         return False
 
 
-def launch(state, folder, commit, command):
+def launch(state, folder, commit, tree, command):
     """Starts one run in the background, in a scope of its own, holding its lock until it ends."""
     os.makedirs(os.path.join(STATE, 'runs'), exist_ok=True)
     fd, lock = tempfile.mkstemp(prefix='run-', suffix='.lock', dir=os.path.join(STATE, 'runs'))
@@ -99,8 +99,18 @@ def launch(state, folder, commit, command):
                              cwd=folder, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                              pass_fds=(fd,), start_new_session=True)
     os.close(fd)
-    state['runs'][name] = {'worktree': folder, 'commit': commit, 'command': command, 'pid': child.pid, 'lock': lock}
+    state['runs'][name] = {'worktree': folder, 'commit': commit, 'tree': tree, 'command': command, 'pid': child.pid,
+                           'lock': lock}
     log(f'{folder}: {command} on {commit[:7]} sent to the test machine')
+
+
+def stop(run):
+    """Stops a run going on an older commit: its whole session (kf-remote-test and its ssh; the VM stops it in turn)."""
+    try:
+        os.killpg(run['pid'], signal.SIGTERM)
+    except ProcessLookupError:
+        return
+    log(f"{run['worktree']}: a newer commit with other files, so its {run['command']} on {run['commit'][:7]} is stopped")
 
 
 def busy():
@@ -138,29 +148,33 @@ def tick():
         if not os.path.isdir(folder) or git(folder, 'status', '--porcelain') != '':
             continue  # looked at again once all of it is committed
         if subprocess.run(['git', 'merge-base', '--is-ancestor', head, base], capture_output=True).returncode == 0:
-            state['worktrees'][folder] = {'head': head, 'branch': branch, 'commit': head, 'since': time.time(), 'commands': []}
+            state['worktrees'][folder] = {'head': head, 'branch': branch, 'commit': head, 'tree': None, 'since': time.time(),
+                                          'commands': []}
             continue  # main holds it already
         commit, how = target(branch, head, base)
+        tree = git(REPO, 'rev-parse', f'{commit}^{{tree}}')
+        for run in state['runs'].values():  # a run on other files is of an older commit; one on the same files goes on
+            if run['worktree'] == folder and run['tree'] != tree and running(run):
+                stop(run)
         tests = kf_merge.tests_for(base, commit)
-        state['worktrees'][folder] = {'head': head, 'branch': branch, 'commit': commit, 'since': time.time(),
+        state['worktrees'][folder] = {'head': head, 'branch': branch, 'commit': commit, 'tree': tree, 'since': time.time(),
                                       'commands': [f'npm run {t}' for t in tests]}
         log(f'{folder}: {branch} at {head[:7]}: {", ".join(tests)} to test on {commit[:7]}, {how}')
     waiting = []
     for folder, known in state['worktrees'].items():
-        tree = git(REPO, 'rev-parse', f'{known["commit"]}^{{tree}}')
         for command in known['commands']:
-            if any(r['worktree'] == folder and r['command'] == command for r in state['runs'].values()):
-                continue
-            if tree and not kf_results.kept(tree, command):
-                waiting.append((known['since'], folder, known['commit'], command))
+            if any((r['tree'], r['command']) == (known['tree'], command) for r in state['runs'].values()):
+                continue  # going already, for these files
+            if known['tree'] and not kf_results.kept(known['tree'], command):
+                waiting.append((known['since'], folder, known['commit'], known['tree'], command))
     if waiting:
         why = busy()
         if why and why.split(':')[0] != state.get('busy'):  # once while it stays busy for one reason; its numbers move
             log(f'the test machine is busy ({why}), so nothing starts')
         state['busy'] = why.split(':')[0]
         if not why:
-            _, folder, commit, command = sorted(waiting, key=lambda w: -w[0])[0]
-            launch(state, folder, commit, command)
+            _, folder, commit, tree, command = sorted(waiting, key=lambda w: -w[0])[0]
+            launch(state, folder, commit, tree, command)
     save(state)
     return 0
 
