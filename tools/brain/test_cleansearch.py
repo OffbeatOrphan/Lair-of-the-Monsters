@@ -415,3 +415,19 @@ class WordListTest(SearchCase):
                 self.assertTrue(search(Text('a', text)))
         self.assertEqual(search(Text('a', 'Codename Kaiju, Codename: Kaiju, codename-kaiju, codename_kaiju, CODENAME_KAIJU_PORT, com.codenamekaiju.addon, '
                                           f'github.com/OffbeatOrphan/Codename-Kaiju, {" ".join(cleansearch.STAND_IN)}\n{CREDIT}')), [])
+
+    def test_the_old_name_is_found_written_the_japanese_way(self):
+        for text in ('Kaijuu Flow no Yaiba', 'KAIJŪ FLOW', 'Kaijû-Flow', 'kaizyuu flow', 'Kaijū Furō', 'カイジュウフローの刃', 'カイジュー・フロー',
+                     'ｶｲｼﾞｭｳﾌﾛｰ', 'native: "\\u30ab\\u30a4\\u30b8\\u30e5\\u30a6\\u30d5\\u30ed\\u30fc"'):
+            with self.subTest(text):
+                self.assertTrue(search(Text('a', text)))
+        self.assertEqual(search(Text('a', 'Kaiju no Yaiba, カイジュウの刃, フロー, a flow of kaiju')), [])
+
+    def test_kf_alone_is_found_where_people_write_it_and_not_in_base64_or_a_built_file(self):
+        for text in ('the KF app', "username: 'kf'", 'https://kf.example.org', 'Film.2023.1080p.x264-KF', 'const kf = 1;', '(Kf)'):
+            with self.subTest(text):
+                self.assertTrue(search(Text('a', text)))
+        self.assertEqual(search(Text('a', '"integrity": "sha512-Ab+kf/Zz9q==", Ab/kf=, pkf, kfc, 4kf, KFSM11')), [])
+        os.makedirs(self.app)
+        self.write('dist/app.js', 'var kf=1,b=kf(2);\n')
+        self.assertEqual(search(Files(self.app)), [])
