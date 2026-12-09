@@ -12,6 +12,7 @@
 import { Router } from 'express';
 import http from 'http';
 import https from 'https';
+import path from 'path';
 import { PassThrough } from 'stream';
 import type { Config } from '../types.js';
 import { encodeWebdavPath, WebDav404Error } from '../play/utils.js';
@@ -22,11 +23,14 @@ import { resolveBaseUrl } from '../utils/urlHelpers.js';
 import { userAgent } from '../userAgent.js';
 import { tuningInt } from '../config/tuning.js';
 import { videoSending } from '../play/playingFile.js';
+import { logStep } from '../utils/stepTiming.js';
 
 interface PlayDeps {
   config: Config;
   handleStream: (req: any, res: any) => Promise<void>;
   isStreamCached: (nzbUrl: string, title: string) => boolean;
+  /** The video proxy's sizes and times, for tests only: a test plays a long film in seconds with them scaled down. */
+  videoProxy?: { upstreamQuietMs?: number; bufferBytes?: number };
 }
 
 export function createPlayApiRoutes(deps: PlayDeps): Router {
@@ -175,7 +179,9 @@ export function createPlayStreamRoutes(deps: PlayDeps): Router {
   }
 
   /** The buffer of the one delivery (#334: fixed, no setting): 128 MB, half of it each stage's. */
-  const STREAM_BUFFER_BYTES = 128 * 1024 * 1024;
+  const STREAM_BUFFER_BYTES = deps.videoProxy?.bufferBytes ?? 128 * 1024 * 1024;
+  /** How long an upstream request may go without data before it is given up as quiet. */
+  const UPSTREAM_QUIET_MS = deps.videoProxy?.upstreamQuietMs ?? 30_000;
 
   /** Parse a Content-Range header (e.g. "bytes 0-999/1000"). */
   function parseContentRange(header: string | undefined): { start: number; end: number; total: number | null } | null {
@@ -193,6 +199,11 @@ export function createPlayStreamRoutes(deps: PlayDeps): Router {
     return { start: parseInt(m[1], 10), end: m[2] ? parseInt(m[2], 10) : null };
   }
 
+  /** The code of an upstream request given up as quiet before it answered. */
+  const QUIET_CODE = 'KF_UPSTREAM_QUIET';
+  /** Upstream answers given up as quiet (no data for UPSTREAM_QUIET_MS): their stream failed because the link was quiet. */
+  const quietUpstreams = new WeakSet<http.IncomingMessage>();
+
   /** Make an upstream WebDAV GET request. Resolves with the response stream. */
   function fetchUpstream(
     url: URL,
@@ -202,11 +213,16 @@ export function createPlayStreamRoutes(deps: PlayDeps): Router {
     const transport = useHttps ? https : http;
     const agent = useHttps ? webdavHttpsAgent : webdavHttpAgent;
     return new Promise((resolve, reject) => {
-      const r = transport.request(url, { method: 'GET', headers, timeout: 30_000, agent }, (upstream) => {
+      let answer: http.IncomingMessage | undefined;
+      const r = transport.request(url, { method: 'GET', headers, timeout: UPSTREAM_QUIET_MS, agent }, (upstream) => {
+        answer = upstream;
         upstream.socket?.setNoDelay(true);
         resolve(upstream);
       });
-      r.on('timeout', () => r.destroy());
+      r.on('timeout', () => {
+        if (answer) quietUpstreams.add(answer);
+        r.destroy(Object.assign(new Error(`no data for ${UPSTREAM_QUIET_MS} ms`), { code: QUIET_CODE }));
+      });
       r.on('error', reject);
       r.end();
     });
@@ -310,6 +326,17 @@ export function createPlayStreamRoutes(deps: PlayDeps): Router {
     });
   }
 
+  /** Why a stream reconnected or ended (#770; the formats page, "Step lines"): `quiet`, AltMount sent no data for the
+   *  quiet timeout; `altmount_error`, AltMount's connection broke or it refused; `viewer_left`, the player closed it;
+   *  `replaced`, KaijuFlow closed it for the player's newer request of the same file; `done`, the film was all sent. */
+  type StreamWhy = 'quiet' | 'altmount_error' | 'viewer_left' | 'replaced' | 'done';
+
+  /** Why an upstream failed: quiet when it was given up for want of data, else an error from AltMount. */
+  function failureWhy(upstream: http.IncomingMessage | undefined, err: unknown): StreamWhy {
+    if (upstream && quietUpstreams.has(upstream)) return 'quiet';
+    return (err as NodeJS.ErrnoException | undefined)?.code === QUIET_CODE ? 'quiet' : 'altmount_error';
+  }
+
   /** Proxy video bytes from WebDAV with auth, buffering, and transparent reconnect. */
   async function proxyVideoStream(req: any, res: any, videoPath: string): Promise<void> {
     const safePath = encodeWebdavPath(videoPath);
@@ -336,6 +363,12 @@ export function createPlayStreamRoutes(deps: PlayDeps): Router {
     });
     // The "playing" file is there while any video is being sent (#569): the laptop stays awake meanwhile.
     const sent = videoSending();
+    // The stream's own record (#770), for its step lines: its reconnects, the bytes sent, and why it ended.
+    const startedAt = Date.now();
+    const limit = upstreamMaxReconnects();
+    let bytesSent = 0, used = 0, reconnects = 0;
+    let ended: { why: StreamWhy; status?: number; detail?: string } | undefined;
+    const video = path.posix.basename(videoPath);
 
     try {
       // Phase 1: Establish upstream connection (pre-header retries)
@@ -392,6 +425,7 @@ export function createPlayStreamRoutes(deps: PlayDeps): Router {
 
       let status = upstream.statusCode ?? 200;
       if (status === 404 || status === 410) {
+        ended = { why: 'altmount_error', status };
         upstream.destroy();
         throw new WebDav404Error(videoPath, status);
       }
@@ -435,6 +469,7 @@ export function createPlayStreamRoutes(deps: PlayDeps): Router {
         }
       }
       if (status !== 200 && status !== 206) {
+        ended = { why: 'altmount_error', status };
         upstream.destroy();
         console.warn(`\u26A0\uFE0F WebDAV upstream returned ${status} for ${safePath} — triggering Regeneration`);
         throw new Error(`WebDAV upstream returned ${status}`);
@@ -464,25 +499,48 @@ export function createPlayStreamRoutes(deps: PlayDeps): Router {
       res.writeHead(status, fwdHeaders);
 
       // Phase 2: Stream with transparent mid-stream reconnect
-      let bytesSent = 0;
+      const gone = () => aborted || req.destroyed || res.writableFinished || res.destroyed;
 
       // Initial consume attempt
+      let why: StreamWhy;
       try {
         await consumeUpstream(upstream, res, req, (n) => { bytesSent += n; }, 0);
         if (!res.writableFinished) res.end();
+        ended = { why: 'done' };
         return;
-      } catch {
-        if (aborted || req.destroyed || res.writableFinished || res.destroyed) return;
+      } catch (err) {
+        if (gone()) return;
+        why = failureWhy(upstream, err);
       }
 
-      // Upstream failed while client is still alive — reconnect loop
-      const maxReconnects = upstreamMaxReconnects();
-      for (let rc = 1; rc <= maxReconnects; rc++) {
+      // Upstream failed while client is still alive — reconnect loop. A reconnect counts toward the limit only when
+      // no film came through since the one before it (#770): an upstream that goes quiet while the viewer reads from
+      // the buffer, or breaks after sending film, starts the count again; one that sends nothing any more ends the
+      // stream once the limit is used up.
+      let sentAtLast = 0;
+      for (;;) {
+        const failedAt = Date.now();
+        const counted = bytesSent === sentAtLast;
+        used = counted ? used + 1 : 0;
+        sentAtLast = bytesSent;
+        if (used > limit) {
+          used = limit;
+          ended = { why };
+          console.error(`  \u26D4 Exhausted ${limit} reconnect attempts with no film between them for ${safePath}`);
+          if (!res.writableFinished) res.end();
+          return;
+        }
+        reconnects++;
         const resumeByte = streamRangeStart + bytesSent;
-        const delay = Math.min(RECONNECT_BASE_DELAY_MS * 2 ** Math.min(rc - 1, 3), RECONNECT_MAX_DELAY_MS);
+        const delay = Math.min(RECONNECT_BASE_DELAY_MS * 2 ** Math.min(Math.max(used, 1) - 1, 3), RECONNECT_MAX_DELAY_MS);
+        /** The reconnect's step line, once its request is answered or failed. */
+        const reconnected = (ok: boolean, extra: { status?: number; detail?: string } = {}) => logStep({
+          step: 'stream_reconnect', ms: Date.now() - failedAt, ok, why, counted, used, limit,
+          ran_ms: failedAt - startedAt, bytes: bytesSent, video, ...extra,
+        });
 
         await new Promise(r => setTimeout(r, delay));
-        if (aborted || req.destroyed || res.writableFinished || res.destroyed) return;
+        if (gone()) return;
 
         // Reconnect with updated Range
         const rangeStr = rangeEnd != null ? `bytes=${resumeByte}-${rangeEnd}` : `bytes=${resumeByte}-`;
@@ -491,12 +549,17 @@ export function createPlayStreamRoutes(deps: PlayDeps): Router {
           newUpstream = await fetchUpstream(targetUrl, { ...baseHeaders, Range: rangeStr }, useHttps);
           currentUpstream = newUpstream;
           if (aborted) { newUpstream.destroy(); return; }
-        } catch {
+        } catch (err) {
+          reconnected(false);
+          if (gone()) return;
+          why = failureWhy(undefined, err);
           continue;
         }
 
         // Non-2xx on reconnect — stop trying
         if (newUpstream.statusCode && newUpstream.statusCode >= 400) {
+          reconnected(false, { status: newUpstream.statusCode });
+          ended = { why: 'altmount_error', status: newUpstream.statusCode };
           // 404/410: video gone — evict stale cache so player's next retry regenerates
           if (newUpstream.statusCode === 404 || newUpstream.statusCode === 410) {
             const evicted = evictReadyByVideoPath(videoPath);
@@ -516,6 +579,8 @@ export function createPlayStreamRoutes(deps: PlayDeps): Router {
         // Validate Content-Range — detect file replacement
         const newCR = parseContentRange(newUpstream.headers['content-range'] as string);
         if (newCR && totalSize != null && newCR.total != null && newCR.total !== totalSize) {
+          reconnected(false, { detail: 'size changed' });
+          ended = { why: 'altmount_error', detail: 'size changed' };
           console.warn(`  \u26A0\uFE0F File size changed on reconnect: ${totalSize} \u2192 ${newCR.total}. Ending stream.`);
           newUpstream.destroy();
           if (!res.writableFinished) res.end();
@@ -528,24 +593,26 @@ export function createPlayStreamRoutes(deps: PlayDeps): Router {
           if (newCR.start < resumeByte) {
             skipBytes = resumeByte - newCR.start;
           } else if (newCR.start > resumeByte) {
+            reconnected(false, { detail: 'gap' });
+            ended = { why: 'altmount_error', detail: 'gap' };
             console.warn(`  \u26A0\uFE0F Gap in stream: expected byte ${resumeByte}, got ${newCR.start}. Ending stream.`);
             newUpstream.destroy();
             if (!res.writableFinished) res.end();
             return;
           }
         }
+        reconnected(true);
 
         try {
           await consumeUpstream(newUpstream, res, req, (n) => { bytesSent += n; }, skipBytes);
           if (!res.writableFinished) res.end();
+          ended = { why: 'done' };
           return;
-        } catch {
-          if (aborted || req.destroyed || res.writableFinished || res.destroyed) return;
+        } catch (err) {
+          if (gone()) return;
+          why = failureWhy(newUpstream, err);
         }
       }
-
-      console.error(`  \u26D4 Exhausted ${maxReconnects} reconnect attempts for ${safePath}`);
-      if (!res.writableFinished) res.end();
     } catch (err: any) {
       if (err instanceof WebDav404Error) throw err;
       if (aborted) return;
@@ -554,6 +621,12 @@ export function createPlayStreamRoutes(deps: PlayDeps): Router {
     } finally {
       untrackRequest(safePath, reqId);
       sent();
+      // The stream's end (#770): why, its reconnects, how long it ran and the bytes sent.
+      const end = ended ?? { why: aborted ? 'replaced' : req.destroyed || res.destroyed ? 'viewer_left' : 'altmount_error' };
+      logStep({
+        step: 'stream_end', ms: Date.now() - startedAt, ok: end.why === 'done' || end.why === 'viewer_left' || end.why === 'replaced',
+        ...end, used, limit, reconnects, bytes: bytesSent, video,
+      });
     }
   }
 

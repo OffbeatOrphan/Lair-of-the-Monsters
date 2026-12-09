@@ -1,0 +1,122 @@
+// The video proxy's reconnects (#770): the /v route between the viewer's player and AltMount. A TV reading at film
+// speed fills its buffer, then reads nothing for a while, so the proxy's upstream request goes quiet and is given up
+// after its timeout; each such give-up is a reconnect. A reconnect counts toward the limit only when no film came
+// through since the one before it, so a long film is never cut off, while an AltMount that sends nothing any more
+// still ends the stream as before.
+//
+// Scaled down so a film plays in seconds: the 30 s quiet timeout is 60 ms here and the 128 MB buffer 128 KiB (the route's
+// test seam, `videoProxy`), and the reconnect limit of 30 is 3 (its tuning number, with the dev switch on). Driven
+// through the route as server.ts mounts it, against a fake AltMount on loopback.
+// Run: node --import tsx --test tests/unit/video-proxy-reconnects.test.ts
+import { test, after } from 'node:test';
+import assert from 'node:assert/strict';
+import http from 'node:http';
+import type { AddressInfo } from 'node:net';
+import express from 'express';
+import { configData } from '../../src/config/index.ts';
+import { createPlayStreamRoutes } from '../../src/routes/play.ts';
+import { parseStepLine } from '../../src/utils/stepTiming.ts';
+import { captureLogs } from './capture-logs.ts';
+import { assertBytes } from '../integration/parity/bytes.mjs';
+
+const QUIET_MS = 60;
+const LIMIT = 3;
+const saved = { url: configData.altmountUrl, key: configData.altmountApiKey, dev: configData.devDiagnostics, env: process.env.PLAY_STREAM_MAX_RECONNECTS };
+after(() => {
+  Object.assign(configData, { altmountUrl: saved.url, altmountApiKey: saved.key, devDiagnostics: saved.dev });
+  if (saved.env === undefined) delete process.env.PLAY_STREAM_MAX_RECONNECTS; else process.env.PLAY_STREAM_MAX_RECONNECTS = saved.env;
+});
+
+/** Point the AltMount Backend at the fake, with the reconnect limit at LIMIT. */
+function useAltmount(url: string): void {
+  Object.assign(configData, { altmountUrl: url, altmountApiKey: 'test-key', devDiagnostics: true });
+  process.env.PLAY_STREAM_MAX_RECONNECTS = String(LIMIT);
+}
+
+/** A film's bytes: each position's own value, so a byte out of place shows. */
+function film(size: number): Buffer {
+  const b = Buffer.alloc(size);
+  for (let i = 0; i < size; i += 4) b.writeUInt32LE(i >>> 0, i);
+  return b;
+}
+
+type Answer = 'film' | 'nothing';
+
+/** A fake AltMount's stream route: answers each request in turn as `answer(n)` says (n from 1): `film` serves the
+ *  bytes asked for, as a media server does; `nothing` sends the headers and then nothing, and hangs up after 20 ms. */
+async function fakeAltmount(media: Buffer, answer: (n: number) => Answer = () => 'film') {
+  const asked: string[] = [];
+  const server = http.createServer((req, res) => {
+    asked.push(req.headers.range ?? '');
+    const m = /^bytes=(\d+)-(\d*)$/.exec(req.headers.range ?? '');
+    const start = m ? Number(m[1]) : 0;
+    const end = m && m[2] !== '' ? Math.min(Number(m[2]), media.length - 1) : media.length - 1;
+    const headers = { 'Content-Type': 'video/x-matroska', 'Accept-Ranges': 'bytes', 'Content-Length': end - start + 1 };
+    res.writeHead(m ? 206 : 200, m ? { ...headers, 'Content-Range': `bytes ${start}-${end}/${media.length}` } : headers);
+    if (answer(asked.length) === 'nothing') { res.flushHeaders(); setTimeout(() => req.socket.destroy(), 20); return; }
+    res.end(media.subarray(start, end + 1));
+  });
+  await new Promise<void>(r => server.listen(0, '127.0.0.1', r));
+  return { url: `http://127.0.0.1:${(server.address() as AddressInfo).port}`, asked, close: () => { server.closeAllConnections(); server.close(); } };
+}
+
+/** KaijuFlow's play routes, mounted as server.ts mounts them, with the proxy scaled down. */
+async function kaijuflow() {
+  const app = express();
+  app.use('/play', createPlayStreamRoutes({
+    config: configData as any, handleStream: async () => {}, isStreamCached: () => false,
+    videoProxy: { upstreamQuietMs: QUIET_MS, bufferBytes: 128 * 1024 },
+  }));
+  const server = http.createServer(app);
+  await new Promise<void>(r => server.listen(0, '127.0.0.1', r));
+  return { url: `http://127.0.0.1:${(server.address() as AddressInfo).port}`, close: () => { server.closeAllConnections(); server.close(); } };
+}
+
+/** A TV playing the video: it reads `refill` bytes at once, then nothing for `pauseMs`, until the stream ends or is cut
+ *  off. Resolves with every byte it got and whether the stream ended complete. */
+function watch(url: string, refill: number, pauseMs: number): Promise<{ body: Buffer; complete: boolean }> {
+  return new Promise((resolve, reject) => {
+    http.get(`${url}/play/v?path=${encodeURIComponent('/movies/Long.Film.2024/Long.Film.2024.mkv')}`, res => {
+      const parts: Buffer[] = [];
+      let got = 0, sinceRefill = 0;
+      res.on('data', (chunk: Buffer) => {
+        parts.push(chunk);
+        got += chunk.length;
+        sinceRefill += chunk.length;
+        if (sinceRefill >= refill) {
+          sinceRefill = 0;
+          res.pause();
+          setTimeout(() => res.resume(), pauseMs);
+        }
+      });
+      const done = () => resolve({ body: Buffer.concat(parts), complete: res.complete && got === Number(res.headers['content-length']) });
+      res.on('end', done);
+      res.on('error', done);
+    }).on('error', reject);
+  });
+}
+
+const steps = (logs: string, name: string) =>
+  logs.split('\n').map(l => parseStepLine(l)).filter((s): s is NonNullable<typeof s> => s?.step === name);
+
+test('a long film read at TV speed, with pauses longer than the upstream timeout, is never cut off', async () => {
+  // A 4-hour film on the owner's TV goes quiet about 110 times, almost four times the limit of 30: here 20 pauses
+  // against a limit of 3.
+  const media = film(24 * 1024 * 1024);
+  const altmount = await fakeAltmount(media);
+  useAltmount(altmount.url);
+  const kf = await kaijuflow();
+  try {
+    let seen!: { body: Buffer; complete: boolean };
+    const logs = await captureLogs(async () => { seen = await watch(kf.url, media.length / 20, QUIET_MS * 3); });
+    assert.equal(seen.complete, true, `the stream ran to the film's end (got ${seen.body.length} bytes; ${steps(logs, 'stream_end').map(l => JSON.stringify(l))})`);
+    assert.ok(altmount.asked.length > LIMIT + 2, `the upstream went quiet in every pause, more often than the limit (asked ${altmount.asked.length} times)`);
+    assertBytes(seen.body, media, 'the TV got the whole film, in order');
+    const end = steps(logs, 'stream_end');
+    assert.equal(end.length, 1, 'one stream_end line');
+    assert.equal(end[0].why, 'done');
+  } finally {
+    kf.close();
+    altmount.close();
+  }
+});
