@@ -624,14 +624,17 @@ export function videoProof<T extends { title: string; flow?: FlowMark['flow']; f
 
 /** A year in a release name: 1920 to 2039, not a resolution (`2160p`) nor part of a longer number. */
 const RELEASE_YEAR = /(?<!\d)(?:19[2-9]\d|20[0-3]\d)(?![\dp])/g;
-/** An episode marker in a release name: S01E02. */
+/** An episode marker in a release name: S01E02; else a season's (S01, "Season 1") or a dated episode's (2008.03.02). */
 const RELEASE_EPISODE = /(?<![a-z0-9])s\d{1,3}e\d{1,4}/i;
+const RELEASE_SEASON = /(?<![a-z0-9])(?:s\d{1,3}(?![0-9e])|season[\s._-]*\d{1,3}(?!\d))/i;
+const RELEASE_DATE = /(?<!\d)(?:19|20)\d\d[.\-_ ]\d\d[.\-_ ]\d\d(?!\d)/;
 /** What makes the words before a year or marker no name to look up: a bracket, a site, a hash, a counter, an ID. */
 const NOT_A_NAME = /[[\]<>{}"|@?=#/+()]|www|\d{5,}|tt\d|^\W/i;
 
 /**
  * The name an odd name's release gives, as the name lookup asks it (#746): the words before a film's year (the one
- * at most a year off the title's, when one is) or before an episode's marker, dots and underscores read as spaces. None
+ * at most a year off the title's, when one is), or before a show's episode marker, else its season's (a pack: S01,
+ * "Season 1") or its date (a daily show), dots and underscores read as spaces. None
  * when it has no year or marker after a name, or what stands before it is no plain name (`[1/2]`, a site, a hash):
  * such a Source stays unsure.
  */
@@ -644,7 +647,7 @@ export function oddNameQuery(release: string, title: FlowTitle): { name: string;
     const m = years.find(y => wanted && Math.abs(Number(y[0]) - wanted) <= 1) ?? years[0];
     if (m) { at = m.index; year = Number(m[0]); }
   } else {
-    at = RELEASE_EPISODE.exec(text)?.index;
+    at = (RELEASE_EPISODE.exec(text) ?? RELEASE_SEASON.exec(text) ?? RELEASE_DATE.exec(text))?.index;
   }
   if (!at) return undefined;
   const name = text.slice(0, at).replace(/[._]/g, ' ').replace(/\s+/g, ' ').replace(/^[\s\-([]+|[\s\-([]+$/g, '');

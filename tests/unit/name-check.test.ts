@@ -138,3 +138,17 @@ test('with odd names looked up at play, the list asks nothing and keeps Casualty
     configData.play = saved;
   }
 });
+
+test("a show's odd name with no SxxEyy is looked up by the name before its season or date: Casualty 1900s' pack leaves the list", async () => {
+  const names = standIn({ 'Casualty 1900s': { verdict: 'another', other: 'Casualty 1900s', service: 'TVDB' } });
+  const rule = ruleOf('tt0096555', casualty, names);
+  const list = [
+    found('Casualty.1900s.S01.1080p.WEB.H264-ION10', 4831838208, ['id:imdb']),
+    found('Casualty 1900s Season 1 720p WEBRip', 2684354560, ['id:imdb']),
+    found('Casualty.1900s.2008.03.02.WEBRip.x264-ION10', 668514675, ['id:imdb']),
+  ];
+  let kept: any[] = [];
+  await captureLogs(async () => { await rule.lookUp(list); kept = rule.keeps(list); });
+  assert.deepEqual([...new Set(names.asked.map(q => q.name))], ['Casualty 1900s']);
+  assert.deepEqual(kept.map(r => r.title), []);
+});
