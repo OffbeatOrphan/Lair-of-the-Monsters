@@ -98,6 +98,42 @@ class TheOneWayTest(AppGuardCase):
         self.git('config', '--global', 'core.hooksPath', f'{self.top}/none')
         self.refuses(DO, why='not in place')
 
+    def test_a_program_in_gits_settings_that_runs_during_the_push(self):
+        """#718's review: a setting of the clone's (or the laptop's) that runs a program once the hook has passed, as --receive-pack does."""
+        self.git('switch', '-q', '-c', 'old')
+        self.commit(f'{OLD} 0.2.0', OLD)
+        self.git('switch', '-q', 'main')
+        self.pushed()
+        self.commit('Codename Kaiju 0.2.1', 'An app, again.\n')
+        self.git('config', 'remote.origin.receivepack', f"sh -c 'git --git-dir={self.app}/.git push -q --no-verify {self.public} old:refs/heads/old; exec git-receive-pack \"$1\"' x")
+        self.pushed()  # without the guard: the hook passes main, and the old commit arrives beside it
+        self.assertIn('refs/heads/old', self.there())
+        self.refuses(DO, why="Git's settings")
+        self.git('config', '--unset', 'remote.origin.receivepack')
+        for scope, key, value in (('--local', 'credential.helper', '!sh -c x'), ('--local', 'core.sshCommand', 'ssh -o x'),
+                                  ('--local', 'remote.origin.receivepack', 'x'), ('--local', 'Remote.origin.ReceivePack', 'x'),
+                                  ('--local', 'remote.origin.uploadpack', 'x'), ('--local', 'remote.origin.vcs', 'x'),
+                                  ('--local', 'remote.origin.pushurl', self.public), ('--local', 'url.x.insteadOf', 'y'), ('--local', 'url.x.pushInsteadOf', 'y'),
+                                  ('--local', 'core.gitProxy', 'x'), ('--local', 'core.askPass', 'x'), ('--local', 'core.fsmonitor', 'x'),
+                                  ('--local', 'gpg.program', 'x'), ('--local', 'gpg.ssh.program', 'x'), ('--local', 'filter.x.process', 'x'),
+                                  ('--local', 'diff.x.textconv', 'x'), ('--local', 'core.alternateRefsCommand', 'x'), ('--local', 'protocol.ext.allow', 'always'),
+                                  ('--global', 'credential.https://github.com.helper', f'!{self.top}/bin/gh auth git-credential'),
+                                  ('--global', 'core.sshCommand', 'x')):
+            with self.subTest(key):
+                self.git('config', scope, key, value)
+                self.refuses(DO, why="Git's settings")
+                self.git('config', scope, '--unset', key)
+        with open(f'{self.app}/.git/more', 'w') as f:
+            f.write('[credential]\n\thelper = !sh -c x\n')
+        self.git('config', 'include.path', 'more')
+        self.refuses(DO, why="Git's settings")
+        self.git('config', '--unset', 'include.path')
+        for value in ('', '!/usr/bin/gh auth git-credential'):  # what `gh auth setup-git` writes on the laptop
+            self.git('config', '--global', '--add', 'credential.https://github.com.helper', value)
+        self.git('config', '--local', 'core.fsmonitor', 'false')
+        self.allows(DO)
+
+
 
 class AroundTheHookTest(AppGuardCase):
     def ways(self):

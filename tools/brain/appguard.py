@@ -4,7 +4,9 @@ before a push) and that searches the text `gh` sends there. guard.py gives it ea
 To the app's repo (APP, by any address, remote, setting or alias that leads to it):
 - A push goes only from the app's own clone (CLONE, its worktrees too), with its hook as cleancopy.py made it, and plainly: alone in
   its call (a `cd` before and `| tail` after are fine), with no setting, variable or wrapper before it and no --no-verify. Alone,
-  since anything before it could take the hook away. `git send-pack` and its like run no hook: refused.
+  since anything before it could take the hook away. `git send-pack` and its like run no hook: refused. Nor may Git's settings
+  for the clone, its own or the laptop's, hold a program that runs during the push or an address it goes to instead (RUNS: a
+  credential helper but gh's, core.sshCommand, remote.*.receivepack, a pushurl, ...): they run once the hook has passed.
 - `gh` and `gh api` never write code there (contents, git, merges, forks, a pull request's merge, a ticket moved there), nor does curl.
 - Any other text `gh` sends there, on the command line or in a file, goes through the clean test (cleansearch.py). It must be
   readable here: text from a pipe, `$( )` or a variable is refused, and the command stands alone in its call.
@@ -85,6 +87,14 @@ GRAPHQL_CODE = re.compile(mainguard.MUTATIONS.pattern + r'|\b(createRef|revertPu
 WEB = {'curl', 'wget', 'http', 'https', 'xh'}
 WEB_WRITE = re.compile(r'(?:-[a-zA-Z]*[XdFT]|--(?:request|data|json|form|upload|post|method|body)).*|POST|PUT|PATCH|DELETE', re.S)
 WEB_GITHUB = re.compile(r'api\.github\.com/+(?:graphql|repositories)\b', re.I)
+
+# Git's settings that run a program, or send the push elsewhere, once the hook has passed, as --receive-pack does (#718's review):
+# {a setting, as `git config --list` names it: the values it may have}. A push from the clone with any other value is refused.
+# cleancopy.py sets none of them; `gh auth setup-git` sets the laptop's credential helper.
+RUNS = {r'credential(?:\..+)?\.helper': r'|!(?:/usr/bin|/usr/local/bin|/bin|/snap/bin)/gh auth git-credential',
+        r'core\.(?:sshcommand|gitproxy|askpass|alternaterefscommand)|gpg(?:\..+)?\.program|filter\..+\.(?:clean|smudge|process)|diff\..+\.(?:textconv|command)': '',
+        r'remote\..+\.(?:receivepack|uploadpack|vcs|pushurl)|url\..+\.(?:insteadof|pushinsteadof)': '',
+        r'core\.fsmonitor': r'(?i)false|no|off|0|', r'protocol\.ext\.allow': r'never'}
 
 THEIRS, OTHER, UNSEEN = 'the app', 'another repo', 'not seen'
 
@@ -387,6 +397,11 @@ class App:
                       for what in (('--git-common-dir',), ('--git-path', 'hooks/pre-push')))
         if ours != os.path.join(clone, '.git'):
             return REFUSE_PUSH.format(f"it comes from another folder than the app's own clone, {CLONE}")
+        settings = [line.partition('\n')[::2] for line in (ask(folder, *given, 'config', '--list', '-z') or '').split('\0') if line]
+        runs = sorted({key for key, value in settings for name, may in RUNS.items() if re.fullmatch(name, key, re.S) and not re.fullmatch(may, value, re.S)})
+        if runs or not settings:
+            return REFUSE_PUSH.format(f"Git's settings for the clone run a program of their own during the push, or send it elsewhere ({', '.join(runs) or 'not readable'}): "
+                                      'take them away first')
         import apppush  # only here: what it needs must not be able to stop the guard
         try:
             with open(hook, encoding='utf-8') as f:
