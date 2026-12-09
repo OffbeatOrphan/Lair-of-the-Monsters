@@ -14,7 +14,7 @@ from unittest import mock
 
 import casebook
 import clues
-import quickcheck as qc
+import namefold
 import diagnosis
 import evidence
 from test_evidence import run_failed_check
@@ -526,12 +526,12 @@ class Dec09CaseTest(unittest.TestCase):
     def test_the_native_name_mis_encoded_fits_the_release(self):
         got = self.answer(KURULUS)
         self.assertEqual(got['answer'], 'yes', got['facts'])
-        self.assertIn('it fits by "Kuruluş Osman" with its UTF-8 read as Windows-1252: "kuruluay osman"', got['facts'])
+        self.assertIn('it fits only by "Kuruluş Osman" mis-decoded: "kuruluay osman"', got['facts'])
 
     def test_the_release_under_its_right_name_fits_as_named(self):
         got = self.answer(renamed(self, KURULUS, ('KuruluAY.Osman', 'Kurulus.Osman')))
         self.assertEqual(got['answer'], 'no', got['facts'])
-        self.assertIn('it fits the drawn title as it is named', got['facts'])
+        self.assertIn('it holds "Kuruluş Osman" as spelt plain: "kurulus osman"', got['facts'])
 
     def test_another_episode_under_the_mis_encoded_name_does_not_fit(self):
         got = self.answer(renamed(self, KURULUS, ('KuruluAY.Osman.S06E30', 'KuruluAY.Osman.S06E31')))
@@ -550,12 +550,12 @@ class Dec09CaseTest(unittest.TestCase):
         self.assertEqual(got['answer'], 'no', got['facts'])
 
     def test_a_non_latin_name_mis_encoded_to_a_short_word_never_says_yes(self):
-        # Cyrillic or Japanese garbles to one or two Latin letters, which another show's name may well be (PR #779's review)
-        for native in ('\u041c\u0438\u0440', '\u306e\u3042'):
+        # Cyrillic or Japanese garbles to a letter or two, which another show's name may well be (PR #779's review)
+        for native in ('\\u041c\\u0438\\u0440', '\\u306e\\u3042'):
             name = json.loads(f'"{native}"')
-            for spelt in clues.mis_encoded(name):
-                garbage = '.'.join(qc.words(spelt))
-                with self.subTest(native=name, spelt=spelt):
+            for cp1252 in (True, False):
+                garbage = '.'.join(re.findall(r'[a-z0-9]+', namefold._fold(namefold._misread(name, cp1252))))
+                with self.subTest(native=name, cp1252=cp1252):
                     self.assertTrue(garbage)
                     got = self.answer(renamed(self, KURULUS, ('"name": "Kurulu\\u015f Osman"', f'"name": "{native}"'),
                                               ('KuruluAY.Osman', garbage)))

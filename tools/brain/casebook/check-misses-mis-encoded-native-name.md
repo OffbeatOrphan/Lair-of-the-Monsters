@@ -4,14 +4,14 @@ title: The right episode played, but its release names the show by its native na
 kind: wrong title
 step: played
 whose: test-only
-status: open
+status: fixed awaiting proof
 match:
   - rules: 2
     sign: "wrong title | first_byte ok | the wrong title played: <release> (the name \"<title>\" is not in it)"
 confirm:
   - clue: played-name-mis-encoded
     answer: yes
-fix: none yet
+fix: "#776: the check's title rule reads a Latin name's mis-decoded spellings (namefold.spellings)"
 seen:
   - check: 2026-12-09T073005Z-full-check
     title: Kuruluş Osman S06E30
@@ -53,7 +53,10 @@ Written up from Case log `wrong-title-stream-end-914d833e` (the notes repo, `dia
 
 Workaround: a wrong title whose played release fits the drawn title by a Latin name of the title with its UTF-8 read as Windows-1252 or Latin-1 (`played-name-mis-encoded` yes) is a played title, not a wrong one. The cure is the check's: `quickcheck.right_title` should also try each Latin name of the title so mis-encoded, beside its UMLAUTS fold. Search Flow's copy (`strictMatch`, src/parsers/searchFlow.ts) shares the table of real release names, so the same change there would keep such a release as sure, not maybe. Until the cure, each check that draws a title posted this way fails it again.
 
+#776 built the check's cure (PR #780): `quickcheck.right_title` reads a Latin name's mis-decoded spellings through `namefold.spellings`. KaijuFlow's copy is #777. Proof waits on a Drill-down of Kuruluş Osman S06E30 that plays and passes.
+
 ## History
 
 - 2026-12-09: written up from Case log `wrong-title-stream-end-914d833e` (probable) by the diagnosing agent (#287).
 - 2026-12-09: its sign moved from `stream_end ok` (the Case log's fingerprint) to `first_byte ok`: since #778 a play-level failure's step leaves out stream lines that ended well.
+- 2026-12-09: fixed by #776 (the check's title rule reads mis-decoded spellings), awaiting proof.
