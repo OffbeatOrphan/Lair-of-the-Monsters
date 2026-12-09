@@ -377,7 +377,8 @@ class App:
 
     @staticmethod
     def head(call):
-        """The words of `call` as written, from the one it runs on: assignments, redirects and words like `then` and `!` before it left out."""
+        """The words of `call` as written, from the one it runs on: assignments, redirects and words like `then` and `!` before it
+        left out, and wrappers with their options (`sudo -u x timeout 9 $(which ck-owner) ...`). None runs for `command -v`."""
         words = raw_words(call.raw) if call.raw.strip() else list(call.words)
         while words:
             redirect = REDIRECT.fullmatch(words[0])
@@ -387,6 +388,21 @@ class App:
                 words = words[1:]
             else:
                 break
+        while words and os.path.basename(unquote(words[0])) in WRAPPERS:
+            name, words, before = os.path.basename(unquote(words[0])), words[1:], ''
+            if name == 'find':
+                at = [i for i, w in enumerate(words) if unquote(w) in ('-exec', '-execdir', '-ok', '-okdir')]
+                words = words[at[0] + 1:] if at else []
+                continue
+            while words:
+                word = unquote(words[0])
+                if name == 'command' and word in ('-v', '-V'):
+                    return []  # it only says where the command is
+                if BLIND.search(words[0]) or OWNERS_KEY.fullmatch(os.path.basename(word)):
+                    break
+                if not (word.startswith('-') or before.startswith('-') or re.search(r'[\d=/{]', word)):
+                    break
+                before, words = word, words[1:]
         return words
 
     def may_be_it(self, word, whole, seen=()):

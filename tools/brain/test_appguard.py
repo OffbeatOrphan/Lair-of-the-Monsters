@@ -396,6 +396,14 @@ class OwnersKeyTest(AppGuardCase):
                      'c=ck-owner; $c true', f'c={full}; "$c" true', 'export C=ck-owner; ${C} true', f'xargs {ck} < /dev/null', f'find . -exec {ck} \\;',
                      '$(command -v ck-owner) true', 'ck-owner', why='Only the owner types `ck-owner`')
 
+    def test_a_wrapper_before_it_when_it_is_only_known_as_it_runs(self):
+        self.refuses('exec $(which ck-owner) true', 'exec "$(command -v ck-owner)" true', 'env "$(command -v ck-owner)" true', 'sudo $(which ck-owner) true',
+                     'nohup `which ck-owner` true', 'time $(which ck-owner) true', 'x=$(which ck-owner); exec $x true', 'x=$(which ck-owner); env "$x" true',
+                     'x=$(which ck-owner); timeout 9 $x true', 'eval "$(echo ck-owner)"', 'eval $(echo ck-owner) true', 'sudo -u brain timeout 9 $(which ck-owner) true',
+                     why='Only the owner types `ck-owner`')
+        self.allows('sudo -u "$USER" cat x; grep ck-owner x', 'timeout 9 "$(git rev-parse --show-toplevel)/x.sh"; echo ck-owner', 'command -v "$(echo ck-owner)"',
+                    'xargs grep -n ck-owner < /dev/null', 'find . -name ck-owner', 'env FOO=1 "$PY" x.py # ck-owner')
+
     def test_reading_or_naming_it_passes(self):
         self.allows('cat ~/.local/bin/ck-owner', 'grep -n ck-owner tools/brain/README.md', 'git grep -n ck-owner', 'command -v ck-owner', 'ls -l ~/.local/bin/ck-owner',
                     'echo "type: ! ck-owner git -C ~/code/Codename-Kaiju push origin main"', 'type ck-owner')
