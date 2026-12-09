@@ -1,5 +1,5 @@
 """The test before every publish (#707, spec #574, ADR 0017): a Version's draft is tried on the blank test machine, and only
-when that passed does the owner's signature go on the draft. Installed Codename Kaijus take no Version without it.
+when that passed does the owner's signature go on the draft. Installed copies take no Version without it.
 
     python3 -I tools/brain/versiontest.py 0.1.2                             the whole test, then the signature
     python3 -I tools/brain/versiontest.py stand-in 0.1.2 [unsigned|changed] only the stand-in for the Releases list, on the
