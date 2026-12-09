@@ -4,6 +4,7 @@ ssh) and real git worktrees of a repo with a stand-in origin; the builder's real
 
     python3 -I -m unittest discover -s tools/brain -p 'test_kf_pretest.py'
 """
+import fcntl
 import os
 import shutil
 import subprocess
@@ -53,6 +54,7 @@ class Pretest(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.home = os.path.realpath(tmp.name)
+        self.addCleanup(self.settle)  # before the folder goes
         # This computer's own kf-remote-test is never reached: only the stand-in's folder holds one.
         path = [d for d in os.environ['PATH'].split(':') if d and not os.path.exists(os.path.join(d, 'kf-remote-test'))]
         self.env = dict(os.environ, HOME=self.home, PATH=':'.join([f'{self.home}/bin', *path]), GIT_CONFIG_GLOBAL='/dev/null',
@@ -76,6 +78,24 @@ class Pretest(unittest.TestCase):
         self.git(self.main, 'push', '-q', 'origin', 'main')
         self.git(self.main, 'fetch', '-q', 'origin')
         self.wt = self.worktree('KF-wt-work', 'work')
+
+    def settle(self):
+        """Waits until every run the job started has ended (its lock let go)."""
+        runs = f'{self.home}/.local/share/kf-run/pretest/runs'
+        end = time.time() + 30
+        for name in os.listdir(runs) if os.path.isdir(runs) else []:
+            if not name.endswith('.lock'):
+                continue
+            try:
+                with open(os.path.join(runs, name)) as f:
+                    while time.time() < end:
+                        try:
+                            fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                            break
+                        except BlockingIOError:
+                            time.sleep(0.1)
+            except FileNotFoundError:
+                pass
 
     def write(self, path, text):
         path = os.path.join(self.home, path)
@@ -297,7 +317,7 @@ class Pretest(unittest.TestCase):
         self.git(self.wt, 'merge', '-q', '--no-edit', 'origin/main')
         self.tick()
         os.remove(f'{self.home}/remote-wait')
-        self.wait_log('passed')
+        self.wait_log('passed', 2)  # the check, and test:a4 that the look after the merge started
         self.assertNotIn('stopped', self.logged())
         self.assertEqual(len([a for a in self.asked() if a.endswith('npm run check')]), 1)
 
@@ -362,7 +382,6 @@ class Pretest(unittest.TestCase):
         self.tick()
         self.commit(self.wt, 'src/app.txt', 'new\n')
         with open(f'{self.home}/.local/share/kf-run/pretest/tick.lock', 'w') as held:
-            import fcntl
             fcntl.flock(held, fcntl.LOCK_EX)
             self.tick()
         self.assertEqual(self.asked(), [])
