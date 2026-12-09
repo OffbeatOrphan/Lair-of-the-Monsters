@@ -306,5 +306,41 @@ class SuiteLock(unittest.TestCase):
         self.assertEqual(os.listdir(kept) if os.path.exists(kept) else [], [])
 
 
+    # One big run split across both computers (#795): a whole `npm run test:integration` shares its suites between the
+    # test machine and a slot here, both at once.
+
+    def suites(self, *names):
+        """The commit's integration suites (tests/integration/<name>.mjs)."""
+        for name in names:
+            self.write(f'code/wt/tests/integration/{name}.mjs', name)
+        self.git('add', '-A')
+        self.git('commit', '-q', '-m', 'suites')
+        self.sha = self.git('rev-parse', 'HEAD')
+
+    def halves(self, run):
+        """(the suites run on the test machine, those run here), as the two halves' own commands named them."""
+        there = re.findall(r'(?m)^(?:[a-z ,]+ \| )?ran there: npm run test:integration -- (.+)$', run.stdout)
+        here = re.findall(r'(?m)^(?:[a-z ,]+ \| )?ran here: test:integration (.+)$', run.stdout)
+        self.assertEqual((len(there), len(here)), (1, 1), run.stdout + run.stderr)
+        return there[0].split(), here[0].split()
+
+    def test_a_whole_integration_run_is_split_between_the_test_machine_and_here(self):
+        self.suites('alpha', 'beta', 'gamma', 'delta')
+        run = self.lock('npm run test:integration')
+        self.assertEqual(run.returncode, 0, run.stderr)
+        there, here = self.halves(run)
+        self.assertEqual(sorted(there + here), ['alpha', 'beta', 'delta', 'gamma'])
+        self.assertEqual((len(there), len(here)), (2, 2))
+        self.assertEqual(self.asked(), ['--state', f'--if-free {self.sha} -- npm run test:integration -- {" ".join(there)}'])
+        rows = {(r[1], r[9], r[-2], r[4], r[-1]) for r in self.log()}
+        self.assertEqual(rows, {('remote', f'npm run test:integration -- {" ".join(there)}', 'remote', '0', self.sha),
+                                ('suite.lock', f'npm run test:integration -- {" ".join(here)}', 'local', '0', self.sha),
+                                ('split', 'npm run test:integration', 'split', '0', self.sha)})
+        self.assertEqual(self.log()[-1][9], 'npm run test:integration')  # the whole's line last
+
+    def test_one_suite_is_not_split(self):
+        self.suites('alpha')
+        self.assertEqual(self.lock('npm run test:integration').stdout, 'ran there: npm run test:integration\n')
+
 if __name__ == '__main__':
     unittest.main()
