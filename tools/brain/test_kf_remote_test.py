@@ -123,6 +123,40 @@ class RemoteTest(unittest.TestCase):
                          run.stderr)
         self.assertEqual(self.installs(), [])
 
+    def test_a_changed_lock_file_installs_again(self):
+        self.run_there('true')
+        self.installs()
+        for lock in ('package-lock.json', 'ui/package-lock.json'):
+            with self.subTest(lock):
+                self.write(f'code/wt/{lock}', f'{{"changed": "{lock}"}}\n')
+                self.commit(f'{lock} changed')
+                run = self.run_there(f'cat {os.path.dirname(lock) or "."}/node_modules/installed')
+                self.assertEqual((run.returncode, run.stdout), (0, f'{{"changed": "{lock}"}}\n'), run.stderr)
+                self.assertEqual(self.installs(), self.INSTALL)
+        with self.subTest('back to an older commit: its packages again'):
+            run = self.run_there('cat node_modules/installed ui/node_modules/installed', 'HEAD~2')
+            self.assertEqual((run.returncode, run.stdout), (0, '{"root": 1}\n{"ui": 1}\n'), run.stderr)
+            self.assertEqual(self.installs(), self.INSTALL)
+
+    def test_an_install_that_failed_or_was_cut_off_is_done_again(self):
+        self.run_there('true')
+        self.installs()
+        self.write('code/wt/package-lock.json', '{"root": 2}\n')
+        self.commit('second')
+        for how, failed in (('failed', ('npm-fail', 70, 'npm ci failed in the VM')), ('cut off', ('npm-cut', 137, ''))):
+            with self.subTest(how):
+                self.write(f'vm/{failed[0]}', '')
+                run = self.run_there('echo ran')
+                self.assertEqual((run.returncode, run.stdout), (failed[1], ''), run.stderr)
+                self.assertIn(failed[2], run.stderr)
+                self.assertEqual(self.installs()[0], 'npm ci in .')
+                if os.path.exists(f'{self.vm}/npm-fail'):
+                    os.remove(f'{self.vm}/npm-fail')
+                # The commit whose packages were there before: the cut-off install changed them, so they come again.
+                run = self.run_there('cat node_modules/installed', 'HEAD~1')
+                self.assertEqual((run.returncode, run.stdout), (0, '{"root": 1}\n'), run.stderr)
+                self.assertEqual(self.installs(), self.INSTALL)
+
 
 if __name__ == '__main__':
     unittest.main()

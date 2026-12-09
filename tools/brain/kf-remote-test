@@ -99,6 +99,7 @@ echo "kf-remote-test: $(git log -1 --format='%h %s' | cut -c1-80) on $(hostname)
 setsid systemd-run --user --scope -q -p MemoryMax="$memory" -p MemorySwapMax=0 bash -c '
   set -o pipefail
   if [ "$2" = 1 ]; then
+    rm -f "$3"  # written again only once all is installed: a failed or cut-off install is done again next time
     npm ci --no-audit --no-fund --loglevel=error >/dev/null || { echo "kf-remote-test: npm ci failed in the VM" >&2; exit 70; }
     if [ -f ui/package-lock.json ]; then npm --prefix ui ci --no-audit --no-fund --loglevel=error >/dev/null || { echo "kf-remote-test: npm ci in ui/ failed in the VM" >&2; exit 70; }; fi
     if [ -x node_modules/.bin/playwright ]; then npx playwright install chromium-headless-shell >/dev/null || { echo "kf-remote-test: Playwright install failed in the VM" >&2; exit 70; }; fi
