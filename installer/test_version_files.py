@@ -104,7 +104,7 @@ class Kept(test_install.DockerWorld):
             return run(argv, cwd)
         self.laptop.run = watched
         self.assertEqual(self.install()[0], 0)
-        self.assertEqual(seen, [['docker-compose.yml', 'codename-kaiju-version.json', 'codename_kaiju.py', 'rescue.py']])
+        self.assertEqual(seen, [['codename-kaiju-version.json', 'codename_kaiju.py', 'docker-compose.yml', 'rescue.py']])
 
     def test_the_signature_is_kept_when_the_release_has_one_and_never_left_from_another_version(self):
         """The second install goes over a first one that stopped halfway, with no removal between."""

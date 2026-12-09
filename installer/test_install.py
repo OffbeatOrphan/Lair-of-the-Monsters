@@ -437,8 +437,8 @@ class FirstInstall(Install):
         self.assertEqual(values(folder['.env']), {'CODENAME_KAIJU_PORT': '1337', 'CODENAME_KAIJU_UID': str(UID),
                                                   'CODENAME_KAIJU_GID': str(GID)})
         # config/helper.json: the desktop's sleep fact, written before the helper starts writing the same file (#567)
-        self.assertEqual(sorted(folder), ['.env', 'altmount/', 'config/', 'config/helper-alive', 'config/helper.json',
-                                          'docker-compose.yml', 'codename-kaiju-version.json'])
+        self.assertEqual(sorted(folder), ['.env', 'altmount/', 'codename-kaiju-version.json', 'config/', 'config/helper-alive',
+                                          'config/helper.json', 'docker-compose.yml'])
         made = {'codename-kaiju', *(os.path.join('codename-kaiju', f.rstrip('/')) for f in folder)}
         self.assertEqual({p: self.laptop.owners.get(p) for p in made}, {p: (UID, GID) for p in made})
         self.assertIn(RELEASE + 'docker-compose.yml', self.laptop.asked)

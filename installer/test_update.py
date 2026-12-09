@@ -133,7 +133,7 @@ class UpdateLaptop(test_hand_over.ServiceLaptop):
 
     def version_in(self, folder):
         with open(os.path.join(folder, COMPOSE)) as f:
-            return f.readline().split()[2].removesuffix("'s")
+            return f.readline().split()[3].removesuffix("'s")  # "# Codename Kaiju 0.1.1's compose file ..."
 
     def runs(self):
         """The number of the Codename Kaiju that runs; None when none does."""
