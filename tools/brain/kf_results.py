@@ -3,6 +3,7 @@ the same files reads the answer instead of running again.
 
     kf_results.py keep <where> <start> <took> <code> <commit> <output> -- <command>   from the tested folder
     kf_results.py read -- <command>                                                   from the folder to test
+    kf_results.py prune                                    once a day: deletes the output copies past KEEP_OUTPUT_DAYS
 
 The files are the tested commit's tree (`git rev-parse <commit>^{tree}`): a merge commit with the same files as a
 branch's tested commit is the same test. With the command (the integration suites named sorted) it is the key.
@@ -13,10 +14,13 @@ commit it names) and exits 0; else it exits 1. KF_RESULTS=0, or anything uncommi
 kf-suite-lock keeps and reads only a suite known to need nothing but the commit (its ONLY_THE_COMMIT); kf-merge reads.
 
 Kept in RESULTS: a folder per tree, in it per command `<key>.tsv` (its results) and one `<key>-<start>-<pid>.gz` per run.
+`prune` (#805; the user timer kf-results-prune.timer, daily) deletes a run's output copy once its start is KEEP_OUTPUT_DAYS
+old; its result line stays, so a pass is still read, its answer saying the output copy is gone.
 """
 import gzip
 import hashlib
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -26,6 +30,7 @@ STATE = os.path.expanduser('~/.local/share/kf-run')
 RESULTS = os.path.join(STATE, 'results')
 RUNS = os.path.join(STATE, 'suite-runs.log')
 FIELDS = ('start', 'code', 'where', 'commit', 'took', 'folder', 'output', 'command')
+KEEP_OUTPUT_DAYS = 30  # the owner's number (#805): a run's output copy is deleted after this many days
 WHERE = {'local': 'on this computer', 'remote': 'on the test machine'}
 
 
@@ -78,8 +83,8 @@ def tested(folder):
     return (commit, tree) if commit and tree else None
 
 
-def kept_pass(tree, command):
-    """The newest result of the tree and command, as a dict, when it is a pass."""
+def kept(tree, command):
+    """The newest result of the tree and command, pass or fail, as a dict; None when it was never kept."""
     home, name = place(tree, command)
     try:
         with open(os.path.join(home, f'{name}.tsv')) as f:
@@ -87,7 +92,13 @@ def kept_pass(tree, command):
     except FileNotFoundError:
         return None
     rows = [r for r in rows if r.get('command') == key(command)]  # a hash's twin is no answer
-    return rows[-1] if rows and rows[-1]['code'] == '0' else None
+    return rows[-1] if rows else None
+
+
+def kept_pass(tree, command):
+    """The newest result of the tree and command, as a dict, when it is a pass."""
+    got = kept(tree, command)
+    return got if got and got['code'] == '0' else None
 
 
 def answer(folder, command):
@@ -105,8 +116,23 @@ def answer(folder, command):
     with open(RUNS, 'a') as f:
         f.write('\t'.join((iso(time.time()), 'read', '-', '-', '0', '-', '-', '0', os.path.abspath(folder), one_line, '?',
                            'read', now[0])) + '\n')
+    output = (f"its output: {got['output']}" if os.path.exists(got['output'])
+              else f'its output copy was deleted after {KEEP_OUTPUT_DAYS} days')
     return (f"{key(command)} passed on {got['commit'][:7]} at {got['start']} {WHERE.get(got['where'], got['where'])}, "
-            f"in {got['took']} s; its output: {got['output']} (the same files, so not run again; KF_RESULTS=0 runs it)")
+            f"in {got['took']} s; {output} (the same files, so not run again; KF_RESULTS=0 runs it)")
+
+
+def prune():
+    """Deletes the output copies of runs that started KEEP_OUTPUT_DAYS or more ago; returns how many."""
+    before = time.time() - KEEP_OUTPUT_DAYS * 24 * 3600
+    gone = 0
+    for home, _, names in os.walk(RESULTS):
+        for name in names:
+            started = re.fullmatch(r'[0-9a-f]+-(\d+)-\d+\.gz', name)
+            if started and int(started[1]) <= before:
+                os.remove(os.path.join(home, name))
+                gone += 1
+    return gone
 
 
 def main(argv):
@@ -119,6 +145,11 @@ def main(argv):
         if said:
             print(f'kf-suite-lock: {said}', flush=True)
         return 0 if said else 1
+    if argv == ['prune']:
+        gone = prune()
+        if gone:
+            print(f"kf_results: {gone} output {'copy' if gone == 1 else 'copies'} older than {KEEP_OUTPUT_DAYS} days deleted")
+        return 0
     print(__doc__.split('\n\n')[1], file=sys.stderr)
     return 2
 
