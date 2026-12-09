@@ -53,7 +53,9 @@ TEST_DIR = '~/kaijuflow-test'  # never another one: an agent's TEST_DIR must not
 KEY_FILE = 'indexers.json'
 STAND_IN = ('OffbeatOrphan', '282180860+OffbeatOrphan@users.noreply.github.com')  # the public commits' author: no find
 
-GAP = '[^a-z0-9]{0,6}'
+# Between a name's parts: up to six signs, each a run of spaces and line ends however long, a markup tag (<tspan x="0">), or another
+# sign. Possessive, so that a long run of spaces is never tried in all its ways (#761).
+GAP = r'(?:\s++|<[^<>]{0,100}+>|[^a-z0-9\s]){0,6}+'
 SHORTEST_KEY = 10  # as backup.sh: a shorter value is a setting or a common word
 SHORT, RUN = 6, 8  # in a binary file, a match under SHORT letters counts only in RUN readable ones: else it is there by chance
 DEEPEST = 8

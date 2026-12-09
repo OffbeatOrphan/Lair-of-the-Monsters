@@ -247,6 +247,16 @@ class FilesAndTextTest(SearchCase):
             with self.subTest(text):
                 self.assertIn('the notes:1: the old name', ''.join(search(Text('the notes', text))))
 
+    def test_a_word_split_by_a_long_space_or_by_markup_is_found(self):
+        """#761: a wordmark in a picture's text parts, a table's padding, a list over indented lines."""
+        for text in ('Mothra        Wing', '["Mothra",\n            "Wing"]'):
+            with self.subTest(text):
+                self.assertIn('the notes:1: the old name', ''.join(search(Text('the notes', text))))
+        for name, data in (('a.svg', '<text><tspan x="0">Mothra</tspan><tspan class="b">Wing</tspan></text>'), ('a.html', 'Mothra<b>Wing</b>')):
+            with self.subTest(data):
+                self.assertIn('the old name', ''.join(self.found(name, data)))
+        self.assertEqual(self.found('a.html', '<h1>Mothra</h1>\n<p>The wing is</p>'), [])
+
     def test_a_word_inside_an_archive_is_found(self):
         zipped = io.BytesIO()
         with zipfile.ZipFile(zipped, 'w', zipfile.ZIP_DEFLATED) as z:

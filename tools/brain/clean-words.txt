@@ -4,7 +4,7 @@
 # One a line: where it counts | what a find is called | the pattern, in small letters (any capitals are found).
 #   everywhere   in other people's files too, such as the image's Linux and node_modules
 #   ours         not there: it is short, or a word others use as well
-#   ~            up to six signs, spaces or line ends, or none: kaiju~flow finds kaijuflow, Kaiju Flow, kaiju-flow and KAIJU_FLOW
+#   ~            up to six signs, runs of spaces or markup tags, or none: kaiju~flow finds kaijuflow, Kaiju Flow, kaiju-flow and KAIJU_FLOW
 
 everywhere | the old app name | kaiju~flow
 everywhere | the old account name | reyes~pascal
