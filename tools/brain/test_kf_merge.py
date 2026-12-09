@@ -47,7 +47,9 @@ class MergeTest(unittest.TestCase):
                 f.write(text)
             os.chmod(f'{self.home}/bin/{name}', 0o755)
         self.env = {k: v for k, v in os.environ.items() if not k.startswith('GIT_')}
-        self.env.update(HOME=self.home, PATH=f'{self.home}/bin:{os.environ["PATH"]}', GIT_CONFIG_NOSYSTEM='1')
+        self.env = {k: v for k, v in self.env.items() if not k.startswith('KF_')}
+        # KF_REMOTE=0: never the real test machine's kf-remote-test (it would try it with no key, then run here).
+        self.env.update(HOME=self.home, PATH=f'{self.home}/bin:{os.environ["PATH"]}', GIT_CONFIG_NOSYSTEM='1', KF_REMOTE='0')
         self.github, self.repo = f'{self.home}/github.git', f'{self.home}/code/app'
         self.git('config', '--global', 'user.name', 'T', cwd=self.home)
         self.git('config', '--global', 'user.email', 't@example.invalid', cwd=self.home)
@@ -188,6 +190,20 @@ class MergeTest(unittest.TestCase):
         self.assertEqual(self.merge(), 1, self.out)
         self.assertEqual(self.on_github(), late)
         self.assertIn('NOT MERGED: main changed after the tests', self.out)
+
+    def test_a_merge_with_the_same_files_as_a_passed_version_runs_nothing(self):  # #793
+        late = self.git('commit-tree', '-p', self.main, '-m', 'late', f'{self.main}^{{tree}}')
+        self.during(f'cd {self.repo} && git push -q origin {late}:refs/heads/main')
+        self.assertEqual(self.merge(), 1, self.out)  # every test passed, but main changed after them
+        self.assertEqual(self.ran_tests(), TESTS)
+        os.remove(f'{self.home}/npm.log')
+        self.assertEqual(self.merge(), 0, self.out)
+        self.assertEqual(self.ran(), [])  # not even its packages were installed
+        now = self.on_github()
+        self.assertEqual(self.git('rev-list', '--parents', '-n1', now, cwd=self.github).split(), [now, late, self.head])
+        for test in TESTS:
+            self.assertIn(f'npm {test} passed on ', self.out)
+        self.assertIn(f'PR #12 MERGED at {now[:7]}', self.out)
 
     def test_tested_files_that_changed_meanwhile(self):
         for change in ('echo y >> app.txt', 'echo y > new.txt', 'git commit -q --allow-empty -m other'):
