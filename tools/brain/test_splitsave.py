@@ -1,0 +1,229 @@
+"""splitsave.py, everything saved before the split and the last look (#763; split-plan.md steps 5 to 7). Real git against a folder
+that stands in for GitHub, a web server that answers as its API, its image registry and its downloads do, made-up gh, docker and
+herdr, and a made-up settings folder.
+    python3 -I -m unittest discover -s tools/brain -p 'test_splitsave.py'
+"""
+import contextlib
+import hashlib
+import io
+import json
+import os
+import shutil
+import sqlite3
+import subprocess
+import tempfile
+import threading
+import unittest
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from unittest import mock
+
+import splitsave
+
+R = f'/repos/{splitsave.REPO}'
+IMG = f'/v2/{splitsave.IMAGE}'
+TOKEN = 'gho_standin0123456789'
+GIT_ID = {'GIT_AUTHOR_NAME': 't', 'GIT_AUTHOR_EMAIL': 't@t', 'GIT_COMMITTER_NAME': 't', 'GIT_COMMITTER_EMAIL': 't@t',
+          'GIT_CONFIG_GLOBAL': os.devnull, 'GIT_CONFIG_NOSYSTEM': '1'}
+
+
+def sha(data):
+    return 'sha256:' + hashlib.sha256(data).hexdigest()
+
+
+class GitHub(ThreadingHTTPServer):
+    """The API, the registry and the downloads at one address: {path: (bytes or JSON, headers)}; `down`: {path: status}."""
+
+    def __init__(self):
+        super().__init__(('127.0.0.1', 0), Answer)
+        self.url = f'http://127.0.0.1:{self.server_port}'
+        self.pages, self.down, self.asked = {}, {}, []
+
+    def page(self, path, what, **headers):
+        self.pages[path] = (what, headers)
+
+
+class Answer(BaseHTTPRequestHandler):
+    def do_GET(self):
+        path, _, query = self.path.partition('?')
+        self.server.asked.append((path, self.headers.get('Authorization')))
+        status = self.server.down.get(path, 200 if path in self.server.pages else 404)
+        what, headers = self.server.pages.get(path, ({'message': 'Not Found'}, {})) if status == 200 else ({'message': 'no'}, {})
+        self.send_response(status)
+        if isinstance(what, list):  # two things a page, as GitHub gives a long list
+            at = int(dict(p.split('=') for p in query.split('&') if '=' in p).get('page', 1))
+            if at * 2 < len(what):
+                self.send_header('Link', f'<{self.server.url}{path}?per_page=100&page={at + 1}>; rel="next"')
+            what = what[(at - 1) * 2:at * 2]
+        data = what if isinstance(what, bytes) else json.dumps(what).encode()
+        for k, v in headers.items():
+            self.send_header(k.replace('_', '-'), v)
+        self.send_header('Content-Length', str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+    def log_message(self, *_):
+        pass
+
+
+class World(unittest.TestCase):
+    """GitHub with two branches, a tag, two pull requests (one of them the kept one), a ticket with a comment, a Release with one
+    file and an image with two tags; the laptop's clone with a branch of its own; the everyday settings folder."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory(prefix='kf-splitsave-')
+        self.addCleanup(tmp.cleanup)
+        self.top = tmp.name
+        self.home = os.path.join(self.top, 'home')
+        self.github = GitHub()
+        threading.Thread(target=self.github.serve_forever, daemon=True).start()
+        self.addCleanup(self.github.server_close)
+        self.addCleanup(self.github.shutdown)
+        self.make_repos()
+        self.make_api()
+        self.make_image()
+        self.make_settings()
+        os.makedirs(os.path.join(self.top, 'bin'))
+        self.program('gh', f'[ "$1 $2" = "auth token" ] && echo {TOKEN}')
+        self.program('docker', 'echo "$@" >> "$HOME/docker"; if [ "$1" = load ]; then cat > "$HOME/loaded.tar"; '
+                               'python3 -I "$HOME/../names.py" "$HOME/loaded.tar"; fi')
+        with open(os.path.join(self.top, 'names.py'), 'w') as f:  # what docker load says: each name in the archive's index
+            f.write('import json, sys, tarfile\nt = tarfile.open(sys.argv[1])\n'
+                    "for m in json.load(t.extractfile('index.json'))['manifests']:\n"
+                    "    print('Loaded image:', m['annotations']['io.containerd.image.name'])\n")
+        self.herdr([])
+        self.program('herdr', 'cat "$HOME/herdr.json"')
+        for patch in (mock.patch.object(splitsave, 'API', self.github.url), mock.patch.object(splitsave, 'REGISTRY', self.github.url),
+                      mock.patch.object(splitsave, 'GIT', self.public), mock.patch.object(splitsave, 'LAIR', self.lair),
+                      mock.patch.object(splitsave, 'RUNS', os.path.join(self.top, 'runs')),
+                      mock.patch.dict(os.environ, {'PATH': f"{self.top}/bin:{os.environ['PATH']}", 'HOME': self.home, **GIT_ID})):
+            patch.start()
+            self.addCleanup(patch.stop)
+        self.saved = os.path.join(self.top, 'saved')
+
+    # ---- the world
+
+    def git(self, *args, cwd=None):
+        return subprocess.run(['git', *args], cwd=cwd or self.lair, check=True, capture_output=True, text=True,
+                              env=dict(os.environ, **GIT_ID)).stdout
+
+    def commit(self, name, text, cwd=None):
+        with open(os.path.join(cwd or self.lair, name), 'w') as f:
+            f.write(text)
+        self.git('add', name, cwd=cwd)
+        self.git('commit', '-qm', f'{name} changed', cwd=cwd)
+        return self.git('rev-parse', 'HEAD', cwd=cwd).strip()
+
+    def make_repos(self):
+        self.public = os.path.join(self.top, 'github.git')
+        self.lair = os.path.join(self.top, 'lair')
+        self.git('init', '-q', '--bare', '-b', 'main', self.public, cwd=self.top)
+        self.git('init', '-q', '-b', 'main', self.lair, cwd=self.top)
+        self.commit('a.txt', 'one\n')
+        self.git('tag', 'v0.1.0')
+        self.base = self.commit('a.txt', 'two\n')
+        self.git('switch', '-qc', 'feature')
+        self.commit('b.txt', 'feature\n')
+        self.git('switch', '-qc', 'kept')
+        self.commit('a.txt', 'kept one\n')
+        self.git('rm', '-q', 'b.txt')
+        self.kept = self.commit('c.bin', '\x00\x01binary\n')
+        self.git('switch', '-q', 'main')
+        self.commit('a.txt', 'three\n')
+        self.git('push', '-q', self.public, 'main', 'feature', 'v0.1.0', 'feature:refs/pull/1/head', f'kept:refs/pull/{splitsave.KEPT_PR}/head')
+        self.git('switch', '-qc', 'only-here')
+        self.commit('d.txt', 'not on GitHub\n')
+        self.git('switch', '-q', 'main')
+
+    def make_api(self):
+        g, u = self.github, self.github.url
+        self.asset = b'the installer\n'
+        g.page(R, {'full_name': splitsave.REPO, 'private': False})
+        g.page(f'{R}/issues', [{'number': 1, 'title': 'A pull request', 'comments': 0, 'pull_request': {}, 'updated_at': '2026-12-01T00:00:00Z'},
+                               {'number': 2, 'title': 'A ticket', 'comments': 1, 'updated_at': '2026-12-02T00:00:00Z'},
+                               {'number': splitsave.KEPT_PR, 'title': 'Kept open', 'comments': 0, 'pull_request': {},
+                                'updated_at': '2026-11-01T00:00:00Z'}])
+        g.page(f'{R}/issues/comments', [{'id': 9, 'body': 'A comment', 'issue_url': f'{u}{R}/issues/2'}])
+        g.page(f'{R}/pulls', [{'number': 1, 'state': 'closed', 'base': {'ref': 'main'}},
+                              {'number': splitsave.KEPT_PR, 'state': 'open', 'base': {'ref': 'main'}}])
+        g.page(f'{R}/pulls/comments', [{'id': 7, 'body': 'A line comment', 'pull_request_url': f'{u}{R}/pulls/1'}])
+        g.page(f'{R}/pulls/1/reviews', [{'id': 5, 'body': 'Looks fine', 'state': 'APPROVED'}])
+        g.page(f'{R}/pulls/{splitsave.KEPT_PR}/reviews', [])
+        for what in ('labels', 'milestones'):
+            g.page(f'{R}/{what}', [{'name': f'one of the {what}'}])
+        g.page(f'{R}/releases', [{'id': 3, 'tag_name': 'v0.1.0', 'draft': False, 'body': 'The notes',
+                                  'assets': [{'name': 'install.sh', 'size': len(self.asset), 'digest': sha(self.asset),
+                                              'browser_download_url': f'{u}/dl/v0.1.0/install.sh'}]}])
+        g.page('/dl/v0.1.0/install.sh', self.asset)
+        g.page(f'/users/{splitsave.NEW_ACCOUNT}', {'message': 'Not Found'})
+        g.down[f'/users/{splitsave.NEW_ACCOUNT}'] = 404
+
+    def blob(self, data):
+        self.github.page(f'{IMG}/blobs/{sha(data)}', data)
+        return {'mediaType': 'application/octet-stream', 'digest': sha(data), 'size': len(data)}
+
+    def make_image(self, tags=('0.1.0', '0.1.1')):
+        g = self.github
+        g.page('/token', {'token': 'anonymous'})
+        g.page(f'{IMG}/tags/list', {'name': splitsave.IMAGE, 'tags': list(tags)})
+        self.manifests = {}
+        for tag in tags:
+            config, layer = self.blob(json.dumps({'tag': tag}).encode()), self.blob(b'layer of ' + tag.encode())
+            manifest = json.dumps({'schemaVersion': 2, 'mediaType': splitsave.OCI_MANIFEST, 'config': config, 'layers': [layer]}).encode()
+            for ref in (tag, sha(manifest)):
+                g.page(f'{IMG}/manifests/{ref}', manifest, Content_Type=splitsave.OCI_MANIFEST, Docker_Content_Digest=sha(manifest))
+            self.manifests[tag] = sha(manifest)
+
+    def make_settings(self):
+        self.settings = os.path.join(self.home, 'kaijuflow')
+        for rel, text in (('config/config.json', '{"key": "made-up"}\n'), ('.env', 'A=b\n'), ('docker-compose.yml', 'services: {}\n')):
+            self.write(os.path.join(self.settings, rel), text)
+        os.makedirs(os.path.join(self.settings, 'altmount'))
+        with contextlib.closing(sqlite3.connect(os.path.join(self.settings, 'altmount', 'altmount.db'))) as db:
+            db.execute('create table t (x)')
+            db.execute("insert into t values ('a row')")
+            db.commit()
+
+    def write(self, path, text, mode='w'):
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, mode) as f:
+            f.write(text)
+
+    def program(self, name, text):
+        self.write(os.path.join(self.top, 'bin', name), f'#!/bin/sh\n{text}\n')
+        os.chmod(os.path.join(self.top, 'bin', name), 0o755)
+
+    def herdr(self, agents):
+        self.write(os.path.join(self.home, 'herdr.json'), json.dumps({'result': {'agents': agents}}))
+
+    # ---- the tool
+
+    def run_it(self, *args):
+        """(exit code, what it printed)"""
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
+            code = splitsave.main(list(args))
+        return code, out.getvalue()
+
+    def save(self):
+        code, said = self.run_it('save', '--to', self.saved)
+        self.assertEqual(code, 0, said)
+        return said
+
+    def at(self, *parts):
+        return os.path.join(self.saved, *parts)
+
+
+class SaveTest(World):
+    def test_every_ref_on_github_comes_back_from_the_saved_repo_with_the_laptops_own_branches(self):
+        self.save()
+        back = os.path.join(self.top, 'back')
+        self.git('clone', '-q', '--mirror', self.at('repo', 'github.bundle'), back, cwd=self.top)
+        self.assertEqual(self.git('for-each-ref', '--format=%(objectname) %(refname)', cwd=back),
+                         self.git('for-each-ref', '--format=%(objectname) %(refname)', cwd=self.public))
+        heads = self.git('bundle', 'list-heads', self.at('repo', 'laptop.bundle'))
+        self.assertIn('refs/heads/only-here', heads)
+        self.assertIn('refs/tags/v0.1.0', heads)
+
+
+if __name__ == '__main__':
+    unittest.main()
