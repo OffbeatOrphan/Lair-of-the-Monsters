@@ -257,7 +257,8 @@ class FilesAndTextTest(SearchCase):
         self.one(search(Text('the notes', 'for Hale')), 'a part of a private name')
 
     def test_a_word_written_another_way_is_found(self):
-        for text in ('mothra%20wing', 'mothra&#45;wing', 'mothra​wing', 'ｍｏｔｈｒａwing', 'mothra\n// wing', "'mothra' + 'wing'"):
+        for text in ('mothra%20wing', 'mothra&#45;wing', 'mothra​wing', 'ｍｏｔｈｒａwing', 'mothra\n// wing', "'mothra' + 'wing'",
+                     'mothra%2520wing', 'Mothra\\u0057ing', 'Mothra\\x57ing', 'Mothra\\u{57}ing', '\\u004dothra\\u0020\\u0057ing'):  # #761: escapes
             with self.subTest(text):
                 self.assertIn('the notes:1: the old name', ''.join(search(Text('the notes', text))))
 

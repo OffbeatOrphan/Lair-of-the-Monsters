@@ -250,9 +250,23 @@ LOOK_ALIKE = str.maketrans('АаВЕеКкМНОоРрСсТуХхІіЈјЅѕҮ
                            'AaBEeKkMHOoPpCcTyXxIiJjSsYdhlQqWw' 'ABEZHIKMNOoPTYXaikvpux')
 
 
+ESCAPE = re.compile(r'\\u\{([0-9a-fA-F]{1,6})\}|\\u([0-9a-fA-F]{4})|\\x([0-9a-fA-F]{2})')  # \u0057, \u{57}, \x57
+
+
+def _unescaped(text):
+    """%20, %2520, &#45; and \\u0057 written out (#761: also twice packed, and code's escapes)."""
+    for _ in range(3):
+        before = text
+        text = ESCAPE.sub(lambda m: chr(min(int(m[1] or m[2] or m[3], 16), 0x10FFFF)), html.unescape(urllib.parse.unquote(text)))
+        if text == before:
+            break
+    return text
+
+
 def _plain(text):
-    """The text as a reader sees it: %20 and &#45; written out, look-alike letters and signs made plain, accents and unseen signs gone."""
-    text = unicodedata.normalize('NFKC', html.unescape(urllib.parse.unquote(text)))
+    """The text as a reader sees it: %20, &#45; and \\u0057 written out, look-alike letters and signs made plain, accents and unseen
+    signs gone."""
+    text = unicodedata.normalize('NFKC', _unescaped(text))
     if text.isascii():
         return text
     return ''.join(c for c in unicodedata.normalize('NFKD', text) if unicodedata.category(c) not in ('Cf', 'Mn')).translate(LOOK_ALIKE)
@@ -342,7 +356,7 @@ class _Look:
         views = [data]
         if text is None:
             views += [data.replace(b'\0', b'')] if b'\0' in data else []
-        elif not text.isascii() or '%' in text or '&' in text:
+        elif not text.isascii() or '%' in text or '&' in text or '\\' in text:
             views.append(_plain(text).encode('utf-8', 'surrogatepass'))
         for view in views:
             self.view(place, path, view, text is None, others)
