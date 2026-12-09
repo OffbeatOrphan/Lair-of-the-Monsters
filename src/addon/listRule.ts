@@ -12,7 +12,7 @@
 import { logStep } from '../utils/stepTiming.js';
 import { deduplicateAndPreFilter, applyUserFilters } from './resultProcessor.js';
 import { markSources, flowTitleOf, oddNameQuery, type FlowTitle } from '../parsers/searchFlow.js';
-import { TITLE_LOOKUP_CAP_MS, type NameAnswer, type NameLookup } from '../lookups/nameLookup.js';
+import { TITLE_LOOKUP_CAP_MS, serviceNameLookup, type NameAnswer, type NameLookup } from '../lookups/nameLookup.js';
 import { releaseSourcesOf } from './kaijuSearch.js';
 import { candidatesOf } from './streamBuilder.js';
 import { recall } from '../play/sourceMemory.js';
@@ -68,9 +68,13 @@ export interface AskedTitle { manifestKey: string; type: string; imdbId: string;
  *  count; the list's Regeneration group keeps it, every play of the list reads it). */
 export interface TitleRule { facts: TitleFacts; play: PlayContext; rule: ListRule }
 
-/** The list's rule for a title: the one maker the list path, Try it and the tests share. `names`: the name lookup
- *  (a test's stand-in); none asks no names, and every odd name stays unsure. */
-export function listRuleForTitle(asked: AskedTitle, facts: TitleFacts, { names }: { names?: NameLookup } = {}): TitleRule {
+/** The name lookup every list asks (TMDB and TVDB, Cinemeta when no key is set): one, so its answers are remembered
+ *  across a title's lists. */
+const nameLookup = serviceNameLookup();
+
+/** The list's rule for a title: the one maker the list path, Try it and the tests share. `names`: the name lookup (a
+ *  test's stand-in; the services' by default). */
+export function listRuleForTitle(asked: AskedTitle, facts: TitleFacts, { names = nameLookup }: { names?: NameLookup } = {}): TitleRule {
   const play = makePlayContext({
     manifestKey: asked.manifestKey, type: asked.type, imdbId: asked.imdbId, season: asked.season, episode: asked.episode,
     aired: facts.episodeAired, episodesInSeason: facts.episodesInSeason, flow: facts.flow, show: asked.show,
@@ -79,12 +83,11 @@ export function listRuleForTitle(asked: AskedTitle, facts: TitleFacts, { names }
 }
 
 /** The list's rule for a title's facts and a play context (whose dead marks count). */
-function listRule(facts: ListFacts, play: PlayContext, imdbId: string, names: NameLookup | undefined): ListRule {
+function listRule(facts: ListFacts, play: PlayContext, imdbId: string, names: NameLookup): ListRule {
   // The name lookup's answers for this list's odd names, by release name.
   const answers = new Map<string, NameAnswer>();
   const mark = (sources: any[]) => markSources(sources, facts.flow, release => answers.get(release));
   const lookUp = async (found: any[], capMs = TITLE_LOOKUP_CAP_MS): Promise<void> => {
-    if (!names) return;
     const flow = facts.flow;
     const asked = { imdbId, names: [flow.name, ...(flow.otherNames ?? []), ...(flow.knownNames ?? [])] };
     const queries = new Map<string, Promise<NameAnswer>>();
