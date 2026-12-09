@@ -284,7 +284,7 @@ def _force_push(words):
 
 REFUSE_PUBLISH = ('Only the owner publishes a Version (tools/brain/docs/rules.md, "Only the owner publishes a Version"; '
                   'ADR 0018): pushing a Version tag, publishing a GitHub release or starting the publishing workflow is the '
-                  "owner's alone, and only that workflow pushes KaijuFlow's image. Ask the owner to do it.")
+                  "owner's alone, and only that workflow pushes Codename: Kaiju's image. Ask the owner to do it.")
 PUSH_ALL_TAGS = {'--tags', '--follow-tags', '--mirror'}
 PUSH_VALUE_OPTIONS = {'-o', '--push-option', '--repo', '--receive-pack', '--exec'}
 

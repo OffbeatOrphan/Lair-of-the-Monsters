@@ -229,8 +229,8 @@ class PreflightTest(unittest.TestCase):
                  "the test folder's .env holds no JWT_SECRET, the secret AltMount's test copy signs its logins with: put AltMount's "
                  'JWT_SECRET back in .env'),
                 ('no user', lambda: put_altmount_users(self.td, [('someone-else', 'another-key')]),
-                 'templates/altmount/altmount.db, the AltMount database the reset puts back, holds no user with KaijuFlow\'s '
-                 "AltMount API key (altmountApiKey): set KaijuFlow's altmountApiKey to its user's API key")):
+                 'templates/altmount/altmount.db, the AltMount database the reset puts back, holds no user with Codename: Kaiju\'s '
+                 "AltMount API key (altmountApiKey): set Codename: Kaiju's altmountApiKey to its user's API key")):
             with self.subTest(name):
                 self.td = make_copies(self)
                 self.cfg = make_cfg(self.td)
@@ -247,7 +247,7 @@ class PreflightTest(unittest.TestCase):
     def test_an_altmount_that_cannot_be_read_stops_a_full_check(self):
         self.cfg['full_check'] = True
         put_altmount_users(self.td, [('someone-else', 'another-key')])
-        self.assert_stops(self.world(), "AltMount's connection peaks will not be recorded", "set KaijuFlow's altmountApiKey")
+        self.assert_stops(self.world(), "AltMount's connection peaks will not be recorded", "set Codename: Kaiju's altmountApiKey")
 
     def test_a_machine_on_battery_stops_a_check(self):
         self.assert_stops(self.world(power='battery'), 'The machine runs on battery', 'plug it in')
@@ -437,7 +437,7 @@ class PreflightTest(unittest.TestCase):
     def test_the_key_file_and_kaijuflow_must_agree_on_the_switched_on_indexers(self):
         self.cfg = make_cfg(make_copies(self, enabled=('ninjacentral',), disabled=('drunkenslug', 'althub'),
                                         key_slugs=('ninjacentral', 'drunkenslug')))
-        self.assert_stops(self.world(), 'KaijuFlow', 'switches on ninjacentral', 'drunkenslug')
+        self.assert_stops(self.world(), 'Codename: Kaiju', 'switches on ninjacentral', 'drunkenslug')
 
     def test_an_indexer_switched_off_in_both_the_key_file_and_kaijuflow_passes(self):
         td = make_copies(self, enabled=('ninjacentral',), disabled=('drunkenslug', 'althub'))
@@ -493,7 +493,7 @@ class PreflightTest(unittest.TestCase):
     # ---- the sort and filter settings of each copy against the expected settings file (ticket #109)
     def test_a_copy_whose_size_cap_differs_from_the_expected_file_stops(self):
         self.cfg = make_cfg(make_copies(self, kf_rules=rules(films=9000)))
-        self.assert_stops(self.world(), 'KaijuFlow has movieFilters.maxFileSize set to 9000',
+        self.assert_stops(self.world(), 'Codename: Kaiju has movieFilters.maxFileSize set to 9000',
                           'the expected settings file', 'says 3000')
 
     def test_every_differing_setting_gets_its_own_sentence_and_the_fix_is_explained_once(self):
@@ -503,11 +503,11 @@ class PreflightTest(unittest.TestCase):
         code, text = run_command(self.cfg, self.world())
         self.assertEqual(code, 1, text)
         self.assertEqual(text.splitlines(), [
-            'KaijuFlow has movieFilters.maxFileSize set to 9000, but the expected settings file '
+            'Codename: Kaiju has movieFilters.maxFileSize set to 9000, but the expected settings file '
             f"({self.cfg['expected_settings']}) says 3000: change the test copy's config (python3 -I tools/brain/testbed.py apply "
             "kaijuflow writes the file's settings into it; --fix runs it), or the file if the copy's value is the intended one.",
-            'KaijuFlow has tvFilters.maxFileSize set to 50, but the expected settings file says 1000.',
-            'KaijuFlow has tvFilters.rules.rankedRegexPatterns[No disc images].mode set to "rank", '
+            'Codename: Kaiju has tvFilters.maxFileSize set to 50, but the expected settings file says 1000.',
+            'Codename: Kaiju has tvFilters.rules.rankedRegexPatterns[No disc images].mode set to "rank", '
             'but the expected settings file says "drop".'])
 
     def test_a_copy_without_any_sort_and_filter_rules_stops_with_one_sentence_per_missing_section(self):
@@ -516,7 +516,7 @@ class PreflightTest(unittest.TestCase):
         code, text = run_command(self.cfg, self.world())
         self.assertEqual(code, 1, text)
         self.assertEqual([line.split(', but')[0] for line in text.splitlines()],
-                         ['KaijuFlow has no movieFilters setting', 'KaijuFlow has no tvFilters setting'])
+                         ['Codename: Kaiju has no movieFilters setting', 'Codename: Kaiju has no tvFilters setting'])
         self.assertTrue(text.splitlines()[1].endswith(', but the expected settings file has one.'), text)
 
     def test_a_missing_rule_and_a_rule_of_the_copys_own_get_one_sentence_each(self):
@@ -528,10 +528,10 @@ class PreflightTest(unittest.TestCase):
         code, text = run_command(self.cfg, self.world())
         self.assertEqual(code, 1, text)
         self.assertEqual([line.split(': change')[0].replace(f" ({self.cfg['expected_settings']})", '').rstrip('.') for line in text.splitlines()], [
-            'KaijuFlow has no movieFilters.rules.rankedRegexPatterns[No disc images] setting, but the expected settings file has one',
-            'KaijuFlow has a movieFilters.rules.rankedRegexPatterns[Mine] setting that the expected settings file does not have',
-            'KaijuFlow has no tvFilters.enabledSorts.language setting, but the expected settings file has one',
-            'KaijuFlow has a tvFilters.minFileSize setting that the expected settings file does not have'])
+            'Codename: Kaiju has no movieFilters.rules.rankedRegexPatterns[No disc images] setting, but the expected settings file has one',
+            'Codename: Kaiju has a movieFilters.rules.rankedRegexPatterns[Mine] setting that the expected settings file does not have',
+            'Codename: Kaiju has no tvFilters.enabledSorts.language setting, but the expected settings file has one',
+            'Codename: Kaiju has a tvFilters.minFileSize setting that the expected settings file does not have'])
 
     def test_an_expected_settings_file_that_cannot_be_used_stops_with_one_sentence(self):
         write_expected(self.td, entries=[{'copies': ['kaijuflow', 'live'], 'settings': rules()}])
@@ -549,9 +549,9 @@ class PreflightTest(unittest.TestCase):
         code, text = run_command(self.cfg, self.world())
         self.assertEqual(code, 1, text)
         self.assertEqual([line.split(': change')[0].replace(f" ({self.cfg['expected_settings']})", '').rstrip('.') for line in text.splitlines()], [
-            'KaijuFlow has movieFilters.sortOrder entry 2 set to "language", but the expected settings file says "size" '
+            'Codename: Kaiju has movieFilters.sortOrder entry 2 set to "language", but the expected settings file says "size" '
             '(the first entry that differs)',
-            'KaijuFlow has no tvFilters.sortOrder entry 3, but the expected settings file says "language"'])
+            'Codename: Kaiju has no tvFilters.sortOrder entry 3, but the expected settings file says "language"'])
 
 
 class SettingDifferencesTest(unittest.TestCase):
@@ -579,15 +579,15 @@ class SettingDifferencesTest(unittest.TestCase):
     def test_a_setting_can_be_named_by_its_dotted_name_for_any_copy(self):
         got = self.settings(altmount_kf={'import.max_processor_workers': '4'})
         self.assertEqual(brainrun.setting_differences(self.EXPECTED, got, 'F'), [
-            'AltMount KaijuFlow has import.max_processor_workers set to "4", but the expected settings file (F) says "2": '
+            "Codename: Kaiju's AltMount has import.max_processor_workers set to \"4\", but the expected settings file (F) says \"2\": "
             "change the test copy's config, or the file if the copy's value is the intended one."])
 
     def test_an_entry_too_many_in_an_order_and_an_order_that_should_be_empty(self):
         got = self.settings(kaijuflow={'movieFilters.sortOrder[2]': 'c', 'movieFilters.none[0]': 'x'})
         del got['kaijuflow']['movieFilters.none']  # the reader writes an empty list as '[]', a filled one entry by entry
         self.assertEqual(brainrun.setting_differences(self.EXPECTED, got)[1:], [
-            'KaijuFlow has movieFilters.none entry 1 set to "x", but the expected settings file has no entry 1.'])
-        self.assertIn('KaijuFlow has movieFilters.sortOrder entry 3 set to "c", but the expected settings file '
+            'Codename: Kaiju has movieFilters.none entry 1 set to "x", but the expected settings file has no entry 1.'])
+        self.assertIn('Codename: Kaiju has movieFilters.sortOrder entry 3 set to "c", but the expected settings file '
                       'has no entry 3: change', brainrun.setting_differences(self.EXPECTED, got)[0])
 
     def test_a_copy_whose_config_cannot_be_read_is_left_to_the_checks_that_say_so(self):
@@ -674,7 +674,7 @@ class ExpectedSettingsFileTest(unittest.TestCase):
         write_expected(td, [{'copies': ['kaijuflow'], 'settings': {'devDiagnostics': True}}])
         code, text = run_command(cfg, FakeWorld(cfg, allowance=PLENTY))
         self.assertEqual(code, 1, text)
-        self.assertIn('KaijuFlow has no devDiagnostics setting, but the expected settings file', text)
+        self.assertIn('Codename: Kaiju has no devDiagnostics setting, but the expected settings file', text)
 
     def test_a_kaijuflow_copy_with_its_head_start_off_stops_with_one_sentence(self):
         td = make_copies(self, kf_head_start=False)
@@ -684,7 +684,7 @@ class ExpectedSettingsFileTest(unittest.TestCase):
         code, text = run_command(cfg, FakeWorld(cfg, allowance=PLENTY))
         self.assertEqual(code, 1, text)
         self.assertEqual([x.split(': change')[0] for x in text.splitlines() if x.strip()], [
-            f"KaijuFlow has play.whenToResolve set to \"on-tile-selection\", but the expected settings file ({cfg['expected_settings']}) says \"on-results\""])
+            f"Codename: Kaiju has play.whenToResolve set to \"on-tile-selection\", but the expected settings file ({cfg['expected_settings']}) says \"on-results\""])
         cfg = make_cfg(make_copies(self), expected_settings=cfg['expected_settings'])  # the fixture copy as expected: on
         self.assertEqual(run_command(cfg, FakeWorld(cfg, allowance=PLENTY))[0], 0)
 
@@ -710,7 +710,7 @@ class ExpectedSettingsFileTest(unittest.TestCase):
         cfg = make_cfg(make_copies(self, kf_rules={}), expected_settings=None)
         code, text = run_command(cfg, FakeWorld(cfg, allowance=PLENTY))
         self.assertEqual(code, 1, text)
-        self.assertIn('KaijuFlow has no filters setting, but the expected settings file (tools/brain/expected-settings.json) has one', text)
+        self.assertIn('Codename: Kaiju has no filters setting, but the expected settings file (tools/brain/expected-settings.json) has one', text)
 
 class DocsOnlyCommitTest(unittest.TestCase):
     """Ticket #113: the image is compared with the code that goes into it, asked of the real git in a small repository."""

@@ -460,7 +460,7 @@ class EverydayKaijuFlow(AllowanceWorld):
         words = self.page(EverydayDocker(log=OLD + search('2026-12-02T10:00:00') * 3 + download('2026-12-02T11:00:00')))
         for said in (f"ninjacentral 1,997 of 2,000 449 of 450 from {clock('2026-12-03T10:00:00Z')} tomorrow, bit by bit",
                      'drunkenslug 1,000 of 1,000 100 of 100 nothing counted: all of it is free',
-                     'Your everyday KaijuFlow is counted too: 3 searches, 1 download.',
+                     'Your everyday Codename: Kaiju is counted too: 3 searches, 1 download.',
                      'Quick check ✓ Enough usage left Indexer'):  # it runs, and the cards go by the usage alone
             self.assertIn(said, words)
         self.assertNotIn('is running', words)
@@ -469,18 +469,18 @@ class EverydayKaijuFlow(AllowanceWorld):
     def test_not_known_is_never_all_free(self):
         words = self.page(EverydayDocker(log=search('2026-12-02T10:00:00')))
         self.assertIn('ninjacentral up to 2,000 of 2,000 up to 450 of 450 not known', words)
-        self.assertIn("Your everyday KaijuFlow is not counted: its log doesn't go back far enough.", words)
+        self.assertIn("Your everyday Codename: Kaiju is not counted: its log doesn't go back far enough.", words)
         self.assertNotIn('free', words)
 
     def test_not_running_still_counts_what_it_used_and_a_check_fits(self):
         words = self.page(EverydayDocker(state='exited', log=OLD + search('2026-12-02T10:00:00')))
-        self.assertIn('Your everyday KaijuFlow is counted too: 1 search, 0 downloads.', words)
+        self.assertIn('Your everyday Codename: Kaiju is counted too: 1 search, 0 downloads.', words)
         self.assertIn('Quick check ✓ Enough usage left', words)
         self.assertNotIn('is running', words)
 
     def test_not_running_and_not_known_fits_by_what_is_counted(self):
         words = self.page(EverydayDocker(state=None))
-        self.assertIn('Your everyday KaijuFlow is not counted: Docker has no log of it.', words)
+        self.assertIn('Your everyday Codename: Kaiju is not counted: Docker has no log of it.', words)
         self.assertIn('Quick check ✓ Enough usage left, going by what is counted', words)
         self.assertNotIn('free', words)
 

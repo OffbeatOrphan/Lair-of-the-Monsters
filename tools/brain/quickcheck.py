@@ -487,9 +487,9 @@ def _empty_list(steps, indexers=()):
         return NOTHING, f'indexers down: no switched-on indexer answered its search ({_and(down)})'
     f = next((s for s in steps if s.get('step') == 'list_filter'), None)
     if not f or f.get('results') is None:
-        return FAIL, "the list held no Source, and KaijuFlow's log has no list_filter line, so it is not shown that nothing would play"
+        return FAIL, "the list held no Source, and Codename: Kaiju's log has no list_filter line, so it is not shown that nothing would play"
     n, kept = f['results'], f.get('kept') or 0
-    why = (f"the list held no Source: KaijuFlow's search kept {n} Source{'' if n == 1 else 's'} and its filters "
+    why = (f"the list held no Source: Codename: Kaiju's search kept {n} Source{'' if n == 1 else 's'} and its filters "
            f"kept {kept or 'none'}")
     return NOTHING, why + (f'; {_and(down)} did not answer its search' if down else '')
 
@@ -529,7 +529,7 @@ def judge(visit, names=lambda: (), indexers=()):
         return {**out, 'outcome': outcome, 'why': why}
 
     if visit.get('list_status') != 200:
-        return end(FAIL, f"KaijuFlow's list did not come: {visit.get('note') or 'HTTP %s' % visit.get('list_status')}")
+        return end(FAIL, f"Codename: Kaiju's list did not come: {visit.get('note') or 'HTTP %s' % visit.get('list_status')}")
     if not visit.get('sources'):
         return end(*_empty_list(steps, indexers))
     if not visit.get('best'):
@@ -537,7 +537,7 @@ def judge(visit, names=lambda: (), indexers=()):
     if video:
         out['title_to_video'] = round(visit['list_s'] + play['first_byte_s'], 2) if visit.get('list_s') is not None else None
         if not played:
-            return end(FAIL, "video came, but KaijuFlow's log names no release played, so the right title cannot be told")
+            return end(FAIL, "video came, but Codename: Kaiju's log names no release played, so the right title cannot be told")
         ok, why = right_title(played['title'], visit['title'])
         unnamed = why.startswith('the name')  # by the label's own name: another name's why never shuts out the proofs below
         other = list(visit.get('asked_names') or [])
@@ -591,7 +591,7 @@ def judge(visit, names=lambda: (), indexers=()):
         return end(FAIL, no_video + reason)
     looked = len(checked)  # one play_check line per Source checked (its NZB), several Sources may share a name (#359)
     if looked >= visit['sources']:
-        return end(NOTHING, f"every Source KaijuFlow looked at failed its check ({looked} of {visit['sources']})")
+        return end(NOTHING, f"every Source Codename: Kaiju looked at failed its check ({looked} of {visit['sources']})")
     return end(FAIL, f"{no_video}, and only {looked} of {visit['sources']} Sources were checked")
 
 
@@ -979,7 +979,7 @@ def allowed_word_lines(outcomes):
         a = o.get('allowed_word')
         if not a:
             continue
-        sure = f"; KaijuFlow made it sure by: {a['proof']}" if a.get('proof') else ''
+        sure = f"; Codename: Kaiju made it sure by: {a['proof']}" if a.get('proof') else ''
         out.append(f"- `{a['word']}` ({a['where']}), offered by {o['label']}: {a['release']} played the right title (its video "
                    f"file {a['video']} fits{sure}). Added through normal review: the tag lists of both copies of the strict "
                    'rule (tools/brain/quickcheck.py, src/parsers/searchFlow.ts) and a row in tests/fixtures/release-names/table.tsv.')
@@ -1028,7 +1028,7 @@ def render_report(check, outcomes):
     v = check.get('version')
     if v:  # #558: a check on a Version's image names it, its commit and both fingerprints
         image = v.get('codename_kaiju') or v.get('kaijuflow')  # a check before #757 saved it under the old name
-        lines += [f"Version {v['version']}, commit {v['commit']}: KaijuFlow {image}, AltMount {v['altmount']}.", '']
+        lines += [f"Version {v['version']}, commit {v['commit']}: Codename: Kaiju {image}, AltMount {v['altmount']}.", '']
     if check.get('tvdb') == 'off':  # #399: a check may play without TVDB on purpose (testbed.py tvdb off)
         lines += ['TVDB was off for this check (testbed.py tvdb off): its plays looked titles up without TVDB; '
                   f'`{testbed.TVDB_ON}` puts the key back.', '']

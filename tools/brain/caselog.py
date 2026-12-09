@@ -624,7 +624,7 @@ def _add(d, cid, write):
         ref = _text(write, 'ref', 'a ticket is named by its number (#123) or its link')
         if not TICKET.match(ref):
             raise Refused('a ticket is named by its number (#123) or its link')
-        item = _note(log, 'tickets', {'ref': ref, 'fact': _text(write, 'fact', 'a ticket says what KaijuFlow should record')},
+        item = _note(log, 'tickets', {'ref': ref, 'fact': _text(write, 'fact', 'a ticket says what Codename: Kaiju should record')},
                      'agent')
         line = f"ticket {item['n']} written"
     elif kind == 'ask':

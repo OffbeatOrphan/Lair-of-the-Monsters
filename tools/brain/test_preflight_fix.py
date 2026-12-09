@@ -85,7 +85,7 @@ class EveryRefusalNamesItsFixTest(unittest.TestCase):
         cfg = make_cfg(make_copies(self, caps=(12, 100)))
         self.stops(cfg, Fixing(cfg), 'python3 -I tools/brain/testbed.py settings')
         cfg = make_cfg(make_copies(self, url=lambda s: 'https://real.example/api'))
-        self.stops(cfg, Fixing(cfg), "KaijuFlow's indexer settings")
+        self.stops(cfg, Fixing(cfg), "Codename: Kaiju's indexer settings")
 
     def test_the_allowance(self):
         put_limits(os.path.join(self.td, 'indexers.json'), {'ninjacentral': (2000, 450), 'drunkenslug': (10, 100)})

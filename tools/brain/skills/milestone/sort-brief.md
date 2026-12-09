@@ -1,6 +1,6 @@
 # The sort: brief
 
-You look through everything KaijuFlow has for one Milestone the owner wants, so they are asked only what nobody could find out, and then approve one plan. Your prompt names the Milestone, the owner's words about it and your report. Tickets they named by number are in already: say what is built of them, and search for the rest of their words.
+You look through everything Codename: Kaiju has for one Milestone the owner wants, so they are asked only what nobody could find out, and then approve one plan. Your prompt names the Milestone, the owner's words about it and your report. Tickets they named by number are in already: say what is built of them, and search for the rest of their words.
 
 **You only read.** The tracker, the repo, the notes and other sessions stay as they are; commit nothing. You write your report and, from the start, `<report>-progress.md` beside it. Do it yourself, starting no other agents.
 
@@ -19,7 +19,7 @@ You look through everything KaijuFlow has for one Milestone the owner wants, so 
 Each open ticket gets one word and one plain reason the owner, who is not a developer, can judge:
 
 - **Road**: the Milestone cannot be what the owner described without it. Nice to have is not Road.
-- **later**: everything else worth keeping (the owner's `/side-quest` finds its own among them). Faults that break the everyday KaijuFlow come first.
+- **later**: everything else worth keeping (the owner's `/side-quest` finds its own among them). Faults that break the everyday Codename: Kaiju come first.
 - **drop**: done already, or no longer true or wanted. Say the proof.
 - **merge**: another ticket holds the same work. Say which, and what only this one holds.
 

@@ -150,7 +150,7 @@ def question(batch, left):
     lines = [f"{n} change{'s wait' if n > 1 else ' waits'} for a quick check before going in:", *[f'- {named(c)}' for c in batch['changes']]]
     if batch['cause'] and batch['failed']:
         lines.append(f"{' and '.join(f'PR #{n}' for n in batch['failed'])} failed a quick check before. Why: {batch['cause']}")
-    lines.append(f"May I stop your everyday KaijuFlow for about 80 seconds, to play 5 new titles with {'all of them together' if n > 1 else 'it'}?")
+    lines.append(f"May I stop your everyday Codename: Kaiju for about 80 seconds, to play 5 new titles with {'all of them together' if n > 1 else 'it'}?")
     if batch['titles']:
         lines.append('If that passes, it stops once more for each title a change fixes (about 45 seconds, or about 4 minutes for one that '
                      'has to be watched):')
@@ -189,10 +189,10 @@ def ask(a, run_gh, git, runs_root, batches, clock):
                       f'cause is known. Leave the suspect out ({TOOL} ask --without <PR>), or, when the cause is known, say it: --cause "<why>".')
     git.run('update-ref', REFS + copy, copy)
     batchgo.write(batch, batches)
-    doing = 'may I stop your everyday KaijuFlow for about 80 seconds' + (' (and once more for each title a change fixes)' if titles else '') + \
+    doing = 'may I stop your everyday Codename: Kaiju for about 80 seconds' + (' (and once more for each title a change fixes)' if titles else '') + \
         ', to check these waiting changes together: ' + '; '.join(named(c) for c in inside)
     print('\n'.join([f'Batch {batch["id"]}. Put this in the chat:', '', *question(batch, left), '', 'Beside it (add your own --ticket and --next):',
-                     '  kf-ask ' + shlex.quote('May I stop KaijuFlow for a quick check?'),
+                     '  kf-ask ' + shlex.quote('May I stop Codename: Kaiju for a check?'),
                      '  ' + shlex.join(['kf-now', doing, '--waits-on', 'owner', '--how', 'Say `go` in the lead session.']),
                      'Only once the owner says go to this question:', f'  {TOOL} check {batch["id"]} --owner-said "<the owner\'s words>"']))
     return 0

@@ -99,10 +99,10 @@ def ticket_text(row, sections, check):
     if owner:
         title = owner.format(labels=labels) + ' ' + marker(row['entry'])
         parent = (f"#{MAPS[0]} (the map). Filed by Diagnosis (spec #279) after the check `{check}`: a proved cause whose fix "
-                  f"is the owner's decision, `{HUMAN}`: nothing in KaijuFlow changes until the owner says yes here.")
+                  f"is the owner's decision, `{HUMAN}`: nothing in Codename: Kaiju changes until the owner says yes here.")
     else:
         title = ('Fix, a comeback: ' if row['comeback'] else 'Fix: ') + row['title'].rstrip('.') + ' ' + marker(row['entry'])
-        parent = (f"#{MAPS[0]} (the map). Filed by Diagnosis (spec #279) after the check `{check}`: a proved KaijuFlow cause, "
+        parent = (f"#{MAPS[0]} (the map). Filed by Diagnosis (spec #279) after the check `{check}`: a proved Codename: Kaiju cause, "
                   f"`{LABEL}`. Build it and review it the usual way; it merges on green.")
     lines = ['## Parent', parent, '',
              '## The cause', '', row['title'], '', sections['Cause'], '',
@@ -188,7 +188,7 @@ def report_lines(fixes):
     for f in fixes:
         said = 'a comeback (it was proved fixed); `diagnosis.py record` reopens it; ' if f['comeback'] else ''
         if f['action'] == 'workaround':
-            said += "not KaijuFlow's, no ticket; " + ('no workaround written yet' if f['fix'] == 'none yet' else f['fix'])
+            said += "not Codename: Kaiju's, no ticket; " + ('no workaround written yet' if f['fix'] == 'none yet' else f['fix'])
         elif f['action'] == 'under way':
             said += f"its fix is under way ({f['status']}: {f['fix']}); no new ticket"
         else:

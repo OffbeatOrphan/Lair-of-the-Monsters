@@ -134,8 +134,8 @@ def page(model):
              '</section>']
     return '\n'.join([
         '<!doctype html>', '<html lang="en">', '<head>', '<meta charset="utf-8">',
-        '<meta name="viewport" content="width=device-width, initial-scale=1">', '<title>KaijuFlow Speed Check</title>',
-        f'<style>{STYLE}</style>', '</head>', '<body>', '<main>', '<p class="brand">KaijuFlow Speed Check · real-use checks</p>',
+        '<meta name="viewport" content="width=device-width, initial-scale=1">', '<title>Codename: Kaiju Speed Check</title>',
+        f'<style>{STYLE}</style>', '</head>', '<body>', '<main>', '<p class="brand">Codename: Kaiju Speed Check · real-use checks</p>',
         *body, '</main>', '</body>', '</html>', ''])
 
 

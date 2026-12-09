@@ -183,7 +183,7 @@ def look(snap):
         part('The allowance:', [f"{r['name']}: {r['search']['left']} of {r['search']['limit']} searches left, {r['download']['left']} of "
                                 f"{r['download']['limit']} downloads left" for r in allow['rows']], 'No switched-on indexer has limits.')
         if allow['everyday']['why']:
-            out.append(f"The everyday KaijuFlow's use is not counted: {allow['everyday']['why']}.")
+            out.append(f"The everyday Codename: Kaiju's use is not counted: {allow['everyday']['why']}.")
     part('Side quests:', [(f"{q['place']}. " if q['place'] else '') + line(q, f"Saved: {q['saved']}" if q.get('saved') else '', q['on']) for q in snap['side_quests']],
          'There is no side quest yet.')
     return '\n'.join(out)

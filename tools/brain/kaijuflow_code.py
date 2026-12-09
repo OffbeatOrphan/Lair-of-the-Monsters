@@ -19,10 +19,10 @@ def call(module, function, calls):
         r = subprocess.run(['node', '--import', 'tsx', '--input-type=module', '-e', script], cwd=REPO, input=json.dumps(calls),
                            capture_output=True, text=True, timeout=60, check=False)
     except (OSError, subprocess.TimeoutExpired) as e:
-        raise RuntimeError(f"KaijuFlow's {function} could not run: {e}") from e
+        raise RuntimeError(f"Codename: Kaiju's {function} could not run: {e}") from e
     if r.returncode != 0 and "Cannot find package 'tsx'" in r.stderr:
-        raise RuntimeError(f"KaijuFlow's {function} could not run: tsx could not load; "
+        raise RuntimeError(f"Codename: Kaiju's {function} could not run: tsx could not load; "
                            f"run `npm ci` in {REPO} first (tsx is a dev dependency)")
     if r.returncode != 0:
-        raise RuntimeError(f"KaijuFlow's {function} could not run: {(r.stderr or r.stdout).strip().splitlines()[-1:]}")
+        raise RuntimeError(f"Codename: Kaiju's {function} could not run: {(r.stderr or r.stdout).strip().splitlines()[-1:]}")
     return json.loads(r.stdout.strip().splitlines()[-1])

@@ -31,7 +31,7 @@ Use fabricated credentials and synthetic fixtures for testing. The things the sc
 
 - What a run is and how it is judged, and the words it uses: [tools/brain/docs/rules.md](tools/brain/docs/rules.md) and [GLOSSARY.md](GLOSSARY.md), "Measuring"; spec #183 replaced most of [ADR 0007](docs/adr/0007-speed-tests-play-as-at-home.md) (its amendment of 2026-11-20).
 - How a run is made: [tools/brain/RUNBOOK.md](tools/brain/RUNBOOK.md); the tools: [tools/brain/README.md](tools/brain/README.md).
-- The plan: spec [#58](https://github.com/ReyesPascal/KaijuFlow/issues/58); the speed-test build: spec [#159](https://github.com/ReyesPascal/KaijuFlow/issues/159); Codename: Kaiju with AltMount, fast and lean: spec [#183](https://github.com/ReyesPascal/KaijuFlow/issues/183) (the map since 2026-11-20).
+- The plan: spec [#58](https://github.com/OffbeatOrphan/Lair-of-the-Monsters/issues/58); the speed-test build: spec [#159](https://github.com/OffbeatOrphan/Lair-of-the-Monsters/issues/159); Codename: Kaiju with AltMount, fast and lean: spec [#183](https://github.com/OffbeatOrphan/Lair-of-the-Monsters/issues/183) (the map since 2026-11-20).
 - The latest results: the [Speed Check page](https://claude.ai/artifact/VUydiLAYH9gbJ63FtXk3qD).
 
 ## The dev switch

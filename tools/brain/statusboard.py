@@ -285,7 +285,7 @@ def board_html(snap):
 def page(snap, stamp=''):
     """The whole page from one snapshot: one HTML document, no outside files; no I/O."""
     return ('<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">'
-            '<meta name="viewport" content="width=device-width, initial-scale=1"><title>KaijuFlow status board</title>'
+            '<meta name="viewport" content="width=device-width, initial-scale=1"><title>Codename: Kaiju status board</title>'
             f'<style>{CSS}{PART_CSS}</style></head><body>{DEFS}<div id="board">{board_html(snap)}</div><div id="tip"></div>'
             + SCRIPT % json.dumps(stamp) + TIP_SCRIPT + '</body></html>')
 

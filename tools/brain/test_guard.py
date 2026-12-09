@@ -465,7 +465,7 @@ class CiStateTest(GuardCase):
 
     def test_runs_by_commit_are_refused_with_prwatch_named(self):
         for cmd in ('gh api "repos/{owner}/{repo}/actions/runs?head_sha=72693e2"',
-                    "gh api 'repos/ReyesPascal/KaijuFlow/actions/runs?branch=x&head_sha=72693e2' --jq '.total_count'",
+                    "gh api 'repos/OffbeatOrphan/Lair-of-the-Monsters/actions/runs?branch=x&head_sha=72693e2' --jq '.total_count'",
                     'gh api repos/{owner}/{repo}/actions/runs -f head_sha=72693e2 -X GET', 'gh api -X GET repos/o/r/actions/runs -F head_sha=abc',
                     'gh run list --commit 72693e2', 'gh run list -c 72693e2 --json status,conclusion', 'gh run list --commit=72693e2',
                     'n=$(gh run list -c abc --json databaseId -q length)', 'GH_REPO=o/r gh run list --commit 72693e2',

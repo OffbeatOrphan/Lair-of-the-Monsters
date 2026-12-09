@@ -65,12 +65,12 @@ class ApplyJsonCopyTest(unittest.TestCase):
         self.assertEqual(read(os.path.join(self.td, 'backups', backups[0])), self.before)  # the copy as it was
         self.assertTrue(backups[0].startswith('kaijuflow-') and backups[0].endswith('-config.json'), backups)
         lines = text.splitlines()
-        self.assertEqual(lines[0], f'KaijuFlow: config/config.json backed up to backups/{backups[0]}.')
+        self.assertEqual(lines[0], f'Codename: Kaiju: config/config.json backed up to backups/{backups[0]}.')
         self.assertEqual(lines[1:-1], [
-            'KaijuFlow: movieFilters.sortOrder: ["quality", "size", "language"] -> ["size", "quality", "language"]',
-            'KaijuFlow: movieFilters.maxFileSize: 3000 -> 9000',
-            'KaijuFlow: tvFilters.enabledSorts.language: false -> true'])
-        self.assertEqual(lines[-1], 'KaijuFlow: 3 settings changed in config/config.json.')
+            'Codename: Kaiju: movieFilters.sortOrder: ["quality", "size", "language"] -> ["size", "quality", "language"]',
+            'Codename: Kaiju: movieFilters.maxFileSize: 3000 -> 9000',
+            'Codename: Kaiju: tvFilters.enabledSorts.language: false -> true'])
+        self.assertEqual(lines[-1], 'Codename: Kaiju: 3 settings changed in config/config.json.')
         self.assertNotIn(SECRET, text)
 
     def test_every_other_setting_is_left_as_it_was_and_the_keys_stay_in_the_file(self):
@@ -89,21 +89,21 @@ class ApplyJsonCopyTest(unittest.TestCase):
         code, text = apply(td, 'kaijuflow', write_expected(self, [{'copies': ['kaijuflow'], 'settings': rules()}]))
         self.assertEqual(code, 0, text)
         self.assertEqual(text.splitlines()[1:], [
-            'KaijuFlow: tvFilters.rules: added',  # an empty list is no rule at all, as the preflight names it
-            'KaijuFlow: tvFilters.minFileSize: removed (was 5)',
-            'KaijuFlow: 2 settings changed in config/config.json.'])
+            'Codename: Kaiju: tvFilters.rules: added',  # an empty list is no rule at all, as the preflight names it
+            'Codename: Kaiju: tvFilters.minFileSize: removed (was 5)',
+            'Codename: Kaiju: 2 settings changed in config/config.json.'])
 
     def test_applied_twice_the_second_time_says_nothing_changed_and_writes_nothing(self):
         apply(self.td, 'kaijuflow', self.expected)
         once = read(self.path)
         code, text = apply(self.td, 'kaijuflow', self.expected)
-        self.assertEqual((code, text), (0, 'KaijuFlow: nothing changed; config/config.json already holds the expected settings.\n'))
+        self.assertEqual((code, text), (0, 'Codename: Kaiju: nothing changed; config/config.json already holds the expected settings.\n'))
         self.assertEqual(read(self.path), once)
         self.assertEqual(len(os.listdir(os.path.join(self.td, 'backups'))), 1)
 
     def test_a_copy_the_file_names_no_settings_for_is_refused(self):
         code, text = apply(self.td, 'altmount-kf', self.expected)
-        self.assertEqual((code, text), (1, 'Nothing applied: the expected settings file holds no settings for AltMount KaijuFlow.\n'))
+        self.assertEqual((code, text), (1, "Nothing applied: the expected settings file holds no settings for Codename: Kaiju's AltMount.\n"))
         code, text = apply(self.td, 'nzbdav', self.expected)
         self.assertEqual(code, 1)
         self.assertIn('nzbdav is not a test copy with a config file', text)
@@ -118,8 +118,8 @@ class ApplyBackupSwitchTest(unittest.TestCase):
         expected = write_expected(self, [{'copies': ['kaijuflow'], 'settings': {'indexers[DrunkenSlug].backup': True}}])
         code, text = apply(td, 'kaijuflow', expected)
         self.assertEqual(code, 0, text)
-        self.assertEqual(text.splitlines()[1:], ['KaijuFlow: indexers[DrunkenSlug].backup: added, true',
-                                                 'KaijuFlow: 1 setting changed in config/config.json.'])
+        self.assertEqual(text.splitlines()[1:], ['Codename: Kaiju: indexers[DrunkenSlug].backup: added, true',
+                                                 'Codename: Kaiju: 1 setting changed in config/config.json.'])
         data = json.loads(read(os.path.join(td, 'config/config.json')))
         self.assertEqual([(i['name'], i.get('backup')) for i in data['indexers']], [('NinjaCentral', None), ('DrunkenSlug', True), ('altHUB', None)])
         self.assertEqual(testbed.settings_report(td)['indexers']['kaijuflow'][1]['backup'], True)
@@ -152,17 +152,17 @@ class ApplyYamlCopyTest(unittest.TestCase):
         backups = os.listdir(os.path.join(self.td, 'backups'))
         self.assertEqual(read(os.path.join(self.td, 'backups', backups[0])), before)
         self.assertEqual(text.splitlines()[1:], [
-            'AltMount KaijuFlow: import.max_processor_workers: "2" -> "4"',
-            'AltMount KaijuFlow: streaming.max_prefetch: added, "8"',
-            'AltMount KaijuFlow: segment_cache.enabled: added, "true"',
-            'AltMount KaijuFlow: 3 settings changed in altmount-kf/config/config.yaml.'])
+            "Codename: Kaiju's AltMount: import.max_processor_workers: \"2\" -> \"4\"",
+            "Codename: Kaiju's AltMount: streaming.max_prefetch: added, \"8\"",
+            "Codename: Kaiju's AltMount: segment_cache.enabled: added, \"true\"",
+            "Codename: Kaiju's AltMount: 3 settings changed in altmount-kf/config/config.yaml."])
         after = br.flatten_yaml(read(self.yaml))
         self.assertEqual(testbed.outside_named(after, list(self.SETTINGS)), testbed.outside_named(br.flatten_yaml(before), list(self.SETTINGS)))
         self.assertEqual(read(self.yaml).count('password: ' + SECRET), before.count('password: ' + SECRET))
         self.assertNotIn(SECRET, text)
         self.assertEqual(brainrun.setting_differences(brainrun.load_expected_settings(self.expected), {'altmount-kf': after}), [])
         self.assertEqual(apply(self.td, 'altmount-kf', self.expected)[1],
-                         'AltMount KaijuFlow: nothing changed; altmount-kf/config/config.yaml already holds the expected settings.\n')
+                         "Codename: Kaiju's AltMount: nothing changed; altmount-kf/config/config.yaml already holds the expected settings.\n")
 
 
 class ApplyCommittedFileTest(unittest.TestCase):
@@ -175,8 +175,8 @@ class ApplyCommittedFileTest(unittest.TestCase):
         td = make_copies(self, kf_head_start=False, kf_rules=brainrun.load_expected_settings()[0]['settings'], backups=('drunkenslug',))
         code, text = apply(td, 'kaijuflow')
         self.assertEqual(code, 0, text)
-        self.assertEqual(text.splitlines()[1:], ['KaijuFlow: play.whenToResolve: "on-tile-selection" -> "on-results"',
-                                                 'KaijuFlow: 1 setting changed in config/config.json.'])
+        self.assertEqual(text.splitlines()[1:], ['Codename: Kaiju: play.whenToResolve: "on-tile-selection" -> "on-results"',
+                                                 'Codename: Kaiju: 1 setting changed in config/config.json.'])
         self.assertEqual(json.loads(read(os.path.join(td, 'config/config.json')))['play']['whenToResolve'], 'on-results')
 
     def test_after_applying_to_every_copy_the_preflight_finds_no_difference(self):

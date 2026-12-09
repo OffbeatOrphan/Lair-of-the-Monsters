@@ -56,6 +56,14 @@ class BackupTest(unittest.TestCase):
     def pushed(self, rel):
         return git(self.origin, 'show', f'HEAD:{rel}')
 
+    def test_with_no_notes_clone_it_names_the_notes_repo_by_its_new_address(self):
+        # go 4 of the split (#718): the notes repo is OffbeatOrphan/Lair-Notes; the folder keeps its name
+        r = self.backup(KF_NOTES=os.path.join(self.home, 'nowhere'))
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn('git clone https://github.com/OffbeatOrphan/Lair-Notes ', r.stderr)
+        self.assertNotIn('kaijuflow-notes', r.stderr.replace(self.home, ''))
+        self.assertNotIn('ReyesPascal', r.stderr)
+
     def test_a_new_check_folder_is_pushed_with_no_store_and_the_recordings_untouched(self):
         self.write('brain-runs/2026-11-25T100000Z-quick-check/report.md', 'Pass: 0 fails in 5 titles.\n')
         r = self.backup()

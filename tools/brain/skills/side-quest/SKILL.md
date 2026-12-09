@@ -21,7 +21,7 @@ Which branch:
 
 Run before offering a quest, before starting one, and at each checkpoint while building. `sq look` gives the facts, fresh each time. Name the files and parts the quest would change, then hold it against all four:
 
-1. **The same part of KaijuFlow.** An open step of the Road, a ticket under one, an open PR of the Road or an agent at work on one changes those files or that behaviour. Read the steps' tickets (`gh issue view <n> --json title,body,comments`, a spec's sub-issues too) and the PRs' files (`gh pr diff <n> --name-only`); titles alone don't settle it.
+1. **The same part of Codename: Kaiju.** An open step of the Road, a ticket under one, an open PR of the Road or an agent at work on one changes those files or that behaviour. Read the steps' tickets (`gh issue view <n> --json title,body,comments`, a spec's sub-issues too) and the PRs' files (`gh pr diff <n> --name-only`); titles alone don't settle it.
 2. **A busy machine.** The quest needs the test copies, a check or long test runs while a check runs or a step of the Road needs them.
 3. **The allowance.** The quest needs a check, a Drill-down or any indexer request, and what it would use is what the Road's next check needs. Use that is not known or not counted is a clash for such a quest.
 4. **An open decision.** A step of the Road that is a grilling, needs the owner or is not a ticket yet could change what the quest builds, or whether it is wanted.

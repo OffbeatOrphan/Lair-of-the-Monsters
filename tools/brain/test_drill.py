@@ -287,7 +287,7 @@ class ReopenedTest(unittest.TestCase):
         self.assertEqual(casebook.problems(self.book), [])
 
         # the fix did not hold: the report says how its new fix ticket is filed, and that files it
-        self.assertIn('`python3 -I tools/brain/diagnosis.py fix <this folder>` files the new fix ticket of a KaijuFlow '
+        self.assertIn('`python3 -I tools/brain/diagnosis.py fix <this folder>` files the new fix ticket of a Codename: Kaiju '
                       'cause reopened here', read(folder, 'report.md'))
         tracker = FakeTracker()
         [fix] = diagnosis.fix(folder, self.book, tracker)
@@ -343,7 +343,7 @@ class AcceptsNothingToPlayTest(unittest.TestCase):
 
     def test_nothing_to_play_alone_proves_fixed_an_entry_that_accepts_it_and_reopens_one_that_does_not(self):
         marks = self.marks()
-        why = ('The Witcher S01E01 had nothing to play (every Source KaijuFlow looked at failed its check (2 of 2)), '
+        why = ('The Witcher S01E01 had nothing to play (every Source Codename: Kaiju looked at failed its check (2 of 2)), '
                "accepted by unscramble-read-error's acceptance (evidence/01-the-witcher-s01e01)")
         self.assertEqual((marks['unscramble-read-error']['result'], marks['unscramble-read-error']['why']),
                          ('proved fixed', why))
@@ -438,7 +438,7 @@ class AcceptsNoSourceListedTest(unittest.TestCase):
 
     def test_an_empty_list_proves_fixed_an_entry_that_accepts_it_and_reopens_one_that_does_not(self):
         book, folder, marks = self.drill()
-        why = ("The Witcher S01E01 had nothing to play (the list held no Source: KaijuFlow's search kept 0 Sources and its "
+        why = ("The Witcher S01E01 had nothing to play (the list held no Source: Codename: Kaiju's search kept 0 Sources and its "
                "filters kept none), accepted by unscramble-read-error's acceptance (evidence/01-the-witcher-s01e01)")
         self.assertEqual((marks['unscramble-read-error']['result'], marks['unscramble-read-error']['why']), ('proved fixed', why))
         self.assertEqual(marks[self.OTHER]['result'], 'reopened')

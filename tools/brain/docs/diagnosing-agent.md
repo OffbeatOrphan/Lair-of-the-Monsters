@@ -30,7 +30,7 @@ When no Clue splits what is left, do one of these, then `pause` with it as `next
 
 - **research**: AltMount's source, Usenet and NNTP docs, past Case logs and the Casebook; you have the owner's standing go for gap research and for building or downloading the tools Diagnosis needs (downloads in their own folder, the untrusted-data rules apply). Write it as `research` (`used: true` once it shaped a hypothesis or a Clue).
 - **a new Clue**, only for a truly new question: add it to `tools/brain/clues.py` on a branch, try it on two real captures (cause present: yes; absent: no) in `test_diagnosis.py` or `test_clues.py`, and open a PR through review. Then `case run` it.
-- **a ticket for KaijuFlow to record a new fact** a Clue needs (a step-line field, a log tool): file it (`gh issue create`, label `ready-for-agent`, under the map #646) and write it as `ticket`.
+- **a ticket for Codename: Kaiju to record a new fact** a Clue needs (a step-line field, a log tool): file it (`gh issue create`, label `ready-for-agent`, under the map #646) and write it as `ticket`.
 - **the owner**, only for a live go the rules require ([When to check, and who says go](rules.md#when-to-check-and-who-says-go): a Stand-in replay of the title or a Drill-down needs none) or a login: write an `ask`, then tell them in one line with `~/.local/bin/kf-alert "<the line>"`.
 - **capture next time**: what a later check must keep so the case can be split, when nothing else can be done now.
 

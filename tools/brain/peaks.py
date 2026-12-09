@@ -115,7 +115,7 @@ class SignedPool(AltmountPool):
         self._token = None
         user_id = altmount_user(self._db_path, self._api_key)
         if not user_id:
-            raise RuntimeError("AltMount's database holds no user with KaijuFlow's API key")
+            raise RuntimeError("AltMount's database holds no user with Codename: Kaiju's API key")
         self._token = signed_token(self._secret, user_id)
 
 
@@ -162,8 +162,8 @@ def find_pool(test_dir):
     if own.get('username') and own.get('password'):
         return AltmountPool(cfg['altmountUrl'], own['username'], own['password']), None
     if not cfg.get('altmountApiKey'):
-        return None, ("KaijuFlow's config holds neither the AltMount user it made (altmountBuiltIn) nor an AltMount API key "
-                      "(altmountApiKey): set AltMount's API key in KaijuFlow's settings")
+        return None, ("Codename: Kaiju's config holds neither the AltMount user it made (altmountBuiltIn) nor an AltMount API key "
+                      "(altmountApiKey): set AltMount's API key in Codename: Kaiju's settings")
     secret = env_value(test_dir, 'JWT_SECRET')
     if not secret:
         return None, (f"the test folder's {ENV_FILE} holds no JWT_SECRET, the secret AltMount's test copy signs its logins with: "
@@ -180,8 +180,8 @@ def preflight_note(test_dir):
         return why and f"AltMount's connection peaks will not be recorded: {why}."
     if isinstance(pool, SignedPool) and not altmount_user(os.path.join(test_dir, TEMPLATE_DB), pool._api_key):
         return ("AltMount's connection peaks will not be recorded: "
-                f"{TEMPLATE_DB.replace(os.sep, '/')}, the AltMount database the reset puts back, holds no user with KaijuFlow's "
-                "AltMount API key (altmountApiKey): set KaijuFlow's altmountApiKey to its user's API key (AltMount's web UI shows it).")
+                f"{TEMPLATE_DB.replace(os.sep, '/')}, the AltMount database the reset puts back, holds no user with Codename: Kaiju's "
+                "AltMount API key (altmountApiKey): set Codename: Kaiju's altmountApiKey to its user's API key (AltMount's web UI shows it).")
     return None
 
 
@@ -294,17 +294,17 @@ def report_lines(peaks):
     """The report's section: both peaks per play and overall, and the plays whose Head start's checks ran during the stream."""
     out = ['## Connection peaks', '',
            "The most Usenet connections in use at once during each play, from its list request to the end of its video: "
-           "KaijuFlow's checks (its play_check lines, of its cap) and AltMount's whole pool (read every "
+           "Codename: Kaiju's checks (its play_check lines, of its cap) and AltMount's whole pool (read every "
            f"{POLL_S:g} s, of its max; an idle session counts for 2 min). Measuring only (#379, for #370).", '']
     plays = peaks.get('plays') or []
     if not plays:
         return out + ['None: no play.']
-    out += ['| Play | KaijuFlow checks | AltMount | Head start checks during the stream |', '|---|---|---|---|']
+    out += ['| Play | Codename: Kaiju checks | AltMount | Head start checks during the stream |', '|---|---|---|---|']
     for p in plays:
         out.append(f"| {p['label']} | {_cell(p['kaijuflow'], 'cap')} | {_cell(p['altmount'], 'max')} | "
                    f"{'yes' if p['overlap'] else 'no'} |")
     o = peaks.get('overall') or {}
-    out += ['', f"Overall: KaijuFlow checks {_cell(o.get('kaijuflow'), 'cap')}, AltMount "
+    out += ['', f"Overall: Codename: Kaiju checks {_cell(o.get('kaijuflow'), 'cap')}, AltMount "
                 f"{_cell(o.get('altmount'), 'max')}; {o.get('overlapped', 0)} of {br.plural(len(plays), 'play')} "
                 "had Head start checks during the stream."]
     return out

@@ -191,7 +191,7 @@ class QuickCheckPeaksTest(Fake):
         self.assertIn('| First Film | 3 of 8 | 9 of 20 | no |', report)
         self.assertIn('| Second Film | 6 of 8 | 14 of 20 | yes |', report)
         self.assertIn('| Old Film | not recorded | 2 of 20 | no |', report)
-        self.assertIn('Overall: KaijuFlow checks 6 of 8, AltMount 14 of 20; 1 of 5 plays had Head start checks during the stream.',
+        self.assertIn('Overall: Codename: Kaiju checks 6 of 8, AltMount 14 of 20; 1 of 5 plays had Head start checks during the stream.',
                       report)
         self.assertEqual(self.fake.logins, 1, 'one login for the whole check')
         self.assertNotIn(PASSWORD, read(os.path.join(folder, peaks.PEAKS_FILE)) + report)

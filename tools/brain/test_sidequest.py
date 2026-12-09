@@ -487,7 +487,7 @@ class Look(SideQuests):
         self.assertIn('not known: no key file', self.look(allowance=dict(s.ALLOWANCE, problem='no key file', rows=[])))
         self.assertIn('not known', self.look(allowance=None))
         unknown = dict(s.ALLOWANCE, everyday={'why': 'its log is gone', 'search': None, 'download': None})
-        self.assertIn("The everyday KaijuFlow's use is not counted", self.look(allowance=unknown))
+        self.assertIn("The everyday Codename: Kaiju's use is not counted", self.look(allowance=unknown))
 
     def test_each_number_is_the_one_in_the_box(self):  # #656: the owner types it
         for n, more in ((850, {}), (852, {'blocked_by': [(812, 'The token bucket', 'OPEN')]}), (854, {'assignees': [ME]}), (856, {})):

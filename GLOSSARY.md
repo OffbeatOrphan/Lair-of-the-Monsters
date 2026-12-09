@@ -1,25 +1,29 @@
-# KaijuFlow
+# Codename: Kaiju
 
-KaijuFlow is the owner's maintained fork of an upstream Usenet addon. It finds Usenet releases for a title, checks they are complete, and hands them to a backend that turns them into a playable video.
+Codename: Kaiju is the owner's maintained fork of an upstream Usenet addon. It finds Usenet releases for a title, checks they are complete, and hands them to a backend that turns them into a playable video.
 
 ## Language
 
-**KaijuFlow**:
-The owner's maintained fork of the upstream addon at v1.4.1, continued because the original is no longer maintained.
-_Avoid_: KF (in docs), UU fork
+**Codename: Kaiju**:
+The owner's maintained fork of the upstream addon at v1.4.1, continued because the original is no longer maintained. It was called KaijuFlow until the split (#718): the same app. That old name stays only for the past and in folder names (`~/code/KaijuFlow`, `~/kaijuflow-notes`).
+_Avoid_: KaijuFlow (for the app today), KF (in docs), UU fork
+
+**Lair**:
+The owner's private home repo, `OffbeatOrphan/Lair-of-the-Monsters`: the app's code with everything only its making needs (the speed-check and agent tools, the agent pages, the tickets and pull requests). The app's public repo, `OffbeatOrphan/Codename-Kaiju`, gets a clean copy of the app from it and nothing else. Its notes are in a second private repo, `OffbeatOrphan/Lair-Notes`. Both were renamed in the split (#718); their folders keep their old names.
+_Avoid_: the KaijuFlow repo, the home repo (in docs)
 
 **Upstream**:
-The original project at v1.4.1, which KaijuFlow was forked from and no longer tracks (its own files: `docs/upstream/`). KaijuFlow carries none of its names or branding (#340).
-_Avoid_: upstream's name (when you mean KaijuFlow), original
+The original project at v1.4.1, which Codename: Kaiju was forked from and no longer tracks (its own files: `docs/upstream/`). Codename: Kaiju carries none of its names or branding (#340).
+_Avoid_: upstream's name (when you mean Codename: Kaiju), original
 
 ### Versions and the Beta
 
 **Version**:
-One numbered KaijuFlow, checked against the bar the owner sets for it alone and published on GitHub only by the owner, which the Installer installs and the Updater moves to; the Beta is 0.1.0 (from #484, #492; ADR 0018).
+One numbered Codename: Kaiju, checked against the bar the owner sets for it alone and published on GitHub only by the owner, which the Installer installs and the Updater moves to; the Beta is 0.1.0 (from #484, #492; ADR 0018).
 _Avoid_: release (a Release is one upload of a title), build, drop
 
 **Test Version**:
-A Version numbered as a test (`0.1.0-test.1`) and published as a GitHub pre-release, only to prove the Installer and the Updater on a blank test machine, and never offered by the Updater to an everyday KaijuFlow (from #492).
+A Version numbered as a test (`0.1.0-test.1`) and published as a GitHub pre-release, only to prove the Installer and the Updater on a blank test machine, and never offered by the Updater to an everyday Codename: Kaiju (from #492).
 _Avoid_: beta (that is the first real Version), preview, nightly
 
 **Dev switch**:
@@ -27,19 +31,19 @@ The one setting that turns on what only development needs: Diagnosis's recording
 _Avoid_: debug mode, developer options
 
 **Installer**:
-What puts a Version of KaijuFlow, with its AltMount, on a Linux computer from one command copied from the Version's Release page, once, using the Docker already there (from #484; ADR 0016).
-_Avoid_: auto-installer (upstream's scripts), setup (that is first-time setup inside KaijuFlow)
+What puts a Version of Codename: Kaiju, with its AltMount, on a Linux computer from one command copied from the Version's Release page, once, using the Docker already there (from #484; ADR 0016).
+_Avoid_: auto-installer (upstream's scripts), setup (that is first-time setup inside Codename: Kaiju)
 
 **Updater**:
-What tells the owner a newer Version is out and, when the owner clicks, moves KaijuFlow and its AltMount to it, keeping their settings and going back by itself when the new Version fails its check (from #484; ADR 0017).
+What tells the owner a newer Version is out and, when the owner clicks, moves Codename: Kaiju and its AltMount to it, keeping their settings and going back by itself when the new Version fails its check (from #484; ADR 0017).
 _Avoid_: upgrade script, auto-update (when it asks first)
 
 **Kaiju Version Helper**:
-The small service the Installer sets up on the laptop, outside Docker, run as root from a program only an administrator can change; "the helper" for short. It tells KaijuFlow the laptop's address, keeps the laptop awake while a video plays, and looks for a newer Version when it starts and every 6 hours, reading only the few fixed files KaijuFlow leaves for it, as data (ADR 0016, ADR 0017). Every Version carries its own, which does the update to that Version, tested on a blank machine before the Version is published.
+The small service the Installer sets up on the laptop, outside Docker, run as root from a program only an administrator can change; "the helper" for short. It tells Codename: Kaiju the laptop's address, keeps the laptop awake while a video plays, and looks for a newer Version when it starts and every 6 hours, reading only the few fixed files Codename: Kaiju leaves for it, as data (ADR 0016, ADR 0017). Every Version carries its own, which does the update to that Version, tested on a blank machine before the Version is published.
 _Avoid_: daemon, sidecar (it is not a container), updater (the Updater is the whole feature)
 
 **Rescue program**:
-The second small program on the laptop, beside the Kaiju Version Helper, which does no internet work: it puts the last working helper back when a new one does not work, and swaps in a helper KaijuFlow fetched when the owner's signature is right (ADR 0017).
+The second small program on the laptop, beside the Kaiju Version Helper, which does no internet work: it puts the last working helper back when a new one does not work, and swaps in a helper Codename: Kaiju fetched when the owner's signature is right (ADR 0017).
 _Avoid_: second helper, watchdog
 
 **Beta**:
@@ -47,7 +51,7 @@ The first Version the owner installs from GitHub with the Installer and uses eve
 _Avoid_: release candidate, v1, "beta" for a test image
 
 **Milestone**:
-A destination the owner picks for KaijuFlow, such as the Beta. One is current at a time; the owner can switch at any moment, by their yes to one plan, which pauses an unfinished one. It is finished when its Done list is met and the owner confirms it, even with tickets left over.
+A destination the owner picks for Codename: Kaiju, such as the Beta. One is current at a time; the owner can switch at any moment, by their yes to one plan, which pauses an unfinished one. It is finished when its Done list is met and the owner confirms it, even with tickets left over.
 _Avoid_: goal, target, release (a Release is one upload of a title)
 
 **Done list**:
@@ -59,7 +63,7 @@ Said of a problem that is proved to stop a line of the current Milestone's Done 
 _Avoid_: "critical" for a matter of taste, or for a fault that breaks no line of the Done list
 
 **Road**:
-The work, in build order, that takes KaijuFlow from today to the current Milestone: drawn by its map, shown first on the status board (from #484).
+The work, in build order, that takes Codename: Kaiju from today to the current Milestone: drawn by its map, shown first on the status board (from #484).
 _Avoid_: roadmap, plan, backlog
 
 **Path**:
@@ -97,10 +101,10 @@ _Avoid_: result, release (when you mean one indexer's copy), NZB (when you mean 
 
 **Release**:
 One upload of a title, found as one Source on each indexer that has it. The list shows a Release once, and the Health check checks it once; when one indexer's NZB cannot be fetched, the Release's Source on another indexer is used.
-_Avoid_: duplicate, copy, release (when you mean a published KaijuFlow: that is a Version)
+_Avoid_: duplicate, copy, release (when you mean a published Codename: Kaiju, that is a Version)
 
 **Indexer**:
-A Newznab site the owner added to KaijuFlow with its own address and key, which KaijuFlow asks directly for Sources. Every indexer is one the owner holds: KaijuFlow takes no indexers from another app and searches through no other service.
+A Newznab site the owner added to Codename: Kaiju with its own address and key, which Codename: Kaiju asks directly for Sources. Every indexer is one the owner holds: Codename: Kaiju takes no indexers from another app and searches through no other service.
 _Avoid_: index manager, synced indexer, Prowlarr, NZBHydra, EasyNews
 
 **Backup indexer**:
@@ -112,7 +116,7 @@ A Source that passed the Health check, so its articles are believed to be availa
 _Avoid_: verified result, good source
 
 **Unchecked Source**:
-A Source no health check has looked at yet. It is neither healthy nor dead, and KaijuFlow never hands one to the Backend: a Source is checked before it is played.
+A Source no health check has looked at yet. It is neither healthy nor dead, and Codename: Kaiju never hands one to the Backend: a Source is checked before it is played.
 _Avoid_: kept result, passed (when it was never checked)
 
 **Stream**:
@@ -120,27 +124,27 @@ The playable link a Backend produced for one Source.
 _Avoid_: tile, source (when you mean the link)
 
 **Backend**:
-A separate service that takes one Source, prepares it, and serves its video file to the Player. AltMount is KaijuFlow's only Backend.
+A separate service that takes one Source, prepares it, and serves its video file to the Player. AltMount is Codename: Kaiju's only Backend.
 _Avoid_: streamer, engine, provider (providers are Usenet servers)
 
 **Player**:
-An app that asks KaijuFlow for a title's list and plays its Streams: Stremio, or another app that speaks its addon protocol. "Stremio" is written only where Stremio's own behaviour is meant.
+An app that asks Codename: Kaiju for a title's list and plays its Streams: Stremio, or another app that speaks its addon protocol. "Stremio" is written only where Stremio's own behaviour is meant.
 _Avoid_: Platter (briefly its name on 2026-12-02), client, Stremio (when any Player is meant)
 
 **Showing**:
-One press, of Pulse Hunt or of a list entry, from the press until its video arrives or it fails. Its **start** is the moment the video arrives. Only the noun changed (2026-12-02): KaijuFlow still *plays* a Source, and a viewer *plays* a title.
+One press, of Pulse Hunt or of a list entry, from the press until its video arrives or it fails. Its **start** is the moment the video arrives. Only the noun changed (2026-12-02): Codename: Kaiju still *plays* a Source, and a viewer *plays* a title.
 _Avoid_: play (the noun), playback, stream (a Stream is the link), screening (it also means checking)
 
 **Cinema Street**:
-KaijuFlow's own address that every list entry and Pulse Hunt point at (`/play/stream/...`, and `/play/v` for the video bytes; the address in the code stays `/play/`): it hands the Source to the Backend and delivers the video. Called the Play route from #200 until 2026-12-02; before that it carried NzbDAV's name.
+Codename: Kaiju's own address that every list entry and Pulse Hunt point at (`/play/stream/...`, and `/play/v` for the video bytes; the address in the code stays `/play/`): it hands the Source to the Backend and delivers the video. Called the Play route from #200 until 2026-12-02; before that it carried NzbDAV's name.
 _Avoid_: Play route, nzbdav route, stream proxy (unqualified)
 
 **Delivery**:
-How Cinema Street gets the video to the Player: through KaijuFlow's own buffer, by a redirect to its video route `/play/v` (the inline path, used only with Regeneration off, went with #332). There is one way and no setting (#334: `pipe` and `direct`, the `playDeliveryMethod` setting and both buffer sizes were deleted); KaijuFlow always plays through the Backend. The UI never names it.
+How Cinema Street gets the video to the Player: through Codename: Kaiju's own buffer, by a redirect to its video route `/play/v` (the inline path, used only with Regeneration off, went with #332). There is one way and no setting (#334: `pipe` and `direct`, the `playDeliveryMethod` setting and both buffer sizes were deleted); Codename: Kaiju always plays through the Backend. The UI never names it.
 _Avoid_: delivery method, streaming method, streaming mode, proxy (as a choice)
 
 **Parity**:
-The bar a Backend's path through KaijuFlow must meet, tested by the shared Parity scenarios against the fake AltMount: a good Source plays, seeking works, and a Source that fails shows the failure video and is not offered again. (It began as "plays like NzbDAV" when NzbDAV was the reference Backend.)
+The bar a Backend's path through Codename: Kaiju must meet, tested by the shared Parity scenarios against the fake AltMount: a good Source plays, seeking works, and a Source that fails shows the failure video and is not offered again. (It began as "plays like NzbDAV" when NzbDAV was the reference Backend.)
 _Avoid_: compatibility, support (unqualified)
 
 ### Preparing a Source
@@ -154,11 +158,11 @@ Renaming the parts of a Scrambled RAR set into a normal RAR volume series in the
 _Avoid_: reorder, repair, fix names
 
 **Auto-queue** (deleted, #226):
-KaijuFlow preparing the Healthy Sources of a list on the Backend in the background, right after the list was built and before any showing (setting `autoQueueMode`: the top one, all of them, or off). Deleted in #226 with its setting and UI control; an old config's `autoQueueMode` is dropped at startup. Head start replaces it (owner, 2026-11-20).
+Codename: Kaiju preparing the Healthy Sources of a list on the Backend in the background, right after the list was built and before any showing (setting `autoQueueMode`: the top one, all of them, or off). Deleted in #226 with its setting and UI control; an old config's `autoQueueMode` is dropped at startup. Head start replaces it (owner, 2026-11-20).
 _Avoid_: pre-warm, preload, prefetch
 
 **Entry style**:
-How each entry of KaijuFlow's stream list reads in a player: one of three ready-made styles, set on the Results page (#337). Detailed (the default) gives the title, then a line each for the language, codec and size, HDR and audio, and group, indexer and age; Compact gives two short lines; Release name gives the release's own name, then its size and indexer. Pulse Hunt reads the same in every style. It replaced upstream's drag-to-build stream display; an old layout loads as its nearest style.
+How each entry of Codename: Kaiju's stream list reads in a player: one of three ready-made styles, set on the Results page (#337). Detailed (the default) gives the title, then a line each for the language, codec and size, HDR and audio, and group, indexer and age; Compact gives two short lines; Release name gives the release's own name, then its size and indexer. Pulse Hunt reads the same in every style. It replaced upstream's drag-to-build stream display; an old layout loads as its nearest style.
 _Avoid_: stream display, display config, format, template
 
 **Head start**:
@@ -166,11 +170,11 @@ The Health check of Pulse Hunt's Sources and the prepare of the first Healthy on
 _Avoid_: prefetch, pre-warm, auto-queue
 
 **Health check**:
-The check of a Source picked to be tried (by the Head start, a press of Pulse Hunt, or a click on an entry) after the list has already gone out; a Source is played only if it passes. The list goes out at once, unchecked. KaijuFlow's only health check: it replaced checking the list before it is shown (the list-time Smart and Fixed checks, deleted in #191), and no setting turns it off. Called the Play-time check until 2026-12-02 (`playTimeCheck.ts` in the code until the rename ticket, #452).
+The check of a Source picked to be tried (by the Head start, a press of Pulse Hunt, or a click on an entry) after the list has already gone out; a Source is played only if it passes. The list goes out at once, unchecked. Codename: Kaiju's only health check: it replaced checking the list before it is shown (the list-time Smart and Fixed checks, deleted in #191), and no setting turns it off. Called the Play-time check until 2026-12-02 (`playTimeCheck.ts` in the code until the rename ticket, #452).
 _Avoid_: Play-time check, lazy check, on-demand check, deferred check, list-time check (deleted)
 
 **Pulse Hunt**:
-The entry on top of KaijuFlow's stream list, named "Pulse Hunt" with the description "Codename: Kaiju plays the first Source with a pulse", that plays the first Healthy Source of the list (or one below it, when that is its Gemini or its NZB is 15 s late: see Hunt), found by the Health check a few Sources at a time from the top down until one is healthy or the list runs out, rather than one chosen Source. Its way down the list is its **Hunt**. The Hunt tries the sure Sources first, then the maybes, each group in list order (Search Flow, #282); the list a viewer sees keeps its own sort. Named "KaijuFlow ▶ Best" until the settings UI redo, then "KaijuFlow ▶ Play" (the Play entry) until 2026-12-02; the button a viewer sees changed with the new app name (#758), the words in the code change with #452.
+The entry on top of Codename: Kaiju's stream list, named "Pulse Hunt" with the description "Codename: Kaiju plays the first Source with a pulse", that plays the first Healthy Source of the list (or one below it, when that is its Gemini or its NZB is 15 s late: see Hunt), found by the Health check a few Sources at a time from the top down until one is healthy or the list runs out, rather than one chosen Source. Its way down the list is its **Hunt**. The Hunt tries the sure Sources first, then the maybes, each group in list order (Search Flow, #282); the list a viewer sees keeps its own sort. Named "KaijuFlow ▶ Best" until the settings UI redo, then "KaijuFlow ▶ Play" (the Play entry) until 2026-12-02; the button a viewer sees changed with the new app name (#758), the words in the code change with #452.
 _Avoid_: Play entry, Play (the button), Best entry, Best (it read as "highest quality" when it means "the first that works"), auto entry, smart pick, top pick (the top pick is the first Source of a list), upstream's name for it and its settings (no umbrella name replaces it)
 
 **Hunt**:
@@ -182,7 +186,7 @@ A ready Source no worse than one above it in the Hunt, which plays at once inste
 _Avoid_: twin, equivalent, comparable release, duplicate (the same upload on two indexers is one Release)
 
 **Try it**:
-Setup's last step before Install: a showing with no Player, as a press of Pulse Hunt would be (#391). KaijuFlow searches a well-known film (The Super Mario Bros. Movie, 2023: long lists on every indexer, family-friendly) by itself, as a Player's list would (#449), hunts down that list with Pulse Hunt's own Hunt (a few Sources at a time, sure first, the same 30 grabs and refusing-indexer skip, no resolution band), hands the first healthy Source to AltMount and waits for its video's first bytes, hunting on when AltMount refuses one. It says only what it proved: the video arrived, in how many seconds of its own (press to video, no Player's list counted), from which Source (its place in the list the Player gets, or a backup indexer's) and how many the hunt skipped above it (failed, or passed by for a refusing indexer); it fails only when Pulse Hunt would, with Pulse Hunt's words (the reason a Player's press records), and a hunt that ends in an error is said as an error. Past the Slow showing's 60 s the page says it is still waiting; a video that then arrives passes, named slow. It is seen as any showing: the Status page shows it, Search memory learns from it, its dead and ready marks are kept, and its step lines are a showing's, marked as Try it's (`by: "try-it"`). It is setup's only: nothing in search or showing calls it. It searched The Matrix (1999) and checked only the top Source until #391.
+Setup's last step before Install: a showing with no Player, as a press of Pulse Hunt would be (#391). Codename: Kaiju searches a well-known film (The Super Mario Bros. Movie, 2023: long lists on every indexer, family-friendly) by itself, as a Player's list would (#449), hunts down that list with Pulse Hunt's own Hunt (a few Sources at a time, sure first, the same 30 grabs and refusing-indexer skip, no resolution band), hands the first healthy Source to AltMount and waits for its video's first bytes, hunting on when AltMount refuses one. It says only what it proved: the video arrived, in how many seconds of its own (press to video, no Player's list counted), from which Source (its place in the list the Player gets, or a backup indexer's) and how many the hunt skipped above it (failed, or passed by for a refusing indexer); it fails only when Pulse Hunt would, with Pulse Hunt's words (the reason a Player's press records), and a hunt that ends in an error is said as an error. Past the Slow showing's 60 s the page says it is still waiting; a video that then arrives passes, named slow. It is seen as any showing: the Status page shows it, Search memory learns from it, its dead and ready marks are kept, and its step lines are a showing's, marked as Try it's (`by: "try-it"`). It is setup's only: nothing in search or showing calls it. It searched The Matrix (1999) and checked only the top Source until #391.
 _Avoid_: test play, demo, smoke test
 
 **Escape**:
@@ -198,7 +202,7 @@ What a showing of a list is for: the title's type, season, episode, aired date a
 _Avoid_: Play context, play params, episode info, session data
 
 **Source memory**:
-What KaijuFlow remembers of Sources across showings and restarts: the ready ones (the Backend made their video, so a later showing reuses it) and the dead ones (bad Sources, ADR 0004, kept out of lists and hunts). A showing remembers what it learned and recalls a Source as its showing context asks for it; the memory alone decides how a Source is keyed, so a Source remembered by one showing is found by another for the same episode, a dated one included (#247). A dead mark is the Source's for every episode when its link is gone or the check blocked it, otherwise its episode's, unless a season pack fails whole before any episode of it played. A dead mark on a Release covers its Source on every indexer, except a link one indexer says is gone, which is that Source's alone (#300).
+What Codename: Kaiju remembers of Sources across showings and restarts: the ready ones (the Backend made their video, so a later showing reuses it) and the dead ones (bad Sources, ADR 0004, kept out of lists and hunts). A showing remembers what it learned and recalls a Source as its showing context asks for it; the memory alone decides how a Source is keyed, so a Source remembered by one showing is found by another for the same episode, a dated one included (#247). A dead mark is the Source's for every episode when its link is gone or the check blocked it, otherwise its episode's, unless a season pack fails whole before any episode of it played. A dead mark on a Release covers its Source on every indexer, except a link one indexer says is gone, which is that Source's alone (#300).
 _Avoid_: NZB database, healthy cache, stream cache (the prepares under way)
 
 **Disc image**:
@@ -216,19 +220,19 @@ A later showing of a Source the Backend already holds, so the video starts from 
 _Avoid_: cached play, repeat play
 
 **Side**:
-One setup that is played in a timed run: KaijuFlow with its AltMount, or the same with one page asked of each indexer. Earlier runs also had upstream and AltMount direct as sides.
+One setup that is played in a timed run: Codename: Kaiju with its AltMount, or the same with one page asked of each indexer. Earlier runs also had upstream and AltMount direct as sides.
 _Avoid_: variant, candidate, contestant
 
 **AltMount direct**:
-The setup where the player gets its Streams from AltMount itself, with no KaijuFlow or upstream in front of it. A side of earlier runs only; KaijuFlow's runs no longer play it.
+The setup where the player gets its Streams from AltMount itself, with no Codename: Kaiju or upstream in front of it. A side of earlier runs only; Codename: Kaiju's runs no longer play it.
 _Avoid_: AltMount's own addon, addon, AltMount alone
 
 **Short run** (retired by ADR 0010):
-A timed run that is not the full plan: without KaijuFlow's own pass, one round instead of two, or fewer titles than the list, for a quick check while tuning. It says what it played, and it is never a baseline or a previous run.
+A timed run that is not the full plan: without Codename: Kaiju's own pass, one round instead of two, or fewer titles than the list, for a quick check while tuning. It says what it played, and it is never a baseline or a previous run.
 _Avoid_: partial run, quick run
 
 **Pass** (retired by ADR 0010):
-The sides that are played together, title by title in turn, through every round, with a reset of their test copies before each cold round. A timed run has a pass of KaijuFlow and, with the one-page side, a pass of that side after it. A record command's pass is one cold and one warm round, followed by its proof replay.
+The sides that are played together, title by title in turn, through every round, with a reset of their test copies before each cold round. A timed run has a pass of Codename: Kaiju and, with the one-page side, a pass of that side after it. A record command's pass is one cold and one warm round, followed by its proof replay.
 _Avoid_: batch, phase (cold or warm is the phase)
 
 **Browse pause**:
@@ -237,14 +241,14 @@ _Avoid_: think time, settle (the settle was the pause after a play, retired with
 
 **CPU probe**:
 A short fixed piece of single-thread work (about 1 s on Brain plugged in) that a check's preflight times before the check starts, the same work every check, so a check whose CPU was slower says so. It judges nothing; the check keeps it in `meta.json` (`machine`), and no check is held against an earlier one's (ADR 0010). Format in `tools/brain/docs/formats.md`.
-_Avoid_: benchmark (it measures the machine, not KaijuFlow)
+_Avoid_: benchmark (it measures the machine, not Codename: Kaiju)
 
 **Round** (retired by ADR 0010):
 Every title played once, cold or warm, on every side of a pass. A timed run plays four rounds: cold, warm, cold, warm. A side's figures for a round are made of its own showings in it; the time a round takes covers every side of the pass.
 _Avoid_: iteration, lap
 
 **Top pick**:
-The first Source in a side's list for a title. Two top picks are the same Source when their sizes match. A round plays the first entry of a side's list: the top pick, or on KaijuFlow's list (since #190) Pulse Hunt above it, which plays the first Healthy Source. Video that arrives only after an import failed (the played entry's own, or with Pulse Hunt a checked Source that AltMount refused) is a showing that regenerated (Regeneration).
+The first Source in a side's list for a title. Two top picks are the same Source when their sizes match. A round plays the first entry of a side's list: the top pick, or on Codename: Kaiju's list (since #190) Pulse Hunt above it, which plays the first Healthy Source. Video that arrives only after an import failed (the played entry's own, or with Pulse Hunt a checked Source that AltMount refused) is a showing that regenerated (Regeneration).
 _Avoid_: first result, winner
 
 **Fail**:
@@ -252,11 +256,11 @@ A showing that gives no video: the viewer presses Pulse Hunt or an entry and get
 _Avoid_: miss (a check miss is a Source the Health check passed that the Backend then refused, counted apart), error
 
 **Nothing to show**:
-A title for which no indexer KaijuFlow asks has a Source the Backend can stream, shown to the viewer as such. It is not a fail, but it counts only once it is shown that no Source would have played; a Source that would have played but was marked dead or never reached makes it a fail. Called Nothing to play until 2026-12-02. The rule is in `tools/brain/docs/rules.md` ("What is reported but is not a fail").
+A title for which no indexer Codename: Kaiju asks has a Source the Backend can stream, shown to the viewer as such. It is not a fail, but it counts only once it is shown that no Source would have played; a Source that would have played but was marked dead or never reached makes it a fail. Called Nothing to play until 2026-12-02. The rule is in `tools/brain/docs/rules.md` ("What is reported but is not a fail").
 _Avoid_: Nothing to play, no results (search may have found Sources that are all dead), fail (when nothing could play)
 
 **Real-use check**:
-A check that plays the way a viewer watches: new titles each time, the live indexers, one cold showing per title (Regeneration allowed), watched for a while after the video starts, with browsing, searching and changing one's mind between showings. It is the main measure of KaijuFlow; it is judged on its totals, never title by title.
+A check that plays the way a viewer watches: new titles each time, the live indexers, one cold showing per title (Regeneration allowed), watched for a while after the video starts, with browsing, searching and changing one's mind between showings. It is the main measure of Codename: Kaiju; it is judged on its totals, never title by title.
 _Avoid_: speed test, tuning test (both replay a Recording), soak test
 
 **Quick check**:
@@ -264,7 +268,7 @@ A real-use check of 5 new titles, cold, ended as soon as each video starts: a fa
 _Avoid_: smoke test, short run (a short run replays a Recording)
 
 **Full check**:
-A real-use check of 20 new titles (half popular, half rare or older, about half TV episodes with some Next-episode showings), each watched for a few minutes with a seek into the middle, with a viewer's browsing between showings: the one that shows KaijuFlow really works. Run with `brainrun.py check --full`; its rules are in `tools/brain/docs/rules.md` ("How a title is watched", "How a full check browses").
+A real-use check of 20 new titles (half popular, half rare or older, about half TV episodes with some Next-episode showings), each watched for a few minutes with a seek into the middle, with a viewer's browsing between showings: the one that shows Codename: Kaiju really works. Run with `brainrun.py check --full`; its rules are in `tools/brain/docs/rules.md` ("How a title is watched", "How a full check browses").
 _Avoid_: long run, soak test
 
 **Drill-down**:
@@ -280,11 +284,11 @@ A showing whose video arrives, but more than 60 s after the press, when a viewer
 _Avoid_: Slow play, fail (video arrived), timeout
 
 **Next-episode showing**:
-A showing of a TV episode whose Source KaijuFlow already prepared for an earlier episode, as a viewer watching on gets. It is reported apart from fresh showings, since it starts partly warm. Called a Next-episode play until 2026-12-02.
+A showing of a TV episode whose Source Codename: Kaiju already prepared for an earlier episode, as a viewer watching on gets. It is reported apart from fresh showings, since it starts partly warm. Called a Next-episode play until 2026-12-02.
 _Avoid_: Next-episode play, warm start (a warm start is the same Source and episode again), binge play
 
 **Previous run** (retired by ADR 0010):
-The run a run of KaijuFlow is judged against: the newest earlier finished run on the same Recording, not archived, not short and not marked never compared with. Per list, fails first, then the cold title to video, each better, same or worse; the change is **kept** when the fails are not higher and the cold title to video is not slower, otherwise **not kept**. Each list also shows its warm title to video, its fallbacks and their extra seconds against the previous run's, which never change the verdict. A run that was stopped or is short is not judged. The rule is archived in `tools/brain/archive/rules-retired.md` ("Judged against the previous run").
+The run a run of Codename: Kaiju is judged against: the newest earlier finished run on the same Recording, not archived, not short and not marked never compared with. Per list, fails first, then the cold title to video, each better, same or worse; the change is **kept** when the fails are not higher and the cold title to video is not slower, otherwise **not kept**. Each list also shows its warm title to video, its fallbacks and their extra seconds against the previous run's, which never change the verdict. A run that was stopped or is short is not judged. The rule is archived in `tools/brain/archive/rules-retired.md` ("Judged against the previous run").
 _Avoid_: baseline (the baseline is one run; the previous run moves on with every run), last run (it may be on another recording)
 
 **Title to video**:
@@ -300,11 +304,11 @@ A title list of the kinds where dead Sources are common (older releases, titles 
 _Avoid_: stress list, fail list
 
 **Speed test** (retired by ADR 0010):
-A timed run on an easy list and a hard list drawn from the pool, titles KaijuFlow has not played before. The first speed test that works is the baseline.
+A timed run on an easy list and a hard list drawn from the pool, titles Codename: Kaiju has not played before. The first speed test that works is the baseline.
 _Avoid_: baseline, benchmark
 
 **Tuning test** (retired by ADR 0010):
-A timed run that plays a title list again, so a change to KaijuFlow or its AltMount can be judged against the run before it on the same titles.
+A timed run that plays a title list again, so a change to Codename: Kaiju or its AltMount can be judged against the run before it on the same titles.
 _Avoid_: speed test (when the titles are reused), rerun
 
 **Grouped run** (retired by ADR 0010):
@@ -312,7 +316,7 @@ A tuning test that carries several changes at once and is judged as one against 
 _Avoid_: batch run, combined test
 
 **Target**:
-A goal the Speed Check page holds KaijuFlow to, most of them against another setup: met, not met, or not measured when the run holds no figure for it; a time target is "inside the noise" when KaijuFlow's own two rounds of that kind differ by more than the target is met or missed by. A run itself is judged against the previous run, not on targets.
+A goal the Speed Check page holds Codename: Kaiju to, most of them against another setup: met, not met, or not measured when the run holds no figure for it; a time target is "inside the noise" when Codename: Kaiju's own two rounds of that kind differ by more than the target is met or missed by. A run itself is judged against the previous run, not on targets.
 _Avoid_: goal, KPI, threshold
 
 **Final bar**:
@@ -324,7 +328,7 @@ The settings every test copy must have, its sort and filter rules among them. Th
 _Avoid_: baseline settings, golden config
 
 **Like for like**:
-One rule set for every side of a comparison of setups (the same list of Sources, 4K first, one try per showing), and KaijuFlow's top pick compared per title with each other setup's. KaijuFlow's runs alone need neither.
+One rule set for every side of a comparison of setups (the same list of Sources, 4K first, one try per showing), and Codename: Kaiju's top pick compared per title with each other setup's. Codename: Kaiju's runs alone need neither.
 _Avoid_: fair run, same settings
 
 **Recording** (retired by ADR 0010):
@@ -354,7 +358,7 @@ The one system that finds, proves and learns why a showing in a check went wrong
 _Avoid_: debugging (by hand), triage, root-cause tool
 
 **Casebook**:
-The known causes of failed showings, one readable file per cause in a fixed format (what the viewer saw, signs, cause, how it was proved, ruled out, fix, history), with an index generated from the files that the programs read. A match in it only orders the leads; it never names a cause by itself. A proved KaijuFlow cause files its own fix ticket; one that is not KaijuFlow's gets a workaround. A failure that proves a cause already proved fixed is a *comeback*, and reopens its entry (`tools/brain/docs/formats.md`, "Fixing").
+The known causes of failed showings, one readable file per cause in a fixed format (what the viewer saw, signs, cause, how it was proved, ruled out, fix, history), with an index generated from the files that the programs read. A match in it only orders the leads; it never names a cause by itself. A proved Codename: Kaiju cause files its own fix ticket; one that is not Codename: Kaiju's gets a workaround. A failure that proves a cause already proved fixed is a *comeback*, and reopens its entry (`tools/brain/docs/formats.md`, "Fixing").
 _Avoid_: known-error database, FAQ, list of bugs
 
 **Clue**:
@@ -366,11 +370,11 @@ The record of a failure with no proved cause yet: every observation, hypothesis 
 _Avoid_: ticket (a ticket is for a fix), notes, incident
 
 **Kaiju Search**:
-KaijuFlow's whole search: every indexer that is not a backup asked by ID (the IDs each indexer's capabilities list: IMDb, TMDB, TVDB, TVmaze; IMDb when they are unknown, none when they list no ID; KaijuFlow fetches an indexer's capabilities itself when it has none saved, and keeps them) and by name (the title's other names too) at once, the answers merged and each Source listed once with the ingredients that found it, then sorted by Search Flow. The list goes out as soon as one indexer's answer holds a sure Source the list keeps (after its dedup and the user's filters), without waiting for slower indexers; their Sources join their Releases, the running hunt and the title's next list (#301). With no sure Source yet it waits for every indexer, each bounded by its own timeout. When they have all answered (or failed, or timed out) with no sure Source the list keeps, the backup indexers are asked the same ingredients, and the list waits for them in the same way; with a sure Source, no backup is asked (#448, ADR 0014). There is nothing to set but each indexer's Backup switch: no search method. It ships in the release; it learns in dev.
+Codename: Kaiju's whole search: every indexer that is not a backup asked by ID (the IDs each indexer's capabilities list: IMDb, TMDB, TVDB, TVmaze; IMDb when they are unknown, none when they list no ID; Codename: Kaiju fetches an indexer's capabilities itself when it has none saved, and keeps them) and by name (the title's other names too) at once, the answers merged and each Source listed once with the ingredients that found it, then sorted by Search Flow. The list goes out as soon as one indexer's answer holds a sure Source the list keeps (after its dedup and the user's filters), without waiting for slower indexers; their Sources join their Releases, the running hunt and the title's next list (#301). With no sure Source yet it waits for every indexer, each bounded by its own timeout. When they have all answered (or failed, or timed out) with no sure Source the list keeps, the backup indexers are asked the same ingredients, and the list waits for them in the same way; with a sure Source, no backup is asked (#448, ADR 0014). There is nothing to set but each indexer's Backup switch: no search method. It ships in the release; it learns in dev.
 _Avoid_: Ultimate text search, search method, text search (one ingredient only)
 
 **Title lookup**:
-What KaijuFlow learns about a requested title before Kaiju Search asks the indexers: its name and other names, year, kind, IDs and episode numbers (in its season and counted straight through), and from these its cake. Its main name is in Latin letters, the first a place gives; a title that no place gives a Latin name has none, and asks every ID ingredient at once instead of its recipe's pinches (not a blind bake). Cinemeta, TMDB, TVDB and the anime lists are asked at once, AniList for an anime once TMDB names its original title (and, for an anime the lists do not know, once Cinemeta says it is one), each within 2 s, and each fact is taken from the best place that answered; one that is slow or down only leaves its facts out, and its late answer is kept for the title's next request, a replay of the same episode too. Remake detection asks TVDB by the show's name once the name is known, within what is left of the same 2 s.
+What Codename: Kaiju learns about a requested title before Kaiju Search asks the indexers: its name and other names, year, kind, IDs and episode numbers (in its season and counted straight through), and from these its cake. Its main name is in Latin letters, the first a place gives; a title that no place gives a Latin name has none, and asks every ID ingredient at once instead of its recipe's pinches (not a blind bake). Cinemeta, TMDB, TVDB and the anime lists are asked at once, AniList for an anime once TMDB names its original title (and, for an anime the lists do not know, once Cinemeta says it is one), each within 2 s, and each fact is taken from the best place that answered; one that is slow or down only leaves its facts out, and its late answer is kept for the title's next request, a replay of the same episode too. Remake detection asks TVDB by the show's name once the name is known, within what is left of the same 2 s.
 _Avoid_: title resolution, metadata fetch
 
 **Other names**:
@@ -378,7 +382,7 @@ Every name a title is known by besides its main one: alternative and native-lang
 _Avoid_: aliases, alt titles
 
 **Search memory**:
-What KaijuFlow remembers of how a show's played Sources were found, the other name and the numbering (in its season, counted straight through, or in an anime's own cour), so the show's next episode always asks by that ingredient and tries what it finds first. Its other name takes one of the 3 asked names' places, the last one's, when the title's other names are asked at once (an anime, a foreign title); a cour's own name takes none, since the cour is asked anyway. #428 (open) will ask it in pinch 1 beside the recipe's instead, taking no other name's place, and once if the recipe has it too: its finds are sure unless their name says another season or episode. One miss (that ingredient was asked and answered and found nothing, or its Source failed) forgets it; an indexer that did not answer is no miss.
+What Codename: Kaiju remembers of how a show's played Sources were found, the other name and the numbering (in its season, counted straight through, or in an anime's own cour), so the show's next episode always asks by that ingredient and tries what it finds first. Its other name takes one of the 3 asked names' places, the last one's, when the title's other names are asked at once (an anime, a foreign title); a cour's own name takes none, since the cour is asked anyway. #428 (open) will ask it in pinch 1 beside the recipe's instead, taking no other name's place, and once if the recipe has it too: its finds are sure unless their name says another season or episode. One miss (that ingredient was asked and answered and found nothing, or its Source failed) forgets it; an indexer that did not answer is no miss.
 _Avoid_: name cache, preferred alias
 
 **Ingredient**:
@@ -402,12 +406,12 @@ A sure Source of the wrong title that an ingredient brought into a list, as the 
 _Avoid_: Glazed, salted, spoiled, harm
 
 **Hollywood**:
-The judge of recipes: a development command in KaijuFlow's own code, never in the release, that runs KaijuFlow's real search, pinches and list rule on a check's stored indexer answers and shows what each recipe would have found and cost, without one search (ADR 0015). Nigella marks the wrong flavors among each recipe's sure Sources, and lucky breaks are counted by the release's own rule. Its scores are kept in the private notes repo beside the check folders, one scoreboard per cake, never overwritten (a rescore adds), each naming the KaijuFlow version and Nigella's table version (#427).
+The judge of recipes: a development command in Codename: Kaiju's own code, never in the release, that runs Codename: Kaiju's real search, pinches and list rule on a check's stored indexer answers and shows what each recipe would have found and cost, without one search (ADR 0015). Nigella marks the wrong flavors among each recipe's sure Sources, and lucky breaks are counted by the release's own rule. Its scores are kept in the private notes repo beside the check folders, one scoreboard per cake, never overwritten (a rescore adds), each naming the Codename: Kaiju version and Nigella's table version (#427).
 _Avoid_: taste test, replay (the retired Recording replay)
 
 **Nigella**:
 The check's judge of the right title: the right-title, right-episode and maybe-film rules and the shared table of release names and allowed words that a check judges a showing by, kept as a copy of their own on purpose (ADR 0015; `tools/brain/docs/rules.md`, "What is a fail"). In Hollywood she marks each recipe's wrong flavors. She grows only by proven cases added through review.
-_Avoid_: the check's judge, the right-title judge (in docs), KaijuFlow's rule (she is not it)
+_Avoid_: the check's judge, the right-title judge (in docs), Codename: Kaiju's rule (she is not it)
 
 **Lucky break**:
 A blind-bake title that only asking every ingredient saved: the recipe alone would have found no sure Source, and either asking every ingredient found one, or the shown Source came only from ingredients outside the recipe, even if the recipe had other maybes. A single title cannot tell a false alarm from a real miss, so the rule takes the cheaper mistake: a false alarm costs searches, a missed one costs showings. In a check, a title of the second kind is a lucky break only when health-checking down the recipe's own list as Pulse Hunt would (no import) finds nothing that passes. Three close together send the cake back to asking every ingredient. The release (#429) and Hollywood count them by the same rule. Called a Close miss until 2026-12-02.

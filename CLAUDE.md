@@ -1,6 +1,6 @@
-# KaijuFlow
+# Codename: Kaiju
 
-The app is **Codename: Kaiju**. **KaijuFlow** is its old name: the same app. Old notes, tickets and folder names still say KaijuFlow; write Codename: Kaiju in anything new.
+The app is **Codename: Kaiju**. **KaijuFlow** is its old name: the same app. This repo is the **Lair**, the owner's private home repo (`OffbeatOrphan/Lair-of-the-Monsters`); its notes are the private repo `OffbeatOrphan/Lair-Notes`, and the app's public repo is `OffbeatOrphan/Codename-Kaiju`. Old notes, tickets and folder names still say KaijuFlow (the folders keep it: `~/code/KaijuFlow`, `~/kaijuflow-notes`); write Codename: Kaiju in anything new.
 
 ## Agent skills
 
@@ -22,7 +22,7 @@ Component map: `docs/kaijuflow/A3_STATIC_ARCHITECTURE.md` (read the Backend slot
 
 ### Rules
 
-Every standing rule is in `tools/brain/docs/rules.md`. This repo is public: never quote the owner in it, its tickets, pull requests or commits; say what they decided in plain words ("The owner's words stay private"). A new standing decision of the owner's goes there with `/srule`, never in the handoff note, a memory or a ticket.
+Every standing rule is in `tools/brain/docs/rules.md`. Never quote the owner in this repo, its tickets, pull requests or commits, or anywhere public; say what they decided in plain words ("The owner's words stay private"). A new standing decision of the owner's goes there with `/srule`, never in the handoff note, a memory or a ticket.
 
 ### Review standards
 

@@ -60,7 +60,7 @@ class BriefsTest(unittest.TestCase):
                 command = re.search(r'`(sed -n ./\^### <name>/[^`]+)`', read(rel)).group(1)
                 out = subprocess.run(['bash', '-c', command.replace('<name>', "KaijuFlow is tested in a check's order")], cwd=REPO,
                                      capture_output=True, text=True).stdout
-                self.assertIn('the reset restarts KaijuFlow with its config kept', out)
+                self.assertIn('the reset restarts Codename: Kaiju with its config kept', out)
                 self.assertNotIn('in its report under', out)  # the next rule's
 
 

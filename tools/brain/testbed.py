@@ -253,8 +253,8 @@ STANDIN_HOST = "host.docker.internal"
 # One table of the sides in the settings table, in column order: title (column head), short name, and the JSON config
 # (relative to the test folder) of the sides that have one.
 SETTINGS = {
-    "kaijuflow": dict(title="KaijuFlow (1338)", short="KaijuFlow", json="config/config.json"),
-    "altmount-kf": dict(title="AltMount KaijuFlow (8087)", short="AltMount KaijuFlow"),
+    "kaijuflow": dict(title="Codename: Kaiju (1338)", short="Codename: Kaiju", json="config/config.json"),
+    "altmount-kf": dict(title="Codename: Kaiju's AltMount (8087)", short="Codename: Kaiju's AltMount"),
 }
 SETTINGS_SIDES = list(SETTINGS)
 JSON_CONFIGS = {side: v["json"] for side, v in SETTINGS.items() if "json" in v}
@@ -875,7 +875,7 @@ def indexer_command(test_dir, args, stamp=None):
         raise IndexerError('the key file %s has no "indexers" list' % key_path)
     kf_text = _read_text(kf_path)
     if kf_text is None:
-        raise IndexerError("KaijuFlow's config %s cannot be read" % JSON_CONFIGS["kaijuflow"])
+        raise IndexerError("Codename: Kaiju's config %s cannot be read" % JSON_CONFIGS["kaijuflow"])
     kf = json.loads(kf_text)
     kf_list = kf.setdefault("indexers", [])
     if verb == "list":
@@ -883,7 +883,7 @@ def indexer_command(test_dir, args, stamp=None):
         for slug in sorted(set(keys["indexers"]) | {standin_slug(_bare(e.get("url", ""))) for e in kf_list if isinstance(e, dict)} - {None}):
             e, n = keys["indexers"].get(slug), _kf_index(kf_list, slug)
             where = "key file %s" % ("on" if e.get("enabled", True) else "off") if isinstance(e, dict) else "not in the key file"
-            where += ", KaijuFlow %s" % (("on" if kf_list[n].get("enabled") else "off") if n is not None else "has none")
+            where += ", Codename: Kaiju %s" % (("on" if kf_list[n].get("enabled") else "off") if n is not None else "has none")
             out.append("%s: %s; %s." % (slug, where, _limits_text(e) if isinstance(e, dict) else "no daily limits"))
         return out or ["No indexers yet: add one with testbed.py indexer add."]
     if len(args) < 2 or not SLUG.match(args[1]):
@@ -912,10 +912,10 @@ def indexer_command(test_dir, args, stamp=None):
         said = _summary(slug, new, "added" if entry is None else "written again")
     else:
         if entry is None and n is None:
-            raise IndexerError("%s is in neither the key file nor KaijuFlow's config: add it with testbed.py indexer add %s ..." % (slug, slug))
+            raise IndexerError("%s is in neither the key file nor Codename: Kaiju's config: add it with testbed.py indexer add %s ..." % (slug, slug))
         if verb in ("on", "off") and (entry is None or n is None):
             raise IndexerError("%s is %s: add it with testbed.py indexer add %s ..." % (
-                slug, "not in the key file" if entry is None else "not in KaijuFlow's config", slug))
+                slug, "not in the key file" if entry is None else "not in Codename: Kaiju's config", slug))
         if verb == "remove":
             keys["indexers"].pop(slug, None)
             if n is not None:
@@ -942,7 +942,7 @@ def indexer_command(test_dir, args, stamp=None):
             with open(path, "w") as f:
                 f.write(now)
         if side == "altmount-kf":
-            out.append("AltMount's test copy: its indexers are switched off (KaijuFlow searches; AltMount only streams).")
+            out.append("AltMount's test copy: its indexers are switched off (Codename: Kaiju searches; AltMount only streams).")
     if len(out) == 1:
         out.append("Nothing changed: the files already say so.")
     return out
@@ -953,7 +953,7 @@ def indexer_command(test_dir, args, stamp=None):
 TVDB_ASIDE = "tvdb-moved-aside.json"  # in the test folder, readable only by its owner: what `tvdb off` moved
 TVDB_NAMES = ("tvdbApiKey", "tvdbPin")  # under KaijuFlow's searchConfig
 TVDB_ON = "python3 -I tools/brain/testbed.py tvdb on"
-TVDB_OFF_SENTENCE = ("TVDB is off: KaijuFlow's TVDB key is moved aside (testbed.py tvdb off), so its plays look titles up "
+TVDB_OFF_SENTENCE = ("TVDB is off: Codename: Kaiju's TVDB key is moved aside (testbed.py tvdb off), so its plays look titles up "
                      "without TVDB; put it back with %s unless the check plays without TVDB on purpose." % TVDB_ON)
 TVDB_USAGE = "usage: testbed.py tvdb off|on|status"
 
@@ -966,7 +966,7 @@ def _kf_config(test_dir):
     path = os.path.join(test_dir, JSON_CONFIGS["kaijuflow"])
     text = _read_text(path)
     if text is None:
-        raise TvdbError("KaijuFlow's config %s cannot be read" % JSON_CONFIGS["kaijuflow"])
+        raise TvdbError("Codename: Kaiju's config %s cannot be read" % JSON_CONFIGS["kaijuflow"])
     return path, text, json.loads(text)
 
 
@@ -999,12 +999,12 @@ def tvdb_command(test_dir, args, stop=None, stamp=None):
     rel = JSON_CONFIGS["kaijuflow"]
     if verb == "status":
         return [{"off": TVDB_OFF_SENTENCE,
-                 "on": "TVDB is on: KaijuFlow's config holds a TVDB key.",
-                 "none": "TVDB is off: KaijuFlow's config holds no TVDB key, and nothing is moved aside."}[state]]
+                 "on": "TVDB is on: Codename: Kaiju's config holds a TVDB key.",
+                 "none": "TVDB is off: Codename: Kaiju's config holds no TVDB key, and nothing is moved aside."}[state]]
     if verb == "off" and state == "off":
         return ["TVDB is already off: its key is in %s; nothing moved. %s puts it back." % (TVDB_ASIDE, TVDB_ON)]
     if verb == "off" and state == "none":
-        return ["KaijuFlow's config holds no TVDB key: nothing to move."]
+        return ["Codename: Kaiju's config holds no TVDB key: nothing to move."]
     if verb == "on" and state != "off":
         return ["TVDB is on: nothing to put back (no %s in the test folder)." % TVDB_ASIDE]
     path, text, data = _kf_config(test_dir)
@@ -1016,29 +1016,29 @@ def tvdb_command(test_dir, args, stop=None, stamp=None):
     else:
         moved = br.read_json(aside)
         if not isinstance(moved, dict) or not all(isinstance(m, dict) and "value" in m for m in moved.values()):
-            raise TvdbError("%s is not what tvdb off writes; put the key back in KaijuFlow's settings by hand" % TVDB_ASIDE)
+            raise TvdbError("%s is not what tvdb off writes; put the key back in Codename: Kaiju's settings by hand" % TVDB_ASIDE)
         items = [(k, v) for k, v in (search if isinstance(search, dict) else {}).items() if k not in moved]
         for name, m in sorted(moved.items(), key=lambda nm: nm[1].get("at", len(items))):
             items.insert(min(int(m.get("at", len(items))), len(items)), (name, m["value"]))
         data["searchConfig"] = dict(items)
     stop = stop or (lambda: _run(compose_cmd(test_dir, "stop", "kaijuflow")))
     if stop() != 0:
-        raise TvdbError("KaijuFlow's test copy could not be stopped, so it could write its config over the switch; nothing "
+        raise TvdbError("Codename: Kaiju's test copy could not be stopped, so it could write its config over the switch; nothing "
                         "moved: run python3 -I tools/brain/testbed.py stop kaijuflow, then testbed.py tvdb %s again" % verb)
-    out = ["KaijuFlow's test copy stopped, so it cannot write its config over the switch."]
+    out = ["Codename: Kaiju's test copy stopped, so it cannot write its config over the switch."]
     out.append("%s backed up to %s." % (rel, _backup(test_dir, "kaijuflow", path, stamp or time.strftime("%Y%m%dT%H%M%SZ", time.gmtime()))))
     what = " and ".join({"tvdbApiKey": "key", "tvdbPin": "PIN"}[n] for n in TVDB_NAMES if n in moved)
     if verb == "off":
         _write_private(aside, json.dumps(moved, indent=2) + "\n")
         with open(path, "w") as f:
             f.write(_kf_dump(data, text))
-        out.append("TVDB is off: KaijuFlow's TVDB %s moved out of %s into %s (readable only by you)." % (what, rel, TVDB_ASIDE))
+        out.append("TVDB is off: Codename: Kaiju's TVDB %s moved out of %s into %s (readable only by you)." % (what, rel, TVDB_ASIDE))
     else:
         with open(path, "w") as f:
             f.write(_kf_dump(data, text))
         os.remove(aside)
-        out.append("TVDB is on: KaijuFlow's TVDB %s put back into %s; %s removed." % (what, rel, TVDB_ASIDE))
-    out.append("KaijuFlow reads it at start: the next check's reset starts the copy (or python3 -I tools/brain/testbed.py up kaijuflow).")
+        out.append("TVDB is on: Codename: Kaiju's TVDB %s put back into %s; %s removed." % (what, rel, TVDB_ASIDE))
+    out.append("Codename: Kaiju reads it at start: the next check's reset starts the copy (or python3 -I tools/brain/testbed.py up kaijuflow).")
     return out
 
 

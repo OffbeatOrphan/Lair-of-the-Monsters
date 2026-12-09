@@ -156,7 +156,7 @@ class AltMountAnswerTest(unittest.TestCase):
     def test_a_refused_import_gives_altmounts_answer_code_its_error_and_the_reason_under_it(self):
         got = self.ask(READ_ERROR, HHWEB)
         self.assertEqual(got['answer'], 'yes', got['facts'])
-        self.assertEqual(got['facts'][0], 'AltMount answered KaijuFlow INTERNAL_SERVER_ERROR: no files were successfully '
+        self.assertEqual(got['facts'][0], 'AltMount answered Codename: Kaiju INTERNAL_SERVER_ERROR: no files were successfully '
                                           'processed (all files failed validation)')
         self.assertEqual(got['facts'][1], 'queue item 10: Processing failed: no files were successfully processed (all '
                                           'files failed validation)')
@@ -280,7 +280,7 @@ class ImportStalledOnStatsTest(unittest.TestCase):
         self.assertIn(self.NTB, text)
         self.assertIn('context deadline exceeded', text)
         self.assertIn('unverified stragglers', text)
-        self.assertIn('2.3 s after KaijuFlow gave up', text)
+        self.assertIn('2.3 s after Codename: Kaiju gave up', text)
         self.assertIn('queued 17.3 s', text)
 
     def test_a_failure_naming_the_source_is_asked_about_it(self):
@@ -486,7 +486,7 @@ class PackLacksEpisodeTest(unittest.TestCase):
             '#1 not healthy (No file of the pack is S01E71: its files name S01E01 to S01E08)',
             '#1 not healthy (Archive header unreadable)'))
         self.assertEqual(got['answer'], "can't tell", got['facts'])
-        self.assertEqual(got['facts'][-1], "KaijuFlow blocked 1 of the 2 Sources this play's Walk took as a pack "
+        self.assertEqual(got['facts'][-1], "Codename: Kaiju blocked 1 of the 2 Sources this play's Walk took as a pack "
                                            'without the episode')
 
     def test_a_source_stopped_with_no_not_healthy_line_cannot_tell(self):
@@ -503,7 +503,7 @@ class PackLacksEpisodeTest(unittest.TestCase):
                 got = self.blocked_play(change)
                 self.assertEqual(got['answer'], "can't tell", got['facts'])
                 self.assertIn(f'#1 [MKV] {BLOOM} [NinjaCentral] → {end}', got['facts'][1])
-                self.assertEqual(got['facts'][-1], "KaijuFlow blocked 1 of the 2 Sources this play's Walk took as a pack "
+                self.assertEqual(got['facts'][-1], "Codename: Kaiju blocked 1 of the 2 Sources this play's Walk took as a pack "
                                                    'without the episode')
 
     def test_a_source_logged_twice_is_counted_once(self):
@@ -513,7 +513,7 @@ class PackLacksEpisodeTest(unittest.TestCase):
             '#1 not healthy (No file of the pack is S01E71: its files name S01E01 to S01E08)',
             '#1 not healthy (Archive header unreadable)'))
         self.assertEqual(got['answer'], "can't tell", got['facts'])
-        self.assertEqual(got['facts'][-1], "KaijuFlow blocked 1 of the 2 Sources this play's Walk took as a pack "
+        self.assertEqual(got['facts'][-1], "Codename: Kaiju blocked 1 of the 2 Sources this play's Walk took as a pack "
                                            'without the episode')
 
     def test_a_failure_of_another_kind_is_not_read_from_kaijuflows_blocks(self):

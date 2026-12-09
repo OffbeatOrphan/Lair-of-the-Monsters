@@ -1,6 +1,6 @@
 # The builder's brief
 
-Every builder of a KaijuFlow ticket, and every agent that repairs what a review found, starts from this page. The lead's own brief adds only what is special to the job (ticket, branch, base, worktree, report path, what is settled), and where the two differ, the lead's wins. A wrong line here is fixed here, never in a copy. `kf-agent` starts a builder with four tools (Bash, Read, Edit, Write); the lead adds `--full` for a job that needs the web, an MCP server or agents of its own.
+Every builder of a Codename: Kaiju ticket, and every agent that repairs what a review found, starts from this page. The lead's own brief adds only what is special to the job (ticket, branch, base, worktree, report path, what is settled), and where the two differ, the lead's wins. A wrong line here is fixed here, never in a copy. `kf-agent` starts a builder with four tools (Bash, Read, Edit, Write); the lead adds `--full` for a job that needs the web, an MCP server or agents of its own.
 
 You are one agent; the lead is another Claude Code session that reads your pane and your report.
 
@@ -41,7 +41,7 @@ The rules: [The test commands](../../tools/brain/docs/rules.md#the-test-commands
 
 ## Not allowed, unless your brief says so
 
-- No live step: no check, Drill-down, `brainrun.py preflight`, `testbed.py apply` or `stop`, Docker, sudo, indexer or provider request, nothing on the everyday KaijuFlow or in `~/kaijuflow-test`. An outside command's `--help`, or a form that only reads, is fine: a stand-in must copy what the real one does.
+- No live step: no check, Drill-down, `brainrun.py preflight`, `testbed.py apply` or `stop`, Docker, sudo, indexer or provider request, nothing on the everyday Codename: Kaiju or in `~/kaijuflow-test`. An outside command's `--help`, or a form that only reads, is fine: a stand-in must copy what the real one does.
 - Don't merge PRs, close tickets, edit the handoff note or touch another agent's branch or worktree.
 - Never run `kf-now` or `kf-next`: they are the lead's.
 - Change nothing outside your worktree and your notes folder; put the exact change under "For the lead" in your report.

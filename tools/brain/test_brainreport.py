@@ -189,7 +189,7 @@ class DiffTest(unittest.TestCase):
         cur.update(commit='bbb', titles=['Matrix', 'Heat'], indexers=['ninjacentral', 'althub'], started='2026-11-11T02:00:00Z')
         text = '\n'.join(br.diff_runs(self.base, cur))
         for part in ('kaijuflow a.sampleCount: 3 -> 5', 'kaijuflow new: (not set) -> x', 'kaijuflow b: 1 -> (not set)',
-                     'KaijuFlow code: aaa -> bbb', 'Titles added: Heat', 'Titles removed: Dune',
+                     'Codename: Kaiju code: aaa -> bbb', 'Titles added: Heat', 'Titles removed: Dune',
                      'Indexers added: althub', 'Time of day'):
             self.assertIn(part, text)
 
@@ -326,8 +326,8 @@ class ReportTest(unittest.TestCase):
         self.assertEqual(order, sorted(order))
         self.assertLess(text.index('\n'), text.index('What changed'))
         first = text.split('\n')[0]
-        self.assertIn('KaijuFlow', first)
-        self.assertIn('KaijuFlow, one page per indexer', text)
+        self.assertIn('Codename: Kaiju', first)
+        self.assertIn('Codename: Kaiju, one page per indexer', text)
         self.assertNotIn('AltMount-addon', text)
         self.assertIn('Cold 1', text)
         self.assertIn('Warm 2', text)
@@ -352,7 +352,7 @@ class ReportTest(unittest.TestCase):
 
     def test_headline_numbers_for_index(self):
         h = br.headline(runs_fixture())
-        self.assertIn('KaijuFlow', h)
+        self.assertIn('Codename: Kaiju', h)
         self.assertIn('2', h)
 
 
@@ -413,7 +413,7 @@ class TopPickTest(unittest.TestCase):
         return [r for r in per_title_rows(br.render_report(run, ['x'])) if all(r[k] == v for k, v in where.items())]
 
     def test_a_row_names_the_release_kaijuflow_played_and_the_size_of_the_file(self):
-        row, = self.rows(baseline_picks(), Title='Inception', Side='KaijuFlow', Run='Cold 1')
+        row, = self.rows(baseline_picks(), Title='Inception', Side='Codename: Kaiju', Run='Cold 1')
         self.assertEqual((row['Top pick'], row['Size']), (self.FGT, '85.4 GB'))  # 85436578297 bytes
 
     def test_a_side_without_a_release_name_shows_the_text_of_its_list_entry(self):
@@ -428,12 +428,12 @@ class TopPickTest(unittest.TestCase):
 
     def test_a_top_pick_that_did_not_play_shows_the_size_its_list_entry_states(self):
         # a failed play serves the failure video, so its size says nothing about the Source
-        row, = self.rows(baseline_picks(), Title='Inception', Side='KaijuFlow', Run='Cold 2')
+        row, = self.rows(baseline_picks(), Title='Inception', Side='Codename: Kaiju', Run='Cold 2')
         self.assertEqual((row['Top pick'], row['Size']), (self.FGT, '95.01 GB listed'))
         self.assertNotEqual(row['Result'], 'plays')
         row, = self.rows(baseline_picks(), Title='Game of Thrones S02E03', Side='Upstream', Run='Cold 1')
         self.assertEqual(row['Size'], '27.71 GB listed')
-        row, = self.rows(baseline_picks(), Title='The Matrix', Side='KaijuFlow, one page per indexer', Run='Cold 2')
+        row, = self.rows(baseline_picks(), Title='The Matrix', Side='Codename: Kaiju, one page per indexer', Run='Cold 2')
         self.assertEqual((row['Top pick'], row['Size']), ('The.Matrix.1999.4K.Remastered.Multi.Complete.UHD.BluRay-MAMA', '73.07 GB listed'))
 
     def test_every_row_of_the_real_run_shows_a_name_and_a_size(self):
@@ -453,7 +453,7 @@ class TopPickTest(unittest.TestCase):
     def test_a_visit_without_a_source_has_no_top_pick(self):
         run = runs_fixture()  # its visits list Sources but carry no play
         run['visits'][0].update(sources=0, tries=[], ok=False, note='no Sources')
-        row = self.rows(run, Side='KaijuFlow', Run='Cold 1')[0]
+        row = self.rows(run, Side='Codename: Kaiju', Run='Cold 1')[0]
         self.assertEqual((row['Top pick'], row['Size']), ('-', '-'))
 
     def test_a_bar_in_a_name_cannot_break_the_table(self):
@@ -479,7 +479,7 @@ class TopPickTest(unittest.TestCase):
         cur = self.with_pick('kaijuflow', 'Inception', 'Inception.2010.2160p.WEB-DL.DDP5.1.HEVC-NEW', 22300000000,
                              '✅ 4K WEB-DL 🎬 Inception (2010) 💾 21.9 GB 🏴‍☠️ NEW')
         self.assertEqual(self.changed(baseline_picks(), cur), [
-            f'Top pick changed: KaijuFlow, Inception (Cold 1, Warm 1, Cold 2, Warm 2): {self.FGT}, 85.4 GB -> '
+            f'Top pick changed: Codename: Kaiju, Inception (Cold 1, Warm 1, Cold 2, Warm 2): {self.FGT}, 85.4 GB -> '
             'Inception.2010.2160p.WEB-DL.DDP5.1.HEVC-NEW, 22.3 GB'])
 
     def test_the_same_source_is_no_change_whether_it_played_or_not_and_whatever_its_list_text_says_today(self):
@@ -517,10 +517,10 @@ class TopPickTest(unittest.TestCase):
 
     def test_nothing_changed_says_so_for_the_top_picks_too_when_both_runs_hold_them(self):
         self.assertEqual(br.diff_runs(baseline_picks(), baseline_picks())[0],
-                         'Nothing changed in the settings, KaijuFlow code, titles, indexers, sides or top picks.')
+                         'Nothing changed in the settings, Codename: Kaiju code, titles, indexers, sides or top picks.')
         no_picks = {k: v for k, v in baseline_picks().items() if k != 'visits'}  # a run meta whose top picks are not known
         self.assertEqual(br.diff_runs(no_picks, baseline_picks())[0],
-                         'Nothing changed in the settings, KaijuFlow code, titles, indexers or sides.')
+                         'Nothing changed in the settings, Codename: Kaiju code, titles, indexers or sides.')
 
     def previous_of(self, root):
         """The Previous run of a run that comes after every folder in `root`, on the recording 'l'."""
@@ -532,7 +532,7 @@ class TopPickTest(unittest.TestCase):
         cur = self.with_pick('kaijuflow', 'Inception', 'Inception.2010.2160p.WEB-DL.DDP5.1.HEVC-NEW', 22300000000, 'x 💾 21.9 GB')
         lines = self.changed(self.previous_of(root), cur)
         self.assertEqual(len(lines), 1, lines)
-        self.assertIn('KaijuFlow, Inception (Cold 1, Warm 1, Cold 2, Warm 2)', lines[0])
+        self.assertIn('Codename: Kaiju, Inception (Cold 1, Warm 1, Cold 2, Warm 2)', lines[0])
 
     def test_a_previous_run_folder_that_holds_no_top_picks_is_not_compared(self):
         cur = self.with_pick('kaijuflow', 'Inception', 'Inception.2010.2160p.WEB-DL.DDP5.1.HEVC-NEW', 22300000000, 'x 💾 21.9 GB')
@@ -542,7 +542,7 @@ class TopPickTest(unittest.TestCase):
         run_folder(root, '2026-11-13T053200Z-cut-down', {**without_visits(prev), 'recording': 'l'}, cut_down)
         out = br.diff_runs(self.previous_of(root), cur)
         self.assertEqual(self.changed(self.previous_of(root), cur), [])
-        self.assertEqual(out[0], 'Nothing changed in the settings, KaijuFlow code, titles, indexers or sides.')
+        self.assertEqual(out[0], 'Nothing changed in the settings, Codename: Kaiju code, titles, indexers or sides.')
 
 
 def baseline_run():
@@ -593,7 +593,7 @@ class FirstTryTest(unittest.TestCase):
         text = br.render_report(baseline_run(), ['x'])
         self.assertIn('| Side | Run | Top pick plays | Regeneration | Indexer limit |', text)
         self.assertIn("| AltMount direct | Cold 1 | 10 of 10 | 1 | 0 | 0 | 0 | 0 | 0 |", text)
-        self.assertIn("| KaijuFlow | Cold 1 | 10 of 10 | 0 | 0 | 0 | 0 | 0 | 0 |", text)
+        self.assertIn("| Codename: Kaiju | Cold 1 | 10 of 10 | 0 | 0 | 0 | 0 | 0 | 0 |", text)
         [row] = [r for r in per_title_rows(text)
                  if (r['Title'], r['Side'], r['Run']) == ('Chernobyl S01E02', "AltMount direct", 'Cold 1')]
         self.assertEqual(row['Result'], 'played after 3 Regenerations')  # this run's failed imports kept no time
@@ -717,17 +717,17 @@ class MissReportTest(unittest.TestCase):
     def test_plays_figure_leaves_the_miss_out(self):
         run = with_misses()
         text = br.render_report(run, ['x'])
-        row = next(line for line in text.splitlines() if line.startswith('| KaijuFlow, one page per indexer | Cold 1 | ') and ' of ' in line)
+        row = next(line for line in text.splitlines() if line.startswith('| Codename: Kaiju, one page per indexer | Cold 1 | ') and ' of ' in line)
         self.assertIn('| 0 of 0 |', row)  # one title, and it failed only because of a miss
-        self.assertIn('KaijuFlow, one page per indexer 3 s (1 of 1 top picks played)', br.answer_sentence(run))
-        self.assertIn('plays 3/3', br.headline(run).split('KaijuFlow, one page per indexer')[1])  # 4 visits, 1 left out
+        self.assertIn('Codename: Kaiju, one page per indexer 3 s (1 of 1 top picks played)', br.answer_sentence(run))
+        self.assertIn('plays 3/3', br.headline(run).split('Codename: Kaiju, one page per indexer')[1])  # 4 visits, 1 left out
 
     def test_not_recorded_section(self):
         text = br.render_report(with_misses(), ['x'])
         sec = text.split('## Not recorded', 1)[1].split('\n## ', 1)[0]
-        self.assertIn('| KaijuFlow, one page per indexer | Matrix | 2 |', sec)
-        self.assertIn('| KaijuFlow | Matrix | 1 |', sec)
-        self.assertIn('KaijuFlow, one page per indexer, Matrix, Cold 1', sec)  # the top pick left out, by name
+        self.assertIn('| Codename: Kaiju, one page per indexer | Matrix | 2 |', sec)
+        self.assertIn('| Codename: Kaiju | Matrix | 1 |', sec)
+        self.assertIn('Codename: Kaiju, one page per indexer, Matrix, Cold 1', sec)  # the top pick left out, by name
         self.assertIn('python3 -I tools/brain/brainrun.py record --name x --store S --list L', sec)
 
     def test_report_says_how_many_lines_were_matched_by_time_only(self):
@@ -748,13 +748,13 @@ class MissReportTest(unittest.TestCase):
         head = next(line for line in text.splitlines() if line.startswith('| Side | Run | Search'))
         cols = [c.strip() for c in head.strip('|').split('|')]
         self.assertEqual(cols[:5], ['Side', 'Run', 'Search', 'Indexers', "Side's own work"])
-        row = next(line for line in text.splitlines() if line.startswith('| KaijuFlow, one page per indexer | Warm 1 |') and '| 5 |' in line)
+        row = next(line for line in text.splitlines() if line.startswith('| Codename: Kaiju, one page per indexer | Warm 1 |') and '| 5 |' in line)
         cells = [c.strip() for c in row.strip('|').split('|')]
         self.assertEqual(cells[2:5], ['5', '1', '4'])  # search 5 s = indexers 1 s + own work 4 s
 
     def test_old_run_without_log_data_shows_a_dash(self):
         text = br.render_report(runs_fixture(), ['x'])
-        row = next(line for line in text.splitlines() if line.startswith('| KaijuFlow | Cold 1 |') and '| 5 |' in line)
+        row = next(line for line in text.splitlines() if line.startswith('| Codename: Kaiju | Cold 1 |') and '| 5 |' in line)
         cells = [c.strip() for c in row.strip('|').split('|')]
         self.assertEqual(cells[2:5], ['5', '-', '-'])
 
@@ -1176,10 +1176,10 @@ class KaijuFlowAloneTest(unittest.TestCase):
 
     def test_the_report_shows_the_regeneration_as_played_with_its_title_to_video(self):
         text = br.render_report(runs.load(self.folder), ['First run.'])
-        [row] = [r for r in per_title_rows(text) if (r['Title'], r['Side'], r['Run']) == ('Old Film', 'KaijuFlow', 'Cold 1')]
+        [row] = [r for r in per_title_rows(text) if (r['Title'], r['Side'], r['Run']) == ('Old Film', 'Codename: Kaiju', 'Cold 1')]
         self.assertEqual((row['Title to video'], row['Result']), ('8', 'played after 1 Regeneration, 2.50 s extra'))
-        self.assertIn('| KaijuFlow | Cold 1 | 4 of 4 | 1 | 0 | 0 | 0 | 0 | 0 |', text)  # played, and shown as a Regeneration
-        self.assertIn('| KaijuFlow | Cold 2 | 3 of 4 | 0 |', text)
+        self.assertIn('| Codename: Kaiju | Cold 1 | 4 of 4 | 1 | 0 | 0 | 0 | 0 | 0 |', text)  # played, and shown as a Regeneration
+        self.assertIn('| Codename: Kaiju | Cold 2 | 3 of 4 | 0 |', text)
 
 
 class TaggedRunTest(unittest.TestCase):
@@ -1192,7 +1192,7 @@ class TaggedRunTest(unittest.TestCase):
     def test_a_visits_title_to_video_is_its_list_time_plus_its_start_time_and_a_visit_with_no_video_has_none(self):
         text = tagged_report(self, {('kaijuflow', 'cold', 1, 'Dune'): dict(list_s=3.25, start_s=4.5),
                                     ('kaijuflow', 'cold', 1, 'Old Film'): dict(ok=False)})
-        dune, old = self.row(text, 'Dune', 'KaijuFlow', 'Cold 1'), self.row(text, 'Old Film', 'KaijuFlow', 'Cold 1')
+        dune, old = self.row(text, 'Dune', 'Codename: Kaiju', 'Cold 1'), self.row(text, 'Old Film', 'Codename: Kaiju', 'Cold 1')
         self.assertEqual((dune['List'], dune['Title to video']), ('easy', '7.75'))
         self.assertEqual((old['List'], old['Title to video']), ('hard', '-'))
 
@@ -1206,10 +1206,10 @@ class TaggedRunTest(unittest.TestCase):
             ('kaijuflow', 'cold', 1, 'Old Film'): dict(ok=False, list_s=30.0),  # no video: not in the median
             ('kaijuflow', 'cold', 1, 'Rare Show S01E01'): dict(list_s=1.0, start_s=1.0),
             ('kaijuflow-1page', 'warm', 2, 'Matrix'): dict(list_s=0.5, start_s=0.25)}))
-        self.assertEqual(rows['KaijuFlow', 'easy', 'Cold']['Title to video'], '4.75')
-        self.assertEqual(rows['KaijuFlow', 'hard', 'Cold']['Title to video'], '3.5')  # 2.0, 3.5, 3.5
-        self.assertEqual(rows['KaijuFlow', 'easy', 'Warm']['Title to video'], '3.5')
-        self.assertEqual(rows['KaijuFlow, one page per indexer', 'easy', 'Warm']['Title to video'], '3.5')  # 0.75, 3.5, 3.5, 3.5
+        self.assertEqual(rows['Codename: Kaiju', 'easy', 'Cold']['Title to video'], '4.75')
+        self.assertEqual(rows['Codename: Kaiju', 'hard', 'Cold']['Title to video'], '3.5')  # 2.0, 3.5, 3.5
+        self.assertEqual(rows['Codename: Kaiju', 'easy', 'Warm']['Title to video'], '3.5')
+        self.assertEqual(rows['Codename: Kaiju, one page per indexer', 'easy', 'Warm']['Title to video'], '3.5')  # 0.75, 3.5, 3.5, 3.5
         self.assertEqual(len(rows), 2 * 2 * 2)
 
     FAILS = {('kaijuflow', 'cold', 1, 'Old Film'): dict(ok=False),  # a cold fail; the warm play after it works
@@ -1220,29 +1220,29 @@ class TaggedRunTest(unittest.TestCase):
     def test_a_title_with_no_video_is_a_fail_counted_per_side_round_and_list_and_a_regeneration_is_played(self):
         text = tagged_report(self, self.FAILS)
         rows = self.list_rows(text)
-        self.assertEqual(rows['KaijuFlow', 'hard', 'Cold']['Fails'],
+        self.assertEqual(rows['Codename: Kaiju', 'hard', 'Cold']['Fails'],
                          '1 title failed · 1 of 4 plays: 1 of 2 in Cold 1, 0 of 2 in Cold 2')
-        self.assertEqual(rows['KaijuFlow', 'hard', 'Warm']['Fails'],
+        self.assertEqual(rows['Codename: Kaiju', 'hard', 'Warm']['Fails'],
                          '0 titles failed · 0 of 4 plays: 0 of 2 in Warm 1, 0 of 2 in Warm 2')  # the warm play counts
-        self.assertEqual(rows['KaijuFlow', 'easy', 'Cold']['Fails'],
+        self.assertEqual(rows['Codename: Kaiju', 'easy', 'Cold']['Fails'],
                          '0 titles failed · 0 of 4 plays: 0 of 2 in Cold 1, 0 of 2 in Cold 2')
-        self.assertEqual(rows['KaijuFlow, one page per indexer', 'hard', 'Cold']['Fails'],
+        self.assertEqual(rows['Codename: Kaiju, one page per indexer', 'hard', 'Cold']['Fails'],
                          '0 titles failed · 0 of 4 plays: 0 of 2 in Cold 1, 0 of 2 in Cold 2')  # its Regeneration played (#185)
-        self.assertEqual(rows['KaijuFlow, one page per indexer', 'easy', 'Cold']['Fails'],
+        self.assertEqual(rows['Codename: Kaiju, one page per indexer', 'easy', 'Cold']['Fails'],
                          '1 title failed · 1 of 4 plays: 0 of 2 in Cold 1, 1 of 2 in Cold 2')
-        regenerated = self.row(text, 'Rare Show S01E01', 'KaijuFlow, one page per indexer', 'Cold 1')
+        regenerated = self.row(text, 'Rare Show S01E01', 'Codename: Kaiju, one page per indexer', 'Cold 1')
         self.assertEqual((regenerated['Result'], regenerated['Title to video']), ('played after 1 Regeneration', '3.5'))  # no import time kept
-        self.assertEqual(self.row(text, 'Old Film', 'KaijuFlow', 'Warm 1')['Result'], 'plays')
+        self.assertEqual(self.row(text, 'Old Film', 'Codename: Kaiju', 'Warm 1')['Result'], 'plays')
 
     def test_the_report_of_a_tagged_run_opens_on_fails_then_title_to_video_and_start_times_stay_as_detail(self):
         run = runs.load(tagged_run_folder(self, merged(self.FAILS, video('kaijuflow', 'hard', 5.0))))
         first = br.render_report(run, ['First run.']).splitlines()[0]
-        self.assertEqual(first, 'Across 4 titles (2 easy, 2 hard), each round done twice. Fails, every round: KaijuFlow '
-                                'easy 0 titles failed · 0 of 8 plays, hard 1 title failed · 1 of 8 plays; KaijuFlow, one page per indexer '
+        self.assertEqual(first, 'Across 4 titles (2 easy, 2 hard), each round done twice. Fails, every round: Codename: Kaiju '
+                                'easy 0 titles failed · 0 of 8 plays, hard 1 title failed · 1 of 8 plays; Codename: Kaiju, one page per indexer '
                                 'easy 1 title failed · 1 of 8 plays, hard 0 titles failed · 0 of 8 plays. Median cold title '
-                                'to video: KaijuFlow easy 3.5 s, hard 5 s; KaijuFlow, one page per indexer easy 3.5 s, hard 3.5 s.')
-        self.assertEqual(br.headline(run), 'KaijuFlow fails easy 0 titles failed · 0 of 8 plays, hard 1 title failed · 1 of 8 '
-                                           'plays, cold title to video 3.5 s / 5 s; KaijuFlow, one page per indexer fails easy 1 title failed · '
+                                'to video: Codename: Kaiju easy 3.5 s, hard 5 s; Codename: Kaiju, one page per indexer easy 3.5 s, hard 3.5 s.')
+        self.assertEqual(br.headline(run), 'Codename: Kaiju fails easy 0 titles failed · 0 of 8 plays, hard 1 title failed · 1 of 8 '
+                                           'plays, cold title to video 3.5 s / 5 s; Codename: Kaiju, one page per indexer fails easy 1 title failed · '
                                            '1 of 8 plays, hard 0 titles failed · 0 of 8 plays, cold title to video 3.5 s / 3.5 s')
         self.assertNotIn('pressing play', first)
 
@@ -1320,13 +1320,13 @@ class ListWorkTest(unittest.TestCase):
         start = text.index("## The list's own work")
         end = text.find('\n## ', start)
         section = text[start:end if end > 0 else None]
-        rows = [r for r in section.split('\n') if r.startswith('| KaijuFlow |')]
+        rows = [r for r in section.split('\n') if r.startswith('| Codename: Kaiju |')]
         self.assertEqual(len(rows), 4, 'one row per round of the side that wrote list lines')
         warm2 = next(r for r in rows if '| Warm 2 |' in r)
         self.assertEqual(warm2.split(' | ')[2:7], ['5000', '900', '30', '600', '20'])
         self.assertIn('| 0.93 | 210 | 160 | 75 | 980 |', warm2)
         self.assertIn('Every warm list:', section)
-        self.assertEqual(sum(1 for r in section.split('\n') if r.startswith('| Matrix | KaijuFlow | Warm')), 2)
+        self.assertEqual(sum(1 for r in section.split('\n') if r.startswith('| Matrix | Codename: Kaiju | Warm')), 2)
         self.assertIn('- **Group write**:', section)
 
     def test_the_regeneration_group_write_reads_under_its_name_and_under_its_name_before_443(self):
@@ -1340,7 +1340,7 @@ class ListWorkTest(unittest.TestCase):
                     v['steps'] = br.attribute_steps({'id': 'tt1', 't_start': '2026-11-10T18:00:00Z', 'tries': []}, lines)
             text = br.render_report(run, [])
             section = text[text.index("## The list's own work"):]
-            warm2 = next(r for r in section.split('\n') if r.startswith('| KaijuFlow |') and '| Warm 2 |' in r)
+            warm2 = next(r for r in section.split('\n') if r.startswith('| Codename: Kaiju |') and '| Warm 2 |' in r)
             self.assertEqual(warm2.split(' | ')[7:9], ['5', '7'], f'{name}: the group write and the groups held')
             self.assertIn('- **Group write**: writing the list\'s Regeneration group', section)
 

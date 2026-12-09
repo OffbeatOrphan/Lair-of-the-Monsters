@@ -53,13 +53,13 @@ def use(commit, where=BATCHES):
         go = batch.get('go')
         if not go or go['stops'] < 1:
             return (f"This is the temporary copy of batch {batch['id']}, and there is no go from the owner for this stop of the everyday "
-                    'KaijuFlow: run it only through batchcheck.py (tools/brain/RUNBOOK.md, "The waiting batch").')
+                    'Codename: Kaiju: run it only through batchcheck.py (tools/brain/RUNBOOK.md, "The waiting batch").')
         if ran_out(batch, time.time()):
             return f"The owner's go for batch {batch['id']} ran out, unused for over an hour: ask again with batchcheck.py ask."
         write(dict(batch, used=True, go=dict(go, stops=go['stops'] - 1)), where)
     except (OSError, ValueError, KeyError, TypeError, AttributeError) as e:
         return (f"The batch file {path(commit, where)} cannot be used ({type(e).__name__}), so nothing shows the owner's go to stop the "
-                'everyday KaijuFlow: ask again with batchcheck.py ask.')
+                'everyday Codename: Kaiju: ask again with batchcheck.py ask.')
     return None
 
 

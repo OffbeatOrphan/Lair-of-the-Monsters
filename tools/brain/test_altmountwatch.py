@@ -13,7 +13,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import altmountwatch  # noqa: E402
 import board_asks  # noqa: E402
 
-ENV = {'GITHUB_REPOSITORY': 'ReyesPascal/KaijuFlow', 'GITHUB_REPOSITORY_OWNER': 'ReyesPascal'}
+ENV = {'GITHUB_REPOSITORY': 'OffbeatOrphan/Lair-of-the-Monsters', 'GITHUB_REPOSITORY_OWNER': 'OffbeatOrphan'}
 COMPOSE = 'services:\n  altmount:\n    image: ghcr.io/kipsilabs/altmount:v0.4.0@sha256:' + 'a' * 64 + '\n'
 
 
@@ -47,7 +47,7 @@ class FakeGitHub:
                 rows = self.releases
             else:
                 path, query = argv[4].split('?')
-                assert path == 'repos/ReyesPascal/KaijuFlow/issues', argv
+                assert path == 'repos/OffbeatOrphan/Lair-of-the-Monsters/issues', argv
                 assert 'state=all' in query.split('&'), argv
                 rows = [{'body': None}] + self.issues
                 if 'creator=github-actions%5Bbot%5D' not in query.split('&'):
@@ -55,9 +55,9 @@ class FakeGitHub:
             return subprocess.CompletedProcess(argv, 0, json.dumps([rows[:2], rows[2:]]), '')
         if kind == 'gh issue create':
             option = {argv[i]: argv[i + 1] for i in range(3, len(argv) - 1, 2)}
-            assert option['--repo'] == 'ReyesPascal/KaijuFlow' and option['--label'] == 'chore', argv
+            assert option['--repo'] == 'OffbeatOrphan/Lair-of-the-Monsters' and option['--label'] == 'chore', argv
             self.issues.append({'title': option['--title'], 'body': option['--body']})
-            return subprocess.CompletedProcess(argv, 0, 'https://github.com/ReyesPascal/KaijuFlow/issues/700\n', '')
+            return subprocess.CompletedProcess(argv, 0, 'https://github.com/OffbeatOrphan/Lair-of-the-Monsters/issues/700\n', '')
         raise AssertionError(f'a command the fake GitHub does not know: {argv}')
 
 
@@ -80,12 +80,12 @@ class AltMountWatch(unittest.TestCase):
         github = FakeGitHub([release('v0.5.0')] + REAL)
         self.assertEqual(self.watch(github)[0], 0)
         self.assertEqual(self.watch(github)[0], 0)  # the next day
-        self.assertEqual([i['title'] for i in github.issues], ['AltMount v0.5.0 is out (KaijuFlow uses v0.4.0)'])
+        self.assertEqual([i['title'] for i in github.issues], ['AltMount v0.5.0 is out (Codename: Kaiju uses v0.4.0)'])
         body = github.issues[0]['body']
-        self.assertIn('@ReyesPascal', body)
+        self.assertIn('@OffbeatOrphan', body)
         self.assertIn('https://github.com/kipsilabs/altmount/releases/tag/v0.5.0', body)
         chore = board_asks.read_chores({'chores': {'nodes': [dict(github.issues[0], number=700, url='u')]}})[0]
-        self.assertIn('test KaijuFlow with AltMount v0.5.0', chore['say'])
+        self.assertIn('test Codename: Kaiju with AltMount v0.5.0', chore['say'])
 
     def test_a_version_after_one_already_told_is_told_too(self):
         github = FakeGitHub([release('v0.5.0')] + REAL)
@@ -123,7 +123,7 @@ class AltMountWatch(unittest.TestCase):
     def test_what_cannot_be_read_fails_the_run_and_tells_nothing(self):
         for what, github, compose in (('releases', FakeGitHub(REAL, fail='gh api repos/kipsilabs/altmount/releases'), COMPOSE),
                                       ('no version', FakeGitHub([release('dev', prerelease=True)]), COMPOSE),
-                                      ('told', FakeGitHub([release('v0.5.0')], fail='gh api repos/ReyesPascal/KaijuFlow/issues'), COMPOSE),
+                                      ('told', FakeGitHub([release('v0.5.0')], fail='gh api repos/OffbeatOrphan/Lair-of-the-Monsters/issues'), COMPOSE),
                                       ('issue', FakeGitHub([release('v0.5.0')], fail='gh issue create'), COMPOSE),
                                       ('pin', FakeGitHub([release('v0.5.0')]), 'services: {}\n')):
             with self.subTest(what):

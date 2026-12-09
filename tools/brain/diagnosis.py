@@ -776,7 +776,7 @@ def main(argv):
     if len(argv) > 1 and argv[1] == 'fix':
         import argparse  # noqa: PLC0415
         ap = argparse.ArgumentParser(prog='diagnosis.py fix', description='Diagnose a check again with the Casebook as it '
-                                     'is now, and make its proved causes\' fixes (a KaijuFlow cause files its ticket).')
+                                     'is now, and make its proved causes\' fixes (a Codename: Kaiju cause files its ticket).')
         ap.add_argument('folder', help='the check folder')
         ap.add_argument('--casebook', help='the Casebook folder (default the repo\'s)')
         ap.add_argument('--dry-run', action='store_true', help='write the fix tickets\' text, file none')

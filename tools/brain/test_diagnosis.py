@@ -415,14 +415,14 @@ class Dec03CasesTest(unittest.TestCase):
 
     def test_the_short_name_that_mends_fallon_is_named(self):
         got = clues.run('right-by-search-name', *failure_of(FALLON, None))
-        self.assertEqual(got['facts'][-1], 'it fits by a name KaijuFlow searched by: Jimmy Fallon')
+        self.assertEqual(got['facts'][-1], 'it fits by a name Codename: Kaiju searched by: Jimmy Fallon')
 
     def test_a_name_kept_for_proof_only_was_not_searched_by(self):
         # the same play, its short name a proof name: no name KaijuFlow searched by fits, so the Clue says no
         folder = edited_copy(self, FALLON, files={'steps.jsonl': ('"ask": "short"', '"ask": "proof"')})
         got = clues.run('right-by-search-name', *failure_of(folder, None))
         self.assertEqual(got['answer'], 'no', got['facts'])
-        self.assertIn('nor a name KaijuFlow searched by (none)', got['facts'][-1])
+        self.assertIn('nor a name Codename: Kaiju searched by (none)', got['facts'][-1])
 
     def test_the_first_played_line_is_judged_as_the_judge_does(self):
         def later_other(lines):

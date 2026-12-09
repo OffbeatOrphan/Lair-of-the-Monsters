@@ -227,7 +227,7 @@ class Drawn(Spec):
         self.assertIn('Waits on: #834 Dip the wicks.', text_of(fold))
 
     def test_a_built_ticket_says_where_it_goes(self):
-        self.assertIn('Built: it goes into KaijuFlow with the rest of #830.', text_of(self.fold(self.board())))
+        self.assertIn('Built: it goes into Codename: Kaiju with the rest of #830.', text_of(self.fold(self.board())))
         shut = self.board([s.ticket_node(832, 'Cut', 'CLOSED'), self.TICKETS[3]])
         self.assertNotIn('with the rest of', text_of(self.fold(shut)))
 
