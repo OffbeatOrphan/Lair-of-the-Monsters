@@ -162,14 +162,17 @@ here() { # command out: the run in a slot here, waiting for one
 # between the test machine and a slot here, run at once, by their past times (kf_split.py, beside this file). It passes
 # only when both halves pass; each half's result is kept and logged as its own run, and the whole's too (where: split).
 # The test machine's half cut off (it could not start there, or the connection was lost): that half runs here as well.
-split() { # the two halves' suites, the test machine's first
-  local a="npm run test:integration -- $1" b="npm run test:integration -- $2" oa ob ra rb took start pid
+split() { # the two halves, the test machine's first: each "<past seconds>\t<suites>"
+  local a b oa ob ra rb took start pid sa sb
+  IFS=$'\t' read -r sa a <<<"$1"; IFS=$'\t' read -r sb b <<<"$2"
+  set -- "$a" "$b"
+  a="npm run test:integration -- $1" b="npm run test:integration -- $2"
   start=$(date +%s)
   oa=$(mktemp "$dir/results/.out-XXXXXX"); ob=$(mktemp "$dir/results/.out-XXXXXX")
   halves=("$oa" "$ob")
   whole=$out
   : > "$whole"
-  say "split in two: the test machine runs $1; this computer runs $2"
+  say "split in two: the test machine runs $1 (about $sa s); this computer runs $2 (about $sb s)"
   ( label='test machine'
     s=$(date +%s)
     there "$a" "$oa" "its half" || { label='test machine, run here'; here "$a" "$oa"; }

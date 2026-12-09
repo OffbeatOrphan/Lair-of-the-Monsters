@@ -19,7 +19,8 @@ exec "$@"
 # and memory available, the host's load and memory available), or 75 when the machine does not answer.
 # `--if-free <commit> -- <command>`: 73 when all its slots are taken, 75 when it does not answer or the commit cannot be
 # sent, 70 when its checkout or npm ci failed, 255 when the connection was lost mid-run, else the command's own code.
-# ~/remote-state says which; ~/remote-numbers holds --state's line; every call is written to ~/remote-asked.
+# ~/remote-state says which; ~/remote-numbers holds --state's line; every call is written to ~/remote-asked; a run there
+# prints ~/remote-says after its line (the integration runner's own lines).
 FREE = 'slots=3 vmcpus=6 vmload=0.20 vmmem=18500 hostload=1.10 hostmem=9000'
 REMOTE = '''#!/usr/bin/env bash
 echo "$*" >> "$HOME/remote-asked"
@@ -41,6 +42,7 @@ case $state in
   lost) echo "ran there, then lost"; echo "kf-remote-test: the connection to the VM was lost (exit 255)" >&2; exit 255;;
 esac
 echo "ran there: $3"
+cat "$HOME/remote-says" 2>/dev/null
 exit "$(cat "$HOME/remote-code" 2>/dev/null || echo 0)"
 ''' % FREE
 
@@ -341,6 +343,29 @@ class SuiteLock(unittest.TestCase):
     def test_one_suite_is_not_split(self):
         self.suites('alpha')
         self.assertEqual(self.lock('npm run test:integration').stdout, 'ran there: npm run test:integration\n')
+
+    def test_the_halves_are_shared_by_past_times(self):
+        """Each suite's past seconds: the integration runner's own, in kept results' output, else the log's runs of that
+        suite alone (less the build's 20 s); a suite never timed counts as the average of those timed."""
+        self.suites('beta', 'gamma', 'delta')
+        self.write('remote-says', 'INTEGRATION SCENARIO beta exit=0 took=50s\nINTEGRATION SCENARIO gamma exit=0 took=70s\n'
+                                  'INTEGRATION SCENARIO delta exit=0 took=30s\n')
+        self.lock('npm run test:integration -- beta delta gamma')  # kept, with its output
+        os.remove(f'{self.home}/remote-says')
+        with open(f'{self.home}/.local/share/kf-run/suite-runs.log', 'a') as f:
+            for took, suite in ((140, 'alpha'), (100, 'beta'), (9, 'gamma'), (900, 'delta')):
+                f.write(f'2026-12-01T10:00:00Z\tsuite.lock\t0\t{took}\t0\t1\t5000\t0\t/x\t'
+                        f'npm run test:integration -- {suite}\t300M\tlocal\t{"0" * 40}\n')
+            f.write(f'2026-12-01T10:00:00Z\tsuite.lock\t0\t2\t1\t1\t5000\t0\t/x\tnpm run test:integration -- epsilon\t300M\t'
+                    f'local\t{"0" * 40}\n')  # a fail is no time
+        self.suites('alpha', 'epsilon')
+        self.asked()
+        run = self.lock('npm run test:integration')
+        self.assertEqual(run.returncode, 0, run.stderr)
+        # alpha 120, beta 50, gamma 70, delta 30, epsilon 67.5: the longest first, each to the half with less so far.
+        self.assertEqual(self.halves(run), (['alpha', 'beta'], ['delta', 'epsilon', 'gamma']))
+        self.assertIn('the test machine runs alpha beta (about 170 s); this computer runs delta epsilon gamma (about 168 s)',
+                      run.stderr)
 
 if __name__ == '__main__':
     unittest.main()
