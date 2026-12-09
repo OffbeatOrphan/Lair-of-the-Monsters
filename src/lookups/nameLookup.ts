@@ -183,6 +183,11 @@ const SERVICE_WAIT_MS = TITLE_LOOKUP_CAP_MS - 200;
 /** How long an answer is remembered: a day, as the title lookup's IDs. */
 const REMEMBER_S = 86400;
 
+/** The name lookup every list and hunt asks (one, so its answers are remembered across a title's lists and plays). */
+export const sharedNameLookup: NameLookup = { lookUp: query => theLookup().lookUp(query) };
+let services: NameLookup | undefined;
+const theLookup = (): NameLookup => (services ??= serviceNameLookup());
+
 /**
  * The real name lookup: TMDB and TVDB together, each when its key is set (`config.searchConfig`, read at each lookup);
  * Cinemeta, which needs no key, only when neither is. Each answer is remembered (a day), so a title's next list asks

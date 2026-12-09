@@ -12,7 +12,7 @@
 import { logStep } from '../utils/stepTiming.js';
 import { deduplicateAndPreFilter, applyUserFilters } from './resultProcessor.js';
 import { markSources, flowTitleOf, oddNameQuery, type FlowTitle } from '../parsers/searchFlow.js';
-import { TITLE_LOOKUP_CAP_MS, serviceNameLookup, type NameAnswer, type NameLookup } from '../lookups/nameLookup.js';
+import { TITLE_LOOKUP_CAP_MS, sharedNameLookup, type NameAnswer, type NameLookup } from '../lookups/nameLookup.js';
 import { config } from '../config/index.js';
 import { releaseSourcesOf } from './kaijuSearch.js';
 import { candidatesOf } from './streamBuilder.js';
@@ -70,13 +70,9 @@ export interface AskedTitle { manifestKey: string; type: string; imdbId: string;
  *  count; the list's Regeneration group keeps it, every play of the list reads it). */
 export interface TitleRule { facts: TitleFacts; play: PlayContext; rule: ListRule }
 
-/** The name lookup every list asks (TMDB and TVDB, Cinemeta when no key is set): one, so its answers are remembered
- *  across a title's lists. */
-const nameLookup = serviceNameLookup();
-
 /** The list's rule for a title: the one maker the list path, Try it and the tests share. `names`: the name lookup (a
  *  test's stand-in; the services' by default). */
-export function listRuleForTitle(asked: AskedTitle, facts: TitleFacts, { names = nameLookup }: { names?: NameLookup } = {}): TitleRule {
+export function listRuleForTitle(asked: AskedTitle, facts: TitleFacts, { names = sharedNameLookup }: { names?: NameLookup } = {}): TitleRule {
   const play = makePlayContext({
     manifestKey: asked.manifestKey, type: asked.type, imdbId: asked.imdbId, season: asked.season, episode: asked.episode,
     aired: facts.episodeAired, episodesInSeason: facts.episodesInSeason, flow: facts.flow, show: asked.show,

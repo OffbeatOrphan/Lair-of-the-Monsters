@@ -29,7 +29,8 @@ import { checkSource, isHealthy, enabledHealthCheckProviders } from './playTimeC
 import { Walk, WALK_MAX_GRABS, NZB_WAIT_MS, type WalkDecision, type WalkEvent } from './walk.js';
 import { isGemini } from './gemini.js';
 import { episodeOf, type PlayContext } from './playContext.js';
-import { sureFirst, videoProof } from '../parsers/searchFlow.js';
+import { sureFirst, videoProof, oddNameQuery } from '../parsers/searchFlow.js';
+import { sharedNameLookup, TITLE_LOOKUP_CAP_MS, type NameAnswer } from '../lookups/nameLookup.js';
 import { failedFor } from './searchMemory.js';
 import { backupsOf } from './backupAsk.js';
 
@@ -295,6 +296,11 @@ interface SourceRun {
   grabbedOf?: number;
   video?: StreamData;
   prepareError?: Error;
+  /** Odd names looked up at play (#746): its name was looked up before its grab; `namedSure`, the lookup made it sure;
+   *  `skipped`, its name is another title's, so it is never grabbed. */
+  named?: boolean;
+  namedSure?: boolean;
+  skipped?: boolean;
 }
 
 
@@ -431,7 +437,8 @@ export async function playEntryFromCandidates(
           }
           // A check whose pool was stopped (its Walk ended) was not answered: no verdict to log.
           if (!isHealthy(result) && !used?.stopped) console.log(`${tag} ❌ #${index + 1} not healthy (${result.message}) — ${list[index].title}`);
-          verdict({ type: 'checked', index, verdict: isHealthy(result) ? 'healthy' : result.status === 'blocked' ? 'blocked' : 'error', episodeOnly: result.episodeOnly === true, ...(proved ? { sure: true } : {}) });
+          const sure = proved || runOf(index).namedSure;
+          verdict({ type: 'checked', index, verdict: isHealthy(result) ? 'healthy' : result.status === 'blocked' ? 'blocked' : 'error', episodeOnly: result.episodeOnly === true, ...(sure ? { sure: true } : {}) });
         }, () => verdict({ type: 'checked', index, verdict: 'error' }));
     };
     // Stop the Walk's other checks for an Unscramble retry: their connections close at once (a fresh pool for later).
@@ -487,10 +494,50 @@ export async function playEntryFromCandidates(
       }
     };
 
+    // Odd names looked up at play (the Playback setting, #746): before an unsure odd name's grab, its name is looked
+    // up, within the title's TITLE_LOOKUP_CAP_MS for the whole hunt, from its first lookup. Another title's: skipped,
+    // never grabbed and not marked dead; one a service gives for the title: sure from now on; else unsure, grabbed.
+    let nameDeadline: number | undefined;
+    const lookUpAtPlay = async (index: number): Promise<void> => {
+      const c = list[index];
+      const flow = play.flow;
+      const query = flow?.name && play.imdbId ? oddNameQuery(c.title, flow) : undefined;
+      let answer: NameAnswer = { verdict: 'unsure' };
+      if (flow && play.imdbId && query) {
+        nameDeadline ??= Date.now() + TITLE_LOOKUP_CAP_MS;
+        let timer: NodeJS.Timeout | undefined;
+        const unsure = new Promise<NameAnswer>(resolve => { timer = setTimeout(() => resolve({ verdict: 'unsure' }), Math.max(0, nameDeadline! - Date.now())); });
+        const asked = { imdbId: play.imdbId, names: [flow.name, ...(flow.otherNames ?? []), ...(flow.knownNames ?? [])] };
+        answer = await Promise.race([sharedNameLookup.lookUp({ ...query, asked }).catch((): NameAnswer => ({ verdict: 'unsure' })), unsure]);
+        clearTimeout(timer);
+      }
+      if (controller.signal.aborted) return;
+      if (answer.verdict === 'another') {
+        runOf(index).skipped = true;
+        console.log(`${tag} ⏭️ ${name(index)} skipped: its name is another title's, "${answer.other}" (${answer.service})`);
+        post({ type: 'grabFailed', index, badSource: false, refused: [] });
+        return;
+      }
+      if (answer.verdict === 'asked') {
+        const why = `${answer.service} gives its name, "${answer.name}", for the title`;
+        Object.assign(c, { flow: 'sure', proof: 'name lookup', flowWhy: `${why}; by its name alone: ${c.flowWhy ?? ''}` });
+        delete c.nameCheck;
+        runOf(index).namedSure = true;
+        console.log(`${tag} ✔️ #${index + 1} sure by the name lookup: ${why}`);
+        return;
+      }
+      console.log(`${tag} ❔ ${name(index)}: its name stays unsure (no lookup placed it), tried last`);
+    };
+
     const run = (d: WalkDecision): void => {
       switch (d.type) {
         case 'grab': {
           const c = list[d.index];
+          if (settings.oddNamesLookedUp === 'at-play' && c.nameCheck === 'unsure' && !runOf(d.index).named) {
+            runOf(d.index).named = true;
+            void lookUpAtPlay(d.index).then(() => { if (!controller.signal.aborted && !runOf(d.index).skipped) run(d); });
+            return;
+          }
           deferred.lastVettedUrl = c.nzbUrl;
           runOf(d.index).grabbedOf = sourcesOf(c).length;
           // Asked for: a ready Source below it waits this long for its NZB.
