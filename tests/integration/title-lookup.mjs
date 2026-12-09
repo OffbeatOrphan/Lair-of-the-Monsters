@@ -583,7 +583,7 @@ const scenarios = [
     }),
   },
   {
-    // Rules.md "Names are searched in Latin letters only", its guard: a name in another script that reaches the list
+    // Names are searched in Latin letters only, and its guard: a name in another script that reaches the list
     // from any place (here Cinemeta names the show in Hangul, beside TVDB's English name, so it is an other name asked
     // once the main name finds nothing) never leaves for an indexer; one step line names each query dropped.
     name: 'a non-Latin name in the list from any place sends no query',
@@ -604,7 +604,7 @@ const scenarios = [
     }),
   },
   {
-    // Rules.md "Names are searched in Latin letters only": the main name is in Latin letters. TVDB names this show only
+    // Names are searched in Latin letters only: the main name is in Latin letters. TVDB names this show only
     // in Hangul (no English translation); Cinemeta's name is in Latin letters, so the list asks by Cinemeta's name, and
     // the Hangul one is only Search Flow's proof (from `native`), never asked.
     name: 'a show TVDB names only in Hangul is asked by Cinemeta\'s Latin name',
@@ -625,7 +625,7 @@ const scenarios = [
     }),
   },
   {
-    // Rules.md "Names are searched in Latin letters only": a title no place gives a Latin name (Cinemeta, TMDB and TVDB
+    // Names are searched in Latin letters only: a title no place gives a Latin name (Cinemeta, TMDB and TVDB
     // all name it in Hangul) has no name ingredient: it asks every ID ingredient it has, at once (IMDb, TVDB and TMDB on
     // an indexer whose caps list them), and no name, not even one dropped at the guard.
     name: 'a show no place names in Latin letters asks every ID at once and no name',
