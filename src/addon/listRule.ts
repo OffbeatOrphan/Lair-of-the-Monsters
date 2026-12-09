@@ -12,7 +12,7 @@
 import { logStep } from '../utils/stepTiming.js';
 import { deduplicateAndPreFilter, applyUserFilters } from './resultProcessor.js';
 import { markSources, flowTitleOf, oddNameQuery, type FlowTitle } from '../parsers/searchFlow.js';
-import { TITLE_LOOKUP_CAP_MS, sharedNameLookup, type NameAnswer, type NameLookup } from '../lookups/nameLookup.js';
+import { TITLE_LOOKUP_CAP_MS, sharedNameLookup, lookUpOdd, within, type NameAnswer, type NameLookup } from '../lookups/nameLookup.js';
 import { config } from '../config/index.js';
 import { releaseSourcesOf } from './kaijuSearch.js';
 import { candidatesOf } from './streamBuilder.js';
@@ -88,21 +88,9 @@ function listRule(facts: ListFacts, play: PlayContext, imdbId: string, names: Na
   const lookUp = async (found: any[], capMs = TITLE_LOOKUP_CAP_MS): Promise<void> => {
     // Looked up at play (the Playback setting): the list goes out at once, every odd name unsure; the Hunt looks them up
     if (config.play?.oddNamesLookedUp === 'at-play') return;
-    const flow = facts.flow;
-    const asked = { imdbId, names: [flow.name, ...(flow.otherNames ?? []), ...(flow.knownNames ?? [])] };
-    const queries = new Map<string, Promise<NameAnswer>>();
-    const waits = mark(found).filter(r => r.nameCheck === 'unsure' && !answers.has(r.title)).map(r => {
-      const query = oddNameQuery(r.title, flow);
-      if (!query) return undefined;
-      const key = `${query.kind}|${query.name.toLowerCase()}|${query.year ?? ''}`;
-      if (!queries.has(key)) queries.set(key, names.lookUp({ ...query, asked }).catch((): NameAnswer => ({ verdict: 'unsure' })));
-      return queries.get(key)!.then(answer => { answers.set(r.title, answer); });
-    }).filter(w => w !== undefined);
-    if (waits.length === 0) return;
-    let timer: NodeJS.Timeout | undefined;
-    const cap = new Promise<void>(resolve => { timer = setTimeout(resolve, capMs); });
-    await Promise.race([Promise.all(waits), cap]);
-    clearTimeout(timer);
+    const waits = mark(found).filter(r => r.nameCheck === 'unsure' && !answers.has(r.title) && oddNameQuery(r.title, facts.flow))
+      .map(r => lookUpOdd(r.title, facts.flow, imdbId, { names }).then(answer => { answers.set(r.title, answer); }));
+    if (waits.length > 0) await within(Promise.all(waits).then(() => undefined), capMs, undefined);
   };
   const keeps = (found: any[], { logged = false } = {}): any[] => {
     // Tag each Source with its origin (searchers don't emit it natively).

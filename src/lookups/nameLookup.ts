@@ -12,6 +12,7 @@ import axios from 'axios';
 import NodeCache from 'node-cache';
 import { config } from '../config/index.js';
 import { getTvdbToken } from '../idResolver.js';
+import { oddNameQuery, type FlowTitle } from '../parsers/searchFlow.js';
 
 /** How long a title's list waits for its odd names' answers: the owner's 2 s (2026-12-09, on #746). An answer that comes
  *  later is kept for the title's next list. */
@@ -218,18 +219,43 @@ export function serviceNameLookup(): NameLookup {
           once(`${s.name}|search|${query.kind}|${query.name.toLowerCase()}`, () => s.search(query.kind, query.name)),
           once(`${s.name}|asked|${query.kind}|${query.asked.imdbId}`, () => s.asked(query.kind, query.asked.imdbId)),
         ]).then(([found, there]) => judge(query, s.name, found, { ...there, names: [...there.names, ...query.asked.names] }));
-        let timer: NodeJS.Timeout | undefined;
-        const wait = new Promise<NameAnswer>(resolve => { timer = setTimeout(() => resolve({ verdict: 'unsure' }), SERVICE_WAIT_MS); });
         try {
-          return await Promise.race([answer, wait]);
+          return await within(answer, SERVICE_WAIT_MS, { verdict: 'unsure' });
         } catch (err) {
           console.warn(`⚠️  Name lookup: ${s.name} gave no answer for "${query.name}" (${(err as Error).message})`);
           return { verdict: 'unsure' };
-        } finally {
-          clearTimeout(timer);
         }
       }));
       return together(answers);
     },
   };
+}
+
+// --------------------------------------------------------------------------- an odd name, for the list and the hunt
+
+/** `promise`'s answer, or `fallback` when none comes within `ms`; the timer is cleared either way. */
+export async function within<T>(promise: Promise<T>, ms: number, fallback: T): Promise<T> {
+  let timer: NodeJS.Timeout | undefined;
+  const late = new Promise<T>(resolve => { timer = setTimeout(() => resolve(fallback), ms); });
+  try {
+    return await Promise.race([promise, late]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/**
+ * The name lookup's answer for an odd name's release under a title (its IMDb id): the name its release gives
+ * (`oddNameQuery`), asked with the names the title lookup knows the title by. Unsure when the name can't be looked
+ * up, the lookup fails, or (with `capMs`) no answer comes in time; a later answer is still remembered by the lookup.
+ * The one way the list (listRule.ts) and the hunt (playEntry.ts, streamHandler.ts) ask it.
+ */
+export async function lookUpOdd(release: string, flow: FlowTitle, imdbId: string,
+  { capMs, names = sharedNameLookup }: { capMs?: number; names?: NameLookup } = {}): Promise<NameAnswer> {
+  const unsure: NameAnswer = { verdict: 'unsure' };
+  const query = oddNameQuery(release, flow);
+  if (!query || !flow.name) return unsure;
+  const asked = { imdbId, names: [flow.name, ...(flow.otherNames ?? []), ...(flow.knownNames ?? [])] };
+  const answer = names.lookUp({ ...query, asked }).catch(() => unsure);
+  return capMs === undefined ? answer : within(answer, capMs, unsure);
 }
