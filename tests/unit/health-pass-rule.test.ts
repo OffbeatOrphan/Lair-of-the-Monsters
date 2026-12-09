@@ -33,6 +33,16 @@ const plainVideo = Buffer.concat([Buffer.from('1a45dfa3a34286810142f7810142f2810
 const plainPieces = (ext: string): F[] => [0, 1, 2].map(i => ({ name: `Movie.${ext}.00${i + 1}`, segs: 1, data: plainVideo.subarray(i * 1000, (i + 1) * 1000) }));
 /** Number-named parts in an order that is not the volume order (a Scrambled set). */
 const scrambled = (parts: string[]): F[] => [2, 0, 3, 1].map((v, i) => fx(parts[v], `Movie.${10 + i}`));
+/** stored.zip marked encrypted (general purpose flag bit 0, in its local and central headers), as a ZIP locked with a
+ *  password is: a real locked ZIP is no fixture, as the clean-copy search cannot look inside one. */
+function lockedZip(): F {
+  const data = Buffer.from(archiveFixture('stored.zip'));
+  for (const [signature, flagsAt] of [['504b0304', 6], ['504b0102', 8]] as const) {
+    const header = Buffer.from(signature, 'hex');
+    for (let i = data.indexOf(header); i >= 0; i = data.indexOf(header, i + 4)) data[i + flagsAt] |= 1;
+  }
+  return { name: 'stored.zip', segs: 3, data };
+}
 
 const verified: Array<[string, F[], Opts?]> = [
   ['a stored RAR5 set in volume order', rar5Parts.map(p => fx(p))],
@@ -82,7 +92,7 @@ const blocked: Array<[string, F[], string, Opts?]> = [
   ['a stored 7z with a locked header and its password only in the URL (password=)', [fx('locked-packed-header.7z')], 'Encrypted archive (password only in the NZB URL)', { url: tag => `http://indexer.invalid/${tag}.nzb?password=secret` }],
   ['a stored 7z with a locked header and its password only in the URL ({{…}})', [fx('locked-plain-header.7z')], 'Encrypted archive (password only in the NZB URL)', { url: tag => `http://indexer.invalid/${tag}{{secret}}.nzb` }],
   ['a compressed 7z with a locked header and its password in the NZB', [fx('locked-compressed.7z')], 'Compressed archive', { password: 'secret' }],
-  ['an encrypted ZIP with its password in the NZB', [fx('encrypted.zip')], 'Encrypted archive (password in NZB)', { password: 'secret' }],
+  ['an encrypted ZIP with its password in the NZB', [lockedZip()], 'Encrypted archive (password in NZB)', { password: 'secret' }],
   ['an encrypted RAR5', [fx('rar5-encrypted.rar')], 'Encrypted archive (no password)'],
   ['an encrypted RAR5 with its password in the NZB', [fx('rar5-encrypted.rar')], 'Encrypted archive (password in NZB)', { password: 'secret' }],
   ['a RAR5 with encrypted names', [fx('rar5-encrypted-names.rar')], 'Encrypted archive (no password)'],
