@@ -29,7 +29,8 @@ class GitHub(ThreadingHTTPServer):
         self.pages = {R: {'private': False, 'description': 'An app.', 'homepage': '', 'topics': ['usenet'], 'has_issues': False, 'has_projects': False,
                           'has_wiki': False, 'has_pages': False, 'has_discussions': False, 'has_pull_requests': True},
                       f'/users/{OWNER}': {'login': OWNER, 'name': None, 'bio': None},
-                      **{f'{R}/{what}': [] for what in ('pulls', 'issues', 'pulls/comments', 'issues/comments', 'comments', 'releases')}}
+                      **{f'{R}/{what}': [] for what in ('pulls', 'issues', 'pulls/comments', 'issues/comments', 'comments', 'releases', 'labels', 'milestones')},
+                      f'/users/{OWNER}/gists': [], f'/users/{OWNER}/repos': [{'full_name': lookout.REPO, 'name': lookout.REPO.split('/')[1], 'description': 'An app.'}]}
 
 
 class Answer(BaseHTTPRequestHandler):
@@ -166,6 +167,30 @@ class LookTest(LookoutCase):
                 self.assertIn(place, said)
                 self.assertIn('1 found', said)
                 self.assertIn(place, self.alerts[-1])
+
+    def test_a_planted_word_in_a_label_a_milestone_or_the_accounts_gists_is_found(self):
+        """#761: a label or milestone shows on its own page, and the account's gists beside the app."""
+        word = 'MothraWing'
+        gist = {'id': 'abc', 'description': 'Notes', 'files': {'a.md': {'filename': 'a.md', 'raw_url': f'{self.github.url}/gist/a.md', 'size': 10}}}
+        for path, page, place in (
+                (f'{R}/labels', [{'name': 'bug'}, {'name': 'ok', 'description': f'from {word}'}], "the label ok's description"),
+                (f'{R}/milestones', [{'number': 1, 'title': word}], "the milestone 1's title"),
+                (f'/users/{OWNER}/gists', [{**gist, 'description': word}], "the gist abc's description"),
+                (f'/users/{OWNER}/gists', [{**gist, 'files': {'b.md': {**gist['files']['a.md'], 'filename': f'{word}.md'}}}], "the gist abc's files b.md filename"),
+                (f'/users/{OWNER}/gists', [gist], 'gist abc/a.md:1')):
+            with self.subTest(place), mock.patch.dict(self.github.pages, {'/gist/a.md': word.encode(), path: page}):
+                code, said = self.run_it()
+                self.assertEqual(code, 1, said)
+                self.assertIn(place, said)
+                self.assertIn(place, self.alerts[-1])
+
+    def test_another_public_repo_of_the_account_is_a_find(self):
+        """#761: the Lair made public, or a new repo with old history, leads to the app; the lookout cannot read it all, so it says so."""
+        self.github.pages[f'/users/{OWNER}/repos'] = [*self.github.pages[f'/users/{OWNER}/repos'], {'full_name': f'{OWNER}/Spare', 'name': 'Spare'}]
+        code, said = self.run_it()
+        self.assertEqual(code, 1, said)
+        self.assertIn(f'{OWNER}/Spare', said)
+        self.assertIn('another public repo of the account', self.alerts[-1])
 
     def test_what_github_itself_writes_is_no_find(self):
         comment = {'node_id': 'IC_a-mw-b', 'url': f'{self.github.url}/mw-1', 'author_association': 'OWNER', 'body': '"A line from a film"', 'html_url': 'https://github.com/x/y/pull/3#c1'}
