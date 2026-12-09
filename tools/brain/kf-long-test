@@ -1,0 +1,75 @@
+#!/usr/bin/env bash
+# kf-long-test: a long test runs on the test machine, its output comes back here (#798, #773 point 6).
+#   kf-long-test                                     the long tests (tests/long/<name>.test.ts) and how to run one
+#   kf-long-test <name> <commit>                     runs tests/long/<name>.test.ts of <commit> on the test machine
+#   kf-long-test --probe <folder> <commit> -- <command>
+#                                                    a diagnosing agent's probe: <folder>'s files go into a throwaway
+#                                                    commit on top of <commit>, as probe/, and <command> runs in probe/
+#                                                    there (so `node --import tsx` and the repo's code are at hand)
+# Each runs through kf-remote-test (one of the VM's three slots; it waits for a free one). The output streams here and is
+# kept in ~/kaijuflow-notes/long-tests/<UTC time>-<name>-<sha>.log (KF_LONG_TESTS_DIR), whose path is said first and last.
+# The exit code is kf-remote-test's: the test's own, 75 when the test machine is off (nothing ran: a long test is not run
+# on this laptop by itself), 255 when the connection was lost. 2: a wrong call.
+# A long test that needs a real key (an indexer, a provider, TMDB, the everyday Codename: Kaiju) is not one of these: it
+# stays on this laptop (docs/agents/long-tests.md).
+# The probe's commit is made without touching any branch, index or file here (git's own objects only); it goes to the
+# VM, never to GitHub.
+# The whole script is one block, read before it runs: an edit of this file during a run of hours cannot change it.
+{
+set -u
+HERE=$(dirname "$(readlink -f "$0")")
+OUT=${KF_LONG_TESTS_DIR:-$HOME/kaijuflow-notes/long-tests}
+
+usage() {
+  echo 'usage: kf-long-test <name> <commit>                            (a long test in tests/long/)'
+  echo '       kf-long-test --probe <folder> <commit> -- <command>     (a diagnosing agent'"'"'s probe, run in probe/)'
+  echo '       kf-long-test                                            (the long tests)'
+}
+case "${1:-}" in -h|--help) usage; exit 0;; esac
+
+if git rev-parse --git-dir >/dev/null 2>&1; then repo=$(git rev-parse --show-toplevel); else repo="$HOME/code/KaijuFlow"; fi
+
+if [ $# -eq 0 ]; then
+  echo "The long tests (tests/long/ in $repo), each run with: kf-long-test <name> <commit>"
+  for f in "$repo"/tests/long/*.test.ts; do [ -e "$f" ] && echo "  $(basename "$f" .test.ts)"; done
+  exit 0
+fi
+
+commit() { git -C "$repo" rev-parse --verify -q "$1^{commit}" || { echo "kf-long-test: no commit '$1' in $repo" >&2; exit 2; }; }
+
+if [ "$1" = --probe ]; then
+  [ $# -ge 5 ] && [ "$4" = -- ] || { usage >&2; exit 2; }
+  folder=$(readlink -f "$2"); base=$(commit "$3") || exit 2; shift 4; cmd="$*"
+  [ -d "$folder" ] || { echo "kf-long-test: no folder '$folder'" >&2; exit 2; }
+  name="probe-$(basename "$folder")"
+  # The base's tree with the folder's files as probe/, in an index of its own: a commit no branch holds.
+  index=$(mktemp); trap 'rm -f "$index"' EXIT
+  export GIT_INDEX_FILE=$index
+  git -C "$repo" read-tree "$base" && git -C "$repo" rm -r -q --cached --ignore-unmatch probe >/dev/null || exit 70
+  while IFS= read -r -d '' f; do
+    mode=100644; [ -x "$folder/$f" ] && mode=100755
+    blob=$(git -C "$repo" hash-object -w -- "$folder/$f") &&
+      git -C "$repo" update-index --add --cacheinfo "$mode,$blob,probe/$f" || exit 70
+  done < <(cd "$folder" && find . -type f -printf '%P\0')
+  tree=$(git -C "$repo" write-tree) || exit 70
+  unset GIT_INDEX_FILE
+  sha=$(git -C "$repo" commit-tree "$tree" -p "$base" -m "A diagnosing agent's probe, $folder (kf-long-test)") || exit 70
+  run="cd probe && $cmd"
+else
+  [ $# -eq 2 ] || { usage >&2; exit 2; }
+  name=$1; sha=$(commit "$2") || exit 2
+  git -C "$repo" cat-file -e "$sha:tests/long/$name.test.ts" 2>/dev/null || {
+    echo "kf-long-test: no long test '$name' in ${sha:0:9} (tests/long/$name.test.ts); kf-long-test lists them" >&2; exit 2; }
+  run="node --import tsx --test --test-force-exit tests/long/$name.test.ts"
+fi
+
+mkdir -p "$OUT"
+log="$OUT/$(date -u +%Y%m%dT%H%M%SZ)-$name-${sha:0:9}.log"
+echo "kf-long-test: $name on ${sha:0:9} in the test machine; its output is kept in $log" >&2
+{ echo "# kf-long-test $name, commit $sha, started $(date -u +%FT%TZ)"; echo "# $run"; } > "$log"
+"$HERE/kf-remote-test" "$sha" -- "$run" 2>&1 | tee -a "$log"
+rc=${PIPESTATUS[0]}
+echo "# exit $rc, ended $(date -u +%FT%TZ)" >> "$log"
+echo "kf-long-test: $name ended with exit $rc; its output: $log" >&2
+exit "$rc"
+}
