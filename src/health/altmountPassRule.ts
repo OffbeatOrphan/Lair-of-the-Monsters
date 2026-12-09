@@ -169,7 +169,7 @@ function isExtra(path: string): boolean {
 
 /**
  * Which rule refused a release for an episode: a pack of two or more videos naming other episodes of the season,
- * a single video naming other episodes, or videos that are all extras. A tool reading the log tells the rules apart
+ * a single video naming other episodes, or videos that are all extras. The log tells the rules apart
  * by it.
  */
 export type LackedBy = 'pack-of-other-episodes' | 'file-of-other-episodes' | 'extras';

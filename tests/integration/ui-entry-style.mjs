@@ -174,7 +174,7 @@ try {
     await ctx.close();
   });
 
-  await check('with another style saved, landing on the picker focuses the picked style; / opens the search from a checkbox (r2 nit 14)', async () => {
+  await check('with another style saved, landing on the picker focuses the picked style; / opens the search from a checkbox', async () => {
     await setStyle('compact');
     try {
       const { ctx, page } = await open();

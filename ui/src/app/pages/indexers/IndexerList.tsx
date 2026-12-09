@@ -11,7 +11,7 @@ import { row } from '@/components/layout';
 import { cn } from '@/lib/utils';
 import type { IndexerRow, Usage } from './api';
 
-/** One column template for the header and every row, K's: name (with Edit and Remove under it), state, used today, on. */
+/** One column template for the header and every row: name (with Edit and Remove under it), state, used today, on. */
 export const cols = 'md:grid-cols-[minmax(0,1fr)_120px_148px_68px]';
 const rowGrid = cn(row, 'grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-2 md:items-start', cols);
 const muted = 'text-[13px] text-text-muted';

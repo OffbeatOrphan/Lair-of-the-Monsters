@@ -3,7 +3,7 @@
 // run in parallel on one shared pool, as the Play entry checks its Sources, through
 // the Play-time check's call (checkSource), which a clicked list entry makes too.
 // The cap is the setting (healthChecks.maxTotalConnections): nothing sets it
-// before a check (rule 4).
+// before a check.
 // Run: npm run test:unit
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';

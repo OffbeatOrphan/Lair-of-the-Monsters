@@ -37,7 +37,7 @@ export interface ResolvedTitleInfo {
   absoluteEpisodeNumber?: number;
   /** Cumulative episode count across prior aired seasons from TVDB (excludes S0 specials). Tier-2 source when canonical isn't set. */
   tvdbPriorSeasonsCount?: number;
-  /** The title's Other names ("Its result grows"): one ordered list, each name tagged with where
+  /** The title's Other names: one ordered list, each name tagged with where
    *  it came from (what found a Source names it; Search memory keeps it with the name) and how Kaiju Search
    *  asks by it, and beside it whether they are asked at once and an anime's later season as AniList names it. */
   otherNames: OtherNames;
@@ -511,7 +511,7 @@ export async function resolveTitle(
     const kitsu = resolvedFrom === 'kitsu' && resolvedTitle ? [{ name: resolvedTitle, from: 'kitsu' as const }] : [];
     // AniList's season entry: its English name after the others', its romaji first (a later season's own name),
     // its synonyms only Search Flow's proof (AniList lists every language's, and short ones like "AoT 4"). The other
-    // names in the facts' precedence: TVDB's aliases, TMDB's alternative titles (spec review a2), Manami's synonyms.
+    // names in the facts' precedence: TVDB's aliases, TMDB's alternative titles, Manami's synonyms.
     const { asked, known } = rankOtherNames(title,
       [...englishNames(tvdbNames, tmdb, tvdbIdHint !== undefined ? '' : cinemetaTitle), ...(anilist?.english ? [{ name: anilist.english, from: 'anilist' as const }] : [])],
       [...(anilist?.romaji ? [{ name: anilist.romaji, from: 'anilist' as const }] : []), ...(manami?.title ? [{ name: manami.title, from: 'manami' as const }] : [])],

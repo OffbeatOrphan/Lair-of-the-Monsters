@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// The settings app's design check: screenshots of every page in light and dark,
-// at desktop and phone width, with axe and the overflow check beside them, for reading against
-// a design check by eye. Not a pass/fail test; the browser suite (tests/integration/ui-shell.mjs) is.
+// Screenshots of the settings app: every page in light and dark,
+// at desktop and phone width, with axe and the overflow check beside them, to look over
+// by eye. Not a pass/fail test; the browser suite (tests/integration/ui-shell.mjs) is.
 //
 // Usage: npm run ui:shots [-- --out <folder>] [-- <path> ...]
 //   Builds nothing: run `npm run build && npm run build:ui` first. Starts the real server from a throwaway copy of
@@ -18,7 +18,7 @@ const REPO = fileURLToPath(new URL('..', import.meta.url));
 const args = process.argv.slice(2);
 const outAt = args.indexOf('--out');
 const out = path.resolve(outAt >= 0 ? args.splice(outAt, 2)[1] : path.join(REPO, 'ui/.shots'));
-// Create login first: it shows its form only on a fresh install, before any page below signs in (r2 nit 10).
+// Create login first: it shows its form only on a fresh install, before any page below signs in.
 const PATHS = args.length ? args : ['/setup/login', '/status', '/indexers', '/usenet', '/results', '/playback', '/install', '/setup/connect', '/setup/try', '/account'];
 const CASES = [[1440, 'light'], [1440, 'dark'], [390, 'light'], [390, 'dark'], [1280, 'light'], [1920, 'dark']];
 
@@ -38,7 +38,7 @@ const { createUiWorld } = await import(path.join(root, 'ui-world/world.mjs'));
 let world, browser;
 const summary = [];
 try {
-  // Inside the try: when Chromium is missing, launch throws and the server and the copy still go (r2 nit 11).
+  // Inside the try: when Chromium is missing, launch throws and the server and the copy still go.
   world = await createUiWorld({ root });
   browser = await chromium.launch();
   fs.mkdirSync(out, { recursive: true });

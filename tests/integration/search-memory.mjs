@@ -276,8 +276,8 @@ const scenarios = [
     }),
   },
   {
-    // Spec review a1: the check's verdict (right_number) judges a release named by the
-    // episode's number from the played line, which names the numbers Codename: Kaiju asked the episode by (dev switch on).
+    // The played line lets a release named by the episode's number be judged (`right_number`): it is the
+    // line that names the numbers Codename: Kaiju asked the episode by (dev switch on).
     // Frieren S01E20 plays "Sousou.no.Frieren.20...", TVDB's own number 20, found by the main name counted straight through.
     name: 'the played line names the episode\'s numbers, so the verdict can judge a release named by its number',
     run: async w => withKeys(w, async () => {

@@ -1,6 +1,6 @@
 # The shared release-name table
 
-`table.tsv`: real release names, each with the title it is matched against and the answers the name rules give it. Search Flow's strict rule (`src/parsers/searchFlow.ts`, `tests/unit/search-flow.test.ts`) is tested on it, and so is any copy of the rule in a tool that reads the log, so they cannot drift: a change that changes an answer here changes every copy.
+`table.tsv`: real release names, each with the title it is matched against and the answers the name rules give it. Search Flow's strict rule (`src/parsers/searchFlow.ts`, `tests/unit/search-flow.test.ts`) is tested on it, so they cannot drift: a change that changes an answer here changes the rule.
 
 Tab-separated, one header line, then one row per release and title:
 

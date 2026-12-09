@@ -68,7 +68,7 @@ export async function checkSource(source: SourceToCheck, pool?: NntpConnectionPo
   // With the dev switch on, the line names the video file inside the NZB (`video`, Search Flow's extra proof).
   const video = devSwitchOn() && result.videoName ? { video: result.videoName } : {};
   // With it on, the most health-check connections held at once while this check ran, every check's counted, and the cap
-  // (`conns`, `conns_cap`): a tool reading the log keeps the largest per play.
+  // (`conns`, `conns_cap`), so the log shows the largest per play.
   const { peak: conns, cap: conns_cap } = peak.close();
   const peaks = devSwitchOn() ? { conns, conns_cap } : {};
   if (!pool?.stopped) logStep({ step: 'play_check', source: source.indexerName, title: source.title, ok: isHealthy(result), status: result.status, ...video, ...peaks, ms: Date.now() - t0 });

@@ -137,7 +137,7 @@ export function indexerSearch(ctx: SearchContext, opts: IndexerSearchOptions): P
     const enabled = config.indexers.filter(i => i.enabled);
     // An indexer with unknown caps has them fetched in the background and never waited on: this search asks it
     // by IMDb, and the searches after the fetch by every ID its kept caps list. A backup's too, though this title may
-    // not ask it: in a check the startup fetch finds no indexer up, and the next search is the one to try again.
+    // not ask it: when the indexers come up after Codename: Kaiju, the startup fetch finds none, and the next search is the one to try again.
     void keepIndexerCaps(enabled);
     const backups = enabled.filter(i => i.backup), others = enabled.filter(i => !i.backup);
     let backup: BackupAsked | undefined;

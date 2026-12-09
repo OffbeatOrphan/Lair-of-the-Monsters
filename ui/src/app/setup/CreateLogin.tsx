@@ -139,7 +139,7 @@ export function CreateLoginStep() {
       <MainAndRail
         main={
           <>
-            {/* The intro is the page's sub line, so the main and rail heads stay level (K). */}
+            {/* The intro is the page's sub line, so the main and rail heads stay level. */}
             {status === 'loading' ? null : status === 'setup_required' ? (
               <Block title="Your login" note="Only you will use it">
                 <CreateLoginForm />

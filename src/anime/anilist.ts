@@ -93,7 +93,7 @@ function tvSequel(m: Media): number | undefined {
 
 /**
  * The AniList entry of an anime's season: the show (`show`, e.g. its IMDb id) matched by TMDB's original title, year
- * (±1; with no year, no match: story 21) and format (`TV` for a show, `MOVIE` for a film), then `hops` TV sequels on
+ * (±1; with no year, no match) and format (`TV` for a show, `MOVIE` for a film), then `hops` TV sequels on
  * (0 the first season, or the film). Null when there is no match, more than one, or no single TV sequel where one is
  * needed. A failure to reach AniList throws, and
  * nothing is kept.

@@ -1,7 +1,7 @@
 // assert.deepEqual / deepStrictEqual on byte Buffers builds a
 // text diff of both buffers when they differ. For the 1.2 MB failure video
 // that diff took ~28 GB and the kernel OOM-killed the test runner and the
-// terminal around it (3 crashes on 2026-11-09). Byte checks in tests use
+// terminal around it. Byte checks in tests use
 // assertBytes (tests/integration/parity/bytes.mjs), which compares with
 // Buffer.equals and reports lengths + hashes.
 // Run: npm run test:unit

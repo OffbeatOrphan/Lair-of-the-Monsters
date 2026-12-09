@@ -185,7 +185,7 @@ const scenarios = [
     },
   },
   {
-    // Story 24: the backup fails (an error answer) or times out (no answer within its own timeout, 2 s here): the hunt
+    // The backup fails (an error answer) or times out (no answer within its own timeout, 2 s here): the hunt
     // goes on to the maybe, which plays.
     name: 'the backup fails, or times out: the maybe plays',
     run: async w => {
@@ -203,7 +203,7 @@ const scenarios = [
     },
   },
   {
-    // Story 18: the backup is asked the same ingredients Kaiju Search asked the others for the list (the IMDb id and the
+    // The backup is asked the same ingredients Kaiju Search asked the others for the list (the IMDb id and the
     // name), not only by IMDb id.
     name: 'the backup is asked the same ingredients the first indexer was asked',
     run: w => {
@@ -225,7 +225,7 @@ const scenarios = [
     },
   },
   {
-    // Story 27: the backup answers with its own copy of a Release the list already holds (on the first indexer), whose
+    // The backup answers with its own copy of a Release the list already holds (on the first indexer), whose
     // Health check failed, and with a new sure Source. The copy joins the Release and is not hunted again; the new one
     // plays. Through a press of Pulse Hunt (the Walk) and a clicked entry (its walk-on).
     name: "a backup's copy of a Release the list holds is not hunted twice",

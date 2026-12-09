@@ -223,7 +223,7 @@ class WalkLimitError extends Error {
 }
 
 /**
- * The grab of a clicked list entry's walk-on ("The walk's grabs"): The Play entry's Walk's grab of a Release
+ * The grab of a clicked list entry's walk-on: The Play entry's Walk's grab of a Release
  * (grabRelease: its fastest indexer's NZB, another's when that fetch fails), under the walk's limits. A Release
  * every indexer of which refused earlier in the walk, or one past its 30 grabs, is not grabbed (WalkLimitError). Every
  * Source gone or bad is a Source failure (dead for every episode); a refusal skips the indexer for the rest of the walk,

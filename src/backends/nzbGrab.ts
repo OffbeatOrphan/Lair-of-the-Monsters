@@ -132,7 +132,7 @@ export async function grabNzb(
 }
 
 /**
- * The Walk's grab ("The walk's grabs"): grabNzb, keeping the NZB for the check and the prepare. It sorts
+ * The Walk's grab: grabNzb, keeping the NZB for the check and the prepare. It sorts
  * its answers as grabNzb does: a Source failure (sourceFailure, isBadSource) for a link the indexer says is gone or
  * bad content, a plain error for an indexer that refuses or cannot be reached.
  * `searchExitIp` carries the proxy exit IP that was live when this candidate's search ran; `stop` cuts the grab off.

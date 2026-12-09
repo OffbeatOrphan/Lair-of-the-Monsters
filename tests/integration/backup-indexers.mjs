@@ -20,7 +20,7 @@ const listen = async handler => { const s = http.createServer(handler); await ne
 const offerFilm = filmOffers(4480001);
 
 /** A search refused as an indexer at its daily limit refuses it: a Newznab error reply (code 500, "Request limit
- *  reached"), as the stand-in's `limit` answers are recorded. */
+ *  reached"), as a real indexer's are. */
 const LIMIT_REACHED = { status: 200, body: '<?xml version="1.0" encoding="UTF-8"?>\n<error code="500" description="Request limit reached"/>' };
 
 /** The backup's sure Source is asked for, listed and played when the first indexer finds no sure one. `firstSpecs`:

@@ -429,8 +429,8 @@ class DraftTest(PublishCase):
         self.assertNotRegex(compose, r'(?m)^\s+build:')
         self.assertEqual(re.findall(r'(?m)^\s+image: (\S+)$', compose), [f'{IMAGE}@{DIGEST}', pin[0][len('image: '):]])
         self.assertEqual(json.loads(made['assets']['codename-kaiju-version.json'])['altmount'], f'{pin[1]}@{pin[2]}')
-        # no development comment reaches a user: the dev line's marker, test files and tools, ticket numbers
-        self.assertNotRegex(compose, r'# dev:|tools/|compose\.test\.yaml|#\d{3}')
+        # no development comment reaches a user: the dev line's marker, test files, issue numbers
+        self.assertNotRegex(compose, r'# dev:|tests?/|\.test\.|#\d{3}')
         self.assertIn("# AltMount's official image", compose)  # the user's comments stay
 
     def test_the_notes_are_the_written_text_and_nothing_of_the_commits(self):
@@ -461,7 +461,7 @@ class DraftTest(PublishCase):
             self.assertEqual(notes.count('```sh'), 2)
             self.assertNotIn('<!-- install line -->', notes)
             self.assertNotIn('<!-- removal line -->', notes)
-            self.assertNotRegex(notes, r'#\d{3}')  # no ticket number reaches a user
+            self.assertNotRegex(notes, r'#\d{3}')  # no issue number reaches a user
 
     def test_the_repos_own_notes_of_0_2_0_put_each_line_in_its_section(self):
         """The real release/notes/0.2.0.md, as the tag of 0.2.0 and of its Test Version read it: the install line in its

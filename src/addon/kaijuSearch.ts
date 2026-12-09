@@ -34,14 +34,14 @@ export type Numbering = 'season' | 'absolute' | 'date' | 'own';
  * `name:<from>` (a film by a name, with where that name came from), `name:<from>:<numbering>` (an episode). An other
  * name's way names the name too, after a space and in double quotes (`name:manami:season "Frieren"`), so each
  * other name of a title counts on its own; the main name's does not (`name:main:season`). A bare `name` is a name
- * query whose way is not known (a result nothing tagged). The search step lines name each, so a check report counts,
+ * query whose way is not known (a result nothing tagged). The search step lines name each, so the log shows,
  * per way, the played Sources only it found.
  */
 export type FoundBy = `id:${Exclude<SearchWay, 'text'>}` | NameWay | `${NameWay} "${string}"` | MemoryWay | 'name';
 /** A name way without the name: where the name came from, and an episode's numbering. */
 type NameWay = `name:${NameFrom}` | `name:${NameFrom}:${Numbering}`;
 /** The way Search memory remembered for the show: its name's origin, its numbering and the name itself (the main
- *  name's without it), in place of the name way of that one query, so a check report counts what Search memory found. */
+ *  name's without it), in place of the name way of that one query, so the log shows what Search memory found. */
 export type MemoryWay = `memory:${NameFrom}:${Numbering}` | `memory:${NameFrom}:${Numbering} "${string}"`;
 
 /** The way a show's played Source was found, as Search memory keeps it: the name (the
@@ -217,7 +217,7 @@ export interface AskedIndexer { source: string; ids: SearchWay[]; byName?: false
 
 type Marked = { title: string; size?: number; flow: 'sure' | 'maybe'; flowWhy: string; proof?: string; indexerName?: string; foundBy?: FoundBy[] };
 
-/** A result as its search line names it, with its size when known (a tool reading the log matches Releases by
+/** A result as its search line names it, with its size when known (the log tells Releases apart by
  *  name and size); a sure one extra proof made sure says which proof. */
 const entry = (r: Marked) => ({ release: r.title, ...(r.size ? { size: r.size } : {}), flow: r.flow, ...(r.proof ? { proof: r.proof } : {}), why: r.flowWhy });
 

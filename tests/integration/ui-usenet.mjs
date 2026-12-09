@@ -1,4 +1,4 @@
-// The Usenet page through a real browser, plus what it saves over HTTP (seam 2).
+// The Usenet page through a real browser, plus what it saves over HTTP.
 // The real Codename: Kaiju server serves the built UI on a set-up install, runs as with the compose file's built-in AltMount
 // against the stateful fake of AltMount's setup API, and has a fake Usenet provider that checks the login. The viewer
 // already has a provider saved with an old password (Codename: Kaiju and AltMount both hold it). Headless Chromium, as the
@@ -149,7 +149,7 @@ try {
     assert.equal(await provider().getByRole('switch', { name: 'Verify TLS certificates' }).getAttribute('aria-checked'), 'false');
   });
 
-  await check('seam 2: a failed test leaves the TLS check as it was', async () => {
+  await check('a failed test leaves the TLS check as it was', async () => {
     const r = await api('/api/usenet/provider', {
       method: 'POST',
       body: JSON.stringify({ host: usenet.host, port: usenet.port, useTLS: false, username: USENET_LOGIN.username, password: 'not-the-password', connections: 30, verifyTlsCertificates: true }),
@@ -159,7 +159,7 @@ try {
     assert.equal(inAltmount().insecure_tls, true);
   });
 
-  await check('seam 2: AltMount\'s state over HTTP', async () => {
+  await check('AltMount\'s state over HTTP', async () => {
     const r = await api('/api/usenet/altmount');
     assert.equal(r.status, 200);
     const { ok, state, builtIn } = r.body;
@@ -181,7 +181,7 @@ try {
     await am.getByText('Connected, built in').waitFor();
   });
 
-  await check('when Codename: Kaiju knows why AltMount is not set up, its line says that, not "restart" (r2: a restart repeats the same failed login)', async () => {
+  await check('when Codename: Kaiju knows why AltMount is not set up, its line says that, not "restart" (a restart repeats the same failed login)', async () => {
     const u = altmount.state.users[0];
     const saved = { ...u };
     Object.assign(u, { password: 'changed-elsewhere-synthetic', api_key: 'changed-elsewhere-synthetic' });

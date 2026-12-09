@@ -2,7 +2,7 @@
 // (dist/server.js) serving the built UI (ui/dist), on its own config.json, with everything it talks to faked on
 // loopback: AltMount (the Parity fake), the Usenet provider (the fake news server), a Newznab indexer, TMDB and TVDB.
 // TMDB and TVDB live at fixed https addresses, so the server starts with redirect-lookups.mjs, which sends those
-// requests to the fakes. Later page tickets drive these fakes through the pages; the page addresses and the shell
+// requests to the fakes. The page suites drive these fakes through the pages; the page addresses and the shell
 // need only the server.
 import fs from 'node:fs';
 import http from 'node:http';

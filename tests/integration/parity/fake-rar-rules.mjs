@@ -1,9 +1,8 @@
 // What the fake Backends need to know about an uploaded NZB.
-// rarVolumeCheck copies real AltMount v0.4.0's two RAR volume rules, checked on
-// 1338 (2026-11-09): Interstellar NOSiViD named .10-.103 failed ("missing"
-// .00-.09), queue item `renametest` (part01..part94 in name order) failed with
-// "bad volume number", queue item `ordertest` (part01..part94 in real volume
-// order) was streamable.
+// rarVolumeCheck copies real AltMount v0.4.0's two RAR volume rules, checked on a
+// real one: Interstellar NOSiViD named .10-.103 failed ("missing" .00-.09), a
+// set named part01..part94 in name order failed with "bad volume number", and
+// the same set named in its real volume order was streamable.
 
 const unescape = s => s.replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
 

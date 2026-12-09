@@ -1,7 +1,7 @@
-"""Tests for the owner's signature on a Version, as a laptop checks it ("The signature"): `rescue.py check`
+"""Tests for the owner's signature on a Version, as a laptop checks it: `rescue.py check`
 is run the way the Kaiju Version Helper runs it, and `signed` is asked the way the rescue program asks it.
 
-Every key here is a throwaway, made by the test. For another ticket's tests: ThrowawayKey signs, and `rescue_program`
+Every key here is a throwaway, made by the test. For other tests: ThrowawayKey signs, and `rescue_program`
 gives rescue.py's text with throwaway keys in place of the owner's, to be written into a stand-in laptop.
     python3 -I -m unittest discover -s installer -p 'test_signature.py'
 """

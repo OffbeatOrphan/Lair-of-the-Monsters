@@ -1,4 +1,4 @@
-// The Big app test on GitHub: it runs unless a change touches only notes, our own tools or what publishes a Version, and
+// The Big app test on GitHub: it runs unless a change touches only notes, docs or what publishes a Version, and
 // its suites are shared over lanes that together run every suite once. The workflow (integration-isolated.yml) calls
 // scripts/big-test.mjs.
 import test from 'node:test';
@@ -12,6 +12,8 @@ import { fileURLToPath } from 'node:url';
 const REPO = fileURLToPath(new URL('../..', import.meta.url));
 const SCRIPT = join(REPO, 'scripts/big-test.mjs');
 const WORKFLOW = readFileSync(join(REPO, '.github/workflows/integration-isolated.yml'), 'utf8');
+/** The folders whose changes skip the Big app test, as the script names them. */
+const SKIPPED = readFileSync(SCRIPT, 'utf8').match(/\/\^\(([\w|]+)\)\\\/\//)![1].split('|');
 
 function run(cwd: string, ...args: string[]) {
   const r = spawnSync(process.execPath, [SCRIPT, ...args], { cwd, encoding: 'utf8' });
@@ -40,8 +42,10 @@ function put(dir: string, path: string) {
   writeFileSync(join(dir, path), `${path}\n`);
 }
 
-test('a change to only notes, our own tools or what publishes a Version skips the Big app test', () => {
-  const files = ['NOTES.md', 'docs/a-decision.md', 'tools/docs/how.md', 'tools/draw.py', 'release/publishversion.py', 'tools/fixtures/a b.json'];
+test('a change to only notes or the folders the script skips skips the Big app test', () => {
+  assert.ok(SKIPPED.includes('docs') && SKIPPED.includes('release'), SKIPPED.join(' '));
+  const files = ['ABOUT.md', 'docs/a-decision.md', 'release/publishversion.py',
+    ...SKIPPED.flatMap(f => [`${f}/docs/how.md`, `${f}/draw.py`, `${f}/fixtures/a b.json`])];
   assert.equal(neededAfter(dir => files.forEach(f => put(dir, f))), 'no');
 });
 
@@ -64,9 +68,9 @@ test('in doubt it runs: no base, a base git does not know, no changed file', () 
   assert.equal(neededAfter(() => {}), 'yes');
 });
 
-test('the suites borrow no file of our own tools or of what publishes a Version, whose changes skip them', () => {
+test('the suites borrow no file of a folder whose changes skip them', () => {
   for (const script of ['in-namespace.sh', 'run-ci.sh']) {
-    const borrowed = readFileSync(join(REPO, 'tests/integration', script), 'utf8').match(/(?:tools|release)\/[\w./-]+/g) ?? [];
+    const borrowed = readFileSync(join(REPO, 'tests/integration', script), 'utf8').match(new RegExp(`(?:${SKIPPED.join('|')})/[\\w./-]+`, 'g')) ?? [];
     assert.deepEqual(borrowed, [], script);
   }
 });

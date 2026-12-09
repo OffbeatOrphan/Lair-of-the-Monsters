@@ -157,8 +157,8 @@ export const scenarios = [
       if (backend.rarVolumeCheck) {
         // The fake AltMount behaves like real v0.4.0: without Unscramble this Source fails.
         assert.ok(backend.rarVolumeCheck(set.nzb), 'scrambled original must be rejected (Interstellar)');
-        assert.ok(backend.rarVolumeCheck(renamed(false)), 'renamed in name order must be rejected (renametest)');
-        assert.equal(backend.rarVolumeCheck(renamed(true)), null, 'renamed in real order must be accepted (ordertest)');
+        assert.ok(backend.rarVolumeCheck(renamed(false)), 'renamed in name order must be rejected');
+        assert.equal(backend.rarVolumeCheck(renamed(true)), null, 'renamed in real order must be accepted');
       }
       const r = await play(streamUrl(kaiju, nzb, title));
       assert.equal(r.status, 200, 'Scrambled RAR set should play');

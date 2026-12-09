@@ -797,7 +797,7 @@ const scenarios = [
     }),
   },
   {
-    // The 3 slots go to other names, the most common first ("the names fansubs actually post it under"):
+    // The 3 slots go to other names, the most common first, the names fansubs post it under:
     // a spelling of the main name is none (Spy x Family's "SPY × FAMILY", `×` for `x`), and among names as many places
     // give, the shortest does not win (Dragon Ball Super's "db s6", One Piece's "OneP" and "OP TV": abbreviations
     // Manami alone gives). With the TMDB and TVDB keys, as an everyday setup has them.

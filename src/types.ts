@@ -154,7 +154,7 @@ export interface HealthCheckConfig {
 }
 
 /** How the Play entry, the Head start and walking on play (always on). Only `whenToResolve` and
- *  `healthCheckIndexers` are saved settings; the rest is env only, for the owner's tuning. */
+ *  `healthCheckIndexers` are saved settings; the rest is env only, for tuning. */
 export interface PlayConfig {
   whenToResolve: 'on-results' | 'on-tile-selection';   // When the Play entry's Walk begins — on the list request (the Head start, the default) or on a press of the Play entry
   candidateCount: number;              // Sources the Play-time check checks at once, top down (1-10, default 3; env only)

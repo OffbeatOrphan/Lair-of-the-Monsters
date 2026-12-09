@@ -4,7 +4,7 @@
 // once, set here to 4 by its env with the dev switch on), each change saves at once and says Saved, reaches Codename: Kaiju's config and survives a
 // reload; a save that doesn't reach Codename: Kaiju says so in words and the switch goes back; the page shows the Play entry
 // as a player lists it; signed out it asks to sign in, in place; the search box finds the switch. Plus axe, keyboard and overflow on this page, signed in.
-// What a list request does with the switch off or on is seam 2, in parity/play-time-scenarios.mjs.
+// What a list request does with the switch off or on is tested in parity/play-time-scenarios.mjs.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';

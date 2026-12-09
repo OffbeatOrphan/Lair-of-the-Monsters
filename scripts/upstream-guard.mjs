@@ -120,6 +120,6 @@ function main(argv) {
   return 0;
 }
 
-// Run as a script: compared as URLs, so a path with a space, an accent or a symlink still runs it (r2: a plain
-// 'file://' + path never matched those, and the guard exited 0 having checked nothing).
+// Run as a script: compared as URLs, so a path with a space, an accent or a symlink still runs it (a plain
+// 'file://' + path matches none of those, and the guard would exit 0 having checked nothing).
 if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) process.exit(main(process.argv.slice(2)));

@@ -534,7 +534,7 @@ class FirstArticleReader {
   /**
    * The extra ask, after `provider` answered the article missing twice: once more after the pause, on another
    * connection. Any other failure of it (no connection, a cut connection, an answer other than 430) leaves the two
-   * asks' answer, the article missing, as before the extra ask ("any other failure behaves as today").
+   * asks' answer, the article missing, as before the extra ask.
    */
   private async askAgain(held: Held, name: string, provider: UsenetProvider, messageId: string, twice: { missing: string }): Promise<Answer | 'stopped'> {
     if (this.stopped) return 'stopped';

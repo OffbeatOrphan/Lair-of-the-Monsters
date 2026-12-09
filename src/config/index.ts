@@ -28,7 +28,7 @@ import { configData as savedConfig } from './schema.js';
 bindHealthCheckConnectionCap(() => loadedConfig.healthChecks?.maxTotalConnections);
 // Every step line follows the dev switch: with it on, each line says so.
 bindDevSwitch(() => loadedConfig.devDiagnostics);
-// The owner's tuning numbers follow the dev switch: one startup line names those set, ignored with it off.
+// The tuning numbers follow the dev switch: one startup line names those set, ignored with it off.
 logTuningNumbers();
 // The base URL saved on the Install page counts as BASE_URL does, when BASE_URL isn't set.
 bindSavedBaseUrl(() => savedConfig.baseUrl);

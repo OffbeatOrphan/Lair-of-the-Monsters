@@ -2,7 +2,7 @@
 // can be tested without loading a config from disk. Startup drops them from an old
 // config; a save drops them from what a page loaded before the deletion still sends.
 
-/** Settings deleted from each section, and the ticket that deleted them. */
+/** Settings deleted from each section, and why. */
 const DELETED: Record<string, string[]> = {
   // The list-time Smart and Fixed checks: the health check runs only at play time. The on/off switch,
   // the mode, its batch and budget, the list's own sample count and archive switch, hiding blocked results,

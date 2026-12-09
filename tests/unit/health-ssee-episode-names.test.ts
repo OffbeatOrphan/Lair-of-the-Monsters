@@ -83,7 +83,7 @@ test('a pack that does not name the asked episode at all is checked as before', 
 });
 
 // The port of AltMount v0.4.0's matcher: answers worked out by hand from its matches() at v0.4.0 (the first two also
-// run in the Case log's research, Python re on its regexes).
+// run with Python's re on its regexes).
 test('AltMount v0.4.0 reads SxxEyy, NxNN and season plus episode tokens, not SSEE', () => {
   for (const [name, season, episode, reads] of [
     ['The.Wire.S0407.1080p.BluRay.DD5.1.x264-CtrlHD.mkv', 4, 7, false],

@@ -48,13 +48,15 @@ EDITS = (
     ('scripts/upstream-guard.mjs', re.compile(r"  \{ path: 'tools/brain/test_testbed\.py'.*?\n  \{ path: 'tools/brain/compose\.test\.yaml'.*?\n.*?\n", re.S),
      ''),  # the Lair's own files, which are not in the app
     ('README.md', ' The decisions behind it are in [docs/adr](docs/adr/).', ''),
+    ('scripts/big-test.mjs', ' touches only docs, our own tools\n', ' touches only docs\n'),
+    ('scripts/big-test.mjs', '/^(docs|release|tools)\\//', '/^(docs|release)\\//'),
     ('.gitignore', "# captured, scrubbed logs the brain tools' tests read\n!tools/brain/fixtures/**/*.log\n", ''),
     ('INSTALLATION.md', 'The full guide is #522. The old install guide and upstream\'s auto-installers are archived in '
                         '[docs/upstream/install/](docs/upstream/install/README.md).\n', ''),
     ('SETUP.md', 'The full guide is #522. The old setup walkthrough is archived in [docs/upstream/install/](docs/upstream/install/README.md).\n', ''),
-    ('DEVELOPING.md', 'How Codename: Kaiju is built, tested and checked, the settings only development uses (the dev switch and the owner\'s '
+    ('DEVELOPING.md', 'How Codename: Kaiju is built, tested and checked, the settings only development uses (the dev switch and the '
                       'tuning numbers), and how a Version is made.',
-     'How Codename: Kaiju is built and tested, and the settings only development uses (the dev switch and the owner\'s tuning numbers).'),
+     'How Codename: Kaiju is built and tested, and the settings only development uses (the dev switch and the tuning numbers).'),
     ('DEVELOPING.md', 'typecheck of the tests, the Installer, the brain tools', 'typecheck of the tests, the Installer'),
     ('DEVELOPING.md', 'npm run check:brain        # the speed-check tools: the same\n', ''),
     ('DEVELOPING.md', ' The things the scripts don\'t tell you are in [docs/agents/testing.md](docs/agents/testing.md).', ''),

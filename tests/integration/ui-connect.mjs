@@ -1,5 +1,5 @@
-// Setup's Connect step, parts 2–4, through a real browser, plus the TVDB login over HTTP
-// (seam 2). The real Codename: Kaiju server serves the built UI on an install whose login and Usenet provider are made, with
+// Setup's Connect step, parts 2–4, through a real browser, plus the TVDB login over HTTP.
+// The real Codename: Kaiju server serves the built UI on an install whose login and Usenet provider are made, with
 // no TMDB key, no indexer and no TVDB key. TMDB and TVDB are fakes; NZBGeek's real address goes to a fake indexer that
 // checks the key. Headless Chromium, as the stranger, gets a bad TMDB key refused with the reason and a good one
 // passed; searches the indexer presets, has a wrong indexer key refused with the indexer's reason, adds NZBGeek with
@@ -161,7 +161,7 @@ try {
     assert.deepEqual((await api('/api/lookups')).json.tvdb, { saved: true, hasPin: true });
   });
 
-  await check('seam 2: the TVDB Save and test sends pin when one is given and leaves it out when not', async () => {
+  await check('the TVDB Save and test sends pin when one is given and leaves it out when not', async () => {
     const before = tvdb.logins.length;
     assert.equal((await api('/api/lookups/tvdb', { method: 'POST', body: JSON.stringify({ key: TVDB_KEY }) })).status, 200);
     assert.equal((await api('/api/lookups/tvdb', { method: 'POST', body: JSON.stringify({ key: TVDB_KEY, pin: '  ' }) })).status, 200);

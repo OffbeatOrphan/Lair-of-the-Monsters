@@ -1,4 +1,4 @@
-// The Install page's search result: the manifest link, as K's search had it.
+// The Install page's search result: the manifest link.
 import type { SearchEntry } from '@/search/entries';
 
 export const entries: SearchEntry[] = [

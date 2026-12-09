@@ -215,7 +215,7 @@ def program_lines(repo, tag):
 def installer_lines(repo, tag):
     """The install line and the removal line of Version tag `tag`, for its notes: each downloads that
     Version's program from its own Release with Python (on every Ubuntu, and all the program needs) and runs it with
-    sudo, so a line installs exactly its Version ("The two lines"). -I, as in the helper's service: neither
+    sudo, so a line installs exactly its Version. -I, as in the helper's service: neither
     part imports anything from the terminal's folder, whatever lies there."""
     install, remove = program_lines(repo, tag)
     return '\n'.join([

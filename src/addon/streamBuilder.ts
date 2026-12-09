@@ -26,7 +26,7 @@ import { configuredBaseUrl } from '../utils/urlHelpers.js';
 const PLAY_ENTRY_PATH = 'play-entry';
 
 /**
- * The Play entry's name chip and detail text. Tools find the entry by its
+ * The Play entry's name chip and detail text. The entry is found by its
  * address (PLAY_ENTRY_PATH), not this name.
  */
 function playEntryDisplay(): { name: string; title: string } {

@@ -15,7 +15,7 @@ export function findEntries(entries: SearchEntry[], query: string): { group: Sea
       })
     : entries.filter((e) => e.group === 'Pages' || e.group === 'Actions');
   const starts = (e: SearchEntry) => (q && e.label.toLowerCase().startsWith(q) ? 0 : 1);
-  // An empty box lists every page and action (r2: ten pages left room for two of the three actions).
+  // An empty box lists every page and action.
   let left = words.length ? MAX_RESULTS : Infinity;
   const out: { group: SearchGroup; entries: SearchEntry[] }[] = [];
   for (const group of SEARCH_GROUPS) {

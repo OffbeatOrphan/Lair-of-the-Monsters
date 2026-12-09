@@ -236,7 +236,7 @@ function assertFailureVideo(r) {
   assert.ok(r.body.length > 10_000, 'failure video is not Backend media');
 }
 
-/** The owner's tuning, env only: a setting's env name. */
+/** A tuning number, env only: a setting's env name. */
 const TUNING_ENV = { candidateCount: 'PLAY_CANDIDATE_COUNT', priorityMoviesTimeoutSeconds: 'PLAY_MOVIES_TIMEOUT' };
 
 /** Run fn with these env vars set (undefined: unset), then put the old values back. */
@@ -256,7 +256,7 @@ async function withTuning(w, vars, fn) {
   try { return await withEnv(vars, fn); } finally { w.configData.devDiagnostics = savedDev; }
 }
 
-/** Run fn with these play settings on top of the suite's (the owner's tuning through its env, with the dev switch on),
+/** Run fn with these play settings on top of the suite's (the tuning numbers through their env, with the dev switch on),
  *  then put the suite's back. */
 async function withSettings(w, patch, fn) {
   const env = {}, saved = w.configData.play, rest = {};
@@ -308,7 +308,7 @@ const stepsOf = lines => lines.filter(l => l.includes('[KAIJU-STEP] ')).map(l =>
 
 /**
  * What a log reader reads of one visit's play from Codename: Kaiju's lines: the real reader, steplines.read_play
- * (steplines.py beside this file), as such a tool calls it. visit: { id, t_start }.
+ * (steplines.py beside this file). visit: { id, t_start }.
  */
 function readPlay(lines, visit) {
   const code = 'import json, sys; sys.path.insert(0, sys.argv[1]); import steplines; a = json.load(sys.stdin); '
@@ -1218,8 +1218,7 @@ export const playTimeScenarios = [
     // A log reader reads a visit from Codename: Kaiju's step lines only, from its list request
     // on: one play_check line per Source the Play entry checked, the dead one too, and one `played` line when the press serves the
     // Source's video; the other healthy Source it checked is never prepared. The real reader
-    // (steplines.read_play) reads them. The scenario's lines go out in its result (`capture`); scrubbed, they are
-    // a saved log such a tool's tests read.
+    // (steplines.read_play) reads them. The scenario's lines go out in its result (`capture`).
     id: 'play-entry-press-log-lines-a-log-reader-reads',
     async run(w) {
       const { id, sources } = offerMovie(w, [{ tag: 'log-dead', kind: 'dead' }, { tag: 'log-ok' }, { tag: 'log-backup' }]);
@@ -1289,8 +1288,8 @@ export const playTimeScenarios = [
   {
     // A refusal during a Head start: AltMount refuses the first healthy Source before the press, so the
     // Head start prepares the next one, and the press plays it with no new import. The Head start writes a play_failed
-    // line for the refused Source, so the checks name it the top pick and count a Regeneration, as for a press-started
-    // The Play entry. Scrubbed, the lines are *-head-start-refused-first.txt.
+    // line for the refused Source, so a log reader names it the top pick and counts a Regeneration, as for a press-started
+    // Play entry.
     id: 'head-start-refusal-log-lines-a-log-reader-reads',
     async run(w) {
       const { id, sources } = offerMovie(w, [{ tag: 'hsr-refused', kind: 'rejected' }, { tag: 'hsr-ok' }, { tag: 'hsr-other' }]);
@@ -1312,8 +1311,7 @@ export const playTimeScenarios = [
   {
     // A failed press of the Play entry: its one Source is checked healthy, but AltMount answers 400 at the first byte, so the
     // press shows the failure video. A log reader reads the top pick and why it failed from the play_failed line,
-    // in Codename: Kaiju's words without the file path. Scrubbed, the lines are
-    // *-best-first-byte-failed.txt.
+    // in Codename: Kaiju's words without the file path.
     id: 'failed-play-entry-press-log-lines-a-log-reader-reads',
     async run(w) {
       const { id, sources } = offerMovie(w, [{ tag: 'fbf-400', kind: 'first-byte-400' }]);
@@ -2452,7 +2450,7 @@ export const goBackReadyScenarios = [
  */
 export const scrambledSetScenarios = [
   {
-    // Lead A: a part's first article is on no provider, so the set can never be put in order and AltMount refuses it
+    // A part's first article is on no provider, so the set can never be put in order and AltMount refuses it
     // (its names `.10` up leave volumes 1-9 missing). Nothing is uploaded for it: the Walk moves on and the next Healthy
     // Source plays. A missing article is a fact about the post, so the set is dead: its title's next list
     // no longer offers it.
@@ -2472,7 +2470,7 @@ export const scrambledSetScenarios = [
     },
   },
   {
-    // Lead B: only a 430 says an article is missing (RFC 3977). A news server that answers a part's first article with
+    // Only a 430 says an article is missing (RFC 3977). A news server that answers a part's first article with
     // another error ('403 internal fault') failed the read: a read-error, retried once with the Walk's other checks
     // stopped, then nothing is uploaded and the set is not dead, so its title's next list still
     // offers it. Each unscramble step line names the read that failed and the server's answer.
@@ -2503,7 +2501,7 @@ export const scrambledSetScenarios = [
   },
   {
     // The failed read named: a news server's other answers, here '502 service unavailable', fail the read as
-    // '403 internal fault' does (Lead B), and each unscramble step line names the part, the provider and the answer.
+    // '403 internal fault' does, and each unscramble step line names the part, the provider and the answer.
     id: 'a-first-article-answered-502-is-a-read-error-named-on-the-step-line',
     async run(w) {
       const top = offerCaptured(w, 'pans-502');
@@ -2602,7 +2600,7 @@ export const scrambledSetScenarios = [
     },
   },
   {
-    // A 430 that lasts a moment (An Officer and a Spy, a real play of 2026-12-02): part .133's
+    // A 430 that lasts a moment (An Officer and a Spy, a real play): part .133's
     // first article answered 430 twice back to back on one connection, Unscramble called it missing and dropped the
     // Source, and 45 minutes later it read intact. Here part .19's first article answers 430 on its first two asks and is
     // served after. Before calling it missing, Unscramble asks once more after a short pause
@@ -2699,7 +2697,7 @@ export const scrambledSetScenarios = [
     },
   },
   ...['502 service unavailable', 'cut'].map(third => ({
-    // The extra ask fails another way ("any other failure behaves as today"): part .19's first article answers 430
+    // The extra ask fails another way: part .19's first article answers 430
     // twice, then the third ask is answered 502, or its connection is cut, and 430 again after. The part ends as it did before the extra ask: missing,
     // with the two 430s' reason, so the set is dead at once and the next Healthy Source plays. Before, the third ask's
     // failure made it a read-error, retried with the Walk's other checks stopped, and only the retry found it missing.
@@ -2730,7 +2728,7 @@ export const scrambledSetScenarios = [
     },
   })),
   {
-    // The ticket's other case: part .19's first article comes back with no data (222 and an empty body; AltMount's
+    // The other case: part .19's first article comes back with no data (222 and an empty body; AltMount's
     // "First segment has no data"). It cannot give its volume's header, so Unscramble counts it missing, as a 430: the
     // check passes the set, nothing is uploaded, and the next Healthy Source plays.
     id: 'unscramble-refuses-a-scrambled-set-whose-first-article-has-no-data',
@@ -2784,7 +2782,7 @@ export const scrambledSetScenarios = [
     },
   },
   {
-    // Lead A after a failed read: Unscramble's read of part .19's first article loses its connection (a read-error, which
+    // A first article on no provider, after a failed read: Unscramble's read of part .19's first article loses its connection (a read-error, which
     // says nothing about the Source, retried once with the Walk's other checks stopped), and the retry finds the
     // article gone. Unscramble says missing-article: nothing is uploaded, the set is dead, the next Healthy Source plays.
     id: 'a-first-article-whose-read-fails-and-then-is-missing-is-not-uploaded',
@@ -2883,7 +2881,7 @@ export const scrambledSetScenarios = [
     },
   },
   {
-    // Lead C: the check's samples spread over the whole set, its two-digit parts (.10 to .99, 90 of 139) too; before,
+    // The check's samples spread over the whole set, its two-digit parts (.10 to .99, 90 of 139) too; before,
     // only the three-digit names (.100 to .148) made a group, so the samples never touched the two-digit volumes.
     id: 'the-check-samples-a-scrambled-set-across-its-two-digit-parts-too',
     async run(w) {
@@ -3321,7 +3319,7 @@ async function seasonPackPrepareWait(w, tag, word) {
 }
 
 /**
- * The owner's tuning numbers follow the dev switch, one scenario per number, each through
+ * The tuning numbers follow the dev switch, one scenario per number, each through
  * the code that uses it, in its own suite (dev-switch-tuning.mjs). The world's dev switch is off, as in a Version; with
  * it off a number set by env gives its default, and with it on (withTuning, as development has it) it works as before.
  * The Sources checked at once and the startup line are proved there too, on Codename: Kaiju started as on a real laptop.
@@ -3535,7 +3533,7 @@ export async function runPlayTimeParity(w, scenarios = playTimeScenarios) {
     const before = w.backend.requests.length;
     try {
       const out = await s.run(w);
-      // A scenario's captured log lines (`capture`) ride in its result, for the checks' fixtures.
+      // A scenario's captured log lines (`capture`) ride in its result.
       results.push({ id: s.id, status: 'pass', ...(out?.capture ? { capture: out.capture } : {}) });
     } catch (e) {
       results.push({ id: s.id, status: 'fail', error: String(e?.stack || e), requests: w.backend.requests.slice(before).slice(-15) });

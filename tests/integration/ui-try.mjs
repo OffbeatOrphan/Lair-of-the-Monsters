@@ -1,5 +1,5 @@
 // Setup's last step, Try it and install, and the Install page, through a real browser,
-// plus the manifest link over HTTP (seam 2). The real Codename: Kaiju server serves the built UI on a fresh install with
+// plus the manifest link over HTTP. The real Codename: Kaiju server serves the built UI on a fresh install with
 // nothing connected. Headless Chromium, as the stranger, finds the step locked with its reason in words while the
 // Usenet provider, the TMDB key and an indexer are added one by one (over the same test-then-save calls Connect uses),
 // then sees it open: Try it plays The Super Mario Bros. Movie by itself as a showing with no Player: it searches
@@ -240,7 +240,7 @@ try {
     }
   });
 
-  await check('seam 2: the manifest link uses the address the viewer reached, never localhost', async () => {
+  await check('the manifest link uses the address the viewer reached, never localhost', async () => {
     const lan = await getWithHost(base, '/api/install/link', '192.168.1.20:1337', token);
     assert.deepEqual(lan.json, { url: `http://192.168.1.20:1337/stremio/${manifestKey}/manifest.json`, address: 'http://192.168.1.20:1337', from: 'browser' });
     // Opened at localhost on a machine with no network address (this sandbox: loopback only): no link, the reason.
@@ -332,7 +332,7 @@ try {
     await ctx.close();
   });
 
-  await check('seam 2: with BASE_URL set the link uses it, whatever address the viewer reached', async () => {
+  await check('with BASE_URL set the link uses it, whatever address the viewer reached', async () => {
     // The same install restarted with BASE_URL (one server at a time: they share config/ and users.json).
     await world.stop();
     world = null;

@@ -128,7 +128,7 @@ test('a small sample 7z listed first passes: its list is not the release\'s', as
   await passes([episode7z('soul.mate.s01-sample.7z'), pack], 1, 4);
 });
 
-// C5 item 8: a set past .r99 whose names stand only in brackets.
+// A set past .r99 whose names stand only in brackets.
 test('a RAR4 set going on as .sNN is blocked as unproven when its names stand only in brackets', async () => {
   const names = ['movie.rar', 'movie.r00', 'movie.r01', 'movie.s00'];
   const fixtures = ['rar4-stored.rar', 'rar4-stored.r00', 'rar4-stored.r01', 'rar4-stored.r02'];

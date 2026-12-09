@@ -14,7 +14,7 @@ const paletteClass = new RegExp(String.raw`(?<![\w-])${PREFIX}-(?:(?:${PALETTE})
 const colourFn = /(?<![a-zA-Z0-9-])(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)\(/i;
 const anyHex = /#[0-9a-f]{3,8}(?![\w-])/i;
 // In code a hex is a colour where one goes: an arbitrary Tailwind value, or anywhere inside a string (a style value
-// such as "1px solid #c62a2f" or a gradient, a constant, an SVG colour attribute; r2 found the first check caught only
+// such as "1px solid #c62a2f" or a gradient, a constant, an SVG colour attribute; not only
 // a string that starts with the hex).
 const codeHex = new RegExp(String.raw`(?:\[[^\]\s]*${anyHex.source}|['"\`][^'"\`]*${anyHex.source})`, 'i');
 const NAMED = 'black|white|red|orange|yellow|green|blue|purple|pink|brown|gray|grey|silver|gold|navy|teal|olive|maroon|lime|aqua|cyan|magenta|fuchsia|indigo|violet|coral|salmon|tomato|crimson|khaki|beige|ivory|tan|plum|orchid|turquoise|chocolate|firebrick|darkred|darkgreen|darkblue|lightgray|lightgrey|darkgray|darkgrey|whitesmoke|gainsboro';

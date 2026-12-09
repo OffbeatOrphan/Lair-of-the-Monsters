@@ -1,4 +1,4 @@
-// First-time setup through a real browser, plus the setup state over HTTP (seam 2).
+// First-time setup through a real browser, plus the setup state over HTTP.
 // The real Codename: Kaiju server serves the built UI on a fresh install (no user, no provider, no indexer, no TMDB key),
 // runs as with the compose file's built-in AltMount against the stateful fake of AltMount's setup API, and has a fake
 // Usenet provider that checks the login. Headless Chromium, as the stranger, creates the login, enters the provider
@@ -82,7 +82,7 @@ try {
     assert.match(await page.getByRole('navigation', { name: 'Pages' }).getByRole('link').first().textContent(), /^Setup\s*2 of 3$/);
   });
 
-  await check('seam 2: the setup state says the login passed, the provider, TMDB key and indexer are needed, Install is locked', async () => {
+  await check('the setup state says the login passed, the provider, TMDB key and indexer are needed, Install is locked', async () => {
     const r = await api('/api/setup/state');
     assert.equal(r.status, 200);
     const setupState = r.body;
@@ -138,7 +138,7 @@ try {
       { host: usenet.host, port: usenet.port, ...USENET_LOGIN, max_connections: 22, tls: false });
   });
 
-  await check('seam 2: the setup state now says the provider passed', async () => {
+  await check('the setup state now says the provider passed', async () => {
     const r = await api('/api/setup/state');
     const setupState = r.body;
     assert.deepEqual(setupState, {
@@ -191,7 +191,7 @@ try {
   });
   await ctx.close();
 
-  await check('seam 2: an existing install (an upgrade, no setup record) counts as set up, and / opens Status', async () => {
+  await check('an existing install (an upgrade, no setup record) counts as set up, and / opens Status', async () => {
     // The same users.json, and a config.json written before setup had steps: provider, indexer and TMDB key, no setup record.
     await world.stop();
     world = null;
@@ -217,7 +217,7 @@ try {
     await c.close();
   });
 
-  await check('seam 2: an upgraded install with no TMDB key and no indexer still gets its Install page', async () => {
+  await check('an upgraded install with no TMDB key and no indexer still gets its Install page', async () => {
     await upgraded.stop();
     upgraded = await createUiWorld({ root, config: { indexers: [] } });
     const { token } = await (await fetch(upgraded.base + '/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(LOGIN) })).json();

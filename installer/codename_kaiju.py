@@ -761,7 +761,7 @@ def systemctl(laptop, *steps):
 # The rescue program: beside the helper, started once a minute by a timer of the service manager.
 RESCUE_UNIT, RESCUE_TIMER = 'codename-kaiju-rescue.service', 'codename-kaiju-rescue.timer'
 # In the helper's own folder: the marks of a hand-over and of an update that began, the Version before, and the helper to
-# come back to ("The fixed forms").
+# come back to.
 HAND_OVER, BEGUN, BEFORE, LAST_WORKING = 'hand-over.json', 'begun.json', 'before', 'last-working'
 
 
@@ -1666,7 +1666,7 @@ def newer(releases, installed, least=None):
 # the laptop. It takes Codename: Kaiju's request, fetches the new Version's helper, checks it and puts it in place; that one
 # does the rest. A mistake here cannot be mended by an update, so it is kept small. Until the new Version's update passed,
 # the helper before is in last-working/, and the mark (hand-over.json) has the rescue program put it back when the new one
-# gives no sign of life. Beside the fixed form's fields the mark holds the new helper's fingerprint (`helper`), so that only
+# gives no sign of life. Beside those fields the mark holds the new helper's fingerprint (`helper`), so that only
 # that program takes over, its Release's addresses (`files`), and what the result repeats (`again`, `clickedAt`).
 REQUEST_FILE, RESULT_FILE, NEW_HELPER = 'update-request', 'update-result.json', 'new-helper'  # in Codename: Kaiju's settings folder
 REQUEST = re.compile(rf'(?:update (again )?to ({NUMBER.pattern})|go back)\n?', re.ASCII)

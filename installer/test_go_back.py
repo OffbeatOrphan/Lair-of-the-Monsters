@@ -1,4 +1,4 @@
-"""Tests for going back by hand, the helper's side ("Going back by hand"), on test_update.py's stand-in
+"""Tests for going back by hand, the helper's side, on test_update.py's stand-in
 laptop: Codename: Kaiju's "go back", left after a real update there from A to B, with the helpers and the rescue program running.
     python3 -I -m unittest discover -s installer -p 'test_go_back.py'
 """

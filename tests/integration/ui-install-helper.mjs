@@ -1,4 +1,4 @@
-// The Install page with the Installer's helper, through a real browser and the manifest link over HTTP (seam 2). On an
+// The Install page with the Installer's helper, through a real browser and the manifest link over HTTP. On an
 // installed laptop the helper, outside Docker, writes the laptop's address and Codename: Kaiju's port into
 // config/helper.json; Codename: Kaiju in its container builds the TV's link from them, with nothing typed. The real
 // Codename: Kaiju server is started as on a real laptop: first with no helper's file (development and the tests' copies:

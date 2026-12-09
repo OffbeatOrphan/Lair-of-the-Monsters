@@ -175,7 +175,7 @@ if (!fs.existsSync(CONFIG_FILE)) {
   }
 }
 
-// Log active environment variable overrides at startup: the user settings env can set. The owner's tuning numbers have
+// Log active environment variable overrides at startup: the user settings env can set. The tuning numbers have
 // their own line (tuning.ts, config/index.ts), since they follow the dev switch.
 const ENV_OVERRIDES: readonly string[] = [
   'CODENAME_KAIJU_USER_AGENT',

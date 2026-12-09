@@ -47,7 +47,7 @@ export const NZB_WAIT_MS = 15_000;
 export const WALK_MAX_GRABS = 30;
 
 /**
- * The Walk's limits on asking indexers ("The walk's grabs"), one set per Walk: The Play entry's Walk keeps
+ * The Walk's limits on asking indexers, one set per Walk: The Play entry's Walk keeps
  * one, and so does a clicked list entry's walk-on across the requests of its play. Only a grab is limited: a
  * Source that needs none (a library hit, a Source remembered ready) is never held back by them.
  */

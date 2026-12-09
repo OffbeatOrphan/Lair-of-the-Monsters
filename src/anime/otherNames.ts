@@ -28,7 +28,7 @@ export type NameAsk = 'asked' | 'short' | 'proof';
 export interface TaggedName extends OtherName { ask: NameAsk }
 
 /**
- * A title's Other names as the Title lookup gives them to Kaiju Search ("Its result grows"): one ordered
+ * A title's Other names as the Title lookup gives them to Kaiju Search: one ordered
  * list, the asked names first (the most common first), then TVDB's short names, then the names that are only proof,
  * each tagged with where it came from; and beside it the facts about asking by them that are not names.
  */

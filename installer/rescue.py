@@ -26,8 +26,8 @@ import time
 
 USAGE = ('usage: python3 -I rescue.py check <Version file> <signature file>\n'
          '       python3 -I rescue.py look <the codename-kaiju folder>   (as its timer starts it)')
-# The owner's public keys, main and spare: either one's signature is accepted. Each is one line of text, as the
-# owner's signing tool leaves it in a .public file. Not secret. No Version is tagged before both are in.
+# The owner's public keys, main and spare: either one's signature is accepted. Each is one line of text, as in a
+# .public file. Not secret. No Version is tagged before both are in.
 KEYS = (
     'MCowBQYDK2VwAyEAG+CXYb0JGZvyyyXXFKuVsJaJzZESMGi5o+6e9OaFP3U=',  # main
     'MCowBQYDK2VwAyEADD9fYYwNRVaakpUI09iPiDHew+IiITcQitJq8Xkn81Q=',  # spare

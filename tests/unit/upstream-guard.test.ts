@@ -45,7 +45,7 @@ test('every spelling of upstream\'s names, its owner, its support links and the 
   }
 });
 
-test('the spellings the first guard let through are refused too: spaced, underscored and URL-encoded (r2 #3)', () => {
+test('the spellings the first guard let through are refused too: spaced, underscored and URL-encoded', () => {
   for (const bad of ['Buy Me a Coffee', 'buy_me_a_coffee', 'Ko fi', 'ko_fi', 'Ko-Fi', 'Pay Pal', 'pay_pal',
     '[notes](Usenet%20Ultimate%20v1.4.1.pdf)', 'Ultimate%20Fallback', 'Usenet%2DUltimate']) {
     const r = guard({ 'docs/notes.md': `line one\nsays ${bad} here\n` });
@@ -55,7 +55,7 @@ test('the spellings the first guard let through are refused too: spaced, undersc
   assert.equal(guard({ 'docs/notes.md': 'a kofinger, a payload, palpable text, repay palettes\n' }).status, 0);
 });
 
-test('the guard runs from a checkout path with a space in it, and still refuses (r2 #2: it exited 0 having checked nothing)', () => {
+test('the guard runs from a checkout path with a space in it, and still refuses, never exiting 0 having checked nothing', () => {
   const dir = mkdtempSync(join(tmpdir(), 'ck guard with space-'));
   try {
     const copy = join(dir, 'upstream-guard.mjs');
@@ -113,7 +113,7 @@ test('a name split over two lines is refused, a comment\'s continuation marker i
   for (const [name, body] of [
     ['src/a.ts', '/**\n * shared by the caches and Ultimate\n * Fallback.\n */\n'],
     ['src/b.ts', '// the Usenet\n// Ultimate addon\n'],
-    ['tools/c.py', '# upstream\'s Ultimate\n#   Fallback\n'],
+    ['installer/c.py', '# upstream\'s Ultimate\n#   Fallback\n'],
     ['docs/d.md', 'a paragraph about Usenet\nUltimate, wrapped\n'],
     ['docs/e.md', 'buy me\na coffee\n'],
   ]) {

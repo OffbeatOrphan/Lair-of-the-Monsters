@@ -84,7 +84,7 @@ try {
   await check('a session signed in before the change is signed out by it; the one that changed it stays in', async () => {
     const other = await open({ token: user.token });
     await other.page.getByText(`Signed in as ${user.username}`).waitFor();
-    // No wait: a session signed in earlier in the same second as the change is signed out too (r2 nit 7; a JWT's
+    // No wait: a session signed in earlier in the same second as the change is signed out too (a JWT's
     // `iat` is whole seconds, so the token carries the login's version).
     const mine = await open({ token: user.token });
     const f = form(mine.page);

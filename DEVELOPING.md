@@ -1,6 +1,6 @@
 # Developing Codename: Kaiju
 
-How Codename: Kaiju is built, tested and checked, the settings only development uses (the dev switch and the owner's tuning numbers), and how a Version is made. Using Codename: Kaiju is the [README](README.md)'s part.
+How Codename: Kaiju is built, tested and checked, the settings only development uses (the dev switch and the tuning numbers), and how a Version is made. Using Codename: Kaiju is the [README](README.md)'s part.
 
 ## Building it
 
@@ -39,7 +39,7 @@ Use fabricated credentials and synthetic fixtures for testing. The things the sc
 One setting, `devDiagnostics` in `config/config.json`, turns on what only development needs (GLOSSARY: Dev switch):
 
 - the extra log lines and fields: with it on, every step line ends with `dev: true`, so a log made without it is never read as complete;
-- the owner's tuning numbers below.
+- the tuning numbers below.
 
 It is off by default, so it is off in a Version. It is on in the test copies: [tools/brain/expected-settings.json](tools/brain/expected-settings.json) holds it, and a check's preflight stops when a copy does not have it. It has no switch in the settings app; set it in `config.json`:
 
@@ -47,9 +47,9 @@ It is off by default, so it is off in a Version. It is on in the test copies: [t
 { "devDiagnostics": true }
 ```
 
-## The owner's tuning numbers
+## The tuning numbers
 
-The owner's tuning numbers are env-only values that change how Codename: Kaiju plays. They live in one list, [src/config/tuning.ts](src/config/tuning.ts), and work only with the dev switch on: with it off each gives its default, and one startup line names those that were set and ignored (`Tuning numbers set but ignored, since the dev switch is off: …`). With it on the startup line names those in use. They are left out of `.env.example`, since a user who set one would change how Codename: Kaiju plays.
+The tuning numbers are env-only values that change how Codename: Kaiju plays. They live in one list, [src/config/tuning.ts](src/config/tuning.ts), and work only with the dev switch on: with it off each gives its default, and one startup line names those that were set and ignored (`Tuning numbers set but ignored, since the dev switch is off: …`). With it on the startup line names those in use. They are left out of `.env.example`, since a user who set one would change how Codename: Kaiju plays.
 
 | Env | What it sets | Default |
 |---|---|---|

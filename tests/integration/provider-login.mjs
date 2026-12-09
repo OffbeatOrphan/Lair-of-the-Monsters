@@ -1,4 +1,4 @@
-// The Usenet provider's login with no username, over HTTP (seam 2): Save and test
+// The Usenet provider's login with no username, over HTTP: Save and test
 // and Status's provider check both have to show that Codename: Kaiju can read without a login, not just that the server
 // greets. Real providers greet anyone and answer 480 ("authentication required") to every read until AUTHINFO; a few
 // servers need no login. The real Codename: Kaiju server on the UI world, plus two news servers of this suite's own.

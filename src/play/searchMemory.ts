@@ -5,7 +5,7 @@
  * tries what it finds first; one miss forgets it: the way found nothing, or a Source it found failed for a play.
  *
  * Every show, not only anime. Keyed by the show's IMDb id, or its TVDB id (`tvdb:<id>`). Kept on disk beside the
- * Source memory (`config/search-memory.json`), so it survives a restart; the test tools' reset removes the file.
+ * Source memory (`config/search-memory.json`), so it survives a restart.
  * Fixed: nothing here is a setting.
  */
 

@@ -78,7 +78,7 @@ try {
     await ctx.close();
   });
 
-  await check('a change undone by hand is no change: with two resolutions hidden, reticking and unticking the first shows no bar (r2 nit 13)', async () => {
+  await check('a change undone by hand is no change: with two resolutions hidden, reticking and unticking the first shows no bar', async () => {
     await api('/api/settings', { method: 'PUT', body: JSON.stringify({ filters: { sortOrder: DEFAULT_ORDER, enabledPriorities: { resolution: { '720p': false, '480p': false } } } }) });
     try {
       const { ctx, page } = await open();

@@ -1,7 +1,7 @@
 """What a play's step lines say (`[KAIJU-STEP] `, src/utils/stepTiming.ts): the one reader of them for a visit's play.
 
-A tool that reads the log imports it from here, and the play-time scenarios run it on the lines a play wrote
-(play-time-scenarios.mjs, readPlay), so what Codename: Kaiju writes and what such a tool reads cannot drift apart.
+The play-time scenarios run it on the lines a play wrote (play-time-scenarios.mjs, readPlay), so what
+Codename: Kaiju writes and how it is read cannot drift apart.
 Standard library only.
 """
 import datetime
@@ -66,7 +66,7 @@ PLAY_STEPS = ('played', 'play_failed')  # a play's two events, step lines Codena
 
 def read_play(text, visit):
     """What Codename: Kaiju's step lines say of one visit's play, the only reading of Codename: Kaiju's log for it:
-    {'played_source', 'cause'}, the fields a tool stores for a visit.
+    {'played_source', 'cause'}, the fields of a visit's play.
 
     played_source: the release name of the visit's top pick, the first Source Codename: Kaiju tried for the play: the title of
     the first `played` line (its video was served) or `play_failed` line (it failed and the play went on, or showed the
@@ -74,7 +74,7 @@ def read_play(text, visit):
     count as a press-started Best's do. None when there is no such line.
     cause: the reason on the first `play_failed` line, in Codename: Kaiju's words; '' when there is none.
 
-    The lines are the visit's from its start on (a second before, as attribute_steps); a line naming another title's
+    The lines are the visit's from a second before its start on; a line naming another title's
     `ref` is that title's."""
     lo = parse_ts(visit['t_start']) - datetime.timedelta(seconds=1)
 

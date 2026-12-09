@@ -122,9 +122,9 @@ export function timeStepSync<T>(fields: StepFields, fn: () => T, after?: (result
  * failed only from these lines, so the console lines beside them can be reworded freely.
  */
 export function logPlayed(title: string, source: string | undefined, dev: { flow?: string; proof?: string; video?: string; numbers?: unknown[] } = {}): void {
-  // With the dev switch on, Search Flow's mark of the Source played and the name of its video file: a
-  // tool reading the log offers an allowed word from them; and an anime episode's numbers, each with its names (counted
-  // straight through or in its own cour), by which such a tool judges a release named by its number.
+  // With the dev switch on, Search Flow's mark of the Source played and the name of its video file,
+  // from which an allowed word can be offered; and an anime episode's numbers, each with its names (counted
+  // straight through or in its own cour), by which a release named by its number can be judged.
   const extra = devSwitchOn() ? Object.fromEntries(Object.entries(dev).filter(([, v]) => v)) : {};
   logStep({ step: 'played', source: source || undefined, title, ms: 0, ...extra });
 }

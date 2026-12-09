@@ -1,4 +1,4 @@
-// The sleep line in first-time setup, through a real browser and the setup state over HTTP (seam 2). On an installed
+// The sleep line in first-time setup, through a real browser and the setup state over HTTP. On an installed
 // laptop the install's check writes into the helper's file (config/helper.json) whether the user's desktop sleeps by
 // itself when plugged in; when it does, setup's Install step says in one plain line how to turn that off. The real
 // Codename: Kaiju server is started as on a real laptop, with no helper's file, then the file written by the test while

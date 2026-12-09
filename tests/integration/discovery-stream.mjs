@@ -1,4 +1,4 @@
-// Exactly one post-A4 scenario. External services are fake; application modules are original.
+// One scenario from search to served bytes. External services are fake; application modules are the app's own.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';

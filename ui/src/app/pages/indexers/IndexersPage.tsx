@@ -31,7 +31,7 @@ function Indexers({
   load: Load;
   now: number;
   removed: Removed[];
-  /** Why the last Remove didn't happen, in words (r2: it said nothing). */
+  /** Why the last Remove didn't happen, in words. */
   removeError: string | null;
   onSwitch: (ix: IndexerRow, on: boolean) => Promise<string | null>;
   onBackup: (ix: IndexerRow, on: boolean) => Promise<string | null>;

@@ -7,8 +7,8 @@
  *   Results found by ID (which no name rule drops) are marked the same way.
  * - the Play entry's Walk tries sure Sources before maybe ones (`sureFirst`, run by `playEntryFromCandidates`).
  *
- * The strict rule is tested on a shared table of real release names, `tests/fixtures/release-names/table.tsv`, so a
- * tool that reads the log with a copy of the rule cannot drift from it: change both or neither.
+ * The strict rule is tested on a shared table of real release names, `tests/fixtures/release-names/table.tsv`, so the
+ * rule and the table cannot drift apart: change both or neither.
  */
 
 import { AsyncLocalStorage } from 'node:async_hooks';

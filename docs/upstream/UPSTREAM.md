@@ -6,7 +6,7 @@
 - Annotated tag object: `65de83c7bfdb6762e71023b0bb42a0d325209f22`
 - Commit: `499efbdeb631b1b059f8aa70d07c12beaf504876`
 - Inventory: 192 original file blobs, 12,132,917 bytes, including 14 binary assets.
-- Transfer: supplied Git archive `Usenet-Ultimate-v1.4.1.tar.gz`; its embedded commit comment matches the pinned commit.
+- Source: the Git archive `Usenet-Ultimate-v1.4.1.tar.gz`; its embedded commit comment matches the pinned commit.
 - Archive SHA-256: `391c57b6dc6219a20c23df453ab7921bd3a1a6d6c8b2ef6abd7a5d4ec8f95c72`.
 
 ## Import mapping and fidelity

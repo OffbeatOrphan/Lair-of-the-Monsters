@@ -131,7 +131,7 @@ await checkPasswordReset();
 /**
  * Change the users file all or nothing: `change` edits a copy, the copy is written, and only then does it become the
  * one in memory. A write that fails (a read-only or full config folder) throws and changes nothing, so a change the
- * page is told failed never half-happens (r2: a password said "Not changed" still went live in memory).
+ * page is told failed never half-happens (a password said "Not changed" never goes live in memory).
  */
 function commit(change: (d: UsersData) => void): void {
   const next: UsersData = structuredClone(usersData);

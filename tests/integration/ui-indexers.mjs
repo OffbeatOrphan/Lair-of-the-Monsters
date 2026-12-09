@@ -1,4 +1,4 @@
-// The Indexers page through a real browser, plus its server calls over HTTP (seam 2). The
+// The Indexers page through a real browser, plus its server calls over HTTP. The
 // real Codename: Kaiju server serves the built UI with the world's fakes on loopback, plus two indexers of this suite's own:
 // one that reports its daily limits in every search reply (Newznab's <newznab:apilimits>), and one that refuses every
 // key but one, as an indexer does after its key was reset. Headless Chromium, signed in, finds the failing indexer
@@ -249,7 +249,7 @@ try {
     assert.equal(dialogs, 0, 'no alert or confirm');
   });
 
-  await check('Remove of an indexer already removed elsewhere says why in words, and the table shows it gone (r2: it did nothing)', async () => {
+  await check('Remove of an indexer already removed elsewhere says why in words, and the table shows it gone', async () => {
     const gone = await api('/api/indexers/' + encodeURIComponent('Limits indexer') + '/remove', { method: 'POST', body: '{}' });
     assert.equal(gone.status, 200, JSON.stringify(gone.json));
     try {
@@ -330,7 +330,7 @@ try {
     await page.waitForFunction(() => document.activeElement?.getAttribute('data-search-target') === 'indexer-proxy');
   });
 
-  await check('seam 2: Undo of an unknown removal, and a switch of an unknown indexer, say why in words', async () => {
+  await check('Undo of an unknown removal, and a switch of an unknown indexer, say why in words', async () => {
     const post = (path, json) => api(path, { method: 'POST', body: JSON.stringify(json) });
     const undo = await post('/api/indexers/restore', { undo: 'nothing' });
     assert.deepEqual(undo, { status: 410, json: { ok: false, message: 'This removal can no longer be undone. Add the indexer again.' } });

@@ -34,7 +34,7 @@ const canonical = (v: unknown): string =>
   v && typeof v === 'object' && !Array.isArray(v)
     ? `{${Object.keys(v as object).sort().map((k) => `${JSON.stringify(k)}:${canonical((v as Record<string, unknown>)[k])}`).join(',')}}`
     : Array.isArray(v) ? `[${v.map(canonical).join(',')}]` : JSON.stringify(v);
-// Compared by value, not by key order (r2: hiding resolutions again in another order showed Unsaved changes).
+// Compared by value, not by key order (hiding resolutions again in another order is no change).
 const same = (a: ResultsSettings, b: ResultsSettings) => canonical(a) === canonical(b);
 
 type Load = { phase: 'loading' } | { phase: 'failed'; error: string } | { phase: 'ready'; saved: ResultsSettings };

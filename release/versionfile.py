@@ -25,7 +25,7 @@ FINGERPRINT = re.compile(rf'^([a-z0-9][a-z0-9._/-]*?)(?::[\w.-]+)?@({DIGEST})$')
 
 
 def tag(number):
-    """The Git tag of Version `number` (point b): v0.1.0, v0.1.0-test.1."""
+    """The Git tag of Version `number`: v0.1.0, v0.1.0-test.1."""
     return 'v' + number
 
 

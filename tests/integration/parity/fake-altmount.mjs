@@ -9,8 +9,7 @@ import { scrambledRarSet } from './fake-nntp.mjs';
 
 // A release name ending in one of these is filed by real AltMount v0.4.0 as a folder holding the file.
 /**
- * What real AltMount v0.4.0 logged when it refused a Source (a cancelled
- * record of a real run; the logs are gone). No text was kept for a bare
+ * What real AltMount v0.4.0 logged when it refused a Source. No text was kept for a bare
  * disc image, only that it failed.
  */
 const ALTMOUNT_REFUSALS = {
