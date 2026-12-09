@@ -8,7 +8,7 @@
 // also answers those as captured: search by IMDb id, a show's or film's extended record and translations, a show's
 // episodes pages; a show a scenario adds under the same IMDb id comes first. A request the captures do not hold for a
 // captured show or film answers 500 naming it: capture it.
-// Contract: { url, key, addShow(imdbId, name, episodes[{ season, episode, aired, absolute? }], native?), addNamesake(name, year)
+// Contract: { url, key, addShow(imdbId, name, episodes[{ season, episode, aired, absolute? }], native?), addTranslation(imdbId, language, name), addNamesake(name, year)
 // (TVDB's search by name finds another show of that name), holdSearch(ms) (its search by name answers that late; 0 at
 // once), hide(imdbId) (TVDB finds no show
 // under it, captured or added, until the returned undo), asked[], logins[] (each login's body) }. TVDB_SUBSCRIBER is a subscriber key that logs in only with its PIN.
@@ -33,12 +33,12 @@ function seriesRecord(show) {
 }
 
 /** A show as TVDB's search by name lists it (its SearchResult), synthetic values. */
-function searchRecord({ id, name, year }) {
+function searchRecord({ id, name, year, translations = {} }) {
   const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '-');
   return {
     objectID: `series-${id}`, aliases: [], country: 'usa', id: `series-${id}`, image_url: '', name, first_air_time: `${year}-01-01`,
     overview: `${name}, a synthetic show.`, primary_language: 'eng', primary_type: 'series', status: 'Ended', type: 'series',
-    tvdb_id: String(id), year, slug, overviews: { eng: `${name}, a synthetic show.` }, translations: { eng: name }, remote_ids: [], thumbnail: '',
+    tvdb_id: String(id), year, slug, overviews: { eng: `${name}, a synthetic show.` }, translations: { ...translations, eng: name }, remote_ids: [], thumbnail: '',
   };
 }
 
@@ -98,7 +98,9 @@ export async function createFakeTvdb(listen, captures = {}) {
     if (path === '/v4/search') {
       if (searchHoldMs > 0) await new Promise(r => setTimeout(r, searchHoldMs));
       const query = (u.searchParams.get('query') ?? '').toLowerCase();
-      const found = [...shows.values()].filter(s => s.name.toLowerCase() === query).map(s => ({ id: s.id, name: s.name, year: '2026' }))
+      // An added show is found by its name or one of its translations (addTranslation), listing those.
+      const found = [...shows.values()].filter(s => s.name.toLowerCase() === query || Object.values(s.translations ?? {}).some(t => t.toLowerCase() === query))
+        .map(s => ({ id: s.id, name: s.name, year: '2026', translations: s.translations }))
         .concat(namesakes.filter(n => n.name.toLowerCase() === query));
       return json(200, {
         status: 'success', data: found.map(searchRecord),
@@ -142,6 +144,13 @@ export async function createFakeTvdb(listen, captures = {}) {
     /** Another show of this name from `year`, which TVDB's search by name finds beside an added one (a remake's
      *  namesake). An added show is from 2026. */
     addNamesake(name, year) { namesakes.push({ id: nextId++, name, year }); },
+    /** The added show under `imdbId` has this name in `language` (`deu`): TVDB's search by name finds the show by it
+     *  and lists it among the show's translations, as real TVDB's SearchResult does; the title lookup, which reads
+     *  only the English translation, does not learn it. */
+    addTranslation(imdbId, language, name) {
+      const show = shows.get(imdbId);
+      show.translations = { ...(show.translations ?? {}), [language]: name };
+    },
     /** TVDB's search by name (remake detection) answers `ms` late from now on; 0, at once. */
     holdSearch(ms) { searchHoldMs = ms; },
   };
