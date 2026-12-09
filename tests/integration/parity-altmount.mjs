@@ -1,6 +1,6 @@
 // Parity suite against fake AltMount. Application modules are real; the Backend is fake.
-// Without the Play entry (the owner's setup, with it, is parity-play-time-check), proxy delivery.
-// Every Source is checked when it is played (#191), so each one gets an NZB the fake news server can answer for.
+// Without the Play entry (the default setup, with it, is parity-play-time-check), proxy delivery.
+// Every Source is checked when it is played, so each one gets an NZB the fake news server can answer for.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -26,7 +26,7 @@ try {
   const { handleStream } = await load('play/streamHandler');
   const { createPlayStreamRoutes } = await load('routes/play');
   const app = express();
-  // A play ends on Codename: Kaiju's side when its answer closes, a moment after the player has its last byte (#604).
+  // A play ends on Codename: Kaiju's side when its answer closes, a moment after the player has its last byte.
   let open = 0, wake = () => {};
   app.use((req, res, next) => { open++; res.once('close', () => { open--; wake(); }); next(); });
   const playsEnded = async () => { while (open) await new Promise(r => { wake = r; }); };

@@ -1,4 +1,4 @@
-// Process trace (#249): what the whole process did while a piece of work ran (CPU, GC, event loop, heap).
+// Process trace: what the whole process did while a piece of work ran (CPU, GC, event loop, heap).
 // Run: npm run test:unit
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -8,7 +8,7 @@ import { setFlagsFromString } from 'node:v8';
 import { runInNewContext } from 'node:vm';
 import { startProcessTrace } from '../../src/utils/processTrace.ts';
 
-// Hold the loop until the process has used `ms` of CPU (#354): a loop timed by the wall clock gets less CPU than its
+// Hold the loop until the process has used `ms` of CPU: a loop timed by the wall clock gets less CPU than its
 // time when other processes share the cores, and the trace measures CPU.
 const busy = (ms: number) => {
   const from = process.cpuUsage();
@@ -27,7 +27,7 @@ test('a trace around work that holds the loop shows its CPU, the loop delay and 
   assert.ok(t.heap_mb > 0);
 });
 
-// A busy machine really does hold an idle process up (#625: elu 1 and 55 ms of loop delay around a plain wait), so an
+// A busy machine really does hold an idle process up (elu 1 and 55 ms of loop delay around a plain wait), so an
 // idle trace has no fixed limits. The same meters are read just outside and just inside the trace instead: its numbers
 // lie between the two however late the process ran.
 test('a trace around idle waiting shows the CPU and loop use of that wait only', async () => {

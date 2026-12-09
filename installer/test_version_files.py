@@ -1,6 +1,6 @@
-"""Tests for the Version's files at the install (#575, spec #574, ADR 0017): the install line downloads the Version file,
+"""Tests for the Version's files at the install: the install line downloads the Version file,
 the compose file and the rescue program, holds them and itself against the Version file's fingerprints before anything
-changes, and keeps them. Driven as test_install.py drives it, on its stand-in laptop.
+changes, and keeps them. Driven as test_install.py drives it, on its stand-in computer.
     python3 -I -m unittest discover -s installer -p 'test_version_files.py'
 """
 import json
@@ -68,7 +68,7 @@ class HeldAgainstTheVersionFile(test_install.Install):
 
 
 class Kept(test_install.DockerWorld):
-    """An installed laptop keeps the files of the Version it runs: the Version file beside the compose file, and all of
+    """An installed computer keeps the files of the Version it runs: the Version file beside the compose file, and all of
     them in the helper's own folder, under now/, where only root can change them."""
 
     NOW = '/usr/local/lib/codename-kaiju/now'
@@ -135,9 +135,9 @@ class Kept(test_install.DockerWorld):
         self.made_nothing()
 
     def test_the_way_back_by_hand_leaves_no_version_file_of_the_version_left(self):
-        """0.1.0's own program writes none, so the newer Version's would stay beside 0.1.0's compose file."""
+        """An older Version's own program may write none, so the newer Version's would stay beside the older compose file."""
         self.installed()
-        os.remove(os.path.join(self.folder, VERSION_FILE))  # as 0.1.0's program leaves the folder
+        os.remove(os.path.join(self.folder, VERSION_FILE))  # as such a program leaves the folder
         self.assertEqual(self.remove()[0], 0)
         code, out = self.install()
         self.assertEqual(code, 0, out)

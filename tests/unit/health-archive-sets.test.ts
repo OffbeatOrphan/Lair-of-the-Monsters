@@ -1,6 +1,6 @@
-// #617 (the Beta retro, #595): #461's review let an archive's file list refuse a release only when the NZB holds one
-// archive set, but counted sets by file name alone: one set whose files have random names, or a subs.rar beside the main
-// set, counted as several, so a pack without the asked episode passed and AltMount refused it. The header read of a RAR
+// An archive's file list refuses a release only when the NZB holds one archive set. Counted by file name alone, one
+// set whose files have random names, or a subs.rar beside the main set, would count as several, so a pack without the
+// asked episode would pass and AltMount refuse it. The header read of a RAR
 // part also names only the episode that part holds, never the whole set, so a RAR list counts only when its files fill
 // the set. Goes through the Health check's call (checkSource), the archive inspection and the fake news server.
 // Run: npm run test:unit
@@ -36,9 +36,9 @@ async function passes(files: F[], season: number, episode: number) {
 const RANDOM = ['5baed1d96e67c3022da58e2ebe084361', '659589efe8ef46a95633340a18f1bdd7', '59caa24a1d92b61066d381ab708def85',
   '91184adf22a3ad9a505812cbc90f2302', 'ce7d92dab63419789b2354a6dfe79cbe', 'vHLSwwhjqTEOTYO4G9xkNI9UDS', 'k9sfEHA27CQ1VIvAG77ty2M6WH6NVC'];
 const bloom = [1, 2, 3].map(i => archiveFixture(`soul-mate-bloom.7z.00${i}`));
-/** The BLOOM pack, S01E01 to S01E08 in a 7z cut in three (#346). */
+/** The BLOOM pack, S01E01 to S01E08 in a 7z cut in three. */
 const bloom7z = (): F[] => bloom.map((data, i) => ({ name: `9jqZww61pQz9tbPciYW6fuWuMtgtzlXY.7z.00${i + 1}`, segs: 2, data }));
-/** iVy's RAR5 set, one file inside named S01E01-E10 (#461), its parts named by `name`. */
+/** iVy's RAR5 set, one file inside named S01E01-E10, its parts named by `name`. */
 const ivy = (name: (i: number) => string): F[] => IVY_PARTS.map((part, i) => ({ name: name(i), segs: 2, data: archiveFixture(part) }));
 /** S01E01 to S01E04 in one RAR5 set, its parts named by `name`. */
 const rarPack = (name: (i: number) => string): F[] => [1, 2, 3, 4, 5, 6, 7].map((p, i) => ({ name: name(i), segs: 2, data: archiveFixture(`show-s01-pack.part${p}.rar`) }));
@@ -94,7 +94,7 @@ test('a RAR4 file over 4 GB counts at its whole size: the one wrong episode in t
   await blocked([{ name: 'show.rar', data, bytes: 9.3 * GB }], 1, 4, /^No file of the pack is S01E04: its file names S01E05$/);
 });
 
-// The saved NZBs of earlier checks that counted as several sets before #617 and have a side archive, by
+// Real NZBs that count as several sets by name alone and have a side archive, by
 // their names over iVy's parts; those with random names (Parasite, Your Name, Amélie, Pan's Labyrinth) are above.
 test("iVy's set named as the saved NZBs with a subs or proof archive is one set: blocked for S01E04", async () => {
   for (const [base, side] of [['the.wire.s04e07.1080p.bluray.x264-rovers', 'subs'], ['stars-spy.x.family.e14.1080p', 'subs'],
@@ -107,7 +107,7 @@ test('two split sets, each under its own random name, are two: they pass', async
   await passes(['a', 'b'].flatMap(set => bloom.map((data, i) => ({ name: `${set}${RANDOM[0]}.7z.00${i + 1}`, segs: 2, data }))), 1, 71);
 });
 
-// The #617 reviews: a side set is told by its name and its size, and its own list is never the release's.
+// A side set is told by its name and its size, and its own list is never the release's.
 const extras = (): F => ({ name: 'Show.S01.Extras.7z', segs: 3, data: archiveFixture('rent-a-girlfriend-extras.7z') });
 const episode7z = (name: string): F => ({ name, segs: 2, data: archiveFixture('show-s01e01.7z') });
 
@@ -128,7 +128,7 @@ test('a small sample 7z listed first passes: its list is not the release\'s', as
   await passes([episode7z('soul.mate.s01-sample.7z'), pack], 1, 4);
 });
 
-// C5 item 8: a set past .r99 whose names stand only in brackets.
+// A set past .r99 whose names stand only in brackets.
 test('a RAR4 set going on as .sNN is blocked as unproven when its names stand only in brackets', async () => {
   const names = ['movie.rar', 'movie.r00', 'movie.r01', 'movie.s00'];
   const fixtures = ['rar4-stored.rar', 'rar4-stored.r00', 'rar4-stored.r01', 'rar4-stored.r02'];

@@ -4,7 +4,7 @@
  * GET  /api/config              — The settings the pages show (the Results settings, the Head start)
  * PUT  /api/settings            — Save those (nothing else a body carries is saved)
  * POST /api/settings            — Update settings (backwards compatibility)
- * GET  /api/entry-styles        — Each entry style's preview (#337)
+ * GET  /api/entry-styles        — Each entry style's preview
  */
 
 import { Router } from 'express';
@@ -17,16 +17,16 @@ interface SettingsDeps {
 }
 
 /**
- * The settings the pages read (spec #323 "Settings API": the reduced shape): the Results settings and the Head start.
+ * The settings the pages read (the reduced shape): the Results settings and the Head start.
  * Connection settings (keys, providers, indexers, AltMount) are saved only by their test-then-save calls.
  */
 function buildConfigResponse(config: Config) {
   return {
     filters: config.filters,
     entryStyle: config.entryStyle,
-    // Only the saved setting (#332): the wait times and the Sources checked at once are env only.
+    // Only the saved setting: the wait times and the Sources checked at once are env only.
     play: { whenToResolve: config.play?.whenToResolve },
-    // What the Head start costs, for the Playback page's switch (#333): the NZBs it grabs a title, the Sources checked
+    // What the Head start costs, for the Playback page's switch: the NZBs it grabs a title, the Sources checked
     // at once (env only). Read only, and outside play so a save that sends the group back can't store it.
     headStartDownloads: config.play?.candidateCount,
   };
@@ -69,7 +69,7 @@ export function createSettingsRoutes(deps: SettingsDeps): Router {
     }
   }
 
-  // Each entry style's preview for the Results page (#337): a made-up list, written as a real stream list is.
+  // Each entry style's preview for the Results page: a made-up list, written as a real stream list is.
   router.get('/entry-styles', (req, res) => {
     res.json({ previews: entryStylePreviews() });
   });

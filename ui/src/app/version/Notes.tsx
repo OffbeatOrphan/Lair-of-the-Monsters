@@ -1,4 +1,4 @@
-// A Version's notes (#576). They are not signed, so they are text and never a page's code: React writes every piece as
+// A Version's notes. They are not signed, so they are text and never a page's code: React writes every piece as
 // text, and no link, picture or tag in them becomes one. The marks GitHub's page would not show are left out (headings,
 // bullets, bold, code, remarks, folds), and so is what a person who already has Codename: Kaiju does not need: the sections
 // What you need and Install, the folded list of every pull request, and a first heading that repeats the title.

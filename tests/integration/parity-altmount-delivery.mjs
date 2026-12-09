@@ -1,9 +1,9 @@
-// The one delivery against fake AltMount (#23, #334): Codename: Kaiju serves the video itself. Pipe and direct are deleted
-// (#334): an old config that chose one of them, with its buffer sizes, User-Agents and cache and Source memory settings,
+// The one delivery against fake AltMount: Codename: Kaiju serves the video itself. Pipe and direct are deleted:
+// an old config that chose one of them, with its buffer sizes, User-Agents and cache and Source memory settings,
 // loads without them and plays through the one delivery, and so does an old env naming a delivery. The Play entry has
-// no switch since #332, so the delivery answers a list entry with a 302 to its video route (/v), which a player follows
+// no switch, so the delivery answers a list entry with a 302 to its video route (/v), which a player follows
 // (playThrough). Application modules are real; the Backend is fake. Checks what the player receives, and that seeking works.
-// Every Source is checked when it is played (#191): the fake news server holds their articles.
+// Every Source is checked when it is played: the fake news server holds their articles.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';

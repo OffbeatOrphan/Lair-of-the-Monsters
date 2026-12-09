@@ -1,5 +1,5 @@
-// Deleted settings (spec #183): the list-time Smart and Fixed checks (#191), Auto-queue (#226), backups (#192) and the
-// list entry's attempts cap (#228).
+// Deleted settings: the list-time Smart and Fixed checks, Auto-queue, backups and the
+// list entry's attempts cap.
 // An old config that holds them still loads, and loses them. The whole path (config on disk → startup migration →
 // /api/config, and a save from an old page) is INT-BACKEND-SETTING-001.
 import test from 'node:test';
@@ -18,7 +18,7 @@ test('the deleted settings are dropped; providers, the connection cap, TLS and t
       providers: [provider], maxTotalConnections: 8, verifyTlsCertificates: true, autoQueueMode: 'top',
     },
     play: { whenToResolve: 'on-results', desiredBackups: 1, backupProcessingLimit: 2, maxAttempts: 4 },
-    // The old Dashboard's card order and its Addon switch, gone with the old app (#341; r2).
+    // The old Dashboard's card order and its Addon switch, gone with the old settings app.
     cardOrder: ['health', 'play'], addonEnabled: false,
   };
   assert.equal(dropDeletedSettings(c), true);
@@ -35,7 +35,7 @@ test('a config without them is left as it is', () => {
   assert.equal(dropDeletedSettings({}), false);
 });
 
-// Kaiju Search (#285): every indexer is asked by ID and by name at once, so the per-indexer movie and TV search
+// Kaiju Search: every indexer is asked by ID and by name at once, so the per-indexer movie and TV search
 // method settings (and their anime twins, and the old global ones they came from) go from an old config.
 test('the search method settings are dropped from every indexer and from the search settings; the rest stays', () => {
   const methods = { movieSearchMethod: ['text'], tvSearchMethod: ['imdb', 'text'], animeMovieSearchMethod: ['text'], animeTvSearchMethod: ['text'] };
@@ -53,7 +53,7 @@ test('the search method settings are dropped from every indexer and from the sea
   assert.equal(dropDeletedSettings(c), false, 'a second startup finds nothing to drop');
 });
 
-// Caps saved before the review of #279 hold no version: the old parser stored unreadable caps as empty lists, so an
+// Caps saved by an older Version hold no version: the old parser stored unreadable caps as empty lists, so an
 // empty list there means unknown (the indexer is asked by IMDb), not "no ID" as it does in caps read since (version 2).
 test('a legacy config\'s empty caps lists become unknown at load; caps marked as read keep theirs', () => {
   const c: Record<string, unknown> = {
@@ -76,7 +76,7 @@ test('a legacy config\'s empty caps lists become unknown at load; caps marked as
   assert.equal(migrateLegacyCaps(c), false, 'a second startup finds nothing to change');
 });
 
-// Releases (#299): an upload on several indexers is one Release, so the priority dedup (keep one indexer's copy of the
+// Releases: an upload on several indexers is one Release, so the priority dedup (keep one indexer's copy of the
 // same title and size) and its order of indexers are replaced and go from an old config.
 test('the priority dedup and its indexer order are dropped; the other search settings stay', () => {
   const c: Record<string, unknown> = {
@@ -87,7 +87,7 @@ test('the priority dedup and its indexer order are dropped; the other search set
   assert.deepEqual(c, { searchConfig: { tmdbApiKey: 'tmdb' } });
 });
 
-// Search with nothing to set (#335): the search switches are fixed at today's defaults (the dead anime title switch
+// Search with nothing to set: the search switches are fixed at today's defaults (the dead anime title switch
 // with them) and Zyclops is deleted, so an old config loses both; the TMDB and TVDB keys stay.
 test('the search switches and every Zyclops setting are dropped; the TMDB and TVDB keys and the indexer stay', () => {
   const c: Record<string, unknown> = {
@@ -110,8 +110,8 @@ test('the search switches and every Zyclops setting are dropped; the TMDB and TV
   assert.equal(dropDeletedSettings(c), false, 'a second startup finds nothing to drop');
 });
 
-// Fixed values (#334): one delivery, no buffers, one User-Agent, a fixed search cache and Source memory. Their settings
-// go from an old config, under their play* names and the nzbdav* names before #200, and so does streamingMode (#200).
+// Fixed values: one delivery, no buffers, one User-Agent, a fixed search cache and Source memory. Their settings
+// go from an old config, under their play* names and the older nzbdav* names, and so does streamingMode.
 test('the delivery, buffer, User-Agent, search cache and Source memory settings are dropped; the rest stays', () => {
   const c: Record<string, unknown> = {
     playDeliveryMethod: 'direct', playStreamBufferMB: 64, playPipeBufferMB: 4, playCacheTimeouts: false,
@@ -126,7 +126,7 @@ test('the delivery, buffer, User-Agent, search cache and Source memory settings 
   assert.deepEqual(c, { altmountUrl: 'http://altmount.example' });
 });
 
-// The old Regeneration settings (#332): the Play entry, the Head start and walking on are just how Codename: Kaiju plays.
+// The old Regeneration settings: the Play entry, the Head start and walking on are just how Codename: Kaiju plays.
 // Its main switch, "when a clicked entry fails", the preference mode and both sets of wait times, the sources checked
 // at once, the articles to sample and the archive switch go, and so does the AltMount prepare cap (env only now).
 // The Head start's own choice and the per-indexer opt-out stay.
@@ -149,7 +149,7 @@ test('the old Regeneration settings and the AltMount prepare cap are dropped; th
   assert.equal(dropDeletedSettings(c), false, 'a second startup finds nothing to drop');
 });
 
-// The indexer logos (#340): they pointed at the old app's favicon proxy, deleted with it (#341); the new app shows none.
+// The indexer logos: they pointed at the old settings app's favicon proxy, deleted with it; the settings app shows none.
 test('the indexer logos are dropped from the indexers; the rest of each stays', () => {
   const c: Record<string, unknown> = {
     indexers: [{ name: 'Geek', url: 'https://api.nzbgeek.info/api', apiKey: 'k', enabled: true, logo: '/api/favicon?url=https://nzbgeek.info/favicon.ico' }],

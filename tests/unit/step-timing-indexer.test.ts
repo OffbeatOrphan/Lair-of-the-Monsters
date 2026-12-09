@@ -1,4 +1,4 @@
-// Step timing (#61): each indexer page logs one step line (first page and extra pages),
+// Step timing: each indexer page logs one step line (first page and extra pages),
 // with the indexer name and no key or URL.
 // Run: npm run test:unit
 import { test, after } from 'node:test';

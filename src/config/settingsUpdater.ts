@@ -22,7 +22,7 @@ function applySettings(settings: {
   useTextSearch?: boolean;
   filters?: any;
   entryStyle?: unknown;
-  /** An old page's drag-to-build layout (before #337): saved as its nearest entry style. */
+  /** An old page's drag-to-build layout: saved as its nearest entry style. */
   streamDisplayConfig?: unknown;
   healthChecks?: {
     providers?: UsenetProvider[];
@@ -34,14 +34,14 @@ function applySettings(settings: {
     healthCheckIndexers?: Record<string, boolean>;
   };
 }): void {
-  // The Results settings (#336): an old page's save keeps the three and loses the rest (its movie and TV overrides
+  // The Results settings: an old page's save keeps the three and loses the rest (its movie and TV overrides
   // are not saved at all); a save the page could not have sent is refused in words before anything changes.
   const results = settings.filters !== undefined ? { filters: structuredClone(settings.filters) } : undefined;
   if (results) {
     foldResultsSettings(results);
     validateResultsSettings(results.filters);
   }
-  // The entry style (#337): an old page's layout is saved as its nearest style; a style Codename: Kaiju doesn't have is refused.
+  // The entry style: an old page's layout is saved as its nearest style; a style Codename: Kaiju doesn't have is refused.
   const display: Record<string, unknown> = { entryStyle: settings.entryStyle, streamDisplayConfig: settings.streamDisplayConfig };
   if (settings.streamDisplayConfig === undefined) delete display.streamDisplayConfig;
   foldEntryStyle(display);
@@ -97,7 +97,7 @@ function applySettings(settings: {
       console.log('🔗 TVDB API key changed, clearing cached token');
       import('../idResolver.js').then(m => m.clearTvdbToken?.()).catch(() => {});
     }
-    // The search switches an old page still sends are dropped below (dropDeletedSettings, #335).
+    // The search switches an old page still sends are dropped below (dropDeletedSettings).
     configData.searchConfig = settings.searchConfig;
   }
   if (results) configData.filters = results.filters;
@@ -122,7 +122,7 @@ function applySettings(settings: {
   }
 
   // A page loaded before a setting was deleted may still send it (the list-time checks, Auto-queue, backups, the search
-  // methods; the search switches and Zyclops, #335; the old Regeneration settings, #332): it is not saved.
+  // methods; the search switches and Zyclops, deleted; the old Regeneration settings): it is not saved.
   dropDeletedSettings({
     healthChecks: configData.healthChecks, play: configData.play, searchConfig: configData.searchConfig,
     indexers: configData.indexers,

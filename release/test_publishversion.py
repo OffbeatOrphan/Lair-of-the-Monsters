@@ -1,10 +1,10 @@
-"""Tests for the publishing workflow's script (#559, spec #554, ADR 0018): `publishversion.py tag|draft|publish`.
+"""Tests for the publishing workflow's script: `publishversion.py tag|draft|publish`.
 
 Driven as the workflow calls it (`main` with the workflow's env), with a fake GitHub standing in for `gh` (Releases)
 and `docker buildx imagetools` (the registry), at the commands the script sends, on a small made-up repo. Every
-fingerprint and commit here is made up. The Release page's two lines (#571, spec #565) are run
+fingerprint and commit here is made up. The Release page's two lines are run
 as the owner's terminal runs them: the download against the draft's files, then the Installer's program with the
-stand-in laptop of `installer/test_install.py`.
+stand-in computer of `installer/test_install.py`.
     python3 -I -m unittest discover -s release -p 'test_publishversion.py'
 """
 import contextlib
@@ -31,26 +31,26 @@ AM = 'ghcr.io/kipsilabs/altmount@sha256:' + 'e' * 64
 HERE = os.path.dirname(os.path.abspath(__file__))
 INSTALLER = os.path.normpath(os.path.join(HERE, '..', 'installer'))  # the Installer's program and its tests
 sys.path.insert(0, INSTALLER)
-import codename_kaiju  # noqa: E402  the Installer's program (spec #565), as the Release's lines run it
-import test_install  # noqa: E402  its stand-in laptop
-import test_signature  # noqa: E402  throwaway keys for the owner's signature (#703)
+import codename_kaiju  # noqa: E402  the Installer's program, as the Release's lines run it
+import test_install  # noqa: E402  its stand-in computer
+import test_signature  # noqa: E402  throwaway keys for the owner's signature
 
 with open(os.path.join(INSTALLER, 'codename_kaiju.py')) as _f:
     PROGRAM = _f.read()  # the repo's own program: the made-up checkout carries it as the tagged commit's
 KEYS = [test_signature.ThrowawayKey().public for _ in range(2)]  # in the made-up checkout, as the owner's main and spare
 # The Release page's two lines, as the owner copies them: each downloads that Version's program from its own Release
 # with Python (already on Ubuntu, and all the program needs), then runs it with sudo, and with -I, so root imports nothing
-# from the terminal's folder (#706).
+# from the terminal's folder.
 LINE = ('python3 -I -c "import urllib.request; urllib.request.urlretrieve(\'https://github.com/OffbeatOrphan/Codename-Kaiju/releases/'
         'download/{tag}/codename_kaiju.py\', \'codename_kaiju.py\')" && sudo python3 -I codename_kaiju.py {command}')
 
-NOTES = '### What is new\n\n- The play starts sooner.\n'  # a Version's written notes (#754)
+NOTES = '### What is new\n\n- The play starts sooner.\n'  # a Version's written notes
 
 # The development compose file's lines the Version's compose file is made from (a cut-down docker-compose.yml)
 DEV_COMPOSE = f"""# Codename: Kaiju with its built-in AltMount: `docker compose up -d`, then open http://<this machine>:1337.
 # Settings live in ./config (Codename: Kaiju) and ./altmount (AltMount); keep both folders when you upgrade.
 # This is the development copy, built from this folder: project codename-kaiju-dev, image codename-kaiju:dev, so it is never taken for
-# the everyday Codename: Kaiju (project codename-kaiju, ADR 0016), whose compose file comes with a Version (#557).
+# the everyday Codename: Kaiju (project codename-kaiju), whose compose file comes with a Version.
 name: codename-kaiju-dev
 
 services:
@@ -275,7 +275,7 @@ class TagTest(PublishCase):
             self.assertEqual(outputs, {}, tag)
 
     def test_a_tag_without_the_owners_two_keys_is_refused(self):
-        """A Version whose rescue program lacks them would leave its laptops taking no update ever again (#703)."""
+        """A Version whose rescue program lacks them would leave its computers taking no update ever again."""
         rsa = test_signature.ThrowawayKey('RSA').public
         for keys in ((), KEYS[:1], (KEYS[0], KEYS[0]), (KEYS[0], ''), (KEYS[0], KEYS[1][:-4]), (KEYS[0], 'é'), (KEYS[0], rsa),
                      (*KEYS, 'x')):
@@ -290,7 +290,7 @@ class TagTest(PublishCase):
         self.assertIn('installer/rescue.py', said)
 
     def test_a_tag_without_written_notes_is_refused(self):
-        """Before the build: the notes are never made from the commits (#754)."""
+        """Before the build: the notes are never made from the commits."""
         path = os.path.join(self.repo.root, 'release', 'notes', '0.1.0.md')
         for text in (' \n', None):
             os.remove(path) if text is None else self.repo.write('release/notes/0.1.0.md', text)
@@ -383,7 +383,7 @@ class DraftTest(PublishCase):
                           'altmount': AM})
 
     def test_the_version_file_names_every_file_of_the_release_by_fingerprint_and_where_to_look_for_versions(self):
-        """#575: the fingerprints are of the files as they are on the draft, byte for byte."""
+        """The fingerprints are of the files as they are on the draft, byte for byte."""
         made, _ = self.draft('v0.1.0')
         v = json.loads(made['assets']['codename-kaiju-version.json'])
         for part, name in (('compose', 'docker-compose.yml'), ('helper', 'codename_kaiju.py'), ('rescue', 'rescue.py')):
@@ -417,8 +417,8 @@ class DraftTest(PublishCase):
         self.assertIn('Codename: Kaiju 0.1.0', lines[0])
 
     def test_the_repos_own_compose_file_makes_one_with_its_altmount(self):
-        """The real docker-compose.yml: a change the script cannot follow fails here, not in the owner's run. Its AltMount
-        is the one the test copy runs: another test holds the two files to each other."""
+        """The real docker-compose.yml: a change the script cannot follow fails here, not when a Version is
+        made. Its AltMount is the one the development copy runs."""
         with open(os.path.join(HERE, '..', 'docker-compose.yml')) as f:
             development = f.read()
         self.repo.write('docker-compose.yml', development)
@@ -429,12 +429,12 @@ class DraftTest(PublishCase):
         self.assertNotRegex(compose, r'(?m)^\s+build:')
         self.assertEqual(re.findall(r'(?m)^\s+image: (\S+)$', compose), [f'{IMAGE}@{DIGEST}', pin[0][len('image: '):]])
         self.assertEqual(json.loads(made['assets']['codename-kaiju-version.json'])['altmount'], f'{pin[1]}@{pin[2]}')
-        # no development comment reaches a user (#554 second review, r2max 17): the dev line's marker, test files, tickets
-        self.assertNotRegex(compose, r'# dev:|tools/brain|compose\.test\.yaml|#\d{3}')
+        # no development comment reaches a user: the dev line's marker, test files, issue numbers
+        self.assertNotRegex(compose, r'# dev:|tests?/|\.test\.|#\d{3}')
         self.assertIn("# AltMount's official image", compose)  # the user's comments stay
 
     def test_the_notes_are_the_written_text_and_nothing_of_the_commits(self):
-        """#754: the Version's name, the text of release/notes, then the Installer's two lines."""
+        """The Version's name, the text of release/notes, then the Installer's two lines."""
         self.repo.git('commit', '-q', '--allow-empty', '-m', 'Merge pull request #12 from someone/fix-12\n\nA private title')
         for tag, name in (('v0.1.0', 'Codename: Kaiju 0.1.0'), ('v0.1.0-test.1', 'Codename: Kaiju 0.1.0-test.1 (Test Version)')):
             notes = self.draft(tag)[0]['body']
@@ -461,6 +461,7 @@ class DraftTest(PublishCase):
             self.assertEqual(notes.count('```sh'), 2)
             self.assertNotIn('<!-- install line -->', notes)
             self.assertNotIn('<!-- removal line -->', notes)
+            self.assertNotRegex(notes, r'#\d{3}')  # no issue number reaches a user
 
     def test_the_repos_own_notes_of_0_2_0_put_each_line_in_its_section(self):
         """The real release/notes/0.2.0.md, as the tag of 0.2.0 and of its Test Version read it: the install line in its
@@ -511,7 +512,7 @@ class DraftTest(PublishCase):
 
     def test_the_lines_install_and_remove_this_version_from_its_own_release(self):
         """The owner's terminal: the line's download, run against the draft's files, then the program it fetched, run on
-        the stand-in laptop, finds everything it downloads on the same Release and installs; the second line removes."""
+        the stand-in computer, finds everything it downloads on the same Release and installs; the second line removes."""
         with open(os.path.join(HERE, '..', 'docker-compose.yml')) as f:
             self.repo.write('docker-compose.yml', f.read())
         self.repo.git('commit', '-q', '-am', 'the real compose file')
@@ -609,7 +610,7 @@ class PublishTest(PublishCase):
         self.assertEqual(code, 0, said)
         self.assertEqual(github.registry['0.1.0'], DIGEST)
 
-    def test_0_1_0s_version_file_and_one_naming_every_part_are_both_accepted(self):
+    def test_a_version_file_naming_no_part_and_one_naming_every_part_are_both_accepted(self):
         part = 'sha256:' + 'c' * 64
         for more in ({}, {'compose': part, 'helper': part, 'rescue': part, 'place': 'https://example.invalid/releases'}):
             github = self.published('v0.1.0', {**self.version_file('0.1.0'), **more}, {'0.1.0-candidate': DIGEST})
@@ -666,7 +667,7 @@ class WorkflowFileTest(unittest.TestCase):
 
     def test_its_tag_filter_takes_the_two_version_tag_forms_only(self):
         """GitHub's filter patterns (`[0-9]` a character of the range, `+` one or more of what is before it, `*` any run
-        but `/`, `?` one or none; the rest literal), read as GitHub reads them (#554 second review, r2max 12)."""
+        but `/`, `?` one or none; the rest literal), read as GitHub reads them."""
         line = self.block('on')[1]
         self.assertTrue(line.startswith('    tags: ['), line)
         patterns = [p.strip().strip("'\"") for p in line.split('[', 1)[1].rsplit(']', 1)[0].split(',')]

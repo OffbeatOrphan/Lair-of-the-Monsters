@@ -1,14 +1,14 @@
 /**
- * Version routes — /api/version (#576, spec #574), behind the login, and only for Codename: Kaiju's own page (src/server.ts).
+ * Version routes — /api/version, behind the login, and only for Codename: Kaiju's own page (src/server.ts).
  * What starts something must need a JSON body: that is what keeps another website's form from sending it.
  *   GET /api/version — { newest: { version, notes, line } } when the Kaiju Version Helper found a Version above the one
  *     Codename: Kaiju runs, else { newest: null }. `line` says whether every page shows "Codename: Kaiju <number> is out".
- *     Also how an update goes (#578, src/setup/updating.ts): `update`, under way or ended and not closed yet, for every
- *     page; `last`, how the last one went, for the Account page; `running`, the Version that answers; `before`, the one that can be gone back to (#581). The page of the
+ *     Also how an update goes (src/setup/updating.ts): `update`, under way or ended and not closed yet, for every
+ *     page; `last`, how the last one went, for the Account page; `running`, the Version that answers; `before`, the one that can be gone back to. The page of the
  *     Version before reads this answer too, as an update ends under it: only ever add to it.
  *   POST /api/version/update { version, anyway } — leave the request to update to the Version that is out. While a video
  *     plays it answers 409 { playing: true } and leaves nothing, unless `anyway`.
- *     `anyway` is also the answer to the second try's question (`update.phase` "asks", #579).
+ *     `anyway` is also the answer to the second try's question (`update.phase` "asks").
  *   POST /api/version/go-back { version, anyway } — leave the request to go back to `before`; asks as the update does.
  *   POST /api/version/close — how the update ended has been read; "Not now" to the second try's question.
  *   POST /api/version/not-now { version } — hide the line until a higher number is out; answers as the GET does. Only
@@ -21,14 +21,14 @@ import type { Updating } from '../setup/updating.js';
 
 interface VersionDeps {
   running: string;
-  /** The Version the helper says can be gone back to (#581). */
+  /** The Version the helper says can be gone back to. */
   before: () => string | undefined;
   updating: Pick<Updating, 'updateTo' | 'goBackTo' | 'goOn' | 'view' | 'last' | 'close'>;
-  /** Whether a video is playing (#569). */
+  /** Whether a video is playing. */
   playing: () => boolean;
   /** The Version above this one in the helper's file, read fresh. */
   newest: () => NewestVersion | null;
-  /** The highest Version the owner said Not now to (config's `notNowVersion`). */
+  /** The highest Version the user said Not now to (config's `notNowVersion`). */
   notNow: () => string | undefined;
   saveNotNow: (version: string) => void;
 }
@@ -46,7 +46,7 @@ export function createVersionRoutes(deps: VersionDeps): Router {
     return { newest: newest && { ...newest, line: !isVersion(notNow) || isNewer(newest.version, notNow) },
       running: deps.running, before: before() ?? null, update, last: deps.updating.last() };
   };
-  /** Leaves the request, unless a video plays and the owner was not asked yet. */
+  /** Leaves the request, unless a video plays and the user was not asked yet. */
   const begin = (req: Request, res: Response, leave: () => void) => {
     if (req.body.anyway !== true && deps.playing()) {
       res.status(409).json({ playing: true, message: 'A video is playing.' });
@@ -55,7 +55,7 @@ export function createVersionRoutes(deps: VersionDeps): Router {
     try {
       leave();
     } catch {
-      res.status(500).json({ message: "Not started: Codename: Kaiju couldn't write in its settings folder. Check that the laptop's disk is not full, then try again." });
+      res.status(500).json({ message: "Not started: Codename: Kaiju couldn't write in its settings folder. Check that the computer's disk is not full, then try again." });
       return;
     }
     res.json(answer());

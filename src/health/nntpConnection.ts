@@ -4,13 +4,13 @@
  * Handles NNTP authentication, TLS/plain connections, timeout handling,
  * and connection pooling for reusing authenticated sockets within a batch.
  *
- * Every health-check connection takes a slot from one process-wide limit
- * (Codename: Kaiju finding 6), so health checks never hold more Usenet connections
+ * Every health-check connection takes a slot from one process-wide limit,
+ * so health checks never hold more Usenet connections
  * than the cap across all workers, batches and providers combined. That
  * leaves the rest of the provider's connection limit for playback.
  *
- * TLS certificates are checked by default (finding 7). The "Verify TLS
- * Certificates" setting can turn the check off for a server the owner trusts.
+ * TLS certificates are checked by default. The "Verify TLS
+ * Certificates" setting can turn the check off for a server the user trusts.
  */
 
 import * as net from 'net';
@@ -40,7 +40,7 @@ class ConnectionLimiter {
   private open = 0;
   private waiters: Array<{ grant: () => void; cancel: () => void }> = [];
   private idle = new Set<() => void>();
-  /** The open peak windows (#379): each keeps the most slots held at once since it opened. */
+  /** The open peak windows: each keeps the most slots held at once since it opened. */
   private windows = new Set<{ peak: number }>();
 
   /** Start keeping the most slots held at once, from what is held now; `close` ends it and gives that peak. */
@@ -147,8 +147,8 @@ const limiter = new ConnectionLimiter();
 
 /**
  * Keep the most health-check connections held at once (every check's, Unscramble's too, idle pooled ones included: the
- * limiter's count) from now until `close()`, which gives that peak and the cap (#379, spec #369: the Connection split
- * starts from what the checks really use). Measuring only: it changes no slot.
+ * limiter's count) from now until `close()`, which gives that peak and the cap (so a cap can start
+ * from what the checks really use). Measuring only: it changes no slot.
  */
 export function connectionPeak(): { close: () => { peak: number; cap: number } } {
   const w = limiter.peakWindow();
@@ -206,7 +206,7 @@ function isCertificateError(err: unknown): boolean {
  * A greeting alone doesn't show that Codename: Kaiju may read: real providers greet anyone, then answer 480 ("authentication
  * required") to every read until AUTHINFO. So where Codename: Kaiju must know without reading an article, a connection with
  * no login reads once, the health check's own STAT, for an article no server holds: only an answer about the article
- * (223 or 430) shows the server serves without a login (spec #323's second review, item 3). Save and test
+ * (223 or 430) shows the server serves without a login. Save and test
  * (usenetLoginTest.ts) and Status's provider check (`proveRead`) ask it. A health check doesn't: its own STATs show it,
  * and articleChecker.ts reads a 480 there as a login the server needs, not a missing article.
  */
@@ -255,7 +255,7 @@ async function openInSlot(provider: NntpProvider, release: () => void, stop: Abo
 }
 
 /**
- * Close `socket` and open a new connection to `provider` in its slot (#463): the slot is never given up, so no one
+ * Close `socket` and open a new connection to `provider` in its slot: the slot is never given up, so no one
  * waiting for one takes it, and the caller never waits for a slot. A socket that already closed has no slot left: the
  * new connection then waits for one, as connectToUsenet's does.
  */
@@ -455,7 +455,7 @@ export class NntpConnectionPool {
 
   /**
    * Close `socket`, one this pool handed out, and hand out a new connection to `provider` in its slot under the cap
-   * (reconnectToUsenet, #463): its caller asks again on another connection without waiting behind anyone for a slot.
+   * (reconnectToUsenet): its caller asks again on another connection without waiting behind anyone for a slot.
    */
   async replace(provider: NntpProvider, socket: NntpSocket): Promise<NntpSocket> {
     this.inUse.delete(socket);
@@ -472,7 +472,7 @@ export class NntpConnectionPool {
   }
 
   /**
-   * Stop the work this pool serves (a Walk that ended, GLOSSARY: Walk): close every connection now, the ones mid-read
+   * Stop the work this pool serves (a Walk that ended): close every connection now, the ones mid-read
    * too, and open no more. A read under way fails; its caller's answer is not wanted.
    */
   stop(): void {

@@ -1,7 +1,7 @@
 /**
  * Stream Cache: the prepares under way, shared so concurrent requests for the same Source and episode wait on one
  * promise, and the video paths that just failed to serve. What a prepare ends in is kept by the Source memory
- * (`sourceMemory.ts`, #247): ready, or dead for a bad Source; this module keys its prepares the way the memory does.
+ * (`sourceMemory.ts`): ready, or dead for a bad Source; this module keys its prepares the way the memory does.
  */
 
 import type { StreamData } from './types.js';
@@ -66,7 +66,7 @@ type PrepareFn = (source: PlaySource, play: PlayContext | undefined, logPrefix: 
 let prepareFn: PrepareFn | null = null;
 
 /** The console line that says a Source goes to the Backend now, the same for every prepare (a clicked list entry,
- *  The Play entry). For people reading the log: tools that read it use the `played` and `play_failed` step lines (#242). */
+ *  The Play entry). For people reading the log; a play is read from the `played` and `play_failed` step lines. */
 export function logPrepareStart(logPrefix: string, title: string): void {
   console.log(`${logPrefix}\u{1F195} Starting new stream preparation: ${title}`);
 }
@@ -95,7 +95,7 @@ export function isPreparing(source: { nzbUrl: string; title: string }, play?: Pl
 /**
  * Prepare a Source for a play, sharing a prepare already under way. A Source remembered dead for the play is not
  * prepared (its error is thrown); what the prepare ends in is remembered: ready, or dead when it is a bad Source.
- * `walk`: the limits of the walk the prepare is part of (a clicked list entry's walk-on, #255), for its grab.
+ * `walk`: the limits of the walk the prepare is part of (a clicked list entry's walk-on), for its grab.
  */
 export async function getOrCreateStream(
   source: PlaySource,
@@ -146,7 +146,7 @@ export async function getOrCreateStream(
     remember({ source, play, ready: data });
   }).catch((error) => {
     pendingCache.delete(cacheKey);
-    // A link the indexer says is gone, or a bad NZB, is the Source's (a bad Release's) for every episode (GLOSSARY: Source memory).
+    // A link the indexer says is gone, or a bad NZB, is the Source's (a bad Release's) for every episode.
     if (isSourceFailure(error)) remember({ source, play, dead: error, everyEpisode: isBadGrab(error) });
   });
 

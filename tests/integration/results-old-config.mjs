@@ -1,4 +1,4 @@
-// The Results settings with an old config (seam 2 of spec #323, #336). An old config holds movie and TV overrides,
+// The Results settings with an old config. An old config holds movie and TV overrides,
 // regex and SEL rules and every other filter setting beside its main three (which resolutions to show, what to prefer
 // in order, entries per resolution), and the old remake and multi-episode switches:
 //  - the stream list it gets through the addon follows the main three only (Codename: Kaiju in a child process per config,
@@ -42,7 +42,7 @@ const FOUND = [
   { title: 'Kelp.Town.S01E01.1080p.WEB-DL.H264-SMALL', size: 2 * GB },
   { title: 'Kelp.Town.S01E01.720p.WEB-DL.H264-HD', size: 1 * GB },
   { title: 'Kelp.Town.S01E01E02.1080p.WEB-DL.H264-DOUBLE', size: 3 * GB },
-  // Disc images, the biggest of all: always dropped (a fixed filter, owner's decision on #336), never listed.
+  // Disc images, the biggest of all: always dropped (a fixed filter), never listed.
   { title: 'Kelp.Town.S01E01.COMPLETE.UHD.BLURAY-DISCA', size: 60 * GB },
   { title: 'Kelp.Town.S01E01.2160p.BDMV.HEVC-DISCB', size: 50 * GB },
   { title: 'Kelp.Town.S01E01.1080p.BD50.AVC-DISCC', size: 45 * GB },
@@ -165,8 +165,8 @@ try {
     await world.stop();
   }
 
-  // r2: the old app's "Max Streams Per Resolution" had no top; the Results page offers 1 to 50. An old 100 used to be
-  // kept, then refused on every save, so no Results change could be saved at all.
+  // The old settings app's "Max Streams Per Resolution" had no top; the Results page offers 1 to 50. A saved 100 loads
+  // as 50, so it never makes a Results change unsavable.
   const big = await createUiWorld({ root, config: { filters: { sortOrder: MAIN.sortOrder, enabledPriorities: { resolution: {} }, maxStreamsPerResolution: 100 } } });
   try {
     await step('an old limit above 50 loads as 50, and a save from the Results page then goes through', async () => {

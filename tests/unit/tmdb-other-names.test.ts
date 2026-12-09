@@ -1,4 +1,4 @@
-// Search Flow's extra proof (#286): a film's other names come from TMDB's alternative titles, read from the reply to
+// Search Flow's extra proof: a film's other names come from TMDB's alternative titles, read from the reply to
 // the request Codename: Kaiju makes (`/movie/{id}?append_to_response=release_dates,alternative_titles`), and reach the
 // search as other names that are only proof, through resolveTitle. The replies are real ones, captured on 2026-11-24
 // (tests/fixtures/tmdb/README.md, tests/fixtures/cinemeta/README.md); any other request is refused.
@@ -45,7 +45,7 @@ test("a film's TMDB alternative titles reach the search as its known names", asy
   assert.ok(asked.includes('api.themoviedb.org/movie/194?append_to_response=release_dates%2Calternative_titles'), asked.join('\n'));
   assert.equal(info!.title, 'Amélie');
   assert.equal(info!.runtime, 122 * 60);
-  // A foreign film is asked by its top 3 (#386: its original title, "Ameri" one of them); the rest are known names.
+  // A foreign film is asked by its top 3 (its original title, "Ameri" one of them); the rest are known names.
   const names = info!.otherNames.list.filter(n => n.ask === 'proof').map(n => n.name);
   const other = info!.otherNames.list.map(n => n.name);
   for (const n of ['The Fabulous Destiny of Amelie Poulain', 'El fabuloso destino de Amelie Poulain', 'Ameri']) {

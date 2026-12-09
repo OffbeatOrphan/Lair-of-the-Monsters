@@ -1,4 +1,4 @@
-// The Status page through a real browser (seam 1 of spec #323, #329): the real Codename: Kaiju server serves the built UI
+// The Status page through a real browser: the real Codename: Kaiju server serves the built UI
 // with its fakes on loopback (ui-world/world.mjs), plus one more indexer of this suite's own that refuses every request
 // as a wrong API key does. Headless Chromium, signed in, reads the verdict and its one action, the connections, real
 // plays made through the play route (one that plays, one that does not), Today, and Clear cache.
@@ -56,7 +56,7 @@ try {
   const added = await api('/api/indexers', { method: 'POST', body: JSON.stringify({ name: 'Refusing indexer', url: refusing.url, apiKey: 'wrong-key', enabled: true }) });
   assert.ok(added.ok, `indexer added: ${added.status} ${await added.text()}`);
   browser = await chromium.launch();
-  /** A signed-in viewer (the token the old app's sign-in keeps). */
+  /** A signed-in viewer (the token the old settings app's sign-in keeps). */
   const open = async (width = 1440, colorScheme = 'light') => {
     const ctx = await browser.newContext({ viewport: { width, height: width > 600 ? 900 : 844 }, colorScheme, reducedMotion: 'reduce' });
     await ctx.addInitScript((token) => localStorage.setItem('auth_token', token), user.token);

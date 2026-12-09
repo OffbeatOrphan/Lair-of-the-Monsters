@@ -1,4 +1,4 @@
-// The Usenet page's search results (#339's search box, #331's page). Each `target` names the `data-search-target` of
+// The Usenet page's search results (through the search box). Each `target` names the `data-search-target` of
 // the control on the page: the provider form's first field, and the "Verify TLS certificates" switch (Advanced opens).
 import type { SearchEntry } from '@/search/entries';
 import { SEARCH_TARGET } from './ProviderForm';

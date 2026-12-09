@@ -1,4 +1,4 @@
-// AltMount Backend review fixes (#16): videoSize from the probe, prepare timeout vs attempt budget,
+// The AltMount Backend: videoSize from the probe, prepare timeout vs attempt budget,
 // queue status, failure classification, test-connection answers. Real Backend module; fake AltMount on loopback.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -9,7 +9,7 @@ const root = process.env.A4_APP_ROOT, output = process.env.INTEGRATION_RESULTS;
 assert.ok(root && output && fs.existsSync(root + '/../app-import.started'));
 assert.match(root, /codename-kaiju-a4-[^/]+\/positive\/work$/);
 assert.deepEqual(Object.keys(os.networkInterfaces()), ['lo']);
-const report = { id: 'INT-ALTMOUNT-REVIEW-001', backend: 'altmount', boundaries: ['Fake AltMount', 'Synthetic media bytes'] };
+const report = { id: 'INT-ALTMOUNT-BACKEND-001', backend: 'altmount', boundaries: ['Fake AltMount', 'Synthetic media bytes'] };
 const servers = [];
 const listen = async handler => { const s = http.createServer(handler); await new Promise(r => s.listen(0, '127.0.0.1', r)); servers.push(s); return 'http://127.0.0.1:' + s.address().port; };
 const steps = [];
@@ -18,7 +18,7 @@ try {
   const fake = await createFakeAltmount(listen);
   const { configData } = await import(root + '/dist/config/index.js');
   fake.configure(configData);
-  // The fake's prepare cap (20 s) is a tuning number: it works with the dev switch on, as in a test copy (#556).
+  // The fake's prepare cap (20 s) is a tuning number: it works with the dev switch on, as in development.
   configData.devDiagnostics = true;
   const { createAltmountBackend, buildAltmountSettings } = await import(root + '/dist/backends/altmount.js');
   const { isSourceFailure } = await import(root + '/dist/backends/types.js');

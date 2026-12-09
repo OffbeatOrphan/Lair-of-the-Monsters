@@ -68,7 +68,7 @@ const __dirname = path.dirname(__filename);
 const { getRouter } = addonSDK;
 const PORT = process.env.PORT || 1337;
 
-// TLS certificate checks for NNTP follow the current setting (finding 7).
+// TLS certificate checks for NNTP follow the current setting.
 bindVerifyTlsCertificates(() => config.healthChecks?.verifyTlsCertificates !== false);
 
 const app = express();
@@ -77,11 +77,11 @@ app.set('trust proxy', 1);
 // Middleware
 // Other websites may ask for everything but /api/version, whose clicks restart Codename: Kaiju and can drop settings: with
 // sign-in off, any website open in the viewer's browser could send them. Its browser asks first there too, as they are
-// JSON, and gets no yes. Codename: Kaiju's own page needs none, at whatever address it is opened (#574; the rest: #730).
+// JSON, and gets no yes. Codename: Kaiju's own page needs none, at whatever address it is opened.
 app.use('/api/version', (_req, res, next) => { res.locals.ownPageOnly = true; next(); });
 const anyWebsite = cors();
 app.use((req, res, next) => (res.locals.ownPageOnly ? next() : anyWebsite(req, res, next)));
-// A save from an old settings page can still carry its regex and SEL rules (deleted, #336: dropped on save), which can
+// A save from an old settings page can still carry its regex and SEL rules (deleted: dropped on save), which can
 // exceed Express's default 100 KB. 5 MB is headroom while still a hard cap against pathological payloads.
 app.use(express.json({ limit: '5mb' }));
 // Serve static files — hashed assets get long cache, non-hashed files (sw.js, index.html) get no-cache
@@ -136,7 +136,7 @@ const playDeps = {
   isStreamCached,
 };
 
-// The Indexers page's calls (#330) first: their paths are not indexer names.
+// The Indexers page's calls first: their paths are not indexer names.
 app.use('/api/indexers', createIndexerTableRoutes({ proxyFetch }));
 app.use('/api/indexers', createIndexerRoutes({
   getIndexers,
@@ -161,7 +161,7 @@ app.use('/api/health-check', createHealthCheckRoutes({
   onProvidersChanged: ensureBuiltInAltmount,
 }));
 
-// The Usenet page's two checks, which the start-up check runs too (#577).
+// The Usenet page's two checks, which the start-up check runs too.
 const verifyTlsCertificates = () => config.healthChecks?.verifyTlsCertificates !== false;
 const altmountState = async () => {
   const s = await getActiveBackend().status();
@@ -197,11 +197,11 @@ app.use('/api/install', createInstallRoutes({
   playerAddress: () => configData.playerAddress,
 }));
 
-// The Kaiju Version Helper's repair (#704): the line to paste in a terminal when nothing else helped, else null.
+// The Kaiju Version Helper's repair: the line to paste in a terminal when nothing else helped, else null.
 const helperRepair = new HelperRepair(path.dirname(CONFIG_FILE), CODENAME_KAIJU_VERSION);
 app.get('/api/helper', (_req, res) => { res.json({ line: helperRepair.line() ?? updating.repairLine() }); });
 
-// The Version that is out (#576), from the Kaiju Version Helper's file, and the update to it (#578).
+// The Version that is out, from the Kaiju Version Helper's file, and the update to it.
 const saveNotNow = (version: string) => changeConfig(() => { configData.notNowVersion = version; saveConfigFile(configData); });
 const updating = new Updating({
   configDir: path.dirname(CONFIG_FILE),
@@ -232,13 +232,13 @@ app.use('/api/lookups', createTitleLookupRoutes({
   testTvdb: testTvdbKey,
 }));
 
-// The Status page (#329): Clear cache forgets saved searches and remembered Sources (ready and dead); settings stay.
+// The Status page: Clear cache forgets saved searches and remembered Sources (ready and dead); settings stay.
 app.use('/api/status', createStatusRoutes({
   version: CODENAME_KAIJU_VERSION,
   clearCache: () => ({ searches: clearSearchCache(), sources: clearReadyCache() + forgetDeadSources() }),
 }));
 
-// --- The settings app's pages (#324): each page address answers with the app, ahead of the manifest-key routes ---
+// --- The settings app's pages: each page address answers with the app, ahead of the manifest-key routes ---
 const sendUiPage = (file: string) => (_req: express.Request, res: express.Response) => {
   res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
   res.sendFile(path.join(__dirname, '..', 'ui', 'dist', file));
@@ -263,7 +263,7 @@ const contextMiddleware = (pathPrefix: string) => (req: express.Request, _res: e
   requestContext.run({ manifestKey: req.params.manifestKey, baseUrl: resolveBaseUrl(req), pathPrefix }, () => next());
 };
 
-// The address a player reached the add-on at (#568), kept in the settings when it changes, for the address warning.
+// The address a player reached the add-on at, kept in the settings when it changes, for the address warning.
 const rememberPlayerAddress = (req: express.Request, _res: express.Response, next: express.NextFunction) => {
   const address = playerAddressOf(req.get('host'), req.protocol);
   if (address && address !== configData.playerAddress) {
@@ -315,7 +315,7 @@ process.on('SIGINT', () => {
 
 // Async startup: load anime databases, then start listening
 (async () => {
-  // The start-up check file for the helper (#577, ADR 0017): an earlier start's is removed before anything else, then
+  // The start-up check file for the helper: an earlier start's is removed before anything else, then
   // AltMount and the provider are checked in the background. It searches no indexer and plays nothing.
   void startStartupCheck({
     configDir: path.dirname(CONFIG_FILE),
@@ -344,10 +344,10 @@ process.on('SIGINT', () => {
     console.error('Stale indexer stats cleanup error:', err)
   );
 
-  // The built-in AltMount (#325, ADR 0011): set up through its API, tried again until it answers.
+  // The built-in AltMount: set up through its API, tried again until it answers.
   startBuiltInAltmountSetup();
 
-  // Each enabled Newznab indexer with no caps saved has them fetched now (#297), so the first search need not wait.
+  // Each enabled Newznab indexer with no caps saved has them fetched now, so the first search need not wait.
   prefetchIndexerCaps().catch(err => console.error('Indexer caps fetch error:', err));
 
   app.listen(PORT, () => {

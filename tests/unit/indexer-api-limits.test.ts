@@ -1,4 +1,4 @@
-// #330: the Indexers page's "Used today" is what the indexer itself reports in a search reply, Newznab's
+// The Indexers page's "Used today" is what the indexer itself reports in a search reply, Newznab's
 // <newznab:apilimits>. Indexers spell its names in different cases and leave out the limits they don't have; a reply
 // without it reports nothing. Checked through the search reply reader the searchers use.
 // Run: npm run test:unit

@@ -37,7 +37,7 @@ Keep passwords, API keys, logs and your own settings out of Git.
 
 ## Where it came from
 
-Codename: Kaiju started in November 2026 from v1.4.1 of an MIT-licensed project, and much of it has been rewritten since. [UPSTREAM.md](docs/upstream/UPSTREAM.md) names that project and gives its credit.
+Codename: Kaiju started in November 2026 from v1.4.1 of an MIT-licensed project, and much of it has been rewritten since. LICENSE keeps that project's copyright notice.
 
 ## License
 

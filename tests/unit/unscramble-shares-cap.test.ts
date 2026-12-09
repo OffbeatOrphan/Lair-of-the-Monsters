@@ -1,4 +1,4 @@
-// Unscramble and the health checks share one connection cap (ADR 0005 "One at a time", #245): while a Walk's
+// Unscramble and the health checks share one connection cap, one at a time: while a Walk's
 // checks run on their pool, an Unscramble reading a Scrambled RAR set on the same news server never takes the two
 // together over the "Max Total Connections" setting. The fake news server counts open connections, as the health
 // connection-cap test's does.

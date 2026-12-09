@@ -1,7 +1,7 @@
-// Codename: Kaiju at startup (#297, src/server.ts): each enabled Newznab indexer with no caps saved is asked `t=caps` before
+// Codename: Kaiju at startup (src/server.ts): each enabled Newznab indexer with no caps saved is asked `t=caps` before
 // any search, and its caps are saved in config.json (the caps keeper's default keep), so the first search can ask it by
-// every ID they list. Then a check's order: Codename: Kaiju starts while nothing listens on the indexer's address (the check
-// resets the test copies before its stand-in is up), the indexer comes up, and the first search makes Codename: Kaiju fetch
+// every ID they list. Then a real start's order: Codename: Kaiju starts while nothing listens on the indexer's address (as when
+// the indexer starts later), the indexer comes up, and the first search makes Codename: Kaiju fetch
 // and keep the caps: a fetch that got no answer starts no wait. The real server process runs on its own config; the
 // indexer is fake.
 import assert from 'node:assert/strict';
@@ -68,12 +68,12 @@ try {
     [['q', 'imdbid', 'tmdbid'], ['q', 'tvdbid', 'imdbid', 'tmdbid', 'season', 'ep']]);
   assert.equal(saved().indexers.find(i => i.name === 'Off').caps, undefined, "a switched-off indexer's caps are not fetched");
   assert.deepEqual(asked, ['caps'], 'one caps request at startup, before any search');
-  // The line comes through the server's stdout pipe, which can trail the save on disk (#354): wait for it.
+  // The line comes through the server's stdout pipe, which can trail the save on disk: wait for it.
   await until('the "Caps of Fake fetched and kept" line', () => /Caps of Fake fetched and kept/.test(out));
   report.results.push({ id: 'caps fetched and saved at startup', status: 'pass' });
   await stopServer();
 
-  // A check's order: nothing listens on the indexer's address while Codename: Kaiju starts.
+  // A real start's order: nothing listens on the indexer's address while Codename: Kaiju starts.
   const laterPort = await freePort();
   const laterAsked = [];
   fs.writeFileSync(configFile, JSON.stringify({ cacheEnabled: true, cacheTTL: 9000, indexers: [
@@ -100,7 +100,7 @@ try {
   await until('the caps saved after the first search', () => saved()?.indexers?.find(i => i.name === 'Later')?.caps?.movieSearchParams);
   assert.deepEqual(saved().indexers.find(i => i.name === 'Later').caps.movieSearchParams, ['q', 'imdbid', 'tmdbid']);
   // The search asks for the title after the caps are kept, and the line comes through the server's stdout pipe, which
-  // can trail the save on disk (#354): wait for the list and the line, then look.
+  // can trail the save on disk: wait for the list and the line, then look.
   const listed = await list;
   await until('the "Caps of Later fetched and kept" line', () => /Caps of Later fetched and kept/.test(out));
   assert.ok(laterAsked.includes('caps'), 'the search fetched the caps');

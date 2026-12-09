@@ -1,12 +1,12 @@
-// #461 (owner's decision of 2026-12-02: both rules tighter): the Health check blocks, for the asked episode only, a
-// release in which AltMount v0.4.0's matcher finds no file for it (Casebook check-passed-pack-lacking-episode):
-// - one video file whose name gives other episodes of the season (#346's test without its "a single file is not a
-//   pack" exemption): iVy's Star Wars Clone Wars S01, a RAR5 set holding one file named S01E01-E10, which AltMount
+// The Health check blocks, for the asked episode only, a
+// release in which AltMount v0.4.0's matcher finds no file for it:
+// - one video file whose name gives other episodes of the season (the pack test without a
+//   "a single file is not a pack" exemption): iVy's Star Wars Clone Wars S01, a RAR5 set holding one file named S01E01-E10, which AltMount
 //   reads as E01 and E10, offered for S01E04;
 // - only extras: TrashEnthusiast's Rent-a-Girlfriend S01, a 7z holding only Extras/... NCED and NCOP, offered for
 //   S01E41.
-// The fixtures hold those files' real names (as the Health check and AltMount listed them in full check
-// 2026-12-02T135955Z-full-check) over made-up bytes (tests/fixtures/archives/make.sh). Goes through the Health
+// The fixtures hold those files' real names (as the Health check and AltMount list them) over
+// made-up bytes (tests/fixtures/archives/make.sh). Goes through the Health
 // check's call (checkSource), the archive inspection and the fake news server.
 // The marks of an extra: NCOP / NCED (NC OP, NCED2 ...), Creditless, or a folder named Extras, Extra, Bonus,
 // Featurettes, Trailers, Deleted Scenes or Behind the Scenes; a file whose name gives an episode AltMount reads is
@@ -101,9 +101,9 @@ test('what names no episode and is not marked an extra passes as before', async 
   }
 });
 
-// One archive's list is never the whole release's when the NZB holds several archive sets (#461 review, #346's "only on
-// clear evidence"; one set is not always enough either, #617, health-archive-sets.test.ts): a season pack posted as one archive per episode, or with an Extras archive first, is checked on the
-// first archive only, so it passes as before.
+// One archive's list is never the whole release's when the NZB holds several archive sets (only on clear evidence;
+// one set is not always enough either, health-archive-sets.test.ts): a season pack posted as one archive per episode,
+// or with an Extras archive first, is checked on the first archive only, so it passes.
 /** A season pack of one RAR5 set or one 7z per episode, E01 first; each holds Show.S01E01...mkv (make.sh). */
 const perEpisode = (kind: 'rar5' | '7z'): F[] => [1, 2, 3, 4, 5].flatMap(e => {
   const base = `Show.S01E0${e}.1080p.WEB.H264-GRP`;

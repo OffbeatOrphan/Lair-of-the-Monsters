@@ -1,4 +1,4 @@
-// The Kaiju Version Helper's files as the Updater's browser suites write them (spec #574 "The fixed forms"): what it
+// The Kaiju Version Helper's files as the Updater's browser suites write them: what it
 // tells Codename: Kaiju, and how it takes a request. Codename: Kaiju's clock runs ahead by what `ahead()` adds, so an hour passes at
 // once; its looks at the update (every 5 seconds) come every 50 ms.
 import fs from 'node:fs';

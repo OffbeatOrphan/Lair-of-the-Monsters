@@ -1,4 +1,4 @@
-// Setup's state as the server keeps it (#326): which parts passed, whether Install is unlocked, and where setup goes on.
+// Setup's state as the server keeps it: which parts passed, whether Install is unlocked, and where setup goes on.
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '@/lib/api';
 import { useAuth } from '@/auth/auth';
@@ -11,7 +11,7 @@ export interface SetupState {
   installUnlocked: boolean;
   finished: boolean;
   next: string;
-  /** The install found this laptop sleeps by itself when plugged in (#569; the Installer's helper's file). */
+  /** The install found this computer sleeps by itself when plugged in (the Installer's helper's file). */
   desktopSleepsWhenPluggedIn?: boolean;
 }
 

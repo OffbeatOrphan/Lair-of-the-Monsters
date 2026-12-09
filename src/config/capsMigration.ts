@@ -1,9 +1,9 @@
 /**
- * Caps marked as read (#285, review of #279): caps read since then carry `version` (CAPS_VERSION), and an empty list
- * in them is a kind the indexer said is not available (`available="no"`): it is asked by no ID for that kind. Caps saved
- * before hold no version, and the old parser stored caps it could not read (a Newznab <error> sent with HTTP 200, no
- * <searching> block, no supportedParams) as empty lists, so an empty list there means unknown: the indexer is asked by
- * IMDb, as it was. `asRead` reads either; `migrateLegacyCaps` rewrites a config's legacy caps once, at startup.
+ * Caps marked as read: caps read since then carry `version` (CAPS_VERSION), and an empty list
+ * in them is a kind the indexer said is not available (`available="no"`): it is asked by no ID for that kind. Caps with
+ * no version may hold empty lists for caps that could not be read (a Newznab <error> sent with HTTP 200, no
+ * <searching> block, no supportedParams), so an empty list there means unknown: the indexer is asked by
+ * IMDb. `asRead` reads either; `migrateLegacyCaps` rewrites a config's caps with no version once, at startup.
  */
 import type { IndexerCaps } from '../types.js';
 

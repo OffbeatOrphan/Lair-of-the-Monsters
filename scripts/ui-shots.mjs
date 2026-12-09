@@ -1,12 +1,12 @@
 #!/usr/bin/env node
-// The settings app's design check (spec #323 "Testing Decisions", #324): screenshots of every page in light and dark,
-// at desktop and phone width, with axe and the overflow check beside them, for reading against
-// docs/agents/ui-design-check.md. Not a pass/fail test; the browser suite (tests/integration/ui-shell.mjs) is.
+// Screenshots of the settings app: every page in light and dark,
+// at desktop and phone width, with axe and the overflow check beside them, to look over
+// by eye. Not a pass/fail test; the browser suite (tests/integration/ui-shell.mjs) is.
 //
 // Usage: npm run ui:shots [-- --out <folder>] [-- <path> ...]
 //   Builds nothing: run `npm run build && npm run build:ui` first. Starts the real server from a throwaway copy of
 //   dist/ and ui/dist/ on its own config, with the browser suites' fakes on loopback (tests/integration/ui/world.mjs),
-//   so it never touches config/ or a test copy. Shots go to ui/.shots/ (gitignored) unless --out says otherwise.
+//   so it never touches config/ or another copy. Shots go to ui/.shots/ (gitignored) unless --out says otherwise.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -18,7 +18,7 @@ const REPO = fileURLToPath(new URL('..', import.meta.url));
 const args = process.argv.slice(2);
 const outAt = args.indexOf('--out');
 const out = path.resolve(outAt >= 0 ? args.splice(outAt, 2)[1] : path.join(REPO, 'ui/.shots'));
-// Create login first: it shows its form only on a fresh install, before any page below signs in (r2 nit 10).
+// Create login first: it shows its form only on a fresh install, before any page below signs in.
 const PATHS = args.length ? args : ['/setup/login', '/status', '/indexers', '/usenet', '/results', '/playback', '/install', '/setup/connect', '/setup/try', '/account'];
 const CASES = [[1440, 'light'], [1440, 'dark'], [390, 'light'], [390, 'dark'], [1280, 'light'], [1920, 'dark']];
 
@@ -38,11 +38,11 @@ const { createUiWorld } = await import(path.join(root, 'ui-world/world.mjs'));
 let world, browser;
 const summary = [];
 try {
-  // Inside the try: when Chromium is missing, launch throws and the server and the copy still go (r2 nit 11).
+  // Inside the try: when Chromium is missing, launch throws and the server and the copy still go.
   world = await createUiWorld({ root });
   browser = await chromium.launch();
   fs.mkdirSync(out, { recursive: true });
-  // A page that needs a state sets it up here (#326): Connect needs a signed-in viewer, so its login is made the first
+  // A page that needs a state sets it up here: Connect needs a signed-in viewer, so its login is made the first
   // time it is shot; pages are shot one at a time in PATHS order, so Create login (first) is shot on a fresh install.
   let login = null;
   const call = (p, body) => fetch(world.base + p, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${login.token}` }, body: JSON.stringify(body) }).then((r) => r.json());
@@ -55,8 +55,8 @@ try {
     await page.goto(world.base + '/status');
     await page.evaluate((t) => localStorage.setItem('auth_token', t), login.token);
   };
-  // #338: Account's password form is for a signed-in viewer; /account is shot last, after Create login.
-  // The Usenet page (#331) shows the saved provider to a signed-in viewer.
+  // Account's password form is for a signed-in viewer; /account is shot last, after Create login.
+  // The Usenet page shows the saved provider to a signed-in viewer.
   // Install shows its link (or asks for this machine's address, as at 127.0.0.1 here) once setup's parts passed: the
   // world has the provider and an indexer, so the fake TMDB key is saved first.
   const withTmdb = async (page) => {
@@ -65,9 +65,9 @@ try {
   };
   const before = { '/setup/connect': signIn, '/results': signIn, '/account': signIn, '/usenet': signIn, '/setup/try': signIn, '/install': withTmdb, '/indexers': signIn };
   // A page's extra states, each shot after the page itself as `<page>-<state>-<theme>-<width>`.
-  // Indexers (#330): a second indexer that refuses its key (the world's key-checking indexer), added once.
+  // Indexers: a second indexer that refuses its key (the world's key-checking indexer), added once.
   let refusing = false;
-  // A newer Version is out (#576): the Kaiju Version Helper's file, there only while the page loads, so no other shot has it.
+  // A newer Version is out: the Kaiju Version Helper's file, there only while the page loads, so no other shot has it.
   const newVersion = async (page) => {
     const file = path.join(root, 'config/newest-version.json');
     fs.writeFileSync(file, JSON.stringify({ version: '9.0.0', lookedAt: new Date().toISOString(), place: 'https://releases.invalid/list', notes: [
@@ -79,11 +79,11 @@ try {
     fs.rmSync(file);
     await page.waitForLoadState('networkidle');
   };
-  /** The Kaiju Version Helper cannot be repaired (#704), from the page's next load. */
+  /** The Kaiju Version Helper cannot be repaired, from the page's next load. */
   const brokenHelper = (page) => {
-    const url = 'https://github.com/OffbeatOrphan/Codename-Kaiju/releases/download/v0.1.2/codename_kaiju.py';
+    const url = 'https://github.com/OffbeatOrphan/Codename-Kaiju/releases/download/v0.2.1/codename_kaiju.py';
     return page.route('**/api/helper', (r) => r.fulfill({ json: {
-      line: `python3 -I -c "import urllib.request; urllib.request.urlretrieve('${url}', 'codename_kaiju.py')" && sudo python3 -I codename_kaiju.py repair v0.1.2` } }));
+      line: `python3 -I -c "import urllib.request; urllib.request.urlretrieve('${url}', 'codename_kaiju.py')" && sudo python3 -I codename_kaiju.py repair v0.2.1` } }));
   };
   /** The line and the repair panel on one page; the next load has neither. */
   const both = async (page) => {
@@ -98,10 +98,10 @@ try {
     await page.waitForFunction(() => getComputedStyle(document.querySelector('[role=dialog]')).opacity === '1'); // its fade-in
   };
   /**
-   * An update's states (#578, #579, #581), in the words src/setup/updating.ts gives: `running` is Codename: Kaiju's number,
+   * An update's states, in the words src/setup/updating.ts gives: `running` is Codename: Kaiju's number,
    * `answer` what /api/version says besides. Each stays until the next one, as a page with an update under way keeps asking.
    */
-  const PASTE = `python3 -I -c "import urllib.request; urllib.request.urlretrieve('https://github.com/OffbeatOrphan/Codename-Kaiju/releases/download/v0.1.2/codename_kaiju.py', 'codename_kaiju.py')" && sudo python3 -I codename_kaiju.py repair v0.1.2`;
+  const PASTE = `python3 -I -c "import urllib.request; urllib.request.urlretrieve('https://github.com/OffbeatOrphan/Codename-Kaiju/releases/download/v0.2.1/codename_kaiju.py', 'codename_kaiju.py')" && sudo python3 -I codename_kaiju.py repair v0.2.1`;
   const newer = { version: '0.1.2', notes: 'Made-up notes.', line: true };
   const updateSays = (running, answer, then = async () => {}) => async (page) => {
     await page.unrouteAll();
@@ -127,7 +127,7 @@ try {
   const updateStates = {
     'update-asks-playing': updateSays('0.1.1', { newest: newer }, playingDialog('Update now', 'update')),
     'update-not-started': updateSays('0.1.1', { newest: newer }, async (page) => {
-      await page.route('**/api/version/update', (r) => r.fulfill({ status: 500, json: { message: "Not started: Codename: Kaiju couldn't write in its settings folder. Check that the laptop's disk is not full, then try again." } }));
+      await page.route('**/api/version/update', (r) => r.fulfill({ status: 500, json: { message: "Not started: Codename: Kaiju couldn't write in its settings folder. Check that the computer's disk is not full, then try again." } }));
       await page.getByRole('region', { name: 'New Version' }).getByRole('button', { name: 'Update now' }).click();
       await page.getByText('Not started').waitFor();
     }),
@@ -142,7 +142,7 @@ try {
     'update-went-back-long': updateSays('0.1.1', { newest: { ...newer, line: false }, ...ended(false, "The update to 0.1.2 didn't work, so Codename: Kaiju went back to 0.1.1. Your settings are kept.", `Codename: Kaiju 0.1.2 did not start: ${DOCKER} Codename: Kaiju 0.1.1 works again.`, { what: 'update', to: '0.1.2' }) }),
     'update-nothing-changed': updateSays('0.1.1', { newest: newer, ...ended(false, "The update to 0.1.2 didn't work. Nothing was changed.", 'Downloading Codename: Kaiju 0.1.2 took more than 30 minutes.', { what: 'update', to: '0.1.2' }) }),
     'update-nothing-changed-long': updateSays('0.1.1', { newest: newer, ...ended(false, "The update to 0.1.2 didn't work. Nothing was changed.", `Codename: Kaiju 0.1.2 could not be downloaded: ${DOCKER}`, { what: 'update', to: '0.1.2' }) }),
-    'update-no-answer': updateSays('0.1.1', { newest: newer, helperLine: PASTE, ...ended(false, "The update to 0.1.2 didn't work. Nothing was changed.", 'The Kaiju Version Helper on the laptop did not answer.', { what: 'update', to: '0.1.2' }) }),
+    'update-no-answer': updateSays('0.1.1', { newest: newer, helperLine: PASTE, ...ended(false, "The update to 0.1.2 didn't work. Nothing was changed.", 'The Kaiju Version Helper on the computer did not answer.', { what: 'update', to: '0.1.2' }) }),
     'update-not-back': updateSays('0.1.1', { newest: newer, ...working('Updating to 0.1.2: Codename: Kaiju will be back in about a minute.') }, async (page) => {
       await page.evaluate(() => { const now = performance.now.bind(performance); performance.now = () => now() + 16 * 60_000; });
       await page.route('**/api/version', (r) => r.abort());
@@ -166,7 +166,7 @@ try {
         await page.getByText('Not saved').waitFor();
       } },
     '/setup/connect': { 'new-version': newVersion },
-    // The login (owner, 2026-12-01): the recovery key after a change, "Forgot your login?" signed out, and sign-in off.
+    // The login: the recovery key after a change, "Forgot your login?" signed out, and sign-in off.
     '/account': {
       'new-key': async (page) => {
         const form = page.locator('form[data-search-target="password"]');
@@ -208,7 +208,7 @@ try {
         await page.getByLabel("This machine's address", { exact: true }).waitFor();
       },
     },
-    // The line to paste when the Kaiju Version Helper cannot be repaired (#704), which every page shows.
+    // The line to paste when the Kaiju Version Helper cannot be repaired, which every page shows.
     '/usenet': {
       'helper-broken': async (page) => {
         await brokenHelper(page);
@@ -241,7 +241,7 @@ try {
       await page.getByRole('checkbox', { name: '720p' }).uncheck();
       await page.getByText('Unsaved changes').waitFor();
     },
-    // The entry style's other two previews (#337), picked as a draft.
+    // The entry style's other two previews, picked as a draft.
     compact: async (page) => {
       await page.getByRole('radio', { name: /^Compact/ }).check();
       await page.getByText('Unsaved changes').waitFor();

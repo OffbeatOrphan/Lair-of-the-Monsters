@@ -1,4 +1,4 @@
-// `/` (#326): a fresh install opens on Create login; a signed-in viewer goes where setup left off, or to Status once
+// `/`: a fresh install opens on Create login; a signed-in viewer goes where setup left off, or to Status once
 // setup is done; anyone else signs in first.
 import { Navigate } from 'react-router';
 import { StateLine } from '@/components/form';

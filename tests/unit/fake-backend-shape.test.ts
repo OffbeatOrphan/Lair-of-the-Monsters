@@ -1,5 +1,5 @@
 // The fake AltMount must answer in the real AltMount's reply layout. Fixtures in
-// tests/fixtures/backends/ are replies captured from the real Backends on Brain;
+// tests/fixtures/backends/ are replies captured from the real Backends;
 // only the layout (fields, nesting, types) is compared, never values.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -29,7 +29,7 @@ const listen = async (handler: http.RequestListener) => {
 };
 test.after(() => { for (const s of servers) s.close(); });
 
-// Exact layout: a field the fake leaves out (like the queue fields before #35) fails too.
+// Exact layout: a field the fake leaves out (like the queue fields once did) fails too.
 test('fake AltMount streams reply has the real v0.4.0 layout', async () => {
   const fake = await createFakeAltmount(listen);
   const nzbUrl: string = fake.addMovie('shape', 'Shape.Test.2026.1080p', Buffer.from('synthetic'));
@@ -43,7 +43,7 @@ test('fake AltMount streams reply has the real v0.4.0 layout', async () => {
   assert.deepEqual(shapeOf(await res.json()), shapeOf(fixture('altmount-v0.4.0-streams.json')));
 });
 
-// Captured from a real AltMount for a release name ending in .mkv (ticket #84).
+// Captured from a real AltMount for a release name ending in .mkv.
 const capture = (name: string) => JSON.parse(readFileSync(new URL(`../fixtures/backends/${name}`, import.meta.url), 'utf8'));
 
 test('captured AltMount reply for an .mkv-named release: same layout as the existing streams reply, but offers the folder', () => {
@@ -69,7 +69,7 @@ test('captured AltMount reply for an .mkv-named release: same layout as the exis
   for (const f of [reply, folder, file]) assert.doesNotMatch(JSON.stringify(f), /download_key=[0-9a-f]{64}|"download_key":"[0-9a-f]{64}/);
 });
 
-// The fake holds to the #84 captures: an upload named like a video file is filed as a folder; the reply offers
+// The fake holds to the .mkv-name captures: an upload named like a video file is filed as a folder; the reply offers
 // the folder (layout of the captured reply), the folder answers 400, the file inside streams.
 test('fake AltMount files an .mkv-named upload as a folder, like the captured real reply', async () => {
   const fake = await createFakeAltmount(listen);
@@ -97,8 +97,8 @@ test('fake AltMount files an .mkv-named upload as a folder, like the captured re
   await asFile.arrayBuffer();
 });
 
-// The setup fake (#325) answers Codename: Kaiju's first-start calls in the layout of the replies captured from a real
-// v0.4.0 in #325 (tests/fixtures/backends/altmount-v0.4.0-setup-*.json).
+// The setup fake answers Codename: Kaiju's first-start calls in the layout of the replies captured from a real
+// v0.4.0 (tests/fixtures/backends/altmount-v0.4.0-setup-*.json).
 test('fake AltMount setup replies have the real v0.4.0 layout', async () => {
   const { createAltmountSetupFake } = await import('../integration/parity/fake-altmount-setup.mjs');
   const fake = createAltmountSetupFake();

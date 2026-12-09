@@ -1,4 +1,4 @@
-// The Play entry's Walk on a list still growing (#301, spec #298 stories 36, 38; GLOSSARY: Walk): the list went out before a
+// The Play entry's Walk on a list still growing: the list went out before a
 // slower indexer answered, so its Sources join the Walk as they arrive. While more may come, a Walk whose Sources all
 // failed waits for them instead of ending, and a healthy maybe is not handed to the Backend (a sure Source still to
 // come goes first). Once the list is whole the Walk ends, or plays the maybe, as before.

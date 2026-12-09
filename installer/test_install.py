@@ -1,7 +1,7 @@
-"""Tests for the install command of the Installer's program (spec #565, ticket #566).
+"""Tests for the install command of the Installer's program.
 
 Each test drives `codename_kaiju.main(['install', <tag>])` from outside, in a throwaway home folder, with stand-ins for the
-laptop: Docker and Compose, the service manager, the desktop's sleep setting, the ports in use and GitHub's Release
+computer: Docker and Compose, the service manager, the desktop's sleep setting, the ports in use and GitHub's Release
 downloads (FakeLaptop below). Files are written for real into the
 throwaway home; only the change of owner is recorded rather than made, since the tests do not run as root.
     python3 -I -m unittest discover -s installer -p 'test_*.py'
@@ -24,7 +24,7 @@ import codename_kaiju
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(REPO, 'release'))
-import publishversion  # noqa: E402  the publishing script, which makes a Version's compose file (#559)
+import publishversion  # noqa: E402  the publishing script, which makes a Version's compose file
 TAG = 'v0.1.0'
 USER, UID, GID = 'owner', 1234, 1235  # the made-up user behind sudo
 APP_IMAGE = 'ghcr.io/offbeatorphan/codename-kaiju@sha256:' + 'a' * 64
@@ -34,7 +34,7 @@ WALL = 1_800_000_000  # the stand-in's wall clock at the start, in seconds since
 
 
 def version_compose():
-    """The Version's compose file, made by the publishing script from the development one (#559): project codename-kaiju, no
+    """The Version's compose file, made by the publishing script from the development one: project codename-kaiju, no
     build line, Codename: Kaiju's image by fingerprint and AltMount's by tag and fingerprint, as its pin is."""
     with open(os.path.join(REPO, 'docker-compose.yml')) as f:
         return publishversion.version_compose(f.read(), '0.1.0', APP_IMAGE)[0]
@@ -47,7 +47,7 @@ with open(os.path.join(REPO, 'installer', 'rescue.py'), 'rb') as _f:
 
 
 def release_files(tag, compose, signature=None):
-    """{address: bytes} of a Version's files on its Release, the Version file naming each by fingerprint (#575)."""
+    """{address: bytes} of a Version's files on its Release, the Version file naming each by fingerprint."""
     def fingerprint(data):
         return 'sha256:' + hashlib.sha256(data).hexdigest()
     version = {'version': tag[1:], 'commit': 'c' * 40, 'codename_kaiju': APP_IMAGE, 'altmount': 'altmount@sha256:' + 'e' * 64,
@@ -61,18 +61,18 @@ def release_files(tag, compose, signature=None):
 
 
 class FakeLaptop(codename_kaiju.Laptop):
-    """The laptop with every outside question answered by hand. Docker's answers are the fields below; `ran` lists every
+    """The computer with every outside question answered by hand. Docker's answers are the fields below; `ran` lists every
     command in order, `owners` every path given to the user, and `at_start` the folder as it was when compose started."""
 
     def __init__(self, home, euid=0, sudo_user=USER):
         super().__init__()
         self.home, self.euid_, self.sudo_user = home, euid, sudo_user
-        self.root = tempfile.mkdtemp(prefix='ck-root-')  # the laptop's own folders (/usr, /etc), made by the test
+        self.root = tempfile.mkdtemp(prefix='ck-root-')  # the computer's own folders (/usr, /etc), made by the test
         self.docker, self.compose, self.daemon = True, True, True
         self.at_boot, self.sleep_type, self.sleep_timeout = 'enabled', "'nothing'", 'uint32 0'
         self.openssl = (0, 'OpenSSL 3.0.13 30 Jan 2024 (Library: OpenSSL 3.0.13 30 Jan 2024)\n', '')
         self.listening, self.published = set(), []  # ports something listens on; `docker ps` Ports lines
-        self.other_copy = {}  # port: what another container's /health answers there (an earlier copy of the app, or another app)
+        self.other_copy = {}  # port: what another container's /health answers there (another copy of the app, or another app)
         self.answers_after = 3  # health asks before Codename: Kaiju answers; None: it never does
         self.up_fails = None  # compose up's error, when it fails
         self.up_too_slow = None  # compose up runs out of time: 'downloading', or 'starting', once its containers are made
@@ -85,7 +85,7 @@ class FakeLaptop(codename_kaiju.Laptop):
         self.at = {}  # for run: what changes at a time of its own (seconds on the clock -> callable), done at the next sleep's end
         self.locks = []  # the sleep lock: (seconds on the clock, 'hold' or 'let go'), in order
         self.lock_dropped = False  # the system let go of the lock by itself
-        # Docker's own things, for remove and a second install (#570): containers as dicts (name, project, state,
+        # Docker's own things, for remove and a second install: containers as dicts (name, project, state,
         # working_dir, image), networks as (name, project), and the image references Docker holds. Compose up adds the
         # folder's; others are the user's own, which nothing of Codename: Kaiju may touch.
         self.containers, self.networks, self.images = [], [], set()
@@ -278,7 +278,7 @@ class FakeLaptop(codename_kaiju.Laptop):
         raise AssertionError(f'no stand-in for {argv}')
 
 
-    # --- Docker's own things (#570)
+    # --- Docker's own things
     def compose_up(self, folder):
         """What compose up leaves: the folder's images pulled, its network, and its two containers, running; when compose
         up fails or runs out of time, AltMount running and Codename: Kaiju made but never started (a half install)."""
@@ -398,7 +398,7 @@ class WhoRunsIt(Install):
 
 
 class DockerChecks(Install):
-    """Each stops with upstream's auto-installers' words, made for Linux, and makes nothing (ADR 0016: never installs or
+    """Each stops with upstream's auto-installers' words, made for Linux, and makes nothing (never installs or
     changes Docker)."""
 
     def stops(self, words):
@@ -439,7 +439,7 @@ class FirstInstall(Install):
         self.assertIn(APP_IMAGE, folder['docker-compose.yml'])
         self.assertEqual(values(folder['.env']), {'CODENAME_KAIJU_PORT': '1337', 'CODENAME_KAIJU_UID': str(UID),
                                                   'CODENAME_KAIJU_GID': str(GID)})
-        # config/helper.json: the desktop's sleep fact, written before the helper starts writing the same file (#567)
+        # config/helper.json: the desktop's sleep fact, written before the helper starts writing the same file
         self.assertEqual(sorted(folder), ['.env', 'altmount/', 'codename-kaiju-version.json', 'config/', 'config/helper-alive',
                                           'config/helper.json', 'docker-compose.yml'])
         made = {'codename-kaiju', *(os.path.join('codename-kaiju', f.rstrip('/')) for f in folder)}
@@ -485,13 +485,13 @@ class Port(Install):
         self.assertEqual(port, 1341)
         self.assertIn('Port 1337 is taken, so Codename: Kaiju uses port 1341.', out)
 
-    def test_an_earlier_copy_of_the_app_still_running_stops_the_install_before_anything_changes(self):
-        """#718's review: the earlier copy on 1337 and this one on 1338 would both use the one Usenet account."""
+    def test_another_copy_of_the_app_running_stops_the_install_before_anything_changes(self):
+        """The copy on 1337 and this one on another port would both use the one Usenet account."""
         self.laptop.published = ['0.0.0.0:1337->1337/tcp, [::]:1337->1337/tcp']
-        self.laptop.other_copy = {1337: b'{"status":"ok","indexers":3,"animeDbLoaded":true,"animeDbLastRefresh":null,"animeDbMappings":0,"version":"0.1.1"}'}
+        self.laptop.other_copy = {1337: b'{"status":"ok","indexers":3,"animeDbLoaded":true,"animeDbLastRefresh":null,"animeDbMappings":0,"version":"0.2.0"}'}
         code, out = self.install()
         self.assertEqual(code, 1, out)
-        self.assertIn('Another copy of this app is running on this laptop, on port 1337', out)
+        self.assertIn('Another copy of this app is running on this computer, on port 1337', out)
         self.assertIsNone(self.laptop.at_start)
         self.made_nothing()
 
@@ -527,7 +527,7 @@ class ComposeReadsTheFolder(Install):
         self.assertIn('ports: ["1338:1337"]', service(text, 'codename-kaiju'))
         self.assertIn(f'PUID: "{UID}"', service(text, 'altmount'))
         self.assertIn(f'PGID: "{GID}"', service(text, 'altmount'))
-        self.assertIn(f'\n    user: "{UID}:{GID}"\n', service(text, 'codename-kaiju'))  # its files are the user's too (#593)
+        self.assertIn(f'\n    user: "{UID}:{GID}"\n', service(text, 'codename-kaiju'))  # its files are the user's too
 
     def test_the_development_compose_file_with_no_such_values_starts_as_before(self):
         with open(os.path.join(REPO, 'docker-compose.yml')) as f:
@@ -539,9 +539,9 @@ class ComposeReadsTheFolder(Install):
 
 
 class TheImagesStart(unittest.TestCase):
-    """scripts/docker-entrypoint.sh, the image's first step, run on a throwaway settings folder (#593, #616): as the
-    folder's user what Codename: Kaiju writes is readable by that user only; as root (the development and test copies, whose
-    files the checks read) it is as before."""
+    """scripts/docker-entrypoint.sh, the image's first step, run on a throwaway settings folder: as the
+    folder's user what Codename: Kaiju writes is readable by that user only; as root (the development copy and the tests'
+    copies) it is as before."""
 
     def start(self, uid):
         """(the mode of the config.json it makes, the mode of a file Codename: Kaiju then writes)"""
@@ -643,8 +643,8 @@ class Icon(Install):
 
 
 class ChecksThatChangeNothing(Install):
-    """Whether Docker starts with the laptop, and whether the user's desktop sleeps by itself when plugged in: each said,
-    neither changed (ADR 0016)."""
+    """Whether Docker starts with the computer, and whether the user's desktop sleeps by itself when plugged in: each said,
+    neither changed."""
 
     def install_ok(self):
         code, out = self.install()
@@ -661,7 +661,7 @@ class ChecksThatChangeNothing(Install):
     def test_docker_not_starting_at_boot_is_said_with_the_command_that_turns_it_on(self):
         self.laptop.at_boot = 'disabled'
         out = self.install_ok()
-        self.assertIn('Docker does not start when the laptop starts', out)
+        self.assertIn('Docker does not start when the computer starts', out)
         self.assertIn('sudo systemctl enable docker.service containerd.service', out)
         self.assertIn(['systemctl', 'is-enabled', 'docker.service'], self.laptop.ran)
 
@@ -672,7 +672,7 @@ class ChecksThatChangeNothing(Install):
             self.laptop.openssl = answer
             code, out = self.install()
             self.assertEqual(code, 0, out)
-            self.assertIn('Codename: Kaiju cannot update itself on this laptop', out)
+            self.assertIn('Codename: Kaiju cannot update itself on this computer', out)
 
     def test_docker_starting_at_boot_says_nothing_of_it(self):
         self.assertNotIn('Docker does not start', self.install_ok())
@@ -680,7 +680,7 @@ class ChecksThatChangeNothing(Install):
     def test_a_desktop_that_sleeps_when_plugged_in_is_said_and_the_fact_written_for_codename_kaiju(self):
         self.laptop.sleep_type, self.laptop.sleep_timeout = "'suspend'", '1200'
         out = self.install_ok()
-        self.assertIn('This laptop goes to sleep by itself when plugged in', out)
+        self.assertIn('This computer goes to sleep by itself when plugged in', out)
         self.assertIn('Settings → Power', out)
         self.assertEqual(self.fact(), {'desktopSleepsWhenPluggedIn': True})
         self.assertEqual(self.laptop.owners['codename-kaiju/config/helper.json'], (UID, GID))
@@ -699,13 +699,13 @@ class ChecksThatChangeNothing(Install):
     def test_a_desktop_whose_setting_cannot_be_read_is_said_and_no_fact_is_written(self):
         self.laptop.sleep_type = None
         out = self.install_ok()
-        self.assertIn('Could not tell whether this laptop sleeps by itself when plugged in', out)
+        self.assertIn('Could not tell whether this computer sleeps by itself when plugged in', out)
         self.assertFalse(os.path.exists(os.path.join(self.home, 'codename-kaiju', 'config', 'helper.json')))
 
 
 class HelpersService(Install):
     """The program copies itself where only root can change it and sets up a system service running its run command,
-    started after Docker at boot and again whenever it stops (#567, ADR 0017)."""
+    started after Docker at boot and again whenever it stops."""
 
     def unit(self):
         unit = configparser.ConfigParser(interpolation=None)
@@ -739,7 +739,7 @@ class HelpersService(Install):
         service = [a for a in self.laptop.ran if a[0] == 'systemctl' and a[1] not in ('is-enabled', 'stop')]
         self.assertEqual(service[:3], [['systemctl', 'daemon-reload'], ['systemctl', 'enable', 'codename-kaiju-helper.service'],
                                    ['systemctl', 'restart', 'codename-kaiju-helper.service']])
-        # set up before Codename: Kaiju starts (spec, install step 5), so its address is there when Codename: Kaiju first answers
+        # set up before Codename: Kaiju starts, so its address is there when Codename: Kaiju first answers
         self.assertLess(self.laptop.ran.index(service[-1]), [i for i, a in enumerate(self.laptop.ran) if 'up' in a][0])
         self.assertIn('Set up the helper', out)
 
@@ -753,11 +753,11 @@ class TheEnd(Install):
         code, out = self.install()
         self.assertEqual(code, 0, out)
         end = out[out.index('Codename: Kaiju is running.'):]
-        self.assertIn('On this laptop: http://localhost:1338', end)
+        self.assertIn('On this computer: http://localhost:1338', end)
         self.assertIn('Port: 1338', end)
         self.assertIn(f"Settings: {os.path.join(self.home, 'codename-kaiju')}", end)
         self.assertIn('To remove Codename: Kaiju, copy the second line on its Release page', end)
-        # the address the TV will use (spec, install step 9; story 16): the laptop's own on a real card, with the port
+        # the address the TV will use: the computer's own on a real card, with the port
         self.assertIn('For the TV: http://192.168.1.20:1338', end)
 
     def test_with_no_address_on_a_home_network_the_closing_words_say_so_plainly(self):
@@ -787,7 +787,7 @@ def tree(folder):
 
 
 class DockerWorld(Install):
-    """A laptop whose Docker holds the user's own things beside Codename: Kaiju's (#570)."""
+    """A computer whose Docker holds the user's own things beside Codename: Kaiju's."""
 
     def setUp(self):
         super().setUp()
@@ -823,7 +823,7 @@ class DockerWorld(Install):
 
 
 class Remove(DockerWorld):
-    """The second line (#570): it takes off the compose project codename-kaiju (containers, network), the two images its
+    """The second line: it takes off the compose project codename-kaiju (containers, network), the two images its
     compose file names by fingerprint, the icon and the helper, keeps ~/codename-kaiju with the settings and says where, and
     touches nothing else of Docker's."""
 
@@ -897,7 +897,7 @@ class Remove(DockerWorld):
         self.assertIn('sudo systemctl start docker', out)
 
     def test_an_image_another_container_uses_is_kept_and_said_and_the_line_ends_well(self):
-        """#594: the development copy (codename-kaiju-dev) runs the same pinned AltMount; so may a container of the user's."""
+        """The development copy (codename-kaiju-dev) runs the same pinned AltMount; so may a container of the user's."""
         for name, project, state in (('codename-kaiju-dev-altmount-1', 'codename-kaiju-dev', 'exited'), ('mine-1', 'mine', 'running')):
             with self.subTest(name=name):
                 self.installed()
@@ -943,7 +943,7 @@ class Remove(DockerWorld):
 
 
 class SecondInstall(DockerWorld):
-    """The install line run again (#570): refused while Codename: Kaiju runs; after a remove, a put-back with the kept settings
+    """The install line run again: refused while Codename: Kaiju runs; after a remove, a put-back with the kept settings
     and port."""
 
     def test_with_codename_kaiju_running_it_refuses_says_where_and_changes_nothing(self):
@@ -954,7 +954,7 @@ class SecondInstall(DockerWorld):
         code, out = self.install()
         self.assertEqual(code, 1)
         self.assertIn(f'Codename: Kaiju is already installed and running, in {self.folder}', out)
-        self.assertIn('the second line on the Release page you copied this one from', out)  # 0.1.0's own lacks #594's fix
+        self.assertIn('the second line on the Release page you copied this one from', out)  # an older Version's own may lack it
         self.assertEqual((tree(self.home), tree(self.laptop.root), self.laptop.containers, self.laptop.networks,
                           self.laptop.images), before)
         self.assertEqual(self.laptop.asked, [])  # not even the Release asked
@@ -973,7 +973,7 @@ class SecondInstall(DockerWorld):
 
     def settings(self):
         return {p: v for p, v in tree(self.folder).items() if p.startswith(('config', 'altmount'))
-                and p != 'config/helper.json'}  # the helper's file holds the laptop's facts, not settings
+                and p != 'config/helper.json'}  # the helper's file holds the computer's facts, not settings
 
     def test_after_a_remove_it_puts_codename_kaiju_back_with_the_settings_untouched_and_the_same_port(self):
         self.laptop.listening = {1337}  # the first install took 1338; 1337 is free again by the put-back
@@ -988,7 +988,7 @@ class SecondInstall(DockerWorld):
         self.assertEqual(folder['docker-compose.yml'], newer)  # the Version's compose file replaces the old one
         self.assertEqual(values(folder['.env'])['CODENAME_KAIJU_PORT'], '1338')
         self.assertIn('Codename: Kaiju keeps port 1338.', out)
-        self.assertIn('On this laptop: http://localhost:1338', out)
+        self.assertIn('On this computer: http://localhost:1338', out)
 
     def test_with_its_port_now_taken_a_put_back_names_the_new_port_and_says_to_add_the_tvs_link_again(self):
         kept, _ = self.removed(listening={1337})  # something took Codename: Kaiju's 1337 while it was removed
@@ -1011,7 +1011,7 @@ class SecondInstall(DockerWorld):
 
 class SettingsCopiedFirst(DockerWorld):
     """An install over a kept folder copies the settings first, so the step by hand from 0.1.0 (which has no Updater) to
-    the next Version has a way back (#616)."""
+    the next Version has a way back."""
 
     NEXT, NEXT_IMAGE = 'v0.1.1', APP_IMAGE.replace('a' * 64, 'b' * 64)
 
@@ -1055,7 +1055,7 @@ class SettingsCopiedFirst(DockerWorld):
         code, out = self.install_tag(self.NEXT)
         self.assertEqual(code, 0, out)
         copy = self.copy()
-        self.assertTrue(copy.endswith('-0.1.0'), copy)  # named with the Version it holds, as the Updater's are (#574)
+        self.assertTrue(copy.endswith('-0.1.0'), copy)  # named with the Version it holds, as the Updater's are
         held = tree(copy)
         self.assertIn('HOW-TO-GO-BACK.txt', held)
         self.assertEqual({p: v for p, v in held.items() if p != 'HOW-TO-GO-BACK.txt'}, kept)
@@ -1199,8 +1199,8 @@ class SettingsCopiedFirst(DockerWorld):
             self.assertEqual(self.remove()[0], 0)
             self.laptop.clock += 60
 
-    def test_files_0_1_0_left_roots_are_given_to_the_user_and_readable_by_the_user_only_before_it_starts(self):
-        """#593: 0.1.0's Codename: Kaiju ran as root; the next one runs as the user, and must be able to write its settings."""
+    def test_files_an_older_version_left_roots_are_given_to_the_user_and_readable_by_the_user_only_before_it_starts(self):
+        """An older Version may have run as root; this one runs as the user, and must be able to write its settings."""
         kept = self.used_and_removed()
         at_up = {}
         compose_up = self.laptop.compose_up
@@ -1217,8 +1217,8 @@ class SettingsCopiedFirst(DockerWorld):
         code, out = self.install_tag(self.NEXT)
         self.assertEqual(code, 0, out)
         self.assertIn('altmount/metadata/film/a.meta', at_up)
-        self.assertEqual(at_up.pop('config/helper-alive')[0], (UID, GID))  # empty: only its time counts (#704)
-        facts = at_up.pop('config/helper.json')  # the laptop's facts, no secret: the helper writes it anew
+        self.assertEqual(at_up.pop('config/helper-alive')[0], (UID, GID))  # empty: only its time counts
+        facts = at_up.pop('config/helper.json')  # the computer's facts, no secret: the helper writes it anew
         self.assertEqual(facts[0], (UID, GID))
         self.assertEqual(at_up, {p: ((UID, GID), 0) for p in at_up})
 
@@ -1236,13 +1236,13 @@ class SettingsCopiedFirst(DockerWorld):
 
 
 class LinksInTheFolder(DockerWorld):
-    """The program runs as root, and Codename: Kaiju's and AltMount's containers can write config/ and altmount/ (0.1.0's
-    Codename: Kaiju as root): a link planted in the folder never makes the install write, or give the user, a file outside it (story 37,
-    "a flaw in Codename: Kaiju cannot become control of my laptop")."""
+    """The program runs as root, and Codename: Kaiju's and AltMount's containers can write config/ and altmount/ (an
+    older Version as root): a link planted in the folder never makes the install write, or give the user, a file outside it: a flaw in
+    Codename: Kaiju never becomes control of the computer."""
 
     def setUp(self):
         super().setUp()
-        self.target = os.path.join(self.laptop.root, 'etc', 'shadow')  # a file of the laptop's own, root's
+        self.target = os.path.join(self.laptop.root, 'etc', 'shadow')  # a file of the computer's own, root's
         os.makedirs(os.path.dirname(self.target))
         with open(self.target, 'w') as f:
             f.write('root:secret:\n')
@@ -1321,7 +1321,7 @@ class LinksInTheFolder(DockerWorld):
         self.laptop.owners.clear(), self.laptop.ran.clear()
         code, out = self.install()
         self.assertEqual(code, 1, out)
-        self.assertIn('stats.json is also a file somewhere else on this laptop', out)
+        self.assertIn('stats.json is also a file somewhere else on this computer', out)
         self.assertIn('Nothing was changed', out)
         self.assertEqual(os.listdir(os.path.join(self.folder, 'copies')), [])
         self.assertNotIn('/etc/shadow', self.laptop.owners)
@@ -1342,7 +1342,7 @@ class LinksInTheFolder(DockerWorld):
         self.laptop.owners.clear()
         code, out = self.install()
         self.assertEqual(code, 1, out)
-        self.assertIn('stats.json is also a file somewhere else on this laptop', out)
+        self.assertIn('stats.json is also a file somewhere else on this computer', out)
         self.assertNotIn('codename-kaiju/config/stats.json', self.laptop.owners)
         self.assertEqual(os.stat(self.target).st_mode, before)
 
@@ -1378,7 +1378,7 @@ class LinksInTheFolder(DockerWorld):
 
 
 class Run(unittest.TestCase):
-    """The helper's run command, as its service starts it: `run <folder> <port>` (#567). Its first job: the laptop's
+    """The helper's run command, as its service starts it: `run <folder> <port>`. Its first job: the computer's
     address, a private IPv4 on a real network card, written with the port into Codename: Kaiju's settings folder."""
 
     def setUp(self):
@@ -1487,12 +1487,12 @@ class Run(unittest.TestCase):
         os.symlink(target, self.config)
         out = self.run_helper()
         self.assertEqual(os.listdir(target), [])
-        self.assertIn("Could not write the laptop's address", out)
+        self.assertIn("Could not write the computer's address", out)
 
     def test_a_missing_settings_folder_is_said_and_the_next_round_writes_once_it_is_there(self):
         shutil.rmtree(self.config)
         out = self.run_helper(lambda: os.makedirs(self.config))
-        self.assertIn("Could not write the laptop's address", out)
+        self.assertIn("Could not write the computer's address", out)
         self.assertEqual(self.facts(), {'address': '192.168.1.20', 'port': 1337})
 
     def test_a_port_that_is_not_a_number_is_refused(self):
@@ -1504,7 +1504,7 @@ class Run(unittest.TestCase):
 
 
 class AwakeWhilePlaying(unittest.TestCase):
-    """The helper's second job (#569): it holds the system's own "do not sleep" lock while Codename: Kaiju's "playing" file
+    """The helper's second job: it holds the system's own "do not sleep" lock while Codename: Kaiju's "playing" file
     (config/playing, renewed about every half minute while a video is sent) is fresh, and lets go when it is gone, more
     than about two minutes old or unreadable. It reads only the file's time."""
 
@@ -1541,7 +1541,7 @@ class AwakeWhilePlaying(unittest.TestCase):
         self.renewed_every_half_minute(until=600)
         out = self.run_helper(minutes=10)
         self.assertEqual(self.laptop.locks, [(0, 'hold')])
-        self.assertIn('A video is playing: keeping this laptop awake', out)
+        self.assertIn('A video is playing: keeping this computer awake', out)
         self.assertEqual(self.laptop.ran, [])
 
     def test_without_the_file_it_never_holds_the_lock(self):
@@ -1554,7 +1554,7 @@ class AwakeWhilePlaying(unittest.TestCase):
         self.laptop.at[100] = lambda: os.remove(self.file)
         out = self.run_helper(minutes=4)
         self.assertEqual(self.laptop.locks, [(0, 'hold'), (105, 'let go')])  # it looks every 15 s
-        self.assertIn('No video is playing: this laptop may sleep again', out)
+        self.assertIn('No video is playing: this computer may sleep again', out)
 
     def test_it_takes_the_lock_soon_after_a_play_starts(self):
         self.laptop.at[50] = self.playing
@@ -1572,7 +1572,7 @@ class AwakeWhilePlaying(unittest.TestCase):
         self.assertEqual(self.laptop.locks, [])
 
     def test_a_file_dated_well_ahead_of_the_clock_is_not_held(self):
-        self.playing(age=-3600)  # a clock that jumped must not keep the laptop awake for an hour
+        self.playing(age=-3600)  # a clock that jumped must not keep the computer awake for an hour
         self.run_helper(minutes=2)
         self.assertEqual(self.laptop.locks, [])
 

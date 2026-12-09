@@ -1,7 +1,7 @@
-// Update now (#578, spec #574, ADR 0017), through a real browser and the settings folder. The click leaves one line in
+// Update now, through a real browser and the settings folder. The click leaves one line in
 // config/update-request; the Kaiju Version Helper does the rest and tells how it goes in config/update-result.json. The
-// real Codename: Kaiju server is started the way a check starts it (rule "Codename: Kaiju is tested in a check's order"), without
-// the helper's files, as in development and the test copies; then the test writes them as the helper does.
+// real Codename: Kaiju server is started as on a real computer, without
+// the helper's files, as in development and the tests' copies; then the test writes them as the helper does.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -72,7 +72,7 @@ try {
     fs.chmodSync(helper.config, 0o555);
     try {
       await line.getByRole('button', { name: 'Update now' }).click();
-      await line.getByRole('alert').filter({ hasText: "Not started: Codename: Kaiju couldn't write in its settings folder. Check that the laptop's disk is not full, then try again." }).waitFor();
+      await line.getByRole('alert').filter({ hasText: "Not started: Codename: Kaiju couldn't write in its settings folder. Check that the computer's disk is not full, then try again." }).waitFor();
     } finally {
       fs.chmodSync(helper.config, 0o755);
     }

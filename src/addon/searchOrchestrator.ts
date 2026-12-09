@@ -1,7 +1,7 @@
 /**
  * Search Orchestrator
  *
- * Runs the search of Codename: Kaiju's own Newznab indexers (ADR 0013), returning combined raw results.
+ * Runs the search of Codename: Kaiju's own Newznab indexers, returning combined raw results.
  */
 
 import { config } from '../config/index.js';
@@ -54,11 +54,11 @@ export interface SearchContext {
   absoluteEpisodeNumber?: number;
   /** Cumulative episode count across prior aired seasons from TVDB. Tier-2 source when canonical isn't set. */
   tvdbPriorSeasonsCount?: number;
-  /** The title's Other names (the Title lookup's, with Search memory's name among them, #387): one ordered list, each
-   *  name tagged with where it came from (what found a Source names it, #380, Kaiju Search's FoundBy) and how it is
-   *  asked: one of the at most 3 asked (from the start when `atOnce`: an anime's, a foreign title's, #386; else when
+  /** The title's Other names (the Title lookup's, with Search memory's name among them): one ordered list, each
+   *  name tagged with where it came from (what found a Source names it, Kaiju Search's FoundBy) and how it is
+   *  asked: one of the at most 3 asked (from the start when `atOnce`: an anime's, a foreign title's; else when
    *  the main name finds nothing), a short name of TVDB's asked when nothing was found (by its air date for a dated
-   *  episode), or only Search Flow's proof (a release that fits one is kept and sure, #286). None: no other name. */
+   *  episode), or only Search Flow's proof (a release that fits one is kept and sure). None: no other name. */
   otherNames?: OtherNames;
   isAnime: boolean;
   titleYear?: string;
@@ -71,17 +71,17 @@ export interface SearchContext {
   // `tvdb:` prefix. Seeds resolvedIds.tvdb directly so indexer searches use
   // tvdbid= without needing an IMDB id to drive resolveExternalId.
   tvdbIdFromRequest?: number;
-  /** An anime episode's numbers (#384): counted straight through, and its own cour's (Anime-Lists). Kaiju Search asks
+  /** An anime episode's numbers: counted straight through, and its own cour's (Anime-Lists). Kaiju Search asks
    *  by them from its first search, and Search Flow takes a release that fits one as sure. */
   animeNumbers?: AnimeNumbers;
-  /** Search memory (GLOSSARY, #387): the show (its IMDb or TVDB id) and the way that found its last played Source.
+  /** Search memory: the show (its IMDb or TVDB id) and the way that found its last played Source.
    *  Kaiju Search asks that way, names what it finds `memory:` and, when it finds nothing, forgets it. */
   remembered?: { show: string; way: RememberedWay };
 }
 
 /**
- * The query Search memory adds (#387): the remembered name in the remembered numbering, when the search does not ask it
- * already: the main name and the other names of an anime or a foreign title (#386) in their season, and counted
+ * The query Search memory adds: the remembered name in the remembered numbering, when the search does not ask it
+ * already: the main name and the other names of an anime or a foreign title in their season, and counted
  * straight through or in its own cour when it asks by its numbers from the start. Counted straight through, with the
  * number the absolute fallback takes (`absoluteOf`). None for a cour's own numbering the search does not know, or
  * without a season and an episode.
@@ -97,13 +97,13 @@ function memoryAsk(ctx: SearchContext, fromStart: boolean): { name: string; numb
   return absoluteEp === undefined ? undefined : { name: way.name, numbering: 'absolute', absoluteEp };
 }
 
-/** Whether Kaiju Search asked a title's backup indexers (GLOSSARY: Backup indexer; #448, ADR 0014), and why: the other
+/** Whether Kaiju Search asked a title's backup indexers, and why: the other
  *  indexers' answers held Sources but no sure one the list keeps, held nothing, or none of them answered (an error,
- *  "limit reached", a timeout); or, asked later by the hunt, every sure Source of it failed (#537). Absent when no enabled
+ *  "limit reached", a timeout); or, asked later by the hunt, every sure Source of it failed. Absent when no enabled
  *  indexer is a backup, or every one is: all are asked at once. */
 export type BackupAsked = { backup: 'not needed' } | { backup: 'asked'; why: 'no sure Source' | 'nothing found' | 'no answer' | 'every sure Source failed' };
 
-/** The backups asked by the hunt once every sure Source of it failed (#537, ADR 0014's note of 2026-12-03). */
+/** The backups asked by the hunt once every sure Source of it failed. */
 const ASKED_LATE: BackupAsked = { backup: 'asked', why: 'every sure Source failed' };
 
 /** A step line's fields saying whether the backups were asked (`backup`) and why (`backup_why`, only when asked). */
@@ -112,18 +112,18 @@ export const backupFields = (b: BackupAsked): BackupFields => ({ backup: b.backu
 
 export interface IndexerSearchOptions {
   onAnswer?: OnAnswer;
-  /** Whether these Sources hold a sure one the list keeps (the list's rule, listRule.ts, #449; Kaiju Search's list
-   *  deadline, #301): the backups are asked only when the others' do not (#448). */
+  /** Whether these Sources hold a sure one the list keeps (the list's rule, listRule.ts; Kaiju Search's list
+   *  deadline): the backups are asked only when the others' do not. */
   holdsSure: (sources: any[]) => boolean;
   /** Told once whether the backups were asked, as soon as it is known. */
   onBackup?: (asked: BackupAsked) => void;
-  /** Told, when the backups were not needed, how to ask them later (#537): the backup half run then, its finds merged
+  /** Told, when the backups were not needed, how to ask them later: the backup half run then, its finds merged
    *  after the others' whole answer, the step line saying why (ASKED_LATE). */
   onLater?: (askBackups: () => Promise<any[]>) => void;
 }
 
 /**
- * Search Codename: Kaiju's own Newznab indexers. With backup indexers (#448), the others are asked first, every way; the
+ * Search Codename: Kaiju's own Newznab indexers. With backup indexers, the others are asked first, every way; the
  * backups are asked the same ways only when the others' answers hold no sure Source the list keeps (`holdsSure`).
  */
 export function indexerSearch(ctx: SearchContext, opts: IndexerSearchOptions): Promise<any[]> {
@@ -135,14 +135,14 @@ export function indexerSearch(ctx: SearchContext, opts: IndexerSearchOptions): P
   return inSearch(async memory => {
     const asked: AskedIndexer[] = [];
     const enabled = config.indexers.filter(i => i.enabled);
-    // An indexer with unknown caps has them fetched in the background (#297) and never waited on: this search asks it
+    // An indexer with unknown caps has them fetched in the background and never waited on: this search asks it
     // by IMDb, and the searches after the fetch by every ID its kept caps list. A backup's too, though this title may
-    // not ask it (#448): in a check the startup fetch finds no indexer up, and the next search is the one to try again.
+    // not ask it: when the indexers come up after Codename: Kaiju, the startup fetch finds none, and the next search is the one to try again.
     void keepIndexerCaps(enabled);
     const backups = enabled.filter(i => i.backup), others = enabled.filter(i => !i.backup);
     let backup: BackupAsked | undefined;
     const decide = (b: BackupAsked) => { if (!backup) { backup = b; opts.onBackup?.(b); } };
-    // Kaiju Search's backup half (#448): the backups asked the ways the others were, their finds after the others'.
+    // Kaiju Search's backup half: the backups asked the ways the others were, their finds after the others'.
     const backupHalf = async (first: any[], into: AskedIndexer[], onAnswer?: OnAnswer) => {
       const more = await askIndexers(ctx, backups, into, onAnswer && ((soFar, waitingFor) => onAnswer([...first, ...soFar], waitingFor)));
       return mergeFound([...first, ...more]);
@@ -153,7 +153,7 @@ export function indexerSearch(ctx: SearchContext, opts: IndexerSearchOptions): P
     } else {
       const { holdsSure } = opts;
       const heard = new Set<string>();
-      // The list went out with the others' answers (#301): a sure Source it keeps, so no backup is asked.
+      // The list went out with the others' answers: a sure Source it keeps, so no backup is asked.
       const first = await askIndexers(ctx, others, asked, opts.onAnswer && ((soFar, waitingFor) => {
         const out = opts.onAnswer!(soFar, waitingFor);
         if (out) decide({ backup: 'not needed' });
@@ -162,7 +162,7 @@ export function indexerSearch(ctx: SearchContext, opts: IndexerSearchOptions): P
       if (backup || holdsSure(first)) {
         decide({ backup: 'not needed' });
         results = first;
-        // Asked later by the hunt, when every sure Source of it failed (#537): the same half, in the title's search.
+        // Asked later by the hunt, when every sure Source of it failed: the same half, in the title's search.
         opts.onLater?.(() => inSearch(async () => {
           const late: AskedIndexer[] = [];
           const found = await backupHalf(first, late);
@@ -174,13 +174,13 @@ export function indexerSearch(ctx: SearchContext, opts: IndexerSearchOptions): P
         results = await backupHalf(first, asked, opts.onAnswer);
       }
     }
-    // One miss forgets it (#387): the remembered way was asked, answered, and found nothing. A search an indexer did not
-    // answer (a timeout, an error) is no miss (r2-3).
+    // One miss forgets it: the remembered way was asked, answered, and found nothing. A search an indexer did not
+    // answer (a timeout, an error) is no miss.
     if (ctx.remembered && memory.asked() && memory.answered() && !results.some(r => (r.foundBy ?? []).some(isMemoryWay))) {
       forgetSearchWay(ctx.remembered.show, 'it found nothing');
     }
     if (dev) {
-      // The other names this search received (spec #369): in their order, each with where it came from and how it is asked.
+      // The other names this search received: in their order, each with where it came from and how it is asked.
       searchLog(ctx)({ other_names: ctx.otherNames?.list ?? [], at_once: !!ctx.otherNames?.atOnce });
       logPassLines(ctx, backup as BackupAsked | undefined, backups, asked, markSources(results, title));
     }
@@ -189,7 +189,7 @@ export function indexerSearch(ctx: SearchContext, opts: IndexerSearchOptions): P
 }
 
 /** The dev `search` lines of a pass: whether the backups were asked and why, naming them (none said when no indexer is a
- *  backup, or every one is), then one per indexer and way asked (#285). */
+ *  backup, or every one is), then one per indexer and way asked. */
 function logPassLines(ctx: SearchContext, said: BackupAsked | undefined, backups: UsenetIndexer[], asked: AskedIndexer[], marked: any[]): void {
   if (said) searchLog(ctx)({ ...backupFields(said), backups: backups.map(i => i.name) });
   logSearchLines(searchLog(ctx), asked, marked, droppedBy());
@@ -202,27 +202,27 @@ function logPassLines(ctx: SearchContext, said: BackupAsked | undefined, backups
  */
 export type OnAnswer = (sources: any[], waitingFor: string[]) => boolean;
 
-/** What Kaiju Search found: the indexers' Releases, and whether it asked the backup indexers (#448). `askBackups`, when
- *  the backups were not needed: asks them, for the hunt whose every sure Source failed (#537), and answers every
+/** What Kaiju Search found: the indexers' Releases, and whether it asked the backup indexers. `askBackups`, when
+ *  the backups were not needed: asks them, for the hunt whose every sure Source failed, and answers every
  *  indexer's Releases, the backups' among them. Each call asks again: its one caller, the showing's offer
  *  (`offerBackups`), calls it once. */
 export interface KaijuAnswer { indexer: any[]; backup?: BackupAsked; askBackups?: () => Promise<KaijuAnswer> }
 
 /** Kaiju Search's answer for the list. `late`: every indexer's answer, when the list goes out before the slower ones
- *  (`notWaitedFor`, by name) have answered (#301); the Releases already listed come first in it, in their order. */
+ *  (`notWaitedFor`, by name) have answered; the Releases already listed come first in it, in their order. */
 export interface KaijuListAnswer extends KaijuAnswer { late?: Promise<KaijuAnswer>; notWaitedFor?: string[] }
 
 /**
- * Kaiju Search (#285): every indexer's search at once, inside the title's Search Flow. The indexers'
- * Sources come back as Releases (#299, `mergeReleases`): an upload several indexers have is listed once, with its
+ * Kaiju Search: every indexer's search at once, inside the title's Search Flow. The indexers'
+ * Sources come back as Releases (`mergeReleases`): an upload several indexers have is listed once, with its
  * Source on each. With the dev switch on, a `search` line when the strict rule alone would have left nothing of what
  * they found.
  *
- * The list deadline (#301): the search answers as soon as an indexer's answer holds a sure Source the list keeps
+ * The list deadline: the search answers as soon as an indexer's answer holds a sure Source the list keeps
  * while others are still to answer; their Sources come in `late`, merged into the Releases. Otherwise it waits for
- * every indexer, each bounded by its own timeout. The same test decides whether the backup indexers are asked (#448).
- * The test is the list's (`rule`, from listRule.ts, #449): whether the list would keep a sure Source of the
- * Releases so far (spec #298's review P7), so a sure Source the list drops does not send it out early. Kaiju Search
+ * every indexer, each bounded by its own timeout. The same test decides whether the backup indexers are asked.
+ * The test is the list's (`rule`, from listRule.ts): whether the list would keep a sure Source of the
+ * Releases so far, so a sure Source the list drops does not send it out early. Kaiju Search
  * holds no rule of its own for what the list keeps.
  */
 export async function kaijuSearch(ctx: SearchContext, rule: Pick<ListRule, 'holdsSure'>): Promise<KaijuListAnswer> {
@@ -247,7 +247,7 @@ export async function kaijuSearch(ctx: SearchContext, rule: Pick<ListRule, 'hold
       return false;
     },
   });
-  // The backups' later ask (#537), after every other indexer has answered. Asked once per showing by its one caller, the
+  // The backups' later ask, after every other indexer has answered. Asked once per showing by its one caller, the
   // showing's offer (`backupsOf` in src/play/backupAsk.ts keeps the answer).
   const askBackups = (): Promise<KaijuAnswer> => all.then(() => (backupsLater ? backupsLater() : Promise.reject(new Error('Kaiju Search kept no later ask of the backups'))))
     .then(found => ({ indexer: mergeReleases(found), backup: ASKED_LATE }));
@@ -266,7 +266,7 @@ export async function kaijuSearch(ctx: SearchContext, rule: Pick<ListRule, 'hold
 /** A dev `search` step line for this title (names and numbers only). */
 const searchLog = (ctx: SearchContext) => (fields: Record<string, unknown>) => logStep({ step: 'search', ms: 0, title: ctx.title, ...fields });
 
-/** At startup: fetches the caps of each enabled Newznab indexer that has none saved (#297), so the first search can
+/** At startup: fetches the caps of each enabled Newznab indexer that has none saved, so the first search can
  *  already ask by every ID they list (a search never waits on a fetch). */
 export function prefetchIndexerCaps(): Promise<void> {
   return keepIndexerCaps(config.indexers.filter(i => i.enabled));
@@ -294,10 +294,10 @@ async function askIndexers(ctx: SearchContext, enabledIndexers: UsenetIndexer[],
   const kind = ctx.type === 'movie' ? 'movie' as const : 'tv' as const;
   const { type, imdbId, title, year, country, season, episode, episodesInSeason, isAnime, titleYear, episodeAired, animeResolvedIds, tvdbIdFromRequest } = ctx;
   const additionalTitles = namesAsked(ctx.otherNames, 'asked'), searchAliases = namesAsked(ctx.otherNames, 'short');
-  // The other names asked from the start, beside the main name: an anime's, and a foreign title's (#386).
+  // The other names asked from the start, beside the main name: an anime's, and a foreign title's.
   const askAll = !!ctx.otherNames?.atOnce;
-  // A title no place names in Latin letters has no name ingredient: only its IDs are asked (rules.md "Names are searched
-  // in Latin letters only").
+  // A title no place names in Latin letters has no name ingredient: only its IDs are asked: names are
+  // searched in Latin letters only.
   const byName = !ctx.otherNames?.nameless;
 
   const waysFor = (i: typeof enabledIndexers[number]) => waysOf(kind, i.caps).filter(m => byName || m !== 'text');
@@ -351,7 +351,7 @@ async function askIndexers(ctx: SearchContext, enabledIndexers: UsenetIndexer[],
     console.log(`🎌 Newznab other names: the main name and ${additionalTitles.length} other name(s) asked at once`);
   }
 
-  // An anime episode is asked by its numbers from the first search (#384), so its zero-result absolute fallback goes.
+  // An anime episode is asked by its numbers from the first search, so its zero-result absolute fallback goes.
   const animeNumbers = ctx.animeNumbers;
   const fromStart = isAnime && type === 'series' && (animeNumbers?.absolute !== undefined || !!animeNumbers?.own);
 
@@ -390,7 +390,7 @@ async function askIndexers(ctx: SearchContext, enabledIndexers: UsenetIndexer[],
             }
           }
 
-          // An anime episode by its numbers from the first search (#384): by each name asked, counted straight
+          // An anime episode by its numbers from the first search: by each name asked, counted straight
           // through ("One Piece 1071"), and by its own cour's name in that cour's numbering ("Spy x Family Part 2 02").
           if (byName && fromStart && season !== undefined && episode !== undefined) {
             const { absolute, own } = animeNumbers!;
@@ -405,7 +405,7 @@ async function askIndexers(ctx: SearchContext, enabledIndexers: UsenetIndexer[],
             if (own) tasks.push(byNumber(own.name, own.episode, 'own cour').then(r => foundBy(r, ownCourWay(own.name, own.from ?? 'manami'))));
           }
 
-          // Search memory (#387): the remembered way, when none of the queries above asks it (a show that is not
+          // Search memory: the remembered way, when none of the queries above asks it (a show that is not
           // anime, whose other names are not asked; a numbering not asked from the start).
           const memory = memoryAsk(ctx, fromStart);
           if (byName && memory && season !== undefined && episode !== undefined) {
@@ -487,7 +487,7 @@ async function askIndexers(ctx: SearchContext, enabledIndexers: UsenetIndexer[],
       })
     : [];
 
-  // The list deadline (#301): each indexer's answer (its main pass and its parallel alt-title searches) is told to
+  // The list deadline: each indexer's answer (its main pass and its parallel alt-title searches) is told to
   // `onAnswer` as it comes. When the list goes out with the answers so far, they stay first, in the order they came.
   const answered: { name: string; result: any[] }[] = [];
   let wentOutWith: string[] | null = null;
@@ -737,7 +737,7 @@ async function askIndexers(ctx: SearchContext, enabledIndexers: UsenetIndexer[],
     }
   }
 
-  // A film's last search (#345): when its movie search (ID, name, alt-title retry) kept nothing, each indexer that did
+  // A film's last search: when its movie search (ID, name, alt-title retry) kept nothing, each indexer that did
   // not time out is asked once more, by the film's main name with no year in Movies and TV > Anime, where anime
   // groups post a film with no year and no IMDb id. One request per indexer, only for such a film.
   if (results.length === 0 && byName && type === 'movie') {

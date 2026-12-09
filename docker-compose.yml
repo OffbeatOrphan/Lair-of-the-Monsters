@@ -1,12 +1,12 @@
-# Codename: Kaiju with its built-in AltMount (ADR 0011): `docker compose up -d`, then open http://<this machine>:1337.
+# Codename: Kaiju with its built-in AltMount: `docker compose up -d`, then open http://<this machine>:1337.
 # Codename: Kaiju sets AltMount up by itself on first start (its user and key, its Stremio integration, your Usenet provider
 # once you enter it in Codename: Kaiju); you never open AltMount's own UI. AltMount is not published to your network: only
 # Codename: Kaiju reaches it, on this file's own network.
 # Settings live in ./config (Codename: Kaiju) and ./altmount (AltMount); keep both folders when you upgrade.
 # This is the development copy, built from this folder: project codename-kaiju-dev, image codename-kaiju:dev, so it is
-# never taken for the everyday Codename: Kaiju (project codename-kaiju, ADR 0016), whose compose file comes with a Version
-# (#557). A Version's compose file is made from this one, and its folder's .env (CODENAME_KAIJU_PORT, CODENAME_KAIJU_UID,
-# CODENAME_KAIJU_GID, written by the Installer, #566) sets what this file leaves at today's values: port 1337, Codename:
+# never taken for the everyday Codename: Kaiju (project codename-kaiju), whose compose file comes with a Version.
+# A Version's compose file is made from this one, and its folder's .env (CODENAME_KAIJU_PORT, CODENAME_KAIJU_UID,
+# CODENAME_KAIJU_GID, written by the Installer) sets what this file leaves at today's values: port 1337, Codename:
 # Kaiju's user root, AltMount's user 1000.
 name: codename-kaiju-dev
 
@@ -32,8 +32,8 @@ services:
     logging: *logging
 
   # AltMount's official image, pinned by tag and fingerprint to the one Codename: Kaiju is tested with.
-  # dev: moving it is Codename: Kaiju's job: the same AltMount as the test copy's, and a Version's compose file copies it
-  # dev: (#557). A line starting "# dev:" is left out of a Version's compose file.
+  # dev: moving it is Codename: Kaiju's job: the same AltMount as the tests', and a Version's compose file copies it
+  # dev:. A line starting "# dev:" is left out of a Version's compose file.
   altmount:
     image: ghcr.io/kipsilabs/altmount:v0.4.0@sha256:2cf1660dcd19a453608a5111edb9dcbe3f7071c4f2d8b018bc3c685f9e89bcf3
     # AltMount refuses to start without JWT_SECRET: one is made on first start and kept in ./altmount.

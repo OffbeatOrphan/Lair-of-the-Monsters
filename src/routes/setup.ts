@@ -1,8 +1,8 @@
 /**
- * Setup routes — /api/setup/* (#326, #328), behind the login.
+ * Setup routes — /api/setup/* , behind the login.
  *   GET  /api/setup/state  — which setup parts have passed, whether Install is unlocked, and the step setup goes on at;
- *     with `desktopSleepsWhenPluggedIn`, whether the install found the laptop sleeps by itself when plugged in (#569)
- *   POST /api/setup/try    — Try it (#391): a showing with no Player; the result in words, or past the Slow showing's
+ *     with `desktopSleepsWhenPluggedIn`, whether the install found the computer sleeps by itself when plugged in
+ *   POST /api/setup/try    — Try it: a showing with no Player; the result in words, or past the Slow showing's
  *                            60 s that it is still waiting for the video
  *   GET  /api/setup/try    — the answer of the Try it under way (once it is still waiting), or of the last one
  *   POST /api/setup/finish — setup's last step: marks setup finished (409 while Install is locked)

@@ -1,5 +1,5 @@
 {
-  "_source": "Real AltMount v0.4.0 POST /api/nzb/streams reply, captured on Brain 2026-11-09 (host and download_key replaced). Layout fixture for tests/unit/fake-backend-shape.test.ts.",
+  "_source": "Real AltMount v0.4.0 POST /api/nzb/streams reply, captured 2026-11-09 (host and download_key replaced). Layout fixture for tests/unit/fake-backend-shape.test.ts.",
   "reply": {
     "streams": [
       {

@@ -1,4 +1,4 @@
-// Codename: Kaiju started for dev-switch-tuning.mjs (#556) as a check starts it: its config.json written first, in an otherwise
+// Codename: Kaiju started for dev-switch-tuning.mjs as on a real computer: its config.json written first, in an otherwise
 // empty config folder, with the dev switch (`devDiagnostics`) as DEV_SWITCH says ('on' or 'off'), the env the parent
 // gave it set before Codename: Kaiju loads, then a play-time world of its own in a new process. It plays the Play entry once and prints, as its last line, how many
 // Sources were checked at once: { atOnce }. Codename: Kaiju's startup lines are the rest of its output.

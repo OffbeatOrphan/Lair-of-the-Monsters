@@ -1,4 +1,4 @@
-// The list's rule for a test's search context (#449): Kaiju Search always asks the list's rule, so a test that calls it
+// The list's rule for a test's search context: Kaiju Search always asks the list's rule, so a test that calls it
 // directly hands it the one the list path would, made by the same maker (`listRuleForTitle`, `titleFactsOf`), for a
 // viewer's play of the title. The search context stands in for the title lookup: a title with no known remake and no
 // episode name.

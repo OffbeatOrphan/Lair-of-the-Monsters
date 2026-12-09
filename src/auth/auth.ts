@@ -131,7 +131,7 @@ await checkPasswordReset();
 /**
  * Change the users file all or nothing: `change` edits a copy, the copy is written, and only then does it become the
  * one in memory. A write that fails (a read-only or full config folder) throws and changes nothing, so a change the
- * page is told failed never half-happens (r2: a password said "Not changed" still went live in memory).
+ * page is told failed never half-happens (a password said "Not changed" never goes live in memory).
  */
 function commit(change: (d: UsersData) => void): void {
   const next: UsersData = structuredClone(usersData);
@@ -150,7 +150,7 @@ export function hasAnyUsers(): boolean {
   return usersData.users.length > 0;
 }
 
-/** Whether opening the settings needs a sign-in. Off after setup's "No sign-in" or Account turning it off; old setups with a login keep it on. */
+/** Whether opening the settings needs a sign-in. Off after setup's "No sign-in" or Account turning it off; a setup with a login and no such choice keeps it on. */
 export function signInOn(): boolean {
   return usersData.signIn !== false;
 }
@@ -315,7 +315,7 @@ export function verifyToken(token: string): { userId: string; username: string }
     const user = usersData.users.find(u => u.id === payload.userId);
     if (!user || !signInOn()) return null;
     if ((payload.v ?? 0) !== (user.loginVersion ?? 0)) return null; // issued before the login changed, even in the same second
-    if (user.passwordChangedAt && (payload.iat ?? 0) < user.passwordChangedAt) return null; // #338's tokens, before loginVersion
+    if (user.passwordChangedAt && (payload.iat ?? 0) < user.passwordChangedAt) return null; // tokens made before loginVersion
     return { userId: payload.userId, username: user.username };
   } catch {
     return null;

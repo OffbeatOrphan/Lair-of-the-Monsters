@@ -1,4 +1,4 @@
-// Setup's Try it waits the Slow showing's 60 s (#391 answer 22; GLOSSARY Try it, Slow showing), in the play-time world
+// Setup's Try it waits the Slow showing's 60 s, in the play-time world
 // through setup's own route: past 60 s it answers that it is still waiting for the video, and a video that then
 // arrives passes, named slow. Its own suite: it waits out the 60 s in real time (each suite process has 120 s).
 import assert from 'node:assert/strict';
@@ -22,7 +22,7 @@ const IMPORT_MS = 65_000;
 const results = [];
 try {
   const w = tryItIn(await createPlayTimeWorld({ root, listen }));
-  // AltMount is given time for the slow import (env only, #332; tuning numbers, so with the dev switch on, #556): the
+  // AltMount is given time for the slow import (env only; tuning numbers, so with the dev switch on): the
   // movies' wait (0: no limit of Codename: Kaiju's; else 30 s) and AltMount's own prepare timeout (the fake's setup sets 20 s).
   w.configData.devDiagnostics = true;
   process.env.PLAY_MOVIES_TIMEOUT = '0';

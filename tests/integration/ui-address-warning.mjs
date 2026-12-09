@@ -1,11 +1,11 @@
-// The address warning (spec #565, #568), through a real browser (seam 1 of spec #323) and over HTTP. On an installed
-// laptop the Installer's helper writes the laptop's address and Codename: Kaiju's port into config/helper.json; Codename: Kaiju
-// remembers the address a player last reached its add-on at. When the laptop's address changes, the TV's link points
-// to nothing: the Status page and the Install page say so and show the new link, until a player reaches Codename: Kaiju at
-// the new address. The real Codename: Kaiju server is started the way a check starts it (rule "Codename: Kaiju is tested in a
-// check's order"), the helper's file written by the test while Codename: Kaiju runs, as the helper writes it at its own pace,
-// and Codename: Kaiju restarted with its config folder kept. A player is an HTTP client sending the Host header a TV sends
-// when it reached Codename: Kaiju at that address (the sandbox has loopback only).
+// The address warning, through a real browser and over HTTP. On an installed computer the Installer's helper writes the
+// computer's address and Codename: Kaiju's port into config/helper.json; Codename: Kaiju remembers the address a player
+// last reached its add-on at. When the computer's address changes, the TV's link points to nothing: the Status page and
+// the Install page say so and show the new link, until a player reaches Codename: Kaiju at the new address. The real
+// Codename: Kaiju server is started as on a real computer, the helper's file written by the test while Codename: Kaiju
+// runs, as the helper writes it at its own pace, and Codename: Kaiju restarted with its config folder kept. A player is
+// an HTTP client sending the Host header a TV sends when it reached Codename: Kaiju at that address (the sandbox has
+// loopback only).
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import http from 'node:http';
@@ -52,7 +52,7 @@ const getWithHost = (base, path, host, token) => new Promise((resolve, reject) =
 
 const helperFile = root + '/config/helper.json';
 const writeHelperFile = (facts) => fs.writeFileSync(helperFile, JSON.stringify(facts, null, 2) + '\n');
-const WARNING = "This laptop's address changed";
+const WARNING = "This computer's address changed";
 
 let world, browser;
 try {
@@ -117,7 +117,7 @@ try {
     await bothWarn('192.168.1.20:1338', '192.168.1.30:1338');
   });
 
-  await check('a player on the laptop itself (localhost) is not the TV: the warning stays', async () => {
+  await check('a player on the computer itself (localhost) is not the TV: the warning stays', async () => {
     await playerReaches(`localhost:${port()}`);
     await playerReaches(`127.0.0.1:${port()}`);
     await bothWarn('192.168.1.20:1338', '192.168.1.30:1338');

@@ -45,14 +45,18 @@ DROP = object()
 EDITS = (
     ('package.json', '    "check:brain": "bash tools/brain/check.sh",\n', ''),
     ('package.json', ' && npm run check:brain"', '"'),
+    ('scripts/upstream-guard.mjs', re.compile(r"  \{ path: 'tools/brain/test_testbed\.py'.*?\n  \{ path: 'tools/brain/compose\.test\.yaml'.*?\n.*?\n", re.S),
+     ''),  # the Lair's own files, which are not in the app
     ('README.md', ' The decisions behind it are in [docs/adr](docs/adr/).', ''),
+    ('scripts/big-test.mjs', ' touches only docs, our own tools\n', ' touches only docs\n'),
+    ('scripts/big-test.mjs', '/^(docs|release|tools)\\//', '/^(docs|release)\\//'),
     ('.gitignore', "# captured, scrubbed logs the brain tools' tests read\n!tools/brain/fixtures/**/*.log\n", ''),
     ('INSTALLATION.md', 'The full guide is #522. The old install guide and upstream\'s auto-installers are archived in '
                         '[docs/upstream/install/](docs/upstream/install/README.md).\n', ''),
     ('SETUP.md', 'The full guide is #522. The old setup walkthrough is archived in [docs/upstream/install/](docs/upstream/install/README.md).\n', ''),
-    ('DEVELOPING.md', 'How Codename: Kaiju is built, tested and checked, the settings only development uses (the dev switch and the owner\'s '
+    ('DEVELOPING.md', 'How Codename: Kaiju is built, tested and checked, the settings only development uses (the dev switch and the '
                       'tuning numbers), and how a Version is made.',
-     'How Codename: Kaiju is built and tested, and the settings only development uses (the dev switch and the owner\'s tuning numbers).'),
+     'How Codename: Kaiju is built and tested, and the settings only development uses (the dev switch and the tuning numbers).'),
     ('DEVELOPING.md', 'typecheck of the tests, the Installer, the brain tools', 'typecheck of the tests, the Installer'),
     ('DEVELOPING.md', 'npm run check:brain        # the speed-check tools: the same\n', ''),
     ('DEVELOPING.md', ' The things the scripts don\'t tell you are in [docs/agents/testing.md](docs/agents/testing.md).', ''),
@@ -69,6 +73,16 @@ EDITS = (
     ('docs/upstream/UPSTREAM.md', re.compile(r'\nThe complete pre-import repository, .*\n'), ''),
     ('docs/upstream/UPSTREAM.md', 'Records from before #340\'s rename', DROP),
     ('docs/upstream/UPSTREAM.md', 'The old install pieces', DROP),
+    # The fixture tables are shared with the brain tools' own copies of the rules; the copy has only Codename: Kaiju's.
+    ('tests/fixtures/release-rule/README.md', ' A change to the rule changes this table and both copies.', ' A change to the rule changes this table.'),
+    ('tests/fixtures/release-names/README.md', '# The shared release-name table', '# The release-name table'),
+    ('tests/fixtures/release-names/README.md', ' `keep` or `drop`. Codename: Kaiju only. |', ' `keep` or `drop`. |'),
+    ('tests/fixtures/name-spellings/README.md', '# The shared name-spellings table', '# The name-spellings table'),
+    ('tests/fixtures/name-spellings/README.md', "Every title rule that decides such a match is tested on this one\ntable, so the rules cannot drift apart; Codename: Kaiju's strict rule (`src/parsers/searchFlow.ts`) is to be tested on it\ntoo.",
+     "A title rule that decides such a match, such as Codename: Kaiju's strict rule (`src/parsers/searchFlow.ts`), can be\ntested on it."),
+    ('tests/fixtures/indexer-answers/README.md', "the Release rule's shared table", "the Release rule's table"),
+    ('tests/unit/release-rule.test.ts', "// The Release rule's shared table (tests/fixtures/release-rule/table.tsv): the same table any copy of the rule\n// is tested against, so they cannot drift apart.\n",
+     "// The Release rule's table (tests/fixtures/release-rule/table.tsv): the rule is tested against it, so they cannot drift\n// apart.\n"),
 )
 
 

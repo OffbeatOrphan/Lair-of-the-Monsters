@@ -1,4 +1,4 @@
-// K's setup rail (#326): the three steps with where you are, and for Connect what this step still needs, with Next.
+// The setup rail: the three steps with where you are, and for Connect what this step still needs, with Next.
 import type { ReactNode } from 'react';
 import { useNavigate } from 'react-router';
 import { Check, Lock } from 'lucide-react';

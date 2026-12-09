@@ -1,4 +1,4 @@
-// The entry style on the Results page through a real browser (seam 1 of spec #323, #337): the real Codename: Kaiju server
+// The entry style on the Results page through a real browser: the real Codename: Kaiju server
 // serves the built UI with its fakes on loopback (ui-world/world.mjs), plus a Newznab indexer that finds one release,
 // and headless Chromium, as a logged-in viewer, picks one of the ready-made entry styles. The preview beside it shows
 // a list in the picked style; picking one is a draft change, saved from the Unsaved changes bar; once saved, the
@@ -174,7 +174,7 @@ try {
     await ctx.close();
   });
 
-  await check('with another style saved, landing on the picker focuses the picked style; / opens the search from a checkbox (r2 nit 14)', async () => {
+  await check('with another style saved, landing on the picker focuses the picked style; / opens the search from a checkbox', async () => {
     await setStyle('compact');
     try {
       const { ctx, page } = await open();

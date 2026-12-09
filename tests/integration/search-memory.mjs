@@ -1,9 +1,9 @@
-// Search memory (GLOSSARY: Search memory; spec #369, #387): per show, the other name and the numbering that found the
-// Source that played, kept on disk. The show's next episode always asks that way (one of the 3 name slots) and tries
-// what it finds first; one miss forgets it. Tested through the one seam of spec #369, the stream list for a title in the
-// play-time world (parity/play-time-world.mjs), and the Play entry pressed on it; every outside service faked on loopback.
-// The last scenario restarts Codename: Kaiju with its stores kept, in a check's order (rule "Codename: Kaiju is tested in a check's
-// order"): this file runs again as a new process (SEARCH_MEMORY_STAGE=restarted) on the same config folder.
+// Search memory: per show, the other name and the numbering that found the Source that played, kept on disk. The show's
+// next episode always asks that way (one of the 3 name slots) and tries what it finds first; one miss forgets it.
+// Tested through the one seam, the stream list for a title in the play-time world (parity/play-time-world.mjs), and the
+// Play entry pressed on it; every outside service faked on loopback. The last scenario restarts Codename: Kaiju with its
+// stores kept, in a real start's order: this file runs again as a new process (SEARCH_MEMORY_STAGE=restarted) on the
+// same config folder.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -21,14 +21,14 @@ const report = { id: 'INT-SEARCH-MEMORY-001', backend: 'altmount', stage, bounda
 const servers = [];
 const listen = async handler => { const s = http.createServer(handler); await new Promise(r => s.listen(0, '127.0.0.1', r)); servers.push(s); return 'http://127.0.0.1:' + s.address().port; };
 
-/** Run `fn` with the TMDB and TVDB keys set, as the owner's setup has them: Frieren's other names come from both. */
+/** Run `fn` with the TMDB and TVDB keys set, as a usual setup has them: Frieren's other names come from both. */
 async function withKeys(w, fn) {
   const saved = w.configData.searchConfig;
   w.configData.searchConfig = { ...saved, tmdbApiKey: w.tmdb.key, tvdbApiKey: w.tvdb.key };
   try { return await fn(); } finally { w.configData.searchConfig = saved; }
 }
 
-/** Frieren (tt22248376): asked by its main name and its top 3 other names (#383, r2-6); "Soso no Furiren" (TMDB's
+/** Frieren (tt22248376): asked by its main name and its top 3 other names; "Soso no Furiren" (TMDB's
  *  "Sōsō no Furīren", Manami's too) ranks fifth, so it is never asked by unless Search memory holds it (no name asked
  *  is part of it: a release named by it is found by ID only). */
 const FRIEREN = 'tt22248376';
@@ -116,12 +116,12 @@ const scenarios = [
   {
     // After an episode plays from a fourth-ranked name, the next episode asks by it (it takes one of the 3 slots) and
     // tries its find first, before a bigger Source by the main name listed above it, which has lesser sound: not its
-    // Gemini (#658), so it waits for it. Found-by names Search memory.
+    // Gemini, so it waits for it. Found-by names Search memory.
     name: 'after an episode plays from a fourth-ranked name, the next episode asks by it and tries its find first',
     run: async w => withKeys(w, async () => {
-      const first = await playsFromFourth(w, 11, 'KFSM11');
-      const main = episodeSource(w, MAIN, 12, 'KFSM12M', 9);
-      const remembered = episodeSource(w, FOURTH, 12, 'KFSM12F', 2, { sound: 'AAC2.0.' });
+      const first = await playsFromFourth(w, 11, 'CKSM11');
+      const main = episodeSource(w, MAIN, 12, 'CKSM12M', 9);
+      const remembered = episodeSource(w, FOURTH, 12, 'CKSM12F', 2, { sound: 'AAC2.0.' });
       w.indexer.offer(FRIEREN, [main]);
       w.indexer.offerByName(`${FOURTH} S01E12`, [remembered]);
       const next = await listAndPlay(w, 12);
@@ -142,7 +142,7 @@ const scenarios = [
     run: async w => withKeys(w, async () => {
       // Search memory holds the fourth name (episode 12 played from it, the scenario before): episode 13's remembered
       // way finds nothing, the main name's Source plays.
-      const main13 = episodeSource(w, MAIN, 13, 'KFSM13M', 9);
+      const main13 = episodeSource(w, MAIN, 13, 'CKSM13M', 9);
       w.indexer.offer(FRIEREN, [main13]);
       const missed = await listAndPlay(w, 13);
       assert.ok(missed.queries.includes(`${FOURTH} S01E13`), `asked by the remembered way: ${JSON.stringify(missed.queries)}`);
@@ -151,9 +151,9 @@ const scenarios = [
       assert.deepEqual([...after.names].sort(), [MAIN, ...TOP3].sort(), `nothing found that way: forgotten: ${JSON.stringify(after.names)}`);
 
       // Remembered again (episode 15 plays from it), then the Source its way finds for episode 16 fails.
-      await playsFromFourth(w, 15, 'KFSM15');
-      const main = episodeSource(w, MAIN, 16, 'KFSM16M', 9);
-      const failing = episodeSource(w, FOURTH, 16, 'KFSM16F', 2, { dead: true });
+      await playsFromFourth(w, 15, 'CKSM15');
+      const main = episodeSource(w, MAIN, 16, 'CKSM16M', 9);
+      const failing = episodeSource(w, FOURTH, 16, 'CKSM16F', 2, { dead: true });
       w.indexer.offer(FRIEREN, [main]);
       w.indexer.offerByName(`${FOURTH} S01E16`, [failing]);
       const failed = await listAndPlay(w, 16);
@@ -172,7 +172,7 @@ const scenarios = [
       // The searcher asks by a name without its accents ("Papirovy dum"); found-by names it as TVDB writes it.
       const show = HEIST, alias = HEIST_ALIAS, query = HEIST_QUERY;
       const source = (episode, tag, gb) => heistSource(w, episode, tag, gb);
-      const first = source(3, 'KFSMH3', 3);
+      const first = source(3, 'CKSMH3', 3);
       w.indexer.offer(show, [first]);
       const names = w.indexer.names.length;
       const { result: played } = await withSteps(w, async () => {
@@ -182,7 +182,7 @@ const scenarios = [
       });
       assertBytes(played.body, first.media, 'episode 3 plays its Source named by the alias');
       assert.ok(!w.indexer.names.slice(names).some(n => n.q.startsWith(query)), 'not asked by the alias before it played');
-      const next = source(4, 'KFSMH4', 2);
+      const next = source(4, 'CKSMH4', 2);
       w.indexer.offer(show, []);
       w.indexer.offerByName(`${query} S01E04`, [next]);
       const seen = await listAndPlay(w, 4, show);
@@ -193,12 +193,12 @@ const scenarios = [
     }),
   },
   {
-    // r2-2: a find of the remembered way is sure only when its name says no other season or episode, the remembered name
+    // A find of the remembered way is sure only when its name says no other season or episode, the remembered name
     // one of the title's names. Money Heist's alias query for episode 5 also brings back episode 3 (the bigger, listed
     // first): a maybe, which the Walk does not try before episode 5's Source, so nothing fails and the memory stays.
     name: 'what the remembered way finds is never sure when its name says another episode, and the Walk does not try it first',
     run: async w => withKeys(w, async () => {
-      const wrong = heistSource(w, 3, 'KFSMH5W', 5), right = heistSource(w, 5, 'KFSMH5', 2);
+      const wrong = heistSource(w, 3, 'CKSMH5W', 5), right = heistSource(w, 5, 'CKSMH5', 2);
       w.indexer.offer(HEIST, []);
       w.indexer.offerByName(`${HEIST_QUERY} S01E05`, [wrong, right]);
       const seen = await listAndPlay(w, 5, HEIST);
@@ -211,7 +211,7 @@ const scenarios = [
     }),
   },
   {
-    // r2-3: an indexer that does not answer is no miss. With the one indexer refusing connections (episode 6), then
+    // An indexer that does not answer is no miss. With the one indexer refusing connections (episode 6), then
     // timing out (episode 7), Money Heist's remembered alias finds nothing because nothing answered; episode 8 is still
     // asked by it.
     name: 'an indexer that does not answer leaves Search memory as it is',
@@ -236,12 +236,12 @@ const scenarios = [
     }),
   },
   {
-    // r2-2 with r2-1: a show that is not anime remembered by its number counted straight through ("Title E05", its
+    // A show that is not anime remembered by its number counted straight through ("Title E05", its
     // absolute fallback's way). The strict rule reads no E number, so a find numbered as another episode must not be sure
     // by Search memory; and a number counted from the seasons before (no TVDB) is no proof at all.
     name: 'a show remembered by its number counted straight through: a find numbered as another episode, or a counted number, is never sure',
     run: async w => withKeys(w, async () => {
-      const show = 'tt0387201', name = 'Codename: Kaiju Memory Dock';
+      const show = 'tt0387201', name = 'Codename Kaiju Memory Dock';
       const episodes = [[1, 1], [1, 2], [1, 3], [2, 1], [2, 2], [2, 3]];
       w.cinemeta.addShow(show, { name, year: '2026', episodes: episodes.map(([season, episode]) => ({ season, episode })) });
       w.tvdb.addShow(show, name, episodes.map(([season, episode], i) => ({ season, episode, aired: `2026-03-${pad(i + 1)}`, absolute: i + 1 })));
@@ -251,12 +251,12 @@ const scenarios = [
         return { tag, title, media, link: w.backend.addSeries(tag, title, [{ season: 2, episode: file, media }]), size: gb * GB };
       };
       // S02E01 is found only by its number counted straight through, the absolute fallback once its name found nothing.
-      const first = dock(4, 1, 'KFMD4', 3);
+      const first = dock(4, 1, 'CKMD4', 3);
       w.indexer.offerByName(`${name} E04`, [first]);
       const played = await listAndPlay(w, 1, show, 2);
       assertBytes(played.answer.body, first.media, `S02E01 plays its Source numbered E04: ${JSON.stringify(played.queries)}`);
       // S02E02: Search memory asks E05 (TVDB's own number); the indexer answers E04 too (the bigger, listed first).
-      const again = dock(4, 1, 'KFMD4B', 5), right = dock(5, 2, 'KFMD5', 2);
+      const again = dock(4, 1, 'CKMD4B', 5), right = dock(5, 2, 'CKMD5', 2);
       w.indexer.offerByName(`${name} E05`, [again, right]);
       const seen = await listAndPlay(w, 2, show, 2);
       const found = seen.ways['memory:main:absolute'] ?? [];
@@ -265,7 +265,7 @@ const scenarios = [
       assert.deepEqual(seen.failed, [], 'the Walk tried no Source of another episode');
       assertBytes(seen.answer.body, right.media, 'S02E02 plays its Source');
       // S02E03 without the keys: the number is counted from Cinemeta's seasons (3 + 3), so its find is no sure Source.
-      const counted = dock(6, 3, 'KFMD6', 2);
+      const counted = dock(6, 3, 'CKMD6', 2);
       w.indexer.offerByName(`${name} E06`, [counted]);
       const saved = w.configData.searchConfig;
       w.configData.searchConfig = { ...saved, tmdbApiKey: undefined, tvdbApiKey: undefined };
@@ -276,12 +276,12 @@ const scenarios = [
     }),
   },
   {
-    // Spec review a1: the check's verdict (right_number) judges a release named by the
-    // episode's number from the played line, which names the numbers Codename: Kaiju asked the episode by (dev switch on).
+    // The played line lets a release named by the episode's number be judged (`right_number`): it is the
+    // line that names the numbers Codename: Kaiju asked the episode by (dev switch on).
     // Frieren S01E20 plays "Sousou.no.Frieren.20...", TVDB's own number 20, found by the main name counted straight through.
     name: 'the played line names the episode\'s numbers, so the verdict can judge a release named by its number',
     run: async w => withKeys(w, async () => {
-      const tag = 'KFSMN20', media = mediaFor(tag), title = 'Sousou.no.Frieren.20.1080p.WEB.H264-KFSMN20';
+      const tag = 'CKSMN20', media = mediaFor(tag), title = 'Sousou.no.Frieren.20.1080p.WEB.H264-CKSMN20';
       const link = w.backend.addSeries(tag, title, [{ season: 1, episode: 20, media }]);
       w.indexer.offer(FRIEREN, []);
       w.indexer.offerByName(`${MAIN} 20`, [{ tag, title, media, link, size: 3 * GB }]);
@@ -294,7 +294,7 @@ const scenarios = [
     }),
   },
   {
-    // Spec #369 story 10, review 4 spec c2: Search memory of an anime's own cour (Spy x Family S01E14 plays "Part 2 -
+    // Search memory of an anime's own cour (Spy x Family S01E14 plays "Part 2 -
     // 02", found by the cour's Manami name in its own numbering). The next episode asks the cour's query again, and the
     // cour's name takes no other name's slot: it is not asked in the season or counted straight through, and a release
     // named by it and the episode's number counted straight through ("Part 2 - 15", the cour's 15th) is no proof of
@@ -304,16 +304,16 @@ const scenarios = [
     run: async w => withKeys(w, async () => {
       const SPY = 'tt13706018', cour = 'Spy x Family Part 2';
       const release = (n, tag, episode, gb) => {
-        const title = `[KFSubs] ${cour} - ${pad(n)} [1080p] [${tag}].mkv`, media = mediaFor(tag);
+        const title = `[CKSubs] ${cour} - ${pad(n)} [1080p] [${tag}].mkv`, media = mediaFor(tag);
         return { tag, title, media, link: w.backend.addSeries(tag, title, [{ season: 1, episode, media }]), size: gb * GB };
       };
       w.indexer.offer(SPY, []);
-      const first = release(2, 'KFSPY14', 14, 3);
+      const first = release(2, 'CKSPY14', 14, 3);
       w.indexer.offerByName(`${cour} 02`, [first]);
       const played = await listAndPlay(w, 14, SPY);
       assertBytes(played.answer.body, first.media, `S01E14 plays its cour's Source: ${JSON.stringify(played.ways)}`);
-      const wrong = release(15, 'KFSPY15W', 15, 9), right = release(3, 'KFSPY15', 15, 2);
-      const firstCour = { ...release(3, 'KFSPY3', 15, 5), title: '[KFSubs] Spy x Family - 03 [1080p] [KFSPY3].mkv' };
+      const wrong = release(15, 'CKSPY15W', 15, 9), right = release(3, 'CKSPY15', 15, 2);
+      const firstCour = { ...release(3, 'CKSPY3', 15, 5), title: '[CKSubs] Spy x Family - 03 [1080p] [CKSPY3].mkv' };
       firstCour.link = w.backend.addSeries(firstCour.tag + 'B', firstCour.title, [{ season: 1, episode: 15, media: firstCour.media }]);
       w.indexer.offer(SPY, [wrong]);
       w.indexer.offerByName(`${cour} 15`, [wrong]);
@@ -333,11 +333,11 @@ const scenarios = [
     }),
   },
   {
-    // In a check's order: an episode plays from the fourth-ranked name, Codename: Kaiju is restarted with its stores kept
+    // In a real start's order: an episode plays from the fourth-ranked name, Codename: Kaiju is restarted with its stores kept
     // (a new process on the same config folder), then the next episode still asks by it.
     name: 'restarted with its stores kept, Codename: Kaiju still asks the next episode the remembered way',
     run: async w => withKeys(w, async () => {
-      await playsFromFourth(w, 18, 'KFSM18');
+      await playsFromFourth(w, 18, 'CKSM18');
       const restarted = spawnSync(process.execPath, [fileURLToPath(import.meta.url)], {
         env: { ...process.env, SEARCH_MEMORY_STAGE: 'restarted', INTEGRATION_RESULTS: `${output}.restarted` }, encoding: 'utf8', timeout: 60000, maxBuffer: 256 * 1024 ** 2,
       });

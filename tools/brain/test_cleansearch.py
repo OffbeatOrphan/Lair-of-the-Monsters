@@ -248,6 +248,16 @@ class FilesAndTextTest(SearchCase):
             with self.subTest(text):
                 self.assertEqual(search(Text('the notes', text)), [])
 
+    def test_a_key_shaped_as_a_uuid_or_a_random_run_is_found_but_not_a_key_written_in_words(self):
+        """A TVDB key is a UUID, and other services' keys are random runs of letters and digits, not hex alone."""
+        for text in ("apikey=3f2504e0-4f89-41d3-9a0c-0305e82c3301", "token: 'Xk29aLm4Qp7Rt2Vw9Yz3Bc8D'", 'API_KEY="Rt2Vw9Yz3Bc8DXk29aLm4Qp7f"'):
+            with self.subTest(text):
+                self.assertIn('a key in', ''.join(search(Text('the notes', text))))
+        for text in ("apiKey: 'synthetic-indexer-key'", 'API_KEY=your-altmount-api-key', 'apikey=abc123', "token: 'abcdefghijklmnopqrstuvwxyz'",
+                     "token: '" + 'a' * 23 + "1'", 'apikey=00000000-0000-0000-0000-000000000000'):
+            with self.subTest(text):
+                self.assertEqual(search(Text('the notes', text)), [])
+
     def test_the_private_list_is_read_from_its_fixed_place_outside_every_repo(self):
         """#718's review: not from a build's work folder, which is pruned."""
         with open(os.path.join(self.home, '.config/kf-private/private-words.txt'), 'a') as f:
@@ -415,3 +425,54 @@ class WordListTest(SearchCase):
                 self.assertTrue(search(Text('a', text)))
         self.assertEqual(search(Text('a', 'Codename Kaiju, Codename: Kaiju, codename-kaiju, codename_kaiju, CODENAME_KAIJU_PORT, com.codenamekaiju.addon, '
                                           f'github.com/OffbeatOrphan/Codename-Kaiju, {" ".join(cleansearch.STAND_IN)}\n{CREDIT}')), [])
+
+    def test_the_old_name_is_found_written_the_japanese_way(self):
+        for text in ('Kaijuu Flow no Yaiba', 'KAIJŪ FLOW', 'Kaijû-Flow', 'kaizyuu flow', 'Kaijū Furō', 'カイジュウフローの刃', 'カイジュー・フロー',
+                     'ｶｲｼﾞｭｳﾌﾛｰ', 'native: "\\u30ab\\u30a4\\u30b8\\u30e5\\u30a6\\u30d5\\u30ed\\u30fc"'):
+            with self.subTest(text):
+                self.assertTrue(search(Text('a', text)))
+        self.assertEqual(search(Text('a', 'Kaiju no Yaiba, カイジュウの刃, フロー, a flow of kaiju')), [])
+
+    def test_kf_alone_is_found_where_people_write_it_and_not_in_base64_or_a_built_file(self):
+        for text in ('the KF app', "username: 'kf'", 'https://kf.example.org', 'Film.2023.1080p.x264-KF', 'const kf = 1;', '(Kf)'):
+            with self.subTest(text):
+                self.assertTrue(search(Text('a', text)))
+        self.assertEqual(search(Text('a', '"integrity": "sha512-Ab+kf/Zz9q==", Ab/kf=, pkf, 4kf')), [])
+
+    def test_kf_glued_to_a_word_is_found_but_not_the_7z_formats_own_names(self):
+        for text in ("addMovie('kfgone', t)", 'synthetic try-it bytes kfslow', "startsWith('kfdead')", 'KFTop', 'x264-KFSM11'):
+            with self.subTest(text):
+                self.assertTrue(search(Text('a', text)))
+        self.assertEqual(search(Text('a', 'kFilesInfo = 0x05, kFolder = 0x0B, kFilesInfoPropertyIds, Ab+kfZz9, ckfoo, 4kfx')), [])
+
+    def test_a_review_rounds_label_a_story_a_seam_or_a_spec_review_is_found_where_people_write_it(self):
+        for text in ('(r2 nit 10)', '(r2: it did nothing)', 'R2 #3', 'a failed setup, r2)', '(story 37, ', '// Story 24: the backup',
+                     'over HTTP (seam 2)', "'seam 2: the setup state'", '// Spec review a1: the verdict'):
+            with self.subTest(text):
+                self.assertTrue(search(Text('a', text)))
+        self.assertEqual(search(Text('a', "{ id: 'r2', name: 'Small first' }, ar2, r22, the story of a seam, a review of the spec, "
+                                          'x264-R2D2')), [])
+        os.makedirs(self.app)
+        self.write('dist/app.js', 'var kf=1,b=kf(2);\n')
+        self.assertEqual(search(Files(self.app)), [])
+
+    def test_an_indexer_account_number_in_a_link_is_found_but_not_its_stand_in(self):
+        for text in ('<link>https://indexer.example/getnzb/ab12.nzb&amp;i=123456&amp;r=***</link>', '/getnzb/ab12.nzb&i=4521&r=x',
+                     'https://indexer.example/api?i=98765&t=get'):
+            with self.subTest(text):
+                self.assertTrue(search(Text('a', text)))
+        self.assertEqual(search(Text('a', '/getnzb/ab12.nzb&amp;i={USER}&amp;r={KEY}, ?id=123456, &t=search, pi=3.14, x=1&ii=22')), [])
+
+    def test_a_clock_time_with_a_zone_offset_is_found_but_not_one_in_utc(self):
+        """An offset other than UTC tells the computer's time zone: a capture's times are written in UTC."""
+        for text in ('time=2026-11-30T18:41:51.584-06:00 level=WARN', 'at 2026-12-01 09:00:00+0530', '"2026-12-01T07:13:00-05:00"'):
+            with self.subTest(text):
+                self.assertTrue(search(Text('a', text)))
+        self.assertEqual(search(Text('a', '2026-12-01T00:41:51.584Z, 00:41:51+00:00, 00:41:51-0000, 12:00:00, v1.2.3-06, 2026-12-01')), [])
+
+    def test_an_account_number_inside_a_base64_link_is_found(self):
+        """The recording proxy's links hold the indexer's link in base64: the barrier reads inside them."""
+        packed = base64.urlsafe_b64encode(b'https://indexer.example/getnzb/ab12.nzb&i=123456&r={KEY}').decode().rstrip('=')
+        self.assertIn('in base64: an indexer account number', ''.join(search(Text('a', f'<link>@@STANDIN@@/nzb/{packed}</link>'))))
+        clean = base64.urlsafe_b64encode(b'https://indexer.example/getnzb/ab12.nzb&i={USER}&r={KEY}').decode().rstrip('=')
+        self.assertEqual(search(Text('a', f'<link>@@STANDIN@@/nzb/{clean}</link>')), [])

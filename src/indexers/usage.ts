@@ -1,5 +1,5 @@
 /**
- * Each indexer's use of its daily limits (#330, the Indexers page's "Used today"): the numbers the indexer itself
+ * Each indexer's use of its daily limits (the Indexers page's "Used today"): the numbers the indexer itself
  * reports in its search replies (<newznab:apilimits>), from its latest reply. Codename: Kaiju doesn't count for the indexer:
  * only the indexer knows its limits and its own day. A report older than a day is not today's, and an indexer that
  * never reports has none. Kept in memory: after a restart the next search reports again.

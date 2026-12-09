@@ -1,4 +1,4 @@
-// The Status page (spec #323, #329; prototype K): the verdict strip with its one action, then Connections and Recent
+// The Status page: the verdict strip with its one action, then Connections and Recent
 // plays in the main column, and Today and Codename: Kaiju in the rail, each rail block level with the main block beside
 // it. Below 1280px everything is one column (a phone opens on Status). Loading, signed out and error each say in words
 // what is going on.

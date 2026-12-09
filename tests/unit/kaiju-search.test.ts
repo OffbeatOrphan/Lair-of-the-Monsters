@@ -1,4 +1,4 @@
-// Kaiju Search (#285, spec #279; GLOSSARY: Kaiju Search): every indexer is asked by ID (the IDs its caps list) and by
+// Kaiju Search: every indexer is asked by ID (the IDs its caps list) and by
 // name at once; the answers are merged and each Source is listed once, then sorted by Search Flow.
 // The fake indexers answer like a Newznab indexer: `t=movie` / `t=tvsearch` with an ID it supports, `t=search` with
 // `q`, and an error for an ID its caps do not list and for `t=caps`.
@@ -36,7 +36,7 @@ function fakeIndexer(name: string, supports: string[], byId: Record<string, stri
   const server = http.createServer((req, res) => {
     const p = new URL(req.url ?? '', 'http://x').searchParams;
     const t = p.get('t') ?? '';
-    // Codename: Kaiju asks an indexer with unknown caps for them in the background (#297): this one's cannot be read, so it stays asked by IMDb
+    // Codename: Kaiju asks an indexer with unknown caps for them in the background: this one's cannot be read, so it stays asked by IMDb
     if (t === 'caps') { res.writeHead(200, { 'Content-Type': 'application/xml' }); res.end(ERROR); return; }
     const ids = Object.fromEntries([...p].filter(([k]) => /^(imdb|tmdb|tvdb|tvmaze)id$/.test(k)));
     asked.push({ indexer: name, t, ids, q: p.get('q') ?? undefined });
@@ -93,7 +93,7 @@ const NAME_ONLY = 'The.Matrix.1999.720p.WEB-DL.AAC-ABC';
 
 test('every indexer is asked by ID and by name at once; a Source found both ways is listed once, one only an ID finds and one only a name finds both appear', async () => {
   const asked: Asked[] = [];
-  // #354: an order, not a time: no answer went out on the fake's fallback (10 s here), only once both ways were asked.
+  // An order, not a time: no answer went out on the fake's fallback (10 s here), only once both ways were asked.
   let alone = false;
   const url = await listen(fakeIndexer('Ninja', ['imdbid'], { imdbid: [BOTH, ID_ONLY] }, [BOTH, NAME_ONLY], asked, () => { alone = true; }, 10_000));
   configData.indexers = [{ name: 'Ninja', url, apiKey: 'k', enabled: true, caps: { movieSearchParams: ['q', 'imdbid'], tvSearchParams: ['q'] } }];
@@ -107,7 +107,7 @@ test('every indexer is asked by ID and by name at once; a Source found both ways
   assert.deepEqual(found, { [BOTH]: ['id:imdb', 'name:main'], [ID_ONLY]: ['id:imdb'], [NAME_ONLY]: ['name:main'] });
 });
 
-// Found-by names the exact way (#380): the ID kind, or the name with where it came from (its tag in the title lookup's
+// Found-by names the exact way: the ID kind, or the name with where it came from (its tag in the title lookup's
 // Other names) and, for an episode, its numbering: in its season (SxxEyy) or counted straight through (absolute).
 const frieren: SearchContext = {
   type: 'series', imdbId: 'tt22248376', title: 'Frieren', season: 1, episode: 5, isAnime: true,
@@ -212,7 +212,7 @@ test('caps that cannot be read stay unknown, so the indexer is still asked by IM
   assert.deepEqual(asked.filter(a => a.t === 'movie').map(a => a.ids), [{ imdbid: '0133093' }]);
 });
 
-// Search Flow decides what a name search keeps (#282 decision 4, done here): the loose rule keeps, and a release the
+// Search Flow decides what a name search keeps: the loose rule keeps, and a release the
 // strict rule passes is kept even where the loose rule would drop it. Real release names from the shared table.
 test('a name search keeps a release the strict rule passes though the loose rule drops it; a wrong title is still dropped', async () => {
   const asked: Asked[] = [];
@@ -225,7 +225,7 @@ test('a name search keeps a release the strict rule passes though the loose rule
   assert.deepEqual(results.map(r => r.title), [reacher]);
 });
 
-// Extra proof (#286): a release that fits another TMDB/TVDB name of the title is kept, and sure. Real release names
+// Extra proof: a release that fits another TMDB/TVDB name of the title is kept, and sure. Real release names
 // from the shared table: Blow Out (1981) as released in Germany, under TMDB's German title.
 test('a name search keeps a release that fits another TMDB/TVDB name of the title', async () => {
   const german = 'Blow.Out.Der.Tod.loescht.alle.Spuren.1981.German.EAC3.DL.1080p.BluRay.x265-VECTOR'; // neither rule on "Blow Out"
@@ -237,7 +237,7 @@ test('a name search keeps a release that fits another TMDB/TVDB name of the titl
   assert.deepEqual(results.map(r => r.title), [german]);
 });
 
-// With the dev switch on (#280), a `search` step line per indexer and way of asking: what it was asked, how many
+// With the dev switch on, a `search` step line per indexer and way of asking: what it was asked, how many
 // results came back, how many stayed, and each result sure / maybe / dropped with why (a kept one with its size, for
 // the indexer table's Release rule); and a line whenever the strict
 // rule alone would have left nothing. With it off, none: a release logs what it logs today.
@@ -259,12 +259,12 @@ test('with the dev switch on, a search line per indexer and way of asking, each 
   const logs = await captureLogs(() => kaijuSearch(matrix, listRuleOf(matrix)));
   const lines = searchLines(logs).map(({ t, ms, ...rest }) => rest);
   assert.deepEqual(lines, [
-    // The title's other names as the search received them (spec #369): none here.
+    // The title's other names as the search received them: none here.
     { step: 'search', ok: true, title: 'The Matrix', dev: true, other_names: [], at_once: false },
-    // `flow_sure` and `flow_maybe` count Search Flow's marks of what the way found, not what the list keeps (#449).
+    // `flow_sure` and `flow_maybe` count Search Flow's marks of what the way found, not what the list keeps.
     { step: 'search', source: 'Ninja', ok: true, title: 'The Matrix', dev: true, way: 'id:imdb', asked: ['imdb'], count: 2, kept: 2, flow_sure: 2, flow_maybe: 0, results: [
       { release: BOTH, size: 4000000000, flow: 'sure', why: 'the name and year fit' },
-      // A maybe by its name the loose rule keeps, which the ID search returned: sure by extra proof (#286).
+      // A maybe by its name the loose rule keeps, which the ID search returned: sure by extra proof.
       { release: ID_ONLY, size: 4000000000, flow: 'sure', proof: 'id', why: 'the ID search returned it too; by its name alone: the name "The Matrix" is not in it' },
     ] },
     { step: 'search', source: 'Ninja', ok: true, title: 'The Matrix', dev: true, way: 'name:main', asked: ['name'], count: 2, kept: 2, flow_sure: 2, flow_maybe: 0, results: [

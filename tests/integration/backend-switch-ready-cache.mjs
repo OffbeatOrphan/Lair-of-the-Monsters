@@ -1,4 +1,4 @@
-// AltMount is the only Backend (#188): ready entries NzbDAV left in the saved ready cache
+// AltMount is the only Backend: ready entries NzbDAV left in the saved ready cache
 // (untagged ones from before Backends, and ones tagged nzbdav) are never served; AltMount
 // prepares the Source and its own entry is reused.
 // Real config, real stream route and prepare pipeline; the Backend is a fake AltMount.
@@ -23,7 +23,7 @@ try {
   // The config loads before the play modules (which read the ready cache written below).
   const { config, configData } = await load('config/index');
   alt.configure(configData);
-  // Every Source is checked when it is played (#191): the fake news server holds their articles.
+  // Every Source is checked when it is played: the fake news server holds their articles.
   alt.useNews(await useFakeNews(configData, config));
   const old = { title: 'Codename.Kaiju.Old.Movie.2026.1080p.WEB-DL.H264', tag: 'old' };
   const tagged = { title: 'Codename.Kaiju.Tagged.Movie.2026.1080p.WEB-DL.H264', tag: 'tagged' };

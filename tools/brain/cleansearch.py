@@ -121,13 +121,15 @@ def _spaced(words):
 
 
 def _word_list():
-    """[(everywhere?, what, pattern)] of clean-words.txt."""
+    """[(where it counts, what, pattern)] of clean-words.txt: 'everywhere', 'ours' or 'written'."""
     try:
         with open(WORDS, encoding='utf-8') as f:
             lines = [line.strip() for line in f if line.strip() and not line.startswith('#')]
         rows = [[part.strip() for part in line.split('|', 2)] for line in lines]
-        out = [({'everywhere': True, 'ours': False}[where], what, re.compile(pattern.replace('~', GAP).encode())) for where, what, pattern in rows]
-    except (OSError, ValueError, KeyError, re.error):
+        out = [(where, what, re.compile(pattern.replace('~', GAP).encode())) for where, what, pattern in rows]
+        if any(where not in ('everywhere', 'ours', 'written') for where, *_ in out):
+            raise ValueError
+    except (OSError, ValueError, re.error):
         out = []
     if not out:
         raise CannotRun('the word list (tools/brain/clean-words.txt) is missing, empty or cannot be read')
@@ -179,7 +181,10 @@ def _secrets():
 KEYS = (('a private key', re.compile(rb'-----BEGIN [A-Z ]*PRIVATE KEY')),
         ('a GitHub token', re.compile(rb'\b(?:gh[opsru]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,})')),
         ("another service's key", re.compile(rb'\b(?:sk-[A-Za-z0-9_-]{20,}|AKIA[0-9A-Z]{16}|xox[abpr]-[A-Za-z0-9-]{10,}|AIza[0-9A-Za-z_-]{35})')),
-        ('a key in an address or a setting', re.compile(rb'(?i)(?:api_?key|r|token|secret|passw(?:or)?d)["\']?\s*[=:]\s*["\']?([0-9a-f]{32}|[0-9a-f]{40})\b')),
+        # hex (a Newznab key), a UUID (a TVDB key) or a random run of letters and digits (a key written in words is a test's)
+        ('a key in an address or a setting', re.compile(rb'(?i)(?:api_?key|r|token|secret|passw(?:or)?d)["\']?\s*[=:]\s*["\']?([0-9a-f]{32}|[0-9a-f]{40}'
+                                                         rb'|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}'
+                                                         rb'|(?=[a-z0-9]*[0-9])(?=[a-z0-9]*[a-z])[a-z0-9]{24,})\b')),
         ('a login token', re.compile(rb'\beyJ[\w-]{15,}\.eyJ[\w-]{15,}\.[\w-]{20,}')))
 KNOWN = {'tests/unit/fixtures/self-signed-key.pem': 'a private key'}  # made for that test, which starts a server with it
 MADE_UP = re.compile(rb'(?i)(.)\1{7,}|0123456789|deadbeef')  # a test's own key: one character over and over, or a row of them
@@ -363,6 +368,7 @@ class _Look:
         self.secrets = _secrets()
         self.finds = finds
         self.seen = set()
+        self.written = True  # a repo's files and a text are what a person wrote; a Files search reads what was built
 
     def found(self, place, what):
         """A find. A private name, an address or a key can be in the place itself, a file's name: it is not shown."""
@@ -388,7 +394,7 @@ class _Look:
         elif not text.isascii() or '%' in text or '&' in text or '\\' in text:
             views.append(_plain(text).encode('utf-8', 'surrogatepass'))
         for view in views:
-            self.view(place, path, view, text is None, others)
+            self.view(place, path, view, text is None, others, written=self.written and text is not None and not packed)
         if text and not packed and not others:  # other people's files: only theirs, and many
             self.base64(place, path, data, others)
         if text and not others and not captured(path):
@@ -412,7 +418,7 @@ class _Look:
                 except ValueError:
                     pass
 
-    def view(self, place, path, data, binary, others):
+    def view(self, place, path, data, binary, others, written=False):
         low = data.lower()
 
         def where(at):
@@ -427,8 +433,8 @@ class _Look:
             around = low[max(0, m.start() - RUN):m.end() + RUN]
             at = m.start() - max(0, m.start() - RUN)
             return not any(r.start() <= at and r.end() >= at + len(m[0]) for r in re.finditer(rb'[ -~]{%d,}' % RUN, around))
-        for everywhere, what, rx in self.words:
-            if everywhere or not others:
+        for counts, what, rx in self.words:
+            if counts == 'everywhere' or not others and (counts == 'ours' or written):
                 for m in rx.finditer(low):
                     if not by_chance(m):
                         self.found(where(m.start()), f"{what}: {data[m.start():m.end()].decode('utf-8', 'replace')!r}")
@@ -452,7 +458,7 @@ class _Look:
                         self.found(where(m.start()), 'a part of a private name')
         for what, rx in KEYS:
             for m in rx.finditer(data):
-                if not made_up(m[0]) and KNOWN.get(path) != what:
+                if not made_up(m[m.lastindex or 0]) and KNOWN.get(path) != what:  # the key itself, not the name before it
                     self.found(where(m.start()), what)
 
     def file(self, place, path, data, others=(), theirs=False, depth=0):
@@ -487,9 +493,11 @@ class _Look:
     def text(self, thing):
         if not isinstance(thing.words, str):
             raise CannotRun(f'{thing.label} is no text')
+        self.written = True
         self.bytes(thing.label, '', thing.words.encode('utf-8', 'surrogatepass'))
 
     def files(self, thing):
+        self.written = False
         top = os.path.abspath(os.path.expanduser(thing.path))
         if isinstance(thing.others, str) or not os.path.lexists(top):
             raise CannotRun(f'{thing.path} is not there')
@@ -523,6 +531,7 @@ class _Look:
             return f.read(262)[257:] == b'ustar'
 
     def repo(self, thing):
+        self.written = True
         folder = thing.folder
         if git(folder, 'rev-parse', '--is-shallow-repository').strip() != b'false':
             raise CannotRun(f'{folder} does not hold its whole history')

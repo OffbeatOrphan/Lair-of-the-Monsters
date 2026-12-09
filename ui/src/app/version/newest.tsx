@@ -1,9 +1,9 @@
-// The Version that is out (#576, spec #574) and the update to it (#578): Codename: Kaiju's word on both (/api/version), asked
+// The Version that is out and the update to it: Codename: Kaiju's word on both (/api/version), asked
 // again as each page opens, for the line on every page and the Account page's Version part. Nothing without a newer
-// Version, signed out, or without the Kaiju Version Helper (development and the test copies). While an update is under
+// Version, signed out, or without the Kaiju Version Helper (development and the tests' copies). While an update is under
 // way Codename: Kaiju is asked every few seconds; it answers during the download, then not for about a minute. Once the
 // update has ended and another Version answers, the page is loaded again, so that it is that Version's own. When
-// Codename: Kaiju is not back after 15 minutes, the open page has the line to paste (#579).
+// Codename: Kaiju is not back after 15 minutes, the open page has the line to paste.
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useLocation } from 'react-router';
 import { useAuth } from '@/auth/auth';
@@ -47,7 +47,7 @@ interface Answer {
 
 interface NewestVersion {
   newest: Newest | null;
-  /** The Version that can be gone back to (#581). */
+  /** The Version that can be gone back to. */
   before: string | null;
   update: Update | null;
   last: LastUpdate | null;

@@ -1,4 +1,4 @@
-// The Usenet page (#331): the viewer's Usenet provider, changed and tested with one Save and test and written to
+// The Usenet page: the viewer's Usenet provider, changed and tested with one Save and test and written to
 // Codename: Kaiju and the built-in AltMount together, with "Verify TLS certificates" under Advanced. The rail says AltMount's
 // state in one line ("Connected, built in"): Codename: Kaiju runs it and sets it up, so there is nothing to manage there.
 import { useCallback, useEffect, useState } from 'react';

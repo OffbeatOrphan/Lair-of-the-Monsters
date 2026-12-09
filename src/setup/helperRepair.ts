@@ -1,11 +1,11 @@
 /**
- * Codename: Kaiju repairs the Kaiju Version Helper (#704, spec #574, ADR 0017), with no button. The helper renews
+ * Codename: Kaiju repairs the Kaiju Version Helper, with no button. The helper renews
  * `helper-alive` in Codename: Kaiju's settings folder every minute; only the file's time counts. Codename: Kaiju looks once a
- * minute, and after DEAD_LOOKS looks with the same time (so only while Codename: Kaiju ran and the laptop was awake) it
- * fetches the newest Version's helper and leaves it in `new-helper/`. The rescue program on the laptop checks the
+ * minute, and after DEAD_LOOKS looks with the same time (so only while Codename: Kaiju ran and the computer was awake) it
+ * fetches the newest Version's helper and leaves it in `new-helper/`. The rescue program on the computer checks the
  * owner's signature and swaps it in (installer/rescue.py); nothing here is trusted by it. At most one helper is left a
  * day; a fetch that failed is tried again after an hour. When the helper still does not answer, the settings pages
- * show one line to paste in a terminal. Without `helper-alive` (development, the test copies, 0.1.0) nothing happens.
+ * show one line to paste in a terminal. Without `helper-alive` (development, the tests' copies, an older Version) nothing happens.
  *
  * Which Version: the published Release with the highest number, never older than the one that runs. A Version takes
  * Versions no longer marked a pre-release; a Test Version takes any. A Release without a signature is passed over.
@@ -68,8 +68,8 @@ export class HelperRepair {
   }
 
   /**
-   * The newest Version's program with `repair <tag>`: the last one fetched or the one being updated to (`to`, #579),
-   * whichever is higher, but never older than the one that runs. Only a tag and a repo name of the right form go into it, as it runs with sudo. It trusts GitHub, as the install does (ADR 0017).
+   * The newest Version's program with `repair <tag>`: the last one fetched or the one being updated to (`to`),
+   * whichever is higher, but never older than the one that runs. Only a tag and a repo name of the right form go into it, as it runs with sudo. It trusts GitHub, as the install does.
    */
   repairLine(to?: string): string {
     const { tag } = this.tried;

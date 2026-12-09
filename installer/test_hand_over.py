@@ -1,5 +1,5 @@
-"""Tests for the hand-over to a new Version's Kaiju Version Helper (#580, spec #574, "The update", steps 1 to 4), on
-test_looking.py's stand-in laptop with its throwaway keys and its stand-in for GitHub.
+"""Tests for the hand-over to a new Version's Kaiju Version Helper, on
+test_looking.py's stand-in computer with its throwaway keys and its stand-in for GitHub.
 
 The service manager is a stand-in that really runs a helper: the program that is on the disk, by the start line of the
 service file it last loaded, again 10 seconds after it stopped. The real rescue program looks every minute. So A's helper
@@ -52,7 +52,7 @@ OTHER_UNIT = ("'RestartSec=10\\n\\n'", "'RestartSec=7\\n\\n'")
 
 
 class ServiceLaptop(LookingLaptop):
-    """The stand-in laptop with its service manager and the rescue program's timer."""
+    """The stand-in computer with its service manager and the rescue program's timer."""
 
     def __init__(self, home):
         super().__init__(home)
@@ -101,7 +101,7 @@ class ServiceLaptop(LookingLaptop):
             raise TimeIsUp
 
     def go(self, minutes):
-        """The laptop's next minutes, from a start of the helper."""
+        """The computer's next minutes, from a start of the helper."""
         self.until = self.clock + 60 * minutes
         with contextlib.suppress(TimeIsUp):
             while True:
@@ -138,13 +138,13 @@ class ServiceLaptop(LookingLaptop):
                 self.power_cut_after -= 1
                 if not self.power_cut_after:
                     self.power_cut_after = None
-                    self.loaded = self.read(UNIT)  # the laptop starts again
+                    self.loaded = self.read(UNIT)  # the computer starts again
                     raise Killed
         program.write_as_root = counted
 
 
 class HandOver(Looking):
-    """A laptop that runs 0.1.1, with 0.1.2 out."""
+    """A computer that runs 0.1.1, with 0.1.2 out."""
 
     def setUp(self):
         with mock.patch('test_looking.LookingLaptop', ServiceLaptop):
@@ -429,7 +429,7 @@ class TheNewHelperStarts(HandOver):
             self.back_to_a('cut off')
 
     def test_while_an_update_that_had_begun_cannot_be_gone_back_from_no_request_is_taken(self):
-        """This laptop has no files of 0.1.1 to go back to. The going back itself is in test_update.py."""
+        """This computer has no files of 0.1.1 to go back to. The going back itself is in test_update.py."""
         self.put(f'{HELPERS}/begun.json', '{}')
         self.put(f'{HELPERS}/hand-over.json', '{"to": "0.1.2", "why": "update", "started": true, "putBack": true}')
         self.in_a_minute(self.ask)

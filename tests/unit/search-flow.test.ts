@@ -1,7 +1,7 @@
-// Search Flow (#282, spec #279; GLOSSARY: Search Flow): the loose rule (the inherited isTextSearchMatch) decides what
-// stays in a title's list, the strict rule (the quick check's right-title rule, ported) only sorts: a Source that
-// passes strict is sure, one the loose rule keeps alone is maybe. Both copies of the strict rule (this one and
-// the quick check's) are tested on one shared table of real release names, tests/fixtures/release-names/.
+// Search Flow: the loose rule (the inherited isTextSearchMatch) decides what
+// stays in a title's list, the strict rule only sorts: a Source that
+// passes strict is sure, one the loose rule keeps alone is maybe. The strict rule is tested on a shared table of real
+// release names, tests/fixtures/release-names/.
 // Run: npm run test:unit
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -30,7 +30,7 @@ function titleOf(row: Row): FlowTitle {
     : { type: 'series', name: row.label, otherNames, aired: row.date };
 }
 
-test('the strict rule gives every row of the shared table the answer the quick check gives it', () => {
+test('the strict rule gives every row of the shared table its answer', () => {
   const rows = table();
   assert.ok(rows.length >= 60, 'the table holds the real release names');
   for (const row of rows) {
@@ -100,7 +100,7 @@ async function fakeIndexer(byName: string[], byId: string[]) {
 }
 
 test('a list from an indexer asked by name and by ID keeps every loose match, marks each sure or maybe with why, and the Play entry tries sure first', async () => {
-  // Release names of Joker (2019) from the store's recordings, and two of other films an answer may hold.
+  // Real release names of Joker (2019), and two of other films an answer may hold.
   const geneMige = 'Joker 2019 1080p BluRay x264-GeneMige';
   const nlSubs = 'Joker 1080p WEB-DL DD5.1 H264 (2019) NL Subs'; // the obscure one: the year after the video tags
   const cobolJob = 'Inception.The.Cobol.Job.2010.1080p.BDRip.x264.AC3-ViSiON';
@@ -135,7 +135,7 @@ test('a list from an indexer asked by name and by ID keeps every loose match, ma
   }
 });
 
-// --------------------------------------------------------------------------- extra proof (#286)
+// --------------------------------------------------------------------------- extra proof
 
 /** A row of the table as a Source of a title's list, with what Kaiju Search knows of it. */
 function source(r: Row, more: Record<string, unknown> = {}) {
@@ -163,7 +163,7 @@ test('a maybe that fits another TMDB/TVDB name of the title is sure; without tha
 
 test('a maybe the size of a sure Source in the list (the same upload under another name) is sure; another size stays a maybe', () => {
   const joker = row('Joker 1080p WEB-DL DD5.1 H264 (2019) NL Subs', 'Joker');
-  // A real release name of the store's recordings, as another indexer lists it.
+  // A real release name, as another indexer lists it.
   const sure = { title: 'Joker 2019 1080p BluRay x264-GeneMige', indexerName: 'Other', size: 2_147_483_648 };
   const [, same] = markSources([sure, source(joker, { size: 2_147_483_648 })], titleOf(joker));
   assert.deepEqual([same.flow, same.proof, same.flowWhy], ['sure', 'size',
@@ -190,11 +190,11 @@ test('a maybe whose NZB holds a video file that fits the title is sure; a file t
   assert.equal(videoProof(sure, 'Joker.2019.1080p.WEB-DL.DD5.1.H264.mkv', titleOf(joker)), undefined, 'a sure Source needs no proof');
 });
 
-// --------------------------------------------------------------------------- a number after a subtitle name (#535)
+// --------------------------------------------------------------------------- a number after a subtitle name
 
 /** Ah! My Goddess (the 2005 series) S01E18 as Kaiju Search's search context holds it: TVDB holds the sequel (2006) as
  *  the show's season 2, so it gives the sequel's names, "Ah! My Goddess: Flights of Fancy" and "Aa! Megami-sama!
- *  Sorezore no Tsubasa", as the show's own other names, tagged as the title lookup tags them (spec #530). */
+ *  Sorezore no Tsubasa", as the show's own other names, tagged as the title lookup tags them. */
 const goddess = {
   type: 'series', title: 'Ah! My Goddess', season: 1, episode: 18, absoluteEpisodeNumber: 18,
   otherNames: {
@@ -208,10 +208,10 @@ const goddess = {
   },
   animeNumbers: { absolute: 18 },
 };
-/** The second series' episode 18, the wrong-season release of the full check of 2026-12-03 (spec #530). */
+/** The second series' episode 18, a wrong-season release. */
 const darkflix = 'Ah.My.Goddess.Flights.Of.Fancy.E18.iNTERNAL.DVDRip.x264-DARKFLiX';
 
-test('a release whose number follows only a subtitle name of the title is kept, as a maybe whose why names that name (#535)', () => {
+test('a release whose number follows only a subtitle name of the title is kept, as a maybe whose why names that name', () => {
   const title = flowTitleOf(goddess);
   assert.ok(withFlowTitle(title, () => nameKeeps(goddess.title, darkflix)), 'the searchers keep what a subtitle name and the number find');
   const [m] = markSources([{ title: darkflix, size: 203_427_316, foundBy: ['name:tvdb:absolute "Aa! Megami-sama! Sorezore no Tsubasa"'] }], title);
@@ -223,7 +223,7 @@ test('a release whose number follows only a subtitle name of the title is kept, 
   assert.match(t.flowWhy, /"Aa! Megami-sama! Sorezore no Tsubasa", a subtitle name/);
 });
 
-test('a number after a plain other name proves as before: a fansub name under it is sure (#535)', () => {
+test('a number after a plain other name proves as before: a fansub name under it is sure', () => {
   const [plain] = markSources([{ title: '[Group] Aa! Megami-sama! - 18 (DVD 480p)' }], flowTitleOf(goddess));
   assert.deepEqual([plain.flow, plain.proof], ['sure', 'episode number'], plain.flowWhy);
   // A main name with a subtitle is no other name: the plain romaji under it proves, and so does the main name, though it
@@ -244,7 +244,7 @@ test('a number after a plain other name proves as before: a fansub name under it
   assert.deepEqual([main.flow, main.proof], ['sure', 'episode number'], main.flowWhy);
 });
 
-test('Search memory\'s number proof under a subtitle name proves nothing; under a plain name it proves (#535)', () => {
+test('Search memory\'s number proof under a subtitle name proves nothing; under a plain name it proves', () => {
   const remembered = (name: string, from: 'tvdb' | 'manami') =>
     flowTitleOf({ ...goddess, remembered: { way: { name, from, numbering: 'absolute' as const } } });
   const bySubtitle = remembered('Ah! My Goddess: Flights of Fancy', 'tvdb');

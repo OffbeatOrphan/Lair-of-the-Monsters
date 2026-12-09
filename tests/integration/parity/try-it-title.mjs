@@ -1,7 +1,7 @@
-// Try it's title in the play-time world (#391): its Sources offered on the fake indexer, and Try it asked through
+// Try it's title in the play-time world: its Sources offered on the fake indexer, and Try it asked through
 // setup's route. Shared by try-it.mjs and try-it-slow.mjs.
 
-/** Try it's title (GLOSSARY Try it, #391 answer 24). */
+/** Try it's title. */
 export const MARIO = { imdbId: 'tt6718170', name: 'The Super Mario Bros. Movie', year: '2023' };
 const GB = 1024 ** 3;
 
@@ -11,7 +11,7 @@ let scenarioNo = 0;
 
 /**
  * Offer Try it's title on the fake indexer, in list order (same quality, sizes going down from `top` GB, so Codename: Kaiju's
- * sort keeps it, each too small to be the Gemini of the one above, #658). Each spec: { kind: 'healthy' | 'dead' (articles missing: fails its Health check) | 'rejected' (passes
+ * sort keeps it, each too small to be the Gemini of the one above). Each spec: { kind: 'healthy' | 'dead' (articles missing: fails its Health check) | 'rejected' (passes
  * its check, AltMount fails its import) | 'refused' (on an indexer that refuses every grab: its own link), maybe?: a
  * maybe of Search Flow (`-CE` between the name and the year), title?: its release name, for a second upload of one }. Tags are the scenario's own, so no scenario meets
  * another's dead or ready marks.

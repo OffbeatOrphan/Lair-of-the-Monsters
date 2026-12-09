@@ -1,11 +1,11 @@
 /**
- * "Forgot your login?" (owner, 2026-12-01, the review round of spec #323): a locked-out viewer proves they own this
+ * "Forgot your login?": a locked-out viewer proves they own this
  * Codename: Kaiju and sets a new login (or turns sign-in off). The settings are never touched. Three proofs:
  *   - the recovery key, shown once when a login is made (stored hashed, src/auth/auth.ts);
  *   - the password of any Usenet provider Codename: Kaiju holds (main or block/backup, switched on or not);
  *   - the last resort: a one-time code Codename: Kaiju writes to config/reset-code.txt and its log, valid 15 minutes and once,
  *     so it only works for someone who can open the config folder. A new press replaces it.
- * Wrong answers are said in words, with no limit on tries (owner, 2026-12-01, #338).
+ * Wrong answers are said in words, with no limit on tries.
  */
 
 import fs from 'fs';
@@ -14,7 +14,7 @@ import crypto from 'crypto';
 import { CONFIG_DIR, normaliseCode, randomCode, recoveryKeyMatches } from './auth.js';
 
 export const RESET_CODE_FILE = path.join(CONFIG_DIR, 'reset-code.txt');
-/** How long a one-time code works (owner, 2026-12-01). */
+/** How long a one-time code works. */
 export const CODE_LIFETIME_MS = 15 * 60_000;
 
 export type ProofKind = 'recovery-key' | 'provider-password' | 'code';

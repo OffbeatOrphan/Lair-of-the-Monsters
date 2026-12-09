@@ -1,4 +1,4 @@
-// The backup indexers' suites (backup-indexers.mjs, #448; backup-on-failure.mjs, #537): films offered on the play-time
+// The backup indexers' suites (backup-indexers.mjs; backup-on-failure.mjs): films offered on the play-time
 // world's two indexers, the first one the suite's and the second one (`Second`) switched to a backup or not.
 import assert from 'node:assert/strict';
 
@@ -11,18 +11,18 @@ export const entryTitle = s => JSON.parse(Buffer.from(new URL(s.url).searchParam
 export const listed = streams => streams.filter(s => !isPlayEntry(s)).map(entryTitle).sort();
 
 /**
- * Films numbered from `firstImdb` on. offerFilm(w, name, firstSpecs, backupSpecs): a new film `Codename: Kaiju Backup <name>`
+ * Films numbered from `firstImdb` on. offerFilm(w, name, firstSpecs, backupSpecs): a new film `Codename Kaiju Backup <name>`
  * (2026), its Sources on the suite's indexer (`first`) and on the second one (`backup`). Each spec: { tag, dead? }; a
  * tag ending in `-CE` makes a maybe (`CE` between the name and the year), any other a sure Source; `dead`: its articles
  * are missing, so its Health check blocks it. Sizes go down in the order given, the first indexer's
- * first, each too small to be the Gemini of the one above (#658). Returns
+ * first, each too small to be the Gemini of the one above. Returns
  * { id, first: [...], backup: [...] }, each { tag, title, media, link, size }.
  */
 export function filmOffers(firstImdb) {
   let nextImdb = firstImdb;
   return function offerFilm(w, name, firstSpecs, backupSpecs) {
     const id = `tt${nextImdb++}`;
-    w.cinemeta.add(id, { name: `Codename: Kaiju Backup ${name}`, year: '2026' });
+    w.cinemeta.add(id, { name: `Codename Kaiju Backup ${name}`, year: '2026' });
     let i = 0;
     const make = spec => {
       const group = spec.tag.endsWith('-CE') ? `${name}-CE` : name;

@@ -18,7 +18,7 @@ export interface NewznabParsedResponse {
   results: NZBSearchResult[];
   total?: number;    // from <newznab:response total="...">
   offset?: number;   // from <newznab:response offset="...">
-  apiLimits?: ApiLimits; // from <newznab:apilimits>, when the indexer reports its day's use (#330)
+  apiLimits?: ApiLimits; // from <newznab:apilimits>, when the indexer reports its day's use
 }
 
 /** The day's use an indexer reports in a search reply: searches (api) and NZB downloads (grab), each with its limit. */
@@ -42,8 +42,7 @@ function apiLimitsOf(channel: any): ApiLimits | undefined {
 
 /**
  * A Newznab error reply, `<error code="100" description="Incorrect user credentials"/>`. Indexers send one with HTTP 200
- * for a wrong or reset key, a reached limit and the like, so it is a failed request, never "no results" (spec #323's
- * second review, item 4).
+ * for a wrong or reset key, a reached limit and the like, so it is a failed request, never "no results".
  */
 export class NewznabErrorReply extends Error {
   constructor(readonly code: string, readonly description: string) {

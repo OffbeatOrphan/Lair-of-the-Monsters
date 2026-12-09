@@ -1,7 +1,7 @@
 /**
- * Process trace (#249): what the whole Node process did while one piece of work ran, for its step line.
+ * Process trace: what the whole Node process did while one piece of work ran, for its step line.
  *
- * A warm list's own work got slower in #219 by the same factor in every step, which points at the process (CPU,
+ * A warm list's own work once got slower by the same factor in every step, which points at the process (CPU,
  * garbage collection, a busy event loop), not at the list's code. A trace measures that process around the work:
  * CPU time, garbage-collection pauses, event-loop delay and use, heap. Everything here is the whole process, so other
  * work running at the same time (a Head start, a play) shows in it; that is the point.

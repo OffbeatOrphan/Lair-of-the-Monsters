@@ -5,7 +5,7 @@
  *  - stripBareArchiveParts: drops non-release entries (par2/rar/nzb/etc.)
  *  - deduplicateByUrl: removes entries that share a download URL
  *
- * The same upload on several indexers is one Release, merged by Kaiju Search (`mergeReleases`, #299), which replaced
+ * The same upload on several indexers is one Release, merged by Kaiju Search (`mergeReleases`), which replaced
  * the priority dedup.
  */
 
@@ -70,7 +70,7 @@ export function deduplicateByIndexerContent(allResults: any[]): any[] {
 }
 
 /** One release of one indexer, whatever link or date format it came with (deduplicateByIndexerContent's key; Kaiju
- *  Search's merge uses it too, #285). */
+ *  Search's merge uses it too). */
 export function indexerContentKey(r: { indexerName?: string; title?: string; size?: number; pubDate?: string }): string {
   const pubMs = r.pubDate ? Date.parse(r.pubDate) : 0;
   const pubKey = isNaN(pubMs) ? (r.pubDate || '') : pubMs;

@@ -33,7 +33,7 @@ function consensusSearchIp(preIp: string | undefined, postIp: string | undefined
   return undefined;
 }
 
-/** The categories of a film's last search (#345): Movies, and TV > Anime, where anime groups post films too. */
+/** The categories of a film's last search: Movies, and TV > Anime, where anime groups post films too. */
 export const YEARLESS_FILM_CATEGORIES = '2000,5070';
 
 /** A failed request in words: the indexer's error reply, its HTTP answer, or why it couldn't be reached. */
@@ -46,7 +46,7 @@ function failureWords(error: any): string {
 
 export class UsenetSearcher {
   public timedOut = false;
-  /** A request of this search got no answer: it timed out or failed (Search memory, r2-3). */
+  /** A request of this search got no answer: it timed out or failed (Search memory). */
   private unanswered = false;
   /** Requests whose reply was read, and why the first failed request failed. */
   private answered = 0;
@@ -54,7 +54,7 @@ export class UsenetSearcher {
 
   constructor(private indexer: UsenetIndexer) {}
 
-  /** A request of this search got no answer (Search memory's miss, r2-3): true when it timed out, false when it failed. */
+  /** A request of this search got no answer (Search memory's miss): true when it timed out, false when it failed. */
   private missedAnswer(error: { code?: string }): boolean {
     this.unanswered = true;
     if (error?.code !== 'ECONNABORTED') return false;
@@ -63,13 +63,13 @@ export class UsenetSearcher {
   }
 
   /** Whether every request of this search was answered (none timed out or failed): only then did a way that found
-   *  nothing miss, so Search memory forgets it (r2-3). */
+   *  nothing miss, so Search memory forgets it. */
   allAnswered(): boolean {
     return !this.timedOut && !this.unanswered;
   }
 
   /** Whether a request of this search was answered: an indexer none of whose requests was (an error, "limit reached",
-   *  a timeout) gave Kaiju Search no answer (backup indexers, #448). */
+   *  a timeout) gave Kaiju Search no answer (backup indexers). */
   answeredAny(): boolean {
     return this.answered > 0;
   }
@@ -78,7 +78,7 @@ export class UsenetSearcher {
    * Why this indexer's search failed, in words, when it did: none of its requests was answered and one got an error (an
    * error reply such as a reset key's, an HTTP error, no connection). Undefined when one was answered, or when it only
    * timed out (`timedOut`). The orchestrator keeps it as the indexer's last search, which Status and the Indexers page
-   * read (spec #323's second review, item 4: these errors were swallowed as "no results").
+   * read (these errors were once swallowed as "no results").
    */
   failure(): string | undefined {
     return this.answered === 0 ? this.firstFailure : undefined;
@@ -88,7 +88,7 @@ export class UsenetSearcher {
     this.firstFailure ??= failureWords(error);
   }
 
-  /** A search reply's releases. The day's use the indexer reports in it is kept for the Indexers page (#330). */
+  /** A search reply's releases. The day's use the indexer reports in it is kept for the Indexers page. */
   private async parseReply(xml: string) {
     let parsed;
     try {
@@ -120,8 +120,8 @@ export class UsenetSearcher {
   }
 
   async search(query: string, category?: string, paginationOverride?: { enabled: boolean; maxPages: number }): Promise<NZBSearchResult[]> {
-    // Every name query leaves for the indexer here, and only in Latin letters (rules.md "Names are searched in Latin
-    // letters only"): one with another script's letter is dropped, with a step line naming it.
+    // Every name query leaves for the indexer here, and only in Latin letters: one
+    // with another script's letter is dropped, with a step line naming it.
     if (!inLatinLetters(query)) {
       logStep({ step: 'search', ms: 0, source: this.indexer.name, never_asked: query, why: 'not in Latin letters' });
       return [];
@@ -233,7 +233,7 @@ export class UsenetSearcher {
 
   private async askMovie(imdbId: string, title: string, year?: string, country?: string, externalId?: { idParam: string; idValue: string }, searchMethod?: string, additionalTitles?: string[], titleYear?: string): Promise<NZBSearchResult[]> {
     try {
-      const method = searchMethod || 'imdb'; // Kaiju Search (#285) names the way of every query
+      const method = searchMethod || 'imdb'; // Kaiju Search names the way of every query
 
       // Text-based search
       if (method === 'text') {
@@ -357,7 +357,7 @@ export class UsenetSearcher {
   }
 
   /**
-   * A film's last search (#345), asked only when its movie search found nothing: its main name (`mainName`) with no
+   * A film's last search, asked only when its movie search found nothing: its main name (`mainName`) with no
    * year, in Movies (2000) and TV > Anime (5070), where anime groups post a film with no year and no IMDb id. One
    * request: no further pages, whatever the indexer's pagination. Kept: what the name filters keep, and a release the
    * yearless film rule fits (`yearlessFilmKeeps`).
@@ -392,14 +392,14 @@ export class UsenetSearcher {
     options?: { numberingScheme?: 'seasonal' | 'absolute' | 'number' | 'date'; absoluteEp?: number; airedDate?: string; includePacks?: boolean },
   ): Promise<NZBSearchResult[]> {
     try {
-      const method = searchMethod || 'imdb'; // Kaiju Search (#285) names the way of every query
+      const method = searchMethod || 'imdb'; // Kaiju Search names the way of every query
 
       // Text-based search
       if (method === 'text') {
         const s = season.toString().padStart(2, '0');
         const e = episode.toString().padStart(2, '0');
         const isAbsolute = options?.numberingScheme === 'absolute' && options.absoluteEp !== undefined;
-        // An anime's episode by its number alone, as fansubs name it ("One Piece - 1071"; #384): asked "Title 1071".
+        // An anime's episode by its number alone, as fansubs name it ("One Piece - 1071"): asked "Title 1071".
         const isNumber = options?.numberingScheme === 'number' && options.absoluteEp !== undefined;
         // Date-numbered query: substitute YYYY.MM.DD for SxxExx. Used by the
         // alias fallback when TVDB has an aired date and releases are dated

@@ -1,6 +1,6 @@
 /**
- * Built-in AltMount (#325, ADR 0011). With ALTMOUNT_BUILT_IN on, Codename: Kaiju's compose file runs AltMount beside it
- * and Codename: Kaiju sets it up through AltMount's own HTTP API (calls proved against a real v0.4.0 in #325):
+ * Built-in AltMount. With ALTMOUNT_BUILT_IN on, Codename: Kaiju's compose file runs AltMount beside it
+ * and Codename: Kaiju sets it up through AltMount's own HTTP API (calls proved against a real v0.4.0):
  * - registers AltMount's only user (`POST /api/auth/register`, public while AltMount has no users) with a password
  *   Codename: Kaiju generates and keeps in config.json (`altmountBuiltIn`);
  * - logs in (`POST /api/auth/login`; the token comes only as a `JWT` cookie) and keeps the user's API key
@@ -24,8 +24,8 @@ export const ALTMOUNT_DEFAULT_CONNECTIONS = 20;
 
 /**
  * AltMount's max_connections: the plan's connections less what Codename: Kaiju's own checks may hold at once (their cap, 8
- * unless set), so the two together stay within the plan (rules.md, "Connection caps"; spec #323's second review, item
- * 6). Never under 1. A plan no bigger than the cap can't keep the rule; how to split one is the owner's to say.
+ * unless set), so the two together stay within the plan. Never under 1. A plan no bigger than the cap can't keep the rule: AltMount
+ * then gets 1.
  */
 function altmountConnections(plan: number | undefined): number {
   return Math.max(1, (plan && plan > 0 ? plan : ALTMOUNT_DEFAULT_CONNECTIONS) - healthCheckConnectionCap());

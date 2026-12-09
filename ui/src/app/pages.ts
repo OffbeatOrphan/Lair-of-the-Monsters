@@ -1,4 +1,4 @@
-// Every page of the settings app with its address (spec #323 "Pages and what each holds"). The server answers each
+// Every page of the settings app with its address. The server answers each
 // address with the app (src/uiPages.ts holds the same first path segments); the browser test loads every one.
 
 export type PageId = 'status' | 'indexers' | 'usenet' | 'results' | 'playback' | 'install' | 'account';

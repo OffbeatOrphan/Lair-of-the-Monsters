@@ -1,4 +1,4 @@
-// The title lookups' keys (#327): which are saved, and each key's Save and test. The server never sends a key back.
+// The title lookups' keys: which are saved, and each key's Save and test. The server never sends a key back.
 import { api } from '@/lib/api';
 import type { Step } from '@/components/Steps';
 

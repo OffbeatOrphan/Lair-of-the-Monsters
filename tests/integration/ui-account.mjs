@@ -1,9 +1,9 @@
-// The Account page through a real browser (seam 1 of spec #323, #338): the real Codename: Kaiju server serves the built UI
+// The Account page through a real browser: the real Codename: Kaiju server serves the built UI
 // with its fakes on loopback (ui-world/world.mjs), and headless Chromium, as the viewer, changes the password on
 // /account and then signs in through the API with the old and the new one (the username change, sign-in on and off and
 // the resets are ui-login.mjs). Also: a wrong current password or two new passwords that differ say so by the form and
 // keep what was typed; a change Codename: Kaiju can't save changes nothing; a session signed in before the change, even in
-// the same second, is signed out; signed in, no overflow at the spec's five widths; signed out, the page asks to sign in (the app's sign-in, #326) and then offers the change; the credits TMDB's and TVDB's terms require show once, on Account only; and the
+// the same second, is signed out; signed in, no overflow at five widths; signed out, the page asks to sign in (the app's sign-in) and then offers the change; the credits TMDB's and TVDB's terms require show once, on Account only; and the
 // signed-in page has zero axe violations and every control reached by Tab.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -42,7 +42,7 @@ try {
   const login = (username, password) => fetch(base + '/api/auth/login', {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username, password }),
   });
-  /** A browser signed in the way the settings app keeps a sign-in (the old app's `auth_token`, same origin). */
+  /** A browser signed in the way the settings app keeps a sign-in (the old settings app's `auth_token`, same origin). */
   const open = async ({ width = 1440, colorScheme = 'light', token } = {}) => {
     const ctx = await browser.newContext({ viewport: { width, height: width > 600 ? 900 : 844 }, colorScheme, reducedMotion: 'reduce' });
     if (token) await ctx.addInitScript((t) => { if (!sessionStorage.getItem('ck-test-seeded')) { localStorage.setItem('auth_token', t); sessionStorage.setItem('ck-test-seeded', '1'); } }, token);
@@ -84,7 +84,7 @@ try {
   await check('a session signed in before the change is signed out by it; the one that changed it stays in', async () => {
     const other = await open({ token: user.token });
     await other.page.getByText(`Signed in as ${user.username}`).waitFor();
-    // No wait: a session signed in earlier in the same second as the change is signed out too (r2 nit 7; a JWT's
+    // No wait: a session signed in earlier in the same second as the change is signed out too (a JWT's
     // `iat` is whole seconds, so the token carries the login's version).
     const mine = await open({ token: user.token });
     const f = form(mine.page);
@@ -121,7 +121,7 @@ try {
   });
 
   await check('a change Codename: Kaiju cannot save says "Not changed" and changes nothing: the old password still signs in and the session stays', async () => {
-    // r2 finding 1: the change went live in memory before the write failed, so "Not changed" signed the viewer out.
+    // The change never goes live in memory before the write succeeds, so "Not changed" never signs the viewer out.
     const { ctx, page } = await open({ token: user.token });
     const f = form(page);
     await f.current.fill(user.password);
@@ -160,7 +160,7 @@ try {
   });
 
   await check('two new passwords that differ, or one too short, say so and send nothing', async () => {
-    // Each case in a form of its own (#589): after a failed Save, react-hook-form focuses the wrong field once more from
+    // Each case in a form of its own: after a failed Save, react-hook-form focuses the wrong field once more from
     // a timer. Run late, between `fill`'s focus and its typing, it put the next password in the other field.
     for (const { next, again, says } of [
       { next: 'synthetic-password-5', again: 'synthetic-password-6', says: 'The two new passwords differ.' },
@@ -219,7 +219,7 @@ try {
     await ctx.close();
   });
 
-  await check('the search box finds the password and the credits, and choosing each lands on it (#339\'s entries)', async () => {
+  await check('the search box finds the password and the credits, and choosing each lands on it (the search box\'s entries)', async () => {
     const { ctx, page } = await open({ token: user.token });
     await page.goto(base + '/status');
     await page.locator('main h1').filter({ hasText: 'Status' }).waitFor();

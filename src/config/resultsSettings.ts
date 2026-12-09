@@ -1,10 +1,10 @@
-// The Results settings (#336, spec #323): one set of three, kept in `filters` under their old names so an old config
+// The Results settings: one set of three, kept in `filters` under their old names so an old config
 // keeps them as they are:
 //  - which resolutions to show: `enabledPriorities.resolution` (a resolution set to false is hidden)
 //  - what to prefer, in order: `sortOrder`, the five keys below
 //  - how many entries per resolution: `maxStreamsPerResolution` (absent: no limit)
 // Everything else an old config or an old page's save holds goes: the movie and TV overrides, the regex rules and the
-// SEL scoring (on the archive tag named in #336's report), the other filters, sorts and priority lists, and the
+// SEL scoring (on an archive tag), the other filters, sorts and priority lists, and the
 // remake, multi-episode, packs and editions switches (fixed at today's behaviour). Runs at startup and on every save.
 
 /** What to prefer, by its key in `sortOrder`, in today's default order. */
@@ -34,7 +34,7 @@ function reduce(f: Filters): Record<string, unknown> {
   const hidden = Object.fromEntries(Object.entries(f.enabledPriorities?.resolution ?? {}).filter(([r, v]) => v === false && RESOLUTIONS.includes(r)));
   const out: Record<string, unknown> = { sortOrder, enabledPriorities: { resolution: hidden } };
   const n = f.maxStreamsPerResolution;
-  // The old app's field had no top (r2): a number above the page's 50 becomes 50, so the startup fold and a save agree;
+  // The old settings app's field had no top: a number above the page's 50 becomes 50, so the startup fold and a save agree;
   // anything below 1 or not a number means no limit.
   if (typeof n === 'number' && n >= 1) out.maxStreamsPerResolution = Math.min(Math.floor(n), MAX_PER_RESOLUTION);
   return out;

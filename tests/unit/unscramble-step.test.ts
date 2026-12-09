@@ -1,4 +1,4 @@
-// The shared grab step (#45, ADR 0005): Unscramble runs on the health-check
+// The shared grab step: Unscramble runs on the health-check
 // providers after the grab, logs one line per prepare with the time taken,
 // never throws for the Source, and uses the settings as they are.
 // Run: npm run test:unit
@@ -57,8 +57,8 @@ test('when Unscramble cannot finish, the original goes up and the reason and ms 
   assert.match(logs, /Unscramble skipped \(not-rar5, 5 parts, \d+ ms\)/);
 });
 
-test('a part\'s first article missing: nothing goes up, a Source failure (dead), the step line says missing-article (#403)', async () => {
-  // ADR 0005, amended for #403: the set can never be put in order, and AltMount refuses its original as it does every
+test('a part\'s first article missing: nothing goes up, a Source failure (dead), the step line says missing-article', async () => {
+  // The set can never be put in order, and AltMount refuses its original as it does every
   // Scrambled RAR set, a refusal that marked it dead anyway after a wasted import.
   const set = scrambledRarSet({ base: 'stepmissing', parts: 5 });
   set.articles.delete(set.parts[0].firstId);
@@ -77,8 +77,8 @@ test('a part\'s first article missing: nothing goes up, a Source failure (dead),
 });
 
 /**
- * Run the grab step on the set's NZB with `news` as the only provider, the dev switch on unless `dev` is false (#280:
- * a diagnostic field is written only with it on): what it threw, and its unscramble step lines.
+ * Run the grab step on the set's NZB with `news` as the only provider, the dev switch on unless `dev` is false (a
+ * diagnostic field is written only with it on): what it threw, and its unscramble step lines.
  */
 async function grabOf(set: { nzb: string }, news: { provider(): unknown }, { dev = true } = {}) {
   useProviders([news.provider()]);
@@ -95,19 +95,19 @@ async function grabOf(set: { nzb: string }, news: { provider(): unknown }, { dev
   }
 }
 
-test('the unscramble step line names the read that failed: the part and the news server\'s answer (#403)', async () => {
+test('the unscramble step line names the read that failed: the part and the news server\'s answer', async () => {
   const set = scrambledRarSet({ base: 'stepwhy', parts: 5 });
   set.articles.delete(set.parts[2].firstId);
   const news = await startFakeNntp({ articles: set.articles });
   servers.push(news);
   const { unscrambles } = await grabOf(set, news);
   assert.deepEqual(unscrambles.map(r => [r.result, r.why]), [['missing-article', `${set.parts[2].name}: Fake News: 430 no such article`]]);
-  // With the dev switch off the line is a release's (#280): no why.
+  // With the dev switch off the line is a release's: no why.
   const { unscrambles: release } = await grabOf(set, news, { dev: false });
   assert.deepEqual(release.map(r => [r.result, 'why' in r]), [['missing-article', false]]);
 });
 
-test('only a 430 is a missing article: another answer is a read-error, retried once, not a Source failure (#403)', async () => {
+test('only a 430 is a missing article: another answer is a read-error, retried once, not a Source failure', async () => {
   // RFC 3977: 430 is "no article with that message-id"; '403 internal fault' says the read failed, not the article.
   const set = scrambledRarSet({ base: 'step403', parts: 5 });
   const news = await startFakeNntp({ articles: set.articles });
@@ -121,7 +121,7 @@ test('only a 430 is a missing article: another answer is a read-error, retried o
   ]);
 });
 
-test('a first article with no data is missing-article: nothing goes up, a Source failure (#403)', async () => {
+test('a first article with no data is missing-article: nothing goes up, a Source failure', async () => {
   // 222 and an empty body (AltMount's "First segment has no data"): it cannot give its volume's header.
   const set = scrambledRarSet({ base: 'stepnodata', parts: 5 });
   const news = await startFakeNntp({ articles: set.articles });
@@ -132,7 +132,7 @@ test('a first article with no data is missing-article: nothing goes up, a Source
   assert.deepEqual(unscrambles.map(r => [r.result, r.why]), [['missing-article', `${set.parts[3].name}: Fake News: no data`]]);
 });
 
-test('a missing first article is named so when another part\'s read failed first, and is not retried (#403)', async () => {
+test('a missing first article is named so when another part\'s read failed first, and is not retried', async () => {
   // The first part's connection is dropped (a read-error) before the missing article is read: the read goes on and
   // the result is the fact, missing-article, with no retry.
   const set = scrambledRarSet({ base: 'stepboth', parts: 6 });
@@ -178,7 +178,7 @@ test('a plain Source is not logged as skipped', async () => {
   assert.doesNotMatch(logs, /Unscrambl/);
 });
 
-// Step timing (#61): the grab and Unscramble each log one step line per prepare (stepRecs, above).
+// Step timing: the grab and Unscramble each log one step line per prepare (stepRecs, above).
 
 test('the grab logs one nzb_fetch line and Unscramble one unscramble line with its answer', async () => {
   const set = scrambledRarSet({ base: 'steptime', parts: 5 });
@@ -205,7 +205,7 @@ test('a plain NZB logs unscramble with the not-scrambled answer; a skip logs its
   assert.deepEqual(stepRecs(logs).filter(r => r.step === 'unscramble').map(r => r.result), ['no-provider']);
 });
 
-test('a 7z set goes up as it is, its step line says not-scrambled, and no article is read (#193)', async () => {
+test('a 7z set goes up as it is, its step line says not-scrambled, and no article is read', async () => {
   const set = sevenZipSet();
   const news = await startFakeNntp({ articles: set.articles });
   servers.push(news);

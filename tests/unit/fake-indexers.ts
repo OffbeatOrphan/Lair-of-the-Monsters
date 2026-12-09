@@ -1,4 +1,4 @@
-// Fake Newznab indexers for the Kaiju Search tests (Releases #299, the list deadline #301): each answers a name search
+// Fake Newznab indexers for the Kaiju Search tests (Releases, the list deadline): each answers a name search
 // with a set answer (a real one from tests/fixtures/indexer-answers/, or one built with `rss`), and
 // every other query with an empty answer. `delayMs` makes one slow, as DrunkenSlug is beside NinjaCentral, or holds it.
 import http from 'node:http';
@@ -12,7 +12,7 @@ const EMPTY = `<?xml version="1.0"?><rss version="2.0" xmlns:newznab="http://www
 /** A fake indexer that answers every name search with `body` (`@@STANDIN@@` becomes its own address, as the
  *  stand-in served it), `delayMs` after it was asked (`Infinity`: held until `release()`), and every other query with
  *  an empty answer at once. `answered()` says whether it has answered a name search yet, so a test orders events by
- *  it instead of by the clock (#354). */
+ *  it instead of by the clock. */
 function fakeIndexer(body: string, delayMs = 0) {
   const held: (() => void)[] = [];
   let answered = 0;
@@ -55,13 +55,13 @@ export async function quiet<T>(fn: () => Promise<T>): Promise<T> {
 
 const saved = { indexers: configData.indexers, searchConfig: configData.searchConfig, devDiagnostics: configData.devDiagnostics };
 after(() => Object.assign(configData, saved));
-/** The settings every Kaiju Search test starts from: Newznab, no title lookup keys (the search switches are fixed, #335). */
+/** The settings every Kaiju Search test starts from: Newznab, no title lookup keys (the search switches are fixed). */
 export function plainSettings(): void {
   configData.searchConfig = {};
   configData.devDiagnostics = false;
 }
 
-/** Two indexers, NinjaCentral first (the owner's order), each asked by name only; `slugDelayMs` makes DrunkenSlug
+/** Two indexers, NinjaCentral first, each asked by name only; `slugDelayMs` makes DrunkenSlug
  *  answer its name search that long after it was asked (`Infinity`: held until its `release()`). Returns DrunkenSlug's
  *  `answered()` and `release()`. */
 export async function twoIndexers(ninja: string, slug: string, slugDelayMs = 0) {

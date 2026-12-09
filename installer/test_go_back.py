@@ -1,5 +1,5 @@
-"""Tests for going back by hand, the helper's side (#581, spec #574, "Going back by hand"), on test_update.py's stand-in
-laptop: Codename: Kaiju's "go back", left after a real update there from A to B, with the helpers and the rescue program running.
+"""Tests for going back by hand, the helper's side, on test_update.py's stand-in
+computer: Codename: Kaiju's "go back", left after a real update there from A to B, with the helpers and the rescue program running.
     python3 -I -m unittest discover -s installer -p 'test_go_back.py'
 """
 import contextlib
@@ -21,7 +21,7 @@ MINE = ('.env', 'config/config.json', 'altmount/altmount.db')
 
 
 class GoBack(Update):
-    """A laptop updated from 0.1.1 (A) to 0.1.2 (B), whose user then changed a setting and whose AltMount moved on."""
+    """A computer updated from 0.1.1 (A) to 0.1.2 (B), whose user then changed a setting and whose AltMount moved on."""
 
     AS_COPY = Update.COPY
     PROGRAM = B
@@ -332,7 +332,7 @@ class AsHelper(GoBack):
     """A passed, so it keeps running, whatever its helper does."""
 
     def old(self, program):
-        """A's helper, as the laptop kept it in before/."""
+        """A's helper, as the computer kept it in before/."""
         self.put(f'{HELPERS}/before/codename_kaiju.py', program.decode())
         self.a_now['codename_kaiju.py'] = program
 

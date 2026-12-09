@@ -1,5 +1,5 @@
 /**
- * The Status page's connections (spec #323 "Status data", #329): AltMount, the Usenet provider, the indexers and the
+ * The Status page's connections: AltMount, the Usenet provider, the indexers and the
  * title lookups, each with its state in words and when it was last checked.
  *
  * A check asks each one the cheapest question that proves it answers: AltMount's own reachability check, a login to the
@@ -69,7 +69,7 @@ async function checkProvider(): Promise<Connections['provider']> {
   }
 }
 
-/** An indexer was changed (a new key, switched, removed) on the Indexers page (#330): the next read of the
+/** An indexer was changed (a new key, switched, removed) on the Indexers page: the next read of the
  *  connections checks again instead of showing the last minute's check. */
 export function noteIndexerChanged(): void {
   last = null;

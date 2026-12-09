@@ -1,9 +1,9 @@
-// AltMount built in (#325, ADR 0011): with ALTMOUNT_BUILT_IN on, Codename: Kaiju sets its AltMount up through AltMount's API.
+// AltMount built in: with ALTMOUNT_BUILT_IN on, Codename: Kaiju sets its AltMount up through AltMount's API.
 // First start registers AltMount's one user with a generated password Codename: Kaiju keeps, keeps the user's API key,
 // switches the Stremio integration on, and writes the Usenet provider once Codename: Kaiju has one; a second start changes
 // nothing; a provider change, through the route the settings app saves with or made while Codename: Kaiju was stopped,
-// reaches AltMount. In a check's order: Codename: Kaiju starts before anything listens on AltMount's address (compose starts
-// both at once). Without the switch Codename: Kaiju never calls AltMount's setup routes (the test copies' own AltMount).
+// reaches AltMount. In a real start's order: Codename: Kaiju starts before anything listens on AltMount's address (compose starts
+// both at once). Without the switch Codename: Kaiju never calls AltMount's setup routes (an AltMount of one's own).
 // The real server process (dist/server.js) on its own config; AltMount is a stateful fake on loopback.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -33,11 +33,11 @@ const until = async (what, ok, ms = 60_000) => {
 const configFile = root + '/config/config.json';
 const saved = () => { try { return JSON.parse(fs.readFileSync(configFile, 'utf8')); } catch { return null; } };
 
-let app, out = '', kf = '';
+let app, out = '', kaiju = '';
 const startServer = async env => {
   out = '';
   const port = await freePort();
-  kf = `http://127.0.0.1:${port}`;
+  kaiju = `http://127.0.0.1:${port}`;
   app = spawn(process.execPath, [root + '/dist/server.js'], { cwd: root, env: { ...process.env, PORT: String(port), ...env }, stdio: ['ignore', 'pipe', 'pipe'] });
   app.stdout.on('data', d => { out += d; });
   app.stderr.on('data', d => { out += d; });
@@ -52,7 +52,7 @@ const stopServer = async () => {
 };
 let token = '';
 const call = async (method, path, body) => {
-  const r = await fetch(kf + path, { method, headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: body ? JSON.stringify(body) : undefined });
+  const r = await fetch(kaiju + path, { method, headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: body ? JSON.stringify(body) : undefined });
   const text = await r.text();
   let json; try { json = JSON.parse(text); } catch { json = text; }
   return { status: r.status, json };
@@ -101,7 +101,7 @@ try {
     const p = fake.state.providers[0];
     assert.deepEqual({ host: p.host, port: p.port, username: p.username, password: p.password, tls: p.tls, enabled: p.enabled, is_backup_provider: p.is_backup_provider },
       { host: 'news.synthetic.invalid', port: 563, username: 'synthetic-user', password: 'synthetic-pass-1', tls: true, enabled: true, is_backup_provider: false });
-    // rules.md "Connection caps": Codename: Kaiju's checks may hold 8 of the plan's connections, so AltMount gets the rest.
+    // Connection caps: Codename: Kaiju's checks may hold 8 of the plan's connections, so AltMount gets the rest.
     // This provider names no plan; the Usenet form shows 20 for it.
     assert.equal(p.max_connections, 12, 'a plan of 20 less the 8 Codename: Kaiju\'s checks may hold');
   });

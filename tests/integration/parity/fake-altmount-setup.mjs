@@ -1,6 +1,6 @@
-// Stateful fake of the AltMount v0.4.0 API that Codename: Kaiju uses to set up its built-in AltMount (#325, ADR 0011):
+// Stateful fake of the AltMount v0.4.0 API that Codename: Kaiju uses to set up its built-in AltMount:
 // first-start registration, login, the Stremio switch, the Usenet providers, and the stream route's key check.
-// Replies keep the layout of the real v0.4.0 replies captured in #325 (tests/fixtures/backends/altmount-v0.4.0-setup-*.json):
+// Replies keep the layout of the real v0.4.0 replies captured (tests/fixtures/backends/altmount-v0.4.0-setup-*.json):
 // every reply is `{ data, success: true }` or `{ error: { code, details, message }, success: false }`;
 // the login's token comes only as a `JWT` cookie, and only that cookie unlocks the config and provider routes;
 // `PATCH /api/config/stremio` reads `{ stremio: {...} }` (a bare `{ enabled }` is accepted and changes nothing);
@@ -68,7 +68,7 @@ export function createAltmountSetupFake() {
       const token = crypto.randomBytes(16).toString('hex');
       tokens.set(token, username);
       return ok(res, { user: userReply(user), message: 'Login successful' },
-        { 'Set-Cookie': `JWT=${token}; expires=Wed, 02 Dec 2026 02:18:19 GMT; domain=localhost; path=/; HttpOnly; SameSite=Lax` });
+        { 'Set-Cookie': `JWT=${token}; expires=Thu, 01 Jan 2099 00:00:00 GMT; domain=localhost; path=/; HttpOnly; SameSite=Lax` });
     }
     if (req.method === 'POST' && path === '/api/nzb/streams') {
       req.resume();

@@ -1,4 +1,4 @@
-// Setup's Try it is a showing with no Player (#391; GLOSSARY Try it, Pulse Hunt): in the play-time world
+// Setup's Try it is a showing with no Player, as a press of Pulse Hunt would be: in the play-time world
 // (parity/play-time-world.mjs), through setup's own route (`POST /api/setup/try`, mounted as server.ts mounts it), Try it
 // searches The Super Mario Bros. Movie (2023) on the fake indexer, hunts down the list the Player would get as a press of
 // Pulse Hunt does, hands the first healthy Source to fake AltMount and waits for its video. Each scenario offers its own
@@ -38,7 +38,7 @@ const scenarios = [
     },
   },
   {
-    id: 'two uploads of one release name, the first dead and the second played: Try it names the 2nd Source, the one that played (#617)',
+    id: 'two uploads of one release name, the first dead and the second played: Try it names the 2nd Source, the one that played',
     async run(w) {
       const title = 'The.Super.Mario.Bros.Movie.2023.2160p.WEB-DL.H265-TWICE';
       const [dead, second] = offerMario(w, [{ kind: 'dead', title }, { kind: 'healthy', title }]);
@@ -131,7 +131,7 @@ const scenarios = [
     },
   },
   {
-    id: 'the backups were not needed and the sure Source fails its check: Try it asks them, as Pulse Hunt does, and plays their Source (#537)',
+    id: 'the backups were not needed and the sure Source fails its check: Try it asks them, as Pulse Hunt does, and plays their Source',
     async run(w) {
       const [failing] = offerMario(w, [{ kind: 'dead' }]);
       const [backups] = offerMario({ backend: w.backend, indexer: w.second }, [{ kind: 'healthy' }]);
@@ -189,7 +189,7 @@ const scenarios = [
       const refused = offerMario({ backend: w.backend, indexer: w.refusing }, [{ kind: 'refused' }, { kind: 'refused' }], { top: 60 });
       const [played] = offerMario(w, [{ kind: 'healthy' }]);
       const before = w.refusing.grabbedTags.length;
-      // One Source at a time, a tuning number (#556: env, with the dev switch on): the second refused one is passed by.
+      // One Source at a time, a tuning number (env, with the dev switch on): the second refused one is passed by.
       const dev = w.configData.devDiagnostics;
       w.configData.devDiagnostics = true;
       process.env.PLAY_CANDIDATE_COUNT = '1';
@@ -255,7 +255,7 @@ const scenarios = [
       const lines = [];
       (await w.load('utils/stepTiming')).onStepLine(rec => lines.push(rec));
       const dev = w.configData.devDiagnostics;
-      w.configData.devDiagnostics = true; // the dev switch: a played line names the Source's flow and its video (#280)
+      w.configData.devDiagnostics = true; // the dev switch: a played line names the Source's flow and its video
       let r;
       try { r = await w.tryIt(); } finally { w.configData.devDiagnostics = dev; }
       assert.equal(r.json.played?.title, maybe.title, JSON.stringify(r.json));

@@ -1,7 +1,7 @@
-// The Indexers page (spec #323 "Indexers", #330; prototype K). Main column: your indexers, failing first, then the
-// title lookups (TMDB, and TVDB with its PIN). Rail: Add indexer (setup's preset search and manual entry, #327) level
+// The Indexers page. Main column: your indexers, failing first, then the
+// title lookups (TMDB, and TVDB with its PIN). Rail: Add indexer (setup's preset search and manual entry) level
 // with the table, and Advanced (the indexer proxy, closed) level with the title lookups. Below 1280px it is one column.
-// Codename: Kaiju searches only the indexers added here (ADR 0013).
+// Codename: Kaiju searches only the indexers added here.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Block, PageHead, row } from '@/components/layout';
 import { Button, StateLine, type Tone } from '@/components/form';
@@ -31,7 +31,7 @@ function Indexers({
   load: Load;
   now: number;
   removed: Removed[];
-  /** Why the last Remove didn't happen, in words (r2: it said nothing). */
+  /** Why the last Remove didn't happen, in words. */
   removeError: string | null;
   onSwitch: (ix: IndexerRow, on: boolean) => Promise<string | null>;
   onBackup: (ix: IndexerRow, on: boolean) => Promise<string | null>;

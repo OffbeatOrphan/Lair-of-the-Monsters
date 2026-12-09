@@ -1,5 +1,5 @@
-// A route that fails after an `await`, over HTTP (seam 2; spec #323's second review, item 2). Express 4 doesn't catch
-// the promise an async route returns, so such a failure was an unhandled rejection and Node ended Codename: Kaiju, plays in
+// A route that fails after an `await`, over HTTP. Express 4 doesn't catch
+// the promise an async route returns, so such a failure would be an unhandled rejection and Node would end Codename: Kaiju, plays in
 // flight and all. Each check starts its own server and makes one route fail after its await, through the settings
 // app's own calls: an indexer removed during its Update test search, and a TMDB key or a Usenet provider whose test
 // passes while Codename: Kaiju can't write its config. The route must answer in words, and Codename: Kaiju keep running.

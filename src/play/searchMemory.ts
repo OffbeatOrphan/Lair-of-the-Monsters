@@ -1,11 +1,11 @@
 /**
- * Search memory (GLOSSARY: Search memory; spec #369, #387): per show, the way that found the Source that played, the
+ * Search memory: per show, the way that found the Source that played, the
  * name (the main one or another, with where it came from) and the episode's numbering (in its season, counted straight
  * through, or in an anime's own cour). The show's next episode asks that way (it takes one of the 3 name slots) and
  * tries what it finds first; one miss forgets it: the way found nothing, or a Source it found failed for a play.
  *
  * Every show, not only anime. Keyed by the show's IMDb id, or its TVDB id (`tvdb:<id>`). Kept on disk beside the
- * Source memory (`config/search-memory.json`), so it survives a restart; the test tools' reset removes the file.
+ * Source memory (`config/search-memory.json`), so it survives a restart.
  * Fixed: nothing here is a setting.
  */
 
@@ -78,7 +78,7 @@ function wayOf(source: { title: string; foundBy?: readonly string[] }, flow: Flo
   return named ? { name: named.name, from: flow?.origins?.[named.name] ?? 'main', numbering: named.numbering } : undefined;
 }
 
-/** A play gave video (#387): the show's next episode asks the way that found this Source. A Source the normal order
+/** A play gave video: the show's next episode asks the way that found this Source. A Source the normal order
  *  finds leaves the memory as it is. */
 export function playedFrom(play: { show?: string; type: string; flow?: FlowTitle } | undefined, source: { title: string; foundBy?: readonly string[] }): void {
   if (!play?.show || play.type !== 'series') return;
@@ -91,7 +91,7 @@ export function playedFrom(play: { show?: string; type: string; flow?: FlowTitle
   console.log(`🧠 Search memory: ${play.show}'s next episode asks by "${way.name}" (${way.from}, ${way.numbering})`);
 }
 
-/** A Source failed for a play (#387): when Search memory's way found it, the show's way is forgotten. */
+/** A Source failed for a play: when Search memory's way found it, the show's way is forgotten. */
 export function failedFor(play: { show?: string } | undefined, source: { foundBy?: readonly string[] }): void {
   if (play?.show && (source.foundBy ?? []).some(isMemoryWay)) forgetSearchWay(play.show, 'a Source it found failed');
 }

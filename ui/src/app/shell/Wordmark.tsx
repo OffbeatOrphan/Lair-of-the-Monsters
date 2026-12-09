@@ -1,4 +1,4 @@
-/** Codename: Kaiju's wordmark (prototype K): condensed heavy Bricolage; the i's dot is a play triangle in the accent. */
+/** Codename: Kaiju's wordmark: condensed heavy Bricolage; the i's dot is a play triangle in the accent. */
 export function Wordmark({ size = 30 }: { size?: number }) {
   return (
     <span

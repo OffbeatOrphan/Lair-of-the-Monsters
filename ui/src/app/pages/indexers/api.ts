@@ -17,7 +17,7 @@ export interface IndexerRow {
   enabled: boolean;
   viaProxy: boolean;
   askedBy: string;
-  /** A backup indexer (#448): asked only when the others found nothing sure. */
+  /** A backup indexer: asked only when the others found nothing sure. */
   backup: boolean;
   state: { tone: 'ok' | 'danger' | 'off'; message: string; checkedAt?: string };
   usage?: Usage;

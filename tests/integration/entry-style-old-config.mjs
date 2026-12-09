@@ -1,4 +1,4 @@
-// The entry style with an old config (seam 2 of spec #323, #337). The drag-to-build stream display is gone; an old
+// The entry style with an old config. The drag-to-build stream display is gone; an old
 // custom layout loads as the nearest of the ready-made entry styles:
 //  - one that showed the release's own name (its "clean titles" off) becomes Release name;
 //  - any other becomes Detailed or Compact, whichever shows more nearly the same details.
@@ -30,7 +30,7 @@ const step = async (id, fn) => { await fn(); report.results.push({ id, status: '
 
 const RELEASE = 'Neon.Horizon.2025.2160p.BluRay.REMUX.HEVC.HDR10+.TrueHD.Atmos-GALAXY';
 
-/** The old app's own default layout (ui/src/constants, before #337), with `change` applied. */
+/** The old settings app's own default layout (ui/src/constants), with `change` applied. */
 const oldLayout = (change = {}) => {
   const on = (id, prefix = '') => ({ id, label: id, enabled: true, prefix });
   const layout = {

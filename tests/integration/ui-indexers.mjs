@@ -1,8 +1,8 @@
-// The Indexers page through a real browser (seam 1 of spec #323, #330), plus its server calls over HTTP (seam 2). The
+// The Indexers page through a real browser, plus its server calls over HTTP. The
 // real Codename: Kaiju server serves the built UI with the world's fakes on loopback, plus two indexers of this suite's own:
 // one that reports its daily limits in every search reply (Newznab's <newznab:apilimits>), and one that refuses every
 // key but one, as an indexer does after its key was reset. Headless Chromium, signed in, finds the failing indexer
-// first with its reason and fixes its key; switches an indexer off (Saved); makes one a backup (#448), which survives a
+// first with its reason and fixes its key; switches an indexer off (Saved); makes one a backup, which survives a
 // restart; removes one and undoes it; adds one from
 // the rail's preset list as setup does; reads the title lookups; and sets the indexer proxy under Advanced.
 import assert from 'node:assert/strict';
@@ -139,7 +139,7 @@ try {
     await row('Refusing indexer').getByText('Incorrect user credentials').waitFor();
   });
 
-  // axe does not measure borders (#679).
+  // axe does not measure borders.
   await check('a switched-off switch in a failing indexer\'s row has an edge of at least 3:1 on the row, light and dark', async () => {
     const edge = (name) => row(name).getByRole('switch', { name: `${name} as a backup` }).evaluate((sw) => {
       const rgb = (c) => c.match(/^rgb\((\d+), (\d+), (\d+)\)$/).slice(1).map(Number);
@@ -213,7 +213,7 @@ try {
     await row('Limits indexer').getByText('Answering').waitFor();
   });
 
-  await check('the Backup switch (#448): off by default; on, it saves at once, says Saved and survives a restart', async () => {
+  await check('the Backup switch: off by default; on, it saves at once, says Saved and survives a restart', async () => {
     await page.reload(); // the On switch's Saved above is gone
     const backup = () => row('Limits indexer').getByRole('switch', { name: 'Limits indexer as a backup' });
     assert.equal(await backup().getAttribute('aria-checked'), 'false', 'off by default');
@@ -249,7 +249,7 @@ try {
     assert.equal(dialogs, 0, 'no alert or confirm');
   });
 
-  await check('Remove of an indexer already removed elsewhere says why in words, and the table shows it gone (r2: it did nothing)', async () => {
+  await check('Remove of an indexer already removed elsewhere says why in words, and the table shows it gone', async () => {
     const gone = await api('/api/indexers/' + encodeURIComponent('Limits indexer') + '/remove', { method: 'POST', body: '{}' });
     assert.equal(gone.status, 200, JSON.stringify(gone.json));
     try {
@@ -330,7 +330,7 @@ try {
     await page.waitForFunction(() => document.activeElement?.getAttribute('data-search-target') === 'indexer-proxy');
   });
 
-  await check('seam 2: Undo of an unknown removal, and a switch of an unknown indexer, say why in words', async () => {
+  await check('Undo of an unknown removal, and a switch of an unknown indexer, say why in words', async () => {
     const post = (path, json) => api(path, { method: 'POST', body: JSON.stringify(json) });
     const undo = await post('/api/indexers/restore', { undo: 'nothing' });
     assert.deepEqual(undo, { status: 410, json: { ok: false, message: 'This removal can no longer be undone. Add the indexer again.' } });

@@ -1,4 +1,4 @@
-// The Status page's search results (#339, #329): its actions. Each `target` names the `data-search-target` on the page.
+// The Status page's search results: its actions. Each `target` names the `data-search-target` on the page.
 import type { SearchEntry } from '@/search/entries';
 
 export const entries: SearchEntry[] = [

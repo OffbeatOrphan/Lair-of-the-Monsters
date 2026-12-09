@@ -1,12 +1,12 @@
 /**
- * The Usenet provider, entered once (#326) — /api/usenet/*, behind the login. Setup's Connect step and the Usenet page
+ * The Usenet provider, entered once — /api/usenet/*, behind the login. Setup's Connect step and the Usenet page
  * use it.
  *   GET  /api/usenet/provider — Codename: Kaiju's provider as the form shows it (never the password), or null
  *   POST /api/usenet/provider — Save and test: logs in to the provider and, only when that works, saves it for the
  *                               Play-time check and writes it to the built-in AltMount. The result is said in words.
- *                               `verifyTlsCertificates` (the Usenet page's Advanced, #331), when sent, is tested and
+ *                               `verifyTlsCertificates` (the Usenet page's Advanced), when sent, is tested and
  *                               saved with it; left out, the saved setting is used and kept.
- *   GET  /api/usenet/altmount — AltMount's state in words for the Usenet page's status line (#331).
+ *   GET  /api/usenet/altmount — AltMount's state in words for the Usenet page's status line.
  * Codename: Kaiju's provider is `appProvider` (its first switched-on main provider with an address); a save changes
  * that one, or adds it when there is none.
  * A save with no password keeps the saved one, so the form never needs it back.
@@ -92,7 +92,7 @@ export function createUsenetProviderRoutes(deps: UsenetProviderDeps): Router {
   });
 
   // The built-in AltMount is said in Codename: Kaiju's words, with what the viewer can do (they never open AltMount itself).
-  // An AltMount of the viewer's own (from before ADR 0011) gets its check's message as it is.
+  // An AltMount of the viewer's own (not the built-in one) gets its check's message as it is.
   router.get('/altmount', async (_req, res) => {
     const a = await deps.altmount();
     const { builtIn } = a;
@@ -102,7 +102,7 @@ export function createUsenetProviderRoutes(deps: UsenetProviderDeps): Router {
       return res.json({ ok: false, state: 'Not answering', builtIn,
         detail: 'Codename: Kaiju can\'t reach the built-in AltMount. Check that it is running beside Codename: Kaiju (docker compose ps), then check again.' });
     }
-    // Codename: Kaiju's own setup error names the fix (a restart repeats a failed setup, r2); "restart" fits only Not ready.
+    // Codename: Kaiju's own setup error names the fix (a restart repeats a failed setup); "restart" fits only Not ready.
     if (a.setupError) return res.json({ ok: false, state: 'Not set up', builtIn, detail: a.setupError });
     res.json({ ok: false, state: 'Not ready', builtIn,
       detail: 'The built-in AltMount answers but doesn\'t take Codename: Kaiju\'s streams. Restart Codename: Kaiju so it sets AltMount up again, then check again.' });

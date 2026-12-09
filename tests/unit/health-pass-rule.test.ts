@@ -1,9 +1,9 @@
-// #184, ADR 0009: Codename: Kaiju's health check passes only what AltMount streams:
+// Codename: Kaiju's health check passes only what AltMount streams:
 // plain video, stored RAR5 (in volume order, hash-named, or Scrambled, which
 // Unscramble puts in order), a stored RAR4 set whose parts are properly named
-// (#536: `.partNN.rar`, or `.rar` + `.rNN`, or one `.rar`) and stored 7z. It
+// (`.partNN.rar`, or `.rar` + `.rNN`, or one `.rar`) and stored 7z. It
 // blocks the rest before sampling a segment. Goes through the health-check pipeline the Play-time check calls
-// (the list-time batch was deleted in #191), on real archives
+// (the only health check), on real archives
 // (tests/fixtures/archives/make.sh); the Parity suite covers it end to end.
 // Run: npm run test:unit
 import { test } from 'node:test';
@@ -41,7 +41,7 @@ const verified: Array<[string, F[]]> = [
   ['a stored 7z', [fx('stored.7z')]],
   ['a stored 7z with a packed header', [fx('stored-packed-header.7z')]],
   ['a stored 7z split in volumes', [1, 2, 3, 4].map(i => fx(`stored-split.7z.00${i}`))],
-  // #536: AltMount v0.4.0 streamed a stored RAR4 set named either way (probe of 2026-12-03 on its test copy).
+  // AltMount v0.4.0 streamed a stored RAR4 set named either way (tried on a real one).
   ['a stored RAR4 set named old style (.rar, .r00 ...)', rar4Parts.map(p => fx(p))],
   ['a stored RAR4 set named .partNN.rar', rar4As(i => `Movie.part0${i + 1}.rar`)],
   ['a stored RAR4 set named .partN.rar', rar4As(i => `Movie.part${i + 1}.rar`)],
@@ -79,13 +79,13 @@ const blocked: Array<[string, F[], string, Opts?]> = [
   ['a 7z holding an archive', [fx('nested.7z')], 'Nested archive'],
   ['a RAR5 holding an archive', [fx('rar5-nested.rar')], 'Nested archive'],
   ['a ZIP', [fx('stored.zip')], 'ZIP archive'],
-  // #536: a RAR4 set not properly named was not seen to play (AltMount refused a Scrambled one).
+  // A RAR4 set not properly named was not seen to play (AltMount refused a Scrambled one).
   ['a Scrambled RAR4 set', scrambled(rar4Parts), 'RAR4 archive'],
   ['a number-named RAR4 set in volume order', rar4As(i => `fe9ea9c0d1b2a3f4e5.${10 + i}`), 'RAR4 archive'],
   ['a hash-named RAR4 set with no .rar', rar4As(i => `a1b2c3d4e5f60718aa${i}`), 'RAR4 archive'],
   ['a RAR4 set whose first part is .rar and the others number-named', rar4As(i => (i ? `Movie.0${i}` : 'Movie.rar')), 'RAR4 archive'],
   ['RAR4 parts named .partNN.rar under two names', rar4As(i => `${i % 2 ? 'Other' : 'Movie'}.part0${i + 1}.rar`), 'RAR4 archive'],
-  // A set past `.r99` goes on as `.s00`, `.s01` ...: no probe saw one play, so it is unproven and blocked (#530 review).
+  // A set past `.r99` goes on as `.s00`, `.s01` ...: no probe saw one play, so it is unproven and blocked.
   ['a RAR4 set named old style past .r99 (.s00)', rar4As(i => ['Movie.rar', 'Movie.r98', 'Movie.r99', 'Movie.s00'][i]), 'RAR4 archive'],
   ['RAR4 parts named .rar + .rNN under two names', rar4As(i => (i ? `Other.r0${i - 1}` : 'Movie.rar')), 'RAR4 archive'],
   ['an encrypted RAR4', [fx('rar4-encrypted.rar', 'Movie.rar')], 'Encrypted archive (no password)'],

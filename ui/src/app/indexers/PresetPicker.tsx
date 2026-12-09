@@ -1,5 +1,5 @@
-// The searchable list of indexer presets (from prototype K), with "Enter it manually" under it. Typing narrows the list
-// by name; the arrow keys move between the search and the list. Its search is the search box's `add-indexer` target (#339).
+// The searchable list of indexer presets, with "Enter it manually" under it. Typing narrows the list
+// by name; the arrow keys move between the search and the list. Its search is the search box's `add-indexer` target.
 import { useRef, useState, type KeyboardEvent } from 'react';
 import { Search } from 'lucide-react';
 import { Button } from '@/components/form';

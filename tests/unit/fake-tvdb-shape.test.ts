@@ -22,7 +22,7 @@ const listen = async (handler: http.RequestListener) => {
 test.after(() => { for (const s of servers) s.close(); });
 
 const fake = await createFakeTvdb(listen);
-fake.addShow('tt0115147', 'Codename: Kaiju Daily Shape', [{ season: 1, episode: 1, aired: '2026-11-02' }, { season: 1, episode: 2, aired: '2026-11-03' }]);
+fake.addShow('tt0115147', 'Codename Kaiju Daily Shape', [{ season: 1, episode: 1, aired: '2026-11-02' }, { season: 1, episode: 2, aired: '2026-11-03' }]);
 
 async function ask(path: string, { token, body }: { token?: string; body?: unknown } = {}): Promise<Capture> {
   const res = await fetch(`${fake.url}${path}`, {
@@ -66,7 +66,7 @@ test('the episodes of a series TVDB does not know: refused as TVDB refuses it', 
   assertAnswersAs(await ask('/v4/series/1/episodes/default?page=0', { token }), 'tvdb-v4-series-unknown.json');
 });
 
-// Spec #369's 15 proof titles (#398): the fake answers each captured request with the capture itself (status and body,
+// The 15 proof titles: the fake answers each captured request with the capture itself (status and body,
 // trimmed as tests/fixtures/tvdb/README.md says), and names a request it holds no capture for when the show or film is
 // one of them.
 const proofTitles: Record<string, Capture> = JSON.parse(readFileSync(new URL('../fixtures/tvdb/proof-titles.json', import.meta.url), 'utf8'));

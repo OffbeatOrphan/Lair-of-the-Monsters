@@ -1,4 +1,4 @@
-// The Hunt's waiting rule (#658; GLOSSARY: Hunt, Gemini), where it meets library hits, maybes and several stuck Sources;
+// The Hunt's waiting rule (Gemini), where it meets library hits, maybes and several stuck Sources;
 // the rule itself is tested through a press (tests/integration/parity-stuck-nzb.mjs).
 // Run: npm run test:unit
 import { test } from 'node:test';

@@ -1,6 +1,6 @@
-// The line at the top of every page while a newer Version is out (#576, spec #574): "Codename: Kaiju 0.1.2 is out", What
+// The line at the top of every page while a newer Version is out: "Codename: Kaiju 0.1.2 is out", What
 // changed, Update now, Not now. While an update is under way, and until Close once it ended, how it goes stands in its
-// place (#578).
+// place.
 import { useState } from 'react';
 import { Button, StateLine } from '@/components/form';
 import { Dialog } from '@/components/Dialog';
@@ -23,7 +23,7 @@ function Wrong({ children }: { children?: string }) {
 
 /**
  * A click that stops Codename: Kaiju for about a minute: it starts at once, and asks first only while a video plays. While the
- * Kaiju Version Helper needs a repair by hand (#704's panel) it cannot work, so words stand in the button's place until
+ * Kaiju Version Helper needs a repair by hand (its panel) it cannot work, so words stand in the button's place until
  * the helper answers.
  */
 function StartButton({ what, version, kind, describedBy, loses = '' }: {
@@ -74,7 +74,7 @@ export function UpdateNow({ kind = 'primary' }: { kind?: 'primary' | 'secondary'
   return newest && <StartButton what="update" version={newest.version} kind={kind} />;
 }
 
-/** Back to the Version before, with the settings copied before the update from it (#581). */
+/** Back to the Version before, with the settings copied before the update from it. */
 export function GoBack({ running }: { running: string | null }) {
   const { before, update } = useNewestVersion();
   const repair = useRepairLine();
@@ -94,12 +94,13 @@ const LONG = 160;
 
 /**
  * What failed, for the line: the helper's sentences can hold up to 500 letters of Docker's own words after a ": ". A long
- * one is cut there, but for "Codename: Kaiju 0.1.1 runs again, but: …", which says that the old Version is not all right either.
+ * one is cut there (never at the ": " inside the app's name), but for "Codename: Kaiju 0.1.1 runs again, but: …", which says
+ * that the old Version is not all right either.
  */
 function inShort(failed: string): string {
   if (failed.length <= LONG) return failed;
   const but = /(Codename: Kaiju \S+ runs again, but): /.exec(failed);
-  let words = (but ? failed.slice(0, but.index) : failed).split(': ')[0].trim();
+  let words = (but ? failed.slice(0, but.index) : failed).split(/: (?!Kaiju\b)/)[0].trim();
   if (words.length > LONG) words = `${words.slice(0, LONG)}…`;
   else if (words && !words.endsWith('.')) words += '.';
   return [words, but && `${but[1]} not everything works.`, 'The details are on the Account page.'].filter(Boolean).join(' ');
@@ -115,7 +116,7 @@ function useTryAgain({ retry }: Update): string | null {
   return newest.line ? 'You can try again later with Update now.' : `To try ${retry.to} again, go to the Account page.`;
 }
 
-/** How the update goes, or how it ended; the second try's question while a video plays (#579). */
+/** How the update goes, or how it ended; the second try's question while a video plays. */
 function UpdateLine({ update }: { update: Update }) {
   const { send } = useNewestVersion();
   const more = useTryAgain(update) ?? update.note;

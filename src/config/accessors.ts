@@ -71,7 +71,7 @@ export const config: Config = {
     return envStr('ALTMOUNT_CATEGORY') || configData.altmountCategory || DEFAULT_ALTMOUNT_CATEGORY;
   },
   get altmountPrepareTimeout() {
-    // A tuning number (#332, #556): env only, with the dev switch on.
+    // A tuning number: env only, with the dev switch on.
     return Math.max(1, tuningInt('ALTMOUNT_PREPARE_TIMEOUT', 300));
   },
   get proxyMode() {
@@ -158,10 +158,10 @@ export const config: Config = {
   },
   get play(): PlayConfig {
     const saved = configData.play;
-    // The env override is a tuning number (tuning.ts, #556): with the dev switch off the saved setting applies.
+    // The env override is a tuning number (tuning.ts): with the dev switch off the saved setting applies.
     const whenToResolve = oneOf(tuningEnv('PLAY_WHEN_TO_RESOLVE'), ['on-results', 'on-tile-selection']) ?? saved?.whenToResolve ?? 'on-results';
-    // The rest are tuning numbers (#332, #556): env only, with the dev switch on.
-    // How many Sources the Play-time check checks at once, from the top of the list down (#190, default 3).
+    // The rest are tuning numbers: env only, with the dev switch on.
+    // How many Sources the Play-time check checks at once, from the top of the list down (default 3).
     const candidateCount = Math.max(1, Math.min(10, tuningInt('PLAY_CANDIDATE_COUNT', 3)));
     const wait = (name: TuningNumber, fallback: number) => Math.max(0, Math.min(90, tuningInt(name, fallback)));
     return {

@@ -1,5 +1,5 @@
 /**
- * The Status page's verdict (spec #323 story 19, #329): one line in words on whether everything plays, a short reason,
+ * The Status page's verdict: one line in words on whether everything plays, a short reason,
  * and the one action that fixes the worst thing. The worst thing wins: something that stops every play first, then
  * what is not set up, then what plays with a part failing.
  */

@@ -1,4 +1,4 @@
-"""Scrub an NZB captured on Brain into a test fixture.
+"""Scrub a captured NZB into a test fixture.
 
 Kept as captured: the XML layout, file order, subjects (release names, yEnc
 counters), dates, groups, segment numbers and byte counts. Scrubbed: message
@@ -9,7 +9,7 @@ middle and last segment the health check samples.
 
 Run from the repo root: python3 -I tests/fixtures/nzbs/scrub.py <captured.nzb> <fixture.nzb>
 The fixtures here came from the indexer answers recorded on
-2026-11-20 (#189).
+2026-11-20.
 """
 import re
 import sys

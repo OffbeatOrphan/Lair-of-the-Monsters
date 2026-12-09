@@ -26,7 +26,7 @@ export function extractFilename(subject: string): string {
   if (bracketMatch) {
     return bracketMatch[1];
   }
-  // A RAR set's part past .r99 (.s00, .s01 ...), only where nothing else names the file, [name.s00]-[6/13] - "" (#617):
+  // A RAR set's part past .r99 (.s00, .s01 ...), only where nothing else names the file, [name.s00]-[6/13] - "":
   // a bracket can also hold the release's season ([Show.S01]).
   const sNN = subject.match(/\[([^\]]+\.s\d{2})\]\s*-\s*\[\d+\/\d+\]\s*-\s*""/i);
   if (sNN) {
@@ -76,12 +76,12 @@ export function isVideoFile(subject: string): boolean {
   return hasVideoExtension(filename) && !namesSample(filename);
 }
 
-/** A file named "sample" more often than its release is the release's clip: `The.Sample.2026-sample.mkv` (#624). */
+/** A file named "sample" more often than its release is the release's clip: `The.Sample.2026-sample.mkv`. */
 const ownTitle = (path: string, releaseName: string): boolean => samplesIn(baseName(path)) <= samplesIn(releaseName);
 
 /**
  * The NZB's loose video files, without the samples. One with "sample" in its name counts only as a film or episode of
- * that title (#624): the release is named so too, or it is an episode of a pack that no other video there names. It must
+ * that title: the release is named so too, or it is an episode of a pack that no other video there names. It must
  * also be no small clip beside the rest of the release, and one AltMount keeps.
  */
 export function videoFilesOf<T extends { subject: string; segments: Array<{ bytes: number }> }>(files: T[], releaseName = ''): T[] {
@@ -104,9 +104,9 @@ export function postedBytes(files: Array<{ segments: Array<{ bytes: number }> }>
 }
 
 /**
- * The video to play of those AltMount offers, by their names alone: the first that is no sample (#614). In a release with
+ * The video to play of those AltMount offers, by their names alone: the first that is no sample. In a release with
  * "Sample" in its own name, the first not named so more often than the release, nor, with a choice left, starting or
- * ending in the word (#624). Only the whole word counts, as for AltMount; with nothing else offered, the first.
+ * ending in the word. Only the whole word counts, as for AltMount; with nothing else offered, the first.
  */
 export function videoOverSample(offered: string[], releaseName: string): string | undefined {
   const words = (name: string) => name.split(/[^a-z0-9]+/i).filter(w => w.toLowerCase() === 'sample').length;
@@ -120,7 +120,7 @@ export interface ArchiveRelease { name?: string; bytes: number }
 
 /**
  * The videos an archive lists, without the samples. One with "sample" in its name counts when the release is named so too
- * and AltMount keeps it (#624); the 7z parser gives no sizes, so there the archive's own size stands in.
+ * and AltMount keeps it; the 7z parser gives no sizes, so there the archive's own size stands in.
  */
 export function videosInArchive<T extends { name: string; size: number }>(listed: T[], release: ArchiveRelease): T[] {
   return listed.filter(f => hasVideoExtension(f.name)
@@ -156,7 +156,7 @@ export function isCompressedArchive(subject: string): boolean {
   }
 
   // Check for multi-part RAR files: .r00, .r01, .r02, etc., and past .r99 .s00, .s01 ... (so the pass rule sees every
-  // part of such a set, #530 review)
+  // part of such a set)
   if (/\.r\d{2,3}$/.test(filename) || /\.s\d{2}$/.test(filename)) {
     return true;
   }
@@ -177,7 +177,7 @@ export function isCompressedArchive(subject: string): boolean {
   }
 
   // Check for generic split files: .001, .002, etc. (any base name), and the
-  // two-digit names of a Scrambled RAR set (.10, .11; Unscramble, ADR 0005)
+  // two-digit names of a Scrambled RAR set (.10, .11; Unscramble)
   if (/\.\d{2,3}$/.test(filename)) {
     return true;
   }

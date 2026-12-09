@@ -1,5 +1,5 @@
 /**
- * The title lookups' keys (#327): TMDB's and TVDB's, tested before they are saved, with the result said in words.
+ * The title lookups' keys: TMDB's and TVDB's, tested before they are saved, with the result said in words.
  *
  * TMDB takes either credential: the long "API Read Access Token" (starts with `eyJ`) as a Bearer token, or the short
  * v3 "API Key" as `api_key` (the same rule as idResolver's). TVDB's v4 login takes the key as `apikey` and, for a

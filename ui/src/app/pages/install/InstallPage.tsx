@@ -1,8 +1,8 @@
-// Install (#328, spec #323 story 17): only the manifest link, built from the configured base URL or the address other
-// devices on the network reach this machine at (on an installed laptop, the address the Installer's helper found, #567),
+// Install: only the manifest link, built from the configured base URL or the address other
+// devices on the network reach this machine at (on an installed computer, the address the Installer's helper found),
 // never localhost, with the address it used said in words. It is also
 // setup's last screen; while setup can't play yet it is locked with the reason, as Try it and install is. When it can't
-// tell the machine's address (opened at localhost in a container, no BASE_URL), it asks for it (owner, 2026-12-01):
+// tell the machine's address (opened at localhost in a container, no BASE_URL), it asks for it:
 // prefilled from what the browser shows, tested and saved as the base URL, then the link shows.
 import { useEffect, useRef, useState } from 'react';
 import { Block, MainAndRail, PageHead, box } from '@/components/layout';
@@ -17,13 +17,13 @@ import { Locked } from '@/setup/TryIt';
 import { AddressWarning } from './AddressWarning';
 
 type From = 'base-url' | 'saved' | 'helper' | 'browser' | 'lan';
-/** `tvAddress`: the TV still uses another address (#568, the address warning). */
+/** `tvAddress`: the TV still uses another address (the address warning). */
 type Link = { url: string; address: string; from: From; tvAddress?: string } | { url: null; why: string; askAddress?: boolean };
 
 const FROM: Record<From, string> = {
   'base-url': 'Built from BASE_URL',
   saved: 'Built from the address you saved',
-  helper: "Built from this laptop's address on your network, which Codename: Kaiju's helper found",
+  helper: "Built from this computer's address on your network, which Codename: Kaiju's helper found",
   browser: 'Built from the address you opened Codename: Kaiju at',
   lan: "Built from this machine's network address",
 };

@@ -1,6 +1,6 @@
-// Play-time check (#190, GLOSSARY): a clicked list entry is checked right before it is handed to the
+// Play-time check: a clicked list entry is checked right before it is handed to the
 // Backend. requireHealthySource is what prepareStream calls; each check writes one play_check step line
-// which the checks read. ADR 0004: only a Source the check blocks is dead.
+// in the log. Only a Source the check blocks is dead.
 // Run: npm run test:unit
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -65,7 +65,7 @@ test('with no enabled health-check provider nothing is handed over, and the Sour
   assert.deepEqual([steps[0].ok, steps[0].status, steps[0].title], [false, 'error', 'Unchecked.Movie.2026']);
 });
 
-// Search Flow's extra proof (#286): the video file name inside a Source's NZB is read when the Play-time check fetches
+// Search Flow's extra proof: the video file name inside a Source's NZB is read when the Play-time check fetches
 // it. The check names it (`videoName`); with the dev switch on its play_check line carries it (`video`).
 test('the check names the video file inside the NZB; with the dev switch on its play_check line carries it', async () => {
   const { url, provider } = await nzbWithNews([{ name: 'Joker.2019.1080p.WEB-DL.DD5.1.H264.mkv', segs: 3 }]);

@@ -1,5 +1,4 @@
-// A save Codename: Kaiju cannot write changes nothing (the review round of spec #323: second review #8's class, found again by
-// fix323-core). The real Codename: Kaiju server on the UI world (ui-world/world.mjs) runs with its config folder made
+// A save Codename: Kaiju cannot write changes nothing. The real Codename: Kaiju server on the UI world (ui-world/world.mjs) runs with its config folder made
 // read-only, as on a wrong volume owner or a full disk: a settings save, an indexer added and a provider changed each
 // answer that they failed, and afterwards Codename: Kaiju still holds what it held before, so a "failed" answer never leaves
 // the change live until a restart. With the folder writable again, the same save goes through.

@@ -1,11 +1,11 @@
 /**
- * An indexer's caps fetched by Codename: Kaiju itself (#297): a Newznab indexer with no caps saved, or caps saved as unknown,
+ * An indexer's caps fetched by Codename: Kaiju itself: a Newznab indexer with no caps saved, or caps saved as unknown,
  * is asked `t=caps` once and its caps are kept in the config, so Kaiju Search asks it by every ID they list
  * (`idWaysOf`). A search never waits on the fetch: it asks the indexer by IMDb until the caps are kept. A failed fetch
  * keeps nothing (the indexer stays asked by IMDb). One the indexer answered (an HTTP error, an error reply, caps that
  * could not be read) is tried again only after CAPS_RETRY_MS; one that got no answer (refused, no address, a network
- * error, a timeout) by the next search, as the indexer may just not be up yet (a check starts Codename: Kaiju before its
- * stand-in). Fetches of the same indexer share one request.
+ * error, a timeout) by the next search, as the indexer may just not be up yet (Codename: Kaiju may start before
+ * it). Fetches of the same indexer share one request.
  */
 import axios from 'axios';
 import type { IndexerCaps, UsenetIndexer } from '../types.js';

@@ -1,9 +1,9 @@
 /**
- * The "playing" file (spec #565, #569; ADR 0017): `playing` in Codename: Kaiju's settings folder, there while any play's
+ * The "playing" file: `playing` in Codename: Kaiju's settings folder, there while any play's
  * video is being sent (the /v route, src/routes/play.ts), renewed every half minute, and removed when the last one
- * ends. On an installed laptop the Installer's helper keeps the laptop awake while it is fresh (installer/codename_kaiju.py),
+ * ends. On an installed computer the Installer's helper keeps the computer awake while it is fresh (installer/codename_kaiju.py),
  * and lets go once it is gone or more than about two minutes old, so an app that stops or breaks mid-video never
- * keeps the laptop awake for long. The Updater's "a video is playing" (ADR 0017) reads the same fact. Only the file's
+ * keeps the computer awake for long. The Updater's "a video is playing" reads the same fact. Only the file's
  * time counts; its text, the time it was last renewed, is for a person reading it.
  */
 
@@ -22,7 +22,7 @@ function renew(): void {
   try {
     fs.writeFileSync(PLAYING_FILE, new Date().toISOString() + '\n');
   } catch (e) {
-    if (!warned) console.warn(`⚠️ Could not write ${PLAYING_FILE}, which keeps an installed laptop awake while a video plays: ${(e as Error).message}`);
+    if (!warned) console.warn(`⚠️ Could not write ${PLAYING_FILE}, which keeps an installed computer awake while a video plays: ${(e as Error).message}`);
     warned = true;
   }
 }

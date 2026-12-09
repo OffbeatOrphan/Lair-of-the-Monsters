@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// The upstream guard (#340, spec #323; the owner's widened guard, 2026-12-01): nothing of Usenet Ultimate is left.
+// The upstream guard: nothing of Usenet Ultimate is left.
 //
 //   node scripts/upstream-guard.mjs [repo]           every tracked file: its name, its text, and its bytes
 //   node scripts/upstream-guard.mjs --built [repo]   what ships: every file under dist/ and ui/dist/
@@ -73,7 +73,7 @@ export function findIn(path, buf) {
       if (allowed.some(a => a.line.test(text))) continue;
       out.push(`${path}:${i + 1}: ${what}: ${text.trim().slice(0, 160)}`);
     }
-    // A name split over this line and the next (#444: "Ultimate\n * Fallback" in a comment slipped past): joined
+    // A name split over this line and the next (such as "Ultimate\n * Fallback" in a comment): joined
     // without the next line's comment marker, it is found where neither line has it alone.
     if (i + 1 >= lines.length) return;
     const next = lines[i + 1];
@@ -113,13 +113,13 @@ function main(argv) {
   if (found.length) {
     console.error(`Upstream guard: ${found.length} trace(s) of Usenet Ultimate ${built ? 'in the built output' : 'in tracked files'}:`);
     for (const f of found) console.error('  ' + f);
-    console.error('Rename or remove them (spec #323, #340). An upstream name only a migration may keep goes in ALLOWED, with its reason.');
+    console.error('Rename or remove them. An upstream name only a migration may keep goes in ALLOWED, with its reason.');
     return 1;
   }
   console.log(`Upstream guard: ${files.length} ${built ? 'built' : 'tracked'} files, no trace of Usenet Ultimate.`);
   return 0;
 }
 
-// Run as a script: compared as URLs, so a path with a space, an accent or a symlink still runs it (r2: a plain
-// 'file://' + path never matched those, and the guard exited 0 having checked nothing).
+// Run as a script: compared as URLs, so a path with a space, an accent or a symlink still runs it (a plain
+// 'file://' + path matches none of those, and the guard would exit 0 having checked nothing).
 if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) process.exit(main(process.argv.slice(2)));

@@ -1,7 +1,6 @@
-// Retro of #16: assert.deepEqual / deepStrictEqual on byte Buffers builds a
+// assert.deepEqual / deepStrictEqual on byte Buffers builds a
 // text diff of both buffers when they differ. For the 1.2 MB failure video
-// that diff took ~28 GB and the kernel OOM-killed the test runner and the
-// terminal around it (3 crashes on 2026-11-09). Byte checks in tests use
+// that diff takes tens of GB, more than a test machine has. Byte checks in tests use
 // assertBytes (tests/integration/parity/bytes.mjs), which compares with
 // Buffer.equals and reports lengths + hashes.
 // Run: npm run test:unit
@@ -11,8 +10,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const TESTS = path.resolve('tests');
-// tests/a4 is frozen audit evidence (its notes are in git history) and only
-// compares a few bytes; it is not rewritten.
+// tests/a4 is a fixed set of isolation tests that only compares a few bytes;
+// it is not rewritten.
 const FROZEN = [path.resolve('tests/a4')];
 const BYTES_HINT = /\b(body|bytes|media|delivered|buf|buffer)\b|Buffer\.|arrayBuffer\(|subarray\(/i;
 const DEEP_EQUAL = /\bdeep(?:Strict)?Equal\s*\(/g;

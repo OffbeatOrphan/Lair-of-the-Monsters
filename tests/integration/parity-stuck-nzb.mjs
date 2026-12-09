@@ -1,4 +1,4 @@
-// Parity suite for an NZB that stops coming (#658): the Hunt's 15 s and the NZB's 30 s, and Gemini, in the play-time
+// Parity suite for an NZB that stops coming: the Hunt's 15 s and the NZB's 30 s, and Gemini, in the play-time
 // world (parity/play-time-world.mjs). Its scenarios wait those out, so they run in a process of their own (each suite
 // has 120 s). Application modules are real; indexer, news server and Backend are fake.
 import assert from 'node:assert/strict';

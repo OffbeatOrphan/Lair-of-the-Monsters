@@ -1,4 +1,4 @@
-// Signing in to Codename: Kaiju (#326): shown where a page needs the login and the browser isn't signed in, and at `/`.
+// Signing in to Codename: Kaiju: shown where a page needs the login and the browser isn't signed in, and at `/`.
 // "Forgot your login?" beside Sign in resets a lost login (Forgot.tsx).
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';

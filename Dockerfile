@@ -2,11 +2,11 @@
 # Codename: Kaiju - Multi-stage Docker Build
 # ============================================================================
 
-# Codename: Kaiju's number (#555): the publishing workflow passes the tag's (--build-arg VERSION=0.1.0, or 0.1.0-test.N).
+# Codename: Kaiju's number: the publishing workflow passes the tag's (--build-arg VERSION=0.1.0, or 0.1.0-test.N).
 # Without one the image says the package's number (src/version.ts).
 ARG VERSION=
 
-# Stage 1: Build the settings app (React 19, Vite 8, Tailwind 4). Every stage is on Node 24 LTS, as CI's check (#557)
+# Stage 1: Build the settings app (React 19, Vite 8, Tailwind 4). Every stage is on Node 24 LTS, as CI's check
 FROM node:24-alpine AS ui-builder
 WORKDIR /app/ui
 COPY ui/package.json ui/package-lock.json* ./

@@ -23,7 +23,7 @@ export function serveBytes(req, res, media) {
 }
 
 /** Serve a byte buffer as serveBytes does, but drop the connection halfway through the bytes asked for: a stream that
- *  breaks mid-play (#556's reconnect limit). */
+ *  breaks mid-play (the reconnect limit). */
 export function serveHalfThenDrop(req, res, media) {
   const m = /^bytes=(\d+)-(\d*)$/.exec(req.headers.range ?? '');
   const start = m ? Number(m[1]) : 0;
@@ -35,7 +35,7 @@ export function serveHalfThenDrop(req, res, media) {
 }
 
 /** Answer as serveHalfThenDrop does, but drop the connection before any of the bytes asked for: a stream that sends no
- *  more film (#770: only such reconnects count toward the limit). */
+ *  more film (only such reconnects count toward the limit). */
 export function serveNothingThenDrop(req, res, media) {
   const m = /^bytes=(\d+)-(\d*)$/.exec(req.headers.range ?? '');
   const start = m ? Number(m[1]) : 0;

@@ -1,10 +1,10 @@
-// The Install page with the Installer's helper (spec #565, #567), through a real browser (seam 1 of spec #323) and the
-// manifest link over HTTP (seam 2). On an installed laptop the helper, outside Docker, writes the laptop's address and
-// Codename: Kaiju's port into config/helper.json; Codename: Kaiju in its container builds the TV's link from them, with nothing
-// typed. The real Codename: Kaiju server is started the way a check starts it (rule "Codename: Kaiju is tested in a check's
-// order"): first with no helper's file (development and the test copies: as today), then the file written by the test
-// while Codename: Kaiju runs, as the helper writes it at its own pace, then Codename: Kaiju restarted with its config folder kept.
-// The sandbox has loopback only, so Codename: Kaiju itself can tell no network address.
+// The Install page with the Installer's helper, through a real browser and the manifest link over HTTP. On an
+// installed computer the helper, outside Docker, writes the computer's address and Codename: Kaiju's port into
+// config/helper.json; Codename: Kaiju in its container builds the TV's link from them, with nothing typed. The real
+// Codename: Kaiju server is started as on a real computer: first with no helper's file (development and the tests' copies:
+// as today), then the file written by the test while Codename: Kaiju runs, as the helper writes it at its own pace, then
+// Codename: Kaiju restarted with its config folder kept. The sandbox has loopback only, so Codename: Kaiju itself can
+// tell no network address.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import http from 'node:http';
@@ -48,7 +48,7 @@ const getWithHost = (base, path, host, token) => new Promise((resolve, reject) =
 });
 
 const helperFile = root + '/config/helper.json';
-/** The helper's file as the Installer writes it: the desktop's sleep fact (#566) and the laptop's address (#567). */
+/** The helper's file as the Installer writes it: the desktop's sleep fact and the computer's address. */
 const writeHelperFile = (facts) => fs.writeFileSync(helperFile, JSON.stringify(facts, null, 2) + '\n');
 
 let world, browser;
@@ -72,7 +72,7 @@ try {
     const box = page.getByRole('textbox', { name: 'Manifest link' });
     await box.waitFor();
     assert.equal(await box.inputValue(), link());
-    await page.getByText("Built from this laptop's address on your network, which Codename: Kaiju's helper found, http://192.168.1.20:1338", { exact: false }).waitFor();
+    await page.getByText("Built from this computer's address on your network, which Codename: Kaiju's helper found, http://192.168.1.20:1338", { exact: false }).waitFor();
     assert.equal(await page.getByLabel("This machine's address", { exact: true }).count(), 0, 'nothing to type');
   };
 

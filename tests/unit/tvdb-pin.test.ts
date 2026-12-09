@@ -1,4 +1,4 @@
-// #327: Codename: Kaiju's TVDB login sends the subscriber PIN as `pin` when one is set, and leaves `pin` out when not, as
+// Codename: Kaiju's TVDB login sends the subscriber PIN as `pin` when one is set, and leaves `pin` out when not, as
 // TVDB's v4 spec asks ("Otherwise completely remove "pin" from your call"). Checked through the title resolver, the
 // code that logs in when a search needs TVDB, against a fake TVDB on loopback that records each login's body.
 // Run: npm run test:unit

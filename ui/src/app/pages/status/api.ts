@@ -1,4 +1,4 @@
-// The Status page's server calls (src/routes/status.ts), through the app's one API call (lib/api, the login #326 keeps).
+// The Status page's server calls (src/routes/status.ts), through the app's one API call (lib/api, which keeps the login).
 import { api } from '@/lib/api';
 
 export type Tone = 'ok' | 'warn' | 'danger' | 'off';
@@ -25,7 +25,7 @@ export interface PlayRecord {
   indexer?: string;
   failedSources: number;
   reason?: string;
-  /** Setup's Try it's showing, not a Player's (#391). */
+  /** Setup's Try it's showing, not a Player's. */
   by?: ShowingBy;
 }
 

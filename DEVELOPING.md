@@ -1,10 +1,10 @@
 # Developing Codename: Kaiju
 
-How Codename: Kaiju is built, tested and checked, the settings only development uses (the dev switch and the owner's tuning numbers), and how a Version is made. Using Codename: Kaiju is the [README](README.md)'s part.
+How Codename: Kaiju is built, tested and checked, the settings only development uses (the dev switch and the tuning numbers), and how a Version is made. Using Codename: Kaiju is the [README](README.md)'s part.
 
 ## Building it
 
-Use an isolated development environment with the Node.js version the [Dockerfile](Dockerfile) builds on, from the preserved lockfiles.
+Use an isolated development environment with the Node.js version the [Dockerfile](Dockerfile) builds on, from the committed lockfiles.
 
 ```sh
 npm ci
@@ -20,7 +20,7 @@ npm run build
 npm run check              # what CI runs: build, the upstream guard, unit tests, typecheck of the tests, the Installer, the brain tools
 npm run test:unit
 npm run test:integration   # commit first: it rebuilds dist/ from committed code
-npm run test:a4
+npm run test:a4            # the built app in a sealed network namespace, on synthetic data only, and its cache across a restart
 npm run check:release      # the Installer and what publishes a Version: compile, lint, tests
 npm run check:brain        # the speed-check tools: the same
 ```
@@ -38,8 +38,8 @@ Use fabricated credentials and synthetic fixtures for testing. The things the sc
 
 One setting, `devDiagnostics` in `config/config.json`, turns on what only development needs (GLOSSARY: Dev switch):
 
-- Diagnosis's recording and the extra log lines and fields: with it on, every step line ends with `dev: true`, so evidence made without it is never read as complete (#280);
-- the owner's tuning numbers below (#556).
+- the extra log lines and fields: with it on, every step line ends with `dev: true`, so a log made without it is never read as complete;
+- the tuning numbers below.
 
 It is off by default, so it is off in a Version. It is on in the test copies: [tools/brain/expected-settings.json](tools/brain/expected-settings.json) holds it, and a check's preflight stops when a copy does not have it. It has no switch in the settings app; set it in `config.json`:
 
@@ -47,9 +47,9 @@ It is off by default, so it is off in a Version. It is on in the test copies: [t
 { "devDiagnostics": true }
 ```
 
-## The owner's tuning numbers
+## The tuning numbers
 
-The owner's tuning numbers are env-only values that change how Codename: Kaiju plays (#332). They live in one list, [src/config/tuning.ts](src/config/tuning.ts), and work only with the dev switch on: with it off each gives its default, and one startup line names those that were set and ignored (`Tuning numbers set but ignored, since the dev switch is off: …`). With it on the startup line names those in use. They are left out of `.env.example`, since a user who set one would change how Codename: Kaiju plays.
+The tuning numbers are env-only values that change how Codename: Kaiju plays. They live in one list, [src/config/tuning.ts](src/config/tuning.ts), and work only with the dev switch on: with it off each gives its default, and one startup line names those that were set and ignored (`Tuning numbers set but ignored, since the dev switch is off: …`). With it on the startup line names those in use. They are left out of `.env.example`, since a user who set one would change how Codename: Kaiju plays.
 
 | Env | What it sets | Default |
 |---|---|---|
@@ -59,8 +59,8 @@ The owner's tuning numbers are env-only values that change how Codename: Kaiju p
 | `PLAY_CANDIDATE_COUNT` | The Sources the Play-time check checks at once, from the top of the list down (1 to 10) | 3 |
 | `PLAY_WHEN_TO_RESOLVE` | When the Play entry begins: `on-results` (the Head start: as soon as a player asks for the list) or `on-tile-selection` (on a press of the Play entry). It overrides the Playback page's Head start setting; with the dev switch off that setting applies | the saved setting, else `on-results` |
 | `ALTMOUNT_PREPARE_TIMEOUT` | The AltMount prepare cap: how long AltMount may take to prepare a Source, in seconds (at least 1) | 300 |
-| `PLAY_FIRST_SOURCE_SWITCH_MS` | The switch to the next Source: a clicked list entry still loading after this long gets the next Source prepared beside it, and whichever is ready first plays (#192), in milliseconds (0 turns it off) | 25000 |
-| `PLAY_STREAM_MAX_RECONNECTS` | The reconnect limit of a play: how many reconnects in a row with no film between them Codename: Kaiju makes to the Backend before it gives up a stream (#770: one after film came through does not count; `STREAM_MAX_RECONNECTS` is its older name) | 30 |
+| `PLAY_FIRST_SOURCE_SWITCH_MS` | The switch to the next Source: a clicked list entry still loading after this long gets the next Source prepared beside it, and whichever is ready first plays, in milliseconds (0 turns it off) | 25000 |
+| `PLAY_STREAM_MAX_RECONNECTS` | The reconnect limit of a play: how many reconnects in a row with no film between them Codename: Kaiju makes to the Backend before it gives up a stream (one after film came through does not count; `STREAM_MAX_RECONNECTS` works too) | 30 |
 | `PLAY_MAX_SELF_REDIRECTS` | The self-redirect limit of a play: how often Codename: Kaiju answers a waiting player with a redirect to itself before it stops redirecting | 500 |
 
 The settings env can set for a user are not tuning numbers and work with the dev switch off: the indexers' search timeout (`SEARCH_TIMEOUT`), the proxy (`PROXY_MODE`, `PROXY_URL`), the health-check provider (`HEALTH_CHECK_NNTP_*`), AltMount's address (`ALTMOUNT_URL`, `ALTMOUNT_API_KEY`, `ALTMOUNT_CATEGORY`) and the User-Agent override (`CODENAME_KAIJU_USER_AGENT`). They are in [.env.example](.env.example).
@@ -105,19 +105,19 @@ A number is spent only once it is published. When a candidate fails and is fixed
 Installed copies take an update only when the owner signed its Version file (ADR 0017; spec #574). The owner signs between step 2 and step 4, a Test Version before its publish too, with `kf-sign` ([tools/brain/signversion.py](tools/brain/signversion.py)), in a terminal window of their own: it asks for a password, so it refuses inside Claude Code. The password is never typed in a chat.
 
 - **The keys, once:** `kf-sign make main`, then `kf-sign make spare`. Each makes one file, locked with its own password, and says where it is; the owner copies both files into their own cloud, never to GitHub. Either key signs. A session then runs `kf-sign public` and puts the two public lines (not secret) in `KEYS` in `installer/rescue.py`, as two quoted lines, with a pull request.
-- **Each Version:** `kf-sign 0.1.1` (`kf-sign 0.1.1 spare` with the spare key). First it looks for anything old or private (the clean test) in the draft's title, notes and files and in the whole image, which Docker downloads: one to two minutes. With a find, or when it could not look at all of it, it shows why, asks for no password and signs nothing. The lead runs the same search first (`kf-sign search 0.1.1`) and asks the owner to sign only when it found nothing. Then it signs the draft's Version file and checks the signature as a laptop will. A Test Version's signature goes on its draft at once. A Version's stays on `brain`, in `~/.local/share/kaijuflow-signed/`, until its test on the blank machine passed (step 4); the title, notes and files are searched again just before it goes on. A draft built again is signed again.
-- **A lost file or password:** the cloud's copy goes back in its place, or the other key signs. Nothing else is lost. To change a key, a Version carries the new `KEYS` and is signed with a key the laptops still accept; with both keys lost, each laptop needs one install by hand.
+- **Each Version:** `kf-sign 0.1.1` (`kf-sign 0.1.1 spare` with the spare key). First it looks for anything old or private (the clean test) in the draft's title, notes and files and in the whole image, which Docker downloads: one to two minutes. With a find, or when it could not look at all of it, it shows why, asks for no password and signs nothing. The lead runs the same search first (`kf-sign search 0.1.1`) and asks the owner to sign only when it found nothing. Then it signs the draft's Version file and checks the signature as a computer will. A Test Version's signature goes on its draft at once. A Version's stays on `brain`, in `~/.local/share/kaijuflow-signed/`, until its test on the blank machine passed (step 4); the title, notes and files are searched again just before it goes on. A draft built again is signed again.
+- **A lost file or password:** the cloud's copy goes back in its place, or the other key signs. Nothing else is lost. To change a key, a Version carries the new `KEYS` and is signed with a key the computers still accept; with both keys lost, each computer needs one install by hand.
 
 ### Before the repo moves or goes private
 
-Installed copies look for Versions at one address, the list of Releases. Each signed Version file says in `place` where to look from then on, and the signed one with the highest number a laptop has seen counts (#705). The laptop goes over once the list there holds a signed Release of that number or a higher one; until then it keeps looking at the old place, and afterwards it never asks the old one again. So do this in order, while the repo is still public where it is:
+Installed copies look for Versions at one address, the list of Releases. Each signed Version file says in `place` where to look from then on, and the signed one with the highest number a computer has seen counts (#705). The computer goes over once the list there holds a signed Release of that number or a higher one; until then it keeps looking at the old place, and afterwards it never asks the old one again. So do this in order, while the repo is still public where it is:
 
-1. **Have the new place first.** The new account or repo name must be the owner's before a Version names it: whoever has that address decides what laptops see there (never what they install, which is signed). It must be a list in GitHub's form that anyone can read without logging in: `https://api.github.com/repos/<owner>/<repo>/releases`. A private repo's list and files cannot be read, so if the code goes private, the Releases go to a public repo of their own.
-2. **Publish a Version that says so, at the old place.** In `step_draft` of [release/publishversion.py](release/publishversion.py), set `place` to the new address, with a pull request; then make, sign, test and publish the Version as always. Before signing, read `place` in the draft's `codename-kaiju-version.json`. Laptops with a Version follow only a Version no longer marked a pre-release; every later one published at the old place must say the new address too.
+1. **Have the new place first.** The new account or repo name must be the owner's before a Version names it: whoever has that address decides what computers see there (never what they install, which is signed). It must be a list in GitHub's form that anyone can read without logging in: `https://api.github.com/repos/<owner>/<repo>/releases`. A private repo's list and files cannot be read, so if the code goes private, the Releases go to a public repo of their own.
+2. **Publish a Version that says so, at the old place.** In `step_draft` of [release/publishversion.py](release/publishversion.py), set `place` to the new address, with a pull request; then make, sign, test and publish the Version as always. Before signing, read `place` in the draft's `codename-kaiju-version.json`. Computers with a Version follow only a Version no longer marked a pre-release; every later one published at the old place must say the new address too.
 3. **Put that Release at the new place.** When GitHub moves or renames the repo, the Releases go along. Into another repo, copy it: the same tag, notes and files, byte for byte, with `codename-kaiju-version.json.sig`, published and not a pre-release. Check it in a browser window that is not logged in: the address opens, and the Release's files download.
 4. **Keep the images public.** Version files and compose files name them at `ghcr.io/offbeatorphan/codename-kaiju`, and going back to an older Version downloads them from there. The package's visibility is its own setting on GitHub: look at it after the change. A move to another account leaves the images at the old name, so that account and its package stay.
 5. **Change the addresses in the code** for the Versions after it: `PAGES` and `FIRST_PLACE` in `installer/codename_kaiju.py`, `RELEASES_LIST` and the repair line in `src/setup/helperRepair.ts`, `REPO` in `release/versionfile.py`, `IMAGE` there too if the images move, and the links in README.md, INSTALLATION.md and SETUP.md. `step_draft` takes the workflow's own repo again if the Releases are made there.
-6. **Leave the old place open as long as possible**, and never give its name away. A laptop looks every 6 hours, but only while it is on, and nothing tells us which laptops went over. One that was off all that time needs one install by hand from the new place, which keeps its settings. So does 0.1.0, which has no Updater.
+6. **Leave the old place open as long as possible**, and never give its name away. A computer looks every 6 hours, but only while it is on, and nothing tells us which computers went over. One that was off all that time needs one install by hand from the new place, which keeps its settings. So does 0.1.0, which has no Updater.
 
 A wrong address in a published Version is put right by a higher Version at the old place, as long as that is still open.
 

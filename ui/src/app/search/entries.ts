@@ -1,5 +1,5 @@
-// What the search box finds (#339, spec #323 "The search box"). Each page registers its own entries in a file of its
-// own named `*.search.ts` anywhere under src/app (for example pages/indexers.search.ts), so a page ticket adds its
+// What the search box finds. Each page registers its own entries in a file of its
+// own named `*.search.ts` anywhere under src/app (for example pages/indexers.search.ts), so a page adds its
 // settings and actions without editing a shared list. A file exports `entries` (fixed ones), `useEntries` (a hook, for
 // entries that come from the server, such as the indexers you have), or both.
 

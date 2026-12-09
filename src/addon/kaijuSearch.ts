@@ -1,16 +1,16 @@
 /**
- * Kaiju Search (GLOSSARY: Kaiju Search; spec #279, #285): every indexer is asked by ID and by name at once, and the
+ * Kaiju Search: every indexer is asked by ID and by name at once, and the
  * answers are merged so each Source is listed once.
  *
  * - **By ID**: with every ID the indexer's caps list for the kind of title (a film: IMDb, TMDB, TVDB; a show: IMDb,
  *   TMDB (the show's id, with the season and episode), TVDB, TVmaze), one query per ID. Codename: Kaiju fetches a Newznab indexer's caps itself when it has none saved and
- *   keeps them (`indexerCaps.ts`, #297); an indexer whose caps are still unknown (the fetch failed) is asked by IMDb,
+ *   keeps them (`indexerCaps.ts`); an indexer whose caps are still unknown (the fetch failed) is asked by IMDb,
  *   the ID every Newznab indexer has answered by default; one whose caps list no ID for the kind is asked by name only (caps marked
  *   read, `src/config/capsMigration.ts`: an empty list saved before then meant unknown, so it is still asked by IMDb).
  * - **By name**: the title's name and its other names (the searchers' name queries, packs and fallbacks).
  *
  * There is no setting: the per-indexer search methods were removed (an old config loses them,
- * `src/config/deletedSettingsMigration.ts`). No limit handling is added for asking twice (spec #279, Q29).
+ * `src/config/deletedSettingsMigration.ts`). No limit handling is added for asking twice.
  */
 
 import { AsyncLocalStorage } from 'node:async_hooks';
@@ -22,36 +22,36 @@ import { originsOf, type OtherNames } from '../anime/otherNames.js';
 
 /** A way of asking an indexer: by one of its IDs, or by name (`text`, the searchers' own word for it). */
 export type SearchWay = 'imdb' | 'tmdb' | 'tvdb' | 'tvmaze' | 'text';
-/** Where a name the search asks by came from (#380): the title's main name, or the place that gave the other name
+/** Where a name the search asks by came from: the title's main name, or the place that gave the other name
  *  (`kitsu`: the Kitsu title of the offline anime lists, when the stylized-title rule searched by another;
- *  `tmdb-original`, `tmdb-alternative`: a foreign title's original and alternative titles on TMDB, #386). */
+ *  `tmdb-original`, `tmdb-alternative`: a foreign title's original and alternative titles on TMDB). */
 export type NameFrom = 'main' | 'cinemeta' | 'tvdb' | 'tmdb' | 'tmdb-original' | 'tmdb-alternative' | 'kitsu' | 'manami' | 'anilist' | 'native';
 /** How an episode was numbered in a name query: in its season (SxxEyy), counted straight through (absolute), by its
- *  air date, or in an anime's own cour or season (`own`, the Anime-Lists offsets, #384). */
+ *  air date, or in an anime's own cour or season (`own`, the Anime-Lists offsets). */
 export type Numbering = 'season' | 'absolute' | 'date' | 'own';
 /**
- * The exact way that found a Source (#380; spec #369 "Found-by gets finer"): `id:<kind>` (the ID it was asked by), or
+ * The exact way that found a Source: `id:<kind>` (the ID it was asked by), or
  * `name:<from>` (a film by a name, with where that name came from), `name:<from>:<numbering>` (an episode). An other
- * name's way names the name too, after a space and in double quotes (#383: `name:manami:season "Frieren"`), so each
+ * name's way names the name too, after a space and in double quotes (`name:manami:season "Frieren"`), so each
  * other name of a title counts on its own; the main name's does not (`name:main:season`). A bare `name` is a name
- * query whose way is not known (a result nothing tagged). The search step lines name each, so a check report counts,
+ * query whose way is not known (a result nothing tagged). The search step lines name each, so the log shows,
  * per way, the played Sources only it found.
  */
 export type FoundBy = `id:${Exclude<SearchWay, 'text'>}` | NameWay | `${NameWay} "${string}"` | MemoryWay | 'name';
 /** A name way without the name: where the name came from, and an episode's numbering. */
 type NameWay = `name:${NameFrom}` | `name:${NameFrom}:${Numbering}`;
-/** The way Search memory remembered for the show (#387): its name's origin, its numbering and the name itself (the main
- *  name's without it), in place of the name way of that one query, so a check report counts what Search memory found. */
+/** The way Search memory remembered for the show: its name's origin, its numbering and the name itself (the main
+ *  name's without it), in place of the name way of that one query, so the log shows what Search memory found. */
 export type MemoryWay = `memory:${NameFrom}:${Numbering}` | `memory:${NameFrom}:${Numbering} "${string}"`;
 
-/** The way a show's played Source was found, as Search memory keeps it (GLOSSARY: Search memory, #387): the name (the
+/** The way a show's played Source was found, as Search memory keeps it: the name (the
  *  main one or another), where it came from and the episode's numbering. */
 export interface RememberedWay { name: string; from: NameFrom; numbering: Numbering }
 
 /** Whether Search memory's way found a Source. */
 export const isMemoryWay = (way: string): boolean => way.startsWith('memory:');
 
-/** Whether a way is by an ID (Search Flow's ID proof, #286). */
+/** Whether a way is by an ID (Search Flow's ID proof). */
 export const isIdWay = (way: string): boolean => way.startsWith('id');
 
 /** The way of asking by an ID. */
@@ -66,8 +66,8 @@ const naming = new AsyncLocalStorage<Naming>();
 /** A searcher, as Search memory asks it whether its requests were answered. */
 interface Answering { allAnswered(): boolean }
 
-/** What a title's search tells Search memory (#387): whether a query asked the remembered way, and whether every
- *  request of the search was answered, so that the way finding nothing is a miss (r2-3: an indexer that timed out or
+/** What a title's search tells Search memory: whether a query asked the remembered way, and whether every
+ *  request of the search was answered, so that the way finding nothing is a miss (an indexer that timed out or
  *  failed was not asked at all). */
 export interface MemoryAsked { asked: () => boolean; answered: () => boolean }
 
@@ -86,8 +86,8 @@ export function asking<T extends Answering>(searcher: T): T {
 }
 
 /** The way of asking by `name` (and, for an episode, its numbering) in the current title's search: the main name is
- *  `main`, another name is named by where it came from and by itself (#383); a name of unknown origin counts as the
- *  main name's. The way Search memory holds for the show is named `memory:` instead (#387). */
+ *  `main`, another name is named by where it came from and by itself; a name of unknown origin counts as the
+ *  main name's. The way Search memory holds for the show is named `memory:` instead. */
 export function nameWay(name: string, numbering?: Numbering): FoundBy {
   const n = naming.getStore();
   const from: NameFrom | undefined = !n || name === n.main ? undefined : n.origins[name];
@@ -100,8 +100,8 @@ export function nameWay(name: string, numbering?: Numbering): FoundBy {
   return from ? `${way} "${name}"` : way;
 }
 
-/** The way of asking by an anime's own cour's name in that cour's numbering (#384, its Manami name; a later season's
- *  AniList name, #385), or Search memory's when it remembered that numbering for the show (#387). */
+/** The way of asking by an anime's own cour's name in that cour's numbering (its Manami name; a later season's
+ *  AniList name), or Search memory's when it remembered that numbering for the show. */
 export function ownCourWay(name: string, from: 'manami' | 'anilist' = 'manami'): FoundBy {
   const n = naming.getStore();
   if (n?.remembered?.numbering === 'own') {
@@ -169,7 +169,7 @@ export function mergeFound<T extends { link?: string; title?: string; size?: num
   return out;
 }
 
-// --------------------------------------------------------------------------- Releases (#299)
+// --------------------------------------------------------------------------- Releases
 
 /** A Release's name as it is matched: lower case, with spaces, `.`, `-` and `_` removed. */
 export const releaseNameKey = (title: string | undefined): string => (title ?? '').toLowerCase().replace(/[\s._-]+/g, '');
@@ -179,7 +179,7 @@ const sameSize = (a: number | undefined, b: number | undefined): boolean =>
   !!a && !!b && a > 0 && b > 0 && Math.abs(a - b) <= 0.01 * Math.max(a, b);
 
 /**
- * Merge the indexers' Sources into Releases (GLOSSARY: Release): Sources on different indexers with the same cleaned-up
+ * Merge the indexers' Sources into Releases: Sources on different indexers with the same cleaned-up
  * name (`releaseNameKey`) and a size within 1 % are one upload. A Release is listed at its first Source's place, with
  * that Source's fields (its link, indexer and size), every way that found any of its Sources (`foundBy`), and its
  * Sources in order (`sources`, one per indexer: two uploads of one name on the same indexer are two Releases). Its size
@@ -209,7 +209,7 @@ export function mergeReleases<T extends { title?: string; size?: number; indexer
   return out;
 }
 
-// --------------------------------------------------------------------------- the dev switch's search lines (#285)
+// --------------------------------------------------------------------------- the dev switch's search lines
 
 /** One indexer as a search asked it: its name, the IDs it was asked by (none when it was asked by name only), and
  *  `byName` false when it was asked by no name (a title with no Latin name). */
@@ -217,12 +217,12 @@ export interface AskedIndexer { source: string; ids: SearchWay[]; byName?: false
 
 type Marked = { title: string; size?: number; flow: 'sure' | 'maybe'; flowWhy: string; proof?: string; indexerName?: string; foundBy?: FoundBy[] };
 
-/** A result as its search line names it, with its size when known (the quick check's indexer table matches Releases by
- *  name and size); a sure one extra proof made sure says which proof (#286). */
+/** A result as its search line names it, with its size when known (the log tells Releases apart by
+ *  name and size); a sure one extra proof made sure says which proof. */
 const entry = (r: Marked) => ({ release: r.title, ...(r.size ? { size: r.size } : {}), flow: r.flow, ...(r.proof ? { proof: r.proof } : {}), why: r.flowWhy });
 
 /**
- * Write a `search` step line per indexer and exact way (dev switch only; the caller checks it, #285, #380): the way
+ * Write a `search` step line per indexer and exact way (dev switch only; the caller checks it): the way
  * (`id:imdb`, `name:main:season`, ...; FoundBy), what it was asked (`asked`: the ID, or `name`), how many results came
  * back that way (`count`), how many stayed (`kept`; `flow_sure`, `flow_maybe`: Search Flow's marks, not what the list
  * keeps) and each result with its Search Flow mark and why (`results`; a kept one with its size). One line per ID asked, even when it found nothing, and one per name way that
@@ -255,7 +255,7 @@ export function logSearchLines(
 function line(log: (fields: Record<string, unknown>) => void, source: string, way: FoundBy, asked: string[], kept: Marked[], dropped: Map<string, string>): void {
   const keptNames = new Set(kept.map(r => r.title));
   const gone = [...dropped].filter(([release]) => !keptNames.has(release)).map(([release, why]) => ({ release, flow: 'dropped', why }));
-  // Search Flow's marks of what this way found (`flow_`), not what the list keeps of them (listRule.ts, #449): a sure
+  // Search Flow's marks of what this way found (`flow_`), not what the list keeps of them (listRule.ts): a sure
   // Source here can be dead or hidden, and the backups asked for "no sure Source".
   log({
     source, way, asked, count: kept.length + gone.length, kept: kept.length,
@@ -265,7 +265,7 @@ function line(log: (fields: Record<string, unknown>) => void, source: string, wa
 }
 
 /** Write a `search` line when the strict rule alone would have left nothing: the search kept Sources and the strict
- *  rule passes none of them (a Source extra proof made sure is not the strict rule's, #286; dev switch only, the
+ *  rule passes none of them (a Source extra proof made sure is not the strict rule's; dev switch only, the
  *  caller checks it). `sure` counts the Sources extra proof made sure. */
 export function logStrictAlone(log: (fields: Record<string, unknown>) => void, marked: Marked[]): void {
   if (marked.length === 0 || marked.some(r => r.flow === 'sure' && !r.proof)) return;
@@ -273,7 +273,7 @@ export function logStrictAlone(log: (fields: Record<string, unknown>) => void, m
   log({ strict_alone: 'nothing', kept: marked.length, sure, maybe: marked.length - sure });
 }
 
-/** A Release's Sources as the play side knows them (#300; play/types.ts ReleaseSource); undefined without `sources`. */
+/** A Release's Sources as the play side knows them (play/types.ts ReleaseSource); undefined without `sources`. */
 export function releaseSourcesOf(r: { sources?: { link: string; title: string; indexerName?: string; size?: number; searchExitIp?: string }[] }): ReleaseSource[] | undefined {
   return r.sources?.map(s => ({ nzbUrl: s.link, title: s.title, indexerName: s.indexerName ?? '', size: s.size, searchExitIp: s.searchExitIp }));
 }

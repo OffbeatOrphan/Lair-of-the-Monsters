@@ -1,6 +1,6 @@
-// The Account page (spec #323, #338): change the login (username and password in one form, the current password
-// confirms, the viewer stays signed in), turn sign-in on or off (owner, 2026-12-01), the Version part (#576), and the credits TMDB's and
-// TheTVDB's terms require, shown here once and nowhere else. Signed out, the login part is the app's sign-in (#326).
+// The Account page: change the login (username and password in one form, the current password
+// confirms, the viewer stays signed in), turn sign-in on or off, the Version part, and the credits TMDB's and
+// TheTVDB's terms require, shown here once and nowhere else. Signed out, the login part is the app's sign-in.
 import { useEffect, useState, type FormEvent } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';

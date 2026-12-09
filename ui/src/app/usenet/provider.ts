@@ -1,4 +1,4 @@
-// Codename: Kaiju's Usenet provider, entered once (#326): what the server keeps and how Save and test answers.
+// Codename: Kaiju's Usenet provider, entered once: what the server keeps and how Save and test answers.
 import { api } from '@/lib/api';
 
 export interface ProviderView {
@@ -60,7 +60,7 @@ export interface AltmountState {
   /** "Connected, built in", "Not answering", "Not ready" or "Not set up". */
   state: string;
   detail?: string;
-  /** Codename: Kaiju runs this AltMount (ADR 0011). */
+  /** Codename: Kaiju runs this AltMount. */
   builtIn?: boolean;
 }
 

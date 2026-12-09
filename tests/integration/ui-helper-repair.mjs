@@ -1,9 +1,9 @@
-// Codename: Kaiju repairs the Kaiju Version Helper (#704, spec #574, ADR 0017), through a real browser and the settings folder.
+// Codename: Kaiju repairs the Kaiju Version Helper, through a real browser and the settings folder.
 // The helper renews config/helper-alive every minute. When it stays old for 10 minutes while Codename: Kaiju runs, Codename: Kaiju
 // fetches the newest Version's helper and leaves it in config/new-helper/ for the rescue program, at most once a day.
 // When that does not help, every settings page shows one line to paste in a terminal. The real Codename: Kaiju server is
-// started the way a check starts it (rule "Codename: Kaiju is tested in a check's order"): first without helper-alive, as in
-// development and the test copies. GitHub's Releases list is a stand-in on loopback, and Codename: Kaiju's one-minute timers
+// started as on a real computer: first without helper-alive, as in
+// development and the tests' copies. GitHub's Releases list is a stand-in on loopback, and Codename: Kaiju's one-minute timers
 // run every 50 ms, so 10 minutes are half a second.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -79,7 +79,7 @@ try {
   releases = [release('v0.1.2'), release('v0.1.3'), release('v0.1.0'), release('v0.1.4', { files: FILES.slice(0, 2) }),
     release('v0.1.5', { prerelease: true }), release('v0.1.6-test.1'), release('v0.1.7', { draft: true }), release('../v9.9.9')];
 
-  await check('without helper-alive (development, the test copies) nothing is fetched or shown', async () => {
+  await check('without helper-alive (development, test runs) nothing is fetched or shown', async () => {
     await wait(1500);
     assert.deepEqual([listAsked, fs.existsSync(left), await line()], [0, false, null]);
   });
@@ -100,7 +100,7 @@ try {
   await check('when that did not help, a page shows the one line to paste, for the newest Version', async () => {
     const want = `python3 -I -c "import urllib.request; urllib.request.urlretrieve('https://github.com/OffbeatOrphan/Codename-Kaiju/releases/download/v0.1.3/codename_kaiju.py', 'codename_kaiju.py')" && sudo python3 -I codename_kaiju.py repair v0.1.3`;
     await until('the line', async () => (await line()) !== null);
-    // A newer Version is out too (#576).
+    // A newer Version is out too.
     fs.writeFileSync(config + '/newest-version.json', JSON.stringify({ version: '0.1.3', notes: 'Made-up notes.', lookedAt: '2026-12-06T10:00:00Z',
       place: 'https://api.github.com/repos/OffbeatOrphan/Codename-Kaiju/releases' }));
     for (const at of ['/status', '/account']) {
@@ -108,8 +108,8 @@ try {
       await page.getByRole('heading', { name: 'Updates need a repair' }).waitFor();
       assert.equal(await page.getByLabel('Repair line').inputValue(), want);
       const panel = page.getByRole('region', { name: 'Updates need a repair' });
-      for (const words of ['Films still play, but the laptop can fall asleep during one.',
-        'type the laptop\'s password when asked. Your settings are kept. This box goes away a few minutes later.']) await panel.getByText(words).waitFor({ timeout: 5000 });
+      for (const words of ['Films still play, but the computer can fall asleep during one.',
+        'type the computer\'s password when asked. Your settings are kept. This box goes away a few minutes later.']) await panel.getByText(words).waitFor({ timeout: 5000 });
       const newer = page.getByRole('region', { name: 'New Version' });
       await newer.waitFor();
       const [a, b, c] = await Promise.all([newer, panel, page.getByRole('search')].map((x) => x.boundingBox()));

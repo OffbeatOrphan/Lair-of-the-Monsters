@@ -1,4 +1,4 @@
-// The Results page through a real browser (seam 1 of spec #323, #336): the real Codename: Kaiju server serves the built UI
+// The Results page through a real browser: the real Codename: Kaiju server serves the built UI
 // with its fakes on loopback (ui-world/world.mjs), and headless Chromium, as a logged-in viewer, edits the three
 // Results settings as a draft. Changing two shows "Unsaved changes"; Save applies both (the settings API has them, and
 // a reload shows them); leaving without saving, or Discard, keeps the saved ones. The prefer order moves by keyboard
@@ -78,7 +78,7 @@ try {
     await ctx.close();
   });
 
-  await check('a change undone by hand is no change: with two resolutions hidden, reticking and unticking the first shows no bar (r2 nit 13)', async () => {
+  await check('a change undone by hand is no change: with two resolutions hidden, reticking and unticking the first shows no bar', async () => {
     await api('/api/settings', { method: 'PUT', body: JSON.stringify({ filters: { sortOrder: DEFAULT_ORDER, enabledPriorities: { resolution: { '720p': false, '480p': false } } } }) });
     try {
       const { ctx, page } = await open();
@@ -197,7 +197,7 @@ try {
       await page.getByText('Unsaved changes').waitFor();
       const controls = await page.evaluate(() => {
         const sel = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
-        // A radio group is one Tab stop, its picked radio (the entry style, #337); the arrows move between the others.
+        // A radio group is one Tab stop, its picked radio (the entry style); the arrows move between the others.
         return [...document.querySelectorAll(sel)].filter((e) => e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden')
           .filter((e) => !(e.type === 'radio' && !e.checked))
           .map((e, i) => { e.dataset.kbControl = String(i); return `${i} ${e.tagName} ${(e.textContent || e.getAttribute('aria-label') || '').trim().slice(0, 30)}`; });
@@ -242,7 +242,7 @@ try {
     await ctx.close();
   });
 
-  await check('a viewer not signed in is asked to sign in on the page (the app sign-in, #326), then sees the settings', async () => {
+  await check('a viewer not signed in is asked to sign in on the page (the app sign-in), then sees the settings', async () => {
     const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
     const page = await ctx.newPage();
     await page.goto(base + '/results');

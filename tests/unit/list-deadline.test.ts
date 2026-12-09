@@ -1,7 +1,7 @@
-// The list deadline (#301, spec #298 stories 34, 35, 37): Kaiju Search answers as soon as an indexer's answer holds a
+// The list deadline: Kaiju Search answers as soon as an indexer's answer holds a
 // sure Source (Search Flow's sure), without waiting for a slower indexer; the slower one's Sources come later
 // (`late`), merged into their Releases. When no answer so far holds a sure Source it waits for every indexer, each
-// bounded by its own timeout. Owner: NinjaCentral is the fast go-to, DrunkenSlug slower with rarer and older releases.
+// bounded by its own timeout. Here NinjaCentral answers fast, DrunkenSlug slower.
 // The fakes answer with real answers of both (tests/fixtures/indexer-answers/).
 // Run: npm run test:unit
 import { test, beforeEach } from 'node:test';
@@ -25,7 +25,7 @@ const shown = (r: { title: string; sources: { indexerName: string; size: number 
   `${r.title} ${r.sources.map(s => `${s.indexerName}:${s.size}`).join(' ')}`;
 
 test('NinjaCentral answers fast with a sure Source: the search answers at its time, and DrunkenSlug\'s Sources come later, merged into their Releases', async () => {
-  // #354: DrunkenSlug is held until released, so "answered at NinjaCentral's time" is an order, not a time.
+  // DrunkenSlug is held until released, so "answered at NinjaCentral's time" is an order, not a time.
   const drunkenSlug = await twoIndexers(ninja(), slug(), Infinity);
   const answer = await quiet(() => kaijuSearch(girlfriends, listRuleOf(girlfriends)));
 

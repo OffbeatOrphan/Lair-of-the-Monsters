@@ -1,7 +1,7 @@
-// #315: AltMount v0.4.0's Stremio episode matcher reads `S0407` as season 40,
+// AltMount v0.4.0's Stremio episode matcher reads `S0407` as season 40,
 // so a season pack that names the asked episode only as SSEE / SSEEE (no E)
-// never serves it (Casebook altmount-ssee-episode-names, kipsilabs/altmount#1096).
-// Codename: Kaiju renames such a pack's episode files to SxxEyy before upload (part 2),
+// never serves it (kipsilabs/altmount#1096).
+// Codename: Kaiju renames such a pack's episode files to SxxEyy before upload,
 // so the Play-time check passes it, judged on the names AltMount will get and
 // sampled on the asked episode's file. Built from The Wire's capture
 // (tests/fixtures/altmount-log/): the file
@@ -26,7 +26,7 @@ const altmountLog = readFileSync(new URL(
 const CTRLHD = /available_files="\[([^\]]+)\]"/.exec(altmountLog)![1].split(' ');
 
 /** The Play-time check of an NZB of these video files, every article on the fake news server. */
-// Multi-episode files are listed, fixed (#336): there is no switch to run these under both ways.
+// Multi-episode files are listed, fixed: there is no switch to run these under both ways.
 async function check(names: string[], season: number, episode: number, missing: string[] = []) {
   const { url, provider } = await nzbWithNews(names.map(name => ({ name, segs: 3 })), { missing });
   configData.healthChecks = { ...savedHealthChecks, providers: [provider] } as typeof savedHealthChecks;
@@ -83,7 +83,7 @@ test('a pack that does not name the asked episode at all is checked as before', 
 });
 
 // The port of AltMount v0.4.0's matcher: answers worked out by hand from its matches() at v0.4.0 (the first two also
-// run in the Case log's research, Python re on its regexes).
+// run with Python's re on its regexes).
 test('AltMount v0.4.0 reads SxxEyy, NxNN and season plus episode tokens, not SSEE', () => {
   for (const [name, season, episode, reads] of [
     ['The.Wire.S0407.1080p.BluRay.DD5.1.x264-CtrlHD.mkv', 4, 7, false],

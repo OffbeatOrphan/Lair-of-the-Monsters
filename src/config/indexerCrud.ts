@@ -2,7 +2,7 @@
  * Indexer CRUD Operations
  *
  * Provides create, read, update, delete, and reorder operations
- * for Codename: Kaiju's own indexers (ADR 0013).
+ * for Codename: Kaiju's own indexers.
  */
 
 import type { UsenetIndexer } from '../types.js';

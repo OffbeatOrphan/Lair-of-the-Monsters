@@ -4,7 +4,7 @@
  * Public endpoints (no auth middleware):
  *   GET  /api/auth/status   — Check auth state (setup_required, login_required, authenticated) and whether sign-in is on
  *   POST /api/auth/setup    — The first login { username, password } (answers its recovery key, shown once), or
- *                             { noSignIn: true }: no sign-in, anyone on the network opens the settings (owner, 2026-12-01)
+ *                             { noSignIn: true }: no sign-in, anyone on the network opens the settings
  *   POST /api/auth/login    — Authenticate and receive JWT
  *   GET  /api/auth/recovery — What "Forgot your login?" may offer ({ providerPassword })
  *   POST /api/auth/recovery/code — "Lost both?": a one-time code written to config/reset-code.txt and the log
@@ -32,9 +32,9 @@ interface AuthDeps {
   generateToken: (user: User) => string;
   verifyToken: (token: string) => { userId: string; username: string } | null;
   getUserById: (id: string) => User | null;
-  /** After a fresh install's first login is made: first-time setup has begun (#326). */
+  /** After a fresh install's first login is made: first-time setup has begun. */
   onFirstUserCreated?: () => void;
-  /** Optional sign-in and "Forgot your login?" (the review round of #323); without them the routes act as before. */
+  /** Optional sign-in and "Forgot your login?"; without them the routes act as before. */
   login?: LoginDeps;
 }
 

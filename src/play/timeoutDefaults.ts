@@ -3,7 +3,7 @@
  *
  * Default per-content wait times for the Play entry's Backend prepare
  * step, plus the helper that selects the right timeout based on content type
- * and season-pack status. One set (#332, the old Prefer Priority values); env only.
+ * and season-pack status. One set (the old Prefer Priority values); env only.
  */
 
 export interface TimeoutSet {

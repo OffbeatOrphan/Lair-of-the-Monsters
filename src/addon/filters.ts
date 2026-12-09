@@ -70,14 +70,14 @@ export function applyRemakeFilter(allResults: any[], hasRemake?: boolean, episod
 
 /**
  * A disc image by its name: a full Blu-ray (COMPLETE BLURAY, BDMV, BD25/50/66/100) or an ISO or IMG image. The Backend
- * can't play one, so it is never listed (the owner's decision on #336; it was a rule of the owner's filters before).
+ * can't play one, so it is never listed.
  */
 const DISC_IMAGE = /\bCOMPLETE[. _-](UHD[. _-])?BLU-?RAY\b|\bBDMV\b|\bBD(25|50|66|100)\b|\b(UHD|BD)[. _-]?ISO\b|(^|[. _-])(ISO|IMG)([. _-]|$)/i;
 
 export const isDiscImageRelease = (title: string): boolean => DISC_IMAGE.test(title);
 
 /**
- * The Results page's "which resolutions to show" (#336): drop a release whose resolution is hidden. 3D releases (today's
+ * The Results page's "which resolutions to show": drop a release whose resolution is hidden. 3D releases (today's
  * default) and disc images are always dropped, with no setting.
  */
 export function applyQualityFilters(allResults: any[], filterConfig?: FilterConfig): any[] {

@@ -1,10 +1,10 @@
 /**
- * The Play entry: its sessions and the adapter that runs its Walk (walk.ts, GLOSSARY: Walk).
+ * The Play entry: its sessions and the adapter that runs its Walk (walk.ts).
  *
  * The Walk decides; this file runs its decisions: the library pre-check (the Backend's findPrepared, no NZB download),
  * the NZB grab, the Play-time check (playTimeCheck.ts) and the hand-off to the Backend (prepare, probe), and tells the
  * Walk what each answered. It also keeps the Play entry's sessions (the promise a press of the Play entry waits on), the Head start and
- * the claim a press makes on it. Runs only when the Backend has the playEntry capability (AltMount: since #190).
+ * the claim a press makes on it. Runs only when the Backend has the playEntry capability (AltMount has it).
  */
 
 import * as fs from 'fs';
@@ -60,7 +60,7 @@ interface DeferredStream {
 }
 
 /** A showing's played Source, as its hunt played it (the indexer its grab fetched), and how many Sources above it the
- *  hunt skipped (Walk.skippedAbove: failed, or passed by): #391, Try it says so. */
+ *  hunt skipped (Walk.skippedAbove: failed, or passed by): Try it says so. */
 export interface HuntOutcome { source: RegenerationCandidate; skipped: number }
 const sessionPromises = new Map<string, DeferredStream>();
 const cleanupTimers = new Map<string, ReturnType<typeof setTimeout>>();
@@ -213,13 +213,13 @@ export function cancelAllPlayEntryWalks(): void {
   }
 }
 
-// ── Head start (#206) ───────────────────────────────────────────────
+// ── Head start ───────────────────────────────────────────────
 
 /** Sessions a press of the Play entry is waiting on, or played: claimed. Emptied as each session ends. */
 const claimedSessions = new Set<string>();
 
 /**
- * A Walk ends when any player asks for another title's list (GLOSSARY: Walk, #244). Called as the list request
+ * A Walk ends when any player asks for another title's list. Called as the list request
  * arrives, before its search, so the new title's search and Head start have the connections to themselves: an
  * unclaimed Head start is stopped, and so is a play's Walk once its video has arrived (its leftover grabs and
  * checks). A press still waiting for its video keeps its Walk; a video already playing goes on (its session stays).
@@ -238,9 +238,9 @@ export function listAsked(sessionKey: string): void {
 }
 
 /**
- * Head start (GLOSSARY): a title's stream list was asked for, so the Play entry's check and prepare begin now in the
+ * Head start: a title's stream list was asked for, so the Play entry's check and prepare begin now in the
  * background (listAsked has stopped the one before). A title whose Play entry already runs or is done keeps that
- * session (a press joins it). `more`: the whole list's candidates, when a slower indexer is still to answer (#301);
+ * session (a press joins it). `more`: the whole list's candidates, when a slower indexer is still to answer;
  * its new ones join the Walk when they come.
  */
 export function headStart(play: PlayContext, candidates: RegenerationCandidate[], settings: PlayConfig, more?: Promise<RegenerationCandidate[]>): void {
@@ -285,13 +285,13 @@ const nothingToPlay = (message: string) => Object.assign(new Error(message), { w
 
 /** What the adapter holds for one Source of the Walk: the Backend's job, what the check and the prepare found. */
 interface SourceRun {
-  /** The Release's Source whose NZB the grab fetched (#300): the one checked and handed to the Backend. */
+  /** The Release's Source whose NZB the grab fetched: the one checked and handed to the Backend. */
   source?: ReleaseSource;
   nzoId?: string;
   cancelled?: boolean;
   containerType?: string;
   grabError?: Error;
-  /** How many Sources the Release had when last grabbed: a late copy that joins it after makes more (#301). */
+  /** How many Sources the Release had when last grabbed: a late copy that joins it after makes more. */
   grabbedOf?: number;
   video?: StreamData;
   prepareError?: Error;
@@ -299,8 +299,8 @@ interface SourceRun {
 
 
 /**
- * The Play entry's Walk for a play (its play context, #246): the Head start's, or a press's that walks on its own. `more`: the
- * whole list's candidates, when the list went out before a slower indexer answered (#301). Until it comes the Walk is
+ * The Play entry's Walk for a play (its play context): the Head start's, or a press's that walks on its own. `more`: the
+ * whole list's candidates, when the list went out before a slower indexer answered. Until it comes the Walk is
  * open; then the candidates it does not hold join it, the sure ones after what it reached and before the maybes it
  * has not, the maybes last; a candidate it holds takes the late one's fields but its mark (a Release with its late
  * Sources). The late ones get no library pre-check.
@@ -340,17 +340,17 @@ export async function playEntryFromCandidates(
 
   const tag = `▶️ Play entry [${sessionKey}]`;
   // The Play-time check: every Source is checked before the Backend gets it, whatever the
-  // health-check switches say (GLOSSARY: Unchecked Source). With no enabled provider every
+  // health-check switches say. With no enabled provider every
   // check answers an error, so nothing is handed over and the play shows the failure video.
   const providers = enabledHealthCheckProviders();
   let pool = providers.length > 0 ? new NntpConnectionPool() : undefined;
 
   try {
-    // Opted-out indexers are not walked. Search Flow (#282): the sure Sources are tried first, then the maybe ones.
+    // Opted-out indexers are not walked. Search Flow: the sure Sources are tried first, then the maybe ones.
     const indexerMap = settings.healthCheckIndexers;
     const eligible = (cs: RegenerationCandidate[]) => (indexerMap ? cs.filter(c => indexerMap[c.indexerName] !== false) : cs);
     const list = sureFirst(eligible(candidates));
-    // The backups the list's search did not need (#537): asked once no sure Source is left, by whichever hunt of the
+    // The backups the list's search did not need: asked once no sure Source is left, by whichever hunt of the
     // showing gets there first.
     const backups = backupsOf(sessionKey);
     if (list.length === 0 && !more && !backups) {
@@ -402,7 +402,7 @@ export async function playEntryFromCandidates(
       if (walk.done) finish();
     };
 
-    // The Play-time check of a grabbed Source. While the checks are stopped (an Unscramble retry, ADR 0005) it waits;
+    // The Play-time check of a grabbed Source. While the checks are stopped (an Unscramble retry) it waits;
     // a check stopped under way is run again from the start once they go on, so the Walk only sees it take longer.
     const checking = new Map<number, object>(); // index -> its check under way
     let held: number[] | null = null; // checks waiting while stopped
@@ -415,21 +415,21 @@ export async function playEntryFromCandidates(
         checking.delete(index);
         post(event);
       };
-      // The check samples the file AltMount is told to play (#203): the episode selector it is sent.
+      // The check samples the file AltMount is told to play: the episode selector it is sent.
       const used = pool;
       checkSource({ ...played(index), episodePattern: filePattern }, used)
         .then(result => {
           if (checking.get(index) !== mine) return;
           runOf(index).containerType = result.containerType;
-          // Search Flow's extra proof (#286): a maybe whose NZB's video file fits the title is sure from now on. Its
+          // Search Flow's extra proof: a maybe whose NZB's video file fits the title is sure from now on. Its
           // list's Source is marked (a later Walk of the list, the played line), and this Walk hands it over as sure, in
-          // its list place (#190).
+          // its list place.
           const proved = play.flow ? videoProof(list[index], result.videoName, play.flow) : undefined;
           if (proved) {
             Object.assign(list[index], { flow: proved.flow, flowWhy: proved.flowWhy, proof: proved.proof });
             console.log(`${tag} ✔️ #${index + 1} sure by extra proof: ${proved.flowWhy}`);
           }
-          // A check whose pool was stopped (its Walk ended, #244) was not answered: no verdict to log.
+          // A check whose pool was stopped (its Walk ended) was not answered: no verdict to log.
           if (!isHealthy(result) && !used?.stopped) console.log(`${tag} ❌ #${index + 1} not healthy (${result.message}) — ${list[index].title}`);
           verdict({ type: 'checked', index, verdict: isHealthy(result) ? 'healthy' : result.status === 'blocked' ? 'blocked' : 'error', episodeOnly: result.episodeOnly === true, ...(proved ? { sure: true } : {}) });
         }, () => verdict({ type: 'checked', index, verdict: 'error' }));
@@ -493,10 +493,10 @@ export async function playEntryFromCandidates(
           const c = list[d.index];
           deferred.lastVettedUrl = c.nzbUrl;
           runOf(d.index).grabbedOf = sourcesOf(c).length;
-          // Asked for: a ready Source below it waits this long for its NZB (#658).
+          // Asked for: a ready Source below it waits this long for its NZB.
           const slow = setTimeout(() => post({ type: 'slow', index: d.index }), NZB_WAIT_MS);
-          // A stop cuts the grab off (#244): its answer is not wanted, so it is no failed grab. The Release's NZB comes
-          // from its fastest indexer, or another's when that fetch fails (#300).
+          // A stop cuts the grab off: its answer is not wanted, so it is no failed grab. The Release's NZB comes
+          // from its fastest indexer, or another's when that fetch fails.
           grabRelease(c, { play, skips: indexer => walk.skips(indexer), logPrefix: `${tag} [grab #${d.index + 1}] `, stop: controller.signal })
             .finally(() => clearTimeout(slow))
             .then(({ source, refused }) => {
@@ -561,7 +561,7 @@ export async function playEntryFromCandidates(
             .finally(() => { if (!walk.done) post({ type: 'closed' }); });
           return;
         case 'skipIndexer':
-          console.log(`${tag} ⏭️ ${d.indexer} refused a grab: skipped for the rest of the Walk, its Sources kept (ADR 0004)`);
+          console.log(`${tag} ⏭️ ${d.indexer} refused a grab: skipped for the rest of the Walk, its Sources kept`);
           return;
         case 'ceiling':
           console.log(`${tag} 🛑 Walk stopped: ${d.grabs} grabs, the most one Walk makes — ending as if the list had run out`);
@@ -573,13 +573,13 @@ export async function playEntryFromCandidates(
           sessionReject(nothingToPlay('All candidates exhausted'));
           return;
         case 'markDead': {
-          // ADR 0004: a bad Source is remembered dead, so no later play grabs it again.
+          // A bad Source is remembered dead, so no later play grabs it again.
           const c = list[d.index];
-          failedFor(play, c); // and a way Search memory holds that found it is forgotten (#387)
+          failedFor(play, c); // and a way Search memory holds that found it is forgotten
           // A gone link, or a Source the check blocked, is bad for every episode: the mark is the Source's.
           if (d.cause === 'grab') remember({ source: c, play, dead: runOf(d.index).grabError!, everyEpisode: true });
           else if (d.cause === 'check') remember({ source: c, play, dead: sourceFailure('Health check: blocked'), everyEpisode: true });
-          // A pack blocked on its wanted episode is remembered for that episode only, as a prepare failure is (#203).
+          // A pack blocked on its wanted episode is remembered for that episode only, as a prepare failure is.
           else if (d.cause === 'check-episode') remember({ source: c, play, dead: sourceFailure('Health check: blocked', false, true) });
           else remember({ source: { ...c, size: runOf(d.index).video?.videoSize || c.size }, play, dead: runOf(d.index).prepareError! });
           return;
@@ -589,7 +589,7 @@ export async function playEntryFromCandidates(
 
     // A stop (a newer list request, a settings change) ends the Walk at once: its checks' connections close now.
     controller.signal.addEventListener('abort', () => { pool?.stop(); post({ type: 'stop' }); }, { once: true });
-    // Late Sources (#301): put in the list where the Walk takes them, the library hits after them moved along.
+    // Late Sources: put in the list where the Walk takes them, the library hits after them moved along.
     const insert = (at: number, late: RegenerationCandidate[]) => {
       if (late.length === 0) return;
       list.splice(at, 0, ...late);

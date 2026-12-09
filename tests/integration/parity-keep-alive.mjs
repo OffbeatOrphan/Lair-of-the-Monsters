@@ -1,4 +1,4 @@
-// Parity suite for keep-alive (#248): the self-redirects that keep a player waiting within the time it allows, in
+// Parity suite for keep-alive: the self-redirects that keep a player waiting within the time it allows, in
 // the play-time world (parity/play-time-world.mjs). Its scenarios wait out a player's 60 s window, so they run in a
 // process of their own (each suite has 120 s). Application modules are real; indexer, news server and Backend are fake.
 import assert from 'node:assert/strict';

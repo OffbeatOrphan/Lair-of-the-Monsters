@@ -3,7 +3,7 @@
  *
  *   GET  /api/indexers     — the indexers as saved
  *   POST /api/indexers     — save one as given, untested (the browser suites and ui:shots seed a failing one this way)
- *   POST /api/indexers/add — add one after a passing test search (#327)
+ *   POST /api/indexers/add — add one after a passing test search
  * The Indexers page's own calls (table, switch, remove, update, proxy) are routes/indexerTable.ts.
  */
 
@@ -86,7 +86,7 @@ export function createIndexerRoutes(deps: IndexerDeps): Router {
     }
   });
 
-  // Add and run a test search (#327), the settings app's way to add an indexer: { name, url, apiKey, website? }.
+  // Add and run a test search, the settings app's way to add an indexer: { name, url, apiKey, website? }.
   // A test search with the key runs first; only an indexer that passes it is saved. The result is said in words.
   router.post('/add', async (req, res) => {
     const body = req.body ?? {};

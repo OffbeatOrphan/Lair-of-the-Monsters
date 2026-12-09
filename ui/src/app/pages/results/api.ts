@@ -1,6 +1,6 @@
-// The Results settings over the settings API (#336, #337): read from GET /api/config, saved with PUT /api/settings
+// The Results settings over the settings API: read from GET /api/config, saved with PUT /api/settings
 // { filters, entryStyle },
-// through the app's one API helper (lib/api.ts, #326: the login's token, and a 401 signs the page out).
+// through the app's one API helper (lib/api.ts: the login's token, and a 401 signs the page out).
 import { api } from '@/lib/api';
 
 /** What the page edits, under the server's names (src/config/resultsSettings.ts). */
@@ -11,7 +11,7 @@ export interface ResultsSettings {
   enabledPriorities: { resolution: Record<string, boolean> };
   /** Entries per resolution; absent for no limit. */
   maxStreamsPerResolution?: number;
-  /** How each stream list entry reads in a player (#337). */
+  /** How each stream list entry reads in a player. */
   entryStyle: EntryStyle;
 }
 
