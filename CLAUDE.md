@@ -1,5 +1,7 @@
 # KaijuFlow
 
+The app is **Codename: Kaiju**. **KaijuFlow** is its old name: the same app. Old notes, tickets and folder names still say KaijuFlow; write Codename: Kaiju in anything new.
+
 ## Agent skills
 
 ### Where things stand
