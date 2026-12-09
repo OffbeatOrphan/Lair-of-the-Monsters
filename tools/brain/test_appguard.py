@@ -411,6 +411,15 @@ class OwnersKeyTest(AppGuardCase):
                      'c=ck-o; c+=wner; $c true', why='Only the owner types `ck-owner`')
         self.allows('ls ~/.local/bin/ck-*', 'cat ~/.local/bin/ck-o*r', "echo $'ck-owner\\n'", 'c=ck-o; c+=wner; echo $c')
 
+    def test_code_or_a_text_that_git_runs(self):
+        self.refuses('python3 -c \'import os; os.system("ck-owner true")\'', 'python3 -c \'import subprocess; subprocess.run(["ck-owner","true"])\'',
+                     f'python3 -c "import os; os.system(\'ck-owner gh release create v9 -R {APP}\')"', 'perl -e \'exec "ck-owner", "true"\'',
+                     'node -e \'require("child_process").execSync("ck-owner true")\'', 'python3 - <<\'E\'\nimport os\nos.system("ck-owner true")\nE',
+                     "awk 'BEGIN { system(\"ck-owner true\") }'", "git rebase -x 'ck-owner gh release list' HEAD~1", 'git rebase -x ck-owner HEAD~1',
+                     "git rebase --exec='ck-owner true' HEAD~1", "git submodule foreach 'ck-owner gh repo view'", why='Only the owner types `ck-owner`')
+        self.allows('python3 -c \'print(open("/home/x/.local/bin/ck-owner").read())\'', 'python3 -c \'print("ck-owner")\'', "awk '/ck-owner/' README.md",
+                    "git rebase -x 'npm test' HEAD~1", 'git log --grep ck-owner', 'python3 tools/brain/x.py ck-owner run')
+
     def test_reading_or_naming_it_passes(self):
         self.allows('cat ~/.local/bin/ck-owner', 'grep -n ck-owner tools/brain/README.md', 'git grep -n ck-owner', 'command -v ck-owner', 'ls -l ~/.local/bin/ck-owner',
                     'echo "type: ! ck-owner git -C ~/code/Codename-Kaiju push origin main"', 'type ck-owner')

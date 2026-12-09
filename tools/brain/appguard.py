@@ -102,6 +102,9 @@ API_CODE = re.compile(r'(?:contents|git|merges|merge-upstream|forks|generate|tra
 GRAPHQL_CODE = re.compile(mainguard.MUTATIONS.pattern + r'|\b(createRef|revertPullRequest|updatePullRequestBranch|transferIssue|cloneTemplateRepository)\b')
 # A program given its code on the line or in a heredoc (`python3 -c`, `node -e`, `python3 - <<E`): the guard cannot read what it runs.
 PROGRAMS = {'python', 'pypy', 'node', 'nodejs', 'perl', 'ruby', 'php', 'bun', 'deno', 'lua', 'tclsh', 'awk', 'gawk', 'mawk', 'pwsh', 'tsx', 'ts-node'}
+# What in a program's code runs another program (`os.system`, `subprocess`, `execSync`, perl's `exec` and backticks, awk's `system`).
+RUNS_A_PROGRAM = re.compile(r'\b(?:system|exec\w*|spawn\w*|popen\d?|subprocess|child_process|shell_exec|passthru|proc_open|qx|getoutput|getline|Command)\b'
+                            r'|`|%x|\|\s*["\'\w]', re.I)
 WEB = {'curl', 'wget', 'http', 'https', 'xh'}
 WEB_WRITE = re.compile(r'(?:-[a-zA-Z]*[XdFT]|--(?:request|data|json|form|upload|post|method|body)).*|POST|PUT|PATCH|DELETE', re.S)
 WEB_CONFIG_WRITE = re.compile(r'(?m)^\s*-{0,2}(?:request|data[\w-]*|json|form[\w-]*|upload-file|post[\w-]*|method|body[\w-]*|[XdFT])\b')
@@ -512,6 +515,8 @@ class App:
     def program(self, call):
         """A push by a program's code, given on the line or in a heredoc, to the app's repo or from its clone (#718's review)."""
         code = '\n'.join([*call.words[1:], call.stdin])
+        if OWNERS_KEY.search(code) and RUNS_A_PROGRAM.search(code):
+            return REFUSE_OWNERS_KEY
         clone = os.path.realpath(os.path.expanduser(CLONE))
         near = any(os.path.realpath(f) == clone or os.path.realpath(f).startswith(clone + os.sep) for f in [call.cwd, *self.folders])
         if re.search(r'\bgit\b', code) and re.search(r'\b(?:push|send-pack|http-push)\b', code) and (near or is_app(code) or re.search(NAME, code, re.I)):
@@ -532,7 +537,8 @@ class App:
         if command == 'config' and any(w.lower().startswith('alias.') for w in args) and re.search(r'push|send-pack', ' '.join(args)):
             return REFUSE_UNSEEN
         if command in ('rebase', 'submodule', 'bisect'):  # each runs a command for every commit or folder
-            for text in [' '.join(args[1:])] if args[:1] == ['run'] else [w for w in args if re.search(r'\bpush\b', w) and ' ' in w]:
+            texts = [re.sub(r'^--exec=', '', w) for w in args if re.search(r'\bpush\b', w) and ' ' in w or OWNERS_KEY.search(w)]
+            for text in [' '.join(args[1:])] if args[:1] == ['run'] else texts:
                 inner = _Call(text, text, call.cwd)
                 inner.wrapped = True
                 refused = self.judge(inner, whole, depth + 1)
