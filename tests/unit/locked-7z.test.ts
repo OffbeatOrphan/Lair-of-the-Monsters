@@ -36,3 +36,10 @@ test('a stored 7z whose header is encrypted and packed is read with the right pa
   assert.equal(info?.compression, 'stored');
   assert.equal(info?.encrypted, true);
 });
+
+test('a stored 7z whose header is encrypted but not packed is read with the right password', async () => {
+  const info = await readLocked('locked-plain-header.7z', 'secret');
+  assert.deepEqual(info?.files.map(f => f.name).sort(), ['Extra01.txt', 'Movie.mkv']);
+  assert.equal(info?.compression, 'stored');
+  assert.equal(info?.encrypted, true);
+});
