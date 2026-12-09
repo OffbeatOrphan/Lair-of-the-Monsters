@@ -307,6 +307,52 @@ class SaveTest(World):
         self.assertEqual(os.stat(self.saved).st_mode & 0o777, 0o700)
 
 
+class SettingsTest(World):
+    def test_the_settings_folder_comes_back_byte_for_byte_with_its_hidden_files(self):
+        self.save()
+        for rel in ('config/config.json', '.env', 'docker-compose.yml', 'altmount/altmount.db'):
+            with open(os.path.join(self.settings, rel), 'rb') as a, open(self.at('settings', rel), 'rb') as b:
+                self.assertEqual(a.read(), b.read(), rel)
+
+    def test_a_file_that_keeps_changing_while_it_is_saved_is_said(self):
+        real = splitsave.hash_file
+        busy = os.path.join(self.settings, 'config', 'config.json')
+
+        def changing(path):  # the app writes it between each copy and its check
+            if path == busy:
+                with open(busy, 'a') as f:
+                    f.write(' ')
+            return real(path)
+        with mock.patch.object(splitsave, 'hash_file', changing):
+            code, said = self.run_it('save', '--to', self.saved)
+        self.assertEqual(code, 1)
+        self.assertIn('config/config.json', said)
+
+    def test_a_broken_database_in_the_saved_settings_is_said(self):
+        self.write(os.path.join(self.settings, 'altmount', 'altmount.db'), b'SQLite format 3\x00' + b'\x07' * 200, 'wb')
+        code, said = self.run_it('save', '--to', self.saved)
+        self.assertEqual(code, 1)
+        self.assertIn('altmount/altmount.db', said)
+
+    def test_a_file_it_cannot_read_is_said(self):
+        os.chmod(os.path.join(self.settings, '.env'), 0)
+        if os.access(os.path.join(self.settings, '.env'), os.R_OK):
+            self.skipTest('root reads every file')
+        code, said = self.run_it('save', '--to', self.saved)
+        self.assertEqual(code, 1)
+        self.assertIn('.env', said)
+
+
+class KeptPullRequestTest(World):
+    def test_the_patch_brings_the_kept_pull_requests_files_back_on_its_base(self):
+        self.save()
+        back = os.path.join(self.top, 'back')
+        self.git('clone', '-q', self.public, back, cwd=self.top)
+        self.git('checkout', '-q', self.base, cwd=back)
+        self.git('apply', '--index', self.at('repo', f'pr-{splitsave.KEPT_PR}.patch'), cwd=back)
+        self.assertEqual(self.git('write-tree', cwd=back), self.git('rev-parse', f'{self.kept}^{{tree}}'))
+
+
 class ImageTest(World):
     def layout(self, name):
         with open(self.at('image', name)) as f:

@@ -16,12 +16,15 @@ How each thing comes back is in the README.md it writes in DIR. DIR holds the se
 on this laptop only, and in no Git repo.
 """
 import argparse
+import contextlib
 import hashlib
 import http.client
 import io
 import json
 import os
 import re
+import shutil
+import sqlite3
 import subprocess
 import sys
 import tarfile
@@ -58,12 +61,14 @@ class CannotTell(Exception):
     """GitHub, git or Docker did not answer: never read as "all is well"."""
 
 
-def git(*args, cwd=None):
+def git(*args, cwd=None, env=None, raw=False):
     """git with none of this laptop's settings, logins or keys: what a stranger gets (the repo is public until go 1)."""
-    env = {k: v for k, v in os.environ.items() if not k.startswith(('GIT_', 'SSH_'))}
-    env |= {'GIT_CONFIG_GLOBAL': os.devnull, 'GIT_CONFIG_NOSYSTEM': '1', 'GIT_TERMINAL_PROMPT': '0', 'LC_ALL': 'C'}
-    r = subprocess.run(['git', *args], cwd=cwd, env=env, stdin=subprocess.DEVNULL, capture_output=True, text=True, errors='replace',
-                       timeout=1800)
+    clean = {k: v for k, v in os.environ.items() if not k.startswith(('GIT_', 'SSH_'))}
+    clean |= {'GIT_CONFIG_GLOBAL': os.devnull, 'GIT_CONFIG_NOSYSTEM': '1', 'GIT_TERMINAL_PROMPT': '0', 'LC_ALL': 'C', **(env or {})}
+    r = subprocess.run(['git', *args], cwd=cwd, env=clean, stdin=subprocess.DEVNULL, capture_output=True, timeout=1800)
+    if raw and not r.returncode:
+        return r.stdout
+    r.stdout, r.stderr = r.stdout.decode(errors='replace'), r.stderr.decode(errors='replace')
     if r.returncode:
         raise CannotTell(f"git {args[0]} failed: {(r.stderr.strip() or 'no reason given').splitlines()[-1]}")
     return r.stdout
@@ -284,6 +289,66 @@ def refs(where):
     return {ref: sha for sha, ref in (ln.split(None, 1) for ln in lines.splitlines()) if ref != 'HEAD' and not ref.endswith('^{}')}
 
 
+def save_kept_patch(mirror, folder, finds):
+    """The kept pull request's change on its base, as one patch; tried on that base, it must give the pull request's files."""
+    head = f'refs/pull/{KEPT_PR}/head'
+    base = git('merge-base', 'refs/heads/main', head, cwd=mirror).strip()
+    patch = os.path.join(folder, f'pr-{KEPT_PR}.patch')
+    with open(patch, 'wb') as f:
+        f.write(git('diff', '--binary', '--full-index', base, head, cwd=mirror, raw=True))
+    with tempfile.TemporaryDirectory(prefix='kf-splitsave-index-') as tmp:
+        env = {'GIT_INDEX_FILE': os.path.join(tmp, 'index')}
+        git('read-tree', base, cwd=mirror, env=env)
+        git('apply', '--cached', patch, cwd=mirror, env=env)
+        if git('write-tree', cwd=mirror, env=env).strip() != git('rev-parse', f'{head}^{{tree}}', cwd=mirror).strip():
+            finds.append(f'pr-{KEPT_PR}.patch does not bring back the pull request\'s files')
+    write_json(os.path.join(folder, f'pr-{KEPT_PR}.json'), {'base': base, 'head': git('rev-parse', head, cwd=mirror).strip()})
+
+
+def save_settings(to, finds):
+    """The everyday copy's settings folder, file by file, each copy's fingerprint the same as the file's before and after it was
+    copied (the app may be on and writing); a database is opened from a copy of the saved one and checked."""
+    home = os.path.expanduser(SETTINGS)
+    into = os.path.join(to, 'settings')
+    for root, dirs, names in os.walk(home):
+        dirs.sort()
+        here = os.path.join(into, os.path.relpath(root, home))
+        os.makedirs(here, exist_ok=True)
+        for n in sorted(names) + [d for d in dirs if os.path.islink(os.path.join(root, d))]:
+            src, dst, rel = os.path.join(root, n), os.path.join(here, n), os.path.relpath(os.path.join(root, n), home)
+            if os.path.islink(src):
+                os.symlink(os.readlink(src), dst)
+                continue
+            for _ in range(3):
+                try:
+                    before = hash_file(src)
+                    shutil.copy2(src, dst)
+                    if before == hash_file(dst) == hash_file(src):
+                        break
+                except OSError as e:
+                    finds.append(f'settings/{rel} could not be saved ({e.strerror or type(e).__name__})')
+                    break
+            else:
+                finds.append(f'settings/{rel} kept changing while it was saved (the app writes it): save again with the app off')
+                continue
+            if n.endswith('.db'):
+                check_database(dst, f'settings/{rel}', finds)
+
+
+def check_database(path, rel, finds):
+    with tempfile.TemporaryDirectory(prefix='kf-splitsave-db-') as tmp:
+        for end in ('', '-wal'):  # opening it writes its log into it: a copy is opened, never the saved one
+            if os.path.exists(path + end):
+                shutil.copy2(path + end, os.path.join(tmp, 'x.db' + end))
+        try:
+            with contextlib.closing(sqlite3.connect(os.path.join(tmp, 'x.db'))) as db:
+                said = db.execute('PRAGMA quick_check').fetchone()[0]
+        except sqlite3.Error as e:
+            said = str(e)
+        if said != 'ok':
+            finds.append(f'{rel} is no whole database: {said}')
+
+
 def save_repo(to, finds):
     """GitHub's repo, every ref (pull requests' too), as a bundle; the laptop's branches and tags as another."""
     folder = os.path.join(to, 'repo')
@@ -292,6 +357,7 @@ def save_repo(to, finds):
         mirror = os.path.join(tmp, 'mirror.git')
         git('clone', '-q', '--mirror', GIT, mirror)
         git('bundle', 'create', '-q', os.path.join(folder, 'github.bundle'), '--all', cwd=mirror)
+        save_kept_patch(mirror, folder, finds)
         there, saved = refs(GIT), refs(os.path.join(folder, 'github.bundle'))
         if there != saved:
             finds.append(f'The saved repo is not what GitHub has now ({len(set(there.items()) ^ set(saved.items()))} refs differ): save again')
@@ -361,6 +427,7 @@ def save(to):
     save_texts(to, finds)
     save_releases(to, finds)
     save_image(to, finds)
+    save_settings(to, finds)
     write_sums(to)
     return tell(finds, f'Saved in {to}; every fingerprint matches.')
 
