@@ -18,6 +18,8 @@ export const STEP_NAMES = [
   'list', 'list_filter', 'list_sort', 'list_build', 'regeneration_group', 'head_start',
   // Kaiju Search's lines, dev switch only (#285): one per indexer and way of asking, and one when strict alone leaves nothing.
   'search',
+  // The video proxy's lines (#770): one per reconnect to AltMount, and one when a video stream ends.
+  'stream_reconnect', 'stream_end',
 ] as const;
 export type StepName = (typeof STEP_NAMES)[number];
 

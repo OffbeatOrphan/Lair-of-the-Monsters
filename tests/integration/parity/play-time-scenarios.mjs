@@ -22,7 +22,7 @@ let nextImdb = 1000001;
  * Offer movie Sources for a new title, in list order (same quality, sizes going down, so Codename Kaiju's sort keeps
  * this order). Each spec: { tag, release? (its name after the year), gb? (its size), file? (its video file's name, a healthy one's), kind: 'healthy' | 'dead' | 'gone' | 'rejected' | 'never-ready' | 'first-byte-400' | 'mid-stream-drops' | 'scrambled-rar4' | 'disc-image' }
  * ('gone': the indexer answers 404 to every grab of it; 'first-byte-400': AltMount answers 400 to its first byte;
- * 'mid-stream-drops': its stream breaks halfway through each of its first `drops` reads).
+ * 'mid-stream-drops': its stream breaks halfway through its first read, then before any byte on its next `drops - 1`).
  * Returns { id, sources: [{ tag, title, media }] }.
  */
 function offerMovie({ backend, indexer }, specs) {
@@ -3411,7 +3411,8 @@ export const tuningScenarios = [
     }),
   },
   {
-    // The reconnect limit of a play (30 by default): the Source's stream breaks three times; the env sets the limit to 1.
+    // The reconnect limit of a play (30 by default): the Source's stream breaks three times, the last two with no film
+    // between them (only those count, #770); the env sets the limit to 1.
     // STREAM_MAX_RECONNECTS, its older name, follows the switch the same way.
     id: 'the-reconnect-limit-follows-the-dev-switch',
     async run(w) {
@@ -3426,7 +3427,7 @@ export const tuningScenarios = [
       for (const [i, name] of ['PLAY_STREAM_MAX_RECONNECTS', 'STREAM_MAX_RECONNECTS'].entries()) {
         const env = { [name]: 1 };
         assert.equal(await played(`tune-rc-off${i}`, env, withEnv), 'whole', `switch off: ${name} is ignored, Codename Kaiju reconnects past three breaks`);
-        assert.equal(await played(`tune-rc-on${i}`, env, tuned), 'broken', `switch on: ${name}=1, the play ends at the second break`);
+        assert.equal(await played(`tune-rc-on${i}`, env, tuned), 'broken', `switch on: ${name}=1, the play ends at the third break (the second with no film since the one before)`);
       }
     },
   },
