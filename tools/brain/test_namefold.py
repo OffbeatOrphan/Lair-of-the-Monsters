@@ -30,6 +30,10 @@ class SpellingsTest(unittest.TestCase):
     def test_german_letters_also_spelt_as_germans_release_them(self):
         self.assertEqual(namefold.spellings('Einzelgänger')[:2], ['einzelganger', 'einzelgaenger'])
 
+    def test_a_name_in_other_letters_than_latin_has_no_garbled_spelling(self):
+        for name in ['שטיסל', 'قلب', 'Ёлки', '東京物語', 'Αλέξης Ζορμπάς', 'Ёлки 2 (Yolki 2)']:
+            self.assertEqual(namefold.spellings(name), [namefold.spellings(name)[0]], name)
+
     def test_the_windows_1252_table_is_the_code_pages_own(self):
         for b in range(0x80, 0xA0):
             try:

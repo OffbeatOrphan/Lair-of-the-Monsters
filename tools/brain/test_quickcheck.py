@@ -227,6 +227,13 @@ class GarbledNameTest(unittest.TestCase):
         self.assertEqual((o['outcome'], o['why'], o['release']),
                          ('played', '', 'KuruluAY.Osman.S06E30.1080p.ATR.WEB-DL.AAC2.0.H.264-AJ'))
 
+    def test_a_name_in_other_letters_than_latin_does_not_fit_by_its_garble(self):
+        # TMDB's other names may be Hebrew, Arabic, Cyrillic or Japanese: mis-decoded and made plain they are a letter
+        # or two (שטיסל as `oe`), which another release can hold
+        self.assertFalse(qc.right_title('Oe.S01E01.1080p.WEB', ['series', 'tt1', 'Shtisel S01E01', 'k', '2013-06-30'],
+                                        ['שטיסל'])[0])
+        self.assertFalse(qc.right_title('Uuo.2019.1080p.WEB', ['movie', 'tt1', 'Heart', 'k', '2019-01-01'], ['قلب'])[0])
+
     def test_every_row_of_the_shared_name_spellings_table(self):
         # tests/fixtures/name-spellings/table.tsv: clean, accented, plain, garbled and another title, in many languages
         head, *lines = read(HERE, '..', '..', 'tests', 'fixtures', 'name-spellings', 'table.tsv').rstrip('\n').split('\n')

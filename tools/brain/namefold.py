@@ -63,12 +63,20 @@ def _misread(name, cp1252):
     return ''.join(CP1252.get(b, chr(b)) if cp1252 else chr(b) for b in name.encode('utf-8'))
 
 
+def _latin(name):
+    """Whether every letter of the name is a Latin one (`Kuruluş Osman`, not `Ёлки` or `東京物語`)."""
+    return all(c.isascii() or unicodedata.name(c, '').startswith('LATIN') for c in name if c.isalpha())
+
+
 def spellings(name):
     """The plain spellings a name may take in a release name, each once: first the name itself, repaired and made plain
     (`KuruluÅŸ Osman` -> `kurulus osman`), then its German spelling (`einzelgaenger`), then the name mis-decoded, as
     Windows-1252 and as Latin-1, and made plain as a release that lost its accents has it (`Kuruluş` -> `kuruluay`,
-    `kurulua`). A release name is read by the first; a title's name fits a release by any of them."""
+    `kurulua`). A release name is read by the first; a title's name fits a release by any of them. Only a name in Latin
+    letters gets the mis-decoded ones: another script's name, mis-decoded and made plain, is a letter or two (`שטיסל`
+    as `oe`) that a release of another title can hold."""
     name = repair(str(name or ''))
-    out = [_fold(name), _fold(''.join(UMLAUTS.get(c, c) for c in name)),
-           _fold(_misread(name, True)), _fold(_misread(name, False))]
+    out = [_fold(name), _fold(''.join(UMLAUTS.get(c, c) for c in name))]
+    if _latin(name):
+        out += [_fold(_misread(name, True)), _fold(_misread(name, False))]
     return list(dict.fromkeys(out))
