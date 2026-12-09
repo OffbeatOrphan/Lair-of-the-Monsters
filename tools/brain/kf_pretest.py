@@ -8,7 +8,8 @@ its answer is often kept (kf_results.py, #793) by the time the builder or kf-mer
 newest commit it has not seen, gets that commit's tests: the ones kf-merge would run (its TESTS, without test:integration
 when scripts/big-test.mjs says so), on the commit kf-merge would test, the branch merged with origin/main's newest.
 `run` sends one test to the test machine (`kf-remote-test --if-free`) and keeps its answer as kf-suite-lock does, so that
-kf-suite-lock and kf-merge read it. Everything it does goes to LOG.
+kf-suite-lock and kf-merge read it. Everything it does goes to LOG. KF_PRETEST=0, or the file pretest.off or remote.off
+in kf_results.STATE, and it starts nothing; KF_PRETEST_REPO=<checkout> looks at another repo's worktrees instead.
 """
 import fcntl
 import json
@@ -24,7 +25,7 @@ sys.path.insert(0, HERE)  # python3 -I leaves it off sys.path
 import kf_merge  # noqa: E402
 import kf_results  # noqa: E402
 
-REPO = os.path.expanduser('~/code/KaijuFlow')
+REPO = os.environ.get('KF_PRETEST_REPO') or os.path.expanduser('~/code/KaijuFlow')  # the Lair; another for a trial
 STATE = os.path.join(kf_results.STATE, 'pretest')
 LOG = os.path.join(kf_results.STATE, 'pretest.log')
 NOT_RUN = (2, 70, 73, 75, 255)  # kf-remote-test's codes for a run that did not start there, or whose end is unknown
