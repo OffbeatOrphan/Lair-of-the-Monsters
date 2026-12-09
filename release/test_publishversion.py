@@ -432,6 +432,20 @@ class DraftTest(PublishCase):
             self.assertIn('To remove Codename: Kaiju, copy this line. It keeps `~/codename-kaiju` with your settings, so', notes)
             self.assertEqual(install_lines(notes), [LINE.format(tag=tag, command=f'install {tag}'), LINE.format(tag=tag, command='remove')])
 
+    def test_the_repos_own_notes_of_0_2_0_make_its_draft_with_both_lines(self):
+        """The real release/notes/0.2.0.md, as the tag of 0.2.0 and of its Test Version read it: a heading of its own that
+        the Install section's reader would take for it fails here, not on the owner's Release page."""
+        with open(os.path.join(HERE, 'notes', '0.2.0.md'), encoding='utf-8') as f:
+            written = f.read()
+        self.repo.write('package.json', json.dumps({'name': 'codename-kaiju', 'version': '0.2.0'}))
+        self.repo.write('release/notes/0.2.0.md', written)
+        self.repo.git('add', '-A')
+        self.repo.git('commit', '-q', '-m', '0.2.0')
+        for tag, name in (('v0.2.0', 'Codename: Kaiju 0.2.0'), ('v0.2.0-test.1', 'Codename: Kaiju 0.2.0-test.1 (Test Version)')):
+            notes = self.draft(tag)[0]['body']
+            self.assertTrue(notes.startswith(f'## {name}\n\n{written.strip()}\n\n### Install\n\n'), notes[:300])
+            self.assertEqual(install_lines(notes), [LINE.format(tag=tag, command=f'install {tag}'), LINE.format(tag=tag, command='remove')])
+
     def test_a_version_tag_carries_the_tagged_commits_program_and_both_lines(self):
         made, _ = self.draft('v0.1.0')
         self.assertEqual(made['assets']['codename_kaiju.py'], PROGRAM)
