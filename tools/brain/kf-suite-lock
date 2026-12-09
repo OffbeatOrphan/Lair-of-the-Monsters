@@ -34,6 +34,62 @@ commit() { # what is being tested: HEAD, "+dirty" with anything uncommitted
   echo "$sha"
 }
 avail_mb() { awk '/MemAvailable/ {print int($2/1024)}' /proc/meminfo; }
+logline() { # start slot waited took code busy memory oom peak where tested: one tab-separated line in the log
+  local line=${cmd//$'\n'/; }; line=${line//$'\t'/ }
+  printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' \
+    "$(date -u -d "@$1" +%FT%TZ)" "$2" "$3" "$4" "$5" "$6" "$7" "$8" "$PWD" "$line" "$9" "${10}" "${11}" >> "$log"
+}
+
+# The remote slots (#773, point 0): the test machine's three slots (`kf-remote-test`, outside the repo), tried first,
+# only when it is free right now, else this computer's slots. Turned off by KF_REMOTE=0 or the file $dir/remote.off.
+# Only a suite known to need nothing but the commit goes there, written exactly so: no redirect, pipe, second command or
+# setting, since anything it writes or reads here (notes, keys, the test folder) is not there.
+ONLY_THE_COMMIT='^npm run (check|check:brain|test:unit|test:a4|test:integration( --( [a-z0-9][a-z0-9_.-]*)+)?)$'
+# Busy, so the run goes here (owner, 2026-12-09):
+REMOTE_ANSWER_S=5        # no answer this soon
+REMOTE_LOAD_MAX=3        # the host's load over the last minute from programs other than the VM, in threads, above this
+REMOTE_RUN_MB=6144       # memory available in the VM under a run's limit there (6G)
+REMOTE_HOST_LOW_MB=2048  # the host's own memory available under this
+remote_may() {
+  [ "${KF_REMOTE:-1}" != 0 ] && [ ! -e "$dir/remote.off" ] && command -v kf-remote-test >/dev/null &&
+    [[ $cmd =~ $ONLY_THE_COMMIT ]] && [[ $tested != *+dirty && $tested != - ]]
+}
+remote_busy() { # why the test machine cannot take a run now; nothing when it can
+  local said rc
+  said=$(timeout -k 1 "$REMOTE_ANSWER_S" kf-remote-test --state 2>/dev/null); rc=$?
+  [ $rc -ne 124 ] && [ $rc -ne 137 ] || { echo "no answer within $REMOTE_ANSWER_S s"; return; }
+  [ $rc -eq 0 ] || { echo "it does not answer"; return; }
+  # The VM's own runs show in the host's load as at most one thread per VM thread busy; they do not count.
+  awk -v most="$REMOTE_LOAD_MAX" -v run="$REMOTE_RUN_MB" -v low="$REMOTE_HOST_LOW_MB" '
+    { for (i = 1; i <= NF; i++) if (split($i, kv, "=") == 2) n[kv[1]] = kv[2] + 0 }
+    END {
+      split("slots vmcpus vmload vmmem hostload hostmem", want, " ")
+      for (i in want) if (!(want[i] in n)) { print "its answer was not understood"; exit }
+      own = n["vmload"] < n["vmcpus"] ? n["vmload"] : n["vmcpus"]
+      if (n["slots"] < 1) print "all its slots are taken"
+      else if (n["hostload"] - own > most) printf "working hard: load %.1f from other programs\n", n["hostload"] - own
+      else if (n["vmmem"] < run) printf "short of memory: %d MB in the VM\n", n["vmmem"]
+      else if (n["hostmem"] < low) printf "short of memory: %d MB on the host\n", n["hostmem"]
+    }' <<<"$said"
+}
+tested=$(commit)
+if remote_may; then
+  busy=$(remote_busy)
+  if [ -n "$busy" ]; then
+    echo "kf-suite-lock: the test machine is busy ($busy), so this runs here" >&2
+  else
+    start=$(date +%s)
+    kf-remote-test --if-free "$tested" -- "$cmd"
+    rc=$?
+    case $rc in  # it could not start there, or its end is unknown: here instead (the tests' own failure stays)
+      73) echo "kf-suite-lock: all its slots were taken meanwhile, so this runs here" >&2;;
+      2|70|75) echo "kf-suite-lock: the run could not start on the test machine ($rc), so it runs here" >&2;;
+      255) echo "kf-suite-lock: the connection was lost mid-run, so it runs here" >&2;;
+      *) logline "$start" remote "$((start-asked))" "$(( $(date +%s)-start ))" "$rc" - - 0 '?' remote "$tested"
+         exit $rc;;
+    esac
+  fi
+fi
 
 while :; do
   for slot in "${SLOTS[@]}"; do
@@ -67,10 +123,8 @@ while :; do
       echo "$j" | grep -q -i -E "oom-kill|killed by the OOM" && oom=1
       [ $rc -eq 137 ] && oom=1
       peak=$(echo "$j" | grep -o -E '[0-9.]+[KMG] memory peak' | tail -1 | cut -d' ' -f1)
-      line=${cmd//$'\n'/; }; line=${line//$'\t'/ }
-      printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' \
-        "$(date -u -d "@$start" +%FT%TZ)" "$slot" "$((start-asked))" "$(( $(date +%s)-start ))" \
-        "$rc" "$maxb" "$mina" "$oom" "$PWD" "$line" "${peak:-?}" "$tested" >> "$log"
+      logline "$start" "$slot" "$((start-asked))" "$(( $(date +%s)-start ))" "$rc" "$maxb" "$mina" "$oom" "${peak:-?}" \
+        local "$tested"
       exit $rc
     fi
     exec {fd}>&-
