@@ -24,6 +24,8 @@ export interface StreamDisplayData {
   indexer: string;
   /** A badge before the resolution: the entry style previews' own (a list's Sources carry none: unchecked). */
   statusBadge?: string;
+  /** A last line of its own, in every style: an odd name the name lookup left unsure (`NAME_MARK`, #746). */
+  nameMark?: string;
   edition: string;
   language: string;
   age: string;
@@ -38,11 +40,11 @@ export function buildStreamDisplay(data: StreamDisplayData, style: EntryStyle = 
     const lines = [[data.quality, data.visualTag, data.audioTag], [data.displaySize, data.releaseGroup]]
       .map((parts) => parts.filter(known).join(' · '))
       .filter(Boolean);
-    return { name: [data.statusBadge, data.resolutionDisplay].filter(Boolean).join(' '), title: lines.join('\n') };
+    return { name: [data.statusBadge, data.resolutionDisplay].filter(Boolean).join(' '), title: [...lines, data.nameMark].filter(Boolean).join('\n') };
   }
   if (style === 'releaseName') {
     const facts = [data.displaySize, data.indexer].filter(known).join(' · ');
-    return { name: [data.statusBadge, data.resolutionDisplay].filter(Boolean).join(' '), title: [data.rawTitle, facts].filter(Boolean).join('\n') };
+    return { name: [data.statusBadge, data.resolutionDisplay].filter(Boolean).join(' '), title: [data.rawTitle, facts, data.nameMark].filter(Boolean).join('\n') };
   }
   const streamName = [data.statusBadge, data.resolutionDisplay, data.quality].filter(Boolean).join('\n');
   const titleLine = data.isSeasonPack ? `📦 ${data.cleanTitle}` : `🎬 ${data.cleanTitle}`;
@@ -62,7 +64,7 @@ export function buildStreamDisplay(data: StreamDisplayData, style: EntryStyle = 
   if (data.age) metaSpecs.push(`📅 ${data.age}`);
   const metaLine = `  ${metaSpecs.join('  ')}`;
   const bitrateLine = data.bitrate ? `  📊 ${data.bitrate}` : null;
-  const streamTitle = [titleLine, editionLangLine, sizeCodecLine, tagLine, metaLine, bitrateLine]
+  const streamTitle = [titleLine, editionLangLine, sizeCodecLine, tagLine, metaLine, bitrateLine, data.nameMark ?? null]
     .filter(Boolean).join('\n');
   return { name: streamName, title: streamTitle };
 }

@@ -97,7 +97,7 @@ function listRule(facts: ListFacts, play: PlayContext, imdbId: string, names: Na
     }).filter(w => w !== undefined);
     if (waits.length === 0) return;
     let timer: NodeJS.Timeout | undefined;
-    const cap = new Promise<void>(resolve => { timer = setTimeout(resolve, capMs); timer.unref?.(); });
+    const cap = new Promise<void>(resolve => { timer = setTimeout(resolve, capMs); });
     await Promise.race([Promise.all(waits), cap]);
     clearTimeout(timer);
   };

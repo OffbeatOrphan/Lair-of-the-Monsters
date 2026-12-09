@@ -69,9 +69,12 @@ export function candidatesOf(allResults: any[]): RegenerationCandidate[] {
     .map(r => {
       // A Release's Sources on every indexer, for the Walk's NZB choice and its dead marks.
       const sources = releaseSourcesOf(r);
-      return { nzbUrl: r.link, title: r.title, indexerName: r.indexerName, size: r.size, isSeasonPack: r.isSeasonPack || false, ...(r.estimatedEpisodeSize ? { episodeSize: r.estimatedEpisodeSize } : {}), ...(r._deprioritized ? { listedLast: true } : {}), searchExitIp: r.searchExitIp, flow: r.flow, flowWhy: r.flowWhy, proof: r.proof, ...(sources ? { sources } : {}), ...(r.foundBy?.length ? { foundBy: [...r.foundBy] } : {}) };
+      return { nzbUrl: r.link, title: r.title, indexerName: r.indexerName, size: r.size, isSeasonPack: r.isSeasonPack || false, ...(r.estimatedEpisodeSize ? { episodeSize: r.estimatedEpisodeSize } : {}), ...(r._deprioritized ? { listedLast: true } : {}), searchExitIp: r.searchExitIp, flow: r.flow, flowWhy: r.flowWhy, proof: r.proof, ...(r.nameCheck === 'unsure' ? { nameCheck: 'unsure' as const } : {}), ...(sources ? { sources } : {}), ...(r.foundBy?.length ? { foundBy: [...r.foundBy] } : {}) };
     });
 }
+
+/** The mark on the list entry of an odd name the name lookup left unsure (#746): it may be another title. */
+export const NAME_MARK = '⚠️ May be another title';
 
 /** Auto-play, always on: Stremio plays the next episode by itself from an entry with the same binge tag. */
 const BINGE_GROUP = 'codename-kaiju';
@@ -151,6 +154,7 @@ export function buildStreams(ctx: StreamBuildContext): StreamBuildOutput {
         resolutionDisplay, quality, cleanTitle, rawTitle: result.title, encode, displaySize,
         visualTag, audioTag, releaseGroup, indexer, edition, language, age, bitrate,
         isSeasonPack: result.isSeasonPack || false,
+        ...(result.nameCheck === 'unsure' ? { nameMark: NAME_MARK } : {}),
       },
       config.entryStyle
     );

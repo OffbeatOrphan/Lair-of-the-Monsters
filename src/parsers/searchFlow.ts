@@ -653,11 +653,13 @@ export function oddNameQuery(release: string, title: FlowTitle): { name: string;
 }
 
 /** The Play entry's Walk order: the sure Sources first, those Search memory's way found before the rest, then the
- *  maybe ones, each in list order. A Source with no mark (a list from before Search Flow) counts as sure, so an old list
- *  keeps its order. */
-export function sureFirst<T extends { flow?: FlowMark['flow']; foundBy?: readonly string[] }>(sources: T[]): T[] {
+ *  maybe ones, and last the odd names the name lookup left unsure (#746), each in list order. A Source with no mark (a
+ *  list from before Search Flow) counts as sure, so an old list keeps its order. */
+export function sureFirst<T extends { flow?: FlowMark['flow']; foundBy?: readonly string[]; nameCheck?: string }>(sources: T[]): T[] {
   const sure = sources.filter(s => s.flow !== 'maybe');
-  return [...sure.filter(foundByMemory), ...sure.filter(s => !foundByMemory(s)), ...sources.filter(s => s.flow === 'maybe')];
+  const maybe = sources.filter(s => s.flow === 'maybe');
+  return [...sure.filter(foundByMemory), ...sure.filter(s => !foundByMemory(s)),
+    ...maybe.filter(s => s.nameCheck !== 'unsure'), ...maybe.filter(s => s.nameCheck === 'unsure')];
 }
 
 /**

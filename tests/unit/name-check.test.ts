@@ -6,7 +6,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { listRuleForTitle } from '../../src/addon/listRule.ts';
-import type { FlowTitle } from '../../src/parsers/searchFlow.ts';
+import { sureFirst, type FlowTitle } from '../../src/parsers/searchFlow.ts';
+import { buildStreams } from '../../src/addon/streamBuilder.ts';
 import type { NameLookup, NameQuery, NameAnswer } from '../../src/lookups/nameLookup.ts';
 import { captureLogs } from './capture-logs.ts';
 
@@ -67,4 +68,27 @@ test('an odd name the lookup also gives for the title asked for is kept, and sur
   assert.deepEqual(names.asked.map(q => [q.name, q.kind, q.year]), [['Der Exorzist', 'movie', 1973]]);
   assert.deepEqual(kept.map(r => [r.title, r.flow, r.proof]), [['Der.Exorzist.1973.German.1080p.BluRay.AC3.x264-OYHD', 'sure', 'name lookup']]);
   assert.match(kept[0].flowWhy, /^TMDB gives its name, "Der Exorzist", for the title; by its name alone: /);
+});
+
+test('an odd name with no lookup answer within the cap plays last, after the maybes, and its list entry carries the mark', async () => {
+  const names: NameLookup = { lookUp: () => new Promise<NameAnswer>(() => {}) }; // a service that never answers
+  const { rule, play } = listRuleForTitle({ manifestKey: 'unit-test', type: 'movie', imdbId: 'tt0457430' }, { flow: pansLabyrinth }, { names });
+  const list = [
+    found('Hellboy I (2004) 1080p', 15516871914, ['id:imdb'], 'NinjaCentral'),
+    found('Pans Labyrinth 720p HDTV x264 (2006) NL Subs', 1468006400, ['name:main']),
+    found('Pans.Labyrinth.2006.2160p.HDR.UHD.BluRay.DTS-HD.MA.5.1.x265-10bit-HDS', 15516165473, ['id:imdb', 'name:main']),
+  ];
+  let kept: any[] = [];
+  const started = Date.now();
+  await captureLogs(async () => { await rule.lookUp(list, 50); kept = rule.keeps(list); });
+  assert.ok(Date.now() - started < 1000, 'the list waits no longer than the cap');
+  const hunted = sureFirst(rule.candidates(list)).map(c => [c.title, c.flow]);
+  assert.deepEqual(hunted, [
+    ['Pans.Labyrinth.2006.2160p.HDR.UHD.BluRay.DTS-HD.MA.5.1.x265-10bit-HDS', 'sure'],
+    ['Pans Labyrinth 720p HDTV x264 (2006) NL Subs', 'maybe'],
+    ['Hellboy I (2004) 1080p', 'maybe'],
+  ]);
+  const { streams } = buildStreams({ allResults: kept, play, now: Date.now() });
+  const marked = streams.filter(s => s.title?.includes('May be another title')).map(s => s.title!.split('\n')[0]);
+  assert.deepEqual(marked, ['🎬 Hellboy I (2004)'], streams.map(s => s.title).join('\n---\n'));
 });
