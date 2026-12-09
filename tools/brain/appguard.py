@@ -20,6 +20,7 @@ a project, another name GitHub forwards to the app's repo, and sessions started 
 and the lookout stay.
 """
 import glob
+import json
 import os
 import posixpath
 import re
@@ -43,6 +44,8 @@ REFUSE_TEXT = ("The clean test says no to this text for the app's public repo: {
                'A text that could not be read goes in a file (the Write tool), given with --body-file, --notes-file or --input, the command alone in its call.')
 REFUSE_UNSEEN = ("The guard cannot see which repo this goes to, and the app's public repo is closed. The way: the same command with the folder and the "
                  'remote or repo written out (`git -C /folder push origin branch`, `gh ... -R owner/name`), in a call of its own.')
+REFUSE_PUBLIC = ("This would make a repo public, or make a new public one. Only the app's public repo is public: the Lair and every other repo of the "
+                 "account stay private, as anything old in them leads to the app (#761). If the owner wants it, the owner does it on GitHub's website.")
 REFUSE_FAILED = ("The guard's part for the app's public repo failed on this ({}), and it may go there, so it is refused. Tell the lead.")
 
 ASSIGNMENT = re.compile(r'([A-Za-z_]\w*)\+?=(.*)', re.S)
@@ -415,6 +418,8 @@ class App:
             to = UNSEEN if BLIND.search(places[2]) else OTHER
         else:
             to = self.base(call)
+        if to is OTHER and group == 'repo' and self.made_public(what, words):
+            return REFUSE_PUBLIC
         if to is not THEIRS:
             return REFUSE_UNSEEN if to is UNSEEN else None
         if group not in GH_REPO_COMMANDS or (group, what) in GH_CODE or (group, what) == ('repo', 'create') and any(re.match(r'--push|--source|-s|--template|-p', w) for w in words):
@@ -424,6 +429,36 @@ class App:
             if refused:
                 return refused
         return self.texts(call, [w for w in words if w not in repos])
+
+    @staticmethod
+    def made_public(what, words):
+        """Whether `gh repo edit` or `gh repo create` makes the repo public."""
+        low = [w.lower() for w in words]
+        return what in ('edit', 'create') and ('--visibility=public' in low or any(a == '--visibility' and b == 'public' for a, b in zip(low, low[1:]))
+                                               or what == 'create' and '--public' in low)
+
+    def fields(self, call, values):
+        """{field: value} that `gh api` sends, in small letters, the fields of an --input file too; None when one cannot be read."""
+        out = {}
+        for name, value in values:
+            if name != '--input':
+                key, _, value = value.partition('=')
+                out[re.sub(r'\[.*', '', key).lower()] = value.strip().lower()
+                continue
+            try:
+                with open(os.path.join(call.cwd, os.path.expanduser(value)), encoding='utf-8') as f:
+                    body = json.load(f)
+            except (OSError, ValueError):
+                return None
+            out.update({str(k).lower(): json.dumps(v).strip('"').lower() for k, v in body.items()} if isinstance(body, dict) else {})
+        return out
+
+    @staticmethod
+    def public(fields, made=False):
+        """Whether these fields make a repo public; a repo `made` with none of them is public too."""
+        said = fields.get('private', '') in ('false', '0') or fields.get('visibility') == 'public'
+        private = fields.get('private', '') in ('true', '1') or fields.get('visibility') in ('private', 'internal')
+        return said or made and not private
 
     def api(self, call, args):
         method, values, words = None, [], []
@@ -446,12 +481,24 @@ class App:
             return self.graphql(call, values)
         if path.startswith('repositories/'):
             return REFUSE_UNSEEN
+        fields = self.fields(call, values)
+        named = fields is not None and any(fields.get(k) == NAME or is_app(fields.get(k)) for k in ('name', 'new_name'))  # the app's name for another repo
+        settles = re.fullmatch(r'repos/[^/]+/[^/]+|user/repos|orgs/[^/]+/repos|repos/[^/]+/[^/]+/generate', path)
+        if settles and fields is None:
+            return REFUSE_UNSEEN
+        if settles and not named and self.public(fields, made=not re.fullmatch(r'repos/[^/]+/[^/]+', path)):
+            both = re.match(r'repos/(?:\{owner\}|:owner)/(?:\{repo\}|:repo)$', path)
+            to = self.base(call) if both else THEIRS if is_app(path) else OTHER
+            if to is not THEIRS:
+                return REFUSE_PUBLIC
         both = re.match(r'repos/(?:\{owner\}|:owner)/(?:\{repo\}|:repo)(?=/|$)', path)
         path = re.sub(r'\{owner\}|:owner(?=/)', OWNER, re.sub(r'\{repo\}|:repo(?=/|$)', NAME, path))
         repo = re.match(r'repos/([^/]+/[^/]+)(?:/(.*))?$', path, re.S)
         if not repo:
             return REFUSE_UNSEEN if call.blind or call.piped or BLIND.search(path) else None
         to = self.base(call) if both else THEIRS if is_app(repo[1]) else UNSEEN if BLIND.search(repo[1]) else OTHER
+        if named and to is OTHER:
+            to = THEIRS  # renamed, made from a template or moved to the app's name: it would be at the app's address (#761)
         if to is not THEIRS:
             # `gh api repos/x/y/transfer -f new_owner=` moves another repo, not into this one
             return REFUSE_UNSEEN if to is UNSEEN else None
@@ -473,6 +520,8 @@ class App:
             except (OSError, ValueError):
                 return REFUSE_UNSEEN
         sent = '\n'.join(sent)
+        if re.search(r'visibility\W{0,3}public', sent, re.I) and not is_app(sent) and NAME not in sent.lower():
+            return REFUSE_PUBLIC
         if '{' not in sent or GRAPHQL_CODE.search(sent):  # '{': a query from `$( )` or a variable is not there to read
             return REFUSE_UNSEEN if '{' not in sent else REFUSE_CODE
         return self.texts(call, [sent]) if 'mutation' in sent and (is_app(sent) or self.base(call) is THEIRS) else None

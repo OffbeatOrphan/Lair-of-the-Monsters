@@ -248,6 +248,32 @@ class GhTest(AppGuardCase):
         self.refuses(f'gh issue comment 5 -R {APP} -b x', why='could not run')
 
 
+class AnotherRepoMadePublicTest(AppGuardCase):
+    """#761: the Lair made public, or pushed into a new public repo, shows everything old under the new account in one command."""
+    LAIR = 'OffbeatOrphan/Lair-of-the-Monsters'
+
+    def test_no_other_repo_is_made_public(self):
+        lair = self.LAIR
+        self.refuses(f'gh repo edit {lair} --visibility public --accept-visibility-change-consequences', 'gh repo edit --visibility=public --accept-visibility-change-consequences',
+                     f'gh api -X PATCH repos/{lair} -F private=false', 'gh api -X PATCH repos/{owner}/{repo} -f visibility=public', f'gh api --method PATCH /repos/{lair} -F private=0',
+                     'gh repo create OffbeatOrphan/spare --public --source=. --push', 'gh repo create spare --public', 'gh api user/repos -f name=spare',
+                     'gh api -X POST orgs/x/repos -f name=spare -F private=false', f'gh api repos/{lair}/generate -f owner=x -f name=spare',
+                     "gh api graphql -f query='mutation { createRepository(input: {name: \"spare\", visibility: PUBLIC}) { clientMutationId } }'", why='public')
+
+    def test_private_stays_fine_and_the_app_may_go_public(self):
+        lair = self.LAIR
+        self.allows(f'gh repo edit {lair} --visibility private', 'gh repo create OffbeatOrphan/spare --private', 'gh api user/repos -f name=spare -F private=true',
+                    f'gh api -X PATCH repos/{lair} -f description=x', f'gh api repos/{lair}/generate -f owner=x -f name=spare -F private=true',
+                    f'gh repo edit {APP} --visibility public --accept-visibility-change-consequences', f'gh api -X PATCH repos/{APP} -F private=false',
+                    f'gh api repos/{lair}/issues/5/comments -f body="{OLD} goes to {APP} as Codename-Kaiju"')
+
+    def test_another_repo_never_takes_the_apps_name(self):
+        """Renamed, made from a template or moved to the app's name, the Lair would be at the app's address."""
+        lair = self.LAIR
+        self.refuses(f'gh api -X PATCH repos/{lair} -f name=Codename-Kaiju', f'gh api repos/{lair}/generate -f owner=OffbeatOrphan -f name=Codename-Kaiju -F private=true',
+                     f'gh api repos/{lair}/transfer -f new_owner=OffbeatOrphan -f new_name=codename-kaiju', why='without the check before a push')
+
+
 class HookTest(AppGuardCase):
     def test_the_guard_as_claude_code_runs_it(self):
         for command, code in ((f'{DO} --no-verify', 2), (f'gh issue comment 5 -R {APP} -b {OLD}', 2), (f'gh issue comment 5 -R {APP} -b x', 0), ('git push origin fix-9', 0)):
