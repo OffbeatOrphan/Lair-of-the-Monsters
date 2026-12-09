@@ -74,6 +74,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # python3 -I lea
 import appguard  # noqa: E402
 import common  # noqa: E402
 import shellread  # noqa: E402
+import stopguard  # noqa: E402
 
 HOME_SPELLINGS = r'(?:~|\$HOME|\$\{HOME\}|/home/[^/\s]+)'
 KEY_FILE = r'(?<![\w.-])(?:indexers|limits|provider|metadata-keys|admin-login|[\w-]*-secrets)\.json\b|(?<![\w.-])db\.sqlite\b'
@@ -454,8 +455,9 @@ def _heredoc_kind(command, heredoc):
 class _Judge:
     """Judges one Bash call. `tagged`: a Version tag was made earlier in it, so a push after it publishes the tag."""
 
-    def __init__(self):
+    def __init__(self, own=None):
         self.tagged, self.passed, self.app = False, set(), appguard.App()
+        self.stop = stopguard.Stop(self.app, own or stopguard.Own())
 
     def line(self, text, cwd, whole=True):
         """The sentence that refuses the command line `text` run from `cwd`, or None. `whole`: lines that are commands only if
@@ -472,7 +474,8 @@ class _Judge:
 
     def commands(self, commands, cwd):
         for command in commands:
-            refused = self.heredocs(command, cwd) or self.command(command.text, cwd) or self.app.refusal(command, cwd)
+            refused = (self.heredocs(command, cwd) or self.command(command.text, cwd) or self.app.refusal(command, cwd)
+                       or self.stop.refusal(command, cwd))
             if refused:
                 return refused
             words = _command(_words(command.text))
@@ -517,9 +520,10 @@ class _Judge:
         return None
 
 
-def check_command(command, cwd):
-    """The sentence that refuses the Bash call `command` run from `cwd`, or None."""
-    return _Judge().line(command, cwd)
+def check_command(command, cwd, own=None):
+    """The sentence that refuses the Bash call `command` run from `cwd`, or None. `own`: what is the session's own
+    (stopguard.Own; none: no process is)."""
+    return _Judge(own).line(command, cwd)
 
 
 REFUSE_QUESTION_BOX = ('Questions to the owner are put in the chat, never in a question box (tools/brain/docs/rules.md, "Alerts and '
@@ -534,11 +538,12 @@ def _protected_path(value, cwd):
     return _place(_resolve(head, cwd)) is not None
 
 
-def refusal(tool, tool_input, cwd=None):
-    """The sentence that refuses this tool call, or None when it may go ahead. `cwd`: the call's folder (the payload's)."""
+def refusal(tool, tool_input, cwd=None, own=None):
+    """The sentence that refuses this tool call, or None when it may go ahead. `cwd`: the call's folder (the payload's);
+    `own`: what is the session's own (stopguard.Own)."""
     cwd = cwd or os.getcwd()
     if tool == 'Bash':
-        return check_command(tool_input.get('command') or '', cwd)
+        return check_command(tool_input.get('command') or '', cwd, own)
     if tool == 'AskUserQuestion':
         return REFUSE_QUESTION_BOX
     glob = tool_input.get('glob') or ''
