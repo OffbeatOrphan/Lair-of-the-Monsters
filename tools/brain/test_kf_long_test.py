@@ -74,6 +74,23 @@ class LongTest(StandInVM):
                 self.assertEqual((run.returncode, run.stdout), (2, ''), run.stderr)
         self.assertFalse(os.path.exists(f'{self.vm}/ssh-asked'))
 
+    def test_a_run_ends_well_when_its_script_changes_meanwhile(self):
+        """A long run outlasts an edit of kf-long-test made in place (the same file written again, as an editor may)."""
+        tools = f'{self.home}/tools'
+        os.makedirs(tools)
+        for name in ('kf-long-test', 'kf-remote-test'):
+            with open(f'{HERE}/{name}') as f, open(f'{tools}/{name}', 'w') as out:
+                out.write(f.read())
+            os.chmod(f'{tools}/{name}', 0o755)
+        self.write('code/wt/tests/long/long-film.test.ts', 'the long film\n')
+        self.write('vm/node-exit', '1\n')
+        script = f'{tools}/kf-long-test'
+        os.chmod(self.write('bin/node', NODE.replace('exit "$(cat', f'{{ echo "# a longer first line"; cat {script}; }} > {script}.new; cat {script}.new > {script}\nexit "$(cat')), 0o755)
+        code = subprocess.run([script, 'long-film', 'HEAD'], env=self.env, cwd=self.wt, capture_output=True, text=True,
+                              stdin=subprocess.DEVNULL, timeout=60)
+        self.assertEqual(code.returncode, 1, code.stdout + code.stderr)
+        self.assertIn('\n# exit 1, ended ', self.kept()[1])
+
     def test_without_arguments_it_lists_the_long_tests(self):
         run = self.long_test()
         self.assertEqual((run.returncode, run.stdout.splitlines()[1:]), (0, ['  long-film']), run.stderr)

@@ -14,6 +14,8 @@
 # stays on this laptop (docs/agents/long-tests.md).
 # The probe's commit is made without touching any branch, index or file here (git's own objects only); it goes to the
 # VM, never to GitHub.
+# The whole script is one block, read before it runs: an edit of this file during a run of hours cannot change it.
+{
 set -u
 HERE=$(dirname "$(readlink -f "$0")")
 OUT=${KF_LONG_TESTS_DIR:-$HOME/kaijuflow-notes/long-tests}
@@ -70,3 +72,4 @@ rc=${PIPESTATUS[0]}
 echo "# exit $rc, ended $(date -u +%FT%TZ)" >> "$log"
 echo "kf-long-test: $name ended with exit $rc; its output: $log" >&2
 exit "$rc"
+}
