@@ -252,7 +252,7 @@ const scenarios = [
     // Review standards 1: a slower indexer's late Sources are looked up before they join the hunt. Its only Source is
     // another show's episode: dropped, it never reaches the hunt (which would skip it, saying so).
     name: "before the list: another show's episode only in a slower indexer's late answer never joins the hunt",
-    run: w => withSetting(w, 'before-list', async () => {
+    run: w => withSetting(w, 'before-list', () => withIndexers(w, [{ entry: parity(w) }, { entry: w.second.entry }], async () => {
       const name = 'Codename Kaiju Slow Ward';
       const { id, show } = offerShow(w, name, [{ tag: 'slowwardright', title: 'Codename.Kaiju.Slow.Ward.S01E02.1080p.WEB.H264-CKRIGHT', dead: true }]);
       const title = 'Codename.Kaiju.Slow.Ward.1900s.S01E02.WEBRip.x264-ION10';
@@ -268,11 +268,12 @@ const scenarios = [
           return play(streams.find(isPlayEntry).url);
         });
         assertFailureVideo(r);
-        assert.ok(lines.some(l => l.includes('Late answer for series')), `the late answer came: ${lines.filter(l => /Late|Second|Slow\.Ward|Play entry \[[^\]]*${show}/.test(l)).slice(0, 40).join('\n')}`);
+        assert.ok(lines.some(l => l.includes('Late answer for series')), 'the late answer came');
+        assert.ok(w.tvdb.searched.includes(`${name} 1900s`), 'its name was looked up');
         assert.equal(grabbed(w, 'slowward1900s'), 0, 'never grabbed');
         assert.ok(!huntSkipped(lines, title), 'dropped before it joined the hunt');
       } finally { w.second.slow(0); w.news.slow('slowwardright-', 0); w.second.offer(show, []); }
-    }),
+    })),
   },
   {
     // Review standards 1: the backups asked when every sure Source failed are looked up before their Sources join.
@@ -288,6 +289,7 @@ const scenarios = [
         const { result: r, lines } = await withLogs(async () => play((await w.list('series', id)).find(isPlayEntry).url));
         assertFailureVideo(r);
         assert.ok(lines.some(l => l.includes('asking the backup indexers')), 'the backups were asked');
+        assert.ok(w.tvdb.searched.includes(`${name} 1900s`), 'its name was looked up');
         assert.equal(grabbed(w, 'backupward1900s'), 0, 'never grabbed');
         assert.ok(!huntSkipped(lines, title), 'dropped before it joined the hunt');
       } finally { w.second.offer(show, []); }
@@ -306,6 +308,7 @@ const scenarios = [
       assert.equal(r.json.ok, false, `nothing plays: ${JSON.stringify(r.json)}`);
       assert.equal(w.backend.submitsFor(other.tag), 0, 'the other film was never handed to AltMount');
       assert.equal(grabbed(w, other.tag), 0, 'never grabbed');
+      assert.ok(w.cinemeta.searched.includes('Codename Kaiju Plumber Brothers'), 'its name was looked up, on Cinemeta');
       assert.ok(!huntSkipped(lines, other.title), 'dropped from the list, so never in its hunt');
       assert.ok(w.backend.submitsFor(dead.tag) === 0, 'the dead one failed its check');
     }),

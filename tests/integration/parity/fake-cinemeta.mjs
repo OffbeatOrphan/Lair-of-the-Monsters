@@ -13,6 +13,7 @@
 export async function createFakeCinemeta(listen, capture, showCapture, proofTitles = {}) {
   const titles = new Map();
   const shows = new Map();
+  const searched = []; // each catalog search's name, as asked
   const url = await listen((req, res) => {
     const path = new URL(req.url, 'http://127.0.0.1').pathname;
     // A search by name (the name lookup, #746, when no TMDB or TVDB key is set): the added titles of exactly that name,
@@ -20,6 +21,7 @@ export async function createFakeCinemeta(listen, capture, showCapture, proofTitl
     // answers (id, imdb_id, name, releaseInfo); no capture holds a whole reply.
     const search = /^\/catalog\/(movie|series)\/top\/search=([^/]+)\.json$/.exec(path);
     if (search) {
+      searched.push(decodeURIComponent(search[2]));
       const query = decodeURIComponent(search[2]).toLowerCase();
       const metas = [...(search[1] === 'movie' ? titles : shows)].filter(([, t]) => t.name.toLowerCase() === query)
         .map(([id, t]) => ({ id, imdb_id: id, type: search[1], name: t.name, releaseInfo: t.year }));
@@ -51,6 +53,7 @@ export async function createFakeCinemeta(listen, capture, showCapture, proofTitl
   });
   return {
     url,
+    searched,
     add(imdbId, { name, year }) { titles.set(imdbId, { name, year }); },
     addShow(imdbId, { name, year, episodes, country, genres }) { shows.set(imdbId, { name, year, episodes, country, genres }); },
   };
