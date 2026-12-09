@@ -800,7 +800,8 @@ export function parse7zHeaderProperties(data: Buffer, startOffset: number, info:
       }
       // The folders' coders say whether the files are stored: every coder Copy
       // (AES on top only encrypts). When they can't be read, fall back to the scan.
-      const coders = readFolderCoders(data, sectionStart);
+      const streams = readStreamsInfo(data, sectionStart);
+      const coders = streams?.coders;
       if (coders) {
         if (coders.some(c => c.equals(AES256_CODEC_ID))) info.encrypted = true;
         info.compression = coders.every(c => c.equals(COPY_CODEC_ID) || c.equals(AES256_CODEC_ID)) ? 'stored' : 'compressed';
@@ -812,7 +813,14 @@ export function parse7zHeaderProperties(data: Buffer, startOffset: number, info:
         }
       }
 
-      // Search forward for kFilesInfo (0x05) by looking for the pattern:
+      // The file list (or the header's kEnd) follows the StreamsInfo. Searching for it instead can stop on bytes
+      // that only look like it, such as a locked folder's random AES salt and IV.
+      if (streams?.end !== undefined && (data[streams.end] === 0x05 || data[streams.end] === 0x00)) {
+        offset = streams.end;
+        continue;
+      }
+
+      // When the StreamsInfo can't be read to its end, search forward for kFilesInfo (0x05) by looking for the pattern:
       // 0x05, numFiles (valid 7z number), then a kFilesInfo property ID (0x0E-0x19 or 0x00)
       const kFilesInfoPropertyIds = new Set([0x00, 0x0E, 0x0F, 0x10, 0x11, 0x12, 0x13, 0x14, 0x15, 0x18, 0x19]);
       let found = false;
@@ -915,11 +923,13 @@ export function parse7zHeaderProperties(data: Buffer, startOffset: number, info:
 }
 
 /**
- * Coder IDs of every folder in a StreamsInfo that starts at `offset` (just
- * after kMainStreamsInfo): skips kPackInfo, then reads kUnPackInfo's folders
- * (7-Zip's 7zFormat.txt). Returns null when the bytes don't follow that layout.
+ * A StreamsInfo that starts at `offset` (just after kMainStreamsInfo), read as
+ * 7-Zip's 7zFormat.txt lays it out: the coder IDs of every folder, and `end`,
+ * the offset just past its kEnd, where the file list starts. `end` is missing
+ * when the parts after the folders (unpack sizes, checksums, substreams) don't
+ * follow that layout; the whole is null when the folders don't.
  */
-export function readFolderCoders(data: Buffer, offset: number): Buffer[] | null {
+export function readStreamsInfo(data: Buffer, offset: number): { coders: Buffer[]; end?: number } | null {
   const num = (): number => {
     const r = read7zNumber(data, offset);
     if (!r) throw new Error('short');
@@ -930,16 +940,43 @@ export function readFolderCoders(data: Buffer, offset: number): Buffer[] | null 
     if (offset >= data.length) throw new Error('short');
     return data[offset++];
   };
-  const skipDigests = (count: number): void => {
-    let defined = count;
-    if (byte() === 0) {
-      defined = 0;
-      for (let i = 0; i < Math.ceil(count / 8); i++) {
-        let bits = byte();
-        while (bits) { defined += bits & 1; bits >>= 1; }
-      }
+  /** Digests of `count` streams: which are defined (all, or a bit vector, first stream in the top bit), then a
+   *  CRC32 for each defined one. */
+  const readDigests = (count: number): boolean[] => {
+    if (count > 8 * data.length) throw new Error('short'); // more streams than the bytes could describe
+    const defined: boolean[] = [];
+    if (byte() !== 0) for (let i = 0; i < count; i++) defined.push(true);
+    else for (let i = 0, bits = 0; i < count; i++) {
+      if (i % 8 === 0) bits = byte();
+      defined.push((bits & (0x80 >> (i % 8))) !== 0);
     }
-    offset += 4 * defined;
+    offset += 4 * defined.filter(Boolean).length;
+    return defined;
+  };
+  /** After the folders: kCodersUnPackSize, [kCRC], kEnd, then [kSubStreamsInfo] and the StreamsInfo's kEnd. */
+  const readToEnd = (outStreams: number[]): number | undefined => {
+    if (byte() !== 0x0C) return undefined; // kCodersUnPackSize
+    for (const count of outStreams) for (let s = 0; s < count; s++) num();
+    let folderCRC = outStreams.map(() => false);
+    let id: number;
+    for (id = byte(); id !== 0x00; id = byte()) {
+      if (id === 0x0A) folderCRC = readDigests(outStreams.length);
+      else return undefined;
+    }
+    id = byte();
+    if (id === 0x08) { // kSubStreamsInfo: [kNumUnPackStream], [kSize], [kCRC], kEnd
+      const streams = outStreams.map(() => 1);
+      id = byte();
+      if (id === 0x0D) { for (let f = 0; f < streams.length; f++) streams[f] = num(); id = byte(); }
+      if (id === 0x09) { for (const count of streams) for (let s = 1; s < count; s++) num(); id = byte(); }
+      for (; id !== 0x00; id = byte()) {
+        if (id !== 0x0A) return undefined;
+        // A folder of one stream whose CRC is given above has none here
+        readDigests(streams.reduce((sum, count, f) => sum + (count === 1 && folderCRC[f] ? 0 : count), 0));
+      }
+      id = byte();
+    }
+    return id === 0x00 ? offset : undefined;
   };
   try {
     let id = byte();
@@ -948,7 +985,7 @@ export function readFolderCoders(data: Buffer, offset: number): Buffer[] | null 
       const packStreams = num();
       for (id = byte(); id !== 0x00; id = byte()) {
         if (id === 0x09) for (let i = 0; i < packStreams; i++) num();
-        else if (id === 0x0A) skipDigests(packStreams);
+        else if (id === 0x0A) readDigests(packStreams);
         else return null;
       }
       id = byte();
@@ -957,6 +994,7 @@ export function readFolderCoders(data: Buffer, offset: number): Buffer[] | null 
     const folders = num();
     if (folders < 1 || folders > 10000 || byte() !== 0x00) return null; // inline folders only
     const coders: Buffer[] = [];
+    const folderOutStreams: number[] = [];
     for (let f = 0; f < folders; f++) {
       const count = num();
       if (count < 1 || count > 64) return null;
@@ -976,8 +1014,11 @@ export function readFolderCoders(data: Buffer, offset: number): Buffer[] | null 
       for (let b = 0; b < bindPairs; b++) { num(); num(); }
       const packed = inStreams - bindPairs;
       if (packed > 1) for (let p = 0; p < packed; p++) num();
+      folderOutStreams.push(outStreams);
     }
-    return coders;
+    let end: number | undefined;
+    try { end = readToEnd(folderOutStreams); } catch { end = undefined; }
+    return { coders, end };
   } catch {
     return null;
   }

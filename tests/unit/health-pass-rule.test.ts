@@ -61,6 +61,7 @@ const verified: Array<[string, F[], Opts?]> = [
   // AltMount v0.4.0 streamed stored 7z with a locked header, taking the password from the NZB (#744).
   ['a stored 7z with a locked, packed header and its password in the NZB', [fx('locked-packed-header.7z')], { password: 'secret' }],
   ['a stored 7z with a locked header not packed and its password in the NZB', [fx('locked-plain-header.7z')], { password: 'secret' }],
+  ['a stored 7z with a locked header whose data IV holds bytes like a file list\'s start, and its password in the NZB', [fx('locked-iv-like-files-info.7z')], { password: 'secret' }],
 ];
 
 for (const [what, files, opts] of verified) {
