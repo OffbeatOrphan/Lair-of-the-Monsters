@@ -170,8 +170,8 @@ function isExtra(path: string): boolean {
 
 /**
  * Which rule refused a release for an episode: #346's pack of two or more videos naming other episodes of the season,
- * or #461's single video naming other episodes, or videos that are all extras. The brain tools' Clue
- * check-passed-episode-not-in-pack tells #346's refusals from the releases the pass rule let through before #461 by it.
+ * or #461's single video naming other episodes, or videos that are all extras. A diagnosis Clue,
+ * check-passed-episode-not-in-pack, tells #346's refusals from the releases the pass rule let through before #461 by it.
  */
 export type LackedBy = 'pack-of-other-episodes' | 'file-of-other-episodes' | 'extras';
 

@@ -598,7 +598,7 @@ class PublishTest(PublishCase):
 
 class WorkflowFileTest(unittest.TestCase):
     """`.github/workflows/publish-version.yml`: run only by a Version tag or a Release published, only checkout, build,
-    push and this script, and only the permissions it needs (read as text: the brain tools use no YAML library)."""
+    push and this script, and only the permissions it needs (read as text: these tests use no YAML library)."""
 
     def setUp(self):
         with open(os.path.join(HERE, '..', '.github', 'workflows', 'publish-version.yml')) as f:

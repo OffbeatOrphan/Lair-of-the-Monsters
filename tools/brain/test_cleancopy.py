@@ -42,6 +42,11 @@ class ThisRepoTest(CopyCase):
         self.assertEqual(cleancopy.broken_links(self.app), [])
         self.assertTrue(os.access(os.path.join(self.app, 'release', 'check.sh'), os.R_OK))
 
+    def test_the_copy_names_the_lairs_tools_only_where_its_code_needs_the_path(self):  # #718's review
+        cleancopy.make('0.2.0', folder=self.app)
+        naming = subprocess.run(['git', '-C', self.app, 'grep', '-l', '-i', '-E', r'brain tools|brainreport|tools/brain'], capture_output=True, text=True).stdout.split()
+        self.assertEqual(sorted(naming), ['scripts/big-test.mjs', 'scripts/upstream-guard.mjs', 'tests/unit/big-test.test.ts'])
+
     def test_the_copy_holds_nothing_on_the_word_list_and_no_email_address(self):  # #757
         """With stand-in private words and keys: the real ones are looked for when a copy is made."""
         home = os.path.join(self.top, 'home')

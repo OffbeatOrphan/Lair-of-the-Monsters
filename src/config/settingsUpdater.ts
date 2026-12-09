@@ -5,7 +5,7 @@
  * from the UI settings panel.
  */
 
-import type { UsenetProvider, SearchConfig } from '../types.js';
+import { DEFAULT_ALTMOUNT_CATEGORY, type UsenetProvider, type SearchConfig } from '../types.js';
 import { changeConfig, configData, saveConfigFile } from './schema.js';
 import { dropDeletedSettings } from './deletedSettingsMigration.js';
 import { foldResultsSettings, validateResultsSettings } from './resultsSettings.js';
@@ -53,7 +53,7 @@ function applySettings(settings: {
     configData.altmountApiKey = settings.altmountApiKey;
   }
   if (settings.altmountCategory !== undefined) {
-    configData.altmountCategory = settings.altmountCategory.trim() || 'codename-kaiju';
+    configData.altmountCategory = settings.altmountCategory.trim() || DEFAULT_ALTMOUNT_CATEGORY;
   }
   // Proxy mode / URL changes invalidate the searchExitIp baseline (each
   // proxy configuration has its own exit IP). Cached search results carry

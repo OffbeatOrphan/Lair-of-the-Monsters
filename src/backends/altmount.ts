@@ -10,6 +10,7 @@
  */
 
 import { config as globalConfig } from '../config/index.js';
+import { DEFAULT_ALTMOUNT_CATEGORY } from '../types.js';
 import { createHash } from 'node:crypto';
 import { ALTMOUNT_CAPABILITIES } from './capabilities.js';
 import { kindOfStatus, kindOfFetchError, firstByteKeptError, logFirstByteFailure, type FirstByteKind } from './firstByte.js';
@@ -62,7 +63,7 @@ async function testAltmountConnection(settings: AltmountSettings): Promise<Backe
   }
   try {
     const form = new FormData();
-    form.append('category', category || 'codename-kaiju');
+    form.append('category', category || DEFAULT_ALTMOUNT_CATEGORY);
     const res = await fetch(target, {
       method: 'POST',
       headers: { 'X-Api-Key': apiKey },
@@ -268,7 +269,7 @@ export function createAltmountBackend(settings: AltmountSettings): Backend {
       const waitSec = remainingMs > 0 ? Math.min(settingSec, Math.max(1, Math.ceil(remainingMs / 1000))) : settingSec;
       const form = new FormData();
       form.append('file', new Blob([nzb], { type: 'application/x-nzb' }), `${altmountUploadName(source.title)}.nzb`);
-      form.append('category', settings.category || 'codename-kaiju');
+      form.append('category', settings.category || DEFAULT_ALTMOUNT_CATEGORY);
       form.append('timeout', String(waitSec));
       if (se) {
         form.append('season', String(se.season));

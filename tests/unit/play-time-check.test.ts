@@ -1,6 +1,6 @@
 // Play-time check (#190, GLOSSARY): a clicked list entry is checked right before it is handed to the
 // Backend. requireHealthySource is what prepareStream calls; each check writes one play_check step line
-// which the brain tools read. ADR 0004: only a Source the check blocks is dead.
+// which the checks read. ADR 0004: only a Source the check blocks is dead.
 // Run: npm run test:unit
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
