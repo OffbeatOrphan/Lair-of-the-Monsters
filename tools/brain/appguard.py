@@ -1,0 +1,502 @@
+"""Door 2 of the app's public repo (#753): the guard's part that keeps agents from going around door 1 (apppush.py, the check
+before a push) and that searches the text `gh` sends there. guard.py gives it each simple command, in order.
+
+To the app's repo (APP, by any address, remote, setting or alias that leads to it):
+- A push goes only from the app's own clone (CLONE, its worktrees too), with its hook as cleancopy.py made it, and plainly: alone in
+  its call (a `cd` before and `| tail` after are fine), with no setting, variable or wrapper before it and no --no-verify. Alone,
+  since anything before it could take the hook away. `git send-pack` and its like run no hook: refused.
+- `gh` and `gh api` never write code there (contents, git, merges, forks, a pull request's merge, a ticket moved there), nor does curl.
+- Any other text `gh` sends there, on the command line or in a file, goes through the clean test (cleansearch.py). It must be
+  readable here: text from a pipe, `$( )` or a variable is refused, and the command stands alone in its call.
+For every repo: a push or a `gh` write whose repo or folder cannot be read (`git push "$url"`) is refused, with the way to write it. A
+variable set on the same line is read. So are `gh api graphql` changes to code, which name their repo by a number only.
+
+Everything else passes unseen, and reads always do. GitHub is never asked. When this part itself fails, only a push or a write that
+could be the app's is refused.
+
+Known limits: a program or script that pushes (`python3 -c`, a file, `... | bash`), a push on another computer (ssh), a command in an
+array or a shell function's arguments, another program called git, a text changed through graphql by its number, text in a gist or
+a project, another name GitHub forwards to the app's repo, and sessions started outside this repo, which have no guard: door 1
+and the lookout stay.
+"""
+import glob
+import os
+import posixpath
+import re
+import shlex
+import subprocess
+import urllib.parse
+
+import mainguard
+import shellread
+
+OWNER, NAME = 'offbeatorphan', 'codename-kaiju'
+APP = re.compile(rf'(?<![\w.-]){OWNER}/+(?:\./+)*{NAME}(?:\.git)?(?![\w.-])', re.I)
+CLONE = '~/code/Codename-Kaiju'  # cleancopy.FOLDER, written out: a guard that cannot start lets every command through
+SECONDS = 5
+
+ONE_WAY = ("The app's public repo only gets clean copies, through the check before the push. The one way: `tools/brain/cleancopy.py` makes the copy, "
+           "and on the owner's go `git -C ~/code/Codename-Kaiju push origin main`, alone in its call.")
+REFUSE_PUSH = 'This push to the app\'s public repo is refused: {}. ' + ONE_WAY
+REFUSE_CODE = 'This would change code or move things in the app\'s public repo without the check before a push. ' + ONE_WAY
+REFUSE_TEXT = ("The clean test says no to this text for the app's public repo: {}. Nothing old or private goes there: write it without that. "
+               'A text that could not be read goes in a file (the Write tool), given with --body-file, --notes-file or --input, the command alone in its call.')
+REFUSE_UNSEEN = ("The guard cannot see which repo this goes to, and the app's public repo is closed. The way: the same command with the folder and the "
+                 'remote or repo written out (`git -C /folder push origin branch`, `gh ... -R owner/name`), in a call of its own.')
+REFUSE_FAILED = ("The guard's part for the app's public repo failed on this ({}), and it may go there, so it is refused. Tell the lead.")
+
+ASSIGNMENT = re.compile(r'([A-Za-z_]\w*)\+?=(.*)', re.S)
+REDIRECT = re.compile(r'(\d*(?:&>>?|<<<|<<-?|>>|>\||<>|[<>]&?))(\S*)')
+VARIABLE = re.compile(r'\$(?:\{(\w+)\}|(\w+))')
+BLIND = re.compile(r'\$[\w{(@*]|`')  # what is only known when it runs
+SETTERS = {'export', 'declare', 'typeset', 'readonly', 'local'}
+WRAPPERS = {'env', 'command', 'builtin', 'exec', 'eval', 'time', 'nohup', 'sudo', 'doas', 'timeout', 'nice', 'ionice', 'chrt', 'taskset', 'stdbuf',
+            'setsid', 'flock', 'xargs', 'parallel', 'watch', 'script', 'strace', 'unshare', 'systemd-run', 'systemd-inhibit', 'busybox', 'chronic',
+            'kf-suite-lock', 'find'}
+TAKES_TEXT = {'env', 'eval', 'watch', 'flock', 'script', 'parallel', 'kf-suite-lock', 'bash', 'sh', 'zsh', 'dash', 'ksh', 'fish'}  # a command line as one word
+AFTER = {'tail', 'head', 'cat', 'grep', 'echo', 'true', 'cd'}  # what may stand after a push to the app's repo: none of them writes a file
+
+GIT_VALUES = {'-C', '-c', '--git-dir', '--work-tree', '--namespace', '--config-env', '--attr-source'}
+PUSHES = {'push', 'send-pack', 'http-push'}
+# Git's own commands that push nothing. Any other word may be an alias.
+QUIET = set('''add am apply archive bisect blame branch bundle cat-file check-ignore checkout cherry cherry-pick clean clone commit commit-tree config
+    count-objects describe diff diff-index diff-tree fetch for-each-ref format-patch fsck gc grep hash-object help init log ls-files ls-remote ls-tree
+    merge merge-base merge-file merge-tree mv name-rev notes pull range-diff read-tree rebase reflog remote reset restore rev-list rev-parse revert rm
+    shortlog show show-ref sparse-checkout stash status submodule switch symbolic-ref tag update-index update-ref var version whatchanged worktree
+    write-tree'''.split())
+MAKES = {'clone', 'init', 'worktree', 'remote'}  # a folder or remote that is not there yet when the guard looks
+
+GH_REPO_COMMANDS = {'pr', 'issue', 'release', 'repo', 'label', 'run', 'workflow', 'variable', 'secret', 'cache', 'ruleset', 'attestation'}
+GH_READS = {'view', 'list', 'ls', 'status', 'diff', 'checks', 'clone', 'download', 'checkout', 'watch', 'verify', 'verify-asset', 'set-default', 'check', 'trusted-root'}
+GH_ELSEWHERE = {'alias', 'auth', 'browse', 'codespace', 'completion', 'config', 'copilot', 'extension', 'gist', 'gpg-key', 'help', 'licenses', 'org',
+                'preview', 'project', 'search', 'ssh-key', 'status', 'version', 'co'}
+GH_CODE = {('pr', 'merge'), ('pr', 'update-branch'), ('pr', 'revert'), ('issue', 'transfer'), ('issue', 'develop'), ('repo', 'sync'), ('repo', 'fork'),
+           ('repo', 'rename')}
+GH_TEXTS = re.compile(r'-[btndmsSqf]|--(?:body|title|notes|description|message|subject|search|jq|template|raw-field|json|label|add-label)')
+API_OPTION = re.compile(r'(-i*[XfFHqtp]|--(?:method|raw-field|field|input|header|jq|template|preview|hostname|cache))(?:=?(.+))?', re.S)
+API_CODE = re.compile(r'(?:contents|git|merges|merge-upstream|forks|generate|transfer|import)(?:/|$)|pulls/\d+/(?:merge|update-branch)$|branches/.+/rename$')
+GRAPHQL_CODE = re.compile(mainguard.MUTATIONS.pattern + r'|\b(createRef|revertPullRequest|updatePullRequestBranch|transferIssue|cloneTemplateRepository)\b')
+WEB = {'curl', 'wget', 'http', 'https', 'xh'}
+WEB_WRITE = re.compile(r'(?:-[a-zA-Z]*[XdFT]|--(?:request|data|json|form|upload|post|method|body)).*|POST|PUT|PATCH|DELETE', re.S)
+WEB_GITHUB = re.compile(r'api\.github\.com/+(?:graphql|repositories)\b', re.I)
+
+THEIRS, OTHER, UNSEEN = 'the app', 'another repo', 'not seen'
+
+
+def is_app(address):
+    return bool(APP.search(urllib.parse.unquote(address or '')))
+
+
+def ask(folder, *command, env=None):
+    """What git says, run in `folder`; None when it says no. One that takes too long raises: that is no answer."""
+    try:
+        done = subprocess.run(['git', *command], cwd=folder, env={**os.environ, **(env or {})}, capture_output=True, text=True, errors='replace',
+                              timeout=SECONDS, stdin=subprocess.DEVNULL)
+    except TimeoutError:  # the guard's own clock (an OSError too): it refuses the call
+        raise
+    except (OSError, ValueError):
+        return None
+    return None if done.returncode else done.stdout
+
+
+class _Call:
+    """One command as it is judged: its words (from the command itself on), the variables set before it, the files it writes to."""
+
+    def __init__(self, text, raw, cwd):
+        try:
+            words = shlex.split(text)
+        except ValueError:
+            words = text.split()
+        self.cwd, self.text, self.env, self.words, self.writes = cwd, text, {}, [], False
+        self.blind = bool(re.search(r'\$\(|`|\$\{[ \t\n|]|<\(', raw))  # something in it is only known when it runs
+        self.wrapped = self.piped = False
+        while words:
+            word = words.pop(0)
+            redirect, setting = REDIRECT.fullmatch(word), ASSIGNMENT.fullmatch(word)
+            if redirect:
+                to = redirect[2] or (words.pop(0) if words else '')
+                self.writes = self.writes or '>' in redirect[1] and not (redirect[1].endswith('&') and re.fullmatch(r'\d+|-', to)) and to != '/dev/null'
+            elif setting and not self.words:
+                self.env[setting[1]] = None if self.blind and not setting[2] else setting[2]
+            else:
+                self.words.append(word)
+
+    @property
+    def name(self):
+        return os.path.basename(self.words[0]) if self.words else ''
+
+
+class App:
+    """Judges the commands of one Bash call, in their order."""
+
+    def __init__(self):
+        self.set = {}  # the variables set so far; None: to something only known when it runs
+        self.before = []  # the commands so far but `cd`
+        self.folders = []  # where the call has been
+        self.lost = self.made = self.sent = False  # in a folder not known; a clone or remote made on this line; the app's repo written to
+
+    def refusal(self, command, cwd):
+        """The sentence that refuses `command` (a shellread.Command) run from `cwd`, or None."""
+        raw = command.reader.text[command.start:command.end]
+        try:
+            return self.judge(_Call(command.text, raw, cwd), command.reader.text)
+        except TimeoutError:
+            raise
+        except Exception as e:  # noqa: BLE001  a fault here never stops work on other repos, nor lets a push to the app's through
+            return REFUSE_FAILED.format(type(e).__name__) if self.may_be_the_apps(raw, command.reader.text, cwd) else None
+
+    @staticmethod
+    def may_be_the_apps(raw, whole, cwd):
+        """As simple as can be: for when the rest failed."""
+        if not re.search(r'\b(?:push|send-pack|gh|curl|wget)\b', raw):
+            return False
+        if re.search(NAME, f'{whole} {cwd}', re.I):
+            return True
+        try:
+            settings = ask(cwd, 'config', '--list')
+        except subprocess.TimeoutExpired:
+            settings = None
+        return bool(settings and is_app(settings) or re.search(r'\b(?:push|send-pack)\b', raw) and (settings is None or BLIND.search(raw)))
+
+    # ----------------------------------------------------------------------- the line so far
+
+    def expand(self, word, env=None):
+        def value(m):
+            name = m[1] or m[2]
+            known = {**os.environ, **self.set, **(env or {})}.get(name)
+            return m[0] if known is None else known
+        return VARIABLE.sub(value, word)
+
+    def folder(self, cwd):
+        """guard.py's folder with this line's variables in it (`d=/x; cd $d`)."""
+        head, dollar, tail = cwd.partition('/$')
+        return os.path.normpath(os.path.join(head or '/', os.path.expanduser(self.expand('$' + tail)))) if dollar else cwd
+
+    def judge(self, call, whole, depth=0):
+        if depth > 8:
+            raise RecursionError
+        call.cwd = self.folder(call.cwd)
+        if call.cwd not in self.folders:
+            self.folders.append(call.cwd)
+        call.words = [self.expand(w) for w in call.words]
+        name = call.name
+        if not call.words or name in SETTERS:
+            for setting in filter(None, map(ASSIGNMENT.fullmatch, call.words[1:])):
+                call.env[setting[1]] = None if call.blind and not setting[2] else setting[2]
+            self.set.update({k: None if v is None else self.expand(v) for k, v in call.env.items()})
+        if name in ('cd', 'pushd', 'popd') and not call.writes:
+            self.go(call, whole)
+            return None
+        if self.sent and (name not in AFTER or call.writes):
+            return REFUSE_PUSH.format('another command stands beside it in this call')
+        refused = self.one(call, whole, depth)
+        if depth == 0:
+            self.before.append(call.text)
+        return refused
+
+    def go(self, call, whole):
+        to = next((w for w in call.words[1:] if not w.startswith('-')), '')
+        if call.blind and 'git rev-parse --show-toplevel' not in whole or BLIND.search(to):
+            self.lost = True
+        elif to.startswith(('/', '~')):
+            self.lost = False
+        if call.name == 'pushd' and to:
+            self.folders.append(os.path.normpath(os.path.join(call.cwd, os.path.expanduser(to))))
+
+    def one(self, call, whole, depth):
+        name = call.name
+        if name in WRAPPERS:
+            return self.wrapper(call, whole, depth)
+        if name.startswith('git-'):
+            call.words[:1] = ['git', name[4:]]
+            name = 'git'
+        if name == 'git':
+            return self.git(call, whole, depth)
+        if name == 'gh':
+            return self.gh(call)
+        if name in WEB:
+            sent = ' '.join(call.words)
+            if any(map(WEB_WRITE.fullmatch, call.words[1:])) and 'github' in sent.lower() and (is_app(sent) or WEB_GITHUB.search(sent)):
+                return REFUSE_CODE
+        return None
+
+    def wrapper(self, call, whole, depth):
+        """The command a wrapper runs: its words after it, or a text it gives to a shell."""
+        words = call.words[1:]
+        if call.name == 'find':
+            words = next((words[i + 1:] for i, w in enumerate(words) if w in ('-exec', '-execdir', '-ok', '-okdir')), [])
+        texts = [' '.join(words)] if call.name == 'eval' else [w for w in words if re.search(r'\s', w)] if TAKES_TEXT & {call.name, *map(os.path.basename, words)} else []
+        for text in texts:
+            for command in shellread.commands(text)[0]:
+                inner = _Call(command.text, text[command.start:command.end] if command.reader.text == text else command.text, call.cwd)
+                inner.wrapped = True
+                refused = self.judge(inner, whole, depth + 1)
+                if refused:
+                    return refused
+        before = ''
+        for i, word in enumerate(words):
+            base = os.path.basename(word)
+            if base in {'git', 'gh', *WEB} or base.startswith('git-'):
+                inner = _Call('', '', call.cwd)
+                inner.words, inner.text, inner.blind, inner.writes = words[i:], call.text, call.blind, call.writes
+                inner.env = {**call.env, **{m[1]: m[2] for m in map(ASSIGNMENT.fullmatch, words[:i]) if m}}
+                inner.wrapped, inner.piped = True, call.piped or call.name in ('xargs', 'parallel', 'find')
+                for option, to in zip(words[:i], words[1:i + 1]):
+                    if option in ('-C', '-D', '--chdir') and call.name in ('env', 'sudo'):
+                        inner.cwd = os.path.join(call.cwd, to)
+                    elif option.startswith('--chdir='):
+                        inner.cwd = os.path.join(call.cwd, option.partition('=')[2])
+                return self.one(inner, whole, depth + 1)
+            if not (word.startswith('-') or before.startswith('-') or word in WRAPPERS or re.search(r'[\d=/{]', word)):
+                return None  # `xargs grep git push`
+            before = word
+        return None
+
+    # ----------------------------------------------------------------------- git
+
+    def git(self, call, whole, depth):
+        args, given = call.words[1:], []
+        while args[:1] and args[0].startswith('-'):
+            n = 2 if args[0] in GIT_VALUES else 1
+            option, eq, value = args[0].partition('=')
+            if option in GIT_VALUES:
+                given += [option, value] if eq else (args[:2] + [''])[:2]
+            args = args[n:]
+        command, args = (args[0], args[1:]) if args else ('', [])
+        if command == 'config' and any(w.lower().startswith('alias.') for w in args) and re.search(r'push|send-pack', ' '.join(args)):
+            return REFUSE_UNSEEN
+        if command in ('rebase', 'submodule'):  # each runs a command for every commit or folder
+            for text in (w for w in args if re.search(r'\bpush\b', w) and ' ' in w):
+                inner = _Call(text, text, call.cwd)
+                inner.wrapped = True
+                refused = self.judge(inner, whole, depth + 1)
+                if refused:
+                    return refused
+        if command in QUIET:
+            if command in MAKES:
+                self.made = True
+            return None
+        if command in PUSHES or command.startswith('remote-') or (command, args[:1]) == ('subtree', ['push']):
+            return self.push(call, command, args[1:] if command == 'subtree' else args, given)
+        if '--config-env' in given:
+            return REFUSE_UNSEEN
+        env = self.git_env(call)
+        alias = command and (ask(call.cwd, *given, 'config', '--get', f'alias.{command}', env=env) or '').strip()
+        if alias:
+            rest = ' '.join(map(shlex.quote, args))
+            inner = _Call(f'{alias[1:]} {rest}' if alias.startswith('!') else f"git {' '.join(map(shlex.quote, given))} {alias} {rest}", '', call.cwd)
+            inner.env, inner.wrapped, inner.blind = {**call.env, **inner.env}, True, call.blind
+            return self.one(inner, whole, depth + 1) if depth < 8 else REFUSE_UNSEEN
+        blind = call.blind or BLIND.search(' '.join(call.words))
+        return REFUSE_UNSEEN if blind and (PUSHES & set(args + given) or BLIND.search(command) and re.search(r'\bpush\b|send-pack', whole)) else None
+
+    def git_env(self, call):
+        """The variables that choose Git's repo and settings, as this command gets them."""
+        return {k: self.expand(v) for k, v in {**self.set, **call.env}.items() if v is not None and re.fullmatch(r'HOME|XDG_CONFIG_HOME|GIT_(?:DIR|COMMON_DIR|WORK_TREE|CONFIG\w*)', k)}
+
+    def push(self, call, command, args, given):
+        own = any(o == '-C' and os.path.isabs(os.path.expanduser(v)) for o, v in zip(given, given[1:]))
+        given = [os.path.expanduser(w) for w in given]
+        folders = [call.cwd] + ([] if own else [f for f in self.folders if f != call.cwd])
+        places = [self.reaches(call, f, given, args) for f in folders]
+        if THEIRS in places:
+            return self.to_the_app(call, command, args, given, folders[places.index(THEIRS)])
+        blind = call.blind or BLIND.search(' '.join([call.cwd, *given])) or '--config-env' in given
+        if places[0] is OTHER and not (self.lost and not own):
+            return None
+        if is_app(' '.join(self.before)) or NAME in ' '.join([*self.before, call.text]).lower():
+            return REFUSE_UNSEEN
+        if not (self.before or self.lost or blind or call.piped or BLIND.search(' '.join(args))):
+            return None  # nothing made it before this: Git finds no repo or remote, and sends nothing
+        return None if self.made and not blind else REFUSE_UNSEEN
+
+    def reaches(self, call, folder, given, args):
+        """Where a push from `folder` goes: THEIRS, OTHER or UNSEEN."""
+        env = self.git_env(call)
+        options, words = mainguard.split(args, mainguard.PUSH_VALUES)
+        to = words[0] if words else options.get('--repo')
+        if any(map(is_app, args)):
+            return THEIRS
+        if '' in given or '--config-env' in given or BLIND.search(' '.join([folder, *given])):
+            return UNSEEN
+        if folder == self.folders[0] and not os.path.isdir(folder):
+            return OTHER  # the session's own folder is gone: nothing runs there
+        remotes, settings = (ask(folder, *given, *what, env=env) for what in (('remote', '-v'), ('config', '--list')))
+        if remotes is None or settings is None:
+            return self.address(to) if to and settings is None else UNSEEN
+        names = {}
+        for line in remotes.splitlines():
+            remote, _, url = line.partition('\t')
+            names[remote] = names.get(remote) or is_app(url)
+        if any(names.get(w) for w in (*args, *options.values())):
+            return THEIRS
+        if to is None:
+            return THEIRS if is_app(settings) else UNSEEN if call.piped or '::' in remotes else OTHER
+        if to in names:
+            return UNSEEN if '::' in remotes else OTHER
+        if call.blind or re.search(r'(?im)\.pushinsteadof=', settings):
+            return UNSEEN
+        meant = (ask(folder, *given, 'ls-remote', '--get-url', '--', to, env=env) or to).strip()
+        return THEIRS if is_app(meant) else self.address(meant, folder)
+
+    @staticmethod
+    def address(to, folder='/'):
+        plain = re.match(r'[\w+]+://|(?:[\w.-]+@)?[\w-]+(?:\.[\w-]+)+:(?!:)|[/~.]', to) or os.path.isdir(os.path.join(folder, to))
+        return OTHER if plain and '::' not in to and not BLIND.search(to) else UNSEEN
+
+    def to_the_app(self, call, command, args, given, folder):
+        """Why a push to the app's repo is refused; None for the one way."""
+        self.sent = True
+        why = None
+        if command != 'push':
+            why = f'`git {command}` runs no check'
+        elif any(len(w) > 5 and '--no-verify'.startswith(w.partition('=')[0]) for w in args):
+            why = '--no-verify skips the check'
+        elif self.before:
+            why = 'another command stands before it in this call'
+        elif call.wrapped or call.env or call.writes or any(o != '-C' for o in given[::2]):
+            why = 'a setting, a variable, a wrapper or a file to write to stands with it'
+        elif call.blind or BLIND.search(' '.join(args)):
+            why = 'part of it is only known when it runs'
+        return REFUSE_PUSH.format(why) if why else self.door(folder, given)
+
+    @staticmethod
+    def door(folder, given=()):
+        """The refusal when `folder` is not the app's own clone with its hook in place."""
+        clone = os.path.realpath(os.path.expanduser(CLONE))
+        ours, hook = (os.path.realpath(os.path.join(folder, *given[1::2], (ask(folder, *given, 'rev-parse', *what) or 'none').rstrip('\n')))
+                      for what in (('--git-common-dir',), ('--git-path', 'hooks/pre-push')))
+        if ours != os.path.join(clone, '.git'):
+            return REFUSE_PUSH.format(f"it comes from another folder than the app's own clone, {CLONE}")
+        import apppush  # only here: what it needs must not be able to stop the guard
+        try:
+            with open(hook, encoding='utf-8') as f:
+                right = f.read() == apppush.hook(clone)
+        except (OSError, ValueError):
+            right = False
+        if not right or hook != os.path.join(ours, 'hooks', 'pre-push') or not os.access(hook, os.X_OK):
+            return REFUSE_PUSH.format('the check before a push (its pre-push hook) is not in place there, or was changed')
+        return None
+
+    # ----------------------------------------------------------------------- gh
+
+    def base(self, call):
+        """The repo `gh` takes when none is named."""
+        named = {**os.environ, **self.set, **call.env}.get('GH_REPO', '')
+        if named is None or named:
+            return UNSEEN if named is None or BLIND.search(self.expand(named)) else THEIRS if is_app(self.expand(named)) else OTHER
+        if any(is_app(ask(f, 'remote', '-v', env=self.git_env(call))) for f in {call.cwd, *self.folders}):
+            return THEIRS
+        return UNSEEN if self.lost and not self.made else OTHER
+
+    def gh(self, call):
+        words, repos, places, command, before = call.words[1:], [], [], [], ''
+        if words[:1] == ['api']:
+            return self.api(call, words[1:])
+        for i, word in enumerate(words):
+            named = re.fullmatch(r'-[a-zA-Z]*R=?(.*)|--repo(?:=(.*))?', word, re.S)
+            if named:
+                repos.append(named[1] or named[2] or (words[i + 1] if i + 1 < len(words) else ''))
+            elif not word.startswith('-') and not re.fullmatch(r'-[a-zA-Z]*R|--repo', before):
+                command.append(word)
+                if not GH_TEXTS.fullmatch(before):
+                    places.append(word)
+            before = word
+        group, what = (command + ['', ''])[:2]
+        if group == 'alias' and what in ('set', 'import') and re.search(rf'api|!|{NAME}', ' '.join(words[2:]), re.I):
+            return REFUSE_UNSEEN
+        if not group or group in GH_ELSEWHERE or what in GH_READS or '--help' in words:
+            return None
+        if any(map(is_app, places + repos)) or group == 'repo' and any(p.lower() == NAME for p in places[2:3]):
+            to = THEIRS
+        elif repos:
+            to = UNSEEN if any(not r or BLIND.search(r) for r in repos) else OTHER
+        elif group == 'repo' and places[2:3]:
+            to = UNSEEN if BLIND.search(places[2]) else OTHER
+        else:
+            to = self.base(call)
+        if to is not THEIRS:
+            return REFUSE_UNSEEN if to is UNSEEN else None
+        if group not in GH_REPO_COMMANDS or (group, what) in GH_CODE or (group, what) == ('repo', 'create') and any(re.match(r'--push|--source|-s|--template|-p', w) for w in words):
+            return REFUSE_CODE
+        if (group, what) == ('pr', 'create') and not any(re.match(r'--head|-H', w) for w in words):  # it pushes the branch itself
+            refused = self.door(call.cwd)
+            if refused:
+                return refused
+        return self.texts(call, [w for w in words if w not in repos])
+
+    def api(self, call, args):
+        method, values, words = None, [], []
+        rest = list(args)
+        while rest:
+            word = rest.pop(0)
+            option = API_OPTION.fullmatch(word)
+            if not option:
+                words += [] if word.startswith('-') else [word]
+                continue
+            name, value = re.sub(r'^-i+', '-', option[1]), option[2] or (rest.pop(0) if rest else '')
+            if name in ('-X', '--method'):
+                method = value.upper()
+            elif name in ('-f', '-F', '--raw-field', '--field', '--input'):
+                values.append((name, value))
+        if (method or ('POST' if values else 'GET')) == 'GET':
+            return None
+        path = posixpath.normpath(re.sub(r'^https?://[^/]+', '', urllib.parse.unquote(words[0] if words else '')).partition('?')[0].lstrip('/') or '.')
+        if path == 'graphql':
+            return self.graphql(call, values)
+        if path.startswith('repositories/'):
+            return REFUSE_UNSEEN
+        both = re.match(r'repos/(?:\{owner\}|:owner)/(?:\{repo\}|:repo)(?=/|$)', path)
+        path = re.sub(r'\{owner\}|:owner(?=/)', OWNER, re.sub(r'\{repo\}|:repo(?=/|$)', NAME, path))
+        repo = re.match(r'repos/([^/]+/[^/]+)(?:/(.*))?$', path, re.S)
+        if not repo:
+            return REFUSE_UNSEEN if call.blind or call.piped or BLIND.search(path) else None
+        to = self.base(call) if both else THEIRS if is_app(repo[1]) else UNSEEN if BLIND.search(repo[1]) else OTHER
+        if to is not THEIRS:
+            # `gh api repos/x/y/transfer -f new_owner=` moves another repo, not into this one
+            return REFUSE_UNSEEN if to is UNSEEN else None
+        rename = not repo[2] and any(re.match(r'name=', v) for _, v in values)
+        return REFUSE_CODE if API_CODE.match((repo[2] or '').lower()) or rename else self.texts(call, args)
+
+    def graphql(self, call, values):
+        sent = []
+        for name, value in values:
+            path = value if name == '--input' else value.partition('=')[2][1:] if name in ('-F', '--field') and value.partition('=')[2].startswith('@') else None
+            if path is None:
+                sent.append(value)
+                continue
+            try:
+                with open(os.path.join(call.cwd, os.path.expanduser(path if path != '-' else '')), encoding='utf-8') as f:
+                    sent.append(f.read())
+            except (OSError, ValueError):
+                return REFUSE_UNSEEN
+        sent = '\n'.join(sent)
+        if '{' not in sent or GRAPHQL_CODE.search(sent):  # '{': a query from `$( )` or a variable is not there to read
+            return REFUSE_UNSEEN if '{' not in sent else REFUSE_CODE
+        return self.texts(call, [sent]) if 'mutation' in sent and (is_app(sent) or self.base(call) is THEIRS) else None
+
+    def texts(self, call, words):
+        """The clean test over everything a `gh` command sends to the app's repo: each word, and each file it names."""
+        self.sent = True
+        if self.before or call.blind or call.piped or any(re.search(r'(?:^|[=@F])-$', w) or BLIND.search(w) for w in words):
+            return REFUSE_TEXT.format('it cannot be read here: it comes from a pipe, `$( )` or a variable, or another command stands before it in this call')
+        if call.wrapped or call.writes:
+            return REFUSE_TEXT.format('a wrapper, or a file to write to, stands with it')
+        import cleansearch  # only here: what it needs must not be able to stop the guard
+        things = []
+        for word in words:
+            parts = {word, word.partition('#')[0], word.partition('=')[2], word.partition('=')[2].lstrip('@')}
+            parts |= {word[i:] for i in range(2, len(word))} if re.match(r'-[a-zA-Z]', word) and len(word) < 300 else set()  # -Fnotes.md
+            files = {f for p in parts if p and len(p) < 4000 for f in self.files(os.path.join(call.cwd, os.path.expanduser(p)))}
+            things += [cleansearch.Files(f) for f in sorted(files)]
+            if not files or '#' in word:
+                things.append(cleansearch.Text('the command', word.partition('#')[2] if files else word))
+        finds = cleansearch.search(*things)
+        return REFUSE_TEXT.format('; '.join(finds[:10])) if finds else None
+
+    @staticmethod
+    def files(path):
+        try:
+            return [f for f in [path, *(glob.glob(path) if re.search(r'[*?\[]', path) else ())] if os.path.isfile(f)]
+        except (OSError, ValueError):
+            return []

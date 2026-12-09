@@ -93,6 +93,8 @@ GH_WAYS = ('gh pr merge 12 --merge', 'gh pr merge', 'gh pr merge 12 --auto --squ
            "gh api graphql -f query='mutation { mergePullRequest(input: {pullRequestId: \"x\"}) { clientMutationId } }'",
            "gh api graphql -f query='mutation { createCommitOnBranch(input: {}) { clientMutationId } }'")
 
+TODAY = [way for way in GH_WAYS if 'graphql' not in way]  # a graphql change to code names no repo: always refused, for the app's repo (#753)
+
 
 class PrivateTest(MainGuardCase):
     def test_a_push_to_main_is_refused(self):
@@ -154,12 +156,12 @@ class PrivateTest(MainGuardCase):
 class NotPrivateTest(MainGuardCase):
     def test_while_the_repo_is_public_todays_rules_stay(self):
         self.github(private=False)
-        self.allows(*PUSHES, *GH_WAYS)
+        self.allows(*PUSHES, *TODAY)
 
     def test_not_able_to_tell_leaves_todays_rules(self):
         with open(f'{self.home}/github.json', 'w') as f:
             f.write('{}')
-        self.allows(*PUSHES, *GH_WAYS)
+        self.allows(*PUSHES, *TODAY)
         os.remove(f'{self.home}/bin/gh')
         with unittest.mock.patch.dict(os.environ, PATH=f'{self.home}/bin:/usr/sbin'):
             self.allows('git push origin HEAD:main')

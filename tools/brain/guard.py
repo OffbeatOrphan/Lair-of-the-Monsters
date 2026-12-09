@@ -55,6 +55,8 @@ pushed by `docker buildx bake` or `docker compose push` (the name is in a file),
 of a tag made in an earlier call (with push.followTags off, a plain push does not send it), and a branch named
 `v<digit>...`, refused as a Version tag (`git push -u origin v3`; push it as `HEAD:refs/heads/v3`).
 Also refused, only once the repo is private: every way onto its main but kf-merge (#756; `mainguard.py` says which).
+Also refused: every way around the check before a push to the app's public repo, and old or private words that `gh` sends there (#753;
+`appguard.py` says which).
 Also refused: AskUserQuestion, whatever it asks (rules.md, "Alerts and questions"; #608).
 
     python3 -I -m unittest discover -s tools/brain -p 'test_guard.py'
@@ -68,6 +70,7 @@ import signal
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # python3 -I leaves it off sys.path
+import appguard  # noqa: E402
 import common  # noqa: E402
 import mainguard  # noqa: E402
 import shellread  # noqa: E402
@@ -451,7 +454,7 @@ class _Judge:
     """Judges one Bash call. `tagged`: a Version tag was made earlier in it, so a push after it publishes the tag."""
 
     def __init__(self):
-        self.tagged, self.passed, self.main = False, set(), mainguard.Main()
+        self.tagged, self.passed, self.main, self.app = False, set(), mainguard.Main(), appguard.App()
 
     def line(self, text, cwd, whole=True):
         """The sentence that refuses the command line `text` run from `cwd`, or None. `whole`: lines that are commands only if
@@ -468,7 +471,7 @@ class _Judge:
 
     def commands(self, commands, cwd):
         for command in commands:
-            refused = self.heredocs(command, cwd) or self.command(command.text, cwd)
+            refused = self.heredocs(command, cwd) or self.command(command.text, cwd) or self.app.refusal(command, cwd)
             if refused:
                 return refused
             words = _command(_words(command.text))
