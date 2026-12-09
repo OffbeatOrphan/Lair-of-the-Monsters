@@ -1,0 +1,284 @@
+"""cleansearch.py, the clean test (#752): a planted word of every kind is found, wherever it is; a search that cannot run says no.
+The words here are made up; only WordListTest reads the real list."""
+import bz2
+import gzip
+import io
+import json
+import lzma
+import os
+import shutil
+import subprocess
+import sys
+import tarfile
+import tempfile
+import unittest
+import zipfile
+from unittest import mock
+
+import cleansearch
+from cleansearch import Files, Repo, Text, search
+
+KEY = 'Zq7' + 'b7d204e6' * 3 + '5a'  # a made-up indexer key
+with open(os.path.join(cleansearch.LAIR, 'LICENSE')) as _f:
+    CREDIT = next(line for line in _f if line.startswith('Copyright'))  # the original app's
+WHO = ('OffbeatOrphan', 'x@example.org')
+
+
+def stand_in_home(home):
+    """A made-up owner in `home`: with HOME set to it, the search has all its sources. For the tests of those that call it, too."""
+    for path, text in (('.gitconfig', '[user]\n\tname = Josephine Bloggs\n\temail = jo@bloggs.example\n'),
+                       (cleansearch.PRIVATE_WORDS[2:], '# made up\njb@post.example\nok: Josephine Baker\n'),
+                       (f'{cleansearch.TEST_DIR[2:]}/{cleansearch.KEY_FILE}', json.dumps({'indexers': {'one': {'url': 'https://indexer.example', 'apikey': KEY}}}))):
+        os.makedirs(os.path.dirname(os.path.join(home, path)), exist_ok=True)
+        with open(os.path.join(home, path), 'w') as f:
+            f.write(text)
+
+
+class SearchCase(unittest.TestCase):
+    made_up_list = True
+
+    def setUp(self):
+        self.top = tempfile.mkdtemp(prefix='kf-cleansearch-')
+        self.addCleanup(shutil.rmtree, self.top, True)
+        self.home, self.app, self.list = (os.path.join(self.top, n) for n in ('home', 'app', 'words.txt'))
+        stand_in_home(self.home)
+        with open(self.list, 'w') as f:
+            f.write('# made up\neverywhere | the old name | mothra~wing\nours | a short one | (?<![a-z0-9])mw[-_]\n')
+        for patch in (mock.patch.dict(os.environ, {'HOME': self.home}), mock.patch.object(cleansearch, 'WORDS', self.list if self.made_up_list else cleansearch.WORDS)):
+            patch.start()
+            self.addCleanup(patch.stop)
+
+    def git(self, *args, who=WHO, **more):
+        env = {**os.environ, **{f'GIT_{w}_{k}': v for w in ('AUTHOR', 'COMMITTER') for k, v in zip(('NAME', 'EMAIL'), who)}}
+        return subprocess.run(['git', '-C', self.app, *args], capture_output=True, text=True, check=True, env=env, **more).stdout.strip()
+
+    def write(self, name, data):
+        path = os.path.join(self.app, name)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, 'wb') as f:
+            f.write(data if isinstance(data, bytes) else data.encode())
+
+    def commit(self, text='One', **more):
+        self.git('add', '-A', '-f')
+        self.git('commit', '-q', '--allow-empty', '-m', text, **more)
+        return self.git('rev-parse', 'HEAD')
+
+    def new_repo(self):
+        shutil.rmtree(self.app, True)
+        os.makedirs(self.app)
+        self.git('init', '-q', '-b', 'main')
+        self.write('README.md', 'An app.\n')
+        return self.commit()
+
+    def one(self, finds, *parts):
+        self.assertEqual(len(finds), 1, finds)
+        for part in parts:
+            self.assertIn(part, finds[0])
+
+
+class RepoTest(SearchCase):
+    def setUp(self):
+        super().setUp()
+        self.first = self.new_repo()
+
+    def test_a_clean_repo_gives_nothing(self):
+        self.git('tag', '-a', 'v1', '-m', 'One')
+        self.assertEqual(search(Repo(self.app)), [])
+
+    def test_a_word_of_every_kind_is_found(self):
+        def file(name, data):
+            return lambda: (self.write(name, data), self.commit())
+        for kind, plant, *parts in (
+                ('text', file('src/a.ts', 'one\ntwo Mothra-Wing\n'), 'src/a.ts:2', 'the old name'),
+                ('a file name', file('src/mothra_wing.ts', ''), 'a file name, src/mothra_wing.ts'),
+                ('a folder and a file', file('mothra/wing.ts', ''), 'a file name, mothra/wing.ts'),
+                ('a binary file', file('a.png', b'\x89PNG\0\0\xffMothraWing\0'), 'a.png: the old name'),
+                ('a binary file, two bytes a letter', file('a.bin', b'\xff\xfe' + 'MothraWing'.encode('utf-16-le')), 'a.bin: the old name'),
+                ('a commit text', lambda: self.commit('Two\n\nfrom MothraWing'), 'its author and text', 'the old name'),
+                ('an author', lambda: self.commit(who=('Mothra Wing', 'x@example.org')), 'its author and text', 'the old name'),
+                ("an author's address", lambda: self.commit(who=('x', 'jo@bloggs.example')), 'its author and text', 'a private name'),
+                ('a branch', lambda: self.git('branch', 'mothrawing-2'), 'a branch or tag, refs/heads/mothrawing-2'),
+                ('a tag', lambda: self.git('tag', 'mothrawing-2'), 'a branch or tag, refs/tags/mothrawing-2'),
+                ("a tag's text", lambda: self.git('tag', '-a', 'v1', '-m', 'mothrawing'), 'the tag ', 'the old name'),
+                ('a link', lambda: (os.symlink('/x/mothrawing', os.path.join(self.app, 'l')), self.commit()), 'l:1: the old name')):
+            with self.subTest(kind):
+                self.new_repo()
+                plant()
+                finds = search(Repo(self.app))
+                self.assertTrue(finds)
+                for part in parts:
+                    self.assertTrue(all(part in f for f in finds), finds)
+
+    def test_a_word_taken_out_again_is_found_in_the_older_commit(self):
+        self.write('a.txt', 'mothrawing')
+        self.commit()
+        self.write('a.txt', 'clean')
+        last = self.commit()
+        self.one(search(Repo(self.app)), 'a.txt:1')
+        self.one(search(Repo(self.app, [last, '^' + self.first])), 'a.txt:1')
+
+    def test_a_word_on_another_branch_is_found(self):
+        self.git('switch', '-q', '-c', 'side')
+        self.write('a.txt', 'mothrawing')
+        self.commit()
+        self.git('switch', '-q', 'main')
+        self.one(search(Repo(self.app)), 'a.txt:1')
+
+    def test_only_the_commits_asked_for_are_searched(self):
+        self.write('a.txt', 'mothrawing')
+        old = self.commit()
+        os.remove(os.path.join(self.app, 'a.txt'))
+        new = self.commit()
+        self.assertEqual(search(Repo(self.app, [new, '^' + old])), [])
+        self.git('tag', '-a', 'v1', '-m', 'mothrawing')
+        self.one(search(Repo(self.app, [self.git('rev-parse', 'refs/tags/v1'), '^' + new])), 'the tag ')
+
+    def test_a_hooks_own_settings_do_not_send_it_to_another_repo(self):
+        other, self.app = self.app, os.path.join(self.top, 'two')
+        self.new_repo()
+        self.write('a.txt', 'mothrawing')
+        self.commit()
+        with mock.patch.dict(os.environ, {'GIT_DIR': os.path.join(other, '.git')}):
+            self.one(search(Repo(self.app)), 'a.txt:1')
+
+    def test_a_history_it_cannot_read_whole_is_a_find(self):
+        self.commit('Two')
+        blob = self.git('rev-parse', 'HEAD:README.md')
+        short = os.path.join(self.top, 'short')
+        self.git('clone', '-q', '--depth', '1', 'file://' + self.app, short)
+        self.one(search(Repo(short)), 'could not run', 'whole history')
+        self.git('update-index', '--add', '--cacheinfo', f'160000,{self.first},sub')
+        self.git('commit', '-q', '-m', 'Three')
+        self.one(search(Repo(self.app)), 'sub: could not be looked into')
+        os.remove(os.path.join(self.app, '.git', 'objects', blob[:2], blob[2:]))
+        self.one(search(Repo(self.app)), 'could not run', 'does not have')
+
+
+class FilesAndTextTest(SearchCase):
+    def found(self, name, data, others=()):
+        shutil.rmtree(self.app, True)
+        self.write(name, data)
+        return search(Files(self.app, others))
+
+    def test_the_owners_names_keys_and_quotes_are_found_and_never_shown(self):
+        made = '3f9a1c' + 'b7d204e6' * 3 + '5a'
+        for name, text, what in (('src/a.ts', '// 15 s (owner, 2026-12-06: "make it quick")', "maybe the owner's words"),
+                                 ('src/a.ts', ' * the owner said on #5\n * "make it quick"', "maybe the owner's words"),
+                                 ('src/a.py', '# "make it quick" (owner)\n', "maybe the owner's words"),
+                                 ('src/a.ts', f'fetch("{KEY}")', 'a key or a login of the test folder'),
+                                 ('src/a.json', f'{{"apikey": "{made}"}}', 'a key in'), ('tests/a.xml', f'http://x/?t=get&amp;apikey={made}', 'a key in'),
+                                 ('src/a.pem', '-----BEGIN PRIVATE KEY-----', 'a private key'),
+                                 ('src/a.ts', '// for Josephine', 'a part of a private name'), ('src/a.ts', 'jb@post.example', 'a private name'),
+                                 ('src/a.ts', f'open("{self.home}/x")', 'a private name')):
+            with self.subTest(text):
+                finds = self.found(name, text)
+                self.one(finds, what)
+                for secret in (KEY, made, 'Josephine', 'post.example', self.home):
+                    self.assertNotIn(secret, finds[0])
+        for name in ('Josephine Bloggs', 'josephine_bloggs', 'BloggsJosephine', 'jo@bloggs.example'):
+            with self.subTest(name):
+                finds = self.found('tests/a.json', json.dumps({'cast': name}))
+                self.one(finds, 'a private name')
+        self.assertNotIn(KEY, ''.join(self.found(f'src/{KEY}.ts', 'mothrawing')))
+
+    def test_what_may_go_public_is_not_found(self):
+        for name, text in (('src/a.py', 'say("the owner", "is in")\n'), ('src/a.ts', "// 15 s (the owner's decision of 2026-12-06)"),
+                           ('src/a.json', '{"apikey": "' + 'a' * 32 + '"}'), ('tests/a.json', '{"cast": ["Josephine Tey"]}'),
+                           ('src/a.ts', '// Josephine Baker'), ('LICENSE', CREDIT),
+                           ('src/a.ts', 'mothra has a wing; amw-x'), ('a.bin', b'\0\x01mw-\x02\0')):
+            with self.subTest(text):
+                self.assertEqual(self.found(name, text), [])
+
+    def test_a_word_written_another_way_is_found(self):
+        for text in ('mothra%20wing', 'mothra&#45;wing', 'mothra​wing', 'ｍｏｔｈｒａwing', 'mothra\n// wing', "'mothra' + 'wing'"):
+            with self.subTest(text):
+                self.assertIn('the notes:1: the old name', ''.join(search(Text('the notes', text))))
+
+    def test_a_word_inside_an_archive_is_found(self):
+        def tar(name, data, mode='w'):
+            out = io.BytesIO()
+            with tarfile.open(fileobj=out, mode=mode) as t:
+                info = tarfile.TarInfo(name)
+                info.size = len(data)
+                t.addfile(info, io.BytesIO(data))
+            return out.getvalue()
+        zipped = io.BytesIO()
+        with zipfile.ZipFile(zipped, 'w', zipfile.ZIP_DEFLATED) as z:
+            z.writestr('a/b.txt', 'mothrawing ' * 9)
+        word = b'mothrawing ' * 9
+        for name, data in (('a.gz', gzip.compress(word)), ('a.bz2', bz2.compress(word)), ('a.xz', lzma.compress(word)), ('a.zip', zipped.getvalue()),
+                           ('image.tar', tar('blobs/1', tar('app/a.js', word, 'w:gz'))), ('layer', gzip.compress(tar('app/mothrawing', b'x')))):
+            with self.subTest(name):
+                self.assertTrue(any('the old name' in f for f in self.found(name, data)))
+        self.one(self.found('a.gz', gzip.compress(word)[:-12]), 'a.gz: could not be looked into')
+
+    def test_in_other_peoples_files_only_unmistakable_words_count(self):
+        theirs = '// the owner said "make it quick", Josephine, mw-x -----BEGIN PRIVATE KEY'
+        self.assertEqual(len(self.found('app/node_modules/x/a.js', theirs)), 4)
+        self.assertEqual(self.found('app/node_modules/x/a.js', theirs, ['app/node_modules/*']), [])
+        for text in ('mothrawing', 'Josephine Bloggs', KEY):
+            self.assertEqual(len(self.found('app/node_modules/x/a.js', text, ['app/node_modules/*'])), 1)
+
+
+class CannotRunTest(SearchCase):
+    def no(self, *things, why='could not run'):
+        self.one(search(*(things or (Text('a', 'clean'),))), why, 'could not run')
+
+    def test_a_source_that_is_missing_or_empty_says_no(self):
+        self.assertEqual(search(Text('a', 'clean')), [])
+        for path, broken, why in ((self.list, 'mothrawing\n', 'the word list'), (self.list, '# none\n', 'the word list'),
+                                  (os.path.join(self.home, cleansearch.PRIVATE_WORDS[2:]), '# none\nok: Josephine Baker\n', 'the list of private words'),
+                                  (os.path.join(self.home, cleansearch.TEST_DIR[2:], cleansearch.KEY_FILE), '{"indexers": {}}', 'the key file')):
+            with open(path) as f:
+                good = f.read()
+            with self.subTest(why):
+                with open(path, 'w') as f:
+                    f.write(broken)
+                self.no(why=why)
+                os.remove(path)
+                self.no(why=why)
+            with open(path, 'w') as f:
+                f.write(good)
+
+    def test_git_not_knowing_the_owner_says_no(self):
+        with mock.patch.object(cleansearch, 'LAIR', self.top):  # outside this repo, whose own settings name them too
+            os.remove(os.path.join(self.home, '.gitconfig'))
+            self.no(why='Git has no user.name')
+
+    def test_nothing_to_search_says_no(self):
+        self.one(search(), 'could not run')
+        os.makedirs(os.path.join(self.app, 'empty'))
+        for thing in (Files(os.path.join(self.top, 'gone')), Files(self.app), Repo(os.path.join(self.top, 'gone')), Text('a', None), 'mothrawing'):
+            with self.subTest(thing):
+                self.no(thing)
+        self.git('init', '-q')
+        self.no(Repo(self.app), why='has no commit')
+        first = self.new_repo()
+        for revs in ([], ['main'], ['--all'], ['^' + first], ['f' * 40], first):
+            with self.subTest(revs):
+                self.no(Repo(self.app, revs))
+
+    def test_the_command_exits_0_only_when_nothing_was_found(self):
+        self.new_repo()
+
+        def run(*args, **more):
+            return subprocess.run([sys.executable, '-I', os.path.join(cleansearch.HERE, 'cleansearch.py'), *args], capture_output=True, text=True, **more)
+        for args, words in ((('repo', self.app), ''), (('files', self.app + '/README.md'), ''), (('text', 'notes'), 'An app.')):
+            r = run(*args, input=words)
+            self.assertEqual((r.returncode, r.stdout), (0, 'Nothing old or private was found.\n'), r.stderr)
+        r = run('text', 'the notes', input='Kaiju Flow')
+        self.assertEqual((r.returncode, r.stdout), (1, "the notes:1: the old app name: 'Kaiju Flow'\n1 found\n"))
+        self.assertEqual(run('files', '/no/where').returncode, 1)
+        self.assertNotEqual(run().returncode, 0)
+
+
+class WordListTest(SearchCase):
+    made_up_list = False
+
+    def test_the_old_name_is_found_in_every_spelling_and_the_new_one_is_fine(self):
+        for text in ('kaijuflow', 'KaijuFlow', 'Kaiju Flow', 'kaiju-flow', 'KAIJU_FLOW', '~/kaijuflow-test', 'com.kaijuflow.addon', 'kf-wait-agent',
+                     'KF_IMAGE', '[KF-STEP]', 'x-kf-tag'):
+            with self.subTest(text):
+                self.assertTrue(search(Text('a', text)))
+        self.assertEqual(search(Text('a', 'Codename Kaiju, Codename: Kaiju, codename-kaiju, codename_kaiju, CODENAME_KAIJU_PORT, com.codenamekaiju.addon, '
+                                          f'github.com/OffbeatOrphan/Codename-Kaiju, {" ".join(cleansearch.STAND_IN)}\n{CREDIT}')), [])
