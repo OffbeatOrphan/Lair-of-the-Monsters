@@ -483,30 +483,29 @@ def played_id_find_of_longer_named_show(evidence, failure):
                           '(another show goes into OTHER_SHOWS)']
 
 
-def title_names(steps):
-    """Every other name of the title the play's search lines name (`other_names`, whatever it was kept for: searched by
-    or kept for Search Flow's proof only, such as the native name), in order."""
-    out = []
-    for s in steps:
-        if s.get('step') == 'search':
-            for n in s.get('other_names') or []:
-                name = n.get('name') if isinstance(n, dict) else n
-                if name and name not in out:
-                    out.append(name)
-    return out
+MIS_READINGS = (('cp1252', 'Windows-1252'), ('latin-1', 'Latin-1'))
+
+
+def _latin(name):
+    """Whether every letter of `name` is a Latin one (ş, é and ü are)."""
+    return all(unicodedata.name(c, '').startswith('LATIN') for c in name if c.isalpha())
 
 
 def mis_encoded(name):
     """`name` as it reads when its UTF-8 bytes are read as Windows-1252, then as Latin-1 (`Kuruluş` -> `KuruluÅŸ`, which
     the title rule's plain letters make `KuruluAY`; Latin-1 leaves 0x80-0x9F as control characters): each spelling
     that differs from the name, once."""
-    raw = name.encode('utf-8')
-    out = []
-    for codec in ('cp1252', 'latin-1'):
+    return list(dict.fromkeys(s for s, _ in mis_readings(name)))
+
+
+def mis_readings(name):
+    """[(spelling, reading)] of mis_encoded, each spelling with the name of the reading that gave it first."""
+    raw, out = name.encode('utf-8'), {}
+    for codec, reading in MIS_READINGS:
         spelt = raw.decode(codec, errors='ignore')
-        if spelt != name and spelt not in out:
-            out.append(spelt)
-    return out
+        if spelt != name:
+            out.setdefault(spelt, reading)
+    return list(out.items())
 
 
 @clue('played-name-mis-encoded', "Does the played release fit the drawn title only by one of the title's names whose UTF-8 "
@@ -516,9 +515,10 @@ def played_name_mis_encoded(evidence, failure):
     name Kuruluş Osman in UTF-8 that was then read as Windows-1252, and with its accents off the release is named
     `KuruluAY.Osman.S06E30...`. The indexer gave it for the drawn show's own TVDB id, but the check's title rule
     (quickcheck.right_title) reads `kuruluay`, not `kurulus`, and failed it. Yes when neither the label's name nor the
-    names KaijuFlow searched by fit the played release, and the label's name or one of the search line's other names,
+    names KaijuFlow searched by fit the played release, and the label's name, a name KaijuFlow searched by or a native one,
     so mis-encoded, fits it (the same rule, with the drawn episode, air date or year); no when the release fits as it is,
-    or no mis-encoded name fits it."""
+    or no mis-encoded name fits it. Only a name in Latin letters is tried: Cyrillic or Japanese garbles to a letter or two,
+    which another show's name may well be."""
     import quickcheck  # the judge's own title rule (it imports this module)
     played, title = _played(evidence), _drawn(evidence)
     if played is None:
@@ -530,12 +530,15 @@ def played_name_mis_encoded(evidence, failure):
     if ok:
         return NO, facts + ['it fits the drawn title as it is named']
     label = quickcheck.EPISODE_LABEL.match(title[2]) if title[0] == 'series' else None
-    names = list(dict.fromkeys([label.group(1) if label else title[2], *title_names(evidence.steps)]))
-    fits = [(n, m) for n in names for m in mis_encoded(n) if quickcheck.right_title(played['title'], title, [m])[0]]
+    names = list(dict.fromkeys([label.group(1) if label else title[2], *(searched_names(evidence.steps) or []),
+                                *(native_names(evidence) or [])]))
+    # only a Latin name: one in another script garbles to a letter or two, which another show's name may be (PR #779)
+    fits = [(n, m, reading) for n in names if _latin(n) for m, reading in mis_readings(n)
+            if quickcheck.right_title(played['title'], title, [m])[0]]
     if fits:
         return YES, facts + [f'it does not fit as named ({why})'] + [
-            f'it fits by "{n}" with its UTF-8 read as Windows-1252: "{m}"' for n, m in fits]
-    return NO, facts + [f'it does not fit as named ({why}), nor by any name of the title mis-encoded '
+            f'it fits by "{n}" with its UTF-8 read as {reading}: "{" ".join(quickcheck.words(m))}"' for n, m, reading in fits]
+    return NO, facts + [f'it does not fit as named ({why}), nor by any Latin name of the title mis-encoded '
                         f"({', '.join(names)})"]
 
 

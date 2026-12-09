@@ -51,7 +51,7 @@ Written up from Case log `wrong-title-stream-end-914d833e` (the notes repo, `dia
 
 ## Fix
 
-None yet. A cause that is test-only's gets a workaround, no ticket.
+Workaround: a wrong title whose played release fits the drawn title by a Latin name of the title with its UTF-8 read as Windows-1252 or Latin-1 (`played-name-mis-encoded` yes) is a played title, not a wrong one. The cure is the check's: `quickcheck.right_title` should also try each Latin name of the title so mis-encoded, beside its UMLAUTS fold. Search Flow's copy (`strictMatch`, src/parsers/searchFlow.ts) shares the table of real release names, so the same change there would keep such a release as sure, not maybe. Until the cure, each check that draws a title posted this way fails it again.
 
 ## History
 
