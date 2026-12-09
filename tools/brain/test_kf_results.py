@@ -122,6 +122,14 @@ class Store(unittest.TestCase):
         self.assertIn('1 output copy older than 30 days deleted', done.stdout)
         self.assertEqual(self.store('prune').stdout, '')  # nothing more to delete, nothing said
 
+    def test_a_pass_whose_output_copy_was_deleted_is_still_read_and_says_so(self):
+        self.keep(start=int(time.time()) - 31 * 24 * 3600)
+        self.store('prune')
+        said = self.read()
+        self.assertTrue(said.startswith(f'kf-suite-lock: npm run check passed on {self.sha[:7]} at '), said)
+        self.assertIn('its output copy was deleted after 30 days', said)
+        self.assertNotIn('.gz', said)
+
     def test_prune_with_no_store_yet_does_nothing(self):
         done = self.store('prune')
         self.assertEqual((done.returncode, done.stdout, done.stderr), (0, '', ''))

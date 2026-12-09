@@ -110,8 +110,10 @@ def answer(folder, command):
     with open(RUNS, 'a') as f:
         f.write('\t'.join((iso(time.time()), 'read', '-', '-', '0', '-', '-', '0', os.path.abspath(folder), one_line, '?',
                            'read', now[0])) + '\n')
+    output = (f"its output: {got['output']}" if os.path.exists(got['output'])
+              else f'its output copy was deleted after {KEEP_OUTPUT_DAYS} days')
     return (f"{key(command)} passed on {got['commit'][:7]} at {got['start']} {WHERE.get(got['where'], got['where'])}, "
-            f"in {got['took']} s; its output: {got['output']} (the same files, so not run again; KF_RESULTS=0 runs it)")
+            f"in {got['took']} s; {output} (the same files, so not run again; KF_RESULTS=0 runs it)")
 
 
 def prune():
