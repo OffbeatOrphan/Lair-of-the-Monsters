@@ -277,7 +277,7 @@ def check(a, run_gh, git, runs_root, batches, play, clock):
         cleared = [c for c in batch['changes'] if c not in unfixed and needscheck.covered(c['sha'], runs_root, git.repo)]
         waits = [c for c in batch['changes'] if c not in cleared + unfixed]
         if cleared:
-            print('Passed. These can go in now, once prwatch.py says GREEN:', *[f'- {named(c)}' for c in cleared], sep='\n')
+            print('Passed. These can go in now, once prwatch.py says GREEN, or READY:', *[f'- {named(c)}' for c in cleared], sep='\n')
         if waits:
             print('These still wait, since the check showed nothing of them:', *[f'- {named(c)}' for c in waits], sep='\n')
         if unfixed:

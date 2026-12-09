@@ -4,7 +4,8 @@
 
 It merges the pull request's newest commit with main's newest here, runs every test on that merge commit (TESTS, each in
 a clean folder of its own, so that they can run at once, and in a slot of kf-suite-lock), and pushes that very commit to
-main. GitHub then shows the pull request as merged. One kf-merge runs at a time; the next one waits.
+main. A change to only notes, rules or our own tools skips test:integration, by the list GitHub's Big app test goes by
+(scripts/big-test.mjs, as main has it); a change it does not place gets every test. GitHub then shows the pull request as merged. One kf-merge runs at a time; the next one waits.
 
     PR #12 MERGED at b025f27: ...        exit 0
     PR #12 NOT MERGED: ...               exit 1: a test failed, something changed after its tests (the pull request, main or
@@ -103,6 +104,13 @@ def merged(pr, answer, base, folder):
     return git('rev-parse', 'HEAD', cwd=folder)
 
 
+def tests_for(base, commit):
+    """The TESTS that `commit` needs. main's own copy of the list says it, so a change to the list never excuses itself."""
+    script = subprocess.run(['git', 'show', f'{base}:scripts/big-test.mjs'], capture_output=True)
+    says = subprocess.run(['node', '--input-type=module', '-', 'needed', base, commit], input=script.stdout, capture_output=True) if not script.returncode else script
+    return tuple(t for t in TESTS if t != 'test:integration') if (says.returncode, says.stdout.strip()) == (0, b'no') else TESTS
+
+
 def failed(test, commit, folder):
     """Runs one test in `folder`, on `commit`: why it does not count as passed, or None."""
     log = os.path.join(LOGS, test.replace(':', '-') + '.log')
@@ -118,7 +126,7 @@ def failed(test, commit, folder):
 
 
 def merge(pr):
-    """Tests and merges; the commit now on main."""
+    """Tests and merges: (the commit now on main, the tests it passed)."""
     answer, base = ready(pr), main_now()
     home = os.path.join(os.path.dirname(os.path.dirname(git('rev-parse', '--path-format=absolute', '--git-common-dir'))), 'KF-merge')
     folders = {test: os.path.join(home, test.replace(':', '-')) for test in TESTS}
@@ -126,13 +134,15 @@ def merge(pr):
         for folder in folders.values():  # left by a kf-merge that was killed
             remove(folder)
         commit = merged(pr, answer, base, folders[TESTS[0]])
-        for test in TESTS[1:]:
+        tests = tests_for(base, commit)
+        for test in tests[1:]:
             git('worktree', 'add', '-q', '--detach', folders[test], commit)
-        print(f"PR #{pr}: testing {commit[:7]}, its commit {answer['headRefOid'][:7]} merged with main's {base[:7]}", flush=True)
+        print(f"PR #{pr}: testing {commit[:7]}, its commit {answer['headRefOid'][:7]} merged with main's {base[:7]}"
+              + ('' if tests == TESTS else '; test:integration is skipped, as it changes only notes, rules or our own tools'), flush=True)
         shutil.rmtree(LOGS, ignore_errors=True)
         os.makedirs(LOGS)
-        with concurrent.futures.ThreadPoolExecutor(len(TESTS)) as pool:
-            why = [w for w in pool.map(lambda test: failed(test, commit, folders[test]), TESTS) if w]
+        with concurrent.futures.ThreadPoolExecutor(len(tests)) as pool:
+            why = [w for w in pool.map(lambda test: failed(test, commit, folders[test]), tests) if w]
         if why:
             raise NotMerged('; '.join(why))
         now = ready(pr)['headRefOid']
@@ -142,7 +152,7 @@ def merge(pr):
             raise NotMerged('main changed after the tests; run kf-merge again')
         # No force: git refuses it when main moved in this very moment.
         git('push', '-q', 'origin', f'{commit}:{MAIN}')
-        return commit
+        return commit, tests
     finally:
         for folder in folders.values():
             remove(folder)
@@ -163,7 +173,7 @@ def main(argv):
             print('kf-merge: another merge is running, waiting for it', flush=True)
             fcntl.flock(lock, fcntl.LOCK_EX)
         try:
-            commit = merge(pr)
+            commit, tests = merge(pr)
         except NotMerged as e:
             print(f'PR #{pr} NOT MERGED: {e}', flush=True)
             return e.code
@@ -173,7 +183,7 @@ def main(argv):
         except (prwatch.GhError, OSError, ValueError, KeyError, TypeError) as e:
             print(f'PR #{pr} NOT MERGED: cannot tell: {e}', flush=True)
             return 2
-    print(f"PR #{pr} MERGED at {commit[:7]}: {', '.join(f'npm run {t}' for t in TESTS)} passed on that commit", flush=True)
+    print(f"PR #{pr} MERGED at {commit[:7]}: {', '.join(f'npm run {t}' for t in tests)} passed on that commit", flush=True)
     return 0
 
 

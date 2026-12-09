@@ -345,7 +345,7 @@ const failureScenarios = [
       let r;
       try { r = await play(streamUrl(kaiju, nzb, title)); } finally { console.log = saved; }
       assert.equal(r.status, 200, 'movie should play');
-      const recs = lines.filter(l => l.startsWith('[KF-STEP] ')).map(l => JSON.parse(l.slice('[KF-STEP] '.length)));
+      const recs = lines.filter(l => l.startsWith('[KAIJU-STEP] ')).map(l => JSON.parse(l.slice('[KAIJU-STEP] '.length)));
       const mine = recs.filter(x => x.title === title || x.step === 'first_byte');
       const stepsOf = name => mine.filter(x => x.step === name);
       for (const name of ['nzb_fetch', 'unscramble', 'import_wait', 'first_byte']) assert.equal(stepsOf(name).length, 1, `${name} should be logged once`);
@@ -360,7 +360,7 @@ const failureScenarios = [
       }
       assert.equal(stepsOf('first_byte')[0].job, stepsOf('import_wait')[0].job ?? stepsOf('upload')[0].job);
       for (const x of mine) assert.equal(typeof x.ms, 'number');
-      assert.doesNotMatch(lines.filter(l => l.startsWith('[KF-STEP] ')).join('\n'), /apikey|api_key|https?:\/\//i, 'step lines carry no key or URL');
+      assert.doesNotMatch(lines.filter(l => l.startsWith('[KAIJU-STEP] ')).join('\n'), /apikey|api_key|https?:\/\//i, 'step lines carry no key or URL');
     },
   },
 ];

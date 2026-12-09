@@ -35,7 +35,7 @@ export type Numbering = 'season' | 'absolute' | 'date' | 'own';
  * name's way names the name too, after a space and in double quotes (#383: `name:manami:season "Frieren"`), so each
  * other name of a title counts on its own; the main name's does not (`name:main:season`). A bare `name` is a name
  * query whose way is not known (a result nothing tagged). The search step lines name each, so a check report counts,
- * per way, the played Sources only it found (tools/brain/quickcheck.py, way_rows).
+ * per way, the played Sources only it found.
  */
 export type FoundBy = `id:${Exclude<SearchWay, 'text'>}` | NameWay | `${NameWay} "${string}"` | MemoryWay | 'name';
 /** A name way without the name: where the name came from, and an episode's numbering. */
@@ -218,7 +218,7 @@ export interface AskedIndexer { source: string; ids: SearchWay[]; byName?: false
 type Marked = { title: string; size?: number; flow: 'sure' | 'maybe'; flowWhy: string; proof?: string; indexerName?: string; foundBy?: FoundBy[] };
 
 /** A result as its search line names it, with its size when known (the quick check's indexer table matches Releases by
- *  name and size, tools/brain/quickcheck.py); a sure one extra proof made sure says which proof (#286). */
+ *  name and size); a sure one extra proof made sure says which proof (#286). */
 const entry = (r: Marked) => ({ release: r.title, ...(r.size ? { size: r.size } : {}), flow: r.flow, ...(r.proof ? { proof: r.proof } : {}), why: r.flowWhy });
 
 /**

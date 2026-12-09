@@ -49,9 +49,9 @@ EDITS = (
     ('INSTALLATION.md', 'The full guide is #522. The old install guide and upstream\'s auto-installers are archived in '
                         '[docs/upstream/install/](docs/upstream/install/README.md).\n', ''),
     ('SETUP.md', 'The full guide is #522. The old setup walkthrough is archived in [docs/upstream/install/](docs/upstream/install/README.md).\n', ''),
-    ('DEVELOPING.md', 'How KaijuFlow is built, tested and checked, the settings only development uses (the dev switch and the owner\'s '
+    ('DEVELOPING.md', 'How Codename Kaiju is built, tested and checked, the settings only development uses (the dev switch and the owner\'s '
                       'tuning numbers), and how a Version is made.',
-     'How KaijuFlow is built and tested, and the settings only development uses (the dev switch and the owner\'s tuning numbers).'),
+     'How Codename Kaiju is built and tested, and the settings only development uses (the dev switch and the owner\'s tuning numbers).'),
     ('DEVELOPING.md', 'typecheck of the tests, the Installer, the brain tools', 'typecheck of the tests, the Installer'),
     ('DEVELOPING.md', 'npm run check:brain        # the speed-check tools: the same\n', ''),
     ('DEVELOPING.md', ' The things the scripts don\'t tell you are in [docs/agents/testing.md](docs/agents/testing.md).', ''),

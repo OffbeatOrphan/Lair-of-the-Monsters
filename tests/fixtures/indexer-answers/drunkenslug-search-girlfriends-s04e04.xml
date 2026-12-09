@@ -6,7 +6,7 @@
   <description>DS API Details</description>
   <link>@@STANDIN@@/nzb/aHR0cHM6Ly9kcnVua2Vuc2x1Zy5jb20v</link>
   <language>en-gb</language>
-  <webMaster>ds@drunkenslug.com DS</webMaster>
+  <webMaster>contact@example.invalid DS</webMaster>
   <category>drunkenslug, ds, slug</category>
   <generator>nZEDb</generator>
   <ttl>10</ttl>
@@ -26,7 +26,7 @@
    <newznab:attr name="category" value="5040"/>
    <newznab:attr name="size" value="1555266067"/>
    <newznab:attr name="files" value="6"/>
-   <newznab:attr name="poster" value="wwAjmIHVf7Us@SroI1Mlj.0SY"/>
+   <newznab:attr name="poster" value="poster@example.invalid"/>
    <newznab:attr name="grabs" value="11"/>
    <newznab:attr name="comments" value="0"/>
    <newznab:attr name="password" value="0"/>
@@ -45,7 +45,7 @@
    <newznab:attr name="category" value="5040"/>
    <newznab:attr name="size" value="1562926461"/>
    <newznab:attr name="files" value="20"/>
-   <newznab:attr name="poster" value="05zoaBmd0nBv@qev19DzC.D3H"/>
+   <newznab:attr name="poster" value="poster@example.invalid"/>
    <newznab:attr name="tvairdate" value="2017-09-07"/>
    <newznab:attr name="tvdbid" value="278741"/>
    <newznab:attr name="imdbid" value="2817246"/>
@@ -68,7 +68,7 @@
    <newznab:attr name="category" value="5040"/>
    <newznab:attr name="size" value="1562928697"/>
    <newznab:attr name="files" value="20"/>
-   <newznab:attr name="poster" value="hX1VESf07q19@k7J0Bpdz.s0k"/>
+   <newznab:attr name="poster" value="poster@example.invalid"/>
    <newznab:attr name="tvairdate" value="2017-09-07"/>
    <newznab:attr name="tvdbid" value="278741"/>
    <newznab:attr name="imdbid" value="2817246"/>
@@ -91,7 +91,7 @@
    <newznab:attr name="category" value="5040"/>
    <newznab:attr name="size" value="193428257"/>
    <newznab:attr name="files" value="10"/>
-   <newznab:attr name="poster" value="aIZVnR2B4prM@0sh77Fim.JbV"/>
+   <newznab:attr name="poster" value="poster@example.invalid"/>
    <newznab:attr name="tvairdate" value="2003-10-06"/>
    <newznab:attr name="tvdbid" value="74631"/>
    <newznab:attr name="imdbid" value="0247102"/>
@@ -114,7 +114,7 @@
    <newznab:attr name="category" value="5030"/>
    <newznab:attr name="size" value="1611804410"/>
    <newznab:attr name="files" value="87"/>
-   <newznab:attr name="poster" value="marrvyn@shanana.com (Marrvyn)"/>
+   <newznab:attr name="poster" value="poster@example.invalid"/>
    <newznab:attr name="tvairdate" value="1995-06-22"/>
    <newznab:attr name="tvdbid" value="76213"/>
    <newznab:attr name="tvrageid" value="4445"/>
@@ -141,7 +141,7 @@
    <newznab:attr name="category" value="5040"/>
    <newznab:attr name="size" value="3296845747"/>
    <newznab:attr name="files" value="39"/>
-   <newznab:attr name="poster" value="WdcsRC_m6SgYWjMxLr3g9d27@iBPyZeKVt4_4.CJI"/>
+   <newznab:attr name="poster" value="poster@example.invalid"/>
    <newznab:attr name="tvairdate" value="2017-09-07"/>
    <newznab:attr name="tvdbid" value="278741"/>
    <newznab:attr name="imdbid" value="2817246"/>
@@ -164,7 +164,7 @@
    <newznab:attr name="category" value="5040"/>
    <newznab:attr name="size" value="1196581261"/>
    <newznab:attr name="files" value="23"/>
-   <newznab:attr name="poster" value="V_KAV5EU-rRaVnzmMVK@gubokaIfr.yfn"/>
+   <newznab:attr name="poster" value="poster@example.invalid"/>
    <newznab:attr name="tvairdate" value="2017-09-07"/>
    <newznab:attr name="tvdbid" value="278741"/>
    <newznab:attr name="imdbid" value="2817246"/>
@@ -187,7 +187,7 @@
    <newznab:attr name="category" value="5040"/>
    <newznab:attr name="size" value="1477017716"/>
    <newznab:attr name="files" value="21"/>
-   <newznab:attr name="poster" value="mmmq@meh.com"/>
+   <newznab:attr name="poster" value="poster@example.invalid"/>
    <newznab:attr name="tvairdate" value="2017-09-07"/>
    <newznab:attr name="tvdbid" value="278741"/>
    <newznab:attr name="imdbid" value="2817246"/>
@@ -210,7 +210,7 @@
    <newznab:attr name="category" value="5040"/>
    <newznab:attr name="size" value="1598117486"/>
    <newznab:attr name="files" value="47"/>
-   <newznab:attr name="poster" value="canuck@su.ck (ilikeboys)"/>
+   <newznab:attr name="poster" value="poster@example.invalid"/>
    <newznab:attr name="tvairdate" value="2017-09-07"/>
    <newznab:attr name="tvdbid" value="278741"/>
    <newznab:attr name="imdbid" value="2817246"/>
@@ -234,7 +234,7 @@
    <newznab:attr name="category" value="5030"/>
    <newznab:attr name="size" value="344714529"/>
    <newznab:attr name="files" value="27"/>
-   <newznab:attr name="poster" value="mmmq@meh.com"/>
+   <newznab:attr name="poster" value="poster@example.invalid"/>
    <newznab:attr name="tvairdate" value="2017-09-07"/>
    <newznab:attr name="tvdbid" value="278741"/>
    <newznab:attr name="imdbid" value="2817246"/>
@@ -257,7 +257,7 @@
    <newznab:attr name="category" value="5040"/>
    <newznab:attr name="size" value="1200696096"/>
    <newznab:attr name="files" value="78"/>
-   <newznab:attr name="poster" value="mmmq@meh.com"/>
+   <newznab:attr name="poster" value="poster@example.invalid"/>
    <newznab:attr name="tvairdate" value="2017-09-07"/>
    <newznab:attr name="tvdbid" value="278741"/>
    <newznab:attr name="imdbid" value="2817246"/>
@@ -280,7 +280,7 @@
    <newznab:attr name="category" value="5040"/>
    <newznab:attr name="size" value="1241730430"/>
    <newznab:attr name="files" value="41"/>
-   <newznab:attr name="poster" value="autom@gical.tv (M@GiC)"/>
+   <newznab:attr name="poster" value="poster@example.invalid"/>
    <newznab:attr name="tvairdate" value="2017-09-07"/>
    <newznab:attr name="tvdbid" value="278741"/>
    <newznab:attr name="imdbid" value="2817246"/>
@@ -304,7 +304,7 @@
    <newznab:attr name="category" value="5030"/>
    <newznab:attr name="size" value="357224152"/>
    <newznab:attr name="files" value="37"/>
-   <newznab:attr name="poster" value="r@ndom.tv (r@ndom)"/>
+   <newznab:attr name="poster" value="poster@example.invalid"/>
    <newznab:attr name="tvairdate" value="2017-09-07"/>
    <newznab:attr name="tvdbid" value="278741"/>
    <newznab:attr name="imdbid" value="2817246"/>
@@ -328,7 +328,7 @@
    <newznab:attr name="category" value="5040"/>
    <newznab:attr name="size" value="600661974"/>
    <newznab:attr name="files" value="43"/>
-   <newznab:attr name="poster" value="mmmq@meh.com"/>
+   <newznab:attr name="poster" value="poster@example.invalid"/>
    <newznab:attr name="tvairdate" value="2003-10-06"/>
    <newznab:attr name="tvdbid" value="74631"/>
    <newznab:attr name="imdbid" value="0247102"/>
@@ -351,7 +351,7 @@
    <newznab:attr name="category" value="5040"/>
    <newznab:attr name="size" value="610490962"/>
    <newznab:attr name="files" value="27"/>
-   <newznab:attr name="poster" value="autom@gical.tv (M@GiC)"/>
+   <newznab:attr name="poster" value="poster@example.invalid"/>
    <newznab:attr name="tvairdate" value="2003-10-06"/>
    <newznab:attr name="tvdbid" value="74631"/>
    <newznab:attr name="imdbid" value="0247102"/>
@@ -375,7 +375,7 @@
    <newznab:attr name="category" value="5020"/>
    <newznab:attr name="size" value="1605583723"/>
    <newznab:attr name="files" value="38"/>
-   <newznab:attr name="poster" value="usenet4ever &lt;u4ever@secretland.com&gt;"/>
+   <newznab:attr name="poster" value="poster@example.invalid"/>
    <newznab:attr name="grabs" value="9"/>
    <newznab:attr name="comments" value="0"/>
    <newznab:attr name="password" value="0"/>
@@ -394,7 +394,7 @@
    <newznab:attr name="category" value="5020"/>
    <newznab:attr name="size" value="308268789"/>
    <newznab:attr name="files" value="13"/>
-   <newznab:attr name="poster" value="usenet4ever &lt;u4ever@secretland.com&gt;"/>
+   <newznab:attr name="poster" value="poster@example.invalid"/>
    <newznab:attr name="info" value="@@STANDIN@@/nzb/aHR0cHM6Ly9kcnVua2Vuc2x1Zy5jb20vYXBpP3Q9aW5mbyZpZD03MTBlN2ViMTUzODI3MTg2ZDgyMDRjM2Q1OTBhMjYzY2U5NjhmMjU3JnI9e0tFWX0"/>
    <newznab:attr name="grabs" value="5"/>
    <newznab:attr name="comments" value="0"/>
@@ -414,7 +414,7 @@
    <newznab:attr name="category" value="5030"/>
    <newznab:attr name="size" value="209516789"/>
    <newznab:attr name="files" value="22"/>
-   <newznab:attr name="poster" value="teevee@4u.tv (teevee)"/>
+   <newznab:attr name="poster" value="poster@example.invalid"/>
    <newznab:attr name="tvairdate" value="2003-10-06"/>
    <newznab:attr name="tvdbid" value="74631"/>
    <newznab:attr name="imdbid" value="0247102"/>

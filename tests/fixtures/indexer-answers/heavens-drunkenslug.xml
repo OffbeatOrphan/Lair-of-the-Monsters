@@ -6,7 +6,7 @@
   <description>DS API Details</description>
   <link>https://drunkenslug.com/</link>
   <language>en-gb</language>
-  <webMaster>ds@drunkenslug.com DS</webMaster>
+  <webMaster>contact@example.invalid DS</webMaster>
   <category>drunkenslug, ds, slug</category>
   <generator>nZEDb</generator>
   <ttl>10</ttl>
@@ -26,7 +26,7 @@
    <newznab:attr name="category" value="5070"/>
    <newznab:attr name="size" value="2986928113"/>
    <newznab:attr name="files" value="11"/>
-   <newznab:attr name="poster" value="aninzb@tosho-lives-on.local"/>
+   <newznab:attr name="poster" value="poster@example.invalid"/>
    <newznab:attr name="grabs" value="0"/>
    <newznab:attr name="comments" value="0"/>
    <newznab:attr name="password" value="0"/>
@@ -45,7 +45,7 @@
    <newznab:attr name="category" value="5070"/>
    <newznab:attr name="size" value="14639784273"/>
    <newznab:attr name="files" value="12"/>
-   <newznab:attr name="poster" value="aninzb@tosho-lives-on.local"/>
+   <newznab:attr name="poster" value="poster@example.invalid"/>
    <newznab:attr name="grabs" value="0"/>
    <newznab:attr name="comments" value="0"/>
    <newznab:attr name="password" value="0"/>
@@ -64,7 +64,7 @@
    <newznab:attr name="category" value="5070"/>
    <newznab:attr name="size" value="5956183859"/>
    <newznab:attr name="files" value="12"/>
-   <newznab:attr name="poster" value="aninzb@tosho-lives-on.local"/>
+   <newznab:attr name="poster" value="poster@example.invalid"/>
    <newznab:attr name="grabs" value="1"/>
    <newznab:attr name="comments" value="0"/>
    <newznab:attr name="password" value="0"/>
@@ -83,7 +83,7 @@
    <newznab:attr name="category" value="5070"/>
    <newznab:attr name="size" value="43930660497"/>
    <newznab:attr name="files" value="1"/>
-   <newznab:attr name="poster" value="aniraws &lt;bot@aniraws.org&gt;"/>
+   <newznab:attr name="poster" value="poster@example.invalid"/>
    <newznab:attr name="grabs" value="0"/>
    <newznab:attr name="comments" value="0"/>
    <newznab:attr name="password" value="0"/>
@@ -102,7 +102,7 @@
    <newznab:attr name="category" value="5070"/>
    <newznab:attr name="size" value="29287106998"/>
    <newznab:attr name="files" value="1"/>
-   <newznab:attr name="poster" value="aniraws &lt;bot@aniraws.org&gt;"/>
+   <newznab:attr name="poster" value="poster@example.invalid"/>
    <newznab:attr name="grabs" value="0"/>
    <newznab:attr name="comments" value="0"/>
    <newznab:attr name="password" value="0"/>
@@ -121,7 +121,7 @@
    <newznab:attr name="category" value="5070"/>
    <newznab:attr name="size" value="16122456614"/>
    <newznab:attr name="files" value="10"/>
-   <newznab:attr name="poster" value="Anime Tosho &lt;bot@animetosho.net&gt;"/>
+   <newznab:attr name="poster" value="poster@example.invalid"/>
    <newznab:attr name="grabs" value="0"/>
    <newznab:attr name="comments" value="0"/>
    <newznab:attr name="password" value="0"/>
@@ -140,7 +140,7 @@
    <newznab:attr name="category" value="5070"/>
    <newznab:attr name="size" value="27042218745"/>
    <newznab:attr name="files" value="1"/>
-   <newznab:attr name="poster" value="TsukiHime &lt;usenet.bot@tsukihime.org&gt;"/>
+   <newznab:attr name="poster" value="poster@example.invalid"/>
    <newznab:attr name="grabs" value="0"/>
    <newznab:attr name="comments" value="0"/>
    <newznab:attr name="password" value="0"/>
@@ -159,7 +159,7 @@
    <newznab:attr name="category" value="5070"/>
    <newznab:attr name="size" value="10816887498"/>
    <newznab:attr name="files" value="1"/>
-   <newznab:attr name="poster" value="TsukiHime &lt;usenet.bot@tsukihime.org&gt;"/>
+   <newznab:attr name="poster" value="poster@example.invalid"/>
    <newznab:attr name="grabs" value="0"/>
    <newznab:attr name="comments" value="0"/>
    <newznab:attr name="password" value="0"/>
@@ -178,7 +178,7 @@
    <newznab:attr name="category" value="5070"/>
    <newznab:attr name="size" value="5955264733"/>
    <newznab:attr name="files" value="10"/>
-   <newznab:attr name="poster" value="Anime Tosho &lt;bot@animetosho.net&gt;"/>
+   <newznab:attr name="poster" value="poster@example.invalid"/>
    <newznab:attr name="grabs" value="0"/>
    <newznab:attr name="comments" value="0"/>
    <newznab:attr name="password" value="0"/>
@@ -197,7 +197,7 @@
    <newznab:attr name="category" value="5070"/>
    <newznab:attr name="size" value="27042474420"/>
    <newznab:attr name="files" value="1"/>
-   <newznab:attr name="poster" value="aniraws &lt;bot@aniraws.org&gt;"/>
+   <newznab:attr name="poster" value="poster@example.invalid"/>
    <newznab:attr name="grabs" value="0"/>
    <newznab:attr name="comments" value="0"/>
    <newznab:attr name="password" value="0"/>
@@ -216,7 +216,7 @@
    <newznab:attr name="category" value="5070"/>
    <newznab:attr name="size" value="7735523361"/>
    <newznab:attr name="files" value="1"/>
-   <newznab:attr name="poster" value="aniraws &lt;bot@aniraws.org&gt;"/>
+   <newznab:attr name="poster" value="poster@example.invalid"/>
    <newznab:attr name="grabs" value="0"/>
    <newznab:attr name="comments" value="0"/>
    <newznab:attr name="password" value="0"/>
@@ -235,7 +235,7 @@
    <newznab:attr name="category" value="5070"/>
    <newznab:attr name="size" value="13564446790"/>
    <newznab:attr name="files" value="1"/>
-   <newznab:attr name="poster" value="aniraws &lt;bot@aniraws.org&gt;"/>
+   <newznab:attr name="poster" value="poster@example.invalid"/>
    <newznab:attr name="grabs" value="0"/>
    <newznab:attr name="comments" value="0"/>
    <newznab:attr name="password" value="0"/>
@@ -254,7 +254,7 @@
    <newznab:attr name="category" value="5070"/>
    <newznab:attr name="size" value="2712859221"/>
    <newznab:attr name="files" value="1"/>
-   <newznab:attr name="poster" value="TsukiHime &lt;usenet.bot@tsukihime.org&gt;"/>
+   <newznab:attr name="poster" value="poster@example.invalid"/>
    <newznab:attr name="grabs" value="0"/>
    <newznab:attr name="comments" value="0"/>
    <newznab:attr name="password" value="0"/>
@@ -273,7 +273,7 @@
    <newznab:attr name="category" value="5070"/>
    <newznab:attr name="size" value="10851436884"/>
    <newznab:attr name="files" value="1"/>
-   <newznab:attr name="poster" value="TsukiHime &lt;usenet.bot@tsukihime.org&gt;"/>
+   <newznab:attr name="poster" value="poster@example.invalid"/>
    <newznab:attr name="grabs" value="0"/>
    <newznab:attr name="comments" value="0"/>
    <newznab:attr name="password" value="0"/>
@@ -292,7 +292,7 @@
    <newznab:attr name="category" value="5070"/>
    <newznab:attr name="size" value="2987200265"/>
    <newznab:attr name="files" value="10"/>
-   <newznab:attr name="poster" value="Anime Tosho &lt;bot@animetosho.net&gt;"/>
+   <newznab:attr name="poster" value="poster@example.invalid"/>
    <newznab:attr name="grabs" value="0"/>
    <newznab:attr name="comments" value="0"/>
    <newznab:attr name="password" value="0"/>
@@ -311,7 +311,7 @@
    <newznab:attr name="category" value="5070"/>
    <newznab:attr name="size" value="1650510106"/>
    <newznab:attr name="files" value="10"/>
-   <newznab:attr name="poster" value="aninzb@tosho-lives-on.local"/>
+   <newznab:attr name="poster" value="poster@example.invalid"/>
    <newznab:attr name="grabs" value="6"/>
    <newznab:attr name="comments" value="0"/>
    <newznab:attr name="password" value="0"/>
@@ -330,7 +330,7 @@
    <newznab:attr name="category" value="5070"/>
    <newznab:attr name="size" value="1555356907"/>
    <newznab:attr name="files" value="10"/>
-   <newznab:attr name="poster" value="aninzb@tosho-lives-on.local"/>
+   <newznab:attr name="poster" value="poster@example.invalid"/>
    <newznab:attr name="grabs" value="0"/>
    <newznab:attr name="comments" value="0"/>
    <newznab:attr name="password" value="0"/>
@@ -349,7 +349,7 @@
    <newznab:attr name="category" value="5070"/>
    <newznab:attr name="size" value="1744441081"/>
    <newznab:attr name="files" value="10"/>
-   <newznab:attr name="poster" value="aninzb@tosho-lives-on.local"/>
+   <newznab:attr name="poster" value="poster@example.invalid"/>
    <newznab:attr name="grabs" value="1"/>
    <newznab:attr name="comments" value="0"/>
    <newznab:attr name="password" value="0"/>
@@ -368,7 +368,7 @@
    <newznab:attr name="category" value="5070"/>
    <newznab:attr name="size" value="1683152399"/>
    <newznab:attr name="files" value="10"/>
-   <newznab:attr name="poster" value="aninzb@tosho-lives-on.local"/>
+   <newznab:attr name="poster" value="poster@example.invalid"/>
    <newznab:attr name="grabs" value="0"/>
    <newznab:attr name="comments" value="0"/>
    <newznab:attr name="password" value="0"/>
@@ -387,7 +387,7 @@
    <newznab:attr name="category" value="5070"/>
    <newznab:attr name="size" value="1548193815"/>
    <newznab:attr name="files" value="10"/>
-   <newznab:attr name="poster" value="aninzb@tosho-lives-on.local"/>
+   <newznab:attr name="poster" value="poster@example.invalid"/>
    <newznab:attr name="grabs" value="0"/>
    <newznab:attr name="comments" value="0"/>
    <newznab:attr name="password" value="0"/>
@@ -406,7 +406,7 @@
    <newznab:attr name="category" value="5070"/>
    <newznab:attr name="size" value="1676532696"/>
    <newznab:attr name="files" value="10"/>
-   <newznab:attr name="poster" value="aninzb@tosho-lives-on.local"/>
+   <newznab:attr name="poster" value="poster@example.invalid"/>
    <newznab:attr name="grabs" value="0"/>
    <newznab:attr name="comments" value="0"/>
    <newznab:attr name="password" value="0"/>
@@ -425,7 +425,7 @@
    <newznab:attr name="category" value="5070"/>
    <newznab:attr name="size" value="1458732043"/>
    <newznab:attr name="files" value="10"/>
-   <newznab:attr name="poster" value="aninzb@tosho-lives-on.local"/>
+   <newznab:attr name="poster" value="poster@example.invalid"/>
    <newznab:attr name="grabs" value="0"/>
    <newznab:attr name="comments" value="0"/>
    <newznab:attr name="password" value="0"/>
@@ -444,7 +444,7 @@
    <newznab:attr name="category" value="5070"/>
    <newznab:attr name="size" value="1492789041"/>
    <newznab:attr name="files" value="10"/>
-   <newznab:attr name="poster" value="aninzb@tosho-lives-on.local"/>
+   <newznab:attr name="poster" value="poster@example.invalid"/>
    <newznab:attr name="grabs" value="0"/>
    <newznab:attr name="comments" value="0"/>
    <newznab:attr name="password" value="0"/>
@@ -463,7 +463,7 @@
    <newznab:attr name="category" value="5070"/>
    <newznab:attr name="size" value="1611725254"/>
    <newznab:attr name="files" value="10"/>
-   <newznab:attr name="poster" value="aninzb@tosho-lives-on.local"/>
+   <newznab:attr name="poster" value="poster@example.invalid"/>
    <newznab:attr name="grabs" value="0"/>
    <newznab:attr name="comments" value="0"/>
    <newznab:attr name="password" value="0"/>
@@ -482,7 +482,7 @@
    <newznab:attr name="category" value="5070"/>
    <newznab:attr name="size" value="1571950299"/>
    <newznab:attr name="files" value="10"/>
-   <newznab:attr name="poster" value="aninzb@tosho-lives-on.local"/>
+   <newznab:attr name="poster" value="poster@example.invalid"/>
    <newznab:attr name="grabs" value="1"/>
    <newznab:attr name="comments" value="0"/>
    <newznab:attr name="password" value="0"/>

@@ -2,7 +2,7 @@
 
 Each test drives `codename_kaiju.main(['install', <tag>])` from outside, in a throwaway home folder, with stand-ins for the
 laptop: Docker and Compose, the service manager, the desktop's sleep setting, the ports in use and GitHub's Release
-downloads (FakeLaptop below, as tools/brain/test_preflight.py stands in for Docker). Files are written for real into the
+downloads (FakeLaptop below). Files are written for real into the
 throwaway home; only the change of owner is recorded rather than made, since the tests do not run as root.
     python3 -I -m unittest discover -s installer -p 'test_*.py'
 """

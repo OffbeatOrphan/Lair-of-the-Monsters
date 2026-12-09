@@ -3,7 +3,7 @@
 // AltMount imports such a pack and finds no file for the episode (Casebook yearless-pack-of-another-show): the 2026
 // Netflix Soul Mate's BLOOM pack, a 7z of S01E01 to S01E08, offered for the 2005 telenovela's S01E71. The fixture
 // holds the pack's 8 file names in its folder, as AltMount listed them in
-// tools/brain/fixtures/2026-12-01-episode-match/05-soul-mate-s01e71 (tests/fixtures/archives/make.sh). Goes through the
+// Soul Mate S01E71, 2026-12-01 (tests/fixtures/archives/make.sh). Goes through the
 // Play-time check's call (checkSource), the archive inspection and the fake news server.
 // Run: npm run test:unit
 import { test, after } from 'node:test';

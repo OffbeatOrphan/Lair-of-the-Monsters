@@ -36,7 +36,7 @@ import cleansearch  # noqa: E402  the clean test
 import rescue  # noqa: E402  the laptop's own check, with the keys it accepts
 import versionfile  # noqa: E402
 
-REPO = 'ReyesPascal/KaijuFlow'
+REPO = versionfile.REPO
 KEY_FOLDER = os.path.expanduser('~/kaijuflow-test/signing-keys')  # rules.md, "Secrets stay out of both repos"
 SIGNED_FOLDER = os.path.expanduser('~/.local/share/kaijuflow-signed')
 SIGNATURE_FILE = versionfile.FILE + '.sig'
@@ -180,17 +180,17 @@ def version_file(number):
     try:
         says = json.loads(data)
     except ValueError:
-        raise Stop(f"KaijuFlow {number}'s {versionfile.FILE} is not JSON.") from None
+        raise Stop(f"Codename Kaiju {number}'s {versionfile.FILE} is not JSON.") from None
     why = versionfile.fault(says, number)
     if why:
-        raise Stop(f"KaijuFlow {number}'s {versionfile.FILE} cannot be used: {why}.")
+        raise Stop(f"Codename Kaiju {number}'s {versionfile.FILE} cannot be used: {why}.")
     return data, says
 
 
 def draft_version_file(number):
     """The same, of a Version that is still a draft."""
     if not json.loads(gh('release', 'view', versionfile.tag(number), '--json', 'isDraft'))['isDraft']:
-        raise Stop(f'KaijuFlow {number} is already published, and a Version is signed before that.')
+        raise Stop(f'Codename Kaiju {number} is already published, and a Version is signed before that.')
     return version_file(number)
 
 
@@ -227,22 +227,22 @@ def refuse_finds(number, data, says, image=True):
             except FileNotFoundError:
                 same = False
             if not same:
-                raise Stop(f"KaijuFlow {number}'s {name} is not the one its Version file names.")
+                raise Stop(f"Codename Kaiju {number}'s {name} is not the one its Version file names.")
         things = [cleansearch.Text('its title', about['name']), cleansearch.Text('its notes', about['body']), cleansearch.Files(files),
                   cleansearch.Text("the files' names", '\n'.join(f"{a['name']} {a['label']}" for a in about['assets']))]
         if image:
-            save_image(says['kaijuflow'], saved)
+            save_image(says['codename_kaiju'], saved)
             things.append(cleansearch.Files(saved, OTHERS))
         finds = cleansearch.search(*things)
     if finds:
         more = [f'and {len(finds) - SHOWN} more'] if len(finds) > SHOWN else []
-        raise Stop('\n'.join([f'Something old or private is in the draft of KaijuFlow {number}, or it could not be searched, so it is',
+        raise Stop('\n'.join([f'Something old or private is in the draft of Codename Kaiju {number}, or it could not be searched, so it is',
                               'not signed and must not be published. Tell the session:', *finds[:SHOWN], *more]))
 
 
 def search_draft(number):
     refuse_finds(number, *draft_version_file(number))
-    print(f'KaijuFlow {number}: Nothing old or private was found in its draft, its notes or its image.')
+    print(f'Codename Kaiju {number}: Nothing old or private was found in its draft, its notes or its image.')
 
 
 def kept(number, name):
@@ -256,9 +256,9 @@ def kept_signature(number, data):
         with open(kept(number, SIGNATURE_FILE), 'rb') as f:
             signature = f.read()
     except FileNotFoundError:
-        raise Stop(f'KaijuFlow {number} is not signed yet. The owner signs it: kf-sign {number}') from None
+        raise Stop(f'Codename Kaiju {number} is not signed yet. The owner signs it: kf-sign {number}') from None
     if not rescue.signed(data, signature):
-        raise Stop(f'The draft of KaijuFlow {number} changed since it was signed. Sign it again: kf-sign {number}')
+        raise Stop(f'The draft of Codename Kaiju {number} changed since it was signed. Sign it again: kf-sign {number}')
     return signature
 
 
@@ -280,7 +280,7 @@ def attach(number):
     data, says = draft_version_file(number)
     kept_signature(number, data)
     if not versionfile.NUMBER.match(number).group(2) and tested(number, data)['done'] is not True:
-        raise Stop(f'KaijuFlow {number} has not passed its test on the blank machine, so its signature stays here.\n'
+        raise Stop(f'Codename Kaiju {number} has not passed its test on the blank machine, so its signature stays here.\n'
                    f'The session runs it: python3 -I tools/brain/versiontest.py {number}')
     refuse_finds(number, data, says, image=False)  # the image is the one searched before it was signed
     gh('release', 'upload', versionfile.tag(number), kept(number, SIGNATURE_FILE), '--clobber')
@@ -292,9 +292,9 @@ def sign_version(number, which):
     if not os.path.exists(path):
         raise Stop(f'Your {which} key is not on this computer. Copy its file from your cloud to this place:\n    {path}')
     data, says = draft_version_file(number)
-    print(f'One or two minutes, please: KaijuFlow {number} is searched for anything old or private first.', flush=True)
+    print(f'One or two minutes, please: Codename Kaiju {number} is searched for anything old or private first.', flush=True)
     refuse_finds(number, data, says)
-    print(f"KaijuFlow {number} is ready to sign. GitHub built it from commit {says['commit'][:7]}.\n"
+    print(f"Codename Kaiju {number} is ready to sign. GitHub built it from commit {says['commit'][:7]}.\n"
           'Nothing shows while you type. That is normal.\n')
     for left in (2, 1, 0):
         signature = sign(path, ask(f"Your {which} key's password: "), data)
@@ -304,7 +304,7 @@ def sign_version(number, which):
     else:
         raise Stop(f'To use your {OTHER[which]} key instead: kf-sign {number}{" spare" if which == "main" else ""}')
     if not rescue.signed(data, signature):
-        raise Stop(f'KaijuFlow does not know this key: the public line of your {which} key is not in installer/rescue.py\n'
+        raise Stop(f'Codename Kaiju does not know this key: the public line of your {which} key is not in installer/rescue.py\n'
                    'here. Tell the session.')
     os.makedirs(os.path.join(SIGNED_FOLDER, versionfile.tag(number)), exist_ok=True)
     for name, content in ((versionfile.FILE, data), (SIGNATURE_FILE, signature)):
@@ -315,9 +315,9 @@ def sign_version(number, which):
             attach(number)
         except Stop as e:
             raise Stop(str(e), after='It is signed, but the signature is not on GitHub yet. Type the same line again.') from None
-        print(f'\nDone. KaijuFlow {number} is signed, and the signature is on its draft. Tell the session: "signed".')
+        print(f'\nDone. Codename Kaiju {number} is signed, and the signature is on its draft. Tell the session: "signed".')
     else:
-        print(f'\nDone. KaijuFlow {number} is signed. The signature stays on this computer until the test machine has tried\n'
+        print(f'\nDone. Codename Kaiju {number} is signed. The signature stays on this computer until the test machine has tried\n'
               'this Version. Do not publish it yet. Tell the session: "signed".')
 
 

@@ -33,10 +33,15 @@ class FakeGh:
     `gh api .../required_status_checks` (main's lock) answers `lock`: by default PR #230's three checks. The PR changes
     docs only, so it needs no quick check (#666; test_needscheck.py has those that do)."""
 
-    def __init__(self, *answers, lock=tuple(c['name'] for c in GREEN['statusCheckRollup'])):
+    def __init__(self, *answers, lock=tuple(c['name'] for c in GREEN['statusCheckRollup']), private=False):
+        self.private = private
         self.answers, self.calls, self.lock, self.lock_calls = list(answers), [], lock, []
 
     def __call__(self, args):
+        if args == ['repo', 'view', '--json', 'isPrivate']:
+            if isinstance(self.private, Exception):
+                raise self.private
+            return json.dumps({'isPrivate': self.private})
         if args[0] == 'api' and '/files' in args[-1]:
             return json.dumps([[{'filename': 'docs/a.md'}]])
         if args[-1] == 'headRefOid,changedFiles':
@@ -81,6 +86,25 @@ class PrWatchTest(unittest.TestCase):
     def test_green_says_ready_at_once_and_exits_0(self):
         code, lines = run(['230'], FakeGh(GREEN))
         self.assertEqual((code, lines), (0, ['PR #230 GREEN at b025f27']))
+
+    # #757: in a private repo the workflows start by hand only, and GitHub keeps its free lock for public ones.
+    def test_a_private_repos_pr_waits_for_no_tests_and_is_ready_for_kf_merge(self):
+        none = dict(GREEN, statusCheckRollup=[])
+        no_lock = prwatch.GhError('Upgrade to GitHub Pro or make this repository public to enable this feature. (HTTP 403)')
+        for answer in (none, GREEN):  # GREEN: a run started by hand passed
+            for argv in (['230'], ['230', '--now']):
+                slept = []
+                self.assertEqual(run(argv, FakeGh(answer, lock=no_lock, private=True), slept), (0, [
+                    'PR #230 READY at b025f27: the repo is private, so kf-merge runs its tests and merges it (tools/brain/kf-merge 230)']))
+                self.assertEqual(slept, [])
+        self.assertEqual(run(['230'], FakeGh(RUNNING, RED, lock=no_lock, private=True))[0], 1)
+        self.assertEqual(run(['230'], FakeGh(dict(none, mergeable='CONFLICTING'), private=True))[0], 4)
+        code, lines = run(['230'], FakeGh(dict(none, mergeable='UNKNOWN'), none, private=True))
+        self.assertEqual((code, len(lines)), (0, 2), lines)
+        self.assertNotIn('0 ', lines[0])
+
+    def test_a_repo_github_does_not_call_private_or_public_is_never_ready(self):
+        self.assertEqual(run(['230'], FakeGh(dict(GREEN, statusCheckRollup=[]), private=prwatch.GhError('HTTP 502')))[0], 2)
 
     def test_reads_only_the_fields_it_needs(self):
         fake = FakeGh(GREEN)

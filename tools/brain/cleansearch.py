@@ -19,8 +19,9 @@ The same from a shell; exit 0 only when nothing was found:
     python3 -I tools/brain/cleansearch.py text [LABEL] < words
 
 What it looks for: the words in clean-words.txt; the owner's names and addresses (Git's settings and PRIVATE_WORDS, a list in the
-private notes); every key and login the test folder holds; anything shaped like a key; and the owner's words in quotes. Those
-sources are read at each search, and one that is missing means it cannot run. A key or a private name is never shown.
+private notes); every key and login the test folder holds; anything shaped like a key; any email
+address; and the owner's words in quotes. Those
+sources are read at each search, and one that is missing means it cannot run. A key, an address or a private name is never shown.
 
 It opens tar, zip, gzip, bzip2, xz and zstd files, one inside the other. Of a rar, a 7z or a picture it reads the bytes as they are.
 """
@@ -174,12 +175,25 @@ KEYS = (('a private key', re.compile(rb'-----BEGIN [A-Z ]*PRIVATE KEY')),
 KNOWN = {'tests/unit/fixtures/self-signed-key.pem': 'a private key'}  # made for that test, which starts a server with it
 MADE_UP = re.compile(rb'(?i)(.)\1{7}|0123456789|deadbeef')  # a test's own key: one character over and over, or a row of them
 
+# Anybody's email address. What comes before the @ is read apart (`emails`): a pattern for it would take forever on a long line.
+EMAIL = re.compile(rb"(?<=[a-z0-9._%+'-])@((?:[a-z0-9](?:[a-z0-9-]{0,62}\.))+(?:xn--[a-z0-9-]{2,}|[a-z]{2,24}))(?![a-z0-9])([a-z0-9.-]*)")
+NOBODYS = re.compile(rb'(?:^|\.)(?:example\.[a-z]+|example|invalid)$')  # names the internet keeps free for examples
+FILE_NAME = re.compile(rb'\.(?:19|20)\d\d(?:\.|$)|\.(?:mkv|mp4|avi|nzb|nfo|rar|png|jpg|svg|webp|js|mjs|ts|css|json|html)$')  # L@byrinth.2012, logo@2x.png
+
+
+def emails(low):
+    """(where it starts, its length) of each email address in `low` (small letters) that may be somebody's."""
+    for m in EMAIL.finditer(low):
+        before = re.search(rb"[a-z0-9._%+'-]+$", low[max(0, m.start() - 64):m.start()])[0]
+        if not (NOBODYS.search(m[1]) or FILE_NAME.search(m[1] + m[2]) or before + b'@' + m[1] in (b'git@github.com', STAND_IN[1].lower().encode())):
+            yield m.start() - len(before), len(before) + 1 + len(m[1])
+
+
 # The owner named beside something in quotes, either way round, on one line or over two
 # (not tar's --no-same-owner, which is in every Node image)
 QUOTE = re.compile(r'\b(?<!-same-)owner\b[^"“”\n]{0,120}["“][^"“”]{3,}["”]|["“][^"“”\n]{3,}["”][^"“”\n]{0,40}\b(?<!-same-)owner\b', re.I)
 # What it finds that is no quote of the owner: (file, the words in quotes). Looked at by hand, 2026-12-07.
-NO_QUOTE = (('.github/workflows/publish-version.yml', 'How a Version is made'),  # a page's heading
-            ('installer/test_signature.py', 'The signature'),  # a spec's heading
+NO_QUOTE = (('installer/test_signature.py', 'The signature'),  # a spec's heading
             ('scripts/ui-shots.mjs', 'Forgot your login?'), ('src/auth/recovery.ts', 'Forgot your login?'),  # the settings app's own words
             ('app/dist/auth/recovery.js', 'Forgot your login?'),  # the same, in the image
             ('ui/src/app/auth/Forgot.tsx', 'Forgot your login?'), ('ui/src/app/setup/CreateLogin.tsx', 'No sign-in'))
@@ -266,12 +280,14 @@ class _Look:
         self.seen = set()
 
     def found(self, place, what):
-        """A find. A private name or a key can be in the place itself, a file's name: it is not shown."""
+        """A find. A private name, an address or a key can be in the place itself, a file's name: it is not shown."""
         shown = place.encode('utf-8', 'surrogateescape')
         for s in self.secrets:
             shown = shown.replace(s, b'***')
         for rx in (*self.names, *self.parts):
             shown = re.sub(rx.pattern, b'***', shown, flags=re.I)
+        for at, length in reversed(list(emails(shown.lower()))):
+            shown = shown[:at] + b'***' + shown[at + length:]
         self.finds[f"{shown.decode('utf-8', 'replace')}: {what}"] = None
 
     def bytes(self, place, path, data, others=False):
@@ -319,6 +335,9 @@ class _Look:
                 self.found(where(data.index(s)), 'a key or a login of the test folder')
         if others:
             return
+        for at, length in emails(low):
+            if not binary or length >= RUN:  # a shorter one in a binary file is there by chance
+                self.found(where(at), 'an email address')
         if not captured(path):
             for rx in self.fine:
                 low = rx.sub(lambda m: b' ' * len(m[0]), low)

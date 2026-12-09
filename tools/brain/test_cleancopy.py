@@ -5,6 +5,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 import apppush
 import cleancopy
@@ -40,6 +41,15 @@ class ThisRepoTest(CopyCase):
             self.assertNotIn('brain', f.read())
         self.assertEqual(cleancopy.broken_links(self.app), [])
         self.assertTrue(os.access(os.path.join(self.app, 'release', 'check.sh'), os.R_OK))
+
+    def test_the_copy_holds_nothing_on_the_word_list_and_no_email_address(self):  # #757
+        """With stand-in private words and keys: the real ones are looked for when a copy is made."""
+        home = os.path.join(self.top, 'home')
+        stand_in_home(home)
+        cleancopy.make('0.2.0', folder=self.app)
+        with mock.patch.dict(os.environ, {'HOME': home}):
+            finds = cleansearch.search(cleansearch.Repo(self.app))
+        self.assertEqual(finds, [], '\n' + '\n'.join(finds))
 
 
 class FolderTest(CopyCase):

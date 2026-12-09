@@ -408,7 +408,7 @@ class EmptyListWorld(CheckWorld):
         t, ms = br.iso(self.clock), int(self.clock.timestamp() * 1000)
         lines = [{'step': 'indexer_page', 'source': name, 'ok': ok, 'page': 1} for name, ok, *_ in self.searches]
         for line in [*lines, {'step': 'list_filter', 'ok': True, 'results': self.kept, 'kept': self.kept}]:
-            self.log.append(f'{t} [KF-STEP] ' + json.dumps({**line, 'ms': 1, 'ref': vid, 't': t}))
+            self.log.append(f'{t} [KAIJU-STEP] ' + json.dumps({**line, 'ms': 1, 'ref': vid, 't': t}))
         with open(os.path.join(self.root, indexer_standin.REQUEST_LOG), 'w') as f:
             for name, _, status, body in self.searches if self.request_log else ():
                 f.write(json.dumps(indexer_standin.request_line(name.lower(), [('t', 'search'), ('q', 'x')], 'api q=x&t=search',

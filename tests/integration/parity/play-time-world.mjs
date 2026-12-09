@@ -172,7 +172,7 @@ export async function createPlayTimeWorld({ root, listen }) {
   limited.entry = indexerEntry('Limited', limited.url);
   Object.assign(configData, {
     indexers: [indexerEntry('Parity', indexer.url)],
-    // The owner's setup: health checks on (tools/brain/expected-settings.json); everything else default. The Play entry
+    // The owner's setup: health checks on; everything else default. The Play entry
     // has no switch (#332).
     healthChecks: { ...configData.healthChecks, enabled: true },
   });

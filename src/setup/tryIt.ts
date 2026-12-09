@@ -29,7 +29,7 @@ const TRY_TITLE_SHOWN = `${TRY_TITLE.name} (${TRY_TITLE.year})`;
  *  key, Try it's own, never a Player's manifest. */
 const TRY_IT: ShowingBy = 'try-it';
 
-/** The Slow showing's 60 s (GLOSSARY Slow showing; tools/brain/docs/rules.md "What is reported but is not a fail"): a
+/** The Slow showing's 60 s (GLOSSARY Slow showing): a
  *  showing whose video comes later is slow, not failed. Past it the page says Try it is still waiting. */
 export const SLOW_SHOWING_MS = 60_000;
 

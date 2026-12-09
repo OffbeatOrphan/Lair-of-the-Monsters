@@ -1,4 +1,4 @@
-name: KaijuFlow CI
+name: 'Codename: Kaiju CI'
 
 on:
   pull_request:

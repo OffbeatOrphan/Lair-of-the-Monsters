@@ -114,11 +114,20 @@ class EverydayPreflightTest(unittest.TestCase):
         world = EverydayWorld(self.cfg)
         code, text = run_command(self.cfg, world)
         self.assertEqual(code, 1, text)
-        self.assertIn('The everyday KaijuFlow (compose project kaijuflow: kaijuflow-altmount, kaijuflow-app) is running', text)
+        self.assertIn('The everyday KaijuFlow (kaijuflow-altmount, kaijuflow-app) is running', text)
         self.assertIn(FLAG, text)
         self.assertIn("only on the owner's word", text)
         self.assertEqual(world.docker.verbs('stop', 'start'), [])
         self.assertEqual(world.pinged, [])  # a refused check spends no indexer request
+
+    def test_it_is_seen_under_its_new_name_too_and_both_at_once(self):
+        new = [('codename-kaiju-altmount-1', 'codename-kaiju', True), ('codename-kaiju-codename-kaiju-1', 'codename-kaiju', True)]
+        for docker, names in ((with_everyday(running=False, more=new), 'codename-kaiju-altmount-1, codename-kaiju-codename-kaiju-1'),
+                              (with_everyday(more=new[:1]), 'codename-kaiju-altmount-1, kaijuflow-altmount, kaijuflow-app')):
+            world = EverydayWorld(self.cfg, docker=docker)
+            code, text = run_command(self.cfg, world)
+            self.assertEqual(code, 1, text)
+            self.assertIn(f'({names}) is running', text)
 
     def test_fix_alone_does_not_stop_it(self):
         cfg = dict(self.cfg, fix=True)
@@ -150,7 +159,7 @@ class EverydayPreflightTest(unittest.TestCase):
         world = EverydayWorld(cfg)
         code, text = run_command(cfg, world)
         self.assertEqual(code, 0, text)
-        self.assertIn('The everyday KaijuFlow (compose project kaijuflow: kaijuflow-altmount, kaijuflow-app) is running: '
+        self.assertIn('The everyday KaijuFlow (kaijuflow-altmount, kaijuflow-app) is running: '
                       'a check with ' + FLAG + ' stops it', text)
         self.assertEqual(world.docker.verbs('stop', 'start'), [])
 
@@ -249,7 +258,7 @@ class EverydayCheckTest(unittest.TestCase):
         self.assertEqual(set(world.during_plays), {()})  # and stopped through every play
         self.assertEqual(sorted(world.docker.verbs('stop')[0][2:]), ['kaijuflow-altmount', 'kaijuflow-app'])
         note = self.note()
-        self.assertIn('the everyday KaijuFlow (compose project kaijuflow: kaijuflow-altmount, kaijuflow-app) stopped by the '
+        self.assertIn('the everyday KaijuFlow (kaijuflow-altmount, kaijuflow-app) stopped by the '
                       f'check ({FLAG})', note)
         self.assertIn('started again', note)
         self.assert_started_again(world)

@@ -178,15 +178,15 @@ class SearchingWorld(CheckWorld):
         link = first.split(b'<link>')[1].split(b'</link>')[0].decode()
         self.get('ninjacentral', 'nzb', link)  # the press's grab, by the link the stand-in gave
         for line in SEARCH_LINES:
-            self.log.append(f'{t_list} [KF-STEP] ' + json.dumps({'ms': 0, **line, 'ref': vid, 't': t_list}))
+            self.log.append(f'{t_list} [KAIJU-STEP] ' + json.dumps({'ms': 0, **line, 'ref': vid, 't': t_list}))
         body = json.dumps({'streams': [BEST, {'name': 'KaijuFlow', 'title': GRP}]}).encode()
 
         def press(stream):
             self.takes(3.0)
             t = self.clock.isoformat().replace('+00:00', 'Z')
-            self.log.append(f'{t} [KF-STEP] ' + json.dumps({'step': 'play_check', 'ref': vid, 'title': GRP, 'source': 'NinjaCentral',
+            self.log.append(f'{t} [KAIJU-STEP] ' + json.dumps({'step': 'play_check', 'ref': vid, 'title': GRP, 'source': 'NinjaCentral',
                                                             'ok': True, 'status': 'verified', 'ms': 900, 't': t}))
-            self.log.append(f'{t} [KF-STEP] ' + json.dumps({'step': 'played', 'title': GRP, 'flow': 'sure', 'ms': 0, 't': t}))
+            self.log.append(f'{t} [KAIJU-STEP] ' + json.dumps({'step': 'played', 'title': GRP, 'flow': 'sure', 'ms': 0, 't': t}))
             return {'plays': True, 'first_byte_s': 3.0, 'note': None}
         return brainrun.check_visit_answer((200, {}, body, {'ready': 2.0, 'total': 2.0}), press, pause_s, self.sleep, step)
 

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8" ?> 
 <caps>
-	<server appversion="0.2.3p" version="0.5" title="NinjaCentral" strapline="Home of the NZB Harvester" email="admin@ninjacentral.co.za" url="@@STANDIN@@/nzb/aHR0cHM6Ly9uaW5qYWNlbnRyYWwuY28uemEv" image="@@STANDIN@@/nzb/aHR0cHM6Ly9uaW5qYWNlbnRyYWwuY28uemEvaW1hZ2VzL2Jhbm5lci5qcGc" />
+	<server appversion="0.2.3p" version="0.5" title="NinjaCentral" strapline="Home of the NZB Harvester" email="contact@example.invalid" url="@@STANDIN@@/nzb/aHR0cHM6Ly9uaW5qYWNlbnRyYWwuY28uemEv" image="@@STANDIN@@/nzb/aHR0cHM6Ly9uaW5qYWNlbnRyYWwuY28uemEvaW1hZ2VzL2Jhbm5lci5qcGc" />
 	<limits max="100" default="100"/>
 
 	<registration available="yes" open="no" />

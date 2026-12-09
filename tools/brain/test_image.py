@@ -142,8 +142,8 @@ def images(text):
 class ComposeTest(unittest.TestCase):
     def test_the_development_copy_is_never_taken_for_the_everyday_kaijuflow(self):
         dev = read(DEV_COMPOSE)
-        self.assertEqual(top(dev, 'name'), ['kaijuflow-dev'])  # the everyday KaijuFlow is project kaijuflow (ADR 0016)
-        self.assertIn('kaijuflow:dev', images(dev))
+        self.assertEqual(top(dev, 'name'), ['codename-kaiju-dev'])  # the everyday KaijuFlow is project codename-kaiju (ADR 0016)
+        self.assertIn('codename-kaiju:dev', images(dev))
         self.assertEqual(top(read(TEST_COMPOSE), 'name'), ['kaijuflow-test'])
 
     def test_both_compose_files_run_the_same_altmount_by_tag_and_fingerprint(self):

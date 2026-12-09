@@ -45,7 +45,7 @@ account, so GitHub does not stop them): a push of a Version tag (`v0.1.0`, `refs
 of every tag (`--tags`, `--follow-tags`, `--mirror`, `push.followTags`), any push after `git tag v*` on the same line,
 `gh release create` without `--draft` (a pre-release is a Test Version, published too), `gh release edit --draft=false`
 or `--prerelease=false`, `gh workflow run` of the publishing workflow (`Publish a Version`, `publish-version.yml`, #559),
-and a push of KaijuFlow's image (`ghcr.io/reyespascal/kaijuflow`, any letter case; only that workflow pushes it, spec
+and a push of KaijuFlow's image (`ghcr.io/offbeatorphan/codename-kaiju`, or the old name; any letter case; only that workflow pushes it, spec
 #554's review): `docker push`, `docker image push`, `docker manifest push`, `docker buildx imagetools create`, and a
 build that pushes it (`--push`, `--output type=registry` or `push=true`); a build kept on this machine, `kaijuflow:test`
 too, and a push of another image pass. A
@@ -394,11 +394,11 @@ def _runs_publishing_workflow(words):
                                or os.path.basename(workflow[0]) in PUBLISHING_WORKFLOW_FILES)
 
 
-# KaijuFlow's image (release/versionfile.py's IMAGE, written out: a guard that cannot start lets every command through, so it
+# KaijuFlow's image (release/versionfile.py's IMAGE and the old name, written out: a guard that cannot start lets every command through, so it
 # needs no file of the app's), by any registry spelling and in any letter case: the publishing workflow is
 # the only one that pushes it (spec #554, story 43), so a push from this machine never replaces a published number's image.
 KAIJUFLOW_IMAGE = re.compile(r'(?<![\w.-])(?:(?:ghcr\.io|(?:index\.)?docker\.io)/)?'
-                             + 'reyespascal/kaijuflow' + r'(?![\w.-]|/)', re.I)
+                             + '(?:offbeatorphan|reyespascal)/(?:codename-kaiju|kaijuflow)' + r'(?![\w.-]|/)', re.I)
 DOCKER_VALUE_OPTIONS = {'-c', '--context', '-H', '--host', '--config', '-l', '--log-level', '--tlscacert', '--tlscert',
                         '--tlskey'}
 DOCKER_BUILDS = (['build'], ['image', 'build'], ['builder', 'build'], ['buildx', 'build'], ['buildx', 'b'])

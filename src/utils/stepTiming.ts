@@ -2,16 +2,15 @@
  * Step timing (spec #58, ticket #61).
  *
  * One structured log line per step, in one format a tool can parse from
- * `docker logs`: the tag `[KF-STEP] ` followed by a single-line JSON object.
+ * `docker logs`: the tag `[KAIJU-STEP] ` followed by a single-line JSON object.
  * Fields: step, source, ms, ok, t (end time, ISO), then ref / title / extras.
  * Lines never carry URLs or keys: callers pass names and numbers only.
  * The dev switch (#280, the `devDiagnostics` setting, off in a release): with it on, every line ends with `dev: true`,
  * and diagnostic lines and fields are written only while `devSwitchOn()`; with it off, the lines are exactly a release's.
- * Format reference: the "Step lines" section of tools/brain/README.md.
  */
 import { AsyncLocalStorage } from 'node:async_hooks';
 
-export const STEP_LOG_TAG = '[KF-STEP]';
+export const STEP_LOG_TAG = '[KAIJU-STEP]';
 
 export const STEP_NAMES = [
   'indexer_page', 'play_check', 'nzb_fetch', 'unscramble', 'upload', 'import_wait', 'first_byte', 'played', 'play_failed',

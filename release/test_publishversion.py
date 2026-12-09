@@ -24,7 +24,7 @@ from unittest import mock
 import publishversion
 
 REPO = 'OffbeatOrphan/Codename-Kaiju'
-IMAGE = 'ghcr.io/reyespascal/kaijuflow'
+IMAGE = 'ghcr.io/offbeatorphan/codename-kaiju'
 DIGEST = 'sha256:' + 'a' * 64
 OTHER_DIGEST = 'sha256:' + 'b' * 64
 AM = 'ghcr.io/kipsilabs/altmount@sha256:' + 'e' * 64
@@ -191,14 +191,14 @@ def release(rid, tag, draft=False, prerelease=False, assets=None):
 
 
 class Repo:
-    """A made-up checkout of KaijuFlow: package.json, the development compose file, the two programs and the written notes."""
+    """A made-up checkout of Codename Kaiju: package.json, the development compose file, the two programs and the written notes."""
 
     def __init__(self, number='0.1.0'):
         self.root = tempfile.mkdtemp(prefix='publishversion-')
         self.git('init', '-q', '-b', 'main')
         self.git('config', 'user.email', 'dev@example.invalid')
         self.git('config', 'user.name', 'Dev')
-        self.write('package.json', json.dumps({'name': 'kaijuflow', 'version': number}, indent=2))
+        self.write('package.json', json.dumps({'name': 'codename-kaiju', 'version': number}, indent=2))
         self.write('docker-compose.yml', DEV_COMPOSE)
         os.makedirs(os.path.join(self.root, 'installer'))
         self.write('installer/codename_kaiju.py', PROGRAM)
@@ -229,11 +229,11 @@ class PublishCase(unittest.TestCase):
         self.out_dir = tempfile.mkdtemp(prefix='publishversion-out-')
         self.addCleanup(shutil.rmtree, self.out_dir, True)
 
-    def run_step(self, step, tag, github, actor='ReyesPascal', event='push'):
+    def run_step(self, step, tag, github, actor='OffbeatOrphan', event='push'):
         """The script's step as the workflow runs it: (exit code, what it printed, its step outputs)."""
         output = os.path.join(self.out_dir, 'github_output')
         open(output, 'w').close()
-        env = {'GITHUB_REPOSITORY': REPO, 'GITHUB_REPOSITORY_OWNER': 'ReyesPascal', 'GITHUB_ACTOR': actor,
+        env = {'GITHUB_REPOSITORY': REPO, 'GITHUB_REPOSITORY_OWNER': 'OffbeatOrphan', 'GITHUB_ACTOR': actor,
                'GITHUB_TRIGGERING_ACTOR': actor, 'GITHUB_EVENT_NAME': event, 'GITHUB_REF_NAME': tag,
                'GITHUB_REF': 'refs/tags/' + tag, 'GITHUB_SHA': self.repo.head(), 'GITHUB_OUTPUT': output,
                'RUNNER_TEMP': self.out_dir}
@@ -260,7 +260,7 @@ class TagTest(PublishCase):
         for tag in ('v0.2.0', 'v0.1.1-test.1', 'v1.0.0'):
             code, said, outputs = self.run_step('tag', tag, FakeGitHub())
             self.assertEqual(code, 1, tag)
-            self.assertIn("KaijuFlow's own number (package.json) is 0.1.0", said)
+            self.assertIn("Codename Kaiju's own number (package.json) is 0.1.0", said)
             self.assertEqual(outputs, {}, tag)
 
     def test_a_number_with_a_published_release_is_refused(self):
@@ -310,11 +310,11 @@ class TagTest(PublishCase):
 
     def test_anyone_but_the_owner_is_refused(self):
         """A second line behind GitHub's tag rule: the workflow runs only for the repo's owner, a re-run's too."""
-        for actor, triggering in (('someone-else', 'someone-else'), ('ReyesPascal', 'someone-else')):
+        for actor, triggering in (('someone-else', 'someone-else'), ('OffbeatOrphan', 'someone-else')):
             github = FakeGitHub()
             output = os.path.join(self.out_dir, 'github_output')
             open(output, 'w').close()
-            env = {'GITHUB_REPOSITORY': REPO, 'GITHUB_REPOSITORY_OWNER': 'ReyesPascal', 'GITHUB_ACTOR': actor,
+            env = {'GITHUB_REPOSITORY': REPO, 'GITHUB_REPOSITORY_OWNER': 'OffbeatOrphan', 'GITHUB_ACTOR': actor,
                    'GITHUB_TRIGGERING_ACTOR': triggering, 'GITHUB_REF_NAME': 'v0.1.0', 'GITHUB_SHA': self.repo.head(),
                    'GITHUB_OUTPUT': output}
             for step in ('tag', 'draft', 'publish'):
@@ -352,7 +352,7 @@ class DraftTest(PublishCase):
 
     def test_a_version_tag_makes_a_draft(self):
         made, _ = self.draft('v0.1.0')
-        self.assertEqual(made['name'], 'KaijuFlow 0.1.0')
+        self.assertEqual(made['name'], 'Codename: Kaiju 0.1.0')
         self.assertFalse(made['prerelease'])
         self.assertEqual(sorted(made['assets']), ['codename-kaiju-version.json', 'codename_kaiju.py', 'docker-compose.yml',
                                                   'rescue.py'])
@@ -360,14 +360,14 @@ class DraftTest(PublishCase):
     def test_a_test_tag_makes_a_pre_release_draft(self):
         made, _ = self.draft('v0.1.0-test.1')
         self.assertTrue(made['prerelease'])
-        self.assertEqual(made['name'], 'KaijuFlow 0.1.0-test.1 (Test Version)')
+        self.assertEqual(made['name'], 'Codename: Kaiju 0.1.0-test.1 (Test Version)')
 
     def test_the_version_file_holds_number_commit_and_both_images_fingerprints(self):
         """The candidate's fingerprint as the registry gives it back, AltMount's from the development compose file's pin."""
         made, _ = self.draft('v0.1.0-test.1', registry={'0.1.0-test.1-candidate': DIGEST, '0.1.0-candidate': OTHER_DIGEST})
         v = json.loads(made['assets']['codename-kaiju-version.json'])
-        self.assertEqual({k: v[k] for k in ('version', 'commit', 'kaijuflow', 'altmount')},
-                         {'version': '0.1.0-test.1', 'commit': self.repo.head(), 'kaijuflow': f'{IMAGE}@{DIGEST}',
+        self.assertEqual({k: v[k] for k in ('version', 'commit', 'codename_kaiju', 'altmount')},
+                         {'version': '0.1.0-test.1', 'commit': self.repo.head(), 'codename_kaiju': f'{IMAGE}@{DIGEST}',
                           'altmount': AM})
 
     def test_the_version_file_names_every_file_of_the_release_by_fingerprint_and_where_to_look_for_versions(self):
@@ -406,7 +406,7 @@ class DraftTest(PublishCase):
 
     def test_the_repos_own_compose_file_makes_one_with_its_altmount(self):
         """The real docker-compose.yml: a change the script cannot follow fails here, not in the owner's run. Its AltMount
-        is the one the test copy runs: tools/brain/test_image.py holds the two files to each other."""
+        is the one the test copy runs: another test holds the two files to each other."""
         with open(os.path.join(HERE, '..', 'docker-compose.yml')) as f:
             development = f.read()
         self.repo.write('docker-compose.yml', development)
@@ -424,11 +424,12 @@ class DraftTest(PublishCase):
     def test_the_notes_are_the_written_text_and_nothing_of_the_commits(self):
         """#754: the Version's name, the text of release/notes, then the Installer's two lines."""
         self.repo.git('commit', '-q', '--allow-empty', '-m', 'Merge pull request #12 from someone/fix-12\n\nA private title')
-        for tag, name in (('v0.1.0', 'KaijuFlow 0.1.0'), ('v0.1.0-test.1', 'KaijuFlow 0.1.0-test.1 (Test Version)')):
+        for tag, name in (('v0.1.0', 'Codename Kaiju 0.1.0'), ('v0.1.0-test.1', 'Codename Kaiju 0.1.0-test.1 (Test Version)')):
             notes = self.draft(tag)[0]['body']
             self.assertTrue(notes.startswith(f'## {name}\n\n### What is new\n\n- The play starts sooner.\n\n### Install\n\n'), notes)
             for word in ('#12', 'private title', 'DRAFT', 'ull request'):
                 self.assertNotIn(word, notes)
+            self.assertIn('To remove Codename Kaiju, copy this line. It keeps `~/codename-kaiju` with your settings, so', notes)
             self.assertEqual(install_lines(notes), [LINE.format(tag=tag, command=f'install {tag}'), LINE.format(tag=tag, command='remove')])
 
     def test_a_version_tag_carries_the_tagged_commits_program_and_both_lines(self):
@@ -531,7 +532,7 @@ class PublishTest(PublishCase):
         return FakeGitHub([release(5, tag, prerelease='-test.' in tag, assets=assets)], registry)
 
     def version_file(self, number, digest=DIGEST):
-        return {'version': number, 'commit': self.repo.head(), 'kaijuflow': f'{IMAGE}@{digest}', 'altmount': AM}
+        return {'version': number, 'commit': self.repo.head(), 'codename_kaiju': f'{IMAGE}@{digest}', 'altmount': AM}
 
     def test_a_publish_tags_the_same_fingerprint_with_the_number_and_builds_nothing(self):
         github = self.published('v0.1.0', self.version_file('0.1.0'),
@@ -572,15 +573,15 @@ class PublishTest(PublishCase):
                               ({'codename-kaiju-version.json': json.dumps(self.version_file('0.1.0-test.1'))},
                                'names Version 0.1.0-test.1'),
                               ({'codename-kaiju-version.json': 'not json'}, 'is not JSON'),
-                              ({'codename-kaiju-version.json': json.dumps({**self.version_file('0.1.0'), 'kaijuflow': 'x:1'})},
-                               'its kaijuflow does not name an image by its fingerprint'),
+                              ({'codename-kaiju-version.json': json.dumps({**self.version_file('0.1.0'), 'codename_kaiju': 'x:1'})},
+                               'its codename_kaiju does not name an image by its fingerprint'),
                               ({'codename-kaiju-version.json': json.dumps({**self.version_file('0.1.0'), 'commit': 'main'})},
                                'its commit is not a commit id'),
                               ({'codename-kaiju-version.json': json.dumps({**self.version_file('0.1.0'), 'rescue': 'x'})},
                                'its rescue is not a fingerprint'),
                               ({'codename-kaiju-version.json': json.dumps({**self.version_file('0.1.0'),
-                                                                      'kaijuflow': 'ghcr.io/someone/kaijuflow@' + DIGEST})},
-                               "is not KaijuFlow's image in " + IMAGE)):
+                                                                      'codename_kaiju': 'ghcr.io/someone/codename-kaiju@' + DIGEST})},
+                               "is not Codename Kaiju's image in " + IMAGE)):
             github = FakeGitHub([release(5, 'v0.1.0', assets=assets)], {'0.1.0-candidate': DIGEST})
             code, said, _ = self.run_step('publish', 'v0.1.0', github, event='release')
             self.assertEqual(code, 1, assets)

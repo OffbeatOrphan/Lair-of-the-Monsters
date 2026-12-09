@@ -9,7 +9,7 @@ import type { Newest } from './newest';
 
 const plain = (s: string) => s.replace(/\*\*([^*]+)\*\*/g, '$1').replace(/`([^`]+)`/g, '$1');
 
-/** The sections a person who already has Codename Kaiju does not need (DEVELOPING.md, "How a Version is made"). */
+/** The sections a person who already has Codename Kaiju does not need. */
 const LEFT_OUT = /^(what you need|install)$/i;
 
 interface Piece {

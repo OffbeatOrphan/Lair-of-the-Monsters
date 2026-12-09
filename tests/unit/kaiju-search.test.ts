@@ -239,7 +239,7 @@ test('a name search keeps a release that fits another TMDB/TVDB name of the titl
 
 // With the dev switch on (#280), a `search` step line per indexer and way of asking: what it was asked, how many
 // results came back, how many stayed, and each result sure / maybe / dropped with why (a kept one with its size, for
-// the indexer table's Release rule, tools/brain/quickcheck.py); and a line whenever the strict
+// the indexer table's Release rule); and a line whenever the strict
 // rule alone would have left nothing. With it off, none: a release logs what it logs today.
 const searchLines = (logs: string) => logs.split('\n').map(l => parseStepLine(l)).filter((r): r is NonNullable<typeof r> => r?.step === 'search');
 const WRONG = 'The.Matrix.Resurrections.2021.1080p.WEB-DL.DDP5.1.Atmos.H.264-FLUX';

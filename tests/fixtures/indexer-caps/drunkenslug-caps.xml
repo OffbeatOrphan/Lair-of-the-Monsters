@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <caps>
- <server appversion="0.8.21.0" version="0.1" title="DS" strapline="DrunkenSlug" email="ds@drunkenslug.com" meta="drunkenslug, ds, slug" url="https://drunkenslug.com/" image="https://drunkenslug.com/themes/shared/images/logo.png"/>
+ <server appversion="0.8.21.0" version="0.1" title="DS" strapline="DrunkenSlug" email="contact@example.invalid" meta="drunkenslug, ds, slug" url="https://drunkenslug.com/" image="https://drunkenslug.com/themes/shared/images/logo.png"/>
  <limits max="100" default="100"/>
  <registration available="yes" open="yes"/>
  <searching>

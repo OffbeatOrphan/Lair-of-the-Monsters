@@ -19,7 +19,7 @@ sys.path.append(os.path.normpath(os.path.join(HERE, '..', '..', 'tests', 'integr
 import common  # noqa: E402
 
 # the app's own reader of its step lines, used by the other brain tools from here
-from steplines import PLAY_STEPS, parse_step_lines, parse_ts, read_play, read_step_lines, scrub_text  # noqa: E402, F401
+from steplines import PLAY_STEPS, STEP_TAG, parse_step_lines, parse_ts, read_play, read_step_lines, scrub_text  # noqa: E402, F401
 
 # A run plays KaijuFlow, and with --one-page its one-page side (#185). Upstream and AltMount direct are the sides of
 # the runs before #185, named here only so an earlier or archived run still reads as it was (#187).

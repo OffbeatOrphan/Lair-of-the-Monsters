@@ -204,6 +204,28 @@ class FilesAndTextTest(SearchCase):
                 self.one(finds, 'a private name')
         self.assertNotIn(KEY, ''.join(self.found(f'src/{KEY}.ts', 'mothrawing')))
 
+    def test_any_email_address_is_found_and_never_shown(self):  # the owner's decision of 2026-12-08: nobody's address goes public
+        for name, data in (('src/a.ts', '// mail kim.lee@gojira.net.'), ('tests/a.xml', '<attr name="poster" value="Kim &lt;kim@163.com&gt;"/>'),
+                           ('tests/a.json', '{"from": "KIM@GOJIRA.CO.UK"}'), ('a.md', 'kim%40gojira.net'), ('a.md', 'kim&#64;gojira.net'),
+                           ('a.bin', b'\0\xff\x01kim@gojira.net\0'), ('a.bin', b'\xff\xfe' + 'kim@gojira.net'.encode('utf-16-le')),
+                           ('a.gz', gzip.compress(b'kim@gojira.net')), ('a.ts', 'git@gojira.net'), ('a.ts', 'xgit@github.com'), ('a.ts', 'kim@notexample.net'),
+                           ('a.ts', 'kim@example.org.gojira.net'), ('kim@gojira.net', 'x')):
+            with self.subTest(data):
+                finds = self.found(name, data)
+                self.assertTrue(finds)
+                for find in finds:
+                    self.assertIn('an email address', find)
+                    self.assertNotIn('gojira', find.lower())
+        self.new_repo()
+        self.commit(who=('x', 'kim@gojira.net'))
+        self.assertTrue(all('its author and text' in f and f.endswith('an email address') for f in search(Repo(self.app)) or ['']))
+        for text in ('a@example.com b@mail.example.org poster@example.invalid x@y.invalid', 'git@github.com:a/b.git', cleansearch.STAND_IN[1],
+                     'L@byrinth', 'L@byrinth.2012.DVDRip.x264', 'L@byrinth.mkv', 'logo@2x.png', 'x/y:v1@sha256:abc', 'npm i tsx@4.7.0', 't@t', '@media.x'):
+            with self.subTest(text):
+                self.assertEqual(self.found('src/a.ts', text), [])
+        self.assertEqual(self.found('app/node_modules/x/a.js', 'kim@gojira.net', ['app/node_modules/*']), [])
+        self.assertEqual(self.found('a.bin', b'\0\xff\x01k@g.ne\0\xff'), [])  # there by chance
+
     def test_what_may_go_public_is_not_found(self):
         for name, text in (('src/a.py', 'say("the owner", "is in")\n'), ('src/a.ts', "// 15 s (the owner's decision of 2026-12-06)"),
                            ('src/a.json', '{"apikey": "' + 'a' * 32 + '"}'), ('tests/a.json', '{"cast": ["Josephine Tey"]}'),

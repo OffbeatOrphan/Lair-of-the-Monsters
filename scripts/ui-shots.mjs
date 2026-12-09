@@ -122,7 +122,7 @@ try {
     await page.waitForFunction(() => getComputedStyle(document.querySelector('[role=dialog]')).opacity === '1'); // its fade-in
   };
   // What failed, in the helper's own sentences (installer/codename_kaiju.py): the words of Docker in them are up to 500 letters.
-  const NO_LOGIN = 'Codename Kaiju 0.1.2 could not log in to the Usenet provider: 481 Authentication failed Codename Kaiju 0.1.1 works again.';
+  const NO_LOGIN = 'Codename Kaiju 0.1.2 could not log in to the Usenet provider: 481 Authentication failed. Codename Kaiju 0.1.1 works again.';
   const DOCKER = `Error response from daemon: failed to resolve reference "ghcr.io/offbeatorphan/codename-kaiju@sha256:${'4f1c9a7e'.repeat(8)}": failed to do request: Head "https://ghcr.io/v2/offbeatorphan/codename-kaiju/manifests/sha256:${'4f1c9a7e'.repeat(8)}": dial tcp: lookup ghcr.io on 127.0.0.53:53: read udp 127.0.0.1:41822->127.0.0.53:53: i/o timeout; `.repeat(2).slice(0, 500);
   const updateStates = {
     'update-asks-playing': updateSays('0.1.1', { newest: newer }, playingDialog('Update now', 'update')),

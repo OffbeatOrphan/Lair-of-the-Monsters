@@ -50,7 +50,7 @@ SEARCHES_OF_A_TITLE = {
 }
 # What one title can ask of an indexer at most, for the allowance check: its searches and the Walk's 30 grabs (#228).
 NEED_PER_TITLE = {'search': sum(SEARCHES_OF_A_TITLE.values()), 'download': 30}
-# the step lines a check keeps per visit (KaijuFlow's [KF-STEP]): each indexer page's answer, the search's filter count, the
+# the step lines a check keeps per visit (KaijuFlow's [KAIJU-STEP]): each indexer page's answer, the search's filter count, the
 # list going out, the Play-time check's, the play's
 KEPT_STEPS = ('indexer_page', 'list_filter', 'list', 'play_check', 'played', 'play_failed')
 
@@ -1024,7 +1024,8 @@ def render_report(check, outcomes):
                   f"too short for {'it' if len(no_length) == 1 else 'them'} was not looked for.", '']
     v = check.get('version')
     if v:  # #558: a check on a Version's image names it, its commit and both fingerprints
-        lines += [f"Version {v['version']}, commit {v['commit']}: KaijuFlow {v['kaijuflow']}, AltMount {v['altmount']}.", '']
+        image = v.get('codename_kaiju') or v.get('kaijuflow')  # a check before #757 saved it under the old name
+        lines += [f"Version {v['version']}, commit {v['commit']}: KaijuFlow {image}, AltMount {v['altmount']}.", '']
     if check.get('tvdb') == 'off':  # #399: a check may play without TVDB on purpose (testbed.py tvdb off)
         lines += ['TVDB was off for this check (testbed.py tvdb off): its plays looked titles up without TVDB; '
                   f'`{testbed.TVDB_ON}` puts the key back.', '']

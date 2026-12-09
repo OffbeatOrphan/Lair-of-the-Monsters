@@ -47,7 +47,7 @@ esac
 [ -d "$cwd" ] || die "no directory $cwd"
 cwd=$(cd "$cwd" && pwd -P)
 herdr agent get "$name" >/dev/null 2>&1 && die "an agent called $name already exists (herdr agent get $name)"
-if grep -qs '"name": "kaijuflow"' "$cwd/package.json" && [ -f "$cwd/ui/package-lock.json" ]; then
+if grep -qsE '"name": "(codename-kaiju|kaijuflow)"' "$cwd/package.json" && [ -f "$cwd/ui/package-lock.json" ]; then
   # one install per worktree at a time, looked at again once inside: `npm ci` deletes node_modules first, so only the
   # folder without packages gets it (npm writes .package-lock.json last)
   (cd "$cwd" && timeout 60 flock "$cwd" bash -c '

@@ -125,7 +125,7 @@ class CheckEndingTest(unittest.TestCase):
             def check_visit(self, kind, vid, pause_s, step=None):
                 answer = super().check_visit(kind, vid, pause_s, step)
                 if vid == 'tt0000003':
-                    self.log.append(f'{br.iso(self.clock)} [KF-STEP] ' + '{"step":"search","source":"NinjaCentral","ref":"'
+                    self.log.append(f'{br.iso(self.clock)} [KAIJU-STEP] ' + '{"step":"search","source":"NinjaCentral","ref":"'
                                     + vid + '","way":"name:main","results":[{"release":"Cut.Sho')
                 return answer
         cfg = check_cfg(self)

@@ -36,7 +36,7 @@ function StartButton({ what, version, kind, describedBy, loses = '' }: {
   const [asks, setAsks] = useState(false);
   const [wrong, setWrong] = useState<string>();
   const [busy, setBusy] = useState(false);
-  const instead = notBack ? 'Codename Kaiju is not back'
+  const instead = notBack ? 'Not back yet'
     : update?.phase === 'asks' ? 'Waiting for your answer above'
     : isUnderWay(update) ? 'An update is under way'
     : repair ? 'Repair updates first' : null;
