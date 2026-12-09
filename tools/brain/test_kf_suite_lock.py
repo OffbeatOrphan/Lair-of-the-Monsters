@@ -1,0 +1,207 @@
+"""Tests for `kf-suite-lock`'s remote slots (#773, point 0): a suite run goes to the test machine when it is free, else
+here. The real command runs with stand-ins for systemd and for `kf-remote-test` (no ssh), in a real git repo.
+
+    python3 -I -m unittest discover -s tools/brain -p 'test_kf_suite_lock.py'
+"""
+import os
+import re
+import subprocess
+import tempfile
+import time
+import unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+SYSTEMD_RUN = '''#!/usr/bin/env bash
+while [ "$1" != bash ]; do shift; done
+exec "$@"
+'''
+# Copies the real one (~/.local/bin/kf-remote-test). `--state`: one line of numbers (free slots, the VM's threads, load
+# and memory available, the host's load and memory available), or 75 when the machine does not answer.
+# `--if-free <commit> -- <command>`: 73 when all its slots are taken, 75 when it does not answer or the commit cannot be
+# sent, 70 when its checkout or npm ci failed, 255 when the connection was lost mid-run, else the command's own code.
+# ~/remote-state says which; ~/remote-numbers holds --state's line; every call is written to ~/remote-asked.
+FREE = 'slots=3 vmcpus=6 vmload=0.20 vmmem=18500 hostload=1.10 hostmem=9000'
+REMOTE = '''#!/usr/bin/env bash
+echo "$*" >> "$HOME/remote-asked"
+state=$(cat "$HOME/remote-state" 2>/dev/null || echo free)
+if [ "$1" = --state ]; then
+  case $state in
+    down) echo "kf-remote-test: the test machine does not answer" >&2; exit 75;;
+    slow) exec sleep 30;;
+  esac
+  cat "$HOME/remote-numbers" 2>/dev/null || echo '%s'
+  exit 0
+fi
+[ "$1" = --if-free ] && shift
+[ $# -ge 3 ] && [ "$2" = -- ] || exit 2
+case $state in
+  down|nosend) echo "kf-remote-test: could not send $1 to the VM" >&2; exit 75;;
+  taken) echo "kf-remote-test: all the test machine's slots are taken" >&2; exit 73;;
+  noci) echo "kf-remote-test: npm ci failed in the VM" >&2; exit 70;;
+  lost) echo "ran there, then lost"; echo "kf-remote-test: the connection to the VM was lost (exit 255)" >&2; exit 255;;
+esac
+echo "ran there: $3"
+exit "$(cat "$HOME/remote-code" 2>/dev/null || echo 0)"
+''' % FREE
+
+
+class SuiteLock(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.home = os.path.realpath(tmp.name)
+        # This computer's own kf-remote-test is never reached: only the stand-in's folder holds one.
+        path = [d for d in os.environ['PATH'].split(':') if d and not os.path.exists(os.path.join(d, 'kf-remote-test'))]
+        self.env = dict(os.environ, HOME=self.home, PATH=':'.join([f'{self.home}/bin', *path]), GIT_CONFIG_GLOBAL='/dev/null',
+                        **{f'GIT_{who}_{what}': 'test@example.invalid' for who in ('AUTHOR', 'COMMITTER') for what in ('NAME', 'EMAIL')})
+        self.env.pop('KF_REMOTE', None)
+        for name, text in (('systemd-run', SYSTEMD_RUN), ('journalctl', '#!/bin/sh\n'), ('kf-remote-test', REMOTE)):
+            os.chmod(self.write(f'bin/{name}', text), 0o755)
+        self.wt = f'{self.home}/code/wt'
+        # Each suite here says where it ran: `npm run <x>` runs the script below, on this computer.
+        self.write('code/wt/package.json', '{"scripts": {%s}}' % ', '.join(
+            f'"{s}": "echo ran here: {s}"' for s in ('check', 'check:brain', 'test:unit', 'test:a4', 'test:integration', 'live')))
+        self.git('init', '-q', '-b', 'work')
+        self.git('add', '-A')
+        self.git('commit', '-q', '-m', 'work')
+        self.sha = self.git('rev-parse', 'HEAD')
+
+    def write(self, path, text):
+        path = os.path.join(self.home, path)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, 'w') as f:
+            f.write(text)
+        return path
+
+    def git(self, *argv):
+        return subprocess.run(['git', *argv], cwd=self.wt, env=self.env, check=True, capture_output=True,
+                              text=True).stdout.strip()
+
+    def lock(self, command, env=None):
+        """The run, its output through files: the lock's sampler leaves a `sleep` holding a pipe for a while."""
+        with tempfile.TemporaryFile('w+') as out, tempfile.TemporaryFile('w+') as err:
+            code = subprocess.run([f'{HERE}/kf-suite-lock', command], env={**self.env, **(env or {})}, cwd=self.wt, stdout=out,
+                                  stderr=err).returncode
+            out.seek(0), err.seek(0)
+            return subprocess.CompletedProcess(command, code, out.read(), err.read())
+
+    def log(self):
+        with open(f'{self.home}/.local/share/kf-run/suite-runs.log') as f:
+            return [line.rstrip('\n').split('\t') for line in f]
+
+    def asked(self):
+        """What the test machine was asked since the last look."""
+        try:
+            with open(f'{self.home}/remote-asked') as f:
+                return f.read().splitlines()
+        except FileNotFoundError:
+            return []
+        finally:
+            if os.path.exists(f'{self.home}/remote-asked'):
+                os.remove(f'{self.home}/remote-asked')
+
+    def test_a_clean_commits_check_runs_on_the_free_test_machine(self):
+        run = self.lock('npm run check')
+        self.assertEqual((run.returncode, run.stdout, run.stderr), (0, 'ran there: npm run check\n', ''))
+        self.assertEqual(self.asked(), ['--state', f'--if-free {self.sha} -- npm run check'])
+        [row] = self.log()
+        self.assertEqual(len(row), 13)
+        self.assertEqual((row[1], row[4], row[9], row[-2], row[-1]), ('remote', '0', 'npm run check', 'remote', self.sha))
+
+    def test_the_suites_that_need_only_the_commit_go_there(self):
+        for command in ('npm run check', 'npm run check:brain', 'npm run test:unit', 'npm run test:a4', 'npm run test:integration',
+                        'npm run test:integration -- parity-altmount ui-setup'):
+            with self.subTest(command):
+                self.assertEqual(self.lock(command).stdout, f'ran there: {command}\n')
+
+    def test_a_red_run_there_is_red_and_not_run_again_here(self):
+        self.write('remote-code', '1')
+        run = self.lock('npm run test:a4')
+        self.assertEqual((run.returncode, run.stdout), (1, 'ran there: npm run test:a4\n'))
+        self.assertEqual([(r[4], r[-2]) for r in self.log()], [('1', 'remote')])
+
+    def here(self, command='npm run check', env=None, said=None):
+        """The run went to a local slot, logged so; `said`: the one line saying why, else none."""
+        run = self.lock(command, env)
+        self.assertEqual(run.returncode, 0, run.stderr)
+        self.assertIn(f'ran here: {re.search(r"npm +run ([a-z0-9:]+)", command)[1]}', run.stdout)
+        mine = [line for line in run.stderr.splitlines() if line.startswith('kf-suite-lock:')]
+        if said:
+            self.assertEqual(len(mine), 1, run.stderr)
+            self.assertIn(said, mine[0])
+        else:
+            self.assertEqual(mine, [])
+        row = self.log()[-1]
+        self.assertEqual((row[1], row[-2]), ('suite.lock', 'local'))
+        return row
+
+    def test_a_run_stays_here_when_the_test_machine_must_not_have_it(self):
+        with self.subTest('uncommitted changes: a remote run tests the commit only'):
+            self.write('code/wt/new.ts', 'x')
+            self.assertEqual(self.here()[-1], f'{self.sha}+dirty')
+            os.remove(f'{self.wt}/new.ts')
+        for command in ('npm run live', 'npm run check && touch ~/out.txt', 'npm run check; echo x', 'npm run check | tail -3',
+                        'npm run check:brain 2> ~/out.txt', 'npm run test:integration -- $(cat ~/kaijuflow-notes/x)',
+                        'cd . && npm run check', 'TEST_DIR=~/kaijuflow-test npm run test:a4', ' npm  run check'):
+            with self.subTest(f'not known to need only the commit: {command}'):
+                self.here(command)
+        with self.subTest('turned off for this run: KF_REMOTE=0'):
+            self.here(env={'KF_REMOTE': '0'})
+        with self.subTest('turned off by the owner: a file'):
+            off = self.write('.local/share/kf-run/remote.off', '')
+            self.here()
+            os.remove(off)
+        with self.subTest('no kf-remote-test on this computer'):
+            os.rename(f'{self.home}/bin/kf-remote-test', f'{self.home}/away')
+            try:
+                self.here()
+            finally:
+                os.rename(f'{self.home}/away', f'{self.home}/bin/kf-remote-test')
+        self.assertEqual(self.asked(), [])
+        with self.subTest('one known to need only the commit still goes'):
+            self.assertEqual(self.lock('npm run check').stdout, 'ran there: npm run check\n')
+
+    def test_a_busy_test_machine_sends_the_run_here(self):
+        def numbers(**change):
+            numbers = dict(item.split('=') for item in FREE.split())
+            self.write('remote-numbers', ' '.join(f'{k}={v}' for k, v in {**numbers, **change}.items()) + '\n')
+
+        for why, change, said in (
+                ('all 3 slots taken', dict(slots=0), 'all its slots are taken'),
+                ('other programs on the host: load 3.5', dict(hostload='4.50', vmload='1.00'), 'working hard'),
+                ('the VM short of 6G for a run', dict(vmmem=6000), 'short of memory'),
+                ('the host low on memory', dict(hostmem=1500), 'short of memory')):
+            with self.subTest(why):
+                numbers(**change)
+                self.here(said=said)
+                self.assertEqual(self.asked(), ['--state'])
+        for why, change in (('load 3 from other programs is not too much', dict(hostload='3.95', vmload='0.95')),
+                            ("the VM's own runs do not count", dict(hostload='8.50', vmload='5.60', vmmem=7000)),
+                            ('nor do more threads waiting in the VM than it has', dict(hostload='7.00', vmload='14.00')),
+                            ('one slot left', dict(slots=1))):
+            with self.subTest(why):
+                numbers(**change)
+                self.assertEqual(self.lock('npm run check').stdout, 'ran there: npm run check\n')
+                self.assertEqual(len(self.asked()), 2)
+        os.remove(f'{self.home}/remote-numbers')
+        with self.subTest('no answer'):
+            self.write('remote-state', 'down')
+            self.here(said='does not answer')
+            self.assertEqual(self.asked(), ['--state'])
+        with self.subTest('no answer within 5 s'):
+            self.write('remote-state', 'slow')
+            took = time.time()
+            self.here(said='no answer within 5 s')
+            self.assertLess(time.time() - took, 12)
+
+    def test_a_run_that_cannot_start_there_runs_here(self):
+        for state, said in (('taken', 'all its slots were taken'), ('nosend', 'could not start'), ('noci', 'could not start'),
+                            ('lost', 'connection was lost')):
+            with self.subTest(state):
+                self.write('remote-state', state)
+                self.here(said=said)
+                self.assertEqual(self.asked(), ['--state', f'--if-free {self.sha} -- npm run check'])
+
+
+if __name__ == '__main__':
+    unittest.main()
