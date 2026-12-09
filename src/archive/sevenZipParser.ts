@@ -265,13 +265,15 @@ export async function download7zEndMetadata(
                       packedData = null;
                     } else {
                       packedData = decrypt7zAES(packedData, key, encInfo.aesProps.iv);
-                      // Sanity-check the decrypted plaintext: 7z metadata always
-                      // starts with 0x01 (kHeader). A different first byte means
-                      // the key is wrong — bail before LZMA emits "invalid
-                      // distance" which would falsely implicate the decoder.
-                      if (packedData.length === 0 || packedData[0] !== 0x01) {
+                      // Sanity-check the decrypted bytes against what the next step
+                      // expects: LZMA data starts with 0x00; a header not packed
+                      // with 0x01 (kHeader) or 0x17 (kEncodedHeader). A different
+                      // first byte means the key is wrong — bail before LZMA emits
+                      // "invalid distance" which would falsely implicate the decoder.
+                      const expected = encInfo.codecType === 'none' ? [0x01, 0x17] : [0x00];
+                      if (packedData.length === 0 || !expected.includes(packedData[0])) {
                         const firstHex = packedData.length > 0 ? packedData[0].toString(16).padStart(2, '0') : '--';
-                        console.warn(`  [7z] AES decrypt produced first-byte 0x${firstHex}, expected 0x01 — likely wrong password`);
+                        console.warn(`  [7z] AES decrypt produced first-byte 0x${firstHex}, expected ${expected.map(b => `0x${b.toString(16).padStart(2, '0')}`).join(' or ')} — likely wrong password`);
                         packedData = null;
                       } else {
                         console.log(`  [7z] AES decrypted (${encInfo.aesProps.numCyclesPower} cycles, ${packedData.length}B plaintext)`);

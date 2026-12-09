@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Rebuilds the archive fixtures for tests/unit/health-pass-rule.test.ts (RAR4 sets that pass).
-# Real archives from 7-Zip (p7zip 16.02), RAR 7.23 for RAR5 and RAR 6.24 for
+# Real archives from 7-Zip (p7zip 16.02; the locked-*.7z from 7-Zip 26.00), RAR 7.23 for RAR5 and RAR 6.24 for
 # RAR4 (RAR 7 no longer writes RAR4; both from rarlab.com, looked for under
 # ~/.local/share/rarlab, or set RAR / RAR4) and Info-ZIP, holding a small
 # made-up "Movie.mkv", and a real pack's 8 episode names in its folder (made-up bytes; the
@@ -42,6 +42,10 @@ here=$PWD
   7z a -bd -mx5 "$here/compressed.7z" Movie.mkv                     # LZMA2
   7z a -bd -mx0 -psecret "$here/encrypted.7z" Movie.mkv             # Copy + AES, names readable
   7z a -bd -mx0 -psecret -mhe=on "$here/encrypted-names.7z" Movie.mkv # AES header too
+  # Locked 7z, the end header encrypted (made with 7-Zip 26.00; two files, so 7-Zip packs the header unless told not to):
+  7z a -bd -mx0 -psecret -mhe=on "$here/locked-packed-header.7z" Movie.mkv Extra01.txt             # AES + LZMA header
+  7z a -bd -mx0 -psecret -mhe=on -mhc=off "$here/locked-plain-header.7z" Movie.mkv Extra01.txt     # AES-only header
+  7z a -bd -mx5 -psecret -mhe=on "$here/locked-compressed.7z" Packable.mkv Extra01.txt             # LZMA2 + AES
   7z a -bd -mx0 "$here/nested.7z" Movie.rar                         # an archive inside
   7z a -bd -mx0 -v1k "$here/soul-mate-bloom.7z" "$bloom"           # Copy, split, a folder of 8 episodes
   7z a -bd -mx0 "$here/rent-a-girlfriend-extras.7z" Extras         # Copy, one file: a folder of 2 extras
