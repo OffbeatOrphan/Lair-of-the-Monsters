@@ -55,6 +55,7 @@ class SuiteLock(unittest.TestCase):
         self.env = dict(os.environ, HOME=self.home, PATH=':'.join([f'{self.home}/bin', *path]), GIT_CONFIG_GLOBAL='/dev/null',
                         **{f'GIT_{who}_{what}': 'test@example.invalid' for who in ('AUTHOR', 'COMMITTER') for what in ('NAME', 'EMAIL')})
         self.env.pop('KF_REMOTE', None)
+        self.env['KF_RESULTS'] = '0'  # the same version runs again and again here; the kept answers' own tests turn it on
         for name, text in (('systemd-run', SYSTEMD_RUN), ('journalctl', '#!/bin/sh\n'), ('kf-remote-test', REMOTE)):
             os.chmod(self.write(f'bin/{name}', text), 0o755)
         self.wt = f'{self.home}/code/wt'
@@ -201,6 +202,37 @@ class SuiteLock(unittest.TestCase):
                 self.write('remote-state', state)
                 self.here(said=said)
                 self.assertEqual(self.asked(), ['--state', f'--if-free {self.sha} -- npm run check'])
+
+    # Kept answers (#793): a pass is kept by the version it tested (the commit's files plus the command), and a later run
+    # of the same version reads it instead of running again. Runs go to the test machine unless KF_REMOTE=0 says here.
+
+    def read(self, command='npm run check', env=None):
+        """The run answered from what was kept: one line, nothing run anywhere, a `read` line in the log."""
+        run = self.lock(command, {'KF_RESULTS': '1', **(env or {})})
+        self.assertEqual(run.returncode, 0, run.stderr)
+        self.assertNotIn('ran ', run.stdout)
+        self.assertEqual(self.asked(), [])
+        [said] = run.stdout.splitlines()
+        row = self.log()[-1]
+        self.assertEqual((row[1], row[4], row[9], row[-2], row[-1]), ('read', '0', command, 'read', self.git('rev-parse', 'HEAD')))
+        self.assertEqual(len(row), 13)
+        return said
+
+    def test_the_second_run_of_a_version_reads_the_first_ones_pass(self):
+        for env, where in (({}, 'on the test machine'), ({'KF_REMOTE': '0'}, 'on this computer')):
+            with self.subTest(where):
+                self.write(f'code/wt/{where}.txt', where)  # a new version
+                self.git('add', '-A')
+                self.git('commit', '-q', '-m', where)
+                self.lock('npm run check', env)
+                self.asked()
+                said = self.read(env=env)
+                self.assertIn(f"npm run check passed on {self.git('rev-parse', '--short', 'HEAD')}", said)
+                self.assertIn(where, said)
+                self.assertRegex(said, r' at \d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ')
+                out = re.search(r'its output: (\S+\.gz)', said)[1]
+                self.assertIn(f"ran {'there' if env == {} else 'here'}: ", subprocess.run(['zcat', out], capture_output=True,
+                                                                                          text=True).stdout)
 
 
 if __name__ == '__main__':
