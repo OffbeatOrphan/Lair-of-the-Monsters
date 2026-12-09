@@ -63,7 +63,7 @@ test('in doubt it runs: no base, a base git does not know, no changed file', () 
   assert.equal(neededAfter(() => {}), 'yes');
 });
 
-test('the suites borrow no file of the workshop or of what publishes a Version, whose changes skip them', () => {
+test('the suites borrow no file of the brain tools or of what publishes a Version, whose changes skip them', () => {
   for (const script of ['in-namespace.sh', 'run-ci.sh']) {
     const borrowed = readFileSync(join(REPO, 'tests/integration', script), 'utf8').match(/(?:tools\/brain|release)\/[\w./-]+/g) ?? [];
     assert.deepEqual(borrowed, [], script);

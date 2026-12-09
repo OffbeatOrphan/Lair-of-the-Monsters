@@ -389,8 +389,8 @@ def _runs_publishing_workflow(words):
                                or os.path.basename(workflow[0]) in PUBLISHING_WORKFLOW_FILES)
 
 
-# KaijuFlow's image (versionfile.IMAGE, the app's; written out, so that the guard works with no app beside it: without it
-# python stops and Claude Code lets the command through), by any registry spelling and in any letter case: the publishing workflow is
+# KaijuFlow's image (release/versionfile.py's IMAGE, written out: a guard that cannot start lets every command through, so it
+# needs no file of the app's), by any registry spelling and in any letter case: the publishing workflow is
 # the only one that pushes it (spec #554, story 43), so a push from this machine never replaces a published number's image.
 KAIJUFLOW_IMAGE = re.compile(r'(?<![\w.-])(?:(?:ghcr\.io|(?:index\.)?docker\.io)/)?'
                              + 'reyespascal/kaijuflow' + r'(?![\w.-]|/)', re.I)

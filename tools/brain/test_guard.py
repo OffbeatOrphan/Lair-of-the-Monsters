@@ -579,7 +579,7 @@ class PublishVersionTest(GuardCase):
 
     def test_the_guard_knows_the_image_by_its_real_name(self):
         with open(os.path.join(HERE, '..', '..', 'release', 'versionfile.py')) as f:
-            image = re.search(r"^IMAGE = '(.+)'$", f.read(), re.M)[1]
+            image = re.search(r"^IMAGE = '(.+?)'", f.read(), re.M)[1]
         self.assert_refused((f'docker push {image}:0.1.0',))
 
     def test_the_guard_starts_without_the_apps_files(self):
