@@ -21,6 +21,7 @@ import unittest.mock
 
 import common
 import guard
+import mainguard
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PAYLOADS = os.path.join(HERE, 'fixtures', '2026-11-15-hook-payloads')
@@ -54,6 +55,9 @@ class GuardCase(unittest.TestCase):
         default = unittest.mock.patch.object(common, 'DEFAULT_TEST_DIR', self.td)
         default.start()
         self.addCleanup(default.stop)
+        github = unittest.mock.patch.object(mainguard.Main, 'github', return_value=(None, False))  # asks nobody: test_mainguard.py
+        github.start()
+        self.addCleanup(github.stop)
 
     def bash(self, command):
         return guard.refusal('Bash', {'command': command})
@@ -583,10 +587,10 @@ class PublishVersionTest(GuardCase):
         self.assert_refused((f'docker push {image}:0.1.0',))
 
     def test_the_guard_starts_without_the_apps_files(self):
-        """A guard that could not start would let every command through, so it needs only its own three files."""
+        """A guard that could not start would let every command through, so it needs only its own four files."""
         alone = os.path.join(self.home, 'alone')
         os.makedirs(alone)
-        for name in ('guard.py', 'common.py', 'shellread.py'):
+        for name in ('guard.py', 'common.py', 'mainguard.py', 'shellread.py'):
             shutil.copy(os.path.join(HERE, name), alone)
         for command, code in (('git push --tags', 2), ('git status', 0)):
             r = subprocess.run([sys.executable, '-I', os.path.join(alone, 'guard.py')], capture_output=True, text=True,

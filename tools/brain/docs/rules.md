@@ -186,10 +186,10 @@ A command of the replayed Recording, archived by #273, runs only when the owner 
 
 ### The test commands
 
-Briefs and merge checks run `npm run check` (CI's command), `npm run test:a4` and only the integration suites that fit the change (`npm run test:integration -- <suite> ...`), and the full integration run is GitHub's Big app test, which main's lock asks for before any merge and which a change to only notes, rules or brain tools skips.
+Briefs and merge checks run `npm run check` (CI's command), `npm run test:a4` and only the integration suites that fit the change (`npm run test:integration -- <suite> ...`), and the full integration run is GitHub's Big app test, which main's lock asks for before any merge and which a change to only notes, rules or brain tools skips; once the repo is private, where that lock is not free, `kf-merge` runs all three in full on the exact commit before every merge.
 
 - **Why:** "I don't want things to break, but I also don't want to do tests for no reason." (owner, 2026-12-06, then "sounds good" to one full run, on GitHub, with the lock; #514: the full run took 11 to 15 minutes on the laptop and again on GitHub, for every change). Before: "Do all 7" (owner, 2026-12-01, the retro of #323): fix323-core's change broke two A4 cases that only PR #343's CI caught, since no brief named `test:a4`; plain `tsc` skips the test files; CI runs `npm run check`.
-- **Enforced by:** GitHub's lock on main (branch protection: `Small tests`, `A4 test` and each `Big app test` lane must pass); `scripts/big-test.mjs` (`tests/unit/big-test.test.ts`); which suites fit: by hand.
+- **Enforced by:** GitHub's lock on main (branch protection: `Small tests`, `A4 test` and each `Big app test` lane must pass); `scripts/big-test.mjs` (`tests/unit/big-test.test.ts`); once the repo is private: `kf-merge` (`test_kf_merge.py`); which suites fit: by hand.
 
 ### The test runners' conditions
 
@@ -314,10 +314,10 @@ Before a behaviour change goes into a ticket or to the owner, it is checked in t
 
 ### Every pushed PR is watched, and plan PRs merge on green
 
-CI state is read with `prwatch.py`: right after a push `prwatch.py <n>` runs in the background on the pushed commit (`--sha <commit>`, or run from a checkout of the PR's branch, #392), and on GREEN a PR the plan names is merged at once (`gh pr merge <n> --merge`) and the owner told in one line, on RED fixed or reported.
+CI state is read with `prwatch.py`: right after a push `prwatch.py <n>` runs in the background on the pushed commit (`--sha <commit>`, or run from a checkout of the PR's branch, #392), and on GREEN a PR the plan names is merged at once (`gh pr merge <n> --merge`) and the owner told in one line, on RED fixed or reported; once the repo is private, `kf-merge <n>` in the background tests and merges it instead, and is the only way onto main.
 
 - **Why:** "if its not a fail why say it", then "can we make that permanent" (owner, 2026-12-06, #683: `gh pr checks` ends in an error while a check still runs); "make sure it knows when things are ready to merge i had to ask" (owner, 2026-11-23); "dont even wait for me to say go to merge just do it if green and part of plan" (owner, 2026-11-20); on 2026-12-02, in a GitHub outage, `gh api .../actions/runs?head_sha=...` showed 0 runs while the PR's check runs had passed, and PR #394 was closed and reopened for nothing (retro of #394).
-- **Enforced by:** `prwatch.py` (`test_prwatch.py`); the guard refuses CI read by commit and `gh pr checks` (one look: `prwatch.py <n> --now`) (`test_guard.py`, `CiStateTest`).
+- **Enforced by:** `prwatch.py` (`test_prwatch.py`); the guard refuses CI read by commit and `gh pr checks` (one look: `prwatch.py <n> --now`) (`test_guard.py`, `CiStateTest`), and every way onto a private main but `kf-merge` (`mainguard.py`, `test_mainguard.py`).
 
 ### Merging into an integration branch
 
