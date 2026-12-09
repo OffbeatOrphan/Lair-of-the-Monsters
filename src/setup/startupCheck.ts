@@ -15,8 +15,10 @@
  * up, so AltMount is asked again (after 1 s, then twice as long each time, at most 15 s apart) until it is reached or
  * for ATTEMPT_FOR_MS; the file is rewritten after each try. The provider is tried again the same way (#616: a short
  * network fault, or a provider still counting the old AltMount's connections, must not undo a good update), except a
- * username or password it rejected, which is sent once. So "failed" can still become "logged in". The file is written
- * whole or not at all (a new file renamed over the old), and a failed write is said in the log, never ending KaijuFlow.
+ * username or password it rejected, which is sent once; or once more after REJECTED_AGAIN_MS, when its words do not say
+ * that the login is wrong ("481 Already logged in"). No more than that: a provider could lock the account. So "failed"
+ * can still become "logged in". The file is written whole or not at all (a new file renamed over the old), and a failed
+ * write is said in the log, never ending KaijuFlow.
  */
 
 import fs from 'node:fs';
@@ -26,6 +28,8 @@ import type { LoginResult, UsenetLogin } from '../health/usenetLoginTest.js';
 export const STARTUP_CHECK_FILE_NAME = 'startup-check.json';
 /** How long AltMount and the provider are asked again after a start: past the helper's own wait (about 3 minutes, spec #574 step 8). */
 export const ATTEMPT_FOR_MS = 5 * 60_000;
+/** Time for a provider to let go of the old AltMount's connections, within the helper's wait. */
+const REJECTED_AGAIN_MS = 60_000;
 const FIRST_RETRY_MS = 1_000;
 const MAX_RETRY_MS = 15_000;
 
@@ -64,12 +68,15 @@ export function startStartupCheck(deps: StartupCheckDeps): Promise<void> {
   const startedAt = new Date();
 
   const askAltmount = () => deps.altmount().catch(err => ({ ok: false, message: words(err) }));
-  /** One login: what the file says of it, and whether it stands (no later try changes it). */
-  const tryProvider = async (): Promise<{ stands: boolean; part: Pick<StartupCheckFile, 'provider' | 'providerDetail'> }> => {
+  let rejectedBefore = false;
+  /** One login: what the file says of it, whether it stands (no later try changes it), and when it may be tried again. */
+  const tryProvider = async (): Promise<{ stands: boolean; notBefore: number; part: Pick<StartupCheckFile, 'provider' | 'providerDetail'> }> => {
     const login = deps.providerLogin();
-    if (!login) return { stands: true, part: { provider: 'not set up' } };
+    if (!login) return { stands: true, notBefore: 0, part: { provider: 'not set up' } };
     const r: LoginResult = await deps.testLogin(login).catch(err => ({ ok: false, message: words(err) }));
-    return { stands: r.ok || r.rejected === true, part: { provider: r.ok ? 'logged in' : 'failed', providerDetail: r.message } };
+    const onceMore = r.rejected === true && r.unclear === true && !rejectedBefore;
+    rejectedBefore ||= r.rejected === true;
+    return { stands: r.ok || (r.rejected === true && !onceMore), notBefore: onceMore ? Date.now() + REJECTED_AGAIN_MS : 0, part: { provider: r.ok ? 'logged in' : 'failed', providerDetail: r.message } };
   };
 
   let writeFailed = '';
@@ -106,7 +113,7 @@ export function startStartupCheck(deps: StartupCheckDeps): Promise<void> {
       }
       await new Promise(r => setTimeout(r, wait).unref());
       wait = Math.min(MAX_RETRY_MS, wait * 2);
-      [altmount, provider] = await Promise.all([altmount.ok ? altmount : askAltmount(), provider.stands ? provider : tryProvider()]);
+      [altmount, provider] = await Promise.all([altmount.ok ? altmount : askAltmount(), provider.stands || Date.now() < provider.notBefore ? provider : tryProvider()]);
     }
   })();
 }

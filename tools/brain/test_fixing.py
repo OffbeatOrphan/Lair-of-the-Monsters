@@ -17,7 +17,8 @@ import casebook
 import diagnosis
 import fixing
 from test_evidence import run_failed_check
-from test_diagnosis import DEAD_PACK, HHWEB, INDEXER_DOWN, READ_ERROR, casebook_copy, stored_check
+from test_diagnosis import (CASUALTY, DEAD_PACK, HHWEB, INDEXER_DOWN, READ_ERROR, SPARTACUS, casebook_copy, renamed,
+                            stored_check)
 from test_quickcheck import read
 from test_settings import tempdir
 
@@ -97,6 +98,17 @@ class FrozenPlayTicketTest(unittest.TestCase):
         self.assertIn('the play froze while watched, so the Drill-down watches it as the full check does (--full)', text)
 
 
+class RightEpisodeUnderASubtitleTest(unittest.TestCase):
+    def test_it_files_no_ticket_and_its_new_case_log_starts_the_diagnosing_agent(self):
+        root, run_dir = stored_check(self, plays=(renamed(self, CASUALTY, *SPARTACUS),))
+        tracker, started = FakeTracker(), []
+        summary = diagnosis.after_check(run_dir, root, book=casebook_copy(self), tracker=tracker,
+                                        cases=os.path.join(tempdir(self), 'cases'),
+                                        agent=lambda cases, ids, run: started.append(ids) or 'started')
+        self.assertEqual((tracker.filed, summary['fixes'], summary['counts']['unexplained']), ([], [], 1))
+        self.assertEqual(([c['status'] for c in summary['cases']], started), (['open'], [[summary['cases'][0]['id']]]))
+
+
 class ProvedKaijuFlowCauseTest(unittest.TestCase):
     def setUp(self):
         self.book = casebook_copy(self)
@@ -143,6 +155,10 @@ class ProvedKaijuFlowCauseTest(unittest.TestCase):
         self.assertEqual(tracker.filed, [])
         t = fixes(summary)['unscramble-read-error']['ticket']
         self.assertEqual((t['filed'], t['already']), ('#299', True))
+        # that ticket gets what this check found (#680); `diagnosis.py fix` run again finds the ticket it filed with this text
+        self.assertIn('- unscramble-read-error (KaijuFlow): fix ticket #299 is open already: add the text of '
+                      "`fix-tickets/unscramble-read-error.md` (in this check's folder) to it as a comment, unless it has that "
+                      'text already.\n', '\n'.join(diagnosis.report_section(summary)))
 
     def test_a_ticket_that_may_be_the_same_is_shown_and_nothing_filed(self):
         """A bug filed by hand before its Casebook entry names the release, the entry or the Case log, not the title's
@@ -161,9 +177,12 @@ class ProvedKaijuFlowCauseTest(unittest.TestCase):
                     f.write(entry)
                 t = fixes(summary)['unscramble-read-error']['ticket']
                 self.assertEqual((tracker.filed, t['filed'], t['twin']), ([], None, {'ref': '#461', 'name': name}))
+                # the old ticket gets what this check found (#680), and it may have closed since the check looked
                 self.assertIn(f'- unscramble-read-error (KaijuFlow): not filed: #461 may be the same (it names `{name}`). If '
-                              'it is, end its title with `(Casebook unscramble-read-error)`; if not, file '
-                              '`fix-tickets/unscramble-read-error.md`.', '\n'.join(diagnosis.report_section(summary)))
+                              'it is the same bug, end its title with `(Casebook unscramble-read-error)` and add the text of '
+                              "`fix-tickets/unscramble-read-error.md` (in this check's folder) to it as a comment; if #461 is "
+                              'closed by now, reopen it first, or file that text as a new ticket instead. If it is another '
+                              'bug, file that text as a new ticket.\n', '\n'.join(diagnosis.report_section(summary)))
                 diagnosis.record(run_dir, self.book)
                 self.assertEqual(casebook.read_entry(path)[0]['status'], 'open', 'a ticket that only may be it is no fix')
 

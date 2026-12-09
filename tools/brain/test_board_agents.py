@@ -331,7 +331,7 @@ class ActivityFromRecords(unittest.TestCase):
 
     def test_each_agent_its_status_and_progress(self):
         got = {a['name']: a for a in self.gather()}
-        self.assertEqual(list(got), ['build-812', 'review-831', 'build-801', 'notes-tidy'])
+        self.assertEqual(list(got), ['build-812', 'review-831', 'build-801', 'notes-tidy', 'lead-7'])
         self.assertEqual(got['build-812']['status'], 'working')
         self.assertEqual(got['build-812']['ticket'], 812)
         self.assertEqual(got['build-812']['progress']['last'], 'Slice 2 of 4: the refill test passes')
@@ -383,10 +383,8 @@ class ActivityFromRecords(unittest.TestCase):
         ba.gather(ctx)
         self.assertEqual(asked, ['report-801.md', 'fixup.md'])
 
-    def test_another_projects_session_and_the_lead_are_left_out(self):
-        names = [a['name'] for a in self.gather()]
-        self.assertNotIn('other-1', names)
-        self.assertNotIn('lead-7', names)  # no "this session" row: the objective already says it
+    def test_another_projects_session_is_left_out(self):
+        self.assertNotIn('other-1', [a['name'] for a in self.gather()])
 
     def test_the_word_done_is_not_believed(self):
         # #620: build-801's report ends in DONE; what the board says is what kf-wait-agent (#607) found
@@ -428,13 +426,13 @@ class ActivityFromRecords(unittest.TestCase):
         ba.gather(ctx)
         self.assertEqual(asked, ['build-801'])
 
-    def test_every_other_lead_has_a_row_with_what_it_says(self):
+    def test_every_lead_has_a_row_with_what_it_says(self):
         self.listing['result']['agents'].append(herdr('lead-8', 'idle', self.main, 'Leading #801'))
-        leads = [{'session': 'lead-7', 'doing': 'Leading'},
+        leads = [{'session': 'lead-7', 'doing': 'Testing the button', 'ticket': 800, 'at': '2026-12-03T02:14:00Z'},
                  {'session': 'lead-8', 'doing': 'Merging the cache', 'ticket': 801, 'at': '2026-12-03T01:14:00Z'}]
         self.lead = {board_now: ({'now': leads[0], 'leads': leads}, 0)}
         got = {a['name']: a for a in self.gather()}
-        self.assertNotIn('lead-7', got)
+        self.assertEqual((got['lead-7']['status'], got['lead-7']['doing']), ('working', 'Testing the button'))  # the newest too
         self.assertEqual((got['lead-8']['status'], got['lead-8']['ticket']), ('leading', None))  # board_who reads its now-file
         html = ba.section({'agents': [got['lead-8']], 'taken': '2026-12-03T02:14:00Z'})
         self.assertIn('Merging the cache<span class="hint">Said 1 h ago</span>', html)

@@ -139,6 +139,31 @@ try {
     await row('Refusing indexer').getByText('Incorrect user credentials').waitFor();
   });
 
+  // axe does not measure borders (#679).
+  await check('a switched-off switch in a failing indexer\'s row has an edge of at least 3:1 on the row, light and dark', async () => {
+    const edge = (name) => row(name).getByRole('switch', { name: `${name} as a backup` }).evaluate((sw) => {
+      const rgb = (c) => c.match(/^rgb\((\d+), (\d+), (\d+)\)$/).slice(1).map(Number);
+      const light = (c) => rgb(c).map((v) => v / 255).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4))
+        .reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i], 0);
+      const colour = getComputedStyle(sw).borderTopColor, on = getComputedStyle(sw.closest('li')).backgroundColor;
+      if (sw.getAttribute('aria-checked') !== 'false') throw new Error('the switch is on');
+      return { colour, on, ratio: on === 'rgba(0, 0, 0, 0)' ? null : (Math.max(light(colour), light(on)) + 0.05) / (Math.min(light(colour), light(on)) + 0.05) };
+    });
+    const faint = [];
+    for (const [colorScheme, rowColour, usualEdge] of [['light', 'rgb(253, 235, 239)', 'rgb(139, 141, 152)'], ['dark', 'rgb(41, 33, 37)', 'rgb(107, 113, 123)']]) {
+      await page.emulateMedia({ colorScheme });
+      await page.reload(); // the colours at rest, not on their way from the other theme
+      await row('Refusing indexer').getByText('Incorrect user credentials').waitFor();
+      const failing = await edge('Refusing indexer');
+      assert.equal(failing.on, rowColour, `${colorScheme}: the failing row's own colour`);
+      if (failing.ratio < 3) faint.push(`${colorScheme}: ${failing.colour} on ${failing.on} is ${failing.ratio.toFixed(2)}:1`);
+      if (colorScheme === 'dark') assert.equal(failing.colour, usualEdge, 'dark: the failing row keeps the usual edge');
+      assert.equal((await edge('Limits indexer')).colour, usualEdge, `${colorScheme}: another row keeps the usual edge`);
+    }
+    await page.emulateMedia({ colorScheme: 'light' });
+    assert.deepEqual(faint, []);
+  });
+
   await check('used today: what the indexer reports in a search reply shows as searches and downloads of its limits', async () => {
     await row('Limits indexer').getByText('Not reported').waitFor();
     const r = await fetch(`${base}/${user.manifestKey}/stream/movie/tt0133093.json`, { signal: AbortSignal.timeout(60_000) });

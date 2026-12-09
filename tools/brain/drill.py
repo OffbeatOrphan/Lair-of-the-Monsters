@@ -11,7 +11,8 @@ confirming recipe of Clues runs on every failure of the drill's play (diagnosis.
 
 - **proved fixed**: the title played with no failure (no fail, no Regeneration, no slow play), or, for an entry whose fix's
   acceptance counts nothing to play as a pass (`accepts: nothing to play`, #362), its only failure was nothing to play,
-  every Source failing its check (no failed import, no Regeneration, no check miss, no slow play);
+  every Source failing its check (no failed import, no Regeneration, no check miss, no slow play), or, for one whose fix
+  is meant to leave the list empty (`accepts: no Source listed`, #469), a list that held no Source, every search answered;
 - **reopened**: a failure appeared, its cause proved again by the recipe, or a new one (a fix that moved the problem
   does not count);
 - **not marked**: the entry has no fix to prove (`fix: none yet`), or no confirming test that runs (`proved fixed` and
@@ -42,8 +43,10 @@ import clues  # noqa: E402
 import diagnosis  # noqa: E402
 import evidence  # noqa: E402
 import pool  # noqa: E402
+import searchrecord  # noqa: E402
 
 KIND = checkkinds.DRILL  # the check's kind, in its meta.json, its evidence folder and its report
+EMPTY_LIST = re.compile(r'the list held no Source: .* and its filters kept none')  # quickcheck._empty_list's, no indexer silent
 EPISODE = re.compile(r'^S(\d{1,3})E(\d{1,4})$', re.I)
 IMDB = re.compile(r'^tt\d+$')
 PROOF = ('proved fixed', 'reopened')
@@ -190,15 +193,32 @@ def runnable(fields, library):
     return confirm != casebook.NO_EVIDENCE and all(c['clue'] in library for c in confirm)
 
 
-def _only_nothing_to_play(ev, fails):
-    """Whether the play's only failure is nothing to play because every Source failed its check (#362): no Source
-    failed after its check (no failed AltMount import), no Regeneration, no check miss, no slow play, and Sources were
-    looked at (indexers down searched nothing, which proves no fix)."""
+def _searched_whole(ev, run_dir):
+    """Whether every search of the play got a real answer: each of KaijuFlow's page lines ok, and each search in the
+    drill's request log a list of results (None for a timeout, an HTTP error, or an error or web page sent as HTTP 200)."""
+    pages = [s for s in ev.steps if s.get('step') == 'indexer_page']
+    asked = [r for r in searchrecord.read_requests(os.path.join(run_dir, searchrecord.ANSWERS, searchrecord.REQUESTS))
+             if r.get('kind') == 'search']
+    return (bool(pages) and all(s.get('ok') for s in pages)
+            and bool(asked) and all(r.get('results') is not None for r in asked))
+
+
+def _accepted(accepts, ev, fails, said, run_dir):
+    """Whether the play's only failure is the nothing to play the entry's `accepts` counts as a pass: no Source failed
+    after its check (no failed AltMount import), no Regeneration, no check miss, no slow play, and for `nothing to play`
+    (#362) Sources were looked at and every one failed its check, for `no Source listed` (#469) the list held none,
+    every search got a real answer (a failed one may be why the list is empty, which proves no fix), and Diagnosis
+    (`said`) proved no KaijuFlow cause on it, such as a release its search missed."""
     o = ev.meta.get('outcome') or {}
-    return (len(fails) == 1 and fails[0]['kind'] == 'nothing to play' and fails[0]['release'] is None
-            and not any(f.get('failed') in ('play', 'import') for f in ev.meta.get('failed_sources') or [])
-            and not br.judged_regenerations(o) and not o.get('check_misses') and not o.get('slow')
-            and bool(o.get('checked')) and not any(c.get('ok') for c in o['checked']))
+    alone = (len(fails) == 1 and fails[0]['kind'] == 'nothing to play' and fails[0]['release'] is None
+             and not any(f.get('failed') in ('play', 'import') for f in ev.meta.get('failed_sources') or [])
+             and not br.judged_regenerations(o) and not o.get('check_misses') and not o.get('slow'))
+    checked = o.get('checked') or []
+    if accepts == 'no Source listed':
+        missed = any(lead.get('result') == 'proved' and lead.get('whose') == 'KaijuFlow' for f in said for lead in f.get('leads') or [])
+        return (alone and not checked and not missed and bool(EMPTY_LIST.fullmatch(o.get('why') or ''))
+                and _searched_whole(ev, run_dir))
+    return alone and accepts == 'nothing to play' and bool(checked) and not any(c.get('ok') for c in checked)
 
 
 def mark(run_dir, suspected, book=None, library=None, no_proof=None):
@@ -249,7 +269,7 @@ def mark(run_dir, suspected, book=None, library=None, no_proof=None):
                 why = (f"its cause was proved again on {proved['release'] or 'the play'} by Clues "
                        f"{', '.join(c['clue'] for c in proved['clues'])} ({rel})")
                 would = 'reopened'
-            elif fields.get('accepts') == 'nothing to play' and _only_nothing_to_play(ev, fails):
+            elif _accepted(fields.get('accepts'), ev, fails, said, run_dir):
                 would, why = 'proved fixed', (f"{out['label']} had nothing to play ({fails[0]['reason']}), accepted by "
                                               f"{s['entry']}'s acceptance ({rel})")
             else:

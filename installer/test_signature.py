@@ -6,6 +6,8 @@ gives rescue.py's text with throwaway keys in place of the owner's, to be writte
     python3 -I -m unittest discover -s installer -p 'test_signature.py'
 """
 import base64
+import contextlib
+import io
 import os
 import re
 import shutil
@@ -116,6 +118,20 @@ class CheckTest(unittest.TestCase):
         env = {'PATH': self.folder + ':/usr/bin:/bin', 'OPENSSL_CONF': '/nowhere'}
         self.refused(VERSION_FILE, self.stranger.sign(VERSION_FILE), env=env)
         self.assertEqual(self.check(VERSION_FILE, self.main.sign(VERSION_FILE), env=env).returncode, 0)
+
+    def test_an_openssl_that_cannot_check_is_said_and_not_called_a_wrong_signature(self):
+        """OpenSSL 1.1.1, as on Ubuntu 20.04, knows no -rawin."""
+        for version, words in (('OpenSSL 1.1.1f  31 Mar 2020', 'Not checked'), ('OpenSSL 3.0.13 30 Jan 2024', 'Not signed')):
+            old = os.path.join(self.folder, 'old-openssl')
+            with open(old, 'w') as f:
+                f.write(f'#!/bin/sh\n[ "$1" = version ] && echo "{version}" && exit 0\necho "unknown option" >&2\nexit 1\n')
+            os.chmod(old, 0o755)
+            with mock.patch.object(rescue, 'OPENSSL', old), contextlib.redirect_stderr(io.StringIO()) as said:
+                for name in ('version', 'sig'):
+                    with open(os.path.join(self.folder, name), 'wb') as f:
+                        f.write(b'x' * 64)
+                self.assertEqual(rescue.check(*(os.path.join(self.folder, n) for n in ('version', 'sig'))), 1)
+            self.assertIn(words, said.getvalue())
 
     def test_without_its_two_files_it_refuses(self):
         for args in ([], ['check'], ['check', 'version'], ['check', 'a', 'b', 'c'], ['what']):

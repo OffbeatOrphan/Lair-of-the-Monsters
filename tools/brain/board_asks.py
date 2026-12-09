@@ -334,8 +334,9 @@ def waits(snap):
             out.append({'what': f"{now['paused']}: paused by you: say go to carry on", 'say': f'Say `go` in the lead session{which}.'})
         if now.get('waits_on') == 'owner':
             out.append({'what': f"The lead session{which} waits on you: {now['doing']}", 'say': now['how']})
+    waiting = [n['session'] for n in leads if n.get('waits_on') == 'owner']  # said above already
     for a in snap.get('agents') or []:
-        if a['status'] == 'asking':
+        if a['status'] == 'asking' and a['name'] not in waiting:
             out.append({'what': f"Agent {board_who.called(a)} is asking you: {a['doing']}",
                         'say': f"Type `herdr agent focus {a['name']}` in a terminal to open its pane, and answer it there."})
     o = board_now.objective(snap)

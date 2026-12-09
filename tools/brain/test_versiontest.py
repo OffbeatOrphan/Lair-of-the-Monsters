@@ -161,7 +161,7 @@ class KaijuFlow(http.server.BaseHTTPRequestHandler):
         pass
 
 def newest():
-    """The signed Release in the list: (its Version file, its helper)."""
+    """The signed Release in the list: (its Version file, its helper, its rescue program)."""
     place = ROOT + '/etc/kaijuflow/place'
     release, = json.loads(fetch(open(place).read().strip()))
     assert release['draft'] is False and release['prerelease'] is ('-test.' in release['tag_name']), release
@@ -170,11 +170,11 @@ def newest():
         for name in ('kaijuflow-version.json', 'kaijuflow-version.json.sig', 'rescue.py'):
             put(f'{d}/{name}', fetch(files[name]))
         subprocess.run([sys.executable, '-I', d + '/rescue.py', 'check', d + '/kaijuflow-version.json', d + '/kaijuflow-version.json.sig'], check=True)
-        version = json.load(open(d + '/kaijuflow-version.json'))
+        version, rescue = json.load(open(d + '/kaijuflow-version.json')), open(d + '/rescue.py', 'rb').read()
     put(CONFIG + '/newest-version.json', {'version': version['version'], 'notes': release['body']})
-    return version, fetch(files['kaijuflow.py'])
+    return version, fetch(files['kaijuflow.py']), rescue
 
-def update(version, helper, again):
+def update(version, helper, rescue, again):
     def result(state, failed=''):
         put(CONFIG + '/update-result.json', {'state': state, 'from': OWN['version'], 'to': version['version'],
                                              'failed': failed, 'again': again, 'at': str(time.time())})
@@ -190,6 +190,8 @@ def update(version, helper, again):
     if running() or fault == 'failure not seen':
         if fault != 'old helper stays':
             put(PLACE + '/kaijuflow.py', helper)
+        if fault != 'old rescue program stays':
+            put(PLACE + '/rescue.py', rescue)
         if fault == 'settings lost':
             os.remove(CONFIG + '/login.json')
         return result('updated')
@@ -228,6 +230,7 @@ if fault == 'no install':
 for part in ('config', 'altmount'):
     os.makedirs(f'{FOLDER}/{part}')
 put(PLACE + '/kaijuflow.py', open(__file__, 'rb').read())
+put(PLACE + '/rescue.py', open(f'{T}/releases/{sys.argv[2]}/rescue.py', 'rb').read())
 run(OWN)
 if os.fork() == 0:
     os.setsid()
@@ -283,7 +286,7 @@ class VersionTestCase(unittest.TestCase):
         os.makedirs(self.path(f'releases/{tag}'))
         self.write(f'releases/{tag}/.about', json.dumps({
             'isDraft': draft, 'isPrerelease': '-test.' in number, 'name': f'KaijuFlow {number}', 'body': f'What {number} changes'}))
-        files = {'docker-compose.yml': f'# {number}', 'kaijuflow.py': f'# {number}\n{OLDER}', 'rescue.py': self.rescue}
+        files = {'docker-compose.yml': f'# {number}', 'kaijuflow.py': f'# {number}\n{OLDER}', 'rescue.py': f'{self.rescue}# {number}\n'}
         for name, text in files.items():
             self.write(f'releases/{tag}/{name}', text)
         image = image or hashlib.sha256(number.encode()).hexdigest()
@@ -396,6 +399,7 @@ class HoldTest(VersionTestCase):
                 ('nothing changed', 'update', 'ended with "nothing changed": the download failed'),
                 ('second try', 'update', 'only at the second try'),
                 ('old helper stays', 'update', "the Kaiju Version Helper is not 0.1.2's"),
+                ('old rescue program stays', 'update', "the rescue program is not 0.1.2's"),
                 ('settings lost', 'update', 'does not take the login'),
                 ('settings not put back', 'forced failure', 'a settings folder was not kept'),
                 ('failure not seen', 'forced failure', 'ended with "updated"')):

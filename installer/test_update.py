@@ -5,10 +5,13 @@ KaijuFlow answers with its Version's number and writes the start-up check as Kai
     python3 -I -m unittest discover -s installer -p 'test_update.py'
 """
 import contextlib
+import functools
 import hashlib
+import http.server
 import io
 import json
 import os
+import threading
 import time
 import unittest
 from unittest import mock
@@ -153,6 +156,7 @@ class Update(test_hand_over.HandOver):
     """A laptop that runs 0.1.1 (A) on port 1400, updated from 0.1.0 before, with 0.1.2 (B) out."""
 
     COPY = 'copies/2027-01-15-090105-0.1.1/'  # the one the update makes
+    COPY_BEFORE = '2026-12-01-120000-0.1.0'  # the one the update from 0.1.0 made
 
     def setUp(self):
         with mock.patch('test_hand_over.ServiceLaptop', UpdateLaptop):
@@ -165,6 +169,7 @@ class Update(test_hand_over.HandOver):
                                (VERSION_FILE, json.dumps({'version': number})), (SIGNATURE, f'of {number}')):
                 self.put(f'{HELPERS}/{place}/{name}', text)
         self.put(f'{HELPERS}/before/kaijuflow-helper.service', 'of 0.1.0')
+        self.put(f'{HELPERS}/before/copy', self.COPY_BEFORE)
         for name, text in ((COMPOSE, compose_file('0.1.1')), (VERSION_FILE, '{"version": "0.1.1"}'),
                            ('.env', 'KAIJUFLOW_PORT=1400\nKAIJUFLOW_UID=1234\nKAIJUFLOW_GID=1235\nMINE=1\n'),
                            ('config/config.json', '{"made": "up"}'), ('altmount/altmount.db', 'made up')):
@@ -274,7 +279,7 @@ class AGoodUpdate(Update):
         was = self.inside('now')
         self.b(helper(OTHER_UNIT, then='# 0.1.2'))
         self.click()
-        self.assertEqual(self.inside('before'), {**was, 'kaijuflow-helper.service': self.unit})
+        self.assertEqual(self.inside('before'), {**was, 'kaijuflow-helper.service': self.unit, 'copy': self.COPY.split('/')[1].encode()})
         self.assertEqual(self.inside('now'), {
             name: self.laptop.downloads[f'https://files.example/0.1.2/{name}']
             for name in (COMPOSE, VERSION_FILE, SIGNATURE, 'kaijuflow.py', 'rescue.py')})
@@ -326,9 +331,23 @@ class AGoodUpdate(Update):
             self.assertRegex(line, r'^2027-01-15 09:01:\d\d UTC  ')
             self.assertIn(words, line)
         kept = self.folder_now()
+        self.laptop.inside = False  # in no helper
         with contextlib.redirect_stdout(io.StringIO()):
             kaijuflow.remove(self.laptop)
         self.assertEqual((self.folder_now(), self.log().splitlines()), (kept, lines))
+
+    def test_the_removal_line_stops_the_helper_first_and_takes_the_version_befores_images_too(self):
+        self.click()
+        self.put(f'{HELPERS}/.now.new/{COMPOSE}', compose_file('0.1.0'))  # of an update cut off here
+        self.laptop.images |= {stored(i) for i in images('0.1.0')}
+        self.laptop.ran.clear()
+        self.laptop.inside = False  # in no helper
+        with contextlib.redirect_stdout(io.StringIO()):
+            kaijuflow.remove(self.laptop)
+        self.assertEqual(self.laptop.images, {'photos:1'})
+        first = next(i for i, a in enumerate(self.laptop.ran) if a[:2] == ['docker', 'rm'])
+        self.assertEqual([a[-1] for a in self.laptop.ran[:first] if a[:2] == ['systemctl', 'stop']],
+                         ['kaijuflow-rescue.timer', 'kaijuflow-rescue.service', 'kaijuflow-helper.service'])
 
     def test_the_log_is_never_written_through_a_link(self):
         outside = self.put('etc/elsewhere', 'kept')
@@ -342,6 +361,35 @@ class AGoodUpdate(Update):
         self.laptop.pull_minutes = 12
         self.click(40)
         self.assertEqual((self.ran(C=slow), self.told()['state']), (['A', 'C'], 'updated'), self.said)
+
+    def test_the_helper_stays_alive_through_a_long_copy_that_goes_on_both_ways(self):
+        """A large AltMount on a slow disk: 20 minutes for the copy, and 20 for putting it back."""
+        for name in range(20):
+            self.mine(f'altmount/large/{name}', 'x')
+        self.b(helper(('ROUND = 60 ', 'ROUND = 0.01 '), then=self.SLOW_COPY.format(minutes=1)))
+        self.laptop.silent = ('0.1.2',)
+        self.click(80)
+        self.assertEqual((self.told()['state'], self.told()['failed']),
+                         ('went back', 'KaijuFlow 0.1.2 did not answer. KaijuFlow 0.1.1 works again.'), self.said)
+        self.assertEqual((len(self.ran()), self.names()), (3, ['pull', 'pull', 'stop', 'start 0.1.2', 'stop', 'start 0.1.1']))
+
+    def test_a_copy_that_is_stuck_is_still_seen_as_dead(self):
+        self.mine('altmount/large/0', 'x')
+        self.b(helper(('ROUND = 60 ', 'ROUND = 0.01 '), then=self.SLOW_COPY.format(minutes=20)))
+        self.click(60)
+        self.assertEqual(self.told()['state'], 'went back', self.said)
+        self.assertIn("The new Version's helper did not work.", self.told()['failed'])
+
+    SLOW_COPY = '''
+def open_entry(folder, name, flags=0, _real=open_entry):
+    if flags & os.O_CREAT and '/large' in os.readlink(f'/proc/self/fd/{{folder}}'):
+        for _ in range({minutes}):
+            THE_LAPTOP.a_minute_passes()
+    return _real(folder, name, flags)
+def main(argv, laptop, _real=main):
+    global THE_LAPTOP
+    THE_LAPTOP = laptop
+    return _real(argv, laptop)'''
 
     def test_the_laptop_is_kept_awake_from_the_download_to_the_end(self):
         """The helper's loop, which keeps it awake while a video plays, waits meanwhile, and a video may play on."""
@@ -452,6 +500,83 @@ class TheCheck(Update):
     def test_good_only_after_3_minutes_is_too_late(self):
         self.fails('could not log in', (5, {**GOOD, 'provider': 'failed'}), (200, GOOD))
 
+    def test_an_answer_that_leads_elsewhere_is_no_answer_and_is_not_followed(self):
+        """The helper is root's: a page in a container must not choose what it asks of the laptop's own localhost."""
+        asked, b_answers = [], json.dumps({'version': '0.1.2'}).encode()
+        with serving(lambda page: (asked.append(page.path), page.answer(200, b_answers))) as elsewhere, \
+                serving(lambda page: page.answer(302, b_answers, Location=f'http://127.0.0.1:{elsewhere}/admin')) as port:
+            real = functools.partial(kaijuflow.Laptop.ask_kaijuflow, self.laptop, port)
+
+            def ask(_, *page):
+                try:
+                    return real(*page)
+                except kaijuflow.Unreachable as e:
+                    raise self.laptop.program.Unreachable(str(e)) from e
+            self.laptop.ask_kaijuflow = ask
+            self.click()
+        self.assertEqual(asked, [])
+        self.assertEqual((self.told()['state'], self.told()['failed']), ('going back', 'KaijuFlow 0.1.2 did not answer.'))
+
+
+class AskingKaijuFlow(unittest.TestCase):
+    ask = staticmethod(kaijuflow.Laptop().ask_kaijuflow)
+
+    def test_the_answer_up_to_the_most_bytes_asked_for_and_never_by_a_proxy(self):
+        with serving(lambda page: page.answer(200, b'0123456789')) as port, \
+                mock.patch.dict(os.environ, http_proxy='http://127.0.0.1:9'):
+            self.assertEqual(self.ask(port, '/health', 5, 5), b'01234')
+            self.assertEqual(self.ask(port, '/health', 5, 50), b'0123456789')
+
+    def test_an_error_nothing_there_or_something_else_there_is_unreachable(self):
+        with serving(lambda page: page.answer(503, b'{}')) as port, self.assertRaises(kaijuflow.Unreachable):
+            self.ask(port, '/health', 5, 50)
+        with self.assertRaises(kaijuflow.Unreachable):
+            self.ask(port, '/health', 5, 50)
+        with serving(lambda page: page.wfile.write(b'SSH-2.0-what\r\n')) as port, self.assertRaises(kaijuflow.Unreachable):
+            self.ask(port, '/health', 5, 50)
+
+    def test_an_answer_that_drips_ends_at_the_limit(self):
+        def drip(start):
+            def answer(page):
+                page.wfile.write(start)
+                with contextlib.suppress(OSError):
+                    while not over.wait(0.05):
+                        page.wfile.write(b'x')
+            return answer
+        for start in (b'HTTP/1.0 200 OK\r\n\r\n', b'HTTP/1.0 200 OK\r\nX: '):  # in its body, in its headers
+            over = threading.Event()
+            threading.Timer(5, over.set).start()
+            with serving(drip(start)) as port, self.assertRaises(kaijuflow.Unreachable):
+                self.ask(port, '/health', 0.5, 65536)
+            self.assertFalse(over.is_set())
+            over.set()
+
+
+@contextlib.contextmanager
+def serving(answer):
+    """A real web server on the laptop's localhost that answers each question with `answer`: its port."""
+    class Page(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            answer(self)
+
+        def answer(self, code, body, **headers):
+            self.send_response(code)
+            for header in headers.items():
+                self.send_header(*header)
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *_):
+            pass
+    with http.server.ThreadingHTTPServer(('127.0.0.1', 0), Page) as server:
+        thread = threading.Thread(target=server.serve_forever, args=(0.01,))
+        thread.start()
+        try:
+            yield server.server_port
+        finally:
+            server.shutdown()
+            thread.join()
+
 
 class GoingBack(Update):
     """After KaijuFlow was stopped, whatever fails ends with A running, its settings back and A's helper in place."""
@@ -463,7 +588,7 @@ class GoingBack(Update):
         self.fails_and_goes_back('KaijuFlow 0.1.2 did not start: unhealthy. KaijuFlow 0.1.1 works again.', up_fails_for={'0.1.2': 'unhealthy'})
 
     def test_a_copy_that_fails_leaves_the_settings_untouched_and_no_half_copy(self):
-        self.b(helper(then="def copy_entry(*a, _real=copy_entry):\n    _real(*a)\n    if a[-1] == 'config.json':\n"
+        self.b(helper(then="def copy_entry(*a, _real=copy_entry):\n    _real(*a)\n    if a[4] == 'config.json':\n"
                            "        raise OSError(28, 'No space left on device')"))
         inode = os.stat(os.path.join(self.folder, 'altmount/altmount.db')).st_ino
         self.fails_and_goes_back('could not be copied: [Errno 28] No space left')
@@ -506,8 +631,26 @@ class GoingBackWithTrouble(Update):
                 self.fails_and_goes_back('did not answer', silent=('0.1.2',))
             self.assertEqual(os.listdir(os.path.join(self.folder, 'copies')), [])
 
+    def test_files_of_kaijuflows_that_the_helper_cannot_use_do_not_stop_it(self):
+        """Deeply nested ones, which Python up to 3.13 reads but cannot write out again; or a folder in a file's place."""
+        nested = '{"a": ' + '[' * 2000 + ']' * 2000 + '}'
+        with mock.patch('json.encoder.c_make_encoder', None):  # as those Pythons write with an indent
+            self.mine('config/helper.json', nested)
+            self.fails_and_goes_back('0.1.1 works again', silent=('0.1.2',))
+            self.setUp()
+            self.mine('config/update-result.json', nested.replace('a', 'clickedAt').replace('{', '{"state": "updating", "to": "0.1.1", '))
+            self.go(2)
+            self.assertEqual((self.told()['state'], len(self.ran())), ('updated', 1), self.said)
+        for name in ('helper.json', 'startup-check.json'):
+            with self.subTest(name):
+                self.setUp()
+                self.laptop.start_up_check = lambda *_: None
+                os.makedirs(os.path.join(self.folder, 'config', name))
+                self.click(16)
+                self.assertEqual((self.told()['state'], self.laptop.runs(), self.ran()[-1], self.mark()), ('went back', '0.1.1', 'A', None), self.said)
+
     def test_a_copy_cut_off_halfway_goes_and_the_settings_stay(self):
-        self.b(helper(then="def copy_entry(*a, _real=copy_entry):\n    _real(*a)\n    if a[-1] == 'config.json':\n"
+        self.b(helper(then="def copy_entry(*a, _real=copy_entry):\n    _real(*a)\n    if a[4] == 'config.json':\n"
                            "        while True:\n            a[0].sleep(60)"))
         self.fails_and_goes_back("The new Version's helper did not work.")
         self.assertEqual(os.listdir(os.path.join(self.folder, 'copies')), [])
@@ -608,6 +751,18 @@ Update.go_back = other"""))
         self.assertEqual((self.ran(), self.mark(), self.told()['state']), (['A', '?', 'A'], None, 'went back'))
         self.assertIn('No space left', self.told()['failed'])
 
+    def test_on_a_disk_that_is_full_once_bs_files_are_in_as_files_still_come_back(self):
+        """Putting the settings back makes room only as long as nothing else takes it."""
+        full = full_disk(self.laptop)
+        self.addCleanup(full.__exit__, None, None, None)
+        self.laptop.silent = ('0.1.2',)
+        self.in_a_minute(full.__enter__, 120)  # during B's check
+        self.click(14)
+        self.assertEqual((self.laptop.runs(), self.ran()[-1], self.told()['state']), ('0.1.1', 'A', 'went back'), self.said)
+        folder = self.folder_now()
+        self.assertEqual((folder[COMPOSE], folder[VERSION_FILE]), (compose_file('0.1.1'), '{"version": "0.1.1"}'))
+        self.assertEqual([n for n in folder if n.endswith('.yml.old') or n.endswith('.json.old')], [])
+
     def test_on_a_disk_without_room_for_roots_files_a_runs_again(self):
         """Not even begun.json or the mark can be written again."""
         self.b(helper(then="""
@@ -654,7 +809,7 @@ class OneMoreTry(Update):
 
 
 class CopiesKept(Update):
-    """Of the copies updates made the last 3 stay, and the newest one of the Version that can be gone back to. The install's
+    """Of the copies updates made the last 3 stay, and the one Go back puts back. The install's
     are never removed or counted."""
 
     def copy(self, name, updates=True):
@@ -675,14 +830,14 @@ class CopiesKept(Update):
         self.assertEqual(self.copies(), [*(f'2026-11-0{d}-120000-0.1.0' for d in (1, 2, 3, 4, 5)), '2026-12-03-120000-0.0.9',
                                          '2026-12-04-120000-0.0.9', self.COPY.split('/')[1], 'mine'])
 
-    def test_the_newest_copy_of_the_version_before_stays_after_failed_updates(self):
-        self.copy('2026-12-01-120000-0.1.0')
+    def test_the_copy_go_back_puts_back_stays_after_failed_updates(self):
+        self.copy(self.COPY_BEFORE)
         self.copy('2026-12-02-120000-0.1.0')
         for day in (3, 4, 5):
             self.copy(f'2026-12-0{day}-120000-0.1.1')  # of updates to B that failed
         self.laptop.silent = ('0.1.2',)
         self.click()
-        self.assertEqual(self.copies(), ['2026-12-02-120000-0.1.0', '2026-12-04-120000-0.1.1', '2026-12-05-120000-0.1.1',
+        self.assertEqual(self.copies(), [self.COPY_BEFORE, '2026-12-04-120000-0.1.1', '2026-12-05-120000-0.1.1',
                                          self.COPY.split('/')[1]])
 
     def test_the_new_copy_stays_when_the_clock_was_ahead_before(self):

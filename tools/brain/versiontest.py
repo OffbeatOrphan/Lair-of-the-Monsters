@@ -18,7 +18,6 @@ letter of the Version file after it was signed.
 """
 import contextlib
 import fcntl
-import hashlib
 import io
 import json
 import os
@@ -78,7 +77,7 @@ def release_file(number, name):
 def part(number, version, name):
     """A file of PARTS, held against the Version file."""
     data = release_file(number, versionfile.PARTS[name])
-    if version.get(name) != 'sha256:' + hashlib.sha256(data).hexdigest():
+    if version.get(name) != versionfile.fingerprint(data):
         raise Stop(f"KaijuFlow {number}'s {versionfile.PARTS[name]} is not the one its Version file names.")
     return data
 

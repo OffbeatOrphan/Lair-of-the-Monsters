@@ -13,7 +13,8 @@ another machine pushed is merged in first, without touching a file someone is ed
     exit 2   refused before anything was done: a wrong file name, no message, the notes repo not on main
 
 Two sessions naming the same file (the index, NEXT_SESSION.md) share it: it is saved with both their edits. Check folders
-(brain-runs/) go in with tools/brain/backup.sh, which looks for keys in them first and takes this command's lock. `KF_NOTES` overrides the folder.
+(brain-runs/) and Case logs (diagnosis/cases/) go in with tools/brain/backup.sh, which looks for keys in them first and
+takes this command's lock. `KF_NOTES` overrides the folder.
 """
 import fcntl
 import os
@@ -31,7 +32,7 @@ class GitError(Exception):
 def git(notes, *args):
     """stdout of git in the notes folder, file names taken literally; GitError with git's words when it fails."""
     try:
-        done = subprocess.run(['git', '--literal-pathspecs', *args], cwd=notes, capture_output=True, text=True, timeout=TIMEOUT,
+        done = subprocess.run(['git', '--literal-pathspecs', *args], cwd=notes, capture_output=True, text=True, errors='surrogateescape', timeout=TIMEOUT,
                               stdin=subprocess.DEVNULL, env=dict(os.environ, GIT_TERMINAL_PROMPT='0'))
     except (OSError, subprocess.TimeoutExpired) as e:
         raise GitError(str(e)) from e
@@ -49,8 +50,8 @@ def named(notes, arg):
         raise ValueError(f'{arg} is a folder: name the files, so no other session\'s go along')
     if rel.startswith('../'):
         raise ValueError(f'{arg} is not in {notes}')
-    if rel.startswith('brain-runs/'):
-        raise ValueError(f'{arg} is in a check folder: tools/brain/backup.sh saves those, and looks for keys first')
+    if rel.startswith(('brain-runs/', 'diagnosis/cases/')):  # backup.sh's `dirs`
+        raise ValueError(f'{arg} is in a check folder or a Case log: tools/brain/backup.sh saves those, and looks for keys first')
     # A removed file is known from the last commit, or from origin when its removal was committed but could not be pushed.
     known = ('HEAD', 'origin/main')
     if not os.path.lexists(path) and not any(git(notes, 'ls-tree', '--name-only', ref, '--', rel) for ref in known):
@@ -70,15 +71,34 @@ def commit(notes, message, files):
     return True
 
 
+def _paths(notes, *args):
+    """The file names a git command lists."""
+    return set(git(notes, args[0], '-z', *args[1:]).split('\0')) - {''}
+
+
 def push(notes):
     """Push main, with what another machine pushed merged in first; True when there was something to push."""
     git(notes, 'fetch', '-q', 'origin', 'main')
-    if int(git(notes, 'rev-list', '--count', 'HEAD..origin/main')):
+    # Looked up once: plain git here takes no lock, and a merge of names that moved would undo what moved them (#709). A
+    # moved HEAD then stops the fast-forward, a moved origin/main the push.
+    ours, theirs = git(notes, 'rev-parse', 'HEAD', 'origin/main').split()
+    if int(git(notes, 'rev-list', '--count', f'{ours}..{theirs}')):
         try:
-            git(notes, 'merge-tree', '--write-tree', '--name-only', 'HEAD', 'origin/main')  # a trial: touches no file
+            tree = git(notes, 'merge-tree', '--write-tree', '--name-only', ours, theirs).strip()  # touches no file
         except GitError as e:
             raise GitError(f'another machine changed the same lines; merge origin/main by hand: {e}') from e
-        git(notes, 'merge', '-q', '--no-edit', 'origin/main')  # refuses, changing nothing, over a file being edited
+        merged = theirs
+        if int(git(notes, 'rev-list', '--count', f'{theirs}..{ours}')):
+            merged = git(notes, 'commit-tree', tree, '-p', ours, '-p', theirs, '-m', "Merge remote-tracking branch 'origin/main'").strip()
+        # A real merge refuses while any file is staged (#709). A fast-forward refuses, changing nothing, over a file that is
+        # edited or staged here and changed there; a new file here whose folder is a file there it would delete.
+        new = _paths(notes, 'ls-files') - _paths(notes, 'ls-tree', '-r', '--name-only', ours)
+        theirs_now = _paths(notes, 'diff', '--name-only', '--no-renames', '--diff-filter=d', ours, merged)
+        for path in sorted(new):
+            parts = path.split('/')
+            if any('/'.join(parts[:n]) in theirs_now for n in range(1, len(parts))):
+                raise GitError(f'{path} is new here, and another machine pushed a file named as its folder: rename one of them')
+        git(notes, 'merge', '-q', '--ff-only', merged)
     if not int(git(notes, 'rev-list', '--count', 'origin/main..HEAD')):
         return False
     git(notes, 'push', '-q', 'origin', 'HEAD:main')

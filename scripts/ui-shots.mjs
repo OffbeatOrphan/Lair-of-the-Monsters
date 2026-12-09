@@ -83,7 +83,7 @@ try {
   const brokenHelper = (page) => {
     const url = 'https://github.com/ReyesPascal/KaijuFlow/releases/download/v0.1.2/kaijuflow.py';
     return page.route('**/api/helper', (r) => r.fulfill({ json: {
-      line: `python3 -c "import urllib.request; urllib.request.urlretrieve('${url}', 'kaijuflow.py')" && sudo python3 -I kaijuflow.py repair v0.1.2` } }));
+      line: `python3 -I -c "import urllib.request; urllib.request.urlretrieve('${url}', 'kaijuflow.py')" && sudo python3 -I kaijuflow.py repair v0.1.2` } }));
   };
   /** The line and the repair panel on one page; the next load has neither. */
   const both = async (page) => {
@@ -101,7 +101,7 @@ try {
    * An update's states (#578, #579, #581), in the words src/setup/updating.ts gives: `running` is KaijuFlow's number,
    * `answer` what /api/version says besides. Each stays until the next one, as a page with an update under way keeps asking.
    */
-  const PASTE = `python3 -c "import urllib.request; urllib.request.urlretrieve('https://github.com/ReyesPascal/KaijuFlow/releases/download/v0.1.2/kaijuflow.py', 'kaijuflow.py')" && sudo python3 -I kaijuflow.py repair v0.1.2`;
+  const PASTE = `python3 -I -c "import urllib.request; urllib.request.urlretrieve('https://github.com/ReyesPascal/KaijuFlow/releases/download/v0.1.2/kaijuflow.py', 'kaijuflow.py')" && sudo python3 -I kaijuflow.py repair v0.1.2`;
   const newer = { version: '0.1.2', notes: 'Made-up notes.', line: true };
   const updateSays = (running, answer, then = async () => {}) => async (page) => {
     await page.unrouteAll();

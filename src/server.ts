@@ -75,7 +75,12 @@ const app = express();
 app.set('trust proxy', 1);
 
 // Middleware
-app.use(cors());
+// Other websites may ask for everything but /api/version, whose clicks restart KaijuFlow and can drop settings: with
+// sign-in off, any website open in the viewer's browser could send them. Its browser asks first there too, as they are
+// JSON, and gets no yes. KaijuFlow's own page needs none, at whatever address it is opened (#574; the rest: #730).
+app.use('/api/version', (_req, res, next) => { res.locals.ownPageOnly = true; next(); });
+const anyWebsite = cors();
+app.use((req, res, next) => (res.locals.ownPageOnly ? next() : anyWebsite(req, res, next)));
 // A save from an old settings page can still carry its regex and SEL rules (deleted, #336: dropped on save), which can
 // exceed Express's default 100 KB. 5 MB is headroom while still a hard cap against pathological payloads.
 app.use(express.json({ limit: '5mb' }));

@@ -17,7 +17,6 @@ calls it after.
 """
 import base64
 import getpass
-import hashlib
 import json
 import os
 import signal
@@ -209,7 +208,7 @@ def kept_signature(number, data):
 def tested(number, data):
     """What the blank machine's test (versiontest.py, #707) passed with exactly this Version file: {'versionFile', 'passed':
     [the steps], 'done': whether that was all of them}. A draft built again starts from nothing."""
-    fresh = {'versionFile': 'sha256:' + hashlib.sha256(data).hexdigest(), 'passed': [], 'done': False}
+    fresh = {'versionFile': versionfile.fingerprint(data), 'passed': [], 'done': False}
     try:
         with open(kept(number, TESTED_FILE), encoding='utf-8') as f:
             record = json.load(f)
