@@ -53,7 +53,7 @@ function NameCheck({ playback, setPlayback }: { playback: Playback; setPlayback:
       />
       <p id="name-check-means" className="m-0 text-[13px] text-text-muted">
         {playback.namesFirst
-          ? "Sources named as a different film or show are left out. Sources whose name can't be confirmed show CAUTION: Possible Imposter Title and are tried last."
+          ? "Sources named as a different film or show are left out. Sources whose name can't be confirmed are marked “CAUTION: Possible Imposter Title” and tried last."
           : "The list shows at once. Names are checked when a Source is about to play: one named as a different film or show is skipped, and one whose name can't be confirmed is tried last."}
       </p>
     </div>

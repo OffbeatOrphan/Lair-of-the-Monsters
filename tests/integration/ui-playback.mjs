@@ -65,7 +65,7 @@ try {
     assert.equal(await sw.getAttribute('aria-checked'), 'true');
     const described = await sw.evaluate((e) => e.getAttribute('aria-describedby').split(' ').map((id) => document.getElementById(id)?.textContent));
     assert.equal(described[0], NAME_COST, 'described by its cost');
-    assert.match(described[1], /left out\. Sources whose name can't be confirmed show CAUTION: Possible Imposter Title and are tried last\./, 'and by what it does');
+    assert.match(described[1], /left out\. Sources whose name can't be confirmed are marked “CAUTION: Possible Imposter Title” and tried last\./, 'and by what it does, the mark quoted');
     const [head, names] = [await headStart(page).boundingBox(), await sw.boundingBox()];
     assert.ok(names.y > head.y, 'below the Head start');
     await ctx.close();
