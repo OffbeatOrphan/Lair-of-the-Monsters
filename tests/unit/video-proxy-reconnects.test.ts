@@ -165,17 +165,20 @@ for (const [how, why] of [['silent', 'quiet'], ['hang-up', 'altmount_error']] as
       assertBytes(seen.body, media.subarray(0, media.length / 2), 'the TV got the half AltMount sent');
       assert.equal(altmount.asked.length, LIMIT + 2, 'the first request, a free reconnect and LIMIT counted ones');
       const reconnects = steps(logs, 'stream_reconnect');
-      assert.deepEqual(reconnects.map(r => [r.why, r.counted, r.used, r.limit, r.bytes]), [
-        ['altmount_error', false, 0, LIMIT, media.length / 2],
-        [why, true, 1, LIMIT, media.length / 2],
-        [why, true, 2, LIMIT, media.length / 2],
-        [why, true, 3, LIMIT, media.length / 2],
+      assert.deepEqual(reconnects.map(r => [r.why, r.counted, r.used, r.limit]), [
+        ['altmount_error', false, 0, LIMIT],
+        [why, true, 1, LIMIT],
+        [why, true, 2, LIMIT],
+        [why, true, 3, LIMIT],
       ]);
+      const half = media.length / 2;
+      assert.ok(reconnects.every(r => r.bytes === half), 'each reconnect line says the half was sent');
       assert.ok(reconnects.every(r => r.video === 'Long.Film.2024.mkv' && r.ran_ms >= 0 && r.ok === true));
       const end = steps(logs, 'stream_end');
       assert.equal(end.length, 1, 'one stream_end line');
-      assert.deepEqual([end[0].why, end[0].ok, end[0].used, end[0].limit, end[0].reconnects, end[0].bytes],
-        [why, false, LIMIT, LIMIT, LIMIT + 1, media.length / 2]);
+      assert.deepEqual([end[0].why, end[0].ok, end[0].used, end[0].limit, end[0].reconnects],
+        [why, false, LIMIT, LIMIT, LIMIT + 1]);
+      assert.equal(end[0].bytes, half, 'stream_end says the half was sent');
     } finally {
       kf.close();
       altmount.close();
