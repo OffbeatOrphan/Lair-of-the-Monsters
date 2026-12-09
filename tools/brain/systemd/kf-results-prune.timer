@@ -1,0 +1,11 @@
+# Installed by hand in ~/.config/systemd/user/ beside kf-results-prune.service (#805).
+[Unit]
+Description=Run kf-results-prune once a day
+
+[Timer]
+OnCalendar=daily
+Persistent=true
+RandomizedDelaySec=1h
+
+[Install]
+WantedBy=timers.target

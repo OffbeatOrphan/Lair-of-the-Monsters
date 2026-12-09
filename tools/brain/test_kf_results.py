@@ -7,6 +7,7 @@ import gzip
 import os
 import subprocess
 import tempfile
+import time
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -98,6 +99,63 @@ class Store(unittest.TestCase):
         open(out, 'w').close()
         self.store('keep', 'local', '1796845000', '1', '0', f'{self.sha}+dirty', out, '--', 'npm run check')
         self.assertIsNone(self.read())
+
+    # Kept output is deleted after 30 days (#805): once a day `prune` deletes the output copies of results older than
+    # that; their result lines stay. The age is the run's start, from now (the store's folder is a stand-in in HOME).
+
+    def kept(self):
+        """The kept files under the store, by name."""
+        return sorted(name for _, _, names in os.walk(f'{self.home}/.local/share/kf-run/results') for name in names)
+
+    def test_prune_deletes_only_output_copies_older_than_30_days_and_keeps_every_result_line(self):
+        day = 24 * 3600
+        old, new = int(time.time()) - 30 * day - 3600, int(time.time()) - 30 * day + 3600
+        self.keep(start=old, command='npm run test:a4')
+        self.keep(start=new)
+        before = self.kept()
+        self.assertEqual(len([n for n in before if n.endswith('.gz')]), 2)
+        done = self.store('prune')
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual(self.kept(), [n for n in before if not (n.endswith('.gz') and f'-{old}-' in n)])
+        self.assertTrue(any(n.endswith('.gz') and f'-{new}-' in n for n in self.kept()))
+        self.assertEqual(len([n for n in self.kept() if n.endswith('.tsv')]), 2)
+        self.assertIn('1 output copy older than 30 days deleted', done.stdout)
+        self.assertEqual(self.store('prune').stdout, '')  # nothing more to delete, nothing said
+
+    def test_a_pass_whose_output_copy_was_deleted_is_still_read_and_says_so(self):
+        self.keep(start=int(time.time()) - 31 * 24 * 3600)
+        self.store('prune')
+        said = self.read()
+        self.assertTrue(said.startswith(f'kf-suite-lock: npm run check passed on {self.sha[:7]} at '), said)
+        self.assertIn('its output copy was deleted after 30 days', said)
+        self.assertNotIn('.gz', said)
+
+    def test_prune_with_no_store_yet_does_nothing(self):
+        done = self.store('prune')
+        self.assertEqual((done.returncode, done.stdout, done.stderr), (0, '', ''))
+        self.assertFalse(os.path.exists(f'{self.home}/.local/share/kf-run'))
+
+
+class DailyTimer(unittest.TestCase):
+    """The user timer that prunes (tools/brain/systemd/, installed by hand): daily, and it runs this store's prune."""
+
+    def unit(self, name):
+        with open(f'{HERE}/systemd/kf-results-prune.{name}') as f:
+            return dict(line.split('=', 1) for line in f.read().splitlines() if '=' in line and not line.startswith('#'))
+
+    def test_the_timer_is_daily_and_catches_up_a_missed_day(self):
+        timer = self.unit('timer')
+        self.assertEqual((timer['OnCalendar'], timer['Persistent'], timer['WantedBy']), ('daily', 'true', 'timers.target'))
+
+    def test_the_service_runs_prune_of_the_main_checkouts_store(self):
+        python, isolated, script, *args = self.unit('service')['ExecStart'].split()
+        self.assertEqual((python, isolated, script, args),
+                         ('/usr/bin/python3', '-I', '%h/code/KaijuFlow/tools/brain/kf_results.py', ['prune']))
+        home = tempfile.TemporaryDirectory()
+        self.addCleanup(home.cleanup)
+        done = subprocess.run([python, isolated, f'{HERE}/kf_results.py', *args], env={**os.environ, 'HOME': home.name},
+                              capture_output=True, text=True)
+        self.assertEqual((done.returncode, done.stderr), (0, ''))
 
 
 if __name__ == '__main__':
