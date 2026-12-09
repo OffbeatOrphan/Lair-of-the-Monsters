@@ -24,8 +24,10 @@ address; and the owner's words in quotes. Those
 sources are read at each search, and one that is missing means it cannot run. A key, an address or a private name is never shown.
 
 It opens tar, zip, gzip, bzip2, xz and zstd files, one inside the other. Of a rar, a 7z or a picture it reads the bytes as they are.
+In a text of ours it also reads what is written in base64 (a run of 12 or more signs, not of letters alone).
 """
 import argparse
+import base64
 import bz2
 import dataclasses
 import fnmatch
@@ -59,6 +61,7 @@ GAP = r'(?:\s++|<[^<>]{0,100}+>|[^a-z0-9\s]){0,6}+'
 SHORTEST_KEY = 10  # as backup.sh: a shorter value is a setting or a common word
 SHORT, RUN = 6, 8  # in a binary file, a match under SHORT letters counts only in RUN readable ones: else it is there by chance
 DEEPEST = 8
+BASE64 = re.compile(rb'[A-Za-z0-9+/]{12,}={0,2}|[A-Za-z0-9_-]{12,}={0,2}')  # a run long enough to hold the old name
 
 
 @dataclasses.dataclass(frozen=True)
@@ -299,8 +302,9 @@ class _Look:
             shown = shown[:at] + b'***' + shown[at + length:]
         self.finds[f"{shown.decode('utf-8', 'replace')}: {what}"] = None
 
-    def bytes(self, place, path, data, others=False):
-        """Look through `data` as it is, as a reader sees it, and, of a binary file, without its empty bytes (two-byte text)."""
+    def bytes(self, place, path, data, others=False, packed=False):
+        """Look through `data` as it is, as a reader sees it, and, of a binary file, without its empty bytes (two-byte text). Of a
+        text, what is written in base64 in it too (`packed`: this is such a part already)."""
         try:
             text = None if b'\0' in data else data.decode()
         except UnicodeDecodeError:
@@ -312,9 +316,28 @@ class _Look:
             views.append(_plain(text).encode('utf-8', 'surrogatepass'))
         for view in views:
             self.view(place, path, view, text is None, others)
+        if text and not packed and not others:  # other people's files: only theirs, and many
+            self.base64(place, path, data, others)
         if text and not others and not captured(path):
             for n, what in quotes(path, text):
                 self.found(f'{place}:{n}', what)
+
+    def base64(self, place, path, data, others):
+        """What runs of base64 in a text hold: a picture in a data: address, an address or a key packed so (#761). Read from each of
+        the first four signs, as a run may start inside a longer one."""
+        line, at = 1, 0
+        for m in BASE64.finditer(data):
+            if m[0].isalpha():
+                continue  # a long word or name in code: base64 of text holds a sign or a number, and reading each costs much
+            line, at = line + data.count(b'\n', at, m.start()), m.start()
+            run, decode = m[0].rstrip(b'='), base64.urlsafe_b64decode if re.search(rb'[-_]', m[0]) else base64.b64decode
+            for skip in range(4):
+                part = run[skip:len(run) - ((len(run) - skip) % 4 == 1)]
+                part += b'=' * (-len(part) % 4)
+                try:
+                    self.bytes(f'{place}:{line}, in base64', path, decode(part), others, packed=True)
+                except ValueError:
+                    pass
 
     def view(self, place, path, data, binary, others):
         low = data.lower()

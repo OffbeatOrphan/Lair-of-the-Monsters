@@ -1,5 +1,6 @@
 """cleansearch.py, the clean test (#752): a planted word of every kind is found, wherever it is; a search that cannot run says no.
 The words here are made up; only WordListTest reads the real list."""
+import base64
 import bz2
 import gzip
 import io
@@ -264,6 +265,20 @@ class FilesAndTextTest(SearchCase):
                 self.assertIn('the notes:1: the old name', ''.join(search(Text('the notes', text))))
         self.assertIn('the notes:1: a private name', search(Text('the notes', 'Joséphine Blöggs')))
         self.assertEqual(search(Text('the notes', 'Città, Ведьма, Ελλάδα, naïve')), [])
+
+    def test_a_word_in_base64_is_found(self):
+        """#761: a picture written into a style sheet as a data: address, an address or a key packed the same way."""
+        svg = base64.b64encode(b'<svg><text>MothraWing</text></svg>').decode()
+        self.assertIn('the old name', ''.join(self.found('src/a.css', f'a {{ background: url("data:image/svg+xml;base64,{svg}") }}')))
+        for words, what in (('kim@gojira.net', 'an email address'), (KEY, 'a key or a login of the test folder'),
+                            ('for Josephine Bloggs', 'a private name'), ('MothraWing', 'the old name')):
+            with self.subTest(words):
+                for packed in (base64.b64encode(words.encode()), base64.urlsafe_b64encode(b'..' + words.encode()), base64.b64encode(b'.' + words.encode())):
+                    finds = search(Text('the notes', f'x = "{packed.decode()}";'))
+                    self.assertIn(what, ''.join(finds))
+                    self.assertNotIn('gojira', ''.join(finds))
+        lock = '"integrity": "sha512-' + base64.b64encode(bytes(range(7, 71))).decode() + '"\n'
+        self.assertEqual(search(Text('package-lock.json', lock * 3 + 'aGVsbG8gd29ybGQsIGhlbGxvIHRoZXJl')), [])
 
     def test_a_word_inside_an_archive_is_found(self):
         zipped = io.BytesIO()
