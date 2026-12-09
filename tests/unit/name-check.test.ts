@@ -92,3 +92,18 @@ test('an odd name with no lookup answer within the cap plays last, after the may
   const marked = streams.filter(s => s.title?.includes('May be another title')).map(s => s.title!.split('\n')[0]);
   assert.deepEqual(marked, ['🎬 Hellboy I (2004)'], streams.map(s => s.title).join('\n---\n'));
 });
+
+test("when the title's own name is not known, nothing is looked up and nothing is dropped (Babe)", async () => {
+  // Babe's quick check (2026-12-07): the title lookup came late, so every ID find fit no name.
+  const names = standIn({ Babe: { verdict: 'another', other: 'Babe', service: 'TMDB' } });
+  const rule = ruleOf('tt0112431', { type: 'movie', name: '', year: '1995' }, names);
+  const list = [
+    found('Babe.1995.2160p.UHD.Remux.HEVC.HDR.DV.DTS-HD.MA.5.1.DUAL-Rick.SD-BiOMA', 69893752894, ['id:imdb'], 'NinjaCentral'),
+    found('Babe 1995 1080p BluRay DoVi HDR10 DTS-HD MA 5 1 x265-GeneMige', 8257738004, ['id:imdb'], 'NinjaCentral'),
+  ];
+  let kept: any[] = [];
+  await captureLogs(async () => { await rule.lookUp(list); kept = rule.keeps(list); });
+  assert.deepEqual(names.asked, []);
+  assert.equal(kept.length, 2);
+  assert.deepEqual(kept.map(r => r.nameCheck), [undefined, undefined], 'no mark either');
+});
