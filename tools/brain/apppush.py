@@ -17,12 +17,14 @@ import shlex
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-if HERE not in sys.path:
-    sys.path.insert(0, HERE)  # python3 -I leaves it off
+for _folder in (HERE, os.path.join(os.path.dirname(os.path.dirname(HERE)), 'release')):
+    if _folder not in sys.path:
+        sys.path.insert(0, _folder)  # python3 -I leaves them off
 import cleansearch  # noqa: E402
+import versionfile  # noqa: E402
 from cleansearch import CannotRun, git  # noqa: E402
 
-APP = 'OffbeatOrphan/Codename-Kaiju'
+APP = versionfile.REPO
 FIRST_COMMIT = None  # the public repo's first commit, its whole number: to fill in after the first push
 TOOL = None  # tests name this checkout's file; None: the main checkout's, which no worktree takes away with it
 KEPT = ('SSH_AUTH_SOCK', 'DBUS_SESSION_BUS_ADDRESS', 'XDG_RUNTIME_DIR')  # what a login may need

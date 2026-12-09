@@ -15,6 +15,8 @@ import apppush
 import cleancopy
 import cleansearch
 import guard
+import lookout
+import versionfile
 from test_apppush import OLD, PushCase
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -73,6 +75,10 @@ class TheOneWayTest(AppGuardCase):
     def test_the_names_are_those_of_the_other_tools(self):
         self.assertTrue(appguard.is_app(GITHUB))
         self.assertEqual(appguard.CLONE, cleancopy.FOLDER)
+        # written out in the guard, which must start without the app's files; everywhere else they come from versionfile.py
+        self.assertEqual(f'{appguard.OWNER}/{appguard.NAME}', versionfile.REPO.lower())
+        self.assertRegex(versionfile.IMAGE, guard.KAIJUFLOW_IMAGE)
+        self.assertEqual((apppush.APP, lookout.REPO), (versionfile.REPO, versionfile.REPO))
 
     def test_a_git_or_push_option_that_changes_what_runs(self):
         """#761: another Git's programs (--exec-path) or another program at the other end run after the hook has passed."""
