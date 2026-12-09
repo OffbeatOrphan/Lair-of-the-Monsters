@@ -29,8 +29,8 @@ import { checkSource, isHealthy, enabledHealthCheckProviders } from './playTimeC
 import { Walk, WALK_MAX_GRABS, NZB_WAIT_MS, type WalkDecision, type WalkEvent } from './walk.js';
 import { isGemini } from './gemini.js';
 import { episodeOf, type PlayContext } from './playContext.js';
-import { sureFirst, videoProof, oddNameQuery } from '../parsers/searchFlow.js';
-import { sharedNameLookup, TITLE_LOOKUP_CAP_MS, type NameAnswer } from '../lookups/nameLookup.js';
+import { sureFirst, videoProof } from '../parsers/searchFlow.js';
+import { lookUpOdd, TITLE_LOOKUP_CAP_MS, type NameAnswer } from '../lookups/nameLookup.js';
 import { failedFor } from './searchMemory.js';
 import { backupsOf } from './backupAsk.js';
 
@@ -296,9 +296,9 @@ interface SourceRun {
   grabbedOf?: number;
   video?: StreamData;
   prepareError?: Error;
-  /** Odd names looked up at play (#746): its name was looked up before its grab; `namedSure`, the lookup made it sure;
-   *  `skipped`, its name is another title's, so it is never grabbed. */
-  named?: boolean;
+  /** The name lookup in the hunt (#746): `lookedUp`, its odd name was looked up before its grab; `namedSure`, the lookup
+   *  made it sure; `skipped`, its name is another title's, so it is never grabbed. */
+  lookedUp?: boolean;
   namedSure?: boolean;
   skipped?: boolean;
 }
@@ -494,23 +494,21 @@ export async function playEntryFromCandidates(
       }
     };
 
-    // Odd names looked up at play (the Playback setting, #746): before an unsure odd name's grab, its name is looked
-    // up, within the title's TITLE_LOOKUP_CAP_MS for the whole hunt, from its first lookup. Another title's: skipped,
-    // never grabbed and not marked dead; one a service gives for the title: sure from now on; else unsure, grabbed.
-    let nameDeadline: number | undefined;
-    const lookUpAtPlay = async (index: number): Promise<void> => {
+    // The name lookup in the hunt (#746): every odd name still unsure is looked up before its grab, in either setting
+    // (at play its first lookup; before the list, an answer that came after the list's 2 s). Each lookup starts when the
+    // hunt does, or when its Source joins it, and has its own TITLE_LOOKUP_CAP_MS. Another title's: skipped, never
+    // grabbed and not marked dead; one a service gives for the title: sure from now on; else unsure, grabbed, last.
+    const lookups = new Map<RegenerationCandidate, Promise<NameAnswer>>();
+    const lookUpIn = (c: RegenerationCandidate): Promise<NameAnswer> | undefined => {
+      if (c.nameCheck !== 'unsure' || !play.flow || !play.imdbId) return undefined;
+      let p = lookups.get(c);
+      if (!p) lookups.set(c, p = lookUpOdd(c.title, play.flow, play.imdbId, { capMs: TITLE_LOOKUP_CAP_MS }));
+      return p;
+    };
+    for (const c of list) lookUpIn(c);
+    const lookUpAtGrab = async (index: number): Promise<void> => {
       const c = list[index];
-      const flow = play.flow;
-      const query = flow?.name && play.imdbId ? oddNameQuery(c.title, flow) : undefined;
-      let answer: NameAnswer = { verdict: 'unsure' };
-      if (flow && play.imdbId && query) {
-        nameDeadline ??= Date.now() + TITLE_LOOKUP_CAP_MS;
-        let timer: NodeJS.Timeout | undefined;
-        const unsure = new Promise<NameAnswer>(resolve => { timer = setTimeout(() => resolve({ verdict: 'unsure' }), Math.max(0, nameDeadline! - Date.now())); });
-        const asked = { imdbId: play.imdbId, names: [flow.name, ...(flow.otherNames ?? []), ...(flow.knownNames ?? [])] };
-        answer = await Promise.race([sharedNameLookup.lookUp({ ...query, asked }).catch((): NameAnswer => ({ verdict: 'unsure' })), unsure]);
-        clearTimeout(timer);
-      }
+      const answer = await (lookUpIn(c) ?? Promise.resolve<NameAnswer>({ verdict: 'unsure' }));
       if (controller.signal.aborted) return;
       if (answer.verdict === 'another') {
         runOf(index).skipped = true;
@@ -534,9 +532,9 @@ export async function playEntryFromCandidates(
       switch (d.type) {
         case 'grab': {
           const c = list[d.index];
-          if (settings.oddNamesLookedUp === 'at-play' && c.nameCheck === 'unsure' && !runOf(d.index).named) {
-            runOf(d.index).named = true;
-            void lookUpAtPlay(d.index).then(() => { if (!controller.signal.aborted && !runOf(d.index).skipped) run(d); });
+          if (c.nameCheck === 'unsure' && !runOf(d.index).lookedUp && lookUpIn(c)) {
+            runOf(d.index).lookedUp = true;
+            void lookUpAtGrab(d.index).then(() => { if (!controller.signal.aborted && !runOf(d.index).skipped) run(d); });
             return;
           }
           deferred.lastVettedUrl = c.nzbUrl;
@@ -647,6 +645,7 @@ export async function playEntryFromCandidates(
     const takeLate = (whole: RegenerationCandidate[], from = 'a slower indexer') => {
       if (walk.done) return;
       const fresh = mergeLate(list, sureFirst(eligible(whole)));
+      for (const c of fresh) lookUpIn(c); // their odd names' lookups start as they join
       // A late copy of a Release the Walk grabbed joined its Sources (here, or already in the list's Regeneration group,
       // whose candidates these are): one whose links were all gone is grabbed again.
       for (const [index, r] of runs) {
