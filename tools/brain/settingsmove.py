@@ -156,10 +156,8 @@ def turn_off(laptop, copy):
         raise Stop(f"{copy.name} is still on: {', '.join(left)}")
 
 
-def turn_on(laptop, copy, folder, other):
-    """Its helper as its Installer set it up, then its containers as they were; only with the other copy seen off."""
-    if is_on(laptop, other):
-        raise Stop(f'{other.name} is on, so {copy.name} stays off: both would use the Usenet connections.')
+def turn_on(laptop, copy, folder):
+    """Its helper as its Installer set it up, then its containers as they were. Called only once turn_off saw the other off."""
     port = port_of(folder, copy)
     print(f'Turning {copy.name} on')
     systemctl(laptop, copy, 'enable', copy.helper, copy.timer)
@@ -209,7 +207,7 @@ def move(laptop):
     if port_of(new, NEW) != port:
         print(f'{NEW.name} has port {port_of(new, NEW)}, {OLD.name} had {port}: add it on the TV again, with the link its Install '
               'page shows.')
-    turn_on(laptop, NEW, new, OLD)
+    turn_on(laptop, NEW, new)
 
 
 def back(laptop):
@@ -218,7 +216,7 @@ def back(laptop):
     if not installed(laptop, owner, OLD):
         raise Stop(f'{OLD.name} is not installed in {owner.folder(OLD)}: there is nothing to go back to.')
     turn_off(laptop, NEW)
-    turn_on(laptop, OLD, owner.folder(OLD), NEW)
+    turn_on(laptop, OLD, owner.folder(OLD))
     print(f'{OLD.name} is on again with its own settings; {NEW.name} is off, its folder kept.')
 
 
@@ -276,7 +274,17 @@ def copy(laptop, source, folder, name):
     os.rename(beside, os.path.join(folder, name))
 
 
-COMMANDS = {'move': move, 'back': back}
+def status(laptop):
+    owner = owner_behind_sudo(laptop)
+    for copy in (OLD, NEW):
+        folder = owner.folder(copy)
+        if not installed(laptop, owner, copy):
+            print(f'{copy.name}: not installed')
+            continue
+        print(f"{copy.name}: installed in {folder}, {'on' if is_on(laptop, copy) else 'off'}, port {port_of(folder, copy)}")
+
+
+COMMANDS = {'move': move, 'back': back, 'status': status}
 
 
 def main(argv, laptop=None):

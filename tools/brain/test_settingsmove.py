@@ -215,6 +215,16 @@ class Back(World):
         self.assertFalse(self.laptop.on('kaijuflow', OLD_UNITS))
 
 
+class Status(World):
+    def test_says_which_is_installed_and_which_is_on(self):
+        self.assertEqual(self.main('status'), (0, 'KaijuFlow: installed in {0}/kaijuflow, on, port 1337\n'
+                                                   'Codename Kaiju: not installed\n'.format(self.home)))
+        self.main('move')
+        self.laptop.install_new(port=1337)
+        self.assertEqual(self.main('status')[1], 'KaijuFlow: installed in {0}/kaijuflow, off, port 1337\n'
+                                                 'Codename Kaiju: installed in {0}/codename-kaiju, on, port 1337\n'.format(self.home))
+
+
 class NotDone(World):
     def test_a_helper_that_does_not_stop_stops_the_move_before_anything_is_copied(self):
         stop = self.laptop.systemctl
