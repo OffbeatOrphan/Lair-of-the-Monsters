@@ -7,3 +7,5 @@ Real `t=caps` replies, as the indexers sent them (HTTP 200, `text/xml;charset=UT
 - `drunkenslug-error-wrong-key.xml`: DrunkenSlug's answer to a search with a wrong key, taken the same day: a Newznab `<error>` sent with HTTP 200, which holds no caps.
 
 `tools/brain/test_search_ping.py` holds the preflight's search to the wrong-key answer, and shows a caps reply is no search answer. `tests/unit/kaiju-search.test.ts` reads caps from them (`fetchIndexerCaps`): what Kaiju Search asks an indexer by; `tests/unit/indexer-caps-fetch.test.ts` serves them to the search, which fetches and keeps an indexer's caps itself (#297). When an indexer changes its replies, capture new ones here.
+
+People's and the indexers' email addresses in these answers were replaced by `example.invalid` ones.

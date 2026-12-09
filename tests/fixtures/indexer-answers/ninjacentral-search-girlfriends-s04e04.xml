@@ -6,7 +6,7 @@
 <description>NinjaCentral Feed</description>
 <link>@@STANDIN@@/nzb/aHR0cHM6Ly9uaW5qYWNlbnRyYWwuY28uemEv</link>
 <language>en-gb</language>
-<webMaster>admin@ninjacentral.co.za (NinjaCentral)</webMaster>
+<webMaster>contact@example.invalid (NinjaCentral)</webMaster>
 <category></category>
 <image>
 	<url>@@STANDIN@@/nzb/aHR0cHM6Ly9uaW5qYWNlbnRyYWwuY28uemEvdGVtcGxhdGVzL25pbmphL2ltYWdlcy9uaW5qYS1ib3JkZXJlZC5wbmc</url>
@@ -31,7 +31,7 @@
 	<newznab:attr name="guid" value="44541ff2365e117a583dfc8d636ebe79" />
 	<newznab:attr name="sha1" value="615ecf2c3aa4608e5d32a08abfc829846553c554" />
 	<newznab:attr name="files" value="30" />
-	<newznab:attr name="poster" value="ccc39a6cab0152ce42eee608a5056264 &lt;bNJOR9k1u@YvWDp6Vz27.n9&gt;" />
+	<newznab:attr name="poster" value="poster@example.invalid" />
 	<newznab:attr name="season" value="S04" />
 	<newznab:attr name="episode" value="E04" />
 	<newznab:attr name="tvtitle" value="Impact X Nightline" />
@@ -58,7 +58,7 @@
 	<newznab:attr name="guid" value="89cfc6e06256b6894356818cfc6f2642" />
 	<newznab:attr name="sha1" value="49cc45c4724377e805c154b35ceb9fd1a3d15e38" />
 	<newznab:attr name="files" value="5" />
-	<newznab:attr name="poster" value="eos &lt;sdfsdfsdf@4324234wsdfsdf&gt;" />
+	<newznab:attr name="poster" value="poster@example.invalid" />
 	<newznab:attr name="season" value="S04" />
 	<newznab:attr name="episode" value="E04" />
 	<newznab:attr name="tvtitle" value="Impact X Nightline" />
@@ -85,7 +85,7 @@
 	<newznab:attr name="guid" value="728d489a632c9bab9d1a18fe1e5ca902" />
 	<newznab:attr name="sha1" value="891d5694bd9d570bf872b4106abae37a3e6899df" />
 	<newznab:attr name="files" value="27" />
-	<newznab:attr name="poster" value="WtF[NZB] &lt;freestuff@for.all&gt;" />
+	<newznab:attr name="poster" value="poster@example.invalid" />
 	<newznab:attr name="season" value="S04" />
 	<newznab:attr name="episode" value="E04" />
 	<newznab:attr name="tvtitle" value="Girlfriends" />
@@ -114,7 +114,7 @@
 	<newznab:attr name="guid" value="538bcfbc0996d23a6404079020b2c4fb" />
 	<newznab:attr name="sha1" value="a33e65968c76a31b21ff08c17a7d19233c392ca5" />
 	<newznab:attr name="files" value="36" />
-	<newznab:attr name="poster" value="KYlNPnXc2Ve5w_Hw1RxNff-ICgv9@L2EKW56Z.DXt" />
+	<newznab:attr name="poster" value="poster@example.invalid" />
 	<newznab:attr name="season" value="S04" />
 	<newznab:attr name="episode" value="E04" />
 	<newznab:attr name="tvtitle" value="Girlfriends Guide to Divorce" />
@@ -142,7 +142,7 @@
 	<newznab:attr name="guid" value="5bc0424953f710d3f43156b849be8c30" />
 	<newznab:attr name="sha1" value="7f20d2024d18a54abdca4fabde73898fe425366c" />
 	<newznab:attr name="files" value="9" />
-	<newznab:attr name="poster" value="Bob &lt;bob@home.mex&gt;" />
+	<newznab:attr name="poster" value="poster@example.invalid" />
 	<newznab:attr name="season" value="S04" />
 	<newznab:attr name="episode" value="E04" />
 	<newznab:attr name="tvtitle" value="Girlfriends" />
@@ -170,7 +170,7 @@
 	<newznab:attr name="guid" value="c9fcec02759685e2a0b4a89c56bc7289" />
 	<newznab:attr name="sha1" value="513c99460b7f9e3651817123feaf4db3fba1ae16" />
 	<newznab:attr name="files" value="10" />
-	<newznab:attr name="poster" value="VMrbkz39964ds7-OyKvJXPDBHqN@Xjc06trT.uQ7" />
+	<newznab:attr name="poster" value="poster@example.invalid" />
 	<newznab:attr name="season" value="S04" />
 	<newznab:attr name="episode" value="E04" />
 	<newznab:attr name="tvtitle" value="Girlfriends" />
@@ -198,7 +198,7 @@
 	<newznab:attr name="guid" value="6b0e9cbb0d6eb9d232b31c8b3b1e58f1" />
 	<newznab:attr name="sha1" value="d41caa7730264dfba12c9a04d9ddbdad31584ea6" />
 	<newznab:attr name="files" value="30" />
-	<newznab:attr name="poster" value="0LR6HRs-F6Eo-3dDZV@JWMGdzTWp.omJ" />
+	<newznab:attr name="poster" value="poster@example.invalid" />
 	<newznab:attr name="season" value="S04" />
 	<newznab:attr name="episode" value="E04" />
 	<newznab:attr name="tvtitle" value="Girlfriends Guide to Divorce" />
