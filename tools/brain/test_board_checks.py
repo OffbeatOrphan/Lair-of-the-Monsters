@@ -460,7 +460,7 @@ class EverydayKaijuFlow(AllowanceWorld):
         words = self.page(EverydayDocker(log=OLD + search('2026-12-02T10:00:00') * 3 + download('2026-12-02T11:00:00')))
         for said in (f"ninjacentral 1,997 of 2,000 449 of 450 from {clock('2026-12-03T10:00:00Z')} tomorrow, bit by bit",
                      'drunkenslug 1,000 of 1,000 100 of 100 nothing counted: all of it is free',
-                     'Your everyday KaijuFlow is counted too: 3 searches, 1 download.',
+                     'Your everyday Codename: Kaiju is counted too: 3 searches, 1 download.',
                      'Quick check ✓ Enough usage left Indexer'):  # it runs, and the cards go by the usage alone
             self.assertIn(said, words)
         self.assertNotIn('is running', words)

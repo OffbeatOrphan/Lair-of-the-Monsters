@@ -198,7 +198,7 @@ class CommandTest(unittest.TestCase):
         self.assertIn('| Setting | Codename: Kaiju', text)
         self.assertIn('drunkenslug, ninjacentral', text)
         self.assertIn('Total: 37 of 100', text)
-        self.assertIn('KaijuFlow 12', text)
+        self.assertIn('Codename: Kaiju 12', text)
 
     def test_per_indexer_rows_list_only_switched_on_indexers(self):
         _code, text = self.run_cmd(make_copies(self))

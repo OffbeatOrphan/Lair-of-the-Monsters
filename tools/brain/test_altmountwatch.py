@@ -85,7 +85,7 @@ class AltMountWatch(unittest.TestCase):
         self.assertIn('@OffbeatOrphan', body)
         self.assertIn('https://github.com/kipsilabs/altmount/releases/tag/v0.5.0', body)
         chore = board_asks.read_chores({'chores': {'nodes': [dict(github.issues[0], number=700, url='u')]}})[0]
-        self.assertIn('test KaijuFlow with AltMount v0.5.0', chore['say'])
+        self.assertIn('test Codename: Kaiju with AltMount v0.5.0', chore['say'])
 
     def test_a_version_after_one_already_told_is_told_too(self):
         github = FakeGitHub([release('v0.5.0')] + REAL)

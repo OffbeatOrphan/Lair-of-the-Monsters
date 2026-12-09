@@ -353,7 +353,7 @@ class JudgeTest(unittest.TestCase):
                          ('nothing to play', "the list held no Source: Codename: Kaiju's search kept 12 Sources and its filters kept none"))
         dead = [{'step': 'play_check', 'title': f'Rel.{i}.2026', 'ok': False, 'status': 'blocked'} for i in range(3)]
         o = qc.judge(visit(sources=3, plays=False, steps=dead))
-        self.assertEqual((o['outcome'], o['why']), ('nothing to play', 'every Source KaijuFlow looked at failed its check (3 of 3)'))
+        self.assertEqual((o['outcome'], o['why']), ('nothing to play', 'every Source Codename: Kaiju looked at failed its check (3 of 3)'))
         o = qc.judge(visit(sources=5, plays=False, steps=dead))  # two Sources never reached: not shown that none would play
         self.assertEqual((o['outcome'], o['why']), ('fail', 'no video (failure video), and only 3 of 5 Sources were checked'))
 
@@ -2110,7 +2110,7 @@ class IndexerRuleTest(unittest.TestCase):
         self.assertEqual([ix['timeout'] for ix in config['indexers']], [15] * 3)
         self.assertEqual([ix['maxPages'] for ix in config['indexers']], [2] * 3)  # nothing else touched
         self.assertEqual(testbed.apply_expected(td, 'kaijuflow', expected), [
-            'KaijuFlow: nothing changed; config/config.json already holds the expected settings.'])
+            'Codename: Kaiju: nothing changed; config/config.json already holds the expected settings.'])
 
 
 if __name__ == '__main__':

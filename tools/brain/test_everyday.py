@@ -264,7 +264,7 @@ class EverydayCheckTest(unittest.TestCase):
         self.assert_started_again(world)
         meta = json.loads(read(os.path.join(self.folder, 'meta.json')))
         self.assertEqual(meta['everyday_stopped'], ['kaijuflow-altmount', 'kaijuflow-app'])
-        self.assertIn('The everyday KaijuFlow was started again', out)
+        self.assertIn('The everyday Codename: Kaiju was started again', out)
         # the dev and test projects were never touched
         self.assertEqual(world.docker.running('kaijuflow-dev'), ['altmount-kf-dev', 'kaijuflow'])
 
@@ -358,7 +358,7 @@ class EverydayCheckTest(unittest.TestCase):
         self.assertFalse(os.path.exists(self.folder))  # a refused preflight makes no check folder
         # a stop that failed may have stopped some of it: what it tried to stop is started again
         self.assertEqual([sorted(c[2:]) for c in world.docker.verbs('start')], [['kaijuflow-altmount', 'kaijuflow-app']])
-        self.assertIn('The everyday KaijuFlow was started again', out)
+        self.assertIn('The everyday Codename: Kaiju was started again', out)
 
     def test_a_preflight_that_refuses_after_the_stop_starts_it_again(self):
         """An indexer that does not answer the preflight's search: no check, and what the preflight stopped runs again."""
@@ -387,12 +387,12 @@ class EverydayCheckTest(unittest.TestCase):
         docker.fail['start'] = 'Error response from daemon: port is already allocated'
         code, out = run_check(self.cfg, world)
         self.assertEqual(code, 0, out)  # the check's own verdict stands
-        said = ('The everyday KaijuFlow could not be started again (docker: Error response from daemon: port is already '
+        said = ('The everyday Codename: Kaiju could not be started again (docker: Error response from daemon: port is already '
                 'allocated): start it with docker start kaijuflow-altmount kaijuflow-app')
         self.assertIn(said, out)
         self.assertIn(said, self.note())
         self.assertEqual(len(world.alerts), 1)
-        self.assertIn('everyday KaijuFlow', world.alerts[0])
+        self.assertIn('everyday Codename: Kaiju', world.alerts[0])
 
 
 class EverydayCommandTest(unittest.TestCase):
