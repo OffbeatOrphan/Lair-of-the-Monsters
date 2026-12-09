@@ -8,12 +8,14 @@ import json
 import lzma
 import os
 import shutil
+import struct
 import subprocess
 import sys
 import tarfile
 import tempfile
 import unittest
 import zipfile
+import zlib
 from unittest import mock
 
 import cleansearch
@@ -290,6 +292,22 @@ class FilesAndTextTest(SearchCase):
             with self.subTest(name):
                 self.assertTrue(any('the old name' in f for f in self.found(name, data)))
         self.one(self.found('a.gz', gzip.compress(word)[:-12]), 'a.gz: could not be looked into')
+
+    def test_text_packed_in_a_picture_or_a_pdf_is_found(self):
+        """#761: a picture's packed notes (zTXt, iTXt), as a drawing program writes the author or a comment, and a PDF's pages."""
+        def chunk(kind, body):
+            return struct.pack('>I', len(body)) + kind + body + struct.pack('>I', zlib.crc32(kind + body))
+
+        def png(*chunks):
+            return b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', struct.pack('>IIBBBBB', 1, 1, 8, 0, 0, 0, 0)) + b''.join(chunks) + chunk(b'IEND', b'')
+        for name, data, what in (('a.png', png(chunk(b'zTXt', b'Comment\0\0' + zlib.compress(b'MothraWing'))), 'the old name'),
+                                 ('a.png', png(chunk(b'iTXt', b'Author\0\1\0en\0Author\0' + zlib.compress(b'kim@gojira.net'))), 'an email address'),
+                                 ('a.pdf', b'%PDF-1.4\n1 0 obj <</Filter /FlateDecode /Length 29>> stream\n' + zlib.compress(b'BT (MothraWing) Tj ET')
+                                  + b'\nendstream\nendobj\n', 'the old name')):
+            with self.subTest(name):
+                self.assertIn(what, ''.join(self.found(name, data)))
+        self.assertEqual(self.found('a.png', png(chunk(b'iTXt', b'Title\0\0\0\0\0An app'), chunk(b'IDAT', zlib.compress(b'\0\0')))), [])
+        self.one(self.found('a.png', png(chunk(b'zTXt', b'Comment\0\0' + zlib.compress(b'MothraWing')[:-3]))), 'could not be looked into')
 
     def test_in_other_peoples_files_only_unmistakable_words_count(self):
         theirs = '// the owner said "make it quick", Josephine, mw-x -----BEGIN PRIVATE KEY'

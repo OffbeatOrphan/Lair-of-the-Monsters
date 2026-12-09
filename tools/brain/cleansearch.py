@@ -23,7 +23,8 @@ private notes); every key and login the test folder holds; anything shaped like 
 address; and the owner's words in quotes. Those
 sources are read at each search, and one that is missing means it cannot run. A key, an address or a private name is never shown.
 
-It opens tar, zip, gzip, bzip2, xz and zstd files, one inside the other. Of a rar, a 7z or a picture it reads the bytes as they are.
+It opens tar, zip, gzip, bzip2, xz and zstd files, one inside the other. Of a rar, a 7z or a picture it reads the bytes as they are, and
+the text a PNG or a PDF holds packed.
 In a text of ours it also reads what is written in base64 (a run of 12 or more signs, not of letters alone).
 """
 import argparse
@@ -39,6 +40,7 @@ import lzma
 import os
 import re
 import stat
+import struct
 import subprocess
 import sys
 import tarfile
@@ -46,6 +48,7 @@ import tokenize
 import unicodedata
 import urllib.parse
 import zipfile
+import zlib
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 LAIR = os.path.dirname(os.path.dirname(HERE))
@@ -269,6 +272,28 @@ def _opened(data):
     return None
 
 
+def _packed(data):
+    """[bytes] of the text a picture or a PDF holds packed (#761): a PNG's zTXt and iTXt notes, a PDF's FlateDecode streams. A PNG
+    note that does not unpack raises; a PDF stream that is no zlib is a picture or a font, and is left."""
+    out = []
+    if data.startswith(b'\x89PNG\r\n\x1a\n'):
+        at = 8
+        while at + 8 <= len(data):
+            size, kind = struct.unpack('>I4s', data[at:at + 8])
+            body, at = data[at + 8:at + 8 + size], at + 12 + size
+            if kind == b'zTXt':
+                out.append(zlib.decompress(body.split(b'\0', 1)[1][1:]))
+            elif kind == b'iTXt' and body.split(b'\0', 1)[1][:1] == b'\1':
+                out.append(zlib.decompress(body.split(b'\0', 1)[1][2:].split(b'\0', 2)[2]))
+    elif data.startswith(b'%PDF'):
+        for m in re.finditer(rb'(?<![a-z])stream\r?\n', data):
+            try:
+                out.append(zlib.decompressobj().decompress(data[m.end():], 1 << 26))
+            except zlib.error:
+                pass
+    return out
+
+
 def _tar(file):
     """As _opened, one file at a time: a saved image is big."""
     with tarfile.open(fileobj=file, mode='r:') as tar:
@@ -395,6 +420,8 @@ class _Look:
                 raise ValueError
             for name, held in inside or ():
                 self.member(place, path, name, held, others, theirs, depth + 1)
+            for held in _packed(data):
+                self.member(place, path, None, held, others, theirs, depth + 1)
         except Exception as e:  # noqa: BLE001  a broken or locked archive, or one this Python cannot open
             self.found(place, f'could not be looked into ({type(e).__name__})')
         self.bytes(place, path, data, theirs or mixed)
