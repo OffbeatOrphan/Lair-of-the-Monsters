@@ -10,6 +10,7 @@ import json
 import os
 import shutil
 import sqlite3
+import tarfile
 import subprocess
 import tempfile
 import threading
@@ -24,6 +25,9 @@ IMG = f'/v2/{splitsave.IMAGE}'
 TOKEN = 'gho_standin0123456789'
 GIT_ID = {'GIT_AUTHOR_NAME': 't', 'GIT_AUTHOR_EMAIL': 't@t', 'GIT_COMMITTER_NAME': 't', 'GIT_COMMITTER_EMAIL': 't@t',
           'GIT_CONFIG_GLOBAL': os.devnull, 'GIT_CONFIG_NOSYSTEM': '1'}
+
+
+tarfile_open = tarfile.open
 
 
 def sha(data):
@@ -301,6 +305,74 @@ class SaveTest(World):
     def test_the_saved_folder_is_the_owners_alone(self):
         self.save()
         self.assertEqual(os.stat(self.saved).st_mode & 0o777, 0o700)
+
+
+class ImageTest(World):
+    def layout(self, name):
+        with open(self.at('image', name)) as f:
+            return json.load(f)
+
+    def test_every_tag_is_saved_with_the_registrys_own_fingerprint(self):
+        self.save()
+        self.assertEqual(self.layout('oci-layout'), {'imageLayoutVersion': '1.0.0'})
+        index = self.layout('index.json')
+        self.assertEqual({m['annotations']['io.containerd.image.name']: m['digest'] for m in index['manifests']},
+                         {f'{splitsave.IMAGE_NAME}:{t}': d for t, d in self.manifests.items()})
+        for path, _ in self.github.asked:
+            if path.startswith(f'{IMG}/blobs/'):
+                digest = path.rsplit('/', 1)[1]
+                with open(self.at('image', 'blobs', 'sha256', digest.split(':')[1]), 'rb') as f:
+                    self.assertEqual(sha(f.read()), digest)
+
+    def test_the_registry_is_asked_without_the_login(self):
+        self.save()
+        self.assertFalse([p for p, auth in self.github.asked if p.startswith(('/v2/', '/token')) and auth and TOKEN in auth])
+
+    def test_a_part_unlike_its_fingerprint_is_said(self):
+        digest = self.manifests['0.1.1']
+        manifest = json.loads(self.github.pages[f'{IMG}/manifests/{digest}'][0])
+        self.github.page(f"{IMG}/blobs/{manifest['layers'][0]['digest']}", b'other bytes')
+        code, said = self.run_it('save', '--to', self.saved)
+        self.assertEqual(code, 1)
+        self.assertIn(manifest['layers'][0]['digest'], said)
+
+    def test_a_registry_with_no_tags_is_said(self):
+        self.github.page(f'{IMG}/tags/list', {'name': splitsave.IMAGE, 'tags': []})
+        code, said = self.run_it('save', '--to', self.saved)
+        self.assertEqual(code, 1)
+        self.assertIn('no tag', said)
+
+    def test_the_saved_images_load_under_names_of_their_own_which_are_removed_after(self):
+        self.save()
+        code, said = self.run_it('verify', self.saved, '--load')
+        self.assertEqual(code, 0, said)
+        with open(os.path.join(self.home, 'docker')) as f:
+            calls = f.read().splitlines()
+        names = [f'{splitsave.CHECK_NAME}:{t}' for t in ('0.1.0', '0.1.1')]
+        self.assertEqual(calls, ['load', *(f'image rm {n}' for n in names)])
+        with tarfile_open(os.path.join(self.home, 'loaded.tar')) as t:
+            index = json.load(t.extractfile('index.json'))
+            self.assertEqual([m['annotations']['io.containerd.image.name'] for m in index['manifests']], names)
+            self.assertIn(f"blobs/sha256/{self.manifests['0.1.1'].split(':')[1]}", t.getnames())
+
+    def test_an_image_docker_does_not_load_is_said(self):
+        self.save()
+        self.program('docker', 'echo "$@" >> "$HOME/docker"; [ "$1" = load ] && cat > /dev/null && echo nothing loaded; true')
+        code, said = self.run_it('verify', self.saved, '--load')
+        self.assertEqual(code, 1)
+        self.assertIn('0.1.1', said)
+
+    def test_a_saved_part_unlike_its_name_is_said_without_the_fingerprints_file(self):
+        self.save()
+        blobs = self.at('image', 'blobs', 'sha256')
+        name = sorted(os.listdir(blobs))[0]
+        with open(os.path.join(blobs, name), 'ab') as f:
+            f.write(b'x')
+        os.remove(self.at(splitsave.SUMS))
+        splitsave.write_sums(self.saved)
+        code, said = self.run_it('verify', self.saved)
+        self.assertEqual(code, 1)
+        self.assertIn(name, said)
 
 
 class VerifyTest(World):
