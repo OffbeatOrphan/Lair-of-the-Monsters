@@ -2,7 +2,7 @@
 // POST /api/nzb/streams (multipart, nzb_url) + GET/HEAD /api/files/stream. Synthetic NZBs and media only.
 // Contract: { name, requests[], addMovie(tag,title,media)->nzbUrl, submitsFor(tag), configure(configData) }.
 import crypto from 'node:crypto';
-import { serveBytes, serveHalfThenDrop } from './serve-bytes.mjs';
+import { serveBytes, serveHalfThenDrop, serveNothingThenDrop } from './serve-bytes.mjs';
 import { fault } from './first-byte-fault.mjs';
 import { nzbTag, rarVolumeCheck } from './fake-rar-rules.mjs';
 import { scrambledRarSet } from './fake-nntp.mjs';
@@ -235,7 +235,8 @@ export async function createFakeAltmount(listen) {
       // A stream that breaks mid-play (addMidStreamDrops): not the first-byte probe (bytes=0-0), which it answers.
       if (file && owner.midStreamDrops > 0 && req.method === 'GET' && req.headers.range !== 'bytes=0-0') {
         owner.midStreamDrops--;
-        serveHalfThenDrop(req, res, file.media);
+        (owner.midStreamBroke ? serveNothingThenDrop : serveHalfThenDrop)(req, res, file.media);
+        owner.midStreamBroke = true;
         return;
       }
       // A video still being sent (holdStreams): half its bytes at once, the rest once released, as a player that reads
@@ -400,8 +401,9 @@ export async function createFakeAltmount(listen) {
       return nzb;
     },
     setFirstByteFault(tag, mode) { sources.get(tag).fault = mode; },
-    /** Register a movie Source whose stream breaks halfway through each of its first `drops` reads (a player's read
-     *  or Codename Kaiju's reconnect), then serves the rest. */
+    /** Register a movie Source whose stream breaks halfway through its first read, then breaks before any byte on its
+     *  next `drops - 1` reads (a player's read or Codename Kaiju's reconnect: no film comes through, so each counts
+     *  toward the reconnect limit, #770), then serves the rest. */
     addMidStreamDrops(tag, title, media, drops) {
       const nzb = this.addMovie(tag, title, media);
       sources.get(tag).midStreamDrops = drops;
