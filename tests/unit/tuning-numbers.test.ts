@@ -61,7 +61,7 @@ test('the user settings env can set work with the dev switch off', () => {
   withEnv({
     SEARCH_TIMEOUT: '20', PROXY_MODE: 'http', PROXY_URL: 'http://proxy.example:8080',
     HEALTH_CHECK_NNTP_HOST: 'news.example', ALTMOUNT_URL: 'http://altmount.example:8080',
-    KAIJUFLOW_USER_AGENT: 'SomeAgent/1.0',
+    CODENAME_KAIJU_USER_AGENT: 'SomeAgent/1.0',
   }, () => {
     assert.equal(config.searchTimeoutOverride, 20, "the indexers' search timeout");
     assert.equal(config.proxyMode, 'http', 'the proxy');

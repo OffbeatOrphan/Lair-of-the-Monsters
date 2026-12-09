@@ -1,6 +1,6 @@
 """Tests for the install command of the Installer's program (spec #565, ticket #566).
 
-Each test drives `kaijuflow.main(['install', <tag>])` from outside, in a throwaway home folder, with stand-ins for the
+Each test drives `codename_kaiju.main(['install', <tag>])` from outside, in a throwaway home folder, with stand-ins for the
 laptop: Docker and Compose, the service manager, the desktop's sleep setting, the ports in use and GitHub's Release
 downloads (FakeLaptop below, as tools/brain/test_preflight.py stands in for Docker). Files are written for real into the
 throwaway home; only the change of owner is recorded rather than made, since the tests do not run as root.
@@ -20,27 +20,27 @@ import tempfile
 import unittest
 from unittest import mock
 
-import kaijuflow
+import codename_kaiju
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(REPO, 'release'))
 import publishversion  # noqa: E402  the publishing script, which makes a Version's compose file (#559)
 TAG = 'v0.1.0'
 USER, UID, GID = 'owner', 1234, 1235  # the made-up user behind sudo
-KF_IMAGE = 'ghcr.io/reyespascal/kaijuflow@sha256:' + 'a' * 64
-RELEASE = f'https://github.com/ReyesPascal/KaijuFlow/releases/download/{TAG}/'
-PNG = b'\x89PNG\r\n\x1a\nKaijuFlow'
+APP_IMAGE = 'ghcr.io/offbeatorphan/codename-kaiju@sha256:' + 'a' * 64
+RELEASE = f'https://github.com/OffbeatOrphan/Codename-Kaiju/releases/download/{TAG}/'
+PNG = b'\x89PNG\r\n\x1a\nCodename Kaiju'
 WALL = 1_800_000_000  # the stand-in's wall clock at the start, in seconds since 1970
 
 
 def version_compose():
-    """The Version's compose file, made by the publishing script from the development one (#559): project kaijuflow, no
-    build line, KaijuFlow's image by fingerprint and AltMount's by tag and fingerprint, as its pin is."""
+    """The Version's compose file, made by the publishing script from the development one (#559): project codename-kaiju, no
+    build line, Codename Kaiju's image by fingerprint and AltMount's by tag and fingerprint, as its pin is."""
     with open(os.path.join(REPO, 'docker-compose.yml')) as f:
-        return publishversion.version_compose(f.read(), '0.1.0', KF_IMAGE)[0]
+        return publishversion.version_compose(f.read(), '0.1.0', APP_IMAGE)[0]
 
 
-with open(kaijuflow.__file__, 'rb') as _f:
+with open(codename_kaiju.__file__, 'rb') as _f:
     PROGRAM = _f.read()  # the program the tests run is the Version's own
 with open(os.path.join(REPO, 'installer', 'rescue.py'), 'rb') as _f:
     RESCUE = _f.read()
@@ -50,29 +50,29 @@ def release_files(tag, compose, signature=None):
     """{address: bytes} of a Version's files on its Release, the Version file naming each by fingerprint (#575)."""
     def fingerprint(data):
         return 'sha256:' + hashlib.sha256(data).hexdigest()
-    version = {'version': tag[1:], 'commit': 'c' * 40, 'kaijuflow': KF_IMAGE, 'altmount': 'altmount@sha256:' + 'e' * 64,
+    version = {'version': tag[1:], 'commit': 'c' * 40, 'codename_kaiju': APP_IMAGE, 'altmount': 'altmount@sha256:' + 'e' * 64,
                'compose': fingerprint(compose.encode()), 'helper': fingerprint(PROGRAM), 'rescue': fingerprint(RESCUE),
-               'place': 'https://api.github.com/repos/ReyesPascal/KaijuFlow/releases'}
-    files = {'kaijuflow-version.json': json.dumps(version).encode(), 'docker-compose.yml': compose.encode(),
-             'kaijuflow.py': PROGRAM, 'rescue.py': RESCUE}
+               'place': 'https://api.github.com/repos/OffbeatOrphan/Codename-Kaiju/releases'}
+    files = {'codename-kaiju-version.json': json.dumps(version).encode(), 'docker-compose.yml': compose.encode(),
+             'codename_kaiju.py': PROGRAM, 'rescue.py': RESCUE}
     if signature is not None:
-        files['kaijuflow-version.json.sig'] = signature
+        files['codename-kaiju-version.json.sig'] = signature
     return {RELEASE.replace(TAG, tag) + name: data for name, data in files.items()}
 
 
-class FakeLaptop(kaijuflow.Laptop):
+class FakeLaptop(codename_kaiju.Laptop):
     """The laptop with every outside question answered by hand. Docker's answers are the fields below; `ran` lists every
     command in order, `owners` every path given to the user, and `at_start` the folder as it was when compose started."""
 
     def __init__(self, home, euid=0, sudo_user=USER):
         super().__init__()
         self.home, self.euid_, self.sudo_user = home, euid, sudo_user
-        self.root = tempfile.mkdtemp(prefix='kf-root-')  # the laptop's own folders (/usr, /etc), made by the test
+        self.root = tempfile.mkdtemp(prefix='ck-root-')  # the laptop's own folders (/usr, /etc), made by the test
         self.docker, self.compose, self.daemon = True, True, True
         self.at_boot, self.sleep_type, self.sleep_timeout = 'enabled', "'nothing'", 'uint32 0'
         self.openssl = (0, 'OpenSSL 3.0.13 30 Jan 2024 (Library: OpenSSL 3.0.13 30 Jan 2024)\n', '')
         self.listening, self.published = set(), []  # ports something listens on; `docker ps` Ports lines
-        self.answers_after = 3  # health asks before KaijuFlow answers; None: it never does
+        self.answers_after = 3  # health asks before Codename Kaiju answers; None: it never does
         self.up_fails = None  # compose up's error, when it fails
         self.up_too_slow = None  # compose up runs out of time: 'downloading', or 'starting', once its containers are made
         self.downloads = release_files(TAG, version_compose())
@@ -86,10 +86,10 @@ class FakeLaptop(kaijuflow.Laptop):
         self.lock_dropped = False  # the system let go of the lock by itself
         # Docker's own things, for remove and a second install (#570): containers as dicts (name, project, state,
         # working_dir, image), networks as (name, project), and the image references Docker holds. Compose up adds the
-        # folder's; others are the user's own, which nothing of KaijuFlow may touch.
+        # folder's; others are the user's own, which nothing of Codename Kaiju may touch.
         self.containers, self.networks, self.images = [], [], set()
         self.image_rm_fails = None  # Docker's words when it removes no image, for a reason of its own
-        self.network_in_use = None  # a container of the user's own on KaijuFlow's network: Docker keeps the network
+        self.network_in_use = None  # a container of the user's own on Codename Kaiju's network: Docker keeps the network
 
     # --- who runs it
     def euid(self):
@@ -142,7 +142,7 @@ class FakeLaptop(kaijuflow.Laptop):
     # --- the network
     def listening_ports(self):
         # the real reader, on /proc/net/tcp and tcp6 as the kernel writes them, holding the ports in `listening`
-        self.proc = tempfile.mkdtemp(prefix='kf-proc-')
+        self.proc = tempfile.mkdtemp(prefix='ck-proc-')
         os.makedirs(os.path.join(self.proc, 'net'))
         head = '  sl  local_address rem_address   st tx_queue rx_queue tr tm->when retrnsmt   uid  timeout inode\n'
         with open(os.path.join(self.proc, 'net', 'tcp'), 'w') as f:
@@ -161,7 +161,7 @@ class FakeLaptop(kaijuflow.Laptop):
 
     def network_cards(self):
         # the real reader, on /sys/class/net and /proc/net/route as the kernel shows them, holding `cards`
-        fake = tempfile.mkdtemp(prefix='kf-sys-')
+        fake = tempfile.mkdtemp(prefix='ck-sys-')
         self.sys_net, self.proc = os.path.join(fake, 'sys/class/net'), os.path.join(fake, 'proc')
         os.makedirs(os.path.join(self.proc, 'net'))
         for name, (real, _) in self.cards.items():
@@ -184,29 +184,29 @@ class FakeLaptop(kaijuflow.Laptop):
     def download(self, url, timeout, biggest=None):
         self.asked.append(url)
         if url.startswith('http://localhost:'):
-            return self.kaijuflow_answers(url)
+            return self.codename_kaiju_answers(url)
         if url not in self.downloads:
-            raise kaijuflow.NotThere('Not Found')
+            raise codename_kaiju.NotThere('Not Found')
         return self.downloads[url][:biggest]
 
-    def ask_kaijuflow(self, port, page, limit, biggest):
+    def ask_codename_kaiju(self, port, page, limit, biggest):
         return self.download(f'http://localhost:{port}{page}', limit, biggest)
 
-    def kaijuflow_answers(self, url):
+    def codename_kaiju_answers(self, url):
         port = int(url.split(':')[2].split('/')[0])
         if self.answers_after is None or port != self.started_port():
-            raise kaijuflow.Unreachable('Connection refused')
+            raise codename_kaiju.Unreachable('Connection refused')
         if url.endswith('/icon-512.png'):
             return PNG
         health = [u for u in self.asked if u.endswith('/health')]
         if len(health) <= self.answers_after:
-            raise kaijuflow.Unreachable('Connection refused')
+            raise codename_kaiju.Unreachable('Connection refused')
         return b'{"status":"ok"}'
 
     def started_port(self):
         if self.at_start is None:
             return None
-        return int(re.search(r'KAIJUFLOW_PORT=(\d+)', self.at_start['.env']).group(1))
+        return int(re.search(r'CODENAME_KAIJU_PORT=(\d+)', self.at_start['.env']).group(1))
 
     # --- programs
     def which(self, name):
@@ -256,9 +256,9 @@ class FakeLaptop(kaijuflow.Laptop):
             return (1, '', self.up_fails) if self.up_fails else (0, '', '')
         if argv[:2] == ['docker', 'compose'] and 'ps' in argv:
             return 0, ('{"Service":"altmount","State":"running","Health":"healthy"}\n'
-                       '{"Service":"kaijuflow","State":"exited","Health":""}'), ''
+                       '{"Service":"codename-kaiju","State":"exited","Health":""}'), ''
         if argv[:2] == ['docker', 'compose'] and 'logs' in argv:
-            log = [f'kaijuflow-1  | log line {i}' for i in range(1, 101)]
+            log = [f'codename-kaiju-1  | log line {i}' for i in range(1, 101)]
             tail = int(argv[argv.index('--tail') + 1]) if '--tail' in argv else len(log)
             return 0, '\n'.join(log[-tail:]) + '\n', ''
         if argv[0] == 'systemctl' and argv[1] in ('daemon-reload', 'enable', 'restart', 'disable', 'start', 'stop'):
@@ -278,14 +278,14 @@ class FakeLaptop(kaijuflow.Laptop):
     # --- Docker's own things (#570)
     def compose_up(self, folder):
         """What compose up leaves: the folder's images pulled, its network, and its two containers, running; when compose
-        up fails or runs out of time, AltMount running and KaijuFlow made but never started (a half install)."""
+        up fails or runs out of time, AltMount running and Codename Kaiju made but never started (a half install)."""
         with open(os.path.join(folder, 'docker-compose.yml')) as f:
             text = f.read()
         project = re.search(r'^name: (\S+)$', text, re.M).group(1)
-        refs = dict(re.findall(r'^  (\w+):\n(?:    .*\n|\s*\n|    #.*\n)*?    image: (\S+)$', text, re.M))
+        refs = dict(re.findall(r'^  ([\w-]+):\n(?:    .*\n|\s*\n|    #.*\n)*?    image: (\S+)$', text, re.M))
         self.images.update(stored(r) for r in refs.values())
         self.networks = [n for n in self.networks if n[0] != f'{project}_default'] + [(f'{project}_default', project)]
-        for name, state in (('altmount', 'running'), ('kaijuflow', 'created' if self.up_fails or self.up_too_slow else 'running')):
+        for name, state in (('altmount', 'running'), ('codename-kaiju', 'created' if self.up_fails or self.up_too_slow else 'running')):
             self.containers = [c for c in self.containers if c['name'] != f'{project}-{name}-1']
             self.containers.append(dict(name=f'{project}-{name}-1', project=project, state=state, working_dir=folder,
                                         image=refs[name]))
@@ -358,7 +358,7 @@ def snapshot(folder):
 
 class Install(unittest.TestCase):
     def setUp(self):
-        self.home = tempfile.mkdtemp(prefix='kf-install-')
+        self.home = tempfile.mkdtemp(prefix='ck-install-')
         self.addCleanup(shutil.rmtree, self.home)
         self.laptop = FakeLaptop(self.home)
         self.addCleanup(shutil.rmtree, self.laptop.root)
@@ -366,7 +366,7 @@ class Install(unittest.TestCase):
     def install(self, *args):
         out = io.StringIO()
         with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
-            code = kaijuflow.main(['install', TAG, *args], self.laptop)
+            code = codename_kaiju.main(['install', TAG, *args], self.laptop)
         return code, out.getvalue()
 
     def made_nothing(self):
@@ -430,23 +430,23 @@ class FirstInstall(Install):
     def test_it_makes_the_folder_with_the_versions_compose_file_its_values_and_empty_settings_folders_all_the_users(self):
         code, out = self.install()
         self.assertEqual(code, 0, out)
-        folder = self.laptop.at_start  # ~/kaijuflow as compose found it
+        folder = self.laptop.at_start  # ~/codename-kaiju as compose found it
         self.assertEqual([a[-2:] for a in self.laptop.ran if 'up' in a], [['up', '-d']])
         self.assertEqual(folder['docker-compose.yml'], version_compose())  # untouched: fingerprints as downloaded
-        self.assertIn(KF_IMAGE, folder['docker-compose.yml'])
-        self.assertEqual(values(folder['.env']), {'KAIJUFLOW_PORT': '1337', 'KAIJUFLOW_UID': str(UID),
-                                                  'KAIJUFLOW_GID': str(GID)})
+        self.assertIn(APP_IMAGE, folder['docker-compose.yml'])
+        self.assertEqual(values(folder['.env']), {'CODENAME_KAIJU_PORT': '1337', 'CODENAME_KAIJU_UID': str(UID),
+                                                  'CODENAME_KAIJU_GID': str(GID)})
         # config/helper.json: the desktop's sleep fact, written before the helper starts writing the same file (#567)
         self.assertEqual(sorted(folder), ['.env', 'altmount/', 'config/', 'config/helper-alive', 'config/helper.json',
-                                          'docker-compose.yml', 'kaijuflow-version.json'])
-        made = {'kaijuflow', *(os.path.join('kaijuflow', f.rstrip('/')) for f in folder)}
+                                          'docker-compose.yml', 'codename-kaiju-version.json'])
+        made = {'codename-kaiju', *(os.path.join('codename-kaiju', f.rstrip('/')) for f in folder)}
         self.assertEqual({p: self.laptop.owners.get(p) for p in made}, {p: (UID, GID) for p in made})
         self.assertIn(RELEASE + 'docker-compose.yml', self.laptop.asked)
 
     def test_a_tag_not_of_a_versions_form_is_refused_before_anything_is_asked(self):
         out = io.StringIO()
         with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
-            code = kaijuflow.main(['install', '../v0.1.0'], self.laptop)
+            code = codename_kaiju.main(['install', '../v0.1.0'], self.laptop)
         self.assertEqual(code, 2)
         self.made_nothing()
         self.assertEqual(self.laptop.asked, [])
@@ -458,18 +458,18 @@ class Port(Install):
     def port(self):
         code, out = self.install()
         self.assertEqual(code, 0, out)
-        return int(values(self.laptop.at_start['.env'])['KAIJUFLOW_PORT']), out
+        return int(values(self.laptop.at_start['.env'])['CODENAME_KAIJU_PORT']), out
 
     def test_1337_when_free(self):
         port, out = self.port()
         self.assertEqual(port, 1337)
-        self.assertIn('KaijuFlow uses port 1337.', out)
+        self.assertIn('Codename Kaiju uses port 1337.', out)
 
     def test_something_listening_on_1337_and_1338_gives_1339_and_says_so(self):
         self.laptop.listening = {1337, 1338}
         port, out = self.port()
         self.assertEqual(port, 1339)
-        self.assertIn('Port 1337 is taken, so KaijuFlow uses port 1339.', out)
+        self.assertIn('Port 1337 is taken, so Codename Kaiju uses port 1339.', out)
 
     def test_a_port_only_a_connection_uses_is_free(self):
         # the fake /proc/net/tcp holds a connection (not a listener) from local port 1337
@@ -480,7 +480,7 @@ class Port(Install):
         self.laptop.published = ['0.0.0.0:1337->8080/tcp, [::]:1337->8080/tcp', '', '127.0.0.1:1338-1340->9000-9002/tcp']
         port, out = self.port()
         self.assertEqual(port, 1341)
-        self.assertIn('Port 1337 is taken, so KaijuFlow uses port 1341.', out)
+        self.assertIn('Port 1337 is taken, so Codename Kaiju uses port 1341.', out)
 
 
 def interpolate(text, env):
@@ -505,28 +505,28 @@ class ComposeReadsTheFolder(Install):
         self.assertEqual(code, 0, out)
         folder = self.laptop.at_start
         text = interpolate(folder['docker-compose.yml'], values(folder['.env']))
-        self.assertIn('ports: ["1338:1337"]', service(text, 'kaijuflow'))
+        self.assertIn('ports: ["1338:1337"]', service(text, 'codename-kaiju'))
         self.assertIn(f'PUID: "{UID}"', service(text, 'altmount'))
         self.assertIn(f'PGID: "{GID}"', service(text, 'altmount'))
-        self.assertIn(f'\n    user: "{UID}:{GID}"\n', service(text, 'kaijuflow'))  # its files are the user's too (#593)
+        self.assertIn(f'\n    user: "{UID}:{GID}"\n', service(text, 'codename-kaiju'))  # its files are the user's too (#593)
 
     def test_the_development_compose_file_with_no_such_values_starts_as_before(self):
         with open(os.path.join(REPO, 'docker-compose.yml')) as f:
             text = interpolate(f.read(), {})
-        self.assertIn('ports: ["1337:1337"]', service(text, 'kaijuflow'))
+        self.assertIn('ports: ["1337:1337"]', service(text, 'codename-kaiju'))
         self.assertIn('PUID: "1000"', service(text, 'altmount'))
         self.assertIn('PGID: "1000"', service(text, 'altmount'))
-        self.assertIn('\n    user: "0:0"\n', service(text, 'kaijuflow'))  # root, as its image starts: its config is root's
+        self.assertIn('\n    user: "0:0"\n', service(text, 'codename-kaiju'))  # root, as its image starts: its config is root's
 
 
 class TheImagesStart(unittest.TestCase):
     """scripts/docker-entrypoint.sh, the image's first step, run on a throwaway settings folder (#593, #616): as the
-    folder's user what KaijuFlow writes is readable by that user only; as root (the development and test copies, whose
+    folder's user what Codename Kaiju writes is readable by that user only; as root (the development and test copies, whose
     files the brain tools read) it is as before."""
 
     def start(self, uid):
-        """(the mode of the config.json it makes, the mode of a file KaijuFlow then writes)"""
-        app = tempfile.mkdtemp(prefix='kf-app-')
+        """(the mode of the config.json it makes, the mode of a file Codename Kaiju then writes)"""
+        app = tempfile.mkdtemp(prefix='ck-app-')
         self.addCleanup(shutil.rmtree, app)
         os.makedirs(os.path.join(app, 'config'))
         os.makedirs(os.path.join(app, 'bin'))
@@ -547,35 +547,35 @@ class TheImagesStart(unittest.TestCase):
 
 
 class Start(Install):
-    def test_it_waits_until_kaijuflow_answers_on_its_port(self):
+    def test_it_waits_until_codename_kaiju_answers_on_its_port(self):
         self.laptop.listening = {1337}
         code, out = self.install()
         self.assertEqual(code, 0, out)
         health = [u for u in self.laptop.asked if u.endswith('/health')]
         self.assertEqual(health, ['http://localhost:1338/health'] * 4)  # the stand-in answers the fourth ask
-        self.assertIn('KaijuFlow is running.', out)
+        self.assertIn('Codename Kaiju is running.', out)
 
     def assert_says_what_is_not_running(self, out):
-        self.assertIn('Not running: kaijuflow (exited).', out)
-        self.assertIn('kaijuflow-1  | log line 100', out)
-        self.assertIn('kaijuflow-1  | log line 71\n', out)
-        self.assertNotIn('kaijuflow-1  | log line 70\n', out)
-        self.assertNotIn('KaijuFlow is running.', out)
+        self.assertIn('Not running: codename-kaiju (exited).', out)
+        self.assertIn('codename-kaiju-1  | log line 100', out)
+        self.assertIn('codename-kaiju-1  | log line 71\n', out)
+        self.assertNotIn('codename-kaiju-1  | log line 70\n', out)
+        self.assertNotIn('Codename Kaiju is running.', out)
         self.assertFalse([a for a in self.laptop.ran if 'down' in a or 'rm' in a], 'it undid the start')
 
-    def test_kaijuflow_not_answering_in_time_says_what_is_not_running_and_the_logs_last_lines(self):
+    def test_codename_kaiju_not_answering_in_time_says_what_is_not_running_and_the_logs_last_lines(self):
         self.laptop.answers_after = None
         code, out = self.install()
         self.assertEqual(code, 1)
-        self.assertIn('KaijuFlow did not answer on port 1337 within 3 minutes.', out)
+        self.assertIn('Codename Kaiju did not answer on port 1337 within 3 minutes.', out)
         self.assert_says_what_is_not_running(out)
         self.assertGreaterEqual(self.laptop.clock, 180)
 
     def test_compose_failing_to_start_it_says_composes_words_and_what_is_not_running(self):
-        self.laptop.up_fails = 'dependency failed to start: container kaijuflow-altmount-1 is unhealthy'
+        self.laptop.up_fails = 'dependency failed to start: container codename-kaiju-altmount-1 is unhealthy'
         code, out = self.install()
         self.assertEqual(code, 1)
-        self.assertIn('KaijuFlow did not start:\n  dependency failed to start: container kaijuflow-altmount-1 is unhealthy',
+        self.assertIn('Codename Kaiju did not start:\n  dependency failed to start: container codename-kaiju-altmount-1 is unhealthy',
                       out)
         self.assert_says_what_is_not_running(out)
 
@@ -585,39 +585,39 @@ class Start(Install):
         self.assertEqual(code, 1)
         self.assertIn('Copy the install line again: it carries on', out)
         self.assertNotIn('removal line', out)
-        self.assertNotIn('KaijuFlow does not answer', out)  # nothing was started yet
-        self.assertNotIn('KaijuFlow is running.', out)
+        self.assertNotIn('Codename Kaiju does not answer', out)  # nothing was started yet
+        self.assertNotIn('Codename Kaiju is running.', out)
         self.laptop.up_too_slow = None
         code, out = self.install()
         self.assertEqual(code, 0, out)
-        self.assertIn('KaijuFlow is running.', out)
+        self.assertIn('Codename Kaiju is running.', out)
 
     def test_a_start_that_runs_out_of_time_with_a_container_running_leads_to_the_removal_line(self):
-        """The install line refuses while a container of KaijuFlow's runs, so it is not the advice here."""
+        """The install line refuses while a container of Codename Kaiju's runs, so it is not the advice here."""
         self.laptop.up_too_slow = 'starting'
         code, out = self.install()
         self.assertEqual(code, 1)
-        self.assertIn('KaijuFlow did not start:', out)
+        self.assertIn('Codename Kaiju did not start:', out)
         self.assert_says_what_is_not_running(out)
         self.assertIn('the removal line on the Release page takes it off', out)
         self.assertNotIn('Copy the install line again', out)
 
 
 class Icon(Install):
-    def test_a_desktop_entry_with_kaijuflows_own_icon_opens_kaijuflow_on_its_port_all_the_users(self):
+    def test_a_desktop_entry_with_codename_kaijus_own_icon_opens_codename_kaiju_on_its_port_all_the_users(self):
         self.laptop.listening = {1337}
         os.makedirs(os.path.join(self.home, '.local'))  # already there: left as it is
         code, out = self.install()
         self.assertEqual(code, 0, out)
         entry = configparser.ConfigParser(interpolation=None)
-        entry.read(os.path.join(self.home, '.local/share/applications/kaijuflow.desktop'))
+        entry.read(os.path.join(self.home, '.local/share/applications/codename-kaiju.desktop'))
         app = entry['Desktop Entry']
-        self.assertEqual((app['Type'], app['Name']), ('Application', 'KaijuFlow'))
+        self.assertEqual((app['Type'], app['Name']), ('Application', 'Codename: Kaiju'))
         self.assertEqual(app['Exec'], 'xdg-open http://localhost:1338')
         with open(app['Icon'], 'rb') as f:
-            self.assertEqual(f.read(), PNG)  # the image's own icon, as KaijuFlow serves it
+            self.assertEqual(f.read(), PNG)  # the image's own icon, as Codename Kaiju serves it
         self.assertIn('http://localhost:1338/icon-512.png', self.laptop.asked)
-        made = ['.local/share', '.local/share/applications', '.local/share/applications/kaijuflow.desktop',
+        made = ['.local/share', '.local/share/applications', '.local/share/applications/codename-kaiju.desktop',
                 os.path.relpath(os.path.dirname(app['Icon']), self.home), os.path.relpath(app['Icon'], self.home)]
         self.assertEqual({p: self.laptop.owners.get(p) for p in made}, {p: (UID, GID) for p in made})
         self.assertNotIn('.local', self.laptop.owners)
@@ -636,7 +636,7 @@ class ChecksThatChangeNothing(Install):
         return out
 
     def fact(self):
-        with open(os.path.join(self.home, 'kaijuflow', 'config', 'helper.json')) as f:
+        with open(os.path.join(self.home, 'codename-kaiju', 'config', 'helper.json')) as f:
             return json.load(f)
 
     def test_docker_not_starting_at_boot_is_said_with_the_command_that_turns_it_on(self):
@@ -653,18 +653,18 @@ class ChecksThatChangeNothing(Install):
             self.laptop.openssl = answer
             code, out = self.install()
             self.assertEqual(code, 0, out)
-            self.assertIn('KaijuFlow cannot update itself on this laptop', out)
+            self.assertIn('Codename Kaiju cannot update itself on this laptop', out)
 
     def test_docker_starting_at_boot_says_nothing_of_it(self):
         self.assertNotIn('Docker does not start', self.install_ok())
 
-    def test_a_desktop_that_sleeps_when_plugged_in_is_said_and_the_fact_written_for_kaijuflow(self):
+    def test_a_desktop_that_sleeps_when_plugged_in_is_said_and_the_fact_written_for_codename_kaiju(self):
         self.laptop.sleep_type, self.laptop.sleep_timeout = "'suspend'", '1200'
         out = self.install_ok()
         self.assertIn('This laptop goes to sleep by itself when plugged in', out)
         self.assertIn('Settings → Power', out)
         self.assertEqual(self.fact(), {'desktopSleepsWhenPluggedIn': True})
-        self.assertEqual(self.laptop.owners['kaijuflow/config/helper.json'], (UID, GID))
+        self.assertEqual(self.laptop.owners['codename-kaiju/config/helper.json'], (UID, GID))
         asked = [a for a in self.laptop.ran if 'gsettings' in a]
         self.assertTrue(asked and all(a[:4] == ['runuser', '-u', USER, '--'] for a in asked), asked)
 
@@ -681,7 +681,7 @@ class ChecksThatChangeNothing(Install):
         self.laptop.sleep_type = None
         out = self.install_ok()
         self.assertIn('Could not tell whether this laptop sleeps by itself when plugged in', out)
-        self.assertFalse(os.path.exists(os.path.join(self.home, 'kaijuflow', 'config', 'helper.json')))
+        self.assertFalse(os.path.exists(os.path.join(self.home, 'codename-kaiju', 'config', 'helper.json')))
 
 
 class HelpersService(Install):
@@ -691,16 +691,16 @@ class HelpersService(Install):
     def unit(self):
         unit = configparser.ConfigParser(interpolation=None)
         unit.optionxform = str
-        unit.read(os.path.join(self.laptop.root, 'etc/systemd/system/kaijuflow-helper.service'))
+        unit.read(os.path.join(self.laptop.root, 'etc/systemd/system/codename-kaiju-helper.service'))
         return unit
 
     def test_the_helpers_program_is_this_program_in_a_place_only_root_can_change(self):
         code, out = self.install()
         self.assertEqual(code, 0, out)
-        place = os.path.join(self.laptop.root, 'usr/local/lib/kaijuflow')
-        with open(os.path.join(place, 'kaijuflow.py'), 'rb') as copy, open(kaijuflow.__file__, 'rb') as this:
+        place = os.path.join(self.laptop.root, 'usr/local/lib/codename-kaiju')
+        with open(os.path.join(place, 'codename_kaiju.py'), 'rb') as copy, open(codename_kaiju.__file__, 'rb') as this:
             self.assertEqual(copy.read(), this.read())
-        for path, mode in (('/usr/local/lib/kaijuflow', 0o755), ('/usr/local/lib/kaijuflow/kaijuflow.py', 0o644)):
+        for path, mode in (('/usr/local/lib/codename-kaiju', 0o755), ('/usr/local/lib/codename-kaiju/codename_kaiju.py', 0o644)):
             self.assertEqual(self.laptop.owners.get(path), (0, 0), path)
             self.assertEqual(os.stat(self.laptop.root + path).st_mode & 0o777, mode, path)
 
@@ -710,22 +710,22 @@ class HelpersService(Install):
         self.assertEqual(code, 0, out)
         unit = self.unit()
         self.assertIn('docker.service', unit['Unit']['After'].split())
-        self.assertEqual(unit['Service']['ExecStart'], '/usr/bin/python3 -I /usr/local/lib/kaijuflow/kaijuflow.py run '
-                         f'"{os.path.join(self.home, "kaijuflow")}" 1338')
+        self.assertEqual(unit['Service']['ExecStart'], '/usr/bin/python3 -I /usr/local/lib/codename-kaiju/codename_kaiju.py run '
+                         f'"{os.path.join(self.home, "codename-kaiju")}" 1338')
         self.assertEqual(unit['Service']['Restart'], 'always')
         self.assertEqual(unit['Install']['WantedBy'], 'multi-user.target')
-        self.assertEqual(self.laptop.owners.get('/etc/systemd/system/kaijuflow-helper.service'), (0, 0))
-        self.assertEqual(os.stat(os.path.join(self.laptop.root, 'etc/systemd/system/kaijuflow-helper.service')).st_mode
+        self.assertEqual(self.laptop.owners.get('/etc/systemd/system/codename-kaiju-helper.service'), (0, 0))
+        self.assertEqual(os.stat(os.path.join(self.laptop.root, 'etc/systemd/system/codename-kaiju-helper.service')).st_mode
                          & 0o777, 0o644)
         service = [a for a in self.laptop.ran if a[0] == 'systemctl' and a[1] not in ('is-enabled', 'stop')]
-        self.assertEqual(service[:3], [['systemctl', 'daemon-reload'], ['systemctl', 'enable', 'kaijuflow-helper.service'],
-                                   ['systemctl', 'restart', 'kaijuflow-helper.service']])
-        # set up before KaijuFlow starts (spec, install step 5), so its address is there when KaijuFlow first answers
+        self.assertEqual(service[:3], [['systemctl', 'daemon-reload'], ['systemctl', 'enable', 'codename-kaiju-helper.service'],
+                                   ['systemctl', 'restart', 'codename-kaiju-helper.service']])
+        # set up before Codename Kaiju starts (spec, install step 5), so its address is there when Codename Kaiju first answers
         self.assertLess(self.laptop.ran.index(service[-1]), [i for i, a in enumerate(self.laptop.ran) if 'up' in a][0])
         self.assertIn('Set up the helper', out)
 
     def test_a_folder_whose_path_holds_a_percent_or_quote_is_written_so_systemd_reads_it_back_whole(self):
-        self.assertEqual(kaijuflow.unit_arg('/home/a "b"/100%/$x'), '"/home/a \\"b\\"/100%%/$$x"')
+        self.assertEqual(codename_kaiju.unit_arg('/home/a "b"/100%/$x'), '"/home/a \\"b\\"/100%%/$$x"')
 
 
 class TheEnd(Install):
@@ -733,11 +733,11 @@ class TheEnd(Install):
         self.laptop.listening = {1337}
         code, out = self.install()
         self.assertEqual(code, 0, out)
-        end = out[out.index('KaijuFlow is running.'):]
+        end = out[out.index('Codename Kaiju is running.'):]
         self.assertIn('On this laptop: http://localhost:1338', end)
         self.assertIn('Port: 1338', end)
-        self.assertIn(f"Settings: {os.path.join(self.home, 'kaijuflow')}", end)
-        self.assertIn('To remove KaijuFlow, copy the second line on its Release page', end)
+        self.assertIn(f"Settings: {os.path.join(self.home, 'codename-kaiju')}", end)
+        self.assertIn('To remove Codename Kaiju, copy the second line on its Release page', end)
         # the address the TV will use (spec, install step 9; story 16): the laptop's own on a real card, with the port
         self.assertIn('For the TV: http://192.168.1.20:1338', end)
 
@@ -745,7 +745,7 @@ class TheEnd(Install):
         self.laptop.cards = {'lo': (False, '127.0.0.1'), 'docker0': (False, '172.17.0.1'), 'wlp2s0': (True, None)}
         code, out = self.install()
         self.assertEqual(code, 0, out)
-        end = out[out.index('KaijuFlow is running.'):]
+        end = out[out.index('Codename Kaiju is running.'):]
         self.assertIn('For the TV: no address yet', end)
         self.assertNotIn('http://172.17.0.1', end)
 
@@ -768,25 +768,25 @@ def tree(folder):
 
 
 class DockerWorld(Install):
-    """A laptop whose Docker holds the user's own things beside KaijuFlow's (#570)."""
+    """A laptop whose Docker holds the user's own things beside Codename Kaiju's (#570)."""
 
     def setUp(self):
         super().setUp()
-        # the user's own Docker things, and the development copy (project kaijuflow-dev): none of them KaijuFlow's to take
+        # the user's own Docker things, and the development copy (project codename-kaiju-dev): none of them Codename Kaiju's to take
         self.laptop.containers = [
             dict(name='photos-web-1', project='photos', state='running', working_dir='/srv/photos', image='nginx:1.27'),
-            dict(name='kaijuflow-dev-kaijuflow-1', project='kaijuflow-dev', state='exited', working_dir='/srv/kf',
-                 image='kaijuflow:dev'),
+            dict(name='codename-kaiju-dev-codename-kaiju-1', project='codename-kaiju-dev', state='exited', working_dir='/srv/dev',
+                 image='codename-kaiju:dev'),
             dict(name='lonely', project='', state='exited', working_dir='', image='alpine:3')]
-        self.laptop.networks = [('photos_default', 'photos'), ('kaijuflow-dev_default', 'kaijuflow-dev'), ('bridge', '')]
-        self.laptop.images = {'nginx:1.27', 'kaijuflow:dev', 'alpine:3', 'postgres:17'}
+        self.laptop.networks = [('photos_default', 'photos'), ('codename-kaiju-dev_default', 'codename-kaiju-dev'), ('bridge', '')]
+        self.laptop.images = {'nginx:1.27', 'codename-kaiju:dev', 'alpine:3', 'postgres:17'}
         self.others = ([dict(c) for c in self.laptop.containers], list(self.laptop.networks), set(self.laptop.images))
-        self.folder = os.path.join(self.home, 'kaijuflow')
+        self.folder = os.path.join(self.home, 'codename-kaiju')
 
     def remove(self):
         out = io.StringIO()
         with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
-            code = kaijuflow.main(['remove'], self.laptop)
+            code = codename_kaiju.main(['remove'], self.laptop)
         return code, out.getvalue()
 
     def installed(self):
@@ -799,19 +799,19 @@ class DockerWorld(Install):
         self.assertEqual(len(self.laptop.containers), 5)
         return snapshot(self.folder)
 
-    def assert_only_kaijuflow_is_gone(self):
+    def assert_only_codename_kaiju_is_gone(self):
         self.assertEqual((self.laptop.containers, self.laptop.networks, self.laptop.images), self.others)
 
 
 class Remove(DockerWorld):
-    """The second line (#570): it takes off the compose project kaijuflow (containers, network), the two images its
-    compose file names by fingerprint, the icon and the helper, keeps ~/kaijuflow with the settings and says where, and
+    """The second line (#570): it takes off the compose project codename-kaiju (containers, network), the two images its
+    compose file names by fingerprint, the icon and the helper, keeps ~/codename-kaiju with the settings and says where, and
     touches nothing else of Docker's."""
 
     def assert_icon_and_helper_gone(self):
-        for path in ('.local/share/applications/kaijuflow.desktop', '.local/share/icons/kaijuflow.png'):
+        for path in ('.local/share/applications/codename-kaiju.desktop', '.local/share/icons/codename-kaiju.png'):
             self.assertFalse(os.path.lexists(os.path.join(self.home, path)), path)
-        for path in ('etc/systemd/system/kaijuflow-helper.service', 'usr/local/lib/kaijuflow'):
+        for path in ('etc/systemd/system/codename-kaiju-helper.service', 'usr/local/lib/codename-kaiju'):
             self.assertFalse(os.path.lexists(os.path.join(self.laptop.root, path)), path)
 
     def test_it_takes_off_the_containers_network_both_images_the_icon_and_the_helper_and_keeps_the_folder(self):
@@ -819,11 +819,11 @@ class Remove(DockerWorld):
         self.laptop.ran.clear()
         code, out = self.remove()
         self.assertEqual(code, 0, out)
-        self.assert_only_kaijuflow_is_gone()
+        self.assert_only_codename_kaiju_is_gone()
         self.assert_icon_and_helper_gone()
-        self.assertIn(['systemctl', 'disable', '--now', 'kaijuflow-helper.service'], self.laptop.ran)
+        self.assertIn(['systemctl', 'disable', '--now', 'codename-kaiju-helper.service'], self.laptop.ran)
         self.assertIn(['systemctl', 'daemon-reload'], self.laptop.ran)
-        for ref in (KF_IMAGE, ALTMOUNT_IMAGE):  # both images, AltMount's named by tag and fingerprint as Docker takes it
+        for ref in (APP_IMAGE, ALTMOUNT_IMAGE):  # both images, AltMount's named by tag and fingerprint as Docker takes it
             self.assertIn(['docker', 'image', 'rm', ref], self.laptop.ran)
             self.assertIn(f'Removed the image {ref}', out)
         self.assertEqual(snapshot(self.folder), kept)  # the folder and the settings, untouched
@@ -835,25 +835,25 @@ class Remove(DockerWorld):
         self.assertEqual(self.remove()[0], 0)
         code, out = self.remove()
         self.assertEqual(code, 0, out)
-        self.assert_only_kaijuflow_is_gone()
+        self.assert_only_codename_kaiju_is_gone()
         self.assertEqual(snapshot(self.folder), kept)
-        for piece in ("KaijuFlow's containers were already gone", "KaijuFlow's network was already gone",
-                      f'The image {KF_IMAGE} was already gone', f'The image {ALTMOUNT_IMAGE} was already gone',
-                      'The KaijuFlow icon was already gone', "KaijuFlow's helper was already gone"):
+        for piece in ("Codename Kaiju's containers were already gone", "Codename Kaiju's network was already gone",
+                      f'The image {APP_IMAGE} was already gone', f'The image {ALTMOUNT_IMAGE} was already gone',
+                      'The Codename Kaiju icon was already gone', "Codename Kaiju's helper was already gone"):
             self.assertIn(piece, out)
         self.assertNotIn('Removed', out)
         self.assertIn(f'Kept {self.folder}', out)
 
     def test_a_remove_after_a_half_install_takes_what_is_there_and_says_what_was_already_gone(self):
-        self.laptop.up_fails = 'dependency failed to start: container kaijuflow-altmount-1 is unhealthy'
+        self.laptop.up_fails = 'dependency failed to start: container codename-kaiju-altmount-1 is unhealthy'
         self.assertEqual(self.install()[0], 1)  # stopped after compose up: no icon yet
         code, out = self.remove()
         self.assertEqual(code, 0, out)
-        self.assert_only_kaijuflow_is_gone()
+        self.assert_only_codename_kaiju_is_gone()
         self.assert_icon_and_helper_gone()
-        self.assertIn("Removed KaijuFlow's containers (kaijuflow-altmount-1, kaijuflow-kaijuflow-1)", out)
-        self.assertIn("Removed KaijuFlow's helper", out)
-        self.assertIn('The KaijuFlow icon was already gone', out)
+        self.assertIn("Removed Codename Kaiju's containers (codename-kaiju-altmount-1, codename-kaiju-codename-kaiju-1)", out)
+        self.assertIn("Removed Codename Kaiju's helper", out)
+        self.assertIn('The Codename Kaiju icon was already gone', out)
 
     def test_a_remove_with_no_folder_and_no_docker_takes_the_icon_and_helper_and_says_the_rest_was_gone(self):
         self.installed()
@@ -864,7 +864,7 @@ class Remove(DockerWorld):
         self.assertEqual(code, 0, out)
         self.assertFalse([a for a in self.laptop.ran if a[0] == 'docker'])
         self.assert_icon_and_helper_gone()
-        self.assertIn('Docker is not installed, so there are no KaijuFlow containers or images to remove', out)
+        self.assertIn('Docker is not installed, so there are no Codename Kaiju containers or images to remove', out)
         self.assertIn(f'There is no {self.folder}', out)
 
     def test_docker_not_running_is_said_the_rest_is_removed_and_the_line_fails(self):
@@ -878,8 +878,8 @@ class Remove(DockerWorld):
         self.assertIn('sudo systemctl start docker', out)
 
     def test_an_image_another_container_uses_is_kept_and_said_and_the_line_ends_well(self):
-        """#594: the development copy (kaijuflow-dev) runs the same pinned AltMount; so may a container of the user's."""
-        for name, project, state in (('kaijuflow-dev-altmount-1', 'kaijuflow-dev', 'exited'), ('mine-1', 'mine', 'running')):
+        """#594: the development copy (codename-kaiju-dev) runs the same pinned AltMount; so may a container of the user's."""
+        for name, project, state in (('codename-kaiju-dev-altmount-1', 'codename-kaiju-dev', 'exited'), ('mine-1', 'mine', 'running')):
             with self.subTest(name=name):
                 self.installed()
                 theirs = dict(name=name, project=project, state=state, working_dir='/srv/x', image=ALTMOUNT_IMAGE)
@@ -887,10 +887,10 @@ class Remove(DockerWorld):
                 code, out = self.remove()
                 self.assertEqual(code, 0, out)
                 self.assertIn(f'Kept the image {ALTMOUNT_IMAGE}: another container uses it ({name})', out)
-                self.assertIn('KaijuFlow is removed.', out)
+                self.assertIn('Codename Kaiju is removed.', out)
                 self.assertIn(theirs, self.laptop.containers)
-                self.assertIn(('kaijuflow-dev_default', 'kaijuflow-dev'), self.laptop.networks)
-                self.assertEqual(self.laptop.images - self.others[2], {ALTMOUNT_KEPT})  # KaijuFlow's own is gone
+                self.assertIn(('codename-kaiju-dev_default', 'codename-kaiju-dev'), self.laptop.networks)
+                self.assertEqual(self.laptop.images - self.others[2], {ALTMOUNT_KEPT})  # Codename Kaiju's own is gone
                 self.laptop.containers.remove(theirs)
 
     def test_an_image_docker_keeps_for_another_reason_is_said_with_dockers_words_and_the_line_fails(self):
@@ -899,17 +899,17 @@ class Remove(DockerWorld):
         code, out = self.remove()
         self.assertEqual(code, 1, out)
         self.assertIn(f'Kept the image {ALTMOUNT_IMAGE}: Error response from daemon: conflict: image has dependent', out)
-        self.assertIn('KaijuFlow is partly removed', out)
+        self.assertIn('Codename Kaiju is partly removed', out)
 
     def test_a_network_another_container_is_on_is_kept_and_said_and_the_line_fails(self):
         self.installed()
         self.laptop.network_in_use = 'mine-1'
         code, out = self.remove()
         self.assertEqual(code, 1, out)
-        self.assertIn(('kaijuflow_default', 'kaijuflow'), self.laptop.networks)
-        self.assertIn("Kept KaijuFlow's network (kaijuflow_default): Error response from daemon", out)
-        self.assertIn('KaijuFlow is partly removed', out)
-        self.assertNotIn('KaijuFlow is removed.', out)
+        self.assertIn(('codename-kaiju_default', 'codename-kaiju'), self.laptop.networks)
+        self.assertIn("Kept Codename Kaiju's network (codename-kaiju_default): Error response from daemon", out)
+        self.assertIn('Codename Kaiju is partly removed', out)
+        self.assertNotIn('Codename Kaiju is removed.', out)
         self.assert_icon_and_helper_gone()
 
     def test_without_sudo_it_stops_says_how_to_run_it_and_removes_nothing(self):
@@ -918,23 +918,23 @@ class Remove(DockerWorld):
         self.laptop.ran.clear()
         code, out = self.remove()
         self.assertEqual(code, 1)
-        self.assertIn('KaijuFlow removes with sudo', out)
+        self.assertIn('Codename Kaiju removes with sudo', out)
         self.assertEqual(self.laptop.ran, [])
-        self.assertTrue(os.path.exists(os.path.join(self.home, '.local/share/applications/kaijuflow.desktop')))
+        self.assertTrue(os.path.exists(os.path.join(self.home, '.local/share/applications/codename-kaiju.desktop')))
 
 
 class SecondInstall(DockerWorld):
-    """The install line run again (#570): refused while KaijuFlow runs; after a remove, a put-back with the kept settings
+    """The install line run again (#570): refused while Codename Kaiju runs; after a remove, a put-back with the kept settings
     and port."""
 
-    def test_with_kaijuflow_running_it_refuses_says_where_and_changes_nothing(self):
+    def test_with_codename_kaiju_running_it_refuses_says_where_and_changes_nothing(self):
         self.installed()
         before = (tree(self.home), tree(self.laptop.root), [dict(c) for c in self.laptop.containers],
                   list(self.laptop.networks), set(self.laptop.images))
         self.laptop.ran.clear(), self.laptop.asked.clear()
         code, out = self.install()
         self.assertEqual(code, 1)
-        self.assertIn(f'KaijuFlow is already installed and running, in {self.folder}', out)
+        self.assertIn(f'Codename Kaiju is already installed and running, in {self.folder}', out)
         self.assertIn('the second line on the Release page you copied this one from', out)  # 0.1.0's own lacks #594's fix
         self.assertEqual((tree(self.home), tree(self.laptop.root), self.laptop.containers, self.laptop.networks,
                           self.laptop.images), before)
@@ -947,7 +947,7 @@ class SecondInstall(DockerWorld):
         `listening` taken by something else."""
         kept = self.installed()
         self.assertEqual(self.remove()[0], 0)
-        newer = version_compose().replace(KF_IMAGE, KF_IMAGE.replace('a' * 64, 'b' * 64))
+        newer = version_compose().replace(APP_IMAGE, APP_IMAGE.replace('a' * 64, 'b' * 64))
         self.laptop.downloads = release_files(TAG, newer)
         self.laptop.listening = set(listening)
         return kept, newer
@@ -956,37 +956,37 @@ class SecondInstall(DockerWorld):
         return {p: v for p, v in tree(self.folder).items() if p.startswith(('config', 'altmount'))
                 and p != 'config/helper.json'}  # the helper's file holds the laptop's facts, not settings
 
-    def test_after_a_remove_it_puts_kaijuflow_back_with_the_settings_untouched_and_the_same_port(self):
+    def test_after_a_remove_it_puts_codename_kaiju_back_with_the_settings_untouched_and_the_same_port(self):
         self.laptop.listening = {1337}  # the first install took 1338; 1337 is free again by the put-back
         kept, newer = self.removed()
         settings = self.settings()
         self.assertIn('config/settings.json', settings)
         code, out = self.install()
         self.assertEqual(code, 0, out)
-        self.assertIn(f'Putting KaijuFlow back with the settings kept in {self.folder}', out)
+        self.assertIn(f'Putting Codename Kaiju back with the settings kept in {self.folder}', out)
         self.assertEqual(self.settings(), settings)
         folder = self.laptop.at_start
         self.assertEqual(folder['docker-compose.yml'], newer)  # the Version's compose file replaces the old one
-        self.assertEqual(values(folder['.env'])['KAIJUFLOW_PORT'], '1338')
-        self.assertIn('KaijuFlow keeps port 1338.', out)
+        self.assertEqual(values(folder['.env'])['CODENAME_KAIJU_PORT'], '1338')
+        self.assertIn('Codename Kaiju keeps port 1338.', out)
         self.assertIn('On this laptop: http://localhost:1338', out)
 
     def test_with_its_port_now_taken_a_put_back_names_the_new_port_and_says_to_add_the_tvs_link_again(self):
-        kept, _ = self.removed(listening={1337})  # something took KaijuFlow's 1337 while it was removed
+        kept, _ = self.removed(listening={1337})  # something took Codename Kaiju's 1337 while it was removed
         settings = self.settings()
         code, out = self.install()
         self.assertEqual(code, 0, out)
         self.assertEqual(self.settings(), settings)
-        self.assertEqual(values(self.laptop.at_start['.env'])['KAIJUFLOW_PORT'], '1338')
-        self.assertIn('Port 1337, which KaijuFlow had, is taken now, so KaijuFlow uses port 1338.', out)
-        end = out[out.index('KaijuFlow is running.'):]
-        self.assertIn("The TV's link to KaijuFlow changed with the port: add KaijuFlow on the TV again", end)
+        self.assertEqual(values(self.laptop.at_start['.env'])['CODENAME_KAIJU_PORT'], '1338')
+        self.assertIn('Port 1337, which Codename Kaiju had, is taken now, so Codename Kaiju uses port 1338.', out)
+        end = out[out.index('Codename Kaiju is running.'):]
+        self.assertIn("The TV's link to Codename Kaiju changed with the port: add Codename Kaiju on the TV again", end)
 
     def test_a_put_back_on_its_own_port_says_nothing_of_the_tv(self):
         self.removed()
         code, out = self.install()
         self.assertEqual(code, 0, out)
-        self.assertIn('KaijuFlow keeps port 1337.', out)
+        self.assertIn('Codename Kaiju keeps port 1337.', out)
         self.assertNotIn("The TV's link", out)
 
 
@@ -994,7 +994,7 @@ class SettingsCopiedFirst(DockerWorld):
     """An install over a kept folder copies the settings first, so the step by hand from 0.1.0 (which has no Updater) to
     the next Version has a way back (#616)."""
 
-    NEXT, NEXT_IMAGE = 'v0.1.1', KF_IMAGE.replace('a' * 64, 'b' * 64)
+    NEXT, NEXT_IMAGE = 'v0.1.1', APP_IMAGE.replace('a' * 64, 'b' * 64)
 
     def setUp(self):
         super().setUp()
@@ -1007,7 +1007,7 @@ class SettingsCopiedFirst(DockerWorld):
         self.laptop.asked.clear()
         out = io.StringIO()
         with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
-            code = kaijuflow.main(['install', tag], self.laptop)
+            code = codename_kaiju.main(['install', tag], self.laptop)
         return code, out.getvalue()
 
     def used_and_removed(self):
@@ -1052,7 +1052,7 @@ class SettingsCopiedFirst(DockerWorld):
         self.assertLessEqual({rel, *(os.path.join(rel, p.rstrip('/')) for p in held)}, part)
 
     def test_the_way_back_as_written_puts_the_old_version_back_with_its_settings(self):
-        self.laptop.listening = {1337}  # KaijuFlow on 1338
+        self.laptop.listening = {1337}  # Codename Kaiju on 1338
         kept = self.used_and_removed()
         code, out = self.install_tag(self.NEXT)
         self.assertEqual(code, 0, out)
@@ -1070,7 +1070,7 @@ class SettingsCopiedFirst(DockerWorld):
         code, out = self.install_tag(TAG)
         self.assertEqual(code, 0, out)
         self.assertEqual(self.laptop.at_start['docker-compose.yml'].encode(), kept['docker-compose.yml'])
-        self.assertEqual(values(self.laptop.at_start['.env'])['KAIJUFLOW_PORT'], '1338')
+        self.assertEqual(values(self.laptop.at_start['.env'])['CODENAME_KAIJU_PORT'], '1338')
         now = tree(self.folder)
         for path in (p for p in kept if p.startswith(('config', 'altmount'))):
             self.assertEqual(now[path], kept[path], path)
@@ -1079,17 +1079,17 @@ class SettingsCopiedFirst(DockerWorld):
 
     def test_a_new_version_that_does_not_start_says_the_way_back(self):
         self.used_and_removed()
-        self.laptop.up_fails = 'container kaijuflow-altmount-1 is unhealthy'
+        self.laptop.up_fails = 'container codename-kaiju-altmount-1 is unhealthy'
         code, out = self.install_tag(self.NEXT)
         self.assertEqual(code, 1)
         with open(os.path.join(self.copy(), 'HOW-TO-GO-BACK.txt')) as f:
-            self.assertIn(f.read().strip(), out[out.index('KaijuFlow did not start'):])
+            self.assertIn(f.read().strip(), out[out.index('Codename Kaiju did not start'):])
 
     def way_back(self, out):
         """The way back the install shows: (the Version it names, its line, its Release page)."""
-        self.assertEqual(out.count('To go back to KaijuFlow '), 1, out)
-        way = out[out.index('To go back to KaijuFlow '):]
-        return (re.match(r'To go back to KaijuFlow (\S+),', way).group(1), re.search(r'^ +(cd .+)$', way, re.M).group(1),
+        self.assertEqual(out.count('To go back to Codename Kaiju '), 1, out)
+        way = out[out.index('To go back to Codename Kaiju '):]
+        return (re.match(r'To go back to Codename Kaiju (\S+),', way).group(1), re.search(r'^ +(cd .+)$', way, re.M).group(1),
                 re.search(r'releases/tag/(\S+)', way).group(1))
 
     def test_the_same_version_tried_again_still_shows_the_way_back_to_the_older_version(self):
@@ -1127,7 +1127,7 @@ class SettingsCopiedFirst(DockerWorld):
     def test_an_error_after_the_copy_is_said_in_plain_words_with_the_way_back(self):
         """The copy filled the disk, so the compose file cannot be written."""
         self.used_and_removed()
-        with mock.patch.object(kaijuflow, 'write', side_effect=OSError(28, 'No space left on device')):
+        with mock.patch.object(codename_kaiju, 'write', side_effect=OSError(28, 'No space left on device')):
             code, out = self.install_tag(self.NEXT)
         self.assertEqual(code, 1, out)
         self.assertIn('No space left on device', out)
@@ -1151,7 +1151,7 @@ class SettingsCopiedFirst(DockerWorld):
 
     def test_a_copy_cut_off_leaves_nothing_and_one_a_power_cut_left_goes_at_the_next_install(self):
         self.used_and_removed()
-        with mock.patch.object(kaijuflow, 'like', side_effect=KeyboardInterrupt), self.assertRaises(KeyboardInterrupt):
+        with mock.patch.object(codename_kaiju, 'like', side_effect=KeyboardInterrupt), self.assertRaises(KeyboardInterrupt):
             self.install_tag(self.NEXT)  # Ctrl-C
         self.assertEqual(os.listdir(self.copies), [])
         os.makedirs(os.path.join(self.copies, '.2026-12-06-120000-0.1.0.part', 'config'))
@@ -1181,7 +1181,7 @@ class SettingsCopiedFirst(DockerWorld):
             self.laptop.clock += 60
 
     def test_files_0_1_0_left_roots_are_given_to_the_user_and_readable_by_the_user_only_before_it_starts(self):
-        """#593: 0.1.0's KaijuFlow ran as root; the next one runs as the user, and must be able to write its settings."""
+        """#593: 0.1.0's Codename Kaiju ran as root; the next one runs as the user, and must be able to write its settings."""
         kept = self.used_and_removed()
         at_up = {}
         compose_up = self.laptop.compose_up
@@ -1190,7 +1190,7 @@ class SettingsCopiedFirst(DockerWorld):
             for path in kept:
                 if path.startswith(('config', 'altmount')):
                     path = path.rstrip('/')
-                    at_up[path] = (self.laptop.owners.get(f'kaijuflow/{path}'),
+                    at_up[path] = (self.laptop.owners.get(f'codename-kaiju/{path}'),
                                    os.stat(os.path.join(folder, path)).st_mode & 0o077)
             compose_up(folder)
         self.laptop.compose_up = up
@@ -1217,9 +1217,9 @@ class SettingsCopiedFirst(DockerWorld):
 
 
 class LinksInTheFolder(DockerWorld):
-    """The program runs as root, and KaijuFlow's and AltMount's containers can write config/ and altmount/ (0.1.0's
-    KaijuFlow as root): a link planted in the folder never makes the install write, or give the user, a file outside it (story 37,
-    "a flaw in KaijuFlow cannot become control of my laptop")."""
+    """The program runs as root, and Codename Kaiju's and AltMount's containers can write config/ and altmount/ (0.1.0's
+    Codename Kaiju as root): a link planted in the folder never makes the install write, or give the user, a file outside it (story 37,
+    "a flaw in Codename Kaiju cannot become control of my laptop")."""
 
     def setUp(self):
         super().setUp()
@@ -1244,7 +1244,7 @@ class LinksInTheFolder(DockerWorld):
         self.laptop.sleep_type, self.laptop.sleep_timeout = "'suspend'", '1200'
         self.installed()
         self.assertEqual(self.remove()[0], 0)
-        self.plant('config/helper.json')  # by KaijuFlow, root in its container, while it ran
+        self.plant('config/helper.json')  # by Codename Kaiju, root in its container, while it ran
         self.laptop.owners.clear()
         code, out = self.install()
         self.assertEqual(code, 0, out)
@@ -1253,7 +1253,7 @@ class LinksInTheFolder(DockerWorld):
             self.assertEqual(json.load(f), {'desktopSleepsWhenPluggedIn': True})
 
     def test_a_link_at_the_folders_values_compose_file_or_version_file_is_never_written_through(self):
-        for name in ('.env', 'docker-compose.yml', 'kaijuflow-version.json'):
+        for name in ('.env', 'docker-compose.yml', 'codename-kaiju-version.json'):
             with self.subTest(name=name):
                 os.makedirs(self.folder, exist_ok=True)
                 self.plant(name)
@@ -1306,7 +1306,7 @@ class LinksInTheFolder(DockerWorld):
         self.assertIn('Nothing was changed', out)
         self.assertEqual(os.listdir(os.path.join(self.folder, 'copies')), [])
         self.assertNotIn('/etc/shadow', self.laptop.owners)
-        self.assertNotIn('kaijuflow/config/stats.json', self.laptop.owners)
+        self.assertNotIn('codename-kaiju/config/stats.json', self.laptop.owners)
         self.assertEqual(os.stat(self.target).st_mode, before)
         self.assertFalse([a for a in self.laptop.ran if 'up' in a], 'compose was started')
 
@@ -1324,7 +1324,7 @@ class LinksInTheFolder(DockerWorld):
         code, out = self.install()
         self.assertEqual(code, 1, out)
         self.assertIn('stats.json is also a file somewhere else on this laptop', out)
-        self.assertNotIn('kaijuflow/config/stats.json', self.laptop.owners)
+        self.assertNotIn('codename-kaiju/config/stats.json', self.laptop.owners)
         self.assertEqual(os.stat(self.target).st_mode, before)
 
     def test_the_users_own_file_with_a_second_name_is_no_reason_to_stop(self):
@@ -1338,7 +1338,7 @@ class LinksInTheFolder(DockerWorld):
     def test_a_link_at_the_icon_is_never_written_through(self):
         icons = os.path.join(self.home, '.local', 'share', 'icons')
         os.makedirs(icons)
-        os.symlink(self.target, os.path.join(icons, 'kaijuflow.png'))
+        os.symlink(self.target, os.path.join(icons, 'codename-kaiju.png'))
         code, out = self.install()
         self.assertEqual(code, 0, out)
         with open(self.target) as f:
@@ -1354,18 +1354,18 @@ class LinksInTheFolder(DockerWorld):
         self.assertEqual(code, 0, out)
         self.assertEqual(os.listdir(elsewhere), [])
         self.assertNotIn('/usr/share', self.laptop.owners)
-        self.assertIn(f"No KaijuFlow icon: {os.path.join(self.home, '.local', 'share')} is a link", out)
-        self.assertIn('KaijuFlow is running.', out)
+        self.assertIn(f"No Codename Kaiju icon: {os.path.join(self.home, '.local', 'share')} is a link", out)
+        self.assertIn('Codename Kaiju is running.', out)
 
 
 class Run(unittest.TestCase):
     """The helper's run command, as its service starts it: `run <folder> <port>` (#567). Its first job: the laptop's
-    address, a private IPv4 on a real network card, written with the port into KaijuFlow's settings folder."""
+    address, a private IPv4 on a real network card, written with the port into Codename Kaiju's settings folder."""
 
     def setUp(self):
-        self.home = tempfile.mkdtemp(prefix='kf-run-')
+        self.home = tempfile.mkdtemp(prefix='ck-run-')
         self.addCleanup(shutil.rmtree, self.home)
-        self.folder = os.path.join(self.home, 'kaijuflow')
+        self.folder = os.path.join(self.home, 'codename-kaiju')
         self.config = os.path.join(self.folder, 'config')
         os.makedirs(self.config)
         self.file = os.path.join(self.config, 'helper.json')
@@ -1377,14 +1377,14 @@ class Run(unittest.TestCase):
         self.laptop.rounds = list(between)
         out = io.StringIO()
         with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out), self.assertRaises(Enough):
-            kaijuflow.main(['run', self.folder, port], self.laptop)
+            codename_kaiju.main(['run', self.folder, port], self.laptop)
         return out.getvalue()
 
     def facts(self):
         with open(self.file) as f:
             return json.load(f)
 
-    def test_it_writes_the_laptops_address_and_the_port_for_kaijuflow_checking_about_once_a_minute(self):
+    def test_it_writes_the_laptops_address_and_the_port_for_codename_kaiju_checking_about_once_a_minute(self):
         self.run_helper(lambda: None)
         self.assertEqual(self.facts(), {'address': '192.168.1.20', 'port': 1337})
         self.assertEqual(self.laptop.clock, 120)
@@ -1479,20 +1479,20 @@ class Run(unittest.TestCase):
     def test_a_port_that_is_not_a_number_is_refused(self):
         out = io.StringIO()
         with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
-            self.assertEqual(kaijuflow.main(['run', self.folder, '13x7'], self.laptop), 2)
+            self.assertEqual(codename_kaiju.main(['run', self.folder, '13x7'], self.laptop), 2)
         self.assertFalse(os.path.exists(self.file))
 
 
 
 class AwakeWhilePlaying(unittest.TestCase):
-    """The helper's second job (#569): it holds the system's own "do not sleep" lock while KaijuFlow's "playing" file
+    """The helper's second job (#569): it holds the system's own "do not sleep" lock while Codename Kaiju's "playing" file
     (config/playing, renewed about every half minute while a video is sent) is fresh, and lets go when it is gone, more
     than about two minutes old or unreadable. It reads only the file's time."""
 
     def setUp(self):
-        self.home = tempfile.mkdtemp(prefix='kf-run-')
+        self.home = tempfile.mkdtemp(prefix='ck-run-')
         self.addCleanup(shutil.rmtree, self.home)
-        self.folder = os.path.join(self.home, 'kaijuflow')
+        self.folder = os.path.join(self.home, 'codename-kaiju')
         self.config = os.path.join(self.folder, 'config')
         os.makedirs(self.config)
         self.file = os.path.join(self.config, 'playing')
@@ -1503,11 +1503,11 @@ class AwakeWhilePlaying(unittest.TestCase):
         self.laptop.rounds = [lambda: None] * (minutes - 1)
         out = io.StringIO()
         with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out), self.assertRaises(Enough):
-            kaijuflow.main(['run', self.folder, '1337'], self.laptop)
+            codename_kaiju.main(['run', self.folder, '1337'], self.laptop)
         return out.getvalue()
 
     def playing(self, age=0, text='2026-12-03T20:00:00.000Z\n'):
-        """KaijuFlow writes or renews the file; `age`: seconds before the stand-in's now."""
+        """Codename Kaiju writes or renews the file; `age`: seconds before the stand-in's now."""
         with open(self.file, 'w') as f:
             f.write(text)
         t = self.laptop.wall_clock() - age
@@ -1543,7 +1543,7 @@ class AwakeWhilePlaying(unittest.TestCase):
         self.assertEqual(self.laptop.locks, [(60, 'hold')])
 
     def test_a_file_no_longer_renewed_is_let_go_once_it_is_more_than_two_minutes_old(self):
-        self.playing()  # KaijuFlow stopped or broke during a video: the file stays, never renewed
+        self.playing()  # Codename Kaiju stopped or broke during a video: the file stays, never renewed
         self.run_helper(minutes=4)
         self.assertEqual(self.laptop.locks, [(0, 'hold'), (135, 'let go')])
 
@@ -1606,17 +1606,17 @@ class AwakeWhilePlaying(unittest.TestCase):
             def __init__(self, argv, **kwargs):
                 started.append((argv, kwargs))
 
-        real = kaijuflow.subprocess.Popen
-        kaijuflow.subprocess.Popen = Process
+        real = codename_kaiju.subprocess.Popen
+        codename_kaiju.subprocess.Popen = Process
         try:
-            kaijuflow.Laptop().hold_sleep_lock()
+            codename_kaiju.Laptop().hold_sleep_lock()
         finally:
-            kaijuflow.subprocess.Popen = real
+            codename_kaiju.subprocess.Popen = real
         (argv, kwargs), = started
         self.assertEqual(argv[:2], ['/usr/bin/systemd-inhibit', '--what=sleep:idle'])
         self.assertIn('--mode=block', argv)
         self.assertEqual(argv[-2:], ['/usr/bin/sleep', 'infinity'])
-        self.assertEqual(kwargs.get('stdin'), kaijuflow.subprocess.DEVNULL)
+        self.assertEqual(kwargs.get('stdin'), codename_kaiju.subprocess.DEVNULL)
 
 
 if __name__ == '__main__':

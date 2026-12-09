@@ -1,7 +1,7 @@
 """Tests for the update itself, done by the new Version's Kaiju Version Helper (#578, spec #574, "The update", steps 5 to 10),
-and for going back by itself when it fails (#579), on test_hand_over.py's stand-in laptop: a request from KaijuFlow, A's
+and for going back by itself when it fails (#579), on test_hand_over.py's stand-in laptop: a request from Codename Kaiju, A's
 helper handing over, B's (this repo's program) doing the update and the real rescue program looking every minute. Docker is a stand-in that holds containers and images; its
-KaijuFlow answers with its Version's number and writes the start-up check as KaijuFlow does.
+Codename Kaiju answers with its Version's number and writes the start-up check as Codename Kaiju does.
     python3 -I -m unittest discover -s installer -p 'test_update.py'
 """
 import contextlib
@@ -16,7 +16,7 @@ import time
 import unittest
 from unittest import mock
 
-import kaijuflow
+import codename_kaiju
 import test_hand_over
 from test_hand_over import A, HELPERS, OTHER_UNIT, UNIT, helper
 from test_install import REPO, publishversion, snapshot, stored, tree
@@ -24,15 +24,15 @@ from test_rescue import full_disk
 from test_signature import rescue_program
 
 B = helper(then='# the helper of 0.1.2')
-COMPOSE, VERSION_FILE, SIGNATURE = 'docker-compose.yml', 'kaijuflow-version.json', 'kaijuflow-version.json.sig'
+COMPOSE, VERSION_FILE, SIGNATURE = 'docker-compose.yml', 'codename-kaiju-version.json', 'codename-kaiju-version.json.sig'
 GOOD = {'altmount': 'reached', 'provider': 'logged in'}
 
 
 def images(number):
-    """(KaijuFlow's image, AltMount's) of a made-up Version."""
+    """(Codename Kaiju's image, AltMount's) of a made-up Version."""
     def made_up(name):
         return hashlib.sha256(f'{name} {number}'.encode()).hexdigest()
-    return f"ghcr.io/reyespascal/kaijuflow@sha256:{made_up('kaijuflow')}", f"ghcr.io/kipsilabs/altmount:v1@sha256:{made_up('altmount')}"
+    return f"ghcr.io/offbeatorphan/codename-kaiju@sha256:{made_up('codename-kaiju')}", f"ghcr.io/kipsilabs/altmount:v1@sha256:{made_up('altmount')}"
 
 
 def compose_file(number):
@@ -48,7 +48,7 @@ def fingerprint(data):
 
 
 class UpdateLaptop(test_hand_over.ServiceLaptop):
-    """The stand-in laptop with a registry to pull from and a KaijuFlow that starts."""
+    """The stand-in laptop with a registry to pull from and a Codename Kaiju that starts."""
 
     def __init__(self, home):
         super().__init__(home)
@@ -56,7 +56,7 @@ class UpdateLaptop(test_hand_over.ServiceLaptop):
         self.pull_minutes = 0  # what each pull takes
         self.steps = []  # what was done to Docker's things, in order, with the folder as it was then
         self.docker_down = False  # Docker answers nothing
-        self.stop_fails = None  # Docker's words when it does not stop KaijuFlow
+        self.stop_fails = None  # Docker's words when it does not stop Codename Kaiju
         self.says = [(10, GOOD)]  # what B's start-up check says, each so many seconds after its start
         self.a_says = [(10, GOOD)]  # and A's
         self.answers_with = None  # the number B answers with, when not its own
@@ -67,13 +67,13 @@ class UpdateLaptop(test_hand_over.ServiceLaptop):
         self.synced = 0
 
     def run(self, argv, cwd=None, limit=None):
-        if argv[0] == 'systemctl' and 'kaijuflow-rescue' in argv[-1]:
+        if argv[0] == 'systemctl' and 'codename-kaiju-rescue' in argv[-1]:
             self.ran.append(list(argv))
             return 0, '', ''
         if argv == ['systemctl', 'daemon-reload'] and not os.path.exists(os.path.join(self.root, UNIT)):  # removed
             return 0, '', ''
         if argv[:2] == ['/usr/bin/python3', '-I'] and argv[2].endswith('/rescue.py') and argv[3] == 'check':
-            return kaijuflow.Laptop.run(self, argv, cwd)
+            return codename_kaiju.Laptop.run(self, argv, cwd)
         if argv[0] == 'docker' and self.docker_down:
             return 1, '', 'Cannot connect to the Docker daemon\n'
         if argv[:2] == ['docker', 'pull']:
@@ -101,7 +101,7 @@ class UpdateLaptop(test_hand_over.ServiceLaptop):
         for _ in range(min(self.pull_minutes, limit // 60)):
             self.a_minute_passes()
         if self.pull_minutes * 60 > limit:
-            return kaijuflow.TIMED_OUT, '', ''
+            return codename_kaiju.TIMED_OUT, '', ''
         if stored(ref) not in self.registry:
             return 1, '', 'Error response from daemon: manifest unknown\n'
         self.images.add(stored(ref))
@@ -110,7 +110,7 @@ class UpdateLaptop(test_hand_over.ServiceLaptop):
     def a_minute_passes(self):
         """A minute in which the helper waits for Docker: only its own signs of life are there for the rescue program."""
         self.clock += 59 - self.clock % 60
-        alive, until = os.path.join(self.root, 'run/kaijuflow/alive'), time.monotonic() + 5
+        alive, until = os.path.join(self.root, 'run/codename-kaiju/alive'), time.monotonic() + 5
         while os.stat(alive).st_mtime < self.wall_clock() and time.monotonic() < until:
             time.sleep(0.001)
         self.sleep(1)
@@ -136,15 +136,15 @@ class UpdateLaptop(test_hand_over.ServiceLaptop):
             return f.readline().split()[2].removesuffix("'s")
 
     def runs(self):
-        """The number of the KaijuFlow that runs; None when none does."""
-        image = next((c['image'] for c in self.containers if c['name'] == 'kaijuflow-kaijuflow-1' and c['state'] == 'running'), None)
+        """The number of the Codename Kaiju that runs; None when none does."""
+        image = next((c['image'] for c in self.containers if c['name'] == 'codename-kaiju-codename-kaiju-1' and c['state'] == 'running'), None)
         return next((n for n in ('0.1.0', '0.1.1', '0.1.2') if images(n)[0] == image), None)
 
     def start_up_check(self, says):
         with open(os.path.join(self.folder, 'config/startup-check.json'), 'w') as f:
             f.write(json.dumps({'version': self.runs(), 'startedAt': '…', **says}) if isinstance(says, dict) else says)
 
-    def kaijuflow_answers(self, url):
+    def codename_kaiju_answers(self, url):
         assert url == 'http://localhost:1400/health', url
         runs = self.runs()
         if not runs or runs in self.silent:
@@ -161,17 +161,17 @@ class Update(test_hand_over.HandOver):
     def setUp(self):
         with mock.patch('test_hand_over.ServiceLaptop', UpdateLaptop):
             super().setUp()
-        self.unit = self.laptop.loaded = kaijuflow.helper_unit(self.folder, 1400)
+        self.unit = self.laptop.loaded = codename_kaiju.helper_unit(self.folder, 1400)
         self.rescue = rescue_program(self.key.public)
         self.put(UNIT, self.unit.decode())
         for place, number in (('before', '0.1.0'), ('now', '0.1.1')):
-            for name, text in ((COMPOSE, compose_file(number)), ('kaijuflow.py', A.decode()), ('rescue.py', self.rescue),
+            for name, text in ((COMPOSE, compose_file(number)), ('codename_kaiju.py', A.decode()), ('rescue.py', self.rescue),
                                (VERSION_FILE, json.dumps({'version': number})), (SIGNATURE, f'of {number}')):
                 self.put(f'{HELPERS}/{place}/{name}', text)
-        self.put(f'{HELPERS}/before/kaijuflow-helper.service', 'of 0.1.0')
+        self.put(f'{HELPERS}/before/codename-kaiju-helper.service', 'of 0.1.0')
         self.put(f'{HELPERS}/before/copy', self.COPY_BEFORE)
         for name, text in ((COMPOSE, compose_file('0.1.1')), (VERSION_FILE, '{"version": "0.1.1"}'),
-                           ('.env', 'KAIJUFLOW_PORT=1400\nKAIJUFLOW_UID=1234\nKAIJUFLOW_GID=1235\nMINE=1\n'),
+                           ('.env', 'CODENAME_KAIJU_PORT=1400\nCODENAME_KAIJU_UID=1234\nCODENAME_KAIJU_GID=1235\nMINE=1\n'),
                            ('config/config.json', '{"made": "up"}'), ('altmount/altmount.db', 'made up')):
             self.mine(name, text)
         self.laptop.compose_up(self.folder)
@@ -182,7 +182,7 @@ class Update(test_hand_over.HandOver):
         self.b()
 
     def mine(self, name, text):
-        """A file in ~/kaijuflow."""
+        """A file in ~/codename-kaiju."""
         path = os.path.join(self.folder, name)
         os.makedirs(os.path.dirname(path), exist_ok=True)
         with open(path, 'w') as f:
@@ -194,7 +194,7 @@ class Update(test_hand_over.HandOver):
         rescue = rescue or self.rescue + '# of 0.1.2\n'
         files = {COMPOSE: compose_file('0.1.2').encode(), 'rescue.py': rescue.encode()}
         release = self.version(program=program, compose=fingerprint(files[COMPOSE]), rescue=fingerprint(files['rescue.py']),
-                               kaijuflow=images('0.1.2')[0], altmount=images('0.1.2')[1])
+                               codename_kaiju=images('0.1.2')[0], altmount=images('0.1.2')[1])
         for name, data in files.items():
             url = f'https://files.example/0.1.2/{name}'
             release['assets'].append({'name': name, 'browser_download_url': url})
@@ -206,7 +206,7 @@ class Update(test_hand_over.HandOver):
         self.go(minutes)
 
     def folder_now(self):
-        """~/kaijuflow without what the helper tells KaijuFlow."""
+        """~/codename-kaiju without what the helper tells Codename Kaiju."""
         return {k: v for k, v in snapshot(self.folder).items() if k not in (
             'config/update-result.json', 'config/helper-alive', 'config/helper.json', 'config/newest-version.json',
             'update.log')}
@@ -233,7 +233,7 @@ class Update(test_hand_over.HandOver):
         self.assertEqual((self.ran()[-1], self.mark(), self.laptop.read(UNIT)), ('A', None, self.unit))
         self.assertEqual({k: v for k, v in self.inside().items() if 'last-working' not in k},
                          {k: v for k, v in helpers.items() if 'last-working' not in k})
-        self.assertEqual((self.at('last-working/kaijuflow.py'), self.at('last-working/kaijuflow-helper.service')), (A, self.unit))
+        self.assertEqual((self.at('last-working/codename_kaiju.py'), self.at('last-working/codename-kaiju-helper.service')), (A, self.unit))
         self.assertEqual(self.laptop.images, {stored(i) for n in ('0.1.0', '0.1.1') for i in images(n)} | {'photos:1'})
         for w in words:
             self.assertIn(w, self.told()['failed'], self.said)
@@ -263,7 +263,7 @@ class AGoodUpdate(Update):
         self.assertEqual(self.names(), ['pull', 'pull', 'stop', 'start 0.1.2'])
         self.assertEqual(next(c for c in self.laptop.containers if c['project'] == 'photos')['state'], 'running')
         up = next(a for a in self.laptop.ran if 'up' in a)
-        self.assertEqual(up[up.index('-p') + 1], 'kaijuflow')  # whatever the folder's values say
+        self.assertEqual(up[up.index('-p') + 1], 'codename-kaiju')  # whatever the folder's values say
 
     def test_bs_helper_runs_and_is_the_last_working_one_and_no_mark_is_left(self):
         other = helper(OTHER_UNIT, then='# 0.1.2')
@@ -272,17 +272,17 @@ class AGoodUpdate(Update):
         self.assertEqual(self.ran(C=other), ['A', 'C', 'C+'], self.said)
         unit = self.laptop.read(UNIT)
         self.assertIn(b'RestartSec=7', unit)
-        self.assertEqual((self.at('last-working/kaijuflow.py'), self.at('last-working/kaijuflow-helper.service')), (other, unit))
-        self.assertEqual({n.split('/')[0] for n in self.inside()}, {'kaijuflow.py', 'rescue.py', 'now', 'before', 'last-working'})
+        self.assertEqual((self.at('last-working/codename_kaiju.py'), self.at('last-working/codename-kaiju-helper.service')), (other, unit))
+        self.assertEqual({n.split('/')[0] for n in self.inside()}, {'codename_kaiju.py', 'rescue.py', 'now', 'before', 'last-working'})
 
     def test_now_is_b_and_before_is_a_with_as_service_file(self):
         was = self.inside('now')
         self.b(helper(OTHER_UNIT, then='# 0.1.2'))
         self.click()
-        self.assertEqual(self.inside('before'), {**was, 'kaijuflow-helper.service': self.unit, 'copy': self.COPY.split('/')[1].encode()})
+        self.assertEqual(self.inside('before'), {**was, 'codename-kaiju-helper.service': self.unit, 'copy': self.COPY.split('/')[1].encode()})
         self.assertEqual(self.inside('now'), {
             name: self.laptop.downloads[f'https://files.example/0.1.2/{name}']
-            for name in (COMPOSE, VERSION_FILE, SIGNATURE, 'kaijuflow.py', 'rescue.py')})
+            for name in (COMPOSE, VERSION_FILE, SIGNATURE, 'codename_kaiju.py', 'rescue.py')})
 
 
     def test_the_copy_is_whole_and_on_the_disk_before_b_starts(self):
@@ -293,7 +293,7 @@ class AGoodUpdate(Update):
         copy = {n[len(self.COPY):]: t for n, t in steps['start 0.1.2'].items() if n.startswith(self.COPY)}
         for name in (COMPOSE, VERSION_FILE, '.env', 'config/config.json', 'altmount/altmount.db'):
             self.assertEqual(copy[name], before[name])
-        self.assertIn('To go back to KaijuFlow 0.1.1', copy['HOW-TO-GO-BACK.txt'])
+        self.assertIn('To go back to Codename Kaiju 0.1.1', copy['HOW-TO-GO-BACK.txt'])
         self.assertGreaterEqual(self.laptop.synced, 1)
 
     def test_the_images_older_than_a_go_and_nobody_elses(self):
@@ -310,7 +310,7 @@ class AGoodUpdate(Update):
     def test_bs_rescue_program_goes_in(self):
         self.click()
         self.assertTrue(self.at('rescue.py').endswith(b'# of 0.1.2\n'))
-        self.assertIn(['systemctl', 'restart', 'kaijuflow-rescue.timer'], self.laptop.ran)
+        self.assertIn(['systemctl', 'restart', 'codename-kaiju-rescue.timer'], self.laptop.ran)
 
     def test_a_rescue_program_that_does_not_run_is_not_put_in_and_the_update_passes(self):
         self.b(rescue='broken(')
@@ -323,17 +323,17 @@ class AGoodUpdate(Update):
         self.click()
         lines = self.log().splitlines()
         self.assertEqual(lines[0], 'of the update before')
-        self.assertEqual(lines[1], '2027-01-15 09:01:05 UTC  Updating KaijuFlow 0.1.1 to 0.1.2')
-        for line, words in zip(lines[2:], ("Downloading the new Version's files", 'Downloading ghcr.io/reyespascal/kaijuflow@',
-                                           'Downloading ghcr.io/kipsilabs/altmount', 'Stopping KaijuFlow',
-                                           'Copying the settings to copies/2027-01-15-090105-0.1.1', 'Starting KaijuFlow 0.1.2',
-                                           'Checking KaijuFlow 0.1.2', 'KaijuFlow 0.1.2 works', 'Updated to KaijuFlow 0.1.2'), strict=True):
+        self.assertEqual(lines[1], '2027-01-15 09:01:05 UTC  Updating Codename Kaiju 0.1.1 to 0.1.2')
+        for line, words in zip(lines[2:], ("Downloading the new Version's files", 'Downloading ghcr.io/offbeatorphan/codename-kaiju@',
+                                           'Downloading ghcr.io/kipsilabs/altmount', 'Stopping Codename Kaiju',
+                                           'Copying the settings to copies/2027-01-15-090105-0.1.1', 'Starting Codename Kaiju 0.1.2',
+                                           'Checking Codename Kaiju 0.1.2', 'Codename Kaiju 0.1.2 works', 'Updated to Codename Kaiju 0.1.2'), strict=True):
             self.assertRegex(line, r'^2027-01-15 09:01:\d\d UTC  ')
             self.assertIn(words, line)
         kept = self.folder_now()
         self.laptop.inside = False  # in no helper
         with contextlib.redirect_stdout(io.StringIO()):
-            kaijuflow.remove(self.laptop)
+            codename_kaiju.remove(self.laptop)
         self.assertEqual((self.folder_now(), self.log().splitlines()), (kept, lines))
 
     def test_the_removal_line_stops_the_helper_first_and_takes_the_version_befores_images_too(self):
@@ -343,11 +343,11 @@ class AGoodUpdate(Update):
         self.laptop.ran.clear()
         self.laptop.inside = False  # in no helper
         with contextlib.redirect_stdout(io.StringIO()):
-            kaijuflow.remove(self.laptop)
+            codename_kaiju.remove(self.laptop)
         self.assertEqual(self.laptop.images, {'photos:1'})
         first = next(i for i, a in enumerate(self.laptop.ran) if a[:2] == ['docker', 'rm'])
         self.assertEqual([a[-1] for a in self.laptop.ran[:first] if a[:2] == ['systemctl', 'stop']],
-                         ['kaijuflow-rescue.timer', 'kaijuflow-rescue.service', 'kaijuflow-helper.service'])
+                         ['codename-kaiju-rescue.timer', 'codename-kaiju-rescue.service', 'codename-kaiju-helper.service'])
 
     def test_the_log_is_never_written_through_a_link(self):
         outside = self.put('etc/elsewhere', 'kept')
@@ -370,7 +370,7 @@ class AGoodUpdate(Update):
         self.laptop.silent = ('0.1.2',)
         self.click(80)
         self.assertEqual((self.told()['state'], self.told()['failed']),
-                         ('went back', 'KaijuFlow 0.1.2 did not answer. KaijuFlow 0.1.1 works again.'), self.said)
+                         ('went back', 'Codename Kaiju 0.1.2 did not answer. Codename Kaiju 0.1.1 works again.'), self.said)
         self.assertEqual((len(self.ran()), self.names()), (3, ['pull', 'pull', 'stop', 'start 0.1.2', 'stop', 'start 0.1.1']))
 
     def test_a_copy_that_is_stuck_is_still_seen_as_dead(self):
@@ -406,11 +406,11 @@ def main(argv, laptop, _real=main):
         self.assertEqual([n for n in dict(self.laptop.steps)['start 0.1.2'] if 'update-request' in n], [])
 
     def test_a_fresh_helper_that_was_in_place_already_updates_too_and_then_offers_b_no_more(self):
-        self.put(f'{HELPERS}/kaijuflow.py', B.decode())
-        self.put(f'{HELPERS}/last-working/kaijuflow.py', A.decode())
-        self.put(f'{HELPERS}/last-working/kaijuflow-helper.service', self.unit.decode())
+        self.put(f'{HELPERS}/codename_kaiju.py', B.decode())
+        self.put(f'{HELPERS}/last-working/codename_kaiju.py', A.decode())
+        self.put(f'{HELPERS}/last-working/codename-kaiju-helper.service', self.unit.decode())
         self.in_a_minute(self.ask)
-        self.in_a_minute(self.ask, 300)  # by hand: KaijuFlow offers no Version that runs
+        self.in_a_minute(self.ask, 300)  # by hand: Codename Kaiju offers no Version that runs
         self.go(8)
         self.assertEqual((self.names(), self.ran()), (['pull', 'pull', 'stop', 'start 0.1.2'], ['?']), self.said)
         with open(os.path.join(self.folder, 'config/newest-version.json')) as f:
@@ -505,21 +505,21 @@ class TheCheck(Update):
         asked, b_answers = [], json.dumps({'version': '0.1.2'}).encode()
         with serving(lambda page: (asked.append(page.path), page.answer(200, b_answers))) as elsewhere, \
                 serving(lambda page: page.answer(302, b_answers, Location=f'http://127.0.0.1:{elsewhere}/admin')) as port:
-            real = functools.partial(kaijuflow.Laptop.ask_kaijuflow, self.laptop, port)
+            real = functools.partial(codename_kaiju.Laptop.ask_codename_kaiju, self.laptop, port)
 
             def ask(_, *page):
                 try:
                     return real(*page)
-                except kaijuflow.Unreachable as e:
+                except codename_kaiju.Unreachable as e:
                     raise self.laptop.program.Unreachable(str(e)) from e
-            self.laptop.ask_kaijuflow = ask
+            self.laptop.ask_codename_kaiju = ask
             self.click()
         self.assertEqual(asked, [])
-        self.assertEqual((self.told()['state'], self.told()['failed']), ('going back', 'KaijuFlow 0.1.2 did not answer.'))
+        self.assertEqual((self.told()['state'], self.told()['failed']), ('going back', 'Codename Kaiju 0.1.2 did not answer.'))
 
 
-class AskingKaijuFlow(unittest.TestCase):
-    ask = staticmethod(kaijuflow.Laptop().ask_kaijuflow)
+class AskingCodenameKaiju(unittest.TestCase):
+    ask = staticmethod(codename_kaiju.Laptop().ask_codename_kaiju)
 
     def test_the_answer_up_to_the_most_bytes_asked_for_and_never_by_a_proxy(self):
         with serving(lambda page: page.answer(200, b'0123456789')) as port, \
@@ -528,11 +528,11 @@ class AskingKaijuFlow(unittest.TestCase):
             self.assertEqual(self.ask(port, '/health', 5, 50), b'0123456789')
 
     def test_an_error_nothing_there_or_something_else_there_is_unreachable(self):
-        with serving(lambda page: page.answer(503, b'{}')) as port, self.assertRaises(kaijuflow.Unreachable):
+        with serving(lambda page: page.answer(503, b'{}')) as port, self.assertRaises(codename_kaiju.Unreachable):
             self.ask(port, '/health', 5, 50)
-        with self.assertRaises(kaijuflow.Unreachable):
+        with self.assertRaises(codename_kaiju.Unreachable):
             self.ask(port, '/health', 5, 50)
-        with serving(lambda page: page.wfile.write(b'SSH-2.0-what\r\n')) as port, self.assertRaises(kaijuflow.Unreachable):
+        with serving(lambda page: page.wfile.write(b'SSH-2.0-what\r\n')) as port, self.assertRaises(codename_kaiju.Unreachable):
             self.ask(port, '/health', 5, 50)
 
     def test_an_answer_that_drips_ends_at_the_limit(self):
@@ -546,7 +546,7 @@ class AskingKaijuFlow(unittest.TestCase):
         for start in (b'HTTP/1.0 200 OK\r\n\r\n', b'HTTP/1.0 200 OK\r\nX: '):  # in its body, in its headers
             over = threading.Event()
             threading.Timer(5, over.set).start()
-            with serving(drip(start)) as port, self.assertRaises(kaijuflow.Unreachable):
+            with serving(drip(start)) as port, self.assertRaises(codename_kaiju.Unreachable):
                 self.ask(port, '/health', 0.5, 65536)
             self.assertFalse(over.is_set())
             over.set()
@@ -579,13 +579,13 @@ def serving(answer):
 
 
 class GoingBack(Update):
-    """After KaijuFlow was stopped, whatever fails ends with A running, its settings back and A's helper in place."""
+    """After Codename Kaiju was stopped, whatever fails ends with A running, its settings back and A's helper in place."""
 
-    def test_a_kaijuflow_that_cannot_be_stopped_or_a_b_that_does_not_start(self):
+    def test_a_codename_kaiju_that_cannot_be_stopped_or_a_b_that_does_not_start(self):
         self.fails_and_goes_back('could not be stopped: cannot stop', stop_fails='cannot stop')
         self.assertNotIn('copies/', self.folder_now())
         self.setUp()
-        self.fails_and_goes_back('KaijuFlow 0.1.2 did not start: unhealthy. KaijuFlow 0.1.1 works again.', up_fails_for={'0.1.2': 'unhealthy'})
+        self.fails_and_goes_back('Codename Kaiju 0.1.2 did not start: unhealthy. Codename Kaiju 0.1.1 works again.', up_fails_for={'0.1.2': 'unhealthy'})
 
     def test_a_copy_that_fails_leaves_the_settings_untouched_and_no_half_copy(self):
         self.b(helper(then="def copy_entry(*a, _real=copy_entry):\n    _real(*a)\n    if a[4] == 'config.json':\n"
@@ -597,18 +597,18 @@ class GoingBack(Update):
                          (['pull', 'pull', 'stop', 'start 0.1.1'], inode))
 
     def test_how_as_own_check_went_is_said(self):
-        self.fails_and_goes_back('KaijuFlow 0.1.2 did not answer. KaijuFlow 0.1.1 works again.', silent=('0.1.2',))
+        self.fails_and_goes_back('Codename Kaiju 0.1.2 did not answer. Codename Kaiju 0.1.1 works again.', silent=('0.1.2',))
         self.setUp()
         failed = [(5, {**GOOD, 'provider': 'failed', 'providerDetail': '481'})]
         self.fails_and_goes_back('0.1.2 could not log in to the Usenet provider: 481',
-                                 'KaijuFlow 0.1.1 runs again, but: KaijuFlow 0.1.1 could not log in to the Usenet provider: 481',
+                                 'Codename Kaiju 0.1.1 runs again, but: Codename Kaiju 0.1.1 could not log in to the Usenet provider: 481',
                                  says=failed, a_says=failed)
 
     def test_as_check_goes_by_what_it_says_after_this_start(self):
         self.mine('config/startup-check.json', json.dumps({'version': '0.1.1', **GOOD}))
         self.laptop.silent, self.laptop.a_says = ('0.1.2',), []
         self.click(12)
-        self.assertIn('KaijuFlow 0.1.1 did not say whether it works', self.told()['failed'])
+        self.assertIn('Codename Kaiju 0.1.1 did not say whether it works', self.told()['failed'])
 
 
 class GoingBackWithTrouble(Update):
@@ -631,7 +631,7 @@ class GoingBackWithTrouble(Update):
                 self.fails_and_goes_back('did not answer', silent=('0.1.2',))
             self.assertEqual(os.listdir(os.path.join(self.folder, 'copies')), [])
 
-    def test_files_of_kaijuflows_that_the_helper_cannot_use_do_not_stop_it(self):
+    def test_files_of_codename_kaijus_that_the_helper_cannot_use_do_not_stop_it(self):
         """Deeply nested ones, which Python up to 3.13 reads but cannot write out again; or a folder in a file's place."""
         nested = '{"a": ' + '[' * 2000 + ']' * 2000 + '}'
         with mock.patch('json.encoder.c_make_encoder', None):  # as those Pythons write with an indent
@@ -671,10 +671,10 @@ class GoingBackWithTrouble(Update):
         self.laptop.silent, self.laptop.b_changes = ('0.1.2',), True
         folder, helpers = self.folder_now(), self.inside()
         self.click(80)
-        self.went_back(folder, helpers, 'KaijuFlow 0.1.2 did not answer. KaijuFlow 0.1.1 works again.')
+        self.went_back(folder, helpers, 'Codename Kaiju 0.1.2 did not answer. Codename Kaiju 0.1.1 works again.')
         self.assertLess(len(self.log().splitlines()), 25, self.log())
 
-    def test_docker_that_does_not_answer_is_never_taken_for_a_stopped_kaijuflow(self):
+    def test_docker_that_does_not_answer_is_never_taken_for_a_stopped_codename_kaiju(self):
         stop = self.laptop.docker_ps
         self.laptop.docker_ps = lambda argv: (1, '', 'Cannot connect') if '-a' not in argv else stop(argv)
         self.in_a_minute(lambda: setattr(self.laptop, 'docker_ps', stop), 300)
@@ -720,7 +720,7 @@ Update.put_settings_back = put"""))
             self.setUp()
             self.b(helper(then=f"""
 def other(self, why):
-    with open(os.path.join(self.laptop.root, '{HELPERS}/kaijuflow.py'), 'wb') as f:
+    with open(os.path.join(self.laptop.root, '{HELPERS}/codename_kaiju.py'), 'wb') as f:
         f.write(self.laptop.a)
     with open(os.path.join(self.laptop.root, '{HELPERS}/hand-over.json'), 'w') as f:
         json.dump(dict(why='repair', helper=''), f)
@@ -729,7 +729,7 @@ def other(self, why):
     sys.exit(1)
 Update.go_back = other"""))
             self.laptop.a = A
-            self.fails_and_goes_back('The update was cut off. KaijuFlow 0.1.1 works again.', silent=('0.1.2',))
+            self.fails_and_goes_back('The update was cut off. Codename Kaiju 0.1.1 works again.', silent=('0.1.2',))
             self.assertEqual((self.told()['clickedAt'], self.told()['again']), ('2027-01-15T09:01:05Z', False))
 
     def test_a_going_back_whose_last_word_could_not_be_written_is_told_at_the_next_start(self):
@@ -777,10 +777,10 @@ Update.go_back = other"""))
         self.fails_and_goes_back('did not answer', silent=('0.1.2',))
 
     def test_the_second_try_by_a_fresh_helper_that_fails_goes_back_too(self):
-        self.put(f'{HELPERS}/kaijuflow.py', B.decode())  # as the rescue program leaves it
-        self.put(f'{HELPERS}/last-working/kaijuflow.py', A.decode())
-        self.put(f'{HELPERS}/last-working/kaijuflow-helper.service', self.unit.decode())
-        helpers = {**self.inside(), 'kaijuflow.py': A}
+        self.put(f'{HELPERS}/codename_kaiju.py', B.decode())  # as the rescue program leaves it
+        self.put(f'{HELPERS}/last-working/codename_kaiju.py', A.decode())
+        self.put(f'{HELPERS}/last-working/codename-kaiju-helper.service', self.unit.decode())
+        helpers = {**self.inside(), 'codename_kaiju.py': A}
         folder, self.laptop.silent, self.laptop.b_changes = self.folder_now(), ('0.1.2',), True
         self.in_a_minute(lambda: self.ask('update again to 0.1.2\n'))
         self.go(12)
@@ -789,14 +789,14 @@ Update.go_back = other"""))
 
 
 class OneMoreTry(Update):
-    def test_after_a_going_back_kaijuflow_leaves_a_fresh_helper_and_the_update_works(self):
+    def test_after_a_going_back_codename_kaiju_leaves_a_fresh_helper_and_the_update_works(self):
         new = os.path.join(self.folder, 'config/new-helper')
 
         def again():
             self.assertEqual((self.told()['state'], self.laptop.runs()), ('went back', '0.1.1'))
             self.laptop.silent = ()
             os.makedirs(new)
-            for name in ('kaijuflow.py', VERSION_FILE, SIGNATURE):
+            for name in ('codename_kaiju.py', VERSION_FILE, SIGNATURE):
                 with open(os.path.join(new, name), 'wb') as f:
                     f.write(self.laptop.downloads[f'https://files.example/0.1.2/{name}'])
             self.ask('update again to 0.1.2\n')
@@ -805,7 +805,7 @@ class OneMoreTry(Update):
         self.click(20)
         self.assertEqual((self.told()['state'], self.told()['again'], self.laptop.runs()), ('updated', True, '0.1.2'), self.said)
         self.assertEqual((self.ran(C=B), self.mark(), os.path.exists(new)), (['A', 'C', 'A', 'C'], None, False))
-        self.assertEqual(self.at('last-working/kaijuflow.py'), B)
+        self.assertEqual(self.at('last-working/codename_kaiju.py'), B)
 
 
 class CopiesKept(Update):
@@ -947,8 +947,8 @@ class CutOffAfterThePass(CutOffLater):
     def finished(self, helpers):
         self.assertEqual((self.told()['state'], self.laptop.runs(), self.ran()[-1]), ('updated', '0.1.2', helpers), self.said)
         self.assertEqual([json.loads(self.at(f'{p}/{VERSION_FILE}'))['version'] for p in ('now', 'before')], ['0.1.2', '0.1.1'])
-        self.assertEqual({n.split('/')[0] for n in self.inside()}, {'kaijuflow.py', 'rescue.py', 'now', 'before', 'last-working'})
-        self.assertIn('before/kaijuflow-helper.service', self.inside())
+        self.assertEqual({n.split('/')[0] for n in self.inside()}, {'codename_kaiju.py', 'rescue.py', 'now', 'before', 'last-working'})
+        self.assertIn('before/codename-kaiju-helper.service', self.inside())
         self.assertNotIn(stored(images('0.1.0')[0]), self.laptop.images)
 
     def test_wherever_the_power_goes(self):
@@ -959,7 +959,7 @@ class CutOffAfterThePass(CutOffLater):
                 self.b(program)
                 self.click(3)
                 self.finished('?')
-                self.assertEqual(self.at('last-working/kaijuflow.py'), program)
+                self.assertEqual(self.at('last-working/codename_kaiju.py'), program)
                 if self.laptop.left > 0:
                     break
         self.assertGreater(count, 8)
@@ -969,7 +969,7 @@ class CutOffAfterThePass(CutOffLater):
         self.b(dies)
         self.click(12)
         self.finished('A')
-        self.assertEqual((self.at('kaijuflow.py'), self.at('last-working/kaijuflow.py')), (A, A))
+        self.assertEqual((self.at('codename_kaiju.py'), self.at('last-working/codename_kaiju.py')), (A, A))
 
     def test_an_error_there_never_says_nothing_changed_and_it_is_tried_again_every_minute(self):
         self.b(helper(then="def swap_folder(laptop, name, _real=swap_folder):\n    if laptop.clock < 3900:\n"

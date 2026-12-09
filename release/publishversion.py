@@ -156,18 +156,18 @@ def _one(pattern, text, what):
 
 def version_compose(dev, number, kaijuflow):
     """(the Version's compose file, AltMount's image by fingerprint), made from the development compose file `dev`:
-    project `kaijuflow` (the everyday KaijuFlow, ADR 0016), no build line, KaijuFlow's image and AltMount's by
+    project `codename-kaiju` (the everyday Codename Kaiju, ADR 0016), no build line, its own image and AltMount's by
     fingerprint (AltMount's pin copied: the AltMount the test copy runs), its development header and its development-only
     comment lines (`# dev: ...`) left out, and the rest as it is."""
-    name = _one(r'^name: kaijuflow-dev$', dev, 'lines `name: kaijuflow-dev`')
+    name = _one(r'^name: codename-kaiju-dev$', dev, 'lines `name: codename-kaiju-dev`')
     header = dev[:name.start()].splitlines(keepends=True)
     cut = next((i for i, line in enumerate(header) if line.startswith('# This is the development copy')), len(header))
-    head = (f"# KaijuFlow {number}'s compose file, made by the publishing workflow from the development one: KaijuFlow's and\n"
-            "# AltMount's images named by fingerprint, exactly the ones this Version's check ran on (ADR 0018).\n")
-    body = 'name: kaijuflow' + re.sub(r'(?m)^[ \t]*# dev:.*\n', '', dev[name.end():])
+    head = (f"# Codename Kaiju {number}'s compose file, made by the publishing workflow from the development one:\n"
+            "# Codename Kaiju's and AltMount's images named by fingerprint, exactly the ones this Version's check ran on (ADR 0018).\n")
+    body = 'name: codename-kaiju' + re.sub(r'(?m)^[ \t]*# dev:.*\n', '', dev[name.end():])
     build = _one(r'^[ \t]+build:.*\n', body, 'build lines')
     body = body[:build.start()] + body[build.end():]
-    image = _one(r'^([ \t]+image: )kaijuflow:dev$', body, 'lines `image: kaijuflow:dev`')
+    image = _one(r'^([ \t]+image: )codename-kaiju:dev$', body, 'lines `image: codename-kaiju:dev`')
     body = body[:image.start()] + image.group(1) + kaijuflow + body[image.end():]
     pin = _one(r'^[ \t]+image: (ghcr\.io/kipsilabs/altmount)(?::[\w.-]+)?@(sha256:[0-9a-f]{64})$', body,
                "AltMount images pinned by fingerprint")  # kept as it is: the pin is already by fingerprint
