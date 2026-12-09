@@ -73,13 +73,14 @@ try {
 
   await check('switching the name check off and on saves at once, says Saved, reaches Codename: Kaiju and leaves the Head start', async () => {
     const { ctx, page } = await open();
+    const headStartBefore = diskWhen();
     const sw = nameCheck(page);
     await sw.click();
     await page.getByRole('status').filter({ hasText: 'Saved' }).waitFor();
     assert.equal(await sw.getAttribute('aria-checked'), 'false');
     assert.equal(diskNames(), 'at-play', 'looked up at play, on disk');
     assert.equal((await apiConfig()).play.oddNamesLookedUp, 'at-play', 'in the settings API');
-    assert.equal(diskWhen(), 'on-results', 'the Head start is as it was');
+    assert.equal(diskWhen(), headStartBefore, 'the Head start is as it was');
     await page.getByText('The list shows at once. Names are checked when a Source is about to play', { exact: false }).waitFor();
     await page.reload();
     await sw.waitFor();
