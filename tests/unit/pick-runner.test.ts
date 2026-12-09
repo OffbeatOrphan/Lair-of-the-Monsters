@@ -1,5 +1,5 @@
 // Where GitHub's test runs go (#765): the ThinkPad's runners when one of them is online, else GitHub's own computers.
-// Each test workflow's first job calls scripts/pick-runner.mjs with GitHub's list of the Lair's runners on stdin.
+// Each test workflow's first job calls scripts/pick-runner.mjs with GitHub's list of the repo's runners on stdin.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
