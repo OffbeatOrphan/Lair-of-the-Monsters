@@ -14,7 +14,7 @@ before they log in (OpenSSH's PerSourcePenalties), and a night is not ended for 
 
 A night runs `npm run check`, `npm run test:a4` and `npm run test:integration` on origin/main's newest commit (fetched
 before each run), each through `kf-remote-test --if-free` (the test machine only; kept results are never read), at most
-two at once, so one of its three slots stays free; a run that finds no free slot waits and tries again.
+two at once, the test machine's other slots left free; a run that finds no free slot waits and tries again.
 
 Every run's result goes to the night's log, ~/.local/share/kf-run/nights/<night>.log (tab-separated: start, seconds, exit
 code, commit, command, the kept output or -); a failed run's output is kept in nights/<night>/. The night's summary,
@@ -45,7 +45,7 @@ OFF = f'{RUN_DIR}/nights.off'
 NIGHTS = os.environ.get('KF_NIGHTS_DIR') or f'{RUN_DIR}/nights'
 REPO = os.environ.get('KF_NIGHTS_REPO') or f'{HOME}/code/KaijuFlow'  # where main is fetched and sent from
 TESTS = ('npm run check', 'npm run test:a4', 'npm run test:integration')
-AT_ONCE = 2  # of the test machine's three slots
+AT_ONCE = 2  # of the test machine's slots
 IDLE_H = float(os.environ.get('KF_NIGHTS_IDLE_H') or 4)
 POLL_S = float(os.environ.get('KF_NIGHTS_POLL_S') or 60)  # a night's look at this laptop's idle time; a wait for a free slot
 SUMMARY_LOCK = threading.Lock()  # a run's end and a look to tell both write the summary
