@@ -59,7 +59,7 @@ export async function downloadAndParseNzb(nzbUrl: string, userAgent: string, ind
 
   // Extract password from NZB <head> metadata
   let password: NzbPassword | undefined;
-  const ownPassword = nzbOwnPassword(nzbXml, parsed.nzb?.head?.[0]?.meta);
+  const ownPassword = nzbOwnPassword(nzbXml, parsed.nzb?.head);
   if (ownPassword) {
     password = { value: ownPassword, from: 'nzb' };
     console.log(`  [health-check] NZB contains password metadata`);
@@ -121,20 +121,26 @@ const isPasswordType = (type: unknown) => typeof type === 'string' && PASSWORD_T
 
 /**
  * The password of the NZB's own metadata, as AltMount v0.4.0 reads it (parser.go, extractNzbPassword): its NZB library
- * (javi11/nzbparser) keeps each meta by its type attribute, the last of a type winning; a password type's value has the
- * spaces around it cut off, and one empty after that is none.
+ * (javi11/nzbparser) keeps the metas of every <head> in a map by their type attribute, the last of a type winning.
+ * AltMount takes the first password type in that map whose value, with the spaces around it cut off, is not empty. Go
+ * gives a map's keys in a random order, so two such values that differ are none.
  */
-function nzbOwnPassword(nzbXml: string, headMeta: unknown): string | undefined {
-  if (!Array.isArray(headMeta)) return undefined;
+function nzbOwnPassword(nzbXml: string, heads: unknown): string | undefined {
+  if (!Array.isArray(heads)) return undefined;
   if (rawPasswordMetaIsNotItsText(nzbXml)) {
     console.log(`  [health-check] NZB password metadata not counted: AltMount reads it as raw XML, which differs from its text`);
     return undefined;
   }
-  let value: string | undefined;
-  for (const meta of headMeta) {
-    if (isPasswordType(meta.$?.type)) value = meta._ ?? '';
+  const byType = new Map<string, string>();
+  for (const meta of heads.flatMap(head => head?.meta ?? [])) {
+    if (isPasswordType(meta.$?.type)) byType.set(meta.$.type, meta._ ?? '');
   }
-  return value?.replace(SPACE_AT_ENDS, '') || undefined;
+  const values = new Set([...byType.values()].map(v => v.replace(SPACE_AT_ENDS, '')).filter(Boolean));
+  if (values.size > 1) {
+    console.log(`  [health-check] NZB password metadata not counted: ${values.size} password types differ, and AltMount takes any one`);
+    return undefined;
+  }
+  return [...values][0];
 }
 
 /** A meta's opening tag: its attributes (a quoted value may hold ">"). */

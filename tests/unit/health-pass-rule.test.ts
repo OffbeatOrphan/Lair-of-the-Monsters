@@ -68,6 +68,11 @@ const verified: Array<[string, F[], Opts?]> = [
   ...['Password', 'PASS', 'pwd', 'password_hash'].map((type): [string, F[], Opts] =>
     [`a stored 7z with an encrypted header and its password in the NZB's meta type "${type}"`, [fx('encrypted-packed-header.7z')], { heads: [`<meta type="${type}">secret</meta>`] }]),
   ['a stored 7z with an encrypted header, its password in the NZB and an entity in its title meta', [fx('encrypted-packed-header.7z')], { password: 'secret', heads: ['<meta type="title">Tom &amp; Jerry</meta>'] }],
+  // AltMount's library reads the metas of every <head>, the last of a type winning, and skips a password type that is
+  // only spaces.
+  ['a stored 7z with an encrypted header, a wrong password in the NZB\'s first head and its password in the second', [fx('encrypted-packed-header.7z')], { heads: ['<meta type="password">not-it</meta>', '<meta type="password">secret</meta>'] }],
+  ['a stored 7z with an encrypted header, its password in the NZB and a password type of spaces', [fx('encrypted-packed-header.7z')], { heads: ['<meta type="password">secret</meta><meta type="pwd"> </meta>'] }],
+  ['a stored 7z with an encrypted header and its password in the NZB under two password types', [fx('encrypted-packed-header.7z')], { heads: ['<meta type="password">secret</meta><meta type="PWD"> secret </meta>'] }],
 ];
 
 for (const [what, files, opts] of verified) {
@@ -110,6 +115,9 @@ const blocked: Array<[string, F[], string, Opts?]> = [
   ['a stored 7z with an encrypted header and its NZB password in CDATA', [fx('encrypted-packed-header.7z')], 'Encrypted archive (no password)', { password: '<![CDATA[secret]]>' }],
   ['a stored 7z with an encrypted header and its NZB password with a comment in it', [fx('encrypted-packed-header.7z')], 'Encrypted archive (no password)', { password: 'sec<!-- -->ret' }],
   ['a stored 7z with an encrypted header and its NZB password with an entity in its type', [fx('encrypted-packed-header.7z')], 'Encrypted archive (no password)', { heads: ['<meta type="p&#97;ss">secr&#101;t</meta>'] }],
+  ['a stored 7z with an encrypted header, its password in the NZB\'s first head and a wrong one in the second', [fx('encrypted-packed-header.7z')], 'Encrypted archive (password in NZB)', { heads: ['<meta type="password">secret</meta>', '<meta type="password">not-it</meta>'] }],
+  // AltMount takes the first password type its map gives, in an order Go makes random: two different ones are none.
+  ['a stored 7z with an encrypted header and two password types in the NZB that differ', [fx('encrypted-packed-header.7z')], 'Encrypted archive (no password)', { heads: ['<meta type="pwd">not-it</meta><meta type="password">secret</meta>'] }],
   ['a compressed 7z with an encrypted header and its password in the NZB', [fx('encrypted-compressed.7z')], 'Compressed archive', { password: 'secret' }],
   ['an encrypted ZIP with its password in the NZB', [encryptedZip()], 'Encrypted archive (password in NZB)', { password: 'secret' }],
   ['an encrypted RAR5', [fx('rar5-encrypted.rar')], 'Encrypted archive (no password)'],
