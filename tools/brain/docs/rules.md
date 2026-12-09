@@ -1,6 +1,6 @@
 # Rules
 
-This file is the one home of every standing rule for KaijuFlow's work: how checks run and are judged, the test setup, building, the tracker, secrets and sessions. Every rule is a heading (its name), one sentence, then **Why** (the owner's reason in plain words with the date, or the incident and its ticket; a quote here is from before 2026-12-06, [The owner's words stay private](#the-owners-words-stay-private)) and **Enforced by** (a tool or test, or "by hand"). History is in git and the tickets; how the code does it is in its docstrings. Other docs give the steps and link a rule here by its name; they do not restate it.
+This file is the one home of every standing rule for Codename: Kaiju's work: how checks run and are judged, the test setup, building, the tracker, secrets and sessions. Every rule is a heading (its name), one sentence, then **Why** (the owner's reason in plain words with the date, or the incident and its ticket; a quote here is from before 2026-12-06, [The owner's words stay private](#the-owners-words-stay-private)) and **Enforced by** (a tool or test, or "by hand"). History is in git and the tickets; how the code does it is in its docstrings. Other docs give the steps and link a rule here by its name; they do not restate it.
 
 Rules name no indexer: which indexers are switched on, and their daily limits, are the key file's (`python3 -I tools/brain/testbed.py indexer list`). The rules of the replayed Recording, retired by ADR 0010, are archived in [archive/rules-retired.md](../archive/rules-retired.md). Words are defined in [GLOSSARY.md](../../../GLOSSARY.md), "Measuring". Back to the [runbook](../RUNBOOK.md) or the [index](../README.md).
 
@@ -25,7 +25,7 @@ The `kaijuflow:test` image is built from the repository's clean commit and rebui
 
 ### Connection caps
 
-KaijuFlow's health-check cap plus its AltMount's 25 connections stay at or under the provider's limit of 100.
+Codename: Kaiju's health-check cap plus its AltMount's 25 connections stay at or under the provider's limit of 100.
 
 - **Why:** the Newshosting plan (owner, 2026-11-09, `testbed.PROVIDER_LIMIT`); 25 is the 2026-11-13 baseline's setting.
 - **Enforced by:** `brainrun.preflight` check 4 (the sum); AltMount's 25 by hand (`expected-settings.json` names no AltMount setting).
@@ -44,18 +44,18 @@ The owner's two laptops are named the Dell, where sessions and agents run, and t
 An indexer is added, switched on or off, or removed in the test setup only with `testbed.py indexer add|on|off|remove` (agents may run it, the test copies stopped), the default key file is the only one used (never `--key-file`), and the test copy of AltMount has no indexers switched on.
 
 - **Why:** adding the second indexer took four hand edits agents were blocked from (owner, 2026-11-24, when the second indexer was switched on; spec #298); KaijuFlow searches and AltMount only streams (#302).
-- **Enforced by:** `testbed.py indexer` (`test_testbed_indexer.py`); `brainrun.preflight` check 2 (key file mode and switches; `--fix` switches KaijuFlow to match); `--key-file` by hand.
+- **Enforced by:** `testbed.py indexer` (`test_testbed_indexer.py`); `brainrun.preflight` check 2 (key file mode and switches; `--fix` switches Codename: Kaiju to match); `--key-file` by hand.
 
 ### Every indexer request goes through the stand-in, untouched
 
-Every indexer address in KaijuFlow's test copy is the stand-in's, and the stand-in, on the check's own empty store, passes each answer on as the indexer sent it, so KaijuFlow's own filters choose.
+Every indexer address in Codename: Kaiju's test copy is the stand-in's, and the stand-in, on the check's own empty store, passes each answer on as the indexer sent it, so Codename: Kaiju's own filters choose.
 
 - **Why:** no test may reach a real indexer around the cap rule and the allowance, and a check plays as at home (#185, ADR 0010).
 - **Enforced by:** `brainrun.preflight` checks 3 and 6 (`testbed.standin_slug`, port 1340 free); `indexer_standin.py` (`test_indexer_standin.py`).
 
 ### The allowance
 
-The preflight refuses a check unless every switched-on indexer has the check's searches left today (25 per title, plus one for its preflight search and one for KaijuFlow's caps fetch) and together they have its downloads (30 per title for a quick check or a Drill-down, 5 per title for a full check), counted against the daily limits in the key file, a full check's titles being every title it may ask for (its 20, the extra titles, the next episodes and the replacements it may draw: 36). A backup indexer (ADR 0014) must have a fifth of the check's searches and of its downloads left itself, plus its preflight search and caps fetch, and is left out of the others' downloads.
+The preflight refuses a check unless every switched-on indexer has the check's searches left today (25 per title, plus one for its preflight search and one for Codename: Kaiju's caps fetch) and together they have its downloads (30 per title for a quick check or a Drill-down, 5 per title for a full check), counted against the daily limits in the key file, a full check's titles being every title it may ask for (its 20, the extra titles, the next episodes and the replacements it may draw: 36). A backup indexer (ADR 0014) must have a fifth of the check's searches and of its downloads left itself, plus its preflight search and caps fetch, and is left out of the others' downloads.
 
 - **Why:** every title is searched on every indexer, while the Walk's 30 grabs are shared, taken from whichever indexer has the Source (owner's pick on #286, 2026-11-24, when an indexer with 100 downloads a day joined one with 450); a full check's 36 titles at 30 would need 1080, and the Walk grabs about 2.3 NZBs a play (#250: 182 over 80 plays), so 5 per title (180) fits the 450 + 100 a day (owner's pick, 2026-12-02; it was 10, 360, the owner's pick of 2026-11-30), and a backup indexer, asked only when the others found no sure Source, is budgeted a fifth of the titles (owner's pick, 2026-12-02, #448), and the first "limit reached" stops a check with no verdict, so a rare overrun costs one check, not a ban; KaijuFlow asks each indexer `t=caps` once (#297), which the stand-in counts as a search (owner's picks, 2026-11-30); a title's 25 searches are one more than the titles that ask most, one request per query: an anime episode past its first season with 3 other names and a cour of its own that nothing is found for asks 24, 4 by ID, its 4 names each in its season and counted straight through (8), its own cour's name, 2 packs, and its 3 other names again with their 2 packs each (9), its Search memory way being one of its names or numbers, never a query of its own; a foreign show asks 24 too, with Search memory's way counted straight through, and a film 11 (#388, from #384–#387's searches; TMDB's requests are no indexer's), so a full check may need 902, within the 1000 searches a day of the indexer with fewer; a page past a query's first, or a show with 3 or more short TVDB aliases, can ask more, a rare overrun costing one check as above, and a title asked so far took 16 at most (Weekly Idol, Drill-down of 2026-12-01).
 - **Enforced by:** `brainrun.preflight` check 11 (`allowance.left`, `quickcheck.NEED_PER_TITLE` from `quickcheck.SEARCHES_OF_A_TITLE`, `brainrun.CAPS_SEARCHES`, `fullcheck.ALLOWANCE_TITLES`, `fullcheck.DOWNLOAD_PER_TITLE`, `brainrun.BACKUP_PART`; `test_allowance.py`, `test_preflight.py`, `test_quickcheck.py`, `test_search_ping.py`, `test_fullcheck.py`; the name queries counted in `tests/integration/title-lookup.mjs`); `brainrun.py usage` shows Used, Limit and Left.
@@ -96,10 +96,10 @@ A check resets the two test copies once, after drawing its titles and before its
 
 ### When to check, and who says go
 
-Any change in `src/`, and any other change to playing, health checks or search, needs a passed quick check before it goes in, and a full check runs before work is called done, after an indexer is added or when the owner asks; a quick check asks the owner first each time the everyday KaijuFlow has to stop for it and has a standing go otherwise, drill-downs have a standing go, and so does a diagnosing agent's Stand-in replay of a Case log's title, a full check needs the owner's go each time or a standing go that names it (`--standing-go`), and any other live step needs the owner's go.
+Any change in `src/`, and any other change to playing, health checks or search, needs a passed quick check before it goes in, and a full check runs before work is called done, after an indexer is added or when the owner asks; a quick check asks the owner first each time the everyday Codename: Kaiju has to stop for it and has a standing go otherwise, drill-downs have a standing go, and so does a diagnosing agent's Stand-in replay of a Case log's title, a full check needs the owner's go each time or a standing go that names it (`--standing-go`), and any other live step needs the owner's go.
 
 - **Why:** "Uh go with your recommendations for both." (owner, 2026-12-06, asked to have this rule say, as a srule, that a quick check asks them first each time the everyday KaijuFlow has to stop for it, and that any change in `src/` needs a passed quick check before it goes in; #664). Before: "Diagnosing agents may run Stand-in replays and drill-downs without asking; it keeps diagnosis moving and drill-downs already have a standing go." (owner, 2026-12-02; Case log `regeneration-first-byte-b1ab7eb0`, #462); ADR 0010 (owner, 2026-11-24); the owner's "yes" to the standing go (#268); a check spends real indexer requests.
-- **Enforced by:** a quick check before the merge: `prwatch.py` says "needs a quick check first" in place of GREEN (`needscheck.py`, `test_needscheck.py`, #666); the owner's go before a check of the waiting batch stops the everyday KaijuFlow: `batchcheck.py`, and `batchgo.py` at the stop, where an unused go runs out after an hour (`test_batchcheck.py`, #667); a quick check outside the batch stops it only with `--stop-everyday-kaijuflow`, the question first by hand; the rest by hand (`brainrun.py check --full` asks for no go itself); a diagnosing agent's replay: no tool; by hand.
+- **Enforced by:** a quick check before the merge: `prwatch.py` says "needs a quick check first" in place of GREEN (`needscheck.py`, `test_needscheck.py`, #666); the owner's go before a check of the waiting batch stops the everyday Codename: Kaiju: `batchcheck.py`, and `batchgo.py` at the stop, where an unused go runs out after an hour (`test_batchcheck.py`, #667); a quick check outside the batch stops it only with `--stop-everyday-kaijuflow`, the question first by hand; the rest by hand (`brainrun.py check --full` asks for no go itself); a diagnosing agent's replay: no tool; by hand.
 
 ### New titles every time
 
@@ -155,7 +155,7 @@ A check passes on zero fails, one stopped by the cap rule, by hand or by a failu
 After a check, its ticket texts are filed (one per fail and per check miss), `diagnosis.py record <folder>` runs in a worktree and its Casebook changes are committed, `tools/brain/backup.sh` backs it up and the handoff note names it, while fix tickets Diagnosis files during a build wait for the owner.
 
 - **Why:** "Every fail becomes a ticket naming the title" (ADR 0010); the check itself leaves the repo clean; #279's "Building it" keeps fix tickets for the owner under #183.
-- **Enforced by:** `quickcheck.ticket_texts`; Diagnosis files a proved KaijuFlow cause's ticket itself (`fixing.py`, `--tickets-dry-run`); `unreported.py` lists checks the note misses; the rest by hand.
+- **Enforced by:** `quickcheck.ticket_texts`; Diagnosis files a proved Codename: Kaiju cause's ticket itself (`fixing.py`, `--tickets-dry-run`); `unreported.py` lists checks the note misses; the rest by hand.
 
 ### A fix is proved by a drill-down
 
@@ -224,7 +224,7 @@ A test goes through the code that uses the change, not just the new helper.
 
 ### KaijuFlow is tested in a check's order
 
-A change that KaijuFlow runs at startup or in the background is reviewed and tested in a check's order: the reset restarts KaijuFlow with its config kept, and only then does the stand-in start, so at startup no indexer answers.
+A change that Codename: Kaiju runs at startup or in the background is reviewed and tested in a check's order: the reset restarts Codename: Kaiju with its config kept, and only then does the stand-in start, so at startup no indexer answers.
 
 - **Why:** "do them all" (owner, 2026-11-30, the retro of build-1130): #297's caps fetch failed at every check's startup and then waited an hour, which four agents missed on the belief that the reset wipes the config; only a cold review that read `testbed.py` and `server.ts` side by side found it (review-standards.md).
 - **Enforced by:** `tests/integration/caps-at-startup.mjs` (the caps fetch, in that order); for other changes by hand (review).
@@ -259,7 +259,7 @@ Output uses the GLOSSARY's terms, and a contradiction of an ADR is said out loud
 
 ### Owner-only tuning stays out of the release UI
 
-A setting only the owner tunes for checks (the wait times and the like) lives in dev, as an env or config value used with the dev switch, and the release UI shows only what a stranger installing KaijuFlow has a reason to change.
+A setting only the owner tunes for checks (the wait times and the like) lives in dev, as an env or config value used with the dev switch, and the release UI shows only what a stranger installing Codename: Kaiju has a reason to change.
 
 - **Why:** "I think what we want right now for the beta version is to make sure that just everything plays correctly, regardless of time" ... "Maybe just different things for the dev option, but prioritize playing no fails" (owner, 2026-11-30, settings UI grilling).
 - **Enforced by:** no tool; by hand.
@@ -355,14 +355,14 @@ Only the owner sets, changes or finishes a Milestone, by typing `/milestone` and
 Only the owner publishes a Version, against the bar the owner alone sets for that Version, written on its ticket, and with no bar there is no Version: no session, agent or tool sets a bar, reuses an earlier Version's bar or publishes.
 
 - **Why:** "For each version, I decide what the bar is independently of any other version, and I'm the only person who ever publishes." and, to one ticket per Version with the owner's bar on it and no bar meaning no Version: "Yes." (owner, 2026-12-03, the grilling of #492; ADR 0018).
-- **Enforced by:** `guard.py` refuses pushing or moving a Version tag, publishing a GitHub release, starting the publishing workflow, "Publish a Version" (`.github/workflows/publish-version.yml`), and pushing KaijuFlow's image from this machine, which only that workflow does (`test_guard.py`, `PublishVersionTest`); the workflow runs only for the repo's owner (`publishversion.py`, `test_publishversion.py`); setting or reusing a bar, and the guard's known limits, by hand.
+- **Enforced by:** `guard.py` refuses pushing or moving a Version tag, publishing a GitHub release, starting the publishing workflow, "Publish a Version" (`.github/workflows/publish-version.yml`), and pushing Codename: Kaiju's image from this machine, which only that workflow does (`test_guard.py`, `PublishVersionTest`); the workflow runs only for the repo's owner (`publishversion.py`, `test_publishversion.py`); setting or reusing a bar, and the guard's known limits, by hand.
 
 ### A Version passes on the blank machine first
 
 No Version is published before its Kaiju Version Helper passed on the blank test machine with that draft's exact files: the update from each older Version that has the Updater, and a forced failure that goes back by itself with the settings kept.
 
 - **Why:** no Version goes out to people until its updater has worked on an empty computer (owner, 2026-12-06, #707).
-- **Enforced by:** `signversion.attach` puts the owner's signature on a draft only after `versiontest.py` passed with that exact draft, and installed KaijuFlows take no Version without it (`test_signversion.py`); the order before publishing (DEVELOPING.md, "How a Version is made", step 4) by hand.
+- **Enforced by:** `signversion.attach` puts the owner's signature on a draft only after `versiontest.py` passed with that exact draft, and installed copies of Codename: Kaiju take no Version without it (`test_signversion.py`); the order before publishing (DEVELOPING.md, "How a Version is made", step 4) by hand.
 
 ### Only the owner pushes to the app's public repo
 
@@ -389,14 +389,14 @@ After the guard refuses a command, an agent uses the tool the refusal names or a
 
 ### Secrets stay out of both repos
 
-Keys and logins live only in `~/kaijuflow-test` and the owner's password manager, and the owner's two signing key files, each locked with a password, on `brain` and in the owner's own cloud, never in the KaijuFlow or notes repo, `expected-settings.json` or a tool's output.
+Keys and logins live only in `~/kaijuflow-test` and the owner's password manager, and the owner's two signing key files, each locked with a password, on `brain` and in the owner's own cloud, never in the Lair or its notes repo, `expected-settings.json` or a tool's output.
 
 - **Why:** a dead laptop must not lose the signing keys, and the two files are locked (owner, 2026-12-06, #703). Before: the check folders are pushed to GitHub (#114).
 - **Enforced by:** `backup.sh` (refuses to push a key value); `brainrun.load_expected_settings` (refuses a secret name); `indexer_standin.py` (stores no key); `testbed.read_settings`, `brainrun.read_pinned`.
 
 ### The owner's words stay private
 
-The owner's exact words are never written anywhere public (a ticket, pull request, comment, commit, release, code or doc of the KaijuFlow repo), which gives what the owner decided in plain words with the date, and the quote is kept only in the private notes repo: the grilling's or lead's file, else `~/kaijuflow-notes/owner-words.md`.
+The owner's exact words are never written anywhere public, nor in the Lair (a ticket, pull request, comment, commit, release, code or doc of the app's public repo or of the Lair), which gives what the owner decided in plain words with the date, and the quote is kept only in the private notes repo: the grilling's or lead's file, else `~/kaijuflow-notes/owner-words.md`.
 
 - **Why:** the owner talks freely to the agents and does not want strangers reading it (owner, 2026-12-06, the grilling on the public repo's cleanup). Quotes already public wait for the repo's split.
 - **Enforced by:** no tool; by hand.
@@ -447,14 +447,14 @@ With more than one question open, a bare "yes" or "no" is asked about before any
 
 ### Research has one home
 
-Every research note, with its brief and its downloaded sources, is kept in the notes repo's `research/` folder and listed in that folder's index, never in the KaijuFlow repo or another notes folder.
+Every research note, with its brief and its downloaded sources, is kept in the notes repo's `research/` folder and listed in that folder's index, never in the Lair or another notes folder.
 
 - **Why:** "Do you not have any of the research we did for the other stuff?"; "Let's make a S rule that all research is stored somewhere" (owner, 2026-12-01: research for recipes was about to redo Diagnosis research kept in another of four places).
 - **Enforced by:** by hand until #421 builds its check.
 
 ### Grillings live in the notes repo
 
-A grilling's answers file (`grill-*.md`) is kept in the notes repo (`~/kaijuflow-notes/`), never in the KaijuFlow repo.
+A grilling's answers file (`grill-*.md`) is kept in the notes repo (`~/kaijuflow-notes/`), never in the Lair.
 
 - **Why:** "Yes" (owner, 2026-12-02, item 5 of the retro of #394: four grilling files at the repo root rode on `title-lookup-369` to one merge from main, and fix-up 3 moved them to the notes repo).
 - **Enforced by:** `grillcheck.py` (`test_grill_check.py`, in `npm run check:brain`; #480).
@@ -482,7 +482,7 @@ When the owner says "note to self", what they say after it is an idea for the ap
 
 ### The lead session says what it is doing
 
-The session leading KaijuFlow's work writes, at every step, what it is doing, what comes next and who that waits on, and writes it when the owner pauses something, where the status board reads it.
+The session leading Codename: Kaiju's work writes, at every step, what it is doing, what comes next and who that waits on, and writes it when the owner pauses something, where the status board reads it.
 
 - **Why:** "when it shows what's happening now, it makes it look like nothing's happening" (owner, 2026-12-03, of the board while a session ran #274's checks: `~/kaijuflow-notes/status-board-gaps-2026-12-03.md` rows 1, 2 and 13a); and, asked whether this is a standing rule: "Yes." (owner, 2026-12-02, the status board grilling, `~/kaijuflow-notes/grill-status-board.md` round 5).
 - **Enforced by:** `kf-now` (`tools/brain/kf_now.py`, #505) writes it, and the status board shows it as the current objective and in its strip; `docs/agents/resume.md` ("Say what you are doing") and the build brief have the lead run it at each step; running it, by hand.

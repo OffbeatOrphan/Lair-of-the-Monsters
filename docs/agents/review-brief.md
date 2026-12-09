@@ -1,6 +1,6 @@
 # The reviewer's brief
 
-Every review of a KaijuFlow change starts from this page. A wrong line here is fixed here, never in a copy. The reviewer reads the first part; the second is the lead's.
+Every review of a Codename: Kaiju change starts from this page. A wrong line here is fixed here, never in a copy. The reviewer reads the first part; the second is the lead's.
 
 ## For the reviewer
 
