@@ -251,6 +251,13 @@ class NotDone(World):
         self.assertFalse(self.laptop.on('kaijuflow', OLD_UNITS))
         self.assertEqual(self.laptop.both_on, [])
 
+    def test_nothing_to_move_without_the_old_copys_settings(self):
+        shutil.rmtree(os.path.join(self.old, 'altmount'))
+        code, said = self.main('move')
+        self.assertEqual(code, 1)
+        self.assertIn(f'{self.old}/altmount is not there', said)
+        self.assertTrue(self.laptop.on('kaijuflow', OLD_UNITS), 'left on')
+
     def test_only_with_sudo(self):
         self.laptop.euid = lambda: 1000
         self.assertEqual(self.main('move'), (1, '\nNot done: It turns services on and off: run it with sudo.\n'))

@@ -186,6 +186,9 @@ def move(laptop):
     owner = owner_behind_sudo(laptop)
     old, new = owner.folder(OLD), owner.folder(NEW)
     port = port_of(old, OLD)
+    for name in SETTINGS:
+        if not os.path.isdir(os.path.join(old, name)) or os.path.islink(os.path.join(old, name)):
+            raise Stop(f'{old}/{name} is not there, or not a folder: nothing was changed.')
     turn_off(laptop, NEW)
     turn_off(laptop, OLD)
     make_folder(owner, new)
@@ -193,6 +196,7 @@ def move(laptop):
     if there:
         aside = os.path.join(new, time.strftime('left-%Y%m%d-%H%M%S'))
         os.mkdir(aside, 0o700)
+        os.chown(aside, owner.uid, owner.gid)
         for name in there:
             os.rename(os.path.join(new, name), os.path.join(aside, name))
         print(f"{NEW.name}'s own {' and '.join(there)} are put aside in {aside}")
