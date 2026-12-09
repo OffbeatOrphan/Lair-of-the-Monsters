@@ -44,7 +44,9 @@ export interface NameLookup {
  *  other names the answer gives it (aliases, translations: only ever proof for the title asked for), its years. */
 interface Found { id: string; imdb?: string[]; names: string[]; also: string[]; years: number[] }
 
-/** The title asked for as a service holds it: its ID there and every name it gives it. */
+/** The title asked for as a service holds it: its ID there and every name it gives it. When the service finds the
+ *  title but its record of names fails, the ID and the name the find gave: the rule still knows the title by its ID,
+ *  and the title lookup's own names (`NameQuery.asked`) still keep a name of it. A failed find says nothing. */
 interface AskedThere { id?: string; names: string[] }
 
 interface Service {
@@ -77,7 +79,8 @@ function tmdb(key: string): Service {
       const found = await get(`find/${imdbId}`, { external_source: 'imdb_id' });
       const hit = (kind === 'movie' ? found?.movie_results : found?.tv_results)?.[0];
       if (!hit) return { names: [] };
-      const d = await get(`${seg(kind)}/${hit.id}`, { append_to_response: 'alternative_titles,translations' });
+      const d = await get(`${seg(kind)}/${hit.id}`, { append_to_response: 'alternative_titles,translations' })
+        .catch(() => ({ title: hit.title, name: hit.name })); // its record of names failed: the title's ID and name
       const alt = d?.alternative_titles?.titles ?? d?.alternative_titles?.results ?? [];
       const tr = d?.translations?.translations ?? [];
       return {
@@ -112,7 +115,8 @@ function tvdb(token: () => Promise<string | null>): Service {
       const found = await get(`search/remoteid/${imdbId}`);
       const hit = (found?.data ?? []).map((x: any) => x?.[type(kind)]).find((x: any) => x?.id);
       if (!hit) return { names: [] };
-      const d = (await get(`${kind === 'movie' ? 'movies' : 'series'}/${hit.id}/extended`, { meta: 'translations', short: 'true' }))?.data ?? {};
+      const d = (await get(`${kind === 'movie' ? 'movies' : 'series'}/${hit.id}/extended`, { meta: 'translations', short: 'true' })
+        .catch(() => ({ data: { name: hit.name } })))?.data ?? {}; // its record of names failed: the title's ID and name
       return {
         id: `${type(kind)}/${hit.id}`,
         names: strings([d.name, ...(d.aliases ?? []).map((a: any) => a?.name ?? a), ...(d.translations?.nameTranslations ?? []).map((t: any) => t?.name)]),

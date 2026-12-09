@@ -162,3 +162,19 @@ test("a service that fails says nothing: the other's answer stands", async () =>
   assert.match(logs, /another title's, "Casualty 1910s" \(TMDB\)/);
   assert.match(logs, /TVDB gave no answer for "Casualty 1910s"/);
 });
+
+test("when a service finds the asked title but not its record of names, its answer still counts, by the title's ID", async () => {
+  withKeys({ tvdb: true });
+  const name = 'Casualty 1920s'; // a name and a title (tt0096556) no other test asked, so nothing is remembered for them
+  replies = { ...TVDB_LOGIN,
+    'api4.thetvdb.com/v4/search?query=Casualty+1920s&type=series': [200, { status: 'success', data: [
+      { tvdb_id: '99342', name, translations: { eng: name }, aliases: [], year: '2010' }] }],
+    'api4.thetvdb.com/v4/search/remoteid/tt0096556': [200, { status: 'success', data: [{ series: { id: 71757, name: 'Casualty' } }] }],
+    'api4.thetvdb.com/v4/series/71757/extended?meta=translations&short=true': [500, { status: 'failure' }] };
+  const { rule } = listRuleForTitle({ manifestKey: 'unit-test', type: 'series', imdbId: 'tt0096556', season: 1, episode: 2 }, { flow: casualty });
+  const odd = { ...casualty1900s, title: 'Casualty.1920s.S01E02.WEBRip.x264-ION10', link: 'https://indexer.test/getnzb/c1920s' };
+  let kept: any[] = [];
+  const logs = await captureLogs(async () => { await rule.lookUp([odd]); kept = rule.keeps([odd], { logged: true }); });
+  assert.deepEqual(kept, [], logs);
+  assert.match(logs, /another title's, "Casualty 1920s" \(TVDB\)/);
+});
