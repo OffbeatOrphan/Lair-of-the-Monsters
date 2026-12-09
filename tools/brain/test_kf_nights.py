@@ -1,8 +1,8 @@
 """Tests for `kf-nights` (#797): quiet hours, main's tests run again and again on the test machine at night. The real
-command runs, with the real `kf-remote-test`, against stand-ins: a stand-in `ssh` on PATH plays the ThinkPad (as root: its
-idle time, read from a file: the clock of these tests) and the test VM (as brain: what it is asked runs in a folder standing
-for the VM's home, in a session of its own as a remote command would), a stand-in `busctl` this laptop's own idle time, and
-a stand-in `kf-alert` writes what it would say. main is a bare repo here, `origin` of ~/code/KaijuFlow.
+command runs, with the real `kf-remote-test`, against stand-ins: a stand-in `ssh` on PATH plays the ThinkPad (as root:
+kf-remote-test --state's read of its load) and the test VM (as brain: what it is asked runs in a folder standing for the VM's
+home, in a session of its own as a remote command would), a stand-in `busctl` this laptop's (the Dell's) own idle time, read
+from a file: the clock of these tests, and a stand-in `kf-alert` writes what it would say. main is a bare repo here, `origin` of ~/code/KaijuFlow.
 
     python3 -I -m unittest discover -s tools/brain -p 'test_kf_nights.py'
 """
@@ -14,8 +14,7 @@ import time
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-# root@<ThinkPad>: off when $KF_TEST_TP/off is there; asked its idle time, the GetIdletime answer from $KF_TEST_TP/idle-s
-# (seconds); anything else (kf-remote-test --state's load) runs here. brain@<VM>: off when $KF_TEST_VM/off is there, else
+# root@<ThinkPad>: off when $KF_TEST_TP/off is there, else the command (kf-remote-test --state's load) runs here. brain@<VM>: off when $KF_TEST_VM/off is there, else
 # the command runs in the VM's home, its own session. Every call is written to $KF_TEST_TP/asked or $KF_TEST_VM/asked.
 SSH = '''#!/usr/bin/env bash
 while [ $# -gt 0 ]; do case $1 in -*) [ ${#1} -eq 2 ] && shift; shift;; *@*) who=${1%@*}; shift; break;; *) shift;; esac; done
@@ -23,7 +22,6 @@ cmd="$*"
 if [ "$who" = root ]; then
   printf '%s\\n' "$cmd" >> "$KF_TEST_TP/asked"
   [ -e "$KF_TEST_TP/off" ] && { echo "ssh: connect to host: No route to host" >&2; exit 255; }
-  case $cmd in *GetIdletime*) [ -f "$KF_TEST_TP/idle-s" ] || exit 1; echo "t $(( $(cat "$KF_TEST_TP/idle-s") * 1000 ))"; exit 0;; esac
   exec bash -c "$cmd"
 fi
 printf '%s\\n' "$cmd" | head -c 200 >> "$KF_TEST_VM/asked"; echo >> "$KF_TEST_VM/asked"
@@ -60,7 +58,9 @@ exit "$code"
 '''
 NPX = '#!/usr/bin/env bash\nexit 0\n'
 # busctl --user call org.gnome.Mutter.IdleMonitor ...: this laptop's idle time, from $HOME/here-idle-s (none: no answer).
+# Every call is written to $HOME/busctl-asked.
 BUSCTL = '''#!/usr/bin/env bash
+printf '%s\\n' "$*" >> "$HOME/busctl-asked"
 [ -f "$HOME/here-idle-s" ] || { echo "Failed to connect to bus" >&2; exit 1; }
 echo "t $(( $(cat "$HOME/here-idle-s") * 1000 ))"
 '''
@@ -127,8 +127,8 @@ class Nights(unittest.TestCase):
         return self.git('rev-parse', 'HEAD')
 
     def idle(self, seconds):
-        """The ThinkPad's keyboard and mouse were last used `seconds` ago."""
-        self.write('thinkpad/idle-s', f'{seconds}\n')
+        """This laptop's (the Dell's) keyboard and mouse were last used `seconds` ago."""
+        self.write('here-idle-s', f'{seconds}\n')
 
     def start(self, *argv, **env):
         out = tempfile.TemporaryFile('w+')
@@ -160,7 +160,8 @@ class Nights(unittest.TestCase):
         return {f: self.read(f'{self.nights}/{f}').splitlines() for f in logs}
 
     def test_no_night_runs_nothing(self):
-        cases = (('the ThinkPad used 5 hours ago', lambda: self.idle(5 * HOURS), {}),
+        cases = (('the Dell used a minute under 4 hours ago', lambda: self.idle(4 * HOURS - 60), {}),
+                 ("the Dell's idle time not read", lambda: os.remove(f'{self.home}/here-idle-s'), {}),
                  ('the ThinkPad off', lambda: (self.idle(7 * HOURS), self.write('thinkpad/off', '')), {}),
                  ('the test VM off', lambda: (self.idle(7 * HOURS), self.write('vm/off', '')), {}),
                  ('turned off by KF_NIGHTS=0', lambda: self.idle(7 * HOURS), {'KF_NIGHTS': '0'}),
@@ -175,15 +176,18 @@ class Nights(unittest.TestCase):
                     if os.path.exists(f'{self.home}/{off}'):
                         os.remove(f'{self.home}/{off}')
 
-    def test_the_idle_time_is_read_by_one_fixed_command_that_only_reads(self):
-        self.idle(5 * HOURS)
-        self.nights_run()
-        [asked] = self.read(f'{self.tp}/asked').splitlines()
-        self.assertIn('org.gnome.Mutter.IdleMonitor GetIdletime', asked)
-        self.assertNotRegex(asked, r'[^2]>|\brm\b|systemd-run|runuser|\bsu\b|--machine|-M ')
+    def test_night_is_read_from_the_dells_own_idle_time_and_never_from_the_thinkpad(self):
+        self.idle(4 * HOURS)
+        self.nights_run('--rounds', '1')
+        self.assertEqual(len(self.ran()), 3, 'night')
+        asked = self.read(f'{self.home}/busctl-asked').splitlines()
+        self.assertTrue(asked)
+        self.assertEqual(set(asked), {'--user call org.gnome.Mutter.IdleMonitor /org/gnome/Mutter/IdleMonitor/Core '
+                                      'org.gnome.Mutter.IdleMonitor GetIdletime'})
+        self.assertNotIn('Idle', self.read(f'{self.tp}/asked'))
 
     def test_a_night_runs_mains_three_tests_round_and_round_on_the_test_machine(self):
-        self.idle(6 * HOURS)
+        self.idle(4 * HOURS)
         run = self.nights_run('--rounds', '2')
         self.assertEqual(run.returncode, 0, run.stdout)
         ran = self.ran()
@@ -196,8 +200,7 @@ class Nights(unittest.TestCase):
             self.assertEqual((code, sha, kept), ('0', self.first, '-'))
             self.assertIn(command, [f'npm run {t}' for t in TESTS])
         self.assertEqual(self.read(f'{self.home}/alerts'), '', 'a night with no fail says nothing')
-        self.write('here-idle-s', '5\n')
-        self.idle(60)
+        self.idle(5)
         self.nights_run()
         self.assertEqual(self.read(f'{self.home}/alerts'), '', 'a night with no fail says nothing')
 
@@ -217,7 +220,7 @@ class Nights(unittest.TestCase):
         self.idle(10)
         proc.wait(timeout=30)
 
-    def test_the_night_ends_when_the_thinkpad_is_used_and_its_runs_stop(self):
+    def test_the_night_ends_when_the_dell_is_used_and_its_runs_stop(self):
         self.idle(7 * HOURS)
         self.write('vm/hold-check', '')
         proc, out = self.start()
@@ -235,24 +238,23 @@ class Nights(unittest.TestCase):
         out.seek(0)
         self.assertIn('the night is over', out.read())
 
-    def test_a_night_outlasts_a_short_silence_of_the_thinkpad_and_ends_on_a_long_one(self):
-        """Its SSH refuses the laptop for a while after others' bursts of connections (OpenSSH's penalties): not the end."""
+    def test_a_night_outlasts_a_short_gap_in_the_dells_idle_time_and_ends_on_a_long_one(self):
         self.idle(7 * HOURS)
         self.write('vm/hold-check', '')
         proc, out = self.start(KF_NIGHTS_NO_ANSWER_S='3')
         self.wait_for(lambda: os.path.exists(f'{self.vm}/held-check'))
         pid = int(self.read(f'{self.vm}/held-check'))
-        self.write('thinkpad/off', '')
+        os.remove(f'{self.home}/here-idle-s')
         time.sleep(1.5)
-        os.remove(f'{self.tp}/off')
+        self.idle(7 * HOURS)
         time.sleep(1)
-        self.assertIsNone(proc.poll(), 'a short silence: the night goes on')
+        self.assertIsNone(proc.poll(), 'a short gap: the night goes on')
         self.assertTrue(os.path.exists(f'/proc/{pid}'), 'and its run')
-        self.write('thinkpad/off', '')
+        os.remove(f'{self.home}/here-idle-s')
         self.assertEqual(proc.wait(timeout=30), 0)
         self.wait_for(lambda: not os.path.exists(f'/proc/{pid}'), timeout=20)
         out.seek(0)
-        self.assertIn('stopped: the ThinkPad does not answer', out.read())
+        self.assertIn("stopped: this laptop's idle time cannot be read", out.read())
         self.assertTrue(os.path.exists(f'{self.nights}/current.json'), 'not known to be used: the same night when it answers')
 
     def test_the_same_night_goes_on_in_one_log_and_a_new_night_gets_its_own(self):
@@ -264,7 +266,7 @@ class Nights(unittest.TestCase):
         self.nights_run('--rounds', '1')
         self.assertEqual(len(self.ran()), 6, 'a day: nothing runs')
         time.sleep(1.1)
-        self.idle(6 * HOURS)
+        self.idle(4 * HOURS)
         self.nights_run('--rounds', '1')
         self.assertEqual([len(lines) for lines in self.log_lines().values()], [6, 3])
 
@@ -272,7 +274,6 @@ class Nights(unittest.TestCase):
         self.idle(7 * HOURS)
         self.write('vm/outcomes/test:a4', '1\n0\n')  # fails, then passes on the same commit: flaky
         self.write('vm/outcomes/check', '2\n2\n')  # fails every time on this commit
-        self.write('here-idle-s', f'{3 * HOURS}\n')  # nobody at this laptop
         run = self.nights_run('--rounds', '2')
         self.assertEqual(run.returncode, 0, run.stdout)
         [(name, lines)] = self.log_lines().items()
@@ -292,10 +293,10 @@ class Nights(unittest.TestCase):
         self.assertIn('`npm run check`', summary.split('## Failed every time')[1].split('##')[0])
         self.assertEqual(self.read(f'{self.home}/alerts'), '', 'told only once someone is here')
 
-        self.idle(60)  # morning: the ThinkPad used, nobody at this laptop yet
+        self.idle(3 * HOURS)  # not night, but nobody here now
         self.nights_run()
         self.assertEqual(self.read(f'{self.home}/alerts'), '')
-        self.write('here-idle-s', '4\n')  # someone sits down here
+        self.idle(4)  # someone sits down here
         self.nights_run()
         alerts = self.read(f'{self.home}/alerts').splitlines()
         self.assertEqual(len(alerts), 1)

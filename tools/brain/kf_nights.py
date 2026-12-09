@@ -5,11 +5,10 @@ that fails now and then before it holds up a merge.
                            machine answers, run main's tests round and round until it is not night
     kf-nights --rounds N   stop after N rounds (a round: each test once), the night or not
 
-Night: nobody has used the ThinkPad itself (its keyboard, mouse) for KF_NIGHTS_IDLE_H hours (6, the owner's, 2026-12-09); it
-ends as soon as someone uses it again, and its runs then stop at once. The ThinkPad off or not answering: not night (a
-night's runs stop once it has not answered for 5 minutes, KF_NIGHTS_NO_ANSWER_S). Its idle
-time is GNOME's own (Mutter's IdleMonitor, of the desktop session on its seat), read over the ThinkPad's root key by one fixed
-command that only reads (IDLE_READ); logind's IdleHint is never set there, as the screen never blanks.
+Night: nobody has used this laptop (the Dell: its keyboard, mouse) for KF_NIGHTS_IDLE_H hours (4, the owner's, 2026-12-09);
+it ends as soon as someone uses it again, and its runs then stop at once. Its idle time is GNOME's own (Mutter's IdleMonitor:
+the time since the last keyboard or mouse input to the desktop session), asked over the user's session bus. Not read: not
+night (a night's runs stop once it has not been read for 5 minutes, KF_NIGHTS_NO_ANSWER_S).
 
 A night runs `npm run check`, `npm run test:a4` and `npm run test:integration` on origin/main's newest commit (fetched
 before each run), each through `kf-remote-test --if-free` (the test machine only; kept results are never read), at most
@@ -43,49 +42,38 @@ RUN_DIR = f'{HOME}/.local/share/kf-run'
 OFF = f'{RUN_DIR}/nights.off'
 NIGHTS = os.environ.get('KF_NIGHTS_DIR') or f'{RUN_DIR}/nights'
 REPO = os.environ.get('KF_NIGHTS_REPO') or f'{HOME}/code/KaijuFlow'  # where main is fetched and sent from
-HOST = os.environ.get('KF_VM_HOST', '192.168.4.34')  # the ThinkPad, as kf-remote-test's
-HOST_KEY = f'{HOME}/.ssh/thinkpad_ed25519'  # logs in as root: only IDLE_READ is sent with it
 TESTS = ('npm run check', 'npm run test:a4', 'npm run test:integration')
 AT_ONCE = 2  # of the test machine's three slots
-IDLE_H = float(os.environ.get('KF_NIGHTS_IDLE_H') or 6)
-POLL_S = float(os.environ.get('KF_NIGHTS_POLL_S') or 60)  # a night's look at the ThinkPad; a wait for a free slot
+IDLE_H = float(os.environ.get('KF_NIGHTS_IDLE_H') or 4)
+POLL_S = float(os.environ.get('KF_NIGHTS_POLL_S') or 60)  # a night's look at this laptop's idle time; a wait for a free slot
 SUMMARY_LOCK = threading.Lock()  # a run's end and a look to tell both write the summary
 SOMEONE_HERE_S = 300  # this laptop used in the last 5 minutes: someone is here to be told
-# A night's runs stop when the ThinkPad has not answered this long: its SSH refuses this laptop for 15 s to 10 minutes after
-# bursts of connections that end before they log in (OpenSSH's PerSourcePenalties), and a run is not stopped for that.
+# A night's runs stop when this laptop's idle time has not been read this long: a run is not stopped for a short gap.
 NO_ANSWER_S = float(os.environ.get('KF_NIGHTS_NO_ANSWER_S') or 300)
-SAME_NIGHT_S = 600  # two looks that put the ThinkPad's last use this close together see the same night
+SAME_NIGHT_S = 600  # two looks that put this laptop's last use this close together see the same night
 NO_SLOT, NO_ANSWER = 73, 75  # kf-remote-test: no run, so no result
 NOT_FINISHED = (70, 255)  # kf-remote-test: the test machine could not finish the run; logged, not a result of the test
-# The ThinkPad's keyboard-and-mouse idle time, in ms ("t <ms>"): the active session on its seat, asked over that user's own
-# session bus as that user (setpriv: no login session, no unit started, nothing written).
-IDLE_CALL = 'call org.gnome.Mutter.IdleMonitor /org/gnome/Mutter/IdleMonitor/Core org.gnome.Mutter.IdleMonitor GetIdletime'
-IDLE_READ = ('s=$(loginctl show-seat seat0 -p ActiveSession --value) && uid=$(loginctl show-session "$s" -p User --value) && '
-             'exec setpriv --reuid="$uid" --regid="$(id -g "$uid")" --clear-groups '
-             f'busctl --address="unix:path=/run/user/$uid/bus" {IDLE_CALL}')
+# This laptop's keyboard-and-mouse idle time, in ms ("t <ms>"), from GNOME's own idle monitor.
+IDLE_READ = ['busctl', '--user', 'call', 'org.gnome.Mutter.IdleMonitor', '/org/gnome/Mutter/IdleMonitor/Core',
+             'org.gnome.Mutter.IdleMonitor', 'GetIdletime']
 
 
 def say(text):
     print(f'kf-nights: {text}', flush=True)
 
 
-def idle_ms(argv):
+def idle_s():
+    """Seconds since this laptop's keyboard or mouse was last used; None when it cannot be read."""
     try:
-        out = subprocess.run(argv, capture_output=True, text=True, timeout=15, stdin=subprocess.DEVNULL).stdout
+        out = subprocess.run(IDLE_READ, capture_output=True, text=True, timeout=15, stdin=subprocess.DEVNULL).stdout
     except (OSError, subprocess.TimeoutExpired):
         return None
     m = re.fullmatch(r't (\d+)\s*', out)
     return int(m[1]) / 1000 if m else None
 
 
-def thinkpad_idle_s():
-    """Seconds since the ThinkPad's keyboard or mouse was last used; None when it does not answer."""
-    return idle_ms(['ssh', '-i', HOST_KEY, '-o', 'IdentitiesOnly=yes', '-o', 'BatchMode=yes', '-o', 'ConnectTimeout=5',
-                    '-o', 'StrictHostKeyChecking=yes', f'root@{HOST}', IDLE_READ])
-
-
 def someone_here():
-    idle = idle_ms(['busctl', '--user', *IDLE_CALL.split()])
+    idle = idle_s()
     return idle is None or idle < SOMEONE_HERE_S
 
 
@@ -100,7 +88,7 @@ def write(path, text):
     os.replace(tmp, path)
 
 
-# The night: nights/current.json holds its name and the ThinkPad's last use before it.
+# The night: nights/current.json holds its name and this laptop's last use before it.
 
 def current():
     try:
@@ -110,9 +98,9 @@ def current():
         return None
 
 
-def the_night(idle_s):
-    """The night's name: this one's, when the ThinkPad's last use is the one it began after, else a new night's."""
-    last_use = time.time() - idle_s
+def the_night(idle):
+    """The night's name: this one's, when this laptop's last use is the one it began after, else a new night's."""
+    last_use = time.time() - idle
     now = current()
     if now and abs(now['last_use'] - last_use) <= SAME_NIGHT_S:
         return now['night']
@@ -123,7 +111,7 @@ def the_night(idle_s):
         name = f'{base}-{n}'
     write(f'{NIGHTS}/current.json', json.dumps({'night': name, 'last_use': last_use}) + '\n')
     open(f'{NIGHTS}/{name}.log', 'a').close()
-    say(f'night {name} begins: the ThinkPad unused for {idle_s / 3600:.1f} hours')
+    say(f'night {name} begins: this laptop unused for {idle / 3600:.1f} hours')
     return name
 
 
@@ -131,7 +119,7 @@ def end_night():
     now = current()
     if now:
         os.remove(f'{NIGHTS}/current.json')
-        say(f'the night is over (night {now["night"]}): someone used the ThinkPad')
+        say(f'the night is over (night {now["night"]}): someone used this laptop')
 
 
 # The night's log and summary.
@@ -336,9 +324,9 @@ def main(argv=None):
     except BlockingIOError:
         return 0  # a night already runs, and tells
     tell()
-    idle = thinkpad_idle_s()
+    idle = idle_s()
     if idle is None:
-        say('the ThinkPad does not answer: not night')
+        say("this laptop's idle time cannot be read: not night")
         return 0
     if idle < IDLE_H * 3600:
         end_night()
@@ -359,14 +347,14 @@ def main(argv=None):
         if off():
             night.end('turned off')
             continue
-        idle = thinkpad_idle_s()
+        idle = idle_s()
         if idle is None:
             if time.monotonic() - answered >= NO_ANSWER_S:
-                night.end('the ThinkPad does not answer')
+                night.end("this laptop's idle time cannot be read")
             continue
         answered = time.monotonic()
         if idle < IDLE_H * 3600:
-            night.end('someone used the ThinkPad')
+            night.end('someone used this laptop')
             end_night()
         tell()
     say(f'stopped: {night.why}' if night.why else f'{args.rounds} round(s) done')
