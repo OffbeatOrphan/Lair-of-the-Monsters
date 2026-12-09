@@ -7,6 +7,7 @@ home (no real ssh), with stand-ins for npm, npx, systemd-run and sudo there, and
 import os
 import subprocess
 import tempfile
+import time
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -45,7 +46,8 @@ echo "npx $*" >> "$HOME/installs"
 '''
 
 
-class RemoteTest(unittest.TestCase):
+class StandInVM(unittest.TestCase):
+    """A stand-in VM and a repo here (`self.wt`), for the tests of `kf-remote-test` and of the tools that call it."""
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
@@ -92,6 +94,8 @@ class RemoteTest(unittest.TestCase):
             out.seek(0), err.seek(0)
             return subprocess.CompletedProcess(command, code, out.read(), err.read())
 
+
+class RemoteTest(StandInVM):
     def installs(self):
         """What the stand-in VM installed since the last look."""
         path = f'{self.vm}/installs'
@@ -103,6 +107,29 @@ class RemoteTest(unittest.TestCase):
         return lines
 
     INSTALL = ['npm ci in .', 'npm ci in ui', 'npx playwright install chromium-headless-shell']
+
+    def hold_slots(self, *names):
+        """Holds the stand-in VM's slot locks, as other runs would."""
+        for name in names:
+            holder = subprocess.Popen(['flock', f'{self.vm}/{name}', 'sleep', '60'])
+            self.addCleanup(holder.wait)
+            self.addCleanup(holder.kill)
+        deadline = time.time() + 10
+        for name in names:
+            while subprocess.run(['flock', '-n', f'{self.vm}/{name}', 'true']).returncode == 0:
+                self.assertLess(time.time(), deadline, f'{name} never held')
+                time.sleep(0.05)
+
+    def test_the_vm_has_five_slots(self):
+        """Owner, 2026-12-09: five slots on the test machine; a sixth run finds none."""
+        self.hold_slots(*[f'.kf-remote{n}.lock' for n in ('', 2, 3, 4)])
+        run = self.run_there('true')
+        self.assertEqual(run.returncode, 0, run.stderr)
+        self.assertIn('(kf-remote5.lock)', run.stderr)
+        self.hold_slots('.kf-remote5.lock')
+        code = subprocess.run([f'{HERE}/kf-remote-test', '--if-free', 'HEAD', '--', 'true'], env=self.env, cwd=self.wt,
+                              stdin=subprocess.DEVNULL, capture_output=True, timeout=60).returncode
+        self.assertEqual(code, 73)
 
     def test_a_second_run_of_the_same_commit_installs_nothing(self):
         first = self.run_there('cat app.txt node_modules/installed')
