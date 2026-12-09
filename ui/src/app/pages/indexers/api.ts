@@ -17,7 +17,7 @@ export interface IndexerRow {
   enabled: boolean;
   viaProxy: boolean;
   askedBy: string;
-  /** A backup indexer (#448): asked only when the others found nothing sure. */
+  /** A backup indexer: asked only when the others found nothing sure. */
   backup: boolean;
   state: { tone: 'ok' | 'danger' | 'off'; message: string; checkedAt?: string };
   usage?: Usage;
@@ -36,7 +36,7 @@ export interface Said {
 }
 
 const words = (status: number, body: { message?: string; error?: string } | null) =>
-  body?.message ?? body?.error ?? `KaijuFlow answered ${status}.`;
+  body?.message ?? body?.error ?? `Codename: Kaiju answered ${status}.`;
 
 export async function loadTable(fresh = false): Promise<IndexerTable | { error: string; signedOut: boolean }> {
   const r = await api<IndexerTable & { message?: string }>(`/api/indexers/table${fresh ? '?fresh=1' : ''}`);

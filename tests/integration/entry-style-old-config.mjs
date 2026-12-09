@@ -1,10 +1,10 @@
-// The entry style with an old config (seam 2 of spec #323, #337). The drag-to-build stream display is gone; an old
+// The entry style with an old config. The drag-to-build stream display is gone; an old
 // custom layout loads as the nearest of the ready-made entry styles:
 //  - one that showed the release's own name (its "clean titles" off) becomes Release name;
 //  - any other becomes Detailed or Compact, whichever shows more nearly the same details.
 // Through the real server over HTTP (ui-world/world.mjs): an old config loads with its style and without the old
 // layout, on /api/config and on disk, and the stream list's entries read in that style; an old page's save of a
-// layout is saved as its style; a style KaijuFlow doesn't have is refused in words with nothing changed.
+// layout is saved as its style; a style Codename: Kaiju doesn't have is refused in words with nothing changed.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -13,7 +13,7 @@ import { createUiWorld, UI_WORLD_BOUNDARIES } from './ui-world/world.mjs';
 
 const root = process.env.A4_APP_ROOT, output = process.env.INTEGRATION_RESULTS;
 assert.ok(root && output && fs.existsSync(root + '/../app-import.started'));
-assert.match(root, /kaijuflow-a4-[^/]+\/positive\/work$/);
+assert.match(root, /codename-kaiju-a4-[^/]+\/positive\/work$/);
 assert.deepEqual(Object.keys(os.networkInterfaces()), ['lo']);
 const report = { id: 'INT-ENTRY-STYLE-OLD-CONFIG-001', boundaries: ['A Newznab indexer on loopback that finds one release', ...UI_WORLD_BOUNDARIES], results: [] };
 
@@ -30,7 +30,7 @@ const step = async (id, fn) => { await fn(); report.results.push({ id, status: '
 
 const RELEASE = 'Neon.Horizon.2025.2160p.BluRay.REMUX.HEVC.HDR10+.TrueHD.Atmos-GALAXY';
 
-/** The old app's own default layout (ui/src/constants, before #337), with `change` applied. */
+/** The old settings app's own default layout (ui/src/constants), with `change` applied. */
 const oldLayout = (change = {}) => {
   const on = (id, prefix = '') => ({ id, label: id, enabled: true, prefix });
   const layout = {
@@ -119,7 +119,7 @@ try {
       }
     });
 
-    await step('a style KaijuFlow doesn\'t have is refused in words, with nothing changed', async () => {
+    await step('a style Codename: Kaiju doesn\'t have is refused in words, with nothing changed', async () => {
       const before = diskConfig();
       const r = await put({ entryStyle: 'fancy', filters: before.filters ?? { sortOrder: ['quality', 'videoTag', 'size', 'visualTag', 'audioTag'], enabledPriorities: { resolution: {} } } });
       assert.equal(r.status, 400);

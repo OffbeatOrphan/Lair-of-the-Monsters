@@ -1,4 +1,4 @@
-/** The Backend KaijuFlow streams through: AltMount, the only one (#188). */
+/** The Backend Codename: Kaiju streams through: AltMount, the only one. */
 
 import { buildAltmountSettings, createAltmountBackend } from './altmount.js';
 import type { Backend } from './types.js';

@@ -1,10 +1,10 @@
 /**
- * Backend slot (spec #16, ADR 0001).
+ * Backend slot.
  *
- * A Backend turns one chosen Source into a Stream KaijuFlow can serve. Every
+ * A Backend turns one chosen Source into a Stream Codename: Kaiju can serve. Every
  * caller (stream handling, the Play entry, dashboard status)
  * talks to the Backend through this interface and never calls a Backend's own
- * code directly. AltMount is KaijuFlow's only Backend (#188).
+ * code directly. AltMount is Codename: Kaiju's only Backend.
  */
 
 import type { StreamData } from '../play/types.js';
@@ -41,14 +41,14 @@ export interface PrepareOptions {
   onJob?: (jobId: string) => void;
   /** Checked between steps; when it returns true, prepare stops with PrepareCancelledError. */
   isCancelled?: () => boolean;
-  /** The Walk's: stops its other checks for an Unscramble retry (ADR 0005); returns the function that starts them again. */
+  /** The Walk's: stops its other checks for an Unscramble retry; returns the function that starts them again. */
   stopChecks?: () => () => void;
-  /** The Walk's: aborts when the Walk ends (GLOSSARY: Walk). Cuts the grab and an Unscramble under way off, so their
+  /** The Walk's: aborts when the Walk ends. Cuts the grab and an Unscramble under way off, so their
    *  connections close at once; prepare then stops with PrepareCancelledError. */
   stop?: AbortSignal;
 }
 
-/** Options for probe. `title` and `source` only label the first-byte step line (#61). */
+/** Options for probe. `title` and `source` only label the first-byte step line. */
 export interface ProbeOptions {
   logPrefix?: string;
   title?: string;
@@ -89,7 +89,7 @@ export interface Backend {
    */
   prepare(source: BackendSource, opts?: PrepareOptions): Promise<PreparedVideo>;
 
-  /** Probe: confirm the first byte is servable. Throws a Source failure for 404/410, 5xx and timeouts; a 400 or a refused/dropped connection is a plain error (ADR 0004). */
+  /** Probe: confirm the first byte is servable. Throws a Source failure for 404/410, 5xx and timeouts; a 400 or a refused/dropped connection is a plain error. */
   probe(video: PreparedVideo, opts?: ProbeOptions): Promise<void>;
 
   /** Cancel: best effort only. Never proof that the Backend's work stopped. */
@@ -112,7 +112,7 @@ export class PrepareCancelledError extends Error {
 
 /**
  * Build the error a Backend throws when the Source itself is bad (isSourceFailure
- * is true for it). Its flag is `isBadSource`; sourceMemory.ts also reads the name dead marks saved before #200 used.
+ * is true for it). Its flag is `isBadSource`; sourceMemory.ts also reads the flag's older name in saved dead marks.
  */
 export function sourceFailure(message: string, isTimeout = false, isEpisodeSpecific = false): Error & { isBadSource: boolean; isTimeout: boolean; isEpisodeSpecific: boolean } {
   const err = new Error(message) as Error & { isBadSource: boolean; isTimeout: boolean; isEpisodeSpecific: boolean };

@@ -32,7 +32,7 @@ export interface IndexerStats {
   grabHistory: Array<{
     timestamp: string;
     title: string;
-    /** How long the NZB download took (#300); absent for grabs recorded before. */
+    /** How long the NZB download took; absent for grabs recorded before. */
     downloadMs?: number;
   }>;
 }
@@ -193,7 +193,7 @@ export function resetAllStats(): void {
 }
 
 // One-time cleanup for the stale "WebDAV Library" indexer row written by the
-// pre-dfb5016 route-level grab tracker. Returns the grab count it removed (0
+// old route-level grab tracker. Returns the grab count it removed (0
 // if the row was already gone); caller owns logging.
 export function clearStaleLibraryIndexerStats(): number {
   const entry = statsData.indexers['WebDAV Library'];
@@ -359,7 +359,7 @@ const RECENT_NZB_DOWNLOADS = 10;
 
 /**
  * How long an indexer's recent NZB downloads took, on average (ms): its last RECENT_NZB_DOWNLOADS timed grabs.
- * Undefined when it has none. A Release's NZB is fetched from the indexer with the lowest (#300).
+ * Undefined when it has none. A Release's NZB is fetched from the indexer with the lowest.
  */
 export function recentNzbDownloadMs(indexerName: string): number | undefined {
   const timed = (statsData.indexers[findIndexerKey(indexerName)]?.grabHistory ?? [])

@@ -1,4 +1,4 @@
-// Unscramble one at a time (#119, ADR 0005): several Sources can be prepared
+// Unscramble one at a time: several Sources can be prepared
 // at once, so at most one Unscramble reads first articles at a time,
 // process-wide, first come first served. Each gets its own time limit from
 // the start of its turn; the prepare budget still covers the wait.
@@ -29,7 +29,7 @@ async function news(opts: Parameters<typeof startFakeNntp>[0]) {
 const sevenZip = Buffer.concat([Buffer.from([0x37, 0x7a, 0xbc, 0xaf, 0x27, 0x1c]), Buffer.alloc(64)]);
 
 test('three sets prepared at once: the first one started is Unscrambled inside its limit, the next gets its own full limit after its wait', async () => {
-  // Inception's three picks from the 2026-11-13 baseline, at test scale: every
+  // Three picks of one film, at test scale: every
   // read takes 40 ms on a shared 12-connection cap. Alone, the 210-part set
   // takes about 0.75 s and the 197-part set about 0.7 s; sharing the
   // connections, both would need about 1.5 s. The limit is 1.2 s (15 s in a prepare).
@@ -43,7 +43,7 @@ test('three sets prepared at once: the first one started is Unscrambled inside i
   const [a, b, c] = await Promise.all([top, second, notRar].map(set => unscrambleNzb(set.nzb, [n.provider()], LIMIT_MS, { connections: 12 })));
 
   // Inside its limit: Unscrambled, not timed out by its own limit (sharing the connections would take ~1.5 s). Not
-  // `a.ms < LIMIT_MS`: that clock also counts the time after the set was read, and failed 2 of 20 under load (#354).
+  // `a.ms < LIMIT_MS`: that clock also counts the time after the set was read, and failed 2 of 20 under load.
   assert.equal(a.changed, true, `the top pick should be Unscrambled inside its limit, got ${a.reason} after ${a.ms} ms`);
   assert.ok(a.waitMs < 100, `the first one started does not wait for another Unscramble; waited ${a.waitMs} ms`);
   assert.equal(b.changed, true, `the second pick should be Unscrambled, got ${b.reason} after ${b.ms} ms (waited ${b.waitMs} ms)`);
@@ -104,7 +104,7 @@ test('a stop cuts an Unscramble off mid-read and one still waiting for the turn:
   const waiting = scrambledRarSet({ base: 'stopwait', parts: 4 });
   const after = scrambledRarSet({ base: 'stopafter', parts: 4 });
   const slow = await news({ articles: new Map([...reading.articles, ...waiting.articles]) });
-  // #354: the reads are held unanswered, not slowed 3 s: what comes back while they are held came back because of
+  // The reads are held unanswered, not slowed 3 s: what comes back while they are held came back because of
   // the stop, however loaded the machine.
   slow.slow('stop', Infinity);
   const fast = await news({ articles: after.articles });

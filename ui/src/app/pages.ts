@@ -1,4 +1,4 @@
-// Every page of the settings app with its address (spec #323 "Pages and what each holds"). The server answers each
+// Every page of the settings app with its address. The server answers each
 // address with the app (src/uiPages.ts holds the same first path segments); the browser test loads every one.
 
 export type PageId = 'status' | 'indexers' | 'usenet' | 'results' | 'playback' | 'install' | 'account';
@@ -13,12 +13,12 @@ export interface Page {
 
 export const pages: Page[] = [
   { id: 'status', path: '/status', title: 'Status', summary: 'Whether everything plays, at a glance.' },
-  { id: 'indexers', path: '/indexers', title: 'Indexers', summary: 'Where KaijuFlow searches for releases.' },
+  { id: 'indexers', path: '/indexers', title: 'Indexers', summary: 'Where Codename: Kaiju searches for releases.' },
   { id: 'usenet', path: '/usenet', title: 'Usenet', summary: 'Your Usenet provider and the built-in AltMount.' },
   { id: 'results', path: '/results', title: 'Results', summary: 'Which releases your player lists, and in what order.' },
-  { id: 'playback', path: '/playback', title: 'Playback', summary: 'How KaijuFlow starts a play.' },
-  { id: 'install', path: '/install', title: 'Install', summary: 'Add KaijuFlow to your player.' },
-  { id: 'account', path: '/account', title: 'Account', summary: 'Your login, the Version KaijuFlow runs, and the credits it owes.' },
+  { id: 'playback', path: '/playback', title: 'Playback', summary: 'How Codename: Kaiju starts a play.' },
+  { id: 'install', path: '/install', title: 'Install', summary: 'Add Codename: Kaiju to your player.' },
+  { id: 'account', path: '/account', title: 'Account', summary: 'Your login, the Version Codename: Kaiju runs, and the credits it owes.' },
 ];
 
 export interface SetupStep {

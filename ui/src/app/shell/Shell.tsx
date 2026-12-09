@@ -1,6 +1,6 @@
-// The app shell from prototype K: a 232px left sidebar (wordmark, the pages, a failing count beside Indexers, the
+// The app shell: a 232px left sidebar (wordmark, the pages, a failing count beside Indexers, the
 // version at the bottom) that folds into one bar with a Pages menu below 1024px; the content column with one max width
-// (1120px) and one left edge on every page; the search box at its top (#339).
+// (1120px) and one left edge on every page; the search box at its top.
 import type { ReactNode } from 'react';
 import { Link, NavLink, useLocation } from 'react-router';
 import { ChevronDown } from 'lucide-react';
@@ -58,10 +58,10 @@ function Sidebar({ failing, version }: { failing: number; version: string | null
   const { list, setup } = useNavList(failing);
   return (
     <div className="hidden w-[232px] shrink-0 border-r border-border bg-surface lg:block">
-      <aside className="sticky top-0 flex h-screen flex-col px-3 pt-5 pb-4" aria-label="KaijuFlow">
+      <aside className="sticky top-0 flex h-screen flex-col px-3 pt-5 pb-4" aria-label="Codename: Kaiju">
         <Link to="/status" className="mb-5 flex min-h-11 items-center self-start rounded-sm px-3 pt-1 text-text no-underline">
           <Wordmark size={30} />
-          <span className="sr-only">KaijuFlow, Status</span>
+          <span className="sr-only">Codename: Kaiju, Status</span>
         </Link>
         <nav aria-label="Pages" className="flex flex-col gap-0.5">
           {setup && (
@@ -92,7 +92,7 @@ function PhoneBar({ failing }: { failing: number }) {
     <header className="flex items-center justify-between gap-4 border-b border-border bg-surface px-4 py-2 lg:hidden">
       <Link to="/status" className="flex min-h-11 items-center rounded-sm pt-1 text-text no-underline">
         <Wordmark size={28} />
-        <span className="sr-only">KaijuFlow, Status</span>
+        <span className="sr-only">Codename: Kaiju, Status</span>
       </Link>
       <DropdownMenu>
         <DropdownMenuTrigger aria-label={current ? `Pages, on ${current.label}` : 'Pages'}>
@@ -128,7 +128,7 @@ function PhoneBar({ failing }: { failing: number }) {
   );
 }
 
-/** The frame of every page, with the number of failing indexers beside Indexers (#330). */
+/** The frame of every page, with the number of failing indexers beside Indexers. */
 export function Shell({ children }: { children: ReactNode }) {
   const version = useVersion();
   const failing = useFailingIndexers();

@@ -1132,7 +1132,7 @@ class CheckWorld:
         if release == 'indexer down':  # as KaijuFlow logs a search the indexer did not answer, and the empty list after it
             for line in ({'step': 'indexer_page', 'source': 'NinjaCentral', 'ok': False, 'page': 1},
                          {'step': 'list_filter', 'ok': True, 'results': 0, 'kept': 0}):
-                self.log.append(f'{t_list} [KF-STEP] ' + json.dumps({**line, 'ms': 1, 'ref': vid, 't': t_list}))
+                self.log.append(f'{t_list} [KAIJU-STEP] ' + json.dumps({**line, 'ms': 1, 'ref': vid, 't': t_list}))
             return brainrun.check_visit_answer((200, {}, b'{"streams": []}', {'ready': 2.0, 'total': 2.0}), None, pause_s, self.sleep,
                                                step)
         body = json.dumps({'streams': [BEST, {'name': 'KaijuFlow', 'title': 'A'}, {'name': 'KaijuFlow', 'title': 'B'}]}).encode()
@@ -1143,10 +1143,10 @@ class CheckWorld:
                     f'RECORD ninjacentral nzb 6b8caa20c9ff -> 200 2000 bytes from=172.18.0.3 t={ms}\n')
         for line in ({'step': 'indexer_page', 'source': 'NinjaCentral', 'ok': True, 'page': 1, 'ms': 300},
                      {'step': 'list', 'ok': True, 'cache': 'hit' if vid in self.cached else 'miss', 'ms': 2000}):
-            self.log.append(f'{t_list} [KF-STEP] ' + json.dumps({'ms': 0, **line, 'ref': vid, 't': t_list, **self.dev_field()}))
+            self.log.append(f'{t_list} [KAIJU-STEP] ' + json.dumps({'ms': 0, **line, 'ref': vid, 't': t_list, **self.dev_field()}))
 
         def search_line(when):  # written once the search ends: at the list, or `late_search` seconds after the press
-            line = f'{br.iso(when)} [KF-STEP] ' + json.dumps({
+            line = f'{br.iso(when)} [KAIJU-STEP] ' + json.dumps({
                 'step': 'search', 'ms': 0, 'source': 'NinjaCentral', 'ok': True, 'way': 'id:imdb', 'ref': vid, 't': br.iso(when),
                 'results': [{'release': release, 'flow': 'sure'}] if isinstance(release, str) else [], **self.dev_field()})
             self.stored_at[line] = when
@@ -1165,14 +1165,14 @@ class CheckWorld:
                 return {'plays': False, 'first_byte_s': 3.0, 'note': 'failure video'}
             if release is None:
                 for rel in ('A', 'B'):
-                    self.log.append(f'{t} [KF-STEP] ' + json.dumps({'step': 'play_check', 'ref': vid, 'title': rel, 'ok': False,
+                    self.log.append(f'{t} [KAIJU-STEP] ' + json.dumps({'step': 'play_check', 'ref': vid, 'title': rel, 'ok': False,
                                                                     'status': 'blocked', 't': t}))
                 return {'plays': False, 'first_byte_s': 3.0, 'note': 'failure video'}
-            self.log.append(f'{t} [KF-STEP] ' + json.dumps({'step': 'play_check', 'ref': vid, 'title': release, 'ok': True,
+            self.log.append(f'{t} [KAIJU-STEP] ' + json.dumps({'step': 'play_check', 'ref': vid, 'title': release, 'ok': True,
                                                             'status': 'verified', 't': t_list}))
             if vid in self.no_played:  # video came, and KaijuFlow's log never holds a played line for it
                 return {'plays': True, 'first_byte_s': 3.0, 'note': None}
-            line = f'{t} [KF-STEP] ' + json.dumps({'step': 'played', 'title': release, 't': t})
+            line = f'{t} [KAIJU-STEP] ' + json.dumps({'step': 'played', 'title': release, 't': t})
             if vid in self.late_played:  # Docker stores the line 17 ms after the press ends (#295, Girlfriends S04E04)
                 self.stored_at[line] = self.clock + datetime.timedelta(milliseconds=17)
             self.log.append(line)
@@ -1293,7 +1293,7 @@ def captured_visit(folder, play, change=lambda text: text):
             pass
 
         def logs(self, container, since):
-            return '\n'.join(f"{s['t']} [KF-STEP] {json.dumps(s)}" for s in lines) if container == brainrun.KF_CONTAINER else ''
+            return '\n'.join(f"{s['t']} [KAIJU-STEP] {json.dumps(s)}" for s in lines) if container == brainrun.KF_CONTAINER else ''
 
         def check_visit(self, kind, vid, pause_s, step=None):
             return {'list_status': 200, 'list_s': 2.0, 'note': None, 'sources': meta['outcome']['sources'], 'best': True, 'play': play}
@@ -1748,7 +1748,7 @@ class QuickCheckRunTest(unittest.TestCase):
             def check_visit(self, kind, vid, pause_s, step=None):
                 answer = super().check_visit(kind, vid, pause_s, step)
                 if vid == 'tt0000003':
-                    self.log.append(f'{br.iso(self.clock)} [KF-STEP] ' + '{"step":"search","source":"NinjaCentral","ref":"'
+                    self.log.append(f'{br.iso(self.clock)} [KAIJU-STEP] ' + '{"step":"search","source":"NinjaCentral","ref":"'
                                     + vid + '","way":"name:main","results":[{"release":"Cut.Sho')
                 return answer
         cfg = check_cfg(self)

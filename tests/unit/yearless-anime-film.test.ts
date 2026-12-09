@@ -1,6 +1,6 @@
-// #345 (Casebook film-posted-yearless-as-anime): a film posted with no year in its name, no IMDb id and in TV > Anime
-// (5070) is found. Built from the failure's own evidence: DrunkenSlug's recorded answer to the yearless search the Clue
-// search-missed-yearless-release asked (tools/brain/fixtures/2026-12-01-yearless/live-answers/heavens-drunkenslug.xml:
+// A film posted with no year in its name, no IMDb id and in TV > Anime
+// (5070) is found. Built from a real failure: DrunkenSlug's recorded answer to the yearless search
+// it needed (tests/fixtures/indexer-answers/heavens-drunkenslug.xml:
 // the 15 hits of the film, every one in 5070 with no year and no IMDb id, and 10 episodes of the show of the same name).
 // Run: npm run test:unit
 import { test, after, beforeEach } from 'node:test';
@@ -13,7 +13,7 @@ import { listRuleOf } from './list-rule-of.ts';
 import { flowTitleOf, markSources, yearlessFilmMatch } from '../../src/parsers/searchFlow.ts';
 import { captureLogs } from './capture-logs.ts';
 
-const RECORDED = fs.readFileSync(new URL('../../tools/brain/fixtures/2026-12-01-yearless/live-answers/heavens-drunkenslug.xml', import.meta.url), 'utf8');
+const RECORDED = fs.readFileSync(new URL('../fixtures/indexer-answers/heavens-drunkenslug.xml', import.meta.url), 'utf8');
 const ITEMS = [...RECORDED.matchAll(/<item>[\s\S]*?<\/item>/g)].map(m => m[0]);
 const nameOf = (item: string) => /<title>([^<]*)<\/title>/.exec(item)![1].replace(/&quot;/g, '"').replace(/&amp;/g, '&');
 const catOf = (item: string) => /name="category" value="(\d+)"/.exec(item)![1];
@@ -26,7 +26,7 @@ const ERROR = `<?xml version="1.0"?><error code="201" description="Incorrect par
 
 /** DrunkenSlug as its recorded answer shows it: a name search keeps the hits whose name holds every word of `q`, in the
  *  categories `cat` asks (a parent category, 2000 or 5000, holds its own); an IMDb search finds none (no hit has an
- *  IMDb id). With `everything`, every name search gets every recorded hit, so only KaijuFlow's own name filters choose. */
+ *  IMDb id). With `everything`, every name search gets every recorded hit, so only Codename: Kaiju's own name filters choose. */
 function drunkenSlug(asked: string[], everything = false, items = ITEMS) {
   return http.createServer((req, res) => {
     const p = new URL(req.url ?? '', 'http://x').searchParams;
@@ -63,18 +63,18 @@ async function quiet<T>(fn: () => Promise<T>): Promise<T> {
 const saved = { indexers: configData.indexers, searchConfig: configData.searchConfig, devDiagnostics: configData.devDiagnostics };
 after(() => Object.assign(configData, saved));
 beforeEach(() => {
-  configData.searchConfig = {}; // the search switches are fixed (#335); a film's search doesn't ask for packs
+  configData.searchConfig = {}; // the search switches are fixed; a film's search doesn't ask for packs
   configData.devDiagnostics = false;
 });
 
-// The title as the play's search had it (evidence/02-..., kaijuflow-test.log): TMDB's name, Cinemeta's as the other.
+// The title as the play's search had it (the app's log): TMDB's name, Cinemeta's as the other.
 const HEAVENS: SearchContext = {
   type: 'movie', imdbId: 'tt51165610', title: 'Battle Through the Heavens: The Battle of Two Emperors', year: '2026',
   country: 'China', isAnime: false,
   otherNames: { list: [{ name: 'Battle Through the Heavens Movie Duel of the Two Dou Emperors', from: 'cinemeta', ask: 'asked' }], atOnce: false },
 };
 
-test('#345: the film posted with no year, no IMDb id and in TV > Anime is found by the movie search', async () => {
+test('the film posted with no year, no IMDb id and in TV > Anime is found by the movie search', async () => {
   const asked: string[] = [];
   const url = await listen(drunkenSlug(asked));
   configData.indexers = [{ name: 'DrunkenSlug', url, apiKey: 'k', enabled: true, caps: { movieSearchParams: ['q', 'imdbid'], tvSearchParams: ['q'] } }];
@@ -87,7 +87,7 @@ test('#345: the film posted with no year, no IMDb id and in TV > Anime is found 
   assert.deepEqual([...new Set(markSources(results, flowTitleOf(HEAVENS)).map(s => s.flow))], ['maybe'], 'a maybe, never sure');
 });
 
-test('#345: the film\'s yearless anime-style names are kept by the name filters when the indexer returns them', async () => {
+test('the film\'s yearless anime-style names are kept by the name filters when the indexer returns them', async () => {
   const asked: string[] = [];
   const url = await listen(drunkenSlug(asked, true));
   configData.indexers = [{ name: 'DrunkenSlug', url, apiKey: 'k', enabled: true, caps: { movieSearchParams: ['q', 'imdbid'], tvSearchParams: ['q'] } }];
@@ -99,12 +99,12 @@ test('#345: the film\'s yearless anime-style names are kept by the name filters 
   assert.deepEqual(found.filter(n => !FILM.includes(n)), [], 'no episode of the show is listed for the film');
 });
 
-// The owner's decision on #345 (2026-11-30): the last search is asked only when the movie search found nothing, once
+// The last search is asked only when the movie search found nothing, once
 // per indexer, in 2000,5070 with no year; what only its rule keeps is a maybe, never sure.
 
 const lastAsks = (asked: string[]) => asked.filter(a => a.startsWith('search ') && a.includes('cat=2000,5070'));
 
-test('#345: the last search is one request per indexer, by the main name with no year in 2000,5070, whatever the indexer\'s pagination', async () => {
+test('the last search is one request per indexer, by the main name with no year in 2000,5070, whatever the indexer\'s pagination', async () => {
   const asked: string[] = [];
   const url = await listen(drunkenSlug(asked));
   configData.indexers = [{ name: 'DrunkenSlug', url, apiKey: 'k', enabled: true, pagination: true, maxPages: 3, caps: { movieSearchParams: ['q', 'imdbid'], tvSearchParams: ['q'] } }];
@@ -116,7 +116,7 @@ test('#345: the last search is one request per indexer, by the main name with no
   assert.ok(results.length > 0 && results.every(r => FILM.includes(r.title) && r.foundBy?.includes('name:main')));
 });
 
-test('#345: the last search is not asked when the movie search found something, nor for an episode', async () => {
+test('the last search is not asked when the movie search found something, nor for an episode', async () => {
   const asked: string[] = [];
   const url = await listen(drunkenSlug(asked));
   configData.indexers = [{ name: 'DrunkenSlug', url, apiKey: 'k', enabled: true, caps: { movieSearchParams: ['q', 'imdbid'], tvSearchParams: ['q'] } }];
@@ -137,7 +137,7 @@ test('#345: the last search is not asked when the movie search found something, 
   assert.deepEqual(lastAsks(asked), [], 'a film the movie search found is not searched again');
 });
 
-test('#345: a Source only the yearless film rule keeps is a maybe, never sure, even beside a sure Source of its size', () => {
+test('a Source only the yearless film rule keeps is a maybe, never sure, even beside a sure Source of its size', () => {
   const title = flowTitleOf(HEAVENS);
   const yearless = { title: FILM[0], size: 2986928113, foundBy: ['name' as const] };
   const twin = { title: 'Battle Through the Heavens The Battle of Two Emperors 2026 1080p WEB-DL', size: 2986928113, foundBy: ['name' as const] };
@@ -148,7 +148,7 @@ test('#345: a Source only the yearless film rule keeps is a maybe, never sure, e
   assert.match(y.flowWhy, /yearless film name/);
 });
 
-test('#345: the yearless film rule keeps the film\'s yearless anime-style names and nothing of the show or another film', () => {
+test('the yearless film rule keeps the film\'s yearless anime-style names and nothing of the show or another film', () => {
   const title = flowTitleOf(HEAVENS);
   const fits = (n: string) => yearlessFilmMatch(n, title);
   for (const n of FILM) assert.ok(fits(n).ok, n);

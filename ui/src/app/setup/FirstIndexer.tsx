@@ -1,4 +1,4 @@
-// Connect's part 3 (#327): the first indexer. With none saved it opens on the preset list; once one is added it says
+// Connect's part 3: the first indexer. With none saved it opens on the preset list; once one is added it says
 // which are added, the last result in words, and offers to add another (which can be cancelled). When the add form
 // closes, focus goes to "Add another indexer", so the keyboard never drops back to the top of the page.
 import { useCallback, useEffect, useRef, useState } from 'react';

@@ -1,4 +1,4 @@
-// Numbered steps with links (from prototype K), for walking a stranger through getting a key on another site. Each link
+// Numbered steps with links, for walking a stranger through getting a key on another site. Each link
 // opens in a new tab and says so to a screen reader.
 import { ExternalLink } from 'lucide-react';
 

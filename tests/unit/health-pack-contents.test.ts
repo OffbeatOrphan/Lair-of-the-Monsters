@@ -1,9 +1,9 @@
-// #346 (owner's decision of 2026-11-30): the Play-time check blocks a pack for the asked episode when its files name
+// The Play-time check blocks a pack for the asked episode when its files name
 // episodes of that season in a form AltMount reads (SxxEyy, NxNN) and none is the asked one, for that episode only.
-// AltMount imports such a pack and finds no file for the episode (Casebook yearless-pack-of-another-show): the 2026
-// Netflix Soul Mate's BLOOM pack, a 7z of S01E01 to S01E08, offered for the 2005 telenovela's S01E71. The fixture
-// holds the pack's 8 file names in its folder, as AltMount listed them in
-// tools/brain/fixtures/2026-12-01-episode-match/05-soul-mate-s01e71 (tests/fixtures/archives/make.sh). Goes through the
+// AltMount imports such a pack and finds no file for the episode: a 7z of S01E01
+// to S01E08, offered for S01E71 of another show of the same name. The fixture
+// holds the pack's 8 file names in its folder, as AltMount lists them
+// (tests/fixtures/archives/make.sh). Goes through the
 // Play-time check's call (checkSource), the archive inspection and the fake news server.
 // Run: npm run test:unit
 import { test, after } from 'node:test';
@@ -25,7 +25,7 @@ const loose = (names: string[]): F[] => names.map(name => ({ name, segs: 3 }));
 const episodes = (form: (e: string) => string) => ['01', '02', '03', '04', '05', '06', '07', '08'].map(e => form(e));
 
 /** The Play-time check of an NZB of these files for SxxEyy, every article on the fake news server. */
-// Multi-episode files are listed, fixed (#336): there is no switch to run these under both ways.
+// Multi-episode files are listed, fixed: there is no switch to run these under both ways.
 async function check(files: F[], season: number, episode: number) {
   const { url, provider } = await nzbWithNews([...files, ...side()]);
   configData.healthChecks = { ...savedHealthChecks, providers: [provider] } as typeof savedHealthChecks;

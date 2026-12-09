@@ -1,5 +1,5 @@
 /**
- * The title lookups' keys (#327) — /api/lookups/*, behind the login. Setup's Connect step uses them, and the Indexers
+ * The title lookups' keys — /api/lookups/*, behind the login. Setup's Connect step uses them, and the Indexers
  * page's Title lookups can.
  *   GET  /api/lookups      — which keys are saved (never the keys or the PIN)
  *   POST /api/lookups/tmdb — Save and test the TMDB key: { key }

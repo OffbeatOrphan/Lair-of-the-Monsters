@@ -1,14 +1,12 @@
-// The Big app test on GitHub (tests/integration, #514; .github/workflows/integration-isolated.yml):
-//   node scripts/big-test.mjs needed <base> <head>   prints "no" when the change touches only notes, rules or brain
-//                                                    tools, else "yes"; in doubt (no base, git fails, nothing changed) "yes"
+// The Big app test on GitHub (tests/integration; .github/workflows/integration-isolated.yml):
+//   node scripts/big-test.mjs needed <base> <head>   prints "no" when the change touches only docs, our own tools
+//                                                    or what publishes a Version, else "yes"; in doubt (no base, git fails, nothing changed) "yes"
 //   node scripts/big-test.mjs lane <n> <of>          prints the suites lane n of <of> runs; the lanes together run each once
 import { spawnSync } from 'node:child_process';
 import { readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
-/** Brain tools the suites run (tests/integration/in-namespace.sh copies them in). */
-const BORROWED = ['tools/brain/brainreport.py', 'tools/brain/common.py'];
-const cannotBreakTheApp = path => !BORROWED.includes(path) && (/^(docs|tools\/brain)\//.test(path) || /^[^/]+\.md$/.test(path));
+const cannotBreakTheApp = path => /^(docs|release|tools)\//.test(path) || /^[^/]+\.md$/.test(path);
 
 function needed(base, head) {
   if (!base || !head) return true;
@@ -18,7 +16,7 @@ function needed(base, head) {
   return changed.length === 0 || !changed.every(cannotBreakTheApp);
 }
 
-/** Seconds a slow suite takes on GitHub (2026-12-06); any other counts as OTHER. Only the balance hangs on these. */
+/** Seconds a slow suite takes on GitHub; any other counts as OTHER. Only the balance hangs on these. */
 const SECONDS = {
   'parity-keep-alive': 92, 'parity-play-time-check': 89, 'parity-stuck-nzb': 72, 'ui-try-slow': 67, 'try-it-slow': 66, 'parity-go-back-ready': 61,
   'parity-go-back-preparing': 60, 'ui-shell': 54, 'parity-scrambled-set': 33, 'parity-playing-file': 31, 'dev-switch-tuning': 30,

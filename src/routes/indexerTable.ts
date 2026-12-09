@@ -1,9 +1,9 @@
 /**
- * The Indexers page's calls (#330), mounted at /api/indexers ahead of the older indexer routes, behind the login:
+ * The Indexers page's calls, mounted at /api/indexers ahead of the older indexer routes, behind the login:
  * - GET  /table[?fresh=1]   the table (`getIndexerTable`), failing first, and the indexer proxy
  * - GET  /failing           how many are failing, for the sidebar (the kept checks; no new requests within a minute)
  * - POST /:name/switch {on} switch one on or off, saved at once
- * - POST /:name/backup {on} make one a backup or not (#448), saved at once
+ * - POST /:name/backup {on} make one a backup or not, saved at once
  * - POST /:name/remove      remove one; the reply's `undo` token puts it back
  * - POST /restore {undo}    Undo
  * - POST /:name/update {url?, apiKey?}  a new address or key, saved only after a passing test search

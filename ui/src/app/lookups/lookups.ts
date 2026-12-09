@@ -1,4 +1,4 @@
-// The title lookups' keys (#327): which are saved, and each key's Save and test. The server never sends a key back.
+// The title lookups' keys: which are saved, and each key's Save and test. The server never sends a key back.
 import { api } from '@/lib/api';
 import type { Step } from '@/components/Steps';
 
@@ -14,7 +14,7 @@ export interface KeyReply {
 
 export async function loadLookups(): Promise<LookupsView | { error: string }> {
   const r = await api<Partial<LookupsView> & { message?: string; error?: string }>('/api/lookups');
-  if (r.status !== 200 || !r.body.tmdb || !r.body.tvdb) return { error: r.body?.message ?? r.body?.error ?? `KaijuFlow answered ${r.status}.` };
+  if (r.status !== 200 || !r.body.tmdb || !r.body.tvdb) return { error: r.body?.message ?? r.body?.error ?? `Codename: Kaiju answered ${r.status}.` };
   return { tmdb: r.body.tmdb, tvdb: r.body.tvdb };
 }
 
@@ -23,11 +23,11 @@ export async function saveKey(which: 'tmdb' | 'tvdb', body: { key: string; pin?:
   const r = await api<Partial<KeyReply> & { error?: string }>(`/api/lookups/${which}`, { method: 'POST', body });
   return {
     ok: r.status === 200 && r.body?.ok === true,
-    message: r.body?.message ?? r.body?.error ?? `KaijuFlow answered ${r.status}.`,
+    message: r.body?.message ?? r.body?.error ?? `Codename: Kaiju answered ${r.status}.`,
   };
 }
 
-// Facts: ~/kaijuflow-notes/research/apikey-facts.md (TMDB's and TVDB's own pages, 2026-11-30).
+// Facts: TMDB's and TVDB's own pages, 2026-11-30.
 export const tmdbSteps: Step[] = [
   { text: 'Make a free TMDB account', link: 'https://www.themoviedb.org/signup' },
   { text: 'Open Settings, then API, in the left sidebar', link: 'https://www.themoviedb.org/settings/api' },

@@ -1,13 +1,13 @@
 /**
- * The Usenet provider, entered once (#326) — /api/usenet/*, behind the login. Setup's Connect step and the Usenet page
+ * The Usenet provider, entered once — /api/usenet/*, behind the login. Setup's Connect step and the Usenet page
  * use it.
- *   GET  /api/usenet/provider — KaijuFlow's provider as the form shows it (never the password), or null
+ *   GET  /api/usenet/provider — Codename: Kaiju's provider as the form shows it (never the password), or null
  *   POST /api/usenet/provider — Save and test: logs in to the provider and, only when that works, saves it for the
  *                               Play-time check and writes it to the built-in AltMount. The result is said in words.
- *                               `verifyTlsCertificates` (the Usenet page's Advanced, #331), when sent, is tested and
+ *                               `verifyTlsCertificates` (the Usenet page's Advanced), when sent, is tested and
  *                               saved with it; left out, the saved setting is used and kept.
- *   GET  /api/usenet/altmount — AltMount's state in words for the Usenet page's status line (#331).
- * KaijuFlow's provider is `kaijuFlowProvider` (its first switched-on main provider with an address); a save changes
+ *   GET  /api/usenet/altmount — AltMount's state in words for the Usenet page's status line.
+ * Codename: Kaiju's provider is `appProvider` (its first switched-on main provider with an address); a save changes
  * that one, or adds it when there is none.
  * A save with no password keeps the saved one, so the form never needs it back.
  */
@@ -15,7 +15,7 @@
 import { Router } from 'express';
 import type { UsenetProvider } from '../types.js';
 import type { LoginResult, UsenetLogin } from '../health/usenetLoginTest.js';
-import { kaijuFlowProvider } from '../config/providerCrud.js';
+import { appProvider } from '../config/providerCrud.js';
 
 interface UsenetProviderDeps {
   getProviders: () => UsenetProvider[];
@@ -24,10 +24,10 @@ interface UsenetProviderDeps {
   testLogin: (login: UsenetLogin) => Promise<LoginResult>;
   /** After a save: the built-in AltMount gets the provider. Resolves to its error in words, or ''. */
   onProviderSaved: () => Promise<string>;
-  /** "Verify TLS certificates" (one setting for every provider connection, KaijuFlow's and AltMount's). */
+  /** "Verify TLS certificates" (one setting for every provider connection, Codename: Kaiju's and AltMount's). */
   getVerifyTlsCertificates: () => boolean;
   setVerifyTlsCertificates: (on: boolean) => void;
-  /** AltMount's state: whether KaijuFlow runs it, its last setup error, and whether it answers. */
+  /** AltMount's state: whether Codename: Kaiju runs it, its last setup error, and whether it answers. */
   altmount: () => Promise<{ builtIn: boolean; setupError: string; ok: boolean; httpStatus: number; message: string }>;
 }
 
@@ -49,7 +49,7 @@ const wholeNumber = (v: unknown, min: number, max: number): number | null => {
 
 export function createUsenetProviderRoutes(deps: UsenetProviderDeps): Router {
   const router = Router();
-  const mainProvider = () => kaijuFlowProvider(deps.getProviders());
+  const mainProvider = () => appProvider(deps.getProviders());
 
   router.get('/provider', (_req, res) => {
     const p = mainProvider();
@@ -86,13 +86,13 @@ export function createUsenetProviderRoutes(deps: UsenetProviderDeps): Router {
     res.json({
       ok: true,
       message: `${tested.message}, ${connections} connections allowed`,
-      ...(altmountError ? { warning: `Saved in KaijuFlow, but the built-in AltMount didn't take it: ${altmountError}` } : {}),
+      ...(altmountError ? { warning: `Saved in Codename: Kaiju, but the built-in AltMount didn't take it: ${altmountError}` } : {}),
       provider: view(saved, verifyTlsCertificates),
     });
   });
 
-  // The built-in AltMount is said in KaijuFlow's words, with what the viewer can do (they never open AltMount itself).
-  // An AltMount of the viewer's own (from before ADR 0011) gets its check's message as it is.
+  // The built-in AltMount is said in Codename: Kaiju's words, with what the viewer can do (they never open AltMount itself).
+  // An AltMount of the viewer's own (not the built-in one) gets its check's message as it is.
   router.get('/altmount', async (_req, res) => {
     const a = await deps.altmount();
     const { builtIn } = a;
@@ -100,12 +100,12 @@ export function createUsenetProviderRoutes(deps: UsenetProviderDeps): Router {
     if (!builtIn) return res.json({ ok: false, state: 'Not answering', detail: a.message, builtIn });
     if (a.httpStatus === 500) {
       return res.json({ ok: false, state: 'Not answering', builtIn,
-        detail: 'KaijuFlow can\'t reach the built-in AltMount. Check that it is running beside KaijuFlow (docker compose ps), then check again.' });
+        detail: 'Codename: Kaiju can\'t reach the built-in AltMount. Check that it is running beside Codename: Kaiju (docker compose ps), then check again.' });
     }
-    // KaijuFlow's own setup error names the fix (a restart repeats a failed setup, r2); "restart" fits only Not ready.
+    // Codename: Kaiju's own setup error names the fix (a restart repeats a failed setup); "restart" fits only Not ready.
     if (a.setupError) return res.json({ ok: false, state: 'Not set up', builtIn, detail: a.setupError });
     res.json({ ok: false, state: 'Not ready', builtIn,
-      detail: 'The built-in AltMount answers but doesn\'t take KaijuFlow\'s streams. Restart KaijuFlow so it sets AltMount up again, then check again.' });
+      detail: 'The built-in AltMount answers but doesn\'t take Codename: Kaiju\'s streams. Restart Codename: Kaiju so it sets AltMount up again, then check again.' });
   });
 
   return router;

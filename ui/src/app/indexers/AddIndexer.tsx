@@ -1,5 +1,5 @@
-// Adding an indexer (#327), for setup's Connect step and the Indexers page: pick one from the presets (its address is
-// filled in) or enter it manually, paste the key, then Add and run a test search. KaijuFlow searches the indexer with
+// Adding an indexer, for setup's Connect step and the Indexers page: pick one from the presets (its address is
+// filled in) or enter it manually, paste the key, then Add and run a test search. Codename: Kaiju searches the indexer with
 // the key and adds it only when that works, saying the result in words; what was typed stays when it fails.
 import { useState, type FormEvent } from 'react';
 import { Button, FormFooter, TextField, type SaveResult } from '@/components/form';

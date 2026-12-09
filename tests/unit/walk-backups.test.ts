@@ -1,4 +1,4 @@
-// The Walk's ask of the backup indexers when every sure Source fails (#537; GLOSSARY: Backup indexer, Hunt): when the
+// The Walk's ask of the backup indexers when every sure Source fails (Hunt): when the
 // title's backups were not needed, a Walk with no sure Source left and none still to come asks them once, holds a
 // healthy maybe while their answer is out, and walks their sure Sources before the maybes. The adapter's side (the ask
 // itself, through Kaiju Search) is tested through the stream list and a press in tests/integration/backup-on-failure.mjs.

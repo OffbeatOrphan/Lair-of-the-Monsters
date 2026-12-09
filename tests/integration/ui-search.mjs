@@ -1,5 +1,5 @@
-// The search box at the top of the content (#339, spec #323 "The search box") through a real browser (seam 1): the real
-// KaijuFlow server serves the built UI with its fakes on loopback (ui-world/world.mjs), and headless Chromium, as the
+// The search box at the top of the content through a real browser: the real
+// Codename: Kaiju server serves the built UI with its fakes on loopback (ui-world/world.mjs), and headless Chromium, as the
 // viewer, opens the box with `/`, Ctrl+K or a click, types, and goes to a result with Enter or a click. Results are
 // grouped (Pages, Indexers, Settings, Actions); a setting's result lands on that setting; a page that isn't built yet
 // is still found as a page; Escape closes the results, then gives focus back. No key hints show anywhere.
@@ -12,7 +12,7 @@ import { createUiWorld, UI_WORLD_BOUNDARIES } from './ui-world/world.mjs';
 
 const root = process.env.A4_APP_ROOT, output = process.env.INTEGRATION_RESULTS;
 assert.ok(root && output && fs.existsSync(root + '/../app-import.started'));
-assert.match(root, /kaijuflow-a4-[^/]+\/positive\/work$/);
+assert.match(root, /codename-kaiju-a4-[^/]+\/positive\/work$/);
 assert.deepEqual(Object.keys(os.networkInterfaces()), ['lo']);
 const report = { id: 'INT-UI-SEARCH-001', boundaries: UI_WORLD_BOUNDARIES, results: [] };
 
@@ -78,7 +78,7 @@ try {
     const shown = await groups(page);
     assert.deepEqual(shown.map(([g]) => g), ['Pages', 'Actions'], 'an empty box lists the pages and the actions');
     assert.deepEqual(shown[0][1].slice(0, 7), ['Status', 'Indexers', 'Usenet', 'Results', 'Playback', 'Install', 'Account']);
-    // Every action, not only those that fit beside the ten pages (r2 nit 9: "Check connections again" was cut).
+    // Every action, not only those that fit beside the ten pages ("Check connections again" too).
     assert.deepEqual([...shown[1][1]].sort(), ['Add indexer', 'Check connections again', 'Clear cache']);
     await results(page).getByRole('option', { name: /Usenet/ }).click();
     await heading(page).filter({ hasText: 'Usenet' }).waitFor();
@@ -87,7 +87,7 @@ try {
     await ctx.close();
   });
 
-  await check('pages without their ticket built yet are found as pages, and setup steps too', async () => {
+  await check('pages not built yet are found as pages, and setup steps too', async () => {
     const { ctx, page } = await open();
     await page.goto(base + '/status');
     await heading(page).waitFor();
@@ -114,7 +114,7 @@ try {
     await box(page).click();
     await page.keyboard.type('index');
     await results(page).waitFor();
-    // #330 added the Indexers page's own entries; their detail ("Indexers, Title lookups") counts as words.
+    // The Indexers page has entries of its own; their detail ("Indexers, Title lookups") counts as words.
     assert.deepEqual(await groups(page), [['Pages', ['Indexers']], ['Settings', ['Indexer proxy', 'TMDB key', 'TVDB key and PIN']], ['Actions', ['Add indexer']]]);
     const selected = () => results(page).locator('[role=option][aria-selected=true] [data-label]').textContent();
     assert.equal(await selected(), 'Indexers', 'the first result is chosen');

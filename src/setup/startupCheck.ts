@@ -1,24 +1,24 @@
 /**
- * KaijuFlow's start-up check (#577, spec #574, ADR 0017): each time KaijuFlow starts, it says in a file in its settings
- * folder whether it really works, so the helper on the laptop can check an update without anything new listening on
+ * Codename: Kaiju's start-up check: each time Codename: Kaiju starts, it says in a file in its settings
+ * folder whether it really works, so the helper on the computer can check an update without anything new listening on
  * the network. It uses the checks the Usenet page runs (AltMount's reachability check, the provider's Save and test
  * login) and never searches an indexer or plays a title.
  *
  * `config/startup-check.json`, read by the helper only as data:
- *   version         KaijuFlow's own Version (src/version.ts)
+ *   version         Codename: Kaiju's own Version (src/version.ts)
  *   startedAt       when this start began; checkedAt, when the file was last written
  *   altmount        "reached" or "not reached"; altmountDetail, what went wrong, in words
  *   provider        "logged in", "failed" or "not set up" (not set up is a pass); providerDetail, the login's answer
  *
- * An earlier start's file is removed before KaijuFlow listens, so a file there always stands for this start. Compose
- * starts AltMount beside KaijuFlow, and the built-in AltMount takes KaijuFlow's streams only once KaijuFlow has set it
+ * An earlier start's file is removed before Codename: Kaiju listens, so a file there always stands for this start. Compose
+ * starts AltMount beside Codename: Kaiju, and the built-in AltMount takes Codename: Kaiju's streams only once Codename: Kaiju has set it
  * up, so AltMount is asked again (after 1 s, then twice as long each time, at most 15 s apart) until it is reached or
- * for ATTEMPT_FOR_MS; the file is rewritten after each try. The provider is tried again the same way (#616: a short
+ * for ATTEMPT_FOR_MS; the file is rewritten after each try. The provider is tried again the same way (a short
  * network fault, or a provider still counting the old AltMount's connections, must not undo a good update), except a
  * username or password it rejected, which is sent once; or once more after REJECTED_AGAIN_MS, when its words do not say
  * that the login is wrong ("481 Already logged in"). No more than that: a provider could lock the account. So "failed"
  * can still become "logged in". The file is written whole or not at all (a new file renamed over the old), and a failed
- * write is said in the log, never ending KaijuFlow.
+ * write is said in the log, never ending Codename: Kaiju.
  */
 
 import fs from 'node:fs';
@@ -26,7 +26,7 @@ import path from 'node:path';
 import type { LoginResult, UsenetLogin } from '../health/usenetLoginTest.js';
 
 export const STARTUP_CHECK_FILE_NAME = 'startup-check.json';
-/** How long AltMount and the provider are asked again after a start: past the helper's own wait (about 3 minutes, spec #574 step 8). */
+/** How long AltMount and the provider are asked again after a start: past the helper's own wait (about 3 minutes). */
 export const ATTEMPT_FOR_MS = 5 * 60_000;
 /** Time for a provider to let go of the old AltMount's connections, within the helper's wait. */
 const REJECTED_AGAIN_MS = 60_000;
@@ -44,12 +44,12 @@ export interface StartupCheckFile {
 }
 
 export interface StartupCheckDeps {
-  /** KaijuFlow's settings folder. */
+  /** Codename: Kaiju's settings folder. */
   configDir: string;
   version: string;
   /** AltMount's reachability check, as the Usenet page's status line asks it. */
   altmount: () => Promise<{ ok: boolean; message: string }>;
-  /** KaijuFlow's provider as a login, or null when none is set up. */
+  /** Codename: Kaiju's provider as a login, or null when none is set up. */
   providerLogin: () => UsenetLogin | null;
   /** The Usenet page's Save and test login. */
   testLogin: (login: UsenetLogin) => Promise<LoginResult>;

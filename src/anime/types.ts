@@ -52,7 +52,7 @@ export interface FribbRawEntry {
   };
 }
 
-/** A Fribb entry as KaijuFlow keeps it, whichever layout the list came in. */
+/** A Fribb entry as Codename: Kaiju keeps it, whichever layout the list came in. */
 export interface FribbEntry {
   anidb_id?: number;
   anilist_id?: number;

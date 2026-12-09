@@ -24,13 +24,15 @@ class Hub:
     (old path, new path) for a rename."""
 
     def __init__(self):
-        self.prs, self.files_error, self.after_files = {}, None, None
+        self.prs, self.files_error, self.after_files, self.private = {}, None, None, False
 
     def pr(self, n, sha, *files, checks=PASSED, **more):
         self.prs[n] = {'headRefOid': sha, 'files': files, 'statusCheckRollup': checks, 'baseRefName': 'main', 'isDraft': False,
                        'headRefName': f'b{n}', 'mergeable': 'MERGEABLE', 'state': 'OPEN', 'title': f'Change {n}', **more}
 
     def __call__(self, args):
+        if args[0] == 'repo':
+            return json.dumps({'isPrivate': self.private})
         if args[0] == 'api' and args[-1].endswith('/required_status_checks'):
             return json.dumps({'contexts': ['Small tests']})
         if args[0] == 'api':
@@ -225,7 +227,7 @@ class FilesTest(Case):
             self.hub.pr(1, sha, 'docs/a.md', path)
             self.assert_waits(1, path)
         for path in ('docs/adr/0001.md', 'README.md', 'tests/unit/a.test.ts', 'tests/integration/parity/fake-nntp.mjs', 'tools/brain/brainrun.py',
-                     'tools/brain/compose.test.yaml', 'tools/audit/validate_index.py', 'ui/src/app/a.tsx', 'installer/kaijuflow.py',
+                     'tools/brain/compose.test.yaml', 'tools/audit/validate_index.py', 'ui/src/app/a.tsx', 'installer/kaijuflow.py', 'release/publishversion.py',
                      '.github/workflows/ci.yml', '.claude/settings.json', 'scripts/big-test.mjs', 'LICENSE', 'tsconfig.test.json'):
             self.hub.pr(1, sha, path)
             self.assert_green(1, path)
@@ -299,6 +301,18 @@ class WaitingTest(Case):
             f'  PR #2 at {sha[2][:7]} (draft): Change 2 (it changes src/play/2.ts)',
             'Needs one too, but not ready for it (4):',
             f'  PR #3 at {sha[3][:7]}: Change 3 (its tests are still running)']))
+
+    def test_in_a_private_repo_a_change_waits_for_the_check_only(self):  # #757: GitHub runs no tests there
+        self.hub.private = True
+        sha = self.branch('b1', 'src/play/1.ts')
+        self.hub.pr(1, sha, 'src/play/1.ts', checks=[])
+        self.hub.pr(2, sha, 'src/play/1.ts', checks=[], mergeable='CONFLICTING')
+        ready, later = self.waiting()
+        self.assertEqual(([c['pr'] for c in ready], [c['not_yet'] for c in later]), ([1], ['it clashes with main']))
+        code, line = self.watch(1)
+        self.assertEqual((code, line), (5, f'PR #1 {NEEDS} at {sha[:7]}: no passed quick check held this commit (it changes src/play/1.ts)'))
+        self.check(sha)
+        self.assertIn('READY', self.watch(1)[1])
 
     def test_the_list_is_worked_out_fresh_each_time(self):
         sha = self.branch('b1', 'src/play/1.ts')

@@ -534,7 +534,7 @@ class CheckPassedEpisodeNotInPackTest(unittest.TestCase):
     def test_one_file_of_ten_episodes_answers_yes(self):
         got = self.ask(STAR_WARS_ONE_FILE, IVY)
         self.assertEqual(got['answer'], 'yes', got['facts'])
-        self.assertTrue(got['facts'][0].startswith('[KF-STEP] step=play_check'), got['facts'])
+        self.assertTrue(got['facts'][0].startswith('[KAIJU-STEP] step=play_check'), got['facts'])
         self.assertEqual(got['facts'][-1], 'none of the 1 video AltMount listed is read by its matcher as S01E04: '
                          'Star.Wars.Clone.Wars.S01E01-E10.Chapter.I.-Chapter.X.1080p.WEBRip.10bit.EAC3.2.0.x265-iVy.mkv')
 
@@ -729,6 +729,7 @@ class AfterACheckTest(unittest.TestCase):
 
 YEARLESS = os.path.join(HERE, 'fixtures', '2026-12-01-yearless')
 ANSWERS = os.path.join(YEARLESS, 'live-answers')  # the live answers of 2026-12-01, trimmed (README.md)
+APP_ANSWERS = os.path.join(os.path.dirname(os.path.dirname(HERE)), 'tests', 'fixtures', 'indexer-answers')  # DrunkenSlug's is the app's, whose tests read it too
 SHRIDHUU = '[Shridhuu] Battle Through the Heavens Movie - Battle of the Two Emperors [1080p HEVC + DDP2.0, AAC2.0]'
 
 
@@ -750,7 +751,8 @@ class FakeIndexers(http.server.BaseHTTPRequestHandler):
         if slug in self.wrong:
             body = captured(WRONG_KEY)
         else:
-            with open(os.path.join(ANSWERS, self.answers[(q.get('apikey'), q.get('q'))]), 'rb') as f:
+            name = self.answers[(q.get('apikey'), q.get('q'))]
+            with open(os.path.join(APP_ANSWERS if slug == 'drunkenslug' else ANSWERS, name), 'rb') as f:
                 body = f.read()
         self.send_response(200)
         self.send_header('Content-Type', 'text/xml;charset=UTF-8')

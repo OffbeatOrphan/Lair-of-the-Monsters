@@ -1,7 +1,7 @@
-// Go back to the Version before (#581, spec #574, ADR 0017), through a real browser and the settings folder. The Account
+// Go back to the Version before, through a real browser and the settings folder. The Account
 // page offers it while the Kaiju Version Helper names one (`before` in config/helper.json). The click leaves "go back"; the
 // helper puts the settings of before that update back, and tells how it goes with `from` the Version left and `to` the one
-// gone back to. The real KaijuFlow server is started the way a check starts it, without the helper's files first.
+// gone back to. The real Codename: Kaiju server is started as on a real computer, without the helper's files first.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import http from 'node:http';
@@ -13,11 +13,11 @@ import { helperFiles, until } from './ui-world/helper-files.mjs';
 
 const root = process.env.A4_APP_ROOT, output = process.env.INTEGRATION_RESULTS;
 assert.ok(root && output && fs.existsSync(root + '/../app-import.started'));
-assert.match(root, /kaijuflow-a4-[^/]+\/positive\/work$/);
+assert.match(root, /codename-kaiju-a4-[^/]+\/positive\/work$/);
 assert.deepEqual(Object.keys(os.networkInterfaces()), ['lo']);
 const report = {
   id: 'INT-UI-GO-BACK-001',
-  boundaries: [...UI_WORLD_BOUNDARIES, "The helper's files written by the test, as the Kaiju Version Helper writes them", "KaijuFlow's 5-second look at the update comes every 50 ms, and its clock jumps ahead"],
+  boundaries: [...UI_WORLD_BOUNDARIES, "The helper's files written by the test, as the Kaiju Version Helper writes them", "Codename: Kaiju's 5-second look at the update comes every 50 ms, and its clock jumps ahead"],
   results: [],
 };
 let failed = false;
@@ -35,7 +35,7 @@ const check = async (id, fn) => {
 let world, browser;
 try {
   const helper = helperFiles(root);
-  const env = { KAIJUFLOW_VERSION: '0.1.2', ...helper.env };
+  const env = { CODENAME_KAIJU_VERSION: '0.1.2', ...helper.env };
   world = await createUiWorld({ root, env, config: { searchConfig: { tmdbApiKey: TMDB_KEY } } });
   const { token } = await world.setupUser();
   browser = await chromium.launch();
@@ -50,12 +50,12 @@ try {
   const says = (words) => going.getByText(words, { exact: true }).waitFor();
   const button = part.getByRole('button', { name: 'Go back to 0.1.1', exact: true });
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-  const WORKING = 'Going back to 0.1.1: KaijuFlow will be back in about a minute.';
+  const WORKING = 'Going back to 0.1.1: Codename: Kaiju will be back in about a minute.';
   const visit = async () => {
     const said = page.waitForResponse((r) => new URL(r.url()).pathname === '/api/version');
     await page.goto(world.base + '/account');
     await (await said).finished();
-    await part.getByText(/^This KaijuFlow runs 0/).waitFor();
+    await part.getByText(/^Codename: Kaiju runs 0/).waitFor();
     await wait(100);
   };
 
@@ -86,7 +86,7 @@ try {
   await check('while a video plays it asks first', async () => {
     helper.renew('playing');
     await button.click();
-    const asks = page.getByRole('dialog', { name: 'Go back to KaijuFlow 0.1.1' });
+    const asks = page.getByRole('dialog', { name: 'Go back to Codename: Kaiju 0.1.1' });
     await asks.getByText('A video is playing; it will stop for about a minute. Settings changed since the update to 0.1.2 are lost. Go back anyway?', { exact: true }).waitFor();
     assert.equal(helper.request(), null);
     await asks.getByRole('button', { name: 'Go back anyway' }).click();
@@ -101,9 +101,9 @@ try {
     await visit();
     await says(WORKING);
     assert.equal(await page.getByRole('button', { name: /Go back|Update now/ }).count(), 0);
-    helper.tell(taken, 'nothing changed', '0.1.2', '0.1.1', 'KaijuFlow 0.1.1 did not start.');
-    await says("Going back to 0.1.1 didn't work. KaijuFlow still runs 0.1.2, with your settings.");
-    await going.getByText('What failed: KaijuFlow 0.1.1 did not start.', { exact: true }).waitFor();
+    helper.tell(taken, 'nothing changed', '0.1.2', '0.1.1', 'Codename: Kaiju 0.1.1 did not start.');
+    await says("Going back to 0.1.1 didn't work. Codename: Kaiju still runs 0.1.2, with your settings.");
+    await going.getByText('What failed: Codename: Kaiju 0.1.1 did not start.', { exact: true }).waitFor();
     await going.getByText('You can try again on the Account page.', { exact: true }).waitFor();
     await button.waitFor(); // as that says
     helper.ahead(130);
@@ -120,7 +120,7 @@ try {
     await wait(500);
     assert.equal(helper.request(), 'go back\n');
     helper.ahead(30);
-    await says("Going back to 0.1.1 didn't work. KaijuFlow still runs 0.1.2, with your settings.");
+    await says("Going back to 0.1.1 didn't work. Codename: Kaiju still runs 0.1.2, with your settings.");
     await page.getByLabel('Repair line').waitFor();
     await part.getByText('To go back to 0.1.1, repair updates first', { exact: true }).waitFor();
     assert.equal(await part.getByText(/are lost/).count(), 0, 'the repair loses no settings');
@@ -132,7 +132,7 @@ try {
     await button.waitFor();
   });
 
-  await check('clicked on a page that was open for over 15 minutes, it does not say that KaijuFlow is not back', async () => {
+  await check('clicked on a page that was open for over 15 minutes, it does not say that Codename: Kaiju is not back', async () => {
     const open = await ctx.newPage();
     await open.clock.install();
     await open.goto(world.base + '/account');
@@ -146,8 +146,8 @@ try {
     helper.tell(taken, 'going back', '0.1.2', '0.1.1');
     await world.kill();
     for (let i = 0; i < 3; i++) { await open.clock.fastForward(4000); await wait(100); }
-    assert.deepEqual([await state.count(), await open.getByRole('region', { name: 'KaijuFlow is not back' }).count()], [1, 0]);
-    helper.tell(taken, 'nothing changed', '0.1.2', '0.1.1', 'KaijuFlow 0.1.1 did not start.');
+    assert.deepEqual([await state.count(), await open.getByRole('region', { name: 'Codename: Kaiju is not back' }).count()], [1, 0]);
+    helper.tell(taken, 'nothing changed', '0.1.2', '0.1.1', 'Codename: Kaiju 0.1.1 did not start.');
     await world.restart();
     await wait(2100); // a result of the same 2 seconds would count for the next click
     await open.close();
@@ -170,18 +170,18 @@ try {
     helper.put('update-click.json', { click: { to: '0.1.2', from: '0.1.1', open: true, again: false, at: click.at - 1_800_000, askedAt: click.askedAt - 1_800_000, asked: old, first: old } });
     helper.put('helper.json', { address: '192.168.1.20', port: 1337 });
     helper.found('0.1.2');
-    env.KAIJUFLOW_VERSION = '0.1.1';
+    env.CODENAME_KAIJU_VERSION = '0.1.1';
     await world.restart();
     await wait(700);
     assert.deepEqual([helper.request(), helper.has('new-helper')], [null, false], 'an old click starts nothing');
     await says(WORKING);
     helper.tell(taken, 'went back', '0.1.2', '0.1.1');
-    await says('KaijuFlow went back to 0.1.1, with the settings from before the update to 0.1.2.');
+    await says('Codename: Kaiju went back to 0.1.1, with the settings from before the update to 0.1.2.');
     assert.equal(await page.evaluate(() => window.before), undefined, 'loaded again');
     await wait(700);
     assert.deepEqual([helper.request(), helper.has('new-helper')], [null, false], 'nothing is tried again');
-    await part.getByText('This KaijuFlow runs 0.1.1', { exact: true }).waitFor();
-    await part.getByText(/^Last update, .*: KaijuFlow went back to 0\.1\.1/).waitFor();
+    await part.getByText('Codename: Kaiju runs 0.1.1', { exact: true }).waitFor();
+    await part.getByText(/^Last update, .*: Codename: Kaiju went back to 0\.1\.1/).waitFor();
   });
 
   await check('the line does not offer the Version gone back from, also after a restart; the Account page does, and Update now to it works', async () => {
@@ -191,20 +191,20 @@ try {
     await visit();
     assert.deepEqual([await line.count(), await page.getByRole('button', { name: /Go back/ }).count()], [0, 0]);
     await part.getByRole('button', { name: 'Update now' }).click();
-    await says('Updating to 0.1.2: KaijuFlow will be back in about a minute.');
+    await says('Updating to 0.1.2: Codename: Kaiju will be back in about a minute.');
     assert.equal(helper.request(), 'update to 0.1.2\n');
     const taken = helper.take();
     helper.tell(taken, 'updating', '0.1.1', '0.1.2');
     helper.tell(taken, 'updated', '0.1.1', '0.1.2');
-    await says('KaijuFlow was updated to 0.1.2. Your settings are kept.');
+    await says('Codename: Kaiju was updated to 0.1.2. Your settings are kept.');
   });
-  await check('with sign-in off, another website open in the browser can start neither; KaijuFlow\'s own page can, by another name and behind a proxy', async () => {
+  await check('with sign-in off, another website open in the browser can start neither; Codename: Kaiju\'s own page can, by another name and behind a proxy', async () => {
     const off = await fetch(world.base + '/api/account/sign-in', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
       body: JSON.stringify({ on: false, currentPassword: 'synthetic-password' }) });
     assert.equal(off.status, 200, await off.text());
     await going.getByRole('button', { name: 'Close' }).click();
     await going.waitFor({ state: 'detached' });
-    env.KAIJUFLOW_VERSION = '0.1.2';
+    env.CODENAME_KAIJU_VERSION = '0.1.2';
     helper.put('helper.json', { address: '192.168.1.20', port: 1337, before: '0.1.1' });
     helper.found('0.1.3');
     await world.restart();

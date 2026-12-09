@@ -1,6 +1,6 @@
 /**
- * Backend and play routes (#200 renamed them from their old Backend's name);
- * the Backend is AltMount (#188).
+ * Backend and play routes;
+ * the Backend is AltMount.
  *
  * POST   /api/play/test   — Test the AltMount connection (saved or unsaved settings)
  *
@@ -59,14 +59,14 @@ export function createPlayStreamRoutes(deps: PlayDeps): Router {
   // Throttle the /stream entry log to the first hit per entry (its address and `t` payload) per 15 s:
   // Range probes and seek bursts otherwise spam the log during active playback. The payload is part of
   // the key because every press of the Play entry goes to /stream/play-entry, and each list's Play entry has its
-  // own payload, so each press has its own line (#190).
+  // own payload, so each press has its own line.
   const loggedStreamHits = new Set<string>();
   const STREAM_HIT_LOG_TTL_MS = 15_000;
 
   // Stream endpoint (key-protected)
   // :filename? is cosmetic — external video players display the URL path as the stream name
   router.get('/stream/:filename?', async (req, res) => {
-    // One-liner for external-player regression diagnosis. Throttled so Range
+    // One-liner for finding an external player's regressions. Throttled so Range
     // probes from an active player don't flood the log.
     const kind = req.params.filename === 'play-entry' ? 'play_entry'
       : req.query.t ? 'user_pick'
@@ -101,7 +101,7 @@ export function createPlayStreamRoutes(deps: PlayDeps): Router {
   // On mid-stream upstream drops, transparently reconnects from the last byte sent
   // using Range requests — the player never sees the interruption.
   const MAX_PROXY_RETRIES = 3;
-  // The reconnect limit (30): a tuning number (#556), STREAM_MAX_RECONNECTS its older name, set with the dev switch on.
+  // The reconnect limit (30): a tuning number (STREAM_MAX_RECONNECTS works too), set with the dev switch on.
   const upstreamMaxReconnects = (): number =>
     tuningInt('PLAY_STREAM_MAX_RECONNECTS', tuningInt('STREAM_MAX_RECONNECTS', 30, 1), 1);
   const RECONNECT_BASE_DELAY_MS = 50;
@@ -178,7 +178,7 @@ export function createPlayStreamRoutes(deps: PlayDeps): Router {
     };
   }
 
-  /** The buffer of the one delivery (#334: fixed, no setting): 128 MB, half of it each stage's. */
+  /** The buffer of the one delivery (fixed, no setting): 128 MB, half of it each stage's. */
   const STREAM_BUFFER_BYTES = deps.videoProxy?.bufferBytes ?? 128 * 1024 * 1024;
   /** How long an upstream request may go without data before it is given up as quiet. */
   const UPSTREAM_QUIET_MS = deps.videoProxy?.upstreamQuietMs ?? 30_000;
@@ -200,7 +200,7 @@ export function createPlayStreamRoutes(deps: PlayDeps): Router {
   }
 
   /** The code of an upstream request given up as quiet before it answered. */
-  const QUIET_CODE = 'KF_UPSTREAM_QUIET';
+  const QUIET_CODE = 'UPSTREAM_QUIET';
   /** Upstream answers given up as quiet (no data for UPSTREAM_QUIET_MS): their stream failed because the link was quiet. */
   const quietUpstreams = new WeakSet<http.IncomingMessage>();
 
@@ -266,8 +266,9 @@ export function createPlayStreamRoutes(deps: PlayDeps): Router {
       };
 
       // --- Stage 1: upstream → buffer (pre-fetch) ---
-      // The quiet clock runs only while the viewer waits for film (#770): when the viewer stops reading, the buffer
-      // fills and KaijuFlow stops reading AltMount, and the clock stops with it; it starts again when reading resumes.
+      // The quiet clock runs only while the viewer waits for film: when the viewer stops reading, the buffer
+      // fills and Codename: Kaiju stops reading AltMount, and the clock stops with it; it starts again when reading
+      // resumes.
       const onUpstreamData = (chunk: Buffer) => {
         if (!buffer.write(chunk)) {
           upstream.pause();
@@ -335,9 +336,10 @@ export function createPlayStreamRoutes(deps: PlayDeps): Router {
     });
   }
 
-  /** Why a stream reconnected or ended (#770; the formats page, "Step lines"): `quiet`, AltMount sent no data for the
+  /** Why a stream reconnected or ended (its step lines): `quiet`, AltMount sent no data for the
    *  quiet timeout; `altmount_error`, AltMount's connection broke or it refused; `viewer_left`, the player closed it;
-   *  `replaced`, KaijuFlow closed it for the player's newer request of the same file; `done`, the film was all sent. */
+   *  `replaced`, Codename: Kaiju closed it for the player's newer request of the same file; `done`, the film was all
+   *  sent. */
   type StreamWhy = 'quiet' | 'altmount_error' | 'viewer_left' | 'replaced' | 'done';
 
   /** Why an upstream failed: quiet when it was given up for want of data, else an error from AltMount. */
@@ -370,9 +372,9 @@ export function createPlayStreamRoutes(deps: PlayDeps): Router {
       currentUpstream?.destroy();
       if (!res.writableFinished) res.destroy();
     });
-    // The "playing" file is there while any video is being sent (#569): the laptop stays awake meanwhile.
+    // The "playing" file is there while any video is being sent: the computer stays awake meanwhile.
     const sent = videoSending();
-    // The stream's own record (#770), for its step lines: its reconnects, the bytes sent, and why it ended.
+    // The stream's own record, for its step lines: its reconnects, the bytes sent, and why it ended.
     const startedAt = Date.now();
     const limit = upstreamMaxReconnects();
     let bytesSent = 0, used = 0, reconnects = 0;
@@ -523,7 +525,7 @@ export function createPlayStreamRoutes(deps: PlayDeps): Router {
       }
 
       // Upstream failed while client is still alive — reconnect loop. A reconnect counts toward the limit only when
-      // no film came through since the one before it (#770): an upstream that goes quiet while the viewer reads from
+      // no film came through since the one before it: an upstream that goes quiet while the viewer reads from
       // the buffer, or breaks after sending film, starts the count again; one that sends nothing any more ends the
       // stream once the limit is used up.
       let sentAtLast = 0;
@@ -630,7 +632,7 @@ export function createPlayStreamRoutes(deps: PlayDeps): Router {
     } finally {
       untrackRequest(safePath, reqId);
       sent();
-      // The stream's end (#770): why, its reconnects, how long it ran and the bytes sent.
+      // The stream's end: why, its reconnects, how long it ran and the bytes sent.
       const end = ended ?? { why: aborted ? 'replaced' : req.destroyed || res.destroyed ? 'viewer_left' : 'altmount_error' };
       logStep({
         step: 'stream_end', ms: Date.now() - startedAt, ok: end.why === 'done' || end.why === 'viewer_left' || end.why === 'replaced',

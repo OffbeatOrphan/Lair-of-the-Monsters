@@ -1,6 +1,6 @@
 /**
- * Setup's Try it (#328, #391; GLOSSARY Try it): a showing with no Player, as a press of Pulse Hunt would be. KaijuFlow
- * searches a well-known title by itself, as a Player's list would (#449: the list's own rule), and hunts down that list
+ * Setup's Try it: a showing with no Player, as a press of Pulse Hunt would be. Codename: Kaiju
+ * searches a well-known title by itself, as a Player's list would (the list's own rule), and hunts down that list
  * with Pulse Hunt's own hunt (`playEntryFromCandidates`, the same code, not a copy): a few Sources at a time, sure first,
  * the same 30 grabs and refusing-indexer skip; the first healthy Source is handed to AltMount and Try it waits for its
  * video's first bytes, hunting on when AltMount refuses one. Its dead and ready marks are kept as any showing's, the
@@ -20,7 +20,7 @@ import { pressOf } from '../status/plays.js';
 import { showingPlayed } from '../play/streamHandler.js';
 import { withStepMark, type ShowingBy } from '../utils/stepTiming.js';
 
-/** The title Try it shows (#391 answer 24): a family film with long lists on every general indexer. */
+/** The title Try it shows: a family film with long lists on every general indexer. */
 export const TRY_TITLE = { type: 'movie' as const, imdbId: 'tt6718170', name: 'The Super Mario Bros. Movie', year: '2023' };
 /** The title as Try it says it before the search names it: "The Super Mario Bros. Movie (2023)". */
 const TRY_TITLE_SHOWN = `${TRY_TITLE.name} (${TRY_TITLE.year})`;
@@ -29,8 +29,7 @@ const TRY_TITLE_SHOWN = `${TRY_TITLE.name} (${TRY_TITLE.year})`;
  *  key, Try it's own, never a Player's manifest. */
 const TRY_IT: ShowingBy = 'try-it';
 
-/** The Slow showing's 60 s (GLOSSARY Slow showing; tools/brain/docs/rules.md "What is reported but is not a fail"): a
- *  showing whose video comes later is slow, not failed. Past it the page says Try it is still waiting. */
+/** The Slow showing's 60 s: a showing whose video comes later is slow, not failed. Past it the page says Try it is still waiting. */
 export const SLOW_SHOWING_MS = 60_000;
 
 export interface TryResult {
@@ -38,12 +37,12 @@ export interface TryResult {
   title: string;
   /** Sources in the list; not yet known while Try it is still waiting. */
   found?: number;
-  /** True when the video arrived: KaijuFlow played the title. */
+  /** True when the video arrived: Codename: Kaiju played the title. */
   ok: boolean;
   /** Past the Slow showing's 60 s with no video yet: ask again (GET) for the answer. */
   waiting?: boolean;
   /** The Source whose video arrived: its release name, indexer, and place in the list the Player gets (1 = the top); no
-   *  place for a backup indexer's Source, asked once every sure Source failed (#537), which that list does not hold. */
+   *  place for a backup indexer's Source, asked once every sure Source failed, which that list does not hold. */
   played?: { title: string; indexer?: string; place?: number };
   /** Sources above it the hunt skipped: their grab failed, their Health check did not pass, AltMount refused them, or
    *  the hunt passed them by (their indexer refused a grab). A maybe it played after, or an opted-out indexer's Source,
@@ -56,7 +55,7 @@ export interface TryResult {
   message: string;
 }
 
-/** Try it's answer past the Slow showing's 60 s, while it still waits for the video (#391 answer 22). */
+/** Try it's answer past the Slow showing's 60 s, while it still waits for the video. */
 export function stillWaiting(): TryResult {
   const title = TRY_TITLE_SHOWN;
   return {
@@ -65,7 +64,7 @@ export function stillWaiting(): TryResult {
   };
 }
 
-const sources = (n: number) => `${n} Source${n === 1 ? '' : 's'}`; // GLOSSARY: one indexer's NZB is a Source
+const sources = (n: number) => `${n} Source${n === 1 ? '' : 's'}`; // one indexer's NZB is a Source
 const ordinal = (n: number) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] ?? 'th'}`;
 const sentence = (s: string) => (/[.!?]$/.test(s) ? s : `${s}.`);
 
@@ -108,13 +107,13 @@ async function showing(): Promise<TryResult> {
       return { title, found: n, ok: false, message: `Try it ended with an error: ${sentence((err as Error).message)} Try again.` };
     }
     const reason = recorded?.reason ?? 'No Source in the list could play';
-    return { title, found: n, ok: false, message: `Found ${sources(n)}, but KaijuFlow could not play ${title}: ${sentence(reason)}` };
+    return { title, found: n, ok: false, message: `Found ${sources(n)}, but Codename: Kaiju could not play ${title}: ${sentence(reason)}` };
   }
   const hunt = getSessionHunt(play.sessionKey);
   const source = hunt?.source ?? list.find(c => c.title === video.sourceTitle) ?? { title: video.sourceTitle ?? '', indexerName: undefined };
   const recorded = showingPlayed(source, video.videoPath, press, play);
-  // Its place by its link, not its name: two uploads of one release name are two Sources (#617). A Release's Source can
-  // be another indexer's copy (#300). A hunt that did not say its Source is found by name.
+  // Its place by its link, not its name: two uploads of one release name are two Sources. A Release's Source can
+  // be another indexer's copy. A hunt that did not say its Source is found by name.
   const at = hunt
     ? list.findIndex(c => c.nzbUrl === hunt.source.nzbUrl || c.sources?.some(s => s.nzbUrl === hunt.source.nzbUrl))
     : list.findIndex(c => c.title === source.title);
@@ -124,7 +123,7 @@ async function showing(): Promise<TryResult> {
   const slow = seconds * 1000 > SLOW_SHOWING_MS;
   return {
     title, found: n, ok: true, played: { title: source.title, indexer: source.indexerName, place }, skipped, seconds, slow,
-    message: `KaijuFlow played ${title}: video in ${Math.round(seconds)} s${slow ? ', a slow showing' : ''}, from ${place ? `the ${ordinal(place)} Source` : 'a backup indexer\'s Source'}`
+    message: `Codename: Kaiju played ${title}: video in ${Math.round(seconds)} s${slow ? ', a slow showing' : ''}, from ${place ? `the ${ordinal(place)} Source` : 'a backup indexer\'s Source'}`
       + `${skipped > 0 ? `; ${skipped} ${skipped === 1 ? 'was' : 'were'} skipped` : ''}.`,
   };
 }

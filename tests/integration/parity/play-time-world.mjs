@@ -1,4 +1,4 @@
-// The world the Play-time check's suites play in (#190, spec #183): KaijuFlow with Regeneration on, the owner's setup.
+// The world the Play-time check's suites play in: Codename: Kaiju with Regeneration on, the default setup.
 // The stream list is asked for through the addon's stream route and a fake indexer (as in discovery-stream),
 // then played through the real play routes against fake AltMount; the fake news server is the only
 // health-check provider. Application modules are real; indexer, news server and Backend are fake.
@@ -13,7 +13,7 @@ import { createFakeTmdb } from './fake-tmdb.mjs';
 import { createFakeAnilist } from './fake-anilist.mjs';
 import { createFakeAnimeLists } from './fake-anime-lists.mjs';
 
-export const PLAY_TIME_BOUNDARIES = ['Fake indexer answers every search with the Sources a scenario offers for that IMDB id or name query', 'Fake news server holds the articles of healthy Sources only', 'Fake TVDB knows the shows a scenario adds and the 15 proof titles of spec #369', 'Fake TMDB, AniList and the offline anime lists answer from replies captured for the 15 proof titles (spec #369)', 'Fake AltMount prepares at once unless a scenario slows an import', 'Synthetic media bytes, not decodable video'];
+export const PLAY_TIME_BOUNDARIES = ['Fake indexer answers every search with the Sources a scenario offers for that IMDB id or name query', 'Fake news server holds the articles of healthy Sources only', 'Fake TVDB knows the shows a scenario adds and the 15 proof titles', 'Fake TMDB, AniList and the offline anime lists answer from replies captured for the 15 proof titles', 'Fake AltMount prepares at once unless a scenario slows an import', 'Synthetic media bytes, not decodable video'];
 
 /**
  * A Newznab indexer that answers a search with the Sources offered for its IMDB id, and a name query with those
@@ -21,23 +21,23 @@ export const PLAY_TIME_BOUNDARIES = ['Fake indexer answers every search with the
  * With `refuseGrabs` it also hands out its own NZB links (`nzbLink`) and refuses every grab of them, as an indexer at
  * its download limit does: `{ status: 429 }`, or `{ status: 200, body }` with a Newznab error payload as the body;
  * `grabbedTags` lists the tags of the grabs asked for (the fake AltMount's `grabs` holds each grab's times).
- * Without `refuseGrabs` it serves the copies it was given (`copy`, a Release's Source on this indexer, #300): the same
+ * Without `refuseGrabs` it serves the copies it was given (`copy`, a Release's Source on this indexer): the same
  * NZB as the upload's link on the suite's indexer; a copy set to refuse (`refuse`) answers as `refuseGrabs` does, and a
  * link it does not know answers 404, as an indexer does for a removed NZB.
- * `slow(ms)` makes it answer every search that long after it was asked (0: at once), as a slower indexer does (#301);
+ * `slow(ms)` makes it answer every search that long after it was asked (0: at once), as a slower indexer does;
  * `Infinity` holds every answer until it is slowed less, which sends the held ones at once, so a test orders events
- * by it rather than by the clock (#354). Each search's `answered` says when its answer went out.
- * `names` lists each search by name as asked ({ t, q, season, ep }), so a scenario sees the names KaijuFlow asked by.
- * Each search's `ua` is the User-Agent it came with (#555: indexers see `KaijuFlow/<version>`).
+ * by it rather than by the clock. Each search's `answered` says when its answer went out.
+ * `names` lists each search by name as asked ({ t, q, season, ep }), so a scenario sees the names Codename: Kaiju asked by.
+ * Each search's `ua` is the User-Agent it came with (indexers see `Codename-Kaiju/<version>`).
  * `refuseSearches(how)` answers every search so from then on (`{ status: 500 }`, or `{ status: 200, body }` with a
- * Newznab error payload, such as "limit reached"), still counting it in `searches`; undefined answers again (#448).
+ * Newznab error payload, such as "limit reached"), still counting it in `searches`; undefined answers again.
  * `answerCaps(xml)` answers `t=caps` with these caps (not counted as a search); without it a caps request is a search.
- * `down(on)` drops every request with no answer while on, as an address nothing listens on yet does (a check starts
- * KaijuFlow before its stand-in).
+ * `down(on)` drops every request with no answer while on, as an address nothing listens on yet does (Codename:
+ * Kaiju may start before an indexer).
  */
 async function createFakeIndexer(listen, { refuseGrabs } = {}) {
   const offers = new Map(); // imdb id without "tt" -> [{ title, link, size }]
-  const named = new Map(); // a name query's text (`q`) -> [{ title, link, size }] (#380)
+  const named = new Map(); // a name query's text (`q`) -> [{ title, link, size }]
   const requests = [];
   const searches = []; // { imdbid, at, answered, ua }
   const names = []; // { t, q, season, ep }
@@ -98,7 +98,7 @@ async function createFakeIndexer(listen, { refuseGrabs } = {}) {
   return {
     url, requests, searches, names, grabbedTags, nzbLink: tag => `${url}/${tag}.nzb`,
     offer(imdbId, items) { offers.set(imdbId.replace(/^tt/, ''), items); },
-    /** Answer the name query `q` (its exact text, e.g. "Show S01E02") with these Sources; others get none (#380). */
+    /** Answer the name query `q` (its exact text, e.g. "Show S01E02") with these Sources; others get none. */
     offerByName(q, items) { named.set(q, items); },
     refuseSearches(how) { searchRefusal = how; },
     answerCaps(xml) { capsXml = xml; },
@@ -115,7 +115,7 @@ async function createFakeIndexer(listen, { refuseGrabs } = {}) {
 }
 
 /**
- * A switch on a fake title lookup source (#382), so a scenario sees the list when it is slow or down: `hold(ms)` answers
+ * A switch on a fake title lookup source, so a scenario sees the list when it is slow or down: `hold(ms)` answers
  * each request that long after it came (0: at once), `down()` answers every request 503 until `up()`, and `answered()`
  * resolves once no held request is left unanswered. Returns { listen, hold, down, up, answered }: the fake listens
  * through `listen`.
@@ -140,16 +140,16 @@ function sourceSwitch(listen) {
 }
 
 /**
- * Start KaijuFlow's real modules (from `root`/dist) with the fakes around them. Returns the world the scenarios take:
- * { root, kaijuflow, backend, news, indexer, second, refusing, limited, tvdb, cinemeta, tmdb, anilist, animeLists, list, config,
- * configData, stats, nzbFixture, load }; `load(path)` imports a module of KaijuFlow's (`archive/unscramble`) for a
+ * Start Codename: Kaiju's real modules (from `root`/dist) with the fakes around them. Returns the world the scenarios take:
+ * { root, kaiju, backend, news, indexer, second, refusing, limited, tvdb, cinemeta, tmdb, anilist, animeLists, list, config,
+ * configData, stats, nzbFixture, load }; `load(path)` imports a module of Codename: Kaiju's (`archive/unscramble`) for a
  * number it exports.
  */
 export async function createPlayTimeWorld({ root, listen }) {
   const load = p => import(root + '/dist/' + p + '.js');
-  // KaijuFlow's address goes into the stream list's links (the request's baseUrl), so it listens first.
+  // Codename: Kaiju's address goes into the stream list's links (the request's baseUrl), so it listens first.
   let app;
-  const kaijuflow = await listen((req, res) => app(req, res));
+  const kaiju = await listen((req, res) => app(req, res));
   const backend = await createFakeAltmount(listen);
   const { config, configData } = await load('config/index');
   backend.configure(configData);
@@ -161,33 +161,33 @@ export async function createPlayTimeWorld({ root, listen }) {
   // request limit). Each joins the settings only in the scenarios that use it.
   const refusing = await createFakeIndexer(listen, { refuseGrabs: { status: 429 } });
   const limited = await createFakeIndexer(listen, { refuseGrabs: { status: 200, body: '<?xml version="1.0" encoding="UTF-8"?>\n<error code="500" description="Request limit reached"/>' } });
-  // Caps saved as read, IMDb only: Kaiju Search asks each by IMDb and by name (#285), and KaijuFlow does not ask the
-  // fake for caps (#297), which answers searches only; it answers a name query with nothing.
+  // Caps saved as read, IMDb only: Kaiju Search asks each by IMDb and by name, and Codename: Kaiju does not ask the
+  // fake for caps, which answers searches only; it answers a name query with nothing.
   const caps = { version: 2, movieSearchParams: ['q', 'imdbid'], tvSearchParams: ['q', 'imdbid'] };
   const indexerEntry = (name, url) => ({ name, url, apiKey: 'synthetic-indexer-key', enabled: true, caps });
-  // A second indexer that serves its own links as the suite's does (Releases, #299: the same upload on two indexers).
+  // A second indexer that serves its own links as the suite's does (Releases: the same upload on two indexers).
   const second = await createFakeIndexer(listen);
   second.entry = indexerEntry('Second', second.url);
   refusing.entry = indexerEntry('Refusing', refusing.url);
   limited.entry = indexerEntry('Limited', limited.url);
   Object.assign(configData, {
     indexers: [indexerEntry('Parity', indexer.url)],
-    // The owner's setup: health checks on (tools/brain/expected-settings.json); everything else default. The Play entry
-    // has no switch (#332).
+    // The default setup: health checks on; everything else default. The Play entry
+    // has no switch.
     healthChecks: { ...configData.healthChecks, enabled: true },
   });
   const fixture = name => JSON.parse(fs.readFileSync(`${root}/fixtures/${name}`, 'utf8'));
   // TVDB answers on loopback (the network is lo only); a scenario turns it on with the TVDB key (withTvdb). It knows the
-  // shows a scenario adds and the 15 proof titles of spec #369 (their captured replies, #398).
+  // shows a scenario adds and the 15 proof titles (their captured replies).
   // Each lookup source has its switch (sourceSwitch: `tvdb.source.hold(ms)`, `.down()`), as do Cinemeta and TMDB.
   const tvdbSource = sourceSwitch(listen);
   const tvdb = Object.assign(await createFakeTvdb(tvdbSource.listen, fixture('tvdb/proof-titles.json')), { source: tvdbSource });
   // Cinemeta on loopback too: it names the titles a scenario adds (cinemeta.add, a show cinemeta.addShow) and the 15
-  // proof titles of spec #369 (their captured replies); the rest stay unnamed.
+  // proof titles (their captured replies); the rest stay unnamed.
   const cinemetaSource = sourceSwitch(listen);
   const cinemeta = await createFakeCinemeta(cinemetaSource.listen, fixture('cinemeta/movie-tt7286456.json'), fixture('cinemeta/series-tt0804503.json'),
     fixture('cinemeta/proof-titles.json'));
-  // TMDB, AniList and the offline anime lists (spec #369): fakes from replies captured for the 15 proof titles
+  // TMDB, AniList and the offline anime lists: fakes from replies captured for the 15 proof titles
   // (tests/fixtures/tmdb, anilist, anime-lists). TMDB answers only with its key, which a scenario sets (withTmdb).
   cinemeta.source = cinemetaSource;
   const tmdbSource = sourceSwitch(listen);
@@ -209,9 +209,9 @@ export async function createPlayTimeWorld({ root, listen }) {
   const { handleStream } = await load('play/streamHandler');
   const { createPlayStreamRoutes } = await load('routes/play');
   app = express();
-  // The player's mount, as server.ts has it (KaijuFlow makes no self-request since #191 and #226).
+  // The player's mount, as server.ts has it (Codename: Kaiju makes no self-request).
   app.use('/stremio/:manifestKey/play', createPlayStreamRoutes({ config, handleStream }));
-  // Setup's Try it (#391): its route as server.ts mounts it, with Try it as server.ts runs it; setup's lock is open.
+  // Setup's Try it: its route as server.ts mounts it, with Try it as server.ts runs it; setup's lock is open.
   const { createSetupRoutes } = await load('routes/setup');
   const { tryIt } = await load('setup/tryIt');
   app.use('/api/setup', createSetupRoutes({ getSetupState: () => ({ installUnlocked: true }), tryIt, finish: () => {} }));
@@ -219,12 +219,12 @@ export async function createPlayTimeWorld({ root, listen }) {
   const { requestContext } = await load('requestContext');
   /** The stream list a player gets for a title (Stremio id, e.g. tt0000001 or tt0000002:1:2). */
   const list = async (type, id) => {
-    const out = await requestContext.run({ baseUrl: kaijuflow, pathPrefix: '/stremio', manifestKey: 'synthetic-manifest' }, () => addon.get('stream', type, id));
+    const out = await requestContext.run({ baseUrl: kaiju, pathPrefix: '/stremio', manifestKey: 'synthetic-manifest' }, () => addon.get('stream', type, id));
     return out.streams;
   };
-  // KaijuFlow's stats (config/stats.json): a scenario that sets which indexer's NZB downloads were fastest starts them fresh.
+  // Codename: Kaiju's stats (config/stats.json): a scenario that sets which indexer's NZB downloads were fastest starts them fresh.
   const stats = await load('statsTracker');
-  // NZBs captured on Brain (tests/fixtures/nzbs, scrubbed), copied next to the scenarios by in-namespace.sh (#403).
+  // Captured NZBs (tests/fixtures/nzbs, scrubbed), copied next to the scenarios by in-namespace.sh.
   const nzbFixture = name => fs.readFileSync(`${root}/fixtures/nzbs/${name}`, 'utf8');
-  return { root, kaijuflow, backend, news, indexer, second, refusing, limited, tvdb, cinemeta, tmdb, anilist, animeLists, list, config, configData, stats, nzbFixture, load };
+  return { root, kaiju, backend, news, indexer, second, refusing, limited, tvdb, cinemeta, tmdb, anilist, animeLists, list, config, configData, stats, nzbFixture, load };
 }

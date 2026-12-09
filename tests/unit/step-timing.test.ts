@@ -1,17 +1,17 @@
-// Step timing (#61): one structured line per step, one parseable format.
+// Step timing: one structured line per step, one parseable format.
 // Run: npm run test:unit
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { logStep, timeStep, timeIndexerPage, withStepRef, parseStepLine, STEP_NAMES, logPlayFailed, timeStepSync } from '../../src/utils/stepTiming.ts';
 import { captureLogs } from './capture-logs.ts';
 
-const stepLines = (logs: string) => logs.split('\n').filter(l => l.includes('[KF-STEP]'));
+const stepLines = (logs: string) => logs.split('\n').filter(l => l.includes('[KAIJU-STEP]'));
 
 test('a step line carries tag, step, source, ms, ok and an end time, and parses back', async () => {
   const logs = await captureLogs(async () => { logStep({ step: 'nzb_fetch', source: 'NinjaCentral', ms: 412, title: 'Some.Movie.2024' }); });
   const lines = stepLines(logs);
   assert.equal(lines.length, 1);
-  assert.match(lines[0], /^\[KF-STEP\] \{"step":"nzb_fetch","source":"NinjaCentral","ms":412,"ok":true,/);
+  assert.match(lines[0], /^\[KAIJU-STEP\] \{"step":"nzb_fetch","source":"NinjaCentral","ms":412,"ok":true,/);
   const rec = parseStepLine(lines[0])!;
   assert.equal(rec.step, 'nzb_fetch');
   assert.equal(rec.source, 'NinjaCentral');
@@ -54,13 +54,13 @@ test('lines never carry an API key or a URL query', async () => {
   assert.doesNotMatch(logs, /apikey|https?:\/\//i);
 });
 
-test('parseStepLine ignores other log lines, and the step names are the agreed ones (health_batch went with the list-time check, #191; the play\'s two events came with #242; the list\'s steps with #249; the dev switch\'s search lines with #285; the video proxy\'s with #770)', () => {
+test('parseStepLine ignores other log lines, and the step names are the fixed ones', () => {
   assert.equal(parseStepLine('Searching x'), null);
   assert.deepEqual([...STEP_NAMES], ['indexer_page', 'play_check', 'nzb_fetch', 'unscramble', 'upload', 'import_wait', 'first_byte', 'played', 'play_failed',
     'list', 'list_filter', 'list_sort', 'list_build', 'regeneration_group', 'head_start', 'search', 'stream_reconnect', 'stream_end']);
 });
 
-test('timeStepSync logs once per call, also when the work throws, and passes the result through (#249)', async () => {
+test('timeStepSync logs once per call, also when the work throws, and passes the result through', async () => {
   let out = 0;
   const logs = await captureLogs(async () => {
     out = timeStepSync({ step: 'list_build' }, () => 7, n => ({ streams: n }));
@@ -71,7 +71,7 @@ test('timeStepSync logs once per call, also when the work throws, and passes the
   assert.deepEqual(recs.map(r => [r.step, r.ok, r.streams]), [['list_build', true, 7], ['head_start', false, undefined]]);
 });
 
-test('a play_failed line gives the reason without an address or a file path (#242)', async () => {
+test('a play_failed line gives the reason without an address or a file path', async () => {
   const err = new Error('NZB fetch failed for https://indexer.example/api?t=get&id=1&apikey=abc123 after 2 tries: /movies/Film.2160p/Film.mkv');
   const logs = await captureLogs(async () => { logPlayFailed('Film.2160p-GRP', 'Idx', err); });
   const rec = parseStepLine(stepLines(logs)[0])!;

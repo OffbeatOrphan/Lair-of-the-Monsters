@@ -1,4 +1,4 @@
-"""Tests for a signed "look here from now on" (#705, spec #574, "Looking"): the Version file's `place` moves where the Kaiju
+"""Tests for a signed "look here from now on": the Version file's `place` moves where the Kaiju
 Version Helper looks for Versions. Through the helper's run command, on test_looking.py's stand-ins.
     python3 -I -m unittest discover -s installer -p 'test_place.py'
 """
@@ -10,7 +10,7 @@ import time
 import unittest
 from unittest import mock
 
-import kaijuflow
+import codename_kaiju
 from test_looking import HELPERS, LIST, Looking
 
 NEW = 'https://api.example/repos/someone/new-home/releases'
@@ -19,7 +19,7 @@ NEWER = 'https://api.example/repos/someone/newer-home/releases'
 
 class Moving(Looking):
     def looks(self, place, number):
-        """The helper starts and looks once: KaijuFlow is told this place and this number."""
+        """The helper starts and looks once: Codename: Kaiju is told this place and this number."""
         self.laptop.asked.clear()
         said = self.run_helper()
         self.assertEqual((self.told()['place'], self.told()['version']), (place, number))
@@ -95,7 +95,7 @@ class TheMove(Moving):
         self.releases(self.release('0.1.2', says=NEW))
         self.releases(self.release('0.1.5', says=NEW), place=NEW)
         self.looks(LIST, '0.1.2')
-        path = self.put('etc/kaijuflow/place', NEWER)
+        path = self.put('etc/codename-kaiju/place', NEWER)
         os.chmod(path, 0o644)
         os.chmod(os.path.dirname(path), 0o755)
         self.releases(self.release('0.1.4', says=LIST), place=NEWER)
@@ -106,7 +106,7 @@ class TheMove(Moving):
 
 class NotReadyYet(Moving):
     """A new place takes over only once its list holds a signed Release of the number that named it, or a higher one. A
-    wrong address, or a repo not moved yet, then cuts no laptop off: the old place still answers for a Version that says
+    wrong address, or a repo not moved yet, then cuts no computer off: the old place still answers for a Version that says
     it right."""
 
     def setUp(self):
@@ -157,7 +157,7 @@ class NotReadyYet(Moving):
             return download(url, timeout, biggest)
         self.laptop.download = hangs
         self.releases(self.release('0.1.6', says=NEW))
-        with mock.patch.object(kaijuflow, 'LOOK_LIMIT', 2), mock.patch.object(self.laptop, 'now', time.monotonic):
+        with mock.patch.object(codename_kaiju, 'LOOK_LIMIT', 2), mock.patch.object(self.laptop, 'now', time.monotonic):
             self.run_helper()
         self.assertEqual((self.told()['place'], self.told()['version']), (LIST, '0.1.6'))
 

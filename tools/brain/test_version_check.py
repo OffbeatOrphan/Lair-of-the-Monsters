@@ -21,8 +21,8 @@ from test_settings import make_copies, tempdir
 
 NUMBER = '0.1.0-test.1'
 TAG = 'v' + NUMBER
-KF = 'ghcr.io/reyespascal/kaijuflow@sha256:' + '1' * 64
-OTHER_KF = 'ghcr.io/reyespascal/kaijuflow@sha256:' + '3' * 64
+KF = 'ghcr.io/offbeatorphan/codename-kaiju@sha256:' + '1' * 64
+OTHER_KF = 'ghcr.io/offbeatorphan/codename-kaiju@sha256:' + '3' * 64
 AM = 'ghcr.io/kipsilabs/altmount@sha256:' + '2' * 64
 OTHER_AM = 'ghcr.io/kipsilabs/altmount@sha256:' + '4' * 64
 VERSION_COMMIT = 'c' * 40
@@ -30,7 +30,7 @@ VERSION_COMMIT = 'c' * 40
 
 def version_file(**kw):
     """The Version file's JSON as 0.1.0's is (#558 and #559): number, commit and both images' fingerprints."""
-    return json.dumps({'version': NUMBER, 'commit': VERSION_COMMIT, 'kaijuflow': KF, 'altmount': AM, **kw})
+    return json.dumps({'version': NUMBER, 'commit': VERSION_COMMIT, 'codename_kaiju': KF, 'altmount': AM, **kw})
 
 
 def done(code=0, out='', err=''):
@@ -48,6 +48,7 @@ class FakeGitHub:
 
     def __call__(self, argv):
         verb, tag = argv[2], argv[3]
+        assert argv[argv.index('--repo') + 1] == 'OffbeatOrphan/Codename-Kaiju', argv  # the Releases are the public repo's (#757)
         rel = self.releases.get(tag)
         if rel is None:
             return done(1, err='release not found\n')
@@ -102,7 +103,7 @@ class VersionWorld(FakeWorld):
 
     def __init__(self, cfg, github=None, docker=None, **kw):
         super().__init__(cfg, **{'allowance': PLENTY, **kw})
-        self.github = github or FakeGitHub({TAG: {'draft': True, 'assets': {'kaijuflow-version.json': version_file()}}})
+        self.github = github or FakeGitHub({TAG: {'draft': True, 'assets': {'codename-kaiju-version.json': version_file()}}})
         self.docker = docker or FakeDocker(registry={KF: [KF]})
         self.commands = []
 
@@ -129,7 +130,7 @@ class VersionPreflightTest(unittest.TestCase):
     def test_a_version_file_naming_every_part_is_accepted_like_0_1_0s(self):
         part = 'sha256:' + 'c' * 64
         text = version_file(compose=part, helper=part, rescue=part, place='https://example.invalid/releases')
-        world = VersionWorld(self.cfg, github=FakeGitHub({TAG: {'draft': True, 'assets': {'kaijuflow-version.json': text}}}))
+        world = VersionWorld(self.cfg, github=FakeGitHub({TAG: {'draft': True, 'assets': {'codename-kaiju-version.json': text}}}))
         code, said = run_command(self.cfg, world)
         self.assertEqual(code, 0, said)
         self.assertIn(f'The test image is Version {NUMBER}', said)
@@ -151,7 +152,7 @@ class VersionPreflightTest(unittest.TestCase):
         for draft, said in ((True, 'draft'), (False, 'published')):
             with self.subTest(said):
                 world = VersionWorld(self.cfg, github=FakeGitHub({TAG: {'draft': draft, 'assets': {'notes.md': 'x'}}}))
-                self.assert_refused(world, f"Version {NUMBER}'s Release ({said}) holds no kaijuflow-version.json",
+                self.assert_refused(world, f"Version {NUMBER}'s Release ({said}) holds no codename-kaiju-version.json",
                                     'the publishing workflow')
 
     def test_gh_that_cannot_be_asked_is_refused_with_its_own_words(self):
@@ -166,13 +167,13 @@ class VersionPreflightTest(unittest.TestCase):
         for text, why in (('{not json', 'it is not JSON'),
                           (version_file(version='0.1.0-test.2'), 'it names Version 0.1.0-test.2'),
                           (version_file(commit='abc'), 'its commit is not a commit id'),
-                          (version_file(kaijuflow='ghcr.io/reyespascal/kaijuflow:0.1.0'),
-                           "its kaijuflow does not name an image by its fingerprint"),
-                          (json.dumps({'version': NUMBER, 'commit': VERSION_COMMIT, 'kaijuflow': KF}),
+                          (version_file(codename_kaiju='ghcr.io/offbeatorphan/codename-kaiju:0.1.0'),
+                           "its codename_kaiju does not name an image by its fingerprint"),
+                          (json.dumps({'version': NUMBER, 'commit': VERSION_COMMIT, 'codename_kaiju': KF}),
                            "its altmount does not name an image by its fingerprint")):
             with self.subTest(why):
-                world = VersionWorld(self.cfg, github=FakeGitHub({TAG: {'assets': {'kaijuflow-version.json': text}}}))
-                self.assert_refused(world, f"Version {NUMBER}'s kaijuflow-version.json cannot be used: {why}")
+                world = VersionWorld(self.cfg, github=FakeGitHub({TAG: {'assets': {'codename-kaiju-version.json': text}}}))
+                self.assert_refused(world, f"Version {NUMBER}'s codename-kaiju-version.json cannot be used: {why}")
                 self.assertEqual([c for c in world.commands if c[0] == 'docker'], [])
     def test_an_image_that_cannot_be_downloaded_is_refused_with_dockers_words(self):
         world = VersionWorld(self.cfg, docker=FakeDocker(images={'kaijuflow:test': []}))
@@ -203,7 +204,7 @@ class VersionPreflightTest(unittest.TestCase):
 
     def test_an_altmount_named_with_its_tag_and_fingerprint_is_the_one_with_that_fingerprint(self):
         tagged = 'ghcr.io/kipsilabs/altmount:v0.4.0@sha256:' + '2' * 64  # as the compose files name it (spec #554)
-        world = VersionWorld(self.cfg, github=FakeGitHub({TAG: {'assets': {'kaijuflow-version.json':
+        world = VersionWorld(self.cfg, github=FakeGitHub({TAG: {'assets': {'codename-kaiju-version.json':
                                                                            version_file(altmount=tagged)}}}))
         code, text = run_command(self.cfg, world)
         self.assertEqual(code, 0, text)
@@ -234,7 +235,7 @@ class VersionCheckWorld(CheckWorld):
     def __init__(self, cfg, github=None, docker=None, after_reset_altmount=None, **kw):
         super().__init__(**kw)
         self.cfg = cfg
-        self.github = github or FakeGitHub({TAG: {'draft': True, 'assets': {'kaijuflow-version.json': version_file()}}})
+        self.github = github or FakeGitHub({TAG: {'draft': True, 'assets': {'codename-kaiju-version.json': version_file()}}})
         self.docker = docker or FakeDocker(registry={KF: [KF]})
         self.after_reset_altmount = after_reset_altmount  # AltMount's fingerprints once the reset has started it again
         self.commands = []
@@ -266,7 +267,7 @@ class VersionCheckTest(unittest.TestCase):
         self.assertEqual(code, 0, out)
         self.assertIn(['docker', 'tag', KF, 'kaijuflow:test'], world.commands)
         meta = json.loads(read(os.path.join(self.folder, 'meta.json')))
-        self.assertEqual(meta['version'], {'version': NUMBER, 'commit': VERSION_COMMIT, 'kaijuflow': KF, 'altmount': AM})
+        self.assertEqual(meta['version'], {'version': NUMBER, 'commit': VERSION_COMMIT, 'codename_kaiju': KF, 'altmount': AM})
         self.assertEqual(meta['commit'], VERSION_COMMIT)  # the Version's commit, not a label of an image built here
         report = read(os.path.join(self.folder, 'report.md'))
         self.assertIn(f'Version {NUMBER}, commit {VERSION_COMMIT}: KaijuFlow {KF}, AltMount {AM}.', report)

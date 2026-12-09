@@ -13,13 +13,13 @@ if (!ROOT || !process.env.A4_RESULTS || !fs.existsSync(path.join(path.dirname(RO
   throw new Error('FAIL CLOSED: A4 gate sentinel or disposable root missing');
 }
 assert.deepEqual(Object.keys(os.networkInterfaces()), ['lo']);
-assert.match(ROOT, /kaijuflow-a4-[^/]+\/positive\/work$/);
+assert.match(ROOT, /codename-kaiju-a4-[^/]+\/positive\/work$/);
 const require = createRequire(path.join(ROOT, 'package.json'));
 const express = require('express');
 const cors = require('cors');
 const sdk = require('stremio-addon-sdk');
 const src = name => import(pathToFileURL(path.join(ROOT, 'dist', name)).href);
-const report = { schema_version: 1, gate: 'A4-ISO-000 PASS', source_commit: 'c83a3c733b6394eb140a1c0a1dc500010a9f22e5', environment: 'disposable netns/no non-loopback interface/no credentials', cases: [] };
+const report = { schema_version: 1, gate: 'A4-ISO-000 PASS', environment: 'disposable netns/no non-loopback interface/no credentials', cases: [] };
 let failures = 0;
 const record = (id, status, measurements, notes) => {
   report.cases.push({ id, status, measurements, notes });
@@ -87,7 +87,7 @@ try {
   assert.ok(manifestKey,'auth fixture required');
   const { addonBuilder, getRouter } = sdk;
   const builder=new addonBuilder({
-    id:'org.kaijuflow.a4.fixture', version:'0.0.1', name:'A4 Synthetic',
+    id:'org.codenamekaiju.a4.fixture', version:'0.0.1', name:'A4 Synthetic',
     description:'Disposable Stremio fixture', resources:['stream'], types:['movie'],
     catalogs:[], idPrefixes:['tt']
   });
@@ -121,8 +121,6 @@ try {
   } finally { await s.close(); }
 } catch(e) { record('A4-SDK-002','fail',{error:String(e)},'SDK routing fixture failed, or manifest key setup unavailable'); }
 
-// A4-DELETE-003 and A4-DELETEALL-007 (library delete routes) were removed with NzbDAV (#188).
-
 try {
   const { createSettingsRoutes } = await src('routes/settings.js');
   const app=express();
@@ -135,7 +133,7 @@ try {
   }));
   const s=await serve(app);
   try {
-    // A page's setting (spec #323's reduced settings shape: the Results settings and the Head start only).
+    // A page's setting (the reduced settings shape: the Results settings and the Head start only).
     const one=await request(s.port,'/api/settings',jsonReq('PUT',{entryStyle:'compact'},jwt));
     assert.equal(one.status,200);
     assert.equal(one.json?.entryStyle,'compact');
@@ -466,7 +464,7 @@ try {
 
 
 try {
-  // Original indexer router (POST and GET; the rest went with the old app, #341) with in-memory dependencies.
+  // Original indexer router (POST and GET; the rest was removed) with in-memory dependencies.
   // No proxyFetch or caps call is allowed to reach an external host.
   const { createIndexerRoutes } = await src('routes/indexers.js');
   let indexers=[];

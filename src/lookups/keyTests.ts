@@ -1,5 +1,5 @@
 /**
- * The title lookups' keys (#327): TMDB's and TVDB's, tested before they are saved, with the result said in words.
+ * The title lookups' keys: TMDB's and TVDB's, tested before they are saved, with the result said in words.
  *
  * TMDB takes either credential: the long "API Read Access Token" (starts with `eyJ`) as a Bearer token, or the short
  * v3 "API Key" as `api_key` (the same rule as idResolver's). TVDB's v4 login takes the key as `apikey` and, for a
@@ -20,7 +20,7 @@ export interface KeyTest { ok: boolean; message: string }
 const unreachable = (who: string, e: unknown) => {
   const cause = (e as { cause?: { code?: string } })?.cause?.code;
   const why = (e as Error)?.name === 'TimeoutError' ? 'no answer in 10 seconds' : cause ?? (e as Error)?.message ?? 'no answer';
-  return `Couldn't reach ${who} (${why}). Check this KaijuFlow can reach the internet, then try again.`;
+  return `Couldn't reach ${who} (${why}). Check Codename: Kaiju can reach the internet, then try again.`;
 };
 
 export async function testTmdbKey(key: string): Promise<KeyTest> {

@@ -1,4 +1,4 @@
-// Why "Try it and install" is still locked (#328, spec #323 story 14), in words: the first required part of Connect
+// Why "Try it and install" is still locked, in words: the first required part of Connect
 // that has not passed, in Connect's order. Null once Install is unlocked.
 import type { SetupState } from './useSetupState';
 

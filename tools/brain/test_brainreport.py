@@ -976,7 +976,7 @@ def best_visit(name, **extra):
 
 class BestPressFixtureTest(unittest.TestCase):
     """A Best press after its Head start (#206), from KaijuFlow's own log: captured from the Play-time check Parity suite
-    (tests/integration/parity/play-time-scenarios.mjs, play-entry-press-log-lines-the-brain-tools-read) on step-lines-242, real
+    (tests/integration/parity/play-time-scenarios.mjs, play-entry-press-log-lines-a-log-reader-reads) on step-lines-242, real
     KaijuFlow with fakes for indexer, news server and AltMount. The first Source is dead, the second plays, the third is
     healthy and never prepared (#192)."""
     DEAD, OK, OTHER = (f'KaijuFlow.PlayTime.{t}.2026.2160p.WEB-DL.H265-GRP' for t in ('log-dead', 'log-ok', 'log-backup'))
@@ -1027,7 +1027,7 @@ class BestPressFixtureTest(unittest.TestCase):
 
 class HeadStartRefusalFixtureTest(unittest.TestCase):
     """A refusal during a Head start (#206), from KaijuFlow's own log: captured from the same Parity suite
-    (head-start-refusal-log-lines-the-brain-tools-read). AltMount refuses the top pick before the press (its play_failed
+    (head-start-refusal-log-lines-a-log-reader-reads). AltMount refuses the top pick before the press (its play_failed
     line), the Head start prepares the next one, and the press plays it (its played line): a Regeneration, counted as a
     press-started one is (spec #183: played, with its extra seconds). The fake AltMount writes no log, so the visit's two imports are given as AltMount's reader gives
     them (altmount_imports, tested on its own capture)."""
@@ -1069,7 +1069,7 @@ class HeadStartRefusalFixtureTest(unittest.TestCase):
 
 class FailedPressFixtureTest(unittest.TestCase):
     """A failed press of Best, from KaijuFlow's own log: captured from the same Parity suite
-    (failed-play-entry-press-log-lines-the-brain-tools-read). Its one Source is checked healthy, AltMount answers 400 at the
+    (failed-play-entry-press-log-lines-a-log-reader-reads). Its one Source is checked healthy, AltMount answers 400 at the
     first byte, and the press shows the failure video."""
     TOP = 'KaijuFlow.PlayTime.fbf-400.2026.2160p.WEB-DL.H265-GRP'
 

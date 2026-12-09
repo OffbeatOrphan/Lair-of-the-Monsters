@@ -2,7 +2,7 @@
 
 The command runs as the lead runs it, with stand-ins around it in a throwaway folder: `gh` (a Release is a folder), the blank
 machine (`~/kf-test-machine`, whose `ssh` runs the line here, with a root folder, a home folder, `docker`, `apt-get`, `sudo`
-and `systemctl` of the test's own), and an older Version (OLDER) whose program installs a KaijuFlow and a Kaiju Version Helper
+and `systemctl` of the test's own), and an older Version (OLDER) whose program installs a Codename: Kaiju and a Kaiju Version Helper
 that go by spec #574's fixed forms. No machine is started, and every key is a throwaway.
     python3 -I -m unittest discover -s tools/brain -p 'test_versiontest.py'
 """
@@ -20,20 +20,21 @@ import urllib.error
 import urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-INSTALLER = os.path.normpath(os.path.join(HERE, '..', '..', 'installer'))
-sys.path.insert(0, INSTALLER)
+REPO = os.path.dirname(os.path.dirname(HERE))
+sys.path[:0] = [HERE, os.path.join(REPO, 'release'), os.path.join(REPO, 'installer')]
 import test_signature  # noqa: E402  its throwaway keys
 import versionfile  # noqa: E402
+from test_cleansearch import stand_in_home, stand_in_search  # noqa: E402  the clean test, which `attach` asks (#754)
 
 ALTMOUNT = 'ghcr.io/kipsilabs/altmount:v0.4.0@sha256:' + 'b' * 64
 
 GH = '''#!/usr/bin/python3 -I
 import fnmatch, json, os, shutil, sys
 args, top = sys.argv[1:], os.environ['T'] + '/releases'
-assert args[args.index('--repo') + 1] == 'ReyesPascal/KaijuFlow', args
+assert args[args.index('--repo') + 1] == 'OffbeatOrphan/Codename-Kaiju', args
 def about(tag):
     with open(f'{top}/{tag}/.about') as f:
-        return {'tagName': tag, **json.load(f)}
+        return {'tagName': tag, 'assets': [{'name': n, 'label': ''} for n in os.listdir(f'{top}/{tag}') if n[0] != '.'], **json.load(f)}
 def fields(release):
     return {k: release[k] for k in args[args.index('--json') + 1].split(',')}
 if args[:2] == ['release', 'list']:
@@ -46,7 +47,8 @@ if not os.path.isdir(folder):
 if args[:2] == ['release', 'view']:
     print(json.dumps(fields(about(args[2]))))
 elif args[:2] == ['release', 'download']:
-    names = [n for n in os.listdir(folder) if fnmatch.fnmatch(n, args[args.index('--pattern') + 1])]
+    pattern = args[args.index('--pattern') + 1] if '--pattern' in args else '*'
+    names = [n for n in os.listdir(folder) if n[0] != '.' and fnmatch.fnmatch(n, pattern)]
     if not names:
         sys.exit('no assets match the file pattern')
     for name in names:
@@ -114,16 +116,16 @@ elif args[:2] != ['ps', '-a']:
     sys.exit(f'a docker command the stand-in does not know: {args}')
 '''}
 
-# An older Version's program: `install <tag>` sets up a KaijuFlow (a login, kept in config/) and starts a helper that looks
-# at the Releases list once, takes a request, and updates to the Version it found, or goes back, after which KaijuFlow's one
+# An older Version's program: `install <tag>` sets up a Codename: Kaiju (a login, kept in config/) and starts a helper that looks
+# at the Releases list once, takes a request, and updates to the Version it found, or goes back, after which Codename: Kaiju's one
 # more try comes, as in #579. $T/fault names what it does wrong.
 OLDER = '''
 import contextlib, hashlib, http.server, json, os, pwd, shutil, subprocess, sys, tempfile, threading, time, urllib.request
 ROOT, T = os.environ['KF_STAND_IN_ROOT'], os.environ['T']
 HOME = ROOT + pwd.getpwnam(os.environ['SUDO_USER']).pw_dir
-FOLDER, CONFIG, PLACE = HOME + '/kaijuflow', HOME + '/kaijuflow/config', ROOT + '/usr/local/lib/kaijuflow'
+FOLDER, CONFIG, PLACE = HOME + '/codename-kaiju', HOME + '/codename-kaiju/config', ROOT + '/usr/local/lib/codename-kaiju'
 fault = open(T + '/fault').read() if os.path.exists(T + '/fault') else ''
-OWN = json.load(open(f'{T}/releases/{sys.argv[2]}/kaijuflow-version.json'))
+OWN = json.load(open(f'{T}/releases/{sys.argv[2]}/codename-kaiju-version.json'))
 
 def put(path, data):
     os.makedirs(os.path.dirname(path), exist_ok=True)
@@ -132,17 +134,17 @@ def put(path, data):
     os.replace(path + '.new', path)
 
 def run(version):
-    for part in ('kaijuflow', 'altmount'):
+    for part in ('codename_kaiju', 'altmount'):
         put(f'{ROOT}/containers/{part}', version[part].encode())
 
 def running():
-    return os.path.exists(ROOT + '/containers/kaijuflow')
+    return os.path.exists(ROOT + '/containers/codename_kaiju')
 
 def fetch(url):
     with urllib.request.urlopen(url, timeout=10) as r:
         return r.read()
 
-class KaijuFlow(http.server.BaseHTTPRequestHandler):
+class App(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
         self.send_response(200 if running() else 503); self.end_headers()
     def do_POST(self):
@@ -160,17 +162,17 @@ class KaijuFlow(http.server.BaseHTTPRequestHandler):
 
 def newest():
     """The signed Release in the list: (its Version file, its helper, its rescue program)."""
-    place = ROOT + '/etc/kaijuflow/place'
+    place = ROOT + '/etc/codename-kaiju/place'
     release, = json.loads(fetch(open(place).read().strip()))
     assert release['draft'] is False and release['prerelease'] is ('-test.' in release['tag_name']), release
     files = {a['name']: a['browser_download_url'] for a in release['assets']}
     with tempfile.TemporaryDirectory() as d:
-        for name in ('kaijuflow-version.json', 'kaijuflow-version.json.sig', 'rescue.py'):
+        for name in ('codename-kaiju-version.json', 'codename-kaiju-version.json.sig', 'rescue.py'):
             put(f'{d}/{name}', fetch(files[name]))
-        subprocess.run([sys.executable, '-I', d + '/rescue.py', 'check', d + '/kaijuflow-version.json', d + '/kaijuflow-version.json.sig'], check=True)
-        version, rescue = json.load(open(d + '/kaijuflow-version.json')), open(d + '/rescue.py', 'rb').read()
+        subprocess.run([sys.executable, '-I', d + '/rescue.py', 'check', d + '/codename-kaiju-version.json', d + '/codename-kaiju-version.json.sig'], check=True)
+        version, rescue = json.load(open(d + '/codename-kaiju-version.json')), open(d + '/rescue.py', 'rb').read()
     put(CONFIG + '/newest-version.json', {'version': version['version'], 'notes': release['body']})
-    return version, fetch(files['kaijuflow.py']), rescue
+    return version, fetch(files['codename_kaiju.py']), rescue
 
 def update(version, helper, rescue, again):
     def result(state, failed=''):
@@ -179,7 +181,7 @@ def update(version, helper, rescue, again):
     result('updating')
     if fault == 'nothing changed' or fault == 'second try' and not again:
         return result('nothing changed', 'the download failed')
-    os.remove(ROOT + '/containers/kaijuflow')
+    os.remove(ROOT + '/containers/codename_kaiju')
     copy = f"{FOLDER}/copies/2026-12-06-12000{int(again)}-{OWN['version']}"
     for part in ('config', 'altmount'):
         shutil.copytree(f'{FOLDER}/{part}', f'{copy}/{part}')
@@ -187,7 +189,7 @@ def update(version, helper, rescue, again):
     time.sleep(1.5)  # its check
     if running() or fault == 'failure not seen':
         if fault != 'old helper stays':
-            put(PLACE + '/kaijuflow.py', helper)
+            put(PLACE + '/codename_kaiju.py', helper)
         if fault != 'old rescue program stays':
             put(PLACE + '/rescue.py', rescue)
         if fault == 'settings lost':
@@ -198,12 +200,12 @@ def update(version, helper, rescue, again):
             for name in os.listdir(f'{copy}/{part}'):
                 shutil.copy(f'{copy}/{part}/{name}', f'{FOLDER}/{part}/{name}')
     run(OWN)
-    result('went back', 'KaijuFlow did not answer')
+    result('went back', 'Codename: Kaiju did not answer')
 
-def helper_and_kaijuflow():
-    server = http.server.ThreadingHTTPServer(('127.0.0.1', 0), KaijuFlow)
+def helper_and_app():
+    server = http.server.ThreadingHTTPServer(('127.0.0.1', 0), App)
     threading.Thread(target=server.serve_forever, daemon=True).start()
-    put(FOLDER + '/.env', f'KAIJUFLOW_PORT={server.server_port}\\n'.encode())
+    put(FOLDER + '/.env', f'CODENAME_KAIJU_PORT={server.server_port}\\n'.encode())
     found = None
     with contextlib.suppress(Exception):
         found = newest()
@@ -227,7 +229,7 @@ if fault == 'no install':
     sys.exit('Could not download')
 for part in ('config', 'altmount'):
     os.makedirs(f'{FOLDER}/{part}')
-put(PLACE + '/kaijuflow.py', open(__file__, 'rb').read())
+put(PLACE + '/codename_kaiju.py', open(__file__, 'rb').read())
 put(PLACE + '/rescue.py', open(f'{T}/releases/{sys.argv[2]}/rescue.py', 'rb').read())
 run(OWN)
 if os.fork() == 0:
@@ -235,7 +237,7 @@ if os.fork() == 0:
     with open(T + '/older.log', 'a') as log:
         for fd in (1, 2):
             os.dup2(log.fileno(), fd)
-    helper_and_kaijuflow()
+    helper_and_app()
 while not os.path.exists(FOLDER + '/.env'):
     time.sleep(0.05)
 '''
@@ -247,10 +249,13 @@ class VersionTestCase(unittest.TestCase):
         self.addCleanup(shutil.rmtree, self.top, True)
         self.addCleanup(self.end_programs)
         self.home = self.path('home')
-        for folder in ('home/kf-test-machine', 'releases', 'bin', 'inside', 'repo/tools/brain', 'repo/installer'):
+        for folder in ('home/kf-test-machine', 'releases', 'bin', 'inside', 'repo/tools/brain', 'repo/installer', 'repo/release'):
             os.makedirs(self.path(folder))
-        for name in ('signversion.py', 'versionfile.py', 'versiontest.py', 'versiontest_inside.py'):
+        shutil.copy(os.path.join(REPO, 'release', 'versionfile.py'), self.path('repo/release'))
+        for name in ('signversion.py', 'versiontest.py', 'versiontest_inside.py'):
             shutil.copy(os.path.join(HERE, name), self.path('repo/tools/brain'))
+        stand_in_search(self.path('repo'))
+        stand_in_home(self.home)
         self.key = test_signature.ThrowawayKey()
         self.rescue = test_signature.rescue_program(self.key.public)
         self.write('repo/installer/rescue.py', self.rescue)
@@ -282,8 +287,8 @@ class VersionTestCase(unittest.TestCase):
         tag = 'v' + number
         os.makedirs(self.path(f'releases/{tag}'))
         self.write(f'releases/{tag}/.about', json.dumps({
-            'isDraft': draft, 'isPrerelease': '-test.' in number, 'name': f'KaijuFlow {number}', 'body': f'What {number} changes'}))
-        files = {'docker-compose.yml': f'# {number}', 'kaijuflow.py': f'# {number}\n{OLDER}', 'rescue.py': f'{self.rescue}# {number}\n'}
+            'isDraft': draft, 'isPrerelease': '-test.' in number, 'name': f'Codename: Kaiju {number}', 'body': f'What {number} changes'}))
+        files = {'docker-compose.yml': f'# {number}', 'codename_kaiju.py': f'# {number}\n{OLDER}', 'rescue.py': f'{self.rescue}# {number}\n'}
         for name, text in files.items():
             self.write(f'releases/{tag}/{name}', text)
         image = image or hashlib.sha256(number.encode()).hexdigest()
@@ -468,7 +473,7 @@ class StandInTest(VersionTestCase):
     """`versiontest.py stand-in`: the list alone, for #582's unsigned and changed files."""
 
     def listed(self):
-        with open(self.path('machine/etc/kaijuflow/place')) as f:
+        with open(self.path('machine/etc/codename-kaiju/place')) as f:
             self.place = f.read().strip()
         with urllib.request.urlopen(self.place) as r:
             release, = json.load(r)
@@ -481,9 +486,9 @@ class StandInTest(VersionTestCase):
     def test_a_release_is_served_whole_unsigned_or_changed(self):
         draft = self.signed_draft('0.1.1-test.2')
         self.write('releases/v0.1.1-test.2/.about', json.dumps({
-            'isDraft': False, 'isPrerelease': True, 'name': 'KaijuFlow 0.1.1-test.2', 'body': 'What it changes'}))
+            'isDraft': False, 'isPrerelease': True, 'name': 'Codename: Kaiju 0.1.1-test.2', 'body': 'What it changes'}))
         right = {}
-        for name in ('docker-compose.yml', 'kaijuflow.py', 'rescue.py', versionfile.FILE):
+        for name in ('docker-compose.yml', 'codename_kaiju.py', 'rescue.py', versionfile.FILE):
             with open(os.path.join(draft, name), 'rb') as f:
                 right[name] = f.read()
         with open(os.path.join(self.kept('0.1.1-test.2'), versionfile.FILE + '.sig'), 'rb') as f:
@@ -496,7 +501,7 @@ class StandInTest(VersionTestCase):
         self.assertEqual(files, {**right, **signature})
         self.assertEqual((release['tag_name'], release['draft'], release['prerelease'], release['body']),
                          ('v0.1.1-test.2', False, True, 'What it changes'))
-        self.assertEqual(self.calls('systemctl'), ['systemctl restart kaijuflow-helper.service'])
+        self.assertEqual(self.calls('systemctl'), ['systemctl restart codename-kaiju-helper.service'])
         with urllib.request.urlopen(self.place + '?per_page=100&page=2') as r:
             self.assertEqual(json.load(r), [])
         for path in ('/download/v0.1.1-test.2/none', '/download/v0.1.1-test.2/.about.json', '/download/../plan.json'):

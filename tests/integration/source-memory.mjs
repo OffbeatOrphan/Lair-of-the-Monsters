@@ -1,4 +1,4 @@
-// The Source memory (GLOSSARY: Source memory, #247): ready and dead Sources remembered and recalled through its two
+// The Source memory: ready and dead Sources remembered and recalled through its two
 // operations, remember(outcome) and recall(Source, play context). No caller composes a key, so a Source remembered
 // as one play makes it is found again as another play asks for it, for every episode, dated or not.
 // Real config and Source memory; nothing else runs. The saved files are written in the previous build's layout.
@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 const root = process.env.A4_APP_ROOT, output = process.env.INTEGRATION_RESULTS;
 assert.ok(root && output && fs.existsSync(root + '/../app-import.started'));
-assert.match(root, /kaijuflow-a4-[^/]+\/positive\/work$/);
+assert.match(root, /codename-kaiju-a4-[^/]+\/positive\/work$/);
 assert.deepEqual(Object.keys(os.networkInterfaces()), ['lo']);
 const load = p => import(root + '/dist/' + p + '.js');
 const report = { id: 'INT-SOURCE-MEMORY-001', boundaries: ['Source memory only: no Backend, indexer or player', 'Saved ready and dead files written as the previous build wrote them'], results: [] };
@@ -24,7 +24,7 @@ const saved = {
   episode: { nzbUrl: 'http://127.0.0.1:1/api?t=get&id=saved-s01e01', title: 'The.Witcher.S01E01.2160p.NF.WEB-DL.H265-GRP' },
   dead: { nzbUrl: 'http://127.0.0.1:1/api?t=get&id=saved-dead', title: 'The.Witcher.S01.1080p.WEB.H264-BAD' },
   deadEpisode: { nzbUrl: 'http://127.0.0.1:1/api?t=get&id=saved-dead-e01', title: 'The.Witcher.S01.720p.WEB.H264-PACK' },
-  // Round 2 review of #239, memory-2: marks an earlier build wrote when the indexer answered a grab with a refusal payload.
+  // Marks an earlier build wrote when the indexer answered a grab with a refusal payload.
   refused: { nzbUrl: 'http://127.0.0.1:1/api?t=get&id=saved-refused', title: 'Saved.Movie.2026.2160p.WEB-DL.H265-LIMIT' },
   refusedEpisode: { nzbUrl: 'http://127.0.0.1:1/api?t=get&id=saved-refused-e01', title: 'The.Witcher.S01E01.1080p.WEB.H264-LIMIT' },
 };
@@ -64,7 +64,7 @@ try {
     assert.equal(recall(saved.deadEpisode, witcher(2)).dead, undefined, 'dead for S01E01 only');
   });
 
-  // Round 2 review of #239, memory-2: ADR 0004 sorts an error payload with any code but 300
+  // An error payload with any code but 300 is sorted
   // as a refusal, the Source kept. A mark an earlier build wrote for one is dropped when the memory loads, so the
   // Source is back in lists and Walks.
   await scenario('a-dead-mark-an-earlier-build-wrote-for-a-refusal-payload-is-dropped-on-load', () => {
@@ -94,7 +94,7 @@ try {
     assert.equal(recall(pack, witcher(6)).dead?.message, 'Import failed');
   });
 
-  // Fixed limits (#334): a ready Source is remembered for 3 days, and a dead mark, a timed-out play's too, has no end
+  // Fixed limits: a ready Source is remembered for 3 days, and a dead mark, a timed-out play's too, has no end
   // time (the 50 MB storage limit bounds the marks). There is no setting for either.
   await scenario('a-ready-source-is-kept-3-days-and-a-dead-mark-a-timed-out-one-too-has-no-end-time', () => {
     const DAYS_3 = 3 * 24 * 3600 * 1000;

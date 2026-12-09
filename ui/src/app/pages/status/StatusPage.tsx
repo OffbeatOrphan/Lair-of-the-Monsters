@@ -1,5 +1,5 @@
-// The Status page (spec #323, #329; prototype K): the verdict strip with its one action, then Connections and Recent
-// plays in the main column, and Today and This KaijuFlow in the rail, each rail block level with the main block beside
+// The Status page: the verdict strip with its one action, then Connections and Recent
+// plays in the main column, and Today and Codename: Kaiju in the rail, each rail block level with the main block beside
 // it. Below 1280px everything is one column (a phone opens on Status). Loading, signed out and error each say in words
 // what is going on.
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
@@ -67,13 +67,13 @@ function Strip({ verdict, checking, onCheck }: { verdict: Verdict | 'loading' | 
   } else if ('error' in verdict) {
     if (verdict.error.message === SETUP_REQUIRED) {
       tone = 'warn';
-      text = 'KaijuFlow is not set up yet.';
+      text = 'Codename: Kaiju is not set up yet.';
       reason = 'Three short steps: create a login, connect, then install.';
       action = <Link to="/setup/login" className={primary}>Start setup</Link>;
     } else if (verdict.error.signedOut) {
       tone = 'warn';
       text = 'Sign in to see Status.';
-      reason = 'Status shows this KaijuFlow\'s connections and plays to its login only.';
+      reason = 'Status shows Codename: Kaiju\'s connections and plays to its login only.';
     } else {
       tone = 'danger';
       text = 'Status could not be loaded.';
@@ -171,7 +171,7 @@ function Connections({ data, now, checking, onCheck }: { data: StatusData | null
 
 function playDetail(p: PlayRecord): string {
   if (p.result === 'failed') return p.reason || 'No Source in the list could play';
-  // The title is the release name when KaijuFlow did not know the title's own name: then only where it came from.
+  // The title is the release name when Codename: Kaiju did not know the title's own name: then only where it came from.
   const what = p.release && p.release !== p.title ? p.release : '';
   const from = [what, p.indexer ? `${what ? 'from' : 'From'} ${p.indexer}` : ''].filter(Boolean).join(' ') || 'Played';
   return p.failedSources ? `${from}, after ${p.failedSources} Source${p.failedSources === 1 ? '' : 's'} failed` : from;
@@ -187,7 +187,7 @@ function RecentPlays({ data, now }: { data: StatusData | null; now: number }) {
           <StateLine tone="checking">Loading plays…</StateLine>
         </p>
       ) : plays.length === 0 ? (
-        <p className={cn(row, 'm-0 flex items-center text-text-muted')}>Nothing played yet. Choose KaijuFlow in your player to play a title.</p>
+        <p className={cn(row, 'm-0 flex items-center text-text-muted')}>Nothing played yet. Choose Pulse Hunt in your player to play a title.</p>
       ) : (
         <ol className={list}>
           {plays.map((p) => (
@@ -247,7 +247,7 @@ function Today({ data }: { data: StatusData | null }) {
   );
 }
 
-function ThisKaijuFlow({ version }: { version: string | null }) {
+function ThisApp({ version }: { version: string | null }) {
   const [clear, setClear] = useState<{ phase: 'idle' } | { phase: 'busy' } | { phase: 'done'; ok: boolean; text: string }>({ phase: 'idle' });
   const run = async () => {
     setClear({ phase: 'busy' });
@@ -259,7 +259,7 @@ function ThisKaijuFlow({ version }: { version: string | null }) {
     }
   };
   return (
-    <Block title="This KaijuFlow" className="xl:col-start-2 xl:row-start-2">
+    <Block title="Codename: Kaiju" className="xl:col-start-2 xl:row-start-2">
       <ul className={list}>
         <li className={railRow}>
           <Two top={<>Version <span className="tabular-nums">{version ?? '…'}</span></>} />
@@ -327,7 +327,7 @@ export function StatusPage() {
       <Strip verdict={verdict} checking={checking} onCheck={recheck} />
       {status === 'authenticated' && <TvLinkWarning />}
       {load.phase === 'failed' && load.error.signedOut && status !== 'setup_required' && (
-        <Block title="Sign in" note="The login made when KaijuFlow was set up" className="max-w-[640px]">
+        <Block title="Sign in" note="The login made when Codename: Kaiju was set up" className="max-w-[640px]">
           <SignInForm />
         </Block>
       )}
@@ -336,7 +336,7 @@ export function StatusPage() {
           <Connections data={data} now={now} checking={checking} onCheck={recheck} />
           <RecentPlays data={data} now={now} />
           <Today data={data} />
-          <ThisKaijuFlow version={data?.version ?? null} />
+          <ThisApp version={data?.version ?? null} />
         </div>
       )}
     </div>

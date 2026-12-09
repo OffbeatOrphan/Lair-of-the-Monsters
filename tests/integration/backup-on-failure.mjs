@@ -1,5 +1,4 @@
-// The backups asked when every sure Source fails (GLOSSARY: Backup indexer; spec #530, #537, ADR 0014's note of
-// 2026-12-03): a title whose backup indexers Kaiju Search did not need, because the others found a sure Source, asks them
+// The backups asked when every sure Source fails: a title whose backup indexers Kaiju Search did not need, because the others found a sure Source, asks them
 // once all the same when every sure Source of its hunt has failed, and their sure Sources are hunted before the list's
 // maybes. Tested through the stream list for a title in the play-time world (parity/play-time-world.mjs), a press of
 // Pulse Hunt on it and a clicked list entry; the fake indexers record what they were asked, and the fake news server
@@ -12,12 +11,12 @@ import { createPlayTimeWorld, PLAY_TIME_BOUNDARIES } from './parity/play-time-wo
 import { assertBytes } from './parity/bytes.mjs';
 import { filmOffers, withIndexers, parity, caught, listed, plays, playEntryPlays, isPlayEntry, entryTitle } from './parity/backups.mjs';
 const root = process.env.A4_APP_ROOT, output = process.env.INTEGRATION_RESULTS;
-// The first-Source switch (#192) at 2 s instead of 25 s, so a clicked Source still warming fits the suite's time. A
-// tuning number: it works with the dev switch on (#556), which `caught` turns on for each play.
+// The first-Source switch at 2 s instead of 25 s, so a clicked Source still warming fits the suite's time. A
+// tuning number: it works with the dev switch on, which `caught` turns on for each play.
 const SWITCH_MS = 2000;
 process.env.PLAY_FIRST_SOURCE_SWITCH_MS = String(SWITCH_MS);
 assert.ok(root && output && fs.existsSync(root + '/../app-import.started'));
-assert.match(root, /kaijuflow-a4-[^/]+\/positive\/work$/);
+assert.match(root, /codename-kaiju-a4-[^/]+\/positive\/work$/);
 assert.deepEqual(Object.keys(os.networkInterfaces()), ['lo']);
 const report = { id: 'INT-BACKUP-ON-FAILURE-001', backend: 'altmount', boundaries: PLAY_TIME_BOUNDARIES };
 const servers = [];
@@ -66,7 +65,7 @@ const CAPS = '<?xml version="1.0" encoding="UTF-8"?><caps><searching><search ava
 
 const scenarios = [
   {
-    // A check's order (rules.md "KaijuFlow is tested in a check's order"): KaijuFlow is up, its startup's caps fetch
+    // A real start's order: Codename: Kaiju is up, its startup's caps fetch
     // done, before the backup's stand-in answers. Then the list keeps the first indexer's two sure Sources, so the
     // backup is not needed; both fail their Health check in the Head start's hunt, and the backup is asked once, for
     // the sure Source a press of Pulse Hunt plays rather than the first indexer's maybe.
@@ -168,7 +167,7 @@ const scenarios = [
     },
   },
   {
-    // A clicked list entry hunts on alone (#255; Pulse Hunt's Head start off): down the list from the entry, its two sure
+    // A clicked list entry hunts on alone (Pulse Hunt's Head start off): down the list from the entry, its two sure
     // Sources fail, and before the maybe the backup is asked; its sure Source plays.
     name: "a clicked entry's hunt asks the backup when every sure Source failed, and plays its sure Source",
     run: w => {
@@ -186,7 +185,7 @@ const scenarios = [
     },
   },
   {
-    // Story 24: the backup fails (an error answer) or times out (no answer within its own timeout, 2 s here): the hunt
+    // The backup fails (an error answer) or times out (no answer within its own timeout, 2 s here): the hunt
     // goes on to the maybe, which plays.
     name: 'the backup fails, or times out: the maybe plays',
     run: async w => {
@@ -204,7 +203,7 @@ const scenarios = [
     },
   },
   {
-    // Story 18: the backup is asked the same ingredients Kaiju Search asked the others for the list (the IMDb id and the
+    // The backup is asked the same ingredients Kaiju Search asked the others for the list (the IMDb id and the
     // name), not only by IMDb id.
     name: 'the backup is asked the same ingredients the first indexer was asked',
     run: w => {
@@ -226,7 +225,7 @@ const scenarios = [
     },
   },
   {
-    // Story 27: the backup answers with its own copy of a Release the list already holds (on the first indexer), whose
+    // The backup answers with its own copy of a Release the list already holds (on the first indexer), whose
     // Health check failed, and with a new sure Source. The copy joins the Release and is not hunted again; the new one
     // plays. Through a press of Pulse Hunt (the Walk) and a clicked entry (its walk-on).
     name: "a backup's copy of a Release the list holds is not hunted twice",
@@ -251,10 +250,10 @@ const scenarios = [
     },
   },
   {
-    // A clicked entry's hunt whose clicked sure Source is still warming (the first-Source switch left it preparing,
-    // #192) when the hunt reaches its last sure Source: no sure Source has failed it yet, so the backup waits. The
+    // A clicked entry's hunt whose clicked sure Source is still warming (the first-Source switch left it
+    // preparing) when the hunt reaches its last sure Source: no sure Source has failed it yet, so the backup waits. The
     // warming one then fails its Health check: now every sure Source has failed, and the backup is asked before the
-    // maybe; its sure Source plays (#530 review, spec finding 6).
+    // maybe; its sure Source plays.
     name: "a clicked entry's hunt asks the backup when its warming sure Source then fails, and plays the backup's sure Source",
     run: w => {
       const { id, first: [clicked], backup: [sure] } = offerFilm(w, 'warming', failingFirst('warming'), [{ tag: 'warming-backup' }]);

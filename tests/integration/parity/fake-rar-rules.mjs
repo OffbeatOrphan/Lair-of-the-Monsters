@@ -1,15 +1,14 @@
-// What the fake Backends need to know about an uploaded NZB (#44).
-// rarVolumeCheck copies real AltMount v0.4.0's two RAR volume rules, checked on
-// 1338 (2026-11-09): Interstellar NOSiViD named .10-.103 failed ("missing"
-// .00-.09), queue item `renametest` (part01..part94 in name order) failed with
-// "bad volume number", queue item `ordertest` (part01..part94 in real volume
-// order) was streamable.
+// What the fake Backends need to know about an uploaded NZB.
+// rarVolumeCheck copies real AltMount v0.4.0's two RAR volume rules, checked on a
+// real one: a set named .10-.103 failed ("missing" .00-.09), a
+// set named part01..part94 in name order failed with "bad volume number", and
+// the same set named in its real volume order was streamable.
 
 const unescape = s => s.replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
 
-/** Which registered Source an NZB is: its kf-tag meta, else its first subject. */
+/** Which registered Source an NZB is: its source-tag meta, else its first subject. */
 export function nzbTag(nzbText) {
-  return /<meta type="kf-tag">([^<]+)<\/meta>/.exec(nzbText)?.[1] ?? /subject="([^"]+)"/.exec(nzbText)?.[1];
+  return /<meta type="source-tag">([^<]+)<\/meta>/.exec(nzbText)?.[1] ?? /subject="([^"]+)"/.exec(nzbText)?.[1];
 }
 
 function files(nzbText) {

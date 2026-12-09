@@ -1,6 +1,6 @@
-"""Tests for the Version's files at the install (#575, spec #574, ADR 0017): the install line downloads the Version file,
+"""Tests for the Version's files at the install: the install line downloads the Version file,
 the compose file and the rescue program, holds them and itself against the Version file's fingerprints before anything
-changes, and keeps them. Driven as test_install.py drives it, on its stand-in laptop.
+changes, and keeps them. Driven as test_install.py drives it, on its stand-in computer.
     python3 -I -m unittest discover -s installer -p 'test_version_files.py'
 """
 import json
@@ -11,11 +11,11 @@ import unittest
 import urllib.error
 from unittest import mock
 
-import kaijuflow
+import codename_kaiju
 import test_install
 from test_install import GID, RELEASE, TAG, UID, release_files, tree, version_compose
 
-VERSION_FILE, SIGNATURE = 'kaijuflow-version.json', 'kaijuflow-version.json.sig'
+VERSION_FILE, SIGNATURE = 'codename-kaiju-version.json', 'codename-kaiju-version.json.sig'
 
 
 class HeldAgainstTheVersionFile(test_install.Install):
@@ -41,9 +41,9 @@ class HeldAgainstTheVersionFile(test_install.Install):
                 self.stops(f"{TAG}'s {what} is not the one its Version file names")
 
     def test_another_versions_program_stops_the_install(self):
-        """A kaijuflow.py of another Version, run with this one's tag: it would become this Version's helper."""
+        """A codename_kaiju.py of another Version, run with this one's tag: it would become this Version's helper."""
         self.version_file(helper='sha256:' + '0' * 64)
-        self.stops(f"This program is not KaijuFlow {TAG}'s own", 'copy the whole install line')
+        self.stops(f"This program is not Codename: Kaiju {TAG}'s own", 'copy the whole install line')
 
     def test_a_version_file_that_names_no_fingerprint_or_another_version_or_is_not_json_stops_the_install(self):
         for changes, words in (({'compose': None}, 'compose file is not the one'), ({'rescue': 7}, 'rescue program is not'),
@@ -64,20 +64,20 @@ class HeldAgainstTheVersionFile(test_install.Install):
             with self.subTest(name=name):
                 self.setUp()
                 del self.laptop.downloads[RELEASE + name]
-                self.stops(f"Could not download KaijuFlow {TAG}'s {what}", RELEASE + name)
+                self.stops(f"Could not download Codename: Kaiju {TAG}'s {what}", RELEASE + name)
 
 
 class Kept(test_install.DockerWorld):
-    """An installed laptop keeps the files of the Version it runs: the Version file beside the compose file, and all of
+    """An installed computer keeps the files of the Version it runs: the Version file beside the compose file, and all of
     them in the helper's own folder, under now/, where only root can change them."""
 
-    NOW = '/usr/local/lib/kaijuflow/now'
+    NOW = '/usr/local/lib/codename-kaiju/now'
 
     def assert_kept(self, tag=TAG):
         there = {u.rsplit('/', 1)[1]: data for u, data in self.laptop.downloads.items() if f'/{tag}/' in u}
         with open(os.path.join(self.folder, VERSION_FILE), 'rb') as f:
             self.assertEqual(f.read(), there[VERSION_FILE])
-        self.assertEqual(self.laptop.owners[f'kaijuflow/{VERSION_FILE}'], (UID, GID))
+        self.assertEqual(self.laptop.owners[f'codename-kaiju/{VERSION_FILE}'], (UID, GID))
         self.assertEqual(tree(self.laptop.root + self.NOW), there)
         owners = {re.sub(r'/\.now\.new\b', '/now', p): who for p, who in self.laptop.owners.items()}  # made beside it, renamed
         for path, mode in ((os.path.dirname(self.NOW), 0o755), (self.NOW, 0o755), *((f'{self.NOW}/{n}', 0o644) for n in there)):
@@ -99,12 +99,12 @@ class Kept(test_install.DockerWorld):
         run, seen = self.laptop.run, []
 
         def watched(argv, cwd=None):
-            if argv == ['systemctl', 'restart', 'kaijuflow-helper.service']:
+            if argv == ['systemctl', 'restart', 'codename-kaiju-helper.service']:
                 seen.append(sorted(os.listdir(self.laptop.root + self.NOW)))
             return run(argv, cwd)
         self.laptop.run = watched
         self.assertEqual(self.install()[0], 0)
-        self.assertEqual(seen, [['docker-compose.yml', 'kaijuflow-version.json', 'kaijuflow.py', 'rescue.py']])
+        self.assertEqual(seen, [['codename-kaiju-version.json', 'codename_kaiju.py', 'docker-compose.yml', 'rescue.py']])
 
     def test_the_signature_is_kept_when_the_release_has_one_and_never_left_from_another_version(self):
         """The second install goes over a first one that stopped halfway, with no removal between."""
@@ -119,25 +119,25 @@ class Kept(test_install.DockerWorld):
         self.assertEqual(code, 0, out)
         self.assert_kept()
         self.assertEqual(sorted(n for n in os.listdir(os.path.dirname(self.laptop.root + self.NOW))),
-                         ['kaijuflow.py', 'last-working', 'now', 'rescue.py'])
+                         ['codename_kaiju.py', 'last-working', 'now', 'rescue.py'])
 
     def test_a_signature_that_could_not_be_fetched_stops_the_install_rather_than_being_lost(self):
         download = self.laptop.download
 
         def cut_off(url, timeout):
             if url.endswith('.sig'):
-                raise kaijuflow.Unreachable('timed out')
+                raise codename_kaiju.Unreachable('timed out')
             return download(url, timeout)
         self.laptop.download = cut_off
         code, out = self.install()
         self.assertEqual(code, 1)
-        self.assertIn(f"Could not download KaijuFlow {TAG}'s signature", out)
+        self.assertIn(f"Could not download Codename: Kaiju {TAG}'s signature", out)
         self.made_nothing()
 
     def test_the_way_back_by_hand_leaves_no_version_file_of_the_version_left(self):
-        """0.1.0's own program writes none, so the newer Version's would stay beside 0.1.0's compose file."""
+        """An older Version's own program may write none, so the newer Version's would stay beside the older compose file."""
         self.installed()
-        os.remove(os.path.join(self.folder, VERSION_FILE))  # as 0.1.0's program leaves the folder
+        os.remove(os.path.join(self.folder, VERSION_FILE))  # as such a program leaves the folder
         self.assertEqual(self.remove()[0], 0)
         code, out = self.install()
         self.assertEqual(code, 0, out)
@@ -154,9 +154,9 @@ class NotThere(unittest.TestCase):
         for code, missing in ((404, True), (503, False)):
             error = urllib.error.HTTPError(RELEASE, code, 'made up', None, None)
             with mock.patch('urllib.request.urlopen', side_effect=error), \
-                    self.assertRaises(kaijuflow.Unreachable) as raised:
-                kaijuflow.Laptop().download(RELEASE, timeout=1)
-            self.assertEqual(isinstance(raised.exception, kaijuflow.NotThere), missing, code)
+                    self.assertRaises(codename_kaiju.Unreachable) as raised:
+                codename_kaiju.Laptop().download(RELEASE, timeout=1)
+            self.assertEqual(isinstance(raised.exception, codename_kaiju.NotThere), missing, code)
 
 
 if __name__ == '__main__':

@@ -92,7 +92,7 @@ function decodeYenc(lines: string[]): Buffer {
 }
 
 /**
- * The news server answered a BODY with a status line instead of the article (#403). Only 430 says the article is
+ * The news server answered a BODY with a status line instead of the article. Only 430 says the article is
  * missing ("no article with that message-id", RFC 3977); any other answer (403 internal fault, 400, 480, 502 ...)
  * says the read failed, not that the article is gone.
  */

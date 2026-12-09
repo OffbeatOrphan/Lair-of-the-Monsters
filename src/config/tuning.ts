@@ -1,10 +1,10 @@
 /**
- * The owner's tuning numbers (#332, #556; ADR 0018): the env-only values that change how KaijuFlow plays. They live in
- * this one list and work only with the dev switch on (`devDiagnostics`: on in the test copies, off in a Version). With
+ * The tuning numbers: the env-only values that change how Codename: Kaiju plays. They live in
+ * this one list and work only with the dev switch on (`devDiagnostics`: on in development, off in a Version). With
  * it off each gives its default, and one startup line names those set and ignored. DEVELOPING.md explains each.
  *
  * The user settings env can set (SEARCH_TIMEOUT, the proxy, the health-check provider, AltMount's address,
- * KAIJUFLOW_USER_AGENT) are not tuning numbers and are not here.
+ * CODENAME_KAIJU_USER_AGENT) are not tuning numbers and are not here.
  */
 import { devSwitchOn } from '../utils/stepTiming.js';
 
@@ -19,7 +19,7 @@ export const TUNING_NUMBERS = [
   'ALTMOUNT_PREPARE_TIMEOUT',
   // The 25 s switch to the next Source.
   'PLAY_FIRST_SOURCE_SWITCH_MS',
-  // The reconnect limit of a play (STREAM_MAX_RECONNECTS: its older name) and its self-redirect limit.
+  // The reconnect limit of a play (STREAM_MAX_RECONNECTS works too) and its self-redirect limit.
   'PLAY_STREAM_MAX_RECONNECTS', 'STREAM_MAX_RECONNECTS', 'PLAY_MAX_SELF_REDIRECTS',
 ] as const;
 

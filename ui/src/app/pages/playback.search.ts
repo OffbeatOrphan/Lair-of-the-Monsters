@@ -1,4 +1,4 @@
-// The Playback page's search results (#339's list, #333). `target` names the `data-search-target` on the page. Its
+// The Playback page's search results. `target` names the `data-search-target` on the page. Its
 // words leave out "indexer", so a search for indexers finds the Indexers page, not this switch.
 import type { SearchEntry } from '@/search/entries';
 

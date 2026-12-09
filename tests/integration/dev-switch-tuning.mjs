@@ -1,4 +1,4 @@
-// The owner's tuning numbers follow the dev switch (#556, spec #554, ADR 0018): KaijuFlow started as a check starts it
+// The tuning numbers follow the dev switch: Codename: Kaiju started as on a real computer
 // (parity/dev-switch-child.mjs: config.json first, the env set before it loads), in the play-time world with the fake
 // indexer and the fake news server. With the switch off a tuning number gives its default and one startup line names
 // those set and ignored; with it on, it works as before.
@@ -11,13 +11,13 @@ import { createPlayTimeWorld, PLAY_TIME_BOUNDARIES } from './parity/play-time-wo
 import { runPlayTimeParity, tuningScenarios } from './parity/play-time-scenarios.mjs';
 const root = process.env.A4_APP_ROOT, output = process.env.INTEGRATION_RESULTS;
 assert.ok(root && output && fs.existsSync(root + '/../app-import.started'));
-assert.match(root, /kaijuflow-a4-[^/]+\/positive\/work$/);
+assert.match(root, /codename-kaiju-a4-[^/]+\/positive\/work$/);
 assert.deepEqual(Object.keys(os.networkInterfaces()), ['lo']);
 const report = { id: 'INT-DEV-SWITCH-TUNING-001', backend: 'altmount', boundaries: PLAY_TIME_BOUNDARIES };
 const servers = [];
 const listen = async handler => { const s = http.createServer(handler); await new Promise(r => s.listen(0, '127.0.0.1', r)); servers.push(s); return 'http://127.0.0.1:' + s.address().port; };
 
-/** Every tuning number (#332's env-only values, #556's list), each set to a value other than its default. */
+/** Every tuning number (the env-only values), each set to a value other than its default. */
 const EVERY_TUNING_NUMBER = {
   PLAY_MOVIES_TIMEOUT: '7', PLAY_TV_TIMEOUT: '7', PLAY_SEASON_PACK_TIMEOUT: '7',
   PLAY_CANDIDATE_COUNT: '1', PLAY_WHEN_TO_RESOLVE: 'on-tile-selection',
@@ -25,7 +25,7 @@ const EVERY_TUNING_NUMBER = {
   PLAY_STREAM_MAX_RECONNECTS: '4', STREAM_MAX_RECONNECTS: '4', PLAY_MAX_SELF_REDIRECTS: '9',
 };
 
-/** KaijuFlow started with this dev switch and env: { atOnce (Sources its Play entry checked at once), ignored (its
+/** Codename: Kaiju started with this dev switch and env: { atOnce (Sources its Play entry checked at once), ignored (its
  *  startup lines naming tuning numbers set and ignored) }. */
 async function started(devSwitch, env) {
   const child = spawn(process.execPath, [root + '/parity/dev-switch-child.mjs'], { cwd: root, stdio: ['ignore', 'pipe', 'pipe'],
@@ -36,7 +36,7 @@ async function started(devSwitch, env) {
   const code = await new Promise(r => child.on('close', r));
   const lines = (out + '\n' + err).split('\n');
   const result = lines.find(l => l.startsWith('DEV SWITCH CHILD RESULT '));
-  assert.ok(code === 0 && result, `KaijuFlow started and played (exit ${code}): ${err.slice(-2000)}`);
+  assert.ok(code === 0 && result, `Codename: Kaiju started and played (exit ${code}): ${err.slice(-2000)}`);
   return { ...JSON.parse(result.slice('DEV SWITCH CHILD RESULT '.length)), ignored: lines.filter(l => /tuning numbers? set but ignored/i.test(l)) };
 }
 
@@ -45,7 +45,7 @@ const namesIn = line => line.slice(line.lastIndexOf(':') + 1).split('.')[0].spli
 
 const scenarios = [
   {
-    // The acceptance's red test: a Version (switch off) with the Sources checked at once set to 1 by env still checks 3.
+    // A Version (switch off) with the Sources checked at once set to 1 by env still checks 3.
     id: 'switch-off-the-sources-checked-at-once-stay-3-and-the-startup-line-names-the-ignored-one',
     async run() {
       const r = await started('off', { PLAY_CANDIDATE_COUNT: '1' });
@@ -55,7 +55,7 @@ const scenarios = [
     },
   },
   {
-    // The test copies (switch on) keep the owner's tuning.
+    // Development (switch on) keeps the tuning numbers.
     id: 'switch-on-the-sources-checked-at-once-follow-the-env',
     async run() {
       const r = await started('on', { PLAY_CANDIDATE_COUNT: '1' });

@@ -1,4 +1,4 @@
-// Parity suite for keep-alive (#248): the self-redirects that keep a player waiting within the time it allows, in
+// Parity suite for keep-alive: the self-redirects that keep a player waiting within the time it allows, in
 // the play-time world (parity/play-time-world.mjs). Its scenarios wait out a player's 60 s window, so they run in a
 // process of their own (each suite has 120 s). Application modules are real; indexer, news server and Backend are fake.
 import assert from 'node:assert/strict';
@@ -9,7 +9,7 @@ import { createPlayTimeWorld, PLAY_TIME_BOUNDARIES } from './parity/play-time-wo
 import { runPlayTimeParity, keepAliveScenarios } from './parity/play-time-scenarios.mjs';
 const root = process.env.A4_APP_ROOT, output = process.env.INTEGRATION_RESULTS;
 assert.ok(root && output && fs.existsSync(root + '/../app-import.started'));
-assert.match(root, /kaijuflow-a4-[^/]+\/positive\/work$/);
+assert.match(root, /codename-kaiju-a4-[^/]+\/positive\/work$/);
 assert.deepEqual(Object.keys(os.networkInterfaces()), ['lo']);
 const report = { id: 'INT-PARITY-KEEP-ALIVE-001', backend: 'altmount', boundaries: PLAY_TIME_BOUNDARIES };
 const servers = [];

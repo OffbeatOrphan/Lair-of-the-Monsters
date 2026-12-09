@@ -1,5 +1,5 @@
 /**
- * The Indexers page's table (spec #323 "Indexers", #330): each indexer with its state in words, its use of today's
+ * The Indexers page's table: each indexer with its state in words, its use of today's
  * limits as the indexer reports it, what Kaiju Search asks it by, whether it is on, and whether it goes through the
  * indexer proxy. Failing indexers come first, then the others in the config's order.
  *
@@ -28,7 +28,7 @@ export interface IndexerRow {
   viaProxy: boolean;
   /** "Asked by IMDb, TVDB, and by name". */
   askedBy: string;
-  /** A backup indexer (#448): asked for a title only when the others found no sure Source. */
+  /** A backup indexer: asked for a title only when the others found no sure Source. */
   backup: boolean;
   /** ok: answering; danger: failing (message says why); off: switched off. */
   state: { tone: 'ok' | 'danger' | 'off'; message: string; checkedAt?: string };
@@ -137,7 +137,7 @@ export function switchIndexer(name: string, on: boolean): Reply {
   return { ok: true, message: 'Saved' };
 }
 
-/** Make an indexer a backup or not (#448, ADR 0014); it is saved at once. */
+/** Make an indexer a backup or not; it is saved at once. */
 export function markBackup(name: string, on: boolean): Reply {
   if (!find(name)) return notFound(name);
   updateIndexer(name, { backup: on });

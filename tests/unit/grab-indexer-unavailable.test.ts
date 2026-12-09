@@ -1,4 +1,4 @@
-// #51 (ADR 0004): an indexer that doesn't hand over the NZB (429, 5xx, network
+// An indexer that doesn't hand over the NZB (429, 5xx, network
 // error) is not a bad Source. The grab throws a plain error for those, so the
 // player gets the failure video and the Source stays alive. Only bad NZB
 // content (an invalid body) or a link the indexer says is gone (404, or an
@@ -79,15 +79,15 @@ test('a body that is not an NZB is still a Source failure', async () => {
   assert.equal(isSourceFailure(err), true, err.message);
 });
 
-// ADR 0004: a 200 with a Newznab error payload is sorted by its code, as an HTTP answer is by its status.
+// A 200 with a Newznab error payload is sorted by its code, as an HTTP answer is by its status.
 test('an error payload with code 300 (no such item) is a Source failure: the link is gone', async () => {
   const err = await failure('/apierror/300/No%20such%20item');
   assert.equal(isSourceFailure(err), true, err.message);
   assert.match(err.message, /No such item/);
 });
 
-// Round 2 review of #239 (memory-2): a code-300 mark has words of its own, so the load can drop the old words, which
-// earlier builds wrote for every error payload, a refusal included, and keep this one.
+// A code-300 mark has words of its own, so the load can drop the general words, which
+// a saved mark may hold for every error payload, a refusal included, and keep this one.
 test('a dead mark for an error payload with code 300 is kept when the dead cache loads', async () => {
   const err = await failure('/apierror/300/No%20such%20item');
   assert.equal(err.message, 'Indexer says the NZB is gone (code 300): No such item');
@@ -106,16 +106,15 @@ for (const [code, description] of [['100', 'Incorrect user credentials'], ['102'
 }
 
 test('stored dead marks from an unavailable indexer are recognised, bad-Source ones are not', () => {
-  // Messages as earlier builds wrote them into dead-nzbs.json (the first three are
-  // the owner's config on 2026-11-09: 45 × 429, 30 × 500, 5 × fetch failed; the 500's
-  // indexer, a search service KaijuFlow no longer has, ADR 0013, named NZBgeek here).
+  // Messages as a saved dead-nzbs.json may hold them (the 500's indexer named
+  // NZBgeek here).
   for (const m of [
     'Failed to download NZB from altHUB: 429 Too Many Requests',
     'Failed to download NZB from NZBgeek: 500 Internal Server Error',
     'NZB download failed for DrunkenSlug: fetch failed',
     'Failed to download NZB from NinjaCentral: 403 Forbidden',
     'NZB download timed out after 30s for altHUB',
-    // Earlier builds wrote these words for every error payload, a refusal included (round 2 review of #239).
+    // Earlier builds wrote these words for every error payload, a refusal included.
     'Indexer returned error: Incorrect user credentials',
   ]) assert.equal(isIndexerUnavailableMessage(m), true, m);
   for (const m of [

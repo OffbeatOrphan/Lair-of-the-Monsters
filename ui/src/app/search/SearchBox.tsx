@@ -1,4 +1,4 @@
-// The search box at the top of the content (#339, spec #323 "The search box", from prototype K). Click it, press `/` or
+// The search box at the top of the content. Click it, press `/` or
 // Ctrl+K; results drop down grouped (Pages, Indexers, Settings, Actions); ↑ ↓ move, Enter or a click goes to the page
 // and focuses the setting. Escape closes the results; a second Escape clears the box and gives focus back to where it
 // was before `/` or Ctrl+K. No key hints are shown, and there are no other shortcuts.
@@ -14,7 +14,7 @@ interface Landing {
   searchTarget: string | null;
 }
 
-/** Inputs that take no typed text: `/` from one of them opens the search (r2: a focused checkbox swallowed it). */
+/** Inputs that take no typed text: `/` from one of them opens the search, never swallowed by a focused checkbox. */
 const NOT_TEXT = ['checkbox', 'radio', 'button', 'submit', 'reset', 'range', 'color', 'file', 'image'];
 
 function typing(t: EventTarget | null) {
@@ -42,7 +42,7 @@ function land(target: string | null, isCurrent: () => boolean) {
     if (moved || !isCurrent()) return done();
     const el = target ? document.querySelector<HTMLElement>(`[data-search-target="${CSS.escape(target)}"]`) : null;
     if (el) {
-      // In a radio group the picked radio, as Tab reaches it (r2: landing on Entry style focused the first, Detailed).
+      // In a radio group the picked radio, as Tab reaches it, not the first (Detailed) when another is picked.
       const to = el.matches(FOCUSABLE) || el.tabIndex >= 0 || el.hasAttribute('tabindex') ? el
         : (el.querySelector<HTMLElement>('input[type=radio]:checked') ?? el.querySelector<HTMLElement>(FOCUSABLE) ?? el);
       to.focus({ preventScroll: true });

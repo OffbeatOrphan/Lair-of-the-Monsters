@@ -1,5 +1,5 @@
 // The fake AltMount must answer in the real AltMount's reply layout. Fixtures in
-// tests/fixtures/backends/ are replies captured from the real Backends on Brain;
+// tests/fixtures/backends/ are replies captured from the real Backends;
 // only the layout (fields, nesting, types) is compared, never values.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -29,7 +29,7 @@ const listen = async (handler: http.RequestListener) => {
 };
 test.after(() => { for (const s of servers) s.close(); });
 
-// Exact layout: a field the fake leaves out (like the queue fields before #35) fails too.
+// Exact layout: a field the fake leaves out (like the queue fields once did) fails too.
 test('fake AltMount streams reply has the real v0.4.0 layout', async () => {
   const fake = await createFakeAltmount(listen);
   const nzbUrl: string = fake.addMovie('shape', 'Shape.Test.2026.1080p', Buffer.from('synthetic'));
@@ -37,13 +37,13 @@ test('fake AltMount streams reply has the real v0.4.0 layout', async () => {
   const nzb = await (await fetch(nzbUrl)).text();
   const form = new FormData();
   form.append('file', new Blob([nzb], { type: 'application/x-nzb' }), 'Shape.Test.2026.1080p.nzb');
-  form.append('category', 'kaijuflow');
+  form.append('category', 'codename-kaiju');
   const res = await fetch(`${base}/api/nzb/streams`, { method: 'POST', headers: { 'X-Api-Key': API_KEY }, body: form });
   assert.equal(res.status, 200);
   assert.deepEqual(shapeOf(await res.json()), shapeOf(fixture('altmount-v0.4.0-streams.json')));
 });
 
-// Captured from a real AltMount for a release name ending in .mkv (ticket #84).
+// Captured from a real AltMount for a release name ending in .mkv.
 const capture = (name: string) => JSON.parse(readFileSync(new URL(`../fixtures/backends/${name}`, import.meta.url), 'utf8'));
 
 test('captured AltMount reply for an .mkv-named release: same layout as the existing streams reply, but offers the folder', () => {
@@ -69,7 +69,7 @@ test('captured AltMount reply for an .mkv-named release: same layout as the exis
   for (const f of [reply, folder, file]) assert.doesNotMatch(JSON.stringify(f), /download_key=[0-9a-f]{64}|"download_key":"[0-9a-f]{64}/);
 });
 
-// The fake holds to the #84 captures: an upload named like a video file is filed as a folder; the reply offers
+// The fake holds to the .mkv-name captures: an upload named like a video file is filed as a folder; the reply offers
 // the folder (layout of the captured reply), the folder answers 400, the file inside streams.
 test('fake AltMount files an .mkv-named upload as a folder, like the captured real reply', async () => {
   const fake = await createFakeAltmount(listen);
@@ -78,14 +78,14 @@ test('fake AltMount files an .mkv-named upload as a folder, like the captured re
   const base = new URL(nzbUrl).origin;
   const form = new FormData();
   form.append('file', new Blob([await (await fetch(nzbUrl)).text()], { type: 'application/x-nzb' }), `${title}.nzb`);
-  form.append('category', 'kaijuflow');
+  form.append('category', 'codename-kaiju');
   const res = await fetch(`${base}/api/nzb/streams`, { method: 'POST', headers: { 'X-Api-Key': API_KEY }, body: form });
   assert.equal(res.status, 200);
   const reply = (await res.json()) as { streams: { url: string }[] };
   assert.deepEqual(shapeOf(reply), shapeOf(fixture('altmount-v0.4.0-streams-mkv-name.json')));
   const offeredUrl = new URL(reply.streams[0].url);
   const offered = offeredUrl.searchParams.get('path') as string;
-  assert.equal(offered, `/complete/kaijuflow/${title}`);
+  assert.equal(offered, `/complete/codename-kaiju/${title}`);
   const folder = capture('altmount-v0.4.0-mkv-name-stream-folder.json').reply;
   const file = capture('altmount-v0.4.0-mkv-name-stream-file.json').reply;
   const get = (path: string) => fetch(`${base}/api/files/stream?path=${encodeURIComponent(path)}&download_key=${offeredUrl.searchParams.get('download_key')}`, { headers: { Range: 'bytes=0-0' } });
@@ -97,8 +97,8 @@ test('fake AltMount files an .mkv-named upload as a folder, like the captured re
   await asFile.arrayBuffer();
 });
 
-// The setup fake (#325) answers KaijuFlow's first-start calls in the layout of the replies captured from a real
-// v0.4.0 in #325 (tests/fixtures/backends/altmount-v0.4.0-setup-*.json).
+// The setup fake answers Codename: Kaiju's first-start calls in the layout of the replies captured from a real
+// v0.4.0 (tests/fixtures/backends/altmount-v0.4.0-setup-*.json).
 test('fake AltMount setup replies have the real v0.4.0 layout', async () => {
   const { createAltmountSetupFake } = await import('../integration/parity/fake-altmount-setup.mjs');
   const fake = createAltmountSetupFake();
@@ -108,7 +108,7 @@ test('fake AltMount setup replies have the real v0.4.0 layout', async () => {
     return { status: r.status, json: (await r.json()) as any, cookie: r.headers.get('set-cookie') ?? '' };
   };
   const same = (got: unknown, name: string) => assert.deepEqual(shapeOf(got), shapeOf(fixture(name)), name);
-  const login = { username: 'kaijuflow', password: 'synthetic-pass-123' };
+  const login = { username: 'codename-kaiju', password: 'synthetic-pass-123' };
   same((await call('GET', '/api/auth/registration-status')).json, 'altmount-v0.4.0-setup-registration-status.json');
   const off = await call('POST', '/api/nzb/streams');
   assert.equal(off.status, 404);

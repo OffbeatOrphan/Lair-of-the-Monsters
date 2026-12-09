@@ -1,5 +1,5 @@
 // The fake AniList must answer as real AniList (GraphQL, graphql.anilist.co) does. tests/fixtures/anilist/ holds
-// the calls captured on 2026-12-01 for the 10 anime of spec #369 (README there): each is asked of the fake, and its
+// the calls captured on 2026-12-01 for the 10 anime proof titles (README there): each is asked of the fake, and its
 // status and layout must be the captured reply's. GraphQL answers only the fields a query asks, so a narrower query
 // gets only those, with the captured values.
 // Run: npm run test:unit

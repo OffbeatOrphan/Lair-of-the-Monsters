@@ -1,11 +1,11 @@
 /**
- * AniList in the Title lookup (spec #369, #385): an anime's own entry for the requested season, whose names join the
+ * AniList in the Title lookup: an anime's own entry for the requested season, whose names join the
  * anime's Other names. AniList keeps each season as an entry of its own, with its own year and names (Frieren: 2023,
  * "2nd Season" 2026), so the show is matched once, by its first season, and the season's entry is reached by AniList's
  * own SEQUEL links over TV entries (no ONAs, specials or mini-anime).
  *
  * The match: TMDB's original title against AniList's native title, the year ±1 and the format (TV, or a film) agreeing.
- * No match, or more than one, and AniList gives nothing: KaijuFlow never guesses. Matches are kept per show and season
+ * No match, or more than one, and AniList gives nothing: Codename: Kaiju never guesses. Matches are kept per show and season
  * on disk with the offline anime lists (config/anime-db), so AniList is asked once per show and season, across restarts.
  * No key; fixed values, no setting.
  */
@@ -93,7 +93,7 @@ function tvSequel(m: Media): number | undefined {
 
 /**
  * The AniList entry of an anime's season: the show (`show`, e.g. its IMDb id) matched by TMDB's original title, year
- * (±1; with no year, no match: story 21) and format (`TV` for a show, `MOVIE` for a film), then `hops` TV sequels on
+ * (±1; with no year, no match) and format (`TV` for a show, `MOVIE` for a film), then `hops` TV sequels on
  * (0 the first season, or the film). Null when there is no match, more than one, or no single TV sequel where one is
  * needed. A failure to reach AniList throws, and
  * nothing is kept.

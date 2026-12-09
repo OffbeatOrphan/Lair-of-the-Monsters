@@ -14,10 +14,10 @@ export function RecoveryKey({ value, onDone, doneText = 'I kept it' }: { value: 
     }
   };
   const download = () => {
-    const text = `KaijuFlow recovery key: ${value}\n\nIf you forget your login, choose "Forgot your login?" on the sign-in page and type this key.\nA new key replaces it each time the login changes.\n`;
+    const text = `Codename: Kaiju recovery key: ${value}\n\nIf you forget your login, choose "Forgot your login?" on the sign-in page and type this key.\nA new key replaces it each time the login changes.\n`;
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([text], { type: 'text/plain' }));
-    a.download = 'kaijuflow-recovery-key.txt';
+    a.download = 'codename-kaiju-recovery-key.txt';
     a.click();
     URL.revokeObjectURL(a.href);
   };

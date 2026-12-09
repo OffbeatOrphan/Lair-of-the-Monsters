@@ -1,4 +1,4 @@
-// The Status page's server calls (src/routes/status.ts), through the app's one API call (lib/api, the login #326 keeps).
+// The Status page's server calls (src/routes/status.ts), through the app's one API call (lib/api, which keeps the login).
 import { api } from '@/lib/api';
 
 export type Tone = 'ok' | 'warn' | 'danger' | 'off';
@@ -25,7 +25,7 @@ export interface PlayRecord {
   indexer?: string;
   failedSources: number;
   reason?: string;
-  /** Setup's Try it's showing, not a Player's (#391). */
+  /** Setup's Try it's showing, not a Player's. */
   by?: ShowingBy;
 }
 
@@ -56,8 +56,8 @@ export class CallError extends Error {
 async function call<T>(path: string, method = 'GET'): Promise<T> {
   const r = await api<T & { error?: string; message?: string }>(path, { method });
   if (r.status === 401) throw new CallError('Your sign-in has ended', true);
-  if (r.status === 0) throw new CallError(r.body.message ?? "KaijuFlow didn't answer. Check it is running, then try again.");
-  if (r.status < 200 || r.status >= 300) throw new CallError(r.body.error ? `KaijuFlow said: ${r.body.error}` : `KaijuFlow answered ${r.status}`);
+  if (r.status === 0) throw new CallError(r.body.message ?? "Codename: Kaiju didn't answer. Check it is running, then try again.");
+  if (r.status < 200 || r.status >= 300) throw new CallError(r.body.error ? `Codename: Kaiju said: ${r.body.error}` : `Codename: Kaiju answered ${r.status}`);
   return r.body;
 }
 

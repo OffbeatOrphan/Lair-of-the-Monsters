@@ -1,0 +1,424 @@
+"""lookout.py, the lookout over everything public (#755): a planted word raises an alert, wherever it is; no answer is never "nothing
+found". Real git against a folder that stands in for GitHub, a web server that answers as its API does, a made-up kf-alert and
+systemctl. The words are made up (test_cleansearch.py)."""
+import contextlib
+import io
+import json
+import os
+import shutil
+import threading
+import unittest
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from unittest import mock
+
+import lookout
+from test_cleansearch import SearchCase
+
+R = f'/repos/{lookout.REPO}'
+OWNER = lookout.REPO.split('/')[0]
+DAY = 24 * 3600
+
+
+class GitHub(ThreadingHTTPServer):
+    """The API and the Release files' downloads: {path: what it answers}. `down` is the status it gives instead, by path."""
+
+    def __init__(self):
+        super().__init__(('127.0.0.1', 0), Answer)
+        self.url = f'http://127.0.0.1:{self.server_port}'
+        self.down, self.asked, self.logins = {}, [], []
+        self.pages = {R: {'private': False, 'description': 'An app.', 'homepage': '', 'topics': ['usenet'], 'has_issues': False, 'has_projects': False,
+                          'has_wiki': False, 'has_pages': False, 'has_discussions': False, 'has_pull_requests': True},
+                      f'/users/{OWNER}': {'login': OWNER, 'name': None, 'bio': None},
+                      **{f'{R}/{what}': [] for what in ('pulls', 'issues', 'pulls/comments', 'issues/comments', 'comments', 'releases', 'labels', 'milestones')},
+                      f'/users/{OWNER}/gists': [], f'/users/{OWNER}/repos': [{'full_name': lookout.REPO, 'name': lookout.REPO.split('/')[1], 'description': 'An app.'}]}
+
+
+class Answer(BaseHTTPRequestHandler):
+    def do_GET(self):
+        path, _, query = self.path.partition('?')
+        self.server.asked.append(path)
+        self.server.logins += self.headers.get_all('Authorization', [])
+        status = self.server.down.get(path, 200 if path in self.server.pages else 404)
+        page = self.server.pages.get(path) if status == 200 else {'message': 'no'}
+        self.send_response(status)
+        if isinstance(page, list):  # one thing a page, as GitHub gives a long list
+            at = int(dict(p.split('=') for p in query.split('&')).get('page', 1))
+            if at < len(page):
+                self.send_header('Link', f'<{self.server.url}{path}?{query.split("&page=")[0]}&page={at + 1}>; rel="next"')
+            page = page[at - 1:at]
+        data = page if isinstance(page, bytes) else json.dumps(page).encode()
+        self.send_header('Content-Length', str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+    def log_message(self, *_):
+        pass
+
+
+class LookoutCase(SearchCase):
+    on = True
+
+    def setUp(self):
+        super().setUp()
+        self.new_repo()
+        self.public = os.path.join(self.top, 'github.git')
+        self.git('init', '-q', '--bare', '-b', 'main', self.public)
+        self.push()
+        self.github = GitHub()
+        threading.Thread(target=self.github.serve_forever, daemon=True).start()
+        self.addCleanup(self.github.server_close)
+        self.addCleanup(self.github.shutdown)
+        self.now = 1_800_000_000
+        os.makedirs(os.path.join(self.top, 'bin'))
+        self.program('home/.local/bin/kf-alert', 'echo "$@" >> ~/alerts')
+        self.program('home/.local/bin/kf-lookout', '')
+        self.program('bin/systemctl', 'echo "$@" >> ~/systemctl; [ ! -e ~/systemctl-fails ]')
+        for patch in (mock.patch.object(lookout, 'API', self.github.url), mock.patch.object(lookout, 'GIT', self.public),
+                      mock.patch.object(lookout.time, 'time', lambda: self.now),
+                      mock.patch.dict(os.environ, {'PATH': f"{self.top}/bin:{os.environ['PATH']}"})):
+            patch.start()
+            self.addCleanup(patch.stop)
+        if self.on:
+            self.run_it('on')
+            self.github.asked.clear()
+
+    def program(self, name, text):
+        path = os.path.join(self.top, name)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, 'w') as f:
+            f.write(f'#!/bin/sh\n{text}\n')
+        os.chmod(path, 0o755)
+
+    def push(self, *refs):
+        self.git('push', '-q', '--force', self.public, *(refs or ['main']))
+
+    def run_it(self, *args):
+        """(exit code, what it printed)"""
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            code = lookout.main(list(args))
+        return code, out.getvalue()
+
+    def lines(self, name):
+        path = os.path.join(self.home, name)
+        if not os.path.exists(path):
+            return []
+        with open(path) as f:
+            return f.read().splitlines()
+
+    @property
+    def alerts(self):
+        return self.lines('alerts')
+
+
+class LookTest(LookoutCase):
+    def test_nothing_old_is_said_and_raises_no_alert(self):
+        code, said = self.run_it()
+        self.assertEqual((code, self.alerts), (0, []), said)
+        self.assertIn('Nothing old or private was found', said)
+
+    def test_a_planted_word_in_the_code_raises_an_alert_that_names_the_place_and_the_kind(self):
+        self.write('src/a.ts', 'one\ntwo MothraWing\n')
+        self.commit()
+        self.push()
+        code, said = self.run_it()
+        self.assertEqual(code, 1)
+        self.assertIn('src/a.ts:2: the old name', said)
+        self.assertEqual(len(self.alerts), 1)
+        self.assertIn('src/a.ts:2: the old name', self.alerts[0])
+
+    def test_every_branch_tag_and_pull_request_is_searched(self):
+        for ref in ('refs/heads/other', 'refs/tags/v1', 'refs/pull/3/head'):
+            with self.subTest(ref):
+                self.new_repo()
+                self.write('b.txt', 'mothrawing')
+                self.commit()
+                self.push(f'HEAD:{ref}')
+                code, said = self.run_it()
+                self.assertEqual(code, 1, said)
+                self.assertIn('b.txt:1: the old name', said)
+                self.push(f':{ref}')
+
+    def test_a_planted_word_in_every_text_and_release_file_is_found(self):
+        someone = {'login': 'someone'}
+        pull = {'number': 3, 'title': 'Fix', 'body': 'x', 'user': someone, 'head': {'ref': 'fix'}}
+        release = {'id': 7, 'tag_name': 'v1', 'name': 'One', 'body': 'New.', 'assets': []}
+        file = {'name': 'app.py', 'size': 10, 'browser_download_url': f'{self.github.url}/files/app.py'}
+        word = 'MothraWing'
+        for path, page, place in (
+                (R, {**self.github.pages[R], 'description': word}, "the repo's description"),
+                (R, {**self.github.pages[R], 'topics': ['usenet', 'mothra-wing']}, "the repo's topics"),
+                (f'/users/{OWNER}', {'login': OWNER, 'bio': f'I made {word}'}, "the account's bio"),
+                (f'{R}/pulls', [{**pull, 'number': 2}, {**pull, 'title': word}], "pull request #3's title"),
+                (f'{R}/pulls', [{**pull, 'body': f'x\n{word}'}], "pull request #3's body:2"),
+                (f'{R}/pulls', [{**pull, 'head': {'ref': 'mothra-wing'}}], "pull request #3's head ref"),
+                (f'{R}/pulls/3/reviews', [{'user': someone, 'body': word}], "a review of pull request #3's body"),
+                (f'{R}/pulls/comments', [{'body': word, 'html_url': 'https://github.com/x/y/pull/3#r1'}], "a comment at pull/3#r1's body"),
+                (f'{R}/issues/comments', [{'body': word, 'html_url': 'https://github.com/x/y/pull/3#c1'}], "a comment at pull/3#c1's body"),
+                (f'{R}/comments', [{'body': word, 'html_url': 'https://github.com/x/y/commit/ab#c1'}], "a comment at commit/ab#c1's body"),
+                (f'{R}/issues', [{'number': 4, 'title': word}], "ticket #4's title"),
+                (f'{R}/releases', [{**release, 'body': f'New.\n\nFrom {word}'}], "the Release v1's body:3"),
+                (f'{R}/releases', [{**release, 'assets': [{**file, 'label': word, 'browser_download_url': f'{self.github.url}/files/clean'}]}], "the Release v1's assets label"),
+                (f'{R}/releases', [{**release, 'tag_name': 'v2'}, {**release, 'assets': [file]}], 'Release v1/app.py:1')):
+            with self.subTest(place), mock.patch.dict(self.github.pages, {f'{R}/pulls': [pull], f'{R}/pulls/2/reviews': [], f'{R}/pulls/3/reviews': [],
+                                                                          '/files/app.py': word.encode(), '/files/clean': b'print(1)\n\n', path: page}):
+                code, said = self.run_it()
+                self.assertEqual(code, 1, said)
+                self.assertIn(place, said)
+                self.assertIn('1 found', said)
+                self.assertIn(place, self.alerts[-1])
+
+    def test_a_planted_word_in_a_label_a_milestone_or_the_accounts_gists_is_found(self):
+        """#761: a label or milestone shows on its own page, and the account's gists beside the app."""
+        word = 'MothraWing'
+        gist = {'id': 'abc', 'description': 'Notes', 'files': {'a.md': {'filename': 'a.md', 'raw_url': f'{self.github.url}/gist/a.md', 'size': 10}}}
+        for path, page, place in (
+                (f'{R}/labels', [{'name': 'bug'}, {'name': 'ok', 'description': f'from {word}'}], "the label ok's description"),
+                (f'{R}/milestones', [{'number': 1, 'title': word}], "the milestone 1's title"),
+                (f'/users/{OWNER}/gists', [{**gist, 'description': word}], "the gist abc's description"),
+                (f'/users/{OWNER}/gists', [{**gist, 'files': {'b.md': {**gist['files']['a.md'], 'filename': f'{word}.md'}}}], "the gist abc's files b.md filename"),
+                (f'/users/{OWNER}/gists', [gist], 'gist abc/a.md:1')):
+            with self.subTest(place), mock.patch.dict(self.github.pages, {'/gist/a.md': word.encode(), path: page}):
+                code, said = self.run_it()
+                self.assertEqual(code, 1, said)
+                self.assertIn(place, said)
+                self.assertIn(place, self.alerts[-1])
+
+    def test_another_public_repo_of_the_account_is_a_find(self):
+        """#761: the Lair made public, or a new repo with old history, leads to the app; the lookout cannot read it all, so it says so."""
+        self.github.pages[f'/users/{OWNER}/repos'] = [*self.github.pages[f'/users/{OWNER}/repos'], {'full_name': f'{OWNER}/Spare', 'name': 'Spare'}]
+        code, said = self.run_it()
+        self.assertEqual(code, 1, said)
+        self.assertIn(f'{OWNER}/Spare', said)
+        self.assertIn('another public repo of the account', self.alerts[-1])
+
+    def test_what_github_itself_writes_is_no_find(self):
+        comment = {'node_id': 'IC_a-mw-b', 'url': f'{self.github.url}/mw-1', 'author_association': 'OWNER', 'body': '"A line from a film"', 'html_url': 'https://github.com/x/y/pull/3#c1'}
+        self.github.pages[f'{R}/issues/comments'] = [comment]
+        self.assertEqual(self.run_it()[0], 0)
+
+    def test_a_part_of_the_site_it_cannot_read_is_a_find(self):
+        for part in ('wiki', 'discussions', 'projects', 'pages'):
+            with self.subTest(part), mock.patch.dict(self.github.pages[R], {f'has_{part}': True}):
+                code, said = self.run_it()
+                self.assertEqual(code, 1)
+                self.assertIn(part, said)
+
+    def test_it_never_uses_a_login(self):
+        with open(os.path.join(self.home, '.netrc'), 'w') as f:
+            f.write('machine 127.0.0.1 login jo password made-up\n')
+        with mock.patch.dict(os.environ, {'GH_TOKEN': 'made-up', 'GITHUB_TOKEN': 'made-up'}):
+            self.run_it()
+        self.assertTrue(self.github.asked)
+        self.assertEqual(self.github.logins, [])
+
+
+class NoAnswerTest(LookoutCase):
+    def cannot_tell(self, *args):
+        code, said = self.run_it(*args)
+        self.assertEqual(code, 2, said)
+        self.assertIn('Cannot tell', said)
+        self.assertNotIn('Nothing old', said)
+        return said
+
+    def test_no_answer_is_said_and_never_nothing_found(self):
+        self.github.pages[f'{R}/releases'] = [{'tag_name': 'v1', 'assets': [{'name': 'a', 'size': 1, 'browser_download_url': f'{self.github.url}/files/a'}]}]
+        self.github.pages['/files/a'] = b'x'
+        self.assertEqual(self.run_it()[0], 0)
+        for path in (R, f'/users/{OWNER}', *(f'{R}/{what}' for what in ('pulls', 'issues', 'pulls/comments', 'issues/comments', 'comments', 'releases')), '/files/a'):
+            for status in (403, 500):
+                with self.subTest(path, status=status), mock.patch.dict(self.github.down, {path: status}):
+                    self.assertIn(str(status), self.cannot_tell())
+        for path, page in ((f'{R}/releases', {'message': 'odd'}), (f'{R}/pulls', b'<html>'), (f'{R}/issues', [7]), ('/files/a', b'')):
+            with self.subTest(path, page=page), mock.patch.dict(self.github.pages, {path: page}):
+                self.cannot_tell()
+        with self.subTest('git'):
+            os.rename(self.public, self.public + '-gone')
+            self.assertIn('git', self.cannot_tell())
+            os.rename(self.public + '-gone', self.public)
+        with self.subTest('nobody there'), mock.patch.object(lookout, 'API', 'http://127.0.0.1:1'):
+            self.cannot_tell()
+        self.assertEqual(self.alerts, [])
+
+    def test_what_could_be_read_is_searched_all_the_same(self):
+        self.write('b.txt', 'mothrawing')
+        self.commit()
+        self.push()
+        self.github.down[f'{R}/releases'] = 500
+        code, said = self.run_it()
+        self.assertEqual(code, 1)
+        self.assertIn('b.txt:1: the old name', said)
+        self.assertIn('Cannot tell about the rest', said)
+        self.assertEqual(len(self.alerts), 1)
+
+    def test_a_search_that_cannot_run_raises_an_alert(self):
+        os.remove(self.list)
+        code, said = self.run_it()
+        self.assertEqual(code, 1)
+        self.assertIn('The search could not run', self.alerts[0])
+
+    def test_an_alert_that_did_not_go_out_is_said_and_tried_again(self):
+        self.write('b.txt', 'mothrawing')
+        self.commit()
+        self.push()
+        self.program('home/.local/bin/kf-alert', 'exit 3')
+        code, said = self.run_it('due')
+        self.assertEqual(code, 2)
+        self.assertIn('b.txt:1', said)
+        self.assertIn('The alert did not go out', said)
+        self.program('home/.local/bin/kf-alert', 'echo "$@" >> ~/alerts')
+        self.assertEqual(self.run_it('due')[0], 1)
+        self.assertEqual(len(self.alerts), 1)
+
+    def test_a_day_without_a_whole_look_raises_one_alert_a_day(self):
+        self.github.down[R] = 500
+        self.now += DAY + 60
+        for _ in range(3):  # just awake: the wifi may not be there yet
+            self.cannot_tell('due')
+            self.now += 900
+        self.assertEqual(self.alerts, [])
+        self.cannot_tell('due')
+        self.assertEqual(len(self.alerts), 1)
+        self.assertIn('could not look', self.alerts[0])
+        self.assertIn('500', self.alerts[0])
+        self.now += 900
+        self.cannot_tell('due')
+        self.assertEqual(len(self.alerts), 1)
+        self.now += DAY
+        self.cannot_tell('due')
+        self.assertEqual(len(self.alerts), 2)
+        self.github.down.clear()
+        self.assertEqual(self.run_it('due')[0], 0)
+        self.github.down[R] = 500
+        self.now += DAY + 60
+        self.cannot_tell('due')
+        self.assertEqual(len(self.alerts), 2)
+
+    def test_a_look_that_is_killed_each_time_raises_an_alert_too(self):
+        self.now += DAY + 60
+        for _ in range(5):
+            with mock.patch.object(lookout, 'look', side_effect=KeyboardInterrupt), contextlib.suppress(KeyboardInterrupt):
+                self.run_it('due')
+        self.assertEqual(len(self.alerts), 1)
+        self.assertIn('cut off', self.alerts[0])
+
+
+class DueTest(LookoutCase):
+    def due(self):
+        """(exit code, whether it looked)"""
+        self.github.asked.clear()
+        code, _ = self.run_it('due')
+        return code, bool(self.github.asked)
+
+    def test_it_looks_after_a_push_and_once_a_day(self):
+        self.assertEqual(self.due(), (0, False))
+        self.commit('Two')
+        self.push()
+        self.assertEqual(self.due(), (0, True))
+        self.assertEqual(self.due(), (0, False))
+        self.push('HEAD:refs/heads/other')
+        self.assertEqual(self.due(), (0, True))
+        self.now += DAY - 60
+        self.assertEqual(self.due(), (0, False))
+        self.now += 60
+        self.assertEqual(self.due(), (0, True))
+
+    def test_the_same_finds_raise_an_alert_once_a_day_and_new_ones_at_once(self):
+        self.write('b.txt', 'mothrawing')
+        self.commit()
+        self.push()
+        self.assertEqual(self.due(), (1, True))
+        self.assertEqual(self.due(), (1, False))  # still not "nothing found"
+        self.run_it()
+        self.assertEqual(len(self.alerts), 1)
+        self.write('c.txt', 'mothrawing')
+        self.commit()
+        self.push()
+        self.assertEqual(self.due(), (1, True))
+        self.assertEqual(len(self.alerts), 2)
+        self.now += DAY
+        self.assertEqual(self.due(), (1, True))
+        self.assertEqual(len(self.alerts), 3)
+
+    def test_a_look_that_was_not_whole_is_done_again(self):
+        self.commit('Two')
+        self.push()
+        self.github.down[R] = 500
+        self.assertEqual(self.due(), (2, True))
+        self.assertEqual(self.due(), (2, True))
+        self.github.down.clear()
+        self.assertEqual(self.due(), (0, True))
+
+    def test_its_notes_unreadable_it_looks(self):
+        with open(os.path.join(self.home, '.local/share/kf-run/lookout.json'), 'w') as f:
+            f.write('{"refs"')
+        self.assertEqual(self.due(), (0, True))
+
+
+class SwitchTest(LookoutCase):
+    on = False
+
+    def timer(self):
+        return os.path.exists(os.path.join(self.home, '.config/systemd/user/kf-lookout.timer'))
+
+    def test_before_the_repo_is_public_it_says_so_and_raises_no_alert(self):
+        del self.github.pages[R]
+        shutil.rmtree(self.public)
+        for args in ((), ('due',), ('on',)):
+            for _ in range(6):
+                with self.subTest(args):
+                    code, said = self.run_it(*args)
+                    self.assertEqual(code, 2)
+                    self.assertIn('There is no public repo', said)
+                    self.assertIn('not switched on', said)
+                    self.assertNotIn('Nothing old', said)
+                    self.now += DAY
+        self.assertEqual((self.alerts, self.timer(), self.lines('systemctl')), ([], False, []))
+
+    def test_off_it_looks_but_raises_no_alert(self):
+        self.write('b.txt', 'mothrawing')
+        self.commit()
+        self.push()
+        code, said = self.run_it()
+        self.assertEqual((code, self.alerts), (1, []))
+        self.assertIn('not switched on', said)
+        self.assertEqual(self.run_it('on')[0], 1)
+        self.assertEqual(len(self.alerts), 1)
+
+    def test_on_and_off(self):
+        code, said = self.run_it('on')
+        self.assertEqual(code, 0, said)
+        self.assertIn('switched on', said)
+        self.assertEqual(self.lines('systemctl'), ['--user daemon-reload', '--user enable --now kf-lookout.timer'])
+        self.assertTrue(self.timer())
+        service = '\n'.join(self.lines('.config/systemd/user/kf-lookout.service'))
+        self.assertIn('kf-lookout due', service)
+        self.assertIn('KillMode=process', service)  # kf-alert speaks on
+        self.run_it('off')
+        self.assertFalse(self.timer())
+        self.assertEqual(self.lines('systemctl')[2:], ['--user disable --now kf-lookout.timer', '--user daemon-reload'])
+
+    def test_it_is_not_on_when_the_timer_does_not_start_or_the_command_is_not_there(self):
+        open(os.path.join(self.home, 'systemctl-fails'), 'w').close()
+        code, said = self.run_it('on')
+        self.assertEqual((code, self.timer()), (2, False), said)
+        os.remove(os.path.join(self.home, 'systemctl-fails'))
+        os.remove(os.path.join(self.home, '.local/bin/kf-lookout'))
+        code, said = self.run_it('on')
+        self.assertEqual((code, self.timer()), (2, False), said)
+        self.assertIn('ln -s', said)
+
+    def test_the_repo_gone_once_it_is_on_is_no_clean_answer(self):
+        self.run_it('on')
+        del self.github.pages[R]
+        code, said = self.run_it()
+        self.assertEqual(code, 2)
+        self.assertIn('There is no public repo', said)
+
+    def test_an_unknown_word_does_nothing(self):
+        self.assertEqual(self.run_it('help-me')[0], 2)
+        self.assertEqual(self.github.asked, [])
+
+
+if __name__ == '__main__':
+    unittest.main()

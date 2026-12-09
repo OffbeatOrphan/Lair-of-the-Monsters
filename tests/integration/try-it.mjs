@@ -1,4 +1,4 @@
-// Setup's Try it is a showing with no Player (#391; GLOSSARY Try it, Pulse Hunt): in the play-time world
+// Setup's Try it is a showing with no Player, as a press of Pulse Hunt would be: in the play-time world
 // (parity/play-time-world.mjs), through setup's own route (`POST /api/setup/try`, mounted as server.ts mounts it), Try it
 // searches The Super Mario Bros. Movie (2023) on the fake indexer, hunts down the list the Player would get as a press of
 // Pulse Hunt does, hands the first healthy Source to fake AltMount and waits for its video. Each scenario offers its own
@@ -14,7 +14,7 @@ import { withIndexers, parity } from './parity/backups.mjs';
 
 const root = process.env.A4_APP_ROOT, output = process.env.INTEGRATION_RESULTS;
 assert.ok(root && output && fs.existsSync(root + '/../app-import.started'));
-assert.match(root, /kaijuflow-a4-[^/]+\/positive\/work$/);
+assert.match(root, /codename-kaiju-a4-[^/]+\/positive\/work$/);
 assert.deepEqual(Object.keys(os.networkInterfaces()), ['lo']);
 const report = { id: 'INT-TRY-IT-001', backend: 'altmount', boundaries: [...PLAY_TIME_BOUNDARIES, 'Setup\'s Try it route, mounted as server.ts mounts it'] };
 const servers = [];
@@ -31,14 +31,14 @@ const scenarios = [
       assert.equal(r.json.played?.title, second.title, JSON.stringify(r.json));
       assert.equal(r.json.played?.place, 2, JSON.stringify(r.json));
       assert.equal(r.json.skipped, 1, JSON.stringify(r.json));
-      assert.match(r.json.message, /^KaijuFlow played The Super Mario Bros\. Movie \(2023\): video in \d+ s, from the 2nd Source; 1 was skipped\.$/, r.json.message);
+      assert.match(r.json.message, /^Codename: Kaiju played The Super Mario Bros\. Movie \(2023\): video in \d+ s, from the 2nd Source; 1 was skipped\.$/, r.json.message);
       // A real video: the second Source was handed to AltMount; the top one never was.
       assert.ok(w.backend.submitsFor(second.tag) >= 1, 'the second Source was handed to AltMount');
       assert.equal(w.backend.submitsFor(top.tag), 0, 'the top Source failed its check: never handed to AltMount');
     },
   },
   {
-    id: 'two uploads of one release name, the first dead and the second played: Try it names the 2nd Source, the one that played (#617)',
+    id: 'two uploads of one release name, the first dead and the second played: Try it names the 2nd Source, the one that played',
     async run(w) {
       const title = 'The.Super.Mario.Bros.Movie.2023.2160p.WEB-DL.H265-TWICE';
       const [dead, second] = offerMario(w, [{ kind: 'dead', title }, { kind: 'healthy', title }]);
@@ -59,7 +59,7 @@ const scenarios = [
       assert.equal(r.status, 200, JSON.stringify(r.json));
       assert.equal(r.json.ok, true, JSON.stringify(r.json));
       assert.equal(r.json.played?.title, next.title, JSON.stringify(r.json));
-      assert.match(r.json.message, /^KaijuFlow played The Super Mario Bros\. Movie \(2023\): video in \d+ s, from the 2nd Source; 1 was skipped\.$/, r.json.message);
+      assert.match(r.json.message, /^Codename: Kaiju played The Super Mario Bros\. Movie \(2023\): video in \d+ s, from the 2nd Source; 1 was skipped\.$/, r.json.message);
       assert.ok(w.backend.submitsFor(refused.tag) >= 1, 'the first healthy Source was handed to AltMount, which refused it');
       assert.ok(w.backend.submitsFor(next.tag) >= 1, 'the next Source was handed to AltMount');
     },
@@ -85,7 +85,7 @@ const scenarios = [
       assert.equal(players.by, undefined, 'the Player\'s showing: ' + JSON.stringify(players));
       assert.equal(players.result, 'failed', JSON.stringify(players));
       assert.ok(players.reason, JSON.stringify(players));
-      assert.equal(r.json.message, `Found 2 Sources, but KaijuFlow could not play The Super Mario Bros. Movie (2023): ${sentence(players.reason)}`);
+      assert.equal(r.json.message, `Found 2 Sources, but Codename: Kaiju could not play The Super Mario Bros. Movie (2023): ${sentence(players.reason)}`);
       (await w.load('addon/index')).clearSearchCache(); // the next scenarios' lists search again
     },
   },
@@ -131,7 +131,7 @@ const scenarios = [
     },
   },
   {
-    id: 'the backups were not needed and the sure Source fails its check: Try it asks them, as Pulse Hunt does, and plays their Source (#537)',
+    id: 'the backups were not needed and the sure Source fails its check: Try it asks them, as Pulse Hunt does, and plays their Source',
     async run(w) {
       const [failing] = offerMario(w, [{ kind: 'dead' }]);
       const [backups] = offerMario({ backend: w.backend, indexer: w.second }, [{ kind: 'healthy' }]);
@@ -189,7 +189,7 @@ const scenarios = [
       const refused = offerMario({ backend: w.backend, indexer: w.refusing }, [{ kind: 'refused' }, { kind: 'refused' }], { top: 60 });
       const [played] = offerMario(w, [{ kind: 'healthy' }]);
       const before = w.refusing.grabbedTags.length;
-      // One Source at a time, a tuning number (#556: env, with the dev switch on): the second refused one is passed by.
+      // One Source at a time, a tuning number (env, with the dev switch on): the second refused one is passed by.
       const dev = w.configData.devDiagnostics;
       w.configData.devDiagnostics = true;
       process.env.PLAY_CANDIDATE_COUNT = '1';
@@ -255,7 +255,7 @@ const scenarios = [
       const lines = [];
       (await w.load('utils/stepTiming')).onStepLine(rec => lines.push(rec));
       const dev = w.configData.devDiagnostics;
-      w.configData.devDiagnostics = true; // the dev switch: a played line names the Source's flow and its video (#280)
+      w.configData.devDiagnostics = true; // the dev switch: a played line names the Source's flow and its video
       let r;
       try { r = await w.tryIt(); } finally { w.configData.devDiagnostics = dev; }
       assert.equal(r.json.played?.title, maybe.title, JSON.stringify(r.json));

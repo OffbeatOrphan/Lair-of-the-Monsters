@@ -1,4 +1,4 @@
-// Step timing (#61): each indexer page logs one step line (first page and extra pages),
+// Step timing: each indexer page logs one step line (first page and extra pages),
 // with the indexer name and no key or URL.
 // Run: npm run test:unit
 import { test, after } from 'node:test';
@@ -30,6 +30,6 @@ test('every indexer page logs one indexer_page line with the indexer name, page 
     ['indexer_page', 'FakeIdx', 2, true],
     ['indexer_page', 'FakeIdx', 3, true],
   ]);
-  const stepText = logs.split('\n').filter(l => l.includes('[KF-STEP]')).join('\n');
+  const stepText = logs.split('\n').filter(l => l.includes('[KAIJU-STEP]')).join('\n');
   assert.doesNotMatch(stepText, /SECRETKEY123|127\.0\.0\.1|apikey/i);
 });

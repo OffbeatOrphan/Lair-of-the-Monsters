@@ -1,7 +1,7 @@
-// Unscramble (#44, spec #42, ADR 0005): a Scrambled RAR set is renamed to
+// Unscramble: a Scrambled RAR set is renamed to
 // <name>.partNN.rar in real RAR5 volume order, read from each part's first
 // article on the health-check providers. Main path; the "upload unchanged"
-// cases are #45. Run: npm run test:unit
+// cases are in unscramble-unchanged.test.ts. Run: npm run test:unit
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { unscrambleNzb } from '../../src/archive/unscramble.ts';

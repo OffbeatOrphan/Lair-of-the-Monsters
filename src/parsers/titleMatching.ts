@@ -15,7 +15,7 @@ import { slog } from './searchLogger.js';
 /** Strip accents from Latin letters ("Pokémon" → "Pokemon", as releases spell them), apostrophes, and punctuation that
  *  doesn't appear in release names. Only Latin letters lose their marks: in another script the mark is part of the
  *  letter (Cyrillic й and ё, Greek tonos). What is left goes back composed (NFC), as typed: a Hangul or kana name is not
- *  split into its letters (#412). */
+ *  split into its letters. */
 export function stripDiacritics(str: string): string {
   return str
     .normalize('NFD')
@@ -195,7 +195,7 @@ function isTextSearchMatchSingle(expectedTitle: string, releaseTitle: string, ye
   const normExpected = normalizeTitle(expectedTitle);
   const normExtracted = normalizeTitle(extracted);
   // A name with no Latin letter or digit (주간 아이돌) is empty to this rule, as is any release in another script or
-  // named only by its episode tag: it can judge none of them (#409).
+  // named only by its episode tag: it can judge none of them.
   if (normExpected === '') return false;
   // Hoisted so the loose-match paths can reuse it for the sequel-vs-year check.
   const parsedReleaseYear = parseYear(releaseTitle);
@@ -232,7 +232,7 @@ function isTextSearchMatchSingle(expectedTitle: string, releaseTitle: string, ye
   if (normExpected === normExtracted || normExpected === normStripped) return true;
   // A release whose name is empty to this rule (only its episode tag once the absolute filter strips it, or only tags,
   // edition words or another script) is no name cut short, though the tolerance below would keep it for every name of
-  // 1-3 characters ("qi".startsWith("")): it fits a name exactly or not at all (#413).
+  // 1-3 characters ("qi".startsWith("")): it fits a name exactly or not at all.
   if (normStripped === '') return false;
 
   // Check if the only difference is a country code suffix.
@@ -289,7 +289,7 @@ function isTextSearchMatchSingle(expectedTitle: string, releaseTitle: string, ye
 // Range patterns are season-independent so we pre-compile once at module load.
 // Hyphen/underscore form keeps the optional second S (covers S01-08 too); the
 // dot/space form REQUIRES both endpoints to start with S so quality markers
-// like "S02.1080p" cannot misread as a range (commit b40cfd9 closed that hole).
+// like "S02.1080p" cannot misread as a range.
 const HYPHEN_RANGE_REGEX = /S(\d{1,2})[-_]S?(\d{1,2})/gi;
 const DOT_RANGE_REGEX = /S(\d{1,2})[._\s]+S(\d{1,2})/gi;
 

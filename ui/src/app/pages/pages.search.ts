@@ -1,4 +1,4 @@
-// The search box's page results (#339): every page and setup step is found as a page, built or not.
+// The search box's page results: every page and setup step is found as a page, built or not.
 import type { SearchEntry } from '@/search/entries';
 import { pages, setupSteps } from '@/pages';
 

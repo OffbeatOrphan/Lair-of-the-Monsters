@@ -1,4 +1,4 @@
-name: KaijuFlow CI
+name: 'Codename: Kaiju CI'
 
 on:
   pull_request:
@@ -31,7 +31,7 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - name: Install the settings app's dependencies (npm run check builds it)
         run: npm ci --prefix ui --no-audit --no-fund
-      - name: Build, unit tests, test type-check, brain tools (npm run check, the same command agents run)
+      - name: Build, unit tests and type-checks (npm run check)
         run: npm run check
       - name: Working tree is clean after build and tests
         run: |

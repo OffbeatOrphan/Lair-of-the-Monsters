@@ -1,4 +1,4 @@
-// Parity suite for the Play-time check (#190, spec #183): KaijuFlow with Regeneration on, the owner's setup,
+// Parity suite for the Play-time check: Codename: Kaiju with Regeneration on, the default setup,
 // in the play-time world (parity/play-time-world.mjs). Application modules are real; indexer, news server and
 // Backend are fake.
 import assert from 'node:assert/strict';
@@ -9,7 +9,7 @@ import { createPlayTimeWorld, PLAY_TIME_BOUNDARIES } from './parity/play-time-wo
 import { runPlayTimeParity, playTimeScenarios } from './parity/play-time-scenarios.mjs';
 const root = process.env.A4_APP_ROOT, output = process.env.INTEGRATION_RESULTS;
 assert.ok(root && output && fs.existsSync(root + '/../app-import.started'));
-assert.match(root, /kaijuflow-a4-[^/]+\/positive\/work$/);
+assert.match(root, /codename-kaiju-a4-[^/]+\/positive\/work$/);
 assert.deepEqual(Object.keys(os.networkInterfaces()), ['lo']);
 const report = { id: 'INT-PARITY-PLAY-TIME-CHECK-001', backend: 'altmount', boundaries: PLAY_TIME_BOUNDARIES };
 const servers = [];

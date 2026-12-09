@@ -1,7 +1,7 @@
-// First-time setup through a real browser (seam 1 of spec #323, #326), plus the setup state over HTTP (seam 2).
-// The real KaijuFlow server serves the built UI on a fresh install (no user, no provider, no indexer, no TMDB key),
+// First-time setup through a real browser, plus the setup state over HTTP.
+// The real Codename: Kaiju server serves the built UI on a fresh install (no user, no provider, no indexer, no TMDB key),
 // runs as with the compose file's built-in AltMount against the stateful fake of AltMount's setup API, and has a fake
-// Usenet provider that checks the login. Headless Chromium, as the stranger, creates the login, enters the provider
+// Usenet provider that checks the login. Headless Chromium, as a first-time viewer, creates the login, enters the provider
 // once, gets a wrong password refused with the reason and a right one connected, and reloads and comes back later to
 // land on the first unfinished step. A second server on an existing install (an upgrade) checks setup counts as done.
 import assert from 'node:assert/strict';
@@ -13,7 +13,7 @@ import { createUiWorld, UI_WORLD_BOUNDARIES, USENET_LOGIN, TMDB_KEY } from './ui
 
 const root = process.env.A4_APP_ROOT, output = process.env.INTEGRATION_RESULTS;
 assert.ok(root && output && fs.existsSync(root + '/../app-import.started'));
-assert.match(root, /kaijuflow-a4-[^/]+\/positive\/work$/);
+assert.match(root, /codename-kaiju-a4-[^/]+\/positive\/work$/);
 assert.deepEqual(Object.keys(os.networkInterfaces()), ['lo']);
 const report = { id: 'INT-UI-SETUP-001', boundaries: UI_WORLD_BOUNDARIES, results: [] };
 
@@ -66,7 +66,7 @@ try {
   await check('a fresh install opens on Create login, which says what the login is for', async () => {
     await page.goto(base + '/');
     await at('/setup/login', 'Create login');
-    await page.getByText('the login for this KaijuFlow', { exact: false }).first().waitFor();
+    await page.getByText('the login for Codename: Kaiju', { exact: false }).first().waitFor();
     assert.match(await page.getByRole('navigation', { name: 'Pages' }).getByRole('link').first().textContent(), /^Setup\s*1 of 3$/);
   });
 
@@ -75,21 +75,21 @@ try {
     await page.getByLabel('Password', { exact: true }).fill(LOGIN.password);
     await page.getByLabel('Password again', { exact: true }).fill(LOGIN.password);
     await page.getByRole('button', { name: 'Create login' }).click();
-    // Its recovery key shows once, to keep, before setup goes on (owner, 2026-12-01).
+    // Its recovery key shows once, to keep, before setup goes on.
     assert.match(await page.getByLabel('Recovery key', { exact: true }).textContent(), /^[A-Z0-9]{5}(-[A-Z0-9]{5}){4}$/);
     await page.getByRole('button', { name: 'I kept it, go on' }).click();
     await at('/setup/connect', 'Connect');
     assert.match(await page.getByRole('navigation', { name: 'Pages' }).getByRole('link').first().textContent(), /^Setup\s*2 of 3$/);
   });
 
-  await check('seam 2: the setup state says the login passed, the provider, TMDB key and indexer are needed, Install is locked', async () => {
+  await check('the setup state says the login passed, the provider, TMDB key and indexer are needed, Install is locked', async () => {
     const r = await api('/api/setup/state');
     assert.equal(r.status, 200);
     const setupState = r.body;
     assert.deepEqual(setupState, {
       passed: { login: true, provider: false, tmdb: false, indexer: false, tvdb: false },
       needed: ['provider', 'tmdb', 'indexer'], installUnlocked: false, finished: false, next: '/setup/connect',
-      desktopSleepsWhenPluggedIn: false, // no Installer's helper's file here (#569)
+      desktopSleepsWhenPluggedIn: false, // no Installer's helper's file here
     });
     assert.equal((await fetch(base + '/api/setup/state')).status, 401, 'the state needs the login');
   });
@@ -107,11 +107,11 @@ try {
     assert.deepEqual(usenet.logins, [{ username: USENET_LOGIN.username, ok: false }], 'the provider was asked');
     assert.deepEqual(altmount.state.providers, [], 'AltMount got nothing');
     const keptProviders = (await api('/api/health-check/providers')).body;
-    assert.deepEqual(keptProviders, [], 'KaijuFlow kept nothing');
+    assert.deepEqual(keptProviders, [], 'Codename: Kaiju kept nothing');
     assert.equal((await api('/api/setup/state')).body.passed.provider, false);
   });
 
-  await check('reloading mid-setup, or opening KaijuFlow again later, lands on Connect', async () => {
+  await check('reloading mid-setup, or opening Codename: Kaiju again later, lands on Connect', async () => {
     await page.reload();
     await at('/setup/connect', 'Connect');
     await page.goto(base + '/');
@@ -122,7 +122,7 @@ try {
     await at('/setup/connect', 'Connect');
   });
 
-  await check('the right password shows Connected, and KaijuFlow and the fake AltMount both get the provider', async () => {
+  await check('the right password shows Connected, and Codename: Kaiju and the fake AltMount both get the provider', async () => {
     await fillProvider(USENET_LOGIN.password);
     await provider().getByRole('button', { name: 'Save and test' }).click();
     await result().getByText('Connected, 30 connections allowed').waitFor();
@@ -133,12 +133,12 @@ try {
       { host: usenet.host, port: usenet.port, useTLS: false, ...USENET_LOGIN, connections: 30, enabled: true, type: 'pool' });
     assert.equal(altmount.state.providers.length, 1, 'AltMount holds one provider');
     const a = altmount.state.providers[0];
-    // rules.md "Connection caps": the plan's 30 less the 8 KaijuFlow's own checks may hold.
+    // Connection caps: the plan's 30 less the 8 Codename: Kaiju's own checks may hold.
     assert.deepEqual({ host: a.host, port: a.port, username: a.username, password: a.password, max_connections: a.max_connections, tls: a.tls },
       { host: usenet.host, port: usenet.port, ...USENET_LOGIN, max_connections: 22, tls: false });
   });
 
-  await check('seam 2: the setup state now says the provider passed', async () => {
+  await check('the setup state now says the provider passed', async () => {
     const r = await api('/api/setup/state');
     const setupState = r.body;
     assert.deepEqual(setupState, {
@@ -191,8 +191,8 @@ try {
   });
   await ctx.close();
 
-  await check('seam 2: an existing install (an upgrade, no setup record) counts as set up, and / opens Status', async () => {
-    // The same users.json, and a config.json written as before #326: provider, indexer and TMDB key, no setup record.
+  await check('an existing install (an upgrade, no setup record) counts as set up, and / opens Status', async () => {
+    // The same users.json, and a config.json written before setup had steps: provider, indexer and TMDB key, no setup record.
     await world.stop();
     world = null;
     upgraded = await createUiWorld({ root, config: { searchConfig: { tmdbApiKey: TMDB_KEY } } });
@@ -217,7 +217,7 @@ try {
     await c.close();
   });
 
-  await check('seam 2: an upgraded install with no TMDB key and no indexer still gets its Install page (second review #10)', async () => {
+  await check('an upgraded install with no TMDB key and no indexer still gets its Install page', async () => {
     await upgraded.stop();
     upgraded = await createUiWorld({ root, config: { indexers: [] } });
     const { token } = await (await fetch(upgraded.base + '/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(LOGIN) })).json();

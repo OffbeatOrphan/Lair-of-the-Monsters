@@ -7,7 +7,7 @@ Captured for the live search Clue `search-missed-yearless-release` (#287, Case l
 
 Each folder's `live.json` holds the Clue's answer to those live answers. The answers were asked once; the facts were then written again from the same recorded answers, with the time of the live ask, after the facts' wording changed (shorter lines, so none is cut at 300 characters) and after the owner's pick on a partial answer (Ghost in the Shell: no became can't tell). Nothing was asked twice.
 
-`live-answers/`: the three live answers, as the stand-in passed them on (links pointing at `@@STANDIN@@`, no key; checked against the test copies' secret values), trimmed for the repository to the hits the Clue counts or rejects for a year, plus the first 10 others; the `newznab:response` total is the indexer's. `test_clues.py` serves them from a fake indexer on loopback, so a test runs the real stand-in code and the Clue on them.
+`live-answers/`: the three live answers (`heavens-drunkenslug.xml` is in the app's `tests/fixtures/indexer-answers/`, whose tests read it too, with its email addresses since replaced by `example.invalid` ones, #718), as the stand-in passed them on (links pointing at `@@STANDIN@@`, no key; checked against the test copies' secret values), trimmed for the repository to the hits the Clue counts or rejects for a year, plus the first 10 others; the `newznab:response` total is the indexer's. `test_clues.py` serves them from a fake indexer on loopback, so a test runs the real stand-in code and the Clue on them.
 
 | File | Search | Hits kept |
 |---|---|---|

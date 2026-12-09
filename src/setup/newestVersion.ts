@@ -1,11 +1,11 @@
 /**
- * The newest Version, as the Kaiju Version Helper found it (#576, spec #574 "The fixed forms", ADR 0017):
- * `newest-version.json` in KaijuFlow's settings folder, written on an installed laptop. Development and the test copies
+ * The newest Version, as the Kaiju Version Helper found it:
+ * `newest-version.json` in Codename: Kaiju's settings folder, written on an installed computer. Development and the tests' copies
  * have none, and then nothing is shown.
  *
  *   { "version": "0.1.2" or null, "notes": "…", "lookedAt": "<ISO time>", "place": "<address>" }
  *
- * The file is data from outside KaijuFlow: no link is followed, its size has a limit, and a file of another form counts
+ * The file is data from outside Codename: Kaiju, so no link is followed, its size has a limit, and a file of another form counts
  * as none. What it has besides is passed over, since a later Version may add to it. The notes are not signed, so they
  * are only ever shown as text.
  */
@@ -19,12 +19,12 @@ export interface NewestVersion {
 
 /** Past GitHub's longest notes (125,000 characters), each written as a six-byte JSON escape. */
 const MAX_BYTES = 1024 * 1024;
-/** The helper's sign of life, and where a helper KaijuFlow fetched is left for it, both in the settings folder (#704). */
+/** The helper's sign of life, and where a helper Codename: Kaiju fetched is left for it, both in the settings folder. */
 export const ALIVE_FILE = 'helper-alive';
 export const NEW_HELPER = 'new-helper';
 const NUMBER = /^(\d{1,9})\.(\d{1,9})\.(\d{1,9})(?:-test\.(\d{1,9}))?$/;
 
-/** A Version's number in its parts, a Test Version's below its Version's; null when it is not one (ADR 0018). */
+/** A Version's number in its parts, a Test Version's below its Version's; null when it is not one. */
 function parts(version: unknown): number[] | null {
   const m = typeof version === 'string' ? NUMBER.exec(version) : null;
   return m && [Number(m[1]), Number(m[2]), Number(m[3]), m[4] === undefined ? Infinity : Number(m[4])];
@@ -41,11 +41,11 @@ export function isNewer(a: unknown, b: unknown): boolean {
   return at >= 0 && x[at] > y[at];
 }
 
-/** A small JSON object in the settings folder, as data from outside KaijuFlow; {} for anything else. */
+/** A small JSON object in the settings folder, as data from outside Codename: Kaiju; {} for anything else. */
 export function readJson(file: string, most = MAX_BYTES): Record<string, unknown> {
   let fd: number | undefined;
   try {
-    // Not blocking: opening a pipe left there must not stop KaijuFlow.
+    // Not blocking: opening a pipe left there must not stop Codename: Kaiju.
     fd = fs.openSync(file, fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW | fs.constants.O_NONBLOCK);
     const st = fs.fstatSync(fd);
     const raw: unknown = st.isFile() && st.size <= most ? JSON.parse(fs.readFileSync(fd, 'utf8')) : null;

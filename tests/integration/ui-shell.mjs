@@ -1,9 +1,9 @@
-// The settings app's foundation through a real browser (seam 1 of spec #323, #324): the real KaijuFlow server serves
+// The settings app's foundation through a real browser: the real Codename: Kaiju server serves
 // the built UI with its fakes on loopback (ui-world/world.mjs), and headless Chromium, as the viewer, loads every page
 // address directly, follows links and Back, and on every page checks: zero axe violations in light and dark, every
 // control reached by Tab with a visible focus ring, no horizontal overflow and one content x per width at 1280, 1366,
-// 1440, 1920 and 390 wide. Also: light and dark follow the system with the spec's token values, the manifest and play routes
-// answer as before, and the old app's address /old/ answers the new app's "No page here" (#341).
+// 1440, 1920 and 390 wide. Also: light and dark follow the system with the token values, the manifest and play routes
+// answer as before, and the old settings app's address /old/ answers the settings app's "No page here".
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -13,7 +13,7 @@ import { createUiWorld, UI_WORLD_BOUNDARIES } from './ui-world/world.mjs';
 
 const root = process.env.A4_APP_ROOT, output = process.env.INTEGRATION_RESULTS;
 assert.ok(root && output && fs.existsSync(root + '/../app-import.started'));
-assert.match(root, /kaijuflow-a4-[^/]+\/positive\/work$/);
+assert.match(root, /codename-kaiju-a4-[^/]+\/positive\/work$/);
 assert.deepEqual(Object.keys(os.networkInterfaces()), ['lo']);
 const report = { id: 'INT-UI-SHELL-001', boundaries: UI_WORLD_BOUNDARIES, results: [] };
 
@@ -24,7 +24,7 @@ const PAGES = [
 const SETUP = [['/setup/login', 'Create login'], ['/setup/connect', 'Connect'], ['/setup/try', 'Try it and install']];
 const EVERY = [...PAGES, ...SETUP];
 const WIDTHS = [1280, 1366, 1440, 1920, 390];
-// Spec #323 "Tokens", the cyan values (#396).
+// The tokens' cyan values.
 const TOKENS = {
   light: { '--bg': '#f9f9fb', '--surface': '#fcfcfd', '--raised': '#f0f0f3', '--sunken': '#e8e8ec', '--text': '#1c2024',
     '--text-muted': '#60646c', '--border': '#d9d9e0', '--border-strong': '#8b8d98', '--accent': '#00a2c7', '--accent-soft': '#def7f9',
@@ -81,7 +81,7 @@ try {
       assert.match(r.headers.get('content-type') ?? '', /text\/html/, path);
       const html = await r.text();
       assert.match(html, /<div id="root"><\/div>/, path);
-      assert.match(html, /src="\/assets\/index-[^"]+\.js"/, `${path} is the new app`);
+      assert.match(html, /src="\/assets\/index-[^"]+\.js"/, `${path} is the settings app`);
     }
   });
 
@@ -94,7 +94,7 @@ try {
       assert.equal(await heading(page).textContent(), title, `${path} after reload`);
       assert.equal(new URL(page.url()).pathname, path);
     }
-    // `/` resumes setup or opens Status once it knows who is looking (#326, ui-setup.mjs); signed out, it asks first.
+    // `/` resumes setup or opens Status once it knows who is looking (ui-setup.mjs); signed out, it asks first.
     await page.goto(base + '/');
     await heading(page).filter({ hasText: 'Sign in' }).waitFor();
     assert.equal(new URL(page.url()).pathname, '/');
@@ -124,7 +124,7 @@ try {
     await ctx.close();
   });
 
-  await check('light and dark follow the system, with the spec\'s token values', async () => {
+  await check('light and dark follow the system, with the token values', async () => {
     for (const scheme of ['light', 'dark']) {
       const { ctx, page } = await open(1440, scheme);
       await page.goto(base + '/status');
@@ -185,7 +185,7 @@ try {
     for (const width of [1440, 390]) {
       const { ctx, page } = await open(width);
       // CI's runner answers slower than a desk: /indexers and /status render their controls after their API call, so a
-      // walk that starts at the h1 lists controls that are then replaced (#343's red integration job). Every API answer
+      // walk that starts at the h1 lists controls that are then replaced (a failure seen on CI). Every API answer
       // here comes 250 ms late, as on a slow runner, and the walk waits for the page's content (settled), not the h1.
       await page.route('**/api/**', async (r) => { await new Promise((ok) => setTimeout(ok, 250)); await r.continue(); });
       for (const [path] of EVERY) {
@@ -254,12 +254,12 @@ try {
     }
   });
 
-  await check('the old app is gone: its address /old/ answers the new app, which says there is no page there', async () => {
+  await check('the old settings app is gone: its address /old/ answers the settings app, which says there is no page there', async () => {
     for (const path of ['/old', '/old/', '/old/index.html']) {
       const r = await fetch(base + path);
       assert.equal(r.status, 200, path);
       const html = await r.text();
-      assert.match(html, /src="\/assets\/index-[^"]+\.js"/, `${path} is the new app`);
+      assert.match(html, /src="\/assets\/index-[^"]+\.js"/, `${path} is the settings app`);
     }
     const { ctx, page } = await open();
     await page.goto(base + '/old/');

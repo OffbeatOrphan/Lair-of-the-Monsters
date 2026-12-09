@@ -7,7 +7,7 @@ import { spawnSync } from 'node:child_process';
 const root=process.env.A4_APP_ROOT, output=process.env.A4_CACHE_RESULTS;
 if(!root||!output||!fs.existsSync(path.join(path.dirname(root),'app-import.started'))) throw Error('FAIL CLOSED: isolation gate missing');
 assert.deepEqual(Object.keys(os.networkInterfaces()),['lo']);
-assert.match(root,/kaijuflow-a4-[^/]+\/positive\/work$/);
+assert.match(root,/codename-kaiju-a4-[^/]+\/positive\/work$/);
 const childScript=`
 import {pathToFileURL} from 'node:url';
 import path from 'node:path';
@@ -19,7 +19,7 @@ const u='https://127.0.0.1/cache-restart-A4.nzb', title='A4 Restart Fixture';
 const bad='https://127.0.0.1/cache-restart-dead-A4.nzb';
 const isDead=nzbUrl=>sm.recall({nzbUrl,title:''}).dead!==undefined;
 if(process.env.A4_CACHE_STAGE==='old-flag'){
-  // A dead mark saved before #200 carries the flag's old name; it must still count as a bad Source.
+  // A dead mark saved by an older Version carries the flag's older name; it must still count as a bad Source.
   let err=null;
   try{await sc.getOrCreateStream({nzbUrl:bad,title:'A4 Old Flag'});}catch(e){err=e;}
   sm.saveCacheToDisk();
@@ -66,6 +66,6 @@ test('A4-CACHE-OLD-FLAG-023',()=>{
  assert.equal(loaded.saved?.isBadSource,true);assert.equal(loaded.saved?.isNzbdavFailure,undefined,'saved under the new name only');
  return loaded;
 });
-fs.writeFileSync(output,JSON.stringify({source_commit:'c83a3c733b6394eb140a1c0a1dc500010a9f22e5',gate:'A4-ISO-000',cases},null,2));
+fs.writeFileSync(output,JSON.stringify({gate:'A4-ISO-000',cases},null,2));
 console.log('A4 CACHE SUMMARY',JSON.stringify({passed:cases.filter(c=>c.status==='pass').length,failed:cases.filter(c=>c.status==='fail').length}));
 process.exit(cases.some(c=>c.status==='fail')?1:0);

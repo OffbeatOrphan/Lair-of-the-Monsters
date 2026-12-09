@@ -1,6 +1,6 @@
-// The Results page (#336, spec #323): three settings edited as a draft and saved together from the Unsaved changes
+// The Results page: three settings edited as a draft and saved together from the Unsaved changes
 // bar: which resolutions to show, what to prefer in order (up/down buttons or dragging), and how many entries per
-// resolution; and the entry style, with its preview in the rail (#337). Leaving the page without saving keeps the saved
+// resolution; and the entry style, with its preview in the rail. Leaving the page without saving keeps the saved
 // ones.
 import { useEffect, useRef, useState } from 'react';
 import { ArrowDown, ArrowUp, CircleX, GripVertical } from 'lucide-react';
@@ -34,7 +34,7 @@ const canonical = (v: unknown): string =>
   v && typeof v === 'object' && !Array.isArray(v)
     ? `{${Object.keys(v as object).sort().map((k) => `${JSON.stringify(k)}:${canonical((v as Record<string, unknown>)[k])}`).join(',')}}`
     : Array.isArray(v) ? `[${v.map(canonical).join(',')}]` : JSON.stringify(v);
-// Compared by value, not by key order (r2: hiding resolutions again in another order showed Unsaved changes).
+// Compared by value, not by key order (hiding resolutions again in another order is no change).
 const same = (a: ResultsSettings, b: ResultsSettings) => canonical(a) === canonical(b);
 
 type Load = { phase: 'loading' } | { phase: 'failed'; error: string } | { phase: 'ready'; saved: ResultsSettings };
@@ -49,7 +49,7 @@ export function ResultsPage({ page }: { page: Page }) {
       ) : status === 'loading' ? (
         <p className="m-0 text-text-muted" role="status">Loading…</p>
       ) : status === 'unreachable' ? (
-        <Problem>KaijuFlow didn't answer. Check it is running, then reload the page.</Problem>
+        <Problem>Codename: Kaiju didn't answer. Check it is running, then reload the page.</Problem>
       ) : (
         <MainAndRail
           main={

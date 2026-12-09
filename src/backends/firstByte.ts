@@ -1,5 +1,5 @@
 /**
- * First-byte rule shared by every Backend (spec #77 part D, ADR 0004).
+ * First-byte rule shared by every Backend.
  *
  * The probe asks the Backend for the first byte of the prepared video.
  *  - 404 / 410: the file is gone, a bad Source (marked dead, as before).

@@ -1,6 +1,6 @@
 {
-  "name": "kaijuflow",
-  "version": "0.1.1",
+  "name": "codename-kaiju",
+  "version": "0.2.0",
   "description": "Self-hosted Usenet streaming for Stremio and other players",
   "main": "dist/server.js",
   "type": "module",
@@ -13,8 +13,9 @@
     "test:unit": "node --import tsx --test --test-force-exit tests/unit/*.test.ts",
     "typecheck:tests": "tsc -p tsconfig.test.json",
     "check:brain": "bash tools/brain/check.sh",
+    "check:release": "bash release/check.sh",
     "check:upstream": "node scripts/upstream-guard.mjs && node scripts/upstream-guard.mjs --built",
-    "check": "npm run build && npm run build:ui && npm run check:upstream && npm run test:unit && npm run typecheck:tests && npm run check:brain",
+    "check": "npm run build && npm run build:ui && npm run check:upstream && npm run test:unit && npm run typecheck:tests && npm run check:release && npm run check:brain",
     "test:integration": "npm run build && npm run build:ui && bash tests/integration/run-ci.sh",
     "test:a4": "npm run build && bash tests/a4/run-ci.sh",
     "docker:clean": "bash scripts/docker-clean.sh"
@@ -25,7 +26,7 @@
     "usenet",
     "nzb"
   ],
-  "author": "ReyesPascal",
+  "author": "Codename: Kaiju Contributors",
   "license": "MIT",
   "dependencies": {
     "@viren070/parse-torrent-title": "^0.6.7",

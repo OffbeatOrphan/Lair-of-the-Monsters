@@ -50,7 +50,7 @@ export function parseRAR4(data: Buffer): ArchiveInfo {
         }
 
         const packSize = data.readUInt32LE(offset + 7);
-        // A file of 4 GB or more has its size's high half in HIGH_UNP_SIZE (#617)
+        // A file of 4 GB or more has its size's high half in HIGH_UNP_SIZE
         const highSize = flags & 0x0100 && offset + 40 <= data.length ? data.readUInt32LE(offset + 36) : 0;
         const unpackedSize = highSize * 2 ** 32 + data.readUInt32LE(offset + 11);
         const method = data.readUInt8(offset + 25);

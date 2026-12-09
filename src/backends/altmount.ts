@@ -1,15 +1,16 @@
 /**
- * AltMount Backend (spec #16). #18: settings and reachability check.
- * #19: movie Sources. The selected NZB goes to AltMount's stream route
+ * AltMount Backend: settings and reachability check.
+ * Movie Sources: the selected NZB goes to AltMount's stream route
  * (POST /api/nzb/streams, as an uploaded file); its answer names the media's virtual path,
- * which is the media identity (`videoPath`) everywhere in KaijuFlow. Media is
+ * which is the media identity (`videoPath`) everywhere in Codename: Kaiju. Media is
  * fetched from AltMount's file route with the download key kept server side.
- * #21: TV. Season and episode go to AltMount as form fields, so a season pack
+ * TV: season and episode go to AltMount as form fields, so a season pack
  * plays the requested episode.
  * Not yet: cancel.
  */
 
 import { config as globalConfig } from '../config/index.js';
+import { DEFAULT_ALTMOUNT_CATEGORY } from '../types.js';
 import { createHash } from 'node:crypto';
 import { ALTMOUNT_CAPABILITIES } from './capabilities.js';
 import { kindOfStatus, kindOfFetchError, firstByteKeptError, logFirstByteFailure, type FirstByteKind } from './firstByte.js';
@@ -23,7 +24,7 @@ const TEST_CONNECTION_TIMEOUT_MS = 15_000;
 const PROBE_TIMEOUT_MS = 10_000;
 const PROBE_RETRY_DELAY_MS = 2_000;
 const PROBE_MAX_ATTEMPTS = 2;
-/** Extra time past AltMount's own wait before KaijuFlow gives up on the HTTP call. */
+/** Extra time past AltMount's own wait before Codename: Kaiju gives up on the HTTP call. */
 const SUBMIT_GRACE_MS = 30_000;
 
 export interface AltmountSettings {
@@ -62,7 +63,7 @@ async function testAltmountConnection(settings: AltmountSettings): Promise<Backe
   }
   try {
     const form = new FormData();
-    form.append('category', category || 'kaijuflow');
+    form.append('category', category || DEFAULT_ALTMOUNT_CATEGORY);
     const res = await fetch(target, {
       method: 'POST',
       headers: { 'X-Api-Key': apiKey },
@@ -160,7 +161,7 @@ export function seasonEpisodeOf(episodePattern?: string): { season: number; epis
  * Name AltMount gets for the upload (its file name, without ".nzb"). AltMount
  * files a release under a folder named like the upload, and when that name ends
  * in a video extension its reply offers only the folder (answers 400 "Cannot
- * stream directory"; captured in #84). So a release name ending in .mkv, .mp4
+ * stream directory"). So a release name ending in .mkv, .mp4
  * and the like goes up without that extension. The NZB itself is unchanged.
  */
 export function altmountUploadName(releaseName: string): string {
@@ -185,7 +186,7 @@ export function createAltmountBackend(settings: AltmountSettings): Backend {
   };
 
   // GET the first byte; the retries are part of the step.
-  // 404/410: bad Source. 400 or a refused/dropped connection: Source kept (ADR 0004).
+  // 404/410: bad Source. 400 or a refused/dropped connection: Source kept.
   const probeFirstByte = async (video: PreparedVideo, logPrefix: string): Promise<void> => {
     const { url, headers } = mediaRequest(video.videoPath);
     const offered = () => video.offered ?? [];
@@ -227,7 +228,7 @@ export function createAltmountBackend(settings: AltmountSettings): Backend {
     label: 'AltMount',
     capabilities: ALTMOUNT_CAPABILITIES,
 
-    // AltMount keeps no library KaijuFlow can look up: always prepare.
+    // AltMount keeps no library Codename: Kaiju can look up: always prepare.
     findPrepared: async () => null,
 
     async stillPrepared(mediaPath) {
@@ -246,7 +247,7 @@ export function createAltmountBackend(settings: AltmountSettings): Backend {
       const isCancelled = () => opts.isCancelled?.() === true || stop?.aborted === true;
       if (!settings.apiKey) throw configError('API key');
       const apiKey = settings.apiKey;
-      // KaijuFlow grabs the NZB itself (proxy exit-IP check, validation, grab
+      // Codename: Kaiju grabs the NZB itself (proxy exit-IP check, validation, grab
       // tracking) through the shared step, and uploads it.
       let grabbed: Awaited<ReturnType<typeof grabSourceNzb>>;
       try {
@@ -259,7 +260,7 @@ export function createAltmountBackend(settings: AltmountSettings): Backend {
       const { remainingMs } = grabbed;
       const se = seasonEpisodeOf(source.episodePattern);
       // A pack naming the episode only as S0407 goes up with its files named S04E07, which AltMount v0.4.0's matcher
-      // reads (#315, kipsilabs/altmount#1096); the health check passed it on those names.
+      // reads (kipsilabs/altmount#1096); the health check passed it on those names.
       const renamed = se ? renameEpisodeFiles(grabbed.nzb, se.season, se.episode, source.title) : { nzb: grabbed.nzb, renamed: 0 };
       if (renamed.renamed > 0) console.log(`${logPrefix}  \u270F\uFE0F Renamed ${renamed.renamed} episode file(s) SxxEyy for AltMount v0.4.0 (named with no E)`);
       const nzb = renamed.nzb;
@@ -268,7 +269,7 @@ export function createAltmountBackend(settings: AltmountSettings): Backend {
       const waitSec = remainingMs > 0 ? Math.min(settingSec, Math.max(1, Math.ceil(remainingMs / 1000))) : settingSec;
       const form = new FormData();
       form.append('file', new Blob([nzb], { type: 'application/x-nzb' }), `${altmountUploadName(source.title)}.nzb`);
-      form.append('category', settings.category || 'kaijuflow');
+      form.append('category', settings.category || DEFAULT_ALTMOUNT_CATEGORY);
       form.append('timeout', String(waitSec));
       if (se) {
         form.append('season', String(se.season));
@@ -296,7 +297,7 @@ export function createAltmountBackend(settings: AltmountSettings): Backend {
         const raw = await res.text().catch(() => '');
         const text = raw.slice(0, 300);
         if (res.status === 408) {
-          // AltMount keeps working on it; KaijuFlow just stopped waiting.
+          // AltMount keeps working on it; Codename: Kaiju just stopped waiting.
           throw sourceFailure(`AltMount did not finish preparing within ${waitSec}s`, true, false);
         }
         if (res.status === 400 || res.status === 422) {
@@ -327,7 +328,7 @@ export function createAltmountBackend(settings: AltmountSettings): Backend {
       () => probeFirstByte(video, opts.logPrefix ?? ''),
     ),
 
-    // Deliberately a no-op (checked against pinned AltMount source, #3). The only
+    // Deliberately a no-op (checked against pinned AltMount source). The only
     // API-key route, SAB `mode=queue&name=delete`, just deletes the import_queue
     // row; it does not stop a running worker (sabnzbd_handlers.go:708,
     // queue_repository.go:54). The REST DELETE refuses processing jobs for that

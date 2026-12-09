@@ -1,6 +1,6 @@
-// The "playing" file (spec #565, #569) in the play-time world (parity/play-time-world.mjs): KaijuFlow keeps
+// The "playing" file in the play-time world (parity/play-time-world.mjs): Codename: Kaiju keeps
 // config/playing while any play's video is being sent, renewed about every half minute, and removes it when the last
-// play ends; the Installer's helper keeps the laptop awake while it is fresh (installer/kaijuflow.py). Its first
+// play ends; the Installer's helper keeps the computer awake while it is fresh (installer/codename_kaiju.py). Its first
 // scenario waits out a renewal, so it runs in a process of its own (each suite has 120 s). Application modules are real;
 // indexer, news server and Backend are fake.
 import assert from 'node:assert/strict';
@@ -11,7 +11,7 @@ import { createPlayTimeWorld, PLAY_TIME_BOUNDARIES } from './parity/play-time-wo
 import { runPlayTimeParity, playingFileScenarios } from './parity/play-time-scenarios.mjs';
 const root = process.env.A4_APP_ROOT, output = process.env.INTEGRATION_RESULTS;
 assert.ok(root && output && fs.existsSync(root + '/../app-import.started'));
-assert.match(root, /kaijuflow-a4-[^/]+\/positive\/work$/);
+assert.match(root, /codename-kaiju-a4-[^/]+\/positive\/work$/);
 assert.deepEqual(Object.keys(os.networkInterfaces()), ['lo']);
 const report = { id: 'INT-PARITY-PLAYING-FILE-001', backend: 'altmount', boundaries: [...PLAY_TIME_BOUNDARIES, 'Fake AltMount holds a video open until the scenario lets it go, as a player reading a film as it plays'] };
 const servers = [];

@@ -26,11 +26,11 @@ import { bindSavedBaseUrl } from '../utils/urlHelpers.js';
 import { configData as savedConfig } from './schema.js';
 // Every health-check connection (a Play-time check's, Unscramble's) follows the connection cap setting.
 bindHealthCheckConnectionCap(() => loadedConfig.healthChecks?.maxTotalConnections);
-// Every step line follows the dev switch (#280): with it on, each line says so.
+// Every step line follows the dev switch: with it on, each line says so.
 bindDevSwitch(() => loadedConfig.devDiagnostics);
-// The owner's tuning numbers follow the dev switch (#556): one startup line names those set, ignored with it off.
+// The tuning numbers follow the dev switch: one startup line names those set, ignored with it off.
 logTuningNumbers();
-// The base URL saved on the Install page (#328's fix-up) counts as BASE_URL does, when BASE_URL isn't set.
+// The base URL saved on the Install page counts as BASE_URL does, when BASE_URL isn't set.
 bindSavedBaseUrl(() => savedConfig.baseUrl);
 
 // 4. Indexer CRUD
@@ -40,4 +40,4 @@ export { getIndexers, addIndexer, updateIndexer, deleteIndexer, reorderIndexers 
 export { updateSettings } from './settingsUpdater.js';
 
 // 6. Provider CRUD
-export { getProviders, addProvider, updateProvider, deleteProvider, reorderProviders, kaijuFlowProvider } from './providerCrud.js';
+export { getProviders, addProvider, updateProvider, deleteProvider, reorderProviders, appProvider } from './providerCrud.js';

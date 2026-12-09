@@ -1,15 +1,14 @@
 /**
- * The Source memory (GLOSSARY: Source memory, #247): the ready and the dead Sources KaijuFlow remembers, behind two
- * operations. `remember(outcome)` keeps what a play learned about a Source (its video is ready, or it is a bad Source,
- * ADR 0004); `recall(Source, play context)` says what is remembered of it for that play. The keys, the URL
+ * The Source memory: the ready and the dead Sources Codename: Kaiju remembers, behind two
+ * operations. `remember(outcome)` keeps what a play learned about a Source (its video is ready, or it is a bad Source); `recall(Source, play context)` says what is remembered of it for that play. The keys, the URL
  * normalising, a dead mark's scope (the Source's, or one episode's), the TTLs and the storage limit live here, and no
  * caller composes a key: the list entry, the Walk and the prepare all go through these two, so a Source remembered as
  * one play makes it is found again as another asks for it, for every episode, dated or not.
  *
- * Saved to `config/healthy-nzbs.json` (ready) and `config/dead-nzbs.json` (dead), in the layout earlier builds wrote,
- * so a saved memory loads across builds. A dead mark is keyed by the Source (ADR 0004).
+ * Saved to `config/healthy-nzbs.json` (ready) and `config/dead-nzbs.json` (dead), in one fixed layout,
+ * so a saved memory loads across builds. A dead mark is keyed by the Source.
  *
- * Releases (#300; GLOSSARY: Release): a Source given with its Release's `sources` is the Release. A dead mark on it is
+ * Releases: a Source given with its Release's `sources` is the Release. A dead mark on it is
  * written on every one of its Sources, and a Release is dead when one of them carries a mark of the Release's, so a bad
  * upload is not tried again from another indexer, a mark written before the upload was found there included. A link
  * the indexer took down (a 404 or code 300, LinkGoneError) is that indexer's own (`linkOnly`): it marks that Source
@@ -38,7 +37,7 @@ export interface RememberedSource {
   /** Video bytes when known, else the indexer's NZB bytes: shown with a dead mark. */
   size?: number;
   isSeasonPack?: boolean;
-  /** The Release's Sources, one per indexer (#300). Absent: the Source is its own Release. */
+  /** The Release's Sources, one per indexer. Absent: the Source is its own Release. */
   sources?: ReleaseSource[];
 }
 
@@ -52,7 +51,7 @@ export type Outcome =
   /** The Backend made the Source's video for the play's episode and its first byte served. */
   | { source: RememberedSource; play?: PlayContext; ready: StreamData }
   /**
-   * A bad Source (ADR 0004). With `everyEpisode` the mark is the Source's whatever is played of it (a link the indexer
+   * A bad Source. With `everyEpisode` the mark is the Source's whatever is played of it (a link the indexer
    * says is gone, a check that blocked the whole Source). Otherwise it is the play's episode's, unless a season pack
    * fails whole before any episode of it was ever ready: then the pack is marked dead, so its siblings drop out of lists.
    */
@@ -69,7 +68,7 @@ export interface Recalled {
 // ── Keys ──────────────────────────────────────────────────────────────
 // Ready: `<url>::<title>`, plus `:<episode pattern>` for an episode. Dead: `<url>`, plus `::<episode pattern>` for a
 // mark of one episode. The episode pattern is the play's SxxExx (episodeOf), never the file pattern, which for a dated
-// episode also names its aired date (#247: written under one and read under the other, a ready Source was never found).
+// episode also names its aired date (written under one and read under the other, a ready Source was never found).
 
 /** Collapse the `.nzb&` malformation some Newznab indexers emit. */
 function normalizeUrl(url: string): string {
@@ -103,18 +102,18 @@ function titleOfKey(key: string): string {
 // ── State ─────────────────────────────────────────────────────────────
 
 interface ReadyEntry { data: StreamData; indexerName?: string; createdAt: number; expiresAt: number; backend?: string }
-/** A dead mark. `linkOnly`: one indexer's link taken down (#300), not the Release's. */
+/** A dead mark. `linkOnly`: one indexer's link taken down, not the Release's. */
 interface DeadNzbEntry { title: string; indexerName?: string; size?: number; error: Error; linkOnly?: boolean; createdAt: number; expiresAt: number }
 const readyCache = new Map<string, ReadyEntry>();
 const deadMarks = new Map<string, DeadNzbEntry>();
 
-/** Ready entries only count when AltMount made them: saved entries another Backend made (#188), and untagged ones
+/** Ready entries only count when AltMount made them: saved entries another Backend made, and untagged ones
  *  from before Backends existed, are never served (a stale link). */
 const isActiveBackendEntry = (e: ReadyEntry): boolean => e.backend === BACKEND_ID;
 const isTimeoutMark = (e: DeadNzbEntry): boolean => (e.error as { isTimeout?: boolean }).isTimeout === true;
 const isEpisodeMark = (e: DeadNzbEntry): boolean => (e.error as { isEpisodeSpecific?: boolean }).isEpisodeSpecific === true;
 
-// ── Fixed limits (#334) ───────────────────────────────────────────────
+// ── Fixed limits ───────────────────────────────────────────────
 
 /** A ready Source is remembered for a fixed time; a dead mark never expires by time, the storage limit bounds them. */
 export function getReadyTTLMs(): number {
@@ -155,8 +154,8 @@ interface SerializedDeadEntry {
   title?: string;
   indexerName?: string;
   size?: number;
-  // isNzbdavFailure: the flag's name in dead marks saved before #200; read on load, never written. isLinkOnly: where
-  // marks saved before spec #298's review kept `linkOnly`; read on load, never written.
+  // isNzbdavFailure: the flag's older name in saved dead marks; read on load, never written. isLinkOnly: where older
+  // marks kept `linkOnly`; read on load, never written.
   error: { message: string; isBadSource?: boolean; isNzbdavFailure?: boolean; isTimeout?: boolean; isEpisodeSpecific?: boolean; isLinkOnly?: boolean };
   linkOnly?: boolean;
   createdAt?: number;
@@ -189,8 +188,8 @@ function loadFromDisk(): void {
       (error as any).isBadSource = entry.error.isBadSource ?? entry.error.isNzbdavFailure ?? false;
       (error as any).isTimeout = entry.error.isTimeout ?? false;
       const linkOnly = entry.linkOnly === true || entry.error.isLinkOnly === true ? { linkOnly: true } : {};
-      // Writers before the episode scope stored episode-keyed marks with isEpisodeSpecific=false, which made them
-      // bans of the whole Source: any of the stored flag, the key's shape or the old multi-episode message makes a
+      // A saved episode-keyed mark may say isEpisodeSpecific=false, which would make it a
+      // ban of the whole Source: any of the stored flag, the key's shape or the old multi-episode message makes a
       // mark the episode's. `||` is required: ?? would stop at the false boolean.
       (error as any).isEpisodeSpecific = entry.error.isEpisodeSpecific === true || key.includes('::') || entry.error.message === MULTI_EPISODE_BLOCKED_ERROR;
       if (entry.title) {
@@ -208,7 +207,7 @@ function loadFromDisk(): void {
     }
     if (deadMarks.size) console.log(`💾 Loaded ${deadMarks.size} dead marks from disk`);
     if (dropped.length) {
-      console.log(`🧹 Dropped ${dropped.length} dead mark(s) caused by an unavailable indexer, not a bad Source (ADR 0004)`);
+      console.log(`🧹 Dropped ${dropped.length} dead mark(s) caused by an unavailable indexer, not a bad Source`);
       saveCacheToDisk();
     }
   } catch {}
@@ -263,7 +262,7 @@ function setDead(key: string, source: RememberedSource, error: Error, linkOnly =
   saveCacheToDisk();
 }
 
-/** Keep what a play learned about a Source. A Release's dead mark goes on every one of its Sources (#300). */
+/** Keep what a play learned about a Source. A Release's dead mark goes on every one of its Sources. */
 export function remember(outcome: Outcome): void {
   const { source, play } = outcome;
   const episodePattern = episodePatternOf(play);
@@ -312,7 +311,7 @@ function recallOne(source: { nzbUrl: string; title: string }, episodePattern: st
 
 /**
  * What is remembered of a Source, or of a Release (given with its `sources`), as a play asks for it. A Release is
- * ready when one of its Sources is, and dead when one carries a mark of the Release's or every one is marked (#300).
+ * ready when one of its Sources is, and dead when one carries a mark of the Release's or every one is marked.
  */
 export function recall(source: { nzbUrl: string; title: string; sources?: ReleaseSource[] }, play?: PlayContext): Recalled {
   const now = Date.now();
@@ -376,7 +375,7 @@ export function expireRemembered(): void {
 }
 
 /** Give every entry the fixed TTL from now and apply the storage limit: at startup, for entries saved under the old
- *  settings (#334). */
+ *  settings. */
 export function recalculateTTLExpirations(): void {
   const now = Date.now();
   const readyTTL = getReadyTTLMs();

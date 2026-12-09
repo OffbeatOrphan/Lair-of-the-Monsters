@@ -1,4 +1,4 @@
-// A password field with Show and Hide (owner, 2026-12-01: changing the login must lock nobody out), built on the
+// A password field with Show and Hide (changing the login must lock nobody out), built on the
 // shared TextField so its label, hint and error in words stay the same.
 import { useState, type ComponentPropsWithRef, type ReactNode } from 'react';
 import { TextField } from './form';

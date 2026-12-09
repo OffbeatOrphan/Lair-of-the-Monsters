@@ -1,4 +1,4 @@
-// Parity suite for an NZB that stops coming (#658): the Hunt's 15 s and the NZB's 30 s, and Gemini, in the play-time
+// Parity suite for an NZB that stops coming: the Hunt's 15 s and the NZB's 30 s, and Gemini, in the play-time
 // world (parity/play-time-world.mjs). Its scenarios wait those out, so they run in a process of their own (each suite
 // has 120 s). Application modules are real; indexer, news server and Backend are fake.
 import assert from 'node:assert/strict';
@@ -9,7 +9,7 @@ import { createPlayTimeWorld, PLAY_TIME_BOUNDARIES } from './parity/play-time-wo
 import { runPlayTimeParity, stuckNzbScenarios } from './parity/play-time-scenarios.mjs';
 const root = process.env.A4_APP_ROOT, output = process.env.INTEGRATION_RESULTS;
 assert.ok(root && output && fs.existsSync(root + '/../app-import.started'));
-assert.match(root, /kaijuflow-a4-[^/]+\/positive\/work$/);
+assert.match(root, /codename-kaiju-a4-[^/]+\/positive\/work$/);
 assert.deepEqual(Object.keys(os.networkInterfaces()), ['lo']);
 const report = { id: 'INT-PARITY-STUCK-NZB-001', backend: 'altmount', boundaries: PLAY_TIME_BOUNDARIES };
 const servers = [];

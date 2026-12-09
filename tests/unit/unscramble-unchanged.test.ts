@@ -1,6 +1,6 @@
-// Unscramble (#45, spec #42, ADR 0005): when it can't finish, the original NZB
+// Unscramble: when it can't finish, the original NZB
 // comes back with the reason; properly named and non-RAR Sources (a 7z set
-// included, #193) cost no reads; the time limit and the health-check connection cap hold.
+// included) cost no reads; the time limit and the health-check connection cap hold.
 // Run: npm run test:unit
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -9,7 +9,7 @@ import { bindHealthCheckConnectionCap, DEFAULT_HEALTH_CHECK_CONNECTION_CAP } fro
 import { scrambledRarSet, startFakeNntp, rar5FirstArticle, rar4FirstArticle } from '../integration/parity/fake-nntp.mjs';
 import { archiveFixture, sevenZipSet } from './health-nzb.ts';
 
-const LIMIT_MS = 15000; // the spec's ceiling; these tests never get near it
+const LIMIT_MS = 15000; // the ceiling; these tests never get near it
 const servers: Array<{ close(): Promise<void> }> = [];
 after(async () => { for (const s of servers) await s.close(); });
 
@@ -92,8 +92,8 @@ test('a RAR4 set: unchanged, not-rar5', async () => {
 });
 
 test('a 7z set (<name>.7z.001 ...): unchanged from its names alone, no reads', async () => {
-  // Each 7z set in the Test 1 run cost about a second reading first articles
-  // to answer not-rar5 (#193).
+  // Each 7z set of a real play cost about a second reading first articles
+  // to answer not-rar5.
   const set = sevenZipSet();
   const n = await news({ articles: set.articles });
   const r = await unscrambleNzb(set.nzb, [n.provider()], LIMIT_MS);

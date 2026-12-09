@@ -1,4 +1,4 @@
-// The Indexers page's search results (#339, #330): your indexers (group Indexers, read from the server while signed
+// The Indexers page's search results: your indexers (group Indexers, read from the server while signed
 // in), the title lookups' keys, Add indexer and the indexer proxy. Each `target` names the `data-search-target` of the
 // control on the page.
 import { useEffect, useState } from 'react';

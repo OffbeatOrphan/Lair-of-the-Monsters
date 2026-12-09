@@ -1,4 +1,4 @@
-// Signing in to this KaijuFlow (#326): shown where a page needs the login and the browser isn't signed in, and at `/`.
+// Signing in to Codename: Kaiju: shown where a page needs the login and the browser isn't signed in, and at `/`.
 // "Forgot your login?" beside Sign in resets a lost login (Forgot.tsx).
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
@@ -37,7 +37,7 @@ export function SignInForm() {
       text:
         r.status === 401
           ? 'Wrong username or password. Check both and try again.'
-          : (r.body.message ?? r.body.error ?? `KaijuFlow answered ${r.status}.`),
+          : (r.body.message ?? r.body.error ?? `Codename: Kaiju answered ${r.status}.`),
     });
   });
   return (
@@ -60,10 +60,10 @@ export function SignInForm() {
 export function SignInPage() {
   return (
     <div className="flex flex-col gap-6">
-      <PageHead title="Sign in" sub="Sign in to this KaijuFlow's settings." />
+      <PageHead title="Sign in" sub="Sign in to Codename: Kaiju's settings." />
       <MainAndRail
         main={
-          <Block title="Your login" note="The one made when KaijuFlow was set up">
+          <Block title="Your login" note="The one made when Codename: Kaiju was set up">
             <SignInForm />
           </Block>
         }

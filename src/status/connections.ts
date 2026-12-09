@@ -1,5 +1,5 @@
 /**
- * The Status page's connections (spec #323 "Status data", #329): AltMount, the Usenet provider, the indexers and the
+ * The Status page's connections: AltMount, the Usenet provider, the indexers and the
  * title lookups, each with its state in words and when it was last checked.
  *
  * A check asks each one the cheapest question that proves it answers: AltMount's own reachability check, a login to the
@@ -7,7 +7,7 @@
  * came after the check: a wrong key often still answers caps, but not a search. Checks are kept for CHECK_TTL_MS, so the
  * page can be opened again and again without asking anyone; "Check again" asks at once.
  */
-import { config, getIndexers, kaijuFlowProvider } from '../config/index.js';
+import { config, getIndexers, appProvider } from '../config/index.js';
 import { getActiveBackend } from '../backends/index.js';
 import { isAltmountBuiltIn } from '../backends/altmountSetup.js';
 import { connectToUsenet, closeGracefully } from '../health/nntpConnection.js';
@@ -50,15 +50,15 @@ const words = (err: unknown) => (err instanceof Error ? err.message : String(err
 
 async function checkAltmount(): Promise<Connections['altmount']> {
   const builtIn = isAltmountBuiltIn();
-  if (!config.altmountUrl) return { tone: 'off', state: 'Not set up', detail: 'KaijuFlow has no AltMount address yet.' };
+  if (!config.altmountUrl) return { tone: 'off', state: 'Not set up', detail: 'Codename: Kaiju has no AltMount address yet.' };
   const s = await getActiveBackend().status().catch((err) => ({ ok: false, message: words(err) }));
   if (s.ok) return { tone: 'ok', state: builtIn ? 'Connected, built in' : 'Connected', detail: config.altmountUrl };
   return { tone: 'danger', state: /not reachable/i.test(s.message) ? 'Not answering' : 'Not working', detail: s.message };
 }
 
 async function checkProvider(): Promise<Connections['provider']> {
-  const p = kaijuFlowProvider(config.healthChecks?.providers ?? []);
-  if (!p) return { tone: 'off', state: 'Not set up', detail: 'KaijuFlow needs your Usenet provider to read releases.' };
+  const p = appProvider(config.healthChecks?.providers ?? []);
+  if (!p) return { tone: 'off', state: 'Not set up', detail: 'Codename: Kaiju needs your Usenet provider to read releases.' };
   try {
     const socket = await connectToUsenet(p, AbortSignal.timeout(PROVIDER_TIMEOUT_MS), { proveRead: true });
     closeGracefully(socket);
@@ -69,7 +69,7 @@ async function checkProvider(): Promise<Connections['provider']> {
   }
 }
 
-/** An indexer was changed (a new key, switched, removed) on the Indexers page (#330): the next read of the
+/** An indexer was changed (a new key, switched, removed) on the Indexers page: the next read of the
  *  connections checks again instead of showing the last minute's check. */
 export function noteIndexerChanged(): void {
   last = null;
@@ -104,7 +104,7 @@ async function checkIndexers(): Promise<Connections['indexers']> {
   const on = all.filter((i) => i.enabled !== false);
   const off = all.length - on.length;
   if (on.length === 0) {
-    return { tone: all.length ? 'danger' : 'off', state: all.length ? 'All switched off' : 'None yet', detail: 'An indexer is where KaijuFlow finds releases.', list: [], off };
+    return { tone: all.length ? 'danger' : 'off', state: all.length ? 'All switched off' : 'None yet', detail: 'An indexer is where Codename: Kaiju finds releases.', list: [], off };
   }
   const list = await Promise.all(on.map(checkIndexer));
   const failing = list.filter((i) => i.tone === 'danger');

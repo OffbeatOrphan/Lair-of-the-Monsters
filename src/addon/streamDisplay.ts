@@ -1,4 +1,4 @@
-// The words of each stream list entry (#337, spec #323): its `name` (the player's narrow left column) and `title` (the
+// The words of each stream list entry: its `name` (the player's narrow left column) and `title` (the
 // lines beside it), in the entry style the Results page sets (src/config/entryStyle.ts):
 //  - Detailed: today's entries, a line for each kind of detail, each with its icon.
 //  - Compact: two short lines, the source, HDR and audio, then the size and release group.
@@ -22,7 +22,7 @@ export interface StreamDisplayData {
   audioTag: string;
   releaseGroup: string;
   indexer: string;
-  /** A badge before the resolution: the entry style previews' own (a list's Sources carry none: unchecked, #191). */
+  /** A badge before the resolution: the entry style previews' own (a list's Sources carry none: unchecked). */
   statusBadge?: string;
   edition: string;
   language: string;

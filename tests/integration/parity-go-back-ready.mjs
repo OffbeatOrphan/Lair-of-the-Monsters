@@ -1,4 +1,4 @@
-// Parity suite for the go-back after the first-Source switch (#192) across a self-redirect, the first Source
+// Parity suite for the go-back after the first-Source switch across a self-redirect, the first Source
 // ready meanwhile, in the play-time world (parity/play-time-world.mjs). Its scenario waits out a player's 60 s window, so
 // it runs in a process of its own (each suite has 120 s). Application modules are real; indexer, news server and
 // Backend are fake.
@@ -10,7 +10,7 @@ import { createPlayTimeWorld, PLAY_TIME_BOUNDARIES } from './parity/play-time-wo
 import { runPlayTimeParity, goBackReadyScenarios } from './parity/play-time-scenarios.mjs';
 const root = process.env.A4_APP_ROOT, output = process.env.INTEGRATION_RESULTS;
 assert.ok(root && output && fs.existsSync(root + '/../app-import.started'));
-assert.match(root, /kaijuflow-a4-[^/]+\/positive\/work$/);
+assert.match(root, /codename-kaiju-a4-[^/]+\/positive\/work$/);
 assert.deepEqual(Object.keys(os.networkInterfaces()), ['lo']);
 const report = { id: 'INT-PARITY-GO-BACK-READY-001', backend: 'altmount', boundaries: PLAY_TIME_BOUNDARIES };
 const servers = [];

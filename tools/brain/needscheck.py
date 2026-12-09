@@ -22,7 +22,7 @@ RUNS, REPO = brainrun.DEFAULT_RUNS_ROOT, brainrun.REPO
 
 # What can never change how KaijuFlow plays, checks or searches. Everything else counts, a new folder too: all of src/ (the
 # parts lean on each other), the packages, the Dockerfile, and docker-compose.yml, which names the AltMount it plays through.
-NEVER_DIRS = ('docs/', 'tests/', 'tools/', 'evidence/', 'ui/', 'installer/', '.github/', '.claude/', 'scripts/')
+NEVER_DIRS = ('docs/', 'tests/', 'tools/', 'evidence/', 'ui/', 'installer/', 'release/', '.github/', '.claude/', 'scripts/')
 NEVER_FILES = ('LICENSE', '.gitignore', '.env.example', 'tsconfig.test.json')
 COUNTS = ('scripts/docker-entrypoint.sh',)  # the one script in the image
 

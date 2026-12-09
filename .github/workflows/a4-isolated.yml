@@ -18,7 +18,7 @@ concurrency:
 jobs:
   a4-isolated:
     name: A4 test
-    if: github.repository == 'ReyesPascal/KaijuFlow'
+    if: github.repository_owner == 'OffbeatOrphan'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     env:

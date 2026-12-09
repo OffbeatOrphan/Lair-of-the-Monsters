@@ -1,11 +1,10 @@
 /**
- * Shared grab-then-hand-to-Backend step (spec #42, ticket #43).
+ * Shared grab-then-hand-to-Backend step.
  *
  * Every Backend's prepare gets the chosen Source's NZB here, never by calling
  * grabNzb itself. The step grabs (cache, proxy exit-IP check, validation,
- * grab tracking; ADR 0003), then Unscrambles a Scrambled RAR set (ADR 0005,
- * #44). Unscramble runs after the grab, so the NZB cache shared with health
- * checks keeps the original. Every Backend gets the same NZB.
+ * grab tracking), then Unscrambles a Scrambled RAR set. Unscramble runs
+ * after the grab, so the NZB cache shared with health checks keeps the original. Every Backend gets the same NZB.
  */
 
 import { config } from '../config/index.js';
@@ -29,7 +28,7 @@ export interface SourceNzb {
  * Throws Source failures from the grab, as before, and a plain error (not a
  * Source failure) when Unscramble's retry of a read-error gets one too: nothing
  * is uploaded then. A part's first article missing (`missing-article`) is a
- * Source failure, and nothing is uploaded either (#403). `stopChecks` stops
+ * Source failure, and nothing is uploaded either. `stopChecks` stops
  * the Walk's other checks for that retry and returns the function that starts
  * them again. `stop` (the Walk's, when it
  * ends) cuts the grab or the Unscramble under way off: their connections close
@@ -50,9 +49,9 @@ export async function grabSourceNzb(
   const afterGrab = Date.now();
   let r = await unscramble(nzb, budgetMs, logPrefix, source, false, stop);
   if (r?.reason === 'read-error') {
-    // ADR 0005 (amended 2026-11-23): a read-error is retried once, with the Walk's other checks stopped, so the
+    // A read-error is retried once, with the Walk's other checks stopped, so the
     // retry has the connection cap to itself. A retry that gets a read-error too is not uploaded (AltMount always
-    // rejects a Scrambled RAR set): a plain error, so the Source is not marked dead (ADR 0004).
+    // rejects a Scrambled RAR set): a plain error, so the Source is not marked dead.
     console.log(`${logPrefix}  \u{1F9E9} Unscramble read-error (${r.why}): retrying once${stopChecks ? ', the Walk\'s other checks stopped' : ''}`);
     const resumeChecks = stopChecks?.();
     try {
@@ -67,9 +66,9 @@ export async function grabSourceNzb(
   }
   if (r?.reason === 'missing-article') {
     console.log(`${logPrefix}  \u{1F9E9} Unscramble: a part's first article is missing (${r.why}): not uploaded`);
-    // ADR 0005 (amended for #403): a part's first article is on no provider, so the set can never be put in order and
+    // A part's first article is on no provider, so the set can never be put in order and
     // AltMount refuses its original as it does every Scrambled RAR set. Nothing is uploaded. A missing article is a fact
-    // about the post: a Source failure, the same dead mark AltMount's refusal gave it after a wasted import (ADR 0004).
+    // about the post: a Source failure, the same dead mark AltMount's refusal gave it after a wasted import.
     throw sourceFailure('Unscramble found a part\'s first article missing (missing-article): not uploaded', false, true);
   }
   const remainingMs = budgetMs > 0 ? Math.max(1, budgetMs - (Date.now() - afterGrab)) : 0;
@@ -77,7 +76,7 @@ export async function grabSourceNzb(
 }
 
 /**
- * Unscramble on the health-check providers, one Source at a time (#119): up to
+ * Unscramble on the health-check providers, one Source at a time: up to
  * 15 s from its turn, the wait and the reads both within the budget. Never throws:
  * null when Unscramble itself failed, and the original goes up.
  */
@@ -89,7 +88,7 @@ async function unscramble(nzb: string, budgetMs: number, logPrefix: string, sour
     const connections = hc?.maxTotalConnections ?? DEFAULT_HEALTH_CHECK_CONNECTION_CAP;
     const providers = hc?.providers ?? [];
     const r = await unscrambleNzb(nzb, providers, UNSCRAMBLE_TIME_LIMIT_MS, { connections, budgetMs: budgetMs > 0 ? budgetMs : undefined, stop });
-    // With the dev switch on (#280), the line names the read that failed: the part, the provider and its answer (#403).
+    // With the dev switch on, the line names the read that failed: the part, the provider and its answer.
     const why = devSwitchOn() && r.why ? { why: r.why } : {};
     logStep({ ...step, ms: r.ms, wait_ms: r.waitMs, result: r.changed ? 'unscrambled' : r.reason, parts: r.parts, ...why });
     if (r.changed) console.log(`${logPrefix}  \u{1F9E9} Unscrambled RAR set: ${r.parts} parts renamed in volume order (${r.ms} ms)`);

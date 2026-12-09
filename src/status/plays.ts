@@ -1,16 +1,16 @@
 /**
- * The plays the Status page shows (spec #323 "Status data", #329): each press of a list entry or of Play, whether it
+ * The plays the Status page shows: each press of a list entry or of Play, whether it
  * played and in how many seconds, or why it did not play.
  *
  * A play is one press: its first request to the play route and the self-redirects that keep the player waiting (they
  * carry a redirect count or a list position, so they join the press already open for the title). The play route says
  * when the video went out (`played`, beside its `played` step line) and when the press ended on the failure video
  * (`didNotPlay`). The reason a play did not play is read from the play step lines: the newest `play_failed` line of one
- * of the press's Sources, which says KaijuFlow's reason (stepTiming.logPlayFailed). Its seconds are title to video
- * (GLOSSARY): the list's own time, when this title's list was asked for before the press, plus press to video; the pause
+ * of the press's Sources, which says Codename: Kaiju's reason (stepTiming.logPlayFailed). Its seconds are title to video:
+ * the list's own time, when this title's list was asked for before the press, plus press to video; the pause
  * between them is not counted.
  *
- * Setup's Try it is a showing too (#391): it opens its press itself (`by: 'try-it'`, from the start of its search, its
+ * Setup's Try it is a showing too: it opens its press itself (`by: 'try-it'`, from the start of its search, its
  * time its own: no Player's list is counted) and ends it when its video arrives or its hunt ends without one.
  *
  * The plays are kept in config/plays.json (the newest MAX_KEPT), so Today survives a restart.
@@ -42,9 +42,9 @@ export interface PlayRecord {
   indexer?: string;
   /** How many of the press's Sources failed before it played or ended. */
   failedSources: number;
-  /** Why it did not play, in KaijuFlow's words. */
+  /** Why it did not play, in Codename: Kaiju's words. */
   reason?: string;
-  /** Whose showing it was when not a Player's: `try-it`, setup's Try it (#391). */
+  /** Whose showing it was when not a Player's: `try-it`, setup's Try it. */
   by?: ShowingBy;
 }
 
@@ -106,7 +106,7 @@ export interface PressInfo {
   releases: string[];
   /** The press's first request: no redirect count and no list position. */
   fresh: boolean;
-  /** When the showing began, if before this request (Try it's: when it began its search, #391). Its time then counts
+  /** When the showing began, if before this request (Try it's: when it began its search). Its time then counts
    *  from it alone, never a list's asked before. */
   startedAt?: number;
   /** Whose showing it is when not a Player's (PlayRecord.by). */

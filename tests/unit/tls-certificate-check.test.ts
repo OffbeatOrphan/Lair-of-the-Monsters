@@ -1,6 +1,7 @@
-// KaijuFlow finding 7: TLS certificate checks are on by default. A provider
+// TLS certificate checks are on by default. A provider
 // with an invalid (here self-signed) certificate is rejected with a clear
-// error unless "Verify TLS Certificates" is turned off.
+// error unless "Verify TLS Certificates" is turned off. Its key (fixtures/self-signed-key.pem) is a throwaway
+// for a localhost-only certificate: it protects nothing.
 // Run: npm run test:unit
 import { test, after, afterEach } from 'node:test';
 import assert from 'node:assert/strict';

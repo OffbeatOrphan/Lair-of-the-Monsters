@@ -1,8 +1,8 @@
-// KaijuFlow searches only its own indexers (ADR 0013, spec #437). An old config that still holds settings of a search
-// service KaijuFlow no longer has (#438) is loaded through KaijuFlow's start: it starts, logs one line naming
+// Codename: Kaiju searches only its own indexers. An old config that still holds settings of a search
+// service Codename: Kaiju no longer has is loaded through Codename: Kaiju's start: it starts, logs one line naming
 // the fields it dropped, serves the stream list from its own indexer and asks nothing but the loopback fakes, and a
 // later save does not write the fields back (an old page that still sends them included).
-// Tested through the one seam of spec #369, the stream list in the play-time world (parity/play-time-world.mjs).
+// Tested through the one seam, the stream list in the play-time world (parity/play-time-world.mjs).
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -10,7 +10,7 @@ import http from 'node:http';
 import { createPlayTimeWorld, PLAY_TIME_BOUNDARIES } from './parity/play-time-world.mjs';
 const root = process.env.A4_APP_ROOT, output = process.env.INTEGRATION_RESULTS;
 assert.ok(root && output && fs.existsSync(root + '/../app-import.started'));
-assert.match(root, /kaijuflow-a4-[^/]+\/positive\/work$/);
+assert.match(root, /codename-kaiju-a4-[^/]+\/positive\/work$/);
 assert.deepEqual(Object.keys(os.networkInterfaces()), ['lo']);
 const report = { id: 'INT-OWN-INDEXERS-OLD-CONFIG-001', backend: 'altmount', boundaries: PLAY_TIME_BOUNDARIES };
 const servers = [];
@@ -18,9 +18,9 @@ const listen = async handler => { const s = http.createServer(handler); await ne
 
 const configFile = root + '/config/config.json';
 const diskConfig = () => JSON.parse(fs.readFileSync(configFile, 'utf8'));
-// The removed services' settings an old config can hold, switched on with a login, so that a KaijuFlow that still read them would
-// search there: EasyNews (#438), and Prowlarr as the index manager with its synced indexers, NZBHydra's settings beside it (#439).
-// Their addresses are outside loopback: a KaijuFlow that asked them would be caught below.
+// The removed services' settings an old config can hold, switched on with a login, so that an app that still read them would
+// search there: EasyNews, and Prowlarr as the index manager with its synced indexers, NZBHydra's settings beside it.
+// Their addresses are outside loopback: an app that asked them would be caught below.
 const OLD_SERVICE = {
   indexManager: 'prowlarr',
   prowlarrUrl: 'http://prowlarr.invalid:9696', prowlarrApiKey: 'synthetic-prowlarr-key', prowlarrTimeoutEnabled: true, prowlarrTimeout: 7,
@@ -34,27 +34,27 @@ const OLD_SERVICE = {
 
 try {
   fs.writeFileSync(configFile, JSON.stringify({ indexers: [], ...OLD_SERVICE }, null, 2));
-  // Every request KaijuFlow makes, once the world has sent its fakes' ones to loopback (axios runs the interceptor added
+  // Every request Codename: Kaiju makes, once the world has sent its fakes' ones to loopback (axios runs the interceptor added
   // last first, so this one, added before the world's, sees the rewritten address).
   const { default: axios } = await import(root + '/node_modules/axios/index.js');
   const outside = [];
   axios.interceptors.request.use(cfg => { if (cfg.url && !/^https?:\/\/127\.0\.0\.1[:/]/.test(cfg.url)) outside.push(cfg.url); return cfg; });
-  // KaijuFlow's start: the config is loaded (and its migrations run) when the world loads KaijuFlow's modules.
+  // Codename: Kaiju's start: the config is loaded (and its migrations run) when the world loads Codename: Kaiju's modules.
   const startLines = [];
   const saved = { log: console.log, warn: console.warn };
   console.log = console.warn = (...a) => { startLines.push(a.map(String).join(' ')); };
   let w;
   try { w = await createPlayTimeWorld({ root, listen }); } finally { Object.assign(console, saved); }
 
-  const dropped = startLines.filter(l => /dropped/i.test(l) && /ADR 0013/.test(l));
+  const dropped = startLines.filter(l => /dropped/i.test(l) && /no longer has/.test(l));
   assert.equal(dropped.length, 1, `one start line names the dropped fields:\n${startLines.join('\n')}`);
   for (const k of Object.keys(OLD_SERVICE)) assert.ok(dropped[0].includes(k), `the line names ${k}: ${dropped[0]}`);
   assert.deepEqual(Object.keys(w.configData).filter(k => k in OLD_SERVICE), [], 'the live config has none of them');
 
   // The stream list, from the own indexer only.
   const id = 'tt9438001';
-  const title = 'KaijuFlow.Own.Indexers.2026.2160p.WEB-DL.H265-GRP';
-  const media = Buffer.from('KaijuFlow own indexers bytes: 0123456789abcdefghijklmnopqrstuvwxyz');
+  const title = 'Codename.Kaiju.Own.Indexers.2026.2160p.WEB-DL.H265-GRP';
+  const media = Buffer.from('Codename: Kaiju own indexers bytes: 0123456789abcdefghijklmnopqrstuvwxyz');
   const link = w.backend.addMovie('OWN438', title, media);
   w.indexer.offer(id, [{ tag: 'OWN438', title, media, link, size: 20 * 1024 ** 3 }]);
   const lines = [];

@@ -14,8 +14,8 @@ export function bindSavedBaseUrl(read: () => string | undefined): void {
 }
 
 /**
- * The base URL other devices reach KaijuFlow at, when one is configured: BASE_URL, else the address saved on the
- * Install page when it couldn't tell the machine's address (owner, 2026-12-01, the review round of #328). No trailing slash.
+ * The base URL other devices reach Codename: Kaiju at, when one is configured: BASE_URL, else the address saved on the
+ * Install page when it couldn't tell the machine's address. No trailing slash.
  */
 export function configuredBaseUrl(): string | undefined {
   const v = process.env.BASE_URL || savedBaseUrl() || undefined;

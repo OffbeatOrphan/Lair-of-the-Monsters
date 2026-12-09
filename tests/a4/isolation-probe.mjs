@@ -24,7 +24,7 @@ await new Promise((resolve, reject) => {
   });
 });
 await assert.rejects(
-  Promise.race([dns.lookup('a4-kaijuflow-no-record.invalid'),
+  Promise.race([dns.lookup('a4-codename-kaiju-no-record.invalid'),
     new Promise((_, reject) => setTimeout(() => reject(new Error('DNS did not fail promptly')), 4000))])
 );
 const server = http.createServer((_req,res) => res.end('synthetic-loopback'));

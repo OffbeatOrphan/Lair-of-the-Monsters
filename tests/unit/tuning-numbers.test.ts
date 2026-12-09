@@ -1,4 +1,4 @@
-// The owner's tuning numbers follow the dev switch (#556, spec #554, ADR 0018). The play-time world proves each through
+// The tuning numbers follow the dev switch. The play-time world proves each through
 // the play (tests/integration/dev-switch-tuning.mjs); here: the self-redirect limit through the keep-alive that uses it,
 // the user settings env can set working with the switch off, and the two files a user and a developer read.
 // Run: npm run test:unit
@@ -61,7 +61,7 @@ test('the user settings env can set work with the dev switch off', () => {
   withEnv({
     SEARCH_TIMEOUT: '20', PROXY_MODE: 'http', PROXY_URL: 'http://proxy.example:8080',
     HEALTH_CHECK_NNTP_HOST: 'news.example', ALTMOUNT_URL: 'http://altmount.example:8080',
-    KAIJUFLOW_USER_AGENT: 'SomeAgent/1.0',
+    CODENAME_KAIJU_USER_AGENT: 'SomeAgent/1.0',
   }, () => {
     assert.equal(config.searchTimeoutOverride, 20, "the indexers' search timeout");
     assert.equal(config.proxyMode, 'http', 'the proxy');

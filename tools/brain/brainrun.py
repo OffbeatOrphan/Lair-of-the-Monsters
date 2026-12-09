@@ -13,8 +13,8 @@
            fix, --fix runs the safe ones and the preflight again, #303)
     any of the three with --version 0.1.0 (or 0.1.0-test.1) in place of --rebuild-image: on that Version's image, downloaded
            by its fingerprint from its GitHub Release's Version file, never built here (#558, ADR 0018)
-    any of the three with --stop-everyday-kaijuflow, only on the owner's word: while the everyday KaijuFlow (compose
-           project kaijuflow) runs, the preflight refuses; with it, the check's preflight stops it before its load
+    any of the three with --stop-everyday-kaijuflow, only on the owner's word: while the everyday KaijuFlow
+           runs, the preflight refuses; with it, the check's preflight stops it before its load
            reading and its searches, and the check starts it again when it ends, however it ends (#560, ADR 0018); --fix
            never stops it
     python3 -I tools/brain/brainrun.py usage   (the indexer allowance: used, limit and left per indexer)
@@ -23,7 +23,7 @@
 
 A check starts the indexer stand-in in record mode on the check's own empty store, so every answer comes from the live
 indexer and the cap rule and the allowance count it, resets the test copies with testbed.py, plays each title once (its
-list, the Browse pause, one press of Best), reads KaijuFlow's [KF-STEP] lines and AltMount's imports from the test
+list, the Browse pause, one press of Best), reads KaijuFlow's [KAIJU-STEP] lines and AltMount's imports from the test
 containers' logs, and writes a check folder, one INDEX.md row and report.md (quickcheck.py); as it goes, every line it
 prints goes into the folder's progress.log too (#496, for the status board). The first "limit reached"
 from any indexer stops the check with no verdict. Ctrl-C or SIGTERM (what `timeout` sends) stops it too: the titles that
@@ -79,14 +79,17 @@ import searches  # noqa: E402
 import searchrecord  # noqa: E402
 import starts  # noqa: E402
 import testbed  # noqa: E402
-import versionfile  # noqa: E402
 import videolength  # noqa: E402
 from common import DEFAULT_TEST_DIR  # noqa: E402
+
+REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.append(os.path.join(REPO, 'release'))
+import versionfile  # noqa: E402
 
 DEFAULT_RUNS_ROOT = os.path.expanduser('~/kaijuflow-notes/brain-runs')
 MAIN_SIDES = ['kaijuflow']  # one setup (#185): KaijuFlow with its AltMount copy; the other test copies stay stopped
 ALL_TESTBED = ['altmount-kf', 'kaijuflow']  # the test copies a check resets: the setup's own
-# every side's containers: KaijuFlow's, with the [KF-STEP] lines, and its AltMount's, whose log holds the imports
+# every side's containers: KaijuFlow's, with the [KAIJU-STEP] lines, and its AltMount's, whose log holds the imports
 KF_CONTAINER, ALTMOUNT_CONTAINER = br.CLIENT_CONTAINER, 'altmount-kf-test'
 GRACE_S = 5
 BROWSE_PAUSE_S = 5  # the Browse pause of every check (#205): a viewer reading the page between the list and the play
@@ -265,7 +268,7 @@ class RealIO:
         return container_fingerprints(ALTMOUNT_CONTAINER, self.command)
 
     def everyday_containers(self):
-        """The running containers of the everyday KaijuFlow (compose project kaijuflow), sorted; EverydayUnknown when
+        """The running containers of the everyday KaijuFlow, sorted; EverydayUnknown when
         Docker cannot be asked (#560)."""
         return everyday_containers(self.command)
 
@@ -521,7 +524,7 @@ def build_image(commit, repo, popen=subprocess.Popen, run=subprocess.run):
 
 # --------------------------------------------------------------------------- a check on a Version (#558, ADR 0018)
 
-# The Version file's format: versionfile.py, its one home (also publishversion.py's).
+# The Version file's format: the app's release/versionfile.py, its one home (also publishversion.py's).
 
 
 def _first_line(text):
@@ -534,13 +537,13 @@ def read_version_file(number, command):
     'ok' and the file's dict; 'no-release'; 'no-file' and whether the Release is a draft; 'unreadable' and why;
     'gh' and gh's own first line, when gh could not be asked."""
     tag = versionfile.tag(number)
-    r = command(['gh', 'release', 'view', tag, '--json', 'tagName,isDraft,assets'])
+    r = command(['gh', 'release', 'view', tag, '--repo', versionfile.REPO, '--json', 'tagName,isDraft,assets'])
     if r.returncode != 0:
         return ('no-release', None) if 'release not found' in (r.stderr or '') else ('gh', _first_line(r.stderr))
     release = json.loads(r.stdout)
     if versionfile.FILE not in [a.get('name') for a in release.get('assets') or []]:
         return 'no-file', bool(release.get('isDraft'))
-    r = command(['gh', 'release', 'download', tag, '--pattern', versionfile.FILE, '--output', '-'])
+    r = command(['gh', 'release', 'download', tag, '--repo', versionfile.REPO, '--pattern', versionfile.FILE, '--output', '-'])
     if r.returncode != 0:
         return 'gh', _first_line(r.stderr)
     try:
@@ -591,7 +594,9 @@ def download_image(ref, command):
     return None
 
 
-EVERYDAY_PROJECT = 'kaijuflow'  # the everyday KaijuFlow's compose project, the Installer's (ADR 0016); never kaijuflow-dev or -test
+# The everyday KaijuFlow's compose project, the Installer's (ADR 0016), under its old and its new name (#757): the old copy is
+# kept, switched off, after the move. Never a -dev or -test one
+EVERYDAY_PROJECTS = ('kaijuflow', 'codename-kaiju')
 COMPOSE_PROJECT = 'com.docker.compose.project'  # the label Compose puts on each container of a project
 EVERYDAY_FLAG = '--stop-everyday-kaijuflow'
 AGENT_DIR = 'KF_AGENT_DIR'  # set by batchcheck.py (#667): an agent in its temporary copy could bring the copy into a PR
@@ -602,15 +607,24 @@ class EverydayUnknown(Exception):
     """Docker could not be asked which containers of the everyday KaijuFlow run: its first line."""
 
 
+def everyday_rows(command, all_of_them=False, labels=(COMPOSE_PROJECT,)):
+    """[name, *`labels`] of each running container of the everyday KaijuFlow (`all_of_them`: the stopped ones too), under
+    either name (#560, #757). Docker's label filter is an exact match, and each line's project is read back too, so a -dev or
+    -test project is never taken for it. Two filters would both have to fit, so each name is asked for by itself."""
+    rows = []
+    for project in EVERYDAY_PROJECTS:
+        r = command(['docker', 'ps', *(['-a'] if all_of_them else []), '--filter', f'label={COMPOSE_PROJECT}={project}',
+                     '--format', '\\t'.join(['{{.Names}}', *('{{.Label "%s"}}' % label for label in labels)])])
+        if r.returncode != 0:
+            raise EverydayUnknown(_first_line(r.stderr))
+        lines = ([p.strip() for p in line.split('\t')] for line in r.stdout.splitlines())
+        rows += [p for p in lines if len(p) == 1 + len(labels) and p[0] and p[1] == project]
+    return rows
+
+
 def everyday_containers(command):
-    """The names of the running containers of compose project kaijuflow, sorted (#560). Docker's label filter is an exact
-    match, and each line's project is read back too, so kaijuflow-dev and kaijuflow-test are never taken for it."""
-    r = command(['docker', 'ps', '--filter', f'label={COMPOSE_PROJECT}={EVERYDAY_PROJECT}',
-                 '--format', '{{.Names}}\\t{{.Label "%s"}}' % COMPOSE_PROJECT])
-    if r.returncode != 0:
-        raise EverydayUnknown(_first_line(r.stderr))
-    lines = (line.split('\t') for line in r.stdout.splitlines())
-    return sorted(p[0].strip() for p in lines if len(p) == 2 and p[1].strip() == EVERYDAY_PROJECT and p[0].strip())
+    """The names of the everyday KaijuFlow's running containers, sorted."""
+    return sorted(row[0] for row in everyday_rows(command))
 
 
 def docker_verb(verb, names, command):
@@ -624,7 +638,7 @@ def docker_verb(verb, names, command):
 
 def everyday_text(names, the='The'):
     """The everyday KaijuFlow named with its running containers, as a sentence starts (or `the='the'` within one)."""
-    return f"{the} everyday KaijuFlow (compose project {EVERYDAY_PROJECT}: {', '.join(names)})"
+    return f"{the} everyday KaijuFlow ({', '.join(names)})"
 
 
 def build_inputs_changed(repo, since, run=subprocess.run, to='HEAD'):
@@ -772,7 +786,6 @@ def list_base(cfg):
 
 IMAGE = 'kaijuflow:test'
 IMAGE_LABEL = 'kaijuflow.commit'
-REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 # The build inputs: every path the Dockerfile copies into the image (test_preflight.py holds the two in line), the Dockerfile,
 # and the two files that can change what a build gets to see (the image is built from `git archive HEAD`, see build_image).
 BUILD_INPUTS = ('Dockerfile', '.dockerignore', '.gitattributes', 'package.json', 'package-lock.json', 'tsconfig.json',
@@ -1328,16 +1341,16 @@ def version_problems(number, io, seen=None):
     if state == 'unreadable':
         return [f"Version {number}'s {versionfile.FILE} cannot be used: {v}. The publishing workflow writes it, so see that "
                 f"workflow's run for the tag {tag} on GitHub; the owner tags the number again to make its draft anew."]
-    if not holds_fingerprint(v['kaijuflow'], io.test_image_fingerprints()):
-        error = io.download_image(v['kaijuflow'])
+    if not holds_fingerprint(v['codename_kaiju'], io.test_image_fingerprints()):
+        error = io.download_image(v['codename_kaiju'])
         if error:
-            return [f"KaijuFlow's image of Version {number} ({v['kaijuflow']}) could not be downloaded (docker: {error}): "
+            return [f"KaijuFlow's image of Version {number} ({v['codename_kaiju']}) could not be downloaded (docker: {error}): "
                     'check that the network is up and that the image can be read (docker login ghcr.io, or the package '
                     'made public).']
         got = io.test_image_fingerprints()
-        if not holds_fingerprint(v['kaijuflow'], got):
+        if not holds_fingerprint(v['codename_kaiju'], got):
             has = has_fingerprints(got)
-            return [f"The test image {IMAGE} has {has}, not Version {number}'s {v['kaijuflow']}, so the check would not run "
+            return [f"The test image {IMAGE} has {has}, not Version {number}'s {v['codename_kaiju']}, so the check would not run "
                     f"the Version's image: remove it (docker image rm {IMAGE}) and run the preflight again, which downloads "
                     'it anew.']
     problem = altmount_version_problem(number, v, io)
@@ -1366,7 +1379,7 @@ def altmount_version_problem(number, v, io):
 
 
 def everyday_problems(cfg, io, seen=None, stop=None):
-    """(#560, ADR 0018) No check runs beside the everyday KaijuFlow (compose project kaijuflow): both share the Usenet
+    """(#560, ADR 0018) No check runs beside the everyday KaijuFlow: both share the Usenet
     provider's connections and the indexers' allowance. While any of its containers runs the preflight refuses, unless
     the check was told to stop it (`stop_everyday`, the flag, only on the owner's word; never one of --fix's fixes): then
     `seen` gets its containers as 'everyday', and a check's preflight stops them here (`stop(names)` -> Docker's error or
@@ -1657,7 +1670,7 @@ def preflight_command(cfg, io):
 
 def version_line(v):
     """The preflight's line naming the Version a check runs on (#558): its number, commit and both fingerprints."""
-    return (f"The test image is Version {v['version']}'s (commit {v['commit'][:7]}): KaijuFlow {v['kaijuflow']}, "
+    return (f"The test image is Version {v['version']}'s (commit {v['commit'][:7]}): KaijuFlow {v['codename_kaiju']}, "
             f"with AltMount {v['altmount']} in the test copy.")
 
 
@@ -2490,7 +2503,7 @@ def build_parser():
                     "the Version's")
     ap.add_argument('--stop-everyday-kaijuflow', dest='stop_everyday', action='store_true',
                     help="check, drill and preflight, only on the owner's word: the check stops the everyday KaijuFlow "
-                    '(compose project kaijuflow) when it runs, writes so in its folder, and starts it again when the check '
+                    'when it runs, writes so in its folder, and starts it again when the check '
                     "ends, however it ends (#560, ADR 0018); never one of --fix's fixes. The preflight alone stops nothing")
     return ap
 

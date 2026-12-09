@@ -1,5 +1,5 @@
 /**
- * An indexer's test search (#327): one Newznab search with the key, and what it found said in words. Adding an
+ * An indexer's test search: one Newznab search with the key, and what it found said in words. Adding an
  * indexer from the settings app runs it first and saves the indexer only when it passes.
  *
  * A Newznab indexer refuses a wrong key with an `<error code=… description=…/>` reply, usually sent with HTTP 200, so

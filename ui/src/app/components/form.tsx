@@ -1,4 +1,4 @@
-// Form parts from prototype K, styled only with role tokens: buttons (one primary per area, quiet text links for the
+// Form parts, styled only with role tokens: buttons (one primary per area, quiet text links for the
 // rest), a labelled text field with its hint and its error in words, a switch that says On or Off, a state said in
 // words with a shape (never colour alone), and the footer bar a connection form ends in, holding Save and the result.
 import { useId, type ComponentPropsWithRef, type ReactNode } from 'react';

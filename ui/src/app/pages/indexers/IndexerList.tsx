@@ -1,6 +1,6 @@
-// The Indexers page's table (#330, prototype K): failing first, each indexer with its state in words, today's use of
+// The Indexers page's table: failing first, each indexer with its state in words, today's use of
 // its limits as the indexer reports it, what Kaiju Search asks it by, an on/off switch that saves at once and says
-// Saved, a Backup switch (#448: asked only when the others find nothing sure), and Edit / Remove. A failing indexer's row adds its message and "Update API key". Removing leaves a row saying
+// Saved, a Backup switch (asked only when the others find nothing sure), and Edit / Remove. A failing indexer's row adds its message and "Update API key". Removing leaves a row saying
 // "Removed <name>." with Undo in its place, never an "Are you sure?" box.
 import { useState } from 'react';
 import { Switch } from '@base-ui/react/switch';
@@ -11,7 +11,7 @@ import { row } from '@/components/layout';
 import { cn } from '@/lib/utils';
 import type { IndexerRow, Usage } from './api';
 
-/** One column template for the header and every row, K's: name (with Edit and Remove under it), state, used today, on. */
+/** One column template for the header and every row: name (with Edit and Remove under it), state, used today, on. */
 export const cols = 'md:grid-cols-[minmax(0,1fr)_120px_148px_68px]';
 const rowGrid = cn(row, 'grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-2 md:items-start', cols);
 const muted = 'text-[13px] text-text-muted';
@@ -103,7 +103,7 @@ function OnSwitch({ ix, save, saving }: { ix: IndexerRow; save: (on: boolean) =>
   );
 }
 
-/** The Backup switch (#448, ADR 0014): a backup indexer is asked for a title only when the others found nothing sure.
+/** The Backup switch: a backup indexer is asked for a title only when the others found nothing sure.
  *  It saves at once and says Saved beside it, or why not. */
 function BackupSwitch({ ix, onBackup }: { ix: IndexerRow; onBackup: (on: boolean) => Promise<string | null> }) {
   const [saving, setSaving] = useState<Saving>({ phase: 'idle' });
@@ -172,7 +172,7 @@ export function IndexerItem({
   };
   const words = !ix.enabled ? 'Off' : failing ? 'Failing' : ix.state.message;
   return (
-    // On the light danger-soft the usual control edge is only 2.88:1, so this row's controls take a darker one (#679).
+    // On the light danger-soft the usual control edge is only 2.88:1, so this row's controls take a darker one.
     <li className={cn(rowGrid, failing && 'bg-danger-soft not-dark:[--border-strong:var(--text-muted)]')}>
       <div className="min-w-0">
         <h3

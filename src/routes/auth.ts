@@ -4,7 +4,7 @@
  * Public endpoints (no auth middleware):
  *   GET  /api/auth/status   — Check auth state (setup_required, login_required, authenticated) and whether sign-in is on
  *   POST /api/auth/setup    — The first login { username, password } (answers its recovery key, shown once), or
- *                             { noSignIn: true }: no sign-in, anyone on the network opens the settings (owner, 2026-12-01)
+ *                             { noSignIn: true }: no sign-in, anyone on the network opens the settings
  *   POST /api/auth/login    — Authenticate and receive JWT
  *   GET  /api/auth/recovery — What "Forgot your login?" may offer ({ providerPassword })
  *   POST /api/auth/recovery/code — "Lost both?": a one-time code written to config/reset-code.txt and the log
@@ -32,9 +32,9 @@ interface AuthDeps {
   generateToken: (user: User) => string;
   verifyToken: (token: string) => { userId: string; username: string } | null;
   getUserById: (id: string) => User | null;
-  /** After a fresh install's first login is made: first-time setup has begun (#326). */
+  /** After a fresh install's first login is made: first-time setup has begun. */
   onFirstUserCreated?: () => void;
-  /** Optional sign-in and "Forgot your login?" (the review round of #323); without them the routes act as before. */
+  /** Optional sign-in and "Forgot your login?"; without them the routes act as before. */
   login?: LoginDeps;
 }
 
@@ -58,7 +58,7 @@ function readLogin(body: any, passwordField = 'password'): { username: string; p
 }
 
 const couldNotSave = (res: Response) =>
-  res.status(500).json({ error: 'Not changed: KaijuFlow could not save the login. Check its config folder can be written, then try again.' });
+  res.status(500).json({ error: 'Not changed: Codename: Kaiju could not save the login. Check its config folder can be written, then try again.' });
 
 export function createAuthRoutes(deps: AuthDeps): Router {
   const router = Router();
@@ -143,12 +143,12 @@ export function createAuthRoutes(deps: AuthDeps): Router {
   });
 
   router.post('/auth/recovery/code', (_req, res) => {
-    if (!L.resetTarget()) return res.status(409).json({ error: 'This KaijuFlow has no login yet: setup makes it.' });
+    if (!L.resetTarget()) return res.status(409).json({ error: 'Codename: Kaiju has no login yet: setup makes it.' });
     try {
       L.recovery.issueCode();
       res.json({ ok: true, file: 'config/reset-code.txt' });
     } catch {
-      res.status(500).json({ error: 'KaijuFlow could not write config/reset-code.txt. Check its config folder can be written.' });
+      res.status(500).json({ error: 'Codename: Kaiju could not write config/reset-code.txt. Check its config folder can be written.' });
     }
   });
 
@@ -156,7 +156,7 @@ export function createAuthRoutes(deps: AuthDeps): Router {
     const body = req.body ?? {};
     const proof = body.proof as Proof;
     const target = L.resetTarget();
-    if (!target) return res.status(409).json({ error: 'This KaijuFlow has no login yet: setup makes it.' });
+    if (!target) return res.status(409).json({ error: 'Codename: Kaiju has no login yet: setup makes it.' });
     const checked = await L.recovery.check(proof);
     if (!checked.ok) return res.status(checked.status).json({ error: checked.error, field: 'proof' });
     const wantsOff = body.signInOff === true;

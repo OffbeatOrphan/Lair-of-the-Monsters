@@ -1,5 +1,5 @@
 /**
- * The backups asked when every sure Source fails (#537; GLOSSARY: Backup indexer; ADR 0014's note of 2026-12-03).
+ * The backups asked when every sure Source fails.
  * A title whose backup indexers Kaiju Search did not need keeps, per showing (its Pulse Hunt session key), the one ask
  * of them its list's search offers. Every hunt of the showing (the Head start's, a press of Pulse Hunt, a clicked
  * entry's) asks through it once no sure Source is left, and the first to ask asks for them all: one ask per showing,

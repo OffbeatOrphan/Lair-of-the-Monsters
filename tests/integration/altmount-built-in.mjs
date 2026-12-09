@@ -1,9 +1,9 @@
-// AltMount built in (#325, ADR 0011): with ALTMOUNT_BUILT_IN on, KaijuFlow sets its AltMount up through AltMount's API.
-// First start registers AltMount's one user with a generated password KaijuFlow keeps, keeps the user's API key,
-// switches the Stremio integration on, and writes the Usenet provider once KaijuFlow has one; a second start changes
-// nothing; a provider change, through the route the settings app saves with or made while KaijuFlow was stopped,
-// reaches AltMount. In a check's order: KaijuFlow starts before anything listens on AltMount's address (compose starts
-// both at once). Without the switch KaijuFlow never calls AltMount's setup routes (the test copies' own AltMount).
+// AltMount built in: with ALTMOUNT_BUILT_IN on, Codename: Kaiju sets its AltMount up through AltMount's API.
+// First start registers AltMount's one user with a generated password Codename: Kaiju keeps, keeps the user's API key,
+// switches the Stremio integration on, and writes the Usenet provider once Codename: Kaiju has one; a second start changes
+// nothing; a provider change, through the route the settings app saves with or made while Codename: Kaiju was stopped,
+// reaches AltMount. In a real start's order: Codename: Kaiju starts before anything listens on AltMount's address (compose starts
+// both at once). Without the switch Codename: Kaiju never calls AltMount's setup routes (an AltMount of one's own).
 // The real server process (dist/server.js) on its own config; AltMount is a stateful fake on loopback.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -13,7 +13,7 @@ import { spawn } from 'node:child_process';
 import { createAltmountSetupFake } from './parity/fake-altmount-setup.mjs';
 const root = process.env.A4_APP_ROOT, output = process.env.INTEGRATION_RESULTS;
 assert.ok(root && output && fs.existsSync(root + '/../app-import.started'));
-assert.match(root, /kaijuflow-a4-[^/]+\/positive\/work$/);
+assert.match(root, /codename-kaiju-a4-[^/]+\/positive\/work$/);
 assert.deepEqual(Object.keys(os.networkInterfaces()), ['lo']);
 const report = { id: 'INT-ALTMOUNT-BUILT-IN-001', boundaries: ['The real server process (dist/server.js) on its own config.json and users.json',
   'Stateful fake AltMount v0.4.0 API (users, Stremio switch, providers) on loopback', 'Synthetic provider details'], results: [] };
@@ -33,11 +33,11 @@ const until = async (what, ok, ms = 60_000) => {
 const configFile = root + '/config/config.json';
 const saved = () => { try { return JSON.parse(fs.readFileSync(configFile, 'utf8')); } catch { return null; } };
 
-let app, out = '', kf = '';
+let app, out = '', kaiju = '';
 const startServer = async env => {
   out = '';
   const port = await freePort();
-  kf = `http://127.0.0.1:${port}`;
+  kaiju = `http://127.0.0.1:${port}`;
   app = spawn(process.execPath, [root + '/dist/server.js'], { cwd: root, env: { ...process.env, PORT: String(port), ...env }, stdio: ['ignore', 'pipe', 'pipe'] });
   app.stdout.on('data', d => { out += d; });
   app.stderr.on('data', d => { out += d; });
@@ -52,7 +52,7 @@ const stopServer = async () => {
 };
 let token = '';
 const call = async (method, path, body) => {
-  const r = await fetch(kf + path, { method, headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: body ? JSON.stringify(body) : undefined });
+  const r = await fetch(kaiju + path, { method, headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: body ? JSON.stringify(body) : undefined });
   const text = await r.text();
   let json; try { json = JSON.parse(text); } catch { json = text; }
   return { status: r.status, json };
@@ -67,7 +67,7 @@ try {
   const AM = `http://127.0.0.1:${amPort}`;
   const fake = createAltmountSetupFake();
 
-  await step('without ALTMOUNT_BUILT_IN, KaijuFlow never calls AltMount', async () => {
+  await step('without ALTMOUNT_BUILT_IN, Codename: Kaiju never calls AltMount', async () => {
     const quiet = createAltmountSetupFake();
     const quietPort = await listenOn(quiet.handler);
     await startServer({ ALTMOUNT_URL: `http://127.0.0.1:${quietPort}` });
@@ -77,33 +77,33 @@ try {
     await stopServer();
   });
 
-  await step('first start, AltMount up after KaijuFlow: one user, its key kept, Stremio on, KaijuFlow reports AltMount connected', async () => {
+  await step('first start, AltMount up after Codename: Kaiju; one user, its key kept, Stremio on, Codename: Kaiju reports AltMount connected', async () => {
     await startServer({ ALTMOUNT_BUILT_IN: 'true', ALTMOUNT_URL: AM });
-    await new Promise(r => setTimeout(r, 1500)); // KaijuFlow's first tries meet nothing
+    await new Promise(r => setTimeout(r, 1500)); // Codename: Kaiju's first tries meet nothing
     await listenOn(fake.handler, amPort);
     await until('AltMount set up', () => fake.state.stremio.enabled && saved()?.altmountApiKey);
     assert.equal(fake.state.users.length, 1);
     const [user] = fake.state.users;
-    assert.equal(saved().altmountApiKey, user.api_key, 'KaijuFlow keeps the key AltMount made');
+    assert.equal(saved().altmountApiKey, user.api_key, 'Codename: Kaiju keeps the key AltMount made');
     assert.ok(user.password.length >= 12);
-    assert.equal(saved().altmountBuiltIn.password, user.password, 'KaijuFlow keeps the password it made');
-    assert.deepEqual(fake.state.providers, [], 'no provider yet: KaijuFlow has none');
+    assert.equal(saved().altmountBuiltIn.password, user.password, 'Codename: Kaiju keeps the password it made');
+    assert.deepEqual(fake.state.providers, [], 'no provider yet: Codename: Kaiju has none');
     token = (await call('POST', '/api/auth/setup', { username: 'synthetic', password: 'synthetic-login' })).json.token;
     const test = await call('POST', '/api/play/test', {});
     assert.equal(test.status, 200, JSON.stringify(test.json));
     assert.match(test.json.message, /successful/i);
   });
 
-  await step('adding the provider in KaijuFlow writes it to AltMount', async () => {
+  await step('adding the provider in Codename: Kaiju writes it to AltMount', async () => {
     const r = await call('POST', '/api/health-check/providers', PROVIDER);
     assert.equal(r.status, 201, JSON.stringify(r.json));
     assert.equal(fake.state.providers.length, 1);
     const p = fake.state.providers[0];
     assert.deepEqual({ host: p.host, port: p.port, username: p.username, password: p.password, tls: p.tls, enabled: p.enabled, is_backup_provider: p.is_backup_provider },
       { host: 'news.synthetic.invalid', port: 563, username: 'synthetic-user', password: 'synthetic-pass-1', tls: true, enabled: true, is_backup_provider: false });
-    // rules.md "Connection caps": KaijuFlow's checks may hold 8 of the plan's connections, so AltMount gets the rest.
+    // Connection caps: Codename: Kaiju's checks may hold 8 of the plan's connections, so AltMount gets the rest.
     // This provider names no plan; the Usenet form shows 20 for it.
-    assert.equal(p.max_connections, 12, 'a plan of 20 less the 8 KaijuFlow\'s checks may hold');
+    assert.equal(p.max_connections, 12, 'a plan of 20 less the 8 Codename: Kaiju\'s checks may hold');
   });
 
   await step('a second start changes nothing in AltMount', async () => {
@@ -111,7 +111,7 @@ try {
     const before = fake.mutations.length;
     const requestsBefore = fake.requests.length;
     await startServer({ ALTMOUNT_BUILT_IN: 'true', ALTMOUNT_URL: AM });
-    await until('KaijuFlow to look at AltMount', () => fake.requests.slice(requestsBefore).includes('GET /api/config'));
+    await until('Codename: Kaiju to look at AltMount', () => fake.requests.slice(requestsBefore).includes('GET /api/config'));
     await new Promise(r => setTimeout(r, 1500));
     assert.deepEqual(fake.mutations.slice(before), []);
     assert.equal(fake.state.users.length, 1);
@@ -119,7 +119,7 @@ try {
     assert.match(out, /AltMount is set up/);
   });
 
-  await step('changing the provider in KaijuFlow updates the same provider in AltMount', async () => {
+  await step('changing the provider in Codename: Kaiju updates the same provider in AltMount', async () => {
     token = (await call('POST', '/api/auth/login', { username: 'synthetic', password: 'synthetic-login' })).json.token;
     const id = (await call('GET', '/api/health-check/providers')).json[0].id;
     const r = await call('PUT', `/api/health-check/providers/${id}`, { password: 'synthetic-pass-2', port: 119, useTLS: false });
@@ -129,7 +129,7 @@ try {
     assert.deepEqual([p.password, p.port, p.tls], ['synthetic-pass-2', 119, false]);
   });
 
-  await step('a provider changed while KaijuFlow was stopped reaches AltMount at the next start', async () => {
+  await step('a provider changed while Codename: Kaiju was stopped reaches AltMount at the next start', async () => {
     await stopServer();
     const cfg = saved();
     cfg.healthChecks.providers[0].host = 'news2.synthetic.invalid';
@@ -163,7 +163,7 @@ try {
     assert.match(status.detail, /^news3\.synthetic\.invalid: /, 'Status checks the same provider');
   });
 
-  await step('with KaijuFlow\'s own check cap set, AltMount gets the plan less that cap, and at least one', async () => {
+  await step('with Codename: Kaiju\'s own check cap set, AltMount gets the plan less that cap, and at least one', async () => {
     await restartWith((cfg) => {
       cfg.healthChecks.maxTotalConnections = 5;
       cfg.healthChecks.providers.find((p) => p.host === 'news3.synthetic.invalid').connections = 40;

@@ -1,4 +1,4 @@
-// The Results settings (#336, spec #323): one set of three, which resolutions to show, what to prefer in order, and how
+// The Results settings: one set of three, which resolutions to show, what to prefer in order, and how
 // many entries per resolution. Movie and TV overrides, regex rules and SEL scoring, and the other filter settings are
 // gone; remake detection, multi-episode files, packs and editions are fixed at today's behaviour.
 // An old config keeps its main settings and loses the rest (foldResultsSettings, run at startup and on every save);
@@ -67,7 +67,7 @@ const save = (filters: Record<string, unknown>) => {
 };
 
 test('a save is folded before it is checked: a partial order is completed, an unknown resolution and an old limit above 50 are mended, and only hiding every resolution is refused', () => {
-  // r2: these two were asserted as refusals on the check alone, which no save reaches; the fold mends them first.
+  // These two were asserted as refusals on the check alone, which no save reaches; the fold mends them first.
   assert.deepEqual((save({ sortOrder: ['size'] }) as { sortOrder: string[] }).sortOrder, ['size', ...PREFER_DEFAULT.filter((k) => k !== 'size')]);
   assert.deepEqual(save({ sortOrder: PREFER_DEFAULT, enabledPriorities: { resolution: { '8k': false, '720p': 'no' } } }),
     { sortOrder: PREFER_DEFAULT, enabledPriorities: { resolution: {} } });
@@ -90,7 +90,7 @@ const FOUND = [
   rel('Show.S01E01.1080p.3D.BluRay.H264-THREED', 9 * GB),
   rel('Show.S01E01E02.1080p.WEB-DL.H264-DOUBLE', 3 * GB),
   rel('Show.S01E01.1080p.WEB-DL.x265-HEVC', 4 * GB),
-  // Disc images: always dropped, a fixed filter like 3D (owner's decision, #336).
+  // Disc images: always dropped, a fixed filter like 3D.
   rel('Show.S01E01.COMPLETE.UHD.BLURAY-DISCA', 60 * GB),
   rel('Show.S01E01.2160p.BDMV.HEVC-DISCB', 50 * GB),
   rel('Show.S01E01.1080p.BD50.AVC-DISCC', 45 * GB),

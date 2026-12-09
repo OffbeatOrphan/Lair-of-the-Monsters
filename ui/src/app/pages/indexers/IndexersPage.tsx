@@ -1,7 +1,7 @@
-// The Indexers page (spec #323 "Indexers", #330; prototype K). Main column: your indexers, failing first, then the
-// title lookups (TMDB, and TVDB with its PIN). Rail: Add indexer (setup's preset search and manual entry, #327) level
+// The Indexers page. Main column: your indexers, failing first, then the
+// title lookups (TMDB, and TVDB with its PIN). Rail: Add indexer (setup's preset search and manual entry) level
 // with the table, and Advanced (the indexer proxy, closed) level with the title lookups. Below 1280px it is one column.
-// KaijuFlow searches only the indexers added here (ADR 0013).
+// Codename: Kaiju searches only the indexers added here.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Block, PageHead, row } from '@/components/layout';
 import { Button, StateLine, type Tone } from '@/components/form';
@@ -31,7 +31,7 @@ function Indexers({
   load: Load;
   now: number;
   removed: Removed[];
-  /** Why the last Remove didn't happen, in words (r2: it said nothing). */
+  /** Why the last Remove didn't happen, in words. */
   removeError: string | null;
   onSwitch: (ix: IndexerRow, on: boolean) => Promise<string | null>;
   onBackup: (ix: IndexerRow, on: boolean) => Promise<string | null>;
@@ -176,7 +176,7 @@ export function IndexersPage() {
   useEffect(() => {
     live.current = true;
     if (status === 'login_required') setLoad({ phase: 'failed', error: 'Not signed in', signedOut: true });
-    if (status === 'setup_required') setLoad({ phase: 'failed', error: 'KaijuFlow isn’t set up yet. Start with Setup.', signedOut: false });
+    if (status === 'setup_required') setLoad({ phase: 'failed', error: 'Codename: Kaiju isn’t set up yet. Start with Setup.', signedOut: false });
     if (status === 'authenticated') void reload();
     const tick = window.setInterval(() => setNow(Date.now()), 30_000);
     return () => {
@@ -204,7 +204,7 @@ export function IndexersPage() {
     const r = await removeIndexer(ix.name);
     if (!r.ok || !r.undo) {
       // Said in words, and the table read again: it may have changed elsewhere (removed in another tab).
-      setRemoveError(r.message ?? `KaijuFlow didn't remove ${ix.name}. Try again.`);
+      setRemoveError(r.message ?? `Codename: Kaiju didn't remove ${ix.name}. Try again.`);
       return void reload();
     }
     setRemoved((list) => [...list, { name: ix.name, undo: r.undo!, at: Date.now(), busy: false }]);
@@ -228,10 +228,10 @@ export function IndexersPage() {
     <div className="flex flex-col gap-6">
       <PageHead
         title="Indexers"
-        sub={table ? summaryOf(table) : load.phase === 'loading' ? 'Checking each indexer…' : 'Where KaijuFlow searches for releases.'}
+        sub={table ? summaryOf(table) : load.phase === 'loading' ? 'Checking each indexer…' : 'Where Codename: Kaiju searches for releases.'}
       />
       {signedOut ? (
-        <Block title="Sign in" note="The login made when KaijuFlow was set up" className="max-w-[640px]">
+        <Block title="Sign in" note="The login made when Codename: Kaiju was set up" className="max-w-[640px]">
           <SignInForm />
         </Block>
       ) : (

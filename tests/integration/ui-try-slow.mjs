@@ -1,6 +1,6 @@
-// Setup's Try it past the Slow showing's 60 s (#391 answer 22), through a real browser (seam 1 of spec #323): the
-// stranger's page says Try it is still waiting for the video (a reload then says so too), and once the video arrives it
-// says KaijuFlow played the title, named slow. Its own suite: it waits out the 60 s in real time (each suite has the
+// Setup's Try it past the Slow showing's 60 s, through a real browser: the
+// viewer's page says Try it is still waiting for the video (a reload then says so too), and once the video arrives it
+// says Codename: Kaiju played the title, named slow. Its own suite: it waits out the 60 s in real time (each suite has the
 // runner's 120 s).
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -13,7 +13,7 @@ import { createReleaseIndexer } from './ui-world/release-indexer.mjs';
 
 const root = process.env.A4_APP_ROOT, output = process.env.INTEGRATION_RESULTS;
 assert.ok(root && output && fs.existsSync(root + '/../app-import.started'));
-assert.match(root, /kaijuflow-a4-[^/]+\/positive\/work$/);
+assert.match(root, /codename-kaiju-a4-[^/]+\/positive\/work$/);
 assert.deepEqual(Object.keys(os.networkInterfaces()), ['lo']);
 const report = {
   id: 'INT-UI-TRY-SLOW-001',
@@ -39,18 +39,18 @@ try {
   cinemeta.add('tt6718170', { name: 'The Super Mario Bros. Movie', year: '2023' });
   world = await createUiWorld({
     root,
-    // The dev switch on: the wait times below are tuning numbers, set by env only with it on (#556).
+    // The dev switch on: the wait times below are tuning numbers, set by env only with it on.
     config: { healthChecks: { providers: [] }, indexers: [], devDiagnostics: true },
     redirects: { 'https://v3-cinemeta.strem.io': cinemeta.url },
-    // AltMount is given time for the slow import (env only, #332): the movies' wait (0: no limit of KaijuFlow's) and
+    // AltMount is given time for the slow import (env only): the movies' wait (0: no limit of Codename: Kaiju's) and
     // AltMount's own prepare timeout (the fake's setup sets 20 s).
     env: { PLAY_MOVIES_TIMEOUT: '0', ALTMOUNT_PREPARE_TIMEOUT: '120' },
   });
   const { base, backend, news } = world;
   backend.useNews(news);
-  const slow = { title: 'The.Super.Mario.Bros.Movie.2023.2160p.UHD.BluRay.x265-KFSLOW', size: 20 * GB };
-  slow.link = backend.addMovie('kfslow', slow.title, Buffer.from('synthetic try-it bytes kfslow'));
-  backend.slowImports('kfslow', IMPORT_MS);
+  const slow = { title: 'The.Super.Mario.Bros.Movie.2023.2160p.UHD.BluRay.x265-CKSLOW', size: 20 * GB };
+  slow.link = backend.addMovie('ckslow', slow.title, Buffer.from('synthetic try-it bytes ckslow'));
+  backend.slowImports('ckslow', IMPORT_MS);
   indexer.offer([slow]);
 
   const { token } = await world.setupUser();
@@ -60,7 +60,7 @@ try {
   };
   // Setup's three parts pass, as on Connect: the provider, the TMDB key and the indexer.
   for (const [path, body] of [
-    ['/api/usenet/provider', { host: news.host, port: news.port, useTLS: false, username: 'kf', password: 'kf', connections: 4 }],
+    ['/api/usenet/provider', { host: news.host, port: news.port, useTLS: false, username: 'kaiju', password: 'kaiju', connections: 4 }],
     ['/api/lookups/tmdb', { key: TMDB_KEY }],
     ['/api/indexers/add', { name: 'Release indexer', url: indexer.url, apiKey: 'synthetic-indexer-key' }],
   ]) {
@@ -86,7 +86,7 @@ try {
     await status.getByText('Still waiting for the video of The Super Mario Bros. Movie (2023) after 60 s. If it arrives, Try it passes, as a slow showing.', { exact: true })
       .waitFor({ timeout: 3_000 });
     report.results.push({ id: 'a reload past 60 s says Try it is still waiting, not "Searching…"', status: 'pass', ms: Date.now() - started });
-    await status.getByText(/^KaijuFlow played The Super Mario Bros\. Movie \(2023\): video in 6\d s, a slow showing, from the 1st Source\.$/).waitFor({ timeout: 30_000 });
+    await status.getByText(/^Codename: Kaiju played The Super Mario Bros\. Movie \(2023\): video in 6\d s, a slow showing, from the 1st Source\.$/).waitFor({ timeout: 30_000 });
     await page.getByRole('region', { name: 'Try it' }).getByText(/^In 6\d s, slow$/).waitFor();
     report.results.push({ id: 'a video that then arrives passes, named slow', status: 'pass', ms: Date.now() - started });
   } catch (e) {

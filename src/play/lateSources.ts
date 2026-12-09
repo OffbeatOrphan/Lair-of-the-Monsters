@@ -1,5 +1,5 @@
 /**
- * Late Sources (#301): what a slower indexer's answer adds once the list went out without it. One way of taking them,
+ * Late Sources: what a slower indexer's answer adds once the list went out without it. One way of taking them,
  * for the list's Regeneration group (regeneration.addToRegenerationGroup) and for the Play entry's Walk under way (play).
  */
 
@@ -11,7 +11,7 @@ const candidateKey = (c: RegenerationCandidate): string => `${c.nzbUrl}\u0000${c
 /**
  * The late candidates `held` does not hold yet (same NZB link and release name), in their order. One it holds takes
  * the late one's fields but its Search Flow mark (`flow`, `flowWhy`, `proof`), so a late copy of a Release joins its
- * Sources (`sources`, #300) and the list's entry keeps its place and mark.
+ * Sources (`sources`) and the list's entry keeps its place and mark.
  */
 export function mergeLate(held: readonly RegenerationCandidate[], late: readonly RegenerationCandidate[]): RegenerationCandidate[] {
   const byKey = new Map(held.map(c => [candidateKey(c), c]));

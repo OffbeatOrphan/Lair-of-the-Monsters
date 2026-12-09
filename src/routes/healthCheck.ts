@@ -21,7 +21,7 @@ interface HealthCheckDeps {
   updateProvider: (id: string, updates: Partial<UsenetProvider>) => UsenetProvider;
   deleteProvider: (id: string) => void;
   reorderProviders: (orderedIds: string[]) => void;
-  /** After a provider is added, changed, removed or reordered: the built-in AltMount gets it (#325). Never throws. */
+  /** After a provider is added, changed, removed or reordered: the built-in AltMount gets it. Never throws. */
   onProvidersChanged?: () => Promise<unknown>;
 }
 

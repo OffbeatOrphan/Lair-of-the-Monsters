@@ -1,7 +1,7 @@
-// #203: for an episode, the Play-time check samples the file AltMount will be
-// asked to play, chosen with the same episode selector KaijuFlow sends AltMount,
+// For an episode, the Play-time check samples the file AltMount will be
+// asked to play, chosen with the same episode selector Codename: Kaiju sends AltMount,
 // not the first video file of the NZB. Goes through the Play-time check's call
-// (checkSource) on NZBs captured on Brain (tests/fixtures/nzbs)
+// (checkSource) on captured NZBs (tests/fixtures/nzbs)
 // and the fake news server.
 // Run: npm run test:unit
 import { test, after } from 'node:test';
@@ -15,7 +15,7 @@ import { captureLogs } from './capture-logs.ts';
 const savedHealthChecks = configData.healthChecks;
 after(() => { configData.healthChecks = savedHealthChecks; });
 
-/** The Play-time check with its log lines kept off stdout (#354): Node 22's test runner reads a test file's results
+/** The Play-time check with its log lines kept off stdout: Node 22's test runner reads a test file's results
  *  and its plain stdout from one pipe, and plain text next to a result's header can make it fail to read the result
  *  ("Unable to deserialize cloned data"). */
 async function quietCheck(source: Parameters<typeof checkSource>[0]) {
@@ -32,7 +32,7 @@ async function check(fixture: string, { missing = [] as string[], episodePattern
   return { result, stats: state.stats };
 }
 
-// The Twilight Zone S02 by edge2020 (#189's warm-round Source): 8 obfuscated par2 files, then 29 loose episodes, S02E01 first.
+// The Twilight Zone S02 by edge2020: 8 obfuscated par2 files, then 29 loose episodes, S02E01 first.
 const PACK = 'season-pack-loose-edge2020.nzb';
 const S02E01 = 'The.Twilight.Zone.S02E01.';
 const S02E06 = 'The.Twilight.Zone.S02E06.';
@@ -68,7 +68,7 @@ for (const [what, fixture, video, episodePattern] of [
   });
 }
 
-// What a blocked verdict is remembered for (#203's review): a check that sampled the wanted episode's file of a pack
+// What a blocked verdict is remembered for: a check that sampled the wanted episode's file of a pack
 // of loose videos speaks for that episode only, so the pack is remembered dead for that episode, not for the others.
 test('a pack blocked on its wanted episode says its verdict holds for that episode only', async () => {
   const { result } = await check(PACK, { missing: [S02E06], episodePattern: wanted(2, 6) });

@@ -1,4 +1,4 @@
-// Setup step 2, Connect (#326, #327): the Usenet provider (entered once), the TMDB key, the first indexer and the optional
+// Setup step 2, Connect: the Usenet provider (entered once), the TMDB key, the first indexer and the optional
 // TVDB key, each tested when it is saved. The rail says what this step still needs, from the server.
 import { useState } from 'react';
 import { Navigate } from 'react-router';
@@ -54,11 +54,11 @@ export function ConnectStep() {
         main={
           status === 'login_required' ? (
             <section aria-label="Sign in" className={cn(box, 'overflow-hidden')}>
-              <p className="m-0 px-4 pt-4">Sign in with this KaijuFlow's login to go on with setup.</p>
+              <p className="m-0 px-4 pt-4">Sign in with Codename: Kaiju's login to go on with setup.</p>
               <SignInForm />
             </section>
           ) : status === 'unreachable' ? (
-            <StateLine tone="danger">KaijuFlow didn't answer. Check it is running, then reload this page.</StateLine>
+            <StateLine tone="danger">Codename: Kaiju didn't answer. Check it is running, then reload this page.</StateLine>
           ) : status === 'loading' ? null : (
             <>
               {error && <StateLine tone="danger">{error}</StateLine>}

@@ -1,4 +1,4 @@
-// The entry style (#337, spec #323): how each entry of the stream list reads in a player, one of three ready-made
+// The entry style: how each entry of the stream list reads in a player, one of three ready-made
 // styles, set on the Results page. It replaces the old drag-to-build stream display (`streamDisplayConfig`): an old
 // custom layout loads as the nearest style, at startup and when an old page saves one.
 //  - A layout that showed the release's own name (its "clean titles" off) becomes Release name.
@@ -55,7 +55,7 @@ export function foldEntryStyle(c: Record<string, unknown>): EntryStyle | null {
   return c.entryStyle as EntryStyle;
 }
 
-/** Refuse, in words, a style KaijuFlow doesn't have. */
+/** Refuse, in words, a style Codename: Kaiju doesn't have. */
 export function validateEntryStyle(v: unknown): asserts v is EntryStyle {
   if (!ENTRY_STYLES.includes(v as EntryStyle)) {
     const names = ENTRY_STYLES.map((s) => ENTRY_STYLE_NAMES[s]);

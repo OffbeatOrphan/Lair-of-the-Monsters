@@ -1,5 +1,5 @@
-"""Tests for the Kaiju Version Helper's look for a newer Version (#712, spec #574, "Looking"): the helper's run command on
-test_install.py's stand-in laptop, with a stand-in for GitHub's list of Releases and throwaway keys. The signature is
+"""Tests for the Kaiju Version Helper's look for a newer Version: the helper's run command on
+test_install.py's stand-in computer, with a stand-in for GitHub's list of Releases and throwaway keys. The signature is
 checked by the real rescue program, holding those keys.
     python3 -I -m unittest discover -s installer -p 'test_looking.py'
 """
@@ -14,26 +14,26 @@ import threading
 import unittest
 from unittest import mock
 
-import kaijuflow
+import codename_kaiju
 from test_install import Enough, FakeLaptop
 from test_signature import ThrowawayKey, rescue_program
 
-LIST = 'https://api.github.com/repos/ReyesPascal/KaijuFlow/releases'
-HELPERS = 'usr/local/lib/kaijuflow'  # the helper's own folder
+LIST = 'https://api.github.com/repos/OffbeatOrphan/Codename-Kaiju/releases'
+HELPERS = 'usr/local/lib/codename-kaiju'  # the helper's own folder
 HOUR = 3600
 
 
 class LookingLaptop(FakeLaptop):
-    """The stand-in laptop, on which the rescue program's check really runs."""
+    """The stand-in computer, on which the rescue program's check really runs."""
 
-    not_roots = ()  # of the laptop's own files and folders, those that belong to someone else
+    not_roots = ()  # of the computer's own files and folders, those that belong to someone else
 
     def owner_of(self, fd):
         return 1234 if os.path.relpath(os.readlink(f'/proc/self/fd/{fd}'), self.root) in self.not_roots else 0
 
     def run(self, argv, cwd=None):
         if argv[:3] == ['/usr/bin/python3', '-I', os.path.join(self.root, HELPERS, 'rescue.py')] and argv[3] == 'check':
-            return kaijuflow.Laptop.run(self, argv, cwd)
+            return codename_kaiju.Laptop.run(self, argv, cwd)
         return super().run(argv, cwd)
 
 
@@ -43,9 +43,9 @@ class Looking(unittest.TestCase):
         cls.key, cls.stranger = ThrowawayKey(), ThrowawayKey()
 
     def setUp(self):
-        self.home = tempfile.mkdtemp(prefix='kf-looking-')
+        self.home = tempfile.mkdtemp(prefix='ck-looking-')
         self.addCleanup(shutil.rmtree, self.home)
-        self.folder = os.path.join(self.home, 'kaijuflow')
+        self.folder = os.path.join(self.home, 'codename-kaiju')
         self.file = os.path.join(self.folder, 'config', 'newest-version.json')
         os.makedirs(os.path.dirname(self.file))
         self.laptop = LookingLaptop(self.home)
@@ -56,7 +56,7 @@ class Looking(unittest.TestCase):
         self.releases()
 
     def put(self, path, text):
-        """A file in the laptop's own folders."""
+        """A file in the computer's own folders."""
         path = os.path.join(self.laptop.root, path)
         os.makedirs(os.path.dirname(path), exist_ok=True)
         with open(path, 'w') as f:
@@ -64,16 +64,16 @@ class Looking(unittest.TestCase):
         return path
 
     def installed(self, number):
-        self.put(f'{HELPERS}/now/kaijuflow-version.json', json.dumps({'version': number}))
+        self.put(f'{HELPERS}/now/codename-kaiju-version.json', json.dumps({'version': number}))
 
     def release(self, number, names=None, key=None, signature=None, says=None, **fields):
         """One entry of the list, in GitHub's form, its files put up for download: the Version file names `names` (the
         Release's own number), with `says` as its `place`, and is signed by `key` (the owner's), unless `signature` is
         given (b'': there is none)."""
         version = {'version': names or number, 'later': 'a field not known yet', **({'place': says} if says else {})}
-        files = {'kaijuflow-version.json': json.dumps(version).encode()}
-        files['kaijuflow-version.json.sig'] = (
-            (key or self.key).sign(files['kaijuflow-version.json']) if signature is None else signature)
+        files = {'codename-kaiju-version.json': json.dumps(version).encode()}
+        files['codename-kaiju-version.json.sig'] = (
+            (key or self.key).sign(files['codename-kaiju-version.json']) if signature is None else signature)
         assets = []
         for name, data in files.items():
             if data:
@@ -91,16 +91,16 @@ class Looking(unittest.TestCase):
         self.laptop.rounds = [lambda: None] * int(hours * 60)
         out = io.StringIO()
         with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out), self.assertRaises(Enough):
-            kaijuflow.main(['run', self.folder, '1337'], self.laptop)
+            codename_kaiju.main(['run', self.folder, '1337'], self.laptop)
         return out.getvalue()
 
     def told(self):
-        """What KaijuFlow is told."""
+        """What Codename: Kaiju is told."""
         with open(self.file) as f:
             return json.load(f)
 
     def offered(self, *found):
-        """The number KaijuFlow is told with these Releases in the list."""
+        """The number Codename: Kaiju is told with these Releases in the list."""
         self.releases(*found)
         self.said = self.run_helper()
         return self.told()['version']
@@ -132,7 +132,7 @@ class ANewerVersion(Looking):
         self.assertEqual(self.laptop.asked.count(LIST), 3)
 
     def test_until_the_list_has_answered_once_it_looks_again_every_5_minutes(self):
-        """A laptop whose Wi-Fi connects only after the helper started (#705)."""
+        """A computer whose Wi-Fi connects only after the helper started."""
         for answer in (None, b'<html>Log in to the hotel</html>'):
             with self.subTest(answer):
                 self.laptop.clock = 0.0
@@ -194,7 +194,7 @@ class Which(Looking):
         self.assertEqual(self.offered(self.release('0.1.2-test.1'), self.release('0.1.1')), '0.1.2-test.1')
 
     def test_the_installed_number_is_the_helpers_own_folders_never_the_users(self):
-        with open(os.path.join(self.folder, 'kaijuflow-version.json'), 'w') as f:
+        with open(os.path.join(self.folder, 'codename-kaiju-version.json'), 'w') as f:
             json.dump({'version': '0.0.1'}, f)
         self.assertIsNone(self.offered(self.release('0.1.0')))
 
@@ -241,7 +241,7 @@ class Signed(Looking):
 
 
 class NoAnswer(Looking):
-    """What KaijuFlow was told stays, and the helper's other jobs go on."""
+    """What Codename: Kaiju was told stays, and the helper's other jobs go on."""
 
     def stays(self, change):
         """0.1.2 is told at the start; `change` comes before the next look, at 6 hours, and an address change after it."""
@@ -280,7 +280,7 @@ class NoAnswer(Looking):
 
         def cut_off(url, timeout, biggest=None):
             if '/0.1.3/' in url:
-                raise kaijuflow.Unreachable('timed out')
+                raise codename_kaiju.Unreachable('timed out')
             return download(url, timeout, biggest)
         self.laptop.download = cut_off
         self.stays(lambda: self.releases(self.release('0.1.3')))
@@ -295,9 +295,9 @@ class NoAnswer(Looking):
             def hangs(url, timeout, biggest=None):
                 download(url, timeout, biggest)
                 never.wait(60)
-                raise kaijuflow.Unreachable('never')
+                raise codename_kaiju.Unreachable('never')
             self.laptop.download = hangs
-        with mock.patch.object(kaijuflow, 'LOOK_LIMIT', 0.2):
+        with mock.patch.object(codename_kaiju, 'LOOK_LIMIT', 0.2):
             self.stays(hang)
 
     def test_a_missing_settings_folder_is_said_and_the_helper_goes_on(self):
@@ -308,7 +308,7 @@ class NoAnswer(Looking):
     def test_without_its_own_version_file_it_tells_nothing(self):
         self.releases(self.release('0.1.2'))
         for text in ('', '{}', '{"version": "what"}', None):
-            path = self.put(f'{HELPERS}/now/kaijuflow-version.json', text or '')
+            path = self.put(f'{HELPERS}/now/codename-kaiju-version.json', text or '')
             if text is None:
                 os.remove(path)
             self.assertIn('which Version', self.run_helper())
@@ -323,17 +323,17 @@ class NoAnswer(Looking):
         self.assertEqual(self.offered(self.release('0.1.2', body=['no text'])), '0.1.2')
         self.assertEqual(self.told()['notes'], '')
 
-    def test_notes_far_too_long_are_cut_so_kaijuflow_still_reads_the_file(self):
-        """KaijuFlow reads at most 1 MB of it; each of these letters is written in twelve bytes."""
+    def test_notes_far_too_long_are_cut_so_codename_kaiju_still_reads_the_file(self):
+        """Codename: Kaiju reads at most 1 MB of it; each of these letters is written in twelve bytes."""
         self.assertEqual(self.offered(self.release('0.1.2', body='\U0001f996' * 300_000)), '0.1.2')
         self.assertLess(os.path.getsize(self.file), 1 << 20)
 
 
 class AnotherPlace(Looking):
-    """/etc/kaijuflow/place, root's alone, points the helper at another list: the blank test machine's way to a draft's
-    exact files (#707)."""
+    """/etc/codename-kaiju/place, root's alone, points the helper at another list: a test machine's way to a draft's
+    exact files."""
 
-    PLACE = 'http://10.0.2.2:8099/releases'
+    PLACE = 'http://192.0.2.10:8099/releases'
 
     def setUp(self):
         super().setUp()
@@ -342,7 +342,7 @@ class AnotherPlace(Looking):
         self.place(self.PLACE + '\n')
 
     def place(self, text):
-        path = self.put('etc/kaijuflow/place', text)
+        path = self.put('etc/codename-kaiju/place', text)
         os.chmod(path, 0o644)
         os.chmod(os.path.dirname(path), 0o755)
         return path
@@ -368,16 +368,16 @@ class AnotherPlace(Looking):
 
     def test_it_is_ignored_and_said_when_anyone_but_root_could_have_written_it(self):
         path = self.place(self.PLACE)
-        for mine in ('etc/kaijuflow/place', 'etc/kaijuflow'):
+        for mine in ('etc/codename-kaiju/place', 'etc/codename-kaiju'):
             with self.subTest(belongs_to_a_user=mine):
                 self.laptop.not_roots = (mine,)
-                self.assertIn('/etc/kaijuflow/place', self.looks_at(LIST, '0.1.2'))
+                self.assertIn('/etc/codename-kaiju/place', self.looks_at(LIST, '0.1.2'))
                 self.laptop.not_roots = ()
         for what, mode in ((path, 0o664), (path, 0o646), (os.path.dirname(path), 0o775), (os.path.dirname(path), 0o757)):
             with self.subTest(what=what, mode=oct(mode)):
                 self.place(self.PLACE)
                 os.chmod(what, mode)
-                self.assertIn('/etc/kaijuflow/place', self.looks_at(LIST, '0.1.2'))
+                self.assertIn('/etc/codename-kaiju/place', self.looks_at(LIST, '0.1.2'))
 
     def test_a_link_a_pipe_or_no_address_there_is_ignored_and_said(self):
         path = self.place(self.PLACE)
@@ -387,13 +387,13 @@ class AnotherPlace(Looking):
                      lambda: self.place(f'{self.PLACE}\n{self.PLACE}'), lambda: self.place('http://' + 'x' * 5000)):
             os.rmdir(path) if os.path.isdir(path) and not os.path.islink(path) else os.remove(path)
             make()
-            self.assertIn('/etc/kaijuflow/place', self.looks_at(LIST, '0.1.2'))
+            self.assertIn('/etc/codename-kaiju/place', self.looks_at(LIST, '0.1.2'))
         os.remove(path)
         os.rmdir(os.path.dirname(path))
-        self.assertNotIn('/etc/kaijuflow/place', self.looks_at(LIST, '0.1.2'))
+        self.assertNotIn('/etc/codename-kaiju/place', self.looks_at(LIST, '0.1.2'))
         os.symlink(os.path.dirname(target), os.path.dirname(path))
         os.rename(target, os.path.join(os.path.dirname(target), 'place'))
-        self.assertIn('/etc/kaijuflow/place', self.looks_at(LIST, '0.1.2'))
+        self.assertIn('/etc/codename-kaiju/place', self.looks_at(LIST, '0.1.2'))
 
 
 class TheDownload(unittest.TestCase):
@@ -409,10 +409,10 @@ class TheDownload(unittest.TestCase):
                 url = f'http://127.0.0.1:{server.getsockname()[1]}/'
                 try:
                     if found:
-                        self.assertEqual(kaijuflow.Laptop().download(url, 5, 5), found)
+                        self.assertEqual(codename_kaiju.Laptop().download(url, 5, 5), found)
                     else:
-                        with self.assertRaises(kaijuflow.Unreachable):
-                            kaijuflow.Laptop().download(url, 5, 5)
+                        with self.assertRaises(codename_kaiju.Unreachable):
+                            codename_kaiju.Laptop().download(url, 5, 5)
                 finally:
                     thread.join()
 

@@ -1,15 +1,15 @@
 #!/usr/bin/env bash
-# Rebuilds the archive fixtures for tests/unit/health-pass-rule.test.ts (#184; RAR4 sets that pass, #536).
+# Rebuilds the archive fixtures for tests/unit/health-pass-rule.test.ts (RAR4 sets that pass).
 # Real archives from 7-Zip (p7zip 16.02), RAR 7.23 for RAR5 and RAR 6.24 for
-# RAR4 (RAR 7 no longer writes RAR4; both from rarlab.com, on Brain under
+# RAR4 (RAR 7 no longer writes RAR4; both from rarlab.com, looked for under
 # ~/.local/share/rarlab, or set RAR / RAR4) and Info-ZIP, holding a small
-# made-up "Movie.mkv", and the BLOOM Soul Mate S01 pack's 8 episode names in its folder (#346, made-up bytes; the
-# names as AltMount listed them in tools/brain/fixtures/2026-12-01-episode-match/05-soul-mate-s01e71), and two
-# releases with no file for the asked episode (#461, made-up bytes; the names as the Health check and AltMount
-# listed them in brain-runs/2026-12-02T135955Z-full-check): iVy's Star Wars Clone Wars S01 RAR5 set, one file
-# S01E01-E10 in its folder, and TrashEnthusiast's Rent-a-Girlfriend S01 7z, only the NCED and NCOP under Extras; and
+# made-up "Movie.mkv", and a real pack's 8 episode names in its folder (made-up bytes; the
+# names as AltMount lists them), and two
+# releases with no file for the asked episode (made-up bytes; the names as the Health check and AltMount
+# list them): a RAR5 set with one file
+# S01E01-E10 in its folder, and a 7z with only the NCED and NCOP under Extras; and
 # a made-up episode, Show.S01E01, as a 7z and a RAR5 set, the first archive of a season pack of one per episode; and
-# a season pack of 4 episodes in one RAR5 set (#617).
+# a season pack of 4 episodes in one RAR5 set.
 # Run from this folder: bash make.sh
 set -euo pipefail
 RAR=${RAR:-$HOME/.local/share/rarlab/rar/rar}
@@ -43,20 +43,20 @@ here=$PWD
   7z a -bd -mx0 -psecret "$here/encrypted.7z" Movie.mkv             # Copy + AES, names readable
   7z a -bd -mx0 -psecret -mhe=on "$here/encrypted-names.7z" Movie.mkv # AES header too
   7z a -bd -mx0 "$here/nested.7z" Movie.rar                         # an archive inside
-  7z a -bd -mx0 -v1k "$here/soul-mate-bloom.7z" "$bloom"           # Copy, split, a folder of 8 episodes (#346)
-  7z a -bd -mx0 "$here/rent-a-girlfriend-extras.7z" Extras         # Copy, one file: a folder of 2 extras (#461)
-  7z a -bd -mx0 "$here/show-s01e01.7z" Show.S01E01.1080p.WEB.H264-GRP.mkv # one episode (#461 review)
+  7z a -bd -mx0 -v1k "$here/soul-mate-bloom.7z" "$bloom"           # Copy, split, a folder of 8 episodes
+  7z a -bd -mx0 "$here/rent-a-girlfriend-extras.7z" Extras         # Copy, one file: a folder of 2 extras
+  7z a -bd -mx0 "$here/show-s01e01.7z" Show.S01E01.1080p.WEB.H264-GRP.mkv # one episode
   zip -q -0 "$here/stored.zip" Movie.mkv
   "$RAR" a -idq -ma5 -m0 -v1k "$here/rar5-stored.rar" Movie.mkv     # .part1.rar ... .part4.rar
   "$RAR" a -idq -ma5 -m3 "$here/rar5-compressed.rar" Packable.mkv
   "$RAR" a -idq -ma5 -m0 -psecret "$here/rar5-encrypted.rar" Movie.mkv     # data encrypted, names readable
   "$RAR" a -idq -ma5 -m0 -hpsecret "$here/rar5-encrypted-names.rar" Movie.mkv # headers encrypted too
   "$RAR" a -idq -ma5 -m0 "$here/rar5-nested.rar" Movie.rar
-  "$RAR" a -idq -ma5 -m0 -v6k "$here/star-wars-ivy.rar" "$ivy"     # .part1.rar ...: a folder of 1 file, which fills the set as a real one does (#461, #617)
-  "$RAR" a -idq -ma5 -m0 -v1k "$here/show-s01e01.rar" Show.S01E01.1080p.WEB.H264-GRP.mkv # .part1.rar, .part2.rar (#461 review)
-  "$RAR" a -idq -ma5 -m0 -v2k "$here/show-s01-pack.rar" Show.S01E0[1-4].2160p.WEB.H265-GRP.mkv # 4 episodes in one set; a part's header names one (#617)
+  "$RAR" a -idq -ma5 -m0 -v6k "$here/star-wars-ivy.rar" "$ivy"     # .part1.rar ...: a folder of 1 file, which fills the set as a real one does
+  "$RAR" a -idq -ma5 -m0 -v1k "$here/show-s01e01.rar" Show.S01E01.1080p.WEB.H264-GRP.mkv # .part1.rar, .part2.rar
+  "$RAR" a -idq -ma5 -m0 -v2k "$here/show-s01-pack.rar" Show.S01E0[1-4].2160p.WEB.H265-GRP.mkv # 4 episodes in one set; a part's header names one
   "$RAR4" a -idq -ma4 -m0 -v1k -vn "$here/rar4-stored.rar" Movie.mkv # old style: .rar, .r00, .r01 ...
-  "$RAR4" a -idq -ma4 -m0 "$here/rar4-stored-single.rar" Movie.mkv     # one part, no volumes (#536)
+  "$RAR4" a -idq -ma4 -m0 "$here/rar4-stored-single.rar" Movie.mkv     # one part, no volumes
   "$RAR4" a -idq -ma4 -m3 "$here/rar4-compressed.rar" Packable.mkv
   "$RAR4" a -idq -ma4 -m0 -psecret "$here/rar4-encrypted.rar" Movie.mkv     # data encrypted, names readable
 ) > /dev/null

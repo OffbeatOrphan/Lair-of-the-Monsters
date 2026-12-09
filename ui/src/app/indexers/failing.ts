@@ -1,4 +1,4 @@
-// How many indexers are failing, for the sidebar's count beside Indexers (#330, from prototype K). One shared count:
+// How many indexers are failing, for the sidebar's count beside Indexers. One shared count:
 // the shell reads it, and the Indexers page sets it from each table it loads, so the two never disagree. It is read
 // from the server only while signed in, and never asks the indexers more than the page's own checks do.
 import { useEffect, useSyncExternalStore } from 'react';

@@ -1,4 +1,4 @@
-// Nothing of Usenet Ultimate is left (#340, the owner's widened guard): the guard refuses upstream's names, links,
+// Nothing of Usenet Ultimate is left: the guard refuses upstream's names, links,
 // support links and crown in any tracked file or file name, upstream's icons and PDFs by their bytes however they are
 // named, and the same in the built output; it lets through only its named allow-list and the archive (docs/upstream/).
 import test from 'node:test';
@@ -14,7 +14,7 @@ const GUARD = join(REPO, 'scripts/upstream-guard.mjs');
 
 /** Run the guard over a git repo holding `files` (`built`: over its dist/ and ui/dist/ instead). */
 function guard(files: Record<string, string | Buffer>, built = false) {
-  const dir = mkdtempSync(join(tmpdir(), 'kf-upstream-guard-'));
+  const dir = mkdtempSync(join(tmpdir(), 'ck-upstream-guard-'));
   try {
     const git = (...a: string[]) => spawnSync('git', a, { cwd: dir, encoding: 'utf8' });
     git('init', '-q');
@@ -31,7 +31,7 @@ function guard(files: Record<string, string | Buffer>, built = false) {
 }
 
 test('a clean tree passes', () => {
-  const r = guard({ 'README.md': '# KaijuFlow\n', 'src/a.ts': 'export const play = 1;\n' });
+  const r = guard({ 'README.md': '# Codename: Kaiju\n', 'src/a.ts': 'export const play = 1;\n' });
   assert.equal(r.status, 0, r.out);
 });
 
@@ -45,7 +45,7 @@ test('every spelling of upstream\'s names, its owner, its support links and the 
   }
 });
 
-test('the spellings the first guard let through are refused too: spaced, underscored and URL-encoded (r2 #3)', () => {
+test('the spellings the first guard let through are refused too: spaced, underscored and URL-encoded', () => {
   for (const bad of ['Buy Me a Coffee', 'buy_me_a_coffee', 'Ko fi', 'ko_fi', 'Ko-Fi', 'Pay Pal', 'pay_pal',
     '[notes](Usenet%20Ultimate%20v1.4.1.pdf)', 'Ultimate%20Fallback', 'Usenet%2DUltimate']) {
     const r = guard({ 'docs/notes.md': `line one\nsays ${bad} here\n` });
@@ -55,8 +55,8 @@ test('the spellings the first guard let through are refused too: spaced, undersc
   assert.equal(guard({ 'docs/notes.md': 'a kofinger, a payload, palpable text, repay palettes\n' }).status, 0);
 });
 
-test('the guard runs from a checkout path with a space in it, and still refuses (r2 #2: it exited 0 having checked nothing)', () => {
-  const dir = mkdtempSync(join(tmpdir(), 'kf guard with space-'));
+test('the guard runs from a checkout path with a space in it, and still refuses, never exiting 0 having checked nothing', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'ck guard with space-'));
   try {
     const copy = join(dir, 'upstream-guard.mjs');
     writeFileSync(copy, readFileSync(GUARD));
@@ -95,13 +95,13 @@ test('the archive and the allow-list pass; an allowed file passes only its allow
 });
 
 test('the built output is checked too: a bundle carrying upstream\'s name fails', () => {
-  assert.equal(guard({ 'dist/server.js': 'console.log("KaijuFlow")\n', 'ui/dist/assets/a.js': 'x="KaijuFlow"\n' }, true).status, 0);
+  assert.equal(guard({ 'dist/server.js': 'console.log("Codename: Kaiju")\n', 'ui/dist/assets/a.js': 'x="Codename: Kaiju"\n' }, true).status, 0);
   const r = guard({ 'ui/dist/assets/a.js': 'x="https://discord.gg/abc"\n' }, true);
   assert.equal(r.status, 1, r.out);
   assert.match(r.out, /ui\/dist\/assets\/a\.js:1/);
 });
 
-test('no built file is allowed: the old-name migration is gone (#444), so its compiled copy is refused too', () => {
+test('no built file is allowed: the old-name migration is gone, so its compiled copy is refused too', () => {
   const old = 'export const OLD_PLAY_KEY = "ultimateFallback";\n';
   const r = guard({ 'dist/config/upstreamNames.js': old, 'dist/play/ultimateFallback.js': old }, true);
   assert.equal(r.status, 1, r.out);
@@ -109,11 +109,11 @@ test('no built file is allowed: the old-name migration is gone (#444), so its co
   assert.match(r.out, /dist\/play\/ultimateFallback\.js: upstream's play feature in the file's name/);
 });
 
-test('a name split over two lines is refused, a comment\'s continuation marker included (#444: src/play/types.ts:2 slipped past)', () => {
+test('a name split over two lines is refused, a comment\'s continuation marker included', () => {
   for (const [name, body] of [
     ['src/a.ts', '/**\n * shared by the caches and Ultimate\n * Fallback.\n */\n'],
     ['src/b.ts', '// the Usenet\n// Ultimate addon\n'],
-    ['tools/c.py', '# upstream\'s Ultimate\n#   Fallback\n'],
+    ['installer/c.py', '# upstream\'s Ultimate\n#   Fallback\n'],
     ['docs/d.md', 'a paragraph about Usenet\nUltimate, wrapped\n'],
     ['docs/e.md', 'buy me\na coffee\n'],
   ]) {

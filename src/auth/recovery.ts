@@ -1,11 +1,11 @@
 /**
- * "Forgot your login?" (owner, 2026-12-01, the review round of spec #323): a locked-out viewer proves they own this
- * KaijuFlow and sets a new login (or turns sign-in off). The settings are never touched. Three proofs:
+ * "Forgot your login?": a locked-out viewer proves they own this
+ * Codename: Kaiju and sets a new login (or turns sign-in off). The settings are never touched. Three proofs:
  *   - the recovery key, shown once when a login is made (stored hashed, src/auth/auth.ts);
- *   - the password of any Usenet provider KaijuFlow holds (main or block/backup, switched on or not);
- *   - the last resort: a one-time code KaijuFlow writes to config/reset-code.txt and its log, valid 15 minutes and once,
+ *   - the password of any Usenet provider Codename: Kaiju holds (main or block/backup, switched on or not);
+ *   - the last resort: a one-time code Codename: Kaiju writes to config/reset-code.txt and its log, valid 15 minutes and once,
  *     so it only works for someone who can open the config folder. A new press replaces it.
- * Wrong answers are said in words, with no limit on tries (owner, 2026-12-01, #338).
+ * Wrong answers are said in words, with no limit on tries.
  */
 
 import fs from 'fs';
@@ -14,7 +14,7 @@ import crypto from 'crypto';
 import { CONFIG_DIR, normaliseCode, randomCode, recoveryKeyMatches } from './auth.js';
 
 export const RESET_CODE_FILE = path.join(CONFIG_DIR, 'reset-code.txt');
-/** How long a one-time code works (owner, 2026-12-01). */
+/** How long a one-time code works. */
 export const CODE_LIFETIME_MS = 15 * 60_000;
 
 export type ProofKind = 'recovery-key' | 'provider-password' | 'code';
@@ -22,7 +22,7 @@ export interface Proof { kind: ProofKind; value: string }
 export type ProofCheck = { ok: true } | { ok: false; status: 403; error: string };
 
 interface RecoveryDeps {
-  /** Every password of every Usenet provider KaijuFlow holds. */
+  /** Every password of every Usenet provider Codename: Kaiju holds. */
   providerPasswords: () => string[];
   now?: () => number;
   log?: (line: string) => void;
@@ -51,7 +51,7 @@ export function createRecovery(deps: RecoveryDeps) {
       code = { value: normaliseCode(value), expiresAt: now() + CODE_LIFETIME_MS };
       fs.mkdirSync(CONFIG_DIR, { recursive: true });
       fs.writeFileSync(RESET_CODE_FILE, [
-        `KaijuFlow login reset code: ${value}`,
+        `Codename: Kaiju login reset code: ${value}`,
         '',
         'Type it on the sign-in page ("Forgot your login?", then "Lost both?") to set a new login.',
         `It works once, until ${new Date(code.expiresAt).toISOString()} (15 minutes). Your settings stay as they are.`,
@@ -73,13 +73,13 @@ export function createRecovery(deps: RecoveryDeps) {
         return { ok: false, status: 403, error: 'That isn\'t the code in config/reset-code.txt.' };
       }
       if (proof?.kind !== 'recovery-key' && proof?.kind !== 'provider-password') {
-        return { ok: false, status: 403, error: 'Choose how to prove this KaijuFlow is yours.' };
+        return { ok: false, status: 403, error: 'Choose how to prove this copy of Codename: Kaiju is yours.' };
       }
       const right = proof.kind === 'recovery-key'
         ? await recoveryKeyMatches(typed)
         : !!typed && deps.providerPasswords().some(p => !!p && same(typed, p));
       if (right) return { ok: true };
-      const what = proof.kind === 'recovery-key' ? 'That isn\'t the recovery key.' : 'That isn\'t the password of any Usenet provider KaijuFlow holds.';
+      const what = proof.kind === 'recovery-key' ? 'That isn\'t the recovery key.' : 'That isn\'t the password of any Usenet provider Codename: Kaiju holds.';
       return { ok: false, status: 403, error: what };
     },
 

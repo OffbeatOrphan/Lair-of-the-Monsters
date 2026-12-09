@@ -1,8 +1,8 @@
-// Install (#328, spec #323 story 17): only the manifest link, built from the configured base URL or the address other
-// devices on the network reach this machine at (on an installed laptop, the address the Installer's helper found, #567),
+// Install: only the manifest link, built from the configured base URL or the address other
+// devices on the network reach this machine at (on an installed computer, the address the Installer's helper found),
 // never localhost, with the address it used said in words. It is also
 // setup's last screen; while setup can't play yet it is locked with the reason, as Try it and install is. When it can't
-// tell the machine's address (opened at localhost in a container, no BASE_URL), it asks for it (owner, 2026-12-01):
+// tell the machine's address (opened at localhost in a container, no BASE_URL), it asks for it:
 // prefilled from what the browser shows, tested and saved as the base URL, then the link shows.
 import { useEffect, useRef, useState } from 'react';
 import { Block, MainAndRail, PageHead, box } from '@/components/layout';
@@ -17,18 +17,18 @@ import { Locked } from '@/setup/TryIt';
 import { AddressWarning } from './AddressWarning';
 
 type From = 'base-url' | 'saved' | 'helper' | 'browser' | 'lan';
-/** `tvAddress`: the TV still uses another address (#568, the address warning). */
+/** `tvAddress`: the TV still uses another address (the address warning). */
 type Link = { url: string; address: string; from: From; tvAddress?: string } | { url: null; why: string; askAddress?: boolean };
 
 const FROM: Record<From, string> = {
   'base-url': 'Built from BASE_URL',
   saved: 'Built from the address you saved',
-  helper: "Built from this laptop's address on your network, which KaijuFlow's helper found",
-  browser: 'Built from the address you opened KaijuFlow at',
+  helper: "Built from this computer's address on your network, which Codename: Kaiju's helper found",
+  browser: 'Built from the address you opened Codename: Kaiju at',
   lan: "Built from this machine's network address",
 };
 
-/** "This machine's address": typed (prefilled from the browser's address bar), tested by KaijuFlow, then saved. */
+/** "This machine's address": typed (prefilled from the browser's address bar), tested by Codename: Kaiju, then saved. */
 function AddressForm({ why, onSaved, initial }: { why?: string; onSaved: () => void; initial?: string }) {
   const [address, setAddress] = useState(initial ?? window.location.origin);
   const [result, setResult] = useState<SaveResult>({ phase: 'idle' });
@@ -37,7 +37,7 @@ function AddressForm({ why, onSaved, initial }: { why?: string; onSaved: () => v
     setResult({ phase: 'busy' });
     const r = await api<{ ok?: boolean; message?: string; error?: string }>('/api/install/address', { method: 'POST', body: { address } });
     if (r.status === 200 && r.body.ok) return onSaved();
-    setResult({ phase: 'done', ok: false, text: r.body.message ?? r.body.error ?? `KaijuFlow answered ${r.status}.` });
+    setResult({ phase: 'done', ok: false, text: r.body.message ?? r.body.error ?? `Codename: Kaiju answered ${r.status}.` });
   };
   return (
     <form noValidate onSubmit={save} data-search-target="install-address" className="flex flex-col gap-4 p-4">
@@ -47,7 +47,7 @@ function AddressForm({ why, onSaved, initial }: { why?: string; onSaved: () => v
         inputMode="url"
         autoComplete="off"
         wrapClass="max-w-[420px]"
-        hint="The address other devices on your network open KaijuFlow at, with its port"
+        hint="The address other devices on your network open Codename: Kaiju at, with its port"
         value={address}
         onChange={(e) => setAddress(e.target.value)}
       />
@@ -105,7 +105,7 @@ function ManifestLink({ link, onAddressSaved }: { link: Link; onAddressSaved: ()
           className="field-sizing-content min-h-9 w-full min-w-0 resize-none rounded-sm border border-border-strong bg-surface px-3 py-2 font-mono text-[13px] leading-5 break-all text-text"
         />
         <p id="manifest-from" className="m-0 text-[13px] text-text-muted [overflow-wrap:anywhere]">
-          {FROM[link.from]}, {link.address}. Other devices on your network open KaijuFlow at this address.
+          {FROM[link.from]}, {link.address}. Other devices on your network open Codename: Kaiju at this address.
           {link.from === 'saved' && (
             <>
               {' '}
@@ -140,32 +140,32 @@ export function InstallPage() {
     if (!unlocked) return;
     void api<Link & { message?: string }>('/api/install/link').then((r) => {
       if (r.status === 200) setLink(r.body);
-      else if (r.status !== 401) setLinkError(r.body?.message ?? `KaijuFlow answered ${r.status}. Reload this page.`);
+      else if (r.status !== 401) setLinkError(r.body?.message ?? `Codename: Kaiju answered ${r.status}. Reload this page.`);
     });
   }, [unlocked, asked]);
 
   const reason = state && lockReason(state);
   return (
     <div className="flex flex-col gap-6">
-      <PageHead title="Install" sub="Add KaijuFlow to your player." />
+      <PageHead title="Install" sub="Add Codename: Kaiju to your player." />
       <MainAndRail
         main={
           status === 'setup_required' ? (
             <Locked reason="Create your login first" to="/setup/login" toLabel="Go to Create login">
-              <p className="m-0 text-text-muted">This KaijuFlow has no login yet. Setup makes it first, then connects what KaijuFlow needs to play.</p>
+              <p className="m-0 text-text-muted">Codename: Kaiju has no login yet. Setup makes it first, then connects what Codename: Kaiju needs to play.</p>
             </Locked>
           ) : status === 'login_required' ? (
             <section aria-label="Sign in" className={cn(box, 'overflow-hidden')}>
-              <p className="m-0 px-4 pt-4">Sign in with this KaijuFlow's login to see its manifest link.</p>
+              <p className="m-0 px-4 pt-4">Sign in with Codename: Kaiju's login to see its manifest link.</p>
               <SignInForm />
             </section>
           ) : status === 'unreachable' ? (
-            <StateLine tone="danger">KaijuFlow didn't answer. Check it is running, then reload this page.</StateLine>
+            <StateLine tone="danger">Codename: Kaiju didn't answer. Check it is running, then reload this page.</StateLine>
           ) : error || linkError ? (
             <StateLine tone="danger">{error ?? linkError}</StateLine>
           ) : !state ? null : reason ? (
             <Locked reason={reason}>
-              <p className="m-0 text-text-muted">The manifest link appears once KaijuFlow can play: when the Usenet provider, the TMDB key and an indexer have passed.</p>
+              <p className="m-0 text-text-muted">The manifest link appears once Codename: Kaiju can play: when the Usenet provider, the TMDB key and an indexer have passed.</p>
             </Locked>
           ) : (
             <Block title="Manifest link" note="For every player on your network">

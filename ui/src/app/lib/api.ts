@@ -1,4 +1,4 @@
-// The settings app's calls to KaijuFlow's API. The login's token is kept where the old settings app keeps it
+// The settings app's calls to Codename: Kaiju's API. The login's token is kept where the old settings app keeps it
 // (`auth_token`), so signing in to one signs in to the other. A 401 means the token is gone or old: it is dropped and
 // everyone listening (the auth provider) hears it, so the page asks to sign in again.
 
@@ -50,7 +50,7 @@ export async function api<T = unknown>(path: string, init: { method?: string; bo
     return {
       status: 0,
       body: {
-        message: "KaijuFlow didn't answer. Check it is running, then try again.",
+        message: "Codename: Kaiju didn't answer. Check it is running, then try again.",
       } as T,
     };
   }
@@ -58,6 +58,6 @@ export async function api<T = unknown>(path: string, init: { method?: string; bo
     setToken(null);
     signedOut.dispatchEvent(new Event('out'));
   }
-  const body = (await res.json().catch(() => ({ message: `KaijuFlow answered ${res.status}.` }))) as T;
+  const body = (await res.json().catch(() => ({ message: `Codename: Kaiju answered ${res.status}.` }))) as T;
   return { status: res.status, body };
 }

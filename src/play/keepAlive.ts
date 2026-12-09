@@ -1,5 +1,5 @@
 /**
- * Keep-alive (#248): the self-redirects that keep a player waiting within the time it allows.
+ * Keep-alive: the self-redirects that keep a player waiting within the time it allows.
  * One rule for the time left, whatever the entry played (a press of the Play entry or a list entry):
  *
  * - A play's first request may wait up to Stremio's 60 s timeout, less 5 s to spare.
@@ -19,7 +19,7 @@ const STREMIO_TIMEOUT_MS = 60_000;       // Stremio's built-in HTTP timeout
 const STREMIO_SAFETY_MARGIN_MS = 5_000;  // Answered this long before Stremio's timeout
 const EXO_PLAYER_BUDGET_MS = 8_000;      // The most a request after a self-redirect blocks (keeps ExoPlayer alive on Android)
 const MIN_WAIT_MS = 1_000;
-/** The self-redirect limit (500: long Walks without an endless loop); a tuning number (#556), set with the dev switch on. */
+/** The self-redirect limit (500: long Walks without an endless loop); a tuning number, set with the dev switch on. */
 const maxSelfRedirects = (): number => tuningInt('PLAY_MAX_SELF_REDIRECTS', 500, 1);
 
 /** What a wait came to: the work's value, or the time ran out first (`timeUp`: the time left, not the wait's own cap). */

@@ -1,6 +1,6 @@
 {
-  "name": "kaijuflow-ui",
-  "version": "0.1.1",
+  "name": "codename-kaiju-ui",
+  "version": "0.2.0",
   "type": "module",
   "scripts": {
     "dev": "vite",

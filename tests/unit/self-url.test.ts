@@ -1,4 +1,4 @@
-// KaijuFlow finding 1: self-requests must use 127.0.0.1, not localhost.
+// Self-requests must use 127.0.0.1, not localhost.
 // Run: npm run test:unit
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -38,9 +38,8 @@ test('a server listening on IPv4 only is reachable at getSelfUrl', async () => {
 });
 
 test('self-request call sites use getSelfUrl, not localhost', () => {
-  // healthCheckCoordinator.ts (now verifiedMarks.ts) made self-requests for the list-time check (#191) and Auto-queue (#226); both are deleted.
-  // The list path's own links went with the search service removed in #438 (ADR 0013); the stream list's fallback base
-  // URL is what is left.
+  // No self-request is left in the health check (verifiedMarks.ts).
+  // The stream list's fallback base URL is what is left.
   const files = [
     'src/addon/streamBuilder.ts',
   ];

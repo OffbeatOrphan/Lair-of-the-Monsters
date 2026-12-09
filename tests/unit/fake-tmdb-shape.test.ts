@@ -1,5 +1,5 @@
 // The fake TMDB must answer as real TMDB (API v3) does. Fixtures in tests/fixtures/tmdb/ are replies captured from
-// api.themoviedb.org on 2026-12-01 for the 15 proof titles of spec #369 (README there): each captured request is
+// api.themoviedb.org on 2026-12-01 for the 15 proof titles (README there): each captured request is
 // asked of the fake, and its status and layout must be the captured reply's. Values are compared only where the
 // fake must hand on the title's own facts (the names a later search asks by).
 // Run: npm run test:unit

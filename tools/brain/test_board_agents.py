@@ -201,10 +201,10 @@ class KfAgentRecord(unittest.TestCase):
         self.assertEqual([d.returncode for d in done], [0, 0, 0])
         self.assertEqual(sorted(c[0] for c in self.herdr_calls() if c[1] == 'create'), ['tab', 'tab', 'workspace'])
 
-    def worktree(self, npm='#!/bin/sh\necho "$PWD: npm $*" >> "$HOME/npm.log"\n'):
-        """self.wt as a new KaijuFlow worktree, and a made-up npm."""
+    def worktree(self, npm='#!/bin/sh\necho "$PWD: npm $*" >> "$HOME/npm.log"\n', name='codename-kaiju'):
+        """self.wt as a new worktree of the app (`name`: its package's, the old one on an older branch), and a made-up npm."""
         os.makedirs(os.path.join(self.wt, 'ui'))
-        for rel, text in ('package.json', '{\n  "name": "kaijuflow"\n}\n'), ('ui/package-lock.json', '{}'):
+        for rel, text in ('package.json', f'{{\n  "name": "{name}"\n}}\n'), ('ui/package-lock.json', '{}'):
             with open(os.path.join(self.wt, rel), 'w') as f:
                 f.write(text)
         with open(os.path.join(self.bin, 'npm'), 'w') as f:
@@ -217,6 +217,11 @@ class KfAgentRecord(unittest.TestCase):
                 return f.read().splitlines()
         except FileNotFoundError:
             return []
+
+    def test_a_new_worktree_of_an_older_branch_gets_its_packages_too(self):
+        self.worktree(name='kaijuflow')
+        self.assertEqual(self.kf_agent('build-812', '--cwd', self.wt, 'Build.').returncode, 0)
+        self.assertEqual(len(self.installs()), 2)
 
     def test_a_new_worktree_gets_its_packages(self):
         self.worktree()

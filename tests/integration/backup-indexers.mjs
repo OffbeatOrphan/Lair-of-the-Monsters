@@ -1,6 +1,6 @@
-// Backup indexers (GLOSSARY: Backup indexer; spec #437, #448, ADR 0014): an indexer with its Backup switch on is asked
+// Backup indexers: an indexer with its Backup switch on is asked
 // for a title only when the other indexers found no sure Source the list keeps (only maybes, nothing, an error or
-// "limit reached"). Tested through the one seam of spec #369, the stream list for a title in the play-time world
+// "limit reached"). Tested through the one seam, the stream list for a title in the play-time world
 // (parity/play-time-world.mjs), and the Play entry pressed on it; the fake indexers record what they were asked.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -11,7 +11,7 @@ import { assertBytes } from './parity/bytes.mjs';
 import { filmOffers, withIndexers, parity, listFilm, listed, playEntryPlays as pressPlays } from './parity/backups.mjs';
 const root = process.env.A4_APP_ROOT, output = process.env.INTEGRATION_RESULTS;
 assert.ok(root && output && fs.existsSync(root + '/../app-import.started'));
-assert.match(root, /kaijuflow-a4-[^/]+\/positive\/work$/);
+assert.match(root, /codename-kaiju-a4-[^/]+\/positive\/work$/);
 assert.deepEqual(Object.keys(os.networkInterfaces()), ['lo']);
 const report = { id: 'INT-BACKUP-INDEXERS-001', backend: 'altmount', boundaries: PLAY_TIME_BOUNDARIES };
 const servers = [];
@@ -20,7 +20,7 @@ const listen = async handler => { const s = http.createServer(handler); await ne
 const offerFilm = filmOffers(4480001);
 
 /** A search refused as an indexer at its daily limit refuses it: a Newznab error reply (code 500, "Request limit
- *  reached"), as the stand-in's `limit` answers are recorded. */
+ *  reached"), as a real indexer's are. */
 const LIMIT_REACHED = { status: 200, body: '<?xml version="1.0" encoding="UTF-8"?>\n<error code="500" description="Request limit reached"/>' };
 
 /** The backup's sure Source is asked for, listed and played when the first indexer finds no sure one. `firstSpecs`:
@@ -76,12 +76,12 @@ const scenarios = [
     run: w => backupAskedAndPlays(w, 'limit', [], { refusal: LIMIT_REACHED, why: 'no answer' }),
   },
   {
-    // A check's order (rules.md "KaijuFlow is tested in a check's order", #297): KaijuFlow starts while nothing answers
+    // A real start's order: Codename: Kaiju starts while nothing answers
     // on the backup's address, so its caps fetch at startup fails; then the backup comes up. The first title is found
     // sure by the first indexer, so the backup is not asked; its caps are fetched and kept all the same, as every
     // switched-on indexer's are, and the next title that asks the backup asks it the ways its caps list. Its caps list
     // a name search only, so an ask by IMDb (the way an indexer whose caps are unknown is asked) shows they were unknown.
-    name: "a check's order: the backup's caps are fetched by the first search, not first by a title that asks it",
+    name: "a real start's order: the backup's caps are fetched by the first search, not first by a title that asks it",
     run: async w => {
       const CAPS = '<?xml version="1.0" encoding="UTF-8"?><caps><searching><search available="yes" supportedParams="q"/>'
         + '<tv-search available="yes" supportedParams="q"/><movie-search available="yes" supportedParams="q"/></searching></caps>';
@@ -115,7 +115,7 @@ const scenarios = [
     },
   },
   {
-    // No indexer a backup (today's setup) or every one: both are asked at once. The first indexer's answer is held
+    // No indexer a backup (the default) or every one: both are asked at once. The first indexer's answer is held
     // until the second one has been asked; the list line says nothing of backups.
     name: 'no indexer a backup, or every one: both are asked at once, as before',
     run: async w => {

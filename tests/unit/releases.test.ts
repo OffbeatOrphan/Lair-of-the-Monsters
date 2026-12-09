@@ -1,8 +1,8 @@
-// Releases (#299, spec #298; GLOSSARY: Release, Source): the same upload found on several indexers is one Release,
+// Releases (Source): the same upload found on several indexers is one Release,
 // matched by a cleaned-up title (lower case, separators removed) and a size within 1 %, carrying its Source on each
 // indexer. Kaiju Search hands the list Releases, so the list shows one entry per Release.
 // The fake indexers answer a name search with real answers of NinjaCentral and DrunkenSlug
-// (tests/fixtures/indexer-answers/), their links pointing back at the fake as the stand-in's did.
+// (tests/fixtures/indexer-answers/), their links pointing back at the fake.
 // Run: npm run test:unit
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
@@ -13,7 +13,7 @@ import { ANSWERS, item, rss, quiet, plainSettings, twoIndexers } from './fake-in
 
 beforeEach(plainSettings);
 
-/** Every indexer's answer: the list may go out before the second indexer answers (#301), whose Sources come later. */
+/** Every indexer's answer: the list may go out before the second indexer answers, whose Sources come later. */
 async function wholeSearch(ctx: SearchContext) {
   const answer = await kaijuSearch(ctx, listRuleOf(ctx));
   return answer.late ? await answer.late : answer;

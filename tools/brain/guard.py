@@ -45,7 +45,7 @@ account, so GitHub does not stop them): a push of a Version tag (`v0.1.0`, `refs
 of every tag (`--tags`, `--follow-tags`, `--mirror`, `push.followTags`), any push after `git tag v*` on the same line,
 `gh release create` without `--draft` (a pre-release is a Test Version, published too), `gh release edit --draft=false`
 or `--prerelease=false`, `gh workflow run` of the publishing workflow (`Publish a Version`, `publish-version.yml`, #559),
-and a push of KaijuFlow's image (`ghcr.io/reyespascal/kaijuflow`, any letter case; only that workflow pushes it, spec
+and a push of KaijuFlow's image (`ghcr.io/offbeatorphan/codename-kaiju`, or the old name; any letter case; only that workflow pushes it, spec
 #554's review): `docker push`, `docker image push`, `docker manifest push`, `docker buildx imagetools create`, and a
 build that pushes it (`--push`, `--output type=registry` or `push=true`); a build kept on this machine, `kaijuflow:test`
 too, and a push of another image pass. A
@@ -54,6 +54,9 @@ GitHub release or tag made through `gh api`, `gh run rerun` of a publishing run,
 pushed by `docker buildx bake` or `docker compose push` (the name is in a file), a push
 of a tag made in an earlier call (with push.followTags off, a plain push does not send it), and a branch named
 `v<digit>...`, refused as a Version tag (`git push -u origin v3`; push it as `HEAD:refs/heads/v3`).
+Also refused, only once the repo is private: every way onto its main but kf-merge (#756; `mainguard.py` says which).
+Also refused: every way around the check before a push to the app's public repo, and old or private words that `gh` sends there (#753;
+`appguard.py` says which).
 Also refused: AskUserQuestion, whatever it asks (rules.md, "Alerts and questions"; #608).
 
     python3 -I -m unittest discover -s tools/brain -p 'test_guard.py'
@@ -67,9 +70,9 @@ import signal
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # python3 -I leaves it off sys.path
+import appguard  # noqa: E402
 import common  # noqa: E402
 import shellread  # noqa: E402
-import versionfile  # noqa: E402
 
 HOME_SPELLINGS = r'(?:~|\$HOME|\$\{HOME\}|/home/[^/\s]+)'
 KEY_FILE = r'(?<![\w.-])(?:indexers|limits|provider|metadata-keys|admin-login|[\w-]*-secrets)\.json\b|(?<![\w.-])db\.sqlite\b'
@@ -390,10 +393,11 @@ def _runs_publishing_workflow(words):
                                or os.path.basename(workflow[0]) in PUBLISHING_WORKFLOW_FILES)
 
 
-# KaijuFlow's image (versionfile.IMAGE), by any registry spelling and in any letter case: the publishing workflow is
+# KaijuFlow's image (release/versionfile.py's IMAGE and the old name, written out: a guard that cannot start lets every command through, so it
+# needs no file of the app's), by any registry spelling and in any letter case: the publishing workflow is
 # the only one that pushes it (spec #554, story 43), so a push from this machine never replaces a published number's image.
 KAIJUFLOW_IMAGE = re.compile(r'(?<![\w.-])(?:(?:ghcr\.io|(?:index\.)?docker\.io)/)?'
-                             + re.escape(versionfile.IMAGE.split('/', 1)[1]) + r'(?![\w.-]|/)', re.I)
+                             + '(?:offbeatorphan|reyespascal)/(?:codename-kaiju|kaijuflow)' + r'(?![\w.-]|/)', re.I)
 DOCKER_VALUE_OPTIONS = {'-c', '--context', '-H', '--host', '--config', '-l', '--log-level', '--tlscacert', '--tlscert',
                         '--tlskey'}
 DOCKER_BUILDS = (['build'], ['image', 'build'], ['builder', 'build'], ['buildx', 'build'], ['buildx', 'b'])
@@ -449,7 +453,7 @@ class _Judge:
     """Judges one Bash call. `tagged`: a Version tag was made earlier in it, so a push after it publishes the tag."""
 
     def __init__(self):
-        self.tagged, self.passed = False, set()
+        self.tagged, self.passed, self.app = False, set(), appguard.App()
 
     def line(self, text, cwd, whole=True):
         """The sentence that refuses the command line `text` run from `cwd`, or None. `whole`: lines that are commands only if
@@ -466,7 +470,7 @@ class _Judge:
 
     def commands(self, commands, cwd):
         for command in commands:
-            refused = self.heredocs(command, cwd) or self.command(command.text, cwd)
+            refused = self.heredocs(command, cwd) or self.command(command.text, cwd) or self.app.refusal(command, cwd)
             if refused:
                 return refused
             words = _command(_words(command.text))

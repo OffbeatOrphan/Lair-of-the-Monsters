@@ -21,6 +21,7 @@ import unittest.mock
 
 import common
 import guard
+import mainguard
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PAYLOADS = os.path.join(HERE, 'fixtures', '2026-11-15-hook-payloads')
@@ -54,6 +55,9 @@ class GuardCase(unittest.TestCase):
         default = unittest.mock.patch.object(common, 'DEFAULT_TEST_DIR', self.td)
         default.start()
         self.addCleanup(default.stop)
+        github = unittest.mock.patch.object(mainguard.Main, 'github', return_value=(None, False))  # asks nobody: test_mainguard.py
+        github.start()
+        self.addCleanup(github.stop)
 
     def bash(self, command):
         return guard.refusal('Bash', {'command': command})
@@ -577,6 +581,22 @@ class PublishVersionTest(GuardCase):
             self.assertIn(f'\nname: {guard.PUBLISHING_WORKFLOW_NAME}\n', f.read())
         self.assertIn('publish-version.yml', guard.PUBLISHING_WORKFLOW_FILES)
 
+    def test_the_guard_knows_the_image_by_its_real_name(self):
+        with open(os.path.join(HERE, '..', '..', 'release', 'versionfile.py')) as f:
+            image = re.search(r"^IMAGE = '(.+?)'", f.read(), re.M)[1]
+        self.assert_refused((f'docker push {image}:0.1.0',))
+
+    def test_the_guard_starts_without_the_apps_files(self):
+        """A guard that could not start would let every command through, so it needs only its own five files."""
+        alone = os.path.join(self.home, 'alone')
+        os.makedirs(alone)
+        for name in ('guard.py', 'appguard.py', 'common.py', 'mainguard.py', 'shellread.py'):
+            shutil.copy(os.path.join(HERE, name), alone)
+        for command, code in (('git push --tags', 2), ('git status', 0)):
+            r = subprocess.run([sys.executable, '-I', os.path.join(alone, 'guard.py')], capture_output=True, text=True,
+                               input=json.dumps({'tool_name': 'Bash', 'tool_input': {'command': command}, 'cwd': self.home}))
+            self.assertEqual(r.returncode, code, r.stderr)
+
     def test_pushing_kaijuflows_image_is_refused(self):
         """Only the publishing workflow pushes KaijuFlow's image (spec #554, story 43; #554 review): a push from this machine
         could replace a published number's image, so every form of it is refused, the image named in any letter case."""
@@ -594,6 +614,13 @@ class PublishVersionTest(GuardCase):
                              'ghcr.io/reyespascal/kaijuflow@sha256:' + 'a' * 64,
                              'docker manifest push ghcr.io/reyespascal/kaijuflow:0.1.0',
                              'cd x && docker push ghcr.io/reyespascal/kaijuflow:0.1.0', 'bash -c "docker push ghcr.io/reyespascal/kaijuflow:1"'))
+
+    def test_pushing_the_image_is_refused_under_its_new_name_and_account_too(self):
+        self.assert_refused(('docker push ghcr.io/offbeatorphan/codename-kaiju:0.2.0', 'docker push GHCR.IO/OffbeatOrphan/Codename-Kaiju',
+                             'docker buildx build --push -t ghcr.io/offbeatorphan/codename-kaiju:0.2.0 .',
+                             'docker push ghcr.io/offbeatorphan/kaijuflow:0.1.1'))
+        self.assert_allowed(('docker pull ghcr.io/offbeatorphan/codename-kaiju:0.2.0', 'docker push ghcr.io/offbeatorphan/other:1',
+                             'docker build -t codename-kaiju:dev .', 'docker push ghcr.io/someone/codename-kaiju:1'))
 
     def test_other_image_pushes_and_local_builds_pass(self):
         """A push of another image, a build kept on this machine (`kaijuflow:test`, the test copy's) and reading the registry."""

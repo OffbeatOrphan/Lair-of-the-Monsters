@@ -1,4 +1,4 @@
-// The settings app's components use only role tokens (spec #323 "Tokens", #324): the colour check, which the UI build
+// The settings app's components use only role tokens: the colour check, which the UI build
 // runs before anything else, refuses a Tailwind palette class or a raw colour in a component, and passes the app as it is.
 // tokens.css is the one file that holds raw colours.
 import test from 'node:test';
@@ -13,7 +13,7 @@ const REPO = fileURLToPath(new URL('../..', import.meta.url));
 const CHECK = join(REPO, 'ui/scripts/check-colours.mjs');
 
 function checkTree(files: Record<string, string>) {
-  const dir = mkdtempSync(join(tmpdir(), 'kf-colour-check-'));
+  const dir = mkdtempSync(join(tmpdir(), 'ck-colour-check-'));
   try {
     for (const [name, text] of Object.entries(files)) {
       mkdirSync(join(dir, name, '..'), { recursive: true });
@@ -44,10 +44,10 @@ for (const [what, line] of [
   ['an hsl colour', '<p style={{ color: "hsl(10 50% 50%)" }}>x</p>'],
   ['an oklch colour', '<p style={{ color: "oklch(0.7 0.1 30)" }}>x</p>'],
   ['a named CSS colour in a style', '<p style={{ background: "orange" }}>x</p>'],
-  // r2: these passed the first check.
+  // Colours inside a longer value.
   ['a hex colour inside a border value', '<p style={{ border: "1px solid #c62a2f" }}>x</p>'],
   ['a hex colour inside a shadow value', '<p style={{ boxShadow: "0 0 0 2px #fff" }}>x</p>'],
-  ['a hex colour inside a gradient', '<p style={{ background: "linear-gradient(#fff, #000)" }}>x</p>'],
+  ['a hex colour inside a gradient', '<p style={{ background: "linear-gradient(#fff)" }}>x</p>'],
   ['a hex colour in a constant', 'const danger = "#c62a2f"; <p style={{ color: danger }}>x</p>'],
   ['a named colour in an SVG attribute', '<svg><path fill="white" /></svg>'],
 ] as const) {

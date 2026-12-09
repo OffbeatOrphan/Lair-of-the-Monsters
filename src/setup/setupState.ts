@@ -1,13 +1,13 @@
 /**
- * First-time setup's state (spec #323, #326): which parts have passed, whether Install is unlocked, and the address
+ * First-time setup's state: which parts have passed, whether Install is unlocked, and the address
  * of the first unfinished step, so a reload or a later visit resumes there.
  *
- * It is read from what KaijuFlow keeps, not stored apart: the settings app saves a connection (provider, TMDB key,
- * indexer, TVDB key) only after its test passes, so a saved one is a passed one. An install from before #326 has
- * everything saved and no `setupFinished`, so it counts as set up.
+ * It is read from what Codename: Kaiju keeps, not stored apart: the settings app saves a connection (provider, TMDB key,
+ * indexer, TVDB key) only after its test passes, so a saved one is a passed one. An install with
+ * everything saved and no `setupFinished` counts as set up.
  */
 
-import { configData, saveConfigFile, kaijuFlowProvider } from '../config/index.js';
+import { configData, saveConfigFile, appProvider } from '../config/index.js';
 
 export type SetupPart = 'login' | 'provider' | 'tmdb' | 'indexer' | 'tvdb';
 /** The parts Install waits for, in the order Connect asks for them. */
@@ -24,9 +24,9 @@ export interface SetupState {
   next: string;
 }
 
-/** KaijuFlow has its one Usenet provider (`kaijuFlowProvider`; the built-in AltMount gets the same one). */
+/** Codename: Kaiju has its one Usenet provider (`appProvider`; the built-in AltMount gets the same one). */
 export function hasMainProvider(): boolean {
-  return !!kaijuFlowProvider(configData.healthChecks?.providers ?? []);
+  return !!appProvider(configData.healthChecks?.providers ?? []);
 }
 
 export function getSetupState(hasLogin: boolean): SetupState {
@@ -39,9 +39,8 @@ export function getSetupState(hasLogin: boolean): SetupState {
   };
   const needed = REQUIRED.filter(p => !passed[p]);
   const finished = hasLogin && configData.setupFinished !== false;
-  // Locked only while setup runs (story 14). An install that is set up already plays, though it may have no TMDB key
-  // (an upgrade): its Install page must give the link (second review #10; #340's new addon id means old installs
-  // reinstall from there).
+  // Locked only while setup runs. An install that is set up already plays, though it may have no TMDB key
+  // (an upgrade): its Install page must give the link.
   const installUnlocked = hasLogin && (needed.length === 0 || finished);
   const next = !hasLogin ? '/setup/login'
     : finished ? '/status'
@@ -50,7 +49,7 @@ export function getSetupState(hasLogin: boolean): SetupState {
   return { passed, needed, installUnlocked, finished, next };
 }
 
-/** Setup's last step was reached (#328): from now on `/` opens Status. */
+/** Setup's last step was reached: from now on `/` opens Status. */
 export function markSetupFinished(): void {
   configData.setupFinished = true;
   saveConfigFile(configData);

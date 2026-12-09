@@ -1,5 +1,5 @@
 /**
- * Status routes — /api/status/* (spec #323 "Status data", #329)
+ * Status routes — /api/status/*
  *
  *   GET  /api/status              — the verdict, each connection, recent plays, today, the version
  *                                   (`?fresh=1` checks the connections now instead of using the last minute's check)

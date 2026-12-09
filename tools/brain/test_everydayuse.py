@@ -18,8 +18,8 @@ def line(at, text):
     return f'{at}.002328112Z {text}\n'
 
 
-def search(at, name='NinjaCentral', ok=True):
-    return line(at, '[KF-STEP] ' + json.dumps({'step': 'indexer_page', 'source': name, 'ms': 40, 'ok': ok, 't': at + '.002Z', 'page': 1}))
+def search(at, name='NinjaCentral', ok=True, tag='[KF-STEP] '):
+    return line(at, tag + json.dumps({'step': 'indexer_page', 'source': name, 'ms': 40, 'ok': ok, 't': at + '.002Z', 'page': 1}))
 
 
 def download(at, host='ninjacentral.co.za'):
@@ -33,10 +33,11 @@ class EverydayDocker:
     """Docker with the everyday KaijuFlow in it, answering only commands that read. `state`: its containers' state, or
     None when it has none. What the real ones print was seen on 2026-12-06 (Docker's `ps -a` and `logs --timestamps`):
     one line per container, and each log line after its UTC time with nine decimals, the app's stdout and stderr apart.
-    `fail` maps a verb to its error; `gone`: no docker command at all."""
+    `fail` maps a verb to its error; `gone`: no docker command at all. `new`: the log of the one with the new name, which
+    stands beside it once the app moved."""
 
-    def __init__(self, state='running', log=START, err='', fail=None, gone=False):
-        self.state, self.log, self.err, self.fail, self.gone, self.commands = state, log, err, fail or {}, gone, []
+    def __init__(self, state='running', log=START, err='', fail=None, gone=False, new=None):
+        self.state, self.log, self.err, self.fail, self.gone, self.new, self.commands = state, log, err, fail or {}, gone, new, []
 
     def __call__(self, argv, timeout=60):
         self.commands.append(list(argv))
@@ -47,11 +48,17 @@ class EverydayDocker:
         if verb in self.fail:
             return subprocess.CompletedProcess(argv, 1, '', self.fail[verb] + '\n')
         if verb == 'logs':
-            assert argv[-1] == 'kaijuflow-kaijuflow-1' and '--timestamps' in argv and '-f' not in argv, argv
+            assert '--timestamps' in argv and '-f' not in argv, argv
+            if argv[-1] == 'codename-kaiju-codename-kaiju-1':
+                return subprocess.CompletedProcess(argv, 0, self.new, '')
+            assert argv[-1] == 'kaijuflow-kaijuflow-1', argv
             return subprocess.CompletedProcess(argv, 0, self.log, self.err)
         rows = [('kaijuflow-altmount-1', 'kaijuflow', 'altmount'), ('kaijuflow-kaijuflow-1', 'kaijuflow', 'kaijuflow')]
         if self.state is None or (self.state != 'running' and '-a' not in argv):
             rows = []
+        if self.new is not None:
+            rows += [('codename-kaiju-altmount-1', 'codename-kaiju', 'altmount'), ('codename-kaiju-codename-kaiju-1', 'codename-kaiju', 'codename-kaiju')]
+        rows = [r for r in rows if f'label=com.docker.compose.project={r[1]}' in argv]
         fmt = argv[argv.index('--format') + 1].replace('\\t', '\t')
         return subprocess.CompletedProcess(argv, 0, ''.join(
             fmt.replace('{{.Names}}', n).replace('{{.Label "com.docker.compose.project"}}', p)
@@ -76,6 +83,15 @@ class EverydayUse(unittest.TestCase):
     def test_one_that_is_stopped_now_still_counts_what_it_used(self):
         requests, why = self.read(state='exited', log=START + search('2026-12-02T10:00:00'))
         self.assertEqual((len(requests), why), (1, None))
+
+    def test_it_is_read_under_its_new_name_and_with_the_old_one_still_there(self):
+        new = search('2026-12-02T11:00:00', tag='[KAIJU-STEP] ')
+        for kw, count in (({'state': None, 'new': START + new}, 1),
+                          ({'state': 'exited', 'log': START + search('2026-12-02T10:00:00'), 'new': START + new}, 2)):
+            requests, why = self.read(**kw)
+            self.assertEqual((len(requests or ()), why), (count, None))
+        # the new one was made today: what it dropped, if anything, is not known
+        self.assertEqual(self.read(state='exited', new=new), (None, "its log doesn't go back far enough"))
 
     def test_a_log_that_starts_after_the_reset_is_not_known(self):
         # the container was made anew (an update), or Docker dropped the oldest lines

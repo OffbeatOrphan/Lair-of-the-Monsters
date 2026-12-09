@@ -1,5 +1,5 @@
 /**
- * The Status page's verdict (spec #323 story 19, #329): one line in words on whether everything plays, a short reason,
+ * The Status page's verdict: one line in words on whether everything plays, a short reason,
  * and the one action that fixes the worst thing. The worst thing wins: something that stops every play first, then
  * what is not set up, then what plays with a part failing.
  */
@@ -19,13 +19,13 @@ const count = (n: number) => NUMBER[n] ?? String(n);
 export function verdictOf(c: Connections): Verdict {
   const notSetUp = c.provider.tone === 'off' && c.indexers.tone === 'off';
   if (notSetUp) {
-    return { level: 'warn', text: 'KaijuFlow is not set up yet.', reason: 'Three short steps: create a login, connect, then install.', action: { label: 'Finish setup', to: '/setup/connect' } };
+    return { level: 'warn', text: 'Codename: Kaiju is not set up yet.', reason: 'Three short steps: create a login, connect, then install.', action: { label: 'Finish setup', to: '/setup/connect' } };
   }
   if (c.altmount.tone === 'danger' || c.altmount.tone === 'off') {
     return {
       level: 'danger',
       text: c.altmount.tone === 'off' ? 'Nothing can play: AltMount is not set up.' : 'Nothing can play: AltMount is not answering.',
-      reason: c.altmount.detail ? `${c.altmount.detail}. If this stays, restart KaijuFlow.` : 'If this stays, restart KaijuFlow.',
+      reason: c.altmount.detail ? `${c.altmount.detail}. If this stays, restart Codename: Kaiju.` : 'If this stays, restart Codename: Kaiju.',
       action: { label: 'Check again', check: true },
     };
   }

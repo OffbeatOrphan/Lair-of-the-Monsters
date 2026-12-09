@@ -64,7 +64,7 @@ def fact(text):
 def step_text(s):
     """A step line as a fact: its JSON fields, as the log wrote them."""
     keep = ('step', 'source', 'ms', 'ok', 't', 'title', 'status', 'result', 'parts', 'retry', 'reason', 'job')
-    return '[KF-STEP] ' + ', '.join(f'{k}={s[k]}' for k in keep if k in s)
+    return '[KAIJU-STEP] ' + ', '.join(f'{k}={s[k]}' for k in keep if k in s)
 
 
 def source_steps(evidence, release):
