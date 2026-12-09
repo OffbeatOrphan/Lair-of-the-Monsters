@@ -154,6 +154,72 @@ def shell_input(words):
     return ('stdin', None) if stdin or i >= len(args) else ('file', args[i])
 
 
+def _end(text, i, quoted=False):
+    """Where the quote, `$( )`, `${ }`, `<( )` or backtick that starts at `i` ends; None when none starts there. `quoted`: inside
+    double quotes, where `'` is a plain letter."""
+    c, two = text[i], text[i:i + 2]
+    if c == '\\':
+        return min(i + 2, len(text))
+    if c == "'" and not quoted:
+        j = text.find("'", i + 1)
+        return len(text) if j < 0 else j + 1
+    if c in '"`' or two == "$'" and not quoted:
+        j, closer = i + (2 if c == '$' else 1), "'" if c == '$' else c
+        while j < len(text) and text[j] != closer:
+            j = (_end(text, j, True) if c == '"' and text[j] in '\\`$' else None) or (j + 2 if text[j] == '\\' else j + 1)
+        return min(j + 1, len(text))
+    if two in ('$(', '${', '<(', '>('):
+        opener, closer, depth, j = two[1], '}' if two == '${' else ')', 1, i + 2
+        while j < len(text) and depth:
+            end = _end(text, j) if text[j] in '\\\'"`$<>' else None
+            if end:
+                j = end
+                continue
+            depth += {opener: 1, closer: -1}.get(text[j], 0)
+            j += 1
+        return j
+    return None
+
+
+def raw_words(text):
+    """The words of a command as written, each whole with its quotes, `$( )` and backticks; `;`, `|`, `&`, `(`, `)` and a comment
+    end a word, as do blanks."""
+    words, word, i = [], '', 0
+    while i < len(text):
+        c = text[i]
+        if c == '#' and not word:
+            i = text.find('\n', i) if '\n' in text[i:] else len(text)
+            continue
+        end = _end(text, i)
+        if end:
+            word, i = word + text[i:end], end
+            continue
+        if c in ' \t\n;|()' or c == '&' and not (word.endswith(('>', '<')) or text[i + 1:i + 2] == '>'):
+            words += [word] if word else []
+            word, i = '', i + 1
+            continue
+        word, i = word + c, i + 1
+    return words + ([word] if word else [])
+
+
+def unquote(word):
+    """`word` as the shell gives it to the command, its quotes taken away; what is only known when it runs is left as written."""
+    out, i = '', 0
+    while i < len(word):
+        end = _end(word, i)
+        if not end:
+            out, i = out + word[i], i + 1
+        elif word[i] == '\\':
+            out, i = out + word[i + 1:end], end
+        elif word[i] == "'":
+            out, i = out + word[i + 1:end - 1], end
+        elif word[i] == '"':
+            out, i = out + re.sub(r'\\([$`"\\])', r'\1', word[i + 1:end - 1]), end
+        else:
+            out, i = out + word[i:end], end
+    return out
+
+
 class _Call:
     """One command as it is judged: its words (from the command itself on), the variables set before it, the files it writes to."""
 
@@ -187,6 +253,7 @@ class App:
 
     def __init__(self):
         self.set = {}  # the variables set so far; None: to something only known when it runs
+        self.said = {}  # the text of each command that set them, as written
         self.before = []  # the commands so far but `cd`
         self.folders = []  # where the call has been
         self.lost = self.made = self.sent = False  # in a folder not known; a clone or remote made on this line; the app's repo written to
@@ -245,6 +312,8 @@ class App:
             for setting in filter(None, map(ASSIGNMENT.fullmatch, call.words[1:])):
                 call.env[setting[1]] = None if call.blind and not setting[2] else setting[2]
             self.set.update({k: None if v is None else self.expand(v) for k, v in call.env.items()})
+            for k in call.env:
+                self.said[k] = self.said.get(k, ()) + (call.raw or call.text,)
         if name in ('cd', 'pushd', 'popd') and not call.writes:
             self.go(call, whole)
             return None
@@ -293,19 +362,51 @@ class App:
                 return REFUSE_CODE
         return None
 
-    @staticmethod
-    def owners_key(call, whole):
-        """Whether `call` runs `ck-owner`: by its name or path, as a file a shell runs, or as a command only known when it runs on a
-        line that names it (`$(command -v ck-owner) ...`, `x=$(which ck-owner); $x ...`). Wrappers come here with the words after them."""
-        words = call.words
-        if words and OWNERS_KEY.fullmatch(os.path.basename(words[0])):
-            return True
-        if words and words[0] in SOURCES:
-            kind, given = shell_input(words)
-            if kind == 'file' and OWNERS_KEY.fullmatch(os.path.basename(given)):
+    def owners_key(self, call, whole):
+        """Whether `call` runs `ck-owner`: by its name or path, as a file a shell runs, or as a command only known when it runs that
+        may be it (`$(command -v ck-owner) ...`, `x=$(which ck-owner); $x ...`). Wrappers come here with the words after them."""
+        head = self.head(call)
+        for words in (call.words, [unquote(w) for w in head]):
+            if words and OWNERS_KEY.fullmatch(os.path.basename(words[0])):
                 return True
-        first = re.match(r'[\s;&|(!]*(?:[A-Za-z_]\w*=\S*\s+)*["\']?(?:\$\(|`)', call.raw or '')
-        return bool(OWNERS_KEY.search(whole) and (first or words and BLIND.search(words[0])))
+            if words and os.path.basename(words[0]) in SOURCES:
+                kind, given = shell_input([os.path.basename(words[0]), *words[1:]])
+                if kind == 'file' and OWNERS_KEY.fullmatch(os.path.basename(given)):
+                    return True
+        return bool(head and BLIND.search(head[0]) and self.may_be_it(head[0], whole))
+
+    @staticmethod
+    def head(call):
+        """The words of `call` as written, from the one it runs on: assignments, redirects and words like `then` and `!` before it left out."""
+        words = raw_words(call.raw) if call.raw.strip() else list(call.words)
+        while words:
+            redirect = REDIRECT.fullmatch(words[0])
+            if redirect and not redirect[2]:
+                words = words[2:]
+            elif redirect or ASSIGNMENT.fullmatch(words[0]) or words[0] in shellread.RESERVED:
+                words = words[1:]
+            else:
+                break
+        return words
+
+    def may_be_it(self, word, whole, seen=()):
+        """Whether `word`, only known when it runs, may be ck-owner: by what its `$( )` runs, or by what this line or this laptop
+        sets its variables to. A variable this line sets some other way (`for c in`, `read c`, `"$@"`) may be anything the line names."""
+        if 'ck-owner' in word:
+            return True
+        for name in re.findall(r'\$\{?[#!]?([A-Za-z_]\w*|[@*#?$!\d-])', word):
+            if name in seen:
+                continue
+            if name in self.said:
+                if any(self.may_be_it(text, whole, (*seen, name)) for text in self.said[name]):
+                    return True
+            elif name in os.environ and re.match(r'[A-Za-z_]', name):
+                if 'ck-owner' in os.environ[name]:
+                    return True
+            elif OWNERS_KEY.search(whole) and (not re.match(r'[A-Za-z_]', name) or '${!' in word
+                                               or re.search(rf'(?<![\w.${{/-]){name}(?![\w.-])', whole)):
+                return True
+        return False
 
     @staticmethod
     def web_configs(call):

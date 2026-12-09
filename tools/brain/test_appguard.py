@@ -405,6 +405,17 @@ class OwnersKeyTest(AppGuardCase):
                     "sh -c 'ls ~/.config/ck-owner'", 'bash -c "grep -n TOKEN ~/.local/bin/ck-owner"', 'bash -c "test -x ~/.local/bin/ck-owner"',
                     'bash tools/brain/some.sh ck-owner')
 
+    def test_a_command_only_known_when_it_runs_is_judged_by_what_it_can_be(self):
+        """Naming ck-owner elsewhere on the line, in a grep, a message or a comment, does not refuse a command that starts with `$(`."""
+        self.allows('"$PY" -m unittest discover -s tools/brain -p \'test_appguard.py\'; grep -c ck-owner tools/brain/README.md',
+                    '$(git rev-parse --show-toplevel)/tools/brain/kf_wait_agent.py x; echo ck-owner',
+                    '`git rev-parse --show-toplevel`/node_modules/.bin/tsc --noEmit; grep ck-owner README.md', '$EDITOR README.md # ck-owner',
+                    '"$(git rev-parse --show-toplevel)/node_modules/.bin/tsx" x.ts; git grep -n ck-owner', '$(npm bin)/tsx x.ts && grep -rn ck-owner docs',
+                    'git commit -m "ck-owner"; "$(git rev-parse --show-toplevel)"/tools/run.sh', 'PY=python3; "$PY" x.py; grep ck-owner x.md')
+        self.refuses('x=$(which ck-owner); $x true', 'a=$(which ck-owner); b=$a; $b true', 'for c in ck-owner; do $c true; done', 'read c <<< ck-owner; $c true',
+                     'set -- ck-owner true; "$@"', 'a=(ck-owner true); "${a[@]}"', '"$(dirname x)/ck-owner" true', 'IFS=_; c=ck-owner_true; $c',
+                     why='Only the owner types `ck-owner`')
+
 
 class HookTest(AppGuardCase):
     def test_the_guard_as_claude_code_runs_it(self):
