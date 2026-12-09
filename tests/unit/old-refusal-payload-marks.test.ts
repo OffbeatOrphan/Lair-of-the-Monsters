@@ -7,7 +7,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { isIndexerUnavailableMessage, pruneIndexerUnavailableMarks } from '../../src/play/utils.ts';
 
-// The descriptions of Newznab's refusal codes (100, 101, 102, 500, 501, 900, 910), as earlier builds stored them.
+// The descriptions of Newznab's refusal codes (100, 101, 102, 500, 501, 900, 910), as a saved mark may hold them.
 const REFUSALS = [
   'Indexer returned error: Request limit reached',
   'Indexer returned error: Download limit reached',

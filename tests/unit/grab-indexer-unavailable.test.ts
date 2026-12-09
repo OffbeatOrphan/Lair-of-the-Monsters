@@ -86,8 +86,8 @@ test('an error payload with code 300 (no such item) is a Source failure: the lin
   assert.match(err.message, /No such item/);
 });
 
-// A code-300 mark has words of its own, so the load can drop the old words, which
-// earlier builds wrote for every error payload, a refusal included, and keep this one.
+// A code-300 mark has words of its own, so the load can drop the general words, which
+// a saved mark may hold for every error payload, a refusal included, and keep this one.
 test('a dead mark for an error payload with code 300 is kept when the dead cache loads', async () => {
   const err = await failure('/apierror/300/No%20such%20item');
   assert.equal(err.message, 'Indexer says the NZB is gone (code 300): No such item');
