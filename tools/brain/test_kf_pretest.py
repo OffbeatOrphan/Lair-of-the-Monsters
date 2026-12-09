@@ -1,0 +1,157 @@
+"""Tests for `kf_pretest.py` (#796): a builder's new commit is tested on the test machine before anyone asks, and its
+answer is kept as kf-suite-lock's are. The real job runs against a stand-in test machine (`kf-remote-test` on PATH, no
+ssh) and real git worktrees of a repo with a stand-in origin; the builder's real `kf-suite-lock` reads the answer.
+
+    python3 -I -m unittest discover -s tools/brain -p 'test_kf_pretest.py'
+"""
+import os
+import shutil
+import subprocess
+import tempfile
+import time
+import unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+REPO = os.path.dirname(os.path.dirname(HERE))
+# systemd-run --user --scope [-q] [--unit=X]... <command>: runs the command, without a scope.
+SYSTEMD_RUN = '''#!/usr/bin/env bash
+while [ "${1#-}" != "$1" ]; do shift; done
+exec "$@"
+'''
+# Copies the real one (tools/brain/kf-remote-test). `--state`: one line of numbers (free slots, the VM's threads, load and
+# memory available, the host's load and memory available). `--if-free <commit> -- <command>`: 73 when all its slots are
+# taken, 75 when it does not answer, 70 when its checkout or npm ci failed, 255 when the connection was lost mid-run, else
+# the command's own code. ~/remote-state says which; ~/remote-numbers holds --state's line; ~/remote-code the command's
+# code; ~/remote-wait makes a run wait until that file is gone. Every call is written to ~/remote-asked.
+FREE = 'slots=3 vmcpus=6 vmload=0.20 vmmem=18500 hostload=1.10 hostmem=9000'
+REMOTE = '''#!/usr/bin/env bash
+echo "$*" >> "$HOME/remote-asked"
+state=$(cat "$HOME/remote-state" 2>/dev/null || echo free)
+if [ "$1" = --state ]; then
+  [ "$state" = down ] && { echo "kf-remote-test: the test machine does not answer" >&2; exit 75; }
+  cat "$HOME/remote-numbers" 2>/dev/null || echo '%s'
+  exit 0
+fi
+[ "$1" = --if-free ] && shift
+[ $# -ge 3 ] && [ "$2" = -- ] || exit 2
+git rev-parse --verify -q "$1^{commit}" >/dev/null || { echo "kf-remote-test: no commit '$1'" >&2; exit 2; }
+case $state in
+  down) echo "kf-remote-test: could not send $1 to the VM" >&2; exit 75;;
+  taken) echo "kf-remote-test: all the VM's slots are taken" >&2; exit 73;;
+  noci) echo "kf-remote-test: npm ci failed in the VM" >&2; exit 70;;
+  lost) echo "kf-remote-test: the connection to the VM was lost (exit 255)" >&2; exit 255;;
+esac
+echo "kf-remote-test: $(git log -1 --format=%%h "$1") on the stand-in" >&2
+while [ -e "$HOME/remote-wait" ]; do sleep 0.1; done
+echo "ran there: $3"
+exit "$(cat "$HOME/remote-code" 2>/dev/null || echo 0)"
+''' % FREE
+
+
+class Pretest(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.home = os.path.realpath(tmp.name)
+        # This computer's own kf-remote-test is never reached: only the stand-in's folder holds one.
+        path = [d for d in os.environ['PATH'].split(':') if d and not os.path.exists(os.path.join(d, 'kf-remote-test'))]
+        self.env = dict(os.environ, HOME=self.home, PATH=':'.join([f'{self.home}/bin', *path]), GIT_CONFIG_GLOBAL='/dev/null',
+                        **{f'GIT_{who}_{what}': 'test@example.invalid' for who in ('AUTHOR', 'COMMITTER') for what in ('NAME', 'EMAIL')})
+        for name in ('KF_REMOTE', 'KF_RESULTS', 'KF_PRETEST'):
+            self.env.pop(name, None)
+        for name, text in (('systemd-run', SYSTEMD_RUN), ('journalctl', '#!/bin/sh\n'), ('kf-remote-test', REMOTE)):
+            os.chmod(self.write(f'bin/{name}', text), 0o755)
+        self.main = f'{self.home}/code/KaijuFlow'
+        subprocess.run(['git', 'init', '-q', '--bare', '-b', 'main', f'{self.home}/origin.git'], env=self.env, check=True)
+        self.write('code/KaijuFlow/package.json', '{"scripts": {%s}}' % ', '.join(
+            f'"{s}": "echo ran here: {s}"' for s in ('check', 'test:a4', 'test:integration')))
+        os.makedirs(f'{self.main}/scripts')
+        shutil.copy(f'{REPO}/scripts/big-test.mjs', f'{self.main}/scripts/big-test.mjs')
+        self.write('code/KaijuFlow/src/app.txt', 'app\n')
+        self.write('code/KaijuFlow/tools/tool.txt', 'tool\n')
+        self.git(self.main, 'init', '-q', '-b', 'main')
+        self.git(self.main, 'add', '-A')
+        self.git(self.main, 'commit', '-q', '-m', 'main')
+        self.git(self.main, 'remote', 'add', 'origin', f'{self.home}/origin.git')
+        self.git(self.main, 'push', '-q', 'origin', 'main')
+        self.git(self.main, 'fetch', '-q', 'origin')
+        self.wt = self.worktree('KF-wt-work', 'work')
+
+    def write(self, path, text):
+        path = os.path.join(self.home, path)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, 'w') as f:
+            f.write(text)
+        return path
+
+    def git(self, folder, *argv):
+        return subprocess.run(['git', *argv], cwd=folder, env=self.env, check=True, capture_output=True,
+                              text=True).stdout.strip()
+
+    def worktree(self, name, branch, start='main'):
+        folder = f'{self.home}/code/{name}'
+        self.git(self.main, 'worktree', 'add', '-q', '-b', branch, folder, start)
+        return folder
+
+    def commit(self, folder, path, text):
+        """A new commit in `folder` that writes `path`; its sha."""
+        with open(os.path.join(folder, path), 'w') as f:
+            f.write(text)
+        self.git(folder, 'add', '-A')
+        self.git(folder, 'commit', '-q', '-m', f'change {path}')
+        return self.git(folder, 'rev-parse', 'HEAD')
+
+    def tick(self, env=None):
+        done = subprocess.run(['python3', '-I', f'{HERE}/kf_pretest.py', 'tick'], env={**self.env, **(env or {})},
+                              cwd=self.home, capture_output=True, text=True, timeout=60)
+        self.assertEqual((done.returncode, done.stderr), (0, ''), done.stdout)
+        return done
+
+    def logged(self):
+        try:
+            with open(f'{self.home}/.local/share/kf-run/pretest.log') as f:
+                return f.read()
+        except FileNotFoundError:
+            return ''
+
+    def wait_log(self, words, times=1):
+        """Waits until the job's log says `words` `times` times (its runs go on in the background)."""
+        end = time.time() + 30
+        while self.logged().count(words) < times:
+            self.assertLess(time.time(), end, f'never logged {words!r}:\n{self.logged()}')
+            time.sleep(0.1)
+
+    def asked(self):
+        """What the test machine was asked since the last look."""
+        try:
+            with open(f'{self.home}/remote-asked') as f:
+                return f.read().splitlines()
+        except FileNotFoundError:
+            return []
+        finally:
+            if os.path.exists(f'{self.home}/remote-asked'):
+                os.remove(f'{self.home}/remote-asked')
+
+    def lock(self, command, folder):
+        """The builder's own kf-suite-lock in `folder`."""
+        with tempfile.TemporaryFile('w+') as out, tempfile.TemporaryFile('w+') as err:
+            code = subprocess.run([f'{HERE}/kf-suite-lock', command], env=self.env, cwd=folder, stdout=out,
+                                  stderr=err).returncode
+            out.seek(0), err.seek(0)
+            return subprocess.CompletedProcess(command, code, out.read(), err.read())
+
+    def test_a_new_commits_check_is_tested_there_and_read_by_the_builders_own_run(self):
+        self.tick()  # the first look
+        sha = self.commit(self.wt, 'src/app.txt', 'new\n')
+        self.tick()
+        self.wait_log('passed')
+        self.assertEqual(self.asked(), ['--state', f'--if-free {sha} -- npm run check'])
+        run = self.lock('npm run check', self.wt)
+        self.assertEqual(run.returncode, 0, run)
+        self.assertIn(f'npm run check passed on {sha[:7]} at ', run.stdout)
+        self.assertIn('on the test machine', run.stdout)
+        self.assertEqual(self.asked(), [])
+
+
+if __name__ == '__main__':
+    unittest.main()
