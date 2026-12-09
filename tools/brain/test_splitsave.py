@@ -224,6 +224,46 @@ class SaveTest(World):
         self.assertIn('refs/heads/only-here', heads)
         self.assertIn('refs/tags/v0.1.0', heads)
 
+    def saved_json(self, name):
+        with open(self.at('github', name)) as f:
+            return json.load(f)
+
+    def test_every_ticket_pull_request_comment_and_review_is_saved_over_all_pages(self):
+        self.save()
+        self.assertEqual([i['number'] for i in self.saved_json('issues.json')], [1, 2, splitsave.KEPT_PR])
+        self.assertEqual([c['body'] for c in self.saved_json('issue-comments.json')], ['A comment'])
+        self.assertEqual([p['number'] for p in self.saved_json('pulls.json')], [1, splitsave.KEPT_PR])
+        self.assertEqual([c['body'] for c in self.saved_json('pull-comments.json')], ['A line comment'])
+        self.assertEqual(self.saved_json('pull-reviews.json'), {'1': [{'id': 5, 'body': 'Looks fine', 'state': 'APPROVED'}],
+                                                                 str(splitsave.KEPT_PR): []})
+        self.assertEqual(self.saved_json('repo.json')['full_name'], splitsave.REPO)
+        self.assertEqual(self.saved_json('labels.json'), [{'name': 'one of the labels'}])
+        self.assertEqual(self.saved_json('milestones.json'), [{'name': 'one of the milestones'}])
+
+    def test_fewer_comments_than_github_counts_is_said(self):
+        self.github.pages[f'{R}/issues'][0][1]['comments'] = 2
+        code, said = self.run_it('save', '--to', self.saved)
+        self.assertEqual(code, 1)
+        self.assertIn('comments', said)
+
+    def test_a_pull_request_missing_from_the_list_is_said(self):
+        del self.github.pages[f'{R}/pulls'][0][0]
+        code, said = self.run_it('save', '--to', self.saved)
+        self.assertEqual(code, 1)
+        self.assertIn('#1', said)
+
+    def test_github_not_answering_is_never_saved(self):
+        self.github.down[f'{R}/issues/comments'] = 502
+        code, said = self.run_it('save', '--to', self.saved)
+        self.assertEqual(code, 2)
+        self.assertIn('issues/comments', said)
+
+    def test_the_login_goes_only_to_githubs_api(self):
+        self.save()
+        sent = {path for path, auth in self.github.asked if auth and TOKEN in auth}
+        self.assertTrue(sent)
+        self.assertTrue(all(p.startswith(('/repos/', '/users/')) for p in sent), sent)
+
     def test_the_saved_folder_is_the_owners_alone(self):
         self.save()
         self.assertEqual(os.stat(self.saved).st_mode & 0o777, 0o700)

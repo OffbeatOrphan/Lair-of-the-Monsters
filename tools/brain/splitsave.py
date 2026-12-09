@@ -17,11 +17,16 @@ on this laptop only, and in no Git repo.
 """
 import argparse
 import hashlib
+import http.client
+import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
 import time
+import urllib.error
+import urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 LAIR = os.path.dirname(os.path.dirname(HERE))  # today's clone, its branches shared by every worktree
@@ -54,6 +59,79 @@ def git(*args, cwd=None):
     if r.returncode:
         raise CannotTell(f"git {args[0]} failed: {(r.stderr.strip() or 'no reason given').splitlines()[-1]}")
     return r.stdout
+
+
+_login = []
+
+
+def login():
+    """gh's login, asked once; it goes to GitHub's API and nowhere else (a stranger may ask 60 times an hour)."""
+    if not _login:
+        r = subprocess.run(['gh', 'auth', 'token'], capture_output=True, text=True, timeout=60)
+        if r.returncode or not r.stdout.strip():
+            raise CannotTell('gh gave no login (gh auth status)')
+        _login.append(r.stdout.strip())
+    return _login[0]
+
+
+def fetch(address, headers=None):
+    """(bytes, the response's headers), the login only when the address is the API's."""
+    headers = {'User-Agent': 'splitsave', **(headers or {})}
+    if address.startswith(API + '/'):
+        headers['Authorization'] = f'Bearer {login()}'
+    try:
+        with urllib.request.urlopen(urllib.request.Request(address, headers=headers), timeout=600) as r:
+            return r.read(), r.headers
+    except urllib.error.HTTPError as e:
+        e.close()
+        raise CannotTell(f'GitHub answered {e.code} for {address.split("?")[0]}') from None
+    except (OSError, http.client.HTTPException, ValueError) as e:
+        raise CannotTell(f'GitHub did not answer for {address.split("?")[0]} ({type(e).__name__})') from None
+
+
+def ask(path, kind=list):
+    """The API's answer at `path`: a dict, or a list with all its pages."""
+    out, address = kind(), f'{API}{path}' + ('?state=all&per_page=100' if kind is list else '')
+    while address:
+        data, headers = fetch(address)
+        try:
+            page = json.loads(data)
+        except ValueError:
+            page = None
+        if not isinstance(page, kind):
+            raise CannotTell(f'GitHub gave no real answer for {path}')
+        out = out + page if kind is list else page
+        more = re.search(r'<([^>]+)>; rel="next"', headers.get('Link') or '') if kind is list else None
+        address = more and more[1]
+    return out
+
+
+def write_json(path, what):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, 'w') as f:
+        json.dump(what, f, indent=1, ensure_ascii=False)
+        f.write('\n')
+
+
+def save_texts(to, finds):
+    """Tickets and pull requests with their comments and reviews, the labels and milestones, the repo's own page. Checked
+    against GitHub's own counts: each ticket's number of comments, and the pull requests in the tickets' list."""
+    r = f'/repos/{REPO}'
+    saved = {'repo.json': ask(r, dict)}
+    for name, path in (('issues', 'issues'), ('issue-comments', 'issues/comments'), ('pulls', 'pulls'),
+                       ('pull-comments', 'pulls/comments'), ('labels', 'labels'), ('milestones', 'milestones')):
+        saved[f'{name}.json'] = ask(f'{r}/{path}')
+    pulls = saved['pulls.json']
+    saved['pull-reviews.json'] = {str(p['number']): ask(f"{r}/pulls/{p['number']}/reviews") for p in pulls}
+    for name, what in saved.items():
+        write_json(os.path.join(to, 'github', name), what)
+    counted = sum(i.get('comments') or 0 for i in saved['issues.json'])
+    if counted != len(saved['issue-comments.json']):
+        finds.append(f"GitHub counts {counted} comments on tickets and pull requests; {len(saved['issue-comments.json'])} were saved")
+    listed = {i['number'] for i in saved['issues.json'] if 'pull_request' in i}
+    for n in sorted(listed ^ {p['number'] for p in pulls}):
+        finds.append(f'Pull request #{n} is in only one of GitHub\'s two lists: save again')
+    return saved
 
 
 def refs(where):
@@ -141,6 +219,7 @@ def save(to):
     os.makedirs(to)
     os.chmod(to, 0o700)
     save_repo(to, finds)
+    save_texts(to, finds)
     write_sums(to)
     return tell(finds, f'Saved in {to}; every fingerprint matches.')
 
