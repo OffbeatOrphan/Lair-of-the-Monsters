@@ -322,7 +322,7 @@ function brainRead(lines, visit) {
 /** Why a Source whose first byte AltMount answers 400 failed, in Codename Kaiju's words without the file path. */
 const FIRST_BYTE_400 = 'First byte failed (status 400); the Source is kept';
 
-// Found by its address, not its name (#333's fix-up: the name carries U+FE0E so players draw ▶ as text).
+// Found by its address, not its name.
 const isPlayEntry = s => String(s.url).includes('/play/stream/play-entry');
 /** The Play entry's name in a player. */
 const PLAY_ENTRY_NAME = 'Pulse Hunt';

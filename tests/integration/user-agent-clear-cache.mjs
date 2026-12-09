@@ -72,7 +72,7 @@ try {
     .then(async r => { await r.arrayBuffer(); return r.status; });
   assert.equal(await list('tt0133093'), 200);
   assert.ok(searches().length > 0, 'the list asked the indexer');
-  for (const a of asked) assert.match(a.ua, /^Codename Kaiju\/\d+\.\d+\.\d+$/, `${a.t} request: Codename Kaiju's own User-Agent`);
+  for (const a of asked) assert.match(a.ua, /^Codename-Kaiju\/\d+\.\d+\.\d+$/, `${a.t} request: Codename Kaiju's own User-Agent`);
   assert.equal('userAgents' in saved(), false, 'the old User-Agents are gone from the config');
   for (const k of ['cacheEnabled', 'cacheTTL']) assert.equal(k in saved(), false, `${k} is gone from the config`);
   report.results.push({ id: 'an old config\'s User-Agents are dropped and the indexer gets Codename Kaiju\'s own', status: 'pass' });
