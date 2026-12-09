@@ -418,7 +418,13 @@ class OwnersKeyTest(AppGuardCase):
                      "awk 'BEGIN { system(\"ck-owner true\") }'", "git rebase -x 'ck-owner gh release list' HEAD~1", 'git rebase -x ck-owner HEAD~1',
                      "git rebase --exec='ck-owner true' HEAD~1", "git submodule foreach 'ck-owner gh repo view'", why='Only the owner types `ck-owner`')
         self.allows('python3 -c \'print(open("/home/x/.local/bin/ck-owner").read())\'', 'python3 -c \'print("ck-owner")\'', "awk '/ck-owner/' README.md",
-                    "git rebase -x 'npm test' HEAD~1", 'git log --grep ck-owner', 'python3 tools/brain/x.py ck-owner run')
+                    "git rebase -x 'npm test' HEAD~1", 'git log --grep ck-owner', 'python3 tools/brain/x.py ck-owner run',
+                    "python3 - <<'E'\nimport re\nprint(re.search(r'push|send-pack', open('x').read()), 'ck-owner')\nE")
+
+    def test_a_git_alias_made_for_it(self):
+        self.refuses("git config alias.ko '!ck-owner'; git ko true", "git config --global alias.ko '!~/.local/bin/ck-owner git'",
+                     'git config alias.ko "!$(which ck-owner)"', why='Only the owner types `ck-owner`')
+        self.allows("git config alias.st status", 'git config --get alias.ko')
 
     def test_reading_or_naming_it_passes(self):
         self.allows('cat ~/.local/bin/ck-owner', 'grep -n ck-owner tools/brain/README.md', 'git grep -n ck-owner', 'command -v ck-owner', 'ls -l ~/.local/bin/ck-owner',
