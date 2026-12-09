@@ -104,7 +104,7 @@ test('a stop cuts an Unscramble off mid-read and one still waiting for the turn:
   const waiting = scrambledRarSet({ base: 'stopwait', parts: 4 });
   const after = scrambledRarSet({ base: 'stopafter', parts: 4 });
   const slow = await news({ articles: new Map([...reading.articles, ...waiting.articles]) });
-  // #354: the reads are held unanswered, not slowed 3 s: what comes back while they are held came back because of
+  // The reads are held unanswered, not slowed 3 s: what comes back while they are held came back because of
   // the stop, however loaded the machine.
   slow.slow('stop', Infinity);
   const fast = await news({ articles: after.articles });

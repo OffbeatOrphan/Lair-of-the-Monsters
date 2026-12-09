@@ -1,8 +1,8 @@
-// The Play-time check of a Scrambled RAR set reads no part's first article but the one its header read takes (#411,
-// ADR 0005 amended): reading them all cost every such set's check up to its 15 s. Unscramble, in the prepare,
+// The Play-time check of a Scrambled RAR set reads no part's first article but the one its header read takes:
+// reading them all cost every such set's check up to its 15 s. Unscramble, in the prepare,
 // reads every part's first article to put the set in order, and refuses the set when one is missing. Through
 // checkSource, the check the Walk and a clicked list entry call, and grabSourceNzb, the prepare's grab step after it, on
-// the set captured in Pan's Labyrinth's drill-down (tests/fixtures/nzbs/scrambled-set-framestor.nzb, 139 parts .10 to
+// a set captured from a real play of Pan's Labyrinth (tests/fixtures/nzbs/scrambled-set-framestor.nzb, 139 parts .10 to
 // .148).
 // Run: npm run test:unit
 import { test, after } from 'node:test';

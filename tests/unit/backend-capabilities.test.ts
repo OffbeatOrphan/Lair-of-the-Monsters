@@ -1,5 +1,5 @@
 // Pins what the Backend declares it can do (R1). AltMount is the only
-// Backend; the Play entry, the Play-time check's way in, is on for it since #190.
+// Backend; the Play entry, the Play-time check's way in, is on for it.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createAltmountBackend, buildAltmountSettings } from '../../src/backends/altmount.js';

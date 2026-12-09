@@ -93,7 +93,7 @@ const NAME_ONLY = 'The.Matrix.1999.720p.WEB-DL.AAC-ABC';
 
 test('every indexer is asked by ID and by name at once; a Source found both ways is listed once, one only an ID finds and one only a name finds both appear', async () => {
   const asked: Asked[] = [];
-  // #354: an order, not a time: no answer went out on the fake's fallback (10 s here), only once both ways were asked.
+  // An order, not a time: no answer went out on the fake's fallback (10 s here), only once both ways were asked.
   let alone = false;
   const url = await listen(fakeIndexer('Ninja', ['imdbid'], { imdbid: [BOTH, ID_ONLY] }, [BOTH, NAME_ONLY], asked, () => { alone = true; }, 10_000));
   configData.indexers = [{ name: 'Ninja', url, apiKey: 'k', enabled: true, caps: { movieSearchParams: ['q', 'imdbid'], tvSearchParams: ['q'] } }];
@@ -212,7 +212,7 @@ test('caps that cannot be read stay unknown, so the indexer is still asked by IM
   assert.deepEqual(asked.filter(a => a.t === 'movie').map(a => a.ids), [{ imdbid: '0133093' }]);
 });
 
-// Search Flow decides what a name search keeps (#282 decision 4, done here): the loose rule keeps, and a release the
+// Search Flow decides what a name search keeps: the loose rule keeps, and a release the
 // strict rule passes is kept even where the loose rule would drop it. Real release names from the shared table.
 test('a name search keeps a release the strict rule passes though the loose rule drops it; a wrong title is still dropped', async () => {
   const asked: Asked[] = [];

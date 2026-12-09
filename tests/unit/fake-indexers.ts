@@ -1,4 +1,4 @@
-// Fake Newznab indexers for the Kaiju Search tests (Releases #299, the list deadline #301): each answers a name search
+// Fake Newznab indexers for the Kaiju Search tests (Releases, the list deadline): each answers a name search
 // with a set answer (a real one from tests/fixtures/indexer-answers/, or one built with `rss`), and
 // every other query with an empty answer. `delayMs` makes one slow, as DrunkenSlug is beside NinjaCentral, or holds it.
 import http from 'node:http';
@@ -61,7 +61,7 @@ export function plainSettings(): void {
   configData.devDiagnostics = false;
 }
 
-/** Two indexers, NinjaCentral first (the owner's order), each asked by name only; `slugDelayMs` makes DrunkenSlug
+/** Two indexers, NinjaCentral first, each asked by name only; `slugDelayMs` makes DrunkenSlug
  *  answer its name search that long after it was asked (`Infinity`: held until its `release()`). Returns DrunkenSlug's
  *  `answered()` and `release()`. */
 export async function twoIndexers(ninja: string, slug: string, slugDelayMs = 0) {

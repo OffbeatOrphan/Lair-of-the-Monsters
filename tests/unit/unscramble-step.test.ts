@@ -58,7 +58,7 @@ test('when Unscramble cannot finish, the original goes up and the reason and ms 
 });
 
 test('a part\'s first article missing: nothing goes up, a Source failure (dead), the step line says missing-article', async () => {
-  // ADR 0005, amended for #403: the set can never be put in order, and AltMount refuses its original as it does every
+  // The set can never be put in order, and AltMount refuses its original as it does every
   // Scrambled RAR set, a refusal that marked it dead anyway after a wasted import.
   const set = scrambledRarSet({ base: 'stepmissing', parts: 5 });
   set.articles.delete(set.parts[0].firstId);
@@ -77,8 +77,8 @@ test('a part\'s first article missing: nothing goes up, a Source failure (dead),
 });
 
 /**
- * Run the grab step on the set's NZB with `news` as the only provider, the dev switch on unless `dev` is false (#280:
- * a diagnostic field is written only with it on): what it threw, and its unscramble step lines.
+ * Run the grab step on the set's NZB with `news` as the only provider, the dev switch on unless `dev` is false (a
+ * diagnostic field is written only with it on): what it threw, and its unscramble step lines.
  */
 async function grabOf(set: { nzb: string }, news: { provider(): unknown }, { dev = true } = {}) {
   useProviders([news.provider()]);

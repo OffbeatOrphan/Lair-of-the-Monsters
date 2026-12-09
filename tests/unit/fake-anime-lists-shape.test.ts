@@ -1,5 +1,5 @@
 // The fake offline anime lists must answer as GitHub does for them. tests/fixtures/anime-lists/ holds the real lists
-// downloaded on 2026-12-01, trimmed to the entries of spec #369's 10 anime (README there), Manami's latest-release
+// downloaded on 2026-12-01, trimmed to the entries of the 10 anime proof titles (README there), Manami's latest-release
 // reply and GitHub's not-found answers: each list is served as downloaded, and the release reply and the not-found
 // answers keep the captured status and layout.
 // Run: npm run test:unit

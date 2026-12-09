@@ -122,7 +122,7 @@ function applySettings(settings: {
   }
 
   // A page loaded before a setting was deleted may still send it (the list-time checks, Auto-queue, backups, the search
-  // methods; the search switches and Zyclops; the old Regeneration settings): it is not saved.
+  // methods; the search switches and Zyclops, deleted; the old Regeneration settings): it is not saved.
   dropDeletedSettings({
     healthChecks: configData.healthChecks, play: configData.play, searchConfig: configData.searchConfig,
     indexers: configData.indexers,

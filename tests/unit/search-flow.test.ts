@@ -1,7 +1,7 @@
 // Search Flow: the loose rule (the inherited isTextSearchMatch) decides what
-// stays in a title's list, the strict rule (the quick check's right-title rule, ported) only sorts: a Source that
-// passes strict is sure, one the loose rule keeps alone is maybe. Both copies of the strict rule (this one and
-// the quick check's) are tested on one shared table of real release names, tests/fixtures/release-names/.
+// stays in a title's list, the strict rule only sorts: a Source that
+// passes strict is sure, one the loose rule keeps alone is maybe. The strict rule is tested on a shared table of real
+// release names, tests/fixtures/release-names/.
 // Run: npm run test:unit
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -30,7 +30,7 @@ function titleOf(row: Row): FlowTitle {
     : { type: 'series', name: row.label, otherNames, aired: row.date };
 }
 
-test('the strict rule gives every row of the shared table the answer the quick check gives it', () => {
+test('the strict rule gives every row of the shared table its answer', () => {
   const rows = table();
   assert.ok(rows.length >= 60, 'the table holds the real release names');
   for (const row of rows) {
@@ -208,7 +208,7 @@ const goddess = {
   },
   animeNumbers: { absolute: 18 },
 };
-/** The second series' episode 18, the wrong-season release of the full check of 2026-12-03. */
+/** The second series' episode 18, the wrong-season release of a play of 2026-12-03. */
 const darkflix = 'Ah.My.Goddess.Flights.Of.Fancy.E18.iNTERNAL.DVDRip.x264-DARKFLiX';
 
 test('a release whose number follows only a subtitle name of the title is kept, as a maybe whose why names that name', () => {

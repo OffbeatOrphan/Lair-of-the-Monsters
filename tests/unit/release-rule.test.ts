@@ -1,5 +1,5 @@
-// The Release rule's shared table (tests/fixtures/release-rule/table.tsv): the same table the quick check's
-// copy is tested against, so the two cannot drift apart.
+// The Release rule's shared table (tests/fixtures/release-rule/table.tsv): the same table any copy of the rule
+// is tested against, so they cannot drift apart.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

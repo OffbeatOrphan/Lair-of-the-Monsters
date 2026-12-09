@@ -83,8 +83,8 @@ export async function capturedNzbWithNews(fixture: string, { missing = [] }: { m
 }
 
 /**
- * A 7z set named `<hash>.7z.001` ... `.004` (the 7z sets in the Test 1 run,
- * 2026-11-15, were named `<hash>.7z.NNN`; this base is invented), its first
+ * A 7z set named `<hash>.7z.001` ... `.004` (the 7z sets of real plays
+ * were named `<hash>.7z.NNN`; this base is invented), its first
  * articles real 7z volumes.
  */
 export function sevenZipSet() {

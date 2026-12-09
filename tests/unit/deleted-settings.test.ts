@@ -53,7 +53,7 @@ test('the search method settings are dropped from every indexer and from the sea
   assert.equal(dropDeletedSettings(c), false, 'a second startup finds nothing to drop');
 });
 
-// Caps saved before the review of #279 hold no version: the old parser stored unreadable caps as empty lists, so an
+// Caps saved by an older Version hold no version: the old parser stored unreadable caps as empty lists, so an
 // empty list there means unknown (the indexer is asked by IMDb), not "no ID" as it does in caps read since (version 2).
 test('a legacy config\'s empty caps lists become unknown at load; caps marked as read keep theirs', () => {
   const c: Record<string, unknown> = {
@@ -111,7 +111,7 @@ test('the search switches and every Zyclops setting are dropped; the TMDB and TV
 });
 
 // Fixed values: one delivery, no buffers, one User-Agent, a fixed search cache and Source memory. Their settings
-// go from an old config, under their play* names and the nzbdav* names before #200, and so does streamingMode.
+// go from an old config, under their play* names and the older nzbdav* names, and so does streamingMode.
 test('the delivery, buffer, User-Agent, search cache and Source memory settings are dropped; the rest stays', () => {
   const c: Record<string, unknown> = {
     playDeliveryMethod: 'direct', playStreamBufferMB: 64, playPipeBufferMB: 4, playCacheTimeouts: false,

@@ -1,7 +1,7 @@
-// #203: for an episode, the Play-time check samples the file AltMount will be
+// For an episode, the Play-time check samples the file AltMount will be
 // asked to play, chosen with the same episode selector Codename Kaiju sends AltMount,
 // not the first video file of the NZB. Goes through the Play-time check's call
-// (checkSource) on NZBs captured on Brain (tests/fixtures/nzbs)
+// (checkSource) on captured NZBs (tests/fixtures/nzbs)
 // and the fake news server.
 // Run: npm run test:unit
 import { test, after } from 'node:test';
@@ -32,7 +32,7 @@ async function check(fixture: string, { missing = [] as string[], episodePattern
   return { result, stats: state.stats };
 }
 
-// The Twilight Zone S02 by edge2020 (#189's warm-round Source): 8 obfuscated par2 files, then 29 loose episodes, S02E01 first.
+// The Twilight Zone S02 by edge2020: 8 obfuscated par2 files, then 29 loose episodes, S02E01 first.
 const PACK = 'season-pack-loose-edge2020.nzb';
 const S02E01 = 'The.Twilight.Zone.S02E01.';
 const S02E06 = 'The.Twilight.Zone.S02E06.';

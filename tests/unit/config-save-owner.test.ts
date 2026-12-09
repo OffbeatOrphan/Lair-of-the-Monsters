@@ -1,5 +1,5 @@
-// The config save keeps the owner of the file it replaces. The test container runs as root, so a save there
-// (a settings change, a startup migration) used to leave the test copy's config.json root-owned, and a tool run by
+// The config save keeps the owner of the file it replaces. A container run as root, so a save there
+// (a settings change, a startup migration) used to leave its config.json root-owned, and a tool run by
 // the folder's user then failed with PermissionError. Tests don't run as root, so fs is spied: the old file's owner is
 // faked through statSync and chownSync is recorded instead of run.
 import { test, mock, afterEach } from 'node:test';

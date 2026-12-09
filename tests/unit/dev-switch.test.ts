@@ -1,4 +1,4 @@
-// The dev switch: one setting, `devDiagnostics`, off by default and on in the test copies only. Every
+// The dev switch: one setting, `devDiagnostics`, off by default and on only in development. Every
 // diagnostic line goes behind it. With it off a step line is exactly today's; with it on, every line says so (`dev: true`),
 // so evidence made without it is never read as complete. Driven through the loaded config, as the app sets it.
 // Run: npm run test:unit

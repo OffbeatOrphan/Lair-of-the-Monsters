@@ -1,4 +1,4 @@
-// Nothing of Usenet Ultimate is left (the owner's widened guard): the guard refuses upstream's names, links,
+// Nothing of Usenet Ultimate is left: the guard refuses upstream's names, links,
 // support links and crown in any tracked file or file name, upstream's icons and PDFs by their bytes however they are
 // named, and the same in the built output; it lets through only its named allow-list and the archive (docs/upstream/).
 import test from 'node:test';

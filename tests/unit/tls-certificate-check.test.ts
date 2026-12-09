@@ -1,4 +1,4 @@
-// Codename Kaiju finding 7: TLS certificate checks are on by default. A provider
+// TLS certificate checks are on by default. A provider
 // with an invalid (here self-signed) certificate is rejected with a clear
 // error unless "Verify TLS Certificates" is turned off.
 // Run: npm run test:unit

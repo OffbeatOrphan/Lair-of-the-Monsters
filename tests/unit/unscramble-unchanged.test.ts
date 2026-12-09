@@ -92,7 +92,7 @@ test('a RAR4 set: unchanged, not-rar5', async () => {
 });
 
 test('a 7z set (<name>.7z.001 ...): unchanged from its names alone, no reads', async () => {
-  // Each 7z set in the Test 1 run cost about a second reading first articles
+  // Each 7z set of a real play cost about a second reading first articles
   // to answer not-rar5.
   const set = sevenZipSet();
   const n = await news({ articles: set.articles });

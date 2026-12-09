@@ -23,7 +23,7 @@ test('no Zyclops code, route, setting or mark is left in the server, the setting
   for (const file of [...files('src'), ...files(path.join('ui', 'src')), '.env.example']) {
     if (file === DROP_LIST) continue;
     fs.readFileSync(file, 'utf8').split('\n').forEach((line, i) => {
-      if (/zyclops/i.test(line) && !line.includes('#335')) found.push(`${file}:${i + 1}: ${line.trim()}`);
+      if (/zyclops/i.test(line) && !/\b(deleted|removed|dropped)\b/i.test(line)) found.push(`${file}:${i + 1}: ${line.trim()}`);
     });
   }
   assert.deepEqual(found, []);

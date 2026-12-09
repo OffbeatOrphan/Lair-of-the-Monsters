@@ -1,6 +1,6 @@
-// #346 (owner's decision of 2026-11-30): the Play-time check blocks a pack for the asked episode when its files name
+// The Play-time check blocks a pack for the asked episode when its files name
 // episodes of that season in a form AltMount reads (SxxEyy, NxNN) and none is the asked one, for that episode only.
-// AltMount imports such a pack and finds no file for the episode (Casebook yearless-pack-of-another-show): the 2026
+// AltMount imports such a pack and finds no file for the episode: the 2026
 // Netflix Soul Mate's BLOOM pack, a 7z of S01E01 to S01E08, offered for the 2005 telenovela's S01E71. The fixture
 // holds the pack's 8 file names in its folder, as AltMount listed them in
 // Soul Mate S01E71, 2026-12-01 (tests/fixtures/archives/make.sh). Goes through the

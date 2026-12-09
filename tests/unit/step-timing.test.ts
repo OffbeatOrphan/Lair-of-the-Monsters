@@ -54,7 +54,7 @@ test('lines never carry an API key or a URL query', async () => {
   assert.doesNotMatch(logs, /apikey|https?:\/\//i);
 });
 
-test('parseStepLine ignores other log lines, and the step names are the agreed ones (health_batch went with the list-time check; the play\'s two events came with #242; the list\'s steps with #249; the dev switch\'s search lines with #285; the video proxy\'s with #770)', () => {
+test('parseStepLine ignores other log lines, and the step names are the agreed ones (health_batch went with the list-time check)', () => {
   assert.equal(parseStepLine('Searching x'), null);
   assert.deepEqual([...STEP_NAMES], ['indexer_page', 'play_check', 'nzb_fetch', 'unscramble', 'upload', 'import_wait', 'first_byte', 'played', 'play_failed',
     'list', 'list_filter', 'list_sort', 'list_build', 'regeneration_group', 'head_start', 'search', 'stream_reconnect', 'stream_end']);

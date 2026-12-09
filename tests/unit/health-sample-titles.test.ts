@@ -1,4 +1,4 @@
-// #624: a film or episode with "Sample" in its own title passes the Health check, plain and in an archive, and a real
+// A film or episode with "Sample" in its own title passes the Health check, plain and in an archive, and a real
 // sample is still skipped. AltMount v0.4.0 drops a file with the whole word in its name up to 200 MiB
 // (internal/importer/utils/file_validation.go), so such a file passes only above that.
 // Goes through the Health check's call (checkSource) and the fake news server.
@@ -77,7 +77,7 @@ test('a big sample beside an archive is skipped: the archive is checked, whateve
   }
 });
 
-// The review of #624: a release not named so is checked as before, on its film or episode, however big its sample.
+// A release not named so is checked as before, on its film or episode, however big its sample.
 for (const [what, title, files, real, episode] of [
   ['a film', 'Movie.2026.1080p', [file('movie-sample.mkv', 300), file('movie.mkv', 1100)], 'movie.mkv'],
   ['a film hardly bigger than its sample', 'Movie.2026.1080p', [file('movie-sample.mkv', 300), file('movie.mkv', 400)], 'movie.mkv'],

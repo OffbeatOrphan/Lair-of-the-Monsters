@@ -127,7 +127,7 @@ const steps = (logs: string, name: string) =>
   logs.split('\n').map(l => parseStepLine(l)).filter((s): s is NonNullable<typeof s> => s?.step === name);
 
 test('a long film read at TV speed, over a link AltMount drops whenever it is left quiet, is never cut off', async () => {
-  // A 4-hour film on the owner's TV paused its reading about 110 times, almost four times the limit of 30: here 20
+  // A 4-hour film on a TV paused its reading about 110 times, almost four times the limit of 30: here 20
   // pauses against a limit of 3, each long enough for AltMount to drop the idle link. Film comes through between
   // every two drops, so none of the reconnects counts.
   const media = film(96 * 1024 * 1024); // more than the loopback's socket buffers hold, so each pause reaches AltMount

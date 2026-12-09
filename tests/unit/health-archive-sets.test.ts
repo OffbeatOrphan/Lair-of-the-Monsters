@@ -1,6 +1,6 @@
-// #617 (the Beta retro): #461's review let an archive's file list refuse a release only when the NZB holds one
-// archive set, but counted sets by file name alone: one set whose files have random names, or a subs.rar beside the main
-// set, counted as several, so a pack without the asked episode passed and AltMount refused it. The header read of a RAR
+// An archive's file list refuses a release only when the NZB holds one archive set. Counted by file name alone, one
+// set whose files have random names, or a subs.rar beside the main set, would count as several, so a pack without the
+// asked episode would pass and AltMount refuse it. The header read of a RAR
 // part also names only the episode that part holds, never the whole set, so a RAR list counts only when its files fill
 // the set. Goes through the Health check's call (checkSource), the archive inspection and the fake news server.
 // Run: npm run test:unit
@@ -94,7 +94,7 @@ test('a RAR4 file over 4 GB counts at its whole size: the one wrong episode in t
   await blocked([{ name: 'show.rar', data, bytes: 9.3 * GB }], 1, 4, /^No file of the pack is S01E04: its file names S01E05$/);
 });
 
-// The saved NZBs of earlier checks that counted as several sets before #617 and have a side archive, by
+// The saved NZBs of earlier checks that counted as several sets by name alone and have a side archive, by
 // their names over iVy's parts; those with random names (Parasite, Your Name, Amélie, Pan's Labyrinth) are above.
 test("iVy's set named as the saved NZBs with a subs or proof archive is one set: blocked for S01E04", async () => {
   for (const [base, side] of [['the.wire.s04e07.1080p.bluray.x264-rovers', 'subs'], ['stars-spy.x.family.e14.1080p', 'subs'],
@@ -107,7 +107,7 @@ test('two split sets, each under its own random name, are two: they pass', async
   await passes(['a', 'b'].flatMap(set => bloom.map((data, i) => ({ name: `${set}${RANDOM[0]}.7z.00${i + 1}`, segs: 2, data }))), 1, 71);
 });
 
-// The #617 reviews: a side set is told by its name and its size, and its own list is never the release's.
+// A side set is told by its name and its size, and its own list is never the release's.
 const extras = (): F => ({ name: 'Show.S01.Extras.7z', segs: 3, data: archiveFixture('rent-a-girlfriend-extras.7z') });
 const episode7z = (name: string): F => ({ name, segs: 2, data: archiveFixture('show-s01e01.7z') });
 

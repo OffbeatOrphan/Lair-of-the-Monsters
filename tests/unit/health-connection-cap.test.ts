@@ -1,4 +1,4 @@
-// Codename Kaiju finding 6: health checks never hold more Usenet connections at
+// Health checks never hold more Usenet connections at
 // once than the total cap, across all checks and providers combined. The checks
 // run in parallel on one shared pool, as the Play entry checks its Sources, through
 // the Play-time check's call (checkSource), which a clicked list entry makes too.

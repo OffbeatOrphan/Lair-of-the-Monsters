@@ -43,9 +43,9 @@ test('no NzbDAV client code is left', () => {
   assert.deepEqual(violations, []);
 });
 
-// Retro of #16: callers ask what the Backend can do (its capabilities,
+// Callers ask what the Backend can do (its capabilities,
 // src/backends/capabilities.ts) rather than checking which Backend id is
-// selected, so turning a capability on (the Play entry for AltMount, done in #190)
+// selected, so turning a capability on (the Play entry for AltMount)
 // touches only src/backends/.
 const ID_COMPARE_OWNERS = ['backends/', 'config/'];
 
@@ -62,7 +62,7 @@ test('only the Backend slot and config compare Backend ids', () => {
   assert.deepEqual(violations, [], 'ask backendCapabilities() / backend.capabilities instead of comparing Backend ids');
 });
 
-// #43: the Backend's prepare gets its NZB through the one shared
+// The Backend's prepare gets its NZB through the one shared
 // grab-then-hand-to-Backend step (src/backends/sourceNzb.ts), the single place
 // Unscramble plugs in. The Backend never calls grabNzb itself.
 const GRAB_OWNERS = ['backends/sourceNzb.ts', 'backends/nzbGrab.ts'];
@@ -79,7 +79,7 @@ test('only the shared step calls grabNzb', () => {
   assert.deepEqual(violations, [], 'get the NZB from grabSourceNzb (src/backends/sourceNzb.ts) instead');
 });
 
-// #200: the code stops saying NzbDAV. Only the code that reads what older versions
+// The code does not say NzbDAV. Only the code that reads what older versions
 // saved may name it: the config migrations and the dead marks' old flag name.
 const OLD_NAME_READERS = ['config/migrations.ts', 'config/deletedSettingsMigration.ts'];
 
