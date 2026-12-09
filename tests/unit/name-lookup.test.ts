@@ -8,11 +8,12 @@ import assert from 'node:assert/strict';
 import axios, { AxiosError, type InternalAxiosRequestConfig } from 'axios';
 import { configData } from '../../src/config/index.ts';
 import { listRuleForTitle } from '../../src/addon/listRule.ts';
-import { serviceNameLookup } from '../../src/lookups/nameLookup.ts';
+import { serviceNameLookup, type NameQuery } from '../../src/lookups/nameLookup.ts';
 import type { FlowTitle } from '../../src/parsers/searchFlow.ts';
 import { captureLogs } from './capture-logs.ts';
 
-type Reply = [number, unknown];
+/** A reply: its status and body, and how long the service takes to give it (ms), when it is slow. */
+type Reply = [number, unknown, number?];
 let replies: Record<string, Reply> = {};
 const asked: string[] = [];
 
@@ -29,6 +30,7 @@ const interceptor = axios.interceptors.request.use((cfg: InternalAxiosRequestCon
   asked.push(key);
   const reply = replies[key];
   cfg.adapter = async () => {
+    if (reply?.[2]) await new Promise(r => setTimeout(r, reply[2]));
     if (!reply) throw new AxiosError(`refused: no reply for ${key}`, 'ECONNREFUSED', cfg);
     if (reply[0] >= 400) throw new AxiosError(`status ${reply[0]}`, 'ERR_BAD_RESPONSE', cfg, undefined, { data: reply[1], status: reply[0], statusText: '', headers: {}, config: cfg });
     return { data: reply[1], status: reply[0], statusText: 'OK', headers: {}, config: cfg };
@@ -147,20 +149,20 @@ test("a name's answer is remembered: the title's next list asks no service again
   assert.deepEqual(kept, []);
 });
 
-test("a service that fails says nothing: the other's answer stands", async () => {
+test("with both keys, a service that fails leaves the other's \"another\" unsure: not both answered (Spec 3)", async () => {
   withKeys({ tmdb: true, tvdb: true });
   const name = 'Casualty 1910s'; // a name no other test asked, so nothing is remembered for it
   replies = { ...CASUALTY,
     'api.themoviedb.org/3/search/tv?include_adult=false&query=Casualty+1910s': [200, { page: 1, results: [
       { id: 19101, name: 'Casualty 1910s', original_name: 'Casualty 1910s', first_air_date: '2008' }] }],
     'api4.thetvdb.com/v4/search?query=Casualty+1910s&type=series': [500, { status: 'failure' }] };
-  const { rule } = listRuleForTitle({ manifestKey: 'unit-test', type: 'series', imdbId: 'tt0096555', season: 1, episode: 2 }, { flow: casualty });
+  const names = serviceNameLookup(); // its own: TVDB down here leaves the other tests' lookup alone
+  const { rule } = listRuleForTitle({ manifestKey: 'unit-test', type: 'series', imdbId: 'tt0096555', season: 1, episode: 2 }, { flow: casualty }, { names });
   const odd = { ...casualty1900s, title: `${name.replace(/ /g, '.')}.S01E02.WEBRip.x264-ION10`, link: 'https://indexer.test/getnzb/c1910s' };
   let kept: any[] = [];
   const logs = await captureLogs(async () => { await rule.lookUp([odd]); kept = rule.keeps([odd], { logged: true }); });
-  assert.deepEqual(kept, []);
-  assert.match(logs, /another title's, "Casualty 1910s" \(TMDB\)/);
-  assert.match(logs, /TVDB gave no answer for "Casualty 1910s"/);
+  assert.deepEqual(kept.map(r => [r.flow, r.nameCheck]), [['maybe', 'unsure']], 'kept, unsure: marked and tried last');
+  assert.match(logs, /TVDB left out for 60 s \(no answer for "Casualty 1910s"/);
 });
 
 test("when a service finds the asked title but not its record of names, its answer still counts, by the title's ID", async () => {
@@ -193,4 +195,91 @@ test("a service that cannot place the title asked for never calls a name another
   let kept: any[] = [];
   await captureLogs(async () => { await rule.lookUp([odd]); kept = rule.keeps([odd]); });
   assert.deepEqual(kept.map(r => [r.flow, r.nameCheck]), [['maybe', 'unsure']]);
+});
+
+// --------------------------------------------------------------------------- the owner's rules on two services (2026-12-09)
+
+/** An odd name's query under Casualty (tt0096555), as the list asks it. */
+const casualtyQuery = (name: string): NameQuery => ({ name, kind: 'series', asked: { imdbId: 'tt0096555', names: ['Casualty'] } });
+/** TMDB's and TVDB's searches for `name`: each finds `hits` (none: "can't tell"), after `ms` when given. */
+function searches(name: string, { tmdb = [] as unknown[], tvdb = [] as unknown[], tmdbMs = 0, tvdbMs = 0 } = {}): Record<string, Reply> {
+  const q = encodeURIComponent(name).replace(/%20/g, '+');
+  return {
+    [`api.themoviedb.org/3/search/tv?include_adult=false&query=${q}`]: [200, { page: 1, results: tmdb }, tmdbMs],
+    [`api4.thetvdb.com/v4/search?query=${q}&type=series`]: [200, { status: 'success', data: tvdb }, tvdbMs],
+  };
+}
+const tmdbShow = (name: string) => ({ id: 19102, name, original_name: name, first_air_date: '2008' });
+const tvdbShow = (name: string) => ({ tvdb_id: '99343', name, translations: { eng: name }, aliases: [], year: '2008' });
+const tvdbAsked = (name: string) => ({ tvdb_id: '71756', name: 'Casualty', translations: { eng: 'Casualty', deu: name }, aliases: [], year: '1986' });
+
+test('the first service that gives the name for the asked title settles it at once, without waiting for the other', async () => {
+  withKeys({ tmdb: true, tvdb: true });
+  const name = 'Casualty Notaufnahme';
+  replies = { ...CASUALTY, ...searches(name, { tvdb: [tvdbAsked(name)], tmdbMs: 1500 }) };
+  const names = serviceNameLookup();
+  const started = Date.now();
+  const answer = await names.lookUp(casualtyQuery(name));
+  assert.deepEqual(answer, { verdict: 'asked', name, service: 'TVDB' });
+  assert.ok(Date.now() - started < 1000, `settled in ${Date.now() - started} ms, not after TMDB's 1.5 s`);
+});
+
+test("after \"can't tell\" the other service is waited for up to the title's cap, not only its own wait", async () => {
+  withKeys({ tmdb: true, tvdb: true });
+  const name = 'Casualty 1930s';
+  replies = { ...CASUALTY, ...searches(name, { tvdb: [tvdbShow(name)], tvdbMs: 2200 }) };
+  const names = serviceNameLookup({ capMs: 3000 }); // TMDB can't tell at once; TVDB says "another" after 2.2 s
+  assert.deepEqual(await names.lookUp(casualtyQuery(name)), { verdict: 'another', other: name, service: 'TVDB' });
+});
+
+test('after "another" the other service is waited for 1.8 s only: no answer in it leaves the name unsure', async () => {
+  withKeys({ tmdb: true, tvdb: true });
+  const name = 'Casualty 1940s';
+  replies = { ...CASUALTY, ...searches(name, { tmdb: [tmdbShow(name)], tvdb: [tvdbShow(name)], tvdbMs: 2200 }) };
+  const names = serviceNameLookup({ capMs: 3000 }); // TMDB says "another" at once; TVDB answers after 2.2 s
+  assert.deepEqual(await names.lookUp(casualtyQuery(name)), { verdict: 'unsure' });
+});
+
+test("with one key only, that service's \"another\" stands", async () => {
+  withKeys({ tmdb: true });
+  const name = 'Casualty 1950s';
+  replies = { ...CASUALTY, ...searches(name, { tmdb: [tmdbShow(name)] }) };
+  assert.deepEqual(await serviceNameLookup().lookUp(casualtyQuery(name)), { verdict: 'another', other: name, service: 'TMDB' });
+});
+
+test('a service whose request fails is down for a minute: neither asked nor waited for, then asked again', async () => {
+  withKeys({ tmdb: true, tvdb: true });
+  let clock = 1_000_000;
+  const names = serviceNameLookup({ now: () => clock });
+  replies = { ...CASUALTY, ...searches('Casualty 1960s', { tmdb: [tmdbShow('Casualty 1960s')] }),
+    'api4.thetvdb.com/v4/search?query=Casualty+1960s&type=series': [500, { status: 'failure' }],
+    ...searches('Casualty 1970s', { tmdb: [tmdbShow('Casualty 1970s')], tvdb: [tvdbShow('Casualty 1970s')] }) };
+  await captureLogs(() => names.lookUp(casualtyQuery('Casualty 1960s')));
+  asked.length = 0;
+  let answer = await names.lookUp(casualtyQuery('Casualty 1970s'));
+  assert.ok(!asked.some(k => k.includes('thetvdb.com/v4/search?query=Casualty+1970s')), 'TVDB is not asked while down');
+  assert.deepEqual(answer, { verdict: 'unsure' }, 'TMDB alone cannot drop it');
+  clock += 61_000;
+  answer = await names.lookUp(casualtyQuery('Casualty 1970s'));
+  assert.ok(asked.some(k => k.includes('thetvdb.com/v4/search?query=Casualty+1970s')), 'asked again after the minute');
+  assert.deepEqual(answer, { verdict: 'another', other: 'Casualty 1970s', service: 'TMDB and TVDB' });
+});
+
+test('a service with no answer in its wait 3 times in a row is down; its late answer is still remembered', async () => {
+  withKeys({ tmdb: true, tvdb: true });
+  let clock = 2_000_000;
+  const names = serviceNameLookup({ capMs: 300, now: () => clock });
+  const slowNames = ['Casualty 1980s', 'Casualty 1990s', 'Casualty 2000s'];
+  replies = { ...CASUALTY, ...Object.assign({}, ...slowNames.map(n => searches(n, { tvdb: [tvdbShow(n)], tvdbMs: 600 }))),
+    ...searches('Casualty 2010s', { tvdb: [tvdbShow('Casualty 2010s')] }) };
+  await captureLogs(async () => { for (const n of slowNames) assert.deepEqual(await names.lookUp(casualtyQuery(n)), { verdict: 'unsure' }); });
+  asked.length = 0;
+  await names.lookUp(casualtyQuery('Casualty 2010s'));
+  assert.ok(!asked.some(k => k.includes('thetvdb.com/v4/search?query=Casualty+2010s')), 'TVDB is down after 3 slow answers');
+  await new Promise(r => setTimeout(r, 700)); // the slow answers come in meanwhile
+  clock += 61_000;
+  asked.length = 0;
+  assert.deepEqual(await names.lookUp(casualtyQuery('Casualty 1980s')), { verdict: 'another', other: 'Casualty 1980s', service: 'TVDB' },
+    "TMDB can't tell and TVDB's remembered answer is another: both answered, neither gave it for the title");
+  assert.ok(!asked.some(k => k.includes('thetvdb.com/v4/search?query=Casualty+1980s')), 'its late answer was remembered, not asked again');
 });
