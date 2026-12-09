@@ -178,7 +178,7 @@ if (!fs.existsSync(CONFIG_FILE)) {
 // Log active environment variable overrides at startup: the user settings env can set. The owner's tuning numbers have
 // their own line (tuning.ts, config/index.ts), since they follow the dev switch (#556).
 const ENV_OVERRIDES: readonly string[] = [
-  'KAIJUFLOW_USER_AGENT',
+  'CODENAME_KAIJU_USER_AGENT',
   'SEARCH_TIMEOUT',
   'PROXY_MODE', 'PROXY_URL',
   'HEALTH_CHECK_NNTP_HOST', 'HEALTH_CHECK_NNTP_PORT',

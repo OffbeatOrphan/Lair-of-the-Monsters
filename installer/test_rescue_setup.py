@@ -10,13 +10,13 @@ import os
 import subprocess
 from unittest import mock
 
-import kaijuflow
+import codename_kaiju
 import rescue
 from test_install import RELEASE, TAG, GID, UID, DockerWorld, Enough, release_files, tree, version_compose
 from test_rescue import PowerCut, full_disk
 from test_signature import ThrowawayKey, rescue_program
 
-PLACE = 'usr/local/lib/kaijuflow'
+PLACE = 'usr/local/lib/codename-kaiju'
 UNITS = 'etc/systemd/system'
 
 
@@ -39,10 +39,10 @@ class SetUp(DockerWorld):
         unit.read_string(self.read(f'{UNITS}/{name}').decode())
         return unit
 
-    def kaijuflow(self, *argv):
+    def run_program(self, *argv):
         out = io.StringIO()
         with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
-            code = kaijuflow.main(list(argv), self.laptop)
+            code = codename_kaiju.main(list(argv), self.laptop)
         return code, out.getvalue()
 
     def services(self):
@@ -76,77 +76,77 @@ class TheInstall(SetUp):
         self.installed()
         self.assertEqual(self.read(f'{PLACE}/rescue.py'), self.read(f'{PLACE}/now/rescue.py'))
         self.assertEqual(self.laptop.owners[f'/{PLACE}/rescue.py'], (0, 0))
-        service = self.unit('kaijuflow-rescue.service')['Service']
+        service = self.unit('codename-kaiju-rescue.service')['Service']
         self.assertEqual(service['ExecStart'], f'/usr/bin/python3 -I /{PLACE}/rescue.py look "{self.folder}"')
         self.assertEqual(service['Type'], 'oneshot')
         self.assertLess(int(service['TimeoutStartSec']), 600)  # a oneshot has no limit of its own
-        self.assertEqual(self.unit('kaijuflow-rescue.timer')['Timer']['OnCalendar'], 'minutely')
-        self.assertIn(['enable', 'kaijuflow-rescue.timer'], self.services())
-        self.assertEqual(self.services()[-1], ['restart', 'kaijuflow-rescue.timer'])
+        self.assertEqual(self.unit('codename-kaiju-rescue.timer')['Timer']['OnCalendar'], 'minutely')
+        self.assertIn(['enable', 'codename-kaiju-rescue.timer'], self.services())
+        self.assertEqual(self.services()[-1], ['restart', 'codename-kaiju-rescue.timer'])
 
-    def test_the_installed_helper_is_the_last_working_one_and_kaijuflow_finds_its_sign_of_life(self):
+    def test_the_installed_helper_is_the_last_working_one_and_codename_kaiju_finds_its_sign_of_life(self):
         self.installed()
-        self.assertEqual(self.read(f'{PLACE}/last-working/kaijuflow.py'), self.read(f'{PLACE}/kaijuflow.py'))
-        self.assertEqual(self.read(f'{PLACE}/last-working/kaijuflow-helper.service'), self.read(f'{UNITS}/kaijuflow-helper.service'))
+        self.assertEqual(self.read(f'{PLACE}/last-working/codename_kaiju.py'), self.read(f'{PLACE}/codename_kaiju.py'))
+        self.assertEqual(self.read(f'{PLACE}/last-working/codename-kaiju-helper.service'), self.read(f'{UNITS}/codename-kaiju-helper.service'))
         self.assertIn('config/helper-alive', self.laptop.at_start)
-        self.assertEqual(self.laptop.owners['kaijuflow/config/helper-alive'], (UID, GID))
+        self.assertEqual(self.laptop.owners['codename-kaiju/config/helper-alive'], (UID, GID))
 
     def test_it_starts_afresh_what_an_earlier_install_left_is_gone_before_the_helper_starts(self):
-        for left in ('begun.json', 'hand-over.json', 'before/kaijuflow.py', 'last-working/of-old'):
+        for left in ('begun.json', 'hand-over.json', 'before/codename_kaiju.py', 'last-working/of-old'):
             self.put(f'{PLACE}/{left}', b'{}')
         real, seen = self.laptop.run, []
 
         def run(argv, cwd=None):
             if argv[:2] == ['systemctl', 'restart']:
                 seen.append(sorted(os.listdir(self.at(PLACE))))
-                self.assertEqual(sorted(os.listdir(self.at(f'{PLACE}/last-working'))), ['kaijuflow-helper.service', 'kaijuflow.py'])
+                self.assertEqual(sorted(os.listdir(self.at(f'{PLACE}/last-working'))), ['codename-kaiju-helper.service', 'codename_kaiju.py'])
             return real(argv, cwd)
         with mock.patch.object(self.laptop, 'run', run):
             self.installed()
-        self.assertEqual(seen[0], ['kaijuflow.py', 'last-working', 'now'])
+        self.assertEqual(seen[0], ['codename_kaiju.py', 'last-working', 'now'])
         # an earlier helper still running must not act on the marks while they go
-        self.assertLess(self.services().index(['stop', 'kaijuflow-helper.service']), self.services().index(['daemon-reload']))
+        self.assertLess(self.services().index(['stop', 'codename-kaiju-helper.service']), self.services().index(['daemon-reload']))
 
     def test_the_removal_line_takes_off_the_timer_first_then_both_programs(self):
         self.installed()
-        self.put('run/kaijuflow/alive', b'')
+        self.put('run/codename-kaiju/alive', b'')
         self.laptop.ran.clear()
         self.assertEqual(self.remove()[0], 0)
-        self.assertEqual((os.listdir(self.at(UNITS)), os.path.exists(self.at(PLACE)), os.path.exists(self.at('run/kaijuflow'))),
+        self.assertEqual((os.listdir(self.at(UNITS)), os.path.exists(self.at(PLACE)), os.path.exists(self.at('run/codename-kaiju'))),
                          ([], False, False))
         services = self.services()
-        self.assertLess(services.index(['disable', '--now', 'kaijuflow-rescue.timer']),
-                        services.index(['disable', '--now', 'kaijuflow-helper.service']))
-        self.assertIn(['stop', 'kaijuflow-rescue.service'], services)
+        self.assertLess(services.index(['disable', '--now', 'codename-kaiju-rescue.timer']),
+                        services.index(['disable', '--now', 'codename-kaiju-helper.service']))
+        self.assertIn(['stop', 'codename-kaiju-rescue.service'], services)
 
 
 class TheRepairLine(SetUp):
     def test_it_sets_up_both_programs_again_and_touches_no_setting_and_no_container(self):
-        self.laptop.listening = {1337}  # so KaijuFlow is on 1338
+        self.laptop.listening = {1337}  # so Codename Kaiju is on 1338
         self.installed()
         settings = tree(self.folder)
         containers = [dict(c) for c in self.laptop.containers]
-        for lost in ('kaijuflow.py', 'rescue.py'):
+        for lost in ('codename_kaiju.py', 'rescue.py'):
             self.put(f'{PLACE}/{lost}', b'broken')
-        os.remove(self.at(f'{UNITS}/kaijuflow-helper.service'))
+        os.remove(self.at(f'{UNITS}/codename-kaiju-helper.service'))
         self.laptop.ran.clear()
-        code, out = self.kaijuflow('repair', TAG)
+        code, out = self.run_program('repair', TAG)
         self.assertEqual(code, 0, out)
-        self.assertEqual(self.read(f'{PLACE}/kaijuflow.py'), self.read(f'{PLACE}/now/kaijuflow.py'))
+        self.assertEqual(self.read(f'{PLACE}/codename_kaiju.py'), self.read(f'{PLACE}/now/codename_kaiju.py'))
         self.assertEqual(self.read(f'{PLACE}/rescue.py'), self.read(f'{PLACE}/now/rescue.py'))
-        self.assertTrue(self.unit('kaijuflow-helper.service')['Service']['ExecStart'].endswith(f'run "{self.folder}" 1338'))
+        self.assertTrue(self.unit('codename-kaiju-helper.service')['Service']['ExecStart'].endswith(f'run "{self.folder}" 1338'))
         self.assertEqual((tree(self.folder), self.laptop.containers), (settings, containers))
         self.assertFalse([a for a in self.laptop.ran if a[0] != 'systemctl'])
-        self.assertIn(['restart', 'kaijuflow-helper.service'], self.services())
+        self.assertIn(['restart', 'codename-kaiju-helper.service'], self.services())
         self.assertIn('settings were not touched', out)
 
     def test_the_newest_versions_program_leaves_the_files_of_the_version_that_runs_and_an_updates_marks(self):
         self.installed()
-        for kept in ('now/kaijuflow-version.json', 'before/kaijuflow.py', 'begun.json'):  # an older Version runs
+        for kept in ('now/codename-kaiju-version.json', 'before/codename_kaiju.py', 'begun.json'):  # an older Version runs
             self.put(f'{PLACE}/{kept}', b'{"version": "0.0.9"}')
         self.put(f'{PLACE}/hand-over.json', b'{"to": "0.1.0", "why": "update", "started": false}')
-        self.assertEqual(self.kaijuflow('repair', TAG)[0], 0)
-        for kept in ('now/kaijuflow-version.json', 'before/kaijuflow.py', 'begun.json'):
+        self.assertEqual(self.run_program('repair', TAG)[0], 0)
+        for kept in ('now/codename-kaiju-version.json', 'before/codename_kaiju.py', 'begun.json'):
             self.assertEqual(self.read(f'{PLACE}/{kept}'), b'{"version": "0.0.9"}')
         # as after the rescue program's put-back: the helper ends the update rather than carrying it on (#579)
         mark = json.loads(self.read(f'{PLACE}/hand-over.json'))
@@ -155,21 +155,21 @@ class TheRepairLine(SetUp):
     def test_a_repairs_mark_goes_as_nothing_is_left_to_end(self):
         self.installed()
         self.put(f'{PLACE}/hand-over.json', b'{"to": "0.1.0", "why": "repair"}')
-        self.assertEqual(self.kaijuflow('repair', TAG)[0], 0)
+        self.assertEqual(self.run_program('repair', TAG)[0], 0)
         self.assertFalse(os.path.exists(self.at(f'{PLACE}/hand-over.json')))
 
     def test_a_lost_now_is_filled_again_when_the_lines_version_is_the_one_that_runs(self):
         self.installed()
-        os.remove(self.at(f'{PLACE}/now/kaijuflow-version.json'))
-        self.assertEqual(self.kaijuflow('repair', TAG)[0], 0)
-        self.assertEqual(json.loads(self.read(f'{PLACE}/now/kaijuflow-version.json'))['version'], TAG[1:])
+        os.remove(self.at(f'{PLACE}/now/codename-kaiju-version.json'))
+        self.assertEqual(self.run_program('repair', TAG)[0], 0)
+        self.assertEqual(json.loads(self.read(f'{PLACE}/now/codename-kaiju-version.json'))['version'], TAG[1:])
 
     def test_a_now_that_cannot_be_read_is_filled_again_and_everything_is_forced_onto_the_disk(self):
         self.installed()
-        self.put(f'{PLACE}/now/kaijuflow-version.json', b'')  # as a power cut can leave a file
+        self.put(f'{PLACE}/now/codename-kaiju-version.json', b'')  # as a power cut can leave a file
         with self.forced_onto_the_disk():
-            self.assertEqual(self.kaijuflow('repair', TAG)[0], 0)
-        self.assertEqual(json.loads(self.read(f'{PLACE}/now/kaijuflow-version.json'))['version'], TAG[1:])
+            self.assertEqual(self.run_program('repair', TAG)[0], 0)
+        self.assertEqual(json.loads(self.read(f'{PLACE}/now/codename-kaiju-version.json'))['version'], TAG[1:])
 
     def test_by_a_newer_versions_line_now_is_filled_again_with_the_files_of_the_one_that_runs(self):
         for there in (True, False):  # whether that one's Release still has them all
@@ -177,21 +177,21 @@ class TheRepairLine(SetUp):
                 self.setUp()
                 self.installed()
                 whole = tree(self.at(f'{PLACE}/now'))
-                os.remove(self.at(f'{PLACE}/now/kaijuflow-version.json'))
+                os.remove(self.at(f'{PLACE}/now/codename-kaiju-version.json'))
                 self.laptop.downloads.update(release_files('v0.1.1', version_compose()))
                 if not there:
                     del self.laptop.downloads[RELEASE + 'rescue.py']
-                self.put(f'{PLACE}/kaijuflow.py', b'broken')
-                code, out = self.kaijuflow('repair', 'v0.1.1')
-                self.assertEqual((code, self.read(f'{PLACE}/kaijuflow.py') != b'broken'), (0, True), out)
+                self.put(f'{PLACE}/codename_kaiju.py', b'broken')
+                code, out = self.run_program('repair', 'v0.1.1')
+                self.assertEqual((code, self.read(f'{PLACE}/codename_kaiju.py') != b'broken'), (0, True), out)
                 self.assertEqual((tree(self.at(f'{PLACE}/now')) == whole, 'offers no newer Version' in out), (there, not there), out)
 
     def test_in_the_middle_of_an_update_now_is_not_filled_by_what_the_compose_file_says(self):
         self.installed()
-        os.remove(self.at(f'{PLACE}/now/kaijuflow-version.json'))
+        os.remove(self.at(f'{PLACE}/now/codename-kaiju-version.json'))
         self.put(f'{PLACE}/begun.json', b'{}')
-        code, out = self.kaijuflow('repair', TAG)
-        self.assertEqual((code, os.path.exists(self.at(f'{PLACE}/now/kaijuflow-version.json'))), (0, False), out)
+        code, out = self.run_program('repair', TAG)
+        self.assertEqual((code, os.path.exists(self.at(f'{PLACE}/now/codename-kaiju-version.json'))), (0, False), out)
 
     def test_wherever_the_power_goes_while_now_is_filled_again_the_helper_finds_a_whole_one(self):
         for count in range(1, 5):
@@ -199,7 +199,7 @@ class TheRepairLine(SetUp):
                 self.setUp()
                 self.installed()
                 whole = tree(self.at(f'{PLACE}/now'))
-                self.put(f'{PLACE}/now/kaijuflow-version.json', b'')
+                self.put(f'{PLACE}/now/codename-kaiju-version.json', b'')
                 rename, left = os.rename, [count]
 
                 def cut(*args, **more):
@@ -209,7 +209,7 @@ class TheRepairLine(SetUp):
                     rename(*args, **more)
                 with mock.patch.object(os, 'rename', cut):
                     try:
-                        self.kaijuflow('repair', TAG)
+                        self.run_program('repair', TAG)
                     except PowerCut:
                         pass
                     else:
@@ -217,7 +217,7 @@ class TheRepairLine(SetUp):
                 self.laptop.rounds, self.laptop.clock = [], 3600.0  # on a whole minute, as the stand-in's rounds end
                 with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()), \
                         self.assertRaises(Enough):
-                    kaijuflow.main(['run', self.folder, '1337'], self.laptop)
+                    codename_kaiju.main(['run', self.folder, '1337'], self.laptop)
                 if count == 1:  # nothing was changed yet
                     self.assertEqual(tree(self.at(f'{PLACE}/now')).keys(), whole.keys())
                 else:
@@ -228,54 +228,54 @@ class TheRepairLine(SetUp):
         self.installed()
         for now in (b'{"version": "0.1.1"}', b'{"version": "0.1.1-test.1"}', None):
             if now:
-                self.put(f'{PLACE}/now/kaijuflow-version.json', now)
+                self.put(f'{PLACE}/now/codename-kaiju-version.json', now)
             else:  # lost: the compose file says it too
-                os.remove(self.at(f'{PLACE}/now/kaijuflow-version.json'))
+                os.remove(self.at(f'{PLACE}/now/codename-kaiju-version.json'))
                 with open(os.path.join(self.folder, 'docker-compose.yml'), 'r+b') as f:
-                    text = f.read().replace(b'KaijuFlow 0.1.0', b'KaijuFlow 0.1.1')
+                    text = f.read().replace(b'Codename Kaiju 0.1.0', b'Codename Kaiju 0.1.1')
                     f.seek(0)
                     f.write(text)
             before = tree(self.laptop.root), tree(self.home)
             self.laptop.ran.clear()
-            code, out = self.kaijuflow('repair', TAG)
+            code, out = self.run_program('repair', TAG)
             self.assertEqual((code, self.laptop.ran, (tree(self.laptop.root), tree(self.home))), (1, [], before), out)
-            self.assertIn('older than KaijuFlow 0.1.1', out)
+            self.assertIn('older than Codename Kaiju 0.1.1', out)
 
     def test_on_a_full_disk_it_says_so_and_starts_what_it_had_stopped(self):
         self.installed()
-        self.put(f'{PLACE}/kaijuflow.py', b'broken')
+        self.put(f'{PLACE}/codename_kaiju.py', b'broken')
         before = tree(self.laptop.root)
         self.laptop.ran.clear()
         with full_disk(self.laptop):
-            code, out = self.kaijuflow('repair', TAG)
+            code, out = self.run_program('repair', TAG)
         self.assertEqual(code, 1)
         for words in ('No space left', 'settings were not touched', 'copy the line again'):
             self.assertIn(words, out)
         after = {k: v for k, v in tree(self.laptop.root).items() if not k.endswith('.new')}
         self.assertEqual(after, {k: v for k, v in before.items() if not k.startswith('run')})
-        self.assertEqual(self.services()[-2:], [['start', 'kaijuflow-helper.service'], ['start', 'kaijuflow-rescue.timer']])
+        self.assertEqual(self.services()[-2:], [['start', 'codename-kaiju-helper.service'], ['start', 'codename-kaiju-rescue.timer']])
 
     def test_stopped_by_hand_it_starts_what_it_had_stopped(self):
         self.installed()
         self.laptop.ran.clear()
-        with mock.patch.object(kaijuflow, 'write_as_root', side_effect=KeyboardInterrupt), self.assertRaises(KeyboardInterrupt):
-            self.kaijuflow('repair', TAG)
-        self.assertEqual(self.services()[-2:], [['start', 'kaijuflow-helper.service'], ['start', 'kaijuflow-rescue.timer']])
+        with mock.patch.object(codename_kaiju, 'write_as_root', side_effect=KeyboardInterrupt), self.assertRaises(KeyboardInterrupt):
+            self.run_program('repair', TAG)
+        self.assertEqual(self.services()[-2:], [['start', 'codename-kaiju-helper.service'], ['start', 'codename-kaiju-rescue.timer']])
 
-    def test_without_an_installed_kaijuflow_or_a_download_it_changes_nothing(self):
-        code, out = self.kaijuflow('repair', TAG)
+    def test_without_an_installed_codename_kaiju_or_a_download_it_changes_nothing(self):
+        code, out = self.run_program('repair', TAG)
         self.assertEqual((code, os.listdir(self.home), os.listdir(self.laptop.root)), (1, [], []))
-        self.assertIn('no KaijuFlow', out)
+        self.assertIn('no Codename Kaiju', out)
         self.installed()
         before = tree(self.laptop.root), tree(self.home)
         self.laptop.downloads.clear()
-        self.assertEqual(self.kaijuflow('repair', TAG)[0], 1)
+        self.assertEqual(self.run_program('repair', TAG)[0], 1)
         self.assertEqual((tree(self.laptop.root), tree(self.home)), before)
 
     def test_without_sudo_and_with_a_tag_of_another_form_it_is_refused(self):
-        self.assertEqual(self.kaijuflow('repair', '../v0.1.0')[0], 2)
+        self.assertEqual(self.run_program('repair', '../v0.1.0')[0], 2)
         self.laptop.euid_ = 1000
-        self.assertEqual(self.kaijuflow('repair', TAG)[0], 1)
+        self.assertEqual(self.run_program('repair', TAG)[0], 1)
 
 
 class AnUpdateBringsItsRescueProgram(SetUp):
@@ -291,7 +291,7 @@ class AnUpdateBringsItsRescueProgram(SetUp):
             r = subprocess.run(argv, capture_output=True, text=True, timeout=60)
             return r.returncode, r.stdout, r.stderr
         with mock.patch.object(self.laptop, 'run', run), contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
-            return kaijuflow.update_rescue(self.laptop, self.folder, program, version, key.sign(version))
+            return codename_kaiju.update_rescue(self.laptop, self.folder, program, version, key.sign(version))
 
     def test_one_that_runs_and_finds_its_own_versions_signature_right_goes_in_and_any_other_does_not(self):
         self.installed()
@@ -305,26 +305,26 @@ class AnUpdateBringsItsRescueProgram(SetUp):
 
 
 class BothPrograms(SetUp):
-    def test_a_broken_installed_helper_is_replaced_by_the_one_kaijuflow_fetched_which_then_works(self):
+    def test_a_broken_installed_helper_is_replaced_by_the_one_codename_kaiju_fetched_which_then_works(self):
         """The real rescue program and the real helper's loop, on one laptop after a real install."""
         self.installed()
         self.laptop.clock = 3600.0  # on a whole minute, as the stand-in's rounds end
         key = ThrowawayKey()
-        self.put(f'{PLACE}/kaijuflow.py', b'broken')
+        self.put(f'{PLACE}/codename_kaiju.py', b'broken')
         new = os.path.join(self.folder, 'config', 'new-helper')
-        version = self.read(f'{PLACE}/now/kaijuflow-version.json')
-        for name, data in (('kaijuflow.py', self.read(f'{PLACE}/now/kaijuflow.py')), ('kaijuflow-version.json', version),
-                           ('kaijuflow-version.json.sig', key.sign(version))):
+        version = self.read(f'{PLACE}/now/codename-kaiju-version.json')
+        for name, data in (('codename_kaiju.py', self.read(f'{PLACE}/now/codename_kaiju.py')), ('codename-kaiju-version.json', version),
+                           ('codename-kaiju-version.json.sig', key.sign(version))):
             self.put(os.path.join(new, name), data)
 
         def look():
             with mock.patch.object(rescue.signed, '__defaults__', ((key.public,),)), contextlib.redirect_stdout(io.StringIO()):
                 self.assertEqual(rescue.main(['look', self.folder], self.laptop), 0)
         look()
-        self.assertEqual(self.read(f'{PLACE}/kaijuflow.py'), self.read(f'{PLACE}/now/kaijuflow.py'))
+        self.assertEqual(self.read(f'{PLACE}/codename_kaiju.py'), self.read(f'{PLACE}/now/codename_kaiju.py'))
         self.assertTrue(os.path.exists(self.at(f'{PLACE}/hand-over.json')))
         self.laptop.rounds = []
         with contextlib.redirect_stdout(io.StringIO()), self.assertRaises(Enough):
-            kaijuflow.main(['run', self.folder, '1337'], self.laptop)
+            codename_kaiju.main(['run', self.folder, '1337'], self.laptop)
         look()
         self.assertFalse(os.path.exists(self.at(f'{PLACE}/hand-over.json')))
