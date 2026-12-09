@@ -18,6 +18,16 @@ import { oddNameQuery, type FlowTitle } from '../parsers/searchFlow.js';
  *  later is kept for the title's next list. */
 export const TITLE_LOOKUP_CAP_MS = 2000;
 
+/** Once one service says a name is another title's, how long the lookup waits for the other: 1.8 s (the owner's,
+ *  2026-12-09, on #746); after "can't tell" it waits up to the title's TITLE_LOOKUP_CAP_MS. With one service, its wait. */
+export const SERVICE_WAIT_MS = 1800;
+
+/** How long a service is left out (neither asked nor waited for) once it is down: a minute (the owner's, 2026-12-09). */
+export const SERVICE_DOWN_MS = 60_000;
+
+/** A service is down at once when a request fails; when it gives no answer in its wait this many times in a row. */
+export const SLOW_STRIKES = 3;
+
 /** An odd name to look up: the name before the year (a film) or the episode marker (a show), and the title asked for
  *  with the names Codename: Kaiju knows it by. */
 export interface NameQuery {
@@ -182,8 +192,6 @@ function together(answers: NameAnswer[]): NameAnswer {
   return { ...another[0], service: another.map(a => a.service).join(' and ') };
 }
 
-/** How long the lookup waits for one service before it answers with the others': a little inside the title's cap. */
-const SERVICE_WAIT_MS = TITLE_LOOKUP_CAP_MS - 200;
 /** How long an answer is remembered: a day, as the title lookup's IDs. */
 const REMEMBER_S = 86400;
 
@@ -192,12 +200,24 @@ export const sharedNameLookup: NameLookup = { lookUp: query => theLookup().lookU
 let services: NameLookup | undefined;
 const theLookup = (): NameLookup => (services ??= serviceNameLookup());
 
+/** The lookup's waits and clock: the owner's numbers by default; a test may shorten them or move the clock. */
+export interface LookupTiming { waitMs?: number; capMs?: number; downMs?: number; now?: () => number }
+
 /**
  * The real name lookup: TMDB and TVDB together, each when its key is set (`config.searchConfig`, read at each lookup);
  * Cinemeta, which needs no key, only when neither is. Each answer is remembered (a day), so a title's next list asks
- * nothing again; one that comes after the services' wait is kept for then too. A failed request is not remembered.
+ * nothing again; one that comes after the lookup stopped waiting is kept for then too. A failed request is not
+ * remembered. The owner's rules (2026-12-09, on #746):
+ * - The first service that gives the name for the title asked for settles it at once.
+ * - When the first answer is "another", the other is waited for SERVICE_WAIT_MS; when it is "can't tell", up to the
+ *   title's TITLE_LOOKUP_CAP_MS.
+ * - With two services a name is another title's only when both answered and neither gave it for the title asked for;
+ *   else it stays unsure. With one service (one key, or Cinemeta) its answer stands.
+ * - A service whose request fails is down for SERVICE_DOWN_MS at once; one that gives no answer in its wait
+ *   SLOW_STRIKES times in a row, too. While down it is neither asked nor waited for.
  */
-export function serviceNameLookup(): NameLookup {
+export function serviceNameLookup(timing: LookupTiming = {}): NameLookup {
+  const { waitMs = SERVICE_WAIT_MS, capMs = TITLE_LOOKUP_CAP_MS, downMs = SERVICE_DOWN_MS, now = Date.now } = timing;
   const remembered = new NodeCache({ stdTTL: REMEMBER_S, useClones: false });
   const once = <T>(key: string, ask: () => Promise<T>): Promise<T> => {
     const hit = remembered.get<Promise<T>>(key);
@@ -212,21 +232,54 @@ export function serviceNameLookup(): NameLookup {
     const list = [...(keys?.tmdbApiKey ? [tmdb(keys.tmdbApiKey)] : []), ...(keys?.tvdbApiKey ? [tvdb(getTvdbToken)] : [])];
     return list.length > 0 ? list : [cinemeta()];
   };
+  // Each service's health: down until when, and its slow answers in a row
+  const health = new Map<Service['name'], { downUntil: number; slow: number }>();
+  const of = (name: Service['name']) => { let h = health.get(name); if (!h) health.set(name, h = { downUntil: 0, slow: 0 }); return h; };
+  const isDown = (name: Service['name']) => of(name).downUntil > now();
+  const down = (name: Service['name'], why: string) => {
+    Object.assign(of(name), { downUntil: now() + downMs, slow: 0 });
+    console.warn(`⚠️  Name lookup: ${name} left out for ${Math.round(downMs / 1000)} s (${why})`);
+  };
+  const slow = (name: Service['name']) => { if (++of(name).slow >= SLOW_STRIKES) down(name, `no answer in its wait ${SLOW_STRIKES} times in a row`); };
+  /** One service's answer, or null when its request failed (it is down then). */
+  const answerOf = (s: Service, query: NameQuery): Promise<NameAnswer | null> => Promise.all([
+    once(`${s.name}|search|${query.kind}|${query.name.toLowerCase()}`, () => s.search(query.kind, query.name)),
+    once(`${s.name}|asked|${query.kind}|${query.asked.imdbId}`, () => s.asked(query.kind, query.asked.imdbId)),
+  ]).then(([found, there]) => {
+    return judge(query, s.name, found, { ...there, names: [...there.names, ...query.asked.names] });
+  }, (err: Error) => {
+    down(s.name, `no answer for "${query.name}": ${err.message}`);
+    return null;
+  });
+  const unsure: NameAnswer = { verdict: 'unsure' };
   return {
     async lookUp(query) {
-      const answers = await Promise.all(services().map(async (s): Promise<NameAnswer> => {
-        const answer = Promise.all([
-          once(`${s.name}|search|${query.kind}|${query.name.toLowerCase()}`, () => s.search(query.kind, query.name)),
-          once(`${s.name}|asked|${query.kind}|${query.asked.imdbId}`, () => s.asked(query.kind, query.asked.imdbId)),
-        ]).then(([found, there]) => judge(query, s.name, found, { ...there, names: [...there.names, ...query.asked.names] }));
-        try {
-          return await within(answer, SERVICE_WAIT_MS, { verdict: 'unsure' });
-        } catch (err) {
-          console.warn(`⚠️  Name lookup: ${s.name} gave no answer for "${query.name}" (${(err as Error).message})`);
-          return { verdict: 'unsure' };
-        }
-      }));
-      return together(answers);
+      const all = services();
+      const up = all.filter(s => !isDown(s.name));
+      if (up.length === 0) return unsure;
+      const started = now();
+      const pending = new Map(up.map(s => [s.name, answerOf(s, query).then(a => ({ name: s.name, a }))]));
+      /** The next service to answer within `ms`, or undefined: then every service still pending was waited for and is slow. */
+      const next = async (ms: number) => {
+        const r = await within(Promise.race(pending.values()), Math.max(0, ms), undefined);
+        // An answer in its wait ends a service's slow streak (a late one, which only the remembered answers keep, does not)
+        if (r) { pending.delete(r.name); if (r.a) of(r.name).slow = 0; } else for (const name of pending.keys()) slow(name);
+        return r;
+      };
+      const left = () => capMs - (now() - started);
+      if (all.length === 1) return (await next(waitMs))?.a ?? unsure; // one service: its answer stands
+      const first = await next(left());
+      if (!first) return unsure;
+      // The other service is down or failed: only "given for the asked title" settles it; nothing is dropped
+      if (up.length < all.length || first.a === null) {
+        const alone = first.a ?? (await next(left()))?.a;
+        return alone?.verdict === 'asked' ? alone : unsure;
+      }
+      if (first.a.verdict === 'asked') return first.a;
+      const second = await next(first.a.verdict === 'another' ? waitMs : left());
+      if (!second?.a) return unsure; // the other gave no answer: not both answered
+      if (second.a.verdict === 'asked') return second.a;
+      return first.a.verdict === 'another' || second.a.verdict === 'another' ? together([first.a, second.a]) : unsure;
     },
   };
 }
