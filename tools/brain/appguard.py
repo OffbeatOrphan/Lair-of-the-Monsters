@@ -48,11 +48,14 @@ CLONE = '~/code/Codename-Kaiju'  # cleancopy.FOLDER, written out: a guard that c
 SECONDS = 5
 
 ONE_WAY = ("The app's public repo only gets clean copies, through the check before the push. The one way: `tools/brain/cleancopy.py` makes the copy, "
-           "and the owner pushes it themselves, typing `! git -C ~/code/Codename-Kaiju push origin main` in the session.")
+           "and the owner pushes it themselves with their own key, typing `! ck-owner git -C ~/code/Codename-Kaiju push origin main` in the session.")
 # Only the owner puts anything into the app's public repo (rules.md, "Only the owner pushes to the app's public repo"): a push that
 # passes every other check is still not an agent's, so it is handed to the owner, whose `!` line runs without the guard.
 REFUSE_OWNER = ("Only the owner pushes to the app's public repo, never an agent, even with their yes. This push passes the other checks: "
-                "ask the owner to type `! git -C ~/code/Codename-Kaiju push origin main` (or the push you meant, with `!` before it).")
+                "ask the owner to type `! ck-owner git -C ~/code/Codename-Kaiju push origin main` (or the push you meant, with `! ck-owner` before it).")
+# `ck-owner` unlocks the owner's own key for the app's public repo with their passphrase, for one command; the agents' key cannot write there.
+REFUSE_OWNERS_KEY = ("Only the owner types `ck-owner`, with `!` before it, in the session: it unlocks their own key for the app's public repo with their "
+                     "passphrase, so no agent runs it, even with their yes. Hand them the command instead, as `! ck-owner <the command>`.")
 REFUSE_PUSH = 'This push to the app\'s public repo is refused: {}. ' + ONE_WAY
 REFUSE_CODE = 'This would change code or move things in the app\'s public repo without the check before a push. ' + ONE_WAY
 REFUSE_TEXT = ("The clean test says no to this text for the app's public repo or its account: {}. Nothing old or private goes there: write it without that. "
@@ -72,6 +75,8 @@ WRAPPERS = {'env', 'command', 'builtin', 'exec', 'eval', 'time', 'nohup', 'sudo'
             'setsid', 'flock', 'xargs', 'parallel', 'watch', 'script', 'strace', 'unshare', 'systemd-run', 'systemd-inhibit', 'busybox', 'chronic',
             'kf-suite-lock', 'find'}
 TAKES_TEXT = {'env', 'eval', 'watch', 'flock', 'script', 'parallel', 'kf-suite-lock', 'bash', 'sh', 'zsh', 'dash', 'ksh', 'fish'}  # a command line as one word
+OWNERS_KEY = re.compile(r'(?<![\w.-])ck-owner(?![\w.-])')
+SOURCES = {'source', '.', 'bash', 'sh', 'zsh', 'dash', 'ksh', 'fish'}  # each runs a file it is given
 AFTER = {'tail', 'head', 'cat', 'grep', 'echo', 'true', 'cd'}  # what may stand after a push to the app's repo: none of them writes a file
 
 GIT_VALUES = {'-C', '-c', '--git-dir', '--work-tree', '--namespace', '--config-env', '--attr-source'}
@@ -135,7 +140,7 @@ class _Call:
             words = shlex.split(text)
         except ValueError:
             words = text.split()
-        self.cwd, self.text, self.env, self.words, self.writes = cwd, text, {}, [], False
+        self.cwd, self.text, self.raw, self.env, self.words, self.writes = cwd, text, raw, {}, [], False
         self.blind = bool(re.search(r'\$\(|`|\$\{[ \t\n|]|<\(', raw))  # something in it is only known when it runs
         self.wrapped = self.piped = False
         self.stdin = ''  # the heredocs it reads
@@ -239,6 +244,8 @@ class App:
 
     def one(self, call, whole, depth):
         name = call.name
+        if self.owners_key(call, whole):
+            return REFUSE_OWNERS_KEY
         if name in WRAPPERS:
             return self.wrapper(call, whole, depth)
         if name.startswith('git-'):
@@ -263,6 +270,18 @@ class App:
             if writes and 'github' in sent.lower() and (is_app(sent) or WEB_GITHUB.search(sent)):
                 return REFUSE_CODE
         return None
+
+    @staticmethod
+    def owners_key(call, whole):
+        """Whether `call` runs `ck-owner`: by its name or path, as a file a shell runs, or as a command only known when it runs on a
+        line that names it (`$(command -v ck-owner) ...`, `x=$(which ck-owner); $x ...`). Wrappers come here with the words after them."""
+        words = call.words
+        if words and OWNERS_KEY.fullmatch(os.path.basename(words[0])):
+            return True
+        if words and words[0] in SOURCES and any(OWNERS_KEY.fullmatch(os.path.basename(w)) for w in words[1:] if not w.startswith('-')):
+            return True
+        first = re.match(r'[\s;&|(!]*(?:[A-Za-z_]\w*=\S*\s+)*["\']?(?:\$\(|`)', call.raw or '')
+        return bool(OWNERS_KEY.search(whole) and (first or words and BLIND.search(words[0])))
 
     @staticmethod
     def web_configs(call):
@@ -299,7 +318,9 @@ class App:
         before = ''
         for i, word in enumerate(words):
             base = os.path.basename(word)
-            if base in {'git', 'gh', *WEB} or base.startswith('git-'):
+            if OWNERS_KEY.fullmatch(base) and call.name == 'command' and {'-v', '-V'} & set(words[:i]):
+                return None  # it only says where the command is
+            if base in {'git', 'gh', 'ck-owner', *WEB} or base.startswith('git-'):
                 inner = _Call('', '', call.cwd)
                 inner.words, inner.text, inner.blind, inner.writes = words[i:], call.text, call.blind, call.writes
                 inner.env = {**call.env, **{m[1]: m[2] for m in map(ASSIGNMENT.fullmatch, words[:i]) if m}}

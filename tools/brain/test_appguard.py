@@ -377,6 +377,30 @@ class AnotherRepoMadePublicTest(AppGuardCase):
                      f'gh api repos/{lair}/transfer -f new_owner=OffbeatOrphan -f new_name=codename-kaiju', why='without the check before a push')
 
 
+class OwnersKeyTest(AppGuardCase):
+    """The owner's own key for the app's public repo is locked with their passphrase; `ck-owner` unlocks it for one command. The
+    agents' key cannot write there, so only the owner types it, with `!` before it."""
+    CK = 'ck-owner git -C ~/code/Codename-Kaiju push origin main'
+
+    def test_the_owner_is_handed_the_push_through_their_key(self):
+        for said in (appguard.REFUSE_OWNER, appguard.ONE_WAY, self.judge(DO, self.app)):
+            with self.subTest(said):
+                self.assertIn(f'`! {self.CK}`', said)
+
+    def test_an_agent_never_runs_it_in_any_form(self):
+        ck, full = self.CK, os.path.expanduser('~/.local/bin/ck-owner')
+        self.refuses(ck, f'ck-owner gh release list -R {APP}', 'ck-owner true', f'{full} git status', '~/.local/bin/ck-owner true', '"$HOME/.local/bin/ck-owner" true',
+                     f'! {ck}', f'CK_OWNER_TOKEN_FILE=x {ck}', f'env {ck}', f'env -u X {ck}', f'sudo {ck}', f'command {ck}', f'exec {ck}', f'nohup {ck}', f'time {ck}',
+                     f'timeout 60 {ck}', f'eval {ck}', f"sh -c '{ck}'", f'bash -c "{ck}"', f'bash -lc "cd /tmp && {ck}"', f'bash {full} true', f'. {full} true',
+                     f'source {full} true', f'true; {ck}', f'cd /tmp && {ck}', f'false || {ck}', f'echo x | {ck}', f'echo "$({ck})"', f'if true; then {ck}; fi',
+                     f'c=ck-owner; $c true', f'c={full}; "$c" true', 'export C=ck-owner; ${C} true', f'xargs {ck} < /dev/null', f'find . -exec {ck} \\;',
+                     '$(command -v ck-owner) true', 'ck-owner', why='Only the owner types `ck-owner`')
+
+    def test_reading_or_naming_it_passes(self):
+        self.allows('cat ~/.local/bin/ck-owner', 'grep -n ck-owner tools/brain/README.md', 'git grep -n ck-owner', 'command -v ck-owner', 'ls -l ~/.local/bin/ck-owner',
+                    'echo "type: ! ck-owner git -C ~/code/Codename-Kaiju push origin main"', 'type ck-owner')
+
+
 class HookTest(AppGuardCase):
     def test_the_guard_as_claude_code_runs_it(self):
         for command, code in ((f'{DO} --no-verify', 2), (f'gh issue comment 5 -R {APP} -b {OLD}', 2), (f'gh issue comment 5 -R {APP} -b x', 0), ('git push origin fix-9', 0)):
