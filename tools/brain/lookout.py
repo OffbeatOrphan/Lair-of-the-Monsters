@@ -270,7 +270,7 @@ def look_and_tell(only_due=False):
     if finds or not why:
         cleansearch.say(finds)
     if why:
-        print(f"Cannot tell{' about the rest' if finds else ''}: {state['why']}. This does not mean that nothing is there.")
+        print(f"Cannot tell{' about the rest' if finds else ''}: {state['why']}. That is no clean answer.")
     if not is_on():
         print('The lookout is not switched on: it raises no alert and does not look by itself (kf-lookout on).')
     try:
