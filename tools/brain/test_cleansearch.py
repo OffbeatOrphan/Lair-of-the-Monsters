@@ -237,6 +237,17 @@ class FilesAndTextTest(SearchCase):
             with self.subTest(text):
                 self.assertEqual(self.found(name, text), [])
 
+    def test_a_real_key_with_a_made_up_row_beside_it_is_found(self):
+        """#761: a test's own key is one sign over and over or a row of them; a real key with such a row added is still a key."""
+        real = 'Ab3dE6gH9jK2mN5pQ8sT1vW4yZ7bC0eF3hJ6'
+        for text, what in (('ghp_' + real + 'deadbeef', 'a GitHub token'), ('sk-' + real[:24] + '0123456789', "another service's key"),
+                           ('apikey=' + '3f9a1cb7d204e6b7d204e6aaaaaaaa5a', 'a key in')):
+            with self.subTest(text):
+                self.assertIn(what, ''.join(search(Text('the notes', text))))
+        for text in ('ghp_' + 'x' * 36, 'sk-0123456789' + 'a' * 14, 'apikey=' + 'deadbeef' * 4, 'token: ' + '0' * 40):
+            with self.subTest(text):
+                self.assertEqual(search(Text('the notes', text)), [])
+
     def test_a_private_name_of_three_words_is_looked_for_only_whole(self):
         """A project's name, of ordinary words that are on every page (#754). A person's, of two words, is looked for word by word."""
         with open(os.path.join(self.home, cleansearch.PRIVATE_WORDS[2:]), 'a') as f:

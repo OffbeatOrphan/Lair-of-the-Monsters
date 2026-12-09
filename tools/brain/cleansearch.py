@@ -181,7 +181,12 @@ KEYS = (('a private key', re.compile(rb'-----BEGIN [A-Z ]*PRIVATE KEY')),
         ('a key in an address or a setting', re.compile(rb'(?i)(?:api_?key|r|token|secret|passw(?:or)?d)["\']?\s*[=:]\s*["\']?([0-9a-f]{32}|[0-9a-f]{40})\b')),
         ('a login token', re.compile(rb'\beyJ[\w-]{15,}\.eyJ[\w-]{15,}\.[\w-]{20,}')))
 KNOWN = {'tests/unit/fixtures/self-signed-key.pem': 'a private key'}  # made for that test, which starts a server with it
-MADE_UP = re.compile(rb'(?i)(.)\1{7}|0123456789|deadbeef')  # a test's own key: one character over and over, or a row of them
+MADE_UP = re.compile(rb'(?i)(.)\1{7,}|0123456789|deadbeef')  # a test's own key: one character over and over, or a row of them
+
+
+def made_up(key):
+    """Whether a key is a test's own: such rows are half of it or more. A real key with a row added stays a key (#761)."""
+    return 2 * sum(len(m[0]) for m in MADE_UP.finditer(key)) >= len(key)
 
 # Anybody's email address. What comes before the @ is read apart (`emails`): a pattern for it would take forever on a long line.
 EMAIL = re.compile(rb"(?<=[a-z0-9._%+'-])@((?:[a-z0-9](?:[a-z0-9-]{0,62}\.))+(?:xn--[a-z0-9-]{2,}|[a-z]{2,24}))(?![a-z0-9])([a-z0-9.-]*)")
@@ -404,7 +409,7 @@ class _Look:
                         self.found(where(m.start()), 'a part of a private name')
         for what, rx in KEYS:
             for m in rx.finditer(data):
-                if not MADE_UP.search(m[0]) and KNOWN.get(path) != what:
+                if not made_up(m[0]) and KNOWN.get(path) != what:
                     self.found(where(m.start()), what)
 
     def file(self, place, path, data, others=(), theirs=False, depth=0):
