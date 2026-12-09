@@ -393,7 +393,7 @@ class OwnersKeyTest(AppGuardCase):
                      f'! {ck}', f'CK_OWNER_TOKEN_FILE=x {ck}', f'env {ck}', f'env -u X {ck}', f'sudo {ck}', f'command {ck}', f'exec {ck}', f'nohup {ck}', f'time {ck}',
                      f'timeout 60 {ck}', f'eval {ck}', f"sh -c '{ck}'", f'bash -c "{ck}"', f'bash -lc "cd /tmp && {ck}"', f'bash {full} true', f'. {full} true',
                      f'source {full} true', f'true; {ck}', f'cd /tmp && {ck}', f'false || {ck}', f'echo x | {ck}', f'echo "$({ck})"', f'if true; then {ck}; fi',
-                     f'c=ck-owner; $c true', f'c={full}; "$c" true', 'export C=ck-owner; ${C} true', f'xargs {ck} < /dev/null', f'find . -exec {ck} \\;',
+                     'c=ck-owner; $c true', f'c={full}; "$c" true', 'export C=ck-owner; ${C} true', f'xargs {ck} < /dev/null', f'find . -exec {ck} \\;',
                      '$(command -v ck-owner) true', 'ck-owner', why='Only the owner types `ck-owner`')
 
     def test_reading_or_naming_it_passes(self):
