@@ -11,7 +11,7 @@ import assert from 'node:assert/strict';
 import { performHealthCheck } from '../../src/health/index.ts';
 import { archiveFixture, nzbWithNews, type F } from './health-nzb.ts';
 
-type Opts = { served?: boolean; password?: string | string[]; missing?: string[]; archiveInspection?: boolean; url?: (tag: string) => string };
+type Opts = { served?: boolean; password?: string | string[]; heads?: string[]; missing?: string[]; archiveInspection?: boolean; url?: (tag: string) => string };
 
 /** Health-check one NZB. */
 async function check(files: F[], { archiveInspection = true, ...opts }: Opts = {}) {
@@ -64,6 +64,9 @@ const verified: Array<[string, F[], Opts?]> = [
   // AltMount v0.4.0 trims spaces off the NZB's password (parser.go, extractNzbPassword).
   ['a stored 7z with an encrypted header and its password in the NZB with spaces around it', [fx('encrypted-packed-header.7z')], { password: ' secret\n\t' }],
   ['a stored 7z with an encrypted header whose data IV holds bytes like a file list\'s start, and its password in the NZB', [fx('encrypted-iv-like-files-info.7z')], { password: 'secret' }],
+  // AltMount v0.4.0 takes the meta types password, pass, pwd and password_hash in any letter case (parser.go).
+  ...['Password', 'PASS', 'pwd', 'password_hash'].map((type): [string, F[], Opts] =>
+    [`a stored 7z with an encrypted header and its password in the NZB's meta type "${type}"`, [fx('encrypted-packed-header.7z')], { heads: [`<meta type="${type}">secret</meta>`] }]),
 ];
 
 for (const [what, files, opts] of verified) {
@@ -99,6 +102,8 @@ const blocked: Array<[string, F[], string, Opts?]> = [
   // AltMount reads the last password meta, and one that is empty or only spaces is none.
   ['a stored 7z with an encrypted header and an empty last password meta', [fx('encrypted-packed-header.7z')], 'Encrypted archive (no password)', { password: ['secret', ''] }],
   ['a stored 7z with an encrypted header and a password meta of spaces', [fx('encrypted-packed-header.7z')], 'Encrypted archive (no password)', { password: '  ' }],
+  // AltMount's NZB library reads a meta's type attribute only: a meta named password holds none.
+  ['a stored 7z with an encrypted header and its password in a meta named password', [fx('encrypted-packed-header.7z')], 'Encrypted archive (no password)', { heads: ['<meta name="password">secret</meta>'] }],
   ['a compressed 7z with an encrypted header and its password in the NZB', [fx('encrypted-compressed.7z')], 'Compressed archive', { password: 'secret' }],
   ['an encrypted ZIP with its password in the NZB', [encryptedZip()], 'Encrypted archive (password in NZB)', { password: 'secret' }],
   ['an encrypted RAR5', [fx('rar5-encrypted.rar')], 'Encrypted archive (no password)'],

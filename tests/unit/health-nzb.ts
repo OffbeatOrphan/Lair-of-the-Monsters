@@ -23,9 +23,10 @@ function chunks(f: F): Buffer[] {
   return Array.from({ length: n }, (_, i) => f.data!.subarray(i * size, (i + 1) * size));
 }
 
-function nzbXml(files: F[], tag: string, password?: string | string[]): string {
+function nzbXml(files: F[], tag: string, password?: string | string[], heads: string[] = []): string {
   const metas = (typeof password === 'string' ? [password] : password ?? []).map(p => `<meta type="password">${p}</meta>`);
-  const head = metas.length ? `<head>${metas.join('')}</head>` : '';
+  const inner = [metas.join('') + (heads[0] ?? ''), ...heads.slice(1)];
+  const head = inner.filter(Boolean).map(h => `<head>${h}</head>`).join('');
   const body = files.map(f => {
     const parts = chunks(f);
     const listed = parts.map((c, i) =>
@@ -43,7 +44,7 @@ let n = 0;
  * articles are missing. Returns the NZB URL, the news provider and the server
  * state (`reads`: ids whose bodies were read; `stats`: ids sampled with STAT).
  */
-export async function nzbWithNews(files: F[], { served = true, password, missing = [], url: urlOf = tag => `http://indexer.invalid/${tag}.nzb` }: { served?: boolean; /** each a password meta of the NZB's, in order */ password?: string | string[]; missing?: string[]; /** the NZB's URL, from a tag unique to this NZB */ url?: (tag: string) => string } = {}) {
+export async function nzbWithNews(files: F[], { served = true, password, heads, missing = [], url: urlOf = tag => `http://indexer.invalid/${tag}.nzb` }: { served?: boolean; /** each a password meta of the NZB's, in order */ password?: string | string[]; /** raw XML of each <head> (the password metas open the first) */ heads?: string[]; missing?: string[]; /** the NZB's URL, from a tag unique to this NZB */ url?: (tag: string) => string } = {}) {
   const tag = `t${++n}`;
   const articles = new Map<string, Buffer>();
   if (served) {
@@ -55,7 +56,7 @@ export async function nzbWithNews(files: F[], { served = true, password, missing
   const news = await startFakeNntp({ articles });
   servers.push(news);
   const url = urlOf(tag);
-  cacheNzbContent(url, nzbXml(files, tag, password));
+  cacheNzbContent(url, nzbXml(files, tag, password, heads));
   return { url, provider: news.provider(), state: news.state };
 }
 

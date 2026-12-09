@@ -113,15 +113,22 @@ export async function downloadAndParseNzb(nzbUrl: string, userAgent: string, ind
  *  NZB's password so. */
 const SPACE_AT_ENDS = /^\p{White_Space}+|\p{White_Space}+$/gu;
 
+/** The meta types AltMount v0.4.0 takes a password from, compared as Go's strings.EqualFold does (parser.go,
+ *  extractNzbPassword). Of these letters only "s" folds to one outside ASCII (U+017F ſ); JavaScript lower-cases no
+ *  other letter outside ASCII to one of them. */
+const PASSWORD_TYPES = new Set(['password', 'pass', 'pwd', 'password_hash']);
+const isPasswordType = (type: unknown) => typeof type === 'string' && PASSWORD_TYPES.has(type.replaceAll('ſ', 's').toLowerCase());
+
 /**
- * The password of the NZB's own metadata, as AltMount v0.4.0 reads it (parser.go, extractNzbPassword): the last
- * password meta, with the spaces around it cut off; one empty after that is none.
+ * The password of the NZB's own metadata, as AltMount v0.4.0 reads it (parser.go, extractNzbPassword): its NZB library
+ * (javi11/nzbparser) keeps each meta by its type attribute, the last of a type winning; a password type's value has the
+ * spaces around it cut off, and one empty after that is none.
  */
 function nzbOwnPassword(headMeta: unknown): string | undefined {
   if (!Array.isArray(headMeta)) return undefined;
   let value: string | undefined;
   for (const meta of headMeta) {
-    if (meta.$?.type === 'password' || meta.$?.name === 'password') value = typeof meta === 'string' ? meta : (meta._ ?? '');
+    if (isPasswordType(meta.$?.type)) value = meta._ ?? '';
   }
   return value?.replace(SPACE_AT_ENDS, '') || undefined;
 }
