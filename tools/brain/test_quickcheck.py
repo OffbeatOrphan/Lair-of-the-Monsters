@@ -227,6 +227,17 @@ class GarbledNameTest(unittest.TestCase):
         self.assertEqual((o['outcome'], o['why'], o['release']),
                          ('played', '', 'KuruluAY.Osman.S06E30.1080p.ATR.WEB-DL.AAC2.0.H.264-AJ'))
 
+    def test_every_row_of_the_shared_name_spellings_table(self):
+        # tests/fixtures/name-spellings/table.tsv: clean, accented, plain, garbled and another title, in many languages
+        head, *lines = read(HERE, '..', '..', 'tests', 'fixtures', 'name-spellings', 'table.tsv').rstrip('\n').split('\n')
+        rows = [dict(zip(head.split('\t'), line.split('\t'))) for line in lines]
+        self.assertEqual({r['language'] for r in rows}, {'Turkish', 'German', 'French', 'Spanish', 'Polish', 'Czech', 'Nordic',
+                                                         'Japanese', 'Russian'})  # the ticket's
+        for r in rows:
+            with self.subTest(language=r['language'], form=r['form'], release=r['release'], label=r['label']):
+                ok, why = qc.right_title(r['release'], [r['type'], 'tt1', r['label'], 'kind', r['date']])
+                self.assertEqual('yes' if ok else 'no', r['right'], why)
+
 
 class TmdbNamesTest(unittest.TestCase):
     def test_a_films_other_names_from_tmdbs_real_answers(self):
