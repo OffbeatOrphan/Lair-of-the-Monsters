@@ -17,6 +17,12 @@ to the app's name; an option that runs other programs once the hook has passed (
 is a pipe or a link to stdin; and the account's own page and gists go through the clean test. Since #718's review also: a push by
 a program's code given on the line or in a heredoc (`python3 -c`, `node -e`, `perl -e`, `python3 - <<E`) that names the app's repo
 or runs in its clone, a web request whose method and address are in a `curl -K` file, and the clone's Git settings above.
+Since the key lock also, `ck-owner`, the owner's own key for the app's repo, run by an agent (OWNERS_KEY): by its name or path, a
+wildcard or `$'...'` that spells it, through a wrapper, `eval`, a shell's `-c` text or file, a `$( )` or variable that this line or
+this laptop can make it (`x=$(which ck-owner); exec $x`), a shell fed from stdin, a here-string or `xargs` on a line that names it,
+a program's code that runs a program and names it, `git rebase -x`, `submodule foreach` and an alias made for it; and gpg on its
+locked key (`~/.config/ck-owner/`), and a copy or link of the script (`ln`, `cp`, `install`, `rsync`, `hash -p`). Reading it,
+naming it (a grep, a message, a comment) and a command that starts with a `$( )` that cannot be it pass.
 
 Everything else passes unseen, and reads always do. GitHub is never asked. When this part itself fails, only a push or a write that
 could be the app's is refused.
@@ -26,6 +32,9 @@ Known limits (each one an agent's way around doors 1 and 2 on purpose; door 1, d
 - a push on another computer (ssh), a command in an array or a shell function's arguments, another program called git;
 - a function, alias or variable a shell's start-up file gives git, and curl's own ~/.curlrc;
 - a text changed through graphql by its number, text in a project, another name GitHub forwards to the app's repo;
+- `ck-owner` run from a file (`python3 x.py`, a script), from a pipe into a shell on a line that does not name it (`cat f | bash`),
+  by a name built at run time (`$(printf 'ck-%s' owner)`, `"ck-" + "owner"` in code, `ck-{owner,}`), a copy made by another
+  program (`cat > f`, `tee`), and its locked key read by another program than gpg; the owner's passphrase box still asks;
 - the guard's own files and the main checkout's door 1 (apppush.py, cleansearch.py, its word lists) changed by the Edit or Write
   tool: the guard sees only Bash, Read and Grep, and a guard an agent can edit is no sandbox;
 - sessions started outside this repo, which have no guard.
