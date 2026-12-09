@@ -125,7 +125,9 @@ test(`a ${MINUTES}-minute film read at TV speed, over a link AltMount drops when
     assert.ok(altmount.asked.length > LIMIT + 1, `AltMount dropped the link more often than the limit of ${LIMIT} (asked ${altmount.asked.length} times)`);
     assert.ok(reconnects.every(r => r.counted === false && r.why === 'altmount_error'), 'no reconnect counted');
     const end = steps(logs, 'stream_end');
-    assert.deepEqual([end.length, end[0]?.why, end[0]?.bytes], [1, 'done', SIZE], 'one stream_end line: done, the whole film sent');
+    assert.equal(end.length, 1, 'one stream_end line');
+    assert.equal(end[0].why, 'done');
+    assert.equal(end[0].bytes, SIZE, 'stream_end says the whole film was sent');
   } finally {
     kaiju.close();
     altmount.close();
