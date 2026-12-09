@@ -19,6 +19,8 @@ do only part of a request, two can be current (the board then shows the lower nu
 current. Run again, it carries on where it stopped; with nothing left to do it writes nothing. A paused Milestone keeps its tickets, and
 their claims: whoever is on one finishes it. Going back to it frees its open tickets to start (no assignee), but for those a
 live session is on, or on the spec above or a ticket below: those are named. `start` with a paused one's name goes back to it.
+`start` also takes the label `side-quest` off the side quests that are only offered (the board's Available) and names them; the
+accepted ones keep it, a stopped one with its work on a branch too, and the tickets stay open (#767). When it cannot tell which those are, it changes nothing.
 The Done list is the map's "Done list" section: checkbox lines, a met one ticked with a `Proof:` line under it (ticked by hand
 with none, it is not met). With every line met nothing is finished yet: the owner is asked by name. `finish` refuses a list not
 met, writes the date and the label, and leaves the map open and current, so the board draws it as finished. The next switch
@@ -36,11 +38,13 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # python3 -I leaves it off sys.path
 import board_agents  # noqa: E402
+import board_asks  # noqa: E402
 import board_now  # noqa: E402
 import board_who  # noqa: E402
 import frontier  # noqa: E402
 import kf_agent_record  # noqa: E402
 import kf_state  # noqa: E402
+import sidequest  # noqa: E402
 from board_quest import DONE_HEAD, FINISHED_ON, done_list, done_matches, finished_question, milestone_name  # noqa: E402
 from board_words import CENTRAL  # noqa: E402
 from kf_state import CURRENT, FINISHED, PAUSED  # noqa: E402
@@ -52,7 +56,8 @@ LABELS = {  # what each says on GitHub, and its colour
     FINISHED: ('A Milestone the owner said is finished', 'e8b923')}
 MAPS = ('query($owner:String!,$name:String!){repository(owner:$owner,name:$name){'
         + ' '.join(f'l{i}:label(name:"{name}"){{id}}' for i, name in enumerate(LABELS))
-        + f' issues(labels:{json.dumps(list(LABELS))},first:100,orderBy:{{field:CREATED_AT,direction:DESC}}){{'
+        + f' side:label(name:"{sidequest.LABEL}"){{id}}'
+        f' issues(labels:{json.dumps(list(LABELS))},first:100,orderBy:{{field:CREATED_AT,direction:DESC}}){{'
         'nodes{id number title state body labels(first:20){nodes{name}}}}}}')
 BODY = 'The map of a Milestone: its sub-issues are the steps. Made by `tools/brain/milestone.py`, which moves its labels.\n'
 
@@ -100,6 +105,7 @@ class Tracker:
         got = json.loads(self.run_gh(['api', 'graphql', '-F', 'owner={owner}', '-F', 'name={repo}', '-f', 'query=' + MAPS]))
         repo = got['data']['repository']
         self.ids = {name: (repo[f'l{i}'] or {}).get('id') for i, name in enumerate(LABELS)}
+        self.side = (repo.get('side') or {}).get('id')
         self.maps = [{'id': m['id'], 'number': m['number'], 'name': milestone_name(m['title']), 'open': m['state'] == 'OPEN',
                       'body': m['body'] or '', 'labels': {x['name'] for x in m['labels']['nodes']}} for m in repo['issues']['nodes']]
 
@@ -162,6 +168,51 @@ class Tracker:
         """Take the assignees off these tickets, in one request."""
         self._mutate([('removeAssigneesFromAssignable', {'assignableId': i['id'], 'assigneeIds': [a['id'] for a in i['assignees']['nodes']]})
                       for i in issues])
+
+    def side_quest_label(self, issues, on):
+        """Put the side quests' label on these tickets, or take it off, in one request."""
+        self._mutate([('addLabelsToLabelable' if on else 'removeLabelsFromLabelable', {'labelableId': i['id'], 'labelIds': [self.side]})
+                      for i in issues])
+
+
+WORK_KEPT = re.compile(r'^(Saved|Picked up): branch ', re.M)  # in its text (sidequest.py) or a comment (resume.md, "Give up the claims")
+
+
+def accepted(issue):
+    """Whether a side quest's ticket itself says the owner accepted it: claimed, picked, or stopped with its work on a branch."""
+    texts = [issue['body'] or '', *(c['body'] for c in issue['comments']['nodes'])]
+    return bool(issue['assignees']['nodes'] or board_asks.IN_LINE.search(texts[0]) or any(map(WORK_KEPT.search, texts)))
+
+
+def only_offered(tracker, gather):
+    """The numbers of the open side quests the owner has not accepted, as the status board has them (who is at work too). Their
+    tickets are looked at again at the write (clear_offered)."""
+    if not any(sidequest.LABEL in frontier.labels_of(i) for i in frontier.open_issues(tracker.run_gh)):
+        return []
+    snap = gather()
+    unread = sidequest.unread(snap)
+    if unread:
+        raise Refused(f"cannot tell which side quests are only offered, so nothing is changed: could not read {'; '.join(unread)}")
+    return [q['number'] for q in snap['side_quests'] if not q['accepted']]
+
+
+def clear_offered(tracker, numbers):
+    """Take the label off the side quests only offered. Their tickets are read just before, and again after: one accepted
+    meanwhile keeps the label or gets it back. The names are printed before the write: a run cut short after it has said them,
+    and the next one finds no label to name."""
+    def read(numbers):
+        return [i for i in frontier.open_issues(tracker.run_gh) if i['number'] in numbers]
+
+    def names(issues):
+        return '; '.join(f"#{i['number']} {i['title']}" for i in issues)
+    off = [i for i in read(numbers) if sidequest.LABEL in frontier.labels_of(i) and not accepted(i)] if numbers else []
+    if off:
+        print(f'No longer offered as side quests (the tickets stay open): {names(off)}', flush=True)
+        tracker.side_quest_label(off, on=False)
+        back = [i for i in read([i['number'] for i in off]) if accepted(i)]
+        tracker.side_quest_label(back, on=True)
+        if back:
+            print(f'Accepted just now, so still side quests: {names(back)}', flush=True)
 
 
 def unfinished(tracker, name):
@@ -323,9 +374,10 @@ def half_done(tracker):
     return f"{said}. Current now: {now or 'none'}. Run it again."
 
 
-def go_to(tracker, m, list_agents, notes):
+def go_to(tracker, m, list_agents, notes, offered=()):
     """Switch to a Milestone. A paused one's tickets are freed first: cut short between the two, it is still paused and the
-    next run carries on; once it is current its claims are never touched. Returns what to say of the claims."""
+    next run carries on; once it is current its claims are never touched. So with the side quests only
+    `offered`, which a new one clears (#767). Returns what to say of the claims."""
     said = []
     if CURRENT not in m['labels']:
         issues = {i['number']: i for i in frontier.open_issues(tracker.run_gh)}
@@ -340,6 +392,7 @@ def go_to(tracker, m, list_agents, notes):
         if kept:
             who = sorted({x for n in kept for x in map(board_who.called, (*on[n]['leads'], *on[n]['agents']))})
             said.append(f"Still claimed, a live session is on it: {', '.join(f'#{n}' for n in kept)} ({', '.join(who)})")
+    clear_offered(tracker, offered)
     tracker.switch(m)
     return said
 
@@ -361,7 +414,7 @@ def parser():
     return ap
 
 
-def main(argv=None, run_gh=gh, list_agents=board_agents.herdr_agents, notes=kf_state.NOTES, today=None):
+def main(argv=None, run_gh=gh, list_agents=board_agents.herdr_agents, notes=kf_state.NOTES, today=None, gather=sidequest.board):
     a, tracker = parser().parse_args(argv), None
     try:
         tracker = Tracker(run_gh)
@@ -374,8 +427,9 @@ def main(argv=None, run_gh=gh, list_agents=board_agents.herdr_agents, notes=kf_s
             finish(tracker, a.name, today or datetime.datetime.now(CENTRAL).date().isoformat())
         elif a.do != 'list':
             m = find(tracker, a.name) if a.do == 'back' else unfinished(tracker, a.name)
+            offered = only_offered(tracker, gather) if a.do == 'start' and not (m and CURRENT in m['labels']) else ()
             tracker.make_labels()
-            said = go_to(tracker, m or tracker.make_map(a.name), list_agents, notes)
+            said = go_to(tracker, m or tracker.make_map(a.name), list_agents, notes, offered)
         print('\n'.join(listing(tracker) + said))
     except (GhError, Refused, ValueError) as ex:  # ValueError: gh printed no JSON
         half = tracker and tracker.wrote and not isinstance(ex, Refused)
