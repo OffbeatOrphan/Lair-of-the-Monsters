@@ -546,6 +546,20 @@ class StreamLinesTest(unittest.TestCase):
         self.assertEqual(f['fingerprint'], before['fingerprint'])
         self.assertEqual((f['verdict'], f['cause']), ('found', 'id-find-of-another-show'))
 
+    def test_a_wrong_title_told_as_the_kurulus_one_is_led_to_the_first_byte_signs(self):
+        # Kuruluş Osman's reason (#778's Case log came in new, with no leads): the entries signed on its first byte lead
+        why = 'the wrong title played: Casualty.1900s.S01E02.WEBRip.x264-ION10 (the name "Casualty" is not in it)'
+        [f] = answers(streamed(self, variant(self, CASUALTY, {'why': why}), STREAM_END_DONE))
+        self.assertEqual(f['fingerprint'], 'wrong title | first_byte ok | the wrong title played: <release> (the name '
+                                           '"<title>" is not in it)')
+        self.assertLessEqual({'check-misses-searched-short-name', 'yearless-maybe-film-judged-strictly'},
+                             {t['id'] for t in f['leads']})
+
+    def test_a_stream_that_ended_failing_is_where_the_play_failed(self):
+        quiet = dict(STREAM_END_DONE[0], ok=False, why='quiet', t='2026-12-08T21:12:00.000Z', used=31, reconnects=31)
+        [f] = answers(streamed(self, CASUALTY, STREAM_END_DONE[:1] + [STREAM_RECONNECT, quiet]))
+        self.assertEqual(f['where'], 'stream_end not ok')
+
 
 class SameNameRefusalTest(unittest.TestCase):
     """Several Sources can share one release name: a refusal by AltMount of one is a failure even when another of the
