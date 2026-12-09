@@ -1,8 +1,8 @@
 """Tests for the publishing workflow's script (#559, spec #554, ADR 0018): `publishversion.py tag|draft|publish`.
 
 Driven as the workflow calls it (`main` with the workflow's env), with a fake GitHub standing in for `gh` (Releases)
-and `docker buildx imagetools` (the registry), at the commands the script sends; `git` runs for real on a small made-up
-repo. Every fingerprint, commit and pull request here is made up. The Release page's two lines (#571, spec #565) are run
+and `docker buildx imagetools` (the registry), at the commands the script sends, on a small made-up repo. Every
+fingerprint and commit here is made up. The Release page's two lines (#571, spec #565) are run
 as the owner's terminal runs them: the download against the draft's files, then the Installer's program with the
 stand-in laptop of `installer/test_install.py`.
     python3 -I -m unittest discover -s release -p 'test_publishversion.py'
@@ -44,6 +44,8 @@ KEYS = [test_signature.ThrowawayKey().public for _ in range(2)]  # in the made-u
 LINE = ('python3 -I -c "import urllib.request; urllib.request.urlretrieve(\'https://github.com/OffbeatOrphan/Codename-Kaiju/releases/'
         'download/{tag}/codename_kaiju.py\', \'codename_kaiju.py\')" && sudo python3 -I codename_kaiju.py {command}')
 
+NOTES = '### What is new\n\n- The play starts sooner.\n'  # a Version's written notes (#754)
+
 # The development compose file's lines the Version's compose file is made from (a cut-down docker-compose.yml)
 DEV_COMPOSE = f"""# Codename Kaiju with its built-in AltMount: `docker compose up -d`, then open http://<this machine>:1337.
 # Settings live in ./config (Codename Kaiju) and ./altmount (AltMount); keep both folders when you upgrade.
@@ -77,8 +79,7 @@ class FakeGitHub:
     `releases`: dicts {id, tag_name, name, draft, prerelease, body, assets: {name: text}}; `registry`: {image tag: digest}.
     Its `imagetools create` copies the image as it is only with `--prefer-index=false`, as buildx does (v0.39's help: the
     default wraps a single image in a new index, so the new tag would name another fingerprint).
-    Every command is kept in `calls`; one it does not know fails the test (a build is one: a publish builds nothing).
-    `git` runs for real."""
+    Every command is kept in `calls`; one it does not know fails the test (a build is one: a publish builds nothing)."""
 
     def __init__(self, releases=(), registry=None):
         self.releases = [dict(r) for r in releases]
@@ -89,8 +90,6 @@ class FakeGitHub:
     def __call__(self, argv):
         argv = list(argv)
         self.calls.append(argv)
-        if argv[0] == 'git':
-            return subprocess.run(argv, capture_output=True, text=True)
         if argv[:2] == ['gh', 'api']:
             return self.api(argv[2:])
         if argv[:3] == ['gh', 'release', 'create']:
@@ -192,8 +191,7 @@ def release(rid, tag, draft=False, prerelease=False, assets=None):
 
 
 class Repo:
-    """A made-up checkout of KaijuFlow: package.json, the development compose file, and a Git history of merged pull
-    requests on main (merge commits, as GitHub makes them), with Version tags where `tags` puts them."""
+    """A made-up checkout of KaijuFlow: package.json, the development compose file, the two programs and the written notes."""
 
     def __init__(self, number='0.1.0'):
         self.root = tempfile.mkdtemp(prefix='publishversion-')
@@ -205,6 +203,8 @@ class Repo:
         os.makedirs(os.path.join(self.root, 'installer'))
         self.write('installer/codename_kaiju.py', PROGRAM)
         self.write('installer/rescue.py', test_signature.rescue_program(*KEYS))
+        os.makedirs(os.path.join(self.root, 'release', 'notes'))
+        self.write(f'release/notes/{number}.md', NOTES)
         self.git('add', '-A')
         self.git('commit', '-q', '-m', 'start')
 
@@ -214,15 +214,6 @@ class Repo:
 
     def git(self, *args):
         return subprocess.run(['git', '-C', self.root, *args], check=True, capture_output=True, text=True).stdout.strip()
-
-    def merge_pr(self, number, branch, title):
-        """Pull request `number` merged into main by a merge commit, as GitHub's merge button makes it."""
-        self.git('switch', '-q', '-c', branch)
-        self.write(f'{branch}.txt', title)
-        self.git('add', '-A')
-        self.git('commit', '-q', '-m', f'work on {title}')
-        self.git('switch', '-q', 'main')
-        self.git('merge', '-q', '--no-ff', branch, '-m', f'Merge pull request #{number} from ReyesPascal/{branch}\n\n{title}')
 
     def head(self):
         return self.git('rev-parse', 'HEAD')
@@ -297,6 +288,19 @@ class TagTest(PublishCase):
         code, said, outputs = self.run_step('tag', 'v0.1.0', FakeGitHub())
         self.assertEqual((code, outputs), (1, {}), said)
         self.assertIn('installer/rescue.py', said)
+
+    def test_a_tag_without_written_notes_is_refused(self):
+        """Before the build: the notes are never made from the commits (#754)."""
+        path = os.path.join(self.repo.root, 'release', 'notes', '0.1.0.md')
+        for text in (' \n', None):
+            os.remove(path) if text is None else self.repo.write('release/notes/0.1.0.md', text)
+            for tag in ('v0.1.0', 'v0.1.0-test.1'):
+                for step in ('tag', 'draft'):
+                    github = FakeGitHub([release(7, tag, draft=True)], {tag[1:] + '-candidate': DIGEST})
+                    code, said, outputs = self.run_step(step, tag, github)
+                    self.assertEqual((code, outputs), (1, {}), said)
+                    self.assertIn('release/notes/0.1.0.md', said)
+                    self.assertEqual([r['id'] for r in github.releases], [7])
 
     def test_drafts_and_other_numbers_do_not_refuse_a_tag(self):
         releases = [release(1, 'v0.1.0', draft=True), release(2, 'v0.1.0-test.1', prerelease=True),
@@ -417,25 +421,15 @@ class DraftTest(PublishCase):
         self.assertNotRegex(compose, r'# dev:|tools/brain|compose\.test\.yaml|#\d{3}')
         self.assertIn("# AltMount's official image", compose)  # the user's comments stay
 
-    def test_the_notes_list_the_pull_requests_merged_since_the_last_published_version(self):
-        self.repo.merge_pr(10, 'fix-10', 'The play starts sooner')
-        self.repo.git('tag', 'v0.0.9')
-        self.repo.merge_pr(11, 'fix-11', 'Search memory keeps a week')
-        self.repo.git('tag', 'v0.1.0-test.1')  # a Test Version is not the last published Version
-        self.repo.merge_pr(12, 'fix-12', 'The settings app says the number')
-        self.repo.git('tag', 'v0.1.0')
-        releases = [release(1, 'v0.0.9'), release(2, 'v0.1.0-test.1', prerelease=True)]
-        made, _ = self.draft('v0.1.0', releases)
-        notes = made['body']
-        self.assertIn('- #11 Search memory keeps a week', notes)
-        self.assertIn('- #12 The settings app says the number', notes)
-        self.assertNotIn('#10', notes)
-        self.assertIn('since 0.0.9', notes)
-        self.assertIn('DRAFT NOTES', notes)
-        self.assertIn('the lead rewrites them in plain words', notes)
-        self.assertNotIn(publishversion.INSTALLER_PLACE, notes)  # filled: the Install section holds the two lines
-        self.assertEqual(install_lines(notes), [LINE.format(tag='v0.1.0', command='install v0.1.0'),
-                                                LINE.format(tag='v0.1.0', command='remove')])
+    def test_the_notes_are_the_written_text_and_nothing_of_the_commits(self):
+        """#754: the Version's name, the text of release/notes, then the Installer's two lines."""
+        self.repo.git('commit', '-q', '--allow-empty', '-m', 'Merge pull request #12 from someone/fix-12\n\nA private title')
+        for tag, name in (('v0.1.0', 'KaijuFlow 0.1.0'), ('v0.1.0-test.1', 'KaijuFlow 0.1.0-test.1 (Test Version)')):
+            notes = self.draft(tag)[0]['body']
+            self.assertTrue(notes.startswith(f'## {name}\n\n### What is new\n\n- The play starts sooner.\n\n### Install\n\n'), notes)
+            for word in ('#12', 'private title', 'DRAFT', 'ull request'):
+                self.assertNotIn(word, notes)
+            self.assertEqual(install_lines(notes), [LINE.format(tag=tag, command=f'install {tag}'), LINE.format(tag=tag, command='remove')])
 
     def test_a_version_tag_carries_the_tagged_commits_program_and_both_lines(self):
         made, _ = self.draft('v0.1.0')
@@ -445,7 +439,6 @@ class DraftTest(PublishCase):
             'releases/download/v0.1.0/codename_kaiju.py\', \'codename_kaiju.py\')" && sudo python3 -I codename_kaiju.py install v0.1.0',
             'python3 -I -c "import urllib.request; urllib.request.urlretrieve(\'https://github.com/OffbeatOrphan/Codename-Kaiju/'
             'releases/download/v0.1.0/codename_kaiju.py\', \'codename_kaiju.py\')" && sudo python3 -I codename_kaiju.py remove'])
-        self.assertNotIn(publishversion.INSTALLER_PLACE, made['body'])
 
     def test_a_test_versions_lines_carry_its_test_tag(self):
         made, _ = self.draft('v0.1.0-test.2')
@@ -505,19 +498,10 @@ class DraftTest(PublishCase):
         self.assertEqual(sorted(os.listdir(os.path.join(home, 'codename-kaiju'))),
                          ['.env', 'altmount', 'codename-kaiju-version.json', 'config', 'docker-compose.yml'])
 
-    def test_the_first_version_lists_every_merged_pull_request(self):
-        self.repo.merge_pr(1, 'first', 'The first change')
-        self.repo.merge_pr(2, 'second', 'The second change')
-        made, _ = self.draft('v0.1.0', [release(1, 'v0.1.0-test.1', prerelease=True)])
-        self.assertIn('- #1 The first change', made['body'])
-        self.assertIn('- #2 The second change', made['body'])
-        self.assertIn('since the start', made['body'])
-
     def test_tagging_the_same_number_again_replaces_the_draft(self):
         old = release(7, 'v0.1.0', draft=True, assets={'codename-kaiju-version.json': '{"version": "0.1.0"}'})
         twin = release(8, 'v0.1.0', draft=True)
         kept = [release(1, 'v0.0.9'), release(2, 'v0.1.0-test.1', draft=True, prerelease=True)]
-        self.repo.git('tag', 'v0.0.9')
         made, github = self.draft('v0.1.0', [old, twin] + kept)
         self.assertNotIn(made['id'], (7, 8))
         self.assertEqual(sorted(r['id'] for r in github.releases), [1, 2, made['id']])

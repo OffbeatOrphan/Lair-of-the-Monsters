@@ -29,7 +29,6 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 0  # the notes list the pull requests merged since the last published Version, by its tag
           persist-credentials: false
       - name: Refuse a tag that must not make a Version, or say what to build
         id: version
@@ -52,7 +51,7 @@ jobs:
           tags: ${{ steps.version.outputs.candidate }}
           provenance: false
           push: true
-      - name: Make the draft Release (the Version file, the compose file, the Installer's and the rescue program, draft notes)
+      - name: Make the draft Release (the Version file, the compose file, the Installer's and the rescue program, the written notes)
         run: python3 release/publishversion.py draft
 
   publish:

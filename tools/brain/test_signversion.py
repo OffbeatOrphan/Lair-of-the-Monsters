@@ -2,7 +2,8 @@
 
 The command runs as the owner runs it: in a terminal (a pty), with the password typed at its question. Around it: a
 throwaway home folder, a copy of the tools whose rescue.py holds the test's keys, and a `gh` standing in for GitHub that
-keeps a Release as a folder. Every key and password here is a throwaway.
+keeps a Release as a folder, a `docker` whose registry is a folder, and a made-up owner and word list for the clean test
+(#754). Every key and password here is a throwaway.
     python3 -I -m unittest discover -s tools/brain -p 'test_signversion.py'
 """
 import hashlib
@@ -21,10 +22,11 @@ import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(HERE))
-sys.path[:0] = [os.path.join(REPO, 'release'), os.path.join(REPO, 'installer')]
+sys.path[:0] = [HERE, os.path.join(REPO, 'release'), os.path.join(REPO, 'installer')]
 import rescue  # noqa: E402
 import test_signature  # noqa: E402  its throwaway keys
 import versionfile  # noqa: E402
+from test_cleansearch import stand_in_home, stand_in_search, tar  # noqa: E402
 
 MAIN, SPARE = 'correct horse battery staple', 'another four words here'  # throwaway passwords
 QUESTION = re.compile(rb"(?:New|The same|key's) password: ")
@@ -39,13 +41,16 @@ folder = os.path.join(os.environ['GH_RELEASES'], args[2])
 if not os.path.isdir(folder):
     sys.exit('release not found')
 if args[:2] == ['release', 'view']:
-    assert args[args.index('--json') + 1] == 'isDraft', args
-    print(json.dumps({'isDraft': os.path.exists(os.path.join(folder, '.draft'))}))
+    draft = os.path.exists(os.path.join(folder, '.draft'))
+    with open(os.path.join(folder, '.about')) as f:
+        about = {'isDraft': draft, 'assets': [{'name': n, 'label': ''} for n in os.listdir(folder) if n[0] != '.'], **json.load(f)}
+    print(json.dumps({k: about[k] for k in args[args.index('--json') + 1].split(',')}))
 elif args[:2] == ['release', 'download']:
-    name = args[args.index('--pattern') + 1]
-    if not os.path.exists(os.path.join(folder, name)):
+    names = [n for n in os.listdir(folder) if n[0] != '.' and ('--pattern' not in args or n == args[args.index('--pattern') + 1])]
+    if not names:
         sys.exit('no assets match the file pattern')
-    shutil.copyfile(os.path.join(folder, name), os.path.join(args[args.index('--dir') + 1], name))
+    for name in names:
+        shutil.copyfile(os.path.join(folder, name), os.path.join(args[args.index('--dir') + 1], name))
 elif args[:2] == ['release', 'upload']:
     assert '--clobber' in args, args
     if os.path.exists(os.path.join(os.environ['GH_RELEASES'], 'no-upload')):
@@ -54,6 +59,35 @@ elif args[:2] == ['release', 'upload']:
 else:
     sys.exit(f'a gh command the stand-in does not know: {args}')
 '''
+
+# `docker`, as kf-sign uses it: the registry is the folder $GH_RELEASES/images, an image there what `docker save` writes of it.
+DOCKER = '''#!/usr/bin/python3 -I
+import os, shutil, sys
+args = sys.argv[1:]
+image, _, digest = args[-1].partition('@sha256:')
+saved = os.path.join(os.environ['GH_RELEASES'], 'images', digest)
+if not os.path.exists(saved):
+    sys.exit(f'Error response from daemon: {args[-1]}: not found')
+if args[0] == 'save':
+    assert args[1] == '--output', args
+    shutil.copyfile(saved, args[2])
+else:
+    assert args[:2] == ['pull', '--quiet'], args
+'''
+BUILT = sorted([versionfile.FILE, *versionfile.PARTS.values()])  # a draft's files before its signature
+
+
+def saved_image(files, label=''):
+    """(its fingerprint's 64 letters, what `docker save` writes) of an image with one layer, {path: bytes}, and a label."""
+    blobs = {}
+
+    def blob(data):
+        name = hashlib.sha256(data).hexdigest()
+        blobs[f'blobs/sha256/{name}'] = data
+        return {'digest': 'sha256:' + name}
+    about = {'config': blob(json.dumps({'Labels': {'a': label}}).encode()), 'layers': [blob(tar(files, mode='w:gz'))]}
+    digest = blob(json.dumps(about).encode())['digest']
+    return digest[len('sha256:'):], tar({**blobs, 'index.json': json.dumps({'manifests': [{'digest': digest}]}).encode()})
 
 
 class SignCase(unittest.TestCase):
@@ -67,10 +101,13 @@ class SignCase(unittest.TestCase):
         shutil.copy(os.path.join(REPO, 'release', 'versionfile.py'), self.path('repo/release'))
         for name in ('kf-sign', 'signversion.py'):
             shutil.copy(os.path.join(HERE, name), self.path('repo/tools/brain'))
+        stand_in_search(self.path('repo'))
+        stand_in_home(self.home)
         self.put_keys_in()
-        with open(self.path('bin/gh'), 'w') as f:
-            f.write(GH)
-        os.chmod(self.path('bin/gh'), 0o755)
+        for name, program in (('gh', GH), ('docker', DOCKER)):
+            with open(self.path('bin/' + name), 'w') as f:
+                f.write(program)
+            os.chmod(self.path('bin/' + name), 0o755)
         self.env = {'HOME': self.home, 'PATH': self.path('bin') + ':/usr/bin:/bin', 'GH_RELEASES': self.releases,
                     'LANG': 'C.UTF-8'}
 
@@ -220,17 +257,30 @@ class VersionTest(SignCase):
         super().setUp()
         self.put_keys_in(self.locked_key('main', MAIN), self.locked_key('spare', SPARE))
 
-    def release(self, number, draft=True, names=None):
-        """A Release of `number` as the publishing workflow leaves it: its folder."""
+    def release(self, number, draft=True, names=None, files=(), image=(), label='', **about):
+        """A Release of `number` as the publishing workflow leaves it, but for what `files` (the Release's), `image` and
+        `label` (the image's) and `about` (its title and notes) change: its folder."""
         folder = os.path.join(self.releases, 'v' + number)
         os.makedirs(folder)
         if draft:
             open(os.path.join(folder, '.draft'), 'w').close()
-        with open(os.path.join(folder, versionfile.FILE), 'w') as f:
-            json.dump({'version': names or number, 'commit': 'c' * 40, 'kaijuflow': versionfile.IMAGE + '@sha256:' + 'a' * 64,
-                       'altmount': 'ghcr.io/kipsilabs/altmount@sha256:' + 'b' * 64, 'later': 'é'}, f, ensure_ascii=False)
-            f.write('\r\n')  # signed byte for byte, whatever it holds
+        files = {**{name: b'# clean\n' for name in versionfile.PARTS.values()}, **dict(files)}
+        digest, saved = saved_image({'usr/bin/node': b'mw-x', 'app/dist/a.js': b'// clean', **dict(image)}, label)
+        os.makedirs(os.path.join(self.releases, 'images'), exist_ok=True)
+        with open(os.path.join(self.releases, 'images', digest), 'wb') as f:
+            f.write(saved)
+        version = {'version': names or number, 'commit': 'c' * 40, 'kaijuflow': versionfile.IMAGE + '@sha256:' + digest,
+                   'altmount': 'ghcr.io/kipsilabs/altmount@sha256:' + 'b' * 64, 'later': 'é',
+                   **{part: versionfile.fingerprint(files[name]) for part, name in versionfile.PARTS.items()}}
+        files[versionfile.FILE] = json.dumps(version, ensure_ascii=False).encode() + b'\r\n'  # signed byte for byte, whatever it holds
+        for name, data in {**files, '.about': json.dumps({'name': f'App {number}', 'body': 'What changed', **about}).encode()}.items():
+            with open(os.path.join(folder, name), 'wb') as f:
+                f.write(data)
         return folder
+
+    def on(self, draft):
+        """The files on a draft."""
+        return sorted(n for n in os.listdir(draft) if not n.startswith('.'))
 
     def kept(self, number):
         return os.path.join(self.home, '.local', 'share', 'kaijuflow-signed', 'v' + number)
@@ -250,7 +300,7 @@ class VersionTest(SignCase):
             self.assertIn('ccccccc', said)
             self.assertTrue(self.right(draft, self.kept('0.1.1')))
             self.assertTrue(self.right(self.kept('0.1.1'), self.kept('0.1.1')))
-            self.assertEqual(sorted(os.listdir(draft)), ['.draft', versionfile.FILE])
+            self.assertEqual(self.on(draft), BUILT)
 
     def attach(self, number):
         """What `signversion.attach(number)`, the only way a kept signature gets on a draft, says: '' when it did it."""
@@ -272,7 +322,7 @@ class VersionTest(SignCase):
                 with open(os.path.join(self.kept('0.1.1'), 'tested.json'), 'w') as f:
                     f.write(record)
             self.assertIn('blank machine', self.attach('0.1.1'), record)
-            self.assertEqual(sorted(os.listdir(draft)), ['.draft', versionfile.FILE])
+            self.assertEqual(self.on(draft), BUILT)
         with open(os.path.join(self.kept('0.1.1'), 'tested.json'), 'w') as f:
             json.dump({'versionFile': right, 'passed': [], 'done': True}, f)
         self.assertEqual(self.attach('0.1.1'), '')
@@ -291,7 +341,7 @@ class VersionTest(SignCase):
         self.assertEqual(code, 1, said)
         self.assertIn('HTTP 502', said)
         self.assertNotIn('Nothing was changed', said)
-        self.assertEqual(sorted(os.listdir(draft)), ['.draft', versionfile.FILE])
+        self.assertEqual(self.on(draft), BUILT)
 
     def test_the_spare_key_signs_too(self):
         draft = self.release('0.1.1')
@@ -308,7 +358,7 @@ class VersionTest(SignCase):
         self.assertEqual(code, 1, said)
         self.assertIn('kf-sign 0.1.1 spare', said)
         self.assertFalse(os.path.exists(self.kept('0.1.1')))
-        self.assertEqual(sorted(os.listdir(draft)), ['.draft', versionfile.FILE])
+        self.assertEqual(self.on(draft), BUILT)
 
     def test_a_key_laptops_do_not_know_signs_nothing(self):
         self.release('0.1.1-test.1')
@@ -328,6 +378,82 @@ class VersionTest(SignCase):
             self.assertEqual(code, 1, said)
             self.assertIn(words, said)
             self.assertIn('Nothing was changed.', said)
+
+    def test_a_draft_with_an_old_or_private_word_is_refused_before_the_password(self):
+        """#754: in a file, in the title or the notes, anywhere in the image; and what could not be searched whole."""
+        for number, (draft, words) in enumerate((
+                ({'files': {'docker-compose.yml': b'# mothrawing'}}, 'docker-compose.yml:1: the old name'),
+                ({'files': {'more.txt': b'mw-x'}}, 'more.txt:1: a short one'),
+                ({'files': {'mothrawing.txt': b'x'}}, 'a file name'),
+                ({'assets': [{'name': 'a', 'label': 'mothrawing'}]}, "the files' names"),
+                ({'body': 'New: mothra wing'}, 'its notes:1: the old name'),
+                ({'body': 'by Josephine Bloggs'}, 'its notes:1: a private name'),
+                ({'name': 'mothrawing 1'}, 'its title:1: the old name'),
+                ({'image': {'app/dist/b.js': b'// mw-x'}}, 'app/dist/b.js:1: a short one'),
+                ({'image': {'usr/bin/x': b'mothrawing'}}, 'usr/bin/x:1: the old name'),
+                ({'label': 'mw-x'}, 'a short one')), 1):
+            with self.subTest(words):
+                version = f'0.2.{number}'
+                folder = self.release(version, **draft)
+                code, said = self.sign(version)  # nothing typed: no password was asked
+                self.assertEqual(code, 1, said)
+                self.assertIn(words, said)
+                self.assertIn('Nothing was changed.', said)
+                self.assertNotIn('password', said)
+                self.assertNotIn('Josephine', said)
+                self.assertNotIn(versionfile.FILE + '.sig', os.listdir(folder))
+                self.assertFalse(os.path.exists(self.kept(version)))
+
+    def test_a_draft_that_could_not_be_searched_whole_is_refused(self):
+        folder = self.release('0.2.0')
+        images = os.path.join(self.releases, 'images')
+        image = os.path.join(images, os.listdir(images)[0])
+        with open(image, 'rb') as f:
+            whole = f.read()
+        other = saved_image({'app/dist/a.js': b'another'})[1]
+        for what, saved, words in (('another image', other, 'not the whole image'), ('no image', b'', 'not the whole image'),
+                                   ('not in the registry', None, 'not found')):
+            with self.subTest(what):
+                os.remove(image) if saved is None else self.put(image, saved)
+                code, said = self.sign('0.2.0')
+                self.assertEqual(code, 1, said)
+                self.assertIn(words, said)
+        self.put(image, whole)
+        self.put(os.path.join(folder, 'rescue.py'), b'# swapped')
+        code, said = self.sign('0.2.0')
+        self.assertEqual(code, 1, said)
+        self.assertIn('rescue.py is not the one its Version file names', said)
+        self.put(os.path.join(folder, 'rescue.py'), b'# clean\n')
+        shutil.rmtree(os.path.join(self.home, 'kaijuflow-notes'))
+        code, said = self.sign('0.2.0')
+        self.assertEqual(code, 1, said)
+        self.assertIn('The search could not run', said)
+
+    def put(self, path, data):
+        with open(path, 'wb') as f:
+            f.write(data)
+
+    def test_notes_changed_after_the_signing_are_searched_before_the_signature_goes_on(self):
+        draft = self.release('0.2.0')
+        self.assertEqual(self.sign('0.2.0', typed=[MAIN])[0], 0)
+        with open(os.path.join(draft, versionfile.FILE), 'rb') as f:
+            self.put(os.path.join(self.kept('0.2.0'), 'tested.json'),
+                     json.dumps({'versionFile': versionfile.fingerprint(f.read()), 'passed': [], 'done': True}).encode())
+        self.put(os.path.join(draft, '.about'), b'{"name": "App", "body": "mothrawing"}')
+        self.assertIn('its notes:1: the old name', self.attach('0.2.0'))
+        self.assertEqual(self.on(draft), BUILT)
+        self.put(os.path.join(draft, '.about'), b'{"name": "App", "body": "clean"}')
+        self.assertEqual(self.attach('0.2.0'), '')
+
+    def test_a_session_searches_a_draft_before_the_owner_is_asked(self):
+        """`kf-sign search`: no terminal, no password, from inside Claude Code."""
+        self.release('0.2.0')
+        self.release('0.2.1', body='mothrawing')
+        for number, code, words in (('0.2.0', 0, 'Nothing old or private was found'), ('0.2.1', 1, 'its notes:1: the old name')):
+            r = subprocess.run([self.path('repo/tools/brain/kf-sign'), 'search', number], env={**self.env, 'CLAUDECODE': '1'},
+                               capture_output=True, text=True, start_new_session=True)
+            self.assertEqual(r.returncode, code, r)
+            self.assertIn(words, r.stdout + r.stderr)
 
     def test_a_missing_key_file_is_said_before_the_password(self):
         self.release('0.1.1')

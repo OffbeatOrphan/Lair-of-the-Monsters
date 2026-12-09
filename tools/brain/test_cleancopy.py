@@ -118,17 +118,28 @@ class FolderTest(CopyCase):
 
 class CommandTest(CopyCase):
     def test_a_copy_is_made_and_the_search_of_it_decides_the_exit(self):
-        """Today's app holds the old name until it is renamed; a missing source of the search is a find, so never exit 0."""
+        """No Version 9.9.9 is ready, and a missing source of the search is a find, so never exit 0."""
         home = os.path.join(self.top, 'home')
         stand_in_home(home)
-        run = [sys.executable, '-I', cleancopy.__file__, '0.2.0', '--folder', self.app]
+        run = [sys.executable, '-I', cleancopy.__file__, '9.9.9', '--folder', self.app]
         r = subprocess.run(run, capture_output=True, text=True, env={**os.environ, 'HOME': home})
         self.assertIn(f'Made {self.app} from', r.stdout, r.stderr)
-        self.assertEqual(r.returncode, 1 if 'the old app name' in r.stdout else 0)
+        self.assertEqual(r.returncode, 1)
+        for words in ('release/notes/9.9.9.md: the notes of this Version are not written', 'package.json: the number there is'):  # #754
+            self.assertIn(words, r.stdout)
         os.remove(os.path.join(home, cleansearch.PRIVATE_WORDS[2:]))
         r = subprocess.run(run, capture_output=True, text=True, env={**os.environ, 'HOME': home})
-        self.assertEqual((r.returncode, r.stdout.splitlines()[-1]), (1, '1 found'), r.stdout[-300:])
+        self.assertEqual((r.returncode, r.stdout.splitlines()[-1]), (1, '3 found'), r.stdout[-300:])
         self.assertIn('The search could not run: the list of private words', r.stdout)
+
+    def test_a_copy_with_its_notes_and_number_is_ready(self):
+        """As the publishing workflow asks for them (#754). A Test Version has its Version's."""
+        os.makedirs(os.path.join(self.app, 'release', 'notes'))
+        for name, text in (('package.json', '{"version": "0.2.0"}'), ('release/notes/0.2.0.md', 'New.\n'), ('release/notes/0.3.0.md', ' \n')):
+            with open(os.path.join(self.app, name), 'w') as f:
+                f.write(text)
+        self.assertEqual(cleancopy.not_ready(self.app, '0.2.0') + cleancopy.not_ready(self.app, '0.2.0-test.1'), [])
+        self.assertEqual(len(cleancopy.not_ready(self.app, '0.3.0')), 2)
 
 
 class ListsTest(unittest.TestCase):

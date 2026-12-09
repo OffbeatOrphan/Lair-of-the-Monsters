@@ -34,6 +34,29 @@ def stand_in_home(home):
             f.write(text)
 
 
+MADE_UP_LIST = '# made up\neverywhere | the old name | mothra~wing\nours | a short one | (?<![a-z0-9])mw[-_]\n'
+
+
+def stand_in_search(repo):
+    """The search in `repo`, a test's copy of the tools, with the made-up word list."""
+    for path in (*(f'tools/brain/{n}.py' for n in ('cleansearch', 'testbed', 'brainreport', 'common')), 'tests/integration/parity/steplines.py'):
+        os.makedirs(os.path.dirname(os.path.join(repo, path)), exist_ok=True)
+        shutil.copy(os.path.join(cleansearch.LAIR, path), os.path.join(repo, path))
+    with open(os.path.join(repo, 'tools/brain/clean-words.txt'), 'w') as f:
+        f.write(MADE_UP_LIST)
+
+
+def tar(files, mode='w'):
+    """A tar file holding {name: bytes}."""
+    out = io.BytesIO()
+    with tarfile.open(fileobj=out, mode=mode) as t:
+        for name, data in files.items():
+            info = tarfile.TarInfo(name)
+            info.size = len(data)
+            t.addfile(info, io.BytesIO(data))
+    return out.getvalue()
+
+
 class SearchCase(unittest.TestCase):
     made_up_list = True
 
@@ -43,7 +66,7 @@ class SearchCase(unittest.TestCase):
         self.home, self.app, self.list = (os.path.join(self.top, n) for n in ('home', 'app', 'words.txt'))
         stand_in_home(self.home)
         with open(self.list, 'w') as f:
-            f.write('# made up\neverywhere | the old name | mothra~wing\nours | a short one | (?<![a-z0-9])mw[-_]\n')
+            f.write(MADE_UP_LIST)
         for patch in (mock.patch.dict(os.environ, {'HOME': self.home}), mock.patch.object(cleansearch, 'WORDS', self.list if self.made_up_list else cleansearch.WORDS)):
             patch.start()
             self.addCleanup(patch.stop)
@@ -185,7 +208,7 @@ class FilesAndTextTest(SearchCase):
         for name, text in (('src/a.py', 'say("the owner", "is in")\n'), ('src/a.ts', "// 15 s (the owner's decision of 2026-12-06)"),
                            ('src/a.json', '{"apikey": "' + 'a' * 32 + '"}'), ('tests/a.json', '{"cast": ["Josephine Tey"]}'),
                            ('src/a.ts', '// Josephine Baker'), ('LICENSE', CREDIT),
-                           ('src/a.ts', 'mothra has a wing; amw-x'), ('a.bin', b'\0\x01mw-\x02\0')):
+                           ('src/a.ts', 'mothra has a wing; amw-x'), ('config.json', 'tar --no-same-owner && rm "a.tar.xz"'), ('a.bin', b'\0\x01mw-\x02\0')):
             with self.subTest(text):
                 self.assertEqual(self.found(name, text), [])
 
@@ -195,19 +218,12 @@ class FilesAndTextTest(SearchCase):
                 self.assertIn('the notes:1: the old name', ''.join(search(Text('the notes', text))))
 
     def test_a_word_inside_an_archive_is_found(self):
-        def tar(name, data, mode='w'):
-            out = io.BytesIO()
-            with tarfile.open(fileobj=out, mode=mode) as t:
-                info = tarfile.TarInfo(name)
-                info.size = len(data)
-                t.addfile(info, io.BytesIO(data))
-            return out.getvalue()
         zipped = io.BytesIO()
         with zipfile.ZipFile(zipped, 'w', zipfile.ZIP_DEFLATED) as z:
             z.writestr('a/b.txt', 'mothrawing ' * 9)
         word = b'mothrawing ' * 9
         for name, data in (('a.gz', gzip.compress(word)), ('a.bz2', bz2.compress(word)), ('a.xz', lzma.compress(word)), ('a.zip', zipped.getvalue()),
-                           ('image.tar', tar('blobs/1', tar('app/a.js', word, 'w:gz'))), ('layer', gzip.compress(tar('app/mothrawing', b'x')))):
+                           ('image.tar', tar({'blobs/1': tar({'app/a.js': word}, 'w:gz')})), ('layer', gzip.compress(tar({'app/mothrawing': b'x'})))):
             with self.subTest(name):
                 self.assertTrue(any('the old name' in f for f in self.found(name, data)))
         self.one(self.found('a.gz', gzip.compress(word)[:-12]), 'a.gz: could not be looked into')
@@ -218,6 +234,10 @@ class FilesAndTextTest(SearchCase):
         self.assertEqual(self.found('app/node_modules/x/a.js', theirs, ['app/node_modules/*']), [])
         for text in ('mothrawing', 'Josephine Bloggs', KEY):
             self.assertEqual(len(self.found('app/node_modules/x/a.js', text, ['app/node_modules/*'])), 1)
+        for mode in ('w', 'w:gz'):  # a saved image's layer holds theirs and ours: the files in it decide, not its bytes as a whole (#754)
+            with self.subTest(mode):
+                self.assertEqual(self.found('blobs/1', tar({'usr/bin/x': theirs.encode()}, mode), ['usr/*']), [])
+                self.assertEqual(len(self.found('blobs/1', tar({'app/dist/a.js': theirs.encode()}, mode), ['usr/*'])), 4)
 
 
 class CannotRunTest(SearchCase):
