@@ -22,7 +22,7 @@ import sys
 import tempfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # python3 -I leaves it off sys.path
-import versionfile  # noqa: E402  (the Version file's format, its one home; brainrun.py's too)
+import versionfile  # noqa: E402  (the Version file's format, its one home)
 
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
 IMAGE = versionfile.IMAGE  # where a Version's Codename Kaiju image is pushed
@@ -96,7 +96,7 @@ def refuse_without_keys(root):
     keys = runpy.run_path(path)['KEYS'] if os.path.isfile(path) else ()
     if len(set(keys)) < 2 or not all(map(is_public_key, keys)):
         raise Refused(f"the owner's main and spare key are not both in {RESCUE} (KEYS), so a laptop with this Version could "
-                      'never check the next one. The owner makes them with kf-sign (DEVELOPING.md, "The owner\'s '
+                      'never check the next one. The owner makes them first (DEVELOPING.md, "The owner\'s '
                       'signature"); put their public lines in with a pull request first.')
 
 

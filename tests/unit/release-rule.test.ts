@@ -1,4 +1,4 @@
-// The Release rule's shared table (tests/fixtures/release-rule/table.tsv): the same table tools/brain/quickcheck.py's
+// The Release rule's shared table (tests/fixtures/release-rule/table.tsv): the same table the quick check's
 // copy is tested against, so the two cannot drift apart.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

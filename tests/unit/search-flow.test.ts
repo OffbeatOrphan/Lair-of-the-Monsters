@@ -1,7 +1,7 @@
 // Search Flow (#282, spec #279; GLOSSARY: Search Flow): the loose rule (the inherited isTextSearchMatch) decides what
 // stays in a title's list, the strict rule (the quick check's right-title rule, ported) only sorts: a Source that
 // passes strict is sure, one the loose rule keeps alone is maybe. Both copies of the strict rule (this one and
-// tools/brain/quickcheck.py's) are tested on one shared table of real release names, tests/fixtures/release-names/.
+// the quick check's) are tested on one shared table of real release names, tests/fixtures/release-names/.
 // Run: npm run test:unit
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

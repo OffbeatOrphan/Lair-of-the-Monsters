@@ -1215,11 +1215,11 @@ export const playTimeScenarios = [
     },
   },
   {
-    // The brain tools read a visit from Codename Kaiju's step lines only (tools/brain/docs/formats.md), from its list request
+    // The brain tools read a visit from Codename Kaiju's step lines only, from its list request
     // on: one play_check line per Source the Play entry checked, the dead one too, and one `played` line when the press serves the
     // Source's video; the other healthy Source it checked is never prepared (#192). The real reader
     // (steplines.read_play) reads them. The scenario's lines go out in its result (`capture`); scrubbed, they are
-    // tools/brain/fixtures/2026-11-23-step-lines/*-best-dead-first.txt (captured before #340), which the brain tests read.
+    // *-best-dead-first.txt (captured before #340), which the brain tests read.
     id: 'play-entry-press-log-lines-the-brain-tools-read',
     async run(w) {
       const { id, sources } = offerMovie(w, [{ tag: 'log-dead', kind: 'dead' }, { tag: 'log-ok' }, { tag: 'log-backup' }]);
@@ -1290,7 +1290,7 @@ export const playTimeScenarios = [
     // A refusal during a Head start (#206): AltMount refuses the first healthy Source before the press, so the
     // Head start prepares the next one, and the press plays it with no new import. The Head start writes a play_failed
     // line for the refused Source, so the brain tools name it the top pick and count a Regeneration, as for a press-started
-    // The Play entry. Scrubbed, the lines are tools/brain/fixtures/2026-11-23-step-lines/*-head-start-refused-first.txt.
+    // The Play entry. Scrubbed, the lines are *-head-start-refused-first.txt.
     id: 'head-start-refusal-log-lines-the-brain-tools-read',
     async run(w) {
       const { id, sources } = offerMovie(w, [{ tag: 'hsr-refused', kind: 'rejected' }, { tag: 'hsr-ok' }, { tag: 'hsr-other' }]);
@@ -1313,7 +1313,7 @@ export const playTimeScenarios = [
     // A failed press of the Play entry: its one Source is checked healthy, but AltMount answers 400 at the first byte, so the
     // press shows the failure video. The brain tools read the top pick and why it failed from the play_failed line,
     // in Codename Kaiju's words without the file path. Scrubbed, the lines are
-    // tools/brain/fixtures/2026-11-23-step-lines/*-best-first-byte-failed.txt.
+    // *-best-first-byte-failed.txt.
     id: 'failed-play-entry-press-log-lines-the-brain-tools-read',
     async run(w) {
       const { id, sources } = offerMovie(w, [{ tag: 'fbf-400', kind: 'first-byte-400' }]);

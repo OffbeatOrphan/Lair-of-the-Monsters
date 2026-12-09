@@ -855,7 +855,7 @@ const scenarios = [
     }),
   },
   {
-    // #388: the allowance (tools/brain/docs/rules.md, quickcheck.SEARCHES_OF_A_TITLE) charges a title the name queries
+    // #388: the allowance charges a title the name queries
     // of the title that asks most: an anime episode past its first season, with 3 other names and a cour of its own,
     // that nothing is found for. Attack on Titan S04E19 (77 + 1 counted straight through, episode 3 of "The Final Season
     // Part 2"), asked by name: in its season and counted straight through by its main name and 3 other names (8), by its

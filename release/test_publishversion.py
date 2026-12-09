@@ -406,7 +406,7 @@ class DraftTest(PublishCase):
 
     def test_the_repos_own_compose_file_makes_one_with_its_altmount(self):
         """The real docker-compose.yml: a change the script cannot follow fails here, not in the owner's run. Its AltMount
-        is the one the test copy runs: tools/brain/test_image.py holds the two files to each other."""
+        is the one the test copy runs: another test holds the two files to each other."""
         with open(os.path.join(HERE, '..', 'docker-compose.yml')) as f:
             development = f.read()
         self.repo.write('docker-compose.yml', development)

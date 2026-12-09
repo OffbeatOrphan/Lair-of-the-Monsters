@@ -7,7 +7,6 @@
  * Lines never carry URLs or keys: callers pass names and numbers only.
  * The dev switch (#280, the `devDiagnostics` setting, off in a release): with it on, every line ends with `dev: true`,
  * and diagnostic lines and fields are written only while `devSwitchOn()`; with it off, the lines are exactly a release's.
- * Format reference: the "Step lines" section of tools/brain/README.md.
  */
 import { AsyncLocalStorage } from 'node:async_hooks';
 

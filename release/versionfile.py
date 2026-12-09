@@ -4,7 +4,7 @@ since #575 also the Release's other files by fingerprint (PARTS) and where to lo
 Programs already on laptops read it, so its fields' meaning never changes: a later Version only adds (spec #574).
 
 The publishing workflow writes it (`publishversion.py draft`) and reads it back to publish (`publishversion.py publish`);
-a check on a Version reads it (`brainrun.py --version`), so do the install and
+a check on a Version reads it (`--version`), so do the install and
 the Updater (`installer/codename_kaiju.py`, `installer/rescue.py`, ADR 0017). Standard library only:
 `publishversion.py` imports it on GitHub's runner too.
 """

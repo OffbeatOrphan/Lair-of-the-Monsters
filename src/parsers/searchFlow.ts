@@ -3,7 +3,7 @@
  *
  * - The loose rule, the inherited `isTextSearchMatch`, decides what stays: the searchers drop what neither it nor the
  *   strict rule fits (`nameKeeps`, #285), so a release the strict rule passes is never dropped.
- * - The strict rule, ported from the quick check's right-title rule (`tools/brain/quickcheck.py`, `right_title`,
+ * - The strict rule, ported from the quick check's right-title rule (`right_title`,
  *   #278), only sorts, never removes: a Source that passes it is **sure**, one only the loose rule keeps is **maybe**.
  *   Results found by ID (which no name rule drops) are marked the same way.
  * - the Play entry's Walk tries sure Sources before maybe ones (`sureFirst`, run by `playEntryFromCandidates`).
@@ -251,7 +251,7 @@ export function mainName(name: string): string {
   return name.split(/:\s| - /)[0].trim();
 }
 
-// The Clue's own patterns (tools/brain/clues.py, EPISODE, YEAR, TAG_WORDS, FILLER): an episode, season or part marker,
+// The Clue's own patterns (EPISODE, YEAR, TAG_WORDS, FILLER): an episode, season or part marker,
 // a year, the words where a release name's own words end and its tags begin, and the words a film's release may add.
 const EPISODE_MARK = /(?<![A-Za-z0-9])(?:S\d{1,2}[ ._-]*E\d{1,4}|S\d{1,2}|E\d{2,4}|ep\.?[ ._-]*\d+|episode|season|\d{1,2}x\d{2,3})(?![A-Za-z0-9])|\s-\s\d{1,4}(?=\s|$|\[|\()/gi;
 const ANY_YEAR = /(?<![A-Za-z0-9])((?:19|20)\d\d)(?![A-Za-z0-9])/g;

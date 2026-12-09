@@ -24,7 +24,7 @@ export const PLAYING_FILE = path.join(path.dirname(CONFIG_FILE), 'playing');
 
 export interface ConfigData {
   /**
-   * The dev switch (#280, spec #279): off by default, on in the test copies only (tools/brain/expected-settings.json).
+   * The dev switch (#280, spec #279): off by default, on in the test copies only.
    * Every diagnostic line and field goes behind it; with it off, Codename Kaiju logs exactly what a release logs.
    */
   devDiagnostics?: boolean;
@@ -108,7 +108,7 @@ function loadConfigFile(): ConfigData {
 // Save config to file (atomic: write to .tmp, then rename). The .tmp name is per process: the unit test files run in
 // parallel processes on one config file, and a shared name let one process rename another's .tmp away (ENOENT, #258).
 // The save keeps the owner of the file it replaces (#261): a root test container otherwise left the test copy's
-// config.json root-owned, and testbed.py apply (user brain) could no longer write it.
+// config.json root-owned, and a tool run by its user could no longer write it.
 export function saveConfigFile(data: ConfigData): void {
   const tmpFile = `${CONFIG_FILE}.${process.pid}.tmp`;
   try {

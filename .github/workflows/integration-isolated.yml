@@ -1,9 +1,8 @@
 name: Big app test
 # The integration suites (tests/integration): a pretend Codename Kaiju, clicked through and played. Every PR to main and push to
 # main, plus on demand. A change to only notes, rules or brain tools passes without running them (scripts/big-test.mjs, #514).
-# main's lock (branch protection) asks for each lane by its name: change the lanes or the name there too
-# (docs/agents/testing.md). No job waits for another (`needs`): GitHub lists a waiting job late, and prwatch.py knows to
-# wait for it only when main's lock names it.
+# main's lock (branch protection) asks for each lane by its name: change the lanes or the name there too.
+# No job waits for another (`needs`): GitHub lists a waiting job late.
 on:
   pull_request:
     branches: [main]
