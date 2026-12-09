@@ -38,6 +38,7 @@ import prwatch  # noqa: E402
 TESTS = ('check', 'test:a4', 'test:integration')  # npm run <test>; with no suite named, test:integration runs them all
 RULES_ONLY = ('check:rules',)  # the brain tools' tests (the rules check among them) and the upstream guard
 # The pages no test reads but RULES_ONLY's: here, as the app's copy of scripts/big-test.mjs names none of the Lair's.
+# Known limit (#790's review): nothing stops a later test outside tools/brain from reading one of them; add it here then.
 ONLY_THE_RULES_CHECK_READS = re.compile(r'(CLAUDE|GLOSSARY)\.md|(docs/agents|docs/adr|tools/brain/docs)/[^/]+\.md')
 STATE = os.path.expanduser('~/.local/share/kf-run')
 LOGS = os.path.join(STATE, 'merge')
@@ -113,7 +114,8 @@ def merged(pr, answer, base, folder):
 
 
 def tests_for(base, commit):
-    """The tests that `commit` needs. main's own copy of the list says it, so a change to the list never excuses itself."""
+    """The tests that `commit` needs. The short path's pages are this file's list; for the rest, main's own copy of
+    scripts/big-test.mjs says it, so a change to that list never excuses itself."""
     diff = subprocess.run(['git', 'diff', '--name-only', '--no-renames', '-z', base, commit, '--'], capture_output=True)
     paths = [p for p in diff.stdout.decode(errors='replace').split('\0') if p]
     if not diff.returncode and paths and all(ONLY_THE_RULES_CHECK_READS.fullmatch(p) for p in paths):
@@ -133,7 +135,8 @@ def failed(test, commit, folder):
         print(said, flush=True)
         return None
     with open(log, 'w') as out:
-        for what, command in (('npm ci', ['npm', 'ci']), ('npm --prefix ui ci', ['npm', '--prefix', 'ui', 'ci']),
+        ui = [] if test in RULES_ONLY else [('npm --prefix ui ci', ['npm', '--prefix', 'ui', 'ci'])]  # the rules check reads no UI
+        for what, command in (('npm ci', ['npm', 'ci']), *ui,
                               (f'npm run {test}', [os.path.join(HERE, 'kf-suite-lock'), f'npm run {test}'])):
             code = subprocess.run(command, cwd=folder, stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT).returncode
             if code:

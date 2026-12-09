@@ -180,6 +180,8 @@ class MergeTest(unittest.TestCase):
                 self.git('push', '-qf', 'origin', f'{sha}:refs/pull/12/head')
                 self.assertEqual(self.merge(), 0, self.out)
                 self.assertEqual(self.ran_tests(), tests)
+                ui = [what for sha, what in self.ran() if 'ui' in what.split()]
+                self.assertEqual(bool(ui), tests != ['run check:rules'], ui)  # the short path never installs the UI's packages
                 os.remove(f'{self.home}/npm.log')
         self.assertIn('MERGED', self.out)
 
