@@ -75,12 +75,21 @@ class GhError(Exception):
     pass
 
 
+def _partial(out):
+    """Whether gh's output is a GraphQL answer with data beside some errors: gh exits 1 for those, but a token that may not
+    read one field (a check suite, 2026-12-09) leaves null there and the rest of the answer is good."""
+    try:
+        return bool(json.loads(out).get('data'))
+    except (ValueError, AttributeError):
+        return False
+
+
 def gh(args, timeout=60):
     try:
         done = subprocess.run(['gh', *args], capture_output=True, text=True, timeout=timeout, cwd=REPO_DIR)
     except (OSError, subprocess.TimeoutExpired) as ex:
         raise GhError(str(ex)) from ex
-    if done.returncode:
+    if done.returncode and not _partial(done.stdout):
         raise GhError((done.stderr or done.stdout).strip()[:200] or f'gh exited {done.returncode}')
     return done.stdout
 
