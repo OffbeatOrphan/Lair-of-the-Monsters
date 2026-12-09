@@ -1,0 +1,190 @@
+"""Tests for kf-merge (#756): real git against a folder that stands in for GitHub, the real kf-suite-lock, made-up gh and npm.
+    python3 -I -m unittest discover -s tools/brain -p 'test_kf_merge.py'
+"""
+import json
+import os
+import shutil
+import subprocess
+import tempfile
+import unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+# The PR's newest commit and main's are read from the stand-in GitHub at every look, as the real one would say them.
+GH = '''#!/usr/bin/env python3
+import json, os, subprocess, sys
+home, args = os.environ['HOME'], sys.argv[1:]
+if os.path.exists(home + '/gh-down'):
+    sys.exit('error connecting to api.github.com')
+say = json.load(open(home + '/pr.json'))
+head = subprocess.run(['git', '-C', home + '/github.git', 'rev-parse', 'refs/pull/12/head'], capture_output=True, text=True).stdout.strip()
+if args[:2] == ['repo', 'view']:
+    print(json.dumps({'isPrivate': say['private']}))
+elif args[:2] == ['pr', 'view']:
+    print(json.dumps(dict(say['pr'], headRefOid=head, changedFiles=len(say['files']))))
+elif args[0] == 'api' and '/pulls/12/files' in args[-1]:
+    print(json.dumps([[{'filename': f} for f in say['files']]]))
+else:
+    sys.exit(f'gh stand-in: {args}')
+'''
+# `npm run <test>` fails where the commit holds a file red-<test>; $HOME/during runs while the tests do.
+NPM = '''#!/bin/sh
+echo "$(git rev-parse HEAD) $*" >> "$HOME/npm.log"
+[ "$1" = run ] || exit 0
+[ ! -f "$HOME/during" ] || [ "$2" != test:a4 ] || sh "$HOME/during" || exit 9
+[ ! -f "red-$(echo "$2" | tr : -)" ] || { echo "not ok 3 - $2 broke"; exit 1; }
+'''
+SYSTEMD_RUN = '#!/bin/sh\nwhile [ "$1" != bash ]; do shift; done\nexec "$@"\n'
+TESTS = ['run check', 'run test:a4', 'run test:integration']
+
+
+class MergeTest(unittest.TestCase):
+    def setUp(self):
+        self.home = tempfile.mkdtemp(prefix='kf-merge-')
+        self.addCleanup(shutil.rmtree, self.home, True)
+        os.makedirs(f'{self.home}/bin')
+        for name, text in (('gh', GH), ('npm', NPM), ('systemd-run', SYSTEMD_RUN), ('journalctl', '#!/bin/sh\n')):
+            with open(f'{self.home}/bin/{name}', 'w') as f:
+                f.write(text)
+            os.chmod(f'{self.home}/bin/{name}', 0o755)
+        self.env = {k: v for k, v in os.environ.items() if not k.startswith('GIT_')}
+        self.env.update(HOME=self.home, PATH=f'{self.home}/bin:{os.environ["PATH"]}', GIT_CONFIG_NOSYSTEM='1')
+        self.github, self.repo = f'{self.home}/github.git', f'{self.home}/code/app'
+        self.git('config', '--global', 'user.name', 'T', cwd=self.home)
+        self.git('config', '--global', 'user.email', 't@example.invalid', cwd=self.home)
+        self.git('init', '-q', '--bare', '-b', 'main', self.github, cwd=self.home)
+        self.git('init', '-q', '-b', 'main', self.repo, cwd=self.home)
+        self.git('remote', 'add', 'origin', self.github)
+        self.main = self.commit('app.txt')
+        self.git('push', '-q', 'origin', 'main')
+        self.git('switch', '-q', '-c', 'fix-9')
+        self.head = self.push_pr('fix.txt')
+        self.say = {'private': True, 'files': ['docs/fix.md'],
+                    'pr': {'state': 'OPEN', 'isDraft': False, 'baseRefName': 'main', 'headRefName': 'fix-9', 'title': 'Fix the lamp'}}
+
+    def git(self, *args, cwd=None):
+        return subprocess.run(['git', *args], cwd=cwd or self.repo, env=self.env, check=True, capture_output=True, text=True).stdout.strip()
+
+    def commit(self, name, text='x\n'):
+        with open(f'{self.repo}/{name}', 'w') as f:
+            f.write(text)
+        self.git('add', '-A')
+        self.git('commit', '-q', '-m', f'Add {name}')
+        return self.git('rev-parse', 'HEAD')
+
+    def push_pr(self, name, text='x\n'):
+        sha = self.commit(name, text)
+        self.git('push', '-q', 'origin', 'HEAD:refs/heads/fix-9', 'HEAD:refs/pull/12/head')
+        return sha
+
+    def on_github(self, ref='refs/heads/main'):
+        return self.git('rev-parse', ref, cwd=self.github)
+
+    def ran(self):
+        try:
+            with open(f'{self.home}/npm.log') as f:
+                return [line.split(' ', 1) for line in f.read().splitlines()]
+        except FileNotFoundError:
+            return []
+
+    def during(self, script):
+        with open(f'{self.home}/during', 'w') as f:
+            f.write(script)
+
+    def merge(self, *args):
+        with open(f'{self.home}/pr.json', 'w') as f:
+            json.dump(self.say, f)
+        done = subprocess.run([f'{HERE}/kf-merge', *(args or ['12'])], cwd=self.repo, env=self.env, capture_output=True, text=True, timeout=120)
+        self.out = done.stdout + done.stderr
+        return done.returncode
+
+    def refused(self, code, *words, tested=False):
+        """Not merged, and said why; `tested`: the tests did run."""
+        before = self.on_github()
+        self.assertEqual(self.merge(), code, self.out)
+        self.assertEqual(self.on_github(), before)
+        self.assertNotIn('MERGED', self.out.replace('NOT MERGED', ''))
+        for word in ('NOT MERGED', *words):
+            self.assertIn(word, self.out)
+        self.assertEqual(bool(self.ran()), tested, self.ran())
+        self.assertEqual(len(self.git('worktree', 'list').splitlines()), 1)
+
+    def test_the_commit_that_passed_every_test_is_the_one_on_main(self):
+        self.assertEqual(self.merge(), 0, self.out)
+        now = self.on_github()
+        self.assertEqual(self.git('rev-list', '--parents', '-n1', now, cwd=self.github).split(), [now, self.main, self.head])
+        self.assertEqual(sorted(what for sha, what in self.ran() if what.startswith('run')), TESTS)
+        self.assertEqual({sha for sha, what in self.ran()}, {now})
+        self.assertIn(f'PR #12 MERGED at {now[:7]}', self.out)
+        self.assertIn('Merge pull request #12', self.git('log', '-1', '--format=%s', now, cwd=self.github))
+        self.assertEqual(len(self.git('worktree', 'list').splitlines()), 1)  # its folders are gone again
+
+    def test_a_commit_with_a_failing_test_is_not_merged(self):
+        for test in ('check', 'test-a4', 'test-integration'):
+            with self.subTest(test):
+                self.push_pr(f'red-{test}')
+                self.refused(1, f"npm run {test.replace('-', ':')} failed", tested=True)
+                with open(f'{self.home}/.local/share/kf-run/merge/{test}.log') as f:
+                    self.assertIn('broke', f.read())
+                self.git('rm', '-q', f'red-{test}')
+
+    def test_a_test_that_fails_only_with_mains_newest_change_stops_it(self):
+        self.git('switch', '-q', 'main')
+        self.commit('red-check')
+        self.git('push', '-q', 'origin', 'main')
+        self.refused(1, 'npm run check failed', tested=True)
+
+    def test_a_pull_request_changed_after_its_tests_is_not_merged(self):
+        self.during(f'cd {self.repo} && echo y > late.txt && git add late.txt && git commit -q -m late && git push -q origin HEAD:refs/pull/12/head')
+        self.refused(1, 'changed after its tests', self.head[:7], tested=True)
+
+    def test_main_changed_after_the_tests(self):
+        late = self.git('commit-tree', '-p', self.main, '-m', 'late', f'{self.main}^{{tree}}')
+        self.during(f'cd {self.repo} && git push -q origin {late}:refs/heads/main')
+        self.assertEqual(self.merge(), 1, self.out)
+        self.assertEqual(self.on_github(), late)
+        self.assertIn('NOT MERGED: main changed after the tests', self.out)
+
+    def test_tested_files_that_changed_meanwhile(self):
+        for change in ('echo y >> app.txt', 'echo y > new.txt', 'git commit -q --allow-empty -m other'):
+            with self.subTest(change):
+                self.during(change)
+                self.refused(1, 'no longer holds just the tested commit', tested=True)
+
+    def test_what_is_not_ready_is_not_even_tested(self):
+        for change, code, why in (({'isDraft': True}, 1, 'draft'), ({'state': 'MERGED'}, 1, 'merged, not open'),
+                                  ({'baseRefName': 'spec-9'}, 1, 'for spec-9')):
+            with self.subTest(why):
+                was = self.say['pr']
+                self.say['pr'] = {**was, **change}
+                self.refused(code, why)
+                self.say['pr'] = was
+
+    def test_a_change_to_playing_needs_its_quick_check_first(self):
+        self.say['files'] = ['src/play/walk.ts']
+        self.refused(1, 'needs a quick check first', 'src/play/walk.ts')
+
+    def test_a_clash_with_main(self):
+        self.push_pr('app.txt', 'mine\n')
+        self.git('switch', '-q', 'main')
+        self.commit('app.txt', 'theirs\n')
+        self.git('push', '-q', 'origin', 'main')
+        self.refused(1, 'does not merge with main', 'app.txt')
+
+    def test_only_for_a_private_repo_and_never_when_github_does_not_answer(self):
+        self.say['private'] = False
+        self.refused(2, 'public', 'prwatch.py 12')
+        open(f'{self.home}/gh-down', 'w').close()
+        self.refused(2, 'cannot tell')
+
+    def test_a_killed_merges_folders_are_not_in_the_way(self):
+        left = f'{self.home}/code/KF-merge/test-a4'
+        self.git('worktree', 'add', '-q', '--detach', left, self.main)
+        open(f'{left}/red-test-a4', 'w').close()
+        self.assertEqual(self.merge(), 0, self.out)
+
+    def test_no_number_no_merge(self):
+        self.assertEqual((self.merge('fix-9'), self.ran()), (2, []))
+
+
+if __name__ == '__main__':
+    unittest.main()
