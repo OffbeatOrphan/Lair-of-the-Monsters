@@ -159,6 +159,21 @@ class Move(unittest.TestCase):
                                                'kaijuflow-helper.service'), stopped, 'the helper first: it could start it again')
         self.assertEqual(self.read(self.old, 'config', 'config.json'), '{"login": "kept"}\n', 'the old copy keeps its own')
 
+    def test_the_new_installer_keeps_the_old_port_so_the_tv_link_stays(self):
+        shutil.rmtree(self.old)
+        self.laptop.containers.clear()
+        self.laptop.install_old(port=1338)
+        self.assertEqual(self.main('move')[0], 0)
+        self.assertEqual(codename_kaiju.kept_port(self.new), 1338)
+        self.assertTrue(any(os.path.isdir(os.path.join(self.new, d)) for d in codename_kaiju.SETTINGS),
+                        'the Installer takes it for a put-back, which keeps the port')
+
+    def test_altmount_keeps_its_secret_under_the_new_name(self):
+        self.assertEqual(self.main('move')[0], 0)
+        self.assertEqual(self.read(self.new, 'altmount', '.codename-kaiju-jwt-secret'), 'secret\n')
+        self.assertFalse(os.path.exists(os.path.join(self.new, 'altmount', '.kaijuflow-jwt-secret')))
+        self.assertEqual(self.read(self.old, 'altmount', '.kaijuflow-jwt-secret'), 'secret\n')
+
 
 if __name__ == '__main__':
     unittest.main()

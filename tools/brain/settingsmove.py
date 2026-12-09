@@ -166,11 +166,44 @@ def systemctl(laptop, copy, verb, *units):
 def move(laptop):
     owner = owner_behind_sudo(laptop)
     old, new = owner.folder(OLD), owner.folder(NEW)
+    port = port_of(old, OLD)
     turn_off(laptop, OLD)
     make_folder(owner, new)
     for name in SETTINGS:
         copy(laptop, os.path.join(old, name), new, name)
     print(f'Copied {" and ".join(SETTINGS)} from {old} to {new}')
+    if not installed(laptop, owner, NEW):
+        write_env(owner, new, port)
+
+
+def port_of(folder, copy):
+    """The port in a copy's .env, as its Installer wrote it."""
+    try:
+        with open(os.path.join(folder, '.env')) as f:
+            found = re.search(rf'^{copy.port_name}=(\d{{1,5}})\s*$', f.read(), re.M)
+    except OSError:
+        found = None
+    if not found:
+        raise Stop(f'{folder}/.env names no {copy.port_name}: is {copy.name} installed there?')
+    return int(found.group(1))
+
+
+def installed(laptop, owner, copy):
+    """Its folder has its compose file, and its helper is set up."""
+    return os.path.isfile(os.path.join(owner.folder(copy), COMPOSE_FILE)) and \
+        os.path.exists(os.path.join(laptop.system_path(UNIT_PLACE), copy.helper))
+
+
+def write_env(owner, folder, port):
+    """The folder's own values in the form Codename Kaiju's Installer writes them, the port under its new name: the
+    Installer keeps that port (its put-back, #570), so the TV's link stays as it was."""
+    path = os.path.join(folder, '.env')
+    with open(path + '.new', 'w') as f:
+        f.write("# Codename Kaiju's own values for this folder, read by docker-compose.yml (written by the settings' move).\n"
+                f'{NEW.port_name}={port}\nCODENAME_KAIJU_UID={owner.uid}\nCODENAME_KAIJU_GID={owner.gid}\n')
+    os.chown(path + '.new', owner.uid, owner.gid)
+    os.replace(path + '.new', path)
+    print(f'{NEW.name} will keep port {port}, so the TV\'s link stays')
 
 
 def make_folder(owner, folder):
@@ -191,6 +224,9 @@ def copy(laptop, source, folder, name):
     code, out, errors = laptop.run(['cp', '-a', '--', source, beside])
     if code != 0:
         raise Stop(f'{source} was not copied: {errors.strip() or out.strip()}')
+    secret = os.path.join(beside, OLD.secret)
+    if os.path.isfile(secret) and not os.path.islink(secret):  # AltMount's, kept under the name the new compose file reads
+        os.rename(secret, os.path.join(beside, NEW.secret))
     os.rename(beside, os.path.join(folder, name))
 
 
