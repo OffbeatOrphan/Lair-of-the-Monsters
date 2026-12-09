@@ -83,8 +83,8 @@ def tested(folder):
     return (commit, tree) if commit and tree else None
 
 
-def kept_pass(tree, command):
-    """The newest result of the tree and command, as a dict, when it is a pass."""
+def kept(tree, command):
+    """The newest result of the tree and command, pass or fail, as a dict; None when it was never kept."""
     home, name = place(tree, command)
     try:
         with open(os.path.join(home, f'{name}.tsv')) as f:
@@ -92,7 +92,13 @@ def kept_pass(tree, command):
     except FileNotFoundError:
         return None
     rows = [r for r in rows if r.get('command') == key(command)]  # a hash's twin is no answer
-    return rows[-1] if rows and rows[-1]['code'] == '0' else None
+    return rows[-1] if rows else None
+
+
+def kept_pass(tree, command):
+    """The newest result of the tree and command, as a dict, when it is a pass."""
+    got = kept(tree, command)
+    return got if got and got['code'] == '0' else None
 
 
 def answer(folder, command):
