@@ -36,7 +36,7 @@ class GitHub(ThreadingHTTPServer):
     def __init__(self):
         super().__init__(('127.0.0.1', 0), Answer)
         self.url = f'http://127.0.0.1:{self.server_port}'
-        self.pages, self.down, self.asked = {}, {}, []
+        self.pages, self.down, self.asked, self.moved = {}, {}, [], {}
 
     def page(self, path, what, **headers):
         self.pages[path] = (what, headers)
@@ -46,6 +46,11 @@ class Answer(BaseHTTPRequestHandler):
     def do_GET(self):
         path, _, query = self.path.partition('?')
         self.server.asked.append((path, self.headers.get('Authorization')))
+        if path in self.server.moved:
+            self.send_response(302)
+            self.send_header('Location', self.server.moved[path])
+            self.send_header('Content-Length', '0')
+            return self.end_headers()
         status = self.server.down.get(path, 200 if path in self.server.pages else 404)
         what, headers = self.server.pages.get(path, ({'message': 'Not Found'}, {})) if status == 200 else ({'message': 'no'}, {})
         self.send_response(status)
@@ -263,6 +268,35 @@ class SaveTest(World):
         sent = {path for path, auth in self.github.asked if auth and TOKEN in auth}
         self.assertTrue(sent)
         self.assertTrue(all(p.startswith(('/repos/', '/users/')) for p in sent), sent)
+
+    def test_each_releases_files_are_saved_and_match_githubs_fingerprints(self):
+        self.save()
+        with open(self.at('releases', 'v0.1.0', 'install.sh'), 'rb') as f:
+            self.assertEqual(f.read(), self.asset)
+        self.assertEqual(self.saved_json('releases.json')[0]['body'], 'The notes')
+        self.assertNotIn(('/dl/v0.1.0/install.sh', f'Bearer {TOKEN}'), self.github.asked)
+
+    def test_a_release_file_unlike_githubs_fingerprint_or_without_one_is_said(self):
+        assets = self.github.pages[f'{R}/releases'][0][0]['assets']
+        assets[0]['digest'] = sha(b'something else')
+        assets.append({'name': 'notes.txt', 'size': 3, 'digest': None, 'browser_download_url': f'{self.github.url}/dl/v0.1.0/notes.txt'})
+        self.github.page('/dl/v0.1.0/notes.txt', b'abc')
+        code, said = self.run_it('save', '--to', self.saved)
+        self.assertEqual(code, 1)
+        self.assertIn('install.sh', said)
+        self.assertIn('notes.txt', said)
+
+    def test_a_drafts_files_are_said_not_saved(self):
+        self.github.pages[f'{R}/releases'][0][0]['draft'] = True
+        code, said = self.run_it('save', '--to', self.saved)
+        self.assertEqual(code, 1)
+        self.assertIn('draft', said)
+
+    def test_the_login_does_not_follow_a_redirect_to_another_host(self):
+        self.github.moved[f'{R}/labels'] = f'http://localhost:{self.github.server_port}/elsewhere'
+        self.github.page('/elsewhere', [])
+        self.save()
+        self.assertIn(('/elsewhere', None), self.github.asked)
 
     def test_the_saved_folder_is_the_owners_alone(self):
         self.save()

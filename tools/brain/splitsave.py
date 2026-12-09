@@ -26,6 +26,7 @@ import sys
 import tempfile
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -74,13 +75,26 @@ def login():
     return _login[0]
 
 
-def fetch(address, headers=None):
-    """(bytes, the response's headers), the login only when the address is the API's."""
+class _KeepLoginHome(urllib.request.HTTPRedirectHandler):
+    """A redirect to another host goes there without the login (urllib would send it along)."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        new = super().redirect_request(req, fp, code, msg, headers, newurl)
+        if new is not None and urllib.parse.urlsplit(newurl).netloc != urllib.parse.urlsplit(req.full_url).netloc:
+            new.remove_header('Authorization')
+        return new
+
+
+_open = urllib.request.build_opener(_KeepLoginHome).open
+
+
+def fetch(address, headers=None, with_login=False):
+    """(bytes, the response's headers). The login goes only with the API's questions (`with_login`), never to another host."""
     headers = {'User-Agent': 'splitsave', **(headers or {})}
-    if address.startswith(API + '/'):
+    if with_login:
         headers['Authorization'] = f'Bearer {login()}'
     try:
-        with urllib.request.urlopen(urllib.request.Request(address, headers=headers), timeout=600) as r:
+        with _open(urllib.request.Request(address, headers=headers), timeout=600) as r:
             return r.read(), r.headers
     except urllib.error.HTTPError as e:
         e.close()
@@ -93,7 +107,7 @@ def ask(path, kind=list):
     """The API's answer at `path`: a dict, or a list with all its pages."""
     out, address = kind(), f'{API}{path}' + ('?state=all&per_page=100' if kind is list else '')
     while address:
-        data, headers = fetch(address)
+        data, headers = fetch(address, with_login=True)
         try:
             page = json.loads(data)
         except ValueError:
@@ -132,6 +146,34 @@ def save_texts(to, finds):
     for n in sorted(listed ^ {p['number'] for p in pulls}):
         finds.append(f'Pull request #{n} is in only one of GitHub\'s two lists: save again')
     return saved
+
+
+def safe(name):
+    if not name or name in ('.', '..') or '/' in name or '\0' in name:
+        raise CannotTell(f'GitHub gave a name that is no file name: {name!r}')
+    return name
+
+
+def save_releases(to, finds):
+    """Every Release's text, and its files, each checked against the fingerprint GitHub gives it. Downloaded as a stranger."""
+    releases = ask(f'/repos/{REPO}/releases')
+    write_json(os.path.join(to, 'github', 'releases.json'), releases)
+    for rel in releases:
+        tag = safe(rel['tag_name'])
+        if rel.get('draft'):  # its files are not public, and a draft is not kept
+            finds.append(f"The draft {tag}'s files are not saved: publish or delete the draft, then save again")
+            continue
+        for asset in rel.get('assets') or []:
+            name = safe(asset['name'])
+            data, _ = fetch(asset['browser_download_url'])
+            path = os.path.join(to, 'releases', tag, name)
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            with open(path, 'wb') as f:
+                f.write(data)
+            if not asset.get('digest'):
+                finds.append(f'{tag}/{name}: GitHub gives it no fingerprint to compare with')
+            elif asset['digest'] != 'sha256:' + hashlib.sha256(data).hexdigest() or len(data) != asset.get('size'):
+                finds.append(f"{tag}/{name} does not match GitHub's fingerprint")
 
 
 def refs(where):
@@ -220,6 +262,7 @@ def save(to):
     os.chmod(to, 0o700)
     save_repo(to, finds)
     save_texts(to, finds)
+    save_releases(to, finds)
     write_sums(to)
     return tell(finds, f'Saved in {to}; every fingerprint matches.')
 
