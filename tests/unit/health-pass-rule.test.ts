@@ -67,6 +67,7 @@ const verified: Array<[string, F[], Opts?]> = [
   // AltMount v0.4.0 takes the meta types password, pass, pwd and password_hash in any letter case (parser.go).
   ...['Password', 'PASS', 'pwd', 'password_hash'].map((type): [string, F[], Opts] =>
     [`a stored 7z with an encrypted header and its password in the NZB's meta type "${type}"`, [fx('encrypted-packed-header.7z')], { heads: [`<meta type="${type}">secret</meta>`] }]),
+  ['a stored 7z with an encrypted header, its password in the NZB and an entity in its title meta', [fx('encrypted-packed-header.7z')], { password: 'secret', heads: ['<meta type="title">Tom &amp; Jerry</meta>'] }],
 ];
 
 for (const [what, files, opts] of verified) {
@@ -104,6 +105,11 @@ const blocked: Array<[string, F[], string, Opts?]> = [
   ['a stored 7z with an encrypted header and a password meta of spaces', [fx('encrypted-packed-header.7z')], 'Encrypted archive (no password)', { password: '  ' }],
   // AltMount's NZB library reads a meta's type attribute only: a meta named password holds none.
   ['a stored 7z with an encrypted header and its password in a meta named password', [fx('encrypted-packed-header.7z')], 'Encrypted archive (no password)', { heads: ['<meta name="password">secret</meta>'] }],
+  // AltMount's NZB library takes a meta's raw inner XML: "secr&#101;t" or "<![CDATA[secret]]>" is not "secret" there.
+  ['a stored 7z with an encrypted header and its NZB password written with an entity', [fx('encrypted-packed-header.7z')], 'Encrypted archive (no password)', { password: 'secr&#101;t' }],
+  ['a stored 7z with an encrypted header and its NZB password in CDATA', [fx('encrypted-packed-header.7z')], 'Encrypted archive (no password)', { password: '<![CDATA[secret]]>' }],
+  ['a stored 7z with an encrypted header and its NZB password with a comment in it', [fx('encrypted-packed-header.7z')], 'Encrypted archive (no password)', { password: 'sec<!-- -->ret' }],
+  ['a stored 7z with an encrypted header and its NZB password with an entity in its type', [fx('encrypted-packed-header.7z')], 'Encrypted archive (no password)', { heads: ['<meta type="p&#97;ss">secr&#101;t</meta>'] }],
   ['a compressed 7z with an encrypted header and its password in the NZB', [fx('encrypted-compressed.7z')], 'Compressed archive', { password: 'secret' }],
   ['an encrypted ZIP with its password in the NZB', [encryptedZip()], 'Encrypted archive (password in NZB)', { password: 'secret' }],
   ['an encrypted RAR5', [fx('rar5-encrypted.rar')], 'Encrypted archive (no password)'],

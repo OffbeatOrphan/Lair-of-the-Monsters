@@ -59,7 +59,7 @@ export async function downloadAndParseNzb(nzbUrl: string, userAgent: string, ind
 
   // Extract password from NZB <head> metadata
   let password: NzbPassword | undefined;
-  const ownPassword = nzbOwnPassword(parsed.nzb?.head?.[0]?.meta);
+  const ownPassword = nzbOwnPassword(nzbXml, parsed.nzb?.head?.[0]?.meta);
   if (ownPassword) {
     password = { value: ownPassword, from: 'nzb' };
     console.log(`  [health-check] NZB contains password metadata`);
@@ -124,11 +124,34 @@ const isPasswordType = (type: unknown) => typeof type === 'string' && PASSWORD_T
  * (javi11/nzbparser) keeps each meta by its type attribute, the last of a type winning; a password type's value has the
  * spaces around it cut off, and one empty after that is none.
  */
-function nzbOwnPassword(headMeta: unknown): string | undefined {
+function nzbOwnPassword(nzbXml: string, headMeta: unknown): string | undefined {
   if (!Array.isArray(headMeta)) return undefined;
+  if (rawPasswordMetaIsNotItsText(nzbXml)) {
+    console.log(`  [health-check] NZB password metadata not counted: AltMount reads it as raw XML, which differs from its text`);
+    return undefined;
+  }
   let value: string | undefined;
   for (const meta of headMeta) {
     if (isPasswordType(meta.$?.type)) value = meta._ ?? '';
   }
   return value?.replace(SPACE_AT_ENDS, '') || undefined;
+}
+
+/** A meta's opening tag: its attributes (a quoted value may hold ">"). */
+const META_TAG = /<meta\b((?:[^>"']|"[^"]*"|'[^']*')*)>/gi;
+
+/**
+ * Whether the NZB holds a meta that may be a password one whose raw inner XML is not its text: an entity, CDATA, a
+ * comment or an element in it. AltMount's NZB library takes a meta's raw inner XML (`xml:",innerxml"`), xml2js its
+ * decoded text, so the two would try different passwords. Read on the raw XML and wider than needed: any meta whose
+ * attributes hold "pass", "pwd" or an entity.
+ */
+function rawPasswordMetaIsNotItsText(nzbXml: string): boolean {
+  for (const tag of nzbXml.matchAll(META_TAG)) {
+    if (tag[1].endsWith('/') || !/pass|pwd|&/i.test(tag[1])) continue;
+    const start = tag.index + tag[0].length;
+    const end = nzbXml.indexOf('</meta', start);
+    if (/[&<]/.test(nzbXml.slice(start, end < 0 ? undefined : end))) return true;
+  }
+  return false;
 }
