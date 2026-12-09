@@ -140,7 +140,18 @@ function nzbOwnPassword(nzbXml: string, heads: unknown): string | undefined {
     console.log(`  [health-check] NZB password metadata not counted: ${values.size} password types differ, and AltMount takes any one`);
     return undefined;
   }
-  return [...values][0];
+  const [value] = values;
+  if (value && /[^\x00-\x7f]/.test(value) && namesAnEncodingOtherThanUtf8(nzbXml)) {
+    console.log(`  [health-check] NZB password metadata not counted: it is not all ASCII and the NZB names an encoding AltMount reads it in`);
+    return undefined;
+  }
+  return value;
+}
+
+/** Whether an XML declaration names an encoding other than UTF-8. AltMount's NZB library reads the XML in the encoding
+ *  it names (golang.org/x/net/html/charset); the health check reads it as UTF-8, so outside ASCII they differ. */
+function namesAnEncodingOtherThanUtf8(nzbXml: string): boolean {
+  return [...nzbXml.matchAll(/<\?xml\b[^>]*?\bencoding\s*=\s*["']([^"']*)/gi)].some(m => m[1].toLowerCase() !== 'utf-8');
 }
 
 /** A meta's opening tag: its attributes (a quoted value may hold ">"). */

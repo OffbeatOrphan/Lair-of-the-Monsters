@@ -11,7 +11,7 @@ import assert from 'node:assert/strict';
 import { performHealthCheck } from '../../src/health/index.ts';
 import { archiveFixture, nzbWithNews, type F } from './health-nzb.ts';
 
-type Opts = { served?: boolean; password?: string | string[]; heads?: string[]; missing?: string[]; archiveInspection?: boolean; url?: (tag: string) => string };
+type Opts = { served?: boolean; password?: string | string[]; heads?: string[]; encoding?: string; missing?: string[]; archiveInspection?: boolean; url?: (tag: string) => string };
 
 /** Health-check one NZB. */
 async function check(files: F[], { archiveInspection = true, ...opts }: Opts = {}) {
@@ -73,6 +73,8 @@ const verified: Array<[string, F[], Opts?]> = [
   ['a stored 7z with an encrypted header, a wrong password in the NZB\'s first head and its password in the second', [fx('encrypted-packed-header.7z')], { heads: ['<meta type="password">not-it</meta>', '<meta type="password">secret</meta>'] }],
   ['a stored 7z with an encrypted header, its password in the NZB and a password type of spaces', [fx('encrypted-packed-header.7z')], { heads: ['<meta type="password">secret</meta><meta type="pwd"> </meta>'] }],
   ['a stored 7z with an encrypted header and its password in the NZB under two password types', [fx('encrypted-packed-header.7z')], { heads: ['<meta type="password">secret</meta><meta type="PWD"> secret </meta>'] }],
+  ['a stored 7z with an encrypted header and its password, not all ASCII, in an NZB of UTF-8', [fx('encrypted-accent-password.7z')], { password: 'sécret' }],
+  ['a stored 7z with an encrypted header and its password in an NZB that names another encoding', [fx('encrypted-packed-header.7z')], { password: 'secret', encoding: 'iso-8859-1' }],
 ];
 
 for (const [what, files, opts] of verified) {
@@ -118,6 +120,9 @@ const blocked: Array<[string, F[], string, Opts?]> = [
   ['a stored 7z with an encrypted header, its password in the NZB\'s first head and a wrong one in the second', [fx('encrypted-packed-header.7z')], 'Encrypted archive (password in NZB)', { heads: ['<meta type="password">secret</meta>', '<meta type="password">not-it</meta>'] }],
   // AltMount takes the first password type its map gives, in an order Go makes random: two different ones are none.
   ['a stored 7z with an encrypted header and two password types in the NZB that differ', [fx('encrypted-packed-header.7z')], 'Encrypted archive (no password)', { heads: ['<meta type="pwd">not-it</meta><meta type="password">secret</meta>'] }],
+  // AltMount's NZB library reads the XML in the encoding it names; the health check reads it as UTF-8. A password
+  // outside ASCII may then be other letters for AltMount.
+  ['a stored 7z with an encrypted header and its password, not all ASCII, in an NZB that names another encoding', [fx('encrypted-accent-password.7z')], 'Encrypted archive (no password)', { password: 'sécret', encoding: 'iso-8859-1' }],
   ['a compressed 7z with an encrypted header and its password in the NZB', [fx('encrypted-compressed.7z')], 'Compressed archive', { password: 'secret' }],
   ['an encrypted ZIP with its password in the NZB', [encryptedZip()], 'Encrypted archive (password in NZB)', { password: 'secret' }],
   ['an encrypted RAR5', [fx('rar5-encrypted.rar')], 'Encrypted archive (no password)'],

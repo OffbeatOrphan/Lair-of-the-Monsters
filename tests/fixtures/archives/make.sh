@@ -53,6 +53,7 @@ here=$PWD
   7z a -bd -mx0 -psecret -mhe=on -mhc=off "$here/encrypted-plain-header.7z" Movie.mkv Extra01.txt     # AES-only header
   7z a -bd -mx5 -psecret -mhe=on "$here/encrypted-compressed.7z" Packable.mkv Extra01.txt             # LZMA2 + AES
   7z a -bd -mx0 "-p secret" -mhe=on "$here/encrypted-space-password.7z" Movie.mkv Extra01.txt          # password " secret"
+  7z a -bd -mx0 "-psécret" -mhe=on "$here/encrypted-accent-password.7z" Movie.mkv Extra01.txt          # password "sécret" (a UTF-8 locale)
   7z a -bd -mx0 "$here/nested.7z" Movie.rar                         # an archive inside
   7z a -bd -mx0 -v1k "$here/soul-mate-bloom.7z" "$bloom"           # Copy, split, a folder of 8 episodes
   7z a -bd -mx0 "$here/rent-a-girlfriend-extras.7z" Extras         # Copy, one file: a folder of 2 extras
