@@ -91,7 +91,8 @@ GH_WAYS = ('gh pr merge 12 --merge', 'gh pr merge', 'gh pr merge 12 --auto --squ
            'gh api -X PUT repos/owner/den/contents/a.md -f branch=main -f content=eA==',
            'gh api -X PUT https://api.github.com/repos/owner/den/pulls/12/merge',
            "gh api graphql -f query='mutation { mergePullRequest(input: {pullRequestId: \"x\"}) { clientMutationId } }'",
-           "gh api graphql -f query='mutation { createCommitOnBranch(input: {}) { clientMutationId } }'")
+           "gh api graphql -f query='mutation { createCommitOnBranch(input: {}) { clientMutationId } }'",
+           'gh api -iX PUT repos/owner/den/pulls/12/merge', 'gh api -iXPUT repos/owner/den/pulls/12/merge')  # gh reads -iX as --include -X
 
 TODAY = [way for way in GH_WAYS if 'graphql' not in way]  # a graphql change to code names no repo: always refused, for the app's repo (#753)
 

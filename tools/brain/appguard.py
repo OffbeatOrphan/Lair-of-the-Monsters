@@ -80,7 +80,6 @@ GH_ELSEWHERE = {'alias', 'auth', 'browse', 'codespace', 'completion', 'config', 
 GH_CODE = {('pr', 'merge'), ('pr', 'update-branch'), ('pr', 'revert'), ('issue', 'transfer'), ('issue', 'develop'), ('repo', 'sync'), ('repo', 'fork'),
            ('repo', 'rename')}
 GH_TEXTS = re.compile(r'-[btndmsSqf]|--(?:body|title|notes|description|message|subject|search|jq|template|raw-field|json|label|add-label)')
-API_OPTION = re.compile(r'(-i*[XfFHqtp]|--(?:method|raw-field|field|input|header|jq|template|preview|hostname|cache))(?:=?(.+))?', re.S)
 API_CODE = re.compile(r'(?:contents|git|merges|merge-upstream|forks|generate|transfer|import)(?:/|$)|pulls/\d+/(?:merge|update-branch)$|branches/.+/rename$')
 GRAPHQL_CODE = re.compile(mainguard.MUTATIONS.pattern + r'|\b(createRef|revertPullRequest|updatePullRequestBranch|transferIssue|cloneTemplateRepository)\b')
 WEB = {'curl', 'wget', 'http', 'https', 'xh'}
@@ -477,7 +476,7 @@ class App:
         rest = list(args)
         while rest:
             word = rest.pop(0)
-            option = API_OPTION.fullmatch(word)
+            option = mainguard.API_OPTION.fullmatch(word)
             if not option:
                 words += [] if word.startswith('-') else [word]
                 continue

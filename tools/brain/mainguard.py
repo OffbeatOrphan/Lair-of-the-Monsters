@@ -20,6 +20,8 @@ SECONDS = 5  # for one answer of git or gh; the guard has 20 in all
 REFUSE = ('The repo is private, so GitHub has no lock on main: the only way onto it is `tools/brain/kf-merge <pr number>` (in the background), '
           'which runs every test on the exact commit first.')
 PUSH_VALUES = {'-o', '--push-option', '--repo', '--receive-pack', '--exec'}
+# `gh api`'s options that take a value; gh reads `-iX PUT` as `--include -X PUT`. appguard.py reads `gh api` with it too.
+API_OPTION = re.compile(r'(-i*[XfFHqtp]|--(?:method|raw-field|field|input|header|jq|template|preview|hostname|cache))(?:=?(.+))?', re.S)
 MUTATIONS = re.compile(r'\b(mergePullRequest|enablePullRequestAutoMerge|enqueuePullRequest|mergeBranch|createCommitOnBranch|updateRefs?|deleteRef)\b')
 
 
@@ -152,11 +154,11 @@ class Main:
         method, fields, body, words, args = None, {}, False, [], list(args)
         while args:
             word = args.pop(0)
-            found = re.fullmatch(r'(-[XfFHqtp]|--(?:method|raw-field|field|input|header|jq|template|preview|hostname|cache))(?:=?(.+))?', word, re.S)
+            found = API_OPTION.fullmatch(word)
             if not found:
                 words += [word] if not word.startswith('-') else []
                 continue
-            option, value = found[1], found[2] or (args.pop(0) if args else '')
+            option, value = re.sub(r'^-i+', '-', found[1]), found[2] or (args.pop(0) if args else '')
             if option in ('-X', '--method'):
                 method = value.upper()
             elif option in ('-f', '-F', '--raw-field', '--field'):
