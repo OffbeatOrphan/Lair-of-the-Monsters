@@ -1,6 +1,6 @@
-// Codename Kaiju's number (#555, spec #554, ADR 0018): 0.2.0, read from one place. An image built with a number
+// Codename: Kaiju's number (#555, spec #554, ADR 0018): 0.2.0, read from one place. An image built with a number
 // carries it (CODENAME_KAIJU_VERSION, set by the Dockerfile from its VERSION build argument; a Test Version's is
-// 0.2.0-test.N), and without one Codename Kaiju says the package's. Indexers see `Codename-Kaiju/<number>` (#489), and the add-on
+// 0.2.0-test.N), and without one Codename: Kaiju says the package's. Indexers see `Codename-Kaiju/<number>` (#489), and the add-on
 // manifest and the server's version answers (/health, Status) say the same number.
 // Started the way a check starts it: the real server process (dist/server.js) for its answers, then the play-time world
 // (parity/play-time-world.mjs) with the fake indexer for what an indexer sees. The image's number is read once, at
@@ -29,7 +29,7 @@ const until = async (what, ok, ms = 60_000) => {
   throw new Error(`timed out waiting for ${what}`);
 };
 
-/** The number this stage's Codename Kaiju must say: the package's, 0.2.0, or the image's Test Version number. */
+/** The number this stage's Codename: Kaiju must say: the package's, 0.2.0, or the image's Test Version number. */
 const IMAGE_NUMBER = '0.2.0-test.1';
 const expected = stage === 'image' ? IMAGE_NUMBER : '0.2.0';
 
@@ -63,7 +63,7 @@ async function serverAnswers() {
 
 /** The User-Agents the fake indexer saw while the world listed a film. */
 async function indexerSees(w, id) {
-  w.cinemeta.add(id, { name: `Codename Kaiju Version ${id}`, year: '2026' });
+  w.cinemeta.add(id, { name: `Codename: Kaiju Version ${id}`, year: '2026' });
   const from = w.indexer.searches.length;
   await w.list('movie', id);
   const seen = w.indexer.searches.slice(from).map(s => s.ua);
@@ -110,7 +110,7 @@ if (stage === 'image') {
         encoding: 'utf8', timeout: 90_000, maxBuffer: 256 * 1024 ** 2,
       });
       const line = (image.stdout ?? '').split('\n').find(l => l.startsWith('INTEGRATION RESULT '));
-      assert.ok(line, `the image's Codename Kaiju answered (exit ${image.status}): ${(image.stderr ?? '').slice(-2000)}`);
+      assert.ok(line, `the image's Codename: Kaiju answered (exit ${image.status}): ${(image.stderr ?? '').slice(-2000)}`);
       const seen = JSON.parse(line.slice('INTEGRATION RESULT '.length));
       assert.equal(seen.status, 'pass', JSON.stringify(seen));
       return seen;

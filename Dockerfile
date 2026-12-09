@@ -1,8 +1,8 @@
 # ============================================================================
-# Codename Kaiju - Multi-stage Docker Build
+# Codename: Kaiju - Multi-stage Docker Build
 # ============================================================================
 
-# Codename Kaiju's number (#555): the publishing workflow passes the tag's (--build-arg VERSION=0.1.0, or 0.1.0-test.N).
+# Codename: Kaiju's number (#555): the publishing workflow passes the tag's (--build-arg VERSION=0.1.0, or 0.1.0-test.N).
 # Without one the image says the package's number (src/version.ts).
 ARG VERSION=
 
@@ -51,7 +51,7 @@ RUN chmod +x /app/docker-entrypoint.sh
 # Default environment
 ENV NODE_ENV=production
 ENV PORT=1337
-# The number Codename Kaiju says it is (src/version.ts reads it): empty without a VERSION build argument.
+# The number Codename: Kaiju says it is (src/version.ts reads it): empty without a VERSION build argument.
 ENV CODENAME_KAIJU_VERSION=${VERSION}
 
 EXPOSE 1337

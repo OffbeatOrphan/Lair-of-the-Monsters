@@ -1,9 +1,9 @@
-// The Version that is out (#576, spec #574) and the update to it (#578): Codename Kaiju's word on both (/api/version), asked
+// The Version that is out (#576, spec #574) and the update to it (#578): Codename: Kaiju's word on both (/api/version), asked
 // again as each page opens, for the line on every page and the Account page's Version part. Nothing without a newer
 // Version, signed out, or without the Kaiju Version Helper (development and the test copies). While an update is under
-// way Codename Kaiju is asked every few seconds; it answers during the download, then not for about a minute. Once the
+// way Codename: Kaiju is asked every few seconds; it answers during the download, then not for about a minute. Once the
 // update has ended and another Version answers, the page is loaded again, so that it is that Version's own. When
-// Codename Kaiju is not back after 15 minutes, the open page has the line to paste (#579).
+// Codename: Kaiju is not back after 15 minutes, the open page has the line to paste (#579).
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useLocation } from 'react-router';
 import { useAuth } from '@/auth/auth';
@@ -51,7 +51,7 @@ interface NewestVersion {
   before: string | null;
   update: Update | null;
   last: LastUpdate | null;
-  /** The line to paste in a terminal: Codename Kaiju is not back from the update. */
+  /** The line to paste in a terminal: Codename: Kaiju is not back from the update. */
   notBack: string | null;
   /** A click's call to /api/version/<what>; returns what went wrong, in words, or that a video is playing. */
   send: (what: 'not-now' | 'update' | 'go-back' | 'close', body?: object) => Promise<{ wrong?: string; playing?: boolean }>;
@@ -105,7 +105,7 @@ export function NewestVersionProvider({ children }: { children: ReactNode }) {
   const send: NewestVersion['send'] = async (what, body = {}) => {
     const r = await api<Answer>(`/api/version/${what}`, { method: 'POST', body });
     if (r.body.playing) return { playing: true };
-    if (r.status !== 200) return { wrong: r.body.message ?? `Not done: Codename Kaiju answered ${r.status}.` };
+    if (r.status !== 200) return { wrong: r.body.message ?? `Not done: Codename: Kaiju answered ${r.status}.` };
     asked.current++; // an answer still on its way is from before this
     answered.current = performance.now(); // a page can be open for hours without asking
     setAway(false);

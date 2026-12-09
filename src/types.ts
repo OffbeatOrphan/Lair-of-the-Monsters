@@ -112,7 +112,7 @@ export interface Config {
   searchConfig?: SearchConfig; // The title lookups' keys
   filters?: FilterConfig;       // Sorting and filtering options (default/fallback)
   healthChecks?: HealthCheckConfig; // Health check settings for NZB verification
-  play?: PlayConfig; // How Codename Kaiju plays: the Play entry, the Head start, walking on
+  play?: PlayConfig; // How Codename: Kaiju plays: the Play entry, the Head start, walking on
   entryStyle?: EntryStyle;     // How each stream list entry reads (#337; absent: Detailed)
   altmountUrl?: string;
   altmountApiKey?: string;
@@ -190,7 +190,7 @@ export interface User {
 export interface UsersData {
   jwtSecret: string;
   users: User[];
-  /** False when Codename Kaiju has no sign-in (setup's "No sign-in", or turned off on Account). Absent: on. */
+  /** False when Codename: Kaiju has no sign-in (setup's "No sign-in", or turned off on Account). Absent: on. */
   signIn?: boolean;
 }
 

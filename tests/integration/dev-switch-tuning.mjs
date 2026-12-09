@@ -1,4 +1,4 @@
-// The owner's tuning numbers follow the dev switch (#556, spec #554, ADR 0018): Codename Kaiju started as a check starts it
+// The owner's tuning numbers follow the dev switch (#556, spec #554, ADR 0018): Codename: Kaiju started as a check starts it
 // (parity/dev-switch-child.mjs: config.json first, the env set before it loads), in the play-time world with the fake
 // indexer and the fake news server. With the switch off a tuning number gives its default and one startup line names
 // those set and ignored; with it on, it works as before.
@@ -25,7 +25,7 @@ const EVERY_TUNING_NUMBER = {
   PLAY_STREAM_MAX_RECONNECTS: '4', STREAM_MAX_RECONNECTS: '4', PLAY_MAX_SELF_REDIRECTS: '9',
 };
 
-/** Codename Kaiju started with this dev switch and env: { atOnce (Sources its Play entry checked at once), ignored (its
+/** Codename: Kaiju started with this dev switch and env: { atOnce (Sources its Play entry checked at once), ignored (its
  *  startup lines naming tuning numbers set and ignored) }. */
 async function started(devSwitch, env) {
   const child = spawn(process.execPath, [root + '/parity/dev-switch-child.mjs'], { cwd: root, stdio: ['ignore', 'pipe', 'pipe'],
@@ -36,7 +36,7 @@ async function started(devSwitch, env) {
   const code = await new Promise(r => child.on('close', r));
   const lines = (out + '\n' + err).split('\n');
   const result = lines.find(l => l.startsWith('DEV SWITCH CHILD RESULT '));
-  assert.ok(code === 0 && result, `Codename Kaiju started and played (exit ${code}): ${err.slice(-2000)}`);
+  assert.ok(code === 0 && result, `Codename: Kaiju started and played (exit ${code}): ${err.slice(-2000)}`);
   return { ...JSON.parse(result.slice('DEV SWITCH CHILD RESULT '.length)), ignored: lines.filter(l => /tuning numbers? set but ignored/i.test(l)) };
 }
 

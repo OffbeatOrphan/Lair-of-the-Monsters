@@ -5,7 +5,7 @@
  *     address other devices reach is known (src/setup/installAddress.ts). With `tvAddress` when the TV still uses another
  *     address (#568, the address warning: the Install page and the Status page warn and show this link).
  *   POST /api/install/address { address } — the address typed on the Install page when it couldn't tell (owner,
- *     2026-12-01): checked, tested (Codename Kaiju must answer its /health there) and only then saved as the base URL.
+ *     2026-12-01): checked, tested (Codename: Kaiju must answer its /health there) and only then saved as the base URL.
  *     The result is said in words.
  */
 
@@ -24,7 +24,7 @@ interface InstallDeps {
   playerAddress: () => string | undefined;
 }
 
-/** Whether a Codename Kaiju answers at `base` (its public /health), within 5 s. */
+/** Whether a Codename: Kaiju answers at `base` (its public /health), within 5 s. */
 async function answersAt(base: string): Promise<boolean> {
   try {
     const r = await fetch(`${base}/health`, { signal: AbortSignal.timeout(5000) });
@@ -67,11 +67,11 @@ export function createInstallRoutes(deps: InstallDeps): Router {
     if (!(await answersAt(typed.base))) {
       return res.status(422).json({
         ok: false,
-        message: `Not saved: Codename Kaiju didn't answer at ${typed.base}. Check the address and the port (the one your compose file publishes, 1337 unless you changed it).`,
+        message: `Not saved: Codename: Kaiju didn't answer at ${typed.base}. Check the address and the port (the one your compose file publishes, 1337 unless you changed it).`,
       });
     }
     deps.saveAddress(typed.base);
-    res.json({ ok: true, address: typed.base, message: `Saved: Codename Kaiju answers at ${typed.base}.` });
+    res.json({ ok: true, address: typed.base, message: `Saved: Codename: Kaiju answers at ${typed.base}.` });
   });
   return router;
 }

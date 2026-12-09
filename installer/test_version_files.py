@@ -43,7 +43,7 @@ class HeldAgainstTheVersionFile(test_install.Install):
     def test_another_versions_program_stops_the_install(self):
         """A codename_kaiju.py of another Version, run with this one's tag: it would become this Version's helper."""
         self.version_file(helper='sha256:' + '0' * 64)
-        self.stops(f"This program is not Codename Kaiju {TAG}'s own", 'copy the whole install line')
+        self.stops(f"This program is not Codename: Kaiju {TAG}'s own", 'copy the whole install line')
 
     def test_a_version_file_that_names_no_fingerprint_or_another_version_or_is_not_json_stops_the_install(self):
         for changes, words in (({'compose': None}, 'compose file is not the one'), ({'rescue': 7}, 'rescue program is not'),
@@ -64,7 +64,7 @@ class HeldAgainstTheVersionFile(test_install.Install):
             with self.subTest(name=name):
                 self.setUp()
                 del self.laptop.downloads[RELEASE + name]
-                self.stops(f"Could not download Codename Kaiju {TAG}'s {what}", RELEASE + name)
+                self.stops(f"Could not download Codename: Kaiju {TAG}'s {what}", RELEASE + name)
 
 
 class Kept(test_install.DockerWorld):
@@ -131,7 +131,7 @@ class Kept(test_install.DockerWorld):
         self.laptop.download = cut_off
         code, out = self.install()
         self.assertEqual(code, 1)
-        self.assertIn(f"Could not download Codename Kaiju {TAG}'s signature", out)
+        self.assertIn(f"Could not download Codename: Kaiju {TAG}'s signature", out)
         self.made_nothing()
 
     def test_the_way_back_by_hand_leaves_no_version_file_of_the_version_left(self):

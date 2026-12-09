@@ -1,5 +1,5 @@
 // A switch that saves at once (spec #323 "Saving": "A switch saves at once and shows Saved beside it"). It shows what
-// Codename Kaiju has saved: a change is sent, and only a save that comes back moves the switch; a failed one leaves it where
+// Codename: Kaiju has saved: a change is sent, and only a save that comes back moves the switch; a failed one leaves it where
 // it was and says why in words. The result is in a polite status region beside the switch. Its own file, so page
 // tickets share it without editing one file together.
 import { useId, useState } from 'react';
@@ -15,7 +15,7 @@ export function SavingSwitch({
   label: string;
   /** The line under the label: what switching it on does and costs. It describes the switch. */
   cost: string;
-  /** What Codename Kaiju has saved. */
+  /** What Codename: Kaiju has saved. */
   checked: boolean;
   /** Save the new value; resolves on success, rejects with an Error whose message says why in words. */
   save: (on: boolean) => Promise<void>;

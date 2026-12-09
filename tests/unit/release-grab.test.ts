@@ -29,9 +29,9 @@ const base = `http://127.0.0.1:${(indexer.address() as { port: number }).port}`;
 after(() => indexer.close());
 
 let n = 0;
-const run = Math.random().toString(36).slice(2, 8); // Codename Kaiju's stats and dead marks outlive a test run
+const run = Math.random().toString(36).slice(2, 8); // Codename: Kaiju's stats and dead marks outlive a test run
 /** A Release on two indexers, A's Source answering `first` and B's `second` (paths of the fake). Each Release's
- *  indexers are new to Codename Kaiju's stats (A1, B1, then A2, B2, ..., named for this run too), with no NZB download
+ *  indexers are new to Codename: Kaiju's stats (A1, B1, then A2, B2, ..., named for this run too), with no NZB download
  *  measured yet, so A's NZB is fetched first. */
 function release(first: string, second: string) {
   const title = `Release.Grab.Test.${++n}.2026.1080p.WEB-DL-GRP`;

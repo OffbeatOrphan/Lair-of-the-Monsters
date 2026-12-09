@@ -23,12 +23,12 @@ type Link = { url: string; address: string; from: From; tvAddress?: string } | {
 const FROM: Record<From, string> = {
   'base-url': 'Built from BASE_URL',
   saved: 'Built from the address you saved',
-  helper: "Built from this laptop's address on your network, which Codename Kaiju's helper found",
-  browser: 'Built from the address you opened Codename Kaiju at',
+  helper: "Built from this laptop's address on your network, which Codename: Kaiju's helper found",
+  browser: 'Built from the address you opened Codename: Kaiju at',
   lan: "Built from this machine's network address",
 };
 
-/** "This machine's address": typed (prefilled from the browser's address bar), tested by Codename Kaiju, then saved. */
+/** "This machine's address": typed (prefilled from the browser's address bar), tested by Codename: Kaiju, then saved. */
 function AddressForm({ why, onSaved, initial }: { why?: string; onSaved: () => void; initial?: string }) {
   const [address, setAddress] = useState(initial ?? window.location.origin);
   const [result, setResult] = useState<SaveResult>({ phase: 'idle' });
@@ -37,7 +37,7 @@ function AddressForm({ why, onSaved, initial }: { why?: string; onSaved: () => v
     setResult({ phase: 'busy' });
     const r = await api<{ ok?: boolean; message?: string; error?: string }>('/api/install/address', { method: 'POST', body: { address } });
     if (r.status === 200 && r.body.ok) return onSaved();
-    setResult({ phase: 'done', ok: false, text: r.body.message ?? r.body.error ?? `Codename Kaiju answered ${r.status}.` });
+    setResult({ phase: 'done', ok: false, text: r.body.message ?? r.body.error ?? `Codename: Kaiju answered ${r.status}.` });
   };
   return (
     <form noValidate onSubmit={save} data-search-target="install-address" className="flex flex-col gap-4 p-4">
@@ -47,7 +47,7 @@ function AddressForm({ why, onSaved, initial }: { why?: string; onSaved: () => v
         inputMode="url"
         autoComplete="off"
         wrapClass="max-w-[420px]"
-        hint="The address other devices on your network open Codename Kaiju at, with its port"
+        hint="The address other devices on your network open Codename: Kaiju at, with its port"
         value={address}
         onChange={(e) => setAddress(e.target.value)}
       />
@@ -105,7 +105,7 @@ function ManifestLink({ link, onAddressSaved }: { link: Link; onAddressSaved: ()
           className="field-sizing-content min-h-9 w-full min-w-0 resize-none rounded-sm border border-border-strong bg-surface px-3 py-2 font-mono text-[13px] leading-5 break-all text-text"
         />
         <p id="manifest-from" className="m-0 text-[13px] text-text-muted [overflow-wrap:anywhere]">
-          {FROM[link.from]}, {link.address}. Other devices on your network open Codename Kaiju at this address.
+          {FROM[link.from]}, {link.address}. Other devices on your network open Codename: Kaiju at this address.
           {link.from === 'saved' && (
             <>
               {' '}
@@ -140,32 +140,32 @@ export function InstallPage() {
     if (!unlocked) return;
     void api<Link & { message?: string }>('/api/install/link').then((r) => {
       if (r.status === 200) setLink(r.body);
-      else if (r.status !== 401) setLinkError(r.body?.message ?? `Codename Kaiju answered ${r.status}. Reload this page.`);
+      else if (r.status !== 401) setLinkError(r.body?.message ?? `Codename: Kaiju answered ${r.status}. Reload this page.`);
     });
   }, [unlocked, asked]);
 
   const reason = state && lockReason(state);
   return (
     <div className="flex flex-col gap-6">
-      <PageHead title="Install" sub="Add Codename Kaiju to your player." />
+      <PageHead title="Install" sub="Add Codename: Kaiju to your player." />
       <MainAndRail
         main={
           status === 'setup_required' ? (
             <Locked reason="Create your login first" to="/setup/login" toLabel="Go to Create login">
-              <p className="m-0 text-text-muted">Codename Kaiju has no login yet. Setup makes it first, then connects what Codename Kaiju needs to play.</p>
+              <p className="m-0 text-text-muted">Codename: Kaiju has no login yet. Setup makes it first, then connects what Codename: Kaiju needs to play.</p>
             </Locked>
           ) : status === 'login_required' ? (
             <section aria-label="Sign in" className={cn(box, 'overflow-hidden')}>
-              <p className="m-0 px-4 pt-4">Sign in with Codename Kaiju's login to see its manifest link.</p>
+              <p className="m-0 px-4 pt-4">Sign in with Codename: Kaiju's login to see its manifest link.</p>
               <SignInForm />
             </section>
           ) : status === 'unreachable' ? (
-            <StateLine tone="danger">Codename Kaiju didn't answer. Check it is running, then reload this page.</StateLine>
+            <StateLine tone="danger">Codename: Kaiju didn't answer. Check it is running, then reload this page.</StateLine>
           ) : error || linkError ? (
             <StateLine tone="danger">{error ?? linkError}</StateLine>
           ) : !state ? null : reason ? (
             <Locked reason={reason}>
-              <p className="m-0 text-text-muted">The manifest link appears once Codename Kaiju can play: when the Usenet provider, the TMDB key and an indexer have passed.</p>
+              <p className="m-0 text-text-muted">The manifest link appears once Codename: Kaiju can play: when the Usenet provider, the TMDB key and an indexer have passed.</p>
             </Locked>
           ) : (
             <Block title="Manifest link" note="For every player on your network">

@@ -61,7 +61,7 @@ export async function createFakeAltmount(listen) {
   let nextQueueId = 1; // real AltMount queue ids are integers
   const uploads = new Map(); // tag -> uploaded NZB texts
   const volumeOf = new Map(); // first-article id -> real RAR5 volume, for Scrambled RAR sets
-  let news = null; // fake news server (useNews): Sources then get NZBs Codename Kaiju's health check can read
+  let news = null; // fake news server (useNews): Sources then get NZBs Codename: Kaiju's health check can read
   let fixture = () => { throw new Error('useNews was given no archive fixtures'); };
 
   /**
@@ -127,13 +127,13 @@ export async function createFakeAltmount(listen) {
     if (down) { req.destroy(); return; }
 
     if (req.method === 'POST' && path === '/api/nzb/streams') {
-      // Codename Kaiju can go away mid-upload (a suite stops it with SIGKILL): an unanswered read must not end the suite.
+      // Codename: Kaiju can go away mid-upload (a suite stops it with SIGKILL): an unanswered read must not end the suite.
       const chunks = [];
       try { for await (const c of req) chunks.push(c); } catch { return; }
       const body = Buffer.concat(chunks).toString('latin1');
       const field = name => new RegExp(`name="${name}"\\r\\n\\r\\n([^\\r]*)\\r\\n`).exec(body)?.[1];
       if (req.headers['x-api-key'] !== API_KEY) return json(401, { error: 'unauthorized' });
-      // Accept a `file` upload or an `nzb_url`; record which one Codename Kaiju used.
+      // Accept a `file` upload or an `nzb_url`; record which one Codename: Kaiju used.
       const fileMatch = /name="file"; filename="[^"]*"\r\nContent-Type: [^\r]*\r\n\r\n([\s\S]*?)\r\n--/.exec(body);
       const nzbUrl = field('nzb_url');
       if (!fileMatch && !nzbUrl) return json(400, { error: 'No file provided' });
@@ -338,11 +338,11 @@ export async function createFakeAltmount(listen) {
     },
     /** Why real AltMount v0.4.0 would fail this NZB's RAR set, or null if it would accept it. */
     rarVolumeCheck(nzbText) { return rarVolumeCheck(nzbText, volumeOf); },
-    /** The NZB texts Codename Kaiju uploaded for a Source, in order. */
+    /** The NZB texts Codename: Kaiju uploaded for a Source, in order. */
     uploadedNzbs(tag) { return uploads.get(tag) ?? []; },
     /** Register a Source whose queue item fails. */
     addRejected(tag, title) {
-      // With a news server its articles are all there: it passes Codename Kaiju's health check and AltMount still fails it.
+      // With a news server its articles are all there: it passes Codename: Kaiju's health check and AltMount still fails it.
       const nzb = this.addMovie(tag, title, Buffer.from('unused'));
       sources.get(tag).rejected = true;
       return nzb;
@@ -402,7 +402,7 @@ export async function createFakeAltmount(listen) {
     },
     setFirstByteFault(tag, mode) { sources.get(tag).fault = mode; },
     /** Register a movie Source whose stream breaks halfway through its first read, then breaks before any byte on its
-     *  next `drops - 1` reads (a player's read or Codename Kaiju's reconnect: no film comes through, so each counts
+     *  next `drops - 1` reads (a player's read or Codename: Kaiju's reconnect: no film comes through, so each counts
      *  toward the reconnect limit, #770), then serves the rest. */
     addMidStreamDrops(tag, title, media, drops) {
       const nzb = this.addMovie(tag, title, media);
@@ -433,20 +433,20 @@ export async function createFakeAltmount(listen) {
     /** Make the import of every Source whose tag starts with prefix take ms from its first upload (0 = at once). */
     slowImports(prefix, ms) { if (ms > 0) slowImports.set(prefix, ms); else slowImports.delete(prefix); },
     /**
-     * Give every Source registered from now on an NZB Codename Kaiju's health check can
+     * Give every Source registered from now on an NZB Codename: Kaiju's health check can
      * read, its articles on this fake news server (startFakeNntp). addMovie and
      * addSeries take { dead: true } for a Source whose articles are missing.
      * archiveFixture(name): the bytes of a real archive from tests/fixtures/archives.
      */
     useNews(server, { archiveFixture } = {}) { news = server; if (archiveFixture) fixture = archiveFixture; },
-    /** Tags of the Sources Codename Kaiju submitted, in submit order. */
+    /** Tags of the Sources Codename: Kaiju submitted, in submit order. */
     submitted,
     /** Make the Backend unreachable (true) or reachable again (false). */
     setDown(v) { down = v; },
     /** Make the indexer answer this HTTP status for every NZB link (0 = serve the NZB again). */
     setIndexerDown(status) { indexerDown = status; },
     submitsFor(tag) { return sources.get(tag)?.submits ?? 0; },
-    /** Codename Kaiju settings that point the AltMount Backend at this fake. */
+    /** Codename: Kaiju settings that point the AltMount Backend at this fake. */
     configure(configData) {
       Object.assign(configData, {
         altmountUrl: base, altmountApiKey: API_KEY, altmountCategory: 'codename-kaiju',

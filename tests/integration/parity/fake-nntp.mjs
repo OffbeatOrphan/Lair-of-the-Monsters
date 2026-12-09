@@ -137,8 +137,8 @@ export function capturedScrambledSet(xml, { tag, seed = 7 }) {
 }
 
 /**
- * Start a fake news server and make it Codename Kaiju's only health-check provider
- * (Parity harnesses). `config` is Codename Kaiju's config accessor (for defaults).
+ * Start a fake news server and make it Codename: Kaiju's only health-check provider
+ * (Parity harnesses). `config` is Codename: Kaiju's config accessor (for defaults).
  */
 export async function useFakeNews(configData, config) {
   const news = await startFakeNntp();
@@ -270,7 +270,7 @@ export async function startFakeNntp({ articles = new Map(), delayMs = 0 } = {}) 
     refuseLogins(on = true) { refusingLogins = on; },
     /** The next logins' answers to their password, in order (null: the connection is cut); later ones as before. */
     answerLogins(...answers) { nextLogins.push(...answers); },
-    /** Hold back the greeting of the next `times` connections (0 = hold none): each stays open and silent until Codename Kaiju closes it. */
+    /** Hold back the greeting of the next `times` connections (0 = hold none): each stays open and silent until Codename: Kaiju closes it. */
     hold(times) { toHold = times; },
     /** Close the connection, unanswered, on the next `times` BODY asks for ids starting with `prefix` (0 = stop dropping). */
     drop(prefix, times = Infinity) { if (times > 0) dropped.set(prefix, times); else dropped.delete(prefix); },
@@ -287,7 +287,7 @@ export async function startFakeNntp({ articles = new Map(), delayMs = 0 } = {}) 
       else bodies.set(prefix, { answers: [answer].flat(), left: times });
     },
     /**
-     * A Codename Kaiju health-check provider pointing at this server.
+     * A Codename: Kaiju health-check provider pointing at this server.
      * @param {string} [name]
      * @returns {import('../../../src/types.js').UsenetProvider}
      */

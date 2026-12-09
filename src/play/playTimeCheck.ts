@@ -5,7 +5,7 @@
  * stream list is sent (the list-time Smart and Fixed checks were deleted in
  * #191): the list goes out at once, unchecked, with the Play entry on top.
  * It is the Play entry's engine; a list entry is checked when it is clicked
- * (`prepareStream`). Codename Kaiju never hands the Backend an
+ * (`prepareStream`). Codename: Kaiju never hands the Backend an
  * Unchecked Source: a Source this check did not find healthy is not handed over.
  */
 

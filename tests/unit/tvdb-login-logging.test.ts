@@ -1,4 +1,4 @@
-// Codename Kaiju finding 8: a failed TVDB login logs that it failed and the status
+// Codename: Kaiju finding 8: a failed TVDB login logs that it failed and the status
 // code, never any of the response body. A successful login logs what it
 // always did.
 // Run: npm run test:unit

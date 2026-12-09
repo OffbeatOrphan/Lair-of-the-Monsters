@@ -1,9 +1,9 @@
-// Codename Kaiju's start-up check file (#577, spec #574, ADR 0017): each time Codename Kaiju starts it checks that it reaches
+// Codename: Kaiju's start-up check file (#577, spec #574, ADR 0017): each time Codename: Kaiju starts it checks that it reaches
 // AltMount and that the Usenet provider logs in, with the checks the Usenet page runs, and writes the result with its
 // own Version into `config/startup-check.json`, for the helper to read after an update. The provider's login is
 // "logged in", "failed" or "not set up" (a pass). A file from an earlier start never stands for this one. It never
 // searches an indexer or plays a title, and nothing new listens on the network: the helper only reads the file.
-// In a check's order (rule "Codename Kaiju is tested in a check's order"): the real server process (dist/server.js) starts
+// In a check's order (rule "Codename: Kaiju is tested in a check's order"): the real server process (dist/server.js) starts
 // before anything listens on AltMount's address (compose starts both at once), with the fake AltMount and the fake
 // news server; its config folder is kept from one start to the next.
 import assert from 'node:assert/strict';
@@ -87,23 +87,23 @@ try {
   const altmount = createAltmountSetupFake();
   const builtIn = { ALTMOUNT_BUILT_IN: 'true', ALTMOUNT_URL: AM };
 
-  await step('a good start, AltMount up after Codename Kaiju: the file says this Version, AltMount reached, the provider logged in', async () => {
+  await step('a good start, AltMount up after Codename: Kaiju; the file says this Version, AltMount reached, the provider logged in', async () => {
     const preListening = listening();
     await startServer(builtIn);
     const atListen = startupCheck();
-    assert.ok(atListen === null || atListen.version === VERSION, `an earlier start's file is gone by the time Codename Kaiju listens: ${JSON.stringify(atListen)}`);
-    await new Promise(r => setTimeout(r, 1500)); // Codename Kaiju's first tries meet nothing
+    assert.ok(atListen === null || atListen.version === VERSION, `an earlier start's file is gone by the time Codename: Kaiju listens: ${JSON.stringify(atListen)}`);
+    await new Promise(r => setTimeout(r, 1500)); // Codename: Kaiju's first tries meet nothing
     await listenOn(altmount.handler, amPort);
     await until('the file to say AltMount was reached', () => startupCheck()?.altmount === 'reached');
     const file = startupCheck();
     assert.equal(file.version, VERSION, 'its own Version');
-    assert.equal((await (await fetch(kf + '/health')).json()).version, file.version, 'the number Codename Kaiju answers with');
+    assert.equal((await (await fetch(kf + '/health')).json()).version, file.version, 'the number Codename: Kaiju answers with');
     assert.equal(file.provider, 'logged in', JSON.stringify(file));
     assert.ok(news.state.logins >= 1, 'it logged in to the provider');
     assert.ok(Date.parse(file.checkedAt) >= startedAt - 1000, `checked at this start: ${file.checkedAt}`);
     assert.ok(Date.parse(file.startedAt) >= startedAt - 1000, `this start's time: ${file.startedAt}`);
-    // Nothing new listens: Codename Kaiju's port is the only one beside the fakes'.
-    assert.deepEqual([...listening()].filter(p => !preListening.has(p) && p !== amPort), [kfPort], 'only Codename Kaiju\'s own port listens');
+    // Nothing new listens: Codename: Kaiju's port is the only one beside the fakes'.
+    assert.deepEqual([...listening()].filter(p => !preListening.has(p) && p !== amPort), [kfPort], 'only Codename: Kaiju\'s own port listens');
   });
 
   await step('the check never searches an indexer or plays a title', async () => {

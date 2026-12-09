@@ -1,4 +1,4 @@
-// Codename Kaiju finding 1: self-requests must use 127.0.0.1, not localhost.
+// Codename: Kaiju finding 1: self-requests must use 127.0.0.1, not localhost.
 // Run: npm run test:unit
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

@@ -1,4 +1,4 @@
-// The Results page through a real browser (seam 1 of spec #323, #336): the real Codename Kaiju server serves the built UI
+// The Results page through a real browser (seam 1 of spec #323, #336): the real Codename: Kaiju server serves the built UI
 // with its fakes on loopback (ui-world/world.mjs), and headless Chromium, as a logged-in viewer, edits the three
 // Results settings as a draft. Changing two shows "Unsaved changes"; Save applies both (the settings API has them, and
 // a reload shows them); leaving without saving, or Discard, keeps the saved ones. The prefer order moves by keyboard

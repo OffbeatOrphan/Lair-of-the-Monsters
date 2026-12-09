@@ -1,6 +1,6 @@
 # The shared release-name table (#282, spec #279)
 
-`table.tsv`: real release names, each with the title it is matched against and the answers the name rules give it. Both copies of Search Flow's strict rule read it, so they cannot drift: Codename Kaiju's (`src/parsers/searchFlow.ts`, `tests/unit/search-flow.test.ts`) and the quick check's (`right_title`). A change to either rule that changes an answer here must change the other copy too.
+`table.tsv`: real release names, each with the title it is matched against and the answers the name rules give it. Both copies of Search Flow's strict rule read it, so they cannot drift: Codename: Kaiju's (`src/parsers/searchFlow.ts`, `tests/unit/search-flow.test.ts`) and the quick check's (`right_title`). A change to either rule that changes an answer here must change the other copy too.
 
 Tab-separated, one header line, then one row per release and title:
 
@@ -13,7 +13,7 @@ Tab-separated, one header line, then one row per release and title:
 | `other` | The title's other names (TMDB's), `\|`-separated; empty when none is needed. |
 | `right` | `yes` when the release really is that title, `no` when it is another (judged by hand from the name). |
 | `strict` | The strict rule's answer: `pass`, or its why. Both copies must give it word for word. |
-| `loose` | The loose rule's answer (Codename Kaiju's inherited `isTextSearchMatch`): `keep` or `drop`. Codename Kaiju only. |
+| `loose` | The loose rule's answer (Codename: Kaiju's inherited `isTextSearchMatch`): `keep` or `drop`. Codename: Kaiju only. |
 
 A row with `right` `yes`, `strict` not `pass` and `loose` `keep` is an obscure real release: Search Flow keeps it as a maybe, never drops it.
 

@@ -2,7 +2,7 @@
 
 The command runs as the lead runs it, with stand-ins around it in a throwaway folder: `gh` (a Release is a folder), the blank
 machine (`~/kf-test-machine`, whose `ssh` runs the line here, with a root folder, a home folder, `docker`, `apt-get`, `sudo`
-and `systemctl` of the test's own), and an older Version (OLDER) whose program installs a Codename Kaiju and a Kaiju Version Helper
+and `systemctl` of the test's own), and an older Version (OLDER) whose program installs a Codename: Kaiju and a Kaiju Version Helper
 that go by spec #574's fixed forms. No machine is started, and every key is a throwaway.
     python3 -I -m unittest discover -s tools/brain -p 'test_versiontest.py'
 """
@@ -116,8 +116,8 @@ elif args[:2] != ['ps', '-a']:
     sys.exit(f'a docker command the stand-in does not know: {args}')
 '''}
 
-# An older Version's program: `install <tag>` sets up a Codename Kaiju (a login, kept in config/) and starts a helper that looks
-# at the Releases list once, takes a request, and updates to the Version it found, or goes back, after which Codename Kaiju's one
+# An older Version's program: `install <tag>` sets up a Codename: Kaiju (a login, kept in config/) and starts a helper that looks
+# at the Releases list once, takes a request, and updates to the Version it found, or goes back, after which Codename: Kaiju's one
 # more try comes, as in #579. $T/fault names what it does wrong.
 OLDER = '''
 import contextlib, hashlib, http.server, json, os, pwd, shutil, subprocess, sys, tempfile, threading, time, urllib.request
@@ -200,7 +200,7 @@ def update(version, helper, rescue, again):
             for name in os.listdir(f'{copy}/{part}'):
                 shutil.copy(f'{copy}/{part}/{name}', f'{FOLDER}/{part}/{name}')
     run(OWN)
-    result('went back', 'Codename Kaiju did not answer')
+    result('went back', 'Codename: Kaiju did not answer')
 
 def helper_and_app():
     server = http.server.ThreadingHTTPServer(('127.0.0.1', 0), App)
@@ -287,7 +287,7 @@ class VersionTestCase(unittest.TestCase):
         tag = 'v' + number
         os.makedirs(self.path(f'releases/{tag}'))
         self.write(f'releases/{tag}/.about', json.dumps({
-            'isDraft': draft, 'isPrerelease': '-test.' in number, 'name': f'Codename Kaiju {number}', 'body': f'What {number} changes'}))
+            'isDraft': draft, 'isPrerelease': '-test.' in number, 'name': f'Codename: Kaiju {number}', 'body': f'What {number} changes'}))
         files = {'docker-compose.yml': f'# {number}', 'codename_kaiju.py': f'# {number}\n{OLDER}', 'rescue.py': f'{self.rescue}# {number}\n'}
         for name, text in files.items():
             self.write(f'releases/{tag}/{name}', text)
@@ -486,7 +486,7 @@ class StandInTest(VersionTestCase):
     def test_a_release_is_served_whole_unsigned_or_changed(self):
         draft = self.signed_draft('0.1.1-test.2')
         self.write('releases/v0.1.1-test.2/.about', json.dumps({
-            'isDraft': False, 'isPrerelease': True, 'name': 'Codename Kaiju 0.1.1-test.2', 'body': 'What it changes'}))
+            'isDraft': False, 'isPrerelease': True, 'name': 'Codename: Kaiju 0.1.1-test.2', 'body': 'What it changes'}))
         right = {}
         for name in ('docker-compose.yml', 'codename_kaiju.py', 'rescue.py', versionfile.FILE):
             with open(os.path.join(draft, name), 'rb') as f:

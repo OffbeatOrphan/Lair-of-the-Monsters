@@ -1,4 +1,4 @@
-// The world the settings app's browser tests run in (seam 1 of spec #323, #324): the real Codename Kaiju server process
+// The world the settings app's browser tests run in (seam 1 of spec #323, #324): the real Codename: Kaiju server process
 // (dist/server.js) serving the built UI (ui/dist), on its own config.json, with everything it talks to faked on
 // loopback: AltMount (the Parity fake), the Usenet provider (the fake news server), a Newznab indexer, TMDB and TVDB.
 // TMDB and TVDB live at fixed https addresses, so the server starts with redirect-lookups.mjs, which sends those
@@ -62,7 +62,7 @@ async function createKeyedIndexer(listen) {
   return { url, asked };
 }
 
-/** TMDB's API v3 as far as Codename Kaiju uses it: the key check (configuration) and finding a title by IMDb id (nothing). */
+/** TMDB's API v3 as far as Codename: Kaiju uses it: the key check (configuration) and finding a title by IMDb id (nothing). */
 async function createFakeTmdb(listen) {
   const asked = [];
   const url = await listen((req, res) => {
@@ -121,11 +121,11 @@ async function startFakeUsenetLogin() {
 }
 
 /**
- * Start the fakes, write Codename Kaiju's config.json pointing at them (with `config` merged over it) and start the real
+ * Start the fakes, write Codename: Kaiju's config.json pointing at them (with `config` merged over it) and start the real
  * server. Returns { base, backend, news, indexer, tmdb, tvdb, usenet, altmount, setupUser(), kill(), restart(), stop(), log() }.
  * - `usenet`: a provider that checks the login (USENET_LOGIN); not in the config.
- * - `altmountBuiltIn: true` (#326): Codename Kaiju runs as with the compose file's ALTMOUNT_BUILT_IN, against `altmount`,
- *   the stateful fake of AltMount's setup API (`altmount.state.providers` holds what Codename Kaiju wrote).
+ * - `altmountBuiltIn: true` (#326): Codename: Kaiju runs as with the compose file's ALTMOUNT_BUILT_IN, against `altmount`,
+ *   the stateful fake of AltMount's setup API (`altmount.state.providers` holds what Codename: Kaiju wrote).
  * - `keyedIndexer` (#327): a Newznab indexer that checks the key (INDEXER_KEY); not in the config. `presetHosts`
  *   (origins such as 'https://api.nzbgeek.info') are sent to it, so an indexer preset's real address reaches it.
  * - `redirects` (#328): more fixed https origins sent to fakes the suite runs ({ 'https://v3-cinemeta.strem.io': url }).
@@ -181,9 +181,9 @@ export async function createUiWorld({ root, config = {}, altmountBuiltIn = false
     app.stdout.on('data', (d) => { out += d; });
     app.stderr.on('data', (d) => { out += d; });
     for (const end = Date.now() + 30_000; ; await new Promise((r) => setTimeout(r, 100))) {
-      if (app.exitCode !== null) throw new Error('Codename Kaiju exited at startup:\n' + out);
+      if (app.exitCode !== null) throw new Error('Codename: Kaiju exited at startup:\n' + out);
       if (await fetch(base + '/health').then((r) => r.ok, () => false)) break;
-      if (Date.now() > end) throw new Error('Codename Kaiju did not answer /health in 30 s:\n' + out);
+      if (Date.now() > end) throw new Error('Codename: Kaiju did not answer /health in 30 s:\n' + out);
     }
   };
   const kill = async () => {
@@ -197,7 +197,7 @@ export async function createUiWorld({ root, config = {}, altmountBuiltIn = false
 
   return {
     base, backend, news, indexer, tmdb, tvdb, usenet, altmount, keyedIndexer,
-    /** Create Codename Kaiju's first user through its API; returns { token, manifestKey }. */
+    /** Create Codename: Kaiju's first user through its API; returns { token, manifestKey }. */
     async setupUser(username = 'viewer', password = 'synthetic-password') {
       const r = await fetch(base + '/api/auth/setup', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username, password }) });
       const j = await r.json();
@@ -205,9 +205,9 @@ export async function createUiWorld({ root, config = {}, altmountBuiltIn = false
       return { token: j.token, manifestKey: j.manifests[0].id, username, password };
     },
     log: () => out,
-    /** Stop Codename Kaiju alone; restart() starts it again. */
+    /** Stop Codename: Kaiju alone; restart() starts it again. */
     kill,
-    /** Restart Codename Kaiju with its config folder kept (#448): what it saved must survive. */
+    /** Restart Codename: Kaiju with its config folder kept (#448): what it saved must survive. */
     async restart() {
       await kill();
       await start();

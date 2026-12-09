@@ -1,6 +1,6 @@
-// Loaded with `node --import` into the real Codename Kaiju server by the UI world (world.mjs): TMDB's and TVDB's fixed https
+// Loaded with `node --import` into the real Codename: Kaiju server by the UI world (world.mjs): TMDB's and TVDB's fixed https
 // addresses go to the fakes on loopback (UI_WORLD_TMDB, UI_WORLD_TVDB), through both fetch and axios, the two ways
-// Codename Kaiju calls them. Nothing else is touched.
+// Codename: Kaiju calls them. Nothing else is touched.
 import axios from 'axios';
 
 const to = [

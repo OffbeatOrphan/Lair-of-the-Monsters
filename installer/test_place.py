@@ -19,7 +19,7 @@ NEWER = 'https://api.example/repos/someone/newer-home/releases'
 
 class Moving(Looking):
     def looks(self, place, number):
-        """The helper starts and looks once: Codename Kaiju is told this place and this number."""
+        """The helper starts and looks once: Codename: Kaiju is told this place and this number."""
         self.laptop.asked.clear()
         said = self.run_helper()
         self.assertEqual((self.told()['place'], self.told()['version']), (place, number))

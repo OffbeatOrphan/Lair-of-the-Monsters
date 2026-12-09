@@ -1,8 +1,8 @@
 /**
- * Every route's failure is answered in words, and none ends Codename Kaiju (spec #323's second review, item 2).
+ * Every route's failure is answered in words, and none ends Codename: Kaiju (spec #323's second review, item 2).
  *
  * Express 4 calls a route and drops the promise an async one returns, so a throw after an `await` (an indexer removed
- * during its Update test search, a config that can't be written) was an unhandled rejection, and Node ended Codename Kaiju,
+ * during its Update test search, a config that can't be written) was an unhandled rejection, and Node ended Codename: Kaiju,
  * plays in flight and all. `answerRouteErrors(app)`, called once after the last route, hands every route's rejected
  * promise to Express's error path, as Express 5 does itself, and answers it with `{ ok: false, message }`, the shape the
  * settings app reads. No route is wrapped by hand, so a new one is covered too. A route that knows what went wrong still
@@ -55,7 +55,7 @@ export function answerRouteErrors(app: Express): void {
     if (res.headersSent) return next(err); // part of the answer went out: Express ends the connection
     const status = statusOf(err);
     res.status(status).json({ ok: false, message: status < 500
-      ? `Codename Kaiju couldn't take that request: ${words(err)}.`
-      : `Codename Kaiju hit an error: ${words(err)}. Try again; if it happens again, Codename Kaiju's log says more.` });
+      ? `Codename: Kaiju couldn't take that request: ${words(err)}.`
+      : `Codename: Kaiju hit an error: ${words(err)}. Try again; if it happens again, Codename: Kaiju's log says more.` });
   });
 }

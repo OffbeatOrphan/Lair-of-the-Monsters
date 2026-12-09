@@ -14,7 +14,7 @@ export function getProviders(): UsenetProvider[] {
 }
 
 /**
- * Codename Kaiju's Usenet provider, the one entered once (#326): the first switched-on main provider that has an address.
+ * Codename: Kaiju's Usenet provider, the one entered once (#326): the first switched-on main provider that has an address.
  * The Usenet page shows and saves it, setup counts it, the built-in AltMount gets it and Status checks it, all by this
  * one rule (two copies once drifted: a first entry with no address left AltMount with none, spec #323's review).
  */

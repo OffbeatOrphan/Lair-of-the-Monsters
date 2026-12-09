@@ -3,15 +3,15 @@
  * adds, so it must be one that device reaches.
  *
  * 1. The configured base URL (BASE_URL), when one is set; else the address saved on the Install page (below); else, on
- *    an installed laptop, the laptop's address and Codename Kaiju's port as the Installer's helper wrote them (#567,
- *    src/setup/helperFile.ts): the helper runs outside Docker, so it sees the network Codename Kaiju's container cannot.
+ *    an installed laptop, the laptop's address and Codename: Kaiju's port as the Installer's helper wrote them (#567,
+ *    src/setup/helperFile.ts): the helper runs outside Docker, so it sees the network Codename: Kaiju's container cannot.
  * 2. Else the address the viewer opened these settings at, when that is a network address: the browser reached it, and
- *    the port is the one published to the network (the compose file may map Codename Kaiju's 1337 to another).
+ *    the port is the one published to the network (the compose file may map Codename: Kaiju's 1337 to another).
  * 3. Else, opened at localhost on the machine itself, the machine's LAN address with that port.
- * Never localhost, and never a container-internal address: inside a container Codename Kaiju's own addresses are the
+ * Never localhost, and never a container-internal address: inside a container Codename: Kaiju's own addresses are the
  * container network's, so when the browser gives no network address the answer is that it cannot tell, in words,
  * and the Install page asks for the address (owner, 2026-12-01): `typedAddress` checks it, the route tests that
- * Codename Kaiju answers there and saves it as config's `baseUrl`.
+ * Codename: Kaiju answers there and saves it as config's `baseUrl`.
  */
 
 import fs from 'node:fs';
@@ -26,7 +26,7 @@ export interface AddressFacts {
   /** The Host the viewer's browser asked for, such as "192.168.1.20:1337". */
   requestHost?: string;
   protocol: string;
-  /** The port Codename Kaiju listens on, for a Host without one. */
+  /** The port Codename: Kaiju listens on, for a Host without one. */
   port: number;
   interfaces: ReturnType<typeof os.networkInterfaces>;
   inContainer: boolean;
@@ -78,16 +78,16 @@ export function installAddress(f: AddressFacts): InstallAddress {
   if (!f.inContainer) {
     const ip = lanAddress(f.interfaces);
     if (ip) return { base: `http://${ip}:${port}`, from: 'lan' };
-    return { base: null, why: 'Codename Kaiju can\'t see a network address other devices reach this machine at. Type the address below, or open these settings from it.' };
+    return { base: null, why: 'Codename: Kaiju can\'t see a network address other devices reach this machine at. Type the address below, or open these settings from it.' };
   }
   return {
     base: null,
-    why: "Codename Kaiju runs in a container, so it can't see this machine's address on your network. Type the address below (for example http://192.168.1.20:1337), or open these settings from it.",
+    why: "Codename: Kaiju runs in a container, so it can't see this machine's address on your network. Type the address below (for example http://192.168.1.20:1337), or open these settings from it.",
   };
 }
 
 /**
- * The address a player reached Codename Kaiju's add-on at (#568), from an add-on request's Host header: such as
+ * The address a player reached Codename: Kaiju's add-on at (#568), from an add-on request's Host header: such as
  * "http://192.168.1.20:1337". None for a player on the machine itself (localhost): that is not the TV, and its address
  * is no link another device can use. None for a Host that is no address.
  */
@@ -106,7 +106,7 @@ export function playerAddressOf(hostHeader: string | undefined, protocol: string
 /**
  * The address warning (#568): on an installed laptop (the helper's file names its address), when the address the
  * Install page's link is built from is not the one a player last reached the add-on at, the TV's link points to
- * nothing. Returns the address the TV still uses then. None before any player has used Codename Kaiju, and none without
+ * nothing. Returns the address the TV still uses then. None before any player has used Codename: Kaiju, and none without
  * the helper. A link built from an address saved by hand is compared the same way: it is the link the TV must add.
  */
 export function staleTvAddress(f: { linkBase: string; helperUrl?: string; tvAddress?: string }): string | undefined {
@@ -126,7 +126,7 @@ export function staleTvAddress(f: { linkBase: string; helperUrl?: string; tvAddr
  */
 export function typedAddress(typed: unknown): { base: string } | { error: string } {
   const raw = typeof typed === 'string' ? typed.trim() : '';
-  if (!raw) return { error: 'Type the address other devices open Codename Kaiju at, such as http://192.168.1.20:1337.' };
+  if (!raw) return { error: 'Type the address other devices open Codename: Kaiju at, such as http://192.168.1.20:1337.' };
   let u: URL;
   try {
     u = new URL(/^[a-z]+:\/\//i.test(raw) ? raw : `http://${raw}`);
@@ -141,7 +141,7 @@ export function typedAddress(typed: unknown): { base: string } | { error: string
   return { base: `${u.origin}${u.pathname}`.replace(/\/+$/, '') };
 }
 
-/** Whether Codename Kaiju runs in a container (Docker or Podman), where its own addresses are the container network's. */
+/** Whether Codename: Kaiju runs in a container (Docker or Podman), where its own addresses are the container network's. */
 export function runsInContainer(): boolean {
   return fs.existsSync('/.dockerenv') || fs.existsSync('/run/.containerenv');
 }

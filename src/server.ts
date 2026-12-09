@@ -75,9 +75,9 @@ const app = express();
 app.set('trust proxy', 1);
 
 // Middleware
-// Other websites may ask for everything but /api/version, whose clicks restart Codename Kaiju and can drop settings: with
+// Other websites may ask for everything but /api/version, whose clicks restart Codename: Kaiju and can drop settings: with
 // sign-in off, any website open in the viewer's browser could send them. Its browser asks first there too, as they are
-// JSON, and gets no yes. Codename Kaiju's own page needs none, at whatever address it is opened (#574; the rest: #730).
+// JSON, and gets no yes. Codename: Kaiju's own page needs none, at whatever address it is opened (#574; the rest: #730).
 app.use('/api/version', (_req, res, next) => { res.locals.ownPageOnly = true; next(); });
 const anyWebsite = cors();
 app.use((req, res, next) => (res.locals.ownPageOnly ? next() : anyWebsite(req, res, next)));
@@ -270,7 +270,7 @@ const rememberPlayerAddress = (req: express.Request, _res: express.Response, nex
     try {
       changeConfig(() => { configData.playerAddress = address; saveConfigFile(configData); });
     } catch (e) {
-      console.warn(`[install] Couldn't keep the address a player reached Codename Kaiju at: ${(e as Error).message}`);
+      console.warn(`[install] Couldn't keep the address a player reached Codename: Kaiju at: ${(e as Error).message}`);
     }
   }
   next();
@@ -291,7 +291,7 @@ app.get('*', (req, res) => {
   res.sendFile(path.join(__dirname, '..', 'ui', 'dist', 'index.html'));
 });
 
-// Last: any route's failure, an async one's too, is answered in words instead of ending Codename Kaiju.
+// Last: any route's failure, an async one's too, is answered in words instead of ending Codename: Kaiju.
 answerRouteErrors(app);
 
 // Start server
@@ -351,7 +351,7 @@ process.on('SIGINT', () => {
   prefetchIndexerCaps().catch(err => console.error('Indexer caps fetch error:', err));
 
   app.listen(PORT, () => {
-    console.log(`\n\u{1F680} Codename Kaiju is running!\n`);
+    console.log(`\n\u{1F680} Codename: Kaiju is running!\n`);
     console.log(`\u{1F3A8} Configuration UI: http://localhost:${PORT}`);
     console.log(`\u{1F4CB} Configured indexers: ${config.indexers.length} Newznab`);
     console.log(`\u{1F512} Auth: ${hasAnyUsers() ? 'Configured' : 'Setup required (first run)'}\n`);

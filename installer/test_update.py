@@ -1,7 +1,7 @@
 """Tests for the update itself, done by the new Version's Kaiju Version Helper (#578, spec #574, "The update", steps 5 to 10),
-and for going back by itself when it fails (#579), on test_hand_over.py's stand-in laptop: a request from Codename Kaiju, A's
+and for going back by itself when it fails (#579), on test_hand_over.py's stand-in laptop: a request from Codename: Kaiju, A's
 helper handing over, B's (this repo's program) doing the update and the real rescue program looking every minute. Docker is a stand-in that holds containers and images; its
-Codename Kaiju answers with its Version's number and writes the start-up check as Codename Kaiju does.
+Codename: Kaiju answers with its Version's number and writes the start-up check as Codename: Kaiju does.
     python3 -I -m unittest discover -s installer -p 'test_update.py'
 """
 import contextlib
@@ -29,7 +29,7 @@ GOOD = {'altmount': 'reached', 'provider': 'logged in'}
 
 
 def images(number):
-    """(Codename Kaiju's image, AltMount's) of a made-up Version."""
+    """(Codename: Kaiju's image, AltMount's) of a made-up Version."""
     def made_up(name):
         return hashlib.sha256(f'{name} {number}'.encode()).hexdigest()
     return f"ghcr.io/offbeatorphan/codename-kaiju@sha256:{made_up('codename-kaiju')}", f"ghcr.io/kipsilabs/altmount:v1@sha256:{made_up('altmount')}"
@@ -48,7 +48,7 @@ def fingerprint(data):
 
 
 class UpdateLaptop(test_hand_over.ServiceLaptop):
-    """The stand-in laptop with a registry to pull from and a Codename Kaiju that starts."""
+    """The stand-in laptop with a registry to pull from and a Codename: Kaiju that starts."""
 
     def __init__(self, home):
         super().__init__(home)
@@ -56,7 +56,7 @@ class UpdateLaptop(test_hand_over.ServiceLaptop):
         self.pull_minutes = 0  # what each pull takes
         self.steps = []  # what was done to Docker's things, in order, with the folder as it was then
         self.docker_down = False  # Docker answers nothing
-        self.stop_fails = None  # Docker's words when it does not stop Codename Kaiju
+        self.stop_fails = None  # Docker's words when it does not stop Codename: Kaiju
         self.says = [(10, GOOD)]  # what B's start-up check says, each so many seconds after its start
         self.a_says = [(10, GOOD)]  # and A's
         self.answers_with = None  # the number B answers with, when not its own
@@ -133,10 +133,10 @@ class UpdateLaptop(test_hand_over.ServiceLaptop):
 
     def version_in(self, folder):
         with open(os.path.join(folder, COMPOSE)) as f:
-            return f.readline().split()[3].removesuffix("'s")  # "# Codename Kaiju 0.1.1's compose file ..."
+            return f.readline().split()[3].removesuffix("'s")  # "# Codename: Kaiju 0.1.1's compose file ..."
 
     def runs(self):
-        """The number of the Codename Kaiju that runs; None when none does."""
+        """The number of the Codename: Kaiju that runs; None when none does."""
         image = next((c['image'] for c in self.containers if c['name'] == 'codename-kaiju-codename-kaiju-1' and c['state'] == 'running'), None)
         return next((n for n in ('0.1.0', '0.1.1', '0.1.2') if images(n)[0] == image), None)
 
@@ -206,7 +206,7 @@ class Update(test_hand_over.HandOver):
         self.go(minutes)
 
     def folder_now(self):
-        """~/codename-kaiju without what the helper tells Codename Kaiju."""
+        """~/codename-kaiju without what the helper tells Codename: Kaiju."""
         return {k: v for k, v in snapshot(self.folder).items() if k not in (
             'config/update-result.json', 'config/helper-alive', 'config/helper.json', 'config/newest-version.json',
             'update.log')}
@@ -293,7 +293,7 @@ class AGoodUpdate(Update):
         copy = {n[len(self.COPY):]: t for n, t in steps['start 0.1.2'].items() if n.startswith(self.COPY)}
         for name in (COMPOSE, VERSION_FILE, '.env', 'config/config.json', 'altmount/altmount.db'):
             self.assertEqual(copy[name], before[name])
-        self.assertIn('To go back to Codename Kaiju 0.1.1', copy['HOW-TO-GO-BACK.txt'])
+        self.assertIn('To go back to Codename: Kaiju 0.1.1', copy['HOW-TO-GO-BACK.txt'])
         self.assertGreaterEqual(self.laptop.synced, 1)
 
     def test_the_images_older_than_a_go_and_nobody_elses(self):
@@ -323,11 +323,11 @@ class AGoodUpdate(Update):
         self.click()
         lines = self.log().splitlines()
         self.assertEqual(lines[0], 'of the update before')
-        self.assertEqual(lines[1], '2027-01-15 09:01:05 UTC  Updating Codename Kaiju 0.1.1 to 0.1.2')
+        self.assertEqual(lines[1], '2027-01-15 09:01:05 UTC  Updating Codename: Kaiju 0.1.1 to 0.1.2')
         for line, words in zip(lines[2:], ("Downloading the new Version's files", 'Downloading ghcr.io/offbeatorphan/codename-kaiju@',
-                                           'Downloading ghcr.io/kipsilabs/altmount', 'Stopping Codename Kaiju',
-                                           'Copying the settings to copies/2027-01-15-090105-0.1.1', 'Starting Codename Kaiju 0.1.2',
-                                           'Checking Codename Kaiju 0.1.2', 'Codename Kaiju 0.1.2 works', 'Updated to Codename Kaiju 0.1.2'), strict=True):
+                                           'Downloading ghcr.io/kipsilabs/altmount', 'Stopping Codename: Kaiju',
+                                           'Copying the settings to copies/2027-01-15-090105-0.1.1', 'Starting Codename: Kaiju 0.1.2',
+                                           'Checking Codename: Kaiju 0.1.2', 'Codename: Kaiju 0.1.2 works', 'Updated to Codename: Kaiju 0.1.2'), strict=True):
             self.assertRegex(line, r'^2027-01-15 09:01:\d\d UTC  ')
             self.assertIn(words, line)
         kept = self.folder_now()
@@ -370,7 +370,7 @@ class AGoodUpdate(Update):
         self.laptop.silent = ('0.1.2',)
         self.click(80)
         self.assertEqual((self.told()['state'], self.told()['failed']),
-                         ('went back', 'Codename Kaiju 0.1.2 did not answer. Codename Kaiju 0.1.1 works again.'), self.said)
+                         ('went back', 'Codename: Kaiju 0.1.2 did not answer. Codename: Kaiju 0.1.1 works again.'), self.said)
         self.assertEqual((len(self.ran()), self.names()), (3, ['pull', 'pull', 'stop', 'start 0.1.2', 'stop', 'start 0.1.1']))
 
     def test_a_copy_that_is_stuck_is_still_seen_as_dead(self):
@@ -410,7 +410,7 @@ def main(argv, laptop, _real=main):
         self.put(f'{HELPERS}/last-working/codename_kaiju.py', A.decode())
         self.put(f'{HELPERS}/last-working/codename-kaiju-helper.service', self.unit.decode())
         self.in_a_minute(self.ask)
-        self.in_a_minute(self.ask, 300)  # by hand: Codename Kaiju offers no Version that runs
+        self.in_a_minute(self.ask, 300)  # by hand: Codename: Kaiju offers no Version that runs
         self.go(8)
         self.assertEqual((self.names(), self.ran()), (['pull', 'pull', 'stop', 'start 0.1.2'], ['?']), self.said)
         with open(os.path.join(self.folder, 'config/newest-version.json')) as f:
@@ -515,7 +515,7 @@ class TheCheck(Update):
             self.laptop.ask_codename_kaiju = ask
             self.click()
         self.assertEqual(asked, [])
-        self.assertEqual((self.told()['state'], self.told()['failed']), ('going back', 'Codename Kaiju 0.1.2 did not answer.'))
+        self.assertEqual((self.told()['state'], self.told()['failed']), ('going back', 'Codename: Kaiju 0.1.2 did not answer.'))
 
 
 class AskingCodenameKaiju(unittest.TestCase):
@@ -579,13 +579,13 @@ def serving(answer):
 
 
 class GoingBack(Update):
-    """After Codename Kaiju was stopped, whatever fails ends with A running, its settings back and A's helper in place."""
+    """After Codename: Kaiju was stopped, whatever fails ends with A running, its settings back and A's helper in place."""
 
     def test_a_codename_kaiju_that_cannot_be_stopped_or_a_b_that_does_not_start(self):
         self.fails_and_goes_back('could not be stopped: cannot stop', stop_fails='cannot stop')
         self.assertNotIn('copies/', self.folder_now())
         self.setUp()
-        self.fails_and_goes_back('Codename Kaiju 0.1.2 did not start: unhealthy. Codename Kaiju 0.1.1 works again.', up_fails_for={'0.1.2': 'unhealthy'})
+        self.fails_and_goes_back('Codename: Kaiju 0.1.2 did not start: unhealthy. Codename: Kaiju 0.1.1 works again.', up_fails_for={'0.1.2': 'unhealthy'})
 
     def test_a_copy_that_fails_leaves_the_settings_untouched_and_no_half_copy(self):
         self.b(helper(then="def copy_entry(*a, _real=copy_entry):\n    _real(*a)\n    if a[4] == 'config.json':\n"
@@ -597,18 +597,18 @@ class GoingBack(Update):
                          (['pull', 'pull', 'stop', 'start 0.1.1'], inode))
 
     def test_how_as_own_check_went_is_said(self):
-        self.fails_and_goes_back('Codename Kaiju 0.1.2 did not answer. Codename Kaiju 0.1.1 works again.', silent=('0.1.2',))
+        self.fails_and_goes_back('Codename: Kaiju 0.1.2 did not answer. Codename: Kaiju 0.1.1 works again.', silent=('0.1.2',))
         self.setUp()
         failed = [(5, {**GOOD, 'provider': 'failed', 'providerDetail': '481'})]
         self.fails_and_goes_back('0.1.2 could not log in to the Usenet provider: 481',
-                                 'Codename Kaiju 0.1.1 runs again, but: Codename Kaiju 0.1.1 could not log in to the Usenet provider: 481',
+                                 'Codename: Kaiju 0.1.1 runs again, but: Codename: Kaiju 0.1.1 could not log in to the Usenet provider: 481',
                                  says=failed, a_says=failed)
 
     def test_as_check_goes_by_what_it_says_after_this_start(self):
         self.mine('config/startup-check.json', json.dumps({'version': '0.1.1', **GOOD}))
         self.laptop.silent, self.laptop.a_says = ('0.1.2',), []
         self.click(12)
-        self.assertIn('Codename Kaiju 0.1.1 did not say whether it works', self.told()['failed'])
+        self.assertIn('Codename: Kaiju 0.1.1 did not say whether it works', self.told()['failed'])
 
 
 class GoingBackWithTrouble(Update):
@@ -671,7 +671,7 @@ class GoingBackWithTrouble(Update):
         self.laptop.silent, self.laptop.b_changes = ('0.1.2',), True
         folder, helpers = self.folder_now(), self.inside()
         self.click(80)
-        self.went_back(folder, helpers, 'Codename Kaiju 0.1.2 did not answer. Codename Kaiju 0.1.1 works again.')
+        self.went_back(folder, helpers, 'Codename: Kaiju 0.1.2 did not answer. Codename: Kaiju 0.1.1 works again.')
         self.assertLess(len(self.log().splitlines()), 25, self.log())
 
     def test_docker_that_does_not_answer_is_never_taken_for_a_stopped_codename_kaiju(self):
@@ -729,7 +729,7 @@ def other(self, why):
     sys.exit(1)
 Update.go_back = other"""))
             self.laptop.a = A
-            self.fails_and_goes_back('The update was cut off. Codename Kaiju 0.1.1 works again.', silent=('0.1.2',))
+            self.fails_and_goes_back('The update was cut off. Codename: Kaiju 0.1.1 works again.', silent=('0.1.2',))
             self.assertEqual((self.told()['clickedAt'], self.told()['again']), ('2027-01-15T09:01:05Z', False))
 
     def test_a_going_back_whose_last_word_could_not_be_written_is_told_at_the_next_start(self):

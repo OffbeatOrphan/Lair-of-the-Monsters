@@ -1,13 +1,13 @@
-# Installing Codename Kaiju
+# Installing Codename: Kaiju
 
-Codename Kaiju installs on a Linux computer with Docker already installed (Docker and Docker Compose, running). The Installer never installs or changes Docker (ADR 0016). Updating with one click also needs OpenSSL 3, which Ubuntu has from 22.04 on; without it everything else works.
+Codename: Kaiju installs on a Linux computer with Docker already installed (Docker and Docker Compose, running). The Installer never installs or changes Docker (ADR 0016). Updating with one click also needs OpenSSL 3, which Ubuntu has from 22.04 on; without it everything else works.
 
 1. Open the Release page of the Version you want, on [the repo's Releases](https://github.com/OffbeatOrphan/Codename-Kaiju/releases).
 2. Copy its install line into a terminal, once, and type your password when `sudo` asks.
 
-The line checks Docker and stops with plain words when Docker or Compose is missing or not running. It makes `~/codename-kaiju` (that Version's compose file, Codename Kaiju and its AltMount, and both apps' settings, all yours), picks a free port (1337 when free) and says which, starts Codename Kaiju and waits until it answers, sets up the small helper service and adds a Codename Kaiju icon. It ends by saying where Codename Kaiju is on this computer and the address the TV will use. Open Codename Kaiju from the icon; first-time setup starts by itself ([SETUP.md](SETUP.md)).
+The line checks Docker and stops with plain words when Docker or Compose is missing or not running. It makes `~/codename-kaiju` (that Version's compose file, Codename: Kaiju and its AltMount, and both apps' settings, all yours), picks a free port (1337 when free) and says which, starts Codename: Kaiju and waits until it answers, sets up the small helper service and adds a Codename: Kaiju icon. It ends by saying where Codename: Kaiju is on this computer and the address the TV will use. Open Codename: Kaiju from the icon; first-time setup starts by itself ([SETUP.md](SETUP.md)).
 
-To remove Codename Kaiju, copy the removal line from the same Release page. It removes Codename Kaiju's containers, its images (the Version before's too), the icon, the helper and its rescue program, and keeps `~/codename-kaiju` with your settings, so the install line run again puts Codename Kaiju back as it was.
+To remove Codename: Kaiju, copy the removal line from the same Release page. It removes Codename: Kaiju's containers, its images (the Version before's too), the icon, the helper and its rescue program, and keeps `~/codename-kaiju` with your settings, so the install line run again puts Codename: Kaiju back as it was.
 
 ## To a newer Version by hand, and back
 
