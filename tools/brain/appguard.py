@@ -357,11 +357,17 @@ class App:
             why = '--no-verify skips the check'
         elif self.before:
             why = 'another command stands before it in this call'
-        elif call.wrapped or call.env or call.writes or any(o != '-C' for o in given[::2]):
+        elif call.wrapped or call.env or call.writes or any(o != '-C' for o in given[::2]) or self.runs_another(call, command, args):
             why = 'a setting, a variable, a wrapper or a file to write to stands with it'
         elif call.blind or BLIND.search(' '.join(args)):
             why = 'part of it is only known when it runs'
         return REFUSE_PUSH.format(why) if why else self.door(folder, given)
+
+    @staticmethod
+    def runs_another(call, command, args):
+        """Whether an option before `push` (--exec-path) or after it (--receive-pack) runs other programs once the hook has passed (#761)."""
+        lead = call.words[1:call.words.index(command)] if command in call.words else []
+        return any(w.startswith('-') and w != '-C' for w in lead) or any(w.partition('=')[0] in ('--receive-pack', '--exec') for w in args)
 
     @staticmethod
     def door(folder, given=()):
@@ -538,12 +544,22 @@ class App:
         for word in words:
             parts = {word, word.partition('#')[0], word.partition('=')[2], word.partition('=')[2].lstrip('@')}
             parts |= {word[i:] for i in range(2, len(word))} if re.match(r'-[a-zA-Z]', word) and len(word) < 300 else set()  # -Fnotes.md
+            if any(self.no_plain_file(os.path.join(call.cwd, os.path.expanduser(p))) for p in parts if p and len(p) < 4000):
+                return REFUSE_TEXT.format('it cannot be read here: it names a link to a device or a pipe, which gives what the guard never saw')
             files = {f for p in parts if p and len(p) < 4000 for f in self.files(os.path.join(call.cwd, os.path.expanduser(p)))}
             things += [cleansearch.Files(f) for f in sorted(files)]
             if not files or '#' in word:
                 things.append(cleansearch.Text('the command', word.partition('#')[2] if files else word))
         finds = cleansearch.search(*things)
         return REFUSE_TEXT.format('; '.join(finds[:10])) if finds else None
+
+    @staticmethod
+    def no_plain_file(path):
+        """Whether `path` is there but no plain file or folder: a pipe, or a link to stdin (#761)."""
+        try:
+            return os.path.lexists(path) and not os.path.isdir(path) and (not os.path.isfile(path) or os.path.realpath(path).startswith(('/dev/', '/proc/')))
+        except (OSError, ValueError):
+            return True
 
     @staticmethod
     def files(path):

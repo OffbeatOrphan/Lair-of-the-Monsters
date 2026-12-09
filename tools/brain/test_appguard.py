@@ -74,6 +74,12 @@ class TheOneWayTest(AppGuardCase):
         self.assertTrue(appguard.is_app(GITHUB))
         self.assertEqual(appguard.CLONE, cleancopy.FOLDER)
 
+    def test_a_git_or_push_option_that_changes_what_runs(self):
+        """#761: another Git's programs (--exec-path) or another program at the other end run after the hook has passed."""
+        self.refuses(f'git --exec-path={self.top} -C ~/code/Codename-Kaiju push origin main', 'git -C ~/code/Codename-Kaiju --no-replace-objects push origin main',
+                     'git -C ~/code/Codename-Kaiju push --receive-pack=x origin main', 'git -C ~/code/Codename-Kaiju push --exec=x origin main', why='a setting')
+        self.allows('git -C ~/code/Codename-Kaiju push -q origin main', 'git -C ~/code/Codename-Kaiju push --dry-run origin main')
+
     def test_a_hook_that_is_gone_or_changed(self):
         hook = f'{self.app}/.git/hooks/pre-push'
         os.chmod(hook, 0o644)
@@ -242,6 +248,15 @@ class GhTest(AppGuardCase):
                      f'gh issue comment 5 -R {APP} -F /dev/stdin < bad.md', f'echo {OLD} > b.md; gh issue comment 5 -R {APP} -F b.md', f'gh api repos/{APP}/issues --input -', why='cannot be read')
         self.refuses('gh issue comment 5 -R "$(cat repo)" -b x', 'gh issue comment 5 -R "$repo" -b x', 'gh api -X POST "repos/$repo/issues" -f title=x', 'gh api -X PUT repositories/123/contents/a.md -f content=x',
                      f"gh alias set z 'api -X PUT repos/{APP}/contents/a.md'", why='written out')
+
+    def test_a_text_file_that_is_no_plain_file_is_refused(self):
+        """#761: a link to stdin or a named pipe reads what a heredoc gives it, which the clean test never saw."""
+        os.symlink('/dev/stdin', f'{self.lair}/in.md')
+        os.mkfifo(f'{self.lair}/pipe.md')
+        self.refuses(f'gh issue comment 5 -R {APP} -F in.md', f"gh issue comment 5 -R {APP} -F pipe.md <<'E'\n{OLD}\nE", f'gh api repos/{APP}/issues -F body=@in.md',
+                     why='cannot be read')
+        os.makedirs(f'{self.lair}/docs')
+        self.allows(f'gh label create docs -R {APP}')  # a word that is also a folder's name
 
     def test_a_clean_test_that_cannot_run_says_no(self):
         os.remove(f'{self.home}/{cleansearch.PRIVATE_WORDS[2:]}')
