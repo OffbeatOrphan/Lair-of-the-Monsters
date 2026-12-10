@@ -47,7 +47,9 @@ class MergeTest(unittest.TestCase):
                 f.write(text)
             os.chmod(f'{self.home}/bin/{name}', 0o755)
         self.env = {k: v for k, v in os.environ.items() if not k.startswith('GIT_')}
-        self.env.update(HOME=self.home, PATH=f'{self.home}/bin:{os.environ["PATH"]}', GIT_CONFIG_NOSYSTEM='1')
+        self.env = {k: v for k, v in self.env.items() if not k.startswith('KF_')}
+        # KF_REMOTE=0: never the real test machine's kf-remote-test (it would try it with no key, then run here).
+        self.env.update(HOME=self.home, PATH=f'{self.home}/bin:{os.environ["PATH"]}', GIT_CONFIG_NOSYSTEM='1', KF_REMOTE='0')
         self.github, self.repo = f'{self.home}/github.git', f'{self.home}/code/app'
         self.git('config', '--global', 'user.name', 'T', cwd=self.home)
         self.git('config', '--global', 'user.email', 't@example.invalid', cwd=self.home)
@@ -134,7 +136,7 @@ class MergeTest(unittest.TestCase):
 
     def test_a_change_to_only_notes_rules_or_our_tools_skips_the_integration_run(self):
         self.with_the_list()
-        for name in ('docs/a.md', 'tools/brain/docs/rules.md', 'tools/brain/draw.py'):
+        for name in ('docs/a.md', 'tools/brain/README.md', 'tools/brain/draw.py'):
             self.git('fetch', '-q', 'origin')
             self.git('reset', '-q', '--hard', 'origin/main')
             self.git('commit', '-q', '--allow-empty', '-m', 'start')
@@ -163,6 +165,26 @@ class MergeTest(unittest.TestCase):
                 self.git('reset', '-q', '--hard', 'origin/main')
                 self.git('commit', '-q', '--allow-empty', '-m', 'next')
 
+    def test_a_change_to_only_pages_the_rules_check_reads_runs_only_it(self):  # #790
+        self.with_the_list()
+        for names, tests in ((['tools/brain/docs/rules.md'], ['run check:brain', 'run check:upstream']),
+                             (['docs/agents/testing.md', 'CLAUDE.md', 'GLOSSARY.md', 'docs/adr/0019-a.md'], ['run check:brain', 'run check:upstream']),
+                             (['tools/brain/docs/rules.md', 'tools/brain/draw.py'], TESTS[:2]),
+                             (['tools/brain/docs/rules.md', 'src/a.ts'], TESTS)):
+            with self.subTest(names):
+                self.git('fetch', '-q', 'origin')
+                self.git('reset', '-q', '--hard', 'origin/main')
+                self.git('commit', '-q', '--allow-empty', '-m', 'start')
+                for name in names:
+                    sha = self.commit(name, f"{names}\n")
+                self.git('push', '-qf', 'origin', f'{sha}:refs/pull/12/head')
+                self.assertEqual(self.merge(), 0, self.out)
+                self.assertEqual(self.ran_tests(), tests)
+                ui = [what for sha, what in self.ran() if 'ui' in what.split()]
+                self.assertEqual(bool(ui), tests != ['run check:brain', 'run check:upstream'], ui)  # the short path never installs the UI's packages
+                os.remove(f'{self.home}/npm.log')
+        self.assertIn('MERGED', self.out)
+
     def test_a_commit_with_a_failing_test_is_not_merged(self):
         for test in ('check', 'test-a4', 'test-integration'):
             with self.subTest(test):
@@ -188,6 +210,39 @@ class MergeTest(unittest.TestCase):
         self.assertEqual(self.merge(), 1, self.out)
         self.assertEqual(self.on_github(), late)
         self.assertIn('NOT MERGED: main changed after the tests', self.out)
+
+    def test_a_merge_with_the_same_files_as_a_passed_merge_runs_nothing(self):  # #793
+        late = self.git('commit-tree', '-p', self.main, '-m', 'late', f'{self.main}^{{tree}}')
+        self.during(f'cd {self.repo} && git push -q origin {late}:refs/heads/main')
+        self.assertEqual(self.merge(), 1, self.out)  # every test passed, but main changed after them
+        self.assertEqual(self.ran_tests(), TESTS)
+        os.remove(f'{self.home}/npm.log')
+        self.assertEqual(self.merge(), 0, self.out)
+        self.assertEqual(self.ran(), [])  # not even its packages were installed
+        now = self.on_github()
+        self.assertEqual(self.git('rev-list', '--parents', '-n1', now, cwd=self.github).split(), [now, late, self.head])
+        for test in TESTS:
+            self.assertIn(f'npm {test} passed on ', self.out)
+        self.assertIn(f'PR #12 MERGED at {now[:7]}', self.out)
+
+    def test_its_integration_run_is_split_with_the_test_machine(self):  # #795
+        # A free test machine that passes all it runs, its calls written to remote-asked.
+        with open(f'{self.home}/bin/kf-remote-test', 'w') as f:
+            f.write('#!/bin/sh\necho "$*" >> "$HOME/remote-asked"\n[ "$1" != --state ] && exit 0\n'
+                    'echo slots=3 vmcpus=6 vmload=0.20 vmmem=18500 hostload=1.10 hostmem=9000\n')
+        os.chmod(f'{self.home}/bin/kf-remote-test', 0o755)
+        del self.env['KF_REMOTE']
+        for suite in ('alpha', 'beta'):
+            self.commit(f'tests/integration/{suite}.mjs')
+        self.head = self.push_pr('lamp.txt')
+        self.assertEqual(self.merge(), 0, self.out)
+        now = self.on_github()
+        with open(f'{self.home}/remote-asked') as f:
+            there = [line for line in f.read().splitlines() if 'test:integration' in line]
+        self.assertEqual(there, [f'--if-free {now} -- npm run test:integration -- alpha'])
+        self.assertEqual([what for sha, what in self.ran() if 'test:integration' in what], ['run test:integration -- beta'])
+        with open(f'{self.home}/.local/share/kf-run/merge/test-integration.log') as f:
+            self.assertIn('npm run test:integration passed: both halves', f.read())
 
     def test_tested_files_that_changed_meanwhile(self):
         for change in ('echo y >> app.txt', 'echo y > new.txt', 'git commit -q --allow-empty -m other'):

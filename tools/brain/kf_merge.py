@@ -1,36 +1,48 @@
 """kf-merge (#756): the way onto main once the repo is private, where GitHub's free lock on main is not there.
 
     kf-merge <pr>     from a checkout of the repo, with the shell's background mode: it takes as long as the slowest test
+    kf-merge trample [go | off | silent | stomp]   trample (#840): a line of pull requests tested at once on the owner's
+                      go (kf_trample.py has the usage); while it is on, kf-merge <pr> puts the pull request in its line
 
 It merges the pull request's newest commit with main's newest here, runs every test on that merge commit (TESTS, each in
 a clean folder of its own, so that they can run at once, and in a slot of kf-suite-lock), and pushes that very commit to
 main. A change to only notes, rules or our own tools skips test:integration, by the list GitHub's Big app test goes by
-(scripts/big-test.mjs, as main has it); a change it does not place gets every test. GitHub then shows the pull request as merged. One kf-merge runs at a time; the next one waits.
+(scripts/big-test.mjs, as main has it); a change it does not place gets every test. A change to only pages that no test
+but the upstream guard and `npm run check:brain` read (ONLY_THE_RULES_CHECK_READS: rules.md, the agents' pages, #790) runs only that. GitHub then shows the pull request as merged. One kf-merge runs at a time; the next one waits.
 
     PR #12 MERGED at b025f27: ...        exit 0
     PR #12 NOT MERGED: ...               exit 1: a test failed, something changed after its tests (the pull request, main or
                                          the tested files), it clashes with main, is a draft, is not for main, or needs a
                                          quick check first (needscheck.py)
+    PR #12 WAITING TO MERGE: ...         exit 3: trample is on, so it joined trample's line (kf_trample.py)
     PR #12 NOT MERGED: cannot tell ...   exit 2: GitHub or git did not answer, or the repo is public (main has its lock there:
                                          prwatch.py and `gh pr merge`)
 
-What each test printed is kept until the next kf-merge, in LOGS. The guard refuses the other ways onto main
+A test that passed on the same files (kf_results.py, #793: a branch's commit that is the merge's files, or
+an earlier kf-merge's) is not run again, nor are its packages installed: its kept answer is said instead
+(KF_RESULTS=0 runs every test). What each test printed is kept until the next kf-merge, in LOGS. The guard refuses the other ways onto main
 (mainguard.py).
 """
 import concurrent.futures
 import fcntl
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)  # python3 -I leaves it off sys.path
+import kf_results  # noqa: E402
 import needscheck  # noqa: E402
 import prwatch  # noqa: E402
 
 TESTS = ('check', 'test:a4', 'test:integration')  # npm run <test>; with no suite named, test:integration runs them all
+RULES_ONLY = ('check:upstream', 'check:brain')  # the upstream guard (no build: it finds no built files) and the brain tools' tests, the rules check among them
+# The pages no test reads but RULES_ONLY's: here, as the app's copy of scripts/big-test.mjs names none of the Lair's.
+# Known limit (#790's review): nothing stops a later test outside tools/brain from reading one of them; add it here then.
+ONLY_THE_RULES_CHECK_READS = re.compile(r'(CLAUDE|GLOSSARY)\.md|(docs/agents|docs/adr|tools/brain/docs)/[^/]+\.md')
 STATE = os.path.expanduser('~/.local/share/kf-run')
 LOGS = os.path.join(STATE, 'merge')
 MAIN = 'refs/heads/main'
@@ -105,7 +117,12 @@ def merged(pr, answer, base, folder):
 
 
 def tests_for(base, commit):
-    """The TESTS that `commit` needs. main's own copy of the list says it, so a change to the list never excuses itself."""
+    """The tests that `commit` needs. The short path's pages are this file's list; for the rest, main's own copy of
+    scripts/big-test.mjs says it, so a change to that list never excuses itself."""
+    diff = subprocess.run(['git', 'diff', '--name-only', '--no-renames', '-z', base, commit, '--'], capture_output=True)
+    paths = [p for p in diff.stdout.decode(errors='replace').split('\0') if p]
+    if not diff.returncode and paths and all(ONLY_THE_RULES_CHECK_READS.fullmatch(p) for p in paths):
+        return RULES_ONLY
     script = subprocess.run(['git', 'show', f'{base}:scripts/big-test.mjs'], capture_output=True)
     says = subprocess.run(['node', '--input-type=module', '-', 'needed', base, commit], input=script.stdout, capture_output=True) if not script.returncode else script
     return tuple(t for t in TESTS if t != 'test:integration') if (says.returncode, says.stdout.strip()) == (0, b'no') else TESTS
@@ -114,8 +131,15 @@ def tests_for(base, commit):
 def failed(test, commit, folder):
     """Runs one test in `folder`, on `commit`: why it does not count as passed, or None."""
     log = os.path.join(LOGS, test.replace(':', '-') + '.log')
+    said = kf_results.answer(folder, f'npm run {test}')
+    if said:
+        with open(log, 'w') as out:
+            out.write(said + '\n')
+        print(said, flush=True)
+        return None
     with open(log, 'w') as out:
-        for what, command in (('npm ci', ['npm', 'ci']), ('npm --prefix ui ci', ['npm', '--prefix', 'ui', 'ci']),
+        ui = [] if test in RULES_ONLY else [('npm --prefix ui ci', ['npm', '--prefix', 'ui', 'ci'])]  # the rules check reads no UI
+        for what, command in (('npm ci', ['npm', 'ci']), *ui,
                               (f'npm run {test}', [os.path.join(HERE, 'kf-suite-lock'), f'npm run {test}'])):
             code = subprocess.run(command, cwd=folder, stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT).returncode
             if code:
@@ -129,16 +153,18 @@ def merge(pr):
     """Tests and merges: (the commit now on main, the tests it passed)."""
     answer, base = ready(pr), main_now()
     home = os.path.join(os.path.dirname(os.path.dirname(git('rev-parse', '--path-format=absolute', '--git-common-dir'))), 'KF-merge')
-    folders = {test: os.path.join(home, test.replace(':', '-')) for test in TESTS}
+    folders = {test: os.path.join(home, test.replace(':', '-')) for test in TESTS + RULES_ONLY}
     try:
         for folder in folders.values():  # left by a kf-merge that was killed
             remove(folder)
         commit = merged(pr, answer, base, folders[TESTS[0]])
         tests = tests_for(base, commit)
-        for test in tests[1:]:
-            git('worktree', 'add', '-q', '--detach', folders[test], commit)
+        for test in tests:
+            if test != TESTS[0]:  # the merge's own folder
+                git('worktree', 'add', '-q', '--detach', folders[test], commit)
         print(f"PR #{pr}: testing {commit[:7]}, its commit {answer['headRefOid'][:7]} merged with main's {base[:7]}"
-              + ('' if tests == TESTS else '; test:integration is skipped, as it changes only notes, rules or our own tools'), flush=True)
+              + ('' if tests == TESTS else '; only npm run check:upstream and check:brain, as it changes only pages no other test reads' if tests == RULES_ONLY
+                 else '; test:integration is skipped, as it changes only notes, rules or our own tools'), flush=True)
         shutil.rmtree(LOGS, ignore_errors=True)
         os.makedirs(LOGS)
         with concurrent.futures.ThreadPoolExecutor(len(tests)) as pool:
@@ -160,32 +186,56 @@ def merge(pr):
             os.rmdir(home)
 
 
+def answered(pr, work):
+    """`work()`'s (exit code, words), or kf-merge's NOT MERGED line when it stops."""
+    try:
+        return work()
+    except NotMerged as e:
+        return e.code, f'PR #{pr} NOT MERGED: {e}'
+    except needscheck.Moved as e:
+        return 1, f'PR #{pr} NOT MERGED: it got a new commit meanwhile ({str(e)[:7]}); run kf-merge again'
+    except (prwatch.GhError, OSError, ValueError, KeyError, TypeError) as e:
+        return 2, f'PR #{pr} NOT MERGED: cannot tell: {e}'
+
+
+def held():
+    """merge.lock, held: one merge (or trample's go) at a time; the next one waits."""
+    os.makedirs(STATE, exist_ok=True)
+    lock = open(os.path.join(STATE, 'merge.lock'), 'w')
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        print('kf-merge: another merge is running, waiting for it', flush=True)
+        fcntl.flock(lock, fcntl.LOCK_EX)
+    return lock
+
+
+def merged_words(pr):
+    """Tests and merges `pr` the usual way: (exit code, words)."""
+    def work():
+        commit, tests = merge(pr)
+        return 0, f"PR #{pr} MERGED at {commit[:7]}: {', '.join(f'npm run {t}' for t in tests)} passed on that commit"
+    return answered(pr, work)
+
+
 def main(argv):
+    import kf_trample  # it imports this file
+    if argv[:1] == ['trample']:
+        code, words = kf_trample.main(argv[1:])
+        print(words, flush=True)
+        return code
     if len(argv) != 1 or not argv[0].isdecimal():
-        print('Usage: kf-merge <pr number>', file=sys.stderr)
+        print('Usage: kf-merge <pr number> | kf-merge trample [go | off | silent | stomp]', file=sys.stderr)
         return 2
     pr = int(argv[0])
-    os.makedirs(STATE, exist_ok=True)
-    with open(os.path.join(STATE, 'merge.lock'), 'w') as lock:
-        try:
-            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except BlockingIOError:
-            print('kf-merge: another merge is running, waiting for it', flush=True)
-            fcntl.flock(lock, fcntl.LOCK_EX)
-        try:
-            commit, tests = merge(pr)
-        except NotMerged as e:
-            print(f'PR #{pr} NOT MERGED: {e}', flush=True)
-            return e.code
-        except needscheck.Moved as e:
-            print(f'PR #{pr} NOT MERGED: it got a new commit meanwhile ({str(e)[:7]}); run kf-merge again', flush=True)
-            return 1
-        except (prwatch.GhError, OSError, ValueError, KeyError, TypeError) as e:
-            print(f'PR #{pr} NOT MERGED: cannot tell: {e}', flush=True)
-            return 2
-    print(f"PR #{pr} MERGED at {commit[:7]}: {', '.join(f'npm run {t}' for t in tests)} passed on that commit", flush=True)
-    return 0
-
+    if kf_trample.on():
+        code, words = answered(pr, lambda: kf_trample.join(pr))
+    else:
+        with held():
+            code, words = merged_words(pr)
+    print(words, flush=True)
+    return code
 
 if __name__ == '__main__':
-    sys.exit(main(sys.argv[1:]))
+    import kf_merge  # the one copy kf_trample imports too, so that its NotMerged is this one's
+    sys.exit(kf_merge.main(sys.argv[1:]))

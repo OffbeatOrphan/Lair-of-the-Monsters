@@ -17,6 +17,12 @@ to the app's name; an option that runs other programs once the hook has passed (
 is a pipe or a link to stdin; and the account's own page and gists go through the clean test. Since #718's review also: a push by
 a program's code given on the line or in a heredoc (`python3 -c`, `node -e`, `perl -e`, `python3 - <<E`) that names the app's repo
 or runs in its clone, a web request whose method and address are in a `curl -K` file, and the clone's Git settings above.
+Since the key lock also, `ck-owner`, the owner's own key for the app's repo, run by an agent (OWNERS_KEY): by its name or path, a
+wildcard or `$'...'` that spells it, through a wrapper, `eval`, a shell's `-c` text or file, a `$( )` or variable that this line or
+this laptop can make it (`x=$(which ck-owner); exec $x`), a shell fed from stdin, a here-string or `xargs` on a line that names it,
+a program's code that runs a program and names it, `git rebase -x`, `submodule foreach` and an alias made for it; and gpg on its
+locked key (`~/.config/ck-owner/`), and a copy or link of the script (`ln`, `cp`, `install`, `rsync`, `hash -p`). Reading it,
+naming it (a grep, a message, a comment) and a command that starts with a `$( )` that cannot be it pass.
 
 Everything else passes unseen, and reads always do. GitHub is never asked. When this part itself fails, only a push or a write that
 could be the app's is refused.
@@ -26,10 +32,14 @@ Known limits (each one an agent's way around doors 1 and 2 on purpose; door 1, d
 - a push on another computer (ssh), a command in an array or a shell function's arguments, another program called git;
 - a function, alias or variable a shell's start-up file gives git, and curl's own ~/.curlrc;
 - a text changed through graphql by its number, text in a project, another name GitHub forwards to the app's repo;
+- `ck-owner` run from a file (`python3 x.py`, a script), from a pipe into a shell on a line that does not name it (`cat f | bash`),
+  by a name built at run time (`$(printf 'ck-%s' owner)`, `"ck-" + "owner"` in code, `ck-{owner,}`), a copy made by another
+  program (`cat > f`, `tee`), and its locked key read by another program than gpg; the owner's passphrase box still asks;
 - the guard's own files and the main checkout's door 1 (apppush.py, cleansearch.py, its word lists) changed by the Edit or Write
   tool: the guard sees only Bash, Read and Grep, and a guard an agent can edit is no sandbox;
 - sessions started outside this repo, which have no guard.
 """
+import fnmatch
 import glob
 import json
 import os
@@ -48,11 +58,14 @@ CLONE = '~/code/Codename-Kaiju'  # cleancopy.FOLDER, written out: a guard that c
 SECONDS = 5
 
 ONE_WAY = ("The app's public repo only gets clean copies, through the check before the push. The one way: `tools/brain/cleancopy.py` makes the copy, "
-           "and the owner pushes it themselves, typing `! git -C ~/code/Codename-Kaiju push origin main` in the session.")
+           "and the owner pushes it themselves with their own key, typing `! ck-owner git -C ~/code/Codename-Kaiju push origin main` in the session.")
 # Only the owner puts anything into the app's public repo (rules.md, "Only the owner pushes to the app's public repo"): a push that
 # passes every other check is still not an agent's, so it is handed to the owner, whose `!` line runs without the guard.
 REFUSE_OWNER = ("Only the owner pushes to the app's public repo, never an agent, even with their yes. This push passes the other checks: "
-                "ask the owner to type `! git -C ~/code/Codename-Kaiju push origin main` (or the push you meant, with `!` before it).")
+                "ask the owner to type `! ck-owner git -C ~/code/Codename-Kaiju push origin main` (or the push you meant, with `! ck-owner` before it).")
+# `ck-owner` unlocks the owner's own key for the app's public repo with their passphrase, for one command; the agents' key cannot write there.
+REFUSE_OWNERS_KEY = ("Only the owner types `ck-owner`, with `!` before it, in the session: it unlocks their own key for the app's public repo with their "
+                     "passphrase, so no agent runs it, even with their yes. Hand them the command instead, as `! ck-owner <the command>`.")
 REFUSE_PUSH = 'This push to the app\'s public repo is refused: {}. ' + ONE_WAY
 REFUSE_CODE = 'This would change code or move things in the app\'s public repo without the check before a push. ' + ONE_WAY
 REFUSE_TEXT = ("The clean test says no to this text for the app's public repo or its account: {}. Nothing old or private goes there: write it without that. "
@@ -70,8 +83,36 @@ BLIND = re.compile(r'\$[\w{(@*]|`')  # what is only known when it runs
 SETTERS = {'export', 'declare', 'typeset', 'readonly', 'local'}
 WRAPPERS = {'env', 'command', 'builtin', 'exec', 'eval', 'time', 'nohup', 'sudo', 'doas', 'timeout', 'nice', 'ionice', 'chrt', 'taskset', 'stdbuf',
             'setsid', 'flock', 'xargs', 'parallel', 'watch', 'script', 'strace', 'unshare', 'systemd-run', 'systemd-inhibit', 'busybox', 'chronic',
-            'kf-suite-lock', 'find'}
-TAKES_TEXT = {'env', 'eval', 'watch', 'flock', 'script', 'parallel', 'kf-suite-lock', 'bash', 'sh', 'zsh', 'dash', 'ksh', 'fish'}  # a command line as one word
+            'kf-suite-lock', 'find', 'unbuffer'}
+SHELLS = {'bash', 'sh', 'zsh', 'dash', 'ksh', 'fish'}  # each runs its `-c` text, a file it is given or what comes on stdin (guard.py's too)
+# The wrappers' options whose value is the next word (`sudo -u brain`, `xargs -I {}`, `timeout -s KILL`); `-I{}` holds its own.
+VALUE_OPTIONS = set('''-u -U -g -C -D -h -p -r -t -T -n -s -k -L -P -d -a -I -E -f -o -c -w -S --user --group --chdir --unset --split-string --signal
+    --kill-after --format --output --max-args --max-procs --max-lines --delimiter --arg-file --replace --adjustment --prompt --role --type
+    --close-from --host --other-user --working-directory --unit --property --setenv --uid --gid --nice --interval --timeout'''.split())
+# Each wrapper's own options that take a value, so a flag of one (`time -p`, `setsid -f`, `sudo -n`, `systemd-run --user`) never
+# eats the command after it (#822's review); read as getopt reads them (`sudo -nu brain`: `-n`, then `-u brain`). A wrapper not
+# here falls back on VALUE_OPTIONS.
+WRAPPER_VALUES = {name: set(options.split()) for name, options in {
+    'env': '-u -C -S -a --unset --chdir --split-string --argv0', 'command': '', 'builtin': '', 'exec': '-a', 'eval': '',
+    'time': '-f -o --format --output', 'nohup': '', 'chronic': '', 'unbuffer': '', 'busybox': '', 'setsid': '', 'taskset': '',
+    'sudo': '-u -g -C -D -h -p -r -t -T -U -R --user --group --chdir --prompt --role --type --close-from --host --other-user '
+            '--command-timeout --chroot',
+    'doas': '-u -C', 'timeout': '-s -k --signal --kill-after', 'nice': '-n --adjustment',
+    'ionice': '-c -n -p -P -u --class --classdata --pid --pgid --uid', 'chrt': '-T -P -D --sched-runtime --sched-period --sched-deadline',
+    'stdbuf': '-i -o -e --input --output --error', 'flock': '-w -E -c --wait --timeout --conflict-exit-code --command',
+    'xargs': '-a -d -E -I -L -n -P -s --arg-file --delimiter --max-args --max-procs --max-chars --max-lines --process-slot-var',
+    'watch': '-n -q --interval --equexit',
+    'script': '-c -E -I -O -B -T -m -o --command --echo --log-in --log-out --log-io --log-timing --logging-format --output-limit',
+    'strace': '-e -o -p -s -u -E -a -b -I -O -S -P -X --trace --signal --output --attach --string-limit --user --env',
+    'unshare': '-S -G -R -w --setuid --setgid --root --wd --map-user --map-group --map-users --map-groups --propagation --setgroups',
+    'systemd-run': '-u -p -E -H -M -C --unit --property --setenv --uid --gid --nice --host --machine --description --slice '
+                   '--working-directory --on-active --on-boot --on-startup --on-unit-active --on-unit-inactive --on-calendar '
+                   '--on-clock-change --on-timezone-change --timer-property --path-property --socket-property --service-type --capsule',
+    'systemd-inhibit': '--what --who --why --mode'}.items()}
+TAKES_TEXT = {'env', 'eval', 'watch', 'flock', 'script', 'parallel', 'kf-suite-lock', *SHELLS}  # a command line as one word
+OWNERS_KEY = re.compile(r'(?<![\w.-])ck-owner(?![\w.-])')
+SOURCES = {'source', '.', *SHELLS}  # each runs a file it is given
+COPIES = {'ln', 'cp', 'install', 'rsync'}  # each makes a copy or a link that runs as ck-owner does
 AFTER = {'tail', 'head', 'cat', 'grep', 'echo', 'true', 'cd'}  # what may stand after a push to the app's repo: none of them writes a file
 
 GIT_VALUES = {'-C', '-c', '--git-dir', '--work-tree', '--namespace', '--config-env', '--attr-source'}
@@ -95,6 +136,11 @@ API_CODE = re.compile(r'(?:contents|git|merges|merge-upstream|forks|generate|tra
 GRAPHQL_CODE = re.compile(mainguard.MUTATIONS.pattern + r'|\b(createRef|revertPullRequest|updatePullRequestBranch|transferIssue|cloneTemplateRepository)\b')
 # A program given its code on the line or in a heredoc (`python3 -c`, `node -e`, `python3 - <<E`): the guard cannot read what it runs.
 PROGRAMS = {'python', 'pypy', 'node', 'nodejs', 'perl', 'ruby', 'php', 'bun', 'deno', 'lua', 'tclsh', 'awk', 'gawk', 'mawk', 'pwsh', 'tsx', 'ts-node'}
+# What in a program's code runs another program (`os.system`, `subprocess`, `execSync`, perl's `exec`, awk's `system`, a pipe beside a
+# quote: perl's `open(F, "x |")`, awk's `print | "sh"`); in perl, ruby and php, backticks too (in node they are plain text).
+RUNS_A_PROGRAM = re.compile(r'\b(?:system|exec\w*|spawn\w*|[Pp]open\d?|subprocess|child_process|shell_exec|passthru|proc_open|qx|getoutput|getline|Command)\b'
+                            r'|\|\s*["\']')
+BACKTICKS = {'perl', 'ruby', 'php'}
 WEB = {'curl', 'wget', 'http', 'https', 'xh'}
 WEB_WRITE = re.compile(r'(?:-[a-zA-Z]*[XdFT]|--(?:request|data|json|form|upload|post|method|body)).*|POST|PUT|PATCH|DELETE', re.S)
 WEB_CONFIG_WRITE = re.compile(r'(?m)^\s*-{0,2}(?:request|data[\w-]*|json|form[\w-]*|upload-file|post[\w-]*|method|body[\w-]*|[XdFT])\b')
@@ -127,6 +173,137 @@ def ask(folder, *command, env=None):
     return None if done.returncode else done.stdout
 
 
+def takes_value(wrapper, option):
+    """Whether the wrapper's `option` takes the next word as its value (`sudo -u brain`, `sudo -nu brain`; not `sudo -n`,
+    `sudo -ubrain` or `--user=brain`)."""
+    if not re.match(r'-[^-\d]|--.', option) or '=' in option:
+        return False
+    table = WRAPPER_VALUES.get(wrapper)
+    if table is None:
+        return option in VALUE_OPTIONS
+    if option.startswith('--'):
+        return option in table
+    for i, letter in enumerate(option[1:], 2):  # a group of letters: the first that takes a value takes the rest, or the next word
+        if '-' + letter in table:
+            return i == len(option)
+    return False
+
+
+def shell_input(words):
+    """What a shell (`words[0]`, or `source`) runs: ('text', its `-c` text, None when none follows), ('file', the file),
+    ('stdin', None): no file, or `-s`, or ('none', None) for `--version`. Only the first word that is no option is the file; those
+    after it are its arguments."""
+    args, i, stdin = words[1:], 0, False
+    while i < len(args):
+        arg = args[i]
+        if arg == '--':
+            i += 1
+            break
+        if arg in ('--version', '--help'):
+            return 'none', None
+        if re.fullmatch(r'[-+][oO]|--(?:rcfile|init-file|init-command)', arg):
+            i += 2
+            continue
+        if not re.match(r'[-+].', arg):
+            break
+        if re.fullmatch(r'-[a-zA-Z]*c[a-zA-Z]*|--command', arg) and words[0] in SHELLS:
+            return 'text', args[i + 1] if i + 1 < len(args) else None
+        stdin = stdin or re.fullmatch(r'-[a-zA-Z]*s[a-zA-Z]*', arg) is not None
+        i += 1
+    return ('stdin', None) if stdin or i >= len(args) else ('file', args[i])
+
+
+def _end(text, i, quoted=False):
+    """Where the quote, `$( )`, `${ }`, `<( )` or backtick that starts at `i` ends; None when none starts there. `quoted`: inside
+    double quotes, where `'` is a plain letter."""
+    c, two = text[i], text[i:i + 2]
+    if c == '\\':
+        return min(i + 2, len(text))
+    if c == "'" and not quoted:
+        j = text.find("'", i + 1)
+        return len(text) if j < 0 else j + 1
+    if c in '"`' or two == "$'" and not quoted:
+        j, closer = i + (2 if c == '$' else 1), "'" if c == '$' else c
+        while j < len(text) and text[j] != closer:
+            j = (_end(text, j, True) if c == '"' and text[j] in '\\`$' else None) or (j + 2 if text[j] == '\\' else j + 1)
+        return min(j + 1, len(text))
+    if two in ('$(', '${', '<(', '>('):
+        opener, closer, depth, j = two[1], '}' if two == '${' else ')', 1, i + 2
+        while j < len(text) and depth:
+            end = _end(text, j) if text[j] in '\\\'"`$<>' else None
+            if end:
+                j = end
+                continue
+            depth += {opener: 1, closer: -1}.get(text[j], 0)
+            j += 1
+        return j
+    return None
+
+
+def raw_words(text):
+    """The words of a command as written, each whole with its quotes, `$( )` and backticks; `;`, `|`, `&`, `(`, `)` and a comment
+    end a word, as do blanks."""
+    words, word, i = [], '', 0
+    while i < len(text):
+        c = text[i]
+        if c == '#' and not word:
+            i = text.find('\n', i) if '\n' in text[i:] else len(text)
+            continue
+        end = _end(text, i)
+        if end:
+            word, i = word + text[i:end], end
+            continue
+        if c in ' \t\n;|()' or c == '&' and not (word.endswith(('>', '<')) or text[i + 1:i + 2] == '>'):
+            words += [word] if word else []
+            word, i = '', i + 1
+            continue
+        word, i = word + c, i + 1
+    return words + ([word] if word else [])
+
+
+def names_it(word):
+    """Whether the file `word` runs is ck-owner: by its name, or a wildcard that matches it (`~/.local/bin/ck-own?r`)."""
+    name = os.path.basename(word)
+    return bool(OWNERS_KEY.fullmatch(name) or re.search(r'[*?[]', name) and fnmatch.fnmatchcase('ck-owner', name))
+
+
+ANSI_C = {'a': '\a', 'b': '\b', 'e': '\x1b', 'E': '\x1b', 'f': '\f', 'n': '\n', 'r': '\r', 't': '\t', 'v': '\v'}
+
+
+def ansi_c(text):
+    """The text of a `$'...'` as bash gives it: `\\x63k-owner` is `ck-owner`."""
+    def one(m):
+        escape = m[1]
+        if escape[0] in 'xuU':
+            return chr(min(int(escape[1:], 16), 0x10ffff)) if len(escape) > 1 else m[0]
+        if escape[0] in '01234567':
+            return chr(int(escape, 8) & 0xff)
+        if escape[0] == 'c':
+            return chr(ord(escape[1:] or '@') & 0x1f)
+        return ANSI_C.get(escape, escape)
+    return re.sub(r'\\(x[0-9a-fA-F]{0,2}|u[0-9a-fA-F]{0,4}|U[0-9a-fA-F]{0,8}|[0-7]{1,3}|c.?|.)', one, text, flags=re.S)
+
+
+def unquote(word):
+    """`word` as the shell gives it to the command, its quotes taken away; what is only known when it runs is left as written."""
+    out, i = '', 0
+    while i < len(word):
+        end = _end(word, i)
+        if not end:
+            out, i = out + word[i], i + 1
+        elif word[i] == '\\':
+            out, i = out + word[i + 1:end], end
+        elif word[i] == "'":
+            out, i = out + word[i + 1:end - 1], end
+        elif word[i:i + 2] == "$'":
+            out, i = out + ansi_c(word[i + 2:end - 1]), end
+        elif word[i] == '"':
+            out, i = out + re.sub(r'\\([$`"\\])', r'\1', word[i + 1:end - 1]), end
+        else:
+            out, i = out + word[i:end], end
+    return out
+
+
 class _Call:
     """One command as it is judged: its words (from the command itself on), the variables set before it, the files it writes to."""
 
@@ -135,9 +312,10 @@ class _Call:
             words = shlex.split(text)
         except ValueError:
             words = text.split()
-        self.cwd, self.text, self.env, self.words, self.writes = cwd, text, {}, [], False
+        self.cwd, self.text, self.raw, self.env, self.words, self.writes = cwd, text, raw, {}, [], False
         self.blind = bool(re.search(r'\$\(|`|\$\{[ \t\n|]|<\(', raw))  # something in it is only known when it runs
         self.wrapped = self.piped = False
+        self.appends = set()  # the variables it adds to (`c+=x`)
         self.stdin = ''  # the heredocs it reads
         while words:
             word = words.pop(0)
@@ -147,6 +325,7 @@ class _Call:
                 self.writes = self.writes or '>' in redirect[1] and not (redirect[1].endswith('&') and re.fullmatch(r'\d+|-', to)) and to != '/dev/null'
             elif setting and not self.words:
                 self.env[setting[1]] = None if self.blind and not setting[2] else setting[2]
+                self.appends.update([setting[1]] if word.startswith(f'{setting[1]}+=') else [])
             else:
                 self.words.append(word)
 
@@ -160,6 +339,7 @@ class App:
 
     def __init__(self):
         self.set = {}  # the variables set so far; None: to something only known when it runs
+        self.said = {}  # the text of each command that set them, as written
         self.before = []  # the commands so far but `cd`
         self.folders = []  # where the call has been
         self.lost = self.made = self.sent = False  # in a folder not known; a clone or remote made on this line; the app's repo written to
@@ -215,9 +395,15 @@ class App:
         call.words = [self.expand(w) for w in call.words]
         name = call.name
         if not call.words or name in SETTERS:
-            for setting in filter(None, map(ASSIGNMENT.fullmatch, call.words[1:])):
-                call.env[setting[1]] = None if call.blind and not setting[2] else setting[2]
-            self.set.update({k: None if v is None else self.expand(v) for k, v in call.env.items()})
+            for word, setting in ((w, ASSIGNMENT.fullmatch(w)) for w in call.words[1:]):
+                if setting:
+                    call.env[setting[1]] = None if call.blind and not setting[2] else setting[2]
+                    call.appends.update([setting[1]] if word.startswith(f'{setting[1]}+=') else [])
+            for k, v in call.env.items():
+                old = self.set[k] if k in self.set else os.environ.get(k, '')
+                self.set[k] = None if v is None or k in call.appends and old is None else (old if k in call.appends else '') + self.expand(v)
+            for k in call.env:
+                self.said[k] = self.said.get(k, ()) + (call.raw or call.text,)
         if name in ('cd', 'pushd', 'popd') and not call.writes:
             self.go(call, whole)
             return None
@@ -239,6 +425,8 @@ class App:
 
     def one(self, call, whole, depth):
         name = call.name
+        if self.owners_key(call, whole):
+            return REFUSE_OWNERS_KEY
         if name in WRAPPERS:
             return self.wrapper(call, whole, depth)
         if name.startswith('git-'):
@@ -263,6 +451,89 @@ class App:
             if writes and 'github' in sent.lower() and (is_app(sent) or WEB_GITHUB.search(sent)):
                 return REFUSE_CODE
         return None
+
+    def owners_key(self, call, whole):
+        """Whether `call` runs `ck-owner`: by its name or path, as a file a shell runs, or as a command only known when it runs that
+        may be it (`$(command -v ck-owner) ...`, `x=$(which ck-owner); $x ...`). Wrappers come here with the words after them."""
+        head, plain = self.head(call), []
+        rest = list(head)
+        while rest:
+            redirect, word = REDIRECT.fullmatch(rest[0]), rest.pop(0)
+            if redirect and not redirect[2] and rest:
+                rest.pop(0)
+            elif not redirect:
+                plain.append(unquote(word))
+        for words in (call.words, plain):
+            if words and names_it(words[0]):
+                return True
+            if words and os.path.basename(words[0]) in SOURCES:
+                kind, given = shell_input([os.path.basename(words[0]), *words[1:]])
+                if kind == 'file' and names_it(given):
+                    return True
+                # what it runs comes from stdin, `xargs` or a variable: on a line that names ck-owner, it may be it
+                if (kind == 'stdin' or kind == 'text' and (given is None or given == '{}' or BLIND.search(given))) and OWNERS_KEY.search(whole):
+                    return True
+        # its locked key, which gpg's own passphrase box would open with no word of what it runs (also from a pipe on a line that
+        # names its folder), and a copy or link of it
+        name = os.path.basename(plain[0]) if plain else call.name
+        if re.fullmatch(r'gpg\d?', name) and ('ck-owner' in ' '.join([*head, call.cwd]) or re.search(r'\.config/+ck-owner', whole)):
+            return True
+        if (name in COPIES or name == 'hash' and '-p' in plain) and any(names_it(w) for w in plain[1:] if not w.startswith('-')):
+            return True
+        return bool(head and BLIND.search(head[0]) and self.may_be_it(head[0], whole))
+
+    @staticmethod
+    def head(call):
+        """The words of `call` as written, from the one it runs on: assignments, redirects and words like `then` and `!` before it
+        left out, and wrappers with their options (`sudo -u x timeout 9 $(which ck-owner) ...`). None runs for `command -v`."""
+        words = raw_words(call.raw) if call.raw.strip() else list(call.words)
+        while words:
+            redirect = REDIRECT.fullmatch(words[0])
+            if redirect and not redirect[2]:
+                words = words[2:]
+            elif redirect or ASSIGNMENT.fullmatch(words[0]) or words[0] in shellread.RESERVED:
+                words = words[1:]
+            elif words[0] == 'function':  # `function f { ...; }`: its body's commands start after the name
+                words = words[2:]
+            else:
+                break
+        while words and os.path.basename(unquote(words[0])) in WRAPPERS:
+            name, words, before = os.path.basename(unquote(words[0])), words[1:], ''
+            if name == 'find':
+                at = [i for i, w in enumerate(words) if unquote(w) in ('-exec', '-execdir', '-ok', '-okdir')]
+                words = words[at[0] + 1:] if at else []
+                continue
+            while words:
+                word = unquote(words[0])
+                if name == 'command' and word in ('-v', '-V'):
+                    return []  # it only says where the command is
+                if BLIND.search(words[0]) or names_it(word):
+                    break
+                lock = name == 'flock' and not before.startswith('/')  # flock's lock file, then the command
+                if not (word.startswith('-') or takes_value(name, before) or ASSIGNMENT.fullmatch(word) or lock and '/' in word
+                        or re.fullmatch(r'0x[\da-fA-F]+|[\d.,:-]+[smhd]?|\{\}', word)):
+                    break
+                before, words = word, words[1:]
+        return words
+
+    def may_be_it(self, word, whole, seen=()):
+        """Whether `word`, only known when it runs, may be ck-owner: by what its `$( )` runs, or by what this line or this laptop
+        sets its variables to. A variable this line sets some other way (`for c in`, `read c`, `"$@"`) may be anything the line names."""
+        if 'ck-owner' in word:
+            return True
+        for name in re.findall(r'\$\{?[#!]?([A-Za-z_]\w*|[@*#?$!\d-])', word):
+            if name in seen:
+                continue
+            if name in self.said:
+                if any(self.may_be_it(text, whole, (*seen, name)) for text in self.said[name]):
+                    return True
+            elif name in os.environ and re.match(r'[A-Za-z_]', name):
+                if 'ck-owner' in os.environ[name]:
+                    return True
+            elif OWNERS_KEY.search(whole) and (not re.match(r'[A-Za-z_]', name) or '${!' in word
+                                               or re.search(rf'(?<![\w.${{/-]){name}(?![\w.-])', whole)):
+                return True
+        return False
 
     @staticmethod
     def web_configs(call):
@@ -296,10 +567,13 @@ class App:
                 refused = self.judge(inner, whole, depth + 1)
                 if refused:
                     return refused
-        before = ''
+        before, wrapper = '', call.name
         for i, word in enumerate(words):
             base = os.path.basename(word)
-            if base in {'git', 'gh', *WEB} or base.startswith('git-'):
+            wrapper = base if base in WRAPPERS and not takes_value(wrapper, before) else wrapper
+            if names_it(base) and call.name == 'command' and {'-v', '-V'} & set(words[:i]):
+                return None  # it only says where the command is
+            if base in {'git', 'gh', *WEB} or base.startswith('git-') or names_it(base):
                 inner = _Call('', '', call.cwd)
                 inner.words, inner.text, inner.blind, inner.writes = words[i:], call.text, call.blind, call.writes
                 inner.env = {**call.env, **{m[1]: m[2] for m in map(ASSIGNMENT.fullmatch, words[:i]) if m}}
@@ -310,14 +584,17 @@ class App:
                     elif option.startswith('--chdir='):
                         inner.cwd = os.path.join(call.cwd, option.partition('=')[2])
                 return self.one(inner, whole, depth + 1)
-            if not (word.startswith('-') or before.startswith('-') or word in WRAPPERS or re.search(r'[\d=/{]', word)):
+            if not (word.startswith('-') or takes_value(wrapper, before) or word in WRAPPERS or re.search(r'[\d=/{]', word)):
                 return None  # `xargs grep git push`
             before = word
         return None
 
     def program(self, call):
-        """A push by a program's code, given on the line or in a heredoc, to the app's repo or from its clone (#718's review)."""
+        """A push by a program's code, given on the line or in a heredoc, to the app's repo or from its clone (#718's review), and
+        code that runs ck-owner."""
         code = '\n'.join([*call.words[1:], call.stdin])
+        if OWNERS_KEY.search(code) and (RUNS_A_PROGRAM.search(code) or re.sub(r'[\d.]+$', '', call.name) in BACKTICKS and re.search(r'`|%x', code)):
+            return REFUSE_OWNERS_KEY
         clone = os.path.realpath(os.path.expanduser(CLONE))
         near = any(os.path.realpath(f) == clone or os.path.realpath(f).startswith(clone + os.sep) for f in [call.cwd, *self.folders])
         if re.search(r'\bgit\b', code) and re.search(r'\b(?:push|send-pack|http-push)\b', code) and (near or is_app(code) or re.search(NAME, code, re.I)):
@@ -335,10 +612,14 @@ class App:
                 given += [option, value] if eq else (args[:2] + [''])[:2]
             args = args[n:]
         command, args = (args[0], args[1:]) if args else ('', [])
-        if command == 'config' and any(w.lower().startswith('alias.') for w in args) and re.search(r'push|send-pack', ' '.join(args)):
-            return REFUSE_UNSEEN
+        if command == 'config' and any(w.lower().startswith('alias.') for w in args):
+            if 'ck-owner' in ' '.join([*args, call.raw]):
+                return REFUSE_OWNERS_KEY
+            if re.search(r'push|send-pack', ' '.join(args)):
+                return REFUSE_UNSEEN
         if command in ('rebase', 'submodule', 'bisect'):  # each runs a command for every commit or folder
-            for text in [' '.join(args[1:])] if args[:1] == ['run'] else [w for w in args if re.search(r'\bpush\b', w) and ' ' in w]:
+            texts = [re.sub(r'^--exec=', '', w) for w in args if re.search(r'\bpush\b', w) and ' ' in w or OWNERS_KEY.search(w)]
+            for text in [' '.join(args[1:])] if args[:1] == ['run'] else texts:
                 inner = _Call(text, text, call.cwd)
                 inner.wrapped = True
                 refused = self.judge(inner, whole, depth + 1)

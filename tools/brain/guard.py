@@ -1,7 +1,7 @@
 """The project's PreToolUse hook (#161): keeps secrets out of a session, stops a force push, CI read by commit, publishing
 a Version and question boxes.
 
-Claude Code runs it (`.claude/settings.json`, on Bash, Read, Grep and AskUserQuestion) with the tool call as JSON on stdin (captured
+Claude Code runs it (`.claude/settings.json`, on Bash, Read, Grep, Edit, Write, MultiEdit, NotebookEdit and AskUserQuestion) with the tool call as JSON on stdin (captured
 samples: `fixtures/2026-11-15-hook-payloads/`). It exits 2 with the reason on stderr to refuse the call, 0 to allow it. Every
 refusal ends by saying not to reword the call to get it through (`DO_NOT_REWORD`, #615).
 
@@ -27,8 +27,9 @@ not judged as commands but still may not name the test folder (as `python3 -c` m
 `$( )` and backticks in the body of a bare heredoc (`<<EOF`) run before the text is read, so they are judged; under a quoted
 marker (`<<'EOF'`) they are plain text. In a command that bash finds broken (a quote never closed, a heredoc never ended) each
 line from there on is judged alone as well. Each command is judged from the word it runs: env assignments, redirects and the
-plain wrappers `env`, `command`, `time`, `nohup`, `sudo` before it are skipped (`GIT_TRACE=1 git push --tags`), and the
-command string of `bash -c` (`sh -c`, ...) is judged as a command line of its own.
+plain wrappers `env`, `command`, `time`, `nohup`, `sudo` and `ck-owner` (the owner's key, which appguard.py refuses to agents
+anyway) before it are skipped (`GIT_TRACE=1 git push --tags`), and the command string of `bash -c` (`sh -c`, `fish -c`, ...,
+appguard.SHELLS) is judged as a command line of its own.
 A call the guard itself fails on (too deeply nested, over SECONDS, a bug) is refused: a crash would let it through.
 Known limits (a guardrail against slips, not a sandbox): paths and words built at run time (`$(...)` output, variables, an
 array run as a command, globs over the folder's name, symlinks inside the repo), `pushd`, a `cd` in a subshell taken as lasting,
@@ -40,8 +41,8 @@ commit (`gh api .../actions/runs?head_sha=...`, `gh run list --commit`) with `pr
 check runs (retro of #394), and `gh pr checks`, which ends in an error while a check runs (#683);
 `gh run view <id> --log` and a plain `gh run list` stay allowed. The `gh` calls it refused
 on gh 2.46 all work on gh 2.106.0 (2026-12-02, retro of #394), so it no longer refuses them.
-Also refused, naming the rule "Only the owner publishes a Version" (ADR 0018, #525; agents push with the owner's GitHub
-account, so GitHub does not stop them): a push of a Version tag (`v0.1.0`, `refs/tags/v*`, `tag v*`, deleting one too) or
+Also refused, naming the rule "Only the owner publishes a Version" (ADR 0018, #525; since the key lock the agents' GitHub key
+cannot write to the app's public repo, but it still writes to this one, so the guard is the door here): a push of a Version tag (`v0.1.0`, `refs/tags/v*`, `tag v*`, deleting one too) or
 of every tag (`--tags`, `--follow-tags`, `--mirror`, `push.followTags`), any push after `git tag v*` on the same line,
 `gh release create` without `--draft` (a pre-release is a Test Version, published too), `gh release edit --draft=false`
 or `--prerelease=false`, `gh workflow run` of the publishing workflow (`Publish a Version`, `publish-version.yml`, #559),
@@ -57,6 +58,13 @@ of a tag made in an earlier call (with push.followTags off, a plain push does no
 Also refused, only once the repo is private: every way onto its main but kf-merge (#756; `mainguard.py` says which).
 Also refused: every way around the check before a push to the app's public repo, and old or private words that `gh` sends there (#753;
 `appguard.py` says which).
+Also refused: a stop that could reach another session's program; an agent stops only its own work (#822; `stopguard.py` says
+which, and how the hook finds the session's own processes). Stopping a container, closing a terminal session and a command
+whose name is only known when it runs are refused at once, as cases to ask the owner about with `kf-ask-allow` (askallow.py;
+owner, 2026-12-09), only when nothing else in the call is refused; the owner's Allow lets that exact call through once, from
+that session, run in the same folder under the same variables, within 10 minutes, while the owner's window holds it
+(ownerallow.py). Any Bash call that names the place those answers are kept, or runs the owner's window itself (read as the
+shell reads quotes, braces and globs), and an Edit or Write in that place are refused.
 Also refused: AskUserQuestion, whatever it asks (rules.md, "Alerts and questions"; #608).
 
     python3 -I -m unittest discover -s tools/brain -p 'test_guard.py'
@@ -72,7 +80,9 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # python3 -I leaves it off sys.path
 import appguard  # noqa: E402
 import common  # noqa: E402
+import ownerallow  # noqa: E402
 import shellread  # noqa: E402
+import stopguard  # noqa: E402
 
 HOME_SPELLINGS = r'(?:~|\$HOME|\$\{HOME\}|/home/[^/\s]+)'
 KEY_FILE = r'(?<![\w.-])(?:indexers|limits|provider|metadata-keys|admin-login|[\w-]*-secrets)\.json\b|(?<![\w.-])db\.sqlite\b'
@@ -160,8 +170,9 @@ def _words(segment):
 ASSIGNMENT = re.compile(r'[A-Za-z_]\w*=')
 # The plain wrappers that run the command after them, each with its options that take a value.
 WRAPPERS = {'env': {'-u', '--unset', '-C', '--chdir', '-S', '--split-string'}, 'command': set(), 'nohup': set(),
-            'time': {'-f', '--format', '-o', '--output'}, 'sudo': {'-u', '-g', '-C', '-D', '-h', '-p', '-r', '-t', '-U', '-T'}}
-SHELL_C = {'bash', 'sh', 'zsh', 'dash', 'ksh'}  # `<shell> -c '<cmd>'` runs <cmd>
+            'time': {'-f', '--format', '-o', '--output'}, 'sudo': {'-u', '-g', '-C', '-D', '-h', '-p', '-r', '-t', '-U', '-T'},
+            'ck-owner': set()}  # the owner's key for the app's repo (appguard.py refuses it too): what it runs is judged
+SHELL_C = appguard.SHELLS  # `<shell> -c '<cmd>'` runs <cmd>
 
 
 def _command(words):
@@ -428,7 +439,7 @@ def _pushes_kaijuflow_image(words):
     return False
 
 
-SHELLS = {'bash', 'sh', 'zsh', 'dash', 'ksh', 'fish', 'ssh', 'eval', 'xargs', 'source', 'exec'}  # a heredoc they read runs
+SHELLS = {*appguard.SHELLS, 'ssh', 'eval', 'xargs', 'source', 'exec'}  # a heredoc they read runs
 DATA = {'cat', 'tee', 'git', 'gh'}  # a heredoc they read is stored, printed or sent as text (a commit message, a PR body)
 SCRIPTS = {'python', 'python3', 'node'}  # with `-`, a heredoc they read is a script
 
@@ -452,8 +463,9 @@ def _heredoc_kind(command, heredoc):
 class _Judge:
     """Judges one Bash call. `tagged`: a Version tag was made earlier in it, so a push after it publishes the tag."""
 
-    def __init__(self):
+    def __init__(self, own=None):
         self.tagged, self.passed, self.app = False, set(), appguard.App()
+        self.stop = stopguard.Stop(self.app, own or stopguard.Own())
 
     def line(self, text, cwd, whole=True):
         """The sentence that refuses the command line `text` run from `cwd`, or None. `whole`: lines that are commands only if
@@ -470,7 +482,8 @@ class _Judge:
 
     def commands(self, commands, cwd):
         for command in commands:
-            refused = self.heredocs(command, cwd) or self.command(command.text, cwd) or self.app.refusal(command, cwd)
+            refused = (self.heredocs(command, cwd) or self.command(command.text, cwd) or self.app.refusal(command, cwd)
+                       or self.stop.refusal(command, cwd))
             if refused:
                 return refused
             words = _command(_words(command.text))
@@ -515,9 +528,24 @@ class _Judge:
         return None
 
 
-def check_command(command, cwd):
-    """The sentence that refuses the Bash call `command` run from `cwd`, or None."""
-    return _Judge().line(command, cwd)
+def check_command(command, cwd, own=None):
+    """The sentence that refuses the Bash call `command` run from `cwd`, or None. `own`: what is the session's own
+    (stopguard.Own; none: no process is). The owner is asked last, only for a call nothing else refuses (stopguard.py), and an
+    Allow of theirs lets it through once (ownerallow.py), whose place no Bash call may name."""
+    refused, stop = asked(command, cwd, own)
+    if refused:
+        return refused
+    asking = stop.permission(command)
+    return None if asking and ownerallow.use(stop.own.session, command, cwd, os.environ) else asking
+
+
+def asked(command, cwd, own=None):
+    """(the sentence that refuses the Bash call `command` whatever the owner says, or None; the stop part that judged it, whose
+    `asks` are what needs the owner's yes). kf-ask-allow (askallow.py) judges a command as the hook does."""
+    if ownerallow.names_it(command, cwd):
+        return ownerallow.REFUSE_PLACE, stopguard.Stop(None, own or stopguard.Own())
+    judge = _Judge(own)
+    return judge.line(command, cwd), judge.stop
 
 
 REFUSE_QUESTION_BOX = ('Questions to the owner are put in the chat, never in a question box (tools/brain/docs/rules.md, "Alerts and '
@@ -532,13 +560,16 @@ def _protected_path(value, cwd):
     return _place(_resolve(head, cwd)) is not None
 
 
-def refusal(tool, tool_input, cwd=None):
-    """The sentence that refuses this tool call, or None when it may go ahead. `cwd`: the call's folder (the payload's)."""
+def refusal(tool, tool_input, cwd=None, own=None):
+    """The sentence that refuses this tool call, or None when it may go ahead. `cwd`: the call's folder (the payload's);
+    `own`: what is the session's own (stopguard.Own)."""
     cwd = cwd or os.getcwd()
     if tool == 'Bash':
-        return check_command(tool_input.get('command') or '', cwd)
+        return check_command(tool_input.get('command') or '', cwd, own)
     if tool == 'AskUserQuestion':
         return REFUSE_QUESTION_BOX
+    if tool in ('Edit', 'Write', 'MultiEdit', 'NotebookEdit'):
+        return ownerallow.REFUSE_PLACE if ownerallow.inside(tool_input.get('file_path') or tool_input.get('notebook_path'), cwd) else None
     glob = tool_input.get('glob') or ''
     paths = ([tool_input.get('file_path')] if tool == 'Read'
              else [tool_input.get('path') or cwd] + ([glob] if glob.startswith(('/', '~', '$')) else []))  # else relative to path
@@ -565,7 +596,7 @@ def main():
     signal.signal(signal.SIGALRM, _out_of_time)
     signal.alarm(SECONDS)
     try:
-        message = refusal(tool, tool_input, cwd)
+        message = refusal(tool, tool_input, cwd, stopguard.Own.of_hook(call.get('session_id')))
     except Exception as e:  # too deep, too slow or a bug: a crash would let the call through
         message = REFUSE_FAILED.format(type(e).__name__)
     finally:

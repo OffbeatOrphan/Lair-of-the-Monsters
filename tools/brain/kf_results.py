@@ -1,0 +1,159 @@
+"""The kept answers of the test runs (#793): a test run's result is kept by the files it tested, so that a later run of
+the same files reads the answer instead of running again.
+
+    kf_results.py keep <where> <start> <took> <code> <commit> <output> -- <command>   from the tested folder
+    kf_results.py read -- <command>                                                   from the folder to test
+    kf_results.py prune                                    once a day: deletes the output copies past KEEP_OUTPUT_DAYS
+
+The files are the tested commit's tree (`git rev-parse <commit>^{tree}`): a merge commit with the same files as a
+branch's tested commit is the same test. With the command (the integration suites named sorted) it is the key.
+`keep` writes one line per result (pass or fail, when, where, which commit, how long) and moves the run's output there,
+gzipped. `read` answers only from a pass, and only when the newest result of the key is one: a fail always runs again.
+It prints one line, leaves a `read` line in suite-runs.log (kf-suite-lock's log; kf-wait-agent counts it as a pass of the
+commit it names) and exits 0; else it exits 1. KF_RESULTS=0, or anything uncommitted in the folder, and it exits 1.
+kf-suite-lock keeps and reads only a suite known to need nothing but the commit (its ONLY_THE_COMMIT); kf-merge reads.
+
+Kept in RESULTS: a folder per tree, in it per command `<key>.tsv` (its results) and one `<key>-<start>-<pid>.gz` per run.
+`prune` (#805; the user timer kf-results-prune.timer, daily) deletes a run's output copy once its start is KEEP_OUTPUT_DAYS
+old; its result line stays, so a pass is still read, its answer saying the output copy is gone.
+"""
+import gzip
+import hashlib
+import os
+import re
+import shutil
+import subprocess
+import sys
+import time
+
+STATE = os.path.expanduser('~/.local/share/kf-run')
+RESULTS = os.path.join(STATE, 'results')
+RUNS = os.path.join(STATE, 'suite-runs.log')
+FIELDS = ('start', 'code', 'where', 'commit', 'took', 'folder', 'output', 'command')
+KEEP_OUTPUT_DAYS = 30  # the owner's number (#805): a run's output copy is deleted after this many days
+WHERE = {'local': 'on this computer', 'remote': 'on the test machine', 'split': 'split between the test machine and this computer'}
+
+
+def git(folder, *args):
+    """stdout of git, or None when it fails."""
+    done = subprocess.run(['git', '--no-optional-locks', *args], cwd=folder, capture_output=True, text=True, errors='replace')
+    return done.stdout.strip() if done.returncode == 0 else None
+
+
+def key(command):
+    """The command as the key has it: one line, the integration suites named sorted."""
+    words = command.split()
+    if '--' in words:
+        at = words.index('--')
+        words = words[:at + 1] + sorted(words[at + 1:])
+    return ' '.join(words)
+
+
+def place(tree, command):
+    """The kept results of a tree and command: (its folder, the file name's start)."""
+    return os.path.join(RESULTS, tree), hashlib.sha256(key(command).encode()).hexdigest()[:16]
+
+
+def iso(epoch):
+    return time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(int(epoch)))
+
+
+def keep(where, start, took, code, commit, output, command, folder=None):
+    """Keeps one run's result; `output` (a file of what it printed) is moved into the store, gzipped."""
+    tree = git(folder, 'rev-parse', f'{commit}^{{tree}}')
+    if not tree:
+        return None
+    home, name = place(tree, command)
+    os.makedirs(home, exist_ok=True)
+    kept = os.path.join(home, f'{name}-{int(start)}-{os.getpid()}.gz')
+    with open(output, 'rb') as src, gzip.open(kept, 'wb') as dst:
+        shutil.copyfileobj(src, dst)
+    os.remove(output)
+    row = (iso(start), str(code), where, commit, str(took), os.path.abspath(folder or '.'), kept, key(command))
+    with open(os.path.join(home, f'{name}.tsv'), 'a') as f:
+        f.write('\t'.join(v.replace('\t', ' ').replace('\n', ' ') for v in row) + '\n')
+    return kept
+
+
+def tested(folder):
+    """(the commit, its files) when nothing is uncommitted in `folder`, else None."""
+    if git(folder, 'status', '--porcelain') != '':
+        return None
+    commit, tree = git(folder, 'rev-parse', 'HEAD'), git(folder, 'rev-parse', 'HEAD^{tree}')
+    return (commit, tree) if commit and tree else None
+
+
+def kept(tree, command):
+    """The newest result of the tree and command, pass or fail, as a dict; None when it was never kept."""
+    home, name = place(tree, command)
+    try:
+        with open(os.path.join(home, f'{name}.tsv')) as f:
+            rows = [dict(zip(FIELDS, line.rstrip('\n').split('\t'))) for line in f if line.strip()]
+    except FileNotFoundError:
+        return None
+    rows = [r for r in rows if r.get('command') == key(command)]  # a hash's twin is no answer
+    return rows[-1] if rows else None
+
+
+def kept_pass(tree, command):
+    """The newest result of the tree and command, as a dict, when it is a pass."""
+    got = kept(tree, command)
+    return got if got and got['code'] == '0' else None
+
+
+def answer(folder, command, commit=None):
+    """The line that answers `command` in `folder` (or on its repo's `commit`) from a kept pass, with a `read` line left in
+    suite-runs.log; else None."""
+    if os.environ.get('KF_RESULTS', '1') == '0':
+        return None
+    now = (commit, git(folder, 'rev-parse', f'{commit}^{{tree}}')) if commit else tested(folder)
+    if not (now and now[1]):
+        return None
+    got = kept_pass(now[1], command)
+    if not got:
+        return None
+    one_line = command.replace('\n', '; ').replace('\t', ' ')
+    os.makedirs(STATE, exist_ok=True)
+    with open(RUNS, 'a') as f:
+        f.write('\t'.join((iso(time.time()), 'read', '-', '-', '0', '-', '-', '0', os.path.abspath(folder), one_line, '?',
+                           'read', now[0])) + '\n')
+    output = (f"its output: {got['output']}" if os.path.exists(got['output'])
+              else f'its output copy was deleted after {KEEP_OUTPUT_DAYS} days')
+    return (f"{key(command)} passed on {got['commit'][:7]} at {got['start']} {WHERE.get(got['where'], got['where'])}, "
+            f"in {got['took']} s; {output} (the same files, so not run again; KF_RESULTS=0 runs it)")
+
+
+def prune():
+    """Deletes the output copies of runs that started KEEP_OUTPUT_DAYS or more ago; returns how many."""
+    before = time.time() - KEEP_OUTPUT_DAYS * 24 * 3600
+    gone = 0
+    for home, _, names in os.walk(RESULTS):
+        for name in names:
+            started = re.fullmatch(r'[0-9a-f]+-(\d+)-\d+\.gz', name)
+            if started and int(started[1]) <= before:
+                os.remove(os.path.join(home, name))
+                gone += 1
+    return gone
+
+
+def main(argv):
+    if len(argv) >= 9 and argv[0] == 'keep' and argv[7] == '--':
+        where, start, took, code, commit, output = argv[1:7]
+        keep(where, start, took, code, commit, output, ' '.join(argv[8:]))
+        return 0
+    if len(argv) >= 3 and argv[:2] == ['read', '--']:
+        said = answer('.', ' '.join(argv[2:]))
+        if said:
+            print(f'kf-suite-lock: {said}', flush=True)
+        return 0 if said else 1
+    if argv == ['prune']:
+        gone = prune()
+        if gone:
+            print(f"kf_results: {gone} output {'copy' if gone == 1 else 'copies'} older than {KEEP_OUTPUT_DAYS} days deleted")
+        return 0
+    print(__doc__.split('\n\n')[1], file=sys.stderr)
+    return 2
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv[1:]))

@@ -534,6 +534,10 @@ class PublishVersionTest(GuardCase):
                              'git push origin :refs/tags/v0.1.0', 'cd x && git -C ../wt push -u origin v0.1.0',
                              'git -c push.followTags=true push', 'git push origin refs/tags/vnext'))
 
+    def test_a_version_published_through_the_owners_key_names_this_rule(self):
+        """`ck-owner` runs the command after it (appguard.py refuses it to agents too): the rule an agent reads is the publish one."""
+        self.assert_refused(('ck-owner git push origin v0.1.0', 'ck-owner gh release create v0.1.0 --title x'))
+
     def test_tagging_a_version_then_pushing_is_refused(self):
         self.assert_refused(('git tag v0.1.0 && git push', 'git tag -a v0.1.0 -m "Beta" && git push origin main',
                              'git tag -am "the Beta" v0.1.0; git push -u origin b', 'git -C ../wt tag -s v1.0.0 HEAD\ngit push',
@@ -587,10 +591,10 @@ class PublishVersionTest(GuardCase):
         self.assert_refused((f'docker push {image}:0.1.0',))
 
     def test_the_guard_starts_without_the_apps_files(self):
-        """A guard that could not start would let every command through, so it needs only its own five files."""
+        """A guard that could not start would let every command through, so it needs only its own seven files."""
         alone = os.path.join(self.home, 'alone')
         os.makedirs(alone)
-        for name in ('guard.py', 'appguard.py', 'common.py', 'mainguard.py', 'shellread.py'):
+        for name in ('guard.py', 'appguard.py', 'common.py', 'mainguard.py', 'ownerallow.py', 'shellread.py', 'stopguard.py'):
             shutil.copy(os.path.join(HERE, name), alone)
         for command, code in (('git push --tags', 2), ('git status', 0)):
             r = subprocess.run([sys.executable, '-I', os.path.join(alone, 'guard.py')], capture_output=True, text=True,
@@ -711,7 +715,8 @@ class HookTest(GuardCase):
     def test_the_project_settings_wire_it_to_the_tools_it_judges(self):
         with open(os.path.join(HERE, '..', '..', '.claude', 'settings.json')) as f:
             hooks = json.load(f)['hooks']['PreToolUse']
-        self.assertEqual(sorted(h['matcher'] for h in hooks), ['AskUserQuestion', 'Bash', 'Grep', 'Read'])
+        self.assertEqual(sorted(h['matcher'] for h in hooks), ['AskUserQuestion', 'Bash', 'Edit', 'Grep', 'MultiEdit', 'NotebookEdit', 'Read',
+                                                               'Write'])
         for h in hooks:
             self.assertEqual(h['hooks'][0]['command'], 'python3 -I "$CLAUDE_PROJECT_DIR"/tools/brain/guard.py')
 

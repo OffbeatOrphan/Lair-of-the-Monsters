@@ -10,11 +10,20 @@ Rules name no indexer: which indexers are switched on, and their daily limits, a
 
 Up to three test suites run at once, each in one of the suite lock's three slots and its own 6G scope (`kf-suite-lock "<command>"`, never a bare `flock` on `suite.lock`, which takes slot 1 only), and no builder works while a full check plays.
 
-The test machine (a VM on a second computer, three slots of its own, each run in its own checkout and 6G scope) is tried first, for a clean commit's `npm run check`, `check:brain`, `test:unit`, `test:a4` or `test:integration [-- <suites>]` written just so; when it is busy (all three slots taken, the host's load from other programs above 3 threads over the last minute, under 6G free in the VM or the host low on memory, no answer within 5 s) or the run cannot start there, the run takes a slot here, and a line says so. `KF_REMOTE=0`, or the file `~/.local/share/kf-run/remote.off`, keeps runs here.
+The test machine (a VM on a second computer, five slots of its own, each run in its own 6G scope and in its slot's checkout, kept between runs with its installed packages) is tried first, for a clean commit's `npm run check`, `check:brain`, `test:unit`, `test:a4` or `test:integration [-- <suites>]` written just so; when it is busy (all five slots taken, the host's load from other programs above 3 threads over the last minute, under 6G free in the VM or the host low on memory, no answer within 5 s) or the run cannot start there, the run takes a slot here, and a line says so. `KF_REMOTE=0`, or the file `~/.local/share/kf-run/remote.off`, keeps runs here. At night (nobody has used the Dell's keyboard or mouse for 4 hours, until someone does) `kf-nights` runs main's tests there again and again in at most two of its slots, the others left for builders' runs; `KF_NIGHTS=0`, or the file `~/.local/share/kf-run/nights.off`, turns the nights off.
+
+Such a run's result (pass or fail, when, where, which commit, how long, and a gzipped copy of its output) is kept by the files it tested (the commit's tree) plus the command, in `~/.local/share/kf-run/results/`; a later run of the same command on the same files, `kf-merge`'s included, reads a kept pass in one line instead of running (a fail always runs again, a dirty tree is never kept nor read), and `KF_RESULTS=0` runs it anyway.
+
+A whole `npm run test:integration` (no suite named), `kf-merge`'s included, is split in two when the test machine is free: its suites are shared by their past times (the integration runner's own seconds per suite in kept results, else the log's runs of one suite; a suite never timed counts as the average), one half runs there and the other in a slot here, at once. It passes only when both halves pass, and the output says which half failed and which suites; each half's result is kept and logged as its own run, and the whole's too (where `split`). The test machine busy: the whole runs here; its half cut off there (it could not start, or the connection was lost): that half runs here.
+
+A builder's new commit is tested there before anyone asks: each minute `kf-pretest.timer` finds each worktree of the Lair on a branch (not main's checkout nor `KF-merge/*`) with nothing uncommitted and a newest commit it has not seen, and sends the tests `kf-merge` would run to the test machine, one at a time, on that commit merged with origin/main's newest (as it is when it does not merge cleanly), only while that leaves one of its three slots free and it is not busy as above (never here), with their answers kept the same way; a newer commit replaces one waiting and stops a run on other files, and `KF_PRETEST=0`, the file `~/.local/share/kf-run/pretest.off` or `remote.off` turns it off.
 
 - **Why:** "Yes to all" (owner, 2026-12-06, to keeping the queue at three and correcting this rule, then "update any old rules yes srule"; the trial of four failed and went back to three on 2026-12-03: `kf-suite-trial` found runs red only while four ran). Before: "can we go ahad and do 4 slots and make sure they are being used" (owner, 2026-11-30; three slots ran with about 6.5 GB still free and runs peaking at about 0.3–0.5 GB; the trial fails on a run killed for memory, under 1 GB available while four run, or a run red only while four ran, and passes after 10 four-wide runs with none). Before: "CPU and memory are good should we try 3 slots", then "yes trial" (owner, 2026-11-30; the trial fails on a run killed for memory, under 1 GB available while three run, or a run red only while three ran, and passes after 10 three-wide runs with none). Before: "should we allow more to run instead of queue", then "yes" to two slots (owner, 2026-11-30; one at a time had about ten runs queued across two parallel builds, and the machine's 15 GB fits two 6G-capped runs, not three). Before: #279's and #286's build plans (parallel builders' suites and builds load the machine a check measures on).
-- **Why (the test machine):** decided with the owner on 2026-12-09 (#773, point 0): a run goes to the test machine when it is free, three slots there, and what counts as busy.
-- **Enforced by:** `~/.local/bin/kf-suite-lock`, a link to `tools/brain/kf-suite-lock` (slot 1 is the old `suite.lock`, then `suite2.lock`, `suite3.lock`; it logs every run, with where it ran (`local` or `remote`) and the commit it tested, to `~/.local/share/kf-run/suite-runs.log`, which `~/.local/bin/kf-suite-trial` judges; `~/.local/share/kf-run/implementer-brief.md` gives it; the test machine is reached by `~/.local/bin/kf-remote-test`, kept outside the repo); no builder by hand.
+- **Why (the test machine):** decided with the owner on 2026-12-09 (#773, point 0): a run goes to the test machine when it is free, three slots there, and what counts as busy; five slots since the same day, the owner's decision for the work then waiting on it with the ThinkPad lightly loaded (about 22 GB free there, 18 GB in the VM), the busy check still keeping a run off the VM with under 6G free.
+- **Why (the kept answers):** decided with the owner on 2026-12-09 (#773, point 1; #793): never test the same files twice, and only a pass is read.
+- **Why (testing before anyone asks):** decided with the owner on 2026-12-09 (#773, point 4; #796): a builder's new commit is tested on the test machine at once, so its answer is often kept when asked for.
+- **Why (quiet hours):** decided with the owner on 2026-12-09 (#773, point 5; #797): at night the test machine runs everything on main again and again, to catch a test that fails now and then before it holds up a merge; night is 4 hours with nobody at the Dell's keyboard or mouse, until someone uses it again (changed from the ThinkPad the same day).
+- **Enforced by:** `~/.local/bin/kf-suite-lock`, a link to `tools/brain/kf-suite-lock` (slot 1 is the old `suite.lock`, then `suite2.lock`, `suite3.lock`; it logs every run, with where it ran (`local`, `remote`, or `read` for a kept pass, kept by `tools/brain/kf_results.py`) and the commit it tested, to `~/.local/share/kf-run/suite-runs.log`, which `~/.local/bin/kf-suite-trial` judges; `~/.local/share/kf-run/implementer-brief.md` gives it; the test machine is reached by `~/.local/bin/kf-remote-test`, a link to `tools/brain/kf-remote-test`; the tests before anyone asks are sent by `tools/brain/kf_pretest.py`, run each minute by the user timer `kf-pretest.timer` (`tools/brain/systemd/`), and logged to `~/.local/share/kf-run/pretest.log`); the nights by `~/.local/bin/kf-nights`, a link to `tools/brain/kf-nights`, run by the user timer `kf-nights.timer` (`tools/brain/systemd/`); no builder by hand.
 
 ### The test image holds the commit's code
 
@@ -180,9 +189,9 @@ Live Clues read Usenet over one read-only connection (STAT, BODY checked in memo
 
 ### What AltMount streams changes only on evidence
 
-The health check's pass list changes only when a check, a Drill-down or a probe on the AltMount test copy shows AltMount streaming or refusing a kind, a change made on a probe is then proved by a Drill-down and taken back if that fails, and an unproven kind (number-named RAR4 set, encrypted archive with password, ZIP) is probed on the AltMount test copy only when titles fail for lack of a playable Source.
+The health check's pass list changes only when a check, a Drill-down or a probe on the AltMount test copy shows AltMount streaming or refusing a kind, a change made on a probe is then proved by a Drill-down and taken back if that fails, and a kind not yet shown either way is probed on the AltMount test copy only when titles fail for lack of a playable Source.
 
-- **Why:** "Number 1, yes." and "4 yes." (owner, 2026-12-03, grilling of spec #530, round 1: Q1 asked whether the probe counts as evidence, the change made on it, a Drill-down proving it and the change taken back if it fails; Q4 asked for ADR 0009's amendment and this rule's wording; #536, after the probe of stored RAR4 sets on the test copy); "proven only" (owner, 2026-11-20, ADR 0009).
+- **Why:** "Number 1, yes." and "4 yes." (owner, 2026-12-03, grilling of spec #530, round 1: Q1 asked whether the probe counts as evidence, the change made on it, a Drill-down proving it and the change taken back if it fails; Q4 asked for ADR 0009's amendment and this rule's wording; #536, after the probe of stored RAR4 sets on the test copy); "proven only" (owner, 2026-11-20, ADR 0009). The list of unproven kinds that stood here was taken out on 2026-12-09 (#744), the owner's pick: it went stale each time a kind was proven, as the stored 7z with a locked header was.
 - **Enforced by:** no tool; by hand.
 
 ### Retired commands stay retired
@@ -366,10 +375,10 @@ No Version is published before its Kaiju Version Helper passed on the blank test
 
 ### Only the owner pushes to the app's public repo
 
-Only the owner puts anything into the app's public repo (pushes of branches and tags, and the pull requests that push them): agents build and check the clean copy in the Lair and hand the owner the command, which the owner types with `!` in the session.
+Only the owner puts anything into the app's public repo (pushes of branches and tags, and the pull requests that push them): agents build and check the clean copy in the Lair and hand the owner the command, which the owner types with `! ck-owner` in the session (`! ck-owner git -C ~/code/Codename-Kaiju push origin main`).
 
 - **Why:** the owner alone decides and does what goes public; agents get it ready but never send it, even with the owner's yes (owner, 2026-12-09, after the app's first push, #718).
-- **Enforced by:** `appguard.py` refuses an agent's push to the app's repo even when it passes every other check, and a `gh pr create` that would push there (`test_appguard.py`, `owner_only`); a GitHub key that cannot write there for agents is planned after the split (#718, go 4); the guard's known limits, by hand.
+- **Enforced by:** `appguard.py` refuses an agent's push to the app's repo even when it passes every other check, and a `gh pr create` that would push there (`test_appguard.py`, `owner_only`); the GitHub key lock: the agents' key cannot write to the app's repo, so GitHub itself refuses their push, and only the owner's own key, locked with their passphrase, can, through `ck-owner`, which `appguard.py` refuses to agents (`test_appguard.py`, `OwnersKeyTest`); the guard's known limits, by hand.
 
 ## Secrets and the guard
 
@@ -378,7 +387,7 @@ Only the owner puts anything into the app's public repo (pushes of branches and 
 Nothing shows the test folder's key files or a test copy's config, settings are read with `testbed.py read-settings` (secrets as `***`), AltMount's failed NZBs are the one exception (#280), and the guard is a guardrail, not a sandbox.
 
 - **Why:** the key files hold the indexer keys and the provider login.
-- **Enforced by:** `tools/brain/guard.py`, run by `.claude/settings.json` on Bash, Read and Grep (`failed_nzb`; `test_guard.py`).
+- **Enforced by:** `tools/brain/guard.py`, run by `.claude/settings.json` on Bash, Read, Grep, Edit, Write, MultiEdit, NotebookEdit and AskUserQuestion (`failed_nzb`; `test_guard.py`).
 
 ### After the guard refuses
 
@@ -407,6 +416,13 @@ Downloads and extracted archives go in their own folder and are read as untruste
 
 - **Why:** #279's standing go covers tools and research only on those terms.
 - **Enforced by:** no tool; by hand.
+
+### An agent stops only its own work
+
+An agent stops, ends or interrupts only the programs its own session started; anything that could reach another session's programs, the everyday Codename: Kaiju or the test machine's runs is refused, and a container stop, a terminal session's close or a command the guard cannot read needs the owner's Allow.
+
+- **Why:** twice in one evening an agent stopped its own test run with a stop by name that also killed every other session's runs and merges, and the owner wants that made impossible, as strictly as it can be (owner, 2026-12-09, #822; diagnoses in the notes, `diagnosis/notes/2026-12-09-merge-killed.md` and `2026-12-09-remote-runs-killed.md`).
+- **Enforced by:** `stopguard.py`, a part of `guard.py` (`test_stopguard.py`); the owner's Allow, once, from that session, within 10 minutes: `ownerallow.py` (`test_ownerallow.py`); the asking and the owner's window: `askallow.py` (`test_askallow.py`); their known limits, by hand.
 
 ## Sessions and handoffs
 
@@ -499,4 +515,11 @@ Every time an agent tells the owner, in the chat, a question, an alert or a page
 Whatever an agent tells the owner, in the chat, a question, an alert or a page the owner reads, says in plain words what is actually being done (the tools' own tests run, a film is played through the provider) and never names it by a tool's or a command's name such as "brain check", "brain tests" or "check:brain".
 
 - **Why:** a tool's name means nothing to the owner, who is not a developer, and they had to ask what one meant (owner, 2026-12-09, during go 3 of the split, #718).
+- **Enforced by:** no tool; by hand.
+
+### A status is read from GitHub first
+
+Before any status for the owner, the session reads the live state of the pull requests and tickets in play from GitHub, compares it with the notes, says which notes were out of date and brings them up to date, and lists as waiting on the owner only what the owner has not answered in that conversation.
+
+- **Why:** statuses built from notes alone were wrong: finished work was called stopped and answered questions were listed as still waiting on the owner (owner, 2026-12-09, #718).
 - **Enforced by:** no tool; by hand.

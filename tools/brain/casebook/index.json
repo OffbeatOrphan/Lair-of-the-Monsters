@@ -144,7 +144,7 @@
       "kind": "wrong title",
       "step": "played",
       "whose": "test-only",
-      "status": "fixed awaiting proof",
+      "status": "proved fixed",
       "match": [
         {
           "rules": 2,
@@ -378,8 +378,8 @@
       "status": "open",
       "match": [
         {
-          "rules": 2,
-          "sign": "nothing to play | indexer_page ok | every Source KaijuFlow looked at failed its check (<n> of <n>)"
+          "rules": 3,
+          "sign": "nothing to play | indexer_page ok | every Source <app> looked at failed its check (<n> of <n>)"
         }
       ],
       "confirm": [
@@ -402,8 +402,8 @@
       "status": "proved fixed",
       "match": [
         {
-          "rules": 2,
-          "sign": "nothing to play | * | the list held no Source: KaijuFlow's search kept <n> Source* and its filters kept none*"
+          "rules": 3,
+          "sign": "nothing to play | * | the list held no Source: <app>'s search kept <n> Source* and its filters kept none*"
         }
       ],
       "confirm": [

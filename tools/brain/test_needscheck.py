@@ -17,6 +17,9 @@ PASSED = [{'__typename': 'CheckRun', 'name': 'Small tests', 'status': 'COMPLETED
 RUNNING = [{'__typename': 'CheckRun', 'name': 'Small tests', 'status': 'IN_PROGRESS', 'conclusion': ''}]
 FAILED = [{'__typename': 'CheckRun', 'name': 'Small tests', 'status': 'COMPLETED', 'conclusion': 'FAILURE'}]
 NEEDS = 'needs a quick check first'
+REFUSED = 'refused'  # checks the agents' key may not read (#810): `gh pr view` asking for them fails as it did for PR #715
+with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'fixtures', '2026-12-09-checks-refused', 'pr-715-view.err')) as f:
+    REFUSAL = f.read().strip()
 
 
 class Hub:
@@ -50,6 +53,8 @@ class Hub:
             limit = int(args[args.index('--limit') + 1]) if '--limit' in args else 30  # gh's own
             return json.dumps([{f: p.get(f, n) for f in fields} for n, p in sorted(self.prs.items(), reverse=True)][:limit])
         p = self.prs[int(args[2])]
+        if 'statusCheckRollup' in fields and p['statusCheckRollup'] == REFUSED:
+            raise prwatch.GhError(REFUSAL)
         return json.dumps({f: p.get(f, len(p['files'])) if f == 'changedFiles' else p[f] for f in fields})
 
     def assert_whole_list(self, args):
@@ -313,6 +318,19 @@ class WaitingTest(Case):
         self.assertEqual((code, line), (5, f'PR #1 {NEEDS} at {sha[:7]}: no passed quick check held this commit (it changes src/play/1.ts)'))
         self.check(sha)
         self.assertIn('READY', self.watch(1)[1])
+
+    def test_checks_the_key_may_not_read_have_not_passed_and_spoil_no_other(self):  # #810
+        for private in (True, False):
+            with self.subTest(private=private):
+                self.hub.private = private
+                sha = self.branch(f'b1-{private}', 'src/play/1.ts')
+                self.hub.pr(1, sha, 'src/play/1.ts', checks=REFUSED)
+                self.hub.pr(2, sha, 'src/play/1.ts', checks=[] if private else PASSED)
+                ready, later = self.waiting()
+                self.assertEqual(([c['pr'] for c in ready], [(c['pr'], c['not_yet']) for c in later]),
+                                 ([2], [(1, 'this key may not read its check results on GitHub')]))
+                self.assertEqual(self.watch('--waiting')[0], 0)
+                self.assertIn(f'  PR #1 at {sha[:7]}: Change 1 (this key may not read its check results on GitHub)', self.out.splitlines())
 
     def test_the_list_is_worked_out_fresh_each_time(self):
         sha = self.branch('b1', 'src/play/1.ts')
