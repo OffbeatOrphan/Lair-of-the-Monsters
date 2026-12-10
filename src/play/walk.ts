@@ -11,7 +11,8 @@
  * - Only a Source the check found healthy is handed to the Backend, one at a time: the first in list order that goes
  *   before every one still walked above it. Only the Source being played is prepared.
  * - A ready Source goes before one above it, ready or not, when it is its Gemini (gemini.ts), or when the NZB above has
- *   not come NZB_WAIT_MS after it was asked for (`slow`); else it waits. A maybe waits for every sure
+ *   not come NZB_WAIT_MS after it was asked for (`slow`); else it waits. A maybe extra proof makes sure, at its check or
+ *   (the name lookup at play, `madeSure`) before its grab, counts as sure from then on. A maybe waits for every sure
  *   Source, and a remade show's yearless pack (`isListedLast`) for every Source that is not one, however slow.
  * - A library hit (a Source the Backend already holds) plays without a grab. It waits by the same rule, but only for a
  *   Source still grabbed above it, not for one being checked or found healthy, and for any being prepared. Once one
@@ -94,6 +95,9 @@ export type WalkEvent =
   | { type: 'slow'; index: number }
   /** `sure`: Search Flow's extra proof made a maybe sure: it is handed over as a sure Source, in its list place. */
   | { type: 'checked'; index: number; verdict: 'healthy' | 'blocked' | 'error'; episodeOnly?: boolean; sure?: boolean }
+  /** The name lookup at play gave an odd name for the title asked for, before its grab (#746): it is sure from now on,
+   *  handed over as a sure Source in its list place, a healthy maybe waiting for it. */
+  | { type: 'madeSure'; index: number }
   | { type: 'prepared'; index: number; videoPath: string }
   | { type: 'prepareFailed'; index: number; badSource: boolean }
   /** Late Sources: `count` of them were put in the list at `at`, at or after the first Source not reached. */
@@ -240,6 +244,9 @@ export class Walk {
         break;
       case 'joined':
         if (m.grab === 'failed' && m.linkGone) m.again = true;
+        break;
+      case 'madeSure':
+        delete m.maybe;
         break;
       case 'checked':
         m.check = event.verdict;
