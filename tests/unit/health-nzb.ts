@@ -41,8 +41,9 @@ let n = 0;
 /**
  * Cache an NZB with these files and start a fake news server for it.
  * `served` false leaves every article missing; `missing` names files whose
- * articles are missing. Returns the NZB URL, the news provider and the server
- * state (`reads`: ids whose bodies were read; `stats`: ids sampled with STAT).
+ * articles are missing. Returns the NZB URL, the news provider, the server
+ * state (`reads`: ids whose bodies were read; `stats`: ids sampled with STAT) and
+ * the server itself (`news`: its `body`, `drop` and `slow`).
  */
 export async function nzbWithNews(files: F[], { served = true, password, heads, encoding, missing = [], url: urlOf = tag => `http://indexer.invalid/${tag}.nzb` }: { served?: boolean; /** each a password meta of the NZB's, in order */ password?: string | string[]; /** raw XML of each <head> (the password metas open the first) */ heads?: string[]; /** the encoding the NZB's XML declaration names */ encoding?: string; missing?: string[]; /** the NZB's URL, from a tag unique to this NZB */ url?: (tag: string) => string } = {}) {
   const tag = `t${++n}`;
@@ -57,7 +58,7 @@ export async function nzbWithNews(files: F[], { served = true, password, heads, 
   servers.push(news);
   const url = urlOf(tag);
   cacheNzbContent(url, nzbXml(files, tag, password, heads, encoding));
-  return { url, provider: news.provider(), state: news.state };
+  return { url, provider: news.provider(), state: news.state, news };
 }
 
 /** A real archive from tests/fixtures/archives (see make.sh there). */
