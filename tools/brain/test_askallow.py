@@ -217,6 +217,31 @@ class KfAskAllowTest(AskCase):
         [request] = self.requests()
         self.assertEqual((request['cwd'], request['env']), (self.home, {'COMPOSE_PROJECT_NAME': 'kaijuflow-test'}))
 
+    def test_the_readme_says_how_long_the_window_can_last(self):
+        """Standards review of the Allow window, finding 2: after Refuse or a suggestion the answer waits for the agent's empty
+        input line, so the window's unit lasts longest then: the notification, the window, the owner's words, the wait."""
+        longest = askallow.NOTICE_SECONDS + askallow.WINDOW_SECONDS + max(ownerallow.ALLOWED_SECONDS,
+                                                                          askallow.WINDOW_SECONDS + askallow.TELL_SECONDS)
+        hours, minutes = divmod(longest // 60, 60)
+        with open(os.path.join(HERE, 'README.md'), encoding='utf-8') as f:
+            row = next(line for line in f if line.startswith('| `kf-ask-allow'))
+        self.assertIn(f'up to about {hours} h {minutes} min', row)
+
+    def test_the_rules_name_what_enforces_them(self):
+        """Standards review of the Allow window, finding 1: the rules name the Allow's code, and every tool the hook runs on."""
+        with open(os.path.join(HERE, 'docs', 'rules.md'), encoding='utf-8') as f:
+            rules = f.read()
+        with open(os.path.join(os.path.dirname(os.path.dirname(HERE)), '.claude', 'settings.json'), encoding='utf-8') as f:
+            tools = [m['matcher'] for m in json.load(f)['hooks']['PreToolUse']]
+
+        def enforced_by(rule):
+            section = rules.split(f'\n### {rule}\n', 1)[1].split('\n### ', 1)[0]
+            return next(line for line in section.splitlines() if line.startswith('- **Enforced by:**'))
+        for name in ('ownerallow.py', 'askallow.py', 'test_ownerallow.py', 'test_askallow.py'):
+            self.assertIn(name, enforced_by('An agent stops only its own work'))
+        for tool in tools:
+            self.assertIn(tool, enforced_by('The guard'))
+
     def test_the_command_the_agent_types_runs_it(self):
         done = subprocess.run([os.path.join(HERE, 'kf-ask-allow'), WHY], capture_output=True, text=True, stdin=subprocess.DEVNULL)
         self.assertEqual(done.returncode, 2)
@@ -344,24 +369,24 @@ class AffectsTest(AskCase):
 
     def test_a_compose_project_by_its_name_file_or_folder(self):
         self.assertEqual(self.affects('docker compose -p codename-kaiju down'),
-                         ['The everyday Codename: Kaiju (compose project codename-kaiju): anything playing on the TV stops.'])
+                         ["The everyday Codename: Kaiju (all of codename-kaiju's containers): anything playing on the TV stops."])
         self.assertEqual(self.affects('docker compose -f tools/brain/compose.test.yaml stop', cwd=os.path.dirname(os.path.dirname(HERE))),
-                         ['A test copy (compose project kaijuflow-test): only the test copy stops.'])
+                         ["A test copy (all of kaijuflow-test's containers): only the test copy stops."])
         everyday = os.path.join(self.home, 'codename-kaiju')
         os.makedirs(everyday)
         self.assertEqual(self.affects('docker compose down', cwd=everyday),
-                         ['The everyday Codename: Kaiju (compose project codename-kaiju): anything playing on the TV stops.'])
+                         ["The everyday Codename: Kaiju (all of codename-kaiju's containers): anything playing on the TV stops."])
 
     def test_a_compose_project_under_the_variables_it_was_asked_with(self):
         everyday = os.path.join(self.home, 'codename-kaiju')
         os.makedirs(everyday)
         with unittest.mock.patch.dict(os.environ, {'COMPOSE_PROJECT_NAME': 'kaijuflow-test'}):
             self.ask(WHY, '--', 'docker compose down', cwd=everyday)
-        self.assertEqual(self.affects_shown(), ['A test copy (compose project kaijuflow-test): only the test copy stops.'])
+        self.assertEqual(self.affects_shown(), ["A test copy (all of kaijuflow-test's containers): only the test copy stops."])
         with unittest.mock.patch.dict(os.environ, {'COMPOSE_PROJECT_NAME': 'kaijuflow-test'}):  # the window's own: not the request's
             self.ask(WHY, '--', 'docker compose stop', cwd=everyday)
             os.environ['COMPOSE_PROJECT_NAME'] = 'codename-kaiju'
-            self.assertEqual(self.affects_shown(), ['A test copy (compose project kaijuflow-test): only the test copy stops.'])
+            self.assertEqual(self.affects_shown(), ["A test copy (all of kaijuflow-test's containers): only the test copy stops."])
 
     def test_a_container_is_looked_up_under_the_variables_it_was_asked_with(self):
         with unittest.mock.patch.dict(os.environ, {'DOCKER_HOST': 'tcp://elsewhere:2375'}):

@@ -567,6 +567,13 @@ class AskOwnerTest(StopCase):
                           'tmux has-session -t kf', 'tmux capture-pane -p -t %3', 'screen -ls', 'screen -r kf', 'podman ps -a',
                           'docker exec kaijuflow ls', 'docker stop --help', 'tmux new -d -s x')
 
+    def test_writing_the_programs_name_out_is_said_to_be_no_rewording(self):
+        """Standards review of the Allow window, finding 5: the hook's refusal ends with 'Do not reword this'."""
+        payload = {'session_id': 'lead-session', 'cwd': HERE, 'tool_name': 'Bash', 'tool_input': {'command': '$cmd args'}}
+        code, said = run_hook(payload)
+        self.assertEqual(code, 2)
+        self.assertIn("its program by its own name, so the guard can read it, is not a rewording", said)
+
     def test_the_hook_refuses_at_once_and_shows_no_box(self):
         payload = {'session_id': 'lead-session', 'cwd': HERE, 'tool_name': 'Bash', 'tool_input': {'command': 'docker stop kaijuflow'}}
         with unittest.mock.patch.object(stopguard.Own, 'herdr', staticmethod(lambda: [])):

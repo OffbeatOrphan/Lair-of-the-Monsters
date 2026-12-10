@@ -208,7 +208,7 @@ def container(words, cwd, env):
     if name in stopguard.COMPOSES or rest[:1] == ['compose']:
         compose_args = args if name in stopguard.COMPOSES else rest[1:]
         project = compose_project(compose_args, cwd, env)
-        return [whose(project, f'compose project {project}')]
+        return [whose(project, f"all of {project}'s containers")]
     rest = rest[1:] if rest[:1] == ['container'] else rest
     names, i = [], 1
     while i < len(rest):

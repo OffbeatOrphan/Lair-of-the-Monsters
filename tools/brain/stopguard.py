@@ -104,7 +104,8 @@ REFUSE_ASK = ("{what} needs the owner's yes (owner, 2026-12-09), so the guard re
               '  kf-ask-allow "<what you want to do and why, in plain words>" -- {command}\n'
               'Nothing waits for the answer: carry on with other work meanwhile. If the owner allows it, you are told in this '
               'pane; then run this exact command again, once, within {minutes} minutes.{plainly}')
-PLAINLY = ' The other way named here: write the command out plainly, its program by its own name, so the guard can read it.'
+PLAINLY = (' The other way named here: write the command out plainly. Writing it so, its program by its own name, so the guard can '
+           'read it, is not a rewording.')
 ALLOWED_MINUTES = 10  # an Allow lets the exact command through once, within this time (ownerallow.py)
 CONTAINERS = {'docker', 'podman'}
 COMPOSES = {'docker-compose', 'podman-compose'}
