@@ -8,7 +8,7 @@
 // also answers those as captured: search by IMDb id, a show's or film's extended record and translations, a show's
 // episodes pages; a show a scenario adds under the same IMDb id comes first. A request the captures do not hold for a
 // captured show or film answers 500 naming it: capture it.
-// Contract: { url, key, addShow(imdbId, name, episodes[{ season, episode, aired, absolute? }], native?), addTranslation(imdbId, language, name), addNamesake(name, year)
+// Contract: { url, key, addShow(imdbId, name, episodes[{ season, episode, aired, absolute? }], native?, aliases?), addTranslation(imdbId, language, name), addNamesake(name, year)
 // (TVDB's search by name finds another show of that name), holdSearch(ms) (its search by name answers that late; 0 at
 // once), hide(imdbId) (TVDB finds no show
 // under it, captured or added, until the returned undo), asked[], searched[] (each search by name's query), logins[] (each login's body) }. TVDB_SUBSCRIBER is a subscriber key that logs in only with its PIN.
@@ -24,7 +24,8 @@ function seriesRecord(show) {
   const aired = show.episodes.map(e => e.aired).sort();
   return {
     id: show.id, name: show.native?.name ?? show.name, slug: show.name.toLowerCase().replace(/[^a-z0-9]+/g, '-'), image: null,
-    nameTranslations: show.native ? [show.native.language, 'eng'] : ['eng'], overviewTranslations: ['eng'], aliases: [],
+    nameTranslations: show.native ? [show.native.language, 'eng'] : ['eng'], overviewTranslations: ['eng'],
+    aliases: (show.aliases ?? []).map(name => ({ language: 'eng', name })),
     firstAired: aired[0] ?? '', lastAired: aired.at(-1) ?? '', nextAired: '', score: 1,
     status: { id: 1, name: 'Continuing', recordType: 'series', keepUpdated: true },
     originalCountry: 'usa', originalLanguage: show.native?.language ?? 'eng', defaultSeasonType: 1, isOrderRandomized: false,
@@ -138,9 +139,10 @@ export async function createFakeTvdb(listen, captures = {}) {
       return () => hidden.delete(imdbId);
     },
     /** `native` ({ name, language }): a show in another language, its TVDB name `native.name` and `name` its English one.
-     *  An episode's `absolute` is TVDB's own absolute number for it (0, TVDB's "none", when not given). */
-    addShow(imdbId, name, episodes, native) {
-      const show = { id: nextId++, name, episodes, ...(native ? { native } : {}) };
+     *  An episode's `absolute` is TVDB's own absolute number for it (0, TVDB's "none", when not given). `aliases`: its
+     *  English aliases, as TVDB lists them in the record (`{ language: 'eng', name }`). */
+    addShow(imdbId, name, episodes, native, aliases) {
+      const show = { id: nextId++, name, episodes, ...(native ? { native } : {}), ...(aliases ? { aliases } : {}) };
       shows.set(imdbId, show);
       byId.set(show.id, show);
     },

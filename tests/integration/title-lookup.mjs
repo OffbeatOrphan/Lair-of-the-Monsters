@@ -745,16 +745,18 @@ const scenarios = [
       // The cap of 3 with TVDB's native name in the pool: TMDB gives "Kaiju Province Man" twice, and once each two
       // names shorter than the native name and the native name itself. Given by TVDB too, the native name counts twice and
       // ranks after "Kaiju Province Man" (as often, shorter); the names given once are only proof, in TMDB's order (as
-      // long). No fourth name is asked.
+      // long). No fourth name is asked: IMDb's name (Cinemeta's, unlike TVDB's) and TVDB's short name find no free place
+      // and are only proof too.
       const kin = 'tt0852002', kinNative = "CK's Kaiju Kinfolk Tales";
-      w.cinemeta.addShow(kin, { name: 'Codename Kaiju Kin', year: '2026', episodes });
-      w.tvdb.addShow(kin, 'Codename Kaiju Kin', episodes, { name: kinNative, language: 'tgl' });
+      w.cinemeta.addShow(kin, { name: 'Codename Kaiju Kindred', year: '2026', episodes });
+      w.tvdb.addShow(kin, 'Codename Kaiju Kin', episodes, { name: kinNative, language: 'tgl' }, ['Kaiju Kin']);
       w.tmdb.addShow(kin, { like: id, id: 990853, name: 'Codename Kaiju Kin', original: 'Kaiju Kinsfolk', firstAired: '2026-07-01',
         alternatives: ['Kaiju Province Man', 'Kaiju Province Man', 'Kaiju Lads', 'Kaiju Clan', kinNative] });
       const capped = await withSearchLines(w, () => asked(w, 'series', `${kin}:1:2`));
       const kinNames = capped.search.find(l => l.other_names)?.other_names ?? [];
       assert.deepEqual(kinNames.filter(n => n.ask === 'asked').map(n => n.name), ['Kaiju Kinsfolk', 'Kaiju Province Man', kinNative], JSON.stringify(kinNames));
-      assert.deepEqual(kinNames.filter(n => n.ask === 'proof').map(n => n.name), ['Kaiju Lads', 'Kaiju Clan'], JSON.stringify(kinNames));
+      assert.deepEqual(kinNames.filter(n => n.ask === 'proof').map(n => n.name), ['Codename Kaiju Kindred', 'Kaiju Kin', 'Kaiju Lads', 'Kaiju Clan'],
+        JSON.stringify(kinNames));
       assert.deepEqual(namesAsked(capped.result.names), ['Codename Kaiju Kin', 'Kaiju Kinsfolk', 'Kaiju Province Man', 'CKs Kaiju Kinfolk Tales'],
         `the main name and exactly 3 others: ${JSON.stringify(capped.result.names)}`);
       return { names: result.names, marks, brothers: brothers.result.names, capped: capped.result.names };
@@ -771,6 +773,32 @@ const scenarios = [
       assert.ok(namesAsked(squid.names).includes('Ojingeo Geim'), `asked by TMDB's alternative title with TVDB's answer: ${JSON.stringify(squid.names)}`);
       assert.ok(!squid.names.some(q => /\p{Script=Hangul}/u.test(q)), `never by a Hangul name: ${JSON.stringify(squid.names)}`);
       return { squid: squid.names };
+    })),
+  },
+  {
+    // A foreign show TVDB knows keeps the names it was asked by before #852 in the places of the 3 its foreign names
+    // leave free (the owner's decision on #852's review): IMDb's name (Cinemeta's, unlike TVDB's) asked at once with
+    // them, and TVDB's short name asked as before, when nothing was found. A Korean show (TMDB's layout Squid Game's,
+    // synthetic names): TMDB gives its original title and no alternative title, TVDB an English name, a short one and a
+    // native one in Hangul, which is only proof.
+    name: 'a foreign show TVDB knows keeps its IMDb name and TVDB\'s short name in the places its foreign names leave free',
+    run: async w => withTmdb(w, () => withTvdb(w, async () => {
+      const show = 'tt0852003', name = 'Codename Kaiju Night Harbor Brothers', imdb = 'Codename Kaiju Harbour Nights', native = '밤 항구 형제';
+      const episodes = [1, 2].map(e => ({ season: 1, episode: e, aired: `2026-08-0${e}` }));
+      w.cinemeta.addShow(show, { name: imdb, year: '2026', episodes });
+      w.tvdb.addShow(show, name, episodes, { name: native, language: 'kor' }, ['Night Harbor']);
+      w.tmdb.addShow(show, { like: 'tt10919420', id: 990854, name, original: 'Bam Hanggu Hyeongje', firstAired: '2026-08-01' });
+      const { result, search } = await withSearchLines(w, () => asked(w, 'series', `${show}:1:2`));
+      const other = search.find(l => l.other_names);
+      assert.equal(other?.at_once, true, JSON.stringify(other));
+      assert.deepEqual(other.other_names.map(n => [n.name, n.from, n.ask]),
+        [['Bam Hanggu Hyeongje', 'tmdb-original', 'asked'], [imdb, 'cinemeta', 'asked'], ['Night Harbor', 'tvdb', 'short'], [native, 'native', 'proof']],
+        JSON.stringify(other.other_names));
+      assert.ok(result.names.includes('Bam Hanggu Hyeongje S01E02') && result.names.includes(`${imdb} S01E02`),
+        `asked by TMDB's original title and IMDb's name: ${JSON.stringify(result.names)}`);
+      assert.ok(namesAsked(result.names).includes('Night Harbor'), `asked by TVDB's short name, nothing found: ${JSON.stringify(result.names)}`);
+      assert.ok(!result.names.some(q => /\p{Script=Hangul}/u.test(q)), JSON.stringify(result.names));
+      return { names: result.names, other: other.other_names };
     })),
   },
   {
