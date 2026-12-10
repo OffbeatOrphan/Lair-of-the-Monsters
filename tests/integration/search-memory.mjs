@@ -28,6 +28,14 @@ async function withKeys(w, fn) {
   try { return await fn(); } finally { w.configData.searchConfig = saved; }
 }
 
+/** Run `fn` with the TVDB key only (no TMDB key): a foreign show is then not known to be one, so its other names are
+ *  not asked at once (#852), and a remembered name is asked beside them, its finds sure by Search memory. */
+async function withTvdbOnly(w, fn) {
+  const saved = w.configData.searchConfig;
+  w.configData.searchConfig = { ...saved, tmdbApiKey: '', tvdbApiKey: w.tvdb.key };
+  try { return await fn(); } finally { w.configData.searchConfig = saved; }
+}
+
 /** Frieren (tt22248376): asked by its main name and its top 3 other names; "Soso no Furiren" (TMDB's
  *  "Sōsō no Furīren", Manami's too) ranks fifth, so it is never asked by unless Search memory holds it (no name asked
  *  is part of it: a release named by it is found by ID only). */
@@ -165,10 +173,11 @@ const scenarios = [
     }),
   },
   {
-    // Every show, not only anime: Money Heist (tt6468322, with TVDB) plays from a release named by a TVDB alias the
-    // search does not ask by; its next episode is asked by that alias, and what it finds is sure by Search memory.
+    // Every show, not only anime: Money Heist (tt6468322, with TVDB; no TMDB key, so its other names are not asked at
+    // once) plays from a release named by a TVDB alias the search does not ask by; its next episode is asked by that
+    // alias, and what it finds is sure by Search memory.
     name: 'a show that is not anime is asked the remembered way too, and what it finds is sure',
-    run: async w => withKeys(w, async () => {
+    run: async w => withTvdbOnly(w, async () => {
       // The searcher asks by a name without its accents ("Papirovy dum"); found-by names it as TVDB writes it.
       const show = HEIST, alias = HEIST_ALIAS, query = HEIST_QUERY;
       const source = (episode, tag, gb) => heistSource(w, episode, tag, gb);
@@ -196,8 +205,9 @@ const scenarios = [
     // A find of the remembered way is sure only when its name says no other season or episode, the remembered name
     // one of the title's names. Money Heist's alias query for episode 5 also brings back episode 3 (the bigger, listed
     // first): a maybe, which the Walk does not try before episode 5's Source, so nothing fails and the memory stays.
+    // (No TMDB key, as above.)
     name: 'what the remembered way finds is never sure when its name says another episode, and the Walk does not try it first',
-    run: async w => withKeys(w, async () => {
+    run: async w => withTvdbOnly(w, async () => {
       const wrong = heistSource(w, 3, 'CKSMH5W', 5), right = heistSource(w, 5, 'CKSMH5', 2);
       w.indexer.offer(HEIST, []);
       w.indexer.offerByName(`${HEIST_QUERY} S01E05`, [wrong, right]);
