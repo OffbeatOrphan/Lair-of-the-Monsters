@@ -428,7 +428,8 @@ export async function resolveTitle(
   }
   // When force-English replaced a non-English TVDB title, the native-language name is only Search Flow's proof, among
   // the known names below: a name in another script is never asked (names are searched in Latin letters only); one in
-  // Latin letters is asked among a foreign show's names below.
+  // Latin letters may be asked among a foreign show's names below, when TMDB says the show is foreign and the name ranks
+  // within the 3.
   if (resolvedTitle && resolvedTitle !== cinemetaTitle && title === resolvedTitle) {
     if (isAnime && additionalTitles?.length) {
       console.log(`🎯 Anime search titles: "${resolvedTitle}" + "${cinemetaTitle}"`);
