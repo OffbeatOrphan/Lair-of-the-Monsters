@@ -65,6 +65,8 @@ MONTY_7Z = 'Monty.Python.and.the.Holy.Grail.1975.UHD.BluRay.2160p.TrueHD.Atmos.7
 BATTLE_DRILL = os.path.join(DEC03, '01-battle-through-the-heavens-drill')  # the right film, a yearless maybe (before #359)
 CASUALTY = os.path.join(HERE, 'fixtures', '2026-12-08-full-check-case', '15-casualty-s01e02')  # another show, filed under the drawn one's IDs
 KURULUS = os.path.join(HERE, 'fixtures', '2026-12-09-full-check-case', '01-kurulu-osman-s06e30')  # the right episode, its ş mis-encoded
+TWENTY_TWO = os.path.join(HERE, 'fixtures', '2026-12-10-quick-check-case', '05-this-hour-has-22-minutes-s01e04')  # no indexer holds it (#829)
+CLOSER_SAME = os.path.join(HERE, 'fixtures', '2026-12-03-same-name-nzbs', '06-the-closer-s04e04')  # its own episode search found it
 
 
 def answers(folder):
@@ -255,6 +257,7 @@ CLUE_CAPTURES = [
     ('played-maybe-is-the-film', BATTLE_DRILL, None, FALLON, None),  # Fallon's is an episode, kept as sure
     ('played-id-find-of-longer-named-show', CASUALTY, None, FALLON, None),  # Fallon's was kept as sure
     ('played-name-mis-encoded', KURULUS, None, CASUALTY, None),  # Casualty 1900s is another show, no name mis-encoded
+    ('indexer-answer-names-episode', CLOSER_SAME, CLOSER_NTB, TWENTY_TWO, None),  # 22 Minutes: only Sidekick's '22 Million Minutes'
 ]
 # Clues with a real cause-present capture and no real capture of the cause absent yet: (Clue, its yes capture, its failed
 # Source, a real capture with the cause absent that can only answer can't tell, why no capture answers no).
@@ -269,6 +272,9 @@ NO_CAPTURE_YET = [
     ('posted-under-native-name', (HEAVENS, GHOST),
      'no play posted under its native name has been seen; these two plays with nothing to play were searched live '
      'before the Clue was built'),
+    ('short-name-episode-search', (TWENTY_TWO, HEAVENS),
+     "no play posted under TVDB's short name with its episode marker has been seen; these two plays with nothing to "
+     "play were searched live before the Clue was built (#829: 22 Minutes S01E04 was asked by hand, and found nothing)"),
 ]
 # Every confirming recipe that runs (all its Clues built), the same way.
 RECIPE_CAPTURES = [
@@ -288,6 +294,7 @@ RECIPE_CAPTURES = [
     ('check-misses-searched-short-name', FALLON, None, LION_KING, LION_4K4U),  # HDH fits the label's own name
     ('id-find-of-another-show', CASUALTY, None, FALLON, None),  # Fallon's was kept as sure
     ('check-misses-mis-encoded-native-name', KURULUS, None, CASUALTY, None),  # Casualty 1900s: no name mis-encoded
+    ('episode-not-on-indexers-namesake-packs', TWENTY_TWO, None, CLOSER_SAME, CLOSER_NTB),  # The Closer's search found it
 ]
 # A confirming recipe that runs but has no capture to rule it out yet (its Clue is in NO_ABSENT_CAPTURE_YET): (cause, the
 # capture it is proved on, its Source, a capture where it can only say can't tell, why none rules it out).
@@ -408,10 +415,11 @@ class Dec03CasesTest(unittest.TestCase):
                                ('21-the-tonight-show-s03e41', 'right-by-search-name'): 'yes'})
 
     def test_every_pack_blocked_does_not_prove_that_no_indexer_holds_the_episode(self):
-        # the Clues read the Sources KaijuFlow tried, not what the indexers hold: a missed search looks the same (#595, D5)
+        # the packs' Clues read the Sources KaijuFlow tried, not what the indexers hold: a missed search looks the same
+        # (#595, D5); the recipe's Clue reads the play's indexer answers (#829), and this capture kept none
         [f] = diagnosis.diagnose(DOCTORS)['failures']
         [lead] = [t for t in f['leads'] if t['id'] == 'episode-not-on-indexers-namesake-packs']
-        self.assertEqual((lead['result'], f['verdict'], f['proved_by']), ('no confirming test', 'suspected', []))
+        self.assertEqual((lead['result'], f['verdict'], f['proved_by']), ("can't tell", 'suspected', []))
 
     def test_the_short_name_that_mends_fallon_is_named(self):
         got = clues.run('right-by-search-name', *failure_of(FALLON, None))

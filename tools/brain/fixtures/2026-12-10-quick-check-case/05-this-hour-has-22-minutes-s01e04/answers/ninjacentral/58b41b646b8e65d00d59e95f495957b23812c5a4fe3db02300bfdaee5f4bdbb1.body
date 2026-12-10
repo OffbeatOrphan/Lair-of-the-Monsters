@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8" ?> 
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:newznab="http://www.newznab.com/DTD/2010/feeds/attributes/">
+<channel>
+
+<title>NinjaCentral</title>
+<description>NinjaCentral Feed</description>
+
+<language>en-gb</language>
+<webMaster>admin@ninjacentral.co.za (NinjaCentral)</webMaster>
+<category></category>
+
+
+<newznab:response offset="0" total="1" />
+<item>
+	<title>Sidekick.S01E11.This.Hour.Has.22.Million.Minutes.and.Halloweenie.720p.WEB.AAC2.0.H.264-Zsigisti</title>
+	
+	
+	 	
+	<pubDate>Thu, 05 Nov 2026 05:23:05 +0100</pubDate> 
+	<category>TV &gt; HD</category> 	
+	<description>Sidekick.S01E11.This.Hour.Has.22.Million.Minutes.and.Halloweenie.720p.WEB.AAC2.0.H.264-Zsigisti</description>
+	<enclosure length="505647893" type="application/x-nzb" />
+	<newznab:attr name="category" value="5000" />
+	<newznab:attr name="category" value="5040" />
+		<newznab:attr name="size" value="505647893" />
+	
+	
+	<newznab:attr name="files" value="5" />
+	
+	<newznab:attr name="season" value="S01" />
+	<newznab:attr name="episode" value="E11" />
+	<newznab:attr name="tvtitle" value="Sidekick" />
+	<newznab:attr name="imdb" value="1746428" />
+	<newznab:attr name="grabs" value="3" />
+	<newznab:attr name="comments" value="0" />
+	<newznab:attr name="password" value="0" />
+	<newznab:attr name="nfo" value="0" />
+	<newznab:attr name="usenetdate" value="Thu, 05 Nov 2026 05:22:40 +0100" />
+	<newznab:attr name="group" value="alt.binaries.friends" />
+
+</item>
+
+</channel>
+</rss>
