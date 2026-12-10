@@ -6,6 +6,7 @@ The app is **Codename: Kaiju**. **KaijuFlow** is its old name: the same app. Thi
 
 - Never use broad `pkill` or `killall` patterns. Kill only PIDs you started yourself, because other agents run in parallel on the same machines.
 - Never trace or test scripts against the real home folder or real test slots. Use stand-ins or temp directories.
+
 ## Communication
 
 ### Status and instructions
