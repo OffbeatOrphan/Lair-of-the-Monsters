@@ -107,7 +107,16 @@ class ByNameTest(StopCase):
 
     def test_a_command_only_known_when_it_runs_on_a_line_that_may_stop_is_refused(self):
         self.assertRefused('$(which systemctl) --user stop kf-pretest.timer', '$(which herdr) pane close w7:p3',
-                           "printf 'systemctl --user stop x\\n' | bash", "printf 'herdr tab close w7:t3' | sh")
+                           "printf 'systemctl --user stop x\\n' | bash", "printf 'herdr tab close w7:t3' | sh",
+                           '${X-pkill} node', '${K:-kill} 1', '${K:=pkill} x', 'S=systemctl; $S --user stop x')
+
+    def test_searching_for_a_stop_word_or_closing_a_ticket_is_reading(self):
+        self.assertPasses('git ls-files | xargs grep -n kill', "git ls-files '*.py' | xargs grep -l 'stop'",
+                          "find tools -name '*.py' -exec grep -l close {} +", 'find . -name kill -print', 'xargs -a list grep -n pkill',
+                          '"$PY" -m pytest; gh issue close 5', '$EDITOR x; git commit -m "close #5"',
+                          '"$(git rev-parse --show-toplevel)"/tools/brain/kf-wait-agent rev1 && gh pr close 3', 'cat x | bash; echo stop')
+        self.assertRefused('git ls-files | xargs kill', 'xargs -n1 kill < pids', 'echo x | xargs -r systemctl --user stop',
+                           'find . -name x -exec kill {} +')
 
 
 class ByNumberTest(StopCase):

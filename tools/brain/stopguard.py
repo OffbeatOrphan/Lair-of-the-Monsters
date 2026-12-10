@@ -112,10 +112,14 @@ DEBUGGERS = {'gdb', 'lldb'}  # what they run is in their own words (`-ex 'call k
 KILL_CODE = re.compile(r'(?<![A-Za-z0-9])(?:kill\w*|pkill|killall5?|send_signal|terminate|pidfd_send_signal'
                        r'|SIG(?:TERM|KILL|INT|HUP|QUIT|STOP|ABRT))\b', re.I)  # `posix_kill`, `pthread_kill` too
 HELP = {'--help', '-h', '--version', '-V'}  # a stopping command's help page or version: it stops nothing
-# A word on a line that may stop something: a shell fed from stdin, or a command only known when it runs, on such a line may be it.
-# Its commands, and the verbs that stop through systemctl, herdr or loginctl (their mere name is no stop: `herdr agent list`).
-STOP_WORD = re.compile(r'(?<![\w.-])(?:pkill|killall5?|skill|snice|xkill|kill|fuser|shutdown|reboot|poweroff|halt|telinit|stop|close'
-                       r'|restart|send-keys|isolate|freeze|(?:kill|terminate)-\w+)(?![\w.-])')
+# Words on a line that may stop something (may_stop): a shell fed from stdin, or a command only known when it runs, on such a line
+# may be it. The stopping commands anywhere; the verbs that stop only where a command they stop through is named on the line
+# (`gh issue close 5` and `echo stop` are no stop; `S=systemctl; $S stop x` is). Their mere names are no stop: `herdr agent list`.
+STOP_WORD = re.compile(r'(?<![\w.-])(?:pkill|killall5?|skill|snice|xkill|kill-port|fkill|kill|fuser|shutdown|reboot|poweroff|halt'
+                       r'|telinit)(?![\w.-])')
+STOP_VERB = re.compile(r'(?<![\w.-])(?:stop|close|restart|send-keys|send-text|isolate|freeze|exit|down|rm|pause|quit|kill'
+                       r'|(?:kill|terminate)-\w+|killp|killw|-X)(?![\w.-])')
+VERB_OF = re.compile(r'(?<![\w.-])(?:systemctl|herdr|loginctl|docker|podman|docker-compose|podman-compose|tmux|screen)(?![\w.-])')
 
 
 class Own:
@@ -240,7 +244,7 @@ class Stop:
         head = appguard.App.head(call)
         wrappers = [appguard.unquote(w) for w in written[:len(written) - len(head)]] if len(head) <= len(written) else []
         words = [self.app.expand(appguard.unquote(w)) for w in without_redirects(head)]
-        if head and appguard.BLIND.search(head[0]) and STOP_WORD.search(whole):
+        if head and appguard.BLIND.search(head[0]) and may_stop(whole):
             return REFUSE  # a command only known when it runs, on a line that may stop something
         heredocs = [h.body for h in command.heredocs] + here_strings(written)  # what it reads on stdin, as written
         for at in hidden(wrappers):  # `time -p pkill x`: a stop a wrapper's option the guard misreads would hide
@@ -289,7 +293,7 @@ class Stop:
                 refused = self.line(text, cwd, whole)
                 if refused:
                     return refused
-            if kind == 'stdin' and not heredocs and STOP_WORD.search(whole):
+            if kind == 'stdin' and not heredocs and may_stop(whole):
                 return REFUSE  # what it runs comes from a pipe or a here-string on a line that may stop something
             return None
         if name in REMOTES:
@@ -342,7 +346,7 @@ class Stop:
                     rest = args[i:]
                     break
             texts = [' '.join(rest)] if rest else heredocs
-            if not rest and not heredocs and STOP_WORD.search(whole):
+            if not rest and not heredocs and may_stop(whole):
                 return REFUSE  # a shell there fed from a pipe, on a line that may stop something
         for text in texts:
             refused = self.line(text, cwd, whole, Own.elsewhere())
@@ -365,7 +369,7 @@ class Stop:
             return None
         positionals = [w for w in rest[2:] if not w.startswith('-')]
         target, text = (positionals or [''])[0], ' '.join(positionals[1:])
-        if command == ('pane', 'run') and not STOP_WORD.search(text):
+        if command == ('pane', 'run') and not may_stop(text):
             return None
         own = target and not elsewhere and not appguard.BLIND.search(target) and (
             self.own.tab_is_own(target) if command == ('tab', 'close') else self.own.pane_is_own(target))
@@ -469,6 +473,13 @@ def hidden(wrappers):
         elif at and not finding and judged(word) and wrappers[at - 1] not in ('-s', '--signal'):
             out.append(at)
     return out
+
+
+def may_stop(text):
+    """Whether the line `text` names a way to stop something (STOP_WORD, or STOP_VERB with what it stops through), a default
+    value too (`${X-pkill}`, `${K:-kill}`)."""
+    text = re.sub(r'\$\{#?\w+:?[-=+?]', ' ', text)
+    return bool(STOP_WORD.search(text) or VERB_OF.search(text) and STOP_VERB.search(text))
 
 
 def program_code(name, args):
