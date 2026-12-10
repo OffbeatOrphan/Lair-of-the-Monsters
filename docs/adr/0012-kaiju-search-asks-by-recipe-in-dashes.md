@@ -35,3 +35,7 @@ This ADR keeps the words it was decided in. The owner renamed them in the grilli
 - "one title in 20 of each soup asks every way" → **Blind bake**: one title at a random place in each block of 20 of a cake (answer 34), not a fixed 1 in 20.
 
 Kept: Recipe, Cookbook, Bake-off, Challenge, Cook, Hollywood, Money Maker, Soggy Bottom.
+
+## Note, 2026-12-10: foreign cakes keep their other names in pinch 1
+
+The starting recipe above puts the other names in dash 2 (pinch 2) for every cake but anime. The foreign cakes, foreign series and foreign film (TMDB's original language not English), keep them in pinch 1 too, as the anime cakes do: they are asked beside the main name, at most 3. The owner decided this for foreign series on #852, and #386 already asked a foreign film's this way. A recipe for a foreign cake, the starting one included (#428), keeps them there.

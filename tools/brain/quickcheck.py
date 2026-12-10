@@ -70,7 +70,7 @@ def need(titles, download_per_title=NEED_PER_TITLE['download']):
 def _plain(text):
     """A name as plain lower-case ASCII (namefold, #776): mis-decoded text repaired, special letters plain, accents and
     apostrophes gone, `&` read as `and`: what `words` splits."""
-    return namefold.spellings(text)[0]
+    return namefold.plain(text)
 
 
 def words(text):
