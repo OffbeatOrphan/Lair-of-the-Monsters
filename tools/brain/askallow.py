@@ -25,6 +25,7 @@ import time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # python3 -I leaves it off sys.path
 import brainrun  # noqa: E402
 import guard  # noqa: E402
+import kf_compact  # noqa: E402
 import ownerallow  # noqa: E402
 import stopguard  # noqa: E402
 import testbed  # noqa: E402
@@ -32,7 +33,17 @@ import testbed  # noqa: E402
 HERE = os.path.dirname(os.path.abspath(__file__))
 USAGE = 'kf-ask-allow "<what you want to do and why, in plain words>" -- \'<the exact command>\''
 SYSTEMD_RUN, DOCKER, TMUX = 'systemd-run', 'docker', 'tmux'
-OPEN_SECONDS = 30 * 60 + 5 * 60  # a request is open while its notification waits (NOTICE_SECONDS) and its window is up (WINDOW_SECONDS)
+# The window's programs by their full paths: systemd starts it with its own PATH, never an agent's.
+NOTIFY, ZENITY, GDBUS = '/usr/bin/notify-send', '/usr/bin/zenity', '/usr/bin/gdbus'
+NOTICE_SECONDS = 30 * 60  # the notification waits this long for a click; then: no answer
+WINDOW_SECONDS = 5 * 60  # the open window waits this long for a button; then: no answer
+OPEN_SECONDS = NOTICE_SECONDS + WINDOW_SECONDS  # a request is open, and not put again, this long
+TELL_SECONDS, TELL_EVERY, HOLD_EVERY = 2 * 60 * 60, 15, 2  # the owner's answer waits for the agent's empty input line this long
+SUGGEST = 'Suggest another way…'
+ALLOWED = 'From the owner: Allow ({short}). Run that exact command again now: it passes once, within {minutes} minutes.'
+REFUSED = 'From the owner: Refuse ({short}). Do not run it another way; carry on with other work.'
+SUGGESTED = 'From the owner, instead of {short}: {words}'
+sleep = time.sleep
 PASSED_ON = ('DISPLAY', 'WAYLAND_DISPLAY', 'DBUS_SESSION_BUS_ADDRESS', 'XDG_RUNTIME_DIR', 'HERDR_SOCKET_PATH', 'HERDR_BIN_PATH')
 NOT_SENT = 'Nothing was sent to the owner.'
 UNSEEN = 'The guard cannot see what this command will run.'
@@ -45,6 +56,8 @@ def main(argv=None, cwd=None):
     argv = sys.argv[1:] if argv is None else argv
     if argv[:1] == ['ask']:
         return ask(argv[1:], cwd or os.getcwd())
+    if argv[:1] == ['window'] and len(argv) == 2:
+        return window(argv[1])
     print(f'usage: {USAGE}', file=sys.stderr)
     return 2
 
@@ -257,6 +270,145 @@ def terminal(words):
             owner = ("it is the asking agent's own" if all(own.is_own(p) for p in pids)
                      else 'it is not the asking agent\'s own: it may be your window or another agent\'s')
     return f'The terminal session {target} closes, and whatever runs in it stops; {owner}.'
+
+
+# --- the owner's window (systemd runs `askallow.py window <request>`, never an agent)
+
+def window(request_id):
+    """Shows the owner the request: a notification, then on its click one window. Allow: the allowance, held while it may be
+    used (ownerallow.py); Refuse, or no answer: nothing passes; Suggest another way...: the owner's words go to the agent."""
+    path = ownerallow.place('asks', re.sub(r'[^\w.-]', '_', request_id) + '.json')
+    try:
+        with open(path, encoding='utf-8') as f:
+            request = json.load(f)
+    except (OSError, ValueError):
+        return 1
+    about = {'request': request['id'], 'session': request['session'], 'command': request['command']}
+    short = ' '.join(request['command'].split())
+    short = short if len(short) <= 80 else short[:77] + '...'
+    try:
+        answer, words = question(request) if notice(request) else ('no answer', '')
+        if answer == 'allow':
+            hold(request, ownerallow.grant(request['id'], request['session'], request['command']),
+                 ALLOWED.format(short=short, minutes=stopguard.ALLOWED_MINUTES))
+        elif answer == 'refuse':
+            ownerallow.log('refused', **about)
+            tell(request, REFUSED.format(short=short))
+        elif answer == 'suggest' and words:
+            ownerallow.log('suggested', words=words, **about)
+            tell(request, SUGGESTED.format(short=short, words=words))
+        else:
+            ownerallow.log('no answer', **about)
+    finally:
+        try:
+            os.remove(path)
+        except OSError:
+            pass
+    return 0
+
+
+def notice(request):
+    """The notification on the Dell's screen: whether the owner clicked it within NOTICE_SECONDS."""
+    name = request['who'].split(',')[0]
+    reason = request['reason'] if len(request['reason']) <= 160 else request['reason'][:157] + '...'
+    try:
+        p = subprocess.Popen([NOTIFY, '--app-name=Codename: Kaiju', '--urgency=critical', '--icon=dialog-warning', '--print-id',
+                              '--action=open=Open', 'An agent asks to run a command', f'{name}: {reason}\nClick to see it and answer.'],
+                             stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL, text=True)
+    except OSError:
+        return False
+    try:
+        out, _ = p.communicate(timeout=NOTICE_SECONDS)
+    except subprocess.TimeoutExpired:
+        p.kill()
+        out, _ = p.communicate()
+        shown = (out.split() or [''])[0]
+        if shown.isdigit():  # take the notification away: a click on it would open nothing
+            subprocess.run([GDBUS, 'call', '--session', '--dest', 'org.freedesktop.Notifications', '--object-path',
+                            '/org/freedesktop/Notifications', '--method', 'org.freedesktop.Notifications.CloseNotification', shown],
+                           capture_output=True, timeout=10, stdin=subprocess.DEVNULL, check=False)
+        return False
+    return 'open' in out.split()[1:]
+
+
+def window_text(request):
+    return '\n'.join((
+        'An agent asks to run a command that the guard stopped.', '',
+        'Who', request['who'], '',
+        'What it wants to do, in its own words', request['reason'], '',
+        'What this would affect (the guard wrote this, not the agent)', *(f'- {a}' for a in request['affects']), '',
+        'The exact command', request['command'], '',
+        f'Allow lets this exact command run once, from this agent only, within the next {stopguard.ALLOWED_MINUTES} minutes. '
+        'Refuse, or no answer, lets nothing through.'))
+
+
+def question(request):
+    """The window: ('allow' | 'refuse' | 'suggest' | 'no answer', the owner's words for 'suggest')."""
+    zenity = [ZENITY, '--title=Codename: Kaiju: an agent asks', '--width=760', f'--timeout={WINDOW_SECONDS}']
+    try:
+        done = subprocess.run([ZENITY, '--question', *zenity[1:], '--no-markup', f'--text={window_text(request)}', '--ok-label=Allow',
+                               '--cancel-label=Refuse', f'--extra-button={SUGGEST}', '--default-cancel', '--icon=dialog-warning'],
+                              capture_output=True, text=True, timeout=WINDOW_SECONDS + 10, stdin=subprocess.DEVNULL)
+        if done.returncode == 0:
+            return 'allow', ''
+        if done.returncode == 1 and SUGGEST in done.stdout:
+            name = request['who'].split(',')[0]
+            said = subprocess.run([ZENITY, '--entry', *zenity[1:], f'--text=Your words go to {name} as an instruction from you, '
+                                   f'instead of this command:\n{request["command"]}'],
+                                  capture_output=True, text=True, timeout=WINDOW_SECONDS + 10, stdin=subprocess.DEVNULL)
+            words = ' '.join(said.stdout.split()) if said.returncode == 0 else ''
+            return ('suggest', words) if words else ('no answer', '')
+        return ('refuse', '') if done.returncode == 1 else ('no answer', '')  # 5: its time ran out
+    except (OSError, subprocess.SubprocessError):
+        return 'no answer', ''
+
+
+def hold(request, allowance, text):
+    """Keeps the allowance while it may be used, telling the agent meanwhile; then takes it away if it is still there."""
+    end, told, next_try = ownerallow.now() + ownerallow.ALLOWED_SECONDS, False, 0
+    while ownerallow.now() < end and os.path.exists(allowance):
+        if told is False and ownerallow.now() >= next_try:
+            told, next_try = tell_once(request, text), ownerallow.now() + TELL_EVERY
+        sleep(HOLD_EVERY)
+    if os.path.exists(allowance):
+        os.remove(allowance)
+        ownerallow.log('not used', request=request['id'], session=request['session'], command=request['command'])
+
+
+def tell(request, text):
+    """Types the owner's answer into the agent's pane once its input line is empty, trying again for TELL_SECONDS."""
+    end = ownerallow.now() + TELL_SECONDS
+    while ownerallow.now() < end:
+        told = tell_once(request, text)
+        if told is not False:
+            break
+        sleep(TELL_EVERY)
+    else:
+        told = None
+    if not told:
+        ownerallow.log('not told', request=request['id'], session=request['session'], command=request['command'])
+
+
+def tell_once(request, text):
+    """True: typed and sent. False: not now (the agent is at work, or its input line holds text). None: never (its pane is gone
+    or holds another agent)."""
+    if not request.get('pane'):
+        return None
+    s = {'pane': request['pane'], 'session': request['session']}
+    try:
+        if kf_compact.status(s) not in ('idle', 'done'):
+            return False
+        kf_compact.line_free(s)
+        kf_compact.herdr('pane', 'send-text', s['pane'], text)
+        for _ in range(10):
+            if kf_compact.squeezed(''.join(kf_compact.typed_now(s))) == kf_compact.squeezed(text):
+                kf_compact.keys(s, 'enter')
+                return True
+            sleep(0.3)
+        kf_compact.take_out(s, text)
+        return False
+    except kf_compact.Refused as e:
+        return None if e.code == kf_compact.CODES['session'] else False
 
 
 if __name__ == '__main__':

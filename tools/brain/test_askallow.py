@@ -219,5 +219,174 @@ class AffectsTest(AskCase):
                          ['A test copy (kaijuflow-test): only the test copy stops.'])
 
 
+RULE = '─' * 40
+HERDR = f'''d="$HERDR_STATE"
+case "$1 $2" in
+"pane get") printf '{{"result":{{"pane":{{"agent_session":{{"value":"%s"}},"agent_status":"%s","scroll":{{"offset_from_bottom":0}}}}}}}}\\n' "$(cat "$d/session")" "$(cat "$d/status")";;
+"pane read") printf 'output\\n{RULE}\\n\\342\\235\\257 %s\\n{RULE}\\n  ? for shortcuts\\n' "$(cat "$d/typed")";;
+"pane send-text") printf '%s' "$4" >> "$d/typed";;
+"pane send-keys") shift 3; for k in "$@"; do [ "$k" = enter ] && {{ cat "$d/typed" >> "$d/sent"; echo >> "$d/sent"; : > "$d/typed"; }}; done;;
+*) exit 1;;
+esac'''
+
+
+class WindowTest(AskCase):
+    """The owner's window, as systemd runs it: a notification, then one window with Allow, Refuse and Suggest another way..."""
+
+    def setUp(self):
+        super().setUp()
+        self.ask(WHY, '--', 'docker stop kaijuflow-test')
+        self.request = self.requests()[0]
+        self.state = os.path.join(self.home, 'herdr-state')
+        os.makedirs(self.state)
+        self.pane_is(session='agent-session', status='idle', typed='')
+        self.shown = os.path.join(self.home, 'shown')
+        self.standin('herdr', HERDR)
+        self.standin('notify-send', f'printf "%s\\n" "$@" >> "{self.shown}.notice"\necho 7\na=$(cat "{self.home}/notice")\n'
+                                    f'[ "$a" = wait ] && exec sleep 30\n[ "$a" = open ] && echo open\nexit 0')
+        self.standin('zenity', f'printf "%s\\n" "$@" >> "{self.shown}"\nif [ "$1" = --entry ]; then cat "{self.home}/words"; exit 0; fi\n'
+                               f'a=$(cat "{self.home}/answer")\n[ "$a" = suggest ] && {{ echo "Suggest another way…"; exit 1; }}\nexit "$a"')
+        self.standin('gdbus', f'printf "%s\\n" "$@" >> "{self.home}/closed"')
+        self.clock = [ownerallow.now()]
+        self.ticks = []  # what happens as time passes: (at, function)
+        for patch in (unittest.mock.patch.object(askallow, 'NOTIFY', os.path.join(self.bin, 'notify-send')),
+                      unittest.mock.patch.object(askallow, 'ZENITY', os.path.join(self.bin, 'zenity')),
+                      unittest.mock.patch.object(askallow, 'GDBUS', os.path.join(self.bin, 'gdbus')),
+                      unittest.mock.patch.object(ownerallow, 'now', lambda: self.clock[0]),
+                      unittest.mock.patch.object(askallow, 'sleep', self.sleep),
+                      unittest.mock.patch.dict(os.environ, {'HERDR_BIN_PATH': os.path.join(self.bin, 'herdr'), 'HERDR_STATE': self.state})):
+            patch.start()
+            self.addCleanup(patch.stop)
+        self.owner('open', '0')
+
+    def pane_is(self, **state):
+        for name, value in state.items():
+            with open(os.path.join(self.state, name), 'w') as f:
+                f.write(value)
+
+    def owner(self, notice, answer, words=''):
+        for name, value in (('notice', notice), ('answer', answer), ('words', words)):
+            with open(os.path.join(self.home, name), 'w') as f:
+                f.write(value + '\n')
+
+    def sleep(self, seconds):
+        self.clock[0] += seconds
+        while self.ticks and self.ticks[0][0] <= self.clock[0]:
+            self.ticks.pop(0)[1]()
+
+    def window(self):
+        return askallow.main(['window', self.request['id']])
+
+    def text(self):
+        with open(self.shown) as f:
+            words = f.read().split('\n--')
+        return next(w for w in words if w.startswith('text='))[len('text='):]
+
+    def sent(self):
+        path = os.path.join(self.state, 'sent')
+        if not os.path.exists(path):
+            return []
+        with open(path) as f:
+            return f.read().splitlines()
+
+    def allowances(self):
+        folder = ownerallow.place('allowed')
+        return sorted(os.listdir(folder)) if os.path.isdir(folder) else []
+
+    def events(self):
+        return [e['event'] for e in self.logged()]
+
+    def test_the_window_shows_who_what_and_why_what_it_would_affect_and_the_exact_command_in_plain_words(self):
+        self.window()
+        with open(self.shown) as f:
+            shown = f.read()
+        for part in ('--question', '--ok-label=Allow', '--cancel-label=Refuse', '--extra-button=Suggest another way…', '--default-cancel',
+                     '--no-markup'):
+            self.assertIn(part, shown)
+        text = self.text()
+        self.assertEqual(text, '\n'.join((
+            'An agent asks to run a command that the guard stopped.', '',
+            'Who', 'build-823, working on ticket #823, started by the lead lead-823', '',
+            'What it wants to do, in its own words', WHY, '',
+            'What this would affect (the guard wrote this, not the agent)', '- A test copy (kaijuflow-test): only the test copy stops.', '',
+            'The exact command', 'docker stop kaijuflow-test', '',
+            'Allow lets this exact command run once, from this agent only, within the next 10 minutes. Refuse, or no answer, lets '
+            'nothing through.')))
+        for tool in ('herdr', 'kf-', 'zenity', 'systemd', 'session', 'pane', 'hook'):
+            self.assertNotIn(tool, text)
+
+    def test_allow_lets_the_exact_command_through_for_that_session_and_tells_the_agent(self):
+        self.assertEqual(self.window(), 0)
+        self.assertEqual(self.sent(), ['From the owner: Allow (docker stop kaijuflow-test). Run that exact command again now: it '
+                                       'passes once, within 10 minutes.'])
+        self.assertEqual(self.events(), ['asked', 'allowed', 'not used'])  # held for 10 minutes, then taken away
+        self.assertEqual(self.allowances(), [])
+        self.assertEqual(self.requests(), [])
+
+    def test_while_the_window_holds_the_allowance_it_is_there_and_once_used_the_window_ends(self):
+        seen = []
+        self.ticks = [(self.clock[0] + 60, lambda: seen.append(self.allowances())),
+                      (self.clock[0] + 120, lambda: os.remove(ownerallow.place('allowed', self.allowances()[0])))]
+        self.window()
+        self.assertEqual(seen, [[self.request['id'] + '.json']])
+        self.assertEqual(self.events(), ['asked', 'allowed'])  # the guard logs its use
+        self.assertLess(self.clock[0], self.request['asked'] + 300)
+
+    def test_refuse_lets_nothing_through_and_tells_the_agent(self):
+        self.owner('open', '1')
+        self.window()
+        self.assertEqual(self.allowances(), [])
+        self.assertEqual(self.events(), ['asked', 'refused'])
+        self.assertEqual(self.sent(), ['From the owner: Refuse (docker stop kaijuflow-test). Do not run it another way; carry on with '
+                                       'other work.'])
+
+    def test_no_answer_lets_nothing_through(self):
+        for notice, answer in (('open', '5'), ('dismissed', '0'), ('open', '-1')):
+            with self.subTest(notice=notice, answer=answer):
+                self.owner(notice, answer)
+                self.window()
+                self.assertEqual(self.allowances(), [])
+                self.assertEqual(self.events()[-1], 'no answer')
+                self.assertEqual(self.sent(), [])
+
+    def test_a_notification_never_clicked_ends_with_no_answer(self):
+        self.owner('wait', '0')
+        with unittest.mock.patch.object(askallow, 'NOTICE_SECONDS', 1):
+            self.window()
+        self.assertEqual((self.allowances(), self.events()[-1]), ([], 'no answer'))
+        with open(os.path.join(self.home, 'closed')) as f:
+            self.assertIn('org.freedesktop.Notifications.CloseNotification', f.read())
+
+    def test_suggest_another_way_sends_the_owners_words_to_the_agent_and_lets_nothing_through(self):
+        self.owner('open', 'suggest', "Use the test copy's own stop instead, and tell your lead")
+        self.window()
+        self.assertEqual(self.allowances(), [])
+        self.assertEqual(self.sent(), ["From the owner, instead of docker stop kaijuflow-test: Use the test copy's own stop instead, "
+                                       'and tell your lead'])
+        self.assertEqual(self.events(), ['asked', 'suggested'])
+        self.assertEqual(self.logged()[-1]['words'], "Use the test copy's own stop instead, and tell your lead")
+
+    def test_the_owners_words_wait_while_the_agent_works_or_its_input_line_holds_text(self):
+        self.owner('open', 'suggest', 'Ask your lead first')
+        self.pane_is(status='working', typed='half a message')
+        self.ticks = [(self.clock[0] + 60, lambda: self.pane_is(status='idle')),
+                      (self.clock[0] + 600, lambda: self.pane_is(typed=''))]
+        self.window()
+        self.assertEqual(self.sent(), ['From the owner, instead of docker stop kaijuflow-test: Ask your lead first'])
+        self.assertGreaterEqual(self.clock[0], self.request['asked'] + 600)
+
+    def test_the_owners_words_never_go_to_another_agent_in_that_pane(self):
+        self.owner('open', 'suggest', 'Ask your lead first')
+        self.pane_is(session='another-session')
+        self.window()
+        self.assertEqual(self.sent(), [])
+        self.assertEqual(self.events()[-1], 'not told')
+
+    def test_suggest_with_no_words_lets_nothing_through(self):
+        self.owner('open', 'suggest', '')
+        self.window()
+        self.assertEqual((self.allowances(), self.sent(), self.events()[-1]), ([], [], 'no answer'))
+
+
 if __name__ == '__main__':
     unittest.main()
