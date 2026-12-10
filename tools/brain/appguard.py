@@ -83,7 +83,7 @@ BLIND = re.compile(r'\$[\w{(@*]|`')  # what is only known when it runs
 SETTERS = {'export', 'declare', 'typeset', 'readonly', 'local'}
 WRAPPERS = {'env', 'command', 'builtin', 'exec', 'eval', 'time', 'nohup', 'sudo', 'doas', 'timeout', 'nice', 'ionice', 'chrt', 'taskset', 'stdbuf',
             'setsid', 'flock', 'xargs', 'parallel', 'watch', 'script', 'strace', 'unshare', 'systemd-run', 'systemd-inhibit', 'busybox', 'chronic',
-            'kf-suite-lock', 'find'}
+            'kf-suite-lock', 'find', 'unbuffer'}
 SHELLS = {'bash', 'sh', 'zsh', 'dash', 'ksh', 'fish'}  # each runs its `-c` text, a file it is given or what comes on stdin (guard.py's too)
 # The wrappers' options whose value is the next word (`sudo -u brain`, `xargs -I {}`, `timeout -s KILL`); `-I{}` holds its own.
 VALUE_OPTIONS = set('''-u -U -g -C -D -h -p -r -t -T -n -s -k -L -P -d -a -I -E -f -o -c -w -S --user --group --chdir --unset --split-string --signal
@@ -94,7 +94,7 @@ VALUE_OPTIONS = set('''-u -U -g -C -D -h -p -r -t -T -n -s -k -L -P -d -a -I -E 
 # here falls back on VALUE_OPTIONS.
 WRAPPER_VALUES = {name: set(options.split()) for name, options in {
     'env': '-u -C -S -a --unset --chdir --split-string --argv0', 'command': '', 'builtin': '', 'exec': '-a', 'eval': '',
-    'time': '-f -o --format --output', 'nohup': '', 'chronic': '', 'busybox': '', 'setsid': '', 'taskset': '',
+    'time': '-f -o --format --output', 'nohup': '', 'chronic': '', 'unbuffer': '', 'busybox': '', 'setsid': '', 'taskset': '',
     'sudo': '-u -g -C -D -h -p -r -t -T -U -R --user --group --chdir --prompt --role --type --close-from --host --other-user '
             '--command-timeout --chroot',
     'doas': '-u -C', 'timeout': '-s -k --signal --kill-after', 'nice': '-n --adjustment',
