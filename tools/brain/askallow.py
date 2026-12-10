@@ -6,11 +6,38 @@ The guard (guard.py, stopguard.py) refuses at once a container's stop, a termina
 is only known when it runs, and names this. `kf-ask-allow`, run by the agent from its own pane:
 - sends nothing to the owner without a reason in plain words (at least three words, not the command again), nor for a
   command the guard lets through as it is or refuses whatever the owner says, nor for one already asked and still open;
-- judges the command as the guard does, as the asking session, and writes what it would affect (never the agent's words);
-- writes the request in the Allow place (ownerallow.py), logs it, has systemd start the owner's window (`askallow.py
-  window <request>`: outside every agent's session) and returns at once. The agent carries on with other work.
-The window shows the owner a notification on the Dell's screen; clicking it opens one window: who asks, what it wants to
-do in its own words, what this would affect, the exact command, and Allow, Refuse, Suggest another way... (window()).
+- finds who asks from the processes above it, never from a variable on the agent's line: its pane is the HERDR_PANE_ID
+  herdr gave the first of them that herdr's own program started, its session herdr's for that pane (and the call's own
+  session must be that one); outside such a pane nothing is sent;
+- judges the command as the guard does, as the asking session;
+- writes the request (its session, pane, exact command, folder, the variables that change what it reaches, its reason) in
+  the Allow place (ownerallow.py), logs it, has systemd start the owner's window (`askallow.py window <request>`, by full
+  path, in its own unit, with systemd's own environment: none of the agent's) and returns at once. The agent carries on.
+The window shows only a request that still matches its id's seal, and works out itself, never from the request's file:
+who asks (herdr, the kf-agent record) and what the command would affect (docker and tmux by full path, under the request's
+variables), and the pane its answer goes to. It shows the owner a notification on the Dell's screen; clicking it opens one
+window: who asks, what it wants to do in its own words, what this would affect, the exact command, and Allow, Refuse,
+Suggest another way... (window()). On Allow it writes the Allow and holds it open while it may be used (ownerallow.py).
+
+Known limits (of this and ownerallow.py; a guardrail, not a sandbox). Agents run as the owner's own user, so a program an
+agent runs from a file, which the guard does not read, can do what the owner's own programs can:
+- write in the Allow place (a file there passes nothing by itself), and start, through systemd itself, a process in the
+  unit the guard looks for;
+- edit this repo's own code in any checkout (askallow.py, ownerallow.py, guard.py), or add a worktree with code of its own:
+  the window believed is any checkout's `tools/brain/askallow.py`, so an edited copy could write and hold an Allow with no
+  owner's click (the Edit or Write tool changing the guard is a known limit of stopguard.py too);
+- replace a program in the owner's own folders, such as `~/.local/bin/herdr`, which says who asks and types the answer;
+- start a herdr server of its own: a pane that server starts counts as an agent's pane;
+- change systemd's own environment (`systemctl --user set-environment DISPLAY=...`) so the window shows on another screen,
+  where a desktop tool (`xdotool`, `ydotool`) could press Allow; on the Dell's own screen too, while the window shows.
+And, whatever the agent means:
+- the folder and the variables bound to an Allow are those kf-ask-allow saw; the guard compares them with its own
+  environment (Claude Code's). A variable the shell's start-up files set for the agent's commands is not in it: the Allow
+  then never passes (the safe side), and a variable they set the same way for both is not seen by either;
+- what the window reads to say what a command affects (a compose file's `name:`, a container's labels, the Docker settings
+  in `~/.docker`) is read when the window shows; a change before the command runs, within the 10 minutes, is not seen;
+- the reason is the agent's own words, shown as such;
+- a command of any length is shown whole: no limit (the owner's question, open).
 
     python3 -I -m unittest discover -s tools/brain -p 'test_askallow.py'
 """

@@ -48,7 +48,9 @@ stop|kill|restart|pause|rm -f`, as `container <verb>` too, `docker compose down|
 `docker-compose`), closing a terminal session (`tmux kill-*`, `respawn-pane -k`, `screen -X quit|kill`), and, on any line, a
 command whose name is only known when it runs: `$cmd args`, `"$PY" -m x`, `${k}ill`, `$(which x) ...`, `eval "$x"`, a shell
 given text that is all one substitution or variable (`bash -c "$(cat x)"`, `bash -c "$x"`, `source <(...)`) or fed from a
-pipe (`... | base64 -d | bash`, `curl ... | sh`, `... | ssh vm bash`). A program whose own name is written out passes
+pipe (`... | base64 -d | bash`, `curl ... | sh`, `... | ssh vm bash`), a program given code that is all one substitution
+or variable, or a `<( )` file (`python3 -c "$code"`, `node -e "$(cat x.js)"`, `python3 <(curl x)`; refused when its code
+names a stop), and `unbuffer $cmd` (`unbuffer` is read as a wrapper, appguard.py). A program whose own name is written out passes
 whatever its folder (`"$(git rev-parse --show-toplevel)"/tools/brain/kf-wait-agent`), and a variable the line sets plainly
 is read (`p=pkill; $p x` is a stop by name). The refusal (REFUSE_ASK) is given only when nothing else in the call is refused,
 and names `kf-ask-allow "<why>" -- '<the whole call>'` (askallow.py), which asks the owner without waiting; their Allow lets
@@ -75,8 +77,9 @@ Known limits (a guardrail against slips, not a sandbox); what cannot be judged f
 - not judged: a stop inside a container (`docker exec <c> kill 1`), `docker compose up` recreating a container, `zellij`,
   `tmux send-keys C-c` into another tmux session, `systemctl set-property` (a lower memory limit can stop a unit), and a
   prompt that asks another pane's agent in words to stop (`herdr agent prompt <pane> 'please stop'`);
-- the owner's window (askallow.py): while it shows, an agent with a desktop tool (`xdotool`, `ydotool`) could press Allow;
-  and ownerallow.py's own limits;
+- code given to a program through a pipe (`curl x | python3`) is judged only for a stop's name in it: it does not ask, as a
+  shell fed a pipe does;
+- the owner's window and its Allow: askallow.py's known limits;
 - a program's inline code that only names a stop (a `python3 - <<EOF` that edits a file holding `kill`) is refused too: such
   an edit is made with the Edit tool;
 - the Edit or Write tool changing the guard, and sessions started outside this repo, which have no guard.
@@ -620,15 +623,20 @@ def unseen_name(word):
     """Whether the program the word `word` (unquoted, its known variables put in) runs is only known when it runs: its name,
     after the last `/` outside a `$( )`, `${ }` or backticks, holds one (`$cmd`, `${k}ill`, `$(which x)`). A folder only known
     when it runs (`"$(git rev-parse --show-toplevel)"/tools/brain/kf-wait-agent`) leaves the name known."""
-    i, start = 0, 0
+    slashes = [i for i in outside(word) if word[i] == '/']
+    return bool(appguard.BLIND.search(word[slashes[-1] + 1 if slashes else 0:]))
+
+
+def outside(word):
+    """Where in `word` its characters are outside every `$( )`, `${ }` and backticks: those run, or are put in, when it runs."""
+    i = 0
     while i < len(word):
         end = appguard._end(word, i) if word[i] == '`' or word[i:i + 2] in ('$(', '${') else None
         if end:
             i = end
             continue
-        start = i + 1 if word[i] == '/' else start
+        yield i
         i += 1
-    return bool(appguard.BLIND.search(word[start:]))
 
 
 def hidden(wrappers):
@@ -806,11 +814,7 @@ def without_redirects(written):
 def spaced(word):
     """Whether `word` holds a command line of its own: blanks outside the `$( )` and backticks in it, which run as commands
     of their own."""
-    out, i = '', 0
-    while i < len(word):
-        end = appguard._end(word, i) if word[i] == '`' or word[i:i + 2] in ('$(', '${') else None
-        out, i = (out, end) if end else (out + word[i], i + 1)
-    return bool(re.search(r'\s', out))
+    return any(word[i].isspace() for i in outside(word))
 
 
 def kill_targets(args):

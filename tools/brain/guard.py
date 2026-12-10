@@ -62,8 +62,9 @@ Also refused: a stop that could reach another session's program; an agent stops 
 which, and how the hook finds the session's own processes). Stopping a container, closing a terminal session and a command
 whose name is only known when it runs are refused at once, as cases to ask the owner about with `kf-ask-allow` (askallow.py;
 owner, 2026-12-09), only when nothing else in the call is refused; the owner's Allow lets that exact call through once, from
-that session, within 10 minutes (ownerallow.py). Any Bash call that names the place those answers are kept, or runs the
-owner's window itself, and an Edit or Write in that place are refused.
+that session, run in the same folder under the same variables, within 10 minutes, while the owner's window holds it
+(ownerallow.py). Any Bash call that names the place those answers are kept, or runs the owner's window itself (read as the
+shell reads quotes, braces and globs), and an Edit or Write in that place are refused.
 Also refused: AskUserQuestion, whatever it asks (rules.md, "Alerts and questions"; #608).
 
     python3 -I -m unittest discover -s tools/brain -p 'test_guard.py'
