@@ -1,7 +1,11 @@
-"""namefold (#776): a name's plain spellings, the one rule the checks read release names by (the app's in #777).
-Its use by the title rule is tested on the shared table in test_quickcheck.GarbledNameTest."""
+"""namefold (#776): a name's plain spellings, which the checks and the app (#777) read release names by. The shared list
+of names holds both copies to the same spellings; their use by the title rule is tested on the shared table in
+test_quickcheck.GarbledNameTest."""
+import json
 import os
+import re
 import sys
+import unicodedata
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -30,6 +34,12 @@ class SpellingsTest(unittest.TestCase):
     def test_german_letters_also_spelt_as_germans_release_them(self):
         self.assertEqual(namefold.spellings('Einzelgänger')[:2], ['einzelganger', 'einzelgaenger'])
 
+    def test_danish_and_norwegian_letters_also_spelt_as_their_releases_spell_them(self):
+        # #777: ø as oe and å as aa, beside the plain o and a, as German writes ä as ae
+        self.assertEqual(namefold.spellings('Bølgen')[:2], ['bolgen', 'boelgen'])
+        self.assertEqual(namefold.spellings('Små ulykker')[:2], ['sma ulykker', 'smaa ulykker'])
+        self.assertEqual(namefold.plain_spellings('Øen Åen Hänsel'), ['oen aen hansel', 'oen aen haensel', 'oeen aaen hansel'])
+
     def test_a_name_in_other_letters_than_latin_has_no_garbled_spelling(self):
         for name in ['שטיסל', 'قلب', 'Ёлки', '東京物語', 'Αλέξης Ζορμπάς', 'Ёлки 2 (Yolki 2)']:
             self.assertEqual(namefold.spellings(name), [namefold.spellings(name)[0]], name)
@@ -41,6 +51,40 @@ class SpellingsTest(unittest.TestCase):
             except UnicodeDecodeError:
                 want = None
             self.assertEqual(namefold.CP1252.get(b), want, hex(b))
+
+    def test_the_latin_table_is_unicodes_own(self):
+        latin = {n for a, b in namefold.LATIN for n in range(a, b + 1)}
+        for n in sorted(latin):  # names do not change, so this holds on every Unicode
+            self.assertTrue(chr(n).isalpha() and unicodedata.name(chr(n)).startswith('LATIN'), hex(n))
+        if unicodedata.unidata_version != '16.0.0':
+            self.skipTest(f'the table is Unicode 16.0.0\'s; this Python knows {unicodedata.unidata_version}')
+        self.assertEqual(latin, {n for n in range(0x80, 0x110000) if chr(n).isalpha()
+                                 and unicodedata.name(chr(n), '').startswith('LATIN')})
+
+
+class SharedListTest(unittest.TestCase):
+    def test_every_name_of_the_shared_list_has_its_spellings(self):
+        # tests/fixtures/name-spellings/spellings.json: the app's copy (src/parsers/nameFold.ts) is held to the same list
+        here = os.path.dirname(os.path.abspath(__file__))
+        with open(os.path.join(here, '..', '..', 'tests', 'fixtures', 'name-spellings', 'spellings.json'), encoding='utf-8') as f:
+            names = json.load(f)
+        for n in names:
+            with self.subTest(name=n['name']):
+                self.assertEqual((namefold.spellings(n['name']), namefold.plain_spellings(n['name']), namefold.plain(n['name'])),
+                                 (n['spellings'], n['plain'], n['spellings'][0]))
+
+    def test_the_apps_copy_holds_the_same_tables(self):
+        # the shared list tries a few names; the two tables decide every other one
+        here = os.path.dirname(os.path.abspath(__file__))
+        with open(os.path.join(here, '..', '..', 'src', 'parsers', 'nameFold.ts'), encoding='utf-8') as f:
+            ts = f.read()
+        latin = ts[ts.index('export const LATIN'):]
+        latin = latin[:latin.index('];')]
+        self.assertEqual(tuple((int(a, 16), int(b, 16)) for a, b in re.findall(r'\[0x([0-9A-F]+), 0x([0-9A-F]+)\]', latin)),
+                         namefold.LATIN)
+        cp1252 = ts[ts.index('export const CP1252'):]
+        cp1252 = cp1252[:cp1252.index('};')]
+        self.assertEqual({int(b, 16): c for b, c in re.findall(r"0x([0-9A-F]{2}): '(.)'", cp1252)}, namefold.CP1252)
 
 
 if __name__ == '__main__':
