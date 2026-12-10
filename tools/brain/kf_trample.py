@@ -332,8 +332,27 @@ def go():
                                + (f'; left out:{left}' if out else ''))
 
 
+def turn_off():
+    """Off at once, so that no more join; then, once a go running now has ended, what still waits is merged the usual
+    way, one at a time, each leaving the line as it is done (merged or not)."""
+    with Edit() as state:
+        state['on'] = False
+        waiting = [w['pr'] for w in state['line']]
+    say('Trample is off: kf-merge merges at once again.' + (f" Merging what waits, one at a time: {', '.join(f'#{p}' for p in waiting)}" if waiting else ''))
+    worst = 0
+    with kf_merge.held():
+        for pr in [w['pr'] for w in load()['line']]:
+            code, words = kf_merge.merged_words(pr)
+            say(words)
+            worst = max(worst, code)
+            leave({pr}, f'#{pr} merged' if code == 0 else f'#{pr} not merged: {words.split(": ", 1)[-1][:60]}')
+    return worst, 'Trample is off; its line is empty.'
+
+
 def main(argv):
     """kf-merge trample [word]: (exit code, what to say)."""
+    if argv == ['off']:
+        return turn_off()
     if argv == []:
         return turn_on()
     if argv == ['go']:

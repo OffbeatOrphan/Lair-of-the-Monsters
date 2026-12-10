@@ -237,6 +237,26 @@ class TrampleTest(unittest.TestCase):
         for commit, head in chain[1:]:  # each tested on the commit main got, the late change in it
             self.assertEqual(sorted(r.split(' ')[3] for r in runs if r.startswith(commit)), ['check', 'test:a4', 'test:integration'])
 
+    def test_off_with_a_line_waiting_merges_it_the_usual_way_one_at_a_time(self):
+        self.line_up(12, 13)
+        self.assertEqual(self.kf_merge('trample', 'off'), 0, self.out)
+        self.assertRegex(self.out, r'(?s)Trample is off.*PR #12 MERGED.*PR #13 MERGED')
+        self.assertEqual([head for commit, head in self.chain()], self.heads(12, 13))
+        self.assertEqual(self.said('remote'), [])  # kf-merge's own way: kf-suite-lock, here (KF_REMOTE=0)
+        self.assertEqual(len([r for r in self.said('npm') if ' run ' in r]), 6)
+        self.assertIsNone(self.sidebar())
+        self.assertEqual(self.kf_merge(14), 0, self.out)  # off: at once again
+        self.assertIn('PR #14 MERGED', self.out)
+
+    def test_a_test_machine_that_does_not_answer_stops_go_and_the_line_waits(self):
+        self.line_up(12, 13)
+        open(f'{self.home}/vm-down', 'w').close()
+        self.assertEqual(self.kf_merge('trample', 'go'), 1, self.out)
+        self.assertIn('did not run on the test machine', self.out)
+        self.assertEqual(self.on_github(), self.main)
+        self.assertEqual(self.said('npm'), [])  # never in a slot here
+        self.assertEqual(self.sidebar(), '⏸ 2 waiting to merge')
+
     def during(self, script):
         with open(f'{self.home}/during', 'w') as f:
             f.write(script)
