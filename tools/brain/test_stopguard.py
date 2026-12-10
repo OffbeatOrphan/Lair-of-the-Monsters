@@ -297,10 +297,31 @@ class ProgramTest(StopCase):
                            "python3 -c 'import subprocess; subprocess.run([\"killall\", \"node\"])'",
                            "awk '{ system(\"kill \" $2) }' pids", 'timeout 5 python3 -c "import os; os.kill(1, 15)"')
 
+    def test_code_after_joined_attached_or_equals_options_is_read(self):
+        self.assertRefused("python3 -Ic 'import os; os.kill(1, 9)'", "python3 -Sc 'import os; os.kill(1, 9)'",
+                           "python3 -c'import os; os.kill(1, 9)'", "perl -we 'kill 9, 1'", "perl -E'kill 9, 1'",
+                           "perl -lne 'kill 9, $_' <<< 1", "node -pe 'process.kill(1)'", 'node -e"process.kill(1)"',
+                           "node --eval='process.kill(1)'", "node --print='process.kill(1)'", "ruby -we 'Process.kill(9, 1)'",
+                           "php -r 'posix_kill(1, 9);'", "python3 -c 'import signal; signal.pthread_kill(1, 9)'")
+
+    def test_code_fed_by_a_here_string_a_pipe_or_a_substitution_is_read(self):
+        self.assertRefused("python3 <<< 'import os; os.kill(1, 9)'", "python3 - <<< 'import os; os.kill(1, 9)'",
+                           "python3 /dev/stdin <<< 'import os; os.kill(1, 9)'", "python3 <(echo 'import os; os.kill(1, 9)')",
+                           "echo 'process.kill(1)' | node", "node <<< 'process.kill(1)'", "echo 'import os; os.kill(1, 9)' | python3",
+                           "echo 'import os; os.kill(1, 9)' | python3 -")
+        self.assertPasses("echo 'print(1)' | python3", "python3 <<< 'print(1)'", 'git ls-files | python3 -I tools/x.py')
+
+    def test_awk_and_gdb_programs_are_read(self):
+        self.assertRefused("awk -v x=1 'BEGIN{system(\"pkill node\")}'", "awk -F: '{system(\"kill \" $2)}' pids",
+                           "awk -f /dev/stdin <<< 'BEGIN{system(\"pkill node\")}'", "gdb -batch -ex 'call kill(1, 9)'",
+                           'gdb -p 1 -batch -ex kill')
+        self.assertPasses("awk -v x=1 '{print $1}' kill.log", "awk -F: '{print $1}' /etc/passwd", 'gdb --version')
+
     def test_a_program_run_from_a_file_passes(self):
         self.assertPasses('python3 -I tools/brain/kf_pretest.py stop', 'node --test tests/unit/kill.test.ts',
                           'python3 -I -m unittest discover -s tools/brain -p test_kill.py', 'python3 -c "print(1)"',
-                          "node -e 'console.log(process.pid)'")
+                          "node -e 'console.log(process.pid)'", 'node --test-name-pattern=kill tests/unit/x.test.ts',
+                          'python3 -W ignore tools/kill_old.py')
 
 
 class TrapTest(StopCase):

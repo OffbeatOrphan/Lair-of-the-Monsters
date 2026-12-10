@@ -92,11 +92,21 @@ RECORDS = '~/kaijuflow-notes/agents'  # kf_agent_record.py's folder, written out
 SECONDS = 5  # for one answer of herdr; the guard has 20 in all
 REMOTES = {'ssh', 'autossh', 'rsh', 'mosh', 'kf-remote-test'}  # what they run is run on another machine
 SSH_VALUES = set('-B -b -c -D -E -e -F -I -i -J -L -l -m -O -o -p -Q -R -S -W -w'.split())  # ssh's options that take a value
-# A program given its code on the line (`python3 -c`, `node -e`, `perl -e`, `php -r`, `pwsh -c`): the option before the code.
-CODE_OPTIONS = {'-c', '-e', '-E', '--eval', '-p', '--print', '-r', '-Command'}
+# A program given its code on the line, by each program's letters read as getopt reads them (`python3 -Ic`, `perl -lne`,
+# `node -pe`, `-c'...'`): (the letters whose value is code, the letters whose value is something else). Its value is the rest
+# of the word, else the next word.
+CODE_LETTERS = {'python': ('c', 'WXQ'), 'pypy': ('c', 'WXQ'), 'node': ('ep', 'rC'), 'nodejs': ('ep', 'rC'), 'tsx': ('ep', 'rC'),
+                'ts-node': ('ep', 'rC'), 'bun': ('e', 'r'), 'deno': ('', ''), 'perl': ('eE', 'FIMmx'), 'ruby': ('e', 'rICF'),
+                'php': ('rBRE', 'dcz'), 'lua': ('e', 'l'), 'tclsh': ('', ''), 'pwsh': ('c', 'f')}
+CODE_LONG = {'--eval', '--print', '--command', '-Command', '-command', '--source'}  # `node --eval=...`, `pwsh -Command ...`
+LONG_VALUES = {'--require', '--import', '--loader', '--experimental-loader', '--conditions', '--input-type', '--title', '-File', '-file'}
+NO_STDIN = {'--test', '--version', '--help', '-V', '-h'}  # a program with no file still reads no code from stdin
+STDIN_FILES = {'-', '/dev/stdin', '/dev/fd/0', '/proc/self/fd/0'}
 AWKS = {'awk', 'gawk', 'mawk', 'nawk'}  # their first word that is no option is the program
-KILL_CODE = re.compile(r'\b(?:kill\w*|pkill|killall5?|send_signal|terminate|pidfd_send_signal|SIG(?:TERM|KILL|INT|HUP|QUIT|STOP|ABRT))\b',
-                       re.I)
+AWK_VALUES = set('-v -F -f -i -l -E -e --assign --field-separator --file --include --load --exec --source'.split())
+DEBUGGERS = {'gdb', 'lldb'}  # what they run is in their own words (`-ex 'call kill(...)'`)
+KILL_CODE = re.compile(r'(?<![A-Za-z0-9])(?:kill\w*|pkill|killall5?|send_signal|terminate|pidfd_send_signal'
+                       r'|SIG(?:TERM|KILL|INT|HUP|QUIT|STOP|ABRT))\b', re.I)  # `posix_kill`, `pthread_kill` too
 HELP = {'--help', '-h', '--version', '-V'}  # a stopping command's help page or version: it stops nothing
 # A word on a line that may stop something: a shell fed from stdin, or a command only known when it runs, on such a line may be it.
 # Its commands, and the verbs that stop through systemctl, herdr or loginctl (their mere name is no stop: `herdr agent list`).
@@ -228,7 +238,7 @@ class Stop:
         words = [self.app.expand(appguard.unquote(w)) for w in without_redirects(head)]
         if head and appguard.BLIND.search(head[0]) and STOP_WORD.search(whole):
             return REFUSE  # a command only known when it runs, on a line that may stop something
-        heredocs = [h.body for h in command.heredocs]
+        heredocs = [h.body for h in command.heredocs] + here_strings(written)  # what it reads on stdin, as written
         for at in hidden(wrappers):  # `time -p pkill x`: a stop a wrapper's option the guard misreads would hide
             refused = self.words([self.app.expand(appguard.unquote(w)) for w in without_redirects(written[at:])], cwd, whole, heredocs)
             if refused:
@@ -271,15 +281,21 @@ class Stop:
             kind, given = appguard.shell_input([name, *words[1:]])
             if kind == 'text' and given:
                 return self.line(given, cwd, whole)
+            for text in heredocs if kind == 'stdin' else []:
+                refused = self.line(text, cwd, whole)
+                if refused:
+                    return refused
             if kind == 'stdin' and not heredocs and STOP_WORD.search(whole):
                 return REFUSE  # what it runs comes from a pipe or a here-string on a line that may stop something
             return None
         if name in REMOTES:
             return self.remote(name, words[1:], cwd, whole, heredocs)
-        if re.sub(r'[\d.]+$', '', name) in appguard.PROGRAMS:
-            code = [w for o, w in zip(words, words[1:]) if o in CODE_OPTIONS] + heredocs
-            code += [next((w for w in words[1:] if not w.startswith('-')), '')] if name in AWKS else []
-            return REFUSE if any(KILL_CODE.search(c) for c in code) else None
+        if re.sub(r'[\d.]+$', '', name) in appguard.PROGRAMS or name in DEBUGGERS:
+            code, stdin = program_code(name, words[1:])
+            code += heredocs if stdin else []
+            if any(KILL_CODE.search(c) for c in code) or stdin and not heredocs and KILL_CODE.search(whole):
+                return REFUSE  # its code, or what a pipe gives it on a line that names a stop
+            return None
         if name == 'trap' and words[1:] and not words[1].startswith('-'):
             return self.line(words[1], cwd, whole)
         if words[1:] and set(words[1:]) <= HELP:
@@ -434,6 +450,65 @@ def hidden(wrappers):
             finding = False
         elif at and not finding and judged(word) and wrappers[at - 1] not in ('-s', '--signal'):
             out.append(at)
+    return out
+
+
+def program_code(name, args):
+    """(the code a program `name` is given in its words `args`, whether it reads code from stdin): `python3 -Ic '<code>'`,
+    `node --eval=<code>`, `perl -lne '<code>'`, `python3 <(...)`; stdin when no file is named (or `-`, `/dev/stdin`)."""
+    if name in DEBUGGERS:
+        return list(args), False
+    if name in AWKS:
+        code, file, i = [], None, 0
+        while i < len(args) and re.match(r'-.', args[i]) and args[i] != '--':
+            option, value = (args[i], args[i + 1] if i + 1 < len(args) else '') if args[i] in AWK_VALUES else (args[i][:2], args[i][2:])
+            code += [value] if option in ('-e', '--source') else []
+            file = value if option in ('-f', '-E', '--file', '--exec') else file
+            i += 2 if args[i] in AWK_VALUES else 1
+        rest = args[i + 1:] if args[i:i + 1] == ['--'] else args[i:]
+        if file is None:
+            return code + rest[:1], False
+        return code + ([file] if file.startswith('<(') else []), file in STDIN_FILES
+    letters, values = CODE_LETTERS.get(re.sub(r'[\d.]+$', '', name), ('', ''))
+    code, i, given = [], 0, False
+    while i < len(args):
+        arg = args[i]
+        if arg == '--':
+            i += 1
+            break
+        if not re.match(r'-.', arg):
+            break
+        option, eq, value = arg.partition('=')
+        if option in CODE_LONG or option in LONG_VALUES:
+            taken = value if eq else (args[i + 1] if i + 1 < len(args) else '')
+            code += [taken] if option in CODE_LONG else []
+            given = given or option in CODE_LONG
+            i += 1 if eq else 2
+            continue
+        if arg in NO_STDIN or name.startswith(('python', 'pypy')) and arg.startswith('-m'):
+            return code, False  # a module, a test run, a version: no code from stdin
+        for at, letter in enumerate(arg[1:], 2) if not arg.startswith('--') else ():
+            if letter in letters or letter in values:
+                attached = arg[at:] if arg[at:].strip(letters) or letter not in letters else ''  # `node -pe`: both take the next
+                taken = attached or (args[i + 1] if i + 1 < len(args) else '')
+                code += [taken] if letter in letters else []
+                given = given or letter in letters
+                i += 0 if attached else 1
+                break
+        i += 1
+    file = args[i] if i < len(args) else None
+    if file and file.startswith('<('):
+        return code + [file], False
+    return code, not given and (file is None or file in STDIN_FILES)
+
+
+def here_strings(written):
+    """The text of each here-string (`<<< 'text'`) in the words of a command as written."""
+    out = []
+    for at, word in enumerate(written):
+        redirect = appguard.REDIRECT.fullmatch(word)
+        if redirect and redirect[1].endswith('<<<'):
+            out.append(appguard.unquote(redirect[2] or (written[at + 1] if at + 1 < len(written) else '')))
     return out
 
 
