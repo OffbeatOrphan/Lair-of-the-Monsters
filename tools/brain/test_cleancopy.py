@@ -349,6 +349,26 @@ class TakenTest(LairCase):
                     self.assertEqual(self.ran[-1:], [[cleancopy.SUITE_LOCK, f'npm run {test}']], said)
                     self.assertIn(f'npm run {test} runs here: {name} is not the same as at the Lair', said)
 
+    def test_with_anything_found_no_test_runs(self):  # #824's review: DEVELOPING.md's promise
+        cleancopy.EDITS = cleancopy.EDITS[:3] + (('src/a', 'a', 'by Josephine Bloggs'),)  # the stand-in owner's name
+        code, said = self.clean_test()
+        self.assertEqual((code, self.ran), (1, []), said)
+        self.assertIn('Its tests are not run: the copy is made again once nothing is found.', said)
+
+    def test_when_npm_ci_fails_no_test_runs(self):
+        self.enterContext(mock.patch.object(cleancopy, 'run', lambda argv, folder: self.ran.append(argv) or (5 if argv[-1] == 'ci' else 0)))
+        code, said = self.clean_test()
+        self.assertEqual((code, self.ran), (1, [['npm', 'ci']]), said)
+        self.assertIn('npm ci failed (exit 5)', said)
+
+    def test_tests_that_cannot_run_fail_the_copys_tests(self):
+        def cannot(argv, folder):
+            raise FileNotFoundError(2, 'No such file or directory', argv[0])
+        self.enterContext(mock.patch.object(cleancopy, 'run', cannot))
+        code, said = self.clean_test()
+        self.assertEqual(code, 1, said)
+        self.assertIn("its tests could not run: [Errno 2] No such file or directory: 'npm'", said)
+
     def test_a_failed_test_fails_the_clean_test(self):
         self.enterContext(mock.patch.object(cleancopy, 'run', lambda argv, folder: 3 if 'test:a4' in argv[-1] else 0))
         code, said = self.clean_test()
