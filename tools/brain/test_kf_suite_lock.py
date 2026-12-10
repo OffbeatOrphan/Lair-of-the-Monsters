@@ -582,6 +582,27 @@ class SuiteLock(unittest.TestCase):
         self.assertNotIn('both halves on the test machine', run.stderr)
         self.assertEqual(self.halves(run), (['alpha', 'delta'], ['beta', 'gamma']))
 
+    def test_both_halves_there_need_memory_for_two_runs_there(self):
+        """Owner, 2026-12-10: both halves at once on the test machine need room for two runs in its VM, twice one run's
+        6G (REMOTE_RUN_MB); with room for one only, one half runs there and the other waits here."""
+        self.suites('alpha', 'beta', 'gamma', 'delta')
+        held = self.hold(3)
+        self.write('remote-numbers', FREE.replace('vmmem=18500', 'vmmem=10000') + '\n')  # one run's 6144 MB, not two
+        run = self.start('npm run test:integration')
+        self.until(lambda: len(self.waiting()) == 1, 'the half here waits for a slot')
+        held[1].close()
+        run = run.finish()
+        self.assertEqual(run.returncode, 0, run.stderr)
+        self.assertNotIn('both halves on the test machine', run.stderr)
+        self.assertEqual(self.halves(run), (['alpha', 'delta'], ['beta', 'gamma']))
+        with self.subTest('room for two: 2 x 6144 MB'):
+            self.new_files('two.txt')
+            self.hold(1, first=1)  # suite2.lock, with held[0] and held[2]: all three again
+            self.write('remote-numbers', FREE.replace('vmmem=18500', 'vmmem=12288') + '\n')
+            run = self.lock('npm run test:integration')
+            self.assertEqual(run.returncode, 0, run.stderr)
+            self.assertIn('both halves on the test machine (no slot is free here)', run.stderr)
+
     def test_a_half_cut_off_when_both_went_to_the_test_machine_runs_here(self):
         self.suites('alpha', 'beta', 'gamma', 'delta')
         held = self.hold(3)
