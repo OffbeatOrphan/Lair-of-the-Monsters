@@ -9,6 +9,7 @@ import json
 import os
 import re
 import shutil
+import types
 import unittest
 from unittest import mock
 
@@ -751,7 +752,7 @@ class EntriesFrom287Test(unittest.TestCase):
                     self.assertTrue(self.fits(name, fp))
 
     def test_a_film_missed_by_the_search_is_a_lead_however_the_empty_list_is_told(self):
-        reason = "the list held no Source: KaijuFlow's search kept <n> Source{} and its filters kept none{}"
+        reason = "the list held no Source: <app>'s search kept <n> Source{} and its filters kept none{}"
         for step in ('indexer_page ok', 'none'):
             for plural, down in (('s', ''), ('', ''), ('s', '; <indexer> did not answer its search')):
                 fp = f'nothing to play | {step} | ' + reason.format(plural, down)
@@ -789,6 +790,38 @@ class SignsAcrossTheRenameTest(unittest.TestCase):
         for why in (None, now):
             with self.subTest(why=why):
                 self.assertIn('episode-not-on-indexers-namesake-packs', self.leads(DOCTORS, why))
+
+
+class TheAppEitherWayTest(unittest.TestCase):
+    """#830: the masking rules read the app's old name and its new one (#718) as one placeholder, `<app>`, so a failure
+    the check judged before the rename and one since have one fingerprint."""
+
+    def fingerprints(self, folder, why=None):
+        if why is not None:
+            folder = variant(self, folder, {'why': why}, failed_sources=True)
+        return [f['fingerprint'] for f in diagnosis.diagnose(folder)['failures']]
+
+    def test_a_why_naming_the_app_either_way_has_one_fingerprint(self):
+        empty = qc.judge(visit(sources=0, best=False, steps=[{'step': 'list_filter', 'results': 0, 'kept': 0}]))['why']
+        dead = [{'step': 'play_check', 'title': f'Rel.{i}.2026', 'ok': False, 'status': 'blocked'} for i in range(3)]
+        failed = qc.judge(visit(sources=3, plays=False, steps=dead))['why']
+        for folder, now in ((HEAVENS, empty), (DOCTORS, failed)):
+            with self.subTest(folder=os.path.basename(folder)):
+                with open(os.path.join(folder, 'evidence.json')) as f:
+                    self.assertIn('KaijuFlow', json.load(f)['outcome']['why'])  # written before the rename
+                [old] = self.fingerprints(folder)
+                self.assertEqual(self.fingerprints(folder, now), [old])
+                self.assertIn('<app>', old)
+
+    def test_the_apps_name_is_masked_before_a_title_or_a_release_that_holds_it(self):
+        ev = types.SimpleNamespace(steps=[{'step': 'played', 'title': 'KaijuFlow.PlayTime.ok.2026.2160p.WEB-DL.H265-GRP'}],
+                                   meta={'title': ['movie', 'tt1', 'Kaiju', 'film', '2026-01-01'], 'label': 'Kaiju'})
+        rules = diagnosis.load_rules()
+        self.assertEqual(diagnosis.mask("the list held no Source: Codename: Kaiju's search kept 3 Sources", ev, rules),
+                         "the list held no Source: <app>'s search kept <n> Sources")
+        self.assertEqual(diagnosis.mask('the wrong title played: KaijuFlow.PlayTime.ok.2026.2160p.WEB-DL.H265-GRP (the name '
+                                        '"Kaiju" is not in it, KaijuFlow said)', ev, rules),
+                         'the wrong title played: <release> (the name "<title>" is not in it, <app> said)')
 
 
 class MisnamedRarPartsEntryTest(unittest.TestCase):

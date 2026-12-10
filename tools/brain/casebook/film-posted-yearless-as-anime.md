@@ -6,8 +6,8 @@ step: search
 whose: KaijuFlow
 status: proved fixed
 match:
-  - rules: 2
-    sign: "nothing to play | * | the list held no Source: * search kept <n> Source* and its filters kept none*"
+  - rules: 3
+    sign: "nothing to play | * | the list held no Source: <app>'s search kept <n> Source* and its filters kept none*"
 confirm:
   - clue: search-missed-yearless-release
     answer: yes
@@ -31,7 +31,7 @@ Nothing to play: the list held no Source for Battle Through the Heavens: The Bat
 
 ## Signs
 
-The sign: `nothing to play | * | the list held no Source: * search kept <n> Source* and its filters kept none*`: any step part (a play with no step lines has `none`), one Source or several, and an indexer that did not answer, the app named either way (`KaijuFlow's` before #718's rename, `Codename: Kaiju's` since)
+The sign: `nothing to play | * | the list held no Source: <app>'s search kept <n> Source* and its filters kept none*`: any step part (a play with no step lines has `none`), one Source or several, and an indexer that did not answer, the app named either way (`<app>`, rules 3: `KaijuFlow's` before #718's rename, `Codename: Kaiju's` since)
 
 - Clue search-missed-yearless-release, 2026-12-01T004045Z-quick-check: "drunkenslug: 100 hits of 742, 15 of them a release of the film"
 - Clue search-missed-yearless-release, 2026-12-01T004045Z-quick-check: "missed these 5: the year 2026, not in the name; category 2000, not 5070"
@@ -65,4 +65,4 @@ None yet.
 - 2026-12-01: fix ticket #345 filed by Diagnosis, proved in 2026-12-01T004045Z-quick-check, Battle Through the Heavens: The Battle of Two Emperors (evidence/02-battle-through-the-heavens-the-battle-of-two-emperors). (Diagnosis, #288)
 - 2026-12-01: proved fixed by the Drill-down 2026-12-01T045631Z-drill-down: Battle Through the Heavens: The Battle of Two Emperors played with no failure (evidence/01-battle-through-the-heavens-the-battle-of-two-emperors). (Drill-down, #272)
 - 2026-12-03: proved fixed by the Drill-down 2026-12-03T195417Z-drill-down: Battle Through the Heavens: The Battle of Two Emperors played with no failure (evidence/01-battle-through-the-heavens-the-battle-of-two-emperors). (Drill-down, #272)
-- 2026-12-09: the sign takes the app's name as `*`, so it fits the check's words before #718's rename (`KaijuFlow's search kept`) and since (`Codename: Kaiju's search kept`) (#830).
+- 2026-12-09: the sign names the app `<app>` (rules 3, which read `KaijuFlow` and `Codename: Kaiju` as one), so it fits the check's words before #718's rename (`KaijuFlow's search kept`) and since (`Codename: Kaiju's search kept`) (#830).
