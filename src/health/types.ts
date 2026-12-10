@@ -31,9 +31,20 @@ export interface NzbFile {
   segments: Array<{ messageId: string; bytes: number; number: number }>;
 }
 
+/** Where the NZB's password was found: in the NZB's own metadata (a password meta, read as AltMount reads it:
+ *  nzbParser.ts), or only in its URL
+ *  (`{{…}}` or `password=`). AltMount reads the password from the NZB itself. */
+export type PasswordSource = 'nzb' | 'url';
+
+/** The NZB's password, and where it was found. */
+export interface NzbPassword {
+  value: string;
+  from: PasswordSource;
+}
+
 export interface NzbParseResult {
   files: NzbFile[];
-  password?: string;
+  password?: NzbPassword;
 }
 
 export interface HealthCheckOptions {

@@ -23,8 +23,10 @@ function chunks(f: F): Buffer[] {
   return Array.from({ length: n }, (_, i) => f.data!.subarray(i * size, (i + 1) * size));
 }
 
-function nzbXml(files: F[], tag: string, password?: string): string {
-  const head = password ? `<head><meta type="password">${password}</meta></head>` : '';
+function nzbXml(files: F[], tag: string, password?: string | string[], heads: string[] = [], encoding?: string): string {
+  const metas = (typeof password === 'string' ? [password] : password ?? []).map(p => `<meta type="password">${p}</meta>`);
+  const inner = [metas.join('') + (heads[0] ?? ''), ...heads.slice(1)];
+  const head = inner.filter(Boolean).map(h => `<head>${h}</head>`).join('');
   const body = files.map(f => {
     const parts = chunks(f);
     const listed = parts.map((c, i) =>
@@ -32,7 +34,7 @@ function nzbXml(files: F[], tag: string, password?: string): string {
     const segs = (f.reversed ? listed.reverse() : listed).join('');
     return `<file subject="${(f.subject ?? `"${f.name}"`).replaceAll('"', '&quot;')} yEnc (1/${parts.length})"><segments>${segs}</segments></file>`;
   }).join('');
-  return `<?xml version="1.0"?><nzb xmlns="http://www.newzbin.com/DTD/2003/nzb">${head}${body}</nzb>`;
+  return `<?xml version="1.0"${encoding ? ` encoding="${encoding}"` : ''}?><nzb xmlns="http://www.newzbin.com/DTD/2003/nzb">${head}${body}</nzb>`;
 }
 
 let n = 0;
@@ -42,7 +44,7 @@ let n = 0;
  * articles are missing. Returns the NZB URL, the news provider and the server
  * state (`reads`: ids whose bodies were read; `stats`: ids sampled with STAT).
  */
-export async function nzbWithNews(files: F[], { served = true, password, missing = [] }: { served?: boolean; password?: string; missing?: string[] } = {}) {
+export async function nzbWithNews(files: F[], { served = true, password, heads, encoding, missing = [], url: urlOf = tag => `http://indexer.invalid/${tag}.nzb` }: { served?: boolean; /** each a password meta of the NZB's, in order */ password?: string | string[]; /** raw XML of each <head> (the password metas open the first) */ heads?: string[]; /** the encoding the NZB's XML declaration names */ encoding?: string; missing?: string[]; /** the NZB's URL, from a tag unique to this NZB */ url?: (tag: string) => string } = {}) {
   const tag = `t${++n}`;
   const articles = new Map<string, Buffer>();
   if (served) {
@@ -53,8 +55,8 @@ export async function nzbWithNews(files: F[], { served = true, password, missing
   }
   const news = await startFakeNntp({ articles });
   servers.push(news);
-  const url = `http://indexer.invalid/${tag}.nzb`;
-  cacheNzbContent(url, nzbXml(files, tag, password));
+  const url = urlOf(tag);
+  cacheNzbContent(url, nzbXml(files, tag, password, heads, encoding));
   return { url, provider: news.provider(), state: news.state };
 }
 
