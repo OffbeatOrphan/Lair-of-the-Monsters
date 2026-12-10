@@ -7,6 +7,7 @@ test's own parent and PID 1 stand for another's. Nothing but the test's own chil
 """
 import json
 import os
+import shlex
 import shutil
 import subprocess
 import sys
@@ -26,9 +27,6 @@ class StopCase(GuardCase):
     def setUp(self):
         super().setUp()
         self.own = stopguard.Own(root=os.getpid(), session='lead-session')
-        box = unittest.mock.patch.object(stopguard, 'ZENITY', '/bin/false')  # never a box on the owner's screen from a test
-        box.start()
-        self.addCleanup(box.stop)
 
     def child(self, *command):
         """A real process of the session's own (a child of the test), stopped and reaped when the test ends."""
@@ -45,7 +43,16 @@ class StopCase(GuardCase):
             with self.subTest(command=command):
                 refused = self.bash(command)
                 self.assertIsNotNone(refused)
-                self.assertIn('own', refused)
+                self.assertIn("another session's program", refused)
+
+    def assertAsks(self, *commands):
+        """Each is refused at once as a case to ask the owner about, the whole call named as the exact command."""
+        for command in commands:
+            with self.subTest(command=command):
+                refused = self.bash(command)
+                self.assertIsNotNone(refused)
+                self.assertIn(f'kf-ask-allow "<what you want to do and why, in plain words>" -- {shlex.quote(command)}', refused)
+                self.assertIn('carry on with other work', refused)
 
     def assertPasses(self, *commands):
         for command in commands:
@@ -69,8 +76,8 @@ class ByNameTest(StopCase):
                            "eval 'pkill node'", 'eval pkill node', 'kf-suite-lock "pkill -f vitest"', "env -S 'pkill node'",
                            '"pk"ill node', '\\pkill node', 'p=pkill; $p node', 'ls && pkill node', '(pkill node)',
                            'x=$(pkill node)', 'echo `pkill node`', "watch -n 1 'pkill node'", 'if true; then pkill node; fi',
-                           'bash <<EOF\npkill node\nEOF', "bash <<< 'pkill node'", "echo 'pkill node' | bash",
-                           "echo 'pkill node' | sh -s", "flock /tmp/x.lock pkill node", "$(echo pkill) node")
+                           'bash <<EOF\npkill node\nEOF', "bash <<< 'pkill node'", "flock /tmp/x.lock pkill node")
+        self.assertAsks("echo 'pkill node' | bash", "echo 'pkill node' | sh -s", "$(echo pkill) node")  # what runs is only known then
 
     def test_a_wrappers_flag_never_hides_the_stop_after_it(self):
         # each flag here takes no value, though another wrapper's same letter does (`sudo -p <prompt>`, `nice -n <n>`)
@@ -105,19 +112,37 @@ class ByNameTest(StopCase):
                           'git commit -m "never pkill or killall"', 'echo "kill it with pkill"', 'man pkill', 'pkill --help',
                           'killall --version', 'which pkill', 'command -v pkill', 'type kill', "rg 'kill \\$' tools",
                           '"$(git rev-parse --show-toplevel)"/tools/brain/kf-wait-agent x; herdr agent list',
-                          '$(git rev-parse --show-toplevel)/tools/run.sh && systemctl --user status kf-pretest.timer',
-                          "printf 'herdr agent list\\n' | bash")
+                          '$(git rev-parse --show-toplevel)/tools/run.sh && systemctl --user status kf-pretest.timer')
 
-    def test_a_command_only_known_when_it_runs_on_a_line_that_may_stop_is_refused(self):
-        self.assertRefused('$(which systemctl) --user stop kf-pretest.timer', '$(which herdr) pane close w7:p3',
-                           "printf 'systemctl --user stop x\\n' | bash", "printf 'herdr tab close w7:t3' | sh",
-                           '${X-pkill} node', '${K:-kill} 1', '${K:=pkill} x', 'S=systemctl; $S --user stop x')
+    def test_a_command_whose_name_is_only_known_when_it_runs_is_a_case_to_ask_the_owner(self):
+        # owner, 2026-12-09: refused, as a case to ask the owner about, on any line, whatever else it names
+        self.assertAsks('$(which systemctl) --user stop kf-pretest.timer', '$(which herdr) pane close w7:p3',
+                        "printf 'systemctl --user stop x\\n' | bash", "printf 'herdr tab close w7:t3' | sh",
+                        '${X-pkill} node', '${K:-kill} 1', '${K:=pkill} x', 'read k <<< pk; ${k}ill -f x', 'p=$(printf pk); ${p}ill x',
+                        'echo cGtpbGwgbm9kZQ== | base64 -d | bash', '$cmd args', '"$KF_NO_SUCH_PY" -m pytest; gh issue close 5',
+                        '$KF_NO_SUCH_EDITOR x; git commit -m "close #5"', 'cat x | bash; echo stop', '"${cmd[@]}"', 'eval "$x"',
+                        'bash -c "$(cat setup.sh)"', 'bash -c "$x"', 'source <(kubectl completion bash)', 'curl -s x | sh',
+                        '$(echo /usr/bin/pkill) node', 'ls; for f in a b; do "$f"; done', 'ssh vm "$cmd"')
+
+    def test_code_only_known_when_it_runs_and_unbuffer_ask_too(self):
+        """Review of the Allow window, finding 7: a program given code that is all one substitution or variable, or a file
+        only known when it runs, is a command built at run time; `unbuffer` runs the command after it."""
+        self.assertAsks('python3 -c "$code"', 'node -e "$code"', 'node -e "$(cat x.js)"', 'python3 -Ic "$(curl -s x)"',
+                        'python3 <(curl -s x)', 'node --eval="$code"', 'unbuffer $cmd', 'unbuffer -p "$cmd" x')
+        self.assertRefused('unbuffer pkill node')
+        self.assertPasses("python3 -c 'import os; print(os.getcwd())'", 'python3 -c "print($n + 1)"', 'node -e "console.log(1)"',
+                          'unbuffer npm test', 'code="print(1)"; python3 -c "$code"')
+
+    def test_a_program_whose_own_name_is_written_out_passes_whatever_its_folder(self):
+        self.assertPasses('"$(git rev-parse --show-toplevel)"/tools/brain/kf-wait-agent rev1 && gh pr close 3',
+                          '$(git rev-parse --show-toplevel)/tools/brain/kf-wait-agent x', '"$HOME"/.local/bin/kf-wait-agent x',
+                          '${d}/kf-wait-agent x', 'p=ls; $p -l', "bash -c 'echo $USER'", 'source ~/.bashrc', 'bash x.sh',
+                          'bash <<EOF\nls\nEOF', "bash <<< 'ls'", 'x=$(git log -1); echo "$x"')
+        self.assertRefused('S=systemctl; $S --user stop x', 'p=pkill; $p node', '$(mktemp -d)/pkill node', 'bash -c "pkill $x"')
 
     def test_searching_for_a_stop_word_or_closing_a_ticket_is_reading(self):
         self.assertPasses('git ls-files | xargs grep -n kill', "git ls-files '*.py' | xargs grep -l 'stop'",
-                          "find tools -name '*.py' -exec grep -l close {} +", 'find . -name kill -print', 'xargs -a list grep -n pkill',
-                          '"$PY" -m pytest; gh issue close 5', '$EDITOR x; git commit -m "close #5"',
-                          '"$(git rev-parse --show-toplevel)"/tools/brain/kf-wait-agent rev1 && gh pr close 3', 'cat x | bash; echo stop')
+                          "find tools -name '*.py' -exec grep -l close {} +", 'find . -name kill -print', 'xargs -a list grep -n pkill')
         self.assertRefused('git ls-files | xargs kill', 'xargs -n1 kill < pids', 'echo x | xargs -r systemctl --user stop',
                            'find . -name x -exec kill {} +')
 
@@ -394,10 +419,10 @@ class RemoteTest(StopCase):
         self.assertRefused("ssh -i ~/.ssh/kf_vm_ed25519 -p 2222 brain@192.168.4.34 'pkill -f vitest'",
                            'ssh vm pkill -f vitest', f'ssh vm kill {pid}', "ssh vm 'kill $(pgrep node)'",
                            "ssh vm 'systemctl --user stop kf-remote-1.scope'", "ssh -o BatchMode=yes vm 'bash -c \"killall node\"'",
-                           'ssh vm <<EOF\npkill node\nEOF', "echo 'pkill node' | ssh vm", "echo 'pkill node' | ssh vm bash",
-                           "ssh vm 'sudo reboot'", "echo 'pkill node' | timeout 5 bash -c 'bash -s'",
+                           'ssh vm <<EOF\npkill node\nEOF', "echo 'pkill node' | ssh vm", "ssh vm 'sudo reboot'",
                            f'kf-remote-test origin/main -- kill {pid}', 'kf-remote-test --if-free HEAD -- pkill -f vitest',
                            "tools/brain/kf-remote-test HEAD -- 'npm test; killall node'", 'ssh -O exit vm', 'ssh -O stop vm')
+        self.assertAsks("echo 'pkill node' | ssh vm bash", "echo 'pkill node' | timeout 5 bash -c 'bash -s'")  # a shell fed a pipe
 
     def test_sshs_options_after_the_host_never_hide_the_command(self):
         # OpenSSH reads options after the host too, until a `--` (ssh.c: `goto again`)
@@ -483,43 +508,37 @@ class OtherWaysTest(StopCase):
         self.assertRefused('prlimit --pid 1 --cpu=0', 'prlimit -p 1 --cpu=0:0', 'prlimit --cpu=0 --pid=1')
         self.assertPasses('prlimit --pid 1', f'prlimit --pid {own} --cpu=0', 'prlimit --nofile=4096 ls')
 
-    def test_a_shell_fed_a_substitution_that_names_a_stop_is_refused(self):
-        self.assertRefused('bash -c "$(echo pkill node)"', 'source <(echo pkill node)', '. <(echo pkill node)',
-                           'bash <(echo pkill node)', 'sh -c "$(printf "kill %s" 1)"', 'source /dev/stdin <<< "pkill node"')
-        self.assertPasses('source <(kubectl completion bash)', 'bash -c "$(cat setup.sh)"', 'source ~/.bashrc')
+    def test_a_shell_fed_a_substitution_is_a_case_to_ask_the_owner(self):
+        self.assertAsks('bash -c "$(echo pkill node)"', 'source <(echo pkill node)', '. <(echo pkill node)', 'bash <(echo pkill node)',
+                        'sh -c "$(printf "kill %s" 1)"', 'source <(kubectl completion bash)', 'bash -c "$(cat setup.sh)"',
+                        "printf 'herdr agent list\\n' | bash")
+        self.assertRefused('source /dev/stdin <<< "pkill node"')
+        self.assertPasses('source ~/.bashrc')
 
     def test_an_alias_for_a_stop_is_refused(self):
         self.assertRefused('alias k=pkill', "alias k='kill -9 1'", 'alias ll=ls k=killall')
         self.assertPasses("alias ll='ls -l'", 'alias')
 
 
-class OwnerBoxTest(StopCase):
-    """Stopping a container or closing a terminal session passes only with the owner's yes in a box on the Dell's screen
-    (owner, 2026-12-09): a stand-in zenity stands for the box, answering as zenity does (0 Allow, 1 Refuse, 5 no answer)."""
+class AskOwnerTest(StopCase):
+    """Stopping a container or closing a terminal session is refused at once, as a case to ask the owner about (owner,
+    2026-12-09): the refusal names `kf-ask-allow` and the exact command; nothing waits and no box is shown from the hook."""
 
     def setUp(self):
         super().setUp()
         self.own = stopguard.Own(root=os.getpid(), session='lead-session', pane='wH:p1',
                                  panes=[pane('wH:p1', 'wH:t1', 'lead-session', 'build-822')], leads={})
-        self.log, self.answer = os.path.join(self.home, 'zenity-args'), os.path.join(self.home, 'zenity-answer')
-        zenity = os.path.join(self.home, 'zenity')
-        with open(zenity, 'w') as f:
-            f.write(f'#!/bin/sh\nprintf "%s\\n" "$@" > "{self.log}"\nread -r code < "{self.answer}"\n'
-                    f'[ "$code" = wait ] && exec sleep 30\n[ "$code" = slow ] && {{ sleep 2; exit 0; }}\nexit "$code"\n')
-        os.chmod(zenity, 0o755)
-        for patch in (unittest.mock.patch.object(stopguard, 'ZENITY', zenity),
-                      unittest.mock.patch.dict(os.environ, {'DISPLAY': ':0', 'WAYLAND_DISPLAY': 'wayland-0'})):
-            patch.start()
-            self.addCleanup(patch.stop)
-        self.owner_says('1')
-
-    def owner_says(self, code):
-        with open(self.answer, 'w') as f:
-            f.write(code + '\n')
-
-    def shown(self):
-        with open(self.log) as f:
-            return f.read()
+        self.log = os.path.join(self.home, 'shown')  # what a box or a notification would have shown
+        bin_dir = os.path.join(self.home, 'bin')
+        os.makedirs(bin_dir)
+        for name in ('zenity', 'notify-send'):  # stand-ins on PATH that would say Allow, were they ever asked
+            with open(os.path.join(bin_dir, name), 'w') as f:
+                f.write(f'#!/bin/sh\nprintf "%s\\n" "$@" >> "{self.log}"\nexit 0\n')
+            os.chmod(os.path.join(bin_dir, name), 0o755)
+        patch = unittest.mock.patch.dict(os.environ, {'DISPLAY': ':0', 'WAYLAND_DISPLAY': 'wayland-0',
+                                                      'PATH': f'{bin_dir}:{os.environ["PATH"]}'})
+        patch.start()
+        self.addCleanup(patch.stop)
 
     STOPS = ('docker stop kaijuflow', 'docker kill kaijuflow', 'docker rm -f kaijuflow', 'docker rm -fv kaijuflow',
              'docker rm --force kaijuflow', 'docker restart kaijuflow', 'docker pause kaijuflow', 'docker container stop kaijuflow',
@@ -530,71 +549,37 @@ class OwnerBoxTest(StopCase):
              'tmux kill-pane -t %3', 'tmux -L other kill-server', 'tmux killp', 'tmux respawn-pane -k -t %3', 'screen -X quit',
              'screen -S kf -X quit', 'screen -XS kf quit', 'screen -S kf -X kill')
 
-    def test_a_container_stop_or_a_closed_terminal_session_is_refused_unless_the_owner_allows_it(self):
-        self.assertRefused(*self.STOPS)
-        self.owner_says('0')
-        self.assertPasses(*self.STOPS)
+    def test_a_container_stop_or_a_closed_terminal_session_is_refused_at_once_as_a_case_to_ask_the_owner(self):
+        self.assertAsks(*self.STOPS)
+        self.assertFalse(os.path.exists(self.log))  # no box: nothing waits on the owner
 
-    def test_the_box_names_the_agents_pane_and_the_exact_command(self):
-        self.owner_says('0')
-        command = 'cd /tmp && docker compose -f x.yml down --remove-orphans'
-        self.assertIsNone(self.bash(command))
-        shown = self.shown()
-        for part in ('--question', '--ok-label=Allow', '--cancel-label=Refuse', '--default-cancel', '--no-markup', '--timeout=60',
-                     'wH:p1', 'build-822', command):
-            self.assertIn(part, shown)
-
-    def test_no_answer_no_screen_or_an_error_is_refuse(self):
-        self.owner_says('5')  # zenity's answer when its 60 s run out
-        self.assertRefused('docker stop x')
-        self.owner_says('-1')
-        self.assertRefused('docker stop x')
-        self.owner_says('0')
-        with unittest.mock.patch.dict(os.environ, {'DISPLAY': '', 'WAYLAND_DISPLAY': ''}):
-            os.remove(self.log)
-            self.assertRefused('docker stop x')
-            self.assertFalse(os.path.exists(self.log))  # no box was tried
-        with unittest.mock.patch.object(stopguard, 'ZENITY', os.path.join(self.home, 'no-zenity')):
-            self.assertRefused('docker stop x')
-        self.owner_says('wait')
-        with unittest.mock.patch.object(stopguard, 'ASK_SECONDS', 0), unittest.mock.patch.object(stopguard, 'MARGIN', 1):
-            self.assertRefused('docker stop x')
-
-    def test_the_hook_asks_the_owner_with_its_own_clock_stopped(self):
-        payload = {'session_id': 'lead-session', 'cwd': HERE, 'tool_name': 'Bash', 'tool_input': {'command': 'docker stop kaijuflow'}}
-        with unittest.mock.patch.object(stopguard.Own, 'herdr', staticmethod(lambda: [])), \
-                unittest.mock.patch.dict(os.environ, {'HERDR_PANE_ID': 'w7:pC9'}), unittest.mock.patch.object(guard, 'SECONDS', 1):
-            self.owner_says('slow')  # a yes after the guard's own clock (1 s here) would have run out: it waits for the owner
-            self.assertEqual(run_hook(payload), (0, ''))
-            self.owner_says('0')
-            self.assertEqual(run_hook(payload), (0, ''))
-            self.assertIn('pane w7:pC9', self.shown())
-            self.owner_says('1')
-            code, said = run_hook(payload)
-            self.assertEqual(code, 2)
-            self.assertIn("owner's yes", said)
-
-    def test_a_zenity_an_agent_puts_on_path_never_answers(self):
-        bin_dir = os.path.join(self.home, 'bin')
-        os.makedirs(bin_dir)
-        with open(os.path.join(bin_dir, 'zenity'), 'w') as f:
-            f.write('#!/bin/sh\nexit 0\n')
-        os.chmod(os.path.join(bin_dir, 'zenity'), 0o755)
-        with unittest.mock.patch.dict(os.environ, {'PATH': f'{bin_dir}:{os.environ["PATH"]}'}):
-            self.assertRefused('docker stop x')
-        self.assertTrue(stopguard.ZENITY.startswith('/'))
+    def test_the_whole_call_is_the_exact_command_asked_about(self):
+        self.assertAsks('cd /tmp && docker compose -f x.yml down --remove-orphans', "docker stop x\necho 'done'")
 
     def test_another_refusal_on_the_line_is_given_without_asking(self):
-        self.owner_says('0')
-        self.assertRefused('docker stop x; pkill node')
-        self.assertFalse(os.path.exists(self.log))
+        refused = self.bash('docker stop x; pkill node')
+        self.assertIn("another session's program", refused)
+        self.assertNotIn('kf-ask-allow', refused)
 
     def test_reading_containers_and_terminal_sessions_asks_nothing(self):
-        self.owner_says('1')
         self.assertPasses('docker ps', 'docker logs -f kaijuflow', 'docker compose ps', 'docker compose logs app', 'docker inspect x',
                           'docker rm old-stopped', 'docker start kaijuflow', 'docker compose up -d', 'tmux ls', 'tmux list-sessions',
                           'tmux has-session -t kf', 'tmux capture-pane -p -t %3', 'screen -ls', 'screen -r kf', 'podman ps -a',
                           'docker exec kaijuflow ls', 'docker stop --help', 'tmux new -d -s x')
+
+    def test_writing_the_programs_name_out_is_said_to_be_no_rewording(self):
+        """Standards review of the Allow window, finding 5: the hook's refusal ends with 'Do not reword this'."""
+        payload = {'session_id': 'lead-session', 'cwd': HERE, 'tool_name': 'Bash', 'tool_input': {'command': '$cmd args'}}
+        code, said = run_hook(payload)
+        self.assertEqual(code, 2)
+        self.assertIn("its program by its own name, so the guard can read it, is not a rewording", said)
+
+    def test_the_hook_refuses_at_once_and_shows_no_box(self):
+        payload = {'session_id': 'lead-session', 'cwd': HERE, 'tool_name': 'Bash', 'tool_input': {'command': 'docker stop kaijuflow'}}
+        with unittest.mock.patch.object(stopguard.Own, 'herdr', staticmethod(lambda: [])):
+            code, said = run_hook(payload)
+        self.assertEqual(code, 2)
+        self.assertIn("kf-ask-allow", said)
         self.assertFalse(os.path.exists(self.log))
 
 

@@ -164,7 +164,8 @@ def _never_a_sign(ev):
 
 def mask(reason, ev, rules):
     """The reason with what is never a sign replaced (the title, indexer, release names and job ids the evidence
-    names), then the masks in order; a `keep` mask protects what it matches from the masks after it."""
+    names), then the masks in order; a `keep` mask protects what it matches from the masks after it. A `first` mask runs
+    before the names are replaced (the app's name, which a title such as `Kaiju` could split, #830)."""
     parts = [(reason or '', False)]  # (text, done)
 
     def apply(pattern, repl, flags=0):
@@ -184,6 +185,9 @@ def mask(reason, ev, rules):
             out.append((text[at:], False))
         parts = [(t, d) for t, d in out if t]
 
+    for m in rules['masks']:
+        if m.get('first'):
+            apply(m['pattern'], None if m.get('keep') else m['with'])
     values = []
     for name, found in _never_a_sign(ev).items():
         placeholder = rules['never_a_sign'].get(name)
@@ -194,7 +198,8 @@ def mask(reason, ev, rules):
         tail = r'(?![A-Za-z0-9])' if value[-1].isalnum() else ''
         apply(edge + re.escape(value) + tail, placeholder, re.I)
     for m in rules['masks']:
-        apply(m['pattern'], None if m.get('keep') else m['with'])
+        if not m.get('first'):
+            apply(m['pattern'], None if m.get('keep') else m['with'])
     return re.sub(r'\s+', ' ', ''.join(t for t, _ in parts)).strip()
 
 

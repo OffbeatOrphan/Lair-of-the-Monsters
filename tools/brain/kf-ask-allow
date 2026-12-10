@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# kf-ask-allow: ask the owner about a command the guard refused for their yes; nothing waits (tools/brain/askallow.py has the usage).
+# ~/.local/bin/kf-ask-allow is a link to this file in the main checkout.
+exec python3 -I "$(dirname "$(readlink -f "$0")")/askallow.py" ask "$@"
