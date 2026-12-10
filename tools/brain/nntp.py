@@ -82,7 +82,8 @@ class Conn:
 
 class Usenet:
     """The live Clues' one read-only connection to the provider (#284), opened at the first command and closed by
-    `close`: STAT (pipelined) and BODY only. A body is checked in memory (yenc.check) and dropped; nothing is saved."""
+    `close`: STAT (pipelined) and BODY only. A body is checked in memory (`body`: yenc.check) or its first bytes taken
+    (`start`), and dropped; nothing is saved."""
     WINDOW = 100  # STATs sent before their answers are read (RFC 3977 3.5 pipelining)
 
     def __init__(self, login=None, connect=None):
@@ -143,7 +144,12 @@ class Usenet:
             return {'code': code}
         part = yenc.fields(lines, b'=ypart ') or {}
         begin = int(part['begin']) if part.get('begin', '').isdigit() else 1
-        return {'code': code, 'begin': begin, 'head': yenc.decode(lines)[:n].hex()}
+        head = b''
+        for ln in lines:  # the first data lines only: one holds 128 bytes or so
+            head += yenc.decode([ln])
+            if len(head) >= n:
+                break
+        return {'code': code, 'begin': begin, 'head': head[:n].hex()}
 
     def close(self):
         if self._conn is not None:

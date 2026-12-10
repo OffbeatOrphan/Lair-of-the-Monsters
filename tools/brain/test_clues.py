@@ -218,6 +218,42 @@ class RarVolumeStartUnsignedTest(unittest.TestCase):
         self.assertEqual(got['answer'], "can't tell", got['facts'])
         self.assertIn('part24.rar article 2: answer 430, not read', got['facts'][-1])
 
+    def test_a_first_volume_listed_whole_without_a_signature_says_no_and_names_it(self):
+        # Hypothesis 2 of the Case log: part01, listed from its article 1, is not RAR data. rardecode stops there and
+        # never opens part24, so the cut volume is not the cause.
+        answers = self.answers()
+        answers['start']['f2-1@fixture'] = [{'code': 222, 'begin': 1, 'head': '4d5a9000030000000400000000000000'}]
+        got, usenet = self.ask(answers)
+        self.assertEqual(got['answer'], 'no', got['facts'])
+        self.assertEqual(got['facts'][-1], '2198a6ba41f3ef3f27ecdd873ca27899.part01.rar, read from its article 1: starts '
+                                           '4d5a900003000000, no RAR signature at its start, and the NZB lists it whole')
+        self.assertEqual(usenet.asked, 1)
+
+    def test_a_volume_mid_set_listed_whole_without_a_signature_says_no(self):
+        answers = self.answers()
+        answers['start']['f11-1@fixture'] = [{'code': 222, 'begin': 1, 'head': '00112233445566778899aabbccddeeff'}]
+        got, _ = self.ask(answers)
+        self.assertEqual(got['answer'], 'no', got['facts'])
+        self.assertIn('part10.rar, read from its article 1', got['facts'][-1])
+
+    def test_an_article_too_short_to_hold_a_signature_cannot_tell(self):
+        answers = self.answers()
+        answers['start'][self.PART24] = [{'code': 222, 'begin': 716801, 'head': '5261'}]
+        got, _ = self.ask(answers)
+        self.assertEqual(got['answer'], "can't tell", got['facts'])
+        self.assertIn('part24.rar article 2: 2 bytes, too few to hold a RAR signature', got['facts'][-1])
+
+    def test_another_sets_signature_stop_in_the_window_reads_nothing(self):
+        ev = evidence.read(IRON_GIANT)
+        first = next(line for line in ev.am_lines if 'bad volume number' in line)
+        ev.am_lines.append(first[:first.index(' time=')] + ' time=x level=ERROR msg="Skipping RAR archive group after '
+                           'failed analysis" error="failed to iterate RAR archive \\"0a1b.part01.rar\\": rardecode: RAR '
+                           'signature not found" first_file=0a1b.part01.rar')
+        usenet = Replay({'start': {}})
+        got = clues.run_live('rar-volume-start-unsigned', ev, {'release': POF}, usenet)
+        self.assertEqual(got['answer'], 'no', got['facts'])
+        self.assertEqual(usenet.asked, 0)
+
     def test_a_set_altmount_stopped_otherwise_is_not_read(self):
         got, usenet = self.ask(folder=IRON_GIANT, release=POF)
         self.assertEqual(got['answer'], 'no', got['facts'])
@@ -245,7 +281,7 @@ class RarVolumeStartUnlistedTest(unittest.TestCase):
     def test_the_volume_listed_without_its_start_and_the_files_left_out_are_given(self):
         got = self.ask()
         self.assertEqual(got['answer'], 'yes', got['facts'])
-        self.assertEqual(got['facts'][-3:], [
+        self.assertEqual(got['facts'][-4:-1], [
             '1 of the 24 RAR volumes the NZB lists lacks its article 1:',
             '2198a6ba41f3ef3f27ecdd873ca27899.part24.rar: listed from article 2, 5 of its 293 articles',
             'the NZB lists 25 files of the 51 its subjects number'])
@@ -255,7 +291,7 @@ class RarVolumeStartUnlistedTest(unittest.TestCase):
             whole = f.read().replace(b'number="2">f25-2@fixture', b'number="1">f25-1@fixture')
         got = self.ask(nzb=whole)
         self.assertEqual(got['answer'], 'no', got['facts'])
-        self.assertEqual(got['facts'][-1], 'the NZB lists each of its 24 RAR volumes from article 1')
+        self.assertEqual(got['facts'][-1], 'the NZB lists each of the 24 RAR volumes from article 1')
 
     def test_no_signature_stop_says_no(self):
         self.assertEqual(self.ask(drop=('RAR signature not found',))['answer'], 'no')
@@ -265,7 +301,44 @@ class RarVolumeStartUnlistedTest(unittest.TestCase):
             body = re.sub(rb'\.part(\d+)\.rar', rb'.part\1.bin', f.read())
         got = self.ask(nzb=body)
         self.assertEqual(got['answer'], "can't tell", got['facts'])
-        self.assertIn('lists no RAR volume', got['facts'][-1])
+        self.assertIn('lists no volume of the RAR set AltMount stopped', got['facts'][-1])
+
+    def walk(self, entries):
+        """The capture's AltMount log with its RAR header pass's segment count changed."""
+        ev = evidence.read(WALKING_DEAD)
+        ev.am_lines = [line.replace('entries=25', f'entries={entries}') for line in ev.am_lines]
+        return clues.run('rar-volume-start-unlisted', ev, {'release': NOGRP})
+
+    def test_a_walk_that_read_fewer_segments_than_the_cut_volumes_place_says_no(self):
+        # Opening a volume reads its first listed article, a segment of its own: a walk that stopped at part01 (the
+        # Case log's hypothesis 2) reads one or two segments, never 24.
+        got = self.walk(2)
+        self.assertEqual(got['answer'], 'no', got['facts'])
+        self.assertEqual(got['facts'][-1], "AltMount's RAR header pass read 2 segments, too few to have opened "
+                                           '2198a6ba41f3ef3f27ecdd873ca27899.part24.rar, the 24th volume')
+
+    def test_the_segments_read_are_given_with_the_yes(self):
+        got = self.ask()
+        self.assertIn("AltMount's RAR header pass read 25 segments, enough to have opened "
+                      '2198a6ba41f3ef3f27ecdd873ca27899.part24.rar, the 24th volume', got['facts'])
+
+    def test_no_segment_count_cannot_tell(self):
+        got = self.ask(drop=('Import segment cache',))
+        self.assertEqual(got['answer'], "can't tell", got['facts'])
+        self.assertIn("AltMount's log gives no segment count", got['facts'][-1])
+
+    def test_another_sets_volumes_are_left_out(self):
+        with open(self.NZB, 'rb') as f:
+            body = f.read().replace(b'</nzb>', b'<file poster="p" date="1" subject="[52/52] - &quot;subs.rar&quot; yEnc '
+                                    b'(1/2)"><segments><segment bytes="1" number="2">s@x</segment></segments></file></nzb>')
+        got = self.ask(nzb=body)
+        self.assertEqual(got['answer'], 'yes', got['facts'])
+        self.assertIn('1 of the 24 RAR volumes the NZB lists lacks its article 1:', got['facts'])
+        self.assertNotIn('subs.rar', '\n'.join(got['facts']))
+
+    def test_only_altmounts_line_for_this_source_counts(self):
+        got = self.ask(drop=('msg="Processing failed"',))
+        self.assertEqual(got['answer'], 'no', got['facts'])
 
     def test_volumes_are_taken_in_the_order_rardecode_opens_them(self):
         nzb = (b'<?xml version="1.0"?><nzb xmlns="http://www.newzbin.com/DTD/2003/nzb">'
