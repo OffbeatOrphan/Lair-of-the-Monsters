@@ -524,8 +524,9 @@ class _Judge:
 
 def check_command(command, cwd, own=None):
     """The sentence that refuses the Bash call `command` run from `cwd`, or None. `own`: what is the session's own
-    (stopguard.Own; none: no process is)."""
-    return _Judge(own).line(command, cwd)
+    (stopguard.Own; none: no process is). The owner is asked last, only for a call nothing else refuses (stopguard.py)."""
+    judge = _Judge(own)
+    return judge.line(command, cwd) or judge.stop.permission(command)
 
 
 REFUSE_QUESTION_BOX = ('Questions to the owner are put in the chat, never in a question box (tools/brain/docs/rules.md, "Alerts and '

@@ -53,6 +53,7 @@ Known limits (a guardrail against slips, not a sandbox):
 import json
 import os
 import re
+import signal
 import subprocess
 
 import appguard
@@ -62,6 +63,22 @@ REFUSE = ("This could stop another session's program as well as your own: an age
           'own session started (#822). Stop your own run by its PID (`kill <pid>` of a process your session started, `kill %1`, '
           '`kill $!`) or by its background task; for anything else, ask the owner.')
 
+REFUSE_OWNER = ("Stopping a container or closing a terminal session needs the owner's yes, in a box on the Dell's screen "
+                "(owner, 2026-12-09). They refused it, did not answer within a minute, or no box could be shown. Do not try it "
+                'another way: tell your lead, or the owner, why it is needed.')
+# The owner's box (ask_owner): zenity by its full path, so a `zenity` an agent puts on PATH never answers for the owner.
+ZENITY = '/usr/bin/zenity'
+ASK_SECONDS = 60  # no answer in this time is Refuse
+MARGIN = 5  # zenity's own clock first; then the guard ends it
+SHOWN = 2000  # a command longer than this cannot be shown whole, so it is refused unasked
+CONTAINERS = {'docker', 'podman'}
+COMPOSES = {'docker-compose', 'podman-compose'}
+DOCKER_VALUES = {'-c', '--context', '-H', '--host', '--config', '-l', '--log-level', '--tlscacert', '--tlscert', '--tlskey', '--connection',
+                 '--url', '--identity', '--root', '--runroot', '--storage-driver', '--cgroup-manager', '--events-backend', '--module'}
+COMPOSE_VALUES = {'-f', '--file', '-p', '--project-name', '--profile', '--env-file', '--project-directory', '--ansi', '--parallel',
+                  '--progress'}
+CONTAINER_STOPS = {'stop', 'kill', 'restart', 'pause'}  # and `rm -f`
+COMPOSE_STOPS = {'down', 'stop', 'kill', 'restart', 'rm', 'pause'}
 BY_NAME = {'pkill', 'killall', 'killall5', 'skill', 'snice', 'xkill', 'kill-port', 'fkill'}  # each stops whatever its name, pattern or port matches
 # Programs that run the command named after their own options (`nsenter -t 1 -m <cmd>`, `sshpass -p x ssh ...`): every word
 # that names a command judged here is judged as the command, whatever options come before it.
@@ -138,18 +155,19 @@ class Own:
     def of_hook(cls, session=None):
         """The session's own as the hook sees it: its Claude process found among the hook's own parents, and its session id
         (the call's, else Claude Code's own variable)."""
-        return cls(root=claude_process(os.getppid()), session=session or os.environ.get('CLAUDE_CODE_SESSION_ID'))
+        return cls(root=claude_process(os.getppid()), session=session or os.environ.get(SESSION_VARIABLE),
+                   pane=os.environ.get('HERDR_PANE_ID'))
 
     @classmethod
     def elsewhere(cls):
         """Another machine's: no PID, unit or pane of it can be read from here, so none is the session's own."""
         return cls(root=None, session=None, proc=os.devnull, panes=[], leads={})
 
-    def __init__(self, root=None, session=None, proc='/proc', panes=None, leads=None):
+    def __init__(self, root=None, session=None, proc='/proc', panes=None, leads=None, pane=None):
         """`panes` (herdr's, as herdr() gives them) and `leads` ({a helper's name: its lead's session}) are read when needed
         unless given."""
         self.root, self.session, self.proc = root, session, proc
-        self.read_panes, self.leads = panes, leads
+        self.read_panes, self.leads, self.pane = panes, leads, pane  # pane: the session's own herdr pane, when known
 
     @staticmethod
     def herdr():
@@ -192,6 +210,12 @@ class Own:
     def tab_is_own(self, tab):
         panes = [p['pane_id'] for p in self.panes() if p['tab_id'] == tab]
         return bool(panes) and all(self.pane_is_own(p) for p in panes)
+
+    def where(self):
+        """The session's herdr pane and its agent's name, as the owner's box names it."""
+        pane = self.pane or next((p['pane_id'] for p in self.panes() if self.session and p['session'] == self.session), None)
+        name = next((p['name'] for p in self.panes() if p['pane_id'] == pane and p['name']), None) if pane else None
+        return (f'pane {pane}' + (f' ({name})' if name else '')) if pane else 'a pane herdr does not list'
 
     def workspace_is_own(self, workspace):
         """Whether herdr's workspace has panes, every one of them the session's own or a helper's it started."""
@@ -261,9 +285,10 @@ class Own:
 class Stop:
     """Judges the commands of one Bash call for a stop; `app` is appguard's reader of the same call (its variables)."""
 
-    def __init__(self, app, own, around=''):
+    def __init__(self, app, own, around='', asks=None):
         """`around`: the lines a command line judged here stands in (`echo 'x' | ssh vm bash`: what that bash reads)."""
         self.app, self.own, self.around = app, own, around
+        self.asks = [] if asks is None else asks  # the commands that need the owner's yes (containers, terminal sessions)
 
     def refusal(self, command, cwd):
         """The sentence that refuses `command` (a shellread.Command) run from `cwd`, or None."""
@@ -293,7 +318,7 @@ class Stop:
     def line(self, text, cwd, around, own=None):
         """The sentence that refuses the command line `text`, which stands in the lines `around`, or None. `own`: another
         machine's (Own.elsewhere), else the session's."""
-        inner = Stop(self.app, own or self.own, around)
+        inner = Stop(self.app, own or self.own, around, self.asks)
         for command in shellread.commands(text)[0]:
             refused = inner.refusal(command, cwd)
             if refused:
@@ -367,6 +392,15 @@ class Stop:
             return self.systemctl(words[1:])
         if name == 'herdr':
             return self.herdr(words[1:], cwd)
+        if name == 'tmux':
+            for text in [v for o, v in zip(words, words[1:]) if o == '-c']:  # `tmux -c '<cmd>'` runs it in a shell
+                refused = self.line(text, cwd, whole)
+                if refused:
+                    return refused
+        if (name in CONTAINERS and stops_container(words[1:]) or name in COMPOSES and stops_compose(words[1:])
+                or name == 'tmux' and closes_tmux(words[1:]) or name == 'screen' and closes_screen(words[1:])):
+            self.asks.append(' '.join(words))  # the owner's yes is asked once the whole call is judged (permission)
+            return None
         if name in EVERYTHING or name == 'init' and words[1:]:
             return REFUSE
         if name == 'loginctl' and any(re.match(r'(?:kill|terminate)-|poweroff|reboot|halt|suspend|hibernate', w) for w in words[1:]):
@@ -464,6 +498,13 @@ class Stop:
                 return REFUSE
         return None
 
+    def permission(self, command):
+        """Once the whole Bash call `command` is judged and nothing in it refused: the sentence that refuses it, unless the
+        owner allows the containers it stops or the terminal sessions it closes, in a box on the Dell's screen."""
+        if not self.asks:
+            return None
+        return None if ask_owner(self.own.where(), command) else REFUSE_OWNER
+
     def prlimit(self, args):
         """`prlimit --pid <pid> --cpu=0`: a limit set on a running process can stop it, so it is judged as a kill of it."""
         pids = [v for o, v in zip(args, args[1:]) if o in ('-p', '--pid')]
@@ -514,7 +555,7 @@ def claude_process(pid, proc='/proc'):
 
 
 JUDGED = {'kill', 'fuser', 'systemctl', 'herdr', 'loginctl', 'init', 'trap', 'prlimit', 'alias', 'source', '.', *REMOTES, *DBUS, *WRITERS,
-          *DEBUGGERS}  # with BY_NAME and the sets above
+          *DEBUGGERS, *CONTAINERS, *COMPOSES, 'tmux', 'screen'}  # with BY_NAME and the sets above
 
 
 def judged(word):
@@ -553,6 +594,71 @@ def rebound(text):
     for m in REBINDS_ALL.finditer(text):
         names.update(re.findall(r'(?<![\w$-])[A-Za-z_]\w*', m[1] or m[2] or ''))
     return names
+
+
+def ask_owner(where, command):
+    """Whether the owner allows the agent in `where` to run `command`, in a box on the Dell's screen (as ck-owner asks for
+    their passphrase). No answer in ASK_SECONDS, no screen, a command too long to show whole, or any error: no."""
+    if len(command) > SHOWN or not (os.environ.get('DISPLAY') or os.environ.get('WAYLAND_DISPLAY')):
+        return False
+    text = (f'An agent asks to stop a container or close a terminal session.\n\nAgent: {where}\n\nCommand:\n{command}\n\n'
+            f'Allow it only if you expect it. No answer in {ASK_SECONDS} seconds is Refuse.')
+    try:
+        left = signal.alarm(0)  # the guard's own clock (guard.SECONDS) waits while the owner reads
+    except ValueError:
+        left = 0
+    try:
+        done = subprocess.run([ZENITY, '--question', '--title=Codename: Kaiju: an agent asks', f'--text={text}', '--no-markup',
+                               '--ok-label=Allow', '--cancel-label=Refuse', '--default-cancel', f'--timeout={ASK_SECONDS}',
+                               '--width=640', '--icon=dialog-warning'],
+                              stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                              timeout=ASK_SECONDS + MARGIN)
+        return done.returncode == 0  # Allow; Refuse is 1, no answer 5
+    except Exception:  # noqa: BLE001 (no zenity, out of time, anything: Refuse)
+        return False
+    finally:
+        if left:
+            signal.alarm(left)
+
+
+def stops_container(args):
+    """Whether `docker|podman <args>` stops a container: `stop`, `kill`, `restart`, `pause`, `rm -f`, as `container <verb>`
+    too, and `compose <verb>`."""
+    rest = after_options(args, DOCKER_VALUES)
+    if rest[:1] == ['compose']:
+        return stops_compose(rest[1:])
+    rest = rest[1:] if rest[:1] == ['container'] else rest
+    verb, more = (rest[0], rest[1:]) if rest else ('', [])
+    if {'--help', '-h'} & set(more):
+        return False
+    return verb in CONTAINER_STOPS or verb in ('rm', 'remove') and any(re.fullmatch(r'-[a-zA-Z]*f[a-zA-Z]*|--force', w) for w in more)
+
+
+def stops_compose(args):
+    """Whether `docker compose <args>` stops its containers: `down`, `stop`, `kill`, `restart`, `rm`, `pause`."""
+    rest = after_options(args, COMPOSE_VALUES)
+    return bool(rest) and rest[0] in COMPOSE_STOPS and not {'--help', '-h'} & set(rest)
+
+
+def closes_tmux(args):
+    """Whether `tmux <args>` closes a session, window or pane (`kill-*`, `killp`, `respawn-pane -k`), in any of its commands."""
+    rest = after_options(args, {'-L', '-S', '-f', '-c', '-T'})
+    return (any(re.fullmatch(r'kill(?:-[\w-]+|p|w)', w) for w in rest)
+            or any(re.fullmatch(r'respawn(?:-pane|-window|p|w)', w) for w in rest) and '-k' in rest)
+
+
+def closes_screen(args):
+    """Whether `screen <args>` tells a session to quit or kill a window (`screen -S x -X quit`)."""
+    at = next((i for i, a in enumerate(args) if re.fullmatch(r'-[A-Za-z]*X[A-Za-z]*', a)), None)
+    return at is not None and any(a in ('quit', 'kill') for a in args[at + 1:])
+
+
+def after_options(args, values):
+    """`args` from the first word that is no option on (`values`: the options that take the next word)."""
+    i = 0
+    while i < len(args) and re.match(r'-.', args[i]) and args[i] != '--':
+        i += 2 if args[i] in values else 1
+    return args[i + 1:] if args[i:i + 1] == ['--'] else args[i:]
 
 
 def may_stop(text):

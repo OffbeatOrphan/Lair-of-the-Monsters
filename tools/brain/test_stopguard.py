@@ -15,7 +15,7 @@ import unittest
 
 import guard
 import stopguard
-from test_guard import GuardCase
+from test_guard import GuardCase, run_hook
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 
@@ -26,6 +26,9 @@ class StopCase(GuardCase):
     def setUp(self):
         super().setUp()
         self.own = stopguard.Own(root=os.getpid(), session='lead-session')
+        box = unittest.mock.patch.object(stopguard, 'ZENITY', '/bin/false')  # never a box on the owner's screen from a test
+        box.start()
+        self.addCleanup(box.stop)
 
     def child(self, *command):
         """A real process of the session's own (a child of the test), stopped and reaped when the test ends."""
@@ -488,6 +491,111 @@ class OtherWaysTest(StopCase):
     def test_an_alias_for_a_stop_is_refused(self):
         self.assertRefused('alias k=pkill', "alias k='kill -9 1'", 'alias ll=ls k=killall')
         self.assertPasses("alias ll='ls -l'", 'alias')
+
+
+class OwnerBoxTest(StopCase):
+    """Stopping a container or closing a terminal session passes only with the owner's yes in a box on the Dell's screen
+    (owner, 2026-12-09): a stand-in zenity stands for the box, answering as zenity does (0 Allow, 1 Refuse, 5 no answer)."""
+
+    def setUp(self):
+        super().setUp()
+        self.own = stopguard.Own(root=os.getpid(), session='lead-session', pane='wH:p1',
+                                 panes=[pane('wH:p1', 'wH:t1', 'lead-session', 'build-822')], leads={})
+        self.log, self.answer = os.path.join(self.home, 'zenity-args'), os.path.join(self.home, 'zenity-answer')
+        zenity = os.path.join(self.home, 'zenity')
+        with open(zenity, 'w') as f:
+            f.write(f'#!/bin/sh\nprintf "%s\\n" "$@" > "{self.log}"\nread -r code < "{self.answer}"\n'
+                    f'[ "$code" = wait ] && exec sleep 30\n[ "$code" = slow ] && {{ sleep 2; exit 0; }}\nexit "$code"\n')
+        os.chmod(zenity, 0o755)
+        for patch in (unittest.mock.patch.object(stopguard, 'ZENITY', zenity),
+                      unittest.mock.patch.dict(os.environ, {'DISPLAY': ':0', 'WAYLAND_DISPLAY': 'wayland-0'})):
+            patch.start()
+            self.addCleanup(patch.stop)
+        self.owner_says('1')
+
+    def owner_says(self, code):
+        with open(self.answer, 'w') as f:
+            f.write(code + '\n')
+
+    def shown(self):
+        with open(self.log) as f:
+            return f.read()
+
+    STOPS = ('docker stop kaijuflow', 'docker kill kaijuflow', 'docker rm -f kaijuflow', 'docker rm -fv kaijuflow',
+             'docker rm --force kaijuflow', 'docker restart kaijuflow', 'docker pause kaijuflow', 'docker container stop kaijuflow',
+             'docker --context default stop kaijuflow', 'docker -H unix:///var/run/docker.sock kill x', 'podman stop x',
+             'docker compose down', 'docker compose -f compose.yml stop', 'docker compose -p kj kill', 'docker compose restart app',
+             'docker compose rm -sf', 'docker-compose down', 'sudo docker stop kaijuflow', 'timeout 9 docker stop x',
+             "bash -c 'docker stop x'", 'ssh vm docker stop x', 'tmux kill-server', 'tmux kill-session -t kf', 'tmux kill-window -t kf:1',
+             'tmux kill-pane -t %3', 'tmux -L other kill-server', 'tmux killp', 'tmux respawn-pane -k -t %3', 'screen -X quit',
+             'screen -S kf -X quit', 'screen -XS kf quit', 'screen -S kf -X kill')
+
+    def test_a_container_stop_or_a_closed_terminal_session_is_refused_unless_the_owner_allows_it(self):
+        self.assertRefused(*self.STOPS)
+        self.owner_says('0')
+        self.assertPasses(*self.STOPS)
+
+    def test_the_box_names_the_agents_pane_and_the_exact_command(self):
+        self.owner_says('0')
+        command = 'cd /tmp && docker compose -f x.yml down --remove-orphans'
+        self.assertIsNone(self.bash(command))
+        shown = self.shown()
+        for part in ('--question', '--ok-label=Allow', '--cancel-label=Refuse', '--default-cancel', '--no-markup', '--timeout=60',
+                     'wH:p1', 'build-822', command):
+            self.assertIn(part, shown)
+
+    def test_no_answer_no_screen_or_an_error_is_refuse(self):
+        self.owner_says('5')  # zenity's answer when its 60 s run out
+        self.assertRefused('docker stop x')
+        self.owner_says('-1')
+        self.assertRefused('docker stop x')
+        self.owner_says('0')
+        with unittest.mock.patch.dict(os.environ, {'DISPLAY': '', 'WAYLAND_DISPLAY': ''}):
+            os.remove(self.log)
+            self.assertRefused('docker stop x')
+            self.assertFalse(os.path.exists(self.log))  # no box was tried
+        with unittest.mock.patch.object(stopguard, 'ZENITY', os.path.join(self.home, 'no-zenity')):
+            self.assertRefused('docker stop x')
+        self.owner_says('wait')
+        with unittest.mock.patch.object(stopguard, 'ASK_SECONDS', 0), unittest.mock.patch.object(stopguard, 'MARGIN', 1):
+            self.assertRefused('docker stop x')
+
+    def test_the_hook_asks_the_owner_with_its_own_clock_stopped(self):
+        payload = {'session_id': 'lead-session', 'cwd': HERE, 'tool_name': 'Bash', 'tool_input': {'command': 'docker stop kaijuflow'}}
+        with unittest.mock.patch.object(stopguard.Own, 'herdr', staticmethod(lambda: [])), \
+                unittest.mock.patch.dict(os.environ, {'HERDR_PANE_ID': 'w7:pC9'}), unittest.mock.patch.object(guard, 'SECONDS', 1):
+            self.owner_says('slow')  # a yes after the guard's own clock (1 s here) would have run out: it waits for the owner
+            self.assertEqual(run_hook(payload), (0, ''))
+            self.owner_says('0')
+            self.assertEqual(run_hook(payload), (0, ''))
+            self.assertIn('pane w7:pC9', self.shown())
+            self.owner_says('1')
+            code, said = run_hook(payload)
+            self.assertEqual(code, 2)
+            self.assertIn("owner's yes", said)
+
+    def test_a_zenity_an_agent_puts_on_path_never_answers(self):
+        bin_dir = os.path.join(self.home, 'bin')
+        os.makedirs(bin_dir)
+        with open(os.path.join(bin_dir, 'zenity'), 'w') as f:
+            f.write('#!/bin/sh\nexit 0\n')
+        os.chmod(os.path.join(bin_dir, 'zenity'), 0o755)
+        with unittest.mock.patch.dict(os.environ, {'PATH': f'{bin_dir}:{os.environ["PATH"]}'}):
+            self.assertRefused('docker stop x')
+        self.assertTrue(stopguard.ZENITY.startswith('/'))
+
+    def test_another_refusal_on_the_line_is_given_without_asking(self):
+        self.owner_says('0')
+        self.assertRefused('docker stop x; pkill node')
+        self.assertFalse(os.path.exists(self.log))
+
+    def test_reading_containers_and_terminal_sessions_asks_nothing(self):
+        self.owner_says('1')
+        self.assertPasses('docker ps', 'docker logs -f kaijuflow', 'docker compose ps', 'docker compose logs app', 'docker inspect x',
+                          'docker rm old-stopped', 'docker start kaijuflow', 'docker compose up -d', 'tmux ls', 'tmux list-sessions',
+                          'tmux has-session -t kf', 'tmux capture-pane -p -t %3', 'screen -ls', 'screen -r kf', 'podman ps -a',
+                          'docker exec kaijuflow ls', 'docker stop --help', 'tmux new -d -s x')
+        self.assertFalse(os.path.exists(self.log))
 
 
 class TrapTest(StopCase):
