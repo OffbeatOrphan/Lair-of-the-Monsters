@@ -15,9 +15,10 @@ import { captureLogs } from './capture-logs.ts';
 const saved = configData.healthChecks;
 after(() => { configData.healthChecks = saved; });
 
-/** The Play-time check of an NZB of these files, and the bodies the news server sent meanwhile. */
-async function check(files: F[], episodePattern?: string) {
-  const { url, provider, state } = await nzbWithNews(files);
+/** The Play-time check of an NZB of these files, and the bodies the news server sent meanwhile. `bodyDelayMs`: every
+ *  BODY answered this late. */
+async function check(files: F[], episodePattern?: string, bodyDelayMs?: number) {
+  const { url, provider, state } = await nzbWithNews(files, { bodyDelayMs });
   configData.healthChecks = { ...saved, providers: [provider] } as typeof saved;
   let result: Awaited<ReturnType<typeof checkSource>> | undefined;
   await captureLogs(async () => { result = await checkSource({ nzbUrl: url, title: 'Film.2026.1080p.BluRay.H264-GRP', indexerName: 'Parity', episodePattern }); });
@@ -74,4 +75,13 @@ test("a pack of loose episodes gives the asked episode's length", async () => {
     plain('Show.S01E02.1080p.WEB.H264-GRP.mkv', mkvHead(2700)),
   ], buildEpisodePattern(1, 2));
   assert.equal(result.videoLength, 2700);
+});
+
+test('a length read with no answer in 3 s is given up: the check answers without it', async () => {
+  const at = Date.now();
+  const { result } = await check([plain('Film.mkv', mkvHead(7290))], undefined, 60_000);
+  const ms = Date.now() - at;
+  assert.equal(result.status, 'verified', result.message);
+  assert.equal(result.videoLength, undefined);
+  assert.ok(ms >= 2900 && ms < 6000, `the check took ${ms} ms: the read is given 3 s`);
 });

@@ -22,7 +22,7 @@ import type { HealthCheckResult, HealthCheckOptions } from './types.js';
 import { downloadAndParseNzb, CircuitChangedError } from './nzbParser.js';
 import { extractFilename, isVideoFile, videoFilesOf, isCompressedArchive, containerTypeOf, videosInArchive, postedBytes } from './fileClassifier.js';
 import { findFirstArchivePart, selectMultiPartSamples, collectAllArchiveSegments, listsWholeRelease } from './archiveGrouper.js';
-import { NntpConnectionPool } from './nntpConnection.js';
+import { NntpConnectionPool, closeGracefully, connectToUsenet } from './nntpConnection.js';
 import { videoLengthOf, videoLengthInArchive } from './videoLength.js';
 import { noteFirstArticle } from '../archive/unscramble.js';
 import { checkArticlesMultiProvider } from './articleChecker.js';
@@ -77,26 +77,54 @@ function readOrder(providers: UsenetProvider[]): UsenetProvider[] {
   return [...providers.filter(p => p.enabled && p.type === 'pool'), ...providers.filter(p => p.enabled && p.type !== 'pool')];
 }
 
+/** The most a plain video's length read may take before the check goes on without it (#745): the slowest read measured
+ *  with three Sources checked at once, 3.0 s (the middle one 0.14 s). A read cut off closes its connection politely,
+ *  its slot under the cap kept until the server has seen it go. */
+export const LENGTH_READ_MOST_MS = 3000;
+
 /**
- * A plain video's length from its first article: each provider in turn until one sends it. Undefined when none does
- * or its bytes do not give it (the samples still say whether the article is there).
+ * A plain video's length from its first article: each provider in turn until one sends it, within LENGTH_READ_MOST_MS.
+ * Undefined when none does in time or its bytes do not give it (the samples still say whether the article is there).
  */
 async function readPlainVideoLength(messageId: string, providers: UsenetProvider[], pool?: NntpConnectionPool): Promise<number | undefined> {
-  for (const provider of readOrder(providers)) {
-    let socket: net.Socket | tls.TLSSocket | undefined;
-    try {
-      if (pool) socket = await pool.acquire(provider);
-      const data = await downloadArchiveHeader([messageId], {
-        host: provider.host, port: provider.port, useTLS: provider.useTLS, username: provider.username, password: provider.password,
-      }, undefined, socket);
-      // Released only after a clean read: a failed one may leave partial data on the connection.
-      if (socket && pool) { pool.release(provider, socket); socket = undefined; }
-      return videoLengthOf(data);
-    } catch {
-      if (socket) { try { socket.destroy(); } catch {} }
+  let socket: net.Socket | tls.TLSSocket | undefined;
+  let cutOff = false;
+  const read = async (): Promise<number | undefined> => {
+    for (const provider of readOrder(providers)) {
+      if (cutOff) return undefined;
+      const server = { host: provider.host, port: provider.port, useTLS: provider.useTLS, username: provider.username, password: provider.password };
+      try {
+        // The pool's connection, or without a pool one of its own, closed after the read.
+        const got = pool ? await pool.acquire(provider) : await connectToUsenet(server);
+        // Cut off while it waited for a connection under the cap: the connection goes back unused.
+        if (cutOff) { if (pool) pool.release(provider, got); else closeGracefully(got); return undefined; }
+        socket = got;
+        const data = await downloadArchiveHeader([messageId], server, undefined, socket);
+        // Given back only after a clean read: a failed one may leave partial data on the connection.
+        if (pool) pool.release(provider, socket); else closeGracefully(socket);
+        socket = undefined;
+        return videoLengthOf(data);
+      } catch {
+        if (socket) { try { socket.destroy(); } catch {} socket = undefined; }
+      }
     }
+    return undefined;
+  };
+  let timer: NodeJS.Timeout | undefined;
+  const late = new Promise<undefined>(resolve => {
+    timer = setTimeout(() => {
+      cutOff = true;
+      const under = socket;
+      socket = undefined;
+      if (under) closeGracefully(under);
+      resolve(undefined);
+    }, LENGTH_READ_MOST_MS);
+  });
+  try {
+    return await Promise.race([read(), late]);
+  } finally {
+    clearTimeout(timer);
   }
-  return undefined;
 }
 
 async function checkNzb(
