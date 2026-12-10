@@ -17,7 +17,8 @@ but the upstream guard and `npm run check:brain` read (ONLY_THE_RULES_CHECK_READ
 
 A test that passed on the same files (kf_results.py, #793: a branch's commit that is the merge's files, or
 an earlier kf-merge's) is not run again, nor are its packages installed: its kept answer is said instead
-(KF_RESULTS=0 runs every test). What each test printed is kept until the next kf-merge, in LOGS. The guard refuses the other ways onto main
+(KF_RESULTS=0 runs every test). Its runs are labelled `merging #<pr>` (KF_RUN_LABEL, read by kf-suite-lock and kf-remote-test), so
+that every slot running one says which pull request it merges. What each test printed is kept until the next kf-merge, in LOGS. The guard refuses the other ways onto main
 (mainguard.py).
 """
 import concurrent.futures
@@ -125,8 +126,8 @@ def tests_for(base, commit):
     return tuple(t for t in TESTS if t != 'test:integration') if (says.returncode, says.stdout.strip()) == (0, b'no') else TESTS
 
 
-def failed(test, commit, folder):
-    """Runs one test in `folder`, on `commit`: why it does not count as passed, or None."""
+def failed(test, commit, folder, pr):
+    """Runs one test of pull request `pr` in `folder`, on `commit`: why it does not count as passed, or None."""
     log = os.path.join(LOGS, test.replace(':', '-') + '.log')
     said = kf_results.answer(folder, f'npm run {test}')
     if said:
@@ -138,7 +139,8 @@ def failed(test, commit, folder):
         ui = [] if test in RULES_ONLY else [('npm --prefix ui ci', ['npm', '--prefix', 'ui', 'ci'])]  # the rules check reads no UI
         for what, command in (('npm ci', ['npm', 'ci']), *ui,
                               (f'npm run {test}', [os.path.join(HERE, 'kf-suite-lock'), f'npm run {test}'])):
-            code = subprocess.run(command, cwd=folder, stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT).returncode
+            code = subprocess.run(command, cwd=folder, stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT,
+                                  env=dict(os.environ, KF_RUN_LABEL=f'merging #{pr}')).returncode
             if code:
                 return f"{what} failed (exit {code}; {log})"
     if git('rev-parse', 'HEAD', cwd=folder) != commit or git('status', '--porcelain', cwd=folder):
@@ -165,7 +167,7 @@ def merge(pr):
         shutil.rmtree(LOGS, ignore_errors=True)
         os.makedirs(LOGS)
         with concurrent.futures.ThreadPoolExecutor(len(tests)) as pool:
-            why = [w for w in pool.map(lambda test: failed(test, commit, folders[test]), tests) if w]
+            why = [w for w in pool.map(lambda test: failed(test, commit, folders[test], pr), tests) if w]
         if why:
             raise NotMerged('; '.join(why))
         now = ready(pr)['headRefOid']

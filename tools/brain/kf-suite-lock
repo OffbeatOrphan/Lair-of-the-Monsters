@@ -14,6 +14,8 @@
 # result and output kept by the files it tested (kf_results.py, beside this file); a later run of the same files and
 # command reads a kept pass instead of running: one line, a `read` line in the log, exit 0. A fail always runs again;
 # KF_RESULTS=0 runs it anyway (and keeps that result too).
+# A run's label (KF_RUN_LABEL, e.g. kf-merge's `merging #<pr>`) goes after its folder in the log and into its scope's
+# description; kf-remote-test reads it too. A run without one looks as before.
 # ~/.local/bin/kf-suite-lock is a link to this file in the main checkout.
 set -u
 case "${1:-}" in
@@ -48,7 +50,7 @@ avail_mb() { awk '/MemAvailable/ {print int($2/1024)}' /proc/meminfo; }
 logline() { # command start slot waited took code busy memory oom peak where tested: one tab-separated line in the log
   local line=${1//$'\n'/; }; line=${line//$'\t'/ }; shift
   printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' \
-    "$(date -u -d "@$1" +%FT%TZ)" "$2" "$3" "$4" "$5" "$6" "$7" "$8" "$PWD" "$line" "$9" "${10}" "${11}" >> "$log"
+    "$(date -u -d "@$1" +%FT%TZ)" "$2" "$3" "$4" "$5" "$6" "$7" "$8" "$PWD${KF_RUN_LABEL:+ ($KF_RUN_LABEL)}" "$line" "$9" "${10}" "${11}" >> "$log"
 }
 
 # The remote slots (#773, point 0): the test machine's five slots (`kf-remote-test`, outside the repo), tried first,
@@ -145,7 +147,7 @@ here() { # command out: the run in a slot here, waiting for one
           done ) {fd}>&- &
         sampler=$!
         tested=$(commit)
-        run "$2" systemd-run --user --scope -q --unit="$unit" -p MemoryMax=6G -p MemorySwapMax=0 bash -o pipefail -c "$1"
+        run "$2" systemd-run --user --scope -q --unit="$unit" ${KF_RUN_LABEL:+"--description=$KF_RUN_LABEL: $1"} -p MemoryMax=6G -p MemorySwapMax=0 bash -o pipefail -c "$1"
         [ "$(commit)" = "$tested" ] || tested="${tested%+dirty}+dirty"
         [ $rc -ne 141 ] || echo "kf-suite-lock: 141: the pipe closed before the command ended (| head?), so its result is unknown" >&2
         kill "$sampler" 2>/dev/null; wait "$sampler" 2>/dev/null
