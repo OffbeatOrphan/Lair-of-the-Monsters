@@ -1,8 +1,7 @@
 // The hunt (walk.ts) and a Source clearly too short (#745): a Source more than 5% under the title's length on TMDB, with another
 // Source checked beside it more than 5% longer, goes last: after every other Source of the list, never marked dead,
 // played when nothing else plays. Copies within 5% of each other are the same cut and keep their order; a lone short
-// Source plays, the backups not asked first; an unknown length never moves a Source down; nothing waits for a length:
-// a Source is judged on the lengths known when it is found healthy (#745 point 5). The adapter's side (the length read, TMDB's number in
+// Source plays, the backup indexers not asked first; an unknown length never moves a Source down. The adapter's side (the length read, TMDB's number in
 // the play context) is tested through a press in tests/integration/short-file-last.mjs.
 // Run: node --import tsx --test tests/unit/walk-short-last.test.ts
 import { test } from 'node:test';
@@ -27,8 +26,8 @@ test('a short Source with a longer one checked beside it is played only after th
   assert.deepEqual(kinds(w.start()), ['grab 0', 'grab 1', 'grab 2']);
   const decisions: WalkDecision[] = [];
   const on = (ds: WalkDecision[]) => { decisions.push(...ds); return kinds(ds); };
-  assert.deepEqual(on(healthy(w, 1, FULL)), [], 'it waits for the Source above it, as always');
-  assert.deepEqual(on(healthy(w, 0, SHORT)), ['last 0', 'prepare 1'], 'a longer one known beside it: it goes last');
+  assert.deepEqual(on(healthy(w, 0, SHORT)), [], 'a Source under the title waits for the lengths of those checked beside it');
+  assert.deepEqual(on(healthy(w, 1, FULL)), ['last 0', 'prepare 1'], 'a longer one beside it: it goes last');
   assert.deepEqual(on(healthy(w, 2, FULL)), []);
   assert.deepEqual(on(w.on({ type: 'prepareFailed', index: 1, badSource: true })), ['markDead 1', 'prepare 2']);
   assert.deepEqual(on(w.on({ type: 'prepareFailed', index: 2, badSource: false })), ['prepare 0'], 'nothing else plays: it plays');
@@ -62,9 +61,9 @@ test('a short Source goes after the rest of the list too, and leaves its place t
 test('three Sources within 5% of each other, all over 5% under TMDB, play in their normal order', () => {
   const w = walk(3);
   w.start();
+  assert.deepEqual(kinds(healthy(w, 0, SHORT)), []);
   assert.deepEqual(kinds(healthy(w, 1, SHORT + 120)), []);
-  assert.deepEqual(kinds(healthy(w, 2, SHORT - 60)), []);
-  assert.deepEqual(kinds(healthy(w, 0, SHORT)), ['prepare 0'], 'the same cut: the first plays');
+  assert.deepEqual(kinds(healthy(w, 2, SHORT - 60)), ['prepare 0'], 'the same cut: the first plays');
 });
 
 test('a lone short Source plays', () => {
@@ -80,19 +79,12 @@ test('an unknown length never moves a Source down', () => {
   assert.deepEqual(kinds(healthy(w, 0)), ['prepare 0'], 'no length read: it plays in its place');
 });
 
-test('a Source under TMDB never waits for the lengths beside it: with none known longer, it plays at once', () => {
-  const w = walk(3);
-  w.start();
-  w.on({ type: 'grabbed', index: 1 });
-  assert.deepEqual(kinds(healthy(w, 0, SHORT)), ['prepare 0'], '#2 still checked, #3 still grabbed: not waited for');
-});
-
 test('a Source the checks beside it could not measure plays in its place', () => {
   const w = walk(3);
   w.start();
-  healthy(w, 1);
-  w.on({ type: 'checked', index: 2, verdict: 'error' });
-  assert.deepEqual(kinds(healthy(w, 0, SHORT)), ['prepare 0']);
+  assert.deepEqual(kinds(healthy(w, 0, SHORT)), []);
+  assert.deepEqual(kinds(healthy(w, 1)), []);
+  assert.deepEqual(kinds(w.on({ type: 'checked', index: 2, verdict: 'error' })), ['prepare 0']);
 });
 
 test('a Source within 5% of TMDB plays at once, whatever is checked beside it', () => {
@@ -127,13 +119,38 @@ test('a set found short after Unscramble with nothing longer beside it plays', (
   assert.equal(w.goesLast(0, SHORT), false);
 });
 
+test("a Source under TMDB waiting for the lengths beside it does not hold back a Gemini below it", () => {
+  const w = new Walk({ size: 2, inFlight: 2, isDead: () => false, indexersOf: () => ['NinjaCentral'], hits: new Map(), length: TMDB, isGemini: () => true });
+  w.start();
+  assert.deepEqual(kinds(healthy(w, 0, SHORT)), [], 'it waits for the length of the one beside it');
+  assert.deepEqual(kinds(healthy(w, 1, FULL)), ['last 0', 'prepare 1']);
+});
+
 test('a Source that went last counts as skipped above the one played', () => {
   const w = walk(2);
   w.start();
-  healthy(w, 1, FULL);
-  assert.deepEqual(kinds(healthy(w, 0, SHORT)), ['last 0', 'prepare 1']);
+  healthy(w, 0, SHORT);
+  assert.deepEqual(kinds(healthy(w, 1, FULL)), ['last 0', 'prepare 1']);
   assert.deepEqual(kinds(w.on({ type: 'prepared', index: 1, videoPath: '/movies/m/f.mkv' })), ['settle 1']);
   assert.equal(w.skippedAbove(1), 1);
+});
+
+test('a Source under TMDB waits only for the Sources in flight beside it when it was found healthy, never for their replacements', () => {
+  // Every copy the same cut, TMDB's number over 5% above it (the review's case B): the others' grabs fail one by one.
+  const w = walk(10);
+  assert.deepEqual(kinds(w.start()), ['grab 0', 'grab 1', 'grab 2']);
+  assert.deepEqual(kinds(healthy(w, 0, SHORT)), [], 'it waits for #2 and #3, in flight beside it');
+  assert.deepEqual(kinds(w.on({ type: 'grabFailed', index: 1, badSource: true, refused: [] })), ['markDead 1', 'grab 3'], '#3 still in flight');
+  assert.deepEqual(kinds(w.on({ type: 'grabFailed', index: 2, badSource: true, refused: [] })), ['markDead 2', 'grab 4', 'prepare 0'],
+    'the ones beside it answered: it plays, not waiting for #4 and #5, which replaced them');
+});
+
+test('a Source found healthy before the others were grabbed waits for them only until they answer or are slow', () => {
+  const w = walk(3);
+  w.start();
+  assert.deepEqual(kinds(healthy(w, 0, SHORT)), []);
+  assert.deepEqual(kinds(w.on({ type: 'slow', index: 1 })), []);
+  assert.deepEqual(kinds(w.on({ type: 'slow', index: 2 })), ['prepare 0']);
 });
 
 test('a short Source left alone plays at once: the backup indexers are not asked first', () => {
