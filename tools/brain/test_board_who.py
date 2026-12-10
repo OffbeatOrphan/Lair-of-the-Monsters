@@ -9,6 +9,7 @@ import os
 import re
 import types
 import unittest
+import unittest.mock
 
 import board_agents
 import board_asks as ba
@@ -224,6 +225,22 @@ class StuckPrs(unittest.TestCase):
             commit['statusCheckRollup']['state'] = 'PENDING'
             self.assertIn('lists GitHub is running its checks again.', Board([SPEC], prs=[node]).fixes())
         self.assertIn('checkRuns(first:50,filterBy:{checkType:ALL})', ba.graphql('o/r'))
+
+    def test_a_check_suite_the_token_cannot_read_is_left_out(self):
+        """GitHub answers null for a suite a fine-grained token may not read (with an error beside the data)."""
+        node = self.pr(mergeable='MERGEABLE')
+        node['commits']['nodes'][0]['commit'] = {'statusCheckRollup': {'state': 'FAILURE'}, 'checkSuites': {'nodes': [None, None]}}
+        self.assertIn('its checks failed', Board([SPEC], prs=[node]).fixes())
+
+    def test_gh_exiting_1_with_data_and_errors_still_gives_the_data(self):
+        answer = json.dumps({'data': {'asks': {}}, 'errors': [{'message': 'Resource not accessible by personal access token'}]})
+        done = types.SimpleNamespace(returncode=1, stdout=answer, stderr='gh: Resource not accessible by personal access token')
+        with unittest.mock.patch.object(sb.subprocess, 'run', return_value=done):
+            self.assertEqual(json.loads(sb.gh(['api', 'graphql']))['data'], {'asks': {}})
+        done = types.SimpleNamespace(returncode=1, stdout='', stderr='gh: HTTP 401')
+        with unittest.mock.patch.object(sb.subprocess, 'run', return_value=done):
+            with self.assertRaises(sb.GhError):
+                sb.gh(['api', 'graphql'])
 
     def test_the_same_check_of_another_workflow_run_is_no_rerun(self):
         node = self.pr(mergeable='MERGEABLE')

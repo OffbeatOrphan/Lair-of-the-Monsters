@@ -967,12 +967,13 @@ class YearlessMatchTest(unittest.TestCase):
         self.assertEqual(got['answer'], 'yes', got['facts'])
 
 
-def made_episode_play(case, label, imdb, other_names, lines, kept=()):
+def made_episode_play(case, label, imdb, other_names, lines, kept=(), aired=None):
     """An evidence folder of an episode's play that had nothing to play: KaijuFlow's search line naming the title's
-    other names (`other_names`, as the title lookup tagged them), its stand-in `lines` and `kept` answers."""
+    other names (`other_names`, as the title lookup tagged them), its stand-in `lines` and `kept` answers; `aired` the
+    draw's air date."""
     ev, failure = made_play(case, label, lines, kept)
     m = re.match(r'^(.*) S(\d+)E(\d+)$', label)
-    meta = dict(ev.meta, title=['series', f'{imdb}:{int(m.group(2))}:{int(m.group(3))}', label, 'popular-episode', None])
+    meta = dict(ev.meta, title=['series', f'{imdb}:{int(m.group(2))}:{int(m.group(3))}', label, 'popular-episode', aired])
     with open(os.path.join(ev.folder, 'evidence.json'), 'w') as f:
         json.dump(meta, f)
     with open(os.path.join(ev.folder, 'steps.jsonl'), 'w') as f:
@@ -1043,6 +1044,222 @@ class PostedUnderNativeNameTest(unittest.TestCase):
         got = asked_native(ev, f, {'nc': rss()}, seen)
         self.assertEqual((got['answer'], seen), ('no', []), got['facts'])
 
+
+SHOW = 'KaijuFlow Ward S01E02'
+SHOW_Q = 'cat=5000&extended=1&q=KaijuFlow Ward S01E02&t=search'
+SHOW_ID_Q = 'ep=2&extended=1&imdbid=0412002&season=1&t=tvsearch'
+SHORT = [{'name': 'Ward', 'from': 'tvdb', 'ask': 'short'}]
+
+
+def ward_play(case, answers, lines=None, other_names=(), aired=None):
+    """A made play of KaijuFlow Ward S01E02 that had nothing to play: `answers` {query: body} kept, each sent to the
+    stand-in as a RECORD line (or `lines`)."""
+    lines = [record('nc', q) for q in answers] if lines is None else lines
+    return made_episode_play(case, SHOW, 'tt0412002', list(other_names), lines,
+                             [('nc', 'api ' + q, body) for q, body in answers.items()], aired)
+
+
+class IndexerAnswerNamesEpisodeTest(unittest.TestCase):
+    """#829: does an item in the play's kept indexer answers name the drawn episode of the drawn show (the quick
+    check's title rule): yes names it; no needs every search answered and kept, and each indexer's search for the
+    episode itself read whole; else can't tell."""
+
+    def ask(self, ev, f):
+        return clues.run('indexer-answer-names-episode', ev, f)
+
+    def test_an_item_naming_the_episode_is_yes(self):
+        got = self.ask(*ward_play(self, {SHOW_Q: rss('KaijuFlow.Ward.S01E02.1080p.WEB-DL-GRP', 'Other.Show.S01E02-X')}))
+        self.assertEqual(got['answer'], 'yes', got['facts'])
+        self.assertIn('nc, cat=5000&q=KaijuFlow Ward S01E02&t=search: KaijuFlow.Ward.S01E02.1080p.WEB-DL-GRP', got['facts'])
+
+    def test_only_other_episodes_and_other_shows_in_whole_answers_is_no(self):
+        junk = rss('KaijuFlow.Ward.S01E03-X', 'KaijuFlow.Ward.1900s.S01E05.WEBRip-X', 'Other.Show.S01E02-X',
+                   'This.Ward.Has.KaijuFlow.Million.S01E02-X')
+        got = self.ask(*ward_play(self, {SHOW_Q: junk, SHOW_ID_Q: rss()}))
+        self.assertEqual(got['answer'], 'no', got['facts'])
+        self.assertEqual(got['facts'][-1], 'no item of the 2 kept answers names KaijuFlow Ward S01E02')
+
+    def test_a_namesake_with_the_episodes_marker_cannot_tell(self):
+        # Casualty.1900s.S01E02 by words is Show.CA.S01E02: the rule tells them apart by name only (#843)
+        for name in ('KaijuFlow.Ward.1900s.S01E02.WEBRip-X', 'Almost.Done.S01E02.1080p.WEB.h264-KaijuFlow.Ward'):
+            with self.subTest(name=name):
+                got = self.ask(*ward_play(self, {SHOW_Q: rss(name), SHOW_ID_Q: rss()}))
+                self.assertEqual(got['answer'], "can't tell", got['facts'])
+
+    def test_a_search_read_whole_over_its_pages_is_whole(self):
+        q2 = 'cat=5000&extended=1&offset=100&q=KaijuFlow Ward S01E02&t=search'
+        first = rss(*[f'Other.Show.S01E{n:02d}-X' for n in range(1, 101)], total=150)
+        got = self.ask(*ward_play(self, {SHOW_Q: first, q2: rss(*[f'Other.Show.S02E{n:02d}-X' for n in range(1, 51)], total=150)}))
+        self.assertEqual(got['answer'], 'no', got['facts'])
+
+    def test_a_pack_of_its_season_may_hold_it_so_cannot_tell(self):
+        # a namesake's packs (Doctors.S01, Casebook episode-not-on-indexers-namesake-packs) look the same by name (#843)
+        got = self.ask(*ward_play(self, {SHOW_Q: rss('KaijuFlow.Ward.S01.1080p.BluRay-GRP'), SHOW_ID_Q: rss()}))
+        self.assertEqual(got['answer'], "can't tell", got['facts'])
+        self.assertIn('nc, cat=5000&q=KaijuFlow Ward S01E02&t=search: KaijuFlow.Ward.S01.1080p.BluRay-GRP is a pack of season '
+                      '1, which may hold it', got['facts'])
+
+    def test_an_item_with_the_name_and_the_episode_that_the_title_rule_turns_away_cannot_tell(self):
+        # the rule is Search Flow's own: a real episode it turns away is a miss of Codename: Kaiju's, not the indexers' (#843)
+        got = self.ask(*ward_play(self, {SHOW_Q: rss('KaijuFlow.Ward.CA.S01E02.DVDRip-GRP'), SHOW_ID_Q: rss()}))
+        self.assertEqual(got['answer'], "can't tell", got['facts'])
+        self.assertIn('nc, cat=5000&q=KaijuFlow Ward S01E02&t=search: KaijuFlow.Ward.CA.S01E02.DVDRip-GRP holds the name and '
+                      "S01E02, but the check's title rule turns it away", got['facts'])
+
+    def test_a_partly_read_answer_beside_a_whole_episode_search_cannot_tell(self):
+        season_q = 'cat=5000&extended=1&q=KaijuFlow Ward S01&t=search'
+        for answers in ({SHOW_ID_Q: rss(), SHOW_Q: rss('Other.Show.S01E01-X', total=140)},
+                        {SHOW_ID_Q: rss(), SHOW_Q: rss(), season_q: rss('Other.Show.S01E01-X', total=300)}):
+            with self.subTest(answers=list(answers)):
+                got = self.ask(*ward_play(self, answers))
+                self.assertEqual(got['answer'], "can't tell", got['facts'])
+
+    def test_a_full_page_with_no_total_may_be_cut_so_cannot_tell(self):
+        page = rss(*[f'Other.Show.S01E{n:02d}-X' for n in range(1, 101)]).replace(b'<newznab:response offset="0" total="100" />', b'')
+        got = self.ask(*ward_play(self, {SHOW_ID_Q: rss(), SHOW_Q: page}))
+        self.assertEqual(got['answer'], "can't tell", got['facts'])
+
+    def test_a_search_met_by_a_limit_or_refused_cannot_tell(self):
+        for line in (f'LIMIT_REACHED indexer=nc at=2026-12-10T01:00:00Z status=429 api {SHOW_Q} from=172.18.0.3 t=1',
+                     f'REFUSED nc api {SHOW_Q} (token leads to another host) from=172.18.0.3 t=1'):
+            with self.subTest(line=line[:8]):
+                got = self.ask(*ward_play(self, {SHOW_ID_Q: rss()}, lines=[record('nc', SHOW_ID_Q), line]))
+                self.assertEqual(got['answer'], "can't tell", got['facts'])
+
+    def test_a_play_that_wrote_no_line_of_its_other_names_cannot_tell(self):
+        ev, f = made_episode_play(self, SHOW, 'tt0412002', [], [record('nc', SHOW_Q)], [('nc', 'api ' + SHOW_Q, rss())])
+        with open(os.path.join(ev.folder, 'steps.jsonl'), 'w') as fh:  # a build before other_names
+            fh.write(json.dumps({'step': 'search', 'ms': 0, 'ok': True, 'title': 'KaijuFlow Ward'}) + '\n')
+        got = self.ask(evidence.read(ev.folder), f)
+        self.assertEqual(got['answer'], "can't tell", got['facts'])
+
+    def test_an_item_under_the_shows_own_name_is_yes_even_with_its_other_names_unknown(self):
+        ev, f = made_episode_play(self, SHOW, 'tt0412002', [], [record('nc', SHOW_Q)],
+                                  [('nc', 'api ' + SHOW_Q, rss('KaijuFlow.Ward.S01E02.720p-GRP'))])
+        with open(os.path.join(ev.folder, 'steps.jsonl'), 'w') as fh:
+            fh.write(json.dumps({'step': 'search', 'ms': 0, 'ok': True, 'title': 'KaijuFlow Ward'}) + '\n')
+        got = self.ask(evidence.read(ev.folder), f)
+        self.assertEqual(got['answer'], 'yes', got['facts'])
+
+    def test_its_air_date_names_it(self):
+        got = self.ask(*ward_play(self, {SHOW_Q: rss('KaijuFlow.Ward.2024.03.14.720p.HDTV-GRP')}, aired='2024-03-14'))
+        self.assertEqual(got['answer'], 'yes', got['facts'])
+
+    def test_a_name_the_play_searched_by_names_it(self):
+        got = self.ask(*ward_play(self, {SHOW_Q: rss('Ward.S01E02.720p.HDTV-GRP')}, other_names=SHORT))
+        self.assertEqual(got['answer'], 'yes', got['facts'])
+
+    def test_an_answer_not_kept_or_not_given_cannot_tell(self):
+        for lines in ([record('nc', SHOW_Q), record('nc', SHOW_ID_Q)], [record('nc', SHOW_Q), f'MISS nc api {SHOW_ID_Q} from=1 t=1']):
+            with self.subTest(lines=lines[1][:6]):
+                got = self.ask(*ward_play(self, {SHOW_Q: rss()}, lines=lines))
+                self.assertEqual(got['answer'], "can't tell", got['facts'])
+
+    def test_an_indexer_whose_episode_search_was_not_read_whole_cannot_tell(self):
+        season_q = 'cat=5000&extended=1&q=KaijuFlow Ward S01&t=search'
+        for answers in ({season_q: rss('Other.Show.S01E01-X')}, {SHOW_Q: rss('Other.Show.S01E01-X', total=140)}):
+            with self.subTest(answers=list(answers)):
+                got = self.ask(*ward_play(self, answers))
+                self.assertEqual(got['answer'], "can't tell", got['facts'])
+
+    def test_a_film_is_not_asked_about(self):
+        q = 'cat=2000&extended=1&q=Film Name 2023&t=search'
+        got = self.ask(*made_play(self, 'Film Name', [record('nc', q)], [('nc', 'api ' + q, rss())]))
+        self.assertEqual(got['answer'], "can't tell", got['facts'])
+
+
+class PlaySearchesTest(unittest.TestCase):
+    def test_a_search_met_by_a_limit_or_refused_is_one_with_no_answer(self):
+        lines = [f'LIMIT_REACHED indexer=nc at=2026-12-10T01:00:00Z status=429 api {SHOW_Q} from=172.18.0.3 t=1',
+                 f'REFUSED ds api {SHOW_ID_Q} (token leads to another host) from=172.18.0.3 t=1']
+        ev, _ = ward_play(self, {}, lines=lines)
+        self.assertEqual([(slug, p.get('q') or p.get('imdbid'), status) for slug, p, status in clues.play_searches(ev)],
+                         [('nc', 'KaijuFlow Ward S01E02', None), ('ds', '0412002', None)])
+
+    def test_a_replayed_answers_wait_is_not_read_as_part_of_its_request(self):
+        ev, _ = ward_play(self, {}, lines=[f'HIT nc api {SHOW_Q} wait_ms=0 from=172.18.0.3 t=1'])
+        self.assertEqual(clues.play_searches(ev), [('nc', {'cat': '5000', 'extended': '1', 'q': 'KaijuFlow Ward S01E02',
+                                                          't': 'search'}, 200)])
+
+
+def asked_short(ev, failure, answers, seen=None):
+    """The Clue short-name-episode-search on a made play, each indexer answering {query: body} from `answers` {slug: ...}."""
+    def search(slug, params):
+        if seen is not None:
+            seen.append((slug, params))
+        return (200, answers[slug].get(params['q'], rss())) if slug in answers else None
+    return clues.run_live_search('short-name-episode-search', ev, failure, search)
+
+
+class ShortNameEpisodeSearchTest(unittest.TestCase):
+    """#829: TVDB's short name is asked by Search Flow only with the air date; this asks it live with the episode's
+    marker and with its season, on the indexers the play asked: yes when that finds the episode the play's own answers
+    did not hold."""
+    RIGHT = 'Ward.S01E02.720p.HDTV.x264-GRP'
+
+    def test_the_episode_under_the_short_name_is_yes(self):
+        ev, f = ward_play(self, {SHOW_Q: rss()}, other_names=SHORT)
+        seen = []
+        got = asked_short(ev, f, {'nc': {'Ward S01E02': rss(self.RIGHT)}}, seen)
+        self.assertEqual(got['answer'], 'yes', got['facts'])
+        self.assertEqual(seen, [('nc', {'t': 'search', 'q': q, 'extended': '1', 'limit': '100'})
+                                for q in ('Ward S01E02', 'Ward S01')])
+        self.assertIn(f'nc: {self.RIGHT} (category Movies, 5040; 1.0 GB)', [x.replace('2000', '5040') for x in got['facts']])
+
+    def test_only_other_shows_and_episodes_is_no(self):
+        ev, f = ward_play(self, {SHOW_Q: rss()}, other_names=SHORT)
+        got = asked_short(ev, f, {'nc': {'Ward S01': rss('Ward.S01E03.720p-GRP', 'Dead.End.S01E06.Wait.Time.Ward-X')}})
+        self.assertEqual(got['answer'], 'no', got['facts'])
+
+    def test_a_title_with_no_short_name_is_not_searched(self):
+        ev, f = ward_play(self, {SHOW_Q: rss()}, other_names=[{'name': 'Ward Again', 'from': 'tmdb', 'ask': 'asked'}])
+        seen = []
+        got = asked_short(ev, f, {'nc': {}}, seen)
+        self.assertEqual((got['answer'], seen), ('no', []), got['facts'])
+
+    def test_a_release_the_plays_own_answers_held_is_not_counted(self):
+        ev, f = ward_play(self, {SHOW_Q: rss(self.RIGHT)}, other_names=SHORT)
+        got = asked_short(ev, f, {'nc': {'Ward S01E02': rss(self.RIGHT)}})
+        self.assertEqual(got['answer'], 'no', got['facts'])
+
+    def test_an_indexer_that_does_not_answer_cannot_tell(self):
+        ev, f = ward_play(self, {SHOW_Q: rss()}, other_names=SHORT)
+        got = asked_short(ev, f, {})
+        self.assertEqual(got['answer'], "can't tell", got['facts'])
+
+    def test_an_answer_read_only_in_part_cannot_tell(self):
+        ev, f = ward_play(self, {SHOW_Q: rss()}, other_names=SHORT)
+        got = asked_short(ev, f, {'nc': {'Ward S01': rss('Other.S01E01-X', total=300)}})
+        self.assertEqual(got['answer'], "can't tell", got['facts'])
+
+    def test_a_film_is_not_asked_about(self):
+        q = 'cat=2000&extended=1&q=Film Name 2023&t=search'
+        ev, f = made_play(self, 'Film Name', [record('nc', q)], [('nc', 'api ' + q, rss())])
+        seen = []
+        got = asked_short(ev, f, {'nc': {}}, seen)
+        self.assertEqual((got['answer'], seen), ("can't tell", []), got['facts'])
+
+
+TWENTY_TWO = os.path.join(HERE, 'fixtures', '2026-12-10-quick-check-case', '05-this-hour-has-22-minutes-s01e04')
+SHORT_ANSWERS = os.path.join(HERE, 'fixtures', '2026-12-10-quick-check-case', 'short-name-answers')
+
+
+class ShortNameOnRealAnswersTest(unittest.TestCase):
+    """short-name-episode-search's cause-absent capture (#843): the 22 Minutes play, its live searches answered by the
+    indexers' real answers to the same queries, asked by hand on 2026-12-10 (with cat=5000: see the fixture's README)."""
+
+    def test_the_real_answers_hold_no_22_minutes_episode(self):
+        ev = evidence.read(TWENTY_TWO)
+        seen = []
+
+        def search(slug, params):
+            seen.append((slug, params['q']))
+            with open(os.path.join(SHORT_ANSWERS, f"{slug}-{params['q'].replace(' ', '_')}.xml"), 'rb') as f:
+                return 200, f.read()
+        got = clues.run_live_search('short-name-episode-search', ev, diagnosis.failures(ev)[0], search)
+        self.assertEqual(got['answer'], 'no', got['facts'])
+        self.assertEqual(sorted(seen), sorted((s, q) for s in ('drunkenslug', 'ninjacentral')
+                                              for q in ('22 Minutes S01E04', '22 Minutes S01')))
 
 class LiveSearchAfterACheckTest(unittest.TestCase):
     def test_a_check_stopped_by_an_indexers_limit_sends_no_live_search(self):

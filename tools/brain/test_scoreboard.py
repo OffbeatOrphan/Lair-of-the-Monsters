@@ -122,8 +122,8 @@ class ByCauseTest(unittest.TestCase):
         self.assertEqual((summary['counts']['unexplained'], summary['counts']['solved']), (1, 0))
 
     def test_an_entry_with_no_confirming_test_solves_nothing(self):
-        # its recipe was taken out on the owner's yes: only suspected
-        summary = self.solved_later('episode-not-on-indexers-namesake-packs')
+        # its recipe's Clue (search-year-differs-from-id) is not built: only suspected
+        summary = self.solved_later('ghost-in-the-shell-no-sources')
         self.assertEqual(summary['counts']['unexplained'], 1)
 
     def test_failures_per_check_over_time_by_cause(self):

@@ -101,15 +101,17 @@ def kept_pass(tree, command):
     return got if got and got['code'] == '0' else None
 
 
-def answer(folder, command, commit=None):
+def answer(folder, command, commit=None, files=None, why='the same files'):
     """The line that answers `command` in `folder` (or on its repo's `commit`) from a kept pass, with a `read` line left in
-    suite-runs.log; else None."""
+    suite-runs.log; else None.
+    `files` is the tree whose pass answers when it is not the folder's own: cleancopy.py's (#824), once it found that every
+    file the test reads is the same there; `why` says so in the line."""
     if os.environ.get('KF_RESULTS', '1') == '0':
         return None
     now = (commit, git(folder, 'rev-parse', f'{commit}^{{tree}}')) if commit else tested(folder)
     if not (now and now[1]):
         return None
-    got = kept_pass(now[1], command)
+    got = kept_pass(files or now[1], command)
     if not got:
         return None
     one_line = command.replace('\n', '; ').replace('\t', ' ')
@@ -121,7 +123,7 @@ def answer(folder, command, commit=None):
     output = (f"its output: {got['output']}" if os.path.exists(got['output'])
               else f'its output copy was deleted after {KEEP_OUTPUT_DAYS} days')
     return (f"{key(command)} passed on {got['commit'][:7]} at {got['start']} {WHERE.get(got['where'], got['where'])}, "
-            f"in {got['took']} s; {output} (the same files, so not run again; KF_RESULTS=0 runs it)")
+            f"in {got['took']} s; {output} ({why}, so not run again; KF_RESULTS=0 runs it)")
 
 
 def prune():
