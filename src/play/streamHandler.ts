@@ -31,6 +31,7 @@ import { keepAlive } from './keepAlive.js';
 import { ProxyCircuitAbortError } from '../proxy.js';
 import { resolveBaseUrl } from '../utils/urlHelpers.js';
 import { tuningInt } from '../config/tuning.js';
+import { lookUpOdd, TITLE_LOOKUP_CAP_MS } from '../lookups/nameLookup.js';
 import type { StreamData, RegenerationCandidate, RegenerationGroup, ReleaseSource } from './types.js';
 
 const pipelineAsync = promisify(pipeline);
@@ -905,11 +906,23 @@ export async function handleStream(
     // This request's time is up before the next Source starts: start it, so it is warming while the
     // player follows the self-redirect, which resumes at this Source (ci).
     if (keep.timeUp() && !req.socket.destroyed) {
-      if (!isPreparing(candidate, play)) {
+      // An unsure odd name is not started before its lookup (#746): the resumed request looks it up first.
+      if (!isPreparing(candidate, play) && candidate.nameCheck !== 'unsure') {
         getOrCreateStream(candidate, play, { verbose, walk }).catch(() => {});
       }
       selfRedirect(i);
       return;
+    }
+
+    // An odd name still unsure is looked up before it is tried, however it is reached: the clicked entry, the walk
+    // down the list after it, the Play entry's fall-through (#746). Another title's is skipped, never grabbed.
+    if (candidate.nameCheck === 'unsure' && play?.flow && play.imdbId) {
+      const answer = await lookUpOdd(candidate.title, play.flow, play.imdbId, { capMs: TITLE_LOOKUP_CAP_MS });
+      if (req.socket.destroyed) return;
+      if (answer.verdict === 'another') {
+        console.log(`\u23ED\uFE0F Skipped [${i + 1}/${maxCandidates}]: its name is another title's, "${answer.other}" (${answer.service}) — ${candidate.title}`);
+        continue;
+      }
     }
 
     try {

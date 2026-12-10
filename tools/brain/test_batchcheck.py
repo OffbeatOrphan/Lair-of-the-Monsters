@@ -203,6 +203,16 @@ class AskTest(Case):
         self.assertEqual(self.run_tool('ask'), 2)
         self.assertIsNone(batchcheck.newest(self.batches))
 
+    def test_a_pr_whose_checks_the_key_may_not_read_is_named_and_the_others_are_asked(self):  # #810: ask failed whole
+        for private in (True, False):
+            with self.subTest(private=private):
+                self.hub.private = private
+                self.change(1, title='Search asks once', checks=[] if private else test_needscheck.PASSED)
+                self.change(2, title='Old tests', checks=test_needscheck.REFUSED)
+                for argv in ((), ('--with', 2)):
+                    self.assertEqual(self.in_batch(self.ask(*argv)), [1])
+                    self.assertIn('- Old tests (PR #2): this key may not read its check results on GitHub', self.out.splitlines())
+
     def test_a_draft_is_named_and_left_out_unless_the_lead_adds_it(self):
         self.change(1)
         self.change(2, isDraft=True)

@@ -9,8 +9,8 @@ The files are the tested commit's tree (`git rev-parse <commit>^{tree}`): a merg
 branch's tested commit is the same test. With the command (the integration suites named sorted) it is the key.
 `keep` writes one line per result (pass or fail, when, where, which commit, how long) and moves the run's output there,
 gzipped. `read` answers only from a pass, and only when the newest result of the key is one: a fail always runs again.
-It prints one line, leaves a `read` line in suite-runs.log (kf-suite-lock's log; kf-wait-agent counts it as a pass of the
-commit it names) and exits 0; else it exits 1. KF_RESULTS=0, or anything uncommitted in the folder, and it exits 1.
+It prints one line, leaves a `read` line in suite-runs.log (kf-suite-lock's log, its folder labelled by KF_RUN_LABEL as
+kf-suite-lock's lines are; kf-wait-agent counts it as a pass of the commit it names) and exits 0; else it exits 1. KF_RESULTS=0, or anything uncommitted in the folder, and it exits 1.
 kf-suite-lock keeps and reads only a suite known to need nothing but the commit (its ONLY_THE_COMMIT); kf-merge reads.
 
 Kept in RESULTS: a folder per tree, in it per command `<key>.tsv` (its results) and one `<key>-<start>-<pid>.gz` per run.
@@ -101,26 +101,29 @@ def kept_pass(tree, command):
     return got if got and got['code'] == '0' else None
 
 
-def answer(folder, command, commit=None):
+def answer(folder, command, commit=None, files=None, why='the same files'):
     """The line that answers `command` in `folder` (or on its repo's `commit`) from a kept pass, with a `read` line left in
-    suite-runs.log; else None."""
+    suite-runs.log; else None.
+    `files` is the tree whose pass answers when it is not the folder's own: cleancopy.py's (#824), once it found that every
+    file the test reads is the same there; `why` says so in the line."""
     if os.environ.get('KF_RESULTS', '1') == '0':
         return None
     now = (commit, git(folder, 'rev-parse', f'{commit}^{{tree}}')) if commit else tested(folder)
     if not (now and now[1]):
         return None
-    got = kept_pass(now[1], command)
+    got = kept_pass(files or now[1], command)
     if not got:
         return None
     one_line = command.replace('\n', '; ').replace('\t', ' ')
+    label = os.environ.get('KF_RUN_LABEL')  # after the folder, as kf-suite-lock's lines have it
     os.makedirs(STATE, exist_ok=True)
     with open(RUNS, 'a') as f:
-        f.write('\t'.join((iso(time.time()), 'read', '-', '-', '0', '-', '-', '0', os.path.abspath(folder), one_line, '?',
+        f.write('\t'.join((iso(time.time()), 'read', '-', '-', '0', '-', '-', '0', os.path.abspath(folder) + (f' ({label})' if label else ''), one_line, '?',
                            'read', now[0])) + '\n')
     output = (f"its output: {got['output']}" if os.path.exists(got['output'])
               else f'its output copy was deleted after {KEEP_OUTPUT_DAYS} days')
     return (f"{key(command)} passed on {got['commit'][:7]} at {got['start']} {WHERE.get(got['where'], got['where'])}, "
-            f"in {got['took']} s; {output} (the same files, so not run again; KF_RESULTS=0 runs it)")
+            f"in {got['took']} s; {output} ({why}, so not run again; KF_RESULTS=0 runs it)")
 
 
 def prune():

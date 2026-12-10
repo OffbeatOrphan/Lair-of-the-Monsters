@@ -10,10 +10,14 @@
 # which are installed again (npm ci, root and ui/, and Playwright's headless Chromium) only when package-lock.json,
 # ui/package-lock.json or the VM's Node changed since the slot's last whole install, or that install failed or was cut
 # off (~/slots/<slot>.installed is written only once all of it is done). The run's first line says which.
-# kf-remote-test --state: one line of numbers at once, for kf-suite-lock to tell whether the machine is busy (#773):
+# kf-remote-test --state: one line of numbers (then a line per labelled taken slot, below), at once, for kf-suite-lock
+# to tell whether the machine is busy (#773):
 #   slots=<free slots> vmcpus=<VM threads> vmload=<VM load, 1 min> vmmem=<MB available in the VM>
 #   hostload=<the ThinkPad's load, 1 min> hostmem=<MB available on the ThinkPad>
 # read in parallel from the VM and (as root, read-only) from the ThinkPad itself; 75 when either does not answer in 4 s.
+# Then a line for each taken slot whose run has a label: `<slot>: <label>` (kf-remote.lock: merging #827).
+# A run's label: KF_RUN_LABEL (kf-merge's `merging #<pr>`, through kf-suite-lock), shown in its first line, its scope's
+# description in the VM and --state. A run without one looks as before.
 # Reads at once share one read, its answer and exit (#813: the ThinkPad's sshd shuts out a computer that opens too many
 # connections at once); a read after them asks again.
 # The ThinkPad off or unreachable: one line on stderr and exit 75, so the caller runs the tests here instead. So too with
@@ -39,7 +43,7 @@ SSH=(ssh -i "$KEY" -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=5 -o
      -o ServerAliveCountMax=4 -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$HOME/.ssh/kf_vm_known_hosts" -p "$PORT")
 
 usage() { echo 'usage: kf-remote-test [--if-free] <commit-or-branch> -- <command>   (e.g. kf-remote-test origin/main -- npm run check)'
-          echo '       kf-remote-test --state   (free slots, load and memory, in one line)'
+          echo '       kf-remote-test --state   (free slots, load and memory in one line, then a line per labelled taken slot)'
           echo '       kf-remote-test --slots   (what each slot holds and what waits, a line each)'; }
 case "${1:-}" in -h|--help) usage; exit 0;; esac
 # No key here (a test's own HOME): nothing is asked. ssh would still connect and close before logging in, and a few dozen
@@ -62,13 +66,15 @@ if [ "${1:-}" = --state ] && [ $# -eq 1 ]; then
   flock -w $((ANSWER_S + 3)) 8 ||
     { echo "kf-remote-test: the test machine on the ThinkPad ($HOST) did not answer in ${ANSWER_S} s" >&2; exit 75; }
   if [ -s "$shared" ] && [ "$(stat -c '%i %.9Y' "$shared" 2>/dev/null)" != "$before" ]; then
-    { read -r code; read -r said; } < "$shared"
+    { read -r code; said=$(cat); } < "$shared"
     [ "$code" = 0 ] && { echo "$said"; exit 0; }
     echo "$said" >&2; exit 75
   fi
   t=$(mktemp -d); trap 'rm -rf "$t"' EXIT
-  timeout -k 1 "$ANSWER_S" "${SSH[@]}" "brain@$HOST" "n=0; for l in $SLOTS; do exec 9>>\"\$HOME/\$l\"; flock -n 9 && n=\$((n+1)); exec 9>&-; done
-    printf 'slots=%s vmcpus=%s vmload=%s vmmem=%s\n' \$n \$(nproc) \$(cut -d' ' -f1 /proc/loadavg) \$(awk '/MemAvailable/ {print int(\$2/1024)}' /proc/meminfo)" \
+  # A held slot's label file: the run's script below writes it, its path worked out the same way.
+  timeout -k 1 "$ANSWER_S" "${SSH[@]}" "brain@$HOST" "n=0; for l in $SLOTS; do exec 9>>\"\$HOME/\$l\"; if flock -n 9; then n=\$((n+1)); else held=\"\${held:-} \$l\"; fi; exec 9>&-; done
+    printf 'slots=%s vmcpus=%s vmload=%s vmmem=%s\n' \$n \$(nproc) \$(cut -d' ' -f1 /proc/loadavg) \$(awk '/MemAvailable/ {print int(\$2/1024)}' /proc/meminfo)
+    for l in \${held:-}; do f=\"\$HOME/slots/\${l#.}\"; f=\"\${f%.lock}.label\"; [ ! -s \"\$f\" ] || echo \"\${l#.}: \$(head -1 \"\$f\")\"; done" \
     >"$t/vm" 2>/dev/null </dev/null 8>&- &
   vm=$!
   timeout -k 1 "$ANSWER_S" ssh -i "$HOST_KEY" -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout="$ANSWER_S" \
@@ -80,7 +86,9 @@ if [ "${1:-}" = --state ] && [ $# -eq 1 ]; then
   if [ $a -ne 0 ] || [ $b -ne 0 ] || ! grep -q '^slots=' "$t/vm" || ! grep -q '^hostload=' "$t/host"; then
     code=75 said="kf-remote-test: the test machine on the ThinkPad ($HOST) did not answer in ${ANSWER_S} s"
   else
-    code=0 said="$(cat "$t/vm") $(cat "$t/host")"
+    code=0 said="$(head -1 "$t/vm") $(cat "$t/host")"
+    labels=$(tail -n +2 "$t/vm")
+    [ -z "$labels" ] || said+=$'\n'"$labels"
   fi
   printf '%s\n%s\n' "$code" "$said" > "$t/shared" && mv -f "$t/shared" "$shared"
   [ "$code" = 0 ] && { echo "$said"; exit 0; }
@@ -120,11 +128,11 @@ GIT_SSH_COMMAND="${SSH[*]}" git -C "$repo" push -q "ssh://brain@$HOST/home/brain
   { echo "kf-remote-test: could not send $sha to the VM" >&2; exit 75; }
 
 # Runs in the VM: $1 sha, $2 run id, $3 command, $4 slots, $5 1 for --if-free, $6 a run's memory limit, $7 its note for
-# --slots (start, sha, for whom, command).
+# --slots (start, sha, for whom, command), $8 its label.
 read -r -d '' REMOTE <<'EOF'
 set -u
 exec 4<&0   # the SSH channel: a background job's own stdin would be /dev/null
-sha=$1; id=$2; cmd=$3; slots=$4; iffree=$5; memory=$6; note=$7
+sha=$1; id=$2; cmd=$3; slots=$4; iffree=$5; memory=$6; note=$7; label=$8
 export NVM_DIR="$HOME/.nvm"; . "$NVM_DIR/nvm.sh" >/dev/null
 export PATH="$HOME/.local/bin:$PATH"
 waiting="$HOME/slots/waiting/$$"; now=
@@ -139,11 +147,13 @@ while :; do  # the first free slot; its lock stays held (fd 9) until this run an
   sleep 3
 done
 rm -f "$waiting"
-now="$HOME/slots/${l#.}"; now="${now%.lock}.now"  # what this slot holds, for --slots
-mkdir -p "$HOME/slots" && printf '%s\n' "$note" > "$now"
+# The slot's own checkout, kept between runs (#794), with its installed packages; beside it, while it is taken, what it
+# holds (for --slots) and its label (for --state; no label: no file). --state's and --slots' scripts work these paths
+# out the same way.
+dir="$HOME/slots/${l#.}"; dir=${dir%.lock}; installed="$dir.installed"; now="$dir.now"
+mkdir -p "$HOME/slots" && printf '%s\n' "$note" > "$now" &&
+  if [ -n "$label" ]; then printf '%s\n' "$label" > "$dir.label"; else rm -f "$dir.label"; fi
 systemd-run --user --scope -q -p MemoryMax="$memory" true || { echo "kf-remote-test: no scope for the run in the VM" >&2; exit 70; }
-# The slot's own checkout, kept between runs (#794), with its installed packages.
-dir="$HOME/slots/${l#.}"; dir=${dir%.lock}; installed="$dir.installed"
 { [ -d "$dir/.git" ] || { mkdir -p "$HOME/slots" && git init -q "$dir" && echo "$HOME/kf.git/objects" > "$dir/.git/objects/info/alternates"; }; } &&
   git -C "$dir" -c advice.detachedHead=false checkout -q -f --detach "$sha" || { echo "kf-remote-test: checkout of $sha failed in the VM" >&2; exit 70; }
 cd "$dir"
@@ -159,10 +169,10 @@ if [ -f package-lock.json ]; then
     install=1
 fi
 packages=$([ "$install" = 1 ] && echo 'packages installed again' || echo 'packages kept')
-echo "kf-remote-test: $(git log -1 --format='%h %s' | cut -c1-80) on $(hostname) (${l#.}), $(nproc) threads, $packages" >&2
+echo "kf-remote-test: ${label:+$label: }$(git log -1 --format='%h %s' | cut -c1-80) on $(hostname) (${l#.}), $(nproc) threads, $packages" >&2
 # The command and its package installs in a session of their own, so a dropped connection can stop them all:
 # stdin is the SSH channel, which ends when the caller goes away. Each run in its own memory scope, as kf-suite-lock's.
-setsid systemd-run --user --scope -q -p MemoryMax="$memory" -p MemorySwapMax=0 bash -c '
+setsid systemd-run --user --scope -q ${label:+"--description=$label: $cmd"} -p MemoryMax="$memory" -p MemorySwapMax=0 bash -c '
   set -o pipefail
   if [ "$2" = 1 ]; then
     rm -f "$3"  # written again only once all is installed: a failed or cut-off install is done again next time
@@ -187,7 +197,7 @@ trap 'kill "$keeper" 2>/dev/null' EXIT
 start=$(date +%s)
 who=${KF_RUN_FOR:-$(basename "$repo")}
 note=$(printf '%s\t%s\t%s\t%s' "$start" "$sha" "${who//[$'\t\n']/ }" "$(printf '%s' "$cmd" | tr '\t\n' ' ;')")
-"${SSH[@]}" "brain@$HOST" "bash -c $(printf '%q' "$REMOTE") kf-run $(printf '%q ' "$sha" "$id" "$cmd" "$SLOTS" "$iffree" "$RUN_MEMORY" "$note")" <&3
+"${SSH[@]}" "brain@$HOST" "bash -c $(printf '%q' "$REMOTE") kf-run $(printf '%q ' "$sha" "$id" "$cmd" "$SLOTS" "$iffree" "$RUN_MEMORY" "$note" "${KF_RUN_LABEL:-}")" <&3
 rc=$?
 [ $rc -eq 255 ] && echo "kf-remote-test: the connection to the VM was lost (exit 255); the result is unknown" >&2
 mkdir -p "$HOME/.local/share/kf-run"

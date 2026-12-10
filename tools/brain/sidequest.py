@@ -41,6 +41,7 @@ import board_who  # noqa: E402
 import everydayuse  # noqa: E402
 import kf_now  # noqa: E402
 import kf_state  # noqa: E402
+from prwatch import REFUSED  # noqa: E402
 from statusboard import Gatherer, GhError, gh  # noqa: E402
 
 LABEL = 'side-quest'
@@ -148,10 +149,7 @@ def board(run_gh=gh):
     return Gatherer(run_gh=run_gh, check_agent=board_agents.Checker(wait=True), docker=everydayuse.docker)()
 
 
-REFUSED = 'Resource not accessible by personal access token'  # GitHub, to a key that may not read what was asked
-
-
-class Unread:
+class RefusedChecks:
     """run_gh, noting the open PRs whose check results GitHub would not let this key read (`prs`, their numbers): it reads
     them only with `checks=read`, which the agents' fine-grained key cannot have (#810). Its GraphQL answer then has data
     beside errors, a null where a check suite was. A PR with no checks (no rollup) has such a suite too: it is not noted."""
@@ -272,7 +270,7 @@ def parser():
 
 def main(argv=None, run_gh=gh, gather=board, notes=kf_state.NOTES, cwd=None, session=kf_now.herdr_session):
     a = parser().parse_args(argv)
-    seen = Unread(run_gh)
+    seen = RefusedChecks(run_gh)
     try:
         print(save(a.number, a.left, run_gh, notes, cwd or os.getcwd()) if a.do == 'save' else
               pick(a.number, run_gh) if a.do == 'pick' else unpick(a.number, run_gh) if a.do == 'unpick' else

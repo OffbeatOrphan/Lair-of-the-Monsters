@@ -12,6 +12,9 @@ export interface PlayContext {
   /** The Play entry's session for this title: one per installation (manifest key), title and episode. Empty without an id. */
   sessionKey: string;
   type: string;
+  /** The title's IMDb id (an episode's show's): the name lookup at play knows the title asked for by it (#746). Absent
+   *  in a group saved by an older Version and in a tile's envelope: no lookup at play then. */
+  imdbId?: string;
   season?: number;
   episode?: number;
   /** Aired date (YYYY-MM-DD), for a daily show whose files are named by date. */
@@ -48,6 +51,7 @@ export function makePlayContext(title: {
   return {
     sessionKey: sessionKeyOf(manifestKey, type, imdbId, season, episode),
     type,
+    ...(imdbId ? { imdbId } : {}),
     ...(season !== undefined ? { season } : {}),
     ...(episode !== undefined ? { episode } : {}),
     ...(aired ? { aired } : {}),
