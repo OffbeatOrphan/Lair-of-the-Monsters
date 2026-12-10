@@ -1,6 +1,6 @@
 """Tests for ownerallow.py, the owner's Allow answers (owner, 2026-12-09), through guard.py's seam: an Allow lets that exact
-command through once, from that agent's session only, within 10 minutes; the allowance is believed only while the window's
-process that made it holds it. A made-up /proc stands for that process; the allowance place is a temporary folder.
+command through once, from that agent's session only, within 10 minutes; the Allow is believed only while the window's
+process that made it holds it. A made-up /proc stands for that process; the Allow place is a temporary folder.
 
     python3 -I -m unittest discover -s tools/brain -p 'test_ownerallow.py'
 """
@@ -31,7 +31,7 @@ class AllowCase(GuardCase):
 
     def setUp(self):
         super().setUp()
-        self.place = os.path.join(self.home, 'allowance-place')
+        self.place = os.path.join(self.home, 'allow-place')
         self.proc = os.path.join(self.home, 'proc')
         self.now = [1_800_000_000.0]
         for patch in (unittest.mock.patch.object(ownerallow, 'PLACE', self.place),
@@ -123,7 +123,7 @@ class AllowTest(AllowCase):
         self.assertIn("another session's program", self.bash('docker stop x; pkill node'))
         self.assertEqual(len(os.listdir(os.path.join(self.place, 'allowed'))), 1)  # not used up
 
-    def test_a_command_with_nothing_to_ask_leaves_the_allowance(self):
+    def test_a_command_with_nothing_to_ask_leaves_the_allow(self):
         self.allow(command='ls')
         self.assertIsNone(self.bash('ls'))
         self.assertEqual(len(os.listdir(os.path.join(self.place, 'allowed'))), 1)
@@ -136,7 +136,7 @@ class AllowTest(AllowCase):
 
 
 class MadeByTheWindowTest(AllowCase):
-    """An allowance is believed only while the window's process that made it holds it: started by systemd, not by an agent."""
+    """An Allow is believed only while the window's process that made it holds it: started by systemd, not by an agent."""
 
     def test_not_once_its_window_is_gone(self):
         self.allow()
@@ -188,18 +188,18 @@ class MadeByTheWindowTest(AllowCase):
     def test_not_once_the_allow_is_changed_after_the_owners_click(self):
         path = self.allow()
         with open(path) as f:
-            allowance = json.load(f)
+            allow = json.load(f)
         with open(path, 'w') as f:  # the same file, so the window still holds it
-            json.dump({**allowance, 'command': 'docker stop codename-kaiju'}, f)
+            json.dump({**allow, 'command': 'docker stop codename-kaiju'}, f)
         self.assertAsks('docker stop codename-kaiju')
 
     def test_not_once_the_allow_is_changed_to_another_request_sealed_to_match(self):
         path = self.allow()
         other = self.request(command='docker stop codename-kaiju')
         with open(path) as f:
-            allowance = json.load(f)
+            allow = json.load(f)
         with open(path, 'w') as f:
-            json.dump({**allowance, **other, 'request': other['id']}, f)
+            json.dump({**allow, **other, 'request': other['id']}, f)
         self.assertAsks('docker stop codename-kaiju')
 
     def test_not_from_a_copy_of_the_window_outside_this_repo(self):
@@ -236,7 +236,7 @@ class BoundToWhereItRunsTest(AllowCase):
 
 
 class AgentsCannotWriteItTest(AllowCase):
-    """The allowance place is written by the window's process only: an agent's write to it is refused, in any tool."""
+    """The Allow place is written by the window's process only: an agent's write to it is refused, in any tool."""
 
     def setUp(self):
         super().setUp()

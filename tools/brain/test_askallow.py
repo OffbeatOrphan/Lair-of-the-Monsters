@@ -1,6 +1,6 @@
 """Tests for askallow.py: `kf-ask-allow`, which asks the owner about a command the guard refused for their yes, and the
 owner's window (owner, 2026-12-09). Stand-ins for systemd-run, docker, notify-send, zenity and herdr; a temporary home,
-so the allowance place and the log are never the real ones.
+so the Allow place and the log are never the real ones.
 
     python3 -I -m unittest discover -s tools/brain -p 'test_askallow.py'
 """
@@ -52,7 +52,7 @@ class AskCase(GuardCase):
                       unittest.mock.patch.object(askallow, 'TMUX', os.path.join(self.bin, 'tmux')),
                       unittest.mock.patch.object(askallow, 'PROC', self.proc),
                       unittest.mock.patch.object(askallow, 'caller', lambda: self.caller[0]),
-                      unittest.mock.patch.object(ownerallow, 'PLACE', os.path.join(self.home, 'allowance-place')),
+                      unittest.mock.patch.object(ownerallow, 'PLACE', os.path.join(self.home, 'allow-place')),
                       unittest.mock.patch.object(ownerallow, 'LOG', os.path.join(self.home, 'ask-allow.log')),
                       unittest.mock.patch.object(stopguard.Own, 'herdr', staticmethod(lambda: self.panes)),
                       unittest.mock.patch.dict(os.environ, {'CLAUDE_CODE_SESSION_ID': 'agent-session', 'HERDR_PANE_ID': 'w1:p1',
@@ -121,7 +121,7 @@ class AskCase(GuardCase):
         with open(path) as f:
             return f.read().splitlines()
 
-    def allowances(self):
+    def allows(self):
         folder = ownerallow.place('allowed')
         return sorted(os.listdir(folder)) if os.path.isdir(folder) else []
 
@@ -433,13 +433,13 @@ class WindowTest(AskCase):
         self.assertEqual(self.sent(), ['From the owner: Allow (docker stop kaijuflow-test). Run that exact command again now: it '
                                        'passes once, within 10 minutes.'])
         self.assertEqual(self.events(), ['asked', 'allowed', 'not used'])  # held for 10 minutes, then taken away
-        self.assertEqual(self.allowances(), [])
+        self.assertEqual(self.allows(), [])
         self.assertEqual(self.requests(), [])
 
-    def test_while_the_window_holds_the_allowance_it_is_there_and_once_used_the_window_ends(self):
+    def test_while_the_window_holds_the_allow_it_is_there_and_once_used_the_window_ends(self):
         seen = []
-        self.ticks = [(self.clock[0] + 60, lambda: seen.append(self.allowances())),
-                      (self.clock[0] + 120, lambda: os.remove(ownerallow.place('allowed', self.allowances()[0])))]
+        self.ticks = [(self.clock[0] + 60, lambda: seen.append(self.allows())),
+                      (self.clock[0] + 120, lambda: os.remove(ownerallow.place('allowed', self.allows()[0])))]
         self.window()
         self.assertEqual(seen, [[self.request['id'] + '.json']])
         self.assertEqual(self.events(), ['asked', 'allowed'])  # the guard logs its use
@@ -449,13 +449,13 @@ class WindowTest(AskCase):
         seen = []
 
         def look():
-            [name] = self.allowances()
+            [name] = self.allows()
             path = os.path.realpath(ownerallow.place('allowed', name))
             seen.append(any(os.path.realpath(os.path.join('/proc/self/fd', fd)) == path for fd in os.listdir('/proc/self/fd')))
         self.ticks = [(self.clock[0] + 60, look)]
         self.window()
         self.assertEqual(seen, [True])
-        self.assertEqual(self.allowances(), [])
+        self.assertEqual(self.allows(), [])
 
     def test_a_request_changed_after_it_was_asked_is_not_shown(self):
         path = ownerallow.place('asks', self.request['id'] + '.json')
@@ -463,12 +463,12 @@ class WindowTest(AskCase):
             json.dump({**self.request, 'command': 'docker stop codename-kaiju'}, f)
         self.window()
         self.assertFalse(os.path.exists(self.shown))
-        self.assertEqual((self.allowances(), self.events()[-1]), ([], 'not shown'))
+        self.assertEqual((self.allows(), self.events()[-1]), ([], 'not shown'))
 
     def test_refuse_lets_nothing_through_and_tells_the_agent(self):
         self.owner('open', '1')
         self.window()
-        self.assertEqual(self.allowances(), [])
+        self.assertEqual(self.allows(), [])
         self.assertEqual(self.events(), ['asked', 'refused'])
         self.assertEqual(self.sent(), ['From the owner: Refuse (docker stop kaijuflow-test). Do not run it another way; carry on with '
                                        'other work.'])
@@ -478,7 +478,7 @@ class WindowTest(AskCase):
             with self.subTest(notice=notice, answer=answer):
                 self.owner(notice, answer)
                 self.window()
-                self.assertEqual(self.allowances(), [])
+                self.assertEqual(self.allows(), [])
                 self.assertEqual(self.events()[-1], 'no answer')
                 self.assertEqual(self.sent(), [])
 
@@ -486,14 +486,14 @@ class WindowTest(AskCase):
         self.owner('wait', '0')
         with unittest.mock.patch.object(askallow, 'NOTICE_SECONDS', 1):
             self.window()
-        self.assertEqual((self.allowances(), self.events()[-1]), ([], 'no answer'))
+        self.assertEqual((self.allows(), self.events()[-1]), ([], 'no answer'))
         with open(os.path.join(self.home, 'closed')) as f:
             self.assertIn('org.freedesktop.Notifications.CloseNotification', f.read())
 
     def test_suggest_another_way_sends_the_owners_words_to_the_agent_and_lets_nothing_through(self):
         self.owner('open', 'suggest', "Use the test copy's own stop instead, and tell your lead")
         self.window()
-        self.assertEqual(self.allowances(), [])
+        self.assertEqual(self.allows(), [])
         self.assertEqual(self.sent(), ["From the owner, instead of docker stop kaijuflow-test: Use the test copy's own stop instead, "
                                        'and tell your lead'])
         self.assertEqual(self.events(), ['asked', 'suggested'])
@@ -518,7 +518,7 @@ class WindowTest(AskCase):
     def test_suggest_with_no_words_lets_nothing_through(self):
         self.owner('open', 'suggest', '')
         self.window()
-        self.assertEqual((self.allowances(), self.sent(), self.events()[-1]), ([], [], 'no answer'))
+        self.assertEqual((self.allows(), self.sent(), self.events()[-1]), ([], [], 'no answer'))
 
 
 if __name__ == '__main__':

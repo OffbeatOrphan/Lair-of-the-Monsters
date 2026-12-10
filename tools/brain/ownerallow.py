@@ -190,10 +190,10 @@ def grant(request, pid=None):
     return path, held
 
 
-def held(allowance, path):
-    """Whether the window's process named in `allowance` (the file `path`) is there and holds it (see the docstring)."""
-    pid = allowance.get('pid')
-    if not isinstance(pid, int) or pid <= 1 or started(pid) != allowance.get('started'):
+def held(allow, path):
+    """Whether the window's process named in `allow` (the file `path`) is there and holds it (see the docstring)."""
+    pid = allow.get('pid')
+    if not isinstance(pid, int) or pid <= 1 or started(pid) != allow.get('started'):
         return False
     folder = os.path.join(PROC, str(pid))
     try:
@@ -208,7 +208,7 @@ def held(allowance, path):
     except OSError:
         return False
     request = window_request(words)
-    if not request or request != allowance.get('request') or not sealed(allowance) or not SYSTEM_PYTHON.fullmatch(exe):
+    if not request or request != allow.get('request') or not sealed(allow) or not SYSTEM_PYTHON.fullmatch(exe):
         return False
     if not any(line.split(':', 2)[-1].rsplit('/', 1)[-1] == UNIT.format(request) for line in groups.splitlines()):
         return False
@@ -273,17 +273,17 @@ def scripts():
 def use(session, command, cwd, env):
     """Whether an Allow lets `session` run `command` from `cwd` under the variables `env` now: if so it is used up (taken
     away) and logged."""
-    for path, allowance in files(place('allowed')):
-        if not (session and allowance.get('session') == session and allowance.get('command') == command
-                and allowance.get('cwd') == os.path.realpath(cwd) and allowance.get('env') == reach(env)):
+    for path, allow in files(place('allowed')):
+        if not (session and allow.get('session') == session and allow.get('command') == command
+                and allow.get('cwd') == os.path.realpath(cwd) and allow.get('env') == reach(env)):
             continue
-        made = allowance.get('made')
-        if not isinstance(made, (int, float)) or not 0 <= now() - made <= ALLOWED_SECONDS or not held(allowance, path):
+        made = allow.get('made')
+        if not isinstance(made, (int, float)) or not 0 <= now() - made <= ALLOWED_SECONDS or not held(allow, path):
             continue
         try:
             os.remove(path)  # the first to take it away has it: once
         except OSError:
             continue
-        log('used', **about(allowance))
+        log('used', **about(allow))
         return True
     return False

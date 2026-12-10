@@ -7,7 +7,7 @@ is only known when it runs, and names this. `kf-ask-allow`, run by the agent fro
 - sends nothing to the owner without a reason in plain words (at least three words, not the command again), nor for a
   command the guard lets through as it is or refuses whatever the owner says, nor for one already asked and still open;
 - judges the command as the guard does, as the asking session, and writes what it would affect (never the agent's words);
-- writes the request in the allowance place (ownerallow.py), logs it, has systemd start the owner's window (`askallow.py
+- writes the request in the Allow place (ownerallow.py), logs it, has systemd start the owner's window (`askallow.py
   window <request>`: outside every agent's session) and returns at once. The agent carries on with other work.
 The window shows the owner a notification on the Dell's screen; clicking it opens one window: who asks, what it wants to
 do in its own words, what this would affect, the exact command, and Allow, Refuse, Suggest another way... (window()).
@@ -299,7 +299,7 @@ def terminal(words, env, own):
 # --- the owner's window (systemd runs `askallow.py window <request>`, never an agent)
 
 def window(request_id):
-    """Shows the owner the request: a notification, then on its click one window. Allow: the allowance, held while it may be
+    """Shows the owner the request: a notification, then on its click one window. Allow: an Allow for it, held while it may be
     used (ownerallow.py); Refuse, or no answer: nothing passes; Suggest another way...: the owner's words go to the agent."""
     path = ownerallow.place('asks', ownerallow.file_name(request_id))
     try:
@@ -324,9 +324,9 @@ def window(request_id):
     try:
         answer, words = question(request) if notice(request) else ('no answer', '')
         if answer == 'allow':
-            allowance, holding = ownerallow.grant(request)
+            allow, holding = ownerallow.grant(request)
             with holding:  # held open: the guard believes the Allow only while this process holds it
-                hold(request, allowance, ALLOWED.format(short=short, minutes=stopguard.ALLOWED_MINUTES))
+                hold(request, allow, ALLOWED.format(short=short, minutes=stopguard.ALLOWED_MINUTES))
         elif answer == 'refuse':
             ownerallow.log('refused', **about)
             tell(request, REFUSED.format(short=short))
@@ -412,15 +412,15 @@ def question(request):
         return 'no answer', ''
 
 
-def hold(request, allowance, text):
-    """Keeps the allowance while it may be used, telling the agent meanwhile; then takes it away if it is still there."""
+def hold(request, allow, text):
+    """Keeps the Allow while it may be used, telling the agent meanwhile; then takes it away if it is still there."""
     end, told, next_try = ownerallow.now() + ownerallow.ALLOWED_SECONDS, False, 0
-    while ownerallow.now() < end and os.path.exists(allowance):
+    while ownerallow.now() < end and os.path.exists(allow):
         if told is False and ownerallow.now() >= next_try:
             told, next_try = tell_once(request, text), ownerallow.now() + TELL_EVERY
         sleep(HOLD_EVERY)
-    if os.path.exists(allowance):
-        os.remove(allowance)
+    if os.path.exists(allow):
+        os.remove(allow)
         ownerallow.log('not used', **ownerallow.about(request))
 
 
