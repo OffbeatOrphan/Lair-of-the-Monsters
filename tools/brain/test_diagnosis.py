@@ -762,6 +762,7 @@ class EntriesFrom287Test(unittest.TestCase):
         [f] = diagnosis.diagnose(GHOST)['failures']
         self.assertIn('film-posted-yearless-as-anime', [t['id'] for t in f['leads']])
 
+
 class SignsAcrossTheRenameTest(unittest.TestCase):
     """#830: #718 renamed the app in the check's words. A Casebook sign of a failure the check judges fits the why of a
     check folder written before the rename, and the why the check writes now (quickcheck.judge's own)."""
