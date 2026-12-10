@@ -93,8 +93,9 @@ export function parse7Zip(data: Buffer): ArchiveInfo {
  *
  * 7z stores its file catalog at the END of the archive. The start header
  * (first 32 bytes) contains NextHeaderOffset and NextHeaderSize which tell
- * us where the metadata lives. We calculate which NZB segments contain that
- * data and download them via NNTP.
+ * us where the metadata lives. The archive's last segment is read first, and
+ * the one before it when the end header or its packed data reach back there;
+ * the last 25 segments (at least) only when those give no answer (#803).
  *
  * @param startHeader - Already-downloaded first segment(s) containing 7z start header
  * @param allSegments - All segments of the archive file from the NZB
