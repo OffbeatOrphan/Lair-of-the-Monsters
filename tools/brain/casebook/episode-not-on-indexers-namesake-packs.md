@@ -11,6 +11,10 @@ match:
 confirm:
   - clue: indexer-answer-names-episode
     answer: no
+  - clue: short-name-episode-search
+    answer: no
+  - clue: posted-under-native-name
+    answer: no
 fix: "workaround: none; nothing to play is the right outcome when no indexer holds the episode, and #346's pack check blocks the namesake's packs as it should"
 seen:
   - check: 2026-12-03T184203Z-full-check
@@ -44,7 +48,7 @@ Neither indexer holds Doctors (2000) S01E35, and every ID search found nothing. 
 
 ## How it was proved
 
-Suspected only: no confirming test has run on it. Doctors S01E35 was looked into by hand: no item in the play's 17 kept indexer answers names the episode (Ruled out, below), and the Drill-down 2026-12-03T194940Z-drill-down ended the same way. Its Clue, `indexer-answer-names-episode`, reads those answers: does one name the episode (built in #829, after this case). Its fixture (`fixtures/2026-12-03-full-check-cases/01-doctors-s01e35`) keeps none of them, so the Clue can't tell there. The first recipe (pack-lacks-episode yes, check-passed-episode-not-in-pack no) was taken out: it reads only the Sources KaijuFlow tried, so a search that missed the episode would have passed it too.
+Suspected only: no confirming test has run on it. Doctors S01E35 was looked into by hand: no item in the play's 17 kept indexer answers names the episode (Ruled out, below), and the Drill-down 2026-12-03T194940Z-drill-down ended the same way. Its Clue, `indexer-answer-names-episode`, reads those answers: does one name the episode (built in #829, after this case). Its fixture (`fixtures/2026-12-03-full-check-cases/01-doctors-s01e35`) keeps none of them, so the Clue can't tell there. The recipe also needs the live searches by its short and native names to find nothing (#843). The first recipe (pack-lacks-episode yes, check-passed-episode-not-in-pack no) was taken out: it reads only the Sources KaijuFlow tried, so a search that missed the episode would have passed it too.
 Written up from Case log `nothing-to-play-indexer-page-7dacef7b` (the notes repo, `diagnosis/cases/nothing-to-play-indexer-page-7dacef7b/`).
 
 ## Ruled out
@@ -62,4 +66,4 @@ An indexer's cause gets a workaround, no ticket. There is none to give: the inde
 - 2026-12-03: written up from Case log `nothing-to-play-indexer-page-7dacef7b` (probable) by the diagnosing agent (#287).
 - 2026-12-03: proved by the Drill-down 2026-12-03T194940Z-drill-down, added to the Case log with `case repeat`.
 - 2026-12-06: its confirming recipe taken out on the owner's yes (the Beta retro, #595), so a look-alike is suspected, never found.
-- 2026-12-10: its recipe's Clue `indexer-answer-names-episode` built (#829): the recipe runs, on a play whose indexer answers were kept.
+- 2026-12-10: its recipe's Clue `indexer-answer-names-episode` built (#829). The owner went with the recommendation (#843): the recipe also needs the live searches by the show's TVDB short name and its native name to find nothing, so a show posted only under another name is never called the indexers'. It proves a case only after a check whose live searches ran.

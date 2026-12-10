@@ -295,7 +295,6 @@ RECIPE_CAPTURES = [
     ('check-misses-searched-short-name', FALLON, None, LION_KING, LION_4K4U),  # HDH fits the label's own name
     ('id-find-of-another-show', CASUALTY, None, FALLON, None),  # Fallon's was kept as sure
     ('check-misses-mis-encoded-native-name', KURULUS, None, CASUALTY, None),  # Casualty 1900s: no name mis-encoded
-    ('episode-not-on-indexers-namesake-packs', TWENTY_TWO, None, CLOSER_SAME, CLOSER_NTB),  # The Closer's search found it
 ]
 # A confirming recipe that runs but has no capture to rule it out yet (its Clue is in NO_ABSENT_CAPTURE_YET): (cause, the
 # capture it is proved on, its Source, a capture where it can only say can't tell, why none rules it out).
@@ -308,6 +307,9 @@ RECIPE_NO_ABSENT_CAPTURE_YET = [
 # A confirming recipe whose Clue is in NO_CAPTURE_YET: (cause, two captures where it can only say can't tell, why).
 RECIPE_NO_CAPTURE_YET = [
     ('posted-under-native-name', (HEAVENS, GHOST), 'its one Clue, posted-under-native-name, has no capture yet (NO_CAPTURE_YET)'),
+    ('episode-not-on-indexers-namesake-packs', (TWENTY_TWO, DOCTORS),
+     "its Clue short-name-episode-search has no capture yet (NO_CAPTURE_YET): no check has asked it live; "
+     'NotOnIndexersRecipeTest proves it on 22 Minutes with a no written in'),
 ]
 
 
@@ -734,6 +736,30 @@ class CluesOnRealCapturesTest(unittest.TestCase):
         self.assertEqual(runs, sorted([r[0] for r in RECIPE_CAPTURES] + [r[0] for r in RECIPE_NO_ABSENT_CAPTURE_YET]
                                       + [r[0] for r in RECIPE_NO_CAPTURE_YET]))
 
+
+
+
+class NotOnIndexersRecipeTest(unittest.TestCase):
+    """#843, the owner's pick on 2026-12-10 (the recommendation, on "idk"): "no indexer holds the episode" needs the
+    play's own answers, and the live searches by its short and native names, all to find nothing."""
+
+    def test_the_recipe_asks_all_three(self):
+        entry = next(e for e in diagnosis.load_index() if e['id'] == 'episode-not-on-indexers-namesake-packs')
+        self.assertEqual(entry['confirm'], [{'clue': 'indexer-answer-names-episode', 'answer': 'no'},
+                                            {'clue': 'short-name-episode-search', 'answer': 'no'},
+                                            {'clue': 'posted-under-native-name', 'answer': 'no'}])
+
+    def test_it_proves_22_minutes_once_the_short_name_search_found_nothing(self):
+        lead = dict(next(e for e in diagnosis.load_index() if e['id'] == 'episode-not-on-indexers-namesake-packs'),
+                    sign='*', sign_rules=1)
+        asked = edited_copy(self, TWENTY_TWO, files={'live.json': (
+            '"search-missed-yearless-release": {',
+            '"short-name-episode-search": {"answer": "no", "facts": ["no hit is This Hour Has 22 Minutes S01E04 under '
+            'its short name"]},\n   "search-missed-yearless-release": {')})
+        for folder, want in ((TWENTY_TWO, "can't tell"), (asked, 'proved')):
+            with self.subTest(capture=folder):
+                ev, f = failure_of(folder, None)
+                self.assertEqual(diagnosis.prove(lead, ev, f, clues.CLUES)['result'], want)
 
 
 class EntriesFrom287Test(unittest.TestCase):
