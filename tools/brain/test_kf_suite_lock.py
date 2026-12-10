@@ -6,6 +6,7 @@ here. The real command runs with stand-ins for systemd and for `kf-remote-test` 
 import glob
 import os
 import re
+import shutil
 import signal
 import subprocess
 import tempfile
@@ -16,11 +17,12 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 # Copy `systemd-run --user --scope` and `systemctl --user stop`: the command runs as this process, in a scope named by
 # --unit (here its own process group, written to ~/scopes/<unit>); stopping the scope sends every process in it SIGTERM
 # and returns once they are gone, and a scope that is not running is an error (5). Every systemctl call goes to
-# ~/systemctl-asked.
+# ~/systemctl-asked. With ~/scope-late, a scope starts 2 s late (~/scope-asked says it was asked for).
 SYSTEMD_RUN = '''#!/usr/bin/env bash
 unit=
 while [ "$1" != bash ]; do case $1 in --unit=*) unit=${1#--unit=};; esac; shift; done
 mkdir -p "$HOME/scopes"
+[ -e "$HOME/scope-late" ] && { touch "$HOME/scope-asked"; sleep 2; }
 exec setsid -w bash -c 'echo $$ > "$HOME/scopes/$0"; exec "$@"' "$unit" "$@"
 '''
 SYSTEMCTL = '''#!/usr/bin/env bash
@@ -29,6 +31,11 @@ echo "$*" >> "$HOME/systemctl-asked"
 pg=$(cat "$HOME/scopes/$3" 2>/dev/null) && kill -TERM -- "-$pg" 2>/dev/null ||
   { echo "Failed to stop $3: Unit $3 not loaded." >&2; exit 5; }
 while kill -0 -- "-$pg" 2>/dev/null; do sleep 0.1; done
+'''
+# Nothing in the journal; with ~/journal-late, it answers 2 s late (~/journal-asked says it was asked).
+JOURNALCTL = '''#!/bin/sh
+[ -e "$HOME/journal-late" ] && { touch "$HOME/journal-asked"; sleep 2; }
+exit 0
 '''
 # Copies the real one (~/.local/bin/kf-remote-test). `--state`: one line of numbers (free slots, the VM's threads, load
 # and memory available, the host's load and memory available), or 75 when the machine does not answer.
@@ -55,6 +62,14 @@ case $state in
   taken) echo "kf-remote-test: all the test machine's slots are taken" >&2; exit 73;;
   noci) echo "kf-remote-test: npm ci failed in the VM" >&2; exit 70;;
   lost) echo "ran there, then lost"; echo "kf-remote-test: the connection to the VM was lost (exit 255)" >&2; exit 255;;
+  long) # A run that goes on while its ssh channel is open: the real one's keeper feeds the channel, and its EXIT trap
+        # ends the keeper; the stand-in ssh ends once the channel's input ends, as the VM then stops the run.
+    exec 3< <(exec sleep 2147483647)
+    keeper=$!
+    trap 'kill "$keeper" 2>/dev/null' EXIT
+    echo $$ > "$HOME/remote-pid"
+    sh -c 'echo $$ > "$HOME/ssh-pid"; exec cat > /dev/null' <&3
+    exit $?;;
 esac
 echo "ran there: $3"
 cat "$HOME/remote-says" 2>/dev/null
@@ -73,7 +88,7 @@ class SuiteLock(unittest.TestCase):
                         **{f'GIT_{who}_{what}': 'test@example.invalid' for who in ('AUTHOR', 'COMMITTER') for what in ('NAME', 'EMAIL')})
         self.env.pop('KF_REMOTE', None)
         self.env['KF_RESULTS'] = '0'  # the same files run again and again here; the kept answers' own tests turn it on
-        for name, text in (('systemd-run', SYSTEMD_RUN), ('systemctl', SYSTEMCTL), ('journalctl', '#!/bin/sh\n'),
+        for name, text in (('systemd-run', SYSTEMD_RUN), ('systemctl', SYSTEMCTL), ('journalctl', JOURNALCTL),
                            ('kf-remote-test', REMOTE)):
             os.chmod(self.write(f'bin/{name}', text), 0o755)
         self.wt = f'{self.home}/code/wt'
@@ -345,21 +360,18 @@ class SuiteLock(unittest.TestCase):
             time.sleep(0.1)
         return False
 
-    def killed(self, command, sig, env=None):
-        """Starts the lock on `command`, sends it alone `sig` once its scope runs; its exit code once its run is gone."""
+    def killed(self, command, sig, env=None, by_name=False):
+        """Starts the lock on `command`, sends `sig` once its scope runs: to the lock alone, or `by_name` to every process
+        with its command line, as `pkill -f` does; its exit code once its run is gone."""
         for old in glob.glob(f'{self.home}/scopes/*'):
             os.remove(old)
-        # Its own process group, so that whatever it leaves is found and ended here.
-        lock = subprocess.Popen([f'{HERE}/kf-suite-lock', command], env={**self.env, 'KF_REMOTE': '0', **(env or {})},
-                                cwd=self.wt, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                                start_new_session=True)
-        self.addCleanup(self.end, lock.pid)
+        lock = self.started(command, {'KF_REMOTE': '0', **(env or {})})
         scope, end = f'{self.home}/scopes/kf-suite-{lock.pid}-', time.time() + 10
         while not (run := self.scope(scope)):
             self.assertLess(time.time(), end, 'its scope did not start')
             time.sleep(0.1)
         self.addCleanup(self.end, run[1])
-        lock.send_signal(sig)
+        self.send(lock, sig, by_name)
         self.assertTrue(self.gone(run[1], 5), 'its run goes on')
         code = lock.wait(timeout=10)
         with open(f'{self.home}/systemctl-asked') as f:
@@ -376,12 +388,83 @@ class SuiteLock(unittest.TestCase):
                 return os.path.basename(path), int(group)
         return None
 
+    def send(self, lock, sig, by_name=False):
+        """`sig` to the lock alone, or to every process of its group with its command line (its own subshells too)."""
+        if not by_name:
+            return lock.send_signal(sig)
+        with open(f'/proc/{lock.pid}/cmdline', 'rb') as f:
+            line = f.read()
+        for pid in (int(p) for p in os.listdir('/proc') if p.isdigit()):
+            try:
+                with open(f'/proc/{pid}/cmdline', 'rb') as f:
+                    if f.read() == line and os.getpgid(pid) == lock.pid:
+                        os.kill(pid, sig)
+            except (FileNotFoundError, ProcessLookupError, PermissionError):
+                pass
+
     def test_a_killed_lock_stops_its_run_and_logs_it(self):
-        for name, sig, code in (('SIGTERM', signal.SIGTERM, 143), ('SIGINT', signal.SIGINT, 130), ('SIGHUP', signal.SIGHUP, 129)):
+        for name, sig, code, by_name in (('SIGTERM', signal.SIGTERM, 143, False), ('SIGINT', signal.SIGINT, 130, False),
+                                         ('SIGHUP', signal.SIGHUP, 129, False),
+                                         ('SIGTERM to every process with its command line, as pkill -f', signal.SIGTERM, 143, True)):
             with self.subTest(name):
-                self.assertEqual(self.killed('sleep 300', sig), code)
+                self.assertEqual(self.killed('sleep 300', sig, by_name=by_name), code)
                 row = self.log()[-1]
                 self.assertEqual((row[1], row[4], row[9], row[-2], row[-1]), ('suite.lock', str(code), 'sleep 300', 'local', self.sha))
+
+    def test_a_lock_killed_before_its_scope_started_stops_it_once_it_has(self):
+        self.write('scope-late', '')
+        lock = self.started('sleep 300', {'KF_REMOTE': '0'})
+        self.appears('scope-asked')
+        lock.send_signal(signal.SIGTERM)
+        scope, end = f'{self.home}/scopes/kf-suite-{lock.pid}-', time.time() + 10
+        while not (run := self.scope(scope)):
+            self.assertLess(time.time(), end, 'its scope did not start')
+            time.sleep(0.1)
+        self.addCleanup(self.end, run[1])
+        self.assertTrue(self.gone(run[1], 5), 'its run goes on')
+        self.assertEqual(lock.wait(timeout=10), 143)
+        self.assertEqual(self.log()[-1][4], '143')
+
+    def test_a_lock_killed_before_its_run_started_starts_none_and_logs_it(self):
+        # The last look at the commit before the run, slowed down: a stand-in git, the real one behind it.
+        real = shutil.which('git', path=os.environ['PATH'])
+        os.chmod(self.write('bin/git', f'''#!/bin/sh
+if [ "$1" = --no-optional-locks ] && [ -e "$HOME/git-late" ]; then
+  echo >> "$HOME/git-looks"
+  [ "$(wc -l < "$HOME/git-looks")" -eq 2 ] && {{ touch "$HOME/git-asked"; sleep 2; }}
+fi
+exec {real} "$@"
+'''), 0o755)
+        self.write('git-late', '')
+        lock = self.started('sleep 300', {'KF_REMOTE': '0'})
+        self.appears('git-asked')
+        lock.send_signal(signal.SIGTERM)
+        self.assertEqual(lock.wait(timeout=10), 143)
+        self.assertEqual(glob.glob(f'{self.home}/scopes/*'), [], 'its run started')
+        row = self.log()[-1]
+        self.assertEqual((row[1], row[4], row[9]), ('suite.lock', '143', 'sleep 300'))
+
+    def test_a_lock_killed_after_its_run_still_logs_it(self):
+        self.write('journal-late', '')
+        lock = self.started('true', {'KF_REMOTE': '0'})
+        self.appears('journal-asked')
+        lock.send_signal(signal.SIGTERM)
+        lock.wait(timeout=10)
+        row = self.log()[-1]
+        self.assertEqual((row[1], row[4], row[9]), ('suite.lock', '0', 'true'))
+
+    def test_the_command_starts_with_sigint_and_sigquit_as_the_lock_did(self):
+        """A run here goes in the background, where bash ignores SIGINT and SIGQUIT; the command must not."""
+        run = subprocess.run([f'{HERE}/kf-suite-lock', "grep '^SigIgn' /proc/self/status"], env={**self.env, 'KF_REMOTE': '0'},
+                             cwd=self.wt, capture_output=True, text=True, preexec_fn=self.default_signals)
+        ignored = int(run.stdout.split()[1], 16)
+        self.assertEqual(ignored & (1 << signal.SIGINT - 1 | 1 << signal.SIGQUIT - 1), 0, run.stdout)
+
+    @staticmethod
+    def default_signals():
+        """SIGINT and SIGQUIT as a terminal's shell leaves them, whatever this test runs under."""
+        signal.signal(signal.SIGINT, signal.SIG_DFL)
+        signal.signal(signal.SIGQUIT, signal.SIG_DFL)
 
     def test_a_killed_runs_result_is_not_kept(self):
         self.write('code/wt/package.json', '{"scripts": {"check": "sleep 300"}}')
@@ -390,6 +473,88 @@ class SuiteLock(unittest.TestCase):
         self.assertEqual(self.log()[-1][4], '143')
         kept = f'{self.home}/.local/share/kf-run/results'
         self.assertEqual(os.listdir(kept), [])
+
+    def started(self, command, env=None):
+        """The lock on `command`, started in its own process group, so that whatever it leaves is found and ended here."""
+        lock = subprocess.Popen([f'{HERE}/kf-suite-lock', command], env={**self.env, **(env or {})}, cwd=self.wt,
+                                stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                                start_new_session=True, preexec_fn=self.default_signals)
+        self.addCleanup(self.end, lock.pid)
+        return lock
+
+    def appears(self, name, within=10):
+        """Waits for a stand-in to write ~/<name>."""
+        end = time.time() + within
+        while not os.path.exists(f'{self.home}/{name}'):
+            self.assertLess(time.time(), end, f'no {name}')
+            time.sleep(0.05)
+
+    def pid(self, name, within=10):
+        """The pid a stand-in wrote to ~/<name>, once it has."""
+        end = time.time() + within
+        while time.time() < end:
+            try:
+                with open(f'{self.home}/{name}') as f:
+                    if (pid := f.read().strip()):
+                        return int(pid)
+            except FileNotFoundError:
+                pass
+            time.sleep(0.1)
+        self.fail(f'no {name}')
+
+    def ended(self, pid, within):
+        """True once the process is gone (or a zombie nobody reaps yet), within `within` seconds."""
+        end = time.time() + within
+        while time.time() < end:
+            try:
+                with open(f'/proc/{pid}/stat') as f:
+                    if f.read().rsplit(')', 1)[1].split()[0] == 'Z':
+                        return True
+            except FileNotFoundError:
+                return True
+            time.sleep(0.1)
+        return False
+
+    def test_a_killed_lock_stops_both_halves_of_a_split_run(self):
+        self.write('code/wt/package.json', '{"scripts": {"test:integration": "sleep 300"}}')
+        self.suites('alpha', 'beta', 'gamma', 'delta')
+        self.write('remote-state', 'long')
+        lock = self.started('npm run test:integration', {'KF_RESULTS': '1'})
+        ssh = self.pid('ssh-pid')
+        scope, end = f'{self.home}/scopes/kf-suite-{lock.pid}-', time.time() + 10
+        while not (run := self.scope(scope)):
+            self.assertLess(time.time(), end, 'its scope did not start')
+            time.sleep(0.1)
+        self.addCleanup(self.end, run[1])
+        lock.send_signal(signal.SIGTERM)
+        self.assertTrue(self.ended(ssh, 5), "the test machine's half goes on")
+        self.assertTrue(self.gone(run[1], 5), "this computer's half goes on")
+        self.assertEqual(lock.wait(timeout=10), 143)
+        self.assertEqual(sorted((r[-2], r[4]) for r in self.log()), [('local', '143'), ('remote', '143'), ('split', '143')])
+        self.assertEqual([f for f in os.listdir(f'{self.home}/.local/share/kf-run/results') if not f.startswith('.')], [])
+
+    def test_a_killed_lock_stops_its_run_on_the_test_machine(self):
+        """#838: killed during a run there, the lock stops its kf-remote-test, whose end closes the ssh channel."""
+        self.write('code/wt/package.json', '{"scripts": {"check": "sleep 300"}}')
+        self.new_files('slow.txt')
+        self.write('remote-state', 'long')
+        sha = self.git('rev-parse', 'HEAD')
+        for name, sig, code, by_name in (('SIGTERM', signal.SIGTERM, 143, False), ('SIGINT', signal.SIGINT, 130, False),
+                                         ('SIGTERM to every process with its command line, as pkill -f', signal.SIGTERM, 143, True)):
+            with self.subTest(name):
+                for old in ('remote-pid', 'ssh-pid'):
+                    if os.path.exists(f'{self.home}/{old}'):
+                        os.remove(f'{self.home}/{old}')
+                lock = self.started('npm run check', {'KF_RESULTS': '1'})
+                remote, ssh = self.pid('remote-pid'), self.pid('ssh-pid')
+                self.send(lock, sig, by_name)
+                self.assertTrue(self.ended(ssh, 5), 'its ssh channel stays open')
+                self.assertTrue(self.ended(remote, 5), 'its kf-remote-test goes on')
+                self.assertEqual(lock.wait(timeout=10), code)
+                row = self.log()[-1]
+                self.assertEqual((row[1], row[4], row[9], row[-2], row[-1]), ('remote', str(code), 'npm run check', 'remote', sha))
+                self.assertEqual(os.listdir(f'{self.home}/.local/share/kf-run/results'), [])
+                self.assertTrue(self.gone(lock.pid, 10), 'something of the lock goes on')
 
     def end(self, group):
         """Ends what this test started and left: one process group."""
