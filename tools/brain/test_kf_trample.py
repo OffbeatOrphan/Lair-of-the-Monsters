@@ -217,6 +217,22 @@ class TrampleTest(unittest.TestCase):
         self.assertIn('(empty)', self.out)
         self.assertEqual(len(self.git('worktree', 'list').splitlines()), 1)  # its folder is gone again
 
+    def test_a_change_whose_tests_never_ran_is_not_a_pass(self):  # #773's review, standards 8
+        """Each test of #13 is cancelled once #12's failed: #13 has no answer, and that is no pass."""
+        import sys
+        from unittest import mock
+        sys.path.insert(0, HERE)
+        import kf_merge
+        import kf_trample
+        with mock.patch.object(kf_trample, 'tested', return_value=(False, 'npm run check failed')), \
+                mock.patch.object(kf_trample, 'remote_slots', return_value=1), \
+                mock.patch.object(kf_trample, 'write_go'), \
+                mock.patch.object(kf_merge, 'tests_for', return_value=('check',)):
+            result = kf_trample.test_all([(12, 'h12', 'main', 'm12'), (13, 'h13', 'm12', 'm13')], self.repo)
+        self.assertEqual(result[12], (False, 'npm run check failed'))
+        self.assertIsNone(result[13][0], result[13])
+        self.assertIn('none of its tests ran', result[13][1])
+
     def test_a_builders_pass_with_packages_not_proved_the_commits_is_tested_again(self):  # #773's review, spec 1
         """A pass run in the builder's own folder, whose packages nothing says were installed from the commit's lock files,
         is kept, but trample's merge with the same files is still tested on the test machine."""
