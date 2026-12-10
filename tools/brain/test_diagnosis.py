@@ -57,6 +57,8 @@ IMPORT_STALL = os.path.join(HERE, 'fixtures', '2026-12-02-import-stall', '06-the
 CLOSER_NTB = 'The.Closer.S04E04.Live.Wire.1080p.AMZN.WEB-DL.DDP2.0.x264-NTb'  # one NTb post blocked, a same-named one stalled
 IRON_GIANT = os.path.join(HERE, 'fixtures', '2026-12-03-rar-part-names', '07-the-iron-giant')  # 4 parts misnamed: bad volume number
 POF = 'The.Iron.Giant.1999.2160p.BluRay.Upscale.REMUX.DTS.5.1.x264-PoF'
+WALKING_DEAD = os.path.join(HERE, 'fixtures', '2026-12-10-volume-start', '24-the-walking-dead-s05e13')  # NZB lists part24 from article 2
+NOGRP = 'The.Walking.Dead.S05E13.Forget.1080p.BluRay.REMUX.AVC.TrueHD.7.1-NOGRP'
 DEC03 = os.path.join(HERE, 'fixtures', '2026-12-03-full-check-cases')  # the Case logs of 2026-12-03T184203Z-full-check
 DOCTORS = os.path.join(DEC03, '01-doctors-s01e35')  # nothing to play: only a 2024 namesake's 10-episode packs (#287)
 LION_KING = os.path.join(DEC03, '02-the-lion-king')  # a RAR set excluded whole at AltMount's early fast-fail check
@@ -254,6 +256,7 @@ CLUE_CAPTURES = [
     ('check-passed-episode-not-in-pack', STAR_WARS_ONE_FILE, IVY, WIRE_S0407, CTRLHD),  # The Wire's is the SSEE cause
     ('altmount-import-stalled-on-stats', IMPORT_STALL, CLOSER_NTB, READ_ERROR, HHWEB),  # HHWEB's import was refused, not slow
     ('rar-part-names-out-of-posting-order', IRON_GIANT, POF, READ_ERROR, HHWEB),  # HHWEB: refused for missing volumes
+    ('rar-volume-start-unlisted', WALKING_DEAD, NOGRP, IRON_GIANT, POF),  # PoF's set stopped at 'bad volume number'
     ('altmount-dropped-damaged-file', MONTY, MONTY_7Z, READ_ERROR, HHWEB),  # HHWEB: only par2 files went unsized
     ('right-by-search-name', FALLON, None, LION_KING, LION_4K4U),  # the HDH Lion King played fits the label's own name
     ('played-maybe-is-the-film', BATTLE_DRILL, None, FALLON, None),  # Fallon's is an episode, kept as sure
