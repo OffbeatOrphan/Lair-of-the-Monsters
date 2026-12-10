@@ -49,6 +49,11 @@ Not seen yet. The confirming test is the live search Clue `posted-under-native-n
 - 2026-12-08, 2026-12-08T204249Z-full-check, LIVE with Kelly and Mark S39E55 (evidence/23-live-with-kelly-and-mark-s39e55): matched `nothing to play | * | *` (rules 2), but its confirming test said no: posted-under-native-name answered no (wanted yes). (Diagnosis, #283)
 - 2026-12-08, 2026-12-08T204249Z-full-check, Stick to Football S01E158 (evidence/24-stick-to-football-s01e158): matched `nothing to play | * | *` (rules 2), but its confirming test said no: posted-under-native-name answered no (wanted yes). (Diagnosis, #283)
 - 2026-12-08, 2026-12-08T204249Z-full-check, The Drew Barrymore Show S07E107 (evidence/25-the-drew-barrymore-show-s07e107): matched `nothing to play | * | *` (rules 2), but its confirming test said no: posted-under-native-name answered no (wanted yes). (Diagnosis, #283)
+- 2026-12-10, 2026-12-10T132524Z-full-check, Crown Court S06E26 (evidence/05-crown-court-s06e26): matched `nothing to play | * | *` (rules 2), but its confirming test said no: posted-under-native-name answered no (wanted yes). (Diagnosis, #283)
+- 2026-12-10, 2026-12-10T132524Z-full-check, Chronicles of the Sun S08E85 (evidence/06-chronicles-of-the-sun-s08e85): matched `nothing to play | * | *` (rules 2), but its confirming test said no: posted-under-native-name answered no (wanted yes). (Diagnosis, #283)
+- 2026-12-10, 2026-12-10T132524Z-full-check, Champs-Elysées S01E33 (evidence/09-champs-elys-es-s01e33): matched `nothing to play | * | *` (rules 2), but its confirming test said no: posted-under-native-name answered no (wanted yes). (Diagnosis, #283)
+- 2026-12-10, 2026-12-10T132524Z-full-check, Late Night with Seth Meyers: Corrections S01E189 (evidence/11-late-night-with-seth-meyers-corrections-s01e189): matched `nothing to play | * | *` (rules 2), but its confirming test said no: posted-under-native-name answered no (wanted yes). (Diagnosis, #283)
+- 2026-12-10, 2026-12-10T132524Z-full-check, Holby City S11E17 (evidence/17-holby-city-s11e17): matched `nothing to play | * | *` (rules 2), but its confirming test said no: posted-under-native-name answered no (wanted yes). (Diagnosis, #283)
 
 ## Fix
 
