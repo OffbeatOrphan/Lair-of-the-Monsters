@@ -12,6 +12,7 @@ import { assertBytes } from './parity/bytes.mjs';
 import { mkvHead } from './parity/fake-video.mjs';
 import { rar5VideoFirstArticle, scrambledRarSet } from './parity/fake-nntp.mjs';
 import { MARIO, offerMario, tryItIn } from './parity/try-it-title.mjs';
+import { withIndexers, parity } from './parity/backups.mjs';
 const root = process.env.A4_APP_ROOT, output = process.env.INTEGRATION_RESULTS;
 assert.ok(root && output && fs.existsSync(root + '/../app-import.started'));
 assert.match(root, /codename-kaiju-a4-[^/]+\/positive\/work$/);
@@ -62,6 +63,13 @@ function offerFilm(w, { imdbId, name, year }, specs) {
   });
   w.indexer.offer(imdbId, sources.map(({ title, link, size }) => ({ title, link, size })));
   return sources;
+}
+
+/** Run fn with every article of the Sources tagged `tags` answered `ms` late: their checks end after the others', whose
+ *  lengths are then known. The hunt never waits for a length (#745 point 5): a test orders the checks so. */
+async function checkedLate(w, tags, fn, ms = 300) {
+  for (const tag of tags) w.news.slow(tag, ms);
+  try { return await fn(); } finally { for (const tag of tags) w.news.slow(tag, 0); }
 }
 
 /** The list for the film, the Play entry pressed: what played and the log meanwhile. */
@@ -132,7 +140,7 @@ const scenarios = [
         { tag: 'parasitefull', group: 'FULL', seconds: 7986 },
         { tag: 'parasitefull2', group: 'FULLTOO', seconds: 7986 },
       ]);
-      const { streams, r, lines } = await press(w, 'tt6751668');
+      const { streams, r, lines } = await checkedLate(w, [short.tag], () => press(w, 'tt6751668'));
       assert.equal(entryTitle(streams.find(s => !isPlayEntry(s))), short.title, 'the short Source is on top of the list');
       assert.equal(r.status, 200);
       assertBytes(r.body, full.media, 'the next Source plays');
@@ -150,7 +158,7 @@ const scenarios = [
         { tag: 'panshort', group: 'RiSEHD', seconds: 6400 },
         { tag: 'panfull', group: 'FULL', seconds: 7080, refused: true },
       ]);
-      const { r, lines } = await press(w, 'tt0457430');
+      const { r, lines } = await checkedLate(w, [short.tag], () => press(w, 'tt0457430'));
       assert.equal(r.status, 200);
       assertBytes(r.body, short.media, 'the short Source plays last');
       assert.ok(w.backend.submitsFor(full.tag) > 0, 'the longer one was tried first');
@@ -193,7 +201,7 @@ const scenarios = [
         { tag: 'lengthsfull2', group: 'FULLTOO', seconds: 3000 },
       ]);
       const streams = await w.list('series', id);
-      const { result: r, lines } = await withLogs(() => play(streams.find(isPlayEntry).url));
+      const { result: r, lines } = await checkedLate(w, [short.tag], () => withLogs(() => play(streams.find(isPlayEntry).url)));
       assertBytes(r.body, full.media, 'the next Source plays');
       assert.ok(goesLast(lines, short.title), 'the short one went last');
       assert.ok(w.tmdb.asked.some(a => a.includes('/season/1/episode/2')), `TMDB was asked for the episode: ${w.tmdb.asked.slice(-5).join(', ')}`);
@@ -262,12 +270,54 @@ const scenarios = [
       const [short, full] = offerMario(w, [{ kind: 'healthy' }, { kind: 'healthy' }]);
       w.news.articles.set(`${short.tag}-s1@fake`, mkvHead(4900));
       w.news.articles.set(`${full.tag}-s1@fake`, mkvHead(5520));
-      const { result: r, lines } = await withLogs(() => w.tryIt());
+      const { result: r, lines } = await checkedLate(w, [short.tag], () => withLogs(() => w.tryIt()));
       assert.equal(r.json.ok, true, JSON.stringify(r.json));
       assert.equal(r.json.played?.title, full.title, JSON.stringify(r.json));
       assert.equal(r.json.skipped, 1, JSON.stringify(r.json));
       assert.ok(goesLast(lines, short.title), 'the short one went last');
     }),
+  },
+  {
+    // #745 point 5: no extra wait. The short-looking first Source's check ends first, the others' lengths not yet known:
+    // it is judged on what is known then, and plays at once.
+    name: 'a Source under TMDB whose check ends before the others know their lengths plays at once',
+    run: w => withTmdb(w, async () => {
+      w.cinemeta.add('tt0745004', { name: 'Codename Kaiju Early', year: '2026' });
+      w.tmdb.addFilm('tt0745004', { like: 'tt6751668', id: 990749, title: 'Codename Kaiju Early', released: '2026-05-01', runtime: 132 });
+      const [short, full, full2] = offerFilm(w, { imdbId: 'tt0745004', name: 'Codename Kaiju Early', year: 2026 }, [
+        { tag: 'earlyshort', group: 'RiSEHD', seconds: 7290 },
+        { tag: 'earlyfull', group: 'FULL', seconds: 7926 },
+        { tag: 'earlyfulltoo', group: 'FULLTOO', seconds: 7926 },
+      ]);
+      const { r, lines } = await checkedLate(w, [full.tag, full2.tag], () => press(w, 'tt0745004'), 1500);
+      assertBytes(r.body, short.media, 'the first Source plays, not waiting for the lengths beside it');
+      assert.ok(!goesLast(lines, short.title), 'it did not go last');
+    }),
+  },
+  {
+    // #745 point 4: if nothing else plays, it plays. The longer Source fails at AltMount: the short one plays at once,
+    // the backup indexers not asked first.
+    name: 'a short Source left alone plays without asking the backup indexers first',
+    run: w => withTmdb(w, () => withIndexers(w, [{ entry: parity(w) }, { entry: w.second.entry, backup: true }], async () => {
+      const id = 'tt0745005', name = 'Codename Kaiju Alone';
+      w.cinemeta.add(id, { name, year: '2026' });
+      w.tmdb.addFilm(id, { like: 'tt6751668', id: 990750, title: name, released: '2026-05-01', runtime: 132 });
+      const [short] = offerFilm(w, { imdbId: id, name, year: 2026 }, [
+        { tag: 'aloneshort', group: 'RiSEHD', seconds: 7290 },
+        { tag: 'alonefull', group: 'FULL', seconds: 7926, refused: true },
+      ]);
+      const backup = { tag: 'alonebackup', title: `${name.replace(/ /g, '.')}.2026.1080p.BluRay.H264-BACKUP`, media: mediaFor('alonebackup') };
+      backup.link = w.backend.addMovie(backup.tag, backup.title, backup.media);
+      w.news.articles.set(`${backup.tag}-s1@fake`, mkvHead(7926));
+      w.second.offer(id, [{ title: backup.title, link: backup.link, size: 10 * GB }]);
+      const streams = await w.list('movie', id);
+      const searched = w.second.searches.length;
+      const { result: r, lines } = await checkedLate(w, [short.tag], () => withLogs(() => play(streams.find(isPlayEntry).url)));
+      assertBytes(r.body, short.media, 'the short Source plays');
+      assert.ok(goesLast(lines, short.title), 'it went last, after the longer one');
+      assert.equal(w.second.searches.length, searched, 'the backup indexers were not asked');
+      assert.ok(!lines.some(l => l.includes('asking the backup indexers')), 'no backups asked');
+    })),
   },
 ];
 
