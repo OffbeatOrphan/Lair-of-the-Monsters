@@ -174,7 +174,7 @@ const isForeign = (original: TmdbOriginal | undefined): boolean => !!original?.l
 async function askTmdb(type: string, imdbId: string): Promise<TmdbFacts | null> {
   if (type !== 'movie') {
     const named = await resolveTitleFromTmdb(imdbId, 'series');
-    // A foreign show's alternative titles, in case TVDB gives no answer, and an anime's, among its other names
+    // A foreign show's alternative titles, asked by from the start, and an anime's, among its other names
     // (TMDB's names are not skipped for anime: an anime's original language is Japanese).
     if (!named || !isForeign(named.original)) return named;
     return { ...named, alternativeTitles: await resolveTvAlternativeTitlesFromTmdb(imdbId) };
@@ -426,8 +426,9 @@ export async function resolveTitle(
     // Normal case: Cinemeta differs from resolved, keep it as fallback
     additionalTitles = [cinemetaTitle];
   }
-  // When force-English replaced a non-English TVDB title, the native-language name is never asked (names
-  // are searched in Latin letters only): it is only Search Flow's proof, among the known names below.
+  // When force-English replaced a non-English TVDB title, the native-language name is only Search Flow's proof, among
+  // the known names below: a name in another script is never asked (names are searched in Latin letters only); one in
+  // Latin letters is asked among a foreign show's names below.
   if (resolvedTitle && resolvedTitle !== cinemetaTitle && title === resolvedTitle) {
     if (isAnime && additionalTitles?.length) {
       console.log(`🎯 Anime search titles: "${resolvedTitle}" + "${cinemetaTitle}"`);
@@ -528,12 +529,13 @@ export async function resolveTitle(
     console.log(`🎌 Anime other names: ${asked.map(n => `"${n.name}" (${n.from})`).join(', ') || 'none'}${known.length ? `; ${known.length} more for Search Flow's proof` : ''}`);
   }
 
-  // A foreign title (TMDB's original language not English: a film, or a show TVDB gave no answer for) is asked by
-  // TMDB's original title and alternative titles from the start, within the cap of 3 other names, the rest only Search
-  // Flow's proof. They take the place of the other names above, which become proof too.
+  // A foreign title (TMDB's original language not English: a film or a show, TVDB's answer or none) is asked by TMDB's
+  // original title and alternative titles from the start, and a show by TVDB's native name in Latin letters, within the
+  // cap of 3 other names, the rest only Search Flow's proof. They take the place of the other names above, which become
+  // proof too.
   let foreignAsked = false;
-  if (!isAnime && title && tvdbIdHint === undefined && isForeign(tmdb?.original) && (type === 'movie' || !tvdbNames)) {
-    const { asked, known } = rankForeignNames(title, tmdb!.original!.title, tmdb!.alternativeTitles ?? []);
+  if (!isAnime && title && tvdbIdHint === undefined && isForeign(tmdb?.original)) {
+    const { asked, known } = rankForeignNames(title, tmdb!.original!.title, tmdb!.alternativeTitles ?? [], tvdbNativeTitle);
     if (asked.length > 0) {
       const before = [...(additionalTitles ?? []), ...(searchAliases ?? [])];
       foreignAsked = true;

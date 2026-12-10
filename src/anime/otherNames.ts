@@ -134,23 +134,26 @@ export function rankOtherNames(main: string, english: OtherName[], romaji: Other
 }
 
 /**
- * Rank a foreign title's other names: TMDB's original title, then its alternative titles, the most given first
- * (TMDB lists a name once per country that gives it), the shortest first among as many. The same names count as for an
- * anime (Latin letters, 4 or more; one spelling once). `alternatives` as TMDB lists them, repeats kept. Returns the
- * names asked by (at most `ASKED_OTHER_NAMES`) and the rest, neither holding the main name.
+ * Rank a foreign title's other names: TMDB's original title, then its alternative titles and TVDB's native name (a
+ * show's), the most given first (TMDB lists a name once per country that gives it; TVDB's native name is one more
+ * giving), the shortest first among as many. The same names count as for an anime (Latin letters, 4 or more; one
+ * spelling once). `alternatives` as TMDB lists them, repeats kept. Returns the names asked by (at most
+ * `ASKED_OTHER_NAMES`) and the rest, neither holding the main name.
  */
-export function rankForeignNames(main: string, original: string | undefined, alternatives: string[]): { asked: OtherName[]; known: OtherName[] } {
-  const given = new Map<string, { name: string; times: number }>();
-  for (const name of alternatives.filter(isReleaseName)) {
+export function rankForeignNames(main: string, original: string | undefined, alternatives: string[], native?: string): { asked: OtherName[]; known: OtherName[] } {
+  const given = new Map<string, { name: string; from: NameFrom; times: number }>();
+  const give = (name: string, from: NameFrom) => {
     const key = spelling(name);
-    const seen = given.get(key) ?? given.set(key, { name: unaccented(name), times: 0 }).get(key)!;
+    const seen = given.get(key) ?? given.set(key, { name: unaccented(name), from, times: 0 }).get(key)!;
     seen.times++;
-  }
+  };
+  for (const name of alternatives.filter(isReleaseName)) give(name, 'tmdb-alternative');
+  if (native && isReleaseName(native)) give(native, 'native');
   const ranked: OtherName[] = [];
   const taken = new Set([spelling(main)]);
   const take = (n: OtherName) => { const key = spelling(n.name); if (!taken.has(key)) { taken.add(key); ranked.push(n); } };
   if (original && isReleaseName(original)) take({ name: unaccented(original), from: 'tmdb-original' });
   [...given.values()].sort((a, b) => b.times - a.times || a.name.length - b.name.length)
-    .forEach(n => take({ name: n.name, from: 'tmdb-alternative' }));
+    .forEach(n => take({ name: n.name, from: n.from }));
   return { asked: ranked.slice(0, ASKED_OTHER_NAMES), known: ranked.slice(ASKED_OTHER_NAMES) };
 }
