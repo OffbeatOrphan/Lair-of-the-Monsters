@@ -4,9 +4,15 @@ pushes and asks GitHub nothing.
 
     python3 -I tools/brain/cleancopy.py VERSION [--commit C] [--folder F]     0.2.0 or 0.2.0-test.1; the folder is
                                                                               ~/code/Codename-Kaiju unless F names another
+    python3 -I tools/brain/cleancopy.py VERSION --test                        then the copy's tests, when nothing was found
+                                                                              (#824; in the background: up to half an hour)
 
 Exit 0: made, nothing old or private and no broken link is in it, and it has the Version's number and its written notes
-(release/notes/<X.Y.Z>.md). 1: made, with finds. 2: not made.
+(release/notes/<X.Y.Z>.md), and with --test its tests passed. 1: made, with finds, or a test did not pass. 2: not made.
+
+--test runs the copy's TESTS in its folder, one after another. A test named in READS whose files are all the same as at a commit
+of main where it passed (its first parents, back from the copy's commit) takes that kept pass (kf_results.py) instead of
+running, and says so; any other runs: npm ci, then kf-suite-lock. check always runs: the copy edits files it reads.
 
 One commit per Version, by the public stand-in author, with the Version's name as its text and the time in UTC. It goes on top of
 what was pushed (origin/main as the folder last saw it); a copy not pushed yet is replaced, so a copy with finds never stays in the
