@@ -715,7 +715,8 @@ class HookTest(GuardCase):
     def test_the_project_settings_wire_it_to_the_tools_it_judges(self):
         with open(os.path.join(HERE, '..', '..', '.claude', 'settings.json')) as f:
             hooks = json.load(f)['hooks']['PreToolUse']
-        self.assertEqual(sorted(h['matcher'] for h in hooks), ['AskUserQuestion', 'Bash', 'Grep', 'Read'])
+        self.assertEqual(sorted(h['matcher'] for h in hooks), ['AskUserQuestion', 'Bash', 'Edit', 'Grep', 'MultiEdit', 'NotebookEdit', 'Read',
+                                                               'Write'])
         for h in hooks:
             self.assertEqual(h['hooks'][0]['command'], 'python3 -I "$CLAUDE_PROJECT_DIR"/tools/brain/guard.py')
 

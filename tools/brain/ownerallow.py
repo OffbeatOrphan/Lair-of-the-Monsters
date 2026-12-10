@@ -21,7 +21,10 @@ import time
 
 import stopguard
 
-PLACE = '~/.local/share/kf-run/owner-allowed'  # asks/ (kf-ask-allow's requests) and allowed/ (the window's allowances)
+PLACE = PLACE_AS_WRITTEN = '~/.local/share/kf-run/owner-allowed'  # asks/ (kf-ask-allow's requests), allowed/ (the window's allowances)
+NAMES_IT = re.compile(r'owner-allowed|askallow(?:\.py)?\W+window\b')  # a Bash call that names the place or runs the window itself
+REFUSE_PLACE = ("That is where the owner's Allow answers are kept. Only the owner's window writes there (owner, 2026-12-09). To "
+                'ask the owner, run: kf-ask-allow "<what you want to do and why, in plain words>" -- \'<the exact command>\'')
 LOG = '~/.local/share/kf-run/ask-allow.log'
 PROC = '/proc'
 ALLOWED_SECONDS = stopguard.ALLOWED_MINUTES * 60
@@ -31,6 +34,15 @@ now = time.time
 
 def place(*parts):
     return os.path.join(os.path.expanduser(PLACE), *parts)
+
+
+def inside(path, cwd):
+    """Whether the file `path` (from `cwd`) is in the place, as given or with its links followed."""
+    if not path:
+        return False
+    full = os.path.join(cwd, os.path.expanduser(path))
+    home = os.path.realpath(place())
+    return any(p == home or p.startswith(home + os.sep) for p in {os.path.normpath(full), os.path.realpath(full)})
 
 
 def log(event, **fields):

@@ -526,7 +526,10 @@ class _Judge:
 
 def check_command(command, cwd, own=None):
     """The sentence that refuses the Bash call `command` run from `cwd`, or None. `own`: what is the session's own
-    (stopguard.Own; none: no process is). The owner is asked last, only for a call nothing else refuses (stopguard.py)."""
+    (stopguard.Own; none: no process is). The owner is asked last, only for a call nothing else refuses (stopguard.py), and an
+    Allow of theirs lets it through once (ownerallow.py), whose place no Bash call may name."""
+    if ownerallow.NAMES_IT.search(command):
+        return ownerallow.REFUSE_PLACE
     judge = _Judge(own)
     refused = judge.line(command, cwd)
     if refused:
@@ -555,6 +558,8 @@ def refusal(tool, tool_input, cwd=None, own=None):
         return check_command(tool_input.get('command') or '', cwd, own)
     if tool == 'AskUserQuestion':
         return REFUSE_QUESTION_BOX
+    if tool in ('Edit', 'Write', 'MultiEdit', 'NotebookEdit'):
+        return ownerallow.REFUSE_PLACE if ownerallow.inside(tool_input.get('file_path') or tool_input.get('notebook_path'), cwd) else None
     glob = tool_input.get('glob') or ''
     paths = ([tool_input.get('file_path')] if tool == 'Read'
              else [tool_input.get('path') or cwd] + ([glob] if glob.startswith(('/', '~', '$')) else []))  # else relative to path

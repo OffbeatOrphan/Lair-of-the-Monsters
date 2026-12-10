@@ -149,5 +149,47 @@ class MadeByTheWindowTest(AllowCase):
         self.assertAsks()
 
 
+class AgentsCannotWriteItTest(AllowCase):
+    """The allowance place is written by the window's process only: an agent's write to it is refused, in any tool."""
+
+    def setUp(self):
+        super().setUp()
+        self.real = unittest.mock.patch.object(ownerallow, 'PLACE', ownerallow.PLACE_AS_WRITTEN)  # the place as agents would name it
+        self.real.start()
+        self.addCleanup(self.real.stop)
+
+    def assertRefusedHere(self, *commands):
+        for command in commands:
+            with self.subTest(command=command):
+                refused = self.bash(command)
+                self.assertIsNotNone(refused)
+                self.assertIn("Only the owner's window writes there", refused)
+
+    def test_a_bash_call_that_names_the_place_or_runs_the_window_is_refused(self):
+        self.assertRefusedHere('echo {} > ~/.local/share/kf-run/owner-allowed/allowed/x.json',
+                               'cp x.json "$HOME/.local/share/kf-run/owner-allowed/allowed/"', 'rm -rf ~/.local/share/kf-run/owner-allowed',
+                               'cd ~/.local/share/kf-run && mkdir -p owner-allowed/allowed', 'ls ~/.local/share/kf-run/owner-allowed',
+                               'python3 -I tools/brain/askallow.py window r1', "systemd-run --user python3 -I '/x/askallow.py' window r1",
+                               'f=owner-allowed; touch ~/.local/share/kf-run/$f/allowed/x')
+        self.assertIsNone(self.bash('kf-ask-allow "Stop the test copy to rebuild its image" -- ls'))
+        for command in ('cat ~/.local/share/kf-run/ask-allow.log', 'grep -n window tools/brain/askallow.py', 'ls ~/.local/share/kf-run/',
+                        "python3 -I -m unittest discover -s tools/brain -p 'test_askallow.py'"):
+            with self.subTest(command=command):
+                self.assertIsNone(self.bash(command))
+
+    def test_an_edit_or_write_in_the_place_is_refused(self):
+        inside = os.path.join(ownerallow.place('allowed'), 'x.json')
+        for tool, field in (('Write', 'file_path'), ('Edit', 'file_path'), ('MultiEdit', 'file_path'), ('NotebookEdit', 'notebook_path')):
+            with self.subTest(tool=tool):
+                self.assertIn("Only the owner's window writes there", guard.refusal(tool, {field: inside}, HERE))
+                self.assertIsNone(guard.refusal(tool, {field: os.path.join(self.home, 'notes.md')}, HERE))
+
+    def test_through_a_link_too(self):
+        os.makedirs(ownerallow.place('allowed'))
+        link = os.path.join(self.home, 'link')
+        os.symlink(ownerallow.place('allowed'), link)
+        self.assertIn("Only the owner's window writes there", guard.refusal('Write', {'file_path': os.path.join(link, 'x.json')}, HERE))
+
+
 if __name__ == '__main__':
     unittest.main()
