@@ -36,10 +36,9 @@
  * - A Source clearly too short (#745) goes last: its video, as the check read it, runs more than 5% under the title's
  *   length on TMDB (`length`: the film's, or the episode's own) and another Source the hunt checked runs more than 5%
  *   longer than it. It leaves its place in the hunt to the next Source and is handed over only when nothing else can
- *   play: never marked dead for it (ADR 0004). A healthy Source more than 5% under TMDB waits, before it is handed over,
- *   for the lengths of the Sources in flight beside it when it was found healthy (still grabbed, until `slow`, or
- *   checked): never for one that joins the hunt after, a replacement included. No more Sources are grabbed for it.
- *   A short Source left alone plays as any other does: the backup indexers are asked only once it has failed too.
+ *   play: never marked dead for it (ADR 0004). Nothing waits for a length: a Source is judged on the lengths the hunt
+ *   knows when it would be handed over, and plays at once when none known is more than 5% longer. A short Source left
+ *   alone plays as any other does: the backup indexers are asked only once it has failed too.
  *   Copies within 5% of each other are the same cut and keep their order (TMDB's number may be wrong, or another
  *   cut's); a lone short Source plays; an unknown length, the Source's or TMDB's, never moves a Source down.
  * - Dead marks: a grab the indexer says is gone (404, other 4xx, error payload 300) or bad, a check that blocks a
@@ -196,8 +195,6 @@ export interface WalkMember {
   length?: number;
   /** Clearly too short (#745): it goes last, handed over only when nothing else can play. */
   short?: boolean;
-  /** The Sources in flight beside it when its check found it healthy (#745): the only ones it waits for, under TMDB. */
-  beside?: number[];
 }
 
 const ext = (videoPath: string): string => {
@@ -278,7 +275,6 @@ export class Walk {
       case 'checked':
         m.check = event.verdict;
         if (event.length !== undefined) m.length = event.length;
-        if (event.verdict === 'healthy') m.beside = this.members.filter(x => x !== m && this.inFlight(x)).map(x => x.index);
         if (event.sure) delete m.maybe;
         if (event.verdict === 'blocked') out.push({ type: 'markDead', index: m.index, cause: event.episodeOnly ? 'check-episode' : 'check' });
         break;
@@ -488,8 +484,7 @@ export class Walk {
     for (const m of [...this.members.filter(x => !x.maybe), ...this.members.filter(x => x.maybe)]) {
       if (this.finished(m) || m.short) continue;
       if (m.maybe && this.open) return;
-      // A Source under the title's length waits for the lengths of those beside it, then plays in its place.
-      const ready = m.check === 'healthy' && m.prepare === 'idle' && !(this.underTitle(m) && this.measuring(m));
+      const ready = m.check === 'healthy' && m.prepare === 'idle';
       const before = ready ? above.flatMap(x => { const why = this.goesBefore(m, x); return why ? [{ index: x.index, why }] : []; }) : [];
       if (ready && before.length === above.length) {
         m.prepare = 'preparing';
@@ -523,16 +518,6 @@ export class Walk {
   /** Its video runs more than SHORT_BY under the title's length on TMDB. */
   private underTitle(m: WalkMember): boolean {
     return this.opts.length !== undefined && m.length !== undefined && m.length < this.opts.length * (1 - SHORT_BY);
-  }
-
-  /** Its length may still come: still grabbed (until `slow`), or checked. */
-  private inFlight(x: WalkMember): boolean {
-    return !this.finished(x) && ((x.grab === 'grabbing' && !x.slow) || x.check === 'checking');
-  }
-
-  /** A Source in flight beside it when it was found healthy whose length may still come. */
-  private measuring(m: WalkMember): boolean {
-    return (m.beside ?? []).some(i => { const x = this.members.find(y => y.index === i); return x !== undefined && this.inFlight(x); });
   }
 
   /** The longest Source the hunt checked that runs more than SHORT_BY longer than `m`, or undefined. */

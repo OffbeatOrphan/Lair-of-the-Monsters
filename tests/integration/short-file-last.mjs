@@ -66,7 +66,7 @@ function offerFilm(w, { imdbId, name, year }, specs) {
 }
 
 /** Run fn with every article of the Sources tagged `tags` answered `ms` late: their checks end after the others', whose
- *  lengths are then known, so a scenario does not lean on the hunt's wait for the lengths beside a Source. */
+ *  lengths are then known. The hunt never waits for a length (#745 point 5): a test orders the checks so. */
 async function checkedLate(w, tags, fn, ms = 300) {
   for (const tag of tags) w.news.slow(tag, ms);
   try { return await fn(); } finally { for (const tag of tags) w.news.slow(tag, 0); }
@@ -275,6 +275,23 @@ const scenarios = [
       assert.equal(r.json.played?.title, full.title, JSON.stringify(r.json));
       assert.equal(r.json.skipped, 1, JSON.stringify(r.json));
       assert.ok(goesLast(lines, short.title), 'the short one went last');
+    }),
+  },
+  {
+    // #745 point 5: no extra wait. The short-looking first Source's check ends first, the others' lengths not yet known:
+    // it is judged on what is known then, and plays at once.
+    name: 'a Source under TMDB whose check ends before the others know their lengths plays at once',
+    run: w => withTmdb(w, async () => {
+      w.cinemeta.add('tt0745004', { name: 'Codename Kaiju Early', year: '2026' });
+      w.tmdb.addFilm('tt0745004', { like: 'tt6751668', id: 990749, title: 'Codename Kaiju Early', released: '2026-05-01', runtime: 132 });
+      const [short, full, full2] = offerFilm(w, { imdbId: 'tt0745004', name: 'Codename Kaiju Early', year: 2026 }, [
+        { tag: 'earlyshort', group: 'RiSEHD', seconds: 7290 },
+        { tag: 'earlyfull', group: 'FULL', seconds: 7926 },
+        { tag: 'earlyfulltoo', group: 'FULLTOO', seconds: 7926 },
+      ]);
+      const { r, lines } = await checkedLate(w, [full.tag, full2.tag], () => press(w, 'tt0745004'), 1500);
+      assertBytes(r.body, short.media, 'the first Source plays, not waiting for the lengths beside it');
+      assert.ok(!goesLast(lines, short.title), 'it did not go last');
     }),
   },
   {
