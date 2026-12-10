@@ -1,22 +1,31 @@
 """The owner's Allow answers (owner, 2026-12-09): what lets a command the guard refuses for the owner's yes through.
 
-When the owner presses Allow in the window `kf-ask-allow` opens (askallow.py), that window's process writes one allowance
-here, `PLACE/allowed/<request>.json`: the asking agent's session, the exact command (the whole Bash call), when, and the
-window's own process (its number and start). It then holds it: it stays until the allowance is used or ALLOWED_SECONDS
-pass, then takes it away.
-The guard (guard.check_command) lets that exact command through, from that session only, once, within ALLOWED_SECONDS, and
-only what needs the owner's yes in it: any other refusal on the line still refuses. It believes an allowance only while
-the process named in it is there, started when it says, running `askallow.py window`, with no Claude Code among its parents
-and no session's id in its environment (systemd starts it, never an agent). It takes the file away as it lets the command
-through, so a second use finds nothing. Agents cannot write here: the guard refuses any Bash call that names the place or
-runs the window itself, and an Edit or Write in it (guard.py).
+A request (askallow.py, `kf-ask-allow`) is the asking session, the exact command (the whole Bash call), the folder it runs
+in and the variables that change what it reaches (REACH: `COMPOSE_PROJECT_NAME`, `DOCKER_HOST`, `TMUX`, ...). Its id ends
+with a seal of these four (request_id), and systemd starts the owner's window as `askallow.py window <id>`, so the window's
+own process words say which request it is for; the window shows a request only when its seal matches.
+When the owner presses Allow, that window's process writes one Allow here, `PLACE/allowed/<id>.json`: the request's four,
+when, and the window's own process (its number and start). It keeps the file open while it holds it: until the Allow is
+used or ALLOWED_SECONDS pass, then it takes it away.
+The guard (guard.check_command) lets that exact command through, from that session only, run in that folder with those
+variables, once, within ALLOWED_SECONDS, and only what needs the owner's yes in it: any other refusal on the line still
+refuses. It believes an Allow only while the window's process named in it (held()):
+- is there, started when it says, with no Claude Code among its parents and no session's id in its environment;
+- is the system's Python (`/usr/bin/python3...`) run with `-I` on this repo's own `tools/brain/askallow.py` (in any of
+  its checkouts), as `window <id>` for the Allow's own request, and the Allow's four match that id's seal;
+- runs in its own systemd unit, `kf-ask-allow-<id>.service`, as `kf-ask-allow` has systemd start it;
+- holds the Allow's file open: a window the owner has not answered holds nothing, so it vouches for nothing.
+It takes the file away as it lets the command through, so a second use finds nothing. Agents cannot write here: the guard
+refuses a Bash call that names the place or runs the window itself, read as the shell would read its quotes, braces and
+globs, and an Edit or Write in it (guard.py).
 Each request and answer is logged, one JSON line each, in LOG.
-Known limits (a guardrail, not a sandbox: agents run as the owner's own user): a program run from a file, or a path built at
-run time, can write in the place; such a file is still believed only with a live window's process named in it, which an
-agent could start only through a file or a program of its own that has systemd start `askallow.py window` for it.
+
+Known limits (a guardrail, not a sandbox: agents run as the owner's own user, so what the owner's programs can do, an agent's
+can): see askallow.py's, which hold this part's too.
 
     python3 -I -m unittest discover -s tools/brain -p 'test_ownerallow.py'
 """
+import hashlib
 import json
 import os
 import re
@@ -24,19 +33,53 @@ import time
 
 import stopguard
 
-PLACE = PLACE_AS_WRITTEN = '~/.local/share/kf-run/owner-allowed'  # asks/ (kf-ask-allow's requests), allowed/ (the window's allowances)
+HERE = os.path.dirname(os.path.abspath(__file__))
+PLACE = PLACE_AS_WRITTEN = '~/.local/share/kf-run/owner-allowed'  # asks/ (kf-ask-allow's requests), allowed/ (the window's Allows)
 NAMES_IT = re.compile(r'owner-allowed|askallow(?:\.py)?\W+window\b')  # a Bash call that names the place or runs the window itself
 REFUSE_PLACE = ("That is where the owner's Allow answers are kept. Only the owner's window writes there (owner, 2026-12-09). To "
                 'ask the owner, run: kf-ask-allow "<what you want to do and why, in plain words>" -- \'<the exact command>\'')
 LOG = '~/.local/share/kf-run/ask-allow.log'
 PROC = '/proc'
 ALLOWED_SECONDS = stopguard.ALLOWED_MINUTES * 60
-WINDOW = re.compile(r'(?:.*/)?askallow\.py')  # the window's program, `askallow.py window <request>`
+# The variables that change what a container's or a terminal session's command reaches: an Allow is for the values asked with.
+REACH = ('COMPOSE_PROJECT_NAME', 'COMPOSE_FILE', 'COMPOSE_PROFILES', 'COMPOSE_ENV_FILES', 'DOCKER_HOST', 'DOCKER_CONTEXT',
+         'DOCKER_CONFIG', 'CONTAINER_HOST', 'CONTAINER_CONNECTION', 'TMUX', 'TMUX_TMPDIR', 'STY', 'SCREENDIR')
+SYSTEM_PYTHON = re.compile(r'/usr/(?:local/)?bin/python3(?:\.\d+)?')  # agents cannot write there
+UNIT = 'kf-ask-allow-{}.service'  # the window's own systemd unit (askallow.start_window)
 now = time.time
 
 
 def place(*parts):
     return os.path.join(os.path.expanduser(PLACE), *parts)
+
+
+def file_name(request):
+    """The file a request's id names, in asks/ or allowed/."""
+    return re.sub(r'[^\w.-]', '_', request) + '.json'
+
+
+def reach(env):
+    """The variables of `env` that change what a command reaches (REACH), those set only."""
+    return {k: env[k] for k in REACH if env.get(k)}
+
+
+def seal(session, command, cwd, env):
+    """What a request's id ends with: its session, command, folder and REACH variables, in one."""
+    text = json.dumps([session, command, os.path.realpath(cwd), sorted(reach(env).items())])
+    return hashlib.sha256(text.encode()).hexdigest()[:24]
+
+
+def request_id(session, command, cwd, env):
+    return time.strftime('%Y%m%d-%H%M%S', time.gmtime(now())) + '-' + seal(session, command, cwd, env)
+
+
+def sealed(request):
+    """Whether the request (or an Allow) holds what its id's seal says."""
+    try:
+        return str(request['id' if 'id' in request else 'request']).endswith(
+            '-' + seal(request['session'], request['command'], request['cwd'], request.get('env') or {}))
+    except (KeyError, TypeError):
+        return False
 
 
 def inside(path, cwd):
@@ -48,6 +91,11 @@ def inside(path, cwd):
     return any(p == home or p.startswith(home + os.sep) for p in {os.path.normpath(full), os.path.realpath(full)})
 
 
+def about(request):
+    """What a log line says a request or an Allow is about."""
+    return {'request': request.get('id') or request.get('request'), 'session': request.get('session'), 'command': request.get('command')}
+
+
 def log(event, **fields):
     """One line of the log: the time, the event (asked, allowed, refused, ...) and what it is about."""
     path = os.path.expanduser(LOG)
@@ -56,82 +104,144 @@ def log(event, **fields):
         f.write(json.dumps({'at': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(now())), 'event': event, **fields}) + '\n')
 
 
-def started(pid, proc=None):
+def files(folder):
+    """The JSON files of `folder` that hold one object each: [(path, object)], by name."""
+    try:
+        names = sorted(n for n in os.listdir(folder) if n.endswith('.json'))
+    except OSError:
+        return []
+    out = []
+    for name in names:
+        try:
+            with open(os.path.join(folder, name), encoding='utf-8') as f:
+                found = json.load(f)
+        except (OSError, ValueError):
+            continue
+        if isinstance(found, dict):
+            out.append((os.path.join(folder, name), found))
+    return out
+
+
+def started(pid):
     """When the process `pid` started (stat's 22nd field, clock ticks since boot), or None when it is not there."""
     try:
-        with open(os.path.join(proc or PROC, str(pid), 'stat'), encoding='utf-8', errors='replace') as f:
+        with open(os.path.join(PROC, str(pid), 'stat'), encoding='utf-8', errors='replace') as f:
             return int(f.read().rpartition(')')[2].split()[19])
     except (OSError, ValueError, IndexError):
         return None
 
 
-def grant(request, session, command, pid=None):
-    """The window's own write when the owner presses Allow: the allowance for `session` to run `command` once. Returns its path."""
+def grant(request, pid=None):
+    """The window's own write when the owner presses Allow: the Allow for the request's session to run its command, in its
+    folder with its variables, once. Returns (its path, the open file the window holds while the Allow may be used)."""
     pid = pid or os.getpid()
     folder = place('allowed')
     os.makedirs(folder, mode=0o700, exist_ok=True)
-    path = os.path.join(folder, re.sub(r'[^\w.-]', '_', request) + '.json')
-    with open(path + '.new', 'w', encoding='utf-8') as f:
-        json.dump({'request': request, 'session': session, 'command': command, 'made': now(), 'pid': pid, 'started': started(pid)}, f)
+    path = os.path.join(os.path.realpath(folder), file_name(request['id']))
+    held = open(path + '.new', 'w', encoding='utf-8')  # noqa: SIM115 (kept open: held() looks for it)
+    json.dump({'request': request['id'], 'session': request['session'], 'command': request['command'],
+               'cwd': os.path.realpath(request['cwd']), 'env': reach(request.get('env') or {}), 'made': now(), 'pid': pid,
+               'started': started(pid)}, held)
+    held.flush()
     os.replace(path + '.new', path)
-    log('allowed', request=request, session=session, command=command)
-    return path
+    log('allowed', **about(request))
+    return path, held
 
 
-def held(allowance):
-    """Whether the window's process named in `allowance` is there and holds it (see the docstring)."""
-    pid, proc = allowance.get('pid'), PROC
+def held(allowance, path):
+    """Whether the window's process named in `allowance` (the file `path`) is there and holds it (see the docstring)."""
+    pid = allowance.get('pid')
     if not isinstance(pid, int) or pid <= 1 or started(pid) != allowance.get('started'):
         return False
+    folder = os.path.join(PROC, str(pid))
     try:
-        with open(os.path.join(proc, str(pid), 'cmdline'), 'rb') as f:
+        with open(os.path.join(folder, 'cmdline'), 'rb') as f:
             words = f.read().decode('utf-8', 'replace').split('\0')
-        with open(os.path.join(proc, str(pid), 'environ'), 'rb') as f:
+        with open(os.path.join(folder, 'environ'), 'rb') as f:
             environ = f.read().split(b'\0')
+        with open(os.path.join(folder, 'cgroup'), encoding='utf-8', errors='replace') as f:
+            groups = f.read()
+        exe = os.readlink(os.path.join(folder, 'exe'))
+        fds = os.listdir(os.path.join(folder, 'fd'))
     except OSError:
         return False
-    if not window_program(words):
+    request = window_request(words)
+    if not request or request != allowance.get('request') or not sealed(allowance) or not SYSTEM_PYTHON.fullmatch(exe):
+        return False
+    if not any(line.split(':', 2)[-1].rsplit('/', 1)[-1] == UNIT.format(request) for line in groups.splitlines()):
         return False
     if any(v.startswith(stopguard.SESSION_VARIABLE.encode() + b'=') for v in environ):
         return False
-    return stopguard.claude_process(pid, proc) is None
-
-
-def window_program(words):
-    """Whether a process's words (cmdline) are Python running the window's program: `python3 [-I ...] <...>/askallow.py window`."""
-    if not words or not re.fullmatch(r'python3?(?:\.\d+)?', os.path.basename(words[0])):
+    if stopguard.claude_process(pid, PROC) is not None:
         return False
-    rest = words[1:]
+    return any(link(os.path.join(folder, 'fd', fd)) == os.path.realpath(path) for fd in fds)
+
+
+def link(path):
+    try:
+        return os.readlink(path)
+    except OSError:
+        return None
+
+
+def window_request(words):
+    """The request a process's words (cmdline) show it is the window for: Python run with `-I` on this repo's own
+    `askallow.py`, as `window <id>`; None for anything else."""
+    words = words[:-1] if words[-1:] == [''] else words  # /proc's cmdline ends with a NUL
+    if not words or not re.fullmatch(r'python3?(?:\.\d+)?', os.path.basename(words[0])):
+        return None
+    rest, options = words[1:], []
     while rest and rest[0].startswith('-'):
         if re.fullmatch(r'-\w*[cmWX]\w*', rest[0]) or rest[0] == '-':
-            return False  # code, a module or a value-taking option: not a script run by its file
-        rest = rest[1:]
-    return bool(rest[:2] and WINDOW.fullmatch(rest[0]) and rest[1:2] == ['window'])
+            return None  # code, a module or a value-taking option: not a script run by its file
+        options.append(rest.pop(0))
+    if '-I' not in options or len(rest) != 3 or rest[1] != 'window' or not os.path.isabs(rest[0]):
+        return None
+    return rest[2] if os.path.realpath(rest[0]) in scripts() else None
 
 
-def use(session, command):
-    """Whether an allowance lets `session` run `command` now: if so it is used up (taken away) and logged."""
-    folder = place('allowed')
+def scripts():
+    """This repo's own window program, `tools/brain/askallow.py`, in each of its checkouts: the main one and every worktree."""
+    top = os.path.dirname(os.path.dirname(HERE))
+    tops = {top}
+    dot = os.path.join(top, '.git')
     try:
-        names = sorted(n for n in os.listdir(folder) if n.endswith('.json'))
+        if os.path.isdir(dot):
+            common = dot
+        else:
+            with open(dot, encoding='utf-8') as f:
+                gitdir = os.path.join(top, f.read().partition('gitdir:')[2].strip())
+            common = gitdir
+            if os.path.exists(os.path.join(gitdir, 'commondir')):
+                with open(os.path.join(gitdir, 'commondir'), encoding='utf-8') as f:
+                    common = os.path.normpath(os.path.join(gitdir, f.read().strip()))
+        if os.path.basename(common) == '.git':
+            tops.add(os.path.dirname(common))
+        for name in os.listdir(os.path.join(common, 'worktrees')):
+            try:
+                with open(os.path.join(common, 'worktrees', name, 'gitdir'), encoding='utf-8') as f:
+                    tops.add(os.path.dirname(f.read().strip()))
+            except OSError:
+                continue
     except OSError:
-        return False
-    for name in names:
-        path = os.path.join(folder, name)
-        try:
-            with open(path, encoding='utf-8') as f:
-                allowance = json.load(f)
-        except (OSError, ValueError):
-            continue
-        if not (isinstance(allowance, dict) and session and allowance.get('session') == session and allowance.get('command') == command):
+        pass
+    return {os.path.realpath(os.path.join(t, 'tools', 'brain', 'askallow.py')) for t in tops}
+
+
+def use(session, command, cwd, env):
+    """Whether an Allow lets `session` run `command` from `cwd` under the variables `env` now: if so it is used up (taken
+    away) and logged."""
+    for path, allowance in files(place('allowed')):
+        if not (session and allowance.get('session') == session and allowance.get('command') == command
+                and allowance.get('cwd') == os.path.realpath(cwd) and allowance.get('env') == reach(env)):
             continue
         made = allowance.get('made')
-        if not isinstance(made, (int, float)) or not 0 <= now() - made <= ALLOWED_SECONDS or not held(allowance):
+        if not isinstance(made, (int, float)) or not 0 <= now() - made <= ALLOWED_SECONDS or not held(allowance, path):
             continue
         try:
             os.remove(path)  # the first to take it away has it: once
         except OSError:
             continue
-        log('used', request=allowance.get('request'), session=session, command=command)
+        log('used', **about(allowance))
         return True
     return False

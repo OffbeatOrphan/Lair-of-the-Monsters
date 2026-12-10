@@ -111,8 +111,17 @@ class KfAskAllowTest(AskCase):
     def test_the_window_it_starts_is_the_one_the_guard_believes(self):
         self.ask(WHY, '--', 'docker stop kaijuflow-test')
         started = self.started()
-        self.assertTrue(ownerallow.window_program(started[started.index(sys.executable):]))
+        [request] = self.requests()
+        self.assertEqual(ownerallow.window_request(started[started.index(sys.executable):]), request['id'])
+        self.assertIn(f'--unit=kf-ask-allow-{request["id"]}', started)
+        self.assertTrue(ownerallow.sealed(request))
         self.assertTrue(os.path.isabs(askallow.NOTIFY) and os.path.isabs(askallow.ZENITY))  # never a stand-in an agent puts on PATH
+
+    def test_a_request_is_for_its_folder_and_the_variables_that_change_what_it_reaches(self):
+        with unittest.mock.patch.dict(os.environ, {'COMPOSE_PROJECT_NAME': 'kaijuflow-test'}):
+            self.ask(WHY, '--', 'docker compose down', cwd=self.home)
+        [request] = self.requests()
+        self.assertEqual((request['cwd'], request['env']), (self.home, {'COMPOSE_PROJECT_NAME': 'kaijuflow-test'}))
 
     def test_the_command_the_agent_types_runs_it(self):
         done = subprocess.run([os.path.join(HERE, 'kf-ask-allow'), WHY], capture_output=True, text=True, stdin=subprocess.DEVNULL)
@@ -338,6 +347,26 @@ class WindowTest(AskCase):
         self.assertEqual(seen, [[self.request['id'] + '.json']])
         self.assertEqual(self.events(), ['asked', 'allowed'])  # the guard logs its use
         self.assertLess(self.clock[0], self.request['asked'] + 300)
+
+    def test_the_window_holds_the_allow_open_while_it_may_be_used(self):
+        seen = []
+
+        def look():
+            [name] = self.allowances()
+            path = os.path.realpath(ownerallow.place('allowed', name))
+            seen.append(any(os.path.realpath(os.path.join('/proc/self/fd', fd)) == path for fd in os.listdir('/proc/self/fd')))
+        self.ticks = [(self.clock[0] + 60, look)]
+        self.window()
+        self.assertEqual(seen, [True])
+        self.assertEqual(self.allowances(), [])
+
+    def test_a_request_changed_after_it_was_asked_is_not_shown(self):
+        path = ownerallow.place('asks', self.request['id'] + '.json')
+        with open(path, 'w') as f:
+            json.dump({**self.request, 'command': 'docker stop codename-kaiju'}, f)
+        self.window()
+        self.assertFalse(os.path.exists(self.shown))
+        self.assertEqual((self.allowances(), self.events()[-1]), ([], 'not shown'))
 
     def test_refuse_lets_nothing_through_and_tells_the_agent(self):
         self.owner('open', '1')

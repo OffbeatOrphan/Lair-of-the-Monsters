@@ -17,7 +17,6 @@ do in its own words, what this would affect, the exact command, and Allow, Refus
 import json
 import os
 import re
-import secrets
 import subprocess
 import sys
 import time
@@ -32,7 +31,7 @@ import testbed  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 USAGE = 'kf-ask-allow "<what you want to do and why, in plain words>" -- \'<the exact command>\''
-SYSTEMD_RUN, DOCKER, TMUX = 'systemd-run', 'docker', 'tmux'
+SYSTEMD_RUN, DOCKER, TMUX = '/usr/bin/systemd-run', 'docker', 'tmux'
 # The window's programs by their full paths: systemd starts it with its own PATH, never an agent's.
 NOTIFY, ZENITY, GDBUS = '/usr/bin/notify-send', '/usr/bin/zenity', '/usr/bin/gdbus'
 NOTICE_SECONDS = 30 * 60  # the notification waits this long for a click; then: no answer
@@ -89,10 +88,10 @@ def ask(args, cwd):
            for r in requests()):
         print('You have already asked the owner this; it is still open. Their answer comes to this pane. Carry on with other work.')
         return 0
-    request = {'id': time.strftime('%Y%m%d-%H%M%S', time.gmtime(ownerallow.now())) + '-' + secrets.token_hex(3), 'session': session,
-               'pane': pane, 'command': command, 'reason': reason, 'who': who(session, pane),
-               'affects': affects(stop.asks, cwd), 'cwd': cwd, 'asked': ownerallow.now()}
-    path = ownerallow.place('asks', request['id'] + '.json')
+    request = {'id': ownerallow.request_id(session, command, cwd, os.environ), 'session': session, 'pane': pane, 'command': command,
+               'reason': reason, 'who': who(session, pane), 'affects': affects(stop.asks, cwd), 'cwd': cwd,
+               'env': ownerallow.reach(os.environ), 'asked': ownerallow.now()}
+    path = ownerallow.place('asks', ownerallow.file_name(request['id']))
     os.makedirs(os.path.dirname(path), mode=0o700, exist_ok=True)
     with open(path, 'w', encoding='utf-8') as f:
         json.dump(request, f, indent=1)
@@ -112,18 +111,7 @@ def ask(args, cwd):
 
 def requests():
     """The open requests' files, as read."""
-    folder, out = ownerallow.place('asks'), []
-    try:
-        names = sorted(os.listdir(folder))
-    except OSError:
-        return out
-    for name in names:
-        try:
-            with open(os.path.join(folder, name), encoding='utf-8') as f:
-                out.append(json.load(f))
-        except (OSError, ValueError):
-            continue
-    return [r for r in out if isinstance(r, dict)]
+    return [request for _, request in ownerallow.files(ownerallow.place('asks'))]
 
 
 def start_window(request):
@@ -277,20 +265,26 @@ def terminal(words):
 def window(request_id):
     """Shows the owner the request: a notification, then on its click one window. Allow: the allowance, held while it may be
     used (ownerallow.py); Refuse, or no answer: nothing passes; Suggest another way...: the owner's words go to the agent."""
-    path = ownerallow.place('asks', re.sub(r'[^\w.-]', '_', request_id) + '.json')
+    path = ownerallow.place('asks', ownerallow.file_name(request_id))
     try:
         with open(path, encoding='utf-8') as f:
             request = json.load(f)
     except (OSError, ValueError):
         return 1
-    about = {'request': request['id'], 'session': request['session'], 'command': request['command']}
+    request = request if isinstance(request, dict) else {}
+    about = ownerallow.about(request)
+    if request.get('id') != request_id or not ownerallow.sealed(request):
+        ownerallow.log('not shown', why='the request was changed after it was asked', **about)  # what the owner would see is not what was asked
+        os.remove(path)
+        return 1
     short = ' '.join(request['command'].split())
     short = short if len(short) <= 80 else short[:77] + '...'
     try:
         answer, words = question(request) if notice(request) else ('no answer', '')
         if answer == 'allow':
-            hold(request, ownerallow.grant(request['id'], request['session'], request['command']),
-                 ALLOWED.format(short=short, minutes=stopguard.ALLOWED_MINUTES))
+            allowance, holding = ownerallow.grant(request)
+            with holding:  # held open: the guard believes the Allow only while this process holds it
+                hold(request, allowance, ALLOWED.format(short=short, minutes=stopguard.ALLOWED_MINUTES))
         elif answer == 'refuse':
             ownerallow.log('refused', **about)
             tell(request, REFUSED.format(short=short))
@@ -372,7 +366,7 @@ def hold(request, allowance, text):
         sleep(HOLD_EVERY)
     if os.path.exists(allowance):
         os.remove(allowance)
-        ownerallow.log('not used', request=request['id'], session=request['session'], command=request['command'])
+        ownerallow.log('not used', **ownerallow.about(request))
 
 
 def tell(request, text):
@@ -386,7 +380,7 @@ def tell(request, text):
     else:
         told = None
     if not told:
-        ownerallow.log('not told', request=request['id'], session=request['session'], command=request['command'])
+        ownerallow.log('not told', **ownerallow.about(request))
 
 
 def tell_once(request, text):

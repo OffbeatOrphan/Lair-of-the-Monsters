@@ -535,7 +535,7 @@ def check_command(command, cwd, own=None):
     if refused:
         return refused
     asking = stop.permission(command)
-    return None if asking and ownerallow.use(stop.own.session, command) else asking
+    return None if asking and ownerallow.use(stop.own.session, command, cwd, os.environ) else asking
 
 
 def asked(command, cwd, own=None):
