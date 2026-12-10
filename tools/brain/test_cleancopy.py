@@ -211,7 +211,7 @@ class TakenTest(LairCase):
             f.write('all fine\n')
         kf_results.keep('local', start, 12, code, commit, out, f'npm run {test}', folder=self.lair)
 
-    def clean_test(self):
+    def copy_tests(self):
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
             code = cleancopy.main(['0.2.1', '--test', '--folder', self.app])
@@ -220,7 +220,7 @@ class TakenTest(LairCase):
     def test_the_same_files_as_a_passed_run_run_nothing_and_the_answer_names_it(self):
         lair = self.in_lair('rev-parse', 'HEAD').strip()
         self.passed(lair)
-        code, said = self.clean_test()
+        code, said = self.copy_tests()
         self.assertEqual((code, self.ran), (0, []), said)
         line = next(line for line in said.splitlines() if 'npm run test:a4' in line)
         for words in (f'passed on {lair[:7]} at 2026-12-09T', 'on this computer, in 12 s',
@@ -236,7 +236,7 @@ class TakenTest(LairCase):
                 cleancopy.EDITS = cleancopy.EDITS[:3] + (edit,)
                 self.passed(self.in_lair('rev-parse', 'HEAD').strip())
                 self.ran = []
-                code, said = self.clean_test()
+                code, said = self.copy_tests()
                 self.assertEqual(self.ran, [['npm', 'ci'], ['npm', '--prefix', 'ui', 'ci'], [cleancopy.SUITE_LOCK, 'npm run test:a4']], said)
                 self.assertIn(f'npm run test:a4 runs here: {edit[0]} is not the same as at the Lair', said)
                 self.assertEqual(code, 0)
@@ -245,17 +245,17 @@ class TakenTest(LairCase):
         tested = self.in_lair('rev-parse', 'HEAD').strip()
         self.passed(tested)
         self.lair_files({'tools/brain/x.py': 'ours, changed'})  # a merge that changes only the Lair's tools: no test:a4 there
-        code, said = self.clean_test()
+        code, said = self.copy_tests()
         self.assertEqual((code, self.ran), (0, []), said)
         self.assertIn(f"npm run test:a4 passed on {tested[:7]}", said)
         self.assertIn(f"the files it reads are the same as at the Lair's {tested[:7]}, so not run again", said)
         self.passed(self.in_lair('rev-parse', 'HEAD').strip(), code=1, start=1796846000)  # its newest run on these files failed
-        code, said = self.clean_test()
+        code, said = self.copy_tests()
         self.assertEqual(self.ran[-1:], [[cleancopy.SUITE_LOCK, 'npm run test:a4']], said)
         self.assertIn('npm run test:a4 runs here: its newest run on the same files, on the Lair\'s', said)
         self.lair_files({'src/a': 'changed'})  # files no pass was kept for
         self.ran = []
-        code, said = self.clean_test()
+        code, said = self.copy_tests()
         self.assertEqual(self.ran[-1:], [[cleancopy.SUITE_LOCK, 'npm run test:a4']], said)
         self.assertIn('npm run test:a4 runs here: no pass of it is kept for the Lair\'s', said)
 
@@ -264,12 +264,12 @@ class TakenTest(LairCase):
         newer = self.lair_files({'tools/brain/x.py': 'ours, changed'})
         self.passed(newer, start=1796845000)
         self.passed(older, code=1, start=1796846000)  # a re-run there, after the pass
-        code, said = self.clean_test()
+        code, said = self.copy_tests()
         self.assertEqual(self.ran[-1:], [[cleancopy.SUITE_LOCK, 'npm run test:a4']], said)
         self.assertIn(f"npm run test:a4 runs here: its newest run on the same files, on the Lair's {older[:7]}, failed", said)
         self.passed(newer, start=1796847000)  # passed again since
         self.ran = []
-        code, said = self.clean_test()
+        code, said = self.copy_tests()
         self.assertEqual((code, self.ran), (0, []), said)
         self.assertIn(f"npm run test:a4 passed on {newer[:7]}", said)
 
@@ -279,7 +279,7 @@ class TakenTest(LairCase):
                 cleancopy.EDITS = cleancopy.EDITS[:3] + (('package.json', '"build": "tsc",\n', '"build": "tsc",\n' + added),)
                 self.passed(self.in_lair('rev-parse', 'HEAD').strip())
                 self.ran = []
-                code, said = self.clean_test()
+                code, said = self.copy_tests()
                 self.assertEqual(self.ran[-1:], [[cleancopy.SUITE_LOCK, 'npm run test:a4']], said)
                 self.assertIn('npm run test:a4 runs here: package.json is not the same', said)
 
@@ -287,7 +287,7 @@ class TakenTest(LairCase):
         lair = self.in_lair('rev-parse', 'HEAD').strip()
         self.passed(lair, 'check')
         cleancopy.TESTS = ('check', 'test:a4')
-        code, said = self.clean_test()
+        code, said = self.copy_tests()
         self.assertEqual(self.ran, [['npm', 'ci'], ['npm', '--prefix', 'ui', 'ci'], [cleancopy.SUITE_LOCK, 'npm run check'],
                                     [cleancopy.SUITE_LOCK, 'npm run test:a4']], said)
         self.assertIn('npm run check runs here: what it reads is not known', said)
@@ -299,7 +299,7 @@ class TakenTest(LairCase):
         lair = self.lair_files({'ui/src/b.tsx': 'b', 'ui/package-lock.json': '{}', 'tests/integration/try-it.mjs': 'ok',
                                 'tests/fixtures/nzbs/n.nzb': 'n', 'tests/fixtures/release-rule/README.md': 'The shared table.\n'})
         self.passed(lair, 'test:integration')
-        code, said = self.clean_test()
+        code, said = self.copy_tests()
         self.assertEqual((code, self.ran), (0, []), said)
         self.assertIn(f"npm run test:integration passed on {lair[:7]}", said)
         for edit in (('ui/src/b.tsx', 'b', 'c'), ('ui/package-lock.json', '{}', '{ }'), ('tests/integration/try-it.mjs', 'ok', 'no'),
@@ -308,7 +308,7 @@ class TakenTest(LairCase):
                 cleancopy.EDITS = cleancopy.EDITS[:4] + (edit,)
                 self.passed(self.in_lair('rev-parse', 'HEAD').strip(), 'test:integration')
                 self.ran = []
-                code, said = self.clean_test()
+                code, said = self.copy_tests()
                 self.assertEqual(self.ran[-1], [cleancopy.SUITE_LOCK, 'npm run test:integration'], said)
                 self.assertIn(f'npm run test:integration runs here: {edit[0]} is not the same as at the Lair', said)
 
@@ -317,11 +317,11 @@ class TakenTest(LairCase):
         cleancopy.EDITS += (('.gitignore', '# the tools\' logs\n!tools/brain/fixtures/**/*.log\n', ''),)  # as the copy's own edit
         lair = self.lair_files({'.gitignore': 'dist/\n# the tools\' logs\n!tools/brain/fixtures/**/*.log\nui/dist/\n'})
         self.passed(lair, 'test:integration')
-        code, said = self.clean_test()
+        code, said = self.copy_tests()
         self.assertEqual((code, self.ran), (0, []), said)
         cleancopy.EDITS = cleancopy.EDITS[:3] + (('.gitignore', 'ui/dist/\n', ''),)  # the UI's own files: Tailwind looks at them
         self.ran = []
-        code, said = self.clean_test()
+        code, said = self.copy_tests()
         self.assertEqual(self.ran[-1], [cleancopy.SUITE_LOCK, 'npm run test:integration'], said)
         self.assertIn('npm run test:integration runs here: .gitignore is not the same as at the Lair', said)
 
@@ -332,7 +332,7 @@ class TakenTest(LairCase):
                 cleancopy.EDITS = cleancopy.EDITS[:3] + (('.gitignore', f'{line}\n', ''),)
                 self.passed(self.lair_files({'.gitignore': f'dist/\n{line}\nui/dist/\n'}), 'test:integration')
                 self.ran = []
-                code, said = self.clean_test()
+                code, said = self.copy_tests()
                 self.assertEqual(self.ran[-1:], [[cleancopy.SUITE_LOCK, 'npm run test:integration']], said)
                 self.assertIn('npm run test:integration runs here: .gitignore is not the same as at the Lair', said)
 
@@ -345,19 +345,19 @@ class TakenTest(LairCase):
                     cleancopy.EDITS = cleancopy.EDITS[:3] + ((name, 'legacy', 'strict'),)
                     self.passed(self.lair_files({name: f'legacy {test}\n'}), test)
                     self.ran = []
-                    code, said = self.clean_test()
+                    code, said = self.copy_tests()
                     self.assertEqual(self.ran[-1:], [[cleancopy.SUITE_LOCK, f'npm run {test}']], said)
                     self.assertIn(f'npm run {test} runs here: {name} is not the same as at the Lair', said)
 
     def test_with_anything_found_no_test_runs(self):  # #824's review: DEVELOPING.md's promise
         cleancopy.EDITS = cleancopy.EDITS[:3] + (('src/a', 'a', 'by Josephine Bloggs'),)  # the stand-in owner's name
-        code, said = self.clean_test()
+        code, said = self.copy_tests()
         self.assertEqual((code, self.ran), (1, []), said)
         self.assertIn('Its tests are not run: the copy is made again once nothing is found.', said)
 
     def test_when_npm_ci_fails_no_test_runs(self):
         self.enterContext(mock.patch.object(cleancopy, 'run', lambda argv, folder: self.ran.append(argv) or (5 if argv[-1] == 'ci' else 0)))
-        code, said = self.clean_test()
+        code, said = self.copy_tests()
         self.assertEqual((code, self.ran), (1, [['npm', 'ci']]), said)
         self.assertIn('npm ci failed (exit 5)', said)
 
@@ -365,13 +365,13 @@ class TakenTest(LairCase):
         def cannot(argv, folder):
             raise FileNotFoundError(2, 'No such file or directory', argv[0])
         self.enterContext(mock.patch.object(cleancopy, 'run', cannot))
-        code, said = self.clean_test()
+        code, said = self.copy_tests()
         self.assertEqual(code, 1, said)
         self.assertIn("its tests could not run: [Errno 2] No such file or directory: 'npm'", said)
 
-    def test_a_failed_test_fails_the_clean_test(self):
+    def test_a_failed_test_fails_the_copys_tests(self):
         self.enterContext(mock.patch.object(cleancopy, 'run', lambda argv, folder: 3 if 'test:a4' in argv[-1] else 0))
-        code, said = self.clean_test()
+        code, said = self.copy_tests()
         self.assertEqual(code, 1)
         self.assertIn('npm run test:a4 failed (exit 3)', said)
 
