@@ -267,11 +267,21 @@ class TrampleTest(unittest.TestCase):
         self.assertEqual(self.sidebar(), '⏸ 2 waiting to merge')
 
     def suite_lock(self, command):
-        """A run of the real kf-suite-lock in the background, as a builder's; stopped at the test's end."""
+        """A run of the real kf-suite-lock in the background, as a builder's; stopped at the test's end, as a killed lock
+        stops (SIGTERM to its group); one that has not ended 20 s later is a failure with its name, not a hang (#837)."""
         run = subprocess.Popen([f'{HERE}/kf-suite-lock', command], cwd=self.repo, env=self.env, stdin=subprocess.DEVNULL,
                                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
-        self.addCleanup(run.wait)
+        self.addCleanup(self.gone, run.pid)
+        self.addCleanup(run.wait, 20)
         self.addCleanup(os.killpg, run.pid, signal.SIGTERM)
+
+    @staticmethod
+    def gone(group):
+        """Whatever is left of a process group, ended (after a failed wait too)."""
+        try:
+            os.killpg(group, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
 
     def until(self, *words):
         deadline = time.time() + 30

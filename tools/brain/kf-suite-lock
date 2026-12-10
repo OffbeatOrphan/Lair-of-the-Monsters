@@ -6,6 +6,7 @@
 # Waits until a slot is free; exits with the command's exit code.
 # Killed (SIGTERM, SIGINT or SIGHUP), it stops every run it has going, here or on the test machine, waits for each and logs
 # it with the signal's code (143 for SIGTERM), keeping no result and starting no other run (#821, #838; stop_runs, below).
+# It ends within 10 s of the signal, also where systemd cannot stop its run, and also when bash loses the run's end (#837).
 # A suite that needs only the commit goes to the test machine first when it is free (#773; below).
 # A whole `npm run test:integration` then goes half there, half here, at once (#795; split, below).
 # Every run is logged (tab-separated) to ~/.local/share/kf-run/suite-runs.log for `kf-suite-trial`, its last field the
@@ -117,7 +118,9 @@ run() { # out command...
     { { "$@"; echo $? > "$o.rc"; } 2>&1 1>&3 3>&- | tee -a "$o" | shown >&2 3>&-; } 3>&1 | tee -a "$o" | shown
     exit "$(cat "$o.rc" 2>/dev/null || echo 141)" ) 0<&0 &  # no code: the copy's end is gone, the caller closed the pipe (| head?)
   job=$!
+  echo "$job" > "$dir/.job-$$-$BASHPID"  # for stop_runs: the run's own processes, whatever systemd can or cannot stop
   await "$job"; rc=$?
+  rm -f "$dir/.job-$$-$BASHPID"
   [ -z "$o" ] || rm -f "$o.rc"
   [ -z "$(killed)" ] || rc=$(killed)
 }
@@ -131,18 +134,29 @@ keep() { # command out where start: the run's result ($rc), when it ran on a cle
 
 # Killed (#821, #838): each run going has a file saying how it is stopped, one per shell running it (a split run has
 # two): `unit <scope>` for a run here, stopped by systemd; `pid <pid>` for a kf-remote-test, stopped by SIGTERM, whose
-# end closes its ssh channel, so the VM stops the run there. The signal's code goes to $killed_file, where both halves
-# of a split run read it. A stop that fails (its scope not started yet) is tried again each second until the run ends.
-killed_file="$dir/.killed-$$"  # (a run's file: "$dir/.stop-$$-$BASHPID", the shell that starts it)
+# end closes its ssh channel, so the VM stops the run there. Each run's own processes too (`.job-`: the background job
+# that runs it and every process under it) get the signal, so a run stops where systemd cannot stop it: a machine with no
+# user systemd (GitHub's runner, #837), or a scope not started yet. The signal's code goes to $killed_file, where both
+# halves of a split run read it. The stop is tried again each second, with SIGKILL from 5 s on (await, below).
+killed_file="$dir/.killed-$$"  # (a run's files: "$dir/.stop-$$-$BASHPID" and .job-, the shell that starts it)
 killed() { cat "$killed_file" 2>/dev/null; }   # the code to log a killed run with; nothing while not killed
-stop_runs() {
-  local f how what
+tree() { # pid: it and every process under it, each parent before its children
+  local c; echo "$1"
+  for c in $(ps -o pid= --ppid "$1" 2>/dev/null); do tree "$c"; done
+}
+stop_runs() { # [KILL]: every run of this lock stopped (SIGTERM; with KILL, by force)
+  local f how what sig=${1:-TERM}
   for f in "$dir/.stop-$$-"*; do
     read -r how what < "$f" 2>/dev/null || continue
-    case $how in
-      unit) systemctl --user stop "$what" 2>/dev/null;;
-      pid) kill -TERM "$what" 2>/dev/null;;
+    case $how in  # systemctl waits until its scope has stopped: never longer than 5 s here
+      unit) if [ "$sig" = TERM ]; then timeout 5 systemctl --user stop "$what"
+            else timeout 5 systemctl --user kill --signal=KILL "$what"; fi 2>/dev/null;;
+      pid) kill -"$sig" "$what" 2>/dev/null;;
     esac
+  done
+  for f in "$dir/.job-$$-"*; do
+    read -r what < "$f" 2>/dev/null || continue
+    kill -"$sig" $(tree "$what") 2>/dev/null
   done
 }
 on_signal() { # code
@@ -150,10 +164,19 @@ on_signal() { # code
   trap '' PIPE  # its reader may be gone too: a line said to its closed pipe must not end the lock before it logs
   stop_runs
 }
-await() { # pid: its exit code once it has ended; while killed, every run is stopped again each second
-  local tick ended code
+await() { # pid: its exit code once it has ended; while killed, every run is stopped again each second, by force from
+  # 5 s on, and after 10 s the wait ends whatever the run does (its code then: the signal's)
+  local tick ended code since=
   while :; do
-    [ -z "$(killed)" ] || stop_runs
+    # Bash can lose a run's end: a trapped signal heard while `wait -n` takes the run's status leaves the run shown as
+    # running though it is gone, and `wait -n` never names it (#837, a lock killed with its whole group). So a run whose
+    # process is gone has ended, whatever `wait -n` said; a plain `wait` gives its code when bash still has it.
+    kill -0 "$1" 2>/dev/null || { wait "$1" 2>/dev/null; return; }
+    if [ -n "$(killed)" ]; then
+      since=${since:-$SECONDS}
+      [ $((SECONDS-since)) -lt 10 ] || return "$(killed)"
+      if [ $((SECONDS-since)) -lt 5 ]; then stop_runs; else stop_runs KILL; fi
+    fi
     # A tick is never killed: one killed just after its fork is still this shell, and would run its EXIT trap.
     [ -n "${tick:-}" ] && kill -0 "$tick" 2>/dev/null || { sleep 1 & tick=$!; }
     ended=
@@ -287,8 +310,8 @@ half() { # which label code seconds suites: one line on how a half ended
 }
 
 halves=()
-rm -f "$killed_file" "$dir/.stop-$$-"*  # left by an earlier lock with this pid, killed with no time to clean up
-trap 'rm -f "$killed_file" "$dir/.stop-$$-"* ${out:+"$out" "$out.rc"} "${halves[@]/%/.end}" "${halves[@]}" "${halves[@]/%/.rc}" ${waitnote:+"$waitnote"}
+rm -f "$killed_file" "$dir/.stop-$$-"* "$dir/.job-$$-"*  # left by an earlier lock with this pid, killed with no time to clean up
+trap 'rm -f "$killed_file" "$dir/.stop-$$-"* "$dir/.job-$$-"* ${out:+"$out" "$out.rc"} "${halves[@]/%/.end}" "${halves[@]}" "${halves[@]/%/.rc}" ${waitnote:+"$waitnote"}
       kill $(jobs -p) 2>/dev/null' EXIT
 trap 'on_signal 143' TERM
 trap 'on_signal 130' INT

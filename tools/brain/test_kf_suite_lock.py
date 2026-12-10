@@ -16,8 +16,9 @@ import unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 # Copy `systemd-run --user --scope` and `systemctl --user stop`: the command runs as this process, in a scope named by
 # --unit (here its own process group, written to ~/scopes/<unit>); stopping the scope sends every process in it SIGTERM
-# and returns once they are gone, and a scope that is not running is an error (5). Every systemctl call goes to
-# ~/systemctl-asked. With ~/scope-late, a scope starts 2 s late (~/scope-asked says it was asked for).
+# and returns once they are gone (an error after 10 s, never a wait without end), `systemctl --user kill --signal=X`
+# sends X, and a scope that is not running is an error (5). Every systemctl call goes to ~/systemctl-asked. With
+# ~/scope-late, a scope starts 2 s late (~/scope-asked says it was asked for).
 SYSTEMD_RUN = '''#!/usr/bin/env bash
 unit=
 while [ "$1" != bash ]; do case $1 in --unit=*) unit=${1#--unit=};; esac; shift; done
@@ -27,10 +28,22 @@ exec setsid -w bash -c 'echo $$ > "$HOME/scopes/$0"; exec "$@"' "$unit" "$@"
 '''
 SYSTEMCTL = '''#!/usr/bin/env bash
 echo "$*" >> "$HOME/systemctl-asked"
-[ "$1 $2" = "--user stop" ] && [ $# -eq 3 ] || exit 1
-pg=$(cat "$HOME/scopes/$3" 2>/dev/null) && kill -TERM -- "-$pg" 2>/dev/null ||
-  { echo "Failed to stop $3: Unit $3 not loaded." >&2; exit 5; }
-while kill -0 -- "-$pg" 2>/dev/null; do sleep 0.1; done
+case "$1 $2 $#" in
+  '--user stop 3') unit=$3 sig=TERM;;
+  '--user kill 4') unit=$4 sig=${3#--signal=};;
+  *) exit 1;;
+esac
+pg=$(cat "$HOME/scopes/$unit" 2>/dev/null) && kill -"$sig" -- "-$pg" 2>/dev/null ||
+  { echo "Failed to stop $unit: Unit $unit not loaded." >&2; exit 5; }
+[ "$2" = stop ] || exit 0
+for _ in $(seq 100); do kill -0 -- "-$pg" 2>/dev/null || exit 0; sleep 0.1; done
+echo "Job for $unit timed out." >&2; exit 1
+'''
+# systemctl where there is no user systemd (GitHub's runner, #837): every call fails, and is written to ~/systemctl-asked.
+NO_SYSTEMD = '''#!/bin/sh
+echo "$*" >> "$HOME/systemctl-asked"
+echo "Failed to connect to user scope bus via local transport: No medium found" >&2
+exit 1
 '''
 # Nothing in the journal; with ~/journal-late, it answers 2 s late (~/journal-asked says it was asked).
 JOURNALCTL = '''#!/bin/sh
@@ -439,19 +452,67 @@ class SuiteLock(unittest.TestCase):
                 row = self.log()[-1]
                 self.assertEqual((row[1], row[4], row[9], row[-2], row[-1]), ('suite.lock', str(code), 'sleep 300', 'local', self.sha))
 
-    def test_a_lock_killed_before_its_scope_started_stops_it_once_it_has(self):
+    def test_a_lock_killed_before_its_scope_started_stops_it_before_it_runs(self):
+        """systemd cannot stop a scope not started yet; the lock stops the run's own processes, so it never runs (#837)."""
         self.write('scope-late', '')
         lock = self.started('sleep 300', {'KF_REMOTE': '0'})
         self.appears('scope-asked')
         lock.send_signal(signal.SIGTERM)
+        self.assertEqual(lock.wait(timeout=10), 143)
+        time.sleep(2.5)  # past the moment its scope would have started
+        run = self.scope(f'{self.home}/scopes/kf-suite-{lock.pid}-')
+        if run:
+            self.addCleanup(self.end, run[1])
+        self.assertIsNone(run, 'its run started after all')
+        self.assertEqual(self.log()[-1][4], '143')
+
+    def test_a_killed_lock_stops_its_run_where_systemd_cannot(self):
+        """GitHub's runner has no user systemd (#837): `systemctl --user stop` fails there, so the lock stops its run's own
+        processes, and ends at once instead of when the run ends."""
+        os.chmod(self.write('bin/systemctl', NO_SYSTEMD), 0o755)
+        for name, sig, code in (('SIGTERM', signal.SIGTERM, 143), ('SIGINT', signal.SIGINT, 130), ('SIGHUP', signal.SIGHUP, 129)):
+            with self.subTest(name):
+                lock = self.started('sleep 300', {'KF_REMOTE': '0'})
+                run = self.running(lock)
+                lock.send_signal(sig)
+                self.assertTrue(self.gone(run[1], 5), 'its run goes on')
+                self.assertEqual(self.ending(lock, 10), code)
+                self.assertEqual(self.log()[-1][4], str(code))
+
+    def test_a_lock_killed_with_its_whole_group_always_ends(self):
+        """#837, as on GitHub's runner under test_kf_trample's clean-up: no user systemd, a systemd-run that starts no scope
+        (the run stays in the lock's group), and SIGTERM to the lock's whole group, which kills the run in the same instant.
+        Bash can then lose the run's end (heard while `wait -n` takes it): the run is gone but shown as running, and the lock
+        waited for ever (about 1 lock in 15 here, before #837's fix). That moment is inside bash, where no stand-in reaches, so the signal
+        comes at 25 moments of 25 runs; every lock must end."""
+        os.chmod(self.write('bin/systemctl', NO_SYSTEMD), 0o755)
+        os.chmod(self.write('bin/systemd-run', '#!/bin/sh\nwhile [ "$1" != bash ]; do shift; done\nexec "$@"\n'), 0o755)
+        for n in range(25):
+            with self.subTest(n):
+                if os.path.exists(f'{self.home}/run-pid'):
+                    os.remove(f'{self.home}/run-pid')
+                lock = self.started('echo $$ > "$HOME/run-pid"; exec sleep 300', {'KF_REMOTE': '0'})
+                run = self.pid('run-pid')
+                time.sleep(n / 20)
+                os.killpg(lock.pid, signal.SIGTERM)
+                self.assertEqual(self.ending(lock, 15), 143, f'SIGTERM to its group {n / 20} s into its run')
+                self.assertTrue(self.ended(run, 5), 'its run goes on')
+
+    def running(self, lock):
+        """(unit, process group) of the lock's run here, once its stand-in scope runs."""
         scope, end = f'{self.home}/scopes/kf-suite-{lock.pid}-', time.time() + 10
         while not (run := self.scope(scope)):
             self.assertLess(time.time(), end, 'its scope did not start')
             time.sleep(0.1)
         self.addCleanup(self.end, run[1])
-        self.assertTrue(self.gone(run[1], 5), 'its run goes on')
-        self.assertEqual(lock.wait(timeout=10), 143)
-        self.assertEqual(self.log()[-1][4], '143')
+        return run
+
+    def ending(self, lock, within):
+        """The lock's exit code, once it has ended; a failure, not a hang, when it has not within `within` seconds."""
+        try:
+            return lock.wait(timeout=within)
+        except subprocess.TimeoutExpired:
+            self.fail(f'the lock did not end within {within} s')
 
     def test_a_lock_killed_before_its_run_started_starts_none_and_logs_it(self):
         # The last look at the commit before the run, slowed down: a stand-in git, the real one behind it.
