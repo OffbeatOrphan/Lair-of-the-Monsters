@@ -877,6 +877,20 @@ class MisnamedRarPartsEntryTest(unittest.TestCase):
                 self.assertFalse(any(diagnosis.sign_fits(m['sign'], f['fingerprint']) for m in entry['match']))
 
 
+class NzbCutVolumeStartEntryTest(unittest.TestCase):
+    """nzb-cut-volume-start (Case log check-miss-import-wait-d5ef5f96, #287): Diagnosis finds it on The Walking Dead
+    S05E13's capture through its own sign, and the sign leaves The Iron Giant's 'bad volume number' refusal alone."""
+    def test_diagnosis_finds_the_entry_on_its_own_capture(self):
+        found = [f['says'].split(',')[0] for f in diagnosis.diagnose(WALKING_DEAD)['failures']]
+        self.assertIn('found: nzb-cut-volume-start', found)
+
+    def test_its_sign_does_not_fit_another_rar_refusal(self):
+        entry = next(e for e in diagnosis.load_index() if e['id'] == 'nzb-cut-volume-start')
+        for f in diagnosis.diagnose(IRON_GIANT)['failures']:
+            with self.subTest(fingerprint=f['fingerprint']):
+                self.assertFalse(any(diagnosis.sign_fits(m['sign'], f['fingerprint']) for m in entry['match']))
+
+
 def stored_check(case, name='2026-11-24T070000Z-quick-check', plays=(READ_ERROR, DEAD_PACK)):
     """A runs root holding one check whose evidence/ holds copies of the captured plays, as a check stores them."""
     root = tempdir(case)

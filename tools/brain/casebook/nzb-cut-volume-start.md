@@ -31,7 +31,7 @@ The fingerprint: `check miss | import_wait not ok | AltMount could not process t
 - Clue rar-volume-start-unlisted, 2026-12-10T132524Z-full-check: "2198a6ba41f3ef3f27ecdd873ca27899.part24.rar: listed from article 2, 20 of its 293 articles"
 - Clue rar-volume-start-unlisted, 2026-12-10T132524Z-full-check: "the NZB lists 25 files of the 51 its subjects number"
 - `nzbs/The.Walking.Dead.S05E13.Forget.1080p.BluRay.REMUX.AVC.TrueHD.7.1-NOGRP.nzb`, 2026-12-10T132524Z-full-check: "subject="[25/51] - &quot;2198a6ba41f3ef3f27ecdd873ca27899.part24.rar&quot; yEnc (1/293)""
-- `nzbs/The.Walking.Dead.S05E13.Forget.1080p.BluRay.REMUX.AVC.TrueHD.7.1-NOGRP.nzb`, 2026-12-10T132524Z-full-check: "<segment bytes="739648" number="2">uDUUgAnqtoFOULm87KmUVS45@zu1Z24UX3Lhg.3XV</segment>"
+- `nzbs/The.Walking.Dead.S05E13.Forget.1080p.BluRay.REMUX.AVC.TrueHD.7.1-NOGRP.nzb`, 2026-12-10T132524Z-full-check: "<segment bytes="739648" number="2">" (its message-id left out here; the capture's scrubbed NZB has it as `f25-2@fixture`)
 - `logs/altmount-kf-test.log`, 2026-12-10T132524Z-full-check: "rardecode: RAR signature not found"
 - Clue rar-volume-start-unlisted, 2026-12-10T132524Z-full-check: "1 of the 24 RAR volumes the NZB lists lacks its article 1:"
 - Clue articles-missing, 2026-12-10T132524Z-full-check: "STAT of all 6751 articles of 24 files (par2 left out): 0 missing"
