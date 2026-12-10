@@ -206,6 +206,23 @@ class TrampleTest(unittest.TestCase):
         self.assertIn('(empty)', self.out)
         self.assertEqual(len(self.git('worktree', 'list').splitlines()), 1)  # its folder is gone again
 
+    def test_go_with_one_failing_in_the_middle_leaves_it_out_and_tests_again_only_those_behind_it(self):
+        self.pr(13, 'red-check')
+        self.line_up(12, 13, 14)
+        self.assertEqual(self.kf_merge('trample', 'go'), 1, self.out)
+        chain = self.chain()
+        self.assertEqual([head for commit, head in chain], self.heads(12, 14))
+        first, second = (commit for commit, head in chain)
+        self.assertEqual(self.git('rev-parse', f'{second}^1', cwd=self.github), first)  # 14 tested again on main plus 12
+        runs = self.said('remote')
+        self.assertEqual(len([r for r in runs if r.startswith(first)]), 3)  # 12 is not tested again
+        self.assertEqual(sorted(r.split(' ')[3] for r in runs if r.startswith(second)), ['check', 'test:a4', 'test:integration'])
+        self.assertIn('PR #13 LEFT OUT: npm run check failed', self.out)
+        self.assertIn('trample/13-check.log', self.out)
+        self.assertNotIn(self.heads(13)[0], self.git('rev-list', self.on_github(), cwd=self.github))
+        self.assertTrue(any('#13 left out' in pop for pop in self.said('notify-send')))
+        self.assertIsNone(self.sidebar())
+
     def during(self, script):
         with open(f'{self.home}/during', 'w') as f:
             f.write(script)
