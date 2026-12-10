@@ -28,6 +28,7 @@ Its brief is its prompts since the last one with a "Report:" (else all), each wi
 other called *brief* or *prompt*. That no commit is asked for is believed only from a prompt or a file so called.
 """
 import argparse
+import collections
 import functools
 import glob
 import json
@@ -131,6 +132,9 @@ def transcript(sid):
     return got
 
 
+Process = collections.namedtuple('Process', 'parent argv label')  # one process of a session; label: its KF_RUN_LABEL or ''
+
+
 def background(sid):
     """(the commands the session started that still run, the test runs among them): Claude Code gives each process its
     session id. A test run's label (KF_RUN_LABEL: kf-merge's `merging #<pr>`) goes before it."""
@@ -140,20 +144,21 @@ def background(sid):
             with open(f'/proc/{pid}/environ', 'rb') as f:
                 env = f.read().split(b'\0')
             if f'CLAUDE_CODE_SESSION_ID={sid}'.encode() in env:
-                label = next((e[len(b'KF_RUN_LABEL='):].decode(errors='replace') for e in env if e.startswith(b'KF_RUN_LABEL=')), '')
-                found[pid] = read(f'/proc/{pid}/stat').rsplit(')', 1)[-1].split()[1], \
-                    read(f'/proc/{pid}/cmdline').strip('\0').split('\0'), label
+                variables = dict(e.split(b'=', 1) for e in env if b'=' in e)
+                found[pid] = Process(parent=read(f'/proc/{pid}/stat').rsplit(')', 1)[-1].split()[1],
+                                     argv=read(f'/proc/{pid}/cmdline').strip('\0').split('\0'),
+                                     label=variables.get(b'KF_RUN_LABEL', b'').decode(errors='replace'))
         except (OSError, IndexError):
             continue  # it ended meanwhile
 
     def words(argv):  # of a Claude Code Bash call, only the command itself
         line = ' '.join(argv)
         return (line.split(" eval '", 1)[-1] if 'shell-snapshots' in line else line).replace('\n', ' ')[:80]
-    parents = {parent for parent, _, _ in found.values()}
-    running = sorted({words(argv) for pid, (_, argv, _) in found.items() if pid not in parents})
-    locked = {(f'{label}: ' if label else '') + ' '.join(argv[2:]) for _, argv, label in found.values()
-              if os.path.basename((argv + [''])[1]) == 'kf-suite-lock'}
-    tests = locked or {words(argv) for _, argv, _ in found.values() if RUNS_A_TEST.search(' '.join(argv))}
+    parents = {p.parent for p in found.values()}
+    running = sorted({words(p.argv) for pid, p in found.items() if pid not in parents})
+    locked = {(f'{p.label}: ' if p.label else '') + ' '.join(p.argv[2:]) for p in found.values()
+              if os.path.basename((p.argv + [''])[1]) == 'kf-suite-lock'}
+    tests = locked or {words(p.argv) for p in found.values() if RUNS_A_TEST.search(' '.join(p.argv))}
     return running, sorted(tests)
 
 

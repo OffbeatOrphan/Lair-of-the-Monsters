@@ -208,7 +208,7 @@ class RemoteTest(StandInVM):
         self.assertRegex(first, r'^kf-remote-test: [0-9a-f]{7,} first on \S+ \(kf-remote\.lock\), \d+ threads, packages installed again$')
         self.assertTrue(line(self.run_there('true')).endswith(', packages kept'))
 
-    def state(self):
+    def kf_remote_test_in_the_vm(self):
         """A copy of kf-remote-test outside /home/brain (the stand-in ssh takes that for the VM's home), for --state."""
         copy = f'{self.home}/bin/kf-remote-test'
         shutil.copy(f'{HERE}/kf-remote-test', copy)
@@ -218,18 +218,19 @@ class RemoteTest(StandInVM):
 
     def test_a_labelled_run_says_its_label_in_the_vm(self):
         """kf-merge's runs say which pull request they merge (KF_RUN_LABEL): in the run's line, its scope there and --state."""
-        run = self.run_there(f'{self.state()} --state', env={'KF_RUN_LABEL': 'merging #12'})
+        inside = self.kf_remote_test_in_the_vm()
+        run = self.run_there(f'{inside} --state', env={'KF_RUN_LABEL': 'merging #12'})
         self.assertEqual(run.returncode, 0, run.stderr)
         self.assertRegex(run.stderr, r'(?m)^kf-remote-test: merging #12: [0-9a-f]{7,} first on \S+ \(kf-remote\.lock\), ')
         state = run.stdout.splitlines()
         self.assertRegex(state[0], r'^slots=4 vmcpus=\d+ vmload=\S+ vmmem=\d+ hostload=\S+ hostmem=\d+$')
         self.assertEqual(state[1:], ['kf-remote.lock: merging #12'])
         with open(f'{self.vm}/scopes') as f:
-            self.assertEqual(f.read(), f'merging #12: {self.state()} --state\n')
+            self.assertEqual(f.read(), f'merging #12: {inside} --state\n')
 
     def test_a_run_with_no_label_looks_as_before(self):
         self.run_there('true', env={'KF_RUN_LABEL': 'merging #12'})
-        run = self.run_there(f'{self.state()} --state')
+        run = self.run_there(f'{self.kf_remote_test_in_the_vm()} --state')
         self.assertEqual(run.returncode, 0, run.stderr)
         self.assertEqual(len(run.stdout.splitlines()), 1, run.stdout)
         self.assertNotIn('merging', run.stderr)
