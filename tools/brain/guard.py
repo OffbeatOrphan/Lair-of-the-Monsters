@@ -59,7 +59,8 @@ Also refused, only once the repo is private: every way onto its main but kf-merg
 Also refused: every way around the check before a push to the app's public repo, and old or private words that `gh` sends there (#753;
 `appguard.py` says which).
 Also refused: a stop that could reach another session's program; an agent stops only its own work (#822; `stopguard.py` says
-which, and how the hook finds the session's Claude process among its own parents).
+which, and how the hook finds the session's own processes). Stopping a container or closing a terminal session passes only
+with the owner's yes in a box on the Dell's screen, asked last, once per call (owner, 2026-12-09).
 Also refused: AskUserQuestion, whatever it asks (rules.md, "Alerts and questions"; #608).
 
     python3 -I -m unittest discover -s tools/brain -p 'test_guard.py'

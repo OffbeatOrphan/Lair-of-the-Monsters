@@ -4,46 +4,78 @@ asked to be foolproof: when the guard cannot tell whether a stop could reach ano
 guard.py gives it each simple command, in order, after appguard.py, whose reading of the line it shares: the line's
 variables, the wrappers before a command (`sudo`, `timeout`, `xargs`, `env`, `eval`, ...), a shell's `-c` text.
 
-Refused, through every wrapper and shell the guard reads:
-- A stop by name or pattern: `pkill`, `killall`, `killall5`, `skill`, `snice`, `xkill`.
-- `kill` (bash's, `/bin/kill`) of a PID that is not the session's own: a descendant of the Claude process the hook runs for,
-  read from /proc at that moment (Own). A PID that cannot be read (gone, or no Claude process found above the hook) is not
-  its own. Also `kill 0`, `kill -1`, any process group (`kill -- -<pgid>`), a kill with no PID, and a PID only known when
-  it runs (`kill $(pgrep x)`, `kill $pid` set by a `$( )` or a loop, `pgrep x | xargs kill`, a name, a glob). Its own
-  without /proc: job specs (`kill %1`), the last background job (`$!`, a variable set to it on the line) and the shell
-  itself (`$$`). `kill -l` lists signals, and `kill -0 <pid>` only asks whether a process is there: both pass.
-- `fuser -k`; `systemctl` (`--user` or not) `stop`, `kill`, `restart`, `reload` and their like, `freeze`, `disable|mask --now`,
-  of a unit that is not the session's own: one with processes, every one of them its own (a `kf-suite-...` scope its own
-  `kf-suite-lock` started); a pattern, a unit only known when it runs, or one on another machine (`-H`, `-M`) is not. And
-  what stops everything: `systemctl isolate|exit|poweroff|reboot|suspend|...`, `shutdown`, `reboot`, `poweroff`, `halt`,
-  `telinit`, `init <n>`, `loginctl kill-*|terminate-*`. Reading a unit (`status`, `show`, `list-units`) passes.
-- herdr: `pane close`, `tab close`, `agent send-keys` and `pane send-keys` (Escape or Ctrl-C stops an agent), and `pane run` of a
-  stop, aimed at a pane that is not the session's own: its own pane, or a helper's that it started (`kf-agent`'s record names
-  the session as its lead; rules.md, "Finished agents' panes close at once"); a tab, only when every pane in it is. herdr is
-  read when such a command comes; a pane it does not list, or herdr not read, is not its own. Always: `workspace close`,
-  `session stop|delete`, `server stop`, and a command for another herdr session or machine (`--session`, `--remote`).
-- On the ThinkPad's test machine (`ssh <host> '<cmd>'`, a heredoc or pipe into ssh, `kf-remote-test <rev> -- <cmd>`): the same
-  forms, judged as on a machine where no PID, unit or pane can be read, so only the shell's own (`kill %1`, `kill $!`) pass. A
-  slot's own run there cannot be told from another's: an agent stops its run by stopping its own `kf-remote-test` here,
-  which stops the run there too. Also `ssh -O exit|stop`, which ends a connection other commands may share.
-- A program's code given on the line or in a heredoc (`python3 -c`, `node -e`, `perl -e`, `python3 - <<EOF`, an awk program)
-  that names a way to stop a process (`os.kill`, `process.kill`, `killpg`, `pkill`, `SIGTERM`, ...): the guard cannot read
-  which PIDs it means. And the text of a `trap`, judged as a command line.
-Reading processes always passes: `ps`, `pgrep` alone, `top`, `pidof`, /proc, `systemctl status`, `herdr pane read`. What the
-tools do in their own code (kf-merge, kf-pretest, kf-suite-lock stopping their children) is unchanged: the guard sees only
+Refused, through every wrapper and shell the guard reads (each wrapper's own options, read as getopt reads them: `time -p`,
+`setsid -f`, `sudo -n`, `systemd-run --user`; and any stopping command among a wrapper's words is judged too), the programs
+that run another (`nsenter`, `runuser`, `su -c`, `sg`, `pkexec`, `chroot`, `sshpass`, `flatpak-spawn`, ...), the package runners
+(`npx`, `uv run`, `npm exec`, ...), a function's body (`f() { }`, `function f { }`), an alias's text and a `trap`'s:
+- A stop by name, pattern or port: `pkill`, `killall`, `killall5`, `skill`, `snice`, `xkill`, `kill-port`, `fkill`.
+- `kill` (bash's, `/bin/kill`) of a PID that is not the session's own: a descendant of the Claude process the hook runs for, or
+  a process started with the session's id in its environment (`CLAUDE_CODE_SESSION_ID`: Claude Code gives it to every Bash
+  call, and a program an earlier call left running with `&` keeps it once systemd takes it in), read from /proc at that moment
+  (Own). A PID that cannot be read is not its own. Also `kill 0`, `kill -1`, any process group (`kill -- -<pgid>`), a kill
+  with no PID, and a PID only known when it runs (`kill $(pgrep x)`, `kill $pid` set by a `$( )`, `pgrep x | xargs kill`, a
+  name, a glob, a variable a loop, `read`, `mapfile`, `let` or `(( ))` binds again on the line). Its own without /proc: job
+  specs (`kill %1`), the last background job (`$!`, a variable set to it on the line) and the shell itself (`$$`). `kill -l`
+  lists signals, and `kill -0 <pid>` only asks whether a process is there: both pass. `prlimit --pid` that sets a limit is
+  judged as a kill of that PID.
+- `fuser -k`; `systemctl` (`--user` or not; grouped options read as getopt reads them: `-qs 9`) `stop`, `kill`, `restart`,
+  `reload` and their like, `freeze`, `disable|mask --now`, of a unit that is not the session's own: one with processes, every
+  one of them its own (a `kf-suite-...` scope its own `kf-suite-lock` started); a pattern, a unit only known when it runs, or
+  one on another machine (`-H`, `-M`) is not. And what stops everything: `systemctl isolate|exit|poweroff|reboot|suspend|...`,
+  `start|restart` of `exit.target`, `shutdown.target`, `poweroff.target` and their like, `--job-mode=isolate|flush|
+  replace-irreversibly`, `shutdown`, `reboot`, `poweroff`, `halt`, `telinit`, `init <n>`, `loginctl kill-*|terminate-*`; the
+  same asked of systemd or logind over D-Bus (`busctl`, `gdbus`, `dbus-send`: `StopUnit`, `KillUnit`, `Kill`, `TerminateUser`,
+  `StartUnit` of such a target, ...); and a write to a cgroup's `cgroup.kill` or `cgroup.freeze`, or to /proc/sysrq-trigger
+  (a redirect, `tee`, `dd of=`, ...). Reading a unit (`status`, `show`, `list-units`) passes.
+- herdr: `pane close`, `tab close`, `agent send-keys` and `pane send-keys` (Escape or Ctrl-C stops an agent), and text typed by
+  `pane run`, `pane send-text` or `agent prompt` that holds a control key (Ctrl-C, Ctrl-Z, Escape, ...) or a line that ends a
+  shell or a Claude (`exit`, `/exit`, `/quit`, `logout`), aimed at a pane that is not the session's own: its own pane, or a
+  helper's that it started (`kf-agent`'s record names the session as its lead; rules.md, "Finished agents' panes close at
+  once"); a tab or a workspace (`worktree remove --workspace`), only when every pane in it is. herdr is read when such a
+  command comes; a pane it does not list, or herdr not read, is not its own. Text `pane run` or `pane send-text` types into
+  any pane is judged as a command line too. Always: `workspace close`, `session stop|delete`, `server stop`, `update
+  --handoff`, and a command for another herdr session or machine (`--session`, `--remote`).
+- On the ThinkPad's test machine (`ssh <host> '<cmd>'`, ssh's options before or after the host until `--`, `autossh`, `rsh`,
+  `mosh`, a heredoc, here-string or pipe into ssh, `kf-remote-test <rev> -- <cmd>`): the same forms, judged as on a machine
+  where no PID, unit or pane can be read, so only the shell's own (`kill %1`, `kill $!`) pass. A slot's own run there cannot
+  be told from another's: an agent stops its run by stopping its own `kf-remote-test` here, which stops the run there too.
+  Also `ssh -O exit|stop` in any place, which ends a connection other commands may share.
+- A program's code (`python3 -c`, `-Ic`, `-c'...'`, `node -e|-pe|--eval=`, `perl -lne`, `php -r`, an awk program, `gdb -ex`;
+  a heredoc, here-string, `<( )` or pipe it reads) that names a way to stop a process (`os.kill`, `process.kill`, `killpg`,
+  `posix_kill`, `pkill`, `SIGTERM`, ...): the guard cannot read which PIDs it means. And a shell, `source` or `.` given what a
+  command that names a stop prints (`bash -c "$(echo pkill x)"`, `source <(...)`).
+Asked of the owner (owner, 2026-12-09): stopping a container (`docker|podman stop|kill|restart|pause|rm -f`, as `container
+<verb>` too, `docker compose down|stop|kill|restart|rm|pause`, `docker-compose`) and closing a terminal session (`tmux
+kill-*`, `respawn-pane -k`, `screen -X quit|kill`), through every wrapper, pass only when the owner presses Allow in a box on
+the Dell's screen (zenity, by its full path, as `~/.local/bin/ck-owner` asks) that names the agent's pane and the exact
+command. It is asked last, once per call, and only when nothing else in the call is refused; the guard's own clock waits.
+No answer in 60 s, no screen, a command too long to show whole, or any error is Refuse. Reading (`docker ps`, `docker
+logs`, `tmux ls`) asks nothing. A stop of one fed to a shell from a pipe is refused outright: the guard cannot show it.
+Reading processes always passes: `ps`, `pgrep` alone, `top`, `pidof`, /proc, `systemctl status`, `herdr pane read`, a search
+for a stop's name (`git ls-files | xargs grep -n kill`). What the tools do in their own code (kf-merge, kf-pretest,
+kf-suite-lock stopping their children, brainrun's stop of the everyday copy, testbed.py) is unchanged: the guard sees only
 an agent's commands. A fault here refuses the call (guard.py).
 
-Known limits (a guardrail against slips, not a sandbox):
-- a program or script run from a file that stops processes (`python3 x.py`, `bash x.sh`, `make`), or names built at run time
-  (`"pk"$x`, `'kil' + 'l'` in code), and a function or alias a shell's start-up file gives a harmless name;
+Known limits (a guardrail against slips, not a sandbox); what cannot be judged from a command's text:
+- a program or script run from a file that stops processes (`python3 x.py`, `bash x.sh`, `make`, `gdb -x file`), and a
+  function or alias a shell's start-up file gives a harmless name;
+- a name built at run time on a line that names no stop: `read k <<< pk; ${k}ill -f x`, `p=$(printf pk); ${p}ill x`,
+  `echo <base64> | base64 -d | bash`, `'kil' + 'l'` in code; and a command only known when it runs (`$X --user stop x`) on a
+  line that names no stopping command, nor what a stop verb works through (`systemctl`, `herdr`, `docker`, ...): a verb alone
+  (`close`, `stop`) is no stop, so `"$PY" -m pytest; gh issue close 5` passes;
+- a stop run later or by another program's own setting: `crontab`, `at`, sed's `e` command, a git alias or pager (`git -c
+  alias.x='!pkill x' x`, `GIT_PAGER`, `PAGER`), what `xargs` or `parallel` is given as its command on stdin;
 - a PID that ends and is given to another program between the guard's look and the kill (a moment);
-- a program the session started that left its family (`setsid -f`, `systemd-run --user` without `--scope`, a daemon) is not
-  counted as its own: its stop is refused, the safe side;
+- a program the session started that left its family and does not hold the session's id in its environment (started with
+  `env -i`, by `systemd-run --user` without `--scope`, a daemon, or before a change of the session's id) is not counted as its
+  own: its stop is refused, the safe side;
 - a helper whose `kf-agent` record names no lead (started outside herdr, or before #674) cannot be closed by its lead through
   herdr: `kf-close-panes` closes it, or the owner;
-- not judged: containers (`docker stop|kill|rm -f`, `podman`, `docker compose down`), `tmux kill-*`, `screen -X quit`,
-  `systemctl set-property` (a lower memory limit can stop a unit), and text typed into another pane that tells its agent to
-  stop (`herdr pane send-text`, `herdr agent prompt ... /exit`);
+- not judged: a stop inside a container (`docker exec <c> kill 1`), `docker compose up` recreating a container, `zellij`,
+  `tmux send-keys C-c` into another tmux session, `systemctl set-property` (a lower memory limit can stop a unit), and a
+  prompt that asks another pane's agent in words to stop (`herdr agent prompt <pane> 'please stop'`);
+- the owner's box: while it shows, another session's agent with a desktop tool (`xdotool`, `ydotool`) could press it; the
+  session that asked waits on its hook and cannot;
 - a program's inline code that only names a stop (a `python3 - <<EOF` that edits a file holding `kill`) is refused too: such
   an edit is made with the Edit tool;
 - the Edit or Write tool changing the guard, and sessions started outside this repo, which have no guard.
@@ -89,7 +121,6 @@ TEXT_RUNNERS = {'su', 'runuser', 'sg'}  # and a command line given with `-c` (sg
 # it is an option's value (`npm test -- --grep kill`).
 RUNNERS = {'uv', 'uvx', 'npx', 'npm', 'pnpm', 'pnpx', 'yarn', 'bunx', 'poetry', 'pipx', 'pdm', 'hatch', 'rye', 'corepack'}
 KILL_LISTS = {'-l', '-L', '--list', '--table'}  # `kill -l`: the signals, nothing stopped
-FED = {'xargs', 'parallel', 'find'}  # wrappers that give the command words only known when it runs (stdin, a file found)
 # What only the shell that runs the kill has, so is always its own: a job (`%1`, `%%`, `%vim`), the last background job, itself.
 SHELLS_OWN = re.compile(r'%(?:[%+-]|\d+|\??[^\s$`*?\[{]+)?|\$!|\$\{!\}|\$\$|\$\{\$\}|\$\{?BASHPID\}?')
 EVERYTHING = {'shutdown', 'reboot', 'poweroff', 'halt', 'telinit'}  # each stops every program on the Dell

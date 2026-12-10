@@ -192,7 +192,7 @@ class ByNumberTest(StopCase):
                            f'pid={own}; let pid=1; kill $pid', f'pid={own}; (( pid = 1 )); kill $pid', f'pid={own}; ((pid++)); kill $pid',
                            f'pid={own}; getopts p: pid; kill $pid', f'pid={own}; declare -n pid=other; kill $pid',
                            f'pid={own}; select pid in 1 2; do kill $pid; done', f'pid={own}; read a pid < f; kill $pid')
-        self.assertPasses(f'pid={own}; kill $pid', f'sleep 600 & p=$!; for x in 1 2; do kill $p; done', 'npm test & p=$!; kill $p')
+        self.assertPasses(f'pid={own}; kill $pid', 'sleep 600 & p=$!; for x in 1 2; do kill $p; done', 'npm test & p=$!; kill $p')
 
     def test_job_specs_and_the_last_background_job_are_its_own(self):
         self.assertPasses('kill %1', 'kill -9 %2', 'kill %%', 'kill %+', 'kill %-', 'sleep 60 & kill $!', 'kill "$!"', 'kill ${!}',
