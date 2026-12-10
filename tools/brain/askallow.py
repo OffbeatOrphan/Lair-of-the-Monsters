@@ -31,8 +31,11 @@ import testbed  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 USAGE = 'kf-ask-allow "<what you want to do and why, in plain words>" -- \'<the exact command>\''
-SYSTEMD_RUN, DOCKER, TMUX = '/usr/bin/systemd-run', 'docker', 'tmux'
-# The window's programs by their full paths: systemd starts it with its own PATH, never an agent's.
+# The programs by their full paths, never one an agent puts first on its PATH.
+SYSTEMD_RUN, DOCKER, TMUX = '/usr/bin/systemd-run', '/usr/bin/docker', '/usr/bin/tmux'
+HERDR = '~/.local/bin/herdr'  # the owner's herdr: its server starts every agent's pane
+PROC = '/proc'
+caller = os.getppid  # the process that ran kf-ask-allow: the agent's Bash call
 NOTIFY, ZENITY, GDBUS = '/usr/bin/notify-send', '/usr/bin/zenity', '/usr/bin/gdbus'
 NOTICE_SECONDS = 30 * 60  # the notification waits this long for a click; then: no answer
 WINDOW_SECONDS = 5 * 60  # the open window waits this long for a button; then: no answer
@@ -43,7 +46,6 @@ ALLOWED = 'From the owner: Allow ({short}). Run that exact command again now: it
 REFUSED = 'From the owner: Refuse ({short}). Do not run it another way; carry on with other work.'
 SUGGESTED = 'From the owner, instead of {short}: {words}'
 sleep = time.sleep
-PASSED_ON = ('DISPLAY', 'WAYLAND_DISPLAY', 'DBUS_SESSION_BUS_ADDRESS', 'XDG_RUNTIME_DIR', 'HERDR_SOCKET_PATH', 'HERDR_BIN_PATH')
 NOT_SENT = 'Nothing was sent to the owner.'
 UNSEEN = 'The guard cannot see what this command will run.'
 TV = 'anything playing on the TV stops.'
@@ -69,14 +71,18 @@ def ask(args, cwd):
     at = args.index('--')
     reason, rest = ' '.join(args[:at]).strip(), args[at + 1:]
     command = rest[0] if len(rest) == 1 else ' '.join(rest)
-    session, pane = os.environ.get(stopguard.SESSION_VARIABLE), os.environ.get('HERDR_PANE_ID')
     if len(re.findall(r'[^\W\d_]{2,}', reason)) < 3 or reason == command.strip():
         print(f'Say in plain words what you want to do and why, at least a short sentence: {USAGE}. {NOT_SENT}')
         return 2
+    pane = asking_pane(caller())
+    session = next((p['session'] for p in stopguard.Own.herdr() or [] if pane and p['pane_id'] == pane), None)
     if not session:
-        print(f'This is not run from an agent\'s session ({stopguard.SESSION_VARIABLE} is not set). {NOT_SENT}')
+        print(f"This is not run from an agent's own pane in herdr, so the guard cannot tell who asks. {NOT_SENT}")
         return 2
-    own = stopguard.Own(root=stopguard.claude_process(os.getppid()), session=session, pane=pane)
+    if session != os.environ.get(stopguard.SESSION_VARIABLE):
+        print(f"This call's session is not the one in the pane it runs in. {NOT_SENT}")
+        return 2
+    own = stopguard.Own(root=stopguard.claude_process(caller(), PROC), session=session, pane=pane)
     refused, stop = guard.asked(command, cwd, own)
     if refused:
         print(f'The guard refuses this whatever the owner says:\n{refused}\n{NOT_SENT}')
@@ -89,8 +95,7 @@ def ask(args, cwd):
         print('You have already asked the owner this; it is still open. Their answer comes to this pane. Carry on with other work.')
         return 0
     request = {'id': ownerallow.request_id(session, command, cwd, os.environ), 'session': session, 'pane': pane, 'command': command,
-               'reason': reason, 'who': who(session, pane), 'affects': affects(stop.asks, cwd), 'cwd': cwd,
-               'env': ownerallow.reach(os.environ), 'asked': ownerallow.now()}
+               'reason': reason, 'cwd': cwd, 'env': ownerallow.reach(os.environ), 'asked': ownerallow.now()}
     path = ownerallow.place('asks', ownerallow.file_name(request['id']))
     os.makedirs(os.path.dirname(path), mode=0o700, exist_ok=True)
     with open(path, 'w', encoding='utf-8') as f:
@@ -101,8 +106,7 @@ def ask(args, cwd):
         ownerallow.log('not sent', request=request['id'], session=session, command=command, why=started)
         print(f"The owner's window could not be shown ({started}). {NOT_SENT} Tell your lead.")
         return 1
-    ownerallow.log('asked', request=request['id'], session=session, agent=request['who'], command=command, reason=reason,
-                   affects=request['affects'])
+    ownerallow.log('asked', reason=reason, cwd=cwd, env=request['env'], **ownerallow.about(request))
     print(f"Asked the owner: a notification is on the Dell's screen. Nothing waits for it: carry on with other work. Their "
           f'answer comes to this pane as a message. If they allow it, run the exact command again, once, within '
           f'{stopguard.ALLOWED_MINUTES} minutes of their answer.')
@@ -116,9 +120,8 @@ def requests():
 
 def start_window(request):
     """Has systemd start the owner's window for `request`, outside the agent's session: True, or why not."""
-    setenv = [f'--setenv={k}={os.environ[k]}' for k in PASSED_ON if os.environ.get(k)]
-    try:
-        done = subprocess.run([SYSTEMD_RUN, '--user', '--collect', '--quiet', f'--unit=kf-ask-allow-{request}', *setenv,
+    try:  # the window runs with systemd's own environment (the Dell's screen), none of the agent's
+        done = subprocess.run([SYSTEMD_RUN, '--user', '--collect', '--quiet', f'--unit={ownerallow.UNIT.format(request)}',
                                sys.executable, '-I', os.path.join(HERE, 'askallow.py'), 'window', request],
                               capture_output=True, text=True, timeout=30, stdin=subprocess.DEVNULL)
     except (OSError, subprocess.SubprocessError) as e:
@@ -126,16 +129,44 @@ def start_window(request):
     return True if done.returncode == 0 else (done.stderr.strip().splitlines() or [f'exit {done.returncode}'])[-1]
 
 
-def who(session, pane):
-    """Who asks, in plain words: the agent's name, its ticket or job, and its lead (the kf-agent record, herdr's names)."""
+def asking_pane(pid):
+    """The herdr pane the process `pid` runs in: the HERDR_PANE_ID herdr gave the first of its parents that herdr's own
+    program started (a variable an agent sets on its line is not believed). None outside herdr."""
+    own, seen, herdr = stopguard.Own(proc=PROC), set(), program_of(os.path.expanduser(HERDR))
+    while pid and pid > 1 and pid not in seen:
+        seen.add(pid)
+        parent = own.parent(pid)
+        if parent and program_of(os.path.join(PROC, str(parent), 'exe')) == herdr:
+            try:
+                with open(os.path.join(PROC, str(pid), 'environ'), 'rb') as f:
+                    found = [v.partition(b'=')[2].decode() for v in f.read().split(b'\0') if v.startswith(b'HERDR_PANE_ID=')]
+            except OSError:
+                return None
+            return found[0] if found else None
+        pid = parent
+    return None
+
+
+def program_of(path):
+    """The program a link (/proc's `exe`) or path names, its links followed; a program replaced since it started counts."""
+    try:
+        path = os.readlink(path) if os.path.islink(path) else path
+    except OSError:
+        return None
+    return os.path.realpath(path.removesuffix(' (deleted)'))
+
+
+def who(session):
+    """(the agent's name or None, who asks in plain words, its herdr pane or None): its name, its ticket or job and its lead
+    (the kf-agent record, herdr's names), found by its session."""
     panes = stopguard.Own.herdr() or []
-    mine = next((p for p in panes if pane and p['pane_id'] == pane), None) or next((p for p in panes if p['session'] == session), None)
-    name = mine and mine.get('name')
+    mine = next((p for p in panes if session and p['session'] == session), None)
+    name, pane = mine and mine.get('name'), mine and mine['pane_id']
     if not name:
-        return f'an agent in pane {pane}' if pane else 'an agent whose window cannot be found'
+        return None, 'an agent with no name on record' if mine else 'an agent whose window cannot be found', pane
     record = read_record(name)
     if not record:
-        return f'{name}, a lead: a session you started, with no lead above it'
+        return name, f'{name}, a lead: a session you started, with no lead above it', pane
     if record.get('ticket'):
         job = f"ticket #{record['ticket']}"
     elif record.get('report'):
@@ -143,7 +174,7 @@ def who(session, pane):
     else:
         job = 'no ticket or job on record'
     lead = next((p.get('name') for p in panes if record.get('lead') and p['session'] == record['lead']), None)
-    return f'{name}, working on {job}, ' + (f'started by the lead {lead}' if lead else 'started by a lead that is no longer open')
+    return name, f'{name}, working on {job}, ' + (f'started by the lead {lead}' if lead else 'started by a lead that is no longer open'), pane
 
 
 def read_record(name):
@@ -155,7 +186,7 @@ def read_record(name):
     return record if isinstance(record, dict) else None
 
 
-def affects(asks, cwd):
+def affects(asks, cwd, env, own):
     """What the commands that need the owner's yes would affect, one sentence each (never the agent's words)."""
     out = []
     for kind, words, remote in asks:
@@ -165,18 +196,18 @@ def affects(asks, cwd):
             out.append(('A container' if kind == 'container' else 'A terminal session') + ' on another machine, not this Dell: '
                        'the guard cannot tell whose it is.')
         elif kind == 'container':
-            out += container(words, cwd)
+            out += container(words, cwd, env)
         else:
-            out.append(terminal(words))
+            out.append(terminal(words, env, own))
     return list(dict.fromkeys(out))
 
 
-def container(words, cwd):
+def container(words, cwd, env):
     name, args = os.path.basename(words[0]), words[1:]
     rest = stopguard.after_options(args, stopguard.DOCKER_VALUES)
     if name in stopguard.COMPOSES or rest[:1] == ['compose']:
         compose_args = args if name in stopguard.COMPOSES else rest[1:]
-        project = compose_project(compose_args, cwd)
+        project = compose_project(compose_args, cwd, env)
         return [whose(project, f'compose project {project}')]
     rest = rest[1:] if rest[:1] == ['container'] else rest
     names, i = [], 1
@@ -189,7 +220,7 @@ def container(words, cwd):
         i += 1
     out = []
     for n in names:
-        project = label(n)
+        project = label(n, env)
         if project is None:
             out.append(f'{n}: no container of that name is on this Dell, so the guard cannot tell whose it is.')
         else:
@@ -206,25 +237,31 @@ def whose(project, shown):
     return f'{shown}: neither the everyday Codename: Kaiju nor a test copy; the guard cannot tell what else stops with it.'
 
 
-def label(name):
+def run_env(env):
+    """The window's own environment with the request's variables that change what a command reaches (ownerallow.REACH)."""
+    return {**{k: v for k, v in os.environ.items() if k not in ownerallow.REACH}, **ownerallow.reach(env)}
+
+
+def label(name, env):
     """The compose project of the container `name` on this Dell ('' for none), or None when there is no such container."""
     try:
         done = subprocess.run([DOCKER, 'inspect', '--format', '{{index .Config.Labels "com.docker.compose.project"}}', name],
-                              capture_output=True, text=True, timeout=10, stdin=subprocess.DEVNULL)
+                              capture_output=True, text=True, timeout=10, stdin=subprocess.DEVNULL, env=run_env(env))
     except (OSError, subprocess.SubprocessError):
         return None
     return done.stdout.strip() if done.returncode == 0 else None
 
 
-def compose_project(args, cwd):
+def compose_project(args, cwd, env):
     """The compose project `docker compose <args>` works on, run from `cwd`: `-p`, the environment, the file's `name:`, its folder."""
     given = [v for o, v in zip(args, args[1:]) if o in ('-p', '--project-name')]
     given += [a.partition('=')[2] for a in args if a.startswith('--project-name=')]
     if given:
         return given[0]
-    if os.environ.get('COMPOSE_PROJECT_NAME'):
-        return os.environ['COMPOSE_PROJECT_NAME']
+    if env.get('COMPOSE_PROJECT_NAME'):
+        return env['COMPOSE_PROJECT_NAME']
     files = [v for o, v in zip(args, args[1:]) if o in ('-f', '--file')] + [a.partition('=')[2] for a in args if a.startswith('--file=')]
+    files = files or [f for f in (env.get('COMPOSE_FILE') or '').split(os.pathsep) if f]
     folder = os.path.join(cwd, os.path.dirname(files[0])) if files else cwd
     for path in [os.path.join(cwd, f) for f in files[:1]] or [os.path.join(cwd, n) for n in ('compose.yaml', 'compose.yml',
                                                                                               'docker-compose.yaml', 'docker-compose.yml')]:
@@ -238,7 +275,7 @@ def compose_project(args, cwd):
     return re.sub(r'[^a-z0-9_-]', '', os.path.basename(os.path.normpath(folder)).lower())
 
 
-def terminal(words):
+def terminal(words, env, own):
     """A terminal session's close: which one, and whose window it is when that can be read."""
     name, args = os.path.basename(words[0]), words[1:]
     targets = [v for o, v in zip(args, args[1:]) if o in ('-t', '-S')]
@@ -249,12 +286,11 @@ def terminal(words):
     if name == 'tmux' and targets:
         try:
             done = subprocess.run([TMUX, 'list-panes', '-s', '-t', target, '-F', '#{pane_pid}'], capture_output=True, text=True,
-                                  timeout=10, stdin=subprocess.DEVNULL)
+                                  timeout=10, stdin=subprocess.DEVNULL, env=run_env(env))
             pids = [int(p) for p in done.stdout.split()] if done.returncode == 0 else []
         except (OSError, subprocess.SubprocessError, ValueError):
             pids = []
         if pids:
-            own = stopguard.Own(root=stopguard.claude_process(os.getppid()), session=os.environ.get(stopguard.SESSION_VARIABLE))
             owner = ("it is the asking agent's own" if all(own.is_own(p) for p in pids)
                      else 'it is not the asking agent\'s own: it may be your window or another agent\'s')
     return f'The terminal session {target} closes, and whatever runs in it stops; {owner}.'
@@ -275,6 +311,12 @@ def window(request_id):
     about = ownerallow.about(request)
     if request.get('id') != request_id or not ownerallow.sealed(request):
         ownerallow.log('not shown', why='the request was changed after it was asked', **about)  # what the owner would see is not what was asked
+        os.remove(path)
+        return 1
+    os.environ['HERDR_BIN_PATH'] = os.path.expanduser(HERDR)  # the owner's herdr, never one an agent names
+    request = shown(request)
+    if request is None:
+        ownerallow.log('not shown', why='the guard no longer asks the owner about this command', **about)
         os.remove(path)
         return 1
     short = ' '.join(request['command'].split())
@@ -301,9 +343,22 @@ def window(request_id):
     return 0
 
 
+def shown(request):
+    """The request as the window shows it: who asks and what it would affect worked out here, from its session, command,
+    folder and variables (never what the request's file says), and the pane the owner's answer goes to. None when the guard
+    no longer asks the owner about it."""
+    own = stopguard.Own(root=None, session=request['session'])
+    refused, stop = guard.asked(request['command'], request['cwd'], own)
+    if refused or not stop.asks:
+        return None
+    name, said, pane = who(request['session'])
+    return {**request, 'name': name, 'who': said, 'pane': pane,
+            'affects': affects(stop.asks, request['cwd'], request.get('env') or {}, own)}
+
+
 def notice(request):
     """The notification on the Dell's screen: whether the owner clicked it within NOTICE_SECONDS."""
-    name = request['who'].split(',')[0]
+    name = request['name'] or 'An agent'
     reason = request['reason'] if len(request['reason']) <= 160 else request['reason'][:157] + '...'
     try:
         p = subprocess.Popen([NOTIFY, '--app-name=Codename: Kaiju', '--urgency=critical', '--icon=dialog-warning', '--print-id',
@@ -346,7 +401,7 @@ def question(request):
         if done.returncode == 0:
             return 'allow', ''
         if done.returncode == 1 and SUGGEST in done.stdout:
-            name = request['who'].split(',')[0]
+            name = request['name'] or 'the agent'
             said = subprocess.run([ZENITY, '--entry', *zenity[1:], f'--text=Your words go to {name} as an instruction from you, '
                                    f'instead of this command:\n{request["command"]}'],
                                   capture_output=True, text=True, timeout=WINDOW_SECONDS + 10, stdin=subprocess.DEVNULL)

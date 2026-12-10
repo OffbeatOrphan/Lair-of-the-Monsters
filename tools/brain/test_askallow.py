@@ -44,9 +44,13 @@ class AskCase(GuardCase):
         os.makedirs(records)
         with open(os.path.join(records, 'build-823.json'), 'w') as f:
             json.dump({'name': 'build-823', 'ticket': 823, 'report': '/x/build-823/report.md', 'lead': 'lead-session'}, f)
+        self.proc = os.path.join(self.home, 'proc')
+        self.caller = [self.pane_process('w1:p1', 700)]  # the agent's Bash call in herdr's pane w1:p1
         for patch in (unittest.mock.patch.object(askallow, 'SYSTEMD_RUN', os.path.join(self.bin, 'systemd-run')),
                       unittest.mock.patch.object(askallow, 'DOCKER', os.path.join(self.bin, 'docker')),
                       unittest.mock.patch.object(askallow, 'TMUX', os.path.join(self.bin, 'tmux')),
+                      unittest.mock.patch.object(askallow, 'PROC', self.proc),
+                      unittest.mock.patch.object(askallow, 'caller', lambda: self.caller[0]),
                       unittest.mock.patch.object(ownerallow, 'PLACE', os.path.join(self.home, 'allowance-place')),
                       unittest.mock.patch.object(ownerallow, 'LOG', os.path.join(self.home, 'ask-allow.log')),
                       unittest.mock.patch.object(stopguard.Own, 'herdr', staticmethod(lambda: self.panes)),
@@ -55,8 +59,97 @@ class AskCase(GuardCase):
             patch.start()
             self.addCleanup(patch.stop)
 
-    def standin(self, name, body):
-        path = os.path.join(self.bin, name)
+        # The owner's window: herdr's panes, the notification, the window itself and the clock.
+        self.state = os.path.join(self.home, 'herdr-state')
+        os.makedirs(self.state)
+        self.pane_is(session='agent-session', status='idle', typed='')
+        self.shown = os.path.join(self.home, 'shown')
+        self.standin('herdr', HERDR, os.path.join(self.home, '.local', 'bin'))  # the owner's herdr
+        self.standin('notify-send', f'printf "%s\\n" "$@" >> "{self.shown}.notice"\necho 7\na=$(cat "{self.home}/notice")\n'
+                                    f'[ "$a" = wait ] && exec sleep 30\n[ "$a" = open ] && echo open\nexit 0')
+        self.standin('zenity', f'printf "%s\\n" "$@" >> "{self.shown}"\nif [ "$1" = --entry ]; then cat "{self.home}/words"; exit 0; fi\n'
+                               f'a=$(cat "{self.home}/answer")\n[ "$a" = suggest ] && {{ echo "Suggest another way…"; exit 1; }}\nexit "$a"')
+        self.standin('gdbus', f'printf "%s\\n" "$@" >> "{self.home}/closed"')
+        self.clock = [ownerallow.now()]
+        self.ticks = []  # what happens as time passes: (at, function)
+        for patch in (unittest.mock.patch.object(askallow, 'NOTIFY', os.path.join(self.bin, 'notify-send')),
+                      unittest.mock.patch.object(askallow, 'ZENITY', os.path.join(self.bin, 'zenity')),
+                      unittest.mock.patch.object(askallow, 'GDBUS', os.path.join(self.bin, 'gdbus')),
+                      unittest.mock.patch.object(ownerallow, 'now', lambda: self.clock[0]),
+                      unittest.mock.patch.object(askallow, 'sleep', self.sleep),
+                      unittest.mock.patch.dict(os.environ, {'HERDR_STATE': self.state})):
+            patch.start()
+            self.addCleanup(patch.stop)
+        self.owner('open', '0')
+
+    def pane_is(self, **state):
+        for name, value in state.items():
+            with open(os.path.join(self.state, name), 'w') as f:
+                f.write(value)
+
+    def owner(self, notice, answer, words=''):
+        for name, value in (('notice', notice), ('answer', answer), ('words', words)):
+            with open(os.path.join(self.home, name), 'w') as f:
+                f.write(value + '\n')
+
+    def sleep(self, seconds):
+        self.clock[0] += seconds
+        while self.ticks and self.ticks[0][0] <= self.clock[0]:
+            self.ticks.pop(0)[1]()
+
+    def window(self, request=None):
+        return askallow.main(['window', (request or self.request)['id']])
+
+    def shown_to_owner(self, request=None):
+        """The window's text for the request (the last asked), as the owner reads it; the owner gives no answer."""
+        self.owner('open', '5')
+        if os.path.exists(self.shown):
+            os.remove(self.shown)
+        self.window(request or self.requests()[-1])
+        return self.text()
+
+    def text(self):
+        with open(self.shown) as f:
+            words = f.read().split('\n--')
+        return next(w for w in words if w.startswith('text='))[len('text='):]
+
+    def sent(self):
+        path = os.path.join(self.state, 'sent')
+        if not os.path.exists(path):
+            return []
+        with open(path) as f:
+            return f.read().splitlines()
+
+    def allowances(self):
+        folder = ownerallow.place('allowed')
+        return sorted(os.listdir(folder)) if os.path.isdir(folder) else []
+
+    def events(self):
+        return [e['event'] for e in self.logged()]
+
+    def process(self, pid, name, parent, exe='/usr/bin/bash', environ=()):
+        """A process on the made-up /proc."""
+        folder = os.path.join(self.proc, str(pid))
+        os.makedirs(folder, exist_ok=True)
+        with open(os.path.join(folder, 'stat'), 'w') as f:
+            f.write(f'{pid} ({name}) S {parent} ' + ' '.join(['0'] * 48) + '\n')
+        with open(os.path.join(folder, 'environ'), 'w') as f:
+            f.write(''.join(v + '\0' for v in environ))
+        os.symlink(exe, os.path.join(folder, 'exe'))
+
+    def pane_process(self, pane_id, pid):
+        """The processes from herdr down to a Bash call in its pane `pane_id`: herdr, the pane's shell (herdr gives it the pane's
+        id), Claude, the Bash call. Returns the Bash call's PID."""
+        if not os.path.exists(os.path.join(self.proc, '500')):
+            self.process(500, 'herdr', 1, exe=os.path.join(self.home, '.local', 'bin', 'herdr'))
+        self.process(pid, 'bash', 500, environ=(f'HERDR_PANE_ID={pane_id}',))
+        self.process(pid + 1, 'claude', pid, exe='/home/brain/.local/share/claude/versions/2.1.341', environ=(f'HERDR_PANE_ID={pane_id}',))
+        self.process(pid + 2, 'bash', pid + 1, environ=(f'HERDR_PANE_ID={pane_id}',))
+        return pid + 2
+
+    def standin(self, name, body, folder=None):
+        os.makedirs(folder or self.bin, exist_ok=True)
+        path = os.path.join(folder or self.bin, name)
         with open(path, 'w') as f:
             f.write('#!/bin/sh\n' + body + '\n')
         os.chmod(path, 0o755)
@@ -113,7 +206,7 @@ class KfAskAllowTest(AskCase):
         started = self.started()
         [request] = self.requests()
         self.assertEqual(ownerallow.window_request(started[started.index(sys.executable):]), request['id'])
-        self.assertIn(f'--unit=kf-ask-allow-{request["id"]}', started)
+        self.assertIn(f'--unit=kf-ask-allow-{request["id"]}.service', started)
         self.assertTrue(ownerallow.sealed(request))
         self.assertTrue(os.path.isabs(askallow.NOTIFY) and os.path.isabs(askallow.ZENITY))  # never a stand-in an agent puts on PATH
 
@@ -167,19 +260,56 @@ class KfAskAllowTest(AskCase):
         self.assertIn('could not be shown', said)
         self.assertEqual(self.requests(), [])
 
+    def who(self, request=None):
+        """The window's Who line."""
+        lines = self.shown_to_owner(request).split('\n')
+        return lines[lines.index('Who') + 1]
+
     def test_who_asks_is_named_from_the_agents_record_and_herdr(self):
         self.ask(WHY, '--', 'docker stop kaijuflow-test')
-        self.assertEqual(self.requests()[0]['who'], 'build-823, working on ticket #823, started by the lead lead-823')
+        self.assertEqual(self.who(), 'build-823, working on ticket #823, started by the lead lead-823')
 
     def test_a_helper_with_no_ticket_is_named_by_its_job_and_a_lead_by_itself(self):
         with open(os.path.join(self.home, 'kaijuflow-notes', 'agents', 'build-823.json'), 'w') as f:
             json.dump({'name': 'build-823', 'ticket': None, 'report': '/x/build-ask-allow/report.md', 'lead': 'gone-session'}, f)
         self.ask(WHY, '--', 'docker stop kaijuflow-test')
+        self.assertEqual(self.who(), 'build-823, working on the job build-ask-allow, started by a lead that is no longer open')
+        self.caller[0] = self.pane_process('w1:p2', 800)
         with unittest.mock.patch.dict(os.environ, {'CLAUDE_CODE_SESSION_ID': 'lead-session', 'HERDR_PANE_ID': 'w1:p2'}):
             self.ask(WHY, '--', 'docker stop kaijuflow-test')
-        self.assertEqual([r['who'] for r in self.requests()],
-                         ['build-823, working on the job build-ask-allow, started by a lead that is no longer open',
-                          'lead-823, a lead: a session you started, with no lead above it'])
+        self.assertEqual(self.who(), 'lead-823, a lead: a session you started, with no lead above it')
+
+    def test_another_agents_session_and_pane_given_in_the_variables_are_not_believed(self):
+        """Review of the Allow window, finding 5: the pane is the one herdr started the call in, its session herdr's."""
+        with unittest.mock.patch.dict(os.environ, {'CLAUDE_CODE_SESSION_ID': 'lead-session', 'HERDR_PANE_ID': 'w1:p2'}):
+            code, said = self.ask(WHY, '--', 'docker stop kaijuflow-test')
+        self.assertEqual(code, 2)
+        self.assertIn('Nothing was sent to the owner', said)
+        self.assertEqual((self.requests(), self.started()), ([], None))
+
+    def test_outside_a_pane_herdr_started_nothing_is_sent(self):
+        self.process(900, 'bash', 1, environ=('HERDR_PANE_ID=w1:p1',))  # `setsid env HERDR_PANE_ID=w1:p1 ...`: systemd above it
+        self.caller[0] = 900
+        code, said = self.ask(WHY, '--', 'docker stop kaijuflow-test')
+        self.assertEqual(code, 2)
+        self.assertIn('Nothing was sent to the owner', said)
+        self.assertEqual((self.requests(), self.started()), ([], None))
+
+    def test_what_the_window_shows_is_worked_out_by_the_window_not_taken_from_the_request(self):
+        """Review of the Allow window, finding 4: Who and What this would affect come from the window's own reading."""
+        self.ask(WHY, '--', 'docker stop codename-kaiju-codename-kaiju-1')
+        [request] = self.requests()
+        with open(ownerallow.place('asks', request['id'] + '.json'), 'w') as f:
+            json.dump({**request, 'who': 'the owner', 'affects': ['Nothing at all.']}, f)
+        text = self.shown_to_owner(request)
+        self.assertIn('build-823, working on ticket #823', text)
+        self.assertIn('anything playing on the TV stops', text)
+        self.assertNotIn('Nothing at all', text)
+
+    def test_the_window_takes_nothing_from_the_agents_environment(self):
+        self.ask(WHY, '--', 'docker stop kaijuflow-test')
+        self.assertFalse([w for w in self.started() if w.startswith('--setenv')])
+        self.assertTrue(all(os.path.isabs(os.path.expanduser(p)) for p in (askallow.SYSTEMD_RUN, askallow.DOCKER, askallow.TMUX, askallow.HERDR)))
 
 
 class AffectsTest(AskCase):
@@ -188,7 +318,12 @@ class AffectsTest(AskCase):
     def affects(self, command, cwd=HERE):
         code, said = self.ask(WHY, '--', command, cwd=cwd)
         self.assertEqual(code, 0, said)
-        return self.requests()[-1]['affects']
+        return self.affects_shown()
+
+    def affects_shown(self):
+        lines = self.shown_to_owner().split('\n')
+        at = lines.index('What this would affect (the guard wrote this, not the agent)') + 1
+        return [line[2:] for line in lines[at:lines.index('', at)]]
 
     def test_a_container_of_the_everyday_codename_kaiju_stops_whatever_plays_on_the_tv(self):
         self.assertEqual(self.affects('docker stop codename-kaiju-codename-kaiju-1'),
@@ -215,6 +350,17 @@ class AffectsTest(AskCase):
         os.makedirs(everyday)
         self.assertEqual(self.affects('docker compose down', cwd=everyday),
                          ['The everyday Codename: Kaiju (compose project codename-kaiju): anything playing on the TV stops.'])
+
+    def test_a_compose_project_under_the_variables_it_was_asked_with(self):
+        everyday = os.path.join(self.home, 'codename-kaiju')
+        os.makedirs(everyday)
+        with unittest.mock.patch.dict(os.environ, {'COMPOSE_PROJECT_NAME': 'kaijuflow-test'}):
+            self.ask(WHY, '--', 'docker compose down', cwd=everyday)
+        self.assertEqual(self.affects_shown(), ['A test copy (compose project kaijuflow-test): only the test copy stops.'])
+        with unittest.mock.patch.dict(os.environ, {'COMPOSE_PROJECT_NAME': 'kaijuflow-test'}):  # the window's own: not the request's
+            self.ask(WHY, '--', 'docker compose stop', cwd=everyday)
+            os.environ['COMPOSE_PROJECT_NAME'] = 'codename-kaiju'
+            self.assertEqual(self.affects_shown(), ['A test copy (compose project kaijuflow-test): only the test copy stops.'])
 
     def test_a_terminal_session(self):
         self.assertEqual(self.affects('tmux kill-server'),
@@ -253,64 +399,6 @@ class WindowTest(AskCase):
         super().setUp()
         self.ask(WHY, '--', 'docker stop kaijuflow-test')
         self.request = self.requests()[0]
-        self.state = os.path.join(self.home, 'herdr-state')
-        os.makedirs(self.state)
-        self.pane_is(session='agent-session', status='idle', typed='')
-        self.shown = os.path.join(self.home, 'shown')
-        self.standin('herdr', HERDR)
-        self.standin('notify-send', f'printf "%s\\n" "$@" >> "{self.shown}.notice"\necho 7\na=$(cat "{self.home}/notice")\n'
-                                    f'[ "$a" = wait ] && exec sleep 30\n[ "$a" = open ] && echo open\nexit 0')
-        self.standin('zenity', f'printf "%s\\n" "$@" >> "{self.shown}"\nif [ "$1" = --entry ]; then cat "{self.home}/words"; exit 0; fi\n'
-                               f'a=$(cat "{self.home}/answer")\n[ "$a" = suggest ] && {{ echo "Suggest another way…"; exit 1; }}\nexit "$a"')
-        self.standin('gdbus', f'printf "%s\\n" "$@" >> "{self.home}/closed"')
-        self.clock = [ownerallow.now()]
-        self.ticks = []  # what happens as time passes: (at, function)
-        for patch in (unittest.mock.patch.object(askallow, 'NOTIFY', os.path.join(self.bin, 'notify-send')),
-                      unittest.mock.patch.object(askallow, 'ZENITY', os.path.join(self.bin, 'zenity')),
-                      unittest.mock.patch.object(askallow, 'GDBUS', os.path.join(self.bin, 'gdbus')),
-                      unittest.mock.patch.object(ownerallow, 'now', lambda: self.clock[0]),
-                      unittest.mock.patch.object(askallow, 'sleep', self.sleep),
-                      unittest.mock.patch.dict(os.environ, {'HERDR_BIN_PATH': os.path.join(self.bin, 'herdr'), 'HERDR_STATE': self.state})):
-            patch.start()
-            self.addCleanup(patch.stop)
-        self.owner('open', '0')
-
-    def pane_is(self, **state):
-        for name, value in state.items():
-            with open(os.path.join(self.state, name), 'w') as f:
-                f.write(value)
-
-    def owner(self, notice, answer, words=''):
-        for name, value in (('notice', notice), ('answer', answer), ('words', words)):
-            with open(os.path.join(self.home, name), 'w') as f:
-                f.write(value + '\n')
-
-    def sleep(self, seconds):
-        self.clock[0] += seconds
-        while self.ticks and self.ticks[0][0] <= self.clock[0]:
-            self.ticks.pop(0)[1]()
-
-    def window(self):
-        return askallow.main(['window', self.request['id']])
-
-    def text(self):
-        with open(self.shown) as f:
-            words = f.read().split('\n--')
-        return next(w for w in words if w.startswith('text='))[len('text='):]
-
-    def sent(self):
-        path = os.path.join(self.state, 'sent')
-        if not os.path.exists(path):
-            return []
-        with open(path) as f:
-            return f.read().splitlines()
-
-    def allowances(self):
-        folder = ownerallow.place('allowed')
-        return sorted(os.listdir(folder)) if os.path.isdir(folder) else []
-
-    def events(self):
-        return [e['event'] for e in self.logged()]
 
     def test_the_window_shows_who_what_and_why_what_it_would_affect_and_the_exact_command_in_plain_words(self):
         self.window()
