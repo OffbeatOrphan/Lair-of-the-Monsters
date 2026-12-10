@@ -64,7 +64,9 @@ def _fold(text):
 
 
 def _misread(name, cp1252):
-    """The name as its UTF-8 bytes read as Windows-1252 (cp1252) or Latin-1: `Kuruluş` -> `KuruluÅŸ`."""
+    """The name as its UTF-8 bytes read as Windows-1252 (cp1252) or Latin-1: `Kuruluş` -> `KuruluÅŸ`. A lone surrogate
+    (JSON can carry one) is written as U+FFFD, as the app's copy's TextEncoder writes it."""
+    name = re.sub('[\ud800-\udfff]', '\ufffd', name)
     return ''.join(CP1252.get(b, chr(b)) if cp1252 else chr(b) for b in name.encode('utf-8'))
 
 
