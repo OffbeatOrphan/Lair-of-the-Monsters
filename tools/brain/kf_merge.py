@@ -17,7 +17,7 @@ but the upstream guard and `npm run check:brain` read (ONLY_THE_RULES_CHECK_READ
 
 A test that passed on the same files (kf_results.py, #793: a branch's commit that is the merge's files, or
 an earlier kf-merge's) is not run again, nor are its packages installed: its kept answer is said instead
-(KF_RESULTS=0 runs every test). Its runs are labelled `merging #<pr>` (KF_RUN_LABEL, read by kf-suite-lock and kf-remote-test), so
+(KF_RESULTS=0 runs every test). Its runs are labelled `merging #<pr>` (KF_RUN_LABEL, read by kf-suite-lock, kf-remote-test and kf_results), so
 that every slot running one says which pull request it merges. What each test printed is kept until the next kf-merge, in LOGS. The guard refuses the other ways onto main
 (mainguard.py).
 """
@@ -139,8 +139,7 @@ def failed(test, commit, folder, pr):
         ui = [] if test in RULES_ONLY else [('npm --prefix ui ci', ['npm', '--prefix', 'ui', 'ci'])]  # the rules check reads no UI
         for what, command in (('npm ci', ['npm', 'ci']), *ui,
                               (f'npm run {test}', [os.path.join(HERE, 'kf-suite-lock'), f'npm run {test}'])):
-            code = subprocess.run(command, cwd=folder, stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT,
-                                  env=dict(os.environ, KF_RUN_LABEL=f'merging #{pr}')).returncode
+            code = subprocess.run(command, cwd=folder, stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT).returncode
             if code:
                 return f"{what} failed (exit {code}; {log})"
     if git('rev-parse', 'HEAD', cwd=folder) != commit or git('status', '--porcelain', cwd=folder):
@@ -151,6 +150,7 @@ def failed(test, commit, folder, pr):
 def merge(pr):
     """Tests and merges: (the commit now on main, the tests it passed)."""
     answer, base = ready(pr), main_now()
+    os.environ['KF_RUN_LABEL'] = f'merging #{pr}'  # its test runs' label, and its kept answers' in the log
     home = os.path.join(os.path.dirname(os.path.dirname(git('rev-parse', '--path-format=absolute', '--git-common-dir'))), 'KF-merge')
     folders = {test: os.path.join(home, test.replace(':', '-')) for test in TESTS + RULES_ONLY}
     try:

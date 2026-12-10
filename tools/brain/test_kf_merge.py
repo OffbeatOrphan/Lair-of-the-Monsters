@@ -211,6 +211,15 @@ class MergeTest(unittest.TestCase):
             said = sorted(a.removeprefix('--description=') for line in f for a in line.split('|') if a.startswith('--description='))
         self.assertEqual(said, ['merging #12: npm run check', 'merging #12: npm run test:a4', 'merging #12: npm run test:integration'])
 
+    def test_its_kept_answers_say_which_pull_request_they_merge(self):
+        late = self.git('commit-tree', '-p', self.main, '-m', 'late', f'{self.main}^{{tree}}')
+        self.during(f'cd {self.repo} && git push -q origin {late}:refs/heads/main')
+        self.assertEqual(self.merge(), 1, self.out)  # every test passed, but main changed after them
+        self.assertEqual(self.merge(), 0, self.out)  # the same files: every answer is read
+        with open(f'{self.home}/.local/share/kf-run/suite-runs.log') as f:
+            read = sorted(line.split('\t')[8] for line in f if line.split('\t')[1] == 'read')
+        self.assertEqual(read, [f'{self.home}/code/KF-merge/{t} (merging #12)' for t in ('check', 'test-a4', 'test-integration')])
+
     def test_a_pull_request_changed_after_its_tests_is_not_merged(self):
         self.during(f'cd {self.repo} && echo y > late.txt && git add late.txt && git commit -q -m late && git push -q origin HEAD:refs/pull/12/head')
         self.refused(1, 'changed after its tests', self.head[:7], tested=True)
