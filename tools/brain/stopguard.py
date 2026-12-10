@@ -239,16 +239,17 @@ class Stop:
         """The sentence that refuses `command` (a shellread.Command) run from `cwd`, or None."""
         raw = command.reader.text[command.start:command.end]
         whole = f'{command.reader.text}\n{self.around}'
+        unknown = dict.fromkeys(rebound(whole))  # set again by a loop or `read`: only known when it runs, whatever it was before
         call = appguard._Call(command.text, raw, cwd)
         written = appguard.raw_words(raw) if raw.strip() else []
         head = appguard.App.head(call)
         wrappers = [appguard.unquote(w) for w in written[:len(written) - len(head)]] if len(head) <= len(written) else []
-        words = [self.app.expand(appguard.unquote(w)) for w in without_redirects(head)]
+        words = [self.app.expand(appguard.unquote(w), unknown) for w in without_redirects(head)]
         if head and appguard.BLIND.search(head[0]) and may_stop(whole):
             return REFUSE  # a command only known when it runs, on a line that may stop something
         heredocs = [h.body for h in command.heredocs] + here_strings(written)  # what it reads on stdin, as written
         for at in hidden(wrappers):  # `time -p pkill x`: a stop a wrapper's option the guard misreads would hide
-            refused = self.words([self.app.expand(appguard.unquote(w)) for w in without_redirects(written[at:])], cwd, whole, heredocs)
+            refused = self.words([self.app.expand(appguard.unquote(w), unknown) for w in without_redirects(written[at:])], cwd, whole, heredocs)
             if refused:
                 return refused
         for text in [w for w in wrappers if spaced(w)] + ([' '.join(words)] if words and spaced(words[0]) else []):
@@ -473,6 +474,21 @@ def hidden(wrappers):
         elif at and not finding and judged(word) and wrappers[at - 1] not in ('-s', '--signal'):
             out.append(at)
     return out
+
+
+REBINDS = [re.compile(p) for p in (
+    r'\b(?:for|select)\s+(\w+)', r'\bgetopts\s+\S+\s+(\w+)', r'\bprintf\s+(?:-\w+\s+)*-v\s*(\w+)', r'\$\{(\w+):?=',
+    r'\b(?:declare|typeset|local)\s+(?:-\w+\s+)*-\w*n\w*\s+(\w+)')]
+REBINDS_ALL = re.compile(r'\b(?:read|mapfile|readarray|let)\b([^;|&\n]*)|\(\((.*?)\)\)', re.S)  # every name in their words
+
+
+def rebound(text):
+    """The names the line `text` sets in a way other than `name=value`, to what is only known when it runs: `for pid in`,
+    `read pid`, `mapfile`, `getopts`, `printf -v`, `let`, `(( ))`, `${pid:=x}`, a name reference."""
+    names = {m[1] for pattern in REBINDS for m in pattern.finditer(text)}
+    for m in REBINDS_ALL.finditer(text):
+        names.update(re.findall(r'(?<![\w$-])[A-Za-z_]\w*', m[1] or m[2] or ''))
+    return names
 
 
 def may_stop(text):
