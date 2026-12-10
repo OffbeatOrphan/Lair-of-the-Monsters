@@ -6,8 +6,9 @@
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { download7zEndMetadata } from '../../src/archive/sevenZipParser.ts';
+import { performHealthCheck } from '../../src/health/index.ts';
 import { startFakeNntp } from '../integration/parity/fake-nntp.mjs';
-import { archiveFixture } from './health-nzb.ts';
+import { archiveFixture, nzbWithNews, type F } from './health-nzb.ts';
 
 const servers: Array<{ close(): Promise<void> }> = [];
 after(async () => { for (const s of servers) await s.close(); });
@@ -100,4 +101,38 @@ test('a 7z whose header is locked and a password that does not open it is read f
   assert.equal(info?.encrypted, true);
   assert.notEqual(info?.passwordProven, true);
   assert.deepEqual(ascending(read), range(6, 30));
+});
+
+/** `fixture` posted as a 7z set of three parts of different sizes (`Movie.7z.001` ...): the first 2500 bytes in 10
+ *  articles, the next 1890 in 3, the rest (at most 300 bytes) in 1, as real sets put a first part, parts of
+ *  another size, then the rest. */
+function setOfThreeSizes(fixture: string): F[] {
+  const data = archiveFixture(fixture);
+  assert.ok(data.length - 4390 > 0 && data.length - 4390 <= 300, `${fixture}: a last part of 300 bytes or less`);
+  return [
+    { name: 'Movie.7z.001', segs: 10, data: data.subarray(0, 2500) },
+    { name: 'Movie.7z.002', segs: 3, data: data.subarray(2500, 4390) },
+    { name: 'Movie.7z.003', segs: 1, data: data.subarray(4390) },
+  ];
+}
+
+test('the health check reads a 7z set of parts of different sizes from its last article and the one before, in the part before', async () => {
+  const { url, provider, state } = await nzbWithNews(setOfThreeSizes('stored-packed-header.7z'));
+  const result = await performHealthCheck(url, [provider], 'test-agent', { archiveInspection: true, sampleCount: 3 });
+  assert.equal(result.status, 'verified_stored', result.message);
+  const tag = url.slice(url.lastIndexOf('/') + 1, -'.nzb'.length);
+  assert.deepEqual(state.reads.map((id: string) => id.slice(tag.length + 1, -'@fake'.length)), [
+    'Movie.7z.001-1', 'Movie.7z.001-2', 'Movie.7z.001-3', // the start header
+    'Movie.7z.003-1', 'Movie.7z.002-3', // the end header, and the packed header data before it
+  ]);
+});
+
+test('the health check reads a locked 7z with the NZB\'s password from its last article', async () => {
+  // encrypted-packed-header.7z in 10 articles of 333 bytes: its packed header starts 239 bytes from its end.
+  const { url, provider, state } = await nzbWithNews([{ name: 'Movie.7z', segs: 10, data: archiveFixture('encrypted-packed-header.7z') }], { password: 'secret' });
+  const result = await performHealthCheck(url, [provider], 'test-agent', { archiveInspection: true, sampleCount: 3 });
+  assert.equal(result.status, 'verified_stored', result.message);
+  const tag = url.slice(url.lastIndexOf('/') + 1, -'.nzb'.length);
+  assert.deepEqual(state.reads.map((id: string) => id.slice(tag.length + 1, -'@fake'.length)),
+    ['Movie.7z-1', 'Movie.7z-2', 'Movie.7z-3', 'Movie.7z-10']);
 });
