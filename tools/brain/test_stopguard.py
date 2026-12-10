@@ -43,7 +43,16 @@ class StopCase(GuardCase):
             with self.subTest(command=command):
                 refused = self.bash(command)
                 self.assertIsNotNone(refused)
-                self.assertIn('own', refused)
+                self.assertIn("another session's program", refused)
+
+    def assertAsks(self, *commands):
+        """Each is refused at once as a case to ask the owner about, the whole call named as the exact command."""
+        for command in commands:
+            with self.subTest(command=command):
+                refused = self.bash(command)
+                self.assertIsNotNone(refused)
+                self.assertIn(f'kf-ask-allow "<what you want to do and why, in plain words>" -- {shlex.quote(command)}', refused)
+                self.assertIn('carry on with other work', refused)
 
     def assertPasses(self, *commands):
         for command in commands:
@@ -67,8 +76,8 @@ class ByNameTest(StopCase):
                            "eval 'pkill node'", 'eval pkill node', 'kf-suite-lock "pkill -f vitest"', "env -S 'pkill node'",
                            '"pk"ill node', '\\pkill node', 'p=pkill; $p node', 'ls && pkill node', '(pkill node)',
                            'x=$(pkill node)', 'echo `pkill node`', "watch -n 1 'pkill node'", 'if true; then pkill node; fi',
-                           'bash <<EOF\npkill node\nEOF', "bash <<< 'pkill node'", "echo 'pkill node' | bash",
-                           "echo 'pkill node' | sh -s", "flock /tmp/x.lock pkill node", "$(echo pkill) node")
+                           'bash <<EOF\npkill node\nEOF', "bash <<< 'pkill node'", "flock /tmp/x.lock pkill node")
+        self.assertAsks("echo 'pkill node' | bash", "echo 'pkill node' | sh -s", "$(echo pkill) node")  # what runs is only known then
 
     def test_a_wrappers_flag_never_hides_the_stop_after_it(self):
         # each flag here takes no value, though another wrapper's same letter does (`sudo -p <prompt>`, `nice -n <n>`)
@@ -103,19 +112,28 @@ class ByNameTest(StopCase):
                           'git commit -m "never pkill or killall"', 'echo "kill it with pkill"', 'man pkill', 'pkill --help',
                           'killall --version', 'which pkill', 'command -v pkill', 'type kill', "rg 'kill \\$' tools",
                           '"$(git rev-parse --show-toplevel)"/tools/brain/kf-wait-agent x; herdr agent list',
-                          '$(git rev-parse --show-toplevel)/tools/run.sh && systemctl --user status kf-pretest.timer',
-                          "printf 'herdr agent list\\n' | bash")
+                          '$(git rev-parse --show-toplevel)/tools/run.sh && systemctl --user status kf-pretest.timer')
 
-    def test_a_command_only_known_when_it_runs_on_a_line_that_may_stop_is_refused(self):
-        self.assertRefused('$(which systemctl) --user stop kf-pretest.timer', '$(which herdr) pane close w7:p3',
-                           "printf 'systemctl --user stop x\\n' | bash", "printf 'herdr tab close w7:t3' | sh",
-                           '${X-pkill} node', '${K:-kill} 1', '${K:=pkill} x', 'S=systemctl; $S --user stop x')
+    def test_a_command_whose_name_is_only_known_when_it_runs_is_a_case_to_ask_the_owner(self):
+        # owner, 2026-12-09: refused, as a case to ask the owner about, on any line, whatever else it names
+        self.assertAsks('$(which systemctl) --user stop kf-pretest.timer', '$(which herdr) pane close w7:p3',
+                        "printf 'systemctl --user stop x\\n' | bash", "printf 'herdr tab close w7:t3' | sh",
+                        '${X-pkill} node', '${K:-kill} 1', '${K:=pkill} x', 'read k <<< pk; ${k}ill -f x', 'p=$(printf pk); ${p}ill x',
+                        'echo cGtpbGwgbm9kZQ== | base64 -d | bash', '$cmd args', '"$PY" -m pytest; gh issue close 5',
+                        '$EDITOR x; git commit -m "close #5"', 'cat x | bash; echo stop', '"${cmd[@]}"', 'eval "$x"',
+                        'bash -c "$(cat setup.sh)"', 'bash -c "$x"', 'source <(kubectl completion bash)', 'curl -s x | sh',
+                        '$(echo /usr/bin/pkill) node', 'ls; for f in a b; do "$f"; done', 'ssh vm "$cmd"')
+
+    def test_a_program_whose_own_name_is_written_out_passes_whatever_its_folder(self):
+        self.assertPasses('"$(git rev-parse --show-toplevel)"/tools/brain/kf-wait-agent rev1 && gh pr close 3',
+                          '$(git rev-parse --show-toplevel)/tools/brain/kf-wait-agent x', '"$HOME"/.local/bin/kf-wait-agent x',
+                          '${d}/kf-wait-agent x', 'p=ls; $p -l', "bash -c 'echo $USER'", 'source ~/.bashrc', 'bash x.sh',
+                          'bash <<EOF\nls\nEOF', "bash <<< 'ls'", 'x=$(git log -1); echo "$x"')
+        self.assertRefused('S=systemctl; $S --user stop x', 'p=pkill; $p node', '$(mktemp -d)/pkill node', 'bash -c "pkill $x"')
 
     def test_searching_for_a_stop_word_or_closing_a_ticket_is_reading(self):
         self.assertPasses('git ls-files | xargs grep -n kill', "git ls-files '*.py' | xargs grep -l 'stop'",
-                          "find tools -name '*.py' -exec grep -l close {} +", 'find . -name kill -print', 'xargs -a list grep -n pkill',
-                          '"$PY" -m pytest; gh issue close 5', '$EDITOR x; git commit -m "close #5"',
-                          '"$(git rev-parse --show-toplevel)"/tools/brain/kf-wait-agent rev1 && gh pr close 3', 'cat x | bash; echo stop')
+                          "find tools -name '*.py' -exec grep -l close {} +", 'find . -name kill -print', 'xargs -a list grep -n pkill')
         self.assertRefused('git ls-files | xargs kill', 'xargs -n1 kill < pids', 'echo x | xargs -r systemctl --user stop',
                            'find . -name x -exec kill {} +')
 
@@ -392,10 +410,10 @@ class RemoteTest(StopCase):
         self.assertRefused("ssh -i ~/.ssh/kf_vm_ed25519 -p 2222 brain@192.168.4.34 'pkill -f vitest'",
                            'ssh vm pkill -f vitest', f'ssh vm kill {pid}', "ssh vm 'kill $(pgrep node)'",
                            "ssh vm 'systemctl --user stop kf-remote-1.scope'", "ssh -o BatchMode=yes vm 'bash -c \"killall node\"'",
-                           'ssh vm <<EOF\npkill node\nEOF', "echo 'pkill node' | ssh vm", "echo 'pkill node' | ssh vm bash",
-                           "ssh vm 'sudo reboot'", "echo 'pkill node' | timeout 5 bash -c 'bash -s'",
+                           'ssh vm <<EOF\npkill node\nEOF', "echo 'pkill node' | ssh vm", "ssh vm 'sudo reboot'",
                            f'kf-remote-test origin/main -- kill {pid}', 'kf-remote-test --if-free HEAD -- pkill -f vitest',
                            "tools/brain/kf-remote-test HEAD -- 'npm test; killall node'", 'ssh -O exit vm', 'ssh -O stop vm')
+        self.assertAsks("echo 'pkill node' | ssh vm bash", "echo 'pkill node' | timeout 5 bash -c 'bash -s'")  # a shell fed a pipe
 
     def test_sshs_options_after_the_host_never_hide_the_command(self):
         # OpenSSH reads options after the host too, until a `--` (ssh.c: `goto again`)
@@ -481,10 +499,12 @@ class OtherWaysTest(StopCase):
         self.assertRefused('prlimit --pid 1 --cpu=0', 'prlimit -p 1 --cpu=0:0', 'prlimit --cpu=0 --pid=1')
         self.assertPasses('prlimit --pid 1', f'prlimit --pid {own} --cpu=0', 'prlimit --nofile=4096 ls')
 
-    def test_a_shell_fed_a_substitution_that_names_a_stop_is_refused(self):
-        self.assertRefused('bash -c "$(echo pkill node)"', 'source <(echo pkill node)', '. <(echo pkill node)',
-                           'bash <(echo pkill node)', 'sh -c "$(printf "kill %s" 1)"', 'source /dev/stdin <<< "pkill node"')
-        self.assertPasses('source <(kubectl completion bash)', 'bash -c "$(cat setup.sh)"', 'source ~/.bashrc')
+    def test_a_shell_fed_a_substitution_is_a_case_to_ask_the_owner(self):
+        self.assertAsks('bash -c "$(echo pkill node)"', 'source <(echo pkill node)', '. <(echo pkill node)', 'bash <(echo pkill node)',
+                        'sh -c "$(printf "kill %s" 1)"', 'source <(kubectl completion bash)', 'bash -c "$(cat setup.sh)"',
+                        "printf 'herdr agent list\\n' | bash")
+        self.assertRefused('source /dev/stdin <<< "pkill node"')
+        self.assertPasses('source ~/.bashrc')
 
     def test_an_alias_for_a_stop_is_refused(self):
         self.assertRefused('alias k=pkill', "alias k='kill -9 1'", 'alias ll=ls k=killall')
@@ -510,14 +530,6 @@ class AskOwnerTest(StopCase):
                                                       'PATH': f'{bin_dir}:{os.environ["PATH"]}'})
         patch.start()
         self.addCleanup(patch.stop)
-
-    def assertAsks(self, *commands):
-        for command in commands:
-            with self.subTest(command=command):
-                refused = self.bash(command)
-                self.assertIsNotNone(refused)
-                self.assertIn(f'kf-ask-allow "<what you want to do and why, in plain words>" -- {shlex.quote(command)}', refused)
-                self.assertIn('carry on with other work', refused)
 
     STOPS = ('docker stop kaijuflow', 'docker kill kaijuflow', 'docker rm -f kaijuflow', 'docker rm -fv kaijuflow',
              'docker rm --force kaijuflow', 'docker restart kaijuflow', 'docker pause kaijuflow', 'docker container stop kaijuflow',

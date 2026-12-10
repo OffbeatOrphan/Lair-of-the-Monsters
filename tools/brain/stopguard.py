@@ -334,8 +334,8 @@ class Stop:
         head = appguard.App.head(call)
         wrappers = [appguard.unquote(w) for w in written[:len(written) - len(head)]] if len(head) <= len(written) else []
         words = [self.app.expand(appguard.unquote(w), unknown) for w in without_redirects(head)]
-        if head and appguard.BLIND.search(head[0]) and may_stop(whole):
-            return REFUSE  # a command only known when it runs, on a line that may stop something
+        if words and unseen_name(words[0]):
+            return self.ask('unseen', [raw.strip()])  # a command only known when it runs: the owner's yes (owner, 2026-12-09)
         self.strings = here_strings(written)  # its here-strings: a heredoc's body guard.py judges itself
         heredocs = [h.body for h in command.heredocs] + self.strings  # what it reads on stdin, as written
         if any(os.path.basename(self.app.expand(to)) in KILL_FILES for to in written_to(written)):
@@ -380,8 +380,8 @@ class Stop:
             return None
         if name in appguard.SOURCES:
             kind, given = appguard.shell_input([name, *words[1:]]) if name in appguard.SHELLS else ('file', (words[1:] or [''])[0])
-            if kind in ('text', 'file') and given and re.match(r'<\(|.*(?:\$\(|`)', given, re.S) and may_stop(given):
-                return REFUSE  # what it runs is what a command that names a stop prints: `bash -c "$(echo pkill x)"`, `source <(...)`
+            if kind in ('text', 'file') and given and (given.startswith('<(') or kind == 'text' and RUN_TIME.fullmatch(given)):
+                return self.ask('unseen', words)  # what it runs is only known when it runs: `bash -c "$(cat x)"`, `source <(...)`
             kind = 'stdin' if kind == 'file' and given in STDIN_FILES else kind
             if kind == 'text' and given:
                 return self.line(given, cwd, whole)
@@ -389,8 +389,8 @@ class Stop:
                 refused = self.line(text, cwd, whole)
                 if refused:
                     return refused
-            if kind == 'stdin' and not heredocs and may_stop(whole):
-                return REFUSE  # what it runs comes from a pipe or a here-string on a line that may stop something
+            if kind == 'stdin' and not heredocs:
+                return self.ask('unseen', words)  # what it runs comes from a pipe: `... | base64 -d | bash`, `curl ... | sh`
             return None
         if name in REMOTES:
             return self.remote(name, words[1:], cwd, whole, heredocs)
@@ -606,6 +606,24 @@ def judged(word):
     name = os.path.basename(word)
     return bool(name in BY_NAME or name in JUDGED or name in EVERYTHING or name in appguard.SHELLS or name in RUN_ANOTHER
                 or name in RUNNERS or re.sub(r'[\d.]+$', '', name) in appguard.PROGRAMS)
+
+
+RUN_TIME = re.compile(r'\s*(?:\$\w+|\$[@*#?$!]|\$\{[^}]*\}|\$\(.*\)|`.*`)\s*', re.S)  # a text that is all one substitution or variable
+
+
+def unseen_name(word):
+    """Whether the program the word `word` (unquoted, its known variables put in) runs is only known when it runs: its name,
+    after the last `/` outside a `$( )`, `${ }` or backticks, holds one (`$cmd`, `${k}ill`, `$(which x)`). A folder only known
+    when it runs (`"$(git rev-parse --show-toplevel)"/tools/brain/kf-wait-agent`) leaves the name known."""
+    i, start = 0, 0
+    while i < len(word):
+        end = appguard._end(word, i) if word[i] == '`' or word[i:i + 2] in ('$(', '${') else None
+        if end:
+            i = end
+            continue
+        start = i + 1 if word[i] == '/' else start
+        i += 1
+    return bool(appguard.BLIND.search(word[start:]))
 
 
 def hidden(wrappers):
