@@ -1,7 +1,7 @@
 """Tests for `kf-nights` (#797): quiet hours, main's tests run again and again on the test machine at night. The real
 command runs, with the real `kf-remote-test`, against stand-ins: a stand-in `ssh` on PATH plays the ThinkPad (as root:
 kf-remote-test --state's read of its load) and the test VM (as brain: what it is asked runs in a folder standing for the VM's
-home, in a session of its own as a remote command would), a stand-in `busctl` this laptop's (the Dell's) own idle time, read
+home, in a session of its own as a remote command would), a stand-in `busctl` the Dell's own idle time, read
 from a file: the clock of these tests, and a stand-in `kf-alert` writes what it would say. main is a bare repo here, `origin` of ~/code/KaijuFlow.
 
     python3 -I -m unittest discover -s tools/brain -p 'test_kf_nights.py'
@@ -57,7 +57,7 @@ echo "output of $script, exit $code"
 exit "$code"
 '''
 NPX = '#!/usr/bin/env bash\nexit 0\n'
-# busctl --user call org.gnome.Mutter.IdleMonitor ...: this laptop's idle time, from $HOME/here-idle-s (none: no answer).
+# busctl --user call org.gnome.Mutter.IdleMonitor ...: the Dell's idle time, from $HOME/here-idle-s (none: no answer).
 # Every call is written to $HOME/busctl-asked.
 BUSCTL = '''#!/usr/bin/env bash
 printf '%s\\n' "$*" >> "$HOME/busctl-asked"
@@ -129,8 +129,15 @@ class Nights(unittest.TestCase):
         return self.git('rev-parse', 'HEAD')
 
     def idle(self, seconds):
-        """This laptop's (the Dell's) keyboard and mouse were last used `seconds` ago."""
+        """The Dell's keyboard and mouse were last used `seconds` ago."""
         self.write('here-idle-s', f'{seconds}\n')
+
+    def looks(self):
+        """How many times the Dell's idle time has been asked for."""
+        try:
+            return len(self.read(f'{self.home}/busctl-asked').splitlines())
+        except FileNotFoundError:
+            return 0
 
     def start(self, *argv, **env):
         out = tempfile.TemporaryFile('w+')
@@ -206,6 +213,17 @@ class Nights(unittest.TestCase):
         self.nights_run()
         self.assertEqual(self.read(f'{self.home}/alerts'), '', 'a night with no fail says nothing')
 
+    def test_a_night_runs_the_tests_kf_merge_runs_from_its_one_list(self):  # #773's review, standards 6
+        import importlib
+        import sys
+        from unittest import mock
+        sys.path.insert(0, HERE)
+        import kf_merge
+        import kf_nights
+        self.addCleanup(importlib.reload, kf_nights)
+        with mock.patch.object(kf_merge, 'TESTS', kf_merge.TESTS + ('test:new',)):
+            self.assertEqual(importlib.reload(kf_nights).TESTS, tuple(f'npm run {t}' for t in kf_merge.TESTS))
+
     def test_at_most_two_run_at_once(self):
         self.idle(7 * HOURS)
         for t in TESTS:
@@ -238,46 +256,57 @@ class Nights(unittest.TestCase):
         self.assertNotIn('npm run check', [line.split('\t')[4] for line in lines], 'a stopped run is no result')
         self.assertFalse(os.path.exists(f'{self.nights}/current.json'))
         out.seek(0)
-        self.assertIn('the night is over', out.read())
+        said = out.read()
+        self.assertIn('the night is over', said)
+        self.assertIn('begins: the Dell unused for 7.0 hours', said)  # it names the machine (rules.md "The Dell and the ThinkPad")
+        self.assertIn('someone used the Dell', said)
 
     def test_a_night_outlasts_a_short_gap_in_the_dells_idle_time_and_ends_on_a_long_one(self):
         self.idle(7 * HOURS)
         self.write('vm/hold-check', '')
-        proc, out = self.start(KF_NIGHTS_NO_ANSWER_S='3')
+        # The gap is short by count (two looks that found no answer, then two that did), far under the 10 s limit (#585's
+        # rule, testing.md: by count, not by the clock).
+        proc, out = self.start(KF_NIGHTS_NO_ANSWER_S='10')
         self.wait_for(lambda: os.path.exists(f'{self.vm}/held-check'))
         pid = int(self.read(f'{self.vm}/held-check'))
+        looks = self.looks()
         os.remove(f'{self.home}/here-idle-s')
-        time.sleep(1.5)
+        self.wait_for(lambda: self.looks() >= looks + 2)
+        looks = self.looks()
         self.idle(7 * HOURS)
-        time.sleep(1)
+        self.wait_for(lambda: self.looks() >= looks + 2)
         self.assertIsNone(proc.poll(), 'a short gap: the night goes on')
         self.assertTrue(os.path.exists(f'/proc/{pid}'), 'and its run')
         os.remove(f'{self.home}/here-idle-s')
         self.assertEqual(proc.wait(timeout=30), 0)
         self.wait_for(lambda: not os.path.exists(f'/proc/{pid}'), timeout=20)
         out.seek(0)
-        self.assertIn("stopped: this laptop's idle time cannot be read", out.read())
+        self.assertIn("stopped: the Dell's idle time cannot be read", out.read())
         self.assertTrue(os.path.exists(f'{self.nights}/current.json'), 'not known to be used: the same night when it answers')
 
     def test_a_night_outlasts_a_short_silence_of_the_test_machine_and_ends_on_a_long_one(self):
-        """The ThinkPad's SSH refuses this laptop for a while after others' bursts of connections (OpenSSH's penalties)."""
+        """The ThinkPad's SSH refuses the Dell for a while after others' bursts of connections (OpenSSH's penalties)."""
         self.idle(7 * HOURS)
         self.write('vm/hold-check', '')
         self.write('vm/hold-test:a4', '')
-        proc, out = self.start(KF_NIGHTS_NO_ANSWER_S='3')
+        # Each silence is short by count (two tries that found no answer), far under the 10 s limit (#585's rule,
+        # testing.md: by count, not by the clock); only the time between the two silences' starts is waited out.
+        proc, out = self.start(KF_NIGHTS_NO_ANSWER_S='10')
         self.wait_for(lambda: os.path.exists(f'{self.vm}/held-test:a4') and os.path.exists(f'{self.vm}/held-check'))
         pid = int(self.read(f'{self.vm}/held-test:a4'))
         tries = self.read(f'{self.vm}/asked').count('\ntrue\n')
         self.write('vm/off', '')
+        first_silence = time.monotonic()
         os.remove(f'{self.vm}/hold-check')  # check ends; integration's start finds the test machine silent
         self.wait_for(lambda: self.read(f'{self.vm}/asked').count('\ntrue\n') >= tries + 2)
         os.remove(f'{self.vm}/off')
         self.wait_for(lambda: ('test:integration', self.first) in self.ran())
         self.assertIsNone(proc.poll(), 'a short silence: the night goes on')
         self.assertTrue(os.path.exists(f'/proc/{pid}'), 'and its run')
-        time.sleep(3.5)  # answered since: a new silence is counted from its own start
+        time.sleep(max(0, first_silence + 10.5 - time.monotonic()))  # answered since: a new silence counts from its own start
+        tries = self.read(f'{self.vm}/asked').count('\ntrue\n')
         self.write('vm/off', '')
-        time.sleep(1)
+        self.wait_for(lambda: self.read(f'{self.vm}/asked').count('\ntrue\n') >= tries + 2)
         self.assertIsNone(proc.poll(), 'another short silence: the night goes on')
         self.assertEqual(proc.wait(timeout=30), 0)
         self.wait_for(lambda: not os.path.exists(f'/proc/{pid}'), timeout=20)

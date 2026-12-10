@@ -27,6 +27,8 @@
 # (a busy slot with no more is held by a run that left no note); 75 as --state when the VM does not answer or there is no
 # key for it here. A run's
 # "for whom" is KF_RUN_FOR, else the caller's checkout's folder name.
+# kf-remote-test --slot-names: the slots' lock files in the VM's home, a line each, asking nothing (#773's review: trample
+# counts them so).
 # A lost connection mid-run: exit 255. Ctrl-C (or the connection dropping) stops the run in the VM too.
 # Every run is logged (tab-separated) to ~/.local/share/kf-run/remote-runs.log: start, seconds, exit code, sha, command.
 # The VM: notes build-765/report.md (8 vCPU, 26G since 2026-12-09, 6 and 20G before; QEMU unit kf-vm.service on the
@@ -37,7 +39,7 @@ PORT=${KF_VM_PORT:-2222}
 KEY="$HOME/.ssh/kf_vm_ed25519"
 HOST_KEY="$HOME/.ssh/thinkpad_ed25519"  # the ThinkPad itself: only --state reads its load and memory
 SLOTS='.kf-remote.lock .kf-remote2.lock .kf-remote3.lock .kf-remote4.lock .kf-remote5.lock'  # in the VM's home; five (owner, 2026-12-09; three, then four before)
-RUN_MEMORY=6G  # each run's limit in the VM, as this laptop's slots
+RUN_MEMORY=6G  # each run's limit in the VM, as the Dell's slots
 ANSWER_S=4     # --state's wait for each answer
 PUSH_TRIES=3   # the commit is sent this many times at most
 PUSH_WAIT_S=2  # between two tries
@@ -46,10 +48,12 @@ SSH=(ssh -i "$KEY" -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=5 -o
 
 usage() { echo 'usage: kf-remote-test [--if-free] <commit-or-branch> -- <command>   (e.g. kf-remote-test origin/main -- npm run check)'
           echo '       kf-remote-test --state   (free slots, load and memory in one line, then a line per labelled taken slot)'
-          echo '       kf-remote-test --slots   (what each slot holds and what waits, a line each)'; }
+          echo '       kf-remote-test --slots   (what each slot holds and what waits, a line each)'
+          echo '       kf-remote-test --slot-names   (the slots, a lock file name each line; asks nothing)'; }
 case "${1:-}" in -h|--help) usage; exit 0;; esac
+if [ "${1:-}" = --slot-names ] && [ $# -eq 1 ]; then printf '%s\n' $SLOTS; exit 0; fi
 # No key here (a test's own HOME): nothing is asked. ssh would still connect and close before logging in, and a few dozen
-# of those get this laptop shut out of the ThinkPad for a while (#813: its sshd's PerSourcePenalties).
+# of those get the Dell shut out of the ThinkPad for a while (#813: its sshd's PerSourcePenalties).
 has_keys() {
   local k
   for k in "$@"; do [ -e "$k" ] || { echo "kf-remote-test: no key $k here, so the ThinkPad is not asked" >&2; return 1; }; done

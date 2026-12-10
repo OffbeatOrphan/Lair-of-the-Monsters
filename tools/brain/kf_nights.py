@@ -5,11 +5,11 @@ that fails now and then before it holds up a merge.
                            machine answers, run main's tests round and round until it is not night
     kf-nights --rounds N   stop after N rounds (a round: each test once), the night or not
 
-Night: nobody has used this laptop (the Dell: its keyboard, mouse) for KF_NIGHTS_IDLE_H hours (4, the owner's, 2026-12-09);
+Night: nobody has used the Dell (its keyboard, mouse) for KF_NIGHTS_IDLE_H hours (4, the owner's, 2026-12-09);
 it ends as soon as someone uses it again, and its runs then stop at once. Its idle time is GNOME's own (Mutter's IdleMonitor:
 the time since the last keyboard or mouse input to the desktop session), asked over the user's session bus. Not read: not
 night. A night's runs stop once that has not been read, or the test machine has not answered, for 5 minutes
-(KF_NIGHTS_NO_ANSWER_S): the ThinkPad's SSH refuses this laptop for 15 s to 10 minutes after bursts of connections that end
+(KF_NIGHTS_NO_ANSWER_S): the ThinkPad's SSH refuses the Dell for 15 s to 10 minutes after bursts of connections that end
 before they log in (OpenSSH's PerSourcePenalties), and a night is not ended for that.
 
 A night runs `npm run check`, `npm run test:a4` and `npm run test:integration` on origin/main's newest commit (fetched
@@ -19,7 +19,7 @@ two at once, the test machine's other slots left free; a run that finds no free 
 Every run's result goes to the night's log, ~/.local/share/kf-run/nights/<night>.log (tab-separated: start, seconds, exit
 code, commit, command, the kept output or -); a failed run's output is kept in nights/<night>/. The night's summary,
 nights/<night>-summary.md, is written after each run: a test that failed on a commit where it also passed is flaky. A night
-with a fail is told by one `kf-alert` line with the summary's path, once, as soon as someone is at this laptop (its own idle
+with a fail is told by one `kf-alert` line with the summary's path, once, as soon as someone is at the Dell (its own idle
 time under 5 minutes; told at once when that cannot be read). A night with no fail says nothing.
 
 Turned off by KF_NIGHTS=0 or the file ~/.local/share/kf-run/nights.off.
@@ -39,23 +39,26 @@ import tempfile
 import threading
 import time
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # python3 -I leaves it off sys.path
+import kf_merge  # noqa: E402
+
 HOME = os.path.expanduser('~')
 RUN_DIR = f'{HOME}/.local/share/kf-run'
 OFF = f'{RUN_DIR}/nights.off'
 NIGHTS = os.environ.get('KF_NIGHTS_DIR') or f'{RUN_DIR}/nights'
 REPO = os.environ.get('KF_NIGHTS_REPO') or f'{HOME}/code/KaijuFlow'  # where main is fetched and sent from
-TESTS = ('npm run check', 'npm run test:a4', 'npm run test:integration')
+TESTS = tuple(f'npm run {t}' for t in kf_merge.TESTS)  # main's tests: kf-merge's own list
 AT_ONCE = 2  # of the test machine's slots
 IDLE_H = float(os.environ.get('KF_NIGHTS_IDLE_H') or 4)
-POLL_S = float(os.environ.get('KF_NIGHTS_POLL_S') or 60)  # a night's look at this laptop's idle time; a wait for a free slot
+POLL_S = float(os.environ.get('KF_NIGHTS_POLL_S') or 60)  # a night's look at the Dell's idle time; a wait for a free slot
 SUMMARY_LOCK = threading.Lock()  # a run's end and a look to tell both write the summary
-SOMEONE_HERE_S = 300  # this laptop used in the last 5 minutes: someone is here to be told
-# A night's runs stop when this laptop's idle time has not been read, or the test machine has not answered, this long.
+SOMEONE_HERE_S = 300  # the Dell used in the last 5 minutes: someone is here to be told
+# A night's runs stop when the Dell's idle time has not been read, or the test machine has not answered, this long.
 NO_ANSWER_S = float(os.environ.get('KF_NIGHTS_NO_ANSWER_S') or 300)
-SAME_NIGHT_S = 600  # two looks that put this laptop's last use this close together see the same night
+SAME_NIGHT_S = 600  # two looks that put the Dell's last use this close together see the same night
 NO_SLOT, NO_ANSWER = 73, 75  # kf-remote-test: no run, so no result
 NOT_FINISHED = (70, 255)  # kf-remote-test: the test machine could not finish the run; logged, not a result of the test
-# This laptop's keyboard-and-mouse idle time, in ms ("t <ms>"), from GNOME's own idle monitor.
+# The Dell's keyboard-and-mouse idle time, in ms ("t <ms>"), from GNOME's own idle monitor.
 IDLE_READ = ['busctl', '--user', 'call', 'org.gnome.Mutter.IdleMonitor', '/org/gnome/Mutter/IdleMonitor/Core',
              'org.gnome.Mutter.IdleMonitor', 'GetIdletime']
 
@@ -65,7 +68,7 @@ def say(text):
 
 
 def idle_s():
-    """Seconds since this laptop's keyboard or mouse was last used; None when it cannot be read."""
+    """Seconds since the Dell's keyboard or mouse was last used; None when it cannot be read."""
     try:
         out = subprocess.run(IDLE_READ, capture_output=True, text=True, timeout=15, stdin=subprocess.DEVNULL).stdout
     except (OSError, subprocess.TimeoutExpired):
@@ -90,7 +93,7 @@ def write(path, text):
     os.replace(tmp, path)
 
 
-# The night: nights/current.json holds its name and this laptop's last use before it.
+# The night: nights/current.json holds its name and the Dell's last use before it.
 
 def current():
     try:
@@ -101,7 +104,7 @@ def current():
 
 
 def the_night(idle):
-    """The night's name: this one's, when this laptop's last use is the one it began after, else a new night's."""
+    """The night's name: this one's, when the Dell's last use is the one it began after, else a new night's."""
     last_use = time.time() - idle
     now = current()
     if now and abs(now['last_use'] - last_use) <= SAME_NIGHT_S:
@@ -113,7 +116,7 @@ def the_night(idle):
         name = f'{base}-{n}'
     write(f'{NIGHTS}/current.json', json.dumps({'night': name, 'last_use': last_use}) + '\n')
     open(f'{NIGHTS}/{name}.log', 'a').close()
-    say(f'night {name} begins: this laptop unused for {idle / 3600:.1f} hours')
+    say(f'night {name} begins: the Dell unused for {idle / 3600:.1f} hours')
     return name
 
 
@@ -121,7 +124,7 @@ def end_night():
     now = current()
     if now:
         os.remove(f'{NIGHTS}/current.json')
-        say(f'the night is over (night {now["night"]}): someone used this laptop')
+        say(f'the night is over (night {now["night"]}): someone used the Dell')
 
 
 # The night's log and summary.
@@ -338,7 +341,7 @@ def main(argv=None):
     tell()
     idle = idle_s()
     if idle is None:
-        say("this laptop's idle time cannot be read: not night")
+        say("the Dell's idle time cannot be read: not night")
         return 0
     if idle < IDLE_H * 3600:
         end_night()
@@ -362,11 +365,11 @@ def main(argv=None):
         idle = idle_s()
         if idle is None:
             if time.monotonic() - answered >= NO_ANSWER_S:
-                night.end("this laptop's idle time cannot be read")
+                night.end("the Dell's idle time cannot be read")
             continue
         answered = time.monotonic()
         if idle < IDLE_H * 3600:
-            night.end('someone used this laptop')
+            night.end('someone used the Dell')
             end_night()
         tell()
     say(f'stopped: {night.why}' if night.why else f'{args.rounds} round(s) done')

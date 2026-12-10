@@ -20,7 +20,9 @@ but the upstream guard and `npm run check:brain` read (ONLY_THE_RULES_CHECK_READ
 
 A test that passed on the same files (kf_results.py, #793: a branch's commit that is the merge's files, or
 an earlier kf-merge's) is not run again, nor are its packages installed: its kept answer is said instead
-(KF_RESULTS=0 runs every test). Its runs are labelled `merging #<pr>` (KF_RUN_LABEL, read by kf-suite-lock, kf-remote-test and kf_results), so
+(KF_RESULTS=0 runs every test). Only a pass whose run is proved to have had the commit's packages counts (kf_results'
+`proved`: the test machine's, or one in a folder whose packages say they were installed from its lock files, as kf-merge's
+own say after its `npm ci`; #773's review). Its runs are labelled `merging #<pr>` (KF_RUN_LABEL, read by kf-suite-lock, kf-remote-test and kf_results), so
 that every slot running one says which pull request it merges. What each test printed is kept until the next kf-merge, in LOGS. The guard refuses the other ways onto main
 (mainguard.py).
 """
@@ -132,19 +134,22 @@ def tests_for(base, commit):
 def failed(test, commit, folder, pr):
     """Runs one test of pull request `pr` in `folder`, on `commit`: why it does not count as passed, or None."""
     log = os.path.join(LOGS, test.replace(':', '-') + '.log')
-    said = kf_results.answer(folder, f'npm run {test}')
+    said = kf_results.answer(folder, f'npm run {test}', proved=True)
     if said:
         with open(log, 'w') as out:
             out.write(said + '\n')
         print(said, flush=True)
         return None
     with open(log, 'w') as out:
-        ui = [] if test in RULES_ONLY else [('npm --prefix ui ci', ['npm', '--prefix', 'ui', 'ci'])]  # the rules check reads no UI
-        for what, command in (('npm ci', ['npm', 'ci']), *ui,
-                              (f'npm run {test}', [os.path.join(HERE, 'kf-suite-lock'), f'npm run {test}'])):
-            code = subprocess.run(command, cwd=folder, stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT).returncode
+        ui = [] if test in RULES_ONLY else [('npm --prefix ui ci', ['npm', '--prefix', 'ui', 'ci'], 'ui')]  # the rules check reads no UI
+        for what, command, sub in (('npm ci', ['npm', 'ci'], ''), *ui,
+                                   (f'npm run {test}', [os.path.join(HERE, 'kf-suite-lock'), f'npm run {test}'], None)):
+            code = subprocess.run(command, cwd=folder, stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT,
+                                  env={**os.environ, 'KF_RESULTS_PROVED': '1'}).returncode
             if code:
                 return f"{what} failed (exit {code}; {log})"
+            if sub is not None:
+                kf_results.installed(folder, sub)
     if git('rev-parse', 'HEAD', cwd=folder) != commit or git('status', '--porcelain', cwd=folder):
         return f'npm run {test} passed, but its folder no longer holds just the tested commit ({log})'
     return None
