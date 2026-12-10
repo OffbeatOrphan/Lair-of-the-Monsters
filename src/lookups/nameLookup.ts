@@ -18,11 +18,13 @@ import { oddNameQuery, type FlowTitle } from '../parsers/searchFlow.js';
  *  later is kept for the title's next list. */
 export const TITLE_LOOKUP_CAP_MS = 2000;
 
-/** Once one service says a name is another title's, how long the lookup waits for the other: 1.8 s (the owner's,
- *  2026-12-09, on #746); after "can't tell" it waits up to the title's TITLE_LOOKUP_CAP_MS. With one service, its wait. */
+/** Once one service says a name is another title's, how long the lookup waits for the other: 1.8 s, as the owner set
+ *  on 2026-12-09 (#746). When the first cannot tell, it waits up to the title's TITLE_LOOKUP_CAP_MS. With one service,
+ *  its wait. */
 export const SERVICE_WAIT_MS = 1800;
 
-/** How long a service is left out (neither asked nor waited for) once it is down: a minute (the owner's, 2026-12-09). */
+/** How long a service is left out (neither asked nor waited for) once it is down: a minute, as the owner set on
+ *  2026-12-09 (#746). */
 export const SERVICE_DOWN_MS = 60_000;
 
 /** A service is down at once when a request fails; when it gives no answer in its wait this many times in a row. */
