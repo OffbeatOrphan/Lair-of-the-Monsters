@@ -4,6 +4,8 @@
 # since 2026-12-03). Slot 1 is the old
 # suite.lock, so a bare `flock ~/.local/share/kf-run/suite.lock …` still shares slot 1.
 # Waits until a slot is free; exits with the command's exit code.
+# Killed (SIGTERM, SIGINT or SIGHUP) during a run here, it stops the run's scope, waits for it and logs it with the signal's
+# code (143 for SIGTERM), keeping no result (#821); a run on the test machine stops there when its ssh channel closes.
 # A suite that needs only the commit goes to the test machine first when it is free (#773; below).
 # Every run is logged (tab-separated) to ~/.local/share/kf-run/suite-runs.log for `kf-suite-trial`, its last field the
 # commit it tested (`<sha>`, or `<sha>+dirty` when anything was uncommitted or changed meanwhile): kf-wait-agent believes
@@ -97,8 +99,8 @@ run() {
   { { "$@"; echo $? > "$out.rc"; } 2>&1 1>&3 3>&- | tee -a "$out" >&2 3>&-; } 3>&1 | tee -a "$out"
   rc=$(cat "$out.rc" 2>/dev/null || echo 141)  # the copy's end is gone: the caller closed the pipe (| head?)
 }
-keep() { # where start: the run's result, when it ran on a clean commit and its end is known
-  [ -n "$out" ] && only_the_commit && [ "$rc" -ne 141 ] || return 0
+keep() { # where start: the run's result, when it ran on a clean commit and its end is known (not killed: #821)
+  [ -n "$out" ] && [ -z "${stopped:-}" ] && only_the_commit && [ "$rc" -ne 141 ] || return 0
   python3 -I "$results" keep "$1" "$2" "$(( $(date +%s)-$2 ))" "$rc" "$tested" "$out" -- "$cmd" ||
     echo "kf-suite-lock: its result could not be kept" >&2
 }
@@ -145,7 +147,20 @@ while :; do
         done ) {fd}>&- &
       sampler=$!
       tested=$(commit)
-      run systemd-run --user --scope -q --unit="$unit" -p MemoryMax=6G -p MemorySwapMax=0 bash -o pipefail -c "$cmd"
+      # Killed meanwhile (#821): its scope is stopped and waited for, then logged with the signal's code, its result
+      # not kept. The run goes in the background so that a signal is heard at once; it keeps the caller's input.
+      stopped=
+      trap 'stopped=143; systemctl --user stop "$unit" 2>/dev/null' TERM
+      trap 'stopped=130; systemctl --user stop "$unit" 2>/dev/null' INT
+      trap 'stopped=129; systemctl --user stop "$unit" 2>/dev/null' HUP
+      ( run systemd-run --user --scope -q --unit="$unit" -p MemoryMax=6G -p MemorySwapMax=0 bash -o pipefail -c "$cmd"
+        exit "$rc" ) 0<&0 &
+      job=$!
+      wait "$job"; rc=$?
+      # Signalled before its scope started: stopped as soon as it has.
+      while [ -n "$stopped" ] && kill -0 "$job" 2>/dev/null; do sleep 1; systemctl --user stop "$unit" 2>/dev/null; done
+      trap - TERM INT HUP
+      [ -z "$stopped" ] || rc=$stopped  # said nowhere: whoever reads its output may be gone too
       [ "$(commit)" = "$tested" ] || tested="${tested%+dirty}+dirty"
       [ $rc -ne 141 ] || echo "kf-suite-lock: 141: the pipe closed before the command ended (| head?), so its result is unknown" >&2
       kill "$sampler" 2>/dev/null; wait "$sampler" 2>/dev/null

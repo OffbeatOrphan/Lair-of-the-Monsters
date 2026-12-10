@@ -3,17 +3,32 @@ here. The real command runs with stand-ins for systemd and for `kf-remote-test` 
 
     python3 -I -m unittest discover -s tools/brain -p 'test_kf_suite_lock.py'
 """
+import glob
 import os
 import re
+import signal
 import subprocess
 import tempfile
 import time
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+# Copy `systemd-run --user --scope` and `systemctl --user stop`: the command runs as this process, in a scope named by
+# --unit (here its own process group, written to ~/scopes/<unit>); stopping the scope sends every process in it SIGTERM
+# and returns once they are gone, and a scope that is not running is an error (5). Every systemctl call goes to
+# ~/systemctl-asked.
 SYSTEMD_RUN = '''#!/usr/bin/env bash
-while [ "$1" != bash ]; do shift; done
-exec "$@"
+unit=
+while [ "$1" != bash ]; do case $1 in --unit=*) unit=${1#--unit=};; esac; shift; done
+mkdir -p "$HOME/scopes"
+exec setsid -w bash -c 'echo $$ > "$HOME/scopes/$0"; exec "$@"' "$unit" "$@"
+'''
+SYSTEMCTL = '''#!/usr/bin/env bash
+echo "$*" >> "$HOME/systemctl-asked"
+[ "$1 $2" = "--user stop" ] && [ $# -eq 3 ] || exit 1
+pg=$(cat "$HOME/scopes/$3" 2>/dev/null) && kill -TERM -- "-$pg" 2>/dev/null ||
+  { echo "Failed to stop $3: Unit $3 not loaded." >&2; exit 5; }
+while kill -0 -- "-$pg" 2>/dev/null; do sleep 0.1; done
 '''
 # Copies the real one (~/.local/bin/kf-remote-test). `--state`: one line of numbers (free slots, the VM's threads, load
 # and memory available, the host's load and memory available), or 75 when the machine does not answer.
@@ -56,7 +71,8 @@ class SuiteLock(unittest.TestCase):
                         **{f'GIT_{who}_{what}': 'test@example.invalid' for who in ('AUTHOR', 'COMMITTER') for what in ('NAME', 'EMAIL')})
         self.env.pop('KF_REMOTE', None)
         self.env['KF_RESULTS'] = '0'  # the same files run again and again here; the kept answers' own tests turn it on
-        for name, text in (('systemd-run', SYSTEMD_RUN), ('journalctl', '#!/bin/sh\n'), ('kf-remote-test', REMOTE)):
+        for name, text in (('systemd-run', SYSTEMD_RUN), ('systemctl', SYSTEMCTL), ('journalctl', '#!/bin/sh\n'),
+                           ('kf-remote-test', REMOTE)):
             os.chmod(self.write(f'bin/{name}', text), 0o755)
         self.wt = f'{self.home}/code/wt'
         # Each suite here says where it ran: `npm run <x>` runs the script below, on this computer.
@@ -314,6 +330,71 @@ class SuiteLock(unittest.TestCase):
         kept = f'{self.home}/.local/share/kf-run/results'
         self.assertEqual(os.listdir(kept) if os.path.exists(kept) else [], [])
 
+    # A killed lock (#821): its run is stopped, waited for and logged, not left running unwatched in its slot.
+
+    def gone(self, group, within):
+        """True once no process of the process group is left, within `within` seconds."""
+        end = time.time() + within
+        while time.time() < end:
+            try:
+                os.killpg(group, 0)
+            except ProcessLookupError:
+                return True
+            time.sleep(0.1)
+        return False
+
+    def killed(self, command, sig, env=None):
+        """Starts the lock on `command`, sends it alone `sig` once its scope runs; its exit code once its run is gone."""
+        for old in glob.glob(f'{self.home}/scopes/*'):
+            os.remove(old)
+        # Its own process group, so that whatever it leaves is found and ended here.
+        lock = subprocess.Popen([f'{HERE}/kf-suite-lock', command], env={**self.env, 'KF_REMOTE': '0', **(env or {})},
+                                cwd=self.wt, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                                start_new_session=True)
+        self.addCleanup(self.end, lock.pid)
+        scope, end = f'{self.home}/scopes/kf-suite-{lock.pid}-', time.time() + 10
+        while not (run := self.scope(scope)):
+            self.assertLess(time.time(), end, 'its scope did not start')
+            time.sleep(0.1)
+        self.addCleanup(self.end, run[1])
+        lock.send_signal(sig)
+        self.assertTrue(self.gone(run[1], 5), 'its run goes on')
+        code = lock.wait(timeout=10)
+        with open(f'{self.home}/systemctl-asked') as f:
+            self.assertEqual(f.read().splitlines()[-1], f'--user stop {run[0]}')
+        self.assertTrue(self.gone(lock.pid, 10), 'its sampler goes on')
+        return code
+
+    def scope(self, prefix):
+        """(unit, process group) of the stand-in scope whose name starts so, once it runs; else None."""
+        for path in glob.glob(f'{prefix}*'):
+            with open(path) as f:
+                group = f.read().strip()
+            if group:
+                return os.path.basename(path), int(group)
+        return None
+
+    def test_a_killed_lock_stops_its_run_and_logs_it(self):
+        for name, sig, code in (('SIGTERM', signal.SIGTERM, 143), ('SIGINT', signal.SIGINT, 130), ('SIGHUP', signal.SIGHUP, 129)):
+            with self.subTest(name):
+                self.assertEqual(self.killed('sleep 300', sig), code)
+                row = self.log()[-1]
+                self.assertEqual((row[1], row[4], row[9], row[-2], row[-1]), ('suite.lock', str(code), 'sleep 300', 'local', self.sha))
+
+    def test_a_killed_runs_result_is_not_kept(self):
+        self.write('code/wt/package.json', '{"scripts": {"check": "sleep 300"}}')
+        self.new_files('slow.txt')
+        self.assertEqual(self.killed('npm run check', signal.SIGTERM, {'KF_RESULTS': '1'}), 143)
+        self.assertEqual(self.log()[-1][4], '143')
+        kept = f'{self.home}/.local/share/kf-run/results'
+        self.assertEqual(os.listdir(kept), [])
+
+    def end(self, group):
+        """Ends what this test started and left: one process group."""
+        try:
+            os.killpg(group, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
 
 if __name__ == '__main__':
     unittest.main()
