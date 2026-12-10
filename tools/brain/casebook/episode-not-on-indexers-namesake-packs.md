@@ -7,7 +7,7 @@ whose: indexer
 status: open
 match:
   - rules: 2
-    sign: nothing to play | indexer_page ok | every Source KaijuFlow looked at failed its check (<n> of <n>)
+    sign: nothing to play | indexer_page ok | every Source * looked at failed its check (<n> of <n>)
 confirm:
   - clue: indexer-answer-names-episode
     answer: no
@@ -62,3 +62,4 @@ An indexer's cause gets a workaround, no ticket. There is none to give: the inde
 - 2026-12-03: written up from Case log `nothing-to-play-indexer-page-7dacef7b` (probable) by the diagnosing agent (#287).
 - 2026-12-03: proved by the Drill-down 2026-12-03T194940Z-drill-down, added to the Case log with `case repeat`.
 - 2026-12-06: its confirming recipe taken out on the owner's yes (the Beta retro, #595), so a look-alike is suspected, never found.
+- 2026-12-09: the sign takes the app's name as `*`, so it fits the check's words before #718's rename (`every Source KaijuFlow looked at`) and since (`every Source Codename: Kaiju looked at`) (#830).

@@ -379,7 +379,7 @@
       "match": [
         {
           "rules": 2,
-          "sign": "nothing to play | indexer_page ok | every Source KaijuFlow looked at failed its check (<n> of <n>)"
+          "sign": "nothing to play | indexer_page ok | every Source * looked at failed its check (<n> of <n>)"
         }
       ],
       "confirm": [
@@ -403,7 +403,7 @@
       "match": [
         {
           "rules": 2,
-          "sign": "nothing to play | * | the list held no Source: KaijuFlow's search kept <n> Source* and its filters kept none*"
+          "sign": "nothing to play | * | the list held no Source: * search kept <n> Source* and its filters kept none*"
         }
       ],
       "confirm": [

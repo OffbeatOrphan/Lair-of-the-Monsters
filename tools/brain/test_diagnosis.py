@@ -16,9 +16,10 @@ import casebook
 import clues
 import namefold
 import diagnosis
+import quickcheck as qc
 import evidence
 from test_evidence import run_failed_check
-from test_quickcheck import CheckWorld, check_cfg, read, run_check
+from test_quickcheck import CheckWorld, check_cfg, read, run_check, visit
 from test_settings import tempdir
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -760,6 +761,34 @@ class EntriesFrom287Test(unittest.TestCase):
     def test_ghost_in_the_shell_with_no_step_lines_gets_the_entry_as_a_lead(self):
         [f] = diagnosis.diagnose(GHOST)['failures']
         self.assertIn('film-posted-yearless-as-anime', [t['id'] for t in f['leads']])
+
+class SignsAcrossTheRenameTest(unittest.TestCase):
+    """#830: #718 renamed the app in the check's words. A Casebook sign of a failure the check judges fits the why of a
+    check folder written before the rename, and the why the check writes now (quickcheck.judge's own)."""
+    def leads(self, folder, why=None):
+        if why is not None:
+            folder = variant(self, folder, {'why': why}, failed_sources=True)
+        return [t['id'] for f in diagnosis.diagnose(folder)['failures'] for t in f['leads']]
+
+    def written_before_the_rename(self, folder):
+        with open(os.path.join(folder, 'evidence.json')) as f:
+            self.assertIn('KaijuFlow', json.load(f)['outcome']['why'])
+
+    def test_an_empty_list_leads_to_the_yearless_film_told_either_way(self):
+        self.written_before_the_rename(HEAVENS)
+        now = qc.judge(visit(sources=0, best=False, steps=[{'step': 'list_filter', 'results': 0, 'kept': 0}]))['why']
+        for why in (None, now):
+            with self.subTest(why=why):
+                self.assertIn('film-posted-yearless-as-anime', self.leads(HEAVENS, why))
+
+    def test_every_source_failing_its_check_leads_to_the_namesake_packs_told_either_way(self):
+        self.written_before_the_rename(DOCTORS)
+        dead = [{'step': 'play_check', 'title': f'Rel.{i}.2026', 'ok': False, 'status': 'blocked'} for i in range(3)]
+        now = qc.judge(visit(sources=3, plays=False, steps=dead))['why']
+        for why in (None, now):
+            with self.subTest(why=why):
+                self.assertIn('episode-not-on-indexers-namesake-packs', self.leads(DOCTORS, why))
+
 
 class MisnamedRarPartsEntryTest(unittest.TestCase):
     """misnamed-rar-parts-name-order (Case log check-miss-import-wait-b153a7c9, #287): Diagnosis finds it on The Iron

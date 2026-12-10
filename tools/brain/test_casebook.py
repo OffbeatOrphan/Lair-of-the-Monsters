@@ -1,4 +1,6 @@
 """Tests for casebook.py: the Casebook's entry files, their format and the generated index (#281)."""
+import ast
+import functools
 import json
 import os
 import re
@@ -289,11 +291,68 @@ class ProvedTest(unittest.TestCase):
 DRAFT = [f'A{n}' for n in range(1, 13)] + [f'B{n}' for n in range(1, 9)] + ['C1', 'C2'] + [f'D{n}' for n in range(1, 8)]
 
 
+def check_whys():
+    """The whys quickcheck.py writes, as patterns: every string of its code (docstrings left out) that holds two words
+    in a row of its own, an f-string's holes as `*`; a hole in brackets may hold another of them (the wrong title's
+    reason: `the wrong title played: <release> (the name "<title>" is not in it)`)."""
+    with open(os.path.join(HERE, 'quickcheck.py')) as f:
+        tree = ast.parse(f.read())
+    docs = {id(n.body[0].value) for n in ast.walk(tree)
+            if isinstance(n, (ast.Module, ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)) and n.body
+            and isinstance(n.body[0], ast.Expr) and isinstance(n.body[0].value, ast.Constant)}
+    out = []
+    for n in ast.walk(tree):
+        if isinstance(n, ast.JoinedStr):
+            out.append(''.join(v.value if isinstance(v, ast.Constant) else '*' for v in n.values))
+        elif isinstance(n, ast.Constant) and isinstance(n.value, str) and id(n) not in docs:
+            out.append(n.value)
+    whys = [t for t in out if re.search(r'[A-Za-z]+ [A-Za-z]+', t)]
+    return whys + [t.replace('(*)', f'({inner})', 1) for t in whys if '(*)' in t for inner in whys]
+
+
+def judged_by_the_check(sign):
+    """Whether a sign's reason is the check's own why: what it judged of the play, not a Source's failure."""
+    kind, where, reason = sign.split(' | ', 2)
+    return reason != '*' and (kind in ('nothing to play', 'wrong title') or where == 'play_check not ok')
+
+
+def could_say(sign, why):
+    """Whether a sign's reason (`*` for anything) fits a why the check writes, an f-string's holes as `*`. A hole holds
+    one value (a count, a name, a note: at most four words, no `:` or `;`), so it never stands for the check's own
+    words, while the sign's `*` stands for anything."""
+    @functools.lru_cache(maxsize=None)
+    def fit(i, j, held):
+        if i == len(sign) and j == len(why):
+            return True
+        if i < len(sign) and sign[i] == '*' and (fit(i + 1, j, 0) or (j < len(why) and fit(i, j + 1, 0))):
+            return True
+        if j < len(why) and why[j] == '*':
+            if fit(i, j + 1, 0):
+                return True
+            c = sign[i] if i < len(sign) else None
+            if c is not None and c not in ':;' and held + (c == ' ') < 4 and fit(i + 1, j, held + (c == ' ')):
+                return True
+        return i < len(sign) and j < len(why) and sign[i] == why[j] and sign[i] != '*' and fit(i + 1, j + 1, 0)
+    return fit(0, 0, 0)
+
+
 class RepoCasebookTest(unittest.TestCase):
     """The Casebook in the repo (tools/brain/casebook/), converted from the casebook sweep's draft (2026-11-24)."""
 
     def test_the_repo_casebook_keeps_the_format_and_its_index_is_current(self):
         self.assertEqual(casebook.problems(), [])
+
+    def test_a_sign_of_what_the_check_judged_holds_only_words_the_check_still_writes(self):
+        # #830: #718 renamed the app in the check's words and two signs kept the old name, so they matched no new failure
+        whys = check_whys()
+        signs = [(e['id'], m['sign'].split(' | ', 2)[2]) for e in casebook.load()[0].values() for m in e['match']
+                 if judged_by_the_check(m['sign'])]
+        self.assertGreater(len(signs), 3)
+        for name, reason in signs:
+            pattern = re.sub(r'<[a-z ]+>', '*', reason)  # a masked part was written by the check as any value
+            with self.subTest(entry=name):
+                self.assertTrue(any(could_say(pattern, why) for why in whys),
+                                f'{name}: the check writes no why its sign fits: {reason}')
 
     def test_every_cause_of_the_draft_is_one_entry(self):
         labels = {}
