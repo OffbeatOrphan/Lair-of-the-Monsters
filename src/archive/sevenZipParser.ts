@@ -95,7 +95,7 @@ export function parse7Zip(data: Buffer): ArchiveInfo {
  * (first 32 bytes) contains NextHeaderOffset and NextHeaderSize which tell
  * us where the metadata lives. The archive's last segment is read first, and
  * the one before it when the end header or its packed data reach back there;
- * the last 25 segments (at least) only when those give no answer (#803).
+ * the last 25 segments (all of them when there are fewer) only when those give no answer (#803).
  *
  * @param startHeader - Already-downloaded first segment(s) containing 7z start header
  * @param allSegments - All segments of the archive file from the NZB
@@ -383,7 +383,7 @@ export async function download7zEndMetadata(
         break;
       }
 
-      // Full read: the last 25 articles at least (those in hand not read again).
+      // Full read: the last 25 articles, all of them when there are fewer (those in hand not read again).
       const chunks: Buffer[] = [];
       for (const seg of tailSegments) {
         if (seg.messageId === refused) break;
