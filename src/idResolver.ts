@@ -829,7 +829,7 @@ let inFlightTokenRefresh: Promise<string | null> | null = null;
  * Get a TVDB bearer token, cached for 23 hours. Concurrent callers share a
  * single in-flight login when the cache is empty.
  */
-async function getTvdbToken(): Promise<string | null> {
+export async function getTvdbToken(): Promise<string | null> {
   const cached = idCache.get<string>('tvdb:token');
   if (cached) {
     console.log('🔗 Using cached TVDB token');

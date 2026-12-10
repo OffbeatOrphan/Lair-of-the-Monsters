@@ -516,3 +516,10 @@ Whatever an agent tells the owner, in the chat, a question, an alert or a page t
 
 - **Why:** a tool's name means nothing to the owner, who is not a developer, and they had to ask what one meant (owner, 2026-12-09, during go 3 of the split, #718).
 - **Enforced by:** no tool; by hand.
+
+### A status is read from GitHub first
+
+Before any status for the owner, the session reads the live state of the pull requests and tickets in play from GitHub, compares it with the notes, says which notes were out of date and brings them up to date, and lists as waiting on the owner only what the owner has not answered in that conversation.
+
+- **Why:** statuses built from notes alone were wrong: finished work was called stopped and answered questions were listed as still waiting on the owner (owner, 2026-12-09, #718).
+- **Enforced by:** no tool; by hand.
