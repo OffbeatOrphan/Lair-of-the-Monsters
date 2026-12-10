@@ -84,6 +84,10 @@ A side quest the status board offers and the owner has not accepted: free to sta
 **Accepted**:
 A side quest the owner picked: being worked on, next in line, claimed or saved. A new Milestone leaves it.
 
+**Trample**:
+A mode, off by default, in which a finished pull request waits in a line instead of being merged at once; on the owner's go the whole line is tested at once on the test machine only, each change on main plus the changes ahead of it, and each that passed is merged in order (#840). A change that fails is left out; those behind it are tested again. Typed alone while it is on, `/trample` shows the line and every test slot on both machines.
+_Avoid_: merge queue, batch merge
+
 **Main quest**:
 The Road as the status board draws it: the current Milestone, its Paths and Barriers, and the current objective.
 

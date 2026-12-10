@@ -220,6 +220,46 @@ class RemoteTest(StandInVM):
         self.assertEqual(subprocess.run(['git', '--git-dir', f'{self.vm}/kf.git', 'for-each-ref', '--format=%(refname)',
                                          'refs/runs'], env=self.env, capture_output=True, text=True).stdout, '')
 
+    def started(self, command, **env):
+        """A run started in the background, as another caller's; its process."""
+        run = subprocess.Popen([f'{HERE}/kf-remote-test', 'HEAD', '--', command], env={**self.env, **env}, cwd=self.wt,
+                               stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        self.addCleanup(run.wait)
+        self.addCleanup(run.terminate)
+        return run
+
+    def slots(self):
+        done = subprocess.run([f'{HERE}/kf-remote-test', '--slots'], env=self.env, cwd=self.wt, capture_output=True,
+                              text=True, stdin=subprocess.DEVNULL, timeout=60)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        return [line.split('\t') for line in done.stdout.splitlines()]
+
+    def test_slots_says_what_runs_in_each_of_its_slots_and_what_waits(self):  # #840
+        sha = self.git('rev-parse', 'HEAD')
+        self.assertEqual(self.slots(), [['slot', f'kf-remote{n}.lock', 'free'] for n in ('', 2, 3, 4, 5)])
+        self.started('sleep 30', KF_RUN_FOR='trample #12')
+        deadline = time.time() + 20
+        while self.slots()[0][2] != 'busy':
+            self.assertLess(time.time(), deadline, 'the run never took its slot')
+            time.sleep(0.1)
+        self.hold_slots(*[f'.kf-remote{n}.lock' for n in (2, 3, 4, 5)])  # held by a run with no note (an older one)
+        self.started('sleep 31')  # waits for a slot
+        while len(self.slots()) < 6:
+            self.assertLess(time.time(), deadline, 'the second run never waited')
+            time.sleep(0.1)
+        first, *others, waiting = self.slots()
+        self.assertEqual(first[:3] + first[4:], ['slot', 'kf-remote.lock', 'busy', sha, 'trample #12', 'sleep 30'])
+        self.assertLessEqual(abs(int(first[3]) - time.time()), 20)
+        self.assertEqual(others, [['slot', f'kf-remote{n}.lock', 'busy'] for n in (2, 3, 4, 5)])
+        self.assertEqual(waiting[:1] + waiting[2:], ['waiting', sha, 'wt', 'sleep 31'])  # for: the caller's folder
+        os.remove(f'{self.vm}/ssh-asked')  # what the stand-in ssh was asked so far
+        os.remove(f'{self.home}/.ssh/kf_vm_ed25519')  # #813: with no key here, nothing is asked
+        done = subprocess.run([f'{HERE}/kf-remote-test', '--slots'], env=self.env, cwd=self.wt, capture_output=True, text=True,
+                              stdin=subprocess.DEVNULL, timeout=60)
+        self.assertEqual((done.returncode, done.stdout), (75, ''))
+        self.assertIn(f'no key {self.home}/.ssh/kf_vm_ed25519 here', done.stderr)
+        self.assertFalse(os.path.exists(f'{self.vm}/ssh-asked'))
+
 
 class StateTest(StandInVM):
     """kf-remote-test --state (#773), read by kf-suite-lock, kf-nights and the ThinkPad's memory watch, and the run's first
