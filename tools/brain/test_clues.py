@@ -5,6 +5,7 @@ answers (fixtures/2026-11-24-live-clues/README.md) and run once right after a ch
 """
 import copy
 import http.server
+import io
 import json
 import os
 import re
@@ -25,7 +26,7 @@ import nntp
 import yenc
 from test_evidence import CHECK, FailedPlayWorld
 from test_quickcheck import DRAWN, CheckWorld, check_cfg, read, run_check
-from test_diagnosis import (BLOOM, BY_NAME, CTRLHD, GRAB_PAST, IVY, LOG_CUT, RENT_EXTRAS, STAR_WARS_ONE_FILE, TRASH, DEAD_PACK, GHOST, HEAVENS, HHWEB, IMPORT_STALL, IRON_GIANT, POF, READ_ERROR, SIC, SOUL_MATE, TWILIGHT, TWO_REFUSALS,
+from test_diagnosis import (NOGRP, WALKING_DEAD, BLOOM, BY_NAME, CTRLHD, GRAB_PAST, IVY, LOG_CUT, RENT_EXTRAS, STAR_WARS_ONE_FILE, TRASH, DEAD_PACK, GHOST, HEAVENS, HHWEB, IMPORT_STALL, IRON_GIANT, POF, READ_ERROR, SIC, SOUL_MATE, TWILIGHT, TWO_REFUSALS,
                             WIRE_S0407, casebook_copy)
 from test_search_ping import WRONG_KEY, captured, free_port
 from test_settings import SECRET, make_copies, put_limits, tempdir
@@ -36,7 +37,7 @@ PLAYWEB = 'The Witcher S01E01 The Ends Beginning 2160p NF WEB-DL DD 5 1 Atmos Do
 SIC_NZB = os.path.join(LIVE, 'sic-asrequested.nzb')  # every article there, its sampled bodies whole
 DEAD_NZB = os.path.join(LIVE, 'aaf-tz-s02e06-dead.nzb')  # its articles gone from the provider
 # The Clues this file tries on two captures (test_diagnosis.CLUE_CAPTURES tries the others).
-TRIED_HERE = ('altmount-refused-import', 'segment-crc-bad')
+TRIED_HERE = ('altmount-refused-import', 'segment-crc-bad', 'rar-volume-start-unsigned')
 
 
 def recorded():
@@ -72,6 +73,10 @@ class Replay:
     def body(self, mid):
         assert not self.closed
         return self._next('body', mid)
+
+    def start(self, mid):
+        assert not self.closed
+        return self._next('start', mid)
 
     def close(self):
         self.closed = True
@@ -144,6 +149,131 @@ class RealConnectionTest(unittest.TestCase):
             usenet.stat(['e@f'])
             usenet.close()
         self.assertEqual(FakeServer.opened, [('news.example', 563, SECRET, SECRET)])
+
+
+class OneArticleServer(FakeServer):
+    """Stands in for nntp.Conn: answers one BODY with the real 2538-byte .nfo article, dot-stuffed as a server sends it."""
+
+    def __init__(self, *login):
+        super().__init__(*login)
+        body = b''.join((b'.' + ln if ln.startswith(b'.') else ln) + b'\r\n' for ln in nfo_lines())
+        self.f = io.BytesIO(b'222 0 <nfo@x> body\r\n' + body + b'.\r\n')
+
+    def line(self):
+        return self.f.readline().decode('latin-1').strip()
+
+
+class StartTest(unittest.TestCase):
+    """nntp.Usenet.start: the byte an article begins at in its file and its first bytes, the rest read and dropped."""
+
+    def test_the_start_of_a_real_article_is_its_ypart_begin_and_its_first_decoded_bytes(self):
+        usenet = nntp.Usenet(login=('h', 563, 'u', 'p'), connect=OneArticleServer)
+        got = usenet.start('nfo@x')
+        self.assertEqual(got, {'code': 222, 'begin': 1, 'head': yenc.decode(nfo_lines())[:16].hex()})
+        self.assertEqual(usenet._conn.sent, [b'BODY <nfo@x>\r\n'])
+        self.assertEqual(usenet._conn.f.read(), b'', 'the whole body was read off the connection')
+
+    def test_an_article_the_server_lacks_gives_its_answer_code_only(self):
+        class Lost(FakeServer):
+            def line(self):
+                return '430 no such article'
+        self.assertEqual(nntp.Usenet(login=('h', 563, 'u', 'p'), connect=Lost).start('gone@x'), {'code': 430})
+
+
+class RarVolumeStartUnsignedTest(unittest.TestCase):
+    """rar-volume-start-unsigned on The Walking Dead S05E13's capture (fixtures/2026-12-10-volume-start/): AltMount
+    stopped the NOGRP set at 'RAR signature not found'; read live on 2026-12-10 (live-starts.json, its answers to the
+    first listed article of each volume), part01 to part23 start with RAR5's signature and part24, listed from article
+    2, does not. The answers changed to the edge cases the capture does not hold."""
+    ANSWERS = os.path.join(os.path.dirname(WALKING_DEAD), 'live-starts.json')
+    PART24 = 'f25-2@fixture'
+
+    def answers(self):
+        with open(self.ANSWERS) as f:
+            return json.load(f)
+
+    def ask(self, answers=None, folder=WALKING_DEAD, release=NOGRP):
+        usenet = Replay(answers or self.answers())
+        return clues.run_live('rar-volume-start-unsigned', evidence.read(folder), {'release': release}, usenet), usenet
+
+    def test_the_first_volume_without_a_signature_is_named_with_where_it_was_read_from(self):
+        got, usenet = self.ask()
+        self.assertEqual(got['answer'], 'yes', got['facts'])
+        self.assertEqual(got['facts'][-2:], [
+            '2198a6ba41f3ef3f27ecdd873ca27899.part24.rar, read from article 2 (byte 716801 of the volume): starts '
+            'e95759b4ba42ac70, no RAR signature', 'the 23 volumes before it start with one'])
+        self.assertEqual(usenet.asked, 24)
+
+    def test_every_volume_starting_with_a_signature_says_no(self):
+        answers = self.answers()
+        answers['start'][self.PART24] = [{'code': 222, 'begin': 1, 'head': '526172211a0701000000000000000000'}]
+        got, _ = self.ask(answers)
+        self.assertEqual(got['answer'], 'no', got['facts'])
+        self.assertEqual(got['facts'][-1], 'each of the 24 RAR volumes starts with a RAR signature')
+
+    def test_a_volume_the_provider_lost_cannot_tell(self):
+        answers = self.answers()
+        answers['start'][self.PART24] = [{'code': 430}]
+        got, _ = self.ask(answers)
+        self.assertEqual(got['answer'], "can't tell", got['facts'])
+        self.assertIn('part24.rar article 2: answer 430, not read', got['facts'][-1])
+
+    def test_a_set_altmount_stopped_otherwise_is_not_read(self):
+        got, usenet = self.ask(folder=IRON_GIANT, release=POF)
+        self.assertEqual(got['answer'], 'no', got['facts'])
+        self.assertEqual(usenet.asked, 0)
+
+    def test_after_a_check_its_kept_answer_is_read_and_a_capture_not_asked_cannot_tell(self):
+        got = clues.run('rar-volume-start-unsigned', evidence.read(WALKING_DEAD), {'release': NOGRP})
+        self.assertEqual(got['answer'], "can't tell", got['facts'])
+        self.assertIn('the live Clues did not run after this check', got['facts'][0])
+
+
+class RarVolumeStartUnlistedTest(unittest.TestCase):
+    """rar-volume-start-unlisted on The Walking Dead S05E13's capture: the NZB (scrubbed, five articles a file kept)
+    lists 25 files of the post's 51, the last, part24.rar, from its article 2. The NZB and the log changed to the edge
+    cases the capture does not hold."""
+    NZB = os.path.join(WALKING_DEAD, 'nzbs', NOGRP + '.nzb')
+
+    def ask(self, nzb=None, drop=()):
+        ev = evidence.read(WALKING_DEAD)
+        ev.am_lines = [line for line in ev.am_lines if not any(d in line for d in drop)]
+        if nzb is not None:
+            ev.nzb = lambda r: nzb
+        return clues.run('rar-volume-start-unlisted', ev, {'release': NOGRP})
+
+    def test_the_volume_listed_without_its_start_and_the_files_left_out_are_given(self):
+        got = self.ask()
+        self.assertEqual(got['answer'], 'yes', got['facts'])
+        self.assertEqual(got['facts'][-3:], [
+            '1 of the 24 RAR volumes the NZB lists lacks its article 1:',
+            '2198a6ba41f3ef3f27ecdd873ca27899.part24.rar: listed from article 2, 5 of its 293 articles',
+            'the NZB lists 25 files of the 51 its subjects number'])
+
+    def test_every_volume_listed_from_article_1_says_no(self):
+        with open(self.NZB, 'rb') as f:
+            whole = f.read().replace(b'number="2">f25-2@fixture', b'number="1">f25-1@fixture')
+        got = self.ask(nzb=whole)
+        self.assertEqual(got['answer'], 'no', got['facts'])
+        self.assertEqual(got['facts'][-1], 'the NZB lists each of its 24 RAR volumes from article 1')
+
+    def test_no_signature_stop_says_no(self):
+        self.assertEqual(self.ask(drop=('RAR signature not found',))['answer'], 'no')
+
+    def test_an_nzb_with_no_rar_volume_cannot_tell(self):
+        with open(self.NZB, 'rb') as f:
+            body = re.sub(rb'\.part(\d+)\.rar', rb'.part\1.bin', f.read())
+        got = self.ask(nzb=body)
+        self.assertEqual(got['answer'], "can't tell", got['facts'])
+        self.assertIn('lists no RAR volume', got['facts'][-1])
+
+    def test_volumes_are_taken_in_the_order_rardecode_opens_them(self):
+        nzb = (b'<?xml version="1.0"?><nzb xmlns="http://www.newzbin.com/DTD/2003/nzb">'
+               + b''.join(b'<file subject="[%d/3] - &quot;x.%s&quot; yEnc (1/2)"><segments><segment bytes="1" '
+                          b'number="1">%s@x</segment></segments></file>' % (i, n, n) for i, n in
+                          ((1, b'r00'), (2, b'rar'), (3, b'r01')))
+               + b'</nzb>')
+        self.assertEqual([v.name for v in clues._rar_volumes(nzb)], ['x.rar', 'x.r00', 'x.r01'])
 
 
 class AltMountAnswerTest(unittest.TestCase):

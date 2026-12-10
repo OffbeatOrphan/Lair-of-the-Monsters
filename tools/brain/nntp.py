@@ -15,6 +15,7 @@ import yenc  # noqa: E402
 
 ALTMOUNT_CONFIG = os.path.join('altmount-kf', 'config', 'config.yaml')
 NNTPS_PORT = 563
+START_BYTES = 16  # Usenet.start: enough for a RAR signature (8 bytes) and the header size after it
 
 
 def config_path(test_dir=None):
@@ -106,24 +107,43 @@ class Usenet:
                 out.append(int(line[:3]) if line[:3].isdigit() else 0)
         return out
 
-    def body(self, mid):
-        """{'code', 'intact', 'why', 'size', 'want_size', 'crc', 'want_crc'} for `BODY <mid>`: the body yEnc-checked, not kept."""
+    def _body_lines(self, mid):
+        """(answer code, the body's lines dot-unstuffed, whether it ended with its '.' line) of `BODY <mid>`."""
         c = self._c()
         c.s.sendall(f'BODY <{mid}>\r\n'.encode())
         status = c.line()
         code = int(status[:3]) if status[:3].isdigit() else 0
         if code != 222:
-            return {'code': code}
+            return code, [], True
         lines = []
         while True:
             ln = c.f.readline()
             if not ln:
-                return dict(yenc.check(lines), code=code, intact=False, why='the connection ended inside the body')
+                return code, lines, False
             ln = ln.rstrip(b'\r\n')
             if ln == b'.':
-                break
+                return code, lines, True
             lines.append(ln[1:] if ln.startswith(b'..') else ln)
+
+    def body(self, mid):
+        """{'code', 'intact', 'why', 'size', 'want_size', 'crc', 'want_crc'} for `BODY <mid>`: the body yEnc-checked, not kept."""
+        code, lines, ended = self._body_lines(mid)
+        if code != 222:
+            return {'code': code}
+        if not ended:
+            return dict(yenc.check(lines), code=code, intact=False, why='the connection ended inside the body')
         return dict(yenc.check(lines), code=code)
+
+    def start(self, mid, n=START_BYTES):
+        """{'code', 'begin', 'head'} for `BODY <mid>`: the byte of its file the article begins at (its =ypart begin, 1 for a
+        one-part file) and its first `n` decoded bytes as hex; the rest is dropped (#287: does a RAR volume start with
+        its signature)."""
+        code, lines, _ = self._body_lines(mid)
+        if code != 222:
+            return {'code': code}
+        part = yenc.fields(lines, b'=ypart ') or {}
+        begin = int(part['begin']) if part.get('begin', '').isdigit() else 1
+        return {'code': code, 'begin': begin, 'head': yenc.decode(lines)[:n].hex()}
 
     def close(self):
         if self._conn is not None:

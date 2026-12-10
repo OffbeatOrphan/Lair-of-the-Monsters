@@ -27,7 +27,8 @@ def decode(lines):
     return bytes(out)
 
 
-def _fields(lines, head):
+def fields(lines, head):
+    """The key=value fields of the first `=y...` line starting with `head` (b'=ybegin ', b'=ypart ', b'=yend'), or None."""
     line = next((ln for ln in lines if ln.startswith(head)), None)
     if line is None:
         return None
@@ -37,7 +38,7 @@ def _fields(lines, head):
 def check(lines):
     """{'intact': True/False, 'why', 'size', 'want_size', 'crc', 'want_crc'} for one article's body: intact when its decoded
     bytes have the size its trailer (or its part range) names and the CRC32 it names."""
-    begin, part, end = _fields(lines, b'=ybegin '), _fields(lines, b'=ypart '), _fields(lines, b'=yend')
+    begin, part, end = fields(lines, b'=ybegin '), fields(lines, b'=ypart '), fields(lines, b'=yend')
     data = decode(lines)
     crc = f'{zlib.crc32(data) & 0xffffffff:08x}'
     out = {'size': len(data), 'crc': crc, 'want_size': None, 'want_crc': None}
