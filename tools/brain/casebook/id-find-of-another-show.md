@@ -4,7 +4,7 @@ title: KaijuFlow plays another show an indexer files under the drawn show's IDs,
 kind: wrong title
 step: search
 whose: KaijuFlow
-status: fix in progress
+status: reopened
 match:
   - rules: 2
     sign: "wrong title | first_byte ok | the wrong title played: <release> (the name \"<title>\" is not followed by a season or episode)"
@@ -61,3 +61,4 @@ None yet.
 - 2026-12-08: written up from Case log `wrong-title-first-byte-ae394b9f` (probable) by the diagnosing agent (#287).
 - 2026-12-08: the Clue no longer says yes on a longer name alone: a right episode under a subtitle got one too (the review of PR #743).
 - 2026-12-08: fix ticket #746 filed by Diagnosis, proved in 2026-12-08T223150Z-drill-down, Casualty S01E02 (evidence/01-casualty-s01e02). (Diagnosis, #288)
+- 2026-12-10: reopened by the Drill-down 2026-12-10T143725Z-drill-down: a new failure appeared: the play: suspected: recording-missing-requests (no confirming test) (evidence/01-casualty-s01e02). (Drill-down, #272)

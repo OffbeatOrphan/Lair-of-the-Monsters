@@ -49,6 +49,8 @@ Not seen yet. The confirming test is the live search Clue `posted-under-native-n
 - 2026-12-08, 2026-12-08T204249Z-full-check, LIVE with Kelly and Mark S39E55 (evidence/23-live-with-kelly-and-mark-s39e55): matched `nothing to play | * | *` (rules 2), but its confirming test said no: posted-under-native-name answered no (wanted yes). (Diagnosis, #283)
 - 2026-12-08, 2026-12-08T204249Z-full-check, Stick to Football S01E158 (evidence/24-stick-to-football-s01e158): matched `nothing to play | * | *` (rules 2), but its confirming test said no: posted-under-native-name answered no (wanted yes). (Diagnosis, #283)
 - 2026-12-08, 2026-12-08T204249Z-full-check, The Drew Barrymore Show S07E107 (evidence/25-the-drew-barrymore-show-s07e107): matched `nothing to play | * | *` (rules 2), but its confirming test said no: posted-under-native-name answered no (wanted yes). (Diagnosis, #283)
+- 2026-12-10, 2026-12-10T142739Z-quick-check, Law of the Jungle S01E363 (evidence/04-law-of-the-jungle-s01e363): matched `nothing to play | * | *` (rules 2), but its confirming test said no: posted-under-native-name answered no (wanted yes). (Diagnosis, #283)
+- 2026-12-10, 2026-12-10T143725Z-drill-down, Casualty S01E02 (evidence/01-casualty-s01e02): matched `nothing to play | * | *` (rules 2), but its confirming test said no: posted-under-native-name answered no (wanted yes). (Diagnosis, #283)
 
 ## Fix
 
