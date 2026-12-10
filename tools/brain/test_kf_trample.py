@@ -302,6 +302,16 @@ class TrampleTest(unittest.TestCase):
         self.kf_merge('trample')
         self.assertIn('The test machine (the ThinkPad): it does not answer', self.out)
 
+    def test_a_look_during_go_shows_its_tests_not_yet_sent_to_the_test_machine(self):
+        self.line_up(12, 13, 14)  # 9 tests for the test machine's 5 slots
+        self.during(f'cd {self.repo} && {HERE}/kf-merge trample >> $HOME/mid.txt 2>&1')
+        self.assertEqual(self.kf_merge('trample', 'go'), 0, self.out)
+        with open(f'{self.home}/mid.txt') as f:
+            mid = f.read()
+        self.assertRegex(mid, r'trample\'s go, not yet sent: #1[34] npm run ')
+        self.kf_merge('trample')
+        self.assertNotIn('not yet sent', self.out)  # go is over
+
     def during(self, script):
         with open(f'{self.home}/during', 'w') as f:
             f.write(script)

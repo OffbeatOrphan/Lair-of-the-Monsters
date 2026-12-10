@@ -1,6 +1,8 @@
 """kf-merge (#756): the way onto main once the repo is private, where GitHub's free lock on main is not there.
 
     kf-merge <pr>     from a checkout of the repo, with the shell's background mode: it takes as long as the slowest test
+    kf-merge trample [go | off | silent | stomp]   trample (#840): a line of pull requests tested at once on the owner's
+                      go (kf_trample.py has the usage); while it is on, kf-merge <pr> puts the pull request in its line
 
 It merges the pull request's newest commit with main's newest here, runs every test on that merge commit (TESTS, each in
 a clean folder of its own, so that they can run at once, and in a slot of kf-suite-lock), and pushes that very commit to
@@ -12,6 +14,7 @@ but the upstream guard and `npm run check:brain` read (ONLY_THE_RULES_CHECK_READ
     PR #12 NOT MERGED: ...               exit 1: a test failed, something changed after its tests (the pull request, main or
                                          the tested files), it clashes with main, is a draft, is not for main, or needs a
                                          quick check first (needscheck.py)
+    PR #12 WAITING TO MERGE: ...         exit 3: trample is on, so it joined trample's line (kf_trample.py)
     PR #12 NOT MERGED: cannot tell ...   exit 2: GitHub or git did not answer, or the repo is public (main has its lock there:
                                          prwatch.py and `gh pr merge`)
 

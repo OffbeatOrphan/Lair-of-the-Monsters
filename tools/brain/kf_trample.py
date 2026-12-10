@@ -22,6 +22,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -36,6 +37,7 @@ LOCK = os.path.join(kf_merge.STATE, 'trample.lock')
 POPUP_MS = 8000  # how long a pop-up shows before it goes by itself
 WAITING = 3  # kf-merge's exit code for a pull request that joined the line
 LOGS = os.path.join(kf_merge.STATE, 'trample')  # what each test of the last go printed: <pr>-<test>.log
+GO = os.path.join(kf_merge.STATE, 'trample-go.json')  # while go runs: its pid and its tests not yet sent to the test machine
 NOT_RUN = (2, 70, 73, 75, 255)  # kf-remote-test's codes for a run that did not start there, or whose end is unknown
 
 
@@ -153,7 +155,7 @@ def test_machine():
     except (OSError, subprocess.TimeoutExpired):
         done = None
     if not done or done.returncode:
-        return 'The test machine (the ThinkPad): it does not answer'
+        return 'The test machine (the ThinkPad): it does not answer' + go_waiting()
     slots, waiting = [], []
     for line in done.stdout.splitlines():
         kind, _, rest = line.partition('\t')
@@ -162,7 +164,7 @@ def test_machine():
             slots.append((state == 'free', note[0] if note else None))
         elif kind == 'waiting':
             waiting.append(rest)
-    return f'The test machine (the ThinkPad), {len(slots)} slots:\n' + slot_lines(slots, waiting)
+    return f'The test machine (the ThinkPad), {len(slots)} slots:\n' + slot_lines(slots, waiting) + go_waiting()
 
 
 def this_computer():
@@ -288,9 +290,18 @@ def test_all(stacked, folder):
     started behind it: they are done again in the next round."""
     order = [pr for pr, *_ in stacked]
     answers = {pr: [] for pr in order}
+    jobs = [(pr, commit, test) for pr, head, before, commit in stacked for test in kf_merge.tests_for(before, commit)]
+    queued, turn = [f'#{pr} npm run {test}' for pr, commit, test in jobs], threading.Lock()
+
+    def sent(pr, commit, test):
+        with turn:
+            queued.remove(f'#{pr} npm run {test}')
+            write_go(queued)
+        return tested(pr, commit, test, folder)
+
+    write_go(queued)
     with concurrent.futures.ThreadPoolExecutor(remote_slots()) as pool:
-        running = {pool.submit(tested, pr, commit, test, folder): pr
-                   for pr, head, before, commit in stacked for test in kf_merge.tests_for(before, commit)}
+        running = {pool.submit(sent, pr, commit, test): pr for pr, commit, test in jobs}
         for done in concurrent.futures.as_completed(running):
             if done.cancelled():
                 continue
@@ -305,6 +316,25 @@ def test_all(stacked, folder):
         worst = False if any(ok is False for ok, _ in got) else None if any(ok is None for ok, _ in got) else True
         result[pr] = (worst, '; '.join(why for ok, why in got if ok is worst) if worst is not True else '')
     return result
+
+
+def write_go(queued):
+    new = GO + '.new'
+    with open(new, 'w') as f:
+        json.dump({'pid': os.getpid(), 'queued': queued}, f)
+    os.replace(new, GO)
+
+
+def go_waiting():
+    """The line under the test machine's slots for go's tests not yet sent there; '' when go is not running."""
+    try:
+        with open(GO) as f:
+            got = json.load(f)
+    except (OSError, ValueError):
+        return ''
+    if not os.path.exists(f"/proc/{got.get('pid')}") or not got.get('queued'):
+        return ''
+    return f"\n  trample's go, not yet sent: {', '.join(got['queued'])}"
 
 
 def a_round(prs, folder):
@@ -393,6 +423,8 @@ def go():
         except (kf_merge.NotMerged, needscheck.Moved, prwatch.GhError, OSError, ValueError, KeyError, TypeError) as e:
             return 2, f"Trample stopped: cannot tell: {e}. Merged: {', '.join(f'#{p}' for p in merged) or 'none'}; the rest still wait"
         finally:
+            if os.path.exists(GO):
+                os.remove(GO)
             if os.path.isdir(home) and not os.listdir(home):
                 os.rmdir(home)
     left = ''.join(f'\n  #{pr}: {why}' for pr, why in out.items())
