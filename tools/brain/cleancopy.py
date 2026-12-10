@@ -333,8 +333,10 @@ def taken(test, lair, folder, repo=REPO):
 
 
 def run(argv, folder):
-    """One command in the copy's folder, what it prints shown as it comes; its exit code."""
-    return subprocess.run(argv, cwd=folder, stdin=subprocess.DEVNULL).returncode
+    """One command in the copy's folder, what it prints shown as it comes; its exit code. KF_REMOTE=0: kf-suite-lock runs it on
+    this computer, since the test machine is sent a commit by a push from the folder, and from the app's clone only the owner
+    pushes (rules.md, "Only the owner pushes to the app's public repo")."""
+    return subprocess.run(argv, cwd=folder, stdin=subprocess.DEVNULL, env={**os.environ, 'KF_REMOTE': '0'}).returncode
 
 
 def tests(folder, commit='HEAD', repo=REPO):

@@ -318,6 +318,14 @@ class TakenTest(LairCase):
         self.assertIn('npm run test:a4 failed (exit 3)', said)
 
 
+class RunTest(CopyCase):
+    def test_the_copys_tests_run_on_this_computer_so_its_commit_is_sent_nowhere(self):  # #824
+        """kf-suite-lock sends a commit to the test machine by a push from its folder; from the app's clone only the owner pushes."""
+        os.makedirs(self.app)
+        with mock.patch.dict(os.environ, {'KF_REMOTE': '1'}):
+            self.assertEqual(cleancopy.run(['sh', '-c', 'test "$KF_REMOTE" = 0'], self.app), 0)
+
+
 class ReadsTest(unittest.TestCase):
     """#824: READS names every file of the repo that a test's runner copies into its sandbox, so a copy whose files differ
     there runs the test. A new line in a runner that copies one more thing fails here until READS names it."""
