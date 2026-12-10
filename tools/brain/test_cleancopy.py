@@ -1,4 +1,6 @@
 """cleancopy.py (#752): the app's clean copy can be made at any commit, one commit per Version, and the search reads what was made."""
+import contextlib
+import io
 import os
 import shutil
 import subprocess
@@ -10,6 +12,7 @@ from unittest import mock
 import apppush
 import cleancopy
 import cleansearch
+import kf_results
 from test_cleansearch import stand_in_home
 
 
@@ -58,8 +61,8 @@ class ThisRepoTest(CopyCase):
         self.assertEqual(finds, [], '\n' + '\n'.join(finds))
 
 
-class FolderTest(CopyCase):
-    """Copies made from a small stand-in repo, with the lists and edits of its own."""
+class LairCase(CopyCase):
+    """A small stand-in Lair, with no edits of its own until a test gives it some."""
 
     def setUp(self):
         super().setUp()
@@ -71,6 +74,10 @@ class FolderTest(CopyCase):
 
     def in_lair(self, *args):
         return subprocess.run(['git', '-C', self.lair, '-c', 'user.name=x', '-c', 'user.email=x@x', *args], capture_output=True, text=True, check=True).stdout
+
+
+class FolderTest(LairCase):
+    """Copies made from a small stand-in repo, with the lists and edits of its own."""
 
     def copy(self, version, **files):
         self.in_lair('rm', '-rq', '--ignore-unmatch', '.')
@@ -156,6 +163,93 @@ class CommandTest(CopyCase):
                 f.write(text)
         self.assertEqual(cleancopy.not_ready(self.app, '0.2.0') + cleancopy.not_ready(self.app, '0.2.0-test.1'), [])
         self.assertEqual(len(cleancopy.not_ready(self.app, '0.3.0')), 2)
+
+
+class TakenTest(LairCase):
+    """#824: the copy's test takes a pass of the Lair's commit when every file it reads is the same, and runs otherwise."""
+
+    PACKAGE = '{"version": "0.2.1", "scripts": {\n"build": "tsc",\n"check": "npm run build && npm run check:brain",\n"check:brain": "x",\n"test:a4": "bash tests/a4/run-ci.sh"}}\n'
+
+    def setUp(self):
+        super().setUp()
+        self.home = os.path.join(self.top, 'home')
+        stand_in_home(self.home)
+        store = os.path.join(self.top, 'kf-run')
+        for name, value in (('STATE', store), ('RESULTS', os.path.join(store, 'results')), ('RUNS', os.path.join(store, 'suite-runs.log'))):
+            self.enterContext(mock.patch.object(kf_results, name, value))
+        self.enterContext(mock.patch.object(cleancopy, 'REPO', self.lair))
+        self.enterContext(mock.patch.object(cleancopy, 'TESTS', ('test:a4',)))
+        self.enterContext(mock.patch.dict(os.environ, {'HOME': self.home}))
+        os.environ.pop('KF_RESULTS', None)
+        self.ran = []
+        self.enterContext(mock.patch.object(cleancopy, 'run', lambda argv, folder: self.ran.append(argv) or 0))
+        # As the Lair's are: the copy's package.json has other scripts, and the Lair's own files are not in it.
+        cleancopy.EDITS = (('package.json', ' && npm run check:brain"', '"'), ('package.json', '"check:brain": "x",\n', ''),
+                           ('README.md', ' Our notes.', ''))
+        self.lair_files({'package.json': self.PACKAGE, 'README.md': 'The app. Our notes.\n', 'src/a': 'a', 'tests/a4/run-ci.sh': 'true\n',
+                         'tools/brain/x.py': 'ours', 'release/notes/0.2.1.md': 'New.\n'})
+
+    def lair_files(self, files):
+        for name, text in files.items():
+            os.makedirs(os.path.dirname(os.path.join(self.lair, name)), exist_ok=True)
+            with open(os.path.join(self.lair, name), 'w') as f:
+                f.write(text)
+        self.in_lair('add', '-A')
+        self.in_lair('commit', '-q', '-m', 'files')
+        return self.in_lair('rev-parse', 'HEAD').strip()
+
+    def passed(self, commit, test='test:a4'):
+        """As kf-merge's run on main leaves it."""
+        out = os.path.join(self.top, 'out')
+        with open(out, 'w') as f:
+            f.write('all fine\n')
+        kf_results.keep('local', 1796845000, 12, 0, commit, out, f'npm run {test}', folder=self.lair)
+
+    def clean_test(self):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            code = cleancopy.main(['0.2.1', '--test', '--folder', self.app])
+        return code, out.getvalue()
+
+    def test_the_same_files_as_a_passed_run_run_nothing_and_the_answer_names_it(self):
+        lair = self.in_lair('rev-parse', 'HEAD').strip()
+        self.passed(lair)
+        code, said = self.clean_test()
+        self.assertEqual((code, self.ran), (0, []), said)
+        line = next(line for line in said.splitlines() if 'npm run test:a4' in line)
+        for words in (f'passed on {lair[:7]} at 2026-12-09T', 'on this computer, in 12 s',
+                      f"the files it reads are the same as at the Lair's {lair[:7]}, so not run again"):
+            self.assertIn(words, line)
+        with open(kf_results.RUNS) as f:
+            self.assertEqual(f.read().split('\t')[-1].strip(), self.git('rev-parse', 'HEAD'))  # a pass of the copy's commit
+
+    def test_one_file_changed_runs_the_test(self):
+        for edit in (('src/a', 'a', 'b'), ('package.json', '"build": "tsc"', '"build": "tsc -p other"'),
+                     ('tests/a4/run-ci.sh', 'true', 'false')):
+            with self.subTest(edit[0]):
+                cleancopy.EDITS = cleancopy.EDITS[:3] + (edit,)
+                self.passed(self.in_lair('rev-parse', 'HEAD').strip())
+                self.ran = []
+                code, said = self.clean_test()
+                self.assertEqual(self.ran, [['npm', 'ci'], ['npm', '--prefix', 'ui', 'ci'], [cleancopy.SUITE_LOCK, 'npm run test:a4']], said)
+                self.assertIn(f'npm run test:a4 runs here: {edit[0]} is not the same as at the Lair', said)
+                self.assertEqual(code, 0)
+
+    def test_without_a_pass_or_a_known_list_of_what_it_reads_the_test_runs(self):
+        lair = self.in_lair('rev-parse', 'HEAD').strip()
+        self.passed(lair, 'check')
+        cleancopy.TESTS = ('check', 'test:a4')
+        code, said = self.clean_test()
+        self.assertEqual(self.ran, [['npm', 'ci'], ['npm', '--prefix', 'ui', 'ci'], [cleancopy.SUITE_LOCK, 'npm run check'],
+                                    [cleancopy.SUITE_LOCK, 'npm run test:a4']], said)
+        self.assertIn('npm run check runs here: what it reads is not known', said)
+        self.assertIn(f'npm run test:a4 runs here: no pass of it is kept for the Lair\'s {lair[:7]}', said)
+
+    def test_a_failed_test_fails_the_clean_test(self):
+        self.enterContext(mock.patch.object(cleancopy, 'run', lambda argv, folder: 3 if 'test:a4' in argv[-1] else 0))
+        code, said = self.clean_test()
+        self.assertEqual(code, 1)
+        self.assertIn('npm run test:a4 failed (exit 3)', said)
 
 
 class ListsTest(unittest.TestCase):
