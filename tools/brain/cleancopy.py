@@ -314,8 +314,8 @@ def differs(test, lair, folder, repo=REPO):
 
 def taken(test, lair, folder, repo=REPO):
     """(the line that takes a kept pass for the copy's `npm run <test>`, None), or (None, why it runs here). The pass is of the
-    Lair's commit `lair`, or of the newest commit before it on main whose files the test reads are the same; a newer fail there
-    runs it."""
+    Lair's commit `lair`, or of a commit before it on main whose files the test reads are the same: of those commits' kept
+    results, the one that ran last answers, so a fail that ran later than a pass, on any of them, runs it."""
     if os.environ.get('KF_RESULTS', '1') == '0':
         return None, 'KF_RESULTS=0'
     if not kf_results.tested(folder):
@@ -324,16 +324,20 @@ def taken(test, lair, folder, repo=REPO):
     if why:
         return None, why
     command = f'npm run {test}'
+    newest = None  # (when it ran, commit, tree, its result)
     for line in git(repo, 'log', '--first-parent', f'--max-count={LOOK_BACK}', '--format=%H %T', lair).decode().splitlines():
         commit, tree = line.split()
         got = kf_results.kept(tree, command)
-        if not got or commit != lair and differs(test, commit, folder, repo):
+        if not got or newest and got['start'] <= newest[0] or commit != lair and differs(test, commit, folder, repo):
             continue
-        if got['code'] != '0':
-            return None, f"its newest run on the same files, on the Lair's {commit[:7]}, failed"
-        said = kf_results.answer(folder, command, files=tree, why=f"the files it reads are the same as at the Lair's {commit[:7]}")
-        return (said, None) if said else (None, f"its pass on the Lair's {commit[:7]} could not be read")
-    return None, f"no pass of it is kept for the Lair's {lair[:7]}, nor for a commit before it on main with the same files"
+        newest = (got['start'], commit, tree, got)
+    if not newest:
+        return None, f"no pass of it is kept for the Lair's {lair[:7]}, nor for a commit before it on main with the same files"
+    _, commit, tree, got = newest
+    if got['code'] != '0':
+        return None, f"its newest run on the same files, on the Lair's {commit[:7]}, failed"
+    said = kf_results.answer(folder, command, files=tree, why=f"the files it reads are the same as at the Lair's {commit[:7]}")
+    return (said, None) if said else (None, f"its pass on the Lair's {commit[:7]} could not be read")
 
 
 def run(argv, folder):

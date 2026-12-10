@@ -259,6 +259,20 @@ class TakenTest(LairCase):
         self.assertEqual(self.ran[-1:], [[cleancopy.SUITE_LOCK, 'npm run test:a4']], said)
         self.assertIn('npm run test:a4 runs here: no pass of it is kept for the Lair\'s', said)
 
+    def test_a_later_fail_on_an_older_commit_with_the_same_files_runs_it(self):  # #824's review: newest by when it ran, not by commit
+        older = self.in_lair('rev-parse', 'HEAD').strip()
+        newer = self.lair_files({'tools/brain/x.py': 'ours, changed'})
+        self.passed(newer, start=1796845000)
+        self.passed(older, code=1, start=1796846000)  # a re-run there, after the pass
+        code, said = self.clean_test()
+        self.assertEqual(self.ran[-1:], [[cleancopy.SUITE_LOCK, 'npm run test:a4']], said)
+        self.assertIn(f"npm run test:a4 runs here: its newest run on the same files, on the Lair's {older[:7]}, failed", said)
+        self.passed(newer, start=1796847000)  # passed again since
+        self.ran = []
+        code, said = self.clean_test()
+        self.assertEqual((code, self.ran), (0, []), said)
+        self.assertIn(f"npm run test:a4 passed on {newer[:7]}", said)
+
     def test_a_script_npm_runs_by_itself_before_or_after_one_it_runs_is_compared_too(self):
         for added in ('"prebuild": "rm -rf src",\n', '"posttest:a4": "x",\n', '"postinstall": "x",\n', '"prepare": "x",\n'):
             with self.subTest(added):
