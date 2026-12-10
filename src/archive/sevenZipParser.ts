@@ -150,8 +150,14 @@ export async function download7zEndMetadata(
         return data;
       };
 
-      /** The end header read from `tailData`, the archive's last `segCount` articles decoded. */
-      const readEndFromTail = async (tailData: Buffer, segCount: number): Promise<ArchiveInfo> => {
+      /**
+       * The end header read from `tailData`, the archive's last `segCount` articles decoded. `further` when the
+       * end header, or the packed header data it points to, starts before `tailData`. For the short read
+       * (`short`), which neither scans nor fetches: `none` when the end header is not where the start header puts
+       * it, and `further` too when its packed data is not in `tailData`.
+       */
+      const readEndFromTail = async (tailData: Buffer, segCount: number, short = false): Promise<ArchiveInfo | 'further' | 'none'> => {
+        if (tailData.length < nextHeaderSize) return 'further';
         // End header is the last nextHeaderSize bytes of the archive
         let endData = tailData.slice(tailData.length - nextHeaderSize);
         let endHeaderFoundViaScan = false;
@@ -164,6 +170,7 @@ export async function download7zEndMetadata(
         // wider window is safe and necessary (with nextHeaderSize also obfuscated
         // we have no tighter anchor to work with).
         if (endData.length > 0 && endData[0] !== 0x17 && endData[0] !== 0x01) {
+          if (short) return 'none';
           const scanStart = 0;
           const picked = findEndHeaderInTail(tailData, scanStart, nextHeaderSize);
           if (picked) {
@@ -202,6 +209,7 @@ export async function download7zEndMetadata(
             const packDataInTail = !endHeaderFoundViaScan
               && packDataDistFromEnd > 0
               && packDataDistFromEnd <= tailData.length;
+            if (short && !packDataInTail) return packDataDistFromEnd > 0 ? 'further' : 'none';
 
             let packedData: Buffer | null = null;
 
@@ -369,12 +377,9 @@ export async function download7zEndMetadata(
           refused = shortSegments[i].messageId;
           break;
         }
-        const reach = endHeaderReach(shortTail, nextHeaderOffset, nextHeaderSize);
-        if (reach === 'further') continue;
-        if (reach === 'in') {
-          const info = await readEndFromTail(shortTail, i + 1);
-          if (info.files.length > 0 || (info.encrypted && !password)) return info;
-        }
+        const info = await readEndFromTail(shortTail, i + 1, true);
+        if (info === 'further') continue;
+        if (info !== 'none' && (info.files.length > 0 || (info.encrypted && !password))) return info;
         break;
       }
 
@@ -391,9 +396,8 @@ export async function download7zEndMetadata(
 
       if (chunks.length === 0) return null;
 
-      const tailData = Buffer.concat(chunks);
-      if (tailData.length < nextHeaderSize) return null;
-      return await readEndFromTail(tailData, numToDownload);
+      const info = await readEndFromTail(Buffer.concat(chunks), numToDownload);
+      return typeof info === 'string' ? null : info;
     } finally {
       if (ownsSocket) socket.destroy();
     }
@@ -401,23 +405,6 @@ export async function download7zEndMetadata(
     console.warn(`  [7z] Failed to fetch end metadata: ${(err as Error).message}`);
     return null;
   }
-}
-
-/**
- * Whether `tail`, the archive's last bytes, holds its end header where the start header puts it and the packed
- * header data that header points to (`in`), needs more bytes before it (`further`), or holds no end header there
- * (`none`: obfuscated or unreadable, for the full read's scan).
- */
-function endHeaderReach(tail: Buffer, nextHeaderOffset: number, nextHeaderSize: number): 'in' | 'further' | 'none' {
-  if (tail.length < nextHeaderSize) return 'further';
-  const endData = tail.subarray(tail.length - nextHeaderSize);
-  if (endData[0] === 0x01) return 'in';
-  if (endData[0] !== 0x17) return 'none';
-  const encInfo = parseEncodedHeaderInfo(endData);
-  if (!encInfo) return 'none';
-  const packDataDistFromEnd = nextHeaderOffset + nextHeaderSize - encInfo.packPos;
-  if (packDataDistFromEnd <= 0) return 'none';
-  return packDataDistFromEnd <= tail.length ? 'in' : 'further';
 }
 
 /** Parse AES-256 coder properties from raw property bytes (per 7z SDK 7zAes.cpp). */
