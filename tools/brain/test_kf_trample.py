@@ -6,8 +6,10 @@ folder that stands in for GitHub, and made-up gh, herdr, notify-send and kf-remo
 import json
 import os
 import shutil
+import signal
 import subprocess
 import tempfile
+import time
 import unittest
 
 from test_kf_merge import NPM, SYSTEMD_RUN
@@ -35,6 +37,7 @@ else:
 # counted in $HOME/running, the most seen in $HOME/most.
 REMOTE = '''#!/usr/bin/env bash
 [ -e "$HOME/vm-down" ] && { echo "kf-remote-test: the test VM does not answer" >&2; exit 75; }
+[ "$1" = --slots ] && { cat "$HOME/remote-slots" 2>/dev/null; exit 0; }
 sha=$1; shift 2; cmd="$*"; test=${cmd#npm run }
 echo "$sha $cmd ${KF_RUN_FOR:-}" >> "$HOME/remote.log"
 mkdir -p "$HOME/running"; touch "$HOME/running/$$"
@@ -256,6 +259,48 @@ class TrampleTest(unittest.TestCase):
         self.assertEqual(self.on_github(), self.main)
         self.assertEqual(self.said('npm'), [])  # never in a slot here
         self.assertEqual(self.sidebar(), '⏸ 2 waiting to merge')
+
+    def suite_lock(self, command):
+        """A run of the real kf-suite-lock in the background, as a builder's; stopped at the test's end."""
+        run = subprocess.Popen([f'{HERE}/kf-suite-lock', command], cwd=self.repo, env=self.env, stdin=subprocess.DEVNULL,
+                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+        self.addCleanup(run.wait)
+        self.addCleanup(os.killpg, run.pid, signal.SIGTERM)
+
+    def until(self, *words):
+        deadline = time.time() + 30
+        while True:
+            self.kf_merge('trample')
+            if all(w in self.out for w in words):
+                return self.out
+            self.assertLess(time.time(), deadline, self.out)
+            time.sleep(0.3)
+
+    def test_typed_while_on_it_shows_every_slot_on_both_machines_and_the_line(self):
+        self.line_up(12)
+        sha = self.git('rev-parse', 'HEAD')
+        start = int(time.time()) - 125
+        with open(f'{self.home}/remote-slots', 'w') as f:
+            f.write(f'slot\tkf-remote.lock\tbusy\t{start}\t{sha}\ttrample #12\tnpm run check\n'
+                    'slot\tkf-remote2.lock\tfree\nslot\tkf-remote3.lock\tbusy\n'
+                    'slot\tkf-remote4.lock\tfree\nslot\tkf-remote5.lock\tfree\n'
+                    f'waiting\t{start}\t{sha}\tKF-wt-lamp\tnpm run test:a4\n')
+        for n in (1, 2, 3):
+            self.suite_lock(f'sleep 30 # {n}')
+        self.until('sleep 30 # 1', 'sleep 30 # 2', 'sleep 30 # 3')
+        self.suite_lock('sleep 31')
+        out = self.until('sleep 31')
+        thinkpad, dell = out.split('The test machine (the ThinkPad)')[1].split('This computer (the Dell)')
+        self.assertRegex(thinkpad, rf'1\. trample #12: npm run check on {sha[:7]}, for 2 min\n')
+        self.assertRegex(thinkpad, r'2\. free\n\s+3\. in use \(by a run that left no note\)\n\s+4\. free\n\s+5\. free\n')
+        self.assertRegex(thinkpad, rf'waiting for a slot: KF-wt-lamp: npm run test:a4 on {sha[:7]}, for 2 min')
+        for n in (1, 2, 3):
+            self.assertRegex(dell, rf'\d\. app: sleep 30 # {n} on {sha[:7]}, for 0 min')
+        self.assertRegex(dell, rf'waiting for a slot: app: sleep 31 on {sha[:7]}, for 0 min')
+        self.assertRegex(out.split('The test machine')[0], r'1\. #12 Fix 12')
+        open(f'{self.home}/vm-down', 'w').close()
+        self.kf_merge('trample')
+        self.assertIn('The test machine (the ThinkPad): it does not answer', self.out)
 
     def during(self, script):
         with open(f'{self.home}/during', 'w') as f:

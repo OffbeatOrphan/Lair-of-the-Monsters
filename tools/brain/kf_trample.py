@@ -126,7 +126,75 @@ def turn_on():
 
 
 def status(state):
-    return f"Trample is on{' (silent)' if state['silent'] else ''}. Waiting to merge, in order:\n{line_words(state)}"
+    return (f"Trample is on{' (silent)' if state['silent'] else ''}. Waiting to merge, in order:\n{line_words(state)}\n"
+            + test_machine() + '\n' + this_computer())
+
+
+def held_by(note):
+    """A slot's or a waiting run's note, in words: who, the command, the commit, for how long."""
+    start, commit, who, command = (note.rstrip('\n').split('\t') + ['', '', '', ''])[:4]
+    dirty = ' (with uncommitted changes)' if commit.endswith('+dirty') else ''
+    on = f' on {commit[:7]}{dirty}' if commit and commit != '-' else ''
+    took = f', for {max(0, int(time.time()) - int(start)) // 60} min' if start.isdecimal() else ''
+    return f'{who}: {command}{on}{took}'
+
+
+def slot_lines(slots, waiting):
+    """[(free, note or None)] and [notes] as lines under a machine's heading."""
+    lines = [f'  {i}. ' + ('free' if free else held_by(note) if note else 'in use (by a run that left no note)')
+             for i, (free, note) in enumerate(slots, 1)]
+    return '\n'.join(lines + [f'  waiting for a slot: {held_by(note)}' for note in waiting])
+
+
+def test_machine():
+    """The test machine's slots, as kf-remote-test --slots says them."""
+    try:
+        done = subprocess.run(['kf-remote-test', '--slots'], capture_output=True, text=True, timeout=20, stdin=subprocess.DEVNULL)
+    except (OSError, subprocess.TimeoutExpired):
+        done = None
+    if not done or done.returncode:
+        return 'The test machine (the ThinkPad): it does not answer'
+    slots, waiting = [], []
+    for line in done.stdout.splitlines():
+        kind, _, rest = line.partition('\t')
+        if kind == 'slot':
+            name, state, *note = rest.split('\t', 2)
+            slots.append((state == 'free', note[0] if note else None))
+        elif kind == 'waiting':
+            waiting.append(rest)
+    return f'The test machine (the ThinkPad), {len(slots)} slots:\n' + slot_lines(slots, waiting)
+
+
+def this_computer():
+    """This computer's slots, kf-suite-lock's (beside this file): each lock tried, and the notes it leaves."""
+    with open(os.path.join(HERE, 'kf-suite-lock')) as f:
+        names = re.search(r'^SLOTS=\(([^)]*)\)', f.read(), re.M).group(1).split()
+    slots = []
+    for name in names:
+        path = os.path.join(kf_merge.STATE, name)
+        with open(path, 'a') as lock:
+            try:
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                free = True
+            except BlockingIOError:
+                free = False
+        slots.append((free, None if free else read(path + '.now')))
+    waiting = []
+    folder = os.path.join(kf_merge.STATE, 'waiting')
+    for pid in sorted(os.listdir(folder)) if os.path.isdir(folder) else []:
+        if pid.isdecimal() and os.path.exists(f'/proc/{pid}'):
+            note = read(os.path.join(folder, pid))
+            if note:
+                waiting.append(note)
+    return f'This computer (the Dell), {len(slots)} slots:\n' + slot_lines(slots, waiting)
+
+
+def read(path):
+    try:
+        with open(path) as f:
+            return f.read().strip() or None
+    except OSError:
+        return None
 
 
 def loudness(silent):
