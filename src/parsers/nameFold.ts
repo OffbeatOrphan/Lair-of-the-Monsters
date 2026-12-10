@@ -105,29 +105,37 @@ function latin(name: string): boolean {
 
 const once = (names: string[]) => [...new Set(names)];
 
+/** The name with its mis-decoded text repaired twice, so a name mis-decoded twice comes back too. */
+const repaired = (name: string) => repair(repair(String(name ?? '')));
+
+/** A name's first spelling (`spellings(name)[0]`), the one a release name is read by, without working out the others. */
+export function plain(name: string): string {
+  return fold(repaired(name));
+}
+
+/** The plain spellings of a repaired name: plain, German, Danish and Norwegian, each once. */
+function plainOf(name: string): string[] {
+  return once([fold(name), fold(name.replace(/[äöüÄÖÜ]/g, c => UMLAUTS[c])), fold(name.replace(/[øØåÅ]/g, c => NORDIC[c]))]);
+}
+
 /** The spellings a name has in a release that kept its letters right: the name repaired and made plain, then its
  *  German spelling, then its Danish and Norwegian one (`spellings`' first ones, without the mis-decoded ones), each
  *  once. */
 export function plainSpellings(name: string): string[] {
-  const repaired = repair(String(name ?? ''));
-  return once([fold(repaired), fold(repaired.replace(/[äöüÄÖÜ]/g, c => UMLAUTS[c])),
-    fold(repaired.replace(/[øØåÅ]/g, c => NORDIC[c]))]);
+  return plainOf(repaired(name));
 }
 
 /**
  * The plain spellings a name may take in a release name, each once: first the name itself, repaired and made plain
  * (`KuruluÅŸ Osman` -> `kurulus osman`), then its German spelling (`einzelgaenger`), then its Danish and Norwegian
- * one (`boelgen`, `smaa`), then the name mis-decoded, as
- * Windows-1252 and as Latin-1, and made plain as a release that lost its accents has it (`Kuruluş` -> `kuruluay`,
- * `kurulua`). A release name is read by the first; a title's name fits a release by any of them. Only a name in Latin
+ * one (`boelgen`, `smaa`), then the name mis-decoded, as Windows-1252 and as Latin-1, and made plain as a release
+ * that lost its accents has it (`Kuruluş` -> `kuruluay`, `kurulua`). A release name is read by the first; a title's name fits a release by any of them. Only a name in Latin
  * letters gets the mis-decoded ones: another script's name, mis-decoded and made plain, is a letter or two (`שטיסל` as
  * `oe`) that a release of another title can hold. A mis-decoded spelling that cuts a word in two (`splits`) is left out.
  */
 export function spellings(name: string): string[] {
-  const repaired = repair(String(name ?? ''));
-  const out = plainSpellings(repaired);
-  if (latin(repaired)) {
-    for (const cp1252 of [true, false]) if (!splits(repaired, cp1252)) out.push(fold(misread(repaired, cp1252)));
-  }
+  const text = repaired(name);
+  const out = plainOf(text);
+  if (latin(text)) for (const cp1252 of [true, false]) if (!splits(text, cp1252)) out.push(fold(misread(text, cp1252)));
   return once(out);
 }

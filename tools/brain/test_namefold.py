@@ -69,7 +69,8 @@ class SharedListTest(unittest.TestCase):
             names = json.load(f)
         for n in names:
             with self.subTest(name=n['name']):
-                self.assertEqual((namefold.spellings(n['name']), namefold.plain_spellings(n['name'])), (n['spellings'], n['plain']))
+                self.assertEqual((namefold.spellings(n['name']), namefold.plain_spellings(n['name']), namefold.plain(n['name'])),
+                                 (n['spellings'], n['plain'], n['spellings'][0]))
 
     def test_the_apps_copy_holds_the_same_tables(self):
         # the shared list tries a few names; the two tables decide every other one

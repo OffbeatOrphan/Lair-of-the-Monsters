@@ -91,26 +91,40 @@ def _latin(name):
     return all(c.isascii() or any(a <= ord(c) <= b for a, b in LATIN) for c in name if c.isalpha())
 
 
+def _repaired(name):
+    """The name with its mis-decoded text repaired twice, so a name mis-decoded twice comes back too."""
+    return repair(repair(str(name or '')))
+
+
+def plain(name):
+    """A name's first spelling (`spellings(name)[0]`), the one a release name is read by, without working out the
+    others."""
+    return _fold(_repaired(name))
+
+
+def _plain_spellings(name):
+    """The plain spellings of a repaired name: plain, German, Danish and Norwegian, each once."""
+    return list(dict.fromkeys([_fold(name), _fold(''.join(UMLAUTS.get(c, c) for c in name)),
+                               _fold(''.join(NORDIC.get(c, c) for c in name))]))
+
+
 def plain_spellings(name):
     """The spellings a name has in a release that kept its letters right: the name repaired and made plain, then its
     German spelling, then its Danish and Norwegian one (spellings' first ones, without the mis-decoded ones), each
     once."""
-    name = repair(str(name or ''))
-    return list(dict.fromkeys([_fold(name), _fold(''.join(UMLAUTS.get(c, c) for c in name)),
-                               _fold(''.join(NORDIC.get(c, c) for c in name))]))
+    return _plain_spellings(_repaired(name))
 
 
 def spellings(name):
     """The plain spellings a name may take in a release name, each once: first the name itself, repaired and made plain
     (`KuruluÅŸ Osman` -> `kurulus osman`), then its German spelling (`einzelgaenger`), then its Danish and Norwegian
-    one (`boelgen`, `smaa`), then the name mis-decoded, as
-    Windows-1252 and as Latin-1, and made plain as a release that lost its accents has it (`Kuruluş` -> `kuruluay`,
-    `kurulua`). A release name is read by the first; a title's name fits a release by any of them. Only a name in Latin
+    one (`boelgen`, `smaa`), then the name mis-decoded, as Windows-1252 and as Latin-1, and made plain as a release
+    that lost its accents has it (`Kuruluş` -> `kuruluay`, `kurulua`). A release name is read by the first; a title's name fits a release by any of them. Only a name in Latin
     letters gets the mis-decoded ones: another script's name, mis-decoded and made plain, is a letter or two (`שטיסל`
     as `oe`) that a release of another title can hold. A mis-decoded spelling that cuts a word in two (`_splits`) is
     left out."""
-    name = repair(str(name or ''))
-    out = plain_spellings(name)
+    name = _repaired(name)
+    out = _plain_spellings(name)
     if _latin(name):
         out += [_fold(_misread(name, cp1252)) for cp1252 in (True, False) if not _splits(name, cp1252)]
     return list(dict.fromkeys(out))

@@ -13,7 +13,7 @@
 
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { isTextSearchMatch } from './titleMatching.js';
-import { spellings } from './nameFold.js';
+import { plain, spellings } from './nameFold.js';
 import { absoluteOf } from '../anime/animeNumbering.js';
 import { namesAsked, originsOf, type OtherNames } from '../anime/otherNames.js';
 import { isMemoryWay, type RememberedWay, type NameFrom, type Numbering } from '../addon/kaijuSearch.js';
@@ -64,15 +64,13 @@ export type FlowVerdict = FlowMark | { flow: 'dropped'; why: string };
 
 // --------------------------------------------------------------------------- the strict rule
 
-/** A name as plain lower-case ASCII (./nameFold.ts, #777): mis-decoded text repaired, special letters plain, accents
- *  and apostrophes gone, `&` read as `and`: what `words` splits. */
-function plain(text: string): string {
-  return spellings(text)[0];
-}
+/** A plain spelling's words. */
+const split = (spelling: string): string[] => spelling.match(/[a-z0-9]+/g) ?? [];
 
-/** A name as lower-case words, accents, apostrophes and punctuation gone, `&` read as `and`. */
+/** A name as lower-case words (its first spelling, ./nameFold.ts, #777): mis-decoded text repaired, special letters
+ *  plain, accents, apostrophes and punctuation gone, `&` read as `and`. */
 function words(text: string): string[] {
-  return plain(text).match(/[a-z0-9]+/g) ?? [];
+  return split(plain(text));
 }
 
 /** What stands before each of `words(text)`: the punctuation and spaces since the word before it. */
@@ -212,7 +210,7 @@ export function strictMatch(release: string, title: FlowTitle): { ok: boolean; w
   const { name } = title;
   const tried = [name, ...(title.otherNames ?? []).filter(Boolean)];
   // Einzelgaenger, KuruluAY: each of a name's spellings (./nameFold.ts, #777)
-  const names = tried.flatMap(spellings).map(s => s.match(/[a-z0-9]+/g) ?? []);
+  const names = tried.flatMap(spellings).map(split);
   const found = names.flatMap(n => after(rel, n).map(j => ({ j, n })));
   if (found.length === 0) return { ok: false, why: `the name "${name}" is not in it` };
   const gap = gaps(release);

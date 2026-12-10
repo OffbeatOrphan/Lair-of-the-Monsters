@@ -5,7 +5,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { spellings, plainSpellings, CP1252 } from '../../src/parsers/nameFold.ts';
+import { spellings, plainSpellings, plain, CP1252 } from '../../src/parsers/nameFold.ts';
 import { strictMatch, type FlowTitle } from '../../src/parsers/searchFlow.ts';
 
 const [head, ...lines] = fs.readFileSync(new URL('../fixtures/name-spellings/table.tsv', import.meta.url), 'utf8').trimEnd().split('\n');
@@ -31,8 +31,9 @@ test('every name of the shared list has its spellings, as the checks\' copy give
   // tests/fixtures/name-spellings/spellings.json: the checks' copy is held to the same list, so the two give one answer
   const list = JSON.parse(fs.readFileSync(new URL('../fixtures/name-spellings/spellings.json', import.meta.url), 'utf8')) as
     { name: string; spellings: string[]; plain: string[] }[];
-  const wrong = list.filter(n => JSON.stringify([spellings(n.name), plainSpellings(n.name)]) !== JSON.stringify([n.spellings, n.plain]))
-    .map(n => `${JSON.stringify(n.name)}: ${JSON.stringify(spellings(n.name))}, plain ${JSON.stringify(plainSpellings(n.name))}`);
+  const answer = (name: string) => JSON.stringify([spellings(name), plainSpellings(name), plain(name)]);
+  const wrong = list.filter(n => answer(n.name) !== JSON.stringify([n.spellings, n.plain, n.spellings[0]]))
+    .map(n => `${JSON.stringify(n.name)}: ${answer(n.name)}`);
   assert.deepEqual(wrong, []);
 });
 
