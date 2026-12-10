@@ -45,6 +45,9 @@ export interface ResolvedTitleInfo {
   isAnime: boolean;
   /** Estimated runtime in seconds (from TMDB/TVDB/Cinemeta) for bitrate estimation */
   runtime?: number;
+  /** A film's length on TMDB in seconds, the one a Source clearly shorter goes last against (#745). None for a show:
+   *  an episode's own comes while the search runs (`resolveEpisodeRuntimeFromTmdb`). */
+  tmdbLength?: number;
   /** Episode name from TVDB (for remake/version detection via episode name cross-referencing) */
   episodeName?: string;
   /** Whether this show has a known remake/reboot (detected via TMDB search) */
@@ -59,7 +62,7 @@ export interface ResolvedTitleInfo {
 }
 
 /** The Title lookup's limit per source: a fixed value, no setting. */
-const LOOKUP_LIMIT_MS = 2000;
+export const LOOKUP_LIMIT_MS = 2000;
 
 /** Answers that came after their limit, kept for the title's next request (24 h, as the lookups' own caches). */
 const lateAnswers = new NodeCache({ stdTTL: 86400, useClones: false });
@@ -576,6 +579,7 @@ export async function resolveTitle(
     otherNames,
     isAnime,
     runtime,
+    ...(type !== 'series' && tmdb?.runtime ? { tmdbLength: tmdb.runtime } : {}),
     episodeName,
     hasRemake,
     titleYear,

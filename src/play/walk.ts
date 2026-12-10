@@ -33,6 +33,14 @@
  * - Each Source of the list is a Release: one grab, one check, one dead mark, whichever of its
  *   indexers' NZBs the grab fetched (releaseGrab.ts). A Release is passed by for refusals only when every indexer that
  *   has it refused; one grab counts once against the 30, however many of its indexers it asked.
+ * - A Source clearly too short (#745) goes last: its video, as the check read it, runs more than 5% under the title's
+ *   length on TMDB (`length`: the film's, or the episode's own) and another Source the hunt checked runs more than 5%
+ *   longer than it. It leaves its place in the hunt to the next Source and is handed over only when nothing else can
+ *   play: never marked dead for it (ADR 0004). Nothing waits for a length: a Source is judged on the lengths the hunt
+ *   knows when it would be handed over, and plays at once when none known is more than 5% longer. A short Source left
+ *   alone plays as any other does: the backup indexers are asked only once it has failed too.
+ *   Copies within 5% of each other are the same cut and keep their order (TMDB's number may be wrong, or another
+ *   cut's); a lone short Source plays; an unknown length, the Source's or TMDB's, never moves a Source down.
  * - Dead marks: a grab the indexer says is gone (404, other 4xx, error payload 300) or bad, a check that blocks a
  *   Source, or a prepare that fails for the Source's own reason, marks it dead; a refused grab, a check that cannot
  *   answer, or a Backend failure leaves it alive.
@@ -46,6 +54,10 @@ export const NZB_WAIT_MS = 15_000;
 
 /** About twice the deepest Walk measured (16 grabs, for one episode). */
 export const WALK_MAX_GRABS = 30;
+
+/** How far a video's length may fall short of the title's on TMDB, or of another Source's, before it is clearly short
+ *  (#745): 5% (30 of 31 good films measured were at most 0.7% short; the short Mandalorian and Grogu file 7.94%). */
+export const SHORT_BY = 0.05;
 
 /**
  * The Walk's limits on asking indexers, one set per Walk: The Play entry's Walk keeps
@@ -93,13 +105,16 @@ export type WalkEvent =
   | { type: 'grabFailed'; index: number; badSource: boolean; refused: readonly string[]; linkGone?: boolean }
   /** The Source's NZB was asked for NZB_WAIT_MS ago: a ready Source below it waits no longer. */
   | { type: 'slow'; index: number }
-  /** `sure`: Search Flow's extra proof made a maybe sure: it is handed over as a sure Source, in its list place. */
-  | { type: 'checked'; index: number; verdict: 'healthy' | 'blocked' | 'error'; episodeOnly?: boolean; sure?: boolean }
+  /** `sure`: Search Flow's extra proof made a maybe sure: it is handed over as a sure Source, in its list place.
+   *  `length`: its video's length in seconds as the check read it (#745); absent when it could not be read. */
+  | { type: 'checked'; index: number; verdict: 'healthy' | 'blocked' | 'error'; episodeOnly?: boolean; sure?: boolean; length?: number }
   /** The name lookup at play gave an odd name for the title asked for, before its grab (#746): it is sure from now on,
    *  handed over as a sure Source in its list place, a healthy maybe waiting for it. */
   | { type: 'madeSure'; index: number }
   | { type: 'prepared'; index: number; videoPath: string }
   | { type: 'prepareFailed'; index: number; badSource: boolean }
+  /** The prepare gave the Source back (#745): its length, read after Unscramble (goesLast), is clearly too short. */
+  | { type: 'tooShort'; index: number; length: number }
   /** Late Sources: `count` of them were put in the list at `at`, at or after the first Source not reached. */
   | { type: 'more'; at: number; count: number }
   /** A late copy of the Release joined its Sources: grabbed again when its grab failed for gone links only. */
@@ -130,6 +145,8 @@ export type WalkDecision =
   | { type: 'backup'; index: number }
   /** No sure Source is left: ask the backup indexers. Their Sources come as `more`, then `closed`. */
   | { type: 'askBackups' }
+  /** A Source clearly too short goes last (#745): its length, and the longer Source checked beside it. */
+  | { type: 'last'; index: number; length: number; longer: { index: number; length: number } }
   /** A bad Source. `cause` says which mark: a gone grab, a blocked check (for this episode only, or the Source) or a prepare. */
   | { type: 'markDead'; index: number; cause: 'grab' | 'check' | 'check-episode' | 'prepare' };
 
@@ -154,6 +171,9 @@ export interface WalkOptions {
   isListedLast?: (index: number) => boolean;
   /** The title's backup indexers were not needed: asked once, when no sure Source is left. */
   backups?: boolean;
+  /** The title's length on TMDB in seconds (a film's, or the episode's own): a Source clearly shorter goes last (#745).
+   *  None: no length check. */
+  length?: number;
 }
 
 /** Where one Source of the Walk stands. */
@@ -171,6 +191,10 @@ export interface WalkMember {
   again?: boolean;
   /** A maybe: read when the Walk reached it, dropped when the check proves it sure (it keeps its list place). */
   maybe?: boolean;
+  /** Its video's length in seconds, as its check read it (#745). */
+  length?: number;
+  /** Clearly too short (#745): it goes last, handed over only when nothing else can play. */
+  short?: boolean;
 }
 
 const ext = (videoPath: string): string => {
@@ -250,6 +274,7 @@ export class Walk {
         break;
       case 'checked':
         m.check = event.verdict;
+        if (event.length !== undefined) m.length = event.length;
         if (event.sure) delete m.maybe;
         if (event.verdict === 'blocked') out.push({ type: 'markDead', index: m.index, cause: event.episodeOnly ? 'check-episode' : 'check' });
         break;
@@ -257,6 +282,11 @@ export class Walk {
         if (m.prepare !== 'preparing') break;
         m.prepare = 'done';
         this.settle(m, 'prepare', event.videoPath, out);
+        break;
+      case 'tooShort':
+        if (m.prepare !== 'preparing') break;
+        m.prepare = 'idle';
+        m.length = event.length;
         break;
       case 'prepareFailed':
         if (m.prepare !== 'preparing') break;
@@ -284,13 +314,13 @@ export class Walk {
   skips(indexer: string): boolean { return this.limits.skips(indexer); }
 
   /** Sources of the list above `index` the Walk skipped: it gave up on them (their grab failed, their check did not
-   *  pass, the Backend refused them) or passed them by (remembered dead, or every indexer that has them refused). A
-   *  maybe it has not reached, or a healthy one it holds, is not skipped. */
+   *  pass, the Backend refused them) or passed them by (remembered dead, every indexer that has them refused, or put
+   *  last as clearly too short, #745). A maybe it has not reached, or a healthy one it holds, is not skipped. */
   skippedAbove(index: number): number {
     let n = 0;
     for (let i = 0; i < index; i++) {
       const m = this.members.find(x => x.index === i);
-      if (m ? this.finished(m) && m.prepare !== 'cancelled' : i < this.next) n++;
+      if (m ? (this.finished(m) && m.prepare !== 'cancelled') || m.short === true : i < this.next) n++;
     }
     return n;
   }
@@ -311,6 +341,7 @@ export class Walk {
     if (this.settled()) return;
     this.unpark(out);
     if (this.settled()) return;
+    this.findShort(out);
     // Replace what finished, once each: the Walk keeps `inFlight` Sources going.
     while (this.room() && this.enter(out)) {
       if (this.settled()) return;
@@ -348,7 +379,7 @@ export class Walk {
 
   /** Room for one more Source: fewer than `inFlight` walked, or a held maybe that leaves its place to a sure one. */
   private room(): boolean {
-    const walked = this.members.filter(m => !this.finished(m));
+    const walked = this.members.filter(m => !this.finished(m) && !m.short);
     if (walked.length < this.opts.inFlight) return true;
     if (walked.length - walked.filter(m => this.held(m)).length >= this.opts.inFlight) return false;
     const again = this.members.find(m => m.again);
@@ -451,7 +482,7 @@ export class Walk {
     if (this.members.some(m => m.prepare === 'preparing')) return;
     const above: WalkMember[] = [];
     for (const m of [...this.members.filter(x => !x.maybe), ...this.members.filter(x => x.maybe)]) {
-      if (this.finished(m)) continue;
+      if (this.finished(m) || m.short) continue;
       if (m.maybe && this.open) return;
       const ready = m.check === 'healthy' && m.prepare === 'idle';
       const before = ready ? above.flatMap(x => { const why = this.goesBefore(m, x); return why ? [{ index: x.index, why }] : []; }) : [];
@@ -461,6 +492,52 @@ export class Walk {
         return;
       }
       above.push(m);
+    }
+    // Nothing else can play: the first short Source, in list order, plays.
+    if (above.length > 0 || this.canEnter() || (this.open && !this.limits.stopped)) return;
+    const last = this.members.find(m => m.short && !this.finished(m) && m.check === 'healthy' && m.prepare === 'idle');
+    if (last) {
+      last.prepare = 'preparing';
+      out.push({ type: 'prepare', index: last.index });
+    }
+  }
+
+  /**
+   * Whether the Source at `index`, its video running `length` seconds, goes last (#745): asked by the prepare once a
+   * Scrambled RAR set's length is read after Unscramble. True when it is clearly too short beside the Sources the hunt
+   * checked and another Source can still play: the prepare then gives it back (`tooShort`).
+   */
+  goesLast(index: number, length: number): boolean {
+    const m = this.members.find(x => x.index === index);
+    if (!m) return false;
+    const measured = { ...m, length };
+    if (!this.underTitle(measured) || !this.longerThan(measured)) return false;
+    return this.members.some(x => x !== m && !x.short && !this.finished(x)) || this.canEnter() || (this.open && !this.limits.stopped);
+  }
+
+  /** Its video runs more than SHORT_BY under the title's length on TMDB. */
+  private underTitle(m: WalkMember): boolean {
+    return this.opts.length !== undefined && m.length !== undefined && m.length < this.opts.length * (1 - SHORT_BY);
+  }
+
+  /** The longest Source the hunt checked that runs more than SHORT_BY longer than `m`, or undefined. */
+  private longerThan(m: WalkMember): WalkMember | undefined {
+    let longest: WalkMember | undefined;
+    for (const x of this.members) {
+      if (x === m || x.length === undefined || x.length <= m.length! * (1 + SHORT_BY)) continue;
+      if (!longest || x.length > longest.length!) longest = x;
+    }
+    return longest;
+  }
+
+  /** Mark each healthy Source clearly too short, once its length and a longer one's are known: it goes last. */
+  private findShort(out: WalkDecision[]): void {
+    for (const m of this.members) {
+      if (m.short || m.check !== 'healthy' || m.prepare !== 'idle' || !this.underTitle(m)) continue;
+      const longer = this.longerThan(m);
+      if (!longer) continue;
+      m.short = true;
+      out.push({ type: 'last', index: m.index, length: m.length!, longer: { index: longer.index, length: longer.length! } });
     }
   }
 
