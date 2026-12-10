@@ -691,7 +691,7 @@ const scenarios = [
   },
   {
     // A foreign show with no TVDB answer (no key here) is asked by TMDB's original title too, and found-by says
-    // so. Money Heist: "La casa de papel" (Spanish). A foreign show TVDB answers for is not.
+    // so. Money Heist: "La casa de papel" (Spanish).
     name: 'a foreign show with TVDB off is asked by TMDB\'s original title, and found-by names it',
     run: async w => withTmdb(w, async () => {
       const id = 'tt6468322', episode = 2;
@@ -704,12 +704,50 @@ const scenarios = [
       const marks = marksOf(search);
       assert.deepEqual(marks[original.title]?.ways, ['name:tmdb-original:season "La casa de papel"'], JSON.stringify({ marks, names: result.names, search }));
       assert.equal(marks[original.title].flow, 'sure');
-      // With TVDB's answer (Squid Game, TVDB's name its own here, as the facts' scenario set it) TMDB's names are not asked by.
-      const squid = await withTvdb(w, () => asked(w, 'series', 'tt10919420:1:2'));
-      assert.equal(namesAsked(squid.names)[0], 'Codename Kaiju TVDB Squid Game', JSON.stringify(squid.names));
-      assert.ok(!namesAsked(squid.names).includes('Ojingeo Geim'), `no TMDB alternative title with TVDB's answer: ${JSON.stringify(squid.names)}`);
-      return { names: result.names, marks, squid: squid.names };
+      return { names: result.names, marks };
     }),
+  },
+  {
+    // A foreign show TVDB knows (#852) is asked by its own names in the same first search as its English name, as a
+    // foreign film is: TMDB's original title and alternative titles, and TVDB's native name when it is in Latin letters,
+    // at most 3. Money Heist with TVDB's answer (captured: TVDB names it "La casa de papel" [spa], in English "Money
+    // Heist"): its English name finds the episode, and "La casa de papel" is asked all the same. Squid Game (TVDB's
+    // name its own here, as the facts' scenario set it; its native name in Hangul): TMDB's romanized "Ojingeo Geim".
+    // A show of Brothers' shape (Ang Probinsyano: TVDB's native name in Latin letters, an English one over it; TMDB's
+    // names for it are not captured, so this one's are synthetic, TMDB's layout Money Heist's): TVDB's native name is
+    // asked beside TMDB's original title.
+    name: 'a foreign show TVDB knows is asked by its own names in the first search, TVDB\'s Latin native name among them',
+    run: async w => withTmdb(w, () => withTvdb(w, async () => {
+      const id = 'tt6468322', episode = 6;
+      const english = episodeRelease(w, 'Money Heist', episode, 'CKF3E', 1900);
+      const original = episodeRelease(w, 'La casa de papel', episode, 'CKF3O', 1800);
+      w.indexer.offerByName(`Money Heist S01E0${episode}`, [english]);
+      w.indexer.offerByName(`La casa de papel S01E0${episode}`, [original]);
+      const { result, search } = await withSearchLines(w, () => asked(w, 'series', `${id}:1:${episode}`));
+      const names = namesAsked(result.names);
+      assert.equal(names[0], 'Money Heist', JSON.stringify(result.names));
+      assert.ok(names.includes('La casa de papel'), `asked by the original title though the English name found the episode: ${JSON.stringify(result.names)}`);
+      const heist = search.find(l => l.other_names);
+      assert.equal(heist?.at_once, true, `its other names asked at once: ${JSON.stringify(heist)}`);
+      const marks = marksOf(search);
+      assert.deepEqual(marks[original.title]?.ways, ['name:tmdb-original:season "La casa de papel"'], JSON.stringify({ marks, names: result.names }));
+      const squid = await asked(w, 'series', 'tt10919420:1:2');
+      assert.equal(namesAsked(squid.names)[0], 'Codename Kaiju TVDB Squid Game', JSON.stringify(squid.names));
+      assert.ok(namesAsked(squid.names).includes('Ojingeo Geim'), `asked by TMDB's alternative title with TVDB's answer: ${JSON.stringify(squid.names)}`);
+      assert.ok(!squid.names.some(q => /\p{Script=Hangul}/u.test(q)), `never by a Hangul name: ${JSON.stringify(squid.names)}`);
+      const show = 'tt0852001', native = "CK's Kaiju Probinsyano";
+      const episodes = [1, 2].map(e => ({ season: 1, episode: e, aired: `2026-07-0${e}` }));
+      w.cinemeta.addShow(show, { name: 'Codename Kaiju Brothers', year: '2026', episodes });
+      w.tvdb.addShow(show, 'Codename Kaiju Brothers', episodes, { name: native, language: 'tgl' });
+      w.tmdb.addShow(show, { like: id, id: 990852, name: 'Codename Kaiju Brothers', original: 'Kaiju Probinsyano', firstAired: '2026-07-01' });
+      const brothers = await withSearchLines(w, () => asked(w, 'series', `${show}:1:2`));
+      const other = brothers.search.find(l => l.other_names);
+      assert.equal(other?.at_once, true, JSON.stringify(other));
+      assert.deepEqual(other.other_names.filter(n => n.ask === 'asked').map(n => [n.name, n.from]),
+        [['Kaiju Probinsyano', 'tmdb-original'], [native, 'native']], JSON.stringify(other.other_names));
+      assert.equal(namesAsked(brothers.result.names)[0], 'Codename Kaiju Brothers', JSON.stringify(brothers.result.names));
+      return { names: result.names, marks, squid: squid.names, brothers: brothers.result.names };
+    })),
   },
   {
     // AniList is asked for every anime title: TMDB's original title against AniList's native title, the year (±1)
