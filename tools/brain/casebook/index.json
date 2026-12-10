@@ -773,6 +773,30 @@
       "last_seen": "2026-11-23"
     },
     {
+      "id": "nzb-cut-volume-start",
+      "file": "nzb-cut-volume-start.md",
+      "title": "The indexer's NZB was cut short: it lists a RAR volume without the first article that holds its signature, so AltMount's RAR walk stopped at 'RAR signature not found' after the Health check had passed it.",
+      "kind": "check miss",
+      "step": "nzb_fetch",
+      "whose": "indexer",
+      "status": "open",
+      "match": [
+        {
+          "rules": 3,
+          "sign": "check miss | import_wait not ok | AltMount could not process the Source: {\"error\":{\"code\":\"INTERNAL_SERVER_ERROR\",\"details\":\"\",\"message\":\"failed to iterate RAR archive \\\"<id>.part0<n>.rar\\\": rardecode: RAR si"
+        }
+      ],
+      "confirm": [
+        {
+          "clue": "rar-volume-start-unlisted",
+          "answer": "yes"
+        }
+      ],
+      "occurrences": 1,
+      "first_seen": "2026-12-10",
+      "last_seen": "2026-12-10"
+    },
+    {
       "id": "posted-under-native-name",
       "file": "posted-under-native-name.md",
       "title": "A title is posted under its native-script name, which KaijuFlow never asks by",

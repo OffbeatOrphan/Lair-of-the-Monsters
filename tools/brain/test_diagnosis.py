@@ -300,6 +300,7 @@ RECIPE_CAPTURES = [
     ('check-misses-searched-short-name', FALLON, None, LION_KING, LION_4K4U),  # HDH fits the label's own name
     ('id-find-of-another-show', CASUALTY, None, FALLON, None),  # Fallon's was kept as sure
     ('check-misses-mis-encoded-native-name', KURULUS, None, CASUALTY, None),  # Casualty 1900s: no name mis-encoded
+    ('nzb-cut-volume-start', WALKING_DEAD, NOGRP, IRON_GIANT, POF),  # PoF's set stopped at 'bad volume number'
 ]
 # A confirming recipe that runs but has no capture to rule it out yet (its Clue is in NO_ABSENT_CAPTURE_YET): (cause, the
 # capture it is proved on, its Source, a capture where it can only say can't tell, why none rules it out).
@@ -872,6 +873,20 @@ class MisnamedRarPartsEntryTest(unittest.TestCase):
     def test_its_sign_does_not_fit_another_refusal(self):
         entry = next(e for e in diagnosis.load_index() if e['id'] == 'misnamed-rar-parts-name-order')
         for f in diagnosis.diagnose(READ_ERROR)['failures']:
+            with self.subTest(fingerprint=f['fingerprint']):
+                self.assertFalse(any(diagnosis.sign_fits(m['sign'], f['fingerprint']) for m in entry['match']))
+
+
+class NzbCutVolumeStartEntryTest(unittest.TestCase):
+    """nzb-cut-volume-start (Case log check-miss-import-wait-d5ef5f96, #287): Diagnosis finds it on The Walking Dead
+    S05E13's capture through its own sign, and the sign leaves The Iron Giant's 'bad volume number' refusal alone."""
+    def test_diagnosis_finds_the_entry_on_its_own_capture(self):
+        found = [f['says'].split(',')[0] for f in diagnosis.diagnose(WALKING_DEAD)['failures']]
+        self.assertIn('found: nzb-cut-volume-start', found)
+
+    def test_its_sign_does_not_fit_another_rar_refusal(self):
+        entry = next(e for e in diagnosis.load_index() if e['id'] == 'nzb-cut-volume-start')
+        for f in diagnosis.diagnose(IRON_GIANT)['failures']:
             with self.subTest(fingerprint=f['fingerprint']):
                 self.assertFalse(any(diagnosis.sign_fits(m['sign'], f['fingerprint']) for m in entry['match']))
 

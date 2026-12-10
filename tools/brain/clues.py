@@ -1224,7 +1224,7 @@ def rar_volume_start_unlisted(evidence, failure):
     if stopped is None:
         return said, facts
     volumes, body = stopped
-    cut = [v for v in volumes if v.first != 1]
+    cut = [v for v in volumes if v.first > 1]  # an NZB numbers a file's articles from 1
     if not cut:
         return NO, facts + [f'the NZB lists each of the {len(volumes)} RAR volumes from article 1']
     facts.append(f"{len(cut)} of the {len(volumes)} RAR volumes the NZB lists {'lacks its' if len(cut) == 1 else 'lack their'} "
@@ -1241,6 +1241,9 @@ def rar_volume_start_unlisted(evidence, failure):
     if read < place:
         return NO, facts + [f"AltMount's RAR header pass read {read} segments, too few to have opened {cut[0].name}, "
                             f'the {_ordinal(place)} volume']
+    if read == place:  # one segment a volume opened, and maybe one more: a walk stopped one volume earlier reads as many
+        return CANT, facts + [f"AltMount's RAR header pass read {read} segments: enough to have opened {cut[0].name}, "
+                              f'the {_ordinal(place)} volume, or to have stopped at the volume before it']
     return YES, facts + [f"AltMount's RAR header pass read {read} segments, enough to have opened {cut[0].name}, the "
                          f'{_ordinal(place)} volume']
 
@@ -1403,7 +1406,7 @@ def rar_volume_start_unsigned(evidence, failure, usenet):
             return CANT, facts + [f'{v.name} article {v.first}: {len(head) // 2} bytes, too few to hold a RAR signature']
         if head.startswith(RAR_SIGNATURES):
             continue
-        if v.first == 1:  # rardecode stopped at a volume the NZB lists whole: another cause (a self-extracting stub too)
+        if v.first <= 1:  # rardecode stopped at a volume the NZB lists whole: another cause (a self-extracting stub too)
             return NO, facts + [f'{v.name}, read from its article 1: starts {head[:16]}, no RAR signature at its start, '
                                 'and the NZB lists it whole']
         return YES, facts + [f"{v.name}, read from article {v.first} (byte {start['begin']} of the volume): starts "

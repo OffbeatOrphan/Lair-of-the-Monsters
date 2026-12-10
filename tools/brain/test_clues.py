@@ -229,6 +229,16 @@ class RarVolumeStartUnsignedTest(unittest.TestCase):
                                            '4d5a900003000000, no RAR signature at its start, and the NZB lists it whole')
         self.assertEqual(usenet.asked, 1)
 
+    def test_a_first_volume_numbered_from_0_counts_as_listed_whole(self):
+        answers = self.answers()
+        answers['start']['f2-1@fixture'] = [{'code': 222, 'begin': 1, 'head': '4d5a9000030000000400000000000000'}]
+        ev = evidence.read(WALKING_DEAD)
+        with open(os.path.join(WALKING_DEAD, 'nzbs', NOGRP + '.nzb'), 'rb') as f:
+            body = f.read().replace(b'number="1">f2-1@fixture', b'number="0">f2-1@fixture')
+        ev.nzb = lambda r: body
+        got = clues.run_live('rar-volume-start-unsigned', ev, {'release': NOGRP}, Replay(answers))
+        self.assertEqual(got['answer'], 'no', got['facts'])
+
     def test_a_volume_mid_set_listed_whole_without_a_signature_says_no(self):
         answers = self.answers()
         answers['start']['f11-1@fixture'] = [{'code': 222, 'begin': 1, 'head': '00112233445566778899aabbccddeeff'}]
@@ -316,6 +326,22 @@ class RarVolumeStartUnlistedTest(unittest.TestCase):
         self.assertEqual(got['answer'], 'no', got['facts'])
         self.assertEqual(got['facts'][-1], "AltMount's RAR header pass read 2 segments, too few to have opened "
                                            '2198a6ba41f3ef3f27ecdd873ca27899.part24.rar, the 24th volume')
+
+    def test_a_walk_that_read_exactly_the_cut_volumes_place_cannot_tell(self):
+        # A walk reads one segment a volume it opens and may read one more: one stopped at part23 (its own fault) can
+        # read 24, as one that opened part24 can.
+        got = self.walk(24)
+        self.assertEqual(got['answer'], "can't tell", got['facts'])
+        self.assertEqual(got['facts'][-1], "AltMount's RAR header pass read 24 segments: enough to have opened "
+                                           '2198a6ba41f3ef3f27ecdd873ca27899.part24.rar, the 24th volume, or to have '
+                                           'stopped at the volume before it')
+
+    def test_a_volume_numbered_from_0_is_not_cut(self):
+        with open(self.NZB, 'rb') as f:
+            body = f.read().replace(b'number="2">f25-2@fixture', b'number="1">f25-1@fixture').replace(
+                b'number="1">f2-1@fixture', b'number="0">f2-0@fixture')
+        got = self.ask(nzb=body)
+        self.assertEqual(got['answer'], 'no', got['facts'])
 
     def test_the_segments_read_are_given_with_the_yes(self):
         got = self.ask()
