@@ -5,6 +5,7 @@ home (no real ssh), with stand-ins for npm, npx, systemd-run and sudo there, and
     python3 -I -m unittest discover -s tools/brain -p 'test_kf_remote_test.py'
 """
 import os
+import shutil
 import subprocess
 import tempfile
 import time
@@ -16,12 +17,14 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 SSH = '''#!/usr/bin/env bash
 while [ $# -gt 0 ]; do case $1 in -*) [ ${#1} -eq 2 ] && shift; shift;; *@*) shift; break;; *) shift;; esac; done
 cmd="$*"; cmd=${cmd//\\/home\\/brain\\//$KF_TEST_VM/}
+unset KF_RUN_LABEL  # ssh sends none of the caller's settings
 echo "$cmd" | head -c 200 >> "$KF_TEST_VM/ssh-asked"; echo >> "$KF_TEST_VM/ssh-asked"
 cd "$KF_TEST_VM" && HOME=$KF_TEST_VM exec bash -c "$cmd"
 '''
-# systemd-run --user --scope [-q] [-p X]... <command>: runs the command, without a scope.
+# systemd-run --user --scope [-q] [-p X]... <command>: runs the command, without a scope; a description given goes to
+# $HOME/scopes, a line each.
 SYSTEMD_RUN = '''#!/usr/bin/env bash
-while [ $# -gt 0 ]; do case $1 in -p) shift 2;; -*) shift;; *) break;; esac; done
+while [ $# -gt 0 ]; do case $1 in -p) shift 2;; --description=*) echo "${1#*=}" >> "$HOME/scopes"; shift;; -*) shift;; *) break;; esac; done
 exec "$@"
 '''
 SUDO = '''#!/usr/bin/env bash
@@ -57,7 +60,7 @@ class StandInVM(unittest.TestCase):
         self.env = dict(os.environ, HOME=self.home, KF_TEST_VM=self.vm, PATH=':'.join([f'{self.home}/bin', *path]),
                         GIT_CONFIG_GLOBAL='/dev/null',
                         **{f'GIT_{who}_{what}': 'test@example.invalid' for who in ('AUTHOR', 'COMMITTER') for what in ('NAME', 'EMAIL')})
-        for name in ('KF_VM_HOST', 'KF_VM_PORT', 'GIT_SSH_COMMAND', 'GIT_SSH'):
+        for name in ('KF_VM_HOST', 'KF_VM_PORT', 'GIT_SSH_COMMAND', 'GIT_SSH', 'KF_RUN_LABEL'):
             self.env.pop(name, None)
         for name, text in (('ssh', SSH), ('systemd-run', SYSTEMD_RUN), ('sudo', SUDO), ('npm', NPM), ('npx', NPX)):
             os.chmod(self.write(f'bin/{name}', text), 0o755)
@@ -87,9 +90,9 @@ class StandInVM(unittest.TestCase):
         self.git('commit', '-q', '-m', message)
         return self.git('rev-parse', 'HEAD')
 
-    def run_there(self, command, rev='HEAD'):
+    def run_there(self, command, rev='HEAD', env=None):
         with tempfile.TemporaryFile('w+') as out, tempfile.TemporaryFile('w+') as err:
-            code = subprocess.run([f'{HERE}/kf-remote-test', rev, '--', command], env=self.env, cwd=self.wt, stdout=out,
+            code = subprocess.run([f'{HERE}/kf-remote-test', rev, '--', command], env={**self.env, **(env or {})}, cwd=self.wt, stdout=out,
                                   stderr=err, stdin=subprocess.DEVNULL, timeout=60).returncode
             out.seek(0), err.seek(0)
             return subprocess.CompletedProcess(command, code, out.read(), err.read())
@@ -200,6 +203,32 @@ class RemoteTest(StandInVM):
         first = line(self.run_there('true'))
         self.assertRegex(first, r'^kf-remote-test: [0-9a-f]{7,} first on \S+ \(kf-remote\.lock\), \d+ threads, packages installed again$')
         self.assertTrue(line(self.run_there('true')).endswith(', packages kept'))
+
+    def state(self):
+        """A copy of kf-remote-test outside /home/brain (the stand-in ssh takes that for the VM's home), for --state."""
+        copy = f'{self.home}/bin/kf-remote-test'
+        shutil.copy(f'{HERE}/kf-remote-test', copy)
+        return copy
+
+    def test_a_labelled_run_says_its_label_in_the_vm(self):
+        """kf-merge's runs say which pull request they merge (KF_RUN_LABEL): in the run's line, its scope there and --state."""
+        run = self.run_there(f'{self.state()} --state', env={'KF_RUN_LABEL': 'merging #12'})
+        self.assertEqual(run.returncode, 0, run.stderr)
+        self.assertRegex(run.stderr, r'(?m)^kf-remote-test: merging #12: [0-9a-f]{7,} first on \S+ \(kf-remote\.lock\), ')
+        state = run.stdout.splitlines()
+        self.assertRegex(state[0], r'^slots=4 vmcpus=\d+ vmload=\S+ vmmem=\d+ hostload=\S+ hostmem=\d+$')
+        self.assertEqual(state[1:], ['kf-remote.lock: merging #12'])
+        with open(f'{self.vm}/scopes') as f:
+            self.assertEqual(f.read(), f'merging #12: {self.state()} --state\n')
+
+    def test_a_run_with_no_label_looks_as_before(self):
+        self.run_there('true', env={'KF_RUN_LABEL': 'merging #12'})
+        run = self.run_there(f'{self.state()} --state')
+        self.assertEqual(run.returncode, 0, run.stderr)
+        self.assertEqual(len(run.stdout.splitlines()), 1, run.stdout)
+        self.assertNotIn('merging', run.stderr)
+        with open(f'{self.vm}/scopes') as f:
+            self.assertEqual(f.read().splitlines(), [f'merging #12: true'])
 
     def test_a_slots_checkout_outlives_a_cleanup_of_the_vms_repo(self):
         """The slot's last commit is reachable from no ref there once its run ends, so a gc of the VM's repo may remove it."""
