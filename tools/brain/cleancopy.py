@@ -100,17 +100,20 @@ SUITE_LOCK = os.path.join(REPO, 'tools', 'brain', 'kf-suite-lock')
 # runs). A test that reads only files the same as at the Lair's commit, and package.json but for its other scripts, takes
 # that commit's kept pass (kf-merge's run on main, kf_results.py) instead of running. A test not named here always runs:
 # check reads the edited files and its script differs, test:integration reads too much to name.
+# What npm ci reads at the root besides package.json: node_modules is made from them.
+NPM_CI = ('package-lock.json', 'npm-shrinkwrap.json', '.npmrc')
 READS = {
     # run-ci.sh, in-namespace.sh and the scenarios; dist, which build makes from src with tsconfig.json; node_modules, which
-    # npm ci makes from package-lock.json; ui/public and package.json, copied into the sandbox; the hashes of src and ui/src
-    'test:a4': (('tests/a4/', 'src/', 'ui/src/', 'ui/public/', 'tsconfig.json', 'package-lock.json'), ('build', 'test:a4')),
+    # npm ci makes from package-lock.json (or npm-shrinkwrap.json, in its place) and .npmrc's settings; ui/public and package.json,
+    # copied into the sandbox; the hashes of src and ui/src. A file that is on neither side compares the same.
+    'test:a4': (('tests/a4/', 'src/', 'ui/src/', 'ui/public/', 'tsconfig.json', *NPM_CI), ('build', 'test:a4')),
     # run-ci.sh, in-namespace.sh, the suites and their worlds; the fixture folders in-namespace.sh copies (not the others, whose
     # READMEs the copy edits); tests/a4's isolation probe; dist and node_modules as above; ui/dist, which build:ui makes from ui/
     # with its own package files, and .gitignore, which Tailwind reads there. The suites run as nobody in the sandbox, which
     # cannot read the folder (test_cleancopy.py's ReadsTest holds this list to what the runners copy).
     'test:integration': (('tests/integration/', 'tests/a4/', *(f'tests/fixtures/{name}/' for name in
                                                               ('archives', 'cinemeta', 'nzbs', 'tmdb', 'anilist', 'anime-lists', 'tvdb')),
-                          'src/', 'ui/', 'tsconfig.json', 'package-lock.json', '.gitignore'), ('build', 'build:ui', 'test:integration')),
+                          'src/', 'ui/', 'tsconfig.json', *NPM_CI, '.gitignore'), ('build', 'build:ui', 'test:integration')),
 }
 # The scripts of package.json that npm ci runs by itself: its list in npm's docs (using-npm/scripts.md), and `dependencies`,
 # which runs once node_modules changed.

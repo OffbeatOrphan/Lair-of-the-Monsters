@@ -311,6 +311,19 @@ class TakenTest(LairCase):
         self.assertEqual(self.ran[-1], [cleancopy.SUITE_LOCK, 'npm run test:integration'], said)
         self.assertIn('npm run test:integration runs here: .gitignore is not the same as at the Lair', said)
 
+    def test_npms_own_files_at_the_root_are_compared_too(self):  # #824's review: npm ci reads them, and the look-back passes a merge
+        self.enterContext(mock.patch.object(cleancopy, 'APP', cleancopy.APP + ('.npmrc', 'npm-shrinkwrap.json')))
+        for test in ('test:a4', 'test:integration'):
+            for name in ('.npmrc', 'npm-shrinkwrap.json'):
+                with self.subTest(test=test, name=name):
+                    cleancopy.TESTS = (test,)
+                    cleancopy.EDITS = cleancopy.EDITS[:3] + ((name, 'legacy', 'strict'),)
+                    self.passed(self.lair_files({name: f'legacy {test}\n'}), test)
+                    self.ran = []
+                    code, said = self.clean_test()
+                    self.assertEqual(self.ran[-1:], [[cleancopy.SUITE_LOCK, f'npm run {test}']], said)
+                    self.assertIn(f'npm run {test} runs here: {name} is not the same as at the Lair', said)
+
     def test_a_failed_test_fails_the_clean_test(self):
         self.enterContext(mock.patch.object(cleancopy, 'run', lambda argv, folder: 3 if 'test:a4' in argv[-1] else 0))
         code, said = self.clean_test()
