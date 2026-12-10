@@ -429,6 +429,50 @@ class ProgramTest(StopCase):
                           'python3 -W ignore tools/kill_old.py')
 
 
+class OtherWaysTest(StopCase):
+    """Ways to stop that are no stopping command: a cgroup's kill file, systemd over D-Bus, a limit, a shell fed a substitution."""
+
+    SCOPE = '/sys/fs/cgroup/user.slice/user-1000.slice/user@1000.service/app.slice/kf-suite-x.scope'
+
+    def test_writing_a_cgroups_kill_or_freeze_file_is_refused(self):
+        self.assertRefused(f'echo 1 > {self.SCOPE}/cgroup.kill', f'echo 1 >{self.SCOPE}/cgroup.freeze', f'echo 1 | tee {self.SCOPE}/cgroup.kill',
+                           f'printf 1 >> {self.SCOPE}/cgroup.kill', 'echo b > /proc/sysrq-trigger', f'sudo tee -a {self.SCOPE}/cgroup.kill <<< 1',
+                           f'dd of={self.SCOPE}/cgroup.kill <<< 1', f"bash -c 'echo 1 > {self.SCOPE}/cgroup.kill'")
+        self.assertPasses(f'cat {self.SCOPE}/cgroup.freeze', f'cat {self.SCOPE}/cgroup.procs', f'grep . {self.SCOPE}/cgroup.events')
+
+    def test_stopping_units_over_dbus_is_refused(self):
+        self.assertRefused('busctl --user call org.freedesktop.systemd1 /org/freedesktop/systemd1 org.freedesktop.systemd1.Manager '
+                           'KillUnit ssi kf-suite-x.scope all 9',
+                           'busctl --user call org.freedesktop.systemd1 /org/freedesktop/systemd1 org.freedesktop.systemd1.Manager '
+                           'StopUnit ss kf-merge.service replace',
+                           'gdbus call --session --dest org.freedesktop.systemd1 --object-path /org/freedesktop/systemd1 '
+                           '--method org.freedesktop.systemd1.Manager.StopUnit kf-merge.service replace',
+                           'dbus-send --session --dest=org.freedesktop.systemd1 /org/freedesktop/systemd1 '
+                           'org.freedesktop.systemd1.Manager.KillUnit string:x.scope string:all int32:9',
+                           'busctl --user call org.freedesktop.systemd1 /org/freedesktop/systemd1 org.freedesktop.systemd1.Manager '
+                           'StartUnit ss exit.target replace',
+                           'busctl call org.freedesktop.login1 /org/freedesktop/login1 org.freedesktop.login1.Manager TerminateUser u 1000',
+                           'busctl --user call org.freedesktop.systemd1 /org/freedesktop/systemd1/unit/x_2escope '
+                           'org.freedesktop.systemd1.Unit Kill si all 9')
+        self.assertPasses('busctl --user list', 'busctl --user tree org.freedesktop.systemd1',
+                          'busctl --user call org.freedesktop.systemd1 /org/freedesktop/systemd1 org.freedesktop.systemd1.Manager '
+                          'ListUnits', 'busctl --user introspect org.freedesktop.systemd1 /org/freedesktop/systemd1')
+
+    def test_a_cpu_limit_on_another_process_is_refused(self):
+        own = self.child().pid
+        self.assertRefused('prlimit --pid 1 --cpu=0', 'prlimit -p 1 --cpu=0:0', 'prlimit --cpu=0 --pid=1')
+        self.assertPasses('prlimit --pid 1', f'prlimit --pid {own} --cpu=0', 'prlimit --nofile=4096 ls')
+
+    def test_a_shell_fed_a_substitution_that_names_a_stop_is_refused(self):
+        self.assertRefused('bash -c "$(echo pkill node)"', 'source <(echo pkill node)', '. <(echo pkill node)',
+                           'bash <(echo pkill node)', 'sh -c "$(printf "kill %s" 1)"', 'source /dev/stdin <<< "pkill node"')
+        self.assertPasses('source <(kubectl completion bash)', 'bash -c "$(cat setup.sh)"', 'source ~/.bashrc')
+
+    def test_an_alias_for_a_stop_is_refused(self):
+        self.assertRefused('alias k=pkill', "alias k='kill -9 1'", 'alias ll=ls k=killall')
+        self.assertPasses("alias ll='ls -l'", 'alias')
+
+
 class TrapTest(StopCase):
     def test_the_text_a_trap_runs_is_judged(self):
         self.assertRefused("trap 'pkill -f vitest' EXIT", 'trap "kill $(pgrep node)" INT TERM')

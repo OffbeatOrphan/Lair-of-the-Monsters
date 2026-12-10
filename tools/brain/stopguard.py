@@ -110,6 +110,11 @@ NO_STDIN = {'--test', '--version', '--help', '-V', '-h'}  # a program with no fi
 STDIN_FILES = {'-', '/dev/stdin', '/dev/fd/0', '/proc/self/fd/0'}
 AWKS = {'awk', 'gawk', 'mawk', 'nawk'}  # their first word that is no option is the program
 AWK_VALUES = set('-v -F -f -i -l -E -e --assign --field-separator --file --include --load --exec --source'.split())
+KILL_FILES = {'cgroup.kill', 'cgroup.freeze', 'sysrq-trigger'}  # writing them stops every process of a cgroup, or the machine
+WRITERS = {'tee', 'dd', 'cp', 'install', 'sponge', 'truncate', 'mv', 'ln'}  # what writes a file named in its words
+DBUS = {'busctl', 'gdbus', 'dbus-send', 'qdbus', 'qdbus6', 'dbus'}
+DBUS_STOPS = re.compile(r'(?:^|\.)(?:Stop|Kill|Restart|TryRestart|ReloadOrRestart|ReloadOrTryRestart|Freeze|QueueSignal|Enqueue|Exit'
+                        r'|Reboot|PowerOff|Halt|KExec|SoftReboot|SwitchRoot|Suspend|Hibernate|HybridSleep|Sleep|Terminate)\w*$')
 DEBUGGERS = {'gdb', 'lldb'}  # what they run is in their own words (`-ex 'call kill(...)'`)
 KILL_CODE = re.compile(r'(?<![A-Za-z0-9])(?:kill\w*|pkill|killall5?|send_signal|terminate|pidfd_send_signal'
                        r'|SIG(?:TERM|KILL|INT|HUP|QUIT|STOP|ABRT))\b', re.I)  # `posix_kill`, `pthread_kill` too
@@ -255,6 +260,8 @@ class Stop:
         if head and appguard.BLIND.search(head[0]) and may_stop(whole):
             return REFUSE  # a command only known when it runs, on a line that may stop something
         heredocs = [h.body for h in command.heredocs] + here_strings(written)  # what it reads on stdin, as written
+        if any(os.path.basename(self.app.expand(to)) in KILL_FILES for to in written_to(written)):
+            return REFUSE  # `echo 1 > .../cgroup.kill`: every process in that cgroup
         for at in hidden(wrappers):  # `time -p pkill x`: a stop a wrapper's option the guard misreads would hide
             refused = self.words([self.app.expand(appguard.unquote(w), unknown) for w in without_redirects(written[at:])], cwd, whole, heredocs)
             if refused:
@@ -293,8 +300,11 @@ class Stop:
                     if refused:
                         return refused
             return None
-        if name in appguard.SHELLS:
-            kind, given = appguard.shell_input([name, *words[1:]])
+        if name in appguard.SOURCES:
+            kind, given = appguard.shell_input([name, *words[1:]]) if name in appguard.SHELLS else ('file', (words[1:] or [''])[0])
+            if kind in ('text', 'file') and given and re.match(r'<\(|.*(?:\$\(|`)', given, re.S) and may_stop(given):
+                return REFUSE  # what it runs is what a command that names a stop prints: `bash -c "$(echo pkill x)"`, `source <(...)`
+            kind = 'stdin' if kind == 'file' and given in STDIN_FILES else kind
             if kind == 'text' and given:
                 return self.line(given, cwd, whole)
             for text in heredocs if kind == 'stdin' else []:
@@ -306,6 +316,19 @@ class Stop:
             return None
         if name in REMOTES:
             return self.remote(name, words[1:], cwd, whole, heredocs)
+        if name in WRITERS and any(os.path.basename(w.partition('=')[2] if w.startswith('of=') else w) in KILL_FILES for w in words[1:]):
+            return REFUSE  # `tee .../cgroup.kill`: every process in that cgroup
+        if name in DBUS and (any(DBUS_STOPS.search(w) for w in words[1:]) or any(re.match(r'(?:.*\.)?Start', w) for w in words[1:])
+                             and any(re.sub(r'\.target$', '', w) in ALL_TARGETS for w in words[1:])):
+            return REFUSE  # systemd or logind told to stop a unit, a session or the machine
+        if name == 'prlimit':
+            return self.prlimit(words[1:])
+        if name == 'alias':
+            for value in [w.partition('=')[2] for w in words[1:] if '=' in w]:
+                refused = self.line(value, cwd, whole)
+                if refused:
+                    return refused
+            return None
         if re.sub(r'[\d.]+$', '', name) in appguard.PROGRAMS or name in DEBUGGERS:
             code, stdin = program_code(name, words[1:])
             code += heredocs if stdin else []
@@ -423,6 +446,15 @@ class Stop:
                 return REFUSE
         return None
 
+    def prlimit(self, args):
+        """`prlimit --pid <pid> --cpu=0`: a limit set on a running process can stop it, so it is judged as a kill of it."""
+        pids = [v for o, v in zip(args, args[1:]) if o in ('-p', '--pid')]
+        pids += [a.partition('=')[2] if a.startswith('--') else a[2:] for a in args if re.match(r'--pid=|-p.', a)]
+        sets = any(re.match(r'--(?!pid\b|output\b)[\w-]+=|-[cdefilmnqrstuvxy]\S', a) for a in args)
+        if not pids or not sets:
+            return None
+        return None if all(re.fullmatch(r'\d+', p) and self.own.is_own(int(p)) for p in pids) else REFUSE
+
     def kill(self, args):
         """`kill <args>`: refused unless every PID it names is the session's own."""
         named = kill_targets(args)
@@ -463,7 +495,8 @@ def claude_process(pid, proc='/proc'):
     return None
 
 
-JUDGED = {'kill', 'fuser', 'systemctl', 'herdr', 'loginctl', 'init', 'trap', *REMOTES}  # with BY_NAME and the sets above
+JUDGED = {'kill', 'fuser', 'systemctl', 'herdr', 'loginctl', 'init', 'trap', 'prlimit', 'alias', 'source', '.', *REMOTES, *DBUS, *WRITERS,
+          *DEBUGGERS}  # with BY_NAME and the sets above
 
 
 def judged(word):
@@ -558,6 +591,16 @@ def program_code(name, args):
     if file and file.startswith('<('):
         return code + [file], False
     return code, not given and (file is None or file in STDIN_FILES)
+
+
+def written_to(written):
+    """The files a command's redirects write to (`> f`, `>>f`, `&> f`), as written."""
+    out = []
+    for at, word in enumerate(written):
+        redirect = appguard.REDIRECT.fullmatch(word)
+        if redirect and '>' in redirect[1] and not redirect[1].endswith('&'):
+            out.append(appguard.unquote(redirect[2] or (written[at + 1] if at + 1 < len(written) else '')))
+    return out
 
 
 def here_strings(written):
