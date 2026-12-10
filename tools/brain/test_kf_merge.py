@@ -26,9 +26,11 @@ elif args[0] == 'api' and '/pulls/12/files' in args[-1]:
 else:
     sys.exit(f'gh stand-in: {args}')
 '''
-# `npm run <test>` fails where the commit holds a file red-<test>; $HOME/during runs while the tests do.
+# `npm run <test>` fails where the commit holds a file red-<test>; $HOME/during runs while the tests do. `npm ci` installs
+# node_modules from the folder's package-lock.json (its copy, as npm's own node_modules/.package-lock.json).
 NPM = '''#!/bin/sh
 echo "$(git rev-parse HEAD) $*" >> "$HOME/npm.log"
+[ "$1" != ci ] || { rm -rf node_modules; mkdir node_modules; cp package-lock.json node_modules/.package-lock.json 2>/dev/null; }
 [ "$1" = run ] || exit 0
 [ ! -f "$HOME/during" ] || [ "$2" != test:a4 ] || sh "$HOME/during" || exit 9
 [ ! -f "red-$(echo "$2" | tr : -)" ] || { echo "not ok 3 - $2 broke"; exit 1; }
@@ -58,6 +60,8 @@ class MergeTest(unittest.TestCase):
         self.git('init', '-q', '--bare', '-b', 'main', self.github, cwd=self.home)
         self.git('init', '-q', '-b', 'main', self.repo, cwd=self.home)
         self.git('remote', 'add', 'origin', self.github)
+        with open(f'{self.repo}/.gitignore', 'w') as f:
+            f.write('node_modules/\nui/node_modules/\n')  # as the app's
         self.main = self.commit('app.txt')
         self.git('push', '-q', 'origin', 'main')
         self.git('switch', '-q', '-c', 'fix-9')
@@ -244,6 +248,31 @@ class MergeTest(unittest.TestCase):
         for test in TESTS:
             self.assertIn(f'npm {test} passed on ', self.out)
         self.assertIn(f'PR #12 MERGED at {now[:7]}', self.out)
+
+    def test_a_local_pass_with_older_packages_than_the_commits_is_run_again(self):  # #773's review, spec 1
+        """A builder merges main's newer lock file into the branch but keeps the packages installed from the older one; a
+        pass run in that folder is kept, yet the merge with the same files still installs its packages and tests."""
+        for lock in ('{"lock": "old"}', '{"lock": "new"}'):
+            self.git('switch', '-q', 'main')
+            self.main = self.commit('package-lock.json', lock + '\n')
+            self.git('push', '-q', 'origin', 'main')
+            self.git('switch', '-q', 'fix-9')
+            self.git('merge', '-q', '--no-edit', 'main')
+            if lock == '{"lock": "old"}':
+                subprocess.run(['npm', 'ci'], cwd=self.repo, env=self.env, check=True)  # the stand-in: node_modules from the older lock
+        self.head = self.push_pr('lamp.txt')
+        with open(f'{self.repo}/node_modules/.package-lock.json') as f:
+            self.assertEqual(f.read(), '{"lock": "old"}\n')
+        done = subprocess.run([f'{HERE}/kf-suite-lock', 'npm run check'], cwd=self.repo, env=self.env, capture_output=True, text=True, timeout=60)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        again = subprocess.run([f'{HERE}/kf-suite-lock', 'npm run check'], cwd=self.repo, env=self.env, capture_output=True, text=True, timeout=60)
+        self.assertIn('npm run check passed on', again.stderr + again.stdout)  # it was kept: the builder's own run reads it
+        os.remove(f'{self.home}/npm.log')
+        self.assertEqual(self.merge(), 0, self.out)
+        now = self.on_github()
+        self.assertEqual(self.git('rev-parse', f'{now}^{{tree}}'), self.git('rev-parse', 'HEAD^{tree}'))  # the same files
+        self.assertEqual(self.ran_tests(), TESTS)
+        self.assertEqual(sorted(what for sha, what in self.ran() if what == 'ci'), ['ci'] * 3)
 
     def test_its_integration_run_is_split_with_the_test_machine(self):  # #795
         # A free test machine that passes all it runs, its calls written to remote-asked.

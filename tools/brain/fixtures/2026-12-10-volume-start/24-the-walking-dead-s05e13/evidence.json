@@ -1,0 +1,101 @@
+{
+ "format": 1,
+ "check": "2026-12-10T132524Z-full-check",
+ "kind": "full check",
+ "title": [
+  "series",
+  "tt1520211:5:13",
+  "The Walking Dead S05E13",
+  "popular-episode",
+  "2015-03-08"
+ ],
+ "label": "The Walking Dead S05E13",
+ "id": "tt1520211:5:13",
+ "kept_because": "regeneration",
+ "outcome": {
+  "label": "The Walking Dead S05E13",
+  "id": "tt1520211:5:13",
+  "kind": "popular-episode",
+  "sources": 49,
+  "release": "The.Walking.Dead.S05E13.Forget.1080p.TrueHD.7.1.AVC.REMUX-FraMeSToR",
+  "video": true,
+  "checked": [
+   {
+    "release": "The.Walking.Dead.S05E13.Forget.1080p.BluRay.REMUX.AVC.TrueHD.7.1-NOGRP",
+    "ok": true,
+    "status": "verified_stored"
+   },
+   {
+    "release": "The.Walking.Dead.S05E13.Forget.1080p.TrueHD.7.1.AVC.REMUX-FraMeSToR",
+    "ok": true,
+    "status": "verified_stored"
+   },
+   {
+    "release": "The.Walking.Dead.S05E13.Forget.1080p.TrueHD.7.1.AVC.REMUX-FraMeSToR",
+    "ok": true,
+    "status": "verified_stored"
+   },
+   {
+    "release": "The Walking Dead S05E13 Forget 1080p TrueHD 7 1 AVC REMUX-FraMeSToR",
+    "ok": true,
+    "status": "verified_stored"
+   }
+  ],
+  "regenerations": 1,
+  "check_misses": [
+   {
+    "release": "The.Walking.Dead.S05E13.Forget.1080p.BluRay.REMUX.AVC.TrueHD.7.1-NOGRP",
+    "reason": "AltMount could not process the Source: {\"error\":{\"code\":\"INTERNAL_SERVER_ERROR\",\"details\":\"\",\"message\":\"failed to iterate RAR archive \\\"2198a6ba41f3ef3f27ecdd873ca27899.part01.rar\\\": rardecode: RAR si"
+   }
+  ],
+  "start_s": 13.26,
+  "title_to_video": 16.25,
+  "slow": false,
+  "allowed_word": null,
+  "role": null,
+  "waited": null,
+  "watch": {
+   "watched_s": 120,
+   "after_skip_s": 30,
+   "freeze": null,
+   "wall_s": 150.0,
+   "planned_s": 150,
+   "stopped_late": false
+  },
+  "outcome": "played",
+  "why": ""
+ },
+ "t_start": "2026-12-10T14:12:31.088Z",
+ "t_end": "2026-12-10T14:15:22.345Z",
+ "commit": "ea68ca0287d44f5a3fd77ddf67a878b81f9657e3",
+ "head": "ea68ca0287d44f5a3fd77ddf67a878b81f9657e3",
+ "dirty": false,
+ "altmount": {
+  "image": "ghcr.io/kipsilabs/altmount:v0.4.0@sha256:2cf1660dcd19a453608a5111edb9dcbe3f7071c4f2d8b018bc3c685f9e89bcf3",
+  "id": "sha256:2cf1660dcd19a453608a5111edb9dcbe3f7071c4f2d8b018bc3c685f9e89bcf3"
+ },
+ "dev_switch": {
+  "setting": true,
+  "step_lines": 73,
+  "of": 73
+ },
+ "failed_sources": [
+  {
+   "release": "The.Walking.Dead.S05E13.Forget.1080p.BluRay.REMUX.AVC.TrueHD.7.1-NOGRP",
+   "failed": "import",
+   "status": null,
+   "nzb": "nzbs/The.Walking.Dead.S05E13.Forget.1080p.BluRay.REMUX.AVC.TrueHD.7.1-NOGRP.nzb"
+  }
+ ],
+ "altmount_nzbs": [
+  {
+   "from": "/config/.nzbs/failed/kaijuflow/The.Walking.Dead.S05E13.Forget.1080p.BluRay.REMUX.AVC.TrueHD.7.1-NOGRP.nzb",
+   "nzb": "nzbs/altmount/The.Walking.Dead.S05E13.Forget.1080p.BluRay.REMUX.AVC.TrueHD.7.1-NOGRP.nzb"
+  }
+ ],
+ "answers": {
+  "list": "answers",
+  "kept": 12,
+  "not_stored": []
+ }
+}

@@ -6,12 +6,12 @@
 #                                                    a diagnosing agent's probe: <folder>'s files go into a throwaway
 #                                                    commit on top of <commit>, as probe/, and <command> runs in probe/
 #                                                    there (so `node --import tsx` and the repo's code are at hand)
-# Each runs through kf-remote-test (one of the VM's three slots; it waits for a free one). The output streams here and is
+# Each runs through kf-remote-test (one of the VM's five slots; it waits for a free one). The output streams here and is
 # kept in ~/kaijuflow-notes/long-tests/<UTC time>-<name>-<sha>.log (KF_LONG_TESTS_DIR), whose path is said first and last.
 # The exit code is kf-remote-test's: the test's own, 75 when the test machine is off (nothing ran: a long test is not run
-# on this laptop by itself), 255 when the connection was lost. 2: a wrong call.
+# on the Dell by itself), 255 when the connection was lost. 2: a wrong call.
 # A long test that needs a real key (an indexer, a provider, TMDB, the everyday Codename: Kaiju) is not one of these: it
-# stays on this laptop (docs/agents/long-tests.md).
+# stays on the Dell (docs/agents/long-tests.md).
 # The probe's commit is made without touching any branch, index or file here (git's own objects only); it goes to the
 # VM, never to GitHub.
 # The whole script is one block, read before it runs: an edit of this file during a run of hours cannot change it.

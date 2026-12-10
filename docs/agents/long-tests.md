@@ -1,6 +1,6 @@
 # Long tests
 
-A long test (`tests/long/<name>.test.ts`) runs for hours, so it runs on the test machine, never in `npm run check` or on this laptop by itself (#773
+A long test (`tests/long/<name>.test.ts`) runs for hours, so it runs on the test machine, never in `npm run check` or on the Dell by itself (#773
 point 6, #798): `tools/brain/kf-long-test <name> <commit>` runs `tests/long/<name>.test.ts` of that commit there
 through `kf-remote-test`, and its output streams back here and is kept in `~/kaijuflow-notes/long-tests/`.
 `kf-long-test` with no arguments lists them. Each needs no real key: fakes on loopback only.
@@ -14,7 +14,7 @@ minutes at film speed against a fake AltMount) runs there too: `kf-long-test --p
 puts the folder's files into a throwaway commit on top of `<commit>`, as `probe/`, and runs the command in `probe/`.
 Only its output comes back: a probe that writes files prints what matters.
 
-## What stays on this laptop, and why
+## What stays on the Dell, and why
 
 Each of these needs a real key or the everyday Codename: Kaiju, which the test machine does not hold:
 

@@ -1141,6 +1141,110 @@ def rar_part_names_out_of_posting_order(evidence, failure):
     return YES, facts
 
 
+# --------------------------------------------------------------------------- a RAR volume listed without its start (#287)
+#
+# Every RAR volume starts with the RAR signature, in its first article. rardecode checks it on each volume it opens
+# (readerVolume.init -> findSig), and AltMount names the set by its first file whichever volume failed: 'failed to
+# iterate RAR archive "<first>.part01.rar": rardecode: RAR signature not found'. An NZB that lists a volume without its
+# article 1 (an indexer's NZB cut short while the post went up: The Walking Dead S05E13's NOGRP lists 25 files of 51,
+# the last, part24.rar, from article 2) hands AltMount a volume that starts in its middle.
+
+NO_SIGNATURE = 'rardecode: RAR signature not found'
+RAR_VOLUME = re.compile(r'\.(?:part(\d+)\.rar|rar|r(\d{2,3}))$', re.I)
+ARTICLES = re.compile(r'\((\d+)/(\d+)\)\s*$')  # a subject's yEnc counter: (1/293), the file's article count
+RAR_SIGNATURES = ('526172211a070100', '526172211a0700')  # RAR5's 'Rar!\x1a\x07\x01\x00', RAR4's 'Rar!\x1a\x07\x00'
+FAILED_SET = re.compile(r'failed to iterate RAR archive \\?"([^"\\]+)\\?"')  # the set's first file, as AltMount names it
+# AltMount's RAR header pass: each distinct segment it read is kept (evicted ones counted apart), and opening a volume
+# reads that volume's own first listed article (internal/importer/filesystem/segment_cache.go, v0.4.0)
+HEADER_PASS = re.compile(r'msg="Import segment cache" component=rar-processor .*?\bevictions=(\d+) entries=(\d+)')
+Volume = collections.namedtuple('Volume', 'order name first listed articles mid')
+
+
+def _set_name(name):
+    """A RAR volume's name less its volume suffix: the name its set's volumes share."""
+    return RAR_VOLUME.sub('', name)
+
+
+def _rar_volumes(body, set_name=None):
+    """The NZB's RAR volumes (of the set `set_name`, when given) in the order rardecode opens them (.partN.rar by N, else
+    .rar then .r00, .r01, ...), as Volumes: `first` the lowest article number it lists, `articles` the count its
+    subject's yEnc counter names (or None), `mid` the first listed article's message-id."""
+    out = []
+    for i, (subject, name, segs) in enumerate(nzb_entries(body)):
+        m = RAR_VOLUME.search(name)
+        if not m or not segs or (set_name is not None and _set_name(name) != set_name):
+            continue
+        order = int(m.group(1)) if m.group(1) else (int(m.group(2)) + 1 if m.group(2) else 0)
+        count = ARTICLES.search(subject)
+        out.append(Volume((order, i), name, segs[0][0], len(segs), int(count.group(2)) if count else None, segs[0][2]))
+    return sorted(out)
+
+
+def _articles_listed(v):
+    """'20 of its 293 articles': how many of a volume's articles the NZB lists."""
+    return f'{v.listed} of its {v.articles} articles' if v.articles else f'{v.listed} articles'
+
+
+def _posted_count(body):
+    """(files the NZB lists, the post's file count its [n/total] subjects name, or None)."""
+    entries = nzb_entries(body)
+    totals = [int(m.group(2)) for m in (POSTED.match(s) for s, _, _ in entries) if m]
+    return len(entries), (max(totals) if totals else None)
+
+
+def _signature_stop(evidence, failure):
+    """(answer, facts, (the failed set's RAR volumes, the NZB's bytes) or None): the volumes only once AltMount stopped
+    this Source's import at 'RAR signature not found', by its line that names the Source's own NZB (an obfuscated set's
+    other lines name only its hashed files)."""
+    release = failure.get('release')
+    own = (re.escape(release) + r'\.nzb error=.*?' + re.escape(NO_SIGNATURE)) if release else ''
+    said, facts = _altmount_said(evidence, failure, own, f"rardecode's 'RAR signature not found' for {release}.nzb")
+    if said != YES:
+        return said, facts, None
+    body = evidence.nzb(release)
+    if body is None:
+        return CANT, facts + [f'no NZB of {release} was kept, so its volumes are unknown'], None
+    named = FAILED_SET.search(facts[0])
+    volumes = _rar_volumes(body, _set_name(named.group(1)) if named else None)
+    if not volumes:
+        return CANT, facts + [f'the NZB of {release} lists no volume of the RAR set AltMount stopped'], None
+    return YES, facts, (volumes, body)
+
+
+def _header_pass_read(evidence, release):
+    """How many distinct segments AltMount's last RAR header pass for the Source read, or None when its log gives none."""
+    counts = [m for m in map(HEADER_PASS.search, altmount_lines(evidence, release) or []) if m]
+    return int(counts[-1].group(1)) + int(counts[-1].group(2)) if counts else None
+
+
+@clue('rar-volume-start-unlisted', "Did AltMount stop the Source's RAR set at 'RAR signature not found' after reading "
+      "enough to reach a volume its NZB lists without the volume's first article, where its signature is?")
+def rar_volume_start_unlisted(evidence, failure):
+    said, facts, stopped = _signature_stop(evidence, failure)
+    if stopped is None:
+        return said, facts
+    volumes, body = stopped
+    cut = [v for v in volumes if v.first != 1]
+    if not cut:
+        return NO, facts + [f'the NZB lists each of the {len(volumes)} RAR volumes from article 1']
+    facts.append(f"{len(cut)} of the {len(volumes)} RAR volumes the NZB lists {'lacks its' if len(cut) == 1 else 'lack their'} "
+                 'article 1:')
+    facts += [f'{v.name}: listed from article {v.first}, {_articles_listed(v)}' for v in cut[:4]]
+    listed, posted = _posted_count(body)
+    if posted and posted > listed:
+        facts.append(f'the NZB lists {listed} files of the {posted} its subjects number')
+    place = volumes.index(cut[0]) + 1  # rardecode stops at the first volume it cannot open
+    read = _header_pass_read(evidence, failure['release'])
+    if read is None:
+        return CANT, facts + ["AltMount's log gives no segment count for its RAR header pass, so how far it walked is "
+                              'unknown']
+    if read < place:
+        return NO, facts + [f"AltMount's RAR header pass read {read} segments, too few to have opened {cut[0].name}, "
+                            f'the {_ordinal(place)} volume']
+    return YES, facts + [f"AltMount's RAR header pass read {read} segments, enough to have opened {cut[0].name}, the "
+                         f'{_ordinal(place)} volume']
+
+
 # --------------------------------------------------------------------------- live read-only Clues (#284)
 #
 # A live Clue asks the provider, read-only, about the Source's NZB: `(evidence, failure, usenet) -> (answer, facts)`,
@@ -1277,6 +1381,35 @@ def segment_crc_bad(evidence, failure, usenet):
     if damaged:
         return YES, facts
     return (NO if read == len(picks) else CANT), facts
+
+
+@live_clue('rar-volume-start-unsigned', "Is the first RAR volume of the Source that starts without the RAR signature, "
+           "read from the first article its NZB lists, one listed without its article 1 (AltMount having stopped the "
+           "set at 'RAR signature not found')?")
+def rar_volume_start_unsigned(evidence, failure, usenet):
+    said, facts, stopped = _signature_stop(evidence, failure)
+    if stopped is None:
+        return said, facts
+    volumes, _ = stopped
+    facts.append('BODY of the first listed article of the RAR volumes in the order they are opened, until one starts '
+                 'without a signature; its first bytes read, the rest dropped')
+    for before, v in enumerate(volumes):
+        start = usenet.start(v.mid)
+        if start.get('code') != 222:
+            return CANT, facts + [f"{v.name} article {v.first}: answer {start.get('code')}, not read; the {before} "
+                                  'volumes before it start with a signature']
+        head = start.get('head') or ''
+        if len(head) < len(RAR_SIGNATURES[0]):
+            return CANT, facts + [f'{v.name} article {v.first}: {len(head) // 2} bytes, too few to hold a RAR signature']
+        if head.startswith(RAR_SIGNATURES):
+            continue
+        if v.first == 1:  # rardecode stopped at a volume the NZB lists whole: another cause (a self-extracting stub too)
+            return NO, facts + [f'{v.name}, read from its article 1: starts {head[:16]}, no RAR signature at its start, '
+                                'and the NZB lists it whole']
+        return YES, facts + [f"{v.name}, read from article {v.first} (byte {start['begin']} of the volume): starts "
+                             f'{head[:16]}, no RAR signature',
+                             f'the {before} volumes before it start with one' if before else 'it is the first volume']
+    return NO, facts + [f'each of the {len(volumes)} RAR volumes starts with a RAR signature']
 
 
 # --------------------------------------------------------------------------- live indexer Clues (#287)

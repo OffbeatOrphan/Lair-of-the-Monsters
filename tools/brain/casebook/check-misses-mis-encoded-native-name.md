@@ -61,3 +61,4 @@ Workaround: a wrong title whose played release fits the drawn title by a Latin n
 - 2026-12-09: its sign moved from `stream_end ok` (the Case log's fingerprint) to `first_byte ok`: since #778 a play-level failure's step leaves out stream lines that ended well.
 - 2026-12-09: fixed by #776 (the check's title rule reads mis-decoded spellings), awaiting proof.
 - 2026-12-09: proved fixed by the Drill-down 2026-12-09T204100Z-drill-down: Kuruluş Osman S06E30 played with no failure (evidence/01-kurulu-osman-s06e30). (Drill-down, #272)
+- 2026-12-10: proved fixed by the Drill-down 2026-12-10T132420Z-drill-down: Kuruluş Osman S06E30 played with no failure (evidence/01-kurulu-osman-s06e30). (Drill-down, #272)

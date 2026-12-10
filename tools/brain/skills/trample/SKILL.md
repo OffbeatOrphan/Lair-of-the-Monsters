@@ -10,7 +10,7 @@ The owner typed this (GLOSSARY.md, "Trample"; #840). They are not a developer an
 
 Which word came after it:
 
-- **Nothing.** Run `kf-merge trample`. Off, it turns trample on: say that from now on finished work waits in a line, and that `/trample go` tests and merges it. On, it prints the line and every test slot on both machines (the test machine's five, this computer's three): pass all of it on, the slots as a short list ("test machine slot 1: checking #812's merge, 4 minutes so far"), nothing left out.
+- **Nothing.** Run `kf-merge trample`. Off, it turns trample on: say that from now on finished work waits in a line, and that `/trample go` tests and merges it. On, it prints the line and every test slot on both machines (as many as each has; it says how many): pass all of it on, the slots as a short list ("test machine slot 1: checking #812's merge, 4 minutes so far"), nothing left out.
 - **`go`.** Run `kf-merge trample go` in the background (Bash's `run_in_background`: it takes as long as the slowest test), and say that the line is being tested on the test machine. When it ends, tell the owner which changes were merged, which were left out and why in a sentence each (the log it names says more), and what still waits. `Trample stopped` means the test machine or GitHub did not answer: nothing behind it was merged, and the line still waits; say so.
 - **`off`.** Run `kf-merge trample off` in the background: it turns trample off at once and then merges what waited the usual way, one at a time (after a `go` that is running ends). Tell the owner each result as above.
 - **`silent`** or **`stomp`.** Run `kf-merge trample silent` (no more pop-ups; the sidebar line stays) or `kf-merge trample stomp` (pop-ups again), and say which is now so.

@@ -137,10 +137,10 @@ class SuiteLock(unittest.TestCase):
         return subprocess.run(['git', *argv], cwd=self.wt, env=self.env, check=True, capture_output=True,
                               text=True).stdout.strip()
 
-    def lock(self, command, env=None):
+    def lock(self, command, env=None, cwd=None):
         """The run, its output through files: the lock's sampler leaves a `sleep` holding a pipe for a while."""
         with tempfile.TemporaryFile('w+') as out, tempfile.TemporaryFile('w+') as err:
-            code = subprocess.run([f'{HERE}/kf-suite-lock', command], env={**self.env, **(env or {})}, cwd=self.wt, stdout=out,
+            code = subprocess.run([f'{HERE}/kf-suite-lock', command], env={**self.env, **(env or {})}, cwd=cwd or self.wt, stdout=out,
                                   stderr=err, timeout=90).returncode  # a run that waits forever fails
             out.seek(0), err.seek(0)
             return subprocess.CompletedProcess(command, code, out.read(), err.read())
@@ -429,6 +429,21 @@ class SuiteLock(unittest.TestCase):
                 self.ran(command)
         kept = f'{self.home}/.local/share/kf-run/results'
         self.assertEqual(os.listdir(kept) if os.path.exists(kept) else [], [])
+
+    def test_a_run_started_below_the_repos_top_folder_is_neither_kept_nor_read_nor_sent_away(self):  # #773's review, spec 3
+        """The test machine runs a command at the repo's top folder, and a kept answer is keyed by the files and the
+        command only: `npm run check` in ui/ runs ui/'s own script, so it runs here and nothing of it is kept or read."""
+        self.write('code/wt/ui/package.json', '{"scripts": {"check": "echo ran here: ui check"}}')
+        self.new_files('ui.txt')
+        for _ in range(2):
+            run = self.lock('npm run check', {'KF_RESULTS': '1'}, cwd=f'{self.wt}/ui')
+            self.assertIn('ran here: ui check', run.stdout)
+            self.assertEqual(self.asked(), [])
+            self.assertNotEqual(self.log()[-1][1], 'read')
+        kept = f'{self.home}/.local/share/kf-run/results'
+        self.assertEqual([n for n in os.listdir(kept) if not n.startswith('.')] if os.path.exists(kept) else [], [])
+        self.ran()  # at the top folder: the root's own script, sent away and kept
+        self.read()
 
     # A killed lock (#821): its run is stopped, waited for and logged, not left running unwatched in its slot.
 

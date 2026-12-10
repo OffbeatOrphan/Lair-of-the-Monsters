@@ -76,6 +76,8 @@ class TrampleTest(unittest.TestCase):
         self.git('init', '-q', '--bare', '-b', 'main', self.github, cwd=self.home)
         self.git('init', '-q', '-b', 'main', self.repo, cwd=self.home)
         self.git('remote', 'add', 'origin', self.github)
+        with open(f'{self.repo}/.gitignore', 'w') as f:
+            f.write('node_modules/\nui/node_modules/\n')  # as the app's: kf-merge marks its installs there
         self.main = self.commit('app.txt')
         self.git('push', '-q', 'origin', 'main')
         self.prs = {}
@@ -214,6 +216,51 @@ class TrampleTest(unittest.TestCase):
         self.assertEqual(self.kf_merge('trample'), 0, self.out)
         self.assertIn('(empty)', self.out)
         self.assertEqual(len(self.git('worktree', 'list').splitlines()), 1)  # its folder is gone again
+
+    def test_each_machines_slots_are_the_ones_its_own_tool_names(self):  # #773's review, standards 5
+        """Trample asks kf-suite-lock and kf-remote-test (beside it) for their slots, never reads them out of their text."""
+        named = {}
+        for tool in ('kf-suite-lock', 'kf-remote-test'):
+            done = subprocess.run([f'{HERE}/{tool}', '--slot-names'], env=self.env, capture_output=True, text=True, timeout=30)
+            self.assertEqual(done.returncode, 0, done.stderr)
+            named[tool] = done.stdout.split()
+            self.assertTrue(named[tool] and all(n.endswith('.lock') for n in named[tool]), named[tool])
+        self.assertFalse(os.path.exists(f'{self.home}/.ssh'))  # the test machine's names are known without asking it
+        self.line_up(12)
+        self.assertEqual(self.kf_merge('trample'), 0, self.out)
+        self.assertIn(f"This computer (the Dell), {len(named['kf-suite-lock'])} slots:", self.out)
+        import sys
+        sys.path.insert(0, HERE)
+        import kf_trample
+        self.assertEqual(kf_trample.remote_slots(), len(named['kf-remote-test']))
+
+    def test_a_change_whose_tests_never_ran_is_not_a_pass(self):  # #773's review, standards 8
+        """Each test of #13 is cancelled once #12's failed: #13 has no answer, and that is no pass."""
+        import sys
+        from unittest import mock
+        sys.path.insert(0, HERE)
+        import kf_merge
+        import kf_trample
+        with mock.patch.object(kf_trample, 'tested', return_value=(False, 'npm run check failed')), \
+                mock.patch.object(kf_trample, 'remote_slots', return_value=1), \
+                mock.patch.object(kf_trample, 'write_go'), \
+                mock.patch.object(kf_merge, 'tests_for', return_value=('check',)):
+            result = kf_trample.test_all([(12, 'h12', 'main', 'm12'), (13, 'h13', 'm12', 'm13')], self.repo)
+        self.assertEqual(result[12], (False, 'npm run check failed'))
+        self.assertIsNone(result[13][0], result[13])
+        self.assertIn('none of its tests ran', result[13][1])
+
+    def test_a_builders_pass_with_packages_not_proved_the_commits_is_tested_again(self):  # #773's review, spec 1
+        """A pass run in the builder's own folder, whose packages nothing says were installed from the commit's lock files,
+        is kept, but trample's merge with the same files is still tested on the test machine."""
+        self.git('switch', '-q', 'fix-12')
+        done = subprocess.run([f'{HERE}/kf-suite-lock', 'npm run check'], cwd=self.repo, env=self.env, capture_output=True, text=True, timeout=60)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.line_up(12)
+        self.assertEqual(self.kf_merge('trample', 'go'), 0, self.out)
+        [(commit, head)] = self.chain()
+        self.assertEqual(self.git('rev-parse', f'{commit}^{{tree}}'), self.git('rev-parse', 'fix-12^{tree}'))  # the same files
+        self.assertEqual(sorted(r.split(' ')[3] for r in self.said('remote') if r.startswith(commit)), ['check', 'test:a4', 'test:integration'])
 
     def test_go_with_one_failing_in_the_middle_leaves_it_out_and_tests_again_only_those_behind_it(self):
         self.pr(13, 'red-check')
