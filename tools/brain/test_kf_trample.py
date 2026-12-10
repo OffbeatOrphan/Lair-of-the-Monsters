@@ -1,0 +1,155 @@
+"""Tests for trample (#840): finished pull requests wait in a line until the owner's go, then the whole line is tested at
+once on the test machine and every change that passed is merged. Through the real kf-merge, with real git against a
+folder that stands in for GitHub, and made-up gh, herdr, notify-send and kf-remote-test.
+    python3 -I -m unittest discover -s tools/brain -p 'test_kf_trample.py'
+"""
+import json
+import os
+import shutil
+import subprocess
+import tempfile
+import unittest
+
+from test_kf_merge import NPM, SYSTEMD_RUN
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+# Each pull request's newest commit is read from the stand-in GitHub at every look, as the real one would say it.
+GH = '''#!/usr/bin/env python3
+import json, os, re, subprocess, sys
+home, args = os.environ['HOME'], sys.argv[1:]
+say = json.load(open(home + '/prs.json'))
+def head(n):
+    return subprocess.run(['git', '-C', home + '/github.git', 'rev-parse', f'refs/pull/{n}/head'], capture_output=True, text=True).stdout.strip()
+if args[:2] == ['repo', 'view']:
+    print(json.dumps({'isPrivate': True}))
+elif args[:2] == ['pr', 'view']:
+    pr = say[args[2]]
+    print(json.dumps(dict(pr, headRefOid=head(args[2]), changedFiles=1)))
+elif args[0] == 'api' and re.search(r'/pulls/(\\d+)/files', args[-1]):
+    print(json.dumps([[{'filename': 'docs/a.md'}]]))
+else:
+    sys.exit(f'gh stand-in: {args}')
+'''
+LOGGER = '#!/bin/sh\nprintf "%s\\n" "$*" >> "$HOME/{name}.log"\n'
+
+
+class TrampleTest(unittest.TestCase):
+    def setUp(self):
+        self.home = tempfile.mkdtemp(prefix='kf-trample-')
+        self.addCleanup(shutil.rmtree, self.home, True)
+        os.makedirs(f'{self.home}/bin')
+        for name, text in (('gh', GH), ('npm', NPM), ('systemd-run', SYSTEMD_RUN), ('journalctl', '#!/bin/sh\n')):
+            self.tool(name, text)
+        for name in ('herdr', 'notify-send'):
+            self.tool(name, LOGGER.format(name=name))
+        self.env = {k: v for k, v in os.environ.items() if not k.startswith(('GIT_', 'KF_', 'HERDR_'))}
+        self.env.update(HOME=self.home, PATH=f'{self.home}/bin:{os.environ["PATH"]}', GIT_CONFIG_NOSYSTEM='1', KF_REMOTE='0',
+                        HERDR_PANE_ID='lead-pane')
+        self.github, self.repo = f'{self.home}/github.git', f'{self.home}/code/app'
+        self.git('config', '--global', 'user.name', 'T', cwd=self.home)
+        self.git('config', '--global', 'user.email', 't@example.invalid', cwd=self.home)
+        self.git('init', '-q', '--bare', '-b', 'main', self.github, cwd=self.home)
+        self.git('init', '-q', '-b', 'main', self.repo, cwd=self.home)
+        self.git('remote', 'add', 'origin', self.github)
+        self.main = self.commit('app.txt')
+        self.git('push', '-q', 'origin', 'main')
+        self.prs = {}
+        for n in (12, 13, 14):
+            self.pr(n)
+
+    def tool(self, name, text):
+        with open(f'{self.home}/bin/{name}', 'w') as f:
+            f.write(text)
+        os.chmod(f'{self.home}/bin/{name}', 0o755)
+
+    def git(self, *args, cwd=None):
+        return subprocess.run(['git', *args], cwd=cwd or self.repo, env=self.env, check=True, capture_output=True, text=True).stdout.strip()
+
+    def commit(self, name, text='x\n'):
+        os.makedirs(os.path.dirname(f'{self.repo}/{name}'), exist_ok=True)
+        with open(f'{self.repo}/{name}', 'w') as f:
+            f.write(text)
+        self.git('add', '-A')
+        self.git('commit', '-q', '-m', f'Add {name}')
+        return self.git('rev-parse', 'HEAD')
+
+    def pr(self, n, *names, draft=False):
+        """Pull request `n`, a branch off main's newest with a file of its own (and `names`); its newest commit."""
+        self.git('fetch', '-q', 'origin')
+        self.git('switch', '-q', '-C', f'fix-{n}', 'origin/main')
+        for name in (f'fix-{n}.txt', *names):
+            sha = self.commit(name, f'{n}\n')
+        self.git('push', '-qf', 'origin', f'HEAD:refs/heads/fix-{n}', f'HEAD:refs/pull/{n}/head')
+        self.prs[str(n)] = {'state': 'OPEN', 'isDraft': draft, 'baseRefName': 'main', 'headRefName': f'fix-{n}', 'title': f'Fix {n}'}
+        return sha
+
+    def on_github(self, ref='refs/heads/main'):
+        return self.git('rev-parse', ref, cwd=self.github)
+
+    def kf_merge(self, *args):
+        with open(f'{self.home}/prs.json', 'w') as f:
+            json.dump(self.prs, f)
+        done = subprocess.run([f'{HERE}/kf-merge', *map(str, args)], cwd=self.repo, env=self.env, capture_output=True, text=True, timeout=120)
+        self.out = done.stdout + done.stderr
+        return done.returncode
+
+    def said(self, name):
+        try:
+            with open(f'{self.home}/{name}.log') as f:
+                return f.read().splitlines()
+        except FileNotFoundError:
+            return []
+
+    def sidebar(self):
+        """The trample line in herdr's sidebar now, as the stand-in herdr was last told it; None when cleared."""
+        last = [line for line in self.said('herdr') if 'kf-trample' in line][-1]
+        self.assertIn('lead-pane', last)
+        return None if '--clear-token trample' in last else last.split('--token trample=', 1)[1]
+
+    def test_off_by_default_kf_merge_merges_at_once(self):
+        self.assertEqual(self.kf_merge(12), 0, self.out)
+        self.assertIn('PR #12 MERGED', self.out)
+        self.assertEqual(self.said('herdr'), [])
+
+    def test_while_it_is_on_kf_merge_puts_the_pull_request_in_the_line(self):
+        self.assertEqual(self.kf_merge('trample'), 0, self.out)
+        self.assertIn('Trample is on', self.out)
+        self.assertEqual(self.kf_merge(12), 3, self.out)
+        self.assertIn('PR #12 WAITING TO MERGE', self.out)
+        self.assertEqual(self.on_github(), self.main)  # nothing merged
+        self.assertEqual(self.sidebar(), '⏸ 1 waiting to merge')
+        self.assertEqual(self.kf_merge(13), 3, self.out)
+        self.assertEqual(self.sidebar(), '⏸ 2 waiting to merge')
+        self.assertEqual(self.kf_merge(12), 3, self.out)  # once in the line is enough
+        self.assertIn('already', self.out)
+        self.assertEqual(self.sidebar(), '⏸ 2 waiting to merge')
+        self.assertEqual(self.kf_merge('trample'), 0, self.out)  # typed while on: what is waiting
+        self.assertRegex(self.out, r'(?s)#12 Fix 12.*#13 Fix 13')
+        self.assertEqual(self.on_github(), self.main)
+
+    def test_a_pull_request_not_ready_does_not_join(self):
+        self.kf_merge('trample')
+        self.prs['12']['isDraft'] = True
+        self.assertEqual(self.kf_merge(12), 1, self.out)
+        self.assertIn('PR #12 NOT MERGED: it is a draft', self.out)
+        self.assertEqual(self.said('herdr'), [])
+
+    def test_each_join_shows_a_quiet_pop_up_until_silent_and_again_after_stomp(self):
+        self.kf_merge('trample')
+        self.kf_merge(12)
+        [pop] = self.said('notify-send')
+        for quiet in ('-u low', '-e', 'boolean:suppress-sound:true', '#12', '1 waiting to merge'):
+            self.assertIn(quiet, pop)
+        self.assertRegex(pop, r'-t [1-9]\d{3,4}\b')  # it goes away by itself
+        self.assertEqual(self.kf_merge('trample', 'silent'), 0, self.out)
+        self.kf_merge(13)
+        self.assertEqual(len(self.said('notify-send')), 1)  # no pop-up
+        self.assertEqual(self.sidebar(), '⏸ 2 waiting to merge')  # the sidebar line stays
+        self.assertEqual(self.kf_merge('trample', 'stomp'), 0, self.out)
+        self.kf_merge(14)
+        self.assertEqual(len(self.said('notify-send')), 2)
+        self.assertIn('#14', self.said('notify-send')[-1])
+
+
+if __name__ == '__main__':
+    unittest.main()
