@@ -84,7 +84,11 @@ SYSTEMCTL_ALL = {'isolate', 'exit', 'poweroff', 'reboot', 'halt', 'kexec', 'soft
 SYSTEMCTL_VALUES = {'-s', '--signal', '-H', '--host', '-M', '--machine', '-t', '--type', '-p', '--property', '--kill-whom',
                     '--kill-value', '--what', '--root', '--image', '-n', '--lines', '-o', '--output', '--job-mode', '--state',
                     '--preset-mode', '--message', '--when', '--drop-in', '--timestamp', '--check-inhibitors'}
-ELSEWHERE = re.compile(r'-[HM]|--(?:host|machine)(?:=.*)?', re.S)  # a unit on another machine or container
+ELSEWHERE = re.compile(r'(?:-[HM]|--(?:host|machine))(?:=.*)?', re.S)  # a unit on another machine or container (as options are kept: `-H=x`)
+SYSTEMCTL_STARTS = {'start', 'restart', 'try-restart', 'reload-or-restart', 'try-reload-or-restart', 'condrestart', 'enqueue-marked-jobs'}
+# Targets whose start stops every unit, or the machine: `start exit.target` is `systemctl exit`.
+ALL_TARGETS = {'exit', 'poweroff', 'reboot', 'halt', 'kexec', 'soft-reboot', 'shutdown', 'final', 'rescue', 'emergency', 'sleep',
+               'suspend', 'hibernate', 'hybrid-sleep', 'suspend-then-hibernate', 'ctrl-alt-del', 'initrd-switch-root', 'umount'}
 UNIT_TYPES = ('.service', '.scope', '.socket', '.timer', '.target', '.slice', '.mount', '.automount', '.swap', '.path', '.device')
 HERDR_CLOSES = {('pane', 'close'), ('tab', 'close'), ('agent', 'send-keys'), ('pane', 'send-keys'), ('pane', 'run')}
 HERDR_ALL = {('workspace', 'close'), ('session', 'stop'), ('session', 'delete'), ('server', 'stop')}  # every session's panes
@@ -373,16 +377,30 @@ class Stop:
         """`systemctl <args>`: a stop refused unless every unit it names is the session's own."""
         options, words, i = [], [], 0
         while i < len(args):
-            if args[i].startswith('-') and args[i] != '-':
-                options.append(args[i])
-                i += 1 if args[i] in SYSTEMCTL_VALUES else 0
+            arg = args[i]
+            if arg == '--':
+                words += args[i + 1:]
+                break
+            if re.match(r'--.', arg):
+                value = arg.partition('=')[2] if '=' in arg else args[i + 1] if arg in SYSTEMCTL_VALUES and i + 1 < len(args) else ''
+                options.append(f"{arg.partition('=')[0]}={value}")
+                i += 1 if arg in SYSTEMCTL_VALUES else 0
+            elif re.match(r'-.', arg):
+                for at, letter in enumerate(arg[1:], 2):  # a group, as getopt reads it: `-qs 9` is `-q -s 9`
+                    if '-' + letter in SYSTEMCTL_VALUES:
+                        options.append(f"-{letter}={arg[at:] or (args[i + 1] if i + 1 < len(args) else '')}")
+                        i += 0 if arg[at:] else 1
+                        break
+                    options.append('-' + letter)
             else:
-                words.append(args[i])
+                words.append(arg)
             i += 1
         verb, units = (words[0], words[1:]) if words else ('', [])
-        if verb in SYSTEMCTL_ALL:
+        if verb in SYSTEMCTL_ALL or any(re.fullmatch(r'--job-mode=(?:isolate|flush|replace-irreversibly)', o) for o in options):
             return REFUSE
-        if verb in SYSTEMCTL_STOPS or verb in SYSTEMCTL_NOW and '--now' in options:
+        if verb in SYSTEMCTL_STARTS and any(re.sub(r'\.target$', '', u) in ALL_TARGETS for u in units):
+            return REFUSE  # `start exit.target` is `systemctl exit`
+        if verb in SYSTEMCTL_STOPS or verb in SYSTEMCTL_NOW and '--now=' in options:
             if not units or any(ELSEWHERE.fullmatch(o) for o in options) or not all(self.own.unit_is_own(u) for u in units):
                 return REFUSE
         return None

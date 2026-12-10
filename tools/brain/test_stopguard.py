@@ -207,6 +207,21 @@ class UnitTest(StopCase):
                            'systemctl reboot', 'systemctl suspend', 'shutdown -h now', 'reboot', 'poweroff', 'halt',
                            'loginctl terminate-user brain', 'loginctl kill-session 3', 'telinit 6', 'systemctl --user reload kf-statusboard')
 
+    def test_grouped_options_never_hide_the_verb(self):
+        self.assertRefused('systemctl --user -qs 9 kill kf-suite-300-1.scope', 'systemctl --user -at service stop kf-suite-300-1.scope',
+                           'systemctl --user -qH thinkpad stop kf-suite-200-1.scope', 'systemctl -qs9 --user kill kf-suite-300-1.scope')
+        self.assertPasses('systemctl --user -qs 9 kill kf-suite-200-1.scope', 'systemctl --user -at service list-units')
+
+    def test_starting_a_target_that_stops_everything_is_refused(self):
+        self.assertRefused('systemctl --user start exit.target', 'systemctl --user start -- exit.target', 'systemctl start poweroff.target',
+                           'systemctl --user start shutdown.target', 'systemctl start reboot.target', 'systemctl start halt.target',
+                           'systemctl start kexec.target', 'systemctl start rescue.target', 'systemctl start emergency.target',
+                           'systemctl start sleep.target', 'systemctl start suspend.target', 'systemctl --user restart exit.target',
+                           'systemctl --user reload-or-restart exit', 'systemctl --user start --job-mode=isolate default.target',
+                           'systemctl --user start --job-mode isolate default.target', 'systemctl --user start --job-mode=replace-irreversibly x',
+                           'systemctl --user start x.service --job-mode=flush', 'systemctl --user isolate x', 'systemctl --user start poweroff')
+        self.assertPasses('systemctl --user start kf-close-panes.service', 'systemctl --user start --job-mode=replace kf-pretest.service')
+
     def test_reading_units_passes(self):
         self.assertPasses('systemctl --user status kf-suite-300-1.scope', 'systemctl --user list-units --type=scope',
                           'systemctl --user is-active kf-pretest.timer', 'systemctl --user show -p ControlGroup kf-statusboard',
