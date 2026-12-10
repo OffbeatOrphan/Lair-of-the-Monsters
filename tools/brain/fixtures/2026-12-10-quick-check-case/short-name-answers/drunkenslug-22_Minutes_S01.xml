@@ -1,0 +1,166 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:newznab="http://www.newznab.com/DTD/2010/feeds/attributes/" encoding="utf-8">
+ <channel>
+  
+  <title>DS</title>
+  <description>DS API Details</description>
+  
+  <language>en-gb</language>
+  <webMaster>ds@drunkenslug.com DS</webMaster>
+  <category>drunkenslug, ds, slug</category>
+  <generator>nZEDb</generator>
+  <ttl>10</ttl>
+  
+  
+  <newznab:response offset="0" total="6"/>
+  <newznab:apilimits apiCurrent="167" grabCurrent="11"/>
+  <item>
+   <title>Dead.End.Paranormal.Park.S01E06.Wait.Time.22.Minutes.1080p.NF.WEB-DL.MULTI.AAC.5.1.H.264-OldT</title>
+   
+   
+   
+   <pubDate>Mon, 21 Sep 2026 18:36:06 +0100</pubDate>
+   <category>TV &gt; HD</category>
+   <description>Dead.End.Paranormal.Park.S01E06.Wait.Time.22.Minutes.1080p.NF.WEB-DL.MULTI.AAC.5.1.H.264-OldT</description>
+   <enclosure length="1547186378" type="application/x-nzb"/>
+   <newznab:attr name="category" value="5040"/>
+   <newznab:attr name="size" value="1547186378"/>
+   <newznab:attr name="files" value="7"/>
+   
+   <newznab:attr name="tvairdate" value="2022-06-16"/>
+   <newznab:attr name="tvdbid" value="401726"/>
+   <newznab:attr name="traktid" value="179687"/>
+   <newznab:attr name="imdbid" value="12642764"/>
+   <newznab:attr name="tmdbid" value="158139"/>
+   <newznab:attr name="videos_id" value="10045976"/>
+   <newznab:attr name="grabs" value="7"/>
+   <newznab:attr name="comments" value="0"/>
+   <newznab:attr name="password" value="0"/>
+   <newznab:attr name="usenetdate" value="Mon, 21 Sep 2026 18:35:21 +0100"/>
+   <newznab:attr name="group" value="alt.binaries.boneless"/>
+  </item>
+  <item>
+   <title>Dead.End.Paranormal.Park.S01E06.Wait.Time.22.Minutes.EAC3.5.1.1080p.WEBRip.x265-iVy.mkv</title>
+   
+   
+   
+   <pubDate>Sat, 09 Aug 2025 03:44:05 +0100</pubDate>
+   <category>TV &gt; HD</category>
+   <description>Dead.End.Paranormal.Park.S01E06.Wait.Time.22.Minutes.EAC3.5.1.1080p.WEBRip.x265-iVy.mkv</description>
+   <enclosure length="359538959" type="application/x-nzb"/>
+   <newznab:attr name="category" value="5040"/>
+   <newznab:attr name="size" value="359538959"/>
+   <newznab:attr name="files" value="12"/>
+   
+   <newznab:attr name="tvairdate" value="2022-06-16"/>
+   <newznab:attr name="tvdbid" value="401726"/>
+   <newznab:attr name="traktid" value="179687"/>
+   <newznab:attr name="imdbid" value="12642764"/>
+   <newznab:attr name="tmdbid" value="158139"/>
+   <newznab:attr name="videos_id" value="10045976"/>
+   <newznab:attr name="grabs" value="9"/>
+   <newznab:attr name="comments" value="0"/>
+   <newznab:attr name="password" value="0"/>
+   <newznab:attr name="usenetdate" value="Sat, 09 Aug 2025 01:37:02 +0100"/>
+   <newznab:attr name="group" value="alt.binaries.inner-sanctum"/>
+  </item>
+  <item>
+   <title>Dead.End.Paranormal.Park.S01E06.Wait.Time.22.Minutes.AAC5.1.1080p.WEBRip.x265-SiQ</title>
+   
+   
+   
+   <pubDate>Mon, 26 Dec 2022 22:18:03 +0000</pubDate>
+   <category>TV &gt; HD</category>
+   <description>Dead.End.Paranormal.Park.S01E06.Wait.Time.22.Minutes.AAC5.1.1080p.WEBRip.x265-SiQ</description>
+   <enclosure length="316067545" type="application/x-nzb"/>
+   <newznab:attr name="category" value="5040"/>
+   <newznab:attr name="size" value="316067545"/>
+   <newznab:attr name="files" value="10"/>
+   
+   <newznab:attr name="tvairdate" value="2022-06-16"/>
+   <newznab:attr name="tvdbid" value="401726"/>
+   <newznab:attr name="traktid" value="179687"/>
+   <newznab:attr name="imdbid" value="12642764"/>
+   <newznab:attr name="tmdbid" value="158139"/>
+   <newznab:attr name="videos_id" value="10045976"/>
+   <newznab:attr name="grabs" value="30"/>
+   <newznab:attr name="comments" value="0"/>
+   <newznab:attr name="password" value="0"/>
+   <newznab:attr name="usenetdate" value="Mon, 26 Dec 2022 22:17:07 +0000"/>
+   <newznab:attr name="group" value="alt.binaries.faded-glory"/>
+  </item>
+  <item>
+   <title>Dead.End.Paranormal.Park.S01E06.Wait.Time.22.Minutes.1080p.NF.WEB-DL.DD+5.1.H.264-NTb</title>
+   
+   
+   
+   <pubDate>Fri, 17 Jun 2022 23:56:02 +0100</pubDate>
+   <category>TV &gt; HD</category>
+   <description>Dead.End.Paranormal.Park.S01E06.Wait.Time.22.Minutes.1080p.NF.WEB-DL.DD+5.1.H.264-NTb</description>
+   <enclosure length="579686038" type="application/x-nzb"/>
+   <newznab:attr name="category" value="5040"/>
+   <newznab:attr name="size" value="579686038"/>
+   <newznab:attr name="files" value="15"/>
+   
+   <newznab:attr name="tvairdate" value="2022-06-16"/>
+   <newznab:attr name="tvdbid" value="401726"/>
+   <newznab:attr name="traktid" value="179687"/>
+   <newznab:attr name="imdbid" value="12642764"/>
+   <newznab:attr name="tmdbid" value="158139"/>
+   <newznab:attr name="videos_id" value="10045976"/>
+   <newznab:attr name="grabs" value="291"/>
+   <newznab:attr name="comments" value="0"/>
+   <newznab:attr name="password" value="0"/>
+   <newznab:attr name="usenetdate" value="Fri, 17 Jun 2022 23:52:06 +0100"/>
+   <newznab:attr name="group" value="alt.binaries.coolkidweb"/>
+  </item>
+  <item>
+   <title>20.Minutes.S01E22.Episode.22.720p.NF.WEB-DL.DDP2.0.x264-RCVR</title>
+   
+   
+   
+   <pubDate>Mon, 18 Mar 2019 03:11:53 +0000</pubDate>
+   <category>TV &gt; HD</category>
+   <description>20.Minutes.S01E22.Episode.22.720p.NF.WEB-DL.DDP2.0.x264-RCVR</description>
+   <enclosure length="961669874" type="application/x-nzb"/>
+   <newznab:attr name="category" value="5040"/>
+   <newznab:attr name="size" value="961669874"/>
+   <newznab:attr name="files" value="20"/>
+   
+   <newznab:attr name="tvairdate" value="2013-06-06"/>
+   <newznab:attr name="tvdbid" value="266433"/>
+   <newznab:attr name="traktid" value="77304"/>
+   <newznab:attr name="imdbid" value="2544148"/>
+   <newznab:attr name="videos_id" value="10025282"/>
+   <newznab:attr name="grabs" value="21"/>
+   <newznab:attr name="comments" value="0"/>
+   <newznab:attr name="password" value="0"/>
+   <newznab:attr name="usenetdate" value="Mon, 18 Mar 2019 03:09:30 +0000"/>
+   <newznab:attr name="group" value="alt.binaries.superman"/>
+  </item>
+  <item>
+   <title>Sidekick.S01E11.This.Hour.Has.22.Million.Minutes.-.Halloweenie.PDTV.XviD-acrwt</title>
+   
+   
+   
+   <pubDate>Tue, 28 Mar 2017 17:29:39 +0100</pubDate>
+   <category>TV &gt; Anime</category>
+   <description>Sidekick.S01E11.This.Hour.Has.22.Million.Minutes.-.Halloweenie.PDTV.XviD-acrwt</description>
+   <enclosure length="257928592" type="application/x-nzb"/>
+   <newznab:attr name="category" value="5070"/>
+   <newznab:attr name="size" value="257928592"/>
+   <newznab:attr name="files" value="23"/>
+   
+   <newznab:attr name="tvairdate" value="2010-11-06"/>
+   <newznab:attr name="tvdbid" value="250283"/>
+   <newznab:attr name="tvmazeid" value="14050"/>
+   <newznab:attr name="imdbid" value="1746428"/>
+   <newznab:attr name="videos_id" value="10004950"/>
+   <newznab:attr name="grabs" value="23"/>
+   <newznab:attr name="comments" value="0"/>
+   <newznab:attr name="password" value="0"/>
+   <newznab:attr name="usenetdate" value="Thu, 07 Jul 2011 23:39:07 +0100"/>
+   <newznab:attr name="group" value="alt.binaries.multimedia.cartoons"/>
+  </item>
+ </channel>
+</rss>

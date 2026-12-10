@@ -20,7 +20,8 @@ but the upstream guard and `npm run check:brain` read (ONLY_THE_RULES_CHECK_READ
 
 A test that passed on the same files (kf_results.py, #793: a branch's commit that is the merge's files, or
 an earlier kf-merge's) is not run again, nor are its packages installed: its kept answer is said instead
-(KF_RESULTS=0 runs every test). What each test printed is kept until the next kf-merge, in LOGS. The guard refuses the other ways onto main
+(KF_RESULTS=0 runs every test). Its runs are labelled `merging #<pr>` (KF_RUN_LABEL, read by kf-suite-lock, kf-remote-test and kf_results), so
+that every slot running one says which pull request it merges. What each test printed is kept until the next kf-merge, in LOGS. The guard refuses the other ways onto main
 (mainguard.py).
 """
 import concurrent.futures
@@ -128,8 +129,8 @@ def tests_for(base, commit):
     return tuple(t for t in TESTS if t != 'test:integration') if (says.returncode, says.stdout.strip()) == (0, b'no') else TESTS
 
 
-def failed(test, commit, folder):
-    """Runs one test in `folder`, on `commit`: why it does not count as passed, or None."""
+def failed(test, commit, folder, pr):
+    """Runs one test of pull request `pr` in `folder`, on `commit`: why it does not count as passed, or None."""
     log = os.path.join(LOGS, test.replace(':', '-') + '.log')
     said = kf_results.answer(folder, f'npm run {test}')
     if said:
@@ -152,6 +153,7 @@ def failed(test, commit, folder):
 def merge(pr):
     """Tests and merges: (the commit now on main, the tests it passed)."""
     answer, base = ready(pr), main_now()
+    os.environ['KF_RUN_LABEL'] = f'merging #{pr}'  # its test runs' label, and its kept answers' in the log
     home = os.path.join(os.path.dirname(os.path.dirname(git('rev-parse', '--path-format=absolute', '--git-common-dir'))), 'KF-merge')
     folders = {test: os.path.join(home, test.replace(':', '-')) for test in TESTS + RULES_ONLY}
     try:
@@ -168,7 +170,7 @@ def merge(pr):
         shutil.rmtree(LOGS, ignore_errors=True)
         os.makedirs(LOGS)
         with concurrent.futures.ThreadPoolExecutor(len(tests)) as pool:
-            why = [w for w in pool.map(lambda test: failed(test, commit, folders[test]), tests) if w]
+            why = [w for w in pool.map(lambda test: failed(test, commit, folders[test], pr), tests) if w]
         if why:
             raise NotMerged('; '.join(why))
         now = ready(pr)['headRefOid']
