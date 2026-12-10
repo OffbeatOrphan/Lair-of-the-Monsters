@@ -32,12 +32,14 @@ import kf_results  # noqa: E402
 import needscheck  # noqa: E402
 import prwatch  # noqa: E402
 
-STATE = os.path.join(kf_merge.STATE, 'trample.json')
-LOCK = os.path.join(kf_merge.STATE, 'trample.lock')
+# KF_TRAMPLE_STATE=<file>: another line, for a trial: only a kf-merge run with it set sees that line, so that a trial never
+# holds anyone else's pull request (one merge at a time still: merge.lock is the same).
+STATE = os.environ.get('KF_TRAMPLE_STATE') or os.path.join(kf_merge.STATE, 'trample.json')
+LOCK = STATE + '.lock'
 POPUP_MS = 8000  # how long a pop-up shows before it goes by itself
 WAITING = 3  # kf-merge's exit code for a pull request that joined the line
 LOGS = os.path.join(kf_merge.STATE, 'trample')  # what each test of the last go printed: <pr>-<test>.log
-GO = os.path.join(kf_merge.STATE, 'trample-go.json')  # while go runs: its pid and its tests not yet sent to the test machine
+GO = STATE + '.go'  # while go runs: its pid and its tests not yet sent to the test machine
 NOT_RUN = (2, 70, 73, 75, 255)  # kf-remote-test's codes for a run that did not start there, or whose end is unknown
 
 
@@ -52,7 +54,6 @@ def load():
 
 
 def save(state):
-    os.makedirs(kf_merge.STATE, exist_ok=True)
     new = STATE + '.new'
     with open(new, 'w') as f:
         json.dump(state, f, indent=1)
@@ -62,7 +63,7 @@ def save(state):
 class Edit:
     """The state, read and written back under LOCK: `with Edit() as state: ...`."""
     def __enter__(self):
-        os.makedirs(kf_merge.STATE, exist_ok=True)
+        os.makedirs(os.path.dirname(STATE), exist_ok=True)
         self.lock = open(LOCK, 'w')
         fcntl.flock(self.lock, fcntl.LOCK_EX)
         self.state = load()

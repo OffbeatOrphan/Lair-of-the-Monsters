@@ -312,6 +312,17 @@ class TrampleTest(unittest.TestCase):
         self.kf_merge('trample')
         self.assertNotIn('not yet sent', self.out)  # go is over
 
+    def test_a_trials_own_line_leaves_everyone_elses_kf_merge_as_it_was(self):
+        trial = dict(self.env, KF_TRAMPLE_STATE=f'{self.home}/trial.json')
+        self.env, everyone = trial, self.env
+        self.line_up(12)
+        self.env = everyone
+        self.assertEqual(self.kf_merge(13), 0, self.out)  # trample is off for everyone else
+        self.assertIn('PR #13 MERGED', self.out)
+        self.env = trial
+        self.assertEqual(self.kf_merge('trample', 'go'), 0, self.out)
+        self.assertEqual([head for commit, head in self.chain()], self.heads(13, 12))
+
     def during(self, script):
         with open(f'{self.home}/during', 'w') as f:
             f.write(script)
