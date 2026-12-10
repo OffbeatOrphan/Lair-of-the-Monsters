@@ -6,8 +6,8 @@ step: search
 whose: indexer
 status: open
 match:
-  - rules: 2
-    sign: nothing to play | indexer_page ok | every Source KaijuFlow looked at failed its check (<n> of <n>)
+  - rules: 3
+    sign: nothing to play | indexer_page ok | every Source <app> looked at failed its check (<n> of <n>)
 confirm:
   - clue: indexer-answer-names-episode
     answer: no
@@ -35,7 +35,7 @@ Nothing to play for Doctors S01E35: every Source KaijuFlow looked at (3 of 3) fa
 
 ## Signs
 
-The fingerprint: `nothing to play | indexer_page ok | every Source KaijuFlow looked at failed its check (<n> of <n>)`
+The fingerprint: `nothing to play | indexer_page ok | every Source <app> looked at failed its check (<n> of <n>)` (rules 3: the app named either way, `KaijuFlow` before #718's rename, `Codename: Kaiju` since)
 
 - Clue pack-lacks-episode, 2026-12-03T184203Z-full-check: "No file of the pack is S01E35: its files name S01E01 to S01E10"
 - `steps.jsonl`, 2026-12-03T184203Z-full-check: ""way": "id:imdb", "asked": ["imdb"], "count": 0, "kept": 0"
@@ -66,4 +66,5 @@ An indexer's cause gets a workaround, no ticket. There is none to give: the inde
 - 2026-12-03: written up from Case log `nothing-to-play-indexer-page-7dacef7b` (probable) by the diagnosing agent (#287).
 - 2026-12-03: proved by the Drill-down 2026-12-03T194940Z-drill-down, added to the Case log with `case repeat`.
 - 2026-12-06: its confirming recipe taken out on the owner's yes (the Beta retro, #595), so a look-alike is suspected, never found.
+- 2026-12-09: the sign names the app `<app>` (rules 3, which read `KaijuFlow` and `Codename: Kaiju` as one), so it fits the check's words before #718's rename (`every Source KaijuFlow looked at`) and since (`every Source Codename: Kaiju looked at`) (#830).
 - 2026-12-10: its recipe's Clue `indexer-answer-names-episode` built (#829). The owner went with the recommendation (#843): the recipe also needs the live searches by the show's TVDB short name and its native name to find nothing, so a show posted only under another name is never called the indexers'. It proves a case only after a check whose live searches ran.

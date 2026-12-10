@@ -77,6 +77,14 @@ class AppGuardCase(PushCase):
             with self.subTest(command):
                 self.assertIsNone(self.judge(command, cwd))
 
+    def only_asks(self, *commands, cwd=None):
+        """Not refused here: only the stop part's ask for the owner's yes, a command only known when it runs (stopguard.py)."""
+        for command in commands:
+            with self.subTest(command):
+                said = self.judge(command, cwd)
+                self.assertIn('kf-ask-allow', said)
+                self.assertNotIn("app's public repo", said)
+
 
 class TheOneWayTest(AppGuardCase):
     def test_a_plain_push_from_the_clone_passes_and_meets_the_hook(self):
@@ -402,7 +410,8 @@ class OwnersKeyTest(AppGuardCase):
                      'x=$(which ck-owner); timeout 9 $x true', 'eval "$(echo ck-owner)"', 'eval $(echo ck-owner) true', 'sudo -u brain timeout 9 $(which ck-owner) true',
                      why='Only the owner types `ck-owner`')
         self.allows('sudo -u "$USER" cat x; grep ck-owner x', 'timeout 9 "$(git rev-parse --show-toplevel)/x.sh"; echo ck-owner', 'command -v "$(echo ck-owner)"',
-                    'xargs grep -n ck-owner < /dev/null', 'find . -name ck-owner', 'env FOO=1 "$PY" x.py # ck-owner')
+                    'xargs grep -n ck-owner < /dev/null', 'find . -name ck-owner')
+        self.only_asks('env FOO=1 "$KF_NO_SUCH_PY" x.py # ck-owner')
 
     def test_a_name_with_a_wildcard_or_written_in_escapes(self):
         full = os.path.expanduser('~/.local/bin')
@@ -432,7 +441,8 @@ class OwnersKeyTest(AppGuardCase):
         self.refuses("bash <<< 'ck-owner true'", 'bash -s <<< "ck-owner true"', 'echo ck-owner true | bash', 'echo ck-owner true | sh -s',
                      "printf 'ck-owner true' | /bin/bash", "echo 'ck-owner true' | xargs -I{} sh -c {}", "echo 'ck-owner true' | xargs sh -c",
                      "fish -c 'ck-owner true'", 'fish -c "true; ck-owner true"', why='Only the owner types `ck-owner`')
-        self.allows('echo true | bash', 'bash tools/brain/x.sh; grep ck-owner x', 'bash --version; grep ck-owner x', 'xargs -I{} grep ck-owner {} < /dev/null',
+        self.only_asks('echo true | bash')
+        self.allows('bash tools/brain/x.sh; grep ck-owner x', 'bash --version; grep ck-owner x', 'xargs -I{} grep ck-owner {} < /dev/null',
                     "fish -c 'cat ~/.local/bin/ck-owner'")
 
     def test_its_locked_key_or_a_copy_of_it(self):
@@ -454,9 +464,10 @@ class OwnersKeyTest(AppGuardCase):
 
     def test_a_command_only_known_when_it_runs_is_judged_by_what_it_can_be(self):
         """Naming ck-owner elsewhere on the line, in a grep, a message or a comment, does not refuse a command that starts with `$(`."""
-        self.allows('"$PY" -m unittest discover -s tools/brain -p \'test_appguard.py\'; grep -c ck-owner tools/brain/README.md',
-                    '$(git rev-parse --show-toplevel)/tools/brain/kf_wait_agent.py x; echo ck-owner',
-                    '`git rev-parse --show-toplevel`/node_modules/.bin/tsc --noEmit; grep ck-owner README.md', '$EDITOR README.md # ck-owner',
+        self.only_asks('"$KF_NO_SUCH_PY" -m unittest discover -s tools/brain -p \'test_appguard.py\'; grep -c ck-owner tools/brain/README.md',
+                       '$KF_NO_SUCH_EDITOR README.md # ck-owner')
+        self.allows('$(git rev-parse --show-toplevel)/tools/brain/kf_wait_agent.py x; echo ck-owner',
+                    '`git rev-parse --show-toplevel`/node_modules/.bin/tsc --noEmit; grep ck-owner README.md',
                     '"$(git rev-parse --show-toplevel)/node_modules/.bin/tsx" x.ts; git grep -n ck-owner', '$(npm bin)/tsx x.ts && grep -rn ck-owner docs',
                     'git commit -m "ck-owner"; "$(git rev-parse --show-toplevel)"/tools/run.sh', 'PY=python3; "$PY" x.py; grep ck-owner x.md')
         self.refuses('x=$(which ck-owner); $x true', 'a=$(which ck-owner); b=$a; $b true', 'for c in ck-owner; do $c true; done', 'read c <<< ck-owner; $c true',
