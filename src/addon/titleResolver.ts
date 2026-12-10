@@ -47,7 +47,7 @@ export interface ResolvedTitleInfo {
   runtime?: number;
   /** A film's length on TMDB in seconds, the one a Source clearly shorter goes last against (#745). None for a show:
    *  an episode's own comes while the search runs (`resolveEpisodeRuntimeFromTmdb`). */
-  length?: number;
+  tmdbLength?: number;
   /** Episode name from TVDB (for remake/version detection via episode name cross-referencing) */
   episodeName?: string;
   /** Whether this show has a known remake/reboot (detected via TMDB search) */
@@ -571,7 +571,7 @@ export async function resolveTitle(
     otherNames,
     isAnime,
     runtime,
-    ...(type !== 'series' && tmdb?.runtime ? { length: tmdb.runtime } : {}),
+    ...(type !== 'series' && tmdb?.runtime ? { tmdbLength: tmdb.runtime } : {}),
     episodeName,
     hasRemake,
     titleYear,

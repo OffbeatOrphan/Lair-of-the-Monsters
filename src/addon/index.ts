@@ -431,7 +431,7 @@ async function streamList(type: string, id: string, listLine: ListLine): Promise
     const { play, rule } = titleRule;
     const answer = await kaijuSearch(searchCtx, rule);
     const length = episodeLength && await within(episodeLength, Math.max(0, LOOKUP_LIMIT_MS - (Date.now() - lengthAskedAt)), undefined);
-    if (length) { facts.length = length; play.length = length; }
+    if (length) { facts.tmdbLength = length; play.length = length; }
 
     // === STEP 3: WHAT THE LIST KEEPS, BUILT (no health check) ===
     console.log('');
