@@ -274,7 +274,8 @@ NO_CAPTURE_YET = [
      'before the Clue was built'),
     ('short-name-episode-search', (TWENTY_TWO, HEAVENS),
      "no play posted under TVDB's short name with its episode marker has been seen; these two plays with nothing to "
-     "play were searched live before the Clue was built (#829: 22 Minutes S01E04 was asked by hand, and found nothing)"),
+     "play were searched live before the Clue was built (#829: 22 Minutes S01E04 was asked by hand, and found nothing: "
+     'ShortNameOnRealAnswersTest replays those answers)'),
 ]
 # Every confirming recipe that runs (all its Clues built), the same way.
 RECIPE_CAPTURES = [

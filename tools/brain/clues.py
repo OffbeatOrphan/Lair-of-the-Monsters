@@ -1329,6 +1329,9 @@ def run_live_search(name, evidence, failure, search):
 
 # a HIT (a replayed answer) ends with its wait_ms, the others with their status or from=
 STANDIN_REQUEST = re.compile(r'^(RECORD|HIT|MISS|ERROR) (\S+) api (\S.*?)(?: -> (\d+)\b.*| wait_ms=.*| from=.*)?$')
+# a search the indexer met with its limit, or the stand-in refused: no answer kept (indexer_standin.py)
+STANDIN_UNANSWERED = re.compile(r'^(?:LIMIT_REACHED indexer=(\S+) at=\S+ status=\d+|REFUSED (\S+)) api (\S.*?)'
+                                r'(?: \(token leads to another host\))?(?: from=.*)?$')
 ITEM = re.compile(rb'<item\b.*?</item>', re.DOTALL)
 TAG = r'<{0}\b[^>]*>(.*?)</{0}>'
 ATTR = re.compile(r'<newznab:attr\s+name="([^"]*)"\s+value="([^"]*)"')
@@ -1361,7 +1364,7 @@ def main_name(label):
 
 def play_searches(evidence):
     """[(slug, {param: value}, status or None)] of every api request the play sent the stand-in, from its logs/standin.log,
-    in order; status None for a MISS (no answer)."""
+    in order; status None for one with no answer kept (a MISS, a LIMIT_REACHED, a REFUSED)."""
     out = []
     path = os.path.join(evidence.folder, 'logs', 'standin.log')
     try:
@@ -1370,12 +1373,14 @@ def play_searches(evidence):
     except OSError:
         return out
     for line in lines:
-        m = STANDIN_REQUEST.match(line.strip())
-        if not m:
+        m, gone = STANDIN_REQUEST.match(line.strip()), STANDIN_UNANSWERED.match(line.strip())
+        if not (m or gone):
             continue
+        slug, request = (m.group(2), m.group(3)) if m else (gone.group(1) or gone.group(2), gone.group(3))
         # the log writes values decoded: split only before a parameter's name, so `q=Fast & Furious 2009` stays whole
-        params = dict(p.split('=', 1) if '=' in p else (p, '') for p in re.split(r'&(?=[A-Za-z_]+=)', m.group(3)))
-        out.append((m.group(2), params, int(m.group(4)) if m.group(4) else (200 if m.group(1) == 'HIT' else None)))
+        params = dict(p.split('=', 1) if '=' in p else (p, '') for p in re.split(r'&(?=[A-Za-z_]+=)', request))
+        status = None if gone else int(m.group(4)) if m.group(4) else (200 if m.group(1) == 'HIT' else None)
+        out.append((slug, params, status))
     return out
 
 
@@ -1446,6 +1451,20 @@ def release_of(name, title, names, year):
         if w not in allowed:
             return False, f'a word not in the title\'s names ({w})'
     return True, ''
+
+
+def _read(body):
+    """(the hits of a newznab answer, its total as it says it, or None when it says none)."""
+    items, total = hits(body), TOTAL.search(body)
+    return items, int(total.group(1)) if total else None
+
+
+def _cut(items, total, offset=0):
+    """How an answer was read only in part, or None when it was read whole: its total larger than the hits read (from
+    `offset` on), or no total and a full page (SEARCH_LIMIT hits), which may be cut short."""
+    if total is not None:
+        return f'{len(items)} of its {total} hits' if total > len(items) + offset else None
+    return f'{len(items)} hits, a full page with no total' if len(items) >= SEARCH_LIMIT else None
 
 
 def _gb(size):
@@ -1520,19 +1539,10 @@ def search_missed_yearless_release(evidence, failure, search):
              f"names (or movie, film) before its tags, and holds no episode or season marker and no year but {year or 'none'}"]
     found, trouble, other, partial = [], [], {}, []
     for slug in slugs:
-        got = search(slug, {'t': 'search', 'q': main, 'extended': '1', 'limit': str(SEARCH_LIMIT)})
-        if got is None:
-            trouble.append(f'{slug} did not answer')
+        items, total, why = _ask_indexer(search, slug, main)
+        if why:
+            trouble.append(why)
             continue
-        status, body = got
-        import indexer_standin  # the stand-in's own reading of a limit and an error answer
-        if indexer_standin.is_limit(status, body):
-            trouble.append(f'{slug} says its limit is reached ({status})')
-            continue
-        if status != 200 or indexer_standin.has_error(body):
-            trouble.append(f'{slug} answered {status} with an error')
-            continue
-        items, total = hits(body), TOTAL.search(body)
         mine = 0
         for h in items:
             ok, why = release_of(h['title'], title, names, year)
@@ -1543,10 +1553,10 @@ def search_missed_yearless_release(evidence, failure, search):
             mine += 1
             if (slug, h['title']) not in kept and (slug, h['title']) not in [(s, x['title']) for s, x in found]:
                 found.append((slug, h))
-        of = f' of {int(total.group(1))}' if total and int(total.group(1)) > len(items) else ''
-        if of:  # only part of the answer was read: the rest may hold a release of the film (owner's pick, 2026-11-30)
-            partial.append(f'{slug}: {len(items)} of its {int(total.group(1))} hits were read, so a missed release may be '
-                           'among the rest')
+        cut = _cut(items, total)
+        if cut:  # only part of the answer was read: the rest may hold a release of the film (owner's pick, 2026-11-30)
+            partial.append(f'{slug}: {cut} were read, so a missed release may be among the rest')
+        of = f' of {total}' if cut and total is not None else ''
         facts.append(f'{slug}: {len(items)} hits{of}, {mine} of them a release of the film')
     if other:
         facts.append('not counted: ' + ', '.join(f'{n} with {why}' for why, n in sorted(other.items(), key=lambda x: -x[1])))
@@ -1574,7 +1584,6 @@ def search_missed_yearless_release(evidence, failure, search):
     return NO, facts + ['no hit is a release of the film the play\'s answers did not hold']
 
 
-
 def _kept_hits(evidence, own):
     """({(slug, release name)} of every item in the play's kept answers to its searches `own` (play_searches), [the slugs
     whose answered search was not kept, so it may hold more])."""
@@ -1590,19 +1599,19 @@ def _kept_hits(evidence, own):
 
 def _ask_indexer(search, slug, q):
     """One live `t=search&q=<q>` (no category, up to SEARCH_LIMIT hits) of one indexer through the stand-in: (its hits,
-    its total (the hits when it gives none), None), or ([], 0, why) when it did not answer, is at its limit or answered
-    with an error."""
+    its total or None (_read), None), or ([], None, why) when it did not answer, is at its limit or answered with an
+    error."""
     import indexer_standin  # the stand-in's own reading of a limit and an error answer
     got = search(slug, {'t': 'search', 'q': q, 'extended': '1', 'limit': str(SEARCH_LIMIT)})
     if got is None:
-        return [], 0, f'{slug} did not answer'
+        return [], None, f'{slug} did not answer'
     status, body = got
     if indexer_standin.is_limit(status, body):
-        return [], 0, f'{slug} says its limit is reached ({status})'
+        return [], None, f'{slug} says its limit is reached ({status})'
     if status != 200 or indexer_standin.has_error(body):
-        return [], 0, f'{slug} answered {status} with an error'
-    items, total = hits(body), TOTAL.search(body)
-    return items, int(total.group(1)) if total else len(items), None
+        return [], None, f'{slug} answered {status} with an error'
+    return (*_read(body), None)
+
 
 def native_names(evidence):
     """The native-script names the title lookup knew for the play's title (rules.md "Names are searched in Latin letters
@@ -1681,9 +1690,9 @@ def posted_under_native_name(evidence, failure, search):
                 mine += 1
                 if (slug, h['title']) not in kept and (slug, h) not in found:
                     found.append((slug, h))
-            if total > len(items):
-                partial.append(f'{slug}: {len(items)} of its {total} hits for {q} were read, so a missed '
-                               'release may be among the rest')
+            cut = _cut(items, total)
+            if cut:
+                partial.append(f'{slug}: {cut} for {q} were read, so a missed release may be among the rest')
             facts.append(f'{slug}: {len(items)} hits for {q}, {mine} of them {label}')
     if other:
         facts.append('not counted: ' + ', '.join(f'{n} {why}' for why, n in sorted(other.items(), key=lambda x: -x[1])))
@@ -1722,26 +1731,31 @@ def _for_episode(params, season, episode, aired):
       "Does an item in the play's kept indexer answers name the drawn episode of the drawn show?")
 def indexer_answer_names_episode(evidence, failure):
     """Whether an indexer gave the play the drawn episode at all (#829; Casebook episode-not-on-indexers-namesake-packs).
-    An item counts by the check's own title rule (quickcheck.right_title): the show's name, or a name the play searched
-    by, starting a name of its own and followed by the episode's SxxEyy, a pack of its season, or its air date; a
-    namesake (`Casualty.1900s.S01E02`) or another episode does not. Yes when an item of a kept answer names it; no when
-    none does, every search the play sent was answered and kept, and each indexer it asked has a search for the episode
-    itself (_for_episode) whose answer was read whole; else can't tell. An episode's play only. No says only what the
-    play's own searches could find: a post under a name it never asked (short-name-episode-search) is another
-    question."""
-    import quickcheck  # the judge's own title rule (it imports this module)
+    Yes when an item of a kept answer is the episode by the check's own title rule (quickcheck.right_title): the show's
+    name, or a name the play searched by, starting a name of its own and followed by the episode's SxxEyy or its air
+    date. No only when no item is, every search the play sent was answered, kept and read whole (its pages added up),
+    and each indexer it asked has a search for the episode itself (_for_episode). Can't tell otherwise, and when an item
+    may hold the episode though the rule does not read it as the episode (#843): a pack of its season (a namesake's
+    `Doctors.S01` looks the same), or an item holding a name and the episode's marker that the rule turns away
+    (`Show.CA.S01E02`, and a namesake's `Casualty.1900s.S01E02`: the rule is Search Flow's own, so a miss by it would
+    be Codename: Kaiju's), or when the play wrote no line of the names it searched by. An episode's play only. No says
+    only what the play's own searches could find: a post under a name it never asked (short-name-episode-search) is
+    another question."""
+    import quickcheck  # the judge's own title rule and readings (it imports this module)
     drawn = _episode_of(evidence)
     if not drawn:
         return CANT, [f"{evidence.meta.get('label') or 'the title'} is not an episode: only an episode is asked about"]
     title, show, (season, episode) = drawn
-    names = searched_names(evidence.steps) or []
+    searched = searched_names(evidence.steps)
+    names = searched or []
     own = play_searches(evidence)
     if not own:
         return CANT, ['the play sent the stand-in no search, so no indexer answer is known']
-    facts = [f"an item counts when it names {title[2]} by the check's title rule: "
-             f"{' or '.join([show, *names])}, then S{season:02d}E{episode:02d}, a pack of season {season}"
-             + (f', or its air date {title[4]}' if title[4] else '')]
-    found, gaps, whole, read = [], [], set(), 0
+    marker, date = f'S{season:02d}E{episode:02d}', quickcheck.words(title[4] or '')
+    facts = [f"an item counts when it names {title[2]} by the check's title rule: {' or '.join([show, *names])}, then "
+             f'{marker}' + (f' or its air date {title[4]}' if title[4] else '')]
+    named = [quickcheck.words(n) for n in [show, *names]]
+    found, near, gaps, pages = [], [], [], {}
     for slug, params, status in own:
         text = f'{slug}, {_search_text(params)}'
         body = kept_answer(evidence, slug, params) if status == 200 else None
@@ -1749,27 +1763,49 @@ def indexer_answer_names_episode(evidence, failure):
             gaps.append(f"the play's search {text} " + ('was not answered' if status != 200 else 'was answered but not kept')
                         + ', so it may hold the episode')
             continue
-        read += 1
-        items, total = hits(body), TOTAL.search(body)
-        total = int(total.group(1)) if total else len(items)
-        found += [f"{text}: {h['title']}" for h in items if quickcheck.right_title(h['title'], title, names)[0]]
-        if _for_episode(params, season, episode, title[4]) and total <= len(items) + int(params.get('offset') or 0):
-            whole.add(slug)
+        items, total = _read(body)
+        page = pages.setdefault((slug, _search_text({k: v for k, v in params.items() if k != 'offset'})),
+                                {'slug': slug, 'params': params, 'read': 0, 'total': None, 'last': (-1, 0)})
+        offset = int(params.get('offset') or 0)
+        page['read'] += len(items)
+        page['total'] = total if total is not None else page['total']
+        page['last'] = max(page['last'], (offset, len(items)))
+        for h in items:
+            rel = quickcheck.words(h['title'])
+            episodes, seasons = quickcheck._markers(rel)
+            exact = (season, episode) in episodes or (len(date) == 3 and quickcheck._holds(rel, date))
+            if quickcheck.right_title(h['title'], title, names)[0]:
+                if exact:
+                    found.append(f"{text}: {h['title']}")
+                else:
+                    near.append(f"{text}: {h['title']} is a pack of season {season}, which may hold it")
+            elif exact and any(quickcheck._holds(rel, n) for n in named if n):
+                near.append(f"{text}: {h['title']} holds the name and {marker}, but the check's title rule turns it away")
     found = list(dict.fromkeys(found))
     if found:
         return YES, facts + [f"{br.plural(len(found), 'item')} of the kept answers {'names' if len(found) == 1 else 'name'} "
                              f'{title[2]}'] + found[:HITS_SHOWN]
-    unread = [slug for slug in dict.fromkeys(s for s, _, _ in own) if slug not in whole]
+    if searched is None:
+        gaps.append("the play's search wrote no line of the names it searched by, so an item under one cannot be read")
+    whole = set()
+    for (slug, text), page in pages.items():
+        if page['total'] is not None and page['total'] > page['read']:
+            gaps.append(f"the play's search {slug}, {text} was read only in part ({page['read']} of its {page['total']} hits), "
+                        'so the rest may hold the episode')
+        elif page['total'] is None and page['last'][1] >= SEARCH_LIMIT:
+            gaps.append(f"the play's search {slug}, {text} gave a full page with no total, so it may have been cut short")
+        elif _for_episode(page['params'], season, episode, title[4]):
+            whole.add(slug)
     gaps += [f'no search of {slug} for the episode itself was read whole, so its answers may have left it out'
-             for slug in unread]
-    if gaps:
-        return CANT, facts + gaps[:3]
+             for slug in dict.fromkeys(s for s, _, _ in own) if slug not in whole]
+    near = list(dict.fromkeys(near))
+    if near or gaps:
+        return CANT, facts + near[:HITS_SHOWN] + gaps[:3]
     return NO, facts + [f"every indexer's search for the episode itself was read whole: {', '.join(sorted(whole))}",
-                        f"no item of the {read} kept answers names {title[2]}"]
-
+                        f"no item of the {sum(1 for _, _, st in own if st == 200)} kept answers names {title[2]}"]
 
 def short_names(steps):
-    """TVDB's short names of the title the play's search line says Search Flow may ask by (`other_names`, `ask`
+    """TVDB's short names of the title the play's search line says Kaiju Search may ask by (`other_names`, `ask`
     `short`, #611's 'Jimmy Fallon'), or None when no search line carries the field."""
     lines = [s for s in steps if s.get('step') == 'search' and 'other_names' in s]
     if not lines:
@@ -1779,7 +1815,7 @@ def short_names(steps):
 
 
 @live_search_clue('short-name-episode-search',
-                  "Did a search by TVDB's short name with the episode's marker or its season, which Search Flow never "
+                  "Did a search by TVDB's short name with the episode's marker or its season, which Kaiju Search never "
                   "asks (it asks the short name with the air date only), find the episode the play's own searches did "
                   'not?')
 def short_name_episode_search(evidence, failure, search):
@@ -1820,9 +1856,9 @@ def short_name_episode_search(evidence, failure, search):
             mine = [h for h in items if quickcheck.right_title(h['title'], title, shorts)[0]]
             found += [(slug, h) for h in mine if (slug, h['title']) not in kept
                       and (slug, h['title']) not in [(s, x['title']) for s, x in found]]
-            if total > len(items):
-                partial.append(f'{slug}: {len(items)} of its {total} hits for {q} were read, so a missed release may be '
-                               'among the rest')
+            cut = _cut(items, total)
+            if cut:
+                partial.append(f'{slug}: {cut} for {q} were read, so a missed release may be among the rest')
             facts.append(f'{slug}: {len(items)} hits for {q}, {len(mine)} of them {title[2]}')
     shown = [f"{slug}: {h['title']} (category {', '.join(h['categories']) or 'not given'}; {_gb(h['size'])})"
              for slug, h in found[:HITS_SHOWN]]
