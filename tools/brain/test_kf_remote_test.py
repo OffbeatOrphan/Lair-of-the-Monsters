@@ -99,6 +99,18 @@ class StandInVM(unittest.TestCase):
             return subprocess.CompletedProcess(command, code, out.read(), err.read())
 
 
+    def hold_slots(self, *names):
+        """Holds the stand-in VM's slot locks, as other runs would."""
+        for name in names:
+            holder = subprocess.Popen(['flock', f'{self.vm}/{name}', 'sleep', '60'])
+            self.addCleanup(holder.wait)
+            self.addCleanup(holder.kill)
+        deadline = time.time() + 10
+        for name in names:
+            while subprocess.run(['flock', '-n', f'{self.vm}/{name}', 'true']).returncode == 0:
+                self.assertLess(time.time(), deadline, f'{name} never held')
+                time.sleep(0.05)
+
 class RemoteTest(StandInVM):
     def installs(self):
         """What the stand-in VM installed since the last look."""
@@ -111,18 +123,6 @@ class RemoteTest(StandInVM):
         return lines
 
     INSTALL = ['npm ci in .', 'npm ci in ui', 'npx playwright install chromium-headless-shell']
-
-    def hold_slots(self, *names):
-        """Holds the stand-in VM's slot locks, as other runs would."""
-        for name in names:
-            holder = subprocess.Popen(['flock', f'{self.vm}/{name}', 'sleep', '60'])
-            self.addCleanup(holder.wait)
-            self.addCleanup(holder.kill)
-        deadline = time.time() + 10
-        for name in names:
-            while subprocess.run(['flock', '-n', f'{self.vm}/{name}', 'true']).returncode == 0:
-                self.assertLess(time.time(), deadline, f'{name} never held')
-                time.sleep(0.05)
 
     def test_the_vm_has_five_slots(self):
         """Owner, 2026-12-09: five slots on the test machine; a sixth run finds none."""
@@ -262,6 +262,33 @@ class StateTest(StandInVM):
             self.assertEqual((run.returncode, run.stdout), (75, ''))
             self.assertIn(f'no key {self.home}/.ssh/kf_vm_ed25519 here', run.stderr)
             self.assertEqual(self.asked(), [])
+
+    def test_reads_at_once_share_one_connection(self):
+        """#813: suites starting in several worktrees, kf-pretest and the memory watch each read the state; reads at once
+        open one connection to the ThinkPad between them, not one each. kf-suite-lock reaches the real kf-remote-test."""
+        os.symlink(f'{HERE}/kf-remote-test', f'{self.home}/bin/kf-remote-test')
+        self.write('vm/ssh-slow', '1')
+        asks = [[f'{HERE}/kf-suite-lock', '--remote-busy', '1'], [f'{HERE}/kf-remote-test', '--state']] * 4
+        readers = [subprocess.Popen(ask, env=self.env, cwd=self.wt, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                    stdin=subprocess.DEVNULL, text=True) for ask in asks]
+        said = [(r.wait(timeout=60), *r.communicate()) for r in readers]
+        # kf-suite-lock judged an answer (free, or busy by this computer's own load and memory, which the stand-in reads).
+        self.assertTrue(all(code in (0, 1) and 'answer' not in out for code, out, _ in said[0::2]), said)
+        self.assertEqual({code for code, _, _ in said[1::2]}, {0}, said)
+        self.assertEqual(len({out for _, out, _ in said[1::2]}), 1, said)  # --state: the one answer
+        asked = '\n'.join(self.asked())  # the stand-in's lines may interleave: what was asked is counted, not the lines
+        host, vm = asked.count("printf 'hostload="), asked.count('n=0; for l in')
+        self.assertLessEqual(host, 2, asked)  # one; two when one reader came just as the first answer was in
+        self.assertEqual(vm, host, asked)
+        with self.subTest('a read after them asks again: an answer is never kept for later'):
+            self.write('vm/ssh-slow', '')
+            self.hold_slots('.kf-remote.lock')
+            said = self.state()
+            self.assertEqual(said.returncode, 0, said.stderr)
+            self.assertTrue(said.stdout.startswith('slots=4 '), said.stdout)
+            asked = '\n'.join(self.asked())
+            self.assertEqual((asked.count("printf 'hostload="), asked.count('n=0; for l in')), (1, 1), asked)
+
 
 if __name__ == '__main__':
     unittest.main()
