@@ -22,10 +22,19 @@ import statusboard as sb
 from test_statusboard import section, text_of
 
 ME = 'ReyesPascal'
+with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'fixtures', '2026-12-09-checks-refused', 'board-pull-requests.json')) as f:
+    REFUSED = json.load(f)  # the board's read of the open PRs with the agents' key (#810): each PR's checks and GitHub's errors
 
 
 class Cut(BaseException):
     """The run ends here: a closed terminal, a usage limit, the power."""
+
+
+def unread_suites_out(commits):
+    """A PR's commits without the check suites GitHub answered null for. Until PR #800 is in, board_asks.rerunning stops at a
+    null suite and the board reads no PR; once it is in, this goes and the suites stay as GitHub gave them."""
+    return {'nodes': [dict(c, commit=dict(c['commit'], checkSuites={'nodes': [x for x in c['commit']['checkSuites']['nodes'] if x]}))
+                      for c in commits['nodes']]}
 
 
 class Tracker:
@@ -35,6 +44,7 @@ class Tracker:
 
     def __init__(self):
         self.issues, self.writes, self.cut, self.down, self.maps = {}, 0, False, False, s.MILESTONE_NODES
+        self.refused = None  # REFUSED: the open PRs and the errors in the board's answer, as statusboard.gh gives them (#800)
 
     def add(self, number, title, body='', labels=('side-quest',), **more):
         self.issues[number] = {'title': title, 'body': body, 'labels': list(labels), 'state': 'OPEN', 'assignees': [], **more}
@@ -64,6 +74,11 @@ class Tracker:
         answer['data']['asks']['sideQuests']['nodes'] = [
             s.issue_answer(n, i['title'], i['body'], assignees=i['assignees'], blocked_by=i.get('blocked_by', ()), above=i.get('above', ()))
             for n, i in self.issues.items() if 'side-quest' in i['labels'] and i['state'] == 'OPEN']
+        if self.refused:
+            answer['data']['asks']['pullRequests']['nodes'] = [
+                dict(s.pr_node(dict(s.PRS[1], number=p['number'], title=f"Change {p['number']}", head=f"b{p['number']}")), commits=unread_suites_out(p['commits']))
+                for p in self.refused['pullRequests']]
+            answer['errors'] = self.refused['errors']
         return answer
 
     def patch(self, args):
@@ -120,8 +135,8 @@ class SideQuests(unittest.TestCase):
         return {'id': 'cli:agent:list', 'result': {'agents': [s.herdr_agent(*n, cwd=self.tree) if isinstance(n, tuple) else s.herdr_agent(n, cwd=self.tree) if ':' in n else s.herdr_agent(f'w7:pB{i}', n, cwd=self.tree)
                                                              for i, n in enumerate(self.live)]}}
 
-    def gather(self):
-        return sb.Gatherer(run_gh=self.gh, clock=lambda: 1796264040.0, list_agents=self.herdr, list_worktrees=lambda: {self.tree: 'side-850'},
+    def gather(self, run_gh=None):
+        return sb.Gatherer(run_gh=run_gh or self.gh, clock=lambda: 1796264040.0, list_agents=self.herdr, list_worktrees=lambda: {self.tree: 'side-850'},
                            test_dir=os.path.join(self.notes, 'td'), notes=self.notes, runs=os.path.join(self.notes, 'runs'),
                            proc=os.path.join(self.notes, 'proc'))()
 
@@ -448,7 +463,7 @@ class Look(SideQuests):
     """What a clash with the Road is judged from (story 34), in one read."""
 
     def look(self, **facts):
-        with mock.patch.object(self, 'gather', lambda: s.snapshot(**facts)):
+        with mock.patch.object(self, 'gather', lambda run_gh=None: s.snapshot(**facts)):
             code, out, err = self.run_it('look')
         self.assertEqual((code, err, self.gh.writes), (0, '', 0))
         return out
@@ -495,6 +510,14 @@ class Look(SideQuests):
         said = re.findall(r'^  (\d+)\. #(\d+) ', self.run_it('look')[1], re.M)
         self.assertEqual(said[-1][1], '856')
         self.assertEqual(said, re.findall(r'(?<=\s)(\d) #(\d+)', self.box().split('Available')[1].split('Type /side-quest')[0]))
+
+    def test_every_open_pr_is_listed_and_one_whose_checks_the_key_may_not_read_says_so(self):  # #810
+        self.gh.refused = REFUSED
+        code, out, err = self.run_it('look')
+        self.assertEqual((code, err), (0, ''))
+        prs = re.findall(r'^  #(\d+) Change \d+ \(b\d+ into main\)(.*)$', out.split('Open PRs:\n')[1], re.M)
+        self.assertEqual(sorted(prs), sorted([('715', ', its checks cannot be read with this key')]
+                                             + [(str(n), '') for n in (800, 807, 808, 809, 811)]))  # a suite refused, but no checks
 
     def test_no_milestone_is_said(self):
         self.assertIn('No Milestone is set.', self.look(quest=s.NO_MILESTONE))
