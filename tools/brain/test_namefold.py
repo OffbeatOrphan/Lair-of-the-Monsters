@@ -30,6 +30,12 @@ class SpellingsTest(unittest.TestCase):
     def test_german_letters_also_spelt_as_germans_release_them(self):
         self.assertEqual(namefold.spellings('Einzelgänger')[:2], ['einzelganger', 'einzelgaenger'])
 
+    def test_danish_and_norwegian_letters_also_spelt_as_their_releases_spell_them(self):
+        # #777: ø as oe and å as aa, beside the plain o and a, as German writes ä as ae
+        self.assertEqual(namefold.spellings('Bølgen')[:2], ['bolgen', 'boelgen'])
+        self.assertEqual(namefold.spellings('Små ulykker')[:2], ['sma ulykker', 'smaa ulykker'])
+        self.assertEqual(namefold.plain_spellings('Øen Åen Hänsel'), ['oen aen hansel', 'oen aen haensel', 'oeen aaen hansel'])
+
     def test_a_name_in_other_letters_than_latin_has_no_garbled_spelling(self):
         for name in ['שטיסל', 'قلب', 'Ёлки', '東京物語', 'Αλέξης Ζορμπάς', 'Ёлки 2 (Yolki 2)']:
             self.assertEqual(namefold.spellings(name), [namefold.spellings(name)[0]], name)

@@ -7,7 +7,9 @@
  *
  * Plain is lower-case ASCII: mis-decoded text repaired first (UTF-8 read as Windows-1252 or Latin-1: `KuruluÅŸ` is
  * `Kuruluş`), then special letters to plain ones (LETTERS: ß to ss, ø to o, ł to l, æ to ae), accents off (ş to s, é to
- * e), apostrophes gone and `&` read as `and`. No codec and no dependency: the two code pages are a table here.
+ * e), apostrophes gone and `&` read as `and`. A name with ä, ø or å also has its spelt-out spelling (UMLAUTS, NORDIC:
+ * ä as ae, ø as oe, å as aa), as German, Danish and Norwegian releases write them. No codec and no dependency: the
+ * two code pages are a table here.
  */
 
 /** What Windows-1252 shows for the bytes 0x80-0x9F. Latin-1 has control characters there, as Windows-1252 has for the
@@ -26,6 +28,8 @@ const LETTERS: Readonly<Record<string, string>> = {
 };
 /** German letters as a German release spells them without the dots: Einzelgänger as Einzelgaenger. */
 const UMLAUTS: Readonly<Record<string, string>> = { 'ä': 'ae', 'ö': 'oe', 'ü': 'ue', 'Ä': 'Ae', 'Ö': 'Oe', 'Ü': 'Ue' };
+/** Danish and Norwegian letters as their releases also spell them (#777): Bølgen as Boelgen, Små as Smaa. */
+const NORDIC: Readonly<Record<string, string>> = { 'ø': 'oe', 'Ø': 'Oe', 'å': 'aa', 'Å': 'Aa' };
 
 const utf8 = new TextDecoder('utf-8', { fatal: true });
 
@@ -83,15 +87,18 @@ function latin(name: string): boolean {
 const once = (names: string[]) => [...new Set(names)];
 
 /** The spellings a name has in a release that kept its letters right: the name repaired and made plain, then its
- *  German spelling (`spellings`' first ones, without the mis-decoded ones), each once. */
+ *  German spelling, then its Danish and Norwegian one (`spellings`' first ones, without the mis-decoded ones), each
+ *  once. */
 export function plainSpellings(name: string): string[] {
   const repaired = repair(String(name ?? ''));
-  return once([fold(repaired), fold(repaired.replace(/[äöüÄÖÜ]/g, c => UMLAUTS[c]))]);
+  return once([fold(repaired), fold(repaired.replace(/[äöüÄÖÜ]/g, c => UMLAUTS[c])),
+    fold(repaired.replace(/[øØåÅ]/g, c => NORDIC[c]))]);
 }
 
 /**
  * The plain spellings a name may take in a release name, each once: first the name itself, repaired and made plain
- * (`KuruluÅŸ Osman` -> `kurulus osman`), then its German spelling (`einzelgaenger`), then the name mis-decoded, as
+ * (`KuruluÅŸ Osman` -> `kurulus osman`), then its German spelling (`einzelgaenger`), then its Danish and Norwegian
+ * one (`boelgen`, `smaa`), then the name mis-decoded, as
  * Windows-1252 and as Latin-1, and made plain as a release that lost its accents has it (`Kuruluş` -> `kuruluay`,
  * `kurulua`). A release name is read by the first; a title's name fits a release by any of them. Only a name in Latin
  * letters gets the mis-decoded ones: another script's name, mis-decoded and made plain, is a letter or two (`שטיסל` as

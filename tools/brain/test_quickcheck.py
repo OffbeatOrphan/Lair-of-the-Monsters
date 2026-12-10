@@ -239,7 +239,7 @@ class GarbledNameTest(unittest.TestCase):
         head, *lines = read(HERE, '..', '..', 'tests', 'fixtures', 'name-spellings', 'table.tsv').rstrip('\n').split('\n')
         rows = [dict(zip(head.split('\t'), line.split('\t'))) for line in lines]
         self.assertEqual({r['language'] for r in rows}, {'Turkish', 'German', 'French', 'Spanish', 'Polish', 'Czech', 'Nordic',
-                                                         'Japanese', 'Russian'})  # the ticket's
+                                                         'Japanese', 'Russian', 'Danish', 'Norwegian'})  # #776's and #777's
         for r in rows:
             with self.subTest(language=r['language'], form=r['form'], release=r['release'], label=r['label']):
                 ok, why = qc.right_title(r['release'], [r['type'], 'tt1', r['label'], 'kind', r['date']])

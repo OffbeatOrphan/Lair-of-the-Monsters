@@ -5,7 +5,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { spellings, CP1252 } from '../../src/parsers/nameFold.ts';
+import { spellings, plainSpellings, CP1252 } from '../../src/parsers/nameFold.ts';
 import { strictMatch, type FlowTitle } from '../../src/parsers/searchFlow.ts';
 
 const [head, ...lines] = fs.readFileSync(new URL('../fixtures/name-spellings/table.tsv', import.meta.url), 'utf8').trimEnd().split('\n');
@@ -57,6 +57,13 @@ test('special letters become plain ones', () => {
 
 test('German letters are also spelt as German releases spell them', () => {
   assert.deepEqual(spellings('Einzelgänger').slice(0, 2), ['einzelganger', 'einzelgaenger']);
+});
+
+test('Danish and Norwegian letters are also spelt as their releases spell them', () => {
+  // #777: ø as oe and å as aa, beside the plain o and a, as German writes ä as ae
+  assert.deepEqual(spellings('Bølgen').slice(0, 2), ['bolgen', 'boelgen']);
+  assert.deepEqual(spellings('Små ulykker').slice(0, 2), ['sma ulykker', 'smaa ulykker']);
+  assert.deepEqual(plainSpellings('Øen Åen Hänsel'), ['oen aen hansel', 'oen aen haensel', 'oeen aaen hansel']);
 });
 
 test('a name in other letters than Latin has no mis-decoded spelling', () => {

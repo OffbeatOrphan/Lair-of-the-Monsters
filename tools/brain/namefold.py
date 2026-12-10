@@ -1,12 +1,14 @@
 """A name's plain spellings (#776): the one rule by which a check reads a release name and a title's name alike, so that
-a release written in plain letters, with accents, or mis-decoded still names its title. The app's release matching
-takes it over in #777 (a TypeScript copy beside src/parsers/searchFlow.ts's strictMatch); both copies are then tested
-on the one shared table, tests/fixtures/name-spellings/table.tsv, so they cannot drift: change both or neither.
+a release written in plain letters, with accents, or mis-decoded still names its title. The app's release matching has
+a TypeScript copy of it (src/parsers/nameFold.ts, beside src/parsers/searchFlow.ts's strictMatch, #777); both copies
+are tested on the one shared table, tests/fixtures/name-spellings/table.tsv, so they cannot drift: change both or
+neither.
 
 Plain is lower-case ASCII: mis-decoded text repaired first (UTF-8 read as Windows-1252 or Latin-1: `KuruluÅŸ` is
 `Kuruluş`), then special letters to plain ones (LETTERS: ß to ss, ø to o, ł to l, æ to ae), accents off (ş to s, é to
-e), apostrophes gone and `&` read as `and`. Only the standard library: the two code pages are a table here, so a copy
-in another language needs no codec."""
+e), apostrophes gone and `&` read as `and`. A name with ä, ø or å also has its spelt-out spelling (UMLAUTS, NORDIC: ä as
+ae, ø as oe, å as aa), as German, Danish and Norwegian releases write them. Only the standard library: the two code
+pages are a table here, so a copy in another language needs no codec."""
 import re
 import unicodedata
 
@@ -23,6 +25,8 @@ LETTERS = {'ß': 'ss', 'æ': 'ae', 'œ': 'oe', 'ø': 'o', 'ł': 'l', 'đ': 'd', 
            'ŧ': 't'}
 # German letters as a German release spells them without the dots: Einzelgänger as Einzelgaenger.
 UMLAUTS = {'ä': 'ae', 'ö': 'oe', 'ü': 'ue', 'Ä': 'Ae', 'Ö': 'Oe', 'Ü': 'Ue'}
+# Danish and Norwegian letters as their releases also spell them (#777): Bølgen as Boelgen, Små as Smaa.
+NORDIC = {'ø': 'oe', 'Ø': 'Oe', 'å': 'aa', 'Å': 'Aa'}
 
 
 def _byte(c):
@@ -70,14 +74,17 @@ def _latin(name):
 
 def plain_spellings(name):
     """The spellings a name has in a release that kept its letters right: the name repaired and made plain, then its
-    German spelling (spellings' first ones, without the mis-decoded ones), each once."""
+    German spelling, then its Danish and Norwegian one (spellings' first ones, without the mis-decoded ones), each
+    once."""
     name = repair(str(name or ''))
-    return list(dict.fromkeys([_fold(name), _fold(''.join(UMLAUTS.get(c, c) for c in name))]))
+    return list(dict.fromkeys([_fold(name), _fold(''.join(UMLAUTS.get(c, c) for c in name)),
+                               _fold(''.join(NORDIC.get(c, c) for c in name))]))
 
 
 def spellings(name):
     """The plain spellings a name may take in a release name, each once: first the name itself, repaired and made plain
-    (`KuruluÅŸ Osman` -> `kurulus osman`), then its German spelling (`einzelgaenger`), then the name mis-decoded, as
+    (`KuruluÅŸ Osman` -> `kurulus osman`), then its German spelling (`einzelgaenger`), then its Danish and Norwegian
+    one (`boelgen`, `smaa`), then the name mis-decoded, as
     Windows-1252 and as Latin-1, and made plain as a release that lost its accents has it (`Kuruluş` -> `kuruluay`,
     `kurulua`). A release name is read by the first; a title's name fits a release by any of them. Only a name in Latin
     letters gets the mis-decoded ones: another script's name, mis-decoded and made plain, is a letter or two (`שטיסל`
