@@ -219,5 +219,45 @@ class HerdrTest(StopCase):
                           'herdr pane get w7:p3', 'herdr --help', "herdr pane run w7:p3 'ls'")
 
 
+class RemoteTest(StopCase):
+    """On the ThinkPad's test machine no PID or unit can be read from here: a stop there is refused but for the shell's own."""
+
+    def test_a_stop_on_the_test_machine_is_refused(self):
+        pid = self.child().pid  # the session's own here: still not a PID there
+        self.assertRefused("ssh -i ~/.ssh/kf_vm_ed25519 -p 2222 brain@192.168.4.34 'pkill -f vitest'",
+                           'ssh vm pkill -f vitest', f'ssh vm kill {pid}', "ssh vm 'kill $(pgrep node)'",
+                           "ssh vm 'systemctl --user stop kf-remote-1.scope'", "ssh -o BatchMode=yes vm 'bash -c \"killall node\"'",
+                           'ssh vm <<EOF\npkill node\nEOF', "echo 'pkill node' | ssh vm", "echo 'pkill node' | ssh vm bash",
+                           "ssh vm 'sudo reboot'", "echo 'pkill node' | timeout 5 bash -c 'bash -s'",
+                           f'kf-remote-test origin/main -- kill {pid}', 'kf-remote-test --if-free HEAD -- pkill -f vitest',
+                           "tools/brain/kf-remote-test HEAD -- 'npm test; killall node'", 'ssh -O exit vm', 'ssh -O stop vm')
+
+    def test_reading_or_running_there_passes(self):
+        self.assertPasses("ssh vm 'ps aux | grep vitest'", 'ssh vm pgrep -a node', 'kf-remote-test origin/main -- npm run check',
+                          'kf-remote-test --state', "ssh vm 'sleep 9 & kill $!'", 'ssh vm uptime', "ssh vm 'systemctl --user status'")
+
+
+class ProgramTest(StopCase):
+    """A program's code given on the line or in a heredoc may stop anything; the guard cannot read which PIDs it means."""
+
+    def test_a_stop_in_a_programs_own_code_is_refused(self):
+        self.assertRefused('python3 -c "import os; os.kill(1234, 9)"', "python3 -c 'import os,signal; os.killpg(5, signal.SIGTERM)'",
+                           'node -e "process.kill(1234)"', "perl -e 'kill 9, 1234'", "ruby -e 'Process.kill(:TERM, 1234)'",
+                           'python3 - <<EOF\nimport subprocess\nsubprocess.run(["pkill", "node"])\nEOF',
+                           "python3 -c 'import subprocess; subprocess.run([\"killall\", \"node\"])'",
+                           "awk '{ system(\"kill \" $2) }' pids", 'timeout 5 python3 -c "import os; os.kill(1, 15)"')
+
+    def test_a_program_run_from_a_file_passes(self):
+        self.assertPasses('python3 -I tools/brain/kf_pretest.py stop', 'node --test tests/unit/kill.test.ts',
+                          'python3 -I -m unittest discover -s tools/brain -p test_kill.py', 'python3 -c "print(1)"',
+                          "node -e 'console.log(process.pid)'")
+
+
+class TrapTest(StopCase):
+    def test_the_text_a_trap_runs_is_judged(self):
+        self.assertRefused("trap 'pkill -f vitest' EXIT", 'trap "kill $(pgrep node)" INT TERM')
+        self.assertPasses("trap 'kill $!' EXIT", 'trap - EXIT', 'trap -p', "trap 'rm -f x' EXIT")
+
+
 if __name__ == '__main__':
     unittest.main()

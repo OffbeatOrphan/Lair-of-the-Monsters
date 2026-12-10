@@ -22,6 +22,13 @@ Refused, through every wrapper and shell the guard reads:
   the session as its lead; rules.md, "Finished agents' panes close at once"); a tab, only when every pane in it is. herdr is
   read when such a command comes; a pane it does not list, or herdr not read, is not its own. Always: `workspace close`,
   `session stop|delete`, `server stop`, and a command for another herdr session or machine (`--session`, `--remote`).
+- On the ThinkPad's test machine (`ssh <host> '<cmd>'`, a heredoc or pipe into ssh, `kf-remote-test <rev> -- <cmd>`): the same
+  forms, judged as on a machine where no PID, unit or pane can be read, so only the shell's own (`kill %1`, `kill $!`) pass. A
+  slot's own run there cannot be told from another's: an agent stops its run by stopping its own `kf-remote-test` here,
+  which stops the run there too. Also `ssh -O exit|stop`, which ends a connection other commands may share.
+- A program's code given on the line or in a heredoc (`python3 -c`, `node -e`, `perl -e`, `python3 - <<EOF`, an awk program)
+  that names a way to stop a process (`os.kill`, `process.kill`, `killpg`, `pkill`, `SIGTERM`, ...): the guard cannot read
+  which PIDs it means. And the text of a `trap`, judged as a command line.
 """
 import json
 import os
@@ -55,6 +62,12 @@ HERDR_CLOSES = {('pane', 'close'), ('tab', 'close'), ('agent', 'send-keys'), ('p
 HERDR_ALL = {('workspace', 'close'), ('session', 'stop'), ('session', 'delete'), ('server', 'stop')}  # every session's panes
 RECORDS = '~/kaijuflow-notes/agents'  # kf_agent_record.py's folder, written out: a guard that cannot start lets every command through
 SECONDS = 5  # for one answer of herdr; the guard has 20 in all
+SSH_VALUES = set('-B -b -c -D -E -e -F -I -i -J -L -l -m -O -o -p -Q -R -S -W -w'.split())  # ssh's options that take a value
+# A program given its code on the line (`python3 -c`, `node -e`, `perl -e`, `php -r`, `pwsh -c`): the option before the code.
+CODE_OPTIONS = {'-c', '-e', '-E', '--eval', '-p', '--print', '-r', '-Command'}
+AWKS = {'awk', 'gawk', 'mawk', 'nawk'}  # their first word that is no option is the program
+KILL_CODE = re.compile(r'\b(?:kill\w*|pkill|killall5?|send_signal|terminate|pidfd_send_signal|SIG(?:TERM|KILL|INT|HUP|QUIT|STOP|ABRT))\b',
+                       re.I)
 HELP = {'--help', '-h', '--version', '-V'}  # a stopping command's help page or version: it stops nothing
 # A word on a line that may stop something: a shell fed from stdin, or a command only known when it runs, on such a line may be it.
 STOP_WORD = re.compile(r'(?<![\w.-])(?:pkill|killall5?|skill|snice|xkill|kill|fuser|systemctl|herdr)(?![\w.-])')
@@ -63,6 +76,11 @@ STOP_WORD = re.compile(r'(?<![\w.-])(?:pkill|killall5?|skill|snice|xkill|kill|fu
 class Own:
     """What is the session's own: `root`, the PID of the Claude process the hook runs for (what descends from it is the
     session's work; None: nothing is), and `session`, its session id. `proc` is where the processes are read."""
+
+    @classmethod
+    def elsewhere(cls):
+        """Another machine's: no PID, unit or pane of it can be read from here, so none is the session's own."""
+        return cls(root=None, session=None, proc=os.devnull, panes=[], leads={})
 
     def __init__(self, root=None, session=None, proc='/proc', panes=None, leads=None):
         """`panes` (herdr's, as herdr() gives them) and `leads` ({a helper's name: its lead's session}) are read when needed
@@ -158,13 +176,14 @@ class Own:
 class Stop:
     """Judges the commands of one Bash call for a stop; `app` is appguard's reader of the same call (its variables)."""
 
-    def __init__(self, app, own):
-        self.app, self.own = app, own
+    def __init__(self, app, own, around=''):
+        """`around`: the lines a command line judged here stands in (`echo 'x' | ssh vm bash`: what that bash reads)."""
+        self.app, self.own, self.around = app, own, around
 
     def refusal(self, command, cwd):
         """The sentence that refuses `command` (a shellread.Command) run from `cwd`, or None."""
         raw = command.reader.text[command.start:command.end]
-        whole = command.reader.text
+        whole = f'{command.reader.text}\n{self.around}'
         call = appguard._Call(command.text, raw, cwd)
         written = appguard.raw_words(raw) if raw.strip() else []
         head = appguard.App.head(call)
@@ -176,29 +195,39 @@ class Stop:
         if fed and any(STOP_WORD.fullmatch(os.path.basename(appguard.unquote(w))) for w in written):
             return REFUSE  # `xargs [options] kill`: the PIDs come when it runs, whatever options the guard misreads
         for text in [w for w in wrappers if spaced(w)] + ([' '.join(words)] if words and spaced(words[0]) else []):
-            refused = self.line(text, cwd)  # `env -S '<cmd>'`, `eval '<cmd>'`, `kf-suite-lock "<cmd>"`, `watch '<cmd>'`
+            refused = self.line(text, cwd, whole)  # `env -S '<cmd>'`, `eval '<cmd>'`, `kf-suite-lock "<cmd>"`, `watch '<cmd>'`
             if refused:
                 return refused
-        return self.words(words, cwd, whole, bool(command.heredocs))
+        return self.words(words, cwd, whole, [h.body for h in command.heredocs])
 
-    def line(self, text, cwd):
-        """The sentence that refuses the command line `text`, or None."""
+    def line(self, text, cwd, around, own=None):
+        """The sentence that refuses the command line `text`, which stands in the lines `around`, or None. `own`: another
+        machine's (Own.elsewhere), else the session's."""
+        inner = Stop(self.app, own or self.own, around)
         for command in shellread.commands(text)[0]:
-            refused = self.refusal(command, cwd)
+            refused = inner.refusal(command, cwd)
             if refused:
                 return refused
         return None
 
-    def words(self, words, cwd, whole, heredoc):
-        """Judges a command from the word it runs, its wrappers gone."""
+    def words(self, words, cwd, whole, heredocs):
+        """Judges a command from the word it runs, its wrappers gone; `heredocs`: the text of those it reads."""
         name = os.path.basename(words[0]) if words else ''
         if name in appguard.SHELLS:
             kind, given = appguard.shell_input([name, *words[1:]])
             if kind == 'text' and given:
-                return self.line(given, cwd)
-            if kind == 'stdin' and not heredoc and STOP_WORD.search(whole):
+                return self.line(given, cwd, whole)
+            if kind == 'stdin' and not heredocs and STOP_WORD.search(whole):
                 return REFUSE  # what it runs comes from a pipe or a here-string on a line that may stop something
             return None
+        if name in ('ssh', 'kf-remote-test'):
+            return self.remote(name, words[1:], cwd, whole, heredocs)
+        if re.sub(r'[\d.]+$', '', name) in appguard.PROGRAMS:
+            code = [w for o, w in zip(words, words[1:]) if o in CODE_OPTIONS] + heredocs
+            code += [next((w for w in words[1:] if not w.startswith('-')), '')] if name in AWKS else []
+            return REFUSE if any(KILL_CODE.search(c) for c in code) else None
+        if name == 'trap' and words[1:] and not words[1].startswith('-'):
+            return self.line(words[1], cwd, whole)
         if words[1:] and set(words[1:]) <= HELP:
             return None
         if name in BY_NAME:
@@ -215,6 +244,26 @@ class Stop:
             return REFUSE
         if name == 'loginctl' and any(re.match(r'(?:kill|terminate)-|poweroff|reboot|halt|suspend|hibernate', w) for w in words[1:]):
             return REFUSE
+        return None
+
+    def remote(self, name, args, cwd, whole, heredocs):
+        """`ssh <host> [<cmd>]` or `kf-remote-test <rev> -- <cmd>`: what runs on the other machine, judged as there."""
+        if name == 'kf-remote-test':
+            texts = [' '.join(args[args.index('--') + 1:])] if '--' in args else []
+        else:
+            i = 0
+            while i < len(args) and args[i].startswith('-'):
+                if re.fullmatch(r'-O(?:exit|stop)', args[i]) or args[i] == '-O' and args[i + 1:i + 2] in (['exit'], ['stop']):
+                    return REFUSE  # ends the shared connection under every command that uses it
+                i += 2 if args[i] in SSH_VALUES else 1
+            rest = args[i + 1:]  # after the host
+            texts = [' '.join(rest)] if rest else heredocs
+            if not rest and not heredocs and STOP_WORD.search(whole):
+                return REFUSE  # a shell there fed from a pipe, on a line that may stop something
+        for text in texts:
+            refused = self.line(text, cwd, whole, Own.elsewhere())
+            if refused:
+                return refused
         return None
 
     def herdr(self, args, cwd):
@@ -238,7 +287,7 @@ class Stop:
             self.own.tab_is_own(target) if command == ('tab', 'close') else self.own.pane_is_own(target))
         if not own:
             return REFUSE
-        return self.line(text, cwd) if command == ('pane', 'run') else None
+        return self.line(text, cwd, '') if command == ('pane', 'run') else None
 
     def systemctl(self, args):
         """`systemctl <args>`: a stop refused unless every unit it names is the session's own."""
