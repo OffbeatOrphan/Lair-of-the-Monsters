@@ -109,6 +109,9 @@ READS = {
 # The scripts of package.json that npm ci runs by itself: its list in npm's docs (using-npm/scripts.md), and `dependencies`,
 # which runs once node_modules changed.
 INSTALL_SCRIPTS = ('preinstall', 'install', 'postinstall', 'prepublish', 'preprepare', 'prepare', 'postprepare', 'dependencies')
+# How many commits of main, back from the Version's, are looked at for a kept pass of the same files: a merge that changes only
+# what a test does not read (notes, the Lair's tools) runs fewer tests, so main's newest commit often has no pass of its own.
+LOOK_BACK = 200
 # A file in READS that the copy edits where no test looks, compared without those lines: in .gitignore, its comments and the
 # lines on the Lair's tools/ (a pattern with a / before its end holds only under the folder it names).
 BUT_FOR = {'.gitignore': lambda line: not line.strip() or line.startswith('#') or re.match(r'!?/?tools/', line)}
@@ -300,7 +303,9 @@ def differs(test, lair, folder, repo=REPO):
 
 
 def taken(test, lair, folder, repo=REPO):
-    """(the line that takes the Lair's kept pass for the copy's `npm run <test>`, None), or (None, why it runs here)."""
+    """(the line that takes a kept pass for the copy's `npm run <test>`, None), or (None, why it runs here). The pass is of the
+    Lair's commit `lair`, or of the newest commit before it on main whose files the test reads are the same; a newer fail there
+    runs it."""
     if os.environ.get('KF_RESULTS', '1') == '0':
         return None, 'KF_RESULTS=0'
     if not kf_results.tested(folder):
@@ -308,9 +313,17 @@ def taken(test, lair, folder, repo=REPO):
     why = differs(test, lair, folder, repo)
     if why:
         return None, why
-    tree = git(repo, 'rev-parse', f'{lair}^{{tree}}').decode().strip()
-    said = kf_results.answer(folder, f'npm run {test}', files=tree, why=f"the files it reads are the same as at the Lair's {lair[:7]}")
-    return (said, None) if said else (None, f"no pass of it is kept for the Lair's {lair[:7]}")
+    command = f'npm run {test}'
+    for line in git(repo, 'log', '--first-parent', f'--max-count={LOOK_BACK}', '--format=%H %T', lair).decode().splitlines():
+        commit, tree = line.split()
+        got = kf_results.kept(tree, command)
+        if not got or commit != lair and differs(test, commit, folder, repo):
+            continue
+        if got['code'] != '0':
+            return None, f"its newest run on the same files, on the Lair's {commit[:7]}, failed"
+        said = kf_results.answer(folder, command, files=tree, why=f"the files it reads are the same as at the Lair's {commit[:7]}")
+        return (said, None) if said else (None, f"its pass on the Lair's {commit[:7]} could not be read")
+    return None, f"no pass of it is kept for the Lair's {lair[:7]}, nor for a commit before it on main with the same files"
 
 
 def run(argv, folder):

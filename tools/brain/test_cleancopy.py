@@ -204,12 +204,12 @@ class TakenTest(LairCase):
         self.in_lair('commit', '-q', '-m', 'files')
         return self.in_lair('rev-parse', 'HEAD').strip()
 
-    def passed(self, commit, test='test:a4'):
+    def passed(self, commit, test='test:a4', code=0, start=1796845000):
         """As kf-merge's run on main leaves it."""
         out = os.path.join(self.top, 'out')
         with open(out, 'w') as f:
             f.write('all fine\n')
-        kf_results.keep('local', 1796845000, 12, 0, commit, out, f'npm run {test}', folder=self.lair)
+        kf_results.keep('local', start, 12, code, commit, out, f'npm run {test}', folder=self.lair)
 
     def clean_test(self):
         out = io.StringIO()
@@ -240,6 +240,24 @@ class TakenTest(LairCase):
                 self.assertEqual(self.ran, [['npm', 'ci'], ['npm', '--prefix', 'ui', 'ci'], [cleancopy.SUITE_LOCK, 'npm run test:a4']], said)
                 self.assertIn(f'npm run test:a4 runs here: {edit[0]} is not the same as at the Lair', said)
                 self.assertEqual(code, 0)
+
+    def test_a_pass_of_an_earlier_commit_on_main_with_the_same_files_is_taken_and_a_newer_fail_there_runs_it(self):
+        tested = self.in_lair('rev-parse', 'HEAD').strip()
+        self.passed(tested)
+        self.lair_files({'tools/brain/x.py': 'ours, changed'})  # a merge that changes only the Lair's tools: no test:a4 there
+        code, said = self.clean_test()
+        self.assertEqual((code, self.ran), (0, []), said)
+        self.assertIn(f"npm run test:a4 passed on {tested[:7]}", said)
+        self.assertIn(f"the files it reads are the same as at the Lair's {tested[:7]}, so not run again", said)
+        self.passed(self.in_lair('rev-parse', 'HEAD').strip(), code=1, start=1796846000)  # its newest run on these files failed
+        code, said = self.clean_test()
+        self.assertEqual(self.ran[-1:], [[cleancopy.SUITE_LOCK, 'npm run test:a4']], said)
+        self.assertIn('npm run test:a4 runs here: its newest run on the same files, on the Lair\'s', said)
+        self.lair_files({'src/a': 'changed'})  # files no pass was kept for
+        self.ran = []
+        code, said = self.clean_test()
+        self.assertEqual(self.ran[-1:], [[cleancopy.SUITE_LOCK, 'npm run test:a4']], said)
+        self.assertIn('npm run test:a4 runs here: no pass of it is kept for the Lair\'s', said)
 
     def test_a_script_npm_runs_by_itself_before_or_after_one_it_runs_is_compared_too(self):
         for added in ('"prebuild": "rm -rf src",\n', '"posttest:a4": "x",\n', '"postinstall": "x",\n', '"prepare": "x",\n'):
