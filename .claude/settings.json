@@ -4,6 +4,10 @@
       {"matcher": "Bash", "hooks": [{"type": "command", "command": "python3 -I \"$CLAUDE_PROJECT_DIR\"/tools/brain/guard.py"}]},
       {"matcher": "Read", "hooks": [{"type": "command", "command": "python3 -I \"$CLAUDE_PROJECT_DIR\"/tools/brain/guard.py"}]},
       {"matcher": "Grep", "hooks": [{"type": "command", "command": "python3 -I \"$CLAUDE_PROJECT_DIR\"/tools/brain/guard.py"}]},
+      {"matcher": "Edit", "hooks": [{"type": "command", "command": "python3 -I \"$CLAUDE_PROJECT_DIR\"/tools/brain/guard.py"}]},
+      {"matcher": "Write", "hooks": [{"type": "command", "command": "python3 -I \"$CLAUDE_PROJECT_DIR\"/tools/brain/guard.py"}]},
+      {"matcher": "MultiEdit", "hooks": [{"type": "command", "command": "python3 -I \"$CLAUDE_PROJECT_DIR\"/tools/brain/guard.py"}]},
+      {"matcher": "NotebookEdit", "hooks": [{"type": "command", "command": "python3 -I \"$CLAUDE_PROJECT_DIR\"/tools/brain/guard.py"}]},
       {"matcher": "AskUserQuestion", "hooks": [{"type": "command", "command": "python3 -I \"$CLAUDE_PROJECT_DIR\"/tools/brain/guard.py"}]}
     ]
   }
