@@ -87,7 +87,7 @@ export const ASKED_OTHER_NAMES = 3;
 const unaccented = (name: string): string => name.normalize('NFKD').replace(/\p{M}/gu, '').normalize('NFC').trim();
 
 /** A name's spelling: lower-case letters and digits, nothing else, `×` read as `x` ("SPY×FAMILY" is "Spy x Family"). */
-const spelling = (name: string): string => unaccented(name).toLowerCase().replace(/×/g, 'x').replace(/[^a-z0-9]/g, '');
+export const spelling = (name: string): string => unaccented(name).toLowerCase().replace(/×/g, 'x').replace(/[^a-z0-9]/g, '');
 
 /** Whether a name is a spelling of the main name: the same spelling, or that name with a year after it (TVDB's "One
  *  Piece (1998)", a year telling two shows apart that no release puts there). */

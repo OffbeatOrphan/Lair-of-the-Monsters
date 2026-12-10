@@ -12,7 +12,7 @@ import NodeCache from 'node-cache';
 import { resolveTitleFromTmdb, resolveTvAlternativeTitlesFromTmdb, resolveTitleFromTvdb, resolveEpisodeCountFromTvdb, resolveEpisodeCountFromTvdbId, resolveRuntimeFromTmdb, getCachedPremiereYear, getCachedAlternativeTitles, detectRemake, fetchTvdbRecordById } from '../idResolver.js';
 import { isStylizedTitle } from '../parsers/titleMatching.js';
 import { isAnimeByImdbId, lookupByImdbId, lookupByTvdbId, getKitsuImdbEntries, getManamiByMalId, getManamiByKitsuId } from '../anime/animeDatabase.js';
-import { rankOtherNames, rankForeignNames, isReleaseName, inLatinLetters, noOtherNames, type OtherName, type OtherNames, type NameAsk } from '../anime/otherNames.js';
+import { rankOtherNames, rankForeignNames, isReleaseName, inLatinLetters, noOtherNames, spelling, ASKED_OTHER_NAMES, type OtherName, type OtherNames, type NameAsk } from '../anime/otherNames.js';
 import { anilistSeason, type AnilistEntry } from '../anime/anilist.js';
 import { seasonEntry } from '../anime/animeNumbering.js';
 import type { NameFrom } from './kaijuSearch.js';
@@ -533,19 +533,24 @@ export async function resolveTitle(
   // A foreign title (TMDB's original language not English: a film or a show, TVDB's answer or none) is asked by TMDB's
   // original title and alternative titles from the start, and a show by TVDB's native name in Latin letters, within the
   // cap of 3 other names, the rest only Search Flow's proof. They take the place of the other names above, which become
-  // proof too.
+  // proof too; but a show TVDB knows keeps them in the places of the 3 its foreign names leave free (#852), in their
+  // order: IMDb's name (Cinemeta's, when it differs from TVDB's) asked with the foreign names, TVDB's short names asked
+  // as before (#829). A film and a show TVDB gave no answer for keep none.
   let foreignAsked = false;
   if (!isAnime && title && tvdbIdHint === undefined && isForeign(tmdb?.original)) {
     const { asked, known } = rankForeignNames(title, tmdb!.original!.title, tmdb!.alternativeTitles ?? [], tvdbNativeTitle);
     if (asked.length > 0) {
       const before = [...(additionalTitles ?? []), ...(searchAliases ?? [])];
+      const taken = new Set(asked.map(n => spelling(n.name)));
+      const kept = tvdbNames ? before.filter(n => !taken.has(spelling(n))).slice(0, Math.max(0, ASKED_OTHER_NAMES - asked.length)) : [];
       foreignAsked = true;
-      additionalTitles = asked.map(n => n.name);
-      searchAliases = undefined;
+      additionalTitles = [...asked.map(n => n.name), ...(additionalTitles ?? []).filter(n => kept.includes(n))];
+      const short = (searchAliases ?? []).filter(n => kept.includes(n));
+      searchAliases = short.length > 0 ? short : undefined;
       rankedOrigins(nameOrigins, asked, known);
-      const proof = [...knownNames, ...before, ...known.map(n => n.name)].filter(n => n !== title && !additionalTitles!.includes(n));
+      const proof = [...knownNames, ...before, ...known.map(n => n.name)].filter(n => n !== title && !kept.includes(n) && !additionalTitles!.includes(n));
       knownNames.splice(0, knownNames.length, ...new Set(proof));
-      console.log(`🌐 Foreign other names: ${asked.map(n => `"${n.name}" (${n.from})`).join(', ')}${known.length ? `; ${known.length} more for Search Flow's proof` : ''}`);
+      console.log(`🌐 Foreign other names: ${asked.map(n => `"${n.name}" (${n.from})`).join(', ')}${kept.length ? `; kept ${kept.map(n => `"${n}"`).join(', ')}` : ''}${proof.length ? `; ${new Set(proof).size} more for Search Flow's proof` : ''}`);
     }
   }
 
