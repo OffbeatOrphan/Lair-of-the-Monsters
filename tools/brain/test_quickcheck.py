@@ -234,12 +234,21 @@ class GarbledNameTest(unittest.TestCase):
                                         ['שטיסל'])[0])
         self.assertFalse(qc.right_title('Uuo.2019.1080p.WEB', ['movie', 'tt1', 'Heart', 'k', '2019-01-01'], ['قلب'])[0])
 
+    def test_a_sequel_holding_a_titles_spelt_out_name_is_read_by_it_and_is_still_another_title(self):
+        # the table's `another title` rows the ø-as-oe, å-as-aa spelling reaches (#777); the app's test holds the same
+        for release, name, date in [('Boerning.2.2016.NORWEGIAN.1080p.BluRay.x264', 'Børning', '2014-08-15'),
+                                    ('Doed.Snoe.2.2014.NORWEGIAN.1080p.BluRay.x264', 'Død snø', '2009-01-09'),
+                                    ('Min.Soesters.Boern.i.Sneen.2002.DANISH.720p.WEB-DL', 'Min søsters børn', '2001-10-05'),
+                                    ('Aasa-Nisse.paa.semester.1953.SWEDISH.720p.WEB-DL', 'Åsa-Nisse', '1949-12-26')]:
+            self.assertEqual(qc.right_title(release, ['movie', 'tt1', name, 'k', date]),
+                             (False, f'the name "{name}" is not followed by a year ({date[:4]} wanted)'))
+
     def test_every_row_of_the_shared_name_spellings_table(self):
         # tests/fixtures/name-spellings/table.tsv: clean, accented, plain, garbled and another title, in many languages
         head, *lines = read(HERE, '..', '..', 'tests', 'fixtures', 'name-spellings', 'table.tsv').rstrip('\n').split('\n')
         rows = [dict(zip(head.split('\t'), line.split('\t'))) for line in lines]
         self.assertEqual({r['language'] for r in rows}, {'Turkish', 'German', 'French', 'Spanish', 'Polish', 'Czech', 'Nordic',
-                                                         'Japanese', 'Russian', 'Danish', 'Norwegian', 'Romanian'})  # #776's and #777's
+                                                         'Japanese', 'Russian', 'Danish', 'Norwegian', 'Romanian', 'Swedish'})  # #776's and #777's
         for r in rows:
             with self.subTest(language=r['language'], form=r['form'], release=r['release'], label=r['label']):
                 ok, why = qc.right_title(r['release'], [r['type'], 'tt1', r['label'], 'kind', r['date']])

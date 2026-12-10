@@ -37,6 +37,18 @@ test('every name of the shared list has its spellings, as the checks\' copy give
   assert.deepEqual(wrong, []);
 });
 
+test('a release that holds a title\'s spelt-out name but is a sequel is read by that spelling, and is still another title', () => {
+  // the table's `another title` rows for Børning, Død snø, Min søsters børn and Åsa-Nisse: the spelt-out name (ø as oe,
+  // å as aa) is what lets the rule read the name at all; the rest of the rule must still say no
+  for (const [release, name, year] of [['Boerning.2.2016.NORWEGIAN.1080p.BluRay.x264', 'Børning', '2014'],
+    ['Doed.Snoe.2.2014.NORWEGIAN.1080p.BluRay.x264', 'Død snø', '2009'],
+    ['Min.Soesters.Boern.i.Sneen.2002.DANISH.720p.WEB-DL', 'Min søsters børn', '2001'],
+    ['Aasa-Nisse.paa.semester.1953.SWEDISH.720p.WEB-DL', 'Åsa-Nisse', '1949']]) {
+    assert.deepEqual(strictMatch(release, { type: 'movie', name, year }),
+      { ok: false, why: `the name "${name}" is not followed by a year (${year} wanted)` }, release);
+  }
+});
+
 test('a title whose name is in another script does not fit by its mis-decoded spelling', () => {
   // TMDB's other names may be Hebrew or Arabic: mis-decoded and made plain they are a letter or two (שטיסל as `oe`)
   const shtisel: FlowTitle = { type: 'series', name: 'Shtisel', otherNames: ['שטיסל'], season: 1, episode: 1, aired: '2013-06-30' };
