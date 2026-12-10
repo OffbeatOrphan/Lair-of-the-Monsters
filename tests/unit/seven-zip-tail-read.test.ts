@@ -40,3 +40,64 @@ test('a 7z whose end header and its packed data are in the last article is read 
   assert.equal(info?.compression, 'stored');
   assert.deepEqual(read, [30]);
 });
+
+test('a 7z whose packed header data starts in the article before a last one of 300 bytes is read from those two', async () => {
+  // stored-packed-header.7z's packed header starts 458 bytes from its end: before the last 300, in the 231 before.
+  const { info, read } = await readEnd(articles(archiveFixture('stored-packed-header.7z'), 20, 300));
+  assert.deepEqual(info?.files.map(f => f.name).sort(), filesOfStoredPackedHeader);
+  assert.equal(info?.compression, 'stored');
+  assert.deepEqual(read, [20, 19]);
+});
+
+test('a 7z whose end header itself starts in the article before the last is read from those two', async () => {
+  // Its end header is 35 bytes: a last article of 20 bytes holds only its end.
+  const { info, read } = await readEnd(articles(archiveFixture('stored-packed-header.7z'), 10, 20));
+  assert.deepEqual(info?.files.map(f => f.name).sort(), filesOfStoredPackedHeader);
+  assert.deepEqual(read, [10, 9]);
+});
+
+/** The numbers from `first` to `last`. */
+const range = (first: number, last: number) => Array.from({ length: last - first + 1 }, (_, i) => first + i);
+const ascending = (read: number[]) => [...read].sort((a, b) => a - b);
+
+test('a 7z whose start header misplaces its end header (as an obfuscated one) is read from the last 25 articles, each once', async () => {
+  // NextHeaderSize says 64 bytes more than the header has: where it puts the header is packed header data, so
+  // only the full read's scan finds the header.
+  const data = Buffer.from(archiveFixture('stored-packed-header.7z'));
+  const size = Number(data.readBigUInt64LE(20));
+  data.writeBigUInt64LE(BigInt(size + 64), 20);
+  assert.ok(![0x17, 0x01].includes(data[data.length - size - 64]), 'no header byte where the start header points');
+  const { info, read } = await readEnd(articles(data, 30, 600));
+  assert.deepEqual(info?.files.map(f => f.name).sort(), filesOfStoredPackedHeader, 'as the last 25 read it before #803');
+  assert.equal(info?.compression, 'stored');
+  assert.deepEqual(ascending(read), range(6, 30));
+});
+
+test('a 7z whose packed header data reaches back three articles is read from the last 25', async () => {
+  // Its packed header starts 458 bytes from its end: articles of 152 bytes put it three back.
+  const { info, read } = await readEnd(articles(archiveFixture('stored-packed-header.7z'), 30, 300));
+  assert.deepEqual(info?.files.map(f => f.name).sort(), filesOfStoredPackedHeader);
+  assert.deepEqual(ascending(read), range(6, 30));
+});
+
+test('a 7z whose header is locked is read from its last article with the NZB\'s password', async () => {
+  const { info, read } = await readEnd(articles(archiveFixture('encrypted-packed-header.7z'), 30, 600), 'secret');
+  assert.deepEqual(info?.files.map(f => f.name).sort(), ['Extra01.txt', 'Movie.mkv']);
+  assert.equal(info?.passwordProven, true);
+  assert.deepEqual(read, [30]);
+});
+
+test('a 7z whose header is locked and with no password is read from its last article: locked', async () => {
+  const { info, read } = await readEnd(articles(archiveFixture('encrypted-packed-header.7z'), 30, 600));
+  assert.deepEqual(info?.files, []);
+  assert.equal(info?.encrypted, true);
+  assert.deepEqual(read, [30]);
+});
+
+test('a 7z whose header is locked and a password that does not open it is read from the last 25: locked', async () => {
+  const { info, read } = await readEnd(articles(archiveFixture('encrypted-packed-header.7z'), 30, 600), 'not-it');
+  assert.deepEqual(info?.files, []);
+  assert.equal(info?.encrypted, true);
+  assert.notEqual(info?.passwordProven, true);
+  assert.deepEqual(ascending(read), range(6, 30));
+});
