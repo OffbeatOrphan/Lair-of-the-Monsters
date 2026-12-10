@@ -101,7 +101,7 @@ class Case(unittest.TestCase):
     def background(self, *argv, env=None):
         p = subprocess.Popen(argv, env=dict(self.env, CLAUDE_CODE_SESSION_ID=SID, **(env or {})), start_new_session=True,
                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        self.addCleanup(p.wait)
+        self.addCleanup(p.wait, 10)  # a failure with its name, never a hang (#837)
         self.addCleanup(os.killpg, p.pid, 9)
         time.sleep(0.5)
 
