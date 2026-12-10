@@ -31,7 +31,8 @@ RESULTS = os.path.join(STATE, 'results')
 RUNS = os.path.join(STATE, 'suite-runs.log')
 FIELDS = ('start', 'code', 'where', 'commit', 'took', 'folder', 'output', 'command')
 KEEP_OUTPUT_DAYS = 30  # the owner's number (#805): a run's output copy is deleted after this many days
-WHERE = {'local': 'on this computer', 'remote': 'on the test machine', 'split': 'split between the test machine and this computer'}
+WHERE = {'local': 'on this computer', 'remote': 'on the test machine', 'split': 'split between the test machine and this computer',
+         'split-there': 'split in two, both halves on the test machine'}
 
 
 def git(folder, *args):

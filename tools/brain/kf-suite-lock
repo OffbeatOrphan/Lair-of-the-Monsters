@@ -66,11 +66,13 @@ only_the_commit() { [[ $cmd =~ $ONLY_THE_COMMIT ]] && [[ $tested != *+dirty && $
 remote_may() {
   [ "${KF_REMOTE:-1}" != 0 ] && [ ! -e "$dir/remote.off" ] && command -v kf-remote-test >/dev/null && only_the_commit
 }
-remote_busy() { # why the test machine cannot take a run now; nothing when it can
-  local said rc
-  said=$(timeout -k 1 "$REMOTE_ANSWER_S" kf-remote-test --state 2>/dev/null); rc=$?
-  [ $rc -ne 124 ] && [ $rc -ne 137 ] || { echo "no answer within $REMOTE_ANSWER_S s"; return; }
-  [ $rc -eq 0 ] || { echo "it does not answer"; return; }
+remote_read() { # the test machine's numbers now (kf-remote-test --state), into $state; its exit code in $state_rc
+  state=$(timeout -k 1 "$REMOTE_ANSWER_S" kf-remote-test --state 2>/dev/null); state_rc=$?
+}
+remote_free() { sed -n -E 's/(^|.* )slots=([0-9]+)( .*|$)/\2/p' <<<"$state"; } # its free slots, as last read
+remote_busy() { # why the test machine cannot take a run now, from what remote_read read; nothing when it can
+  [ $state_rc -ne 124 ] && [ $state_rc -ne 137 ] || { echo "no answer within $REMOTE_ANSWER_S s"; return; }
+  [ $state_rc -eq 0 ] || { echo "it does not answer"; return; }
   # The VM's own runs show in the host's load as at most one thread per VM thread busy; they do not count.
   awk -v most="$REMOTE_LOAD_MAX" -v run="$REMOTE_RUN_MB" -v low="$REMOTE_HOST_LOW_MB" -v need="$wanted" '
     { for (i = 1; i <= NF; i++) if (split($i, kv, "=") == 2) n[kv[1]] = kv[2] + 0 }
@@ -83,12 +85,12 @@ remote_busy() { # why the test machine cannot take a run now; nothing when it ca
       else if (n["hostload"] - own > most) printf "working hard: load %.1f from other programs\n", n["hostload"] - own
       else if (n["vmmem"] < run) printf "short of memory: %d MB in the VM\n", n["vmmem"]
       else if (n["hostmem"] < low) printf "short of memory: %d MB on the host\n", n["hostmem"]
-    }' <<<"$said"
+    }' <<<"$state"
 }
 # kf-suite-lock --remote-busy <n> (#796, for kf_pretest.py): the same judge, with <n> free slots needed; exit 1 when busy.
 if [ "$1" = --remote-busy ]; then
   [[ ${2:-} =~ ^[1-9]$ ]] || { echo 'usage: kf-suite-lock --remote-busy <n>' >&2; exit 2; }
-  wanted=$2; busy=$(remote_busy)
+  wanted=$2; remote_read; busy=$(remote_busy)
   [ -z "$busy" ] || { echo "$busy"; exit 1; }
   exit 0
 fi
@@ -175,40 +177,64 @@ here() { # command out: the run in a slot here, waiting for one
 # between the test machine and a slot here, run at once, by their past times (kf_split.py, beside this file). It passes
 # only when both halves pass; each half's result is kept and logged as its own run, and the whole's too (where: split).
 # The test machine's half cut off (it could not start there, or the connection was lost): that half runs here as well.
+# No slot free here right now and two free there, by the one --state read above: both halves run on the test machine, at
+# once, each in a slot of its own (#826; owner, 2026-12-09); one cut off there runs here, waiting for a slot.
 split() { # the two halves, the test machine's first: each "<past seconds>\t<suites>"
-  local a b oa ob ra rb took start pid sa sb
+  local a b oa ob ra rb ta tb la lb took start pa pb sa sb both=0
   IFS=$'\t' read -r sa a <<<"$1"; IFS=$'\t' read -r sb b <<<"$2"
   set -- "$a" "$b"
   a="npm run test:integration -- $1" b="npm run test:integration -- $2"
+  [ "$(busy)" -lt ${#SLOTS[@]} ] || [ "$(remote_free)" -lt 2 ] || both=1
   start=$(date +%s)
   oa=$(mktemp "$dir/results/.out-XXXXXX"); ob=$(mktemp "$dir/results/.out-XXXXXX")
   halves=("$oa" "$ob")
   whole=$out
   : > "$whole"
-  say "split in two: the test machine runs $1 (about $sa s); this computer runs $2 (about $sb s)"
-  ( label='test machine'
-    s=$(date +%s)
-    there "$a" "$oa" "its half" || { label='test machine, run here'; here "$a" "$oa"; }
-    echo "$rc $(( $(date +%s)-s )) $label" > "$oa.end" ) &
-  pid=$!
-  label=here
-  here "$b" "$ob"; rb=$rc
-  local tb=$(( $(date +%s)-start )) whole_tested=$tested
-  wait "$pid"
+  if [ $both = 1 ]; then
+    say "split in two, both halves on the test machine (no slot is free here): one runs $1 (about $sa s), the other $2 (about $sb s)"
+    ( away 'test machine, first half' "$a" "$oa" ) &
+    pa=$!
+    ( away 'test machine, second half' "$b" "$ob" ) &
+    pb=$!
+    wait "$pa" "$pb"
+    read -r rb tb lb < "$ob.end" 2>/dev/null || { rb=141; tb=?; lb='test machine, second half'; }
+  else
+    say "split in two: the test machine runs $1 (about $sa s); this computer runs $2 (about $sb s)"
+    ( away 'test machine' "$a" "$oa" ) &
+    pa=$!
+    label=here
+    here "$b" "$ob"; rb=$rc lb=here
+    tb=$(( $(date +%s)-start ))
+    local whole_tested=$tested
+    wait "$pa"
+    tested=$whole_tested
+  fi
   read -r ra ta la < "$oa.end" 2>/dev/null || { ra=141; ta=?; la='test machine'; }
-  tested=$whole_tested
   label=
-  half "the test machine's half" "$la" "$ra" "$ta" "$1"
-  half "this computer's half" here "$rb" "$tb" "$2"
+  if [ $both = 1 ]; then
+    half "the test machine's first half" "$la" "$ra" "$ta" "$1"
+    half "the test machine's second half" "$lb" "$rb" "$tb" "$2"
+  else
+    half "the test machine's half" "$la" "$ra" "$ta" "$1"
+    half "this computer's half" here "$rb" "$tb" "$2"
+  fi
   rc=0
   [ "$rb" -eq 0 ] || rc=$rb
   [ "$ra" -eq 0 ] || rc=$ra
   { [ "$ra" -ne 141 ] && [ "$rb" -ne 141 ]; } || rc=141
   took=$(( $(date +%s)-start ))
-  if [ $rc -eq 0 ]; then say "$cmd passed: both halves, in $took s"
+  local where=split
+  [[ $la$lb != *'run here'* && $lb != here ]] && where=split-there
+  if [ $rc -eq 0 ]; then say "$cmd passed: both halves$([ $where = split-there ] && echo ' on the test machine'), in $took s"
   else say "$cmd FAILED (exit $rc) in $took s: $failed"; fi
   logline "$cmd" "$start" split "$((start-asked))" "$took" "$rc" - - 0 '?' split "$tested"
-  keep "$cmd" "$whole" split "$start"
+  keep "$cmd" "$whole" "$where" "$start"
+}
+away() { # label command out: a half on the test machine, run here when cut off there; "<code> <seconds> <label>" in <out>.end
+  local s; s=$(date +%s)
+  label=$1
+  there "$2" "$3" "its half" || { label="$1, run here"; here "$2" "$3"; }
+  echo "$rc $(( $(date +%s)-s )) $label" > "$3.end"
 }
 failed=
 half() { # which label code seconds suites: one line on how a half ended
@@ -228,7 +254,7 @@ if only_the_commit; then
   trap 'rm -f "$out" "$out.rc" "${halves[@]/%/.end}" "${halves[@]}" "${halves[@]/%/.rc}"; kill $(jobs -p) 2>/dev/null' EXIT
 fi
 if remote_may; then
-  busy=$(remote_busy)
+  remote_read; busy=$(remote_busy)
   if [ -n "$busy" ]; then
     echo "kf-suite-lock: the test machine is busy ($busy), so this runs here" >&2
   elif [ "$cmd" = 'npm run test:integration' ] && mapfile -t share < <(python3 -I "$splitter" share) && [ ${#share[@]} -eq 2 ]; then

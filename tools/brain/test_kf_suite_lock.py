@@ -3,10 +3,12 @@ here. The real command runs with stand-ins for systemd and for `kf-remote-test` 
 
     python3 -I -m unittest discover -s tools/brain -p 'test_kf_suite_lock.py'
 """
+import fcntl
 import os
 import re
 import subprocess
 import tempfile
+import threading
 import time
 import unittest
 
@@ -19,8 +21,8 @@ exec "$@"
 # and memory available, the host's load and memory available), or 75 when the machine does not answer.
 # `--if-free <commit> -- <command>`: 73 when all its slots are taken, 75 when it does not answer or the commit cannot be
 # sent, 70 when its checkout or npm ci failed, 255 when the connection was lost mid-run, else the command's own code.
-# ~/remote-state says which; ~/remote-numbers holds --state's line; every call is written to ~/remote-asked; a run there
-# prints ~/remote-says after its line (the integration runner's own lines).
+# ~/remote-state says which (second-taken: 73 for any run after the first); ~/remote-numbers holds --state's line; every call is written to ~/remote-asked; a run there
+# prints ~/remote-says after its line (the integration runner's own lines; those of the suites it names, if any), after ~/remote-sleep seconds when there is one.
 FREE = 'slots=3 vmcpus=6 vmload=0.20 vmmem=18500 hostload=1.10 hostmem=9000'
 REMOTE = '''#!/usr/bin/env bash
 echo "$*" >> "$HOME/remote-asked"
@@ -38,11 +40,15 @@ fi
 case $state in
   down|nosend) echo "kf-remote-test: could not send $1 to the VM" >&2; exit 75;;
   taken) echo "kf-remote-test: all the test machine's slots are taken" >&2; exit 73;;
+  second-taken) exec 9>>"$HOME/remote-runs"; flock 9; [ -s "$HOME/remote-runs" ] && { echo "kf-remote-test: all the VM's slots are taken" >&2; exit 73; }
+                echo run >&9; exec 9>&-;;
   noci) echo "kf-remote-test: npm ci failed in the VM" >&2; exit 70;;
   lost) echo "ran there, then lost"; echo "kf-remote-test: the connection to the VM was lost (exit 255)" >&2; exit 255;;
 esac
 echo "ran there: $3"
-cat "$HOME/remote-says" 2>/dev/null
+sleep "$(cat "$HOME/remote-sleep" 2>/dev/null || echo 0)"
+named=$(sed -n 's/^npm run test:integration -- //p' <<<"$3" | tr ' ' '|')
+if [ -n "$named" ]; then grep -E "SCENARIO ($named) " "$HOME/remote-says" 2>/dev/null; else cat "$HOME/remote-says" 2>/dev/null; fi
 exit "$(cat "$HOME/remote-code" 2>/dev/null || echo 0)"
 ''' % FREE
 
@@ -84,7 +90,7 @@ class SuiteLock(unittest.TestCase):
         """The run, its output through files: the lock's sampler leaves a `sleep` holding a pipe for a while."""
         with tempfile.TemporaryFile('w+') as out, tempfile.TemporaryFile('w+') as err:
             code = subprocess.run([f'{HERE}/kf-suite-lock', command], env={**self.env, **(env or {})}, cwd=self.wt, stdout=out,
-                                  stderr=err).returncode
+                                  stderr=err, timeout=90).returncode  # a run that waits forever fails
             out.seek(0), err.seek(0)
             return subprocess.CompletedProcess(command, code, out.read(), err.read())
 
@@ -442,6 +448,109 @@ class SuiteLock(unittest.TestCase):
             self.assertIn(where, said)
             alone = subprocess.run(['zcat', re.search(r'its output: (\S+\.gz)', said)[1]], capture_output=True, text=True).stdout
             self.assertNotIn(' | ', alone)  # a half's own output, as if it ran alone
+
+    # Both halves on the test machine (#826): when no slot is free here and the test machine has two free, the half that
+    # would wait here runs there too, at once, in a slot of its own.
+
+    def hold(self, n):
+        """This computer's first n slots taken by other runs, until the test ends; the files, to let one go early."""
+        os.makedirs(f'{self.home}/.local/share/kf-run', exist_ok=True)
+        held = []
+        for name in ('suite.lock', 'suite2.lock', 'suite3.lock')[:n]:
+            f = open(f'{self.home}/.local/share/kf-run/{name}', 'w')
+            fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            self.addCleanup(f.close)
+            held.append(f)
+        return held
+
+    def test_with_no_slot_free_here_both_halves_run_on_the_test_machine(self):
+        self.suites('alpha', 'beta', 'gamma', 'delta')  # never timed: alpha delta first, beta gamma second
+        held = self.hold(3)
+        self.write('remote-sleep', '3')
+        took = time.time()
+        run = self.lock('npm run test:integration')
+        took = time.time() - took
+        self.assertEqual(run.returncode, 0, run.stderr)
+        there = re.findall(r'(?m)^test machine, (first|second) half \| ran there: npm run test:integration -- (.+)$', run.stdout)
+        self.assertEqual(sorted(there), [('first', 'alpha delta'), ('second', 'beta gamma')], run.stdout)
+        self.assertNotIn('ran here', run.stdout)
+        self.assertLess(took, 5.5)  # at once: each half takes 3 s there
+        self.assertIn('split in two, both halves on the test machine (no slot is free here)', run.stderr)
+        self.assertIn('npm run test:integration passed: both halves on the test machine, in', run.stderr)
+        asked = self.asked()
+        self.assertEqual(asked[0], '--state')  # read once, for both halves
+        self.assertEqual(sorted(asked[1:]), [f'--if-free {self.sha} -- npm run test:integration -- alpha delta',
+                                             f'--if-free {self.sha} -- npm run test:integration -- beta gamma'])
+        rows = {(r[1], r[9], r[-2], r[4], r[-1]) for r in self.log()}
+        self.assertEqual(rows, {('remote', 'npm run test:integration -- alpha delta', 'remote', '0', self.sha),
+                                ('remote', 'npm run test:integration -- beta gamma', 'remote', '0', self.sha),
+                                ('split', 'npm run test:integration', 'split', '0', self.sha)})
+        os.remove(f'{self.home}/remote-sleep')
+        with self.subTest('one slot free here: half there, half here, as before'):
+            held[2].close()
+            run = self.lock('npm run test:integration')
+            self.assertEqual(run.returncode, 0, run.stderr)
+            self.assertEqual(self.halves(run), (['alpha', 'delta'], ['beta', 'gamma']))
+            self.assertNotIn('both halves on the test machine', run.stderr)
+
+    def test_with_one_free_there_and_none_here_the_half_here_waits_for_a_slot(self):
+        self.suites('alpha', 'beta', 'gamma', 'delta')
+        held = self.hold(3)
+        self.write('remote-numbers', FREE.replace('slots=3', 'slots=1') + '\n')
+        threading.Timer(4, held[1].close).start()
+        run = self.lock('npm run test:integration')
+        self.assertEqual(run.returncode, 0, run.stderr)
+        self.assertEqual(self.halves(run), (['alpha', 'delta'], ['beta', 'gamma']))
+        self.assertIn('all 3 slots busy, waiting', run.stderr)
+        self.assertNotIn('both halves on the test machine', run.stderr)
+        self.assertEqual(self.asked(), ['--state', f'--if-free {self.sha} -- npm run test:integration -- alpha delta'])
+        self.assertEqual(sorted((r[1], r[-2]) for r in self.log()), [('remote', 'remote'), ('split', 'split'),
+                                                                     ('suite2.lock', 'local')])
+
+    def test_a_half_cut_off_when_both_went_to_the_test_machine_runs_here(self):
+        self.suites('alpha', 'beta', 'gamma', 'delta')
+        held = self.hold(3)
+        self.write('remote-state', 'second-taken')  # the other half took its last free slot meanwhile
+        threading.Timer(4, held[0].close).start()
+        run = self.lock('npm run test:integration')
+        self.assertEqual(run.returncode, 0, run.stderr)
+        self.assertIn('both halves on the test machine (no slot is free here)', run.stderr)
+        self.assertIn('all its slots were taken meanwhile, so its half runs here', run.stderr, run.stdout)
+        self.assertIn('all 3 slots busy, waiting', run.stderr)
+        there = re.findall(r'(?m)^test machine, (?:first|second) half \| ran there: npm run test:integration -- (.+)$', run.stdout)
+        here = re.findall(r'(?m)^test machine, (?:first|second) half, run here \| ran here: test:integration (.+)$', run.stdout)
+        self.assertEqual(sorted(there + here), ['alpha delta', 'beta gamma'])
+        self.assertEqual((len(there), len(here)), (1, 1), run.stdout)
+        self.assertIn('npm run test:integration passed: both halves, in', run.stderr)  # not both on the test machine
+        self.assertEqual(sorted((r[1], r[9], r[-2]) for r in self.log()),
+                         [('remote', f'npm run test:integration -- {there[0]}', 'remote'),
+                          ('split', 'npm run test:integration', 'split'),
+                          ('suite.lock', f'npm run test:integration -- {here[0]}', 'local')])
+
+    def test_both_halves_on_the_test_machine_are_kept_and_said_so(self):
+        self.suites('alpha', 'beta', 'gamma', 'delta')
+        self.write('remote-says', ''.join(f'INTEGRATION SCENARIO {n} exit=0 took=100s\n' for n in ('alpha', 'beta', 'gamma', 'delta')))
+        self.ran('npm run test:integration -- alpha beta delta gamma')  # each suite's first time: 100 s
+        self.write('remote-says', ''.join(f'INTEGRATION SCENARIO {n} exit=0 took=10s\n' for n in ('alpha', 'beta', 'gamma', 'delta')))
+        held = self.hold(3)
+        self.ran('npm run test:integration')  # then 10 s, both halves there
+        said = self.read('npm run test:integration')
+        self.assertIn('split in two, both halves on the test machine', said)
+        whole = subprocess.run(['zcat', re.search(r'its output: (\S+\.gz)', said)[1]], capture_output=True, text=True).stdout
+        self.assertIn('test machine, first half | ran there: npm run test:integration -- alpha delta\n', whole)
+        self.assertIn('test machine, second half | ran there: npm run test:integration -- beta gamma\n', whole)
+        self.assertIn('kf-suite-lock: npm run test:integration passed: both halves on the test machine', whole)
+        for half in ('alpha delta', 'beta gamma'):
+            said = self.read(f'npm run test:integration -- {half}')
+            self.assertIn('on the test machine', said)
+            alone = subprocess.run(['zcat', re.search(r'its output: (\S+\.gz)', said)[1]], capture_output=True, text=True).stdout
+            self.assertNotIn(' | ', alone)
+        with self.subTest("the whole's output is not counted again in the past times"):
+            for f in held:
+                f.close()
+            run = self.lock('npm run test:integration')  # each suite: the median of 100 and 10 s
+            self.assertIn('the test machine runs alpha delta (about 110 s); this computer runs beta gamma (about 110 s)', run.stderr)
+
 
 if __name__ == '__main__':
     unittest.main()
