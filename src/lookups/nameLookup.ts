@@ -243,14 +243,15 @@ export function serviceNameLookup(timing: LookupTiming = {}): NameLookup {
     console.warn(`⚠️  Name lookup: ${name} left out for ${Math.round(downMs / 1000)} s (${why})`);
   };
   const slow = (name: Service['name']) => { if (++of(name).slow >= SLOW_STRIKES) down(name, `no answer in its wait ${SLOW_STRIKES} times in a row`); };
-  /** One service's answer, or null when its request failed (it is down then). */
+  /** One service's answer, or null when its request failed (it is down then, unless only its time ran out). */
   const answerOf = (s: Service, query: NameQuery): Promise<NameAnswer | null> => Promise.all([
     once(`${s.name}|search|${query.kind}|${query.name.toLowerCase()}`, () => s.search(query.kind, query.name)),
     once(`${s.name}|asked|${query.kind}|${query.asked.imdbId}`, () => s.asked(query.kind, query.asked.imdbId)),
   ]).then(([found, there]) => {
     return judge(query, s.name, found, { ...there, names: [...there.names, ...query.asked.names] });
-  }, (err: Error) => {
-    down(s.name, `no answer for "${query.name}": ${err.message}`);
+  }, (err: Error & { code?: string }) => {
+    // A request whose own time ran out is slow, counted where the lookup waited for it; any other failure: down at once
+    if (err.code !== 'ECONNABORTED' && err.code !== 'ETIMEDOUT') down(s.name, `no answer for "${query.name}": ${err.message}`);
     return null;
   });
   const unsure: NameAnswer = { verdict: 'unsure' };

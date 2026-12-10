@@ -32,6 +32,8 @@ const interceptor = axios.interceptors.request.use((cfg: InternalAxiosRequestCon
   cfg.adapter = async () => {
     if (reply?.[2]) await new Promise(r => setTimeout(r, reply[2]));
     if (!reply) throw new AxiosError(`refused: no reply for ${key}`, 'ECONNREFUSED', cfg);
+    // Status 0: the request's own time ran out, as axios says it (ECONNABORTED)
+    if (reply[0] === 0) throw new AxiosError(`timeout of ${cfg.timeout}ms exceeded`, 'ECONNABORTED', cfg);
     if (reply[0] >= 400) throw new AxiosError(`status ${reply[0]}`, 'ERR_BAD_RESPONSE', cfg, undefined, { data: reply[1], status: reply[0], statusText: '', headers: {}, config: cfg });
     return { data: reply[1], status: reply[0], statusText: 'OK', headers: {}, config: cfg };
   };
@@ -282,4 +284,17 @@ test('a service with no answer in its wait 3 times in a row is down; its late an
   assert.deepEqual(await names.lookUp(casualtyQuery('Casualty 1980s')), { verdict: 'another', other: 'Casualty 1980s', service: 'TVDB' },
     "TMDB can't tell and TVDB's remembered answer is another: both answered, neither gave it for the title");
   assert.ok(!asked.some(k => k.includes('thetvdb.com/v4/search?query=Casualty+1980s')), 'its late answer was remembered, not asked again');
+});
+
+test("a request whose time runs out is a slow answer, not a failure: the service is not left out at once", async () => {
+  withKeys({ tmdb: true, tvdb: true });
+  const names = serviceNameLookup();
+  replies = { ...CASUALTY, ...searches('Casualty 2020s', { tmdb: [tmdbShow('Casualty 2020s')] }),
+    'api4.thetvdb.com/v4/search?query=Casualty+2020s&type=series': [0, null],
+    ...searches('Casualty 2030s', { tmdb: [tmdbShow('Casualty 2030s')], tvdb: [tvdbShow('Casualty 2030s')] }) };
+  await captureLogs(() => names.lookUp(casualtyQuery('Casualty 2020s')));
+  asked.length = 0;
+  const answer = await names.lookUp(casualtyQuery('Casualty 2030s'));
+  assert.ok(asked.some(k => k.includes('thetvdb.com/v4/search?query=Casualty+2030s')), 'TVDB is still asked');
+  assert.deepEqual(answer, { verdict: 'another', other: 'Casualty 2030s', service: 'TMDB and TVDB' });
 });
