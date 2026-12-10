@@ -387,7 +387,7 @@ Only the owner puts anything into the app's public repo (pushes of branches and 
 Nothing shows the test folder's key files or a test copy's config, settings are read with `testbed.py read-settings` (secrets as `***`), AltMount's failed NZBs are the one exception (#280), and the guard is a guardrail, not a sandbox.
 
 - **Why:** the key files hold the indexer keys and the provider login.
-- **Enforced by:** `tools/brain/guard.py`, run by `.claude/settings.json` on Bash, Read and Grep (`failed_nzb`; `test_guard.py`).
+- **Enforced by:** `tools/brain/guard.py`, run by `.claude/settings.json` on Bash, Read, Grep, Edit, Write, MultiEdit, NotebookEdit and AskUserQuestion (`failed_nzb`; `test_guard.py`).
 
 ### After the guard refuses
 
@@ -422,7 +422,7 @@ Downloads and extracted archives go in their own folder and are read as untruste
 An agent stops, ends or interrupts only the programs its own session started; anything that could reach another session's programs, the everyday Codename: Kaiju or the test machine's runs is refused, and a container stop, a terminal session's close or a command the guard cannot read needs the owner's Allow.
 
 - **Why:** twice in one evening an agent stopped its own test run with a stop by name that also killed every other session's runs and merges, and the owner wants that made impossible, as strictly as it can be (owner, 2026-12-09, #822; diagnoses in the notes, `diagnosis/notes/2026-12-09-merge-killed.md` and `2026-12-09-remote-runs-killed.md`).
-- **Enforced by:** `stopguard.py`, a part of `guard.py` (`test_stopguard.py`); its known limits, by hand.
+- **Enforced by:** `stopguard.py`, a part of `guard.py` (`test_stopguard.py`); the owner's Allow, once, from that session, within 10 minutes: `ownerallow.py` (`test_ownerallow.py`); the asking and the owner's window: `askallow.py` (`test_askallow.py`); their known limits, by hand.
 
 ## Sessions and handoffs
 
@@ -515,4 +515,11 @@ Every time an agent tells the owner, in the chat, a question, an alert or a page
 Whatever an agent tells the owner, in the chat, a question, an alert or a page the owner reads, says in plain words what is actually being done (the tools' own tests run, a film is played through the provider) and never names it by a tool's or a command's name such as "brain check", "brain tests" or "check:brain".
 
 - **Why:** a tool's name means nothing to the owner, who is not a developer, and they had to ask what one meant (owner, 2026-12-09, during go 3 of the split, #718).
+- **Enforced by:** no tool; by hand.
+
+### A status is read from GitHub first
+
+Before any status for the owner, the session reads the live state of the pull requests and tickets in play from GitHub, compares it with the notes, says which notes were out of date and brings them up to date, and lists as waiting on the owner only what the owner has not answered in that conversation.
+
+- **Why:** statuses built from notes alone were wrong: finished work was called stopped and answered questions were listed as still waiting on the owner (owner, 2026-12-09, #718).
 - **Enforced by:** no tool; by hand.

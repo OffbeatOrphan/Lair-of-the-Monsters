@@ -14,6 +14,11 @@
 # result and output kept by the files it tested (kf_results.py, beside this file); a later run of the same files and
 # command reads a kept pass instead of running: one line, a `read` line in the log, exit 0. A fail always runs again;
 # KF_RESULTS=0 runs it anyway (and keeps that result too).
+# A run's label (KF_RUN_LABEL, e.g. kf-merge's `merging #<pr>`) goes after its folder in the log and into its scope's
+# description; kf-remote-test reads it too. A run without one looks as before. Cleaned as the command is (one line, no tab).
+# What each slot holds (#840, for `kf-merge trample`): <slot>.now beside the slot's lock while a run holds it, and
+# waiting/<pid> while a run waits for one: "<start>\t<commit>\t<for whom>\t<command>", for whom KF_RUN_FOR, else the
+# checkout's folder name. A note whose slot is free, or whose waiting run is gone, is stale.
 # ~/.local/bin/kf-suite-lock is a link to this file in the main checkout.
 set -u
 case "${1:-}" in
@@ -29,6 +34,7 @@ here_dir="$(dirname "$(readlink -f "$0")")"
 results="$here_dir/kf_results.py"
 splitter="$here_dir/kf_split.py"
 cmd="$*"
+[ -z "${KF_RUN_LABEL:-}" ] || { KF_RUN_LABEL=${KF_RUN_LABEL//$'\n'/; }; export KF_RUN_LABEL=${KF_RUN_LABEL//$'\t'/ }; }
 asked=$(date +%s)
 said=0
 
@@ -48,7 +54,7 @@ avail_mb() { awk '/MemAvailable/ {print int($2/1024)}' /proc/meminfo; }
 logline() { # command start slot waited took code busy memory oom peak where tested: one tab-separated line in the log
   local line=${1//$'\n'/; }; line=${line//$'\t'/ }; shift
   printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' \
-    "$(date -u -d "@$1" +%FT%TZ)" "$2" "$3" "$4" "$5" "$6" "$7" "$8" "$PWD" "$line" "$9" "${10}" "${11}" >> "$log"
+    "$(date -u -d "@$1" +%FT%TZ)" "$2" "$3" "$4" "$5" "$6" "$7" "$8" "$PWD${KF_RUN_LABEL:+ ($KF_RUN_LABEL)}" "$line" "$9" "${10}" "${11}" >> "$log"
 }
 
 # The remote slots (#773, point 0): the test machine's five slots (`kf-remote-test`, outside the repo), tried first,
@@ -125,12 +131,19 @@ there() { # command out: the run on the test machine; 1 when it could not start 
   keep "$1" "$2" remote "$start"
 }
 
+note() { # command: the line a slot's note or a waiting note holds
+  local who; who=${KF_RUN_FOR:-$(basename "$(git rev-parse --show-toplevel 2>/dev/null || echo "$PWD")")}
+  printf '%s\t%s\t%s\t%s\n' "$(date +%s)" "$tested" "${who//[$'\t\n']/ }" "$(printf '%s' "$1" | tr '\t\n' ' ;')"
+}
+waitnote=
 here() { # command out: the run in a slot here, waiting for one
   local said=0 slot fd start unit stats sampler maxb mina j oom peak
   while :; do
     for slot in "${SLOTS[@]}"; do
       exec {fd}>"$dir/$slot"
       if flock -n "$fd"; then
+        if [ -n "$waitnote" ]; then rm -f "$waitnote"; waitnote=; fi  # set only when this run waited
+        note "$1" > "$dir/$slot.now"
         start=$(date +%s)
         unit="kf-suite-$$-$BASHPID-$start"
         stats="$dir/.trial-$BASHPID"
@@ -145,7 +158,7 @@ here() { # command out: the run in a slot here, waiting for one
           done ) {fd}>&- &
         sampler=$!
         tested=$(commit)
-        run "$2" systemd-run --user --scope -q --unit="$unit" -p MemoryMax=6G -p MemorySwapMax=0 bash -o pipefail -c "$1"
+        run "$2" systemd-run --user --scope -q --unit="$unit" ${KF_RUN_LABEL:+"--description=$KF_RUN_LABEL: $1"} -p MemoryMax=6G -p MemorySwapMax=0 bash -o pipefail -c "$1"
         [ "$(commit)" = "$tested" ] || tested="${tested%+dirty}+dirty"
         [ $rc -ne 141 ] || echo "kf-suite-lock: 141: the pipe closed before the command ended (| head?), so its result is unknown" >&2
         kill "$sampler" 2>/dev/null; wait "$sampler" 2>/dev/null
@@ -161,12 +174,16 @@ here() { # command out: the run in a slot here, waiting for one
         logline "$1" "$start" "$slot" "$((start-asked))" "$(( $(date +%s)-start ))" "$rc" "$maxb" "$mina" "$oom" "${peak:-?}" \
           local "$tested"
         keep "$1" "$2" local "$start"
+        rm -f "$dir/$slot.now"
         exec {fd}>&-
         return
       fi
       exec {fd}>&-
     done
-    if [ $said -eq 0 ]; then echo "kf-suite-lock: all ${#SLOTS[@]} slots busy, waiting" >&2; said=1; fi
+    if [ $said -eq 0 ]; then
+      echo "kf-suite-lock: all ${#SLOTS[@]} slots busy, waiting" >&2; said=1
+      waitnote="$dir/waiting/$BASHPID"; mkdir -p "$dir/waiting"; note "$1" > "$waitnote"
+    fi
     sleep 3
   done
 }
@@ -221,11 +238,12 @@ half() { # which label code seconds suites: one line on how a half ended
 
 tested=$(commit)
 halves=()
+trap '[ -z "$waitnote" ] || rm -f "$waitnote"' EXIT
 if only_the_commit; then
   python3 -I "$results" read -- "$cmd" && exit 0
   mkdir -p "$dir/results"
   out=$(mktemp "$dir/results/.out-XXXXXX")
-  trap 'rm -f "$out" "$out.rc" "${halves[@]/%/.end}" "${halves[@]}" "${halves[@]/%/.rc}"; kill $(jobs -p) 2>/dev/null' EXIT
+  trap 'rm -f "$out" "$out.rc" "${halves[@]/%/.end}" "${halves[@]}" "${halves[@]/%/.rc}" ${waitnote:+"$waitnote"}; kill $(jobs -p) 2>/dev/null' EXIT
 fi
 if remote_may; then
   busy=$(remote_busy)

@@ -1,6 +1,8 @@
 """kf-merge (#756): the way onto main once the repo is private, where GitHub's free lock on main is not there.
 
     kf-merge <pr>     from a checkout of the repo, with the shell's background mode: it takes as long as the slowest test
+    kf-merge trample [go | off | silent | stomp]   trample (#840): a line of pull requests tested at once on the owner's
+                      go (kf_trample.py has the usage); while it is on, kf-merge <pr> puts the pull request in its line
 
 It merges the pull request's newest commit with main's newest here, runs every test on that merge commit (TESTS, each in
 a clean folder of its own, so that they can run at once, and in a slot of kf-suite-lock), and pushes that very commit to
@@ -12,12 +14,14 @@ but the upstream guard and `npm run check:brain` read (ONLY_THE_RULES_CHECK_READ
     PR #12 NOT MERGED: ...               exit 1: a test failed, something changed after its tests (the pull request, main or
                                          the tested files), it clashes with main, is a draft, is not for main, or needs a
                                          quick check first (needscheck.py)
+    PR #12 WAITING TO MERGE: ...         exit 3: trample is on, so it joined trample's line (kf_trample.py)
     PR #12 NOT MERGED: cannot tell ...   exit 2: GitHub or git did not answer, or the repo is public (main has its lock there:
                                          prwatch.py and `gh pr merge`)
 
 A test that passed on the same files (kf_results.py, #793: a branch's commit that is the merge's files, or
 an earlier kf-merge's) is not run again, nor are its packages installed: its kept answer is said instead
-(KF_RESULTS=0 runs every test). What each test printed is kept until the next kf-merge, in LOGS. The guard refuses the other ways onto main
+(KF_RESULTS=0 runs every test). Its runs are labelled `merging #<pr>` (KF_RUN_LABEL, read by kf-suite-lock, kf-remote-test and kf_results), so
+that every slot running one says which pull request it merges. What each test printed is kept until the next kf-merge, in LOGS. The guard refuses the other ways onto main
 (mainguard.py).
 """
 import concurrent.futures
@@ -125,8 +129,8 @@ def tests_for(base, commit):
     return tuple(t for t in TESTS if t != 'test:integration') if (says.returncode, says.stdout.strip()) == (0, b'no') else TESTS
 
 
-def failed(test, commit, folder):
-    """Runs one test in `folder`, on `commit`: why it does not count as passed, or None."""
+def failed(test, commit, folder, pr):
+    """Runs one test of pull request `pr` in `folder`, on `commit`: why it does not count as passed, or None."""
     log = os.path.join(LOGS, test.replace(':', '-') + '.log')
     said = kf_results.answer(folder, f'npm run {test}')
     if said:
@@ -149,6 +153,7 @@ def failed(test, commit, folder):
 def merge(pr):
     """Tests and merges: (the commit now on main, the tests it passed)."""
     answer, base = ready(pr), main_now()
+    os.environ['KF_RUN_LABEL'] = f'merging #{pr}'  # its test runs' label, and its kept answers' in the log
     home = os.path.join(os.path.dirname(os.path.dirname(git('rev-parse', '--path-format=absolute', '--git-common-dir'))), 'KF-merge')
     folders = {test: os.path.join(home, test.replace(':', '-')) for test in TESTS + RULES_ONLY}
     try:
@@ -165,7 +170,7 @@ def merge(pr):
         shutil.rmtree(LOGS, ignore_errors=True)
         os.makedirs(LOGS)
         with concurrent.futures.ThreadPoolExecutor(len(tests)) as pool:
-            why = [w for w in pool.map(lambda test: failed(test, commit, folders[test]), tests) if w]
+            why = [w for w in pool.map(lambda test: failed(test, commit, folders[test], pr), tests) if w]
         if why:
             raise NotMerged('; '.join(why))
         now = ready(pr)['headRefOid']
@@ -183,32 +188,56 @@ def merge(pr):
             os.rmdir(home)
 
 
+def answered(pr, work):
+    """`work()`'s (exit code, words), or kf-merge's NOT MERGED line when it stops."""
+    try:
+        return work()
+    except NotMerged as e:
+        return e.code, f'PR #{pr} NOT MERGED: {e}'
+    except needscheck.Moved as e:
+        return 1, f'PR #{pr} NOT MERGED: it got a new commit meanwhile ({str(e)[:7]}); run kf-merge again'
+    except (prwatch.GhError, OSError, ValueError, KeyError, TypeError) as e:
+        return 2, f'PR #{pr} NOT MERGED: cannot tell: {e}'
+
+
+def held():
+    """merge.lock, held: one merge (or trample's go) at a time; the next one waits."""
+    os.makedirs(STATE, exist_ok=True)
+    lock = open(os.path.join(STATE, 'merge.lock'), 'w')
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        print('kf-merge: another merge is running, waiting for it', flush=True)
+        fcntl.flock(lock, fcntl.LOCK_EX)
+    return lock
+
+
+def merged_words(pr):
+    """Tests and merges `pr` the usual way: (exit code, words)."""
+    def work():
+        commit, tests = merge(pr)
+        return 0, f"PR #{pr} MERGED at {commit[:7]}: {', '.join(f'npm run {t}' for t in tests)} passed on that commit"
+    return answered(pr, work)
+
+
 def main(argv):
+    import kf_trample  # it imports this file
+    if argv[:1] == ['trample']:
+        code, words = kf_trample.main(argv[1:])
+        print(words, flush=True)
+        return code
     if len(argv) != 1 or not argv[0].isdecimal():
-        print('Usage: kf-merge <pr number>', file=sys.stderr)
+        print('Usage: kf-merge <pr number> | kf-merge trample [go | off | silent | stomp]', file=sys.stderr)
         return 2
     pr = int(argv[0])
-    os.makedirs(STATE, exist_ok=True)
-    with open(os.path.join(STATE, 'merge.lock'), 'w') as lock:
-        try:
-            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except BlockingIOError:
-            print('kf-merge: another merge is running, waiting for it', flush=True)
-            fcntl.flock(lock, fcntl.LOCK_EX)
-        try:
-            commit, tests = merge(pr)
-        except NotMerged as e:
-            print(f'PR #{pr} NOT MERGED: {e}', flush=True)
-            return e.code
-        except needscheck.Moved as e:
-            print(f'PR #{pr} NOT MERGED: it got a new commit meanwhile ({str(e)[:7]}); run kf-merge again', flush=True)
-            return 1
-        except (prwatch.GhError, OSError, ValueError, KeyError, TypeError) as e:
-            print(f'PR #{pr} NOT MERGED: cannot tell: {e}', flush=True)
-            return 2
-    print(f"PR #{pr} MERGED at {commit[:7]}: {', '.join(f'npm run {t}' for t in tests)} passed on that commit", flush=True)
-    return 0
-
+    if kf_trample.on():
+        code, words = answered(pr, lambda: kf_trample.join(pr))
+    else:
+        with held():
+            code, words = merged_words(pr)
+    print(words, flush=True)
+    return code
 
 if __name__ == '__main__':
-    sys.exit(main(sys.argv[1:]))
+    import kf_merge  # the one copy kf_trample imports too, so that its NotMerged is this one's
+    sys.exit(kf_merge.main(sys.argv[1:]))

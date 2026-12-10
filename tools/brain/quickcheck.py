@@ -480,7 +480,7 @@ def _empty_list(steps, indexers=()):
     nothing to play: `indexers down: no switched-on indexer answered its search (NinjaCentral)`, never a fail. Else the
     list is judged: nothing to play when KaijuFlow's `list_filter` line says what its search kept (its name match, junk
     strip and remake filter done) and what its filters (dead marks, the user's) left, `the list held no Source:
-    KaijuFlow's search kept 12 Sources and its filters kept none`, naming any indexer that did not answer; no
+    Codename: Kaiju's search kept 12 Sources and its filters kept none`, naming any indexer that did not answer; no
     `list_filter` line (the list's handler failed) is a fail."""
     asked, down = down_indexers(steps, indexers)
     if asked and len(down) == len(asked):
