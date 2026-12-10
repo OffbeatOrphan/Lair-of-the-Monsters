@@ -2,8 +2,7 @@
 
 `table.tsv`: release names whose title's name is written in other letters than the title's own, each with the title
 it is matched against and whether it is that title. Every title rule that decides such a match is tested on this one
-table, so the rules cannot drift apart; Codename: Kaiju's strict rule (`src/parsers/searchFlow.ts`) is to be tested on it
-too.
+table: the checks' title rule and Codename: Kaiju's strict rule (`src/parsers/searchFlow.ts`).
 
 Tab-separated, one header line, then one row per release and title:
 
@@ -25,3 +24,8 @@ the accents then dropped by Unicode's decomposition. A stripped garble that hold
 are.
 
 New rows go at the end.
+
+`spellings.json`: names, each with the spellings both copies of a name's plain spellings (GLOSSARY: Plain spellings)
+give it, `spellings` and `plain` (`plain_spellings`, `plainSpellings`). Both copies' tests read it, so a name on which
+they differ goes red; a name off the list is not held. One JSON object per line; a lone surrogate is written as
+`\ud800`.

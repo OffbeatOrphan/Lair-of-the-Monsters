@@ -1,6 +1,6 @@
-// A name's plain spellings (src/parsers/nameFold.ts, #777): the checks' name rule (`namefold`, #776),
-// copied for the strict rule. Both copies are tested on the shared table tests/fixtures/name-spellings/table.tsv, so
-// they cannot drift apart.
+// A name's plain spellings (src/parsers/nameFold.ts, #777; GLOSSARY: Plain spellings), the checks' copy (`namefold`,
+// #776) ported for the strict rule. Both copies are held to the same list of names and their spellings
+// (tests/fixtures/name-spellings/spellings.json) and the same table of releases (table.tsv).
 // Run: npm run test:unit
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

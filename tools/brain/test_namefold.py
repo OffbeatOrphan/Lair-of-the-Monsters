@@ -1,5 +1,6 @@
-"""namefold (#776): a name's plain spellings, the one rule the checks read release names by (the app's in #777).
-Its use by the title rule is tested on the shared table in test_quickcheck.GarbledNameTest."""
+"""namefold (#776): a name's plain spellings, which the checks and the app (#777) read release names by. The shared list
+of names holds both copies to the same spellings; their use by the title rule is tested on the shared table in
+test_quickcheck.GarbledNameTest."""
 import json
 import os
 import re

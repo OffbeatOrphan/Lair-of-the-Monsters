@@ -1,8 +1,11 @@
-"""A name's plain spellings (#776): the one rule by which a check reads a release name and a title's name alike, so that
-a release written in plain letters, with accents, or mis-decoded still names its title. The app's release matching has
-a TypeScript copy of it (src/parsers/nameFold.ts, beside src/parsers/searchFlow.ts's strictMatch, #777); both copies
-are tested on the one shared table, tests/fixtures/name-spellings/table.tsv, so they cannot drift: change both or
-neither.
+"""A name's plain spellings (#776; GLOSSARY: Plain spellings): how a check reads a release name and a title's name
+alike, so that a release written in plain letters, with accents, or mis-decoded still names its title. The app's
+strict rule has a TypeScript copy (src/parsers/nameFold.ts, #777) and shares it with the check's judge on the owner's
+decision (ADR 0015). What holds the two together: both give every name of tests/fixtures/name-spellings/spellings.json
+the spellings listed there, test_namefold compares the app's LATIN and CP1252 tables with these, and both answer every
+row of tests/fixtures/name-spellings/table.tsv. A name the list does not try can still differ, as can letters one
+runtime's Unicode knows and the other's does not: change both copies or neither, and put the name that shows the
+change in the list.
 
 Plain is lower-case ASCII: mis-decoded text repaired first (UTF-8 read as Windows-1252 or Latin-1: `KuruluÅŸ` is
 `Kuruluş`), then special letters to plain ones (LETTERS: ß to ss, ø to o, ł to l, æ to ae), accents off (ş to s, é to
