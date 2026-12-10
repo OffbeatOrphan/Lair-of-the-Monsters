@@ -154,7 +154,9 @@ class SuiteLock(unittest.TestCase):
         machine; a run without one looks as before."""
         label = {'KF_RUN_LABEL': 'merging #12'}
         # Each scope's description goes to ~/descriptions.
-        self.write('bin/systemd-run', SYSTEMD_RUN.replace('do shift;', 'do case $1 in --description=*) echo "${1#*=}" >> "$HOME/descriptions";; esac; shift;'))
+        unit = '--unit=*) unit=${1#--unit=};;'
+        self.assertIn(unit, SYSTEMD_RUN)  # else the stand-in below would be the plain one, silently
+        self.write('bin/systemd-run', SYSTEMD_RUN.replace(unit, unit + ' --description=*) echo "${1#*=}" >> "$HOME/descriptions";;'))
         run = self.lock('npm run check', label)
         self.assertEqual((run.returncode, run.stdout), (0, 'merging #12: ran there: npm run check\n'), run.stderr)
         self.assertEqual(self.log()[-1][8], f'{self.wt} (merging #12)')
