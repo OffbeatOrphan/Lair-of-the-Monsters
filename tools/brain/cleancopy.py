@@ -122,8 +122,9 @@ INSTALL_SCRIPTS = ('preinstall', 'install', 'postinstall', 'prepublish', 'prepre
 # what a test does not read (notes, the Lair's tools) runs fewer tests, so main's newest commit often has no pass of its own.
 LOOK_BACK = 200
 # A file in READS that the copy edits where no test looks, compared without those lines: in .gitignore, its comments and the
-# lines on the Lair's tools/ (a pattern with a / before its end holds only under the folder it names).
-BUT_FOR = {'.gitignore': lambda line: not line.strip() or line.startswith('#') or re.match(r'!?/?tools/', line)}
+# lines on the Lair's tools/, those with a / before their end (`/tools/`, `tools/brain/x`): such a pattern holds only under the
+# folder it names. `tools/` alone is any folder of that name at any depth (in ui/src too, which Tailwind reads), so it is compared.
+BUT_FOR = {'.gitignore': lambda line: not line.strip() or line.startswith('#') or re.fullmatch(r'!?(/tools/.*|tools/.+)', line.rstrip())}
 
 
 class Stop(Exception):
