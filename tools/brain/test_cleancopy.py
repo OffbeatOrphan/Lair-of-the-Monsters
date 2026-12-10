@@ -46,6 +46,11 @@ class ThisRepoTest(CopyCase):
         self.assertEqual(cleancopy.broken_links(self.app), [])
         self.assertTrue(os.access(os.path.join(self.app, 'release', 'check.sh'), os.R_OK))
 
+    def test_the_copys_tests_named_in_reads_read_the_same_files_as_this_repos(self):  # #824: else none is ever taken
+        cleancopy.make('0.2.0', folder=self.app)
+        lair = subprocess.run(['git', '-C', cleancopy.REPO, 'rev-parse', 'HEAD'], capture_output=True, text=True, check=True).stdout.strip()
+        self.assertEqual({test: cleancopy.differs(test, lair, self.app) for test in cleancopy.READS}, dict.fromkeys(cleancopy.READS))
+
     def test_the_copy_names_neither_the_lairs_tools_nor_the_laptop(self):  # #718's review, #759's second look
         cleancopy.make('0.2.0', folder=self.app)
         naming = subprocess.run(['git', '-C', self.app, 'grep', '-n', '-P', r'(?i:brain tools|brainreport|brainread|tools\\?/brain|brain\.local)|\bBrain\b(?! of a Genius)'],
@@ -264,6 +269,19 @@ class TakenTest(LairCase):
                 code, said = self.clean_test()
                 self.assertEqual(self.ran[-1], [cleancopy.SUITE_LOCK, 'npm run test:integration'], said)
                 self.assertIn(f'npm run test:integration runs here: {edit[0]} is not the same as at the Lair', said)
+
+    def test_the_gitignore_the_ui_build_reads_is_the_same_but_for_its_lines_on_the_lairs_tools(self):
+        cleancopy.TESTS = ('test:integration',)
+        cleancopy.EDITS += (('.gitignore', '# the tools\' logs\n!tools/brain/fixtures/**/*.log\n', ''),)  # as the copy's own edit
+        lair = self.lair_files({'.gitignore': 'dist/\n# the tools\' logs\n!tools/brain/fixtures/**/*.log\nui/dist/\n'})
+        self.passed(lair, 'test:integration')
+        code, said = self.clean_test()
+        self.assertEqual((code, self.ran), (0, []), said)
+        cleancopy.EDITS = cleancopy.EDITS[:3] + (('.gitignore', 'ui/dist/\n', ''),)  # the UI's own files: Tailwind looks at them
+        self.ran = []
+        code, said = self.clean_test()
+        self.assertEqual(self.ran[-1], [cleancopy.SUITE_LOCK, 'npm run test:integration'], said)
+        self.assertIn('npm run test:integration runs here: .gitignore is not the same as at the Lair', said)
 
     def test_a_failed_test_fails_the_clean_test(self):
         self.enterContext(mock.patch.object(cleancopy, 'run', lambda argv, folder: 3 if 'test:a4' in argv[-1] else 0))

@@ -100,12 +100,15 @@ READS = {
     'test:a4': (('tests/a4/', 'src/', 'ui/src/', 'ui/public/', 'tsconfig.json', 'package-lock.json'), ('build', 'test:a4')),
     # run-ci.sh, in-namespace.sh, the suites and their worlds; the fixture folders in-namespace.sh copies (not the others, whose
     # READMEs the copy edits); tests/a4's isolation probe; dist and node_modules as above; ui/dist, which build:ui makes from ui/
-    # with its own package files. The suites run as nobody in the sandbox, which cannot read the folder (test_cleancopy.py's
-    # ReadsTest holds this list to what the runners copy).
+    # with its own package files, and .gitignore, which Tailwind reads there. The suites run as nobody in the sandbox, which
+    # cannot read the folder (test_cleancopy.py's ReadsTest holds this list to what the runners copy).
     'test:integration': (('tests/integration/', 'tests/a4/', *(f'tests/fixtures/{name}/' for name in
                                                               ('archives', 'cinemeta', 'nzbs', 'tmdb', 'anilist', 'anime-lists', 'tvdb')),
-                          'src/', 'ui/', 'tsconfig.json', 'package-lock.json'), ('build', 'build:ui', 'test:integration')),
+                          'src/', 'ui/', 'tsconfig.json', 'package-lock.json', '.gitignore'), ('build', 'build:ui', 'test:integration')),
 }
+# A file in READS that the copy edits where no test looks, compared without those lines: in .gitignore, its comments and the
+# lines on the Lair's tools/ (a pattern with a / before its end holds only under the folder it names).
+BUT_FOR = {'.gitignore': lambda line: not line.strip() or line.startswith('#') or re.match(r'!?/?tools/', line)}
 
 
 class Stop(Exception):
@@ -257,6 +260,11 @@ def tested_files(repo, commit, paths):
     return out
 
 
+def seen(repo, commit, path):
+    """The lines of `path` at `commit` that a test reads: BUT_FOR's left out."""
+    return [line for line in git(repo, 'show', f'{commit}:{path}').decode().splitlines() if not BUT_FOR[path](line)]
+
+
 def package(repo, commit, scripts):
     """package.json at `commit` with only the `scripts` named; None when it is not there or not JSON."""
     try:
@@ -275,6 +283,9 @@ def differs(test, lair, folder, repo=REPO):
     paths, scripts = READS[test]
     there, here = tested_files(repo, lair, paths), tested_files(folder, 'HEAD', paths)
     for path in sorted(there.keys() | here.keys()):
+        if path in BUT_FOR and path in there and path in here:
+            if seen(repo, lair, path) == seen(folder, 'HEAD', path):
+                continue
         if there.get(path) != here.get(path):
             return f"{path} is not the same as at the Lair's {lair[:7]}"
     was = package(repo, lair, scripts)
