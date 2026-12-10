@@ -66,6 +66,8 @@ def rerunning(commit):
     its checks; the rollup only the newest, so a rerun cannot be told there (fixtures/2026-12-03-rerun-check)."""
     open_ = []
     for suite in (commit.get('checkSuites') or {}).get('nodes', []):
+        if not suite:  # one the token may not read: GitHub answers null
+            continue
         last, failed = {}, set()
         for c in sorted(suite['checkRuns']['nodes'], key=lambda c: c.get('startedAt') or '9'):  # a queued one: the newest
             if c['conclusion'] in FAILED:

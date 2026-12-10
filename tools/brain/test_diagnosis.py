@@ -67,6 +67,8 @@ MONTY_7Z = 'Monty.Python.and.the.Holy.Grail.1975.UHD.BluRay.2160p.TrueHD.Atmos.7
 BATTLE_DRILL = os.path.join(DEC03, '01-battle-through-the-heavens-drill')  # the right film, a yearless maybe (before #359)
 CASUALTY = os.path.join(HERE, 'fixtures', '2026-12-08-full-check-case', '15-casualty-s01e02')  # another show, filed under the drawn one's IDs
 KURULUS = os.path.join(HERE, 'fixtures', '2026-12-09-full-check-case', '01-kurulu-osman-s06e30')  # the right episode, its ş mis-encoded
+TWENTY_TWO = os.path.join(HERE, 'fixtures', '2026-12-10-quick-check-case', '05-this-hour-has-22-minutes-s01e04')  # no indexer holds it (#829)
+CLOSER_SAME = os.path.join(HERE, 'fixtures', '2026-12-03-same-name-nzbs', '06-the-closer-s04e04')  # its own episode search found it
 
 
 def answers(folder):
@@ -257,6 +259,7 @@ CLUE_CAPTURES = [
     ('played-maybe-is-the-film', BATTLE_DRILL, None, FALLON, None),  # Fallon's is an episode, kept as sure
     ('played-id-find-of-longer-named-show', CASUALTY, None, FALLON, None),  # Fallon's was kept as sure
     ('played-name-mis-encoded', KURULUS, None, CASUALTY, None),  # Casualty 1900s is another show, no name mis-encoded
+    ('indexer-answer-names-episode', CLOSER_SAME, CLOSER_NTB, TWENTY_TWO, None),  # 22 Minutes: only Sidekick's '22 Million Minutes'
 ]
 # Clues with a real cause-present capture and no real capture of the cause absent yet: (Clue, its yes capture, its failed
 # Source, a real capture with the cause absent that can only answer can't tell, why no capture answers no).
@@ -271,6 +274,10 @@ NO_CAPTURE_YET = [
     ('posted-under-native-name', (HEAVENS, GHOST),
      'no play posted under its native name has been seen; these two plays with nothing to play were searched live '
      'before the Clue was built'),
+    ('short-name-episode-search', (TWENTY_TWO, HEAVENS),
+     "no play posted under TVDB's short name with its episode marker has been seen; these two plays with nothing to "
+     "play were searched live before the Clue was built (#829: 22 Minutes S01E04 was asked by hand, and found nothing: "
+     'ShortNameOnRealAnswersTest replays those answers)'),
 ]
 # Every confirming recipe that runs (all its Clues built), the same way.
 RECIPE_CAPTURES = [
@@ -302,6 +309,9 @@ RECIPE_NO_ABSENT_CAPTURE_YET = [
 # A confirming recipe whose Clue is in NO_CAPTURE_YET: (cause, two captures where it can only say can't tell, why).
 RECIPE_NO_CAPTURE_YET = [
     ('posted-under-native-name', (HEAVENS, GHOST), 'its one Clue, posted-under-native-name, has no capture yet (NO_CAPTURE_YET)'),
+    ('episode-not-on-indexers-namesake-packs', (TWENTY_TWO, DOCTORS),
+     "its Clue short-name-episode-search has no capture yet (NO_CAPTURE_YET): no check has asked it live; "
+     'NotOnIndexersRecipeTest proves it on 22 Minutes with a no written in'),
 ]
 
 
@@ -410,10 +420,11 @@ class Dec03CasesTest(unittest.TestCase):
                                ('21-the-tonight-show-s03e41', 'right-by-search-name'): 'yes'})
 
     def test_every_pack_blocked_does_not_prove_that_no_indexer_holds_the_episode(self):
-        # the Clues read the Sources KaijuFlow tried, not what the indexers hold: a missed search looks the same (#595, D5)
+        # the packs' Clues read the Sources KaijuFlow tried, not what the indexers hold: a missed search looks the same
+        # (#595, D5); the recipe's Clue reads the play's indexer answers (#829), and this capture kept none
         [f] = diagnosis.diagnose(DOCTORS)['failures']
         [lead] = [t for t in f['leads'] if t['id'] == 'episode-not-on-indexers-namesake-packs']
-        self.assertEqual((lead['result'], f['verdict'], f['proved_by']), ('no confirming test', 'suspected', []))
+        self.assertEqual((lead['result'], f['verdict'], f['proved_by']), ("can't tell", 'suspected', []))
 
     def test_the_short_name_that_mends_fallon_is_named(self):
         got = clues.run('right-by-search-name', *failure_of(FALLON, None))
@@ -727,6 +738,30 @@ class CluesOnRealCapturesTest(unittest.TestCase):
         self.assertEqual(runs, sorted([r[0] for r in RECIPE_CAPTURES] + [r[0] for r in RECIPE_NO_ABSENT_CAPTURE_YET]
                                       + [r[0] for r in RECIPE_NO_CAPTURE_YET]))
 
+
+
+
+class NotOnIndexersRecipeTest(unittest.TestCase):
+    """#843, the owner's pick on 2026-12-10 (the recommendation, on "idk"): "no indexer holds the episode" needs the
+    play's own answers, and the live searches by its short and native names, all to find nothing."""
+
+    def test_the_recipe_asks_all_three(self):
+        entry = next(e for e in diagnosis.load_index() if e['id'] == 'episode-not-on-indexers-namesake-packs')
+        self.assertEqual(entry['confirm'], [{'clue': 'indexer-answer-names-episode', 'answer': 'no'},
+                                            {'clue': 'short-name-episode-search', 'answer': 'no'},
+                                            {'clue': 'posted-under-native-name', 'answer': 'no'}])
+
+    def test_it_proves_22_minutes_once_the_short_name_search_found_nothing(self):
+        lead = dict(next(e for e in diagnosis.load_index() if e['id'] == 'episode-not-on-indexers-namesake-packs'),
+                    sign='*', sign_rules=1)
+        asked = edited_copy(self, TWENTY_TWO, files={'live.json': (
+            '"search-missed-yearless-release": {',
+            '"short-name-episode-search": {"answer": "no", "facts": ["no hit is This Hour Has 22 Minutes S01E04 under '
+            'its short name"]},\n   "search-missed-yearless-release": {')})
+        for folder, want in ((TWENTY_TWO, "can't tell"), (asked, 'proved')):
+            with self.subTest(capture=folder):
+                ev, f = failure_of(folder, None)
+                self.assertEqual(diagnosis.prove(lead, ev, f, clues.CLUES)['result'], want)
 
 
 class EntriesFrom287Test(unittest.TestCase):
