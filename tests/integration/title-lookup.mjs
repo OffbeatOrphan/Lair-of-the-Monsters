@@ -711,9 +711,7 @@ const scenarios = [
     // A foreign show TVDB knows (#852) is asked by its own names in the same first search as its English name, as a
     // foreign film is: TMDB's original title and alternative titles, and TVDB's native name when it is in Latin letters,
     // at most 3. Money Heist with TVDB's answer (captured: TVDB names it "La casa de papel" [spa], in English "Money
-    // Heist"): its English name finds the episode, and "La casa de papel" is asked all the same. Squid Game (TVDB's
-    // name its own here, as the facts' scenario set it; its native name in Hangul): TMDB's romanized "Ojingeo Geim".
-    // A show of Brothers' shape (Ang Probinsyano: TVDB's native name in Latin letters, an English one over it; TMDB's
+    // Heist"): its English name finds the episode, and "La casa de papel" is asked all the same. A show of Brothers' shape (Ang Probinsyano: TVDB's native name in Latin letters, an English one over it; TMDB's
     // names for it are not captured, so this one's are synthetic, TMDB's layout Money Heist's): TVDB's native name is
     // asked beside TMDB's original title.
     name: 'a foreign show TVDB knows is asked by its own names in the first search, TVDB\'s Latin native name among them',
@@ -731,10 +729,6 @@ const scenarios = [
       assert.equal(heist?.at_once, true, `its other names asked at once: ${JSON.stringify(heist)}`);
       const marks = marksOf(search);
       assert.deepEqual(marks[original.title]?.ways, ['name:tmdb-original:season "La casa de papel"'], JSON.stringify({ marks, names: result.names }));
-      const squid = await asked(w, 'series', 'tt10919420:1:2');
-      assert.equal(namesAsked(squid.names)[0], 'Codename Kaiju TVDB Squid Game', JSON.stringify(squid.names));
-      assert.ok(namesAsked(squid.names).includes('Ojingeo Geim'), `asked by TMDB's alternative title with TVDB's answer: ${JSON.stringify(squid.names)}`);
-      assert.ok(!squid.names.some(q => /\p{Script=Hangul}/u.test(q)), `never by a Hangul name: ${JSON.stringify(squid.names)}`);
       const show = 'tt0852001', native = "CK's Kaiju Probinsyano";
       const episodes = [1, 2].map(e => ({ season: 1, episode: e, aired: `2026-07-0${e}` }));
       w.cinemeta.addShow(show, { name: 'Codename Kaiju Brothers', year: '2026', episodes });
@@ -763,7 +757,20 @@ const scenarios = [
       assert.deepEqual(kinNames.filter(n => n.ask === 'proof').map(n => n.name), ['Kaiju Lads', 'Kaiju Clan'], JSON.stringify(kinNames));
       assert.deepEqual(namesAsked(capped.result.names), ['Codename Kaiju Kin', 'Kaiju Kinsfolk', 'Kaiju Province Man', 'CKs Kaiju Kinfolk Tales'],
         `the main name and exactly 3 others: ${JSON.stringify(capped.result.names)}`);
-      return { names: result.names, marks, squid: squid.names, brothers: brothers.result.names, capped: capped.result.names };
+      return { names: result.names, marks, brothers: brothers.result.names, capped: capped.result.names };
+    })),
+  },
+  {
+    // Names are searched in Latin letters only, with TVDB's answer and TMDB's names asked at once (#852): Squid Game
+    // (TVDB's name its own here, as the facts' scenario set it; TMDB's original title and some alternative titles in
+    // Hangul) is asked by TMDB's romanized "Ojingeo Geim", and never by a name in Hangul.
+    name: 'a foreign show TVDB knows is asked by TMDB\'s romanized name and never by a Hangul one',
+    run: async w => withTmdb(w, () => withTvdb(w, async () => {
+      const squid = await asked(w, 'series', 'tt10919420:1:2');
+      assert.equal(namesAsked(squid.names)[0], 'Codename Kaiju TVDB Squid Game', JSON.stringify(squid.names));
+      assert.ok(namesAsked(squid.names).includes('Ojingeo Geim'), `asked by TMDB's alternative title with TVDB's answer: ${JSON.stringify(squid.names)}`);
+      assert.ok(!squid.names.some(q => /\p{Script=Hangul}/u.test(q)), `never by a Hangul name: ${JSON.stringify(squid.names)}`);
+      return { squid: squid.names };
     })),
   },
   {
