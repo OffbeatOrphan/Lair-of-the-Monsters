@@ -24,6 +24,9 @@ export interface HealthCheckResult {
   /** The name of the video file the check picked inside the NZB (loose videos; none for an archive): Search Flow's
    *  extra proof reads it. */
   videoName?: string;
+  /** The video's length in seconds, read from the file's first bytes before the segments are sampled (#745); absent
+   *  when they do not give it. An unknown length never counts against a Source. */
+  videoLength?: number;
 }
 
 export interface NzbFile {

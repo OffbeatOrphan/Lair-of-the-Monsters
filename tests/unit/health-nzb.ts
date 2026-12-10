@@ -45,7 +45,7 @@ let n = 0;
  * state (`reads`: ids whose bodies were read; `stats`: ids sampled with STAT) and
  * the server itself (`news`: its `body`, `drop` and `slow`).
  */
-export async function nzbWithNews(files: F[], { served = true, password, heads, encoding, missing = [], url: urlOf = tag => `http://indexer.invalid/${tag}.nzb` }: { served?: boolean; /** each a password meta of the NZB's, in order */ password?: string | string[]; /** raw XML of each <head> (the password metas open the first) */ heads?: string[]; /** the encoding the NZB's XML declaration names */ encoding?: string; missing?: string[]; /** the NZB's URL, from a tag unique to this NZB */ url?: (tag: string) => string } = {}) {
+export async function nzbWithNews(files: F[], { served = true, password, heads, encoding, missing = [], url: urlOf = tag => `http://indexer.invalid/${tag}.nzb`, bodyDelayMs }: { served?: boolean; /** each a password meta of the NZB's, in order */ password?: string | string[]; /** raw XML of each <head> (the password metas open the first) */ heads?: string[]; /** the encoding the NZB's XML declaration names */ encoding?: string; missing?: string[]; /** the NZB's URL, from a tag unique to this NZB */ url?: (tag: string) => string; /** every BODY answered this late (a STAT at once) */ bodyDelayMs?: number } = {}) {
   const tag = `t${++n}`;
   const articles = new Map<string, Buffer>();
   if (served) {
@@ -54,7 +54,7 @@ export async function nzbWithNews(files: F[], { served = true, password, heads, 
       chunks(f).forEach((c, i) => articles.set(`${tag}-${f.name}-${i + 1}@fake`, c));
     }
   }
-  const news = await startFakeNntp({ articles });
+  const news = await startFakeNntp({ articles, ...(bodyDelayMs ? { delayMs: bodyDelayMs } : {}) });
   servers.push(news);
   const url = urlOf(tag);
   cacheNzbContent(url, nzbXml(files, tag, password, heads, encoding));
