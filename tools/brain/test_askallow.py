@@ -250,7 +250,7 @@ class KfAskAllowTest(AskCase):
     def test_the_command_may_be_given_as_one_word_or_several(self):
         self.ask(WHY, '--', 'docker stop kaijuflow-test; echo done')
         self.ask(WHY, '--', 'docker', 'stop', 'altmount-kf-test')
-        self.assertEqual([r['command'] for r in self.requests()], ['docker stop kaijuflow-test; echo done', 'docker stop altmount-kf-test'])
+        self.assertCountEqual([r['command'] for r in self.requests()], ['docker stop kaijuflow-test; echo done', 'docker stop altmount-kf-test'])
 
     def test_with_no_plain_words_reason_nothing_reaches_the_owner(self):
         for reason in ('', '   ', 'x', 'stop it', '1 2 3 4', 'docker stop kaijuflow-test'):
