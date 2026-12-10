@@ -349,6 +349,15 @@ class TakenTest(LairCase):
                     self.assertEqual(self.ran[-1:], [[cleancopy.SUITE_LOCK, f'npm run {test}']], said)
                     self.assertIn(f'npm run {test} runs here: {name} is not the same as at the Lair', said)
 
+    def test_its_lair_is_the_one_repo_names_when_it_is_asked(self):  # #824's review: not the one named when it was imported
+        lair = self.in_lair('rev-parse', 'HEAD').strip()
+        self.passed(lair)
+        cleancopy.make('0.2.1', folder=self.app)
+        self.assertIsNone(cleancopy.differs('test:a4', lair, self.app))
+        self.assertIsNone(cleancopy.taken('test:a4', lair, self.app)[1])
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(cleancopy.tests(self.app), [])
+
     def test_with_anything_found_no_test_runs(self):  # #824's review: DEVELOPING.md's promise
         cleancopy.EDITS = cleancopy.EDITS[:3] + (('src/a', 'a', 'by Josephine Bloggs'),)  # the stand-in owner's name
         code, said = self.copy_tests()

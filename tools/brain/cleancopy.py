@@ -170,8 +170,9 @@ def edited(path, data):
     return data
 
 
-def app_files(commit, repo=REPO):
+def app_files(commit, repo=None):
     """{path: (mode, bytes)} of the app at a commit."""
+    repo = repo or REPO  # as it is when asked: a test points REPO at its stand-in Lair
     files = {}
     with tarfile.open(fileobj=io.BytesIO(git(repo, 'archive', '--format=tar', commit))) as tar:
         for m in tar:
@@ -201,8 +202,9 @@ def base_of(folder):
     return pushed
 
 
-def make(version, commit='HEAD', folder=FOLDER, repo=REPO):
+def make(version, commit='HEAD', folder=FOLDER, repo=None):
     """The app at `commit` as one commit in `folder`, a Git repo made here when it is not there. Returns that commit."""
+    repo = repo or REPO
     if not re.fullmatch(r'\d+\.\d+\.\d+(-test\.\d+)?', version):
         raise Stop(f'{version} is no Version: 0.2.0 or 0.2.0-test.1')
     folder = os.path.abspath(os.path.expanduser(folder))
@@ -294,8 +296,9 @@ def package(repo, commit, scripts):
     return {**data, 'scripts': {k: v for k, v in data.get('scripts', {}).items() if k in scripts}}
 
 
-def differs(test, lair, folder, repo=REPO):
+def differs(test, lair, folder, repo=None):
     """Why the copy's `npm run <test>` cannot take a pass of the Lair's commit `lair`; None when every file it reads is the same."""
+    repo = repo or REPO
     if test not in READS:
         return 'what it reads is not known (READS, tools/brain/cleancopy.py)'
     paths, scripts = READS[test]
@@ -312,10 +315,11 @@ def differs(test, lair, folder, repo=REPO):
     return None
 
 
-def taken(test, lair, folder, repo=REPO):
+def taken(test, lair, folder, repo=None):
     """(the line that takes a kept pass for the copy's `npm run <test>`, None), or (None, why it runs here). The pass is of the
     Lair's commit `lair`, or of a commit before it on main whose files the test reads are the same: of those commits' kept
     results, the one that ran last answers, so a fail that ran later than a pass, on any of them, runs it."""
+    repo = repo or REPO
     if os.environ.get('KF_RESULTS', '1') == '0':
         return None, 'KF_RESULTS=0'
     if not kf_results.tested(folder):
@@ -347,8 +351,9 @@ def run(argv, folder):
     return subprocess.run(argv, cwd=folder, stdin=subprocess.DEVNULL, env={**os.environ, 'KF_REMOTE': '0'}).returncode
 
 
-def tests(folder, commit='HEAD', repo=REPO):
+def tests(folder, commit='HEAD', repo=None):
     """The copy's TESTS: each takes a pass of the Lair's `commit` on the same files, or runs. Returns what did not pass."""
+    repo = repo or REPO
     lair = git(repo, 'rev-parse', commit).decode().strip()
     answers = [(test, *taken(test, lair, folder, repo)) for test in TESTS]  # all asked before anything runs in the folder
     for test, said, why in answers:
