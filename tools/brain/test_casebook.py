@@ -6,10 +6,15 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import types
 import unittest
 from unittest import mock
 
 import casebook
+import clues
+import diagnosis
+import evidence
+import quickcheck
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 
@@ -289,11 +294,188 @@ class ProvedTest(unittest.TestCase):
 DRAFT = [f'A{n}' for n in range(1, 13)] + [f'B{n}' for n in range(1, 9)] + ['C1', 'C2'] + [f'D{n}' for n in range(1, 8)]
 
 
+FREE = '\x00'  # free text in a why the check writes (a play's note, a freeze's why, AltMount's words): no sign of its own
+FILM = ['movie', 'tt0000001', 'Some Film', 'film', '2020-05-01']
+SHOW = ['series', 'tt0000002', 'Some Show S01E02', 'episode', '2020-01-01']
+RELEASE_NAMES = os.path.join(HERE, '..', '..', 'tests', 'fixtures', 'release-names', 'table.tsv')
+
+
+def ending(title=FILM, steps=(), sources=3, best=True, play=None, status=200, **more):
+    """A visit the check saw (quickcheck.judge's `visit`)."""
+    return dict({'title': list(title), 'list_status': status, 'list_s': 2.0, 'sources': sources, 'best': best,
+                 'play': play, 'steps': list(steps), 'note': None}, **more)
+
+
+def page(indexer, ok):
+    return {'step': 'indexer_page', 'source': indexer, 'ok': ok, 't': '2026-12-01T00:00:00Z'}
+
+
+def endings():
+    """(visit, TMDB's other names) of every way quickcheck.judge ends a play with a why: each of its fails and nothing
+    to plays, a wrong title for every why right_title gives (the shared release-name table's, and the two it holds
+    none of), free text as FREE."""
+    no_video = {'plays': False, 'first_byte_s': None, 'note': FREE}
+    video = {'plays': True, 'first_byte_s': 4.0}
+    right = [{'step': 'played', 'title': 'Some.Film.2020.1080p.WEB-DL-GRP'}]
+    checks = [{'step': 'play_check', 'title': f'Rel.{i}.2020', 'ok': False, 'status': 'blocked'} for i in range(3)]
+    kept = [{'step': 'list_filter', 'results': n, 'kept': 0} for n in (1, 12)]
+    out = [ending(status=500), ending(status=None, note=FREE),
+           ending(sources=0, steps=[page('NinjaCentral', False)]),
+           ending(sources=0),
+           *(ending(sources=0, steps=[page('NinjaCentral', True), f]) for f in kept),
+           *(ending(sources=0, steps=[page('NinjaCentral', True), page('DrunkenSlug', False), f]) for f in kept),
+           ending(best=False),
+           ending(play=video),
+           ending(play=dict(video, length_s=600), steps=right, runtime_min=120),
+           ending(play=dict(video, size=10**9), steps=right + [{'step': 'nzb_fetch', 'title': right[0]['title'], 'ok': True,
+                                                                  'size': 10**10}], runtime_min=120),
+           *(ending(play=dict(video, watch={'freeze': {'phase': phase, 'at_s': at, 'offset': 0, 'why': FREE}}), steps=right)
+             for phase, at in (('watch', 40), ('skip', 0), ('skip', 5))),
+           ending(play=no_video, steps=[{'step': 'play_failed', 'title': 'Rel.0.2020', 'reason': FREE}]),
+           ending(play=no_video, steps=[dict(checks[0], ok=True)]),
+           ending(play=no_video, steps=checks),
+           ending(play=no_video, steps=checks[:1])]
+    out = [(v, ()) for v in out]
+    with open(RELEASE_NAMES) as f:
+        head, *rows = [dict(zip(head, line.rstrip('\n').split('\t'))) for head in [f.readline().rstrip('\n').split('\t')]
+                       for line in f]
+    plays = [(r['release'], [r['type'], 'tt0', r['label'], r['type'], r['date']], [n for n in r['other'].split('|') if n])
+             for r in rows]
+    plays += [('Some.Show.S01.1080p.WEB', [*SHOW[:2], 'Some Show', *SHOW[3:]], []),
+              ('Some.Show.2021.01.01.1080p.WEB', SHOW, [])]
+    for release, title, other in plays:
+        for names in (other, None):  # None: TMDB's other names could not be read
+            out.append((ending(title=title, play=video, steps=[{'step': 'played', 'title': release}]), names))
+    return out
+
+
+def check_whys():
+    """{(kind, reason)} of the play's own failure for every ending quickcheck.judge writes a why for, as Diagnosis
+    fingerprints it (diagnosis.failures, then its masks: a count `<n>`, the title `<title>`, ...)."""
+    rules = diagnosis.load_rules()
+    out = set()
+    for visit, names in endings():
+        judged = quickcheck.judge(visit, lambda names=names: names)
+        if not judged['why']:
+            continue
+        ev = types.SimpleNamespace(steps=visit['steps'], kf_lines=[], meta={
+            'title': visit['title'], 'label': visit['title'][2], 'outcome': judged, 'failed_sources': [],
+            'kept_because': evidence.kept_because(judged)})
+        [f] = [f for f in diagnosis.failures(ev) if f['release'] is None]
+        kind, _, reason = diagnosis.fingerprint(f, ev, rules).split(' | ', 2)
+        out.add((kind, reason))
+    return out
+
+
+SOURCE_STEPS = {f'{step} not ok' for step in clues.PREPARE}  # where a Source failed (diagnosis._failing_step)
+
+
+def judged_by_the_check(sign):
+    """Whether a sign's reason is the check's own why of a play (a fail, nothing to play, the wrong title), not a
+    Source's failure: AltMount's or the app's words, at the step where the Source failed or naming AltMount."""
+    kind, where, reason = sign.split(' | ', 2)
+    return (kind in ('fail', 'nothing to play', 'wrong title') and reason != '*' and where not in SOURCE_STEPS
+            and not reason.lstrip('*').startswith('AltMount'))
+
+
+def could_say(sign, why):
+    """Whether a sign's reason fits a why the check writes, both masked as a fingerprint. The sign's `*` stands for
+    anything. The why's free text (FREE) stands for what the sign names in its place, between words both hold (or an
+    end): never beside the sign's `*`, so the sign's own words never stand for the check's."""
+    todo, seen = [(0, 0, True)], set()  # (in the sign, in the why, whether both held the last character)
+    while todo:
+        state = todo.pop()
+        if state in seen:
+            continue
+        seen.add(state)
+        i, j, both = state
+        if i == len(sign) and j == len(why):
+            return True
+        if i < len(sign) and sign[i] == '*':
+            todo.append((i + 1, j, False))
+            if j < len(why):
+                todo.append((i, j + 1, False))
+        elif j < len(why) and why[j] == FREE:
+            for k in range(i, len(sign) + 1) if both else ():  # the sign's sign[i:k] in the free text's place
+                if k == len(sign) and j + 1 == len(why):
+                    return True
+                if k == len(sign) or sign[k] == '*':
+                    break
+                if j + 1 < len(why) and sign[k] == why[j + 1]:
+                    todo.append((k + 1, j + 2, True))
+        elif i < len(sign) and j < len(why) and sign[i] == why[j]:
+            todo.append((i + 1, j + 1, True))
+    return False
+
+
+def stale_signs(entries):
+    """The ids of the entries (casebook.load's) with a sign of what the check judged that fits no why it writes."""
+    whys = check_whys()
+    return [e['id'] for e in entries.values() for m in e['match'] if judged_by_the_check(m['sign'])
+            and not any(kind == m['sign'].split(' | ', 1)[0] and could_say(m['sign'].split(' | ', 2)[2], why)
+                        for kind, why in whys)]
+
+
+def stand_in(*signs):
+    """Casebook entries, one per sign (`<kind> | <step> ok|not ok | <reason>`), as casebook.load gives them."""
+    return {f'stand-in-{n}': {'id': f'stand-in-{n}', 'match': [{'rules': 2, 'sign': sign}]} for n, sign in enumerate(signs)}
+
+
+class StaleSignsTest(unittest.TestCase):
+    """#830: a sign of a failure the check judged holds only words the check still writes (stale_signs), so a rename of
+    the check's words, or a sign left behind by one, fails test_casebook."""
+
+    def test_a_sign_holding_a_word_the_check_no_longer_writes_is_stale(self):
+        signs = ["nothing to play | * | *KaijuFlow's search kept*",  # a `*` before the app's old name
+                 'nothing to play | indexer_page ok | *KaijuFlow looked at failed its check (<n> of <n>)',
+                 "nothing to play | * | *KaijuFlow's search kept <n> Sources and its filters kept none*",
+                 'wrong title | first_byte ok | the wrong title played: <release> (the name "<title>" is not in it, KaijuFlow said)',
+                 # the check's own fail (Case log fail-first-byte-b5a55130's fingerprint, written before #718)
+                 "fail | first_byte ok | video came, but KaijuFlow's log names no release played, so the right title cannot be told",
+                 # the check's words renamed under a sign: `looked at` to `tried`, `search kept` to `search found`
+                 'nothing to play | indexer_page ok | every Source * tried failed its check (<n> of <n>)',
+                 'nothing to play | * | the list held no Source: * search found <n> Source* and its filters kept none*',
+                 'nothing to play | * | *search found <n> Source*']
+        self.assertEqual(sorted(stale_signs(stand_in(*signs))), sorted(f'stand-in-{n}' for n in range(len(signs))))
+
+    def test_a_sign_of_a_why_the_check_writes_is_not_stale(self):
+        signs = [# a why the check builds from two strings: an indexer that did not answer
+                 "nothing to play | indexer_page ok | the list held no Source: * search kept <n> Sources and its filters kept "
+                 "none; <indexer> did not answer its search",
+                 'nothing to play | * | the list held no Source: * search kept <n> Source* and its filters kept none*',
+                 'nothing to play | none | indexers down: no switched-on indexer answered its search (<indexer>)',
+                 'fail | play_check not ok | no video (failure video), and only <n> of <n> Sources were checked',  # a note named
+                 'fail | play_check not ok | no video (*), and only <n> of <n> Sources were checked',
+                 'fail | first_byte ok | *the video froze <timing> into the watch: *',
+                 'fail | none | *list did not come: HTTP <n>',
+                 'wrong title | first_byte ok | the wrong title played: <release> (the name "<title>" is not in it)',
+                 'wrong title | first_byte ok | the wrong title played: <release> (it is a pack of season <n>, not season <n>)',
+                 'wrong title | first_byte ok | *the label "<title>" names no episode*',
+                 'fail | first_byte ok | too short for the title',
+                 # a Source's failure: AltMount's or the app's words, not the check's
+                 'fail | first_byte not ok | *400*',
+                 'check miss | import_wait not ok | AltMount returned no ready file for this Source',
+                 'nothing to play | import_wait not ok | *all files failed validation*',
+                 'slow play | first_byte ok | *most time in import_wait*']
+        self.assertEqual(stale_signs(stand_in(*signs)), [])
+
+    def test_a_why_longer_than_the_recursion_limit_is_told(self):
+        why = 'x' * (sys.getrecursionlimit() * 2)
+        self.assertTrue(could_say(why, why))
+        self.assertFalse(could_say(why + 'y', why))
+
+
 class RepoCasebookTest(unittest.TestCase):
     """The Casebook in the repo (tools/brain/casebook/), converted from the casebook sweep's draft (2026-11-24)."""
 
     def test_the_repo_casebook_keeps_the_format_and_its_index_is_current(self):
         self.assertEqual(casebook.problems(), [])
+
+    def test_a_sign_of_what_the_check_judged_holds_only_words_the_check_still_writes(self):
+        # #830: #718 renamed the app in the check's words and two signs kept the old name, so they matched no new failure
+        entries = casebook.load()[0]
+        self.assertGreater(sum(judged_by_the_check(m['sign']) for e in entries.values() for m in e['match']), 3)
+        self.assertEqual(stale_signs(entries), [], 'the check writes no why these entries\' signs fit')
 
     def test_every_cause_of_the_draft_is_one_entry(self):
         labels = {}

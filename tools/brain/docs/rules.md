@@ -10,7 +10,7 @@ Rules name no indexer: which indexers are switched on, and their daily limits, a
 
 Up to three test suites run at once, each in one of the suite lock's three slots and its own 6G scope (`kf-suite-lock "<command>"`, never a bare `flock` on `suite.lock`, which takes slot 1 only), and no builder works while a full check plays.
 
-The test machine (a VM on a second computer, five slots of its own, each run in its own 6G scope and in its slot's checkout, kept between runs with its installed packages) is tried first, for a clean commit's `npm run check`, `check:brain`, `test:unit`, `test:a4` or `test:integration [-- <suites>]` written just so; when it is busy (all five slots taken, the host's load from other programs above 3 threads over the last minute, under 6G free in the VM or the host low on memory, no answer within 5 s) or the run cannot start there, the run takes a slot here, and a line says so. `KF_REMOTE=0`, or the file `~/.local/share/kf-run/remote.off`, keeps runs here.
+The test machine (a VM on a second computer, five slots of its own, each run in its own 6G scope and in its slot's checkout, kept between runs with its installed packages) is tried first, for a clean commit's `npm run check`, `check:brain`, `test:unit`, `test:a4` or `test:integration [-- <suites>]` written just so; when it is busy (all five slots taken, the host's load from other programs above 3 threads over the last minute, under 6G free in the VM or the host low on memory, no answer within 5 s) or the run cannot start there, the run takes a slot here, and a line says so. `KF_REMOTE=0`, or the file `~/.local/share/kf-run/remote.off`, keeps runs here. At night (nobody has used the Dell's keyboard or mouse for 4 hours, until someone does) `kf-nights` runs main's tests there again and again in at most two of its slots, the others left for builders' runs; `KF_NIGHTS=0`, or the file `~/.local/share/kf-run/nights.off`, turns the nights off.
 
 Such a run's result (pass or fail, when, where, which commit, how long, and a gzipped copy of its output) is kept by the files it tested (the commit's tree) plus the command, in `~/.local/share/kf-run/results/`; a later run of the same command on the same files, `kf-merge`'s included, reads a kept pass in one line instead of running (a fail always runs again, a dirty tree is never kept nor read), and `KF_RESULTS=0` runs it anyway.
 
@@ -22,7 +22,8 @@ A builder's new commit is tested there before anyone asks: each minute `kf-prete
 - **Why (the test machine):** decided with the owner on 2026-12-09 (#773, point 0): a run goes to the test machine when it is free, three slots there, and what counts as busy; five slots since the same day, the owner's decision for the work then waiting on it with the ThinkPad lightly loaded (about 22 GB free there, 18 GB in the VM), the busy check still keeping a run off the VM with under 6G free.
 - **Why (the kept answers):** decided with the owner on 2026-12-09 (#773, point 1; #793): never test the same files twice, and only a pass is read.
 - **Why (testing before anyone asks):** decided with the owner on 2026-12-09 (#773, point 4; #796): a builder's new commit is tested on the test machine at once, so its answer is often kept when asked for.
-- **Enforced by:** `~/.local/bin/kf-suite-lock`, a link to `tools/brain/kf-suite-lock` (slot 1 is the old `suite.lock`, then `suite2.lock`, `suite3.lock`; it logs every run, with where it ran (`local`, `remote`, or `read` for a kept pass, kept by `tools/brain/kf_results.py`) and the commit it tested, to `~/.local/share/kf-run/suite-runs.log`, which `~/.local/bin/kf-suite-trial` judges; `~/.local/share/kf-run/implementer-brief.md` gives it; the test machine is reached by `~/.local/bin/kf-remote-test`, a link to `tools/brain/kf-remote-test`; the tests before anyone asks are sent by `tools/brain/kf_pretest.py`, run each minute by the user timer `kf-pretest.timer` (`tools/brain/systemd/`), and logged to `~/.local/share/kf-run/pretest.log`); no builder by hand.
+- **Why (quiet hours):** decided with the owner on 2026-12-09 (#773, point 5; #797): at night the test machine runs everything on main again and again, to catch a test that fails now and then before it holds up a merge; night is 4 hours with nobody at the Dell's keyboard or mouse, until someone uses it again (changed from the ThinkPad the same day).
+- **Enforced by:** `~/.local/bin/kf-suite-lock`, a link to `tools/brain/kf-suite-lock` (slot 1 is the old `suite.lock`, then `suite2.lock`, `suite3.lock`; it logs every run, with where it ran (`local`, `remote`, or `read` for a kept pass, kept by `tools/brain/kf_results.py`) and the commit it tested, to `~/.local/share/kf-run/suite-runs.log`, which `~/.local/bin/kf-suite-trial` judges; `~/.local/share/kf-run/implementer-brief.md` gives it; the test machine is reached by `~/.local/bin/kf-remote-test`, a link to `tools/brain/kf-remote-test`; the tests before anyone asks are sent by `tools/brain/kf_pretest.py`, run each minute by the user timer `kf-pretest.timer` (`tools/brain/systemd/`), and logged to `~/.local/share/kf-run/pretest.log`); the nights by `~/.local/bin/kf-nights`, a link to `tools/brain/kf-nights`, run by the user timer `kf-nights.timer` (`tools/brain/systemd/`); no builder by hand.
 
 ### The test image holds the commit's code
 
@@ -386,7 +387,7 @@ Only the owner puts anything into the app's public repo (pushes of branches and 
 Nothing shows the test folder's key files or a test copy's config, settings are read with `testbed.py read-settings` (secrets as `***`), AltMount's failed NZBs are the one exception (#280), and the guard is a guardrail, not a sandbox.
 
 - **Why:** the key files hold the indexer keys and the provider login.
-- **Enforced by:** `tools/brain/guard.py`, run by `.claude/settings.json` on Bash, Read and Grep (`failed_nzb`; `test_guard.py`).
+- **Enforced by:** `tools/brain/guard.py`, run by `.claude/settings.json` on Bash, Read, Grep, Edit, Write, MultiEdit, NotebookEdit and AskUserQuestion (`failed_nzb`; `test_guard.py`).
 
 ### After the guard refuses
 
@@ -415,6 +416,13 @@ Downloads and extracted archives go in their own folder and are read as untruste
 
 - **Why:** #279's standing go covers tools and research only on those terms.
 - **Enforced by:** no tool; by hand.
+
+### An agent stops only its own work
+
+An agent stops, ends or interrupts only the programs its own session started; anything that could reach another session's programs, the everyday Codename: Kaiju or the test machine's runs is refused, and a container stop, a terminal session's close or a command the guard cannot read needs the owner's Allow.
+
+- **Why:** twice in one evening an agent stopped its own test run with a stop by name that also killed every other session's runs and merges, and the owner wants that made impossible, as strictly as it can be (owner, 2026-12-09, #822; diagnoses in the notes, `diagnosis/notes/2026-12-09-merge-killed.md` and `2026-12-09-remote-runs-killed.md`).
+- **Enforced by:** `stopguard.py`, a part of `guard.py` (`test_stopguard.py`); the owner's Allow, once, from that session, within 10 minutes: `ownerallow.py` (`test_ownerallow.py`); the asking and the owner's window: `askallow.py` (`test_askallow.py`); their known limits, by hand.
 
 ## Sessions and handoffs
 

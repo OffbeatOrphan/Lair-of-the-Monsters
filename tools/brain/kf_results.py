@@ -102,12 +102,13 @@ def kept_pass(tree, command):
     return got if got and got['code'] == '0' else None
 
 
-def answer(folder, command):
-    """The line that answers `command` in `folder` from a kept pass, with a `read` line left in suite-runs.log; else None."""
+def answer(folder, command, commit=None):
+    """The line that answers `command` in `folder` (or on its repo's `commit`) from a kept pass, with a `read` line left in
+    suite-runs.log; else None."""
     if os.environ.get('KF_RESULTS', '1') == '0':
         return None
-    now = tested(folder)
-    if not now:
+    now = (commit, git(folder, 'rev-parse', f'{commit}^{{tree}}')) if commit else tested(folder)
+    if not (now and now[1]):
         return None
     got = kept_pass(now[1], command)
     if not got:
