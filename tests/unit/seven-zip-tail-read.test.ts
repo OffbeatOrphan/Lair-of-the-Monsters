@@ -177,7 +177,8 @@ test('the health check blocks a 7z whose last article is not answered in 30 s, a
   t.mock.timers.enable({ apis: ['setTimeout'] });
   try {
     const checked = performHealthCheck(url, [provider], 'test-agent', { archiveInspection: true, sampleCount: 3 });
-    const askedLast = () => state.asks.find((a: { id: string }) => a.id.startsWith(last));
+    const asks = state.asks as Array<{ id: string; conn: number; seq: number }>;
+    const askedLast = () => asks.find(a => a.id.startsWith(last));
     for (let i = 0; i < 10_000 && !askedLast(); i++) await new Promise(r => setImmediate(r));
     const ask = askedLast();
     assert.ok(ask, 'the last article is asked for');
@@ -185,7 +186,7 @@ test('the health check blocks a 7z whose last article is not answered in 30 s, a
     const result = await checked;
     assert.equal(result.status, 'blocked');
     assert.equal(result.message, 'Archive header unreadable');
-    assert.deepEqual(state.asks.filter((a: { conn: number; seq: number }) => a.conn === ask.conn && a.seq > ask.seq).map((a: { id: string }) => short(a.id)), []);
+    assert.deepEqual(asks.filter(a => a.conn === ask.conn && a.seq > ask.seq).map(a => short(a.id)), []);
     assert.deepEqual(state.reads.map(short), [...startHeaderReads, 'Movie.7z.002-1']);
   } finally {
     t.mock.timers.reset();
