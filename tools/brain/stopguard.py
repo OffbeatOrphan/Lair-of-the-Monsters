@@ -42,15 +42,20 @@ that run another (`nsenter`, `runuser`, `su -c`, `sg`, `pkexec`, `chroot`, `sshp
   Also `ssh -O exit|stop` in any place, which ends a connection other commands may share.
 - A program's code (`python3 -c`, `-Ic`, `-c'...'`, `node -e|-pe|--eval=`, `perl -lne`, `php -r`, an awk program, `gdb -ex`;
   a heredoc, here-string, `<( )` or pipe it reads) that names a way to stop a process (`os.kill`, `process.kill`, `killpg`,
-  `posix_kill`, `pkill`, `SIGTERM`, ...): the guard cannot read which PIDs it means. And a shell, `source` or `.` given what a
-  command that names a stop prints (`bash -c "$(echo pkill x)"`, `source <(...)`).
-Asked of the owner (owner, 2026-12-09): stopping a container (`docker|podman stop|kill|restart|pause|rm -f`, as `container
-<verb>` too, `docker compose down|stop|kill|restart|rm|pause`, `docker-compose`) and closing a terminal session (`tmux
-kill-*`, `respawn-pane -k`, `screen -X quit|kill`), through every wrapper, pass only when the owner presses Allow in a box on
-the Dell's screen (zenity, by its full path, as `~/.local/bin/ck-owner` asks) that names the agent's pane and the exact
-command. It is asked last, once per call, and only when nothing else in the call is refused; the guard's own clock waits.
-No answer in 60 s, no screen, a command too long to show whole, or any error is Refuse. Reading (`docker ps`, `docker
-logs`, `tmux ls`) asks nothing. A stop of one fed to a shell from a pipe is refused outright: the guard cannot show it.
+  `posix_kill`, `pkill`, `SIGTERM`, ...): the guard cannot read which PIDs it means.
+Refused at once as cases to ask the owner about (owner, 2026-12-09; nothing waits): stopping a container (`docker|podman
+stop|kill|restart|pause|rm -f`, as `container <verb>` too, `docker compose down|stop|kill|restart|rm|pause`,
+`docker-compose`), closing a terminal session (`tmux kill-*`, `respawn-pane -k`, `screen -X quit|kill`), and, on any line, a
+command whose name is only known when it runs: `$cmd args`, `"$PY" -m x`, `${k}ill`, `$(which x) ...`, `eval "$x"`, a shell
+given text that is all one substitution or variable (`bash -c "$(cat x)"`, `bash -c "$x"`, `source <(...)`) or fed from a
+pipe (`... | base64 -d | bash`, `curl ... | sh`, `... | ssh vm bash`), a program given code that is all one substitution
+or variable, or a `<( )` file (`python3 -c "$code"`, `node -e "$(cat x.js)"`, `python3 <(curl x)`; refused when its code
+names a stop), and `unbuffer $cmd` (`unbuffer` is read as a wrapper, appguard.py). A program whose own name is written out passes
+whatever its folder (`"$(git rev-parse --show-toplevel)"/tools/brain/kf-wait-agent`), and a variable the line sets plainly
+is read (`p=pkill; $p x` is a stop by name). The refusal (REFUSE_ASK) is given only when nothing else in the call is refused,
+and names `kf-ask-allow "<why>" -- '<the whole call>'` (askallow.py), which asks the owner without waiting; their Allow lets
+that exact call through once, from that session, within ALLOWED_MINUTES (ownerallow.py; guard.check_command). Reading
+(`docker ps`, `docker logs`, `tmux ls`) asks nothing.
 Reading processes always passes: `ps`, `pgrep` alone, `top`, `pidof`, /proc, `systemctl status`, `herdr pane read`, a search
 for a stop's name (`git ls-files | xargs grep -n kill`). What the tools do in their own code (kf-merge, kf-pretest,
 kf-suite-lock stopping their children, brainrun's stop of the everyday copy, testbed.py) is unchanged: the guard sees only
@@ -59,10 +64,8 @@ an agent's commands. A fault here refuses the call (guard.py).
 Known limits (a guardrail against slips, not a sandbox); what cannot be judged from a command's text:
 - a program or script run from a file that stops processes (`python3 x.py`, `bash x.sh`, `make`, `gdb -x file`), and a
   function or alias a shell's start-up file gives a harmless name;
-- a name built at run time on a line that names no stop: `read k <<< pk; ${k}ill -f x`, `p=$(printf pk); ${p}ill x`,
-  `echo <base64> | base64 -d | bash`, `'kil' + 'l'` in code; and a command only known when it runs (`$X --user stop x`) on a
-  line that names no stopping command, nor what a stop verb works through (`systemctl`, `herdr`, `docker`, ...): a verb alone
-  (`close`, `stop`) is no stop, so `"$PY" -m pytest; gh issue close 5` passes;
+- a name built at run time inside a program's code (`'kil' + 'l'`), a file only known when it runs given to a shell (`bash
+  "$f"`), and a variable the hook's own environment holds read as the agent's shell would (`$SHELL -c '...'`);
 - a stop run later or by another program's own setting: `crontab`, `at`, sed's `e` command, a git alias or pager (`git -c
   alias.x='!pkill x' x`, `GIT_PAGER`, `PAGER`), what `xargs` or `parallel` is given as its command on stdin;
 - a PID that ends and is given to another program between the guard's look and the kill (a moment);
@@ -74,8 +77,9 @@ Known limits (a guardrail against slips, not a sandbox); what cannot be judged f
 - not judged: a stop inside a container (`docker exec <c> kill 1`), `docker compose up` recreating a container, `zellij`,
   `tmux send-keys C-c` into another tmux session, `systemctl set-property` (a lower memory limit can stop a unit), and a
   prompt that asks another pane's agent in words to stop (`herdr agent prompt <pane> 'please stop'`);
-- the owner's box: while it shows, another session's agent with a desktop tool (`xdotool`, `ydotool`) could press it; the
-  session that asked waits on its hook and cannot;
+- code given to a program through a pipe (`curl x | python3`) is judged only for a stop's name in it: it does not ask, as a
+  shell fed a pipe does;
+- the owner's window and its Allow: askallow.py's known limits;
 - a program's inline code that only names a stop (a `python3 - <<EOF` that edits a file holding `kill`) is refused too: such
   an edit is made with the Edit tool;
 - the Edit or Write tool changing the guard, and sessions started outside this repo, which have no guard.
@@ -86,7 +90,7 @@ import functools
 import json
 import os
 import re
-import signal
+import shlex
 import subprocess
 
 import appguard
@@ -96,14 +100,16 @@ REFUSE = ("This could stop another session's program as well as your own: an age
           'own session started (#822). Stop your own run by its PID (`kill <pid>` of a process your session started, `kill %1`, '
           '`kill $!`) or by its background task; for anything else, ask the owner.')
 
-REFUSE_OWNER = ("Stopping a container or closing a terminal session needs the owner's yes, in a box on the Dell's screen "
-                "(owner, 2026-12-09). They refused it, did not answer within a minute, or no box could be shown. Do not try it "
-                'another way: tell your lead, or the owner, why it is needed.')
-# The owner's box (ask_owner): zenity by its full path, so a `zenity` an agent puts on PATH never answers for the owner.
-ZENITY = '/usr/bin/zenity'
-ASK_SECONDS = 60  # no answer in this time is Refuse
-MARGIN = 5  # zenity's own clock first; then the guard ends it
-SHOWN = 2000  # a command longer than this cannot be shown whole, so it is refused unasked
+# What needs the owner's yes (owner, 2026-12-09), by kind: refused at once; the agent may ask with kf-ask-allow (askallow.py).
+ASKED = {'container': 'Stopping a container', 'terminal': 'Closing a terminal session',
+         'unseen': "A command whose name is only known when it runs (the guard cannot see what it will run)"}
+REFUSE_ASK = ("{what} needs the owner's yes (owner, 2026-12-09), so the guard refuses it at once. To ask the owner, run:\n"
+              '  kf-ask-allow "<what you want to do and why, in plain words>" -- {command}\n'
+              'Nothing waits for the answer: carry on with other work meanwhile. If the owner allows it, you are told in this '
+              'pane; then run this exact command again, once, within {minutes} minutes.{plainly}')
+PLAINLY = (' The other way named here: write the command out plainly. Writing it so, its program by its own name, so the guard can '
+           'read it, is not a rewording.')
+ALLOWED_MINUTES = 10  # an Allow lets the exact command through once, within this time (ownerallow.py)
 CONTAINERS = {'docker', 'podman'}
 COMPOSES = {'docker-compose', 'podman-compose'}
 DOCKER_VALUES = {'-c', '--context', '-H', '--host', '--config', '-l', '--log-level', '--tlscacert', '--tlscert', '--tlskey', '--connection',
@@ -321,7 +327,7 @@ class Stop:
         """`around`: the lines a command line judged here stands in (`echo 'x' | ssh vm bash`: what that bash reads)."""
         self.app, self.own, self.around = app, own, around
         self.strings = []  # the here-strings of the command being judged
-        self.asks = [] if asks is None else asks  # the commands that need the owner's yes (containers, terminal sessions)
+        self.asks = [] if asks is None else asks  # [(kind, its words, on another machine)]: what needs the owner's yes (ASKED)
 
     def refusal(self, command, cwd):
         """The sentence that refuses `command` (a shellread.Command) run from `cwd`, or None."""
@@ -333,8 +339,8 @@ class Stop:
         head = appguard.App.head(call)
         wrappers = [appguard.unquote(w) for w in written[:len(written) - len(head)]] if len(head) <= len(written) else []
         words = [self.app.expand(appguard.unquote(w), unknown) for w in without_redirects(head)]
-        if head and appguard.BLIND.search(head[0]) and may_stop(whole):
-            return REFUSE  # a command only known when it runs, on a line that may stop something
+        if words and unseen_name(words[0]):
+            return self.ask('unseen', [raw.strip()])  # a command only known when it runs: the owner's yes (owner, 2026-12-09)
         self.strings = here_strings(written)  # its here-strings: a heredoc's body guard.py judges itself
         heredocs = [h.body for h in command.heredocs] + self.strings  # what it reads on stdin, as written
         if any(os.path.basename(self.app.expand(to)) in KILL_FILES for to in written_to(written)):
@@ -379,8 +385,8 @@ class Stop:
             return None
         if name in appguard.SOURCES:
             kind, given = appguard.shell_input([name, *words[1:]]) if name in appguard.SHELLS else ('file', (words[1:] or [''])[0])
-            if kind in ('text', 'file') and given and re.match(r'<\(|.*(?:\$\(|`)', given, re.S) and may_stop(given):
-                return REFUSE  # what it runs is what a command that names a stop prints: `bash -c "$(echo pkill x)"`, `source <(...)`
+            if kind in ('text', 'file') and given and (given.startswith('<(') or kind == 'text' and RUN_TIME.fullmatch(given)):
+                return self.ask('unseen', words)  # what it runs is only known when it runs: `bash -c "$(cat x)"`, `source <(...)`
             kind = 'stdin' if kind == 'file' and given in STDIN_FILES else kind
             if kind == 'text' and given:
                 return self.line(given, cwd, whole)
@@ -388,8 +394,8 @@ class Stop:
                 refused = self.line(text, cwd, whole)
                 if refused:
                     return refused
-            if kind == 'stdin' and not heredocs and may_stop(whole):
-                return REFUSE  # what it runs comes from a pipe or a here-string on a line that may stop something
+            if kind == 'stdin' and not heredocs:
+                return self.ask('unseen', words)  # what it runs comes from a pipe: `... | base64 -d | bash`, `curl ... | sh`
             return None
         if name in REMOTES:
             return self.remote(name, words[1:], cwd, whole, heredocs)
@@ -408,9 +414,12 @@ class Stop:
             return None
         if re.sub(r'[\d.]+$', '', name) in appguard.PROGRAMS or name in DEBUGGERS:
             code, stdin = program_code(name, words[1:])
-            code += heredocs if stdin else []
+            given = code
+            code = code + (heredocs if stdin else [])
             if any(KILL_CODE.search(c) for c in code) or stdin and not heredocs and KILL_CODE.search(whole):
                 return REFUSE  # its code, or what a pipe gives it on a line that names a stop
+            if any(c.startswith('<(') or RUN_TIME.fullmatch(c) for c in given):
+                return self.ask('unseen', words)  # its code is only known when it runs: `python3 -c "$code"`, `node -e "$(cat x)"`
             return None
         if name == 'trap' and words[1:] and not words[1].startswith('-'):
             return self.line(words[1], cwd, whole)
@@ -431,10 +440,10 @@ class Stop:
                 refused = self.line(text, cwd, whole)
                 if refused:
                     return refused
-        if (name in CONTAINERS and stops_container(words[1:]) or name in COMPOSES and stops_compose(words[1:])
-                or name == 'tmux' and closes_tmux(words[1:]) or name == 'screen' and closes_screen(words[1:])):
-            self.asks.append(' '.join(words))  # the owner's yes is asked once the whole call is judged (permission)
-            return None
+        if name in CONTAINERS and stops_container(words[1:]) or name in COMPOSES and stops_compose(words[1:]):
+            return self.ask('container', words)
+        if name == 'tmux' and closes_tmux(words[1:]) or name == 'screen' and closes_screen(words[1:]):
+            return self.ask('terminal', words)
         if name in EVERYTHING or name == 'init' and words[1:]:
             return REFUSE
         if name == 'loginctl' and any(re.match(r'(?:kill|terminate)-|poweroff|reboot|halt|suspend|hibernate', w) for w in words[1:]):
@@ -532,12 +541,20 @@ class Stop:
                 return REFUSE
         return None
 
+    def ask(self, kind, words):
+        """Notes a command that needs the owner's yes (ASKED); whether it has it is known once the whole call is judged."""
+        self.asks.append((kind, list(words), self.own.proc == os.devnull))
+        return None
+
     def permission(self, command):
-        """Once the whole Bash call `command` is judged and nothing in it refused: the sentence that refuses it, unless the
-        owner allows the containers it stops or the terminal sessions it closes, in a box on the Dell's screen."""
+        """Once the whole Bash call `command` is judged and nothing in it refused: the sentence that refuses it for the
+        owner's yes, or None. Nothing waits: the agent asks with kf-ask-allow, and an Allow passes it once (ownerallow.py)."""
         if not self.asks:
             return None
-        return None if ask_owner(self.own.where(), command) else REFUSE_OWNER
+        kinds = list(dict.fromkeys(kind for kind, _, _ in self.asks))
+        what = ' and '.join([ASKED[kinds[0]]] + [ASKED[k][0].lower() + ASKED[k][1:] for k in kinds[1:]])
+        return REFUSE_ASK.format(what=what, command=shlex.quote(command), minutes=ALLOWED_MINUTES,
+                                 plainly=PLAINLY if 'unseen' in kinds else '')
 
     def prlimit(self, args):
         """`prlimit --pid <pid> --cpu=0`: a limit set on a running process can stop it, so it is judged as a kill of it."""
@@ -599,6 +616,29 @@ def judged(word):
                 or name in RUNNERS or re.sub(r'[\d.]+$', '', name) in appguard.PROGRAMS)
 
 
+RUN_TIME = re.compile(r'\s*(?:\$\w+|\$[@*#?$!]|\$\{[^}]*\}|\$\(.*\)|`.*`)\s*', re.S)  # a text that is all one substitution or variable
+
+
+def unseen_name(word):
+    """Whether the program the word `word` (unquoted, its known variables put in) runs is only known when it runs: its name,
+    after the last `/` outside a `$( )`, `${ }` or backticks, holds one (`$cmd`, `${k}ill`, `$(which x)`). A folder only known
+    when it runs (`"$(git rev-parse --show-toplevel)"/tools/brain/kf-wait-agent`) leaves the name known."""
+    slashes = [i for i in outside(word) if word[i] == '/']
+    return bool(appguard.BLIND.search(word[slashes[-1] + 1 if slashes else 0:]))
+
+
+def outside(word):
+    """Where in `word` its characters are outside every `$( )`, `${ }` and backticks: those run, or are put in, when it runs."""
+    i = 0
+    while i < len(word):
+        end = appguard._end(word, i) if word[i] == '`' or word[i:i + 2] in ('$(', '${') else None
+        if end:
+            i = end
+            continue
+        yield i
+        i += 1
+
+
 def hidden(wrappers):
     """Where in the wrapper words before a command (as given) one names a command judged here: a wrapper's option the guard
     reads as taking a value would hide it. Not find's own words (`-name kill`), nor a signal's name (`timeout -s kill`)."""
@@ -629,31 +669,6 @@ def rebound(text):
     for m in REBINDS_ALL.finditer(text):
         names.update(re.findall(r'(?<![\w$-])[A-Za-z_]\w*', m[1] or m[2] or ''))
     return names
-
-
-def ask_owner(where, command):
-    """Whether the owner allows the agent in `where` to run `command`, in a box on the Dell's screen (as ck-owner asks for
-    their passphrase). No answer in ASK_SECONDS, no screen, a command too long to show whole, or any error: no."""
-    if len(command) > SHOWN or not (os.environ.get('DISPLAY') or os.environ.get('WAYLAND_DISPLAY')):
-        return False
-    text = (f'An agent asks to stop a container or close a terminal session.\n\nAgent: {where}\n\nCommand:\n{command}\n\n'
-            f'Allow it only if you expect it. No answer in {ASK_SECONDS} seconds is Refuse.')
-    try:
-        left = signal.alarm(0)  # the guard's own clock (guard.SECONDS) waits while the owner reads
-    except ValueError:
-        left = 0
-    try:
-        done = subprocess.run([ZENITY, '--question', '--title=Codename: Kaiju: an agent asks', f'--text={text}', '--no-markup',
-                               '--ok-label=Allow', '--cancel-label=Refuse', '--default-cancel', f'--timeout={ASK_SECONDS}',
-                               '--width=640', '--icon=dialog-warning'],
-                              stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                              timeout=ASK_SECONDS + MARGIN)
-        return done.returncode == 0  # Allow; Refuse is 1, no answer 5
-    except Exception:  # noqa: BLE001 (no zenity, out of time, anything: Refuse)
-        return False
-    finally:
-        if left:
-            signal.alarm(left)
 
 
 def stops_container(args):
@@ -799,11 +814,7 @@ def without_redirects(written):
 def spaced(word):
     """Whether `word` holds a command line of its own: blanks outside the `$( )` and backticks in it, which run as commands
     of their own."""
-    out, i = '', 0
-    while i < len(word):
-        end = appguard._end(word, i) if word[i] == '`' or word[i:i + 2] in ('$(', '${') else None
-        out, i = (out, end) if end else (out + word[i], i + 1)
-    return bool(re.search(r'\s', out))
+    return any(word[i].isspace() for i in outside(word))
 
 
 def kill_targets(args):
