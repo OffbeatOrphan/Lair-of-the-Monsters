@@ -269,7 +269,8 @@ class HerdrTest(StopCase):
         super().setUp()
         panes = [pane('wH:p1', 'wH:t1', 'lead-session'), pane('wA:p2', 'wA:t2', 'helper-1', 'build-1'),
                  pane('w7:p3', 'w7:t3', 'other-lead'), pane('wA:p4', 'wA:t4', 'helper-2', 'build-2'),
-                 pane('wA:p5', 'wA:t5', 'helper-3', 'build-3'), pane('wA:p6', 'wA:t5', 'other-lead'), pane('wA:p7', 'wA:t7')]
+                 pane('wA:p5', 'wA:t5', 'helper-3', 'build-3'), pane('wA:p6', 'wA:t5', 'other-lead'), pane('wA:p7', 'wA:t7'),
+                 pane('wB:p8', 'wB:t8', 'lead-session')]
         leads = {'build-1': 'lead-session', 'build-2': 'other-lead', 'build-3': 'lead-session'}
         self.own = stopguard.Own(root=os.getpid(), session='lead-session', panes=panes, leads=leads)
 
@@ -286,6 +287,30 @@ class HerdrTest(StopCase):
                            'herdr pane close', 'herdr --session other pane close wA:p2', "herdr pane run w7:p3 'pkill node'",
                            'timeout 9 herdr pane close w7:p3', "bash -c 'herdr tab close w7:t3'")
 
+    def test_text_that_interrupts_or_ends_another_sessions_pane_is_refused(self):
+        self.assertRefused("herdr pane send-text w7:p3 $'\\x03'", "herdr pane run w7:p3 $'\\x03'", "herdr pane send-text w7:p3 $'\\x1a'",
+                           "herdr pane send-text w7:p3 $'\\e'", "herdr pane send-text w7:p3 $'\\cC'", "herdr pane run w7:p3 '/exit'",
+                           'herdr pane run w7:p3 exit', "herdr pane send-text w7:p3 $'/exit\\n'", 'herdr agent prompt build-2 /exit',
+                           "herdr agent prompt w7:p3 '/quit'", "herdr pane send-text w7:p3 $'logout\\r'", "herdr pane send-text \"$p\" $'\\x03'")
+
+    def test_a_stop_typed_into_any_pane_is_judged_as_a_command(self):
+        self.assertRefused("herdr pane send-text wH:p1 $'pkill node\\n'", "herdr pane send-text w7:p3 $'pkill node\\n'",
+                           "herdr pane run wA:p2 'pkill node'", "herdr pane send-text wA:p2 'kill 1'")
+        self.assertPasses("herdr pane send-text wA:p2 $'npm test\\n'", "herdr pane send-text w7:p3 'hello'")
+
+    def test_a_lead_may_end_or_interrupt_its_own_helper(self):
+        self.assertPasses("herdr pane send-text wA:p2 $'\\x03'", 'herdr pane run wA:p2 /exit', 'herdr agent prompt build-1 /exit',
+                          "herdr agent prompt build-2 'go on'")
+
+    def test_removing_a_worktree_closes_its_workspaces_panes(self):
+        self.assertRefused('herdr worktree remove --workspace w7', 'herdr worktree remove --workspace wA --force',
+                           'herdr worktree remove --workspace=w7', 'herdr worktree remove', 'herdr worktree remove --workspace wZ')
+        self.assertPasses('herdr worktree remove --workspace wB --force', 'herdr worktree list')
+
+    def test_an_update_that_hands_the_server_over_is_refused(self):
+        self.assertRefused('herdr update --handoff')
+        self.assertPasses('herdr update --help', 'herdr status')
+
     def test_with_herdr_not_read_nothing_is_its_own(self):
         self.own = stopguard.Own(root=os.getpid(), session='lead-session', panes=None, leads={})
         self.own.herdr = lambda: None
@@ -295,6 +320,50 @@ class HerdrTest(StopCase):
         self.assertPasses('herdr agent list', 'herdr pane list', 'herdr pane read w7:p3', 'herdr agent read build-2',
                           'herdr agent wait build-2 --status idle', 'herdr tab list', 'herdr agent prompt build-2 "go on"',
                           'herdr pane get w7:p3', 'herdr --help', "herdr pane run w7:p3 'ls'")
+
+
+def herdr_json(kind, items):
+    """herdr's answer to `herdr <kind> list` as it is today (`herdr pane list`, 2026-12-09), cut to a few keys of each item."""
+    def one(pane_id, session, name):
+        item = {'agent': 'claude', 'agent_session': {'agent': 'claude', 'kind': 'id', 'source': 'herdr:claude', 'value': session},
+                'agent_status': 'idle', 'cwd': '/home/brain/code/KaijuFlow', 'focused': False, 'pane_id': pane_id, 'revision': 3,
+                'tab_id': pane_id.split(':')[0] + ':t1', 'terminal_id': 'term_6622', 'workspace_id': pane_id.split(':')[0]}
+        return {**item, 'name': name, 'interactive_ready': True} if kind == 'agent' else item
+    return json.dumps({'id': f'cli:{kind}:list', 'result': {f'{kind}s': [one(*i) for i in items]}})
+
+
+class HerdrReadTest(StopCase):
+    """Own reads herdr and kf-agent's records itself: a stand-in `herdr` on PATH answers as herdr does, and a record file
+    names the helper's lead."""
+
+    def setUp(self):
+        super().setUp()
+        bin_dir = os.path.join(self.home, 'bin')
+        os.makedirs(bin_dir)
+        items = [('wH:p1', 'lead-session', 'kf-lead'), ('wA:p2', 'helper-1', 'build-1'), ('w7:p3', 'other-lead', 'kf-other')]
+        for kind in ('pane', 'agent'):
+            with open(os.path.join(self.home, f'{kind}s.json'), 'w') as f:
+                f.write(herdr_json(kind, items))
+        with open(os.path.join(bin_dir, 'herdr'), 'w') as f:
+            f.write(f'#!/bin/sh\n[ "$2" = list ] && exec cat "{self.home}/$1s.json"\nexit 1\n')
+        os.chmod(os.path.join(bin_dir, 'herdr'), 0o755)
+        path = unittest.mock.patch.dict(os.environ, {'PATH': f'{bin_dir}:{os.environ["PATH"]}'})
+        path.start()
+        self.addCleanup(path.stop)
+        records = os.path.join(self.home, 'kaijuflow-notes', 'agents')
+        os.makedirs(records)
+        with open(os.path.join(records, 'build-1.json'), 'w') as f:
+            json.dump({'name': 'build-1', 'lead': 'lead-session', 'ticket': 822, 'cwd': '/x', 'report': '/x', 'commit': 'abc',
+                       'started': '2026-12-09T23:00:00Z'}, f)
+        self.own = stopguard.Own(root=os.getpid(), session='lead-session')
+
+    def test_herdr_and_the_records_are_read_when_a_pane_is_closed(self):
+        self.assertPasses('herdr pane close wH:p1', 'herdr pane close wA:p2', 'herdr agent send-keys build-1 esc')
+        self.assertRefused('herdr pane close w7:p3', 'herdr agent send-keys kf-other esc')
+        self.assertEqual(stopguard.Own.herdr()[1], {'pane_id': 'wA:p2', 'tab_id': 'wA:t1', 'session': 'helper-1', 'name': 'build-1',
+                                                    'workspace_id': 'wA'})
+        self.assertEqual(stopguard.Own().lead_of('build-1'), 'lead-session')
+        self.assertIsNone(stopguard.Own().lead_of('kf-other'))
 
 
 class RemoteTest(StopCase):

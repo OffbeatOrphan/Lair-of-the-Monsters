@@ -90,7 +90,9 @@ SYSTEMCTL_STARTS = {'start', 'restart', 'try-restart', 'reload-or-restart', 'try
 ALL_TARGETS = {'exit', 'poweroff', 'reboot', 'halt', 'kexec', 'soft-reboot', 'shutdown', 'final', 'rescue', 'emergency', 'sleep',
                'suspend', 'hibernate', 'hybrid-sleep', 'suspend-then-hibernate', 'ctrl-alt-del', 'initrd-switch-root', 'umount'}
 UNIT_TYPES = ('.service', '.scope', '.socket', '.timer', '.target', '.slice', '.mount', '.automount', '.swap', '.path', '.device')
-HERDR_CLOSES = {('pane', 'close'), ('tab', 'close'), ('agent', 'send-keys'), ('pane', 'send-keys'), ('pane', 'run')}
+HERDR_CLOSES = {('pane', 'close'), ('tab', 'close'), ('agent', 'send-keys'), ('pane', 'send-keys')}
+HERDR_TYPES = {('pane', 'run'), ('pane', 'send-text'), ('agent', 'prompt')}  # text typed into a pane: judged, and its control keys
+ENDS = re.compile(r'(?m)^\s*/?(?:exit|quit|logout)\b')  # a line that ends a pane's shell or its Claude
 HERDR_ALL = {('workspace', 'close'), ('session', 'stop'), ('session', 'delete'), ('server', 'stop')}  # every session's panes
 RECORDS = '~/kaijuflow-notes/agents'  # kf_agent_record.py's folder, written out: a guard that cannot start lets every command through
 SECONDS = 5  # for one answer of herdr; the guard has 20 in all
@@ -154,7 +156,7 @@ class Own:
             panes, agents = ask('pane', 'list'), ask('agent', 'list')
             names = {a['pane_id']: a.get('name') for a in agents['agents']}
             return [{'pane_id': p['pane_id'], 'tab_id': p.get('tab_id'), 'session': (p.get('agent_session') or {}).get('value'),
-                     'name': names.get(p['pane_id'])} for p in panes['panes']]
+                     'name': names.get(p['pane_id']), 'workspace_id': p.get('workspace_id')} for p in panes['panes']]
         except TimeoutError:  # the guard's own clock (an OSError too): it refuses the call
             raise
         except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError):
@@ -183,6 +185,11 @@ class Own:
 
     def tab_is_own(self, tab):
         panes = [p['pane_id'] for p in self.panes() if p['tab_id'] == tab]
+        return bool(panes) and all(self.pane_is_own(p) for p in panes)
+
+    def workspace_is_own(self, workspace):
+        """Whether herdr's workspace has panes, every one of them the session's own or a helper's it started."""
+        panes = [p['pane_id'] for p in self.panes() if (p.get('workspace_id') or p['pane_id'].partition(':')[0]) == workspace]
         return bool(panes) and all(self.pane_is_own(p) for p in panes)
 
     def parent(self, pid):
@@ -364,19 +371,25 @@ class Stop:
                 elsewhere = True
                 rest = rest[1:] if '=' not in option else rest
         command = tuple(rest[:2])
-        if command in HERDR_ALL:
-            return REFUSE
-        if command not in HERDR_CLOSES or {'--help', '-h'} & set(rest):
+        if {'--help', '-h'} & set(rest):
+            return None
+        if command in HERDR_ALL or rest[:1] == ['update'] and '--handoff' in rest:
+            return REFUSE  # every session's panes; a handoff restarts the server under them
+        if command == ('worktree', 'remove'):
+            given = [w.partition('=')[2] for w in rest if w.startswith('--workspace=')]
+            given += [v for o, v in zip(rest, rest[1:]) if o == '--workspace']
+            return None if given and not elsewhere and self.own.workspace_is_own(given[0]) else REFUSE  # it closes its panes
+        if command not in HERDR_CLOSES and command not in HERDR_TYPES:
             return None
         positionals = [w for w in rest[2:] if not w.startswith('-')]
         target, text = (positionals or [''])[0], ' '.join(positionals[1:])
-        if command == ('pane', 'run') and not may_stop(text):
-            return None
         own = target and not elsewhere and not appguard.BLIND.search(target) and (
             self.own.tab_is_own(target) if command == ('tab', 'close') else self.own.pane_is_own(target))
-        if not own:
-            return REFUSE
-        return self.line(text, cwd, '') if command == ('pane', 'run') else None
+        if command in HERDR_TYPES:
+            if not own and (re.search(r'[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]', text) or ENDS.search(text)):
+                return REFUSE  # Ctrl-C, Ctrl-Z, Escape, `/exit`: it interrupts or ends what runs there
+            return self.line(text, cwd, '') if command != ('agent', 'prompt') else None  # a stop typed into a shell runs there
+        return None if own else REFUSE
 
     def systemctl(self, args):
         """`systemctl <args>`: a stop refused unless every unit it names is the session's own."""
