@@ -21,6 +21,7 @@ history. Before the first push each copy is a first commit.
 What goes in is in the lists below. A tracked file in neither list stops it, and so does an EDIT that no longer fits.
 """
 import argparse
+import collections
 import io
 import json
 import os
@@ -102,16 +103,17 @@ SUITE_LOCK = os.path.join(REPO, 'tools', 'brain', 'kf-suite-lock')
 # check reads the edited files and its script differs, test:integration reads too much to name.
 # What npm ci reads at the root besides package.json: node_modules is made from them.
 NPM_CI = ('package-lock.json', 'npm-shrinkwrap.json', '.npmrc')
+Reads = collections.namedtuple('Reads', 'paths scripts')
 READS = {
     # run-ci.sh, in-namespace.sh and the scenarios; dist, which build makes from src with tsconfig.json; node_modules, which
     # npm ci makes from package-lock.json (or npm-shrinkwrap.json, in its place) and .npmrc's settings; ui/public and package.json,
     # copied into the sandbox; the hashes of src and ui/src. A file that is on neither side compares the same.
-    'test:a4': (('tests/a4/', 'src/', 'ui/src/', 'ui/public/', 'tsconfig.json', *NPM_CI), ('build', 'test:a4')),
+    'test:a4': Reads(('tests/a4/', 'src/', 'ui/src/', 'ui/public/', 'tsconfig.json', *NPM_CI), ('build', 'test:a4')),
     # run-ci.sh, in-namespace.sh, the suites and their worlds; the fixture folders in-namespace.sh copies (not the others, whose
     # READMEs the copy edits); tests/a4's isolation probe; dist and node_modules as above; ui/dist, which build:ui makes from ui/
     # with its own package files, and .gitignore, which Tailwind reads there. The suites run as nobody in the sandbox, which
     # cannot read the folder (test_cleancopy.py's ReadsTest holds this list to what the runners copy).
-    'test:integration': (('tests/integration/', 'tests/a4/', *(f'tests/fixtures/{name}/' for name in
+    'test:integration': Reads(('tests/integration/', 'tests/a4/', *(f'tests/fixtures/{name}/' for name in
                                                               ('archives', 'cinemeta', 'nzbs', 'tmdb', 'anilist', 'anime-lists', 'tvdb')),
                           'src/', 'ui/', 'tsconfig.json', *NPM_CI, '.gitignore'), ('build', 'build:ui', 'test:integration')),
 }
@@ -124,7 +126,7 @@ LOOK_BACK = 200
 # A file in READS that the copy edits where no test looks, compared without those lines: in .gitignore, its comments and the
 # lines on the Lair's tools/, those with a / before their end (`/tools/`, `tools/brain/x`): such a pattern holds only under the
 # folder it names. `tools/` alone is any folder of that name at any depth (in ui/src too, which Tailwind reads), so it is compared.
-BUT_FOR = {'.gitignore': lambda line: not line.strip() or line.startswith('#') or re.fullmatch(r'!?(/tools/.*|tools/.+)', line.rstrip())}
+UNREAD_LINES = {'.gitignore': lambda line: not line.strip() or line.startswith('#') or re.fullmatch(r'!?(/tools/.*|tools/.+)', line.rstrip())}
 
 
 class Stop(Exception):
@@ -278,12 +280,12 @@ def tested_files(repo, commit, paths):
     return out
 
 
-def seen(repo, commit, path):
-    """The lines of `path` at `commit` that a test reads: BUT_FOR's left out."""
-    return [line for line in git(repo, 'show', f'{commit}:{path}').decode().splitlines() if not BUT_FOR[path](line)]
+def read_lines(repo, commit, path):
+    """The lines of `path` at `commit` that a test reads: UNREAD_LINES's left out."""
+    return [line for line in git(repo, 'show', f'{commit}:{path}').decode().splitlines() if not UNREAD_LINES[path](line)]
 
 
-def package(repo, commit, scripts):
+def package_as_run(repo, commit, scripts):
     """package.json at `commit` with only the `scripts` named, the ones npm runs before and after each, and the ones npm ci runs;
     None when it is not there or not JSON."""
     scripts = {*INSTALL_SCRIPTS, *(f'{when}{s}' for s in scripts for when in ('', 'pre', 'post'))}
@@ -301,16 +303,16 @@ def differs(test, lair, folder, repo=None):
     repo = repo or REPO
     if test not in READS:
         return 'what it reads is not known (READS, tools/brain/cleancopy.py)'
-    paths, scripts = READS[test]
-    there, here = tested_files(repo, lair, paths), tested_files(folder, 'HEAD', paths)
+    reads = READS[test]
+    there, here = tested_files(repo, lair, reads.paths), tested_files(folder, 'HEAD', reads.paths)
     for path in sorted(there.keys() | here.keys()):
-        if path in BUT_FOR and path in there and path in here:
-            if seen(repo, lair, path) == seen(folder, 'HEAD', path):
+        if path in UNREAD_LINES and path in there and path in here:
+            if read_lines(repo, lair, path) == read_lines(folder, 'HEAD', path):
                 continue
         if there.get(path) != here.get(path):
             return f"{path} is not the same as at the Lair's {lair[:7]}"
-    was = package(repo, lair, scripts)
-    if was is None or was != package(folder, 'HEAD', scripts):
+    was = package_as_run(repo, lair, reads.scripts)
+    if was is None or was != package_as_run(folder, 'HEAD', reads.scripts):
         return f"package.json is not the same as at the Lair's {lair[:7]}, the scripts {test} does not run left out"
     return None
 
@@ -351,7 +353,7 @@ def run(argv, folder):
     return subprocess.run(argv, cwd=folder, stdin=subprocess.DEVNULL, env={**os.environ, 'KF_REMOTE': '0'}).returncode
 
 
-def tests(folder, commit='HEAD', repo=None):
+def copy_tests(folder, commit='HEAD', repo=None):
     """The copy's TESTS: each takes a pass of the Lair's `commit` on the same files, or runs. Returns what did not pass."""
     repo = repo or REPO
     lair = git(repo, 'rev-parse', commit).decode().strip()
@@ -400,7 +402,7 @@ def main(argv=None):
         return code
     print(f'Its tests, in {folder}:', flush=True)
     try:
-        failed = tests(folder, a.commit, REPO)
+        failed = copy_tests(folder, a.commit, REPO)
     except (Stop, OSError) as e:
         failed = [f'its tests could not run: {e}']
     print(*failed, f'{len(failed)} not passed' if failed else 'Its tests passed.', sep='\n')

@@ -356,7 +356,7 @@ class TakenTest(LairCase):
         self.assertIsNone(cleancopy.differs('test:a4', lair, self.app))
         self.assertIsNone(cleancopy.taken('test:a4', lair, self.app)[1])
         with contextlib.redirect_stdout(io.StringIO()):
-            self.assertEqual(cleancopy.tests(self.app), [])
+            self.assertEqual(cleancopy.copy_tests(self.app), [])
 
     def test_with_anything_found_no_test_runs(self):  # #824's review: DEVELOPING.md's promise
         cleancopy.EDITS = cleancopy.EDITS[:3] + (('src/a', 'a', 'by Josephine Bloggs'),)  # the stand-in owner's name
@@ -404,7 +404,7 @@ class ReadsTest(unittest.TestCase):
         for test, folder in (('test:a4', 'tests/a4'), ('test:integration', 'tests/integration')):
             with self.subTest(test):
                 self.assertIn(test, cleancopy.READS)
-                paths, _ = cleancopy.READS[test]
+                paths = cleancopy.READS[test].paths
                 text = ''
                 for name in ('run-ci.sh', 'in-namespace.sh'):
                     with open(os.path.join(cleancopy.REPO, folder, name)) as f:
