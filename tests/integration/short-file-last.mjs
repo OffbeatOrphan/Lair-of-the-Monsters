@@ -11,6 +11,7 @@ import { createPlayTimeWorld, PLAY_TIME_BOUNDARIES } from './parity/play-time-wo
 import { assertBytes } from './parity/bytes.mjs';
 import { mkvHead } from './parity/fake-video.mjs';
 import { rar5VideoFirstArticle, scrambledRarSet } from './parity/fake-nntp.mjs';
+import { MARIO, offerMario, tryItIn } from './parity/try-it-title.mjs';
 const root = process.env.A4_APP_ROOT, output = process.env.INTEGRATION_RESULTS;
 assert.ok(root && output && fs.existsSync(root + '/../app-import.started'));
 assert.match(root, /codename-kaiju-a4-[^/]+\/positive\/work$/);
@@ -223,6 +224,8 @@ const scenarios = [
         assert.ok(lines.some(l => l.includes('Unscrambled') && l.includes('121.5 min')), `Unscramble read its length: ${lines.filter(l => l.includes('Unscrambl')).join('\n')}`);
         assert.ok(goesLast(lines, set.title), 'the set went last');
         assert.equal(w.backend.uploadedNzbs(set.tag).length, 0, 'the set was never uploaded');
+        const again = await w.list('movie', id);
+        assert.ok(again.some(s => !isPlayEntry(s) && entryTitle(s) === set.title), 'not marked dead: still listed');
       } finally { w.news.slow(set.tag, 0); }
     }),
   },
@@ -232,6 +235,38 @@ const scenarios = [
       const { id, set } = offerScrambledFilm(w, { imdbId: 'tt0745002', tmdbId: 990746, name: 'Codename Kaiju Unscrambled', minutes: 132, setSeconds: 7290, fullSeconds: 7290 });
       const { r } = await press(w, id);
       assertBytes(r.body, set.media, 'the set plays');
+    }),
+  },
+  {
+    // The length cannot be read (its Info has no Duration): it never counts against the Source, which plays in its place
+    // though a Source checked beside it runs as long as TMDB says.
+    name: 'a Source whose length cannot be read plays in its place',
+    run: w => withTmdb(w, async () => {
+      w.cinemeta.add('tt0745003', { name: 'Codename Kaiju Unread', year: '2026' });
+      w.tmdb.addFilm('tt0745003', { like: 'tt6751668', id: 990747, title: 'Codename Kaiju Unread', released: '2026-05-01', runtime: 132 });
+      const [unread] = offerFilm(w, { imdbId: 'tt0745003', name: 'Codename Kaiju Unread', year: 2026 }, [
+        { tag: 'unreadfirst', group: 'NODURATION' },
+        { tag: 'unreadfull', group: 'FULL', seconds: 7926 },
+      ]);
+      const { r, lines } = await press(w, 'tt0745003');
+      assertBytes(r.body, unread.media, 'the Source of unknown length plays first');
+      assert.ok(!lines.some(l => l.includes('goes last')), 'none goes last');
+    }),
+  },
+  {
+    // Try it says how many Sources the hunt skipped above the one it played: one put last as clearly too short is one.
+    name: 'Try it counts a Source put last among those skipped',
+    run: w => withTmdb(w, async () => {
+      tryItIn(w);
+      w.tmdb.addFilm(MARIO.imdbId, { like: 'tt6751668', id: 990748, title: MARIO.name, released: '2023-04-05', runtime: 92 });
+      const [short, full] = offerMario(w, [{ kind: 'healthy' }, { kind: 'healthy' }]);
+      w.news.articles.set(`${short.tag}-s1@fake`, mkvHead(4900));
+      w.news.articles.set(`${full.tag}-s1@fake`, mkvHead(5520));
+      const { result: r, lines } = await withLogs(() => w.tryIt());
+      assert.equal(r.json.ok, true, JSON.stringify(r.json));
+      assert.equal(r.json.played?.title, full.title, JSON.stringify(r.json));
+      assert.equal(r.json.skipped, 1, JSON.stringify(r.json));
+      assert.ok(goesLast(lines, short.title), 'the short one went last');
     }),
   },
 ];
