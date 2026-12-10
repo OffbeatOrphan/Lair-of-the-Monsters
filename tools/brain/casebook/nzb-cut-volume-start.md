@@ -1,0 +1,60 @@
+---
+id: nzb-cut-volume-start
+title: "The indexer's NZB was cut short: it lists a RAR volume without the first article that holds its signature, so AltMount's RAR walk stopped at 'RAR signature not found' after the Health check had passed it."
+kind: check miss
+step: nzb_fetch
+whose: indexer
+status: open
+match:
+  - rules: 3
+    sign: "check miss | import_wait not ok | AltMount could not process the Source: {\"error\":{\"code\":\"INTERNAL_SERVER_ERROR\",\"details\":\"\",\"message\":\"failed to iterate RAR archive \\\"<id>.part0<n>.rar\\\": rardecode: RAR si"
+confirm:
+  - clue: rar-volume-start-unlisted
+    answer: yes
+fix: none yet
+seen:
+  - check: 2026-12-10T132524Z-full-check
+    title: The Walking Dead S05E13
+    play: evidence/24-the-walking-dead-s05e13
+    date: 2026-12-10
+    rules: 3
+---
+
+## What the viewer saw
+
+A check miss: The Walking Dead S05E13 played, from the next Source (FraMeSToR), after AltMount refused NOGRP's post with 'failed to iterate RAR archive "….part01.rar": rardecode: RAR signature not found'.
+
+## Signs
+
+The fingerprint: `check miss | import_wait not ok | AltMount could not process the Source: {"error":{"code":"INTERNAL_SERVER_ERROR","details":"","message":"failed to iterate RAR archive \"<id>.part0<n>.rar\": rardecode: RAR si`
+
+- Clue rar-volume-start-unlisted, 2026-12-10T132524Z-full-check: "2198a6ba41f3ef3f27ecdd873ca27899.part24.rar: listed from article 2, 20 of its 293 articles"
+- Clue rar-volume-start-unlisted, 2026-12-10T132524Z-full-check: "the NZB lists 25 files of the 51 its subjects number"
+- `nzbs/The.Walking.Dead.S05E13.Forget.1080p.BluRay.REMUX.AVC.TrueHD.7.1-NOGRP.nzb`, 2026-12-10T132524Z-full-check: "subject="[25/51] - &quot;2198a6ba41f3ef3f27ecdd873ca27899.part24.rar&quot; yEnc (1/293)""
+- `nzbs/The.Walking.Dead.S05E13.Forget.1080p.BluRay.REMUX.AVC.TrueHD.7.1-NOGRP.nzb`, 2026-12-10T132524Z-full-check: "<segment bytes="739648" number="2">uDUUgAnqtoFOULm87KmUVS45@zu1Z24UX3Lhg.3XV</segment>"
+- `logs/altmount-kf-test.log`, 2026-12-10T132524Z-full-check: "rardecode: RAR signature not found"
+- Clue rar-volume-start-unlisted, 2026-12-10T132524Z-full-check: "1 of the 24 RAR volumes the NZB lists lacks its article 1:"
+- Clue articles-missing, 2026-12-10T132524Z-full-check: "STAT of all 6751 articles of 24 files (par2 left out): 0 missing"
+
+## Cause
+
+NinjaCentral's NZB of the NOGRP post lists 25 files of the post's 51. The last, part24.rar, a full 293-article volume, is listed with 20 articles from article 2, so its first article, where a RAR volume's signature is, is missing. The NZB was likely built while the post was still going up. AltMount's RAR reader (rardecode) checks the signature on each volume it opens; it opened part24 at article 2's bytes and stopped, and AltMount reports the error under the set's first file. The Health check asks only about articles the NZB lists, and every one of those is on the provider, so it passed the Source.
+
+## How it was proved
+
+The confirming test is a recipe of Clues: rar-volume-start-unlisted answers yes. It passed on 2026-12-10T132524Z-full-check (check). Probable, not proved: it was not repeated at will (no Drill-down or replay has played it again).
+Written up from Case log `check-miss-import-wait-d5ef5f96` (the notes repo, `diagnosis/cases/check-miss-import-wait-d5ef5f96/`).
+
+## Ruled out
+
+- The file the post names part01.rar is not the start of a RAR set (an obfuscated or misnamed post, or not RAR data), so the walk fails at its very first volume, as AltMount's message reads.: refuted (The walk did not stop at part01. AltMount's RAR header pass read 25 distinct segments with no evictions before rardecode's error. A walk stopped at part01 would have read only part01's opening segments, 1 or 2: opening a volume reads that volume's own first listed article (segment_cache.go, AltMount v0.4.0), and rardecode raises 'RAR signature not found' only when it opens a volume (research 1). part01's first article starts with RAR5's signature 526172211a070100 (research 1, read live at 14:24Z). AltMount names the set by its first file whichever volume failed, so the part01 in its message is the set's name, not the volume that failed.; Case log `check-miss-import-wait-d5ef5f96`, hypothesis 2).
+- The NZB was cut short on its way to AltMount (the stand-in's recording, or Codename: Kaiju's fetch or upload), not by the indexer.: refuted (The kept NZB (618435 bytes) is well-formed and ends with newznab's stamp and </nzb>. It is the same 618435 bytes the stand-in recorded from NinjaCentral, and byte-for-byte the kept answer body (cmp, 2026-12-10T14:24Z). AltMount's copy from its failed folder is the same size. The NZB left the indexer as it is.; Case log `check-miss-import-wait-d5ef5f96`, hypothesis 3).
+- A known path changed: AltMount's gap placeholders for part23's 8 omitted articles (its degraded import) put wrong bytes where rardecode reads a block header, and the walk fails inside part23.: refuted (The error is rardecode's ErrNoSig, which it raises only when it opens a volume and finds no signature at its start (bufio.go findSig, via readerVolume.init; research 1). Wrong bytes where a block header is read inside part23 would fail that header's check, not the signature check. part23 is listed from its article 1, and that article starts with RAR5's signature (research 1); its 8 placeholders are articles 267 to 292, at its end. The first volume after it, part24, is listed from article 2, and its first listed bytes are not a signature (research 1). The walk read enough segments to have opened part24.; Case log `check-miss-import-wait-d5ef5f96`, hypothesis 4).
+
+## Fix
+
+None yet. A cause that is indexer's gets a workaround, no ticket.
+
+## History
+
+- 2026-12-10: written up from Case log `check-miss-import-wait-d5ef5f96` (probable) by the diagnosing agent (#287).
