@@ -191,3 +191,15 @@ test('the health check blocks a 7z whose last article is not answered in 30 s, a
     t.mock.timers.reset();
   }
 });
+
+test('the health check passes a 7z with an article missing among its last 25 when the samples miss it: only its last article is read', async () => {
+  // Before #803 the read of the last 25 stopped at the gap and the 7z was blocked ("Archive header unreadable").
+  // The owner chose to let it pass, as the short read decides it; the samples still catch a gap they land on.
+  const { url, provider, state, news, short } = await setWithLastArticleOf600();
+  const gap = [...news.articles.keys()].find((id: string) => id.endsWith('-Movie.7z.001-20@fake'));
+  assert.ok(news.articles.delete(gap), 'article 20 of 30 is missing');
+  const result = await performHealthCheck(url, [provider], 'test-agent', { archiveInspection: true, sampleCount: 3 });
+  assert.equal(result.status, 'verified_stored', result.message);
+  assert.deepEqual(state.reads.map(short), [...startHeaderReads, 'Movie.7z.002-1']);
+  assert.ok(!state.stats.map(short).includes('Movie.7z.001-20'), 'no sample lands on the gap');
+});
