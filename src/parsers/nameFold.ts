@@ -77,11 +77,23 @@ function misread(name: string, cp1252: boolean): string {
   return [...new TextEncoder().encode(name)].map(b => (cp1252 && CP1252[b]) || String.fromCodePoint(b)).join('');
 }
 
-/** Whether every letter of the name is a Latin one (`Kuruluş Osman`, not `Ёлки` or `東京物語`). The Python copy asks
- *  whether a letter's Unicode name starts with LATIN; Unicode's Latin script also holds ª, º, modifier letters and
- *  fullwidth Latin letters, which no title is written in. */
+/** The letters past ASCII whose Unicode 16 name starts with LATIN (ª, º, modifier letters, fullwidth letters and the
+ *  Kelvin and Ångström signs are not), as first and last code points. Both copies hold this table, so they agree on
+ *  every name whatever Unicode their runtime knows. */
+export const LATIN: readonly (readonly [number, number])[] = [
+  [0x00C0, 0x00D6], [0x00D8, 0x00F6], [0x00F8, 0x02AF], [0x1D00, 0x1D25], [0x1D62, 0x1D65], [0x1D6B, 0x1D77],
+  [0x1D79, 0x1D9A], [0x1E00, 0x1EFF], [0x2090, 0x209C], [0x2184, 0x2184], [0x2C60, 0x2C7C], [0x2C7E, 0x2C7F],
+  [0xA722, 0xA76F], [0xA771, 0xA787], [0xA78B, 0xA7CD], [0xA7D0, 0xA7D1], [0xA7D3, 0xA7D3], [0xA7D5, 0xA7DC],
+  [0xA7F5, 0xA7F7], [0xA7FA, 0xA7FF], [0xAB30, 0xAB5A], [0xAB60, 0xAB64], [0xAB66, 0xAB68], [0xFB00, 0xFB06],
+  [0x1DF00, 0x1DF1E], [0x1DF25, 0x1DF2A],
+];
+
+/** Whether every letter of the name is a Latin one, ASCII or in LATIN (`Kuruluş Osman`, not `Ёлки`, `東京物語` or `Nº`). */
 function latin(name: string): boolean {
-  return [...name].every(c => !/\p{L}/u.test(c) || /\p{Script=Latin}/u.test(c));
+  return [...name].every(c => {
+    const n = c.codePointAt(0)!;
+    return !/\p{L}/u.test(c) || n < 0x80 || LATIN.some(([a, b]) => a <= n && n <= b);
+  });
 }
 
 const once = (names: string[]) => [...new Set(names)];

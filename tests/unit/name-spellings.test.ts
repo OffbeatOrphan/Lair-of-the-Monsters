@@ -27,6 +27,15 @@ test('the strict rule gives every row of the shared name-spellings table its ans
   assert.deepEqual(wrong, [], `${wrong.length} of ${rows.length} rows wrong`);
 });
 
+test('every name of the shared list has its spellings, as the checks\' copy gives them', () => {
+  // tests/fixtures/name-spellings/spellings.json: the checks' copy is held to the same list, so the two give one answer
+  const list = JSON.parse(fs.readFileSync(new URL('../fixtures/name-spellings/spellings.json', import.meta.url), 'utf8')) as
+    { name: string; spellings: string[]; plain: string[] }[];
+  const wrong = list.filter(n => JSON.stringify([spellings(n.name), plainSpellings(n.name)]) !== JSON.stringify([n.spellings, n.plain]))
+    .map(n => `${JSON.stringify(n.name)}: ${JSON.stringify(spellings(n.name))}, plain ${JSON.stringify(plainSpellings(n.name))}`);
+  assert.deepEqual(wrong, []);
+});
+
 test('a title whose name is in another script does not fit by its mis-decoded spelling', () => {
   // TMDB's other names may be Hebrew or Arabic: mis-decoded and made plain they are a letter or two (שטיסל as `oe`)
   const shtisel: FlowTitle = { type: 'series', name: 'Shtisel', otherNames: ['שטיסל'], season: 1, episode: 1, aired: '2013-06-30' };

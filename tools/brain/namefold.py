@@ -67,9 +67,19 @@ def _misread(name, cp1252):
     return ''.join(CP1252.get(b, chr(b)) if cp1252 else chr(b) for b in name.encode('utf-8'))
 
 
+# The letters past ASCII whose Unicode 16 name starts with LATIN (ª, º, modifier letters, fullwidth letters and the Kelvin
+# and Ångström signs are not), as first and last code points. Both copies hold this table, so they agree on every name
+# whatever Unicode their runtime knows.
+LATIN = ((0x00C0, 0x00D6), (0x00D8, 0x00F6), (0x00F8, 0x02AF), (0x1D00, 0x1D25), (0x1D62, 0x1D65), (0x1D6B, 0x1D77),
+         (0x1D79, 0x1D9A), (0x1E00, 0x1EFF), (0x2090, 0x209C), (0x2184, 0x2184), (0x2C60, 0x2C7C), (0x2C7E, 0x2C7F),
+         (0xA722, 0xA76F), (0xA771, 0xA787), (0xA78B, 0xA7CD), (0xA7D0, 0xA7D1), (0xA7D3, 0xA7D3), (0xA7D5, 0xA7DC),
+         (0xA7F5, 0xA7F7), (0xA7FA, 0xA7FF), (0xAB30, 0xAB5A), (0xAB60, 0xAB64), (0xAB66, 0xAB68), (0xFB00, 0xFB06),
+         (0x1DF00, 0x1DF1E), (0x1DF25, 0x1DF2A))
+
+
 def _latin(name):
-    """Whether every letter of the name is a Latin one (`Kuruluş Osman`, not `Ёлки` or `東京物語`)."""
-    return all(c.isascii() or unicodedata.name(c, '').startswith('LATIN') for c in name if c.isalpha())
+    """Whether every letter of the name is a Latin one, ASCII or in LATIN (`Kuruluş Osman`, not `Ёлки`, `東京物語` or `Nº`)."""
+    return all(c.isascii() or any(a <= ord(c) <= b for a, b in LATIN) for c in name if c.isalpha())
 
 
 def plain_spellings(name):

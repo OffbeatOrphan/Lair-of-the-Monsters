@@ -1,7 +1,10 @@
 """namefold (#776): a name's plain spellings, the one rule the checks read release names by (the app's in #777).
 Its use by the title rule is tested on the shared table in test_quickcheck.GarbledNameTest."""
+import json
 import os
+import re
 import sys
+import unicodedata
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -47,6 +50,39 @@ class SpellingsTest(unittest.TestCase):
             except UnicodeDecodeError:
                 want = None
             self.assertEqual(namefold.CP1252.get(b), want, hex(b))
+
+    def test_the_latin_table_is_unicodes_own(self):
+        latin = {n for a, b in namefold.LATIN for n in range(a, b + 1)}
+        for n in sorted(latin):  # names do not change, so this holds on every Unicode
+            self.assertTrue(chr(n).isalpha() and unicodedata.name(chr(n)).startswith('LATIN'), hex(n))
+        if unicodedata.unidata_version != '16.0.0':
+            self.skipTest(f'the table is Unicode 16.0.0\'s; this Python knows {unicodedata.unidata_version}')
+        self.assertEqual(latin, {n for n in range(0x80, 0x110000) if chr(n).isalpha()
+                                 and unicodedata.name(chr(n), '').startswith('LATIN')})
+
+
+class SharedListTest(unittest.TestCase):
+    def test_every_name_of_the_shared_list_has_its_spellings(self):
+        # tests/fixtures/name-spellings/spellings.json: the app's copy (src/parsers/nameFold.ts) is held to the same list
+        here = os.path.dirname(os.path.abspath(__file__))
+        with open(os.path.join(here, '..', '..', 'tests', 'fixtures', 'name-spellings', 'spellings.json'), encoding='utf-8') as f:
+            names = json.load(f)
+        for n in names:
+            with self.subTest(name=n['name']):
+                self.assertEqual((namefold.spellings(n['name']), namefold.plain_spellings(n['name'])), (n['spellings'], n['plain']))
+
+    def test_the_apps_copy_holds_the_same_tables(self):
+        # the shared list tries a few names; the two tables decide every other one
+        here = os.path.dirname(os.path.abspath(__file__))
+        with open(os.path.join(here, '..', '..', 'src', 'parsers', 'nameFold.ts'), encoding='utf-8') as f:
+            ts = f.read()
+        latin = ts[ts.index('export const LATIN'):]
+        latin = latin[:latin.index('];')]
+        self.assertEqual(tuple((int(a, 16), int(b, 16)) for a, b in re.findall(r'\[0x([0-9A-F]+), 0x([0-9A-F]+)\]', latin)),
+                         namefold.LATIN)
+        cp1252 = ts[ts.index('export const CP1252'):]
+        cp1252 = cp1252[:cp1252.index('};')]
+        self.assertEqual({int(b, 16): c for b, c in re.findall(r"0x([0-9A-F]{2}): '(.)'", cp1252)}, namefold.CP1252)
 
 
 if __name__ == '__main__':
