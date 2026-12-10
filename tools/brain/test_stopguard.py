@@ -123,6 +123,12 @@ class ByNumberTest(StopCase):
         self.assertPasses('kill %1', 'kill -9 %2', 'kill %%', 'kill %+', 'kill %-', 'sleep 60 & kill $!', 'kill "$!"', 'kill ${!}',
                           'npm test & p=$!; sleep 5; kill $p', 'kill -l', 'kill -L', 'kill -l 9', 'kill --help')
 
+    def test_signal_0_only_asks_whether_a_process_is_there(self):
+        self.assertPasses(f'kill -0 {self.sibling}', f'kill -s 0 {self.sibling}', f'kill -n 0 {self.claude}', 'kill -0 1',
+                          f'kill -0 {self.sibling} && echo running', f'/bin/kill -0 {self.sibling}', 'kill -0 $(cat run.pid)',
+                          f'kill --signal 0 {self.sibling}', f'kill -s0 {self.sibling}')
+        self.assertRefused(f'kill -s 0 {self.sibling} -9 {self.sibling}', 'kill -0', f'kill -00 {self.sibling}; kill {self.sibling}')
+
 
 class FakeProcs:
     """A /proc of made-up processes for the units' tests: {pid: (parent, its cgroup's unit)}."""

@@ -11,7 +11,7 @@ Refused, through every wrapper and shell the guard reads:
   its own. Also `kill 0`, `kill -1`, any process group (`kill -- -<pgid>`), a kill with no PID, and a PID only known when
   it runs (`kill $(pgrep x)`, `kill $pid` set by a `$( )` or a loop, `pgrep x | xargs kill`, a name, a glob). Its own
   without /proc: job specs (`kill %1`), the last background job (`$!`, a variable set to it on the line) and the shell
-  itself (`$$`). `kill -l` lists signals.
+  itself (`$$`). `kill -l` lists signals, and `kill -0 <pid>` only asks whether a process is there: both pass.
 - `fuser -k`; `systemctl` (`--user` or not) `stop`, `kill`, `restart`, `reload` and their like, `freeze`, `disable|mask --now`,
   of a unit that is not the session's own: one with processes, every one of them its own (a `kf-suite-...` scope its own
   `kf-suite-lock` started); a pattern, a unit only known when it runs, or one on another machine (`-H`, `-M`) is not. And
@@ -29,6 +29,26 @@ Refused, through every wrapper and shell the guard reads:
 - A program's code given on the line or in a heredoc (`python3 -c`, `node -e`, `perl -e`, `python3 - <<EOF`, an awk program)
   that names a way to stop a process (`os.kill`, `process.kill`, `killpg`, `pkill`, `SIGTERM`, ...): the guard cannot read
   which PIDs it means. And the text of a `trap`, judged as a command line.
+Reading processes always passes: `ps`, `pgrep` alone, `top`, `pidof`, /proc, `systemctl status`, `herdr pane read`. What the
+tools do in their own code (kf-merge, kf-pretest, kf-suite-lock stopping their children) is unchanged: the guard sees only
+an agent's commands. A fault here refuses the call (guard.py).
+
+Known limits (a guardrail against slips, not a sandbox):
+- a program or script run from a file that stops processes (`python3 x.py`, `bash x.sh`, `make`), or names built at run time
+  (`"pk"$x`, `'kil' + 'l'` in code), and a function or alias a shell's start-up file gives a harmless name;
+- a PID that ends and is given to another program between the guard's look and the kill (a moment);
+- a program the session started that left its family (`setsid -f`, `systemd-run --user` without `--scope`, a daemon) is not
+  counted as its own: its stop is refused, the safe side;
+- a helper whose `kf-agent` record names no lead (started outside herdr, or before #674) cannot be closed by its lead through
+  herdr: `kf-close-panes` closes it, or the owner;
+- not judged: containers (`docker stop|kill|rm -f`, `podman`, `docker compose down`), `tmux kill-*`, `screen -X quit`,
+  `systemctl set-property` (a lower memory limit can stop a unit), and text typed into another pane that tells its agent to
+  stop (`herdr pane send-text`, `herdr agent prompt ... /exit`);
+- a program's inline code that only names a stop (a `python3 - <<EOF` that edits a file holding `kill`) is refused too: such
+  an edit is made with the Edit tool;
+- the Edit or Write tool changing the guard, and sessions started outside this repo, which have no guard.
+
+    python3 -I -m unittest discover -s tools/brain -p 'test_stopguard.py'
 """
 import json
 import os
@@ -315,11 +335,14 @@ class Stop:
 
     def kill(self, args):
         """`kill <args>`: refused unless every PID it names is the session's own."""
-        pids = kill_targets(args)
-        if pids is None:
+        named = kill_targets(args)
+        if named is None:
             return None  # a list of the signals
+        signal, pids = named
         if not pids:
             return REFUSE
+        if re.fullmatch(r'0+', signal) and not any(p.startswith('-') for p in pids):
+            return None  # signal 0 only asks whether the processes are there
         for pid in pids:
             if SHELLS_OWN.fullmatch(pid):
                 continue
@@ -374,13 +397,19 @@ def spaced(word):
 
 
 def kill_targets(args):
-    """The PIDs and job specs `kill <args>` names, as written (a process group as `-<n>`); None for `kill -l`."""
+    """(the signal or '', the PIDs and job specs) `kill <args>` names, as written (a process group as `-<n>`); None for
+    `kill -l`."""
     if not args:
-        return []
+        return '', []
     first = args[0]
     if first in KILL_LISTS or first.startswith('--list='):
         return None
     if first == '--':
-        return args[1:]
-    rest = args[2:] if first in ('-s', '-n', '--signal', '-q', '--queue') else args[1:] if first.startswith('-') else args
-    return rest[1:] if rest[:1] == ['--'] else rest
+        return '', args[1:]
+    if first in ('-s', '-n', '--signal', '-q', '--queue'):
+        signal, rest = (args[1:2] or [''])[0], args[2:]
+    elif first.startswith('-'):
+        signal, rest = re.sub(r'^(?:-[sn]|--signal=|-)', '', first), args[1:]
+    else:
+        signal, rest = '', args
+    return signal, rest[1:] if rest[:1] == ['--'] else rest

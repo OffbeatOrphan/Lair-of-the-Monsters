@@ -58,6 +58,8 @@ of a tag made in an earlier call (with push.followTags off, a plain push does no
 Also refused, only once the repo is private: every way onto its main but kf-merge (#756; `mainguard.py` says which).
 Also refused: every way around the check before a push to the app's public repo, and old or private words that `gh` sends there (#753;
 `appguard.py` says which).
+Also refused: a stop that could reach another session's program; an agent stops only its own work (#822; `stopguard.py` says
+which, and how the hook finds the session's Claude process among its own parents).
 Also refused: AskUserQuestion, whatever it asks (rules.md, "Alerts and questions"; #608).
 
     python3 -I -m unittest discover -s tools/brain -p 'test_guard.py'
