@@ -217,6 +217,23 @@ class TrampleTest(unittest.TestCase):
         self.assertIn('(empty)', self.out)
         self.assertEqual(len(self.git('worktree', 'list').splitlines()), 1)  # its folder is gone again
 
+    def test_each_machines_slots_are_the_ones_its_own_tool_names(self):  # #773's review, standards 5
+        """Trample asks kf-suite-lock and kf-remote-test (beside it) for their slots, never reads them out of their text."""
+        named = {}
+        for tool in ('kf-suite-lock', 'kf-remote-test'):
+            done = subprocess.run([f'{HERE}/{tool}', '--slot-names'], env=self.env, capture_output=True, text=True, timeout=30)
+            self.assertEqual(done.returncode, 0, done.stderr)
+            named[tool] = done.stdout.split()
+            self.assertTrue(named[tool] and all(n.endswith('.lock') for n in named[tool]), named[tool])
+        self.assertFalse(os.path.exists(f'{self.home}/.ssh'))  # the test machine's names are known without asking it
+        self.line_up(12)
+        self.assertEqual(self.kf_merge('trample'), 0, self.out)
+        self.assertIn(f"This computer (the Dell), {len(named['kf-suite-lock'])} slots:", self.out)
+        import sys
+        sys.path.insert(0, HERE)
+        import kf_trample
+        self.assertEqual(kf_trample.remote_slots(), len(named['kf-remote-test']))
+
     def test_a_change_whose_tests_never_ran_is_not_a_pass(self):  # #773's review, standards 8
         """Each test of #13 is cancelled once #12's failed: #13 has no answer, and that is no pass."""
         import sys

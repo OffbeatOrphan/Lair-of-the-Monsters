@@ -17,7 +17,6 @@ import concurrent.futures
 import fcntl
 import json
 import os
-import re
 import shutil
 import subprocess
 import sys
@@ -170,9 +169,8 @@ def test_machine():
 
 
 def this_computer():
-    """This computer's slots, kf-suite-lock's (beside this file): each lock tried, and the notes it leaves."""
-    with open(os.path.join(HERE, 'kf-suite-lock')) as f:
-        names = re.search(r'^SLOTS=\(([^)]*)\)', f.read(), re.M).group(1).split()
+    """This computer's slots, as kf-suite-lock (beside this file) names them: each lock tried, and the notes it leaves."""
+    names = slot_names('kf-suite-lock')
     slots = []
     for name in names:
         path = os.path.join(kf_merge.STATE, name)
@@ -207,10 +205,15 @@ def loudness(silent):
     return 0, 'Trample: no pop-ups (the sidebar line stays).' if silent else 'Trample: pop-ups on again.'
 
 
+def slot_names(tool):
+    """The slots' lock files, as `tool` (kf-suite-lock or kf-remote-test, beside this file) names them; it asks nothing."""
+    return subprocess.run([os.path.join(HERE, tool), '--slot-names'], capture_output=True, text=True, check=True,
+                          timeout=20, stdin=subprocess.DEVNULL).stdout.split()
+
+
 def remote_slots():
-    """The test machine's slots, as kf-remote-test (beside this file) names them."""
-    with open(os.path.join(HERE, 'kf-remote-test')) as f:
-        return len(re.search(r"^SLOTS='([^']*)'", f.read(), re.M).group(1).split())
+    """How many slots the test machine has."""
+    return len(slot_names('kf-remote-test'))
 
 
 class Stop(Exception):
