@@ -7,6 +7,7 @@
 # Killed (SIGTERM, SIGINT or SIGHUP) during a run here, it stops the run's scope, waits for it and logs it with the signal's
 # code (143 for SIGTERM), keeping no result (#821); a run on the test machine stops there when its ssh channel closes.
 # A suite that needs only the commit goes to the test machine first when it is free (#773; below).
+# A whole `npm run test:integration` then goes half there, half here, at once (#795; split, below).
 # Every run is logged (tab-separated) to ~/.local/share/kf-run/suite-runs.log for `kf-suite-trial`, its last field the
 # commit it tested (`<sha>`, or `<sha>+dirty` when anything was uncommitted or changed meanwhile): kf-wait-agent believes
 # only that (#607); the field before it says where it ran, `local` or `remote` (#773). A pipe does not hide a failure (pipefail): `... | head` that closes the pipe before the command ended
@@ -26,7 +27,9 @@ dir="$HOME/.local/share/kf-run"
 mkdir -p "$dir"
 SLOTS=(suite.lock suite2.lock suite3.lock)   # back to 3 (owner, 2026-12-03, on kf-suite-trial FAIL); trial of 4 was 2026-11-30: add suite4.lock
 log="$dir/suite-runs.log"
-results="$(dirname "$(readlink -f "$0")")/kf_results.py"
+here_dir="$(dirname "$(readlink -f "$0")")"
+results="$here_dir/kf_results.py"
+splitter="$here_dir/kf_split.py"
 cmd="$*"
 asked=$(date +%s)
 said=0
@@ -44,8 +47,8 @@ commit() { # what is being tested: HEAD, "+dirty" with anything uncommitted
   echo "$sha"
 }
 avail_mb() { awk '/MemAvailable/ {print int($2/1024)}' /proc/meminfo; }
-logline() { # start slot waited took code busy memory oom peak where tested: one tab-separated line in the log
-  local line=${cmd//$'\n'/; }; line=${line//$'\t'/ }
+logline() { # command start slot waited took code busy memory oom peak where tested: one tab-separated line in the log
+  local line=${1//$'\n'/; }; line=${line//$'\t'/ }; shift
   printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' \
     "$(date -u -d "@$1" +%FT%TZ)" "$2" "$3" "$4" "$5" "$6" "$7" "$8" "$PWD" "$line" "$9" "${10}" "${11}" >> "$log"
 }
@@ -91,95 +94,164 @@ if [ "$1" = --remote-busy ]; then
   [ -z "$busy" ] || { echo "$busy"; exit 1; }
   exit 0
 fi
-# What a run prints goes to the caller as always, and a copy to $out when its result is to be kept; its exit code in $rc.
+# What a run prints goes to the caller as always, and a copy to <out> when its result is to be kept; its exit code in $rc.
+# In a split run each line shown is marked with its half ($label) and copied to the whole's output ($whole) too.
 out=
-run() {
-  if [ -z "$out" ]; then "$@"; rc=$?; return; fi
-  : > "$out"; rm -f "$out.rc"
-  { { "$@"; echo $? > "$out.rc"; } 2>&1 1>&3 3>&- | tee -a "$out" >&2 3>&-; } 3>&1 | tee -a "$out"
-  rc=$(cat "$out.rc" 2>/dev/null || echo 141)  # the copy's end is gone: the caller closed the pipe (| head?)
+label=
+whole=
+run() { # out command...
+  local o=$1; shift
+  if [ -z "$o" ]; then "$@"; rc=$?; return; fi
+  : > "$o"; rm -f "$o.rc"
+  { { "$@"; echo $? > "$o.rc"; } 2>&1 1>&3 3>&- | tee -a "$o" | shown >&2 3>&-; } 3>&1 | tee -a "$o" | shown
+  rc=$(cat "$o.rc" 2>/dev/null || echo 141)  # the copy's end is gone: the caller closed the pipe (| head?)
+  rm -f "$o.rc"
 }
-keep() { # where start: the run's result, when it ran on a clean commit and its end is known (not killed: #821)
-  [ -n "$out" ] && [ -z "${stopped:-}" ] && only_the_commit && [ "$rc" -ne 141 ] || return 0
-  python3 -I "$results" keep "$1" "$2" "$(( $(date +%s)-$2 ))" "$rc" "$tested" "$out" -- "$cmd" ||
+shown() { if [ -n "$label" ]; then sed -u "s/^/$label | /" | tee -a "$whole"; else cat; fi; }
+say() { echo "kf-suite-lock: $*" >&2; [ -z "$whole" ] || echo "kf-suite-lock: $*" >> "$whole"; }
+keep() { # command out where start: the run's result ($rc), when it ran on a clean commit and its end is known (not killed: #821)
+  [ -n "$2" ] && [ -z "${stopped:-}" ] && [[ $tested != *+dirty && $tested != - ]] && [ "$rc" -ne 141 ] || return 0
+  python3 -I "$results" keep "$3" "$4" "$(( $(date +%s)-$4 ))" "$rc" "$tested" "$2" -- "$1" ||
     echo "kf-suite-lock: its result could not be kept" >&2
 }
+
+there() { # command out: the run on the test machine; 1 when it could not start there or its end is unknown, so it runs here
+  local start; start=$(date +%s)
+  run "$2" kf-remote-test --if-free "$tested" -- "$1"
+  case $rc in  # (the tests' own failure stays)
+    73) say "all its slots were taken meanwhile, so ${3:-this} runs here"; return 1;;
+    2|70|75) say "the run could not start on the test machine ($rc), so ${3:-it} runs here"; return 1;;
+    255) say "the connection was lost mid-run, so ${3:-it} runs here"; return 1;;
+  esac
+  logline "$1" "$start" remote "$((start-asked))" "$(( $(date +%s)-start ))" "$rc" - - 0 '?' remote "$tested"
+  keep "$1" "$2" remote "$start"
+}
+
+here() { # command out: the run in a slot here, waiting for one
+  local said=0 slot fd start unit stats sampler maxb mina j oom peak job
+  while :; do
+    for slot in "${SLOTS[@]}"; do
+      exec {fd}>"$dir/$slot"
+      if flock -n "$fd"; then
+        start=$(date +%s)
+        unit="kf-suite-$$-$BASHPID-$start"
+        stats="$dir/.trial-$BASHPID"
+        # Sampler: the most slots busy and the least memory available while this run goes.
+        ( maxb=0; mina=999999
+          while :; do
+            b=$(busy); a=$(avail_mb)
+            [ "$b" -gt "$maxb" ] && maxb=$b
+            [ "$a" -lt "$mina" ] && mina=$a
+            echo "$maxb $mina" > "$stats"
+            sleep 5
+          done ) {fd}>&- &
+        sampler=$!
+        tested=$(commit)
+        # Killed meanwhile (#821): its scope is stopped and waited for, then logged with the signal's code, its result
+        # not kept. The run goes in the background so that a signal is heard at once; it keeps the caller's input.
+        stopped=
+        trap 'stopped=143; systemctl --user stop "$unit" 2>/dev/null' TERM
+        trap 'stopped=130; systemctl --user stop "$unit" 2>/dev/null' INT
+        trap 'stopped=129; systemctl --user stop "$unit" 2>/dev/null' HUP
+        ( run "$2" systemd-run --user --scope -q --unit="$unit" -p MemoryMax=6G -p MemorySwapMax=0 bash -o pipefail -c "$1"
+          exit "$rc" ) 0<&0 &
+        job=$!
+        wait "$job"; rc=$?
+        # Signalled before its scope started: stopped as soon as it has.
+        while [ -n "$stopped" ] && kill -0 "$job" 2>/dev/null; do sleep 1; systemctl --user stop "$unit" 2>/dev/null; done
+        trap - TERM INT HUP
+        [ -z "$stopped" ] || rc=$stopped  # said nowhere: whoever reads its output may be gone too
+        [ "$(commit)" = "$tested" ] || tested="${tested%+dirty}+dirty"
+        [ $rc -ne 141 ] || echo "kf-suite-lock: 141: the pipe closed before the command ended (| head?), so its result is unknown" >&2
+        kill "$sampler" 2>/dev/null; wait "$sampler" 2>/dev/null
+        read -r maxb mina < "$stats" 2>/dev/null || { maxb=?; mina=?; }
+        rm -f "$stats"
+        sleep 1
+        j=$(journalctl --user --since "@$start" -q 2>/dev/null | grep "$unit")
+        oom=0
+        # Only systemd's own OOM result counts (its "memory peak" line at every scope's end does not).
+        echo "$j" | grep -q -i -E "oom-kill|killed by the OOM" && oom=1
+        [ $rc -eq 137 ] && oom=1
+        peak=$(echo "$j" | grep -o -E '[0-9.]+[KMG] memory peak' | tail -1 | cut -d' ' -f1)
+        logline "$1" "$start" "$slot" "$((start-asked))" "$(( $(date +%s)-start ))" "$rc" "$maxb" "$mina" "$oom" "${peak:-?}" \
+          local "$tested"
+        keep "$1" "$2" local "$start"
+        exec {fd}>&-
+        return
+      fi
+      exec {fd}>&-
+    done
+    if [ $said -eq 0 ]; then echo "kf-suite-lock: all ${#SLOTS[@]} slots busy, waiting" >&2; said=1; fi
+    sleep 3
+  done
+}
+
+# One big run split across both computers (#795): a whole `npm run test:integration` (no suite named) shares its suites
+# between the test machine and a slot here, run at once, by their past times (kf_split.py, beside this file). It passes
+# only when both halves pass; each half's result is kept and logged as its own run, and the whole's too (where: split).
+# The test machine's half cut off (it could not start there, or the connection was lost): that half runs here as well.
+split() { # the two halves, the test machine's first: each "<past seconds>\t<suites>"
+  local a b oa ob ra rb took start pid sa sb
+  IFS=$'\t' read -r sa a <<<"$1"; IFS=$'\t' read -r sb b <<<"$2"
+  set -- "$a" "$b"
+  a="npm run test:integration -- $1" b="npm run test:integration -- $2"
+  start=$(date +%s)
+  oa=$(mktemp "$dir/results/.out-XXXXXX"); ob=$(mktemp "$dir/results/.out-XXXXXX")
+  halves=("$oa" "$ob")
+  whole=$out
+  : > "$whole"
+  say "split in two: the test machine runs $1 (about $sa s); this computer runs $2 (about $sb s)"
+  ( label='test machine'
+    s=$(date +%s)
+    there "$a" "$oa" "its half" || { label='test machine, run here'; here "$a" "$oa"; }
+    echo "$rc $(( $(date +%s)-s )) $label" > "$oa.end" ) &
+  pid=$!
+  label=here
+  here "$b" "$ob"; rb=$rc
+  local tb=$(( $(date +%s)-start )) whole_tested=$tested
+  wait "$pid"
+  read -r ra ta la < "$oa.end" 2>/dev/null || { ra=141; ta=?; la='test machine'; }
+  tested=$whole_tested
+  label=
+  half "the test machine's half" "$la" "$ra" "$ta" "$1"
+  half "this computer's half" here "$rb" "$tb" "$2"
+  rc=0
+  [ "$rb" -eq 0 ] || rc=$rb
+  [ "$ra" -eq 0 ] || rc=$ra
+  { [ "$ra" -ne 141 ] && [ "$rb" -ne 141 ]; } || rc=141
+  took=$(( $(date +%s)-start ))
+  if [ $rc -eq 0 ]; then say "$cmd passed: both halves, in $took s"
+  else say "$cmd FAILED (exit $rc) in $took s: $failed"; fi
+  logline "$cmd" "$start" split "$((start-asked))" "$took" "$rc" - - 0 '?' split "$tested"
+  keep "$cmd" "$whole" split "$start"
+}
+failed=
+half() { # which label code seconds suites: one line on how a half ended
+  local bad
+  if [ "$3" -eq 0 ]; then say "$1 passed in $4 s ($5)"; return; fi
+  bad=$(sed -n -E "s/^$2 \| INTEGRATION SCENARIO (\S+) exit=[1-9].*/\1/p" "$whole" | tr '\n' ' ')
+  say "$1 FAILED (exit $3) in $4 s; $([ -n "$bad" ] && echo "its failed suites: ${bad% }" || echo 'no suite named as failed')"
+  failed+="${failed:+; }$1${bad:+ (${bad% })}"
+}
+
 tested=$(commit)
+halves=()
 if only_the_commit; then
   python3 -I "$results" read -- "$cmd" && exit 0
   mkdir -p "$dir/results"
   out=$(mktemp "$dir/results/.out-XXXXXX")
-  trap 'rm -f "$out" "$out.rc"' EXIT
+  trap 'rm -f "$out" "$out.rc" "${halves[@]/%/.end}" "${halves[@]}" "${halves[@]/%/.rc}"; kill $(jobs -p) 2>/dev/null' EXIT
 fi
 if remote_may; then
   busy=$(remote_busy)
   if [ -n "$busy" ]; then
     echo "kf-suite-lock: the test machine is busy ($busy), so this runs here" >&2
+  elif [ "$cmd" = 'npm run test:integration' ] && mapfile -t share < <(python3 -I "$splitter" share) && [ ${#share[@]} -eq 2 ]; then
+    split "${share[@]}"
+    exit $rc
   else
-    start=$(date +%s)
-    run kf-remote-test --if-free "$tested" -- "$cmd"
-    case $rc in  # it could not start there, or its end is unknown: here instead (the tests' own failure stays)
-      73) echo "kf-suite-lock: all its slots were taken meanwhile, so this runs here" >&2;;
-      2|70|75) echo "kf-suite-lock: the run could not start on the test machine ($rc), so it runs here" >&2;;
-      255) echo "kf-suite-lock: the connection was lost mid-run, so it runs here" >&2;;
-      *) logline "$start" remote "$((start-asked))" "$(( $(date +%s)-start ))" "$rc" - - 0 '?' remote "$tested"
-         keep remote "$start"
-         exit $rc;;
-    esac
+    there "$cmd" "$out" && exit $rc
   fi
 fi
-
-while :; do
-  for slot in "${SLOTS[@]}"; do
-    exec {fd}>"$dir/$slot"
-    if flock -n "$fd"; then
-      start=$(date +%s)
-      unit="kf-suite-$$-$start"
-      stats="$dir/.trial-$$"
-      # Sampler: the most slots busy and the least memory available while this run goes.
-      ( maxb=0; mina=999999
-        while :; do
-          b=$(busy); a=$(avail_mb)
-          [ "$b" -gt "$maxb" ] && maxb=$b
-          [ "$a" -lt "$mina" ] && mina=$a
-          echo "$maxb $mina" > "$stats"
-          sleep 5
-        done ) {fd}>&- &
-      sampler=$!
-      tested=$(commit)
-      # Killed meanwhile (#821): its scope is stopped and waited for, then logged with the signal's code, its result
-      # not kept. The run goes in the background so that a signal is heard at once; it keeps the caller's input.
-      stopped=
-      trap 'stopped=143; systemctl --user stop "$unit" 2>/dev/null' TERM
-      trap 'stopped=130; systemctl --user stop "$unit" 2>/dev/null' INT
-      trap 'stopped=129; systemctl --user stop "$unit" 2>/dev/null' HUP
-      ( run systemd-run --user --scope -q --unit="$unit" -p MemoryMax=6G -p MemorySwapMax=0 bash -o pipefail -c "$cmd"
-        exit "$rc" ) 0<&0 &
-      job=$!
-      wait "$job"; rc=$?
-      # Signalled before its scope started: stopped as soon as it has.
-      while [ -n "$stopped" ] && kill -0 "$job" 2>/dev/null; do sleep 1; systemctl --user stop "$unit" 2>/dev/null; done
-      trap - TERM INT HUP
-      [ -z "$stopped" ] || rc=$stopped  # said nowhere: whoever reads its output may be gone too
-      [ "$(commit)" = "$tested" ] || tested="${tested%+dirty}+dirty"
-      [ $rc -ne 141 ] || echo "kf-suite-lock: 141: the pipe closed before the command ended (| head?), so its result is unknown" >&2
-      kill "$sampler" 2>/dev/null; wait "$sampler" 2>/dev/null
-      read -r maxb mina < "$stats" 2>/dev/null || { maxb=?; mina=?; }
-      rm -f "$stats"
-      sleep 1
-      j=$(journalctl --user --since "@$start" -q 2>/dev/null | grep "$unit")
-      oom=0
-      # Only systemd's own OOM result counts (its "memory peak" line at every scope's end does not).
-      echo "$j" | grep -q -i -E "oom-kill|killed by the OOM" && oom=1
-      [ $rc -eq 137 ] && oom=1
-      peak=$(echo "$j" | grep -o -E '[0-9.]+[KMG] memory peak' | tail -1 | cut -d' ' -f1)
-      logline "$start" "$slot" "$((start-asked))" "$(( $(date +%s)-start ))" "$rc" "$maxb" "$mina" "$oom" "${peak:-?}" \
-        local "$tested"
-      keep local "$start"
-      exit $rc
-    fi
-    exec {fd}>&-
-  done
-  if [ $said -eq 0 ]; then echo "kf-suite-lock: all ${#SLOTS[@]} slots busy, waiting" >&2; said=1; fi
-  sleep 3
-done
+here "$cmd" "$out"
+exit $rc
