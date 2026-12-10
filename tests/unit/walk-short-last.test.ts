@@ -134,3 +134,21 @@ test('a Source that went last counts as skipped above the one played', () => {
   assert.deepEqual(kinds(w.on({ type: 'prepared', index: 1, videoPath: '/movies/m/f.mkv' })), ['settle 1']);
   assert.equal(w.skippedAbove(1), 1);
 });
+
+test('a Source under TMDB waits only for the Sources in flight beside it when it was found healthy, never for their replacements', () => {
+  // Every copy the same cut, TMDB's number over 5% above it (the review's case B): the others' grabs fail one by one.
+  const w = walk(10);
+  assert.deepEqual(kinds(w.start()), ['grab 0', 'grab 1', 'grab 2']);
+  assert.deepEqual(kinds(healthy(w, 0, SHORT)), [], 'it waits for #2 and #3, in flight beside it');
+  assert.deepEqual(kinds(w.on({ type: 'grabFailed', index: 1, badSource: true, refused: [] })), ['markDead 1', 'grab 3'], '#3 still in flight');
+  assert.deepEqual(kinds(w.on({ type: 'grabFailed', index: 2, badSource: true, refused: [] })), ['markDead 2', 'grab 4', 'prepare 0'],
+    'the ones beside it answered: it plays, not waiting for #4 and #5, which replaced them');
+});
+
+test('a Source found healthy before the others were grabbed waits for them only until they answer or are slow', () => {
+  const w = walk(3);
+  w.start();
+  assert.deepEqual(kinds(healthy(w, 0, SHORT)), []);
+  assert.deepEqual(kinds(w.on({ type: 'slow', index: 1 })), []);
+  assert.deepEqual(kinds(w.on({ type: 'slow', index: 2 })), ['prepare 0']);
+});
