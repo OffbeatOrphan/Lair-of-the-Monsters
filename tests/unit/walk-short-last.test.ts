@@ -125,3 +125,12 @@ test("a Source under TMDB waiting for the lengths beside it does not hold back a
   assert.deepEqual(kinds(healthy(w, 0, SHORT)), [], 'it waits for the length of the one beside it');
   assert.deepEqual(kinds(healthy(w, 1, FULL)), ['last 0', 'prepare 1']);
 });
+
+test('a Source that went last counts as skipped above the one played', () => {
+  const w = walk(2);
+  w.start();
+  healthy(w, 0, SHORT);
+  assert.deepEqual(kinds(healthy(w, 1, FULL)), ['last 0', 'prepare 1']);
+  assert.deepEqual(kinds(w.on({ type: 'prepared', index: 1, videoPath: '/movies/m/f.mkv' })), ['settle 1']);
+  assert.equal(w.skippedAbove(1), 1);
+});

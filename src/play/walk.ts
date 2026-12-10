@@ -313,13 +313,13 @@ export class Walk {
   skips(indexer: string): boolean { return this.limits.skips(indexer); }
 
   /** Sources of the list above `index` the Walk skipped: it gave up on them (their grab failed, their check did not
-   *  pass, the Backend refused them) or passed them by (remembered dead, or every indexer that has them refused). A
-   *  maybe it has not reached, or a healthy one it holds, is not skipped. */
+   *  pass, the Backend refused them) or passed them by (remembered dead, every indexer that has them refused, or put
+   *  last as clearly too short, #745). A maybe it has not reached, or a healthy one it holds, is not skipped. */
   skippedAbove(index: number): number {
     let n = 0;
     for (let i = 0; i < index; i++) {
       const m = this.members.find(x => x.index === i);
-      if (m ? this.finished(m) && m.prepare !== 'cancelled' : i < this.next) n++;
+      if (m ? (this.finished(m) && m.prepare !== 'cancelled') || m.short === true : i < this.next) n++;
     }
     return n;
   }
