@@ -5,9 +5,11 @@ test's own parent and PID 1 stand for another's. Nothing but the test's own chil
 
     python3 -I -m unittest discover -s tools/brain -p 'test_stopguard.py'
 """
+import json
 import os
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 
@@ -257,6 +259,81 @@ class TrapTest(StopCase):
     def test_the_text_a_trap_runs_is_judged(self):
         self.assertRefused("trap 'pkill -f vitest' EXIT", 'trap "kill $(pgrep node)" INT TERM')
         self.assertPasses("trap 'kill $!' EXIT", 'trap - EXIT', 'trap -p', "trap 'rm -f x' EXIT")
+
+
+class HookTest(GuardCase):
+    """The hook as Claude Code runs it: its Claude process is found among its own parents, by name or by its versioned file."""
+
+    STANDIN = r'''sleep 60 & echo $!
+while read -r payload; do "$GUARD_PYTHON" -I "$GUARD" < "$payload"; echo "exit=$?"; done
+kill $!'''
+
+    def claude(self, path):
+        """A stand-in Claude process at `path` (a copy of bash, run by that name), with a child of its own: (it, the child's
+        PID). Its child is stopped when its stdin ends; the test stops it otherwise."""
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        shutil.copy('/bin/bash', path)
+        p = subprocess.Popen([path, '-c', self.STANDIN], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True,
+                             env={**os.environ, 'GUARD': os.path.join(HERE, 'guard.py'), 'GUARD_PYTHON': sys.executable})
+        self.addCleanup(p.wait)
+        self.addCleanup(p.kill)
+        self.addCleanup(p.stdin.close)
+        self.addCleanup(p.stdout.close)
+        return p, int(p.stdout.readline())
+
+    def hook_under(self, claude, command):
+        """The hook's exit code on `command`, run by the stand-in Claude process."""
+        payload = os.path.join(self.home, f'payload-{len(os.listdir(self.home))}.json')
+        with open(payload, 'w') as f:
+            json.dump({'session_id': 'lead-session', 'cwd': HERE, 'tool_name': 'Bash', 'tool_input': {'command': command}}, f)
+        claude.stdin.write(payload + '\n')
+        claude.stdin.flush()
+        return claude.stdout.readline().strip()
+
+    def test_the_hook_lets_its_own_claudes_child_be_stopped_and_no_other(self):
+        sibling = subprocess.Popen(['sleep', '60'])
+        self.addCleanup(sibling.wait)
+        self.addCleanup(sibling.kill)
+        for path in (os.path.join(self.home, 'bin', 'claude'), os.path.join(self.home, '.local', 'share', 'claude', 'versions', '2.1.340')):
+            with self.subTest(claude=path):
+                claude, child = self.claude(path)
+                self.assertEqual(self.hook_under(claude, f'kill {child}'), 'exit=0')
+                self.assertEqual(self.hook_under(claude, f'kill {sibling.pid}'), 'exit=2')
+                self.assertEqual(self.hook_under(claude, f'kill {claude.pid}'), 'exit=2')
+
+
+
+class ClaudeProcessTest(unittest.TestCase):
+    """Which of the hook's parents is its Claude process, on a made-up /proc (run inside Claude Code, the real one is above)."""
+
+    def procs(self, processes):
+        """{pid: (parent, comm, exe)} as a /proc folder."""
+        path = tempfile.mkdtemp(prefix='stop-proc-')
+        self.addCleanup(shutil.rmtree, path, True)
+        for pid, (parent, comm, exe) in processes.items():
+            os.makedirs(os.path.join(path, str(pid)))
+            with open(os.path.join(path, str(pid), 'stat'), 'w') as f:
+                f.write(f'{pid} ({comm}) S {parent} {pid} {pid} 0 -1\n')
+            with open(os.path.join(path, str(pid), 'comm'), 'w') as f:
+                f.write(comm + '\n')
+            os.symlink(exe, os.path.join(path, str(pid), 'exe'))
+        return path
+
+    def test_the_first_claude_above_the_hook_is_its_claude(self):
+        proc = self.procs({10: (1, 'systemd', '/usr/lib/systemd/systemd'), 20: (10, 'herdr', '/home/b/.local/bin/herdr'),
+                           30: (20, 'claude', '/home/b/.local/share/claude/versions/2.1.341'), 40: (30, 'sh', '/usr/bin/dash'),
+                           50: (40, 'python3', '/usr/bin/python3.12')})
+        self.assertEqual(stopguard.claude_process(40, proc), 30)
+
+    def test_a_claude_named_by_its_version_is_found_under_its_pty_host(self):
+        proc = self.procs({20: (1, 'claude', '/home/b/.local/share/claude/versions/2.1.340'),
+                           30: (20, '2.1.340', '/home/b/.local/share/claude/versions/2.1.340'), 40: (30, 'sh', '/usr/bin/dash')})
+        self.assertEqual(stopguard.claude_process(40, proc), 30)
+
+    def test_with_no_claude_above_nothing_is_found(self):
+        proc = self.procs({10: (1, 'systemd', '/usr/lib/systemd/systemd'), 40: (10, 'sh', '/usr/bin/dash')})
+        self.assertIsNone(stopguard.claude_process(40, proc))
+        self.assertIsNone(stopguard.claude_process(99, proc))  # gone
 
 
 if __name__ == '__main__':

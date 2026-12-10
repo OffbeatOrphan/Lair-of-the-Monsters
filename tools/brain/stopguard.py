@@ -78,6 +78,12 @@ class Own:
     session's work; None: nothing is), and `session`, its session id. `proc` is where the processes are read."""
 
     @classmethod
+    def of_hook(cls, session=None):
+        """The session's own as the hook sees it: its Claude process found among the hook's own parents, and its session id
+        (the call's, else Claude Code's own variable)."""
+        return cls(root=claude_process(os.getppid()), session=session or os.environ.get('CLAUDE_CODE_SESSION_ID'))
+
+    @classmethod
     def elsewhere(cls):
         """Another machine's: no PID, unit or pane of it can be read from here, so none is the session's own."""
         return cls(root=None, session=None, proc=os.devnull, panes=[], leads={})
@@ -320,6 +326,28 @@ class Stop:
             if not (re.fullmatch(r'\d+', pid) and self.own.is_own(int(pid))):
                 return REFUSE
         return None
+
+
+def claude_process(pid, proc='/proc'):
+    """The first of `pid` and its parents that is a Claude Code process, or None: its name is `claude`, or its file is
+    `claude` or one of Claude Code's versions (`~/.local/share/claude/versions/2.1.340`, which a session resumed under a
+    pty host runs as; that host, also `claude`, is above it)."""
+    seen = set()
+    while pid and pid > 1 and pid not in seen:
+        seen.add(pid)
+        try:
+            with open(os.path.join(proc, str(pid), 'comm'), encoding='utf-8', errors='replace') as f:
+                name = f.read().strip()
+        except OSError:
+            return None
+        try:
+            exe = os.readlink(os.path.join(proc, str(pid), 'exe'))
+        except OSError:
+            exe = ''
+        if name == 'claude' or os.path.basename(exe) == 'claude' or re.search(r'/claude/versions/[^/]+$', exe):
+            return pid
+        pid = Own(proc=proc).parent(pid)
+    return None
 
 
 def without_redirects(written):

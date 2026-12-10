@@ -572,7 +572,7 @@ def main():
     signal.signal(signal.SIGALRM, _out_of_time)
     signal.alarm(SECONDS)
     try:
-        message = refusal(tool, tool_input, cwd)
+        message = refusal(tool, tool_input, cwd, stopguard.Own.of_hook(call.get('session_id')))
     except Exception as e:  # too deep, too slow or a bug: a crash would let the call through
         message = REFUSE_FAILED.format(type(e).__name__)
     finally:
