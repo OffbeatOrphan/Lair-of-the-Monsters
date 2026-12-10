@@ -36,7 +36,8 @@ class AskCase(GuardCase):
         with open(os.path.join(self.home, 'labels'), 'w') as f:
             f.write(''.join(f'{name} {project}\n' for name, project in self.labels.items()))
         self.standin('systemd-run', f'printf "%s\\n" "$@" > "{self.calls}"\nexit "${{RUN_EXIT:-0}}"')
-        self.standin('docker', f'[ "$1" = inspect ] || exit 9\nline=$(grep "^$4 " "{self.home}/labels") || {{ echo "Error: No such object: $4" >&2; exit 1; }}\n'
+        self.standin('docker', f'[ "$1" = inspect ] || exit 9\n[ -z "$DOCKER_HOST" ] || {{ echo "Error: No such object: $4" >&2; exit 1; }}\n'
+                               f'line=$(grep "^$4 " "{self.home}/labels") || {{ echo "Error: No such object: $4" >&2; exit 1; }}\n'
                                'echo "${line#* }"')
         self.standin('tmux', 'exit 1')
         self.panes = [pane('w1:p1', 'w1:t1', 'agent-session', 'build-823'), pane('w1:p2', 'w1:t1', 'lead-session', 'lead-823')]
@@ -361,6 +362,14 @@ class AffectsTest(AskCase):
             self.ask(WHY, '--', 'docker compose stop', cwd=everyday)
             os.environ['COMPOSE_PROJECT_NAME'] = 'codename-kaiju'
             self.assertEqual(self.affects_shown(), ['A test copy (compose project kaijuflow-test): only the test copy stops.'])
+
+    def test_a_container_is_looked_up_under_the_variables_it_was_asked_with(self):
+        with unittest.mock.patch.dict(os.environ, {'DOCKER_HOST': 'tcp://elsewhere:2375'}):
+            self.ask(WHY, '--', 'docker stop sonarr')
+        self.assertEqual(self.affects_shown(), ['sonarr: no container of that name is on this Dell, so the guard cannot tell whose it is.'])
+        self.ask(WHY, '--', 'docker stop kaijuflow-test')
+        with unittest.mock.patch.dict(os.environ, {'DOCKER_HOST': 'tcp://elsewhere:2375'}):  # the window's own: not the request's
+            self.assertEqual(self.affects_shown(), ['A test copy (kaijuflow-test): only the test copy stops.'])
 
     def test_a_terminal_session(self):
         self.assertEqual(self.affects('tmux kill-server'),
