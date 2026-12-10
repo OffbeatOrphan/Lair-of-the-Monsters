@@ -19,7 +19,8 @@ exec "$@"
 # and memory available, the host's load and memory available), or 75 when the machine does not answer.
 # `--if-free <commit> -- <command>`: 73 when all its slots are taken, 75 when it does not answer or the commit cannot be
 # sent, 70 when its checkout or npm ci failed, 255 when the connection was lost mid-run, else the command's own code.
-# ~/remote-state says which; ~/remote-numbers holds --state's line; every call is written to ~/remote-asked.
+# ~/remote-state says which; ~/remote-numbers holds --state's line; every call is written to ~/remote-asked; a run there
+# prints ~/remote-says after its line (the integration runner's own lines).
 FREE = 'slots=3 vmcpus=6 vmload=0.20 vmmem=18500 hostload=1.10 hostmem=9000'
 REMOTE = '''#!/usr/bin/env bash
 echo "$*" >> "$HOME/remote-asked"
@@ -41,6 +42,7 @@ case $state in
   lost) echo "ran there, then lost"; echo "kf-remote-test: the connection to the VM was lost (exit 255)" >&2; exit 255;;
 esac
 echo "ran there: $3"
+cat "$HOME/remote-says" 2>/dev/null
 exit "$(cat "$HOME/remote-code" 2>/dev/null || echo 0)"
 ''' % FREE
 
@@ -314,6 +316,132 @@ class SuiteLock(unittest.TestCase):
         kept = f'{self.home}/.local/share/kf-run/results'
         self.assertEqual(os.listdir(kept) if os.path.exists(kept) else [], [])
 
+
+    # One big run split across both computers (#795): a whole `npm run test:integration` shares its suites between the
+    # test machine and a slot here, both at once.
+
+    def suites(self, *names):
+        """The commit's integration suites (tests/integration/<name>.mjs)."""
+        for name in names:
+            self.write(f'code/wt/tests/integration/{name}.mjs', name)
+        self.git('add', '-A')
+        self.git('commit', '-q', '-m', 'suites')
+        self.sha = self.git('rev-parse', 'HEAD')
+
+    def halves(self, run):
+        """(the suites run on the test machine, those run here), as the two halves' own commands named them."""
+        there = re.findall(r'(?m)^(?:[a-z ,]+ \| )?ran there: npm run test:integration -- (.+)$', run.stdout)
+        here = re.findall(r'(?m)^(?:[a-z ,]+ \| )?ran here: test:integration (.+)$', run.stdout)
+        self.assertEqual((len(there), len(here)), (1, 1), run.stdout + run.stderr)
+        return there[0].split(), here[0].split()
+
+    def test_a_whole_integration_run_is_split_between_the_test_machine_and_here(self):
+        self.suites('alpha', 'beta', 'gamma', 'delta')
+        run = self.lock('npm run test:integration')
+        self.assertEqual(run.returncode, 0, run.stderr)
+        there, here = self.halves(run)
+        self.assertEqual(sorted(there + here), ['alpha', 'beta', 'delta', 'gamma'])
+        self.assertEqual((len(there), len(here)), (2, 2))
+        self.assertEqual(self.asked(), ['--state', f'--if-free {self.sha} -- npm run test:integration -- {" ".join(there)}'])
+        rows = {(r[1], r[9], r[-2], r[4], r[-1]) for r in self.log()}
+        self.assertEqual(rows, {('remote', f'npm run test:integration -- {" ".join(there)}', 'remote', '0', self.sha),
+                                ('suite.lock', f'npm run test:integration -- {" ".join(here)}', 'local', '0', self.sha),
+                                ('split', 'npm run test:integration', 'split', '0', self.sha)})
+        self.assertEqual(self.log()[-1][9], 'npm run test:integration')  # the whole's line last
+
+    def test_one_suite_is_not_split(self):
+        self.suites('alpha')
+        self.assertEqual(self.lock('npm run test:integration').stdout, 'ran there: npm run test:integration\n')
+
+    def test_the_halves_are_shared_by_past_times(self):
+        """Each suite's past seconds: the integration runner's own, in kept results' output, else the log's runs of that
+        suite alone (less the build's 20 s); a suite never timed counts as the average of those timed."""
+        self.suites('beta', 'gamma', 'delta')
+        self.write('remote-says', 'INTEGRATION SCENARIO beta exit=0 took=50s\nINTEGRATION SCENARIO gamma exit=0 took=70s\n'
+                                  'INTEGRATION SCENARIO delta exit=0 took=30s\n')
+        self.lock('npm run test:integration -- beta delta gamma')  # kept, with its output
+        os.remove(f'{self.home}/remote-says')
+        with open(f'{self.home}/.local/share/kf-run/suite-runs.log', 'a') as f:
+            for took, suite in ((140, 'alpha'), (100, 'beta'), (9, 'gamma'), (900, 'delta')):
+                f.write(f'2026-12-01T10:00:00Z\tsuite.lock\t0\t{took}\t0\t1\t5000\t0\t/x\t'
+                        f'npm run test:integration -- {suite}\t300M\tlocal\t{"0" * 40}\n')
+            f.write(f'2026-12-01T10:00:00Z\tsuite.lock\t0\t2\t1\t1\t5000\t0\t/x\tnpm run test:integration -- epsilon\t300M\t'
+                    f'local\t{"0" * 40}\n')  # a fail is no time
+        self.suites('alpha', 'epsilon')
+        self.asked()
+        run = self.lock('npm run test:integration')
+        self.assertEqual(run.returncode, 0, run.stderr)
+        # alpha 120, beta 50, gamma 70, delta 30, epsilon 67.5: the longest first, each to the half with less so far.
+        self.assertEqual(self.halves(run), (['alpha', 'beta'], ['delta', 'epsilon', 'gamma']))
+        self.assertIn('the test machine runs alpha beta (about 170 s); this computer runs delta epsilon gamma (about 168 s)',
+                      run.stderr)
+
+    def test_the_whole_passes_only_when_both_halves_pass(self):
+        self.suites('alpha', 'beta', 'gamma', 'delta')  # never timed: alpha delta there, beta gamma here
+        for where, said in (('there', "the test machine's half FAILED (exit 1) in N s; its failed suites: alpha"),
+                            ('here', "this computer's half FAILED (exit 1) in N s; its failed suites: gamma")):
+            with self.subTest(where):
+                if where == 'there':
+                    self.write('remote-code', '1')
+                    self.write('remote-says', 'INTEGRATION SCENARIO alpha exit=1 took=1s\nINTEGRATION SCENARIO delta exit=0 took=1s\n')
+                else:
+                    os.remove(f'{self.home}/remote-code')
+                    os.remove(f'{self.home}/remote-says')
+                    self.write('code/wt/red.sh', 'echo ran here: test:integration "$@"\necho INTEGRATION SCENARIO beta exit=0 took=1s\n'
+                                                 'echo INTEGRATION SCENARIO gamma exit=1 took=1s\nexit 1\n')
+                    self.write('code/wt/package.json', '{"scripts": {"test:integration": "bash red.sh"}}')
+                    self.git('add', '-A')
+                    self.git('commit', '-q', '-m', 'a red suite here')
+                run = self.lock('npm run test:integration')
+                self.assertEqual(run.returncode, 1, run.stderr)
+                self.halves(run)
+                self.assertIn(said, re.sub(r'in \d+ s', 'in N s', run.stderr))
+                self.assertIn('npm run test:integration FAILED (exit 1)', run.stderr)
+                whole = self.log()[-1]
+                self.assertEqual((whole[1], whole[4], whole[9]), ('split', '1', 'npm run test:integration'))
+                self.asked()
+
+    def test_a_busy_test_machine_runs_the_whole_here(self):
+        self.suites('alpha', 'beta', 'gamma', 'delta')
+        self.write('remote-numbers', FREE.replace('slots=3', 'slots=0') + '\n')
+        self.assertEqual(self.here('npm run test:integration', said='all its slots are taken')[9], 'npm run test:integration')
+        self.assertEqual(self.asked(), ['--state'])
+        self.assertEqual(len(self.log()), 1)
+
+    def test_a_half_cut_off_on_the_test_machine_runs_here(self):
+        self.suites('alpha', 'beta', 'gamma', 'delta')  # never timed: alpha delta there, beta gamma here
+        for state, said in (('taken', 'all its slots were taken meanwhile, so its half runs here'),
+                            ('nosend', 'could not start on the test machine (75), so its half runs here'),
+                            ('noci', 'could not start on the test machine (70), so its half runs here'),
+                            ('lost', 'the connection was lost mid-run, so its half runs here')):
+            with self.subTest(state):
+                self.write('remote-state', state)
+                before = len(self.log()) if os.path.exists(f'{self.home}/.local/share/kf-run/suite-runs.log') else 0
+                run = self.lock('npm run test:integration')
+                self.assertEqual(run.returncode, 0, run.stderr)
+                self.assertIn(said, run.stderr)
+                here = re.findall(r'(?m)^[a-z ,]+ \| ran here: test:integration (.+)$', run.stdout)
+                self.assertEqual(sorted(here), ['alpha delta', 'beta gamma'])
+                self.assertEqual(self.asked(), ['--state', f'--if-free {self.sha} -- npm run test:integration -- alpha delta'])
+                rows = sorted((r[-2], r[9], r[4]) for r in self.log()[before:])
+                self.assertEqual(rows, [('local', 'npm run test:integration -- alpha delta', '0'),
+                                        ('local', 'npm run test:integration -- beta gamma', '0'),
+                                        ('split', 'npm run test:integration', '0')])
+
+    def test_each_half_and_the_whole_are_kept(self):
+        self.suites('alpha', 'beta', 'gamma', 'delta')  # never timed: alpha delta there, beta gamma here
+        self.ran('npm run test:integration')
+        said = self.read('npm run test:integration')
+        self.assertIn('split between the test machine and this computer', said)
+        whole = subprocess.run(['zcat', re.search(r'its output: (\S+\.gz)', said)[1]], capture_output=True, text=True).stdout
+        self.assertIn('test machine | ran there: npm run test:integration -- alpha delta\n', whole)
+        self.assertIn('here | ran here: test:integration beta gamma\n', whole)
+        self.assertIn('kf-suite-lock: npm run test:integration passed: both halves', whole)
+        for half, where in (('alpha delta', 'on the test machine'), ('beta gamma', 'on this computer')):
+            said = self.read(f'npm run test:integration -- {half}')
+            self.assertIn(where, said)
+            alone = subprocess.run(['zcat', re.search(r'its output: (\S+\.gz)', said)[1]], capture_output=True, text=True).stdout
+            self.assertNotIn(' | ', alone)  # a half's own output, as if it ran alone
 
 if __name__ == '__main__':
     unittest.main()
