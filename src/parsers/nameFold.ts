@@ -1,7 +1,7 @@
 /**
  * A name's plain spellings (#777): the one rule by which the strict rule (`strictMatch`, ./searchFlow.ts) reads a
  * release name and a title's name alike, so that a release written in plain letters, with accents, or mis-decoded still
- * names its title. It is a copy of the checks' rule, tools/brain/namefold.py (#776), the same in behavior; both copies
+ * names its title. It is a copy of the checks' name rule (`namefold`, #776), the same in behavior; both copies
  * are tested on the one shared table, tests/fixtures/name-spellings/table.tsv, so they cannot drift: change both or
  * neither.
  *

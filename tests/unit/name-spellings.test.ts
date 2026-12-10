@@ -1,4 +1,4 @@
-// A name's plain spellings (src/parsers/nameFold.ts, #777): the checks' name rule (tools/brain/namefold.py, #776),
+// A name's plain spellings (src/parsers/nameFold.ts, #777): the checks' name rule (`namefold`, #776),
 // copied for the strict rule. Both copies are tested on the shared table tests/fixtures/name-spellings/table.tsv, so
 // they cannot drift apart.
 // Run: npm run test:unit
