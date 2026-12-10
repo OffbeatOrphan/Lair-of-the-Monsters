@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Rebuilds the archive fixtures for tests/unit/health-pass-rule.test.ts (RAR4 sets that pass) and
-# tests/unit/encrypted-7z.test.ts (7z with an encrypted header).
+# Rebuilds the archive fixtures for tests/unit/health-pass-rule.test.ts (RAR4 sets that pass),
+# tests/unit/encrypted-7z.test.ts (7z with an encrypted header) and tests/unit/health-video-length.test.ts (a film's length).
 # Real archives from 7-Zip (those here: p7zip 16.02, the encrypted-*.7z 7-Zip 26.00; a rerun makes every one with the
 # 7z on the PATH), RAR 7.23 for RAR5 and RAR 6.24 for
 # RAR4 (RAR 7 no longer writes RAR4; both from rarlab.com, looked for under
@@ -38,6 +38,8 @@ head -c 300 /dev/urandom > "$work/Extras/[TrashEnthusiast] Rent-a-Girlfriend - N
 head -c 300 /dev/urandom > "$work/Extras/[TrashEnthusiast] Rent-a-Girlfriend - NCOP (BD Remux 1080p FLAC) [1BD7D6C4].mkv"
 head -c 1500 /dev/urandom > "$work/Show.S01E01.1080p.WEB.H264-GRP.mkv"
 for e in 1 2 3 4; do head -c 3000 /dev/urandom > "$work/Show.S01E0$e.2160p.WEB.H265-GRP.mkv"; done
+# A film's first bytes that give its length (#745): a Matroska head of 121.5 minutes (tests/integration/parity/fake-video.mjs)
+node --input-type=module -e "import { mkvHead } from '$PWD/../../integration/parity/fake-video.mjs'; process.stdout.write(mkvHead(7290))" > "$work/Film.2026.1080p.BluRay.H264-GRP.mkv"
 for f in ./*.7z ./*.7z.0* ./*.zip ./*.rar ./*.r0?; do [ "$f" = ./encrypted-iv-like-files-info.7z ] || rm -f "$f"; done
 here=$PWD
 (
@@ -67,6 +69,8 @@ here=$PWD
   "$RAR" a -idq -ma5 -m0 -v6k "$here/star-wars-ivy.rar" "$ivy"     # .part1.rar ...: a folder of 1 file, which fills the set as a real one does
   "$RAR" a -idq -ma5 -m0 -v1k "$here/show-s01e01.rar" Show.S01E01.1080p.WEB.H264-GRP.mkv # .part1.rar, .part2.rar
   "$RAR" a -idq -ma5 -m0 -v2k "$here/show-s01-pack.rar" Show.S01E0[1-4].2160p.WEB.H265-GRP.mkv # 4 episodes in one set; a part's header names one
+  "$RAR" a -idq -ma5 -m0 -v2k "$here/film-length.rar" Film.2026.1080p.BluRay.H264-GRP.mkv # .part1.rar, .part2.rar: a film of 121.5 min
+  7z a -bd -mx0 "$here/film-length.7z" Film.2026.1080p.BluRay.H264-GRP.mkv # the same film, stored, its video first
   "$RAR4" a -idq -ma4 -m0 -v1k -vn "$here/rar4-stored.rar" Movie.mkv # old style: .rar, .r00, .r01 ...
   "$RAR4" a -idq -ma4 -m0 "$here/rar4-stored-single.rar" Movie.mkv     # one part, no volumes
   "$RAR4" a -idq -ma4 -m3 "$here/rar4-compressed.rar" Packable.mkv

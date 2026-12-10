@@ -8,6 +8,10 @@
  * It passes only what AltMount streams (`altmountPassRule.ts`):
  * plain video, stored RAR5, a stored RAR4 set properly named and stored 7z.
  * Everything else is blocked before a segment is sampled.
+ *
+ * Before it samples, it reads the video's length from the file's first bytes (#745, `videoLength`): a plain video's
+ * first article (one read more), or the archive header it read anyway (a stored RAR or 7z whose video comes first).
+ * Unknown when they do not give it; an unknown length never counts against a Source.
  */
 
 import * as net from 'net';
@@ -16,9 +20,10 @@ import { downloadArchiveHeader, inspectArchive, download7zEndMetadata, isDiscIma
 import type { UsenetProvider } from '../types.js';
 import type { HealthCheckResult, HealthCheckOptions } from './types.js';
 import { downloadAndParseNzb, CircuitChangedError } from './nzbParser.js';
-import { extractFilename, videoFilesOf, isCompressedArchive, containerTypeOf, videosInArchive, postedBytes } from './fileClassifier.js';
+import { extractFilename, isVideoFile, videoFilesOf, isCompressedArchive, containerTypeOf, videosInArchive, postedBytes } from './fileClassifier.js';
 import { findFirstArchivePart, selectMultiPartSamples, collectAllArchiveSegments, listsWholeRelease } from './archiveGrouper.js';
 import { NntpConnectionPool } from './nntpConnection.js';
+import { videoLengthOf, videoLengthInArchive } from './videoLength.js';
 import { noteFirstArticle } from '../archive/unscramble.js';
 import { checkArticlesMultiProvider } from './articleChecker.js';
 import { whyAltMountCannotStream, whyAltMountCannotFindEpisode, altMountEpisodeNames, whyReleaseLacksEpisode, archiveVideoNames } from './altmountPassRule.js';
@@ -54,10 +59,44 @@ export async function performHealthCheck(
   searchExitIp?: string,
   onCircuitAbort?: () => void
 ): Promise<HealthCheckResult> {
-  // The video file the check picked, named on every answer (Search Flow's extra proof reads it).
-  const seen: { videoName?: string } = {};
+  // The video file the check picked, named on every answer (Search Flow's extra proof reads it), and its length once read.
+  const seen: Seen = {};
   const result = await checkNzb(nzbUrl, providers, userAgent, options, seen, pool, indexerName, searchExitIp, onCircuitAbort);
-  return seen.videoName ? { ...result, videoName: seen.videoName } : result;
+  return {
+    ...result,
+    ...(seen.videoName ? { videoName: seen.videoName } : {}),
+    ...(seen.videoLength !== undefined ? { videoLength: seen.videoLength } : {}),
+  };
+}
+
+/** What the check saw on its way, named on its answer: the video file it picked and the video's length. */
+interface Seen { videoName?: string; videoLength?: number }
+
+/** The providers in the order the check reads an article from them: the pool ones first, then the backups. */
+function readOrder(providers: UsenetProvider[]): UsenetProvider[] {
+  return [...providers.filter(p => p.enabled && p.type === 'pool'), ...providers.filter(p => p.enabled && p.type !== 'pool')];
+}
+
+/**
+ * A plain video's length from its first article: each provider in turn until one sends it. Undefined when none does
+ * or its bytes do not give it (the samples still say whether the article is there).
+ */
+async function readPlainVideoLength(messageId: string, providers: UsenetProvider[], pool?: NntpConnectionPool): Promise<number | undefined> {
+  for (const provider of readOrder(providers)) {
+    let socket: net.Socket | tls.TLSSocket | undefined;
+    try {
+      if (pool) socket = await pool.acquire(provider);
+      const data = await downloadArchiveHeader([messageId], {
+        host: provider.host, port: provider.port, useTLS: provider.useTLS, username: provider.username, password: provider.password,
+      }, undefined, socket);
+      // Released only after a clean read: a failed one may leave partial data on the connection.
+      if (socket && pool) { pool.release(provider, socket); socket = undefined; }
+      return videoLengthOf(data);
+    } catch {
+      if (socket) { try { socket.destroy(); } catch {} }
+    }
+  }
+  return undefined;
 }
 
 async function checkNzb(
@@ -65,7 +104,7 @@ async function checkNzb(
   providers: UsenetProvider[],
   userAgent: string,
   options: HealthCheckOptions,
-  seen: { videoName?: string },
+  seen: Seen,
   pool?: NntpConnectionPool,
   indexerName?: string,
   searchExitIp?: string,
@@ -185,10 +224,7 @@ async function checkNzb(
     // The bytes the header was read from: the checked part's first article and the next ones (Unscramble reuses them).
     let inspectedHeader: Buffer | undefined;
     if (fileType === 'archive' && fileToCheck.segments.length > 0) {
-      const inspectionProviders = [
-        ...providers.filter(p => p.enabled && p.type === 'pool'),
-        ...providers.filter(p => p.enabled && p.type !== 'pool'),
-      ];
+      const inspectionProviders = readOrder(providers);
 
       for (const inspectionProvider of inspectionProviders) {
         try {
@@ -312,10 +348,21 @@ async function checkNzb(
       // it again. The check reads no other part's first article: a Scrambled RAR set's are read
       // once, by Unscramble, for the Source being prepared, which refuses the set when one is missing.
       if (archiveInfo?.format === 'rar5' && inspectedHeader) noteFirstArticle(fileToCheck.segments[0].messageId, inspectedHeader);
+      // The video's length, from the header read: when the archive holds the video first (for an episode, the asked
+      // episode's file), it starts within it. Another file first (a pack's first episode, a sample) gives none.
+      const first = archiveInfo?.files[0]?.name;
+      const wantedFirst = first !== undefined && isVideoFile(first) && (!options.episodePattern || new RegExp(options.episodePattern, 'i').test(first));
+      if (wantedFirst && inspectedHeader) seen.videoLength = videoLengthInArchive(inspectedHeader);
     }
 
     // Sample articles from the selected file
     const segments = fileToCheck.segments;
+
+    // A plain video's length, from its first article, before the samples.
+    if (fileType === 'video' && segments.length > 0) {
+      seen.videoLength = await readPlainVideoLength(segments[0].messageId, providers, pool);
+      if (seen.videoLength !== undefined) log(`Length: ${(seen.videoLength / 60).toFixed(1)} min`);
+    }
 
     if (segments.length === 0) {
       return {
