@@ -30,7 +30,7 @@ import { decompressLZMA1 } from './lzmaDecoder.js';
 import { decompressLZMA2 } from './lzma2Decoder.js';
 import type { ArchiveInfo, UsenetConfig, EncodedHeaderInfo } from './types.js';
 import { read7zNumber, checkFileContentType } from './utils.js';
-import { downloadSegment } from './nntpSegmentDownloader.js';
+import { downloadSegment, ArticleAnswerError } from './nntpSegmentDownloader.js';
 
 // AES-256 coder ID in the 7z coder-chain (4 bytes: 0x06F10701).
 const AES256_CODEC_ID = Buffer.from([0x06, 0xF1, 0x07, 0x01]);
@@ -352,12 +352,21 @@ export async function download7zEndMetadata(
       // Short read (#803): the last article, and the one before it when the end header or the packed header data
       // it points to reach back there. Taken only when it answers: the file list came out, or the archive is
       // locked and there is no password. Anything else goes on to the full read below, whose result it then is.
+      // An article the server would not give (a 430) is not asked for again: the full read stops there, as it
+      // did when it read it last. A read that timed out or lost its connection ends the read with nothing more
+      // sent on that connection: a late answer would be taken for the next article's.
       let shortTail = Buffer.alloc(0);
+      let refused: string | undefined;
       const shortSegments = sortedSegments.slice(-2).reverse();
       for (let i = 0; i < shortSegments.length; i++) {
         try {
           shortTail = Buffer.concat([await fetchSegment(shortSegments[i]), shortTail]);
-        } catch {
+        } catch (err) {
+          if (!(err instanceof ArticleAnswerError)) {
+            socket.destroy();
+            return null;
+          }
+          refused = shortSegments[i].messageId;
           break;
         }
         const reach = endHeaderReach(shortTail, nextHeaderOffset, nextHeaderSize);
@@ -372,6 +381,7 @@ export async function download7zEndMetadata(
       // Full read: the last 25 articles at least (those in hand not read again).
       const chunks: Buffer[] = [];
       for (const seg of tailSegments) {
+        if (seg.messageId === refused) break;
         try {
           chunks.push(await fetchSegment(seg));
         } catch {

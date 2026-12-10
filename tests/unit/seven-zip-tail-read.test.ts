@@ -136,3 +136,58 @@ test('the health check reads a locked 7z with the NZB\'s password from its last 
   assert.deepEqual(state.reads.map((id: string) => id.slice(tag.length + 1, -'@fake'.length)),
     ['Movie.7z-1', 'Movie.7z-2', 'Movie.7z-3', 'Movie.7z-10']);
 });
+
+/** stored-packed-header.7z posted as a set: `Movie.7z.001` in 29 articles, then `Movie.7z.002` in one of 600 bytes
+ *  that holds the whole end header and its packed data. `last`: the last article's id up to its `@`; `short`: an
+ *  article id without the NZB's tag. */
+async function setWithLastArticleOf600() {
+  const data = archiveFixture('stored-packed-header.7z');
+  const posted = await nzbWithNews([
+    { name: 'Movie.7z.001', segs: 29, data: data.subarray(0, data.length - 600) },
+    { name: 'Movie.7z.002', segs: 1, data: data.subarray(data.length - 600) },
+  ]);
+  const tag = posted.url.slice(posted.url.lastIndexOf('/') + 1, -'.nzb'.length);
+  return { ...posted, last: `${tag}-Movie.7z.002-1@`, short: (id: string) => id.slice(tag.length + 1, -'@fake'.length) };
+}
+
+const startHeaderReads = ['Movie.7z.001-1', 'Movie.7z.001-2', 'Movie.7z.001-3'];
+
+test('the health check blocks a 7z whose last article answers 430 once, as before #803: the last 25 up to it, it not asked again', async () => {
+  const { url, provider, state, news, last, short } = await setWithLastArticleOf600();
+  news.body(last, '430 no such article', 1);
+  const result = await performHealthCheck(url, [provider], 'test-agent', { archiveInspection: true, sampleCount: 3 });
+  assert.equal(result.status, 'blocked');
+  assert.equal(result.message, 'Archive header unreadable');
+  assert.deepEqual(state.reads.map(short), [...startHeaderReads, 'Movie.7z.002-1', ...range(6, 29).map(i => `Movie.7z.001-${i}`)]);
+});
+
+test('the health check blocks a 7z whose connection drops on its last article, and reads nothing more', async () => {
+  const { url, provider, state, news, last, short } = await setWithLastArticleOf600();
+  news.drop(last, 1);
+  const result = await performHealthCheck(url, [provider], 'test-agent', { archiveInspection: true, sampleCount: 3 });
+  assert.equal(result.status, 'blocked');
+  assert.equal(result.message, 'Archive header unreadable');
+  assert.deepEqual(state.drops.map((d: { id: string }) => short(d.id)), ['Movie.7z.002-1']);
+  assert.deepEqual(state.reads.map(short), startHeaderReads);
+});
+
+test('the health check blocks a 7z whose last article is not answered in 30 s, and asks that connection nothing more', async t => {
+  const { url, provider, state, news, last, short } = await setWithLastArticleOf600();
+  news.body(last, 'no answer', 1);
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  try {
+    const checked = performHealthCheck(url, [provider], 'test-agent', { archiveInspection: true, sampleCount: 3 });
+    const askedLast = () => state.asks.find((a: { id: string }) => a.id.startsWith(last));
+    for (let i = 0; i < 10_000 && !askedLast(); i++) await new Promise(r => setImmediate(r));
+    const ask = askedLast();
+    assert.ok(ask, 'the last article is asked for');
+    t.mock.timers.tick(30_000); // the wait for an answer runs out
+    const result = await checked;
+    assert.equal(result.status, 'blocked');
+    assert.equal(result.message, 'Archive header unreadable');
+    assert.deepEqual(state.asks.filter((a: { conn: number; seq: number }) => a.conn === ask.conn && a.seq > ask.seq).map((a: { id: string }) => short(a.id)), []);
+    assert.deepEqual(state.reads.map(short), [...startHeaderReads, 'Movie.7z.002-1']);
+  } finally {
+    t.mock.timers.reset();
+  }
+});
