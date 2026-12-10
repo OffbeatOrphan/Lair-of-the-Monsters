@@ -46,8 +46,10 @@ def kept_times():
                 rows += [dict(zip(kf_results.FIELDS, line.rstrip('\n').split('\t'))) for line in f if line.strip()]
         except OSError:
             continue
-    # A split's whole holds its halves' output, kept as their own results too.
-    rows = [r for r in rows if r.get('command', '').startswith('npm run test:integration') and r.get('where') != 'split']
+    # A split's whole (where split, or split-there: both halves on the test machine) holds its halves' output, kept as
+    # their own results too.
+    rows = [r for r in rows if r.get('command', '').startswith('npm run test:integration')
+            and r.get('where') not in ('split', 'split-there')]
     times = {}
     for row in sorted(rows, key=lambda r: r['start'], reverse=True)[:KEPT_RUNS]:
         try:

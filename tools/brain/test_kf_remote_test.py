@@ -20,6 +20,11 @@ while [ $# -gt 0 ]; do case $1 in -*) [ ${#1} -eq 2 ] && shift; shift;; *@*) shi
 cmd="$*"; cmd=${cmd//\\/home\\/brain\\//$KF_TEST_VM/}
 unset KF_RUN_LABEL  # ssh sends none of the caller's settings
 echo "$cmd" | head -c 200 >> "$KF_TEST_VM/ssh-asked"; echo >> "$KF_TEST_VM/ssh-asked"
+# $VM/push-refused holds n: the next n pushes are refused, as the VM's git refuses one of two pushes of a commit at once.
+n=$(cat "$KF_TEST_VM/push-refused" 2>/dev/null || echo 0)
+if [[ $cmd == git-receive-pack* ]] && [ "$n" -gt 0 ]; then
+  echo $((n-1)) > "$KF_TEST_VM/push-refused"; echo "error: unable to migrate objects to permanent storage" >&2; exit 1
+fi
 [ -s "$KF_TEST_VM/ssh-slow" ] && sleep "$(cat "$KF_TEST_VM/ssh-slow")"
 cd "$KF_TEST_VM" && HOME=$KF_TEST_VM exec bash -c "$cmd"
 '''
@@ -263,6 +268,18 @@ class RemoteTest(StandInVM):
         self.assertEqual((run.returncode, run.stdout), (0, 'two\n'), run.stderr)
         self.assertEqual(subprocess.run(['git', '--git-dir', f'{self.vm}/kf.git', 'for-each-ref', '--format=%(refname)',
                                          'refs/runs'], env=self.env, capture_output=True, text=True).stdout, '')
+
+    def test_a_refused_push_is_sent_again(self):
+        """Both halves of a split sent at once (#826): the VM's git may refuse one of two pushes of the same commit (it
+        failed to store the same pack the other push stored); sent again, the commit is there."""
+        self.write('vm/push-refused', '2')
+        run = self.run_there('cat app.txt')
+        self.assertEqual((run.returncode, run.stdout), (0, 'one\n'), run.stderr)
+        with self.subTest('refused each time: it could not be sent'):
+            self.write('vm/push-refused', '9')
+            run = self.run_there('cat app.txt')
+            self.assertEqual(run.returncode, 75, run.stderr)
+            self.assertIn('could not send', run.stderr)
 
     def started(self, command, **env):
         """A run started in the background, as another caller's; its process."""
