@@ -2,6 +2,7 @@
 import contextlib
 import io
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -245,11 +246,58 @@ class TakenTest(LairCase):
         self.assertIn('npm run check runs here: what it reads is not known', said)
         self.assertIn(f'npm run test:a4 runs here: no pass of it is kept for the Lair\'s {lair[:7]}', said)
 
+    def test_the_integration_suites_take_a_pass_of_the_same_app_suites_and_fixtures_and_run_when_one_differs(self):
+        cleancopy.TESTS = ('test:integration',)
+        cleancopy.EDITS += (('tests/fixtures/release-rule/README.md', 'shared ', ''),)  # a fixture the suites do not read
+        lair = self.lair_files({'ui/src/b.tsx': 'b', 'ui/package-lock.json': '{}', 'tests/integration/try-it.mjs': 'ok',
+                                'tests/fixtures/nzbs/n.nzb': 'n', 'tests/fixtures/release-rule/README.md': 'The shared table.\n'})
+        self.passed(lair, 'test:integration')
+        code, said = self.clean_test()
+        self.assertEqual((code, self.ran), (0, []), said)
+        self.assertIn(f"npm run test:integration passed on {lair[:7]}", said)
+        for edit in (('ui/src/b.tsx', 'b', 'c'), ('ui/package-lock.json', '{}', '{ }'), ('tests/integration/try-it.mjs', 'ok', 'no'),
+                     ('tests/fixtures/nzbs/n.nzb', 'n', 'm')):
+            with self.subTest(edit[0]):
+                cleancopy.EDITS = cleancopy.EDITS[:4] + (edit,)
+                self.passed(self.in_lair('rev-parse', 'HEAD').strip(), 'test:integration')
+                self.ran = []
+                code, said = self.clean_test()
+                self.assertEqual(self.ran[-1], [cleancopy.SUITE_LOCK, 'npm run test:integration'], said)
+                self.assertIn(f'npm run test:integration runs here: {edit[0]} is not the same as at the Lair', said)
+
     def test_a_failed_test_fails_the_clean_test(self):
         self.enterContext(mock.patch.object(cleancopy, 'run', lambda argv, folder: 3 if 'test:a4' in argv[-1] else 0))
         code, said = self.clean_test()
         self.assertEqual(code, 1)
         self.assertIn('npm run test:a4 failed (exit 3)', said)
+
+
+class ReadsTest(unittest.TestCase):
+    """#824: READS names every file of the repo that a test's runner copies into its sandbox, so a copy whose files differ
+    there runs the test. A new line in a runner that copies one more thing fails here until READS names it."""
+
+    BUILT = {'dist': ('src/', 'tsconfig.json'), 'node_modules': ('package-lock.json',), 'ui/dist': ('ui/',)}  # made from these
+
+    def test_every_file_a_runner_copies_is_named_in_reads(self):
+        fixtures = os.listdir(os.path.join(cleancopy.REPO, 'tests', 'fixtures'))
+        for test, folder in (('test:a4', 'tests/a4'), ('test:integration', 'tests/integration')):
+            with self.subTest(test):
+                self.assertIn(test, cleancopy.READS)
+                paths, _ = cleancopy.READS[test]
+                text = ''
+                for name in ('run-ci.sh', 'in-namespace.sh'):
+                    with open(os.path.join(cleancopy.REPO, folder, name)) as f:
+                        text += f.read()
+                read = {f'{folder}/run-ci.sh'}
+                for path in re.findall(r'ROOT"?/([\w./*-]+)', text):
+                    if path.endswith('/') or path.endswith('-results.json'):  # a name in a variable (the words below); what it writes
+                        continue
+                    path = path.partition('*')[0]
+                    made = [k for k in self.BUILT if path == k or path.startswith(k + '/')]
+                    read.update(self.BUILT[made[0]] if made else (path,))
+                read.update(f'tests/fixtures/{name}/' for name in fixtures if re.search(rf'(?<![\w/-]){re.escape(name)}(?![\w-])', text))
+                missing = [p for p in sorted(read) if p != 'package.json' and not cleancopy.listed(p, paths) and not cleancopy.listed(p.rstrip('/') + '/', paths)]
+                self.assertEqual(missing, [])
 
 
 class ListsTest(unittest.TestCase):

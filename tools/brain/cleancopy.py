@@ -98,6 +98,13 @@ READS = {
     # run-ci.sh, in-namespace.sh and the scenarios; dist, which build makes from src with tsconfig.json; node_modules, which
     # npm ci makes from package-lock.json; ui/public and package.json, copied into the sandbox; the hashes of src and ui/src
     'test:a4': (('tests/a4/', 'src/', 'ui/src/', 'ui/public/', 'tsconfig.json', 'package-lock.json'), ('build', 'test:a4')),
+    # run-ci.sh, in-namespace.sh, the suites and their worlds; the fixture folders in-namespace.sh copies (not the others, whose
+    # READMEs the copy edits); tests/a4's isolation probe; dist and node_modules as above; ui/dist, which build:ui makes from ui/
+    # with its own package files. The suites run as nobody in the sandbox, which cannot read the folder (test_cleancopy.py's
+    # ReadsTest holds this list to what the runners copy).
+    'test:integration': (('tests/integration/', 'tests/a4/', *(f'tests/fixtures/{name}/' for name in
+                                                              ('archives', 'cinemeta', 'nzbs', 'tmdb', 'anilist', 'anime-lists', 'tvdb')),
+                          'src/', 'ui/', 'tsconfig.json', 'package-lock.json'), ('build', 'build:ui', 'test:integration')),
 }
 
 
