@@ -7,6 +7,15 @@ The app is **Codename: Kaiju**. **KaijuFlow** is its old name: the same app. Thi
 - Never use broad `pkill` or `killall` patterns. Kill only PIDs you started yourself, because other agents run in parallel on the same machines.
 - Never trace or test scripts against the real home folder or real test slots. Use stand-ins or temp directories.
 
+## Communication
+
+### Status and instructions
+
+- Before you list anything as 'waiting on the user', check it against the current conversation and GitHub state. Lead or handoff notes may be stale.
+- When the user gives a placement or style rule, apply it to ALL variants unless they name specific ones. If you're unsure of the scope, ask.
+- Explain jargon in plain words the first time you use it (e.g. 'red test = a test written to fail before the fix').
+- Follow the stated order of tickets. Don't reorder them without asking.
+
 ## Agent skills
 
 ### Where things stand
