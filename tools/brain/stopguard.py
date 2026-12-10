@@ -62,7 +62,15 @@ REFUSE = ("This could stop another session's program as well as your own: an age
           'own session started (#822). Stop your own run by its PID (`kill <pid>` of a process your session started, `kill %1`, '
           '`kill $!`) or by its background task; for anything else, ask the owner.')
 
-BY_NAME = {'pkill', 'killall', 'killall5', 'skill', 'snice', 'xkill'}  # each stops whatever its name or pattern matches
+BY_NAME = {'pkill', 'killall', 'killall5', 'skill', 'snice', 'xkill', 'kill-port', 'fkill'}  # each stops whatever its name, pattern or port matches
+# Programs that run the command named after their own options (`nsenter -t 1 -m <cmd>`, `sshpass -p x ssh ...`): every word
+# that names a command judged here is judged as the command, whatever options come before it.
+RUN_ANOTHER = {'nsenter', 'runuser', 'pkexec', 'chroot', 'flatpak-spawn', 'sshpass', 'firejail', 'bwrap', 'schroot', 'su', 'sg',
+               'cgexec', 'numactl', 'catchsegv', 'valgrind', 'faketime', 'proxychains', 'proxychains4', 'torsocks', 'ltrace'}
+TEXT_RUNNERS = {'su', 'runuser', 'sg'}  # and a command line given with `-c` (sg's: its second word too)
+# Programs that run a package's command or a program (`npx tsx -e ...`, `uv run python -c ...`): such a word is judged unless
+# it is an option's value (`npm test -- --grep kill`).
+RUNNERS = {'uv', 'uvx', 'npx', 'npm', 'pnpm', 'pnpx', 'yarn', 'bunx', 'poetry', 'pipx', 'pdm', 'hatch', 'rye', 'corepack'}
 KILL_LISTS = {'-l', '-L', '--list', '--table'}  # `kill -l`: the signals, nothing stopped
 FED = {'xargs', 'parallel', 'find'}  # wrappers that give the command words only known when it runs (stdin, a file found)
 # What only the shell that runs the kill has, so is always its own: a job (`%1`, `%%`, `%vim`), the last background job, itself.
@@ -82,6 +90,7 @@ HERDR_CLOSES = {('pane', 'close'), ('tab', 'close'), ('agent', 'send-keys'), ('p
 HERDR_ALL = {('workspace', 'close'), ('session', 'stop'), ('session', 'delete'), ('server', 'stop')}  # every session's panes
 RECORDS = '~/kaijuflow-notes/agents'  # kf_agent_record.py's folder, written out: a guard that cannot start lets every command through
 SECONDS = 5  # for one answer of herdr; the guard has 20 in all
+REMOTES = {'ssh', 'autossh', 'rsh', 'mosh', 'kf-remote-test'}  # what they run is run on another machine
 SSH_VALUES = set('-B -b -c -D -E -e -F -I -i -J -L -l -m -O -o -p -Q -R -S -W -w'.split())  # ssh's options that take a value
 # A program given its code on the line (`python3 -c`, `node -e`, `perl -e`, `php -r`, `pwsh -c`): the option before the code.
 CODE_OPTIONS = {'-c', '-e', '-E', '--eval', '-p', '--print', '-r', '-Command'}
@@ -219,14 +228,16 @@ class Stop:
         words = [self.app.expand(appguard.unquote(w)) for w in without_redirects(head)]
         if head and appguard.BLIND.search(head[0]) and STOP_WORD.search(whole):
             return REFUSE  # a command only known when it runs, on a line that may stop something
-        fed = bool(FED & {os.path.basename(w) for w in wrappers})
-        if fed and any(STOP_WORD.fullmatch(os.path.basename(appguard.unquote(w))) for w in written):
-            return REFUSE  # `xargs [options] kill`: the PIDs come when it runs, whatever options the guard misreads
+        heredocs = [h.body for h in command.heredocs]
+        for at in hidden(wrappers):  # `time -p pkill x`: a stop a wrapper's option the guard misreads would hide
+            refused = self.words([self.app.expand(appguard.unquote(w)) for w in without_redirects(written[at:])], cwd, whole, heredocs)
+            if refused:
+                return refused
         for text in [w for w in wrappers if spaced(w)] + ([' '.join(words)] if words and spaced(words[0]) else []):
             refused = self.line(text, cwd, whole)  # `env -S '<cmd>'`, `eval '<cmd>'`, `kf-suite-lock "<cmd>"`, `watch '<cmd>'`
             if refused:
                 return refused
-        return self.words(words, cwd, whole, [h.body for h in command.heredocs])
+        return self.words(words, cwd, whole, heredocs)
 
     def line(self, text, cwd, around, own=None):
         """The sentence that refuses the command line `text`, which stands in the lines `around`, or None. `own`: another
@@ -241,6 +252,21 @@ class Stop:
     def words(self, words, cwd, whole, heredocs):
         """Judges a command from the word it runs, its wrappers gone; `heredocs`: the text of those it reads."""
         name = os.path.basename(words[0]) if words else ''
+        if name in RUN_ANOTHER or name in RUNNERS:
+            for at in range(1, len(words)):
+                if judged(words[at]) and not (name in RUNNERS and words[at - 1].startswith('-') and words[at - 1] != '--'):
+                    refused = self.words(words[at:], cwd, whole, heredocs)
+                    if refused:
+                        return refused
+            if name in TEXT_RUNNERS:
+                given = [w for o, w in zip(words, words[1:]) if re.fullmatch(r'-[a-zA-Z]*c|--(?:session-)?command', o)]
+                given += [w.partition('=')[2] for w in words if w.startswith(('--command=', '--session-command='))]
+                given += [w for w in words[2:] if not w.startswith('-')] if name == 'sg' else []
+                for text in given:
+                    refused = self.line(text, cwd, whole)
+                    if refused:
+                        return refused
+            return None
         if name in appguard.SHELLS:
             kind, given = appguard.shell_input([name, *words[1:]])
             if kind == 'text' and given:
@@ -248,7 +274,7 @@ class Stop:
             if kind == 'stdin' and not heredocs and STOP_WORD.search(whole):
                 return REFUSE  # what it runs comes from a pipe or a here-string on a line that may stop something
             return None
-        if name in ('ssh', 'kf-remote-test'):
+        if name in REMOTES:
             return self.remote(name, words[1:], cwd, whole, heredocs)
         if re.sub(r'[\d.]+$', '', name) in appguard.PROGRAMS:
             code = [w for o, w in zip(words, words[1:]) if o in CODE_OPTIONS] + heredocs
@@ -279,12 +305,22 @@ class Stop:
         if name == 'kf-remote-test':
             texts = [' '.join(args[args.index('--') + 1:])] if '--' in args else []
         else:
-            i = 0
-            while i < len(args) and args[i].startswith('-'):
-                if re.fullmatch(r'-O(?:exit|stop)', args[i]) or args[i] == '-O' and args[i + 1:i + 2] in (['exit'], ['stop']):
-                    return REFUSE  # ends the shared connection under every command that uses it
-                i += 2 if args[i] in SSH_VALUES else 1
-            rest = args[i + 1:]  # after the host
+            host, rest, ended, i = None, [], False, 0
+            while i < len(args):  # ssh reads its options after the host too, until a `--` (ssh.c: `goto again`)
+                arg = args[i]
+                if not ended and arg == '--':
+                    ended, i = True, i + 1
+                elif not ended and re.match(r'-.', arg):
+                    value, i = ssh_value(name, arg, args[i + 1:i + 2]), i + 1
+                    if value is not None and value[1]:
+                        i += 1  # the value is the next word
+                    if value is not None and value[0] == '-O' and value[2] in ('exit', 'stop'):
+                        return REFUSE  # ends the shared connection under every command that uses it
+                elif host is None:
+                    host, i = arg, i + 1
+                else:
+                    rest = args[i:]
+                    break
             texts = [' '.join(rest)] if rest else heredocs
             if not rest and not heredocs and STOP_WORD.search(whole):
                 return REFUSE  # a shell there fed from a pipe, on a line that may stop something
@@ -372,6 +408,43 @@ def claude_process(pid, proc='/proc'):
         if name == 'claude' or os.path.basename(exe) == 'claude' or re.search(r'/claude/versions/[^/]+$', exe):
             return pid
         pid = Own(proc=proc).parent(pid)
+    return None
+
+
+JUDGED = {'kill', 'fuser', 'systemctl', 'herdr', 'loginctl', 'init', 'trap', *REMOTES}  # with BY_NAME and the sets above
+
+
+def judged(word):
+    """Whether `word` names a command this part judges: a stop, a shell, a program given its code, one that runs another."""
+    name = os.path.basename(word)
+    return bool(name in BY_NAME or name in JUDGED or name in EVERYTHING or name in appguard.SHELLS or name in RUN_ANOTHER
+                or name in RUNNERS or re.sub(r'[\d.]+$', '', name) in appguard.PROGRAMS)
+
+
+def hidden(wrappers):
+    """Where in the wrapper words before a command (as given) one names a command judged here: a wrapper's option the guard
+    reads as taking a value would hide it. Not find's own words (`-name kill`), nor a signal's name (`timeout -s kill`)."""
+    out, finding = [], False
+    for at, word in enumerate(wrappers):
+        if os.path.basename(word) == 'command' and wrappers[at + 1:at + 2] in (['-v'], ['-V']):
+            break  # `command -v pkill` only says where it is
+        if os.path.basename(word) == 'find':
+            finding = True
+        elif word in ('-exec', '-execdir', '-ok', '-okdir'):
+            finding = False
+        elif at and not finding and judged(word) and wrappers[at - 1] not in ('-s', '--signal'):
+            out.append(at)
+    return out
+
+
+def ssh_value(name, option, after):
+    """The value an ssh option (`name`: ssh, autossh, rsh or mosh) takes, as getopt reads it: (the option that takes it, whether
+    it is the next word, the value), or None when it takes none (`-tt`, `--ssh=...`)."""
+    if option.startswith('--'):
+        return None
+    for at, letter in enumerate(option[1:], 2):
+        if '-' + letter in SSH_VALUES or name == 'autossh' and letter == 'M':
+            return ('-' + letter, True, (after or [''])[0]) if at == len(option) else ('-' + letter, False, option[at:])
     return None
 
 

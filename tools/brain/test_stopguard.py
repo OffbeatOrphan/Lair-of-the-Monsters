@@ -69,6 +69,33 @@ class ByNameTest(StopCase):
                            'bash <<EOF\npkill node\nEOF', "bash <<< 'pkill node'", "echo 'pkill node' | bash",
                            "echo 'pkill node' | sh -s", "flock /tmp/x.lock pkill node", "$(echo pkill) node")
 
+    def test_a_wrappers_flag_never_hides_the_stop_after_it(self):
+        # each flag here takes no value, though another wrapper's same letter does (`sudo -p <prompt>`, `nice -n <n>`)
+        self.assertRefused("time -p pkill -f 'kf-suite-lock npm run check'", 'setsid -f pkill -f kf-suite-lock', 'setsid -w pkill x',
+                           'setsid -c kill 1', 'strace -f killall node', 'sudo -E pkill x', 'sudo -n pkill -f kf-suite-lock',
+                           'sudo -n shutdown now', 'sudo -k kill 1', 'doas -n kill 1', 'ionice -t pkill x', 'unshare -r pkill x',
+                           'unshare -u pkill node', 'systemd-run --user pkill -f kf-merge', 'systemd-run --user -t pkill x',
+                           'systemd-run --user -P kill 1', 'systemd-run --user systemctl --user stop kf-merge.service', 'watch -t pkill x',
+                           'watch -p kill 1', 'command -p kill 1', 'command -p pkill node', 'exec -c kill 1', 'time -p kill 1',
+                           'ionice -t systemctl --user stop kf-merge', "time -p bash -c 'pkill x'", "setsid -f python3 -c 'import os; os.kill(1, 9)'")
+
+    def test_a_wrapper_that_takes_no_value_still_lets_its_command_pass(self):
+        self.assertPasses('setsid -f sleep 9', 'time -p ls', 'sudo -n true', 'systemd-run --user -t ls', 'timeout -s KILL 5 sleep 1',
+                          'timeout -k 5 9 sleep 1', 'nice -n 5 ls')
+
+    def test_programs_that_run_another_command_are_read_too(self):
+        self.assertRefused('nsenter -t 1 -m pkill x', 'runuser -u brain -- pkill x', "runuser -l brain -c 'pkill x'", "su -c 'pkill x'",
+                           "su brain -c 'killall node'", "su --command='pkill x' brain", "sg docker -c 'pkill x'", "sg docker 'pkill x'",
+                           'pkexec pkill x', 'chroot / pkill x', 'flatpak-spawn --host pkill x', 'sshpass -p x ssh vm pkill node',
+                           "uv run python -c 'import os; os.kill(1, 9)'", "npx tsx -e 'process.kill(1)'",
+                           "npm exec -- node -e 'process.kill(1)'", 'uv run pkill x', 'npx kill-port 3000')
+        self.assertPasses('uv run python -I tools/brain/kf_pretest.py', 'npx tsx --test tests/unit/x.test.ts', 'npm run check:brain',
+                          "su -c 'ls' brain", 'nsenter -t 1 -m ls')
+
+    def test_a_function_bodys_stop_is_judged_whatever_way_the_function_is_written(self):
+        self.assertRefused('function f { pkill node; }; f', 'function f { kill 1; }; f', 'function f() { pkill node; }',
+                           'function f\n{\npkill node\n}')
+
     def test_reading_processes_passes(self):
         self.assertPasses('ps aux', 'ps -ef | grep kf-suite-lock', 'pgrep -f kf-suite-lock', 'pgrep -a node', 'top -bn1',
                           'htop --version', 'pstree -p', 'pidof node', 'cat /proc/1/stat', 'grep -n pkill tools/brain/guard.py',
@@ -246,6 +273,14 @@ class RemoteTest(StopCase):
                            "ssh vm 'sudo reboot'", "echo 'pkill node' | timeout 5 bash -c 'bash -s'",
                            f'kf-remote-test origin/main -- kill {pid}', 'kf-remote-test --if-free HEAD -- pkill -f vitest',
                            "tools/brain/kf-remote-test HEAD -- 'npm test; killall node'", 'ssh -O exit vm', 'ssh -O stop vm')
+
+    def test_sshs_options_after_the_host_never_hide_the_command(self):
+        # OpenSSH reads options after the host too, until a `--` (ssh.c: `goto again`)
+        self.assertRefused('ssh vm -t pkill x', 'ssh vm -tt pkill node', 'ssh vm -- pkill x', "ssh vm -p 22 'pkill -f x'",
+                           "ssh vm -tt -- 'kill 1234'", 'ssh vm -o BatchMode=yes pkill x', 'ssh vm -O exit', 'ssh vm -Ostop',
+                           'autossh -M 0 vm pkill x', 'autossh -M 0 -f vm pkill x', "rsh vm 'pkill x'", 'mosh vm -- pkill x',
+                           "mosh --ssh='ssh -p 22' vm pkill x")
+        self.assertPasses('ssh vm -t uptime', 'ssh vm -- ls -t', "ssh vm -p 22 'ps aux'", 'ssh vm -O check', 'mosh vm -- uptime')
 
     def test_reading_or_running_there_passes(self):
         self.assertPasses("ssh vm 'ps aux | grep vitest'", 'ssh vm pgrep -a node', 'kf-remote-test origin/main -- npm run check',
