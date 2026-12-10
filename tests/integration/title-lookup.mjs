@@ -746,7 +746,22 @@ const scenarios = [
       assert.deepEqual(other.other_names.filter(n => n.ask === 'asked').map(n => [n.name, n.from]),
         [['Kaiju Probinsyano', 'tmdb-original'], [native, 'native']], JSON.stringify(other.other_names));
       assert.equal(namesAsked(brothers.result.names)[0], 'Codename Kaiju Brothers', JSON.stringify(brothers.result.names));
-      return { names: result.names, marks, squid: squid.names, brothers: brothers.result.names };
+      // The cap of 3 with TVDB's native name in the pool: TMDB gives "Kaiju Province Man" twice, and once each two
+      // names shorter than the native name and the native name itself. Given by TVDB too, the native name counts twice and
+      // ranks after "Kaiju Province Man" (as often, shorter); the names given once are only proof, in TMDB's order (as
+      // long). No fourth name is asked.
+      const kin = 'tt0852002', kinNative = "CK's Kaiju Kinfolk Tales";
+      w.cinemeta.addShow(kin, { name: 'Codename Kaiju Kin', year: '2026', episodes });
+      w.tvdb.addShow(kin, 'Codename Kaiju Kin', episodes, { name: kinNative, language: 'tgl' });
+      w.tmdb.addShow(kin, { like: id, id: 990853, name: 'Codename Kaiju Kin', original: 'Kaiju Kinsfolk', firstAired: '2026-07-01',
+        alternatives: ['Kaiju Province Man', 'Kaiju Province Man', 'Kaiju Lads', 'Kaiju Clan', kinNative] });
+      const capped = await withSearchLines(w, () => asked(w, 'series', `${kin}:1:2`));
+      const kinNames = capped.search.find(l => l.other_names)?.other_names ?? [];
+      assert.deepEqual(kinNames.filter(n => n.ask === 'asked').map(n => n.name), ['Kaiju Kinsfolk', 'Kaiju Province Man', kinNative], JSON.stringify(kinNames));
+      assert.deepEqual(kinNames.filter(n => n.ask === 'proof').map(n => n.name), ['Kaiju Lads', 'Kaiju Clan'], JSON.stringify(kinNames));
+      assert.deepEqual(namesAsked(capped.result.names), ['Codename Kaiju Kin', 'Kaiju Kinsfolk', 'Kaiju Province Man', 'CKs Kaiju Kinfolk Tales'],
+        `the main name and exactly 3 others: ${JSON.stringify(capped.result.names)}`);
+      return { names: result.names, marks, squid: squid.names, brothers: brothers.result.names, capped: capped.result.names };
     })),
   },
   {
