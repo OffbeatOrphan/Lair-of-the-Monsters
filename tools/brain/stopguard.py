@@ -82,6 +82,7 @@ Known limits (a guardrail against slips, not a sandbox); what cannot be judged f
 
     python3 -I -m unittest discover -s tools/brain -p 'test_stopguard.py'
 """
+import functools
 import json
 import os
 import re
@@ -319,6 +320,7 @@ class Stop:
     def __init__(self, app, own, around='', asks=None):
         """`around`: the lines a command line judged here stands in (`echo 'x' | ssh vm bash`: what that bash reads)."""
         self.app, self.own, self.around = app, own, around
+        self.strings = []  # the here-strings of the command being judged
         self.asks = [] if asks is None else asks  # the commands that need the owner's yes (containers, terminal sessions)
 
     def refusal(self, command, cwd):
@@ -333,7 +335,8 @@ class Stop:
         words = [self.app.expand(appguard.unquote(w), unknown) for w in without_redirects(head)]
         if head and appguard.BLIND.search(head[0]) and may_stop(whole):
             return REFUSE  # a command only known when it runs, on a line that may stop something
-        heredocs = [h.body for h in command.heredocs] + here_strings(written)  # what it reads on stdin, as written
+        self.strings = here_strings(written)  # its here-strings: a heredoc's body guard.py judges itself
+        heredocs = [h.body for h in command.heredocs] + self.strings  # what it reads on stdin, as written
         if any(os.path.basename(self.app.expand(to)) in KILL_FILES for to in written_to(written)):
             return REFUSE  # `echo 1 > .../cgroup.kill`: every process in that cgroup
         for at in hidden(wrappers):  # `time -p pkill x`: a stop a wrapper's option the guard misreads would hide
@@ -381,7 +384,7 @@ class Stop:
             kind = 'stdin' if kind == 'file' and given in STDIN_FILES else kind
             if kind == 'text' and given:
                 return self.line(given, cwd, whole)
-            for text in heredocs if kind == 'stdin' else []:
+            for text in self.strings if kind == 'stdin' else []:
                 refused = self.line(text, cwd, whole)
                 if refused:
                     return refused
@@ -618,6 +621,7 @@ REBINDS = [re.compile(p) for p in (
 REBINDS_ALL = re.compile(r'\b(?:read|mapfile|readarray|let)\b([^;|&\n]*)|\(\((.*?)\)\)', re.S)  # every name in their words
 
 
+@functools.lru_cache(maxsize=256)
 def rebound(text):
     """The names the line `text` sets in a way other than `name=value`, to what is only known when it runs: `for pid in`,
     `read pid`, `mapfile`, `getopts`, `printf -v`, `let`, `(( ))`, `${pid:=x}`, a name reference."""
