@@ -56,9 +56,10 @@ def repair(text):
 
 
 def _fold(text):
-    """Text as lower-case ASCII, as it stands: special letters to plain ones, accents off, apostrophes gone, `&` as `and`."""
+    """Text as lower-case ASCII, as it stands: special letters to plain ones, accents off, apostrophes gone, `&` as `and`.
+    Lower case again after the decomposition, which gives some characters upper-case letters (™ as TM, № as No)."""
     text = ''.join(LETTERS.get(c, c) for c in text.lower())
-    text = unicodedata.normalize('NFKD', text).encode('ascii', 'ignore').decode()
+    text = unicodedata.normalize('NFKD', text).encode('ascii', 'ignore').decode().lower()
     return re.sub(r"['`]", '', text).replace('&', ' and ')
 
 

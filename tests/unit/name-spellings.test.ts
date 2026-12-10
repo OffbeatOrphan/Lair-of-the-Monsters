@@ -43,6 +43,10 @@ test('a title whose name is in another script does not fit by its mis-decoded sp
   assert.equal(strictMatch('Uuo.2019.1080p.WEB', { type: 'movie', name: 'Heart', otherNames: ['قلب'], year: '2019' }).ok, false);
 });
 
+test('a name whose characters decompose to upper-case letters reads as on main: Room № 9 is Room No 9', () => {
+  assert.equal(strictMatch('Room.No.9.2020.1080p.WEB', { type: 'movie', name: 'Room № 9', year: '2020' }).ok, true);
+});
+
 test('the full check\'s name and its mis-decodings', () => {
   assert.deepEqual(spellings('Kuruluş Osman'), ['kurulus osman', 'kuruluay osman', 'kurulua osman']);
 });

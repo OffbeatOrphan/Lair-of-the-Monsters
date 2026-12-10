@@ -69,7 +69,8 @@ export function repair(text: string): string {
 /** Text as lower-case ASCII, as it stands: special letters to plain ones, accents off, apostrophes gone, `&` as `and`. */
 function fold(text: string): string {
   const lower = [...text.toLowerCase()].map(c => LETTERS[c] ?? c).join('');
-  return lower.normalize('NFKD').replace(/[^\x00-\x7f]/g, '').replace(/['`]/g, '').replace(/&/g, ' and ');
+  // lower case again after the decomposition, which gives some characters upper-case letters (™ as TM, № as No)
+  return lower.normalize('NFKD').replace(/[^\x00-\x7f]/g, '').toLowerCase().replace(/['`]/g, '').replace(/&/g, ' and ');
 }
 
 /** The name as its UTF-8 bytes read as Windows-1252 (cp1252) or Latin-1: `Kuruluş` -> `KuruluÅŸ`. */

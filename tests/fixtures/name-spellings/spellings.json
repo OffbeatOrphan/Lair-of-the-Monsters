@@ -19,5 +19,8 @@
 {"name": "שטיסל", "spellings": [""], "plain": [""]},
 {"name": "قلب", "spellings": [""], "plain": [""]},
 {"name": "Ёлки 2 (Yolki 2)", "spellings": [" 2 (yolki 2)"], "plain": [" 2 (yolki 2)"]},
-{"name": "東京物語", "spellings": [""], "plain": [""]}
+{"name": "東京物語", "spellings": [""], "plain": [""]},
+{"name": "Room № 9", "spellings": ["room no 9", "room a 9"], "plain": ["room no 9"]},
+{"name": "Hoří, má panenko", "spellings": ["hori, ma panenko", "hoatma, ma panenko", "hoaa, ma panenko"], "plain": ["hori, ma panenko"]},
+{"name": "L’été", "spellings": ["lete", "latmata", "laata"], "plain": ["lete"]}
 ]
