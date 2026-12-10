@@ -16,6 +16,7 @@ from test_guard import GuardCase
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SCRIPT = os.path.join(HERE, 'askallow.py')  # the window's program, in this repo
+PLACE = ownerallow.PLACE  # as written, before a test puts it in a temporary folder (in a temporary HOME here too)
 WINDOW = 4242  # the window's process on the made-up /proc
 STARTED = 987654  # its start, in clock ticks since boot (stat's 22nd field)
 
@@ -239,7 +240,7 @@ class AgentsCannotWriteItTest(AllowCase):
 
     def setUp(self):
         super().setUp()
-        self.real = unittest.mock.patch.object(ownerallow, 'PLACE', ownerallow.PLACE_AS_WRITTEN)  # the place as agents would name it
+        self.real = unittest.mock.patch.object(ownerallow, 'PLACE', PLACE)  # the place as agents would name it
         self.real.start()
         self.addCleanup(self.real.stop)
 
@@ -261,6 +262,28 @@ class AgentsCannotWriteItTest(AllowCase):
                         "python3 -I -m unittest discover -s tools/brain -p 'test_askallow.py'"):
             with self.subTest(command=command):
                 self.assertIsNone(self.bash(command))
+
+    def test_as_the_shell_reads_quotes_braces_and_globs(self):
+        """Review of the Allow window, finding 2: each of these passed."""
+        os.makedirs(ownerallow.place('allowed'))
+        self.assertRefusedHere("printf '{}' > ~/.local/share/kf-run/owner-allow?d/allowed/z.json",
+                               "printf '{}' > ~/.local/share/kf-run/owner-allowe''d/allowed/z.json",
+                               'cd ~/.local/share/kf-run && mkdir -p owner-allowe"d"/allowed',
+                               "touch ~/.local/share/kf-run/owner-allow{e,}d/allowed/z.json",
+                               "touch ~/.local/share/kf-run/own[e]r-allowed/allowed/z.json",
+                               'touch ~/.local/share/kf-run/*/allowed/z.json', 'touch "$HOME"/.local/share/kf-*/o*/allowed/z.json',
+                               "setsid -f python3 /tmp/x/askallow.p''y window r1", "setsid -f python3 /tmp/x/askallow.py 'win'dow r1",
+                               'setsid -f python3 /tmp/x/askallow.p? window r1', 'python3 -I /tmp/x/askallow.py win\\dow r1')
+        for command in ('ls ~/.local/share/kf-run/*.log', 'ls *', "python3 -I -m unittest discover -s tools/brain -p 'test_*.py'",
+                        'rm -f /tmp/x/*.json'):
+            with self.subTest(command=command):
+                self.assertIsNone(self.bash(command))
+
+    def test_the_place_is_named_by_its_own_setting(self):
+        """Review of the Allow window, standards finding 3: a renamed place is still refused."""
+        renamed = os.path.join(os.path.dirname(ownerallow.PLACE), 'owner-allows')
+        with unittest.mock.patch.object(ownerallow, 'PLACE', renamed):
+            self.assertRefusedHere(f'echo {{}} > {renamed}/allowed/x.json', f'echo {{}} > {renamed.replace("allows", "allow?")}/allowed/x.json')
 
     def test_an_edit_or_write_in_the_place_is_refused(self):
         inside = os.path.join(ownerallow.place('allowed'), 'x.json')

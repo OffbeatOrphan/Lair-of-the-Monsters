@@ -541,7 +541,7 @@ def check_command(command, cwd, own=None):
 def asked(command, cwd, own=None):
     """(the sentence that refuses the Bash call `command` whatever the owner says, or None; the stop part that judged it, whose
     `asks` are what needs the owner's yes). kf-ask-allow (askallow.py) judges a command as the hook does."""
-    if ownerallow.NAMES_IT.search(command):
+    if ownerallow.names_it(command, cwd):
         return ownerallow.REFUSE_PLACE, stopguard.Stop(None, own or stopguard.Own())
     judge = _Judge(own)
     return judge.line(command, cwd), judge.stop

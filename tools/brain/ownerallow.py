@@ -25,7 +25,10 @@ can): see askallow.py's, which hold this part's too.
 
     python3 -I -m unittest discover -s tools/brain -p 'test_ownerallow.py'
 """
+import fnmatch
+import glob
 import hashlib
+import itertools
 import json
 import os
 import re
@@ -34,8 +37,7 @@ import time
 import stopguard
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-PLACE = PLACE_AS_WRITTEN = '~/.local/share/kf-run/owner-allowed'  # asks/ (kf-ask-allow's requests), allowed/ (the window's Allows)
-NAMES_IT = re.compile(r'owner-allowed|askallow(?:\.py)?\W+window\b')  # a Bash call that names the place or runs the window itself
+PLACE = '~/.local/share/kf-run/owner-allowed'  # asks/ (kf-ask-allow's requests), allowed/ (the window's Allows)
 REFUSE_PLACE = ("That is where the owner's Allow answers are kept. Only the owner's window writes there (owner, 2026-12-09). To "
                 'ask the owner, run: kf-ask-allow "<what you want to do and why, in plain words>" -- \'<the exact command>\'')
 LOG = '~/.local/share/kf-run/ask-allow.log'
@@ -80,6 +82,46 @@ def sealed(request):
             '-' + seal(request['session'], request['command'], request['cwd'], request.get('env') or {}))
     except (KeyError, TypeError):
         return False
+
+
+def names_it(command, cwd):
+    """Whether the Bash call `command` run from `cwd` names the place or runs the window itself, read as the shell reads its
+    quotes, backslashes, braces and globs: `owner-allowe''d`, `owner-allow?d`, `owner-allow{e,}d`, `kf-run/*/allowed`,
+    `askallow.p''y 'win'dow`."""
+    home = os.path.expanduser('~')
+    plain = re.sub(r'\$\{?HOME\b\}?', home, re.sub(r'[\'"\\]', '', command))  # the shell's quotes and backslashes taken out
+    words = [w for w in re.split(r'[\s;&|<>()=`]+', plain) if w]
+    names = [n for w in words for n in re.split(r'[/$]+', re.sub(r'\{[^{}]*\}', '*', w)) if n]
+    place_name = os.path.basename(os.path.expanduser(PLACE))
+    if any(could_be(n, place_name) for n in names):
+        return True
+    if any(could_be(n, w) and could_be(after, 'window') for n, after in zip(names, names[1:]) for w in ('askallow', 'askallow.py')):
+        return True
+    return any(reaches(w, cwd, home) for w in words)
+
+
+def could_be(word, name):
+    """Whether the shell could read `word` (quotes taken out, braces as `*`) as `name`: itself, or a glob for it that writes
+    out at least half of it (`*` alone could be anything, and is not counted)."""
+    if word == name:
+        return True
+    return bool(re.search(r'[*?\[]', word)) and fnmatch.fnmatchcase(name, word) and \
+        len(re.sub(r'\[[^]]*\]|[*?]', '', word)) * 2 >= len(name)
+
+
+def reaches(word, cwd, home):
+    """Whether the path `word` (`~` and braces read as the shell would) reaches into the place: it, or the folders its globs
+    match on the disk now, at any of its steps (`~/.local/share/kf-run/*/allowed/x`)."""
+    path = re.sub(r'^~(?=/|$)', home, re.sub(r'\{[^{}]*\}', '*', word))
+    if '/' not in path or '$' in path:
+        return False
+    steps = path.split('/')
+    for end in range(1, len(steps) + 1):
+        step = '/'.join(steps[:end]) or '/'
+        found = list(itertools.islice(glob.iglob(os.path.join(cwd, step)), 200)) if re.search(r'[*?\[]', step) else [os.path.join(cwd, step)]
+        if any(inside(f, cwd) for f in found):
+            return True
+    return False
 
 
 def inside(path, cwd):
