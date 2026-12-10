@@ -19,10 +19,11 @@ import caselog
 import clues
 import diagnosis
 import drill
-from test_diagnosis import (CTRLHD, DEAD_PACK, INDEXER_DOWN, IVY, READ_ERROR, RENT_EXTRAS, SIC, STAR_WARS_ONE_FILE,
+import quickcheck as qc
+from test_diagnosis import (CTRLHD, DEAD_PACK, DOCTORS, INDEXER_DOWN, IVY, READ_ERROR, RENT_EXTRAS, SIC, STAR_WARS_ONE_FILE,
                             TRASH, TWO_REFUSALS, WIRE_S0407, casebook_copy, stored_check, variant)
 from test_evidence import run_failed_check
-from test_quickcheck import read
+from test_quickcheck import read, visit
 from test_settings import tempdir
 
 INCEPTION_PAGE = ('{"step": "indexer_page", "source": "NinjaCentral", "ms": 3, "ok": false, "t": '
@@ -167,6 +168,29 @@ class NewMaskingRulesAndCaseLogsTest(unittest.TestCase):
         rules = dict(rules_v2(), version=rules_v2()['version'] + 1)
         self.assertEqual(caselog.refingerprint(self.cases, rules), [self.id])
         self.assertEqual(logs(self.cases)[self.id]['rules'], rules['version'])
+
+
+class TheAppsOldNameTest(unittest.TestCase):
+    """#830: #718 renamed the app in the check's words. A Case log opened on a why that named it KaijuFlow is fingerprinted
+    again under the masking rules that read both names as one (`<app>`), so a failure the check judges now joins it."""
+
+    def test_a_log_of_the_old_name_is_joined_by_a_failure_told_with_the_new_one(self):
+        rules = diagnosis.load_rules()
+        before = dict(rules, version=rules['version'] - 1, masks=[m for m in rules['masks'] if m['name'] != 'the app'])
+        _, _, cases, _ = after(self, (DOCTORS,), rules=before)  # its why: every Source KaijuFlow looked at failed its check
+        [(cid, log)] = logs(cases).items()
+        self.assertIn('every Source KaijuFlow looked at', log['fingerprint'])
+        dead = [{'step': 'play_check', 'title': f'Rel.{i}.2026', 'ok': False, 'status': 'blocked'} for i in range(3)]
+        now = qc.judge(visit(sources=3, plays=False, steps=dead))['why']
+        self.assertIn('Codename: Kaiju', now)
+
+        after(self, (variant(self, DOCTORS, {'why': now}, failed_sources=True),), cases=cases)
+
+        self.assertEqual(list(logs(cases)), [cid])
+        log = logs(cases)[cid]
+        self.assertEqual((log['rules'], len(log['occurrences'])), (rules['version'], 2))
+        self.assertIn('every Source <app> looked at', log['fingerprint'])
+        self.assertEqual([e['rules'] for e in log['earlier']], [before['version']])
 
 
 class NoFailureTest(unittest.TestCase):
