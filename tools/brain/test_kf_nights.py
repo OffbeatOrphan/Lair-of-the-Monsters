@@ -86,6 +86,8 @@ class Nights(unittest.TestCase):
                            ('busctl', BUSCTL), ('kf-alert', KF_ALERT)):
             os.chmod(self.write(f'bin/{name}', text), 0o755)
         os.symlink(f'{HERE}/kf-remote-test', f'{self.home}/bin/kf-remote-test')
+        for key in ('kf_vm_ed25519', 'thinkpad_ed25519'):  # stand-ins: the stand-in ssh reads none
+            self.write(f'.ssh/{key}', 'stand-in key\n')
         self.write('vm/.nvm/nvm.sh', '')
         os.makedirs(self.tp)
         subprocess.run(['git', 'init', '-q', '--bare', f'{self.vm}/kf.git'], env=self.env, check=True)

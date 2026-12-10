@@ -12,11 +12,13 @@ import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 # ssh [options] brain@host <command>: the command runs in the stand-in VM's home, as the VM's login shell would run it;
-# the VM's own paths (/home/brain/...) are that folder's. Every call's command is written to $VM/ssh-asked.
+# the VM's own paths (/home/brain/...) are that folder's. Every call's command is written to $VM/ssh-asked; each answer takes
+# $VM/ssh-slow seconds when that file is there.
 SSH = '''#!/usr/bin/env bash
 while [ $# -gt 0 ]; do case $1 in -*) [ ${#1} -eq 2 ] && shift; shift;; *@*) shift; break;; *) shift;; esac; done
 cmd="$*"; cmd=${cmd//\\/home\\/brain\\//$KF_TEST_VM/}
 echo "$cmd" | head -c 200 >> "$KF_TEST_VM/ssh-asked"; echo >> "$KF_TEST_VM/ssh-asked"
+[ -s "$KF_TEST_VM/ssh-slow" ] && sleep "$(cat "$KF_TEST_VM/ssh-slow")"
 cd "$KF_TEST_VM" && HOME=$KF_TEST_VM exec bash -c "$cmd"
 '''
 # systemd-run --user --scope [-q] [-p X]... <command>: runs the command, without a scope.
@@ -61,6 +63,8 @@ class StandInVM(unittest.TestCase):
             self.env.pop(name, None)
         for name, text in (('ssh', SSH), ('systemd-run', SYSTEMD_RUN), ('sudo', SUDO), ('npm', NPM), ('npx', NPX)):
             os.chmod(self.write(f'bin/{name}', text), 0o755)
+        for key in ('kf_vm_ed25519', 'thinkpad_ed25519'):  # stand-ins: the stand-in ssh reads none
+            self.write(f'.ssh/{key}', 'stand-in key\n')
         self.write('vm/.nvm/nvm.sh', '')
         subprocess.run(['git', 'init', '-q', '--bare', f'{self.vm}/kf.git'], env=self.env, check=True)
         self.wt = f'{self.home}/code/wt'
@@ -95,6 +99,18 @@ class StandInVM(unittest.TestCase):
             return subprocess.CompletedProcess(command, code, out.read(), err.read())
 
 
+    def hold_slots(self, *names):
+        """Holds the stand-in VM's slot locks, as other runs would."""
+        for name in names:
+            holder = subprocess.Popen(['flock', f'{self.vm}/{name}', 'sleep', '60'])
+            self.addCleanup(holder.wait)
+            self.addCleanup(holder.kill)
+        deadline = time.time() + 10
+        for name in names:
+            while subprocess.run(['flock', '-n', f'{self.vm}/{name}', 'true']).returncode == 0:
+                self.assertLess(time.time(), deadline, f'{name} never held')
+                time.sleep(0.05)
+
 class RemoteTest(StandInVM):
     def installs(self):
         """What the stand-in VM installed since the last look."""
@@ -107,18 +123,6 @@ class RemoteTest(StandInVM):
         return lines
 
     INSTALL = ['npm ci in .', 'npm ci in ui', 'npx playwright install chromium-headless-shell']
-
-    def hold_slots(self, *names):
-        """Holds the stand-in VM's slot locks, as other runs would."""
-        for name in names:
-            holder = subprocess.Popen(['flock', f'{self.vm}/{name}', 'sleep', '60'])
-            self.addCleanup(holder.wait)
-            self.addCleanup(holder.kill)
-        deadline = time.time() + 10
-        for name in names:
-            while subprocess.run(['flock', '-n', f'{self.vm}/{name}', 'true']).returncode == 0:
-                self.assertLess(time.time(), deadline, f'{name} never held')
-                time.sleep(0.05)
 
     def test_the_vm_has_five_slots(self):
         """Owner, 2026-12-09: five slots on the test machine; a sixth run finds none."""
@@ -215,6 +219,75 @@ class RemoteTest(StandInVM):
         self.assertEqual((run.returncode, run.stdout), (0, 'two\n'), run.stderr)
         self.assertEqual(subprocess.run(['git', '--git-dir', f'{self.vm}/kf.git', 'for-each-ref', '--format=%(refname)',
                                          'refs/runs'], env=self.env, capture_output=True, text=True).stdout, '')
+
+
+class StateTest(StandInVM):
+    """kf-remote-test --state (#773), read by kf-suite-lock, kf-nights and the ThinkPad's memory watch, and the run's first
+    connection: each opens SSH connections to the ThinkPad, whose sshd shuts this laptop out for a while after a few dozen
+    that close before logging in (#813)."""
+    def state(self):
+        return subprocess.run([f'{HERE}/kf-remote-test', '--state'], env=self.env, cwd=self.wt, capture_output=True,
+                              text=True, stdin=subprocess.DEVNULL, timeout=60)
+
+    def asked(self):
+        """The commands the stand-in ssh was asked since the last look."""
+        path = f'{self.vm}/ssh-asked'
+        if not os.path.exists(path):
+            return []
+        with open(path) as f:
+            lines = [x for x in f.read().splitlines() if x]
+        os.remove(path)
+        return lines
+
+    def test_with_no_key_here_nothing_is_asked(self):
+        """#813: a test's own HOME holds no keys, yet the real ssh still connected without one and closed before logging in;
+        kf-merge's tests made about 50 of those in half a minute, and the ThinkPad then refused this laptop."""
+        said = self.state()
+        self.assertEqual(said.returncode, 0, said.stderr)
+        self.assertRegex(said.stdout, r'^slots=5 vmcpus=\d+ vmload=\S+ vmmem=\d+ hostload=\S+ hostmem=\d+\n$')
+        self.asked()
+        for key in ('kf_vm_ed25519', 'thinkpad_ed25519'):
+            with self.subTest(f'--state with no {key}'):
+                os.rename(f'{self.home}/.ssh/{key}', f'{self.home}/{key}')
+                try:
+                    said = self.state()
+                    self.assertEqual((said.returncode, said.stdout), (75, ''))
+                    self.assertEqual(said.stderr, f'kf-remote-test: no key {self.home}/.ssh/{key} here, so the ThinkPad is not asked\n')
+                    self.assertEqual(self.asked(), [])
+                finally:
+                    os.rename(f'{self.home}/{key}', f'{self.home}/.ssh/{key}')
+        with self.subTest('a run with no key for the VM'):
+            os.remove(f'{self.home}/.ssh/kf_vm_ed25519')
+            run = self.run_there('echo ran')
+            self.assertEqual((run.returncode, run.stdout), (75, ''))
+            self.assertIn(f'no key {self.home}/.ssh/kf_vm_ed25519 here', run.stderr)
+            self.assertEqual(self.asked(), [])
+
+    def test_reads_at_once_share_one_connection(self):
+        """#813: suites starting in several worktrees, kf-pretest and the memory watch each read the state; reads at once
+        open one connection to the ThinkPad between them, not one each. kf-suite-lock reaches the real kf-remote-test."""
+        os.symlink(f'{HERE}/kf-remote-test', f'{self.home}/bin/kf-remote-test')
+        self.write('vm/ssh-slow', '1')
+        asks = [[f'{HERE}/kf-suite-lock', '--remote-busy', '1'], [f'{HERE}/kf-remote-test', '--state']] * 4
+        readers = [subprocess.Popen(ask, env=self.env, cwd=self.wt, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                    stdin=subprocess.DEVNULL, text=True) for ask in asks]
+        said = [(r.wait(timeout=60), *r.communicate()) for r in readers]
+        # kf-suite-lock judged an answer (free, or busy by this computer's own load and memory, which the stand-in reads).
+        self.assertTrue(all(code in (0, 1) and 'answer' not in out for code, out, _ in said[0::2]), said)
+        self.assertEqual({code for code, _, _ in said[1::2]}, {0}, said)
+        self.assertEqual(len({out for _, out, _ in said[1::2]}), 1, said)  # --state: the one answer
+        asked = '\n'.join(self.asked())  # the stand-in's lines may interleave: what was asked is counted, not the lines
+        host, vm = asked.count("printf 'hostload="), asked.count('n=0; for l in')
+        self.assertLessEqual(host, 2, asked)  # one; two when one reader came just as the first answer was in
+        self.assertEqual(vm, host, asked)
+        with self.subTest('a read after them asks again: an answer is never kept for later'):
+            self.write('vm/ssh-slow', '')
+            self.hold_slots('.kf-remote.lock')
+            said = self.state()
+            self.assertEqual(said.returncode, 0, said.stderr)
+            self.assertTrue(said.stdout.startswith('slots=4 '), said.stdout)
+            asked = '\n'.join(self.asked())
+            self.assertEqual((asked.count("printf 'hostload="), asked.count('n=0; for l in')), (1, 1), asked)
 
 
 if __name__ == '__main__':
