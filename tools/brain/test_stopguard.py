@@ -141,6 +141,23 @@ class ByNumberTest(StopCase):
                           f'timeout 5 kill {pid}', f"bash -c 'kill {pid}'", f'p={pid}; kill $p', f'kill "{pid}" {pid}',
                           f'sleep 9; kill {pid} 2>/dev/null || true')
 
+    def orphan(self, session):
+        """A process started with `&` by a shell that has ended, as an earlier Bash call of an agent leaves it: no longer under
+        the Claude process, but started with the session's id in its environment, as Claude Code starts every Bash call."""
+        done = subprocess.run(['sh', '-c', 'sleep 60 >/dev/null 2>&1 & echo $!'], capture_output=True, text=True, check=True,
+                              env={**os.environ, 'CLAUDE_CODE_SESSION_ID': session}, stdin=subprocess.DEVNULL)
+        pid = int(done.stdout)
+        self.addCleanup(lambda: subprocess.run(['kill', str(pid)], stderr=subprocess.DEVNULL))
+        return pid
+
+    def test_a_process_an_earlier_call_of_the_session_started_is_its_own(self):
+        mine, theirs = self.orphan('lead-session'), self.orphan('other-session')
+        self.assertFalse(stopguard.Own(root=self.claude).is_own(mine))  # it left the Claude process's family
+        self.assertPasses(f'kill {mine}', f'kill -9 {mine}')
+        self.assertRefused(f'kill {theirs}', f'kill {mine} {theirs}')
+        self.own = stopguard.Own(root=self.claude, session=None)
+        self.assertRefused(f'kill {mine}')
+
     def test_kill_of_a_sibling_another_sessions_or_a_gone_process_is_refused(self):
         gone = subprocess.Popen(['true'])
         gone.wait()
@@ -519,6 +536,16 @@ kill $!'''
                 self.assertEqual(self.hook_under(claude, f'kill {sibling.pid}'), 'exit=2')
                 self.assertEqual(self.hook_under(claude, f'kill {claude.pid}'), 'exit=2')
 
+    def test_the_hook_lets_a_process_an_earlier_call_started_be_stopped(self):
+        claude, _ = self.claude(os.path.join(self.home, 'bin', 'claude'))
+        pids = {}
+        for session in ('lead-session', 'other-session'):
+            done = subprocess.run(['sh', '-c', 'sleep 60 >/dev/null 2>&1 & echo $!'], capture_output=True, text=True, check=True,
+                                  env={**os.environ, 'CLAUDE_CODE_SESSION_ID': session}, stdin=subprocess.DEVNULL)
+            pids[session] = int(done.stdout)
+            self.addCleanup(lambda pid=pids[session]: subprocess.run(['kill', str(pid)], stderr=subprocess.DEVNULL))
+        self.assertEqual(self.hook_under(claude, f"kill {pids['other-session']}"), 'exit=2')
+        self.assertEqual(self.hook_under(claude, f"kill {pids['lead-session']}"), 'exit=0')
 
 
 class ClaudeProcessTest(unittest.TestCase):

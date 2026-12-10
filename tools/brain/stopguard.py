@@ -95,6 +95,7 @@ HERDR_TYPES = {('pane', 'run'), ('pane', 'send-text'), ('agent', 'prompt')}  # t
 ENDS = re.compile(r'(?m)^\s*/?(?:exit|quit|logout)\b')  # a line that ends a pane's shell or its Claude
 HERDR_ALL = {('workspace', 'close'), ('session', 'stop'), ('session', 'delete'), ('server', 'stop')}  # every session's panes
 RECORDS = '~/kaijuflow-notes/agents'  # kf_agent_record.py's folder, written out: a guard that cannot start lets every command through
+SESSION_VARIABLE = 'CLAUDE_CODE_SESSION_ID'  # Claude Code puts the session's id in every Bash call's environment
 SECONDS = 5  # for one answer of herdr; the guard has 20 in all
 REMOTES = {'ssh', 'autossh', 'rsh', 'mosh', 'kf-remote-test'}  # what they run is run on another machine
 SSH_VALUES = set('-B -b -c -D -E -e -F -I -i -J -L -l -m -O -o -p -Q -R -S -W -w'.split())  # ssh's options that take a value
@@ -197,6 +198,17 @@ class Own:
         panes = [p['pane_id'] for p in self.panes() if (p.get('workspace_id') or p['pane_id'].partition(':')[0]) == workspace]
         return bool(panes) and all(self.pane_is_own(p) for p in panes)
 
+    def started_by_session(self, pid):
+        """Whether the process `pid` was started with this session's id (`CLAUDE_CODE_SESSION_ID`) in its environment, read now
+        from /proc (only the same user's processes can be read)."""
+        if not self.session:
+            return False
+        try:
+            with open(os.path.join(self.proc, str(pid), 'environ'), 'rb') as f:
+                return f'{SESSION_VARIABLE}={self.session}'.encode() in f.read().split(b'\0')
+        except OSError:
+            return False
+
     def parent(self, pid):
         """The PID of `pid`'s parent, read now; None when it cannot be read."""
         try:
@@ -226,8 +238,14 @@ class Own:
         return bool(pids) and all(self.is_own(pid) for pid in pids)
 
     def is_own(self, pid):
-        """Whether the process `pid` descends from the session's Claude process (the Claude process itself does not)."""
-        if not self.root or pid <= 1 or pid == self.root:
+        """Whether the process `pid` descends from the session's Claude process (the Claude process itself does not), or was
+        started with the session's id in its environment: Claude Code starts each Bash call so, and a program one call left
+        running (`sleep 600 &`) keeps it when its shell ends and systemd takes it in."""
+        if pid <= 1 or pid == self.root:
+            return False
+        if self.started_by_session(pid):
+            return True
+        if not self.root:
             return False
         seen = set()
         while pid > 1 and pid not in seen:
