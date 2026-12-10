@@ -150,9 +150,10 @@ def slot_lines(slots, waiting):
 
 
 def test_machine():
-    """The test machine's slots, as kf-remote-test --slots says them."""
+    """The test machine's slots, as the kf-remote-test beside this file says them: the copy whose slots it counts, and one
+    that knows --slots, whatever older copy is on PATH (a worktree's trample before it is on main)."""
     try:
-        done = subprocess.run(['kf-remote-test', '--slots'], capture_output=True, text=True, timeout=20, stdin=subprocess.DEVNULL)
+        done = subprocess.run([os.path.join(HERE, 'kf-remote-test'), '--slots'], capture_output=True, text=True, timeout=20, stdin=subprocess.DEVNULL)
     except (OSError, subprocess.TimeoutExpired):
         done = None
     if not done or done.returncode:

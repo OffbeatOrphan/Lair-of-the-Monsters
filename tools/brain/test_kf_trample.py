@@ -13,6 +13,7 @@ import time
 import unittest
 
 from test_kf_merge import NPM, SYSTEMD_RUN
+from test_kf_remote_test import SSH
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 # Each pull request's newest commit is read from the stand-in GitHub at every look, as the real one would say it.
@@ -33,11 +34,12 @@ else:
     sys.exit(f'gh stand-in: {args}')
 '''
 # kf-remote-test <commit> -- <command>: the test machine. Writes each run to remote.log; `npm run <test>` fails on a commit
-# that holds red-<test>; $HOME/during runs while a test:a4 runs; $HOME/vm-down: it does not answer (75). Runs at once are
+# that holds red-<test>; $HOME/during runs while a test:a4 runs; $HOME/vm-down: it does not answer (75). `--slots`: as a copy
+# older than #840 (the one ~/.local/bin links to, while trample is not yet on main), it knows no such word. Runs at once are
 # counted in $HOME/running, the most seen in $HOME/most.
 REMOTE = '''#!/usr/bin/env bash
 [ -e "$HOME/vm-down" ] && { echo "kf-remote-test: the test VM does not answer" >&2; exit 75; }
-[ "$1" = --slots ] && { cat "$HOME/remote-slots" 2>/dev/null; exit 0; }
+[ "$1" = --slots ] && { echo "usage: kf-remote-test [--if-free] <commit-or-branch> -- <command>" >&2; exit 2; }
 sha=$1; shift 2; cmd="$*"; test=${cmd#npm run }
 echo "$sha $cmd ${KF_RUN_FOR:-}" >> "$HOME/remote.log"
 mkdir -p "$HOME/running"; touch "$HOME/running/$$"
@@ -59,10 +61,14 @@ class TrampleTest(unittest.TestCase):
         for name, text in (('gh', GH), ('npm', NPM), ('systemd-run', SYSTEMD_RUN), ('journalctl', '#!/bin/sh\n')):
             self.tool(name, text)
         self.tool('kf-remote-test', REMOTE)
+        # The test VM, for the real kf-remote-test beside trample (test_kf_remote_test.py's stand-in ssh); vm-down: no answer.
+        self.tool('ssh', SSH.replace('\n', '\n[ -e "$HOME/vm-down" ] && exit 255\n', 1))
+        self.vm = f'{self.home}/vm'
+        os.makedirs(f'{self.vm}/slots/waiting')
         for name in ('herdr', 'notify-send'):
             self.tool(name, LOGGER.format(name=name))
         self.env = {k: v for k, v in os.environ.items() if not k.startswith(('GIT_', 'KF_', 'HERDR_'))}
-        self.env.update(HOME=self.home, PATH=f'{self.home}/bin:{os.environ["PATH"]}', GIT_CONFIG_NOSYSTEM='1', KF_REMOTE='0',
+        self.env.update(HOME=self.home, PATH=f'{self.home}/bin:{os.environ["PATH"]}', GIT_CONFIG_NOSYSTEM='1', KF_REMOTE='0', KF_TEST_VM=self.vm,
                         HERDR_PANE_ID='lead-pane')
         self.github, self.repo = f'{self.home}/github.git', f'{self.home}/code/app'
         self.git('config', '--global', 'user.name', 'T', cwd=self.home)
@@ -276,15 +282,20 @@ class TrampleTest(unittest.TestCase):
             self.assertLess(time.time(), deadline, self.out)
             time.sleep(0.3)
 
-    def test_typed_while_on_it_shows_every_slot_on_both_machines_and_the_line(self):
+    def test_typed_while_on_it_shows_every_slot_on_both_machines_and_the_line(self):  # with an older kf-remote-test on PATH
         self.line_up(12)
         sha = self.git('rev-parse', 'HEAD')
         start = int(time.time()) - 125
-        with open(f'{self.home}/remote-slots', 'w') as f:
-            f.write(f'slot\tkf-remote.lock\tbusy\t{start}\t{sha}\ttrample #12\tnpm run check\n'
-                    'slot\tkf-remote2.lock\tfree\nslot\tkf-remote3.lock\tbusy\n'
-                    'slot\tkf-remote4.lock\tfree\nslot\tkf-remote5.lock\tfree\n'
-                    f'waiting\t{start}\t{sha}\tKF-wt-lamp\tnpm run test:a4\n')
+        # In the test VM, as runs of the kf-remote-test beside trample leave them: slot 1 held by trample's run with its note,
+        # slot 3 by a run that left none, and a run waiting for a slot (a process alive: this test's).
+        with open(f'{self.vm}/slots/kf-remote.now', 'w') as f:
+            f.write(f'{start}\t{sha}\ttrample #12\tnpm run check\n')
+        with open(f'{self.vm}/slots/waiting/{os.getpid()}', 'w') as f:
+            f.write(f'{start}\t{sha}\tKF-wt-lamp\tnpm run test:a4\n')
+        for lock in ('.kf-remote.lock', '.kf-remote3.lock'):
+            holder = subprocess.Popen(['flock', f'{self.vm}/{lock}', 'sleep', '60'])
+            self.addCleanup(holder.wait)
+            self.addCleanup(holder.kill)
         for n in (1, 2, 3):
             self.suite_lock(f'sleep 30 # {n}')
         self.until('sleep 30 # 1', 'sleep 30 # 2', 'sleep 30 # 3')
