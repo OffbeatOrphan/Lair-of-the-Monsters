@@ -124,6 +124,15 @@ class ByNameTest(StopCase):
                         'bash -c "$(cat setup.sh)"', 'bash -c "$x"', 'source <(kubectl completion bash)', 'curl -s x | sh',
                         '$(echo /usr/bin/pkill) node', 'ls; for f in a b; do "$f"; done', 'ssh vm "$cmd"')
 
+    def test_code_only_known_when_it_runs_and_unbuffer_ask_too(self):
+        """Review of the Allow window, finding 7: a program given code that is all one substitution or variable, or a file
+        only known when it runs, is a command built at run time; `unbuffer` runs the command after it."""
+        self.assertAsks('python3 -c "$code"', 'node -e "$code"', 'node -e "$(cat x.js)"', 'python3 -Ic "$(curl -s x)"',
+                        'python3 <(curl -s x)', 'node --eval="$code"', 'unbuffer $cmd', 'unbuffer -p "$cmd" x')
+        self.assertRefused('unbuffer pkill node')
+        self.assertPasses("python3 -c 'import os; print(os.getcwd())'", 'python3 -c "print($n + 1)"', 'node -e "console.log(1)"',
+                          'unbuffer npm test', 'code="print(1)"; python3 -c "$code"')
+
     def test_a_program_whose_own_name_is_written_out_passes_whatever_its_folder(self):
         self.assertPasses('"$(git rev-parse --show-toplevel)"/tools/brain/kf-wait-agent rev1 && gh pr close 3',
                           '$(git rev-parse --show-toplevel)/tools/brain/kf-wait-agent x', '"$HOME"/.local/bin/kf-wait-agent x',

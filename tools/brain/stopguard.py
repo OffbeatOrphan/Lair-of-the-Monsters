@@ -410,9 +410,12 @@ class Stop:
             return None
         if re.sub(r'[\d.]+$', '', name) in appguard.PROGRAMS or name in DEBUGGERS:
             code, stdin = program_code(name, words[1:])
-            code += heredocs if stdin else []
+            given = code
+            code = code + (heredocs if stdin else [])
             if any(KILL_CODE.search(c) for c in code) or stdin and not heredocs and KILL_CODE.search(whole):
                 return REFUSE  # its code, or what a pipe gives it on a line that names a stop
+            if any(c.startswith('<(') or RUN_TIME.fullmatch(c) for c in given):
+                return self.ask('unseen', words)  # its code is only known when it runs: `python3 -c "$code"`, `node -e "$(cat x)"`
             return None
         if name == 'trap' and words[1:] and not words[1].startswith('-'):
             return self.line(words[1], cwd, whole)
