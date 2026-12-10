@@ -172,11 +172,11 @@ class TrampleTest(unittest.TestCase):
             self.assertEqual(self.kf_merge(pr), 3, self.out)
 
     def chain(self):
-        """main's merge commits since the start, oldest first: (commit, the pull request's head it merged)."""
+        """main's commits since the start, oldest first: (commit, the pull request's head it merged; itself if no merge)."""
         found = []
         for line in self.git('rev-list', '--first-parent', '--parents', f'{self.main}..{self.on_github()}', cwd=self.github).splitlines():
-            commit, first, head = line.split()
-            found.append((commit, head))
+            commit, *parents = line.split()
+            found.append((commit, parents[-1] if len(parents) > 1 else commit))
         return found[::-1]
 
     def heads(self, *prs):
@@ -222,6 +222,20 @@ class TrampleTest(unittest.TestCase):
         self.assertNotIn(self.heads(13)[0], self.git('rev-list', self.on_github(), cwd=self.github))
         self.assertTrue(any('#13 left out' in pop for pop in self.said('notify-send')))
         self.assertIsNone(self.sidebar())
+
+    def test_a_merge_without_trample_during_go_moves_main_so_the_line_is_tested_again(self):
+        self.line_up(12, 13)
+        self.git('fetch', '-q', 'origin')
+        self.git('switch', '-q', '-C', 'other', 'origin/main')
+        late = self.commit('late.txt')  # another change, merged on GitHub meanwhile
+        self.during(f'mkdir $HOME/once 2>/dev/null && git -C {self.repo} push -q origin {late}:refs/heads/main')
+        self.assertEqual(self.kf_merge('trample', 'go'), 0, self.out)
+        self.assertIn('Main changed during the tests', self.out)
+        chain = self.chain()
+        self.assertEqual([head for commit, head in chain], [late] + self.heads(12, 13))
+        runs = self.said('remote')
+        for commit, head in chain[1:]:  # each tested on the commit main got, the late change in it
+            self.assertEqual(sorted(r.split(' ')[3] for r in runs if r.startswith(commit)), ['check', 'test:a4', 'test:integration'])
 
     def during(self, script):
         with open(f'{self.home}/during', 'w') as f:
