@@ -228,7 +228,7 @@ class RemoteTest(StandInVM):
         self.assertEqual(len(run.stdout.splitlines()), 1, run.stdout)
         self.assertNotIn('merging', run.stderr)
         with open(f'{self.vm}/scopes') as f:
-            self.assertEqual(f.read().splitlines(), [f'merging #12: true'])
+            self.assertEqual(f.read().splitlines(), ['merging #12: true'])
 
     def test_a_slots_checkout_outlives_a_cleanup_of_the_vms_repo(self):
         """The slot's last commit is reachable from no ref there once its run ends, so a gc of the VM's repo may remove it."""

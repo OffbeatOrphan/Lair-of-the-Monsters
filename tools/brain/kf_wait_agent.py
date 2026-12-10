@@ -133,24 +133,27 @@ def transcript(sid):
 
 def background(sid):
     """(the commands the session started that still run, the test runs among them): Claude Code gives each process its
-    session id."""
+    session id. A test run's label (KF_RUN_LABEL: kf-merge's `merging #<pr>`) goes before it."""
     found = {}
     for pid in filter(str.isdigit, os.listdir('/proc') if sid else []):
         try:
             with open(f'/proc/{pid}/environ', 'rb') as f:
-                if f'CLAUDE_CODE_SESSION_ID={sid}'.encode() in f.read().split(b'\0'):
-                    found[pid] = read(f'/proc/{pid}/stat').rsplit(')', 1)[-1].split()[1], \
-                        read(f'/proc/{pid}/cmdline').strip('\0').split('\0')
+                env = f.read().split(b'\0')
+            if f'CLAUDE_CODE_SESSION_ID={sid}'.encode() in env:
+                label = next((e[len(b'KF_RUN_LABEL='):].decode(errors='replace') for e in env if e.startswith(b'KF_RUN_LABEL=')), '')
+                found[pid] = read(f'/proc/{pid}/stat').rsplit(')', 1)[-1].split()[1], \
+                    read(f'/proc/{pid}/cmdline').strip('\0').split('\0'), label
         except (OSError, IndexError):
             continue  # it ended meanwhile
 
     def words(argv):  # of a Claude Code Bash call, only the command itself
         line = ' '.join(argv)
         return (line.split(" eval '", 1)[-1] if 'shell-snapshots' in line else line).replace('\n', ' ')[:80]
-    parents = {parent for parent, _ in found.values()}
-    running = sorted({words(argv) for pid, (_, argv) in found.items() if pid not in parents})
-    locked = {' '.join(argv[2:]) for _, argv in found.values() if os.path.basename((argv + [''])[1]) == 'kf-suite-lock'}
-    tests = locked or {words(argv) for _, argv in found.values() if RUNS_A_TEST.search(' '.join(argv))}
+    parents = {parent for parent, _, _ in found.values()}
+    running = sorted({words(argv) for pid, (_, argv, _) in found.items() if pid not in parents})
+    locked = {(f'{label}: ' if label else '') + ' '.join(argv[2:]) for _, argv, label in found.values()
+              if os.path.basename((argv + [''])[1]) == 'kf-suite-lock'}
+    tests = locked or {words(argv) for _, argv, _ in found.values() if RUNS_A_TEST.search(' '.join(argv))}
     return running, sorted(tests)
 
 
