@@ -22,5 +22,12 @@
 {"name": "東京物語", "spellings": [""], "plain": [""]},
 {"name": "Room № 9", "spellings": ["room no 9", "room a 9"], "plain": ["room no 9"]},
 {"name": "Hoří, má panenko", "spellings": ["hori, ma panenko", "hoatma, ma panenko", "hoaa, ma panenko"], "plain": ["hori, ma panenko"]},
-{"name": "L’été", "spellings": ["lete", "latmata", "laata"], "plain": ["lete"]}
+{"name": "L’été", "spellings": ["lete", "latmata", "laata"], "plain": ["lete"]},
+{"name": "Bølgen", "spellings": ["bolgen", "boelgen"], "plain": ["bolgen", "boelgen"]},
+{"name": "Ærø", "spellings": ["aero", "aeroe"], "plain": ["aero", "aeroe"]},
+{"name": "Hôtel du Nord", "spellings": ["hotel du nord"], "plain": ["hotel du nord"]},
+{"name": "Mère", "spellings": ["mere"], "plain": ["mere"]},
+{"name": "Jeux à deux", "spellings": ["jeux a deux"], "plain": ["jeux a deux"]},
+{"name": "Amélie Poulain", "spellings": ["amelie poulain", "amaliea poulain"], "plain": ["amelie poulain"]},
+{"name": "Ève", "spellings": ["eve", "ave"], "plain": ["eve"]}
 ]

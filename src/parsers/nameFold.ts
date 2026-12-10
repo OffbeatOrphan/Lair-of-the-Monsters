@@ -78,6 +78,12 @@ function misread(name: string, cp1252: boolean): string {
   return [...new TextEncoder().encode(name)].map(b => (cp1252 && CP1252[b]) || String.fromCodePoint(b)).join('');
 }
 
+/** Whether a letter of the name, mis-decoded and made plain, holds a space it does not hold as it is (`ø` read as `Ã¸`
+ *  is `a `): that spelling cuts a word in two (`Bølgen` as `ba lgen`), and the owner decided it is none (#777). */
+function splits(name: string, cp1252: boolean): boolean {
+  return [...name].some(c => c.codePointAt(0)! > 0x7f && fold(misread(c, cp1252)).includes(' ') && !fold(c).includes(' '));
+}
+
 /** The letters past ASCII whose Unicode 16 name starts with LATIN (ª, º, modifier letters, fullwidth letters and the
  *  Kelvin and Ångström signs are not), as first and last code points. Both copies hold this table, so they agree on
  *  every name whatever Unicode their runtime knows. */
@@ -115,11 +121,13 @@ export function plainSpellings(name: string): string[] {
  * Windows-1252 and as Latin-1, and made plain as a release that lost its accents has it (`Kuruluş` -> `kuruluay`,
  * `kurulua`). A release name is read by the first; a title's name fits a release by any of them. Only a name in Latin
  * letters gets the mis-decoded ones: another script's name, mis-decoded and made plain, is a letter or two (`שטיסל` as
- * `oe`) that a release of another title can hold.
+ * `oe`) that a release of another title can hold. A mis-decoded spelling that cuts a word in two (`splits`) is left out.
  */
 export function spellings(name: string): string[] {
   const repaired = repair(String(name ?? ''));
   const out = plainSpellings(repaired);
-  if (latin(repaired)) out.push(fold(misread(repaired, true)), fold(misread(repaired, false)));
+  if (latin(repaired)) {
+    for (const cp1252 of [true, false]) if (!splits(repaired, cp1252)) out.push(fold(misread(repaired, cp1252)));
+  }
   return once(out);
 }

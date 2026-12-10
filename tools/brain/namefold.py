@@ -68,6 +68,12 @@ def _misread(name, cp1252):
     return ''.join(CP1252.get(b, chr(b)) if cp1252 else chr(b) for b in name.encode('utf-8'))
 
 
+def _splits(name, cp1252):
+    """Whether a letter of the name, mis-decoded and made plain, holds a space it does not hold as it is (`ø` read as
+    `Ã¸` is `a `): that spelling cuts a word in two (`Bølgen` as `ba lgen`), and the owner decided it is none (#777)."""
+    return any(' ' in _fold(_misread(c, cp1252)) and ' ' not in _fold(c) for c in name if not c.isascii())
+
+
 # The letters past ASCII whose Unicode 16 name starts with LATIN (ª, º, modifier letters, fullwidth letters and the Kelvin
 # and Ångström signs are not), as first and last code points. Both copies hold this table, so they agree on every name
 # whatever Unicode their runtime knows.
@@ -99,9 +105,10 @@ def spellings(name):
     Windows-1252 and as Latin-1, and made plain as a release that lost its accents has it (`Kuruluş` -> `kuruluay`,
     `kurulua`). A release name is read by the first; a title's name fits a release by any of them. Only a name in Latin
     letters gets the mis-decoded ones: another script's name, mis-decoded and made plain, is a letter or two (`שטיסל`
-    as `oe`) that a release of another title can hold."""
+    as `oe`) that a release of another title can hold. A mis-decoded spelling that cuts a word in two (`_splits`) is
+    left out."""
     name = repair(str(name or ''))
     out = plain_spellings(name)
     if _latin(name):
-        out += [_fold(_misread(name, True)), _fold(_misread(name, False))]
+        out += [_fold(_misread(name, cp1252)) for cp1252 in (True, False) if not _splits(name, cp1252)]
     return list(dict.fromkeys(out))

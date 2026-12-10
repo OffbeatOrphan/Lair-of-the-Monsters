@@ -21,8 +21,7 @@ Where the rows come from: the first Turkish ones are a real release (`KuruluAY.O
 name with its UTF-8 read as Windows-1252 and its accents then dropped) and that name written each other way. The rest are real titles in Turkish, German, French, Spanish, Polish, Czech,
 Icelandic, Norwegian, Danish and romanised Japanese and Russian, with release names made in the same way: the garbled ones by
 reading the name's UTF-8 as Windows-1252 (a browser's: its five undefined bytes as control characters) or Latin-1,
-the accents then dropped by Unicode's decomposition. A stripped garble that would hold a space (`Bølgen` as `BA lgen`)
-is left out: how an uploader's tool drops `¸` is not known. Latin-1 rows hold control characters (0x80-0x9F) as they
+the accents then dropped by Unicode's decomposition. A stripped garble that holds a space (`Bølgen` as `BA lgen`) is no spelling of the name, as the owner decided on #777: its rows are `no`. Latin-1 rows hold control characters (0x80-0x9F) as they
 are.
 
 New rows go at the end.
