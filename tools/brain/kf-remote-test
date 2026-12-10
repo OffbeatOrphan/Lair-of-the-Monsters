@@ -10,7 +10,8 @@
 # which are installed again (npm ci, root and ui/, and Playwright's headless Chromium) only when package-lock.json,
 # ui/package-lock.json or the VM's Node changed since the slot's last whole install, or that install failed or was cut
 # off (~/slots/<slot>.installed is written only once all of it is done). The run's first line says which.
-# kf-remote-test --state: one line of numbers at once, for kf-suite-lock to tell whether the machine is busy (#773):
+# kf-remote-test --state: one line of numbers (then a line per labelled taken slot, below), at once, for kf-suite-lock
+# to tell whether the machine is busy (#773):
 #   slots=<free slots> vmcpus=<VM threads> vmload=<VM load, 1 min> vmmem=<MB available in the VM>
 #   hostload=<the ThinkPad's load, 1 min> hostmem=<MB available on the ThinkPad>
 # read in parallel from the VM and (as root, read-only) from the ThinkPad itself; 75 when either does not answer in 4 s.
@@ -37,7 +38,7 @@ SSH=(ssh -i "$KEY" -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=5 -o
      -o ServerAliveCountMax=4 -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$HOME/.ssh/kf_vm_known_hosts" -p "$PORT")
 
 usage() { echo 'usage: kf-remote-test [--if-free] <commit-or-branch> -- <command>   (e.g. kf-remote-test origin/main -- npm run check)'
-          echo '       kf-remote-test --state   (free slots, load and memory, in one line)'; }
+          echo '       kf-remote-test --state   (free slots, load and memory in one line, then a line per labelled taken slot)'; }
 case "${1:-}" in -h|--help) usage; exit 0;; esac
 # No key here (a test's own HOME): nothing is asked. ssh would still connect and close before logging in, and a few dozen
 # of those get this laptop shut out of the ThinkPad for a while (#813: its sshd's PerSourcePenalties).
@@ -64,6 +65,7 @@ if [ "${1:-}" = --state ] && [ $# -eq 1 ]; then
     echo "$said" >&2; exit 75
   fi
   t=$(mktemp -d); trap 'rm -rf "$t"' EXIT
+  # A held slot's label file: the run's script below writes it, its path worked out the same way.
   timeout -k 1 "$ANSWER_S" "${SSH[@]}" "brain@$HOST" "n=0; for l in $SLOTS; do exec 9>>\"\$HOME/\$l\"; if flock -n 9; then n=\$((n+1)); else held=\"\${held:-} \$l\"; fi; exec 9>&-; done
     printf 'slots=%s vmcpus=%s vmload=%s vmmem=%s\n' \$n \$(nproc) \$(cut -d' ' -f1 /proc/loadavg) \$(awk '/MemAvailable/ {print int(\$2/1024)}' /proc/meminfo)
     for l in \${held:-}; do f=\"\$HOME/slots/\${l#.}\"; f=\"\${f%.lock}.label\"; [ ! -s \"\$f\" ] || echo \"\${l#.}: \$(head -1 \"\$f\")\"; done" \
@@ -119,12 +121,11 @@ while :; do  # the first free slot; its lock stays held (fd 9) until this run an
   [ $said = 1 ] || { echo "kf-remote-test: all the VM's slots are taken; waiting for one" >&2; said=1; }
   sleep 3
 done
-# The slot's label, for --state while it is taken (none: no file).
-tag="$HOME/slots/${l#.}"; tag="${tag%.lock}.label"
-mkdir -p "$HOME/slots" && if [ -n "$label" ]; then printf '%s\n' "$label" > "$tag"; else rm -f "$tag"; fi
-systemd-run --user --scope -q -p MemoryMax="$memory" true || { echo "kf-remote-test: no scope for the run in the VM" >&2; exit 70; }
-# The slot's own checkout, kept between runs (#794), with its installed packages.
+# The slot's own checkout, kept between runs (#794), with its installed packages, and its label, for --state while it is
+# taken (none: no file; --state's script works the label's path out the same way).
 dir="$HOME/slots/${l#.}"; dir=${dir%.lock}; installed="$dir.installed"
+mkdir -p "$HOME/slots" && if [ -n "$label" ]; then printf '%s\n' "$label" > "$dir.label"; else rm -f "$dir.label"; fi
+systemd-run --user --scope -q -p MemoryMax="$memory" true || { echo "kf-remote-test: no scope for the run in the VM" >&2; exit 70; }
 { [ -d "$dir/.git" ] || { mkdir -p "$HOME/slots" && git init -q "$dir" && echo "$HOME/kf.git/objects" > "$dir/.git/objects/info/alternates"; }; } &&
   git -C "$dir" -c advice.detachedHead=false checkout -q -f --detach "$sha" || { echo "kf-remote-test: checkout of $sha failed in the VM" >&2; exit 70; }
 cd "$dir"
