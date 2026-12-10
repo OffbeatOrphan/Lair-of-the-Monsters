@@ -778,7 +778,7 @@ const scenarios = [
   {
     // A foreign show TVDB knows keeps the names it was asked by before #852 in the places of the 3 its foreign names
     // leave free (the owner's decision on #852's review): IMDb's name (Cinemeta's, unlike TVDB's) asked at once with
-    // them, and TVDB's short name asked as before, when nothing was found. A Korean show (TMDB's layout Squid Game's,
+    // them, and TVDB's short name asked as before, when nothing was found (by the air date, #829). A Korean show (TMDB's layout Squid Game's,
     // synthetic names): TMDB gives its original title and no alternative title, TVDB an English name, a short one and a
     // native one in Hangul, which is only proof.
     name: 'a foreign show TVDB knows keeps its IMDb name and TVDB\'s short name in the places its foreign names leave free',
@@ -796,7 +796,8 @@ const scenarios = [
         JSON.stringify(other.other_names));
       assert.ok(result.names.includes('Bam Hanggu Hyeongje S01E02') && result.names.includes(`${imdb} S01E02`),
         `asked by TMDB's original title and IMDb's name: ${JSON.stringify(result.names)}`);
-      assert.ok(namesAsked(result.names).includes('Night Harbor'), `asked by TVDB's short name, nothing found: ${JSON.stringify(result.names)}`);
+      // A dated episode: the short name is asked by the air date (#829).
+      assert.ok(result.names.includes('Night Harbor 2026.08.02'), `asked by TVDB's short name, nothing found: ${JSON.stringify(result.names)}`);
       assert.ok(!result.names.some(q => /\p{Script=Hangul}/u.test(q)), JSON.stringify(result.names));
       return { names: result.names, other: other.other_names };
     })),
