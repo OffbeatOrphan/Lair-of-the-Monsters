@@ -9,6 +9,7 @@ import io
 import json
 import os
 import shlex
+import shutil
 import subprocess
 import sys
 import unittest
@@ -72,6 +73,7 @@ class AskCase(GuardCase):
                                f'a=$(cat "{self.home}/answer")\n[ "$a" = suggest ] && {{ echo "Suggest another way…"; exit 1; }}\nexit "$a"')
         self.standin('gdbus', f'printf "%s\\n" "$@" >> "{self.home}/closed"')
         self.clock = [ownerallow.now()]
+        self.asked_files = []  # the asks/ files, in the order self.ask made them
         self.ticks = []  # what happens as time passes: (at, function)
         for patch in (unittest.mock.patch.object(askallow, 'NOTIFY', os.path.join(self.bin, 'notify-send')),
                       unittest.mock.patch.object(askallow, 'ZENITY', os.path.join(self.bin, 'zenity')),
@@ -157,18 +159,25 @@ class AskCase(GuardCase):
 
     def ask(self, *args, cwd=HERE):
         """kf-ask-allow <args>: (exit code, what it printed)."""
+        before = set(self.request_files())
         out = io.StringIO()
         with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
             code = askallow.main(['ask', *args], cwd=cwd)
+        self.asked_files += sorted(set(self.request_files()) - before)
         return code, out.getvalue()
 
-    def requests(self):
+    def request_files(self):
         folder = ownerallow.place('asks')
-        if not os.path.isdir(folder):
-            return []
+        return sorted(os.listdir(folder)) if os.path.isdir(folder) else []
+
+    def requests(self):
+        """The open requests, in the order they were asked. Under the test's fixed clock several share a second, and a
+        file's name ends with a hash of the folder it was asked from, so neither the time nor the name gives that order (#855)."""
+        def order(name):
+            return self.asked_files.index(name) if name in self.asked_files else len(self.asked_files)
         out = []
-        for name in sorted(os.listdir(folder)):
-            with open(os.path.join(folder, name)) as f:
+        for name in sorted(self.request_files(), key=order):
+            with open(os.path.join(ownerallow.place('asks'), name)) as f:
                 out.append(json.load(f))
         return sorted(out, key=lambda r: r['asked'])
 
@@ -248,9 +257,14 @@ class KfAskAllowTest(AskCase):
         self.assertIn(f'{askallow.USAGE}. Nothing was sent to the owner.', done.stdout)
 
     def test_the_command_may_be_given_as_one_word_or_several(self):
-        self.ask(WHY, '--', 'docker stop kaijuflow-test; echo done')
-        self.ask(WHY, '--', 'docker', 'stop', 'altmount-kf-test')
-        self.assertEqual([r['command'] for r in self.requests()], ['docker stop kaijuflow-test; echo done', 'docker stop altmount-kf-test'])
+        # From the repo's folder wherever it sits (#855): a request's file is named by a hash that holds the folder.
+        for folder in (HERE, '/', '/tmp', '/usr', '/var', '/etc', '/opt', '/srv'):
+            with self.subTest(folder=folder):
+                shutil.rmtree(ownerallow.place('asks'), ignore_errors=True)
+                self.ask(WHY, '--', 'docker stop kaijuflow-test; echo done', cwd=folder)
+                self.ask(WHY, '--', 'docker', 'stop', 'altmount-kf-test', cwd=folder)
+                self.assertEqual([r['command'] for r in self.requests()],
+                                 ['docker stop kaijuflow-test; echo done', 'docker stop altmount-kf-test'])
 
     def test_with_no_plain_words_reason_nothing_reaches_the_owner(self):
         for reason in ('', '   ', 'x', 'stop it', '1 2 3 4', 'docker stop kaijuflow-test'):
