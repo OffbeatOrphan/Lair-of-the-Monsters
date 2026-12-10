@@ -591,10 +591,10 @@ class PublishVersionTest(GuardCase):
         self.assert_refused((f'docker push {image}:0.1.0',))
 
     def test_the_guard_starts_without_the_apps_files(self):
-        """A guard that could not start would let every command through, so it needs only its own five files."""
+        """A guard that could not start would let every command through, so it needs only its own seven files."""
         alone = os.path.join(self.home, 'alone')
         os.makedirs(alone)
-        for name in ('guard.py', 'appguard.py', 'common.py', 'mainguard.py', 'shellread.py'):
+        for name in ('guard.py', 'appguard.py', 'common.py', 'mainguard.py', 'ownerallow.py', 'shellread.py', 'stopguard.py'):
             shutil.copy(os.path.join(HERE, name), alone)
         for command, code in (('git push --tags', 2), ('git status', 0)):
             r = subprocess.run([sys.executable, '-I', os.path.join(alone, 'guard.py')], capture_output=True, text=True,
@@ -715,7 +715,8 @@ class HookTest(GuardCase):
     def test_the_project_settings_wire_it_to_the_tools_it_judges(self):
         with open(os.path.join(HERE, '..', '..', '.claude', 'settings.json')) as f:
             hooks = json.load(f)['hooks']['PreToolUse']
-        self.assertEqual(sorted(h['matcher'] for h in hooks), ['AskUserQuestion', 'Bash', 'Grep', 'Read'])
+        self.assertEqual(sorted(h['matcher'] for h in hooks), ['AskUserQuestion', 'Bash', 'Edit', 'Grep', 'MultiEdit', 'NotebookEdit', 'Read',
+                                                               'Write'])
         for h in hooks:
             self.assertEqual(h['hooks'][0]['command'], 'python3 -I "$CLAUDE_PROJECT_DIR"/tools/brain/guard.py')
 

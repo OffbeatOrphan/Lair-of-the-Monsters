@@ -225,6 +225,25 @@ class MergeTest(unittest.TestCase):
             self.assertIn(f'npm {test} passed on ', self.out)
         self.assertIn(f'PR #12 MERGED at {now[:7]}', self.out)
 
+    def test_its_integration_run_is_split_with_the_test_machine(self):  # #795
+        # A free test machine that passes all it runs, its calls written to remote-asked.
+        with open(f'{self.home}/bin/kf-remote-test', 'w') as f:
+            f.write('#!/bin/sh\necho "$*" >> "$HOME/remote-asked"\n[ "$1" != --state ] && exit 0\n'
+                    'echo slots=3 vmcpus=6 vmload=0.20 vmmem=18500 hostload=1.10 hostmem=9000\n')
+        os.chmod(f'{self.home}/bin/kf-remote-test', 0o755)
+        del self.env['KF_REMOTE']
+        for suite in ('alpha', 'beta'):
+            self.commit(f'tests/integration/{suite}.mjs')
+        self.head = self.push_pr('lamp.txt')
+        self.assertEqual(self.merge(), 0, self.out)
+        now = self.on_github()
+        with open(f'{self.home}/remote-asked') as f:
+            there = [line for line in f.read().splitlines() if 'test:integration' in line]
+        self.assertEqual(there, [f'--if-free {now} -- npm run test:integration -- alpha'])
+        self.assertEqual([what for sha, what in self.ran() if 'test:integration' in what], ['run test:integration -- beta'])
+        with open(f'{self.home}/.local/share/kf-run/merge/test-integration.log') as f:
+            self.assertIn('npm run test:integration passed: both halves', f.read())
+
     def test_tested_files_that_changed_meanwhile(self):
         for change in ('echo y >> app.txt', 'echo y > new.txt', 'git commit -q --allow-empty -m other'):
             with self.subTest(change):
