@@ -13,7 +13,7 @@ import { unscrambleNzb, UNSCRAMBLE_TIME_LIMIT_MS, type UnscrambleResult } from '
 import { DEFAULT_HEALTH_CHECK_CONNECTION_CAP } from '../health/nntpConnection.js';
 import { devSwitchOn, logStep, timeStep } from '../utils/stepTiming.js';
 import { sourceFailure, GoesLastError, type BackendSource } from './types.js';
-import { isVideoFile } from '../health/fileClassifier.js';
+import { isWantedVideo } from '../health/fileClassifier.js';
 
 export interface SourceNzb {
   /** The NZB text to upload to the Backend. */
@@ -77,7 +77,7 @@ export async function grabSourceNzb(
   // A Scrambled RAR set's length, known only now its parts are in order (#745): the video volume 0 holds first, for an
   // episode the episode's own file.
   const first = r?.changed ? r.first : undefined;
-  const wanted = first?.name !== undefined && isVideoFile(first.name) && (!source.episodePattern || new RegExp(source.episodePattern, 'i').test(first.name));
+  const wanted = first?.name !== undefined && isWantedVideo(first.name, source.episodePattern);
   const length = wanted ? first?.length : undefined;
   if (length !== undefined) {
     console.log(`${logPrefix}  \u{1F9E9} Unscrambled RAR set: its video runs ${(length / 60).toFixed(1)} min`);

@@ -85,3 +85,10 @@ test('a length read with no answer in 3 s is given up: the check answers without
   assert.equal(result.videoLength, undefined);
   assert.ok(ms >= 2900 && ms < 6000, `the check took ${ms} ms: the read is given 3 s`);
 });
+
+test("an archive whose first file is not the asked episode's gives no length", async () => {
+  const parts = [1, 2].map(p => ({ name: `Show.S01.1080p.WEB.H264-GRP.part${p}.rar`, segs: 2, data: archiveFixture(`film-length.part${p}.rar`) }));
+  const { result } = await check(parts, buildEpisodePattern(1, 2));
+  assert.equal(result.status, 'verified_stored', result.message);
+  assert.equal(result.videoLength, undefined, 'its first file is a film, not S01E02');
+});

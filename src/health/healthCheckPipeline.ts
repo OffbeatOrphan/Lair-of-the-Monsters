@@ -20,7 +20,7 @@ import { downloadArchiveHeader, inspectArchive, download7zEndMetadata, isDiscIma
 import type { UsenetProvider } from '../types.js';
 import type { HealthCheckResult, HealthCheckOptions } from './types.js';
 import { downloadAndParseNzb, CircuitChangedError } from './nzbParser.js';
-import { extractFilename, isVideoFile, videoFilesOf, isCompressedArchive, containerTypeOf, videosInArchive, postedBytes } from './fileClassifier.js';
+import { extractFilename, isWantedVideo, videoFilesOf, isCompressedArchive, containerTypeOf, videosInArchive, postedBytes } from './fileClassifier.js';
 import { findFirstArchivePart, selectMultiPartSamples, collectAllArchiveSegments, listsWholeRelease } from './archiveGrouper.js';
 import { NntpConnectionPool, closeGracefully, connectToUsenet } from './nntpConnection.js';
 import { videoLengthOf, videoLengthInArchive } from './videoLength.js';
@@ -379,7 +379,7 @@ async function checkNzb(
       // The video's length, from the header read: when the archive holds the video first (for an episode, the asked
       // episode's file), it starts within it. Another file first (a pack's first episode, a sample) gives none.
       const first = archiveInfo?.files[0]?.name;
-      const wantedFirst = first !== undefined && isVideoFile(first) && (!options.episodePattern || new RegExp(options.episodePattern, 'i').test(first));
+      const wantedFirst = first !== undefined && isWantedVideo(first, options.episodePattern);
       if (wantedFirst && inspectedHeader) seen.videoLength = videoLengthInArchive(inspectedHeader);
     }
 
