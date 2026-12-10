@@ -746,6 +746,8 @@ const scenarios = [
       assert.deepEqual(other.other_names.filter(n => n.ask === 'asked').map(n => [n.name, n.from]),
         [['Kaiju Probinsyano', 'tmdb-original'], [native, 'native']], JSON.stringify(other.other_names));
       assert.equal(namesAsked(brothers.result.names)[0], 'Codename Kaiju Brothers', JSON.stringify(brothers.result.names));
+      // The indexer is asked by the native name, as the searcher writes it (no apostrophe), in the first search.
+      assert.ok(brothers.result.names.includes('CKs Kaiju Probinsyano S01E02'), `asked by TVDB's native name: ${JSON.stringify(brothers.result.names)}`);
       // The cap of 3 with TVDB's native name in the pool: TMDB gives "Kaiju Province Man" twice, and once each two
       // names shorter than the native name and the native name itself. Given by TVDB too, the native name counts twice and
       // ranks after "Kaiju Province Man" (as often, shorter); the names given once are only proof, in TMDB's order (as
