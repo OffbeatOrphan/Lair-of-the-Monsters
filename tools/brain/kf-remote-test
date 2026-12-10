@@ -40,6 +40,7 @@ SLOTS='.kf-remote.lock .kf-remote2.lock .kf-remote3.lock .kf-remote4.lock .kf-re
 RUN_MEMORY=6G  # each run's limit in the VM, as this laptop's slots
 ANSWER_S=4     # --state's wait for each answer
 PUSH_TRIES=3   # the commit is sent this many times at most
+PUSH_WAIT_S=2  # between two tries
 SSH=(ssh -i "$KEY" -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=5 -o ServerAliveInterval=15
      -o ServerAliveCountMax=4 -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$HOME/.ssh/kf_vm_known_hosts" -p "$PORT")
 
@@ -125,12 +126,13 @@ has_keys "$KEY" || exit 75
   { echo "kf-remote-test: the test VM on the ThinkPad ($HOST:$PORT) does not answer; run the tests here instead" >&2; exit 75; }
 
 id="$(date +%Y%m%d-%H%M%S)-$$"
-# Two runs of one commit sent at once (a split's two halves, #826): the VM's git may refuse one, having failed to store
-# the pack the other stored. Sent again, it finds the commit there.
+# A push that fails is tried again (#826). The case seen: two runs of one commit sent at once (a split's two halves), the
+# VM's git refusing one, having failed to store the pack the other stored; sent again, it finds the commit there. Any
+# other failure is tried again too, which costs a few seconds before 75.
 for try in $(seq "$PUSH_TRIES"); do
   said=$(GIT_SSH_COMMAND="${SSH[*]}" git -C "$repo" push -q "ssh://brain@$HOST/home/brain/kf.git" "$sha:refs/runs/$id" 2>&1) && break
   [ "$try" -lt "$PUSH_TRIES" ] || { echo "$said" >&2; echo "kf-remote-test: could not send $sha to the VM" >&2; exit 75; }
-  sleep 2
+  sleep "$PUSH_WAIT_S"
 done
 
 # Runs in the VM: $1 sha, $2 run id, $3 command, $4 slots, $5 1 for --if-free, $6 a run's memory limit, $7 its note for

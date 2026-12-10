@@ -515,11 +515,11 @@ class SuiteLock(unittest.TestCase):
     # Both halves on the test machine (#826): when no slot is free here and the test machine has two free, the half that
     # would wait here runs there too, at once, in a slot of its own.
 
-    def hold(self, n):
-        """This computer's first n slots taken by other runs, until the test ends; the files, to let one go early."""
+    def hold(self, n, first=0):
+        """n of this computer's slots, from slot first + 1, taken by other runs until the test ends; the files, to let one go."""
         os.makedirs(f'{self.home}/.local/share/kf-run', exist_ok=True)
         held = []
-        for name in ('suite.lock', 'suite2.lock', 'suite3.lock')[:n]:
+        for name in ('suite.lock', 'suite2.lock', 'suite3.lock')[first:first + n]:
             f = open(f'{self.home}/.local/share/kf-run/{name}', 'w')
             fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
             self.addCleanup(f.close)
@@ -568,6 +568,19 @@ class SuiteLock(unittest.TestCase):
         self.assertEqual(self.asked(), ['--state', f'--if-free {self.sha} -- npm run test:integration -- alpha delta'])
         self.assertEqual(sorted((r[1], r[-2]) for r in self.log()), [('remote', 'remote'), ('split', 'split'),
                                                                      ('suite2.lock', 'local')])
+
+    def test_two_free_there_is_read_by_the_one_judge_of_its_answer(self):
+        """Its free slots come from the numbers line only: a taken slot's label after it is no number."""
+        self.suites('alpha', 'beta', 'gamma', 'delta')
+        held = self.hold(3)
+        self.write('remote-numbers', FREE.replace('slots=3', 'slots=1') + '\nkf-remote.lock: merging slots=9\n')
+        run = self.start('npm run test:integration')
+        self.until(lambda: len(self.waiting()) == 1, 'the half here waits for a slot')
+        held[1].close()
+        run = run.finish()
+        self.assertEqual(run.returncode, 0, run.stderr)
+        self.assertNotIn('both halves on the test machine', run.stderr)
+        self.assertEqual(self.halves(run), (['alpha', 'delta'], ['beta', 'gamma']))
 
     def test_a_half_cut_off_when_both_went_to_the_test_machine_runs_here(self):
         self.suites('alpha', 'beta', 'gamma', 'delta')
