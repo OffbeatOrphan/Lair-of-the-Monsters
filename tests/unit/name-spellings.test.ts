@@ -1,0 +1,72 @@
+// A name's plain spellings (src/parsers/nameFold.ts, #777): the checks' name rule (tools/brain/namefold.py, #776),
+// copied for the strict rule. Both copies are tested on the shared table tests/fixtures/name-spellings/table.tsv, so
+// they cannot drift apart.
+// Run: npm run test:unit
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { spellings, CP1252 } from '../../src/parsers/nameFold.ts';
+import { strictMatch, type FlowTitle } from '../../src/parsers/searchFlow.ts';
+
+const [head, ...lines] = fs.readFileSync(new URL('../fixtures/name-spellings/table.tsv', import.meta.url), 'utf8').trimEnd().split('\n');
+const cols = head.split('\t');
+const rows = lines.map(l => Object.fromEntries(l.split('\t').map((v, i) => [cols[i], v])) as Record<string, string>);
+
+/** A row's title as the strict rule takes it: a film's name and year, an episode's show, season, episode and air date. */
+function titleOf(r: Record<string, string>): FlowTitle {
+  if (r.type === 'movie') return { type: 'movie', name: r.label, year: r.date.slice(0, 4) };
+  const m = /^(.*) S(\d+)E(\d+)$/.exec(r.label);
+  assert.ok(m, `${r.label} names an episode`);
+  return { type: 'series', name: m[1], season: Number(m[2]), episode: Number(m[3]), aired: r.date };
+}
+
+test('the strict rule gives every row of the shared name-spellings table its answer', () => {
+  assert.ok(rows.length >= 124, 'the table holds its rows');
+  const wrong = rows.filter(r => (strictMatch(r.release, titleOf(r)).ok ? 'yes' : 'no') !== r.right)
+    .map(r => `${r.language} ${r.form}: ${r.release} as ${r.label} (${r.right} wanted)`);
+  assert.deepEqual(wrong, [], `${wrong.length} of ${rows.length} rows wrong`);
+});
+
+test('a title whose name is in another script does not fit by its mis-decoded spelling', () => {
+  // TMDB's other names may be Hebrew or Arabic: mis-decoded and made plain they are a letter or two (שטיסל as `oe`)
+  const shtisel: FlowTitle = { type: 'series', name: 'Shtisel', otherNames: ['שטיסל'], season: 1, episode: 1, aired: '2013-06-30' };
+  assert.equal(strictMatch('Oe.S01E01.1080p.WEB', shtisel).ok, false);
+  assert.equal(strictMatch('Uuo.2019.1080p.WEB', { type: 'movie', name: 'Heart', otherNames: ['قلب'], year: '2019' }).ok, false);
+});
+
+test('the full check\'s name and its mis-decodings', () => {
+  assert.deepEqual(spellings('Kuruluş Osman'), ['kurulus osman', 'kuruluay osman', 'kurulua osman']);
+});
+
+test('a mis-decoded name is repaired before it is made plain', () => {
+  assert.equal(spellings('KuruluÅŸ.Osman')[0], 'kurulus.osman'); // read as Windows-1252
+  assert.equal(spellings('KuruluÅ\u009f')[0], 'kurulus'); // read as Latin-1
+  assert.equal(spellings('AmÃ©lie')[0], 'amelie');
+  assert.equal(spellings('â€™')[0], ''); // a curly apostrophe, gone as an apostrophe is
+});
+
+test('a name in its own letters stays as it is before it is made plain', () => {
+  for (const [name, plain] of [['Amélie', 'amelie'], ['São Paulo', 'sao paulo'], ['Ølstykke', 'olstykke'], ['À la', 'a la']]) {
+    assert.equal(spellings(name)[0], plain);
+  }
+});
+
+test('special letters become plain ones', () => {
+  assert.equal(spellings('Straße Ærø Łódź Kızıl Þór Œuvre İstanbul')[0], 'strasse aero lodz kizil thor oeuvre istanbul');
+});
+
+test('German letters are also spelt as German releases spell them', () => {
+  assert.deepEqual(spellings('Einzelgänger').slice(0, 2), ['einzelganger', 'einzelgaenger']);
+});
+
+test('a name in other letters than Latin has no mis-decoded spelling', () => {
+  for (const name of ['שטיסל', 'قلب', 'Ёлки', '東京物語', 'Αλέξης Ζορμπάς', 'Ёлки 2 (Yolki 2)']) {
+    assert.deepEqual(spellings(name), [spellings(name)[0]], name);
+  }
+});
+
+test('the Windows-1252 table is the code page\'s own', () => {
+  // WHATWG's windows-1252 decoder reads the five undefined bytes as control characters, as CP1252 leaves them
+  const decoder = new TextDecoder('windows-1252');
+  for (let b = 0x80; b < 0xA0; b++) assert.equal(CP1252[b] ?? String.fromCodePoint(b), decoder.decode(new Uint8Array([b])), b.toString(16));
+});
