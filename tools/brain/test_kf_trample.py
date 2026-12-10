@@ -76,6 +76,8 @@ class TrampleTest(unittest.TestCase):
         self.git('init', '-q', '--bare', '-b', 'main', self.github, cwd=self.home)
         self.git('init', '-q', '-b', 'main', self.repo, cwd=self.home)
         self.git('remote', 'add', 'origin', self.github)
+        with open(f'{self.repo}/.gitignore', 'w') as f:
+            f.write('node_modules/\nui/node_modules/\n')  # as the app's: kf-merge marks its installs there
         self.main = self.commit('app.txt')
         self.git('push', '-q', 'origin', 'main')
         self.prs = {}
@@ -214,6 +216,18 @@ class TrampleTest(unittest.TestCase):
         self.assertEqual(self.kf_merge('trample'), 0, self.out)
         self.assertIn('(empty)', self.out)
         self.assertEqual(len(self.git('worktree', 'list').splitlines()), 1)  # its folder is gone again
+
+    def test_a_builders_pass_with_packages_not_proved_the_commits_is_tested_again(self):  # #773's review, spec 1
+        """A pass run in the builder's own folder, whose packages nothing says were installed from the commit's lock files,
+        is kept, but trample's merge with the same files is still tested on the test machine."""
+        self.git('switch', '-q', 'fix-12')
+        done = subprocess.run([f'{HERE}/kf-suite-lock', 'npm run check'], cwd=self.repo, env=self.env, capture_output=True, text=True, timeout=60)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.line_up(12)
+        self.assertEqual(self.kf_merge('trample', 'go'), 0, self.out)
+        [(commit, head)] = self.chain()
+        self.assertEqual(self.git('rev-parse', f'{commit}^{{tree}}'), self.git('rev-parse', 'fix-12^{tree}'))  # the same files
+        self.assertEqual(sorted(r.split(' ')[3] for r in self.said('remote') if r.startswith(commit)), ['check', 'test:a4', 'test:integration'])
 
     def test_go_with_one_failing_in_the_middle_leaves_it_out_and_tests_again_only_those_behind_it(self):
         self.pr(13, 'red-check')

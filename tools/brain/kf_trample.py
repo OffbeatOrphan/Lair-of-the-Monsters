@@ -267,7 +267,7 @@ def tested(pr, commit, test, folder):
     None (it did not run there, or its end is unknown), and the words."""
     command = f'npm run {test}'
     log = os.path.join(LOGS, f"{pr}-{test.replace(':', '-')}.log")
-    said = kf_results.answer(folder, command, commit)
+    said = kf_results.answer(folder, command, commit, proved=True)
     if said:
         with open(log, 'w') as f:
             f.write(said + '\n')

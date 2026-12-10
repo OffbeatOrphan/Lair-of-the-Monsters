@@ -4,7 +4,9 @@ git repo. kf-suite-lock's and kf-merge's own tests go through their callers.
     python3 -I -m unittest discover -s tools/brain -p 'test_kf_results.py'
 """
 import gzip
+import hashlib
 import os
+import shutil
 import subprocess
 import tempfile
 import time
@@ -40,11 +42,11 @@ class Store(unittest.TestCase):
         return subprocess.run(['python3', '-I', f'{HERE}/kf_results.py', *argv], cwd=self.wt, env={**self.env, **(env or {})},
                               capture_output=True, text=True)
 
-    def keep(self, code=0, commit=None, command='npm run check', printed='all fine\n', start=1796845000):
+    def keep(self, code=0, commit=None, command='npm run check', printed='all fine\n', start=1796845000, where='local'):
         out = f'{self.home}/out'
         with open(out, 'w') as f:
             f.write(printed)
-        done = self.store('keep', 'local', str(start), '12', str(code), commit or self.sha, out, '--', command)
+        done = self.store('keep', where, str(start), '12', str(code), commit or self.sha, out, '--', command)
         self.assertEqual(done.returncode, 0, done.stderr)
         self.assertFalse(os.path.exists(out))  # moved into the store
 
@@ -93,6 +95,45 @@ class Store(unittest.TestCase):
         os.remove(f'{self.wt}/new.ts')
         self.assertIsNone(self.read(env={'KF_RESULTS': '0'}))
         self.assertIsNotNone(self.read())
+
+    def test_only_a_run_proved_to_have_the_commits_packages_answers_kf_merge(self):  # #773's review, spec 1
+        """KF_RESULTS_PROVED=1 (kf-merge, trample) reads a pass only when its run had the packages the commit's lock files
+        name: the test machine's, or one whose node_modules (and ui/node_modules, when ui/ has a lock file) hold the hash
+        of the lock file they were installed from, and it matches."""
+        with open(f'{self.wt}/.git/info/exclude', 'a') as f:
+            f.write('node_modules/\n')
+        os.makedirs(f'{self.wt}/ui')
+        self.sha = self.commit('package-lock.json')
+
+        def installed(sub, lock):
+            os.makedirs(f'{self.wt}/{sub}node_modules', exist_ok=True)
+            with open(f'{self.wt}/{sub}node_modules/.kf-installed', 'w') as f:
+                f.write(hashlib.sha256(lock.encode()).hexdigest() + '\n')
+        proved = {'KF_RESULTS_PROVED': '1'}
+        start = iter(range(1796845000, 1796846000, 10))
+        self.keep(start=next(start))  # no node_modules said how it was installed
+        self.assertIsNotNone(self.read())  # a builder's own run reads it
+        self.assertIsNone(self.read(env=proved))
+        installed('', 'an older lock')
+        self.keep(start=next(start))
+        self.assertIsNone(self.read(env=proved))
+        installed('', 'package-lock.json')  # the commit's (commit() writes its name into it)
+        self.keep(start=next(start))
+        self.assertIsNotNone(self.read(env=proved))
+        self.sha = self.commit('ui/package-lock.json')  # ui/ has packages too, but its node_modules says nothing
+        self.keep(start=next(start))
+        self.assertIsNone(self.read(env=proved))
+        installed('ui/', 'ui/package-lock.json')
+        self.keep(start=next(start))
+        self.assertIsNotNone(self.read(env=proved))
+        self.sha = self.commit('b.txt')
+        for where in ('local', 'split'):
+            self.keep(start=next(start), where=where)
+            self.assertIsNotNone(self.read(env=proved), where)
+        shutil.rmtree(f'{self.wt}/node_modules')
+        for where, answers in (('local', False), ('split', False), ('remote', True), ('split-there', True)):
+            self.keep(start=next(start), where=where)
+            self.assertEqual(self.read(env=proved) is not None, answers, where)
 
     def test_a_commit_changed_while_it_ran_is_not_kept(self):
         out = f'{self.home}/out'
