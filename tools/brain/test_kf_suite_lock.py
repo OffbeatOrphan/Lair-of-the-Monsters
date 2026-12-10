@@ -12,7 +12,7 @@ import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SYSTEMD_RUN = '''#!/usr/bin/env bash
-while [ "$1" != bash ]; do case $1 in --description=*) echo "${1#*=}" >> "$HOME/scopes";; esac; shift; done
+while [ "$1" != bash ]; do shift; done
 exec "$@"
 '''
 # Copies the real one (~/.local/bin/kf-remote-test). `--state`: one line of numbers (free slots, the VM's threads, load
@@ -122,6 +122,8 @@ class SuiteLock(unittest.TestCase):
         """kf-merge's runs (KF_RUN_LABEL): after the folder in the log, in the scope's description here, and to the test
         machine; a run without one looks as before."""
         label = {'KF_RUN_LABEL': 'merging #12'}
+        # Each scope's description goes to ~/descriptions.
+        self.write('bin/systemd-run', SYSTEMD_RUN.replace('do shift;', 'do case $1 in --description=*) echo "${1#*=}" >> "$HOME/descriptions";; esac; shift;'))
         run = self.lock('npm run check', label)
         self.assertEqual((run.returncode, run.stdout), (0, 'merging #12: ran there: npm run check\n'), run.stderr)
         self.assertEqual(self.log()[-1][8], f'{self.wt} (merging #12)')
@@ -129,7 +131,7 @@ class SuiteLock(unittest.TestCase):
         self.assertEqual(self.here(env={'KF_REMOTE': '0'})[8], self.wt)
         self.assertEqual(self.lock('npm run check').stdout, 'ran there: npm run check\n')
         self.assertEqual(self.log()[-1][8], self.wt)
-        with open(f'{self.home}/scopes') as f:
+        with open(f'{self.home}/descriptions') as f:
             self.assertEqual(f.read(), 'merging #12: npm run check\n')
 
     def test_a_red_run_there_is_red_and_not_run_again_here(self):
