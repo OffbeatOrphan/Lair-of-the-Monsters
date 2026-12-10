@@ -855,6 +855,28 @@ const scenarios = [
     }),
   },
   {
+    // The name lookup (#746): an ID search's find whose name fits none of the title's names is looked up by its name
+    // before the list goes out. Casualty S01E02's case: the indexer files another show's episode under the show's IDs,
+    // and TVDB knows a show of exactly that name, so the list keeps nothing and its log says why.
+    name: "an ID find whose name is exactly another show's on TVDB leaves the list, which says why",
+    run: async w => withTvdb(w, async () => {
+      const show = 'tt0409101';
+      const episodes = [{ season: 1, episode: 2, aired: '2026-03-02' }];
+      w.cinemeta.addShow(show, { name: 'Codename Kaiju Ward', year: '2026', episodes });
+      w.tvdb.addShow(show, 'Codename Kaiju Ward', episodes);
+      w.tvdb.addNamesake('Codename Kaiju Ward 1900s', '2008');
+      w.indexer.offer(show, [{ title: 'Codename.Kaiju.Ward.1900s.S01E02.WEBRip.x264-ION10', link: w.indexer.nzbLink('CKWard1900s-2'), size: 640 * 1024 ** 2 }]);
+      const saved = console.log, lines = [];
+      console.log = (...a) => { lines.push(a.map(x => (typeof x === 'string' ? x : JSON.stringify(x))).join(' ')); };
+      let streams;
+      try { streams = await w.list('series', `${show}:1:2`); } finally { console.log = saved; }
+      assert.deepEqual(streams.map(s => s.title ?? s.name), [], 'the other show\'s episode is not listed');
+      const why = lines.find(l => l.includes('Codename.Kaiju.Ward.1900s.S01E02.WEBRip.x264-ION10') && l.includes("its name is another title's"));
+      assert.ok(why?.includes('"Codename Kaiju Ward 1900s" (TVDB)'), `the list says why: ${lines.filter(l => l.includes('1900s')).join('\n')}`);
+      return { why };
+    }),
+  },
+  {
     // The allowance charges a title the name queries
     // of the title that asks most: an anime episode past its first season, with 3 other names and a cour of its own,
     // that nothing is found for. Attack on Titan S04E19 (77 + 1 counted straight through, episode 3 of "The Final Season

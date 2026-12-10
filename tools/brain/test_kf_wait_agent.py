@@ -44,6 +44,7 @@ class Case(unittest.TestCase):
                         GIT_CONFIG_GLOBAL='/dev/null', **{f'GIT_{who}_{what}': 'test@example.invalid'
                                                           for who in ('AUTHOR', 'COMMITTER') for what in ('NAME', 'EMAIL')})
         self.env.pop('CLAUDE_CODE_SESSION_ID', None)
+        self.env.pop('KF_RUN_LABEL', None)
         self.env['KF_REMOTE'] = '0'  # kf-suite-lock runs here only: never on this computer's own test machine
         for name, text in (('herdr', HERDR), ('systemd-run', SYSTEMD_RUN), ('journalctl', '#!/bin/sh\n')):
             os.chmod(self.write(f'bin/{name}', text), 0o755)
@@ -97,8 +98,8 @@ class Case(unittest.TestCase):
         return subprocess.run(['git', *argv], cwd=cwd or self.wt, env=self.env, check=True, capture_output=True,
                               text=True).stdout.strip()
 
-    def background(self, *argv):
-        p = subprocess.Popen(argv, env=dict(self.env, CLAUDE_CODE_SESSION_ID=SID), start_new_session=True,
+    def background(self, *argv, env=None):
+        p = subprocess.Popen(argv, env=dict(self.env, CLAUDE_CODE_SESSION_ID=SID, **(env or {})), start_new_session=True,
                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         self.addCleanup(p.wait)
         self.addCleanup(os.killpg, p.pid, 9)
@@ -724,6 +725,12 @@ class Quiet(Case):
         self.assertEqual(self.wait('fix-812', '--now'), WORKING, self.out)
         self.assertTrue(self.out.startswith('STILL WORKING: fix-812'), self.out)
         self.assertIn('test run: sleep 30', self.out)
+
+    def test_a_labelled_test_run_says_its_label(self):  # kf-merge's runs: which pull request they merge
+        self.talk((660, 'claude', 'Merging.'))
+        self.background('bash', f'{HERE}/kf-suite-lock', 'sleep 30', env={'KF_RUN_LABEL': 'merging #12'})
+        self.assertEqual(self.wait('fix-812', '--now'), WORKING, self.out)
+        self.assertIn('test run: merging #12: sleep 30', self.out)
 
     def test_a_background_command_that_hangs(self):  # 2026-11-20: three builders hung on a CI watch
         self.talk((3700, 'claude', 'Watching CI.'))

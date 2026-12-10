@@ -42,7 +42,7 @@ exit 0
 # `--if-free <commit> -- <command>`: 73 when all its slots are taken, 75 when it does not answer or the commit cannot be
 # sent, 70 when its checkout or npm ci failed, 255 when the connection was lost mid-run, else the command's own code.
 # ~/remote-state says which; ~/remote-numbers holds --state's line; every call is written to ~/remote-asked; a run there
-# prints ~/remote-says after its line (the integration runner's own lines).
+# prints ~/remote-says after its line (the integration runner's own lines), its label (KF_RUN_LABEL) before it.
 FREE = 'slots=3 vmcpus=6 vmload=0.20 vmmem=18500 hostload=1.10 hostmem=9000'
 REMOTE = '''#!/usr/bin/env bash
 echo "$*" >> "$HOME/remote-asked"
@@ -71,7 +71,7 @@ case $state in
     sh -c 'echo $$ > "$HOME/ssh-pid"; exec cat > /dev/null' <&3
     exit $?;;
 esac
-echo "ran there: $3"
+echo "${KF_RUN_LABEL:+$KF_RUN_LABEL: }ran there: $3"
 cat "$HOME/remote-says" 2>/dev/null
 exit "$(cat "$HOME/remote-code" 2>/dev/null || echo 0)"
 ''' % FREE
@@ -87,6 +87,7 @@ class SuiteLock(unittest.TestCase):
         self.env = dict(os.environ, HOME=self.home, PATH=':'.join([f'{self.home}/bin', *path]), GIT_CONFIG_GLOBAL='/dev/null',
                         **{f'GIT_{who}_{what}': 'test@example.invalid' for who in ('AUTHOR', 'COMMITTER') for what in ('NAME', 'EMAIL')})
         self.env.pop('KF_REMOTE', None)
+        self.env.pop('KF_RUN_LABEL', None)
         self.env['KF_RESULTS'] = '0'  # the same files run again and again here; the kept answers' own tests turn it on
         for name, text in (('systemd-run', SYSTEMD_RUN), ('systemctl', SYSTEMCTL), ('journalctl', JOURNALCTL),
                            ('kf-remote-test', REMOTE)):
@@ -147,6 +148,30 @@ class SuiteLock(unittest.TestCase):
                         'npm run test:integration -- parity-altmount ui-setup'):
             with self.subTest(command):
                 self.assertEqual(self.lock(command).stdout, f'ran there: {command}\n')
+
+    def test_a_labelled_run_says_its_label(self):
+        """kf-merge's runs (KF_RUN_LABEL): after the folder in the log, in the scope's description here, and to the test
+        machine; a run without one looks as before."""
+        label = {'KF_RUN_LABEL': 'merging #12'}
+        # Each scope's description goes to ~/descriptions.
+        self.write('bin/systemd-run', SYSTEMD_RUN.replace('--unit=*) unit=${1#--unit=};;', '--unit=*) unit=${1#--unit=};; --description=*) echo "${1#*=}" >> "$HOME/descriptions";;'))
+        run = self.lock('npm run check', label)
+        self.assertEqual((run.returncode, run.stdout), (0, 'merging #12: ran there: npm run check\n'), run.stderr)
+        self.assertEqual(self.log()[-1][8], f'{self.wt} (merging #12)')
+        self.assertEqual(self.here(env={**label, 'KF_REMOTE': '0'})[8], f'{self.wt} (merging #12)')
+        self.assertEqual(self.here(env={'KF_REMOTE': '0'})[8], self.wt)
+        self.assertEqual(self.lock('npm run check').stdout, 'ran there: npm run check\n')
+        self.assertEqual(self.log()[-1][8], self.wt)
+        with open(f'{self.home}/descriptions') as f:
+            self.assertEqual(f.read(), 'merging #12: npm run check\n')
+
+    def test_a_label_with_a_tab_or_new_line_keeps_the_log_in_its_columns(self):
+        """Cleaned as the command is, in a run's line and in a kept answer's `read` line alike."""
+        label = {'KF_RUN_LABEL': 'merging\t#12\nnow', 'KF_REMOTE': '0', 'KF_RESULTS': '1'}
+        row = self.here(env=label)
+        self.assertEqual((len(row), row[8]), (13, f'{self.wt} (merging #12; now)'))
+        self.read(env=label)
+        self.assertEqual(self.log()[-1][8], f'{self.wt} (merging #12; now)')
 
     def test_a_red_run_there_is_red_and_not_run_again_here(self):
         self.write('remote-code', '1')
@@ -212,7 +237,8 @@ class SuiteLock(unittest.TestCase):
         for why, change in (('load 3 from other programs is not too much', dict(hostload='3.95', vmload='0.95')),
                             ("the VM's own runs do not count", dict(hostload='8.50', vmload='5.60', vmmem=7000)),
                             ('nor do more threads waiting in the VM than it has', dict(hostload='7.00', vmload='14.00')),
-                            ('one slot left', dict(slots=1))):
+                            ('one slot left', dict(slots=1)),
+                            ("a taken slot's label is no number", dict(slots='1\nkf-remote.lock: merging #12 x=0'))):
             with self.subTest(why):
                 numbers(**change)
                 self.assertEqual(self.lock('npm run check').stdout, 'ran there: npm run check\n')
