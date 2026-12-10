@@ -4,6 +4,9 @@
 # since 2026-12-03). Slot 1 is the old
 # suite.lock, so a bare `flock ~/.local/share/kf-run/suite.lock …` still shares slot 1.
 # Waits until a slot is free; exits with the command's exit code.
+# Killed (SIGTERM, SIGINT or SIGHUP), it stops every run it has going, here or on the test machine, waits for each and logs
+# it with the signal's code (143 for SIGTERM), keeping no result and starting no other run (#821, #838; stop_runs, below).
+# It ends within 10 s of the signal, also where systemd cannot stop its run, and also when bash loses the run's end (#837).
 # A suite that needs only the commit goes to the test machine first when it is free (#773; below).
 # A whole `npm run test:integration` then goes half there, half here, at once (#795; split, below); both halves there when no
 # slot here is free (#826).
@@ -107,25 +110,92 @@ fi
 out=
 label=
 whole=
+# The run goes in the background and is waited for (await), so that a signal is heard at once (#821). It keeps the
+# caller's input, and SIGINT and SIGQUIT as the lock had them (bash ignores both in a background command). Killed before
+# it started, it does not start: its exit code is the signal's.
 run() { # out command...
-  local o=$1; shift
-  if [ -z "$o" ]; then "$@"; rc=$?; return; fi
-  : > "$o"; rm -f "$o.rc"
-  { { "$@"; echo $? > "$o.rc"; } 2>&1 1>&3 3>&- | tee -a "$o" | shown >&2 3>&-; } 3>&1 | tee -a "$o" | shown
-  rc=$(cat "$o.rc" 2>/dev/null || echo 141)  # the copy's end is gone: the caller closed the pipe (| head?)
-  rm -f "$o.rc"
+  local o=$1 job; shift
+  rc=$(killed); [ -z "$rc" ] || return
+  [ -z "$o" ] || { : > "$o"; rm -f "$o.rc"; }
+  ( trap - INT QUIT
+    if [ -z "$o" ]; then "$@"; exit; fi
+    { { "$@"; echo $? > "$o.rc"; } 2>&1 1>&3 3>&- | tee -a "$o" | shown >&2 3>&-; } 3>&1 | tee -a "$o" | shown
+    exit "$(cat "$o.rc" 2>/dev/null || echo 141)" ) 0<&0 &  # no code: the copy's end is gone, the caller closed the pipe (| head?)
+  job=$!
+  echo "$job" > "$dir/.job-$$-$BASHPID"  # for stop_runs: the run's own processes, whatever systemd can or cannot stop
+  await "$job"; rc=$?
+  rm -f "$dir/.job-$$-$BASHPID"
+  [ -z "$o" ] || rm -f "$o.rc"
+  [ -z "$(killed)" ] || rc=$(killed)
 }
 shown() { if [ -n "$label" ]; then sed -u "s/^/$label | /" | tee -a "$whole"; else cat; fi; }
 say() { echo "kf-suite-lock: $*" >&2; [ -z "$whole" ] || echo "kf-suite-lock: $*" >> "$whole"; }
-keep() { # command out where start: the run's result ($rc), when it ran on a clean commit and its end is known
-  [ -n "$2" ] && [[ $tested != *+dirty && $tested != - ]] && [ "$rc" -ne 141 ] || return 0
+keep() { # command out where start: the run's result ($rc), when it ran on a clean commit and its end is known (not killed)
+  [ -n "$2" ] && [ -z "$(killed)" ] && [[ $tested != *+dirty && $tested != - ]] && [ "$rc" -ne 141 ] || return 0
   python3 -I "$results" keep "$3" "$4" "$(( $(date +%s)-$4 ))" "$rc" "$tested" "$2" -- "$1" ||
     echo "kf-suite-lock: its result could not be kept" >&2
 }
 
+# Killed (#821, #838): each run going has a file saying how it is stopped, one per shell running it (a split run has
+# two): `unit <scope>` for a run here, stopped by systemd; `pid <pid>` for a kf-remote-test, stopped by SIGTERM, whose
+# end closes its ssh channel, so the VM stops the run there. Each run's own processes too (`.job-`: the background job
+# that runs it and every process under it) get the signal, so a run stops where systemd cannot stop it: a machine with no
+# user systemd (GitHub's runner, #837), or a scope not started yet. The signal's code goes to $killed_file, where both
+# halves of a split run read it. The stop is tried again each second, with SIGKILL from 5 s on (await, below).
+killed_file="$dir/.killed-$$"  # (a run's files: "$dir/.stop-$$-$BASHPID" and .job-, the shell that starts it)
+killed_since=                  # when this shell's await first saw the signal ($SECONDS)
+killed() { cat "$killed_file" 2>/dev/null; }   # the code to log a killed run with; nothing while not killed
+tree() { # pid: it and every process under it, each parent before its children
+  local c; echo "$1"
+  for c in $(ps -o pid= --ppid "$1" 2>/dev/null); do tree "$c"; done
+}
+stop_runs() { # [KILL]: every run of this lock stopped (SIGTERM; with KILL, by force)
+  local f how what sig=${1:-TERM}
+  for f in "$dir/.stop-$$-"*; do
+    read -r how what < "$f" 2>/dev/null || continue
+    case $how in  # systemctl waits until its scope has stopped: never longer than 5 s here
+      unit) if [ "$sig" = TERM ]; then timeout 5 systemctl --user stop "$what"
+            else timeout 5 systemctl --user kill --signal=KILL "$what"; fi 2>/dev/null;;
+      pid) kill -"$sig" "$what" 2>/dev/null;;
+    esac
+  done
+  for f in "$dir/.job-$$-"*; do
+    read -r what < "$f" 2>/dev/null || continue
+    kill -"$sig" $(tree "$what") 2>/dev/null
+  done
+}
+on_signal() { # code
+  [ -e "$killed_file" ] || echo "$1" > "$killed_file"
+  trap '' PIPE  # its reader may be gone too: a line said to its closed pipe must not end the lock before it logs
+  stop_runs
+}
+await() { # pid: its exit code once it has ended; while killed, every run is stopped again each second, by force from
+  # 5 s on, and after 10 s the wait ends whatever the run does (its code then: the signal's). The 10 s count from when
+  # this shell first saw the signal (killed_since), so awaits one after another (a split's two halves) share them.
+  local tick ended code
+  while :; do
+    # Bash can lose a run's end: a trapped signal heard while `wait -n` takes the run's status leaves the run shown as
+    # running though it is gone, and `wait -n` never names it (#837, a lock killed with its whole group). So a run whose
+    # process is gone has ended, whatever `wait -n` said; a plain `wait` gives its code when bash still has it.
+    kill -0 "$1" 2>/dev/null || { wait "$1" 2>/dev/null; return; }
+    if [ -n "$(killed)" ]; then
+      killed_since=${killed_since:-$SECONDS}
+      [ $((SECONDS-killed_since)) -lt 10 ] || return "$(killed)"
+      if [ $((SECONDS-killed_since)) -lt 5 ]; then stop_runs; else stop_runs KILL; fi
+    fi
+    # A tick is never killed: one killed just after its fork is still this shell, and would run its EXIT trap.
+    [ -n "${tick:-}" ] && kill -0 "$tick" 2>/dev/null || { sleep 1 & tick=$!; }
+    ended=
+    wait -n -p ended "$1" "$tick"; code=$?  # (a signal heard meanwhile leaves `ended` unset)
+    [ "${ended:-}" != "$1" ] || return "$code"
+  done
+}
+
 there() { # command out: the run on the test machine; 1 when it could not start there or its end is unknown, so it runs here
-  local start; start=$(date +%s)
-  run "$2" kf-remote-test --if-free "$tested" -- "$1"
+  local start stop="$dir/.stop-$$-$BASHPID"; start=$(date +%s)
+  # Its pid, for stop_runs: the shell writes it, then becomes kf-remote-test.
+  run "$2" sh -c 'echo "pid $$" > "$0"; exec "$@"' "$stop" kf-remote-test --if-free "$tested" -- "$1"
+  rm -f "$stop"
   case $rc in  # (the tests' own failure stays)
     73) say "all its slots were taken meanwhile, so ${3:-this} runs here"; return 1;;
     2|70|75) say "the run could not start on the test machine ($rc), so ${3:-it} runs here"; return 1;;
@@ -141,8 +211,9 @@ note() { # command: the line a slot's note or a waiting note holds
 }
 waitnote=
 here() { # command out: the run in a slot here, waiting for one
-  local said=0 slot fd start unit stats sampler maxb mina j oom peak
+  local said=0 slot fd start unit stats sampler maxb mina j oom peak stop
   while :; do
+    rc=$(killed); [ -z "$rc" ] || return  # killed while it waited for a slot: no run, no line
     for slot in "${SLOTS[@]}"; do
       exec {fd}>"$dir/$slot"
       if flock -n "$fd"; then
@@ -162,7 +233,10 @@ here() { # command out: the run in a slot here, waiting for one
           done ) {fd}>&- &
         sampler=$!
         tested=$(commit)
+        stop="$dir/.stop-$$-$BASHPID"
+        echo "unit $unit" > "$stop"
         run "$2" systemd-run --user --scope -q --unit="$unit" ${KF_RUN_LABEL:+"--description=$KF_RUN_LABEL: $1"} -p MemoryMax=6G -p MemorySwapMax=0 bash -o pipefail -c "$1"
+        rm -f "$stop"
         [ "$(commit)" = "$tested" ] || tested="${tested%+dirty}+dirty"
         [ $rc -ne 141 ] || echo "kf-suite-lock: 141: the pipe closed before the command ended (| head?), so its result is unknown" >&2
         kill "$sampler" 2>/dev/null; wait "$sampler" 2>/dev/null
@@ -200,7 +274,7 @@ here() { # command out: the run in a slot here, waiting for one
 # with two slots and two runs wanted; owner, 2026-12-10): both halves run on the test machine, at once, each in a slot of
 # its own (#826; owner, 2026-12-09); one cut off there runs here, waiting for a slot.
 split() { # the two halves, the test machine's first: each "<past seconds>\t<suites>"
-  local a b oa ob ra rb ta tb la lb xa xb wa wb na nb took start sa sb from=$tested where=split second=at_home
+  local a b oa ob pa pb ra rb ta tb la lb xa xb wa wb na nb took start sa sb from=$tested where=split second=at_home
   IFS=$'\t' read -r sa a <<<"$1"; IFS=$'\t' read -r sb b <<<"$2"
   set -- "$a" "$b"
   a="npm run test:integration -- $1" b="npm run test:integration -- $2"
@@ -220,8 +294,12 @@ split() { # the two halves, the test machine's first: each "<past seconds>\t<sui
   oa=$(mktemp "$dir/results/.out-XXXXXX"); ob=$(mktemp "$dir/results/.out-XXXXXX")
   halves=("$oa" "$ob")
   ( away "$la" "$a" "$oa" ) &
+  pa=$!
   ( "$second" "$lb" "$b" "$ob" ) &
-  wait
+  pb=$!
+  # Killed: stop_runs stops each half's own run (its .stop- and .job- files); await hears the signal at once and bounds
+  # the wait for both together (killed_since).
+  await "$pa"; await "$pb"
   read -r ra ta wa xa la < "$oa.end" 2>/dev/null || { ra=141; ta=?; wa=?; xa=$from; }
   read -r rb tb wb xb lb < "$ob.end" 2>/dev/null || { rb=141; tb=?; wb=?; xb=$from; }
   # A half run here tests the files as they are when it gets its slot: changed by then, the whole is no pass of the commit.
@@ -233,6 +311,7 @@ split() { # the two halves, the test machine's first: each "<past seconds>\t<sui
   [ "$rb" -eq 0 ] || rc=$rb
   [ "$ra" -eq 0 ] || rc=$ra
   { [ "$ra" -ne 141 ] && [ "$rb" -ne 141 ]; } || rc=141
+  [ -z "$(killed)" ] || rc=$(killed)
   took=$(( $(date +%s)-start ))
   [ "$wa$wb" != therethere ] || where=split-there
   if [ $rc -eq 0 ]; then say "$cmd passed: both halves$([ $where = split-there ] && echo ' on the test machine'), in $took s"
@@ -263,22 +342,18 @@ half() { # which label code seconds suites: one line on how a half ended
   failed+="${failed:+; }$1${bad:+ (${bad% })}"
 }
 
-stop_jobs() { # this run's own background jobs and all they started: a half's kf-remote-test and its ssh go with it, so
-  # its slot there is let go and the VM stops the run (its connection's end), as with Ctrl-C
-  local all=() p
-  tree() { local c; all+=("$1"); for c in $(pgrep -P "$1"); do tree "$c"; done; }
-  for p in $(jobs -p); do tree "$p"; done
-  [ ${#all[@]} -eq 0 ] || kill "${all[@]}" 2>/dev/null
-}
-
-tested=$(commit)
 halves=()
-trap '[ -z "$waitnote" ] || rm -f "$waitnote"' EXIT
+rm -f "$killed_file" "$dir/.stop-$$-"* "$dir/.job-$$-"*  # left by an earlier lock with this pid, killed with no time to clean up
+trap 'rm -f "$killed_file" "$dir/.stop-$$-"* "$dir/.job-$$-"* ${out:+"$out" "$out.rc"} "${halves[@]/%/.end}" "${halves[@]}" "${halves[@]/%/.rc}" ${waitnote:+"$waitnote"}
+      kill $(jobs -p) 2>/dev/null' EXIT
+trap 'on_signal 143' TERM
+trap 'on_signal 130' INT
+trap 'on_signal 129' HUP
+tested=$(commit)
 if only_the_commit; then
   python3 -I "$results" read -- "$cmd" && exit 0
   mkdir -p "$dir/results"
   out=$(mktemp "$dir/results/.out-XXXXXX")
-  trap 'rm -f "$out" "$out.rc" "${halves[@]/%/.end}" "${halves[@]}" "${halves[@]/%/.rc}" ${waitnote:+"$waitnote"}; stop_jobs' EXIT
 fi
 if remote_may; then
   remote_read; busy=$(remote_busy)
