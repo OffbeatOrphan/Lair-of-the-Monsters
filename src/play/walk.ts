@@ -34,11 +34,11 @@
  *   indexers' NZBs the grab fetched (releaseGrab.ts). A Release is passed by for refusals only when every indexer that
  *   has it refused; one grab counts once against the 30, however many of its indexers it asked.
  * - A Source clearly too short (#745) goes last: its video, as the check read it, runs more than 5% under the title's
- *   length on TMDB (`length`: the film's, or the episode's own) and another Source the Walk checked runs more than 5%
- *   longer than it. It leaves its place in the Walk to the next Source and is handed over only when nothing else can
+ *   length on TMDB (`length`: the film's, or the episode's own) and another Source the hunt checked runs more than 5%
+ *   longer than it. It leaves its place in the hunt to the next Source and is handed over only when nothing else can
  *   play: never marked dead for it (ADR 0004). A healthy Source more than 5% under TMDB waits, before it is handed over,
  *   for the lengths of the Sources in flight beside it when it was found healthy (still grabbed, until `slow`, or
- *   checked): never for one that joins the Walk after, a replacement included. No more Sources are grabbed for it.
+ *   checked): never for one that joins the hunt after, a replacement included. No more Sources are grabbed for it.
  *   Copies within 5% of each other are the same cut and keep their order (TMDB's number may be wrong, or another
  *   cut's); a lone short Source plays; an unknown length, the Source's or TMDB's, never moves a Source down.
  * - Dead marks: a grab the indexer says is gone (404, other 4xx, error payload 300) or bad, a check that blocks a
@@ -105,8 +105,8 @@ export type WalkEvent =
   | { type: 'grabFailed'; index: number; badSource: boolean; refused: readonly string[]; linkGone?: boolean }
   /** The Source's NZB was asked for NZB_WAIT_MS ago: a ready Source below it waits no longer. */
   | { type: 'slow'; index: number }
-  /** `sure`: Search Flow's extra proof made a maybe sure: it is handed over as a sure Source, in its list place. */
-  /** `length`: its video's length in seconds as the check read it (#745); absent when it could not be read. */
+  /** `sure`: Search Flow's extra proof made a maybe sure: it is handed over as a sure Source, in its list place.
+   *  `length`: its video's length in seconds as the check read it (#745); absent when it could not be read. */
   | { type: 'checked'; index: number; verdict: 'healthy' | 'blocked' | 'error'; episodeOnly?: boolean; sure?: boolean; length?: number }
   /** The name lookup at play gave an odd name for the title asked for, before its grab (#746): it is sure from now on,
    *  handed over as a sure Source in its list place, a healthy maybe waiting for it. */
@@ -508,7 +508,7 @@ export class Walk {
 
   /**
    * Whether the Source at `index`, its video running `length` seconds, goes last (#745): asked by the prepare once a
-   * Scrambled RAR set's length is read after Unscramble. True when it is clearly too short beside the Sources the Walk
+   * Scrambled RAR set's length is read after Unscramble. True when it is clearly too short beside the Sources the hunt
    * checked and another Source can still play: the prepare then gives it back (`tooShort`).
    */
   goesLast(index: number, length: number): boolean {
@@ -534,7 +534,7 @@ export class Walk {
     return (m.beside ?? []).some(i => { const x = this.members.find(y => y.index === i); return x !== undefined && this.inFlight(x); });
   }
 
-  /** The longest Source the Walk checked that runs more than SHORT_BY longer than `m`, or undefined. */
+  /** The longest Source the hunt checked that runs more than SHORT_BY longer than `m`, or undefined. */
   private longerThan(m: WalkMember): WalkMember | undefined {
     let longest: WalkMember | undefined;
     for (const x of this.members) {

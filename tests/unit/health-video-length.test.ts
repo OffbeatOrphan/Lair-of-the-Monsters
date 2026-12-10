@@ -1,7 +1,7 @@
-// The length read before the health check (#745): the Play-time check reads a Source's video length from the file's
+// The length read before the health check (#745): the Health check reads a Source's video length from the file's
 // first bytes before it samples segments, and names it (`videoLength`, seconds), or leaves it unknown. A plain
 // video costs one article read; a stored RAR or 7z none beyond the archive header the check reads anyway. Goes
-// through the Play-time check (checkSource), the health check pipeline and the fake news server.
+// through the Health check's call (checkSource), the health check pipeline and the fake news server.
 // Run: node --import tsx --test tests/unit/health-video-length.test.ts
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -15,7 +15,7 @@ import { captureLogs } from './capture-logs.ts';
 const saved = configData.healthChecks;
 after(() => { configData.healthChecks = saved; });
 
-/** The Play-time check of an NZB of these files, and the bodies the news server sent meanwhile. `bodyDelayMs`: every
+/** The Health check of an NZB of these files, and the bodies the news server sent meanwhile. `bodyDelayMs`: every
  *  BODY answered this late. */
 async function check(files: F[], episodePattern?: string, bodyDelayMs?: number) {
   const { url, provider, state } = await nzbWithNews(files, { bodyDelayMs });

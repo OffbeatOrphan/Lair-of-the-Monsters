@@ -1,7 +1,7 @@
-// Short file last suite (#745): a Source clearly too short goes last in the Walk, through a Player's list and a press
+// Short file last suite (#745): a Source clearly too short goes last in the hunt, through a Player's list and a press
 // of the Play entry, in the play-time world (parity/play-time-world.mjs). The title's length is TMDB's (the fake TMDB's
 // captured replies for the proof films), the Sources' lengths their video's first bytes on the fake news server
-// (parity/fake-video.mjs), read by the Play-time check before it samples. The Walk's own rules are tested in
+// (parity/fake-video.mjs), read by the Health check before it samples. The hunt's own rules (walk.ts) are tested in
 // tests/unit/walk-short-last.test.ts.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -50,7 +50,7 @@ const entryTitle = s => JSON.parse(Buffer.from(new URL(s.url).searchParams.get('
  * Offer these Sources of a proof film (`imdbId`, `name`, `year`) on the indexer, the first the biggest so the list
  * keeps their order, each under 75% of the size of the one above so none is another's Gemini (which would play as soon
  * as it is healthy, whatever is checked above it). Each spec { tag, group, seconds (its video's length; none: a head with no Duration), refused (AltMount fails its
- * import) }. Its first article is the video's head, so the Play-time check reads its length.
+ * import) }. Its first article is the video's head, so the Health check reads its length.
  */
 function offerFilm(w, { imdbId, name, year }, specs) {
   const sources = specs.map((spec, i) => {
@@ -137,7 +137,7 @@ const scenarios = [
       assert.equal(r.status, 200);
       assertBytes(r.body, full.media, 'the next Source plays');
       assert.equal(w.backend.submitsFor(short.tag), 0, 'the short one was never handed to AltMount');
-      assert.ok(goesLast(lines, short.title), `the Walk says it goes last: ${lines.filter(l => l.includes('RiSEHD')).join('\n')}`);
+      assert.ok(goesLast(lines, short.title), `the hunt says it goes last: ${lines.filter(l => l.includes('RiSEHD')).join('\n')}`);
       const again = await w.list('movie', 'tt6751668');
       assert.ok(again.some(s => !isPlayEntry(s) && entryTitle(s) === short.title), 'not marked dead: still listed');
     }),

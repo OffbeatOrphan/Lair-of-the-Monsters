@@ -106,7 +106,6 @@ export interface Backend {
   status(settings?: Record<string, unknown>): Promise<BackendStatus>;
 }
 
-/** Prepare stopped because the caller cancelled it (not a Source failure). */
 /** A Scrambled RAR set whose length, read after Unscramble, is clearly too short (#745): nothing was uploaded, and the
  *  hunt puts it last. Not a Source failure: it is never marked dead. */
 export class GoesLastError extends Error {
@@ -116,6 +115,7 @@ export class GoesLastError extends Error {
   }
 }
 
+/** Prepare stopped because the caller cancelled it (not a Source failure). */
 export class PrepareCancelledError extends Error {
   constructor() {
     super('Prepare cancelled');
