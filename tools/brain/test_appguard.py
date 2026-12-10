@@ -411,7 +411,7 @@ class OwnersKeyTest(AppGuardCase):
                      why='Only the owner types `ck-owner`')
         self.allows('sudo -u "$USER" cat x; grep ck-owner x', 'timeout 9 "$(git rev-parse --show-toplevel)/x.sh"; echo ck-owner', 'command -v "$(echo ck-owner)"',
                     'xargs grep -n ck-owner < /dev/null', 'find . -name ck-owner')
-        self.only_asks('env FOO=1 "$PY" x.py # ck-owner')
+        self.only_asks('env FOO=1 "$KF_NO_SUCH_PY" x.py # ck-owner')
 
     def test_a_name_with_a_wildcard_or_written_in_escapes(self):
         full = os.path.expanduser('~/.local/bin')
@@ -464,8 +464,8 @@ class OwnersKeyTest(AppGuardCase):
 
     def test_a_command_only_known_when_it_runs_is_judged_by_what_it_can_be(self):
         """Naming ck-owner elsewhere on the line, in a grep, a message or a comment, does not refuse a command that starts with `$(`."""
-        self.only_asks('"$PY" -m unittest discover -s tools/brain -p \'test_appguard.py\'; grep -c ck-owner tools/brain/README.md',
-                       '$EDITOR README.md # ck-owner')
+        self.only_asks('"$KF_NO_SUCH_PY" -m unittest discover -s tools/brain -p \'test_appguard.py\'; grep -c ck-owner tools/brain/README.md',
+                       '$KF_NO_SUCH_EDITOR README.md # ck-owner')
         self.allows('$(git rev-parse --show-toplevel)/tools/brain/kf_wait_agent.py x; echo ck-owner',
                     '`git rev-parse --show-toplevel`/node_modules/.bin/tsc --noEmit; grep ck-owner README.md',
                     '"$(git rev-parse --show-toplevel)/node_modules/.bin/tsx" x.ts; git grep -n ck-owner', '$(npm bin)/tsx x.ts && grep -rn ck-owner docs',

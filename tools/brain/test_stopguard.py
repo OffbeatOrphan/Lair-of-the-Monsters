@@ -119,8 +119,8 @@ class ByNameTest(StopCase):
         self.assertAsks('$(which systemctl) --user stop kf-pretest.timer', '$(which herdr) pane close w7:p3',
                         "printf 'systemctl --user stop x\\n' | bash", "printf 'herdr tab close w7:t3' | sh",
                         '${X-pkill} node', '${K:-kill} 1', '${K:=pkill} x', 'read k <<< pk; ${k}ill -f x', 'p=$(printf pk); ${p}ill x',
-                        'echo cGtpbGwgbm9kZQ== | base64 -d | bash', '$cmd args', '"$PY" -m pytest; gh issue close 5',
-                        '$EDITOR x; git commit -m "close #5"', 'cat x | bash; echo stop', '"${cmd[@]}"', 'eval "$x"',
+                        'echo cGtpbGwgbm9kZQ== | base64 -d | bash', '$cmd args', '"$KF_NO_SUCH_PY" -m pytest; gh issue close 5',
+                        '$KF_NO_SUCH_EDITOR x; git commit -m "close #5"', 'cat x | bash; echo stop', '"${cmd[@]}"', 'eval "$x"',
                         'bash -c "$(cat setup.sh)"', 'bash -c "$x"', 'source <(kubectl completion bash)', 'curl -s x | sh',
                         '$(echo /usr/bin/pkill) node', 'ls; for f in a b; do "$f"; done', 'ssh vm "$cmd"')
 
