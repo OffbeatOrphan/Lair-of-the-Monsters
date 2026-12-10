@@ -292,6 +292,9 @@ class TrampleTest(unittest.TestCase):
             f.write(f'{start}\t{sha}\ttrample #12\tnpm run check\n')
         with open(f'{self.vm}/slots/waiting/{os.getpid()}', 'w') as f:
             f.write(f'{start}\t{sha}\tKF-wt-lamp\tnpm run test:a4\n')
+        os.makedirs(f'{self.home}/.ssh')
+        with open(f'{self.home}/.ssh/kf_vm_ed25519', 'w') as f:  # a stand-in: the stand-in ssh reads none (#813: no key, no ask)
+            f.write('stand-in key\n')
         for lock in ('.kf-remote.lock', '.kf-remote3.lock'):
             holder = subprocess.Popen(['flock', f'{self.vm}/{lock}', 'sleep', '60'])
             self.addCleanup(holder.wait)
