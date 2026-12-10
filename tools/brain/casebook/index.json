@@ -386,6 +386,14 @@
         {
           "clue": "indexer-answer-names-episode",
           "answer": "no"
+        },
+        {
+          "clue": "short-name-episode-search",
+          "answer": "no"
+        },
+        {
+          "clue": "posted-under-native-name",
+          "answer": "no"
         }
       ],
       "occurrences": 2,
