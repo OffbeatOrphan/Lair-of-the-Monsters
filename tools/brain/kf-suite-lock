@@ -198,7 +198,7 @@ here() { # command out: the run in a slot here, waiting for one
 # No slot free here right now and two free there, by the one --state read above: both halves run on the test machine, at
 # once, each in a slot of its own (#826; owner, 2026-12-09); one cut off there runs here, waiting for a slot.
 split() { # the two halves, the test machine's first: each "<past seconds>\t<suites>"
-  local a b oa ob ra rb ta tb la lb took start pa pb sa sb both=0
+  local a b oa ob ra rb ta tb la lb xa xb took start pa pb sa sb both=0 from=$tested
   IFS=$'\t' read -r sa a <<<"$1"; IFS=$'\t' read -r sb b <<<"$2"
   set -- "$a" "$b"
   a="npm run test:integration -- $1" b="npm run test:integration -- $2"
@@ -215,19 +215,20 @@ split() { # the two halves, the test machine's first: each "<past seconds>\t<sui
     ( away 'test machine, second half' "$b" "$ob" ) &
     pb=$!
     wait "$pa" "$pb"
-    read -r rb tb lb < "$ob.end" 2>/dev/null || { rb=141; tb=?; lb='test machine, second half'; }
+    read -r rb tb xb lb < "$ob.end" 2>/dev/null || { rb=141; tb=?; xb=$from; lb='test machine, second half'; }
   else
     say "split in two: the test machine runs $1 (about $sa s); this computer runs $2 (about $sb s)"
     ( away 'test machine' "$a" "$oa" ) &
     pa=$!
     label=here
-    here "$b" "$ob"; rb=$rc lb=here
+    here "$b" "$ob"; rb=$rc lb=here xb=$tested
     tb=$(( $(date +%s)-start ))
-    local whole_tested=$tested
     wait "$pa"
-    tested=$whole_tested
   fi
-  read -r ra ta la < "$oa.end" 2>/dev/null || { ra=141; ta=?; la='test machine'; }
+  read -r ra ta xa la < "$oa.end" 2>/dev/null || { ra=141; ta=?; xa=$from; la='test machine'; }
+  # A half run here tests the files as they are when it gets its slot: changed by then, the whole is no pass of the commit.
+  tested=$from
+  [ "$xa" = "$from" ] && [ "$xb" = "$from" ] || tested="${from%+dirty}+dirty"
   label=
   if [ $both = 1 ]; then
     half "the test machine's first half" "$la" "$ra" "$ta" "$1"
@@ -248,11 +249,12 @@ split() { # the two halves, the test machine's first: each "<past seconds>\t<sui
   logline "$cmd" "$start" split "$((start-asked))" "$took" "$rc" - - 0 '?' split "$tested"
   keep "$cmd" "$whole" "$where" "$start"
 }
-away() { # label command out: a half on the test machine, run here when cut off there; "<code> <seconds> <label>" in <out>.end
+away() { # label command out: a half on the test machine, run here when cut off there; "<code> <seconds> <tested> <label>"
+  # in <out>.end, <tested> the commit it tested (here: as when it got its slot)
   local s; s=$(date +%s)
   label=$1
   there "$2" "$3" "its half" || { label="$1, run here"; here "$2" "$3"; }
-  echo "$rc $(( $(date +%s)-s )) $label" > "$3.end"
+  echo "$rc $(( $(date +%s)-s )) $tested $label" > "$3.end"
 }
 failed=
 half() { # which label code seconds suites: one line on how a half ended
@@ -263,6 +265,14 @@ half() { # which label code seconds suites: one line on how a half ended
   failed+="${failed:+; }$1${bad:+ (${bad% })}"
 }
 
+stop_jobs() { # this run's own background jobs and all they started: a half's kf-remote-test and its ssh go with it, so
+  # its slot there is let go and the VM stops the run (its connection's end), as with Ctrl-C
+  local all=() p
+  tree() { local c; all+=("$1"); for c in $(pgrep -P "$1"); do tree "$c"; done; }
+  for p in $(jobs -p); do tree "$p"; done
+  [ ${#all[@]} -eq 0 ] || kill "${all[@]}" 2>/dev/null
+}
+
 tested=$(commit)
 halves=()
 trap '[ -z "$waitnote" ] || rm -f "$waitnote"' EXIT
@@ -270,7 +280,7 @@ if only_the_commit; then
   python3 -I "$results" read -- "$cmd" && exit 0
   mkdir -p "$dir/results"
   out=$(mktemp "$dir/results/.out-XXXXXX")
-  trap 'rm -f "$out" "$out.rc" "${halves[@]/%/.end}" "${halves[@]}" "${halves[@]/%/.rc}" ${waitnote:+"$waitnote"}; kill $(jobs -p) 2>/dev/null' EXIT
+  trap 'rm -f "$out" "$out.rc" "${halves[@]/%/.end}" "${halves[@]}" "${halves[@]/%/.rc}" ${waitnote:+"$waitnote"}; stop_jobs' EXIT
 fi
 if remote_may; then
   remote_read; busy=$(remote_busy)
