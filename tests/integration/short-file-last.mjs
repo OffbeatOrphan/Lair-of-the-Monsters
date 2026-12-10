@@ -69,6 +69,28 @@ async function press(w, imdbId) {
   return { streams, r: result, lines };
 }
 
+let nextShow = 745201;
+/**
+ * A new show TMDB knows (as a captured show's layout, its own id and name), with episode S01E02, and these Sources of
+ * that episode on the indexer, in list order as offerFilm's. `runtime`: TMDB's minutes for that very episode; none: TMDB
+ * has no such episode. Returns { id, sources }.
+ */
+function offerEpisode(w, name, runtime, specs) {
+  const show = `tt0${nextShow++}`, tmdbId = 990000 + nextShow;
+  w.cinemeta.addShow(show, { name, year: '2026', episodes: [1, 2].map(e => ({ season: 1, episode: e, aired: `2026-03-0${e}` })) });
+  w.tmdb.addShow(show, { like: 'tt10919420', id: tmdbId, name, original: name, firstAired: '2026-03-01' });
+  if (runtime !== undefined) w.tmdb.addEpisode(tmdbId, 1, 2, { runtime });
+  const sources = specs.map((spec, i) => {
+    const title = `${name.replace(/ /g, '.')}.S01E02.1080p.WEB.H264-${spec.group}`;
+    const media = mediaFor(spec.tag);
+    const link = w.backend.addSeries(spec.tag, title, [{ season: 1, episode: 2, media }]);
+    w.news.articles.set(`${spec.tag}-s1@fake`, mkvHead(spec.seconds));
+    return { ...spec, title, media, link, size: Math.round(4 * 0.6 ** i * GB) };
+  });
+  w.indexer.offer(show, sources.map(({ title, link, size }) => ({ title, link, size })));
+  return { id: `${show}:1:2`, sources };
+}
+
 const goesLast = (lines, title) => lines.some(l => l.includes('goes last') && l.includes(title));
 
 const scenarios = [
@@ -132,6 +154,34 @@ const scenarios = [
       const { r } = await press(w, 'tt5311514');
       assertBytes(r.body, short.media, 'the first plays');
     },
+  },
+  {
+    // An episode is compared with TMDB's number for that very episode (50 min), asked for while the search runs.
+    name: "an episode over 5% under TMDB's number for it, with a longer one beside it, goes last",
+    run: w => withTmdb(w, async () => {
+      const { id, sources: [short, full] } = offerEpisode(w, 'Codename Kaiju Lengths', 50, [
+        { tag: 'lengthsshort', group: 'SHORT', seconds: 2700 },
+        { tag: 'lengthsfull', group: 'FULL', seconds: 3000 },
+        { tag: 'lengthsfull2', group: 'FULLTOO', seconds: 3000 },
+      ]);
+      const streams = await w.list('series', id);
+      const { result: r, lines } = await withLogs(() => play(streams.find(isPlayEntry).url));
+      assertBytes(r.body, full.media, 'the next Source plays');
+      assert.ok(goesLast(lines, short.title), 'the short one went last');
+      assert.ok(w.tmdb.asked.some(a => a.includes('/season/1/episode/2')), `TMDB was asked for the episode: ${w.tmdb.asked.slice(-5).join(', ')}`);
+    }),
+  },
+  {
+    name: 'an episode TMDB has no number for gets no length check',
+    run: w => withTmdb(w, async () => {
+      const { id, sources: [short] } = offerEpisode(w, 'Codename Kaiju Unmeasured', undefined, [
+        { tag: 'unmeasuredshort', group: 'SHORT', seconds: 2700 },
+        { tag: 'unmeasuredfull', group: 'FULL', seconds: 3000 },
+      ]);
+      const streams = await w.list('series', id);
+      const { result: r } = await withLogs(() => play(streams.find(isPlayEntry).url));
+      assertBytes(r.body, short.media, 'the first plays');
+    }),
   },
 ];
 

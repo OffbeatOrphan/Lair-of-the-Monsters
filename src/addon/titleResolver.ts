@@ -62,7 +62,7 @@ export interface ResolvedTitleInfo {
 }
 
 /** The Title lookup's limit per source: a fixed value, no setting. */
-const LOOKUP_LIMIT_MS = 2000;
+export const LOOKUP_LIMIT_MS = 2000;
 
 /** Answers that came after their limit, kept for the title's next request (24 h, as the lookups' own caches). */
 const lateAnswers = new NodeCache({ stdTTL: 86400, useClones: false });

@@ -27,7 +27,8 @@ import { SEARCH_CACHE_TTL_SECONDS } from '../config/fixedValues.js';
 import { SEARCH_SWITCHES } from '../config/searchSwitches.js';
 import { clearRegenerationGroups, addToRegenerationGroup, clearTimeoutEntries, headStart, listAsked, isPlayEntryActive, clearResolvedSessions, offerBackups, clearBackupAsks, type RegenerationCandidate } from '../play/index.js';
 import { sessionKeyOf, type PlayContext } from '../play/playContext.js';
-import { resolveTitle, type ResolvedTitleInfo } from './titleResolver.js';
+import { resolveTitle, LOOKUP_LIMIT_MS, type ResolvedTitleInfo } from './titleResolver.js';
+import { within } from '../lookups/nameLookup.js';
 import { kaijuSearch, backupFields, type BackupFields, type SearchContext } from './searchOrchestrator.js';
 import { listRuleForTitle, titleFactsOf, type ListRule, type TitleFacts, type TitleRule } from './listRule.js';
 import { waysOf } from './kaijuSearch.js';
@@ -38,7 +39,7 @@ import { requestContext } from '../requestContext.js';
 import { parseAnimeId, resolveAnimeId } from '../anime/animeIdResolver.js';
 import { isDatabaseLoaded, lookupByImdbId } from '../anime/animeDatabase.js';
 import { animeNumbers } from '../anime/animeNumbering.js';
-import { resolveEpisodeCountFromTvdbId, resolveTmdbExternalIds } from '../idResolver.js';
+import { resolveEpisodeCountFromTvdbId, resolveTmdbExternalIds, resolveEpisodeRuntimeFromTmdb } from '../idResolver.js';
 
 // Create cache for search results
 // Use stdTTL: 0 (no expiry) and manage TTL per-entry via cache.set() so runtime changes take effect
@@ -397,6 +398,11 @@ async function streamList(type: string, id: string, listLine: ListLine): Promise
     });
 
     const facts = titleFactsOf(titleInfo, searchCtx);
+    // An episode's own length on TMDB (#745): asked now, while the search runs, and read once it has answered, waiting
+    // at most the title lookup's 2 s from now (the search nearly always takes longer). None: no length check.
+    const lengthAskedAt = Date.now();
+    const episodeLength = type === 'series' && season !== undefined && episode !== undefined
+      ? resolveEpisodeRuntimeFromTmdb(imdbId, season, episode).catch(() => undefined) : undefined;
     // A source of the title lookup that missed its limit is kept for the title's next request, a replay of this
     // episode too: once its facts are in, this list, asked without them, leaves the cache and is not
     // cached again (an empty one would stay 2.5 h).
@@ -424,6 +430,8 @@ async function streamList(type: string, id: string, listLine: ListLine): Promise
     const titleRule = ruleFor(facts);
     const { play, rule } = titleRule;
     const answer = await kaijuSearch(searchCtx, rule);
+    const length = episodeLength && await within(episodeLength, Math.max(0, LOOKUP_LIMIT_MS - (Date.now() - lengthAskedAt)), undefined);
+    if (length) { facts.length = length; play.length = length; }
 
     // === STEP 3: WHAT THE LIST KEEPS, BUILT (no health check) ===
     console.log('');
