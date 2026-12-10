@@ -89,6 +89,26 @@ SHELLS = {'bash', 'sh', 'zsh', 'dash', 'ksh', 'fish'}  # each runs its `-c` text
 VALUE_OPTIONS = set('''-u -U -g -C -D -h -p -r -t -T -n -s -k -L -P -d -a -I -E -f -o -c -w -S --user --group --chdir --unset --split-string --signal
     --kill-after --format --output --max-args --max-procs --max-lines --delimiter --arg-file --replace --adjustment --prompt --role --type
     --close-from --host --other-user --working-directory --unit --property --setenv --uid --gid --nice --interval --timeout'''.split())
+# Each wrapper's own options that take a value, so a flag of one (`time -p`, `setsid -f`, `sudo -n`, `systemd-run --user`) never
+# eats the command after it (#822's review); read as getopt reads them (`sudo -nu brain`: `-n`, then `-u brain`). A wrapper not
+# here falls back on VALUE_OPTIONS.
+WRAPPER_VALUES = {name: set(options.split()) for name, options in {
+    'env': '-u -C -S -a --unset --chdir --split-string --argv0', 'command': '', 'builtin': '', 'exec': '-a', 'eval': '',
+    'time': '-f -o --format --output', 'nohup': '', 'chronic': '', 'busybox': '', 'setsid': '', 'taskset': '',
+    'sudo': '-u -g -C -D -h -p -r -t -T -U -R --user --group --chdir --prompt --role --type --close-from --host --other-user '
+            '--command-timeout --chroot',
+    'doas': '-u -C', 'timeout': '-s -k --signal --kill-after', 'nice': '-n --adjustment',
+    'ionice': '-c -n -p -P -u --class --classdata --pid --pgid --uid', 'chrt': '-T -P -D --sched-runtime --sched-period --sched-deadline',
+    'stdbuf': '-i -o -e --input --output --error', 'flock': '-w -E -c --wait --timeout --conflict-exit-code --command',
+    'xargs': '-a -d -E -I -L -n -P -s --arg-file --delimiter --max-args --max-procs --max-chars --max-lines --process-slot-var',
+    'watch': '-n -q --interval --equexit',
+    'script': '-c -E -I -O -B -T -m -o --command --echo --log-in --log-out --log-io --log-timing --logging-format --output-limit',
+    'strace': '-e -o -p -s -u -E -a -b -I -O -S -P -X --trace --signal --output --attach --string-limit --user --env',
+    'unshare': '-S -G -R -w --setuid --setgid --root --wd --map-user --map-group --map-users --map-groups --propagation --setgroups',
+    'systemd-run': '-u -p -E -H -M -C --unit --property --setenv --uid --gid --nice --host --machine --description --slice '
+                   '--working-directory --on-active --on-boot --on-startup --on-unit-active --on-unit-inactive --on-calendar '
+                   '--on-clock-change --on-timezone-change --timer-property --path-property --socket-property --service-type --capsule',
+    'systemd-inhibit': '--what --who --why --mode'}.items()}
 TAKES_TEXT = {'env', 'eval', 'watch', 'flock', 'script', 'parallel', 'kf-suite-lock', *SHELLS}  # a command line as one word
 OWNERS_KEY = re.compile(r'(?<![\w.-])ck-owner(?![\w.-])')
 SOURCES = {'source', '.', *SHELLS}  # each runs a file it is given
@@ -151,6 +171,22 @@ def ask(folder, *command, env=None):
     except (OSError, ValueError):
         return None
     return None if done.returncode else done.stdout
+
+
+def takes_value(wrapper, option):
+    """Whether the wrapper's `option` takes the next word as its value (`sudo -u brain`, `sudo -nu brain`; not `sudo -n`,
+    `sudo -ubrain` or `--user=brain`)."""
+    if not re.match(r'-[^-\d]|--.', option) or '=' in option:
+        return False
+    table = WRAPPER_VALUES.get(wrapper)
+    if table is None:
+        return option in VALUE_OPTIONS
+    if option.startswith('--'):
+        return option in table
+    for i, letter in enumerate(option[1:], 2):  # a group of letters: the first that takes a value takes the rest, or the next word
+        if '-' + letter in table:
+            return i == len(option)
+    return False
 
 
 def shell_input(words):
@@ -457,6 +493,8 @@ class App:
                 words = words[2:]
             elif redirect or ASSIGNMENT.fullmatch(words[0]) or words[0] in shellread.RESERVED:
                 words = words[1:]
+            elif words[0] == 'function':  # `function f { ...; }`: its body's commands start after the name
+                words = words[2:]
             else:
                 break
         while words and os.path.basename(unquote(words[0])) in WRAPPERS:
@@ -472,7 +510,7 @@ class App:
                 if BLIND.search(words[0]) or names_it(word):
                     break
                 lock = name == 'flock' and not before.startswith('/')  # flock's lock file, then the command
-                if not (word.startswith('-') or before in VALUE_OPTIONS or ASSIGNMENT.fullmatch(word) or lock and '/' in word
+                if not (word.startswith('-') or takes_value(name, before) or ASSIGNMENT.fullmatch(word) or lock and '/' in word
                         or re.fullmatch(r'0x[\da-fA-F]+|[\d.,:-]+[smhd]?|\{\}', word)):
                     break
                 before, words = word, words[1:]
@@ -529,9 +567,10 @@ class App:
                 refused = self.judge(inner, whole, depth + 1)
                 if refused:
                     return refused
-        before = ''
+        before, wrapper = '', call.name
         for i, word in enumerate(words):
             base = os.path.basename(word)
+            wrapper = base if base in WRAPPERS and not takes_value(wrapper, before) else wrapper
             if names_it(base) and call.name == 'command' and {'-v', '-V'} & set(words[:i]):
                 return None  # it only says where the command is
             if base in {'git', 'gh', *WEB} or base.startswith('git-') or names_it(base):
@@ -545,7 +584,7 @@ class App:
                     elif option.startswith('--chdir='):
                         inner.cwd = os.path.join(call.cwd, option.partition('=')[2])
                 return self.one(inner, whole, depth + 1)
-            if not (word.startswith('-') or before in VALUE_OPTIONS or word in WRAPPERS or re.search(r'[\d=/{]', word)):
+            if not (word.startswith('-') or takes_value(wrapper, before) or word in WRAPPERS or re.search(r'[\d=/{]', word)):
                 return None  # `xargs grep git push`
             before = word
         return None
