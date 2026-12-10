@@ -106,6 +106,9 @@ READS = {
                                                               ('archives', 'cinemeta', 'nzbs', 'tmdb', 'anilist', 'anime-lists', 'tvdb')),
                           'src/', 'ui/', 'tsconfig.json', 'package-lock.json', '.gitignore'), ('build', 'build:ui', 'test:integration')),
 }
+# The scripts of package.json that npm ci runs by itself: its list in npm's docs (using-npm/scripts.md), and `dependencies`,
+# which runs once node_modules changed.
+INSTALL_SCRIPTS = ('preinstall', 'install', 'postinstall', 'prepublish', 'preprepare', 'prepare', 'postprepare', 'dependencies')
 # A file in READS that the copy edits where no test looks, compared without those lines: in .gitignore, its comments and the
 # lines on the Lair's tools/ (a pattern with a / before its end holds only under the folder it names).
 BUT_FOR = {'.gitignore': lambda line: not line.strip() or line.startswith('#') or re.match(r'!?/?tools/', line)}
@@ -266,7 +269,9 @@ def seen(repo, commit, path):
 
 
 def package(repo, commit, scripts):
-    """package.json at `commit` with only the `scripts` named; None when it is not there or not JSON."""
+    """package.json at `commit` with only the `scripts` named, the ones npm runs before and after each, and the ones npm ci runs;
+    None when it is not there or not JSON."""
+    scripts = {*INSTALL_SCRIPTS, *(f'{when}{s}' for s in scripts for when in ('', 'pre', 'post'))}
     try:
         data = json.loads(git(repo, 'show', f'{commit}:package.json'))
     except (Stop, ValueError):

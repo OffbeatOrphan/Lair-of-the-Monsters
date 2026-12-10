@@ -241,6 +241,16 @@ class TakenTest(LairCase):
                 self.assertIn(f'npm run test:a4 runs here: {edit[0]} is not the same as at the Lair', said)
                 self.assertEqual(code, 0)
 
+    def test_a_script_npm_runs_by_itself_before_or_after_one_it_runs_is_compared_too(self):
+        for added in ('"prebuild": "rm -rf src",\n', '"posttest:a4": "x",\n', '"postinstall": "x",\n', '"prepare": "x",\n'):
+            with self.subTest(added):
+                cleancopy.EDITS = cleancopy.EDITS[:3] + (('package.json', '"build": "tsc",\n', '"build": "tsc",\n' + added),)
+                self.passed(self.in_lair('rev-parse', 'HEAD').strip())
+                self.ran = []
+                code, said = self.clean_test()
+                self.assertEqual(self.ran[-1:], [[cleancopy.SUITE_LOCK, 'npm run test:a4']], said)
+                self.assertIn('npm run test:a4 runs here: package.json is not the same', said)
+
     def test_without_a_pass_or_a_known_list_of_what_it_reads_the_test_runs(self):
         lair = self.in_lair('rev-parse', 'HEAD').strip()
         self.passed(lair, 'check')
