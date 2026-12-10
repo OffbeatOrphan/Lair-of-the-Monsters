@@ -90,7 +90,9 @@ KILL_CODE = re.compile(r'\b(?:kill\w*|pkill|killall5?|send_signal|terminate|pidf
                        re.I)
 HELP = {'--help', '-h', '--version', '-V'}  # a stopping command's help page or version: it stops nothing
 # A word on a line that may stop something: a shell fed from stdin, or a command only known when it runs, on such a line may be it.
-STOP_WORD = re.compile(r'(?<![\w.-])(?:pkill|killall5?|skill|snice|xkill|kill|fuser|systemctl|herdr)(?![\w.-])')
+# Its commands, and the verbs that stop through systemctl, herdr or loginctl (their mere name is no stop: `herdr agent list`).
+STOP_WORD = re.compile(r'(?<![\w.-])(?:pkill|killall5?|skill|snice|xkill|kill|fuser|shutdown|reboot|poweroff|halt|telinit|stop|close'
+                       r'|restart|send-keys|isolate|freeze|(?:kill|terminate)-\w+)(?![\w.-])')
 
 
 class Own:

@@ -73,7 +73,14 @@ class ByNameTest(StopCase):
         self.assertPasses('ps aux', 'ps -ef | grep kf-suite-lock', 'pgrep -f kf-suite-lock', 'pgrep -a node', 'top -bn1',
                           'htop --version', 'pstree -p', 'pidof node', 'cat /proc/1/stat', 'grep -n pkill tools/brain/guard.py',
                           'git commit -m "never pkill or killall"', 'echo "kill it with pkill"', 'man pkill', 'pkill --help',
-                          'killall --version', 'which pkill', 'command -v pkill', 'type kill', "rg 'kill \\$' tools")
+                          'killall --version', 'which pkill', 'command -v pkill', 'type kill', "rg 'kill \\$' tools",
+                          '"$(git rev-parse --show-toplevel)"/tools/brain/kf-wait-agent x; herdr agent list',
+                          '$(git rev-parse --show-toplevel)/tools/run.sh && systemctl --user status kf-pretest.timer',
+                          "printf 'herdr agent list\\n' | bash")
+
+    def test_a_command_only_known_when_it_runs_on_a_line_that_may_stop_is_refused(self):
+        self.assertRefused('$(which systemctl) --user stop kf-pretest.timer', '$(which herdr) pane close w7:p3',
+                           "printf 'systemctl --user stop x\\n' | bash", "printf 'herdr tab close w7:t3' | sh")
 
 
 class ByNumberTest(StopCase):
