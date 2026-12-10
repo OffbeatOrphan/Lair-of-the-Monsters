@@ -76,6 +76,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # python3 -I leaves it off sys.path
 import appguard  # noqa: E402
 import common  # noqa: E402
+import ownerallow  # noqa: E402
 import shellread  # noqa: E402
 import stopguard  # noqa: E402
 
@@ -527,7 +528,11 @@ def check_command(command, cwd, own=None):
     """The sentence that refuses the Bash call `command` run from `cwd`, or None. `own`: what is the session's own
     (stopguard.Own; none: no process is). The owner is asked last, only for a call nothing else refuses (stopguard.py)."""
     judge = _Judge(own)
-    return judge.line(command, cwd) or judge.stop.permission(command)
+    refused = judge.line(command, cwd)
+    if refused:
+        return refused
+    asked = judge.stop.permission(command)
+    return None if asked and ownerallow.use(judge.stop.own.session, command) else asked
 
 
 REFUSE_QUESTION_BOX = ('Questions to the owner are put in the chat, never in a question box (tools/brain/docs/rules.md, "Alerts and '
