@@ -30,6 +30,21 @@ elif args[0] == 'api' and re.search(r'/pulls/(\\d+)/files', args[-1]):
 else:
     sys.exit(f'gh stand-in: {args}')
 '''
+# kf-remote-test <commit> -- <command>: the test machine. Writes each run to remote.log; `npm run <test>` fails on a commit
+# that holds red-<test>; $HOME/during runs while a test:a4 runs; $HOME/vm-down: it does not answer (75). Runs at once are
+# counted in $HOME/running, the most seen in $HOME/most.
+REMOTE = '''#!/usr/bin/env bash
+[ -e "$HOME/vm-down" ] && { echo "kf-remote-test: the test VM does not answer" >&2; exit 75; }
+sha=$1; shift 2; cmd="$*"; test=${cmd#npm run }
+echo "$sha $cmd ${KF_RUN_FOR:-}" >> "$HOME/remote.log"
+mkdir -p "$HOME/running"; touch "$HOME/running/$$"
+n=$(ls "$HOME/running" | wc -l); [ "$n" -gt "$(cat "$HOME/most" 2>/dev/null || echo 0)" ] && echo "$n" > "$HOME/most"
+sleep 0.3
+[ ! -f "$HOME/during" ] || [ "$test" != test:a4 ] || sh "$HOME/during"
+rm -f "$HOME/running/$$"
+if git cat-file -e "$sha:red-${test//:/-}" 2>/dev/null; then echo "not ok 3 - $test broke"; exit 1; fi
+echo "ok $test"
+'''
 LOGGER = '#!/bin/sh\nprintf "%s\\n" "$*" >> "$HOME/{name}.log"\n'
 
 
@@ -40,6 +55,7 @@ class TrampleTest(unittest.TestCase):
         os.makedirs(f'{self.home}/bin')
         for name, text in (('gh', GH), ('npm', NPM), ('systemd-run', SYSTEMD_RUN), ('journalctl', '#!/bin/sh\n')):
             self.tool(name, text)
+        self.tool('kf-remote-test', REMOTE)
         for name in ('herdr', 'notify-send'):
             self.tool(name, LOGGER.format(name=name))
         self.env = {k: v for k, v in os.environ.items() if not k.startswith(('GIT_', 'KF_', 'HERDR_'))}
@@ -149,6 +165,50 @@ class TrampleTest(unittest.TestCase):
         self.kf_merge(14)
         self.assertEqual(len(self.said('notify-send')), 2)
         self.assertIn('#14', self.said('notify-send')[-1])
+
+    def line_up(self, *prs):
+        self.assertEqual(self.kf_merge('trample'), 0, self.out)
+        for pr in prs:
+            self.assertEqual(self.kf_merge(pr), 3, self.out)
+
+    def chain(self):
+        """main's merge commits since the start, oldest first: (commit, the pull request's head it merged)."""
+        found = []
+        for line in self.git('rev-list', '--first-parent', '--parents', f'{self.main}..{self.on_github()}', cwd=self.github).splitlines():
+            commit, first, head = line.split()
+            found.append((commit, head))
+        return found[::-1]
+
+    def heads(self, *prs):
+        return [self.on_github(f'refs/pull/{n}/head') for n in prs]
+
+    def test_go_with_all_passing_merges_the_whole_line_in_order_each_tested_on_main_plus_those_ahead(self):
+        self.line_up(12, 13, 14)
+        self.during(f'cd {self.repo} && {HERE}/kf-suite-lock "echo a builder ran" >> $HOME/builder.log 2>&1')
+        self.assertEqual(self.kf_merge('trample', 'go'), 0, self.out)
+        chain = self.chain()
+        self.assertEqual([head for commit, head in chain], self.heads(12, 13, 14))
+        self.assertEqual(self.git('rev-parse', f'{chain[0][0]}^1', cwd=self.github), self.main)
+        runs = self.said('remote')
+        for (commit, head), pr in zip(chain, (12, 13, 14)):
+            self.assertEqual(sorted(r.split(' ')[3] for r in runs if r.startswith(commit)), ['check', 'test:a4', 'test:integration'])
+            self.assertTrue(all(r.endswith(f'trample #{pr}') for r in runs if r.startswith(commit)))
+            self.assertIn(f'PR #{pr} MERGED', self.out)
+        self.assertEqual(len(runs), 9)
+        self.assertEqual(self.said('npm'), [])  # nothing ran on this computer: the test machine only
+        with open(f'{self.home}/most') as f:
+            self.assertIn(int(f.read()), range(2, 6))  # at once, but never more than the test machine's five slots
+        with open(f'{self.home}/builder.log') as f:
+            self.assertIn('a builder ran', f.read())  # its own slot here was free
+        self.assertIsNone(self.sidebar())  # the line is empty
+        self.assertIn('merged', self.said('notify-send')[-1])
+        self.assertEqual(self.kf_merge('trample'), 0, self.out)
+        self.assertIn('(empty)', self.out)
+        self.assertEqual(len(self.git('worktree', 'list').splitlines()), 1)  # its folder is gone again
+
+    def during(self, script):
+        with open(f'{self.home}/during', 'w') as f:
+            f.write(script)
 
 
 if __name__ == '__main__':

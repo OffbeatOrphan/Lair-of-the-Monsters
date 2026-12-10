@@ -13,21 +13,30 @@ Each time a change joins or leaves the line, the line in herdr's sidebar says ho
 the token `trample` on the pane that turned it on; gone when the line is empty), and a quiet pop-up says which change
 (no sound; it goes away by itself), unless `silent`. The state is STATE; its edits take turns by LOCK.
 """
+import concurrent.futures
 import fcntl
 import json
 import os
+import re
+import shutil
 import subprocess
 import sys
+import tempfile
 import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)  # python3 -I leaves it off sys.path
 import kf_merge  # noqa: E402
+import kf_results  # noqa: E402
+import needscheck  # noqa: E402
+import prwatch  # noqa: E402
 
 STATE = os.path.join(kf_merge.STATE, 'trample.json')
 LOCK = os.path.join(kf_merge.STATE, 'trample.lock')
 POPUP_MS = 8000  # how long a pop-up shows before it goes by itself
 WAITING = 3  # kf-merge's exit code for a pull request that joined the line
+LOGS = os.path.join(kf_merge.STATE, 'trample')  # what each test of the last go printed: <pr>-<test>.log
+NOT_RUN = (2, 70, 73, 75, 255)  # kf-remote-test's codes for a run that did not start there, or whose end is unknown
 
 
 def load():
@@ -126,10 +135,209 @@ def loudness(silent):
     return 0, 'Trample: no pop-ups (the sidebar line stays).' if silent else 'Trample: pop-ups on again.'
 
 
+def remote_slots():
+    """The test machine's slots, as kf-remote-test (beside this file) names them."""
+    with open(os.path.join(HERE, 'kf-remote-test')) as f:
+        return len(re.search(r"^SLOTS='([^']*)'", f.read(), re.M).group(1).split())
+
+
+class Stop(Exception):
+    """go cannot go on; the line stays as it is. Why, as the end of a sentence."""
+
+
+def say(line):
+    print(line, flush=True)
+
+
+def leave(prs, what):
+    """`prs` leave the line, and the owner is told `what`."""
+    with Edit() as state:
+        state['line'] = [w for w in state['line'] if w['pr'] not in prs]
+        tell(state, what)
+
+
+def stack(base, prs, folder):
+    """Main's `base` with each of `prs` merged on the one before, in `folder`: [(pr, its newest commit, the commit
+    before, the merge commit)], and those that cannot be in it: {pr: why}."""
+    kf_merge.git('fetch', '-q', 'origin', kf_merge.MAIN, *(f'refs/pull/{pr}/head' for pr in prs))
+    kf_merge.git('worktree', 'add', '-q', '--detach', folder, base)
+    stacked, out, before = [], {}, base
+    for pr in prs:
+        try:
+            answer = kf_merge.ready(pr)
+        except kf_merge.CannotTell as e:
+            raise Stop(f'#{pr}: {e}') from e
+        except kf_merge.NotMerged as e:
+            out[pr] = str(e)
+            continue
+        except needscheck.Moved:
+            answer = kf_merge.ready(pr)
+        head = answer['headRefOid']
+        kf_merge.git('fetch', '-q', 'origin', f'refs/pull/{pr}/head')
+        if subprocess.run(['git', 'merge-base', '--is-ancestor', head, base], capture_output=True).returncode == 0:
+            out[pr] = 'main already holds its newest commit'
+            continue
+        text = f"Merge pull request #{pr} from {answer['headRefName']}\n\n{answer['title']}"
+        done = subprocess.run(['git', 'merge', '-q', '--no-ff', '-m', text, head], cwd=folder, capture_output=True, text=True, errors='replace')
+        if done.returncode:
+            subprocess.run(['git', 'merge', '--abort'], cwd=folder, capture_output=True)
+            out[pr] = (f'it does not merge with main and the changes ahead of it: {(done.stdout + done.stderr).strip()}\n'
+                       'Merge main into its branch, fix the clash and push.')
+            continue
+        commit = kf_merge.git('rev-parse', 'HEAD', cwd=folder)
+        stacked.append((pr, head, before, commit))
+        before = commit
+    return stacked, out
+
+
+def tested(pr, commit, test, folder):
+    """One test of `pr`'s merge commit on the test machine, waiting for a slot there: True (passed), False (failed) or
+    None (it did not run there, or its end is unknown), and the words."""
+    command = f'npm run {test}'
+    log = os.path.join(LOGS, f"{pr}-{test.replace(':', '-')}.log")
+    said = kf_results.answer(folder, command, commit)
+    if said:
+        with open(log, 'w') as f:
+            f.write(said + '\n')
+        return True, said
+    os.makedirs(kf_results.RESULTS, exist_ok=True)
+    fd, out = tempfile.mkstemp(prefix='.out-', dir=kf_results.RESULTS)
+    start = int(time.time())
+    with os.fdopen(fd, 'wb') as f:
+        code = subprocess.run(['kf-remote-test', commit, '--', command], cwd=folder, stdin=subprocess.DEVNULL, stdout=f,
+                              stderr=subprocess.STDOUT, env={**os.environ, 'KF_RUN_FOR': f'trample #{pr}'}).returncode
+    shutil.copyfile(out, log)
+    if code < 0 or code in NOT_RUN:
+        os.remove(out)
+        return None, f'{command} did not run on the test machine (exit {code}; {log})'
+    kf_results.keep('remote', start, int(time.time()) - start, code, commit, out, command, folder=folder)
+    return code == 0, f'{command} passed' if code == 0 else f'{command} failed (exit {code}; {log})'
+
+
+def test_all(stacked, folder):
+    """Every test of every stacked change, front of the line first, as many at once as the test machine has slots:
+    {pr: (True | False | None, why)}, None when a test did not run. One that did not pass stops the tests not yet
+    started behind it: they are done again in the next round."""
+    order = [pr for pr, *_ in stacked]
+    answers = {pr: [] for pr in order}
+    with concurrent.futures.ThreadPoolExecutor(remote_slots()) as pool:
+        running = {pool.submit(tested, pr, commit, test, folder): pr
+                   for pr, head, before, commit in stacked for test in kf_merge.tests_for(before, commit)}
+        for done in concurrent.futures.as_completed(running):
+            if done.cancelled():
+                continue
+            pr = running[done]
+            answers[pr].append(done.result())
+            if answers[pr][-1][0] is not True:
+                for future, behind in running.items():
+                    if order.index(behind) > order.index(pr):
+                        future.cancel()
+    result = {}
+    for pr, got in answers.items():
+        worst = False if any(ok is False for ok, _ in got) else None if any(ok is None for ok, _ in got) else True
+        result[pr] = (worst, '; '.join(why for ok, why in got if ok is worst) if worst is not True else '')
+    return result
+
+
+def a_round(prs, folder):
+    """Tests `prs` on main's newest and merges the front of the line that passed: (merged, left out {pr: why}, why go
+    stops or None). A pull request in neither waits for the next round."""
+    base = kf_merge.main_now()
+    kf_merge.remove(folder)
+    try:
+        stacked, out = stack(base, prs, folder)
+        for pr, why in out.items():
+            say(f'PR #{pr} LEFT OUT: {why}')
+        if out:
+            leave(set(out), ', '.join(f'#{pr} left out' for pr in out))
+        if not stacked:
+            return [], out, None
+        say(f"Testing {len(stacked)} on the test machine: " + ', '.join(f'#{pr} at {commit[:7]}' for pr, h, b, commit in stacked)
+            + f" (main's {base[:7]} and the ones ahead of each)")
+        result = test_all(stacked, folder)
+        if kf_merge.main_now() != base:
+            say("Main changed during the tests, so they no longer count: the line is tested again on main's newest")
+            return [], out, None
+        front, stop = [], None
+        for pr, head, before, commit in stacked:
+            ok, why = result[pr]
+            if ok is None:
+                stop = f'#{pr}: {why}'
+                break
+            if ok is False:
+                out[pr] = why
+                break
+            try:
+                now = kf_merge.ready(pr)['headRefOid']
+            except kf_merge.CannotTell:
+                raise
+            except kf_merge.NotMerged as e:
+                out[pr] = f'after its tests: {e}'
+                break
+            except needscheck.Moved as e:
+                now = str(e)
+            if now != head:
+                say(f'PR #{pr}: it got a new commit after its tests, so it is tested again')
+                break
+            front.append((pr, commit))
+        if front:
+            # No force: git refuses it when main moved in this very moment, and the round is done again.
+            if subprocess.run(['git', 'push', '-q', 'origin', f'{front[-1][1]}:{kf_merge.MAIN}'], capture_output=True).returncode:
+                say('Main changed as the line was pushed: the line is tested again on main\'s newest')
+                return [], out, None
+            for pr, commit in front:
+                say(f'PR #{pr} MERGED at {commit[:7]}: its tests passed on that commit')
+            leave({pr for pr, _ in front}, ', '.join(f'#{pr}' for pr, _ in front) + ' merged')
+        failed = [pr for pr, *_ in stacked if pr in out]
+        for pr in failed:
+            say(f'PR #{pr} LEFT OUT: {out[pr]}')
+            leave({pr}, f'#{pr} left out: {out[pr][:60]}')
+        return [pr for pr, _ in front], out, stop
+    finally:
+        kf_merge.remove(folder)
+
+
+def go():
+    """The owner's go: the whole line, round after round until each change is merged or left out."""
+    if not on():
+        return 1, 'Trample is off: there is no line to test (kf-merge trample turns it on).'
+    with kf_merge.held():
+        prs = [w['pr'] for w in load()['line']]
+        if not prs:
+            return 0, 'Nothing waits to merge.'
+        say(f"Trample: testing the line, {', '.join(f'#{pr}' for pr in prs)}, on the test machine only")
+        shutil.rmtree(LOGS, ignore_errors=True)
+        os.makedirs(LOGS)
+        home = os.path.join(os.path.dirname(os.path.dirname(kf_merge.git('rev-parse', '--path-format=absolute', '--git-common-dir'))), 'KF-merge')
+        folder = os.path.join(home, 'trample')
+        merged, out = [], {}
+        try:
+            while prs:
+                done, left, stop = a_round(prs, folder)
+                merged += done
+                out.update(left)
+                prs = [pr for pr in prs if pr not in done and pr not in left]
+                if stop:
+                    return 1, (f"Trample stopped: {stop}. Merged: {', '.join(f'#{p}' for p in merged) or 'none'}; "
+                               f"still waiting: {', '.join(f'#{p}' for p in prs)}")
+        except Stop as e:
+            return 2, f"Trample stopped: {e}. Merged: {', '.join(f'#{p}' for p in merged) or 'none'}; the rest still wait"
+        except (kf_merge.NotMerged, needscheck.Moved, prwatch.GhError, OSError, ValueError, KeyError, TypeError) as e:
+            return 2, f"Trample stopped: cannot tell: {e}. Merged: {', '.join(f'#{p}' for p in merged) or 'none'}; the rest still wait"
+        finally:
+            if os.path.isdir(home) and not os.listdir(home):
+                os.rmdir(home)
+    left = ''.join(f'\n  #{pr}: {why}' for pr, why in out.items())
+    return (1 if out else 0), (f"Trample: merged {', '.join(f'#{p}' for p in merged) or 'none'}"
+                               + (f'; left out:{left}' if out else ''))
+
+
 def main(argv):
     """kf-merge trample [word]: (exit code, what to say)."""
     if argv == []:
         return turn_on()
+    if argv == ['go']:
+        return go()
     if argv in (['silent'], ['stomp']):
         return loudness(argv == ['silent'])
     return 2, 'Usage: kf-merge trample [go | off | silent | stomp]'
