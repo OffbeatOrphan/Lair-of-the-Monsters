@@ -134,6 +134,14 @@ class SuiteLock(unittest.TestCase):
         with open(f'{self.home}/descriptions') as f:
             self.assertEqual(f.read(), 'merging #12: npm run check\n')
 
+    def test_a_label_with_a_tab_or_new_line_keeps_the_log_in_its_columns(self):
+        """Cleaned as the command is, in a run's line and in a kept answer's `read` line alike."""
+        label = {'KF_RUN_LABEL': 'merging\t#12\nnow', 'KF_REMOTE': '0', 'KF_RESULTS': '1'}
+        row = self.here(env=label)
+        self.assertEqual((len(row), row[8]), (13, f'{self.wt} (merging #12; now)'))
+        self.read(env=label)
+        self.assertEqual(self.log()[-1][8], f'{self.wt} (merging #12; now)')
+
     def test_a_red_run_there_is_red_and_not_run_again_here(self):
         self.write('remote-code', '1')
         run = self.lock('npm run test:a4')

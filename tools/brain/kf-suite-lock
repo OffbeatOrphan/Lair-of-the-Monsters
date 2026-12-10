@@ -15,7 +15,7 @@
 # command reads a kept pass instead of running: one line, a `read` line in the log, exit 0. A fail always runs again;
 # KF_RESULTS=0 runs it anyway (and keeps that result too).
 # A run's label (KF_RUN_LABEL, e.g. kf-merge's `merging #<pr>`) goes after its folder in the log and into its scope's
-# description; kf-remote-test reads it too. A run without one looks as before.
+# description; kf-remote-test reads it too. A run without one looks as before. Cleaned as the command is (one line, no tab).
 # ~/.local/bin/kf-suite-lock is a link to this file in the main checkout.
 set -u
 case "${1:-}" in
@@ -31,6 +31,7 @@ here_dir="$(dirname "$(readlink -f "$0")")"
 results="$here_dir/kf_results.py"
 splitter="$here_dir/kf_split.py"
 cmd="$*"
+[ -z "${KF_RUN_LABEL:-}" ] || { KF_RUN_LABEL=${KF_RUN_LABEL//$'\n'/; }; export KF_RUN_LABEL=${KF_RUN_LABEL//$'\t'/ }; }
 asked=$(date +%s)
 said=0
 
