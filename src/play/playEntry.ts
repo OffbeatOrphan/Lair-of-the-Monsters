@@ -20,7 +20,7 @@ import { logPlayFailed } from '../utils/stepTiming.js';
 import { grabRelease, refusedBy, linkGone } from './releaseGrab.js';
 import { mergeLate, shiftPlaces } from './lateSources.js';
 import { getActiveBackend, PrepareCancelledError } from '../backends/index.js';
-import { sourceFailure, isSourceFailure } from '../backends/types.js';
+import { sourceFailure, isSourceFailure, GoesLastError } from '../backends/types.js';
 import { selectTimeoutMs, formatTimeoutSeconds, type TimeoutSet } from './timeoutDefaults.js';
 import type { RegenerationCandidate, ReleaseSource, StreamData } from './types.js';
 import type { PlayConfig } from '../types.js';
@@ -476,6 +476,8 @@ export async function playEntryFromCandidates(
             isCancelled: () => r.cancelled === true,
             stopChecks,
             stop: controller.signal,
+            // A Scrambled RAR set's length, read after Unscramble: one clearly too short is given back and goes last.
+            goesLast: length => walk.goesLast(index, length),
           },
         );
         if (r.cancelled) return;
@@ -487,6 +489,11 @@ export async function playEntryFromCandidates(
         post({ type: 'prepared', index, videoPath: video.videoPath });
       } catch (err) {
         if (err instanceof PrepareCancelledError || r.cancelled) return;
+        if (err instanceof GoesLastError) {
+          // Nothing was uploaded and nothing failed: the hunt puts it last (its `last` line says beside what).
+          post({ type: 'tooShort', index, length: err.length });
+          return;
+        }
         if (r.nzoId) backend.cancel(r.nzoId, 'pipeline failure').catch(() => {});
         r.prepareError = err as Error;
         console.log(`${logPrefix}❌ Failed: ${(err as Error).message}`);

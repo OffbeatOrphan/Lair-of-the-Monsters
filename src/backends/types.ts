@@ -43,6 +43,10 @@ export interface PrepareOptions {
   isCancelled?: () => boolean;
   /** The Walk's: stops its other checks for an Unscramble retry; returns the function that starts them again. */
   stopChecks?: () => () => void;
+  /** The hunt's (#745): whether a Source whose video runs `length` seconds goes last (walk.ts). Asked when Unscramble has
+   *  put a Scrambled RAR set in order and its length was read: true gives the Source back, nothing uploaded
+   *  (GoesLastError). */
+  goesLast?: (length: number) => boolean;
   /** The Walk's: aborts when the Walk ends. Cuts the grab and an Unscramble under way off, so their
    *  connections close at once; prepare then stops with PrepareCancelledError. */
   stop?: AbortSignal;
@@ -103,6 +107,15 @@ export interface Backend {
 }
 
 /** Prepare stopped because the caller cancelled it (not a Source failure). */
+/** A Scrambled RAR set whose length, read after Unscramble, is clearly too short (#745): nothing was uploaded, and the
+ *  hunt puts it last. Not a Source failure: it is never marked dead. */
+export class GoesLastError extends Error {
+  constructor(readonly length: number) {
+    super(`its video runs ${(length / 60).toFixed(1)} min: goes last`);
+    this.name = 'GoesLastError';
+  }
+}
+
 export class PrepareCancelledError extends Error {
   constructor() {
     super('Prepare cancelled');

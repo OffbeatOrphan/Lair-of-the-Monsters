@@ -112,6 +112,8 @@ export type WalkEvent =
   | { type: 'madeSure'; index: number }
   | { type: 'prepared'; index: number; videoPath: string }
   | { type: 'prepareFailed'; index: number; badSource: boolean }
+  /** The prepare gave the Source back (#745): its length, read after Unscramble (goesLast), is clearly too short. */
+  | { type: 'tooShort'; index: number; length: number }
   /** Late Sources: `count` of them were put in the list at `at`, at or after the first Source not reached. */
   | { type: 'more'; at: number; count: number }
   /** A late copy of the Release joined its Sources: grabbed again when its grab failed for gone links only. */
@@ -279,6 +281,11 @@ export class Walk {
         if (m.prepare !== 'preparing') break;
         m.prepare = 'done';
         this.settle(m, 'prepare', event.videoPath, out);
+        break;
+      case 'tooShort':
+        if (m.prepare !== 'preparing') break;
+        m.prepare = 'idle';
+        m.length = event.length;
         break;
       case 'prepareFailed':
         if (m.prepare !== 'preparing') break;
@@ -493,6 +500,19 @@ export class Walk {
       last.prepare = 'preparing';
       out.push({ type: 'prepare', index: last.index });
     }
+  }
+
+  /**
+   * Whether the Source at `index`, its video running `length` seconds, goes last (#745): asked by the prepare once a
+   * Scrambled RAR set's length is read after Unscramble. True when it is clearly too short beside the Sources the Walk
+   * checked and another Source can still play: the prepare then gives it back (`tooShort`).
+   */
+  goesLast(index: number, length: number): boolean {
+    const m = this.members.find(x => x.index === index);
+    if (!m) return false;
+    const measured = { ...m, length };
+    if (!this.underTitle(measured) || !this.longerThan(measured)) return false;
+    return this.members.some(x => x !== m && !x.short && !this.finished(x)) || this.canEnter() || (this.open && !this.limits.stopped);
   }
 
   /** Its video runs more than SHORT_BY under the title's length on TMDB. */

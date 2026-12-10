@@ -99,3 +99,29 @@ test('with no TMDB number there is no length check', () => {
   healthy(w, 1, FULL);
   assert.deepEqual(kinds(healthy(w, 0, SHORT)), ['prepare 0']);
 });
+
+test('a Scrambled RAR set found short after Unscramble is given back and goes last; with nothing else left it plays', () => {
+  const w = walk(2);
+  w.start();
+  assert.deepEqual(kinds(healthy(w, 1, FULL)), [], 'it waits for the set above it');
+  assert.deepEqual(kinds(healthy(w, 0)), ['prepare 0'], 'the set: its length unknown until Unscramble');
+  assert.equal(w.goesLast(0, SHORT), true, 'Unscramble read it short, a longer one beside it');
+  assert.deepEqual(kinds(w.on({ type: 'tooShort', index: 0, length: SHORT })), ['last 0', 'prepare 1']);
+  assert.deepEqual(kinds(w.on({ type: 'prepareFailed', index: 1, badSource: true })), ['markDead 1', 'prepare 0']);
+  assert.equal(w.goesLast(0, SHORT), false, 'nothing else can play: it plays');
+});
+
+test('a set found short after Unscramble with nothing longer beside it plays', () => {
+  const w = walk(2);
+  w.start();
+  healthy(w, 1, SHORT + 60);
+  healthy(w, 0);
+  assert.equal(w.goesLast(0, SHORT), false);
+});
+
+test("a Source under TMDB waiting for the lengths beside it does not hold back a Gemini below it", () => {
+  const w = new Walk({ size: 2, inFlight: 2, isDead: () => false, indexersOf: () => ['NinjaCentral'], hits: new Map(), length: TMDB, isGemini: () => true });
+  w.start();
+  assert.deepEqual(kinds(healthy(w, 0, SHORT)), [], 'it waits for the length of the one beside it');
+  assert.deepEqual(kinds(healthy(w, 1, FULL)), ['last 0', 'prepare 1']);
+});

@@ -11,7 +11,9 @@
 // A scenario may also give a show's episode its details (`addEpisode`, #745): `/tv/<id>/season/<s>/episode/<e>`, in the
 // layout TMDB documents for its episode details, written by hand (no capture holds one yet); an episode it was not given
 // is TMDB's 404, as for an episode TMDB does not have.
-// Contract: { url, key, asked[] ("GET /3/<path>?<query>", the key left out), addShow, addEpisode }.
+// A film likewise (`addFilm`, #745): a captured film's replies, its id, names, date and runtime replaced, no alternative
+// titles and no release dates.
+// Contract: { url, key, asked[] ("GET /3/<path>?<query>", the key left out), addShow, addEpisode, addFilm }.
 
 export const TMDB_KEY = 'synthetic-tmdb-key';
 const REFUSED = { status_code: 7, status_message: 'Invalid API key: You must be granted a valid key.', success: false };
@@ -89,5 +91,15 @@ export async function createFakeTmdb(listen, captures) {
       vote_average: 0, vote_count: 0,
     });
   };
-  return { url, key: TMDB_KEY, asked, addShow, addEpisode };
+  /** A film TMDB knows under `imdbId`: the captured film found under `like`'s IMDb id, as `id` with this title, date and
+   *  `runtime` (minutes). */
+  const addFilm = (imdbId, { like, id, title, released, runtime }) => {
+    const hit = found.get(like).movie_results[0];
+    const own = { id, title, original_title: title, release_date: released };
+    found.set(imdbId, { ...FOUND_NOTHING, movie_results: [{ ...hit, ...own }] });
+    details.set(`movie/${id}`, { ...details.get(`movie/${hit.id}`), ...own, imdb_id: imdbId, runtime });
+    parts.set(`movie/${id}/alternative_titles`, { titles: [] });
+    parts.set(`movie/${id}/release_dates`, { results: [] });
+  };
+  return { url, key: TMDB_KEY, asked, addShow, addEpisode, addFilm };
 }
