@@ -528,14 +528,20 @@ def check_command(command, cwd, own=None):
     """The sentence that refuses the Bash call `command` run from `cwd`, or None. `own`: what is the session's own
     (stopguard.Own; none: no process is). The owner is asked last, only for a call nothing else refuses (stopguard.py), and an
     Allow of theirs lets it through once (ownerallow.py), whose place no Bash call may name."""
-    if ownerallow.NAMES_IT.search(command):
-        return ownerallow.REFUSE_PLACE
-    judge = _Judge(own)
-    refused = judge.line(command, cwd)
+    refused, stop = asked(command, cwd, own)
     if refused:
         return refused
-    asked = judge.stop.permission(command)
-    return None if asked and ownerallow.use(judge.stop.own.session, command) else asked
+    asking = stop.permission(command)
+    return None if asking and ownerallow.use(stop.own.session, command) else asking
+
+
+def asked(command, cwd, own=None):
+    """(the sentence that refuses the Bash call `command` whatever the owner says, or None; the stop part that judged it, whose
+    `asks` are what needs the owner's yes). kf-ask-allow (askallow.py) judges a command as the hook does."""
+    if ownerallow.NAMES_IT.search(command):
+        return ownerallow.REFUSE_PLACE, stopguard.Stop(None, own or stopguard.Own())
+    judge = _Judge(own)
+    return judge.line(command, cwd), judge.stop
 
 
 REFUSE_QUESTION_BOX = ('Questions to the owner are put in the chat, never in a question box (tools/brain/docs/rules.md, "Alerts and '
