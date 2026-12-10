@@ -30,7 +30,7 @@ import { decompressLZMA1 } from './lzmaDecoder.js';
 import { decompressLZMA2 } from './lzma2Decoder.js';
 import type { ArchiveInfo, UsenetConfig, EncodedHeaderInfo } from './types.js';
 import { read7zNumber, checkFileContentType } from './utils.js';
-import { downloadSegment } from './nntpSegmentDownloader.js';
+import { downloadSegment, ArticleAnswerError } from './nntpSegmentDownloader.js';
 
 // AES-256 coder ID in the 7z coder-chain (4 bytes: 0x06F10701).
 const AES256_CODEC_ID = Buffer.from([0x06, 0xF1, 0x07, 0x01]);
@@ -93,8 +93,9 @@ export function parse7Zip(data: Buffer): ArchiveInfo {
  *
  * 7z stores its file catalog at the END of the archive. The start header
  * (first 32 bytes) contains NextHeaderOffset and NextHeaderSize which tell
- * us where the metadata lives. We calculate which NZB segments contain that
- * data and download them via NNTP.
+ * us where the metadata lives. The archive's last segment is read first, and
+ * the one before it when the end header or its packed data reach back there;
+ * the last 25 segments (all of them when there are fewer) only when those give no answer (#803).
  *
  * @param startHeader - Already-downloaded first segment(s) containing 7z start header
  * @param allSegments - All segments of the archive file from the NZB
@@ -139,11 +140,255 @@ export async function download7zEndMetadata(
     const ownsSocket = !existingSocket;
 
     try {
+      // The articles read so far, by message id: the full read reuses the short read's.
+      const fetched = new Map<string, Buffer>();
+      const fetchSegment = async (seg: { messageId: string }): Promise<Buffer> => {
+        const had = fetched.get(seg.messageId);
+        if (had) return had;
+        const data = await downloadSegment(socket, seg.messageId);
+        fetched.set(seg.messageId, data);
+        return data;
+      };
+
+      /**
+       * The end header read from `tailData`, the archive's last `segCount` articles decoded. `further` when the
+       * end header, or the packed header data it points to, starts before `tailData`. For the short read
+       * (`short`), which neither scans nor fetches: `none` when the end header is not where the start header puts
+       * it, and `further` too when its packed data is not in `tailData`.
+       */
+      const readEndFromTail = async (tailData: Buffer, segCount: number, short = false): Promise<ArchiveInfo | 'further' | 'none'> => {
+        if (tailData.length < nextHeaderSize) return 'further';
+        // End header is the last nextHeaderSize bytes of the archive
+        let endData = tailData.slice(tailData.length - nextHeaderSize);
+        let endHeaderFoundViaScan = false;
+
+        console.log(`  [7z] Tail fetched: ${segCount}/${sortedSegments.length} segs, ${tailData.length}B decoded. nextHeaderOffset=${nextHeaderOffset}, nextHeaderSize=${nextHeaderSize}. endData first16=${endData.subarray(0, 16).toString('hex')}`);
+
+        // If the slice isn't a valid header byte, the start header's offset is
+        // corrupt/obfuscated. Scan the entire downloaded tail for a structurally
+        // valid end header — parseEncodedHeaderInfo rejects random noise so the
+        // wider window is safe and necessary (with nextHeaderSize also obfuscated
+        // we have no tighter anchor to work with).
+        if (endData.length > 0 && endData[0] !== 0x17 && endData[0] !== 0x01) {
+          if (short) return 'none';
+          const scanStart = 0;
+          const picked = findEndHeaderInTail(tailData, scanStart, nextHeaderSize);
+          if (picked) {
+            endData = tailData.slice(picked.offset);
+            endHeaderFoundViaScan = true;
+            console.log(`  [7z] Tail scan match: 0x${picked.kind.toString(16).padStart(2, '0')} at offset ${tailData.length - picked.offset} from end (${endData.length} bytes, ${picked.reason})`);
+          } else {
+            console.log(`  [7z] No valid end header in tail (likely obfuscated or truncated, first byte 0x${endData[0].toString(16).padStart(2, '0')}, scan window ${tailData.length - scanStart}B)`);
+          }
+        }
+        if (endData.length > 0 && endData[0] === 0x17) {
+          const encInfo = parseEncodedHeaderInfo(endData);
+
+          if (!encInfo && endHeaderFoundViaScan) {
+            console.log(`  [7z] Encoded header parse failed (endData: ${endData.length} bytes, first 16: ${endData.subarray(0, 16).toString('hex')})`);
+          }
+
+          // Fetch the header's data, decrypt it if AES-encrypted and decompress it (LZMA1 or LZMA2). An
+          // AES-only chain (7-Zip writes it for an encrypted header it doesn't pack) is decrypted alone.
+          const canDecompress = encInfo && (
+            (encInfo.codecType === 'lzma1' && encInfo.coderProps.length === 5) ||
+            (encInfo.codecType === 'lzma2' && encInfo.coderProps.length >= 1) ||
+            (encInfo.codecType === 'none' && encInfo.encrypted && !!encInfo.aesProps)
+          );
+
+          if (canDecompress && encInfo) {
+            const codecName = encInfo.codecType === 'none' ? 'AES-only' : encInfo.codecType;
+            // Extract packed catalog data. 7z layout: [packed catalog][end header].
+            // When the start header is intact we derive packed-data position from
+            // NextHeaderOffset; when we recovered via tail scan NextHeaderOffset
+            // is untrustworthy so we position packed data relative to the scanned
+            // end-header location instead.
+            const archiveSize = 32 + nextHeaderOffset + nextHeaderSize;
+            const packDataStart = 32 + encInfo.packPos;
+            const packDataDistFromEnd = archiveSize - packDataStart;
+            const packDataInTail = !endHeaderFoundViaScan
+              && packDataDistFromEnd > 0
+              && packDataDistFromEnd <= tailData.length;
+            if (short && !packDataInTail) return packDataDistFromEnd > 0 ? 'further' : 'none';
+
+            let packedData: Buffer | null = null;
+
+            if (packDataInTail) {
+              // Packed data is in our tail buffer — extract directly (no offset drift)
+              const offsetInTail = tailData.length - packDataDistFromEnd;
+              packedData = tailData.subarray(offsetInTail, offsetInTail + encInfo.packSize);
+              console.log(`  [7z] Decoding ${codecName} metadata (${encInfo.packSize} packed → ${encInfo.unpackSize} unpacked, from tail buffer)...`);
+            } else if (endHeaderFoundViaScan && encInfo.packSize > 0) {
+              // Start header was corrupted — extract packed data relative to where we found the end header
+              // In 7z layout: [packed catalog][end header] — packed data sits right before the end header
+              const endHeaderPosInTail = tailData.length - endData.length;
+              const packStartInTail = endHeaderPosInTail - encInfo.packSize;
+              if (packStartInTail >= 0) {
+                packedData = tailData.subarray(packStartInTail, packStartInTail + encInfo.packSize);
+                console.log(`  [7z] Decoding ${codecName} metadata (${encInfo.packSize} packed → ${encInfo.unpackSize} unpacked, relative to scanned end header)...`);
+              }
+            } else {
+              // Packed data is NOT in tail — fall back to offset-based segment fetch
+              // (drift-prone, but this path is rare for typical archives)
+              let cumulativeBytes = 0;
+              const segmentRanges: Array<{ messageId: string; startByte: number; endByte: number }> = [];
+              for (const seg of sortedSegments) {
+                segmentRanges.push({ messageId: seg.messageId, startByte: cumulativeBytes, endByte: cumulativeBytes + seg.bytes });
+                cumulativeBytes += seg.bytes;
+              }
+              const packStart = 32 + encInfo.packPos;
+              const packEnd = packStart + encInfo.packSize;
+              const packSegments = segmentRanges.filter(
+                (sr: { startByte: number; endByte: number }) => sr.endByte > packStart && sr.startByte < packEnd
+              );
+              if (packSegments.length > 0) {
+                const packToFetch = packSegments.slice(0, 10);
+                console.log(`  [7z] Decoding ${codecName} metadata (${encInfo.packSize} packed → ${encInfo.unpackSize} unpacked, ${packToFetch.length} segments, offset-based)...`);
+                const packChunks: Buffer[] = [];
+                for (const seg of packToFetch) {
+                  try { packChunks.push(await downloadSegment(socket, seg.messageId)); } catch { break; }
+                }
+                if (packChunks.length > 0) {
+                  const packFirstStart = packToFetch[0].startByte;
+                  const packTrimOffset = packStart - packFirstStart;
+                  const packRaw = Buffer.concat(packChunks);
+                  packedData = packRaw.subarray(packTrimOffset, packTrimOffset + encInfo.packSize);
+                }
+              }
+            }
+
+            if (packedData && packedData.length >= encInfo.packSize) {
+              // Decrypt if AES-encrypted (must happen before LZMA decompression)
+              if (encInfo.encrypted && encInfo.aesProps) {
+                if (password) {
+                  // AES-CBC requires exact ciphertext length, 16-byte aligned.
+                  // Any drift here produces valid-looking garbage plaintext that
+                  // LZMA can't decode — fail loud instead of silent corruption.
+                  if (packedData.length !== encInfo.packSize || packedData.length % 16 !== 0) {
+                    console.warn(`  [7z] Packed data length mismatch (got ${packedData.length}, expected ${encInfo.packSize}, 16-aligned=${packedData.length % 16 === 0}) — aborting decrypt`);
+                    packedData = null;
+                  } else {
+                    try {
+                      const key = derive7zAESKey(password, encInfo.aesProps.salt, encInfo.aesProps.numCyclesPower);
+                      if (!key) {
+                        console.warn(`  [7z] AES key derivation rejected (numCyclesPower=${encInfo.aesProps.numCyclesPower}, pwLen=${password.length}) — out of sanity bounds`);
+                        packedData = null;
+                      } else {
+                        packedData = decrypt7zAES(packedData, key, encInfo.aesProps.iv);
+                        // Sanity-check the decrypted bytes against what the next step
+                        // expects: LZMA data starts with 0x00; a header not packed
+                        // with 0x01 (kHeader) or 0x17 (kEncodedHeader). A different
+                        // first byte means the key is wrong — bail before LZMA emits
+                        // "invalid distance" which would falsely implicate the decoder.
+                        const expected = encInfo.codecType === 'none' ? [0x01, 0x17] : [0x00];
+                        if (packedData.length === 0 || !expected.includes(packedData[0])) {
+                          const firstHex = packedData.length > 0 ? packedData[0].toString(16).padStart(2, '0') : '--';
+                          console.warn(`  [7z] AES decrypt produced first-byte 0x${firstHex}, expected ${expected.map(b => `0x${b.toString(16).padStart(2, '0')}`).join(' or ')} — likely wrong password`);
+                          packedData = null;
+                        } else {
+                          console.log(`  [7z] AES decrypted (${encInfo.aesProps.numCyclesPower} cycles, ${packedData.length}B plaintext)`);
+                        }
+                      }
+                    } catch (err) {
+                      console.warn(`  [7z] AES decryption failed (wrong password?): ${(err as Error).message}`);
+                      packedData = null;
+                    }
+                  }
+                } else {
+                  // Encrypted but no password — skip decompression entirely
+                  packedData = null;
+                }
+              }
+
+              if (!packedData) {
+                // Decryption failed or skipped — fall through to basic encrypted info
+              } else try {
+                const decompressed = encInfo.codecType === 'none'
+                  ? packedData.subarray(0, encInfo.unpackSize) // AES only: the plaintext, its padding cut off
+                  : encInfo.codecType === 'lzma2'
+                    ? decompressLZMA2(packedData, encInfo.coderProps[0], encInfo.unpackSize)
+                    : decompressLZMA1(packedData, encInfo.coderProps, encInfo.unpackSize);
+                const firstByte = decompressed.length > 0 ? decompressed[0] : -1;
+                // An encrypted header's checksum proves the password and the header both (an unencrypted one's is
+                // not checked, as before).
+                const checksumMatches = encInfo.unpackCRC !== undefined && crc32(decompressed) === encInfo.unpackCRC;
+                if (encInfo.encrypted && encInfo.unpackCRC !== undefined && !checksumMatches) {
+                  console.warn(`  [7z] Header checksum mismatch after decryption — likely wrong password`);
+                } else if (decompressed.length > 0) {
+                  let result: ArchiveInfo;
+                  if (firstByte === 0x01) {
+                    result = parse7zEndHeader(decompressed, decompressed.length);
+                  } else {
+                    result = {
+                      format: '7z',
+                      encrypted: false,
+                      compression: 'unknown',
+                      files: [],
+                      hasNestedArchive: false,
+                      hasISO: false
+                    };
+                    parse7zHeaderProperties(decompressed, 0, result);
+                    if (result.compression === 'unknown') result.compression = 'compressed';
+                  }
+                  if (encInfo.encrypted) {
+                    result.encrypted = true;
+                    if (checksumMatches) result.passwordProven = true;
+                  }
+                  return result;
+                }
+              } catch (err) {
+                console.warn(`  [7z] ${encInfo.codecType} decompression failed: ${(err as Error).message}`);
+              }
+            }
+          }
+
+          // Fall back to basic encoded header info (encryption/compression only, no file listing)
+          const basicInfo: ArchiveInfo = {
+            format: '7z',
+            encrypted: encInfo?.encrypted || false,
+            compression: 'compressed',
+            files: [],
+            hasNestedArchive: false,
+            hasISO: false
+          };
+          return basicInfo;
+        }
+
+        return parse7zEndHeader(endData, nextHeaderSize);
+      };
+
+      // Short read (#803): the last article, and the one before it when the end header or the packed header data
+      // it points to reach back there. Taken only when it answers: the file list came out, or the archive is
+      // locked and there is no password. Anything else goes on to the full read below, whose result it then is.
+      // An article the server would not give (a 430) is not asked for again: the full read stops there, as it
+      // did when it read it last. A read that timed out or lost its connection ends the read with nothing more
+      // sent on that connection: a late answer would be taken for the next article's.
+      let shortTail = Buffer.alloc(0);
+      let refused: string | undefined;
+      const shortSegments = sortedSegments.slice(-2).reverse();
+      for (let i = 0; i < shortSegments.length; i++) {
+        try {
+          shortTail = Buffer.concat([await fetchSegment(shortSegments[i]), shortTail]);
+        } catch (err) {
+          if (!(err instanceof ArticleAnswerError)) {
+            socket.destroy();
+            return null;
+          }
+          refused = shortSegments[i].messageId;
+          break;
+        }
+        const info = await readEndFromTail(shortTail, i + 1, true);
+        if (info === 'further') continue;
+        if (info !== 'none' && (info.files.length > 0 || (info.encrypted && !password))) return info;
+        break;
+      }
+
+      // Full read: the last 25 articles, all of them when there are fewer (those in hand not read again).
       const chunks: Buffer[] = [];
       for (const seg of tailSegments) {
+        if (seg.messageId === refused) break;
         try {
-          const data = await downloadSegment(socket, seg.messageId);
-          chunks.push(data);
+          chunks.push(await fetchSegment(seg));
         } catch {
           break;
         }
@@ -151,204 +396,8 @@ export async function download7zEndMetadata(
 
       if (chunks.length === 0) return null;
 
-      const tailData = Buffer.concat(chunks);
-      if (tailData.length < nextHeaderSize) return null;
-
-      // End header is the last nextHeaderSize bytes of the archive
-      let endData = tailData.slice(tailData.length - nextHeaderSize);
-      let endHeaderFoundViaScan = false;
-
-      console.log(`  [7z] Tail fetched: ${numToDownload}/${sortedSegments.length} segs, ${tailData.length}B decoded. nextHeaderOffset=${nextHeaderOffset}, nextHeaderSize=${nextHeaderSize}. endData first16=${endData.subarray(0, 16).toString('hex')}`);
-
-      // If the slice isn't a valid header byte, the start header's offset is
-      // corrupt/obfuscated. Scan the entire downloaded tail for a structurally
-      // valid end header — parseEncodedHeaderInfo rejects random noise so the
-      // wider window is safe and necessary (with nextHeaderSize also obfuscated
-      // we have no tighter anchor to work with).
-      if (endData.length > 0 && endData[0] !== 0x17 && endData[0] !== 0x01) {
-        const scanStart = 0;
-        const picked = findEndHeaderInTail(tailData, scanStart, nextHeaderSize);
-        if (picked) {
-          endData = tailData.slice(picked.offset);
-          endHeaderFoundViaScan = true;
-          console.log(`  [7z] Tail scan match: 0x${picked.kind.toString(16).padStart(2, '0')} at offset ${tailData.length - picked.offset} from end (${endData.length} bytes, ${picked.reason})`);
-        } else {
-          console.log(`  [7z] No valid end header in tail (likely obfuscated or truncated, first byte 0x${endData[0].toString(16).padStart(2, '0')}, scan window ${tailData.length - scanStart}B)`);
-        }
-      }
-      if (endData.length > 0 && endData[0] === 0x17) {
-        const encInfo = parseEncodedHeaderInfo(endData);
-
-        if (!encInfo && endHeaderFoundViaScan) {
-          console.log(`  [7z] Encoded header parse failed (endData: ${endData.length} bytes, first 16: ${endData.subarray(0, 16).toString('hex')})`);
-        }
-
-        // Fetch the header's data, decrypt it if AES-encrypted and decompress it (LZMA1 or LZMA2). An
-        // AES-only chain (7-Zip writes it for an encrypted header it doesn't pack) is decrypted alone.
-        const canDecompress = encInfo && (
-          (encInfo.codecType === 'lzma1' && encInfo.coderProps.length === 5) ||
-          (encInfo.codecType === 'lzma2' && encInfo.coderProps.length >= 1) ||
-          (encInfo.codecType === 'none' && encInfo.encrypted && !!encInfo.aesProps)
-        );
-
-        if (canDecompress && encInfo) {
-          const codecName = encInfo.codecType === 'none' ? 'AES-only' : encInfo.codecType;
-          // Extract packed catalog data. 7z layout: [packed catalog][end header].
-          // When the start header is intact we derive packed-data position from
-          // NextHeaderOffset; when we recovered via tail scan NextHeaderOffset
-          // is untrustworthy so we position packed data relative to the scanned
-          // end-header location instead.
-          const archiveSize = 32 + nextHeaderOffset + nextHeaderSize;
-          const packDataStart = 32 + encInfo.packPos;
-          const packDataDistFromEnd = archiveSize - packDataStart;
-          const packDataInTail = !endHeaderFoundViaScan
-            && packDataDistFromEnd > 0
-            && packDataDistFromEnd <= tailData.length;
-
-          let packedData: Buffer | null = null;
-
-          if (packDataInTail) {
-            // Packed data is in our tail buffer — extract directly (no offset drift)
-            const offsetInTail = tailData.length - packDataDistFromEnd;
-            packedData = tailData.subarray(offsetInTail, offsetInTail + encInfo.packSize);
-            console.log(`  [7z] Decoding ${codecName} metadata (${encInfo.packSize} packed → ${encInfo.unpackSize} unpacked, from tail buffer)...`);
-          } else if (endHeaderFoundViaScan && encInfo.packSize > 0) {
-            // Start header was corrupted — extract packed data relative to where we found the end header
-            // In 7z layout: [packed catalog][end header] — packed data sits right before the end header
-            const endHeaderPosInTail = tailData.length - endData.length;
-            const packStartInTail = endHeaderPosInTail - encInfo.packSize;
-            if (packStartInTail >= 0) {
-              packedData = tailData.subarray(packStartInTail, packStartInTail + encInfo.packSize);
-              console.log(`  [7z] Decoding ${codecName} metadata (${encInfo.packSize} packed → ${encInfo.unpackSize} unpacked, relative to scanned end header)...`);
-            }
-          } else {
-            // Packed data is NOT in tail — fall back to offset-based segment fetch
-            // (drift-prone, but this path is rare for typical archives)
-            let cumulativeBytes = 0;
-            const segmentRanges: Array<{ messageId: string; startByte: number; endByte: number }> = [];
-            for (const seg of sortedSegments) {
-              segmentRanges.push({ messageId: seg.messageId, startByte: cumulativeBytes, endByte: cumulativeBytes + seg.bytes });
-              cumulativeBytes += seg.bytes;
-            }
-            const packStart = 32 + encInfo.packPos;
-            const packEnd = packStart + encInfo.packSize;
-            const packSegments = segmentRanges.filter(
-              (sr: { startByte: number; endByte: number }) => sr.endByte > packStart && sr.startByte < packEnd
-            );
-            if (packSegments.length > 0) {
-              const packToFetch = packSegments.slice(0, 10);
-              console.log(`  [7z] Decoding ${codecName} metadata (${encInfo.packSize} packed → ${encInfo.unpackSize} unpacked, ${packToFetch.length} segments, offset-based)...`);
-              const packChunks: Buffer[] = [];
-              for (const seg of packToFetch) {
-                try { packChunks.push(await downloadSegment(socket, seg.messageId)); } catch { break; }
-              }
-              if (packChunks.length > 0) {
-                const packFirstStart = packToFetch[0].startByte;
-                const packTrimOffset = packStart - packFirstStart;
-                const packRaw = Buffer.concat(packChunks);
-                packedData = packRaw.subarray(packTrimOffset, packTrimOffset + encInfo.packSize);
-              }
-            }
-          }
-
-          if (packedData && packedData.length >= encInfo.packSize) {
-            // Decrypt if AES-encrypted (must happen before LZMA decompression)
-            if (encInfo.encrypted && encInfo.aesProps) {
-              if (password) {
-                // AES-CBC requires exact ciphertext length, 16-byte aligned.
-                // Any drift here produces valid-looking garbage plaintext that
-                // LZMA can't decode — fail loud instead of silent corruption.
-                if (packedData.length !== encInfo.packSize || packedData.length % 16 !== 0) {
-                  console.warn(`  [7z] Packed data length mismatch (got ${packedData.length}, expected ${encInfo.packSize}, 16-aligned=${packedData.length % 16 === 0}) — aborting decrypt`);
-                  packedData = null;
-                } else {
-                  try {
-                    const key = derive7zAESKey(password, encInfo.aesProps.salt, encInfo.aesProps.numCyclesPower);
-                    if (!key) {
-                      console.warn(`  [7z] AES key derivation rejected (numCyclesPower=${encInfo.aesProps.numCyclesPower}, pwLen=${password.length}) — out of sanity bounds`);
-                      packedData = null;
-                    } else {
-                      packedData = decrypt7zAES(packedData, key, encInfo.aesProps.iv);
-                      // Sanity-check the decrypted bytes against what the next step
-                      // expects: LZMA data starts with 0x00; a header not packed
-                      // with 0x01 (kHeader) or 0x17 (kEncodedHeader). A different
-                      // first byte means the key is wrong — bail before LZMA emits
-                      // "invalid distance" which would falsely implicate the decoder.
-                      const expected = encInfo.codecType === 'none' ? [0x01, 0x17] : [0x00];
-                      if (packedData.length === 0 || !expected.includes(packedData[0])) {
-                        const firstHex = packedData.length > 0 ? packedData[0].toString(16).padStart(2, '0') : '--';
-                        console.warn(`  [7z] AES decrypt produced first-byte 0x${firstHex}, expected ${expected.map(b => `0x${b.toString(16).padStart(2, '0')}`).join(' or ')} — likely wrong password`);
-                        packedData = null;
-                      } else {
-                        console.log(`  [7z] AES decrypted (${encInfo.aesProps.numCyclesPower} cycles, ${packedData.length}B plaintext)`);
-                      }
-                    }
-                  } catch (err) {
-                    console.warn(`  [7z] AES decryption failed (wrong password?): ${(err as Error).message}`);
-                    packedData = null;
-                  }
-                }
-              } else {
-                // Encrypted but no password — skip decompression entirely
-                packedData = null;
-              }
-            }
-
-            if (!packedData) {
-              // Decryption failed or skipped — fall through to basic encrypted info
-            } else try {
-              const decompressed = encInfo.codecType === 'none'
-                ? packedData.subarray(0, encInfo.unpackSize) // AES only: the plaintext, its padding cut off
-                : encInfo.codecType === 'lzma2'
-                  ? decompressLZMA2(packedData, encInfo.coderProps[0], encInfo.unpackSize)
-                  : decompressLZMA1(packedData, encInfo.coderProps, encInfo.unpackSize);
-              const firstByte = decompressed.length > 0 ? decompressed[0] : -1;
-              // An encrypted header's checksum proves the password and the header both (an unencrypted one's is
-              // not checked, as before).
-              const checksumMatches = encInfo.unpackCRC !== undefined && crc32(decompressed) === encInfo.unpackCRC;
-              if (encInfo.encrypted && encInfo.unpackCRC !== undefined && !checksumMatches) {
-                console.warn(`  [7z] Header checksum mismatch after decryption — likely wrong password`);
-              } else if (decompressed.length > 0) {
-                let result: ArchiveInfo;
-                if (firstByte === 0x01) {
-                  result = parse7zEndHeader(decompressed, decompressed.length);
-                } else {
-                  result = {
-                    format: '7z',
-                    encrypted: false,
-                    compression: 'unknown',
-                    files: [],
-                    hasNestedArchive: false,
-                    hasISO: false
-                  };
-                  parse7zHeaderProperties(decompressed, 0, result);
-                  if (result.compression === 'unknown') result.compression = 'compressed';
-                }
-                if (encInfo.encrypted) {
-                  result.encrypted = true;
-                  if (checksumMatches) result.passwordProven = true;
-                }
-                return result;
-              }
-            } catch (err) {
-              console.warn(`  [7z] ${encInfo.codecType} decompression failed: ${(err as Error).message}`);
-            }
-          }
-        }
-
-        // Fall back to basic encoded header info (encryption/compression only, no file listing)
-        const basicInfo: ArchiveInfo = {
-          format: '7z',
-          encrypted: encInfo?.encrypted || false,
-          compression: 'compressed',
-          files: [],
-          hasNestedArchive: false,
-          hasISO: false
-        };
-        return basicInfo;
-      }
-
-      return parse7zEndHeader(endData, nextHeaderSize);
+      const info = await readEndFromTail(Buffer.concat(chunks), numToDownload);
+      return typeof info === 'string' ? null : info;
     } finally {
       if (ownsSocket) socket.destroy();
     }

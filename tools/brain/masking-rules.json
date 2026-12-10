@@ -1,6 +1,6 @@
 {
- "about": "The masking rules of Diagnosis's fingerprint (#283, spec #279; tools/brain/docs/formats.md, 'Fingerprint'). Raise version on any change: every stored failure is then fingerprinted again (diagnosis.py refingerprint), and every occurrence records the version it was matched with.",
- "version": 2,
+ "about": "The masking rules of Diagnosis's fingerprint (#283, spec #279; tools/brain/docs/formats.md, 'Fingerprint'). Raise version on any change: every stored failure is then fingerprinted again (diagnosis.py refingerprint), and every occurrence records the version it was matched with. A mask with `first` runs before the names the evidence gives are replaced, so a title or release that holds its words never splits it.",
+ "version": 3,
  "never_a_sign": {
   "about": "What differs between occurrences of one cause, so it is never part of a fingerprint: each value the evidence names is replaced by its placeholder before the masks run, longest first.",
   "title": "<title>",
@@ -9,6 +9,7 @@
   "job": "<job>"
  },
  "masks": [
+  {"name": "the app", "pattern": "(?<![\\w.])(KaijuFlow|Codename: Kaiju)(?![\\w-]|\\.\\w)", "with": "<app>", "first": true},
   {"name": "address", "pattern": "https?://\\S+", "with": "<url>"},
   {"name": "time", "pattern": "\\b\\d{4}-\\d\\d-\\d\\d[T ]\\d\\d:\\d\\d(:\\d\\d(\\.\\d+)?)?(Z|[+-]\\d\\d:?\\d\\d)?", "with": "<time>"},
   {"name": "uuid", "pattern": "\\b[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\\b", "with": "<id>"},
