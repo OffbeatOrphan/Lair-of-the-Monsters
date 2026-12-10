@@ -13,6 +13,7 @@
 
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { isTextSearchMatch } from './titleMatching.js';
+import { spellings } from './nameFold.js';
 import { absoluteOf } from '../anime/animeNumbering.js';
 import { namesAsked, originsOf, type OtherNames } from '../anime/otherNames.js';
 import { isMemoryWay, type RememberedWay, type NameFrom, type Numbering } from '../addon/kaijuSearch.js';
@@ -63,10 +64,10 @@ export type FlowVerdict = FlowMark | { flow: 'dropped'; why: string };
 
 // --------------------------------------------------------------------------- the strict rule
 
-/** A name as lower-case ASCII, accents and apostrophes gone, `&` read as `and`: what `words` splits. */
+/** A name as plain lower-case ASCII (./nameFold.ts, #777): mis-decoded text repaired, special letters plain, accents
+ *  and apostrophes gone, `&` read as `and`: what `words` splits. */
 function plain(text: string): string {
-  const ascii = String(text ?? '').normalize('NFKD').replace(/[^\x00-\x7f]/g, '').toLowerCase();
-  return ascii.replace(/['`]/g, '').replace(/&/g, ' and ');
+  return spellings(text)[0];
 }
 
 /** A name as lower-case words, accents, apostrophes and punctuation gone, `&` read as `and`. */
@@ -141,8 +142,6 @@ function markers(tokens: string[]): { episodes: [number, number][]; seasons: Set
 const SHOW_TAGS = new Set(['us', 'uk', 'au', 'tv', 'complete']);
 const FILM_TAGS = new Set(['imax', '3d', '2d', 'hsbs', '3dbd', 'uhd', 'multi', 'german', 'en', 'nl', 'eng', 'ukr', 'subs', 'anime',
   'se', 'ue', 'special', 'extended', 'collector', 'collectors', 's', 'edition', 'theatrical', 'cut', 'remastered']);
-const UMLAUTS: Record<string, string> = { 'ä': 'ae', 'ö': 'oe', 'ü': 'ue', 'Ä': 'Ae', 'Ö': 'Oe', 'Ü': 'Ue', 'ß': 'ss' };
-const umlauts = (s: string) => s.replace(/[äöüÄÖÜß]/g, c => UMLAUTS[c]);
 
 /** The positions in the release words just after each place the name's words stand, one after another. */
 function after(rel: string[], name: string[]): number[] {
@@ -211,9 +210,9 @@ const two = (n: number) => String(n).padStart(2, '0');
 export function strictMatch(release: string, title: FlowTitle): { ok: boolean; why: string; fits?: string; against?: true } {
   const rel = words(release);
   const { name } = title;
-  let tried = [name, ...(title.otherNames ?? []).filter(Boolean)];
-  tried = [...tried, ...tried.filter(n => umlauts(n) !== n).map(umlauts)]; // Einzelgänger as released: Einzelgaenger
-  const names = tried.map(words);
+  const tried = [name, ...(title.otherNames ?? []).filter(Boolean)];
+  // Einzelgaenger, KuruluAY: each of a name's spellings (./nameFold.ts, #777)
+  const names = tried.flatMap(spellings).map(s => s.match(/[a-z0-9]+/g) ?? []);
   const found = names.flatMap(n => after(rel, n).map(j => ({ j, n })));
   if (found.length === 0) return { ok: false, why: `the name "${name}" is not in it` };
   const gap = gaps(release);
