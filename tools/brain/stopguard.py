@@ -86,7 +86,7 @@ import functools
 import json
 import os
 import re
-import signal
+import shlex
 import subprocess
 
 import appguard
@@ -96,14 +96,15 @@ REFUSE = ("This could stop another session's program as well as your own: an age
           'own session started (#822). Stop your own run by its PID (`kill <pid>` of a process your session started, `kill %1`, '
           '`kill $!`) or by its background task; for anything else, ask the owner.')
 
-REFUSE_OWNER = ("Stopping a container or closing a terminal session needs the owner's yes, in a box on the Dell's screen "
-                "(owner, 2026-12-09). They refused it, did not answer within a minute, or no box could be shown. Do not try it "
-                'another way: tell your lead, or the owner, why it is needed.')
-# The owner's box (ask_owner): zenity by its full path, so a `zenity` an agent puts on PATH never answers for the owner.
-ZENITY = '/usr/bin/zenity'
-ASK_SECONDS = 60  # no answer in this time is Refuse
-MARGIN = 5  # zenity's own clock first; then the guard ends it
-SHOWN = 2000  # a command longer than this cannot be shown whole, so it is refused unasked
+# What needs the owner's yes (owner, 2026-12-09), by kind: refused at once; the agent may ask with kf-ask-allow (askallow.py).
+ASKED = {'container': 'Stopping a container', 'terminal': 'Closing a terminal session',
+         'unseen': "A command whose name is only known when it runs (the guard cannot see what it will run)"}
+REFUSE_ASK = ("{what} needs the owner's yes (owner, 2026-12-09), so the guard refuses it at once. To ask the owner, run:\n"
+              '  kf-ask-allow "<what you want to do and why, in plain words>" -- {command}\n'
+              'Nothing waits for the answer: carry on with other work meanwhile. If the owner allows it, you are told in this '
+              'pane; then run this exact command again, once, within {minutes} minutes.{plainly}')
+PLAINLY = ' Or write the command out plainly, its program by its own name, so the guard can read it.'
+ALLOWED_MINUTES = 10  # an Allow lets the exact command through once, within this time (ownerallow.py)
 CONTAINERS = {'docker', 'podman'}
 COMPOSES = {'docker-compose', 'podman-compose'}
 DOCKER_VALUES = {'-c', '--context', '-H', '--host', '--config', '-l', '--log-level', '--tlscacert', '--tlscert', '--tlskey', '--connection',
@@ -321,7 +322,7 @@ class Stop:
         """`around`: the lines a command line judged here stands in (`echo 'x' | ssh vm bash`: what that bash reads)."""
         self.app, self.own, self.around = app, own, around
         self.strings = []  # the here-strings of the command being judged
-        self.asks = [] if asks is None else asks  # the commands that need the owner's yes (containers, terminal sessions)
+        self.asks = [] if asks is None else asks  # [(kind, its words, on another machine)]: what needs the owner's yes (ASKED)
 
     def refusal(self, command, cwd):
         """The sentence that refuses `command` (a shellread.Command) run from `cwd`, or None."""
@@ -431,10 +432,10 @@ class Stop:
                 refused = self.line(text, cwd, whole)
                 if refused:
                     return refused
-        if (name in CONTAINERS and stops_container(words[1:]) or name in COMPOSES and stops_compose(words[1:])
-                or name == 'tmux' and closes_tmux(words[1:]) or name == 'screen' and closes_screen(words[1:])):
-            self.asks.append(' '.join(words))  # the owner's yes is asked once the whole call is judged (permission)
-            return None
+        if name in CONTAINERS and stops_container(words[1:]) or name in COMPOSES and stops_compose(words[1:]):
+            return self.ask('container', words)
+        if name == 'tmux' and closes_tmux(words[1:]) or name == 'screen' and closes_screen(words[1:]):
+            return self.ask('terminal', words)
         if name in EVERYTHING or name == 'init' and words[1:]:
             return REFUSE
         if name == 'loginctl' and any(re.match(r'(?:kill|terminate)-|poweroff|reboot|halt|suspend|hibernate', w) for w in words[1:]):
@@ -532,12 +533,20 @@ class Stop:
                 return REFUSE
         return None
 
+    def ask(self, kind, words):
+        """Notes a command that needs the owner's yes (ASKED); whether it has it is known once the whole call is judged."""
+        self.asks.append((kind, list(words), self.own.proc == os.devnull))
+        return None
+
     def permission(self, command):
-        """Once the whole Bash call `command` is judged and nothing in it refused: the sentence that refuses it, unless the
-        owner allows the containers it stops or the terminal sessions it closes, in a box on the Dell's screen."""
+        """Once the whole Bash call `command` is judged and nothing in it refused: the sentence that refuses it for the
+        owner's yes, or None. Nothing waits: the agent asks with kf-ask-allow, and an Allow passes it once (ownerallow.py)."""
         if not self.asks:
             return None
-        return None if ask_owner(self.own.where(), command) else REFUSE_OWNER
+        kinds = list(dict.fromkeys(kind for kind, _, _ in self.asks))
+        what = ' and '.join([ASKED[kinds[0]]] + [ASKED[k][0].lower() + ASKED[k][1:] for k in kinds[1:]])
+        return REFUSE_ASK.format(what=what, command=shlex.quote(command), minutes=ALLOWED_MINUTES,
+                                 plainly=PLAINLY if 'unseen' in kinds else '')
 
     def prlimit(self, args):
         """`prlimit --pid <pid> --cpu=0`: a limit set on a running process can stop it, so it is judged as a kill of it."""
@@ -629,31 +638,6 @@ def rebound(text):
     for m in REBINDS_ALL.finditer(text):
         names.update(re.findall(r'(?<![\w$-])[A-Za-z_]\w*', m[1] or m[2] or ''))
     return names
-
-
-def ask_owner(where, command):
-    """Whether the owner allows the agent in `where` to run `command`, in a box on the Dell's screen (as ck-owner asks for
-    their passphrase). No answer in ASK_SECONDS, no screen, a command too long to show whole, or any error: no."""
-    if len(command) > SHOWN or not (os.environ.get('DISPLAY') or os.environ.get('WAYLAND_DISPLAY')):
-        return False
-    text = (f'An agent asks to stop a container or close a terminal session.\n\nAgent: {where}\n\nCommand:\n{command}\n\n'
-            f'Allow it only if you expect it. No answer in {ASK_SECONDS} seconds is Refuse.')
-    try:
-        left = signal.alarm(0)  # the guard's own clock (guard.SECONDS) waits while the owner reads
-    except ValueError:
-        left = 0
-    try:
-        done = subprocess.run([ZENITY, '--question', '--title=Codename: Kaiju: an agent asks', f'--text={text}', '--no-markup',
-                               '--ok-label=Allow', '--cancel-label=Refuse', '--default-cancel', f'--timeout={ASK_SECONDS}',
-                               '--width=640', '--icon=dialog-warning'],
-                              stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                              timeout=ASK_SECONDS + MARGIN)
-        return done.returncode == 0  # Allow; Refuse is 1, no answer 5
-    except Exception:  # noqa: BLE001 (no zenity, out of time, anything: Refuse)
-        return False
-    finally:
-        if left:
-            signal.alarm(left)
 
 
 def stops_container(args):
