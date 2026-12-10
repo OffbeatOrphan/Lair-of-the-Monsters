@@ -47,18 +47,23 @@ export interface ListRule {
 
 /** A title's facts as its search keeps them: what the list's order reads (`ListFacts`), and what the list's
  *  Streams and play context read. */
-export type TitleFacts = ListFacts & { episodesInSeason?: number; episodeAired?: string; runtime?: number };
+export type TitleFacts = ListFacts & {
+  episodesInSeason?: number; episodeAired?: string; runtime?: number;
+  /** The title's length on TMDB in seconds (#745): a film's, or the episode's own. The play context carries it. */
+  length?: number;
+};
 
 /** A title's facts from its title lookup and its search context: its Search Flow title, the remake filter's, and
  *  what the list's Streams read. */
 export function titleFactsOf(
-  titleInfo: Pick<ResolvedTitleInfo, 'hasRemake' | 'episodeName' | 'year' | 'titleYear' | 'episodesInSeason' | 'episodeAired' | 'runtime'>,
+  titleInfo: Pick<ResolvedTitleInfo, 'hasRemake' | 'episodeName' | 'year' | 'titleYear' | 'episodesInSeason' | 'episodeAired' | 'runtime' | 'length'>,
   searchCtx: SearchContext,
 ): TitleFacts {
   return {
     flow: flowTitleOf(searchCtx),
     hasRemake: titleInfo.hasRemake, episodeName: titleInfo.episodeName, year: titleInfo.year, titleYear: titleInfo.titleYear,
     episodesInSeason: titleInfo.episodesInSeason, episodeAired: titleInfo.episodeAired, runtime: titleInfo.runtime,
+    ...(titleInfo.length ? { length: titleInfo.length } : {}),
   };
 }
 
@@ -75,7 +80,7 @@ export interface TitleRule { facts: TitleFacts; play: PlayContext; rule: ListRul
 export function listRuleForTitle(asked: AskedTitle, facts: TitleFacts, { names = sharedNameLookup }: { names?: NameLookup } = {}): TitleRule {
   const play = makePlayContext({
     manifestKey: asked.manifestKey, type: asked.type, imdbId: asked.imdbId, season: asked.season, episode: asked.episode,
-    aired: facts.episodeAired, episodesInSeason: facts.episodesInSeason, flow: facts.flow, show: asked.show,
+    aired: facts.episodeAired, episodesInSeason: facts.episodesInSeason, flow: facts.flow, show: asked.show, length: facts.length,
   });
   return { facts, play, rule: listRule(facts, play, asked.imdbId, names) };
 }

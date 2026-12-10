@@ -26,6 +26,10 @@ export interface PlayContext {
   /** The show an episode is of, as Search memory keys it (its IMDb id, else `tvdb:<id>`). Absent for a film, and
    *  in a group saved by an older Version or a tile's envelope: a play then teaches Search memory nothing. */
   show?: string;
+  /** The title's length on TMDB in seconds (#745): a film's, or the episode's own. A Source clearly shorter goes last
+   *  in the hunt (walk.ts). Absent when TMDB gives none, in a group saved by an older Version and in a tile's
+   *  envelope: no length check then. */
+  length?: number;
 }
 
 /**
@@ -46,8 +50,9 @@ export function makePlayContext(title: {
   episodesInSeason?: number;
   flow?: FlowTitle;
   show?: string;
+  length?: number;
 }): PlayContext {
-  const { manifestKey, type, imdbId, season, episode, aired, episodesInSeason, flow, show } = title;
+  const { manifestKey, type, imdbId, season, episode, aired, episodesInSeason, flow, show, length } = title;
   return {
     sessionKey: sessionKeyOf(manifestKey, type, imdbId, season, episode),
     type,
@@ -58,6 +63,7 @@ export function makePlayContext(title: {
     ...(episodesInSeason !== undefined ? { episodesInSeason } : {}),
     ...(flow ? { flow } : {}),
     ...(show && type === 'series' ? { show } : {}),
+    ...(length ? { length } : {}),
   };
 }
 

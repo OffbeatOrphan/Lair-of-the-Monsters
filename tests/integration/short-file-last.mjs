@@ -1,0 +1,149 @@
+// Short file last suite (#745): a Source clearly too short goes last in the Walk, through a Player's list and a press
+// of the Play entry, in the play-time world (parity/play-time-world.mjs). The title's length is TMDB's (the fake TMDB's
+// captured replies for the proof films), the Sources' lengths their video's first bytes on the fake news server
+// (parity/fake-video.mjs), read by the Play-time check before it samples. The Walk's own rules are tested in
+// tests/unit/walk-short-last.test.ts.
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import http from 'node:http';
+import { createPlayTimeWorld, PLAY_TIME_BOUNDARIES } from './parity/play-time-world.mjs';
+import { assertBytes } from './parity/bytes.mjs';
+import { mkvHead } from './parity/fake-video.mjs';
+const root = process.env.A4_APP_ROOT, output = process.env.INTEGRATION_RESULTS;
+assert.ok(root && output && fs.existsSync(root + '/../app-import.started'));
+assert.match(root, /codename-kaiju-a4-[^/]+\/positive\/work$/);
+assert.deepEqual(Object.keys(os.networkInterfaces()), ['lo']);
+const report = { id: 'INT-SHORT-FILE-LAST-001', backend: 'altmount', boundaries: PLAY_TIME_BOUNDARIES };
+const servers = [];
+const listen = async handler => { const s = http.createServer(handler); await new Promise(r => s.listen(0, '127.0.0.1', r)); servers.push(s); return 'http://127.0.0.1:' + s.address().port; };
+
+const GB = 1024 ** 3;
+const mediaFor = tag => Buffer.from(`Codename: Kaiju short-file bytes for ${tag}: 0123456789abcdefghijklmnopqrstuvwxyz`);
+
+/** Run `fn` with the TMDB key set, as a usual setup has it. */
+async function withTmdb(w, fn) {
+  const saved = w.configData.searchConfig;
+  w.configData.searchConfig = { ...saved, tmdbApiKey: w.tmdb.key };
+  try { return await fn(); } finally { w.configData.searchConfig = saved; }
+}
+
+/** Run fn(lines) and collect what Codename: Kaiju logs meanwhile. */
+async function withLogs(fn) {
+  const lines = [];
+  const saved = console.log;
+  console.log = (...a) => { lines.push(a.map(x => (typeof x === 'string' ? x : JSON.stringify(x))).join(' ')); };
+  try { return { result: await fn(lines), lines }; } finally { console.log = saved; }
+}
+
+async function play(url, timeoutMs = 30000) {
+  const res = await fetch(url, { signal: AbortSignal.timeout(timeoutMs) });
+  return { status: res.status, headers: res.headers, body: Buffer.from(await res.arrayBuffer()) };
+}
+
+const isPlayEntry = s => String(s.url).includes('/play/stream/play-entry');
+const entryTitle = s => JSON.parse(Buffer.from(new URL(s.url).searchParams.get('t'), 'base64url').toString()).title;
+
+/**
+ * Offer these Sources of a proof film (`imdbId`, `name`, `year`) on the indexer, the first the biggest so the list
+ * keeps their order, each under 75% of the size of the one above so none is another's Gemini (which would play as soon
+ * as it is healthy, whatever is checked above it). Each spec { tag, group, seconds (its video's length; none: a head with no Duration), refused (AltMount fails its
+ * import) }. Its first article is the video's head, so the Play-time check reads its length.
+ */
+function offerFilm(w, { imdbId, name, year }, specs) {
+  const sources = specs.map((spec, i) => {
+    const title = `${name.replace(/ /g, '.')}.${year}.1080p.BluRay.H264-${spec.group}`;
+    const media = mediaFor(spec.tag);
+    const link = spec.refused ? w.backend.addRejected(spec.tag, title) : w.backend.addMovie(spec.tag, title, media);
+    w.news.articles.set(`${spec.tag}-s1@fake`, spec.seconds ? mkvHead(spec.seconds) : mkvHead(1, { noDuration: true }));
+    return { ...spec, title, media, link, size: Math.round(40 * 0.6 ** i * GB) };
+  });
+  w.indexer.offer(imdbId, sources.map(({ title, link, size }) => ({ title, link, size })));
+  return sources;
+}
+
+/** The list for the film, the Play entry pressed: what played and the log meanwhile. */
+async function press(w, imdbId) {
+  const streams = await w.list('movie', imdbId);
+  const { result, lines } = await withLogs(() => play(streams.find(isPlayEntry).url));
+  return { streams, r: result, lines };
+}
+
+const goesLast = (lines, title) => lines.some(l => l.includes('goes last') && l.includes(title));
+
+const scenarios = [
+  {
+    // The Mandalorian and Grogu's case (2026-12-08), on Parasite (133 min on TMDB): the first Source runs 121.5 min,
+    // two other releases 133.1.
+    name: 'a Source over 5% under TMDB, with a longer one checked beside it, goes last: the next one plays',
+    run: w => withTmdb(w, async () => {
+      const [short, full] = offerFilm(w, { imdbId: 'tt6751668', name: 'Parasite', year: 2019 }, [
+        { tag: 'parasiteshort', group: 'RiSEHD', seconds: 7290 },
+        { tag: 'parasitefull', group: 'FULL', seconds: 7986 },
+        { tag: 'parasitefull2', group: 'FULLTOO', seconds: 7986 },
+      ]);
+      const { streams, r, lines } = await press(w, 'tt6751668');
+      assert.equal(entryTitle(streams.find(s => !isPlayEntry(s))), short.title, 'the short Source is on top of the list');
+      assert.equal(r.status, 200);
+      assertBytes(r.body, full.media, 'the next Source plays');
+      assert.equal(w.backend.submitsFor(short.tag), 0, 'the short one was never handed to AltMount');
+      assert.ok(goesLast(lines, short.title), `the Walk says it goes last: ${lines.filter(l => l.includes('RiSEHD')).join('\n')}`);
+      const again = await w.list('movie', 'tt6751668');
+      assert.ok(again.some(s => !isPlayEntry(s) && entryTitle(s) === short.title), 'not marked dead: still listed');
+    }),
+  },
+  {
+    // Pan's Labyrinth (118 min): the longer Source fails at AltMount, so the short one is all that is left.
+    name: 'a short Source plays when nothing else does',
+    run: w => withTmdb(w, async () => {
+      const [short, full] = offerFilm(w, { imdbId: 'tt0457430', name: "Pan's Labyrinth", year: 2006 }, [
+        { tag: 'panshort', group: 'RiSEHD', seconds: 6400 },
+        { tag: 'panfull', group: 'FULL', seconds: 7080, refused: true },
+      ]);
+      const { r, lines } = await press(w, 'tt0457430');
+      assert.equal(r.status, 200);
+      assertBytes(r.body, short.media, 'the short Source plays last');
+      assert.ok(w.backend.submitsFor(full.tag) > 0, 'the longer one was tried first');
+      assert.ok(goesLast(lines, short.title), 'it went last');
+    }),
+  },
+  {
+    // Amélie (122 min on TMDB): three copies of 111 to 113 min, the same cut (or TMDB's number is another cut's).
+    name: 'three Sources within 5% of each other, all over 5% under TMDB, play in their normal order',
+    run: w => withTmdb(w, async () => {
+      const [first] = offerFilm(w, { imdbId: 'tt0211915', name: 'Amelie', year: 2001 }, [
+        { tag: 'ameliea', group: 'CUTA', seconds: 6700 },
+        { tag: 'amelieb', group: 'CUTB', seconds: 6780 },
+        { tag: 'ameliec', group: 'CUTC', seconds: 6650 },
+      ]);
+      const { r, lines } = await press(w, 'tt0211915');
+      assertBytes(r.body, first.media, 'the first plays');
+      assert.ok(!lines.some(l => l.includes('goes last')), 'none goes last');
+    }),
+  },
+  {
+    // Your Name (106 min): no TMDB key, so no TMDB number (Cinemeta's is not the database the rule was measured on).
+    name: 'with no TMDB number there is no length check',
+    run: async w => {
+      const [short] = offerFilm(w, { imdbId: 'tt5311514', name: 'Your Name', year: 2016 }, [
+        { tag: 'yournameshort', group: 'RiSEHD', seconds: 5700 },
+        { tag: 'yournamefull', group: 'FULL', seconds: 6360 },
+      ]);
+      const { r } = await press(w, 'tt5311514');
+      assertBytes(r.body, short.media, 'the first plays');
+    },
+  },
+];
+
+try {
+  const w = await createPlayTimeWorld({ root, listen });
+  const results = [];
+  for (const s of scenarios) {
+    try { results.push({ name: s.name, status: 'pass', seen: await s.run(w) }); } catch (e) { results.push({ name: s.name, status: 'fail', error: String(e?.stack || e) }); }
+  }
+  Object.assign(report, { status: results.every(r => r.status === 'pass') ? 'pass' : 'fail', results });
+} catch (e) { Object.assign(report, { status: 'fail', error: String(e?.stack || e) }); }
+fs.writeFileSync(output, JSON.stringify(report, null, 2));
+console.log('INTEGRATION RESULT', JSON.stringify(report));
+for (const s of servers) s.closeAllConnections();
+process.exit(report.status === 'pass' ? 0 : 1);

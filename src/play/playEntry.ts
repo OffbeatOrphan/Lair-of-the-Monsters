@@ -390,6 +390,7 @@ export async function playEntryFromCandidates(
       isGemini: (ready, above) => isGemini(list[ready], list[above]),
       isListedLast: index => list[index].listedLast === true,
       backups: backups !== undefined,
+      ...(play.length ? { length: play.length } : {}),
     });
     const runs = new Map<number, SourceRun>();
     const runOf = (index: number): SourceRun => { let r = runs.get(index); if (!r) runs.set(index, r = {}); return r; };
@@ -439,7 +440,8 @@ export async function playEntryFromCandidates(
           // A check whose pool was stopped (its Walk ended) was not answered: no verdict to log.
           if (!isHealthy(result) && !used?.stopped) console.log(`${tag} ❌ #${index + 1} not healthy (${result.message}) — ${list[index].title}`);
           const sure = proved || runOf(index).namedSure;
-          verdict({ type: 'checked', index, verdict: isHealthy(result) ? 'healthy' : result.status === 'blocked' ? 'blocked' : 'error', episodeOnly: result.episodeOnly === true, ...(sure ? { sure: true } : {}) });
+          const length = result.videoLength !== undefined ? { length: result.videoLength } : {};
+          verdict({ type: 'checked', index, verdict: isHealthy(result) ? 'healthy' : result.status === 'blocked' ? 'blocked' : 'error', episodeOnly: result.episodeOnly === true, ...(sure ? { sure: true } : {}), ...length });
         }, () => verdict({ type: 'checked', index, verdict: 'error' }));
     };
     // Stop the Walk's other checks for an Unscramble retry: their connections close at once (a fresh pool for later).
@@ -607,6 +609,11 @@ export async function playEntryFromCandidates(
             .catch(err => console.error(`${tag} The backup indexers' Sources not taken:`, err))
             .finally(() => { if (!walk.done) post({ type: 'closed' }); });
           return;
+        case 'last': {
+          const min = (s: number) => `${(s / 60).toFixed(1)} min`;
+          console.log(`${tag} ⏬ ${name(d.index)} goes last: its video runs ${min(d.length)}, #${d.longer.index + 1}'s ${min(d.longer.length)}, TMDB says ${min(play.length!)} (not marked dead)`);
+          return;
+        }
         case 'skipIndexer':
           console.log(`${tag} ⏭️ ${d.indexer} refused a grab: skipped for the rest of the Walk, its Sources kept`);
           return;
@@ -690,6 +697,7 @@ export async function playEntryFromCandidates(
         : m.grab === 'failed' ? 'grab-failed'
         : m.check === 'blocked' ? 'dead'
         : m.check === 'error' ? 'check-error'
+        : m.short && m.check === 'healthy' ? 'last (short)'
         : m.check === 'healthy' ? 'standby'
         : 'unfinished';
       const ct = r?.containerType ? `[${r.containerType}${r.video?.videoSize ? ` · ${formatBytes(r.video.videoSize)}` : ''}] ` : '';
