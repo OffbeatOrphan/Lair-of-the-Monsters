@@ -11,6 +11,9 @@ and no session's id in its environment (systemd starts it, never an agent). It t
 through, so a second use finds nothing. Agents cannot write here: the guard refuses any Bash call that names the place or
 runs the window itself, and an Edit or Write in it (guard.py).
 Each request and answer is logged, one JSON line each, in LOG.
+Known limits (a guardrail, not a sandbox: agents run as the owner's own user): a program run from a file, or a path built at
+run time, can write in the place; such a file is still believed only with a live window's process named in it, which an
+agent could start only through a file or a program of its own that has systemd start `askallow.py window` for it.
 
     python3 -I -m unittest discover -s tools/brain -p 'test_ownerallow.py'
 """

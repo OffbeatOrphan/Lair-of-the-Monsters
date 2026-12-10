@@ -42,15 +42,18 @@ that run another (`nsenter`, `runuser`, `su -c`, `sg`, `pkexec`, `chroot`, `sshp
   Also `ssh -O exit|stop` in any place, which ends a connection other commands may share.
 - A program's code (`python3 -c`, `-Ic`, `-c'...'`, `node -e|-pe|--eval=`, `perl -lne`, `php -r`, an awk program, `gdb -ex`;
   a heredoc, here-string, `<( )` or pipe it reads) that names a way to stop a process (`os.kill`, `process.kill`, `killpg`,
-  `posix_kill`, `pkill`, `SIGTERM`, ...): the guard cannot read which PIDs it means. And a shell, `source` or `.` given what a
-  command that names a stop prints (`bash -c "$(echo pkill x)"`, `source <(...)`).
-Asked of the owner (owner, 2026-12-09): stopping a container (`docker|podman stop|kill|restart|pause|rm -f`, as `container
-<verb>` too, `docker compose down|stop|kill|restart|rm|pause`, `docker-compose`) and closing a terminal session (`tmux
-kill-*`, `respawn-pane -k`, `screen -X quit|kill`), through every wrapper, pass only when the owner presses Allow in a box on
-the Dell's screen (zenity, by its full path, as `~/.local/bin/ck-owner` asks) that names the agent's pane and the exact
-command. It is asked last, once per call, and only when nothing else in the call is refused; the guard's own clock waits.
-No answer in 60 s, no screen, a command too long to show whole, or any error is Refuse. Reading (`docker ps`, `docker
-logs`, `tmux ls`) asks nothing. A stop of one fed to a shell from a pipe is refused outright: the guard cannot show it.
+  `posix_kill`, `pkill`, `SIGTERM`, ...): the guard cannot read which PIDs it means.
+Refused at once as cases to ask the owner about (owner, 2026-12-09; nothing waits): stopping a container (`docker|podman
+stop|kill|restart|pause|rm -f`, as `container <verb>` too, `docker compose down|stop|kill|restart|rm|pause`,
+`docker-compose`), closing a terminal session (`tmux kill-*`, `respawn-pane -k`, `screen -X quit|kill`), and, on any line, a
+command whose name is only known when it runs: `$cmd args`, `"$PY" -m x`, `${k}ill`, `$(which x) ...`, `eval "$x"`, a shell
+given text that is all one substitution or variable (`bash -c "$(cat x)"`, `bash -c "$x"`, `source <(...)`) or fed from a
+pipe (`... | base64 -d | bash`, `curl ... | sh`, `... | ssh vm bash`). A program whose own name is written out passes
+whatever its folder (`"$(git rev-parse --show-toplevel)"/tools/brain/kf-wait-agent`), and a variable the line sets plainly
+is read (`p=pkill; $p x` is a stop by name). The refusal (REFUSE_ASK) is given only when nothing else in the call is refused,
+and names `kf-ask-allow "<why>" -- '<the whole call>'` (askallow.py), which asks the owner without waiting; their Allow lets
+that exact call through once, from that session, within ALLOWED_MINUTES (ownerallow.py; guard.check_command). Reading
+(`docker ps`, `docker logs`, `tmux ls`) asks nothing.
 Reading processes always passes: `ps`, `pgrep` alone, `top`, `pidof`, /proc, `systemctl status`, `herdr pane read`, a search
 for a stop's name (`git ls-files | xargs grep -n kill`). What the tools do in their own code (kf-merge, kf-pretest,
 kf-suite-lock stopping their children, brainrun's stop of the everyday copy, testbed.py) is unchanged: the guard sees only
@@ -59,10 +62,8 @@ an agent's commands. A fault here refuses the call (guard.py).
 Known limits (a guardrail against slips, not a sandbox); what cannot be judged from a command's text:
 - a program or script run from a file that stops processes (`python3 x.py`, `bash x.sh`, `make`, `gdb -x file`), and a
   function or alias a shell's start-up file gives a harmless name;
-- a name built at run time on a line that names no stop: `read k <<< pk; ${k}ill -f x`, `p=$(printf pk); ${p}ill x`,
-  `echo <base64> | base64 -d | bash`, `'kil' + 'l'` in code; and a command only known when it runs (`$X --user stop x`) on a
-  line that names no stopping command, nor what a stop verb works through (`systemctl`, `herdr`, `docker`, ...): a verb alone
-  (`close`, `stop`) is no stop, so `"$PY" -m pytest; gh issue close 5` passes;
+- a name built at run time inside a program's code (`'kil' + 'l'`), a file only known when it runs given to a shell (`bash
+  "$f"`), and a variable the hook's own environment holds read as the agent's shell would (`$SHELL -c '...'`);
 - a stop run later or by another program's own setting: `crontab`, `at`, sed's `e` command, a git alias or pager (`git -c
   alias.x='!pkill x' x`, `GIT_PAGER`, `PAGER`), what `xargs` or `parallel` is given as its command on stdin;
 - a PID that ends and is given to another program between the guard's look and the kill (a moment);
@@ -74,8 +75,8 @@ Known limits (a guardrail against slips, not a sandbox); what cannot be judged f
 - not judged: a stop inside a container (`docker exec <c> kill 1`), `docker compose up` recreating a container, `zellij`,
   `tmux send-keys C-c` into another tmux session, `systemctl set-property` (a lower memory limit can stop a unit), and a
   prompt that asks another pane's agent in words to stop (`herdr agent prompt <pane> 'please stop'`);
-- the owner's box: while it shows, another session's agent with a desktop tool (`xdotool`, `ydotool`) could press it; the
-  session that asked waits on its hook and cannot;
+- the owner's window (askallow.py): while it shows, an agent with a desktop tool (`xdotool`, `ydotool`) could press Allow;
+  and ownerallow.py's own limits;
 - a program's inline code that only names a stop (a `python3 - <<EOF` that edits a file holding `kill`) is refused too: such
   an edit is made with the Edit tool;
 - the Edit or Write tool changing the guard, and sessions started outside this repo, which have no guard.
@@ -103,7 +104,7 @@ REFUSE_ASK = ("{what} needs the owner's yes (owner, 2026-12-09), so the guard re
               '  kf-ask-allow "<what you want to do and why, in plain words>" -- {command}\n'
               'Nothing waits for the answer: carry on with other work meanwhile. If the owner allows it, you are told in this '
               'pane; then run this exact command again, once, within {minutes} minutes.{plainly}')
-PLAINLY = ' Or write the command out plainly, its program by its own name, so the guard can read it.'
+PLAINLY = ' The other way named here: write the command out plainly, its program by its own name, so the guard can read it.'
 ALLOWED_MINUTES = 10  # an Allow lets the exact command through once, within this time (ownerallow.py)
 CONTAINERS = {'docker', 'podman'}
 COMPOSES = {'docker-compose', 'podman-compose'}

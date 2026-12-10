@@ -10,6 +10,7 @@ import json
 import os
 import shlex
 import subprocess
+import sys
 import unittest
 import unittest.mock
 
@@ -106,6 +107,12 @@ class KfAskAllowTest(AskCase):
         self.assertIn('-I', started)
         self.assertNotIn('CLAUDE_CODE_SESSION_ID', ' '.join(started))  # systemd starts it: no session's id, no Claude above it
         self.assertEqual([(e['event'], e['command'], e['reason']) for e in self.logged()], [('asked', 'docker stop kaijuflow-test', WHY)])
+
+    def test_the_window_it_starts_is_the_one_the_guard_believes(self):
+        self.ask(WHY, '--', 'docker stop kaijuflow-test')
+        started = self.started()
+        self.assertTrue(ownerallow.window_program(started[started.index(sys.executable):]))
+        self.assertTrue(os.path.isabs(askallow.NOTIFY) and os.path.isabs(askallow.ZENITY))  # never a stand-in an agent puts on PATH
 
     def test_the_command_the_agent_types_runs_it(self):
         done = subprocess.run([os.path.join(HERE, 'kf-ask-allow'), WHY], capture_output=True, text=True, stdin=subprocess.DEVNULL)

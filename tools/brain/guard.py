@@ -1,7 +1,7 @@
 """The project's PreToolUse hook (#161): keeps secrets out of a session, stops a force push, CI read by commit, publishing
 a Version and question boxes.
 
-Claude Code runs it (`.claude/settings.json`, on Bash, Read, Grep and AskUserQuestion) with the tool call as JSON on stdin (captured
+Claude Code runs it (`.claude/settings.json`, on Bash, Read, Grep, Edit, Write, MultiEdit, NotebookEdit and AskUserQuestion) with the tool call as JSON on stdin (captured
 samples: `fixtures/2026-11-15-hook-payloads/`). It exits 2 with the reason on stderr to refuse the call, 0 to allow it. Every
 refusal ends by saying not to reword the call to get it through (`DO_NOT_REWORD`, #615).
 
@@ -59,8 +59,11 @@ Also refused, only once the repo is private: every way onto its main but kf-merg
 Also refused: every way around the check before a push to the app's public repo, and old or private words that `gh` sends there (#753;
 `appguard.py` says which).
 Also refused: a stop that could reach another session's program; an agent stops only its own work (#822; `stopguard.py` says
-which, and how the hook finds the session's own processes). Stopping a container or closing a terminal session passes only
-with the owner's yes in a box on the Dell's screen, asked last, once per call (owner, 2026-12-09).
+which, and how the hook finds the session's own processes). Stopping a container, closing a terminal session and a command
+whose name is only known when it runs are refused at once, as cases to ask the owner about with `kf-ask-allow` (askallow.py;
+owner, 2026-12-09), only when nothing else in the call is refused; the owner's Allow lets that exact call through once, from
+that session, within 10 minutes (ownerallow.py). Any Bash call that names the place those answers are kept, or runs the
+owner's window itself, and an Edit or Write in that place are refused.
 Also refused: AskUserQuestion, whatever it asks (rules.md, "Alerts and questions"; #608).
 
     python3 -I -m unittest discover -s tools/brain -p 'test_guard.py'
