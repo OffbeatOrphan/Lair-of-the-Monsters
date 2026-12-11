@@ -5,6 +5,12 @@ Claude Code runs it (`.claude/settings.json`, on Bash, Read, Grep, Edit, Write, 
 samples: `fixtures/2026-11-15-hook-payloads/`). It exits 2 with the reason on stderr to refuse the call, 0 to allow it. Every
 refusal ends by saying not to reword the call to get it through (`DO_NOT_REWORD`, #615).
 
+Every session on this computer runs the main folder's guard, `~/code/KaijuFlow`, kept at main, whatever its own folder is: a
+change is live everywhere once main has it, and a branch's own copy does not judge its session (#867). Where that folder has
+no guard (another computer, the test machine, GitHub), the session's own copy runs. A guard that cannot start refuses the
+call: the settings' command turns every failure into exit 2, the only one Claude Code refuses on. So a change to the guard is
+tried through its test suite (below; the command itself: `SettingsHookTest`), never through one's own hook.
+
 Refused: a shell command, Read or Grep that reaches into the test folder (`common.DEFAULT_TEST_DIR`, and TEST_DIR when
 set) outside `store/` and `backups/`, where the key files (`indexers.json`, `limits.json`, ...) and the test copies'
 config folders live; a search from a folder holding it (`grep -r x ~`, `find / -name ...`, a Grep on `~`); and a
