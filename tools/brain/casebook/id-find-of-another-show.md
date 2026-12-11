@@ -61,3 +61,4 @@ None yet.
 - 2026-12-08: written up from Case log `wrong-title-first-byte-ae394b9f` (probable) by the diagnosing agent (#287).
 - 2026-12-08: the Clue no longer says yes on a longer name alone: a right episode under a subtitle got one too (the review of PR #743).
 - 2026-12-08: fix ticket #746 filed by Diagnosis, proved in 2026-12-08T223150Z-drill-down, Casualty S01E02 (evidence/01-casualty-s01e02). (Diagnosis, #288)
+- 2026-12-10: the Drill-down 2026-12-10T143725Z-drill-down, Casualty S01E02 (evidence/01-casualty-s01e02), had nothing to play, and that was not a failure: the only Source was Casualty.1900s, filed under Casualty's IDs, and the fix cut it. Its "reopened" mark was left out, because the fix works.

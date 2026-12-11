@@ -54,6 +54,8 @@ Not seen yet. The confirming test is the live search Clue `posted-under-native-n
 - 2026-12-10, 2026-12-10T132524Z-full-check, Champs-Elysées S01E33 (evidence/09-champs-elys-es-s01e33): matched `nothing to play | * | *` (rules 2), but its confirming test said no: posted-under-native-name answered no (wanted yes). (Diagnosis, #283)
 - 2026-12-10, 2026-12-10T132524Z-full-check, Late Night with Seth Meyers: Corrections S01E189 (evidence/11-late-night-with-seth-meyers-corrections-s01e189): matched `nothing to play | * | *` (rules 2), but its confirming test said no: posted-under-native-name answered no (wanted yes). (Diagnosis, #283)
 - 2026-12-10, 2026-12-10T132524Z-full-check, Holby City S11E17 (evidence/17-holby-city-s11e17): matched `nothing to play | * | *` (rules 2), but its confirming test said no: posted-under-native-name answered no (wanted yes). (Diagnosis, #283)
+- 2026-12-10, 2026-12-10T142739Z-quick-check, Law of the Jungle S01E363 (evidence/04-law-of-the-jungle-s01e363): matched `nothing to play | * | *` (rules 2), but its confirming test said no: posted-under-native-name answered no (wanted yes). (Diagnosis, #283)
+- 2026-12-10, 2026-12-10T143725Z-drill-down, Casualty S01E02 (evidence/01-casualty-s01e02): matched `nothing to play | * | *` (rules 2), but its confirming test said no: posted-under-native-name answered no (wanted yes). (Diagnosis, #283)
 
 ## Fix
 
