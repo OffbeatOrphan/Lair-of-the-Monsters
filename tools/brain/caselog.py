@@ -59,15 +59,14 @@ def load(case_dir):
 
 
 def _upgrade(log):
-    """A format-1 log (before #471) held one `conclusion` and the log's `entry`. Its cause covered every occurrence but
-    those its recipe said no on (`against`, the ones that opened the log again): read as one cause over those."""
+    """A format-1 log (before #471) held one `conclusion` and the log's `entry`. Read as one cause over the occurrences
+    its recipe passed on; one it said no on or could not tell on is under no cause (#870)."""
     if log['format'] == 1:
         c, entry = log.pop('conclusion', None), log.pop('entry', None)
         log['conclusions'] = []
         if c:
-            against = {a['occurrence'] for a in c.pop('against', None) or []}
-            log['conclusions'].append(dict(c, n=1, occurrences=[o['n'] for o in log['occurrences'] if o['n'] not in against],
-                                           entry=entry))
+            c.pop('against', None)
+            log['conclusions'].append(dict(c, n=1, occurrences=list(c['passed_on']), entry=entry))
         log['format'] = FORMAT
         log['status'] = _status(log)
     return log
@@ -719,8 +718,8 @@ def _cause_name(log, c):
 
 
 def _covers(log, write):
-    """The occurrences a conclusion covers (#471): those it names (`occurrences`), none under another cause; else every
-    occurrence under no cause yet. (them, whether they were named)."""
+    """The occurrences a conclusion is for (#471): those it names (`occurrences`), none under another cause; else every
+    occurrence under no cause yet, of which it covers those its recipe passes on. (them, whether they were named)."""
     under, have = _under(log), [o['n'] for o in log['occurrences']]
     ns = write.get('occurrences')
     if ns is None:
@@ -740,9 +739,10 @@ def _covers(log, write):
 
 def conclude(log, case_dir, write, library=None):
     """The agent's conclusion of one cause: the hypothesis that holds, every other one settled, the cause and the recipe
-    of Clues that proves it, for the occurrences it covers (every one under no cause yet, unless it names them: #471, a
-    fingerprint more than one cause shares). The recipe must pass on them and on no occurrence of another cause. The
-    log is open while an occurrence is under no cause; then proved when every cause is, else probable."""
+    of Clues that proves it, for the occurrences it covers: those it names (#471, a fingerprint more than one cause
+    shares), or else every one under no cause yet that the recipe passes on, the ones it can't tell on left under none
+    (#870). The recipe must pass on every one named; with none named it says no on none; and it passes on no occurrence
+    of another cause. The log is open while an occurrence is under no cause; then proved when every cause is, else probable."""
     h = _hypothesis(log, write.get('hypothesis'))
     if h['status'] != 'holds':
         raise Refused(f"hypothesis {h['n']} does not hold yet ({h['status']})")
@@ -769,14 +769,17 @@ def conclude(log, case_dir, write, library=None):
     recipe = [{'clue': r['clue'], 'answer': r['answer']} for r in recipe]
     covers, named = _covers(log, write)
     check_quotes(log, case_dir, write.get('quotes') or [], 'a conclusion')
-    passed, against, _ = _recipe_passes(log, case_dir, recipe, library, covers)
+    passed, against, untold = _recipe_passes(log, case_dir, recipe, library, covers)
     if against:
         raise Refused(f'the recipe says no on occurrence {against[0][0]}: {against[0][1]}' +
                       ('' if named or len(log['occurrences']) == 1 else
                        '; a cause that covers only some occurrences names them (occurrences)'))
     if not passed:
         raise Refused("the recipe passed on no occurrence (a Clue could not tell): it proves nothing yet")
-    under = _under(log)
+    if named and untold:
+        raise Refused(f"the recipe can't tell on occurrence {untold[0][0]}: {untold[0][1]}; a cause covers only the "
+                      'occurrences its recipe passes on')
+    covers, under = passed, _under(log)
     elsewhere = _recipe_passes(log, case_dir, recipe, library,
                                [o['n'] for o in log['occurrences'] if o['n'] not in covers])[0]
     if elsewhere:  # a new occurrence goes under the cause whose recipe passes on it: each recipe tells its own cause

@@ -962,6 +962,35 @@ class CantTellTest(EmptyLists):
                          (0, f'{self.id}: occurrence 3 added (repeat); under cause 1, now proved\n'))
         self.assertEqual((self.causes(), self.log()['status']), ([([1, 3], [1, 3], 'proved')], 'open'))
 
+    def test_a_log_from_before_471_is_read_with_its_cause_over_the_occurrences_its_recipe_passed_on(self):
+        self.film_cause()
+        self.check('2026-12-10T011439Z-quick-check', (MINUTES,))
+        d = os.path.join(self.cases, self.id)
+        old = caselog.load(d)
+        [c] = old.pop('conclusions')
+        for k in ('n', 'occurrences', 'entry'):
+            c.pop(k)
+        put_json(os.path.join(d, caselog.CASE), dict(old, format=1, status='probable', conclusion=c, entry='film-posted-yearless-as-anime'))
+
+        self.assertEqual((self.causes(), self.log()['status']), ([([1], [1], 'probable')], 'open'))
+
+    def test_a_conclusion_with_no_occurrences_named_covers_only_those_its_recipe_passes_on(self):
+        self.check('2026-12-10T011439Z-quick-check', (MINUTES,))
+        self.film_hypotheses()
+        self.assertEqual(self.conclude(1, FILM),
+                         (0, f'{self.id}: concluded cause 1: probable (the recipe passed on occurrence 1; not repeated at '
+                             'will); occurrence 2 is under no cause yet: still open\n'))
+        self.assertEqual((self.causes(), self.log()['status']), ([([1], [1], 'probable')], 'open'))
+
+    def test_a_conclusion_naming_an_occurrence_its_recipe_cannot_tell_on_is_refused(self):
+        self.check('2026-12-10T011439Z-quick-check', (MINUTES,))
+        self.film_hypotheses()
+        before = self.log()
+        self.assertEqual(self.conclude(1, FILM, [1, 2]),
+                         (1, "refused: the recipe can't tell on occurrence 2: search-missed-yearless-release answered "
+                             "can't tell, wanted yes; a cause covers only the occurrences its recipe passes on\n"))
+        self.assertEqual(self.log(), before)
+
 
 class EntrySignsTest(unittest.TestCase):
     def test_a_sign_quoted_from_another_checks_folder_names_that_check_not_the_occurrences(self):
