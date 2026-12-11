@@ -347,19 +347,19 @@ def _join(log, case_dir, folder, ev, failure, rules, library=None, diagnosed=Non
 
 
 def _cause_of(log, case_dir, n, library=None):
-    """The concluded cause a new occurrence is under: the one whose recipe passes on it, else the only one when its
-    recipe could not tell and it covers every other occurrence (as before #471, one cause). (cause, None), or (None,
-    why it is under none: what the recipes said). When more than one recipe passes it is under none: the recipes no
-    longer tell the causes apart."""
+    """The concluded cause a new occurrence is under: the one whose recipe passes on it. (cause, None), or (None, why it
+    is under none: what the recipes said). A recipe that can't tell puts it under nothing, the log's only cause too
+    (#870: its Clue may never ask about such a failure). When more than one recipe passes it is under none: the recipes
+    no longer tell the causes apart."""
     passing, cant_tell, why = [], [], []
     for c in log['conclusions']:
-        passed, against = _recipe_passes(log, case_dir, c['recipe'], library, [n])
+        passed, against, untold = _recipe_passes(log, case_dir, c['recipe'], library, [n])
         if passed:
             passing.append(c)
         elif against:
             why.append(against[0][1])
         else:
-            cant_tell.append(c)
+            cant_tell.append(untold[0][1])
             why.append(f"cause {c['n']}'s recipe could not tell")
     if len(passing) == 1:
         return passing[0], None
@@ -367,9 +367,7 @@ def _cause_of(log, case_dir, n, library=None):
         return None, (f"the recipes of causes {_and([str(c['n']) for c in passing])} "
                       f"{'both' if len(passing) == 2 else 'all'} pass on it")
     if len(log['conclusions']) == 1:
-        if cant_tell and _left(log) == [n]:
-            return cant_tell[0], None
-        return None, f'the recipe says no on it ({why[0]})' if not cant_tell else 'the recipe could not tell on it'
+        return None, f'the recipe could not tell on it ({cant_tell[0]})' if cant_tell else f'the recipe says no on it ({why[0]})'
     return None, f"no cause's recipe passes on it ({'; '.join(why)})"
 
 
@@ -661,22 +659,35 @@ def _add(d, cid, write):
 WHOSE = ('KaijuFlow', 'AltMount', 'indexer', 'Usenet', 'test-only')  # the Casebook's, less `unknown`: a cause is named
 
 
+def _recipe_says(log, recipe, n):
+    """What a recipe says on one occurrence, from the Clue runs recorded on it: (yes, None) when it passes; (no, the Clue
+    that gave the opposite yes or no); (can't tell, the Clue that could not tell)."""
+    said = {r['clue']: r['answer'] for r in log['clue_runs'] if r['occurrence'] == n}
+    wrong = [r for r in recipe if said.get(r['clue']) != r['answer']]
+    if not wrong:
+        return clues.YES, None
+    r = next((r for r in wrong if said.get(r['clue']) in (clues.YES, clues.NO)), None)
+    if r is not None:
+        return clues.NO, f"{r['clue']} answered {said[r['clue']]} (wanted {r['answer']})"
+    r = wrong[0]
+    return clues.CANT, f"{r['clue']} answered {said.get(r['clue'])}, wanted {r['answer']}"
+
+
 def _recipe_passes(log, case_dir, recipe, library=None, occurrences=None):
     """Runs the recipe's Clues on every occurrence, or those named (each only where it has not run): (the occurrences
-    it passed on, those where a Clue gave the opposite yes or no). A can't tell is neither."""
-    passed, against = [], []
+    it passed on, those where a Clue gave the opposite yes or no, those it can't tell on), the last two each with what
+    the Clue said."""
+    passed, against, untold = [], [], []
     for o in log['occurrences']:
         if occurrences is not None and o['n'] not in occurrences:
             continue
         run_clues(log, case_dir, o['n'], [r['clue'] for r in recipe], library, 'agent')
-        said = {r['clue']: r['answer'] for r in log['clue_runs'] if r['occurrence'] == o['n']}
-        wrong = [r for r in recipe if said[r['clue']] != r['answer']]
-        if not wrong:
+        answer, why = _recipe_says(log, recipe, o['n'])
+        if answer == clues.YES:
             passed.append(o['n'])
-        elif any(said[r['clue']] in (clues.YES, clues.NO) for r in wrong):
-            r = next(r for r in wrong if said[r['clue']] in (clues.YES, clues.NO))
-            against.append((o['n'], f"{r['clue']} answered {said[r['clue']]} (wanted {r['answer']})"))
-    return passed, against
+        else:
+            (against if answer == clues.NO else untold).append((o['n'], why))
+    return passed, against, untold
 
 
 def _result(log, passed):
@@ -758,7 +769,7 @@ def conclude(log, case_dir, write, library=None):
     recipe = [{'clue': r['clue'], 'answer': r['answer']} for r in recipe]
     covers, named = _covers(log, write)
     check_quotes(log, case_dir, write.get('quotes') or [], 'a conclusion')
-    passed, against = _recipe_passes(log, case_dir, recipe, library, covers)
+    passed, against, _ = _recipe_passes(log, case_dir, recipe, library, covers)
     if against:
         raise Refused(f'the recipe says no on occurrence {against[0][0]}: {against[0][1]}' +
                       ('' if named or len(log['occurrences']) == 1 else

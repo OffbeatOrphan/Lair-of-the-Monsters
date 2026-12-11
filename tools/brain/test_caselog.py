@@ -913,6 +913,56 @@ class TwoRecipesPassTest(CausesUnderOneFingerprint):
         self.assertEqual(([c['occurrences'] for c in log['conclusions']], log['status']), ([[3], [2], [1]], 'open'))
 
 
+FIXTURES = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'fixtures')
+HEAVENS = os.path.join(FIXTURES, '2026-12-01-yearless', '02-battle-through-the-heavens')
+MINUTES = os.path.join(FIXTURES, '2026-12-10-quick-check-case', '05-this-hour-has-22-minutes-s01e04')
+FILM = [{'clue': 'search-missed-yearless-release', 'answer': 'yes'}]
+
+
+class EmptyLists(CausesUnderOneFingerprint):
+    """Case log nothing-to-play-indexer-page-1ee0d82c: an empty list has one fingerprint for a film and for an episode.
+    Its one cause is a film's (posted with no year), and its recipe's Clue asks only about films: can't tell on an
+    episode (#870). Real captures: the film (fixtures/2026-12-01-yearless/) and an episode (2026-12-10-quick-check-case/)."""
+    def setUp(self):
+        self.cases = os.path.join(tempdir(self), 'cases')
+        self.check('2026-12-01T004045Z-quick-check', (HEAVENS,))
+        [self.id] = caselog.logs(self.cases)
+
+    def film_hypotheses(self):
+        q = {'occurrence': 1, 'clue': FILM[0]['clue'], 'text': fact(self.log(), FILM[0]['clue'], 1)}
+        self.held('the film was posted with no year, so the search by its year missed it', q)
+        self.held('no indexer holds the film', q, refuted=True)
+
+    def film_cause(self, **kw):
+        self.film_hypotheses()
+        code, out = self.conclude(1, FILM, **kw)
+        self.assertEqual(code, 0, out)
+
+    def causes(self):
+        return [(c['occurrences'], c['passed_on'], c['result']) for c in self.log()['conclusions']]
+
+
+class CantTellTest(EmptyLists):
+    def test_an_episode_does_not_go_under_the_film_cause_and_opens_the_log_again(self):
+        self.film_cause()
+        self.assertEqual(self.log()['status'], 'probable')
+
+        summary = self.check('2026-12-10T011439Z-quick-check', (MINUTES,))
+
+        self.assertEqual((self.causes(), self.log()['status']), ([([1], [1], 'probable')], 'open'))
+        self.assertEqual(summary['cases'], [{'id': self.id, 'status': 'open', 'occurrences': 2, 'new': False}])
+        self.assertIn('Under no cause yet: occurrence 2.', caselog.show(self.cases, self.id))
+
+    def test_case_repeat_says_so_and_a_later_film_still_goes_under_its_cause(self):
+        self.film_cause()
+        self.assertEqual(case_cmd(self.cases, 'repeat', self.id, repeated(self, MINUTES, '2026-12-11T234427Z-drill-down')),
+                         (0, f'{self.id}: occurrence 2 added (repeat); the recipe could not tell on it '
+                             "(search-missed-yearless-release answered can't tell, wanted yes): open again\n"))
+        self.assertEqual(case_cmd(self.cases, 'repeat', self.id, repeated(self, HEAVENS, '2026-12-01T021320Z-drill-down')),
+                         (0, f'{self.id}: occurrence 3 added (repeat); under cause 1, now proved\n'))
+        self.assertEqual((self.causes(), self.log()['status']), ([([1, 3], [1, 3], 'proved')], 'open'))
+
+
 class EntrySignsTest(unittest.TestCase):
     def test_a_sign_quoted_from_another_checks_folder_names_that_check_not_the_occurrences(self):
         log = {'occurrences': [{'n': 1, 'check': '2026-12-02T135955Z-full-check'}]}
