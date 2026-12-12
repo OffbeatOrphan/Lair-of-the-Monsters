@@ -14,4 +14,6 @@ So when you read this, **the hook did not answer**, or something else stood behi
 - What to type: `! powertest` shows which it is, `! powertest off` and `! powertest on` turn it. In a terminal window of their own it is the same without the `! `.
 - If a notice or a window from `/powertest off` is still on their screen, Allow there still counts.
 
-If that doesn't answer either, point them to the row `powertest` in `tools/brain/README.md`, "By hand".
+If that doesn't answer either, `powertest` itself is broken. Give them this line to copy, whole, into a terminal window of their own; it runs a version known to be good, and the notice and window come as always:
+
+`d=$(mktemp -d) && git -C ~/code/KaijuFlow show 094b454d5ffd:tools/brain/powerswitch.py > "$d/powerswitch.py" && python3 -I "$d/powerswitch.py" off`

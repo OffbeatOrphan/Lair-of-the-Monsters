@@ -10,6 +10,7 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 import unittest
 import unittest.mock
 
@@ -225,6 +226,35 @@ class KeptYesTest(SwitchCase):
             self.assertEqual(self.ask_yes()['answer'], 'change')
         waits, = [call.kwargs['timeout'] for call in run.call_args_list if call.args[0][0] == powerswitch.SYSTEMD_RUN]
         self.assertGreater(waits, powerswitch.NOTICE_SECONDS + self.time() - START)
+
+
+class GoodVersionTest(SwitchCase):
+    """powerswitch.py itself is broken by a bad change: the line in the README runs a version known to be good, from git."""
+
+    LINE = re.compile(r'`(d=\$\(mktemp -d\) && git -C ~/code/KaijuFlow show ([0-9a-f]{12}):tools/brain/powerswitch\.py [^`]*)`')
+
+    def line(self, *page):
+        with open(os.path.join(HERE, *page)) as f:
+            (line, commit), = self.LINE.findall(f.read())
+        return line, commit
+
+    def test_the_line_turns_it_off_from_another_place(self):
+        line, commit = self.line('README.md')
+        self.assertEqual(self.line('skills', 'powertest', 'SKILL.md'), (line, commit))
+        repo = os.path.dirname(os.path.dirname(HERE))
+        os.makedirs(f'{self.home}/code')
+        os.symlink(repo, f'{self.home}/code/KaijuFlow')
+        # python3 by its bare name, so that the stand-in runs it and no real window can come
+        self.assertIn(' && python3 -I "$d/', line)
+        self.program(f'{self.home}/bin/python3', f'#!/bin/sh\n[ "$1" = -I ] && shift && exec {sys.executable} -I {self.home}/runner.py "$@"\n')
+        if subprocess.run(['git', '-C', repo, 'cat-file', '-e', f'{commit}^{{commit}}'], capture_output=True).returncode:
+            self.program(f'{self.home}/bin/git', f'#!/bin/sh\n[ "$3 $4" = "show {commit}:tools/brain/powerswitch.py" ] && '
+                         f'cat {HERE}/powerswitch.py\n')  # GitHub's tests have the newest commit only
+        done = subprocess.run(['/bin/sh', '-c', line], capture_output=True, text=True, timeout=60, cwd=self.home,
+                              env={'HOME': self.home, 'TMPDIR': self.home, 'PATH': f'{self.home}/bin:/usr/bin:/bin', 'TZ': 'America/Chicago'})
+        self.assertRegex(done.stdout, OFF_SINCE, done.stderr)
+        self.assertEqual(len(self.screen()), 1)
+        self.assertIs(powerswitch.state()['on'], False)
 
 
 class AloneTest(SwitchCase):
