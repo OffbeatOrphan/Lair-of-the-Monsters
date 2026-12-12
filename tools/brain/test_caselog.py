@@ -285,6 +285,16 @@ class ClaimsCheckedTest(CaseWrites):
         self.assertEqual(out.strip(), f'refused: quote 2 is not in occurrence 1\'s {KF_LOG}: "{invented}"')
         self.assertEqual(logs(self.cases)[self.id], before)
 
+    def test_a_fact_a_clue_cut_short_is_quoted_as_it_was_written(self):
+        # code quotes a Clue's fact whole, its "…" too (check-miss-import-wait-f98e6990, observation 9)
+        log = logs(self.cases)[self.id]
+        d = os.path.join(self.cases, self.id)
+        log['clue_runs'].append({'clue': 'x', 'occurrence': 1, 'answer': 'yes', 'facts': ['the line AltMount wro…']})
+        caselog.check_quotes(log, d, [{'occurrence': 1, 'clue': 'x', 'text': 'the line AltMount wro…'}], 'an observation')
+        for text in ('the line AltMount wrote', '…' * 12):
+            with self.subTest(text), self.assertRaises(caselog.Refused):
+                caselog.check_quotes(log, d, [{'occurrence': 1, 'clue': 'x', 'text': text}], 'an observation')
+
     def test_every_claim_needs_a_quote_and_a_quote_is_read_only_from_the_evidence(self):
         for write, why in [
             ({'write': 'observation', 'says': 'the indexer is down', 'quotes': []},
@@ -554,7 +564,7 @@ class CausesUnderOneFingerprint(unittest.TestCase):
         return out.strip()
 
     def log(self):
-        return logs(self.cases)[self.id]
+        return caselog.load(os.path.join(self.cases, self.id))
 
     def held(self, says, *quotes, refuted=False):
         n = len(self.log()['hypotheses']) + 1
@@ -911,6 +921,573 @@ class TwoRecipesPassTest(CausesUnderOneFingerprint):
                              'open again\n'))
         log = self.log()
         self.assertEqual(([c['occurrences'] for c in log['conclusions']], log['status']), ([[3], [2], [1]], 'open'))
+
+
+FIXTURES = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'fixtures')
+HEAVENS = os.path.join(FIXTURES, '2026-12-01-yearless', '02-battle-through-the-heavens')
+MINUTES = os.path.join(FIXTURES, '2026-12-10-quick-check-case', '05-this-hour-has-22-minutes-s01e04')
+FILM = [{'clue': 'search-missed-yearless-release', 'answer': 'yes'}]
+
+
+class EmptyLists(CausesUnderOneFingerprint):
+    """Case log nothing-to-play-indexer-page-1ee0d82c: an empty list has one fingerprint for a film and for an episode.
+    Its one cause is a film's (posted with no year), and its recipe's Clue asks only about films: can't tell on an
+    episode (#870). Real captures: the film (fixtures/2026-12-01-yearless/) and an episode (2026-12-10-quick-check-case/)."""
+    def setUp(self):
+        self.cases = os.path.join(tempdir(self), 'cases')
+        self.check('2026-12-01T004045Z-quick-check', (HEAVENS,))
+        [self.id] = caselog.logs(self.cases)
+
+    def film_hypotheses(self):
+        q = {'occurrence': 1, 'clue': FILM[0]['clue'], 'text': fact(self.log(), FILM[0]['clue'], 1)}
+        self.held('the film was posted with no year, so the search by its year missed it', q)
+        self.held('no indexer holds the film', q, refuted=True)
+
+    def film_cause(self, **kw):
+        self.film_hypotheses()
+        code, out = self.conclude(1, FILM, **kw)
+        self.assertEqual(code, 0, out)
+
+    def causes(self):
+        return [(c['occurrences'], c['passed_on'], c['result']) for c in self.log()['conclusions']]
+
+
+class CantTellTest(EmptyLists):
+    def test_an_episode_does_not_go_under_the_film_cause_and_opens_the_log_again(self):
+        self.film_cause()
+        self.assertEqual(self.log()['status'], 'probable')
+
+        summary = self.check('2026-12-10T011439Z-quick-check', (MINUTES,))
+
+        self.assertEqual((self.causes(), self.log()['status']), ([([1], [1], 'probable')], 'open'))
+        self.assertEqual(summary['cases'], [{'id': self.id, 'status': 'open', 'occurrences': 2, 'new': False}])
+        self.assertIn('Under no cause yet: occurrence 2.', caselog.show(self.cases, self.id))
+
+    def test_case_repeat_says_so_and_a_later_film_still_goes_under_its_cause(self):
+        self.film_cause()
+        self.assertEqual(case_cmd(self.cases, 'repeat', self.id, repeated(self, MINUTES, '2026-12-11T234427Z-drill-down')),
+                         (0, f'{self.id}: occurrence 2 added (repeat); the recipe could not tell on it '
+                             "(search-missed-yearless-release answered can't tell, wanted yes): open again\n"))
+        self.assertEqual(case_cmd(self.cases, 'repeat', self.id, repeated(self, HEAVENS, '2026-12-01T021320Z-drill-down')),
+                         (0, f'{self.id}: occurrence 3 added (repeat); under cause 1, now proved\n'))
+        self.assertEqual((self.causes(), self.log()['status']), ([([1, 3], [1, 3], 'proved')], 'open'))
+
+    def test_a_log_from_before_471_is_read_with_its_cause_over_the_occurrences_its_recipe_passed_on(self):
+        self.film_cause()
+        self.check('2026-12-10T011439Z-quick-check', (MINUTES,))
+        d = os.path.join(self.cases, self.id)
+        old = caselog.load(d)
+        [c] = old.pop('conclusions')
+        for k in ('n', 'occurrences', 'entry'):
+            c.pop(k)
+        put_json(os.path.join(d, caselog.CASE), dict(old, format=1, status='probable', conclusion=c, entry='film-posted-yearless-as-anime'))
+
+        self.assertEqual((self.causes(), self.log()['status']), ([([1], [1], 'probable')], 'open'))
+
+    def test_a_conclusion_with_no_occurrences_named_covers_only_those_its_recipe_passes_on(self):
+        self.check('2026-12-10T011439Z-quick-check', (MINUTES,))
+        self.film_hypotheses()
+        self.assertEqual(self.conclude(1, FILM),
+                         (0, f'{self.id}: concluded cause 1: probable (the recipe passed on occurrence 1; not repeated at '
+                             'will); occurrence 2 is under no cause yet: still open\n'))
+        self.assertEqual((self.causes(), self.log()['status']), ([([1], [1], 'probable')], 'open'))
+
+    def test_a_conclusion_naming_an_occurrence_its_recipe_cannot_tell_on_is_refused(self):
+        self.check('2026-12-10T011439Z-quick-check', (MINUTES,))
+        self.film_hypotheses()
+        before = self.log()
+        self.assertEqual(self.conclude(1, FILM, [1, 2]),
+                         (1, "refused: the recipe can't tell on occurrence 2: search-missed-yearless-release answered "
+                             "can't tell, wanted yes; a cause covers only the occurrences its recipe passes on\n"))
+        self.assertEqual(self.log(), before)
+
+
+def files_of(folder):
+    """{file: (its bytes, when it was written)} of a folder and everything under it: what a dry run must leave alone."""
+    out = {}
+    for root, _, names in os.walk(folder):
+        for n in names:
+            path = os.path.join(root, n)
+            with open(path, 'rb') as f:
+                out[os.path.relpath(path, folder)] = (f.read(), os.stat(path).st_mtime_ns)
+    return out
+
+
+WHY = "search-missed-yearless-release answered can't tell, wanted yes"
+
+
+class JudgeAgainTest(EmptyLists):
+    """`case judge`: the failures filed under a cause on a can't tell before #870 come out of it."""
+    def setUp(self):
+        super().setUp()
+        self.film_cause()
+
+    def folder(self, n):
+        return caselog.evidence_folder(os.path.join(self.cases, self.id), self.log()['occurrences'][n - 1])
+
+    def filed(self, *plays, under=None):
+        """Plays joined, then filed under the log's cause as the rule before #870 did (`under`: the occurrences it has)."""
+        for i, p in enumerate(plays):
+            self.check(f'2026-12-{10 + i}T011439Z-quick-check', (p,))
+        log = self.log()
+        log['conclusions'][0]['occurrences'] = under or [o['n'] for o in log['occurrences']]
+        caselog.save(os.path.join(self.cases, self.id), dict(log, status='probable'))
+
+    def judge(self, *args):
+        return case_cmd(self.cases, 'judge', *args)
+
+    def test_a_dry_run_lists_what_would_change_and_writes_nothing(self):
+        self.filed(MINUTES, MINUTES)
+        before = files_of(self.cases)
+        self.assertEqual(self.judge('--dry-run'),
+                         (0, f'{self.id}: would take occurrences 2, 3 out of cause 1 ({WHY}); cause 1 keeps occurrence 1; '
+                             'the log would go from probable to open\nDry run: nothing was written.\n'))
+        self.assertEqual(files_of(self.cases), before)
+
+    def test_the_failures_come_out_the_log_opens_again_and_its_history_says_so(self):
+        self.filed(MINUTES, MINUTES)
+        said = f'took occurrences 2, 3 out of cause 1 ({WHY}); cause 1 keeps occurrence 1; the log went from probable to open'
+        self.assertEqual(self.judge(), (0, f'{self.id}: {said}\n'))
+        log = self.log()
+        self.assertEqual((self.causes(), log['status']), ([([1], [1], 'probable')], 'open'))
+        [row] = log['history']
+        self.assertEqual((row['n'], row['by'], row['what'], row['says']), (1, 'code', 'judged', said))
+        shown = caselog.show(self.cases, self.id)
+        self.assertIn('## History', shown)
+        self.assertIn(said, shown)
+        self.assertEqual(caselog.count_open(self.cases), 1)
+
+        before = files_of(os.path.join(self.cases, self.id))['case.json']
+        self.assertEqual(self.judge(), (0, 'Nothing to change: the recipe passed on every failure under a cause.\n'))
+        self.assertEqual(files_of(os.path.join(self.cases, self.id))['case.json'], before)
+
+    def test_it_judges_from_the_answers_recorded_when_the_evidence_is_archived(self):
+        self.filed(MINUTES)
+        shutil.rmtree(self.folder(1))
+        shutil.rmtree(self.folder(2))
+        self.assertEqual(self.judge(self.id)[0], 0)
+        self.assertEqual((self.causes(), self.log()['status']), ([([1], [1], 'probable')], 'open'))
+
+    def unrecorded(self, n):
+        """The log with no answer of the film recipe's Clue on occurrence `n`."""
+        log = self.log()
+        log['clue_runs'] = [r for r in log['clue_runs'] if (r['clue'], r['occurrence']) != (FILM[0]['clue'], n)]
+        caselog.save(os.path.join(self.cases, self.id), log)
+
+    def test_an_answer_never_recorded_is_asked_of_the_evidence_and_counts_as_no_pass_when_that_is_gone(self):
+        self.filed(HEAVENS, HEAVENS)
+        self.unrecorded(2)
+        self.unrecorded(3)
+        shutil.rmtree(self.folder(3))
+        code, out = self.judge()
+        self.assertEqual(code, 0)
+        self.assertIn('took occurrence 3 out of cause 1 (search-missed-yearless-release never ran on it and cannot now: ', out)
+        self.assertEqual((self.causes(), self.log()['status']), ([([1, 2], [1, 2], 'probable')], 'open'))
+
+    def test_a_cause_that_would_keep_none_is_reported_and_its_log_left_while_the_next_is_judged(self):
+        self.filed(MINUTES, under=[2])
+        other = 'nothing-to-play-indexer-page-zz'
+        shutil.copytree(os.path.join(self.cases, self.id), os.path.join(self.cases, other))
+        log = caselog.load(os.path.join(self.cases, other))
+        log['conclusions'][0]['occurrences'] = [1, 2]
+        caselog.save(os.path.join(self.cases, other), dict(log, id=other))
+        before = files_of(os.path.join(self.cases, self.id))
+
+        code, out = self.judge()
+
+        self.assertEqual(code, 0)
+        self.assertEqual(out.splitlines()[0], f'{self.id}: left as it is, for the lead to settle: cause 1 would keep no '
+                                              f'occurrence (occurrence 2: {WHY})')
+        self.assertIn(f'{other}: took occurrence 2 out of cause 1', out)
+        self.assertEqual({k: v[0] for k, v in files_of(os.path.join(self.cases, self.id)).items()}, {k: v[0] for k, v in before.items()})
+
+    def test_one_log_named_is_judged_alone_and_a_log_that_cannot_be_read_stops_nothing(self):
+        self.filed(MINUTES)
+        put_json(os.path.join(self.cases, 'broken', 'case.json'), {'format': 99})
+        code, out = self.judge()
+        self.assertEqual(code, 0)
+        self.assertIn('broken: not judged: ', out)
+        self.assertIn(f'{self.id}: took occurrence 2 out', out)
+        self.assertEqual(self.judge('broken')[0], 1)
+        self.assertEqual(self.judge('no-such-log'), (1, f'refused: no Case log no-such-log under {self.cases}\n'))
+
+
+OTHER = 'nothing-to-play-indexer-page-690a4354'
+
+
+class TwoLogs(EmptyLists):
+    """Two Case logs of one fingerprint that share one failure, as 1ee0d82c and 690a4354 are (#870). The older: the film,
+    under the film cause, and a Drill-down's episode. The other, OTHER: the episode in a check, then that same Drill-down."""
+    def setUp(self):
+        super().setUp()
+        self.film_cause()
+        self.drill = repeated(self, MINUTES, '2026-12-11T234427Z-drill-down')
+        meta = os.path.join(self.drill, 'evidence.json')
+        put_json(meta, dict(br_json(meta), check='2026-12-11T234427Z-drill-down'))
+        self.assertEqual(case_cmd(self.cases, 'repeat', self.id, self.drill)[0], 0)
+        self.older, mine = self.id, self.cases
+        self.cases = mine + '-2'  # as deep as the first, so the evidence paths hold when the log is moved beside it
+        _, self.their_check = stored_check(self, name='2026-12-10T011439Z-quick-check', plays=(MINUTES,))
+        diagnosis.after_check(self.their_check, os.path.dirname(self.their_check), cases=self.cases, entries=[])
+        self.assertEqual(case_cmd(self.cases, 'repeat', self.older, self.drill)[0], 0)
+        os.rename(os.path.join(self.cases, self.older), os.path.join(mine, OTHER))
+        self.cases, self.id = mine, OTHER
+        self.write(OTHER, id=OTHER, opened='2026-12-10T01:15:43.712Z')
+        self.write(self.older, opened='2026-12-01T00:42:56.324Z')
+        self.no_copy = self.held('no indexer holds the episode', self.quote(1), self.quote(2))
+        self.id = self.older
+
+    def write(self, cid, **fields):
+        d = os.path.join(self.cases, cid)
+        caselog.save(d, dict(caselog.load(d), **fields))
+
+    def quote(self, n):
+        return {'occurrence': n, 'clue': 'search-missed-yearless-release',
+                'text': 'This Hour Has 22 Minutes S01E04 is not a film: only a film is asked about'}
+
+    def merge(self, *args):
+        return case_cmd(self.cases, 'merge', *(args or (OTHER, self.older)))
+
+
+class MergeTest(TwoLogs):
+    def test_two_logs_of_one_fingerprint_become_the_older_one_with_every_failure_once(self):
+        theirs = caselog.load(os.path.join(self.cases, OTHER))
+        mine = self.log()
+
+        code, out = self.merge()
+
+        self.assertEqual(code, 0, out)
+        self.assertEqual(list(caselog.logs(self.cases)), [self.older])
+        log = self.log()
+        d = os.path.join(self.cases, self.older)
+        self.assertEqual([(o['n'], o['check'], o['how']) for o in log['occurrences']], [
+            (1, '2026-12-01T004045Z-quick-check', 'check'), (2, '2026-12-11T234427Z-drill-down', 'repeat'),
+            (3, '2026-12-10T011439Z-quick-check', 'check')])
+        self.assertTrue(os.path.samefile(os.path.dirname(caselog.evidence_folder(d, log['occurrences'][2])),
+                                         os.path.join(self.their_check, 'evidence')))
+        # only the film is under the film cause, and the log is open
+        self.assertEqual((self.causes(), log['status']), ([([1], [1], 'probable')], 'open'))
+        # the other log's hypothesis 1 is 3 here; its occurrence 1 is 3, its 2 is 2
+        self.assertEqual([h['n'] for h in log['hypotheses']], [1, 2, 3])
+        h = log['hypotheses'][2]
+        self.assertEqual((h['says'], h['was']), ('no indexer holds the episode', {'log': OTHER, 'n': 1}))
+        self.assertEqual([q['occurrence'] for q in h['quotes'] + h['result']['quotes']], [3, 2, 3, 2])
+        # each Clue once on each failure, every attempt kept, each list numbered in order
+        self.assertEqual(sorted((r['occurrence'], r['clue']) for r in log['clue_runs']),
+                         sorted((n, c) for n in (1, 2, 3) for c in clues.CLUES))
+        self.assertEqual(len(log['attempts']), len(mine['attempts']) + len(theirs['attempts']))
+        self.assertEqual([a['occurrence'] for a in log['attempts']], [1, 2, 3, 2])
+        for kind in ('occurrences', 'observations', 'attempts', 'hypotheses'):
+            self.assertEqual([r['n'] for r in log[kind]], list(range(1, len(log[kind]) + 1)), kind)
+        said = {(o['occurrence'], o['says']) for o in log['observations']}
+        self.assertEqual(said, {(o['occurrence'], o['says']) for o in mine['observations']}
+                         | {({1: 3, 2: 2}[o['occurrence']], o['says']) for o in theirs['observations']})
+        for kind in ('observations', 'hypotheses', 'conclusions'):
+            for row in log[kind]:
+                for quotes in (row['quotes'], ((row.get('result') if kind == 'hypotheses' else None) or {}).get('quotes')):
+                    if quotes:
+                        caselog.check_quotes(log, d, quotes, kind)
+        [row] = log['history']
+        self.assertEqual((row['what'], row['log']), ('merged', OTHER))
+        self.assertIn('occurrence 1 is now 3, 2 is now 2', row['says'])
+        self.assertIn('hypothesis 1 is now 3', row['says'])
+        self.assertIn(f'{self.older}: ', out)
+        self.assertIn(row['says'], out)
+        # the other id leads to the log kept, and takes no write
+        shown = caselog.show(self.cases, OTHER)
+        self.assertTrue(shown.startswith(f'{OTHER} was merged into {self.older} on '), shown[:200])
+        self.assertIn(f'# Case log {self.older}', shown)
+        with open(os.path.join(self.cases, OTHER, 'CASE.md')) as f:
+            self.assertIn(f'merged into `{self.older}`', f.read())
+        code, out = case_cmd(self.cases, 'run', OTHER, 'unscramble-read-error')
+        self.assertEqual(code, 1)
+        self.assertIn(f'refused: {OTHER} was merged into {self.older} on ', out)
+        self.assertEqual(br_json(self.cases, OTHER, 'case-before-merge.json'), theirs)  # the log as it was
+
+
+def br_json(*path):
+    with open(os.path.join(*path)) as f:
+        return json.load(f)
+
+
+class MergeRefusedTest(TwoLogs):
+    def test_a_dry_run_says_what_it_would_do_and_writes_nothing(self):
+        before = files_of(self.cases)
+        code, out = self.merge(self.older, OTHER, '--dry-run')  # the older stays, whichever is named first
+        self.assertEqual(code, 0)
+        self.assertTrue(out.startswith(f'{self.older}: would hold both: {OTHER} merged into this log: occurrence 1 is now 3'), out)
+        self.assertTrue(out.endswith('Dry run: nothing was written.\n'), out)
+        self.assertEqual(files_of(self.cases), before)
+
+    def refused(self, why, *args):
+        before = {k: v[0] for k, v in files_of(self.cases).items()}
+        for more in ((), ('--dry-run',)):
+            code, out = self.merge(*(args or (OTHER, self.older)), *more)
+            self.assertEqual((code, out[:len(why) + 9]), (1, f'refused: {why}'))
+        self.assertEqual({k: v[0] for k, v in files_of(self.cases).items()}, before)
+        return out
+
+    def test_two_fingerprints_are_not_merged(self):
+        log = caselog.load(os.path.join(self.cases, OTHER))
+        self.write(OTHER, fingerprint=log['fingerprint'] + ' and more')
+        self.refused('their fingerprints differ, so they are two failures: `')
+
+    def test_a_log_is_not_merged_into_itself_and_waits_for_no_lock_of_its_own(self):
+        self.refused(f'{OTHER} and {OTHER}/ are one Case log: name two', OTHER, OTHER + '/')
+        self.refused(f'no Case log nope under {self.cases}', OTHER, 'nope')
+
+    def test_a_quote_its_evidence_no_longer_holds_stops_the_merge_before_anything_is_written(self):
+        log = caselog.load(os.path.join(self.cases, OTHER))
+        log['hypotheses'][0]['quotes'][0]['text'] = 'a line no evidence of it holds'
+        caselog.save(os.path.join(self.cases, OTHER), log)
+        self.refused(f'1 row would quote what the evidence does not hold: hypothesis 3 (hypothesis 1 of {OTHER}): quote 1 is '
+                     'not in what Clue search-missed-yearless-release said on occurrence 3: "a line no evidence of it holds"')
+
+    def test_a_quote_of_a_result_is_checked_too(self):
+        log = caselog.load(os.path.join(self.cases, OTHER))
+        log['hypotheses'][0]['result']['quotes'][1]['text'] = 'a line no evidence of it holds'
+        caselog.save(os.path.join(self.cases, OTHER), log)
+        self.refused(f'1 row would quote what the evidence does not hold: hypothesis 3 (hypothesis 1 of {OTHER}): quote 2 ')
+
+    def test_a_cause_that_would_keep_no_failure_stops_the_merge(self):
+        log = self.log()
+        log['conclusions'][0]['occurrences'] = [2]  # only the episode, on a can't tell
+        caselog.save(os.path.join(self.cases, self.older), log)
+        self.refused(f'cause 1 would keep no occurrence (occurrence 2: {WHY}): settle that first')
+
+    def test_logs_already_merged_are_not_merged_again(self):
+        self.assertEqual(self.merge()[0], 0)
+        self.refused(f'{OTHER} was merged into {self.older} on ')
+
+
+class MergeStoppedHalfwayTest(TwoLogs):
+    """A merge stopped between two of its writes loses nothing, and the same command finishes it."""
+    def stopped(self, at):
+        """The merge with caselog's `at` failing: the writes before it are done, it and the ones after are not."""
+        with mock.patch.object(caselog, at, side_effect=KeyboardInterrupt), self.assertRaises(KeyboardInterrupt):
+            self.merge()
+
+    def whole(self):
+        """The log kept, less when the merge was."""
+        log = self.log()
+        return dict(log, history=[{k: v for k, v in h.items() if k != 't'} for h in log['history']])
+
+    def merged_at_once(self):
+        shutil.copytree(self.cases, self.cases + '-3')
+        self.assertEqual(case_cmd(self.cases + '-3', 'merge', OTHER, self.older)[0], 0)
+        cases, self.cases = self.cases, self.cases + '-3'
+        self.addCleanup(shutil.rmtree, self.cases)
+        whole, self.cases = self.whole(), cases
+        return whole
+
+    def test_stopped_before_the_kept_log_is_written(self):
+        whole, theirs = self.merged_at_once(), caselog.load(os.path.join(self.cases, OTHER))
+        self.stopped('save')
+        self.assertEqual(set(caselog.logs(self.cases)), {OTHER, self.older})  # its failures are in no other log yet
+        self.assertEqual(br_json(self.cases, OTHER, 'case.json'), theirs)
+        for args in (('run', OTHER, 'unscramble-read-error'), ('repeat', OTHER, self.drill)):
+            code, out = case_cmd(self.cases, *args)  # what is written now would be missed: refused, with what to do
+            self.assertEqual((code, out), (1, f"refused: {OTHER} was merged into {self.older} on {br_json(self.cases, OTHER, 'merged.json')['t'][:10]} "
+                                              'and the merge stopped halfway: run `case merge` on the two again\n'))
+        self.assertIn(OTHER + ': not judged: ', case_cmd(self.cases, 'judge')[1])
+        self.assertEqual(caselog.refingerprint(self.cases, rules_v2()), [self.older])  # a check goes on
+        self.write(self.older, fingerprint=theirs['fingerprint'], rules=theirs['rules'], earlier=[])
+        self.assertEqual(self.merge()[0], 0)
+        self.assertEqual(self.whole(), whole)
+        self.assertEqual(list(caselog.logs(self.cases)), [self.older])
+
+    def test_stopped_before_the_other_log_is_put_away(self):
+        whole, theirs = self.merged_at_once(), caselog.load(os.path.join(self.cases, OTHER))
+        self.stopped('_put_away')
+        self.assertEqual(list(caselog.logs(self.cases)), [self.older])  # no failure is counted twice
+        self.assertEqual(self.whole(), whole)
+        before = files_of(self.cases)
+        self.assertEqual(self.merge('--dry-run', OTHER, self.older),
+                         (0, f'{self.older}: holds {OTHER} already; the merge that stopped halfway would be finished\n'
+                             'Dry run: nothing was written.\n'))
+        self.assertEqual(files_of(self.cases), before)
+        self.assertEqual(self.merge(), (0, f'{self.older}: holds {OTHER} already; the merge that stopped halfway is finished\n'))
+        self.assertEqual(self.whole(), whole)
+        self.assertEqual(br_json(self.cases, OTHER, 'case-before-merge.json'), theirs)
+        self.assertEqual(self.merge()[0], 1)
+
+    def test_two_merges_at_once_do_not_wait_for_each_other(self):
+        said = []
+        ts = [threading.Thread(target=lambda a=a: said.append(merge_said(self.cases, *a)), daemon=True)
+              for a in ((OTHER, self.older), (self.older, OTHER)) * 4]
+        for t in ts:
+            t.start()
+        for t in ts:
+            t.join(30)
+        self.assertFalse(any(t.is_alive() for t in ts), 'two merges wait for each other')
+        self.assertEqual(sorted(s[:7] for s in said), ['merged '] + ['refused'] * 7)
+        self.assertEqual(len(self.log()['occurrences']), 3)
+
+
+def merge_said(cases, a, b):
+    try:
+        return 'merged ' + caselog.merge(cases, a, b)
+    except caselog.Refused as e:
+        return f'refused: {e}'
+
+
+class SeenInBothTest(TwoLogs):
+    """A Drill-down's failure that opened one log is its first sighting (a check's), and a repeat in the log that knew it."""
+    def how(self, cid, n, how, under=False):
+        log = caselog.load(os.path.join(self.cases, cid))
+        log['occurrences'][n - 1]['how'] = how
+        if under:  # under a cause whose recipe passes on it
+            log['conclusions'][0].update(occurrences=[1, 2], passed_on=[1, 2])
+            for r in log['clue_runs']:
+                if r['clue'] == 'search-missed-yearless-release':
+                    r['answer'] = 'yes'
+        caselog.save(os.path.join(self.cases, cid), log)
+
+    def test_it_is_a_repeat_in_the_log_that_holds_both(self):
+        self.how(self.older, 2, 'check')
+        code, out = self.merge()
+        self.assertEqual((code, self.log()['occurrences'][1]['how']), (0, 'repeat'))
+        self.assertIn("occurrence 2 was a check's in one log and a repeat in the other: kept as a repeat", out)
+
+    def test_it_stays_what_its_cause_was_proved_by(self):
+        self.how(self.older, 2, 'check', under=True)
+        self.how(self.older, 1, 'repeat')
+        for r in (log := caselog.load(os.path.join(self.cases, OTHER)))['clue_runs']:
+            if r['clue'] == 'search-missed-yearless-release' and r['occurrence'] == 2:
+                r['answer'] = 'yes'
+        caselog.save(os.path.join(self.cases, OTHER), log)
+        code, out = self.merge()
+        self.assertEqual((code, self.log()['occurrences'][1]['how']), (0, 'check'), out)
+        self.assertIn('kept as a check', out)
+
+
+class OneFailureOrTwoTest(TwoLogs):
+    def test_another_release_failing_in_the_same_play_is_another_failure(self):
+        log = caselog.load(os.path.join(self.cases, OTHER))
+        log['occurrences'][1]['release'] = 'Another.Release'
+        caselog.save(os.path.join(self.cases, OTHER), log)
+        self.assertEqual(self.merge()[0], 0)
+        self.assertEqual([o['release'] for o in self.log()['occurrences']], [None, None, None, 'Another.Release'])
+
+    def test_a_log_of_older_masking_rules_is_fingerprinted_again_before_the_two_are_compared(self):
+        mine = self.log()
+        self.write(OTHER, fingerprint='as older rules wrote it', rules=mine['rules'] - 1)
+        self.assertEqual(self.merge()[0], 0)
+        log = self.log()
+        self.assertEqual(log['fingerprint'], mine['fingerprint'])
+        self.assertIn({'rules': mine['rules'] - 1, 'fingerprint': 'as older rules wrote it'}, log['earlier'])
+
+
+class AfterAMergeTest(TwoLogs):
+    def test_the_same_failure_later_joins_the_log_kept_even_under_the_other_logs_id(self):
+        self.assertEqual(self.merge()[0], 0)
+        summary = self.check('2026-12-12T060000Z-quick-check', (MINUTES,))
+        self.assertEqual(summary['cases'], [{'id': self.older, 'status': 'open', 'occurrences': 4, 'new': False}])
+        self.assertEqual(summary['open_cases'], 1)
+
+        self.write(self.older, fingerprint='one no failure has')  # so the next is looked for under its own fingerprint's id
+        with mock.patch.object(caselog, 'case_id', return_value=OTHER):
+            summary = self.check('2026-12-13T060000Z-quick-check', (MINUTES,))
+        self.assertEqual(summary['cases'], [{'id': self.older, 'status': 'open', 'occurrences': 5, 'new': False}])
+        self.assertFalse(os.path.exists(os.path.join(self.cases, OTHER, 'case.json')))
+
+    def test_the_log_kept_shows_where_each_row_of_the_other_was(self):
+        self.assertEqual(self.merge()[0], 0)
+        shown = caselog.show(self.cases, self.older)
+        self.assertIn(f'Merged into this log: `{OTHER}`', shown)
+        self.assertIn(f'*Now:* holds (no indexer holds the episode) [was 1 of {OTHER}]', shown)
+        self.assertIn('## History', shown)
+
+
+class TwoAnswersTest(TwoLogs):
+    """The two logs got different answers of one Clue on the failure both hold."""
+    def setUp(self):
+        super().setUp()
+        self.answer('yes')
+
+    def answer(self, answer, cid=OTHER, n=2):
+        log = caselog.load(os.path.join(self.cases, cid))
+        [r] = [r for r in log['clue_runs'] if (r['clue'], r['occurrence']) == ('search-missed-yearless-release', n)]
+        r.update(answer=answer)
+        caselog.save(os.path.join(self.cases, cid), log)
+
+    def test_both_stay_to_be_seen_and_neither_counts(self):
+        code, out = self.merge()
+        self.assertEqual(code, 0)
+        two = "search-missed-yearless-release has two answers on occurrence 2 (can't tell and yes): neither counts"
+        self.assertIn(two, out)
+        self.assertEqual([(r['answer'], (r.get('was') or {}).get('log')) for r in self.log()['clue_runs']
+                          if (r['clue'], r['occurrence']) == ('search-missed-yearless-release', 2)],
+                         [("can't tell", None), ('yes', OTHER)])
+        self.assertEqual(self.causes(), [([1], [1], 'probable')])  # not under the film cause for the other log's yes
+        shown = caselog.show(self.cases, self.older)
+        self.assertEqual(shown.count('(**two answers on this occurrence: neither counts**)'), 2)
+        self.assertIn(two, shown)
+        self.assertEqual(case_cmd(self.cases, 'run', self.older, 'search-missed-yearless-release', '--occurrence', '2'),
+                         (0, "occurrence 2: search-missed-yearless-release: already run (can't tell and yes), not run again\n"))
+
+    def test_a_failure_under_a_cause_comes_out_of_it_when_the_other_log_had_another_answer(self):
+        self.answer('yes', self.older, 2)
+        log = self.log()
+        log['conclusions'][0].update(occurrences=[1, 2], passed_on=[1, 2])
+        caselog.save(os.path.join(self.cases, self.older), log)
+        self.answer('no')
+        self.assertEqual(self.merge()[0], 0)
+        self.assertEqual((self.causes(), self.log()['status']), ([([1], [1], 'probable')], 'open'))
+        self.assertIn('took occurrence 2 out of cause 1 (search-missed-yearless-release answered yes and no, wanted yes)',
+                      self.log()['history'][0]['says'])
+
+
+EPISODE = [{'clue': 'an-episode', 'answer': 'yes'}]
+
+
+class CausesOfBothTest(TwoLogs):
+    """Both logs hold causes; a stand-in Clue tells an episode from a film."""
+    def setUp(self):
+        clues.CLUES['an-episode'] = clues.Clue('an-episode', 'An episode?', lambda ev, failure: (
+            clues.NO if ev.title_type == 'movie' else clues.YES, [f"{ev.meta['label']} is a {ev.title_type}"]))
+        self.addCleanup(clues.CLUES.pop, 'an-episode')
+        super().setUp()
+
+    def episode_cause(self, cid, *quotes, **kw):
+        self.id = cid
+        n = len(self.log()['hypotheses'])
+        if not quotes:
+            n, quotes = n + 1, [self.quote(2)]
+            self.held('no indexer holds the episode', *quotes)
+        if len(self.log()['hypotheses']) < 2:
+            self.held('the episode was posted with no year', *quotes, refuted=True)
+        code, out = self.conclude(n, EPISODE, **kw)
+        self.assertEqual(code, 0, out)
+        self.id = self.older
+
+    def test_the_other_logs_cause_comes_with_its_failures_under_the_next_number(self):
+        self.episode_cause(OTHER, self.quote(1))
+        code, out = self.merge()
+        self.assertEqual(code, 0, out)
+        self.assertIn('cause 1 is now 2', out)
+        log = self.log()
+        self.assertEqual([(c['n'], c['hypothesis'], c['occurrences'], c['passed_on'], c['result']) for c in log['conclusions']],
+                         [(1, 1, [1], [1], 'probable'), (2, 3, [2, 3], [2, 3], 'proved')])
+        self.assertEqual([q['occurrence'] for q in log['conclusions'][1]['quotes']], [3, 2])
+        self.assertEqual(log['status'], 'probable')
+        self.assertIn(f'the cause of hypothesis 1 [was 1 of {OTHER}]', caselog.show(self.cases, self.older))
+
+    def test_a_failure_of_the_other_log_goes_under_the_only_cause_whose_recipe_passes_on_it(self):
+        self.episode_cause(self.older, occurrences=[2])
+        code, out = self.merge()
+        self.assertEqual(code, 0, out)
+        self.assertIn('occurrence 3 goes under cause 2, whose recipe passes on it', out)
+        self.assertEqual((self.causes(), self.log()['status']),
+                         ([([1], [1], 'probable'), ([2, 3], [2, 3], 'proved')], 'probable'))
+
+    def test_a_failure_each_log_holds_under_a_cause_of_its_own_stops_the_merge(self):
+        self.episode_cause(self.older, occurrences=[2])
+        self.episode_cause(OTHER, self.quote(1))
+        before = {k: v[0] for k, v in files_of(self.cases).items()}
+        self.assertEqual(self.merge(), (1, 'refused: occurrence 2 would be under cause 2 and cause 3, one from each log: a '
+                                           'failure has one cause\n'))
+        self.assertEqual({k: v[0] for k, v in files_of(self.cases).items()}, before)
 
 
 class EntrySignsTest(unittest.TestCase):

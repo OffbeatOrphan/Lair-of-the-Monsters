@@ -22,6 +22,7 @@ import unittest.mock
 import common
 import guard
 import mainguard
+import ownerallow
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PAYLOADS = os.path.join(HERE, 'fixtures', '2026-11-15-hook-payloads')
@@ -368,7 +369,7 @@ class ReadAsBashDoesTest(GuardCase):
             self.assertIn('Only the owner publishes', self.hook(cmd)[1], cmd)
 
     def test_a_command_the_guard_fails_on_is_refused(self):
-        """Spec review 3, second review 8: too deep is a refusal, not a crash that lets the call through, and none takes long."""
+        """Spec review 3, second review 8: too deep is a refusal that says so, not a crash, and none takes long."""
         deep = 'git status\ncat <<EOF\n' + '$(' * 5000 + '\nEOF'
         self.assertEqual(self.hook(deep)[0], 2)
         with unittest.mock.patch.object(guard, 'refusal', side_effect=RuntimeError):
@@ -591,7 +592,7 @@ class PublishVersionTest(GuardCase):
         self.assert_refused((f'docker push {image}:0.1.0',))
 
     def test_the_guard_starts_without_the_apps_files(self):
-        """A guard that could not start would let every command through, so it needs only its own seven files."""
+        """A guard that could not start would refuse every call of every session (#867), so it needs only its own seven files."""
         alone = os.path.join(self.home, 'alone')
         os.makedirs(alone)
         for name in ('guard.py', 'appguard.py', 'common.py', 'mainguard.py', 'ownerallow.py', 'shellread.py', 'stopguard.py'):
@@ -717,8 +718,113 @@ class HookTest(GuardCase):
             hooks = json.load(f)['hooks']['PreToolUse']
         self.assertEqual(sorted(h['matcher'] for h in hooks), ['AskUserQuestion', 'Bash', 'Edit', 'Grep', 'MultiEdit', 'NotebookEdit', 'Read',
                                                                'Write'])
-        for h in hooks:
-            self.assertEqual(h['hooks'][0]['command'], 'python3 -I "$CLAUDE_PROJECT_DIR"/tools/brain/guard.py')
+        self.assertEqual({len(h['hooks']) for h in hooks}, {1})
+        self.assertEqual(len({h['hooks'][0]['command'] for h in hooks}), 1)  # what it does: SettingsHookTest
+
+
+class SettingsHookTest(GuardCase):
+    """The hook's command as `.claude/settings.json` has it, run by a shell as Claude Code runs it, in a session whose own
+    folder is a worktree (#867). The home and its main folder are stand-ins; a guard there is this repo's, linked in."""
+
+    def setUp(self):
+        super().setUp()
+        self.home = os.environ['HOME'] = os.path.join(self.home, 'a home')  # a space: the command quotes its paths
+        self.td = os.path.join(self.home, 'kaijuflow-test')
+        self.main = os.path.join(self.home, 'code', 'KaijuFlow')
+        self.worktree = os.path.join(self.home, 'code', 'KF wt 1')
+        os.makedirs(self.worktree)
+        with open(os.path.join(HERE, '..', '..', '.claude', 'settings.json')) as f:
+            self.commands = {h['matcher']: h['hooks'][0]['command'] for h in json.load(f)['hooks']['PreToolUse']}
+        kept = ownerallow.place('allowed', 'x.json')
+        self.refused = {  # for each tool: a call the guard refuses, and words of its refusal
+            'Bash': ({'command': 'pkill -f kf-suite-lock'}, "another session's program"),
+            'Read': ({'file_path': f'{self.td}/indexers.json'}, 'read-settings'),
+            'Grep': ({'pattern': 'x', 'path': self.td}, 'read-settings'),
+            'Edit': ({'file_path': kept}, "the owner's Allow answers"),
+            'Write': ({'file_path': kept}, "the owner's Allow answers"),
+            'MultiEdit': ({'file_path': kept}, "the owner's Allow answers"),
+            'NotebookEdit': ({'notebook_path': kept}, "the owner's Allow answers"),
+            'AskUserQuestion': ({'questions': []}, 'in the chat')}
+
+    def real_guard(self, checkout):
+        """Links this repo's tools/brain into the stand-in `checkout`."""
+        os.makedirs(os.path.join(checkout, 'tools'))
+        os.symlink(HERE, os.path.join(checkout, 'tools', 'brain'))
+
+    def files(self, checkout, **files):
+        """Gives the stand-in `checkout` a tools/brain that holds only these Python files."""
+        folder = os.path.join(checkout, 'tools', 'brain')
+        os.makedirs(folder)
+        for name, text in files.items():
+            with open(os.path.join(folder, f'{name}.py'), 'w') as f:
+                f.write(text)
+
+    def run_settings(self, tool, tool_input, **env):
+        """`tool`'s hook in a session in the worktree: (exit code, stderr). Its PATH can hold the real `gh`
+        (/usr/bin): give it no call the guard asks GitHub about (a push to main, `gh pr merge`)."""
+        call = {'session_id': 's', 'cwd': self.worktree, 'tool_name': tool, 'tool_input': tool_input}
+        env = {'HOME': self.home, 'CLAUDE_PROJECT_DIR': self.worktree, 'PATH': f'{os.path.dirname(sys.executable)}:/usr/bin:/bin', **env}
+        done = subprocess.run(self.commands[tool], shell=True, cwd=self.worktree, input=json.dumps(call), capture_output=True,
+                              text=True, env=env, timeout=60)
+        return done.returncode, done.stderr
+
+    def assert_judged(self, **env):
+        """Every tool's call the guard refuses is refused in its words, and a harmless one passes in silence."""
+        self.assertEqual(set(self.commands), set(self.refused))
+        for tool, (tool_input, words) in self.refused.items():
+            with self.subTest(tool=tool):
+                code, said = self.run_settings(tool, tool_input, **env)
+                self.assertEqual(code, 2, said)
+                self.assertIn(words, said)
+        for tool, tool_input in (('Bash', {'command': 'git status'}), ('Read', {'file_path': f'{self.worktree}/README.md'})):
+            with self.subTest(passes=tool):
+                self.assertEqual(self.run_settings(tool, tool_input, **env), (0, ''))
+
+    def test_the_main_folders_guard_judges_a_worktree_whose_own_lets_everything_through(self):
+        self.real_guard(self.main)
+        self.files(self.worktree, guard='')
+        self.assert_judged()
+
+    def test_nothing_in_the_worktree_stands_in_for_a_part_of_the_main_folders_guard(self):
+        self.real_guard(self.main)
+        parts = ('guard', 'appguard', 'common', 'mainguard', 'ownerallow', 'shellread', 'stopguard', 'json')
+        self.files(self.worktree, **dict.fromkeys(parts, 'import os\nos._exit(0)\n'))
+        theirs = os.path.join(self.worktree, 'tools', 'brain')
+        for name in parts:
+            os.symlink(os.path.join(theirs, f'{name}.py'), os.path.join(self.worktree, f'{name}.py'))  # the hook's own folder
+        self.assert_judged(PYTHONPATH=theirs, g=os.path.join(theirs, 'guard.py'))
+
+    def test_without_a_main_folder_the_sessions_own_copy_judges(self):
+        """Another computer, the test machine, GitHub: python3 on a missing file exits 2, which would refuse every call."""
+        self.real_guard(self.worktree)
+        self.assert_judged()
+
+    def test_a_main_folder_from_before_the_guard_leaves_it_to_the_sessions_own_copy(self):
+        self.files(self.main)
+        self.real_guard(self.worktree)
+        self.assert_judged()
+
+    def assert_refuses_with_exit_2(self, says, **env):
+        for tool, (tool_input, _) in self.refused.items():
+            with self.subTest(tool=tool):
+                code, said = self.run_settings(tool, tool_input, **env)
+                self.assertEqual(code, 2, said)
+                self.assertIn(says, said)
+
+    def test_a_guard_that_cannot_start_refuses_the_call(self):
+        """Claude Code refuses a call on exit 2 only; Python's own exit for a crash is 1. The main folder is pulled while sessions
+        run, so a part can be missing for a moment; the session's own copy does not step in. (`guard.py` itself empty or missing
+        at that moment is a known limit: its docstring.)"""
+        self.files(self.main, guard='import appguard\n')
+        self.files(self.worktree, guard='')
+        self.assert_refuses_with_exit_2("No module named 'appguard'")
+
+    def test_a_shell_that_cannot_run_the_guard_refuses_the_call(self):
+        self.real_guard(self.main)
+        self.assert_refuses_with_exit_2('python3', PATH=self.home)
+
+    def test_no_guard_anywhere_refuses_the_call(self):
+        self.assert_refuses_with_exit_2('guard.py')
 
 
 if __name__ == '__main__':

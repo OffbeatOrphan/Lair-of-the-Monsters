@@ -370,7 +370,7 @@ One small reusable yes/no test that answers a single question from the evidence 
 _Avoid_: probe, check (a check plays titles), test (unqualified)
 
 **Case log**:
-The record of a failure with no proved cause yet: every observation, hypothesis (with the result that would refute it), Clue run and result, so a later attempt starts from what was tried and never runs a Clue twice. The diagnosing agent, started by the check, works it; every claim it writes must quote evidence that holds it. A concluded cause is *probable* until the failure is repeated at will (a Drill-down or a replay), then *proved*; it is written up as a Casebook entry. One fingerprint may have more than one cause: each is concluded for the occurrences it covers, with a recipe that tells it from the others (#471).
+The record of a failure with no proved cause yet: every observation, hypothesis (with the result that would refute it), Clue run and result, so a later attempt starts from what was tried and never runs a Clue twice. The diagnosing agent, started by the check, works it; every claim it writes must quote evidence that holds it. A concluded cause is *probable* until the failure is repeated at will (a Drill-down or a replay), then *proved*; it is written up as a Casebook entry. One fingerprint may have more than one cause: each is concluded for the occurrences it covers, with a recipe that tells it from the others (#471). A failure is under a cause only when that cause's recipe passes on it; when the recipe can't tell, the failure is under no cause and the log is open (#870).
 _Avoid_: ticket (a ticket is for a fix), notes, incident
 
 **Kaiju Search**:
