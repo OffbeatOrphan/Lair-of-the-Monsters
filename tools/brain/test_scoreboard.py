@@ -116,7 +116,7 @@ class ByCauseTest(unittest.TestCase):
         self.assertIn('Inception: solved before: unscramble-read-error (its Case log proved it on this failure).', report)
 
     def test_a_failure_the_recipe_could_not_tell_stays_unexplained(self):
-        # 22 episodes with an empty list stand under the one cause of nothing-to-play-indexer-page-1ee0d82c, a film's
+        # before #870, 45 episodes with an empty list stood under the one cause of nothing-to-play-indexer-page-1ee0d82c, a film's
         summary = self.solved_later('unscramble-read-error', passed=False)
         self.assertEqual([b['causes'] for b in summary['scoreboard']['by_cause']], [{'unexplained': 1}] * 2)
         self.assertEqual((summary['counts']['unexplained'], summary['counts']['solved']), (1, 0))
