@@ -512,11 +512,27 @@ class ListTest(Case):
     def test_the_yes_is_what_power_test_says_of_it(self):
         self.assertEqual(self.page()['yes']['state'], 'missing')
         self.assertEqual(self.page()['waits'], ['Your yes to the list and its tests'])
-        self.add('yes', parts={})
-        self.assertEqual((self.page()['yes']['state'], self.page()['waits']), ('given', []))
-        for code, state in (('yes-changed', 'changed'), ('yes', 'missing'), ('cannot-tell', 'cannot tell')):
+        self.add('yes', parts=[])  # in the build's own file only: no click of the owner's is kept for it
+        self.assertEqual(self.page()['yes']['state'], 'missing')
+        with mock.patch.object(powertest, 'missing', lambda *a, **k: [('tests', 'words')]):
+            self.assertEqual((self.page()['yes']['state'], self.page()['waits']), ('given', []))
+        for code, state in (('yes-changed', 'changed'), ('yes', 'missing'), ('cannot-tell', 'cannot tell'), ('part', 'changed'), ('list', 'cannot tell'), ('list-ticket', 'cannot tell')):
             with self.subTest(code=code), mock.patch.object(powertest, 'missing', lambda *a, **k: [(code, 'words')]):  # noqa: B023
                 self.assertEqual(self.page()['yes']['state'], state)
+
+    def test_just_a_bug_needs_no_yes_unless_a_reviewer_says_it_is_none(self):
+        self.lists(self.list_toml.replace('kind = "change"', 'kind = "bug"').replace('why_bug = ""', 'why_bug = "The lamp stays dark"'))
+        self.assertEqual(self.page()['yes']['state'], 'not needed')
+        with mock.patch.object(powertest, 'missing', lambda *a, **k: [('yes', 'words')]):
+            self.assertEqual(self.page()['yes']['state'], 'missing')
+
+    def test_a_list_changed_by_hand_twice_shows_what_was_sent_in_between(self):
+        words = 'The lamp lights within five seconds'
+        for now in ('The lamp lights within nine seconds', 'The lamp lights at once'):
+            self.lists(self.list_toml.replace(words, now))
+            with contextlib.redirect_stdout(io.StringIO()):
+                powerpage.main(['unsent', '900', 'side-900'])
+        self.assertEqual(self.page()['lines'][2]['was'], [words, 'The lamp lights within nine seconds'])
 
     def test_answers_that_cannot_be_worked_out_are_no_yes(self):
         self.play()

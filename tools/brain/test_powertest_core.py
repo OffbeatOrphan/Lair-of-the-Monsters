@@ -12,6 +12,7 @@ import sys
 
 import powertest
 import test_powertest
+from test_cleansearch import stand_in_home
 from test_powertest import LIST, START, World, list_text
 
 setUpModule = test_powertest.setUpModule
@@ -43,6 +44,17 @@ class TheQuestion(Core):
         self.assertEqual(self.gate(stage='pr', pr=12, sha=self.git('rev-parse', 'HEAD~1'))['code'], 1)
         for asked in {'stage': 'pr', 'pr': 99, 'sha': ''}, {'stage': 'lunch'}:
             self.assertEqual(self.gate(**asked)['code'], 2, asked)
+
+    def test_a_change_that_may_go_in_says_what_the_page_lacks(self):
+        self.everything()
+        asked = {'stage': 'pr', 'pr': 12, 'sha': self.head()}
+        got = self.gate(**asked)  # no key to search the page for, so nothing is said of it but that
+        self.assertEqual((got['code'], got['words'].split(':')[0]), (0, "can't tell whether the page has everything"))
+        stand_in_home(self.home)
+        self.assertEqual(self.gate(**asked), {'code': 0, 'words': 'the page does not show the newest yet', 'mark': ''})
+        self.add('step', run=1, words='The lamp was lit', when=powertest.powerswitch.stamp(START))
+        self.assertEqual(self.gate(**asked), {'code': 0, 'words': '1 step is not on the page yet', 'mark': ''})
+        self.assertIn('; 1 step is not on the page yet', self.is_ready())
 
     def test_a_change_opened_while_it_was_off_is_marked(self):
         self.switch((START, False), (START + 3600, True))

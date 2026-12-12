@@ -573,14 +573,16 @@ def _answers(folder):
 def _yes(listed, events, ticket, branch):
     """The owner's yes as Power Test itself sees it; the record only adds when it was given."""
     changes = [{'when': e['at'], 'words': e.get('words') or 'Nobody wrote down what'} for e in events if e['what'] == 'owner-change']
-    if listed.get('kind') == 'bug':
-        return {'state': 'not needed', 'when': None, 'why': listed.get('why_bug') or '', 'changes': changes}
     given = next((e for e in reversed(events) if e['what'] == 'yes'), None)
     try:
         codes = {code for code, _ in powertest.missing('start', ticket, branch)}
     except Exception:  # noqa: BLE001  said on the page: it can't tell
         codes = {'cannot-tell'}
-    state = 'changed' if 'yes-changed' in codes else 'missing' if 'yes' in codes or not given else 'cannot tell' if 'cannot-tell' in codes else 'given'
+    if listed.get('kind') == 'bug' and not codes & {'yes', 'yes-changed'}:  # a reviewer may have said that it is none
+        return {'state': 'not needed', 'when': None, 'why': listed.get('why_bug') or '', 'changes': changes}
+    # `part`: the yes was to a whole list, and this one is not whole any more. `list`, `list-ticket`: it was not looked for at all
+    state = ('changed' if 'yes-changed' in codes else 'missing' if 'yes' in codes or not given else 'changed' if 'part' in codes else
+             'cannot tell' if codes & {'cannot-tell', 'list', 'list-ticket'} else 'given')
     return {'state': state, 'when': given and given['at'], 'why': '', 'changes': changes}
 
 
@@ -887,6 +889,7 @@ def follow(folder, run, check=None, runs=None, log=_docker_log, now=time.time, s
 
 
 def _unsent_command(folder, build):
+    powertest.keep(folder)  # so that the page can show how a line read before it was changed by hand
     stamp = datetime.datetime.now(UTC).isoformat(timespec='milliseconds').replace('+00:00', 'Z')
     ops, left = batch(folder, stamp)
     untaken = _untaken(folder)

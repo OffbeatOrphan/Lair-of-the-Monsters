@@ -37,6 +37,7 @@ import tomllib
 import unittest
 from unittest import mock
 
+import powergate
 import powerpage
 import powertest
 from test_cleansearch import KEY, stand_in_home
@@ -453,7 +454,14 @@ class ReadyTest(Case):
                 if args[0] == 'api' and '/files' in args[-1]:
                     return json.dumps([[{'filename': 'tools/brain/lamp.py', 'status': 'modified', 'patch': '+light()'}]])
                 return super().__call__(args)
-        with mock.patch.object(powertest, 'missing', lambda *a, **k: []):
+        asked = f'{self.home}/powertest.py'  # the real one, which is asked as a program of its own, with the same stand-ins in it
+        write(asked, f"""import json, sys
+sys.path.insert(0, {os.path.dirname(powertest.__file__)!r})
+import powertest
+powertest.pull, powertest.needs_none, powertest.missing = (lambda pr: json.loads({json.dumps(answer)!r})), (lambda pr: ''), (lambda *a, **k: [])
+sys.exit(powertest.main())
+""")
+        with mock.patch.object(powergate, 'PROGRAM', asked):
             code, lines = watch(['230'], Gh(answer))
         self.assertEqual(code, 0, lines)
         return '\n'.join(lines)

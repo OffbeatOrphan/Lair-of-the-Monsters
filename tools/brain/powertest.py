@@ -876,7 +876,7 @@ def mark(ticket, on):
 
 def gate(asked):
     """The tools' question, as powergate.py asks it, and the answer: {'code': 0 (nothing is missing), 1 (refused) or 2 (can't tell), 'words',
-    'mark' (WITHOUT for a change opened while Power Test was off)}."""
+    'mark' (WITHOUT for a change opened while Power Test was off)}. With nothing missing, `words` say what its page still lacks, which refuses nothing."""
     label, change = '', None
     if asked.get('stage') == 'start':
         gap = missing('start', asked.get('ticket'), asked.get('branch') or '', job=asked.get('job'), repairs=asked.get('repairs') or '')
@@ -889,11 +889,23 @@ def gate(asked):
         gap = missing('merge' if asked.get('sha') else 'ready', None, change[0]['headRefName'], sha=asked.get('sha') or '', change=change)
     else:
         gap = [('cannot-tell', f"can't tell: nobody knows the stage {asked.get('stage')}")]
-    words = ' '.join('; '.join(words for _, words in gap).split())
+    words = ' '.join('; '.join(words for _, words in gap).split()) if gap else not_on_page(change)
     return {'code': 0 if not gap else 2 if any(code == 'cannot-tell' for code, _ in gap) else 1, 'words': words, 'mark': label if not gap else ''}
 
 
 # --- the results in words, and after the merge
+
+def not_on_page(change):
+    """What Power Test's page still lacks of a pull request that may go in, in words; '' for nothing, or for a change without a list."""
+    if not change or change[1]:
+        return ''
+    try:
+        import powerpage  # only now: it loads this file, and a broken page refuses nothing
+        where, _, _ = found(None, change[0]['headRefName'])
+        return powerpage.waiting(where) if where else ''
+    except Exception as e:  # noqa: BLE001  whatever broke, it is never "nothing is missing"
+        return f"can't tell whether the page has everything: {e or type(e).__name__}"
+
 
 def building_began(said, events, pr):
     """When the first piece of the change was made that is no test and no note, or its builder was started; None when there is none yet."""

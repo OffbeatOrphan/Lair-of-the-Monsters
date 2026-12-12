@@ -22,6 +22,7 @@ commit), then polls every --interval seconds (default 5) and exits on the first 
                                           exit 7: its tests passed, but something of Power Test's is missing (#885; powertest.py
                                           says what). When that cannot be told: one line saying so, exit 2. A change opened
                                           while Power Test was off is GREEN with "without Power Test" after it
+                                          and "; 3 steps are not on the page yet" when its page lacks some (it may go in)
     PR #230 CANNOT TELL at b025f27: this key may not read its check results on GitHub
                                           exit 6: GitHub reads check runs only with `checks=read`, which the agents'
                                           fine-grained key cannot have (#810); never GREEN or READY. In a private repo it
@@ -245,7 +246,7 @@ def all_passed(pr, answer, sha, draft, run_gh, runs_root, repo, private):
         got = powergate.pull_request(pr, answer['headRefOid'])
         if got.code:
             return f"PR #{pr} {'NOT READY' if got.code == 1 else 'CANNOT TELL'} at {sha}{draft}: {got.words}", 7 if got.code == 1 else 2
-        mark = f' ({got.mark})' if got.mark else ''
+        mark = (f' ({got.mark})' if got.mark else '') + (f'; {got.words}' if got.words else '')
     if private:
         return f'PR #{pr} READY at {sha}{draft}: the repo is private, so kf-merge runs its tests and merges it (tools/brain/kf-merge {pr}){mark}', 0
     return f'PR #{pr} GREEN at {sha}{draft}{mark}', 0

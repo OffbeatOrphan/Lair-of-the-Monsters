@@ -12,7 +12,9 @@ How every change of Codename: Kaiju is planned, tested and shown to the owner, s
 4. **The owner's yes**, in their window: `ask-yes`. They type a change instead: one more round about it (`add ... round`), then ask again; the window shows only what changed. Just a bug needs no yes, unless a reviewer says it is none.
 5. **The Tester** makes the tests and sees them fail, then **the builder** builds until they pass, then **the reviewer** looks.
 6. **The whole test runs**, and each line gets `yes`, `no` or `not checked`. A no: the builder fixes the code and the whole test runs again. Not checked: the Tester makes a test that can see it. After three tries, or for a line that can only be seen after the merge (`after_merge`), the owner may let it in: `let-in`.
-7. **Ready, and the merge.** The results go to the owner and the ticket: `results`. A line left for after the merge keeps its ticket open, with the label `power-test:after-merge`, until its yes: `after-merge`.
+7. **Ready, and the merge.** `prwatch.py` also says what the page still lacks; that refuses nothing. The results go to the owner and the ticket: `results`. A line left for after the merge keeps its ticket open, with the label `power-test:after-merge`, until its yes: `after-merge`.
+
+**The build's page** on claude.ai, where the owner follows all of this: made before the building starts, and sent to after every step. How: [power-page.md](power-page.md).
 
 ## The commands
 

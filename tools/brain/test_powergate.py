@@ -40,6 +40,8 @@ class PowerGateTest(unittest.TestCase):
         self.assertEqual(powergate.pull_request(12, SHA), (0, '', ''))
         self.says(mark='without Power Test')
         self.assertEqual(powergate.pull_request(12), (0, '', 'without Power Test'))
+        self.says(words='3 steps are not\non the page yet')
+        self.assertEqual(powergate.pull_request(12), (0, '3 steps are not on the page yet', ''))
         self.says(code=1, words='no list\nfor #900')
         self.assertEqual(powergate.pull_request(12), (1, 'Power Test: no list for #900', ''))
 

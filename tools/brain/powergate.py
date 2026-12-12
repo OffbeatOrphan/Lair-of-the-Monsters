@@ -69,7 +69,9 @@ def ask(question):
         return cannot_tell(f'powertest.py is broken ({last[:200]})')
     if code == 2:
         return cannot_tell(words.strip().removeprefix('Power Test: ').rstrip('.') or 'powertest.py does not say why')
-    return Answer(code, said(words or 'something is missing, and powertest.py does not say what') if code else '', mark.strip())
+    if code:
+        return Answer(code, said(words or 'something is missing, and powertest.py does not say what'), mark.strip())
+    return Answer(0, ' '.join(words.split()), mark.strip())  # what the page still lacks: said, and refuses nothing
 
 
 def start(job, ticket, cwd, repairs=''):
