@@ -269,16 +269,21 @@ class RarVolumeStartUnsignedTest(unittest.TestCase):
         self.assertEqual(got['answer'], 'no', got['facts'])
         self.assertEqual(usenet.asked, 0)
 
-    def test_after_a_check_its_kept_answer_is_read_and_a_capture_not_asked_cannot_tell(self):
-        got = clues.run('rar-volume-start-unsigned', evidence.read(WALKING_DEAD), {'release': NOGRP})
+    def test_after_a_check_its_kept_answer_is_read_and_a_source_not_asked_cannot_tell(self):
+        ev = evidence.read(WALKING_DEAD)
+        got = clues.run('rar-volume-start-unsigned', ev, {'release': NOGRP})
+        self.assertEqual(got['answer'], 'yes', got['facts'])
+        ev.live['clues'].pop('rar-volume-start-unsigned')
+        got = clues.run('rar-volume-start-unsigned', ev, {'release': NOGRP})
         self.assertEqual(got['answer'], "can't tell", got['facts'])
         self.assertIn('the live Clues did not run after this check', got['facts'][0])
 
 
 class RarVolumeStartUnlistedTest(unittest.TestCase):
     """rar-volume-start-unlisted on The Walking Dead S05E13's capture: the NZB (scrubbed, five articles a file kept)
-    lists 25 files of the post's 51, the last, part24.rar, from its article 2. The NZB and the log changed to the edge
-    cases the capture does not hold."""
+    lists 25 files of the post's 51, the last, part24.rar, from its article 2. rar-volume-start-unsigned, asked live
+    after that check, says which volume failed. The NZB, the log and that answer changed to the edge cases the capture
+    does not hold."""
     NZB = os.path.join(WALKING_DEAD, 'nzbs', NOGRP + '.nzb')
 
     def ask(self, nzb=None, drop=()):
@@ -291,10 +296,12 @@ class RarVolumeStartUnlistedTest(unittest.TestCase):
     def test_the_volume_listed_without_its_start_and_the_files_left_out_are_given(self):
         got = self.ask()
         self.assertEqual(got['answer'], 'yes', got['facts'])
-        self.assertEqual(got['facts'][-4:-1], [
+        self.assertEqual(got['facts'][-5:], [
             '1 of the 24 RAR volumes the NZB lists lacks its article 1:',
             '2198a6ba41f3ef3f27ecdd873ca27899.part24.rar: listed from article 2, 5 of its 293 articles',
-            'the NZB lists 25 files of the 51 its subjects number'])
+            'the NZB lists 25 files of the 51 its subjects number',
+            '2198a6ba41f3ef3f27ecdd873ca27899.part24.rar, read from article 2 (byte 716801 of the volume): starts '
+            'e95759b4ba42ac70, no RAR signature', 'the 23 volumes before it start with one'])
 
     def test_every_volume_listed_from_article_1_says_no(self):
         with open(self.NZB, 'rb') as f:
@@ -313,28 +320,35 @@ class RarVolumeStartUnlistedTest(unittest.TestCase):
         self.assertEqual(got['answer'], "can't tell", got['facts'])
         self.assertIn('lists no volume of the RAR set AltMount stopped', got['facts'][-1])
 
-    def walk(self, entries):
-        """The capture's AltMount log with its RAR header pass's segment count changed."""
+    def asked_live(self, changed):
+        """The capture after its live Clue was asked again on recorded answers, some of them changed."""
+        with open(RarVolumeStartUnsignedTest.ANSWERS) as f:
+            answers = json.load(f)
+        answers['start'].update(changed)
         ev = evidence.read(WALKING_DEAD)
-        ev.am_lines = [line.replace('entries=25', f'entries={entries}') for line in ev.am_lines]
+        got = clues.run_live('rar-volume-start-unsigned', ev, {'release': NOGRP}, Replay(answers))
+        ev.live['clues']['rar-volume-start-unsigned'] = {NOGRP: {'answer': got['answer'], 'facts': got['facts']}}
         return clues.run('rar-volume-start-unlisted', ev, {'release': NOGRP})
 
-    def test_a_walk_that_read_fewer_segments_than_the_cut_volumes_place_says_no(self):
-        # Opening a volume reads its first listed article, a segment of its own: a walk that stopped at part01 (the
-        # Case log's hypothesis 2) reads one or two segments, never 24.
-        got = self.walk(2)
-        self.assertEqual(got['answer'], 'no', got['facts'])
-        self.assertEqual(got['facts'][-1], "AltMount's RAR header pass read 2 segments, too few to have opened "
-                                           '2198a6ba41f3ef3f27ecdd873ca27899.part24.rar, the 24th volume')
+    def test_another_volume_failing_says_no_however_far_altmount_read(self):
+        # rardecode reads the volumes several at a time and starts again one by one when one fails, so AltMount can have
+        # read part24 (25 segments, as here) in a set that part10, listed whole, broke.
+        for name, mid in (('part01', 'f2-1@fixture'), ('part10', 'f11-1@fixture')):
+            with self.subTest(volume=name):
+                got = self.asked_live({mid: [{'code': 222, 'begin': 1, 'head': '00112233445566778899aabbccddeeff'}]})
+                self.assertEqual(got['answer'], 'no', got['facts'])
+                self.assertIn(f'{name}.rar, read from its article 1', got['facts'][-1])
 
-    def test_a_walk_that_read_exactly_the_cut_volumes_place_cannot_tell(self):
-        # A walk reads one segment a volume it opens and may read one more: one stopped at part23 (its own fault) can
-        # read 24, as one that opened part24 can.
-        got = self.walk(24)
+    def test_a_volume_the_live_clue_could_not_read_cannot_tell(self):
+        got = self.asked_live({'f11-1@fixture': [{'code': 430}]})
         self.assertEqual(got['answer'], "can't tell", got['facts'])
-        self.assertEqual(got['facts'][-1], "AltMount's RAR header pass read 24 segments: enough to have opened "
-                                           '2198a6ba41f3ef3f27ecdd873ca27899.part24.rar, the 24th volume, or to have '
-                                           'stopped at the volume before it')
+
+    def test_with_no_live_answer_it_cannot_tell_which_volume_failed(self):
+        ev = evidence.read(WALKING_DEAD)
+        ev.live['clues'].pop('rar-volume-start-unsigned')
+        got = clues.run('rar-volume-start-unlisted', ev, {'release': NOGRP})
+        self.assertEqual(got['answer'], "can't tell", got['facts'])
+        self.assertIn('2198a6ba41f3ef3f27ecdd873ca27899.part24.rar: listed from article 2, 5 of its 293 articles', got['facts'])
 
     def test_a_volume_numbered_from_0_is_not_cut(self):
         with open(self.NZB, 'rb') as f:
@@ -342,16 +356,6 @@ class RarVolumeStartUnlistedTest(unittest.TestCase):
                 b'number="1">f2-1@fixture', b'number="0">f2-0@fixture')
         got = self.ask(nzb=body)
         self.assertEqual(got['answer'], 'no', got['facts'])
-
-    def test_the_segments_read_are_given_with_the_yes(self):
-        got = self.ask()
-        self.assertIn("AltMount's RAR header pass read 25 segments, enough to have opened "
-                      '2198a6ba41f3ef3f27ecdd873ca27899.part24.rar, the 24th volume', got['facts'])
-
-    def test_no_segment_count_cannot_tell(self):
-        got = self.ask(drop=('Import segment cache',))
-        self.assertEqual(got['answer'], "can't tell", got['facts'])
-        self.assertIn("AltMount's log gives no segment count", got['facts'][-1])
 
     def test_another_sets_volumes_are_left_out(self):
         with open(self.NZB, 'rb') as f:

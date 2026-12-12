@@ -63,3 +63,4 @@ Not Codename: Kaiju's cause (the indexer's or Usenet's, which is unknown): no ti
 ## History
 
 - 2026-12-10: written up from Case log `check-miss-import-wait-d5ef5f96` (probable) by the diagnosing agent (#287).
+- 2026-12-11: the Clue `rar-volume-start-unlisted` corrected. It took AltMount's count of segments read as how far the walk got, but rardecode reads the volumes several at a time, so the count cannot say which volume failed. It now says yes only with `rar-volume-start-unsigned`'s kept answer. The proof stands on the Drill-down's live answer; the count named under "Ruled out" is no proof by itself.

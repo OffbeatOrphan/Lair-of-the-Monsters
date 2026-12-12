@@ -1,7 +1,7 @@
 {
  "format": 1,
- "check": "2026-12-10T132524Z-full-check",
- "kind": "full check",
+ "check": "2026-12-11T234027Z-drill-down",
+ "kind": "drill-down",
  "title": [
   "series",
   "tt1520211:5:13",
@@ -48,27 +48,19 @@
     "reason": "AltMount could not process the Source: {\"error\":{\"code\":\"INTERNAL_SERVER_ERROR\",\"details\":\"\",\"message\":\"failed to iterate RAR archive \\\"2198a6ba41f3ef3f27ecdd873ca27899.part01.rar\\\": rardecode: RAR si"
    }
   ],
-  "start_s": 13.26,
-  "title_to_video": 16.25,
+  "start_s": 14.29,
+  "title_to_video": 17.23,
   "slow": false,
   "allowed_word": null,
   "role": null,
   "waited": null,
-  "watch": {
-   "watched_s": 120,
-   "after_skip_s": 30,
-   "freeze": null,
-   "wall_s": 150.0,
-   "planned_s": 150,
-   "stopped_late": false
-  },
   "outcome": "played",
   "why": ""
  },
- "t_start": "2026-12-10T14:12:31.088Z",
- "t_end": "2026-12-10T14:15:22.345Z",
- "commit": "ea68ca0287d44f5a3fd77ddf67a878b81f9657e3",
- "head": "ea68ca0287d44f5a3fd77ddf67a878b81f9657e3",
+ "t_start": "2026-12-11T23:40:36.966Z",
+ "t_end": "2026-12-11T23:40:59.193Z",
+ "commit": "5d9db7724b426c0e79b6b6900953dd3961fa8dd5",
+ "head": "47e194075b12780457c1726131f1add7b9d6133b",
  "dirty": false,
  "altmount": {
   "image": "ghcr.io/kipsilabs/altmount:v0.4.0@sha256:2cf1660dcd19a453608a5111edb9dcbe3f7071c4f2d8b018bc3c685f9e89bcf3",
@@ -76,8 +68,8 @@
  },
  "dev_switch": {
   "setting": true,
-  "step_lines": 73,
-  "of": 73
+  "step_lines": 35,
+  "of": 35
  },
  "failed_sources": [
   {
