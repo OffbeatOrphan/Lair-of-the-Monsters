@@ -1,9 +1,9 @@
 ---
 id: nzb-cut-volume-start
-title: "The indexer's NZB was cut short: it lists a RAR volume without the first article that holds its signature, so AltMount's RAR walk stopped at 'RAR signature not found' after the Health check had passed it."
+title: "The NZB was cut short: it lists a RAR volume without the first article that holds its signature, so AltMount's RAR walk stopped at 'RAR signature not found' after the Health check had passed it."
 kind: check miss
 step: nzb_fetch
-whose: indexer
+whose: unknown
 status: open
 match:
   - rules: 3
@@ -11,12 +11,17 @@ match:
 confirm:
   - clue: rar-volume-start-unlisted
     answer: yes
-fix: none yet
+fix: "workaround: none needed for the viewer, the showing regenerates on the next Source (a check miss, about 7 s lost while AltMount walks the set); the Health check asks only about the articles an NZB lists, so it cannot see a volume listed without its first article"
 seen:
   - check: 2026-12-10T132524Z-full-check
     title: The Walking Dead S05E13
     play: evidence/24-the-walking-dead-s05e13
     date: 2026-12-10
+    rules: 3
+  - check: 2026-12-11T234027Z-drill-down
+    title: The Walking Dead S05E13
+    play: evidence/01-the-walking-dead-s05e13
+    date: 2026-12-11
     rules: 3
 ---
 
@@ -38,11 +43,11 @@ The fingerprint: `check miss | import_wait not ok | AltMount could not process t
 
 ## Cause
 
-NinjaCentral's NZB of the NOGRP post lists 25 files of the post's 51. The last, part24.rar, a full 293-article volume, is listed with 20 articles from article 2, so its first article, where a RAR volume's signature is, is missing. The NZB was likely built while the post was still going up. AltMount's RAR reader (rardecode) checks the signature on each volume it opens; it opened part24 at article 2's bytes and stopped, and AltMount reports the error under the set's first file. The Health check asks only about articles the NZB lists, and every one of those is on the provider, so it passed the Source.
+NinjaCentral's NZB of the NOGRP post lists 25 files of the post's 51. The last, part24.rar, a full 293-article volume, is listed with 20 articles from article 2, so its first article, where a RAR volume's signature is, is missing. Whose it is, is unknown (the owner's decision, 2026-12-11): NinjaCentral may have cut the NZB, or the post itself may have stopped at part24 (Usenet's). The NZB was built about 10 minutes after part24's first article was posted, and no Clue yet asks the provider for the post's files 26 to 51. AltMount's RAR reader (rardecode) checks the signature on each volume it opens; it opened part24 at article 2's bytes and stopped, and AltMount reports the error under the set's first file. The Health check asks only about articles the NZB lists, and every one of those is on the provider, so it passed the Source.
 
 ## How it was proved
 
-The confirming test is a recipe of Clues: rar-volume-start-unlisted answers yes. It passed on 2026-12-10T132524Z-full-check (check). Probable, not proved: it was not repeated at will (no Drill-down or replay has played it again).
+The confirming test is a recipe of Clues: rar-volume-start-unlisted answers yes. It passed on 2026-12-10T132524Z-full-check (check). Proved: the Drill-down `2026-12-11T234027Z-drill-down` repeated it at will (NOGRP refused the same way, FraMeSToR played), and its live Clue rar-volume-start-unsigned answered yes: part01 to part23 start with a RAR signature, and part24, read from article 2 (byte 716801), does not.
 Written up from Case log `check-miss-import-wait-d5ef5f96` (the notes repo, `diagnosis/cases/check-miss-import-wait-d5ef5f96/`).
 
 ## Ruled out
@@ -53,7 +58,7 @@ Written up from Case log `check-miss-import-wait-d5ef5f96` (the notes repo, `dia
 
 ## Fix
 
-None yet. A cause that is indexer's gets a workaround, no ticket.
+Not Codename: Kaiju's cause (the indexer's or Usenet's, which is unknown): no ticket. Workaround: none needed for the viewer; the showing regenerates on the next Source, losing about 7 s while AltMount walks the set.
 
 ## History
 
