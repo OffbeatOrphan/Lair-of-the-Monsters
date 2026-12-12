@@ -38,8 +38,8 @@ import uuid
 
 PLACE = '~/.local/share/kf-run/owner-allowed/powertest'
 # The programs by their full paths, never one an agent puts first on its PATH, and not to be set by a variable.
-SYSTEMD_RUN, NOTIFY, ZENITY, GDBUS = '/usr/bin/systemd-run', '/usr/bin/notify-send', '/usr/bin/zenity', '/usr/bin/gdbus'
-PYTHON = '/usr/bin/python3'
+SYSTEMD_RUN, ZENITY, GDBUS = '/usr/bin/systemd-run', '/usr/bin/zenity', '/usr/bin/gdbus'
+PYTHON = NOTIFY = '/usr/bin/python3'  # the notice is this file's own (show()): AppArmor keeps notify-send from asking for a click
 NOTICE_SECONDS = 30 * 60  # the notice waits this long for a click; then: no answer
 OFF_SECONDS = 10 * 60  # the window for `off` waits this long; with the notice it stays under the hook's time limit (settings.json)
 LIST_SECONDS = 4 * 60 * 60  # the window with a list: time to read it and to be called away
@@ -57,6 +57,8 @@ def main(argv=None):
         return typed()
     if argv[:1] == ['window'] and len(argv) == 2:
         return window(argv[1])
+    if argv[:1] == ['notice'] and len(argv) > 2:
+        return show(*argv[-2:])
     print(answer(argv))
     return 0
 
@@ -392,18 +394,42 @@ def nobody(why):
 
 def notice(summary, about):
     """The notice on the owner's screen: whether they clicked it within NOTICE_SECONDS."""
-    with subprocess.Popen([NOTIFY, '--app-name=Codename: Kaiju', '--urgency=critical', '--icon=dialog-question', '--print-id',
-                           '--action=open=Open', f'Power Test: {summary}', f'{about}\nClick to see it and answer.'],
-                          stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL, text=True) as p:
+    with subprocess.Popen([NOTIFY, '-I', os.path.abspath(__file__), 'notice', '--print-id', '--action=open=Open',
+                           f'Power Test: {summary}', f'{about}\nClick to see it and answer.'],
+                          stdout=subprocess.PIPE, stderr=subprocess.PIPE, stdin=subprocess.DEVNULL, text=True) as p:
         try:
-            out, _ = p.communicate(timeout=NOTICE_SECONDS)
+            out, err = p.communicate(timeout=NOTICE_SECONDS)
         except subprocess.TimeoutExpired as e:
             p.kill()
             take_away(e.output)
             return False
     if p.returncode:
-        raise OSError(p.returncode, f'the notice ended with {p.returncode}', NOTIFY)
+        raise OSError(p.returncode, f"the notice ended with {p.returncode}: {(err.strip().splitlines() or ['no reason given'])[-1]}")
     return 'open' in out.split()
+
+
+def show(summary, body):
+    """Shows the notice and prints its number, then `open` when the owner clicks it; ends when it is clicked or closed. Asks the
+    desktop itself: notify-send is kept from it by Ubuntu's AppArmor, and misses the click on GNOME Shell 50."""
+    import gi  # here only: the system's python3 has it, and nothing but the notice needs it
+    gi.require_version('Gio', '2.0')
+    from gi.repository import Gio, GLib
+    name, path = 'org.freedesktop.Notifications', '/org/freedesktop/Notifications'
+    bus, loop, mine = Gio.bus_get_sync(Gio.BusType.SESSION), GLib.MainLoop(), []
+
+    def said(_bus, _sender, _path, _interface, signal, what):
+        if what.unpack()[0] in mine:
+            if signal == 'ActionInvoked':
+                print('open', flush=True)
+            loop.quit()
+    for signal in 'ActionInvoked', 'NotificationClosed':
+        bus.signal_subscribe(name, name, signal, path, None, Gio.DBusSignalFlags.NONE, said)
+    asked = GLib.Variant('(susssasa{sv}i)', ('Codename: Kaiju', 0, 'dialog-question', summary, body, ['default', 'Open', 'open', 'Open'],
+                                             {'urgency': GLib.Variant('y', 2)}, 0))
+    mine += bus.call_sync(name, path, name, 'Notify', asked, GLib.VariantType('(u)'), Gio.DBusCallFlags.NONE, -1, None).unpack()
+    print(*mine, flush=True)
+    loop.run()
+    return 0
 
 
 def take_away(printed):
