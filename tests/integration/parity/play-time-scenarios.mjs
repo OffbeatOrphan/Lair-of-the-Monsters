@@ -602,6 +602,17 @@ export const playTimeScenarios = [
       assert.equal(await only(w.second, rel.copy), true, 'the other indexer\'s is not');
     }),
   })),
+  {
+    // The other indexer refused a grab earlier in the same walk: it is not asked again for the Release, which stays alive.
+    id: 'a-hole-on-one-indexer-does-not-ask-one-that-refused-earlier-in-the-walk',
+    run: w => withIndexer(w, w.second.entry, async () => {
+      w.stats.resetAllStats(); // a tie: the suite's indexer is asked first
+      const { id, releases: [refused, cut, ok] } = offerReleases(w, [{ tag: 'cutref-refused', on: 'second', refused: { status: 429 } }, { tag: 'cutref', on: 'both', hole: 1 }, { tag: 'cutref-ok', on: 'one' }]);
+      await entryPlays(w, id, refused, ok);
+      assert.deepEqual(fetchedFrom(w, cut.tag), { Parity: 1, Second: 0 }, 'the indexer that refused is not asked');
+      assert.ok(await offered(w, id, cut), 'the other indexer\'s Source is alive');
+    }),
+  },
   // A Release known only on the indexer with the hole: the play goes on to the one below, and the same upload found on
   // the other indexer later is listed and plays.
   ...[['play-entry', (w, id, cut, ok) => playEntryPlays(w, id, ok)], ['list-entry', entryPlays]].map(([how, plays]) => ({

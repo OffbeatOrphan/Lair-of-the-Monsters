@@ -104,7 +104,7 @@ One NZB that search found for a title on one indexer, whether or not it is compl
 _Avoid_: result, release (when you mean one indexer's copy), NZB (when you mean the search result), "source" for code
 
 **Release**:
-One upload of a title, found as one Source on each indexer that has it. The list shows a Release once, and the Health check checks it once; when one indexer's NZB cannot be fetched, the Release's Source on another indexer is used.
+One upload of a title, found as one Source on each indexer that has it. The list shows a Release once, and the Health check checks it once. When one indexer's NZB cannot be fetched, or the Health check finds a hole in it (#872), the Release's Source on another indexer is used, and after a hole that NZB is checked too.
 _Avoid_: duplicate, copy, release (when you mean a published Codename: Kaiju, that is a Version)
 
 **Indexer**:

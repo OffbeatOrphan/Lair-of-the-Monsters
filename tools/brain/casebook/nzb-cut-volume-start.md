@@ -11,7 +11,7 @@ match:
 confirm:
   - clue: rar-volume-start-unlisted
     answer: yes
-fix: "workaround: none needed for the viewer, the showing regenerates on the next Source (a check miss, about 7 s lost while AltMount walks the set); the Health check asks only about the articles an NZB lists, so it cannot see a volume listed without its first article"
+fix: "#872 (PR #881): the Health check fails a Source whose NZB leaves out an article of a file the video needs, before it asks Usenet anything, and marks that indexer's Source dead; waits on a Drill-down after the merge"
 seen:
   - check: 2026-12-11T234027Z-drill-down
     title: The Walking Dead S05E13
@@ -55,9 +55,10 @@ Written up from Case log `check-miss-import-wait-d5ef5f96` (the notes repo, `dia
 
 ## Fix
 
-Not Codename: Kaiju's cause (the indexer's or Usenet's, which is unknown): no ticket. Workaround: none needed for the viewer; the showing regenerates on the next Source, losing about 7 s while AltMount walks the set.
+#872 (PR #881). The cut NZB is not Codename: Kaiju's fault (the indexer's or Usenet's, which is unknown), but passing it was: the Health check asked only about the articles the NZB lists. It now looks first for a number missing between 1 and the highest one listed in a file the video needs. This NZB fails there for "The NZB leaves out article 1 of 2198a6ba41f3ef3f27ecdd873ca27899.part24.rar", and AltMount never gets it. Proof waits on a Drill-down of The Walking Dead S05E13 after the merge: no `import_wait` for NOGRP, and the next Source plays.
 
 ## History
 
 - 2026-12-10: written up from Case log `check-miss-import-wait-d5ef5f96` (probable) by the diagnosing agent (#287).
 - 2026-12-11: the Clue `rar-volume-start-unlisted` corrected. It took AltMount's count of segments read as how far the walk got, but rardecode reads the volumes several at a time, so the count cannot say which volume failed. It now says yes only with `rar-volume-start-unsigned`'s kept answer. So the recipe no longer passes on the full check of 2026-12-10 (can't tell), which left `seen`; "How it was proved" says what each run showed, and the arguments from that count left "Ruled out".
+- 2026-12-11: the Health check learns to see the hole (#872, PR #881), so "Fix" names that in place of a workaround; the entry stays open until a Drill-down proves it.
