@@ -10,8 +10,7 @@ middle and last segment the health check samples.
 Run from the repo root: python3 -I tests/fixtures/nzbs/scrub.py [--whole] <captured.nzb> <fixture.nzb>
 `--whole` keeps every segment, for a test of which article numbers an NZB lists; a name ending in `.gz` is
 written gzipped (an NZB whole is megabytes).
-The trimmed fixtures here came from the indexer answers recorded on
-2026-11-20, the whole ones from 2026-12-01 (Pan's Labyrinth) and 2026-12-10 (The Walking Dead).
+The fixtures here came from recorded indexer answers, the trimmed ones of 2026-11-20.
 """
 import gzip
 import re
