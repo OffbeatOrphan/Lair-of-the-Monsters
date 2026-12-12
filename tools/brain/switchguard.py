@@ -15,6 +15,7 @@ REFUSE = ("Only the owner turns Power Test on or off, with /powertest on or /pow
           'window. `powertest` alone says which it is. Is it in the way? Say so to the owner in the chat.')
 PROGRAMS = ('powertest', 'powerswitch.py')
 SHELLS = {'bash', 'sh', 'zsh', 'dash', 'ksh', 'fish', 'source', '.'}
+WRAPPERS = {'env', 'command', 'exec', 'time', 'nohup', 'sudo', 'doas', 'timeout', 'nice', 'ionice', 'setsid', 'stdbuf', 'systemd-run', 'xargs', 'script'}
 PYTHON = re.compile(r'(?:python|pypy)[\d.]*')
 TYPERS = {'herdr', 'tmux', 'screen', 'claude', 'kf-agent', 'xdotool', 'ydotool', 'wtype'}  # what can type into a session, or start one with a prompt
 # What code may use of powerswitch: the two questions. Taken out of the code, its name may not be left.
@@ -55,9 +56,10 @@ def refusal(words, stdin=''):
 
 
 def runs(before):
-    """Whether the words before a program, the nearest first, run it: options, then a shell or Python."""
+    """Whether the words before a program, the nearest first, run it: a shell, Python or a wrapper, with its
+    options, settings (`A=1`) and numbers between (`timeout 9`)."""
     for word in before:
-        if word.startswith('-'):
+        if word.startswith('-') or re.fullmatch(r'\w+=.*|[\d.]+[smhd]?', word, re.S):
             continue
-        return os.path.basename(word) in SHELLS or bool(PYTHON.fullmatch(os.path.basename(word)))
+        return os.path.basename(word) in SHELLS | WRAPPERS or bool(PYTHON.fullmatch(os.path.basename(word)))
     return False
