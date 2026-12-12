@@ -531,7 +531,7 @@ class InsideNotesTest(SearchCase):
                      '// captured on 2026-12-01 from TMDB', "firstAired: '2026-12-09', set: 1", '// downloaded on 2026-11-24', "// the version of curl's answer (2023-10-20)", 'a 2026-01-01-120000-0.1.1 b',
                      'border: 1px solid #333;', 'background: linear-gradient(#111, #222 40%);', 'color:#333;', 'color: #999 !important;', '<p class="bg-[#123]">',
                      "border: '1px solid #333',", '// source #12 in the list', "'prepare #12'", '// replies captured (2026-12-01)', '// aired (2026-01-01)', '// the 7z spec 7.1',
-                     '// review the spec: 12 parts'):
+                     '// review the spec: 12 parts', '<input class="pr-16 text-sm">'):
             with self.subTest(text):
                 self.assertEqual(self.finds(text + '\n'), [])
 
