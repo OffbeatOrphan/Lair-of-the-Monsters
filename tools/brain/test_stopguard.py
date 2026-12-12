@@ -102,6 +102,14 @@ class ByNameTest(StopCase):
         self.assertPasses('uv run python -I tools/brain/kf_pretest.py', 'npx tsx --test tests/unit/x.test.ts', 'npm run check:brain',
                           "su -c 'ls' brain", 'nsenter -t 1 -m ls')
 
+    def test_the_text_npx_gives_a_shell_is_read_too(self):
+        self.assertRefused("npx -c 'pkill x'", "npx --call 'killall node'", "npm exec --call='pkill x'", "npm exec -c 'ls && kill 1'")
+        self.assertPasses("npx -c 'ls'", "npm exec --call='tsc --noEmit'")
+
+    def test_a_shells_grouped_options_never_hide_its_text(self):
+        self.assertRefused("bash -euo pipefail -c 'pkill x'", "bash -eo pipefail -c 'pkill x'")
+        self.assertPasses("bash -euo pipefail -c 'ls'", 'bash -euo pipefail tools/x.sh')
+
     def test_a_function_bodys_stop_is_judged_whatever_way_the_function_is_written(self):
         self.assertRefused('function f { pkill node; }; f', 'function f { kill 1; }; f', 'function f() { pkill node; }',
                            'function f\n{\npkill node\n}')
@@ -431,6 +439,13 @@ class RemoteTest(StopCase):
                            'autossh -M 0 vm pkill x', 'autossh -M 0 -f vm pkill x', "rsh vm 'pkill x'", 'mosh vm -- pkill x',
                            "mosh --ssh='ssh -p 22' vm pkill x")
         self.assertPasses('ssh vm -t uptime', 'ssh vm -- ls -t', "ssh vm -p 22 'ps aux'", 'ssh vm -O check', 'mosh vm -- uptime')
+
+    def test_a_long_tests_probe_is_not_judged_for_stops(self):
+        """It stops what it started itself, in a run of its own; only a full test run is looked for in it (test_testguard.py)."""
+        self.assertPasses("kf-long-test --probe /x HEAD -- 'node --import tsx probe.ts & p=$!; sleep 5; kill $p'", "kf-long-test --probe /x HEAD -- 'CMD=$(cat c); $CMD'",
+                          "kf-long-test --probe /x HEAD -- 'timeout 60 node server.mjs; pkill -f server.mjs'", "kf-long-test --probe /x HEAD -- 'docker stop x'",
+                          "kf-long-test --probe /x HEAD -- bash -c 'pkill x'")
+        self.assertRefused("kf-long-test --probe /x HEAD -- 'sleep 1' ; pkill x")
 
     def test_reading_or_running_there_passes(self):
         self.assertPasses("ssh vm 'ps aux | grep vitest'", 'ssh vm pgrep -a node', 'kf-remote-test origin/main -- npm run check',

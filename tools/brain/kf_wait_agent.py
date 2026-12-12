@@ -59,6 +59,7 @@ RUNS = os.path.expanduser('~/.local/share/kf-run/suite-runs.log')
 SUMMARY_LINES = 15  # the owner, 2026-12-06 (#664); blank lines and headings are not counted
 SUMMARY_CHARS = 3000  # a line can be a whole paragraph: about 1,200 tokens at most
 REQUIRED = ('check', 'test:a4')  # while the repo is private (rules.md, "The test commands"); which suites fit stays by hand
+CLASH_WAIT = 3  # seconds between looks while GitHub works out whether a pull request clashes
 STILL_TESTED = "GitHub's tests still run on it"
 PLACEHOLDER = re.compile(r'\b(TBD|TODO|FIXME|PLACEHOLDER)\b|<(sha|branch|result)>|\((pending|still running)\)'
                          r'|: *([Pp]ending|([Ss]till )?[Rr]unning)\W*$')
@@ -230,21 +231,54 @@ def merged(cwd, branch, commit):
     return None
 
 
+def counted(runs, gh):
+    """Of a commit's check runs, the one that counts for each test: the last, but one a pull request started before one started
+    by hand, which tests the branch without main. Runs of one workflow run are the same job run again. What started a run is
+    asked only of a test with several; when GitHub does not say it, a failed run counts."""
+    tests, started_by = {}, {}
+
+    def started(run):
+        return run['started_at'] or '', run['id']
+    for run in runs:
+        tests.setdefault(run['name'], []).append(run)
+    out = []
+    for same in tests.values():
+        by_workflow = {(re.search(r'/actions/runs/(\d+)', run.get('details_url') or '') or [None, None])[1]: run
+                       for run in sorted(same, key=started)}
+        if len(by_workflow) > 1:
+            for at in by_workflow:
+                if at not in started_by:
+                    try:
+                        started_by[at] = json.loads(gh(['api', f'repos/{{owner}}/{{repo}}/actions/runs/{at}']))['event'] if at else None
+                    except (prwatch.GhError, ValueError, KeyError, TypeError):
+                        started_by[at] = None
+            failed = [run for run in by_workflow.values() if prwatch.outcome(run) == 'failed']
+            asked_for = [run for at, run in by_workflow.items() if started_by[at] == 'pull_request']
+            same = failed if failed and None in [started_by[at] for at in by_workflow] else asked_for or same
+        out.append(max(same, key=started))
+    return out
+
+
 def github_tests(cwd, branch, commit):
     """GitHub's tests on `commit`, which it runs for a pull request to main: (what is missing, a list of lines; STILL_TESTED and
     how far they are while they run, else ''). They are read by the commit, so they count too once its pull request is closed or
-    has moved on; of a test run again, the last run counts."""
+    has moved on; which run of a test counts: `counted`."""
     short, gh = commit[:7], functools.partial(prwatch.gh, cwd=cwd)
     try:
         runs = json.loads(gh(['api', f'repos/{{owner}}/{{repo}}/commits/{commit}/check-runs?per_page=100']))['check_runs']
-        last = {run['name']: run for run in sorted(runs, key=lambda run: (run['started_at'] or '', run['id']))}
-        verdict, _, never = prwatch.judge({'baseRefName': 'main', 'statusCheckRollup': list(last.values())}, {prwatch.PRIVATE: False}, gh)
+        last = counted(runs, gh)
+        verdict, _, never = prwatch.judge({'baseRefName': 'main', 'statusCheckRollup': last}, {prwatch.PRIVATE: False}, gh)
         if verdict[0] == 'red':
             return [f"its tests failed on GitHub on {short}: {', '.join(verdict[1])}"], ''
         if verdict[0] == 'green':
             return [], ''
+        unsaid = ''
         if never or not last:  # tests not started: they will only for an open pull request
-            prs = json.loads(gh(['pr', 'list', '--head', branch, '--base', 'main', '--state', 'open', '--json', 'number,headRefOid,mergeable']))
+            for left in (2, 1, 0):  # GitHub works out a clash once asked, in some seconds
+                prs = json.loads(gh(['pr', 'list', '--head', branch, '--base', 'main', '--state', 'open', '--json', 'number,headRefOid,mergeable']))
+                if not left or not prs or prs[0]['mergeable'] != 'UNKNOWN':
+                    break
+                time.sleep(min(POLL, CLASH_WAIT))
             if not prs:
                 return [f'no pull request to main has {short}, so GitHub does not test it: open a draft one '
                         '(`gh pr create --draft --base main`)'], ''
@@ -253,7 +287,10 @@ def github_tests(cwd, branch, commit):
                 return [f"PR #{pr['number']} is at {pr['headRefOid'][:7]} on GitHub, not {short} (just pushed? look again in a moment)"], ''
             if pr['mergeable'] == 'CONFLICTING':
                 return [f"PR #{pr['number']} clashes with main, so GitHub does not test {short}: merge main in and push"], ''
-        return [], STILL_TESTED + (f' ({verdict[2] - verdict[1]} of {verdict[2]} passed, none failed)' if last else ' (none has started yet)')
+            if pr['mergeable'] == 'UNKNOWN':
+                unsaid = f"; GitHub has not said yet whether PR #{pr['number']} clashes with main, and tests none that does"
+        done = f'{verdict[2] - verdict[1]} of {verdict[2]} passed, none failed' if last else 'none has started yet'
+        return [], f'{STILL_TESTED} ({done}{unsaid})'
     except (prwatch.GhError, ValueError, KeyError, TypeError) as ex:
         return [f"could not ask GitHub whether its tests passed on {short} ({(str(ex).splitlines() or ['no answer'])[0]})"], ''
 

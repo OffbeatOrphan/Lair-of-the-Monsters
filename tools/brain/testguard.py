@@ -17,8 +17,8 @@ comes, and the answer is remembered (FRESH; where GitHub does not answer, up to 
 a wrong block would leave a change with no tests at all.
 
 Known limits, with stopguard.py's: a full run from a file (`bash x.sh`, `make`) or a program's code, a script name only known
-when it runs (`for t in check; do npm run $t`), every suite or test file named one by one or by a loop, and a `cd` to another
-project in a subshell, taken as lasting.
+when it runs (`for t in check; do npm run $t`), every suite or test file named one by one or by a loop, a folder
+gone to with `pushd`, and a `cd` to another project in a subshell, taken as lasting.
 
     python3 -I -m unittest discover -s tools/brain -p 'test_testguard.py'
 """
@@ -32,11 +32,13 @@ import time
 import appguard
 import mainguard
 
+REMEMBERED = '~/.local/share/kf-run/repo-private.json'
 REFUSE = ('A full test run happens on GitHub, not on the laptops, while the repo is public (#878; tools/brain/docs/rules.md, "The test '
           'commands"). Here, run only the tests of what you changed: one file (`python3 -I -m unittest discover -s tools/brain -p '
           "'test_<name>.py'`, `node --import tsx --test tests/unit/<name>.test.ts`), or integration suites by name "
           '(`kf-suite-lock "npm run test:integration -- <suite>"`). For the rest, push and open a draft pull request to main '
-          '(`gh pr create --draft --base main`): GitHub runs every test on it. Live tests (checks, Drill-downs) still run here.')
+          '(`gh pr create --draft --base main`): GitHub runs every test on it. Live tests (checks, Drill-downs) still run here. If the repo has '
+          f'just gone private, delete {REMEMBERED} and run it again.')
 FULL = {'check', 'check:brain'}  # npm scripts that are a full run whatever follows them
 SUITES = 'test:integration'  # and this one with no suite named
 MANAGERS = {'npm', 'pnpm', 'yarn', 'bun'}
@@ -44,7 +46,6 @@ RUN = {'run', 'run-script', 'rum', 'urn'}  # npm's own names for `run`
 FOLDER = {'--prefix', '-C', '--dir', '--cwd'}  # their options for another folder
 NPM_VALUES = FOLDER | {'--workspace', '-w', '--loglevel', '--cache', '--userconfig', '--script-shell', '--filter'}
 OURS = re.compile(r'(?:codename-kaiju|kaijuflow)\b')
-REMEMBERED = '~/.local/share/kf-run/repo-private.json'
 FRESH = 3 * 3600  # an answer this new is not asked again
 HELD = 24 * 3600  # one this old still counts when GitHub does not answer
 
@@ -114,8 +115,10 @@ def full_run(words, cwd):
             return False  # `bash -n <file>` only reads it
         return script(words[at:], cwd)
     if re.fullmatch(r'(?:python|pypy)[\d.]*', name):
-        at = next((i for i, w in enumerate(words) if i and re.fullmatch(r'-[a-zA-Z]*m', w)), 0)
-        return bool(at) and all(w.startswith('-') for w in words[1:at]) and brain_tests(words[at + 1:], cwd)
+        at = 1
+        while at < len(words) and words[at].startswith('-') and not re.fullmatch(r'-[a-zA-Z]*m', words[at]):
+            at += 2 if re.fullmatch(r'-[a-zA-Z]*[WX]', words[at]) else 1  # `-W ignore`, `-X dev`
+        return words[at:at + 1] != [] and words[at].startswith('-') and brain_tests(words[at + 1:], cwd)
     if name in ('pytest', 'py.test'):
         return brain_tests(['pytest', *words[1:]], cwd)
     return script(words, cwd)

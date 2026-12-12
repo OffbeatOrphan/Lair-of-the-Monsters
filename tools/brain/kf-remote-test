@@ -46,7 +46,7 @@ PUSH_WAIT_S=2  # between two tries
 SSH=(ssh -i "$KEY" -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=5 -o ServerAliveInterval=15
      -o ServerAliveCountMax=4 -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$HOME/.ssh/kf_vm_known_hosts" -p "$PORT")
 
-usage() { echo 'usage: kf-remote-test [--if-free] <commit-or-branch> -- <command>   (e.g. kf-remote-test origin/main -- npm run check)'
+usage() { echo 'usage: kf-remote-test [--if-free] <commit-or-branch> -- <command>   (e.g. kf-remote-test origin/main -- npm run test:a4)'
           echo '       kf-remote-test --state   (free slots, load and memory in one line, then a line per labelled taken slot)'
           echo '       kf-remote-test --slots   (what each slot holds and what waits, a line each)'
           echo '       kf-remote-test --slot-names   (the slots, a lock file name each line; asks nothing)'; }

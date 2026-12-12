@@ -24,7 +24,7 @@ the call's `cwd` and the `cd`s before it on the line. Merely naming a key file o
 folder or a folder holding it.
 One narrow exception (#280): AltMount's failed NZBs, `altmount-kf/config/.nzbs/failed/**/<name>.nzb` (and `ls`/`stat` of
 that folder), may be read, as the given path and with links resolved; the rest of that config folder stays refused.
-Allowed: the brain tools (`tools/brain/*.py|sh`, `npm run check:brain`: runs, preflights, applying expected settings
+Allowed here: the brain tools (`tools/brain/*.py|sh`: runs, preflights, applying expected settings
 and `testbed.py read-settings`, the settings with secrets as ***) and every unrelated command.
 `shellread.py` reads the command line once, as bash does, and gives the simple commands in it (#615): cut at `;`, `&`, `&&`,
 `||`, `|`, newlines, `( )` and words like `then` and `do`, outside quotes and comments; what stands in `$( )`, backticks,

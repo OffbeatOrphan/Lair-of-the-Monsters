@@ -37,6 +37,9 @@ if say is None:
 if args[:2] == ['pr', 'list']:
     assert args[args.index('--base') + 1] == 'main' and args[args.index('--state') + 1] == 'open', args
     print(json.dumps([p for p in say['prs'] if p['headRefName'] == args[args.index('--head') + 1]]))
+    for p in say['prs']:
+        p['mergeable'] = p.pop('then', p['mergeable'])
+    json.dump(say, open(os.path.join(os.environ['HOME'], 'github.json'), 'w'))
 elif args[1].endswith('/protection/required_status_checks'):
     print(json.dumps({'contexts': say['lock']}))
 elif '/check-runs' in args[1]:
@@ -44,6 +47,8 @@ elif '/check-runs' in args[1]:
     if runs == 'refused':
         sys.exit('gh: Resource not accessible by personal access token (HTTP 403)')
     print(json.dumps({'total_count': len(runs), 'check_runs': runs}))
+elif '/actions/runs/' in args[1]:
+    print(json.dumps({'event': say['events'][args[1].split('/')[-1]]}))
 else:
     print(json.dumps({'full_name': 'Owner/Den', 'private': say['private']}))
 '''
@@ -74,9 +79,10 @@ class Case(unittest.TestCase):
         self.agent('idle')
         self.github(private=True)  # GitHub runs no tests: the recorded runs count
 
-    def github(self, private=False, checks=None, prs=()):
+    def github(self, private=False, checks=None, prs=(), events=None):
         """What GitHub says: whether the repo is private, {commit: its check runs} and the open pull requests to main."""
-        self.write('github.json', json.dumps({'private': private, 'lock': LOCK, 'checks': checks or {}, 'prs': list(prs)}))
+        self.write('github.json', json.dumps({'private': private, 'lock': LOCK, 'checks': checks or {}, 'prs': list(prs),
+                                              'events': events or {}}))
 
     def write(self, path, text, ago=0):
         path = os.path.join(self.home, path)
@@ -520,10 +526,14 @@ class GitHubTests(WorkCase):
 
     def says(self, *outcomes, pr=True, on=None, pr_at=None, mergeable='MERGEABLE'):
         """GitHub's check runs on the commit, (name, conclusion or None while it runs) each, the later ones started later, and
-        the branch's open pull request to main."""
+        the branch's open pull request to main. A third word says what started the workflow run it is in: 'again' (another run
+        for the pull request: closed and opened again), 'hand'; else the pull request's first."""
+        started = {'pr': '100', 'again': '101', 'hand': '102'}
         checks = [{'id': i, 'name': name, 'status': 'completed' if end else 'in_progress', 'conclusion': end,
-                   'started_at': f'2026-12-12T01:{i:02}:00Z'} for i, (name, end) in enumerate(outcomes)]
-        self.github(checks={on or self.sha: checks}, prs=[{'number': 77, 'headRefName': 'fix-812', 'headRefOid': pr_at or self.sha,
+                   'details_url': f'https://github.com/Owner/Den/actions/runs/{started[(by or ["pr"])[0]]}/job/{i}',
+                   'started_at': f'2026-12-12T01:{i:02}:00Z'} for i, (name, end, *by) in enumerate(outcomes)]
+        self.events = {'100': 'pull_request', '101': 'pull_request', '102': 'workflow_dispatch'}
+        self.github(checks={on or self.sha: checks}, events=self.events, prs=[{'number': 77, 'headRefName': 'fix-812', 'headRefOid': pr_at or self.sha,
                                                            'mergeable': mergeable}] if pr else [])
 
     GREEN = [(name, 'success') for name in LOCK]
@@ -589,6 +599,37 @@ class GitHubTests(WorkCase):
         self.assertEqual(self.wait(), FINISHED, self.out)
         self.says(*self.GREEN, ('Small tests', 'cancelled'))
         self.missing('its tests failed on GitHub')
+
+    def test_a_run_started_by_hand_does_not_hide_the_pull_requests(self):
+        """It tests the branch alone, the pull request's run the branch merged with main."""
+        hand = ('Small tests', 'success', 'hand')
+        self.says(('Small tests', 'failure'), *self.GREEN[1:], hand)
+        self.missing('its tests failed on GitHub')
+        self.says(*self.GREEN, ('Small tests', 'failure', 'hand'))
+        self.assertEqual(self.wait(), FINISHED, self.out)
+        self.says(('Small tests', 'cancelled'), *self.GREEN[1:], ('Small tests', 'success', 'again'))  # closed and opened again
+        self.assertEqual(self.wait(), FINISHED, self.out)
+
+    def test_the_first_run_run_again_after_the_second_counts(self):
+        self.says(('Small tests', 'failure'), *self.GREEN[1:], ('Small tests', 'success', 'again'), ('Small tests', 'failure'))
+        self.missing('its tests failed on GitHub')
+
+    def test_two_runs_github_does_not_explain_count_by_the_failed_one(self):
+        self.says(('Small tests', 'failure'), *self.GREEN[1:], ('Small tests', 'success', 'hand'))
+        with open(f'{self.home}/github.json') as f:
+            say = json.load(f)
+        self.write('github.json', json.dumps({**say, 'events': {}}))
+        self.assertEqual(self.wait(), MISSING, self.out)
+
+    def test_a_clash_github_has_not_worked_out_yet_is_waited_for_and_said(self):
+        self.says(mergeable='UNKNOWN')
+        self.assertEqual(self.wait(), FINISHED, self.out)
+        self.assertIn('GitHub has not said yet whether PR #77 clashes with main', self.out)
+        with open(f'{self.home}/github.json') as f:
+            say = json.load(f)
+        say['prs'][0]['then'] = 'CONFLICTING'  # GitHub works it out once asked
+        self.write('github.json', json.dumps(say))
+        self.assertEqual(self.check()[0], MISSING)
 
     def test_github_silent_or_refusing_is_not_a_pass(self):
         self.green()
