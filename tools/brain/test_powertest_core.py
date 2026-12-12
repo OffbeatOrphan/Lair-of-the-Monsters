@@ -70,6 +70,11 @@ class TheList(Core):
                     got = self.missing(stage)
                     self.assertTrue(set(got) & {'part', 'list-ticket'} and 'cannot-tell' not in got, got)
 
+    def test_two_lines_of_one_name(self):
+        self.list['line'].append({**self.list['line'][0]})
+        self.write_list()
+        self.assertRegex(self.missing('start')['part'], 'line has no id of its own .L1')
+
     def test_a_specs_list_holds_for_the_tickets_it_names(self):
         self.list['also'] = [901]
         self.write_list()
@@ -104,7 +109,12 @@ class TheList(Core):
 
 
 class TheRecord(Core):
-    def test_many_at_once_lose_nothing(self):
+    def test_no_two_events_get_one_number(self):
+        with concurrent.futures.ThreadPoolExecutor(8) as pool:
+            list(pool.map(lambda n: powertest.add(self.folder, 'said', who='Lead', words=f'word {n}'), range(200)))
+        self.assertEqual([e['n'] for e in powertest.record(self.folder)], list(range(1, 201)))
+
+    def test_many_agents_at_once(self):
         self.write_list()
         with concurrent.futures.ThreadPoolExecutor(8) as pool:
             done = list(pool.map(lambda n: self.command('add', '900', 'said', json.dumps({'who': 'Questioner', 'words': f'word {n}'})), range(16)))
