@@ -88,6 +88,26 @@ A side quest the owner picked: being worked on, next in line, claimed or saved. 
 A mode, off by default, in which a finished pull request waits in a line instead of being merged at once; on the owner's go the whole line is tested at once on the test machine only, each change on main plus the changes ahead of it, and each that passed is merged in order (#840). A change that fails is left out; those behind it are tested again. Typed alone while it is on, `/trample` shows the line and every test slot on both machines.
 _Avoid_: merge queue, batch merge
 
+**Power Test**:
+How every change is planned, tested and shown to the owner, so that they can see a test looked for the right thing without reading the code (#885). On unless the owner turned it off; while it is on, nothing is built or goes in with something missing.
+_Avoid_: the gate, "power-test" with a hyphen in words for the owner
+
+**List**:
+What one change promises, in Power Test: its lines, the tests that cover them, what proves each, and what must be downloaded. The owner says yes to it before the building.
+_Avoid_: spec (a list belongs to one change), checklist
+
+**Line**:
+One promise of a List: what the owner should see when the change works, and how it could look true and still be broken. After a run it is a yes, a no or not checked. Trample's line is another thing: pull requests that wait.
+_Avoid_: requirement, acceptance criterion
+
+**Let in**:
+Said of a Line that was not checked and that the owner, in their window, allows all the same: after three tries, or because it can only be seen after the merge. A no is never let in.
+_Avoid_: waived, skipped
+
+**Questioner**, **Answerer**, **Tester**:
+Three of Power Test's agents: the first asks of each Line how it could fool us, the second answers from the code and makes the Line clearer, the third makes the List's tests and sees each fail, and builds nothing.
+_Avoid_: reviewer (who looks at the finished change)
+
 **Main quest**:
 The Road as the status board draws it: the current Milestone, its Paths and Barriers, and the current objective.
 

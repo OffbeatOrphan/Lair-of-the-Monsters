@@ -1,0 +1,26 @@
+2026-12-11T23:54:08.123456789Z 
+2026-12-11T23:54:08.123456789Z ║  🔍 Searching for movie tt90000001
+2026-12-11T23:54:09.123456789Z [KAIJU-STEP] {"step":"indexer_page","ms":310,"ok":true,"t":"2026-12-11T23:54:09.120Z","source":"LampIndex","ref":"tt90000001","page":1,"dev":true}
+2026-12-11T23:54:09.123456789Z [KAIJU-STEP] {"step":"search","ms":640,"ok":true,"t":"2026-12-11T23:54:09.120Z","source":"LampIndex","ref":"tt90000001","way":"id:imdb","count":12,"kept":9,"results":[{"name":"The.Quiet.Lamp.2031.1080p.WEB-DL.H264-NOBODY","size":4000000000,"flow":2026-12-11T23:54:09.123456789Z "sure","why":"the name and year fit"}],"dev":true}
+2026-12-11T23:54:10.123456789Z [KAIJU-STEP] {"step":"list_filter","ms":8,"ok":true,"t":"2026-12-11T23:54:10.120Z","ref":"tt90000001","results":12,"kept":9,"dev":true}
+2026-12-11T23:54:10.123456789Z [KAIJU-STEP] {"step":"list_sort","ms":3,"ok":true,"t":"2026-12-11T23:54:10.120Z","ref":"tt90000001","dev":true}
+2026-12-11T23:54:10.123456789Z [KAIJU-STEP] {"step":"list_build","ms":20,"ok":true,"t":"2026-12-11T23:54:10.120Z","ref":"tt90000001","streams":10,"dev":true}
+2026-12-11T23:54:10.123456789Z [KAIJU-STEP] {"step":"list","ms":1800,"ok":true,"t":"2026-12-11T23:54:10.120Z","ref":"tt90000001","cache":"miss","streams":10,"dev":true}
+2026-12-11T23:54:12.123456789Z [KAIJU-STEP] {"step":"play_check","ms":210,"ok":true,"t":"2026-12-11T23:54:12.120Z","source":"LampIndex","ref":"tt90000001","title":"The.Quiet.Lamp.2031.1080p.WEB-DL.H264-NOBODY","status":"healthy","conns":2,"conns_cap":12,"dev":true}
+2026-12-11T23:54:18.123456789Z [KAIJU-STEP] {"step":"import_wait","ms":4100,"ok":true,"t":"2026-12-11T23:54:18.120Z","source":"LampIndex","ref":"tt90000001","title":"The.Quiet.Lamp.2031.1080p.WEB-DL.H264-NOBODY","includes_upload":true,"job":"1","dev":true}
+2026-12-11T23:54:19.123456789Z [KAIJU-STEP] {"step":"first_byte","ms":18,"ok":true,"t":"2026-12-11T23:54:19.120Z","source":"LampIndex","ref":"tt90000001","title":"The.Quiet.Lamp.2031.1080p.WEB-DL.H264-NOBODY","job":"1","dev":true}
+2026-12-11T23:54:19.123456789Z [KAIJU-STEP] {"step":"played","ms":0,"ok":true,"t":"2026-12-11T23:54:19.120Z","source":"LampIndex","title":"The.Quiet.Lamp.2031.1080p.WEB-DL.H264-NOBODY","flow":"sure","video":"The.Quiet.Lamp.2031.1080p.WEB-DL.H264-NOBODY.mkv","dev":true}
+2026-12-11T23:54:19.123456789Z [KAIJU-STEP] {"step":"stream_end","ms":11,"ok":true,"t":"2026-12-11T23:54:19.120Z","why":"done","bytes":65536,"video":"The.Quiet.Lamp.2031.1080p.WEB-DL.H264-NOBODY.mkv","dev":true}
+2026-12-11T23:59:50.123456789Z 
+2026-12-11T23:59:50.123456789Z ║  🔍 Searching for movie tt90000002
+2026-12-11T23:59:51.123456789Z [KAIJU-STEP] {"step":"indexer_page","ms":310,"ok":true,"t":"2026-12-11T23:59:51.120Z","source":"LampIndex","ref":"tt90000002","page":1,"dev":true}
+2026-12-11T23:59:51.123456789Z [KAIJU-STEP] {"step":"search","ms":640,"ok":true,"t":"2026-12-11T23:59:51.120Z","source":"LampIndex","ref":"tt90000002","way":"id:imdb","count":12,"kept":9,"results":[{"name":"The.Last.Bell.2032.2160p.WEB-DL.H265-NOBODY","size":4000000000,"flow":"sure","why":"the name 2026-12-11T23:59:51.123456789Z and year fit"},{"name":"The.Last.Bell.2032.Žluť.1080p-NOBODY","size":4000000000,"flow":"sure","why":"the name and year fit"}],"dev":true}
+2026-12-11T23:59:52.123456789Z [KAIJU-STEP] {"step":"list_filter","ms":8,"ok":true,"t":"2026-12-11T23:59:52.120Z","ref":"tt90000002","results":12,"kept":9,"dev":true}
+2026-12-11T23:59:52.123456789Z [KAIJU-STEP] {"step":"list_sort","ms":3,"ok":true,"t":"2026-12-11T23:59:52.120Z","ref":"tt90000002","dev":true}
+2026-12-11T23:59:52.123456789Z [KAIJU-STEP] {"step":"list_build","ms":20,"ok":true,"t":"2026-12-11T23:59:52.120Z","ref":"tt90000002","streams":10,"dev":true}
+2026-12-11T23:59:52.123456789Z [KAIJU-STEP] {"step":"list","ms":1800,"ok":true,"t":"2026-12-11T23:59:52.120Z","ref":"tt90000002","cache":"miss","streams":10,"dev":true}
+2026-12-11T23:59:55.123456789Z [KAIJU-STEP] {"step":"play_check","ms":210,"ok":true,"t":"2026-12-11T23:59:55.120Z","source":"LampIndex","ref":"tt90000002","title":"The.Last.Bell.2032.2160p.WEB-DL.H265-NOBODY","status":"healthy","conns":2,"conns_cap":12,"dev":true}
+2026-12-12T00:00:03.123456789Z [KAIJU-STEP] {"step":"import_wait","ms":4100,"ok":true,"t":"2026-12-12T00:00:03.120Z","source":"LampIndex","ref":"tt90000002","title":"The.Last.Bell.2032.2160p.WEB-DL.H265-NOBODY","includes_upload":true,"job":"1","dev":true}
+2026-12-12T00:00:04.123456789Z [KAIJU-STEP] {"step":"first_byte","ms":18,"ok":true,"t":"2026-12-12T00:00:04.120Z","source":"LampIndex","ref":"tt90000002","title":"The.Last.Bell.2032.2160p.WEB-DL.H265-NOBODY","job":"1","dev":true}
+2026-12-12T00:00:04.123456789Z [KAIJU-STEP] {"step":"played","ms":0,"ok":true,"t":"2026-12-12T00:00:04.120Z","source":"LampIndex","title":"The.Last.Bell.2032.2160p.WEB-DL.H265-NOBODY","flow":"sure","video":"The.Last.Bell.2032.2160p.WEB-DL.H265-NOBODY.mkv","dev":true}
+2026-12-12T00:00:04.123456789Z [KAIJU-STEP] {"step":"stream_end","ms":11,"ok":true,"t":"2026-12-12T00:00:04.120Z","why":"done","bytes":65536,"video":"The.Last.Bell.2032.2160p.WEB-DL.H265-NOBODY.mkv","dev":true}

@@ -18,6 +18,7 @@ import guard
 import lookout
 import versionfile
 from test_apppush import OLD, TOOL, PushCase
+from test_kf_merge import switch_off
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 APP = apppush.APP
@@ -38,6 +39,7 @@ class AppGuardCase(PushCase):
         patch.start()
         self.addCleanup(patch.stop)
         apppush.install(self.app)
+        switch_off(os.environ['HOME'])  # Power Test's own refusals of a merge are test_powertest.py's
         os.makedirs(f'{self.top}/bin')
         with open(f'{self.top}/bin/gh', 'w') as f:
             f.write('#!/bin/sh\nexit 1\n')  # mainguard.py asks it; GitHub does not answer

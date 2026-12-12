@@ -68,7 +68,8 @@ class AskCase(GuardCase):
         self.shown = os.path.join(self.home, 'shown')
         self.standin('herdr', HERDR, os.path.join(self.home, '.local', 'bin'))  # the owner's herdr
         self.standin('notify-send', f'printf "%s\\n" "$@" >> "{self.shown}.notice"\necho 7\na=$(cat "{self.home}/notice")\n'
-                                    f'[ "$a" = wait ] && exec sleep 30\n[ "$a" = open ] && echo open\nexit 0')
+                                    f'[ "$a" = wait ] && exec sleep 30\n[ "$a" = open ] && echo open\n'
+                                    f'[ "$a" = broken ] && {{ echo "this desktop shows no notices" >&2; exit 1; }}\nexit 0')
         self.standin('zenity', f'printf "%s\\n" "$@" >> "{self.shown}"\nif [ "$1" = --entry ]; then cat "{self.home}/words"; exit 0; fi\n'
                                f'a=$(cat "{self.home}/answer")\n[ "$a" = suggest ] && {{ echo "Suggest another way…"; exit 1; }}\nexit "$a"')
         self.standin('gdbus', f'printf "%s\\n" "$@" >> "{self.home}/closed"')
@@ -466,6 +467,14 @@ class WindowTest(AskCase):
             'nothing through.')))
         for tool in ('herdr', 'kf-', 'zenity', 'systemd', 'session', 'pane', 'hook'):
             self.assertNotIn(tool, text)
+
+    def test_a_notice_that_cannot_be_shown_is_written_down_with_its_reason(self):
+        self.owner('broken', '0')
+        self.window()
+        self.assertEqual((self.allows(), self.events()[-1]), ([], 'not shown'))
+        with open(ownerallow.LOG) as f:
+            self.assertIn('this desktop shows no notices', f.read())
+        self.assertEqual(self.requests(), [])
 
     def test_allow_lets_the_exact_command_through_for_that_session_and_tells_the_agent(self):
         self.assertEqual(self.window(), 0)

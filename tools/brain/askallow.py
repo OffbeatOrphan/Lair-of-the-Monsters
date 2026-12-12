@@ -349,7 +349,12 @@ def window(request_id):
     short = ' '.join(request['command'].split())
     short = short if len(short) <= 80 else short[:77] + '...'
     try:
-        answer, words = question(request) if notice(request) else ('no answer', '')
+        try:
+            clicked = notice(request)
+        except OSError as e:
+            ownerallow.log('not shown', why=e.strerror, **about)
+            return 1
+        answer, words = question(request) if clicked else ('no answer', '')
         if answer == 'allow':
             allow, holding = ownerallow.grant(request)
             with holding:  # held open: the guard believes the Allow only while this process holds it
@@ -384,17 +389,17 @@ def shown(request):
 
 
 def notice(request):
-    """The notification on the Dell's screen: whether the owner clicked it within NOTICE_SECONDS."""
+    """The notification on the Dell's screen: whether the owner clicked it within NOTICE_SECONDS. OSError with the reason when it can't be shown."""
     name = request['name'] or 'An agent'
     reason = request['reason'] if len(request['reason']) <= 160 else request['reason'][:157] + '...'
     try:
-        p = subprocess.Popen([NOTIFY, '-I', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'powerswitch.py'), 'notice', '--print-id',
-                              '--action=open=Open', 'An agent asks to run a command', f'{name}: {reason}\nClick to see it and answer.'],
-                             stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL, text=True)
-    except OSError:
-        return False
+        p = subprocess.Popen([NOTIFY, '-I', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'powerswitch.py'), 'notice',
+                              'An agent asks to run a command', f'{name}: {reason}\nClick to see it and answer.'],
+                             stdout=subprocess.PIPE, stderr=subprocess.PIPE, stdin=subprocess.DEVNULL, text=True)
+    except OSError as e:
+        raise OSError(e.errno, f'the notice could not be started: {e.strerror}') from e
     try:
-        out, _ = p.communicate(timeout=NOTICE_SECONDS)
+        out, err = p.communicate(timeout=NOTICE_SECONDS)
     except subprocess.TimeoutExpired:
         p.kill()
         out, _ = p.communicate()
@@ -404,6 +409,8 @@ def notice(request):
                             '/org/freedesktop/Notifications', '--method', 'org.freedesktop.Notifications.CloseNotification', shown],
                            capture_output=True, timeout=10, stdin=subprocess.DEVNULL, check=False)
         return False
+    if p.returncode:
+        raise OSError(p.returncode, f"the notice ended with {p.returncode}: {(err.strip().splitlines() or ['no reason given'])[-1]}")
     return 'open' in out.split()[1:]
 
 

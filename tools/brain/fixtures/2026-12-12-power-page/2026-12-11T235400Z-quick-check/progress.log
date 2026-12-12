@@ -1,0 +1,21 @@
+23:54:00 [0/?] quick check started
+23:54:00 [0/?] The everyday Codename: Kaiju (codename-kaiju-1) stopped for the check (--stop-everyday-kaijuflow); it is started again when the check ends.
+23:54:00 [0/2] titles: 0 of 2 done
+23:54:00 [0/2] > reset
+23:54:06 [0/2] reset kaijuflow: restored from template
+23:54:06 [0/2] reset kaijuflow: up
+23:54:08 [0/2] > list: The Quiet Lamp
+23:54:11 [0/2] > Browse pause: The Quiet Lamp
+23:54:16 [0/2] > press of Best: The Quiet Lamp
+23:54:20 [0/2] > log wait: The Quiet Lamp
+23:54:20 [1/2] The Quiet Lamp: video list 1.8 s start 2.9 s
+23:54:20 [1/2] titles: 1 of 2 done
+23:59:50 [1/2] > list: The Last Bell
+23:59:53 [1/2] > Browse pause: The Last Bell
+23:59:58 [1/2] > press of Best: The Last Bell
+00:00:05 [1/2] > log wait: The Last Bell
+00:00:05 [2/2] The Last Bell: video list 1.8 s start 5.8 s
+00:00:05 [2/2] titles: 2 of 2 done
+00:00:08 [2/2] > the ending: report, Diagnosis
+00:00:09 [2/2] ended: pass, exit 0: Pass: 0 fails in 2 titles (2 gave the right video, 0 had nothing to show).
+00:00:09 [2/2] The everyday Codename: Kaiju was started again (codename-kaiju-1).

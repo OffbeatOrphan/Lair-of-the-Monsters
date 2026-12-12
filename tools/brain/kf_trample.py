@@ -252,8 +252,7 @@ def stack(base, prs, folder):
         if subprocess.run(['git', 'merge-base', '--is-ancestor', head, base], capture_output=True).returncode == 0:
             out[pr] = 'main already holds its newest commit'
             continue
-        text = f"Merge pull request #{pr} from {answer['headRefName']}\n\n{answer['title']}"
-        done = subprocess.run(['git', 'merge', '-q', '--no-ff', '-m', text, head], cwd=folder, capture_output=True, text=True, errors='replace')
+        done = subprocess.run(['git', 'merge', '-q', '--no-ff', '-m', kf_merge.merge_text(pr, answer), head], cwd=folder, capture_output=True, text=True, errors='replace')
         if done.returncode:
             subprocess.run(['git', 'merge', '--abort'], cwd=folder, capture_output=True)
             out[pr] = (f'it does not merge with main and the changes ahead of it: {(done.stdout + done.stderr).strip()}\n'

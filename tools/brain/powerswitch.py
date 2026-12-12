@@ -378,7 +378,7 @@ def shown(asked):
     except subprocess.TimeoutExpired:
         return nobody('the window was left open')
     except OSError as e:
-        return {'answer': 'failed', 'why': f'the window did not come ({e.strerror}: {e.filename})'}
+        return {'answer': 'failed', 'why': f'the window did not come ({e.strerror}{f': {e.filename}' if e.filename else ''})'}
     if done.returncode == 0:
         return {'answer': 'yes', 'why': ''}
     if done.returncode == 1:
@@ -394,8 +394,7 @@ def nobody(why):
 
 def notice(summary, about):
     """The notice on the owner's screen: whether they clicked it within NOTICE_SECONDS."""
-    with subprocess.Popen([NOTIFY, '-I', os.path.abspath(__file__), 'notice', '--print-id', '--action=open=Open',
-                           f'Power Test: {summary}', f'{about}\nClick to see it and answer.'],
+    with subprocess.Popen([NOTIFY, '-I', os.path.abspath(__file__), 'notice', f'Power Test: {summary}', f'{about}\nClick to see it and answer.'],
                           stdout=subprocess.PIPE, stderr=subprocess.PIPE, stdin=subprocess.DEVNULL, text=True) as p:
         try:
             out, err = p.communicate(timeout=NOTICE_SECONDS)
@@ -428,6 +427,8 @@ def show(summary, body):
                                              {'urgency': GLib.Variant('y', 2)}, 0))
     mine += bus.call_sync(name, path, name, 'Notify', asked, GLib.VariantType('(u)'), Gio.DBusCallFlags.NONE, -1, None).unpack()
     print(*mine, flush=True)
+    # ended, or begun anew, the desktop gives its numbers out again: a click on ours would be another notice's
+    Gio.bus_watch_name_on_connection(bus, name, Gio.BusNameWatcherFlags.NONE, None, lambda *_: loop.quit())
     loop.run()
     return 0
 

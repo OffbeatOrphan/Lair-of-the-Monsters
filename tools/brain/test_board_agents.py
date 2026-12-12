@@ -17,6 +17,7 @@ import board_agents as ba
 import board_now
 import kf_agent_record as rec
 import kf_wait_agent as kw
+from test_kf_merge import switch_off
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 
@@ -60,6 +61,7 @@ class KfAgentRecord(unittest.TestCase):
     def setUp(self):
         self.dir = tempfile.TemporaryDirectory()
         self.home = self.dir.name
+        switch_off(self.home)  # a builder's list and yes, which Power Test asks for while it is on: test_powertest.py
         self.bin = os.path.join(self.home, 'bin')
         os.makedirs(self.bin)
         herdr = os.path.join(self.bin, 'herdr')
@@ -85,7 +87,7 @@ class KfAgentRecord(unittest.TestCase):
         self.assertEqual(done.returncode, 0, done.stderr)
         self.assertIn('build-812 is working in pane p3', done.stdout)
         self.assertEqual(rec.read(self.notes, 'build-812'), {
-            'name': 'build-812', 'ticket': 812, 'report': os.path.join(self.notes, 'build-800', 'report-812.md'),
+            'name': 'build-812', 'job': 'build', 'ticket': 812, 'report': os.path.join(self.notes, 'build-800', 'report-812.md'),
             'cwd': os.path.realpath(self.wt), **{k: rec.read(self.notes, 'build-812')[k] for k in ('started', 'commit', 'lead')}})
         with open(os.path.join(self.notes, 'agents', '.gitignore')) as f:
             self.assertEqual(f.read(), '*\n')  # live state, never committed to the notes
@@ -98,11 +100,11 @@ class KfAgentRecord(unittest.TestCase):
         self.assertEqual((got['ticket'], got['report']), (831, '/elsewhere/review.md'))
 
     def test_the_job_sets_the_effort(self):
-        for job, effort in (('build', 'high'), ('fix', 'high'), ('review', 'high'), ('audit', 'high'), ('talk', 'high'),
+        for job, effort in (('build', 'high'), ('fix', 'high'), ('test', 'high'), ('review', 'high'), ('audit', 'high'), ('talk', 'high'),
                             ('read', 'medium'), ('other', 'medium')):
             with self.subTest(job):
                 self.assertEqual(self.started_on('--job', job), ['opus', '--effort', effort])
-        self.assertEqual(self.started_on('--effort', 'max'), ['opus', '--effort', 'max'])
+        self.assertEqual(self.started_on('--effort', 'max', '--job', 'other'), ['opus', '--effort', 'max'])
         self.assertEqual(self.started_on('--effort', 'max', '--job', 'audit'), ['opus', '--effort', 'max'])
 
     def started_on(self, *job):
@@ -136,7 +138,7 @@ class KfAgentRecord(unittest.TestCase):
 
     def test_every_other_agent_starts_with_every_tool(self):
         for job in ('--job', 'review'), ('--job', 'audit'), ('--job', 'talk'), ('--job', 'read'), ('--job', 'other'), \
-                ('--model', 'sonnet', '--effort', 'medium'):  # the last: the status board's fixing agent
+                ('--job', 'test'), ('--job', 'other', '--model', 'sonnet', '--effort', 'medium'):  # the last: the status board's fixing agent
             with self.subTest(job):
                 self.assertEqual(self.claude_args(*job)[4:], ['--dangerously-skip-permissions'])
 
@@ -145,7 +147,7 @@ class KfAgentRecord(unittest.TestCase):
             with self.subTest(job):
                 done = self.kf_agent('look-812', '--cwd', self.wt, 'Look.', job=job)
                 self.assertEqual(done.returncode, 1)
-                self.assertIn('--job build|fix|review|audit|talk (Opus high) or read|other (Opus medium)', done.stderr)
+                self.assertIn('--job build|fix|test|review|audit|talk (Opus high) or read|other (Opus medium)', done.stderr)
                 self.assertFalse(os.path.exists(os.path.join(self.home, 'herdr.log')))
 
     def test_watch_names_the_report(self):

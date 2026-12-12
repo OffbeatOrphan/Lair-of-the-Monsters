@@ -13,7 +13,7 @@ but the upstream guard and `npm run check:brain` read (ONLY_THE_RULES_CHECK_READ
     PR #12 MERGED at b025f27: ...        exit 0
     PR #12 NOT MERGED: ...               exit 1: a test failed, something changed after its tests (the pull request, main or
                                          the tested files), it clashes with main, is a draft, is not for main, or needs a
-                                         quick check first (needscheck.py)
+                                         quick check first (needscheck.py), or something of Power Test's is missing
     PR #12 WAITING TO MERGE: ...         exit 3: trample is on, so it joined trample's line (kf_trample.py)
     PR #12 NOT MERGED: cannot tell ...   exit 2: GitHub or git did not answer, or the repo is public (main has its lock there:
                                          prwatch.py and `gh pr merge`)
@@ -37,6 +37,7 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)  # python3 -I leaves it off sys.path
+import common  # noqa: E402
 import kf_results  # noqa: E402
 import needscheck  # noqa: E402
 import prwatch  # noqa: E402
@@ -84,7 +85,7 @@ def main_now():
 def ready(pr):
     """GitHub's answer about a pull request that may be tested."""
     if ask('repo', 'view', '--json', 'isPrivate')['isPrivate'] is not True:
-        raise CannotTell(f'the repo is public, so main has its lock on GitHub: wait for GREEN (prwatch.py {pr}), then gh pr merge {pr} --merge')
+        raise CannotTell(f'the repo is public, so main has its lock on GitHub: wait for GREEN (prwatch.py {pr}), then gh pr merge {pr} --merge --match-head-commit <that commit, whole>')
     answer = ask('pr', 'view', str(pr), '--json', FIELDS)
     if answer['state'] != 'OPEN':
         raise NotMerged(f"it is {answer['state'].lower()}, not open")
@@ -95,7 +96,23 @@ def ready(pr):
     why = needscheck.needs(pr, answer['headRefOid'], prwatch.gh)
     if why:
         raise NotMerged(f'it needs a quick check first at {answer["headRefOid"][:7]}: {why}')
-    return answer
+    return {**answer, 'mark': power_test(pr, answer['headRefOid'])}
+
+
+def power_test(pr, sha):
+    """Stops a pull request that Power Test (#885) does not let in at `sha`; else its mark ("without Power Test") or ''."""
+    if not common.power_test_on():
+        return ''
+    import powergate  # only now: broken, it stops nothing while Power Test is off
+    got = powergate.pull_request(pr, sha)
+    if got.code:
+        raise (CannotTell if got.code == 2 else NotMerged)(got.words)
+    return got.mark
+
+
+def merge_text(pr, answer):
+    """The merge commit's message. Power Test's mark stands in it for good."""
+    return f"Merge pull request #{pr} from {answer['headRefName']}\n\n{answer['title']}" + (f"\n\n{answer['mark']}" if answer['mark'] else '')
 
 
 def remove(folder):
@@ -112,8 +129,7 @@ def merged(pr, answer, base, folder):
     git('worktree', 'add', '-q', '--detach', folder, base)
     if subprocess.run(['git', 'merge-base', '--is-ancestor', head, base], capture_output=True).returncode == 0:
         raise NotMerged('main already holds its newest commit')
-    text = f"Merge pull request #{pr} from {answer['headRefName']}\n\n{answer['title']}"
-    done = subprocess.run(['git', 'merge', '-q', '--no-ff', '-m', text, head], cwd=folder, capture_output=True, text=True, errors='replace')
+    done = subprocess.run(['git', 'merge', '-q', '--no-ff', '-m', merge_text(pr, answer), head], cwd=folder, capture_output=True, text=True, errors='replace')
     if done.returncode:
         raise NotMerged(f'it does not merge with main: {(done.stdout + done.stderr).strip()}\nMerge main into its branch, fix the clash and push.')
     return git('rev-parse', 'HEAD', cwd=folder)
@@ -156,7 +172,7 @@ def failed(test, commit, folder, pr):
 
 
 def merge(pr):
-    """Tests and merges: (the commit now on main, the tests it passed)."""
+    """Tests and merges: (the commit now on main, the tests it passed, Power Test's mark or '')."""
     answer, base = ready(pr), main_now()
     os.environ['KF_RUN_LABEL'] = f'merging #{pr}'  # its test runs' label, and its kept answers' in the log
     home = os.path.join(os.path.dirname(os.path.dirname(git('rev-parse', '--path-format=absolute', '--git-common-dir'))), 'KF-merge')
@@ -185,7 +201,7 @@ def merge(pr):
             raise NotMerged('main changed after the tests; run kf-merge again')
         # No force: git refuses it when main moved in this very moment.
         git('push', '-q', 'origin', f'{commit}:{MAIN}')
-        return commit, tests
+        return commit, tests, answer['mark']
     finally:
         for folder in folders.values():
             remove(folder)
@@ -220,8 +236,8 @@ def held():
 def merged_words(pr):
     """Tests and merges `pr` the usual way: (exit code, words)."""
     def work():
-        commit, tests = merge(pr)
-        return 0, f"PR #{pr} MERGED at {commit[:7]}: {', '.join(f'npm run {t}' for t in tests)} passed on that commit"
+        commit, tests, mark = merge(pr)
+        return 0, f"PR #{pr} MERGED at {commit[:7]}: {', '.join(f'npm run {t}' for t in tests)} passed on that commit{f' ({mark})' if mark else ''}"
     return answered(pr, work)
 
 
