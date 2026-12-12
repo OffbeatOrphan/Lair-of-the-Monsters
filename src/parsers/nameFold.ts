@@ -1,8 +1,8 @@
 /**
- * A name's plain spellings (#777; GLOSSARY: Plain spellings): how the strict rule (`strictMatch`, ./searchFlow.ts) reads
+ * A name's plain spellings: how the strict rule (`strictMatch`, ./searchFlow.ts) reads
  * a release name and a title's name alike, so that a release written in plain letters, with accents, or mis-decoded
- * still names its title. It is a copy of the checks' (`namefold`, #776), the same in behavior, and the checks' judge
- * shares it on the owner's decision (ADR 0015). What holds the two together: both give every name of
+ * still names its title. The checks that judge what was played have a copy of it (`namefold`), the same in behavior.
+ * What holds the two together: both give every name of
  * tests/fixtures/name-spellings/spellings.json the spellings listed there, the checks' test compares this file's LATIN
  * and CP1252 tables with its own, and both answer every row of tests/fixtures/name-spellings/table.tsv. A name the list
  * does not try can still differ, as can letters one runtime's Unicode knows and the other's does not: change both
@@ -31,7 +31,7 @@ const LETTERS: Readonly<Record<string, string>> = {
 };
 /** German letters as a German release spells them without the dots: Einzelgänger as Einzelgaenger. */
 const UMLAUTS: Readonly<Record<string, string>> = { 'ä': 'ae', 'ö': 'oe', 'ü': 'ue', 'Ä': 'Ae', 'Ö': 'Oe', 'Ü': 'Ue' };
-/** Danish and Norwegian letters as their releases also spell them (#777): Bølgen as Boelgen, Små as Smaa. */
+/** Danish and Norwegian letters as their releases also spell them: Bølgen as Boelgen, Små as Smaa. */
 const NORDIC: Readonly<Record<string, string>> = { 'ø': 'oe', 'Ø': 'Oe', 'å': 'aa', 'Å': 'Aa' };
 
 const utf8 = new TextDecoder('utf-8', { fatal: true });
@@ -82,7 +82,7 @@ function misread(name: string, cp1252: boolean): string {
 }
 
 /** Whether a letter of the name, mis-decoded and made plain, holds a space it does not hold as it is (`ø` read as `Ã¸`
- *  is `a `): that spelling cuts a word in two (`Bølgen` as `ba lgen`), and the owner decided it is none (#777). */
+ *  is `a `): that spelling cuts a word in two (`Bølgen` as `ba lgen`), so it is none. */
 function splits(name: string, cp1252: boolean): boolean {
   return [...name].some(c => c.codePointAt(0)! > 0x7f && fold(misread(c, cp1252)).includes(' ') && !fold(c).includes(' '));
 }

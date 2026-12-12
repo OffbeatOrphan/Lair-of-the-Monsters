@@ -1,4 +1,4 @@
-// Odd names suite (#746): the name lookup's two settings, through a Player's list and a press of Pulse Hunt, in the
+// Odd names suite: the name lookup's two settings, through a Player's list and a press of Pulse Hunt, in the
 // play-time world (parity/play-time-world.mjs). An odd name is an ID search's find whose name fits none of the
 // title's names; the fake TVDB (with its key set) is the lookup's one service. The Playback setting
 // `play.oddNamesLookedUp`: before the list (the default) or at play.

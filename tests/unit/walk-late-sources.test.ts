@@ -105,7 +105,7 @@ test('a late copy joining a Release whose grab failed otherwise does not grab it
   assert.deepEqual(kinds(walk.on({ type: 'closed' })), ['settleNone ran-out']);
 });
 
-// The check found a hole in one indexer's NZB (#872): that Source is marked dead already, `left` names the indexers whose
+// The check found a hole in one indexer's NZB: that Source is marked dead already, `left` names the indexers whose
 // Sources of the Release are not.
 test('a Release whose NZB has a hole on one indexer is grabbed again for another, and keeps its place', () => {
   const { walk } = walkOver(['sure', 'sure'], 2);

@@ -45,7 +45,7 @@ export interface TryResult {
    *  place for a backup indexer's Source, asked once every sure Source failed, which that list does not hold. */
   played?: { title: string; indexer?: string; place?: number };
   /** Sources above it the hunt skipped: their grab failed, their Health check did not pass, AltMount refused them, or
-   *  the hunt passed them by (their indexer refused a grab, or it put them last as clearly too short, #745). A maybe it
+   *  the hunt passed them by (their indexer refused a grab, or it put them last as clearly too short). A maybe it
    *  played after, or an opted-out indexer's Source, is not skipped. */
   skipped?: number;
   /** Title to video, for a showing that played. */

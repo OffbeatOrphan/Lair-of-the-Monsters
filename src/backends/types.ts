@@ -43,7 +43,7 @@ export interface PrepareOptions {
   isCancelled?: () => boolean;
   /** The Walk's: stops its other checks for an Unscramble retry; returns the function that starts them again. */
   stopChecks?: () => () => void;
-  /** The hunt's (#745): whether a Source whose video runs `length` seconds goes last (walk.ts). Asked when Unscramble has
+  /** The hunt's: whether a Source whose video runs `length` seconds goes last (walk.ts). Asked when Unscramble has
    *  put a Scrambled RAR set in order and its length was read: true gives the Source back, nothing uploaded
    *  (GoesLastError). */
   goesLast?: (length: number) => boolean;
@@ -106,7 +106,7 @@ export interface Backend {
   status(settings?: Record<string, unknown>): Promise<BackendStatus>;
 }
 
-/** A Scrambled RAR set whose length, read after Unscramble, is clearly too short (#745): nothing was uploaded, and the
+/** A Scrambled RAR set whose length, read after Unscramble, is clearly too short: nothing was uploaded, and the
  *  hunt puts it last. Not a Source failure: it is never marked dead. */
 export class GoesLastError extends Error {
   constructor(readonly length: number) {

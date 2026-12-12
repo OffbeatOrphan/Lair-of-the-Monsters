@@ -1,9 +1,9 @@
-// A long test (#798): a long film read at TV speed, with pauses longer than the upstream timeout, is never cut off (#770's
-// grilling). The full-scale twin of the first test in tests/unit/video-proxy-reconnects.test.ts: nothing scaled down
+// A long test: a long film read at TV speed, with pauses longer than the upstream timeout, is never cut
+// off. The full-scale twin of the first test in tests/unit/video-proxy-reconnects.test.ts: nothing scaled down
 // here. The proxy's own numbers (the 30 s quiet timeout, the 128 MB buffer, the reconnect limit of 30) and a TV reading
-// 1 MiB a second, as the TV did when its film was cut off (diagnosis 2026-12-08: 0.9 to 1.0 MB/s), in refills of 64 MiB
+// 1 MiB a second, as the TV did when its film was cut off (0.9 to 1.0 MB/s), in refills of 64 MiB
 // with a pause after each, so it runs for the film's whole length: 2.5 hours, and the viewer pauses it 6 times, at random
-// points, for a random 30 s to 5 min each (set 2026-12-09, #798). Each run's pauses come from a seed it prints;
+// points, for a random 30 s to 5 min each. Each run's pauses come from a seed it prints;
 // LONG_FILM_SEED=<seed> plays the same ones again.
 // AltMount drops a link left quiet for 45 s (past the 30 s quiet timeout, short of the TV's 64 s pause), and Codename:
 // Kaiju finds the drop once it has sent what it holds ahead: about one reconnect per 250 MiB, some 36 in the film, and

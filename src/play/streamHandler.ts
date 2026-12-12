@@ -918,7 +918,7 @@ export async function handleStream(
     // This request's time is up before the next Source starts: start it, so it is warming while the
     // player follows the self-redirect, which resumes at this Source (ci).
     if (keep.timeUp() && !req.socket.destroyed) {
-      // An unsure odd name is not started before its lookup (#746): the resumed request looks it up first.
+      // An unsure odd name is not started before its lookup: the resumed request looks it up first.
       if (!isPreparing(candidate, play) && candidate.nameCheck !== 'unsure') {
         getOrCreateStream(candidate, play, { verbose, walk }).catch(() => {});
       }
@@ -927,7 +927,7 @@ export async function handleStream(
     }
 
     // An odd name still unsure is looked up before it is tried, however it is reached: the clicked entry, the walk
-    // down the list after it, the Play entry's fall-through (#746). Another title's is skipped, never grabbed.
+    // down the list after it, the Play entry's fall-through. Another title's is skipped, never grabbed.
     if (candidate.nameCheck === 'unsure' && play?.flow && play.imdbId) {
       const answer = await lookUpOdd(candidate.title, play.flow, play.imdbId, { capMs: TITLE_LOOKUP_CAP_MS });
       if (req.socket.destroyed) return;

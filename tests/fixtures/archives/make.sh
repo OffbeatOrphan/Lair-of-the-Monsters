@@ -38,7 +38,7 @@ head -c 300 /dev/urandom > "$work/Extras/[TrashEnthusiast] Rent-a-Girlfriend - N
 head -c 300 /dev/urandom > "$work/Extras/[TrashEnthusiast] Rent-a-Girlfriend - NCOP (BD Remux 1080p FLAC) [1BD7D6C4].mkv"
 head -c 1500 /dev/urandom > "$work/Show.S01E01.1080p.WEB.H264-GRP.mkv"
 for e in 1 2 3 4; do head -c 3000 /dev/urandom > "$work/Show.S01E0$e.2160p.WEB.H265-GRP.mkv"; done
-# A film's first bytes that give its length (#745): a Matroska head of 121.5 minutes (tests/integration/parity/fake-video.mjs)
+# A film's first bytes that give its length: a Matroska head of 121.5 minutes (tests/integration/parity/fake-video.mjs)
 node --input-type=module -e "import { mkvHead } from '$PWD/../../integration/parity/fake-video.mjs'; process.stdout.write(mkvHead(7290))" > "$work/Film.2026.1080p.BluRay.H264-GRP.mkv"
 for f in ./*.7z ./*.7z.0* ./*.zip ./*.rar ./*.r0?; do [ "$f" = ./encrypted-iv-like-files-info.7z ] || rm -f "$f"; done
 here=$PWD

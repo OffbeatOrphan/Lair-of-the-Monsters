@@ -35,15 +35,15 @@
  *   indexers' NZBs the grab fetched (releaseGrab.ts), but for a hole in that NZB (below).
  *   A Release is passed by for refusals only when every indexer that
  *   has it refused; one grab counts once against the 30, however many of its indexers it asked.
- * - A Source clearly too short (#745) goes last: its video, as the check read it, runs more than 5% under the title's
+ * - A Source clearly too short goes last: its video, as the check read it, runs more than 5% under the title's
  *   length on TMDB (`length`: the film's, or the episode's own) and another Source the hunt checked runs more than 5%
  *   longer than it. It leaves its place in the hunt to the next Source and is handed over only when nothing else can
- *   play: never marked dead for it (ADR 0004). Nothing waits for a length: a Source is judged on the lengths the hunt
+ *   play: never marked dead for it. Nothing waits for a length: a Source is judged on the lengths the hunt
  *   knows when it would be handed over, and plays at once when none known is more than 5% longer. A short Source left
  *   alone plays as any other does: the backup indexers are asked only once it has failed too.
  *   Copies within 5% of each other are the same cut and keep their order (TMDB's number may be wrong, or another
  *   cut's); a lone short Source plays; an unknown length, the Source's or TMDB's, never moves a Source down.
- * - A hole in one indexer's NZB (#872) is that Source's alone, marked dead before the Walk hears of it: the Release is
+ * - A hole in one indexer's NZB is that Source's alone, marked dead before the Walk hears of it: the Release is
  *   grabbed again, in its place, when another indexer's Source of it is `left` (one grab more of the 30).
  * - Dead marks: a grab the indexer says is gone (404, other 4xx, error payload 300) or bad, a check that blocks a
  *   Source, or a prepare that fails for the Source's own reason, marks it dead; a refused grab, a check that cannot
@@ -59,8 +59,8 @@ export const NZB_WAIT_MS = 15_000;
 /** About twice the deepest Walk measured (16 grabs, for one episode). */
 export const WALK_MAX_GRABS = 30;
 
-/** How far a video's length may fall short of the title's on TMDB, or of another Source's, before it is clearly short
- *  (#745): 5% (30 of 31 good films measured were at most 0.7% short; the short Mandalorian and Grogu file 7.94%). */
+/** How far a video's length may fall short of the title's on TMDB, or of another Source's, before it is clearly
+ *  short: 5% (30 of 31 good films measured were at most 0.7% short; the short Mandalorian and Grogu file 7.94%). */
 export const SHORT_BY = 0.05;
 
 /**
@@ -110,16 +110,16 @@ export type WalkEvent =
   /** The Source's NZB was asked for NZB_WAIT_MS ago: a ready Source below it waits no longer. */
   | { type: 'slow'; index: number }
   /** `sure`: Search Flow's extra proof made a maybe sure: it is handed over as a sure Source, in its list place.
-   *  `length`: its video's length in seconds as the check read it (#745); absent when it could not be read.
-   *  `left`: the check blocked this indexer's NZB alone (#872), its Source already marked dead: the indexers whose
+   *  `length`: its video's length in seconds as the check read it; absent when it could not be read.
+   *  `left`: the check blocked this indexer's NZB alone, its Source already marked dead: the indexers whose
    *  Sources of the Release are not. */
   | { type: 'checked'; index: number; verdict: 'healthy' | 'blocked' | 'error'; episodeOnly?: boolean; sure?: boolean; length?: number; left?: readonly string[] }
-  /** The name lookup at play gave an odd name for the title asked for, before its grab (#746): it is sure from now on,
+  /** The name lookup at play gave an odd name for the title asked for, before its grab: it is sure from now on,
    *  handed over as a sure Source in its list place, a healthy maybe waiting for it. */
   | { type: 'madeSure'; index: number }
   | { type: 'prepared'; index: number; videoPath: string }
   | { type: 'prepareFailed'; index: number; badSource: boolean }
-  /** The prepare gave the Source back (#745): its length, read after Unscramble (goesLast), is clearly too short. */
+  /** The prepare gave the Source back: its length, read after Unscramble (goesLast), is clearly too short. */
   | { type: 'tooShort'; index: number; length: number }
   /** Late Sources: `count` of them were put in the list at `at`, at or after the first Source not reached. */
   | { type: 'more'; at: number; count: number }
@@ -151,7 +151,7 @@ export type WalkDecision =
   | { type: 'backup'; index: number }
   /** No sure Source is left: ask the backup indexers. Their Sources come as `more`, then `closed`. */
   | { type: 'askBackups' }
-  /** A Source clearly too short goes last (#745): its length, and the longer Source checked beside it. */
+  /** A Source clearly too short goes last: its length, and the longer Source checked beside it. */
   | { type: 'last'; index: number; length: number; longer: { index: number; length: number } }
   /** A bad Source. `cause` says which mark: a gone grab, a blocked check (for this episode only, or the Source) or a prepare. */
   | { type: 'markDead'; index: number; cause: 'grab' | 'check' | 'check-episode' | 'prepare' };
@@ -177,7 +177,7 @@ export interface WalkOptions {
   isListedLast?: (index: number) => boolean;
   /** The title's backup indexers were not needed: asked once, when no sure Source is left. */
   backups?: boolean;
-  /** The title's length on TMDB in seconds (a film's, or the episode's own): a Source clearly shorter goes last (#745).
+  /** The title's length on TMDB in seconds (a film's, or the episode's own): a Source clearly shorter goes last.
    *  None: no length check. */
   length?: number;
 }
@@ -198,9 +198,9 @@ export interface WalkMember {
   again?: boolean;
   /** A maybe: read when the Walk reached it, dropped when the check proves it sure (it keeps its list place). */
   maybe?: boolean;
-  /** Its video's length in seconds, as its check read it (#745). */
+  /** Its video's length in seconds, as its check read it. */
   length?: number;
-  /** Clearly too short (#745): it goes last, handed over only when nothing else can play. */
+  /** Clearly too short: it goes last, handed over only when nothing else can play. */
   short?: boolean;
 }
 
@@ -329,7 +329,7 @@ export class Walk {
 
   /** Sources of the list above `index` the Walk skipped: it gave up on them (their grab failed, their check did not
    *  pass, the Backend refused them) or passed them by (remembered dead, every indexer that has them refused, or put
-   *  last as clearly too short, #745). A maybe it has not reached, or a healthy one it holds, is not skipped. */
+   *  last as clearly too short). A maybe it has not reached, or a healthy one it holds, is not skipped. */
   skippedAbove(index: number): number {
     let n = 0;
     for (let i = 0; i < index; i++) {
@@ -517,7 +517,7 @@ export class Walk {
   }
 
   /**
-   * Whether the Source at `index`, its video running `length` seconds, goes last (#745): asked by the prepare once a
+   * Whether the Source at `index`, its video running `length` seconds, goes last: asked by the prepare once a
    * Scrambled RAR set's length is read after Unscramble. True when it is clearly too short beside the Sources the hunt
    * checked and another Source can still play: the prepare then gives it back (`tooShort`).
    */

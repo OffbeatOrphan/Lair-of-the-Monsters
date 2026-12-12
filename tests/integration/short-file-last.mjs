@@ -1,4 +1,4 @@
-// Short file last suite (#745): a Source clearly too short goes last in the hunt, through a Player's list and a press
+// Short file last suite: a Source clearly too short goes last in the hunt, through a Player's list and a press
 // of the Play entry, in the play-time world (parity/play-time-world.mjs). The title's length is TMDB's (the fake TMDB's
 // captured replies for the proof films), the Sources' lengths their video's first bytes on the fake news server
 // (parity/fake-video.mjs), read by the Health check before it samples. The hunt's own rules (walk.ts) are tested in
@@ -66,7 +66,7 @@ function offerFilm(w, { imdbId, name, year }, specs) {
 }
 
 /** Run fn with every article of the Sources tagged `tags` answered `ms` late: their checks end after the others', whose
- *  lengths are then known. The hunt never waits for a length (#745 point 5): a test orders the checks so. */
+ *  lengths are then known. The hunt never waits for a length: a test orders the checks so. */
 async function checkedLate(w, tags, fn, ms = 300) {
   for (const tag of tags) w.news.slow(tag, ms);
   try { return await fn(); } finally { for (const tag of tags) w.news.slow(tag, 0); }
@@ -131,7 +131,7 @@ const goesLast = (lines, title) => lines.some(l => l.includes('goes last') && l.
 
 const scenarios = [
   {
-    // The Mandalorian and Grogu's case (2026-12-08), on Parasite (133 min on TMDB): the first Source runs 121.5 min,
+    // The Mandalorian and Grogu's case, on Parasite (133 min on TMDB): the first Source runs 121.5 min,
     // two other releases 133.1.
     name: 'a Source over 5% under TMDB, with a longer one checked beside it, goes last: the next one plays',
     run: w => withTmdb(w, async () => {
@@ -278,7 +278,7 @@ const scenarios = [
     }),
   },
   {
-    // #745 point 5: no extra wait. The short-looking first Source's check ends first, the others' lengths not yet known:
+    // No extra wait. The short-looking first Source's check ends first, the others' lengths not yet known:
     // it is judged on what is known then, and plays at once.
     name: 'a Source under TMDB whose check ends before the others know their lengths plays at once',
     run: w => withTmdb(w, async () => {
@@ -295,7 +295,7 @@ const scenarios = [
     }),
   },
   {
-    // #745 point 4: if nothing else plays, it plays. The longer Source fails at AltMount: the short one plays at once,
+    // If nothing else plays, it plays. The longer Source fails at AltMount: the short one plays at once,
     // the backup indexers not asked first.
     name: 'a short Source left alone plays without asking the backup indexers first',
     run: w => withTmdb(w, () => withIndexers(w, [{ entry: parity(w) }, { entry: w.second.entry, backup: true }], async () => {

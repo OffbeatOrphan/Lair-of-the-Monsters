@@ -47,7 +47,7 @@ function isPlainPiece(name: string): boolean {
 
 /**
  * Why the encrypted archive can't be streamed, or null when it can: AltMount v0.4.0 streamed stored 7z with an
- * encrypted header, taking the password from the NZB itself (ADR 0009, 2026-12-09). So a 7z passes on when its header
+ * encrypted header, taking the password from the NZB itself. So a 7z passes on when its header
  * was opened and its checksum matched with the password of the NZB's own metadata; the other rules still apply
  * (stored, a video). Every other encrypted archive was not seen to play.
  */

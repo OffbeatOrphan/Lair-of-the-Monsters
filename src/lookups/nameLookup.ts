@@ -1,5 +1,5 @@
 /**
- * The name lookup (#746): what TMDB and TVDB (Cinemeta when no key is set) say of an odd name, a name an ID search
+ * The name lookup: what TMDB and TVDB (Cinemeta when no key is set) say of an odd name, a name an ID search
  * found under a title that fits none of the title's names.
  *
  * - **another**: the name is exactly another title's main or original name (a film's year at most one off), and no
@@ -14,17 +14,16 @@ import { config } from '../config/index.js';
 import { getTvdbToken } from '../idResolver.js';
 import { oddNameQuery, type FlowTitle } from '../parsers/searchFlow.js';
 
-/** How long a title's list waits for its odd names' answers: the owner's 2 s (2026-12-09, on #746). An answer that comes
+/** How long a title's list waits for its odd names' answers: 2 s, so the list is never held up for long. An answer that comes
  *  later is kept for the title's next list. */
 export const TITLE_LOOKUP_CAP_MS = 2000;
 
-/** Once one service says a name is another title's, how long the lookup waits for the other: 1.8 s, as the owner set
- *  on 2026-12-09 (#746). When the first cannot tell, it waits up to the title's TITLE_LOOKUP_CAP_MS. With one service,
+/** Once one service says a name is another title's, how long the lookup waits for the other: 1.8 s, inside the
+ *  title's 2. When the first cannot tell, it waits up to the title's TITLE_LOOKUP_CAP_MS. With one service,
  *  its wait. */
 export const SERVICE_WAIT_MS = 1800;
 
-/** How long a service is left out (neither asked nor waited for) once it is down: a minute, as the owner set on
- *  2026-12-09 (#746). */
+/** How long a service is left out (neither asked nor waited for) once it is down: a minute. */
 export const SERVICE_DOWN_MS = 60_000;
 
 /** A service is down at once when a request fails; when it gives no answer in its wait this many times in a row. */
@@ -202,14 +201,14 @@ export const sharedNameLookup: NameLookup = { lookUp: query => theLookup().lookU
 let services: NameLookup | undefined;
 const theLookup = (): NameLookup => (services ??= serviceNameLookup());
 
-/** The lookup's waits and clock: the owner's numbers by default; a test may shorten them or move the clock. */
+/** The lookup's waits and clock: the numbers above by default; a test may shorten them or move the clock. */
 export interface LookupTiming { waitMs?: number; capMs?: number; downMs?: number; now?: () => number }
 
 /**
  * The real name lookup: TMDB and TVDB together, each when its key is set (`config.searchConfig`, read at each lookup);
  * Cinemeta, which needs no key, only when neither is. Each answer is remembered (a day), so a title's next list asks
  * nothing again; one that comes after the lookup stopped waiting is kept for then too. A failed request is not
- * remembered. The owner's rules (2026-12-09, on #746):
+ * remembered. The rules:
  * - The first service that gives the name for the title asked for settles it at once.
  * - When the first answer is "another", the other is waited for SERVICE_WAIT_MS; when it is "can't tell", up to the
  *   title's TITLE_LOOKUP_CAP_MS.

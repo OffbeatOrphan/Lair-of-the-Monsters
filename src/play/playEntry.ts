@@ -296,7 +296,7 @@ interface SourceRun {
   grabbedOf?: number;
   video?: StreamData;
   prepareError?: Error;
-  /** The name lookup in the hunt (#746): `lookedUp`, its odd name was looked up before its grab; `namedSure`, the lookup
+  /** The name lookup in the hunt: `lookedUp`, its odd name was looked up before its grab; `namedSure`, the lookup
    *  made it sure; `skipped`, its name is another title's, so it is never grabbed. */
   lookedUp?: boolean;
   namedSure?: boolean;
@@ -434,7 +434,7 @@ export async function playEntryFromCandidates(
           const proved = play.flow ? videoProof(list[index], result.videoName, play.flow) : undefined;
           if (proved) {
             Object.assign(list[index], { flow: proved.flow, flowWhy: proved.flowWhy, proof: proved.proof });
-            delete list[index].nameCheck; // an odd name proved so is sure from then on, not looked up again (#746)
+            delete list[index].nameCheck; // an odd name proved so is sure from then on, not looked up again
             console.log(`${tag} ✔️ #${index + 1} sure by extra proof: ${proved.flowWhy}`);
           }
           // A check whose pool was stopped (its Walk ended) was not answered: no verdict to log.
@@ -513,7 +513,7 @@ export async function playEntryFromCandidates(
       }
     };
 
-    // The name lookup in the hunt (#746): every odd name still unsure is looked up before its grab, in either setting
+    // The name lookup in the hunt: every odd name still unsure is looked up before its grab, in either setting
     // (at play its first lookup; before the list, an answer that came after the list's 2 s). Each lookup starts when the
     // hunt does, or when its Source joins it, and has its own TITLE_LOOKUP_CAP_MS. Another title's: skipped, never
     // grabbed and not marked dead; one a service gives for the title: sure from now on; else unsure, grabbed, last.

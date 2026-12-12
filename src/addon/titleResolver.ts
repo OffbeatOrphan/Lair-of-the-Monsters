@@ -45,7 +45,7 @@ export interface ResolvedTitleInfo {
   isAnime: boolean;
   /** Estimated runtime in seconds (from TMDB/TVDB/Cinemeta) for bitrate estimation */
   runtime?: number;
-  /** A film's length on TMDB in seconds, the one a Source clearly shorter goes last against (#745). None for a show:
+  /** A film's length on TMDB in seconds, the one a Source clearly shorter goes last against. None for a show:
    *  an episode's own comes while the search runs (`resolveEpisodeRuntimeFromTmdb`). */
   tmdbLength?: number;
   /** Episode name from TVDB (for remake/version detection via episode name cross-referencing) */
@@ -536,9 +536,9 @@ export async function resolveTitle(
   // A foreign title (TMDB's original language not English: a film or a show, TVDB's answer or none) is asked by TMDB's
   // original title and alternative titles from the start, and a show by TVDB's native name in Latin letters, within the
   // cap of 3 other names, the rest only Search Flow's proof. They take the place of the other names above, which become
-  // proof too; but a show TVDB knows keeps them in the places of the 3 its foreign names leave free (#852), in their
+  // proof too; but a show TVDB knows keeps them in the places of the 3 its foreign names leave free, in their
   // order: IMDb's name (Cinemeta's, when it differs from TVDB's) asked with the foreign names, TVDB's short names asked
-  // as before (#829). A film and a show TVDB gave no answer for keep none.
+  // as before. A film and a show TVDB gave no answer for keep none.
   let foreignAsked = false;
   if (!isAnime && title && tvdbIdHint === undefined && isForeign(tmdb?.original)) {
     const { asked, known } = rankForeignNames(title, tmdb!.original!.title, tmdb!.alternativeTitles ?? [], tvdbNativeTitle);

@@ -1,6 +1,6 @@
-// The name lookup's services (#746): TMDB and TVDB together, Cinemeta only when no key is set. Their replies here are
-// written in each service's layout from what the name-lookup trial of 2026-12-09 recorded of the real ones (the
-// owner's keys, the saved checks' odd names): names, years and IDs as the services gave them, nothing else. No real
+// The name lookup's services: TMDB and TVDB together, Cinemeta only when no key is set. Their replies here are
+// written in each service's layout from what a trial recorded of the real ones
+// (for odd names seen in real searches): names, years and IDs as the services gave them, nothing else. No real
 // reply of these search requests is captured: the trial kept the fields only. Any other request is refused.
 // Run: npm run test:unit
 import { test, after, beforeEach } from 'node:test';
@@ -199,7 +199,7 @@ test("a service that cannot place the title asked for never calls a name another
   assert.deepEqual(kept.map(r => [r.flow, r.nameCheck]), [['maybe', 'unsure']]);
 });
 
-// --------------------------------------------------------------------------- the owner's rules on two services (2026-12-09)
+// --------------------------------------------------------------------------- the rules on two services
 
 /** An odd name's query under Casualty (tt0096555), as the list asks it. */
 const casualtyQuery = (name: string): NameQuery => ({ name, kind: 'series', asked: { imdbId: 'tt0096555', names: ['Casualty'] } });

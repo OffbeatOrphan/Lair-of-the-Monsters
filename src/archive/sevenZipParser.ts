@@ -95,7 +95,7 @@ export function parse7Zip(data: Buffer): ArchiveInfo {
  * (first 32 bytes) contains NextHeaderOffset and NextHeaderSize which tell
  * us where the metadata lives. The archive's last segment is read first, and
  * the one before it when the end header or its packed data reach back there;
- * the last 25 segments (all of them when there are fewer) only when those give no answer (#803).
+ * the last 25 segments (all of them when there are fewer) only when those give no answer.
  *
  * @param startHeader - Already-downloaded first segment(s) containing 7z start header
  * @param allSegments - All segments of the archive file from the NZB
@@ -357,7 +357,7 @@ export async function download7zEndMetadata(
         return parse7zEndHeader(endData, nextHeaderSize);
       };
 
-      // Short read (#803): the last article, and the one before it when the end header or the packed header data
+      // Short read: the last article, and the one before it when the end header or the packed header data
       // it points to reach back there. Taken only when it answers: the file list came out, or the archive is
       // locked and there is no password. Anything else goes on to the full read below, whose result it then is.
       // An article the server would not give (a 430) is not asked for again: the full read stops there, as it

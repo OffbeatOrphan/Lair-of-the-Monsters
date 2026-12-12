@@ -58,7 +58,7 @@ const verified: Array<[string, F[], Opts?]> = [
   ['a hash-named stored RAR4 set named .partNNN.rar', rar4As(i => `1696c6a0b9e3f2d4c5.part00${i + 1}.rar`)],
   ['a stored RAR4 archive in one .rar', [fx('rar4-stored-single.rar', 'Movie.rar')]],
   ['a stored RAR4 set named old style in capitals', rar4As(i => (i ? `MOVIE.R0${i - 1}` : 'MOVIE.RAR'))],
-  // AltMount v0.4.0 streamed stored 7z with an encrypted header, taking the password from the NZB (#744).
+  // AltMount v0.4.0 streamed stored 7z with an encrypted header, taking the password from the NZB.
   ['a stored 7z with an encrypted, packed header and its password in the NZB', [fx('encrypted-packed-header.7z')], { password: 'secret' }],
   ['a stored 7z with an encrypted header not packed and its password in the NZB', [fx('encrypted-plain-header.7z')], { password: 'secret' }],
   // AltMount v0.4.0 trims spaces off the NZB's password (parser.go, extractNzbPassword).

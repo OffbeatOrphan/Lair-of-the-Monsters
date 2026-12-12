@@ -60,7 +60,7 @@ export interface UnscrambleResult {
   why?: string;
   /** Parts renamed when `changed`; else parts in number-named groups (0 when there is none). */
   parts: number;
-  /** When `changed`: the file volume 0 holds first, from its first article (#745): its name and, for a video whose
+  /** When `changed`: the file volume 0 holds first, from its first article: its name and, for a video whose
    *  first bytes give it, its length in seconds. Absent when that article gave neither. */
   first?: FirstFile;
   /** Time taken, in ms, the wait for the turn included. */
@@ -82,7 +82,7 @@ export interface UnscrambleOptions {
   stop?: AbortSignal;
 }
 
-/** The file a set's volume 0 holds first (#745): its name, and its video's length in seconds when its first bytes give it. */
+/** The file a set's volume 0 holds first: its name, and its video's length in seconds when its first bytes give it. */
 export interface FirstFile {
   name?: string;
   length?: number;
@@ -320,7 +320,7 @@ function recallVolume(messageId: string): number | undefined {
   return undefined;
 }
 
-/** Volume 0's first file, as its first article gave it when read (#745). */
+/** Volume 0's first file, as its first article gave it when read. */
 function recallFirstFile(messageId: string): FirstFile | undefined {
   return recallVolume(messageId) === 0 ? volumesRead.get(messageId)?.first : undefined;
 }

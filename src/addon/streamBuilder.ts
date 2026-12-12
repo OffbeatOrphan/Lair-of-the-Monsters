@@ -73,7 +73,7 @@ export function candidatesOf(allResults: any[]): RegenerationCandidate[] {
     });
 }
 
-/** The mark on the list entry of an odd name the name lookup left unsure (#746): it may be another title. The chosen
+/** The mark on the list entry of an odd name the name lookup left unsure: it may be another title. The chosen
  *  mark, the top line of the entry in every style. */
 export const NAME_MARK = 'CAUTION: Possible Imposter Title';
 

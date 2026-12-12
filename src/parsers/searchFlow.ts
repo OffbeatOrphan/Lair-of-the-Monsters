@@ -68,7 +68,7 @@ export type FlowVerdict = FlowMark | { flow: 'dropped'; why: string };
 /** A plain spelling's words. */
 const split = (spelling: string): string[] => spelling.match(/[a-z0-9]+/g) ?? [];
 
-/** A name as lower-case words (its first spelling, ./nameFold.ts, #777): mis-decoded text repaired, special letters
+/** A name as lower-case words (its first spelling, ./nameFold.ts): mis-decoded text repaired, special letters
  *  plain, accents, apostrophes and punctuation gone, `&` read as `and`. */
 function words(text: string): string[] {
   return split(plain(text));
@@ -210,7 +210,7 @@ export function strictMatch(release: string, title: FlowTitle): { ok: boolean; w
   const rel = words(release);
   const { name } = title;
   const tried = [name, ...(title.otherNames ?? []).filter(Boolean)];
-  // Einzelgaenger, KuruluAY: each of a name's spellings (./nameFold.ts, #777)
+  // Einzelgaenger, KuruluAY: each of a name's spellings (./nameFold.ts)
   const names = tried.flatMap(spellings).map(split);
   const found = names.flatMap(n => after(rel, n).map(j => ({ j, n })));
   if (found.length === 0) return { ok: false, why: `the name "${name}" is not in it` };
@@ -426,7 +426,7 @@ const foundById = (source: FlowSource): boolean => !!source.foundBy?.some(w => w
 const foundByMemory = (source: { foundBy?: readonly string[] }): boolean => !!source.foundBy?.some(isMemoryWay);
 
 /** An odd name: a Source an ID search found whose name fits none of the title's names, not even by the loose rule
- *  (`loose` false), so nothing but the ID search keeps it in the list (#746). */
+ *  (`loose` false), so nothing but the ID search keeps it in the list. */
 const isOddName = (source: FlowSource, loose: boolean): boolean => !loose && foundById(source);
 
 /** Two sizes are one upload's within 0.1 % (indexers round a size), of a Source big enough to be a film or episode. */
@@ -551,7 +551,7 @@ function subtitleBefore(source: FlowSource, title: FlowTitle, against: boolean):
  * The extra proof a maybe has in its list, with why; none when it has none. The ID search backs only a name the loose
  * rule keeps (an indexer files a release under a wrong ID); another TMDB/TVDB
  * name and the size of a sure Source (`sure`, the list's) are proof on their own, but a size never proves an odd name
- * (`isOddName`: another title's upload can have its size by chance, #747). A name that says another year, season
+ * (`isOddName`: another title's upload can have its size by chance). A name that says another year, season
  * or episode (`against`) has none but another name.
  */
 function listProof(source: FlowSource, title: FlowTitle, loose: boolean, against: boolean, sure: FlowSource[]): { proof: FlowProof; why: string } | undefined {
@@ -572,7 +572,7 @@ function listProof(source: FlowSource, title: FlowTitle, loose: boolean, against
  * too; one neither rule fits by its name is a maybe that says so. A maybe with extra proof is sure, with the
  * proof (`proof`) and why, and its name's why after it, except one only a film's last search keeps (the yearless film
  * rule): it stays a maybe. A maybe whose number follows only a subtitle name says so. An odd name (`isOddName`) with no
- * other proof takes the name lookup's answer (`names`, #746): sure when a service gives its name for the title, marked
+ * other proof takes the name lookup's answer (`names`): sure when a service gives its name for the title, marked
  * another title's (`nameCheck`, the list drops it) or unsure (it plays last, with a mark); none of this when the
  * title's own name is not known. New objects; the list's order is kept.
  */
@@ -608,7 +608,7 @@ export function markSources<T extends FlowSource>(sources: T[], title: FlowTitle
 
 /**
  * The Play-time check's extra proof: a maybe whose NZB holds a video file (`videoName`, read when the check
- * fetches it) that fits the title by the strict rule is sure, with why; an odd name too, its odd mark gone (#746). Undefined when it proves nothing: a sure Source,
+ * fetches it) that fits the title by the strict rule is sure, with why; an odd name too, its odd mark gone. Undefined when it proves nothing: a sure Source,
  * no video file named (an archive), or a file that does not fit. A new object.
  */
 export function videoProof<T extends { title: string; flow?: FlowMark['flow']; flowWhy?: string }>(
@@ -616,7 +616,7 @@ export function videoProof<T extends { title: string; flow?: FlowMark['flow']; f
 ): Marked<T> | undefined {
   if (source.flow !== 'maybe' || !videoName || !strictMatch(videoName, title).ok) return undefined;
   const why = `the video file inside its NZB fits, ${videoName}`;
-  // An odd name proved so is sure from then on: its odd mark goes (#746)
+  // An odd name proved so is sure from then on: its odd mark goes
   const { nameCheck: _odd, ...rest } = source as T & { nameCheck?: unknown };
   return { ...(rest as T), flow: 'sure', proof: 'nzb video', flowWhy: `${why}; by its name alone: ${source.flowWhy ?? ''}` };
 }
@@ -631,7 +631,7 @@ const RELEASE_DATE = /(?<!\d)(?:19|20)\d\d[.\-_ ]\d\d[.\-_ ]\d\d(?!\d)/;
 const NOT_A_NAME = /[[\]<>{}"|@?=#/+()]|www|\d{5,}|tt\d|^\W/i;
 
 /**
- * The name an odd name's release gives, as the name lookup asks it (#746): the words before a film's year (the one
+ * The name an odd name's release gives, as the name lookup asks it: the words before a film's year (the one
  * at most a year off the title's, when one is), or before a show's episode marker, else its season's (a pack: S01,
  * "Season 1") or its date (a daily show), dots and underscores read as spaces. None
  * when it has no year or marker after a name, or what stands before it is no plain name (`[1/2]`, a site, a hash):
@@ -655,7 +655,7 @@ export function oddNameQuery(release: string, title: FlowTitle): { name: string;
 }
 
 /** The Play entry's Walk order: the sure Sources first, those Search memory's way found before the rest, then the
- *  maybe ones, and last the odd names the name lookup left unsure (#746), each in list order. A Source with no mark (a
+ *  maybe ones, and last the odd names the name lookup left unsure, each in list order. A Source with no mark (a
  *  list from before Search Flow) counts as sure, so an old list keeps its order. */
 export function sureFirst<T extends { flow?: FlowMark['flow']; foundBy?: readonly string[]; nameCheck?: string }>(sources: T[]): T[] {
   const sure = sources.filter(s => s.flow !== 'maybe');

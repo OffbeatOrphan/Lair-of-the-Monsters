@@ -708,7 +708,7 @@ const scenarios = [
     }),
   },
   {
-    // A foreign show TVDB knows (#852) is asked by its own names in the same first search as its English name, as a
+    // A foreign show TVDB knows is asked by its own names in the same first search as its English name, as a
     // foreign film is: TMDB's original title and alternative titles, and TVDB's native name when it is in Latin letters,
     // at most 3. Money Heist with TVDB's answer (captured: TVDB names it "La casa de papel" [spa], in English "Money
     // Heist"): its English name finds the episode, and "La casa de papel" is asked all the same. A show of Brothers' shape (Ang Probinsyano: TVDB's native name in Latin letters, an English one over it; TMDB's
@@ -763,7 +763,7 @@ const scenarios = [
     })),
   },
   {
-    // Names are searched in Latin letters only, with TVDB's answer and TMDB's names asked at once (#852): Squid Game
+    // Names are searched in Latin letters only, with TVDB's answer and TMDB's names asked at once: Squid Game
     // (TVDB's name its own here, as the facts' scenario set it; TMDB's original title and some alternative titles in
     // Hangul) is asked by TMDB's romanized "Ojingeo Geim", and never by a name in Hangul.
     name: 'a foreign show TVDB knows is asked by TMDB\'s romanized name and never by a Hangul one',
@@ -776,9 +776,9 @@ const scenarios = [
     })),
   },
   {
-    // A foreign show TVDB knows keeps the names it was asked by before #852 in the places of the 3 its foreign names
-    // leave free (the owner's decision on #852's review): IMDb's name (Cinemeta's, unlike TVDB's) asked at once with
-    // them, and TVDB's short name asked as before, when nothing was found (by the air date, #829). A Korean show (TMDB's layout Squid Game's,
+    // A foreign show TVDB knows keeps its other names too, in the places of the 3 its foreign names
+    // leave free: IMDb's name (Cinemeta's, unlike TVDB's) asked at once with
+    // them, and TVDB's short name asked when nothing was found (by the air date). A Korean show (TMDB's layout Squid Game's,
     // synthetic names): TMDB gives its original title and no alternative title, TVDB an English name, a short one and a
     // native one in Hangul, which is only proof.
     name: 'a foreign show TVDB knows keeps its IMDb name and TVDB\'s short name in the places its foreign names leave free',
@@ -796,7 +796,7 @@ const scenarios = [
         JSON.stringify(other.other_names));
       assert.ok(result.names.includes('Bam Hanggu Hyeongje S01E02') && result.names.includes(`${imdb} S01E02`),
         `asked by TMDB's original title and IMDb's name: ${JSON.stringify(result.names)}`);
-      // A dated episode: the short name is asked by the air date (#829).
+      // A dated episode: the short name is asked by the air date.
       assert.ok(result.names.includes('Night Harbor 2026.08.02'), `asked by TVDB's short name, nothing found: ${JSON.stringify(result.names)}`);
       assert.ok(!result.names.some(q => /\p{Script=Hangul}/u.test(q)), JSON.stringify(result.names));
       return { names: result.names, other: other.other_names };
@@ -946,7 +946,7 @@ const scenarios = [
     }),
   },
   {
-    // The name lookup (#746): an ID search's find whose name fits none of the title's names is looked up by its name
+    // The name lookup: an ID search's find whose name fits none of the title's names is looked up by its name
     // before the list goes out. Casualty S01E02's case: the indexer files another show's episode under the show's IDs,
     // and TVDB knows a show of exactly that name, so the list keeps nothing and its log says why.
     name: "an ID find whose name is exactly another show's on TVDB leaves the list, which says why",

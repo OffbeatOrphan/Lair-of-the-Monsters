@@ -11,7 +11,7 @@
  * Releases: a Source given with its Release's `sources` is the Release. A dead mark on it is
  * written on every one of its Sources, and a Release is dead when one of them carries a mark of the Release's, so a bad
  * upload is not tried again from another indexer, a mark written before the upload was found there included. A link
- * the indexer took down (a 404 or code 300, LinkGoneError), or a hole in that indexer's NZB (#872), is that indexer's own
+ * the indexer took down (a 404 or code 300, LinkGoneError), or a hole in that indexer's NZB, is that indexer's own
  * (`linkOnly`): it marks that Source alone, and the Release is dead by it only once every Source is marked. A bad NZB is the upload's: the Release's mark.
  */
 

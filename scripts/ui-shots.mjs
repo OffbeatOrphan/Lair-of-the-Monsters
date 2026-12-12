@@ -156,7 +156,7 @@ try {
     'go-back-repair-first': updateSays('0.1.2', { before: '0.1.1', helperLine: PASTE }),
   };
   const states = {
-    // The name check switched off (#746): its save answered here, so the server keeps the default for the next shot.
+    // The name check switched off: its save answered here, so the server keeps the default for the next shot.
     '/playback': {
       'names-at-play': async (page) => {
         await page.route('**/api/settings', (r) => r.fulfill({ json: { play: { whenToResolve: 'on-results', oddNamesLookedUp: 'at-play' }, headStartDownloads: 3 } }));

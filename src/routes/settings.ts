@@ -24,7 +24,7 @@ function buildConfigResponse(config: Config) {
   return {
     filters: config.filters,
     entryStyle: config.entryStyle,
-    // Only the saved settings: the wait times and the Sources checked at once are env only. The name lookup (#746): when
+    // Only the saved settings: the wait times and the Sources checked at once are env only. The name lookup: when
     // odd Source names are looked up, before the list or at play.
     play: { whenToResolve: config.play?.whenToResolve, oddNamesLookedUp: config.play?.oddNamesLookedUp },
     // What the Head start costs, for the Playback page's switch: the NZBs it grabs a title, the Sources checked

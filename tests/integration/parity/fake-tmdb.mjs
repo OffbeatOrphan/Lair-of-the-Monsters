@@ -8,10 +8,10 @@
 // tests/unit/fake-tmdb-shape.test.ts holds the fake to the captured replies.
 // A scenario may add a show TMDB knows under an IMDb id of its own (`addShow`): a captured show's replies, its id, names,
 // first air date and alternative titles replaced (a new title no capture holds keeps a captured one's layout).
-// A scenario may also give a show's episode its details (`addEpisode`, #745): `/tv/<id>/season/<s>/episode/<e>`, in the
+// A scenario may also give a show's episode its details (`addEpisode`): `/tv/<id>/season/<s>/episode/<e>`, in the
 // layout TMDB documents for its episode details, written by hand (no capture holds one yet); an episode it was not given
 // is TMDB's 404, as for an episode TMDB does not have.
-// A film likewise (`addFilm`, #745): a captured film's replies, its id, names, date and runtime replaced, no alternative
+// A film likewise (`addFilm`): a captured film's replies, its id, names, date and runtime replaced, no alternative
 // titles and no release dates.
 // Contract: { url, key, asked[] ("GET /3/<path>?<query>", the key left out), addShow, addEpisode, addFilm }.
 

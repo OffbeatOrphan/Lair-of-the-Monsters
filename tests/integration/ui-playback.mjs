@@ -4,7 +4,7 @@
 // once, set here to 4 by its env with the dev switch on), each change saves at once and says Saved, reaches Codename: Kaiju's config and survives a
 // reload; a save that doesn't reach Codename: Kaiju says so in words and the switch goes back; the page shows the Play entry
 // as a player lists it; signed out it asks to sign in, in place; the search box finds the switch. Plus axe, keyboard and overflow on this page, signed in.
-// The name check switch (#746): on by default, saves at once, reaches the config (play.oddNamesLookedUp), refuses a value
+// The name check switch: on by default, saves at once, reaches the config (play.oddNamesLookedUp), refuses a value
 // Codename: Kaiju doesn't have, and the search finds it. What each setting does to a list and a play: odd-names.mjs.
 // What a list request does with the switch off or on is tested in parity/play-time-scenarios.mjs.
 import assert from 'node:assert/strict';
@@ -32,7 +32,7 @@ const check = async (id, fn) => {
 
 const COST = 'Start checking when a title is opened: about 4 indexer downloads each time';
 const diskWhen = () => JSON.parse(fs.readFileSync(root + '/config/config.json', 'utf8')).play?.whenToResolve;
-// The name check (#746): when odd names are looked up, before the list (the switch on, the default) or at play.
+// The name check: when odd names are looked up, before the list (the switch on, the default) or at play.
 const NAME_CHECK = 'Check Source names before showing the list';
 const NAME_COST = "The list can take up to 2 seconds longer when a title is first opened each day, or while TMDB or TVDB doesn't answer";
 const diskNames = () => JSON.parse(fs.readFileSync(root + '/config/config.json', 'utf8')).play?.oddNamesLookedUp;

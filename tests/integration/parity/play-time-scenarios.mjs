@@ -561,7 +561,7 @@ export const playTimeScenarios = [
       assert.deepEqual(fetchedFrom(w, dead.tag), grabbed, 'never grabbed again, from either indexer');
     }),
   },
-  // A Source whose NZB leaves out an article of a RAR volume (#872: the volume's start, as in The Walking Dead S05E13's
+  // A Source whose NZB leaves out an article of a RAR volume (the volume's start, as in The Walking Dead S05E13's
   // NOGRP post, or one in its middle) fails its check before Usenet is asked, is never handed to AltMount and is
   // dead for good, whatever title it is found for; the next Source plays.
   ...[['start', 1], ['middle', 2]].map(([where, article]) => ({

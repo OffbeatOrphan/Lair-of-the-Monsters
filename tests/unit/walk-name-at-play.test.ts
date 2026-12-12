@@ -1,4 +1,4 @@
-// The Walk and the name lookup at play (#746): an odd name the lookup gives for the title asked for, before its grab, is
+// The Walk and the name lookup at play: an odd name the lookup gives for the title asked for, before its grab, is
 // sure from then on (`madeSure`): a healthy maybe waits for it, as for any sure Source, and it goes first. The adapter's
 // side (the lookup before the grab) is tested through a press in tests/integration/odd-names.mjs.
 // Run: npm run test:unit

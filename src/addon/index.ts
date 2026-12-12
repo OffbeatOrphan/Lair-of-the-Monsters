@@ -339,7 +339,7 @@ async function streamList(type: string, id: string, listLine: ListLine): Promise
       regenerationGroupId: string | undefined, regenerationCandidates: RegenerationCandidate[] | undefined): Promise<RegenerationCandidate[]> =>
       late.then(async found => {
         if (!found) return regenerationCandidates ?? [];
-        await rule.lookUp(found); // the late Sources' odd names (#746)
+        await rule.lookUp(found); // the late Sources' odd names
         const candidates = rule.candidates(found);
         if (regenerationGroupId) addToRegenerationGroup(regenerationGroupId, candidates);
         return candidates;
@@ -367,7 +367,7 @@ async function streamList(type: string, id: string, listLine: ListLine): Promise
         console.log(`💾 Cache hit for ${type} ${imdbId}`);
 
         // The list's whole order again, with the current dead marks and settings, and streams built; its odd names'
-        // answers are remembered, so the name lookup asks nothing again within the day (#746)
+        // answers are remembered, so the name lookup asks nothing again within the day
         const titleRule = ruleFor(cached.facts);
         await titleRule.rule.lookUp(cached.found);
         const { streams, regenerationCandidates, regenerationGroupId } = listFrom(cached.found, titleRule);
@@ -398,7 +398,7 @@ async function streamList(type: string, id: string, listLine: ListLine): Promise
     });
 
     const facts = titleFactsOf(titleInfo, searchCtx);
-    // An episode's own length on TMDB (#745): asked now, while the search runs, and read once it has answered, waiting
+    // An episode's own length on TMDB: asked now, while the search runs, and read once it has answered, waiting
     // at most the title lookup's 2 s from now (the search nearly always takes longer). None: no length check.
     const lengthAskedAt = Date.now();
     const episodeLength = type === 'series' && season !== undefined && episode !== undefined
@@ -437,7 +437,7 @@ async function streamList(type: string, id: string, listLine: ListLine): Promise
     console.log('');
     console.log('═══ Results Processing ' + '═'.repeat(40));
     console.log(`📊 Found ${answer.indexer.length} Release(s) on the indexers`);
-    // The name lookup (#746): the list waits for its odd names' answers, the title's 2 s at most
+    // The name lookup: the list waits for its odd names' answers, the title's 2 s at most
     await rule.lookUp(answer.indexer);
     const { streams, regenerationCandidates, regenerationGroupId } = listFrom(answer.indexer, titleRule);
     cacheList(answer.indexer);
@@ -504,7 +504,7 @@ export async function findSources(type: 'movie' | 'series', imdbId: string, mani
   // The backups were not needed: the showing's hunt asks them once every sure Source failed, as a Player's does.
   const askBackups = answer.askBackups;
   if (askBackups) offerBackups(play.sessionKey, () => askBackups().then(async whole => { await rule.lookUp(whole.indexer); return rule.candidates(whole.indexer); }));
-  await rule.lookUp(answer.indexer); // the name lookup (#746), as a Player's list
+  await rule.lookUp(answer.indexer); // the name lookup, as a Player's list
   return { title: titleInfo.title, year: titleInfo.year, sources: rule.candidates(answer.indexer), play };
 }
 

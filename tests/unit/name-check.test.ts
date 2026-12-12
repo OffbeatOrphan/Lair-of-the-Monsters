@@ -1,7 +1,7 @@
-// The name check (#746, #747): an odd name, a Source an ID search found whose name fits none of the title's names, is
+// The name check: an odd name, a Source an ID search found whose name fits none of the title's names, is
 // looked up by its name on TMDB and TVDB (Cinemeta when no key is set). One that is exactly another title's name is
 // dropped; one the lookup gives for the title asked for is sure; one that stays unsure plays last, with a mark. A
-// matching size alone no longer makes an odd name sure. The release names and sizes are the saved checks' (2026-12-08).
+// matching size alone no longer makes an odd name sure. The release names and sizes are real ones.
 // Run: npm run test:unit
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -33,7 +33,7 @@ const casualty: FlowTitle = { type: 'series', name: 'Casualty', season: 1, episo
 
 const pansLabyrinth: FlowTitle = { type: 'movie', name: "Pan's Labyrinth", year: '2006' };
 
-test("an odd name the size of a sure Source is not made sure by its size alone (#747: Hellboy under Pan's Labyrinth)", async () => {
+test("an odd name the size of a sure Source is not made sure by its size alone (Hellboy under Pan's Labyrinth)", async () => {
   const rule = ruleOf('tt0457430', pansLabyrinth);
   const list = [
     found('Pans.Labyrinth.2006.2160p.HDR.UHD.BluRay.DTS-HD.MA.5.1.x265-10bit-HDS', 15516165473, ['id:imdb', 'name:main']),
@@ -109,7 +109,7 @@ test('an odd name with no lookup answer within the cap plays last, after the may
 });
 
 test("when the title's own name is not known, nothing is looked up and nothing is dropped (Babe)", async () => {
-  // Babe's quick check (2026-12-07): the title lookup came late, so every ID find fit no name.
+  // As seen with Babe: the title lookup came late, so every ID find fit no name.
   const names = standIn({ Babe: { verdict: 'another', other: 'Babe', service: 'TMDB' } });
   const rule = ruleOf('tt0112431', { type: 'movie', name: '', year: '1995' }, names);
   const list = [
