@@ -387,7 +387,7 @@ Only the owner puts anything into the app's public repo (pushes of branches and 
 Nothing shows the test folder's key files or a test copy's config, settings are read with `testbed.py read-settings` (secrets as `***`), AltMount's failed NZBs are the one exception (#280), and the guard is a guardrail, not a sandbox.
 
 - **Why:** the key files hold the indexer keys and the provider login.
-- **Enforced by:** `tools/brain/guard.py`, run by `.claude/settings.json` on Bash, Read, Grep, Edit, Write, MultiEdit, NotebookEdit and AskUserQuestion (`failed_nzb`; `test_guard.py`). Every session runs the copy in the main folder, `~/code/KaijuFlow`, its own only where there is none there (#867; `SettingsHookTest`); someone working on the guard tests their copy through the test suite, not their own hook.
+- **Enforced by:** `tools/brain/guard.py`, run by `.claude/settings.json` on Bash, Read, Grep, Edit, Write, MultiEdit, NotebookEdit and AskUserQuestion (`failed_nzb`; `test_guard.py`). The copy that runs is the main folder's, `~/code/KaijuFlow` (#867; `SettingsHookTest`; when it is not, and the limits: `guard.py`'s docstring); someone working on the guard tests their copy through the test suite, not their own hook.
 
 ### After the guard refuses
 

@@ -369,7 +369,7 @@ class ReadAsBashDoesTest(GuardCase):
             self.assertIn('Only the owner publishes', self.hook(cmd)[1], cmd)
 
     def test_a_command_the_guard_fails_on_is_refused(self):
-        """Spec review 3, second review 8: too deep is a refusal, not a crash that lets the call through, and none takes long."""
+        """Spec review 3, second review 8: too deep is a refusal that says so, not a crash, and none takes long."""
         deep = 'git status\ncat <<EOF\n' + '$(' * 5000 + '\nEOF'
         self.assertEqual(self.hook(deep)[0], 2)
         with unittest.mock.patch.object(guard, 'refusal', side_effect=RuntimeError):
@@ -760,7 +760,8 @@ class SettingsHookTest(GuardCase):
                 f.write(text)
 
     def run_settings(self, tool, tool_input, **env):
-        """`tool`'s hook in a session in the worktree: (exit code, stderr). Its PATH holds no herdr and no gh of this machine's."""
+        """`tool`'s hook in a session in the worktree: (exit code, stderr). Its PATH can hold the real `gh`
+        (/usr/bin): give it no call the guard asks GitHub about (a push to main, `gh pr merge`)."""
         call = {'session_id': 's', 'cwd': self.worktree, 'tool_name': tool, 'tool_input': tool_input}
         env = {'HOME': self.home, 'CLAUDE_PROJECT_DIR': self.worktree, 'PATH': f'{os.path.dirname(sys.executable)}:/usr/bin:/bin', **env}
         done = subprocess.run(self.commands[tool], shell=True, cwd=self.worktree, input=json.dumps(call), capture_output=True,
@@ -811,8 +812,9 @@ class SettingsHookTest(GuardCase):
                 self.assertIn(says, said)
 
     def test_a_guard_that_cannot_start_refuses_the_call(self):
-        """Claude Code refuses a call on exit 2 only; Python's own exit for a crash is 1. The main folder is brought to main while
-        sessions run, so its files can be read half changed; the session's own copy does not step in for it."""
+        """Claude Code refuses a call on exit 2 only; Python's own exit for a crash is 1. The main folder is pulled while sessions
+        run, so a part can be missing for a moment; the session's own copy does not step in. (`guard.py` itself empty or missing
+        at that moment is a known limit: its docstring.)"""
         self.files(self.main, guard='import appguard\n')
         self.files(self.worktree, guard='')
         self.assert_refuses_with_exit_2("No module named 'appguard'")
