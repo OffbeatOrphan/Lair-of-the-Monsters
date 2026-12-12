@@ -1406,8 +1406,10 @@ class F_WhatCountsAsAYes(World):
         self.assertRegex(self.missing('ready').get('no', ''), r'\bL2\b|The bell still rings')
         self.not_ready(r'\bL2\b|The bell still rings')
         self.stays_out()
-        got, windows = self.let_in()
-        self.assertEqual((got['answer'], windows), ('not asked', []))
+        for _ in range(3):  # tried often enough to let in what is "not checked"
+            got, windows = self.let_in()
+            self.assertEqual((got['answer'], windows), ('not asked', []), 'the window can be asked to let a no in')
+            self.a_run(L2='no', how='failed', why='the bell is silent')
 
 
 class G_NotCheckedAndAfterTheMerge(World):
@@ -1552,6 +1554,7 @@ class H_TheSwitch(World):
         self.assertNotIn('Power Test', self.lead_page())
         self.does_not_start()
         self.stays_out(pr=21, cwd=folder)
+        self.clock(START + HOUR)  # it was opened while Power Test was on
         self.say('off')
         self.starts('build')
         self.is_ready(21, folder)
