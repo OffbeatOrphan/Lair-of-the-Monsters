@@ -799,7 +799,7 @@ def ready_missing(ticket, branch, pr, free, sha=''):
                 raise CannotTell(f'git does not know the newest version, {newest[:8]}')
             out += change_missing(where, said, record(where), pr, newest)
     if out and free is None:
-        when = 'GitHub does not say when it was opened' if not pr['createdAt'] else "the switch can't be read"
+        when = 'GitHub does not say when it was opened' if not pr['createdAt'] else "the switch is missing or can't be read"
         out.insert(0, ('cannot-tell', f"can't tell whether it was opened while Power Test was off: {when}"))
     return out
 
