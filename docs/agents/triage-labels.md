@@ -25,5 +25,6 @@ Edit the "Label in our tracker" column to match whatever vocabulary you actually
 | `milestone:paused` | The map of a Milestone put aside with everything kept: nothing of it is started until the owner goes back to it with `/milestone` |
 | `milestone:finished` | The map of a Milestone the owner said is finished, the date in its text: open and still current until the next one is set, then closed |
 | `idea` | An owner's "note to self" idea for later (rules.md, "Note to self is an idea for later"): on no map, no triage label, not worked on until the owner picks it up |
+| `power-test:after-merge` | Its change is in, or may go in, with a line the owner let in that can only be seen after the merge (power-test.md): stays open until that line has its yes. `powertest.py` puts it on and takes it off |
 
 A `spec` issue is never a ticket itself, so it carries no triage label. Its open sub-issues with no open blocker and no assignee are what can start now (frontier query in `docs/agents/issue-tracker.md`).

@@ -3,11 +3,12 @@ the KaijuFlow repo), `~/kaijuflow-notes/agents/<name>.json`, naming the agent, i
 gave it. The status board's Agent activity (board_agents.py) reads the agent's progress (`<report>-progress.md`, beside
 the report) from that path, never by guessing from the agent's name, and asks kf_wait_agent.py whether it has finished.
 
-    kf_agent_record.py <name> --cwd DIR [--ticket N] [--report PATH] [--watch PATH] < prompt
+    kf_agent_record.py <name> --cwd DIR [--job JOB] [--ticket N] [--report PATH] [--watch PATH] < prompt
 
 The ticket and report come from --ticket and --report when given, else --watch for the report, else the brief itself:
 its "Report: <path>.md" and its "ticket #n" (or "Ticket: #n"). For kf-close-panes (#674) it also keeps the commit DIR is
-at and, inside herdr, the Claude Code session that started the agent.
+at and, inside herdr, the Claude Code session that started the agent. Its job is what Power Test goes by (#885): only a `test`
+agent's tests and a `review` agent's answers count (powertest.py).
 """
 import argparse
 import os
@@ -69,12 +70,13 @@ def main(argv=None, notes=NOTES, prompt=None, clock=time.time):
     ap = argparse.ArgumentParser(prog='kf_agent_record.py', description=__doc__.splitlines()[0])
     ap.add_argument('name')
     ap.add_argument('--cwd', required=True)
+    ap.add_argument('--job')
     ap.add_argument('--ticket', type=kf_state.ticket)
     ap.add_argument('--report')
     ap.add_argument('--watch')
     a = ap.parse_args(argv)
     found = from_prompt(sys.stdin.read() if prompt is None else prompt, watch=a.watch)
-    record = {'name': a.name, 'ticket': a.ticket or found['ticket'],
+    record = {'name': a.name, 'job': a.job, 'ticket': a.ticket or found['ticket'],
               'report': os.path.expanduser(a.report) if a.report else found['report'], 'cwd': a.cwd,
               'started': kf_state.iso(clock()), 'commit': commit_of(a.cwd),
               'lead': os.environ.get('CLAUDE_CODE_SESSION_ID') if os.environ.get('HERDR_ENV') == '1' else None}

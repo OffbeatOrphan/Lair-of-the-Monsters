@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# kf-agent <name> [--workspace LABEL] [--cwd DIR] --job JOB [--full] [--model M] [--effort E] [--ticket N] [--report PATH] [--watch REPORT [--hours H]] "<prompt>"
+# kf-agent <name> [--workspace LABEL] [--cwd DIR] --job JOB [--full] [--model M] [--effort E] [--ticket N] [--repairs REVIEW] [--report PATH] [--watch REPORT [--hours H]] "<prompt>"
 #
 # ~/.local/bin/kf-agent is a link to this file in the main checkout (tools/brain/kf-agent).
 # Start one Claude Code agent in its own herdr pane and return once its first turn has started (retro of #394, item 6:
@@ -9,15 +9,18 @@
 #                  there, called after it, and the owner's focus stays where it is: stacked in one tab, 20 agents left most
 #                  of them no row to show (owner's screencast, 2026-12-06). Works outside herdr too (the status board's service)
 #   --cwd DIR      the agent's working directory (default: the current one); a KaijuFlow worktree for a builder
-#   --job JOB      what it is for, which sets its effort: build, fix, review, audit or talk (a grilling, the Wayfinder, a
-#                  spec) run on high, read (reading and gathering) and other on medium (owner, 2026-12-06, the effort
-#                  audit). Needed unless --effort is given, so no agent starts on high, or a reviewer on medium, by accident
+#   --job JOB      what it is for, always needed (#885). It sets the effort: build, fix, test (Power Test's Tester), review,
+#                  audit or talk (a grilling, the Wayfinder, a spec) run on high, read (reading and gathering) and other on
+#                  medium (owner, 2026-12-06, the effort audit). It is kept in the agent's record.
+#                  While Power Test is on (powerswitch.py), a build or a fix starts only with --ticket and what Power Test
+#                  asks before a start: the list, its tests and the owner's yes (powergate.py asks powertest.py)
+#   --repairs REVIEW  with --job fix: the review's report it repairs. It needs no list then, only that report, of this change
 #   --full         a builder (--job build or fix) starts slim (#671): four tools (Bash, Read, Edit, Write), no MCP servers,
 #                  and worker-system.md in place of Claude Code's own system prompt: about 8k tokens at its start, not 31k.
 #                  The guard, CLAUDE.md and the memory index still load; a skill is read as a file. --full gives it every
 #                  tool, for a job that needs the web, an MCP server or agents of its own. Every other agent has them anyway
 #   --model M      claude's --model (default: opus);  --effort E  claude's --effort, over the job's
-#   --ticket N     the ticket it works on;  --report PATH  the report its brief gives it (default: --watch's REPORT,
+#   --ticket N     the ticket it works on, never the pull request's number;  --report PATH  the report its brief gives it (default: --watch's REPORT,
 #                  else the prompt's "Report: <path>.md" and "ticket #n"). Recorded with its name in
 #                  ~/kaijuflow-notes/agents/<name>.json (kf_agent_record.py), where the status board reads its progress
 #                  (<report>-progress.md) and its DONE (#509)
@@ -29,23 +32,32 @@
 set -uo pipefail
 die() { echo "kf-agent: $*" >&2; exit 1; }
 name="${1:-}"; shift || true
-[ -n "$name" ] && [[ "$name" != -* ]] || die 'usage: kf-agent <name> [--workspace LABEL] [--cwd DIR] --job JOB [--full] [--model M] [--effort E] [--ticket N] [--report PATH] [--watch REPORT [--hours H]] "<prompt>"'
-workspace=agents; cwd="$PWD"; model=opus; effort=""; job=""; watch=""; hours=8; prompt=""; ticket=""; report=""; full=""; slim=()
+[ -n "$name" ] && [[ "$name" != -* ]] || die 'usage: kf-agent <name> [--workspace LABEL] [--cwd DIR] --job JOB [--full] [--model M] [--effort E] [--ticket N] [--repairs REVIEW] [--report PATH] [--watch REPORT [--hours H]] "<prompt>"'
+workspace=agents; cwd="$PWD"; model=opus; effort=""; job=""; watch=""; hours=8; prompt=""; ticket=""; report=""; repairs=""; full=""; slim=()
 here=$(dirname "$(readlink -f "$0")")
 while [ $# -gt 0 ]; do case "$1" in
   --full) full=1; shift;; --job) job="$2"; shift 2;; --workspace) workspace="$2"; shift 2;; --cwd) cwd="$2"; shift 2;; --model) model="$2"; shift 2;; --effort) effort="$2"; shift 2;;
-  --watch) watch="$2"; shift 2;; --hours) hours="$2"; shift 2;; --ticket) ticket="$2"; shift 2;; --report) report="$2"; shift 2;;
+  --watch) watch="$2"; shift 2;; --hours) hours="$2"; shift 2;; --ticket) ticket="$2"; shift 2;; --report) report="$2"; shift 2;; --repairs) repairs="$2"; shift 2;;
   -*) die "unknown option $1";; *) [ -z "$prompt" ] || die "one prompt only (quote it)"; prompt="$1"; shift;; esac; done
 [ -n "$prompt" ] || die "no prompt given"
 case "$job" in
-  build|fix|review|audit|talk) effort="${effort:-high}";;
+  build|fix|test|review|audit|talk) effort="${effort:-high}";;
   read|other) effort="${effort:-medium}";;
-  *) [ -z "$job" ] && [ -n "$effort" ] || die "say what it is for: --job build|fix|review|audit|talk (Opus high) or read|other (Opus medium); nothing started";;
+  *) die "say what it is for: --job build|fix|test|review|audit|talk (Opus high) or read|other (Opus medium); nothing started";;
 esac
 [[ -z "$full" && ( "$job" == build || "$job" == fix ) ]] \
   && slim=(--tools Bash,Read,Edit,Write --strict-mcp-config --system-prompt-file "$here/worker-system.md")
 [ -d "$cwd" ] || die "no directory $cwd"
 cwd=$(cd "$cwd" && pwd -P)
+[ -z "$repairs" ] || [ "$job" == fix ] || die "--repairs goes with --job fix; nothing started"
+# Power Test: the switch first, by itself, so that off works with the rest of it broken (exit 3: off)
+if [[ "$job" == build || "$job" == fix ]]; then
+  python3 -I -c 'import sys; sys.path.insert(0, sys.argv[1]); import common; sys.exit(0 if common.power_test_on() else 3)' "$here" 2>/dev/null
+  if [ $? -ne 3 ]; then
+    words=$(python3 -I "$here/powergate.py" start --job "$job" --cwd "$cwd" ${ticket:+--ticket "$ticket"} ${repairs:+--repairs "$repairs"} 2>&1) \
+      || die "${words:-Power Test: cannot tell, as powergate.py is broken. The owner can turn it off: they type /powertest off}; nothing started"
+  fi
+fi
 herdr agent get "$name" >/dev/null 2>&1 && die "an agent called $name already exists (herdr agent get $name)"
 if grep -qsE '"name": "(codename-kaiju|kaijuflow)"' "$cwd/package.json" && [ -f "$cwd/ui/package-lock.json" ]; then
   # one install per worktree at a time, looked at again once inside: `npm ci` deletes node_modules first, so only the
@@ -76,7 +88,7 @@ herdr agent start "$name" --kind claude --pane "$pane" -- --model "$model" --eff
   >/dev/null 2>&1 || { herdr pane read "$pane" 2>/dev/null | grep -qi 'trust' \
     && fail "claude stopped at the folder-trust question in $cwd: start agents in a folder Claude trusts (a worktree of the Lair under ~/code)"; \
     fail "claude did not start in pane $pane"; }
-printf '%s' "$prompt" | python3 -I "$here/kf_agent_record.py" "$name" --cwd "$cwd" ${ticket:+--ticket "$ticket"} \
+printf '%s' "$prompt" | python3 -I "$here/kf_agent_record.py" "$name" --cwd "$cwd" --job "$job" ${ticket:+--ticket "$ticket"} \
   ${report:+--report "$report"} ${watch:+--watch "$watch"} \
   || echo "kf-agent: could not write $name's record; the status board will show it without its progress" >&2
 # herdr's answer: a result or "timeout" means the turn started; "agent_prompt_stalled" means the text sits in the box.

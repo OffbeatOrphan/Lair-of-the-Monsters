@@ -10,6 +10,8 @@ import os
 import select
 import shutil
 import subprocess
+import threading
+import time
 import unittest
 import unittest.mock
 
@@ -122,6 +124,21 @@ class TheRealNoticeTest(unittest.TestCase):
         self.desktop('refuses')
         with self.assertRaisesRegex(OSError, 'this desktop shows no notices'):
             self.notice()
+        with self.assertRaisesRegex(OSError, 'this desktop shows no notices'):
+            askallow.notice({'name': 'lamp900', 'reason': 'It wants to clean the lamp'})
+        told = powerswitch.shown({'kind': 'off'})
+        self.assertEqual(told['answer'], 'failed')
+        self.assertIn('this desktop shows no notices', told['why'])
+        self.assertNotIn('None', told['why'])
+
+    def test_a_desktop_that_stops_takes_the_notice_with_it(self):
+        shell = self.desktop('away', seconds=8)
+        ends = threading.Timer(2, shell.terminate)
+        ends.start()
+        self.addCleanup(ends.cancel)
+        began = time.monotonic()
+        self.assertIs(self.notice(), False)  # the next desktop gives its numbers anew: a click on 7 would be another notice's
+        self.assertLess(time.monotonic() - began, 7)
 
 
 if __name__ == '__main__':
