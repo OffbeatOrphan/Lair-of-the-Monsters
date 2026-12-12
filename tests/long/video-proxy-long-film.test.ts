@@ -1,17 +1,17 @@
 // A long test: a long film read at TV speed, with pauses longer than the upstream timeout, is never cut
 // off. The full-scale twin of the first test in tests/unit/video-proxy-reconnects.test.ts: nothing scaled down
 // here. The proxy's own numbers (the 30 s quiet timeout, the 128 MB buffer, the reconnect limit of 30) and a TV reading
-// 1 MiB a second, as the TV did when its film was cut off (0.9 to 1.0 MB/s), in refills of 64 MiB
+// 1 MiB a second, in refills of 64 MiB
 // with a pause after each, so it runs for the film's whole length: 2.5 hours, and the viewer pauses it 6 times, at random
 // points, for a random 30 s to 5 min each. Each run's pauses come from a seed it prints;
 // LONG_FILM_SEED=<seed> plays the same ones again.
-// AltMount drops a link left quiet for 45 s (past the 30 s quiet timeout, short of the TV's 64 s pause), and Codename:
+// AltMount drops a link left quiet for 45 s (past the 30 s quiet timeout, short of the pause after a refill), and Codename:
 // Kaiju finds the drop once it has sent what it holds ahead: about one reconnect per 250 MiB, some 36 in the film, and
 // one more for most of the viewer's pauses, past the limit of 30. None may count, and the TV must get every byte, in
 // order.
 // Driven through the route as server.ts mounts it, against a fake AltMount on loopback that makes the film's bytes as it
 // sends them (each 8-byte word its own offset), so memory stays small.
-// A long test is never part of `npm run check`: it runs on a test machine of its own.
+// A long test is never part of `npm run check`: it takes hours.
 // Run: node --import tsx --test --test-force-exit tests/long/video-proxy-long-film.test.ts
 // A shorter try: LONG_FILM_MINUTES=10 LONG_FILM_LIMIT=1 (minutes of film, the reconnect limit; about 10 minutes and the
 // pauses, a few reconnects), which proves nothing on its own: a short film is not a long one.

@@ -88,7 +88,7 @@ for scenario in "${scenarios[@]}"; do
   if [[ "$rc" -eq 137 || "$rc" -eq 143 ]]; then
     echo "INTEGRATION MEMORY $name killed: over the $SCENARIO_MEMORY_MAX memory cap; look for a runaway buffer or assertion diff"
   fi
-  # Its seconds, by which a whole run's suites can be shared out between two computers.
+  # Its seconds, by which a whole run's suites can be shared out between computers.
   echo "INTEGRATION SCENARIO $name exit=$rc took=$((SECONDS-began))s"
   [[ "$rc" -eq 0 ]] || overall=1
 done

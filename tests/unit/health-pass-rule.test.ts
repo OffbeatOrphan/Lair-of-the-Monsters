@@ -34,7 +34,7 @@ const plainPieces = (ext: string): F[] => [0, 1, 2].map(i => ({ name: `Movie.${e
 /** Number-named parts in an order that is not the volume order (a Scrambled set). */
 const scrambled = (parts: string[]): F[] => [2, 0, 3, 1].map((v, i) => fx(parts[v], `Movie.${10 + i}`));
 /** stored.zip marked encrypted (general purpose flag bit 0, in its local and central headers), as a ZIP encrypted with a
- *  password is: a real encrypted ZIP is no fixture, as the clean-copy search cannot look inside one. */
+ *  password is. */
 function encryptedZip(): F {
   const data = Buffer.from(archiveFixture('stored.zip'));
   for (const [signature, flagsAt] of [['504b0304', 6], ['504b0102', 8]] as const) {

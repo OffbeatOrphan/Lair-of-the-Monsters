@@ -33,7 +33,7 @@ test("The Walking Dead S05E13's NOGRP post, its part24.rar listed from article 2
   assert.equal(asked, 0);
 });
 
-test("the Flights post of Pan's Labyrinth, its subjects counting more articles than its volumes have, passes: it played", async () => {
+test("the Flights post of Pan's Labyrinth, its subjects counting more articles than its volumes have, passes", async () => {
   const { result } = await checked(await capturedNzbWithNews('wrong-totals-flights.nzb.gz'), 'Pans.Labyrinth.2006.HYBRID.2160p.BluRay.REMUX.HEVC.DV.DTS-HD.MA.7.1-Flights');
   assert.equal(result.status, 'verified_stored', result.message);
 });
