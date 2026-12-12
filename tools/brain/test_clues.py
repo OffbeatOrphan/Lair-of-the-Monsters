@@ -1334,6 +1334,10 @@ class IndexerAnswerNamesEpisodeTest(unittest.TestCase):
         got = self.ask(*ward_play(self, {SHOW_Q: rss('The.KaijuFlow.Ward.S01E02.DVDRip-GRP'), SHOW_ID_Q: rss()}))
         self.assertEqual(got['answer'], "can't tell", got['facts'])
 
+    def test_a_longer_names_pack_is_not_the_shows(self):  # Blood.Brothers.S02 is not Brothers' season 2
+        got = self.ask(*ward_play(self, {SHOW_Q: rss('Blood.KaijuFlow.Ward.S01.1080p-GRP'), SHOW_ID_Q: rss()}))
+        self.assertEqual(got['answer'], 'no', got['facts'])
+
     def test_only_the_searches_a_season_pack_no_names_count_as_read(self):
         second = 'cat=5000&extended=1&q=Ward S01&t=search'
         ev, f = season_play(self, more={second: rss(*others(1, 100), total=300)})
@@ -1556,7 +1560,7 @@ class SeasonPackSearchTest(unittest.TestCase):
     def test_a_search_past_the_page_cap_asks_no_page_and_says_how_many_it_needs(self):
         cap = clues.SEASON_PAGES_CAP
         ev, f = season_play(self, total=100 + 100 * cap + 1)
-        self.assertIn(f'nc needs {cap + 1} more pages', self.cannot_tell(ev, f, {100: rss(total=1)}, asks=0))
+        self.assertIn(f'nc needs {cap + 1} more pages, and the most this Clue asks of an indexer is {cap}', self.cannot_tell(ev, f, {100: rss(total=1)}, asks=0))
 
     def test_the_cap_is_over_all_the_season_searches_of_an_indexer(self):
         cap, second = clues.SEASON_PAGES_CAP, SEASON_Q.replace('KaijuFlow Ward', 'Ward')
@@ -1592,6 +1596,9 @@ class SeasonPackSearchTest(unittest.TestCase):
     def test_a_season_search_with_no_kept_first_page_or_no_total_asks_nothing(self):
         ev, f = ward_play(self, {SHOW_Q: rss()}, lines=[record('nc', SHOW_Q), f'MISS nc api {SEASON_Q} from=1 t=1'])
         self.cannot_tell(ev, f, {}, asks=0)
+        second = SEASON_Q.replace('&q=', '&offset=100&q=')  # page 2 alone kept, page 1 another play's
+        ev, f = ward_play(self, {SHOW_Q: rss(), second: rss(*others(101, 200), total=300)})
+        self.assertIn('has no first page kept', self.cannot_tell(ev, f, {}, asks=0))
         untold = rss(*others(1, 100)).replace(b'<newznab:response offset="0" total="100" />', b'')
         ev, f = ward_play(self, {SHOW_Q: rss(), SEASON_Q: untold})
         self.cannot_tell(ev, f, {}, asks=0)
