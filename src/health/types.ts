@@ -21,6 +21,9 @@ export interface HealthCheckResult {
   /** The check sampled the wanted episode's file of a pack of loose videos: its verdict holds for that episode
    *  only, so a blocked pack is remembered dead for that episode, not for the others. */
   episodeOnly?: boolean;
+  /** Blocked for a fault of this indexer's NZB alone (a hole in it, #872): only this Source is dead, and the Release's
+   *  Source on another indexer is still tried. */
+  sourceOnly?: boolean;
   /** The name of the video file the check picked inside the NZB (loose videos; none for an archive): Search Flow's
    *  extra proof reads it. */
   videoName?: string;

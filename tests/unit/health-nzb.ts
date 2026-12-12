@@ -2,8 +2,9 @@
 // a fake news server holding (or not holding) every article. Not a test file.
 import { after } from 'node:test';
 import { readFileSync } from 'node:fs';
+import { gunzipSync } from 'node:zlib';
 import { cacheNzbContent } from '../../src/health/nzbContentCache.ts';
-import { rar5FirstArticle, scrambledRarSet, startFakeNntp } from '../integration/parity/fake-nntp.mjs';
+import { rar5FirstArticle, rar5VideoFirstArticle, scrambledRarSet, startFakeNntp } from '../integration/parity/fake-nntp.mjs';
 
 const servers: Array<{ close(): Promise<void> }> = [];
 after(async () => { for (const s of servers) await s.close(); });
@@ -12,9 +13,10 @@ after(async () => { for (const s of servers) await s.close(); });
  * A file in the NZB. `data`: the file's bytes, cut into `segs` articles (one
  * segment each); without it every article is filler (a RAR5 first article for
  * a `.rar` name). `bytes`: the size the NZB gives each article (default: the data's, or 1000). `subject`: the NZB
- * subject before ` yEnc (1/n)`, when not the quoted name.
+ * subject before ` yEnc (1/n)`, when not the quoted name. `numbers`: the segment numbers the NZB lists, one for each
+ * article it leaves in (default: 1 to `segs`; '' leaves the number out). `total`: the subject's count (default: `segs`).
  */
-export type F = { name: string; segs?: number; bytes?: number; data?: Buffer; subject?: string; /** list the segments last first in the NZB, as some posters do */ reversed?: boolean };
+export type F = { name: string; segs?: number; bytes?: number; data?: Buffer; subject?: string; numbers?: Array<number | ''>; total?: number; /** list the segments last first in the NZB, as some posters do */ reversed?: boolean };
 
 function chunks(f: F): Buffer[] {
   const n = f.segs ?? 1;
@@ -29,10 +31,12 @@ function nzbXml(files: F[], tag: string, password?: string | string[], heads: st
   const head = inner.filter(Boolean).map(h => `<head>${h}</head>`).join('');
   const body = files.map(f => {
     const parts = chunks(f);
-    const listed = parts.map((c, i) =>
-      `<segment bytes="${f.bytes ?? (f.data ? c.length : 1000)}" number="${i + 1}">${tag}-${f.name}-${i + 1}@fake</segment>`);
+    const listed = (f.numbers ?? parts.map((_, i) => i + 1)).map(number => {
+      const i = Math.min(Math.max(Number(number), 1), parts.length) - 1;
+      return `<segment bytes="${f.bytes ?? (f.data ? parts[i].length : 1000)}"${number === '' ? '' : ` number="${number}"`}>${tag}-${f.name}-${i + 1}@fake</segment>`;
+    });
     const segs = (f.reversed ? listed.reverse() : listed).join('');
-    return `<file subject="${(f.subject ?? `"${f.name}"`).replaceAll('"', '&quot;')} yEnc (1/${parts.length})"><segments>${segs}</segments></file>`;
+    return `<file subject="${(f.subject ?? `"${f.name}"`).replaceAll('"', '&quot;')} yEnc (1/${f.total ?? parts.length})"><segments>${segs}</segments></file>`;
   }).join('');
   return `<?xml version="1.0"${encoding ? ` encoding="${encoding}"` : ''}?><nzb xmlns="http://www.newzbin.com/DTD/2003/nzb">${head}${body}</nzb>`;
 }
@@ -66,17 +70,30 @@ export function archiveFixture(name: string): Buffer<ArrayBuffer> {
   return readFileSync(new URL(`../fixtures/archives/${name}`, import.meta.url));
 }
 
+/** The segments scrub.py trimmed from each file, listed again between the ones it kept: a trimmed fixture's number gaps
+ *  are the trimming's, not the capture's. */
+const untrimmed = (xml: string) => xml.replace(/(<segments>)([\s\S]*?)(<\/segments>)/g, (_, open, body: string, close) => {
+  const kept = new Map([...body.matchAll(/<segment bytes="(\d+)" number="(\d+)">([^<]*)<\/segment>/g)].map(m => [Number(m[2]), m]));
+  const bytes = kept.get(2)?.[1] ?? '0';
+  const file = kept.get(1)![3].split('-')[0];
+  return open + Array.from({ length: Math.max(...kept.keys()) }, (_, i) =>
+    kept.get(i + 1)?.[0] ?? `<segment bytes="${bytes}" number="${i + 1}">${file}-${i + 1}@fixture</segment>`).join('') + close;
+});
+
 /**
- * A captured NZB from tests/fixtures/nzbs (scrubbed, see scrub.py there),
- * cached under a fresh URL, with a fake news server holding every article
- * except those of the files whose name contains one of `missing`.
+ * A captured NZB from tests/fixtures/nzbs (scrubbed, see scrub.py there), cached under a fresh URL, with a fake news
+ * server holding every article except those of the files whose name contains one of `missing`. A `.gz` one is whole; a
+ * trimmed one gets its trimmed segments back. A `.rar`'s lowest article is a RAR5 volume's, with a stored video's header.
  */
 export async function capturedNzbWithNews(fixture: string, { missing = [] }: { missing?: string[] } = {}) {
-  const xml = readFileSync(new URL(`../fixtures/nzbs/${fixture}`, import.meta.url), 'utf8');
+  const raw = readFileSync(new URL(`../fixtures/nzbs/${fixture}`, import.meta.url));
+  const xml = fixture.endsWith('.gz') ? gunzipSync(raw).toString('utf8') : untrimmed(raw.toString('utf8'));
   const articles = new Map<string, Buffer>();
   for (const [, subject, body] of xml.matchAll(/<file [^>]*subject="([^"]*)"[^>]*>([\s\S]*?)<\/file>/g)) {
     if (missing.some(m => subject.includes(m))) continue;
-    for (const [, id] of body.matchAll(/<segment [^>]*>([^<]+)<\/segment>/g)) articles.set(id, Buffer.alloc(100, 0x41));
+    for (const [i, [, id]] of [...body.matchAll(/<segment [^>]*>([^<]+)<\/segment>/g)].entries()) {
+      articles.set(id, i === 0 && subject.includes('.rar&quot;') ? rar5VideoFirstArticle(0) : Buffer.alloc(100, 0x41));
+    }
   }
   const news = await startFakeNntp({ articles });
   servers.push(news);

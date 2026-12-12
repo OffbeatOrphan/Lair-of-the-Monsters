@@ -82,7 +82,7 @@ interface ArchiveSet { files: NzbFile[]; /** files with a random name each: thei
  * random name of their own together one (a 96-part set; its par2 files can be among them). Subtitle, proof and
  * sample sets, told by their names, are left out when together they are small beside the rest.
  */
-function archiveSets(archiveFiles: NzbFile[]): ArchiveSet[] {
+export function archiveSets(archiveFiles: NzbFile[]): ArchiveSet[] {
   const named = new Map<string, NzbFile[]>();
   for (const file of archiveFiles) {
     const name = extractFilename(file.subject).toLowerCase();
