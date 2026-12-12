@@ -1209,6 +1209,13 @@ def br_json(*path):
     with open(os.path.join(*path)) as f:
         return json.load(f)
 
+    def test_another_release_failing_in_the_same_play_is_another_failure(self):
+        log = caselog.load(os.path.join(self.cases, OTHER))
+        log['occurrences'][1]['release'] = 'Another.Release'
+        caselog.save(os.path.join(self.cases, OTHER), log)
+        self.assertEqual(self.merge()[0], 0)
+        self.assertEqual([o['release'] for o in self.log()['occurrences']], [None, None, None, 'Another.Release'])
+
 
 class MergeRefusedTest(TwoLogs):
     def test_a_dry_run_says_what_it_would_do_and_writes_nothing(self):

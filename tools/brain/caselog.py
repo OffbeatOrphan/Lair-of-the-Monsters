@@ -519,8 +519,8 @@ def written_up(log):
 
 def solved(cases, entries):
     """{(evidence folder, release): entry id} of the failures the Case logs solved (#612): under a cause whose own recipe
-    passed on that very failure (`passed_on`), written up as one of `entries` (ids). One that is under a log's only cause
-    because its recipe could not tell is not solved: an empty list can have any cause."""
+    passed on that very failure (`passed_on`), written up as one of `entries` (ids). Before #870 a log's only cause also
+    held those its recipe could not tell on; in a log not judged again yet (judge) those are not solved."""
     out = {}
     for cid, log in logs(cases).items():
         for c in log['conclusions']:
