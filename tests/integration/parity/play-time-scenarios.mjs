@@ -602,16 +602,22 @@ export const playTimeScenarios = [
       assert.equal(await only(w.second, rel.copy), true, 'the other indexer\'s is not');
     }),
   })),
-  {
-    // The same when a clicked Release is only on the indexer with the hole: the list entry walks on to the one below.
-    id: 'a-list-entry-walks-on-past-a-source-whose-nzb-has-a-hole',
-    async run(w) {
-      const { id, releases: [cut, ok] } = offerReleases(w, [{ tag: 'cutentry', on: 'one', hole: 2 }, { tag: 'cutentry-ok', on: 'one' }]);
-      await entryPlays(w, id, cut, ok);
+  // A Release known only on the indexer with the hole: the play goes on to the one below, and the same upload found on
+  // the other indexer later is listed and plays.
+  ...[['play-entry', (w, id, cut, ok) => playEntryPlays(w, id, ok)], ['list-entry', entryPlays]].map(([how, plays]) => ({
+    id: `a-hole-on-one-indexer-leaves-a-copy-found-later-on-another-alive-${how}`,
+    run: w => withIndexer(w, w.second.entry, async () => {
+      const { id, releases: [cut, ok] } = offerReleases(w, [{ tag: `cutlater-${how}`, on: 'one', hole: 2 }, { tag: `cutlater-${how}-ok`, on: 'one' }]);
+      await plays(w, id, cut, ok);
       assert.equal(w.backend.submitsFor(cut.tag), 0, 'never handed to AltMount');
       assert.ok(!(await offered(w, id, cut)), 'gone from the next list');
-    },
-  },
+      const later = `tt${nextImdb++}`;
+      w.indexer.offer(later, [cut, ok].map(({ title, size, link }) => ({ title, size, link })));
+      w.second.offer(later, [{ title: cut.title, size: cut.size, link: cut.copy }]);
+      await playEntryPlays(w, later, cut);
+      assert.deepEqual(fetchedFrom(w, cut.tag), { Parity: 1, Second: 1 }, 'the NZB with the hole is not grabbed again');
+    }),
+  })),
   {
     // In a pack of loose videos only the asked episode's file has the hole: the pack is dead for that episode alone.
     id: 'a-hole-in-one-episode-of-a-loose-pack-is-that-episodes',

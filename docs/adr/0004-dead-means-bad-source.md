@@ -44,3 +44,18 @@ The same upload found on several indexers is one Release (GLOSSARY: Release). Th
 - A bad NZB is the upload's own: the Release is bad, marked dead on every indexer's Source, and no other indexer is asked for it (owner, 2026-11-27, the review of spec #298).
 - A refusal says nothing about the Release: the Walk skips that indexer and fetches the Release's Source on another one. A Release is passed by for refusals only when every indexer that has it refused.
 - The Release's NZB is fetched first from the indexer whose recent NZB downloads (the last 10 timed grabs in KaijuFlow's stats) were fastest; an indexer with none comes after the measured ones; a tie goes to the indexer listed first. One Release is one grab of the Walk's 30, however many indexers that grab asked.
+
+## A hole in the NZB (#872, 2026-12-11)
+
+The health check samples only articles the NZB lists, so it passed a Source whose NZB left one out: The Walking Dead S05E13's NOGRP post lists `part24.rar` from article 2, and AltMount spent 6.6 s on it before refusing it. The owner's decisions:
+
+- A Source whose NZB leaves out an article of a file the video needs is bad: the check blocks it before it asks Usenet anything, and it is marked dead as any Source the check blocks, with the file's name and the missing number in the reason. This covers a hole in the middle of a volume too, which AltMount sometimes fills.
+- The mark is that indexer's Source's only (`linkOnly`, as a link one indexer took down). The hole is in this indexer's NZB; another's may be whole, so the same play grabs the Release again from the next indexer (one more of the Walk's 30 grabs).
+
+A hole is a number missing between 1 and the highest one the NZB lists for that file (`src/health/nzbHoles.ts`). Never the subject's total or the post's file count: the Flights post of Pan's Labyrinth says 140 to 159 for volumes of 137 articles, and it played. The mark has no expiry, so what cannot be judged passes:
+
+- a file with a number under 1 (numbers from 0, a segment without a number), or with a number twice, or named more than once in the NZB;
+- a file whose name does not say what it is: number-named (`<hash>.12`, a Scrambled RAR set's too) and random names, as a par2 file can be among them;
+- an NZB with several videos or several archive sets, unless every one the video can come from has a hole. When names tell which is the asked episode's, that one is judged, and the mark is that episode's only, as for a pack the check blocks on its wanted episode.
+
+Of the 196 different NZBs kept from past checks, the rule fails one, NOGRP's.

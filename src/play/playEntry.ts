@@ -17,7 +17,7 @@ import { NntpConnectionPool } from '../health/nntpConnection.js';
 import { logPrepareStart } from './streamCache.js';
 import { remember, recall, sourcesOf } from './sourceMemory.js';
 import { logPlayFailed } from '../utils/stepTiming.js';
-import { grabRelease, refusedBy, linkGone } from './releaseGrab.js';
+import { grabRelease, markSourceAlone, refusedBy, linkGone } from './releaseGrab.js';
 import { mergeLate, shiftPlaces } from './lateSources.js';
 import { getActiveBackend, PrepareCancelledError } from '../backends/index.js';
 import { sourceFailure, isSourceFailure, GoesLastError } from '../backends/types.js';
@@ -25,7 +25,7 @@ import { selectTimeoutMs, formatTimeoutSeconds, type TimeoutSet } from './timeou
 import type { RegenerationCandidate, ReleaseSource, StreamData } from './types.js';
 import type { PlayConfig } from '../types.js';
 import { formatBytes } from '../parsers/metadataParsers.js';
-import { checkSource, isHealthy, enabledHealthCheckProviders } from './playTimeCheck.js';
+import { blockedFailure, checkSource, isHealthy, enabledHealthCheckProviders } from './playTimeCheck.js';
 import { Walk, WALK_MAX_GRABS, NZB_WAIT_MS, type WalkDecision, type WalkEvent } from './walk.js';
 import { isGemini } from './gemini.js';
 import { episodeOf, type PlayContext } from './playContext.js';
@@ -439,9 +439,18 @@ export async function playEntryFromCandidates(
           }
           // A check whose pool was stopped (its Walk ended) was not answered: no verdict to log.
           if (!isHealthy(result) && !used?.stopped) console.log(`${tag} ❌ #${index + 1} not healthy (${result.message}) — ${list[index].title}`);
+          // This indexer's NZB alone is at fault: its Source is marked dead here, and the Walk grabs the Release from
+          // another indexer when one is left.
+          let alone: { left?: string[] } = {};
+          if (result.sourceOnly) {
+            const left = markSourceAlone(list[index], played(index), play, blockedFailure(result));
+            if (left.length === 0) failedFor(play, list[index]);
+            else console.log(`${tag} ↪️ #${index + 1} ${played(index).indexerName}'s NZB is at fault alone: the Release's other Sources are kept`);
+            alone = { left };
+          }
           const sure = proved || runOf(index).namedSure;
           const length = result.videoLength !== undefined ? { length: result.videoLength } : {};
-          verdict({ type: 'checked', index, verdict: isHealthy(result) ? 'healthy' : result.status === 'blocked' ? 'blocked' : 'error', episodeOnly: result.episodeOnly === true, ...(sure ? { sure: true } : {}), ...length });
+          verdict({ type: 'checked', index, verdict: isHealthy(result) ? 'healthy' : result.status === 'blocked' ? 'blocked' : 'error', episodeOnly: result.episodeOnly === true, ...(sure ? { sure: true } : {}), ...length, ...alone });
         }, () => verdict({ type: 'checked', index, verdict: 'error' }));
     };
     // Stop the Walk's other checks for an Unscramble retry: their connections close at once (a fresh pool for later).
