@@ -18,8 +18,10 @@ and said to be. What it has for the owner (for_owner) is printed whole, never cu
 
 What an agent says of itself is its report's last line (kf_agent_record.says), and only when the report is newer than the
 agent's last prompt.
-- DONE <branch> <sha>: the commit is the branch's newest on GitHub, its worktree is clean, and `npm run check` and
-  `npm run test:a4` passed on that very commit, with no other test left red. The runs are kf-suite-lock's record
+- DONE <branch> <sha>: the commit is the branch's newest on GitHub, its worktree is clean, and its tests did not fail. While
+  the repo is public they are GitHub's on that very commit (#878, github_tests): failed, or no pull request to main that has it
+  tested, is missing; still running is fine, and said. While it is private they are the runs here: `npm run check` and
+  `npm run test:a4` passed on that commit, with no other test left red. Those runs are kf-suite-lock's record
   (suite-runs.log); one counts as a pass only when the test is alone on its line (PLAIN). Once it is merged on GitHub (into
   main or a spec's integration branch) its branch and worktree may be gone, and in main its tests are GitHub's (#651).
 - DONE <name>: enough only when its brief asks for no commit, or with --review.
@@ -42,6 +44,8 @@ from datetime import datetime
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # python3 -I leaves it off sys.path
 import kf_agent_record  # noqa: E402
 import kf_state  # noqa: E402
+import prwatch  # noqa: E402
+import testguard  # noqa: E402
 
 FINISHED, WORKING, MISSING, STOPPED, QUIET = 0, 1, 3, 4, 5
 WORDS = {FINISHED: 'FINISHED AND CHECKED', WORKING: 'STILL WORKING', STOPPED: 'STOPPED', QUIET: 'QUIET TOO LONG',
@@ -54,7 +58,9 @@ POLL = float(os.environ.get('KF_WAIT_POLL', 15))  # an answer counts once two lo
 RUNS = os.path.expanduser('~/.local/share/kf-run/suite-runs.log')
 SUMMARY_LINES = 15  # the owner, 2026-12-06 (#664); blank lines and headings are not counted
 SUMMARY_CHARS = 3000  # a line can be a whole paragraph: about 1,200 tokens at most
-REQUIRED = ('check', 'test:a4')  # rules.md, "The test commands"; which integration suites fit stays by hand
+REQUIRED = ('check', 'test:a4')  # while the repo is private (rules.md, "The test commands"); which suites fit stays by hand
+CLASH_WAIT = 3  # seconds between looks while GitHub works out whether a pull request clashes
+STILL_TESTED = "GitHub's tests still run on it"
 PLACEHOLDER = re.compile(r'\b(TBD|TODO|FIXME|PLACEHOLDER)\b|<(sha|branch|result)>|\((pending|still running)\)'
                          r'|: *([Pp]ending|([Ss]till )?[Rr]unning)\W*$')
 FIELDS = ('start', 'slot', 'waited', 'took', 'code', 'busy', 'memory', 'oom', 'folder', 'command', 'peak', 'where',
@@ -225,19 +231,83 @@ def merged(cwd, branch, commit):
     return None
 
 
+def counted(runs, gh):
+    """Of a commit's check runs, the one that counts for each test: the last, but one a pull request started before one started
+    by hand, which tests the branch without main. Runs of one workflow run are the same job run again. What started a run is
+    asked only of a test with several; when GitHub does not say it, a failed run counts."""
+    tests, started_by = {}, {}
+
+    def started(run):
+        return run['started_at'] or '', run['id']
+    for run in runs:
+        tests.setdefault(run['name'], []).append(run)
+    out = []
+    for same in tests.values():
+        by_workflow = {(re.search(r'/actions/runs/(\d+)', run.get('details_url') or '') or [None, None])[1]: run
+                       for run in sorted(same, key=started)}
+        if len(by_workflow) > 1:
+            for at in by_workflow:
+                if at not in started_by:
+                    try:
+                        started_by[at] = json.loads(gh(['api', f'repos/{{owner}}/{{repo}}/actions/runs/{at}']))['event'] if at else None
+                    except (prwatch.GhError, ValueError, KeyError, TypeError):
+                        started_by[at] = None
+            failed = [run for run in by_workflow.values() if prwatch.outcome(run) == 'failed']
+            asked_for = [run for at, run in by_workflow.items() if started_by[at] == 'pull_request']
+            same = failed if failed and None in [started_by[at] for at in by_workflow] else asked_for or same
+        out.append(max(same, key=started))
+    return out
+
+
+def github_tests(cwd, branch, commit):
+    """GitHub's tests on `commit`, which it runs for a pull request to main: (what is missing, a list of lines; STILL_TESTED and
+    how far they are while they run, else ''). They are read by the commit, so they count too once its pull request is closed or
+    has moved on; which run of a test counts: `counted`."""
+    short, gh = commit[:7], functools.partial(prwatch.gh, cwd=cwd)
+    try:
+        runs = json.loads(gh(['api', f'repos/{{owner}}/{{repo}}/commits/{commit}/check-runs?per_page=100']))['check_runs']
+        last = counted(runs, gh)
+        verdict, _, never = prwatch.judge({'baseRefName': 'main', 'statusCheckRollup': last}, {prwatch.PRIVATE: False}, gh)
+        if verdict[0] == 'red':
+            return [f"its tests failed on GitHub on {short}: {', '.join(verdict[1])}"], ''
+        if verdict[0] == 'green':
+            return [], ''
+        unsaid = ''
+        if never or not last:  # tests not started: they will only for an open pull request
+            for left in (2, 1, 0):  # GitHub works out a clash once asked, in some seconds
+                prs = json.loads(gh(['pr', 'list', '--head', branch, '--base', 'main', '--state', 'open', '--json', 'number,headRefOid,mergeable']))
+                if not left or not prs or prs[0]['mergeable'] != 'UNKNOWN':
+                    break
+                time.sleep(min(POLL, CLASH_WAIT))
+            if not prs:
+                return [f'no pull request to main has {short}, so GitHub does not test it: open a draft one '
+                        '(`gh pr create --draft --base main`)'], ''
+            pr = prs[0]
+            if pr['headRefOid'] != commit:
+                return [f"PR #{pr['number']} is at {pr['headRefOid'][:7]} on GitHub, not {short} (just pushed? look again in a moment)"], ''
+            if pr['mergeable'] == 'CONFLICTING':
+                return [f"PR #{pr['number']} clashes with main, so GitHub does not test {short}: merge main in and push"], ''
+            if pr['mergeable'] == 'UNKNOWN':
+                unsaid = f"; GitHub has not said yet whether PR #{pr['number']} clashes with main, and tests none that does"
+        done = f'{verdict[2] - verdict[1]} of {verdict[2]} passed, none failed' if last else 'none has started yet'
+        return [], f'{STILL_TESTED} ({done}{unsaid})'
+    except (prwatch.GhError, ValueError, KeyError, TypeError) as ex:
+        return [f"could not ask GitHub whether its tests passed on {short} ({(str(ex).splitlines() or ['no answer'])[0]})"], ''
+
+
 def work_missing(cwd, branch, sha):
     """(what keeps the commit `sha` of `branch` from being finished work: a list of lines, empty when nothing does; whether
-    it counts only because it is merged). Merged work needs its branch and worktree no more (#651), and main's lock has
-    tested what is in main."""
+    it counts only because it is merged; what to say of GitHub's tests while they run, else ''). Merged work needs its branch
+    and worktree no more (#651), and main's lock has tested what is in main."""
     gone = not os.path.isdir(cwd)
     if gone:
         cwd, folder = kf_state.REPO_DIR, cwd
     ok, full = git(cwd, 'rev-parse', '--verify', '--quiet', f'{sha}^{{commit}}')
     where = functools.cache(lambda commit: merged(cwd, branch, commit))  # asks GitHub: only when something is missing
     if gone and not (ok and where(full)):
-        return [f'{folder} is gone, so its work could not be checked'], False
+        return [f'{folder} is gone, so its work could not be checked'], False, ''
     if not ok:
-        return [f'there is no commit {sha} in {cwd}'], False
+        return [f'there is no commit {sha} in {cwd}'], False, ''
     short, out = full[:7], []
     ok, said = git(cwd, 'ls-remote', 'origin', f'refs/heads/{branch}')
     if not ok:
@@ -269,15 +339,26 @@ def work_missing(cwd, branch, sha):
     try:
         scripts = json.loads(package).get('scripts', {}) if ok else {}
     except ValueError:
-        return [*out, f'package.json cannot be read at {short}, so its tests are unknown'], False
-    got = results(full)
+        return [*out, f'package.json cannot be read at {short}, so its tests are unknown'], False, ''
+    private, running = testguard.private(now=True) if set(REQUIRED) & set(scripts) else True, ''
+    if private:
+        tests = runs_missing(full, scripts)
+    elif private is None:
+        tests = [f'could not ask GitHub whether its tests passed on {short} (it did not say whether the repo is private)']
+    else:
+        tests, running = github_tests(cwd, branch, full)
+    out += tests if tests and where(full) != 'main' else []
+    return out, not out and where.cache_info().currsize > 0, running  # it was asked: something would have been missing
+
+
+def runs_missing(commit, scripts):
+    """What the runs recorded here leave missing on `commit`, whose package.json has these `scripts`."""
+    got, short = results(commit), commit[:7]
     say = {None: 'no recorded run of npm run {} on {}', 'dirty': 'npm run {} ran only with uncommitted changes on {}',
            'unclear': 'cannot tell whether npm run {} passed on {}: run it again alone on its line',
            'failed': 'npm run {} failed on {} and has not passed since'}
     others = sorted(t for t in got if t not in REQUIRED and got[t] in ('failed', 'unclear'))
-    tests = [say[got.get(t)].format(t, short) for t in [t for t in REQUIRED if t in scripts] + others if got.get(t) != 'passed']
-    out += tests if tests and where(full) != 'main' else []
-    return out, not out and where.cache_info().currsize > 0  # it was asked: something would have been missing
+    return [say[got.get(t)].format(t, short) for t in [t for t in REQUIRED if t in scripts] + others if got.get(t) != 'passed']
 
 
 # --- the report
@@ -384,9 +465,9 @@ def look(name, report, parts, review, since, known):
         if not talk['prompted']:
             out.append('no transcript of it is at hand (its pane is gone?), so I cannot tell whether its report answers its '
                        'last prompt')
-        is_merged = False
+        is_merged, running_there = False, ''
         if says[2]:
-            missing, is_merged = work_missing(cwd, *says[1:])
+            missing, is_merged, running_there = work_missing(cwd, *says[1:])
             out += missing
         elif commit and not review:
             out.append('its DONE line names no commit, so none of its work could be checked')
@@ -395,8 +476,9 @@ def look(name, report, parts, review, since, known):
                        'had none)')
         if out:
             return MISSING, out + left
-        return FINISHED, [f'{says[1]} {says[2][:7]} is merged' if is_merged else
-                          f'{says[1]} {says[2][:7]} is on GitHub, nothing is left uncommitted, and its tests passed on it'
+        return FINISHED, ['; '.join(filter(None, [f'{says[1]} {says[2][:7]} is merged', running_there])) if is_merged else
+                          f'{says[1]} {says[2][:7]} is on GitHub, nothing is left uncommitted, and '
+                          + (running_there or 'its tests passed on it')
                           if says[2] else 'its report is whole, with no commit to check',
                           *([] if parts + listed else ['its brief lists no parts, so only its last line and placeholders '
                                                        'were checked in the report']), *left]
@@ -439,9 +521,11 @@ def check():
     if not ok:
         return show('this worktree', MISSING, ['no branch is checked out here'])
     sha = git('.', 'rev-parse', 'HEAD')[1]
-    out, _ = work_missing('.', branch, sha)
+    out, _, running = work_missing('.', branch, sha)
     if out:
         return show(branch, MISSING, out)
+    if running:
+        print(f'{running}; report without waiting for them')
     print(f'DONE {branch} {sha}')
     return FINISHED
 

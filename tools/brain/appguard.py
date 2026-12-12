@@ -201,7 +201,7 @@ def shell_input(words):
             break
         if arg in ('--version', '--help'):
             return 'none', None
-        if re.fullmatch(r'[-+][oO]|--(?:rcfile|init-file|init-command)', arg):
+        if re.fullmatch(r'[-+][abd-zA-Z]*[oO]|--(?:rcfile|init-file|init-command)', arg):
             i += 2
             continue
         if not re.match(r'[-+].', arg):

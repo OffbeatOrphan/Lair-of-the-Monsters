@@ -35,12 +35,14 @@ PLAIN = (  # the tool's reasons in plain words, the first that fits (`kf-wait-ag
     (r'last sign of life', None),
     (r'^BLOCKED', 'it has a question for the lead'),
     (r'cannot|could not', CANNOT_TELL),
+    (r'^its tests failed on GitHub', 'its tests failed on GitHub'),
+    (r'GitHub does not test|^PR #', 'GitHub is not testing its last commit'),
     (r"not on GitHub|^GitHub's|there is no commit|names no commit", 'its work is not all on GitHub'),
     (r'^not committed|at another commit', 'some of its work is not committed'),
     (r'npm run', 'its tests have not passed on its last commit'),
     (r'its report', 'its report is not finished'),
     (r'still', 'something it started still runs'))
-CHECK_EVERY = 120  # seconds before an answer other than "finished" is asked again with nothing changed
+CHECK_EVERY = 120  # seconds before an answer other than "finished" (or one GitHub still tests) is asked again with nothing changed
 START = 120  # seconds after its kf-agent record in which an agent gets its first prompt
 TRANSCRIPTS = os.path.expanduser('~/.claude/projects')
 
@@ -54,7 +56,7 @@ def plain_reason(answer):
 class Checker:
     """What kf-wait-agent says of an agent herdr sees idle: (answer, reasons), or None until it is known. One look takes
     up to a second (git asks GitHub) and the board reads every 10 s, so an agent is looked at only when its state, report
-    or transcript changed, or every CHECK_EVERY while it is not finished; and by one thread of its own, so the page never
+    or transcript changed, or every CHECK_EVERY while it is not finished or GitHub still tests it (#878); and by one thread of its own, so the page never
     waits for it (`wait`: the caller does, for one page drawn once)."""
 
     def __init__(self, look=kf_wait_agent.look, clock=time.time, transcripts=TRANSCRIPTS, wait=False):
@@ -84,7 +86,8 @@ class Checker:
     def __call__(self, a, report):
         name, key = a['name'], self._key(a, report)
         kept = self.kept.get(name)
-        if not kept or kept[0] != key or (kept[2][0] != kf_wait_agent.FINISHED and self.clock() - kept[1] > CHECK_EVERY):
+        settled = kept and kept[2][0] == kf_wait_agent.FINISHED and not any(kf_wait_agent.STILL_TESTED in why for why in kept[2][1])
+        if not kept or kept[0] != key or (not settled and self.clock() - kept[1] > CHECK_EVERY):
             if self.wait:
                 self._ask(name, report, key)
             elif name not in self.asked:

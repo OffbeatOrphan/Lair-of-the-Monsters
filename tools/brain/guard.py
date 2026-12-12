@@ -24,7 +24,7 @@ the call's `cwd` and the `cd`s before it on the line. Merely naming a key file o
 folder or a folder holding it.
 One narrow exception (#280): AltMount's failed NZBs, `altmount-kf/config/.nzbs/failed/**/<name>.nzb` (and `ls`/`stat` of
 that folder), may be read, as the given path and with links resolved; the rest of that config folder stays refused.
-Allowed: the brain tools (`tools/brain/*.py|sh`, `npm run check:brain`: runs, preflights, applying expected settings
+Allowed here: the brain tools (`tools/brain/*.py|sh`: runs, preflights, applying expected settings
 and `testbed.py read-settings`, the settings with secrets as ***) and every unrelated command.
 `shellread.py` reads the command line once, as bash does, and gives the simple commands in it (#615): cut at `;`, `&`, `&&`,
 `||`, `|`, newlines, `( )` and words like `then` and `do`, outside quotes and comments; what stands in `$( )`, backticks,
@@ -75,6 +75,8 @@ owner, 2026-12-09), only when nothing else in the call is refused; the owner's A
 that session, run in the same folder under the same variables, within 10 minutes, while the owner's window holds it
 (ownerallow.py). Any Bash call that names the place those answers are kept, or runs the owner's window itself (read as the
 shell reads quotes, braces and globs), and an Edit or Write in that place are refused.
+Also refused, while the repo is public: a full test run, which is GitHub's (#878; `testguard.py` says which). One test file, named
+suites and every live step pass.
 Also refused: AskUserQuestion, whatever it asks (rules.md, "Alerts and questions"; #608).
 
     python3 -I -m unittest discover -s tools/brain -p 'test_guard.py'

@@ -4,10 +4,12 @@ asked to be foolproof: when the guard cannot tell whether a stop could reach ano
 guard.py gives it each simple command, in order, after appguard.py, whose reading of the line it shares: the line's
 variables, the wrappers before a command (`sudo`, `timeout`, `xargs`, `env`, `eval`, ...), a shell's `-c` text.
 
+As it reads each command, it also gives it to testguard.py, which refuses a full test run (#878).
+
 Refused, through every wrapper and shell the guard reads (each wrapper's own options, read as getopt reads them: `time -p`,
 `setsid -f`, `sudo -n`, `systemd-run --user`; and any stopping command among a wrapper's words is judged too), the programs
 that run another (`nsenter`, `runuser`, `su -c`, `sg`, `pkexec`, `chroot`, `sshpass`, `flatpak-spawn`, ...), the package runners
-(`npx`, `uv run`, `npm exec`, ...), a function's body (`f() { }`, `function f { }`), an alias's text and a `trap`'s:
+(`npx`, `uv run`, `npm exec`, ..., the text of `npx -c '<cmd>'` too), a function's body (`f() { }`, `function f { }`), an alias's text and a `trap`'s:
 - A stop by name, pattern or port: `pkill`, `killall`, `killall5`, `skill`, `snice`, `xkill`, `kill-port`, `fkill`.
 - `kill` (bash's, `/bin/kill`) of a PID that is not the session's own: a descendant of the Claude process the hook runs for, or
   a process started with the session's id in its environment (`CLAUDE_CODE_SESSION_ID`: Claude Code gives it to every Bash
@@ -39,6 +41,8 @@ that run another (`nsenter`, `runuser`, `su -c`, `sg`, `pkexec`, `chroot`, `sshp
   `mosh`, a heredoc, here-string or pipe into ssh, `kf-remote-test <rev> -- <cmd>`): the same forms, judged as on a machine
   where no PID, unit or pane can be read, so only the shell's own (`kill %1`, `kill $!`) pass. A slot's own run there cannot
   be told from another's: an agent stops its run by stopping its own `kf-remote-test` here, which stops the run there too.
+  Not judged for stops: the command of a diagnosing agent's probe (`kf-long-test --probe ... -- <cmd>`), which may stop what it
+  started; only a full test run is looked for in it.
   Also `ssh -O exit|stop` in any place, which ends a connection other commands may share.
 - A program's code (`python3 -c`, `-Ic`, `-c'...'`, `node -e|-pe|--eval=`, `perl -lne`, `php -r`, an awk program, `gdb -ex`;
   a heredoc, here-string, `<( )` or pipe it reads) that names a way to stop a process (`os.kill`, `process.kill`, `killpg`,
@@ -95,6 +99,7 @@ import subprocess
 
 import appguard
 import shellread
+import testguard
 
 REFUSE = ("This could stop another session's program as well as your own: an agent stops only its own work, the programs its "
           'own session started (#822). Stop your own run by its PID (`kill <pid>` of a process your session started, `kill %1`, '
@@ -127,6 +132,7 @@ TEXT_RUNNERS = {'su', 'runuser', 'sg'}  # and a command line given with `-c` (sg
 # Programs that run a package's command or a program (`npx tsx -e ...`, `uv run python -c ...`): such a word is judged unless
 # it is an option's value (`npm test -- --grep kill`).
 RUNNERS = {'uv', 'uvx', 'npx', 'npm', 'pnpm', 'pnpx', 'yarn', 'bunx', 'poetry', 'pipx', 'pdm', 'hatch', 'rye', 'corepack'}
+CALLERS = {'npx', 'npm'}  # these give the text of `-c` or `--call` to a shell (`npx -c '<cmd>'`)
 KILL_LISTS = {'-l', '-L', '--list', '--table'}  # `kill -l`: the signals, nothing stopped
 # What only the shell that runs the kill has, so is always its own: a job (`%1`, `%%`, `%vim`), the last background job, itself.
 SHELLS_OWN = re.compile(r'%(?:[%+-]|\d+|\??[^\s$`*?\[{]+)?|\$!|\$\{!\}|\$\$|\$\{\$\}|\$\{?BASHPID\}?')
@@ -323,9 +329,10 @@ class Own:
 class Stop:
     """Judges the commands of one Bash call for a stop; `app` is appguard's reader of the same call (its variables)."""
 
-    def __init__(self, app, own, around='', asks=None):
-        """`around`: the lines a command line judged here stands in (`echo 'x' | ssh vm bash`: what that bash reads)."""
-        self.app, self.own, self.around = app, own, around
+    def __init__(self, app, own, around='', asks=None, tests_only=False):
+        """`around`: the lines a command line judged here stands in (`echo 'x' | ssh vm bash`: what that bash reads).
+        `tests_only`: only a full test run is refused (line)."""
+        self.app, self.own, self.around, self.tests_only = app, own, around, tests_only
         self.strings = []  # the here-strings of the command being judged
         self.asks = [] if asks is None else asks  # [(kind, its words, on another machine)]: what needs the owner's yes (ASKED)
 
@@ -339,6 +346,10 @@ class Stop:
         head = appguard.App.head(call)
         wrappers = [appguard.unquote(w) for w in written[:len(written) - len(head)]] if len(head) <= len(written) else []
         words = [self.app.expand(appguard.unquote(w), unknown) for w in without_redirects(head)]
+        around = {os.path.basename(w) for w in wrappers}
+        for option, to in zip(wrappers, wrappers[1:] + ['']):  # `env -C <folder> <cmd>`, `sudo -D <folder> <cmd>`: it runs there
+            if option == '-C' and 'env' in around or option == '-D' and 'sudo' in around or option.partition('=')[0] == '--chdir':
+                cwd = os.path.normpath(os.path.join(cwd, os.path.expanduser(self.app.expand(option.partition('=')[2] or to))))
         if words and unseen_name(words[0]):
             return self.ask('unseen', [raw.strip()])  # a command only known when it runs: the owner's yes (owner, 2026-12-09)
         self.strings = here_strings(written)  # its here-strings: a heredoc's body guard.py judges itself
@@ -355,23 +366,36 @@ class Stop:
                 return refused
         return self.words(words, cwd, whole, heredocs)
 
-    def line(self, text, cwd, around, own=None):
+    def line(self, text, cwd, around, own=None, tests_only=False):
         """The sentence that refuses the command line `text`, which stands in the lines `around`, or None. `own`: another
-        machine's (Own.elsewhere), else the session's."""
-        inner = Stop(self.app, own or self.own, around, self.asks)
+        machine's (Own.elsewhere), else the session's. `tests_only`: only a full test run in it is refused, no stop."""
+        tests_only = tests_only or self.tests_only
+        inner = Stop(self.app, own or self.own, around, [] if tests_only else self.asks, tests_only)
         for command in shellread.commands(text)[0]:
             refused = inner.refusal(command, cwd)
-            if refused:
+            if refused and (refused == testguard.REFUSE or not tests_only):
                 return refused
+            written = [appguard.unquote(w) for w in appguard.raw_words(command.text)]
+            if written[:1] == ['cd'] and written[1:2] not in ([], ['-']):  # what follows runs there
+                cwd = os.path.normpath(os.path.join(cwd, os.path.expanduser(self.app.expand(written[1]))))
         return None
 
     def words(self, words, cwd, whole, heredocs):
         """Judges a command from the word it runs, its wrappers gone; `heredocs`: the text of those it reads."""
         name = os.path.basename(words[0]) if words else ''
+        refused = testguard.refusal(words, self.app.folder(cwd))  # a full test run, which is GitHub's (#878)
+        if refused:
+            return refused
         if name in RUN_ANOTHER or name in RUNNERS:
             for at in range(1, len(words)):
                 if judged(words[at]) and not (name in RUNNERS and words[at - 1].startswith('-') and words[at - 1] != '--'):
                     refused = self.words(words[at:], cwd, whole, heredocs)
+                    if refused:
+                        return refused
+            if name in CALLERS:
+                given = [w for o, w in zip(words, words[1:]) if o in ('-c', '--call')]
+                for text in given + [w.partition('=')[2] for w in words if w.startswith('--call=')]:
+                    refused = self.line(text, cwd, whole)
                     if refused:
                         return refused
             if name in TEXT_RUNNERS:
@@ -397,6 +421,8 @@ class Stop:
             if kind == 'stdin' and not heredocs:
                 return self.ask('unseen', words)  # what it runs comes from a pipe: `... | base64 -d | bash`, `curl ... | sh`
             return None
+        if name == 'kf-long-test' and '--' in words:  # a diagnosing agent's probe: it may stop what it started, on the test machine
+            return self.line(' '.join(words[words.index('--') + 1:]), cwd, whole, tests_only=True)
         if name in REMOTES:
             return self.remote(name, words[1:], cwd, whole, heredocs)
         if name in WRITERS and any(os.path.basename(w.partition('=')[2] if w.startswith('of=') else w) in KILL_FILES for w in words[1:]):

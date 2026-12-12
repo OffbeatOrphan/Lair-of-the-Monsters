@@ -176,7 +176,8 @@ BRIEF = (
     "(`journalctl --user -u kf-statusboard --since -1d`); touch nothing else: never restart, stop or move the "
     "service, never run brainrun.py, testbed.py or docker, never change settings. Find the cause. If it is in the "
     "board's reading code, fix it in a new worktree on a new branch from origin/main, a red test first, run "
-    "`npm run check:brain`, push the branch and open a draft PR (never merge it). If the cause is outside the board, "
+    "the test files of what you changed (`python3 -I -m unittest discover -s tools/brain -p 'test_<name>.py'`) and "
+    "`ruff check tools/brain`, push the branch and open a draft PR to main, where GitHub runs every test (never merge it). If the cause is outside the board, "
     "say what it is and what would fix it. Report: {report}. From your first step keep {progress} beside it, "
     "updated after each step (what is done, what is next). End the report with one line, written after the push: "
     "`DONE <branch> <sha>` (the pushed head) or `BLOCKED: <why>`.")
