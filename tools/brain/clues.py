@@ -1863,6 +1863,42 @@ def _for_episode(params, season, episode, aired):
     return f's{season:02d}e{episode:02d}' in q or (len(date) == 3 and any(q[i:i + 3] == date for i in range(len(q))))
 
 
+# The country tags a release may put between a show's name and its marker: src/parsers/titleMatching.ts's COUNTRY_CODES,
+# most of which the title rule does not know (quickcheck.SHOW_TAGS).
+COUNTRY_TAGS = {'us', 'usa', 'uk', 'gb', 'au', 'aus', 'nz', 'ca', 'can', 'de', 'fr', 'jp', 'jpn', 'kr', 'in', 'br', 'es', 'it',
+                'nl', 'se', 'no', 'dk', 'fi'}
+EPISODE_ITEM, PACK_ITEM, UNSURE_ITEM = 'episode', 'pack', 'unsure'
+
+
+def _item_of(release, title, show, names, season, episode):
+    """(what, why) an indexer's item is to the drawn episode `title`: EPISODE_ITEM by the check's title rule
+    (quickcheck.right_title; `show` its name, `names` those the play searched by), PACK_ITEM a pack of its season by it,
+    or UNSURE_ITEM, turned away by the rule though it may be the show itself: a name right before the episode's marker or
+    date (a longer name may stand around it), or with only country tags and years between (`Show.CA.S01E02`, `Show.CA.S01`
+    for a pack of its season). (None, '') for every other item, a namesake's too (#868): more words between the name and the
+    marker (`Casualty.1900s.S01E02`), or the name elsewhere (an episode's title, the release group)."""
+    import quickcheck  # the judge's own title rule and readings (it imports this module)
+    rel, date = quickcheck.words(release), quickcheck.words(title[4] or '')
+    episodes, seasons = quickcheck._markers(rel)
+    exact = (season, episode) in episodes or (len(date) == 3 and quickcheck._holds(rel, date))
+    if quickcheck.right_title(release, title, names)[0]:
+        return (EPISODE_ITEM, '') if exact else (PACK_ITEM, f'is a pack of season {season}, which may hold it')
+    if not exact and (episodes or season not in seasons):
+        return None, ''
+    named, gap = [w for n in [show, *names] for w in quickcheck.name_words(n)], quickcheck._gaps(release)
+    for name in named:
+        for j in quickcheck._after(rel, name):
+            if not exact and not quickcheck._starts_own(rel, gap, j - len(name), named):
+                continue  # `Blood.Brothers.S02`: a longer name's pack
+            while j < len(rel) and not quickcheck._episode_start(rel, j) and (rel[j] in COUNTRY_TAGS | quickcheck.SHOW_TAGS
+                                                                              or YEAR.fullmatch(rel[j])):
+                j += 1
+            if quickcheck._episode_start(rel, j):
+                holds = f'S{season:02d}E{episode:02d}' if exact else f'a pack of season {season}'
+                return UNSURE_ITEM, f"holds the name and {holds}, but the check's title rule turns it away"
+    return None, ''
+
+
 @clue('indexer-answer-names-episode',
       "Does an item in the play's kept indexer answers name the drawn episode of the drawn show?")
 def indexer_answer_names_episode(evidence, failure):
@@ -1871,12 +1907,12 @@ def indexer_answer_names_episode(evidence, failure):
     name, or a name the play searched by, starting a name of its own and followed by the episode's SxxEyy or its air
     date. No only when no item is, every search the play sent was answered, kept and read whole (its pages added up),
     and each indexer it asked has a search for the episode itself (_for_episode). Can't tell otherwise, and when an item
-    may hold the episode though the rule does not read it as the episode (#843): a pack of its season (a namesake's
-    `Doctors.S01` looks the same), or an item holding a name and the episode's marker that the rule turns away
-    (`Show.CA.S01E02`, and a namesake's `Casualty.1900s.S01E02`: the rule is Search Flow's own, so a miss by it would
-    be Codename: Kaiju's), or when the play wrote no line of the names it searched by. An episode's play only. No says
-    only what the play's own searches could find: a post under a name it never asked (short-name-episode-search) is
-    another question."""
+    may hold the episode though the rule does not read it as the episode (#843, _item_of): a pack of its season (a
+    namesake's `Doctors.S01` looks the same), or an item that may be the show itself though the rule turns it away
+    (`Show.CA.S01E02`: the rule is Search Flow's own, so a miss by it would be Codename: Kaiju's; a namesake's
+    `Casualty.1900s.S01E02` is not the episode, #868), or when the play wrote no line of the names it searched by. An
+    episode's play only. No says only what the play's own searches could find: a post under a name it never asked
+    (short-name-episode-search) is another question."""
     import quickcheck  # the judge's own title rule and readings (it imports this module)
     drawn = _episode_of(evidence)
     if not drawn:
@@ -1887,10 +1923,9 @@ def indexer_answer_names_episode(evidence, failure):
     own = play_searches(evidence)
     if not own:
         return CANT, ['the play sent the stand-in no search, so no indexer answer is known']
-    marker, date = f'S{season:02d}E{episode:02d}', quickcheck.words(title[4] or '')
+    marker = f'S{season:02d}E{episode:02d}'
     facts = [f"an item counts when it names {title[2]} by the check's title rule: {' or '.join([show, *names])}, then "
              f'{marker}' + (f' or its air date {title[4]}' if title[4] else '')]
-    named = [quickcheck.words(n) for n in [show, *names]]
     found, near, gaps, pages = [], [], [], {}
     for slug, params, status in own:
         text = f'{slug}, {_search_text(params)}'
@@ -1907,16 +1942,11 @@ def indexer_answer_names_episode(evidence, failure):
         page['total'] = total if total is not None else page['total']
         page['last'] = max(page['last'], (offset, len(items)))
         for h in items:
-            rel = quickcheck.words(h['title'])
-            episodes, seasons = quickcheck._markers(rel)
-            exact = (season, episode) in episodes or (len(date) == 3 and quickcheck._holds(rel, date))
-            if quickcheck.right_title(h['title'], title, names)[0]:
-                if exact:
-                    found.append(f"{text}: {h['title']}")
-                else:
-                    near.append(f"{text}: {h['title']} is a pack of season {season}, which may hold it")
-            elif exact and any(quickcheck._holds(rel, n) for n in named if n):
-                near.append(f"{text}: {h['title']} holds the name and {marker}, but the check's title rule turns it away")
+            what, why = _item_of(h['title'], title, show, names, season, episode)
+            if what == EPISODE_ITEM:
+                found.append(f"{text}: {h['title']}")
+            elif what:
+                near.append(f"{text}: {h['title']} {why}")
     found = list(dict.fromkeys(found))
     if found:
         return YES, facts + [f"{br.plural(len(found), 'item')} of the kept answers {'names' if len(found) == 1 else 'name'} "

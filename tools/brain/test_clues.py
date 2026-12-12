@@ -1288,6 +1288,10 @@ def ward_play(case, answers, lines=None, other_names=(), aired=None):
                              [('nc', 'api ' + q, body) for q, body in answers.items()], aired)
 
 
+SEASON_PAGES = os.path.join(HERE, 'fixtures', '2026-12-10-season-pages')
+CASUALTY_PAGES = os.path.join(SEASON_PAGES, '01-casualty-s01e02')  # `Casualty S01` read 200 of 547 hits (#868)
+
+
 class IndexerAnswerNamesEpisodeTest(unittest.TestCase):
     """#829: does an item in the play's kept indexer answers name the drawn episode of the drawn show (the quick
     check's title rule): yes names it; no needs every search answered and kept, and each indexer's search for the
@@ -1308,12 +1312,35 @@ class IndexerAnswerNamesEpisodeTest(unittest.TestCase):
         self.assertEqual(got['answer'], 'no', got['facts'])
         self.assertEqual(got['facts'][-1], 'no item of the 2 kept answers names KaijuFlow Ward S01E02')
 
-    def test_a_namesake_with_the_episodes_marker_cannot_tell(self):
-        # Casualty.1900s.S01E02 by words is Show.CA.S01E02: the rule tells them apart by name only (#843)
-        for name in ('KaijuFlow.Ward.1900s.S01E02.WEBRip-X', 'Almost.Done.S01E02.1080p.WEB.h264-KaijuFlow.Ward'):
+    def test_a_namesake_with_the_episodes_marker_is_not_the_episode(self):
+        # the three shapes of Casualty S01E02's answers (#868): more words between the name and the marker, the name
+        # after the marker, as an episode's title, and the name as the release group
+        for name in ('KaijuFlow.Ward.1900s.S01E02.WEBRip-X', 'KaijuFlow.Ward.24.7.S01E02.1080p.HDTV-X',
+                     'V.for.Valor.S01E02.The.KaijuFlow.Ward.1080p-FLUX', 'Almost.Done.S01E02.1080p.WEB.h264-KaijuFlow.Ward'):
+            with self.subTest(name=name):
+                got = self.ask(*ward_play(self, {SHOW_Q: rss(name), SHOW_ID_Q: rss()}))
+                self.assertEqual(got['answer'], 'no', got['facts'])
+
+    def test_a_country_tag_or_a_year_before_the_marker_may_be_the_show_itself(self):
+        # the title rule knows few country tags, so it may turn away the drawn show's own episode (#843, #868)
+        for name in ('KaijuFlow.Ward.CA.S01E02.DVDRip-GRP', 'KaijuFlow.Ward.2005.NZ.S01E02-GRP',
+                     'KaijuFlow.Ward.CA.2005.S01E02-GRP', 'KaijuFlow.Ward.CA.S01.1080p.WEB-DL-GRP'):
             with self.subTest(name=name):
                 got = self.ask(*ward_play(self, {SHOW_Q: rss(name), SHOW_ID_Q: rss()}))
                 self.assertEqual(got['answer'], "can't tell", got['facts'])
+                self.assertIn(name, ' '.join(got['facts']))
+
+    def test_a_longer_name_right_before_the_marker_still_cannot_tell(self):
+        got = self.ask(*ward_play(self, {SHOW_Q: rss('The.KaijuFlow.Ward.S01E02.DVDRip-GRP'), SHOW_ID_Q: rss()}))
+        self.assertEqual(got['answer'], "can't tell", got['facts'])
+
+    def test_casualtys_namesakes_leave_only_its_unread_pages(self):
+        # the Drill-down 2026-12-10T011601Z: the kept answers hold Casualty 1900s, Casualty 24/7 and more (#868)
+        ev = evidence.read(CASUALTY_PAGES)
+        got = self.ask(ev, diagnosis.failures(ev)[0])
+        self.assertEqual(got['answer'], "can't tell", got['facts'])
+        self.assertEqual(got['facts'][1:], ["the play's search ninjacentral, cat=5000&q=Casualty S01&t=search was read only in "
+                                            'part (200 of its 547 hits), so the rest may hold the episode'])
 
     def test_a_search_read_whole_over_its_pages_is_whole(self):
         q2 = 'cat=5000&extended=1&offset=100&q=KaijuFlow Ward S01E02&t=search'

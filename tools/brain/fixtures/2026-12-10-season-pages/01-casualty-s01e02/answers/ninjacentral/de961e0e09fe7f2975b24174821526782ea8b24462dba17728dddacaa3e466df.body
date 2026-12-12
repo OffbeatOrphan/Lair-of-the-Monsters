@@ -1,0 +1,732 @@
+<?xml version="1.0" encoding="utf-8" ?> 
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:newznab="http://www.newznab.com/DTD/2010/feeds/attributes/">
+<channel>
+<title>NinjaCentral</title>
+<description>NinjaCentral Feed</description>
+<language>en-gb</language>
+<webMaster>admin@ninjacentral.co.za (NinjaCentral)</webMaster>
+<category></category>
+<newznab:response offset="0" total="37" />
+<item>
+	<title>Casualty.1900s.S01E02.1907.Episode.2.WEB.DL.1080p.WEB-DL.AAC.x264</title>
+	<pubDate>Tue, 08 Sep 2026 03:27:16 +0200</pubDate> 
+	<category>TV &gt; HD</category> 	
+	<description>Casualty.1900s.S01E02.1907.Episode.2.WEB.DL.1080p.WEB-DL.AAC.x264</description>
+	<enclosure length="7008862166" type="application/x-nzb" />
+	<newznab:attr name="category" value="5000" />
+	<newznab:attr name="category" value="5040" />
+		<newznab:attr name="size" value="7008862166" />
+	<newznab:attr name="files" value="24" />
+	<newznab:attr name="season" value="S01" />
+	<newznab:attr name="episode" value="E02" />
+	<newznab:attr name="tvtitle" value="Casualty 1900s" />
+	<newznab:attr name="grabs" value="6" />
+	<newznab:attr name="comments" value="0" />
+	<newznab:attr name="password" value="0" />
+	<newznab:attr name="usenetdate" value="Tue, 08 Sep 2026 03:26:01 +0200" />
+	<newznab:attr name="group" value="alt.binaries.hdtv.x264" />
+</item>
+<item>
+	<title>Casualty.1900s.S01E02.1907.Episode.2.ION10.480p.WEBRip.AAC.x264</title>
+	<pubDate>Tue, 08 Sep 2026 03:25:16 +0200</pubDate> 
+	<category>TV &gt; SD</category> 	
+	<description>Casualty.1900s.S01E02.1907.Episode.2.ION10.480p.WEBRip.AAC.x264</description>
+	<enclosure length="643995148" type="application/x-nzb" />
+	<newznab:attr name="category" value="5000" />
+	<newznab:attr name="category" value="5030" />
+		<newznab:attr name="size" value="643995148" />
+	<newznab:attr name="files" value="9" />
+	<newznab:attr name="season" value="S01" />
+	<newznab:attr name="episode" value="E02" />
+	<newznab:attr name="tvtitle" value="Casualty 1900s" />
+	<newznab:attr name="grabs" value="3" />
+	<newznab:attr name="comments" value="0" />
+	<newznab:attr name="password" value="0" />
+	<newznab:attr name="usenetdate" value="Tue, 08 Sep 2026 03:24:25 +0200" />
+	<newznab:attr name="group" value="alt.binaries.hdtv.x264" />
+</item>
+<item>
+	<title>Casualty.24.7.S01E02.Episode.2.1080p.HDTV.AAC.x264</title>
+	<pubDate>Tue, 08 Sep 2026 02:48:15 +0200</pubDate> 
+	<category>TV &gt; HD</category> 	
+	<description>Casualty.24.7.S01E02.Episode.2.1080p.HDTV.AAC.x264</description>
+	<enclosure length="1502199788" type="application/x-nzb" />
+	<newznab:attr name="category" value="5000" />
+	<newznab:attr name="category" value="5040" />
+		<newznab:attr name="size" value="1502199788" />
+	<newznab:attr name="files" value="12" />
+	<newznab:attr name="season" value="S01" />
+	<newznab:attr name="episode" value="E02" />
+	<newznab:attr name="tvtitle" value="Casualty 24 7" />
+	<newznab:attr name="grabs" value="0" />
+	<newznab:attr name="comments" value="0" />
+	<newznab:attr name="password" value="0" />
+	<newznab:attr name="usenetdate" value="Tue, 08 Sep 2026 02:47:50 +0200" />
+	<newznab:attr name="group" value="alt.binaries.hdtv.x264" />
+</item>
+<item>
+	<title>V.for.Valor.S01E02.The.Casualty.1080p.VETTV.WEB-DL.AAC2.0.H.264-FLUX</title>
+	<pubDate>Sun, 02 Nov 2025 13:58:24 +0100</pubDate> 
+	<category>TV &gt; HD</category> 	
+	<description>V.for.Valor.S01E02.The.Casualty.1080p.VETTV.WEB-DL.AAC2.0.H.264-FLUX</description>
+	<enclosure length="554738867" type="application/x-nzb" />
+	<newznab:attr name="category" value="5000" />
+	<newznab:attr name="category" value="5040" />
+		<newznab:attr name="size" value="554738867" />
+	<newznab:attr name="files" value="6" />
+	<newznab:attr name="season" value="S01" />
+	<newznab:attr name="episode" value="E02" />
+	<newznab:attr name="tvtitle" value="V for Valor" />
+	<newznab:attr name="grabs" value="0" />
+	<newznab:attr name="comments" value="0" />
+	<newznab:attr name="password" value="0" />
+	<newznab:attr name="usenetdate" value="Sat, 14 Dec 2024 01:08:12 +0100" />
+	<newznab:attr name="group" value="alt.binaries.multimedia.rail" />
+</item>
+<item>
+	<title>The.Goode.Family.S01E02.1080p.WEB.h264-CASUALTY</title>
+	<pubDate>Sun, 04 Feb 2024 21:13:02 +0100</pubDate> 
+	<category>TV &gt; HD</category> 	
+	<description>The.Goode.Family.S01E02.1080p.WEB.h264-CASUALTY</description>
+	<enclosure length="1375857800" type="application/x-nzb" />
+	<newznab:attr name="category" value="5000" />
+	<newznab:attr name="category" value="5040" />
+		<newznab:attr name="size" value="1375857800" />
+	<newznab:attr name="files" value="9" />
+	<newznab:attr name="season" value="S01" />
+	<newznab:attr name="episode" value="E02" />
+	<newznab:attr name="tvtitle" value="The Goode Family" />
+	<newznab:attr name="tvairdate" value="Wed, 03 Jun 2009 00:00:00 +0200" />
+	<newznab:attr name="imdb" value="1183569" />
+	<newznab:attr name="grabs" value="5" />
+	<newznab:attr name="comments" value="0" />
+	<newznab:attr name="password" value="0" />
+	<newznab:attr name="usenetdate" value="Sun, 04 Feb 2024 21:12:09 +0100" />
+	<newznab:attr name="group" value="alt.binaries.ninja.michelangelo" />
+</item>
+<item>
+	<title>The.Goode.Family.S01E02.1080p.WEB.h264-CASUALTY-xsp-</title>
+	<pubDate>Sun, 04 Feb 2024 21:02:02 +0100</pubDate> 
+	<category>TV &gt; HD</category> 	
+	<description>The.Goode.Family.S01E02.1080p.WEB.h264-CASUALTY-xsp-</description>
+	<enclosure length="1429014108" type="application/x-nzb" />
+	<newznab:attr name="category" value="5000" />
+	<newznab:attr name="category" value="5040" />
+		<newznab:attr name="size" value="1429014108" />
+	<newznab:attr name="files" value="12" />
+	<newznab:attr name="season" value="S01" />
+	<newznab:attr name="episode" value="E02" />
+	<newznab:attr name="tvtitle" value="The Goode Family" />
+	<newznab:attr name="tvairdate" value="Wed, 03 Jun 2009 00:00:00 +0200" />
+	<newznab:attr name="imdb" value="1183569" />
+	<newznab:attr name="grabs" value="2" />
+	<newznab:attr name="comments" value="0" />
+	<newznab:attr name="password" value="0" />
+	<newznab:attr name="usenetdate" value="Sun, 04 Feb 2024 21:01:12 +0100" />
+	<newznab:attr name="group" value="alt.binaries.ninja.shredder" />
+</item>
+<item>
+	<title>The.Goode.Family.S01E02.1080p.WEB.h264-CASUALTY</title>
+	<pubDate>Sun, 04 Feb 2024 21:40:03 +0100</pubDate> 
+	<category>TV &gt; HD</category> 	
+	<description>The.Goode.Family.S01E02.1080p.WEB.h264-CASUALTY</description>
+	<enclosure length="1304260916" type="application/x-nzb" />
+	<newznab:attr name="category" value="5000" />
+	<newznab:attr name="category" value="5040" />
+		<newznab:attr name="size" value="1304260916" />
+	<newznab:attr name="files" value="34" />
+	<newznab:attr name="season" value="S01" />
+	<newznab:attr name="episode" value="E02" />
+	<newznab:attr name="tvtitle" value="The Goode Family" />
+	<newznab:attr name="tvairdate" value="Wed, 03 Jun 2009 00:00:00 +0200" />
+	<newznab:attr name="imdb" value="1183569" />
+	<newznab:attr name="grabs" value="1" />
+	<newznab:attr name="comments" value="0" />
+	<newznab:attr name="password" value="0" />
+	<newznab:attr name="usenetdate" value="Sun, 04 Feb 2024 20:58:26 +0100" />
+	<newznab:attr name="group" value="alt.binaries.boneless" />
+</item>
+<item>
+	<title>The.Goode.Family.S01E02.1080p.WEB.h264-CASUALTY</title>
+	<pubDate>Sun, 04 Feb 2024 21:03:20 +0100</pubDate> 
+	<category>TV &gt; HD</category> 	
+	<description>The.Goode.Family.S01E02.1080p.WEB.h264-CASUALTY</description>
+	<enclosure length="1296729950" type="application/x-nzb" />
+	<newznab:attr name="category" value="5000" />
+	<newznab:attr name="category" value="5040" />
+		<newznab:attr name="size" value="1296729950" />
+	<newznab:attr name="files" value="18" />
+	<newznab:attr name="season" value="S01" />
+	<newznab:attr name="episode" value="E02" />
+	<newznab:attr name="tvtitle" value="The Goode Family" />
+	<newznab:attr name="tvairdate" value="Wed, 03 Jun 2009 00:00:00 +0200" />
+	<newznab:attr name="imdb" value="1183569" />
+	<newznab:attr name="grabs" value="1" />
+	<newznab:attr name="comments" value="0" />
+	<newznab:attr name="password" value="0" />
+	<newznab:attr name="usenetdate" value="Sun, 04 Feb 2024 20:56:00 +0100" />
+	<newznab:attr name="group" value="alt.binaries.encrypted" />
+</item>
+<item>
+	<title>Heartland.Homicide.S01E02.1080p.WEB.h264-CASUALTY</title>
+	<pubDate>Mon, 29 Jan 2024 04:28:02 +0100</pubDate> 
+	<category>TV &gt; HD</category> 	
+	<description>Heartland.Homicide.S01E02.1080p.WEB.h264-CASUALTY</description>
+	<enclosure length="3090176879" type="application/x-nzb" />
+	<newznab:attr name="category" value="5000" />
+	<newznab:attr name="category" value="5040" />
+		<newznab:attr name="size" value="3090176879" />
+	<newznab:attr name="files" value="17" />
+	<newznab:attr name="season" value="S01" />
+	<newznab:attr name="episode" value="E02" />
+	<newznab:attr name="tvtitle" value="Heartland Homicide" />
+	<newznab:attr name="grabs" value="0" />
+	<newznab:attr name="comments" value="0" />
+	<newznab:attr name="password" value="0" />
+	<newznab:attr name="usenetdate" value="Mon, 29 Jan 2024 04:27:13 +0100" />
+	<newznab:attr name="group" value="alt.binaries.ninja.michelangelo" />
+</item>
+<item>
+	<title>Heartland.Homicide.S01E02.1080p.WEB.H264-CASUALTY</title>
+	<pubDate>Mon, 29 Jan 2024 04:30:01 +0100</pubDate> 
+	<category>TV &gt; HD</category> 	
+	<description>Heartland.Homicide.S01E02.1080p.WEB.H264-CASUALTY</description>
+	<enclosure length="3033460039" type="application/x-nzb" />
+	<newznab:attr name="category" value="5000" />
+	<newznab:attr name="category" value="5040" />
+		<newznab:attr name="size" value="3033460039" />
+	<newznab:attr name="files" value="57" />
+	<newznab:attr name="season" value="S01" />
+	<newznab:attr name="episode" value="E02" />
+	<newznab:attr name="tvtitle" value="Heartland Homicide" />
+	<newznab:attr name="grabs" value="0" />
+	<newznab:attr name="comments" value="0" />
+	<newznab:attr name="password" value="0" />
+	<newznab:attr name="usenetdate" value="Mon, 29 Jan 2024 04:20:46 +0100" />
+	<newznab:attr name="group" value="alt.binaries.british.drama" />
+</item>
+<item>
+	<title>Heartland.Homicide.S01E02.1080p.WEB.h264-CASUALTY-xsp-</title>
+	<pubDate>Mon, 29 Jan 2024 04:03:01 +0100</pubDate> 
+	<category>TV &gt; HD</category> 	
+	<description>Heartland.Homicide.S01E02.1080p.WEB.h264-CASUALTY-xsp-</description>
+	<enclosure length="3138806349" type="application/x-nzb" />
+	<newznab:attr name="category" value="5000" />
+	<newznab:attr name="category" value="5040" />
+		<newznab:attr name="size" value="3138806349" />
+	<newznab:attr name="files" value="22" />
+	<newznab:attr name="season" value="S01" />
+	<newznab:attr name="episode" value="E02" />
+	<newznab:attr name="tvtitle" value="Heartland Homicide" />
+	<newznab:attr name="grabs" value="1" />
+	<newznab:attr name="comments" value="0" />
+	<newznab:attr name="password" value="0" />
+	<newznab:attr name="usenetdate" value="Mon, 29 Jan 2024 04:02:29 +0100" />
+	<newznab:attr name="group" value="alt.binaries.ninja.shredder" />
+</item>
+<item>
+	<title>Almost.Unsolved.S01E02.1080p.WEB.h264-CASUALTY</title>
+	<pubDate>Tue, 23 Jan 2024 12:12:05 +0100</pubDate> 
+	<category>TV &gt; HD</category> 	
+	<description>Almost.Unsolved.S01E02.1080p.WEB.h264-CASUALTY</description>
+	<enclosure length="417806" type="application/x-nzb" />
+	<newznab:attr name="category" value="5000" />
+	<newznab:attr name="category" value="5040" />
+		<newznab:attr name="size" value="417806" />
+	<newznab:attr name="files" value="2" />
+	<newznab:attr name="season" value="S01" />
+	<newznab:attr name="episode" value="E02" />
+	<newznab:attr name="tvtitle" value="Almost Unsolved" />
+	<newznab:attr name="tvairdate" value="Fri, 21 Apr 2023 00:00:00 +0200" />
+	<newznab:attr name="grabs" value="1" />
+	<newznab:attr name="comments" value="0" />
+	<newznab:attr name="password" value="0" />
+	<newznab:attr name="usenetdate" value="Tue, 23 Jan 2024 12:07:16 +0100" />
+	<newznab:attr name="group" value="alt.binaries.friends" />
+</item>
+<item>
+	<title>Casualty.1900s.S01E02.WEBRip.x264-ION10</title>
+	<pubDate>Thu, 11 Jan 2024 18:26:01 +0100</pubDate> 
+	<category>TV &gt; SD</category> 	
+	<description>Casualty.1900s.S01E02.WEBRip.x264-ION10</description>
+	<enclosure length="668557829" type="application/x-nzb" />
+	<newznab:attr name="category" value="5000" />
+	<newznab:attr name="category" value="5030" />
+		<newznab:attr name="size" value="668557829" />
+	<newznab:attr name="files" value="6" />
+	<newznab:attr name="season" value="S01" />
+	<newznab:attr name="episode" value="E02" />
+	<newznab:attr name="tvtitle" value="Casualty 1900s" />
+	<newznab:attr name="grabs" value="17" />
+	<newznab:attr name="comments" value="0" />
+	<newznab:attr name="password" value="0" />
+	<newznab:attr name="usenetdate" value="Thu, 11 Jan 2024 18:09:00 +0100" />
+	<newznab:attr name="group" value="alt.binaries.wtfnzb.lima" />
+</item>
+<item>
+	<title>Almost.Unsolved.S01E02.1080p.WEB.H264-CASUALTY</title>
+	<pubDate>Mon, 01 Jan 2024 19:32:01 +0100</pubDate> 
+	<category>TV &gt; HD</category> 	
+	<description>Almost.Unsolved.S01E02.1080p.WEB.H264-CASUALTY</description>
+	<enclosure length="2940286716" type="application/x-nzb" />
+	<newznab:attr name="category" value="5000" />
+	<newznab:attr name="category" value="5040" />
+		<newznab:attr name="size" value="2940286716" />
+	<newznab:attr name="files" value="53" />
+	<newznab:attr name="season" value="S01" />
+	<newznab:attr name="episode" value="E02" />
+	<newznab:attr name="tvtitle" value="Almost Unsolved" />
+	<newznab:attr name="tvairdate" value="Fri, 21 Apr 2023 00:00:00 +0200" />
+	<newznab:attr name="grabs" value="2" />
+	<newznab:attr name="comments" value="0" />
+	<newznab:attr name="password" value="0" />
+	<newznab:attr name="usenetdate" value="Mon, 01 Jan 2024 19:20:55 +0100" />
+	<newznab:attr name="group" value="alt.binaries.inner-sanctum" />
+</item>
+<item>
+	<title>Almost.Unsolved.S01E02.1080p.WEB.h264-CASUALTY</title>
+	<pubDate>Sun, 31 Dec 2023 04:43:01 +0100</pubDate> 
+	<category>TV &gt; HD</category> 	
+	<description>Almost.Unsolved.S01E02.1080p.WEB.h264-CASUALTY</description>
+	<enclosure length="2938620135" type="application/x-nzb" />
+	<newznab:attr name="category" value="5000" />
+	<newznab:attr name="category" value="5040" />
+		<newznab:attr name="size" value="2938620135" />
+	<newznab:attr name="files" value="17" />
+	<newznab:attr name="season" value="S01" />
+	<newznab:attr name="episode" value="E02" />
+	<newznab:attr name="tvtitle" value="Almost Unsolved" />
+	<newznab:attr name="tvairdate" value="Fri, 21 Apr 2023 00:00:00 +0200" />
+	<newznab:attr name="grabs" value="0" />
+	<newznab:attr name="comments" value="0" />
+	<newznab:attr name="password" value="0" />
+	<newznab:attr name="usenetdate" value="Sun, 31 Dec 2023 04:42:46 +0100" />
+	<newznab:attr name="group" value="alt.binaries.ninja.michelangelo" />
+</item>
+<item>
+	<title>Almost.Unsolved.S01E02.1080p.WEB.H264-CASUALTY</title>
+	<pubDate>Sun, 31 Dec 2023 04:28:01 +0100</pubDate> 
+	<category>TV &gt; HD</category> 	
+	<description>Almost.Unsolved.S01E02.1080p.WEB.H264-CASUALTY</description>
+	<enclosure length="2940265695" type="application/x-nzb" />
+	<newznab:attr name="category" value="5000" />
+	<newznab:attr name="category" value="5040" />
+		<newznab:attr name="size" value="2940265695" />
+	<newznab:attr name="files" value="49" />
+	<newznab:attr name="season" value="S01" />
+	<newznab:attr name="episode" value="E02" />
+	<newznab:attr name="tvtitle" value="Almost Unsolved" />
+	<newznab:attr name="tvairdate" value="Fri, 21 Apr 2023 00:00:00 +0200" />
+	<newznab:attr name="grabs" value="2" />
+	<newznab:attr name="comments" value="0" />
+	<newznab:attr name="password" value="0" />
+	<newznab:attr name="usenetdate" value="Sun, 31 Dec 2023 04:12:24 +0100" />
+	<newznab:attr name="group" value="alt.binaries.inner-sanctum" />
+</item>
+<item>
+	<title>Almost.Unsolved.S01E02.1080p.WEB.h264-CASUALTY-xsp-</title>
+	<pubDate>Sun, 31 Dec 2023 04:10:01 +0100</pubDate> 
+	<category>TV &gt; HD</category> 	
+	<description>Almost.Unsolved.S01E02.1080p.WEB.h264-CASUALTY-xsp-</description>
+	<enclosure length="3056901035" type="application/x-nzb" />
+	<newznab:attr name="category" value="5000" />
+	<newznab:attr name="category" value="5040" />
+		<newznab:attr name="size" value="3056901035" />
+	<newznab:attr name="files" value="21" />
+	<newznab:attr name="season" value="S01" />
+	<newznab:attr name="episode" value="E02" />
+	<newznab:attr name="tvtitle" value="Almost Unsolved" />
+	<newznab:attr name="tvairdate" value="Fri, 21 Apr 2023 00:00:00 +0200" />
+	<newznab:attr name="grabs" value="4" />
+	<newznab:attr name="comments" value="0" />
+	<newznab:attr name="password" value="0" />
+	<newznab:attr name="usenetdate" value="Sun, 31 Dec 2023 04:08:55 +0100" />
+	<newznab:attr name="group" value="alt.binaries.ninja.shredder" />
+</item>
+<item>
+	<title>Finally.Caught.S01E02.1080p.WEB.h264-CASUALTY-xsp-</title>
+	<pubDate>Tue, 26 Dec 2023 21:34:02 +0100</pubDate> 
+	<category>TV &gt; HD</category> 	
+	<description>Finally.Caught.S01E02.1080p.WEB.h264-CASUALTY-xsp-</description>
+	<enclosure length="2976211625" type="application/x-nzb" />
+	<newznab:attr name="category" value="5000" />
+	<newznab:attr name="category" value="5040" />
+		<newznab:attr name="size" value="2976211625" />
+	<newznab:attr name="files" value="21" />
+	<newznab:attr name="season" value="S01" />
+	<newznab:attr name="episode" value="E02" />
+	<newznab:attr name="tvtitle" value="Finally Caught" />
+	<newznab:attr name="grabs" value="4" />
+	<newznab:attr name="comments" value="0" />
+	<newznab:attr name="password" value="0" />
+	<newznab:attr name="usenetdate" value="Tue, 26 Dec 2023 21:33:30 +0100" />
+	<newznab:attr name="group" value="alt.binaries.ninja.shredder" />
+</item>
+<item>
+	<title>Finally.Caught.S01E02.1080p.WEB.H264-CASUALTY</title>
+	<pubDate>Tue, 26 Dec 2023 22:44:08 +0100</pubDate> 
+	<category>TV &gt; HD</category> 	
+	<description>Finally.Caught.S01E02.1080p.WEB.H264-CASUALTY</description>
+	<enclosure length="2923915817" type="application/x-nzb" />
+	<newznab:attr name="category" value="5000" />
+	<newznab:attr name="category" value="5040" />
+		<newznab:attr name="size" value="2923915817" />
+	<newznab:attr name="files" value="51" />
+	<newznab:attr name="season" value="S01" />
+	<newznab:attr name="episode" value="E02" />
+	<newznab:attr name="tvtitle" value="Finally Caught" />
+	<newznab:attr name="grabs" value="3" />
+	<newznab:attr name="comments" value="0" />
+	<newznab:attr name="password" value="0" />
+	<newznab:attr name="usenetdate" value="Tue, 26 Dec 2023 21:17:36 +0100" />
+	<newznab:attr name="group" value="alt.binaries.inner-sanctum" />
+</item>
+<item>
+	<title>Finally.Caught.S01E02.1080p.WEB.h264-CASUALTY</title>
+	<pubDate>Tue, 26 Dec 2023 21:08:03 +0100</pubDate> 
+	<category>TV &gt; HD</category> 	
+	<description>Finally.Caught.S01E02.1080p.WEB.h264-CASUALTY</description>
+	<enclosure length="2921904747" type="application/x-nzb" />
+	<newznab:attr name="category" value="5000" />
+	<newznab:attr name="category" value="5040" />
+		<newznab:attr name="size" value="2921904747" />
+	<newznab:attr name="files" value="17" />
+	<newznab:attr name="season" value="S01" />
+	<newznab:attr name="episode" value="E02" />
+	<newznab:attr name="tvtitle" value="Finally Caught" />
+	<newznab:attr name="grabs" value="1" />
+	<newznab:attr name="comments" value="0" />
+	<newznab:attr name="password" value="0" />
+	<newznab:attr name="usenetdate" value="Tue, 26 Dec 2023 21:07:09 +0100" />
+	<newznab:attr name="group" value="alt.binaries.ninja.michelangelo" />
+</item>
+<item>
+	<title>Finally.Caught.S01E02.1080p.WEB.h264-CASUALTY</title>
+	<pubDate>Tue, 26 Dec 2023 21:17:02 +0100</pubDate> 
+	<category>TV &gt; HD</category> 	
+	<description>Finally.Caught.S01E02.1080p.WEB.h264-CASUALTY</description>
+	<enclosure length="2716606844" type="application/x-nzb" />
+	<newznab:attr name="category" value="5000" />
+	<newznab:attr name="category" value="5040" />
+		<newznab:attr name="size" value="2716606844" />
+	<newznab:attr name="files" value="29" />
+	<newznab:attr name="season" value="S01" />
+	<newznab:attr name="episode" value="E02" />
+	<newznab:attr name="tvtitle" value="Finally Caught" />
+	<newznab:attr name="grabs" value="0" />
+	<newznab:attr name="comments" value="0" />
+	<newznab:attr name="password" value="0" />
+	<newznab:attr name="usenetdate" value="Tue, 26 Dec 2023 21:01:41 +0100" />
+	<newznab:attr name="group" value="alt.binaries.wtfnzb.juliet" />
+</item>
+<item>
+	<title>Targeted.for.Murder.S01E02.1080p.WEB.h264-CASUALTY</title>
+	<pubDate>Mon, 25 Dec 2023 20:49:02 +0100</pubDate> 
+	<category>TV &gt; HD</category> 	
+	<description>Targeted.for.Murder.S01E02.1080p.WEB.h264-CASUALTY</description>
+	<enclosure length="2927339354" type="application/x-nzb" />
+	<newznab:attr name="category" value="5000" />
+	<newznab:attr name="category" value="5040" />
+		<newznab:attr name="size" value="2927339354" />
+	<newznab:attr name="files" value="17" />
+	<newznab:attr name="season" value="S01" />
+	<newznab:attr name="episode" value="E02" />
+	<newznab:attr name="tvtitle" value="Targeted for Murder" />
+	<newznab:attr name="tvairdate" value="Fri, 07 Oct 2022 00:00:00 +0200" />
+	<newznab:attr name="grabs" value="4" />
+	<newznab:attr name="comments" value="0" />
+	<newznab:attr name="password" value="0" />
+	<newznab:attr name="usenetdate" value="Mon, 25 Dec 2023 20:48:34 +0100" />
+	<newznab:attr name="group" value="alt.binaries.ninja.michelangelo" />
+</item>
+<item>
+	<title>Targeted.for.Murder.S01E02.1080p.WEB.H264-CASUALTY</title>
+	<pubDate>Mon, 25 Dec 2023 20:43:02 +0100</pubDate> 
+	<category>TV &gt; HD</category> 	
+	<description>Targeted.for.Murder.S01E02.1080p.WEB.H264-CASUALTY</description>
+	<enclosure length="2927991751" type="application/x-nzb" />
+	<newznab:attr name="category" value="5000" />
+	<newznab:attr name="category" value="5040" />
+		<newznab:attr name="size" value="2927991751" />
+	<newznab:attr name="files" value="52" />
+	<newznab:attr name="season" value="S01" />
+	<newznab:attr name="episode" value="E02" />
+	<newznab:attr name="tvtitle" value="Targeted for Murder" />
+	<newznab:attr name="tvairdate" value="Fri, 07 Oct 2022 00:00:00 +0200" />
+	<newznab:attr name="grabs" value="4" />
+	<newznab:attr name="comments" value="0" />
+	<newznab:attr name="password" value="0" />
+	<newznab:attr name="usenetdate" value="Mon, 25 Dec 2023 20:41:15 +0100" />
+	<newznab:attr name="group" value="alt.binaries.inner-sanctum" />
+</item>
+<item>
+	<title>Targeted.for.Murder.S01E02.1080p.WEB.h264-CASUALTY-xsp-</title>
+	<pubDate>Mon, 25 Dec 2023 20:35:02 +0100</pubDate> 
+	<category>TV &gt; HD</category> 	
+	<description>Targeted.for.Murder.S01E02.1080p.WEB.h264-CASUALTY-xsp-</description>
+	<enclosure length="2933255493" type="application/x-nzb" />
+	<newznab:attr name="category" value="5000" />
+	<newznab:attr name="category" value="5040" />
+		<newznab:attr name="size" value="2933255493" />
+	<newznab:attr name="files" value="21" />
+	<newznab:attr name="season" value="S01" />
+	<newznab:attr name="episode" value="E02" />
+	<newznab:attr name="tvtitle" value="Targeted for Murder" />
+	<newznab:attr name="tvairdate" value="Fri, 07 Oct 2022 00:00:00 +0200" />
+	<newznab:attr name="grabs" value="4" />
+	<newznab:attr name="comments" value="0" />
+	<newznab:attr name="password" value="0" />
+	<newznab:attr name="usenetdate" value="Mon, 25 Dec 2023 20:34:15 +0100" />
+	<newznab:attr name="group" value="alt.binaries.ninja.shredder" />
+</item>
+<item>
+	<title>Casualty.24 7.S01E02.1080p.PCOK.WEB-DL.AAC2.0.H.264-REX</title>
+	<pubDate>Sat, 14 Oct 2023 07:19:01 +0200</pubDate> 
+	<category>TV &gt; HD</category> 	
+	<description>Casualty.24 7.S01E02.1080p.PCOK.WEB-DL.AAC2.0.H.264-REX</description>
+	<enclosure length="2969769754" type="application/x-nzb" />
+	<newznab:attr name="category" value="5000" />
+	<newznab:attr name="category" value="5040" />
+		<newznab:attr name="size" value="2969769754" />
+	<newznab:attr name="files" value="69" />
+	<newznab:attr name="season" value="S01" />
+	<newznab:attr name="episode" value="E02" />
+	<newznab:attr name="tvtitle" value="Casualty 24 7" />
+	<newznab:attr name="grabs" value="2" />
+	<newznab:attr name="comments" value="0" />
+	<newznab:attr name="password" value="0" />
+	<newznab:attr name="usenetdate" value="Sat, 14 Oct 2023 06:43:03 +0200" />
+	<newznab:attr name="group" value="alt.binaries.multimedia" />
+</item>
+<item>
+	<title>Casualty.24-7.S01E02.XviD-AFG</title>
+	<pubDate>Mon, 10 Apr 2023 05:44:02 +0200</pubDate> 
+	<category>TV &gt; SD</category> 	
+	<description>Casualty.24-7.S01E02.XviD-AFG</description>
+	<enclosure length="583316351" type="application/x-nzb" />
+	<newznab:attr name="category" value="5000" />
+	<newznab:attr name="category" value="5030" />
+		<newznab:attr name="size" value="583316351" />
+	<newznab:attr name="files" value="43" />
+	<newznab:attr name="season" value="S01" />
+	<newznab:attr name="episode" value="E02" />
+	<newznab:attr name="tvtitle" value="Casualty 24 7" />
+	<newznab:attr name="grabs" value="0" />
+	<newznab:attr name="comments" value="0" />
+	<newznab:attr name="password" value="0" />
+	<newznab:attr name="usenetdate" value="Mon, 10 Apr 2023 04:51:53 +0200" />
+	<newznab:attr name="group" value="alt.binaries.movie" />
+</item>
+<item>
+	<title>Casualty.24-7.S01E02.XviD-AFG</title>
+	<pubDate>Mon, 10 Apr 2023 04:06:02 +0200</pubDate> 
+	<category>TV &gt; SD</category> 	
+	<description>Casualty.24-7.S01E02.XviD-AFG</description>
+	<enclosure length="651383753" type="application/x-nzb" />
+	<newznab:attr name="category" value="5000" />
+	<newznab:attr name="category" value="5030" />
+		<newznab:attr name="size" value="651383753" />
+	<newznab:attr name="files" value="14" />
+	<newznab:attr name="season" value="S01" />
+	<newznab:attr name="episode" value="E02" />
+	<newznab:attr name="tvtitle" value="Casualty 24 7" />
+	<newznab:attr name="grabs" value="1" />
+	<newznab:attr name="comments" value="0" />
+	<newznab:attr name="password" value="0" />
+	<newznab:attr name="usenetdate" value="Mon, 10 Apr 2023 04:05:46 +0200" />
+	<newznab:attr name="group" value="alt.binaries.hdtv.x264" />
+</item>
+<item>
+	<title>Casualty.24-7.S01E02.720p.WEB.h264-FaiLED</title>
+	<pubDate>Sun, 09 Apr 2023 23:59:01 +0200</pubDate> 
+	<category>TV &gt; HD</category> 	
+	<description>Casualty.24-7.S01E02.720p.WEB.h264-FaiLED</description>
+	<enclosure length="1882349111" type="application/x-nzb" />
+	<newznab:attr name="category" value="5000" />
+	<newznab:attr name="category" value="5040" />
+		<newznab:attr name="size" value="1882349111" />
+	<newznab:attr name="files" value="20" />
+	<newznab:attr name="season" value="S01" />
+	<newznab:attr name="episode" value="E02" />
+	<newznab:attr name="tvtitle" value="Casualty 24 7" />
+	<newznab:attr name="grabs" value="0" />
+	<newznab:attr name="comments" value="0" />
+	<newznab:attr name="password" value="0" />
+	<newznab:attr name="usenetdate" value="Sun, 09 Apr 2023 23:58:36 +0200" />
+	<newznab:attr name="group" value="alt.binaries.hdtv.x264" />
+</item>
+<item>
+	<title>Casualty.24-7.S01E02.REPACK.1080p.WEB.h264-FaiLED</title>
+	<pubDate>Sun, 09 Apr 2023 21:55:02 +0200</pubDate> 
+	<category>TV &gt; HD</category> 	
+	<description>Casualty.24-7.S01E02.REPACK.1080p.WEB.h264-FaiLED</description>
+	<enclosure length="3019242343" type="application/x-nzb" />
+	<newznab:attr name="category" value="5000" />
+	<newznab:attr name="category" value="5040" />
+		<newznab:attr name="size" value="3019242343" />
+	<newznab:attr name="files" value="31" />
+	<newznab:attr name="season" value="S01" />
+	<newznab:attr name="episode" value="E02" />
+	<newznab:attr name="tvtitle" value="Casualty 24 7" />
+	<newznab:attr name="grabs" value="1" />
+	<newznab:attr name="comments" value="0" />
+	<newznab:attr name="password" value="0" />
+	<newznab:attr name="usenetdate" value="Sun, 09 Apr 2023 21:53:38 +0200" />
+	<newznab:attr name="group" value="alt.binaries.hdtv.x264" />
+</item>
+<item>
+	<title>Casualty.24-7.S01E02.480p.x264-mSD</title>
+	<pubDate>Sun, 09 Apr 2023 21:52:01 +0200</pubDate> 
+	<category>TV &gt; SD</category> 	
+	<description>Casualty.24-7.S01E02.480p.x264-mSD</description>
+	<enclosure length="200008855" type="application/x-nzb" />
+	<newznab:attr name="category" value="5000" />
+	<newznab:attr name="category" value="5030" />
+		<newznab:attr name="size" value="200008855" />
+	<newznab:attr name="files" value="18" />
+	<newznab:attr name="season" value="S01" />
+	<newznab:attr name="episode" value="E02" />
+	<newznab:attr name="tvtitle" value="Casualty 24 7" />
+	<newznab:attr name="grabs" value="0" />
+	<newznab:attr name="comments" value="0" />
+	<newznab:attr name="password" value="0" />
+	<newznab:attr name="usenetdate" value="Sun, 09 Apr 2023 21:49:54 +0200" />
+	<newznab:attr name="group" value="alt.binaries.british.drama" />
+</item>
+<item>
+	<title>Casualty.24-7.S01E02.REPACK.1080p.WEB.h264-FaiLED</title>
+	<pubDate>Sun, 09 Apr 2023 21:51:02 +0200</pubDate> 
+	<category>TV &gt; HD</category> 	
+	<description>Casualty.24-7.S01E02.REPACK.1080p.WEB.h264-FaiLED</description>
+	<enclosure length="2968762611" type="application/x-nzb" />
+	<newznab:attr name="category" value="5000" />
+	<newznab:attr name="category" value="5040" />
+		<newznab:attr name="size" value="2968762611" />
+	<newznab:attr name="files" value="32" />
+	<newznab:attr name="season" value="S01" />
+	<newznab:attr name="episode" value="E02" />
+	<newznab:attr name="tvtitle" value="Casualty 24 7" />
+	<newznab:attr name="grabs" value="0" />
+	<newznab:attr name="comments" value="0" />
+	<newznab:attr name="password" value="0" />
+	<newznab:attr name="usenetdate" value="Sun, 09 Apr 2023 21:35:01 +0200" />
+	<newznab:attr name="group" value="alt.binaries.faded-glory" />
+</item>
+<item>
+	<title>Casualty.24-7.S01E02.720p.WEB.h264-FaiLED</title>
+	<pubDate>Sun, 09 Apr 2023 21:21:01 +0200</pubDate> 
+	<category>TV &gt; HD</category> 	
+	<description>Casualty.24-7.S01E02.720p.WEB.h264-FaiLED</description>
+	<enclosure length="1882367621" type="application/x-nzb" />
+	<newznab:attr name="category" value="5000" />
+	<newznab:attr name="category" value="5040" />
+		<newznab:attr name="size" value="1882367621" />
+	<newznab:attr name="files" value="20" />
+	<newznab:attr name="season" value="S01" />
+	<newznab:attr name="episode" value="E02" />
+	<newznab:attr name="tvtitle" value="Casualty 24 7" />
+	<newznab:attr name="grabs" value="1" />
+	<newznab:attr name="comments" value="0" />
+	<newznab:attr name="password" value="0" />
+	<newznab:attr name="usenetdate" value="Sun, 09 Apr 2023 21:20:02 +0200" />
+	<newznab:attr name="group" value="alt.binaries.hdtv.x264" />
+</item>
+<item>
+	<title>Casualty.24.-.7.S01E02.1080p.PCOK.WEB-DL.AAC2.0.H.264-rEx</title>
+	<pubDate>Sat, 08 Apr 2023 09:03:02 +0200</pubDate> 
+	<category>TV &gt; HD</category> 	
+	<description>Casualty.24.-.7.S01E02.1080p.PCOK.WEB-DL.AAC2.0.H.264-rEx</description>
+	<enclosure length="3029515219" type="application/x-nzb" />
+	<newznab:attr name="category" value="5000" />
+	<newznab:attr name="category" value="5040" />
+		<newznab:attr name="size" value="3029515219" />
+	<newznab:attr name="files" value="71" />
+	<newznab:attr name="season" value="S01" />
+	<newznab:attr name="episode" value="E02" />
+	<newznab:attr name="tvtitle" value="Casualty 24 7" />
+	<newznab:attr name="grabs" value="2" />
+	<newznab:attr name="comments" value="0" />
+	<newznab:attr name="password" value="0" />
+	<newznab:attr name="usenetdate" value="Sat, 08 Apr 2023 08:28:14 +0200" />
+	<newznab:attr name="group" value="alt.binaries.boneless" />
+</item>
+<item>
+	<title>Casualty.1900s.S01E02.WEBRip.x264-ION10</title>
+	<pubDate>Mon, 09 Jan 2023 20:45:02 +0100</pubDate> 
+	<category>TV &gt; SD</category> 	
+	<description>Casualty.1900s.S01E02.WEBRip.x264-ION10</description>
+	<enclosure length="668514675" type="application/x-nzb" />
+	<newznab:attr name="category" value="5000" />
+	<newznab:attr name="category" value="5030" />
+		<newznab:attr name="size" value="668514675" />
+	<newznab:attr name="files" value="17" />
+	<newznab:attr name="season" value="S01" />
+	<newznab:attr name="episode" value="E02" />
+	<newznab:attr name="tvtitle" value="Casualty 1900s" />
+	<newznab:attr name="grabs" value="13" />
+	<newznab:attr name="comments" value="0" />
+	<newznab:attr name="password" value="0" />
+	<newznab:attr name="usenetdate" value="Mon, 09 Jan 2023 20:34:19 +0100" />
+	<newznab:attr name="group" value="alt.binaries.faded-glory" />
+</item>
+<item>
+	<title>Casualty.24.7.S01E02.1080p.HDTV.H264-DARKFLiX</title>
+	<pubDate>Thu, 29 Dec 2022 17:31:34 +0100</pubDate> 
+	<category>TV &gt; HD</category> 	
+	<description>Casualty.24.7.S01E02.1080p.HDTV.H264-DARKFLiX</description>
+	<enclosure length="1547320811" type="application/x-nzb" />
+	<newznab:attr name="category" value="5000" />
+	<newznab:attr name="category" value="5040" />
+		<newznab:attr name="size" value="1547320811" />
+	<newznab:attr name="files" value="22" />
+	<newznab:attr name="season" value="S01" />
+	<newznab:attr name="episode" value="E02" />
+	<newznab:attr name="tvtitle" value="Casualty 24 7" />
+	<newznab:attr name="grabs" value="0" />
+	<newznab:attr name="comments" value="0" />
+	<newznab:attr name="password" value="0" />
+	<newznab:attr name="usenetdate" value="Tue, 19 Jan 2021 14:39:43 +0100" />
+	<newznab:attr name="group" value="alt.binaries.goonies" />
+</item>
+<item>
+	<title>Casualty.24.7.S01E02.720p.HDTV.x264</title>
+	<pubDate>Tue, 19 Jan 2021 14:14:20 +0100</pubDate> 
+	<category>TV &gt; HD</category> 	
+	<description>Casualty.24.7.S01E02.720p.HDTV.x264</description>
+	<enclosure length="611545986" type="application/x-nzb" />
+	<newznab:attr name="category" value="5000" />
+	<newznab:attr name="category" value="5040" />
+		<newznab:attr name="size" value="611545986" />
+	<newznab:attr name="files" value="45" />
+	<newznab:attr name="season" value="S01" />
+	<newznab:attr name="episode" value="E02" />
+	<newznab:attr name="tvtitle" value="Casualty 24 7" />
+	<newznab:attr name="grabs" value="1" />
+	<newznab:attr name="comments" value="0" />
+	<newznab:attr name="password" value="0" />
+	<newznab:attr name="usenetdate" value="Tue, 19 Jan 2021 14:03:37 +0100" />
+	<newznab:attr name="group" value="alt.binaries.chello" />
+</item>
+<item>
+	<title>Casualty.1909.Part2.720p.HDTV.x264-BiA</title>
+	<pubDate>Mon, 02 Aug 2021 12:58:24 +0200</pubDate> 
+	<category>TV &gt; HD</category> 	
+	<description>Casualty.1909.Part2.720p.HDTV.x264-BiA</description>
+	<enclosure length="1694553553" type="application/x-nzb" />
+	<newznab:attr name="category" value="5000" />
+	<newznab:attr name="category" value="5040" />
+		<newznab:attr name="size" value="1694553553" />
+	<newznab:attr name="files" value="41" />
+	<newznab:attr name="season" value="S01" />
+	<newznab:attr name="episode" value="E02" />
+	<newznab:attr name="tvtitle" value="Casualty 1909" />
+	<newznab:attr name="tvairdate" value="Sun, 21 Jun 2009 00:00:00 +0200" />
+	<newznab:attr name="imdb" value="1332150" />
+	<newznab:attr name="grabs" value="2" />
+	<newznab:attr name="comments" value="0" />
+	<newznab:attr name="password" value="0" />
+	<newznab:attr name="usenetdate" value="Mon, 22 Jun 2009 00:08:23 +0200" />
+	<newznab:attr name="group" value="alt.binaries.multimedia" />
+</item>
+</channel>
+</rss>

@@ -1,0 +1,55 @@
+{
+ "format": 1,
+ "check": "2026-12-10T011601Z-drill-down",
+ "kind": "drill-down",
+ "title": [
+  "series",
+  "tt0096555:1:2",
+  "Casualty S01E02",
+  "popular-episode",
+  "1986-09-13"
+ ],
+ "label": "Casualty S01E02",
+ "id": "tt0096555:1:2",
+ "kept_because": "nothing to play",
+ "outcome": {
+  "label": "Casualty S01E02",
+  "id": "tt0096555:1:2",
+  "kind": "popular-episode",
+  "sources": 0,
+  "release": null,
+  "video": false,
+  "checked": [],
+  "regenerations": 0,
+  "check_misses": [],
+  "start_s": null,
+  "title_to_video": null,
+  "slow": false,
+  "allowed_word": null,
+  "role": null,
+  "waited": null,
+  "outcome": "nothing to play",
+  "why": "the list held no Source: Codename: Kaiju's search kept 0 Sources and its filters kept none"
+ },
+ "t_start": "2026-12-10T01:16:09.708Z",
+ "t_end": "2026-12-10T01:16:15.586Z",
+ "commit": "272fe35e8e8396c0a970e68282d93358da639d91",
+ "head": "272fe35e8e8396c0a970e68282d93358da639d91",
+ "dirty": false,
+ "altmount": {
+  "image": "ghcr.io/kipsilabs/altmount:v0.4.0@sha256:2cf1660dcd19a453608a5111edb9dcbe3f7071c4f2d8b018bc3c685f9e89bcf3",
+  "id": "sha256:2cf1660dcd19a453608a5111edb9dcbe3f7071c4f2d8b018bc3c685f9e89bcf3"
+ },
+ "dev_switch": {
+  "setting": true,
+  "step_lines": 31,
+  "of": 31
+ },
+ "failed_sources": [],
+ "altmount_nzbs": [],
+ "answers": {
+  "list": "answers",
+  "kept": 14,
+  "not_stored": []
+ }
+}
