@@ -1182,7 +1182,7 @@ def merge(cases, a, b, dry_run=False, library=None):
     both (_combine). The other's folder keeps its log as it was and points to the one kept. The line it says.
 
     Stopped at any point it loses nothing and run again it finishes: the other log is closed to writes first (MERGED),
-    then the kept one is saved whole, and only then is the other's case.json put away."""
+    then the kept one is saved whole, with its CASE.md, and only then is the other's case.json put away."""
     dirs = []
     for i in (a, b):
         d = os.path.join(cases, i)
@@ -1212,11 +1212,17 @@ def _merge_command(dirs, dry_run, library):
     (_, _, kept_id, kept_dir, kept, kept_to), (_, _, other_id, other_dir, other, to) = two
     if kept_to or to and to['into'] != kept_id:
         raise Merged(_merged_text(kept_dir, kept_to) if kept_to else _merged_text(other_dir, to))
+    cases = os.path.dirname(os.path.normpath(kept_dir))
+    for i in _ids(cases):
+        into = (_merged_into(os.path.join(cases, i)) or {}).get('into')
+        if i != other_id and into in (kept_id, other_id):  # else it would lead to a log that is gone, its failures in none
+            raise Refused(f'the merge of {i} into {into} stopped halfway: run `case merge {i} {into}` first')
     ours, theirs = (br.current_fingerprint(log['fingerprint']) for log in (kept, other))
     if ours != theirs:
         raise Refused(f'their fingerprints differ, so they are two failures: `{ours}` and `{theirs}`')
     if other_id in merged_ids(kept):
         if not dry_run:
+            save(kept_dir, kept)  # its CASE.md: the merge may have stopped before that was written
             _put_away(other_dir, to)
         return f'{kept_id}: holds {other_id} already; the merge that stopped halfway ' + \
             ('would be finished' if dry_run else 'is finished')

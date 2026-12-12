@@ -1312,6 +1312,81 @@ class MergeStoppedHalfwayTest(TwoLogs):
         self.assertEqual(br_json(self.cases, OTHER, 'case-before-merge.json'), theirs)
         self.assertEqual(self.merge()[0], 1)
 
+    def files(self):
+        return {k: v[0] for k, v in files_of(self.cases).items() if not k.endswith('.lock')}
+
+    def test_stopped_at_any_write_and_run_again_it_ends_in_the_same_files(self):
+        """The merge dies at each point where it opens a file to write, has emptied one, or moves one into place."""
+        cases, real_open, real_replace = self.cases, open, os.replace
+
+        class Died(BaseException):
+            pass
+
+        def dies_at(k):
+            """Patches that count those points and stop the merge at the k-th."""
+            seen = []
+
+            def point():
+                seen.append(1)
+                if len(seen) == k:
+                    raise Died
+
+            def opened(path, mode='r', **kw):
+                if 'w' not in mode or path.endswith('.lock'):
+                    return real_open(path, mode, **kw)
+                point()
+                f = real_open(path, mode, **kw)
+                try:
+                    point()
+                except Died:
+                    f.close()
+                    raise
+                return f
+
+            def replaced(a, b):
+                point()
+                real_replace(a, b)
+                point()
+            return mock.patch.object(caselog, 'open', opened, create=True), mock.patch.object(caselog.os, 'replace', replaced)
+
+        ends, k, died = [], 0, True
+        with mock.patch.object(caselog, '_now', return_value='2026-12-12T00:00:00.000Z'):
+            while died:
+                k += 1
+                self.cases = f'{cases}-stopped-{k}'
+                shutil.copytree(cases, self.cases)
+                self.addCleanup(shutil.rmtree, self.cases)
+                opening, replacing = dies_at(k)
+                try:
+                    with opening, replacing:
+                        self.assertEqual(self.merge()[0], 0)
+                    died = False
+                except Died:
+                    code, out = self.merge()
+                    if code:  # it died after its last write
+                        self.assertIn(f'refused: {OTHER} was merged into {self.older} on ', out)
+                ends.append(self.files())
+        self.assertGreater(len(ends), 10)
+        for k, files in enumerate(ends[:-1], 1):
+            for name in sorted(files | ends[-1]):
+                self.assertEqual(files.get(name), ends[-1].get(name), f'{name} after a stop at point {k}')
+
+    def test_a_log_another_merge_stopped_halfway_goes_into_is_not_merged_away(self):
+        """Its other log would lead to one that is gone, its failures in neither."""
+        third = 'nothing-to-play-indexer-page-cccccccc'
+        shutil.copytree(os.path.join(self.cases, OTHER), os.path.join(self.cases, third))
+        self.write(third, id=third, opened='2026-12-11T00:00:00.000Z')
+        with mock.patch.object(caselog, 'save', side_effect=KeyboardInterrupt), self.assertRaises(KeyboardInterrupt):
+            self.merge(third, OTHER)
+        before = self.files()
+        for more in ((), ('--dry-run',)):
+            self.assertEqual(self.merge(OTHER, self.older, *more),
+                             (1, f'refused: the merge of {third} into {OTHER} stopped halfway: run `case merge {third} {OTHER}` first\n'))
+        self.assertEqual(self.files(), before)
+        self.assertEqual(self.merge(third, OTHER)[0], 0)
+        self.assertEqual(self.merge()[0], 0)
+        self.assertEqual(list(caselog.logs(self.cases)), [self.older])
+
     def test_two_merges_at_once_do_not_wait_for_each_other(self):
         said = []
         ts = [threading.Thread(target=lambda a=a: said.append(merge_said(self.cases, *a)), daemon=True)
