@@ -104,7 +104,7 @@ One NZB that search found for a title on one indexer, whether or not it is compl
 _Avoid_: result, release (when you mean one indexer's copy), NZB (when you mean the search result), "source" for code
 
 **Release**:
-One upload of a title, found as one Source on each indexer that has it. The list shows a Release once, and the Health check checks it once; when one indexer's NZB cannot be fetched, the Release's Source on another indexer is used.
+One upload of a title, found as one Source on each indexer that has it. The list shows a Release once, and the Health check checks it once. When one indexer's NZB cannot be fetched, or the Health check finds a hole in it (#872), the Release's Source on another indexer is used, and after a hole that NZB is checked too.
 _Avoid_: duplicate, copy, release (when you mean a published Codename: Kaiju, that is a Version)
 
 **Indexer**:
@@ -174,7 +174,7 @@ The Health check of Pulse Hunt's Sources and the prepare of the first Healthy on
 _Avoid_: prefetch, pre-warm, auto-queue
 
 **Health check**:
-The check of a Source picked to be tried (by the Head start, a press of Pulse Hunt, or a click on an entry) after the list has already gone out; a Source is played only if it passes. The list goes out at once, unchecked. Codename: Kaiju's only health check: it replaced checking the list before it is shown (the list-time Smart and Fixed checks, deleted in #191), and no setting turns it off. Called the Play-time check until 2026-12-02 (`playTimeCheck.ts` in the code until the rename ticket, #452).
+The check of a Source picked to be tried (by the Head start, a press of Pulse Hunt, or a click on an entry) after the list has already gone out; a Source is played only if it passes. The list goes out at once, unchecked. Before it asks Usenet anything it looks for a hole in the NZB: an article number missing between 1 and the highest one listed, in a file the video needs (its RAR or 7z volumes, or the plain video file). A Source with a hole is dead, on that indexer only (ADR 0004); the totals in the subjects are never counted, and what cannot be judged passes. Codename: Kaiju's only health check: it replaced checking the list before it is shown (the list-time Smart and Fixed checks, deleted in #191), and no setting turns it off. Called the Play-time check until 2026-12-02 (`playTimeCheck.ts` in the code until the rename ticket, #452).
 _Avoid_: Play-time check, lazy check, on-demand check, deferred check, list-time check (deleted)
 
 **Pulse Hunt**:
@@ -206,7 +206,7 @@ What a showing of a list is for: the title's type, season, episode, aired date a
 _Avoid_: Play context, play params, episode info, session data
 
 **Source memory**:
-What Codename: Kaiju remembers of Sources across showings and restarts: the ready ones (the Backend made their video, so a later showing reuses it) and the dead ones (bad Sources, ADR 0004, kept out of lists and hunts). A showing remembers what it learned and recalls a Source as its showing context asks for it; the memory alone decides how a Source is keyed, so a Source remembered by one showing is found by another for the same episode, a dated one included (#247). A dead mark is the Source's for every episode when its link is gone or the check blocked it, otherwise its episode's, unless a season pack fails whole before any episode of it played. A dead mark on a Release covers its Source on every indexer, except a link one indexer says is gone, which is that Source's alone (#300).
+What Codename: Kaiju remembers of Sources across showings and restarts: the ready ones (the Backend made their video, so a later showing reuses it) and the dead ones (bad Sources, ADR 0004, kept out of lists and hunts). A showing remembers what it learned and recalls a Source as its showing context asks for it; the memory alone decides how a Source is keyed, so a Source remembered by one showing is found by another for the same episode, a dated one included (#247). A dead mark is the Source's for every episode when its link is gone or the check blocked it, otherwise its episode's, unless a season pack fails whole before any episode of it played. A dead mark on a Release covers its Source on every indexer, except a link one indexer says is gone (#300) and a hole in one indexer's NZB (#872), which are that Source's alone.
 _Avoid_: NZB database, healthy cache, stream cache (the prepares under way)
 
 **Disc image**:

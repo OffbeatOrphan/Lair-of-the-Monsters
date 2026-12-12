@@ -23,15 +23,17 @@
  *   rest of the Walk, said once: its other Sources are passed by unless a library hit, which needs no grab.
  *   The grabs already under way when it refuses still reach it, so it is asked at most `inFlight` (candidateCount) times.
  * - A list still growing: when the list went out before a slower indexer answered, the Walk is `open` and its
- *   late Sources join it (`more`, put after what the Walk reached) until the list is whole (`closed`). A Release whose
- *   grab failed only because every link it knew was gone is grabbed again when a late copy joins it (`joined`). While open, a
+ *   late Sources join it (`more`, put after what the Walk reached) until the list is whole (`closed`). A Release that
+ *   failed only for its Sources' own faults (every link it knew gone, or a hole in an indexer's NZB) is grabbed again when
+ *   a late copy joins it (`joined`). While open, a
  *   Walk whose Sources all failed waits instead of ending, and a healthy maybe is not handed to the Backend: a sure
  *   Source still to come goes first. A held maybe leaves its place in the Walk to a sure Source, never to a maybe. The sure Sources entered are handed over before the maybes, each in list order.
  * - The backups asked when every sure Source fails: when the title's backup indexers were not needed (`backups`),
  *   a Walk with no sure Source left (none walked, none still to reach) and none still to come asks them once
  *   (`askBackups`) and is open until their Sources have joined it (`more`, then `closed`), as a slower indexer's do.
  * - Each Source of the list is a Release: one grab, one check, one dead mark, whichever of its
- *   indexers' NZBs the grab fetched (releaseGrab.ts). A Release is passed by for refusals only when every indexer that
+ *   indexers' NZBs the grab fetched (releaseGrab.ts), but for a hole in that NZB (below).
+ *   A Release is passed by for refusals only when every indexer that
  *   has it refused; one grab counts once against the 30, however many of its indexers it asked.
  * - A Source clearly too short (#745) goes last: its video, as the check read it, runs more than 5% under the title's
  *   length on TMDB (`length`: the film's, or the episode's own) and another Source the hunt checked runs more than 5%
@@ -41,6 +43,8 @@
  *   alone plays as any other does: the backup indexers are asked only once it has failed too.
  *   Copies within 5% of each other are the same cut and keep their order (TMDB's number may be wrong, or another
  *   cut's); a lone short Source plays; an unknown length, the Source's or TMDB's, never moves a Source down.
+ * - A hole in one indexer's NZB (#872) is that Source's alone, marked dead before the Walk hears of it: the Release is
+ *   grabbed again, in its place, when another indexer's Source of it is `left` (one grab more of the 30).
  * - Dead marks: a grab the indexer says is gone (404, other 4xx, error payload 300) or bad, a check that blocks a
  *   Source, or a prepare that fails for the Source's own reason, marks it dead; a refused grab, a check that cannot
  *   answer, or a Backend failure leaves it alive.
@@ -106,8 +110,10 @@ export type WalkEvent =
   /** The Source's NZB was asked for NZB_WAIT_MS ago: a ready Source below it waits no longer. */
   | { type: 'slow'; index: number }
   /** `sure`: Search Flow's extra proof made a maybe sure: it is handed over as a sure Source, in its list place.
-   *  `length`: its video's length in seconds as the check read it (#745); absent when it could not be read. */
-  | { type: 'checked'; index: number; verdict: 'healthy' | 'blocked' | 'error'; episodeOnly?: boolean; sure?: boolean; length?: number }
+   *  `length`: its video's length in seconds as the check read it (#745); absent when it could not be read.
+   *  `left`: the check blocked this indexer's NZB alone (#872), its Source already marked dead: the indexers whose
+   *  Sources of the Release are not. */
+  | { type: 'checked'; index: number; verdict: 'healthy' | 'blocked' | 'error'; episodeOnly?: boolean; sure?: boolean; length?: number; left?: readonly string[] }
   /** The name lookup at play gave an odd name for the title asked for, before its grab (#746): it is sure from now on,
    *  handed over as a sure Source in its list place, a healthy maybe waiting for it. */
   | { type: 'madeSure'; index: number }
@@ -117,7 +123,7 @@ export type WalkEvent =
   | { type: 'tooShort'; index: number; length: number }
   /** Late Sources: `count` of them were put in the list at `at`, at or after the first Source not reached. */
   | { type: 'more'; at: number; count: number }
-  /** A late copy of the Release joined its Sources: grabbed again when its grab failed for gone links only. */
+  /** A late copy of the Release joined its Sources: grabbed again when it failed for its Sources' own faults only (`ownFaults`). */
   | { type: 'joined'; index: number }
   /** The list is whole: no more Sources will come (the slower indexers', or the backups', have joined it). */
   | { type: 'closed' }
@@ -186,8 +192,9 @@ export interface WalkMember {
   slow?: boolean;
   /** A library hit: waiting (parked), played, kept as a backup, or passed by (same video, other container). */
   library?: 'parked' | 'played' | 'backup' | 'duplicate' | 'mismatch';
-  /** Its grab failed for gone links only (`linkGone`); `again`: a late copy joined it, so it is grabbed again. */
-  linkGone?: boolean;
+  /** It failed only for faults of its Sources' own, each already marked dead: links gone, or a hole in an indexer's NZB.
+   *  `again`: another Source of it is left, or a late copy joined it, so it is grabbed again. */
+  ownFaults?: boolean;
   again?: boolean;
   /** A maybe: read when the Walk reached it, dropped when the check proves it sure (it keeps its list place). */
   maybe?: boolean;
@@ -254,20 +261,24 @@ export class Walk {
       case 'grabbed':
         for (const indexer of event.refused ?? []) this.skipIndexer(indexer, out);
         m.grab = 'done';
+        delete m.ownFaults;
         m.check = 'checking';
         out.push({ type: 'check', index: m.index });
         break;
       case 'grabFailed':
         m.grab = 'failed';
         for (const indexer of event.refused) this.skipIndexer(indexer, out);
-        if (event.linkGone) m.linkGone = true; // its Sources are marked: no mark of the Release's
-        else if (event.badSource) out.push({ type: 'markDead', index: m.index, cause: 'grab' });
+        if (event.linkGone) m.ownFaults = true; // its Sources are marked: no mark of the Release's
+        else if (event.badSource) {
+          delete m.ownFaults;
+          out.push({ type: 'markDead', index: m.index, cause: 'grab' });
+        }
         break;
       case 'slow':
         m.slow = true;
         break;
       case 'joined':
-        if (m.grab === 'failed' && m.linkGone) m.again = true;
+        if (m.ownFaults && this.finished(m)) m.again = true;
         break;
       case 'madeSure':
         delete m.maybe;
@@ -276,7 +287,10 @@ export class Walk {
         m.check = event.verdict;
         if (event.length !== undefined) m.length = event.length;
         if (event.sure) delete m.maybe;
-        if (event.verdict === 'blocked') out.push({ type: 'markDead', index: m.index, cause: event.episodeOnly ? 'check-episode' : 'check' });
+        if (event.left) {
+          m.ownFaults = true;
+          if (event.left.some(i => !this.limits.skips(i))) m.again = true;
+        } else if (event.verdict === 'blocked') out.push({ type: 'markDead', index: m.index, cause: event.episodeOnly ? 'check-episode' : 'check' });
         break;
       case 'prepared':
         if (m.prepare !== 'preparing') break;
@@ -364,8 +378,8 @@ export class Walk {
     out.push({ type: 'askBackups' });
   }
 
-  /** Every sure Source the Walk reached failed (a maybe its check proved sure counts as sure; a sure Release a late copy
-   *  joined, to be grabbed again, has not), and none of the list's Sources it has not reached is sure. */
+  /** Every sure Source the Walk reached failed (a maybe its check proved sure counts as sure; a sure Release
+   *  to be grabbed again has not), and none of the list's Sources it has not reached is sure. */
   private noSureLeft(): boolean {
     if (this.members.some(m => !m.maybe && (!this.finished(m) || m.again))) return false;
     for (let i = this.next; i < this.size; i++) if (!this.passedBy(i) && !this.opts.isMaybe?.(i)) return false;
@@ -416,7 +430,7 @@ export class Walk {
     if (this.limits.refused(indexer)) out.push({ type: 'skipIndexer', indexer });
   }
 
-  /** Bring the next Source of the list into the Walk: first a Release a late copy joined (it keeps its place), then
+  /** Bring the next Source of the list into the Walk: first a Release to grab again (it keeps its place), then
    *  the next not reached. False when none can come: the list ran out or the grabs did. */
   private enter(out: WalkDecision[]): boolean {
     if (this.limits.stopped) return false;
@@ -424,8 +438,8 @@ export class Walk {
     if (again) {
       if (this.limits.grab() !== 'grab') { out.push({ type: 'ceiling', grabs: this.limits.grabCount }); return false; }
       delete again.again;
-      delete again.linkGone;
       delete again.slow;
+      again.check = 'none';
       again.grab = 'grabbing';
       out.push({ type: 'grab', index: again.index });
       return true;

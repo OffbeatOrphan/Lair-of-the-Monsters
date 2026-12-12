@@ -9,6 +9,9 @@
  * plain video, stored RAR5, a stored RAR4 set properly named and stored 7z.
  * Everything else is blocked before a segment is sampled.
  *
+ * First, before it asks Usenet anything, it blocks a Source whose NZB leaves out an article of a file the video needs
+ * (`nzbHoles.ts`), for this indexer's Source only.
+ *
  * Before it samples, it reads the video's length from the file's first bytes (#745, `videoLength`): a plain video's
  * first article (one read more), or the archive header it read anyway (a stored RAR or 7z whose video comes first).
  * Unknown when they do not give it; an unknown length never counts against a Source.
@@ -22,6 +25,7 @@ import type { HealthCheckResult, HealthCheckOptions } from './types.js';
 import { downloadAndParseNzb, CircuitChangedError } from './nzbParser.js';
 import { extractFilename, isWantedVideo, videoFilesOf, isCompressedArchive, containerTypeOf, videosInArchive, postedBytes } from './fileClassifier.js';
 import { findFirstArchivePart, selectMultiPartSamples, collectAllArchiveSegments, listsWholeRelease } from './archiveGrouper.js';
+import { holeInArchive, holeInVideo } from './nzbHoles.js';
 import { NntpConnectionPool, closeGracefully, connectToUsenet } from './nntpConnection.js';
 import { videoLengthOf, videoLengthInArchive } from './videoLength.js';
 import { noteFirstArticle } from '../archive/unscramble.js';
@@ -195,6 +199,8 @@ async function checkNzb(
     let fileType = '';
     // A pack of loose videos checked on the wanted episode's file: a verdict for that episode only.
     let episodeOnly = false;
+    // An article this indexer's NZB leaves out of a file the video needs, and whether only the asked episode needs it.
+    let hole: ReturnType<typeof holeInArchive>;
 
     if (videoFiles.length > 0) {
       // The pack is judged by the names AltMount gets: a pack naming the asked episode only as S0407 (no E) goes up
@@ -214,9 +220,11 @@ async function checkNzb(
       fileToCheck = videoFiles[wanted >= 0 ? wanted : 0];
       fileType = 'video';
       seen.videoName = names[wanted >= 0 ? wanted : 0];
+      hole = holeInVideo(videoFiles, names, files, options.episodePattern);
     } else if (archiveFiles.length > 0) {
       fileToCheck = findFirstArchivePart(archiveFiles) || archiveFiles[0];
       fileType = 'archive';
+      hole = holeInArchive(archiveFiles, files, options.episodePattern);
     } else {
       // No file named as video or archive: blocked, a disc image with its own message.
       const largest = files.reduce((a, b) => {
@@ -241,6 +249,12 @@ async function checkNzb(
         playable: false,
         password,
       };
+    }
+
+    if (hole) {
+      const message = `The NZB leaves out article ${hole.article} of ${hole.file}`;
+      log(`→ Blocked: ${message}`);
+      return { status: 'blocked', message, playable: false, password, containerType, sourceOnly: true, ...(hole.episodeOnly ? { episodeOnly: true } : {}) };
     }
 
     log(`Checking ${fileType}: ${extractFilename(fileToCheck.subject)}`);
