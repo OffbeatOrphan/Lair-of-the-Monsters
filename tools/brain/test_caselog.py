@@ -1223,6 +1223,58 @@ class MergeTest(TwoLogs):
         self.assertEqual(br_json(self.cases, OTHER, 'case-before-merge.json'), theirs)  # the log as it was
 
 
+    def test_every_kind_of_row_the_other_log_has_comes_along(self):
+        self.id = OTHER
+        self.ok({'write': 'observation', 'says': 'the agent saw it twice', 'quotes': [self.quote(2), self.quote(1)]})
+        self.ok({'write': 'research', 'question': 'is it posted?', 'source': 'the forum', 'found': 'no', 'used': True})
+        self.ok({'write': 'ticket', 'ref': '#868', 'fact': 'the search it asked'})
+        self.ok({'write': 'ask', 'kind': 'login', 'what': 'the forum'})
+        log = self.log()
+        seen_differently = next(r for r in log['clue_runs'] if (r['clue'], r['occurrence']) == ('unscramble-read-error', 2))
+        seen_differently['facts'] = ['the same answer, seen another way']
+        self.write(OTHER, clue_runs=log['clue_runs'],
+                   history=[{'what': 'judged', 'says': 'took occurrence 1 out', 'n': 1, 'by': 'code', 't': '2026-12-11T00:00:00.000Z'}])
+        self.id = self.older
+        self.ok({'write': 'ticket', 'ref': '#1', 'fact': 'one of its own'})
+
+        code, out = self.merge()
+
+        self.assertEqual(code, 0, out)
+        log, was = self.log(), {'log': OTHER, 'n': 1}
+
+        def told(kind, *fields):
+            return [[row.get(f) for f in ('n', *fields, 'was')] for row in log[kind]]
+        self.assertEqual(told('research', 'question', 'source', 'found', 'used'), [[1, 'is it posted?', 'the forum', 'no', True, was]])
+        self.assertEqual(told('tickets', 'ref', 'fact'), [[1, '#1', 'one of its own', None], [2, '#868', 'the search it asked', was]])
+        self.assertEqual(told('asks', 'kind', 'what'), [[1, 'login', 'the forum', was]])
+        self.assertEqual([h[1:] for h in told('history', 'what')][0], ['judged', was])
+        self.assertEqual([(o['says'], [q['occurrence'] for q in o['quotes']]) for o in log['observations'] if o['by'] == 'agent'],
+                         [('the agent saw it twice', [2, 3])])
+        self.assertIn(['the same answer, seen another way'],
+                      [r['facts'] for r in log['clue_runs'] if (r['clue'], r['occurrence']) == ('unscramble-read-error', 2)])
+
+    def waits_for(self, cid):
+        """A merge started while a check joins one of the two logs, or an agent works it, takes what that wrote."""
+        d, said = os.path.join(self.cases, cid), []
+        t = threading.Thread(target=lambda: said.append(merge_said(self.cases, OTHER, self.older)), daemon=True)
+        with caselog.locked(d):
+            log = caselog.load(d)
+            t.start()
+            t.join(0.5)
+            self.assertTrue(t.is_alive(), 'the merge did not wait')
+            caselog.save(d, dict(log, research=[{'n': 1, 'question': 'q', 'source': 's', 'found': cid, 'used': False,
+                                                 'by': 'agent', 't': log['opened']}]))
+        t.join(30)
+        self.assertEqual([s[:7] for s in said], ['merged '])
+        self.assertEqual([r['found'] for r in self.log()['research']], [cid])
+
+    def test_it_waits_for_a_writer_of_the_log_kept(self):
+        self.waits_for(self.older)
+
+    def test_it_waits_for_a_writer_of_the_other_log(self):
+        self.waits_for(OTHER)
+
+
 def br_json(*path):
     with open(os.path.join(*path)) as f:
         return json.load(f)
@@ -1653,6 +1705,33 @@ class CausesOfBothTest(TwoLogs):
         self.assertEqual(self.entry('a-film-posted-yearless', '--cause', '1')[0], 0)
         _, sections = casebook.read_entry(os.path.join(self.book, 'a-film-posted-yearless.md'))
         self.assertIn(f'Occurrence 1 was never posted {old} (occurrences 2, 3, Casebook entry', sections['How it was proved'])
+
+    def test_a_cause_comes_with_the_entry_it_is_written_up_as(self):
+        """Else it would be asked to be written up again, and its failures would count as not solved."""
+        self.episode_cause(OTHER, self.quote(1))
+        log = caselog.load(os.path.join(self.cases, OTHER))
+        log['conclusions'][0]['entry'] = 'an-episode-not-posted'
+        caselog.save(os.path.join(self.cases, OTHER), log)
+        self.assertEqual(self.merge()[0], 0)
+        self.assertEqual(self.entry_refused('2'), 'refused: cause 2 is written up already (Casebook entry an-episode-not-posted)\n')
+        self.assertEqual(set(caselog.solved(self.cases, {'an-episode-not-posted'}).values()), {'an-episode-not-posted'})
+        self.assertEqual(len(caselog.solved(self.cases, {'an-episode-not-posted'})), 2)
+
+    def entry_refused(self, cause):
+        self.book = casebook_copy(self)
+        code, out = self.entry('once-more', '--cause', cause)
+        self.assertEqual(code, 1)
+        return out
+
+    def test_a_quote_of_a_cause_its_evidence_no_longer_holds_stops_the_merge(self):
+        self.episode_cause(OTHER, self.quote(1))
+        log = caselog.load(os.path.join(self.cases, OTHER))
+        log['conclusions'][0]['quotes'][0]['text'] = 'a line no evidence of it holds'
+        caselog.save(os.path.join(self.cases, OTHER), log)
+        code, out = self.merge()
+        self.assertEqual(code, 1)
+        self.assertIn(f'1 row would quote what the evidence does not hold: cause 2 (cause 1 of {OTHER}): quote 1 ', out)
+        self.assertIn(f'(the numbers are those the one log would have; of {OTHER}, occurrence 1 is now 3, 2 is now 2 ', out)
 
     def test_a_failure_of_the_other_log_goes_under_the_only_cause_whose_recipe_passes_on_it(self):
         self.episode_cause(self.older, occurrences=[2])
