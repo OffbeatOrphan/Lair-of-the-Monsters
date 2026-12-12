@@ -20,7 +20,7 @@ The same from a shell; exit 0 only when nothing was found:
 
 What it looks for: the words in clean-words.txt; the owner's names and addresses (Git's settings and PRIVATE_WORDS, a list kept
 outside every repo, in ~/.config/kf-private/); every key and login the test folder holds; anything shaped like a key; any email
-address; and the owner's words in quotes. Those
+address; the owner's words in quotes; and, in a repo's files, inside notes (#896): ticket numbers, the owner's decisions and their dates. Those
 sources are read at each search, and one that is missing means it cannot run. A key, an address or a private name is never shown.
 
 It opens tar, zip, gzip, bzip2, xz and zstd files, one inside the other, and a 7z or rar when 7z opens it (else it reads its bytes as
@@ -121,13 +121,13 @@ def _spaced(words):
 
 
 def _word_list():
-    """[(where it counts, what, pattern)] of clean-words.txt: 'everywhere', 'ours' or 'written'."""
+    """[(where it counts, what, pattern)] of clean-words.txt: 'everywhere', 'ours', 'written' or 'files'."""
     try:
         with open(WORDS, encoding='utf-8') as f:
             lines = [line.strip() for line in f if line.strip() and not line.startswith('#')]
         rows = [[part.strip() for part in line.split('|', 2)] for line in lines]
         out = [(where, what, re.compile(pattern.replace('~', GAP).encode())) for where, what, pattern in rows]
-        if any(where not in ('everywhere', 'ours', 'written') for where, *_ in out):
+        if any(where not in ('everywhere', 'ours', 'written', 'files') for where, *_ in out):
             raise ValueError
     except (OSError, ValueError, re.error):
         out = []
@@ -369,6 +369,7 @@ class _Look:
         self.finds = finds
         self.seen = set()
         self.written = True  # a repo's files and a text are what a person wrote; a Files search reads what was built
+        self.in_repo = False  # inside notes (#896) are looked for only in a repo's files
 
     def found(self, place, what):
         """A find. A private name, an address or a key can be in the place itself, a file's name: it is not shown."""
@@ -420,6 +421,7 @@ class _Look:
 
     def view(self, place, path, data, binary, others, written=False):
         low = data.lower()
+        notes = self.in_repo and path and not captured(path)
 
         def where(at):
             if binary:
@@ -434,7 +436,7 @@ class _Look:
             at = m.start() - max(0, m.start() - RUN)
             return not any(r.start() <= at and r.end() >= at + len(m[0]) for r in re.finditer(rb'[ -~]{%d,}' % RUN, around))
         for counts, what, rx in self.words:
-            if counts == 'everywhere' or not others and (counts == 'ours' or written):
+            if counts == 'everywhere' or not others and (counts == 'ours' or written and (counts == 'written' or notes)):
                 for m in rx.finditer(low):
                     if not by_chance(m):
                         self.found(where(m.start()), f"{what}: {data[m.start():m.end()].decode('utf-8', 'replace')!r}")
@@ -493,11 +495,11 @@ class _Look:
     def text(self, thing):
         if not isinstance(thing.words, str):
             raise CannotRun(f'{thing.label} is no text')
-        self.written = True
+        self.written, self.in_repo = True, False
         self.bytes(thing.label, '', thing.words.encode('utf-8', 'surrogatepass'))
 
     def files(self, thing):
-        self.written = False
+        self.written = self.in_repo = False
         top = os.path.abspath(os.path.expanduser(thing.path))
         if isinstance(thing.others, str) or not os.path.lexists(top):
             raise CannotRun(f'{thing.path} is not there')
@@ -531,7 +533,7 @@ class _Look:
             return f.read(262)[257:] == b'ustar'
 
     def repo(self, thing):
-        self.written = True
+        self.written = self.in_repo = True
         folder = thing.folder
         if git(folder, 'rev-parse', '--is-shallow-repository').strip() != b'false':
             raise CannotRun(f'{folder} does not hold its whole history')

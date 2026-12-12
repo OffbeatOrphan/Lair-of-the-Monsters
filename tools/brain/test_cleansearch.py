@@ -476,3 +476,53 @@ class WordListTest(SearchCase):
         self.assertIn('in base64: an indexer account number', ''.join(search(Text('a', f'<link>@@STANDIN@@/nzb/{packed}</link>'))))
         clean = base64.urlsafe_b64encode(b'https://indexer.example/getnzb/ab12.nzb&i={USER}&r={KEY}').decode().rstrip('=')
         self.assertEqual(search(Text('a', f'<link>@@STANDIN@@/nzb/{clean}</link>')), [])
+
+
+class InsideNotesTest(SearchCase):
+    """Ticket numbers and the owner's decisions (#896), with the real word list: only in a repo's own files."""
+    made_up_list = False
+
+    def finds(self, text, name='src/a.ts'):
+        self.new_repo()
+        self.write(name, text)
+        self.commit()
+        return search(Repo(self.app))
+
+    def found(self, what, *texts):
+        for text in texts:
+            with self.subTest(text):
+                finds = self.finds(f'const a = 1;\n{text}\n')
+                self.assertTrue(finds and all(f.startswith(f'src/a.ts:2: {what}') for f in finds), finds)
+
+    def test_a_ticket_number_is_found(self):
+        self.found('a ticket number', '/** The name lookup (#746): what TMDB says */', '// #745 point 5: no extra wait', '# see #58, then', "test('#777: a name', f)",
+                   '// as before #803.', '// spec #323; the rest', '[#587](x.md)', '// ticket 896 has it', '// Spec 718, the split', '// merged in pull request #893')
+
+    def test_a_decision_of_the_owners_is_found(self):
+        self.found("the owner's decision", "// 2 s, the owner's decision", '// 1.8 s, as the owner set it', "// (the owner's choice)", "// The owner's rules:", "// the owner's 2 s",
+                   '// as the owner decided', '// The Owner wants it so', '// the owner\u2019s numbers', '// decided by the owner', '// a decision of the owner',
+                   '/* a minute, as the owner\n * decided */')
+        self.found('a note of the decisions', '// never marked dead (ADR 0004)', '// see docs/adr/0015-x.md', '// GLOSSARY: Plain spellings', '// see GLOSSARY.md')
+
+    def test_the_date_of_a_decision_is_found(self):
+        self.found("a decision's date", '// Decided 2026-12-12: it goes', '// 30 s each (set 2026-12-09)', '// agreed on 2026-12-09', '// the rules (2026-12-09)',
+                   '// as it is (2026-12-09, after a trial)', '// the full check of 2026-12-09', '// the diagnosis 2026-12-08: slow')
+
+    def test_the_lairs_own_tests_are_found(self):
+        self.found("the Lair's own tools", '# includes check:brain', '# see tools/brain/x.py')
+
+    def test_what_looks_like_an_inside_note_is_not_found(self):
+        for text in ('color: #333;', "const grey = '#111', red = \"#1234\";", '// altmount names it so (kipsilabs/altmount#1096)',
+                     '// https://github.com/kipsilabs/altmount/issues/1096', '<a href="https://example.org/a#123">', 'secr&#101;t', '- #1 A made-up change',
+                     "git('commit', '-m', 'Merge pull request #12 from x')", "for word in ('#12', 'x'):", '// #2 still checked, #3 still grabbed', 'const n = a#b;',
+                     "// the owner's signature, the owner's main and spare key", '// only the repo owner publishes a Version', '// not signed by the owner',
+                     'const owner = settings.owner; owner.set(1);', 'users_folder(laptop, owner, 2)', "// the old file's owner is kept", "assert.equal(owner, 'x')",
+                     '// captured on 2026-12-01 from TMDB', "firstAired: '2026-12-09', set: 1", '// downloaded on 2026-11-24', "// the version of curl's answer (2023-10-20)", 'a 2026-01-01-120000-0.1.1 b'):
+            with self.subTest(text):
+                self.assertEqual(self.finds(text + '\n'), [])
+
+    def test_a_services_captured_answer_and_a_text_are_not_searched_for_them(self):
+        """A show's plot can hold any number; in a pull request's text a number is the app's own."""
+        self.assertEqual(self.finds('{"plot": "Agent #746"}', 'tests/fixtures/tmdb/a.json'), [])
+        self.assertEqual(search(Text('a pull request', 'As #123 says')), [])
+        self.assertTrue(self.finds('{"plot": "Agent #746"}', 'src/a.json'))
