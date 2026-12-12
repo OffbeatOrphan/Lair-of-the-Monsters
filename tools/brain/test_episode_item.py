@@ -53,6 +53,9 @@ REAL = [
     (CASUALTY, 'Casualty.1909.Part2.720p.HDTV.x264-BiA', None),  # part 2 of another year's show
     (CASUALTY, 'Casualty.1986.Part2.720p.HDTV.x264-BiA', MAYBE),
     (CASUALTY, 'Casualty.24.7.S01E02.Episode.2.1080p.HDTV.AAC.x264', None),
+    (drawn('Casualty S01E24'), 'Casualty.24.7.S01E24.1080p.HDTV.AAC.x264', None),  # 24 is the other show's name, not its number
+    (HEIST, 'La.Casa.de.Papel.S01-S05.1080p.NF.WEB-DL-GRP', MAYBE),
+    (drawn('Brothers S02E92'), 'Brothers.2009.COMPLETE.BLURAY-GRP', None),  # a film's whole disc
     # one file of a pack, not the pack
     (SPY, '"[BlackRabbit] SPY x FAMILY (2022) - S01 [Bluray-1080p][AV1]/SPY x FAMILY (2022) - S01E02 - SECURE A WIFE [AV1]"', MAYBE),
     # the number in front counts the post's files

@@ -1613,10 +1613,10 @@ class SeasonPackSearchTest(unittest.TestCase):
     def test_a_season_search_without_its_first_page_or_a_total_cannot_tell(self):
         second = SEASON_Q.replace('&q=', '&offset=100&q=')
         untold = rss(*others(101, 130)).replace(b'<newznab:response offset="0" total="30" />', b'')
-        for answers in ({second: untold}, {SEASON_Q: untold}):
+        for answers, why in (({second: untold}, 'has no first page kept'), ({SEASON_Q: untold}, 'gave no total')):
             ev, f = ward_play(self, {SHOW_Q: rss(), **answers})
             with self.subTest(answers=list(answers)):
-                self.cannot_tell(ev, f, {}, asks=0)
+                self.assertIn(why, self.cannot_tell(ev, f, {}, asks=0))
         got = clues.run('indexer-answer-names-episode', *ward_play(self, {SHOW_Q: rss(), second: untold}))
         self.assertEqual(got['answer'], "can't tell", got['facts'])
 
