@@ -1581,9 +1581,48 @@ class SeasonPackSearchTest(unittest.TestCase):
         self.assertIn('nc needs 2 more pages', self.cannot_tell(ev, f, pages, spare=1, asks=0))
         self.assertEqual(asked_season(ev, f, pages, spare=2)['read'][0]['hits'], 300)
 
+    def test_a_last_page_with_more_hits_than_were_left_or_page_one_again_is_not_read_whole(self):
+        second = SEASON_Q.replace('&q=', '&offset=100&q=')
+        for last in (others(1, 100), others(201, 251), others(1, 50)):  # page 1 again, one hit too many, page 1 cut short
+            ev, f = season_play(self, total=250, more={second: rss(*others(101, 200), total=250)})
+            with self.subTest(hits=len(last)):
+                self.assertIn('not read whole', self.cannot_tell(ev, f, {200: rss(*last, total=250)}, asks=1))
+
+    def test_another_plays_season_search_is_neither_counted_nor_paid_for(self):
+        # a full check's play beside it: Jeopardy S01 in the log of Sturm der Liebe S12E66
+        other, page2 = SEASON_Q.replace('KaijuFlow Ward', 'Jeopardy'), SEASON_Q.replace('&q=KaijuFlow Ward', '&offset=100&q=Jeopardy')
+        season_9 = SEASON_Q.replace('S01', 'S09')
+        for beside in ({other: rss(*others(1, 100), total=90000)}, {page2: rss(*others(101, 200), total=549)},
+                       {season_9: rss(*others(1, 100), total=90000)}):
+            ev, f = season_play(self, total=150, more=beside)
+            seen = []
+            with self.subTest(beside=list(beside)):
+                got = asked_season(ev, f, {100: rss(*others(101, 150), total=150)}, seen=seen)
+                self.assertEqual((got['answer'], len(seen)), ('no', 1), got['facts'])
+
+    def test_no_page_is_asked_once_a_no_is_out_of_reach(self):
+        unsure, own = 'KaijuFlow.Ward.CA.S01.720p-GRP', rss('KaijuFlow.Ward.S01E02.720p-GRP')
+        ev, f = season_play(self, total=5000, first=[unsure, *others(1, 99)])
+        self.assertIn('so no more pages were asked', self.cannot_tell(ev, f, {100: rss(*others(101, 200), total=5000)}, asks=0))
+        ev, f = season_play(self, total=5000)  # the one page that shows it is the last one asked
+        self.cannot_tell(ev, f, {100: rss(unsure, *others(101, 199), total=5000), 200: rss(*others(201, 300), total=5000)}, asks=1)
+        ev, f = ward_play(self, {SHOW_Q: own, SEASON_Q: rss(*others(1, 100), total=5000)})  # the episode itself, in another search
+        seen = []
+        self.assertEqual((asked_season(ev, f, {}, seen=seen)['answer'], seen), ('yes', []))
+
+    def test_a_season_search_without_its_first_page_or_a_total_cannot_tell(self):
+        second = SEASON_Q.replace('&q=', '&offset=100&q=')
+        untold = rss(*others(101, 130)).replace(b'<newznab:response offset="0" total="30" />', b'')
+        for answers in ({second: untold}, {SEASON_Q: untold}):
+            ev, f = ward_play(self, {SHOW_Q: rss(), **answers})
+            with self.subTest(answers=list(answers)):
+                self.cannot_tell(ev, f, {}, asks=0)
+        got = clues.run('indexer-answer-names-episode', *ward_play(self, {SHOW_Q: rss(), second: untold}))
+        self.assertEqual(got['answer'], "can't tell", got['facts'])
+
     def test_a_page_given_twice_is_not_read_whole(self):  # an indexer that does not heed the offset
         ev, f = season_play(self, total=200)
-        self.assertIn('gave the same page again', self.cannot_tell(ev, f, {100: rss(*others(1, 100), total=200)}, asks=1))
+        self.assertIn('gave an earlier page again', self.cannot_tell(ev, f, {100: rss(*others(1, 100), total=200)}, asks=1))
 
     def test_a_total_that_shrinks_while_it_is_read_is_not_read_whole(self):  # items moved up, past a page's edge
         ev, f = season_play(self, total=250)
@@ -1609,7 +1648,8 @@ class SeasonPackSearchTest(unittest.TestCase):
     def test_the_cap_is_over_all_the_season_searches_of_an_indexer(self):
         cap, second = clues.SEASON_PAGES_CAP, SEASON_Q.replace('KaijuFlow Ward', 'Ward')
         half = 100 + 100 * (cap // 2 + 1)
-        ev, f = season_play(self, total=half, more={second: rss(*others(1, 100), total=half)})
+        ev, f = ward_play(self, {SHOW_Q: rss(), **{q: rss(*others(1, 100), total=half) for q in (SEASON_Q, second)}},
+                          other_names=[{'name': 'Ward', 'from': 'tmdb', 'ask': 'asked'}])
         self.assertIn(f'nc needs {2 * (cap // 2 + 1)} more pages', self.cannot_tell(ev, f, {}, asks=0))
 
     def test_an_indexer_short_of_searches_today_asks_no_page(self):
@@ -1663,19 +1703,73 @@ class SeasonPackSearchTest(unittest.TestCase):
         self.cannot_tell(*made_play(self, 'Film Name', [record('nc', q)], [('nc', 'api ' + q, rss())]), {}, asks=0)
 
 
+class CouldHoldItTest(unittest.TestCase):
+    """The rule above the others in both Clues (#868's reviews): a no only when nothing in hand could be the drawn
+    episode or a pack holding it. Each name stands on a page the play never read, and then on one it did read."""
+
+    def answers(self, name, label='KaijuFlow Ward S03E02', aired=None):
+        """(season-pack-search's answer, then indexer-answer-names-episode's with that kept in live.json; the latter's with
+        `name` on the page the play read)."""
+        season = re.search(r' (S\d+)E', label).group(1)
+        own_q, q = [f'cat=5000&extended=1&q=KaijuFlow Ward {x}&t=search' for x in (label.split()[-1], season)]
+
+        def play(first, total):
+            return made_episode_play(self, label, 'tt0412002', [], [record('nc', own_q), record('nc', q)],
+                                     [('nc', 'api ' + own_q, rss()), ('nc', 'api ' + q, rss(*first, total=total))], aired)
+        ev, f = play(others(1, 100), 101)
+        live = asked_season(ev, f, {100: rss(name, total=101)})
+        with open(os.path.join(ev.folder, evidence.LIVE), 'w') as fh:
+            json.dump({'play': {'t': 'now', 'clues': {'season-pack-search': {k: v for k, v in live.items() if k != 'clue'}}}}, fh)
+        after = clues.run('indexer-answer-names-episode', evidence.read(ev.folder), f)
+        return live['answer'], after['answer'], clues.run('indexer-answer-names-episode', *play([name], 1))['answer']
+
+    def test_a_range_that_holds_it_is_a_yes(self):
+        for tail in ('S01-S05.1080p', 'S01-05.COMPLETE.1080p', 'S01.to.S05.1080p', 'Season.1-5.1080p', 'S03E01-08.1080p',
+                     'S03E01-S03E08.1080p', 'S02E05-S03E08.1080p', '2005.S01-05.1080p', 'S01+S05.1080p'):
+            with self.subTest(name=tail):
+                self.assertEqual(self.answers(f'KaijuFlow.Ward.{tail}-GRP'), ('yes', "can't tell", "can't tell"))
+        self.assertEqual(self.answers('KaijuFlow.Ward.S01E01-10.1080p-GRP', 'KaijuFlow Ward S01E02'), ('yes', "can't tell", "can't tell"))
+
+    def test_a_name_that_may_hold_it_cannot_tell(self):
+        for name in ('KaijuFlow.Ward.S0302.1080p', 'KaijuFlow.Ward.302.HDTV', 'KaijuFlow.Ward.S03D01.COMPLETE.BLURAY',
+                     'KaijuFlow.Ward.S01.05.1080p', 'KaijuFlow.Ward.S01 - 05', 'KaijuFlow.Ward.S0301-S0305',
+                     'KaijuFlow.Ward.CA.S01-05', 'KaijuFlow.Ward.IE.S03E02', 'KaijuFlow.Ward.IE.S03', 'KaijuFlow.Ward.GERMAN.S03E02',
+                     'KaijuFlow.Ward.AKA.Warda.S03E02', 'KaijuFlow.Ward.AKA.Warda.S03', 'Warda.Nine.AKA.KaijuFlow.Ward.S03',
+                     'KaijuFlow.Ward.The.Complete.Series.S03E02', 'KaijuFlow.Ward.The.Complete.Series.S01-S05',
+                     'KaijuFlow.Ward.The.Complete.Series.1080p', 'The.KaijuFlow.Ward.S03', 'The.KaijuFlow.Ward.S03E02',
+                     'KaijuFlow.Ward.3rd.Season.E02', 'KaijuFlow.Ward.(Some Country).S03E02', 'KaijuFlow.Ward.E02.1080p'):
+            with self.subTest(name=name):
+                self.assertEqual(self.answers(name), ("can't tell",) * 3)
+
+    def test_an_air_date_one_day_off_or_day_first_cannot_tell(self):
+        for tail in ('2024.03.15', '14.03.2024'):
+            with self.subTest(date=tail):
+                self.assertEqual(self.answers(f'KaijuFlow.Ward.{tail}.720p-GRP', aired='2024-03-14'), ("can't tell",) * 3)
+
+    def test_what_is_surely_another_is_still_a_no(self):
+        for name in ('KaijuFlow.Ward.S03E03.1080p', 'KaijuFlow.Ward.S02.1080p', 'KaijuFlow.Ward.S04-06.1080p', 'KaijuFlow.Ward.S03E04-08',
+                     'KaijuFlow.Ward.S0303.1080p', 'KaijuFlow.Ward.S02D01.COMPLETE.BLURAY', 'KaijuFlow.Ward.S03E03.5.1.DDP', 'KaijuFlow.Ward.S01.x264',
+                     'KaijuFlow.Ward.1900s.S03E02', 'KaijuFlow.Ward.24.7.S03E02', 'KaijuFlow.Ward.and.Sisters.S03E02',
+                     'V.for.Valor.S03E02.The.KaijuFlow.Ward.1080p-FLUX', 'The.Goode.Family.S03E02.1080p.WEB.h264-KaijuFlow.Ward',
+                     'Blood.KaijuFlow.Ward.S03.1080p', 'KaijuFlow.Ward.2009.1080p.BluRay', 'KaijuFlow.Ward.2024.05.20.720p'):
+            with self.subTest(name=name):
+                self.assertEqual(self.answers(name, aired='2024-03-14'), ('no',) * 3)
+
+
 class SeasonPackOnRealAnswersTest(unittest.TestCase):
     """season-pack-search's two captures (fixtures/2026-12-10-season-pages/README.md): an indexer's real second page,
     kept by a play, given as the page asked live."""
 
-    def test_the_wires_second_page_holds_a_pack_of_its_seasons(self):
-        pages = [captured(os.path.join(SEASON_PAGES, 'the-wire-s01-pages', f'ninjacentral-The_Wire_S01-offset-{n}.xml'))
+    def test_dragon_ball_supers_second_page_holds_a_pack_of_its_seasons(self):
+        pages = [captured(os.path.join(SEASON_PAGES, 'dragon-ball-super-s01-pages', f'ninjacentral-Dragon_Ball_Super_S01-offset-{n}.xml'))
                  for n in (0, 100)]
-        q = 'cat=5000&extended=1&q=The Wire S01&t=search'
-        ev, f = made_episode_play(self, 'The Wire S04E07', 'tt0306414', [], [record('ninjacentral', q)],
-                                  [('ninjacentral', 'api ' + q, pages[0])], '2006-10-29')
-        got = asked_season(ev, f, {100: pages[1]})
-        self.assertEqual(got['answer'], 'yes', got['facts'])
-        self.assertIn('The.Wire.Complete.S01-S05.brrip.10bit.ddp.hevc-d3g', ' '.join(got['facts']))
+        q, number_q = [f'cat=5000&extended=1&q=Dragon Ball Super {x}&t=search' for x in ('S01', '86')]
+        ev, f = made_episode_play(self, 'Dragon Ball Super S05E10', 'tt4644488', [], [record('ninjacentral', x) for x in (q, number_q)],
+                                  [('ninjacentral', 'api ' + q, pages[0]), ('ninjacentral', 'api ' + number_q, rss())], '2017-04-16')
+        seen = []
+        got = asked_season(ev, f, {100: pages[1]}, seen=seen)
+        self.assertEqual((got['answer'], len(seen)), ('yes', 1), got['facts'])
+        self.assertIn('Dragon.Ball.Super.S01-S05.BDRip.x264-HiTSQUAD', ' '.join(got['facts']))
 
     def test_casualtys_second_page_holds_none(self):
         folder = os.path.join(tempdir(self), 'casualty')
