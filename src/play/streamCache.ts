@@ -9,7 +9,6 @@ import type { PlayContext } from './playContext.js';
 import { isSourceFailure } from '../backends/types.js';
 import { isBadGrab } from '../backends/nzbGrab.js';
 import type { WalkLimits } from './walk.js';
-import { SourceOnlyError } from './playTimeCheck.js';
 import { config as globalConfig } from '../config/index.js';
 import { clearRegenerationGroups } from './regeneration.js';
 import { clearDeliveryLog, isPlayEntryActive } from './utils.js';
@@ -148,8 +147,7 @@ export async function getOrCreateStream(
   }).catch((error) => {
     pendingCache.delete(cacheKey);
     // A link the indexer says is gone, or a bad NZB, is the Source's (a bad Release's) for every episode.
-    // One indexer's NZB at fault alone: prepareStream marked that Source, and the Release gets no mark.
-    if (isSourceFailure(error) && !(error instanceof SourceOnlyError)) remember({ source, play, dead: error, everyEpisode: isBadGrab(error) });
+    if (isSourceFailure(error)) remember({ source, play, dead: error, everyEpisode: isBadGrab(error) });
   });
 
   return promise;

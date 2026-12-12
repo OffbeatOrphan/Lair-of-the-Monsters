@@ -31,6 +31,10 @@ def scrub_file(match, index, whole):
     head, body = match.group(1), match.group(2)
     head = re.sub(r'poster="[^"]*"', 'poster="poster@example.invalid"', head)
     segs = SEGMENT.findall(body)
+    unread = len(re.findall(r'<segment\b', body)) - len(segs)
+    if unread:  # left out without a word, they would be holes the capture never had
+        sys.exit(f'{unread} of {unread + len(segs)} segments of file {index} are not written as '
+                 '<segment bytes="…" number="…">: nothing written')
     numbers = [int(num) for _, _, num in segs]
     kept = set(numbers) if whole else keep(numbers)
     lines = ''.join(
