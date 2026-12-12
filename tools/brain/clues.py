@@ -1426,13 +1426,17 @@ def rar_volume_start_unsigned(evidence, failure, usenet):
 # and the Clue registered under the same name in CLUES reads that kept answer.
 
 LIVE_SEARCH = {}
+READS_PAGES = set()  # the live search Clues that may ask many pages: each is given `spare` too (run_live_search)
 NOTHING = 'nothing to play'
 
 
-def live_search_clue(name, question):
-    """Registers a live search Clue under `name` in LIVE_SEARCH, and in CLUES the reader of its kept answer."""
+def live_search_clue(name, question, reads_pages=False):
+    """Registers a live search Clue under `name` in LIVE_SEARCH (`reads_pages`: in READS_PAGES too), and in CLUES the
+    reader of its kept answer."""
     def register(fn):
         LIVE_SEARCH[name] = fn
+        if reads_pages:
+            READS_PAGES.add(name)
         clue(name, question)(lambda evidence, failure: kept_play_answer(evidence, failure, name))
         return fn
     return register
@@ -1453,14 +1457,23 @@ def kept_play_answer(evidence, failure, name):
     return kept['answer'], [f"asked live at {play.get('t')}"] + list(kept['facts'])
 
 
-def run_live_search(name, evidence, failure, search):
-    """{'clue', 'answer', 'facts'} of one live search Clue, asked now. A Clue that raises answers can't tell, with the
-    error."""
+def live_search_order():
+    """The live search Clues' names in the order they are asked: one that reads pages last, so what it leaves of the
+    allowance is not asked away after it."""
+    return sorted(LIVE_SEARCH, key=lambda name: (name in READS_PAGES, name))
+
+
+def run_live_search(name, evidence, failure, search, spare=None):
+    """{'clue', 'answer', 'facts'} of one live search Clue, asked now, and `read` when it says which searches it read to
+    their end (season-pack-search). `spare(slug)` is (how many searches the indexer may still be asked today, '') or
+    (None, why it is not known): a Clue in READS_PAGES asks no more than that. A Clue that raises answers can't tell,
+    with the error."""
     try:
-        answer, facts = LIVE_SEARCH[name](evidence, failure, search)
+        more = (spare or (lambda slug: (None, 'its allowance was not given')),) if name in READS_PAGES else ()
+        answer, facts, *read = LIVE_SEARCH[name](evidence, failure, search, *more)
     except Exception as e:  # noqa: BLE001  (an indexer that drops the connection never stops the other Clues)
-        answer, facts = CANT, [br.scrub_text(f'the Clue failed: {type(e).__name__}: {e}')]
-    return {'clue': name, 'answer': answer, 'facts': [fact(f) for f in facts]}
+        answer, facts, read = CANT, [br.scrub_text(f'the Clue failed: {type(e).__name__}: {e}')], []
+    return {'clue': name, 'answer': answer, 'facts': [fact(f) for f in facts], **({'read': read[0]} if read else {})}
 
 
 # a HIT (a replayed answer) ends with its wait_ms, the others with their status or from=
@@ -1737,8 +1750,13 @@ def _ask_indexer(search, slug, q):
     """One live `t=search&q=<q>` (no category, up to SEARCH_LIMIT hits) of one indexer through the stand-in: (its hits,
     its total or None (_read), None), or ([], None, why) when it did not answer, is at its limit or answered with an
     error."""
+    return _ask(search, slug, {'t': 'search', 'q': q, 'extended': '1', 'limit': str(SEARCH_LIMIT)})
+
+
+def _ask(search, slug, params):
+    """One live request of one indexer, answered as _ask_indexer says."""
     import indexer_standin  # the stand-in's own reading of a limit and an error answer
-    got = search(slug, {'t': 'search', 'q': q, 'extended': '1', 'limit': str(SEARCH_LIMIT)})
+    got = search(slug, params)
     if got is None:
         return [], None, f'{slug} did not answer'
     status, body = got
@@ -1853,6 +1871,36 @@ def _episode_of(evidence):
     return (title, m.group(1), (int(m.group(2)), int(m.group(3)))) if m else None
 
 
+def _pages(evidence, own):
+    """{(slug, search text): a search of the play's} over its pages, in the order first asked: 'params' (its request, less
+    any offset), 'pages' [(text, hits)] of every page answered and kept, 'lacking' [(text, why)] of the others, 'total'
+    the largest an answer said, or None, 'by_offset' {offset: hits}, a page asked twice once, and 'read' how many hits
+    those hold."""
+    out = {}
+    for slug, params, status in own:
+        first = {k: v for k, v in params.items() if k != 'offset'}
+        page = out.setdefault((slug, _search_text(first)), {'params': first, 'pages': [], 'lacking': [], 'total': None,
+                                                          'by_offset': {}})
+        text = f'{slug}, {_search_text(params)}'
+        body = kept_answer(evidence, slug, params) if status == 200 else None
+        if body is None:
+            page['lacking'].append((text, 'was not answered' if status != 200 else 'was answered but not kept'))
+            continue
+        items, total = _read(body)
+        page['pages'].append((text, items))
+        page['total'] = max((t for t in (page['total'], total) if t is not None), default=None)
+        offset = int(params.get('offset') or 0)
+        page['by_offset'][offset] = max(page['by_offset'].get(offset, []), items, key=len)
+    for page in out.values():
+        page['read'] = sum(map(len, page['by_offset'].values()))
+    return out
+
+
+def _cut_with_no_total(page):
+    """Whether a search of _pages gave no total and its last page was full, so it may have been cut short."""
+    return page['total'] is None and bool(page['pages']) and len(page['by_offset'][max(page['by_offset'])]) >= SEARCH_LIMIT
+
+
 def _for_episode(params, season, episode, aired):
     """Whether one of the play's searches asks for the episode itself: an ID search of its season and episode, or a
     name search holding its SxxEyy or its air date."""
@@ -1926,22 +1974,10 @@ def indexer_answer_names_episode(evidence, failure):
     marker = f'S{season:02d}E{episode:02d}'
     facts = [f"an item counts when it names {title[2]} by the check's title rule: {' or '.join([show, *names])}, then "
              f'{marker}' + (f' or its air date {title[4]}' if title[4] else '')]
-    found, near, gaps, pages = [], [], [], {}
-    for slug, params, status in own:
-        text = f'{slug}, {_search_text(params)}'
-        body = kept_answer(evidence, slug, params) if status == 200 else None
-        if body is None:
-            gaps.append(f"the play's search {text} " + ('was not answered' if status != 200 else 'was answered but not kept')
-                        + ', so it may hold the episode')
-            continue
-        items, total = _read(body)
-        page = pages.setdefault((slug, _search_text({k: v for k, v in params.items() if k != 'offset'})),
-                                {'slug': slug, 'params': params, 'read': 0, 'total': None, 'last': (-1, 0)})
-        offset = int(params.get('offset') or 0)
-        page['read'] += len(items)
-        page['total'] = total if total is not None else page['total']
-        page['last'] = max(page['last'], (offset, len(items)))
-        for h in items:
+    found, near, gaps, pages = [], [], [], _pages(evidence, own)
+    for page in pages.values():
+        gaps += [f"the play's search {text} {why}, so it may hold the episode" for text, why in page['lacking']]
+        for text, h in ((text, h) for text, items in page['pages'] for h in items):
             what, why = _item_of(h['title'], title, show, names, season, episode)
             if what == EPISODE_ITEM:
                 found.append(f"{text}: {h['title']}")
@@ -1958,9 +1994,9 @@ def indexer_answer_names_episode(evidence, failure):
         if page['total'] is not None and page['total'] > page['read']:
             gaps.append(f"the play's search {slug}, {text} was read only in part ({page['read']} of its {page['total']} hits), "
                         'so the rest may hold the episode')
-        elif page['total'] is None and page['last'][1] >= SEARCH_LIMIT:
+        elif _cut_with_no_total(page):
             gaps.append(f"the play's search {slug}, {text} gave a full page with no total, so it may have been cut short")
-        elif _for_episode(page['params'], season, episode, title[4]):
+        elif page['pages'] and _for_episode(page['params'], season, episode, title[4]):
             whole.add(slug)
     gaps += [f'no search of {slug} for the episode itself was read whole, so its answers may have left it out'
              for slug in dict.fromkeys(s for s, _, _ in own) if slug not in whole]
@@ -2036,3 +2072,133 @@ def short_name_episode_search(evidence, failure, search):
     if trouble or partial:
         return CANT, facts + partial + trouble
     return NO, facts + [f'no hit is {title[2]} under its short name']
+
+
+SEASON_SEARCH = re.compile(r'(?<![A-Za-z0-9])S\d{1,3}$', re.I)  # a name search for a whole season: `Brothers S02`
+# The most pages season-pack-search asks of one indexer for one play: one search each (#868; the owner's number to set).
+SEASON_PAGES_CAP = 80
+
+
+def _read_to(page):
+    """(how many hits the play read of a search (`page` of _pages) from the first on, with no page between left out, the
+    last of those pages' hits)."""
+    end, last = 0, None
+    while page['by_offset'].get(end):
+        last = page['by_offset'][end]
+        end += len(last)
+    return end, last
+
+
+def _rest_of(search, slug, query, page, can_ask):
+    """Asks on, live, from where the play stopped reading a search (`page` of _pages): yields (its text, its hits, '') for
+    each next page to the search's end, or (None, [], why) last, when it cannot be read whole. `can_ask()` is False once
+    the indexer may be asked no more."""
+    (end, before), total, size = _read_to(page), page['total'], len(page['by_offset'][0])
+    while end < total:
+        if not can_ask():
+            yield None, [], f'{slug}, {query} grew to {total} hits while it was read, more than could be asked of {slug}'
+            return
+        params = {**page['params'], 'offset': str(end)}
+        items, now, why = _ask(search, slug, params)
+        total = max(total, now or 0)
+        if why:
+            yield None, [], f'{why}, at hit {end} of the {total} of {query}'
+            return
+        if items and items == before:  # the offset not heeded
+            yield None, [], f'{slug}, {query} gave the same page again at hit {end}, so it was not read whole'
+            return
+        yield f'{slug}, {_search_text(params)}', items, ''
+        end, before = end + len(items), items
+        if len(items) < size and end < total:
+            yield None, [], f'{slug}, {query} gave {len(items)} hits at offset {params["offset"]}, before its {total} hits were read'
+            return
+
+
+@live_search_clue('season-pack-search',
+                  "Do the play's season searches, the pages it never read asked live, hold a pack of the drawn episode's "
+                  'season, or the episode itself, of the drawn show?', reads_pages=True)
+def season_pack_search(evidence, failure, search, spare):
+    """The play's season searches (`q=<name> Sxx`: the drawn season's, and season 1's, where a pack of several seasons is
+    found) to their end: the pages it read, then live the ones it never did, each the play's own request with the next
+    offset (#868: Brothers S02E92's play read 200 of the 1690 to 5942 hits of its four). Yes when a hit is a pack of the
+    season, or the episode itself, by the check's title rule (_item_of); nothing more is asked once one is found. No when
+    every season search was read to its end and holds none, `read` naming each read live, for indexer-answer-names-episode;
+    nothing is asked when the play read none only in part. Can't tell, with nothing asked, when they cannot all be read
+    (half of them costs as much and settles nothing): more than SEASON_PAGES_CAP pages of an indexer, or than `spare` says
+    it may be asked today, or a search whose pages cannot be counted. Can't tell too when a page came back empty or short
+    before the total, or was the one before it again, when an indexer did not answer, and when an item may be the show
+    itself though the rule turns it away. An episode's play only."""
+    if failure.get('release') or failure.get('kind') != NOTHING:
+        return CANT, [f"the failure is a {failure.get('kind')}, not a play with nothing to play"]
+    drawn = _episode_of(evidence)
+    if not drawn:
+        return CANT, [f"{evidence.meta.get('label') or 'the title'} is not an episode: only an episode is asked about"]
+    title, show, (season, episode) = drawn
+    names = searched_names(evidence.steps)
+    if names is None:
+        return CANT, ["the play's search wrote no line of the names it searched by, so a pack under one cannot be read"]
+    seasons = {k: p for k, p in _pages(evidence, play_searches(evidence)).items()
+               if SEASON_SEARCH.search(p['params'].get('q', ''))}
+    if not seasons:
+        return CANT, ['the play sent no season search, so there is none to read on']
+
+    def named(text, items):
+        """The facts of a page's packs and episodes, and of its items that may be the show itself."""
+        sure, unsure = [], []
+        for h in items:
+            what, why = _item_of(h['title'], title, show, names, season, episode)
+            if what:
+                (unsure if what == UNSURE_ITEM else sure).append(f"{text}: {h['title']} {why or 'is the episode itself'}")
+        return sure, unsure
+    facts, maybe = [], []
+    for text, items in (page for p in seasons.values() for page in p['pages']):
+        sure, unsure = named(text, items)
+        if sure:
+            return YES, ['a page the play read holds one, so nothing was asked'] + sure[:HITS_SHOWN]
+        maybe += unsure
+    parts, need = {}, collections.Counter()
+    for (slug, query), p in seasons.items():
+        first = len(p['by_offset'].get(0, []))
+        if not p['pages'] or (p['total'] and not first) or _cut_with_no_total(p):
+            facts.append(f"the play's search {slug}, {query} " + ('gave a full page with no total' if first else 'has no first page kept')
+                         + ', so its pages cannot be counted')
+        elif p['total'] is not None and p['total'] > (end := _read_to(p)[0]):
+            parts[slug, query] = p
+            need[slug] += -(-(p['total'] - end) // first)
+            facts.append(f"the play's search {slug}, {query} was read only in part ({end} of its {p['total']} hits)")
+    if len(facts) > len(parts):
+        return CANT, facts + ['nothing was asked']
+    if not parts:
+        facts = ['no season search of the play was read only in part, so nothing was asked']
+    room, short = {}, []
+    for slug, n in need.items():
+        left, why = spare(slug)
+        room[slug] = min(SEASON_PAGES_CAP, max(0, left or 0))
+        if n > SEASON_PAGES_CAP:
+            short.append(f'{slug} needs {n} more pages, and the most this Clue asks of an indexer is {SEASON_PAGES_CAP}')
+        elif left is None:
+            short.append(f'{slug} needs {n} more pages, and what it may be asked today is not known: {why}')
+        elif n > room[slug]:
+            short.append(f'{slug} needs {n} more pages, and {room[slug]} can be asked today (a Drill-down kept back)')
+    if short:
+        return CANT, facts + short + ['nothing was asked']
+    read, asked = [], collections.Counter()
+
+    def can_ask(slug):
+        asked[slug] += 1
+        return asked[slug] <= room[slug]
+    for (slug, query), p in parts.items():
+        hits_read = _read_to(p)[0]
+        for text, items, why in _rest_of(search, slug, query, p, lambda slug=slug: can_ask(slug)):
+            if why:
+                return CANT, facts + [why]
+            sure, unsure = named(text, items)
+            if sure:
+                return YES, facts + sure[:HITS_SHOWN]
+            maybe += unsure
+            hits_read += len(items)
+        read.append({'indexer': slug, 'search': query, 'hits': hits_read})
+    facts += [f"{slug}: {br.plural(n, 'page')} asked live, to the end" for slug, n in asked.items()]
+    if maybe:
+        return CANT, facts + maybe[:HITS_SHOWN]
+    return NO, facts + [f"no hit of the play's season searches is a pack of season {season} of {show}"], read
