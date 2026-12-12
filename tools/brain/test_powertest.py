@@ -1307,8 +1307,9 @@ class F_WhatCountsAsAYes(World):
         self.add('run', run=1, commit=self.head())
         self.list['test'][0]['proof'] = [{'line': 'L1', 'see': 'The lamp is there', 'find': 'lamp: there'}]
         self.write_list()
-        self.rest_of_run(log='lamp: there\nbell: rings\n', L2='yes', words=None)
+        self.rest_of_run(log='lamp: there\nbell: rings\n', ends=False, L1=None)
         self.add('result', run=1, line='L1', answer='yes', wanted='w', got='g', proof={'file': 'test.log', 'words': 'lamp: there'})
+        self.add('run-end', run=1, how='passed', why='', changed='')  # nothing is wrong with it but the order
         self.clicked()
         self.no_yes()
         self.assertEqual(self.result('L2')['answer'], 'yes')  # nothing of the bell was changed
@@ -1406,7 +1407,10 @@ class F_WhatCountsAsAYes(World):
         self.assertRegex(self.missing('ready').get('no', ''), r'\bL2\b|The bell still rings')
         self.not_ready(r'\bL2\b|The bell still rings')
         self.stays_out()
-        for _ in range(3):  # tried often enough to let in what is "not checked"
+        for _ in range(3):  # a run that says no is no try: these are the tries after which the window would open
+            self.a_run(L2='not checked')
+        self.a_run(L2='no', how='failed', why='the bell is silent')
+        for _ in range(3):
             got, windows = self.let_in()
             self.assertEqual((got['answer'], windows), ('not asked', []), 'the window can be asked to let a no in')
             self.a_run(L2='no', how='failed', why='the bell is silent')
