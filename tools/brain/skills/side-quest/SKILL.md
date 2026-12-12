@@ -28,7 +28,7 @@ Run before offering a quest, before starting one, and at each checkpoint while b
 
 Something `sq look` could not read counts as a clash of its kind until it can be read. *Done when* each of the four has a "no, because" or names the step it clashes with.
 
-**A stuck PR is no side quest.** `sq look` lists those off the Road apart. When one says "No one is on it" and the machine is not busy (2), start an agent on its branch, without asking the owner: `kf-agent fix-<n> --job fix --ticket <n> --cwd <a worktree on its branch>`, `<n>` the PR's number. The board then says who is fixing it.
+**A stuck PR is no side quest.** `sq look` lists those off the Road apart. When one says "No one is on it" and the machine is not busy (2), start an agent on its branch, without asking the owner: `kf-agent fix-<n> --job fix --ticket <ticket> --cwd <a worktree on its branch>`. `<n>` is the PR's number; `<ticket>` is the ticket it was made for (its text says `Closes #...` or `Part of #...`; with none there, ask the owner). Power Test goes by that ticket: the fix needs its list, or `--repairs <the review's report>` when it repairs what a review found. The board then says who is fixing it.
 
 ## Search
 

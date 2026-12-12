@@ -51,6 +51,7 @@ import urllib.parse
 
 import mainguard
 import shellread
+import switchguard
 
 OWNER, NAME = 'offbeatorphan', 'codename-kaiju'
 APP = re.compile(rf'(?<![\w.-]){OWNER}/+(?:\./+)*{NAME}(?:\.git)?(?![\w.-])', re.I)
@@ -427,6 +428,8 @@ class App:
         name = call.name
         if self.owners_key(call, whole):
             return REFUSE_OWNERS_KEY
+        if switchguard.refusal(call.words, call.stdin):
+            return switchguard.REFUSE
         if name in WRAPPERS:
             return self.wrapper(call, whole, depth)
         if name.startswith('git-'):
