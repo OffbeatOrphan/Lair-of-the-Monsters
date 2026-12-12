@@ -33,6 +33,21 @@ class WayInTest(unittest.TestCase):
             self.assertTrue(before, command)
             self.assertEqual({word.strip('`(') for word in before}, {'ck-owner'}, command)
 
+    def test_the_words_on_the_draft_are_changed_in_its_own_text(self):
+        """release/notes/ holds two marks where the draft has its install and removal lines, so that file never goes on it."""
+        step = self.made.split('**The owner reads the notes and publishes.**')[1]
+        taken = re.search(r'ck-owner gh release view v0\.1\.0 -R OffbeatOrphan/Codename-Kaiju --json body --jq \.body > (\S+?)`', step)
+        self.assertIsNotNone(taken)
+        self.assertIn(f'--notes-file {taken.group(1)}`', step[taken.end():])
+
+    def test_a_copy_made_again_is_looked_at_again_and_a_find_takes_the_branch_away(self):
+        way = self.made.split('**The way in')[1].split('**The owner tags it.**')[0]
+        again = next(p for p in way.split('\n\n') if 'push -f' in p)
+        self.assertIn('`kf-lookout` again', again)
+        find = next(p for p in way.split('\n') if 'With a find' in p)
+        self.assertIn('line 4', find)
+        self.assertIn('closes the pull request', find)
+
 
 class OwnersTagLineTest(unittest.TestCase):
     """DEVELOPING.md's line the owner pastes to tag a Version (#554 second review, r2max 10): run in bash with stand-ins
