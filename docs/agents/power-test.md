@@ -39,7 +39,9 @@ How every change of Codename: Kaiju is planned, tested and shown to the owner, s
 | `run`, `run-end` | `{"run": 1, "commit": "HEAD"}` when it begins; `{"run": 1, "how": "passed", "why": "", "changed": ""}` (`failed`, `cut off`: `why` is what stopped it, `changed` what was changed since the run before) |
 | `result` | `{"run": 1, "line": "L1", "answer": "yes", "wanted": "...", "got": "...", "proof": {"file": "test.log", "words": "..."}}`: the file lies in `runs/1/` beside the list |
 
-**A yes counts only when** the run passed from start to end, on a version that holds the change's newest commit, the list said before the run what proves the line, and every `find` of that line stands in the proof's log, in a line that is not of a skipped or failed test. Every run stays in the record.
+**A yes counts only when** the run passed from start to end, on a version that holds the change's newest commit, the list said before the run what proves the line, and every `find` of that line stands in the proof's log, in a line that is not of a skipped or failed test (a line that only announces a test, as Node's `# Subtest:`, proves nothing). Every run stays in the record.
+
+Where an event takes only certain words (`answer`, `about`, `how`), they are written just so: `add` refuses any other and names them. A merge is given no message of its own (`--subject`, `--body`).
 
 ## What each agent is told
 
@@ -62,14 +64,14 @@ Its solution goes into the list as one settled line: the others build on it and 
 **The Tester** (`--job test`). You make the list's tests and nothing of the code.
 1. Look first at what is there: the app's tests, earlier builds' lists and results, the Casebook. Anything useful counts: a part of a test, a stand-in, a title that showed the problem, a way something fooled us before. The list decides what is tested, never the old test. An old test may be added to, never made weaker for what it guards.
 2. Write in the test's `words` what you used again, from where, and what is new; or "looked, nothing useful". The owner sees that.
-3. After the owner's yes make the tests, commit them on the change's branch, and add `tests-made`.
+3. After the owner's yes make the tests, commit them on the change's branch, and only then add `tests-made` for that commit.
 4. See each fail because what its line promises is missing or broken, and add `fail-seen` with what you saw. "The part is not there yet" is no such fail: then wait for the code, take the promised thing out in a throwaway copy (`git switch --detach`), and see it fail there. The same for a line that stays as it is.
 5. A test, or a test file it may lean on, was changed? Look at it, add `tests-made` for the new commit, and see it fail again.
 A live test nobody ever saw fail: say so in `never_failed` before the owner's yes. What a test must download stands in `downloads`.
 
 **The builder** (`--job build`, `--job fix`). Add `started`, then build until the tests pass. Do not change a test of the list, a helper or a test file that was there when the Tester finished: think one is wrong, or has to change with your code, then say so, and the Tester looks. Small tests of your own go in files of your own. `missing ready` shows what is left. A fix of a review's findings starts with `--repairs <the review's report>` instead of a list.
 
-**The reviewer** (`--job review`). Read each test of the list and its `fail-seen`: did it fail because what the line promises was missing or broken, or because of something around it? `review-said` about `fail`, for each. The list says "just a bug"? Say whether that is true: a bug is something that does what it should not, and its fix adds no new rule or choice. `review-said` about `bug`. Your no means it needs the owner's yes.
+**The reviewer** (`--job review`). Read each test of the list and its `fail-seen`: did it fail because what the line promises was missing or broken, or because of something around it? `review-said` about `fail`, for each. The list says "just a bug"? Say whether that is true: a bug is something that does what it should not, and its fix adds no new rule or choice. `review-said` about `bug`. Your no means it needs the owner's yes; your yes holds only for the list as it is then, so look again when it changes.
 
 ## Afterwards
 

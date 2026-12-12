@@ -44,6 +44,7 @@ SECONDS = 6  # for one answer of git or gh; powergate.py gives 8 in all
 TRIES = 3  # after so many runs that could not see a line, the owner may be asked to let it in
 LABEL = 'power-test:after-merge'  # on a ticket with a line that can only be seen after the merge, until it has its yes
 WITHOUT = 'without Power Test'
+JOBS = ('build', 'fix')  # the jobs that need a list, as powergate.py's
 now = time.time
 
 TOP = {'ticket': int, 'also': [int], 'branch': str, 'kind': str, 'why_bug': str, 'downloads': str, 'open': [str], 'line': [dict], 'test': [dict]}
@@ -80,15 +81,23 @@ never_failed = ""          # only for a live test no check of ours ever saw fail
 BY_HAND = ('said', 'round', 'tests-made', 'fail-seen', 'review-said', 'run', 'run-end', 'step', 'result', 'page', 'sent', 'work', 'started', 'released')
 NEEDS = {'said': ('who', 'words'), 'round': ('round', 'changed'), 'tests-made': ('commit', 'tests'), 'fail-seen': ('test', 'commit', 'how', 'saw'), 'review-said': ('about', 'answer'),
          'run': ('run', 'commit'), 'run-end': ('run', 'how'), 'result': ('run', 'line', 'answer')}
+# The only words these take: a "No" or "not a bug" that nobody reads would be a no that nobody hears.
+WORDS = {'review-said': {'about': ('fail', 'bug'), 'answer': ('yes', 'no')}, 'result': {'answer': ('yes', 'no', 'not checked')},
+         'run-end': {'how': ('passed', 'failed', 'cut off')}, 'fail-seen': {'how': ('before', 'taken-out', 'record')}}
 
 # Only notes (settled before the build): what needs no list. Power Test's own pages are never just notes.
 NOTE = re.compile(r'(?:docs|tools/brain/docs|tools/brain/casebook)/.+\.md|GLOSSARY\.md|tools/brain/(?:README|RUNBOOK)\.md')
-OWN_PAGES = {'docs/agents/power-test.md', 'docs/agents/builder-brief.md', 'docs/agents/review-brief.md', 'CLAUDE.md'}
+OWN_PAGES = {'docs/agents/power-test.md', 'docs/agents/power-page.md', 'docs/agents/builder-brief.md', 'docs/agents/review-brief.md', 'CLAUDE.md'}
 CASEBOOK, RULES = 'tools/brain/casebook/', 'tools/brain/docs/rules.md'
 NAMES_IT = re.compile(r'power[ -]?test|power(?:gate|switch|page)', re.I)
 
 # A line of a log that names a test which did not run, or did not pass: no proof, whatever it names.
 NOT_RUN = re.compile(r'#\s*(?i:skip|todo)\b|\.\.\.\s*(?:skipped|FAIL|ERROR|expected failure)|\b(?:SKIPPED|FAILED)\b|^\s*(?:not ok\b|[✖✗×↓﹣○])')
+# Lines that only announce a test: Node's, and unittest's name of one (`test_a (m.X.test_a)`), whose docstring, output and result come after it.
+ANNOUNCED = re.compile(r'\s*#\s*Subtest:')
+UNITTEST = re.compile(r'\w+ \([\w.]+\)(?: \.\.\.|$)')
+PASSED, NO_PASS = re.compile(r'(?:^|\W)ok$'), re.compile(r'(?:^|\.\.\. )(?:skipped\b|FAIL$|ERROR$|expected failure$|unexpected success$)')
+STAMPED = re.compile(r'^(?:[^\t]*\t[^\t]*\t)?\ufeff?\d{4}-\d\d-\d\dT[\d:.]+Z ')  # what GitHub puts before each line of a log
 CLOSES = r'(?i)\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\b:?\s+(?:[\w.-]+/[\w.-]+#|#|GH-|https://github\.com/[\w.-]+/[\w.-]+/issues/){}(?!\d)'
 
 
@@ -350,10 +359,10 @@ def ask_let_in(ticket, branch, line):
         if gap:
             return {'answer': 'not asked', 'missing': gap}
         where = folder(ticket, branch)
-        said, events = read_list(where), record(where)
+        said = _whole(where)
         x = next(x for x in said['line'] if x['id'] == line)
         return _ask(where, 'let-in', ticket, branch, [{'id': f'line:{line}', 'says': line_words(x)},
-                                                      {'id': f'why:{line}', 'says': f"Runs that could not see it: {tries(events, line)}. {results(where)[line]['why']}"}], [], line)
+                                                      {'id': f'why:{line}', 'says': f"Runs that could not see it: {tries(said, where, line)}. {results(where)[line]['why']}"}], [], line)
     except CannotTell as e:
         return {'answer': 'not asked', 'missing': [('cannot-tell', f"can't tell: {e}")]}
 
@@ -371,7 +380,7 @@ def let_in_missing(ticket, branch, line):
         return [('no', f"line {line} is a no ({x['see']}): that is fixed, never let in")]
     if answer['answer'] == 'yes':
         return [('not-checked', f'line {line} has its yes')]
-    tried = tries(record(where), line)
+    tried = tries(said, where, line)
     if tried < TRIES and not (x.get('after_merge') or '').strip():
         return [('not-checked', f"line {line} was tried {tried} of {TRIES} times ({x['see']}): make a test that can see it")]
     return []
@@ -429,10 +438,22 @@ def how_of(run, all_runs):
     return f"{ended}: {run['why'] or 'what stopped it is missing'}" if ended != 'has not ended' else ended
 
 
-def tries(events, line):
-    """How many runs looked at the line and could not see it."""
-    last = {e.get('run'): e.get('answer') for e in events if e['what'] == 'result' and e.get('line') == line}
-    return sum(answer != 'no' for answer in last.values())
+def tries(said, where, line):
+    """How many runs looked at the line and could not see it: no `no`, and no yes that counted by the list as it was then."""
+    events, by_run = record(where), {}
+    for e in events:
+        if e['what'] == 'result' and e.get('line') == line:
+            by_run.setdefault(e.get('run'), []).append(e)
+    count = 0
+    for mine in by_run.values():
+        then = _list_at(events, mine[0]['n'])
+        count += _answer(where, filled(then) if then and not wrong(then) else said, events, line, mine)['answer'] == 'not checked'
+    return count
+
+
+def _list_at(events, n):
+    """The list as it was at event `n`; {} when none was kept by then."""
+    return next((e['list'] for e in reversed(events) if e['what'] == 'list-changed' and e['n'] < n), {})
 
 
 def results(where):
@@ -440,11 +461,10 @@ def results(where):
     a run left that passed from start to end, and was written in the list before that run began; else `not checked`, and `why` says so.
     An earlier fail of the same version stands in `why` beside a yes."""
     said, events = _whole(where), record(where)
-    return {x['id']: _answer(where, said, events, x['id']) for x in said['line']}
+    return {x['id']: _answer(where, said, events, x['id'], [e for e in events if e['what'] == 'result' and e.get('line') == x['id']]) for x in said['line']}
 
 
-def _answer(where, said, events, line):
-    mine = [e for e in events if e['what'] == 'result' and e.get('line') == line]
+def _answer(where, said, events, line, mine):
     if not mine:
         return {'answer': 'not checked', 'wanted': '', 'got': '', 'when': None, 'run': None, 'why': 'no run has looked at it'}
     last, all_runs = mine[-1], runs(events)
@@ -468,7 +488,7 @@ def _no_proof(where, said, events, line, run, all_runs, mine):
         return 'nobody wrote down when its run began, and on which version'
     if run['how'] != 'passed':
         return f"run {run['run']} {how_of(run, all_runs)}"
-    then = next((e['list'] for e in reversed(events) if e['what'] == 'list-changed' and e['n'] < run['n']), {})
+    then = _list_at(events, run['n'])
     if not _finds(said, line) or not all(find.strip() for find in _finds(said, line)):
         return 'the list does not say what proves it'
     if wrong(then) or _question(said, line) != _question(filled(then), line):
@@ -489,12 +509,31 @@ def _no_proof(where, said, events, line, run, all_runs, mine):
         if str(proof['words']) not in logs[-1]:
             return f"the words of its proof are not in runs/{run['run']}/{proof['file']}"
     for find in _finds(said, line):
-        hits = [one for log in logs for one in log.splitlines() if find in one]
+        hits = [(one, ran) for log in logs for one, ran in _read(log) if find in one]
         if not hits:
             return f'what had to be seen is not in the log: "{find}"'
-        if all(NOT_RUN.search(one.replace(find, '')) for one in hits):
+        if not any(ran and not NOT_RUN.search(one.replace(find, '')) for one, ran in hits):
             return f'the log names "{find}" only for a test that was skipped or failed'
     return ''
+
+
+def _read(log):
+    """[(a line of the log, whether it can prove something)]: not one that only announces a test, and none of a unittest that did not pass,
+    from its name to its result."""
+    out, own = [], None  # own: where the lines of the unittest begin whose result has not come yet
+    for one in log.splitlines():
+        one = STAMPED.sub('', one)
+        if own is not None and (UNITTEST.match(one) or one.startswith('-----')):
+            own = None
+        if own is None and UNITTEST.match(one):
+            own = len(out)
+        out.append((one, own is None and not ANNOUNCED.match(one)))
+        if own is not None and PASSED.search(one):
+            out[own:] = [(line, True) for line, _ in out[own:]]
+            own = None
+        elif own is not None and NO_PASS.search(one):
+            own = None
+    return out
 
 
 def _question(said, line):
@@ -675,7 +714,7 @@ def fails_missing(said, events, newest):
             out.append(('fail-seen', f'{name}: a fail was written down, but not what was seen'))
         elif not good:
             out.append(('fail-seen', f'{name} as it is now was not seen to fail: it, or what it leans on, changed since'))
-        elif no and no.get('answer') == 'no' and no['n'] > good[-1]['n']:
+        elif no and no.get('answer') != 'yes' and no['n'] > good[-1]['n']:
             out.append(('fail-seen', f"{name} did not fail for the right reason, says the reviewer: {no.get('words') or ''}"))
     return out
 
@@ -685,9 +724,11 @@ def fails_missing(said, events, newest):
 def missing(stage, ticket, branch, job='build', repairs='', pr=None, sha='', change=None):
     """What is missing for a stage, [(code, words)]; empty: nothing. `start` (an agent of `job`; `repairs`: the review's report a fix is
     for), `ask-yes`, `ready` or `merge` (`pr`: the pull request, else the branch's; `sha`: the version that was looked at; `change`: what
-    pull() and needs_none() gave, when the caller has it). An error is never an empty list: code `cannot-tell`."""
+    pull() and needs_none() gave, when the caller has it). An error is never an empty list: code `cannot-tell`.
+    Besides answering it keeps a copy of a changed list in the record, and when nothing is missing for `ready` or `merge` but a line waits
+    for after the merge, it puts LABEL on the ticket."""
     try:
-        if not os.path.isdir(notes()) and (stage != 'start' or job in ('build', 'fix')):
+        if not os.path.isdir(notes()) and (stage != 'start' or job in JOBS):
             raise CannotTell('there is no notes folder here (~/kaijuflow-notes)')
         if stage == 'start':
             return start_missing(ticket, branch, job, repairs)
@@ -713,7 +754,7 @@ def seen_change(pr, branch):
 def start_missing(ticket, branch, job, repairs):
     if not job:
         return [('job', 'no job was given (--job)')]
-    if job not in ('build', 'fix'):
+    if job not in JOBS:
         return []
     if not ticket:
         return [('ticket', 'no ticket number was given outright (--ticket <number>)')]
@@ -724,18 +765,32 @@ def start_missing(ticket, branch, job, repairs):
 
 def report_missing(ticket, branch, report):
     """A fix that repairs a review needs that review's report, and it must be of this change."""
-    path, names = os.path.realpath(os.path.expanduser(report)), f"the review's report {os.path.basename(report)}"
+    path, report = os.path.realpath(os.path.expanduser(report)), f"the review's report {os.path.basename(report)}"
     try:
         with open(path, encoding='utf-8', errors='replace') as f:
             text = f.read()
     except OSError:
-        return [('report', f'{names} is not there')]
-    of = [a.get('ticket') for a in (_agent(os.path.basename(one)[:-5]) for one in glob.glob(os.path.join(glob.escape(notes()), 'agents', '*.json')))
-          if a.get('job') == 'review' and a.get('report') and os.path.realpath(os.path.expanduser(a['report'])) == path]
+        return [('report', f'{report} is not there')]
+    def names(one):
+        return bool(re.search(rf'(?<![\w/.-]){re.escape(one or "#")}(?![\w/-])', top))
+    of = [a['ticket'] for a in (_agent(os.path.basename(one)[:-5]) for one in glob.glob(os.path.join(glob.escape(notes()), 'agents', '*.json')))
+          if a.get('job') == 'review' and a.get('ticket') and a.get('report') and os.path.realpath(os.path.expanduser(a['report'])) == path]
     top = text.split('\n## ')[0]  # its summary
-    if not text.strip() or ticket not in of and (of or not re.search(rf'#{ticket}(?!\d)|(?<![\w/.-]){re.escape(branch or "#")}(?![\w/-])', top)):
-        return [('report', f'{names} is of another change: its summary names neither ticket #{ticket} nor the branch {branch}')]
+    if not text.strip() or ticket not in of and (of or not re.search(rf'#{ticket}(?!\d)', top) and not names(branch)):
+        return [('report', f'{report} is of another change: its summary names neither ticket #{ticket} nor the branch {branch}')]
+    other = next((one for one in _branches(ticket) if one != branch and names(one)), None)
+    if other and not names(branch):
+        return [('report', f'{report} is of another change of ticket #{ticket}: its summary names the branch {other}, and not {branch}')]
     return []
+
+
+def _branches(ticket):
+    """The branches of a ticket that have a list."""
+    out = []
+    for where in sorted(glob.glob(os.path.join(glob.escape(notes()), 'builds', str(ticket), '*'))):
+        with contextlib.suppress(CannotTell):  # another change's broken list is not ours to judge
+            out.append((read_list(where) or {}).get('branch'))
+    return [one for one in out if isinstance(one, str) and one]
 
 
 def found(ticket, branch):
@@ -810,6 +865,8 @@ def ready_missing(ticket, branch, pr, free, sha=''):
             if not have(newest, pr['number']):
                 raise CannotTell(f'git does not know the newest version, {newest[:8]}')
             out += change_missing(where, said, record(where), pr, newest)
+            if not out and after_the_merge(where, said):
+                put_label(said['ticket'], True)
     if out and free is None:
         when = 'GitHub does not say when it was opened' if not pr['createdAt'] else "the switch is missing or can't be read"
         out.insert(0, ('cannot-tell', f"can't tell whether it was opened while Power Test was off: {when}"))
@@ -819,8 +876,12 @@ def ready_missing(ticket, branch, pr, free, sha=''):
 def change_missing(where, said, events, pr, newest):
     """What the change itself lacks: the reviewer's word, its tests' fails, and a yes for every line."""
     out = []
-    if said['kind'] == 'bug' and not any(e['what'] == 'review-said' and (e.get('job'), e.get('about')) == ('review', 'bug') for e in events):
-        out.append(('review', 'no reviewer has said yet that it is really just a bug'))
+    if said['kind'] == 'bug':  # a no asks for the owner's yes (list_missing); a yes holds only for the list it was said of
+        looked = [e for e in events if e['what'] == 'review-said' and (e.get('job'), e.get('about')) == ('review', 'bug') and e.get('answer') in ('yes', 'no')]
+        if not looked:
+            out.append(('review', 'no reviewer has said yet that it is really just a bug'))
+        elif looked[-1]['answer'] == 'yes' and _promises(_list_at(events, looked[-1]['n'])) != _promises(said):
+            out.append(('review', 'the list was changed after the reviewer said that it is really just a bug: they have to look again'))
     out += fails_missing(said, events, newest)
     answers, commits = results(where), {r['run']: r['commit'] for r in runs(events)}
     in_ = let_in(said, answers)
@@ -834,15 +895,22 @@ def change_missing(where, said, events, pr, newest):
         elif x['id'] not in in_:
             claimed = any(e['what'] == 'result' and (e.get('run'), e.get('line'), e.get('answer')) == (a['run'], x['id'], 'yes') for e in events)
             out.append(('proof' if claimed else 'not-checked', f"{name} is not checked: {a['why']}"))
-    waits = [x['id'] for x in said['line'] if x['id'] in in_ and (x.get('after_merge') or '').strip()]
-    if waits:
-        tickets = [said['ticket'], *said.get('also', [])]
-        closed = closes(pr, tickets)
-        if closed:
-            out.append(('closes', f"the merge would close #{closed}, and {', '.join(waits)} can only be seen after it: take that out of {'its text or the piece that says it'}"))
-        elif not out:
-            mark(said['ticket'], True)
+    waits = after_the_merge(where, said, answers)
+    closed = closes(pr, [said['ticket'], *said.get('also', [])]) if waits else None
+    if closed:
+        out.append(('closes', f"the merge would close #{closed}, and {', '.join(waits)} can only be seen after it: take that out of its text or the piece that says it"))
     return out
+
+
+def _promises(said):
+    """What a list promises, for a reviewer who said that it is just a bug."""
+    return None if wrong(said) or empty(said) else (parts(said), said.get('open', []), said.get('why_bug'))
+
+
+def after_the_merge(where, said, answers=None):
+    """The lines the owner let in because they can only be seen after the merge."""
+    in_ = let_in(said, answers or results(where))
+    return [x['id'] for x in said['line'] if x['id'] in in_ and (x.get('after_merge') or '').strip()]
 
 
 def let_in(said, answers):
@@ -859,7 +927,7 @@ def closes(pr, tickets):
     return next((n for n in tickets if n in by_text or re.search(CLOSES.format(n), text)), None)
 
 
-def mark(ticket, on):
+def put_label(ticket, on):
     """Puts the label of a line that waits on the ticket, or takes it off."""
     def edit():
         gh('issue', 'edit', str(ticket), '--add-label' if on else '--remove-label', LABEL)
@@ -922,19 +990,20 @@ def building_began(said, events, pr):
         at, *paths = one.split('\n')
         if any(p and not is_test(p) and not p.endswith('.md') for p in paths):
             times.append(int(at))
-    times += [powerswitch.moment(e['at']).timestamp() for e in events if e['what'] == 'started' and e.get('job') in ('build', 'fix')]
+    times += [powerswitch.moment(e['at']).timestamp() for e in events if e['what'] == 'started' and e.get('job') in JOBS]
     return min(times, default=None)
 
 
 def list_and_building(said, events, pr):
-    """What to say when the list is younger than the building, or was changed after it began."""
-    began, copies = building_began(said, events, pr), [e for e in events if e['what'] == 'list-changed']
+    """What to say when the list is younger than the building, or was changed after it began. Only whole lists count: not the empty one new()
+    makes, nor one that was half filled in."""
+    began, copies = building_began(said, events, pr), [e for e in events if e['what'] == 'list-changed' and not wrong(e['list']) and not empty(e['list'])]
     if began is None or not copies:
         return []
     late = [powerswitch.moment(e['at']).timestamp() > began for e in copies]
     out = ['The list was written after the building had begun: the list was written after the building.'] if late[0] else []
     for old, new, is_late in zip(copies, copies[1:], late[1:]):
-        if is_late and not wrong(old['list']) and not wrong(new['list']) and not empty(old['list']) and not empty(new['list']):
+        if is_late:
             for p in changes(new['list'], parts(old['list']), old['list'].get('open', [])):
                 out.append(f"Changed after the building began ({local(new['at'])}), {name_of(p['id'])}:\n  it was: {p['was'] or '(not there)'}\n  it is: {p['says'] or '(taken out)'}")
     return out
@@ -959,7 +1028,10 @@ def say_results(ticket, branch):
         words = a['answer'] + (', let in by the owner' if x['id'] in in_ else '')
         if a['answer'] == 'yes':
             try:
-                words = words if not pr or contains(commits[a['run']], pr['headRefOid']) else 'not checked: it was a yes for an older version'
+                if pr and not contains(commits[a['run']], pr['headRefOid']):
+                    words = 'not checked: it was a yes for an older version'
+                elif pr and not pr['mergeCommit'] and (more := besides(commits[a['run']], pr['headRefOid'])):
+                    words += f"\n  the run held more than this change: {'; '.join(more)}"
             except CannotTell as e:
                 words = f"not checked: {e}"
         out.append(f"{x['id']}: {x['see']}\n  {words}" + (f"\n  wanted: {a['wanted']}\n  got: {a['got']}\n  run {a['run']}, {local(a['when'])}" if a['when'] else '') +
@@ -972,6 +1044,11 @@ def say_results(ticket, branch):
             words += f"\n  what was changed is missing (after run {before['run']})"
         out.append(words)
     return '\n'.join(out)
+
+
+def besides(commit, newest):
+    """The pieces a tested version holds that are neither in the change nor on main, in their own first lines."""
+    return git('log', '--no-merges', '--format=%h %s', commit, f'^{newest}', '^origin/main').splitlines()
 
 
 def after_merge(ticket, branch):
@@ -987,7 +1064,7 @@ def after_merge(ticket, branch):
     answers, commits = results(where), {r['run']: r['commit'] for r in runs(events)}
     wait = [x for x in wait if answers[x['id']]['answer'] != 'yes' or not contains(commits[answers[x['id']]['run']], pr['headRefOid'])]
     others = [os.path.basename(one) for one in glob.glob(os.path.join(glob.escape(os.path.dirname(where)), '*')) if one != where and _waits(one)]
-    mark(ticket, bool(wait or others))
+    put_label(ticket, bool(wait or others))
     if wait:
         return {'open': [x['id'] for x in wait], 'words': '\n'.join([f'Ticket #{ticket} stays open. Still without a yes:', *(
             f"{x['id']}: {x['see']} ({answers[x['id']]['answer']}; {x['after_merge']})" for x in wait)])}
@@ -1018,19 +1095,35 @@ def new(ticket, branch):
 
 def by_hand(ticket, branch, what, fields):
     """`add`, as an agent types it: only its own kinds of event, with their fields, into the folder of a list that is there."""
-    where, lacks = folder(ticket, branch), [k for k in NEEDS.get(what, ()) if fields.get(k) in (None, '', [])]
+    needs = (*NEEDS.get(what, ()), *(('test',) if what == 'review-said' and fields.get('about') == 'fail' else ()))
+    where, lacks = folder(ticket, branch), [k for k in needs if fields.get(k) in (None, '', [])]
     if what not in BY_HAND:
         sys.exit(f"{what} is none of {', '.join(BY_HAND)}")
-    if read_list(where) is None:
+    said = read_list(where)
+    if said is None:
         sys.exit(f'no list in {where}: `powertest.py new {ticket}` first')
     if lacks:
         sys.exit(f"{what} needs {', '.join(lacks)}")
+    of_list = {part: tuple(x.get('id') for x in said.get(part, [])) for part in ('line', 'test') if part in needs} if not wrong(said) else {}
+    for key, words in {**WORDS.get(what, {}), **of_list}.items():
+        if fields[key] not in words:
+            sys.exit(f"{what}: {key} is one of these, written just so: {', '.join(words)}; not {fields[key]}")
     if 'commit' in fields:
         done = subprocess.run(['git', 'rev-parse', '--verify', '--quiet', f"{fields['commit']}^{{commit}}"], capture_output=True, text=True)
         fields['commit'] = done.stdout.strip() or sys.exit(f"git does not know the commit {fields['commit']}")
+    if what == 'tests-made' and (gone := not_in(said, fields['commit'], fields['tests'])):
+        sys.exit(f"tests-made: {', '.join(gone)} can't be found in {fields['commit'][:8]}: its `run` names no file there, and no test file differs from main's. Commit the tests first")
     if what == 'round':
         fields.setdefault('list', read_list(where))
     return add(where, what, **fields)
+
+
+def not_in(said, commit, tests):
+    """The tests a commit does not hold: `run` names no file of it, and no test file in it is new or changed. One played for real needs no file."""
+    there, was = tree(commit), tree(merge_base('origin/main', commit))
+    if any(is_test(p) and was.get(p) != there[p] for p in there):
+        return []
+    return [t['id'] for t in filled(said)['test'] if t['id'] in tests and t['where'] != 'live' and not files_of(t, there)] if not wrong(said) else []
 
 
 def main(argv=None):

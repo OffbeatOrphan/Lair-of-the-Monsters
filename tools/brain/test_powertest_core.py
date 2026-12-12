@@ -149,6 +149,7 @@ class TheRecord(Core):
                 ('tests-made', {'commit': 'nowhere', 'tests': ['T1']}):
             with self.subTest(event):
                 self.assertNotEqual(self.command('add', '900', event, json.dumps(fields))[0], 0)
+        self.commit({'tests/lamp.test': 'is the lamp lit?\n'})
         code, said = self.command('add', '900', 'tests-made', '{"commit": "HEAD", "tests": ["T1"], "job": "build"}', agent='tester-900')
         self.assertEqual((json.loads(said)['commit'], json.loads(said)['job'], json.loads(said)['by']), (self.head(), 'test', 'tester-900'))
 
@@ -159,6 +160,65 @@ class TheRecord(Core):
         self.assertEqual(set(self.missing('ready')), {'cannot-tell'})
 
 
+class OnlyTheWordsOfAnEvent(Core):
+    def test_any_other_word_is_refused_and_the_words_it_takes_are_named(self):
+        self.write_list()
+        fail = {'test': 'T1', 'commit': 'HEAD', 'how': 'before', 'saw': 'dark'}
+        for event, fields in (('review-said', {'about': 'bug', 'answer': 'No', 'words': 'It adds a new choice'}), ('review-said', {'about': 'bug', 'answer': 'not a bug'}),
+                              ('review-said', {'about': 'the bug', 'answer': 'no'}), ('review-said', {'about': 'fail', 'answer': 'no'}), ('review-said', {'about': 'fail', 'test': 'T9', 'answer': 'no'}),
+                              ('result', {'run': 1, 'line': 'L1', 'answer': 'No'}), ('result', {'run': 1, 'line': 'L9', 'answer': 'no'}), ('run-end', {'run': 1, 'how': 'green'}), ('fail-seen', {**fail, 'how': 'taken out'}),
+                              ('fail-seen', {**fail, 'test': 'T9'})):
+            with self.subTest(event, **fields):
+                code, said = self.command('add', '900', event, json.dumps(fields), agent='reviewer-900')
+                self.assertNotEqual(code, 0, said)
+                self.assertNotIn('Traceback', said)
+                self.assertRegex(said, r"\byes, no\b|fail, bug|passed, failed, cut off|before, taken-out, record|T1, T2|L1, L2|needs test")
+        self.assertEqual([e['what'] for e in powertest.record(self.folder)], [])
+        for event, fields in (('review-said', {'about': 'bug', 'answer': 'no'}), ('review-said', {'about': 'fail', 'test': 'T1', 'answer': 'yes'}), ('result', {'run': 1, 'line': 'L1', 'answer': 'not checked'}),
+                              ('run-end', {'run': 1, 'how': 'cut off'}), ('fail-seen', fail)):
+            with self.subTest(event, **fields):
+                self.assertEqual(self.command('add', '900', event, json.dumps(fields), agent='reviewer-900')[0], 0)
+
+    def test_tests_that_are_not_in_the_commit_the_tester_names(self):
+        self.list['test'][0]['run'] = 'npm run lamp-tests'
+        self.write_list()
+        for test in 'T1', 'T2':  # one whose `run` names no file, one whose file is not there
+            code, said = self.command('add', '900', 'tests-made', json.dumps({'commit': 'HEAD', 'tests': [test]}), agent='tester-900')
+            self.assertNotEqual(code, 0, said)
+            self.assertIn(test, said)
+        self.commit({'tests/lamp.test': 'is the lamp lit?\n', 'tests/bell.test': 'does the bell ring?\n'})
+        self.assertEqual(self.command('add', '900', 'tests-made', '{"commit": "HEAD", "tests": ["T1", "T2"]}', agent='tester-900')[0], 0)
+
+    def test_a_test_that_was_there_long_ago_or_is_played_for_real(self):
+        self.list['test'][0]['run'] = 'sh tests/helper.sh'  # main has it
+        self.list['test'][1].update(where='live', run='The Matrix, by hand')
+        self.write_list()
+        self.assertEqual(self.command('add', '900', 'tests-made', '{"commit": "HEAD", "tests": ["T1", "T2"]}', agent='tester-900')[0], 0)
+
+
+class JustABug(Core):
+    def setUp(self):
+        super().setUp()
+        self.list.update(kind='bug', why_bug='The lamp was wired the wrong way round')
+
+    def test_only_a_yes_says_that_it_is_one(self):
+        self.everything()
+        self.reviewed('bug', 'No')
+        self.assertIn('review', self.missing('ready'))
+        self.reviewed('bug', 'yes')
+        self.assertEqual(self.missing('ready'), {})
+
+    def test_the_yes_is_for_the_list_as_it_was(self):
+        self.everything()
+        self.reviewed('bug', 'yes')
+        self.list['line'][0]['see'] = 'The lamp lights, and can be set to blue'
+        self.write_list()
+        self.a_run()
+        self.assertIn('review', self.missing('ready'))
+        self.reviewed('bug', 'yes')
+        self.assertEqual(self.missing('ready'), {})
+
+
 class WhatCounts(Core):
     def test_a_log_line_proves_only_a_test_that_ran_and_passed(self):
         for line, counts in (('ok 1 - the bad copy is skipped', True), ('the bad copy is skipped: a piece is missing', True), ('not ok 1 - the bad copy is skipped', False),
@@ -166,6 +226,95 @@ class WhatCounts(Core):
                              ('tests/test_a.py::the bad copy is skipped SKIPPED', False)):
             with self.subTest(line):
                 self.assertEqual(not powertest.NOT_RUN.search(line.replace('the bad copy is skipped', '')), counts)
+
+    def test_a_skipped_test_whose_name_stands_on_a_line_of_its_own(self):
+        self.ready_but_for_a_run()
+        at = '2026-12-12T01:02:03.1234567Z '
+        for what, log, counts in (
+                ('node, skipped', '# Subtest: lamp: lit\nok 1 - lamp: lit # SKIP no lamp here\n', False), ('node, skipped, in a group', '# Subtest: all\n    # Subtest: lamp: lit\n    ok 1 - lamp: lit # SKIP\n', False),
+                ('node, ran', '# Subtest: lamp: lit\nok 1 - lamp: lit\n', True), ('node, never ended', '# Subtest: lamp: lit\n', False),
+                ('python, skipped', "test_lamp (a.X.test_lamp)\nlamp: lit ... skipped 'no lamp here'\n", False),
+                ('python, skipped after it wrote something', "test_lamp (a.X.test_lamp)\nThe button ... lamp: lit\nskipped 'no lamp here'\n", False),
+                ('python, failed after it wrote something', 'test_lamp (a.X.test_lamp) ... lamp: lit\nFAIL\n', False),
+                ('python, ran', 'test_lamp (a.X.test_lamp)\nThe button ... lamp: lit\nok\n', True), ('python, a docstring, ran', 'test_lamp (a.X.test_lamp)\nlamp: lit ... ok\n', True),
+                ('python, another one was skipped', "test_cord (a.X.test_cord) ... skipped 'no cord'\nlamp: lit\n", True),
+                ('as GitHub keeps it, failed', f'{at}not ok 1 - lamp: lit\n', False), ('as GitHub keeps it, skipped', f"{at}test_lamp (a.X.test_lamp)\n{at}lamp: lit ... skipped 'x'\n", False)):
+            with self.subTest(what):
+                self.a_run(log=log + 'bell: rings\n')
+                self.assertEqual(self.result('L1')['answer'], 'yes' if counts else 'not checked', self.result('L1')['why'])
+        self.list['test'][0]['proof'][0]['find'] = 'test_lamp'
+        self.write_list()
+        for end, counts in ("skipped 'no lamp here'", False), ('ok', True):
+            self.a_run(log=f'test_lamp (a.X.test_lamp)\nThe lamp is on. ... {end}\nlamp: lit\nbell: rings\n')
+            self.assertEqual(self.result('L1')['answer'], 'yes' if counts else 'not checked', end)
+
+    def test_a_run_that_saw_the_line_is_no_try_that_failed(self):
+        self.ready_but_for_a_run()
+        for n in range(3):
+            self.a_run()
+            self.commit({'tools/lamp.py': f'lit {n}\n'})
+        self.a_run(L2='not checked')
+        got, windows = self.let_in()
+        self.assertEqual((got['answer'], windows), ('not asked', []))
+        self.assertIn('1 of 3', got['missing'][0][1])
+        self.a_run(log='lamp: lit\n', words='lamp: lit')  # it says yes, and the log doesn't
+        self.a_run(L2='not checked')
+        _, (window,) = self.let_in()
+        self.assertIn('could not see it: 3', window['text'])
+
+    def test_the_label_waits_until_nothing_is_missing(self):
+        self.list['line'][1]['after_merge'] = 'The owner listens the next evening'
+        self.ready_but_for_a_run()
+        self.a_run(L2='not checked')
+        self.let_in()
+        self.list['open'] = ['The lamp may get warm']
+        self.write_list()
+        self.assertEqual(set(self.missing('ready')), {'yes-changed'})
+        self.assertNotIn(powertest.LABEL, self.hub_now()['issues']['900']['labels'])
+        self.clicked()
+        self.assertEqual(self.missing('ready'), {})
+        self.assertIn(powertest.LABEL, self.hub_now()['issues']['900']['labels'])
+
+    def test_the_results_name_what_the_run_held_besides(self):
+        self.ready_but_for_a_run()
+        self.a_run()
+        self.assertNotIn('held more', self.pt('say_results', 900, 'lamp-900'))
+        self.commit({'tools/cord.py': 'long\n'}, words='A longer cord')
+        self.a_run()
+        self.assertRegex(self.pt('say_results', 900, 'lamp-900'), 'held more than this change.*A longer cord')
+
+    def test_power_tests_own_page_is_no_note(self):
+        self.assertFalse(powertest.only_notes(['docs/agents/power-page.md'], ''))
+
+
+class WhenTheListCame(Core):
+    """The first whole list counts, not the empty one `new` makes."""
+
+    def late(self, *copies):
+        self.write_list()
+        self.make_tests()
+        os.remove(f'{self.folder}/record.jsonl')
+        os.remove(f'{self.folder}/list.toml')
+        self.assertEqual(self.command('new', '900')[0], 0)
+        self.missing('start')
+        for said in copies:
+            self.write_list(said)
+            self.missing('start')
+        self.built()
+        self.clock(self.time() + 600)
+        self.write_list()
+        self.missing('start')
+        return self.pt('say_results', 900, 'lamp-900')
+
+    def test_filled_in_after_the_building(self):
+        self.assertIn('the list was written after the building', self.late())
+
+    def test_half_of_it_before_the_building(self):
+        self.assertIn('the list was written after the building', self.late({**self.list, 'downloads': ''}))
+
+    def test_whole_before_the_building(self):
+        self.assertNotIn('the list was written after the building', self.late(self.list))
+
 
     def test_a_half_filled_list_gives_no_yes_and_no_crash(self):
         self.ready_but_for_a_run()
@@ -243,6 +392,64 @@ class AReviewsReport(Core):
                 with open(f'{self.notes}/agents/rev-1.json', 'w') as f:
                     json.dump({'name': 'rev-1', 'job': 'review', 'ticket': ticket, 'report': report if ticket else None}, f)
                 self.assertEqual('report' not in self.missing('start', job='fix', repairs=report), fine)
+
+
+    def test_a_reviewer_whose_record_has_no_ticket(self):
+        report = f'{self.home}/review-spec.md'
+        with open(f'{self.notes}/agents/rev-1.json', 'w') as f:
+            json.dump({'name': 'rev-1', 'job': 'review', 'ticket': None, 'report': report}, f)
+        for text, fine in ('# Review of #900, branch lamp-900\n', True), ('# Review of #901\n', False):
+            with open(report, 'w') as f:
+                f.write(text)
+            self.assertEqual('report' not in self.missing('start', job='fix', repairs=report), fine, text)
+
+    def test_a_review_of_the_tickets_other_branch(self):
+        report = f'{self.home}/review-spec.md'
+        self.write_list({**self.list, 'branch': 'cord/900'}, branch='cord-900')
+        for text, fine in ('# Ticket #900, branch cord/900\n', False), ('# Ticket #900, branch lamp-900, after cord/900\n', True), ('# Ticket #900\n', True):
+            with open(report, 'w') as f:
+                f.write(text)
+            self.assertEqual('report' not in self.missing('start', job='fix', repairs=report), fine, text)
+
+
+class TheGuardOnAMerge(Core):
+    def test_a_merge_with_words_of_its_own(self):
+        """GitHub closes a ticket its message names, though a line of it can only be seen after the merge."""
+        self.everything()
+        merge = self.merge_command()
+        for more in ('--body "Closes #900"', '-b "Closes #900"', '-b"Closes #900"', '--subject "Fixes #900"', '--subject="Fixes #900"', '-t x', '-dt "Fixes #900"', '--body-file x', '-F x'):
+            with self.subTest(more):
+                self.stays_out('message of its own', command=f'{merge} {more}')
+        api = f'gh api -X PUT repos/owner/den/pulls/12/merge -f sha={self.head()}'
+        for more in '-f commit_message="Closes #900"', '-f commit_title="Closes #900"', '--input x.json':
+            with self.subTest(more):
+                self.stays_out('message of its own', command=f'{api} {more}')
+        self.goes_in()
+
+    def test_another_name_github_does_not_answer_for(self):
+        with open(f'{self.home}/tools-bin/gh') as f:
+            first, rest = f.read().split('\n', 1)
+        self.program(f'{self.home}/tools-bin/gh', f"{first}\nimport sys\nif 'repos/gone/old' in sys.argv:\n    sys.exit('error connecting to api.github.com')\n{rest}")
+        for private in False, True:
+            self.hub['private'] = private
+            self.save_hub()
+            refused, words = self.guard('git push git@github.com:gone/old.git HEAD:main')
+            self.assertTrue(refused)
+            self.assertIn("can't tell", words)
+        self.assertEqual(self.guard('git push origin HEAD:main', cwd=self.notes), (False, ''))  # another repo, and GitHub says so
+
+
+class TheMark(Core):
+    def test_our_own_merge_tool_leaves_it_in_the_merge_for_good(self):
+        self.hub['private'] = True
+        self.save_hub()
+        self.switch((START, False), (START + 3600, True))
+        self.clock(START + 7200)
+        folder = self.side_pr(21, {'tools/a.py': 'x\n'}, at=START + 60)
+        done = subprocess.run([f'{self.brain}/kf-merge', '21'], cwd=folder, env=self.env, capture_output=True, text=True, timeout=120)
+        self.assertTrue(self.holds(self.head(folder)), done.stdout + done.stderr)
+        self.assertIn('without Power Test', self.git('log', '-1', '--format=%B', 'main', cwd=self.github))
+        self.assertRegex(done.stdout, r'PR #21 MERGED .*without Power Test')
 
 
 class AfterTheMerge(Core):

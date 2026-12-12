@@ -77,7 +77,7 @@ class PowerGateTest(unittest.TestCase):
                 with open(f'/proc/{child}/stat') as f:
                     if f.read().rpartition(')')[2].split()[0] == 'Z':
                         break
-            except FileNotFoundError:
+            except (FileNotFoundError, ProcessLookupError):  # it ended before it was opened, or before it was read
                 break
             time.sleep(0.1)
         else:
@@ -103,7 +103,7 @@ class WhichMergeTest(unittest.TestCase):
                 (['pr', 'merge', '12', '--auto=false'], '12', None, False), (['pr', 'merge', '12', '--auto=true'], '12', None, True), (['pr', 'merge', '--auto'], None, None, True),
                 (['pr', 'merge', 'fix-12'], 'fix-12', None, False), (['api', '-XPUT', 'repos/owner/den/pulls/12/merge', '-f', f'sha={SHA}'], '12', SHA, False)):
             with self.subTest(words):
-                self.assertEqual(self.way(*words), ('owner/den', True, pr, sha, later))
+                self.assertEqual(self.way(*words), ('owner/den', True, pr, sha, later, '--body' in words))
         self.assertIsNone(self.way('pr', 'merge', '12', '--disable-auto'))
         self.assertFalse(self.way('api', '-XPATCH', 'repos/owner/den/git/refs/heads/main', '-f', 'sha=abc').merge)
 
