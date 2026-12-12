@@ -778,8 +778,8 @@
       "title": "The NZB was cut short: it lists a RAR volume without the first article that holds its signature, so AltMount's RAR walk stopped at 'RAR signature not found' after the Health check had passed it.",
       "kind": "check miss",
       "step": "nzb_fetch",
-      "whose": "unknown",
-      "status": "open",
+      "whose": "KaijuFlow",
+      "status": "proved fixed",
       "match": [
         {
           "rules": 3,

@@ -3,15 +3,15 @@ id: nzb-cut-volume-start
 title: "The NZB was cut short: it lists a RAR volume without the first article that holds its signature, so AltMount's RAR walk stopped at 'RAR signature not found' after the Health check had passed it."
 kind: check miss
 step: nzb_fetch
-whose: unknown
-status: open
+whose: KaijuFlow
+status: proved fixed
 match:
   - rules: 3
     sign: "check miss | import_wait not ok | AltMount could not process the Source: {\"error\":{\"code\":\"INTERNAL_SERVER_ERROR\",\"details\":\"\",\"message\":\"failed to iterate RAR archive \\\"<id>.part0<n>.rar\\\": rardecode: RAR si"
 confirm:
   - clue: rar-volume-start-unlisted
     answer: yes
-fix: "#872 (PR #881): the Health check fails a Source whose NZB leaves out an article of a file the video needs, before it asks Usenet anything, and marks that indexer's Source dead; waits on a Drill-down after the merge"
+fix: "#872 (PR #881): the Health check fails a Source whose NZB leaves out an article of a file the video needs, before it asks Usenet anything, and marks that indexer's Source dead"
 seen:
   - check: 2026-12-11T234027Z-drill-down
     title: The Walking Dead S05E13
@@ -38,7 +38,7 @@ The fingerprint: `check miss | import_wait not ok | AltMount could not process t
 
 ## Cause
 
-NinjaCentral's NZB of the NOGRP post lists 25 files of the post's 51. The last, part24.rar, a full 293-article volume, is listed with 20 articles from article 2, so its first article, where a RAR volume's signature is, is missing. Whose it is, is unknown (the owner's decision, 2026-12-11): NinjaCentral may have cut the NZB, or the post itself may have stopped at part24 (Usenet's). The NZB was built about 10 minutes after part24's first article was posted, and no Clue yet asks the provider for the post's files 26 to 51. AltMount's RAR reader (rardecode) checks the signature on each volume it opens; it opened part24 at article 2's bytes and stopped, and AltMount reports the error under the set's first file. The Health check asks only about articles the NZB lists, and every one of those is on the provider, so it passed the Source.
+NinjaCentral's NZB of the NOGRP post lists 25 files of the post's 51. The last, part24.rar, a full 293-article volume, is listed with 20 articles from article 2, so its first article, where a RAR volume's signature is, is missing. Who cut it is unknown (the owner's decision, 2026-12-11): NinjaCentral may have cut the NZB, or the post itself may have stopped at part24 (Usenet's). The NZB was built about 10 minutes after part24's first article was posted, and no Clue yet asks the provider for the post's files 26 to 51. AltMount's RAR reader (rardecode) checks the signature on each volume it opens; it opened part24 at article 2's bytes and stopped, and AltMount reports the error under the set's first file. The Health check asks only about articles the NZB lists, and every one of those is on the provider, so it passed the Source.
 
 ## How it was proved
 
@@ -55,10 +55,12 @@ Written up from Case log `check-miss-import-wait-d5ef5f96` (the notes repo, `dia
 
 ## Fix
 
-#872 (PR #881). The cut NZB is not Codename: Kaiju's fault (the indexer's or Usenet's, which is unknown), but passing it was: the Health check asked only about the articles the NZB lists. It now looks first for a number missing between 1 and the highest one listed in a file the video needs. This NZB fails there for "The NZB leaves out article 1 of 2198a6ba41f3ef3f27ecdd873ca27899.part24.rar", and AltMount never gets it. Proof waits on a Drill-down of The Walking Dead S05E13 after the merge: no `import_wait` for NOGRP, and the next Source plays.
+#872 (PR #881). The cut NZB is not Codename: Kaiju's fault (the indexer's or Usenet's, which is unknown), but passing it was: the Health check asked only about the articles the NZB lists. It now looks first for a number missing between 1 and the highest one listed in a file the video needs. This NZB fails there for "The NZB leaves out article 1 of 2198a6ba41f3ef3f27ecdd873ca27899.part24.rar", and AltMount never gets it. Seen at work in the Drill-down `2026-12-12T024241Z-drill-down`, played before the merge in the waiting batch's copy: NOGRP came up first, its `play_check` said `blocked` for that reason after 59 ms, there was no `import_wait` for it, AltMount's log never names it, and the next Source (FraMeSToR) played.
 
 ## History
 
 - 2026-12-10: written up from Case log `check-miss-import-wait-d5ef5f96` (probable) by the diagnosing agent (#287).
 - 2026-12-11: the Clue `rar-volume-start-unlisted` corrected. It took AltMount's count of segments read as how far the walk got, but rardecode reads the volumes several at a time, so the count cannot say which volume failed. It now says yes only with `rar-volume-start-unsigned`'s kept answer. So the recipe no longer passes on the full check of 2026-12-10 (can't tell), which left `seen`; "How it was proved" says what each run showed, and the arguments from that count left "Ruled out".
 - 2026-12-11: the Health check learns to see the hole (#872, PR #881), so "Fix" names that in place of a workaround; the entry stays open until a Drill-down proves it.
+- 2026-12-12: `whose` is now KaijuFlow, as the field says who can fix it and the Health check was what passed the cut NZB; who cut it stays unknown ("Cause").
+- 2026-12-12: proved fixed by the Drill-down 2026-12-12T024241Z-drill-down: The Walking Dead S05E13 played with no failure (evidence/01-the-walking-dead-s05e13). (Drill-down, #272)
