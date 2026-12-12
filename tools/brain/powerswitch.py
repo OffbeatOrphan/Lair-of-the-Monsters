@@ -173,29 +173,52 @@ def says():
 
 
 def turn(on):
-    """Writes the switch; '' or why it could not be written."""
+    """Writes the switch, whatever state its file is in; '' or why it could not be written."""
     if turned(on):
         return ''
     path = place('switch.jsonl')
     try:
-        add(path, {'at': stamp(now()), 'on': on})
+        old = None
+        if state()['why'] == 'broken':
+            old = rescued(path)
+            os.rename(path, f'{path}.broken-{uuid.uuid4().hex[:8]}')
+        add(path, {'at': stamp(now()), 'on': on}, old)
     except OSError as e:
         return unwritten(e)
     return ''
 
 
-def add(path, line):
-    """Puts one line under the file's others. The file is written anew beside it and then exchanged, so it is never cut off."""
-    os.makedirs(os.path.dirname(path), mode=0o700, exist_ok=True)
+def rescued(path):
+    """The lines of a broken switch that can be read. What a lost line said can't be told, so from the line before it on it
+    counts as on (was_off())."""
     try:
-        with open(path, encoding='utf-8') as f:
-            old = f.read()
-    except FileNotFoundError:
-        old = ''
+        with open(path, encoding='utf-8', errors='replace') as f:
+            lines = f.read().splitlines()
+    except OSError:
+        return ''
+    good = []
+    for line in lines:
+        try:
+            good.append(entry(line))
+        except (ValueError, KeyError, TypeError):
+            good += [{'at': good[-1]['at'], 'on': True}] if good else []
+    return ''.join(json.dumps(one) + '\n' for one in good)
+
+
+def add(path, line, old=None):
+    """Puts one line under the file's others (or under `old`). The file is written anew beside it and then exchanged, so it is
+    never cut off."""
+    os.makedirs(os.path.dirname(path), mode=0o700, exist_ok=True)
+    if old is None:
+        try:
+            with open(path, encoding='utf-8', errors='replace') as f:
+                old = f.read()
+        except FileNotFoundError:
+            old = ''
     new = f'{path}.{uuid.uuid4().hex[:8]}.new'
     try:
         with open(new, 'w', encoding='utf-8') as f:
-            f.write(old + json.dumps(line) + '\n')
+            f.write(old + ('' if old.endswith('\n') or not old else '\n') + json.dumps(line) + '\n')
             f.flush()
             os.fsync(f.fileno())
         os.replace(new, path)
@@ -209,10 +232,10 @@ def unwritten(error):
 
 
 def by_hand():
-    """What the owner types in a terminal of their own when no window can come."""
+    """What the owner types in a terminal of their own when no window can come, or the place can't be written."""
     line = json.dumps({'at': stamp(now()), 'on': False})
     return ('To turn it off without the window, type this in a terminal window of your own (agents are kept from it):\n'
-            f"mkdir -p {PLACE} && echo '{line}' {'>' if state()['why'] else '>>'} {PLACE}/switch.jsonl")
+            f"mkdir -p {PLACE}; chmod -R u+rwX {PLACE}; echo '{line}' {'>' if state()['why'] else '>>'} {PLACE}/switch.jsonl")
 
 
 # --- asking the owner
@@ -301,6 +324,8 @@ def shown(asked):
         if not clicked:
             return nobody('the notice was not clicked')
         done = zenity(kind, *(off_window() if kind == 'off' else list_window(asked)))
+        if 'Failed to open display' in done.stderr:  # it ends with 1 then, as a refusal does (zenity 4.2.1)
+            raise OSError(1, 'no screen to show it on', ZENITY)
         if done.returncode == 1 and CHANGE in done.stdout:
             return change(kind)
     except subprocess.TimeoutExpired:
