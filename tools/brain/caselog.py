@@ -579,13 +579,15 @@ def _fold(text):
 def check_quotes(log, case_dir, quotes, what):
     """Refused unless every quote is in the evidence it names: {'occurrence', 'file' (a file in that occurrence's
     evidence folder), 'text'}, or {'occurrence', 'clue', 'text'} (what that Clue said when it ran on it). Each text is
-    looked up whole, spaces folded; none may be shorter than MIN_QUOTE. A quote with a `check` (a run folder's name)
+    looked up whole, spaces folded; none may be shorter than MIN_QUOTE (a fact a Clue cut short may keep its "…"). A quote with a `check` (a run folder's name)
     reads that check's folder in the same runs root instead (its meta.json, settings.json, ...)."""
     if not quotes:
         raise Refused(f'{what} quotes the evidence it rests on: no quote given')
     occs = {o['n']: o for o in log['occurrences']}
     for i, q in enumerate(quotes, 1):
         text = q.get('text') if isinstance(q, dict) else None
+        if isinstance(text, str) and q.get('clue'):
+            text = text.rstrip('…')
         if not isinstance(text, str) or len(re.sub(r'\s', '', text)) < MIN_QUOTE:
             raise Refused(f'quote {i} is too short to check (at least {MIN_QUOTE} characters that are not spaces)')
         n = q.get('occurrence')
@@ -1038,8 +1040,9 @@ def _combine(kept, kept_dir, other, other_dir):
         at[o['n']] = mine['n']
         both.append(mine['n'])
         if o['how'] != mine['how']:  # the log it opened saw it first, the other knew the failure already: it repeated it
-            mine['how'] = 'repeat'
-            said.append(f"occurrence {mine['n']} was a check's in one log and a repeat in the other: a repeat")
+            if mine['n'] not in _under(kept):  # a cause keeps what it was proved by
+                mine['how'] = o['how'] if o['n'] in _under(other) else 'repeat'
+            said.append(f"occurrence {mine['n']} was a check's in one log and a repeat in the other: kept as a {mine['how']}")
     said.insert(0, _map_text('occurrence', at) + (f" ({_ranges(both)} {'were' if len(both) > 1 else 'was'} in both logs)" if both else ''))
 
     def quotes(qs):

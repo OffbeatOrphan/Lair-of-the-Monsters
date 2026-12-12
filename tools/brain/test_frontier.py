@@ -246,6 +246,30 @@ class LooseEndsTest(unittest.TestCase):
                 self.root = None
                 self.assertEqual(self.err([open_issue(parent=(183, 'OPEN'), **held)], self.case('x-05259b79', tickets=['#471'])), '')
 
+    def edit(self, cid, **fields):
+        path = os.path.join(self.root, cid, 'case.json')
+        with open(path) as f:
+            log = json.load(f)
+        with open(path, 'w') as f:
+            json.dump(dict(log, **fields), f)
+
+    def test_a_ticket_naming_a_log_merged_into_another_holds_the_one_kept(self):  # #870
+        root = self.case('x-05259b79')
+        self.edit('x-05259b79', history=[{'n': 1, 'what': 'judged'}, {'n': 2, 'what': 'merged', 'log': 'x-690a4354'}])
+        self.assertEqual(self.err([open_issue(9, (183, 'OPEN'), body='Case log `x-690a4354`.')], root), '')
+
+    def test_what_comes_next_is_the_latest_attempt_not_the_last_row(self):  # a merge puts the other log's rows after its own
+        root = self.case('x-05259b79')
+        self.edit('x-05259b79', attempts=[
+            {'n': 1, 'by': 'agent', 't': '2026-12-11T10:00:00.000Z', 'next': {'do': 'ticket', 'what': 'x'}},
+            {'n': 2, 'by': 'agent', 't': '2026-12-10T10:00:00.000Z', 'next': {'do': 'clue', 'what': 'x'}}])
+        self.assertIn('x-05259b79 (next: ticket)', self.err([], root))
+
+    def test_a_log_whose_causes_are_written_up_but_not_every_failure_explained_says_so(self):
+        root = self.case('x-05259b79', conclusions=[{'n': 1, 'result': 'proved', 'occurrences': [1], 'entry': 'x'}], occurrences=(1, 2, 3))
+        self.edit('x-05259b79', attempts=[{'n': 1, 'by': 'agent', 't': '2026-12-10T10:00:00.000Z', 'next': None}])
+        self.assertIn('x-05259b79 (2 failures under no cause)', self.err([], root))
+
     def test_an_idea_holds_no_case(self):
         self.assertIn('x-05259b79', self.err([open_issue(529, labels=['idea'], body='x-05259b79')], self.case('x-05259b79')))
 

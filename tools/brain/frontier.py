@@ -143,20 +143,22 @@ def show_left_over(issues):
 
 def paused_cases(cases, issues):
     """The Case logs not written up that nobody works on (paused, or left a day) and no open ticket holds: a ticket
-    holds one when the log names it or it names the log (its id, or the 8 hex the id ends on). An `idea` holds none."""
+    holds one when the log names it or it names the log (its id, or the 8 hex the id ends on; also those of a log merged
+    into it). An `idea` holds none."""
     issues = [i for i in issues if 'idea' not in labels_of(i)]
     refs = {f"#{i['number']}" for i in issues}
     text = '\n'.join(t or '' for i in issues for t in (i['title'], i['body'], *(c['body'] for c in i['comments']['nodes'])))
     out, yesterday = [], kf_state.iso(time.time() - 86400)
     for cid, log in caselog.logs(cases).items():
-        last = (log['attempts'] or [{}])[-1]
-        held = cid.rsplit('-', 1)[-1] in text or any('#' + t['ref'].rstrip('/').rsplit('/', 1)[-1].lstrip('#') in refs
+        last = (sorted(log['attempts'], key=lambda a: a.get('t') or '') or [{}])[-1]  # a merge puts older ones after newer
+        held = any(i.rsplit('-', 1)[-1] in text for i in (cid, *caselog.merged_ids(log))) or any('#' + t['ref'].rstrip('/').rsplit('/', 1)[-1].lstrip('#') in refs
                                                      for t in log['tickets'])
         if caselog.written_up(log) or held or last.get('by') != 'agent' and last.get('t', '') > yesterday:
             continue
         then = (last.get('next') or {}).get('do')
-        out.append(f"{cid} (" + (f'next: {then}' if then else 'concluded, not written up' if log['conclusions'] else
-                                 'no next step written') + ')')
+        left = len(caselog._left(log)) if log['conclusions'] else 0
+        out.append(f"{cid} (" + (f'next: {then}' if then else f"{left} failure{'s' if left > 1 else ''} under no cause" if left else
+                                 'concluded, not written up' if log['conclusions'] else 'no next step written') + ')')
     return out
 
 
