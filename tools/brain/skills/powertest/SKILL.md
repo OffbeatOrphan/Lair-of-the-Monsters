@@ -16,4 +16,4 @@ So when you read this, **the hook did not answer**, or something else stood behi
 
 If that doesn't answer either, `powertest` itself is broken. Give them this line to copy, whole, into a terminal window of their own; it runs a version known to be good, and the notice and window come as always:
 
-`d=$(mktemp -d) && git -C ~/code/KaijuFlow show 094b454d5ffd:tools/brain/powerswitch.py > "$d/powerswitch.py" && python3 -I "$d/powerswitch.py" off`
+`d=$(mktemp -d) && git -C ~/code/KaijuFlow show 2c99ef7d15f7:tools/brain/powerswitch.py > "$d/powerswitch.py" && python3 -I "$d/powerswitch.py" off`

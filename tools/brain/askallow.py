@@ -63,7 +63,7 @@ SYSTEMD_RUN, DOCKER, TMUX = '/usr/bin/systemd-run', '/usr/bin/docker', '/usr/bin
 HERDR = '~/.local/bin/herdr'  # the owner's herdr: its server starts every agent's pane
 PROC = '/proc'
 caller = os.getppid  # the process that ran kf-ask-allow: the agent's Bash call
-NOTIFY, ZENITY, GDBUS = '/usr/bin/notify-send', '/usr/bin/zenity', '/usr/bin/gdbus'
+NOTIFY, ZENITY, GDBUS = '/usr/bin/python3', '/usr/bin/zenity', '/usr/bin/gdbus'  # why not notify-send: powerswitch.show()
 NOTICE_SECONDS = 30 * 60  # the notification waits this long for a click; then: no answer
 WINDOW_SECONDS = 5 * 60  # the open window waits this long for a button; then: no answer
 OPEN_SECONDS = NOTICE_SECONDS + WINDOW_SECONDS  # a request is open, and not put again, this long
@@ -388,7 +388,7 @@ def notice(request):
     name = request['name'] or 'An agent'
     reason = request['reason'] if len(request['reason']) <= 160 else request['reason'][:157] + '...'
     try:
-        p = subprocess.Popen([NOTIFY, '--app-name=Codename: Kaiju', '--urgency=critical', '--icon=dialog-warning', '--print-id',
+        p = subprocess.Popen([NOTIFY, '-I', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'powerswitch.py'), 'notice', '--print-id',
                               '--action=open=Open', 'An agent asks to run a command', f'{name}: {reason}\nClick to see it and answer.'],
                              stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL, text=True)
     except OSError:
