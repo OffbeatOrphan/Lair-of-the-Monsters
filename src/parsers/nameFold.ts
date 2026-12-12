@@ -1,12 +1,12 @@
 /**
  * A name's plain spellings: how the strict rule (`strictMatch`, ./searchFlow.ts) reads
  * a release name and a title's name alike, so that a release written in plain letters, with accents, or mis-decoded
- * still names its title. The checks that judge what was played have a copy of it (`namefold`), the same in behavior.
- * What holds the two together: both give every name of
+ * still names its title. The maintainers' own checks, which judge what was played, have a
+ * copy of it (`namefold`), the same in behavior. What holds the two together: both give every name of
  * tests/fixtures/name-spellings/spellings.json the spellings listed there, the checks' test compares this file's LATIN
  * and CP1252 tables with its own, and both answer every row of tests/fixtures/name-spellings/table.tsv. A name the list
- * does not try can still differ, as can letters one runtime's Unicode knows and the other's does not: change both
- * copies or neither, and put the name that shows the change in the list.
+ * does not try can still differ, as can letters one runtime's Unicode knows and the other's does not: a change here
+ * puts the name that shows it in the list, and the maintainers change their copy with it.
  *
  * Plain is lower-case ASCII: mis-decoded text repaired first (UTF-8 read as Windows-1252 or Latin-1: `KuruluÅŸ` is
  * `Kuruluş`), then special letters to plain ones (LETTERS: ß to ss, ø to o, ł to l, æ to ae), accents off (ş to s, é to

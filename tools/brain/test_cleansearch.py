@@ -496,17 +496,28 @@ class InsideNotesTest(SearchCase):
 
     def test_a_ticket_number_is_found(self):
         self.found('a ticket number', '/** The name lookup (#746): what TMDB says */', '// #745 point 5: no extra wait', '# see #58, then', "test('#777: a name', f)",
-                   '// as before #803.', '// spec #323; the rest', '[#587](x.md)', '// ticket 896 has it', '// Spec 718, the split', '// merged in pull request #893')
+                   '// as before #803.', '// spec #323; the rest', '[#587](x.md)', '// ticket 896 has it', '// Spec 718, the split', '// merged in pull request #893',
+                   '// see ticket 896.', '// spec 896.', '// as ticket\n// 896 says', '/* the spec\n * #7 */', '// PR 901', '// PR#901', '// pull request 901', '// issue 896',
+                   '// GH-896', '// ticket no. 896', '// nr#896', '// ticket #7', '// why: #896; more', '// see "#896"', '// color: as in #896;')
+        self.assertTrue(self.finds('a', 'tests/unit/ticket-896.test.ts'))
 
     def test_a_decision_of_the_owners_is_found(self):
         self.found("the owner's decision", "// 2 s, the owner's decision", '// 1.8 s, as the owner set it', "// (the owner's choice)", "// The owner's rules:", "// the owner's 2 s",
                    '// as the owner decided', '// The Owner wants it so', '// the owner\u2019s numbers', '// decided by the owner', '// a decision of the owner',
-                   '/* a minute, as the owner\n * decided */')
-        self.found('a note of the decisions', '// never marked dead (ADR 0004)', '// see docs/adr/0015-x.md', '// GLOSSARY: Plain spellings', '// see GLOSSARY.md')
+                   '/* a minute, as the owner\n * decided */',
+                   "// a minute (the owner's, 2026-12-09)", "// (owner's decision)", "// owner's pick of 2026-11-30", "// (the owner's later choice)", '// the owner has decided',
+                   '// the owner now wants it', '// the owner also said so', "// the owner's final decision", "// the owner's call", "// at the owner's request",
+                   "// the owner's preference", "// the owner's OK", '// the owner confirmed it', '// the owner told us', '// the owner does not want it', '// picked by the owner',
+                   '// confirmed by the owner', '// per the owner', '// (owner, 2026-12-09)', '// 2026-12-09, the owner')
+        self.found('a note of the decisions', '// never marked dead (ADR 0004)', '// see docs/adr/0015-x.md', '// GLOSSARY: Plain spellings', '// see GLOSSARY.md',
+                   '// dead (ADR\n// 0004)', '// (GLOSSARY Try it)')
+        self.found("an inside review's label", '// Review spec 1: each has 2 s', '// (review standards 1: a rule)', "test('not both answered (Spec 3)', f)", '// Review\n// spec 2')
 
     def test_the_date_of_a_decision_is_found(self):
         self.found("a decision's date", '// Decided 2026-12-12: it goes', '// 30 s each (set 2026-12-09)', '// agreed on 2026-12-09', '// the rules (2026-12-09)',
-                   '// as it is (2026-12-09, after a trial)', '// the full check of 2026-12-09', '// the diagnosis 2026-12-08: slow')
+                   '// as it is (2026-12-09, after a trial)', '// the full check of 2026-12-09', '// the diagnosis 2026-12-08: slow',
+                   '// (set\n// 2026-12-09)', '// decided\n// 2026-12-09', '// decided: 2026-12-09', '// the decision, 2026-12-09', '// 2026-12-09: decided', '// (2026-12-09: the rule)',
+                   '// (on 2026-12-09)', '// the trial of 2026-12-09', '// so since 2026-12-09', '// measured 2026-12-09', '// measured on 2026-12-09', '// decided on Dec 9')
 
     def test_the_lairs_own_tests_are_found(self):
         self.found("the Lair's own tools", '# includes check:brain', '# see tools/brain/x.py')
@@ -517,7 +528,10 @@ class InsideNotesTest(SearchCase):
                      "git('commit', '-m', 'Merge pull request #12 from x')", "for word in ('#12', 'x'):", '// #2 still checked, #3 still grabbed', 'const n = a#b;',
                      "// the owner's signature, the owner's main and spare key", '// only the repo owner publishes a Version', '// not signed by the owner',
                      'const owner = settings.owner; owner.set(1);', 'users_folder(laptop, owner, 2)', "// the old file's owner is kept", "assert.equal(owner, 'x')",
-                     '// captured on 2026-12-01 from TMDB', "firstAired: '2026-12-09', set: 1", '// downloaded on 2026-11-24', "// the version of curl's answer (2023-10-20)", 'a 2026-01-01-120000-0.1.1 b'):
+                     '// captured on 2026-12-01 from TMDB', "firstAired: '2026-12-09', set: 1", '// downloaded on 2026-11-24', "// the version of curl's answer (2023-10-20)", 'a 2026-01-01-120000-0.1.1 b',
+                     'border: 1px solid #333;', 'background: linear-gradient(#111, #222 40%);', 'color:#333;', 'color: #999 !important;', '<p class="bg-[#123]">',
+                     "border: '1px solid #333',", '// source #12 in the list', "'prepare #12'", '// replies captured (2026-12-01)', '// aired (2026-01-01)', '// the 7z spec 7.1',
+                     '// review the spec: 12 parts'):
             with self.subTest(text):
                 self.assertEqual(self.finds(text + '\n'), [])
 
@@ -526,3 +540,5 @@ class InsideNotesTest(SearchCase):
         self.assertEqual(self.finds('{"plot": "Agent #746"}', 'tests/fixtures/tmdb/a.json'), [])
         self.assertEqual(search(Text('a pull request', 'As #123 says')), [])
         self.assertTrue(self.finds('{"plot": "Agent #746"}', 'src/a.json'))
+        for path in ('tests/fixtures/mine.json', 'tests/fixtures/release-rule/table.tsv', 'tests/a4/cases.json'):  # written by hand
+            self.assertTrue(self.finds('{"why": "as #746 says"}', path), path)

@@ -151,7 +151,7 @@ test("a name's answer is remembered: the title's next list asks no service again
   assert.deepEqual(kept, []);
 });
 
-test("with both keys, a service that fails leaves the other's \"another\" unsure: not both answered (Spec 3)", async () => {
+test("with both keys, a service that fails leaves the other's \"another\" unsure: not both answered", async () => {
   withKeys({ tmdb: true, tvdb: true });
   const name = 'Casualty 1910s'; // a name no other test asked, so nothing is remembered for it
   replies = { ...CASUALTY,

@@ -62,6 +62,11 @@ STAND_IN = ('OffbeatOrphan', '282180860+OffbeatOrphan@users.noreply.github.com')
 # Between a name's parts: up to six signs, each a run of spaces and line ends however long, a markup tag (<tspan x="0">), or another
 # sign. Possessive, so that a long run of spaces is never tried in all its ways (#761).
 GAP = r'(?:\s++|<[^<>]{0,100}+>|[^a-z0-9\s]){0,6}+'
+SPACE = r'(?:\s++(?:(?://+|\*+(?!/)|#+|--|>)\s*+)?+)'  # or a comment that goes on in the next line
+# Of a style's line only the colors that look like a ticket's number (#896); its value may hold nothing but what a style holds
+COLORS = re.compile(rb'''(?:(?<![a-z])(?:[a-z]+-)*(?:colou?r|background|border|outline|fill|stroke|shadow|image)(?:-[a-z]+)*['"]?\s*[:=]\s*|-\[)'''
+                    rb'''(?:[\s,()'"]|#[0-9a-f]{3,8}(?!\w)|-?[\d.]+(?:px|r?em|%|deg)?(?!\w)|(?:solid|dashed|dotted|double|inset|none|to|top|right|bottom|left|'''
+                    rb'''(?:repeating-)?(?:linear|radial|conic)-gradient|rgba?|transparent|currentcolor|!important)(?!\w))*+''')
 SHORTEST_KEY = 10  # as backup.sh: a shorter value is a setting or a common word
 SHORT, RUN = 6, 8  # in a binary file, a match under SHORT letters counts only in RUN readable ones: else it is there by chance
 DEEPEST = 8
@@ -126,7 +131,7 @@ def _word_list():
         with open(WORDS, encoding='utf-8') as f:
             lines = [line.strip() for line in f if line.strip() and not line.startswith('#')]
         rows = [[part.strip() for part in line.split('|', 2)] for line in lines]
-        out = [(where, what, re.compile(pattern.replace('~', GAP).encode())) for where, what, pattern in rows]
+        out = [(where, what, re.compile(pattern.replace('~', GAP).replace('¶', SPACE).encode())) for where, what, pattern in rows]
         if any(where not in ('everywhere', 'ours', 'written', 'files') for where, *_ in out):
             raise ValueError
     except (OSError, ValueError, re.error):
@@ -218,9 +223,19 @@ NO_QUOTE = (('installer/test_signature.py', 'The signature'),  # a spec's headin
             ('ui/src/app/auth/Forgot.tsx', 'Forgot your login?'), ('ui/src/app/setup/CreateLogin.tsx', 'No sign-in'))
 
 
+SERVICES = tuple(f'tests/fixtures/{name}/' for name in
+                 ('anilist', 'anime-lists', 'backends', 'cinemeta', 'indexer-answers', 'indexer-caps', 'tmdb', 'tvdb'))
+
+
 def captured(path):
     """Whether a file is what a service answered, kept for a test: no quote of the owner, and a cast can hold anyone's first name."""
     return path.startswith('tests/') and path.endswith(('.json', '.xml', '.tsv'))
+
+
+def hand_written(path):
+    """Whether inside notes are looked for in the file: not in a service's answer, where a show's plot can hold any number. A test's
+    own table has the same ending and is searched."""
+    return not (captured(path) and path.startswith(SERVICES))
 
 
 def prose(path, text):
@@ -421,7 +436,8 @@ class _Look:
 
     def view(self, place, path, data, binary, others, written=False):
         low = data.lower()
-        notes = self.in_repo and path and not captured(path)
+        notes = self.in_repo and (path or place.startswith('a file name')) and hand_written(path)
+        noted = COLORS.sub(lambda m: re.sub(rb'#\d{3,4}(?!\w)', lambda c: b' ' * len(c[0]), m[0]), low) if notes and written else low
 
         def where(at):
             if binary:
@@ -437,7 +453,7 @@ class _Look:
             return not any(r.start() <= at and r.end() >= at + len(m[0]) for r in re.finditer(rb'[ -~]{%d,}' % RUN, around))
         for counts, what, rx in self.words:
             if counts == 'everywhere' or not others and (counts == 'ours' or written and (counts == 'written' or notes)):
-                for m in rx.finditer(low):
+                for m in rx.finditer(noted if counts == 'files' else low):
                     if not by_chance(m):
                         self.found(where(m.start()), f"{what}: {data[m.start():m.end()].decode('utf-8', 'replace')!r}")
         for rx in self.names:

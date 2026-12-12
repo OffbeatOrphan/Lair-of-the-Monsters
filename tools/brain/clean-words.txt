@@ -8,6 +8,7 @@
 #                image (a minified bundle names things kf by chance), a binary file or a run of base64
 #   files        only in a repo's own files, what a person wrote there: not in a text (in a pull request's a number is the app's own), nor in
 #                what a service answered, kept for a test
+#   ¶            a space, also where a comment goes on in the next line (its //, * or # is passed over)
 #   ~            up to six signs, runs of spaces or markup tags, or none: kaiju~flow finds kaijuflow, Kaiju Flow, kaiju-flow and KAIJU_FLOW. Not between
 #                kana: it would take a kana's bytes for signs, so those rows name their signs
 
@@ -27,10 +28,12 @@ written | a spec's numbered story | (?<![a-z])story\s+\d
 written | a numbered test seam | (?<![a-z])seam\s+\d
 written | a spec review | (?<![a-z])spec\s+review
 written | kf glued to a word, the old app's short name (not the 7z format's kFilesInfo and kFolder) | (?<![a-z0-9+/=])kf(?!ilesinfo|older)[a-z]
-files | a ticket number (write another project's as owner/repo#12; a color goes in quotes) | (?<![\w&/])(?!(?<=['"])#\d+['"])(?!(?<=:\s)#\d{3,4};)#(?:[1-9]\d{2,3}|(?<!pull request #)[1-9]\d)(?!\w)
-files | a ticket number | (?<![a-z])(?:tickets?|spec)\s+#?\d{2,4}(?![\w.])
-files | the owner's decision (give the reason, not who decided) | (?<![a-z])the~owner(?:(?:'|’)?s)?~(?:own~)?(?:deci(?:sions?|ded|des)|choices?|chose|chosen|rules?|rulings?|set|wants?|wanted|said|says|asked|agreed|approved|picked|prefers?|preferred|numbers?|words?|yes|wish(?:es)?|\d+(?:\.\d+)?~(?:ms|s|min|minutes?|seconds?|hours?|%))(?![a-z0-9])
-files | the owner's decision (give the reason, not who decided) | (?<![a-z])(?:decided|decisions?|chosen|choice|approved|agreed|asked~for|wanted|rules?|set)~(?:by|of|with)~the~owner(?![a-z])
-files | a note of the decisions | (?<![a-z0-9])adrs?[\s/_-]{0,2}\d{1,4}(?!\d)|(?<![a-z])glossary(?:\.md|:)
-files | a decision's date | (?<![a-z])(?:decided|decisions?|agreed|approved|chosen|set|grill(?:ed|ing)|diagnos(?:is|ed)|review(?:ed)?|checks?)\s+(?:on\s+|of\s+|\()?20\d\d-\d\d-\d\d(?![\w-])|\(20(?:2[6-9]|[3-9]\d)-\d\d-\d\d[,)]
+files | a ticket number (write another project's as owner/repo#12; a number in a string goes alone in its quotes) | (?<![\w&/])(?!(?<=['"])(?<![a-z]\s['"])#\d+['"])#(?:[1-9]\d{2,3}|(?<!pull request #)(?<!source #)(?<!prepare #)[1-9]\d)(?!\w)
+files | a ticket number | (?<![a-z])(?:(?:tickets?|spec|issues?|prs?)(?:¶(?:no|nr|number)\.?(?![a-z]))?(?:(?:¶|[-_])#?\d{2,4}|¶?#?(?<=#)\d{1,4})|pull\s+requests?(?:¶\d{3,4}|\s+\d{2})|(?:gh-|nr\.?\s?#|no\.\s?#)\d{1,4})(?!\w|\.\d)
+files | the owner's decision (give the reason, not who decided) | (?<![a-z])(?:the~owner(?:(?:'|’)?s)?~|owner(?:'|’)?s¶|owner¶(?=[a-z]))(?:(?:own|final|first|last|later|earlier|new|old|has|had|have|now|also|then|already|does|did|do|not|never|only|once)~){0,3}(?:deci(?:sions?|ded|des)|choices?|chose|chosen|rules?|ruled|rulings?|set|wants?|wanted|said|says|told|asks?|asked|agreed|approved|confirmed|picks?|picked|calls?|requests?|requested|prefers?|preferred|preferences?|likes?|liked|answers?|answered|numbers?|words?|yes|ok|wish(?:es)?|\d+(?:\.\d+)?~(?:ms|s|min|minutes?|seconds?|hours?|%))(?![a-z0-9])
+files | the owner's decision (give the reason, not who decided) | (?<![a-z])(?:(?:decided|decisions?|chosen|choice|picked|approved|agreed|confirmed|requested|asked~for|wanted|rules?|set)~(?:by|of|with)|per)~the~owner(?![a-z])
+files | the owner's decision (give the reason, not who decided) | (?<![a-z])owner(?:(?:'|’)?s)?(?:~[a-z]{1,20}+){0,3}?~20\d\d-\d\d-\d\d(?![\w-])|(?<!\d)20\d\d-\d\d-\d\d~(?:the~)?owner(?![a-z])
+files | an inside review's label | (?<![a-z])review¶(?:spec|standards?)¶\d|\((?:spec|standards?)¶\d
+files | a note of the decisions | (?<![a-z0-9])adrs?(?:¶|[\s/_-]{0,2})\d{1,4}(?!\d)|(?<![a-z])glossary(?:\.md|:)|\((?:see\s+)?glossary(?![a-z])
+files | a decision's date | (?<![a-z])(?:decided|decisions?|agreed|approved|chosen|picked|set|grill(?:ed|ing)|diagnos(?:is|ed)|review(?:ed)?|checks?|trials?|measured|ruled?)[:,]?¶(?:(?:on|of|in)¶|\()?20\d\d-\d\d-\d\d(?![\w-])|(?<![\w-])20\d\d-\d\d-\d\d[:,]?¶(?:decided|decisions?|agreed|approved|chosen|picked|set|grill(?:ed|ing)|diagnos(?:is|ed)|review(?:ed)?|checks?|trials?|measured|ruled?)(?![a-z])|(?<!captured )(?<!aired )\((?:on\s+)?20(?:2[6-9]|[3-9]\d)-\d\d-\d\d[,):]|(?<![a-z])since¶20(?:2[6-9]|[3-9]\d)-\d\d-\d\d(?![\w-])|(?<![a-z])(?:decided|agreed|approved|chosen|measured)¶(?:on¶)?(?:jan|feb|mar|apr|may|june?|july?|aug|sep|oct|nov|dec)[a-z]*\.?\s+\d{1,2}(?!\d)
 files | the Lair's own tools | check:brain|tools/brain
