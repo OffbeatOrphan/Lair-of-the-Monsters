@@ -27,7 +27,9 @@ State: ~/.cache/kf-ctx-nudge/<session_id>, the last of the two it asked at (-1 n
 it), and <session_id>.reading, there once the 60k line was given.
 
     echo '<hook payload>' | python3 -I tools/brain/ctx_nudge.py
+    python3 -I tools/brain/ctx_nudge.py size    the tokens of the session that runs it (an agent's own look, builder-brief.md)
 """
+import glob
 import json
 import os
 import re
@@ -78,6 +80,13 @@ def context_size(transcript_path):
     except OSError:
         return 0
     return tokens
+
+
+def own_size():
+    """The tokens of the session this runs in, or 'unknown'."""
+    session = os.environ.get('CLAUDE_CODE_SESSION_ID')
+    found = glob.glob(os.path.expanduser(f'~/.claude/projects/*/{glob.escape(session)}.jsonl')) if session else []
+    return max(map(context_size, found), default=0) or 'unknown'
 
 
 def step_of(tokens):
@@ -163,6 +172,9 @@ def answer(payload):
 
 
 def main():
+    if sys.argv[1:] == ['size']:
+        print(own_size())
+        return 0
     try:
         out = answer(json.load(sys.stdin))
     except Exception:  # a nudge is never worth a broken stop or a lost message

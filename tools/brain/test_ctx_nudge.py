@@ -12,6 +12,7 @@ import json
 import os
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 import unittest.mock
@@ -127,6 +128,21 @@ class ContextSizeTest(NudgeCase):
 
     def test_a_missing_transcript_is_zero(self):
         self.assertEqual(ctx_nudge.context_size(os.path.join(self.home, 'none.jsonl')), 0)
+
+
+    def test_a_session_can_ask_its_own_size(self):
+        folder = os.path.join(self.home, '.claude', 'projects', '-a-worktree')
+        os.makedirs(folder)
+        self.write(usage(210_000))
+        shutil.copy(self.transcript, os.path.join(folder, 'mine.jsonl'))
+
+        def size(**session):
+            env = {k: v for k, v in os.environ.items() if k != 'CLAUDE_CODE_SESSION_ID'} | {'HOME': self.home} | session
+            return subprocess.run([sys.executable, '-I', ctx_nudge.__file__, 'size'], env=env, stdin=subprocess.DEVNULL,
+                                  capture_output=True, text=True).stdout.strip()
+        self.assertEqual(size(CLAUDE_CODE_SESSION_ID='mine'), '210000')
+        self.assertEqual(size(CLAUDE_CODE_SESSION_ID='other'), 'unknown')
+        self.assertEqual(size(), 'unknown')
 
 
 class NudgeTest(NudgeCase):
