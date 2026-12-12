@@ -1822,14 +1822,11 @@ class CausesOfBothTest(TwoLogs):
         for name, check in (('seen-early', early), ('seen-late', late)):
             clues.CLUES[name] = clues.Clue(name, name, seen_in(check, '2026-12-11T234427Z-drill-down'))
             self.addCleanup(clues.CLUES.pop, name)
-        for folder, check in ((os.path.join(self.their_check, 'evidence'), late),):
-            [play] = os.listdir(folder)
-            meta = os.path.join(folder, play, 'evidence.json')
-            put_json(meta, dict(br_json(meta), check=check))
         _, run_dir = stored_check(self, name=early, plays=(MINUTES,))
-        [play] = os.listdir(os.path.join(run_dir, 'evidence'))
-        meta = os.path.join(run_dir, 'evidence', play, 'evidence.json')
-        put_json(meta, dict(br_json(meta), check=early))
+        for folder, check in ((self.their_check, late), (run_dir, early)):
+            [play] = os.listdir(os.path.join(folder, 'evidence'))
+            meta = os.path.join(folder, 'evidence', play, 'evidence.json')
+            put_json(meta, dict(br_json(meta), check=check))
         os.rename(os.path.join(self.cases, OTHER), self.cases + '-aside')  # so the check joins the older log
         diagnosis.after_check(run_dir, os.path.dirname(run_dir), cases=self.cases, entries=[])
         os.rename(self.cases + '-aside', os.path.join(self.cases, OTHER))
