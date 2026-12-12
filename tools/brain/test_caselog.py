@@ -1085,6 +1085,23 @@ class JudgeAgainTest(EmptyLists):
         self.assertIn('took occurrence 3 out of cause 1 (search-missed-yearless-release never ran on it and cannot now: ', out)
         self.assertEqual((self.causes(), self.log()['status']), ([([1, 2], [1, 2], 'probable')], 'open'))
 
+    def test_an_answer_asked_for_is_kept_when_nothing_comes_out_so_it_is_asked_once(self):
+        self.filed(HEAVENS)
+        self.unrecorded(2)
+        log = self.log()
+        log['occurrences'][1]['how'] = 'repeat'
+        log['conclusions'][0]['passed_on'] = [1]
+        caselog.save(os.path.join(self.cases, self.id), log)
+        said = "cause 1's recipe passes on occurrence 2, not recorded before; cause 1 {} from probable to proved; the log {} from probable to proved"
+        before = files_of(self.cases)
+        self.assertEqual(self.judge('--dry-run'), (0, f"{self.id}: {said.format('would go', 'would go')}\nDry run: nothing was written.\n"))
+        self.assertEqual(files_of(self.cases), before)
+        self.assertEqual(self.judge(), (0, f"{self.id}: {said.format('went', 'went')}\n"))
+        self.assertEqual((self.causes(), self.log()['status']), ([([1, 2], [1, 2], 'proved')], 'proved'))
+        self.assertEqual(self.log()['history'][0]['says'], said.format('went', 'went'))
+        shutil.rmtree(self.folder(2))  # not asked again
+        self.assertEqual(self.judge(), (0, 'Nothing to change: the recipe passed on every failure under a cause.\n'))
+
     def test_a_cause_that_would_keep_none_is_reported_and_its_log_left_while_the_next_is_judged(self):
         self.filed(MINUTES, under=[2])
         other = 'nothing-to-play-indexer-page-zz'
@@ -1751,7 +1768,8 @@ class CausesOfBothTest(TwoLogs):
         self.assertEqual(code, 0, out)
         self.assertEqual((self.causes(), self.log()['status']),
                          ([([1], [1], 'probable'), ([3], [3], 'probable'), ([4], [4], 'probable')], 'open'))
-        self.assertIn('took occurrence 2 out of cause 2 (the recipes of causes 2 and 3 both pass on it); cause 2 keeps occurrence 3', out)
+        self.assertIn('took occurrence 2 out of cause 2 (the recipes of causes 2 and 3 both pass on it); cause 2 keeps occurrence 3; '
+                      'cause 2 went from proved to probable; ', out)
         self.assertIn('took occurrence 2 out of cause 3 (the recipes of causes 2 and 3 both pass on it); cause 3 keeps occurrence 4', out)
         self.assertIn('Under no cause yet: occurrence 2.', caselog.show(self.cases, self.older))
 

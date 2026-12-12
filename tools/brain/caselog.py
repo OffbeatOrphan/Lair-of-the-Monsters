@@ -944,9 +944,10 @@ def _take_out(log, case_dir, library=None):
         keep = [n for n, answer, _ in said if answer == clues.YES]
         if not keep:
             none_left.append((c, out))
-        elif out:
+            continue
+        if out:
             took.append((c, out))
-            c['occurrences'], c['passed_on'], c['result'] = keep, keep, _result(log, keep)
+        c['occurrences'], c['passed_on'], c['result'] = keep, sorted(keep), _result(log, keep)
     log['status'] = _status(log)
     return took, none_left
 
@@ -971,18 +972,27 @@ def _record(log, what, says, merged=None, numbers=None):
 def _judge(d, library=None):
     """(the log judged again, to save, or None; the line for it, as done and as a dry run says it, or None)."""
     log = load(d)
-    was = log['status']
+    before = copy.deepcopy(log)
     took, none_left = _take_out(log, d, library)
     if none_left:
         line = f'left as it is, for the lead to settle: {_none_left_text(none_left)}'
         return None, line, line
-    if not took:
+    if log == before:
         return None, None, None
-    now = log['status']
-    done = f'{_took_text(took)}; the log ' + (f'went from {was} to {now}' if now != was else f'stays {now}')
-    would = f"{_took_text(took, 'would take')}; the log " + (f'would go from {was} to {now}' if now != was else f'stays {now}')
+    asked = {r['occurrence'] for r in log['clue_runs'][len(before['clue_runs']):]}
+
+    def told(took_word, went):
+        said = [_took_text(took, took_word)] if took else []
+        for c, old in zip(log['conclusions'], before['conclusions']):
+            if new := [n for n in c['passed_on'] if n in asked or n not in old['passed_on']]:
+                said.append(f"cause {c['n']}'s recipe passes on {_ranges(new)}, not recorded before")
+            if c['result'] != old['result']:
+                said.append(f"cause {c['n']} {went} from {old['result']} to {c['result']}")
+        return '; '.join([*said, 'the log ' + (f"{went} from {before['status']} to {log['status']}" if log['status'] != before['status']
+                                               else f"stays {log['status']}")])
+    done = told('took', 'went')
     _record(log, 'judged', done)
-    return log, done, would
+    return log, done, told('would take', 'would go')
 
 
 def judge(cases, cid=None, dry_run=False, library=None):
@@ -1161,9 +1171,11 @@ def _merge(kept_dir, kept, other_dir, other, library=None):
         said += [f"{clue} has two answers on occurrence {n} ({' and '.join(answers)}): neither counts"
                  for clue, answers in sorted(_answers(log, n).items()) if len(answers) > 1]
     for c in log['conclusions']:
-        c['passed_on'], c['result'] = list(c['occurrences']), _result(log, c['occurrences'])
+        was, c['passed_on'], c['result'] = c['result'], list(c['occurrences']), _result(log, c['occurrences'])
         if rows := out.get(c['n'], []) + more.get(c['n'], []):
             said.append(_took_text([(dict(c, occurrences=[n for n in c['occurrences'] if n in filed[c['n']]]), rows)]))
+        if c['result'] != was:
+            said.append(f"cause {c['n']} went from {was} to {c['result']}")
     said += placed
     said += [f"{h['log']}, merged into {other['id']} before: {_numbers_text({w: dict(ps) for w, ps in h['numbers'].items()})}"
              for h in log['history'][len(kept.get('history') or []):] if h.get('numbers')]
