@@ -397,8 +397,8 @@ def _answers(folder):
     """powertest.results, the one place an answer comes from. When it can't say, no line has one."""
     try:
         return powertest.results(folder), ''
-    except Exception as e:  # noqa: BLE001  a list that is half filled in, or a proof that can't be read: never a yes
-        return {}, f'The answers could not be worked out ({type(e).__name__})'
+    except Exception:  # noqa: BLE001  a list that is half filled in, or a proof that can't be read: never a yes
+        return {}, 'the answers could not be worked out, as the list is not whole or the proof cannot be read'
 
 
 def _yes(listed, events, ticket, branch):
@@ -697,7 +697,7 @@ def _unsent_command(folder):
     link = next((e.get('link') for e in reversed(_events(folder)) if e['what'] == 'page'), None)
     print(f"Page: {link or 'none yet (docs/agents/power-page.md, Make the page)'}")
     print('1. db_write, with these ops exactly as they are:')
-    print(json.dumps(ops, ensure_ascii=False))
+    print(json.dumps(ops, ensure_ascii=False, separators=(',', ':')))
     print(f"2. db_query: collection {COLLECTION}, where {json.dumps({'sent': stamp})}")
     print('3. powerpage.py sent, with the lines the query gave on its standard input')
     print(f'Then run this again: {left} more are waiting.' if left else 'That is all there is now.')
