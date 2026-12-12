@@ -246,6 +246,41 @@ class RarVolumeStartUnsignedTest(unittest.TestCase):
         self.assertEqual(got['answer'], 'no', got['facts'])
         self.assertIn('part10.rar, read from its article 1', got['facts'][-1])
 
+    def test_a_volume_whose_first_listed_article_is_its_start_is_whole_whatever_its_number(self):
+        # An NZB that numbers a volume's articles from 2: the article's own =ypart begin says it is the volume's start.
+        for name, mid in (('part10', 'f11-1@fixture'), ('part24', self.PART24)):
+            with self.subTest(volume=name):
+                answers = self.answers()
+                answers['start'][mid] = [{'code': 222, 'begin': 1, 'head': '00112233445566778899aabbccddeeff'}]
+                ev = evidence.read(WALKING_DEAD)
+                with open(os.path.join(WALKING_DEAD, 'nzbs', NOGRP + '.nzb'), 'rb') as f:
+                    body = f.read().replace(b'number="1">f11-1@fixture', b'number="2">f11-1@fixture')
+                ev.nzb = lambda r: body
+                got = clues.run_live('rar-volume-start-unsigned', ev, {'release': NOGRP}, Replay(answers))
+                self.assertEqual(got['answer'], 'no', got['facts'])
+                self.assertIn(f'{name}.rar, read from its article 2', got['facts'][-1])
+
+    def test_of_two_failed_sets_the_one_without_a_signature_is_read(self):
+        # AltMount joins the errors of an NZB's RAR sets into one line. NOGRP's set stopped at another error here, so its
+        # cut part24 is not why the other set had no signature.
+        nogrp, extras = 'bad volume number', 'RAR signature not found'
+        for first, second, answer in ((nogrp, extras, 'no'), (extras, nogrp, 'yes')):
+            with self.subTest(nogrp=first):
+                ev = evidence.read(WALKING_DEAD)
+                ev.am_lines = [line.replace('rardecode: RAR signature not found"', f'rardecode: {first}\\nfailed to iterate RAR '
+                                            f'archive \\"extras.part01.rar\\": rardecode: {second}"') for line in ev.am_lines]
+                with open(os.path.join(WALKING_DEAD, 'nzbs', NOGRP + '.nzb'), 'rb') as f:
+                    body = f.read().replace(b'</nzb>', b'<file poster="p" date="1" subject="[52/52] - &quot;extras.part01.rar'
+                                            b'&quot; yEnc (1/1)"><segments><segment bytes="1" number="1">x@fixture</segment>'
+                                            b'</segments></file></nzb>')
+                ev.nzb = lambda r: body
+                answers = self.answers()
+                answers['start']['x@fixture'] = [{'code': 222, 'begin': 1, 'head': '00112233445566778899aabbccddeeff'}]
+                got = clues.run_live('rar-volume-start-unsigned', ev, {'release': NOGRP}, Replay(answers))
+                self.assertEqual(got['answer'], answer, got['facts'])
+                self.assertIn('extras.part01.rar, read from its article 1' if answer == 'no' else 'part24.rar, read from '
+                              'article 2', '\n'.join(got['facts'][-2:]))
+
     def test_an_article_too_short_to_hold_a_signature_cannot_tell(self):
         answers = self.answers()
         answers['start'][self.PART24] = [{'code': 222, 'begin': 716801, 'head': '5261'}]
@@ -276,6 +311,9 @@ class RarVolumeStartUnsignedTest(unittest.TestCase):
         ev.live['clues'].pop('rar-volume-start-unsigned')
         got = clues.run('rar-volume-start-unsigned', ev, {'release': NOGRP})
         self.assertEqual(got['answer'], "can't tell", got['facts'])
+        self.assertIn('not among the live Clues asked after this check', got['facts'][0])
+        ev.live.clear()
+        got = clues.run('rar-volume-start-unsigned', ev, {'release': NOGRP})
         self.assertIn('the live Clues did not run after this check', got['facts'][0])
 
 
@@ -296,7 +334,9 @@ class RarVolumeStartUnlistedTest(unittest.TestCase):
     def test_the_volume_listed_without_its_start_and_the_files_left_out_are_given(self):
         got = self.ask()
         self.assertEqual(got['answer'], 'yes', got['facts'])
-        self.assertEqual(got['facts'][-5:], [
+        self.assertTrue(any(f.startswith('asked live at 2026-12-1') for f in got['facts']), got['facts'])
+        self.assertEqual(len(got['facts']), len(set(got['facts'])), got['facts'])
+        self.assertEqual([f for f in got['facts'] if not f.startswith(('asked live', 'BODY'))][-5:], [
             '1 of the 24 RAR volumes the NZB lists lacks its article 1:',
             '2198a6ba41f3ef3f27ecdd873ca27899.part24.rar: listed from article 2, 5 of its 293 articles',
             'the NZB lists 25 files of the 51 its subjects number',

@@ -1155,7 +1155,8 @@ NO_SIGNATURE = 'rardecode: RAR signature not found'
 RAR_VOLUME = re.compile(r'\.(?:part(\d+)\.rar|rar|r(\d{2,3}))$', re.I)
 ARTICLES = re.compile(r'\((\d+)/(\d+)\)\s*$')  # a subject's yEnc counter: (1/293), the file's article count
 RAR_SIGNATURES = ('526172211a070100', '526172211a0700')  # RAR5's 'Rar!\x1a\x07\x01\x00', RAR4's 'Rar!\x1a\x07\x00'
-FAILED_SET = re.compile(r'failed to iterate RAR archive \\?"([^"\\]+)\\?"')  # the set's first file, as AltMount names it
+# The set's first file, as AltMount names it, right before its own error: one line can join the errors of several sets.
+UNSIGNED_SET = re.compile(r'failed to iterate RAR archive \\?"([^"\\]+)\\?": ' + re.escape(NO_SIGNATURE))
 Volume = collections.namedtuple('Volume', 'order name first listed articles mid')
 
 
@@ -1203,8 +1204,10 @@ def _signature_stop(evidence, failure):
     body = evidence.nzb(release)
     if body is None:
         return CANT, facts + [f'no NZB of {release} was kept, so its volumes are unknown'], None
-    named = FAILED_SET.search(facts[0])
-    volumes = _rar_volumes(body, _set_name(named.group(1)) if named else None)
+    named = UNSIGNED_SET.search(facts[0])
+    if named is None:
+        return CANT, facts + ["AltMount's line does not say which RAR set had no signature"], None
+    volumes = _rar_volumes(body, _set_name(named.group(1)))
     if not volumes:
         return CANT, facts + [f'the NZB of {release} lists no volume of the RAR set AltMount stopped'], None
     return YES, facts, (volumes, body)
@@ -1228,7 +1231,8 @@ def rar_volume_start_unlisted(evidence, failure):
     if posted and posted > listed:
         facts.append(f'the NZB lists {listed} files of the {posted} its subjects number')
     failed, why = kept_live_answer(evidence, failure, 'rar-volume-start-unsigned')
-    return failed, facts + (why[-2:] if failed == YES else why[-1:])
+    given = {fact(f) for f in facts}  # both Clues open with AltMount's own line
+    return failed, facts + [f for f in why if f not in given]
 
 
 # --------------------------------------------------------------------------- live read-only Clues (#284)
@@ -1259,7 +1263,9 @@ def kept_live_answer(evidence, failure, name):
         return CANT, [f"the live Clues could not run after this check: {evidence.live['error']}"]
     kept = ((evidence.live.get('clues') or {}).get(name) or {}).get(release)
     if kept is None:
-        why = 'no NZB of it was kept' if evidence.nzb(release) is None else 'the live Clues did not run after this check'
+        why = ('no NZB of it was kept' if evidence.nzb(release) is None else
+               'it was not among the live Clues asked after this check' if evidence.live.get('clues') else
+               'the live Clues did not run after this check')
         return CANT, [f'{name} was not asked live for {release}: {why}']
     return kept['answer'], [f"asked live at {evidence.live.get('t')}"] + list(kept['facts'])
 
@@ -1389,8 +1395,9 @@ def rar_volume_start_unsigned(evidence, failure, usenet):
             return CANT, facts + [f'{v.name} article {v.first}: {len(head) // 2} bytes, too few to hold a RAR signature']
         if head.startswith(RAR_SIGNATURES):
             continue
-        if v.first <= 1:  # rardecode stopped at a volume the NZB lists whole: another cause (a self-extracting stub too)
-            return NO, facts + [f'{v.name}, read from its article 1: starts {head[:16]}, no RAR signature at its start, '
+        if v.first <= 1 or start['begin'] == 1:  # its start is listed, however the NZB numbers it: another cause (a
+            # self-extracting stub too)
+            return NO, facts + [f'{v.name}, read from its article {max(v.first, 1)}: starts {head[:16]}, no RAR signature at its start, '
                                 'and the NZB lists it whole']
         return YES, facts + [f"{v.name}, read from article {v.first} (byte {start['begin']} of the volume): starts "
                              f'{head[:16]}, no RAR signature',
