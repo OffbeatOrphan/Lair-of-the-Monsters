@@ -2,9 +2,9 @@
 
 Every builder of a Codename: Kaiju ticket, and every agent that repairs what a review found, starts from this page. The lead's own brief adds only what is special to the job (ticket, branch, base, worktree, report path, what is settled), and where the two differ, the lead's wins. A wrong line here is fixed here, never in a copy. `kf-agent` starts a builder with four tools (Bash, Read, Edit, Write); the lead adds `--full` for a job that needs the web, an MCP server or agents of its own.
 
-The lead is another session, that reads your pane and report.
+The lead, another session, reads your pane and report.
 
-**Read this page, your brief and your ticket** with its comments (`gh issue view <n> --json title,body,comments`; the owner's decisions are often there); for a spec's ticket, the spec's "Building it" too; and "The builder" in `docs/agents/power-test.md`, then your list: never change its tests. No other page of this repo is read through unless this one says so, whatever a skill says: search, then read the part you need.
+**Read this page, your brief and your ticket** with its comments (`gh issue view <n> --json title,body,comments`; the owner's decisions are often there); for a spec's ticket, the spec's "Building it" too; and "The builder" in `docs/agents/power-test.md`, then your list; never change its tests. No other page of this repo is read through unless this one says so, whatever a skill says: search, then read the part you need.
 
 ## Look up when you need it
 
