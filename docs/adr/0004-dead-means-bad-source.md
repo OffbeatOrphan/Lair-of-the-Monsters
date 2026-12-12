@@ -60,6 +60,6 @@ A hole is a number missing between 1 and the highest one the NZB lists for that 
 - the archives of an NZB that also has a loose video, however small: the check then looks at the loose video only;
 - a loose video beside archives or other files half its size or more, and an archive set beside such files: the video can be in those (par2 files are not counted).
 
-A season pack in one RAR set is dead for every episode: the NZB does not say which volumes hold which.
+A season pack in one RAR set with a hole is dead for every episode, also those that lie in whole volumes and would have played: the NZB does not say which volumes hold which. The owner decided on 2026-12-11 to keep it so for now, and to look at it again for the next Version.
 
 Of the 196 different NZBs kept from past checks, the rule fails one, NOGRP's.
