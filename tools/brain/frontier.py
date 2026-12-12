@@ -27,6 +27,7 @@ import sys
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # python3 -I leaves it off sys.path
+import brainreport as br  # noqa: E402
 import caselog  # noqa: E402
 import kf_state  # noqa: E402
 from board_quest import milestone_name  # noqa: E402
@@ -151,13 +152,13 @@ def paused_cases(cases, issues):
     out, yesterday = [], kf_state.iso(time.time() - 86400)
     for cid, log in caselog.logs(cases).items():
         last = (sorted(log['attempts'], key=lambda a: a.get('t') or '') or [{}])[-1]  # a merge puts older ones after newer
-        held = any(i.rsplit('-', 1)[-1] in text for i in (cid, *caselog.merged_ids(log))) or any('#' + t['ref'].rstrip('/').rsplit('/', 1)[-1].lstrip('#') in refs
-                                                     for t in log['tickets'])
+        held = any(i.rsplit('-', 1)[-1] in text for i in (cid, *caselog.merged_ids(log))) or \
+            any('#' + t['ref'].rstrip('/').rsplit('/', 1)[-1].lstrip('#') in refs for t in log['tickets'])
         if caselog.written_up(log) or held or last.get('by') != 'agent' and last.get('t', '') > yesterday:
             continue
         then = (last.get('next') or {}).get('do')
-        left = len(caselog._left(log)) if log['conclusions'] else 0
-        out.append(f"{cid} (" + (f'next: {then}' if then else f"{left} failure{'s' if left > 1 else ''} under no cause" if left else
+        left = len(caselog.under_no_cause(log)) if log['conclusions'] else 0
+        out.append(f"{cid} (" + (f'next: {then}' if then else f"{br.plural(left, 'failure')} under no cause" if left else
                                  'concluded, not written up' if log['conclusions'] else 'no next step written') + ')')
     return out
 

@@ -374,6 +374,11 @@ def _join(log, case_dir, folder, ev, failure, rules, library=None, diagnosed=Non
     return line
 
 
+def _pass_text(causes):
+    """`the recipes of causes 1 and 2 both pass on`."""
+    return f"the recipes of causes {_and([str(c['n']) for c in causes])} {'both' if len(causes) == 2 else 'all'} pass on"
+
+
 def _cause_of(log, case_dir, n, library=None):
     """The concluded cause a new occurrence is under: the one whose recipe passes on it. (cause, None), or (None, why it
     is under none: what the recipes said). A recipe that can't tell puts it under nothing, the log's only cause too
@@ -392,8 +397,7 @@ def _cause_of(log, case_dir, n, library=None):
     if len(passing) == 1:
         return passing[0], None
     if passing:
-        return None, (f"the recipes of causes {_and([str(c['n']) for c in passing])} "
-                      f"{'both' if len(passing) == 2 else 'all'} pass on it")
+        return None, f'{_pass_text(passing)} it'
     if len(log['conclusions']) == 1:
         return None, f'the recipe could not tell on it ({cant_tell[0]})' if cant_tell else f'the recipe says no on it ({why[0]})'
     return None, f"no cause's recipe passes on it ({'; '.join(why)})"
@@ -499,7 +503,7 @@ def _under(log):
     return {n: c['n'] for c in log['conclusions'] for n in c['occurrences']}
 
 
-def _left(log):
+def under_no_cause(log):
     """The occurrences under no concluded cause yet."""
     under = _under(log)
     return [o['n'] for o in log['occurrences'] if o['n'] not in under]
@@ -507,7 +511,7 @@ def _left(log):
 
 def _status(log):
     """open while an occurrence is under no cause; else proved when every cause is, probable otherwise."""
-    if not log['conclusions'] or _left(log):
+    if not log['conclusions'] or under_no_cause(log):
         return OPEN
     return 'proved' if all(c['result'] == 'proved' for c in log['conclusions']) else 'probable'
 
@@ -791,7 +795,7 @@ def _under_no_cause_text(ns):
 def _cause_name(log, c):
     """`cause n`, how a cause is named wherever the log speaks of it; empty when it is the log's only cause and every
     occurrence is under it, the shape of a log before #471, which speaks as it did then."""
-    return '' if len(log['conclusions']) == 1 and not _left(log) else f"cause {c['n']}"
+    return '' if len(log['conclusions']) == 1 and not under_no_cause(log) else f"cause {c['n']}"
 
 
 def _covers(log, write):
@@ -871,7 +875,7 @@ def conclude(log, case_dir, write, library=None):
     log['conclusions'].append(c)
     log['status'] = _status(log)
     said = f"{result} (the recipe passed on {_occurrences_text(passed)}" + ('' if result == 'proved' else '; not repeated at will') + ')'
-    name, left = _cause_name(log, c), _left(log)
+    name, left = _cause_name(log, c), under_no_cause(log)
     if not name:
         return f'concluded: {said}'
     return f'concluded {name}: {said}; ' + \
@@ -940,9 +944,10 @@ def _take_out(log, case_dir, library=None):
         keep = [n for n, answer, _ in said if answer == clues.YES]
         if not keep:
             none_left.append((c, out))
-        elif out:
+            continue
+        if out:
             took.append((c, out))
-            c['occurrences'], c['passed_on'], c['result'] = keep, keep, _result(log, keep)
+        c['occurrences'], c['passed_on'], c['result'] = keep, sorted(keep), _result(log, keep)
     log['status'] = _status(log)
     return took, none_left
 
@@ -957,27 +962,37 @@ def _took_text(took, word='took'):
                      f"; cause {c['n']} keeps {_ranges(c['occurrences'])}" for c, out in took)
 
 
-def _record(log, what, says, merged=None):
-    """One row of the log's history: what was done to the log itself (`judged` again, `merged`: the id of the other log)."""
+def _record(log, what, says, merged=None, numbers=None):
+    """One row of the log's history: what was done to the log itself (`judged` again, `merged`: the id of the other log
+    and its `numbers`, each with the one it has here)."""
     log.setdefault('history', [])
-    _note(log, 'history', dict({'log': merged} if merged else {}, what=what, says=says), 'code')
+    _note(log, 'history', dict({'log': merged, 'numbers': numbers} if merged else {}, what=what, says=says), 'code')
 
 
 def _judge(d, library=None):
     """(the log judged again, to save, or None; the line for it, as done and as a dry run says it, or None)."""
     log = load(d)
-    was = log['status']
+    before = copy.deepcopy(log)
     took, none_left = _take_out(log, d, library)
     if none_left:
         line = f'left as it is, for the lead to settle: {_none_left_text(none_left)}'
         return None, line, line
-    if not took:
+    if log == before:
         return None, None, None
-    now = log['status']
-    done = f'{_took_text(took)}; the log ' + (f'went from {was} to {now}' if now != was else f'stays {now}')
-    would = f"{_took_text(took, 'would take')}; the log " + (f'would go from {was} to {now}' if now != was else f'stays {now}')
+    asked = {r['occurrence'] for r in log['clue_runs'][len(before['clue_runs']):]}
+
+    def told(took_word, went):
+        said = [_took_text(took, took_word)] if took else []
+        for c, old in zip(log['conclusions'], before['conclusions']):
+            if new := [n for n in c['passed_on'] if n in asked or n not in old['passed_on']]:
+                said.append(f"cause {c['n']}'s recipe passes on {_ranges(new)}, not recorded before")
+            if c['result'] != old['result']:
+                said.append(f"cause {c['n']} {went} from {old['result']} to {c['result']}")
+        return '; '.join([*said, 'the log ' + (f"{went} from {before['status']} to {log['status']}" if log['status'] != before['status']
+                                               else f"stays {log['status']}")])
+    done = told('took', 'went')
     _record(log, 'judged', done)
-    return log, done, would
+    return log, done, told('would take', 'would go')
 
 
 def judge(cases, cid=None, dry_run=False, library=None):
@@ -1015,12 +1030,13 @@ def _map_text(word, at):
 
 
 def _combine(kept, kept_dir, other, other_dir):
-    """(a new log: `kept` with everything of `other` after it, numbered on; what was done, as text). The numbers `kept`
-    had stay. A failure both hold (the same evidence folder and release) is one occurrence. Every number of the other log
-    that points at something is changed with what it points at; the numbers in its words cannot be, so each of its rows
-    says where it was (`was`)."""
+    """A new log, `kept` with everything of `other` after it, numbered on; {what is numbered: {the other log's number: the
+    new one}}; the numbers of the failures both hold (the same evidence folder and release: one occurrence), each with what
+    it was (`how`) in the two. The numbers `kept` had stay. Every number of the other log that points at something is
+    changed with what it points at; the numbers in its words cannot be, so each of its rows says where it was (`was`), and
+    a hypothesis's result its own, as one written after the merge has the new numbers."""
     log, theirs = copy.deepcopy(kept), copy.deepcopy(other)
-    gone, said = theirs['id'], []
+    gone = theirs['id']
 
     def add(kind, row):
         was = {'log': gone, 'n': row['n']}
@@ -1030,7 +1046,7 @@ def _combine(kept, kept_dir, other, other_dir):
         return row['n']
 
     here = {(evidence_folder(kept_dir, o), o['release']): o for o in log['occurrences']}
-    at, both = {}, []
+    at, both = {}, {}
     for o in theirs['occurrences']:
         folder = evidence_folder(other_dir, o)
         mine = here.get((folder, o['release']))
@@ -1038,12 +1054,7 @@ def _combine(kept, kept_dir, other, other_dir):
             at[o['n']] = add('occurrences', dict(o, evidence=os.path.relpath(folder, kept_dir)))
             continue
         at[o['n']] = mine['n']
-        both.append(mine['n'])
-        if o['how'] != mine['how']:  # the log it opened saw it first, the other knew the failure already: it repeated it
-            if mine['n'] not in _under(kept):  # a cause keeps what it was proved by
-                mine['how'] = o['how'] if o['n'] in _under(other) else 'repeat'
-            said.append(f"occurrence {mine['n']} was a check's in one log and a repeat in the other: kept as a {mine['how']}")
-    said.insert(0, _map_text('occurrence', at) + (f" ({_ranges(both)} {'were' if len(both) > 1 else 'was'} in both logs)" if both else ''))
+        both[mine['n']] = (mine['how'], o['how'])
 
     def quotes(qs):
         return [dict(q, occurrence=at[q['occurrence']]) if q.get('occurrence') is not None else q for q in qs]
@@ -1058,9 +1069,8 @@ def _combine(kept, kept_dir, other, other_dir):
         h['quotes'] = quotes(h['quotes'])
         if h.get('result'):
             h['result']['quotes'] = quotes(h['result']['quotes'])
+            h['result'].setdefault('was', {'log': gone, 'n': h['n']})
         hypotheses[h['n']] = add('hypotheses', h)
-    if hypotheses:
-        said.append(_map_text('hypothesis', hypotheses))
     for r in theirs['clue_runs']:
         r['occurrence'] = at[r['occurrence']]
         had = [m for m in log['clue_runs'] if (m['clue'], m['occurrence']) == (r['clue'], r['occurrence'])]
@@ -1069,10 +1079,6 @@ def _combine(kept, kept_dir, other, other_dir):
         if had:  # two answers, or other facts, on the failure both hold: both stay
             r.setdefault('was', {'log': gone, 'n': None})
         log['clue_runs'].append(r)
-    for n in both:
-        for clue, answers in sorted(_answers(log, n).items()):
-            if len(answers) > 1:
-                said.append(f"{clue} has two answers on occurrence {n} ({' and '.join(answers)}): neither counts")
     for a in theirs['attempts']:
         a['occurrence'] = at.get(a['occurrence'])
         add('attempts', a)
@@ -1084,13 +1090,14 @@ def _combine(kept, kept_dir, other, other_dir):
         c.update(hypothesis=hypotheses[c['hypothesis']], quotes=quotes(c['quotes']),
                  occurrences=sorted(at[n] for n in c['occurrences']), passed_on=sorted(at[n] for n in c['passed_on']))
         causes[c['n']] = add('conclusions', c)
-    if causes:
-        said.append(_map_text('cause', causes))
     log['earlier'] = (log.get('earlier') or []) + [e for e in theirs.get('earlier') or [] if e not in (log.get('earlier') or [])]
     log.setdefault('history', [])
+    numbers = {'occurrence': at, 'hypothesis': hypotheses, 'cause': causes}
     for h in theirs.get('history') or []:
+        if h.get('numbers'):  # a log merged into the other one before: its numbers lead to the ones here
+            h['numbers'] = {word: [[old, numbers[word][n]] for old, n in pairs] for word, pairs in h['numbers'].items()}
         add('history', h)
-    return log, said
+    return log, numbers, both
 
 
 def _false_quotes(log, case_dir):
@@ -1108,47 +1115,78 @@ def _false_quotes(log, case_dir):
     return out
 
 
+def _numbers_text(numbers, both=()):
+    """The other log's numbers and the new ones, of everything that has a number its words may name."""
+    out = [_map_text(word, at) for word, at in numbers.items() if at]
+    out[0] += f" ({_ranges(both)} {'were' if len(both) > 1 else 'was'} in both logs)" if both else ''
+    return '; '.join(out)
+
+
 def _place(log, case_dir, library=None):
-    """After two logs are one, every cause's recipe judged on every occurrence: one under no cause goes under the only
-    cause whose recipe passes on it, as a new occurrence does (_cause_of). What it did, and what the recipes no longer
-    tell apart, as text."""
-    said, unsure, left = [], {}, _left(log)
+    """Two logs made one: every cause's recipe judged on every occurrence, each then under the only cause whose recipe
+    passes on it, as a new one is (_cause_of); under none when no recipe passes on it, or more than one. What came out of
+    a cause, {its number: [(occurrence, why)]}, and what it did and what the recipes no longer tell apart, as text."""
+    said, out, unsure = [], {}, {}
+    filed = {c['n']: list(c['occurrences']) for c in log['conclusions']}
+    for c in log['conclusions']:
+        c['occurrences'] = []
     for o in log['occurrences']:
-        n = o['n']
-        fits = [c for c in log['conclusions'] if _recipe_says_now(log, case_dir, c['recipe'], n, library)[0] == clues.YES]
+        n, says = o['n'], {c['n']: _recipe_says_now(log, case_dir, c['recipe'], o['n'], library) for c in log['conclusions']}
+        fits = [c for c in log['conclusions'] if says[c['n']][0] == clues.YES]
         if len(fits) > 1:
-            unsure.setdefault(_and([str(c['n']) for c in fits]), []).append(n)
-        elif fits and n in left:
-            [c] = fits
-            c['occurrences'] = c['passed_on'] = sorted([*c['occurrences'], n])
-            c['result'] = _result(log, c['passed_on'])
-            said.append(f"occurrence {n} goes under cause {c['n']}, whose recipe passes on it")
-    return said + [f'the recipes of causes {names} all pass on {_ranges(ns)}: they do not tell those causes apart'
-                   for names, ns in unsure.items()]
+            unsure.setdefault(_pass_text(fits), []).append(n)
+        elif fits:
+            fits[0]['occurrences'].append(n)
+            if not any(n in ns for ns in filed.values()):
+                said.append(f"occurrence {n} goes under cause {fits[0]['n']}, whose recipe passes on it")
+        for k, ns in filed.items():
+            if n in ns and [c['n'] for c in fits] != [k]:
+                out.setdefault(k, []).append((n, f'{_pass_text(fits)} it' if len(fits) > 1 else says[k][1]))
+    return out, said + [f'{text} {_ranges(ns)}: they do not tell those causes apart' for text, ns in unsure.items()]
 
 
 def _merge(kept_dir, kept, other_dir, other, library=None):
-    """The log two of one fingerprint make, every rule of a Case log checked on it, or Refused: nothing is written here."""
-    log, said = _combine(kept, kept_dir, other, other_dir)
-    took, none_left = _take_out(log, kept_dir, library)  # a can't tell filed before #870, or two answers that differ
-    if none_left:
-        raise Refused(f'{_none_left_text(none_left)}: settle that first')
-    under = {}
+    """The log two of one fingerprint make, every rule of a Case log checked on it, or Refused: nothing is written here.
+    Each log is judged again first, as `case judge` does it, so whether that ran before makes no difference."""
+    out, own = [], (copy.deepcopy(kept), copy.deepcopy(other))
+    for log, d in zip(own, (kept_dir, other_dir)):
+        took, none_left = _take_out(log, d, library)
+        if none_left:
+            raise Refused(f"{log['id']}: {_none_left_text(none_left)}: settle that first")
+        out.append({c['n']: rows for c, rows in took})
+    log, numbers, both = _combine(own[0], kept_dir, own[1], other_dir)
+    out = out[0] | {numbers['cause'][k]: [(numbers['occurrence'][n], why) for n, why in rows] for k, rows in out[1].items()}
+    filed = {c['n']: list(c['occurrences']) for c in log['conclusions']}
+    more, placed = _place(log, kept_dir, library)
+    numbered = f"the numbers are those the one log would have; of {other['id']}, {_numbers_text(numbers, both)}"
+    if none_left := [(c, more[c['n']]) for c in log['conclusions'] if len(more.get(c['n'], ())) == len(filed[c['n']])]:
+        raise Refused(f'{_none_left_text(none_left)}: settle that first ({numbered})')
+    said = [_numbers_text(numbers, both)]
+    for n, (mine, theirs) in both.items():
+        occ = next(o for o in log['occurrences'] if o['n'] == n)
+        if mine != theirs:  # the log it opened saw it first, the other knew the failure already: it repeated it
+            k = next((c['n'] for c in log['conclusions'] if n in c['occurrences'] and n in filed[c['n']]), None)
+            occ['how'] = 'repeat' if k is None else theirs if k in numbers['cause'].values() else mine  # what proved its cause
+            said.append(f"occurrence {n} was a check's in one log and a repeat in the other: kept as a {occ['how']}")
+        said += [f"{clue} has two answers on occurrence {n} ({' and '.join(answers)}): neither counts"
+                 for clue, answers in sorted(_answers(log, n).items()) if len(answers) > 1]
     for c in log['conclusions']:
-        for n in c['occurrences']:
-            if n in under:
-                raise Refused(f"occurrence {n} would be under cause {under[n]} and cause {c['n']}, one from each log: a "
-                              'failure has one cause')
-            under[n] = c['n']
-    if took:
-        said.append(_took_text(took))
-    said += _place(log, kept_dir, library)
+        was, c['passed_on'], c['result'] = c['result'], list(c['occurrences']), _result(log, c['occurrences'])
+        if rows := out.get(c['n'], []) + more.get(c['n'], []):
+            said.append(_took_text([(dict(c, occurrences=[n for n in c['occurrences'] if n in filed[c['n']]]), rows)]))
+        if c['result'] != was:
+            said.append(f"cause {c['n']} went from {was} to {c['result']}")
+    said += placed
+    said += [f"{h['log']}, merged into {other['id']} before: {_numbers_text({w: dict(ps) for w, ps in h['numbers'].items()})}"
+             for h in log['history'][len(kept.get('history') or []):] if h.get('numbers')]
     if false := _false_quotes(log, kept_dir):
-        raise Refused(f"{br.plural(len(false), 'row')} would quote what the evidence does not hold: " + '; '.join(false))
+        raise Refused(f"{br.plural(len(false), 'row')} would quote what the evidence does not hold: " + '; '.join(false) +
+                      f' ({numbered})')
     log['status'] = _status(log)
     was = f"{kept['status']} and {other['status']}"
     _record(log, 'merged', f"{other['id']} merged into this log: " + '; '.join(said) +
-            f"; the logs were {was}, this one is {log['status']}", other['id'])
+            f"; the logs were {was}, this one is {log['status']}", other['id'],
+            {word: sorted(map(list, at.items())) for word, at in numbers.items()})
     return log
 
 
@@ -1157,7 +1195,7 @@ def merge(cases, a, b, dry_run=False, library=None):
     both (_combine). The other's folder keeps its log as it was and points to the one kept. The line it says.
 
     Stopped at any point it loses nothing and run again it finishes: the other log is closed to writes first (MERGED),
-    then the kept one is saved whole, and only then is the other's case.json put away."""
+    then the kept one is saved whole, with its CASE.md, and only then is the other's case.json put away."""
     dirs = []
     for i in (a, b):
         d = os.path.join(cases, i)
@@ -1187,11 +1225,17 @@ def _merge_command(dirs, dry_run, library):
     (_, _, kept_id, kept_dir, kept, kept_to), (_, _, other_id, other_dir, other, to) = two
     if kept_to or to and to['into'] != kept_id:
         raise Merged(_merged_text(kept_dir, kept_to) if kept_to else _merged_text(other_dir, to))
+    cases = os.path.dirname(os.path.normpath(kept_dir))
+    for i in _ids(cases):
+        into = (_merged_into(os.path.join(cases, i)) or {}).get('into')
+        if i != other_id and into in (kept_id, other_id):  # else it would lead to a log that is gone, its failures in none
+            raise Refused(f'the merge of {i} into {into} stopped halfway: run `case merge {i} {into}` first')
     ours, theirs = (br.current_fingerprint(log['fingerprint']) for log in (kept, other))
     if ours != theirs:
         raise Refused(f'their fingerprints differ, so they are two failures: `{ours}` and `{theirs}`')
     if other_id in merged_ids(kept):
         if not dry_run:
+            save(kept_dir, kept)  # its CASE.md: the merge may have stopped before that was written
             _put_away(other_dir, to)
         return f'{kept_id}: holds {other_id} already; the merge that stopped halfway ' + \
             ('would be finished' if dry_run else 'is finished')
@@ -1233,11 +1277,20 @@ def _quote_line(log, q):
     return f"- {where}, {q.get('check') or occ['check']}: \"{q['text']}\""  # a quote from another check's folder names it
 
 
+def _old_numbers(row):
+    """Said after words of a merged log's row in a Casebook entry: the numbers in them are that log's, not the kept one's."""
+    return f" [numbers as in Case log `{row['was']['log']}`]" if row.get('was') else ''
+
+
+NUMBERED = re.compile(r'\b(occurrence|hypothes[ie]s|cause|observation|attempt)s? \d', re.I)  # a title that names one
+
+
 def entry_text(log, entry_id, c=None):
     """The Casebook entry one concluded cause of a Case log is written up as (tools/brain/casebook/README.md); `c` its
     conclusion (default the log's only one)."""
     c = c or log['conclusions'][0]
     occs = {o['n']: o for o in log['occurrences']}
+    title = c['title'] + (_old_numbers(c) if NUMBERED.search(c['title']) else '')
     seen = []
     for n in c['passed_on']:
         o = occs[n]
@@ -1245,7 +1298,7 @@ def entry_text(log, entry_id, c=None):
         seen += [f"  - check: {_value(o['check'])}", f"    title: {_value(o['label'])}", f'    play: {_value(play)}',
                  f"    date: {o['date']}", f"    rules: {o['rules']}"]
     rules = occs[c['passed_on'][0]]['rules']
-    front = ['---', f'id: {entry_id}', f"title: {_value(c['title'])}", f"kind: {log['kind']}", f"step: {c['step']}",
+    front = ['---', f'id: {entry_id}', f"title: {_value(title)}", f"kind: {log['kind']}", f"step: {c['step']}",
              f"whose: {c['whose']}", 'status: open', 'match:', f'  - rules: {rules}', f'    sign: {_value(_sign(log))}',
              'confirm:'] + [f"  - clue: {r['clue']}\n    answer: {r['answer']}" for r in c['recipe']] + \
         ['fix: none yet', 'seen:' if seen else 'seen: []'] + seen + ['---']
@@ -1260,7 +1313,7 @@ def entry_text(log, entry_id, c=None):
     others = [o for o in log['conclusions'] if o['n'] != c['n']]
     siblings = [] if not others else [
         f"Its Case log holds {br.plural(len(others), 'other cause')} under the same fingerprint, each told apart by its "
-        'own recipe: ' + '; '.join(f"{o['title'].rstrip('.')} ({_occurrences_text(o['occurrences'])}" +
+        'own recipe: ' + '; '.join(f"{o['title'].rstrip('.')}{_old_numbers(o)} ({_occurrences_text(o['occurrences'])}" +
                                    (f", Casebook entry `{o['entry']}`" if o.get('entry') else '') + ')' for o in others) + '.']
     proof = (f"Proved: it was repeated at will ({', '.join(occs[n]['check'] for n in c['passed_on'] if occs[n]['how'] == 'repeat')})."
              if c['result'] == 'proved' else
@@ -1270,18 +1323,20 @@ def entry_text(log, entry_id, c=None):
     def on_own(quotes):  # quotes naming no occurrence, or one of this cause's
         named = {q.get('occurrence') for q in quotes} - {None}
         return not named or bool(named & own)
-    ruled = [f"- {h['says']}: refuted ({h['result']['says']}; Case log `{log['id']}`, hypothesis {h['n']})."
+    ruled = [f"- {h['says']}{_old_numbers(h)}: refuted ({h['result']['says']}{_old_numbers(h['result'])}; Case log `{log['id']}`, hypothesis {h['n']})."
              for h in log['hypotheses'] if h['status'] == 'refuted' and on_own(h['quotes'] + h['result']['quotes'])]
-    ruled += [f"- {o['says']} (Case log `{log['id']}`)." for o in log['observations']
+    ruled += [f"- {o['says']}{_old_numbers(o)} (Case log `{log['id']}`)." for o in log['observations']
               if o['by'] == 'code' and ': ruled out:' in o['says'] and o['occurrence'] in own | {None}]
     name = _cause_name(log, c)
     body = [
-        '', '## What the viewer saw', '', c['saw'], '',
+        '', '## What the viewer saw', '', c['saw'] + _old_numbers(c), '',
         '## Signs', '', f"The fingerprint: `{log['fingerprint']}`", ''] + quotes + [
-        '', '## Cause', '', c['cause'], '',
+        '', '## Cause', '', c['cause'] + _old_numbers(c), '',
         '## How it was proved', '', f'The confirming test is a recipe of Clues: {recipe}. It passed on {checks}. {proof}',
         f"Written up from Case log `{log['id']}` (the notes repo, `diagnosis/cases/{log['id']}/`)" +
-        (f', {name}.' if name else '.')] + siblings + ['',
+        (f', {name}.' if name else '.')] + [
+        f"Written up from Case log `{i}` too, merged into that one: the History of `{log['id']}` has its numbers and the new "
+        'ones.' for i in merged_ids(log)] + siblings + ['',
         '## Ruled out', ''] + (ruled or ['Nothing tested and rejected yet.']) + [
         '', '## Fix', '', 'None yet.' if c['whose'] == 'KaijuFlow' else
         f"None yet. A cause that is {c['whose']}'s gets a workaround, no ticket.", '',
@@ -1309,7 +1364,7 @@ def _cause_to_write(log, cid, cause):
             raise Refused(f'{cid} has no cause {cause}' + (f" (its causes: {', '.join(str(c['n']) for c in cs)})" if cs else ''))
     elif not cs:
         raise Refused(f"{cid} is not concluded yet ({log['status']})")
-    elif left := _left(log):
+    elif left := under_no_cause(log):
         raise Refused(f"{cid} is not concluded yet ({log['status']}): {_under_no_cause_text(left)} "
                       '(--cause <n> writes up one cause alone)')
     elif len(cs) > 1:
@@ -1505,7 +1560,7 @@ def render(log):
              'never edit this file, use `diagnosis.py case`.', '']
     if merged_ids(log):
         lines += [f"Merged into this log: {', '.join(f'`{i}`' for i in merged_ids(log))} (History, below, has its old numbers "
-                  'and the new ones). A row of its own says "was ... of" it: the numbers in that row\'s words are the old ones.', '']
+                  'and the new ones). Words followed by `[was <n> of <log>]` came from that log, and so do the numbers in them.', '']
     lines += ['## Occurrences', '']
     for o in log['occurrences']:
         lines.append(f"{o['n']}. {o['date']}, {o['check']}, {o['label']}" + (f": {o['release']}" if o['release'] else '') +
@@ -1517,9 +1572,12 @@ def render(log):
         for item in log[key]:
             head = f"{item['n']}. ({item['by']}) {item['says']}"
             if key == 'hypotheses':
-                head += f" *Refuted if:* {item['refuted_if']} *Now:* {item['status']}" + \
-                    (f" ({item['result']['says']})" if item.get('result') else '')
-            lines.append(head + _was_md(item))
+                head += f" *Refuted if:* {item['refuted_if']}"
+            head += _was_md(item)
+            if key == 'hypotheses':
+                head += f" *Now:* {item['status']}" + \
+                    (f" ({item['result']['says']}){_was_md(item['result'])}" if item.get('result') else '')
+            lines.append(head)
             lines += [_quote_md(q) for q in item.get('quotes') or []]
     lines += ['', '## Clues run', '']
     answers = {o['n']: _answers(log, o['n']) for o in log['occurrences']}
@@ -1548,8 +1606,10 @@ def render(log):
                       f"**{c['result']}**: {c['title']} ({c['whose']}, step {c['step']}). {c['cause']}{_was_md(c)}", '',
                       'Recipe: ' + ', '.join(f"{r['clue']} = {r['answer']}" for r in c['recipe']) +
                       (f". Casebook entry `{c['entry']}`." if c.get('entry') else '')]
-        if left := _left(log):
+        if left := under_no_cause(log):
             lines += ['', f'Under no cause yet: {_occurrences_text(left)}.']
     if log.get('history'):
-        lines += ['', '## History', ''] + [f"{h['n']}. {h['t']}: {h['what']}: {h['says']}.{_was_md(h)}" for h in log['history']]
+        lines += ['', '## History', ''] + [
+            f"{h['n']}. {h['t']}: {h['what']}" + (f", told in the numbers of `{h['was']['log']}`" if h.get('was') else '') +
+            f": {h['says']}.{_was_md(h)}" for h in log['history']]
     return '\n'.join(lines) + '\n'
