@@ -411,6 +411,10 @@ class ActivityFromRecords(unittest.TestCase):
                 (kw.MISSING, "GitHub's board-801 is at 1234567, not abc1234", 'its work is not all on GitHub'),
                 (kw.MISSING, 'not committed: a.py, b.py and 3 more', 'some of its work is not committed'),
                 (kw.MISSING, 'no recorded run of npm run check on 9ba6120', 'its tests have not passed on its last commit'),
+                (kw.MISSING, 'its tests failed on GitHub on 9ba6120: Small tests', 'its tests failed on GitHub'),
+                (kw.MISSING, 'no pull request to main has 9ba6120, so GitHub does not test it: open a draft one', 'GitHub is not testing its last commit'),
+                (kw.MISSING, 'PR #77 clashes with main, so GitHub does not test 9ba6120: merge main in and push', 'GitHub is not testing its last commit'),
+                (kw.MISSING, 'PR #77 is at c0ffee1 on GitHub, not 9ba6120 (just pushed? look again in a moment)', 'GitHub is not testing its last commit'),
                 (kw.MISSING, 'its brief does not say how to end, so I cannot tell whether it had work to commit (--review: it had '
                              'none)', 'the board cannot tell if all its work is done'),
                 (kw.MISSING, 'its report does not end with a DONE line (`DONE <name>`)', 'its report is not finished'),
@@ -531,6 +535,13 @@ class CheckerTest(unittest.TestCase):
         self.write('DONE x def5678', 2)
         check(self.AGENT, self.report)
         self.assertEqual(len(self.asked), 3)
+
+    def test_finished_work_github_still_tests_is_asked_about_again(self):
+        self.answers = [(kw.FINISHED, [f'x abc1234 is on GitHub, and {kw.STILL_TESTED}']), (kw.MISSING, ['its tests failed on GitHub on abc1234: Small tests'])]
+        check = self.checker(wait=True)
+        self.assertEqual(check(self.AGENT, self.report)[0], kw.FINISHED)
+        self.now += 121
+        self.assertEqual(check(self.AGENT, self.report)[0], kw.MISSING)
 
     def test_a_new_turn_is_asked_about_again(self):
         self.answers = [(kw.FINISHED, ['pushed'])]

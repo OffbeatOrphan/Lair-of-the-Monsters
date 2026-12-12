@@ -72,10 +72,10 @@ class GitError(Exception):
     pass
 
 
-def gh(args):
-    """stdout of `gh <args>`; GhError with gh's message when it fails."""
+def gh(args, cwd=None):
+    """stdout of `gh <args>`, run in the folder `cwd`; GhError with gh's message when it fails."""
     try:
-        done = subprocess.run(['gh', *args], capture_output=True, text=True, timeout=60)
+        done = subprocess.run(['gh', *args], cwd=cwd, capture_output=True, text=True, timeout=60)
     except (OSError, subprocess.TimeoutExpired) as e:
         raise GhError(str(e)) from e
     if done.returncode:

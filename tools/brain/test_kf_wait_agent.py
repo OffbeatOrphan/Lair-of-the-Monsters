@@ -28,6 +28,26 @@ elif sys.argv[1:3] == ['agent', 'get']:
     print('{"error":{"code":"agent_not_found","message":"agent target not found"}}')
     sys.exit(1)
 '''
+# gh as 2.106 answered for PR #880 on 2026-12-11: `gh api` a repo, a commit's check runs, main's lock; `gh pr list`.
+GH = '''#!/usr/bin/env python3
+import json, os, sys
+say, args = json.load(open(os.path.join(os.environ['HOME'], 'github.json'))), sys.argv[1:]
+if say is None:
+    sys.exit('error connecting to api.github.com')
+if args[:2] == ['pr', 'list']:
+    assert args[args.index('--base') + 1] == 'main' and args[args.index('--state') + 1] == 'open', args
+    print(json.dumps([p for p in say['prs'] if p['headRefName'] == args[args.index('--head') + 1]]))
+elif args[1].endswith('/protection/required_status_checks'):
+    print(json.dumps({'contexts': say['lock']}))
+elif '/check-runs' in args[1]:
+    runs = say['checks'].get(args[1].split('/commits/')[1].split('/')[0], [])
+    if runs == 'refused':
+        sys.exit('gh: Resource not accessible by personal access token (HTTP 403)')
+    print(json.dumps({'total_count': len(runs), 'check_runs': runs}))
+else:
+    print(json.dumps({'full_name': 'Owner/Den', 'private': say['private']}))
+'''
+LOCK = ['Small tests', 'A4 test', 'Big app test (1 of 4)']
 SYSTEMD_RUN = '''#!/usr/bin/env bash
 while [ "$1" != bash ]; do shift; done
 exec "$@"
@@ -46,12 +66,17 @@ class Case(unittest.TestCase):
         self.env.pop('CLAUDE_CODE_SESSION_ID', None)
         self.env.pop('KF_RUN_LABEL', None)
         self.env['KF_REMOTE'] = '0'  # kf-suite-lock runs here only: never on this computer's own test machine
-        for name, text in (('herdr', HERDR), ('systemd-run', SYSTEMD_RUN), ('journalctl', '#!/bin/sh\n')):
+        for name, text in (('herdr', HERDR), ('gh', GH), ('systemd-run', SYSTEMD_RUN), ('journalctl', '#!/bin/sh\n')):
             os.chmod(self.write(f'bin/{name}', text), 0o755)
         self.notes = f'{self.home}/kaijuflow-notes'
         self.report = f'{self.notes}/fix-812/report.md'
         self.wt = f'{self.home}/code/wt-812'
         self.agent('idle')
+        self.github(private=True)  # GitHub runs no tests: the recorded runs count
+
+    def github(self, private=False, checks=None, prs=()):
+        """What GitHub says: whether the repo is private, {commit: its check runs} and the open pull requests to main."""
+        self.write('github.json', json.dumps({'private': private, 'lock': LOCK, 'checks': checks or {}, 'prs': list(prs)}))
 
     def write(self, path, text, ago=0):
         path = os.path.join(self.home, path)
@@ -106,8 +131,8 @@ class Case(unittest.TestCase):
         time.sleep(0.5)
 
 
-class Builder(Case):
-    """A builder's DONE counts only when git and the recorded test runs say so too."""
+class WorkCase(Case):
+    """A builder's branch, worktree and pushed commit, and its report."""
 
     def setUp(self):
         super().setUp()
@@ -140,18 +165,22 @@ class Builder(Case):
         self.ran('npm run check')
         self.ran('npm run test:a4')
 
+    def missing(self, *words):
+        self.assertEqual(self.wait(), MISSING, self.out)
+        self.assertTrue(self.out.startswith('SAYS FINISHED, BUT SOMETHING IS MISSING: fix-812'), self.out)
+        for w in words:
+            self.assertIn(w, self.out)
+
+
+class Builder(WorkCase):
+    """A builder's DONE counts only when git and the recorded test runs say so too."""
+
     def test_pushed_clean_and_tested_is_finished_and_checked(self):
         self.green()
         self.done()
         self.assertEqual(self.wait(), FINISHED, self.out)
         self.assertTrue(self.out.startswith('FINISHED AND CHECKED: fix-812'), self.out)
         self.assertIn('Built it.', self.out)  # the report follows, as before
-
-    def missing(self, *words):
-        self.assertEqual(self.wait(), MISSING, self.out)
-        self.assertTrue(self.out.startswith('SAYS FINISHED, BUT SOMETHING IS MISSING: fix-812'), self.out)
-        for w in words:
-            self.assertIn(w, self.out)
 
     def test_a_commit_not_pushed(self):
         self.commit(push=False)
@@ -479,6 +508,120 @@ class Builder(Case):
             self.assertEqual([line.split('\t')[1] for line in f], ['suite.lock', 'suite.lock', 'read', 'read'])
         self.done()
         self.assertEqual(self.wait(), FINISHED, self.out)
+
+
+class GitHubTests(WorkCase):
+    """While the repo is public, GitHub's tests on the commit count, not the runs recorded here (#878)."""
+
+    def setUp(self):
+        super().setUp()
+        self.done()
+        self.says()
+
+    def says(self, *outcomes, pr=True, on=None, pr_at=None, mergeable='MERGEABLE'):
+        """GitHub's check runs on the commit, (name, conclusion or None while it runs) each, the later ones started later, and
+        the branch's open pull request to main."""
+        checks = [{'id': i, 'name': name, 'status': 'completed' if end else 'in_progress', 'conclusion': end,
+                   'started_at': f'2026-12-12T01:{i:02}:00Z'} for i, (name, end) in enumerate(outcomes)]
+        self.github(checks={on or self.sha: checks}, prs=[{'number': 77, 'headRefName': 'fix-812', 'headRefOid': pr_at or self.sha,
+                                                           'mergeable': mergeable}] if pr else [])
+
+    GREEN = [(name, 'success') for name in LOCK]
+
+    def test_passed_on_github_with_no_run_here_is_finished(self):
+        self.says(*self.GREEN)
+        self.assertEqual(self.wait(), FINISHED, self.out)
+        self.assertIn('its tests passed on it', self.out)
+
+    def test_a_failed_test_on_github_is_missing_whatever_passed_here(self):
+        self.green()
+        for rest in ('success', None):  # said as soon as one fails
+            with self.subTest(rest):
+                self.says(('Small tests', 'failure'), ('A4 test', 'success'), ('Big app test (1 of 4)', rest))
+                self.missing(f'its tests failed on GitHub on {self.sha[:7]}: Small tests')
+
+    def test_tests_still_running_are_fine_and_said(self):
+        for outcomes in ([('Small tests', None), ('A4 test', 'success'), ('Big app test (1 of 4)', 'success')], self.GREEN[:2], []):
+            with self.subTest(outcomes):
+                self.says(*outcomes)
+                self.assertEqual(self.wait(), FINISHED, self.out)
+                self.assertIn("GitHub's tests still run on it", self.out)
+                self.assertNotIn('tests passed', self.out)
+
+    def test_no_pull_request_to_test_it(self):
+        self.green()
+        self.says(pr=False)
+        self.missing(f'no pull request to main has {self.sha[:7]}', 'gh pr create --draft --base main')
+        self.says(*self.GREEN[:1], pr=False)  # one run started by hand: the others never come
+        self.missing('no pull request to main has')
+
+    def test_a_pull_request_closed_once_its_tests_passed(self):
+        """A spec's ticket: its draft pull request to main is closed when the ticket is in the integration branch."""
+        self.says(*self.GREEN, pr=False)
+        self.assertEqual(self.wait(), FINISHED, self.out)
+
+    def test_merged_into_an_integration_branch_while_its_tests_run(self):
+        self.git('push', '-q', 'origin', 'fix-812:main')
+        self.commit()
+        self.done()
+        self.git('switch', '-q', '-c', 'lamps-800', 'origin/main')
+        self.git('merge', '-q', '--no-ff', '-m', 'Merge fix-812', 'fix-812')
+        self.git('push', '-q', 'origin', 'lamps-800', ':fix-812')
+        self.git('switch', '-q', 'fix-812')
+        self.says(*self.GREEN[1:], ('Small tests', None))
+        self.assertEqual(self.wait(), FINISHED, self.out)
+        self.assertIn(f"fix-812 {self.sha[:7]} is merged; GitHub's tests still run on it (2 of 3 passed, none failed)", self.out)
+        self.says(('Small tests', 'failure'))
+        self.missing('its tests failed on GitHub')
+
+    def test_a_pull_request_at_another_commit(self):
+        self.says(pr_at='c0ffee1' + '0' * 33)
+        self.missing(f'PR #77 is at c0ffee1 on GitHub, not {self.sha[:7]}')
+
+    def test_a_pull_request_that_clashes_gets_no_tests(self):
+        self.says(mergeable='CONFLICTING')
+        self.missing('PR #77 clashes with main')
+        self.says(*self.GREEN, mergeable='CONFLICTING')  # main moved after its tests
+        self.assertEqual(self.wait(), FINISHED, self.out)
+
+    def test_a_test_run_again_counts_by_its_last_run(self):
+        self.says(('Small tests', 'failure'), *self.GREEN)
+        self.assertEqual(self.wait(), FINISHED, self.out)
+        self.says(*self.GREEN, ('Small tests', 'cancelled'))
+        self.missing('its tests failed on GitHub')
+
+    def test_github_silent_or_refusing_is_not_a_pass(self):
+        self.green()
+        self.write('github.json', 'null')
+        self.missing('could not ask GitHub')
+        self.github(checks={self.sha: 'refused'})
+        self.missing('could not ask GitHub', 'Resource not accessible')
+
+    def test_private_again_is_asked_each_time(self):
+        """The guard's remembered answer is hours old: a commit is never judged by it."""
+        self.write('.local/share/kf-run/repo-private.json', json.dumps({'repo': 'owner/den', 'private': True, 'asked': time.time()}))
+        self.green()
+        self.says(('Small tests', 'failure'))
+        self.missing('its tests failed on GitHub')
+
+    def test_a_red_run_here_is_githubs_to_judge(self):
+        self.ran('npm run test:integration -- ui-setup', code=1)
+        self.says(*self.GREEN)
+        self.assertEqual(self.wait(), FINISHED, self.out)
+
+    def check(self):
+        done = subprocess.run([f'{HERE}/kf-wait-agent', '--check'], env=self.env, cwd=self.wt, capture_output=True, text=True, timeout=15)
+        return done.returncode, done.stdout
+
+    def test_check_gives_a_builder_the_done_line_while_github_tests(self):
+        self.says(('Small tests', None))
+        code, out = self.check()
+        self.assertEqual((code, out.splitlines()[-1]), (FINISHED, f'DONE fix-812 {self.sha}'), out)
+        self.assertIn("GitHub's tests still run on it", out)
+        self.says(('Small tests', 'failure'))
+        code, out = self.check()
+        self.assertEqual(code, MISSING, out)
+        self.assertNotIn('DONE fix-812', out)
 
 
 class Review(Case):

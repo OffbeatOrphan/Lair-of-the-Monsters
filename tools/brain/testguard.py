@@ -49,20 +49,20 @@ FRESH = 3 * 3600  # an answer this new is not asked again
 HELD = 24 * 3600  # one this old still counts when GitHub does not answer
 
 
-def private():
+def private(now=False):
     """Whether the repo (the one this file is in) is private: True, False, or None when nobody can tell. An answer is kept in
-    REMEMBERED, so a full run does not ask GitHub each time."""
+    REMEMBERED, so a full run does not ask GitHub each time. `now`: only what GitHub says now counts (kf_wait_agent.py)."""
     repo = mainguard.remote(mainguard.HERE)
     if not repo:
         return None
     kept, age = remembered(repo)
-    if age is not None and age < FRESH:
+    if age is not None and age < FRESH and not now:
         return kept
     name, is_private = mainguard.Main().github(repo)
     if name:
         remember(repo, is_private)
         return is_private
-    return kept if age is not None and age < HELD else None
+    return kept if age is not None and age < HELD and not now else None
 
 
 def remembered(repo):
