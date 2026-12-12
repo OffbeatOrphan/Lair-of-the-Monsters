@@ -1342,7 +1342,8 @@ def version_problems(number, io, seen=None):
     state, v = io.version_file(number)
     if state == 'no-release':
         return [f'GitHub has no Release of Version {number} (tag {tag}), draft or published: check the number; a '
-                "Version's draft Release is made when the owner tags it."]
+                "Version's draft Release is made when the owner tags it. A draft shows only with the owner's key (`ck-owner`; "
+                'DEVELOPING.md, "How a Version is made", step 3).']
     if state == 'gh':
         return [f"GitHub could not be asked for Version {number}'s Release (gh: {v}): check that gh is logged in "
                 '(gh auth status) and that the network is up.']

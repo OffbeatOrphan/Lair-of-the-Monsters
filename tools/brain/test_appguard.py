@@ -392,10 +392,13 @@ class OwnersKeyTest(AppGuardCase):
     agents' key cannot write there, so only the owner types it, with `!` before it."""
     CK = 'ck-owner git -C ~/code/Codename-Kaiju push origin main'
 
-    def test_the_owner_is_handed_the_push_through_their_key(self):
+    def test_the_owner_is_handed_the_way_in_through_their_key(self):
+        """Main takes only a commit whose six tests passed, so the first push goes to a branch, never straight to main."""
         for said in (appguard.REFUSE_OWNER, appguard.ONE_WAY, self.judge(DO, self.app)):
             with self.subTest(said):
-                self.assertIn(f'`! {self.CK}`', said)
+                self.assertIn(f'`! {self.CK}:version-X.Y.Z`', said)
+                self.assertNotIn(f'{self.CK}`', said)
+                self.assertIn('"The way in"', said)
 
     def test_an_agent_never_runs_it_in_any_form(self):
         ck, full = self.CK, os.path.expanduser('~/.local/bin/ck-owner')

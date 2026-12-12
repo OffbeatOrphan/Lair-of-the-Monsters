@@ -146,8 +146,9 @@ class VersionPreflightTest(unittest.TestCase):
     def test_a_number_with_no_release_is_refused(self):
         world = VersionWorld(self.cfg, github=FakeGitHub({}))
         self.assert_refused(world, f'GitHub has no Release of Version {NUMBER} (tag {TAG}), draft or published',
-                            'check the number')
+                            'check the number', "A draft shows only with the owner's key")
         self.assertEqual([c for c in world.commands if c[0] == 'docker'], [])
+
     def test_a_release_with_no_version_file_is_refused(self):
         for draft, said in ((True, 'draft'), (False, 'published')):
             with self.subTest(said):

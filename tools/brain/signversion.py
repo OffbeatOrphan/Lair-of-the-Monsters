@@ -2,13 +2,14 @@
 
     kf-sign make main      make the main key (once)
     kf-sign make spare     make the spare key (once)
-    kf-sign 0.1.1          sign Version 0.1.1, after GitHub built its draft and before it is published
-    kf-sign 0.1.1 spare    the same, with the spare key
-    kf-sign search 0.1.1   only look for anything old or private in its draft, as each signing does first (a session runs it)
+    ck-owner kf-sign 0.1.1          sign Version 0.1.1, after GitHub built its draft and before it is published
+    ck-owner kf-sign 0.1.1 spare    the same, with the spare key
+    ck-owner kf-sign search 0.1.1   only look for anything old or private in its draft, as each signing does first
     kf-sign public         show the keys' public lines, for KEYS in installer/rescue.py (not secret; a session runs it)
 
 The owner types the first four, in a terminal window of their own: each asks for a password, and refuses inside Claude
-Code or without a terminal. A key is a file in ~/kaijuflow-test/signing-keys, locked with its own password by openssl
+Code or without a terminal. The search asks for none, so the owner can type it in the session, with `!` before it. `ck-owner`
+gives the owner's own GitHub key: a draft shows only to a key that can write there, which the agents' cannot. A key is a file in ~/kaijuflow-test/signing-keys, locked with its own password by openssl
 (scrypt, AES-256), so a copy of it can be in the owner's own cloud; unlocked it is only ever in memory. Never on GitHub.
 
 Before it asks for the password, signing looks through the whole draft with the clean test (#754): the title, the notes, every
@@ -167,7 +168,8 @@ def public():
 def gh(*args):
     r = subprocess.run(['gh', *args, '--repo', REPO], capture_output=True, text=True, stdin=subprocess.DEVNULL)
     if r.returncode != 0:
-        raise Stop(f'GitHub says: {r.stderr.strip() or "nothing"}')
+        unseen = "\nA draft shows only with the owner's key: the owner types the same line with `ck-owner` before it."
+        raise Stop(f'GitHub says: {r.stderr.strip() or "nothing"}' + (unseen if 'release not found' in r.stderr else ''))
     return r.stdout
 
 
@@ -256,9 +258,9 @@ def kept_signature(number, data):
         with open(kept(number, SIGNATURE_FILE), 'rb') as f:
             signature = f.read()
     except FileNotFoundError:
-        raise Stop(f'Codename: Kaiju {number} is not signed yet. The owner signs it: kf-sign {number}') from None
+        raise Stop(f'Codename: Kaiju {number} is not signed yet. The owner signs it: ck-owner kf-sign {number}') from None
     if not rescue.signed(data, signature):
-        raise Stop(f'The draft of Codename: Kaiju {number} changed since it was signed. Sign it again: kf-sign {number}')
+        raise Stop(f'The draft of Codename: Kaiju {number} changed since it was signed. Sign it again: ck-owner kf-sign {number}')
     return signature
 
 
@@ -281,7 +283,7 @@ def attach(number):
     kept_signature(number, data)
     if not versionfile.NUMBER.match(number).group(2) and tested(number, data)['done'] is not True:
         raise Stop(f'Codename: Kaiju {number} has not passed its test on the blank machine, so its signature stays here.\n'
-                   f'The session runs it: python3 -I tools/brain/versiontest.py {number}')
+                   f'The owner runs it: ck-owner python3 -I {HERE}/versiontest.py {number}')
     refuse_finds(number, data, says, image=False)  # the image is the one searched before it was signed
     gh('release', 'upload', versionfile.tag(number), kept(number, SIGNATURE_FILE), '--clobber')
 
@@ -302,7 +304,7 @@ def sign_version(number, which):
             break
         print('That password does not open this key.' + (' Try again, or press Ctrl+C to stop.' if left else ''))
     else:
-        raise Stop(f'To use your {OTHER[which]} key instead: kf-sign {number}{" spare" if which == "main" else ""}')
+        raise Stop(f'To use your {OTHER[which]} key instead: ck-owner kf-sign {number}{" spare" if which == "main" else ""}')
     if not rescue.signed(data, signature):
         raise Stop(f'Codename: Kaiju does not know this key: the public line of your {which} key is not in installer/rescue.py\n'
                    'here. Tell the session.')
