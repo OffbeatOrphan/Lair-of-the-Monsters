@@ -20,7 +20,7 @@ The same from a shell; exit 0 only when nothing was found:
 
 What it looks for: the words in clean-words.txt; the owner's names and addresses (Git's settings and PRIVATE_WORDS, a list kept
 outside every repo, in ~/.config/kf-private/); every key and login the test folder holds; anything shaped like a key; any email
-address; and the owner's words in quotes. Those
+address; the owner's words in quotes; and, in a repo's files, inside notes (#896): ticket numbers, the owner's decisions and their dates. Those
 sources are read at each search, and one that is missing means it cannot run. A key, an address or a private name is never shown.
 
 It opens tar, zip, gzip, bzip2, xz and zstd files, one inside the other, and a 7z or rar when 7z opens it (else it reads its bytes as
@@ -62,6 +62,11 @@ STAND_IN = ('OffbeatOrphan', '282180860+OffbeatOrphan@users.noreply.github.com')
 # Between a name's parts: up to six signs, each a run of spaces and line ends however long, a markup tag (<tspan x="0">), or another
 # sign. Possessive, so that a long run of spaces is never tried in all its ways (#761).
 GAP = r'(?:\s++|<[^<>]{0,100}+>|[^a-z0-9\s]){0,6}+'
+SPACE = r'(?:\s++(?:(?://+|\*+(?!/)|#+|--|>)\s*+)?+)'  # or a comment that goes on in the next line
+# Of a style's line only the colors that look like a ticket's number (#896); its value may hold nothing but what a style holds
+COLORS = re.compile(rb'''(?:(?<![a-z])(?:[a-z]+-)*(?:colou?r|background|border|outline|fill|stroke|shadow|image)(?:-[a-z]+)*['"]?\s*[:=]\s*|-\[)'''
+                    rb'''(?:[\s,()'"]|#[0-9a-f]{3,8}(?!\w)|-?[\d.]+(?:px|r?em|%|deg)?(?!\w)|(?:solid|dashed|dotted|double|inset|none|to|top|right|bottom|left|'''
+                    rb'''(?:repeating-)?(?:linear|radial|conic)-gradient|rgba?|transparent|currentcolor|!important)(?!\w))*+''')
 SHORTEST_KEY = 10  # as backup.sh: a shorter value is a setting or a common word
 SHORT, RUN = 6, 8  # in a binary file, a match under SHORT letters counts only in RUN readable ones: else it is there by chance
 DEEPEST = 8
@@ -121,13 +126,13 @@ def _spaced(words):
 
 
 def _word_list():
-    """[(where it counts, what, pattern)] of clean-words.txt: 'everywhere', 'ours' or 'written'."""
+    """[(where it counts, what, pattern)] of clean-words.txt: 'everywhere', 'ours', 'written' or 'files'."""
     try:
         with open(WORDS, encoding='utf-8') as f:
             lines = [line.strip() for line in f if line.strip() and not line.startswith('#')]
         rows = [[part.strip() for part in line.split('|', 2)] for line in lines]
-        out = [(where, what, re.compile(pattern.replace('~', GAP).encode())) for where, what, pattern in rows]
-        if any(where not in ('everywhere', 'ours', 'written') for where, *_ in out):
+        out = [(where, what, re.compile(pattern.replace('~', GAP).replace('¶', SPACE).encode())) for where, what, pattern in rows]
+        if any(where not in ('everywhere', 'ours', 'written', 'files') for where, *_ in out):
             raise ValueError
     except (OSError, ValueError, re.error):
         out = []
@@ -218,9 +223,19 @@ NO_QUOTE = (('installer/test_signature.py', 'The signature'),  # a spec's headin
             ('ui/src/app/auth/Forgot.tsx', 'Forgot your login?'), ('ui/src/app/setup/CreateLogin.tsx', 'No sign-in'))
 
 
+SERVICES = tuple(f'tests/fixtures/{name}/' for name in
+                 ('anilist', 'anime-lists', 'backends', 'cinemeta', 'indexer-answers', 'indexer-caps', 'tmdb', 'tvdb'))
+
+
 def captured(path):
     """Whether a file is what a service answered, kept for a test: no quote of the owner, and a cast can hold anyone's first name."""
     return path.startswith('tests/') and path.endswith(('.json', '.xml', '.tsv'))
+
+
+def hand_written(path):
+    """Whether inside notes are looked for in the file: not in a service's answer, where a show's plot can hold any number. A test's
+    own table has the same ending and is searched."""
+    return not (captured(path) and path.startswith(SERVICES))
 
 
 def prose(path, text):
@@ -369,6 +384,7 @@ class _Look:
         self.finds = finds
         self.seen = set()
         self.written = True  # a repo's files and a text are what a person wrote; a Files search reads what was built
+        self.in_repo = False  # inside notes (#896) are looked for only in a repo's files
 
     def found(self, place, what):
         """A find. A private name, an address or a key can be in the place itself, a file's name: it is not shown."""
@@ -420,6 +436,8 @@ class _Look:
 
     def view(self, place, path, data, binary, others, written=False):
         low = data.lower()
+        notes = self.in_repo and (path or place.startswith('a file name')) and hand_written(path)
+        noted = COLORS.sub(lambda m: re.sub(rb'#\d{3,4}(?!\w)', lambda c: b' ' * len(c[0]), m[0]), low) if notes and written else low
 
         def where(at):
             if binary:
@@ -434,8 +452,8 @@ class _Look:
             at = m.start() - max(0, m.start() - RUN)
             return not any(r.start() <= at and r.end() >= at + len(m[0]) for r in re.finditer(rb'[ -~]{%d,}' % RUN, around))
         for counts, what, rx in self.words:
-            if counts == 'everywhere' or not others and (counts == 'ours' or written):
-                for m in rx.finditer(low):
+            if counts == 'everywhere' or not others and (counts == 'ours' or written and (counts == 'written' or notes)):
+                for m in rx.finditer(noted if counts == 'files' else low):
                     if not by_chance(m):
                         self.found(where(m.start()), f"{what}: {data[m.start():m.end()].decode('utf-8', 'replace')!r}")
         for rx in self.names:
@@ -493,11 +511,11 @@ class _Look:
     def text(self, thing):
         if not isinstance(thing.words, str):
             raise CannotRun(f'{thing.label} is no text')
-        self.written = True
+        self.written, self.in_repo = True, False
         self.bytes(thing.label, '', thing.words.encode('utf-8', 'surrogatepass'))
 
     def files(self, thing):
-        self.written = False
+        self.written = self.in_repo = False
         top = os.path.abspath(os.path.expanduser(thing.path))
         if isinstance(thing.others, str) or not os.path.lexists(top):
             raise CannotRun(f'{thing.path} is not there')
@@ -531,7 +549,7 @@ class _Look:
             return f.read(262)[257:] == b'ustar'
 
     def repo(self, thing):
-        self.written = True
+        self.written = self.in_repo = True
         folder = thing.folder
         if git(folder, 'rev-parse', '--is-shallow-repository').strip() != b'false':
             raise CannotRun(f'{folder} does not hold its whole history')

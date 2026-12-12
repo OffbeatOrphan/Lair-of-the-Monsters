@@ -12,7 +12,7 @@
  * First, before it asks Usenet anything, it blocks a Source whose NZB leaves out an article of a file the video needs
  * (`nzbHoles.ts`), for this indexer's Source only.
  *
- * Before it samples, it reads the video's length from the file's first bytes (#745, `videoLength`): a plain video's
+ * Before it samples, it reads the video's length from the file's first bytes (`videoLength`): a plain video's
  * first article (one read more), or the archive header it read anyway (a stored RAR or 7z whose video comes first).
  * Unknown when they do not give it; an unknown length never counts against a Source.
  */
@@ -81,7 +81,7 @@ function readOrder(providers: UsenetProvider[]): UsenetProvider[] {
   return [...providers.filter(p => p.enabled && p.type === 'pool'), ...providers.filter(p => p.enabled && p.type !== 'pool')];
 }
 
-/** The most a plain video's length read may take before the check goes on without it (#745): the slowest read measured
+/** The most a plain video's length read may take before the check goes on without it: the slowest read measured
  *  with three Sources checked at once, 3.0 s (the middle one 0.14 s). A read cut off closes its connection politely,
  *  its slot under the cap kept until the server has seen it go. */
 export const LENGTH_READ_MOST_MS = 3000;

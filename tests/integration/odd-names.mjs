@@ -1,4 +1,4 @@
-// Odd names suite (#746): the name lookup's two settings, through a Player's list and a press of Pulse Hunt, in the
+// Odd names suite: the name lookup's two settings, through a Player's list and a press of Pulse Hunt, in the
 // play-time world (parity/play-time-world.mjs). An odd name is an ID search's find whose name fits none of the
 // title's names; the fake TVDB (with its key set) is the lookup's one service. The Playback setting
 // `play.oddNamesLookedUp`: before the list (the default) or at play.
@@ -106,7 +106,7 @@ const scenarios = [
       const { result: streams, lines } = await withLogs(() => w.list('series', id));
       assert.deepEqual(streams.map(s => s.name), [], 'no entry, Pulse Hunt neither: nothing to press');
       assert.ok(lines.some(l => l.includes(other.title) && l.includes('"Codename Kaiju Ward 1900s" (TVDB)')), 'the list says why');
-      // Asked again, the list comes from the search cache (review standards 1: a new rule, which looks up again)
+      // Asked again, the list comes from the search cache (a new rule, which looks up again)
       const again = await w.list('series', id);
       assert.deepEqual(again.map(s => s.name), [], 'asked again: from the cache, still nothing');
       assert.equal(grabbed(w, other.tag), 0);
@@ -177,7 +177,7 @@ const scenarios = [
     }),
   },
   {
-    // Review spec 1: each odd name's lookup has its own 2 s. The first odd name's check takes 2.5 s (its articles
+    // Each odd name's lookup has its own 2 s. The first odd name's check takes 2.5 s (its articles
     // slowed, then missing), so the second, another show's, is reached after it: it is still looked up, and skipped.
     name: "at play: an odd name reached more than 2 s after the hunt's first lookup is still looked up, and skipped",
     run: w => withSetting(w, 'at-play', () => oneAtATime(w, async () => {
@@ -198,7 +198,7 @@ const scenarios = [
     })),
   },
   {
-    // Review spec 6: before the list, an answer that comes after the list's 2 s still reaches the hunt, which looks the
+    // Before the list, an answer that comes after the list's 2 s still reaches the hunt, which looks the
     // unsure name up again (the lookup remembers the request under way): another show's episode is skipped.
     name: "before the list: an answer that comes after the list's 2 s reaches the hunt, which skips another show's episode",
     run: w => withSetting(w, 'before-list', async () => {
@@ -218,7 +218,7 @@ const scenarios = [
     }),
   },
   {
-    // Review spec 2: a clicked list entry that fails walks on down the list; at play, the other show's episode below it
+    // A clicked list entry that fails walks on down the list; at play, the other show's episode below it
     // is looked up before it is tried, and skipped.
     name: "at play: a clicked entry that fails walks on, and skips another show's episode below it: nothing plays",
     run: w => withSetting(w, 'at-play', async () => {
@@ -236,7 +236,7 @@ const scenarios = [
     }),
   },
   {
-    // Review spec 2: at play, a click on the other show's episode itself is looked up before it is tried.
+    // At play, a click on the other show's episode itself is looked up before it is tried.
     name: "at play: a click on another show's episode itself is looked up first, and skipped: nothing plays",
     run: w => withSetting(w, 'at-play', async () => {
       const { id, sources: [other] } = offerShow(w, 'Codename Kaiju Click Ward', [{ tag: 'click1900s', title: 'Codename.Kaiju.Click.Ward.1900s.S01E02.WEBRip.x264-ION10' }]);
@@ -249,7 +249,7 @@ const scenarios = [
     }),
   },
   {
-    // Review standards 1: a slower indexer's late Sources are looked up before they join the hunt. Its only Source is
+    // A slower indexer's late Sources are looked up before they join the hunt. Its only Source is
     // another show's episode: dropped, it never reaches the hunt (which would skip it, saying so).
     name: "before the list: another show's episode only in a slower indexer's late answer never joins the hunt",
     run: w => withSetting(w, 'before-list', () => withIndexers(w, [{ entry: parity(w) }, { entry: w.second.entry }], async () => {
@@ -276,7 +276,7 @@ const scenarios = [
     })),
   },
   {
-    // Review standards 1: the backups asked when every sure Source failed are looked up before their Sources join.
+    // The backups asked when every sure Source failed are looked up before their Sources join.
     name: "before the list: another show's episode only on a backup indexer never joins the hunt",
     run: w => withSetting(w, 'before-list', () => withIndexers(w, [{ entry: parity(w) }, { entry: w.second.entry, backup: true }], async () => {
       const name = 'Codename Kaiju Backup Ward';
@@ -296,7 +296,7 @@ const scenarios = [
     })),
   },
   {
-    // Review standards 1: Try it's list is looked up too. No key is set, so Cinemeta answers: it knows a film of exactly
+    // Try it's list is looked up too. No key is set, so Cinemeta answers: it knows a film of exactly
     // the odd name from Try it's year, another film.
     name: "Try it: another film found under the title's ID is dropped from its list, so it fails",
     run: w => withNoKeys(w, async () => {

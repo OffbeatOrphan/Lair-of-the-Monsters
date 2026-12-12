@@ -25,7 +25,7 @@ export interface StreamDisplayData {
   /** A badge before the resolution: the entry style previews' own (a list's Sources carry none: unchecked). */
   statusBadge?: string;
   /** The top line of the entry's text, a line of its own, in every style: an odd name the name lookup left unsure
-   *  (`NAME_MARK`, #746). */
+   *  (`NAME_MARK`). */
   nameMark?: string;
   edition: string;
   language: string;

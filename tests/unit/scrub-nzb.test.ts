@@ -1,5 +1,5 @@
 // tests/fixtures/nzbs/scrub.py, which makes a test fixture of a captured NZB: a segment it cannot read stops it. Left out
-// without a word, it would make a hole the capture never had (#872).
+// without a word, it would make a hole the capture never had.
 // Run: npm run test:unit
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';

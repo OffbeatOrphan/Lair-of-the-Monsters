@@ -300,7 +300,7 @@ export async function resolveRuntimeFromTmdb(imdbId: string): Promise<number | u
 
 /**
  * An episode's own length on TMDB in seconds (the runtime of `/tv/{id}/season/{s}/episode/{e}`), the one a Source
- * clearly shorter goes last against (#745), asked while the search runs. Undefined when TMDB has no number for that very
+ * clearly shorter goes last against, asked while the search runs. Undefined when TMDB has no number for that very
  * episode (none given, or no such episode), has no key or fails: no length check then. The show's TMDB id is the one
  * its /find recorded, else /find is asked.
  */

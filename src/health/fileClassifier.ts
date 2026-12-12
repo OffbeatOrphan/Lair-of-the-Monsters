@@ -68,7 +68,7 @@ const altMountKeeps = (name: string, bytes: number): boolean =>
   !SAMPLE_WORD.test(baseName(name)) || bytes > ALTMOUNT_SAMPLE_BYTES;
 
 /**
- * The video a Source plays, by its name (#745): a video file and, for an episode (`episodePattern`, the episode
+ * The video a Source plays, by its name: a video file and, for an episode (`episodePattern`, the episode
  * selector AltMount is sent), the episode's own file. Its length is the one compared with the title's.
  */
 export function isWantedVideo(name: string, episodePattern?: string): boolean {

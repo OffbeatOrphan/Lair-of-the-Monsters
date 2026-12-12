@@ -31,7 +31,7 @@ export interface SourceNzb {
  * is uploaded then. A part's first article missing (`missing-article`) is a
  * Source failure, and nothing is uploaded either. `stopChecks` stops
  * the Walk's other checks for that retry and returns the function that starts
- * them again. `goesLast` (the hunt's, #745): asked with a Scrambled RAR set's video length, read after Unscramble
+ * them again. `goesLast` (the hunt's): asked with a Scrambled RAR set's video length, read after Unscramble
  * from volume 0's first article (for an episode, only when that file is the episode's); when it says so a GoesLastError is
  * thrown and nothing uploaded. `stop` (the Walk's, when it
  * ends) cuts the grab or the Unscramble under way off: their connections close
@@ -74,7 +74,7 @@ export async function grabSourceNzb(
     // about the post: a Source failure, the same dead mark AltMount's refusal gave it after a wasted import.
     throw sourceFailure('Unscramble found a part\'s first article missing (missing-article): not uploaded', false, true);
   }
-  // A Scrambled RAR set's length, known only now its parts are in order (#745): the video volume 0 holds first, for an
+  // A Scrambled RAR set's length, known only now its parts are in order: the video volume 0 holds first, for an
   // episode the episode's own file.
   const first = r?.changed ? r.first : undefined;
   const wanted = first?.name !== undefined && isWantedVideo(first.name, source.episodePattern);

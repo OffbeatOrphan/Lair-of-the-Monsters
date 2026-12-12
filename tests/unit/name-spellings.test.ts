@@ -1,5 +1,5 @@
-// A name's plain spellings (src/parsers/nameFold.ts, #777; GLOSSARY: Plain spellings), the checks' copy (`namefold`,
-// #776) ported for the strict rule. Both copies are held to the same list of names and their spellings
+// A name's plain spellings (src/parsers/nameFold.ts), the checks' copy (`namefold`)
+// ported for the strict rule. Both copies are held to the same list of names and their spellings
 // (tests/fixtures/name-spellings/spellings.json) and the same table of releases (table.tsv).
 // Run: npm run test:unit
 import { test } from 'node:test';
@@ -60,7 +60,7 @@ test('a name whose characters decompose to upper-case letters reads as on main: 
   assert.equal(strictMatch('Room.No.9.2020.1080p.WEB', { type: 'movie', name: 'Room № 9', year: '2020' }).ok, true);
 });
 
-test('the full check\'s name and its mis-decodings', () => {
+test('a name seen in a real search and its mis-decodings', () => {
   assert.deepEqual(spellings('Kuruluş Osman'), ['kurulus osman', 'kuruluay osman', 'kurulua osman']);
 });
 
@@ -86,7 +86,7 @@ test('German letters are also spelt as German releases spell them', () => {
 });
 
 test('Danish and Norwegian letters are also spelt as their releases spell them', () => {
-  // #777: ø as oe and å as aa, beside the plain o and a, as German writes ä as ae
+  // ø as oe and å as aa, beside the plain o and a, as German writes ä as ae
   assert.deepEqual(spellings('Bølgen').slice(0, 2), ['bolgen', 'boelgen']);
   assert.deepEqual(spellings('Små ulykker').slice(0, 2), ['sma ulykker', 'smaa ulykker']);
   assert.deepEqual(plainSpellings('Øen Åen Hänsel'), ['oen aen hansel', 'oen aen haensel', 'oeen aaen hansel']);

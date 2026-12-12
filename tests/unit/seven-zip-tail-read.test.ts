@@ -1,6 +1,6 @@
 // A 7z's end header is read from the archive's last article first, and the one before it when the header or the
-// packed header data it points to reach back there; the last 25 articles are read only when those give no answer
-// (#803). On real archives from 7-Zip (tests/fixtures/archives/make.sh), through the 7z parser and the health
+// packed header data it points to reach back there; the last 25 articles are read only when those give no
+// answer. On real archives from 7-Zip (tests/fixtures/archives/make.sh), through the 7z parser and the health
 // check, with a fake news server that counts the articles read.
 // Run: node --import tsx --test tests/unit/seven-zip-tail-read.test.ts
 import { test, after } from 'node:test';
@@ -69,7 +69,7 @@ test('a 7z whose start header misplaces its end header (as an obfuscated one) is
   data.writeBigUInt64LE(BigInt(size + 64), 20);
   assert.ok(![0x17, 0x01].includes(data[data.length - size - 64]), 'no header byte where the start header points');
   const { info, read } = await readEnd(articles(data, 30, 600));
-  assert.deepEqual(info?.files.map(f => f.name).sort(), filesOfStoredPackedHeader, 'as the last 25 read it before #803');
+  assert.deepEqual(info?.files.map(f => f.name).sort(), filesOfStoredPackedHeader, 'as a read of the last 25 gives it');
   assert.equal(info?.compression, 'stored');
   assert.deepEqual(ascending(read), range(6, 30));
 });
@@ -152,7 +152,7 @@ async function setWithLastArticleOf600() {
 
 const startHeaderReads = ['Movie.7z.001-1', 'Movie.7z.001-2', 'Movie.7z.001-3'];
 
-test('the health check blocks a 7z whose last article answers 430 once, as before #803: the last 25 up to it, it not asked again', async () => {
+test('the health check blocks a 7z whose last article answers 430 once: the last 25 up to it, it not asked again', async () => {
   const { url, provider, state, news, last, short } = await setWithLastArticleOf600();
   news.body(last, '430 no such article', 1);
   const result = await performHealthCheck(url, [provider], 'test-agent', { archiveInspection: true, sampleCount: 3 });
@@ -194,8 +194,8 @@ test('the health check blocks a 7z whose last article is not answered in 30 s, a
 });
 
 test('the health check passes a 7z with an article missing among its last 25 when the samples miss it: only its last article is read', async () => {
-  // Before #803 the read of the last 25 stopped at the gap, found no header and blocked the 7z as unreadable.
-  // It now passes, as the short read decides it (the owner's choice); the samples still catch a gap they land on.
+  // A read of the last 25 would stop at the gap, find no header and block the 7z as unreadable.
+  // It passes, as the short read decides it; the samples still catch a gap they land on.
   const { url, provider, state, news, short } = await setWithLastArticleOf600();
   const gap = [...news.articles.keys()].find((id: string) => id.endsWith('-Movie.7z.001-20@fake'));
   assert.ok(news.articles.delete(gap), 'article 20 of 30 is missing');

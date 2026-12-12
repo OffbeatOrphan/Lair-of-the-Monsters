@@ -1,5 +1,5 @@
 // The Health check fails a Source whose NZB leaves out an article of a file the video needs (its RAR or 7z volumes, or
-// the plain video file), before it asks Usenet anything (#872): a number missing between 1 and the highest one the NZB
+// the plain video file), before it asks Usenet anything: a number missing between 1 and the highest one the NZB
 // lists for that file. What it cannot judge passes: the mark is for good. Goes through the Play-time check's call
 // (checkSource) and the fake news server, on two real NZBs (tests/fixtures/nzbs) and made-up ones.
 // Run: npm run test:unit

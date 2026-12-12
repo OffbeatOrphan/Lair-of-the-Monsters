@@ -81,7 +81,7 @@ export function blockedFailure(result: HealthCheckResult): ReturnType<typeof sou
   return sourceFailure(`Play-time check: ${result.message}`, false, result.episodeOnly === true);
 }
 
-/** A clicked Source's check blocked this indexer's NZB alone (#872): its Release's other Sources may still play. Not a
+/** A clicked Source's check blocked this indexer's NZB alone: its Release's other Sources may still play. Not a
  *  Source failure (isSourceFailure): that would mark the whole Release dead. `failure` is the Source's own. */
 export class SourceOnlyError extends Error {
   constructor(readonly failure: ReturnType<typeof sourceFailure>) { super(failure.message); this.name = 'SourceOnlyError'; }

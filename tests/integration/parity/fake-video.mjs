@@ -1,4 +1,4 @@
-// The first bytes of a video file with a known length, for the length read before the health check (#745): a
+// The first bytes of a video file with a known length, for the length read before the health check: a
 // Matroska file's EBML header, Segment and Info (TimecodeScale, Duration), or an MP4's ftyp and moov (mvhd), then
 // filler for the video itself. Kilobytes, not decodable video. Shared by the unit tests and the play-time world.
 

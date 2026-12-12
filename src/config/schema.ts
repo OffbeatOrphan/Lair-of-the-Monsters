@@ -78,7 +78,7 @@ export interface ConfigData {
   play?: {
     whenToResolve?: 'on-results' | 'on-tile-selection';
     healthCheckIndexers?: Record<string, boolean>;
-    /** When odd names are looked up (#746): before the list goes out (the default) or when a Source is about to play. */
+    /** When odd names are looked up: before the list goes out (the default) or when a Source is about to play. */
     oddNamesLookedUp?: 'before-list' | 'at-play';
   };
 

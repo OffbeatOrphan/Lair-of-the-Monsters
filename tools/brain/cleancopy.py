@@ -53,6 +53,7 @@ DROP = object()
 EDITS = (
     ('package.json', '    "check:brain": "bash tools/brain/check.sh",\n', ''),
     ('package.json', ' && npm run check:brain"', '"'),
+    ('.github/workflows/ci.yml', '  # npm run check includes check:brain (about 15 minutes on its own)\n', '  # npm run check is long: the build and all the small tests\n'),
     ('scripts/upstream-guard.mjs', re.compile(r"  \{ path: 'tools/brain/test_testbed\.py'.*?\n  \{ path: 'tools/brain/compose\.test\.yaml'.*?\n.*?\n", re.S),
      ''),  # the Lair's own files, which are not in the app
     ('README.md', ' The decisions behind it are in [docs/adr](docs/adr/).', ''),

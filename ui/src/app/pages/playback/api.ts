@@ -1,6 +1,6 @@
 // The Playback page's calls to Codename: Kaiju's settings API. The Head start is `play.whenToResolve`:
 // 'on-results' starts checking when a title's list is asked for, 'on-tile-selection' only on a press of the Play entry.
-// The name lookup's setting is `play.oddNamesLookedUp` (#746): 'before-list' looks odd Source names up before the list
+// The name lookup's setting is `play.oddNamesLookedUp`: 'before-list' looks odd Source names up before the list
 // goes out, 'at-play' when a Source is about to play.
 import { api } from '@/lib/api';
 

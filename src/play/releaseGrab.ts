@@ -8,7 +8,7 @@
  *   limit, an outage, refused credentials) is named in the answer, so the Walk skips it for the rest of the walk; a link
  *   the indexer took down (a 404 or code 300, LinkGoneError) is that Source's alone (a `linkOnly` dead mark,
  *   sourceMemory.ts). A bad NZB is the upload's: the Release is bad, and no other indexer is asked for it.
- * - An NZB the check found a hole in (#872) is that indexer's Source's alone too (`markSourceAlone`): the caller grabs
+ * - An NZB the check found a hole in is that indexer's Source's alone too (`markSourceAlone`): the caller grabs
  *   the Release again, which passes that Source by.
  * - The grab counts once against the Walk's 30, however many indexers it asks: the caller counts it.
  */

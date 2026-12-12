@@ -314,8 +314,8 @@ class TakenTest(LairCase):
 
     def test_the_gitignore_the_ui_build_reads_is_the_same_but_for_its_lines_on_the_lairs_tools(self):
         cleancopy.TESTS = ('test:integration',)
-        cleancopy.EDITS += (('.gitignore', '# the tools\' logs\n!tools/brain/fixtures/**/*.log\n', ''),)  # as the copy's own edit
-        lair = self.lair_files({'.gitignore': 'dist/\n# the tools\' logs\n!tools/brain/fixtures/**/*.log\nui/dist/\n'})
+        cleancopy.EDITS += (('.gitignore', '# the tools\' logs\n!tools/logs/fixtures/**/*.log\n', ''),)  # as the copy's own edit
+        lair = self.lair_files({'.gitignore': 'dist/\n# the tools\' logs\n!tools/logs/fixtures/**/*.log\nui/dist/\n'})
         self.passed(lair, 'test:integration')
         code, said = self.copy_tests()
         self.assertEqual((code, self.ran), (0, []), said)

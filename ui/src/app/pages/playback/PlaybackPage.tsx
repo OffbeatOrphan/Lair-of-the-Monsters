@@ -1,4 +1,4 @@
-// The Playback page: the Head start switch and the name lookup's switch (#746), each worded by what it costs, saving at
+// The Playback page: the Head start switch and the name lookup's switch, each worded by what it costs, saving at
 // once. The rail shows the Play entry as a player lists it.
 import { useEffect, useState } from 'react';
 import { Block, MainAndRail, PageHead } from '@/components/layout';
@@ -39,7 +39,7 @@ function HeadStart({ load, setPlayback }: { load: Load; setPlayback: (p: Playbac
   );
 }
 
-/** When odd Source names are looked up (the name lookup, #746): before the list goes out (on, the default) or when a
+/** When odd Source names are looked up (the name lookup): before the list goes out (on, the default) or when a
  *  Source is about to play. Shown once the settings are in: the Head start's block says loading, signed out or failed. */
 function NameLookup({ playback, setPlayback }: { playback: Playback; setPlayback: (p: Playback) => void }) {
   return (

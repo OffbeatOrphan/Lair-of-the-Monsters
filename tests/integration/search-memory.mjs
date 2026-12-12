@@ -23,7 +23,7 @@ const listen = async handler => { const s = http.createServer(handler); await ne
 
 /** Run `fn` with the TMDB and TVDB keys set, as a usual setup has them: Frieren's other names come from both. With
  *  `{ tmdb: false }`, TVDB's key alone, a setup without TMDB: a foreign show is not known to be one there, so its other
- *  names are not asked at once (#852), and a remembered name is asked beside them, its finds sure by Search memory. */
+ *  names are not asked at once, and a remembered name is asked beside them, its finds sure by Search memory. */
 async function withKeys(w, fn, { tmdb = true } = {}) {
   const saved = w.configData.searchConfig;
   w.configData.searchConfig = { ...saved, tmdbApiKey: tmdb ? w.tmdb.key : '', tvdbApiKey: w.tvdb.key };

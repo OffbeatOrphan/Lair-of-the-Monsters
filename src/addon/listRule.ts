@@ -39,7 +39,7 @@ export interface ListRule {
   holdsSure(found: any[]): boolean;
   /** The Hunt's candidates of what the list keeps. */
   candidates(found: any[]): RegenerationCandidate[];
-  /** Look up the odd names among these Releases (the name lookup, #746), waiting at most `capMs` for the answers;
+  /** Look up the odd names among these Releases (the name lookup), waiting at most `capMs` for the answers;
    *  what the list keeps reads them. A later answer is still read by the list's later passes (late Sources). Nothing
    *  when odd names are looked up at play (`PlayConfig.oddNamesLookedUp`). */
   lookUp(found: any[], capMs?: number): Promise<void>;
@@ -49,7 +49,7 @@ export interface ListRule {
  *  Streams and play context read. */
 export type TitleFacts = ListFacts & {
   episodesInSeason?: number; episodeAired?: string; runtime?: number;
-  /** The title's length on TMDB in seconds (#745): a film's, or the episode's own; TMDB's only, beside `runtime`
+  /** The title's length on TMDB in seconds: a film's, or the episode's own; TMDB's only, beside `runtime`
    *  (any source's, for the bitrate). The play context carries it as its `length`. */
   tmdbLength?: number;
 };

@@ -1,15 +1,15 @@
-// The hunt (walk.ts) and a Source clearly too short (#745): a Source more than 5% under the title's length on TMDB, with another
+// The hunt (walk.ts) and a Source clearly too short: a Source more than 5% under the title's length on TMDB, with another
 // Source checked beside it more than 5% longer, goes last: after every other Source of the list, never marked dead,
 // played when nothing else plays. Copies within 5% of each other are the same cut and keep their order; a lone short
 // Source plays, the backups not asked first; an unknown length never moves a Source down; nothing waits for a length:
-// a Source is judged on the lengths known when it is found healthy (#745 point 5). The adapter's side (the length read, TMDB's number in
+// a Source is judged on the lengths known when it is found healthy. The adapter's side (the length read, TMDB's number in
 // the play context) is tested through a press in tests/integration/short-file-last.mjs.
 // Run: node --import tsx --test tests/unit/walk-short-last.test.ts
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Walk, type WalkDecision } from '../../src/play/walk.ts';
 
-/** The Mandalorian and Grogu on 2026-12-08: TMDB says 132 min; RiSEHD's file runs 121.5, two other releases 132.1. */
+/** The Mandalorian and Grogu: TMDB says 132 min; RiSEHD's file runs 121.5, two other releases 132.1. */
 const TMDB = 132 * 60, SHORT = 7290, FULL = 7926;
 
 function walk(size: number, { length = TMDB as number | null, inFlight = 3 } = {}) {

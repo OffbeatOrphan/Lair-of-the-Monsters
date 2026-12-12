@@ -1,5 +1,5 @@
 /**
- * A video's length from its first bytes (#745): read before the health check samples segments, so a Source clearly
+ * A video's length from its first bytes: read before the health check samples segments, so a Source clearly
  * shorter than the title goes last in the hunt (walk.ts): a Matroska file's Info (TimecodeScale, Duration) and an
  * MP4's `mvhd`. Undefined when the bytes do not give
  * it: an MP4 with its `moov` at the end, an Info with no Duration, a Cluster before the Info, another container, or

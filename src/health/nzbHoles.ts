@@ -1,5 +1,5 @@
 /**
- * NZB holes: an article the NZB leaves out of a file the video needs (#872). The Health check samples only articles
+ * NZB holes: an article the NZB leaves out of a file the video needs. The Health check samples only articles
  * the NZB lists, so it cannot see one that is not listed; AltMount then refuses the Source, or fills the gap.
  *
  * A hole is a number missing between 1 and the highest one listed for that file. Never the subject's count

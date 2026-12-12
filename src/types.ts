@@ -160,7 +160,7 @@ export interface PlayConfig {
   candidateCount: number;              // Sources the Play-time check checks at once, top down (1-10, default 3; env only)
   waitTimes: { movies: number; tv: number; seasonPack: number };  // Backend prepare wait times (0-90s, 0 = wait forever; env only)
   healthCheckIndexers?: Record<string, boolean>;
-  /** When an odd name is looked up (the name lookup, #746): before the list goes out, the list waiting for the answers
+  /** When an odd name is looked up (the name lookup): before the list goes out, the list waiting for the answers
    *  (the default), or when the Hunt is about to grab the Source, the list going out at once. */
   oddNamesLookedUp: 'before-list' | 'at-play';
 }
