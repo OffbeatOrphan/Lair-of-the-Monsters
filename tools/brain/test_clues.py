@@ -1334,6 +1334,19 @@ class IndexerAnswerNamesEpisodeTest(unittest.TestCase):
         got = self.ask(*ward_play(self, {SHOW_Q: rss('The.KaijuFlow.Ward.S01E02.DVDRip-GRP'), SHOW_ID_Q: rss()}))
         self.assertEqual(got['answer'], "can't tell", got['facts'])
 
+    def test_only_the_searches_a_season_pack_no_names_count_as_read(self):
+        second = 'cat=5000&extended=1&q=Ward S01&t=search'
+        ev, f = season_play(self, more={second: rss(*others(1, 100), total=300)})
+        first = {'indexer': 'nc', 'search': 'cat=5000&q=KaijuFlow Ward S01&t=search', 'hits': 250}
+        both = [first, {'indexer': 'nc', 'search': 'cat=5000&q=Ward S01&t=search', 'hits': 300}]
+        for answer, read_live, want in (('no', both, 'no'), ('no', [first], "can't tell"), ("can't tell", both, "can't tell"),
+                                        ('yes', both, "can't tell"), ('no', [dict(x, indexer='ds') for x in both], "can't tell")):
+            with self.subTest(answer=answer, read=read_live):
+                with open(os.path.join(ev.folder, evidence.LIVE), 'w') as fh:
+                    json.dump({'play': {'t': 'now', 'clues': {'season-pack-search': {'answer': answer, 'facts': [], 'read': read_live}}}}, fh)
+                got = self.ask(evidence.read(ev.folder), f)
+                self.assertEqual(got['answer'], want, got['facts'])
+
     def test_casualtys_namesakes_leave_only_its_unread_pages(self):
         # the Drill-down 2026-12-10T011601Z: the kept answers hold Casualty 1900s, Casualty 24/7 and more (#868)
         ev = evidence.read(CASUALTY_PAGES)
@@ -1628,6 +1641,115 @@ class SeasonPackOnRealAnswersTest(unittest.TestCase):
         self.assertEqual(got['read'], [{'indexer': 'drunkenslug', 'search': 'cat=5000&q=Casualty S01&t=search', 'hits': 153}])
 
 
+class PagedIndexers(http.server.BaseHTTPRequestHandler):
+    """Both indexers on loopback, told apart by their key: `totals` {(key, q): hits} of other shows' episodes (made here),
+    given 100 a page from the offset on; every other search finds nothing."""
+    asked, totals = [], {}
+
+    def log_message(self, *a):
+        pass
+
+    def do_GET(self):
+        q = {k: v[0] for k, v in parse_qs(urlparse(self.path).query).items()}
+        type(self).asked.append((q['apikey'], q['q'], int(q.get('offset') or 0)))
+        total, offset = self.totals.get((q['apikey'], q['q']), 0), int(q.get('offset') or 0)
+        body = rss(*others(offset + 1, min(total, offset + 100)), total=total)
+        self.send_response(200)
+        self.send_header('Content-Length', str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+
+class SeasonPackSearchAfterACheckTest(unittest.TestCase):
+    """#868, through the code a check runs (diagnosis.after_check): Casualty S01E02's unread pages asked live through the
+    real stand-in, within what the allowance leaves, its answer in live.json before the recipes run. The answers are
+    made: what NinjaCentral's 347 unread hits are is not known (the fixture's README)."""
+    ENTRY = 'episode-not-on-indexers-namesake-packs'
+
+    def setUp(self):
+        PagedIndexers.asked, PagedIndexers.totals = [], {('nc-key', 'Casualty S01'): 547}
+        real = http.server.ThreadingHTTPServer(('127.0.0.1', 0), PagedIndexers)
+        threading.Thread(target=real.serve_forever, daemon=True).start()
+        self.addCleanup(real.server_close)
+        self.addCleanup(real.shutdown)
+        self.root = tempdir(self)
+        self.key_file, self.runs_root = os.path.join(self.root, 'indexers.json'), os.path.join(self.root, 'runs')
+        url = 'http://127.0.0.1:%d' % real.server_port
+        with open(self.key_file, 'w') as f:
+            json.dump({'indexers': {'ninjacentral': {'url': url, 'apikey': 'nc-key'},
+                                    'drunkenslug': {'url': url, 'apikey': 'ds-key'}}}, f)
+
+    def check(self, searches_a_day, plays=1):
+        """Runs Diagnosis on a check of `plays` Casualty plays; NinjaCentral allows `searches_a_day`. [(a play's live
+        answer of season-pack-search, its evidence)]."""
+        put_limits(self.key_file, {'ninjacentral': (searches_a_day, 450), 'drunkenslug': (1000, 100)})
+        run_dir = os.path.join(self.runs_root, '2026-12-11T004045Z-quick-check')
+        folders = [os.path.join(run_dir, evidence.DIR, f'{n:02d}-casualty') for n in range(1, plays + 1)]
+        for folder in folders:
+            shutil.copytree(CASUALTY_PAGES, folder, ignore=shutil.ignore_patterns(evidence.LIVE))
+        entries = [dict(e, match=[{'sign': 'nothing to play | * | *', 'rules': 3}]) for e in diagnosis.load_index()
+                   if e['id'] == self.ENTRY]  # its own sign is another wording's; here it is the recipe that is tried
+        diagnosis.after_check(run_dir, self.runs_root, entries=entries, book=casebook_copy(self),
+                              search=lambda: brainrun.StandinSearch(self.key_file, free_port(), self.runs_root))
+        return [(json.loads(read(f, evidence.LIVE))['play']['clues']['season-pack-search'], evidence.read(f)) for f in folders]
+
+    def test_the_unread_pages_are_read_live_and_settle_that_no_indexer_holds_it(self):
+        [(kept, ev)] = self.check(2000)
+        self.assertEqual(kept['answer'], 'no', kept['facts'])
+        self.assertEqual(PagedIndexers.asked, [('nc-key', 'Casualty S01', n) for n in (200, 300, 400, 500)])
+        self.assertEqual(kept['read'], [{'indexer': 'ninjacentral', 'search': 'cat=5000&q=Casualty S01&t=search', 'hits': 547}])
+        got = clues.run('indexer-answer-names-episode', ev, diagnosis.failures(ev)[0])
+        self.assertEqual(got['answer'], 'no', got['facts'])
+        self.assertIn('season-pack-search read the rest of ninjacentral, cat=5000&q=Casualty S01&t=search live', got['facts'])
+        [f] = json.loads(read(ev.folder, diagnosis.STORED))['failures']  # the recipes ran after it, on its answer
+        self.assertEqual((f['verdict'], f['cause']), ('found', self.ENTRY), f['leads'])
+
+    def test_the_pages_are_asked_after_every_other_search_of_every_play(self):
+        # so what it leaves of the allowance for a Drill-down is not asked away after it
+        run_dir, seen = os.path.join(self.runs_root, '2026-12-11T004045Z-quick-check'), []
+        for n in (1, 2):
+            ev, _ = made_episode_play(self, SHOW, 'tt0412002', SHORT, [record('nc', SEASON_Q)],
+                                      [('nc', 'api ' + SEASON_Q, rss(*others(1, 100), total=150))])
+            shutil.copytree(ev.folder, os.path.join(run_dir, evidence.DIR, f'{n:02d}-ward'))
+
+        class Search:
+            def get(self, slug, params):
+                seen.append('page' if 'offset' in params else params['q'])
+                return 200, rss(*others(101, 150), total=150) if 'offset' in params else rss()
+
+            def spare(self, slug):
+                return 1000, ''
+
+            def close(self):
+                pass
+        diagnosis.live_searches(run_dir, Search)
+        self.assertEqual(seen, ['Ward S01E02', 'Ward S01'] * 2 + ['page'] * 2)
+
+    def test_the_pages_are_counted_by_the_allowance(self):
+        self.check(2000)
+        left, _ = allowance.left({'key_file': self.key_file, 'runs_root': self.runs_root})
+        self.assertEqual((left['ninjacentral']['search'], left['drunkenslug']['search']), (1996, 1000))
+
+    def test_a_drill_downs_searches_are_kept_back(self):
+        want = brainrun.check_need({'check_titles': 1})[0]['search']
+        [(kept, _)] = self.check(want + 3)
+        self.assertEqual((kept['answer'], PagedIndexers.asked), ("can't tell", []))
+        self.assertIn('ninjacentral needs 4 more pages, and 3 can be asked today (a Drill-down kept back)', kept['facts'])
+
+    def test_the_pages_of_the_play_before_it_are_counted_though_not_yet_logged(self):
+        want = brainrun.check_need({'check_titles': 1})[0]['search']
+        (first, _), (second, _) = self.check(want + 5, plays=2)
+        self.assertEqual((first['answer'], second['answer'], len(PagedIndexers.asked)), ('no', "can't tell", 4))
+        self.assertIn('ninjacentral needs 4 more pages, and 1 can be asked today (a Drill-down kept back)', second['facts'])
+
+    def test_an_indexer_with_no_limits_in_the_key_file_is_asked_nothing(self):
+        put = put_limits
+        with mock.patch(f'{__name__}.put_limits', lambda path, entries: put(path, {'drunkenslug': (1000, 100)})):
+            [(kept, _)] = self.check(2000)
+        self.assertEqual((kept['answer'], PagedIndexers.asked), ("can't tell", []))
+        self.assertIn('The key file has no daily limits for ninjacentral', ' '.join(kept['facts']))
+
+
 class PlaySearchesTest(unittest.TestCase):
     def test_a_search_met_by_a_limit_or_refused_is_one_with_no_answer(self):
         lines = [f'LIMIT_REACHED indexer=nc at=2026-12-10T01:00:00Z status=429 api {SHOW_Q} from=172.18.0.3 t=1',
@@ -1751,6 +1873,9 @@ class LiveSearchAfterACheckTest(unittest.TestCase):
             def get(self, slug, params):
                 self.asked.append((slug, params))
                 return None
+
+            def spare(self, slug):
+                return 1000, ''
 
             def close(self):
                 self.closed = True

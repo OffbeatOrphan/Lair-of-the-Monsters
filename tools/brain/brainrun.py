@@ -1116,7 +1116,7 @@ class StandinSearch:
 
     def __init__(self, key_file, port, runs_root, timeout=PING_TIMEOUT_S, listname='ping'):
         cfg = br.read_json(key_file) or {'indexers': {}}
-        self.runs_root, self.timeout = runs_root, timeout
+        self.key_file, self.runs_root, self.timeout = key_file, runs_root, timeout
         self.store = tempfile.mkdtemp(prefix='search-ping-')
         try:
             with open(os.devnull, 'w') as quiet, contextlib.redirect_stderr(quiet):  # its lines go to the search log
@@ -1133,6 +1133,18 @@ class StandinSearch:
             got = _get(f'http://127.0.0.1:{self.srv.server_address[1]}/{urllib.parse.quote(slug)}/api?{query}'
                        f'&apikey={testbed.STANDIN_API_KEY}', self.timeout)
         return None if got is None or tuple(got) == NOT_REACHED else got
+
+    def spare(self, slug):
+        """(how many more searches the indexer may be asked today with one Drill-down's kept back, so the preflight of a
+        check after this one is not refused, '') or (None, why it is not known). This stand-in's own requests count: they
+        reach the search log only at `close`."""
+        left, problem = allowance.left({'key_file': self.key_file, 'runs_root': self.runs_root},
+                                       more=allowance.requests_of(list(self.srv.state.log_lines)))
+        if problem:
+            return None, problem
+        if allowance.norm(slug) not in left:
+            return None, f'The key file has no daily limits for {slug}'
+        return left[allowance.norm(slug)]['search'] - check_need({'check_titles': 1})[0]['search'], ''
 
     def close(self):
         try:

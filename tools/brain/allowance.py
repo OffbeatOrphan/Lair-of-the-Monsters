@@ -95,14 +95,18 @@ def last_reset(limit, now):
 
 
 def requests_in(log):
-    """[(slug, kind, when)] for the RECORD, ERROR and LIMIT_REACHED lines of one stand-in log: each reached the indexer
-    (a request that hit the limit too, #322)."""
-    out = []
+    """requests_of the lines of one stand-in log file; none when it cannot be read."""
     try:
         with open(log, errors='replace') as f:
-            lines = f.read().splitlines()
+            return requests_of(f.read().splitlines())
     except OSError:
-        return out
+        return []
+
+
+def requests_of(lines):
+    """[(slug, kind, when)] for the RECORD, ERROR and LIMIT_REACHED lines of a stand-in: each reached the indexer (a
+    request that hit the limit too, #322)."""
+    out = []
     for line in lines:
         m = re.match(r'(?:(?:RECORD|ERROR) (\S+)|LIMIT_REACHED indexer=(\S+) at=\S+ status=\S+) (api|nzb)\b.* t=(\d+)$', line)
         if m:
@@ -178,10 +182,11 @@ def usage_lines(cfg, now=None):
     return table(limits, used) + [COLUMNS, CAVEAT]
 
 
-def left(cfg, now=None):
+def left(cfg, now=None, more=()):
     """({normalized name: {'search': n, 'download': n}} left since each indexer's last reset, None) or (None, the problem
-    sentence when the key file's limits cannot be used). What a real-use check's preflight holds against what it may ask (#270)."""
-    limits, used, problem = _compute(cfg, now or datetime.datetime.now(datetime.timezone.utc))
+    sentence when the key file's limits cannot be used). What a real-use check's preflight holds against what it may ask (#270).
+    `more`: requests counted besides the logged ones, as requests_of gives them (a running stand-in's, #868)."""
+    limits, used, problem = _compute(cfg, now or datetime.datetime.now(datetime.timezone.utc), more)
     if problem:
         return None, problem
     return {slug: {kind: lim[kind] - used[slug]['standin'][kind] for kind in KINDS}

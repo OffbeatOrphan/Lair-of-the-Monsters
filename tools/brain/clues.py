@@ -1423,7 +1423,8 @@ def rar_volume_start_unsigned(evidence, failure, usenet):
 # untouched"), each request counted by the allowance: `(evidence, failure, search) -> (answer, facts)`, `search(slug,
 # params)` giving (status, body), or None when the indexer could not be reached. It is asked once per nothing-to-play
 # play right after the check (diagnosis.live_searches), its answer kept in the evidence folder's live.json under `play`,
-# and the Clue registered under the same name in CLUES reads that kept answer.
+# and the Clue registered under the same name in CLUES reads that kept answer. One that may ask many pages (READS_PAGES)
+# is given `spare(slug)` too, what the allowance lets it ask.
 
 LIVE_SEARCH = {}
 READS_PAGES = set()  # the live search Clues that may ask many pages: each is given `spare` too (run_live_search)
@@ -1947,14 +1948,22 @@ def _item_of(release, title, show, names, season, episode):
     return None, ''
 
 
+def _rest_read_live(evidence):
+    """{(slug, search text)} of the play's searches whose unread pages season-pack-search read live to the end and found
+    no pack or episode in, when its kept answer is no; none for any other answer, whatever it read."""
+    kept = ((evidence.live.get('play') or {}).get('clues') or {}).get('season-pack-search') or {}
+    return {(x['indexer'], x['search']) for x in kept.get('read') or []} if kept.get('answer') == NO else set()
+
+
 @clue('indexer-answer-names-episode',
       "Does an item in the play's kept indexer answers name the drawn episode of the drawn show?")
 def indexer_answer_names_episode(evidence, failure):
     """Whether an indexer gave the play the drawn episode at all (#829; Casebook episode-not-on-indexers-namesake-packs).
     Yes when an item of a kept answer is the episode by the check's own title rule (quickcheck.right_title): the show's
     name, or a name the play searched by, starting a name of its own and followed by the episode's SxxEyy or its air
-    date. No only when no item is, every search the play sent was answered, kept and read whole (its pages added up),
-    and each indexer it asked has a search for the episode itself (_for_episode). Can't tell otherwise, and when an item
+    date. No only when no item is, every search the play sent was answered, kept and read whole (its pages added up, or
+    the rest of it read live by season-pack-search, when that answered no: _rest_read_live), and each indexer it asked has
+    a search for the episode itself (_for_episode). Can't tell otherwise, and when an item
     may hold the episode though the rule does not read it as the episode (#843, _item_of): a pack of its season (a
     namesake's `Doctors.S01` looks the same), or an item that may be the show itself though the rule turns it away
     (`Show.CA.S01E02`: the rule is Search Flow's own, so a miss by it would be Codename: Kaiju's; a namesake's
@@ -1975,8 +1984,10 @@ def indexer_answer_names_episode(evidence, failure):
     facts = [f"an item counts when it names {title[2]} by the check's title rule: {' or '.join([show, *names])}, then "
              f'{marker}' + (f' or its air date {title[4]}' if title[4] else '')]
     found, near, gaps, pages = [], [], [], _pages(evidence, own)
-    for page in pages.values():
-        gaps += [f"the play's search {text} {why}, so it may hold the episode" for text, why in page['lacking']]
+    rest_read = _rest_read_live(evidence)
+    for key, page in pages.items():
+        if key not in rest_read:
+            gaps += [f"the play's search {text} {why}, so it may hold the episode" for text, why in page['lacking']]
         for text, h in ((text, h) for text, items in page['pages'] for h in items):
             what, why = _item_of(h['title'], title, show, names, season, episode)
             if what == EPISODE_ITEM:
@@ -1991,7 +2002,9 @@ def indexer_answer_names_episode(evidence, failure):
         gaps.append("the play's search wrote no line of the names it searched by, so an item under one cannot be read")
     whole = set()
     for (slug, text), page in pages.items():
-        if page['total'] is not None and page['total'] > page['read']:
+        if (slug, text) in rest_read:
+            facts.append(f'season-pack-search read the rest of {slug}, {text} live')
+        elif page['total'] is not None and page['total'] > page['read']:
             gaps.append(f"the play's search {slug}, {text} was read only in part ({page['read']} of its {page['total']} hits), "
                         'so the rest may hold the episode')
         elif _cut_with_no_total(page):
