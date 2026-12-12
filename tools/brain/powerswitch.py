@@ -17,7 +17,8 @@ when the asker is gone by then (Esc in the session, a closed terminal).
 
 Kept under PLACE, where the guard lets no agent write (ownerallow.py):
 - `switch.jsonl`: one line each time it was turned, `{"at": "2026-12-11T23:05:00Z", "on": false}`; the last one counts;
-- `yes/<ticket>-<branch>.jsonl`: one line for each yes (`kind` `yes`) or line let in (`let-in`), with the parts shown;
+- `yes/<ticket>-<branch>.jsonl`: one line for each yes (`kind` `yes`) or line let in (`let-in`), with the ticket, branch, title and
+  parts shown;
 - `asks/`: the questions and answers on their way. An answer nobody fetched stays there.
 
 Missing or unreadable means on. By hand, when no window can come: the owner writes that line themselves (by_hand()).
@@ -29,6 +30,7 @@ import datetime
 import json
 import os
 import re
+import shlex
 import subprocess
 import sys
 import time
@@ -44,6 +46,7 @@ LIST_SECONDS = 4 * 60 * 60  # the window with a list: time to read it and to be 
 TITLE = 'Codename: Kaiju: Power Test'
 CHANGE = 'Type a change…'
 KINDS = {'off': 'Turn Power Test off?', 'yes': 'A list waits for your yes', 'let-in': 'A line that was not checked'}
+FIRST = '1970-01-01T00:00:00Z'  # older than any change of the switch
 USAGE = 'Type `/powertest`, `/powertest on` or `/powertest off`.'
 now, sleep = time.time, time.sleep
 
@@ -176,51 +179,66 @@ def turn(on):
     """Writes the switch, whatever state its file is in; '' or why it could not be written."""
     if turned(on):
         return ''
-    path = place('switch.jsonl')
+    path, line = place('switch.jsonl'), {'at': stamp(now()), 'on': on}
     try:
-        old = None
         if state()['why'] == 'broken':
-            old = rescued(path)
-            os.rename(path, f'{path}.broken-{uuid.uuid4().hex[:8]}')
-        add(path, {'at': stamp(now()), 'on': on}, old)
+            put(path, text_of([*rescued(), line]), aside(path))
+        else:
+            add(path, line)
     except OSError as e:
         return unwritten(e)
     return ''
 
 
-def rescued(path):
-    """The lines of a broken switch that can be read. What a lost line said can't be told, so from the line before it on it
-    counts as on (was_off())."""
+def rescued():
+    """The lines of a broken switch that can be read. What a lost line said can't be told, so it counts as on (was_off()):
+    from the line before it on, and from ever when none before it can be read."""
     try:
-        with open(path, encoding='utf-8', errors='replace') as f:
+        with open(place('switch.jsonl'), encoding='utf-8', errors='replace') as f:
             lines = f.read().splitlines()
     except OSError:
-        return ''
+        lines = []
     good = []
-    for line in lines:
+    for line in lines or ['']:  # an empty file, or one that can't be opened, has lost all it had
         try:
-            good.append(entry(line))
+            one = entry(line)
+            good.append({'at': one['at'], 'on': one['on']})
         except (ValueError, KeyError, TypeError):
-            good += [{'at': good[-1]['at'], 'on': True}] if good else []
-    return ''.join(json.dumps(one) + '\n' for one in good)
+            good.append({'at': good[-1]['at'] if good else FIRST, 'on': True})
+    return good
 
 
-def add(path, line, old=None):
-    """Puts one line under the file's others (or under `old`). The file is written anew beside it and then exchanged, so it is
-    never cut off."""
+def text_of(lines):
+    return ''.join(json.dumps(one) + '\n' for one in lines)
+
+
+def aside(path):
+    """Where a broken file is kept, beside the one that mends it."""
+    return f'{path}.broken-{uuid.uuid4().hex[:8]}'
+
+
+def add(path, line):
+    """Puts one line under the file's others."""
+    try:
+        with open(path, encoding='utf-8', errors='replace') as f:
+            old = f.read()
+    except FileNotFoundError:
+        old = ''
+    put(path, old + ('' if old.endswith('\n') or not old else '\n') + text_of([line]))
+
+
+def put(path, text, old_to=None):
+    """Writes the file anew beside it, then exchanges the two, so it is never cut off and a full disk loses nothing. The old
+    one is moved to `old_to` when that is given."""
     os.makedirs(os.path.dirname(path), mode=0o700, exist_ok=True)
-    if old is None:
-        try:
-            with open(path, encoding='utf-8', errors='replace') as f:
-                old = f.read()
-        except FileNotFoundError:
-            old = ''
     new = f'{path}.{uuid.uuid4().hex[:8]}.new'
     try:
         with open(new, 'w', encoding='utf-8') as f:
-            f.write(old + ('' if old.endswith('\n') or not old else '\n') + json.dumps(line) + '\n')
+            f.write(text)
             f.flush()
             os.fsync(f.fileno())
+        if old_to:
+            os.rename(path, old_to)
         os.replace(new, path)
     finally:
         if os.path.exists(new):
@@ -232,10 +250,15 @@ def unwritten(error):
 
 
 def by_hand():
-    """What the owner types in a terminal of their own when no window can come, or the place can't be written."""
-    line = json.dumps({'at': stamp(now()), 'on': False})
+    """What the owner types in a terminal of their own when no window can come, or the place can't be written. It leaves the
+    switch as turn() would: a broken file is kept beside the one that mends it, which is written first."""
+    path, line = f'{PLACE}/switch.jsonl', {'at': stamp(now()), 'on': False}
+    broken = state()['why'] == 'broken'
+    lines = ' '.join(shlex.quote(json.dumps(one)) for one in ([*rescued(), line] if broken else [line]))
+    write = f"printf '%s\\n' {lines}"
+    write += f' > {path}.new && {{ mv -T {path} {aside(path)}; mv -T {path}.new {path}; }}' if broken else f' >> {path}'
     return ('To turn it off without the window, type this in a terminal window of your own (agents are kept from it):\n'
-            f"mkdir -p {PLACE}; chmod -R u+rwX {PLACE}; echo '{line}' {'>' if state()['why'] else '>>'} {PLACE}/switch.jsonl")
+            f'mkdir -p {PLACE}; chmod -R u+rwX {PLACE}; {write}')
 
 
 # --- asking the owner
@@ -257,7 +280,7 @@ def ask(kind, ticket=None, branch=None, title='', parts=(), open=()):
     try:
         done = subprocess.run([SYSTEMD_RUN, '--user', '--collect', '--quiet', '--wait', f'--unit=powertest-{request}',
                                PYTHON, '-I', os.path.abspath(__file__), 'window', request], capture_output=True, text=True,
-                              errors='replace', stdin=subprocess.DEVNULL, timeout=NOTICE_SECONDS + limit(kind) + 60)
+                              errors='replace', stdin=subprocess.DEVNULL, timeout=longest(kind))
         why = (done.stderr.strip().splitlines() or [f'it ended with {done.returncode}'])[-1]
     except (OSError, subprocess.SubprocessError) as e:
         why = type(e).__name__
@@ -273,6 +296,11 @@ def ask(kind, ticket=None, branch=None, title='', parts=(), open=()):
 
 def limit(kind):
     return OFF_SECONDS if kind == 'off' else LIST_SECONDS
+
+
+def longest(kind):
+    """How long the window's process can take: the notice, the window, and for a list the form for a change after it."""
+    return NOTICE_SECONDS + limit(kind) * (1 if kind == 'off' else 2) + 60
 
 
 def save(path, what):
@@ -295,7 +323,10 @@ def window(request):
     except (OSError, ValueError):
         return 1
     try:
-        got = shown(asked)
+        if asked['kind'] != 'off':
+            asked['parts'] = [{k: part[k] for k in ('id', 'says', 'was') if k in part} for part in asked['parts']]
+        why = unreadable(asked)
+        got = {'answer': 'failed', 'why': why} if why else shown(asked)
         if got['answer'] == 'yes':
             why = turn(False) if asked['kind'] == 'off' else keep(asked)
             got = {'answer': 'failed', 'why': why} if why else got
@@ -305,11 +336,25 @@ def window(request):
     return 0
 
 
+def unreadable(asked):
+    """Why there is nothing to say yes to: no parts, or one without its id or its words; '' when there is."""
+    if asked['kind'] == 'off':
+        return ''
+    if not asked['parts']:
+        return 'no window came, as the list has no parts'
+    for n, part in enumerate(asked['parts'], 1):
+        if not (part.get('id') or '').strip():
+            return f'no window came, as part {n} of the list has no id'
+        if not (part.get('says') or part.get('was') or '').strip():  # without `says` but with `was`: taken out, and shown so
+            return f"no window came, as part {n} of the list ({part['id']}) has no words"
+    return ''
+
+
 def keep(asked):
     """Writes down the owner's yes with exactly what the window showed; '' or why it could not be."""
     name = f"{asked['ticket']}-{asked['branch']}.jsonl".replace('/', '-')
     try:
-        add(place('yes', name), {'at': stamp(now()), 'kind': asked['kind'], 'parts': asked['parts'], 'open': asked['open']})
+        add(place('yes', name), {'at': stamp(now()), **{k: asked[k] for k in ('kind', 'ticket', 'branch', 'title', 'parts', 'open')}})
     except OSError as e:
         return unwritten(e)
     return ''
@@ -395,7 +440,7 @@ def list_window(asked):
 
 def list_text(asked):
     """What the window shows: the ticket, what is unsolved, then the parts; a changed one as it was and as it is now."""
-    text = [f"Ticket #{asked['ticket']}: {asked['title']}"]
+    text = [f"Ticket #{asked['ticket']}: {asked['title']}\nBranch: {asked['branch']}"]
     if asked['kind'] == 'let-in':
         text.append('NOT CHECKED. No test has shown what stands below. "Let it in" lets it go in all the same, and it is shown '
                     'as not checked.')
@@ -405,7 +450,7 @@ def list_text(asked):
         text.append('-' * 60)
     for part in asked['parts']:
         if 'was' in part:
-            text.append(f"As it was:\n{part['was'] or '(not there)'}\n\nAs it is now:\n{part['says'] or '(taken out)'}\n")
+            text.append(f"As it was:\n{part['was'] or '(not there)'}\n\nAs it is now:\n{part.get('says') or '(taken out)'}\n")
         else:
             text.append(part['says'])
     return '\n\n'.join(text) + '\n'

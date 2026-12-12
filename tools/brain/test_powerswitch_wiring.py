@@ -4,18 +4,22 @@ home is a temporary one). Nothing here sends `off` through the hook to the real 
 
     python3 -I -m unittest discover -s tools/brain -p 'test_powerswitch_wiring.py'
 """
+import errno
 import json
 import os
 import re
 import shutil
 import subprocess
 import unittest
+import unittest.mock
 
 import powerswitch
 from test_powerswitch import HERE, OFF_SINCE, START, TYPED, SwitchCase
 
 SETTINGS = os.path.join(HERE, '..', '..', '.claude', 'settings.json')
 OFF = '{"at": "2026-12-11T20:00:00Z", "on": false}\n'
+ON = '{"at": "2026-12-11T23:05:00Z", "on": true}\n'  # 5:05 PM
+ASKED = '2026-12-11T23:30:00Z'  # 5:30 PM, when it was on
 
 
 class BrokenSwitchTest(SwitchCase):
@@ -94,6 +98,133 @@ class ByHandTest(SwitchCase):
         self.program(f'{self.home}/bin/zenity', '#!/bin/sh\necho "(zenity:7): Gtk-WARNING **: Failed to open display" >&2\nexit 1\n')
         self.assertRegex(self.last('off'), 'because the window did not come')
         self.assertEqual(self.ask_yes()['answer'], 'failed')
+
+
+class MendedSwitchTest(SwitchCase):
+    """A mended switch doesn't forget that it was on: what can't be read counts as on, however it is turned (H7)."""
+
+    LOST = (('empty', ''), ('its only line cut off', ON[:-9]), ('a line cut off after a good one', ON + OFF[:-9]),
+            ('off, on, then a line cut off', OFF + ON + OFF[:-9]), ('the first line lost', 'x\n' + ON.replace('23:05', '23:45')),
+            ('locked', ON), ('a folder', None))
+
+    def turn(self, way):
+        """Turns it the `way` the owner would; the program is the same each time, and the clock too."""
+        if way != 'by hand':
+            return self.say(way)
+        os.rename(f'{self.home}/bin/zenity', f'{self.home}/bin/gone')
+        said = self.say('off')
+        os.rename(f'{self.home}/bin/gone', f'{self.home}/bin/zenity')
+        line, = [one for one in said.splitlines() if one.startswith('mkdir ')]
+        done = subprocess.run(['/bin/sh', '-c', line], capture_output=True, text=True, timeout=30,
+                              env={'HOME': self.home, 'PATH': '/usr/bin:/bin'})
+        self.assertEqual((done.returncode, done.stderr), (0, ''), line)
+
+    def lost(self, what, text):
+        self.writable()
+        shutil.rmtree(self.place, True)
+        if text is None:
+            os.makedirs(self.file('switch.jsonl', 'x'))
+        else:
+            self.write(text, 'switch.jsonl')
+        if what == 'locked':
+            os.chmod(self.file('switch.jsonl'), 0)
+
+    def test_the_time_it_was_on_stays_on(self):
+        if os.geteuid() == 0:
+            self.skipTest('root can read anything, so a locked switch is not made here')
+        self.clock(START + 7200)
+        for what, text in self.LOST:
+            held = {}
+            for way in 'off', 'on', 'by hand':
+                with self.subTest(what, way=way):
+                    self.lost(what, text)
+                    self.assertEqual(powerswitch.state()['why'], 'broken')
+                    self.turn(way)
+                    self.assertEqual({k: powerswitch.state()[k] for k in ('on', 'why')}, {'on': way == 'on', 'why': ''})
+                    self.assertIs(powerswitch.was_off(ASKED), False)
+                    self.assertIs(powerswitch.was_off('2026-12-12T02:00:00Z'), way != 'on')
+                    with open(self.file('switch.jsonl')) as f:
+                        held[way] = f.read()
+                    aside, = [n for n in os.listdir(self.place) if n.startswith('switch.jsonl.')]
+                    if text is not None:
+                        os.chmod(self.file(aside), 0o600)
+                        with open(self.file(aside)) as f:
+                            self.assertEqual(f.read(), text)
+            with self.subTest(what, way='by hand as by the window'):
+                self.assertEqual(held.get('by hand'), held.get('off'))
+
+    def test_a_missing_switch_stays_one_that_was_not_there_yet(self):
+        for way in 'off', 'by hand':
+            with self.subTest(way):
+                shutil.rmtree(self.place, True)
+                self.turn(way)
+                self.assertIs(powerswitch.was_off('2026-12-11T22:00:00Z'), True)
+
+    def test_by_hand_keeps_the_lines_of_a_good_switch(self):
+        self.write(OFF + ON, 'switch.jsonl')
+        self.turn('by hand')
+        with open(self.file('switch.jsonl')) as f:
+            self.assertEqual(f.read(), OFF + ON + OFF.replace('20:00', '23:05'))
+
+    def test_a_full_disk_loses_nothing(self):
+        broken = OFF + ON + OFF[:-9]
+        self.write(broken, 'switch.jsonl')
+        with unittest.mock.patch.object(os, 'fsync', side_effect=OSError(errno.ENOSPC, 'No space left on device')):
+            self.assertRegex(self.last('on'), 'nothing changed, because .*No space left')
+        self.assertEqual(os.listdir(self.place), ['switch.jsonl'])
+        with open(self.file('switch.jsonl')) as f:
+            self.assertEqual(f.read(), broken)
+        self.clock(START + 7200)
+        self.say('off')
+        self.assertIs(powerswitch.was_off(ASKED), False)
+
+    def test_by_hand_on_a_full_disk_loses_nothing(self):
+        """A shell that may write no byte (`ulimit -f 0`) fails as on a full disk: the file is made, its words are not."""
+        broken = OFF + ON + OFF[:-9]
+        self.write(broken, 'switch.jsonl')
+        os.remove(f'{self.home}/bin/zenity')
+        line, = [one for one in self.say('off').splitlines() if one.startswith('mkdir ')]
+        done = subprocess.run(['/bin/sh', '-c', f"trap '' XFSZ; ulimit -f 0; {line}"], capture_output=True, text=True, timeout=30,
+                              env={'HOME': self.home, 'PATH': '/usr/bin:/bin'})
+        self.assertNotEqual(done.returncode, 0)
+        with open(self.file('switch.jsonl')) as f:
+            self.assertEqual(f.read(), broken)
+
+
+class KeptYesTest(SwitchCase):
+    """A yes holds what the window showed, and the window shows what the yes is for."""
+
+    def test_only_what_the_window_showed(self):
+        self.ask_yes(parts=[{'id': 'line:L1', 'says': 'The lamp lights', 'was': 'The lamp glows', 'see': 'HIDDEN'}])
+        kept, = self.kept()
+        self.assertNotIn('HIDDEN', self.window()['text'])
+        self.assertEqual(kept['parts'], [{'id': 'line:L1', 'says': 'The lamp lights', 'was': 'The lamp glows'}])
+
+    def test_whose_yes_it_is(self):
+        powerswitch.ask('yes', ticket=900, branch='fix/lamp', title='The lamp', parts=[{'id': 'line:L1', 'says': 'It lights'}])
+        kept, = self.kept(branch='fix-lamp')
+        self.assertEqual((kept['ticket'], kept['branch'], kept['title']), (900, 'fix/lamp', 'The lamp'))
+        self.assertIn('fix/lamp', self.window()['text'])
+
+    def test_no_window_for_a_list_with_nothing_to_read(self):
+        good = {'id': 'line:L1', 'says': 'It lights'}
+        for kind in 'yes', 'let-in':
+            for what, parts in (('no parts', []), ('no id', [good, {'says': 'It rings'}]), ('an empty id', [{'id': ' ', 'says': 'x'}]),
+                                ('no words', [good, {'id': 'line:L2'}]), ('empty words', [{'id': 'line:L2', 'says': ' '}]),
+                                ('empty, as before', [{'id': 'line:L2', 'says': '', 'was': ''}])):
+                with self.subTest(what, kind=kind):
+                    got = powerswitch.ask(kind, ticket=900, branch='lamp-900', title='The lamp', parts=parts)
+                    self.assertEqual(got['answer'], 'failed')
+                    self.assertRegex(got['why'], 'list|part')
+                    self.assertEqual((self.screen('notice'), self.screen(), self.kept()), ([], [], []))
+
+    def test_a_change_typed_late_is_waited_for(self):
+        """The notice just in time, then the list and the form each open for almost as long as they may be."""
+        self.owner('change', words='Sooner', lines='1', minutes=powerswitch.LIST_SECONDS // 60 - 5)
+        with unittest.mock.patch.object(subprocess, 'run', wraps=subprocess.run) as run:
+            self.assertEqual(self.ask_yes()['answer'], 'change')
+        waits, = [call.kwargs['timeout'] for call in run.call_args_list if call.args[0][0] == powerswitch.SYSTEMD_RUN]
+        self.assertGreater(waits, powerswitch.NOTICE_SECONDS + self.time() - START)
 
 
 class AloneTest(SwitchCase):
