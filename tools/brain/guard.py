@@ -75,6 +75,8 @@ owner, 2026-12-09), only when nothing else in the call is refused; the owner's A
 that session, run in the same folder under the same variables, within 10 minutes, while the owner's window holds it
 (ownerallow.py). Any Bash call that names the place those answers are kept, or runs the owner's window itself (read as the
 shell reads quotes, braces and globs), and an Edit or Write in that place are refused.
+Also refused, while the repo is public: a full test run, which is GitHub's (#878; `testguard.py` says which). One test file, named
+suites and every live step pass.
 Also refused: AskUserQuestion, whatever it asks (rules.md, "Alerts and questions"; #608).
 
     python3 -I -m unittest discover -s tools/brain -p 'test_guard.py'

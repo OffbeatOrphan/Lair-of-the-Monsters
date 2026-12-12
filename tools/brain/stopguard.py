@@ -95,6 +95,7 @@ import subprocess
 
 import appguard
 import shellread
+import testguard
 
 REFUSE = ("This could stop another session's program as well as your own: an agent stops only its own work, the programs its "
           'own session started (#822). Stop your own run by its PID (`kill <pid>` of a process your session started, `kill %1`, '
@@ -127,6 +128,7 @@ TEXT_RUNNERS = {'su', 'runuser', 'sg'}  # and a command line given with `-c` (sg
 # Programs that run a package's command or a program (`npx tsx -e ...`, `uv run python -c ...`): such a word is judged unless
 # it is an option's value (`npm test -- --grep kill`).
 RUNNERS = {'uv', 'uvx', 'npx', 'npm', 'pnpm', 'pnpx', 'yarn', 'bunx', 'poetry', 'pipx', 'pdm', 'hatch', 'rye', 'corepack'}
+CALLERS = {'npx', 'npm'}  # these give the text of `-c` or `--call` to a shell (`npx -c '<cmd>'`)
 KILL_LISTS = {'-l', '-L', '--list', '--table'}  # `kill -l`: the signals, nothing stopped
 # What only the shell that runs the kill has, so is always its own: a job (`%1`, `%%`, `%vim`), the last background job, itself.
 SHELLS_OWN = re.compile(r'%(?:[%+-]|\d+|\??[^\s$`*?\[{]+)?|\$!|\$\{!\}|\$\$|\$\{\$\}|\$\{?BASHPID\}?')
@@ -363,15 +365,27 @@ class Stop:
             refused = inner.refusal(command, cwd)
             if refused:
                 return refused
+            written = [appguard.unquote(w) for w in appguard.raw_words(command.text)]
+            if written[:1] == ['cd'] and written[1:2] not in ([], ['-']):  # what follows runs there
+                cwd = os.path.normpath(os.path.join(cwd, os.path.expanduser(self.app.expand(written[1]))))
         return None
 
     def words(self, words, cwd, whole, heredocs):
         """Judges a command from the word it runs, its wrappers gone; `heredocs`: the text of those it reads."""
         name = os.path.basename(words[0]) if words else ''
+        refused = testguard.refusal(words, self.app.folder(cwd))  # a full test run, which is GitHub's (#878)
+        if refused:
+            return refused
         if name in RUN_ANOTHER or name in RUNNERS:
             for at in range(1, len(words)):
                 if judged(words[at]) and not (name in RUNNERS and words[at - 1].startswith('-') and words[at - 1] != '--'):
                     refused = self.words(words[at:], cwd, whole, heredocs)
+                    if refused:
+                        return refused
+            if name in CALLERS:
+                given = [w for o, w in zip(words, words[1:]) if o in ('-c', '--call')]
+                for text in given + [w.partition('=')[2] for w in words if w.startswith('--call=')]:
+                    refused = self.line(text, cwd, whole)
                     if refused:
                         return refused
             if name in TEXT_RUNNERS:
@@ -397,6 +411,8 @@ class Stop:
             if kind == 'stdin' and not heredocs:
                 return self.ask('unseen', words)  # what it runs comes from a pipe: `... | base64 -d | bash`, `curl ... | sh`
             return None
+        if name == 'kf-long-test' and '--' in words:  # a diagnosing agent's probe: its command runs on the test machine
+            return self.line(' '.join(words[words.index('--') + 1:]), cwd, whole, Own.elsewhere())
         if name in REMOTES:
             return self.remote(name, words[1:], cwd, whole, heredocs)
         if name in WRITERS and any(os.path.basename(w.partition('=')[2] if w.startswith('of=') else w) in KILL_FILES for w in words[1:]):

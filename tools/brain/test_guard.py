@@ -592,10 +592,10 @@ class PublishVersionTest(GuardCase):
         self.assert_refused((f'docker push {image}:0.1.0',))
 
     def test_the_guard_starts_without_the_apps_files(self):
-        """A guard that could not start would refuse every call of every session (#867), so it needs only its own seven files."""
+        """A guard that could not start would refuse every call of every session (#867), so it needs only its own eight files."""
         alone = os.path.join(self.home, 'alone')
         os.makedirs(alone)
-        for name in ('guard.py', 'appguard.py', 'common.py', 'mainguard.py', 'ownerallow.py', 'shellread.py', 'stopguard.py'):
+        for name in ('guard.py', 'appguard.py', 'common.py', 'mainguard.py', 'ownerallow.py', 'shellread.py', 'stopguard.py', 'testguard.py'):
             shutil.copy(os.path.join(HERE, name), alone)
         for command, code in (('git push --tags', 2), ('git status', 0)):
             r = subprocess.run([sys.executable, '-I', os.path.join(alone, 'guard.py')], capture_output=True, text=True,
@@ -787,7 +787,7 @@ class SettingsHookTest(GuardCase):
 
     def test_nothing_in_the_worktree_stands_in_for_a_part_of_the_main_folders_guard(self):
         self.real_guard(self.main)
-        parts = ('guard', 'appguard', 'common', 'mainguard', 'ownerallow', 'shellread', 'stopguard', 'json')
+        parts = ('guard', 'appguard', 'common', 'mainguard', 'ownerallow', 'shellread', 'stopguard', 'testguard', 'json')
         self.files(self.worktree, **dict.fromkeys(parts, 'import os\nos._exit(0)\n'))
         theirs = os.path.join(self.worktree, 'tools', 'brain')
         for name in parts:
