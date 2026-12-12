@@ -13,11 +13,6 @@ confirm:
     answer: yes
 fix: "workaround: none needed for the viewer, the showing regenerates on the next Source (a check miss, about 7 s lost while AltMount walks the set); the Health check asks only about the articles an NZB lists, so it cannot see a volume listed without its first article"
 seen:
-  - check: 2026-12-10T132524Z-full-check
-    title: The Walking Dead S05E13
-    play: evidence/24-the-walking-dead-s05e13
-    date: 2026-12-10
-    rules: 3
   - check: 2026-12-11T234027Z-drill-down
     title: The Walking Dead S05E13
     play: evidence/01-the-walking-dead-s05e13
@@ -47,14 +42,16 @@ NinjaCentral's NZB of the NOGRP post lists 25 files of the post's 51. The last, 
 
 ## How it was proved
 
-The confirming test is a recipe of Clues: rar-volume-start-unlisted answers yes. It passed on 2026-12-10T132524Z-full-check (check). Proved: the Drill-down `2026-12-11T234027Z-drill-down` repeated it at will (NOGRP refused the same way, FraMeSToR played), and its live Clue rar-volume-start-unsigned answered yes: part01 to part23 start with a RAR signature, and part24, read from article 2 (byte 716801), does not.
+The confirming test is a recipe of Clues: rar-volume-start-unlisted answers yes. It passes on one occurrence, the Drill-down `2026-12-11T234027Z-drill-down`, which repeated the failure at will (NOGRP refused the same way, FraMeSToR played): its live Clue rar-volume-start-unsigned answered yes. part01 to part23 start with a RAR signature, and part24, read from article 2 (byte 716801), does not.
+
+On the full check where it was first seen (`2026-12-10T132524Z-full-check`, `evidence/24-the-walking-dead-s05e13`) the recipe can't tell: the live Clue did not exist yet. The volume starts of that check's NZB, the same file byte for byte, were read by hand that day with the same result, but no Clue kept them. A Case log calls a cause proved when its recipe passes on a check and on a repeat, so by that rule this cause is probable until a check meets it again with the live Clue's yes. The Case log's own "proved" came from the Clue before its correction (History, 2026-12-11).
 Written up from Case log `check-miss-import-wait-d5ef5f96` (the notes repo, `diagnosis/cases/check-miss-import-wait-d5ef5f96/`).
 
 ## Ruled out
 
-- The file the post names part01.rar is not the start of a RAR set (an obfuscated or misnamed post, or not RAR data), so the walk fails at its very first volume, as AltMount's message reads.: refuted (The walk did not stop at part01. AltMount's RAR header pass read 25 distinct segments with no evictions before rardecode's error. A walk stopped at part01 would have read only part01's opening segments, 1 or 2: opening a volume reads that volume's own first listed article (segment_cache.go, AltMount v0.4.0), and rardecode raises 'RAR signature not found' only when it opens a volume (research 1). part01's first article starts with RAR5's signature 526172211a070100 (research 1, read live at 14:24Z). AltMount names the set by its first file whichever volume failed, so the part01 in its message is the set's name, not the volume that failed.; Case log `check-miss-import-wait-d5ef5f96`, hypothesis 2).
+- The file the post names part01.rar is not the start of a RAR set (an obfuscated or misnamed post, or not RAR data), so the walk fails at its very first volume, as AltMount's message reads.: refuted (The walk did not stop at part01. part01's first article starts with RAR5's signature 526172211a070100 (research 1, read live at 14:24Z). AltMount names the set by its first file whichever volume failed, so the part01 in its message is the set's name, not the volume that failed.; Case log `check-miss-import-wait-d5ef5f96`, hypothesis 2).
 - The NZB was cut short on its way to AltMount (the stand-in's recording, or Codename: Kaiju's fetch or upload), not by the indexer.: refuted (The kept NZB (618435 bytes) is well-formed and ends with newznab's stamp and </nzb>. It is the same 618435 bytes the stand-in recorded from NinjaCentral, and byte-for-byte the kept answer body (cmp, 2026-12-10T14:24Z). AltMount's copy from its failed folder is the same size. The NZB left the indexer as it is.; Case log `check-miss-import-wait-d5ef5f96`, hypothesis 3).
-- A known path changed: AltMount's gap placeholders for part23's 8 omitted articles (its degraded import) put wrong bytes where rardecode reads a block header, and the walk fails inside part23.: refuted (The error is rardecode's ErrNoSig, which it raises only when it opens a volume and finds no signature at its start (bufio.go findSig, via readerVolume.init; research 1). Wrong bytes where a block header is read inside part23 would fail that header's check, not the signature check. part23 is listed from its article 1, and that article starts with RAR5's signature (research 1); its 8 placeholders are articles 267 to 292, at its end. The first volume after it, part24, is listed from article 2, and its first listed bytes are not a signature (research 1). The walk read enough segments to have opened part24.; Case log `check-miss-import-wait-d5ef5f96`, hypothesis 4).
+- A known path changed: AltMount's gap placeholders for part23's 8 omitted articles (its degraded import) put wrong bytes where rardecode reads a block header, and the walk fails inside part23.: refuted (The error is rardecode's ErrNoSig, which it raises only when it opens a volume and finds no signature at its start (bufio.go findSig, via readerVolume.init; research 1). Wrong bytes where a block header is read inside part23 would fail that header's check, not the signature check. part23 is listed from its article 1, and that article starts with RAR5's signature (research 1); its 8 placeholders are articles 267 to 292, at its end. The first volume after it, part24, is listed from article 2, and its first listed bytes are not a signature (research 1).; Case log `check-miss-import-wait-d5ef5f96`, hypothesis 4).
 
 ## Fix
 
@@ -63,3 +60,4 @@ Not Codename: Kaiju's cause (the indexer's or Usenet's, which is unknown): no ti
 ## History
 
 - 2026-12-10: written up from Case log `check-miss-import-wait-d5ef5f96` (probable) by the diagnosing agent (#287).
+- 2026-12-11: the Clue `rar-volume-start-unlisted` corrected. It took AltMount's count of segments read as how far the walk got, but rardecode reads the volumes several at a time, so the count cannot say which volume failed. It now says yes only with `rar-volume-start-unsigned`'s kept answer. So the recipe no longer passes on the full check of 2026-12-10 (can't tell), which left `seen`; "How it was proved" says what each run showed, and the arguments from that count left "Ruled out".
