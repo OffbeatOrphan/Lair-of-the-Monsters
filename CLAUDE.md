@@ -46,6 +46,10 @@ Two written rules for reviewing a change: a test reaches the code that uses it, 
 
 Every builder's brief starts from `docs/agents/builder-brief.md`, every reviewer's from `docs/agents/review-brief.md` (it also says which review a change needs): point the agent there and write only what is special to the job, never a copy of an old brief. Before a grilling, one helper gathers the facts on one page: `docs/agents/facts-brief.md`.
 
+### Power Test
+
+How a change is planned, tested and shown to the owner, and what the tools refuse without it: `docs/agents/power-test.md`. Only the owner turns it on or off (`/powertest`).
+
 ### A page the owner will look at
 
 `docs/agents/ui-design-check.md`, before the owner sees it: the settings app, the status board and any other page.

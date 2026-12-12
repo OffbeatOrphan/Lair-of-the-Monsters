@@ -570,5 +570,45 @@ class NobodyElsesWindowTest(SwitchCase):
             self.assertIn(part['says'], shown)
 
 
+class SeenByTakingOutTest(SwitchCase):
+    def test_the_window_is_started_with_the_systems_own_python(self):  # B9: a false python3 first in line
+        self.owner('refuse')
+        self.ask_yes()
+        started, = self.screen('started')
+        program = started['args'][started['args'].index('-I') - 1]
+        self.assertRegex(program, r'^/usr/bin/python3[\d.]*$')
+
+    def test_allow_counts_when_the_one_who_asked_is_gone(self):  # H2, B3: Esc in the session, a closed terminal
+        with open(f'{self.home}/bin/systemd-run') as f:
+            text = f.read()
+        self.program(f'{self.home}/bin/systemd-run', text.replace('clean = {', 'os.kill(os.getppid(), 9)\nclean = {', 1))
+        ended = subprocess.run([sys.executable, '-I', f'{self.home}/runner.py', os.path.join(HERE, 'powerswitch.py'), 'off'], timeout=60,
+                               capture_output=True, env={'HOME': self.home, 'PATH': '/usr/bin:/bin', 'TZ': 'America/Chicago'}).returncode
+        self.assertEqual(ended, -9, 'the one who asked was stopped before the window came')
+        end = time.monotonic() + 20
+        while powerswitch.state()['on'] and time.monotonic() < end:
+            time.sleep(0.05)
+        self.assertIs(powerswitch.state()['on'], False, 'the owner pressed Allow, and the switch is off')
+
+    def test_a_notice_closed_without_a_click_opens_no_window(self):  # H2, B3
+        self.owner(notice='closed')
+        self.assertEqual(self.ask_yes()['answer'], 'no answer')
+        self.assertEqual((self.screen(), self.kept()), ([], []))
+
+    def test_a_second_yes_keeps_the_first(self):  # B5, B7: the yes to a change stands beside the yes to the whole list
+        self.ask_yes()
+        self.ask_yes(parts=[{'id': 'line:L1', 'was': LIST[0]['says'], 'says': 'What you should see, 1: The lamp lights at once'}])
+        self.assertEqual([len(k['parts']) for k in self.kept()], [len(LIST), 1])
+
+    def test_a_line_taken_out_or_put_in_is_said_so(self):  # B7
+        self.ask_yes(parts=[{'id': 'line:L2', 'was': LIST[1]['says'], 'says': ''}, {'id': 'line:L3', 'was': '', 'says': 'What you should see, 3: The door opens'}])
+        text = self.window()['text']
+        self.assertRegex(text, r'(?is)The bell still rings.*taken out.*not there.*The door opens')
+
+    def test_the_tickets_own_number_not_only_the_branchs(self):  # B1: the window shows the branch lamp-900 too
+        powerswitch.ask('yes', ticket=901, branch='lamp', title='The lamp', parts=LIST)
+        self.assertIn('#901', self.window()['text'])
+
+
 if __name__ == '__main__':
     unittest.main()

@@ -2,9 +2,9 @@
 
 Every builder of a Codename: Kaiju ticket, and every agent that repairs what a review found, starts from this page. The lead's own brief adds only what is special to the job (ticket, branch, base, worktree, report path, what is settled), and where the two differ, the lead's wins. A wrong line here is fixed here, never in a copy. `kf-agent` starts a builder with four tools (Bash, Read, Edit, Write); the lead adds `--full` for a job that needs the web, an MCP server or agents of its own.
 
-You are one agent; the lead is another Claude Code session that reads your pane and your report.
+The lead is another session, that reads your pane and report.
 
-**Read this page, your brief and your ticket** with its comments (`gh issue view <n> --json title,body,comments`; the owner's decisions are often in a comment); for a spec's ticket, the spec's "Building it" too. No other page of this repo is read through unless this one says so, whatever a skill says: search, then read the part you need.
+**Read this page, your brief and your ticket** with its comments (`gh issue view <n> --json title,body,comments`; the owner's decisions are often there); for a spec's ticket, the spec's "Building it" too; and "The builder" in `docs/agents/power-test.md`, then your list: never change its tests. No other page of this repo is read through unless this one says so, whatever a skill says: search, then read the part you need.
 
 ## Look up when you need it
 
@@ -22,7 +22,7 @@ You are one agent; the lead is another Claude Code session that reads your pane 
 ## Steps
 
 0. From your first step keep `<report>-progress.md` beside your report, updated after each slice: what is done, what is next. A run cut off by the usage limit resumes from it ([Long agents keep a progress file](../../tools/brain/docs/rules.md#long-agents-keep-a-progress-file)).
-1. `git fetch origin`. Your worktree is on your branch, and the base's tip is an ancestor of HEAD; if not, merge the base in. `kf-agent` installs a new worktree's packages; if `node_modules` or `ui/node_modules` is missing, run `kf-suite-lock "npm ci && npm --prefix ui ci"`.
+1. `git fetch origin`. Your worktree is on your branch; merge the base in when its tip is not in HEAD. `kf-agent` installs a new worktree's packages; if `node_modules` or `ui/node_modules` is missing, run `kf-suite-lock "npm ci && npm --prefix ui ci"`.
 2. If your brief names a wip branch, carry on from it (`git log` and `git diff` against yours first): don't rebuild what is there.
 3. Build with the skill `mattpocock-skills:tdd`, one red-green slice at a time (no Skill tool: read the file `ls ~/.claude/plugins/cache/*/mattpocock-skills/*/skills/*/tdd/SKILL.md | sort -V | tail -1` names). Where it asks the user, your brief and ticket answer. Each repair of a review's finding starts with a test that fails on today's code. A finding that turns out wrong is said in the report, not "fixed".
 4. Commit and push your branch after every green slice. Keep your commits as they are: never squash, never `git reset --soft` onto a ref another worktree's fetch can move, never force-push. Mutation testing runs on a throwaway detached commit (`git switch --detach`), never on your branch. Open a draft PR to main at your first push ("Part of #<n>"): GitHub tests only PRs to main. A spec's ticket too: that PR is only for its tests.

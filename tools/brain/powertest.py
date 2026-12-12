@@ -898,7 +898,7 @@ def building_began(said, events, pr):
         at, *paths = one.split('\n')
         if any(p and not is_test(p) and not p.endswith('.md') for p in paths):
             times.append(int(at))
-    times += [powerswitch.moment(e['at']).timestamp() for e in events if e['what'] == 'started' and (e.get('agent_job') or e.get('job')) in ('build', 'fix')]
+    times += [powerswitch.moment(e['at']).timestamp() for e in events if e['what'] == 'started' and e.get('job') in ('build', 'fix')]
     return min(times, default=None)
 
 
