@@ -205,10 +205,16 @@ A command of the replayed Recording, archived by #273, runs only when the owner 
 
 ### The test commands
 
-Briefs and merge checks run `npm run check` (CI's command), `npm run test:a4` and only the integration suites that fit the change (`npm run test:integration -- <suite> ...`), and the full integration run is GitHub's Big app test, which main's lock asks for before any merge and which a change to only notes, rules or brain tools skips; once the repo is private, where that lock is not free, `kf-merge` runs all three in full on the exact commit before every merge, the integration run skipped for such a change too.
+While the repo is public, agents run only quick tests on the laptops (the test files of what they changed, lint, type checks, and the integration suites that fit, by name: `npm run test:integration -- <suite> ...`), and every full run (`npm run check`, `npm run check:brain`, a whole `npm run test:integration`) is GitHub's, on a draft pull request to main opened at the first push, whose tests main's lock asks for before any merge; the integration run is skipped there for a change to only notes, rules or brain tools.
 
-- **Why:** "I don't want things to break, but I also don't want to do tests for no reason." (owner, 2026-12-06, then "sounds good" to one full run, on GitHub, with the lock; #514: the full run took 11 to 15 minutes on the laptop and again on GitHub, for every change). Before: "Do all 7" (owner, 2026-12-01, the retro of #323): fix323-core's change broke two A4 cases that only PR #343's CI caught, since no brief named `test:a4`; plain `tsc` skips the test files; CI runs `npm run check`.
-- **Enforced by:** GitHub's lock on main (branch protection: `Small tests`, `A4 test` and each `Big app test` lane must pass); `scripts/big-test.mjs` (`tests/unit/big-test.test.ts`); once the repo is private: `kf-merge` (`test_kf_merge.py`); which suites fit: by hand.
+GitHub tests only pull requests to main, so a branch that goes into an integration branch instead (a spec's ticket) gets a draft pull request to main of its own just for the tests, never merged: closed once the ticket is in the integration branch.
+
+Live tests (checks, Drill-downs and every other step that uses real indexers and Usenet) are no test runs: they run here when the rules ask for them, by whoever runs them today.
+
+While the repo is private, GitHub runs none of this and that lock is not free: a builder then runs `npm run check` and `npm run test:a4` before its DONE, and `kf-merge` runs all three in full on the exact commit before every merge, the integration run skipped for such a change too.
+
+- **Why:** decided by the owner on 2026-12-11 (#878): every builder ran about 22 minutes of tests here that GitHub ran again on its pull request, where nothing merges before they pass; a tool blocks it, not only this rule. The one full run on GitHub, with the lock, is the owner's decision of 2026-12-06 (#514); a change once broke two A4 cases that only its pull request's tests caught (#343).
+- **Enforced by:** the guard, which refuses an agent's full run while the repo is public (`testguard.py`, `test_testguard.py`); `kf-wait-agent`, which asks GitHub about a builder's commit (`test_kf_wait_agent.py`); GitHub's lock on main (branch protection: `Small tests`, `A4 test` and each `Big app test` lane must pass); `scripts/big-test.mjs` (`tests/unit/big-test.test.ts`); while the repo is private: `kf-merge` (`test_kf_merge.py`); which suites fit, and closing a ticket's draft pull request: by hand.
 
 ### The test runners' conditions
 
@@ -275,10 +281,10 @@ A setting only the owner tunes for checks (the wait times and the like) lives in
 
 ### A builder's DONE is pushed and checked
 
-A building agent's report ends with one line `DONE <branch> <sha>` naming a pushed commit that passed the brief's test commands, its branch carries no mutation-testing commits, and it never force-pushes.
+A building agent's report ends with one line `DONE <branch> <sha>` naming a pushed commit whose quick tests passed and that GitHub tests ([The test commands](#the-test-commands)), its branch carries no mutation-testing commits, and it never force-pushes.
 
 - **Why:** "Do all 7" (owner, 2026-12-01, the retro of #323): fix323-ui wrote its report with placeholders while its tests still ran, which woke the lead's watcher; it pushed b238085 before `npm run check`, which the byte guard failed; and it left WIP and MUTATION commits, then force-pushed its branch to fold them.
-- **Enforced by:** `kf-wait-agent` (`tools/brain/kf_wait_agent.py`, `test_kf_wait_agent.py`: it asks GitHub, the worktree and `kf-suite-lock`'s record of the runs whether the named commit is pushed, clean and passed `npm run check` and `npm run test:a4`, and says what is missing or cannot be checked; `--check` asks the same before the DONE), `guard.py` (refuses a force push; `test_guard.py`); which integration suites fit, and no mutation commits, by hand.
+- **Enforced by:** `kf-wait-agent` (`tools/brain/kf_wait_agent.py`, `test_kf_wait_agent.py`: it asks GitHub and the worktree whether the named commit is pushed and clean and whether GitHub's tests on it failed or have no pull request to run for, still running being fine and said, or, while the repo is private, `kf-suite-lock`'s record whether it passed `npm run check` and `npm run test:a4`, and says what is missing or cannot be checked; `--check` asks the same before the DONE), `guard.py` (refuses a force push; `test_guard.py`); which integration suites fit, and no mutation commits, by hand.
 
 ### Long agents keep a progress file
 
@@ -340,7 +346,7 @@ CI state is read with `prwatch.py`: right after a push `prwatch.py <n>` runs in 
 
 ### Merging into an integration branch
 
-A build merges each ticket's branch into its integration branch (one draft PR to main closing all its tickets) in a merge worktree with `git merge --no-ff`, runs `revcheck.py` against every earlier ticket merge and `npm run check` under the suite lock (`kf-suite-lock`), pushes after every merge, comments "merged into `<branch>` at <sha>" on the ticket and watches the draft PR with `prwatch.py`, whose RED stops further merges until it is fixed.
+A build merges each ticket's branch into its integration branch (one draft PR to main closing all its tickets) in a merge worktree with `git merge --no-ff`, runs `revcheck.py` against every earlier ticket merge and the tests that fit the merge ([The test commands](#the-test-commands)), pushes after every merge, so that GitHub runs every test on the draft PR, comments "merged into `<branch>` at <sha>" on the ticket and watches the draft PR with `prwatch.py`, whose RED stops further merges until it is fixed.
 
 - **Why:** "Do all 7" (owner, 2026-12-01, the retro of #323): the draft PR's CI tests the branch merged with main and went red at 04:04 on main's new tests, but nobody watched it until the lead's own merge of main about two hours later; `check:brain` does not compile; twice a builder's squash undid a merged ticket (#326 undid #332, #336 deleted #329). Saving as it goes lets a stopped session resume from the branch, the ticket comments and the note (#279).
 - **Enforced by:** `revcheck.py` (`test_revcheck.py`), `prwatch.py` (`test_prwatch.py`); the order by hand.
