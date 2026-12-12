@@ -123,14 +123,23 @@ ABOUT = {
 }
 
 
+NUMBERS = {'imdb': 'IMDb', 'tmdb': 'TMDB', 'tvdb': 'TVDB', 'tvmaze': 'TVmaze'}  # the film and series lists a search goes by
+KINDS = {checkkinds.QUICK: 'a quick check, some new titles one after the other', checkkinds.FULL: 'a full check, many new titles and what a viewer does between them',
+         checkkinds.DRILL: 'a drill-down, one title looked at closely'}
+
+
 def _seconds(s):
     return f"{(s.get('ms') or 0) / 1000:.1f} s"
 
 
 def _searched(s):
     by, _, how = s['way'].split(' ')[0].partition(':')  # 'id:imdb', 'name:main:season'
-    how = ', '.join(p for p in how.split(':') if p and p != 'main')
-    return (f"{s.get('source') or 'An indexer'} searched by {'number' if by == 'id' else by}{f' ({how})' if how else ''}: "
+    if by == 'id':
+        how = f"its {NUMBERS[how]} number" if how in NUMBERS else 'its number'
+    else:
+        more = ', '.join(p for p in how.split(':') if p and p != 'main')
+        how = by + (f' ({more})' if more else '')
+    return (f"{s.get('source') or 'An indexer'} searched by {how}: "
             f"{s.get('count') or 0} found, {s.get('kept') or 0} fit the title")
 
 
@@ -181,15 +190,15 @@ def _app_steps(text):
 
 _T = r'(?P<title>.*)'
 PROGRESS_WORDS = [(re.compile(rx + '$'), words, name) for rx, words, name in (
-    (f"(?P<kind>{'|'.join(checkkinds.NAMES)}) started", 'The test started: a {kind}', ''),
+    (f"(?P<kind>{'|'.join(checkkinds.NAMES)}) started", 'The test started: {kind}', ''),
     (r'The everyday .* stopped for the check .*', 'Your everyday app was stopped for the test. It is started again when the test ends', ''),
     (r'The everyday .* was started again .*', 'Your everyday app was started again', ''),
     (r'(?P<title>The everyday .* could not be started again).*', 'Your everyday app could not be started again', ''),
     (r'reset kaijuflow: restored from template', "The test app's memory was cleared", ''),
-    (r'reset .*', None, 'getting the test app ready'),
-    (r'titles: .*', None, 'how many titles are done'),
-    (r'> reset', None, 'getting the test app ready'),
-    (r'> log wait: .*', None, "reading the app's own log"),
+    (r'reset .*', None, 'a step in getting the test app ready'),
+    (r'titles: .*', None, 'a note of how many titles are done'),
+    (r'> reset', None, 'a step in getting the test app ready'),
+    (r'> log wait: .*', None, "a look at the app's own log"),
     (r'> draw', 'The titles are drawn', ''),
     (f'> draw a replacement: {_T}', '{title}: nothing to play, so another title is drawn', ''),
     (f'> list: {_T}', '{title}: asks for the list of copies', ''),
@@ -221,7 +230,7 @@ def _progress_steps(text, start):
             at += datetime.timedelta(days=1)
         last = at
         rx, words, name = next(((rx.match(m[4]), w, n) for rx, w, n in PROGRESS_WORDS if rx.match(m[4])), (None, None, OTHER))
-        out.append((at.strftime('%Y-%m-%dT%H:%M:%SZ'), words and _capital(words.format(**rx.groupdict())), name))
+        out.append((at.strftime('%Y-%m-%dT%H:%M:%SZ'), words and _capital(words.format(**{k: KINDS.get(v, v) for k, v in rx.groupdict().items()})), name))
     return out
 
 
