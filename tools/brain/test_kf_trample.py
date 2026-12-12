@@ -12,7 +12,7 @@ import tempfile
 import time
 import unittest
 
-from test_kf_merge import NPM, SYSTEMD_RUN
+from test_kf_merge import NPM, SYSTEMD_RUN, switch_off
 from test_kf_remote_test import SSH
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -57,6 +57,7 @@ class TrampleTest(unittest.TestCase):
     def setUp(self):
         self.home = tempfile.mkdtemp(prefix='kf-trample-')
         self.addCleanup(shutil.rmtree, self.home, True)
+        switch_off(self.home)
         os.makedirs(f'{self.home}/bin')
         for name, text in (('gh', GH), ('npm', NPM), ('systemd-run', SYSTEMD_RUN), ('journalctl', '#!/bin/sh\n')):
             self.tool(name, text)
