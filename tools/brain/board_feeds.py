@@ -202,7 +202,7 @@ def kf_agent(problem, run=subprocess.run, logs=LOGS, repo=REPO_DIR, notes=NOTES,
     brief = BRIEF.format(feed=problem['feed'], since=clock(problem['since']), error=problem['error'], repo=repo,
                          report=report, progress=report[:-3] + '-progress.md')
     os.makedirs(logs, exist_ok=True)
-    cmd = [kf_agent, name, '--cwd', repo, '--model', 'sonnet', '--effort', 'medium',
+    cmd = [kf_agent, name, '--cwd', repo, '--model', 'sonnet', '--effort', 'medium', '--job', 'other',
            '--report', report, brief]
     try:
         done = run(cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=START_WAIT, env=env)
