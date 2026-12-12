@@ -5,6 +5,16 @@ Claude Code runs it (`.claude/settings.json`, on Bash, Read, Grep, Edit, Write, 
 samples: `fixtures/2026-11-15-hook-payloads/`). It exits 2 with the reason on stderr to refuse the call, 0 to allow it. Every
 refusal ends by saying not to reword the call to get it through (`DO_NOT_REWORD`, #615).
 
+The settings' command runs the guard of the main folder, `~/code/KaijuFlow`, whatever the session's own folder is, so a change
+to the guard is live once that folder is pulled, and a branch's own copy does not judge its session (#867). Where that folder
+has no guard (another computer, the test machine, GitHub), the session's own copy runs. A guard that crashes as it starts, or
+a missing `python3`, refuses the call: the command turns every exit but 0 into 2, the only one Claude Code refuses on. So a
+change to the guard is tried through its test suite (below; the command itself: `SettingsHookTest`), never through one's own hook.
+Known limits of that: a branch that edits its own `.claude/settings.json` (the command, or an `env` with another HOME or PATH)
+chooses its guard; a worktree whose settings are from before #867 runs its own until it merges main; with no HOME set, the
+session's own copy runs; and in the moment git writes the main folder's `guard.py` anew (about 0.2 ms) the file is missing, and
+the session's own copy runs, or it is empty or cut off, and the call passes unjudged.
+
 Refused: a shell command, Read or Grep that reaches into the test folder (`common.DEFAULT_TEST_DIR`, and TEST_DIR when
 set) outside `store/` and `backups/`, where the key files (`indexers.json`, `limits.json`, ...) and the test copies'
 config folders live; a search from a folder holding it (`grep -r x ~`, `find / -name ...`, a Grep on `~`); and a
@@ -30,7 +40,7 @@ line from there on is judged alone as well. Each command is judged from the word
 plain wrappers `env`, `command`, `time`, `nohup`, `sudo` and `ck-owner` (the owner's key, which appguard.py refuses to agents
 anyway) before it are skipped (`GIT_TRACE=1 git push --tags`), and the command string of `bash -c` (`sh -c`, `fish -c`, ...,
 appguard.SHELLS) is judged as a command line of its own.
-A call the guard itself fails on (too deeply nested, over SECONDS, a bug) is refused: a crash would let it through.
+A call the guard itself fails on (too deeply nested, over SECONDS, a bug) is refused, and told why.
 Known limits (a guardrail against slips, not a sandbox): paths and words built at run time (`$(...)` output, variables, an
 array run as a command, globs over the folder's name, symlinks inside the repo), `pushd`, a `cd` in a subshell taken as lasting,
 another program's own working folder (`git -C`, `docker exec -w /config`), a command run by another wrapper (`xargs git push`,
@@ -404,7 +414,7 @@ def _runs_publishing_workflow(words):
                                or os.path.basename(workflow[0]) in PUBLISHING_WORKFLOW_FILES)
 
 
-# KaijuFlow's image (release/versionfile.py's IMAGE and the old name, written out: a guard that cannot start lets every command through, so it
+# KaijuFlow's image (release/versionfile.py's IMAGE and the old name, written out: a guard that cannot start refuses every call, so it
 # needs no file of the app's), by any registry spelling and in any letter case: the publishing workflow is
 # the only one that pushes it (spec #554, story 43), so a push from this machine never replaces a published number's image.
 KAIJUFLOW_IMAGE = re.compile(r'(?<![\w.-])(?:(?:ghcr\.io|(?:index\.)?docker\.io)/)?'
@@ -597,7 +607,7 @@ def main():
     signal.alarm(SECONDS)
     try:
         message = refusal(tool, tool_input, cwd, stopguard.Own.of_hook(call.get('session_id')))
-    except Exception as e:  # too deep, too slow or a bug: a crash would let the call through
+    except Exception as e:  # too deep, too slow or a bug: say so, not a traceback
         message = REFUSE_FAILED.format(type(e).__name__)
     finally:
         signal.alarm(0)

@@ -54,7 +54,7 @@ import shellread
 
 OWNER, NAME = 'offbeatorphan', 'codename-kaiju'
 APP = re.compile(rf'(?<![\w.-]){OWNER}/+(?:\./+)*{NAME}(?:\.git)?(?![\w.-])', re.I)
-CLONE = '~/code/Codename-Kaiju'  # cleancopy.FOLDER, written out: a guard that cannot start lets every command through
+CLONE = '~/code/Codename-Kaiju'  # cleancopy.FOLDER, written out: a guard that cannot start refuses every call
 SECONDS = 5
 
 ONE_WAY = ("The app's public repo only gets clean copies, through the check before the push. The one way: `tools/brain/cleancopy.py` makes the copy, "
