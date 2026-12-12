@@ -1,6 +1,6 @@
 # The builder's brief
 
-Every builder of a Codename: Kaiju ticket, and every agent that repairs a review's findings, starts here. The lead (another session) adds in its own brief only what is special to the job (ticket, branch, base, worktree, report path, what is settled), and where the two differ, the lead's wins. It names the exact parts to read, never "read all of this". A wrong line here is fixed here, never in a copy. `kf-agent` gives a builder four tools (Bash, Read, Edit, Write); `--full` adds the web, MCP servers and agents of its own.
+Every builder of a Codename: Kaiju ticket, and every agent that repairs a review's findings, starts here. The lead (another session) adds in its brief only what is special to the job (ticket, branch, base, worktree, report path, what is settled), and where the two differ, the lead's wins. It names the exact parts to read, never "read all of this". A wrong line here is fixed here, never in a copy. `kf-agent` gives a builder four tools (Bash, Read, Edit, Write); `--full` adds the web, MCP servers and agents of its own.
 
 **Read this page, your brief and your ticket** with its comments (`gh issue view <n> --json title,body,comments`; the owner's decisions are often there); for a spec's ticket, the spec's "Building it" too; and "The builder" in `docs/agents/power-test.md`, then your list; never change its tests. No other page of this repo is read through unless this one says so, whatever a skill says: search, then read the part you need.
 
@@ -19,8 +19,8 @@ Every builder of a Codename: Kaiju ticket, and every agent that repairs a review
 
 ## Steps
 
-0. From your first step keep `<report>-progress.md` beside your report, updated after each slice: done, next. A run that is cut off resumes from it ([Long agents keep a progress file](../../tools/brain/docs/rules.md#long-agents-keep-a-progress-file)).
-   At each update run `python3 -I tools/brain/ctx_nudge.py size`. **From 200,000** start nothing new: finish and push what is open, report what is left and stop (`BLOCKED: over 200,000 tokens`); a fresh agent carries on.
+0. From your first step keep `<report>-progress.md` beside your report, updated after each slice: done, next. A run cut off resumes from it ([Long agents keep a progress file](../../tools/brain/docs/rules.md#long-agents-keep-a-progress-file)).
+   At each update run `python3 -I tools/brain/ctx_nudge.py size`. **From 200,000** start nothing new: finish and push what is open, report what is left and stop (`BLOCKED: over 200,000 tokens`); a fresh one carries on.
 1. `git fetch origin`. Your worktree is on your branch; merge the base in when its tip is not in HEAD. `kf-agent` installs a new worktree's packages; if `node_modules` or `ui/node_modules` is missing, run `kf-suite-lock "npm ci && npm --prefix ui ci"`.
 2. If your brief names a wip branch, carry on from it (`git log` and `git diff` against yours first).
 3. Build with the skill `mattpocock-skills:tdd`, one red-green slice at a time (no Skill tool: read the file `ls ~/.claude/plugins/cache/*/mattpocock-skills/*/skills/*/tdd/SKILL.md | sort -V | tail -1` names). Where it asks the user, your brief and ticket answer. Each repair of a review's finding starts with a test that fails on today's code. A finding that turns out wrong is said in the report, not "fixed".
