@@ -554,7 +554,7 @@ class CausesUnderOneFingerprint(unittest.TestCase):
         return out.strip()
 
     def log(self):
-        return logs(self.cases)[self.id]
+        return caselog.load(os.path.join(self.cases, self.id))
 
     def held(self, says, *quotes, refuted=False):
         n = len(self.log()['hypotheses']) + 1
@@ -1100,6 +1100,104 @@ class JudgeAgainTest(EmptyLists):
         self.assertIn(f'{self.id}: took occurrence 2 out', out)
         self.assertEqual(self.judge('broken')[0], 1)
         self.assertEqual(self.judge('no-such-log'), (1, f'refused: no Case log no-such-log under {self.cases}\n'))
+
+
+OTHER = 'nothing-to-play-indexer-page-690a4354'
+
+
+class TwoLogs(EmptyLists):
+    """Two Case logs of one fingerprint that share one failure, as 1ee0d82c and 690a4354 are (#870). The older: the film,
+    under the film cause, and a Drill-down's episode. The other, OTHER: the episode in a check, then that same Drill-down."""
+    def setUp(self):
+        super().setUp()
+        self.film_cause()
+        self.drill = repeated(self, MINUTES, '2026-12-11T234427Z-drill-down')
+        meta = os.path.join(self.drill, 'evidence.json')
+        put_json(meta, dict(br_json(meta), check='2026-12-11T234427Z-drill-down'))
+        self.assertEqual(case_cmd(self.cases, 'repeat', self.id, self.drill)[0], 0)
+        self.older, mine = self.id, self.cases
+        self.cases = mine + '-2'  # as deep as the first, so the evidence paths hold when the log is moved beside it
+        _, self.their_check = stored_check(self, name='2026-12-10T011439Z-quick-check', plays=(MINUTES,))
+        diagnosis.after_check(self.their_check, os.path.dirname(self.their_check), cases=self.cases, entries=[])
+        self.assertEqual(case_cmd(self.cases, 'repeat', self.older, self.drill)[0], 0)
+        os.rename(os.path.join(self.cases, self.older), os.path.join(mine, OTHER))
+        self.cases, self.id = mine, OTHER
+        self.write(OTHER, id=OTHER, opened='2026-12-10T01:15:43.712Z')
+        self.write(self.older, opened='2026-12-01T00:42:56.324Z')
+        self.no_copy = self.held('no indexer holds the episode', self.quote(1), self.quote(2))
+        self.id = self.older
+
+    def write(self, cid, **fields):
+        d = os.path.join(self.cases, cid)
+        caselog.save(d, dict(caselog.load(d), **fields))
+
+    def quote(self, n):
+        return {'occurrence': n, 'clue': 'search-missed-yearless-release',
+                'text': 'This Hour Has 22 Minutes S01E04 is not a film: only a film is asked about'}
+
+    def merge(self, *args):
+        return case_cmd(self.cases, 'merge', *(args or (OTHER, self.older)))
+
+
+class MergeTest(TwoLogs):
+    def test_two_logs_of_one_fingerprint_become_the_older_one_with_every_failure_once(self):
+        theirs = caselog.load(os.path.join(self.cases, OTHER))
+        mine = self.log()
+
+        code, out = self.merge()
+
+        self.assertEqual(code, 0, out)
+        self.assertEqual(list(caselog.logs(self.cases)), [self.older])
+        log = self.log()
+        d = os.path.join(self.cases, self.older)
+        self.assertEqual([(o['n'], o['check'], o['how']) for o in log['occurrences']], [
+            (1, '2026-12-01T004045Z-quick-check', 'check'), (2, '2026-12-11T234427Z-drill-down', 'repeat'),
+            (3, '2026-12-10T011439Z-quick-check', 'check')])
+        self.assertTrue(os.path.samefile(os.path.dirname(caselog.evidence_folder(d, log['occurrences'][2])),
+                                         os.path.join(self.their_check, 'evidence')))
+        # only the film is under the film cause, and the log is open
+        self.assertEqual((self.causes(), log['status']), ([([1], [1], 'probable')], 'open'))
+        # the other log's hypothesis 1 is 3 here; its occurrence 1 is 3, its 2 is 2
+        self.assertEqual([h['n'] for h in log['hypotheses']], [1, 2, 3])
+        h = log['hypotheses'][2]
+        self.assertEqual((h['says'], h['was']), ('no indexer holds the episode', {'log': OTHER, 'n': 1}))
+        self.assertEqual([q['occurrence'] for q in h['quotes'] + h['result']['quotes']], [3, 2, 3, 2])
+        # each Clue once on each failure, every attempt kept, each list numbered in order
+        self.assertEqual(sorted((r['occurrence'], r['clue']) for r in log['clue_runs']),
+                         sorted((n, c) for n in (1, 2, 3) for c in clues.CLUES))
+        self.assertEqual(len(log['attempts']), len(mine['attempts']) + len(theirs['attempts']))
+        self.assertEqual([a['occurrence'] for a in log['attempts']], [1, 2, 3, 2])
+        for kind in ('occurrences', 'observations', 'attempts', 'hypotheses'):
+            self.assertEqual([r['n'] for r in log[kind]], list(range(1, len(log[kind]) + 1)), kind)
+        said = {(o['occurrence'], o['says']) for o in log['observations']}
+        self.assertEqual(said, {(o['occurrence'], o['says']) for o in mine['observations']}
+                         | {({1: 3, 2: 2}[o['occurrence']], o['says']) for o in theirs['observations']})
+        for kind in ('observations', 'hypotheses', 'conclusions'):
+            for row in log[kind]:
+                for quotes in (row['quotes'], ((row.get('result') if kind == 'hypotheses' else None) or {}).get('quotes')):
+                    if quotes:
+                        caselog.check_quotes(log, d, quotes, kind)
+        [row] = log['history']
+        self.assertEqual((row['what'], row['log']), ('merged', OTHER))
+        self.assertIn('occurrence 1 is now 3, 2 is now 2', row['says'])
+        self.assertIn('hypothesis 1 is now 3', row['says'])
+        self.assertIn(f'{self.older}: ', out)
+        self.assertIn(row['says'], out)
+        # the other id leads to the log kept, and takes no write
+        shown = caselog.show(self.cases, OTHER)
+        self.assertTrue(shown.startswith(f'{OTHER} was merged into {self.older} on '), shown[:200])
+        self.assertIn(f'# Case log {self.older}', shown)
+        with open(os.path.join(self.cases, OTHER, 'CASE.md')) as f:
+            self.assertIn(f'merged into `{self.older}`', f.read())
+        code, out = case_cmd(self.cases, 'run', OTHER, 'unscramble-read-error')
+        self.assertEqual(code, 1)
+        self.assertIn(f'refused: {OTHER} was merged into {self.older} on ', out)
+        self.assertEqual(br_json(self.cases, OTHER, 'case-before-merge.json'), theirs)  # the log as it was
+
+
+def br_json(*path):
+    with open(os.path.join(*path)) as f:
+        return json.load(f)
 
 
 class EntrySignsTest(unittest.TestCase):
