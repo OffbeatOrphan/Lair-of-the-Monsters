@@ -57,6 +57,8 @@ def ask(question):
         except (ProcessLookupError, PermissionError):
             pass
         asked.wait()
+        asked.stdout.close()
+        asked.stderr.close()
     try:
         got = json.loads(out.strip().splitlines()[-1])
         code, words, mark = got['code'], got['words'], got['mark']
