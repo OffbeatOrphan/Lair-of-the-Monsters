@@ -13,6 +13,7 @@ import unittest.mock
 
 import guard
 import mainguard
+from test_kf_merge import switch_off
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 GH = '''#!/usr/bin/env python3
@@ -31,6 +32,7 @@ class MainGuardCase(unittest.TestCase):
     def setUp(self):
         self.home = tempfile.mkdtemp(prefix='mainguard-')
         self.addCleanup(shutil.rmtree, self.home, True)
+        switch_off(self.home)  # what it refuses besides, while it is on: test_powertest.py
         os.makedirs(f'{self.home}/bin')
         with open(f'{self.home}/bin/gh', 'w') as f:
             f.write(GH)
@@ -171,6 +173,8 @@ class PrivateTest(MainGuardCase):
 
 
 class NotPrivateTest(MainGuardCase):
+    """While Power Test is off. While it is on, a push to main and a merge without its list are refused in a public repo too."""
+
     def test_while_the_repo_is_public_todays_rules_stay(self):
         self.github(private=False)
         self.allows(*PUSHES, *TODAY)

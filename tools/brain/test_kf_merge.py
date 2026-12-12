@@ -1,4 +1,5 @@
-"""Tests for kf-merge (#756): real git against a folder that stands in for GitHub, the real kf-suite-lock, made-up gh and npm.
+"""Tests for kf-merge (#756): real git against a folder that stands in for GitHub, the real kf-suite-lock, made-up gh and npm,
+with Power Test off (test_powertest.py has it on).
     python3 -I -m unittest discover -s tools/brain -p 'test_kf_merge.py'
 """
 import json
@@ -7,6 +8,8 @@ import shutil
 import subprocess
 import tempfile
 import unittest
+
+import ownerallow
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 # The PR's newest commit and main's are read from the stand-in GitHub at every look, as the real one would say them.
@@ -38,6 +41,16 @@ echo "$(git rev-parse HEAD) $*" >> "$HOME/npm.log"
 # Every scope's options go to $HOME/scopes, a line each, ending each with |.
 SYSTEMD_RUN = '#!/bin/sh\nfor a; do [ "$a" = bash ] && break; printf "%s|" "$a"; done >> "$HOME/scopes"; echo >> "$HOME/scopes"\n' \
               'while [ "$1" != bash ]; do shift; done\nexec "$@"\n'
+
+
+def switch_off(home):
+    """Power Test's switch in the stand-in `home`, off (#885), for tests of what the tools do apart from it: a missing one means on."""
+    path = os.path.join(home, *ownerallow.PLACE.split('/')[1:], 'powertest', 'switch.jsonl')
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, 'w') as f:
+        f.write('{"at": "2026-12-01T00:00:00Z", "on": false}\n')
+
+
 TESTS = ['run check', 'run test:a4', 'run test:integration']
 
 
@@ -45,6 +58,7 @@ class MergeTest(unittest.TestCase):
     def setUp(self):
         self.home = tempfile.mkdtemp(prefix='kf-merge-')
         self.addCleanup(shutil.rmtree, self.home, True)
+        switch_off(self.home)
         os.makedirs(f'{self.home}/bin')
         for name, text in (('gh', GH), ('npm', NPM), ('systemd-run', SYSTEMD_RUN), ('journalctl', '#!/bin/sh\n')):
             with open(f'{self.home}/bin/{name}', 'w') as f:
