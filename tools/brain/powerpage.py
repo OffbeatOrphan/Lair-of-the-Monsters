@@ -90,6 +90,7 @@ def _search():
 
 # --------------------------------------------------------------------------- one check, step by step
 
+CHECK = re.compile(r'\d{4}-\d\d-\d\dT\d{6}Z')  # how the name of a check's folder begins: the time it began
 STAMP = re.compile(r'(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d)(\.\d{1,3})?\d*Z')
 SKIPPED = re.compile(r'not healthy \((.*)\) — (.*)$')  # the app's line that says why a copy was skipped
 PROGRESS_LINE = re.compile(r'(\d\d):(\d\d):(\d\d) \[[^\]]*\](?: proof)? (.*)$')
@@ -162,12 +163,13 @@ def _app_words(s):
     return None
 
 
-def _app_steps(text):
-    """The app's steps in a log, in its order: (when, words, name), words None for one that is only counted."""
-    out, skipped = [], {}
+def _app_steps(text, live=False):
+    """The app's steps in a log, in its order: (when, words, name), words None for one that is only counted. Of a log that is still
+    being written (`live`) a skipped copy on the last line is left for the next time: the reason comes on the line after it."""
+    out, skipped, last = [], {}, False
     for line in text.split('\n')[:-1]:  # the last one is still being written
         stamp, line = STAMP.match(line), DOCKER_TS_RE.sub('', line)  # Docker cuts a long line and puts its time in the middle
-        reason = SKIPPED.search(line)
+        reason, last = SKIPPED.search(line), False
         if not br.STEP_TAG.search(line):
             if reason and reason[2] in skipped:
                 at = skipped.pop(reason[2])
@@ -183,9 +185,9 @@ def _app_steps(text):
             with contextlib.suppress(TypeError, ValueError, AttributeError):  # an odd value: the step is counted by its name
                 words = _app_words(step)
         if words and step.get('step') == 'play_check' and not step.get('ok'):
-            skipped[step.get('title')] = len(out)
+            skipped[step.get('title')], last = len(out), True
         out.append((f"{stamp[1]}{(stamp[2] or '.0').ljust(4, '0')}Z" if stamp else None, words, named[1] if named else NO_NAME))
-    return out
+    return out[:-1] if live and last else out
 
 
 _T = r'(?P<title>.*)'
@@ -259,23 +261,33 @@ def _read(path):
         return f.read()
 
 
+class Refused(ValueError):
+    """A slip in what was asked for, in words for who asked."""
+
+
+def _began(check_folder):
+    """When the check of this folder began."""
+    folder = os.path.basename(os.path.normpath(check_folder))
+    start = CHECK.match(folder)
+    if not start:
+        raise Refused(f"{folder}: not a check's folder (its name starts with the time it began)")
+    if not os.path.isdir(check_folder):
+        raise Refused(f'{check_folder} is not there')
+    return datetime.datetime.strptime(start[0], '%Y-%m-%dT%H%M%SZ').replace(tzinfo=UTC)
+
+
 def steps(check_folder, app_log=None):
     """(shown, counted) of one check: [{'when', 'words'}] in the order it happened, `when` in world time with its date, and
     {name: how many} of the steps that are only counted. Each step of the app and each line of progress.log is in one of
     the two. `app_log` is the app's log so far, for a check that has not written it into its folder yet."""
-    folder = os.path.basename(os.path.normpath(check_folder))
-    start = re.match(r'\d{4}-\d\d-\d\dT\d{6}Z', folder)
-    if not start:
-        raise ValueError(f"{folder}: not a check's folder (its name starts with the time it began)")
-    texts = {}
+    start, texts, live = _began(check_folder), {}, app_log is not None and not os.path.exists(os.path.join(check_folder, APP))
     for name in (APP, PROGRESS):
         try:
             texts[name] = _read(os.path.join(check_folder, name))
         except FileNotFoundError:
             texts[name] = app_log or '' if name == APP else ''
-    start = datetime.datetime.strptime(start[0], '%Y-%m-%dT%H%M%SZ').replace(tzinfo=UTC)
     clean, shown, counted = _search(), [], Counter()
-    for when, words, name in _in_order(_app_steps(texts[APP]), _progress_steps(texts[PROGRESS], start)):
+    for when, words, name in _in_order(_app_steps(texts[APP], live), _progress_steps(texts[PROGRESS], start)):
         if words:
             shown.append({'when': when, 'words': clean(words)})
         else:
@@ -309,31 +321,58 @@ def _bare(words):
     return words.rsplit(WHY, 1)[0] if words.startswith('Skipped: ') else words
 
 
+def _not_there(events, run, check, shown, counted):
+    """What of a check's steps the record does not hold yet: (those shown, {name: how many} of those only counted)."""
+    there, named, new = Counter(), Counter(), []
+    for e in events:
+        if e['what'] == 'step' and e.get('run') == run and e.get('check') == check:
+            if e.get('words'):
+                there[e['when'], _bare(e['words'])] += 1
+            else:
+                named[e['name']] += e['count']
+    for s in shown:
+        key = s['when'], _bare(s['words'])
+        if there[key]:
+            there[key] -= 1
+        else:
+            new.append(s)
+    return new, {name: count - named[name] for name, count in counted.items() if count > named[name]}
+
+
+def _begun(events, run):
+    return any(e['what'] == 'run' and e.get('run') == run for e in events)
+
+
 def take(folder, run, check_folder, app_log=None):
     """Puts what the check has done so far, and is not in the record yet, there as `step` events. Gives how many it added."""
     check = os.path.basename(os.path.normpath(check_folder))
     with _turn(folder):
         shown, counted = steps(check_folder) if app_log is None else steps(check_folder, app_log)
-        there, named = Counter(), Counter()
-        for e in _events(folder):
-            if e['what'] == 'step' and e.get('run') == run and e.get('check') == check:
-                if e.get('words'):
-                    there[e['when'], _bare(e['words'])] += 1
-                else:
-                    named[e['name']] += e['count']
-        added = 0
+        events = _events(folder)
+        if not _begun(events, run):
+            raise Refused(f'The record knows no run {run}')
+        other = next((e.get('run') for e in events if e['what'] == 'step' and e.get('check') == check and e.get('run') != run), None)
+        if other is not None:
+            raise Refused(f'{check} is already in run {other}')
+        shown, counted = _not_there(events, run, check, shown, counted)
         for s in shown:
-            key = s['when'], _bare(s['words'])
-            if there[key]:
-                there[key] -= 1
-                continue
             powertest.add(folder, 'step', run=run, check=check, **s)
-            added += 1
         for name, count in counted.items():
-            if count > named[name]:
-                powertest.add(folder, 'step', run=run, check=check, name=name, count=count - named[name])
-                added += count - named[name]
-    return added
+            powertest.add(folder, 'step', run=run, check=check, name=name, count=count)
+    return len(shown) + sum(counted.values())
+
+
+def _untaken(folder):
+    """[(run, check folder, how many)]: the steps of runs that ended, in the checks kept with them, that the record does not hold."""
+    out, events = [], _events(folder)
+    for run in _runs(events):
+        kept = os.path.join(folder, 'runs', str(run['run']))
+        for check in sorted(os.listdir(kept)) if run['how'] and os.path.isdir(kept) else ():
+            if CHECK.match(check) and os.path.isdir(os.path.join(kept, check)):
+                shown, counted = _not_there(events, run['run'], check, *steps(os.path.join(kept, check)))
+                if shown or counted:
+                    out.append((run['run'], os.path.join(kept, check), len(shown) + sum(counted.values())))
+    return out
 
 
 def _world(when):
@@ -553,12 +592,15 @@ def _pieces(folder):
 
 
 def _there(events):
-    """({place: mark} of what was read back from the page, the version its place 0 had there)."""
+    """({place: mark} of what the page holds, as it was read back last, the version its place 0 had there). A mark is '' when it
+    isn't known what stands at that place. A page made or named anew (a `page` event) holds nothing until it is read back."""
     marks, version = {}, None
     for e in events:
         if e['what'] == 'sent':
             marks.update({int(n): mark for n, mark in e.get('got', {}).items()})
             version = e.get('version', version)
+        elif e['what'] == 'page':
+            marks, version = {}, None
     return marks, version
 
 
@@ -568,38 +610,45 @@ def unsent(folder):
     return [p for n, p in sorted(_pieces(folder).items()) if marks.get(n) != _mark(p)]
 
 
+def _write_down(folder, pieces, marks, got, said, version):
+    """The `sent` event. `upto` is the last number up to which nothing is missing."""
+    upto = 0
+    for n in sorted(pieces)[1:]:
+        if {**marks, **got}.get(n) != _mark(pieces[n]):
+            break
+        upto = n
+    powertest.add(folder, 'sent', upto=upto, got=got, said=said, version=version)
+
+
 def sent(folder, read_back):
-    """Counts as sent the pieces of `read_back`, as they were read back from the page: only what stands there as it should.
-    `upto` is the last number up to which nothing is missing. Gives how many places are new."""
+    """Writes down what stands on the page, from the pieces that were read back from it. Only one that stands there as it should
+    counts as sent; another is known to stand there too, so that it is sent again, also when the build is as it was before.
+    Gives how many places are new."""
     with _turn(folder):
         events = _events(folder)
         (marks, version), first, pieces = _there(events), _first_words(events), _pieces(folder)
         got, said, seen = {}, {}, version
         for p in read_back:
             n, mark = p.get('n'), _mark(p)
-            if n not in pieces or p.get('what') != pieces[n]['what']:
+            if n not in pieces:
                 continue
             if n == 0:
-                seen = p.get('version', seen)
-            if p['what'] == 'said' and n not in first and p.get('mark') == mark:  # whole, as it was sent: what it first said
+                seen = p.get('version', version)
+                if version and seen < version:
+                    mark = ''  # older than what was read before: what stands there now isn't known
+            if p.get('what') == 'said' and n not in first and p.get('mark') == mark:  # whole, as it was sent: what it first said
                 said[n] = [p['who'], p['words']]
-            if mark == _mark(pieces[n]) and marks.get(n) != mark:
-                got[n] = mark
-        if not (got or said or seen != version):
-            return 0
-        upto = 0
-        for n in sorted(pieces)[1:]:
-            if {**marks, **got}.get(n) != _mark(pieces[n]):
-                break
-            upto = n
-        powertest.add(folder, 'sent', upto=upto, got=got, said=said, version=seen)
-        return len(got)
+            got[n] = mark
+        got = {n: mark for n, mark in got.items() if marks.get(n) != mark}
+        if got or said or seen != version:
+            _write_down(folder, pieces, marks, got, said, seen)
+        return sum(mark == _mark(pieces[n]) for n, mark in got.items())
 
 
 def waiting(folder):
     """How many steps are not on the page yet, in words for "ready to merge"; '' when nothing is missing."""
     pieces = unsent(folder)
-    count = sum(p.get('count', 1) for p in pieces if p['what'] == 'step')
+    count = sum(p.get('count', 1) for p in pieces if p['what'] == 'step') + sum(n for _, _, n in _untaken(folder))
     if count:
         return f"{count} {'step is' if count == 1 else 'steps are'} not on the page yet"
     return 'the page does not show the newest yet' if pieces else ''
@@ -608,6 +657,7 @@ def waiting(folder):
 # --------------------------------------------------------------------------- for a session: what to send, and a running check
 
 COLLECTION = 'page'  # the documents on claude.ai: `now`, and one for each batch sent, {sent: <time>, pieces: [...]}
+NOW = {'place': 'now'}  # by which db_query finds that document, whoever sent it
 AT_ONCE = 9000  # letters in one call: a session has to write them all out
 RUNS = os.path.expanduser('~/kaijuflow-notes/brain-runs')
 CONTAINER = 'kaijuflow-test'
@@ -616,7 +666,8 @@ EVERY, TOLD_EVERY, SETTLED, GIVE_UP = 3, 15, 12, 1800  # seconds
 
 def batch(folder, stamp):
     """(the writes to send now, how many pieces are left after them). A batch is a new document each time, so sending one twice
-    does no harm: the page takes the newest piece at each place. Only `now` is written over."""
+    does no harm: the page takes the newest piece at each place. Only `now` is written over. From here on it isn't known what
+    stands at a place that is sent again, until it is read back: the session may stop before that."""
     pieces, ops, now = unsent(folder), [], None
     if pieces and pieces[0]['n'] == 0:
         now = pieces.pop(0)
@@ -626,17 +677,22 @@ def batch(folder, stamp):
         if size > AT_ONCE and (held or now):
             break
         held.append(p)
+    marks, version = _there(_events(folder))
+    again = {p['n']: '' for p in ([now] if now else []) + held if marks.get(p['n'])}
+    if again:
+        with _turn(folder):
+            _write_down(folder, _pieces(folder), marks, again, {}, version)
     if now:
-        _, version = _there(_events(folder))
-        ops.append({'op': 'set', 'path': f'{COLLECTION}/now', 'data': {'sent': stamp, 'pieces': [now]}, **({'ifVersion': version} if version else {})})
+        ops.append({'op': 'set', 'path': f'{COLLECTION}/now', 'data': {'sent': stamp, **NOW, 'pieces': [now]}, **({'ifVersion': version} if version else {})})
     if held:
         ops.append({'op': 'set', 'path': f"{COLLECTION}/{held[0]['n']}-{re.sub(r'[^0-9]', '', stamp)}", 'data': {'sent': stamp, 'pieces': held}})
     return ops, len(pieces) - len(held)
 
 
 def read_documents(text):
-    """The pieces in documents as claude.ai's db_query or db_get gives them, one JSON object a line. Other lines are passed over."""
-    pieces = []
+    """The pieces in documents as claude.ai's db_query gives them, one JSON object a line, those sent last at the end. Other lines
+    are passed over."""
+    found = []
     for line in text.split('\n'):
         try:
             document = json.loads(line)
@@ -646,8 +702,8 @@ def read_documents(text):
         held = data.get('pieces') if isinstance(data, dict) else None
         for p in held if isinstance(held, list) else []:
             if isinstance(p, dict) and isinstance(p.get('n'), int):
-                pieces.append({**p, 'version': document['version']} if p['n'] == 0 and 'version' in document else p)
-    return pieces
+                found.append((str(data.get('sent')), {**p, 'version': document['version']} if p['n'] == 0 and 'version' in document else p))
+    return [p for _, p in sorted(found, key=lambda one: one[0])]
 
 
 def _docker_log(since):
@@ -658,18 +714,22 @@ def _docker_log(since):
 
 def follow(folder, run, check=None, runs=None, log=_docker_log, now=time.time, sleep=time.sleep, say=print):
     """Takes the steps of a check as they happen, and says when there is something to send. Without `check` it waits for the next
-    check to begin. Ends some seconds after the check has, or when nothing new came for half an hour. True when the check ended."""
+    check to begin, and takes nothing before the run has. Ends some seconds after the check has, or when nothing new came for
+    half an hour. True when the check ended."""
     runs = runs or RUNS
     before = set(os.listdir(runs)) if not check else ()
-    heard, told, untold = now(), 0, 0
+    heard, told, untold, named, begun = now(), 0, 0, False, False
     while True:
         check = check or next((os.path.join(runs, f) for f in sorted(os.listdir(runs)) if f not in before and re.match(r'\d{4}-', f)), None)
-        ended = False
-        if check:
+        ended, begun = False, begun or _begun(_events(folder), run)
+        if check and not named:
+            _began(check)
+            say(f'following {os.path.basename(os.path.normpath(check))}')
+            named = True
+        if check and begun:
             live = None
             if not os.path.exists(os.path.join(check, APP)):  # a check writes the app's log into its folder only when it ends
-                day, clock = os.path.basename(os.path.normpath(check))[:17].split('T')
-                live = log(f'{day}T{clock[:2]}:{clock[2:4]}:{clock[4:6]}Z')
+                live = log(f'{_began(check):%Y-%m-%dT%H:%M:%SZ}')
             new = take(folder, run, check, live)
             if new:
                 heard, untold = now(), untold + new
@@ -683,16 +743,20 @@ def follow(folder, run, check=None, runs=None, log=_docker_log, now=time.time, s
             say('the check has ended, and every step of it is in the record')
             return True
         if now() - heard >= GIVE_UP:
-            say(f"nothing new for {GIVE_UP // 60} minutes: no longer following{'' if check else ', and no check began'}")
+            say(f"nothing new for {GIVE_UP // 60} minutes: no longer following{'' if check else ', and no check began'}"
+                f"{'' if begun else f', and the record knows no run {run}'}")
             return False
         sleep(EVERY)
 
 
-def _unsent_command(folder):
+def _unsent_command(folder, build):
     stamp = datetime.datetime.now(UTC).isoformat(timespec='milliseconds').replace('+00:00', 'Z')
     ops, left = batch(folder, stamp)
+    untaken = _untaken(folder)
+    for run, check, count in untaken:
+        print(f'Run {run} ended, and {count} of its steps are not in the record. First: powerpage.py take {build} {run} {check}')
     if not ops:
-        print('Nothing to send: the page has everything.')
+        print('Nothing else to send.' if untaken else 'Nothing to send: the page has everything.')
         return
     link = next((e.get('link') for e in reversed(_events(folder)) if e['what'] == 'page'), None)
     print(f"Page: {link or 'none yet (docs/agents/power-page.md, Make the page)'}")
@@ -700,6 +764,8 @@ def _unsent_command(folder):
     print(json.dumps(ops, ensure_ascii=False, separators=(',', ':')))
     print(f"2. db_query: collection {COLLECTION}, where {json.dumps({'sent': stamp})}")
     print('3. powerpage.py sent, with the lines the query gave on its standard input')
+    print(f'When db_write refuses, as another session was first, nothing was written. db_query: collection {COLLECTION}, where {json.dumps(NOW)}; '
+          'give its lines to powerpage.py sent, and run this again.')
     print(f'Then run this again: {left} more are waiting.' if left else 'That is all there is now.')
 
 
@@ -725,7 +791,7 @@ def main(argv):
         elif a.do == 'follow':
             return 0 if follow(folder, a.run, a.check, say=lambda words: print(words, flush=True)) else 1
         elif a.do == 'unsent':
-            _unsent_command(folder)
+            _unsent_command(folder, f'{a.ticket} {a.branch}')
         elif a.do == 'sent':
             pieces = read_documents(sys.stdin.read())
             if not pieces:
@@ -736,6 +802,9 @@ def main(argv):
             powertest.add(folder, 'page', link=a.link)
         else:
             powertest.add(folder, 'work', part=a.part, words=a.words)
+    except Refused as e:
+        print(f'Nothing was taken: {e}.')
+        return 2
     except cleansearch.CannotRun as e:
         print(f'Nothing is given out: the search for keys cannot run, as {e}.')
         return 2

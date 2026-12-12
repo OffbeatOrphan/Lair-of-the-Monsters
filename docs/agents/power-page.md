@@ -9,7 +9,7 @@ You need the claude.ai artifact tools. A helper gets them with `kf-agent --full`
 1. `publish_files` with `tools/brain/powerpage/index.html` as `index.html`, icon `checklist`, and as title the change in a few plain words, without the ticket's number (the page adds it).
 2. `declare_capabilities`: `{"db": {"rules": [{"path": "", "read": "view", "write": "owner"}]}}`.
 3. `get_artifact`: its read mode must be `owner`. Anything else: tell the lead, send nothing. Never share it.
-4. `PP link B <link>`, put the link on the ticket, then send.
+4. `PP link B <link>`, put the link on the ticket, then send. From a new link on, everything is sent anew.
 
 ## Send (after every step of the build, and during a test)
 
@@ -18,11 +18,13 @@ You need the claude.ai artifact tools. A helper gets them with `kf-agent --full`
 3. `PP sent B`, with the lines the query gave on its input (a heredoc with quoted `'EOF'`). Copy them from the query's answer, never from step 1: only what was read back counts as sent.
 4. Again until it says "Nothing to send".
 
-`db_write` refuses the batch, as something is already there? Nothing was written: another session was first. Read `page/now` with `db_get`, give that line to `PP sent B`, and start again at 1.
+`db_write` refuses the batch, as something is already there? Nothing was written: another session was first. Do the second `db_query` that `unsent` printed (it finds `page/now`), give its lines to `PP sent B`, and start again at 1.
+
+`unsent` says first when a run has ended and steps of its checks never came into the record, with the `PP take` that puts them in.
 
 ## A test that runs now
 
-`PP follow B <run>`, started in the background before the check, puts each step into the record and prints a line whenever there are steps to send; send then. It ends by itself. It died, or the check is over: `PP take B <run> <check folder>` puts in what is missing, each step once.
+`PP follow B <run>`, started in the background before the check, puts each step into the record and prints a line whenever there are steps to send; send then. It ends by itself. It died, or the check is over: `PP take B <run> <check folder>` puts in what is missing, each step once. Nothing is taken into a run the record doesn't know, nor a check that is already in another run.
 
 The run's beginning and end, the answers, the yes and the agents' messages come into the record through Power Test's own tools. A line for "Building" is yours: `PP work B now|done|review|github "<plain words>"`.
 

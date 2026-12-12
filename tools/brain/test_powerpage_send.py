@@ -95,7 +95,9 @@ class RunningTest(Case):
         self.assertEqual(set(asked), {'2026-12-12T05:59:30Z'}, 'the log is read from the time the check began')
         shown, counted = powerpage.steps(check)
         run = self.page()['runs'][0]
-        self.assertEqual(sorted((s['when'][:19], powerpage._bare(s['words'])) for s in run['steps']), sorted((s['when'][:19], powerpage._bare(s['words'])) for s in shown))
+        self.assertEqual(sorted((s['when'][:19], s['words']) for s in run['steps']), sorted((s['when'][:19], s['words']) for s in shown))
+        self.assertIn('. Why: ', ' '.join(s['words'] for s in shown), 'no copy was skipped: this shows nothing of the reason')
+        self.assertIn(NIGHT, said[0], 'it does not say which check it follows')
         self.assertEqual(run['counted'], counted)
         self.assertEqual(sum(int(w.split()[0]) for w in said if 'new steps' in w), len(shown) + sum(counted.values()), 'it did not say everything there is to send')
         self.assertIn('the check has ended', said[-1])
@@ -105,6 +107,16 @@ class RunningTest(Case):
         self.assertFalse(powerpage.follow(self.folder, 1, runs=self.folders, log=self.fail, now=lambda: clock[0],
                                           sleep=lambda s: clock.__setitem__(0, clock[0] + 60), say=said.append))
         self.assertIn('no check began', said[-1])
+
+    def test_a_check_followed_before_its_run_began_is_waited_for(self):
+        check, clock = self.check(None, f'{FIXTURE}/{FAILED}'), [0.0]
+
+        def sleep(seconds):
+            clock[0] += seconds
+            if 30 <= clock[0] < 30 + powerpage.EVERY:
+                self.add('run', run=2, commit='c' * 40)
+        self.assertTrue(powerpage.follow(self.folder, 2, check, now=lambda: clock[0], sleep=sleep, say=lambda words: None))
+        self.assertEqual(len(self.page()['runs'][1]['steps']) + sum(self.page()['runs'][1]['counted'].values()), 22)
 
     def test_two_checks_in_one_run_do_not_hide_each_other(self):
         """The same check twice, an hour apart, has the same steps to count by name."""
@@ -141,8 +153,9 @@ class Documents:
         for op in ops:
             self.at[op['path']] = {'id': op['path'].split('/')[1], 'data': json.loads(json.dumps(op['data'])), 'version': op.get('ifVersion', 0) + 1}
 
-    def query(self, sent):
-        found = [json.dumps(d, ensure_ascii=False) for d in self.at.values() if d['data']['sent'] == sent]
+    def query(self, sent=None, where=None):
+        where = where or {'sent': sent}
+        found = [json.dumps(d, ensure_ascii=False) for d in self.at.values() if where.items() <= d['data'].items()]
         return '\n'.join(['{"count": %d}' % len(found), '<untrusted-document-1>', *found, '</untrusted-document-1>'])
 
 
@@ -184,6 +197,134 @@ class SendingTest(Case):
         self.assertEqual(powerpage.unsent(self.folder), [])
         self.assertEqual([(m['words'], m['changed']) for m in self.page()['talk']], [('The bell rang twice.', False)], 'what came out wrong is taken for the first words')
 
+    def send_everything(self, day=12):
+        for minute in range(60):
+            if not self.send_batch(f'2026-12-{day}T12:{minute:02}:00.000Z')[0]:
+                return
+        self.fail('after sixty batches there is still something to send')
+
+    def on_the_page(self):
+        """What the page shows at place 0, without how it travelled."""
+        return powerpage._mark(self.documents.at['page/now']['data']['pieces'][0])
+
+    def test_what_stands_on_the_page_is_known_when_it_changed_back_meanwhile(self):
+        """Sent and counted; then something else is written; then the build is as it was before. The page must not keep the other."""
+        def flip(folder, real=powertest.results):
+            answers = real(folder)
+            answers['L2'].update(answer='yes', got='The bell rang', why='')
+            return answers
+
+        def words(text):
+            return lambda: write(f'{self.folder}/list.toml', text)
+        answer = mock.patch.object(powertest, 'results', flip)
+        self.play()
+        self.send_everything()
+        for what, change, undo in (('a line', words(self.list_toml.replace('The bell still rings', 'The bell rings twice')), words(self.list_toml)),
+                                   ('a list half saved', words(self.list_toml[:200]), words(self.list_toml)), ('an answer', answer.start, answer.stop)):
+            for read_it in (True, False):  # the session may also stop before it reads back
+                with self.subTest(what=what, read_back=read_it):
+                    change()
+                    ops, _ = powerpage.batch(self.folder, STAMP)
+                    self.documents.write(ops)
+                    undo()
+                    if read_it:
+                        powerpage.sent(self.folder, powerpage.read_documents(self.documents.query(STAMP)))
+                    self.assertNotEqual(self.on_the_page(), powerpage._mark(powerpage._pieces(self.folder)[0]), 'nothing else was written: this shows nothing')
+                    self.assertEqual([p['n'] for p in powerpage.unsent(self.folder)], [0], 'the page shows something else, and nothing is to be sent')
+                    self.assertNotEqual(powerpage.waiting(self.folder), '')
+                    self.recover()
+                    self.send_everything(13)
+                    self.assertEqual(self.on_the_page(), powerpage._mark(powerpage._pieces(self.folder)[0]))
+
+    def recover(self):
+        """The way out that `unsent` names when db_write refuses: what stands at `now` is read, and given to `sent`."""
+        said = self.command('unsent', 900, 'side-900')[1]
+        where = json.loads(next(line for line in said.splitlines() if 'refuses' in line).split('where ')[1].split('}')[0] + '}')
+        return self.command('sent', 900, 'side-900', given=self.documents.query(where=where))
+
+    def test_a_session_that_stopped_before_reading_back_blocks_nobody(self):
+        for first in (True, False):  # the first time there is no version at all yet
+            with self.subTest(first=first):
+                self.add('work', part='now', words=f'The lamp {first}')
+                self.documents.write(powerpage.batch(self.folder, STAMP)[0])  # and here the session ends
+                self.add('work', part='now', words=f'The bell {first}')
+                with self.assertRaises(AssertionError):
+                    self.documents.write(powerpage.batch(self.folder, '2026-12-12T12:30:00.000Z')[0])
+                self.assertEqual(self.recover()[0], 0)
+                self.send_everything(13)
+                self.assertEqual(powerpage.unsent(self.folder), [])
+                self.assertEqual(self.on_the_page(), powerpage._mark(powerpage._pieces(self.folder)[0]))
+
+    def test_an_older_read_back_given_late_is_not_what_the_page_shows(self):
+        self.send_everything()
+        self.add('work', part='now', words='The lamp')
+        self.documents.write(powerpage.batch(self.folder, STAMP)[0])
+        late = powerpage.read_documents(self.documents.query(STAMP))
+        good = read(f'{self.folder}/list.toml')
+        write(f'{self.folder}/list.toml', good.replace('still rings', 'rings twice'))
+        powerpage.sent(self.folder, late)
+        self.send_everything(13)
+        write(f'{self.folder}/list.toml', good)  # as it was in the older one
+        powerpage.sent(self.folder, late)
+        self.assertEqual([p['n'] for p in powerpage.unsent(self.folder)], [0])
+        self.recover()
+        self.send_everything(14)
+        self.assertEqual(self.on_the_page(), powerpage._mark(powerpage._pieces(self.folder)[0]))
+
+    def test_a_new_page_has_nothing_yet(self):
+        self.command('link', 900, 'side-900', 'the page')
+        self.add('run', run=1, commit='c' * 40)
+        self.add('step', run=1, when='2026-12-12T06:30:00Z', words='The lamp was lit')
+        self.send_everything()
+        self.assertEqual(powerpage.waiting(self.folder), '')
+        self.command('link', 900, 'side-900', 'another page')
+        self.documents = Documents()
+        self.assertEqual(powerpage.waiting(self.folder), '1 step is not on the page yet')
+        self.send_everything()
+        self.assertEqual((powerpage.unsent(self.folder), len(self.documents.at)), ([], 2))
+
+    def test_steps_that_never_reached_the_record_are_missed(self):
+        whole = self.check(None, f'{FIXTURE}/{FAILED}')
+        app, progress = read(f'{whole}/{APP}'), read(f'{whole}/{PROGRESS}')
+        check = f'{self.folder}/runs/1/{FAILED}'
+        for taken in ('some of it', 'nothing'):
+            with self.subTest(taken=taken):
+                os.remove(f'{self.folder}/record.jsonl')
+                self.documents, left = Documents(), 22
+                self.add('run', run=1, commit='c' * 40)
+                if taken != 'nothing':
+                    write(f'{check}/{APP}', ''.join(app.splitlines(True)[:3]))
+                    write(f'{check}/{PROGRESS}', ''.join(progress.splitlines(True)[:2]))
+                    left -= powerpage.take(self.folder, 1, check)
+                    self.assertLess(left, 22)
+                write(f'{check}/{APP}', app)
+                write(f'{check}/{PROGRESS}', progress)
+                self.send_everything()
+                self.assertEqual(powerpage.waiting(self.folder), '', 'the run goes on: its steps still come')
+                self.add('run-end', run=1, how='passed', why='', changed='')
+                self.send_everything(13)
+                self.assertEqual(powerpage.waiting(self.folder), f'{left} steps are not on the page yet')
+                said = self.command('unsent', 900, 'side-900')[1]
+                self.assertIn(f'take 900 side-900 1 {check}', said)
+                self.assertNotIn('the page has everything', said)
+                self.assertEqual(self.command('take', 900, 'side-900', 1, check), (0, f'{left} new steps\n'))
+                self.send_everything(14)
+                self.assertEqual(powerpage.waiting(self.folder), '')
+
+    def test_a_slip_in_the_run_or_the_folder_is_said(self):
+        check = self.check(1, f'{FIXTURE}/{FAILED}')
+        self.add('run', run=1, commit='c' * 40)
+        self.add('run', run=2, commit='c' * 40)
+        self.command('take', 900, 'side-900', 1, check)
+        before = read(f'{self.folder}/record.jsonl')
+        for run, folder, why in ((7, check, 'run 7'), (2, check, 'run 1'), (1, '/nowhere/2026-12-11T215000Z-quick-check', 'not there'), (1, self.home, "not a check's folder")):
+            for do in ('take', 'follow'):
+                with self.subTest(do=do, why=why), mock.patch.object(powerpage, 'GIVE_UP', -1):
+                    code, said = self.command(do, 900, 'side-900', run, folder)
+                    self.assertNotEqual(code, 0)
+                    self.assertIn(why, said.lower())
+                    self.assertEqual(read(f'{self.folder}/record.jsonl'), before)
+
     def test_what_is_waiting_in_words(self):
         self.assertEqual(powerpage.waiting(self.folder), 'the page does not show the newest yet')
         self.send_batch('2026-12-12T12:00:00.000Z')
@@ -198,6 +339,7 @@ class SendingTest(Case):
         self.assertEqual(self.command('link', 900, 'side-900', 'the page'), (0, ''))
         self.assertEqual(self.command('work', 900, 'side-900', 'now', 'The lamp is wired')[0], 0)
         check = self.check(1, f'{FIXTURE}/{FAILED}')
+        self.add('run', run=1, commit='c' * 40)
         self.assertEqual(self.command('take', 900, 'side-900', 1, check), (0, '22 new steps\n'))
         code, said = self.command('unsent', 900, 'side-900')
         self.assertEqual(code, 0)
