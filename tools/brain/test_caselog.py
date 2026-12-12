@@ -1253,7 +1253,7 @@ class MergeRefusedTest(TwoLogs):
         log = self.log()
         log['conclusions'][0]['occurrences'] = [2]  # only the episode, on a can't tell
         caselog.save(os.path.join(self.cases, self.older), log)
-        self.refused(f'cause 1 would keep no occurrence (occurrence 2: {WHY}): settle that first')
+        self.refused(f'{self.older}: cause 1 would keep no occurrence (occurrence 2: {WHY}): settle that first')
 
     def test_logs_already_merged_are_not_merged_again(self):
         self.assertEqual(self.merge()[0], 0)
@@ -1481,13 +1481,115 @@ class CausesOfBothTest(TwoLogs):
         self.assertEqual((self.causes(), self.log()['status']),
                          ([([1], [1], 'probable'), ([2, 3], [2, 3], 'proved')], 'probable'))
 
-    def test_a_failure_each_log_holds_under_a_cause_of_its_own_stops_the_merge(self):
+    def test_a_cause_both_logs_proved_for_the_same_failures_stops_the_merge(self):
+        """Its recipe, held by two causes of the one log, would tell neither's failures from the other's."""
         self.episode_cause(self.older, occurrences=[2])
         self.episode_cause(OTHER, self.quote(1))
         before = {k: v[0] for k, v in files_of(self.cases).items()}
-        self.assertEqual(self.merge(), (1, 'refused: occurrence 2 would be under cause 2 and cause 3, one from each log: a '
-                                           'failure has one cause\n'))
+        both = 'the recipes of causes 2 and 3 both pass on it'
+        self.assertEqual(self.merge(), (1, f'refused: cause 2 would keep no occurrence (occurrence 2: {both}); cause 3 would keep '
+                                           f'no occurrence (occurrences 2, 3: {both}): settle that first (the numbers are those '
+                                           f'the one log would have; of {OTHER}, occurrence 1 is now 3, 2 is now 2 (occurrence 2 '
+                                           'was in both logs); hypotheses 1 to 2 are now 4 to 5; cause 1 is now 3)\n'))
         self.assertEqual({k: v[0] for k, v in files_of(self.cases).items()}, before)
+
+    def both_orders(self):
+        """The log a merge leaves, and the one it leaves when `case judge` ran first; less the history and the times."""
+        out, cases = [], self.cases
+        for first in (False, True):
+            self.cases = f'{cases}-{first}'
+            shutil.copytree(cases, self.cases)
+            self.addCleanup(shutil.rmtree, self.cases)
+            if first:
+                self.assertEqual(case_cmd(self.cases, 'judge')[0], 0)
+            code, said = self.merge()
+            self.assertEqual(code, 0, said)
+            log = self.log()
+            self.assertIn('Nothing to change', case_cmd(self.cases, 'judge')[1])
+            log.pop('history')
+            log['clue_runs'] = sorted(({k: v for k, v in r.items() if k != 't'} for r in log['clue_runs']), key=json.dumps)
+            out.append(log)
+        self.cases = cases
+        return out
+
+    def filed_before_870(self):
+        """The shared failure, first seen by the older log (a check's there), filed under its film cause on a can't tell."""
+        log = self.log()
+        log['occurrences'][1]['how'] = 'check'
+        log['conclusions'][0]['occurrences'] = [1, 2]
+        caselog.save(os.path.join(self.cases, self.older), dict(log, status='probable'))
+
+    def test_a_merge_gives_the_same_log_whether_or_not_it_was_judged_first(self):
+        self.episode_cause(OTHER, self.quote(1))
+        self.filed_before_870()
+        at_once, judged = self.both_orders()
+        self.assertEqual(at_once, judged)
+        self.assertEqual(at_once['occurrences'][1]['how'], 'repeat')  # what proved the cause it is under
+        self.assertEqual([(c['occurrences'], c['result']) for c in at_once['conclusions']], [([1], 'probable'), ([2, 3], 'proved')])
+
+    def test_an_answer_judging_asks_for_is_the_same_in_either_order(self):
+        self.filed_before_870()
+        log = self.log()
+        log['clue_runs'] = [r for r in log['clue_runs'] if (r['clue'], r['occurrence']) != (FILM[0]['clue'], 2)]
+        caselog.save(os.path.join(self.cases, self.older), log)
+        at_once, judged = self.both_orders()
+        self.assertEqual(at_once, judged)
+
+    def test_no_cause_stays_proved_by_a_failure_that_came_out_of_it(self):
+        """Two different answers on the shared failure take it out of the older log's cause, and the other log's cause
+        keeps it as it knew it: the repeat that proved it."""
+        self.episode_cause(OTHER, self.quote(1))
+        self.filed_before_870()
+        log = self.log()
+        for r in log['clue_runs']:  # the older log's film recipe passed on it, the other log's answer differs
+            if (r['clue'], r['occurrence']) == (FILM[0]['clue'], 2):
+                r['answer'] = 'yes'
+        log['conclusions'][0]['passed_on'] = [1, 2]
+        caselog.save(os.path.join(self.cases, self.older), log)
+        code, out = self.merge()
+        self.assertEqual(code, 0, out)
+        log = self.log()
+        self.assertEqual(log['occurrences'][1]['how'], 'repeat')
+        self.assertEqual(self.causes(), [([1], [1], 'probable'), ([2, 3], [2, 3], 'proved')])
+
+    def test_a_failure_two_causes_recipes_pass_on_is_under_neither_and_the_log_is_open(self):
+        """As a new one is. Both logs hold it under a cause of their own, the older proved by it; each cause keeps the
+        failure only its own recipe passes on."""
+        def seen_in(*checks):
+            return lambda ev, failure: (clues.YES if ev.meta['check'] in checks else clues.NO, [f"it was {ev.meta['check']}"])
+        early, late = '2026-12-05T011439Z-quick-check', '2026-12-10T011439Z-quick-check'
+        for name, check in (('seen-early', early), ('seen-late', late)):
+            clues.CLUES[name] = clues.Clue(name, name, seen_in(check, '2026-12-11T234427Z-drill-down'))
+            self.addCleanup(clues.CLUES.pop, name)
+        for folder, check in ((os.path.join(self.their_check, 'evidence'), late),):
+            [play] = os.listdir(folder)
+            meta = os.path.join(folder, play, 'evidence.json')
+            put_json(meta, dict(br_json(meta), check=check))
+        _, run_dir = stored_check(self, name=early, plays=(MINUTES,))
+        [play] = os.listdir(os.path.join(run_dir, 'evidence'))
+        meta = os.path.join(run_dir, 'evidence', play, 'evidence.json')
+        put_json(meta, dict(br_json(meta), check=early))
+        os.rename(os.path.join(self.cases, OTHER), self.cases + '-aside')  # so the check joins the older log
+        diagnosis.after_check(run_dir, os.path.dirname(run_dir), cases=self.cases, entries=[])
+        os.rename(self.cases + '-aside', os.path.join(self.cases, OTHER))
+        self.assertEqual(len(self.log()['occurrences']), 3)
+        self.held('it was posted late', self.quote(2))
+        code, out = self.conclude(3, [{'clue': 'seen-early', 'answer': 'yes'}], occurrences=[2, 3])
+        self.assertEqual((code, self.causes()[1]), (0, ([2, 3], [2, 3], 'proved')), out)
+        self.id = OTHER
+        self.held('the episode was posted with no year', self.quote(1), refuted=True)
+        code, out = self.conclude(1, [{'clue': 'seen-late', 'answer': 'yes'}])
+        self.assertEqual((code, self.causes()), (0, [([1, 2], [1, 2], 'proved')]), out)
+        self.id = self.older
+
+        code, out = self.merge()
+
+        self.assertEqual(code, 0, out)
+        self.assertEqual((self.causes(), self.log()['status']),
+                         ([([1], [1], 'probable'), ([3], [3], 'probable'), ([4], [4], 'probable')], 'open'))
+        self.assertIn('took occurrence 2 out of cause 2 (the recipes of causes 2 and 3 both pass on it); cause 2 keeps occurrence 3', out)
+        self.assertIn('took occurrence 2 out of cause 3 (the recipes of causes 2 and 3 both pass on it); cause 3 keeps occurrence 4', out)
+        self.assertIn('Under no cause yet: occurrence 2.', caselog.show(self.cases, self.older))
 
 
 class EntrySignsTest(unittest.TestCase):
