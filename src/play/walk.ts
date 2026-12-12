@@ -60,7 +60,7 @@ export const NZB_WAIT_MS = 15_000;
 export const WALK_MAX_GRABS = 30;
 
 /** How far a video's length may fall short of the title's on TMDB, or of another Source's, before it is clearly
- *  short: 5% (30 of 31 good films measured were at most 0.7% short; the short Mandalorian and Grogu file 7.94%). */
+ *  short: 5% (30 of 31 good files measured were at most 0.7% short; the short one 7.94%). */
 export const SHORT_BY = 0.05;
 
 /**

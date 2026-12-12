@@ -9,7 +9,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Walk, type WalkDecision } from '../../src/play/walk.ts';
 
-/** The Mandalorian and Grogu: TMDB says 132 min; RiSEHD's file runs 121.5, two other releases 132.1. */
+/** A short file's case: TMDB says 132 min; one release's file runs 121.5, two others 132.1. */
 const TMDB = 132 * 60, SHORT = 7290, FULL = 7926;
 
 function walk(size: number, { length = TMDB as number | null, inFlight = 3 } = {}) {

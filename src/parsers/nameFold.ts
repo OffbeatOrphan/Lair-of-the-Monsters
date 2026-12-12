@@ -1,7 +1,7 @@
 /**
  * A name's plain spellings: how the strict rule (`strictMatch`, ./searchFlow.ts) reads
  * a release name and a title's name alike, so that a release written in plain letters, with accents, or mis-decoded
- * still names its title. The maintainers' own checks, which judge what was played, have a
+ * still names its title. The maintainers' own checks have a
  * copy of it (`namefold`), the same in behavior. What holds the two together: both give every name of
  * tests/fixtures/name-spellings/spellings.json the spellings listed there, the checks' test compares this file's LATIN
  * and CP1252 tables with its own, and both answer every row of tests/fixtures/name-spellings/table.tsv. A name the list

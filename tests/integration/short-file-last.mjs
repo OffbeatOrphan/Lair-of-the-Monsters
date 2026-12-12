@@ -131,12 +131,12 @@ const goesLast = (lines, title) => lines.some(l => l.includes('goes last') && l.
 
 const scenarios = [
   {
-    // The Mandalorian and Grogu's case, on Parasite (133 min on TMDB): the first Source runs 121.5 min,
+    // A short file's case, on Parasite (133 min on TMDB): the first Source runs 121.5 min,
     // two other releases 133.1.
     name: 'a Source over 5% under TMDB, with a longer one checked beside it, goes last: the next one plays',
     run: w => withTmdb(w, async () => {
       const [short, full] = offerFilm(w, { imdbId: 'tt6751668', name: 'Parasite', year: 2019 }, [
-        { tag: 'parasiteshort', group: 'RiSEHD', seconds: 7290 },
+        { tag: 'parasiteshort', group: 'SHORT', seconds: 7290 },
         { tag: 'parasitefull', group: 'FULL', seconds: 7986 },
         { tag: 'parasitefull2', group: 'FULLTOO', seconds: 7986 },
       ]);
@@ -145,7 +145,7 @@ const scenarios = [
       assert.equal(r.status, 200);
       assertBytes(r.body, full.media, 'the next Source plays');
       assert.equal(w.backend.submitsFor(short.tag), 0, 'the short one was never handed to AltMount');
-      assert.ok(goesLast(lines, short.title), `the hunt says it goes last: ${lines.filter(l => l.includes('RiSEHD')).join('\n')}`);
+      assert.ok(goesLast(lines, short.title), `the hunt says it goes last: ${lines.filter(l => l.includes('SHORT')).join('\n')}`);
       const again = await w.list('movie', 'tt6751668');
       assert.ok(again.some(s => !isPlayEntry(s) && entryTitle(s) === short.title), 'not marked dead: still listed');
     }),
@@ -155,7 +155,7 @@ const scenarios = [
     name: 'a short Source plays when nothing else does',
     run: w => withTmdb(w, async () => {
       const [short, full] = offerFilm(w, { imdbId: 'tt0457430', name: "Pan's Labyrinth", year: 2006 }, [
-        { tag: 'panshort', group: 'RiSEHD', seconds: 6400 },
+        { tag: 'panshort', group: 'SHORT', seconds: 6400 },
         { tag: 'panfull', group: 'FULL', seconds: 7080, refused: true },
       ]);
       const { r, lines } = await checkedLate(w, [short.tag], () => press(w, 'tt0457430'));
@@ -184,7 +184,7 @@ const scenarios = [
     name: 'with no TMDB number there is no length check',
     run: async w => {
       const [short] = offerFilm(w, { imdbId: 'tt5311514', name: 'Your Name', year: 2016 }, [
-        { tag: 'yournameshort', group: 'RiSEHD', seconds: 5700 },
+        { tag: 'yournameshort', group: 'SHORT', seconds: 5700 },
         { tag: 'yournamefull', group: 'FULL', seconds: 6360 },
       ]);
       const { r } = await press(w, 'tt5311514');
@@ -285,7 +285,7 @@ const scenarios = [
       w.cinemeta.add('tt0745004', { name: 'Codename Kaiju Early', year: '2026' });
       w.tmdb.addFilm('tt0745004', { like: 'tt6751668', id: 990749, title: 'Codename Kaiju Early', released: '2026-05-01', runtime: 132 });
       const [short, full, full2] = offerFilm(w, { imdbId: 'tt0745004', name: 'Codename Kaiju Early', year: 2026 }, [
-        { tag: 'earlyshort', group: 'RiSEHD', seconds: 7290 },
+        { tag: 'earlyshort', group: 'SHORT', seconds: 7290 },
         { tag: 'earlyfull', group: 'FULL', seconds: 7926 },
         { tag: 'earlyfulltoo', group: 'FULLTOO', seconds: 7926 },
       ]);
@@ -303,7 +303,7 @@ const scenarios = [
       w.cinemeta.add(id, { name, year: '2026' });
       w.tmdb.addFilm(id, { like: 'tt6751668', id: 990750, title: name, released: '2026-05-01', runtime: 132 });
       const [short] = offerFilm(w, { imdbId: id, name, year: 2026 }, [
-        { tag: 'aloneshort', group: 'RiSEHD', seconds: 7290 },
+        { tag: 'aloneshort', group: 'SHORT', seconds: 7290 },
         { tag: 'alonefull', group: 'FULL', seconds: 7926, refused: true },
       ]);
       const backup = { tag: 'alonebackup', title: `${name.replace(/ /g, '.')}.2026.1080p.BluRay.H264-BACKUP`, media: mediaFor('alonebackup') };
