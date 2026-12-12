@@ -531,15 +531,26 @@ JOBS = {'build': 'A builder started', 'fix': 'An agent started on a repair', 're
 WORK = {'now': 'Being worked on', 'done': 'Done', 'review': 'The review found', 'github': "GitHub's tests"}
 
 
+def _in_shape(listed):
+    """Whether its lines, tests and the lists in them are that: a word where a list should be is valid TOML too."""
+    def rows(of, part, lists=()):
+        held = of.get(part, [])
+        return isinstance(held, list) and all(isinstance(x, dict) and all(isinstance(x.get(name, []), list) for name in lists) for x in held)
+    return isinstance(listed.get('open', []), list) and rows(listed, 'line', ('fooled',)) and rows(listed, 'test', ('covers', 'proof')) and all(rows(t, 'proof') for t in listed.get('test', []))
+
+
 def _the_list(folder, events):
     """(the list as it is now, what is wrong with its file). When the file can't be read, the list the record kept last."""
     kept = [e['list'] for e in events if e['what'] in ('list-changed', 'round') and isinstance(e.get('list'), dict)]
     try:
         with open(os.path.join(folder, 'list.toml'), 'rb') as f:
-            return tomllib.load(f), '', kept
+            listed = tomllib.load(f)
+        if not _in_shape(listed):
+            raise ValueError('a part of it is not what it should be')
+        return listed, '', kept
     except FileNotFoundError:
         return (kept[-1] if kept else {}), 'The list is not there yet' if not kept else "The list's file is gone: this is how it was last", kept
-    except (tomllib.TOMLDecodeError, UnicodeDecodeError):
+    except ValueError:
         return (kept[-1] if kept else {}), "The list's file can't be read just now" + (': this is how it was last' if kept else ''), kept
 
 
@@ -561,15 +572,16 @@ def _answers(folder):
 
 def _yes(listed, events, ticket, branch):
     """The owner's yes as Power Test itself sees it; the record only adds when it was given."""
+    changes = [{'when': e['at'], 'words': e.get('words') or 'Nobody wrote down what'} for e in events if e['what'] == 'owner-change']
     if listed.get('kind') == 'bug':
-        return {'state': 'not needed', 'when': None, 'why': listed.get('why_bug') or ''}
+        return {'state': 'not needed', 'when': None, 'why': listed.get('why_bug') or '', 'changes': changes}
     given = next((e for e in reversed(events) if e['what'] == 'yes'), None)
     try:
         codes = {code for code, _ in powertest.missing('start', ticket, branch)}
     except Exception:  # noqa: BLE001  said on the page: it can't tell
         codes = {'cannot-tell'}
     state = 'changed' if 'yes-changed' in codes else 'missing' if 'yes' in codes or not given else 'cannot tell' if 'cannot-tell' in codes else 'given'
-    return {'state': state, 'when': given and given['at'], 'why': ''}
+    return {'state': state, 'when': given and given['at'], 'why': '', 'changes': changes}
 
 
 def _built(events):
@@ -587,8 +599,6 @@ def _built(events):
             words = f"Seen to fail when what it guards is not there: {e.get('saw') or 'nothing was written down'}"
         elif what == 'review-said':
             part, words = 'review', e.get('words') or f"The reviewer said {e.get('answer')}"
-        elif what == 'owner-change':
-            words = f"You changed the list: {e.get('words') or ''}"
         if words:
             out.append({'when': e['at'], 'part': part, 'words': words})
     return out
@@ -671,10 +681,13 @@ def page(folder):
             named[clean(name)] += count
         run['counted'] = dict(named)
     begun = any(e['what'] in ('started', 'work', 'run', 'merged', 'released') for e in events)
+    # after a change of theirs it is the agents' turn, until the list is another one
+    turn = next((e for e in reversed(events) if e['what'] in ('asked', 'owner-change', 'list-changed', 'round')), {})
+    theirs = not (turn.get('what') == 'owner-change' or turn.get('what') == 'asked' and turn.get('answer') == 'change')
     waits = []
-    if yes['state'] == 'changed':
+    if yes['state'] == 'changed' and theirs:
         waits.append('Your yes: the list was changed after you gave it')
-    elif yes['state'] == 'missing' and (not missing or begun):
+    elif yes['state'] == 'missing' and theirs and (not missing or begun):
         waits.append('Your yes to the list and its tests')
     asked = next((e for e in reversed(events) if e['what'] in ('asked', 'owner-let-in') and (e['what'] == 'owner-let-in' or e.get('kind') == 'let-in')), None)
     if asked and asked['what'] == 'asked' and asked.get('answer') != 'refused':

@@ -150,10 +150,11 @@ const parts = {
   },
   yes() {
     const y = now.yes || {}, when = y.when && at(y.when);
+    const changes = (y.changes || []).map(c => el('li', c.words, ' ', el('time.small', brief(c.when))));
     return [({ given: () => el('p', el('span.pill.yes', 'Yes'), ` You clicked it on ${when}, for the list and the tests as they stand above.`),
       changed: () => el('p', el('span.pill.not', 'Needed again'), ` You said yes${when ? ` on ${when}` : ''}, and the list was changed after that.`),
       'not needed': () => el('p', el('span.pill', 'Not needed'), ` It is just a repair${y.why ? `: ${y.why}` : ''}.`),
-      'cannot tell': () => el('p', el('span.pill.not', 'Cannot tell'), ' Power Test could not look up your yes just now.') }[y.state] || (() => miss('you have not said yes to this list')))()];
+      'cannot tell': () => el('p', el('span.pill.not', 'Cannot tell'), ' Power Test could not look up your yes just now.') }[y.state] || (() => miss('you have not said yes to this list')))(), changes.length && el('div', el('h3', 'What you changed'), el('ul', changes))].filter(Boolean);
   },
   building() {
     const B = now.built || [], names = [['now', 'Being worked on'], ['done', 'Done'], ['review', 'What the review found'], ['github', "GitHub's tests"]];
@@ -163,7 +164,7 @@ const parts = {
   },
   testing() {
     if (!runs.length) return [miss('no test has been run yet')];
-    const bad = s => /^(Skipped|Could not play|Tried for|The list failed)|no video came|The test ended\. Fail/.test(s.words), good = s => /^Playing: |the video came/.test(s.words);
+    const bad = s => /^(Skipped|Could not play|Tried for|The list failed)|no video came|The test ended\. (?!Pass)|could not be started again/.test(s.words), good = s => /^Playing: |the video came/.test(s.words);
     const pick = (words, on) => { const b = el('button', words); b.id = on ? 'few' : 'all'; b.setAttribute('aria-pressed', onlyBad === on); b.onclick = () => { onlyBad = on; draw(true); $(b.id).focus(); }; return b; };
     return [el('p.soft', "From the test's own notes, put in plain words. Every step is here, or counted by its name at the end of its run."),
       el('div', pick('All steps', false), pick('Only what was skipped or failed', true)),

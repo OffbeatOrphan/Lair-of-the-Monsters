@@ -6,13 +6,16 @@ import json
 import os
 import re
 import shutil
+import tomllib
 import unittest
 from unittest import mock
 
+import brainrun
 import cleansearch
 import powerpage
 import powertest
 import test_powerpage
+import test_powerpage_html as html
 from test_powerpage import APP, EVENING, FAILED, FIXTURE, KEY, NIGHT, PROGRESS, read, write
 
 STAMP = '2026-12-12T12:00:00.000Z'
@@ -404,7 +407,76 @@ class SendingTest(Case):
         self.assertEqual(self.command('unsent', 901, 'side-901')[0], 2)
 
 
+class ScriptWordsTest(Case):
+    """The page's script knows some things by powerpage.py's words: when one is said otherwise there, these fail."""
+
+    def documents(self):
+        return [{'sent': STAMP, 'pieces': [p for _, p in sorted(powerpage._pieces(self.folder).items())]}]
+
+    def test_only_what_was_skipped_or_failed(self):
+        app = [json.dumps({'step': step, 'ok': ok, 'ms': 900, 'title': f'A.Lamp.{step}.{ok}', 'streams': 3}) for step, oks in
+               (('list', (True, False)), ('play_check', (True, False)), ('import_wait', (True, False)), ('play_failed', (False,)), ('played', (True,))) for ok in oks]
+        progress = ['quick check started', 'A Lamp: video list 1.0 s start 2.9 s', 'A Lamp: no video list 1.0 s start None s', 'A Lamp: failed list 1.0 s',
+                    'ended: pass, exit 0: Pass: 0 fails in 2 titles.', 'ended: FAIL, exit 1: Fail: 1 of 1 title failed (A Lamp)', 'ended: cancelled, exit 2: Stopped by hand',
+                    'The everyday Codename: Kaiju was started again (docker)', 'The everyday Codename: Kaiju could not be started again (docker: no)']
+        check = f'{self.home}/alone/{NIGHT}'
+        write(f'{check}/{APP}', ''.join(f'2026-12-12T06:00:{i:02}.000Z [KAIJU-STEP] {body}\n' for i, body in enumerate(app)))
+        write(f'{check}/{PROGRESS}', ''.join(f'06:01:{i:02} [0/1] {text}\n' for i, text in enumerate(progress)))
+        self.add('run', run=1, commit='c' * 40)
+        powerpage.take(self.folder, 1, check)
+        steps = [s['words'] for s in self.page()['runs'][0]['steps']]
+        self.assertEqual(len(steps), len(app) + len(progress), 'a step is only counted: this shows nothing of it')
+        few = [s for s in steps if any(sign in s for sign in ('Skipped', 'not ready', 'Could not play', 'list failed', 'no video', 'Fail:', 'Stopped', 'could not be started again'))]
+        self.assertEqual(len(few), 9)
+        page = html.shown(self.documents(), press='few')['testing-in']
+        self.assertEqual([next(s for s in steps if row.endswith(s)) for row in html.words(page, cls='step')], few)
+        self.assertEqual(len(html.words(page, cls='bad')), 9)
+        self.assertEqual(sorted(w[w.index('M') + 1:] for w in html.words(html.shown(self.documents())['testing-in'], cls='good')),
+                         ['A Lamp: the video came 2.9 s after the press', 'Playing: A.Lamp.played.True'])
+
+    def test_each_part_of_the_list_that_is_missing_stands_where_it_belongs(self):
+        whole = self.list_toml
+        for take_out, put, part, strip in (
+                ('see = "The bell still rings"', 'see = ""', 'list', 'parts missing'), ('["Only the first lamp was timed"]', '[]', 'list', 'parts missing'), ('"none"', '""', 'list', '3 lines'),
+                ('covers = ["L1", "L2", "L3"]', 'covers = ["L1", "L2"]', 'tests', '3 lines'), ('see = "The log says that the bell rang"', 'see = ""', 'tests', '3 lines')):
+            with self.subTest(put_out=take_out):
+                self.assertIn(take_out, whole)
+                write(f'{self.folder}/list.toml', whole.replace(take_out, put))
+                missing = self.page()['missing']
+                self.assertEqual(len(missing), 1)
+                page = html.shown(self.documents())
+                for where in ('list', 'tests'):
+                    self.assertEqual(any(missing[0] in w for w in html.words(page[f'{where}-in'], cls='miss')), where == part, where)
+                self.assertIn(strip, page['track'][0]['words'])
+
+    def test_every_step_a_check_names_has_words_of_its_own(self):
+        """brainrun.py writes progress.log and owns its steps: one that is new or named anew there would only be counted."""
+        for step in brainrun.PROGRESS_STEPS:
+            with self.subTest(step=step):  # some stand alone, the others are always written with a title
+                lines = (f'{brainrun.STEP}{step}', f'{brainrun.STEP}{step}: The Quiet Lamp')
+                self.assertTrue(any(rx.match(line) for rx, _, _ in powerpage.PROGRESS_WORDS for line in lines))
+        for text in (brainrun.STARTED, brainrun.ENDED, brainrun.TITLES):
+            self.assertTrue(any(text.strip() in rx.pattern for rx, _, _ in powerpage.PROGRESS_WORDS), text)
+
+
 class ListTest(Case):
+    def test_a_list_of_the_wrong_shape_is_one_that_cannot_be_read(self):
+        head = 'ticket = 900\n'
+        for text in ('line = "x"', 'test = ["x"]', '[[line]]\nid = "L1"\nfooled = "one reason"', '[[test]]\nid = "T1"\nproof = ["x"]', '[[test]]\nid = "T1"\ncovers = "L1"', 'open = "one"'):
+            with self.subTest(text=text):
+                self.lists(head + text)
+                page = self.page()
+                self.assertEqual((len(page['lines']), "can't be read" in page['wrong']), (3, True))
+
+    def test_after_a_change_of_the_owners_the_page_does_not_wait_for_their_yes(self):
+        self.add('asked', kind='yes', answer='change', parts={})
+        self.add('owner-change', words='Every lamp, not only the first', lines=['L3'])
+        page = self.page()
+        self.assertEqual([c['words'] for c in page['yes']['changes']], ['Every lamp, not only the first'])
+        self.assertEqual((page['built'], page['waits']), ([], []))
+        self.add('list-changed', list=tomllib.loads(self.list_toml))  # what they asked for is in: now it is their turn again
+        self.assertEqual(self.page()['waits'], ['Your yes to the list and its tests'])
+
     def lists(self, text):
         write(f'{self.folder}/list.toml', text)
 
