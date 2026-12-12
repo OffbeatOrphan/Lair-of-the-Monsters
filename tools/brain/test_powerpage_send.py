@@ -4,6 +4,7 @@ import contextlib
 import io
 import json
 import os
+import re
 import shutil
 import unittest
 from unittest import mock
@@ -50,6 +51,55 @@ class SearchTest(Case):
                       'at commit c0ffee1', 'the page on claude.ai', 'version 1.2.3', 'a token: the small one', 'It passed 12:30:00.5, i.e. at once', 'L@mp.2031.mkv'):
             with self.subTest(words=words):
                 self.assertEqual(self.clean(words), words)
+
+    def test_what_looks_like_an_address_a_login_or_a_key_goes_whatever_its_shape(self):
+        """In {} stands what must go, with nothing of it left; · is a dot, so that no address stands in this file. The rest stays."""
+        for words in (
+                # addresses without https://, and other ways to write one
+                'It asked {api·lampnews·su} for it', '{news·harbour·nl:563} refused', 'Both {news·lamp·eu}, {lampindex·ws} and {lamp·me}.', '{lamp·com·au/api} is down',
+                '{api·lampindex·life} timed out', 'So did {lamps·ninja:443}; {lamps·cc} did not', '({lamps·app})', 'See {LAMPS·DE}', 'See {Lamps·de}', '{lamp-server·internal}',
+                '{my_box·lamp·nl} answered', 'It said ...{news·lamp·nl}', '{news·lamp·sh} and {api·lamp·md}', '{films·lamp·weird:8443} answered', '{films·lamp·weird/api?t=1}',
+                '{github·com/someone/lamps} has it', '{claude·ai/artifact/abc} shows it', 'In "{https:\\/\\/films·lamp·nl\\/api}" it says', 'Got {https%3A%2F%2Ffilms·lamp·nl%2Fapi} back',
+                '{lampbox:8080} answered', 'The {lamp-server:8080/up} page', 'At {2001:db8::7} it is', '{[2001:db8::17]:8080} answered', '{fe80::1ff:fe23:4567:890a}', 'card {0a:1b:2c:3d:4e:5f}',
+                # logins
+                '{keeper@lampbox} came in', '{jo:hunter22@news·lamp·nl}', 'with {password: correcthorse}', 'the {password is hunter22}.', '{Password = correcthorse}, then', '{pass: hunter22}',
+                '{pw=hunter22}', '{passwd hunter22}', '{username=joharbour}', '{username: keeper77}', '{user=keeper77} {pass=hunter22x}', 'the {login jo / hunter22} works', 'as {user keeper77}',
+                '{"password":"correcthorse"}', 'the {passphrase is correcthorse}', '{login: jo}',
+                # keys
+                '{access_token=abc123def456}', '{nzbkey=abc123def456}&t=search', 'sent {Bearer abc123def456ghi789}', 'the {key is abc123def456ghi7}', '{Authorization: Basic a2VlcGVyOndpY2s=}',
+                '{X-Api-Key: abcdefabcdefabcd}', 'an {apikey abcdef0123456789} here', '{key=0123abcd0123abcd}', 't=search&{apikey%3D0123abcd0123abcd9}', '{Basic a2VlcGVyOndpY2s=}',
+                '{"api_key": "0123abcd"}', 'the {secret: lamp2031x}'):
+            words = words.replace('·', '.')
+            private = re.findall(r'{(.+?)}', words)
+            with self.subTest(words=words):
+                got = self.clean(re.sub(r'{(.+?)}', r'\1', words))
+                rest = [re.escape(part) for part in re.split(r'{.+?}', words)]
+                self.assertRegex(got, r'["\']?\[left out: a (?:key|login|web address)\]["\']?'.join(rest) + r'\Z', f'{private} did not go, or more than that')
+                self.assertEqual(self.clean(got), got, 'a second time it says something else')
+
+    def test_a_sentence_a_release_and_a_file_stay_readable(self):
+        for words in (
+                # releases
+                'Skipped: The.Quiet.Lamp.2031.1080p.WEB-DL.DDP5.1.H264-NOBODY. Why: a piece of it is missing', 'the.quiet.lamp.2031.2160p.web.h265-nobody', 'The.Quiet.Lamp.S01E02.1080p.HEVC.x265-NOBODY',
+                'Talk.To.Me', 'The.Office.US', 'Love.Is.Blind.UK.S03E01.720p.WEB.h264-NOBODY', 'The.Quiet.Lamp.2031.MULTi.1080p.BluRay.x264.nl', '[Nobody] The Quiet Lamp - 07 (1080p) [0A1B2C3D].mkv',
+                'The_Quiet_Lamp_2031_1080p', 'Th3.L@mp.2031.1080p.WEB-NOBODY', 'The.Lamp.2031.S05E10.A.Light!.Lamp.17.vs..Bell!!.1080p.BDRip.x265.10bit.AC3.5.1.NOBODY', 'L@mp.2031.mkv', 'Lamp.2031/Lamp.2031.mkv', 'Blade.Lamp.2049.UHD', 'the key The.Quiet.Lamp.2031.1080p.WEB-DL was it',
+                # what the page says of a film with such a name
+                'Password: asks for the list of copies', 'The Password: waits, as a person reading the page does', 'Username: presses play', 'Basic Instinct: the video came 2.9 s after the press',
+                'Secret: searches for it by name', 'Blade Runner:2049', 'The test ended. Pass: 5 of 5 gave the right video', 'Fail: 1 of 1 title failed',
+                # files, code and times
+                'powerpage.py:12, index.html:196 and list.toml', 'docs/agents/power-page.md', 'in tools/brain/powerpage/index.html', 'test_powerpage.py', 'runs/1/2026-12-11T215000Z-quick-check/progress.log',
+                'record.jsonl, log.gz, a.sh and main.ts:1200', 'actions/checkout@v4', 'at 12:30:00, 5:54:00 PM and 2026-12-12T06:00:00+00:00', 'version 1.2.3', 'i.e. at once, e.g. now', 'Wait...then go',
+                # sentences
+                'the page on claude.ai, and github.com too', 'the password is missing', 'a password: the small one', 'the login works', 'the login is broken', 'user 2 and user 3', 'the key is in the folder',
+                'a token: the small one', 'The key fits. The token is gone', 'no login, no key', 'the page: it is there', 'Three keys: one fits', 'commit c0ffee1 is the key', 'at commit c0ffee1', 'the session key was refused'):
+            with self.subTest(words=words):
+                self.assertEqual(self.clean(words), words)
+
+    def test_a_step_named_by_hand_is_searched_in_the_page_too(self):
+        self.add('run', run=1, commit='c' * 40)
+        for _ in range(2):
+            self.add('step', run=1, name='https://lamps.test/x', count=2)
+        self.assertEqual(self.page()['runs'][0]['counted'], {'[left out: a web address]': 4})
 
     def test_when_the_search_cannot_run_nothing_is_given_out(self):
         self.add('said', who='Fixer', round=1, line='L1', words='The bell rang at the harbour.')

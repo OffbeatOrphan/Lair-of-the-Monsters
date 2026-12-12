@@ -22,6 +22,7 @@ import contextlib
 import datetime
 import fcntl
 import hashlib
+import ipaddress
 import json
 import os
 import re
@@ -45,25 +46,137 @@ APP, PROGRESS = 'logs/kaijuflow-test.log', 'progress.log'
 
 # --------------------------------------------------------------------------- nothing private leaves
 
-URL = re.compile(r"\b[a-z][a-z0-9+.-]*://[^\s\"'<>]+", re.I)
-MAIL = re.compile(r"[\w.%+'-]+@((?:[a-z0-9-]+\.)+[a-z]{2,})(?![a-z0-9])", re.I)
+# The search is meant to take out too much rather than too little. What has to stay readable is a release's name, a file's name, and
+# the sentence round it. What the test folder holds is found whatever its shape; all else goes by how it is written.
+# Both sides are in test_powerpage_send.py (SearchTest), word by word: a new shape goes there first.
+
 PRIVATE_KEY = re.compile(r'-----BEGIN [A-Z ]*PRIVATE KEY.*?(?:END [A-Z ]*PRIVATE KEY-*|\Z)', re.S)
-SAID_KEY = re.compile(r'(?i)\b(?:api[ _-]?key|password|passwd|secret|token)\b["\']?\s*[=:]\s*["\']?(?=\S*\d)[^\s"\',;]{6,}')
 LONG_KEY = re.compile(r'(?<![A-Za-z0-9])(?=[A-Za-z]*[0-9])(?=[0-9]*[A-Za-z])[A-Za-z0-9]{24,}(?![A-Za-z0-9])')  # no word of a person's
 UUID = re.compile(r'(?i)(?<![a-z0-9])[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}(?![a-z0-9])')
-# An address without its https://. Only the endings people use, so a file's or a release's name stays.
-HOST = re.compile(r'(?i)(?<![\w.@/-])(?:www\.[\w-]+(?:\.[\w-]+)+|(?!(?:www\.)?github\.com\b)(?:[a-z0-9-]+\.)+(?:com|net|org|info|io|xyz|test|local|lan|co\.[a-z]{2}))'
-                  r'(?![\w-]|\.\w)(?::\d+)?(?:/[^\s"\'<>]*)?')
-IP = re.compile(r'(?<![\w.])\d{1,3}(?:\.\d{1,3}){3}(?![\w]|\.\d)(?::\d+)?(?:/[^\s"\'<>]*)?')
+
+URL = re.compile(r"""(?<![a-z0-9+.-])[a-z0-9+.-]+(?::|%3a)(?:\\*/|%2f){2}[^\s"'<>]+""", re.I)  # also as JSON and as a link in a link write it
+IP = re.compile(r"""(?<![\w.])\d{1,3}(?:\.\d{1,3}){3}(?![\w]|\.\d)(?::\d+)?(?:/[^\s"'<>]*)?""")
+IP6 = re.compile(r'(?<![\w:.])\[?((?:[0-9a-f]{0,4}:){2,7}[0-9a-f]{0,4})(?:%\w+)?\]?(?::\d{2,5})?(?![\w:])', re.I)
+CARD = re.compile(r'(?:[0-9a-f]{2}:){5}[0-9a-f]{2}', re.I)  # a network card's address
+DOTTED = re.compile(r"""(?<![\w-])(?<![^\s.]\.)((?:[\w-]+\.)+[\w-]+)(:\d{2,5}(?!\w))?(\\*/[^\s"'<>]*)?""")  # a name with dots: an address, a file or a release
+NAME_PORT = re.compile(r"""(?<![\w.@/#-])([a-z][\w-]*):(80|\d{3,5})(?!\w|[:.]\d)(?:/[^\s"'<>]*)?""", re.I)  # a machine of the home network
+MAIL = re.compile(r"(?<![\w.%+'-])([\w.%+'-]+)@([a-z][\w-]*(?:\.[\w-]+)*)", re.I)
+LOGIN_AT = re.compile(r"""(?<![\w.%+-])[\w.%+-]+:[^\s:@/"'<>]+@[\w.-]+""")  # name:password@address
+
+# The endings of an address: any of two letters (a country's), and these.
+ENDINGS = frozenset("""com net org info io xyz biz name pro mobi tel int edu gov mil arpa onion test local lan home internal intranet example invalid localhost localdomain
+    academy agency app art asia bar best bid blog blue buzz cafe camp care casa cash cat center chat city click cloud club codes coffee community company computer cool
+    date design dev digital direct directory download earth email energy engineering events exchange expert express fans farm finance fit fun fund fyi gallery game games
+    gdn global gold green group guide guru help host hosting house icu ink institute international kim land lat life limited link live loan lol love ltd market media men
+    moe money monster network news ninja one online ooo page parts party photo photos pics pink place plus press properties pub racing realty red rent repair report rest
+    review reviews rip rocks run sale school science services sexy shop show site ski social software solutions space store stream studio style sucks supply support surf
+    systems team tech technology tips today tools top tours town toys trade training tube uno ventures video vip vision wang watch website wiki win wine work works world
+    wtf yoga zone""".split())
+OLD_ENDINGS = ('com', 'net', 'org', 'info', 'io', 'xyz', 'test', 'local', 'lan')  # taken for an address in capitals too
+FILES = frozenset("""py sh md js ts go db so gz xz mk rb cs ps mjs cjs tsx jsx json jsonl toml yaml yml html htm css log txt out err env lock conf cfg ini service sql
+    mkv mp4 avi mov m4v webm srt sub idx ass nzb nfo rar zip par2 tar iso png jpg jpeg svg webp gif pdf csv xml bak tmp old orig patch diff""".split())
+SERVERS = ('www', 'api', 'news', 'nntp', 'usenet', 'reader', 'ssl', 'feed', 'feeds', 'rss', 'mail', 'cdn')  # before an ending a file has too (.sh, .md)
+KNOWN_SITES = ('github.com', 'www.github.com', 'claude.ai')  # by their name alone
+OF_A_RELEASE = re.compile(r'(?i)(?:19|20)\d\d|\d{3,4}[pi]|s\d\d?(?:e\d\d+)+|(?:bluray|web-?dl|webrip|hdtv)(?:-\w+)?|[hx]26[45](?:-\w+)?')
+
+_IS = r"""\\?["']?\s*(?:=|:|%3d|%3a)\s*\\?["']?"""
+_WORD = r"""(?P<v>(?!\[left out)[^\s"',;&<>\\]+)"""
+_PASS = r'(?<![a-z])(?:pass(?:word|wd|phrase|code)s?|pwd|pw)'
+_KEY = r'(?<![\w-])[\w-]*(?:key|token|secret|cookie|auth)s?'
+NO_SECRET = frozenset("""the a an it its this that there here he she they we you i my your our his her and or but so if when while then of for from in on at by to with without as not no
+    none never always still yet now just only also all any every each one two both some what which who where how why asks waits presses watches opens searches looks
+    nothing missing wrong right correct incorrect needed required empty unknown known kept stored shown hidden asked checked taken left gone refused accepted changed
+    protected different something set unset invalid valid new old is was are were has had can cannot must will may should""".split())
+
+
+def _mixed(v, least):
+    """Letters and digits together, as no word has them."""
+    return len(v) >= least and bool(re.search(r'\d', v) and re.search(r'[a-z]', v, re.I)) and not _is_name(v)
+
+
+SHORT_KEY = re.compile(rf'{_KEY}\s+(?:(?:is|was)\s+)?(?P<v>[\w+/=~-]+)(?![\w.@:])', re.I)  # looked for after the long ones, so "the key" before one stays
+SAID = [(re.compile(rx, re.I), what, secret) for rx, what, secret in (  # what is named, and what after it is taken: never a plain word
+    (rf'(?<![a-z])authorization{_IS}(?:(?:basic|bearer|digest|token)\s+)?{_WORD}', 'a key', lambda v: True),
+    (rf'(?<![a-z])(?:bearer|basic)\s+{_WORD}', 'a key', lambda v: _mixed(v, 8) or v.endswith('=') or len(v) >= 24 and not _is_name(v)),
+    (rf'{_PASS}{_IS}{_WORD}', 'a key', lambda v: len(v) >= 3),
+    (rf'{_PASS}\s+(?:is|was)\s+{_WORD}', 'a key', lambda v: len(v) >= 8 or re.search(r'[^a-z]', v, re.I)),
+    (rf'(?<![a-z])pass\\?["\']?\s*=\s*\\?["\']?{_WORD}', 'a key', lambda v: len(v) >= 3),
+    (rf'(?:{_PASS}|(?<![a-z])pass:)\s+{_WORD}', 'a key', lambda v: _mixed(v, 6)),
+    (rf'{_KEY}{_IS}{_WORD}', 'a key', lambda v: (len(v) >= 6 and re.search(r'\d', v) or len(v) >= 16) and not _is_name(v)),
+    (rf'(?<![a-z])(?:user[ _-]?(?:name|id)|login){_IS}{_WORD}', 'a login', lambda v: len(v) >= 2),
+    (rf'(?<![a-z])user[ _-]?name\s+(?:is|was)\s+{_WORD}', 'a login', lambda v: len(v) >= 2),
+    (rf'(?<![a-z])(?:user|account)=\s*["\']?{_WORD}', 'a login', lambda v: len(v) >= 2),
+    (r'(?<![a-z])(?:login|user|account|credentials?)\s+(?P<v>[^\s/:"\',;]*[a-z][^\s/:"\',;]*)(?:\s*/\s*|:)[^\s/:"\',;]+', 'a login', lambda v: True),
+    (rf'(?<![a-z])(?:user|login|account)(?::\s*|\s+){_WORD}', 'a login', lambda v: _mixed(v, 4)),
+)]
 
 
 def _out(what):
     return f'[left out: {what}]'
 
 
+def _end(words):
+    """The full stop or bracket of the sentence that a thing taken out stands in."""
+    return re.search(r'[.,;:!?)\]}]*$', words)[0]
+
+
 def _address(m):
-    """A web address taken out, but not the full stop or bracket of the sentence it stands in."""
-    return _out('a web address') + re.search(r"[.,;:!?)\]}]*$", m[0])[0]
+    return _out('a web address') + _end(m[0])
+
+
+def _is_name(word):
+    """Whether it is a release's or a file's name: these stay."""
+    parts = word.split('.')
+    return len(parts) > 1 and parts[-1].lower() in FILES or len(parts) > 2 and any(map(OF_A_RELEASE.fullmatch, parts))
+
+
+def _is_address(name, port, path):
+    """Whether a name with dots is an address. Written as a title is (Talk.To.Me, The.Office.US), it is none."""
+    parts = name.split('.')
+    end, as_one = parts[-1].lower(), parts[-1].islower() or name.isupper()
+    if name.lower() in KNOWN_SITES and not port and not path.strip('\\/.,;:!?)]}'):
+        return False
+    if not re.search('[a-z]', '.'.join(parts[:-1]), re.I) or not re.fullmatch(r'[a-z]{2,}|xn--[\w-]+', end):
+        return bool(port) and not end.isdigit() and not _is_name(name)
+    if end in FILES:
+        return len(parts) > 2 and parts[0].lower() in SERVERS
+    ending = as_one and (len(end) == 2 or end in ENDINGS or end.startswith('xn--'))
+    if ending and (port or path):
+        return True
+    if _is_name(name):
+        return False
+    return ending or end in OLD_ENDINGS or parts[-2].lower() == 'co' and len(end) == 2 or bool(port) or bool(path) and as_one
+
+
+def _dotted(m):
+    if _is_address(m[1], m[2] or '', m[3] or ''):
+        return _address(m)
+    return m[1] + (m[2] or '') + DOTTED.sub(_dotted, m[3] or '')
+
+
+def _ip6(m):
+    try:
+        ipaddress.IPv6Address(m[1])
+    except ValueError:
+        return _out('a web address') if CARD.fullmatch(m[1]) else m[0]
+    return _out('a web address') if m[1].strip(':') else m[0]
+
+
+def _name_port(m):
+    return m[0] if m[1][0].isupper() and re.fullmatch(r'(?:19|20)\d\d', m[2]) else _address(m)  # Blade Runner:2049
+
+
+def _mail(m):
+    name, at = m[1], m[2].lower()
+    stays = _is_name(m[0]) or cleansearch.FILE_NAME.search(at.encode()) or re.fullmatch(r'v\d[\w.]*', at) or '.' not in at and len(name) < 2
+    return m[0] if stays else _out('a login') + _end(m[0])
+
+
+def _said(what, secret):
+    def out(m):
+        v = m['v'].rstrip('.,;:!?)]}')
+        return _out(what) + _end(m[0]) if v.lower() not in NO_SECRET and secret(v) else m[0]
+    return out
 
 
 def _search():
@@ -81,10 +194,16 @@ def _search():
         if not isinstance(value, str):
             return value
         value = URL.sub(_address, value)
-        for rx in (PRIVATE_KEY, known, *shapes, SAID_KEY, UUID, LONG_KEY):
+        for rx in (PRIVATE_KEY, known, *shapes):
             value = rx.sub(_out('a key'), value)
-        value = MAIL.sub(lambda m: m[0] if cleansearch.FILE_NAME.search(m[1].lower().encode()) else _out('a login'), value)
-        return IP.sub(_address, HOST.sub(_address, value))
+        value = LOGIN_AT.sub(lambda m: m[0] if _is_name(m[0]) else _out('a login') + _end(m[0]), value)
+        for rx, what, secret in SAID:
+            value = rx.sub(_said(what, secret), value)
+        for rx in (UUID, LONG_KEY):
+            value = rx.sub(_out('a key'), value)
+        for rx, out in ((SHORT_KEY, _said('a key', lambda v: _mixed(v, 8))), (MAIL, _mail), (IP, _address), (IP6, _ip6), (DOTTED, _dotted), (NAME_PORT, _name_port)):
+            value = rx.sub(out, value)
+        return value
     return clean
 
 
@@ -546,6 +665,11 @@ def page(folder):
     ids = {x['id'] for x in lines}
     gone = {o.get('id'): o.get('see') for old in kept for o in old.get('line') or [] if o.get('id') not in ids and o.get('see')}
     yes, built, runs, missing = _yes(listed, events, ticket, branch), _built(events), _runs(events), _missing(listed, lines, tests)
+    for run in runs:  # a name is searched as well, not only what stands beside it
+        named = Counter()
+        for name, count in run['counted'].items():
+            named[clean(name)] += count
+        run['counted'] = dict(named)
     begun = any(e['what'] in ('started', 'work', 'run', 'merged', 'released') for e in events)
     waits = []
     if yes['state'] == 'changed':
