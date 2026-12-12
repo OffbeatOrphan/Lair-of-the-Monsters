@@ -25,7 +25,7 @@ import type { HealthCheckResult, HealthCheckOptions } from './types.js';
 import { downloadAndParseNzb, CircuitChangedError } from './nzbParser.js';
 import { extractFilename, isWantedVideo, videoFilesOf, isCompressedArchive, containerTypeOf, videosInArchive, postedBytes } from './fileClassifier.js';
 import { findFirstArchivePart, selectMultiPartSamples, collectAllArchiveSegments, listsWholeRelease } from './archiveGrouper.js';
-import { holeInArchive, holeInVideo, type NzbHole } from './nzbHoles.js';
+import { holeInArchive, holeInVideo } from './nzbHoles.js';
 import { NntpConnectionPool, closeGracefully, connectToUsenet } from './nntpConnection.js';
 import { videoLengthOf, videoLengthInArchive } from './videoLength.js';
 import { noteFirstArticle } from '../archive/unscramble.js';
@@ -200,7 +200,7 @@ async function checkNzb(
     // A pack of loose videos checked on the wanted episode's file: a verdict for that episode only.
     let episodeOnly = false;
     // An article this indexer's NZB leaves out of a file the video needs, and whether only the asked episode needs it.
-    let hole: (NzbHole & { episodeOnly: boolean }) | undefined;
+    let hole: ReturnType<typeof holeInArchive>;
 
     if (videoFiles.length > 0) {
       // The pack is judged by the names AltMount gets: a pack naming the asked episode only as S0407 (no E) goes up
@@ -220,9 +220,7 @@ async function checkNzb(
       fileToCheck = videoFiles[wanted >= 0 ? wanted : 0];
       fileType = 'video';
       seen.videoName = names[wanted >= 0 ? wanted : 0];
-      const choices = wanted >= 0 ? videoFiles.filter((_, i) => wantedVideoIndex([names[i]], options.episodePattern) === 0) : videoFiles;
-      const inVideo = holeInVideo(choices, videoFiles, archiveFiles, files);
-      hole = inVideo && { ...inVideo, episodeOnly };
+      hole = holeInVideo(videoFiles, names, files, options.episodePattern);
     } else if (archiveFiles.length > 0) {
       fileToCheck = findFirstArchivePart(archiveFiles) || archiveFiles[0];
       fileType = 'archive';
