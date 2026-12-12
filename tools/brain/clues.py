@@ -1970,7 +1970,6 @@ def indexer_answer_names_episode(evidence, failure):
     `Casualty.1900s.S01E02` is not the episode, #868), or when the play wrote no line of the names it searched by. An
     episode's play only. No says only what the play's own searches could find: a post under a name it never asked
     (short-name-episode-search) is another question."""
-    import quickcheck  # the judge's own title rule and readings (it imports this module)
     drawn = _episode_of(evidence)
     if not drawn:
         return CANT, [f"{evidence.meta.get('label') or 'the title'} is not an episode: only an episode is asked about"]
