@@ -4,6 +4,8 @@ Every builder of a Codename: Kaiju ticket, and every agent that repairs what a r
 
 You are one agent; the lead is another Claude Code session that reads your pane and your report.
 
+**Power Test** holds your change: it goes in only with a yes, with proof, for every line of its list. Read "The builder" in `docs/agents/power-test.md`, then your list, `~/kaijuflow-notes/builds/<ticket>/<branch>/list.toml`: what the owner should see, how each line could fool us, and the tests. The tests are the Tester's: you change none of them, nor what they lean on.
+
 **Read this page, your brief and your ticket** with its comments (`gh issue view <n> --json title,body,comments`; the owner's decisions are often in a comment); for a spec's ticket, the spec's "Building it" too. No other page of this repo is read through unless this one says so, whatever a skill says: search, then read the part you need.
 
 ## Look up when you need it
