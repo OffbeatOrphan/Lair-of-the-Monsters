@@ -1571,7 +1571,8 @@ class AfterAMergeTest(TwoLogs):
         self.assertIn(now, out)
         shown = caselog.show(self.cases, self.older)
         self.assertIn(now, shown)
-        self.assertIn(f'[was 1 of {third}]', shown)
+        self.assertIn(f'4. (agent) no indexer holds the episode *Refuted if:* its recipe says no on its occurrences [was 1 of {third}] '
+                      f'*Now:* holds (no indexer holds the episode) [was 1 of {third}]\n', shown)
         self.assertRegex(shown, rf'1\. \S+: merged, told in the numbers of `{OTHER}`: {third} merged into this log: occurrence 1 is now 3')
         self.assertEqual(self.merge(self.older, oldest)[0], 0)
         shown = caselog.show(self.cases, oldest)
@@ -1850,6 +1851,7 @@ class CausesOfBothTest(TwoLogs):
         self.assertIn('took occurrence 2 out of cause 2 (the recipes of causes 2 and 3 both pass on it); cause 2 keeps occurrence 3; '
                       'cause 2 went from proved to probable; ', out)
         self.assertIn('took occurrence 2 out of cause 3 (the recipes of causes 2 and 3 both pass on it); cause 3 keeps occurrence 4', out)
+        self.assertIn('the recipes of causes 2 and 3 both pass on occurrence 2: they do not tell those causes apart', out)
         self.assertIn('Under no cause yet: occurrence 2.', caselog.show(self.cases, self.older))
 
 
