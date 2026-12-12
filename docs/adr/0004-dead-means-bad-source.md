@@ -52,7 +52,7 @@ The health check samples only articles the NZB lists, so it passed a Source whos
 - A Source whose NZB leaves out an article of a file the video needs is bad: the check blocks it before it asks Usenet anything, and it is marked dead as any Source the check blocks, with the file's name and the missing number in the reason. This covers a hole in the middle of a volume too, which AltMount sometimes fills.
 - The mark is that indexer's Source's only (`linkOnly`, as a link one indexer took down). The hole is in this indexer's NZB; another's may be whole, so the same play grabs the Release again from the next indexer (one more of the Walk's 30 grabs).
 
-A hole is a number missing between 1 and the highest one the NZB lists for that file (`src/health/nzbHoles.ts`). Never the subject's total or the post's file count: the Flights post of Pan's Labyrinth says 140 to 159 for volumes of 137 articles, and it played. The mark has no expiry, so what cannot be judged passes:
+A hole is a number missing between 1 and the highest one the NZB lists for that file (`src/health/nzbHoles.ts`). Never the subject's total or the post's file count: the Flights post of Pan's Labyrinth says 138 to 166 for most of its volumes of 137 articles, and it played. The mark has no expiry, so what cannot be judged passes:
 
 - a file with a number under 1 (numbers from 0, a segment without a number), or with a number twice, or named more than once in the NZB;
 - a file whose name does not say what it is: number-named (`<hash>.12`, a Scrambled RAR set's too) and random names, as a par2 file can be among them;
