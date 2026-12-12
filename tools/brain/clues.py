@@ -1146,17 +1146,17 @@ def rar_part_names_out_of_posting_order(evidence, failure):
 # Every RAR volume starts with the RAR signature, in its first article. rardecode checks it on each volume it opens
 # (readerVolume.init -> findSig), and AltMount names the set by its first file whichever volume failed: 'failed to
 # iterate RAR archive "<first>.part01.rar": rardecode: RAR signature not found'. An NZB that lists a volume without its
-# article 1 (an indexer's NZB cut short while the post went up: The Walking Dead S05E13's NOGRP lists 25 files of 51,
-# the last, part24.rar, from article 2) hands AltMount a volume that starts in its middle.
+# article 1 (The Walking Dead S05E13's NOGRP lists 25 files of 51, the last, part24.rar, from article 2) hands AltMount a
+# volume that starts in its middle. AltMount's log cannot say which volume failed: rardecode reads the volumes several
+# at a time and, when one fails, again one by one (fs.go listFileBlocks, javi11/rardecode v2.2.4), so how many segments
+# it read is no measure of where it stopped. Only the volumes' own first bytes say it: rar-volume-start-unsigned.
 
 NO_SIGNATURE = 'rardecode: RAR signature not found'
 RAR_VOLUME = re.compile(r'\.(?:part(\d+)\.rar|rar|r(\d{2,3}))$', re.I)
 ARTICLES = re.compile(r'\((\d+)/(\d+)\)\s*$')  # a subject's yEnc counter: (1/293), the file's article count
 RAR_SIGNATURES = ('526172211a070100', '526172211a0700')  # RAR5's 'Rar!\x1a\x07\x01\x00', RAR4's 'Rar!\x1a\x07\x00'
-FAILED_SET = re.compile(r'failed to iterate RAR archive \\?"([^"\\]+)\\?"')  # the set's first file, as AltMount names it
-# AltMount's RAR header pass: each distinct segment it read is kept (evicted ones counted apart), and opening a volume
-# reads that volume's own first listed article (internal/importer/filesystem/segment_cache.go, v0.4.0)
-HEADER_PASS = re.compile(r'msg="Import segment cache" component=rar-processor .*?\bevictions=(\d+) entries=(\d+)')
+# The set's first file, as AltMount names it, right before its own error: one line can join the errors of several sets.
+UNSIGNED_SET = re.compile(r'failed to iterate RAR archive \\?"([^"\\]+)\\?": ' + re.escape(NO_SIGNATURE))
 Volume = collections.namedtuple('Volume', 'order name first listed articles mid')
 
 
@@ -1204,21 +1204,18 @@ def _signature_stop(evidence, failure):
     body = evidence.nzb(release)
     if body is None:
         return CANT, facts + [f'no NZB of {release} was kept, so its volumes are unknown'], None
-    named = FAILED_SET.search(facts[0])
-    volumes = _rar_volumes(body, _set_name(named.group(1)) if named else None)
+    named = UNSIGNED_SET.search(facts[0])
+    if named is None:
+        return CANT, facts + ["AltMount's line does not say which RAR set had no signature"], None
+    volumes = _rar_volumes(body, _set_name(named.group(1)))
     if not volumes:
         return CANT, facts + [f'the NZB of {release} lists no volume of the RAR set AltMount stopped'], None
     return YES, facts, (volumes, body)
 
 
-def _header_pass_read(evidence, release):
-    """How many distinct segments AltMount's last RAR header pass for the Source read, or None when its log gives none."""
-    counts = [m for m in map(HEADER_PASS.search, altmount_lines(evidence, release) or []) if m]
-    return int(counts[-1].group(1)) + int(counts[-1].group(2)) if counts else None
-
-
-@clue('rar-volume-start-unlisted', "Did AltMount stop the Source's RAR set at 'RAR signature not found' after reading "
-      "enough to reach a volume its NZB lists without the volume's first article, where its signature is?")
+@clue('rar-volume-start-unlisted', "Did AltMount stop the Source's RAR set at 'RAR signature not found' because of "
+      "a volume its NZB lists without the volume's first article, where its signature is (the volume that fails is the "
+      "kept answer of rar-volume-start-unsigned)?")
 def rar_volume_start_unlisted(evidence, failure):
     said, facts, stopped = _signature_stop(evidence, failure)
     if stopped is None:
@@ -1233,19 +1230,9 @@ def rar_volume_start_unlisted(evidence, failure):
     listed, posted = _posted_count(body)
     if posted and posted > listed:
         facts.append(f'the NZB lists {listed} files of the {posted} its subjects number')
-    place = volumes.index(cut[0]) + 1  # rardecode stops at the first volume it cannot open
-    read = _header_pass_read(evidence, failure['release'])
-    if read is None:
-        return CANT, facts + ["AltMount's log gives no segment count for its RAR header pass, so how far it walked is "
-                              'unknown']
-    if read < place:
-        return NO, facts + [f"AltMount's RAR header pass read {read} segments, too few to have opened {cut[0].name}, "
-                            f'the {_ordinal(place)} volume']
-    if read == place:  # one segment a volume opened, and maybe one more: a walk stopped one volume earlier reads as many
-        return CANT, facts + [f"AltMount's RAR header pass read {read} segments: enough to have opened {cut[0].name}, "
-                              f'the {_ordinal(place)} volume, or to have stopped at the volume before it']
-    return YES, facts + [f"AltMount's RAR header pass read {read} segments, enough to have opened {cut[0].name}, the "
-                         f'{_ordinal(place)} volume']
+    failed, why = kept_live_answer(evidence, failure, 'rar-volume-start-unsigned')
+    given = {fact(f) for f in facts}  # both Clues open with AltMount's own line
+    return failed, facts + [f for f in why if f not in given]
 
 
 # --------------------------------------------------------------------------- live read-only Clues (#284)
@@ -1276,7 +1263,9 @@ def kept_live_answer(evidence, failure, name):
         return CANT, [f"the live Clues could not run after this check: {evidence.live['error']}"]
     kept = ((evidence.live.get('clues') or {}).get(name) or {}).get(release)
     if kept is None:
-        why = 'no NZB of it was kept' if evidence.nzb(release) is None else 'the live Clues did not run after this check'
+        why = ('no NZB of it was kept' if evidence.nzb(release) is None else
+               'it was not among the live Clues asked after this check' if evidence.live.get('clues') else
+               'the live Clues did not run after this check')
         return CANT, [f'{name} was not asked live for {release}: {why}']
     return kept['answer'], [f"asked live at {evidence.live.get('t')}"] + list(kept['facts'])
 
@@ -1406,8 +1395,9 @@ def rar_volume_start_unsigned(evidence, failure, usenet):
             return CANT, facts + [f'{v.name} article {v.first}: {len(head) // 2} bytes, too few to hold a RAR signature']
         if head.startswith(RAR_SIGNATURES):
             continue
-        if v.first <= 1:  # rardecode stopped at a volume the NZB lists whole: another cause (a self-extracting stub too)
-            return NO, facts + [f'{v.name}, read from its article 1: starts {head[:16]}, no RAR signature at its start, '
+        if v.first <= 1 or start['begin'] == 1:  # its start is listed, however the NZB numbers it: another cause (a
+            # self-extracting stub too)
+            return NO, facts + [f'{v.name}, read from its article {max(v.first, 1)}: starts {head[:16]}, no RAR signature at its start, '
                                 'and the NZB lists it whole']
         return YES, facts + [f"{v.name}, read from article {v.first} (byte {start['begin']} of the volume): starts "
                              f'{head[:16]}, no RAR signature',
