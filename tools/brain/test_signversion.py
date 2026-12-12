@@ -380,6 +380,15 @@ class VersionTest(SignCase):
             self.assertIn(words, said)
             self.assertIn('Nothing was changed.', said)
 
+    def test_a_draft_that_is_not_seen_names_the_owners_key(self):
+        """GitHub shows a draft only to a key that can write there; to the agents' key it is not there at all."""
+        for args in (('0.1.5',), ('search', '0.1.5')):
+            code, said = self.sign(*args)
+            self.assertEqual(code, 1, said)
+            self.assertIn('release not found', said)
+            self.assertIn("A draft shows only with the owner's key", said)
+            self.assertIn('ck-owner', said)
+
     def test_a_draft_with_an_old_or_private_word_is_refused_before_the_password(self):
         """#754: in a file, in the title or the notes, anywhere in the image; and what could not be searched whole."""
         for number, (draft, words) in enumerate((

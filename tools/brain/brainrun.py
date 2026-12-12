@@ -246,14 +246,14 @@ class RealIO:
     def rebuild_image(self, commit):
         build_image(commit, self.repo)
 
-    def command(self, argv, timeout=60):
+    def command(self, argv, timeout=60, env=None):
         """One `gh` or `docker` command (a check on a Version, #558), run in this repo so gh knows which one; its
         CompletedProcess, output as text."""
-        return subprocess.run(argv, capture_output=True, text=True, timeout=timeout, cwd=self.repo, check=False)
+        return subprocess.run(argv, capture_output=True, text=True, timeout=timeout, cwd=self.repo, check=False, env=env)
 
     def version_file(self, number):
         """(state, the Version file or what is wrong) of Version `number`'s Release (read_version_file)."""
-        return read_version_file(number, self.command)
+        return read_version_file(number, lambda argv: self.command(argv, env={**os.environ, **OWNER_KEY}))
 
     def test_image_fingerprints(self):
         """The fingerprints (RepoDigests) of the test image (image_fingerprints), None when there is none."""
@@ -525,6 +525,18 @@ def build_image(commit, repo, popen=subprocess.Popen, run=subprocess.run):
 # --------------------------------------------------------------------------- a check on a Version (#558, ADR 0018)
 
 # The Version file's format: the app's release/versionfile.py, its one home (also publishversion.py's).
+
+
+OWNER_KEY = {}  # GH_TOKEN, when the owner started this with `ck-owner`: for a draft's Version file only (RealIO.version_file)
+
+
+def take_owner_key(env):
+    """Moves the owner's key, which `ck-owner` puts in the environment, to OWNER_KEY: nothing else this starts gets it, above
+    all no diagnosing agent."""
+    if 'GH_TOKEN' in env:
+        OWNER_KEY['GH_TOKEN'] = env.pop('GH_TOKEN')
+    for name in [n for n in env if n.startswith('GIT_CONFIG_') and n.split('_')[2] in ('COUNT', 'KEY', 'VALUE')]:
+        del env[name]
 
 
 def _first_line(text):
@@ -1342,7 +1354,8 @@ def version_problems(number, io, seen=None):
     state, v = io.version_file(number)
     if state == 'no-release':
         return [f'GitHub has no Release of Version {number} (tag {tag}), draft or published: check the number; a '
-                "Version's draft Release is made when the owner tags it."]
+                "Version's draft Release is made when the owner tags it. A draft shows only with the owner's key (`ck-owner`; "
+                'DEVELOPING.md, "How a Version is made", step 3).']
     if state == 'gh':
         return [f"GitHub could not be asked for Version {number}'s Release (gh: {v}): check that gh is logged in "
                 '(gh auth status) and that the network is up.']
@@ -2543,6 +2556,7 @@ def retired_command(argv):
 
 
 def main(argv):
+    take_owner_key(os.environ)
     command = retired_command(argv)
     if command:
         return retired.gate('brainrun', command, argv)

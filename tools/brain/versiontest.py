@@ -1,11 +1,12 @@
 """The test before every publish (#707, spec #574, ADR 0017): a Version's draft is tried on the blank test machine, and only
 when that passed does the owner's signature go on the draft. Installed copies take no Version without it.
 
-    python3 -I tools/brain/versiontest.py 0.1.2                             the whole test, then the signature
+    ck-owner python3 -I tools/brain/versiontest.py 0.1.2                    the whole test, then the signature
     python3 -I tools/brain/versiontest.py stand-in 0.1.2 [unsigned|changed] only the stand-in for the Releases list, on the
                                                                             machine while it is on (#582)
 
-It runs after the owner signed the draft (`kf-sign`). Each step starts on a blank machine (~/kf-test-machine), with the draft's
+The owner types it, in a terminal window of their own, after signing the draft (`kf-sign`): only their GitHub key (`ck-owner`)
+sees a draft and can put the signature on it. Each step starts on a blank machine (~/kf-test-machine), with the draft's
 exact files and the signature given to it as a published Release (versiontest_inside.py):
 - the update from each older published Version that has the Updater. With none, as for 0.1.1, from the newest Test Version
   before it; a Test Version is tried from that one too;

@@ -107,7 +107,7 @@ class VersionWorld(FakeWorld):
         self.docker = docker or FakeDocker(registry={KF: [KF]})
         self.commands = []
 
-    def command(self, argv, timeout=60):
+    def command(self, argv, timeout=60, env=None):
         self.commands.append(list(argv))
         return {'gh': self.github, 'docker': self.docker}[argv[0]](argv)
 
@@ -146,8 +146,9 @@ class VersionPreflightTest(unittest.TestCase):
     def test_a_number_with_no_release_is_refused(self):
         world = VersionWorld(self.cfg, github=FakeGitHub({}))
         self.assert_refused(world, f'GitHub has no Release of Version {NUMBER} (tag {TAG}), draft or published',
-                            'check the number')
+                            'check the number', "A draft shows only with the owner's key")
         self.assertEqual([c for c in world.commands if c[0] == 'docker'], [])
+
     def test_a_release_with_no_version_file_is_refused(self):
         for draft, said in ((True, 'draft'), (False, 'published')):
             with self.subTest(said):
@@ -356,6 +357,37 @@ class VersionCommandTest(unittest.TestCase):
     def test_a_version_is_never_built_so_rebuild_image_is_refused_with_it(self):
         self.assertIn('--rebuild-image builds the test image from a commit, and --version downloads a Version', self.refused(
             ['check', '--quick', '--version', NUMBER, '--rebuild-image']))
+
+
+class OwnersKeyTest(unittest.TestCase):
+    """A check started with `ck-owner` has the owner's key around it: only its questions about the Version's Release get it,
+    and nothing else the check starts (an agent, `docker`, the Lair's tickets)."""
+
+    KEY = {'GH_TOKEN': 'made-up-owner-key', 'GIT_CONFIG_COUNT': '1', 'GIT_CONFIG_KEY_0': 'credential.https://github.com.helper',
+           'GIT_CONFIG_VALUE_0': 'made-up'}
+
+    def test_only_the_versions_release_is_asked_with_the_owners_key(self):
+        started = []
+
+        def run(argv, env=None, **kw):
+            started.append((argv[:3], {k: v for k, v in (os.environ if env is None else env).items() if k in self.KEY}))
+            return done(1, err='release not found')
+
+        def took(cfg, world, run=None):
+            world.version_file(NUMBER)
+            world.version_file(NUMBER)  # the preflight runs twice with --fix
+            world.command(['docker', 'pull', KF])
+            world.command(['gh', 'issue', 'create'])
+            started.append((['agent'], {k: v for k, v in os.environ.items() if k in self.KEY}))
+            return 0
+        with mock.patch.dict(os.environ, self.KEY), mock.patch.object(brainrun, 'OWNER_KEY', {}, create=True), \
+                mock.patch.object(brainrun, 'quick_check_command', side_effect=took), \
+                mock.patch.object(brainrun.subprocess, 'run', side_effect=run):
+            brainrun.main(['check', '--quick', '--test-dir', make_copies(self), '--runs-root', tempdir(self), '--version', NUMBER])
+        key = {'GH_TOKEN': 'made-up-owner-key'}
+        self.assertEqual(started, [(['gh', 'release', 'view'], key), (['gh', 'release', 'view'], key), (['docker', 'pull', KF], {}),
+                                   (['gh', 'issue', 'create'], {}), (['agent'], {})])
+
 
 if __name__ == '__main__':
     unittest.main()

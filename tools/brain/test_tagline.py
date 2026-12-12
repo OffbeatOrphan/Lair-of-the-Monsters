@@ -9,6 +9,46 @@ import unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 
 
+class WayInTest(unittest.TestCase):
+    """DEVELOPING.md's lines that bring the copy into the public repo, whose main takes only a commit with its six tests passed,
+    and whose drafts only the owner's key sees."""
+
+    def setUp(self):
+        with open(os.path.join(HERE, '..', '..', 'DEVELOPING.md')) as f:
+            self.made = f.read().split('\n## How a Version is made\n')[1].split('\n## ')[0]
+
+    def test_a_branch_then_a_pull_request_then_the_same_commit_to_main(self):
+        self.assertIn('**The way in', self.made)
+        way = self.made.split('**The way in')[1].split('**The owner tags it.**')[0]
+        clone = 'git -C ~/code/Codename-Kaiju push origin '
+        self.assertEqual([line.split(' --title')[0] for line in re.findall(r'^\s*! ck-owner (.*)$', way, re.M)], [
+            clone + 'main:version-0.1.0',
+            'gh pr create -R OffbeatOrphan/Codename-Kaiju --base main --head version-0.1.0',
+            clone + 'main',
+            clone + '--delete version-0.1.0'])
+
+    def test_each_command_on_a_draft_has_the_owners_key(self):
+        for command in (r'kf-sign (?:search )?\d', r'python3 -I \S*versiontest\.py \d', r'gh release edit'):
+            before = re.findall(rf'(\S+) {command}|[`(]{command}', self.made)
+            self.assertTrue(before, command)
+            self.assertEqual({word.strip('`(') for word in before}, {'ck-owner'}, command)
+
+    def test_the_words_on_the_draft_are_changed_in_its_own_text(self):
+        """release/notes/ holds two marks where the draft has its install and removal lines, so that file never goes on it."""
+        step = self.made.split('**The owner reads the notes and publishes.**')[1]
+        taken = re.search(r'ck-owner gh release view v0\.1\.0 -R OffbeatOrphan/Codename-Kaiju --json body --jq \.body > (\S+?)`', step)
+        self.assertIsNotNone(taken)
+        self.assertIn(f'--notes-file {taken.group(1)}`', step[taken.end():])
+
+    def test_a_copy_made_again_is_looked_at_again_and_a_find_takes_the_branch_away(self):
+        way = self.made.split('**The way in')[1].split('**The owner tags it.**')[0]
+        again = next(p for p in way.split('\n\n') if 'push -f' in p)
+        self.assertIn('`kf-lookout` again', again)
+        find = next(p for p in way.split('\n') if 'With a find' in p)
+        self.assertIn('line 4', find)
+        self.assertIn('closes the pull request', find)
+
+
 class OwnersTagLineTest(unittest.TestCase):
     """DEVELOPING.md's line the owner pastes to tag a Version (#554 second review, r2max 10): run in bash with stand-ins
     for `git`, `gh` and `ck-owner`, it tags and pushes only when GitHub has no Release of the number or only a draft, so it never

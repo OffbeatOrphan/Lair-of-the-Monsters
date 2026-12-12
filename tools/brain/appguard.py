@@ -58,11 +58,13 @@ CLONE = '~/code/Codename-Kaiju'  # cleancopy.FOLDER, written out: a guard that c
 SECONDS = 5
 
 ONE_WAY = ("The app's public repo only gets clean copies, through the check before the push. The one way: `tools/brain/cleancopy.py` makes the copy, "
-           "and the owner pushes it themselves with their own key, typing `! ck-owner git -C ~/code/Codename-Kaiju push origin main` in the session.")
+           "and the owner brings it in with their own key: first to a branch, typing `! ck-owner git -C ~/code/Codename-Kaiju push origin main:version-X.Y.Z` "
+           "in the session, then a pull request, and once its six tests passed the same commit to main (DEVELOPING.md, \"The way in\").")
 # Only the owner puts anything into the app's public repo (rules.md, "Only the owner pushes to the app's public repo"): a push that
 # passes every other check is still not an agent's, so it is handed to the owner, whose `!` line runs without the guard.
 REFUSE_OWNER = ("Only the owner pushes to the app's public repo, never an agent, even with their yes. This push passes the other checks: "
-                "ask the owner to type `! ck-owner git -C ~/code/Codename-Kaiju push origin main` (or the push you meant, with `! ck-owner` before it).")
+                "hand the owner the push you meant, with `! ck-owner` before it. Main takes only a commit whose six tests passed, so a new copy goes to a "
+                "branch first: `! ck-owner git -C ~/code/Codename-Kaiju push origin main:version-X.Y.Z` (DEVELOPING.md, \"The way in\").")
 # `ck-owner` unlocks the owner's own key for the app's public repo with their passphrase, for one command; the agents' key cannot write there.
 REFUSE_OWNERS_KEY = ("Only the owner types `ck-owner`, with `!` before it, in the session: it unlocks their own key for the app's public repo with their "
                      "passphrase, so no agent runs it, even with their yes. Hand them the command instead, as `! ck-owner <the command>`.")
