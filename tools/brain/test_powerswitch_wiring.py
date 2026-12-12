@@ -79,6 +79,7 @@ class ByHandTest(SwitchCase):
             self.skipTest('root can write anywhere')
         self.say('on')
         os.makedirs(self.file('asks'))
+        os.chmod(self.file('switch.jsonl'), 0o444)
         for folder in self.file('asks'), self.place:
             os.chmod(folder, 0o555)
         self.assertRegex(self.last('off'), r'could not be written \(Permission denied: .*powertest')
