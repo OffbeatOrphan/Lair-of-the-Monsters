@@ -1209,13 +1209,6 @@ def br_json(*path):
     with open(os.path.join(*path)) as f:
         return json.load(f)
 
-    def test_another_release_failing_in_the_same_play_is_another_failure(self):
-        log = caselog.load(os.path.join(self.cases, OTHER))
-        log['occurrences'][1]['release'] = 'Another.Release'
-        caselog.save(os.path.join(self.cases, OTHER), log)
-        self.assertEqual(self.merge()[0], 0)
-        self.assertEqual([o['release'] for o in self.log()['occurrences']], [None, None, None, 'Another.Release'])
-
 
 class MergeRefusedTest(TwoLogs):
     def test_a_dry_run_says_what_it_would_do_and_writes_nothing(self):
@@ -1249,6 +1242,18 @@ class MergeRefusedTest(TwoLogs):
         caselog.save(os.path.join(self.cases, OTHER), log)
         self.refused(f'1 row would quote what the evidence does not hold: hypothesis 3 (hypothesis 1 of {OTHER}): quote 1 is '
                      'not in what Clue search-missed-yearless-release said on occurrence 3: "a line no evidence of it holds"')
+
+    def test_a_quote_of_a_result_is_checked_too(self):
+        log = caselog.load(os.path.join(self.cases, OTHER))
+        log['hypotheses'][0]['result']['quotes'][1]['text'] = 'a line no evidence of it holds'
+        caselog.save(os.path.join(self.cases, OTHER), log)
+        self.refused(f'1 row would quote what the evidence does not hold: hypothesis 3 (hypothesis 1 of {OTHER}): quote 2 ')
+
+    def test_a_cause_that_would_keep_no_failure_stops_the_merge(self):
+        log = self.log()
+        log['conclusions'][0]['occurrences'] = [2]  # only the episode, on a can't tell
+        caselog.save(os.path.join(self.cases, self.older), log)
+        self.refused(f'cause 1 would keep no occurrence (occurrence 2: {WHY}): settle that first')
 
     def test_logs_already_merged_are_not_merged_again(self):
         self.assertEqual(self.merge()[0], 0)
@@ -1354,6 +1359,23 @@ class SeenInBothTest(TwoLogs):
         code, out = self.merge()
         self.assertEqual((code, self.log()['occurrences'][1]['how']), (0, 'check'), out)
         self.assertIn('kept as a check', out)
+
+
+class OneFailureOrTwoTest(TwoLogs):
+    def test_another_release_failing_in_the_same_play_is_another_failure(self):
+        log = caselog.load(os.path.join(self.cases, OTHER))
+        log['occurrences'][1]['release'] = 'Another.Release'
+        caselog.save(os.path.join(self.cases, OTHER), log)
+        self.assertEqual(self.merge()[0], 0)
+        self.assertEqual([o['release'] for o in self.log()['occurrences']], [None, None, None, 'Another.Release'])
+
+    def test_a_log_of_older_masking_rules_is_fingerprinted_again_before_the_two_are_compared(self):
+        mine = self.log()
+        self.write(OTHER, fingerprint='as older rules wrote it', rules=mine['rules'] - 1)
+        self.assertEqual(self.merge()[0], 0)
+        log = self.log()
+        self.assertEqual(log['fingerprint'], mine['fingerprint'])
+        self.assertIn({'rules': mine['rules'] - 1, 'fingerprint': 'as older rules wrote it'}, log['earlier'])
 
 
 class AfterAMergeTest(TwoLogs):
