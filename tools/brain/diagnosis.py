@@ -473,9 +473,10 @@ def live_clues(run_dir, open_usenet, now=None):
 
 def live_searches(run_dir, open_search, now=None):
     """The live search Clues (clues.LIVE_SEARCH, #287), asked once for every play of the check that had nothing to play,
-    through one stand-in (`open_search()`: an object with `get(slug, params)` and `close()`, opened only when there is
-    such a play and closed at the end); each folder's answers go into its live.json under `play`, beside the live
-    Clues' `clues`. Returns how many plays were asked about."""
+    through one stand-in (`open_search()`: an object with `get(slug, params)`, `spare(slug)` and `close()`, as
+    brainrun.StandinSearch, opened only when there is such a play and closed at the end); each folder's answers go into
+    its live.json under `play`, beside the live Clues' `clues`. A Clue that may ask many pages is asked after every other
+    Clue of every play (clues.live_search_order). Returns how many plays were asked about."""
     jobs = []
     for folder in evidence_folders(run_dir):
         ev = evidence.read(folder)
@@ -496,12 +497,12 @@ def live_searches(run_dir, open_search, now=None):
             keep(folder, {'t': when, 'error': br.scrub_text(f'{type(e).__name__}: {e}')})
         return 0
     try:
-        for folder, ev, f in jobs:
-            answers = {}
-            for name in sorted(clues.LIVE_SEARCH):
-                r = clues.run_live_search(name, ev, f, search.get)
-                answers[name] = {'answer': r['answer'], 'facts': r['facts']}
-            keep(folder, {'t': when, 'clues': answers})
+        answers = {folder: {} for folder, _, _ in jobs}
+        for name in clues.live_search_order():
+            for folder, ev, f in jobs:
+                r = clues.run_live_search(name, ev, f, search.get, search.spare)
+                answers[folder][name] = {k: v for k, v in r.items() if k != 'clue'}
+                keep(folder, {'t': when, 'clues': answers[folder]})
     finally:
         search.close()
     return len(jobs)
