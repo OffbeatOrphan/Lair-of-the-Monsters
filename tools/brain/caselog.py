@@ -399,13 +399,17 @@ def _lead_text(lead):
     return f"looked like {lead['id']} (`{lead['sign']}`); its confirming test: {lead['result']}: {said}"
 
 
-def logs(cases):
-    """Every Case log under the cases root, by id."""
+def _ids(cases):
     try:
         names = sorted(os.listdir(cases))
     except OSError:
-        return {}
-    return {n: load(os.path.join(cases, n)) for n in names if os.path.exists(os.path.join(cases, n, CASE))}
+        return []
+    return [n for n in names if os.path.exists(os.path.join(cases, n, CASE))]
+
+
+def logs(cases):
+    """Every Case log under the cases root, by id."""
+    return {n: load(os.path.join(cases, n)) for n in _ids(cases)}
 
 
 def _rules_of(log):
@@ -672,6 +676,21 @@ def _recipe_says(log, recipe, n):
     return clues.CANT, f"{r['clue']} answered {said.get(r['clue'])}, wanted {r['answer']}"
 
 
+def _recipe_says_now(log, case_dir, recipe, n, library=None):
+    """_recipe_says on one occurrence, judged again: from the answers recorded on it, a Clue of the recipe that never ran
+    on it run now. Evidence that is archived or cannot be read is a can't tell, never a pass and never an error."""
+    have = _ran(log, n)
+    missing = [r['clue'] for r in recipe if r['clue'] not in have]
+    answer, why = _recipe_says(log, [r for r in recipe if r['clue'] in have], n)
+    if not missing or answer != clues.YES:
+        return answer, why
+    try:
+        run_clues(log, case_dir, n, missing, library, 'code')
+    except Exception as e:  # noqa: BLE001  (whatever is wrong with one evidence folder, the other failures are judged)
+        return clues.CANT, f'{missing[0]} never ran on it and cannot now: {type(e).__name__}: {e}'
+    return _recipe_says(log, recipe, n)
+
+
 def _recipe_passes(log, case_dir, recipe, library=None, occurrences=None):
     """Runs the recipe's Clues on every occurrence, or those named (each only where it has not run): (the occurrences
     it passed on, those where a Clue gave the opposite yes or no, those it can't tell on), the last two each with what
@@ -830,6 +849,101 @@ def _repeat(d, cid, folder, library):
     return f'{cid}: {line}'
 
 
+# --------------------------------------------------------------------------- judging again, and merging (#870)
+
+def _ranges(ns):
+    """`occurrence 2`, `occurrences 1, 2`, `occurrences 1, 3 to 47`."""
+    runs = []
+    for n in sorted(ns):
+        if runs and runs[-1][1] == n - 1:
+            runs[-1][1] = n
+        else:
+            runs.append([n, n])
+    return f"occurrence{'s' if len(ns) > 1 else ''} " + ', '.join(
+        str(a) if a == b else f'{a}, {b}' if b == a + 1 else f'{a} to {b}' for a, b in runs)
+
+
+def _by_reason(out):
+    """[(n, why)] as [(why, its occurrences)], in the order the reasons came."""
+    reasons = {}
+    for n, why in out:
+        reasons.setdefault(why, []).append(n)
+    return list(reasons.items())
+
+
+def _take_out(log, case_dir, library=None):
+    """Takes every occurrence under a cause whose recipe does not pass on it out of that cause, and sets the status
+    again. Returns (what it took, what a cause would keep none of): each [(cause, [(occurrence, why)])]. With any of the
+    second the log is not to be saved: a cause with no occurrence is the lead's to settle, never deleted or guessed."""
+    took, none_left = [], []
+    for c in log['conclusions']:
+        said = [(n, *_recipe_says_now(log, case_dir, c['recipe'], n, library)) for n in c['occurrences']]
+        out = [(n, why) for n, answer, why in said if answer != clues.YES]
+        keep = [n for n, answer, _ in said if answer == clues.YES]
+        if not keep:
+            none_left.append((c, out))
+        elif out:
+            took.append((c, out))
+            c['occurrences'], c['passed_on'], c['result'] = keep, keep, _result(log, keep)
+    log['status'] = _status(log)
+    return took, none_left
+
+
+def _none_left_text(none_left):
+    return '; '.join(f"cause {c['n']} would keep no occurrence (" +
+                     '; '.join(f'{_ranges(ns)}: {why}' for why, ns in _by_reason(out)) + ')' for c, out in none_left)
+
+
+def _took_text(took, word='took'):
+    return '; '.join(f'{word} ' + ' and '.join(f"{_ranges(ns)} out of cause {c['n']} ({why})" for why, ns in _by_reason(out)) +
+                     f"; cause {c['n']} keeps {_ranges(c['occurrences'])}" for c, out in took)
+
+
+def _record(log, what, says, **more):
+    """One row of the log's history: what was done to the log itself (judged again, merged), and by which code."""
+    log.setdefault('history', [])
+    return _note(log, 'history', dict(more, what=what, says=says), 'code')
+
+
+def _judge(d, library=None):
+    """(the log judged again, to save, or None; the line for it, as done and as a dry run says it, or None)."""
+    log = load(d)
+    was = log['status']
+    took, none_left = _take_out(log, d, library)
+    if none_left:
+        line = f'left as it is, for the lead to settle: {_none_left_text(none_left)}'
+        return None, line, line
+    if not took:
+        return None, None, None
+    now = log['status']
+    done = f'{_took_text(took)}; the log ' + (f'went from {was} to {now}' if now != was else f'stays {now}')
+    would = f"{_took_text(took, 'would take')}; the log " + (f'would go from {was} to {now}' if now != was else f'stays {now}')
+    _record(log, 'judged', done)
+    return log, done, would
+
+
+def judge(cases, cid=None, dry_run=False, library=None):
+    """`case judge`: every failure filed under a cause whose recipe did not pass on it (before #870 a can't tell went under
+    a log's only cause) comes out of it, in one log or in every one, from the answers recorded where there are some.
+    The lines it says. A dry run writes nothing, not even the lock file; a second run finds nothing to change."""
+    said = []
+    for i in [cid] if cid else _ids(cases):
+        try:
+            d = case_dir_of(cases, i)
+            with contextlib.nullcontext() if dry_run else locked(d):
+                log, done, would = _judge(d, library)
+                if log is not None and not dry_run:
+                    save(d, log)
+        except (Refused, OSError, ValueError, KeyError) as e:
+            if cid:
+                raise e if isinstance(e, Refused) else Refused(f'{i} cannot be read: {type(e).__name__}: {e}') from e
+            said.append(f'{i}: not judged: {e}')
+            continue
+        if done:
+            said.append(f'{i}: {would if dry_run else done}')
+    return said or ['Nothing to change: the recipe passed on every failure under a cause.']
+
+
 # --------------------------------------------------------------------------- a solved case, written up
 
 def _value(v):
@@ -961,6 +1075,9 @@ def _write_entry(d, cid, entry_id, folder, cause=None):
         ', index written again: commit both through review'
 
 
+DRY = 'Dry run: nothing was written.'
+
+
 def show(cases, cid):
     return render(load(case_dir_of(cases, cid)))
 
@@ -993,6 +1110,10 @@ def main(argv):
     p.add_argument('entry')
     p.add_argument('--cause', type=int, help='the cause to write up, by its number (needed when the log has several)')
     p.add_argument('--casebook', help='the Casebook folder (default tools/brain/casebook)')
+    p = sub.add_parser('judge', parents=[common], help="take every failure whose cause's recipe did not pass on it out of "
+                       'that cause, in one Case log or in all')
+    p.add_argument('id', nargs='?', help='the Case log (default: every one)')
+    p.add_argument('--dry-run', action='store_true', help='say what would change, write nothing')
     a = ap.parse_args(argv)
     try:
         if a.cmd == 'list':
@@ -1015,6 +1136,8 @@ def main(argv):
             print(repeat(a.cases, a.id, a.folder))
         elif a.cmd == 'entry':
             print(write_entry(a.cases, a.id, a.entry, a.casebook, a.cause))
+        elif a.cmd == 'judge':
+            print('\n'.join(judge(a.cases, a.id, a.dry_run) + [DRY] * a.dry_run))
     except Refused as e:
         print(f'refused: {e}')
         return 1
@@ -1135,4 +1258,6 @@ def render(log):
                       (f". Casebook entry `{c['entry']}`." if c.get('entry') else '')]
         if left := _left(log):
             lines += ['', f'Under no cause yet: {_occurrences_text(left)}.']
+    if log.get('history'):
+        lines += ['', '## History', ''] + [f"{h['n']}. {h['t']}: {h['what']}: {h['says']}." for h in log['history']]
     return '\n'.join(lines) + '\n'

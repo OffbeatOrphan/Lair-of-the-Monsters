@@ -992,6 +992,116 @@ class CantTellTest(EmptyLists):
         self.assertEqual(self.log(), before)
 
 
+def files_of(folder):
+    """{file: (its bytes, when it was written)} of a folder and everything under it: what a dry run must leave alone."""
+    out = {}
+    for root, _, names in os.walk(folder):
+        for n in names:
+            path = os.path.join(root, n)
+            with open(path, 'rb') as f:
+                out[os.path.relpath(path, folder)] = (f.read(), os.stat(path).st_mtime_ns)
+    return out
+
+
+WHY = "search-missed-yearless-release answered can't tell, wanted yes"
+
+
+class JudgeAgainTest(EmptyLists):
+    """`case judge`: the failures filed under a cause on a can't tell before #870 come out of it."""
+    def setUp(self):
+        super().setUp()
+        self.film_cause()
+
+    def folder(self, n):
+        return caselog.evidence_folder(os.path.join(self.cases, self.id), self.log()['occurrences'][n - 1])
+
+    def filed(self, *plays, under=None):
+        """Plays joined, then filed under the log's cause as the rule before #870 did (`under`: the occurrences it has)."""
+        for i, p in enumerate(plays):
+            self.check(f'2026-12-{10 + i}T011439Z-quick-check', (p,))
+        log = self.log()
+        log['conclusions'][0]['occurrences'] = under or [o['n'] for o in log['occurrences']]
+        caselog.save(os.path.join(self.cases, self.id), dict(log, status='probable'))
+
+    def judge(self, *args):
+        return case_cmd(self.cases, 'judge', *args)
+
+    def test_a_dry_run_lists_what_would_change_and_writes_nothing(self):
+        self.filed(MINUTES, MINUTES)
+        before = files_of(self.cases)
+        self.assertEqual(self.judge('--dry-run'),
+                         (0, f'{self.id}: would take occurrences 2, 3 out of cause 1 ({WHY}); cause 1 keeps occurrence 1; '
+                             'the log would go from probable to open\nDry run: nothing was written.\n'))
+        self.assertEqual(files_of(self.cases), before)
+
+    def test_the_failures_come_out_the_log_opens_again_and_its_history_says_so(self):
+        self.filed(MINUTES, MINUTES)
+        said = f'took occurrences 2, 3 out of cause 1 ({WHY}); cause 1 keeps occurrence 1; the log went from probable to open'
+        self.assertEqual(self.judge(), (0, f'{self.id}: {said}\n'))
+        log = self.log()
+        self.assertEqual((self.causes(), log['status']), ([([1], [1], 'probable')], 'open'))
+        [row] = log['history']
+        self.assertEqual((row['n'], row['by'], row['what'], row['says']), (1, 'code', 'judged', said))
+        shown = caselog.show(self.cases, self.id)
+        self.assertIn('## History', shown)
+        self.assertIn(said, shown)
+        self.assertEqual(caselog.count_open(self.cases), 1)
+
+        before = files_of(os.path.join(self.cases, self.id))['case.json']
+        self.assertEqual(self.judge(), (0, 'Nothing to change: the recipe passed on every failure under a cause.\n'))
+        self.assertEqual(files_of(os.path.join(self.cases, self.id))['case.json'], before)
+
+    def test_it_judges_from_the_answers_recorded_when_the_evidence_is_archived(self):
+        self.filed(MINUTES)
+        shutil.rmtree(self.folder(1))
+        shutil.rmtree(self.folder(2))
+        self.assertEqual(self.judge(self.id)[0], 0)
+        self.assertEqual((self.causes(), self.log()['status']), ([([1], [1], 'probable')], 'open'))
+
+    def unrecorded(self, n):
+        """The log with no answer of the film recipe's Clue on occurrence `n`."""
+        log = self.log()
+        log['clue_runs'] = [r for r in log['clue_runs'] if (r['clue'], r['occurrence']) != (FILM[0]['clue'], n)]
+        caselog.save(os.path.join(self.cases, self.id), log)
+
+    def test_an_answer_never_recorded_is_asked_of_the_evidence_and_counts_as_no_pass_when_that_is_gone(self):
+        self.filed(HEAVENS, HEAVENS)
+        self.unrecorded(2)
+        self.unrecorded(3)
+        shutil.rmtree(self.folder(3))
+        code, out = self.judge()
+        self.assertEqual(code, 0)
+        self.assertIn('took occurrence 3 out of cause 1 (search-missed-yearless-release never ran on it and cannot now: ', out)
+        self.assertEqual((self.causes(), self.log()['status']), ([([1, 2], [1, 2], 'probable')], 'open'))
+
+    def test_a_cause_that_would_keep_none_is_reported_and_its_log_left_while_the_next_is_judged(self):
+        self.filed(MINUTES, under=[2])
+        other = 'nothing-to-play-indexer-page-zz'
+        shutil.copytree(os.path.join(self.cases, self.id), os.path.join(self.cases, other))
+        log = caselog.load(os.path.join(self.cases, other))
+        log['conclusions'][0]['occurrences'] = [1, 2]
+        caselog.save(os.path.join(self.cases, other), dict(log, id=other))
+        before = files_of(os.path.join(self.cases, self.id))
+
+        code, out = self.judge()
+
+        self.assertEqual(code, 0)
+        self.assertEqual(out.splitlines()[0], f'{self.id}: left as it is, for the lead to settle: cause 1 would keep no '
+                                              f'occurrence (occurrence 2: {WHY})')
+        self.assertIn(f'{other}: took occurrence 2 out of cause 1', out)
+        self.assertEqual({k: v[0] for k, v in files_of(os.path.join(self.cases, self.id)).items()}, {k: v[0] for k, v in before.items()})
+
+    def test_one_log_named_is_judged_alone_and_a_log_that_cannot_be_read_stops_nothing(self):
+        self.filed(MINUTES)
+        put_json(os.path.join(self.cases, 'broken', 'case.json'), {'format': 99})
+        code, out = self.judge()
+        self.assertEqual(code, 0)
+        self.assertIn('broken: not judged: ', out)
+        self.assertIn(f'{self.id}: took occurrence 2 out', out)
+        self.assertEqual(self.judge('broken')[0], 1)
+        self.assertEqual(self.judge('no-such-log'), (1, f'refused: no Case log no-such-log under {self.cases}\n'))
+
+
 class EntrySignsTest(unittest.TestCase):
     def test_a_sign_quoted_from_another_checks_folder_names_that_check_not_the_occurrences(self):
         log = {'occurrences': [{'n': 1, 'check': '2026-12-02T135955Z-full-check'}]}
