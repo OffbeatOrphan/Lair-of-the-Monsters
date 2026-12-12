@@ -85,7 +85,7 @@ def main_now():
 def ready(pr):
     """GitHub's answer about a pull request that may be tested."""
     if ask('repo', 'view', '--json', 'isPrivate')['isPrivate'] is not True:
-        raise CannotTell(f'the repo is public, so main has its lock on GitHub: wait for GREEN (prwatch.py {pr}), then gh pr merge {pr} --merge')
+        raise CannotTell(f'the repo is public, so main has its lock on GitHub: wait for GREEN (prwatch.py {pr}), then gh pr merge {pr} --merge --match-head-commit <that commit, whole>')
     answer = ask('pr', 'view', str(pr), '--json', FIELDS)
     if answer['state'] != 'OPEN':
         raise NotMerged(f"it is {answer['state'].lower()}, not open")
