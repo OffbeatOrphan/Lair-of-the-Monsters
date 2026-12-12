@@ -23,6 +23,7 @@ import quickcheck as qc
 from test_diagnosis import (CTRLHD, DEAD_PACK, DOCTORS, INDEXER_DOWN, IVY, READ_ERROR, RENT_EXTRAS, SIC, STAR_WARS_ONE_FILE,
                             TRASH, TWO_REFUSALS, WIRE_S0407, casebook_copy, stored_check, variant)
 from test_evidence import run_failed_check
+from test_fixing import FakeTracker
 from test_quickcheck import read, visit
 from test_settings import tempdir
 
@@ -1398,6 +1399,41 @@ class AfterAMergeTest(TwoLogs):
         self.assertIn(f'*Now:* holds (no indexer holds the episode) [was 1 of {OTHER}]', shown)
         self.assertIn('## History', shown)
 
+    def test_a_result_written_after_the_merge_uses_the_new_numbers_and_is_not_marked_as_the_old_ones(self):
+        self.id = OTHER
+        self.ok({'write': 'hypothesis', 'says': 'occurrence 1 was posted late', 'refuted_if': 'occurrence 1 says no',
+                 'quotes': [self.quote(1)]})
+        self.id = self.older
+        self.assertEqual(self.merge()[0], 0)
+        self.ok({'write': 'result', 'hypothesis': 4, 'now': 'refuted', 'says': 'the Clue says no on occurrence 3',
+                 'quotes': [self.quote(3)]})
+        self.assertIn(f'4. (agent) occurrence 1 was posted late *Refuted if:* occurrence 1 says no [was 2 of {OTHER}] '
+                      '*Now:* refuted (the Clue says no on occurrence 3)\n', caselog.show(self.cases, self.older))
+
+    def test_after_a_merge_of_a_merge_the_log_kept_has_every_older_logs_numbers_as_its_own(self):
+        third, oldest = 'nothing-to-play-indexer-page-cccccccc', 'nothing-to-play-indexer-page-aaaaaaaa'
+        for cid, like, opened in ((third, OTHER, '2026-12-11T00:00:00.000Z'), (oldest, self.older, '2026-11-01T00:00:00.000Z')):
+            shutil.copytree(os.path.join(self.cases, like), os.path.join(self.cases, cid))
+            log = caselog.load(os.path.join(self.cases, cid))
+            log['occurrences'][0]['release'] = f'A.Release.Of.{cid[-4:]}'  # so it is a failure of its own
+            self.write(cid, id=cid, opened=opened, occurrences=log['occurrences'], conclusions=[])
+        self.assertEqual(self.merge(third, OTHER)[0], 0)
+        self.assertIn('occurrence 1 is now 3, 2 is now 2', caselog.load(os.path.join(self.cases, OTHER))['history'][0]['says'])
+
+        code, out = self.merge()
+
+        self.assertEqual(code, 0, out)
+        now = f'{third}, merged into {OTHER} before: occurrence 1 is now 4, 2 is now 2; hypothesis 1 is now 4'
+        self.assertIn(now, out)
+        shown = caselog.show(self.cases, self.older)
+        self.assertIn(now, shown)
+        self.assertIn(f'[was 1 of {third}]', shown)
+        self.assertRegex(shown, rf'1\. \S+: merged, told in the numbers of `{OTHER}`: {third} merged into this log: occurrence 1 is now 3')
+        self.assertEqual(self.merge(self.older, oldest)[0], 0)
+        shown = caselog.show(self.cases, oldest)
+        self.assertIn(f'{OTHER}, merged into {self.older} before: occurrence 1 is now 4, 2 is now 2, 3 is now 5; ', shown)
+        self.assertIn(f'{third}, merged into {self.older} before: occurrence 1 is now 5, 2 is now 2; ', shown)
+
 
 class TwoAnswersTest(TwoLogs):
     """The two logs got different answers of one Clue on the failure both hold."""
@@ -1472,6 +1508,59 @@ class CausesOfBothTest(TwoLogs):
         self.assertEqual([q['occurrence'] for q in log['conclusions'][1]['quotes']], [3, 2])
         self.assertEqual(log['status'], 'probable')
         self.assertIn(f'the cause of hypothesis 1 [was 1 of {OTHER}]', caselog.show(self.cases, self.older))
+
+    def test_a_casebook_entry_written_after_a_merge_marks_the_old_logs_numbers_and_names_the_old_log(self):
+        self.book = casebook_copy(self)
+        self.id = OTHER
+        for says in ('occurrence 1 was posted late', 'occurrences 1 and 2 were never posted'):
+            self.held(says, self.quote(1), refuted=says.startswith('occurrence 1 '))
+        self.ok({'write': 'hypothesis', 'says': 'hypothesis 2 holds for occurrence 1', 'refuted_if': 'not', 'quotes': [self.quote(1)]})
+        code, out = self.conclude(1, EPISODE, title='x', saw='x', cause='x')
+        self.assertIn('still open', out)  # so the result is written after the merge
+        self.id = self.older
+        self.assertEqual(self.merge()[0], 0)
+        self.ok({'write': 'result', 'hypothesis': 6, 'now': 'refuted', 'says': 'no on occurrence 3', 'quotes': [self.quote(3)]})
+        code, out = self.conclude(3, EPISODE)
+        self.assertEqual(code, 0, out)
+        code, out = self.entry('an-episode-not-posted', '--cause', '2')
+        self.assertEqual(code, 0, out)
+
+        _, sections = casebook.read_entry(os.path.join(self.book, 'an-episode-not-posted.md'))
+        old = f'[numbers as in Case log `{OTHER}`]'
+        self.assertEqual(sections['Ruled out'].splitlines(), [
+            f'- occurrence 1 was posted late {old}: refuted (occurrence 1 was posted late {old}; Case log `{self.older}`, hypothesis 4).',
+            f'- hypothesis 2 holds for occurrence 1 {old}: refuted (no on occurrence 3; Case log `{self.older}`, hypothesis 6).'])
+        self.assertNotIn(old, sections['Cause'])  # written after the merge
+        self.assertIn(f'Written up from Case log `{OTHER}` too, merged into that one: the History of `{self.older}` has its '
+                      'numbers and the new ones.', sections['How it was proved'])
+        self.assertEqual(casebook.problems(self.book), [])
+
+    def test_a_ticket_filed_by_hand_that_names_only_the_old_log_is_found(self):
+        """No second ticket is filed for the cause, though the entry is written up from the log kept."""
+        self.book = casebook_copy(self)
+        self.episode_cause(OTHER, self.quote(1))
+        self.assertEqual(self.merge()[0], 0)
+        self.assertEqual(self.entry('an-episode-not-posted', '--cause', '2')[0], 0)
+        tracker = FakeTracker()
+        tracker.texts['#868'] = f'Found on Case log `{OTHER}`.'
+        _, run_dir = stored_check(self, name='2026-12-13T060000Z-quick-check', plays=(MINUTES,))
+        summary = diagnosis.after_check(run_dir, os.path.dirname(run_dir), book=self.book, tracker=tracker, cases=self.cases)
+        [fix] = [f for f in summary['fixes'] if f['entry'] == 'an-episode-not-posted']
+        self.assertEqual((tracker.filed, fix['ticket']['twin']), ([], {'ref': '#868', 'name': OTHER}))
+
+    def test_the_entry_of_a_cause_concluded_before_the_merge_marks_its_words(self):
+        self.book = casebook_copy(self)
+        self.episode_cause(OTHER, self.quote(1), title='Occurrence 1 was never posted', saw='Nothing on occurrence 1.',
+                           cause='Hypothesis 1: nobody posted occurrence 1')
+        self.assertEqual(self.merge()[0], 0)
+        self.assertEqual(self.entry('an-episode-not-posted', '--cause', '2')[0], 0)
+        fields, sections = casebook.read_entry(os.path.join(self.book, 'an-episode-not-posted.md'))
+        old = f'[numbers as in Case log `{OTHER}`]'
+        self.assertEqual((fields['title'], sections['What the viewer saw'], sections['Cause']), (
+            f'Occurrence 1 was never posted {old}', f'Nothing on occurrence 1. {old}', f'Hypothesis 1: nobody posted occurrence 1 {old}'))
+        self.assertEqual(self.entry('a-film-posted-yearless', '--cause', '1')[0], 0)
+        _, sections = casebook.read_entry(os.path.join(self.book, 'a-film-posted-yearless.md'))
+        self.assertIn(f'Occurrence 1 was never posted {old} (occurrences 2, 3, Casebook entry', sections['How it was proved'])
 
     def test_a_failure_of_the_other_log_goes_under_the_only_cause_whose_recipe_passes_on_it(self):
         self.episode_cause(self.older, occurrences=[2])
