@@ -1,6 +1,6 @@
 # The builder's brief
 
-Every builder of a Codename: Kaiju ticket, and every agent that repairs what a review found, starts from this page. The lead's own brief adds only what is special to the job (ticket, branch, base, worktree, report path, what is settled), and where the two differ, the lead's wins. A wrong line here is fixed here, never in a copy. `kf-agent` starts a builder with four tools (Bash, Read, Edit, Write); the lead adds `--full` for a job that needs the web, an MCP server or agents of its own.
+Every builder of a Codename: Kaiju ticket, and every agent that repairs what a review found, starts from this page. The lead's own brief adds only what is special to the job (ticket, branch, base, worktree, report path, what is settled), and where the two differ, the lead's wins. It names the exact parts to read (a file and its lines, a heading), never "read all of this". A wrong line here is fixed here, never in a copy. `kf-agent` starts a builder with four tools (Bash, Read, Edit, Write); the lead adds `--full` for a job that needs the web, an MCP server or agents of its own.
 
 The lead, another session, reads your pane and report.
 
@@ -22,6 +22,7 @@ The lead, another session, reads your pane and report.
 ## Steps
 
 0. From your first step keep `<report>-progress.md` beside your report, updated after each slice: what is done, what is next. A run cut off by the usage limit resumes from it ([Long agents keep a progress file](../../tools/brain/docs/rules.md#long-agents-keep-a-progress-file)).
+   Each time you update it, look at your own size, from your worktree's top folder: `cat ~/.claude/projects/*/"$CLAUDE_CODE_SESSION_ID".jsonl | python3 -I -c 'import sys; sys.path.insert(0, "tools/brain"); import ctx_nudge; print(ctx_nudge.context_size("/dev/stdin"))'`. **From 200,000 tokens** start nothing new: finish what you have open, push it, write what is left into the progress file and the report, and stop (`BLOCKED: over 200,000 tokens, <what is left>` when the job isn't done); a fresh agent carries on from there.
 1. `git fetch origin`. Your worktree is on your branch; merge the base in when its tip is not in HEAD. `kf-agent` installs a new worktree's packages; if `node_modules` or `ui/node_modules` is missing, run `kf-suite-lock "npm ci && npm --prefix ui ci"`.
 2. If your brief names a wip branch, carry on from it (`git log` and `git diff` against yours first): don't rebuild what is there.
 3. Build with the skill `mattpocock-skills:tdd`, one red-green slice at a time (no Skill tool: read the file `ls ~/.claude/plugins/cache/*/mattpocock-skills/*/skills/*/tdd/SKILL.md | sort -V | tail -1` names). Where it asks the user, your brief and ticket answer. Each repair of a review's finding starts with a test that fails on today's code. A finding that turns out wrong is said in the report, not "fixed".
