@@ -155,6 +155,20 @@ class WhatCounts(Core):
             with self.subTest(line):
                 self.assertEqual(not powertest.NOT_RUN.search(line.replace('the bad copy is skipped', '')), counts)
 
+    def test_a_half_filled_list_gives_no_yes_and_no_crash(self):
+        self.ready_but_for_a_run()
+        whole = copy.deepcopy(self.list)
+        for what, change in (('no words to find', lambda x: x['test'][0]['proof'][0].update(find=' ')), ('none at all', lambda x: x['test'][0]['proof'][0].pop('find')),
+                             ('no proof', lambda x: x['test'][0].pop('proof')), ('no test', lambda x: x.pop('test')), ('a line without words', lambda x: x['line'][0].pop('see'))):
+            with self.subTest(what):
+                self.list = copy.deepcopy(whole)
+                change(self.list)
+                self.write_list()
+                self.a_run()
+                self.assertEqual(self.result('L1')['answer'], 'yes' if what == 'a line without words' else 'not checked')
+                self.assertEqual(self.pt('ask_let_in', 900, 'lamp-900', 'L1')['answer'], 'not asked')
+                self.pt('say_results', 900, 'lamp-900')
+
     def test_proof_from_outside_the_run_is_none(self):
         self.ready_but_for_a_run()
         self.a_run(L1=None, ends=False)

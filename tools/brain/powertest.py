@@ -346,7 +346,7 @@ def ask_yes(ticket, branch):
 def ask_let_in(ticket, branch, line):
     """Opens the owner's window for one line that was not checked; as ask_yes()."""
     try:
-        gap = missing('start', ticket, branch, job='read') or let_in_missing(ticket, branch, line)
+        gap = let_in_missing(ticket, branch, line)
         if gap:
             return {'answer': 'not asked', 'missing': gap}
         where = folder(ticket, branch)
@@ -364,6 +364,8 @@ def let_in_missing(ticket, branch, line):
     x = next((x for x in said['line'] if x['id'] == line), None)
     if not x:
         return [('part', f'the list has no line {line}')]
+    if empty(said):
+        return [('part', one) for one in empty(said)]
     answer = results(where)[line]
     if answer['answer'] == 'no':
         return [('no', f"line {line} is a no ({x['see']}): that is fixed, never let in")]
@@ -390,11 +392,19 @@ def _ask(where, kind, ticket, branch, some, unsolved, line=None):
 
 
 def _whole(where):
-    """The list, when it is there and can be used."""
+    """The list, when it is there and can be used; what it does not say yet is empty in it."""
     said = read_list(where)
     if said is None or wrong(said):
-        raise CannotTell(f'{where}/list.toml is no whole list')
-    return said
+        raise CannotTell(f'{where}/list.toml is no list that can be used')
+    return filled(said)
+
+
+def filled(said):
+    """The list with every word it may hold; the ones it lacks are empty."""
+    def fill(one, words):
+        return {**{key: [] if isinstance(kind, list) else '' for key, kind in words.items()}, **one}
+    said = fill(said, TOP)
+    return {**said, 'line': [fill(x, LINE) for x in said['line']], 'test': [{**(one := fill(t, TEST)), 'proof': [fill(p, PROOF) for p in one['proof']]} for t in said['test']]}
 
 
 # --- the runs and what counts as a yes
@@ -430,7 +440,7 @@ def results(where):
     a run left that passed from start to end, and was written in the list before that run began; else `not checked`, and `why` says so.
     An earlier fail of the same version stands in `why` beside a yes."""
     said, events = _whole(where), record(where)
-    return {x['id']: _answer(where, said, events, x['id']) for x in said.get('line', [])}
+    return {x['id']: _answer(where, said, events, x['id']) for x in said['line']}
 
 
 def _answer(where, said, events, line):
@@ -459,7 +469,9 @@ def _no_proof(where, said, events, line, run, all_runs, mine):
     if run['how'] != 'passed':
         return f"run {run['run']} {how_of(run, all_runs)}"
     then = next((e['list'] for e in reversed(events) if e['what'] == 'list-changed' and e['n'] < run['n']), {})
-    if _question(said, line) != _question(then, line):
+    if not _finds(said, line) or not all(find.strip() for find in _finds(said, line)):
+        return 'the list does not say what proves it'
+    if wrong(then) or _question(said, line) != _question(filled(then), line):
         return f"what proves it was written or changed after run {run['run']} began"
     logs = []
     for proof in [e.get('proof') for e in mine if e.get('answer') == 'yes']:
@@ -487,8 +499,8 @@ def _no_proof(where, said, events, line, run, all_runs, mine):
 
 def _question(said, line):
     """What a line asks of a run: its words, and each test's words and proof for it."""
-    return [[x['see'] for x in said.get('line', []) if x['id'] == line],
-            [[t['id'], t['words'], [[p['see'], p['find']] for p in t['proof'] if p['line'] == line]] for t in said.get('test', []) if line in t['covers']]]
+    return [[x['see'] for x in said['line'] if x['id'] == line],
+            [[t['id'], t['words'], [[p['see'], p['find']] for p in t['proof'] if p['line'] == line]] for t in said['test'] if line in t['covers']]]
 
 
 def _finds(said, line):
