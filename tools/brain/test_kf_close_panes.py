@@ -100,7 +100,7 @@ class Case(unittest.TestCase):
     def setUp(self):
         self.home = os.path.realpath(tempfile.mkdtemp(prefix='kf-close-panes-'))
         self.addCleanup(shutil.rmtree, self.home, ignore_errors=True)
-        self.env = dict(os.environ, HOME=self.home, PATH=f'{self.home}/bin:{os.environ["PATH"]}', KF_CLOSE_PAUSE='0',
+        self.env = dict(os.environ, HOME=self.home, PATH=f'{self.home}/bin:{os.environ["PATH"]}', KF_CLOSE_PAUSE='0', KF_TYPE_PAUSE='0',
                         GIT_CONFIG_GLOBAL='/dev/null', **{f'GIT_{who}_{what}': 'test@example.invalid'
                                                           for who in ('AUTHOR', 'COMMITTER') for what in ('NAME', 'EMAIL')})
         for name in ('CLAUDE_CODE_SESSION_ID', 'HERDR_BIN_PATH', 'KF_AGENT'):
