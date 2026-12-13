@@ -42,6 +42,8 @@ jobs:
           BASE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || github.event.before }}
         run: |
           needed="$(node scripts/big-test.mjs needed "$BASE" HEAD)"
+          # A pull request that changes only rule pages passes without running (tools/brain/rules_only.py, #936).
+          if [ "${{ github.event_name }}" = pull_request ] && [ "$(python3 -I tools/brain/rules_only.py "$BASE" HEAD)" = yes ]; then needed=no; fi
           echo "needed=$needed" | tee -a "$GITHUB_OUTPUT"
       - uses: actions/setup-node@v4
         if: steps.scope.outputs.needed != 'no'
