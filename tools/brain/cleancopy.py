@@ -46,7 +46,8 @@ APP = ('src/', 'ui/', 'tests/', 'installer/', 'release/', 'scripts/', '.github/w
        '.dockerignore', '.env.example', '.gitignore', 'DEVELOPING.md', 'Dockerfile', 'INSTALLATION.md', 'LICENSE', 'README.md', 'SETUP.md',
        'docker-compose.yml', 'package.json', 'package-lock.json', 'tsconfig.json', 'tsconfig.test.json')
 LAIR = ('tools/', 'docs/', '.claude/', 'CLAUDE.md', 'GLOSSARY.md',
-        '.github/workflows/altmount-watch.yml')  # it makes tickets, which are the Lair's
+        '.github/workflows/altmount-watch.yml',  # it makes tickets, which are the Lair's
+        '.github/required-checks.txt')  # the checks a PR to main must pass; the app has main's lock instead (#939)
 
 # (file, what is there now, what the app has instead). In a Markdown file, DROP takes a whole `## ` section out.
 DROP = object()
@@ -69,6 +70,8 @@ EDITS = (
     ('.github/workflows/a4-isolated.yml', "        if: always() && steps.scope.outputs.rules_only != 'yes'\n", '        if: always()\n'),
     ('.github/workflows/a4-isolated.yml', "steps.scope.outputs.rules_only != 'yes' && steps.a4.outcome", 'steps.a4.outcome'),
     ('.github/workflows/integration-isolated.yml', re.compile(r'          # A pull request that changes only rule pages.*?needed=no; fi\n', re.S), ''),
+    # The list is the Lair's: the app has main's lock instead
+    ('.github/workflows/integration-isolated.yml', '# .github/required-checks.txt names each lane: change the lanes or the name there too (#939).\n', ''),
     ('scripts/upstream-guard.mjs', re.compile(r"  \{ path: 'tools/brain/test_testbed\.py'.*?\n  \{ path: 'tools/brain/compose\.test\.yaml'.*?\n.*?\n", re.S),
      ''),  # the Lair's own files, which are not in the app
     ('README.md', ' The decisions behind it are in [docs/adr](docs/adr/).', ''),
