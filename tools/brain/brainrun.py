@@ -61,6 +61,12 @@ import allowance  # noqa: E402
 import batchgo  # noqa: E402
 import brainreport as br  # noqa: E402
 import checkkinds  # noqa: E402
+from expected_settings import (EMPTY, EXPECTED_SETTINGS_FILE, _holds_nothing, _settings_at, _show, _whole_gap,  # noqa: E402, F401
+                               expand_names, load_expected_settings)
+from checkwatch import (BUILD_INPUTS, CHECK_CMD, CLK_TCK, DEFAULT_RUNS_ROOT, DRAW, ENDED, ENDING,  # noqa: E402, F401
+                        EVERYDAY_PROJECTS, FOLDER_START, IMAGE, OWNER_STOP, OWNER_STOP_TEXT, PROGRESS, PROGRESS_STEPS, REPLACE,
+                        RESET, STARTED, STEP, TITLES, VIEWER_STEPS, VISIT_STEPS, build_inputs_changed, ended_line,
+                        folder_start, owner_stopped, processes, read_ended, read_titles, started_at, titles_line)
 import common  # noqa: E402
 import draw  # noqa: E402
 import drill  # noqa: E402
@@ -86,7 +92,6 @@ REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 sys.path.append(os.path.join(REPO, 'release'))
 import versionfile  # noqa: E402
 
-DEFAULT_RUNS_ROOT = os.path.expanduser('~/kaijuflow-notes/brain-runs')
 MAIN_SIDES = ['kaijuflow']  # one setup (#185): KaijuFlow with its AltMount copy; the other test copies stay stopped
 ALL_TESTBED = ['altmount-kf', 'kaijuflow']  # the test copies a check resets: the setup's own
 # every side's containers: KaijuFlow's, with the [KAIJU-STEP] lines, and its AltMount's, whose log holds the imports
@@ -606,9 +611,7 @@ def download_image(ref, command):
     return None
 
 
-# The everyday KaijuFlow's compose project, the Installer's (ADR 0016), under its old and its new name (#757): the old copy is
-# kept, switched off, after the move. Never a -dev or -test one
-EVERYDAY_PROJECTS = ('kaijuflow', 'codename-kaiju')
+# The everyday KaijuFlow's compose projects: checkwatch.EVERYDAY_PROJECTS (#952).
 COMPOSE_PROJECT = 'com.docker.compose.project'  # the label Compose puts on each container of a project
 EVERYDAY_FLAG = '--stop-everyday-kaijuflow'
 AGENT_DIR = 'KF_AGENT_DIR'  # set by batchcheck.py (#667): an agent in its temporary copy could bring the copy into a PR
@@ -651,16 +654,6 @@ def docker_verb(verb, names, command):
 def everyday_text(names, the='The'):
     """The everyday KaijuFlow named with its running containers, as a sentence starts (or `the='the'` within one)."""
     return f"{the} everyday Codename: Kaiju ({', '.join(names)})"
-
-
-def build_inputs_changed(repo, since, run=subprocess.run, to='HEAD'):
-    """Whether a build input differs between the commit `since` and `to`: True or False, or None when git cannot say
-    (`since` is not a commit id, or the repository does not have one of the two)."""
-    if not re.fullmatch(r'[0-9a-f]{7,40}', since or ''):
-        return None
-    r = run(['git', '-C', repo, 'diff', '--quiet', since + '^{commit}', to, '--', *BUILD_INPUTS],
-            capture_output=True, text=True, timeout=60)
-    return {0: False, 1: True}.get(r.returncode)
 
 
 class LookupFailed(Exception):
@@ -796,17 +789,12 @@ def list_base(cfg):
 
 # --------------------------------------------------------------------------- the preflight (spec #72, ticket #74)
 
-IMAGE = 'kaijuflow:test'
 IMAGE_LABEL = 'kaijuflow.commit'
-# The build inputs: every path the Dockerfile copies into the image (test_preflight.py holds the two in line), the Dockerfile,
-# and the two files that can change what a build gets to see (the image is built from `git archive HEAD`, see build_image).
-BUILD_INPUTS = ('Dockerfile', '.dockerignore', '.gitattributes', 'package.json', 'package-lock.json', 'tsconfig.json',
-                'src', 'ui', 'scripts/docker-entrypoint.sh')
-# The settings every test copy is expected to have (sort and filter rules); the preflight compares each copy with it (#109).
+# The build inputs and whether they changed: checkwatch.BUILD_INPUTS (#952).
 # The copies whose indexers the preflight checks: KaijuFlow alone, since it searches and AltMount only streams; the test
 # copy of AltMount has its indexers switched off and the preflight does not read them (#302).
 INDEXER_SIDES = ('kaijuflow',)
-EXPECTED_SETTINGS_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'expected-settings.json')
+# The settings every test copy is expected to have, and how the preflight compares a copy with them: expected_settings.py.
 
 
 # A busy machine made the cold lists of #205's baseline with the Browse pause 30-70% slower. It never stops or holds up a
@@ -937,67 +925,6 @@ def image_state(label, head, inputs_changed):
     return {False: 'current', True: 'stale'}.get(inputs_changed(label), 'unknown')
 
 
-def load_expected_settings(path=EXPECTED_SETTINGS_FILE):
-    """The entries of the expected settings file: [{'copies': [side, ...], 'settings': {setting name: value}}].
-    ValueError with a plain reason when the file or one of its entries cannot be used."""
-    name = os.path.basename(path)
-    try:
-        with open(path) as f:
-            data = json.load(f)
-    except (OSError, ValueError) as e:
-        raise ValueError(f'{name} cannot be read: {type(e).__name__}') from None
-    entries = data.get('expected') if isinstance(data, dict) else None
-    if not isinstance(entries, list):
-        raise ValueError(f'{name} cannot be read: it has no "expected" list')
-    for i, entry in enumerate(entries, 1):
-        copies, wanted = (entry.get('copies'), entry.get('settings')) if isinstance(entry, dict) else (None, None)
-        unknown_copy = next((c for c in copies if not isinstance(c, str) or c not in testbed.SETTINGS), None) if isinstance(copies, list) else None
-        # the file is in the repository: the settings reader's own test for a secret name keeps keys and logins out of it
-        secret = next((k for k, v in br.flatten(wanted).items() if v == '***'), None) if isinstance(wanted, dict) else None
-        if not isinstance(copies, list) or not copies:
-            why = 'it names no copies'
-        elif unknown_copy is not None:
-            why = f'"{unknown_copy}" is not a test copy ({_list(testbed.SETTINGS_SIDES)})'
-        elif not isinstance(wanted, dict) or not wanted:
-            why = 'it names no settings'
-        elif secret:
-            why = f'{secret} is a key, a login or a password, which does not belong in this file'
-        else:
-            continue
-        raise ValueError(f'{name}, entry {i}: {why}')
-    return entries
-
-
-def _settings_at(flat, name):
-    """The settings at or below `name` in a flat settings map. A list of plain values (an order such as `sortOrder`, which the
-    map holds as sortOrder[0], sortOrder[1], ...) is one setting, with the list as its value."""
-    out = {}
-    for k, v in flat.items():
-        if k != name and not k.startswith((name + '.', name + '[')):
-            continue
-        entry = re.fullmatch(r'(.+)\[(\d+)\]', k)
-        if entry and len(entry.group(1)) >= len(name):
-            out.setdefault(entry.group(1), {})[int(entry.group(2))] = v
-        else:
-            out[k] = [] if v == '[]' else v  # the map's way of writing an empty list
-    return {k: [v[i] for i in sorted(v)] if isinstance(v, dict) else v for k, v in out.items()}
-
-
-EMPTY = ([], '{}')  # how a settings map writes an empty list or section
-
-
-def _holds_nothing(settings):
-    """True when a level of a settings map has no setting, or only an empty list or section (`custom_formats: []`)."""
-    return all(v in EMPTY for v in settings.values())
-
-
-def _whole_gap(key, name, other):
-    """The highest level of the setting `key`, from `name` down, that `other` has nothing of: a section or a rule that is
-    missing as a whole is named once, not once per value in it. a.b[c].d is tried as a, a.b, a.b[c], a.b[c].d."""
-    ends = [m.end() for m in re.finditer(r'\[.*?\](?=[.\[]|$)|[^.\[]+', key)]
-    return next((key[:e] for e in ends if e >= len(name) and _holds_nothing(_settings_at(other, key[:e]))), key)
-
-
 # The copies whose config is YAML (AltMount's config.yaml), read by br.flatten_yaml: every value as text, list entries by position.
 YAML_COPIES = testbed.YAML_CONFIGS
 
@@ -1015,22 +942,6 @@ def _as_yaml_read(value, prefix):
     elif value != '':
         out[prefix] = value if isinstance(value, str) else json.dumps(value)
     return out
-
-
-def _show(value):
-    return json.dumps(value, ensure_ascii=False)
-
-
-def expand_names(name, flat):
-    """A setting name of the expected settings file as the copy's settings name it: `indexers[*].timeout` is one
-    name per entry the copy has (`indexers[NinjaCentral].timeout`, ...), so a rule holds for every indexer without
-    the file naming one; any other name is itself."""
-    if '[*]' not in name:
-        return [name]
-    head, _, tail = name.partition('[*]')
-    found = re.compile(re.escape(head) + r'\[([^\]]+)\]')
-    entries = sorted({m.group(1) for k in flat for m in [found.match(k)] if m})
-    return [f'{head}[{e}]{tail}' for e in entries]
 
 
 def setting_differences(expected, settings, file=None, apply=None):
@@ -1741,11 +1652,7 @@ def _write(path, text):
 
 
 # A check's lines as it goes (#496), in its folder as well as on stdout, so the status board reads what it is doing now
-# from one known place (formats.md, "Check folder"). A line `> <step>[: <title>]` says a step starts; the first line is
-# `<kind> started`, the last `ended: <result>, exit <n>: <headline>`.
-PROGRESS = 'progress.log'
-STARTED, STEP, ENDED, TITLES = 'started', '> ', 'ended: ', 'titles: '
-DRAW, RESET = 'draw', 'reset'  # the steps before the plays (the visit's, the viewer's and the ending's are below)
+# from one known place: their names and readers are checkwatch.py's (#952).
 
 
 def check_say(io, check):
@@ -1761,33 +1668,6 @@ def check_say(io, check):
         except OSError:
             pass
     return say
-
-
-def ended_line(result, exit_code, headline):
-    """A check's last progress line: `ended: <result>, exit <n>: <headline>`."""
-    return f'{ENDED}{result}, exit {exit_code}: {headline}'
-
-
-def read_ended(text):
-    """An ending line (ended_line) read back: (result, exit, headline); ('?', None, the rest) when it cannot be read
-    whole; None for any other line. The status board reads a check's ending with it (#496)."""
-    if not text.startswith(ENDED):
-        return None
-    m = re.match(re.escape(ENDED) + r'(\S+), exit (\d+): (.*)$', text)
-    return (m.group(1), int(m.group(2)), m.group(3)) if m else ('?', None, text[len(ENDED):])
-
-
-def titles_line(check):
-    """How many of the check's drawn titles are done (#496): `titles: <done> of <drawn> done`. A drawn title is one the
-    draw gave (a quick check's 5, a full check's 20, a Drill-down's 1) or a hard case's replacement; a full check's next
-    episodes and plays stopped early are plays, not titles (the line prefix counts every play)."""
-    return f"{TITLES}{check['titles_done']} of {check['drawn']} done"
-
-
-def read_titles(text):
-    """A titles line (titles_line) read back: (done, drawn); None for any other line."""
-    m = re.match(re.escape(TITLES) + r'(\d+) of (\d+) done$', text)
-    return (int(m.group(1)), int(m.group(2))) if m else None
 
 
 def check_result(check):
@@ -1813,7 +1693,6 @@ EXIT_FAILS, EXIT_NO_VERDICT = 4, 2  # check --quick: a play failed; the cap rule
 
 # a visit's steps as its progress lines name them (#496): list, Browse pause, press of Best, watch (a full check's), then
 # the wait for its lines in the containers' logs (played_log: up to PLAYED_WAIT_S and SEARCH_WAIT_S)
-VISIT_STEPS = {'list': 'list', 'pause': 'Browse pause', 'press': 'press of Best', 'watch': 'watch', 'logs': 'log wait'}
 
 
 def check_visit_answer(got, play, pause_s=0, sleep=time.sleep, step=no_step):
@@ -1927,11 +1806,6 @@ def collect_check_visit(cfg, io, title, logbuf, plays=None, secrets=(), after=No
 
 
 FULL_CHECK = fullcheck.FULL_CHECK
-# the progress line's name of a step between plays (#496), and of the ending
-VIEWER_STEPS = {'browse': 'browse', 'search': 'search by name', 'next': 'next episode after'}
-REPLACE = 'draw a replacement'  # a full check's hard case with nothing to play (replace_hard_case)
-ENDING = 'the ending: report, Diagnosis'
-PROGRESS_STEPS = (DRAW, RESET, *VISIT_STEPS.values(), *VIEWER_STEPS.values(), REPLACE, ENDING)  # every step a `> ` line names
 STEP_ROLES = {'next': fullcheck.NEXT_EPISODE, 'stop': fullcheck.STOPPED_EARLY}  # a play's role in the report, by its step
 
 
@@ -2360,50 +2234,8 @@ def save_evidence(io, check, every=False):
 
 # --------------------------------------------------------------------------- a check stopped by the owner (#508, spec #501)
 
-# `stop --by-owner` writes this file into the running check's folder before it stops the check, so the status board
-# leaves a check the owner stopped on purpose out, and shows any other end without a verdict as didn't finish.
-OWNER_STOP = 'stopped-by-owner'
-OWNER_STOP_TEXT = 'stopped by the owner'
-CHECK_CMD = re.compile(r'^\S*python3?\S* .*brainrun\.py (check|drill)\b(.*)')  # a check's command line, as /proc gives it
-FOLDER_START = re.compile(r'^(\d{4}-\d\d-\d\dT\d{6}Z)-')  # brainreport.create_run_dir's name
-CLK_TCK = os.sysconf('SC_CLK_TCK')  # /proc/<pid>/stat counts a process's start in these after boot
-
-
-def processes(proc='/proc'):
-    """[(pid, command line)] of the running processes, this one left out."""
-    out = []
-    try:
-        pids = [p for p in os.listdir(proc) if p.isdigit() and int(p) != os.getpid()]
-    except OSError:
-        return out
-    for pid in pids:
-        try:
-            with open(os.path.join(proc, pid, 'cmdline'), 'rb') as f:
-                out.append((pid, f.read().replace(b'\0', b' ').decode(errors='replace').strip()))
-        except OSError:
-            continue
-    return out
-
-
-def started_at(proc, pid):
-    """When a process started (an epoch), from its stat and the boot time; None when it cannot be read."""
-    try:
-        with open(os.path.join(proc, pid, 'stat')) as f:
-            ticks = int(f.read().rsplit(')', 1)[1].split()[19])
-        with open(os.path.join(proc, 'stat')) as f:
-            boot = int(next(ln.split()[1] for ln in f if ln.startswith('btime ')))
-    except (OSError, ValueError, IndexError, StopIteration):
-        return None
-    return boot + ticks / CLK_TCK
-
-
-def folder_start(name):
-    """When a check folder was made, from its name (an aware datetime); None when its name's time is no date."""
-    m = FOLDER_START.match(name)
-    try:
-        return datetime.datetime.strptime(m.group(1), '%Y-%m-%dT%H%M%SZ').replace(tzinfo=datetime.timezone.utc) if m else None
-    except ValueError:
-        return None
+# `stop --by-owner` writes checkwatch.OWNER_STOP into the running check's folder before it stops the check, so the status
+# board leaves a check the owner stopped on purpose out, and shows any other end without a verdict as didn't finish.
 
 
 def has_ending(folder):
@@ -2413,11 +2245,6 @@ def has_ending(folder):
             return any(read_ended(ln.split('] ', 1)[-1]) for ln in f)
     except OSError:
         return False
-
-
-def owner_stopped(folder):
-    """Whether the owner stopped the check of this folder on purpose (`stop --by-owner`)."""
-    return os.path.exists(os.path.join(folder, OWNER_STOP))
 
 
 def check_folder(runs_root, began):

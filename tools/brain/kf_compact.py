@@ -347,12 +347,12 @@ def notes_saved(s):
 
 
 def nothing_live(s):
-    import brainrun  # here: the hook imports this file too, and has no use for it
-    running = [command for _, command in brainrun.processes(PROC)]
+    import checkwatch  # here: the hook imports this file too, and has no use for it
+    running = [command for _, command in checkwatch.processes(PROC)]
     if not running:
         raise Refused('unknown', 'the running processes cannot be read')
     for command in running:
-        check = brainrun.CHECK_CMD.match(command)
+        check = checkwatch.CHECK_CMD.match(command)
         if check:
             raise Refused('check', f'a live {check[1]} is running')
         if BATCH.match(command):
