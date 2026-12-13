@@ -4,6 +4,7 @@ The evidence folders are real plays cut from run folders (fixtures/2026-11-24-di
     python3 -I -m unittest discover -s tools/brain -p 'test_diagnosis.py'
 """
 import contextlib
+import gc
 import io
 import json
 import os
@@ -11,6 +12,7 @@ import re
 import shutil
 import types
 import unittest
+import warnings
 from unittest import mock
 
 import casebook
@@ -943,12 +945,23 @@ def casebook_copy(case):
     for name in os.listdir(folder):
         if name.endswith('.md'):
             path = os.path.join(folder, name)
-            text = open(path).read()
+            with open(path) as f:
+                text = f.read()
             new = re.sub(r'(?m)^status: (proved fixed|reopened)$', 'status: fix in progress', text, count=1)
             if new != text:
-                open(path, 'w').write(new)
+                with open(path, 'w') as f:
+                    f.write(new)
     casebook.write_index(folder)
     return folder
+
+
+class CasebookCopyTest(unittest.TestCase):
+    def test_the_copy_leaves_no_file_open(self):
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter('always', ResourceWarning)
+            casebook_copy(self)
+            gc.collect()
+        self.assertEqual([str(w.message) for w in caught if w.category is ResourceWarning], [])
 
 
 class RecordTest(unittest.TestCase):
