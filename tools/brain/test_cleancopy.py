@@ -57,15 +57,6 @@ class ThisRepoTest(CopyCase):
                                 capture_output=True, text=True).stdout.splitlines()
         self.assertEqual(naming, [])
 
-    def test_the_copy_holds_nothing_on_the_word_list_and_no_email_address(self):  # #757
-        """With stand-in private words and keys: the real ones are looked for when a copy is made."""
-        home = os.path.join(self.top, 'home')
-        stand_in_home(home)
-        cleancopy.make('0.2.0', folder=self.app)
-        with mock.patch.dict(os.environ, {'HOME': home}):
-            finds = cleansearch.search(cleansearch.Repo(self.app))
-        self.assertEqual(finds, [], '\n' + '\n'.join(finds))
-
 
 class LairCase(CopyCase):
     """A small stand-in Lair, with no edits of its own until a test gives it some."""
@@ -147,15 +138,20 @@ class FolderTest(LairCase):
 
 class CommandTest(CopyCase):
     def test_a_copy_is_made_and_the_search_of_it_decides_the_exit(self):
-        """No Version 9.9.9 is ready, and a missing source of the search is a find, so never exit 0."""
+        """No Version 9.9.9 is ready, and a missing source of the search is a find, so never exit 0. The copy of this repo holds
+        nothing on the word list and no email address (#757): with stand-in private words and keys, as the real ones are looked
+        for when a copy is made, what is not ready is all that is found."""
         home = os.path.join(self.top, 'home')
         stand_in_home(home)
         run = [sys.executable, '-I', cleancopy.__file__, '9.9.9', '--folder', self.app]
         r = subprocess.run(run, capture_output=True, text=True, env={**os.environ, 'HOME': home})
         self.assertIn(f'Made {self.app} from', r.stdout, r.stderr)
         self.assertEqual(r.returncode, 1)
-        for words in ('release/notes/9.9.9.md: the notes of this Version are not written', 'package.json: the number there is'):  # #754
-            self.assertIn(words, r.stdout)
+        said = r.stdout.splitlines()
+        finds = said[1 + next(n for n, line in enumerate(said) if line.startswith('  its tests:')):]
+        self.assertEqual(len(finds), 3, '\n' + r.stdout)
+        for words, find in zip(('release/notes/9.9.9.md: the notes of this Version are not written', 'package.json: the number there is', '2 found'), finds):  # #754
+            self.assertTrue(find.startswith(words), '\n' + r.stdout)
         os.remove(os.path.join(home, cleansearch.PRIVATE_WORDS[2:]))
         r = subprocess.run(run, capture_output=True, text=True, env={**os.environ, 'HOME': home})
         self.assertEqual((r.returncode, r.stdout.splitlines()[-1]), (1, '3 found'), r.stdout[-300:])
