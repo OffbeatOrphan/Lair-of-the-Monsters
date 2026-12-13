@@ -25,16 +25,16 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 2
-      # A pull request that changes only rule pages runs only the rules check (tools/brain/rules_only.py, #936). Its
-      # checkout is its merge with main, so its first parent is main. A push to main always runs everything.
+      # A pull request that changes only rule pages runs only the tests that read them (tools/brain/rules_only.py, #936,
+      # #948). Its checkout is its merge with main, so its first parent is main. A push to main always runs everything.
       - name: Does this change touch only rule pages?
         id: scope
         run: |
           if [ "${{ github.event_name }}" = pull_request ]; then only="$(python3 -I tools/brain/rules_only.py HEAD^1 HEAD)"; else only=no; fi
           echo "rules_only=$only" | tee -a "$GITHUB_OUTPUT"
-      - name: The rules check alone (npm run check:rules)
+      - name: Only the tests that read rule pages (npm run check:rules)
         if: steps.scope.outputs.rules_only == 'yes'
-        run: python3 -I -m unittest discover -s tools/brain -p test_rules_check.py
+        run: python3 -I tools/brain/rules_only.py test
       - uses: actions/setup-node@v4
         if: steps.scope.outputs.rules_only != 'yes'
         with:

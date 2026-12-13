@@ -8,7 +8,7 @@ It merges the pull request's newest commit with main's newest here, runs every t
 a clean folder of its own, so that they can run at once, and in a slot of kf-suite-lock), and pushes that very commit to
 main. A change to only notes, rules or our own tools skips test:integration, by the list GitHub's Big app test goes by
 (scripts/big-test.mjs, as main has it); a change it does not place gets every test. A change to only pages that no test
-but the rules check reads (rules_only.py: rules.md, the agents' pages, #790, #936) runs only `npm run check:rules`. GitHub then shows the pull request as merged. One kf-merge runs at a time; the next one waits.
+but the few in rules_only.py reads (rules.md, the agents' pages, #790, #936, #948) runs only `npm run check:rules`, those few. GitHub then shows the pull request as merged. One kf-merge runs at a time; the next one waits.
 
     PR #12 MERGED at b025f27: ...        exit 0
     PR #12 NOT MERGED: ...               exit 1: a test failed, something changed after its tests (the pull request, main or
@@ -43,7 +43,7 @@ import prwatch  # noqa: E402
 import rules_only  # noqa: E402
 
 TESTS = ('check', 'test:a4', 'test:integration')  # npm run <test>; with no suite named, test:integration runs them all
-RULES_ONLY = ('check:rules',)  # the rules check alone (#936); the pages it alone reads: rules_only.py
+RULES_ONLY = ('check:rules',)  # the tests that read rule pages (#936, #948); the pages and the tests: rules_only.py
 STATE = os.path.expanduser('~/.local/share/kf-run')
 LOGS = os.path.join(STATE, 'merge')
 MAIN = 'refs/heads/main'
@@ -153,7 +153,7 @@ def failed(test, commit, folder, pr):
         print(said, flush=True)
         return None
     with open(log, 'w') as out:
-        ui = [] if test in RULES_ONLY else [('npm --prefix ui ci', ['npm', '--prefix', 'ui', 'ci'], 'ui')]  # the rules check reads no UI
+        ui = [] if test in RULES_ONLY else [('npm --prefix ui ci', ['npm', '--prefix', 'ui', 'ci'], 'ui')]  # those tests read no UI
         for what, command, sub in (('npm ci', ['npm', 'ci'], ''), *ui,
                                    (f'npm run {test}', [os.path.join(HERE, 'kf-suite-lock'), f'npm run {test}'], None)):
             code = subprocess.run(command, cwd=folder, stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT,
