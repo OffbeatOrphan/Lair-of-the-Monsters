@@ -18,6 +18,7 @@ concurrency:
 jobs:
   build-and-unit-test:
     name: Small tests
+    if: github.repository_owner == 'OffbeatOrphan'
     runs-on: ubuntu-latest
     timeout-minutes: 40  # npm run check includes check:brain (about 15 minutes on its own)
     steps:
