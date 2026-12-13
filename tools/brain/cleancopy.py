@@ -55,8 +55,8 @@ EDITS = (
     ('package.json', ' && npm run check:brain"', '"'),
     ('.github/workflows/ci.yml', '  # npm run check includes check:brain (about 15 minutes on its own)\n', '  # npm run check is long: the build and all the small tests\n'),
     # A rule-pages-only pull request's short path reads the Lair's tools (#936); the app runs everything
-    ('package.json', '    "check:rules": "python3 -I -m unittest discover -s tools/brain -p test_rules_check.py",\n', ''),
-    ('.github/workflows/ci.yml', re.compile(r'      # A pull request that changes only rule pages runs only the rules check.*?test_rules_check\.py\n', re.S), ''),
+    ('package.json', '    "check:rules": "python3 -I tools/brain/rules_only.py test",\n', ''),
+    ('.github/workflows/ci.yml', re.compile(r'      # A pull request that changes only rule pages runs only the tests that read them.*?rules_only\.py test\n', re.S), ''),
     ('.github/workflows/ci.yml', "        if: steps.scope.outputs.rules_only != 'yes'\n", ''),
     ('.github/workflows/ci.yml', "        if: steps.scope.outputs.rules_only != 'yes'\n", ''),
     ('.github/workflows/ci.yml', "        if: steps.scope.outputs.rules_only != 'yes'\n", ''),
