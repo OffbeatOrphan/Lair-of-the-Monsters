@@ -6,6 +6,7 @@ home (no real ssh), with stand-ins for npm, npx, systemd-run and sudo there, and
 """
 import os
 import shutil
+import signal
 import subprocess
 import tempfile
 import time
@@ -282,12 +283,35 @@ class RemoteTest(StandInVM):
             self.assertIn('could not send', run.stderr)
 
     def started(self, command, **env):
-        """A run started in the background, as another caller's; its process."""
+        """A run started in the background, as another caller's; its process, in a process group of its own that holds
+        its side in the stand-in VM too. After the test, once every other clean-up has stopped what it holds, `ended`
+        waits for all of them (#940)."""
+        if not getattr(self, 'groups', None):
+            self.groups = []
+            self.addCleanup(self.ended)
         run = subprocess.Popen([f'{HERE}/kf-remote-test', 'HEAD', '--', command], env={**self.env, **env}, cwd=self.wt,
-                               stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                               stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                               start_new_session=True)
+        self.groups.append(run.pid)
         self.addCleanup(run.wait)
         self.addCleanup(run.terminate)
         return run
+
+    def ended(self):
+        """Waits until nothing a run of `started` began goes on, here or in the stand-in VM, whose EXIT trap takes the
+        run's ref away once its caller is gone: a test's folder deleted meanwhile failed with "Directory not empty" (#940).
+        Its run ended here first: the VM's side stops when its channel closes."""
+        deadline = time.time() + 60
+        for group in getattr(self, 'groups', []):
+            while True:
+                try:
+                    os.killpg(group, 0)
+                except ProcessLookupError:
+                    break
+                if time.time() > deadline:
+                    os.killpg(group, signal.SIGKILL)  # this test's own run only
+                    self.fail(f'the run of process group {group} never ended in the stand-in VM')
+                time.sleep(0.05)
 
     def slots(self):
         done = subprocess.run([f'{HERE}/kf-remote-test', '--slots'], env=self.env, cwd=self.wt, capture_output=True,
@@ -320,6 +344,22 @@ class RemoteTest(StandInVM):
         self.assertEqual((done.returncode, done.stdout), (75, ''))
         self.assertIn(f'no key {self.home}/.ssh/kf_vm_ed25519 here', done.stderr)
         self.assertFalse(os.path.exists(f'{self.vm}/ssh-asked'))
+
+    # #940: on GitHub this file's folder once failed to go ("Directory not empty: .../vm/kf.git/refs/runs"): a run stopped
+    # here was still taking its ref away in the stand-in VM.
+    def test_a_run_stopped_here_has_ended_in_the_vm_once_its_end_is_waited_for(self):
+        run = self.started('sleep 30')
+        deadline = time.time() + 20
+        while self.slots()[0][2] != 'busy':
+            self.assertLess(time.time(), deadline, 'the run never took its slot')
+            time.sleep(0.1)
+        run.terminate()
+        run.wait(timeout=60)
+        self.ended()
+        refs = subprocess.run(['git', '--git-dir', f'{self.vm}/kf.git', 'for-each-ref', 'refs/runs'], env=self.env,
+                              capture_output=True, text=True, check=True).stdout
+        self.assertEqual(refs, '')
+        self.assertEqual(self.slots()[0][:3], ['slot', 'kf-remote.lock', 'free'])
 
 
 class StateTest(StandInVM):
