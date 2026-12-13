@@ -1,6 +1,5 @@
-"""Tests that hold the workflows to two safety rules (#944, from the GitHub tests audit #933): the one workflow that may write
-(publish-version.yml) runs each action by a full commit, never by a tag a stranger could move, and every job a pull request
-starts runs only in the owner's repo, never in a fork's.
+"""Tests that hold the workflows to a safety rule (#944, from the GitHub tests audit #933): every job a pull request starts
+runs only in the owner's repo, never in a fork's. The publishing workflow's own: test_publishversion.py.
 
     python3 -I -m unittest discover -s release -p 'test_workflows.py'
 """
@@ -22,13 +21,6 @@ def jobs(text):
 
 
 class WorkflowTest(unittest.TestCase):
-    def test_the_publishing_workflow_runs_each_action_by_a_full_commit_with_its_tag_beside_it(self):
-        used = re.findall(r'^\s*(?:- )?uses: (.+)$', read('publish-version.yml'), re.M)
-        self.assertTrue(used)
-        for line in used:
-            with self.subTest(line):
-                self.assertRegex(line, r'^[\w.-]+/[\w.-]+@[0-9a-f]{40} # v\d+\.\d+\.\d+$')
-
     def test_every_job_a_pull_request_starts_runs_only_in_the_owners_repo(self):
         for name in sorted(os.listdir(WORKFLOWS)):
             text = read(name)
