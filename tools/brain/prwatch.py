@@ -28,9 +28,9 @@ commit), then polls every --interval seconds (default 5) and exits on the first 
                                           fine-grained key cannot have (#810); never GREEN or READY. In a private repo it
                                           adds that kf-merge runs its tests before it merges, the gate there
 
-"Every check" is every one the base branch's lock asks for (GitHub branch protection, read once), not only those GitHub
-lists at that moment: it leaves a check out while its job is rerun, which once gave a GREEN too early (#590). One left
-out counts as running. An open PR is not GREEN either while GitHub is still working out whether it clashes.
+"Every check" is every one main's copy of `.github/required-checks.txt` names for a PR to main (read once; main has no
+lock on GitHub, #939), not only those GitHub lists at that moment: it leaves a check out while its job is rerun, which once
+gave a GREEN too early (#590). One left out counts as running. An open PR is not GREEN either while GitHub is still working out whether it clashes.
 
 In a private repo (#757) GitHub runs no tests by itself and main has no lock, so there is nothing to wait for but a run someone
 started by hand: kf-merge runs every test before it merges. In place of GREEN, exit 0:
@@ -50,14 +50,13 @@ Until the PR's head is that commit it says once that it waits, and TIMEOUT if it
 
 A new push while it waits starts the count again (one line says so). A gh failure is printed and exits 2, so a broken
 watch never looks like "still running". It reads `gh pr view <pr> --json` (FIELDS below; when GitHub refuses this key the checks,
-again without them), `gh repo view --json isPrivate`, `gh api .../branches/<base>/protection/required_status_checks` and, once the tests passed, `gh api .../pulls/<pr>/files`.
+again without them), `gh repo view --json isPrivate`, `gh api .../contents/.github/required-checks.txt?ref=main` and, once the tests passed, `gh api .../pulls/<pr>/files`.
 """
 import json
 import os
 import subprocess
 import sys
 import time
-from urllib.parse import quote
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # python3 -I leaves it off sys.path
 import common  # noqa: E402
@@ -68,6 +67,7 @@ PASSED = ('SUCCESS', 'NEUTRAL', 'SKIPPED')
 REFUSED = 'Resource not accessible by personal access token'  # GitHub, to a key that may not read what was asked
 UNREADABLE = 'checksUnreadable'  # in read_pr's answer, for checks the key may not read (#810)
 UNREAD = 'this key may not read its check results on GitHub'
+REQUIRED = '.github/required-checks.txt'  # the checks a PR to main must pass; main has no lock on GitHub (#939)
 
 
 class GhError(Exception):
@@ -134,16 +134,20 @@ def name(check):
     return check.get('name') or check.get('context') or '?'
 
 
+def required(text):
+    """The check names in the text of REQUIRED: one a line, blank lines and `#` comments left out."""
+    return [n for n in (line.strip() for line in text.splitlines()) if n and not n.startswith('#')]
+
+
 def expected_checks(base, run_gh):
-    """The checks `base`'s lock (GitHub branch protection) asks for before a merge; none when the branch has no lock.
-    Any other failure is raised: a bare "Not Found" means the lock could not be read, not that there is none."""
-    try:
-        lock = json.loads(run_gh(['api', f"repos/{{owner}}/{{repo}}/branches/{quote(base, safe='')}/protection/required_status_checks"]))
-    except GhError as e:
-        if 'Branch not protected' in str(e) or 'Branch not found' in str(e):
-            return []
-        raise
-    return lock['contexts']
+    """The checks a PR to `base` must pass before a merge: for main, those main's copy of REQUIRED names (#939); none for
+    another base, which GitHub does not test. A list that cannot be read, or names nothing, is raised: never GREEN on it."""
+    if base != 'main':
+        return []
+    names = required(run_gh(['api', f'repos/{{owner}}/{{repo}}/contents/{REQUIRED}?ref=main', '-H', 'Accept: application/vnd.github.raw']))
+    if not names:
+        raise GhError(f'{REQUIRED} on main names no check')
+    return names
 
 
 def left_out(checks, expected):
@@ -170,8 +174,8 @@ PRIVATE = ' the repo is private'  # in `locks`; no branch has a name with a spac
 
 
 def judge(answer, locks, run_gh):
-    """(verdict, the checks it judged, the expected ones GitHub left out) of a PR's answer, held to its base's lock, which is
-    asked for once and kept in `locks`. A failed check, or no check yet, needs no lock. In a private repo, asked once too,
+    """(verdict, the checks it judged, the expected ones GitHub left out) of a PR's answer, held to the checks its base asks for
+    (`expected_checks`), asked for once and kept in `locks`. A failed check, or no check yet, needs no list. In a private repo, asked once too,
     there is no lock, and no check at all is green (`all_passed` says READY). Checks the key may not read are
     ('unreadable',): cannot tell, never green (#810)."""
     v, checks = (('unreadable',) if answer.get(UNREADABLE) else verdict(answer)), answer.get('statusCheckRollup') or []
