@@ -71,6 +71,7 @@ class Case(unittest.TestCase):
         self.env.pop('CLAUDE_CODE_SESSION_ID', None)
         self.env.pop('KF_RUN_LABEL', None)
         self.env['KF_REMOTE'] = '0'  # kf-suite-lock runs here only: never on this computer's own test machine
+        self.env['KF_TEST_REPO'] = 'https://github.com/Owner/Den'  # never this checkout's origin: a slot has none (#941)
         for name, text in (('herdr', HERDR), ('gh', GH), ('systemd-run', SYSTEMD_RUN), ('journalctl', '#!/bin/sh\n')):
             os.chmod(self.write(f'bin/{name}', text), 0o755)
         self.notes = f'{self.home}/kaijuflow-notes'
