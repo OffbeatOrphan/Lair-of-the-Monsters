@@ -261,12 +261,18 @@ class Nights(unittest.TestCase):
         self.assertIn('begins: the Dell unused for 7.0 hours', said)  # it names the machine (rules.md "The Dell and the ThinkPad")
         self.assertIn('someone used the Dell', said)
 
+    def clock(self, at):
+        """The clock kf-nights counts a silence on (KF_NIGHTS_CLOCK): it stands still until the test moves it."""
+        self.now = at
+        os.replace(self.write('clock.new', f'{at}\n'), f'{self.home}/clock')
+
     def test_a_night_outlasts_a_short_gap_in_the_dells_idle_time_and_ends_on_a_long_one(self):
         self.idle(7 * HOURS)
         self.write('vm/hold-check', '')
-        # The gap is short by count (two looks that found no answer, then two that did), far under the 10 s limit (#585's
-        # rule, testing.md: by count, not by the clock).
-        proc, out = self.start(KF_NIGHTS_NO_ANSWER_S='10')
+        # The gap is short by count (two looks that found no answer, then two that did), on a clock that stands still (#585's
+        # rule, testing.md: by count, not by the clock); the long one is the 5 minutes, the clock moved on by them.
+        self.clock(1000)
+        proc, out = self.start(KF_NIGHTS_CLOCK=f'{self.home}/clock')
         self.wait_for(lambda: os.path.exists(f'{self.vm}/held-check'))
         pid = int(self.read(f'{self.vm}/held-check'))
         looks = self.looks()
@@ -278,6 +284,10 @@ class Nights(unittest.TestCase):
         self.assertIsNone(proc.poll(), 'a short gap: the night goes on')
         self.assertTrue(os.path.exists(f'/proc/{pid}'), 'and its run')
         os.remove(f'{self.home}/here-idle-s')
+        looks = self.looks()
+        self.wait_for(lambda: self.looks() >= looks + 2)  # a look that still read it has taken its time by now
+        self.assertIsNone(proc.poll(), 'the gap is not long yet')
+        self.clock(self.now + 300)
         self.assertEqual(proc.wait(timeout=30), 0)
         self.wait_for(lambda: not os.path.exists(f'/proc/{pid}'), timeout=20)
         out.seek(0)
@@ -289,25 +299,26 @@ class Nights(unittest.TestCase):
         self.idle(7 * HOURS)
         self.write('vm/hold-check', '')
         self.write('vm/hold-test:a4', '')
-        # Each silence is short by count (two tries that found no answer), far under the 10 s limit (#585's rule,
-        # testing.md: by count, not by the clock); only the time between the two silences' starts is waited out.
-        proc, out = self.start(KF_NIGHTS_NO_ANSWER_S='10')
+        # Each silence is short by count (two tries that found no answer), on a clock that stands still (#585's rule,
+        # testing.md: by count, not by the clock); between the two silences' starts the clock moves on by more than the 5 minutes.
+        self.clock(1000)
+        proc, out = self.start(KF_NIGHTS_CLOCK=f'{self.home}/clock')
         self.wait_for(lambda: os.path.exists(f'{self.vm}/held-test:a4') and os.path.exists(f'{self.vm}/held-check'))
         pid = int(self.read(f'{self.vm}/held-test:a4'))
         tries = self.read(f'{self.vm}/asked').count('\ntrue\n')
         self.write('vm/off', '')
-        first_silence = time.monotonic()
         os.remove(f'{self.vm}/hold-check')  # check ends; integration's start finds the test machine silent
         self.wait_for(lambda: self.read(f'{self.vm}/asked').count('\ntrue\n') >= tries + 2)
         os.remove(f'{self.vm}/off')
         self.wait_for(lambda: ('test:integration', self.first) in self.ran())
         self.assertIsNone(proc.poll(), 'a short silence: the night goes on')
         self.assertTrue(os.path.exists(f'/proc/{pid}'), 'and its run')
-        time.sleep(max(0, first_silence + 10.5 - time.monotonic()))  # answered since: a new silence counts from its own start
+        self.clock(self.now + 301)  # answered since: a new silence counts from its own start
         tries = self.read(f'{self.vm}/asked').count('\ntrue\n')
         self.write('vm/off', '')
         self.wait_for(lambda: self.read(f'{self.vm}/asked').count('\ntrue\n') >= tries + 2)
         self.assertIsNone(proc.poll(), 'another short silence: the night goes on')
+        self.clock(self.now + 300)
         self.assertEqual(proc.wait(timeout=30), 0)
         self.wait_for(lambda: not os.path.exists(f'/proc/{pid}'), timeout=20)
         out.seek(0)

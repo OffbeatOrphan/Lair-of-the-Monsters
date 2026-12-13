@@ -55,6 +55,7 @@ SUMMARY_LOCK = threading.Lock()  # a run's end and a look to tell both write the
 SOMEONE_HERE_S = 300  # the Dell used in the last 5 minutes: someone is here to be told
 # A night's runs stop when the Dell's idle time has not been read, or the test machine has not answered, this long.
 NO_ANSWER_S = float(os.environ.get('KF_NIGHTS_NO_ANSWER_S') or 300)
+CLOCK = os.environ.get('KF_NIGHTS_CLOCK')  # for test_kf_nights.py: a file whose number is the clock those 5 minutes are counted on
 SAME_NIGHT_S = 600  # two looks that put the Dell's last use this close together see the same night
 NO_SLOT, NO_ANSWER = 73, 75  # kf-remote-test: no run, so no result
 NOT_FINISHED = (70, 255)  # kf-remote-test: the test machine could not finish the run; logged, not a result of the test
@@ -266,8 +267,8 @@ class Night:
                     if code == NO_SLOT:
                         self.silent_since = None
                     elif self.silent_since is None:
-                        self.silent_since = time.monotonic()
-                    silent = self.silent_since is not None and time.monotonic() - self.silent_since >= NO_ANSWER_S
+                        self.silent_since = monotonic()
+                    silent = self.silent_since is not None and monotonic() - self.silent_since >= NO_ANSWER_S
                 if silent:
                     self.end('the test machine does not answer')
                 else:
@@ -309,6 +310,14 @@ class Night:
             summarise(self.night)
         say(f'{t} on {sha[:9]}: exit {code}' + ('' if kept == '-' else f', output kept: {kept}'))
         return code
+
+
+def monotonic():
+    """The clock a silence is counted on: time.monotonic(), or the test's (KF_NIGHTS_CLOCK)."""
+    if not CLOCK:
+        return time.monotonic()
+    with open(CLOCK) as f:
+        return float(f.read())
 
 
 def stop(p):
@@ -354,7 +363,7 @@ def main(argv=None):
     workers = [threading.Thread(target=night.worker, daemon=True) for _ in range(AT_ONCE)]
     for w in workers:
         w.start()
-    answered = time.monotonic()
+    answered = monotonic()
     while any(w.is_alive() for w in workers):
         workers[0].join(POLL_S) if workers[0].is_alive() else workers[-1].join(POLL_S)
         if not any(w.is_alive() for w in workers) or night.stop.is_set():
@@ -364,10 +373,10 @@ def main(argv=None):
             continue
         idle = idle_s()
         if idle is None:
-            if time.monotonic() - answered >= NO_ANSWER_S:
+            if monotonic() - answered >= NO_ANSWER_S:
                 night.end("the Dell's idle time cannot be read")
             continue
-        answered = time.monotonic()
+        answered = monotonic()
         if idle < IDLE_H * 3600:
             night.end('someone used the Dell')
             end_night()
