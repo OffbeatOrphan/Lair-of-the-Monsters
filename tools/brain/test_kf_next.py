@@ -173,8 +173,9 @@ class KfNext(unittest.TestCase):
         self.assertIn('name your own in the task', self.refused('carry on with the lamps'))
 
     def in_a_session(self):
-        """kf-next runs in a Claude Code session, as a lead's does, and closes its pane after a second."""
-        self.env.update(CLAUDE_CODE_SESSION_ID='sid-1', KF_NEXT_CLOSE_AFTER='1', KF_PROC=os.path.join(self.home, 'proc'))
+        """kf-next runs in a Claude Code session, as a lead's does, and closes its pane after a second; it looks at the turn's end
+        every 0.1 s instead of every 2 s."""
+        self.env.update(CLAUDE_CODE_SESSION_ID='sid-1', KF_NEXT_CLOSE_AFTER='1', KF_PROC=os.path.join(self.home, 'proc'), KF_TURN_LOOK='0.1')
         self.write('proc/1/cmdline', 'init\0')
         self.env.pop('HERDR_BIN_PATH', None)
         self.says('carry on', '2026-12-06T10:00:00Z')
@@ -189,9 +190,11 @@ class KfNext(unittest.TestCase):
             f.write(json.dumps(entry) + '\n')
 
     def closing(self):
-        return subprocess.run([os.path.join(HERE, 'kf-next'), 'work on #830'], env=self.env, capture_output=True, text=True, timeout=60)
+        done = subprocess.run([os.path.join(HERE, 'kf-next'), 'work on #830'], env=self.env, capture_output=True, text=True, timeout=60)
+        self.looked = self.looks()  # what kf-next itself asked herdr: the closer it leaves behind asks after this
+        return done
 
-    def closed(self, seconds=9):
+    def closed(self, seconds=20):
         end = time.time() + seconds
         while time.time() < end:
             if ['pane', 'close', 'p1'] in self.calls():
@@ -199,10 +202,34 @@ class KfNext(unittest.TestCase):
             time.sleep(0.1)
         return False
 
+    def running_here(self):
+        """Whether a program started with this test's HOME still runs: the closer kf-next left behind, or what it started."""
+        here = f'HOME={self.home}\0'.encode()
+        for pid in filter(str.isdigit, os.listdir('/proc')):
+            try:
+                with open(f'/proc/{pid}/environ', 'rb') as f:
+                    if b'\0' + here in b'\0' + f.read():
+                        return True
+            except OSError:
+                pass
+        return False
+
+    def stays_open(self):
+        """Whether the pane is still open once the closer has ended, having looked at the turn's end."""
+        end = time.time() + 60
+        while self.running_here():
+            self.assertLess(time.time(), end, 'the closer did not end within a minute')
+            time.sleep(0.05)
+        self.assertGreaterEqual(self.looks(), self.looked + 2, 'the closer ended before its two looks at the turn')
+        return ['pane', 'close', 'p1'] not in self.calls()
+
+    def looks(self):
+        return sum(c[:2] == ['pane', 'get'] for c in self.calls())
+
     def test_it_closes_its_own_pane_once_the_new_session_runs(self):
         self.in_a_session()
         self.assertEqual(self.closing().returncode, 0)
-        self.assertTrue(self.closed(20))
+        self.assertTrue(self.closed())
 
     def test_typed_text_or_an_open_question_stops_it(self):
         self.in_a_session()
@@ -226,14 +253,14 @@ class KfNext(unittest.TestCase):
         self.env['KF_NEXT_CLOSE_AFTER'] = '2'
         self.assertEqual(self.closing().returncode, 0)
         self.write('typed', 'one more thing')
-        self.assertFalse(self.closed())
+        self.assertTrue(self.stays_open())
 
     def test_a_pane_the_owner_spoke_in_meanwhile_stays_open(self):
         self.in_a_session()
         self.env['KF_NEXT_CLOSE_AFTER'] = '2'
         self.assertEqual(self.closing().returncode, 0)
         self.says('one more thing', '2099-01-01T00:00:00Z')
-        self.assertFalse(self.closed())
+        self.assertTrue(self.stays_open())
 
     def test_a_message_queued_while_the_old_lead_still_answers_keeps_its_pane_open(self):
         for operation, at in (({'type': 'queue-operation', 'operation': 'enqueue', 'content': 'wait, one more thing'}, '2099-01-01T00:00:00Z'),
@@ -245,7 +272,7 @@ class KfNext(unittest.TestCase):
                 self.assertEqual(self.closing().returncode, 0)
                 self.entry(type='user', timestamp='2099-01-01T00:00:00Z', message={'content': [{'type': 'tool_result', 'content': 'kf-next: running'}]})
                 self.entry(**operation, timestamp=at)
-                self.assertFalse(self.closed())
+                self.assertTrue(self.stays_open())
                 os.remove(os.path.join(self.home, '.claude/projects/p/sid-1.jsonl'))
 
     def test_the_pane_closes_only_once_the_old_leads_turn_has_ended(self):
@@ -253,9 +280,13 @@ class KfNext(unittest.TestCase):
         status = self.write('status', 'working')
         self.assertEqual(self.closing().returncode, 0)
         self.entry(type='queue-operation', operation='enqueue', content='<task-notification>a wait ended', timestamp='2099-01-01T00:00:00Z')
-        self.assertFalse(self.closed())
+        end = time.time() + 60
+        while self.looks() < self.looked + 3:  # the closer has seen the turn still going three times
+            self.assertLess(time.time(), end, 'the closer did not look at the turn')
+            time.sleep(0.05)
+        self.assertNotIn(['pane', 'close', 'p1'], self.calls())
         os.remove(status)
-        self.assertTrue(self.closed(20))
+        self.assertTrue(self.closed())
 
     def test_help_prints_the_whole_head_comment(self):
         done = self.run_it('--help')

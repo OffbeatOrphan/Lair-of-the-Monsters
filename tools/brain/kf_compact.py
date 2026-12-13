@@ -53,6 +53,7 @@ CODES = {'session': 10, 'helper': 11, 'notes': 12, 'pushed': 13, 'check': 14, 'm
          'unseen': 18, 'unknown': 19, 'already': 20}
 PARTS = {"Owner's decisions": r"(the )?owner['’]s decisions", 'Done': r'done', 'Next': r'next', 'Open questions': r'open questions?'}
 TURN_LIMIT, COMPACT_LIMIT, TELL_LIMIT = 10 * 60, 15 * 60, 60 * 60  # seconds
+TURN_LOOK = float(os.environ.get('KF_TURN_LOOK', 2))  # seconds between the looks at a turn's end; KF_TURN_LOOK: for test_kf_next.py
 OURS = 'kf-compact: '  # how its messages to the session start
 CLOSES = 'kf-close-panes: '  # how that tool's start (#674)
 TOOLS = OURS, CLOSES
@@ -474,7 +475,7 @@ def wait_for_turn_end(s):
         if clock() > end:
             raise Refused('unknown', f'the turn did not end within {TURN_LIMIT // 60} minutes')
         quiet = quiet + 1 if status(s) in ('idle', 'done', 'blocked') else 0
-        sleep(2)
+        sleep(TURN_LOOK)
 
 
 def wait_compacted(s, offset):
