@@ -371,9 +371,12 @@ class RequiredChecksTest(unittest.TestCase):
     GITHUB = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', '.github')
 
     def test_the_list_names_every_check_a_pr_to_main_makes_and_no_other(self):
-        listed = prwatch.required(open(os.path.join(self.GITHUB, 'required-checks.txt')).read())
+        def read(*path):
+            with open(os.path.join(self.GITHUB, *path)) as f:
+                return f.read()
+        listed = prwatch.required(read('required-checks.txt'))
         made = [n for f in sorted(os.listdir(os.path.join(self.GITHUB, 'workflows'))) if f.endswith(('.yml', '.yaml'))
-                for n in workflow_checks(open(os.path.join(self.GITHUB, 'workflows', f)).read())]
+                for n in workflow_checks(read('workflows', f))]
         self.assertEqual(sorted(listed), sorted(made))
         self.assertEqual(len(set(listed)), len(listed))
 

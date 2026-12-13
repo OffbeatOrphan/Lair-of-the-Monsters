@@ -174,10 +174,10 @@ PRIVATE = ' the repo is private'  # in `locks`; no branch has a name with a spac
 
 
 def judge(answer, locks, run_gh):
-    """(verdict, the checks it judged, the expected ones GitHub left out) of a PR's answer, held to the checks its base asks for
-    (`expected_checks`), asked for once and kept in `locks`. A failed check, or no check yet, needs no list. In a private repo, asked once too,
-    there is no lock, and no check at all is green (`all_passed` says READY). Checks the key may not read are
-    ('unreadable',): cannot tell, never green (#810)."""
+    """(verdict, the checks it judged, the expected ones GitHub left out) of a PR's answer, held to the checks its base asks
+    for (`expected_checks`), asked for once and kept in `locks`. A failed check, or no check yet, needs no list. In a private
+    repo, asked once too, nothing is asked for, and no check at all is green (`all_passed` says READY). Checks the key may
+    not read are ('unreadable',): cannot tell, never green (#810)."""
     v, checks = (('unreadable',) if answer.get(UNREADABLE) else verdict(answer)), answer.get('statusCheckRollup') or []
     if v[0] == 'red':
         return v, checks, []
