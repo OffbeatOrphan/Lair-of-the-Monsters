@@ -876,6 +876,25 @@ exec {real} "$@"
             self.assertEqual(self.halves(run), (['alpha', 'delta'], ['beta', 'gamma']))
             self.assertNotIn('both halves on the test machine', run.stderr)
 
+    # #940: on GitHub this test's first half's line was once missing from what the run printed. Both halves write to the
+    # caller's output at once; tee and cat write a pipe's lines through splice, which keeps no shared place in a file
+    # opened without O_APPEND (a `> file` redirect, the tests' own temporary files), so one half wrote over the other.
+    def test_both_halves_there_lose_no_line_of_a_file_they_print_to(self):
+        self.suites('alpha', 'beta', 'gamma', 'delta')
+        held = self.hold(3)  # noqa: F841 (the slots stay held while it is kept)
+        self.write('remote-together', '')
+        self.write('remote-says', ''.join(f'INTEGRATION SCENARIO {n} exit=0 took=1s, line {i}\n'
+                                          for i in range(2000) for n in ('alpha', 'beta', 'gamma', 'delta')))
+        run = self.lock('npm run test:integration')
+        self.assertEqual(run.returncode, 0, run.stderr)
+        self.assertIn('both halves on the test machine (no slot is free here)', run.stderr)
+        lines = run.stdout.splitlines()
+        for label, suites in (('test machine, first half', ('alpha', 'delta')), ('test machine, second half', ('beta', 'gamma'))):
+            self.assertEqual(sorted(x for x in lines if x.startswith(f'{label} | ')),
+                             sorted([f'{label} | ran there: npm run test:integration -- {" ".join(suites)}'] +
+                                    [f'{label} | INTEGRATION SCENARIO {n} exit=0 took=1s, line {i}' for i in range(2000) for n in suites]))
+        self.assertEqual(len(lines), 2 + 8000)
+
     def test_with_one_free_there_and_none_here_the_half_here_waits_for_a_slot(self):
         self.suites('alpha', 'beta', 'gamma', 'delta')
         held = self.hold(3)
