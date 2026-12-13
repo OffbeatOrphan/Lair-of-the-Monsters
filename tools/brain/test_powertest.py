@@ -49,7 +49,7 @@ NO_YES = {'proof', 'not-checked', 'version'}  # the codes for a line whose yes d
 
 GH = r'''#!/usr/bin/env python3
 """GitHub, as gh 2.106 answers: one bare repo, owner/den, and what github.json says of its pull requests and tickets."""
-import datetime, json, os, re, subprocess, sys
+import datetime, functools, json, os, re, subprocess, sys
 home, args = os.environ['HOME'], sys.argv[1:]
 BARE = home + '/github.com/owner/den.git'
 def note(what, **more):
@@ -115,8 +115,10 @@ def number(word):
         fail(f'GraphQL: Could not resolve to a PullRequest with the number of {word}. (repository.pullRequest)')
     return n
 CLOSES = r'(?i)\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?):?\s+#(\d+)'
+@functools.cache
 def base_of(n):
     return git('merge-base', say['prs'][n].get('merged_onto') or 'main', f'refs/pull/{n}/head')
+@functools.cache
 def files(n):
     base, head, out = base_of(n), f'refs/pull/{n}/head', []
     for line in git('diff', '--name-status', '-M30%', base, head).splitlines():
@@ -125,6 +127,7 @@ def files(n):
         out.append({'filename': paths[-1], 'status': {'A': 'added', 'D': 'removed', 'R': 'renamed'}.get(kind[0], 'modified'),
                     **({'previous_filename': paths[0]} if kind[0] == 'R' else {}), **({'patch': patch[patch.index('@@'):]} if '@@' in patch else {})})
     return out
+@functools.cache
 def commits(n):
     out = []
     for sha in git('rev-list', '--reverse', f'{base_of(n)}..refs/pull/{n}/head').split():
@@ -132,19 +135,28 @@ def commits(n):
         when = datetime.datetime.fromtimestamp(int(at), datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
         out.append({'oid': sha, 'messageHeadline': head, 'messageBody': body, 'committedDate': when, 'authoredDate': when})
     return out
+class PR(dict):
+    """A pull request as gh gives it. What takes git calls to find is found only when it is asked for."""
+    LATER = {'headRefOid': lambda n: git('rev-parse', f'refs/pull/{n}/head'), 'changedFiles': lambda n: len(files(n)),
+             'files': lambda n: [{'path': f['filename']} for f in files(n)], 'commits': lambda n: commits(n)}
+    def __init__(self, n):
+        super().__init__({'number': int(n), 'state': 'OPEN', 'isDraft': False, 'baseRefName': 'main', 'mergeable': 'MERGEABLE', 'labels': [], 'mergeCommit': None,
+                          'mergedAt': None, 'url': f'https://github.com/owner/den/pull/{n}', 'author': {'login': 'owner'},
+                          'closingIssuesReferences': [{'number': int(i)} for i in re.findall(CLOSES, say['prs'][n]['body'])],
+                          'statusCheckRollup': [{'__typename': 'CheckRun', 'name': 'Small tests', 'status': 'COMPLETED', 'conclusion': 'SUCCESS'}], **say['prs'][n]})
+        self.n = n
+    def __missing__(self, field):
+        if field not in self.LATER:
+            raise KeyError(field)
+        self[field] = self.LATER[field](self.n)
+        return self[field]
 def pr(n):
-    p = say['prs'][n]
-    changed = files(n)
-    return {'number': int(n), 'state': 'OPEN', 'isDraft': False, 'baseRefName': 'main', 'mergeable': 'MERGEABLE', 'labels': [], 'mergeCommit': None, 'mergedAt': None,
-            'url': f'https://github.com/owner/den/pull/{n}', 'headRefOid': git('rev-parse', f'refs/pull/{n}/head'), 'changedFiles': len(changed),
-            'files': [{'path': f['filename']} for f in changed], 'commits': commits(n), 'author': {'login': 'owner'},
-            'closingIssuesReferences': [{'number': int(i)} for i in re.findall(CLOSES, p['body'])],
-            'statusCheckRollup': [{'__typename': 'CheckRun', 'name': 'Small tests', 'status': 'COMPLETED', 'conclusion': 'SUCCESS'}], **p}
+    return PR(n)
 def issue(n):
     return say['issues'].get(n) or fail(f'GraphQL: Could not resolve to an issue or pull request with the number of {n}. (repository.issue)')
 def show(thing):
     asked = (option('--json') or '').split(',')
-    if not asked[0] or set(asked) - set(thing):
+    if not asked[0] or set(asked) - {*thing, *getattr(thing, 'LATER', ())}:
         unknown()
     print(json.dumps({f: thing[f] for f in asked}))
 def merge(n, sha=None, later=False):
@@ -154,12 +166,12 @@ def merge(n, sha=None, later=False):
     note('merge', pr=n, later=later)
     if later:
         return
-    main = git('rev-parse', 'main')
+    main, texts = git('rev-parse', 'main'), [p['body'], *(c['messageHeadline'] + '\n' + c['messageBody'] for c in p['commits'])]
     tree = git('merge-tree', '--write-tree', 'main', p['headRefOid']).splitlines()[0]
     made = git('-c', 'user.name=G', '-c', 'user.email=g@example.invalid', 'commit-tree', tree, '-p', main, '-p', p['headRefOid'], '-m', f'Merge pull request #{n}')
     git('update-ref', 'refs/heads/main', made)
     say['prs'][n].update(state='MERGED', mergedAt='2026-12-12T03:00:00Z', mergeCommit={'oid': made}, merged_onto=main)
-    for text in [p['body'], *(c['messageHeadline'] + '\n' + c['messageBody'] for c in p['commits'])]:
+    for text in texts:
         for i in re.findall(CLOSES, text):
             if i in say['issues']:
                 say['issues'][i]['state'] = 'CLOSED'
